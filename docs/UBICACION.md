@@ -118,6 +118,26 @@ Gerencia (Baby Caleb): «el dolor número uno son los pedidos devueltos». Lo qu
   «Fuera de nuestra lista» y el envío «se lo confirmamos»**: se carga en Envíos › Tarifa › «Cargar lugares y tarifa
   desde el archivo» (`docs/ENVIOS.md`).
 
+## Auditoría de claridad del formulario de dirección (2026-11-28)
+
+La persona responsable pidió revisar qué tan intuitivo es llenar la dirección con el mapa y el pin, en especial para quien no
+está acostumbrado a comprar en línea. Se recorrió a 390 px como un cliente nuevo (carrito → dirección → «Confirmar» con todo
+vacío, sin ubicación, sin número de casa, con correo y celular repetidos, con un punto lejano) y se midió qué decía la página
+en cada paso. **Estaba bien:** los avisos de lo que falta («📍 Toca «Mi ubicación»…», «🏠 Escribe tu número de casa») salen
+junto al campo, a la vista y con el foco; «Confirmar» cuenta como el «Sí»; la zona y el envío salen solos. **Se arregló:**
+
+| Hallazgo | Arreglo |
+|---|---|
+| Lo primero que se veía eran dos pestañas («Mapa» y «Escribir») sin decir cuál usar, y la calle y la ciudad más abajo parecían pendientes | Una instrucción de una línea arriba: «Toca «Mi ubicación» y listo: tu calle y tu ciudad se llenan solas. Solo falta tu número de casa.» (se esconde al llegar el «Listo») |
+| Después del «Listo» seguían a la vista «Barriada o calle», «Ciudad» y el código postal: no se sabía si había que tocarlas | Con el punto confirmado y la calle y la ciudad llenadas por el mapa, esas filas se esconden y un renglón dice «Tu dirección: Villa Lucre, La Chorrera. Solo falta tu número de casa.» con «Corregir». Nunca esconde un campo vacío ni lo que escribió el cliente, ni en «Escribir» |
+| Un correo o celular repetido salía como dos titulares rojos enormes, sin salida | Un aviso legible (16 px, caja con borde rojo oscuro) y dos botones: «Entrar a mi cuenta» (vuelve al pago) y «Escribirnos por WhatsApp». El texto del mensaje no cambia (privacidad: no dice de quién es el dato) |
+| Un punto a más de 25 km de cualquier lugar de la tabla decía «no está en Panamá (o está en el mar)», falso para un lugar real lejano | «Ese punto queda lejos de donde entregamos (o está en el mar). Revisa el mapa y marca el lugar de entrega; si es correcto, escríbenos por WhatsApp.» |
+
+**Cómo se garantiza que no vuelva a perderse:** las pruebas de navegador a 390 px (`test_auditoria_cliente.py`) fijan el resumen
+y que la calle se esconda con el punto confirmado y se vea sin él; la de modelos fija el texto del punto lejano.
+**Pendiente (no se hizo):** unir en un solo aviso el celular y el correo repetidos; probar con personas reales (una prueba
+con 3 o 4 personas que nunca compraron en línea es lo que mejor dice si algo sigue confuso).
+
 ## De dónde sale cada punto (y qué tan fiable es)
 
 | Origen | Cómo se ve | Fiable |
