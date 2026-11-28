@@ -25,6 +25,12 @@ Rama `claude/ubicacion-dcasa` (desde `main` `d928a82`). Sin PR, sin unir, sin fl
 - Hechas por la persona con Claude en Chrome: proyecto «DCASA», dos claves restringidas (navegador: cinco direcciones y solo Maps JavaScript API; servidor: solo Geocoding API), presupuesto 20 USD con avisos, secretos `GOOGLE_MAPS_CLAVE_NAVEGADOR` y `GOOGLE_MAPS_CLAVE_SERVIDOR` en `dcasa-staging` (tipo Secret, verificados por nombre, sin ver valores). `dcasa` (producción) sin tocar.
 - Pendiente: límite diario de 500 (Google no lo permite en la prueba gratis). Mapa real aún sin probar: falta el «sí» para staging.
 
+## Staging (2026-11-28)
+- CI/CD #399 sobre `91ecfe0`: todas las pruebas pasaron (7.513 de Odoo, 0 fallos) y se desplegó a staging y Juan a staging. `/dcasa/salud` de staging: versión `91ecfe085c02`, `base_al_dia: true`.
+- **El mapa real de Google carga en staging** con las dos claves (compra de ensayo a 390 px: aparece el mapa con el pin sobre una calle real; captura `docs/capturas/ubicacion/staging-cel-mapa-de-google.jpg`).
+- No terminé la compra de ensayo en staging: con un punto «Fuera de nuestra lista» (mi punto de prueba no está en la tabla real) «Confirmar» se quedó en la dirección; falta llenar a mano «Barriada o calle» y «Ciudad» y revisar ese caso (ver UBICACION.md, «Lo que encontró la compra en staging»).
+- Producción sin tocar (`db643284ce49`). Falta el «sí» de la persona sobre si Gerencia aprobó las capturas.
+
 ## Bloqueos
 - Ninguno técnico. Esta sesión no puede escribirle a la sesión orquestadora (permiso): este archivo es el canal.
 
