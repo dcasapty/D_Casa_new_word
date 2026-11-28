@@ -476,6 +476,9 @@ CHECKOUT = """
     salida.confirmada = $('[name=dcasa_ubic_confirmada]').value;
     salida.foco = document.activeElement.name || document.activeElement.className;
     const visible = (s) => !$(s).classList.contains('d-none');
+    // Con el punto confirmado, la calle y la ciudad que llenó el mapa se resumen (auditoría de claridad, 2026-11-28).
+    salida.resumen = [visible('.o_dcasa_ubic_resumen'), $('.o_dcasa_ubic_resumen_texto').textContent,
+                      getComputedStyle($('#div_street')).display];
     if (visible('.o_dcasa_ubic_falta_punto') || visible('.o_dcasa_ubic_falta_casa')) {
         await espera(900);   // el desplazamiento suave hasta el bloque
         const vista = (s) => {
@@ -582,6 +585,11 @@ class TestNavegadorDelCliente(_SinClaves, ChromeMovilCase):
         self.assertTrue(r['casa_obligatoria'], 'Odoo ya no le quita el «required» al cambiar el país')
         self.assertIn('Villa Prueba II', r['zona'])
         self.assertEqual((r['confirmada_antes'], r['confirmada']), ('', '1'))
+        visible, texto, calle = r['resumen']
+        self.assertTrue(visible, 'con el punto confirmado, un renglón dice cómo quedó la dirección')
+        self.assertIn('Tu dirección: Villa Prueba II', texto)
+        self.assertIn('Solo falta tu número de casa', texto)
+        self.assertEqual(calle, 'none', 'la calle que llenó el mapa se esconde: el cliente no tiene que tocarla')
         self.assertTrue(r['avanzo'], 'pasó a /shop/checkout')
         destino = self.env['res.partner'].search([('dcasa_referencia', '=', 'Casa 24, portón negro')])
         self.assertEqual((destino.dcasa_ubic_origen, destino.dcasa_ubic_precision_m), ('gps', 10))
@@ -591,6 +599,8 @@ class TestNavegadorDelCliente(_SinClaves, ChromeMovilCase):
         r = self.checkout(False, 'Casa 24', avanza=False)
         self.assertFalse(r['avanzo'])
         self.assertEqual(r['falta_punto'], [True, '📍 Toca «Mi ubicación» o busca tu barriada'])
+        self.assertFalse(r['resumen'][0], 'sin punto confirmado no hay resumen')
+        self.assertNotEqual(r['resumen'][2], 'none', 'sin el mapa, la calle y la ciudad se escriben a la vista')
         self.assertIn('o_dcasa_ubic_gps', r['foco'])
 
     def test_confirmar_sin_casa_lo_dice_en_el_bloque(self):
