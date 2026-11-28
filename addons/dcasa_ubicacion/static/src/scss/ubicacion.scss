@@ -1,0 +1,602 @@
+// «¿Dónde te entregamos?» en el checkout (views/checkout_templates.xml). Pedido del dueño (2026-11-25): íconos grandes y
+// pocas palabras («un niño de 5 años pueda comprar»). Marca D'CASA (CLAUDE.md): las variables de website_dcasa
+// (static/src/scss/dcasa.scss, en el mismo paquete y antes que este archivo): azul #1340B1 de relleno con letra
+// blanca, el amarillo #FED00F SOLO sobre azul (la burbuja), texto sobre blanco en azul o azul noche; Anton para el
+// título (caja alta), Oswald para las etiquetas, Inter (la del sitio) para el cuerpo; pastillas, plano, sin degradados
+// ni sombras; 48 px o más en lo táctil y 16 px en los campos.
+$dcasa-ubic-azul: $dcasa-azul;              // #1340B1
+$dcasa-ubic-amarillo: $dcasa-amarillo;      // #FED00F: solo sobre azul
+$dcasa-ubic-navy: $dcasa-navy;              // #0E2A6B
+$dcasa-ubic-superficie: $dcasa-hueso;       // #F6F5F2
+$dcasa-ubic-linea: $dcasa-filo;             // #E3E1DB
+$dcasa-ubic-gris: $dcasa-gris;              // #4A5163 (7.9:1 sobre blanco)
+$dcasa-ubic-control: #8C93A6;               // borde de un campo: 3:1 sobre blanco (como pago.scss)
+
+.o_dcasa_ubicacion {
+    .o_dcasa_icono {
+        width: 1.4em;
+        height: 1.4em;
+        flex-shrink: 0;
+    }
+
+    .o_dcasa_ubic_marco {
+        padding: 16px;
+        border: 1px solid $dcasa-ubic-linea;
+        border-radius: 18px;
+        background: $dcasa-ubic-superficie;
+    }
+
+    .o_dcasa_ubic_titulo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+        font-family: 'Anton', 'Oswald', sans-serif;
+        font-weight: 400;
+        font-size: 1.4rem;
+        line-height: 1.15;
+        text-transform: uppercase;
+        letter-spacing: .01em;
+        color: $dcasa-ubic-navy;
+    }
+
+    .o_dcasa_ubic_burbuja {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: $dcasa-ubic-azul;
+        color: $dcasa-ubic-amarillo;
+        flex-shrink: 0;
+
+        .o_dcasa_icono {
+            width: 26px;
+            height: 26px;
+        }
+    }
+
+    // Las dos maneras, como baldosas: el ícono grande arriba y una palabra abajo.
+    .o_dcasa_ubic_modos {
+        display: flex;
+        gap: 10px;
+        margin: 0 0 12px;
+    }
+
+    .o_dcasa_ubic_modo {
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        min-height: 76px;
+        padding: 10px;
+        border-radius: 18px;
+        border: 2px solid $dcasa-ubic-linea;
+        background: #fff;
+        color: $dcasa-ubic-navy;
+        font-weight: 700;
+
+        .o_dcasa_icono {
+            width: 30px;
+            height: 30px;
+        }
+    }
+
+    .btn-check:checked + .o_dcasa_ubic_modo {
+        background: $dcasa-ubic-azul;
+        border-color: $dcasa-ubic-azul;
+        color: #fff;
+    }
+
+    .o_dcasa_ubic_gps,
+    .o_dcasa_ubic_si {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 56px;
+        margin-top: 4px;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 1.1rem;
+    }
+
+    .o_dcasa_ubic_mapa_marco {
+        position: relative;
+        margin-top: 12px;
+        border: 1px solid $dcasa-ubic-linea;
+        border-radius: 18px;
+        overflow: hidden;
+        background: #fff;
+
+        &.o_dcasa_sin_mapa {
+            display: none;
+        }
+    }
+
+    .o_dcasa_ubic_mapa {
+        width: 100%;
+        height: 50vh;
+        min-height: 260px;
+        max-height: 460px;
+
+        // En el teléfono, más bajo (auditoría 2): con la barra fija de «Confirmar» (188 px) el centro quedaba tapado y
+        // era una franja grande que se arrastraba sin querer al bajar la página.
+        @media (max-width: 575.98px) {
+            height: #{"min(40vh, 300px)"};
+            min-height: 220px;
+        }
+    }
+
+    // «¿Es para otra casa? Búscala 👇» bajo «Mi ubicación» (como en /u) y cómo permitir la ubicación.
+    .o_dcasa_ubic_mini,
+    .o_dcasa_ubic_permiso {
+        margin: 6px 0 0;
+        color: $dcasa-ubic-gris;
+        font-size: 15px;
+        text-align: center;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    .o_dcasa_ubic_permiso {
+        text-align: left;
+    }
+
+    .o_dcasa_ubic_pin {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 40px;
+        height: 54px;
+        margin: -54px 0 0 -20px;
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    .o_dcasa_ubic_pista {
+        position: absolute;
+        left: 50%;
+        top: 12px;
+        transform: translateX(-50%);
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: $dcasa-ubic-azul;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        pointer-events: none;
+        white-space: nowrap;
+    }
+
+    .o_dcasa_ubic_aviso,
+    .o_dcasa_ubic_cruce {
+        min-height: 1.2em;
+        margin: 8px 0 0;
+        color: $dcasa-ubic-azul;
+        font-weight: 600;
+    }
+
+    .o_dcasa_ubic_con_icono {
+        position: relative;
+        margin-top: 4px;
+
+        > .o_dcasa_icono {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: $dcasa-ubic-gris;
+            pointer-events: none;
+        }
+
+        .o_dcasa_ubic_buscar,
+        .o_dcasa_ubic_chico {
+            padding-left: 48px;
+        }
+    }
+
+    .o_dcasa_ubic_buscar,
+    [name=dcasa_referencia] {
+        min-height: 52px;
+        font-size: 16px;
+    }
+
+    // Quién recibe y otro teléfono (opcionales): más chicos que el número de casa, con su ícono y sin etiqueta grande.
+    .o_dcasa_ubic_opcional {
+        margin-top: 10px;
+    }
+
+    .o_dcasa_ubic_chico {
+        min-height: 48px;
+        font-size: 16px;
+    }
+
+    .o_dcasa_ubic_opcion {
+        display: block;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 6px;
+        padding: 10px 14px;
+        text-align: left;
+        border: 1px solid $dcasa-ubic-linea;
+        border-radius: 14px;
+        background: #fff;
+        color: $dcasa-ubic-navy;
+
+        small {
+            display: block;
+            color: $dcasa-ubic-gris;
+        }
+    }
+
+    .o_dcasa_ubic_tarjeta {
+        margin-top: 12px;
+        padding: 14px 16px;
+        border: 2px solid $dcasa-ubic-azul;
+        border-radius: 18px;
+        background: #fff;
+    }
+
+    .o_dcasa_ubic_dato {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 4px 0;
+        font-weight: 600;
+        color: $dcasa-ubic-navy;
+    }
+
+    .o_dcasa_ubic_dato_precio {
+        font-size: 1.3rem;
+        font-weight: 700;
+    }
+
+    // Con el aviso de cruce: «📍 Es aquí» / «🏠 Es otra casa». Sin señal: «📶 Sin señal. Toca para reintentar».
+    .o_dcasa_ubic_cruce_botones,
+    .o_dcasa_chat_botones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 10px;
+
+        > *,
+        form > .btn {
+            flex: 1 1 140px;
+        }
+    }
+
+    .o_dcasa_ubic_cruce_si,
+    .o_dcasa_ubic_cruce_no,
+    .o_dcasa_ubic_reintentar,
+    .o_dcasa_chat_si,
+    .o_dcasa_chat_no {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 48px;
+        border-radius: 999px;
+        font-weight: 700;
+    }
+
+    .o_dcasa_ubic_cruce_si,
+    .o_dcasa_ubic_cruce_no {
+        padding: 0 12px;
+        white-space: nowrap;
+    }
+
+    .o_dcasa_ubic_reintentar {
+        margin-top: 6px;
+    }
+
+    .o_dcasa_ubic_falta_tarjeta {
+        margin: 10px 0 0;
+    }
+
+    // La instrucción de arriba: qué tocar y qué se llena solo (auditoría de claridad, 2026-11-28).
+    .o_dcasa_ubic_guia {
+        margin: 0 0 12px;
+        font-size: 16px;
+        line-height: 1.4;
+        color: $dcasa-ubic-navy;
+
+        b {
+            font-weight: 700;
+        }
+    }
+
+    // Ya con el «Listo», la instrucción sobra.
+    .o_dcasa_ubic_marco:has(.o_dcasa_ubic_ok:not(.d-none)) .o_dcasa_ubic_guia {
+        display: none;
+    }
+
+    // Con el punto confirmado, la calle y la ciudad que llenó el mapa se resumen en un renglón.
+    .o_dcasa_ubic_resumen {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 4px 8px;
+        margin: 8px 0 0;
+        font-size: 15px;
+        line-height: 1.35;
+        text-align: center;
+        color: $dcasa-ubic-gris;
+
+        &.d-none {
+            display: none !important;
+        }
+
+        .o_dcasa_ubic_corregir {
+            min-height: 44px;
+            padding: 0 8px;
+            font-weight: 700;
+            color: $dcasa-ubic-azul;
+            text-decoration: underline;
+        }
+    }
+
+    .o_dcasa_ubic_ok {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin: 10px 0 0;
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: $dcasa-ubic-navy;
+    }
+
+    .o_dcasa_ubic_etiqueta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: 'Oswald', sans-serif;
+        font-weight: 600;
+        color: $dcasa-ubic-navy;
+    }
+
+    // Lo que falta cuando toca «Confirmar» sin el punto o sin el número de casa: en el bloque, a la vista.
+    .o_dcasa_ubic_falta {
+        margin: 0 0 12px;
+        padding: 10px 14px;
+        border: 2px solid $dcasa-ubic-azul;
+        border-radius: 14px;
+        background: #fff;
+        color: $dcasa-ubic-azul;
+        font-weight: 700;
+
+        &:focus {
+            outline: 2px solid $dcasa-ubic-navy;
+            outline-offset: 2px;
+        }
+    }
+
+    .o_dcasa_ubic_falta_casa {
+        margin: 8px 0 0;
+    }
+}
+
+// Al bajar hasta el bloque o el número de casa, que no queden debajo de la cabecera fija del sitio (ni de la barra fija
+// de «Confirmar»: el buscador y la tarjeta del punto, también).
+#div_dcasa_ubicacion {
+    scroll-margin-top: 96px;
+
+    .o_dcasa_ubic_buscar {
+        scroll-margin: 120px 0 200px;
+    }
+}
+
+.o_dcasa_ubic_casa [name=dcasa_referencia] {
+    scroll-margin: 120px 0 200px;
+}
+
+// Al «Escribir», el número de casa va después de la ciudad (fuera del recuadro del mapa).
+.o_dcasa_ubic_casa_fuera {
+    .o_dcasa_ubic_etiqueta {
+        padding-top: 0;
+    }
+}
+
+// /shop/checkout: «¿Te entregamos ahí?» con lo que dio en el chat de la tienda (auditoría 2).
+.o_dcasa_chat_pendiente {
+    padding: 16px;
+    border: 2px solid $dcasa-ubic-azul;
+    border-radius: 18px;
+    background: $dcasa-ubic-superficie;
+
+    .o_dcasa_chat_no_form {
+        display: flex;
+        flex: 1 1 140px;
+        margin: 0;
+    }
+}
+
+// La tarjeta de la dirección de entrega del checkout: el número de casa debajo de la dirección.
+.o_dcasa_tarjeta_casa {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    font-weight: 600;
+
+    .o_dcasa_icono {
+        width: 1.3em;
+        height: 1.3em;
+        flex-shrink: 0;
+    }
+}
+
+// El sitio pone 44 px a todo campo con `#wrapwrap .form-control` (pesa un id) y a todo botón del checkout con
+// `.o_website_sale_checkout_container .btn:not(.btn-close)` (website_dcasa/static/src/scss/dcasa.scss): sin repetirlo
+// aquí, los campos y botones del bloque quedaban en 44 px y no en los 48 px (o 52 y 56) del pedido del dueño
+// (auditorías 1 y 2). Se ve en el navegador, no en las pruebas de Python.
+#wrapwrap .o_dcasa_ubicacion {
+    .o_dcasa_ubic_buscar,
+    [name=dcasa_referencia] {
+        min-height: 52px;
+    }
+
+    .o_dcasa_ubic_chico {
+        min-height: 48px;
+    }
+
+    .o_dcasa_ubic_gps,
+    .o_dcasa_ubic_si {
+        min-height: 56px;
+    }
+
+    .o_dcasa_ubic_cruce_si,
+    .o_dcasa_ubic_cruce_no,
+    .o_dcasa_ubic_reintentar,
+    .o_dcasa_ubic_opcion,
+    .o_dcasa_ubic_cambiar,
+    .o_dcasa_chat_si,
+    .o_dcasa_chat_no {
+        min-height: 48px;
+    }
+}
+
+// «Cambiar» de la página del pedido con la casa marcada: un botón de 48 px (era un enlace de 70×26: auditoría 2).
+.o_dcasa_ubic_cambiar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-height: 48px;
+    min-width: 48px;
+    padding: 0 18px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+// La página del pedido (el link de pago): la tarjeta «¿Dónde te entregamos?» o la línea con la zona y la casa.
+.o_dcasa_pedido_ubic {
+    padding: 16px;
+    border: 2px solid $dcasa-ubic-azul;
+    border-radius: 18px;
+    background: $dcasa-ubic-superficie;
+}
+
+.o_dcasa_pedido_ubic_lista {
+    padding: 12px 16px;
+    border: 1px solid $dcasa-ubic-linea;
+    border-radius: 18px;
+}
+
+// En el celular el botón flotante de WhatsApp (website_dcasa: 56 px a 24 px del borde) tapaba la punta de «Marcar mi
+// casa en el mapa» (auditoría 1): el botón deja libre esa franja de la derecha.
+@media (max-width: 575.98px) {
+    .o_dcasa_pedido_ubic .o_dcasa_ubic_gps {
+        width: auto;
+        margin-right: 56px;
+    }
+}
+
+// El chat de la tienda (Andrés): «🏠 Número de casa e indicaciones» y «Guardar» (dcasa_brian_tienda, brian_tienda.js).
+.o_dcbt_ind {
+    .o_dcbt_ind_campo {
+        width: 100%;
+        min-height: 48px;
+        margin: 8px 0;
+        padding: 10px 12px;
+        border: 1px solid $dcasa-ubic-control;
+        border-radius: 12px;
+        background: #fff;
+        color: $dcasa-ubic-navy;
+        font-size: 16px;
+    }
+
+    .o_dcbt_ind_estado {
+        min-height: 1.2em;
+        margin: 6px 0 0;
+        color: $dcasa-ubic-azul;
+        font-weight: 600;
+    }
+
+    // «Guardar» y «Probar otra vez» (GPS impreciso): 48 px como todo lo táctil de la ubicación.
+    .o_dcbt_btn {
+        min-height: 48px;
+        margin-top: 6px;
+    }
+}
+
+// El precio de la entrega (sobre todo el que sale del punto: «$ 15.00»): entero, sin cortarlo con «…» en el celular
+// (Odoo lo limita a 130 px pensando en nombres largos de transportistas). También «Por cotizar» (website_dcasa lo
+// pone con ::after): antes quedaba fuera y salía «Por cotiza» (auditoría 1).
+.o_wsale_delivery_price_badge {
+    flex-shrink: 0;
+    max-width: none;
+    white-space: nowrap;
+
+    &.o_dcasa_por_cotizar {
+        overflow: visible;
+        text-overflow: clip;
+    }
+}
+
+// La calle, la ciudad y el código postal que llenó el mapa se esconden mientras el punto esté confirmado: queda el resumen.
+form.o_dcasa_dir_resumida {
+    #div_street,
+    #div_city,
+    #div_zip {
+        display: none !important;
+    }
+}
+
+// Los errores del servidor al enviar la dirección («Ese correo ya está registrado…»): Odoo los pone arriba en un titular
+// enorme y en rojo. Aquí, un aviso legible (16 px, caja con borde) y, si es un dato repetido, dos salidas claras.
+#errors {
+    &:empty {
+        display: none;
+    }
+
+    h5.text-danger {
+        margin: 0 0 10px;
+        font-family: 'Inter', sans-serif;
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.4;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    border: 2px solid #B42318; // rojo oscuro (7:1 sobre blanco): el mismo de los campos con error
+    border-radius: 14px;
+    background: #fff;
+
+    h5.text-danger {
+        color: $dcasa-ubic-navy !important;
+    }
+}
+
+.o_dcasa_errores_ayuda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 16px;
+
+    .btn {
+        flex: 1 1 200px;
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        font-family: 'Oswald', sans-serif;
+        font-weight: 600;
+    }
+}
