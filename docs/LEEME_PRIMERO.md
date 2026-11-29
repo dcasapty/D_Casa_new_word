@@ -110,6 +110,15 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-11-29: ubicación exacta de entrega EN PRODUCCIÓN (`56e4a0b1a0b0`, PR #139)
+
+**En producción desde el 2026-11-29 12:46 UTC:** `56e4a0b1a0b0` (PR #139, squash `1ac632f1`, CI/CD #400 sobre `56e4a0b`, Desplegar #81 y reinicio #82 con el digest `sha256:979a1599…a441b`). Salud:
+`{"ok": true, "version": "56e4a0b1a0b0", "base_al_dia": true, "humo": "ok"}`. **Juan** a producción el mismo día (Desplegar Juan, `1ac632f1`). El mapa de Google **carga en producción** (comprobado con un navegador a 390 px después del reinicio #82).
+- **Autorización:** el 2026-11-28 la persona responsable (que aprueba como Gerencia) dio el «sí» al diseño y a pasar a producción. Antes de producción, auditoría de claridad del formulario (UBICACION.md) y revisión adversarial independiente (3 cierres).
+- **Lo que enseñó:** las claves de Google guardadas en el Worker **no las lee el contenedor hasta que se reinicia**: aunque el despliegue vino después de guardarlas, la página llegó sin clave; se arregló volviendo a desplegar la misma versión (Desplegar #82). Un fallo de `scripts/test.sh` por un `ERROR` en el log (una prueba que provoca un error a propósito debe silenciar su registro con `mute_logger`).
+- **Incidente de seguridad (2026-11-28 21:06 UTC):** el sistema anti-abuso de GitHub (`spamurai`) suspendió la cuenta `dcasapty` y le puso contraseña aleatoria, a la misma hora de un PR unido desde la nube. Soporte #5073229 la reactivó; el registro de actividad **no muestra accesos ajenos** (la exportación no trae IP). Se cambió la contraseña, se activó la verificación en dos pasos y se reconectaron Claude, Cloudflare y Resend. Detalle en CONTEXTO_AGENTICO.
+- **Falta:** el puente de WhatsApp por QR (`puente-wa`) **no se desplegó**: en producción ese canal no está configurado (faltan `PUENTE` y `WA_TOKEN`); cuando se configure, desplegar el puente. Probar en vivo con celular WhatsApp oficial, Instagram, Messenger y Telegram. El límite diario de las APIs de Google (500) sigue pendiente (Google no lo deja en la prueba gratis). Volver a medir los km sin corredores (fuera del encargo). El conocimiento de Juan (sus respuestas sobre entregas) no se reescribió.
+
 ### 2026-11-27: ubicación exacta de entrega traída de Baby Caleb (en `claude/ubicacion-dcasa`, SIN PR, SIN desplegar)
 
 **Qué entró (solo en la rama):** el módulo `dcasa_ubicacion` y sus cambios asociados, adaptados: el cliente marca su casa en un mapa (checkout, «¡Gracias!», página del pedido, enlace por el chat), el envío sale del punto,

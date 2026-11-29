@@ -10,7 +10,11 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Estado al 2026-11-27: ubicación exacta de entrega (en la rama `claude/ubicacion-dcasa`, SIN desplegar)
+## Estado al 2026-11-29: ubicación exacta de entrega EN PRODUCCIÓN (`56e4a0b1a0b0`, PR #139; Juan desplegado)
+
+- **Hecho el 2026-11-29:** mapa, QR del chofer y avisos en producción; el mapa de Google carga. **Falta:** probar en vivo con el celular (WhatsApp oficial, Instagram, Messenger, Telegram); el puente de WhatsApp por QR (hoy sin configurar en producción); el límite diario de Google; volver a medir los km sin corredores; escribir en la base de conocimiento de Juan lo de la ubicación. Detalle de lo que sigue pendiente, más abajo.
+
+## Estado al 2026-11-27: ubicación exacta de entrega (historial: así estaba antes del despliegue)
 
 - **Fase 1 (aprobada el 2026-11-26): dejar D'CASA al nivel de Baby Caleb en ubicación y envíos.** El cliente marca su casa en un mapa (checkout, «¡Gracias!», página del pedido, enlace por el chat),
   el precio del envío sale del punto, el comprobante y la nota de entrega llevan un QR para el chofer y hay dos avisos encendidos (pedir la ubicación al confirmar y «Sale hoy»). Detalle en
