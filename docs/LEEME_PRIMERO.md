@@ -110,6 +110,14 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-11-29 (noche): Estable 5 y guía de Instagram rescatada (en `claude/ubicacion-dcasa`)
+
+**Qué:** la gerencia pidió «crear la última copia más estable y que esté disponible» y dejar solo `main` y las `estable-*`.
+- **Estable 5 registrada:** etiqueta `estable-5` en `56e4a0b1a0b0` (la puso la sesión orquestadora). `app_version` `56e4a0b1a0b0082b74336a4bd7aa438309976235` e `imagen_digest` `sha256:979a1599b5f177f0f47b8c7838e1b2dcea024bc016a655b287f4acb33a5a441b` comprobados contra los registros de Desplegar #81 y #82 (runs 46262676679 y 46265371973, ambos en verde). Está en `.github/versiones_estables.json`, en el botón `volver-a-estable.yml` y en `docs/VERSIONES_ESTABLES.md`; `probar_versiones_estables.py` pasa.
+- **Sin ensayar:** el botón nunca la desplegó en staging. Con el repositorio privado en plan gratis el botón no puede usar los secretos del entorno (plan de pago o repositorio público un momento).
+- **Guía rescatada:** `docs/INSTAGRAM_CON_CHROME.md` (de `claude/focused-galileo-j89010`, `c333b75`), marcada como del 2026-11-17 y no verificada después, con su fila en `docs/README.md`. Solo ese archivo.
+- **Ramas:** quedarán `main`, las `estable-*` y `estable-2026-11-29`; nada se borró (lo hace la gerencia al confirmar la lista).
+
 ### 2026-11-29 (tarde): cierre de D'CASA, limpieza y documentación final (en `claude/ubicacion-dcasa`; el PR a `main` lleva solo documentos y configuración)
 
 **Qué:** desarrollo de D'CASA **cerrado** por la gerencia («vamos a hacer la limpieza y la documentación final»; el repositorio ahora es **privado**). No hay más despliegues previstos.

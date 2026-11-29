@@ -1,4 +1,11 @@
 {
+  "estable-5": {
+    "desde": "2026-11-29 12:46 UTC (Desplegar 81 y reinicio Desplegar 82); Juan desplegado el mismo día",
+    "que_trae": "Todo hasta la ubicación exacta de entrega (mapa con punto, QR para el chofer, avisos «pedir ubicación» y «Sale hoy») y el cierre del desarrollo. NO se ensayó en staging con el botón de volver; el código sí pasó CI/CD #400 y staging antes de producción. Con el repositorio privado en plan gratis el botón no puede usar los secretos del entorno",
+    "codigo": "etiqueta estable-5 en 56e4a0b (PR #139, squash 1ac632f1 en main)",
+    "app_version": "56e4a0b1a0b0082b74336a4bd7aa438309976235",
+    "imagen_digest": "sha256:979a1599b5f177f0f47b8c7838e1b2dcea024bc016a655b287f4acb33a5a441b"
+  },
   "estable-4": {
     "desde": "2026-11-09 23:26 UTC (Desplegar 63); Juan hasta Desplegar Juan 20 (2026-11-11 02:21 UTC)",
     "que_trae": "Todo hasta el enlace para choferes, «Colchones» → WhatsApp y Dependabot (#100); Juan con WhatsApp oficial (131070 resuelto, pide el control y anota el fbtrace_id), Messenger e Instagram con fotos; sana y confirmada en producción por la dueña el 2026-11-11",
