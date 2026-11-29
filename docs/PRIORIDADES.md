@@ -10,6 +10,18 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-11-29 (cierre): desarrollo de D'CASA CERRADO
+
+La gerencia cerró el desarrollo el 2026-11-29: **no hay más despliegues previstos**, el repositorio es **privado** y las actualizaciones automáticas están apagadas (sin `.github/dependabot.yml`).
+Producción: `56e4a0b1a0b0` (ubicación exacta incluida; Juan desplegado). **Pendientes anotados (nadie los tiene en marcha):**
+1. **Volver a medir los km de la tabla de envíos sin corredores** (se midieron en carro, por corredores; los choferes no los usan). Necesita `envios-dcasa.html` de Gerencia y una clave temporal de Routes API; método en `docs/ENVIOS.md` de Baby Caleb, «Medir el archivo para otro punto de salida». Hasta aprobar la tarifa, el envío sale «por cotizar».
+2. **Google en cuenta de pago y límite diario:** la cuenta está en prueba gratis y Google no deja poner el límite diario de cuota (propuesto 500 por API); se pone al activar la cuenta completa. Presupuesto de 20 USD/mes con avisos ya puesto.
+3. **`puente-wa`:** su cambio de ubicación compartida (WhatsApp por QR) no se desplegó: ese canal no está configurado en producción (faltan `PUENTE` y `WA_TOKEN`); desplegarlo cuando se configure.
+4. **Pruebas en vivo de los canales** con celulares reales (WhatsApp oficial, Instagram, Messenger, Telegram) y con 3 o 4 personas que nunca compraron en línea.
+5. Escribir en la base de conocimiento de Juan lo de la ubicación (hoy sabe usar las herramientas, no explica con palabras propias).
+6. **Repositorio privado, plan gratis de GitHub:** ignora los secretos de los *environments*; un arreglo urgente en producción pide plan de pago o volver público el repositorio un momento (confirmar en la cuenta).
+7. Las dos pruebas visuales rojas de `website_dcasa` (portada a 390 px y texto de ayuda del buscador a 360 px) ya estaban en `main`.
+
 ## Estado al 2026-11-29: ubicación exacta de entrega EN PRODUCCIÓN (`56e4a0b1a0b0`, PR #139; Juan desplegado)
 
 - **Hecho el 2026-11-29:** mapa, QR del chofer y avisos en producción; el mapa de Google carga. **Falta:** probar en vivo con el celular (WhatsApp oficial, Instagram, Messenger, Telegram); el puente de WhatsApp por QR (hoy sin configurar en producción); el límite diario de Google; volver a medir los km sin corredores; escribir en la base de conocimiento de Juan lo de la ubicación. Detalle de lo que sigue pendiente, más abajo.

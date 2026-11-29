@@ -2,6 +2,10 @@
 
 > **¿Te pasaron este link para instalar el sistema en otro negocio?** Sigue [docs/REPLICAR.md](docs/REPLICAR.md) de
 > principio a fin. Antes de tocar nada, lee [`CLAUDE.md`](CLAUDE.md) (las reglas del repositorio).
+>
+> **El repositorio es privado desde el 2026-11-29.** Para clonarlo hace falta acceso (la gerencia invita a quien instala); los pasos
+> con submódulo y `--depth 1` están en [docs/REPLICAR.md §3](docs/REPLICAR.md). Con el plan gratis de GitHub, un repositorio privado
+> ignora los secretos de los *environments*: corregir algo en producción pide plan de pago o hacerlo público un momento.
 
 ## Qué es
 

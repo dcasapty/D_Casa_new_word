@@ -110,6 +110,19 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-11-29 (tarde): cierre de D'CASA, limpieza y documentación final (en `claude/ubicacion-dcasa`; el PR a `main` lleva solo documentos y configuración)
+
+**Qué:** desarrollo de D'CASA **cerrado** por la gerencia («vamos a hacer la limpieza y la documentación final»; el repositorio ahora es **privado**). No hay más despliegues previstos.
+- **El código de `main` sigue igual al desplegado:** `main` = `1ac632f1`; su árbol difiere del commit desplegado `56e4a0b1a0b0` solo en `docs/UBICACION.md` (+20 líneas). Producción: `56e4a0b1a0b0`.
+- **Dependabot apagado:** se quitó `.github/dependabot.yml`; los PR de Dependabot abiertos los cierra la gerencia. Los comentarios de `ci.yml` y `up-media.yml` que lo mencionan quedan (no se tocaron los flujos).
+- **Documentos al día:** esta bitácora, `PRIORIDADES.md` (desarrollo cerrado; pendientes: km sin corredores, Google en cuenta de pago y límite diario, `puente-wa`, pruebas en vivo de los canales),
+  `superpowers/ESTADO.md` final, `README.md`, `DESPLIEGUE.md` y `OPERACION.md` (sin Dependabot) y **`REPLICAR.md`** (repositorio privado, clonado con submódulo y `--depth 1`, claves de Google con las
+  cinco direcciones incluidas las `workers.dev`, reiniciar tras guardar secretos, punto de salida de los envíos y su medición, comprobar el submódulo y que no queden imágenes ni datos ajenos).
+- **Prueba del clon:** clon nuevo con `--depth 1 --recurse-submodules --shallow-submodules`: 83 s, submódulo `vendor/odoo` en `ba91c87ae`, 37 módulos, rutas de la guía existen, pesa 3,7 GB (detalle en `REPLICAR.md §3`).
+- **Repositorio privado con el plan gratis de GitHub:** ignora los secretos de los *environments*; corregir algo en producción pide plan de pago de GitHub o volver el repositorio público un momento (confirmar en la cuenta).
+- **Ramas (propuesta, no se borró nada):** sobran `claude/ubicacion-dcasa-probada` (mía, por error), y `claude/ubicacion-dcasa` y `claude/great-pascal-aps0z5` una vez unido. Se quedan las `estable-*`. Respaldos de la base sin tocar.
+- **Falta (pendientes anotados, sin dueño de código):** ver `PRIORIDADES.md`.
+
 ### 2026-11-29: ubicación exacta de entrega EN PRODUCCIÓN (`56e4a0b1a0b0`, PR #139)
 
 **En producción desde el 2026-11-29 12:46 UTC:** `56e4a0b1a0b0` (PR #139, squash `1ac632f1`, CI/CD #400 sobre `56e4a0b`, Desplegar #81 y reinicio #82 con el digest `sha256:979a1599…a441b`). Salud:

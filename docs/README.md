@@ -34,6 +34,7 @@
 | Saber cuánto cuesta un envío (la calculadora), cargar los lugares y la tarifa, aprobarla, y cómo se encendería en la página web | [ENVIOS.md](ENVIOS.md) |
 | La ubicación exacta de la entrega: el mapa del checkout, el enlace por el chat, el QR y la página del chofer, «Sale hoy» y la privacidad | [UBICACION.md](UBICACION.md) |
 | Cómo se trajo la ubicación a D'CASA: diseño aprobado y plan de trabajo | [superpowers/specs/2026-11-26-ubicacion-dcasa-diseno.md](superpowers/specs/2026-11-26-ubicacion-dcasa-diseno.md) · [superpowers/plans/2026-11-26-ubicacion-dcasa-plan.md](superpowers/plans/2026-11-26-ubicacion-dcasa-plan.md) |
+| Estado final del trabajo de la ubicación (hecho, probado, pendiente, seguridad, ramas) y las capturas antes/después | [superpowers/ESTADO.md](superpowers/ESTADO.md) · [capturas/ubicacion/LEEME.md](capturas/ubicacion/LEEME.md) |
 | Brian, el chat de ventas de la tienda web: qué hace, cómo se enciende, su presupuesto y qué no guarda | [BRIAN_TIENDA.md](BRIAN_TIENDA.md) |
 | Saber qué ve un cliente en «Mi cuenta» (sus compras, cuánto le falta de un abono, sus puntos) | [SOCIOS.md › Mi cuenta](SOCIOS.md#mi-cuenta) |
 | Crear o ubicar al equipo en Odoo (sin invitaciones por error) | [EQUIPO.md](EQUIPO.md) |

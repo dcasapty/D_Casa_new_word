@@ -646,7 +646,7 @@ actualización del módulo (`make update` o el despliegue) se lo quita.
 
 | Cada… | Qué |
 |---|---|
-| lunes | revisar los PR de Dependabot (actualizaciones): si el CI está en verde, aprobar. Los que suban PostgreSQL de versión mayor se cierran |
+| lunes | *(Dependabot apagado desde el 2026-11-29: ya no llegan PR de actualizaciones; ver [DESPLIEGUE.md](DESPLIEGUE.md))* |
 | despliegue | aprobarlo fuera del horario de venta y mirar el sitio al terminar |
 | mes | simulacro de restauración en staging; revisar la factura de Cloudflare (*Billable Usage*) y el reporte `DCASA_METRICA` del día 1 (¿la base se acerca a 0,7 GB?) |
 | enero | comprobar con `dcasa-respaldo info` que existe la copia anual del año que cerró |
