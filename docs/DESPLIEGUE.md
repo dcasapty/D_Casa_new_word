@@ -95,8 +95,10 @@ Los dos despliegues usan `.github/workflows/desplegar.yml`, que en este orden:
    vieja, luego el contenedor nuevo restaura desde R2 y corre la actualización de módulos).
 8. Deja en el resumen de la ejecución el **digest de la imagen** y el SHA, para poder volver atrás.
 
-Acciones de GitHub fijadas por SHA; `.github/dependabot.yml` propone cada lunes las actualizaciones de
-acciones, de `edge/` (npm) y de la imagen base (docker). Esos PR pasan por todo el CI.
+Acciones de GitHub fijadas por SHA. **Desde el 2026-11-29 no hay actualizaciones automáticas** (se quitó `.github/dependabot.yml` por
+decisión de la gerencia: desarrollo cerrado, nada que se mueva solo): las acciones, `edge/`, `juan/`, `puente-wa/` y la imagen base solo
+cambian a mano, con su prueba. Para volver a encenderlas, recrear `.github/dependabot.yml` (la versión anterior está en el historial de
+`main`, commit `1ac632f1` y anteriores).
 
 `.github/workflows/preview.yml` (a mano) levanta la misma imagen con datos de demostración y un túnel
 temporal; no toca ningún entorno.

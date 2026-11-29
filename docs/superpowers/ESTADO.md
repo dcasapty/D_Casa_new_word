@@ -1,38 +1,47 @@
-# Estado del trabajo: ubicación exacta en D'CASA
+# Estado final: ubicación exacta de entrega en D'CASA
 
-Rama `claude/ubicacion-dcasa` (desde `main` `d928a82`). Sin PR, sin unir, sin flujos, sin desplegar. Actualizado: 2026-11-27.
+Cerrado el **2026-11-29**. La ubicación está **en producción** (`56e4a0b1a0b0`, PR #139, Desplegar #81 y reinicio #82; Juan desplegado el mismo día).
+Desarrollo de D'CASA cerrado: sin más despliegues previstos. El repositorio es **privado**; Dependabot está apagado (`.github/dependabot.yml` quitado).
 
 ## Hecho
-- Diseño y plan (`specs/`, `plans/`); módulo `dcasa_ubicacion` y cambios asociados adaptados a D'CASA (chofer, tuteo, marca, sin corredores, retiro en tienda, privacidad, Guía, borde, Juan, puente).
-- Documentos: `docs/UBICACION.md`, prioridades, bitácora, contexto agéntico, Brian, Juan, índice. Capturas antes/después en `docs/capturas/ubicacion/` (celular 390 px y computadora, datos de prueba).
-- Revisión adversarial independiente hecha y sus 3 hallazgos útiles arreglados con pruebas.
+- Módulo `dcasa_ubicacion` y cambios asociados traídos de Baby Caleb y adaptados a D'CASA (chofer, tuteo, marca, «Ruta sin corredores», retiro en
+  tienda, privacidad, Guía, borde, Juan). Auditoría de claridad del formulario (instrucción única, resumen de la dirección, errores legibles, punto lejano).
+- Revisión adversarial independiente: 3 cierres (enlaces «Cómo llegar», envío con un pago abierto, QR que no tumba una venta).
+- Claves de Google creadas por la gerencia y guardadas como secretos en `dcasa-staging` y `dcasa`; **el contenedor las lee solo tras reiniciar**
+  (Desplegar #82). El mapa de Google carga en producción (comprobado en un navegador a 390 px).
+- Documentos: `docs/UBICACION.md`, `docs/REPLICAR.md` (§3, §6.15, §9, §12), bitácora de `LEEME_PRIMERO.md`, `PRIORIDADES.md`, `CONTEXTO_AGENTICO.md`,
+  Brian, Juan, índice; capturas antes/después en `docs/capturas/ubicacion/`.
 
 ## Probado (resultado real)
-- Odoo (`scripts/test.sh`, todos los módulos, etiquetas §5.4): 3.410 pruebas, 2 fallos, ambos de `website_dcasa` y ambos también en `main` (portada a 390 px; texto de ayuda del buscador a 360 px). Todo lo de `dcasa_ubicacion` pasa, con navegador.
-- `ruff check addons` limpio. `edge` 321/321, `juan` 2.091 pasan (40 saltadas de origen), `puente-wa` 678/678; typecheck limpio en los tres.
-- Compra de ensayo local a 390 y 1280 px.
+- `scripts/test.sh` con todos los módulos y las etiquetas de la guía: 3.410 pruebas, 2 fallos de `website_dcasa` que fallan igual en `main`
+  (portada a 390 px y texto de ayuda del buscador a 360 px). CI/CD #400 sobre `56e4a0b`: 7.513 pruebas de Odoo, 0 fallos; staging sano.
+- `ruff check addons` limpio; borde 321, Juan 2.091, puente 678 pruebas, tipos limpios.
+- Producción: `/dcasa/salud` con la versión nueva y `base_al_dia: true`; el pago trae el bloque nuevo y el mapa; `/u/…` inválido da 404 sin caché.
+- Compra de ensayo local a 390 y 1280 px; en producción, «Entrega a domicilio» se elige sola al marcar la casa. En esa prueba el envío salió
+  «por cotizar»; más tarde el 2026-11-29 la tarifa figura **aprobada por Gerencia** en el sistema (no se repitió la compra con la tarifa aprobada).
 
-## No probado
-- El mapa real de Google (claves sin crear), la restricción de la clave a las cinco direcciones, staging y producción.
-- Las dos pruebas visuales de `website_dcasa` quedan rojas por un problema que ya estaba en `main`.
+## No probado / pendiente (anotado en `PRIORIDADES.md`)
+- **Km sin corredores:** la tabla de envíos se midió en carro, por corredores; los choferes no los usan. Volver a medir (archivo `envios-dcasa.html` de
+  Gerencia y clave temporal de Routes API). La tarifa aprobada usa esos km: al medir de nuevo, los precios pueden cambiar.
+- **Google en cuenta de pago y límite diario:** la cuenta está en prueba gratis (si termina así, el mapa deja de funcionar) y Google no deja poner el límite diario de cuota (propuesto: 300 por API).
+- **`puente-wa`:** su cambio de ubicación compartida **no se desplegó** porque el canal de WhatsApp por QR no está configurado en producción (faltan
+  `PUENTE` y `WA_TOKEN`); desplegarlo cuando se configure.
+- **Pruebas en vivo con personas y celulares reales** de WhatsApp oficial, Instagram, Messenger y Telegram; y con 3 o 4 personas que nunca compraron
+  en línea (claridad del formulario).
+- El conocimiento de Juan (sus respuestas sobre entregas) no se reescribió.
+- Las dos pruebas visuales rojas de `website_dcasa` (ya estaban en `main`).
 
-## Pendiente (no se puede avanzar sin la persona o Gerencia)
-- Claves de Google en `dcasa-staging` y luego `dcasa` (nunca por el chat). El «sí» de Gerencia a las capturas. CI a staging (con «sí» explícito) y comprar en staging.
-- Volver a medir los km sin corredores (necesita `envios-dcasa.html` y una clave temporal de Routes API): fuera del encargo, anotado en prioridades.
-- Decisiones elegidas por mí, reversibles: avisos encendidos como se aprobó; el cambio automático a domicilio no ocurre con un pago abierto; la guardia de Juan deja pasar las frases fijas con ícono.
+## Seguridad
+- 2026-11-28 21:06 UTC: el sistema anti-abuso de GitHub suspendió la cuenta y le puso contraseña aleatoria (a la misma hora de un PR unido desde la
+  nube); soporte (#5073229) la reactivó. El registro de actividad **no muestra accesos ajenos** (la exportación no trae IP). Contraseña nueva, verificación
+  en dos pasos, Claude reconectado; Cloudflare y Resend pierden la autorización de GitHub y hay que volver a darla si se usan con «Iniciar sesión con GitHub».
+- Con el repositorio privado y el plan gratis, GitHub ignora los secretos de los *environments*: **un despliegue de arreglo a producción pide plan de pago
+  o volver público el repositorio un momento** (confirmar en la cuenta). Producción sigue funcionando.
 
-## Claves de Google (2026-11-27)
-- Hechas por la persona con Claude en Chrome: proyecto «DCASA», dos claves restringidas (navegador: cinco direcciones y solo Maps JavaScript API; servidor: solo Geocoding API), presupuesto 20 USD con avisos, secretos `GOOGLE_MAPS_CLAVE_NAVEGADOR` y `GOOGLE_MAPS_CLAVE_SERVIDOR` en `dcasa-staging` (tipo Secret, verificados por nombre, sin ver valores). `dcasa` (producción) sin tocar.
-- Pendiente: límite diario de 500 (Google no lo permite en la prueba gratis). Mapa real aún sin probar: falta el «sí» para staging.
-
-## Staging (2026-11-28)
-- CI/CD #399 sobre `91ecfe0`: todas las pruebas pasaron (7.513 de Odoo, 0 fallos) y se desplegó a staging y Juan a staging. `/dcasa/salud` de staging: versión `91ecfe085c02`, `base_al_dia: true`.
-- **El mapa real de Google carga en staging** con las dos claves (compra de ensayo a 390 px: aparece el mapa con el pin sobre una calle real; captura `docs/capturas/ubicacion/staging-cel-mapa-de-google.jpg`).
-- No terminé la compra de ensayo en staging: con un punto «Fuera de nuestra lista» (mi punto de prueba no está en la tabla real) «Confirmar» se quedó en la dirección; falta llenar a mano «Barriada o calle» y «Ciudad» y revisar ese caso (ver UBICACION.md, «Lo que encontró la compra en staging»).
-- Producción sin tocar (`db643284ce49`). Falta el «sí» de la persona sobre si Gerencia aprobó las capturas.
-
-## Bloqueos
-- Ninguno técnico. Esta sesión no puede escribirle a la sesión orquestadora (permiso): este archivo es el canal.
+## Ramas y respaldos (no se borró nada)
+- Sobran probablemente: `claude/ubicacion-dcasa-probada` (la creé por error, mismo código que `claude/ubicacion-dcasa`; GitHub no me dejó borrarla), y
+  `claude/ubicacion-dcasa` y `claude/great-pascal-aps0z5` una vez unido todo. Propuesta; la gerencia decide. Las ramas `estable-*` se quedan.
+- Respaldos de la base: sin tocar.
 
 ## Siguiente paso
-Con el «sí» de la persona: PR (no se abrió) y CI a staging; comprar en staging con las claves puestas.
+Nada del lado del código. Si la gerencia retoma: tarifa y km sin corredores, cuenta de Google de pago, y probar los canales en vivo.

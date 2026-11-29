@@ -4,7 +4,7 @@ Guía completa para clonar este repositorio e instalar el sistema (Odoo 19 Commu
 Juan, Brian y Sofía, en Cloudflare) para **otra empresa**, de punta a punta. Está escrita para una persona técnica (o
 una sesión de Claude) que la sigue con solo el enlace del repositorio, sin adivinar.
 
-**Verificada contra el código el 2026-11-06** (commit base `700c34a`). Cada dato lleva el archivo (y la línea cuando
+**Verificada contra el código el 2026-11-06** (commit base `700c34a`); **puesta al día el 2026-11-29** con la ubicación exacta de entrega (`56e4a0b1a0b0`), el repositorio privado y el clon de prueba (§3, §6.15, §9, §12). Cada dato lleva el archivo (y la línea cuando
 ayuda) de donde sale. Si algo de aquí no coincide con el código, **manda el código**: dilo y corrige esta guía (§13).
 
 | Archivo | Qué tiene |
@@ -140,7 +140,10 @@ Barras, Existencias, Marketing, Migración, Contabilidad y Consolidación (sobre
 
 ## 3. Copiar el repositorio
 
-El original es público (`https://github.com/dcasapty/D_Casa_new_word`, ver `README.md`).
+El original es **privado** desde el 2026-11-29 (`https://github.com/dcasapty/D_Casa_new_word`, ver `README.md`): quien instala necesita
+acceso. La gerencia lo da invitando a esa persona como colaboradora (basta lectura) o, si no queda otra, haciendo el repositorio
+público un momento mientras se clona. Con acceso, el clon pide credenciales de GitHub: `gh auth login`, o un token de acceso personal
+de solo lectura como contraseña del clon por HTTPS (nunca escrito en un archivo del repositorio).
 
 **A. Copia propia con la historia (recomendado).** La gerencia del negocio crea un repositorio **vacío** (sin README) en su cuenta de
 GitHub, y quien instala:
@@ -148,6 +151,7 @@ GitHub, y quien instala:
 ```bash
 git clone --recurse-submodules --shallow-submodules https://github.com/dcasapty/D_Casa_new_word.git negocio
 cd negocio
+git submodule status                              # vendor/odoo SIN «-» delante: el submódulo bajó (si no: git submodule update --init --depth 1)
 git remote rename origin upstream                 # el original, para traer mejoras (§8)
 git remote add origin https://github.com/<cuenta>/<repo>.git
 git push -u origin main
@@ -157,7 +161,10 @@ La historia hace falta para traer mejoras con `git merge`. Pesa: la carpeta de o
 2026-11-06, sobre todo por las fotos originales de `fuentes/` (994 MB en el árbol). Borrar `fuentes/` en la copia
 aligera el árbol, no la historia.
 
-**B. Fork.** Un fork de un repositorio público queda público, y GitHub **apaga Actions** en el fork hasta que alguien
+**A'. Copia ligera, sin historia** (solo para mirar o probar; no sirve para traer mejoras con `git merge`):
+`git clone --depth 1 --recurse-submodules --shallow-submodules <url> negocio`. «Ligera» es relativo: pesa ~3,7 GB (ver «Prueba del clon» abajo).
+
+**B. Fork.** Un fork de un repositorio privado queda privado y necesita acceso a la fuente; uno de un repositorio público queda público, y GitHub **apaga Actions** en el fork hasta que alguien
 lo encienda (*Actions › I understand my workflows, go ahead and enable them*).
 
 **El submódulo `vendor/odoo`** apunta a un commit de `https://github.com/odoo/odoo.git` rama 19.0 (`.gitmodules`). El
@@ -169,6 +176,20 @@ repositorio guarda solo a qué commit apunta. Si el clon se hizo sin `--recurse-
 `***`) y GitHub ofrece *Required reviewers* en los environments. En uno privado de los planes Free, Pro o Team no lo
 ofrece: la aprobación de producción es el clic de quien lanza el despliegue, solo desde `main`
 (`.github/workflows/desplegar.yml:74-76`).
+
+**Aviso (2026-11-29): repositorio privado con el plan gratis de GitHub.** Por lo que indicó la gerencia, en un repositorio privado del
+plan gratis GitHub **ignora los secretos y variables de los *environments*** (`staging` y `production`), y los flujos de despliegue
+dependen de ellos (`Secretos y variables completos, sin marcadores`, `desplegar.yml`). Consecuencia: **un despliegue a producción
+(un arreglo urgente) pide un plan de pago de GitHub (Team) o volver el repositorio público un momento**; confirmarlo en la cuenta
+antes de necesitarlo. Producción sigue funcionando sin tocar nada. Si se vuelve público: antes, buscar secretos en el historial
+(`git log -p | rg -i "(api[_-]?key|token|secret)"`) y revisar que el repositorio no tenga datos de personas.
+
+**Prueba del clon (2026-11-29).** Un clon nuevo, `git clone --depth 1 --recurse-submodules --shallow-submodules` del repositorio privado
+(con acceso de lectura), sobre `main` (`1ac632f1`): **83 segundos**, sin errores. Resultado: `git rev-parse --is-shallow-repository` →
+`true`; `git submodule status` → `ba91c87ae… vendor/odoo` (sin «-»: el submódulo bajó); 37 módulos en `addons/` incluido `dcasa_ubicacion`;
+la comprobación de rutas del §13 → «Todas las rutas existen». **Pesa 3,7 GB**: `.git` 1,4 GB, `vendor/odoo` 1,2 GB y `fuentes/` 994 MB (las
+fotos originales del catálogo de D'CASA, que el negocio nuevo debe borrar: §4.1 y §11). Hace falta espacio libre (≥ 8 GB con las
+dependencias de las pruebas) y paciencia la primera vez.
 
 ## 4. Lo propio de D'CASA que hay que cambiar
 
@@ -459,6 +480,38 @@ revisión de la app para contestar a todos).
   volver a desplegar Juan. Solo con un número **de prueba** en staging ([JUAN_PUENTE.md](JUAN_PUENTE.md)). Con la API
   oficial no hace falta.
 
+### 6.15 La ubicación exacta de entrega (`dcasa_ubicacion`)
+
+Qué hace y cómo se usa: [UBICACION.md](UBICACION.md). Lo que hay que hacer en una instalación nueva:
+
+1. **Google Cloud** (con la tarjeta de la gerencia): proyecto propio con facturación, **presupuesto con alertas** y las APIs *Maps
+   JavaScript* y *Geocoding* (Places no hace falta). Dos claves:
+   - **del navegador** (`GOOGLE_MAPS_CLAVE_NAVEGADOR`), restringida a *Maps JavaScript API* y a estas direcciones: el dominio
+     propio `dominio.com/*`, `www.dominio.com/*`, `staging.dominio.com/*` **y** las del Worker en workers.dev:
+     `<worker>.<subdominio>.workers.dev/*` y `<worker>-staging.<subdominio>.workers.dev/*` (la guía de Baby Caleb las olvidó y el
+     staging respondía ahí); `*` al final de cada una;
+   - **del servidor** (`GOOGLE_MAPS_CLAVE_SERVIDOR`), solo *Geocoding API*.
+   El **límite diario de cuota** no se deja cambiar mientras la cuenta de Google esté en la prueba gratis: ponerlo (por ejemplo 500 por
+   día y por API) cuando se active la cuenta completa.
+2. **Guardarlas como secretos del Worker** de cada entorno (panel de Cloudflare, nunca por el chat ni en GitHub). **Reiniciar después**:
+   el contenedor lee las variables al arrancar y un despliegue nuevo a veces las arranca con las del arranque anterior; lo seguro es
+   volver a desplegar la misma versión (`Desplegar`, mismo `imagen_digest` y `app_version`, con respaldo previo). Comprobar con un
+   navegador a 390 px: en `/shop/checkout` el bloque `#div_dcasa_ubicacion` trae `data-clave` y aparece `.gm-style` (sin eso, el
+   bloque funciona sin mapa y lo dice `o_dcasa_sin_mapa`).
+3. **El punto de salida de los envíos y su medición.** En este repositorio `dcasa_envios` mide desde la tienda de D'CASA. Baby Caleb ya
+   hizo el punto de salida **propio de cada negocio** (viene del archivo de envíos o lo escribe Gerencia) y el límite de km
+   (commits `4f8a3e3e`, `65db0736` y `ca3c8a87` de su repositorio): **traerlo antes de instalar en otro negocio**. Los km se miden con la
+   Routes API de Google desde el punto de salida a cada lugar del archivo (`envios-<negocio>.html`); el método está en `docs/ENVIOS.md`
+   de Baby Caleb, «Medir el archivo para otro punto de salida». **Los km de D'CASA se midieron en carro por corredores** y sus choferes
+   no los usan: hay que volver a medir sin corredores (pendiente en `PRIORIDADES.md`). Hasta que la gerencia apruebe la tarifa, el
+   envío sale «por cotizar» y la vendedora lo cotiza.
+4. **Los textos y la marca:** todo dice «chofer» y «Ruta sin corredores» (los choferes de D'CASA no usan corredores): cambiar si el negocio
+   entrega distinto. La política de privacidad (`website_dcasa/views/legal_templates.xml`) dice que se guarda el punto exacto de la casa
+   y que Google lo ve: revisarla con la asesoría legal del negocio. Juan sin emojis salvo las frases fijas de la ubicación
+   (`FRASES_FIJAS_CON_ICONO` en `juan/src/dcasa/prompt.ts`): si cambia el tono de Juan, cambian a la vez esas frases y las de Odoo.
+5. **Si no hay tienda física:** «Retiro en tienda» y el cambio automático a domicilio (`_dcasa_ubic_elegir_domicilio`,
+   `addons/dcasa_ubicacion/models/delivery.py`) hay que revisarlos.
+
 ## 7. Adaptar sin bifurcar la lógica
 
 **Se cambia (datos y configuración):** lo de [VALORES_DE_LA_EMPRESA.md](replicar/VALORES_DE_LA_EMPRESA.md), las
@@ -533,6 +586,11 @@ git merge upstream/main          # los conflictos caen casi siempre en los archi
 - [ ] Brian: contesta en el panel; su tope de gasto puesto; Telegram con lista de chats permitidos.
 - [ ] Doble factor enrolado por **dos** administradores; usuarios uno por persona; `admin` no se comparte.
 - [ ] Puerta del equipo probada en `"0"`, luego `"avisar"`; en `"1"` solo cuando nadie aparece «sin pasar por la puerta».
+- [ ] El submódulo `vendor/odoo` está en su commit (`git submodule status` sin «-» al inicio) y ninguna imagen, foto ni dato ajeno quedó en
+      el árbol: `fuentes/`, `up media/`, `addons/dcasa_catalogo/static/img/productos/`, capturas de `docs/capturas/` y el archivo de
+      envíos de otro negocio.
+- [ ] La ubicación: el mapa de Google carga en staging y en producción **después de reiniciar** (§6.15), con la clave restringida a las
+      cinco direcciones; compra de ensayo a 390 px marcando la casa; el comprobante y la nota de entrega llevan el QR.
 - [ ] Respaldos: `pgbackrest/`, `adjuntos/` y, al día siguiente, `pg_dump/` en el bucket; simulacro con R2 de verdad
       hecho en staging.
 - [ ] Barandas de costo: alertas de presupuesto y reglas de ciclo de vida de R2.
@@ -606,6 +664,10 @@ Sacadas de [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md), donde está cada una co
 - **El origen de las fotos del sitio** que no son del tema Loftspace ([REDISENO.md › Fotografía](historico/REDISENO.md)).
 - **WhatsApp en coexistencia** (la app del teléfono y la API a la vez) y la forma del aviso de «eco»: sin verificar contra
   Meta ([JUAN_CANALES.md §1](JUAN_CANALES.md)).
+- **GitHub privado en el plan gratis:** que ignore los secretos de los *environments* es lo que dijo la gerencia el 2026-11-29; no se
+  verificó en la cuenta ni en la documentación de GitHub (§3).
+- **El mapa de Google con los límites de cuota** (cuenta de pago) y **los canales con personas reales** (WhatsApp oficial, Instagram,
+  Messenger, Telegram) no se probaron de punta a punta; solo con simuladores y el mapa en un navegador.
 - **Regla general:** si un documento no coincide con el código, manda el código (y se corrige el documento).
 
 ## 13. Mantener esta guía al día
