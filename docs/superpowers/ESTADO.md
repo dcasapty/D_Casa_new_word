@@ -39,8 +39,12 @@ Desarrollo de D'CASA cerrado: sin más despliegues previstos. El repositorio es 
   o volver público el repositorio un momento** (confirmar en la cuenta). Producción sigue funcionando.
 
 ## Ramas y respaldos (no se borró nada)
-- Sobran probablemente: `claude/ubicacion-dcasa-probada` (la creé por error, mismo código que `claude/ubicacion-dcasa`; GitHub no me dejó borrarla), y
-  `claude/ubicacion-dcasa` y `claude/great-pascal-aps0z5` una vez unido todo. Propuesta; la gerencia decide. Las ramas `estable-*` se quedan.
+- **Estable 5:** etiqueta `estable-5` en `56e4a0b` (la puso la sesión orquestadora) y anotada en `.github/versiones_estables.json`, en el botón
+  «Volver a una versión estable» y en `docs/VERSIONES_ESTABLES.md`. **No se ensayó en staging**, y con el repositorio privado en plan gratis el botón
+  no puede usar los secretos del entorno.
+- Quedarán solo `main`, las ramas `estable-*` y la `estable-2026-11-29` (copia de `main` al cerrar). Sobran: `claude/ubicacion-dcasa-probada` (la creé
+  por error; GitHub no me dejó borrarla), `claude/ubicacion-dcasa`, `claude/great-pascal-aps0z5` y las demás `claude/…`. **No borré ninguna:** las borra la
+  gerencia en GitHub › Branches cuando confirme la lista.
 - Respaldos de la base: sin tocar.
 
 ## Siguiente paso
