@@ -14,8 +14,8 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 La gerencia cerró el desarrollo el 2026-11-29: **no hay más despliegues previstos**, el repositorio es **privado** y las actualizaciones automáticas están apagadas (sin `.github/dependabot.yml`).
 Producción: `56e4a0b1a0b0` (ubicación exacta incluida; Juan desplegado). **Pendientes anotados (nadie los tiene en marcha):**
-1. **Volver a medir los km de la tabla de envíos sin corredores** (se midieron en carro, por corredores; los choferes no los usan). Necesita `envios-dcasa.html` de Gerencia y una clave temporal de Routes API; método en `docs/ENVIOS.md` de Baby Caleb, «Medir el archivo para otro punto de salida». Hasta aprobar la tarifa, el envío sale «por cotizar».
-2. **Google en cuenta de pago y límite diario:** la cuenta está en prueba gratis y Google no deja poner el límite diario de cuota (propuesto 500 por API); se pone al activar la cuenta completa. Presupuesto de 20 USD/mes con avisos ya puesto.
+1. **Volver a medir los km de la tabla de envíos sin corredores** (se midieron en carro, por corredores; los choferes no los usan). Necesita `envios-dcasa.html` de Gerencia y una clave temporal de Routes API; método en `docs/ENVIOS.md` de Baby Caleb, «Medir el archivo para otro punto de salida». La tarifa ya está **aprobada por Gerencia** (comprobado en el sistema el 2026-11-29) con esos km medidos por corredores: al volver a medir, los precios pueden cambiar y la tarifa vuelve a revisión.
+2. **Google en cuenta de pago y límite diario:** la cuenta está en prueba gratis y, si la prueba termina sin activar la cuenta de pago, el mapa deja de funcionar; en prueba Google no deja poner el límite diario de cuota (propuesto 300 por API, para quedar bajo las 10.000 gratis al mes; confirmar la cifra en la página de precios); se pone al activar la cuenta completa. Presupuesto de 20 USD/mes con avisos ya puesto.
 3. **`puente-wa`:** su cambio de ubicación compartida (WhatsApp por QR) no se desplegó: ese canal no está configurado en producción (faltan `PUENTE` y `WA_TOKEN`); desplegarlo cuando se configure.
 4. **Pruebas en vivo de los canales** con celulares reales (WhatsApp oficial, Instagram, Messenger, Telegram) y con 3 o 4 personas que nunca compraron en línea.
 5. Escribir en la base de conocimiento de Juan lo de la ubicación (hoy sabe usar las herramientas, no explica con palabras propias).
@@ -38,7 +38,7 @@ Producción: `56e4a0b1a0b0` (ubicación exacta incluida; Juan desplegado). **Pen
 - **Pendiente, fuera de este encargo: volver a medir los km de la tabla de envíos sin corredores.** La tabla actual se midió en carro, por corredores (autopistas de peaje), y los choferes de D'CASA no los usan. Necesita el
   archivo `envios-dcasa.html` de Gerencia y una clave temporal de Routes API; el método está en `docs/ENVIOS.md` de Baby Caleb, «Medir el archivo para otro punto de salida». Los enlaces de Waze y Google
   Maps **no** se afirma que eviten peajes: cada chofer activa «Evitar peajes» en su teléfono.
-- **Decisión de la persona responsable:** la tarifa de envíos sigue «en revisión»: hasta que Gerencia la apruebe, el mapa dice «por cotizar». No se cambiaron precios.
+- **Así estaba el 2026-11-27 (ya no):** la tarifa de envíos seguía «en revisión» y el mapa decía «por cotizar». El 2026-11-29 figura **aprobada por Gerencia**.
 - **Privacidad:** se guarda el punto exacto de la casa (cambia la regla del issue #25) y la política de privacidad ya lo dice; el modelo de IA no recibe el punto, Google sí.
 
 ## Estado al 2026-11-22

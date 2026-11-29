@@ -17,13 +17,13 @@ Desarrollo de D'CASA cerrado: sin más despliegues previstos. El repositorio es 
   (portada a 390 px y texto de ayuda del buscador a 360 px). CI/CD #400 sobre `56e4a0b`: 7.513 pruebas de Odoo, 0 fallos; staging sano.
 - `ruff check addons` limpio; borde 321, Juan 2.091, puente 678 pruebas, tipos limpios.
 - Producción: `/dcasa/salud` con la versión nueva y `base_al_dia: true`; el pago trae el bloque nuevo y el mapa; `/u/…` inválido da 404 sin caché.
-- Compra de ensayo local a 390 y 1280 px; en producción, «Entrega a domicilio» se elige sola al marcar la casa y el envío sale «por cotizar»
-  (tarifa «en revisión»).
+- Compra de ensayo local a 390 y 1280 px; en producción, «Entrega a domicilio» se elige sola al marcar la casa. En esa prueba el envío salió
+  «por cotizar»; más tarde el 2026-11-29 la tarifa figura **aprobada por Gerencia** en el sistema (no se repitió la compra con la tarifa aprobada).
 
 ## No probado / pendiente (anotado en `PRIORIDADES.md`)
 - **Km sin corredores:** la tabla de envíos se midió en carro, por corredores; los choferes no los usan. Volver a medir (archivo `envios-dcasa.html` de
-  Gerencia y clave temporal de Routes API). Hasta aprobar la tarifa, el envío sale «por cotizar».
-- **Google en cuenta de pago y límite diario:** la cuenta está en prueba gratis y Google no deja poner el límite diario de cuota (propuesto: 500 por API).
+  Gerencia y clave temporal de Routes API). La tarifa aprobada usa esos km: al medir de nuevo, los precios pueden cambiar.
+- **Google en cuenta de pago y límite diario:** la cuenta está en prueba gratis (si termina así, el mapa deja de funcionar) y Google no deja poner el límite diario de cuota (propuesto: 300 por API).
 - **`puente-wa`:** su cambio de ubicación compartida **no se desplegó** porque el canal de WhatsApp por QR no está configurado en producción (faltan
   `PUENTE` y `WA_TOKEN`); desplegarlo cuando se configure.
 - **Pruebas en vivo con personas y celulares reales** de WhatsApp oficial, Instagram, Messenger y Telegram; y con 3 o 4 personas que nunca compraron
