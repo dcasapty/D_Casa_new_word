@@ -20,7 +20,10 @@ LEEME_PRIMERO y en CONTEXTO_AGENTICO (incidente 7). **Pendiente:**
    repositorio público otra vez (o plan de pago de GitHub).
 3. **¿Factura automática al pagar en línea?** Hoy los pagos de Tilopay y Yappy confirman el pedido y registran el cobro,
    pero la factura la hace el equipo («por facturar»); el correo al cliente sale con la factura pagada. Lo decide la
-   gerencia con la contadora (cada factura publicada es factura electrónica).
+   gerencia con la contadora. **Desde el 2026-12-01 (en la rama)**, si se enciende, el cliente recibe un solo correo
+   (el de D'CASA «al pagar») y la entrega solo sale si lleva productos.
+2b. **Unir y desplegar el arreglo del «¡Vaya!»** (PR #143 + el cierre de uno solo a la vez, CONTEXTO_AGENTICO
+   incidente 8): necesita el «sí» de la gerencia y el repositorio público un rato.
 4. Pedirle a Tilopay por escrito de dónde sale el prefijo de la cuenta y si `consult` lo aplica solo (TILOPAY.md §8.4).
 
 ## Estado al 2026-11-29 (cierre): desarrollo de D'CASA CERRADO

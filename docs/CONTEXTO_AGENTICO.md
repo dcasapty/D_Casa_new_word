@@ -201,6 +201,24 @@ uno antes:
 - **Desplegar con el repositorio privado en plan gratis:** no se puede (los secretos del *environment* no llegan). Se
   hizo con el repositorio público un rato; volver a ponerlo privado al terminar.
 
+### 8. 2026-12-01 · «¡Vaya! RPC_ERROR» justo después de cobrar (dos procesos cerrando el mismo pago)
+
+- **Síntoma:** S02072 y S02078 (pruebas de la gerencia, $1.07): Tilopay cobró, la página mostró «¡Vaya! Ocurrió un
+  error» y después «¡Gracias por tu compra!»; por unos minutos el pedido seguía como cotización y luego quedó «venta
+  confirmada» (lo cerró la tarea).
+- **Causa (la más probable; el registro del contenedor no se llegó a ver):** al confirmar el pago se despierta la tarea
+  que lo cierra (`_dcasa_tilopay_adelantar_el_cierre`) y, a la vez, la página «Estado del pago» llama a `_post_process`.
+  Los dos confirman el mismo pedido; el segundo choca y, si el error no es de base de datos, Odoo lo muestra como
+  «¡Vaya!» y deshace todo lo de esa petición. **En local, con todos los módulos instalados y sin nada en paralelo, el
+  pago se cierra a la primera** (no se reproduce sin la concurrencia).
+- **Arreglo:** `_post_process` toma la fila de la transacción con `FOR UPDATE NOWAIT`: quien llega segundo recibe un
+  error operativo (`LockNotAvailable` o `SerializationFailure`), que `poll_status` convierte en «retry» y la tarea deja
+  para su próxima vuelta (`test_si_la_tarea_ya_esta_cerrando_el_pago_la_pagina_espera_su_turno`). Y la red de antes:
+  cualquier otro error del cierre con el pago hecho también se vuelve «retry» (`2f0885c7`).
+- **Lección:** el «¡Vaya!» de `/payment/status/poll` deja la traza en el registro del **contenedor**
+  («Encountered an error while post-processing transaction»), no en el del Worker. Y lo que solo pasa en producción
+  suele ser concurrencia: la prueba local de punta a punta lo descarta rápido.
+
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
 - **2026-10-01** · El contenedor no arrancaba en Cloudflare: `pg_ctl -l /dev/stderr` falla con ENXIO porque ahí stderr
