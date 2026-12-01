@@ -184,6 +184,41 @@ uno antes:
   datos de tamaño real, cronometrando cada pantalla lenta del registro (tiempo, CPU y `cr.sql_log_count`) y
   `cProfile` sobre la peor. La pista de la dueña («algo de lo último que implementamos») era correcta.
 
+### 7. 2026-11-30 · Tilopay cobró y el pedido se quedó «sin terminar» (el prefijo de la cuenta)
+
+- **Síntoma:** el cliente pagó con tarjeta (aprobado en el panel de Tilopay, cobrado en su banco) y se quedó en «Estamos
+  confirmando tu pago»; en Odoo la transacción en «Borrador» con «Última respuesta de Tilopay: sin_registro» en cada
+  consulta (retorno, reloj y tarea).
+- **Causa:** la cuenta de Tilopay guarda la orden con un prefijo propio delante («PFC032337-» + la nuestra; se ve en
+  «Número de orden» del panel) y `evaluar_consulta` exigía `orderNumber == orden`. La documentación de Tilopay no habla
+  de prefijos; la cuenta de Baby Caleb no lo pone.
+- **Arreglo:** `es_nuestra_orden` (UN prefijo de letras y números + guion + la nuestra entera), `_dcasa_tilopay_buscar`
+  sin el prefijo, y plan B con `consultTransactions` cuando `consult` no la reconoce (`tests/test_prefijo.py`).
+- **Lección:** ante «cobrado y sin confirmar», comparar el «Número de orden» del panel de Tilopay con «Orden en
+  Tilopay» de la transacción (Facturación › Transacciones de pago, con `?debug=1`). Una transacción vieja «sin registro»
+  se rescata abriendo `/payment/tilopay/return?order=<la orden como la muestra Tilopay>`: no paga nada, solo marca la
+  señal y la tarea la pregunta primero en su siguiente vuelta (hasta 3 días después de creada).
+- **Desplegar con el repositorio privado en plan gratis:** no se puede (los secretos del *environment* no llegan). Se
+  hizo con el repositorio público un rato; volver a ponerlo privado al terminar.
+
+### 8. 2026-12-01 · «¡Vaya! RPC_ERROR» justo después de cobrar (dos procesos cerrando el mismo pago)
+
+- **Síntoma:** S02072 y S02078 (pruebas de la gerencia, $1.07): Tilopay cobró, la página mostró «¡Vaya! Ocurrió un
+  error» y después «¡Gracias por tu compra!»; por unos minutos el pedido seguía como cotización y luego quedó «venta
+  confirmada» (lo cerró la tarea).
+- **Causa (la más probable; el registro del contenedor no se llegó a ver):** al confirmar el pago se despierta la tarea
+  que lo cierra (`_dcasa_tilopay_adelantar_el_cierre`) y, a la vez, la página «Estado del pago» llama a `_post_process`.
+  Los dos confirman el mismo pedido; el segundo choca y, si el error no es de base de datos, Odoo lo muestra como
+  «¡Vaya!» y deshace todo lo de esa petición. **En local, con todos los módulos instalados y sin nada en paralelo, el
+  pago se cierra a la primera** (no se reproduce sin la concurrencia).
+- **Arreglo:** `_post_process` toma la fila de la transacción con `FOR UPDATE NOWAIT`: quien llega segundo recibe un
+  error operativo (`LockNotAvailable` o `SerializationFailure`), que `poll_status` convierte en «retry» y la tarea deja
+  para su próxima vuelta (`test_si_la_tarea_ya_esta_cerrando_el_pago_la_pagina_espera_su_turno`). Y la red de antes:
+  cualquier otro error del cierre con el pago hecho también se vuelve «retry» (`2f0885c7`).
+- **Lección:** el «¡Vaya!» de `/payment/status/poll` deja la traza en el registro del **contenedor**
+  («Encountered an error while post-processing transaction»), no en el del Worker. Y lo que solo pasa en producción
+  suele ser concurrencia: la prueba local de punta a punta lo descarta rápido.
+
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
 - **2026-10-01** · El contenedor no arrancaba en Cloudflare: `pg_ctl -l /dev/stderr` falla con ENXIO porque ahí stderr
