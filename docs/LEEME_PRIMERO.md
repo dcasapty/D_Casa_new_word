@@ -110,6 +110,26 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-11-30 / 12-01: Tilopay cobraba y el pedido no se confirmaba — arreglado EN PRODUCCIÓN (`12f7903304ae`, PR #142)
+- **Qué pasó:** S02065 ($1.07 con tarjeta, prueba de la gerencia): «Aprobada» en el panel de Tilopay y el cliente
+  esperando en «Estamos confirmando tu pago»; en Odoo «sin terminar», «Última respuesta: sin_registro». La cuenta de
+  Tilopay guarda nuestra orden con **un prefijo de la cuenta y un guion delante** («PFC032337-S02065-2c14921b») y la
+  consulta exigía la orden exacta. En Baby Caleb (otra cuenta) no pasó.
+- **Arreglo** (el mismo en Baby Caleb): la orden se reconoce con UN prefijo de letras y números delante; el retorno y el
+  aviso la buscan también sin él; y si `consult` no la reconoce, se busca en los movimientos de la cuenta
+  (`consultTransactions`). Revisión adversarial: nada grave; lo que encontró se corrigió en la «segunda vuelta».
+- **En producción el 2026-12-01 ~03:20 UTC:** CI/CD #403 sobre `12f79033` (todo en verde, staging sano), PR #142 (squash
+  `05d8b409`, mismo árbol), Desplegar #83 con `sha256:06a1b49b…d9d6f0`. Salud: `{"ok": true, "version": "12f7903304ae",
+  "base_al_dia": true, "humo": "ok"}`. **S02065 se confirmó sola** en la siguiente vuelta de la tarea (tras abrir el
+  enlace de retorno con su orden prefijada, que solo marca la señal).
+- **Cómo se desplegó con el repositorio privado:** el dueño lo puso **público un rato** (el plan gratis ignora los
+  secretos de los *environments*). Hay que volver a ponerlo privado.
+- **Sigue:** (1) la **segunda vuelta** (`30a2ed29` en `claude/nifty-keller-k8rcmz`, sin CI ni PR): movimientos guardados
+  un minuto y una sola descarga a la vez, el reloj de «Estado del pago» también los mira, y de esa lista no se toma un
+  «rechazado»; (2) los pagos en línea **no generan la factura**: S02065 y S01780 quedan «por facturar» y el correo «al
+  pagar» sale con la factura pagada. «Facturación automática» es decisión de la gerencia con la contadora (factura
+  electrónica). Ver PRIORIDADES.
+
 ### 2026-11-29 (noche): Estable 5 y guía de Instagram rescatada (en `claude/ubicacion-dcasa`)
 
 **Qué:** la gerencia pidió «crear la última copia más estable y que esté disponible» y dejar solo `main` y las `estable-*`.

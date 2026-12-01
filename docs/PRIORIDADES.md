@@ -10,6 +10,19 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-01: arreglo de Tilopay en producción (`12f7903304ae`, PR #142)
+
+Un pago con tarjeta cobrado en Tilopay no confirmaba el pedido (la cuenta le pone su prefijo a la orden). Arreglado y
+desplegado (Desplegar #83, con el repositorio público un rato); S02065 se confirmó sola. Detalle en la bitácora de
+LEEME_PRIMERO y en CONTEXTO_AGENTICO (incidente 7). **Pendiente:**
+1. **Volver a poner el repositorio privado** (se hizo público para desplegar).
+2. **Segunda vuelta de Tilopay** (`30a2ed29` en `claude/nifty-keller-k8rcmz`): CI/CD a staging, PR y Desplegar. Pide el
+   repositorio público otra vez (o plan de pago de GitHub).
+3. **¿Factura automática al pagar en línea?** Hoy los pagos de Tilopay y Yappy confirman el pedido y registran el cobro,
+   pero la factura la hace el equipo («por facturar»); el correo al cliente sale con la factura pagada. Lo decide la
+   gerencia con la contadora (cada factura publicada es factura electrónica).
+4. Pedirle a Tilopay por escrito de dónde sale el prefijo de la cuenta y si `consult` lo aplica solo (TILOPAY.md §8.4).
+
 ## Estado al 2026-11-29 (cierre): desarrollo de D'CASA CERRADO
 
 La gerencia cerró el desarrollo el 2026-11-29: **no hay más despliegues previstos**, el repositorio es **privado** y las actualizaciones automáticas están apagadas (sin `.github/dependabot.yml`).
