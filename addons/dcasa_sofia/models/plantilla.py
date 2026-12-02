@@ -16,6 +16,11 @@ CLAVES = [
     ('cotizacion_por_vencer', 'Su cotización vence'),
     ('pedir_datos', 'Pedir sus datos (mensaje solo)'),
     ('posdata_datos', 'Pedir sus datos (al final de un seguimiento)'),
+    # El WhatsApp de seguimiento (el número del QR), pasadas las 24 horas de Meta: el primer mensaje desde un número que
+    # el cliente no conoce dice quién escribe y por qué desde ahí, y no insiste (decisión de la dueña, 2026-12-02).
+    ('seguir_qr_cotizacion', 'WhatsApp de seguimiento: tiene una cotización'),
+    ('seguir_qr_apartado', 'WhatsApp de seguimiento: tiene un apartado'),
+    ('seguir_qr_interes', 'WhatsApp de seguimiento: le interesó algo'),
 ]
 MAX_TEXTO = 1500
 
@@ -30,8 +35,9 @@ class SofiaPlantilla(models.Model):
     texto = fields.Text(
         'Mensaje', required=True,
         help='Puedes usar: {nombre} (su nombre de pila, si su ficha lo tiene), {vendedora} (quien lo envía), '
-             '{interes} (lo que le interesó), {cotizacion} (número), {vence} (hasta cuándo vale), {para_cuando} '
-             '(lo que dijo) y {que_falta} (los datos que faltan). Sin precios ni cifras.')
+             '{interes} (lo que le interesó), {cotizacion} (número), {vence} (hasta cuándo vale; en un apartado, '
+             'hasta cuándo se le guarda), {para_cuando} (lo que dijo), {que_falta} (los datos que faltan) y '
+             '{apartado} (el número del pedido apartado). Sin precios ni cifras.')
 
     _clave_unica = models.Constraint('UNIQUE(clave)', 'Ya hay un mensaje para eso.')
 

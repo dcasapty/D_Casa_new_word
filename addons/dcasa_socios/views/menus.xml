@@ -11,9 +11,11 @@
               action="action_dcasa_compras"/>
     <menuitem id="menu_dcasa_movimientos" name="Libro de puntos" parent="menu_dcasa_socios_root" sequence="40"
               action="action_dcasa_movimientos"/>
-    <!-- Antifraude y pasivo: solo Gerencia (UI-03). -->
+    <!-- Antifraude, pasivo y socios por puntos: solo Gerencia (UI-03; el ranking suma las compras de todas). -->
     <menuitem id="menu_dcasa_reportes" name="Reportes" parent="menu_dcasa_socios_root" sequence="50"
               groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_dcasa_socios_ranking" name="Socios por puntos" parent="menu_dcasa_reportes" sequence="5"
+              action="action_dcasa_socios_ranking" groups="sales_team.group_sale_manager"/>
     <menuitem id="menu_dcasa_reporte_vendedoras" name="Puntos por vendedora" parent="menu_dcasa_reportes"
               sequence="10" action="action_dcasa_reporte_vendedoras" groups="sales_team.group_sale_manager"/>
     <menuitem id="menu_dcasa_pasivo" name="Pasivo del programa" parent="menu_dcasa_reportes" sequence="20"

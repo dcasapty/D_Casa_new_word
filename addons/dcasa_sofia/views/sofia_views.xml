@@ -107,7 +107,8 @@
         <field name="path">sofia-mensajes</field>
         <field name="help" type="html">
             <p>Los mensajes que Sofía propone. Puedes usar {nombre}, {vendedora}, {interes}, {cotizacion}, {vence},
-               {para_cuando} y {que_falta}. Sin precios ni cifras.</p>
+               {para_cuando}, {que_falta} y {apartado}. Sin precios ni cifras. Los del WhatsApp de seguimiento dicen
+               quién escribe y por qué desde otro número; al enviarlos se agrega solo cómo pedir que no le escribamos.</p>
         </field>
     </record>
 

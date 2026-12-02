@@ -25,8 +25,11 @@ a Odoo para que haya un solo sistema:
   carrito de la tienda (parámetro dcasa_socios.puntos_en_carrito: 'premios' | 'todo')
   con reverso automático si el pedido se cancela, y cuenta unificada: el usuario de la
   tienda ve sus puntos en /my y /socios reconoce su sesión (misma ficha, llave celular).
+* Socios › Reportes › Socios por puntos (solo Gerencia): los socios de mayor a menor puntos,
+  con lo ganado, lo usado en premios, sus compras y la vendedora de la última. Solo lectura:
+  todo sale del libro y de las compras al abrir la pantalla.
 """,
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Sales/Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -49,6 +52,7 @@ a Odoo para que haya un solo sistema:
         'views/website_sale_templates.xml',
         'views/portal_templates.xml',
         'views/res_config_settings_views.xml',
+        'views/dcasa_socio_ranking_views.xml',
         'views/menus.xml',
         'views/vendedores_views.xml',
         'views/vendedores_templates.xml',

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from odoo import fields
+from odoo.addons.dcasa_contactos.models.res_partner import SIN_DUPLICADOS
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 
@@ -96,7 +97,9 @@ class TestEscribirPrimero(SeguirQrCase):
         self.assertTrue(conv.mensaje_ids.filtered(lambda m: m.tipo == 'aviso' and 'escribió primero' in m.texto))
 
     def test_la_ficha_es_la_del_cliente_aunque_otra_tenga_el_mismo_celular(self):
-        self.Partner.create({'name': 'Zzempresa Con El Mismo Numero', 'phone': '+507 6111-2222'})
+        # Datos viejos (de antes del candado de dcasa_contactos) pueden tener dos fichas con el mismo número.
+        self.Partner.with_context(**{SIN_DUPLICADOS: True}).create(
+            {'name': 'Zzempresa Con El Mismo Numero', 'phone': '+507 6111-2222'})
         r = self.iniciar()
         self.assertEqual(self.Conversacion.browse(r['conversacion_id']).partner_id, self.cliente)
 

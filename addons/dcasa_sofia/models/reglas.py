@@ -32,8 +32,9 @@ NO_SON_NOMBRE = frozenset({
 MAX_PALABRAS_DE_UN_NOMBRE = 5
 SOLO_EL_NOMBRE = 'solo tiene un nombre: falta el apellido'
 
-# Lo que se puede poner en una plantilla. Cualquier otra {clave} no se acepta al guardarla.
-CLAVES_DE_PLANTILLA = ('nombre', 'vendedora', 'interes', 'cotizacion', 'vence', 'para_cuando', 'que_falta')
+# Lo que se puede poner en una plantilla. Cualquier otra {clave} no se acepta al guardarla. ``apartado``: el número del
+# pedido apartado (WhatsApp de seguimiento; con él, ``vence`` es hasta cuándo se le guarda).
+CLAVES_DE_PLANTILLA = ('nombre', 'vendedora', 'interes', 'cotizacion', 'vence', 'para_cuando', 'que_falta', 'apartado')
 _CLAVE = re.compile(r'\{([a-z_]+)\}')
 _CORREO = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 # Un monto o un precio (para que nunca se cuele una cifra en un mensaje desde lo que anotó Juan o dijo el cliente).
@@ -419,7 +420,7 @@ def prioridad(tipo, temperatura=None, vence_hoy=False):
         return ALTA
     if tipo == 'vence':
         return ALTA if vence_hoy else MEDIA
-    if tipo in ('escribir', 'asignar'):
+    if tipo in ('escribir', 'asignar', 'seguir_qr'):
         return ALTA if caliente else MEDIA if temperatura == CRM.TIBIO else BAJA
     if tipo in ('llamar', 'pedir_datos'):
         return MEDIA if caliente else BAJA

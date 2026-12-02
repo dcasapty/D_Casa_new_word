@@ -11,6 +11,9 @@ proponga mensajes y seguimientos según el estado de cada cliente, mantenga el C
 * **Campaña de datos** (mismo día): a los tibios y calientes que llegaron por WhatsApp o redes con un emoji, una frase o
   una empresa como nombre, o sin correo, un mensaje profesional que les pide su nombre y apellido y su correo para
   avisarles de promociones, del programa Socios y de los beneficios de cumpleaños.
+* **WhatsApp de seguimiento** (2026-12-02): al cliente caliente del WhatsApp oficial que ya pasó las 24 horas (Meta no
+  deja contestarle) se le sigue por el **otro número**, el del QR, en vez de solo llamarlo. Ver
+  [«Seguir por WhatsApp de seguimiento»](#seguir-por-whatsapp-de-seguimiento-2026-12-02).
 
 ## Dónde está
 
@@ -18,7 +21,8 @@ proponga mensajes y seguimientos según el estado de cada cliente, mantenga el C
 * **CRM › Configuración › Sofía**: «Mensajes de Sofía» (los textos, los cambia Gerencia) e «Historial de Sofía» (qué
   propuso, quién lo aprobó o descartó y qué pasó).
 * **Conversaciones › Configuración › Ajustes de Juan**, grupo «Sofía»: revisar cada mañana (sí), resumen por Telegram
-  (sí), lo descartado no vuelve en (7 días), no volver a pedir sus datos en (30 días).
+  (sí), lo descartado no vuelve en (7 días), no volver a pedir sus datos en (30 días). El WhatsApp de seguimiento se
+  enciende en el mismo lugar, en su grupo (viene apagado; ahí van también el tope por día y los días sin repetir).
 
 ## Cómo se ve y se usa (la pantalla, 2026-11-06)
 
@@ -31,7 +35,7 @@ permisos y lo que hace cada botón son los mismos de antes (`static/src/`; el se
 * **Lo urgente primero, por secciones:** «Hoy sin falta» (franja azul con el número en amarillo y tarjetas con borde
   azul), «Hoy» y «Cuando puedas», cada una con su número.
 * **Filtro rápido con conteos:** «Qué mirar», por tipo (Contestarle, Cotización vence, Escribirle, Pedir sus datos,
-  Guardar sus datos, Llamarlo, Darle vendedora, Poner su vendedora; solo los que hay) y, para Gerencia, «Para quién»
+  Guardar sus datos, Llamarlo, WhatsApp de seguimiento, Darle vendedora, Poner su vendedora; solo los que hay) y, para Gerencia, «Para quién»
   (cada vendedora y «Sin vendedora»). Los números se cruzan: con un tipo elegido, cada vendedora dice cuántas de ese
   tipo tiene, y al revés. En la computadora van a la izquierda y se quedan a la vista al bajar; en el celular son una
   tira que se desliza de lado y se queda pegada arriba.
@@ -63,12 +67,13 @@ permisos y lo que hace cada botón son los mismos de antes (`static/src/`; el se
 | Escribirle | Tibio o caliente al que ninguna vendedora le escribió en 24 horas («A quién escribirle hoy»). | Mensaje de seguimiento según su estado: tiene cotización, dijo para cuándo, o le interesó algo. |
 | Pedir sus datos | Tibio o caliente cuya ficha no tiene nombre y apellido de verdad o no tiene correo. Si además toca escribirle, va al final del mismo mensaje. | El mensaje que pide los datos. |
 | Guarda sus datos | El cliente escribió en el chat (últimos 30 días) su nombre y apellido, su correo o su cumpleaños, y su ficha no los tiene. Ver «Guarda sus datos» abajo. | Revisar (y corregir si hace falta) y «Guardar y responderle» (guarda y abre el chat con el borrador de Juan) o «Solo guardar». |
-| Llamarlo | Por WhatsApp oficial, Messenger o Instagram ya pasaron 24 horas desde su último mensaje (Meta no deja escribirle) y tiene celular. | Crear una tarea de llamada. |
+| Llamarlo | Por WhatsApp oficial, Messenger o Instagram ya pasaron 24 horas desde su último mensaje (Meta no deja escribirle) y tiene celular. Si se puede seguir por el WhatsApp de seguimiento (fila de abajo), se propone eso en su lugar. | Crear una tarea de llamada. |
+| Seguir por WhatsApp de seguimiento | Venía por el WhatsApp oficial, ya pasaron 24 horas, y además: el WhatsApp de seguimiento está encendido y conectado; está **caliente**, o **tibio con una cotización abierta o un apartado**; se le puede escribir primero (no pidió que no le escribamos, tiene celular, no le escribimos primero por ahí en los últimos 30 días sin que contestara); y queda cupo de primeros mensajes hoy (los calientes primero). Si falta algo, «Llamarlo» como siempre (y dice por qué no por el otro número). | «Seguir por WhatsApp de seguimiento» (le escribe por el número del QR y abre ese chat) o crear una tarea. |
 | Darle una vendedora (Gerencia) | Tibia o caliente sin vendedora: a su vendedora de siempre (los días del reparto de Juan) o a quien lleva menos oportunidades abiertas. | Asignar la oportunidad. |
 | Poner a su vendedora en la oportunidad (Gerencia) | La vendedora que atiende su chat no es la de la oportunidad. | Asignar la oportunidad. |
 
-Prioridad: «Hoy sin falta» (contestar, cotización que vence hoy, escribirle a un caliente, repartir un caliente), «Hoy»
-y «Cuando puedas». La pantalla las ordena así; por tipo muestra hasta 150 (las demás se cuentan y Gerencia lo ve).
+Prioridad: «Hoy sin falta» (contestar, cotización que vence hoy, escribirle o seguir por el WhatsApp de seguimiento a un
+caliente, repartir un caliente), «Hoy» y «Cuando puedas». La pantalla las ordena así; por tipo muestra hasta 150 (las demás se cuentan y Gerencia lo ve).
 
 ### Qué es «sin nombre de verdad»
 
@@ -115,6 +120,43 @@ puede corregir o borrar cualquier dato, y toca:
 * **No vuelve a pedir lo que ya se pidió.** Si alguien del equipo (o Juan) ya le pidió sus datos en ese chat en los
   días de Ajustes, Sofía no propone pedírselos otra vez: si contestó, propone guardarlos.
 
+## Seguir por WhatsApp de seguimiento (2026-12-02)
+
+Decisión de la dueña: el WhatsApp oficial solo deja escribir texto libre en las 24 horas que siguen al último mensaje
+del cliente; pasado eso, un cliente caliente («apártame la cama, vuelvo en 4 o 5 días») se perdía o quedaba en
+«Llámalo». Ahora Sofía propone seguirlo por el **segundo número** (el del QR), aunque nunca le haya escrito ahí. Su
+respuesta llega a Conversaciones, a un chat nuevo de ese número, y la atienden Juan o la vendedora; Juan sabe de qué se
+venía hablando. Los frenos viven en el servidor (`dcasa_conversaciones/models/seguimiento_qr.py`), para todos los
+caminos.
+
+* **Cuándo lo propone (en vez de «Llámalo»).** Venía por el WhatsApp oficial (a quien escribió por Messenger o
+  Instagram no se le salta a WhatsApp: «Llámalo» como siempre); ya pasaron las 24 horas; el WhatsApp de seguimiento
+  está encendido en Ajustes de Juan y conectado (se le pregunta al Worker **una vez por revisión**, y solo si hace
+  falta); está caliente, o tibio con una cotización abierta (sin vencer) o un apartado (sin cobrar y sin vencer); y se
+  le puede escribir primero. Si algo falla, «Llámalo» exactamente como antes; si el QR está conectado pero a ese
+  cliente no se le puede escribir, «Llámalo» dice por qué («ya le escribimos el … y no ha contestado»).
+* **Un tope por día.** No propone más primeros mensajes de los que quedan hoy (el tope de Ajustes de Juan, 10 de
+  fábrica, menos los que ya salen hoy). Los calientes primero; los que no caben quedan en «Llámalo» con el porqué.
+* **El mensaje.** Tres plantillas nuevas (CRM › Configuración › Sofía › Mensajes de Sofía): tiene una cotización,
+  tiene un apartado (con `{apartado}`, el número del pedido, y `{vence}`, hasta cuándo se le guarda) o le interesó
+  algo. Dicen que es D'CASA, quién le escribe y por qué desde otro número («por el otro número ya no me deja
+  contestarte»), sin precios ni montos y sin insistir. Al final va siempre «Si prefieres que no te escribamos por
+  aquí, responde BAJA.» (la tarjeta ya lo muestra; si alguien lo borra, el servidor lo vuelve a poner). No pide sus
+  datos: es el primer mensaje por un número que no conoce.
+* **Al aprobar** («Seguir por WhatsApp de seguimiento») se revisa todo otra vez: si volvió a escribir por el oficial
+  (ya se le puede contestar por ahí), si pidió que no lo contacten, si el chat es de otra ficha, si la oportunidad se
+  cerró o si alguien ya le escribió primero por el QR, queda «Ya no hacía falta» y no sale nada. Si el QR no está
+  conectado, sale un aviso y la propuesta sigue pendiente. Como «Enviar ya», la propuesta queda aprobada antes de
+  llamar al Worker: un doble clic nunca escribe dos veces. Sale por `_dcasa_iniciar_en_qr`: queda en el libro de
+  primeros mensajes (quién, cuándo, por qué y de dónde venía), fuera del horario o pasado el tope sale programado, y se
+  abre el chat nuevo del QR.
+* **En la tarjeta**, si el QR no está conectado o a ese cliente ya no se le puede escribir primero, dice por qué y no
+  ofrece el botón de enviar (sí «Crear tarea»). Si saldría más tarde (fuera del horario o por el tope), dice cuándo.
+* **Sin insistir.** Lo aprobado o descartado no se vuelve a proponer en los «Días sin volver a escribirle primero» (30
+  de fábrica). Quien acaba de seguirlo por el otro número no recibe además «Llámalo» ese mismo día (ni al revés). En el
+  chat del QR que abrimos nosotros y el cliente nunca contestó, Sofía no propone contestar, recordar la cotización ni
+  escribirle: sería insistir dos veces. Cuando contesta por ahí, es una conversación como cualquiera.
+
 ## Lo que no hace (y por qué)
 
 * **No toca el proceso de Juan.** Revisar no escribe en conversaciones ni en oportunidades. No se mete con un cliente que
@@ -134,7 +176,8 @@ puede corregir o borrar cualquier dato, y toca:
   que Sofía no sabe llenar. Sin precios ni cifras del programa Socios: eso lo confirma la vendedora. Si lo que anotó
   Juan («lo que le interesó») o lo que dijo el cliente («para cuándo») trae un monto, no se usa.
 * **No escribe a quien pidió que no lo contacten**, ni a empleados, usuarios o la empresa propia. Fuera de las 24 horas
-  de Meta no ofrece escribir (Meta lo rechazaría): propone llamar.
+  de Meta no ofrece escribir por ese canal (Meta lo rechazaría): propone llamar o, si se puede, seguir por el WhatsApp
+  de seguimiento.
 * **No gasta IA.** Esta etapa es de reglas y plantillas. Para un mensaje más a la medida está el botón «Sugerir» del
   chat (lo redacta Juan).
 
@@ -174,7 +217,10 @@ tiene cada vendedora). El aviso nunca hace fallar la revisión.
 ## Pruebas
 
 `addons/dcasa_sofia/tests/`: reglas puras (`test_reglas.py`), motor, permisos, aprobar cada acción, lo que ya no hace
-falta, descartar, la revisión de la mañana y Telegram (`test_sofia.py`), y en el navegador revisar, descartar y abrir el
+falta, descartar, la revisión de la mañana y Telegram (`test_sofia.py`), el WhatsApp de seguimiento (`test_sofia_qr.py`:
+lo propone en vez de «Llámalo» y cuándo no, el tope del día con los calientes primero, una sola pregunta al Worker,
+aprobar escribe por el QR y queda en el libro, el doble clic, «ya no hacía falta», el QR caído, lo descartado y las
+plantillas nuevas al actualizar), y en el navegador revisar, descartar y abrir el
 chat con el mensaje escrito (`test_sofia_navegador.py`). La pantalla (`test_sofia_pantalla.py`): lo urgente arriba y
 en azul, el filtro por tipo y por vendedora con conteos que cuadran, «Todo al día», «Listo por aquí» con «Ver todo»,
 que no salte al aprobar o descartar, y el scroll con la rueda (computadora) y con el dedo (celular) mandados por el
@@ -183,5 +229,6 @@ protocolo de Chrome, con los filtros a la vista.
 ## Siguientes etapas (ideas, sin hacer)
 
 * Mensajes redactados con IA a partir de la conversación (con tope de gasto propio y sin cifras).
-* Plantillas aprobadas de WhatsApp para escribir fuera de las 24 horas.
+* Plantillas aprobadas de WhatsApp para escribir fuera de las 24 horas (por el oficial; hoy se sigue por el número del
+  QR).
 * Leer el nombre que el cliente contesta y proponer corregir su ficha.

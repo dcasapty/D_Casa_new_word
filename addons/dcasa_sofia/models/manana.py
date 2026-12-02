@@ -21,6 +21,8 @@ FRASES = {
     'vence': ('cotización vence hoy o mañana', 'cotizaciones vencen hoy o mañana'),
     'escribir': ('cliente para escribirle', 'clientes para escribirles'),
     'llamar': ('cliente para llamar', 'clientes para llamar'),
+    'seguir_qr': ('cliente para seguir por el WhatsApp de seguimiento',
+                  'clientes para seguir por el WhatsApp de seguimiento'),
     'pedir_datos': ('cliente para pedirle sus datos', 'clientes para pedirles sus datos'),
     'guardar_datos': ('cliente con datos para guardar en su ficha', 'clientes con datos para guardar en sus fichas'),
     'asignar': ('oportunidad sin vendedora', 'oportunidades sin vendedora'),

@@ -17,6 +17,7 @@ TIPOS = [
     ('vence', 'Su cotización vence'),
     ('escribir', 'Escribirle'),
     ('llamar', 'Llamarlo'),
+    ('seguir_qr', 'Seguir por WhatsApp de seguimiento'),   # pasadas las 24 horas de Meta (decisión del 2026-12-02)
     ('pedir_datos', 'Pedir sus datos'),
     ('guardar_correo', 'Guardar su correo'),   # ya no se propone (lo reemplazó «Guardar sus datos»): historial
     ('guardar_datos', 'Guardar sus datos'),
@@ -26,12 +27,12 @@ TIPOS = [
 NOMBRE_TIPO = dict(TIPOS)
 # Cómo se agrupan en la pantalla.
 GRUPO_DEL_TIPO = {
-    'contestar': 'escribir', 'escribir': 'escribir', 'vence': 'mantener', 'llamar': 'mantener',
+    'contestar': 'escribir', 'escribir': 'escribir', 'vence': 'mantener', 'llamar': 'mantener', 'seguir_qr': 'mantener',
     'pedir_datos': 'datos', 'guardar_datos': 'datos',
     'asignar': 'repartir', 'sincronizar': 'repartir',
 }
 SOLO_GERENCIA = frozenset({'asignar', 'sincronizar'})
-CON_MENSAJE = frozenset({'vence', 'escribir', 'pedir_datos'})
+CON_MENSAJE = frozenset({'vence', 'escribir', 'pedir_datos', 'seguir_qr'})
 # Lo que se puede hacer con cada tipo (además de descartar). Un tipo que ya no se propone («guardar_correo») no
 # tiene acciones: si quedó alguna pendiente, solo se descarta, y la próxima revisión la deja «ya no hacía falta».
 ACCIONES = {
@@ -40,6 +41,8 @@ ACCIONES = {
     'escribir': ('chat', 'enviar', 'tarea'),
     'pedir_datos': ('chat', 'enviar'),
     'llamar': ('tarea',),
+    # Le escribe primero por el WhatsApp de seguimiento (el número del QR) y abre ese chat; o una tarea, si se prefiere.
+    'seguir_qr': ('seguir_qr', 'tarea'),
     'guardar_datos': ('responder', 'guardar'),   # «Guardar y responderle» / «Solo guardar»
     'asignar': ('asignar',),
     'sincronizar': ('asignar',),
@@ -82,7 +85,8 @@ class SofiaPropuesta(models.Model):
     resuelta_en = fields.Datetime('Resuelta el', readonly=True, index='btree_not_null')
     resultado = fields.Char('Qué pasó', readonly=True)
     accion = fields.Char('Cómo se aprobó', readonly=True,
-                         help='chat (abrió el chat con el mensaje), enviar, tarea, guardar o asignar.')
+                         help='chat (abrió el chat con el mensaje), enviar, tarea, guardar, asignar o seguir_qr '
+                              '(le escribió por el WhatsApp de seguimiento).')
 
     _clave_pendiente_unica = models.UniqueIndex(
         "(clave) WHERE estado = 'pendiente'", 'Sofía ya tiene esa propuesta pendiente.')

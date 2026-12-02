@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Socios por puntos (solo Gerencia): quién tiene más puntos. Solo lectura: todo sale del libro y de las compras
+         al abrir la pantalla (models/dcasa_socio_ranking.py). -->
+    <record id="action_dcasa_ranking_ver_ficha" model="ir.actions.server">
+        <field name="name">Ver ficha del socio</field>
+        <field name="model_id" ref="model_dcasa_socio_ranking"/>
+        <field name="state">code</field>
+        <field name="code">action = records._accion_ver_ficha()</field>
+        <field name="group_ids" eval="[(6, 0, [ref('sales_team.group_sale_manager')])]"/>
+    </record>
+
+    <record id="view_dcasa_socio_ranking_list" model="ir.ui.view">
+        <field name="name">dcasa.socio.ranking.list</field>
+        <field name="model">dcasa.socio.ranking</field>
+        <field name="arch" type="xml">
+            <list string="Socios por puntos" create="false" edit="false" delete="false">
+                <field name="partner_id"/>
+                <field name="codigo" optional="show"/>
+                <field name="celular" optional="hide"/>
+                <field name="saldo" sum="Total"/>
+                <field name="ganados" sum="Total" optional="show"/>
+                <field name="canjeados" sum="Total" optional="show"/>
+                <field name="compras" sum="Total" optional="show"/>
+                <field name="ultima_compra" optional="show"/>
+                <field name="vendedora_id" optional="show"/>
+                <field name="cliente_desde" optional="hide"/>
+                <field name="reclamada" optional="show"/>
+                <field name="reclamo_en" optional="hide"/>
+                <field name="invitados" sum="Total" optional="hide"/>
+                <field name="estado" optional="hide"/>
+                <button name="%(action_dcasa_ranking_ver_ficha)d" type="action" string="Ver ficha" icon="fa-user"
+                        class="btn-link"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_dcasa_socio_ranking_search" model="ir.ui.view">
+        <field name="name">dcasa.socio.ranking.search</field>
+        <field name="model">dcasa.socio.ranking</field>
+        <field name="arch" type="xml">
+            <search string="Socios por puntos">
+                <field name="partner_id" string="Socio"
+                       filter_domain="['|', '|', ('partner_id', 'ilike', self), ('codigo', 'ilike', self), ('celular', 'ilike', self)]"/>
+                <field name="vendedora_id"/>
+                <filter name="con_saldo" string="Con puntos" domain="[('saldo', '&gt;', 0)]"/>
+                <separator/>
+                <filter name="sin_reclamar" string="Sin reclamar" domain="[('reclamada', '=', False)]"/>
+                <filter name="reclamadas" string="Cuenta reclamada" domain="[('reclamada', '=', True)]"/>
+                <separator/>
+                <filter name="sin_compras" string="Sin compras" domain="[('compras', '=', 0)]"/>
+                <filter name="sin_comprar_3_meses" string="No compran hace 3 meses"
+                        domain="[('compras', '&gt;', 0), ('ultima_compra', '&lt;', (context_today() - relativedelta(months=3)).strftime('%Y-%m-%d'))]"/>
+                <separator/>
+                <filter name="ultima_compra" string="Última compra" date="ultima_compra"/>
+                <filter name="cliente_desde" string="Cliente desde" date="cliente_desde"/>
+                <separator/>
+                <filter name="suspendidos" string="Suspendidos" domain="[('estado', '=', 'suspendido')]"/>
+                <filter name="archivados" string="Papelera" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="g_vendedora" string="Vendedora" context="{'group_by': 'vendedora_id'}"/>
+                    <filter name="g_alta" string="Mes de alta" context="{'group_by': 'cliente_desde:month'}"/>
+                    <filter name="g_ultima_compra" string="Mes de la última compra"
+                            context="{'group_by': 'ultima_compra:month'}"/>
+                    <filter name="g_estado" string="Estado" context="{'group_by': 'estado'}"/>
+                    <filter name="g_reclamada" string="Cuenta reclamada" context="{'group_by': 'reclamada'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_dcasa_socio_ranking_pivot" model="ir.ui.view">
+        <field name="name">dcasa.socio.ranking.pivot</field>
+        <field name="model">dcasa.socio.ranking</field>
+        <field name="arch" type="xml">
+            <pivot string="Socios por puntos">
+                <field name="vendedora_id" type="row"/>
+                <field name="saldo" type="measure"/>
+                <field name="ganados" type="measure"/>
+                <field name="canjeados" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_dcasa_socio_ranking_graph" model="ir.ui.view">
+        <field name="name">dcasa.socio.ranking.graph</field>
+        <field name="model">dcasa.socio.ranking</field>
+        <field name="arch" type="xml">
+            <graph string="Puntos por vendedora" type="bar">
+                <field name="vendedora_id"/>
+                <field name="saldo" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_dcasa_socios_ranking" model="ir.actions.act_window">
+        <field name="name">Socios por puntos</field>
+        <field name="res_model">dcasa.socio.ranking</field>
+        <field name="view_mode">list,pivot,graph</field>
+        <field name="search_view_id" ref="view_dcasa_socio_ranking_search"/>
+        <field name="group_ids" eval="[(6, 0, [ref('sales_team.group_sale_manager')])]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aún no hay socios</p>
+            <p>Aquí salen los socios de mayor a menor puntos: lo que ganaron, lo que usaron en premios y cuándo compraron
+                por última vez. Toca «Ver ficha» para abrir su contacto.</p>
+        </field>
+    </record>
+</odoo>

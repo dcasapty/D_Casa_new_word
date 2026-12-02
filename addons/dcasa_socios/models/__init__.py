@@ -18,3 +18,4 @@ from . import sale_order_vend
 from . import reglas_ajustes
 from . import vend_reglas
 from . import vend_ajustes
+from . import dcasa_socio_ranking

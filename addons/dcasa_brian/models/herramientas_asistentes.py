@@ -32,7 +32,7 @@ GERENCIA_VENTAS = 'sales_team.group_sale_manager'
 # Los mismos grupos de la pantalla de Sofía (sus chips).
 GRUPOS_SOFIA = {
     'escribir': ('contestar', 'escribir'),
-    'mantener': ('vence', 'llamar'),
+    'mantener': ('vence', 'llamar', 'seguir_qr'),
     'datos': ('pedir_datos', 'guardar_datos'),
     'repartir': ('asignar', 'sincronizar'),
 }
