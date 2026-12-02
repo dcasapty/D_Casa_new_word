@@ -2164,3 +2164,21 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **Capturas con datos de prueba:** una base local con el archivo de envíos de prueba (`dcasa_envios/tests/datos`), una venta, y Playwright a 390 y 1280 px; correos y celulares únicos por corrida (el sistema rechaza los repetidos).
 - **El mapa real no se probó** (sin claves). Lo que depende de Google queda anotado como pendiente en `PRIORIDADES.md`.
 
+
+## Lo que enseñó el WhatsApp de seguimiento (2026-12-02)
+
+- **Juan no podía escribir primero.** El Durable Object de `canal:id` nace sin identidad y solo la tomaba de un mensaje
+  entrante: un `/odoo/enviar` a un cliente que nunca escribió a ese número moría con «no hay adaptador para el canal null»
+  (502). Las pruebas del motor no lo veían porque el mundo falso devuelve el mismo canal para cualquier id. Arreglo: la
+  ruta pasa `canal` e `id_externo` y `enviarVendedora` los fija si faltan (`juan/test/dcasa/seguimiento-qr.test.ts`).
+- **Horario «todo el día» en pruebas:** `horario_fin = 24.0` falla (`float_a_hora` solo acepta 0–23.99). Usar 23.99 y
+  dejar `horario_fin_domingo` en 0.0 (0 = igual que los demás días).
+- **Dos fichas con el mismo celular ya no se pueden crear** (`dcasa_contactos`): para probar datos viejos, contexto
+  `dcasa_sin_duplicados`.
+- **Un botón de estadística al final de `button_box` queda escondido en «Más».** Si la dueña pide «un botón fácil», va
+  de primero (`//div[@name='button_box']/*[1]` position="before").
+- **Probar módulos sueltos da fallas ajenas:** `dcasa_guia` (tareas de Nómina) y `dcasa_correo` («Ver en Mi cuenta» solo
+  con `dcasa_mi_cuenta`) fallan si esos módulos no están instalados en la corrida. No son regresiones; CI instala todo.
+- **Entorno local de esta sesión:** `git submodule update --init --depth 1 vendor/odoo`, venv con `python3.12`, rol
+  `odoo/odoo` en PostgreSQL (`CREATE ROLE odoo LOGIN SUPERUSER PASSWORD 'odoo'`), y `PYTHON=.venv/bin/python` para
+  `scripts/test.sh`. En el inicio de sesión del sitio hay tres `button[type=submit]`: usar `form.oe_login_form button`.
