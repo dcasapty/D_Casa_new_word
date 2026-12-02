@@ -660,6 +660,10 @@ class DcasaMiCuenta(models.AbstractModel):
         minimo = reglas['acumulacion'].get('compraMinimaCentavos')
         de_compra = f' (de {R.como_dolares(minimo)} o más)' if minimo else ''
         al_ahijado = reglas['referido'].get('puntosAlAhijado')
+        # Reseñas en Google (dcasa_invoice, datos de la empresa): solo un enlace al lado, NUNCA con puntos (Google
+        # prohíbe dar algo a cambio de una reseña). Sin el enlace configurado, no sale nada.
+        empresa = self.env['website'].sudo().get_current_website().company_id or self.env.company
+        google = (empresa.sudo().dcasa_resena_google_url or '').strip()
         lista = []
         for mision in misiones:
             clave, estado = mision['clave'], mision['estado']
@@ -672,6 +676,7 @@ class DcasaMiCuenta(models.AbstractModel):
                 'texto': '',
                 'accion_url': '',
                 'accion_texto': '',
+                'google_url': google if clave == 'resena' else '',
             }
             if estado == 'bloqueada':
                 item['texto'] = 'Hecha: se puede usar después de tu primera compra que sume puntos.'

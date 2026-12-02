@@ -83,6 +83,7 @@ class SociosDcasa(http.Controller):
         valores = dict(valores or {})
         valores.setdefault('aviso', request.session.pop(SESSION_AVISO, None))
         valores.setdefault('reglas', R.cargar_reglas())
+        valores.setdefault('misiones', R.misiones_activas(valores['reglas']))   # solo las que tienen cifra
         valores.setdefault('fmt_puntos', R.como_puntos)
         valores.setdefault('fmt_dolares', R.como_dolares)
         valores.setdefault('sesion_tienda', bool(self._ficha_de_la_tienda()))

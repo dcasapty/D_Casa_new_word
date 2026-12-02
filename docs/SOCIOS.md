@@ -17,7 +17,7 @@ se teclean dos veces.
 | Economía en [`data/puntos.json`](../addons/dcasa_socios/data/puntos.json), versionada en git (copia literal, versión 2 aprobada el 2026-09-22) | La **factura pagada suma puntos sola** (`_invoice_paid_hook`): no hay "cargar compra" a mano |
 | Libro mayor inmutable: el saldo es la suma de asientos, las correcciones son asientos contrarios con motivo | Nota de crédito total / cancelación / factura a borrador → **anula la compra** y deshace el referido; nota parcial → descuenta la parte proporcional |
 | Un cliente y un socio son **la misma ficha** (aquí: el contacto de Odoo), con el celular como llave única | El código y los puntos **impresos en la factura** |
-| Referido pagado con la **primera compra que da puntos**, nunca al registrarse; padrino escrito una sola vez; topes de 50 invitados y 5.000 puntos al mes; un tope nunca hace fallar la venta | Link `/r/CÓDIGO` y `?ref=CÓDIGO` en cualquier página; el carrito web y la cotización proponen el padrino (buscable por código) |
+| Referido pagado con la **primera compra que da puntos**, nunca al registrarse (la misión de registrarse es aparte y no se suma con el bono de invitado); padrino escrito una sola vez; topes de 50 invitados y 5.000 puntos al mes; un tope nunca hace fallar la venta | Link `/r/CÓDIGO` y `?ref=CÓDIGO` en cualquier página; el carrito web y la cotización proponen el padrino (buscable por código) |
 | Canjes con código de 72 h; puntos reservados al pedir; un pendiente por premio; stock; se devuelven al vencer o cancelar | Los premios de descuento se **cobran dentro de la venta** («Cobrar premio»): el importe lo pone el premio y el código se sella al confirmar. En la tienda web, el socio los aplica él mismo en el carrito («Usar mis puntos») y el pedido cancelado los devuelve solo |
 | Cumpleaños automático (hora de Panamá, una vez al año, con compra previa) | Reportes con pivotes y gráficos de Odoo: puntos por vendedora, pasivo del programa, canjes por premio |
 | App del socio con **celular + PIN** (sin correo), candado 5 fallos → 15 min, 10 → 24 h, PIN con pimienta fuera de la base, mensajes que no revelan quién es cliente | Menú **Socios** propio para las vendedoras; ficha del socio como pestaña del contacto |
@@ -38,6 +38,10 @@ código `DCA…` o el nombre del padrino.
 2. Si ya compró, escribe el código de socio impreso en su factura para reclamar sus puntos.
 3. Ve su saldo, invita por WhatsApp o con su QR, pide premios y ve su actividad en **Mi cuenta**
    (`/mi-cuenta/puntos`), junto con sus compras y lo que le falta pagar (ver [Mi cuenta](#mi-cuenta)).
+
+**Misiones** (desde el 2026-12-02; ver [Misiones](#misiones)): puntos extra por registrarse, por completar los datos
+(correo verificado y cumpleaños) y por dejar una reseña que se publica. Se ven enseguida y se usan después de la primera
+compra que sume puntos.
 
 **Premios:**
 - **De descuento:** en la cotización se pulsa **Cobrar premio** y se escribe el código que enseña el cliente.
@@ -125,9 +129,10 @@ cliente pueda ver cuánto le falta» de sus abonos y un panel «sencillo, muy bi
   código **arriba**, el saldo («equivalen a $X» sale de `canje.puntosPorDolar` de `puntos.json`), la meta, invitar
   (WhatsApp, copiar el enlace, el QR plegado), invitados, premios anteriores y actividad. Si es vendedor, el acceso
   a su panel.
-- **Mis datos:** nombre, celular, correo, código de socio y cumpleaños, solo lectura («Para cambiar tus datos
-  escríbenos por WhatsApp»); cambiar el PIN; con la cuenta de la tienda, cambiar la contraseña y sus direcciones;
-  reglas, privacidad y «Salir».
+- **Mis datos:** nombre, celular, correo (con «Verificado» si ya lo confirmó), código de socio y cumpleaños («Para
+  cambiar tus datos escríbenos por WhatsApp»); «Completa tus datos», que **solo llena lo que está vacío** (correo y
+  cumpleaños) y manda el enlace para verificar el correo (ver [Misiones](#misiones)); cambiar el PIN; con la cuenta de la
+  tienda, cambiar la contraseña y sus direcciones; reglas, privacidad y «Salir».
 
 **De dónde salen las cifras.** Solo de `account.move._dcasa_estado_abono()` (`dcasa_invoice`), la misma función que
 imprime el papel. Mi cuenta **solo lee**: no toca asientos, impuestos, cuentas ni pagos. Los abonos se siguen
@@ -165,6 +170,61 @@ parcial con «Pagar».
   Estos botones exigen el grupo de gerente de ventas en el servidor, no solo en la vista.
 - Edita premios (*Socios → Configuración → Premios*).
 - Registra a mano facturas del sistema anterior.
+
+## Misiones
+
+Pedido de la dueña (2026-12-02; 100 puntos = $1). Las cifras viven **solo** en
+[`puntos.json`](../addons/dcasa_socios/data/puntos.json), sección `misiones` (versión 6); el código está en
+`addons/dcasa_socios/models/misiones.py`. Una misión en `null` está apagada: no se paga y no se enseña.
+
+| Misión | Puntos | Cuándo se paga |
+|---|---|---|
+| **Registrarse** | 250 | Al entrar al programa: crear la cuenta en `/socios/registro`, reclamar la ficha (con el código de la factura) o activar los puntos desde la cuenta de la tienda (`/socios/activar`). |
+| **Completar tus datos** | 250 | Cuando la ficha tiene **las dos cosas**: el correo **verificado** (abrió el enlace que le llegó) y el cumpleaños. |
+| **Dejar una reseña** | 500 | Cuando Gerencia **publica** una opinión suya de un producto en dcasapty.com (Mi cuenta › Tus opiniones), sean las estrellas que sean. No al escribirla ni si no se publica. |
+
+**Las reglas de siempre:**
+- **Una sola vez por socio**, nunca dos: lo cuida el propio libro (un índice único por socio y misión). Si Gerencia
+  anula una misión con un ajuste contrario, esa misión ya no se vuelve a pagar.
+- **Solo a socios:** con PIN (entró al programa), activos y no suspendidos. Si hizo la misión antes de entrar, se le
+  paga al entrar; un socio suspendido no gana nada mientras lo esté (al reactivarlo, el reloj le paga lo que tenga hecho).
+- **No son retroactivas:** cuenta lo que pasa desde que las misiones llegaron al servidor (se anota solo al
+  actualizar el módulo: parámetro `dcasa_socios.misiones_desde`). Quien ya era socio antes no cobra «registrarse», ni
+  una reseña que ya estaba publicada; sí puede completar sus datos o publicar una reseña nueva.
+- **No se usan antes de la primera compra** (candado contra cuentas abiertas solo para cobrar): los puntos de misiones
+  se ven en el saldo enseguida, pero lo que el socio **puede usar** es su saldo menos esos puntos hasta que tenga una
+  compra que le dio puntos (una compra de $20 o más, según `acumulacion.compraMinimaCentavos`). Una compra más chica no
+  abre el candado. Lo revisan todos los que piden un premio: el catálogo (`/socios/premios`), el carrito web («Usar mis
+  puntos», también el modo «todo») y el mínimo para canjear. En Mi cuenta sale «Puntos que puedes usar ahora» cuando
+  no es igual al saldo. Los demás puntos (compras, ajustes, saldo migrado) se usan como siempre.
+- **Registrarse y venir invitado no se suman (uno o el otro):** quien llegó con el enlace de un socio (tiene padrino)
+  no gana «registrarse»: gana el bono de invitado (`referido.puntosAlAhijado`) con su primera compra. Si el padrino se
+  anota después de que ya ganó «registrarse» (p. ej. en la cotización de la tienda), con su primera compra el padrino
+  cobra lo suyo como siempre, pero el invitado no recibe el bono (queda escrito en la compra).
+- `bienvenida.puntos` sigue en 0 por la misma razón de siempre: la misión de registrarse es aparte y tiene su candado.
+- Una falla en las misiones **nunca** rompe lo que las llamó (registrarse, publicar una reseña, el reloj): corre aparte,
+  queda en el registro del servidor y el reloj del programa (cada hora) paga lo que haya quedado pendiente.
+
+**El correo verificado.** En Mi cuenta › Mis datos, «Completa tus datos» pide solo lo que falta. Al guardar un correo
+nuevo (o con «Verificar mi correo») le llega un enlace: **sirve una sola vez, vence a las 48 horas** y deja de servir si
+pide otro o si el correo cambia. Se puede pedir otro cada 5 minutos. **Cambiar el correo quita la verificación**
+(la misión ya pagada no se paga otra vez). Nadie del equipo puede marcar un correo como verificado a mano. El correo sale
+con la clase `verificacion` de `dcasa_correo`: con el mismo interruptor que las facturas (si los correos a clientes
+están apagados, o en staging, no sale).
+
+**El cumpleaños** se pone desde la web solo si está vacío: uno ya puesto no se cambia ahí (si no, se movería para
+cobrar el regalo de cumpleaños dos veces en el año). Para corregirlo, por WhatsApp.
+
+**Reseñas en Google:** al lado de «Deja una reseña», si la empresa configuró su enlace de Google, sale «También puedes
+opinar en Google (no da puntos)». Google prohíbe dar algo a cambio de una reseña: solo las de dcasapty.com dan puntos.
+
+**Dónde se ve:**
+- **El socio:** en Mi cuenta › Puntos, el bloque «Misiones» bajo la placa azul, con «N de M» y cada misión «Hecha»,
+  «Hecha: se puede usar después de tu primera compra…», «Llegaste invitado» o «Pendiente» con su botón (Completar mis
+  datos, Opinar de mis compras). En el Inicio, el botón «Misiones: N de M». Las reglas, en `/socios/terminos`.
+- **Gerencia:** en el libro de puntos, el tipo «Misión» con su columna «Misión», el filtro «Misiones» y la agrupación
+  por misión. En la ficha del socio (pestaña Socio D'CASA), «Misiones hechas», «Puntos que puede usar» y la fecha en que
+  verificó su correo.
 
 ## Qué pasa con los puntos si se borra un borrador de factura
 

@@ -468,6 +468,10 @@
                                 <p t-if="mision['texto']" class="o_dcasa_mc_nota mb-0 mt-1" t-out="mision['texto']"/>
                                 <a t-if="mision['accion_url']" t-att-href="mision['accion_url']"
                                    class="btn btn-outline-primary o_dcasa_mc_btn o_dcasa_mc_mision_accion mt-2" t-out="mision['accion_texto']"/>
+                                <!-- Google prohíbe dar algo a cambio de una reseña: este enlace nunca da puntos. -->
+                                <p t-if="mision['google_url']" class="o_dcasa_mc_nota mb-0 mt-2 o_dcasa_mc_mision_google">
+                                    <a t-att-href="mision['google_url']" target="_blank" rel="noopener">También puedes opinar en Google</a>
+                                    (no da puntos)</p>
                             </div>
                         </li>
                     </ul>

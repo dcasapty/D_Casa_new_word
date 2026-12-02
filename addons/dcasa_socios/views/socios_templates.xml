@@ -447,7 +447,7 @@
                 <p>Cuando alguien se registra con tu código y hace su primera compra, tú ganas
                     <t t-out="fmt_puntos(ref['puntosAlPadrino'])"/> puntos<t t-if="ref.get('puntosAlAhijado')"> y esa
                     persona gana <t t-out="fmt_puntos(ref['puntosAlAhijado'])"/></t>. Se paga una sola vez por
-                    persona, y solo cuando compra de verdad: registrarse no paga nada.</p>
+                    persona, y solo cuando compra de verdad: que tu invitado se registre no te paga nada.</p>
                 <p t-if="ref.get('topeDePuntosPorPadrinoAlMes') and ref.get('puntosAlPadrino')">Hay un tope de
                     <t t-out="ref['topeDePuntosPorPadrinoAlMes'] // ref['puntosAlPadrino']"/> invitaciones cobrables al
                     mes<t t-if="ref.get('topeDeAhijadosPorPadrino')"> y de
@@ -456,6 +456,22 @@
                     <h2>Tu cumpleaños</h2>
                     <p>El día de tu cumpleaños te regalamos <t t-out="fmt_puntos(reglas['cumpleanos']['puntos'])"/>
                         puntos, una vez al año. Para eso hay que haber comprado alguna vez.</p>
+                </t>
+                <t t-if="misiones">
+                    <h2>Misiones</h2>
+                    <p>Ganas puntos extra haciendo estas cosas, una sola vez cada una:</p>
+                    <ul>
+                        <li t-if="misiones.get('registro')">Registrarte en el programa:
+                            <t t-out="fmt_puntos(misiones['registro'])"/> puntos. Si llegaste invitado, en su lugar ganas
+                            el bono por venir invitado con tu primera compra: los dos no se suman.</li>
+                        <li t-if="misiones.get('perfil')">Completar tus datos (tu correo verificado y tu cumpleaños):
+                            <t t-out="fmt_puntos(misiones['perfil'])"/> puntos.</li>
+                        <li t-if="misiones.get('resena')">Dejar una reseña de algo que compraste, aquí en dcasapty.com:
+                            <t t-out="fmt_puntos(misiones['resena'])"/> puntos cuando la publicamos. Las opiniones en Google
+                            no dan puntos.</li>
+                    </ul>
+                    <p>Los puntos de misiones se ven en tu cuenta enseguida, pero los puedes usar después de tu primera
+                        compra que sume puntos.</p>
                 </t>
                 <h2>Cómo los cambias</h2>
                 <p>Pides el premio desde tu cuenta, te sale un código y lo enseñas en la tienda. Los puntos salen de
