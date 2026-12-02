@@ -32,6 +32,7 @@ class DcasaWhatsappEnvio(models.TransientModel):
                " ('move_type', 'in', ('out_invoice', 'out_refund', 'out_receipt'))]",
         help='Opcional: su PDF va adjunto al mensaje.')
     canal = fields.Selection(CANALES_DE_ENVIO, 'Por dónde sale')
+    sale_por = fields.Char('Sale por', compute='_compute_sale_por')
     qr_ok = fields.Boolean(readonly=True)
     qr_motivo = fields.Char(readonly=True)
     oficial_ok = fields.Boolean(readonly=True)
@@ -42,6 +43,11 @@ class DcasaWhatsappEnvio(models.TransientModel):
     # ------------------------------------------------------------------
     # Por dónde puede salir
     # ------------------------------------------------------------------
+
+    @api.depends('canal')
+    def _compute_sale_por(self):
+        for asistente in self:
+            asistente.sale_por = dict(CANALES_DE_ENVIO).get(asistente.canal, '')
 
     @api.model
     def default_get(self, fields_list):

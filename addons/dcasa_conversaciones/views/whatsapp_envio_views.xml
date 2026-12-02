@@ -19,16 +19,18 @@
                 <group>
                     <field name="partner_id"/>
                     <field name="move_id" options="{'no_create': True, 'no_open': True}"/>
-                    <field name="canal" widget="radio" invisible="not qr_ok and not oficial_ok"
+                    <!-- Solo se escoge cuando sirven los dos; si sirve uno, se dice por dónde sale. -->
+                    <field name="canal" widget="radio" invisible="not (qr_ok and oficial_ok)"
                            required="qr_ok or oficial_ok"/>
+                    <field name="sale_por" invisible="(qr_ok and oficial_ok) or not (qr_ok or oficial_ok)"/>
                 </group>
                 <div class="text-muted small" invisible="qr_ok">
                     <i class="fa fa-qrcode me-1" aria-hidden="true"/>
-                    WhatsApp de seguimiento: <field name="qr_motivo" class="d-inline"/>
+                    <field name="qr_motivo" class="d-inline"/>
                 </div>
                 <div class="text-muted small" invisible="oficial_ok">
                     <i class="fa fa-whatsapp me-1" aria-hidden="true"/>
-                    WhatsApp oficial: <field name="oficial_motivo" class="d-inline"/>
+                    <field name="oficial_motivo" class="d-inline"/>
                 </div>
                 <field name="texto" placeholder="Escribe tu mensaje. Si es la primera vez que le escribimos por el número de seguimiento, se agrega cómo dejar de recibir (responder BAJA)."/>
                 <footer>
@@ -69,7 +71,8 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//div[@name='button_box']" position="inside">
+            <!-- De primero (antes de «Chat»): si va al final, Odoo lo esconde en «Más» y no es «un botón fácil». -->
+            <xpath expr="//div[@name='button_box']/*[1]" position="before">
                 <button name="%(dcasa_conversaciones.accion_whatsapp_envio)d" type="action" class="oe_stat_button"
                         icon="fa-whatsapp" groups="sales_team.group_sale_salesman"
                         context="{'default_partner_id': id}">

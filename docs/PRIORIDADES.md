@@ -10,6 +10,16 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-02: WhatsApp de seguimiento, factura por WhatsApp, Sofía y «Socios por puntos» (rama, sin desplegar)
+1. **Su «sí» a las capturas** (factura, ficha, Ajustes de Juan, «Socios por puntos») → CI/CD a staging → producción.
+2. **GitHub privado en plan gratis:** los secretos de «environments» no llegan y `desplegar.yml` se salta en verde. Decidir: plan de pago,
+   secretos a nivel de repositorio o repo público un rato. Sin esto no hay despliegue confiable.
+3. **El número del QR** (fase B de [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)): arreglos de la auditoría (falta permiso al repo de Baby Caleb),
+   `WA_TOKEN`/`WA_SESION_CLAVE` en Cloudflare, desplegar puente y Juan, vincular fuera de horario, encender poco a poco.
+4. **Misiones de puntos:** las cifras las pone la dueña en `puntos.json` (hoy `bienvenida.puntos` = 0 a propósito); la bienvenida al
+   registrarse se canjea solo después de la primera compra.
+5. Página de puntos estilo McDonald's (pestañas por nivel, candado, movimientos por mes): con capturas y su «sí».
+
 ## Estado al 2026-12-01: arreglo de Tilopay en producción (`12f7903304ae`, PR #142)
 
 Un pago con tarjeta cobrado en Tilopay no confirmaba el pedido (la cuenta le pone su prefijo a la orden). Arreglado y

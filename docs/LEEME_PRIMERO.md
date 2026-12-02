@@ -110,6 +110,21 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-02: WhatsApp de seguimiento (QR), factura por WhatsApp, Sofía y «Socios por puntos» (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
+- **Pedido de la dueña:** pasadas las 24 horas del WhatsApp oficial, seguir a los clientes calientes por el **número del QR** aunque nunca
+  le hayan escrito ahí («solo el número QR»); ahí contestan Juan y las vendedoras («pueden ambos»); botón fácil para mandar la **factura por
+  WhatsApp** (sobre todo por el QR). Diseño, frenos y fase B en [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md).
+- **Hecho y probado:** Juan ya puede recibir un «escribir primero» (antes moría con «canal null»; vitest 2,102 en verde); Odoo
+  `seguimiento_qr.py` con frenos en el servidor y libro `dcasa.primer.contacto`; asistente «Enviar por WhatsApp» en factura y ficha (27
+  pruebas nuevas); Sofía propone «Seguir por WhatsApp de seguimiento» (88 pruebas, 0 fallas); «Socios por puntos» para Gerencia (vista SQL,
+  sin columna de saldo; 426 pruebas de socios, 0 fallas). La corrida conjunta de conversaciones+correo+facturas+guía dio 5 fallas que
+  dependen de módulos no instalados en esa corrida (Nómina, Mi cuenta), no de este cambio: confirmarlas en CI.
+- **Capturas antes/después mandadas a la dueña; falta su «sí»** antes de staging y producción.
+- **Esperando a la dueña:** el número nuevo (lo consigue su jefe); permiso para leer el repo de Baby Caleb (arreglos de la auditoría del
+  puente); las cifras de las misiones de puntos (bienvenida al registrarse, completar datos = correo verificado + cumpleaños, reseña una vez
+  al publicarse) — van en `puntos.json` en `null` hasta que las diga; resolver GitHub privado gratis (los secretos de «environments» no
+  llegan: `desplegar.yml` se salta EN VERDE).
+
 ### 2026-12-01 (tarde): el «¡Vaya!» después de cobrar y el correo del pago en línea (en la rama, sin desplegar)
 - **Qué pasó:** tercera prueba (S02078, «Un Consejo», $1.07): cobrado, «¡Vaya! RPC_ERROR», luego «Gracias». El pedido
   quedó «venta confirmada», **por facturar** y sin entrega (es un servicio: así debe ser), y no salió ningún correo. La
