@@ -880,3 +880,32 @@ $dcasa-subtitulo: 'DCASA Oswald', 'Oswald', 'Arial Narrow', sans-serif;
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Reseñas en Google (factura de venta): el QR de la empresa y una frase. Plano, navy sobre blanco; sin amarillo.
+// Tabla y no flex: wkhtmltopdf no entiende flex. Sin enlace configurado, no existe en el HTML.
+// ---------------------------------------------------------------------------
+.o_dcasa_resena_google {
+    margin-top: 10px;
+    border-top: 1px solid $dcasa-navy;
+    page-break-inside: avoid;
+
+    td {
+        vertical-align: middle;
+        padding-top: 8px;
+    }
+    .o_dcasa_resena_google_qr {
+        width: 26mm;
+    }
+    .o_dcasa_resena_google_texto {
+        color: $dcasa-navy;
+        font-size: .8rem;
+        line-height: 1.3;
+
+        strong {
+            display: block;
+            font-family: $dcasa-subtitulo;
+            font-size: .9rem;
+        }
+    }
+}

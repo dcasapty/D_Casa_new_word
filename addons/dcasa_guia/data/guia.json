@@ -4530,6 +4530,25 @@
    ]
   },
   {
+   "id": "resenas-google",
+   "categoria": "facturar",
+   "grupo": "Documentos",
+   "titulo": "Invitar a los clientes a dejar una reseña en Google",
+   "logras": "La factura de venta lleva un QR con «¿Te gustó tu compra? Déjanos tu opinión en Google», y el mensaje de la factura por WhatsApp lleva el enlace.",
+   "destino": null,
+   "nota": "Ajustes › Empresas › D'CASA Panamá, pestaña «Documentos D'CASA», grupo «Reseñas en Google»: pega el enlace para pedir reseñas de tu Perfil de Empresa de Google (empieza con https://) y, si quieres, sube el QR que te da Google; si no lo subes, el sistema lo arma con el enlace. Vacío, no sale nada. Nunca se dan puntos por reseñas en Google: Google lo prohíbe y puede borrar las reseñas o castigar el perfil. Los puntos son solo por reseñas en dcasapty.com.",
+   "palabras": [
+    "reseñas",
+    "google",
+    "opiniones",
+    "google maps",
+    "perfil de empresa",
+    "qr de google",
+    "pedir reseña",
+    "estrellas"
+   ]
+  },
+  {
    "id": "codigo-publico-documentos",
    "categoria": "facturar",
    "grupo": "Documentos",

@@ -111,7 +111,12 @@ class DcasaWhatsappEnvio(models.TransientModel):
             cuerpo = self.env._('Te comparto tu nota de crédito %s de D\'CASA.', move.name)
         else:
             cuerpo = self.env._('Te comparto tu factura %s de D\'CASA.', move.name)
-        return f"{saludo} {cuerpo} {self.env._('Cualquier duda, aquí estamos para ayudarte.')}"
+        texto = f"{saludo} {cuerpo} {self.env._('Cualquier duda, aquí estamos para ayudarte.')}"
+        # Reseñas en Google: solo en la factura de venta y si la empresa pegó su enlace (Documentos D'CASA). Sin puntos.
+        google = (move.company_id.dcasa_resena_google_url or '').strip() if move.move_type == 'out_invoice' else ''
+        if google:
+            texto += '\n\n' + self.env._('¿Te gustó tu compra? Déjanos tu opinión en Google: %s', google)
+        return texto
 
     @api.onchange('move_id')
     def _onchange_move_id(self):

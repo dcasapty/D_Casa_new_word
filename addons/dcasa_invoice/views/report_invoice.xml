@@ -95,6 +95,24 @@
         </div>
     </template>
 
+    <!-- Reseñas en Google (2026-12-02): el QR que configuró la empresa y una frase corta. Solo en la factura de venta y
+         solo si la empresa pegó su enlace (si no, no existe en el HTML). Plano, navy sobre blanco. Sin puntos. -->
+    <template id="dcasa_resena_google" name="D'CASA: reseña en Google">
+        <t t-set="dcasa_google" t-value="empresa._dcasa_resena_google()"/>
+        <table t-if="dcasa_google" class="o_dcasa_resena_google avoid-page-break-inside" name="dcasa_resena_google">
+            <tr>
+                <td class="o_dcasa_resena_google_qr">
+                    <img t-att-src="dcasa_google['qr_src']" alt="Código QR para dejar una reseña en Google"
+                         style="width: 22mm; height: 22mm;"/>
+                </td>
+                <td class="o_dcasa_resena_google_texto">
+                    <strong>¿Te gustó tu compra?</strong>
+                    <span>Déjanos tu opinión en Google: escanea el código con la cámara de tu teléfono.</span>
+                </td>
+            </tr>
+        </table>
+    </template>
+
     <!-- ================================================================================
          Factura
          ================================================================================ -->
@@ -300,6 +318,9 @@
         <xpath expr="//div[@id='payment_term']/.." position="after">
             <t t-call="dcasa_invoice.dcasa_bloques_legales">
                 <t t-set="empresa" t-value="o.company_id"/><t t-set="qr_registro" t-value="o"/>
+            </t>
+            <t t-if="o.move_type == 'out_invoice'" t-call="dcasa_invoice.dcasa_resena_google">
+                <t t-set="empresa" t-value="o.company_id"/>
             </t>
         </xpath>
 

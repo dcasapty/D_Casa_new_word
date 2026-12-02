@@ -105,6 +105,13 @@ class TestEnviarFacturaPorWhatsapp(SeguirQrCase):
         self.assertEqual(self.envios()[-1]['canal'], 'whatsapp_qr')
         self.assertEqual(self.env['dcasa.primer.contacto'].search([]).motivo, 'manual')
 
+    def test_el_mensaje_lleva_el_enlace_de_google_si_la_empresa_lo_puso(self):
+        self.assertNotIn('Google', self.abrir().texto)
+        self.factura.company_id.dcasa_resena_google_url = 'https://g.page/r/CasaDePrueba/review'
+        texto = self.abrir().texto
+        self.assertIn('Déjanos tu opinión en Google: https://g.page/r/CasaDePrueba/review', texto)
+        self.assertNotIn('punto', texto.lower())
+
     def test_quien_no_es_del_equipo_de_ventas_no_lo_usa(self):
         with self.assertRaises(AccessError):
             self.env['dcasa.whatsapp.envio'].with_user(self.interno).with_context(
