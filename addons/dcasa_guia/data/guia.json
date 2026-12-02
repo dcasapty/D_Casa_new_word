@@ -539,6 +539,25 @@
    "nota": "Con «Cada vendedora ve solo sus documentos» encendido (así viene), la vendedora ve las suyas y las que no tienen vendedora; Caja y Gerencia ven todas. La vendedora no hace facturas sueltas: hace una cotización (Ventas › Nueva cotización) y la factura sale del pedido, así Caja la encuentra para cobrar."
   },
   {
+   "id": "factura-por-whatsapp",
+   "categoria": "facturar",
+   "grupo": "Facturas de clientes",
+   "titulo": "Enviarle a un cliente su factura por WhatsApp",
+   "logras": "Abres la factura publicada y tocas «Enviar por WhatsApp»: sale el PDF con un saludo corto y se abre la conversación para seguir hablando. También está en la ficha del cliente o socio, en el botón «WhatsApp», donde escoges cuál de sus facturas mandar o le escribes un mensaje.",
+   "destino": {
+    "menu": "dcasa_base.menu_dcasa_ventas_facturas"
+   },
+   "palabras": [
+    "factura por whatsapp",
+    "mandar factura",
+    "enviar factura al cliente",
+    "pdf de la factura",
+    "whatsapp del cliente",
+    "whatsapp de seguimiento"
+   ],
+   "nota": "Sale por el WhatsApp de seguimiento (el número del QR) si está encendido y conectado; si no, por el WhatsApp oficial solo si el cliente escribió en las últimas 24 horas. Si no hay por dónde, te lo dice y la mandas por correo. Nunca le llega a quien pidió que no le escribamos. Si es la primera vez que le escribimos por el número de seguimiento, el mensaje dice cómo dejar de recibir (responder BAJA)."
+  },
+  {
    "id": "facturado-por-dia",
    "categoria": "facturar",
    "tambien": [
@@ -2772,6 +2791,26 @@
     "quejas",
     "mensaje privado"
    ]
+  },
+  {
+   "id": "juan-whatsapp-seguimiento",
+   "categoria": "tienda",
+   "grupo": "Juan (el asistente de los clientes)",
+   "titulo": "Seguir a un cliente por el WhatsApp de seguimiento",
+   "logras": "Cuando un cliente del WhatsApp oficial ya no escribe hace más de 24 horas (Meta no deja contestarle), le escribes desde el número del QR. Lo propone Sofía con un mensaje listo, o lo haces desde su ficha con «WhatsApp». Su respuesta llega a Conversaciones y la atienden Juan o la vendedora, y Juan sabe lo que ya se había hablado.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
+   },
+   "palabras": [
+    "whatsapp de seguimiento",
+    "whatsapp qr",
+    "24 horas",
+    "ventana de 24 horas",
+    "cliente caliente",
+    "volver a escribir",
+    "segundo numero"
+   ],
+   "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (máximo 15), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
   },
   {
    "id": "juan-cotizaciones-vencen",

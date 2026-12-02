@@ -261,13 +261,13 @@ describe("POST /odoo/enviar", () => {
     const res = await m.pedir(post("/odoo/enviar", { ...base, id_externo: " 50760261919 ", adjuntos: [{ tipo: "imagen", url: "https://sitio/foto.jpg", nombre: "foto.jpg", mime: "image/jpeg", extra: 1 }, "basura"] }, deOdoo));
     expect([res.status, await res.json()]).toEqual([200, { ok: true, id_mensaje: "m1" }]);
     expect(m.pedidas).toEqual([["whatsapp_qr", "50760261919"]]);
-    expect(m.conv.enviados).toEqual([{ texto: "Hola, soy Marisol.", adjuntos: [{ tipo: "imagen", url: "https://sitio/foto.jpg", nombre: "foto.jpg", mime: "image/jpeg" }] }]);
+    expect(m.conv.enviados).toEqual([{ canal: "whatsapp_qr", id_externo: "50760261919", texto: "Hola, soy Marisol.", adjuntos: [{ tipo: "imagen", url: "https://sitio/foto.jpg", nombre: "foto.jpg", mime: "image/jpeg" }] }]);
   });
 
   it("id_envio (la llave contra duplicados) pasa tal cual a la conversación; sin él, un Odoo viejo sigue funcionando", async () => {
     const m = montar();
     expect((await m.pedir(post("/odoo/enviar", { ...base, id_envio: "odoo-0f1e2d3c4b5a69788796a5b4c3d2e1f0" }, deOdoo))).status).toBe(200);
-    expect(m.conv.enviados).toEqual([{ id_envio: "odoo-0f1e2d3c4b5a69788796a5b4c3d2e1f0", texto: "Hola, soy Marisol.", adjuntos: [] }]);
+    expect(m.conv.enviados).toEqual([{ id_envio: "odoo-0f1e2d3c4b5a69788796a5b4c3d2e1f0", canal: "whatsapp_qr", id_externo: "50760261919", texto: "Hola, soy Marisol.", adjuntos: [] }]);
     expect((await m.pedir(post("/odoo/enviar", base, deOdoo))).status).toBe(200);
     expect((m.conv.enviados[1] as { id_envio?: string }).id_envio).toBeUndefined();
   });
@@ -275,7 +275,7 @@ describe("POST /odoo/enviar", () => {
   it("autor «bot» (Odoo a nombre del asistente, docs/UBICACION.md) pasa a la conversación; cualquier otro valor es una vendedora", async () => {
     const m = montar();
     expect((await m.pedir(post("/odoo/enviar", { ...base, autor: "bot" }, deOdoo))).status).toBe(200);
-    expect(m.conv.enviados[0]).toEqual({ autor: "bot", texto: "Hola, soy Marisol.", adjuntos: [] });
+    expect(m.conv.enviados[0]).toEqual({ canal: "whatsapp_qr", id_externo: "50760261919", autor: "bot", texto: "Hola, soy Marisol.", adjuntos: [] });
     // Ausente, «vendedora» o un valor raro: como siempre (sin `autor`, que la conversación trata como vendedora), nunca un 400.
     for (const autor of [undefined, "vendedora", "Bot", "BOT", "cliente", "asistente", 5, null, { a: 1 }]) {
       const res = await m.pedir(post("/odoo/enviar", { ...base, autor }, deOdoo));

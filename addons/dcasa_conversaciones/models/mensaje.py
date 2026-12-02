@@ -74,6 +74,18 @@ AVISO_CUENTA_LLAVE = 7302   # primera mitad de la llave del candado (pg_try_advi
 _CODIGO_EN_MOTIVO = re.compile(r'\(código (\d{3,7})\)\s*$')
 
 
+# El puente de WhatsApp por QR contesta 429 con «limite: frios» cuando ya se escribió a todas las personas nuevas
+# del día.
+TEXTO_TOPE_QR = ('No salió: el WhatsApp de seguimiento ya llegó a su tope de personas nuevas por hoy. '
+                 'Escríbele mañana o por otro canal.')
+
+
+def tope_de_personas_nuevas(motivo):
+    """¿El envío falló por el tope diario de personas nuevas del puente QR? (no se reintenta)."""
+    texto = str(motivo or '')
+    return '429' in texto and ('frios' in texto or 'personas nuevas' in texto)
+
+
 def codigo_de_cuenta(motivo):
     """El código de Meta de un motivo de «no salió / no llegó» que es problema de la CUENTA (está en
     ``CODIGOS_DE_CUENTA``; el motivo termina en «(código N)»), o None."""
@@ -423,11 +435,15 @@ class DcasaMensaje(models.Model):
                 # Falta configurar el Worker: no es culpa del mensaje, no gasta intentos.
                 sistema.write({'error_envio': resultado['error'][:200]})
                 continue
+            # El WhatsApp de seguimiento llegó a su tope de personas nuevas del día: reintentarlo haría que saliera
+            # horas o días después, fuera de contexto. Se marca fallido con un aviso claro y no se reintenta.
+            tope_qr = conversacion.canal == 'whatsapp_qr' and tope_de_personas_nuevas(resultado.get('error'))
             sistema.write({
                 'intentos': intentos, 'ultimo_intento': ahora,
-                'error_envio': (resultado.get('error') or 'Sin respuesta del Worker.')[:200],
-                'estado_envio': 'fallido' if intentos >= MAX_INTENTOS or resultado.get('estado_http') in (400, 422)
-                else 'por_enviar'})
+                'error_envio': (TEXTO_TOPE_QR if tope_qr
+                                else (resultado.get('error') or 'Sin respuesta del Worker.'))[:200],
+                'estado_envio': 'fallido' if tope_qr or intentos >= MAX_INTENTOS
+                or resultado.get('estado_http') in (400, 422) else 'por_enviar'})
             # Meta lo rechazó al momento por un problema de la cuenta (pago, bloqueo, spam): el mismo aviso a Gerencia.
             codigo = codigo_de_cuenta(resultado.get('error'))
             if codigo:

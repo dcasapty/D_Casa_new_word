@@ -340,6 +340,8 @@ async function odoo(ruta: string, req: Request, env: Env, d: DepsRutas): Promise
       return json(
         await conv.enviarVendedora({
           id_envio: idEnvio,
+          canal,
+          id_externo: idExterno,
           ...(autor ? { autor } : {}),
           ...(respondeA ? { responde_a: respondeA } : {}),
           texto,

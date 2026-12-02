@@ -14,7 +14,6 @@ from datetime import timedelta
 import psycopg2
 
 from odoo import api, fields, models, modules
-from odoo.exceptions import UserError
 
 from .correo import centavos
 
@@ -273,12 +272,7 @@ class DcasaCorreoEnvio(models.Model):
         """El PDF NUEVO de la factura (con lo pagado hasta hoy): el mismo papel y el mismo nombre que «Imprimir» y
         «Enviar». Con saldo es el papel de ABONO (dcasa_invoice: título «Abono», SALDO POR PAGAR) y se llama
         «Abono INV_…pdf». No reemplaza el PDF guardado de la factura."""
-        informe = self.env['account.move.send']._get_default_pdf_report_id(move)
-        contenido, tipo = self.env['ir.actions.report'].with_company(move.company_id).with_context(
-            force_report_rendering=True)._render_qweb_pdf(informe, [move.id])
-        if tipo != 'pdf' or not contenido:
-            raise UserError(self.env._('No se pudo armar el PDF de la factura %s.', move.name))
-        return contenido, move._get_invoice_report_filename(report=informe)
+        return move._dcasa_pdf_factura()
 
     # ------------------------------------------------------------------
     # Recordatorio del abono (D3)
