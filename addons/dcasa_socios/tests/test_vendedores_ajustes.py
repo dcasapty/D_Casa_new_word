@@ -194,7 +194,7 @@ class TestLaPantallaDeGerencia(AjustesCommon):
         self.assertTrue(pantalla.dcasa_vend_cargado)
         self.assertEqual(pantalla.dcasa_vend_version_vista, 0)
         self.assertIn('Rigen los valores de fábrica', pantalla.dcasa_vend_estado)
-        self.assertIn('versión 5', pantalla.dcasa_vend_estado)
+        self.assertIn(f"versión {R.cargar_reglas()['version']}", pantalla.dcasa_vend_estado)
 
     def test_los_interruptores_legales_se_ven_apagados(self):
         pantalla = self.abrir()
@@ -716,7 +716,7 @@ class TestAjustesEnLaWeb(HttpCase):
     def test_los_terminos_ensenan_las_cifras_de_fabrica_y_despues_las_ajustadas(self):
         antes = self.texto('/vendedores/terminos')
         self.assertIn('Ganas 4 puntos por cada dólar', antes)
-        self.assertIn('Reglas del programa, versión 5', antes)
+        self.assertIn(f"Reglas del programa, versión {R.cargar_reglas()['version']}", antes)
         self.assertNotIn('ajustes de Gerencia', antes)
         self.ajustar({'comision.puntosPorDolarNeto': 4.5, 'vinculacion.meses': 6, 'retencion.dias': 15,
                       'techos.frenoGlobalPorcentajeDeLaVentaNeta': 2.5, 'canje.vigenciaDelCodigoHoras': 48,
@@ -732,8 +732,8 @@ class TestAjustesEnLaWeb(HttpCase):
         self.assertIn('no pasan del 2.5%', despues)
         self.assertIn('en 48 horas', despues)
         self.assertIn('hasta 4)', despues)
-        self.assertRegex(despues, r'Reglas del programa, versión 5 · con los ajustes de Gerencia número 1, vigentes '
-                                  r'desde el \d\d/\d\d/\d{4}')
+        self.assertRegex(despues, rf"Reglas del programa, versión {R.cargar_reglas()['version']} · con los ajustes de "
+                                  r'Gerencia número 1, vigentes desde el \d\d/\d\d/\d{4}')
 
     def test_los_terminos_avisan_si_gerencia_apago_el_programa(self):
         self.assertNotIn('todavía no está encendido', self.texto('/vendedores/terminos'))

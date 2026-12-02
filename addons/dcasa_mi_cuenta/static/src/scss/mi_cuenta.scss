@@ -1171,3 +1171,9 @@ $mc-estrella-vacia: #D5D0C4;
     min-height: 48px;
     font-size: 1.0625rem;
 }
+
+.o_dcasa_mc_formulario + .o_dcasa_mc_verificar {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba($mc-azul, .1);
+}

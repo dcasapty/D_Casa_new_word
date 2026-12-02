@@ -158,8 +158,10 @@ class ResPartner(models.Model):
     def _dcasa_misiones_desde(self):
         """El momento en que las misiones empezaron a existir en este servidor. Lo de antes no cuenta."""
         Param = self.env['ir.config_parameter'].sudo()
-        valor = Param.get_param(PARAM_DESDE)
-        momento = fields.Datetime.to_datetime(valor) if valor else None
+        try:
+            momento = fields.Datetime.to_datetime(Param.get_param(PARAM_DESDE) or None)
+        except (TypeError, ValueError):
+            momento = None   # un valor ilegible no puede tumbar Mi cuenta: vale desde ahora (nunca hacia atrás)
         if not momento:
             momento = fields.Datetime.now()
             Param.set_param(PARAM_DESDE, fields.Datetime.to_string(momento))
@@ -332,7 +334,12 @@ class ResPartner(models.Model):
                 estado = 'hecha' if ya_compro else 'bloqueada'
             elif clave == 'registro':
                 if ficha.dcasa_referido_por_id:
-                    estado = 'invitado_hecha' if ficha.dcasa_referido_pagado_en else 'invitado'
+                    if ficha.dcasa_referido_pagado_en:
+                        estado = 'invitado_hecha'
+                    elif ficha._dcasa_compras_con_puntos():
+                        continue           # ya compró y su referido no se pagó (p. ej. el tope del padrino): no aplica
+                    else:
+                        estado = 'invitado'
                 elif ficha._dcasa_registro_cuenta(desde):
                     estado = 'pendiente'   # la pagó el registro y algo falló: el reloj la paga
                 else:

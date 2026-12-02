@@ -475,7 +475,7 @@
                             </div>
                         </li>
                     </ul>
-                    <p class="o_dcasa_mc_nota mb-0 o_dcasa_mc_misiones_candado">
+                    <p t-if="misiones['candado']" class="o_dcasa_mc_nota mb-0 o_dcasa_mc_misiones_candado">
                         <i class="fa fa-lock me-1" aria-hidden="true"/><t t-out="misiones['candado']"/></p>
                 </section>
 

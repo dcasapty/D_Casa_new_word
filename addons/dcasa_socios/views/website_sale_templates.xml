@@ -26,7 +26,7 @@
                     </div>
                     <!-- Misiones: se ven en el saldo pero se usan después de la primera compra que sume puntos. -->
                     <p t-if="not dcasa_premio_aplicado and dcasa_canjeable &lt; dcasa_saldo" class="mb-0 mt-2 o_dcasa_carrito_puntos_misiones">
-                        Puedes usar <strong t-out="dcasa_fmt_puntos(dcasa_canjeable)"/> ahora. Tus puntos de misiones se pueden
+                        Puedes usar <strong t-out="dcasa_fmt_puntos(dcasa_canjeable)"/> puntos ahora. Tus puntos de misiones se pueden
                         usar después de tu primera compra que sume puntos: esta te sirve cuando quede pagada.</p>
 
                     <t t-if="dcasa_premio_aplicado">

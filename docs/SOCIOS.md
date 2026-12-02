@@ -219,9 +219,11 @@ cobrar el regalo de cumpleaños dos veces en el año). Para corregirlo, por What
 opinar en Google (no da puntos)». Google prohíbe dar algo a cambio de una reseña: solo las de dcasapty.com dan puntos.
 
 **Dónde se ve:**
-- **El socio:** en Mi cuenta › Puntos, el bloque «Misiones» bajo la placa azul, con «N de M» y cada misión «Hecha»,
-  «Hecha: se puede usar después de tu primera compra…», «Llegaste invitado» o «Pendiente» con su botón (Completar mis
-  datos, Opinar de mis compras). En el Inicio, el botón «Misiones: N de M». Las reglas, en `/socios/terminos`.
+- **El socio:** en Mi cuenta › Puntos, el bloque «Misiones» bajo la placa azul, con «N de M» y cada misión «Hecha»
+  (si todavía no compra: «Se puede usar después de tu primera compra que sume puntos»), «Llegaste invitado» o
+  «Pendiente» con su botón (Completar mis datos, Opinar de mis compras). Debajo, la regla del candado, solo a quien
+  todavía no compra. En el Inicio, el botón «Misiones: N de M». En el catálogo de premios y en el carrito, «Puedes usar
+  N puntos ahora» cuando no es su saldo. Las reglas, en `/socios/terminos`.
 - **Gerencia:** en el libro de puntos, el tipo «Misión» con su columna «Misión», el filtro «Misiones» y la agrupación
   por misión. En la ficha del socio (pestaña Socio D'CASA), «Misiones hechas», «Puntos que puede usar» y la fecha en que
   verificó su correo.

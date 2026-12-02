@@ -5,6 +5,8 @@ from unittest.mock import patch
 from odoo import Command
 from odoo.tests import HttpCase, TransactionCase, tagged
 
+from ..models import reglas as R
+
 
 @tagged('post_install', '-at_install')
 class TestAppSocio(HttpCase):
@@ -150,15 +152,17 @@ class TestAppSocio(HttpCase):
     def test_pedir_un_premio_desde_la_app(self):
         self.registrar()
         socio = self.Partner.search([('dcasa_celular', '=', '61234567')])
+        # Registrarse paga la misión (puntos.json, misiones.registro): se ve en el saldo pero no se canjea todavía.
+        de_mision = R.misiones_activas(R.cargar_reglas()).get('registro', 0)
         self.env['dcasa.movimiento']._asentar(socio, 'ajuste', 600, 'test', motivo='Saldo')
         premio = self.env.ref('dcasa_socios.premio_desc_5')
         cuenta = self.post('/socios/canjear', premio_id=premio.id)
         canje = self.env['dcasa.canje'].search([('partner_id', '=', socio.id)])
         self.assertIn(canje.codigo, cuenta.text)
-        self.assertEqual(socio.dcasa_saldo, 100)
+        self.assertEqual(socio.dcasa_saldo, 100 + de_mision)
         self.post(f'/socios/canjes/{canje.codigo}/cancelar')
         self.assertEqual(canje.estado, 'cancelado')
-        self.assertEqual(socio.dcasa_saldo, 600)
+        self.assertEqual(socio.dcasa_saldo, 600 + de_mision)
 
     def test_reiniciar_pin_cierra_las_sesiones(self):
         self.registrar()

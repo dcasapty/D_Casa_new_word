@@ -322,7 +322,7 @@
                     <div class="o_dcasa_socios_saldo">
                         <div class="o_dcasa_kicker">Tus puntos</div>
                         <div class="o_dcasa_socios_saldo_n" t-out="fmt_puntos(saldo)"/>
-                        <div t-if="canjeable &lt; saldo" class="mb-2">Puedes usar <strong t-out="fmt_puntos(canjeable)"/> ahora.
+                        <div t-if="canjeable &lt; saldo" class="mb-2">Puedes usar <strong t-out="fmt_puntos(canjeable)"/> puntos ahora.
                             Tus puntos de misiones se pueden usar después de tu primera compra que sume puntos.</div>
                         <div>Pides aquí, te sale un código y lo enseñas en la tienda.
                             Tienes <t t-out="reglas['canje']['vigenciaDelCodigoHoras']"/> horas; si no, los puntos vuelven solos.</div>

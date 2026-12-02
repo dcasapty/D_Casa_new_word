@@ -679,7 +679,7 @@ class DcasaMiCuenta(models.AbstractModel):
                 'google_url': google if clave == 'resena' else '',
             }
             if estado == 'bloqueada':
-                item['texto'] = 'Hecha: se puede usar después de tu primera compra que sume puntos.'
+                item['texto'] = 'Se puede usar después de tu primera compra que sume puntos.'
             elif estado == 'hecha':
                 item['texto'] = 'Ya están en tu saldo y los puedes usar.'
             elif estado == 'invitado_hecha':
@@ -703,8 +703,10 @@ class DcasaMiCuenta(models.AbstractModel):
             'lista': lista,
             'hechas': sum(1 for item in lista if item['hecha']),
             'total': len(lista),
-            'candado': f'Los puntos de misiones se ven en tu saldo enseguida y se pueden usar después de tu primera '
-                       f'compra que sume puntos{de_compra}.',
+            # La regla del candado solo se le explica a quien todavía no tiene una compra que le dio puntos.
+            'candado': '' if ficha._dcasa_compras_con_puntos() else
+            f'Los puntos de misiones se ven en tu saldo enseguida y se pueden usar después de tu primera compra que '
+            f'sume puntos{de_compra}.',
         }
 
     def _mc_datos(self, ficha, persona=None, tienda=False):

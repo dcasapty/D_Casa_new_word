@@ -2566,6 +2566,47 @@
    ]
   },
   {
+   "id": "socios-misiones",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Ver quién ganó puntos por las misiones (registrarse, completar datos, reseña)",
+   "logras": "En el libro de puntos, con el filtro «Misiones», ves cada misión pagada: a quién, cuál y cuándo. Cada socio la gana una sola vez.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_movimientos",
+    "contexto": {
+     "search_default_misiones": 1
+    }
+   },
+   "nota": "Las cifras están en las reglas del programa (puntos.json, sección «misiones»). Los puntos de misiones se ven en el saldo enseguida, pero el socio los puede usar después de su primera compra que sume puntos. Quien llegó invitado no gana «registrarse»: gana el bono por venir invitado con su primera compra. Para quitar una misión se usa «Ajustar puntos» (un ajuste contrario con motivo); esa misión ya no se vuelve a pagar.",
+   "palabras": [
+    "misiones",
+    "puntos por registrarse",
+    "completar datos",
+    "reseña",
+    "puntos extra",
+    "candado",
+    "puntos que puede usar"
+   ]
+  },
+  {
+   "id": "socios-correo-verificado",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Saber si un socio verificó su correo y cuántos puntos puede usar",
+   "logras": "En la ficha del cliente, pestaña «Socio D'CASA», ves «Correo verificado el», las «Misiones hechas» y los «Puntos que puede usar».",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_socios"
+   },
+   "nota": "Nadie del equipo marca un correo como verificado: lo hace el socio con el enlace que le llega desde Mi cuenta › Mis datos (sirve una vez y vence a las 48 horas). Si cambias su correo, deja de estar verificado.",
+   "palabras": [
+    "correo verificado",
+    "verificar correo",
+    "misiones",
+    "puntos que puede usar",
+    "no puede canjear"
+   ]
+  },
+  {
    "id": "vendedor-afiliar",
    "categoria": "clientes",
    "grupo": "Vendedores",
@@ -2945,7 +2986,8 @@
     "comentarios de clientes",
     "aprobar opinion",
     "calificaciones"
-   ]
+   ],
+   "nota": "Al publicar la primera opinión de un socio en dcasapty.com, gana los puntos de la misión «Dejar una reseña» (una sola vez, sean las estrellas que sean). «No publicar» no da puntos."
   },
   {
    "id": "horario-tienda",

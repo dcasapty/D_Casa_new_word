@@ -251,7 +251,7 @@ class TestMisionesCandado(MisionesCommon):
         self.env['dcasa.canje']._pedir(socio, self.cinco)
         self.assertEqual((socio.dcasa_saldo, socio._dcasa_saldo_canjeable()), (350, 100))
         with self.assertRaisesRegex(UserError, 'después de tu primera compra'):
-            self.env['dcasa.canje']._pedir(socio, self.env.ref('dcasa_socios.premio_desc_10').copy({'puntos': 300}))
+            self.env['dcasa.canje']._pedir(socio, self.cinco.copy({'name': 'Cojín', 'tipo': 'producto', 'puntos': 300}))
 
     def test_quien_no_tiene_misiones_sigue_como_siempre(self):
         socio = self.nuevo_socio(padrino=self.padrino)
@@ -373,8 +373,9 @@ class TestMisionPerfil(MisionesCommon):
         token = socio._dcasa_correo_enlace('https://dcasapty.com').rsplit('/', 1)[1]
         otro._dcasa_correo_enlace('https://dcasapty.com')
         _id, vence, firma = token.split('-', 2)
+        otra_firma = firma[:-1] + ('1' if firma.endswith('0') else '0')   # una letra cambiada, siempre distinta
         for malo in ('', 'abc', f'{otro.id}-{vence}-{firma}', f'{socio.id}-{int(vence) + 999}-{firma}',
-                     f'{socio.id}-{vence}-{firma[:-1]}0', f'{socio.id}-{vence}', None, 12345):
+                     f'{socio.id}-{vence}-{otra_firma}', f'{socio.id}-{vence}', None, 12345):
             with self.subTest(token=malo):
                 self.assertFalse(self.Partner._dcasa_verificar_correo(malo))
         self.assertFalse(socio._dcasa_correo_esta_verificado())
@@ -486,3 +487,20 @@ class TestMisionRegistroWeb(HttpCase):
         self.assertFalse(self.asientos(socio))
         self.env['res.partner']._dcasa_cron_misiones()
         self.assertEqual(self.asientos(socio).mapped('mision'), ['registro'], 'El reloj la paga después')
+
+    def test_las_reglas_explican_las_misiones_con_las_cifras_de_puntos_json(self):
+        terminos = ' '.join(self.url_open('/socios/terminos').text.split())
+        self.assertIn('<h2>Misiones</h2>', terminos)
+        for clave, puntos in R.misiones_activas(R.cargar_reglas()).items():
+            with self.subTest(mision=clave):
+                self.assertIn(f'{R.como_puntos(puntos)} puntos', terminos)
+        self.assertIn('los dos no se suman', terminos)
+        self.assertIn('Las opiniones en Google no dan puntos', terminos)
+        self.assertIn('los puedes usar después de tu primera compra que sume puntos', terminos)
+        reglas = R.cargar_reglas()
+        for clave in reglas['misiones']:
+            if not clave.startswith('$'):
+                reglas['misiones'][clave]['puntos'] = None
+        with patch('odoo.addons.dcasa_socios.models.reglas.cargar_reglas', return_value=reglas):
+            self.assertNotIn('<h2>Misiones</h2>', self.url_open('/socios/terminos').text, 'En null no se explican')
+

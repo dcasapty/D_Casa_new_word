@@ -56,7 +56,7 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         self.assertLess(html.index('id="mc_saldo"'), html.index('id="mc_misiones"'), 'Debajo de la placa de puntos')
         self.assertIn('1 de 3', html)
         self.assertIn('Regístrate en el programa', html)
-        self.assertIn('Hecha: se puede usar después de tu primera compra que sume puntos.', html)
+        self.assertIn('Se puede usar después de tu primera compra que sume puntos.', html)
         self.assertIn('Completa tus datos', html)
         self.assertIn('Te falta verificar tu correo y poner tu cumpleaños.', html)
         self.assertIn('href="/mi-cuenta/datos#completar"', html)
@@ -68,6 +68,14 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         self.assertIn('Puntos que puedes usar ahora:', html)
         self.assertIn('después de tu primera compra que sume puntos (de $20.00 o más)', html)
         self.assertNotIn('También puedes opinar en Google', html, 'Sin enlace de la empresa, no sale')
+
+    def test_con_una_compra_con_puntos_ya_se_usan(self):
+        self.entrar_con_registro()
+        self.env['dcasa.compra']._registrar(self.socia, 'F-MISION-0001', 4815, self.env.user, 'prueba')
+        html = self.url_open(PUNTOS).text
+        self.assertIn('Ya están en tu saldo y los puedes usar.', html)
+        self.assertNotIn('Puntos que puedes usar ahora:', html)
+        self.assertNotIn('o_dcasa_mc_misiones_candado', html, 'La regla del candado ya no hace falta')
 
     def test_sin_misiones_hechas_no_se_habla_de_candado(self):
         self.entrar()
@@ -89,7 +97,10 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         self.env.ref('base.main_company').dcasa_resena_google_url = GOOGLE
         self.entrar()
         html = self.url_open(PUNTOS).text
-        self.assertIn(f'<a href="{GOOGLE}" target="_blank" rel="noopener">También puedes opinar en Google</a>', html)
+        enlace = re.search(rf'<a [^>]*href="{re.escape(GOOGLE)}"[^>]*>También puedes opinar en Google</a>', html)
+        self.assertTrue(enlace, 'El enlace de la empresa, tal cual')
+        self.assertIn('target="_blank"', enlace.group(0))
+        self.assertIn('rel="noopener"', enlace.group(0))
         self.assertIn('(no da puntos)', html)
         self.assertLess(html.index('Deja una reseña'), html.index('También puedes opinar en Google'))
 

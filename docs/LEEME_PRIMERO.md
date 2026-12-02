@@ -119,6 +119,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   pruebas nuevas); Sofía propone «Seguir por WhatsApp de seguimiento» (88 pruebas, 0 fallas); «Socios por puntos» para Gerencia (vista SQL,
   sin columna de saldo; 426 pruebas de socios, 0 fallas). La corrida conjunta de conversaciones+correo+facturas+guía dio 5 fallas que
   dependen de módulos no instalados en esa corrida (Nómina, Mi cuenta), no de este cambio: confirmarlas en CI.
+- **Más tarde el mismo día:** reseñas en Google configurables (Documentos D'CASA: enlace y QR; factura de venta y mensaje
+  de WhatsApp; SIN puntos, Google lo prohíbe; 224 pruebas de facturas en verde) y **misiones de puntos** con las cifras de la
+  dueña en `puntos.json` v6: registrarse 250, completar datos (correo verificado + cumpleaños) 250, reseña en dcasapty.com
+  500; no se canjean antes de la primera compra con puntos; invitado = bono de invitado O registro, no los dos; NO
+  retroactivo (cuentan desde la instalación). 54 pruebas nuevas; las 12 fallas de website_dcasa en esa corrida son previas
+  (módulos no instalados; iguales en `115e734`). Pendientes: Juan y Brian todavía hablan del saldo, no de «puntos que puede usar».
 - **Capturas antes/después mandadas a la dueña; falta su «sí»** antes de staging y producción.
 - **Esperando a la dueña:** el número nuevo (lo consigue su jefe); permiso para leer el repo de Baby Caleb (arreglos de la auditoría del
   puente); las cifras de las misiones de puntos (bienvenida al registrarse, completar datos = correo verificado + cumpleaños, reseña una vez
