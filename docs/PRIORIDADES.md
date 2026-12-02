@@ -11,9 +11,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-02: WhatsApp de seguimiento, factura por WhatsApp, Sofía y «Socios por puntos» (rama, sin desplegar)
-1. **Su «sí» a las capturas** (factura, ficha, Ajustes de Juan, «Socios por puntos») → CI/CD a staging → producción.
-2. **GitHub privado en plan gratis:** los secretos de «environments» no llegan y `desplegar.yml` se salta en verde. Decidir: plan de pago,
-   secretos a nivel de repositorio o repo público un rato. Sin esto no hay despliegue confiable.
+1. **La dueña dio su «sí» a las capturas (2026-12-02)** de WhatsApp QR/factura, reseñas de Google, misiones y «Socios por puntos».
+   Siguiente: CI/CD a staging. Desde esta sesión la API de Actions está bloqueada por el proxy: la dueña lanza «Run workflow»
+   (rama `claude/merge-rama-to-main-ty3koz`, `desplegar_en = staging`). Después, producción con su «sí».
+2. **GitHub:** el repositorio volvió a ser **público** (comprobado el 2026-12-02), así que los secretos de «environments» llegan. En la
+   primera corrida a staging, confirmar que el paso «¿Está configurado este entorno?» diga `listo=true` (si no, `desplegar.yml` se salta
+   EN VERDE).
 3. **El número del QR** (fase B de [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)): arreglos de la auditoría (falta permiso al repo de Baby Caleb),
    `WA_TOKEN`/`WA_SESION_CLAVE` en Cloudflare, desplegar puente y Juan, vincular fuera de horario, encender poco a poco.
 4. **Misiones de puntos:** las cifras las pone la dueña en `puntos.json` (hoy `bienvenida.puntos` = 0 a propósito); la bienvenida al

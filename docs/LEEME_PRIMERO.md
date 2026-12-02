@@ -125,11 +125,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   500; no se canjean antes de la primera compra con puntos; invitado = bono de invitado O registro, no los dos; NO
   retroactivo (cuentan desde la instalación). 54 pruebas nuevas; las 12 fallas de website_dcasa en esa corrida son previas
   (módulos no instalados; iguales en `115e734`). Pendientes: Juan y Brian todavía hablan del saldo, no de «puntos que puede usar».
-- **Capturas antes/después mandadas a la dueña; falta su «sí»** antes de staging y producción.
+- **La dueña dio su «sí» a las capturas** (2026-12-02). Siguiente: CI/CD a staging (lo lanza ella: la API de Actions está
+  bloqueada desde la sesión) y producción con su «sí». Misiones NO retroactivas mientras no diga lo contrario.
 - **Esperando a la dueña:** el número nuevo (lo consigue su jefe); permiso para leer el repo de Baby Caleb (arreglos de la auditoría del
   puente); las cifras de las misiones de puntos (bienvenida al registrarse, completar datos = correo verificado + cumpleaños, reseña una vez
-  al publicarse) — van en `puntos.json` en `null` hasta que las diga; resolver GitHub privado gratis (los secretos de «environments» no
-  llegan: `desplegar.yml` se salta EN VERDE).
+  al publicarse) — van en `puntos.json` en `null` hasta que las diga. El repositorio volvió a ser público: los secretos de «environments» llegan (vigilar que
+  staging no se salte en verde).
 
 ### 2026-12-01 (tarde): el «¡Vaya!» después de cobrar y el correo del pago en línea (en la rama, sin desplegar)
 - **Qué pasó:** tercera prueba (S02078, «Un Consejo», $1.07): cobrado, «¡Vaya! RPC_ERROR», luego «Gracias». El pedido
