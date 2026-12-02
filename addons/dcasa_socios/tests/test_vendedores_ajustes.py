@@ -103,7 +103,8 @@ class TestVersionesDeReglas(AjustesCommon):
                                     '  subimos la base  ', R.cargar_reglas())
         v2 = self.Reglas._registrar('ajuste', {}, [], None, R.cargar_reglas())
         self.assertEqual((v1.numero, v2.numero), (1, 2))
-        self.assertEqual((v1.motivo, v2.motivo, v1.tipo, v1.fabrica_version), ('subimos la base', False, 'ajuste', 5))
+        self.assertEqual((v1.motivo, v2.motivo, v1.tipo, v1.fabrica_version),
+                         ('subimos la base', False, 'ajuste', R.cargar_reglas()['version']))
         self.assertEqual(v1.autor, self.env.user.name)
         self.assertLessEqual(abs((v1.vigente_desde - fields.Datetime.now()).total_seconds()), 5)
         self.assertEqual(json.loads(v1.ajustes), {'comision.puntosPorDolarNeto': 4.5})
@@ -211,7 +212,7 @@ class TestLaPantallaDeGerencia(AjustesCommon):
             'antes': '4 %', 'despues': '4.5 %'}])
         self.assertEqual(json.loads(version.ajustes), {'comision.puntosPorDolarNeto': 4.5})
         self.assertEqual(self.vigentes()['comision']['puntosPorDolarNeto'], 4.5)
-        self.assertEqual(version.fabrica_version, 5)
+        self.assertEqual(version.fabrica_version, R.cargar_reglas()['version'])
         # Lo demás sigue siendo de fábrica.
         self.assertEqual(self.vigentes()['comision']['escalones'],
                          RV.seccion(R.cargar_reglas())['comision']['escalones'])
@@ -247,7 +248,8 @@ class TestLaPantallaDeGerencia(AjustesCommon):
         self.guardar(comision_base=4.5, retencion_dias=10)
         self.guardar(comision_base=4.2)
         self.env.invalidate_all()
-        self.assertEqual((antes.puntos, antes.reglas_ajuste, antes.reglas_version), (400, 0, 5))
+        self.assertEqual((antes.puntos, antes.reglas_ajuste, antes.reglas_version),
+                         (400, 0, R.cargar_reglas()['version']))
         self.assertEqual(self.ana.dcasa_vend_saldo, saldo_antes, 'El saldo del vendedor no se mueve con un cambio')
         self.assertEqual(asiento.disponible_desde, disponible_desde, 'La ventana de devoluciones tampoco')
         self.assertEqual(self.env['dcasa.vend.movimiento'].search_count([('partner_id', '=', self.ana.id)]), 1)
@@ -461,9 +463,9 @@ class TestLaPantallaDeGerencia(AjustesCommon):
     def test_si_puntos_json_cambia_despues_del_ajuste_la_pantalla_avisa(self):
         self.guardar(comision_base=4.5)
         reglas = R.cargar_reglas()
-        reglas['version'] = 6
+        reglas['version'] += 1
         with patch('odoo.addons.dcasa_socios.models.reglas.cargar_reglas', return_value=reglas):
-            self.assertIn('cambiaron a la versión 6', self.abrir().dcasa_vend_estado)
+            self.assertIn(f"cambiaron a la versión {reglas['version']}", self.abrir().dcasa_vend_estado)
 
     # --- Un fallo de las reglas no rompe una venta -------------------------------------------------------------------
 

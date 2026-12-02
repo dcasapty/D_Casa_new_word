@@ -24,6 +24,10 @@
                             <span>puntos</span>
                         </div>
                     </div>
+                    <!-- Misiones: se ven en el saldo pero se usan después de la primera compra que sume puntos. -->
+                    <p t-if="not dcasa_premio_aplicado and dcasa_canjeable &lt; dcasa_saldo" class="mb-0 mt-2 o_dcasa_carrito_puntos_misiones">
+                        Puedes usar <strong t-out="dcasa_fmt_puntos(dcasa_canjeable)"/> ahora. Tus puntos de misiones se pueden
+                        usar después de tu primera compra que sume puntos: esta te sirve cuando quede pagada.</p>
 
                     <t t-if="dcasa_premio_aplicado">
                         <p class="mb-2 mt-3">
@@ -37,9 +41,9 @@
                             <button type="submit" class="btn btn-outline-light o_dcasa_socios_btn_toque">Quitar el premio y recuperar mis puntos</button>
                         </form>
                     </t>
-                    <t t-elif="dcasa_saldo &lt; dcasa_minimo">
+                    <t t-elif="dcasa_canjeable &lt; dcasa_minimo">
                         <p class="mb-0 mt-3">El canje mínimo es de <t t-out="dcasa_fmt_puntos(dcasa_minimo)"/> puntos.
-                            Te faltan <t t-out="dcasa_fmt_puntos(dcasa_minimo - dcasa_saldo)"/>: esta compra te los suma cuando quede pagada.</p>
+                            Te faltan <t t-out="dcasa_fmt_puntos(dcasa_minimo - dcasa_canjeable)"/>: esta compra te los suma cuando quede pagada.</p>
                     </t>
                     <t t-else="">
                         <t t-if="dcasa_premios">
@@ -48,11 +52,11 @@
                                 <form t-foreach="dcasa_premios" t-as="premio" action="/socios/carrito/usar" method="post">
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                     <input type="hidden" name="premio_id" t-att-value="premio.id"/>
-                                    <button type="submit" t-att-disabled="dcasa_saldo &lt; premio.puntos"
-                                            t-attf-class="o_dcasa_carrito_premio o_dcasa_socios_btn_toque #{'o_dcasa_carrito_premio_lejos' if dcasa_saldo &lt; premio.puntos else ''}">
+                                    <button type="submit" t-att-disabled="dcasa_canjeable &lt; premio.puntos"
+                                            t-attf-class="o_dcasa_carrito_premio o_dcasa_socios_btn_toque #{'o_dcasa_carrito_premio_lejos' if dcasa_canjeable &lt; premio.puntos else ''}">
                                         <span class="o_dcasa_carrito_premio_valor" t-out="premio.name"/>
                                         <span class="small"><t t-out="dcasa_fmt_puntos(premio.puntos)"/> puntos</span>
-                                        <span t-if="dcasa_saldo &lt; premio.puntos" class="small">Te faltan <t t-out="dcasa_fmt_puntos(premio.puntos - dcasa_saldo)"/></span>
+                                        <span t-if="dcasa_canjeable &lt; premio.puntos" class="small">Te faltan <t t-out="dcasa_fmt_puntos(premio.puntos - dcasa_canjeable)"/></span>
                                     </button>
                                 </form>
                             </div>

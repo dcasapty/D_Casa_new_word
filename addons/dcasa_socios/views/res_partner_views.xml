@@ -29,6 +29,7 @@
                             <field name="dcasa_socio_codigo" class="o_dcasa_copiar"/>
                             <field name="dcasa_celular" placeholder="p. ej. 6123-4567" class="o_dcasa_copiar"/>
                             <field name="dcasa_cumple" placeholder="MM-DD"/>
+                            <field name="dcasa_correo_verificado_en" invisible="not dcasa_correo_verificado_en"/>
                             <field name="dcasa_socio_estado"/>
                             <field name="dcasa_reclamada"/>
                             <field name="dcasa_bloqueado_hasta" invisible="not dcasa_bloqueado_hasta"/>
@@ -40,6 +41,13 @@
                             <field name="dcasa_referido_en" invisible="not dcasa_referido_por_id"/>
                             <field name="dcasa_referido_pagado_en" invisible="not dcasa_referido_pagado_en"/>
                             <field name="dcasa_ahijados_count"/>
+                        </group>
+                        <group string="Misiones">
+                            <field name="dcasa_misiones_hechas" placeholder="Ninguna todavía"/>
+                            <field name="dcasa_saldo_canjeable"/>
+                            <div class="text-muted small" colspan="2">Los puntos de misiones se ven en el saldo, pero
+                                el socio los puede usar después de su primera compra que le dio puntos. Cada misión se
+                                paga una sola vez (puntos.json, sección «misiones»).</div>
                         </group>
                     </group>
                     <div invisible="not dcasa_socio_codigo" class="d-flex flex-wrap gap-2 mb-3">
@@ -60,6 +68,7 @@
                         <list limit="20">
                             <field name="ocurrido_en"/>
                             <field name="tipo"/>
+                            <field name="mision" optional="hide"/>
                             <field name="motivo"/>
                             <field name="puntos" sum="Saldo"/>
                             <field name="autor" optional="hide"/>

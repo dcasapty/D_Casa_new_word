@@ -206,6 +206,8 @@
                 <t t-if="puntos['es_socio']">
                     <p class="o_dcasa_mc_puntos_n" t-out="puntos['saldo_fmt']"/>
                     <p t-if="puntos['equivale']" class="mb-1">equivalen a <strong t-out="puntos['equivale']"/> en premios</p>
+                    <p t-if="puntos['con_candado']" class="mb-1 o_dcasa_mc_puntos_usar">Puntos que puedes usar ahora:
+                        <strong t-out="puntos['canjeable_fmt']"/></p>
                     <p class="mb-1">Tu código: <strong class="o_dcasa_mc_codigo_claro" t-out="puntos['codigo']"/></p>
                     <p t-if="puntos['por_recoger']" class="mb-1"><strong t-out="len(puntos['por_recoger'])"/>
                         <t t-out="'premio por recoger' if len(puntos['por_recoger']) == 1 else 'premios por recoger'"/></p>
@@ -215,6 +217,8 @@
                     <div class="o_dcasa_mc_puntos_ctas">
                         <a href="/socios/premios" class="btn o_dcasa_mc_btn_amarillo o_dcasa_mc_btn">Ver premios</a>
                         <a href="/mi-cuenta/puntos#invitar" class="btn o_dcasa_mc_btn_claro o_dcasa_mc_btn">Invitar a un amigo</a>
+                        <a t-if="puntos['misiones'] and puntos['misiones']['hechas'] &lt; puntos['misiones']['total']"
+                           href="/mi-cuenta/puntos#misiones" class="btn o_dcasa_mc_btn_claro o_dcasa_mc_btn">Misiones: <t t-out="puntos['misiones']['hechas']"/> de <t t-out="puntos['misiones']['total']"/></a>
                     </div>
                 </t>
                 <t t-elif="puntos['suspendido']">
@@ -425,6 +429,8 @@
                     <h2 id="mc_saldo" class="o_dcasa_mc_kicker">Tus puntos</h2>
                     <p class="o_dcasa_mc_puntos_n" t-out="puntos['saldo_fmt']"/>
                     <p t-if="puntos['equivale']" class="mb-1">equivalen a <strong t-out="puntos['equivale']"/> en premios</p>
+                    <p t-if="puntos['con_candado']" class="mb-1 o_dcasa_mc_puntos_usar">Puntos que puedes usar ahora:
+                        <strong t-out="puntos['canjeable_fmt']"/></p>
                     <p class="mb-3">Tu código de socio: <strong class="o_dcasa_mc_codigo_claro" t-out="puntos['codigo']"/></p>
                     <t t-if="puntos['siguiente']">
                         <progress class="o_dcasa_mc_barra o_dcasa_mc_barra_azul" max="100" t-att-value="puntos['siguiente']['porcentaje']"
@@ -436,6 +442,37 @@
                     <div class="o_dcasa_mc_puntos_ctas">
                         <a href="/socios/premios" class="btn o_dcasa_mc_btn_amarillo o_dcasa_mc_btn">Ver y pedir premios</a>
                     </div>
+                </section>
+
+                <!-- Misiones (puntos.json, sección «misiones»): solo las que tienen cifra. Tarjeta blanca: aquí no va amarillo. -->
+                <t t-set="misiones" t-value="puntos['misiones']"/>
+                <section t-if="misiones" id="misiones" class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta o_dcasa_mc_misiones" aria-labelledby="mc_misiones">
+                    <div class="o_dcasa_mc_misiones_cabeza">
+                        <h2 id="mc_misiones" class="o_dcasa_mc_h2 mb-0">Misiones</h2>
+                        <span class="o_dcasa_mc_misiones_cuenta"
+                              t-att-aria-label="'Hiciste %s de %s misiones' % (misiones['hechas'], misiones['total'])"><t t-out="misiones['hechas']"/> de <t t-out="misiones['total']"/></span>
+                    </div>
+                    <p class="o_dcasa_mc_nota">Gana puntos extra haciendo estas cosas. Cada una vale una sola vez.</p>
+                    <ul class="o_dcasa_mc_misiones_lista" role="list">
+                        <li t-foreach="misiones['lista']" t-as="mision"
+                            t-attf-class="o_dcasa_mc_mision #{'o_dcasa_mc_mision_hecha' if mision['hecha'] else ''}">
+                            <span class="o_dcasa_mc_mision_icono" aria-hidden="true">
+                                <i t-attf-class="fa #{'fa-check' if mision['hecha'] else 'fa-star-o'}"/>
+                            </span>
+                            <div class="o_dcasa_mc_mision_cuerpo">
+                                <div class="o_dcasa_mc_mision_titulo">
+                                    <strong t-out="mision['titulo']"/>
+                                    <span class="o_dcasa_mc_mision_puntos">+<t t-out="mision['puntos_fmt']"/> puntos</span>
+                                </div>
+                                <span t-attf-class="o_dcasa_mc_etiqueta #{'o_dcasa_mc_etiqueta_ok' if mision['hecha'] else ''}" t-out="mision['etiqueta']"/>
+                                <p t-if="mision['texto']" class="o_dcasa_mc_nota mb-0 mt-1" t-out="mision['texto']"/>
+                                <a t-if="mision['accion_url']" t-att-href="mision['accion_url']"
+                                   class="btn btn-outline-primary o_dcasa_mc_btn o_dcasa_mc_mision_accion mt-2" t-out="mision['accion_texto']"/>
+                            </div>
+                        </li>
+                    </ul>
+                    <p class="o_dcasa_mc_nota mb-0 o_dcasa_mc_misiones_candado">
+                        <i class="fa fa-lock me-1" aria-hidden="true"/><t t-out="misiones['candado']"/></p>
                 </section>
 
                 <!-- Vendedor: su panel -->
@@ -509,13 +546,60 @@
                 <dl class="o_dcasa_mc_datos">
                     <div><dt>Nombre</dt><dd t-out="datos['nombre'] or '—'"/></div>
                     <div><dt>Celular</dt><dd t-out="datos['celular'] or '—'"/></div>
-                    <div><dt>Correo</dt><dd t-out="datos['correo'] or '—'"/></div>
+                    <div><dt>Correo</dt><dd><t t-out="datos['correo'] or '—'"/>
+                        <span t-if="datos['correo'] and datos['correo_verificado']" class="o_dcasa_mc_etiqueta o_dcasa_mc_etiqueta_ok ms-1">Verificado</span></dd></div>
                     <div t-if="datos['codigo']"><dt>Código de socio</dt><dd class="o_dcasa_socios_codigo" t-out="datos['codigo']"/></div>
                     <div><dt>Cumpleaños</dt><dd t-out="datos['cumple'] or '—'"/></div>
                 </dl>
                 <a t-att-href="website._dcasa_whatsapp_url('Hola D’CASA, quiero cambiar mis datos de Mi cuenta.')" target="_blank" rel="noopener"
                    class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
                     <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Para cambiar tus datos escríbenos por WhatsApp</a>
+            </section>
+
+            <!-- Completar lo que falta (misión «completar tus datos»): solo se llena lo VACÍO; lo ya guardado no se
+                 cambia aquí (un cumpleaños movido cobraría el regalo dos veces). -->
+            <section t-if="datos['falta_correo'] or datos['falta_cumple'] or not datos['correo_verificado']" id="completar"
+                     class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta o_dcasa_mc_completar" aria-labelledby="mc_completar">
+                <h2 id="mc_completar" class="o_dcasa_mc_h2">Completa tus datos</h2>
+                <p t-if="datos['mision_perfil']" class="o_dcasa_mc_nota">Con tu correo verificado y tu cumpleaños ganas
+                    <strong t-out="datos['mision_perfil']"/> puntos, una sola vez.</p>
+                <form t-if="datos['falta_correo'] or datos['falta_cumple']" action="/mi-cuenta/datos/completar" method="post"
+                      class="o_dcasa_mc_formulario">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <t t-if="datos['falta_correo']">
+                        <label for="mc_correo" class="o_dcasa_mc_elegir_titulo">Tu correo</label>
+                        <input id="mc_correo" name="correo" type="email" class="form-control" autocomplete="email"
+                               inputmode="email" placeholder="tucorreo@ejemplo.com"/>
+                        <p class="o_dcasa_mc_nota mt-1">Te mandamos un enlace para verificarlo.</p>
+                    </t>
+                    <fieldset t-if="datos['falta_cumple']" class="mb-2">
+                        <legend class="o_dcasa_mc_elegir_titulo">Tu cumpleaños</legend>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <select name="cumple_dia" class="form-select" aria-label="Día">
+                                    <option value="">Día</option>
+                                    <t t-foreach="range(1, 32)" t-as="dia"><option t-att-value="dia" t-out="dia"/></t>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <select name="cumple_mes" class="form-select" aria-label="Mes">
+                                    <option value="">Mes</option>
+                                    <t t-foreach="datos['meses']" t-as="mes"><option t-att-value="mes_index + 1" t-out="mes"/></t>
+                                </select>
+                            </div>
+                        </div>
+                        <p class="o_dcasa_mc_nota mt-1 mb-0">Revísalo bien: después solo se cambia escribiéndonos por WhatsApp.</p>
+                    </fieldset>
+                    <button type="submit" class="btn btn-primary w-100 o_dcasa_mc_btn mt-2">Guardar mis datos</button>
+                </form>
+                <div t-if="not datos['falta_correo'] and not datos['correo_verificado']" class="o_dcasa_mc_verificar">
+                    <p class="mb-2">Tu correo <strong t-out="datos['correo']"/> todavía no está verificado.</p>
+                    <form action="/mi-cuenta/datos/verificar-correo" method="post">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
+                            <i class="fa fa-envelope-o me-2" aria-hidden="true"/>Verificar mi correo</button>
+                    </form>
+                </div>
             </section>
 
             <section class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta" aria-labelledby="mc_seguridad">
@@ -546,6 +630,30 @@
         </t>
     </template>
 
+    <!-- ===================================================================== verificar el correo
+         El enlace que le llegó al correo (misión «completar tus datos»). No pide sesión: se abre desde el correo. -->
+    <template id="correo_verificado" name="Mi cuenta: correo verificado">
+        <t t-call="dcasa_mi_cuenta.marco">
+            <t t-set="titulo" t-value="'Correo verificado' if ok else 'Enlace vencido'"/>
+            <t t-set="pestana">Tu correo · Mi cuenta</t>
+            <section class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta" aria-labelledby="mc_correo">
+                <t t-if="ok">
+                    <h2 id="mc_correo" class="o_dcasa_mc_h2">¡Listo, gracias!</h2>
+                    <p>Tu correo quedó verificado. Si ya tienes tu cumpleaños puesto, la misión «Completa tus datos» suma sus
+                        puntos a tu saldo.</p>
+                </t>
+                <t t-else="">
+                    <h2 id="mc_correo" class="o_dcasa_mc_h2">Ese enlace ya no sirve</h2>
+                    <p>Puede que ya lo hayas usado, que haya vencido o que tu correo haya cambiado. Entra a Mis datos y
+                        pide otro con «Verificar mi correo».</p>
+                </t>
+                <a t-if="con_sesion" t-att-href="'/mi-cuenta/puntos#misiones' if ok else '/mi-cuenta/datos#completar'"
+                   class="btn btn-primary w-100 o_dcasa_mc_btn" t-out="'Ver mis misiones' if ok else 'Ir a Mis datos'"/>
+                <a t-else="" href="/mi-cuenta" class="btn btn-primary w-100 o_dcasa_mc_btn">Entrar a mi cuenta</a>
+            </section>
+        </t>
+    </template>
+
     <!-- ===================================================================== opiniones
          Solo de lo que compró y pagó por completo, una vez por producto; Gerencia la lee antes de publicarla
          (website_dcasa/models/resena.py). En la ficha sale su primer nombre y la inicial del apellido. -->
@@ -558,6 +666,8 @@
                 <h2 id="mc_opinar" class="o_dcasa_mc_h2">¿Qué tal te fue?</h2>
                 <p class="o_dcasa_mc_nota">Cuéntanos qué tal lo que compraste. La leemos antes de publicarla y en la
                     ficha del producto sale tu primer nombre y la inicial de tu apellido.</p>
+                <p t-if="mision_resena" class="o_dcasa_mc_nota"><i class="fa fa-star me-1" aria-hidden="true"/>Misión: cuando
+                    publiquemos tu primera opinión ganas <strong t-out="mision_resena"/> puntos, una sola vez.</p>
                 <p t-if="not por_opinar" class="o_dcasa_mc_vacio">Cuando una compra tuya quede pagada por completo,
                     aquí puedes contarnos qué tal te fue con cada mueble.</p>
                 <form t-foreach="por_opinar" t-as="item" method="post" action="/mi-cuenta/opiniones"

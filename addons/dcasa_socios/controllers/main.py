@@ -240,6 +240,9 @@ class SociosDcasa(http.Controller):
         if padrino:
             socio._dcasa_asignar_padrino(padrino, ahora)
         socio._dcasa_guardar_pin(pin)
+        # Misión «registrarse» (puntos.json, misiones): después del padrino, porque quien llega invitado gana el bono de
+        # invitado y no esta. Nunca hace fallar el registro.
+        socio._dcasa_revisar_misiones('socio')
         return socio
 
     @staticmethod
@@ -295,6 +298,7 @@ class SociosDcasa(http.Controller):
         ficha.write(valores)
         ficha._dcasa_asegurar_ficha(creado_por='qr')
         ficha._dcasa_guardar_pin(pin)
+        ficha._dcasa_revisar_misiones('socio')   # «registrarse» y lo que ya hubiera hecho (nunca falla)
         return ficha
 
     # ------------------------------------------------------------------------
@@ -340,6 +344,7 @@ class SociosDcasa(http.Controller):
         except R.FaltaConfigurar:
             valores['error'] = 'El programa aún no está listo. Escríbenos por WhatsApp.'
             return self._render('dcasa_socios.socios_activar', valores)
+        ficha._dcasa_revisar_misiones('socio')   # «registrarse» y lo que ya hubiera hecho (nunca falla)
         self._avisar('¡Listo! Ya eres socio de D’CASA. Tus compras en la tienda suman puntos aquí.', 'success')
         return request.redirect('/socios/cuenta')
 
@@ -381,6 +386,8 @@ class SociosDcasa(http.Controller):
         return self._render('dcasa_socios.socios_premios', {
             'socio': socio,
             'saldo': socio.dcasa_saldo if socio else 0,
+            # Lo que puede pedir HOY: los puntos de misiones esperan a su primera compra con puntos.
+            'canjeable': socio._dcasa_saldo_canjeable() if socio else 0,
             'premios': request.env['dcasa.premio']._catalogo(),
             'canjes': Canje.search([('partner_id', '=', socio.id), ('estado', '=', 'solicitado')]) if socio else Canje,
             'historial': Canje.search([('partner_id', '=', socio.id), ('estado', '!=', 'solicitado')], limit=10)

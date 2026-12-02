@@ -27,6 +27,7 @@ COMPRAS = '/mi-cuenta/compras'
 PUNTOS = '/mi-cuenta/puntos'
 DATOS = '/mi-cuenta/datos'
 OPINIONES = '/mi-cuenta/opiniones'
+CORREO = '/mi-cuenta/correo'   # el enlace para verificar el correo (misión «completar tus datos»)
 # Lo que pasaba antes al terminar en /socios: la cuenta del socio vivía en /socios/cuenta.
 CUENTA_VIEJA = '/socios/cuenta'
 TEXTO_OLVIDE = "Hola D'CASA, olvidé mi PIN de Mi cuenta. ¿Me ayudan a cambiarlo?"
@@ -199,6 +200,70 @@ class MiCuenta(http.Controller):
             return salir
         datos = self._mc()._mc_datos(ficha, persona, tienda)
         return self._mc_render('dcasa_mi_cuenta.datos', self._mc_valores(ficha, persona, tienda, 'datos', datos=datos))
+
+    # ------------------------------------------------------------------------
+    # Completar los datos y verificar el correo (misión «completar tus datos», dcasa_socios/models/misiones.py)
+    # ------------------------------------------------------------------------
+
+    @staticmethod
+    def _mc_avisar(texto, tipo='info'):
+        request.session[SESSION_AVISO] = {'texto': texto, 'tipo': tipo}
+
+    @http.route(f'{DATOS}/completar', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
+    def completar_datos(self, correo='', cumple_mes='', cumple_dia='', **kwargs):
+        """Llena SOLO lo vacío de la ficha (correo, cumpleaños): lo ya puesto no se cambia desde aquí. Con el correo
+        nuevo sale el enlace para verificarlo."""
+        ficha, _persona, _tienda, salir = self._mc_con_sesion()
+        if salir:
+            return salir
+        mes, dia = str(cumple_mes or '').strip(), str(cumple_dia or '').strip()
+        try:
+            if bool(mes) != bool(dia) or (mes and not (mes.isdigit() and dia.isdigit())):
+                raise UserError('Elige el día y el mes de tu cumpleaños.')
+            cumple = f'{int(mes):02d}-{int(dia):02d}' if mes else ''
+            guardado = ficha._dcasa_completar_datos(correo=correo, cumple=cumple)
+        except UserError as error:
+            self._mc_avisar(error.args[0], 'danger')
+            return request.redirect(DATOS)
+        if not guardado:
+            self._mc_avisar('No había nada nuevo que guardar.')
+            return request.redirect(DATOS)
+        texto = 'Listo: guardamos tus datos.'
+        if 'email' in guardado:
+            try:
+                ficha._dcasa_enviar_verificacion_correo(request.httprequest.host_url)
+            except UserError:
+                pass   # se puede pedir otra vez con «Verificar mi correo»
+            else:
+                texto += ' Te mandamos un enlace a tu correo: ábrelo para verificarlo.'
+        ficha._dcasa_revisar_misiones('socio')
+        self._mc_avisar(texto, 'success')
+        return request.redirect(DATOS)
+
+    @http.route(f'{DATOS}/verificar-correo', type='http', auth='public', website=True, methods=['POST'],
+                sitemap=False)
+    def pedir_enlace_correo(self, **kwargs):
+        """Manda (otra vez) el enlace para verificar el correo que la ficha ya tiene."""
+        ficha, _persona, _tienda, salir = self._mc_con_sesion()
+        if salir:
+            return salir
+        try:
+            ficha._dcasa_enviar_verificacion_correo(request.httprequest.host_url)
+        except UserError as error:
+            self._mc_avisar(error.args[0], 'warning')
+        else:
+            self._mc_avisar('Te mandamos un enlace a tu correo: ábrelo para verificarlo. Si no lo ves, revisa la '
+                            'carpeta de spam.', 'success')
+        return request.redirect(DATOS)
+
+    @http.route(f'{CORREO}/<string:token>', type='http', auth='public', website=True, sitemap=False)
+    def verificar_correo(self, token, **kwargs):
+        """El enlace que le llegó al correo: firmado, de un solo uso y con vencimiento. No pide sesión (se abre desde el
+        correo, quizá en otro teléfono): el enlace mismo prueba que el correo es suyo."""
+        verificada = request.env['res.partner'].sudo()._dcasa_verificar_correo(token)
+        ficha, persona, tienda = sesion_del_cliente()
+        valores = self._mc_valores(ficha, persona, tienda, 'datos', ok=bool(verificada), con_sesion=bool(ficha))
+        return self._mc_render('dcasa_mi_cuenta.correo_verificado', valores)
 
 
 class SociosMiCuenta(SociosDcasa):

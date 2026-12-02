@@ -322,6 +322,8 @@
                     <div class="o_dcasa_socios_saldo">
                         <div class="o_dcasa_kicker">Tus puntos</div>
                         <div class="o_dcasa_socios_saldo_n" t-out="fmt_puntos(saldo)"/>
+                        <div t-if="canjeable &lt; saldo" class="mb-2">Puedes usar <strong t-out="fmt_puntos(canjeable)"/> ahora.
+                            Tus puntos de misiones se pueden usar después de tu primera compra que sume puntos.</div>
                         <div>Pides aquí, te sale un código y lo enseñas en la tienda.
                             Tienes <t t-out="reglas['canje']['vigenciaDelCodigoHoras']"/> horas; si no, los puntos vuelven solos.</div>
                     </div>
@@ -393,8 +395,8 @@
                                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                         <input type="hidden" name="premio_id" t-att-value="premio.id"/>
                                         <input type="hidden" name="volver" value="premios"/>
-                                        <button t-if="saldo &gt;= premio.puntos" type="submit" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Pedir</button>
-                                        <span t-else="" class="small d-block">Te faltan <t t-out="fmt_puntos(premio.puntos - saldo)"/></span>
+                                        <button t-if="canjeable &gt;= premio.puntos" type="submit" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Pedir</button>
+                                        <span t-else="" class="small d-block">Te faltan <t t-out="fmt_puntos(premio.puntos - canjeable)"/></span>
                                     </form>
                                     <a t-else="" href="/socios" class="btn btn-outline-primary w-100 mt-2 o_dcasa_socios_btn_toque">Entra para pedirlo</a>
                                 </div>

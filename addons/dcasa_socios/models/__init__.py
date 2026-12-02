@@ -1,6 +1,7 @@
 from . import reglas
 from . import dcasa_movimiento
 from . import res_partner
+from . import misiones
 from . import dcasa_compra
 from . import dcasa_canje
 from . import account_move

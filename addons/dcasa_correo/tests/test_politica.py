@@ -61,3 +61,12 @@ class TestPolitica(BaseCase):
         self.assertEqual(P.puede_salir('nomina', True, 'produccion', colaborador, []), (True, ''))
         self.assertEqual(P.puede_salir('nomina', False, 'produccion', colaborador, []), (False, P.MOTIVO_APAGADO))
         self.assertEqual(P.puede_salir('nomina', True, 'staging', colaborador, []), (False, P.MOTIVO_STAGING))
+
+    def test_el_enlace_para_verificar_el_correo_del_socio_sigue_el_mismo_interruptor(self):
+        """Misiones (dcasa_socios): el enlace para verificar el correo lo pide el socio en Mi cuenta. Es de D'CASA (no
+        un automático de Odoo) y sale solo con el interruptor encendido y en producción, como la factura."""
+        self.assertEqual(P.clase_de_correo('res.partner', 'email_outgoing', False, 'verificacion'), 'verificacion')
+        socio = ['socio.prueba@example.com']
+        self.assertEqual(P.puede_salir('verificacion', True, 'produccion', socio, []), (True, ''))
+        self.assertEqual(P.puede_salir('verificacion', False, 'produccion', socio, []), (False, P.MOTIVO_APAGADO))
+        self.assertEqual(P.puede_salir('verificacion', True, 'staging', socio, []), (False, P.MOTIVO_STAGING))

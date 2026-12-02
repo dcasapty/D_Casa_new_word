@@ -184,10 +184,17 @@ class DcasaCanje(models.Model):
             raise UserError(self.env._(
                 'Ya tienes ese premio pedido (código %s). Enséñalo en la tienda antes de que venza.',
                 pendiente.codigo))
+        # Lo que se puede USAR: los puntos de misiones no se canjean hasta la primera compra que dé puntos
+        # (misiones.py, _dcasa_saldo_canjeable). Sin misiones, es el saldo de siempre.
         saldo = ficha.dcasa_saldo
-        if saldo < puntos_del_premio:
+        canjeable = ficha._dcasa_saldo_canjeable()
+        if canjeable < puntos_del_premio:
+            if saldo >= puntos_del_premio:
+                raise UserError(self.env._(
+                    'Tus puntos de misiones se pueden usar después de tu primera compra que sume puntos. Hoy puedes '
+                    'usar %s puntos.', R.como_puntos(canjeable)))
             raise UserError(self.env._('Te faltan %s puntos para ese premio.',
-                                       R.como_puntos(R.faltan_para(saldo, puntos_del_premio))))
+                                       R.como_puntos(R.faltan_para(canjeable, puntos_del_premio))))
 
         ahora = fields.Datetime.now()
         for _intento in range(10):
@@ -338,12 +345,14 @@ class DcasaCanje(models.Model):
     def _cron_programa(self):
         """Cada hora: vence los códigos que nadie buscó y felicita a los que cumplen hoy.
 
-        Los dos pasos son repetibles y corren por separado: si uno falla, el otro se hace igual.
+        Los pasos son repetibles y corren por separado: si uno falla, el otro se hace igual. El tercero es la red de
+        las misiones (misiones.py): paga lo que no se pudo pagar en su momento y nunca lanza.
         """
         vencidos = self.sudo().search([('estado', '=', 'solicitado'), ('expira_en', '<=', fields.Datetime.now())],
                                       limit=500)
         vencidos._cerrar('vencido', 'Venció el código sin pasar por la tienda. Te devolvimos los puntos.', 'sistema')
         self._felicitar_a_los_de_hoy()
+        self.env['res.partner']._dcasa_cron_misiones()
 
     @api.model
     def _felicitar_a_los_de_hoy(self, ahora=None):

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="ir_cron_programa_socios" model="ir.cron">
-        <field name="name">Socios D'CASA: vencer canjes y regalos de cumpleaños</field>
+        <field name="name">Socios D'CASA: vencer canjes, regalos de cumpleaños y misiones pendientes</field>
         <field name="model_id" ref="model_dcasa_canje"/>
         <field name="state">code</field>
         <field name="code">model._cron_programa()</field>
@@ -9,4 +9,7 @@
         <field name="interval_type">hours</field>
         <field name="active" eval="True"/>
     </record>
+
+    <!-- Misiones (puntos.json, versión 6): anota desde cuándo valen. Solo la primera vez; lo de antes no cuenta. -->
+    <function model="res.partner" name="_dcasa_misiones_marcar_inicio"/>
 </odoo>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El correo para verificar la dirección del socio (misión «completar tus datos», misiones.py). Corto, en tuteo,
+         con un solo botón azul sobre blanco (el amarillo nunca toca el blanco) y estilos en línea, que es lo que leen
+         los programas de correo. El enlace es un secreto de un solo uso: el correo se borra de la cola al enviarse. -->
+    <template id="correo_verificar" name="Socios: verificar el correo">
+        <div style="margin:0;padding:24px 16px;background-color:#ffffff;font-family:Inter,Arial,Helvetica,sans-serif;color:#0b1f4d;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;">
+                <tr><td style="padding:0 0 16px 0;font-size:14px;font-weight:bold;letter-spacing:1px;color:#1340B1;">SOCIOS D'CASA</td></tr>
+                <tr><td style="padding:0 0 12px 0;font-size:22px;font-weight:bold;color:#0b1f4d;">
+                    <t t-if="nombre">¡Hola, <t t-out="nombre"/>!</t><t t-else="">¡Hola!</t></td></tr>
+                <tr><td style="padding:0 0 20px 0;font-size:16px;line-height:1.5;color:#0b1f4d;">
+                    Toca el botón para confirmar que este es tu correo. Así te podemos mandar tus facturas y avisos de tus
+                    puntos.</td></tr>
+                <tr><td style="padding:0 0 20px 0;">
+                    <a t-att-href="url" style="display:inline-block;padding:14px 24px;background-color:#1340B1;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none;border-radius:8px;">Confirmar mi correo</a>
+                </td></tr>
+                <tr><td style="padding:0 0 8px 0;font-size:14px;line-height:1.5;color:#3d4a66;">
+                    El enlace sirve una sola vez y vence en <t t-out="horas"/> horas. Si no pediste esto, ignora este
+                    correo: no cambia nada en tu cuenta.</td></tr>
+                <tr><td style="padding:16px 0 0 0;font-size:13px;color:#3d4a66;">D'CASA Panamá · La Chorrera</td></tr>
+            </table>
+        </div>
+    </template>
+</odoo>

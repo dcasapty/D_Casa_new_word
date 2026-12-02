@@ -136,6 +136,58 @@ def puntos_que_caben(centavos, reglas):
     return centavos * puntos_por_dolar_al_canjear(reglas) // 100
 
 
+# ---------------------------------------------------------------------------
+# Misiones (sección «misiones» de puntos.json, versión 6)
+# ---------------------------------------------------------------------------
+
+# Las misiones que el código sabe comprobar, en el orden en que se enseñan.
+MISIONES = ('registro', 'perfil', 'resena')
+# Lo que puede pedir la misión «perfil» (misiones.perfil.campos).
+CAMPOS_PERFIL = ('correoVerificado', 'cumpleanos')
+
+
+def _puntos_validos(valor):
+    """Una cifra de puntos usable: entero mayor que cero. ``null``, ``PENDIENTE`` o un cero apagan."""
+    return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0
+
+
+def campos_del_perfil(reglas):
+    """Lo que exige la misión «perfil», o ``()`` si la lista falta, está vacía o trae algo que el código no sabe
+    comprobar: entonces la misión no se paga (mejor apagada que pagada por algo que nadie revisó)."""
+    campos = ((reglas.get('misiones') or {}).get('perfil') or {}).get('campos')
+    if not isinstance(campos, list) or not campos or any(c not in CAMPOS_PERFIL for c in campos):
+        return ()
+    return tuple(dict.fromkeys(campos))
+
+
+def misiones_activas(reglas):
+    """``{misión: puntos}`` de las misiones con cifra, en el orden de ``MISIONES``. Una en ``null`` no existe."""
+    seccion = reglas.get('misiones') or {}
+    activas = {}
+    for clave in MISIONES:
+        puntos = (seccion.get(clave) or {}).get('puntos')
+        if not _puntos_validos(puntos):
+            continue
+        if clave == 'perfil' and not campos_del_perfil(reglas):
+            continue
+        activas[clave] = puntos
+    return activas
+
+
+def saldo_canjeable(saldo_actual, puntos_de_misiones, ya_compro):
+    """Lo que el socio puede USAR hoy. Los puntos de misiones se ven en el saldo pero no se canjean hasta su primera
+    compra que dio puntos: antes de eso, el saldo menos lo que ganó con misiones (nunca menos de cero)."""
+    if ya_compro or puntos_de_misiones <= 0:
+        return max(0, saldo_actual)
+    return max(0, saldo_actual - puntos_de_misiones)
+
+
+# Cuánto vale el enlace para verificar el correo. No es una cifra de puntos: es seguridad, como el candado del PIN.
+HORAS_ENLACE_CORREO = 48
+# Cada cuánto se puede pedir otro enlace (que nadie use el botón para llenarle de correos el buzón a alguien).
+MINUTOS_ENTRE_ENLACES = 5
+
+
 def como_dolares(centavos):
     signo = '-' if centavos < 0 else ''
     enteros, resto = divmod(abs(centavos), 100)

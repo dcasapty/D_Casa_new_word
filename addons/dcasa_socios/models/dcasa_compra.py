@@ -203,7 +203,13 @@ class DcasaCompra(models.Model):
 
         Movimiento._asentar(padrino, 'referido', al_padrino, autor, origen_partner_id=comprador.id,
                             compra_id=self.id, motivo=f'Primera compra de {comprador._dcasa_nombre_publico()}')
-        if al_ahijado:
+        # El bono de invitado y la misión «registrarse» no se suman (la dueña, 2026-12-02: uno o el otro). Lo normal es
+        # que quien llega invitado no gane la misión; pero si el padrino se anotó DESPUÉS de que ya la ganó, el padrino
+        # cobra lo suyo y el invitado se queda con la misión, sin bono.
+        if al_ahijado and comprador._dcasa_gano_mision('registro'):
+            self.notas = ' '.join(filter(None, [
+                self.notas, 'Sin bono de invitado: ya ganó la misión de registrarse (no se suman).']))
+        elif al_ahijado:
             Movimiento._asentar(comprador, 'referido', al_ahijado, autor, compra_id=self.id,
                                 motivo='Bono por venir invitado')
         comprador.sudo().dcasa_referido_pagado_en = fields.Datetime.now()

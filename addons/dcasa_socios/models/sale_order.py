@@ -248,20 +248,24 @@ class SaleOrder(models.Model):
             'dcasa_premios': self.env['dcasa.premio'],
             'dcasa_puntos_libres_max': 0,
             'dcasa_saldo': 0,
+            # Lo que puede USAR hoy: los puntos de misiones no se canjean hasta su primera compra con puntos.
+            'dcasa_canjeable': 0,
             'dcasa_minimo': minimo,
             'dcasa_total_centavos': 0,
         }
         if not socio or self.state != 'draft':
             return valores
         saldo = socio.dcasa_saldo
+        canjeable = socio._dcasa_saldo_canjeable()
         total = self._dcasa_total_sin_premios()
         valores['dcasa_saldo'] = saldo
+        valores['dcasa_canjeable'] = canjeable
         valores['dcasa_total_centavos'] = total
         valores['dcasa_premios'] = self.env['dcasa.premio']._catalogo('descuento').filtered(
             lambda p: p.puntos >= minimo and R.a_centavos(p.valor) <= total)
         if valores['dcasa_modo_puntos'] == 'todo':
             try:
-                cabe = min(saldo, R.puntos_que_caben(total, reglas))
+                cabe = min(canjeable, R.puntos_que_caben(total, reglas))
             except R.FaltaConfigurar:
                 cabe = 0  # sin la cifra en puntos.json, el canje libre no existe
             valores['dcasa_puntos_libres_max'] = cabe if cabe >= minimo else 0
