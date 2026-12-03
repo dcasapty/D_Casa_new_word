@@ -46,6 +46,13 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         self.assertTrue(correo, 'Salió el correo con el enlace')
         return re.search(r'(/mi-cuenta/correo/[\w-]+)', correo.body_html).group(1)
 
+    def confirmar_correo(self, enlace):
+        """Abre el enlace y toca «Confirmar mi correo» (abrirlo solo no verifica: lo abren también los revisores de
+        enlaces del correo)."""
+        pagina = self.url_open(enlace)
+        self.assertIn('Confirmar mi correo', pagina.text)
+        return self.post(enlace)
+
     # --- El bloque «Misiones» ------------------------------------------------------------------------
 
     def test_el_bloque_de_misiones_bajo_la_placa(self):
@@ -149,7 +156,14 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         self.assertFalse(self.misiones('perfil'), 'Sin verificar no se paga')
         enlace = self.enlace_del_correo(self.socia)
         self.authenticate(None, None)   # se abre desde el correo, quizá en otro teléfono
-        bien = self.url_open(enlace)
+        # Abrir el enlace NO verifica (auditoría 2026-12-03: el revisor de enlaces del correo lo «verificaba» solo).
+        abierto = self.url_open(enlace)
+        self.assertIn('Confirmar mi correo', abierto.text)
+        self.assertNotIn('¡Listo, gracias!', abierto.text)
+        self.socia.invalidate_recordset()
+        self.assertFalse(self.socia._dcasa_correo_esta_verificado(), 'Solo abrirlo no verifica nada')
+        self.assertFalse(self.misiones('perfil'))
+        bien = self.post(enlace)
         self.assertIn('¡Listo, gracias!', bien.text)
         self.assertEqual(self.misiones('perfil').puntos, R.cargar_reglas()['misiones']['perfil']['puntos'])
         # Abrirlo otra vez (casi siempre: el revisor de enlaces del correo lo abrió primero) muestra «listo» y no
@@ -164,7 +178,7 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         respuesta = self.post(f'{DATOS}/verificar-correo')
         self.assertIn('Te mandamos un enlace a tu correo', respuesta.text)
         self.assertIn('hace un momento', self.post(f'{DATOS}/verificar-correo').text, 'No se repite enseguida')
-        self.url_open(self.enlace_del_correo(self.socia))
+        self.confirmar_correo(self.enlace_del_correo(self.socia))
         self.socia.invalidate_recordset()
         self.assertTrue(self.socia._dcasa_correo_esta_verificado())
         html = self.url_open(DATOS).text

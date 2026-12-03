@@ -13,7 +13,7 @@ botón «Organizar con Sofía» y cada mañana, y deja propuestas que una person
 Gerencia ve y aprueba todo; cada vendedora lo suyo, con un resumen por Telegram cada mañana. No toca el proceso de Juan.
 Ver docs/SOFIA.md.
 """,
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

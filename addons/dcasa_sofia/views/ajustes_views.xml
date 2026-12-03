@@ -9,6 +9,7 @@
                 <group string="Sofía, la asistente del CRM">
                     <field name="sofia_manana"/>
                     <field name="sofia_telegram" invisible="not sofia_manana"/>
+                    <field name="sofia_minutos_sin_revisar" invisible="not sofia_manana"/>
                     <field name="sofia_dias_sin_repetir"/>
                     <field name="sofia_dias_datos"/>
                     <div class="text-muted" colspan="2">

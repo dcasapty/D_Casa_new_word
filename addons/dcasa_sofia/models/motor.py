@@ -79,6 +79,10 @@ LLAMAR = 'llamar:partner:'
 CANALES_PARA_SEGUIR_POR_QR = frozenset({'whatsapp_cloud'})
 
 
+class RevisionEnCurso(UserError):
+    """Otra persona (o la revisión de la mañana) ya está revisando: se espera el turno. No es una falla de Sofía."""
+
+
 def nombre_de_pila(usuario):
     palabras = (usuario.name or '').split() if usuario else []
     return palabras[0] if palabras else ''
@@ -100,7 +104,8 @@ class Sofia(models.AbstractModel):
         """
         self.env.cr.execute(SQL('SELECT pg_try_advisory_xact_lock(hashtext(%s))', CANDADO))
         if not self.env.cr.fetchone()[0]:
-            raise UserError(self.env._('Sofía ya está revisando el CRM. Espera unos segundos y vuelve a mirar.'))
+            raise RevisionEnCurso(
+                self.env._('Sofía ya está revisando el CRM. Espera unos segundos y vuelve a mirar.'))
         Reparto = self.env['dcasa.reparto']
         ctx = {
             'ahora': fields.Datetime.now(),

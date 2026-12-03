@@ -175,7 +175,8 @@ class TestMiCuentaAtaques(MiCuentaComun, HttpCase):
         for _intento in range(2):
             respuesta = self.post('/socios/registro', nombre='Intrusa', apellido='Vecina', celular='6100-4004',
                                   pin='739164', pin2='739164', acepta='on')
-            self.assertIn('ya está registrado', respuesta.text)
+            self.assertIn('Ese celular ya está en D', respuesta.text)
+            self.assertIn('Pasa por la tienda', respuesta.text, 'Le dice qué hacer (antes: un callejón sin salida)')
             self.assertNotIn('CLIENTA A ABONOS', respuesta.text, 'Sin decir de quién es el celular')
             self.assertNotIn('Ya eres socio', respuesta.text)
             self.env.invalidate_all()
@@ -290,7 +291,9 @@ class TestMiCuentaAtaques(MiCuentaComun, HttpCase):
         self.socia.invalidate_recordset()
         self.assertTrue(self.socia._dcasa_bloqueada(), 'Cinco PIN equivocados desde Mi cuenta ponen el candado')
         bloqueada = self.entrar(origen='mi-cuenta')   # aun con el PIN bueno
-        self.assertIn('Por seguridad, espera', bloqueada.text)
+        # El mismo aviso que para un PIN equivocado o un número que no existe (no dice que la cuenta existe).
+        self.assertIn('no coinciden', bloqueada.text)
+        self.assertIn('hay que esperar un rato', bloqueada.text)
         self.assertIn('Entra a tu cuenta', bloqueada.text)
         self.assertNotIn(self.pedido.name, self.url_open('/mi-cuenta/compras').text)
 

@@ -37,6 +37,7 @@ SEGUNDOS_ENTRE_REVISIONES = 60   # el botón no vuelve a revisar si alguien acab
 MINUTOS_DOBLE_CLIC = 5           # quien acaba de resolverla y vuelve a tocar: «ya quedó», no un error
 CAMPOS_DE_LA_FICHA = ('nombre', 'correo', 'cumple')   # lo que «Guarda sus datos» deja corregir antes de guardar
 MAX_CAMPO = 120
+ACCIONES_QUE_ESCRIBEN = frozenset({'enviar', 'chat', 'seguir_qr'})   # su texto le llega (o le va a llegar) al cliente
 
 
 class YaNoHaceFalta(Exception):
@@ -125,7 +126,10 @@ class SofiaPanel(models.AbstractModel):
                 'origen': dict(ORIGENES).get(ultima.origen, ''),
                 'quien': ultima.usuario_id.name or '',
             } if ultima else None,
-            'omitidas': (ultima.omitidas or {}) if ultima and self._es_gerencia() else {},
+            # «Lo que no cabe» (el tope por tipo). Los registros que no se pudieron revisar van aparte.
+            'omitidas': {tipo: n for tipo, n in (ultima.omitidas or {}).items() if tipo != 'errores'}
+            if ultima and self._es_gerencia() else {},
+            'errores': (ultima.omitidas or {}).get('errores', 0) if ultima and self._es_gerencia() else 0,
             'manana': bool(ajustes.sofia_manana),
             'propuestas': [self._fila(p, textos, ahora, compartido) for p in propuestas],
         }
@@ -212,12 +216,7 @@ class SofiaPanel(models.AbstractModel):
             return self._ya_estaba(error)
         if not isinstance(accion, str) or accion not in ACCIONES.get(propuesta.tipo, ()):
             raise UserError(self.env._('Esa acción no se puede hacer con esta propuesta.'))
-        if texto is not None:
-            if not isinstance(texto, str):
-                raise UserError(self.env._('El mensaje tiene que ser texto.'))
-            texto = texto.strip()
-            if len(texto) > MAX_RESPUESTA:
-                raise UserError(self.env._('El mensaje es muy largo (máximo %s letras).', MAX_RESPUESTA))
+        texto = self._texto_revisado(accion, texto)
         if campos is not None:
             propuestos = (propuesta.sudo().datos or {}).get('campos') or {}
             if propuesta.tipo != 'guardar_datos' or not isinstance(campos, dict) \
@@ -235,8 +234,29 @@ class SofiaPanel(models.AbstractModel):
         except YaNoHaceFalta as motivo:
             p._resolver('vencida', str(motivo), self.env.user)
             return {'resultado': str(motivo), 'ya_no_hace_falta': True}
-        p._resolver('aplicada', resultado, self.env.user, accion)
+        if p.estado == 'aplicada':
+            # «Enviar ya» y el WhatsApp de seguimiento la dejan aprobada ANTES de llamar al Worker: aquí solo se anota
+            # qué pasó. La hora de «aprobada» queda la de antes del mensaje (con ella se sabe si ese mensaje salió).
+            p.sudo().write({'resultado': (resultado or '')[:300]})
+        else:
+            p._resolver('aplicada', resultado, self.env.user, accion)
         return {'resultado': resultado, **(extra or {})}
+
+    @api.model
+    def _texto_revisado(self, accion, texto):
+        """El mensaje que manda la pantalla, validado (``None`` si no mandó ninguno)."""
+        if texto is None:
+            return None
+        if not isinstance(texto, str):
+            raise UserError(self.env._('El mensaje tiene que ser texto.'))
+        texto = texto.strip()
+        if len(texto) > MAX_RESPUESTA:
+            raise UserError(self.env._('El mensaje es muy largo (máximo %s letras).', MAX_RESPUESTA))
+        if accion in ACCIONES_QUE_ESCRIBEN and R.tiene_llaves(texto):
+            # Una clave mal escrita en la plantilla («{Nombre}») o un dato que no se llenó: así no se le manda.
+            raise UserError(self.env._(
+                'El mensaje tiene llaves { } sin llenar: corrígelo en la tarjeta («Editar») antes de enviarlo.'))
+        return texto
 
     @api.model
     def descartar(self, propuesta_id):
@@ -285,6 +305,9 @@ class SofiaPanel(models.AbstractModel):
         ctx = {'ahora': ahora}
         if self._juan_esta_por_escribir(conv, ctx):
             raise YaNoHaceFalta(self.env._('Juan está por mandarle su seguimiento automático: se le deja.'))
+        self._exigir_que_no_sea_insistir(conv, ahora)
+        if p.plantilla == 'seguimiento_cotizacion':
+            self._exigir_cotizacion_abierta(p)
         if conv.estado != 'humano' and conv.ultimo_mensaje_cliente \
                 and ahora - conv.ultimo_mensaje_cliente < timedelta(hours=HORAS_EN_CURSO):
             raise YaNoHaceFalta(self.env._(
@@ -302,6 +325,46 @@ class SofiaPanel(models.AbstractModel):
             partner = p.partner_id
             if not R.falta_el_nombre(partner.name, self._provisionales(conv)) and not R.falta_el_correo(partner.email):
                 raise YaNoHaceFalta(self.env._('Su ficha ya tiene su nombre y su correo.'))
+
+    def _exigir_que_no_sea_insistir(self, conv, ahora):
+        """Lo mismo que mira la revisión para no insistir: que Juan no le haya mandado su seguimiento automático hace
+        menos de un día, y que no se le haya escrito ya las veces del tope sin que contestara."""
+        ajustes = self.env['dcasa.juan.ajustes'].obtener()
+        ctx = {'ahora': ahora, 'ajustes': ajustes, 'tope_sin_respuesta': self._tope_sin_respuesta(ajustes)}
+        if self._juan_acaba_de_escribir(conv, ctx):
+            raise YaNoHaceFalta(self.env._(
+                'Juan le mandó su seguimiento automático hace menos de un día: se le deja contestar. Sofía lo vuelve '
+                'a mirar después.'))
+        ctx['dias_escritos'] = self._dias_escritos(ctx, conv)
+        insistir = self._ya_no_insistir(conv, ctx)
+        if insistir:
+            raise YaNoHaceFalta(self.env._('%s Mejor llámalo.', insistir))
+
+    def _exigir_cotizacion_abierta(self, p, sin_vencer=False):
+        """El mensaje habla de SU cotización: tiene que seguir sin confirmar (y, por el otro número, sin vencer). Si
+        se confirmó, se canceló o venció, el mensaje ya no aplica (auditoría, 2026-12-03: salía «¿Pudiste revisar la
+        cotización…?» a quien ya la había confirmado)."""
+        orden = p.orden_id
+        hoy = self.env['dcasa.reparto']._hoy()
+        if not orden or orden.state not in ('draft', 'sent') or orden.locked \
+                or (sin_vencer and orden.validity_date and orden.validity_date < hoy):
+            raise YaNoHaceFalta(self.env._(
+                'Su cotización ya no está abierta (se confirmó, se canceló o venció): este mensaje ya no aplica. '
+                'Sofía lo vuelve a mirar en la próxima revisión.'))
+
+    def _exigir_apartado_vigente(self, p):
+        """El mensaje dice «tu apartado … te lo guardamos hasta el …»: tiene que seguir apartado, sin cobrar y con esa
+        misma fecha. Si no, sería decirle algo que ya no es cierto."""
+        datos = p.datos or {}
+        Orden = self.env['sale.order'].sudo()
+        apartado = Orden.browse(datos.get('apartado_id') or []).exists()
+        vence = apartado.dcasa_apartado_vence if apartado and 'dcasa_apartado_vence' in Orden._fields else False
+        if not vence or apartado.state not in ('sent', 'sale') or vence < self.env['dcasa.reparto']._hoy() \
+                or vence.strftime('%d/%m/%Y') != (datos.get('valores') or {}).get('vence') \
+                or apartado._dcasa_apartado_reclamado():
+            raise YaNoHaceFalta(self.env._(
+                'Su apartado ya no está igual (se cobró, se anuló, venció o cambió su fecha): este mensaje ya no '
+                'aplica. Sofía lo vuelve a mirar en la próxima revisión.'))
 
     def _aplicar_asignar(self, p, _texto):
         if not self._es_gerencia():
@@ -351,7 +414,20 @@ class SofiaPanel(models.AbstractModel):
         respuesta = self.env['dcasa.conversacion'].enviar_respuesta(conv.id, texto)
         if respuesta.get('enviado'):
             return self.env._('Enviado por %s.', self._canal(conv)), {}
+        no_salio = self._no_salio(respuesta)
+        if no_salio:
+            return self.env._('No salió por %(canal)s: %(error)s Ábrelo en su chat para reintentarlo.',
+                              canal=self._canal(conv), error=no_salio), {}
         return self.env._('Quedó por enviar: se reintenta solo.'), {}
+
+    def _no_salio(self, respuesta):
+        """Por qué NO salió el mensaje (``''`` si salió o quedó por enviar). «Fallido» no se reintenta solo: decirle
+        «se reintenta solo» a la vendedora era falso (auditoría, 2026-12-03)."""
+        mensaje = respuesta.get('mensaje') or {}
+        if mensaje.get('estado_envio') != 'fallido':
+            return ''
+        error = (mensaje.get('error') or self.env._('el canal no lo aceptó')).strip()
+        return error if error[-1:] in '.!?' else f'{error}.'
 
     def _estado_seguir_qr(self, p, compartido):
         """``(se_puede, aviso)`` de «Seguir por WhatsApp de seguimiento» en la pantalla: si el QR no está conectado o a
@@ -394,9 +470,17 @@ class SofiaPanel(models.AbstractModel):
         if conv.partner_id.commercial_partner_id != partner.commercial_partner_id:
             raise YaNoHaceFalta(self.env._('Ese chat ahora es de otra ficha de cliente.'))
         self._exigir_oportunidad_abierta(p)
-        if R.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, fields.Datetime.now()):
+        ahora = fields.Datetime.now()
+        # Las 24 horas DE VERDAD (no el margen de 23 con que se proponen los textos por el oficial): mientras Meta deje
+        # contestarle por ahí, no se salta al otro número.
+        if Q.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ahora):
             raise YaNoHaceFalta(self.env._(
                 'Volvió a escribir por %s: contéstale por ahí, sin usar el otro número.', self._canal(conv)))
+        self._exigir_que_no_sea_insistir(conv, ahora)
+        if p.plantilla == 'seguir_qr_cotizacion':
+            self._exigir_cotizacion_abierta(p, sin_vencer=True)
+        elif p.plantilla == 'seguir_qr_apartado':
+            self._exigir_apartado_vigente(p)
         ajustes = self.env['dcasa.juan.ajustes'].obtener()
         disponible, por_que = self._qr_disponible(ajustes)
         if not disponible:
@@ -416,6 +500,9 @@ class SofiaPanel(models.AbstractModel):
         if len(texto) > Q.MAX_PRIMER_MENSAJE:
             raise UserError(self.env._('El mensaje es muy largo (máximo %s letras).', Q.MAX_PRIMER_MENSAJE))
         conv, partner = self._exigir_que_se_pueda_seguir_por_qr(p)
+        # El cliente que atiende otra vendedora (activa) no se le quita tampoco por el otro número: lo mismo que
+        # «Enviar ya» por su chat (``ClienteDeOtraVendedora``: se confirma en Conversaciones).
+        conv._exigir_confirmacion_para_tomar(self.env.user)
         # Como «Enviar ya»: la propuesta queda aprobada en la misma confirmación que el mensaje (antes de llamar al
         # Worker). Un doble clic, otra persona u Odoo repitiendo la petición la ven resuelta: nunca sale dos veces.
         p._resolver('aplicada', self.env._('Enviando…'), self.env.user, 'seguir_qr')
@@ -432,9 +519,16 @@ class SofiaPanel(models.AbstractModel):
                 H.texto_fecha_hora(cuando, self.env['dcasa.juan.ajustes'].obtener().horario())), extra
         if respuesta.get('enviado'):
             return self.env._('Enviado por el WhatsApp de seguimiento.'), extra
+        no_salio = self._no_salio(respuesta)
+        if no_salio:
+            # No cuenta como «ya le escribimos» (el libro solo cuenta lo que salió): Sofía lo vuelve a proponer.
+            return self.env._('No salió por el WhatsApp de seguimiento: %s No cuenta como primer mensaje; Sofía lo '
+                              'vuelve a proponer cuando se pueda.', no_salio), extra
         return self.env._('Quedó por enviar por el WhatsApp de seguimiento: se reintenta solo.'), extra
 
     def _aplicar_tarea(self, p, texto):
+        if p.partner_id.dcasa_no_contactar or p.conversacion_id.partner_id.dcasa_no_contactar:
+            raise YaNoHaceFalta(self.env._('El cliente pidió que no lo contacten.'))
         lead = self._exigir_oportunidad_abierta(p)
         if not lead:
             raise UserError(self.env._('Esta propuesta no tiene oportunidad donde dejar la tarea.'))

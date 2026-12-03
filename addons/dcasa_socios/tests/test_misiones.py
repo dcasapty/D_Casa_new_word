@@ -492,7 +492,7 @@ class TestMisionRegistroWeb(HttpCase):
         self.assertEqual(self.asientos(socio).mapped('mision'), ['registro'])
         self.url_open('/socios/salir', data={'csrf_token': re.search(
             r'csrf_token: "([^"]+)"', self.url_open('/socios/terminos').text).group(1)})
-        self.assertIn('ya tiene cuenta', self.registrar().text)
+        self.assertIn('Ese celular ya está en D', self.registrar().text)
         self.assertEqual(len(self.asientos(socio)), 1)
 
     def test_una_falla_en_las_misiones_no_rompe_el_registro(self):
