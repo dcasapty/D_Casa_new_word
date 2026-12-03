@@ -177,7 +177,9 @@ class DcasaPremio(models.Model):
     def action_duplicar(self):
         """Copia el premio, PAUSADO (el cliente no ve dos iguales mientras Gerencia lo ajusta), y abre la copia."""
         self.ensure_one()
-        copia = self.copy({'name': self.env._('%s (copia)', self.name), 'active': False})
+        # «para_vendedores» no se copia solo (copy=False): la copia de uno de vendedores sigue siendo de vendedores.
+        copia = self.copy({'name': self.env._('%s (copia)', self.name), 'active': False,
+                           'para_vendedores': self.para_vendedores})
         return {
             'type': 'ir.actions.act_window',
             'name': self.env._('Premio'),

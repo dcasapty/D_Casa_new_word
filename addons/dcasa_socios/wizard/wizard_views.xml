@@ -60,8 +60,8 @@
                 <group>
                     <field name="codigo" placeholder="Código que enseña el cliente"/>
                 </group>
-                <p class="o_dcasa_premio_nota" invisible="not resumen"><field name="resumen"/></p>
-                <p class="o_dcasa_premio_ojo" invisible="not problema" role="alert"><field name="problema"/></p>
+                <p class="o_dcasa_premio_nota border-start border-4 border-primary bg-100 rounded" invisible="not resumen"><field name="resumen"/></p>
+                <p class="o_dcasa_premio_ojo border-start border-4 border-danger bg-100 rounded" invisible="not problema" role="alert"><field name="problema"/></p>
                 <footer>
                     <button name="action_confirmar" type="object" string="Aplicar a la venta" class="btn-primary"/>
                     <button special="cancel" string="Cancelar"/>

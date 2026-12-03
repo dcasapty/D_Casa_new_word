@@ -166,16 +166,16 @@
                         </group>
                     </group>
                     <!-- Lo mismo que explica el asistente «Nuevo premio»: sale de puntos.json, no se escribe aquí. -->
-                    <div class="o_dcasa_premio_nota" invisible="not explicacion">
+                    <div class="o_dcasa_premio_nota border-start border-4 border-primary bg-100 rounded" invisible="not explicacion">
                         <field name="explicacion"/>
                         <span invisible="not puntos_sugeridos or puntos_sugeridos == puntos" class="d-block mt-1">
                             Por lo que vale, se sugieren <field name="puntos_sugeridos" class="oe_inline"/> puntos.
                         </span>
                     </div>
-                    <div class="o_dcasa_premio_ojo" invisible="not aviso_costo" role="alert">
+                    <div class="o_dcasa_premio_ojo border-start border-4 border-danger bg-100 rounded" invisible="not aviso_costo" role="alert">
                         <field name="aviso_costo"/>
                     </div>
-                    <div class="o_dcasa_premio_ojo" invisible="not aviso_canje" role="alert">
+                    <div class="o_dcasa_premio_ojo border-start border-4 border-danger bg-100 rounded" invisible="not aviso_canje" role="alert">
                         <field name="aviso_canje"/>
                     </div>
                 </sheet>

@@ -32,31 +32,31 @@
                 </header>
                 <templates>
                     <t t-name="card" class="o_dcasa_premio_tarjeta flex-row">
-                        <aside t-attf-class="o_dcasa_premio_tarjeta_foto #{record.active.raw_value ? '' : 'o_dcasa_premio_tarjeta_pausada'}">
+                        <aside t-attf-class="o_dcasa_premio_tarjeta_foto bg-100 #{record.active.raw_value ? '' : 'o_dcasa_premio_tarjeta_pausada'}">
                             <field t-if="record.image_512.raw_value" name="image_512" widget="image"
                                    options="{'size': [112, 112]}" alt="Foto del premio"/>
-                            <span t-else="" class="o_dcasa_premio_tarjeta_sin_foto" role="img" aria-label="Sin foto">
+                            <span t-else="" class="o_dcasa_premio_tarjeta_sin_foto text-primary" role="img" aria-label="Sin foto">
                                 <i t-attf-class="fa #{record.tipo.raw_value === 'producto' ? 'fa-gift' : 'fa-tag'}"/>
                             </span>
                         </aside>
                         <main class="o_dcasa_premio_tarjeta_cuerpo">
                             <div class="o_dcasa_premio_tarjeta_cabeza">
                                 <field name="name" class="o_dcasa_premio_tarjeta_nombre"/>
-                                <span t-if="!record.active.raw_value" class="o_dcasa_premio_tarjeta_pausado">Pausado</span>
+                                <span t-if="!record.active.raw_value" class="o_dcasa_premio_tarjeta_pausado badge rounded-pill text-bg-secondary">Pausado</span>
                             </div>
-                            <div class="o_dcasa_premio_tarjeta_puntos"><field name="puntos"/> puntos</div>
-                            <div class="o_dcasa_premio_tarjeta_tipo">
+                            <div class="o_dcasa_premio_tarjeta_puntos text-primary"><field name="puntos"/> puntos</div>
+                            <div class="o_dcasa_premio_tarjeta_tipo text-muted">
                                 <t t-if="record.tipo.raw_value === 'producto'">Producto: se recoge en la tienda</t>
                                 <t t-else="">Descuento: se usa al pagar</t>
                             </div>
                             <div t-if="record.quedan.raw_value"
-                                 t-attf-class="o_dcasa_premio_tarjeta_stock #{record.stock.raw_value &gt; 0 ? '' : 'o_dcasa_premio_tarjeta_ojo'}">
+                                 t-attf-class="o_dcasa_premio_tarjeta_stock #{record.stock.raw_value &gt; 0 ? 'text-muted' : 'o_dcasa_premio_tarjeta_ojo text-danger'}">
                                 <field name="quedan"/>
                             </div>
-                            <div t-if="record.aviso_canje.raw_value" class="o_dcasa_premio_tarjeta_ojo">
+                            <div t-if="record.aviso_canje.raw_value" class="o_dcasa_premio_tarjeta_ojo text-danger">
                                 Nadie puede pedirlo: pide menos puntos que el mínimo del programa.
                             </div>
-                            <div t-elif="record.aviso_costo.raw_value" class="o_dcasa_premio_tarjeta_ojo">
+                            <div t-elif="record.aviso_costo.raw_value" class="o_dcasa_premio_tarjeta_ojo text-danger">
                                 Pide menos puntos de lo que cuesta.
                             </div>
                             <footer class="o_dcasa_premio_tarjeta_acciones">

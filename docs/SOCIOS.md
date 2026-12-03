@@ -43,17 +43,20 @@ código `DCA…` o el nombre del padrino.
 (correo verificado y cumpleaños) y por dejar una reseña que se publica. Se ven enseguida y se usan después de la primera
 compra que sume puntos.
 
-**Premios:**
-- **De descuento:** en la cotización se pulsa **Cobrar premio** y se escribe el código que enseña el cliente.
-- **De producto:** se entregan desde *Socios → Canjes*.
-- **Catálogo público** en `dcasapty.com/socios/premios`: foto, nombre y puntos de cada premio
-  (lo que Gerencia edita en *Socios → Configuración → Premios*). «Pedir» crea el canje de siempre
-  (código de 72 h, puntos reservados); la página enseña el estado y si se recoge o se enseña al pagar.
+**Premios** (desde el 2026-12-03 son fáciles de poner y de canjear; el paso a paso está en
+[Cómo poner un premio](#cómo-poner-un-premio) y [Cómo canjea el cliente](#cómo-canjea-el-cliente)):
+- **De descuento:** en la cotización se pulsa **Cobrar premio**; salen los descuentos que ese cliente tiene pedidos
+  para elegirlo con un toque (o se escribe el código que enseña).
+- **De producto:** se entregan desde *Socios → Canjes*, con el botón **Entregar** de la misma fila.
+- **Catálogo público** en `dcasapty.com/socios/premios`: los premios que Gerencia arma en
+  *Socios → Configuración → Premios*, en pestañas por nivel («Hasta N pts») y con candado en los que el socio todavía
+  no alcanza. «Pedir» crea el canje de siempre (código de 72 h, puntos reservados) y lleva a su **ticket**.
 - **Premio de ejemplo** (decisión de la dueña, 03/10/2026): «Dos almohadas» por 400 puntos, de
   producto, ligado a `ALMOHADA001` × 2 si ese producto ya está en la base (si no, sin producto). Se crea
-  una sola vez desde `data/premios_data.xml`; Gerencia lo edita o lo archiva y no vuelve a aparecer.
-  **Ojo:** `saldoMinimoParaCanjear` (500) se compara hoy contra los puntos **del premio**, así que un
-  premio de 400 no se puede pedir hasta que la dueña decida (ver `docs/auditoria/ronda7/socios-web.md`).
+  una sola vez desde `data/premios_data.xml`; Gerencia lo edita o lo pausa y no vuelve a aparecer.
+- **El mínimo para canjear** (`canje.saldoMinimoParaCanjear` de `puntos.json`) frena solo los **descuentos**: un
+  premio de producto pide los puntos que decida Gerencia (decisión del 2026-10-03). Un descuento que pida menos del
+  mínimo no lo podría pedir nadie: el asistente no deja crearlo y el catálogo no lo enseña.
 
 **En la tienda web (puntos en el carrito):**
 - Un socio **con cuenta de la tienda** (usuario del portal; la misma ficha `res.partner`, llave =
@@ -95,6 +98,69 @@ compra que sume puntos.
 - Quien solo tiene sesión por PIN (sin cuenta de la tienda) ve en el carrito su saldo y cómo usarlo:
   entrar con su cuenta de la tienda o pedir un premio y dictar el código al coordinar el pedido.
 
+## Cómo poner un premio
+
+Lo hace **Gerencia**, en *Socios → Configuración → Premios*. La pantalla es un **tablero**: cada premio es una tarjeta
+con su foto, sus puntos, si es un producto o un descuento, cuántos quedan y si está pausado. Los cinco pasos:
+
+1. Toca **Nuevo**. Te pregunta **¿Qué vas a regalar?**: *Un producto de la tienda* o *Un descuento en su compra*.
+2. **Producto:** escribe su nombre y elígelo. El nombre, la foto y el costo se llenan solos; dile cuántas unidades
+   entrega. **Descuento:** escribe de cuántos dólares es.
+3. **¿Cuántos puntos pide?** Ya viene una cifra sugerida (lo que vale el premio, pasado a puntos) y la puedes cambiar.
+   Debajo te dice: «El cliente lo consigue con N puntos, que equivalen a $X de compras».
+4. Si sale un **Ojo** en rojo, léelo: es que esos puntos valen menos de lo que el premio le cuesta a D'CASA. No te
+   frena (puede ser una promoción), solo te avisa cuánto pone D'CASA en cada uno.
+5. Toca **Crear premio**. Ya está en el catálogo. Si hay pocas unidades o quieres ponerle una línea para el cliente,
+   antes toca **Agregar detalles**.
+
+Después, en el tablero:
+
+- **Pausar** lo quita del catálogo sin borrarlo (queda con la marca «Pausado»); **Volver a ofrecer** lo regresa.
+- **Duplicar** hace una copia pausada, para cambiarle algo y ofrecerla.
+- **Arrastra** las tarjetas para cambiar el orden en que las ve el cliente dentro de cada pestaña.
+- **Así lo ve el cliente** abre el catálogo del sitio en otra pestaña.
+- Toca una tarjeta para abrir su ficha y cambiar lo que quieras (ahí salen la misma explicación y el mismo «Ojo»).
+- La lista de siempre sigue ahí (el botón de arriba a la derecha), con «Nuevo premio paso a paso».
+
+También puedes empezar **desde el producto**: en su ficha (Inventario o Ventas) está el botón **Ofrecer como premio**,
+que abre los mismos pasos con ese producto ya elegido.
+
+**De dónde salen las cifras** (ninguna está escrita en el código):
+
+- Los puntos sugeridos: lo que vale el premio × `canje.puntosPorDolar` de `puntos.json`. Para un producto, «lo que
+  vale» es su precio de venta con ITBMS (lo que pagaría el cliente en la tienda).
+- «Equivalen a $X de compras»: los puntos ÷ `acumulacion.puntosPorDolar`.
+- El «Ojo» del costo compara lo que valen los puntos al canjear con el costo del producto (o con el descuento, que le
+  cuesta a D'CASA lo que descuenta). Si el producto no tiene costo cargado, lo dice y no puede avisar.
+- Un descuento por debajo de `canje.saldoMinimoParaCanjear` no se puede crear: nadie podría pedirlo.
+
+## Cómo canjea el cliente
+
+1. Entra a `dcasapty.com/socios/premios` (o toca **Ver y pedir premios** en Mi cuenta › Puntos). Arriba ve, en grande,
+   los **puntos que puede usar ahora** y una barra con lo que le falta para el siguiente premio.
+2. Los premios están en pestañas por nivel: **«Hasta N pts»**. Los niveles se arman solos con los precios de los
+   premios que hay (a lo más cuatro pestañas).
+3. Los que ya le alcanzan tienen el botón **Pedir**. Los que no, salen apagados, con un **candado** y «Te faltan N».
+4. Toca **Pedir** y luego **Sí, pedirlo**. Sale su **ticket**: el código en grande, qué es y «Muéstralo en la tienda
+   antes del …» (tiene las horas de `canje.vigenciaDelCodigoHoras`). Si toca dos veces, es el mismo ticket: los puntos
+   se descuentan una sola vez.
+5. En la tienda enseña el código. Un **producto** se lo entregan; un **descuento** se le cobra en su compra.
+
+Si se arrepiente, en el ticket (o en Mi cuenta › Puntos › **Mis premios**) toca **Cancelar** y sus puntos vuelven.
+Si no pasa a tiempo, el código vence y los puntos vuelven solos. El ticket solo lo ve su dueño.
+
+**El candado mira lo que puede usar, no su saldo.** Los puntos de [misiones](#misiones) no se usan antes de la primera
+compra que sume puntos: un socio que solo tiene puntos de misiones ve **todo con candado**, aunque su saldo diga otra
+cosa. El visitante sin sesión ve el catálogo sin ningún saldo y con «Entra para pedirlo».
+
+**En el mostrador:**
+
+- **Un descuento:** abre la cotización del cliente y toca **Cobrar premio**. Si el cliente tiene descuentos pedidos,
+  salen ahí: toca el que va a usar y **Aplicar a la venta**. Si te dicta un código, escríbelo: la pantalla dice de qué
+  premio es o por qué no sirve (no existe, es de otro cliente, ya se usó, es un producto).
+- **Un producto:** *Socios → Canjes*. Busca por el código, el nombre o el celular del cliente y toca **Entregar** en su
+  fila.
+
 ## Mi cuenta
 
 El panel del cliente, en **`/mi-cuenta`** (módulo `dcasa_mi_cuenta`, desde el 2026-10-16). Lo pidió la dueña: «que el
@@ -125,10 +191,15 @@ cliente pueda ver cuánto le falta» de sus abonos y un panel «sencillo, muy bi
     inventa un saldo.
   - Apartado: «Apartado hasta el 23 oct: pasa a pagarlo antes de esa fecha». Anulado por el cron: «Se anuló porque
     venció el apartado el 14 oct».
-- **Puntos:** lo que antes estaba en `/socios/cuenta`, ordenado para el mostrador: los premios por recoger con su
-  código **arriba**, el saldo («equivalen a $X» sale de `canje.puntosPorDolar` de `puntos.json`), la meta, invitar
-  (WhatsApp, copiar el enlace, el QR plegado), invitados, premios anteriores y actividad. Si es vendedor, el acceso
-  a su panel.
+- **Puntos:** lo que antes estaba en `/socios/cuenta`, ordenado para el mostrador: **Mis premios** (lo que tiene
+  pedido, con su código en grande, qué es, hasta cuándo vale, «Ver mi código en grande» y «Cancelar») **arriba**, el
+  saldo («equivalen a $X» sale de `canje.puntosPorDolar` de `puntos.json`), la meta (la misma barra del catálogo: la
+  calcula `dcasa.premio._dcasa_meta` en `dcasa_socios`), invitar (WhatsApp, copiar el enlace, el QR plegado),
+  invitados, premios anteriores y **Movimientos**. Si es vendedor, el acceso a su panel.
+  - **Movimientos por mes:** cada mes se abre y se cierra (el más reciente llega abierto) y dice **↑ Sumados** y
+    **↓ Canjeados**. Un premio cancelado o vencido devuelve sus puntos y no cuenta ni como canjeado ni como sumado
+    (sus dos renglones siguen a la vista). Lo que baja el saldo sin ser un premio (una compra anulada, un ajuste) sale
+    aparte como **Descontados**, solo cuando lo hay. Todo sale del libro: no se guarda ninguna suma.
 - **Mis datos:** nombre, celular, correo (con «Verificado» si ya lo confirmó), código de socio y cumpleaños («Para
   cambiar tus datos escríbenos por WhatsApp»); «Completa tus datos», que **solo llena lo que está vacío** (correo y
   cumpleaños) y manda el enlace para verificar el correo (ver [Misiones](#misiones)); cambiar el PIN; con la cuenta de la
@@ -168,7 +239,8 @@ parcial con «Pagar».
 - Reinicia el PIN (le dicta al socio uno temporal) y desbloquea cuentas tras
   muchos intentos fallidos; queda una nota en el chatter con quién lo hizo.
   Estos botones exigen el grupo de gerente de ventas en el servidor, no solo en la vista.
-- Edita premios (*Socios → Configuración → Premios*).
+- Arma, pausa, duplica y ordena los premios (*Socios → Configuración → Premios*; ver
+  [Cómo poner un premio](#cómo-poner-un-premio)). La vendedora los ve y los cobra, pero no los cambia.
 - Registra a mano facturas del sistema anterior.
 
 ## Misiones
