@@ -176,9 +176,10 @@
                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="o_camila_placa" style="width:100%;border-collapse:separate;">
                             <tr>
                                 <td align="center" bgcolor="#1340B1" style="background-color:#1340B1;border-radius:10px;padding:20px 16px 20px 16px;">
-                                    <p style="margin:0;font-family:Oswald, 'Arial Narrow', Arial, sans-serif;font-size:14px;line-height:1.3;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#FFFFFF;">Socios D'CASA · tus puntos</p>
+                                    <p style="margin:0;font-family:Oswald, 'Arial Narrow', Arial, sans-serif;font-size:14px;line-height:1.3;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#FFFFFF;">Socios D'CASA</p>
                                     <p class="o_camila_placa_puntos" style="margin:6px 0 0 0;font-family:Anton, Impact, 'Arial Narrow Bold', Arial, sans-serif;font-size:48px;line-height:1.1;font-weight:normal;letter-spacing:1px;color:#FED00F;" t-out="placa['puntos']"/>
-                                    <p t-if="placa['equivale']" class="o_camila_placa_equivale" style="margin:6px 0 0 0;font-family:Inter, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#FFFFFF;">equivalen a <strong t-out="placa['equivale']"/> en premios</p>
+                                    <p style="margin:2px 0 0 0;font-family:Oswald, 'Arial Narrow', Arial, sans-serif;font-size:14px;line-height:1.3;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#FFFFFF;">puntos</p>
+                                    <p t-if="placa['equivale']" class="o_camila_placa_equivale" style="margin:8px 0 0 0;font-family:Inter, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#FFFFFF;">equivalen a <strong t-out="placa['equivale']"/> en premios</p>
                                 </td>
                             </tr>
                         </table>

@@ -15,8 +15,9 @@ from urllib.parse import quote
 
 from odoo import fields, http
 from odoo.addons.dcasa_base import whatsapp
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
+from odoo.tools import consteq
 
 from ..models import bien_escrito
 from ..models import reglas as R
@@ -40,7 +41,20 @@ TITULOS_PIN = {
     'nuevo': 'Elige tu PIN',
     'no_sirve': 'Ese enlace ya no sirve',
 }
-NO_COINCIDEN = 'Ese número y ese PIN no coinciden.'
+# Lo que se contesta SIEMPRE que no se entra: el número no existe, no tiene PIN, el PIN está mal o la cuenta está
+# bloqueada. Si el aviso del bloqueo saliera solo para las cuentas de verdad, sería un buscador de quién es cliente
+# (auditoría 2026-12-03). Por eso el mismo texto avisa de la espera y de cómo elegir un PIN nuevo.
+NO_COINCIDEN = ('Ese número y ese PIN no coinciden. Después de varios intentos fallidos hay que esperar un rato para '
+                'volver a probar. Si olvidaste tu PIN, toca «¿Olvidaste tu PIN?» y elige uno nuevo.')
+# Y lo que se contesta en el registro SIEMPRE que ese celular ya es de una ficha que no se puede reclamar ahí mismo: ya
+# tiene PIN, tiene historia y falta el código de la factura (o está mal), está suspendida o archivada, o el número está
+# en más de una ficha. Un solo texto, que dice qué hacer en cada caso sin decir cuál es.
+YA_ESTA = ('Ese celular ya está en D’CASA. Si ya tienes tu PIN, entra con él o toca «¿Olvidaste tu PIN?». Si nunca has '
+           'entrado, escribe el código de socio que aparece en tu factura. ¿No lo tienes? Pasa por la tienda con tu '
+           'celular o escríbenos por WhatsApp: te damos acceso al momento.')
+NO_SE_PUDO_CREAR = ('No pudimos crear tu cuenta con esos datos. Si escribiste un correo, déjalo vacío e inténtalo otra '
+                    'vez (lo agregas después en Mis datos), o escríbenos por WhatsApp.')
+PIN_TEMPORAL = 'Elige un PIN nuevo: el que te dimos en la tienda era temporal.'
 MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre',
          'Octubre', 'Noviembre', 'Diciembre']
 # A dónde puede volver el socio después de pedir o cancelar un premio (nunca a una URL que mande el cliente).
@@ -85,6 +99,15 @@ class SociosDcasa(http.Controller):
     def _socio(self):
         """La ficha del socio con sesión (por PIN o por la tienda), o vacío."""
         return self._socio_por_pin() or self._socio_de_la_tienda()
+
+    def _falta_elegir_pin(self, socio):
+        """¿Entró con un PIN temporal (el que dictaba la tienda) y todavía no eligió el suyo? Con ese PIN no se pide ni
+        se cancela un premio: primero elige uno que solo él sepa. La sesión de la tienda en línea no pasa por aquí."""
+        return bool(socio.dcasa_pin_temporal and self._socio_por_pin())
+
+    def _a_elegir_pin(self):
+        self._avisar(PIN_TEMPORAL)
+        return request.redirect('/socios/pin')
 
     def _iniciar_sesion(self, socio):
         request.session[SESSION_SOCIO] = {'id': socio.id, 'huella': socio._dcasa_huella_pin(socio)}
@@ -142,17 +165,11 @@ class SociosDcasa(http.Controller):
     def entrar(self, celular='', pin='', **kwargs):
         Partner = request.env['res.partner'].sudo()
         socio = Partner._dcasa_por_celular(celular)
-        ahora = fields.Datetime.now()
-        # Nunca se distingue «ese número no existe» de «ese PIN está mal»: sería
-        # un buscador de quién es cliente de D'CASA.
-        if not socio or not socio.active or not socio.dcasa_reclamada:
+        # Nunca se distingue «ese número no existe» de «ese PIN está mal» ni de «esa cuenta está bloqueada»: sería un
+        # buscador de quién es cliente de D'CASA. Mismo texto y, con el PIN de mentira, el mismo tiempo.
+        if not socio or not socio.active or not socio.dcasa_reclamada or socio._dcasa_bloqueada():
+            Partner._dcasa_pin_de_mentira()
             return self._render('dcasa_socios.socios_inicio', {'error': NO_COINCIDEN, 'celular': celular})
-        if socio._dcasa_bloqueada():
-            espera = R.cuanto_queda(socio.dcasa_bloqueado_hasta, ahora)
-            return self._render('dcasa_socios.socios_inicio', {
-                'error': f'Por seguridad, espera {espera} antes de volver a intentar. Si olvidaste tu PIN, toca '
-                         f'«¿Olvidaste tu PIN?» y elige uno nuevo, o pídenos ayuda en la tienda.',
-                'celular': celular})
         try:
             correcto = socio._dcasa_pin_correcto(pin)
         except R.FaltaConfigurar:
@@ -167,7 +184,7 @@ class SociosDcasa(http.Controller):
         socio._dcasa_desbloquear()
         self._iniciar_sesion(socio)
         if socio.dcasa_pin_temporal:
-            self._avisar('Elige un PIN nuevo: el que te dimos en la tienda era temporal.')
+            self._avisar(PIN_TEMPORAL)
             return request.redirect('/socios/pin')
         return request.redirect('/socios/cuenta')
 
@@ -241,22 +258,38 @@ class SociosDcasa(http.Controller):
 
         ahora = fields.Datetime.now()
         existente = Partner._dcasa_por_celular(celular)
+        if not existente:
+            # El callejón más común (auditoría 2026-12-03): el cliente que ya está en D'CASA —compró en la tienda, le
+            # escribió a Juan— tiene su celular en el teléfono de su ficha, pero no como «celular del programa». Antes,
+            # el registro le decía «ya está registrado, entra con tu cuenta» y el login «no coinciden». Si hay UNA sola
+            # ficha con ese teléfono, es la suya: la reclama (con el código de la factura si tiene historia).
+            del_telefono = Partner._dcasa_fichas_del_telefono(celular)
+            if len(del_telefono) == 1 and R.celular_de_mostrador(del_telefono.phone) == celular:
+                existente = del_telefono
+            elif del_telefono:
+                raise UserError(YA_ESTA)   # está en dos fichas, o es de un contacto de otra: se arregla en la tienda
         if existente:
-            return self._reclamar(existente, datos, apellido, correo, cumple, pin)
+            return self._reclamar(existente, datos, apellido, correo, cumple, pin, celular)
 
-        socio = Partner.create({
-            'name': f'{nombre} {apellido}'.strip(),
-            'dcasa_celular': celular,
-            'phone': datos.get('celular'),
-            'email': correo or False,
-            'dcasa_cumple': cumple or False,
-            'dcasa_terminos_version': R.VERSION_TERMINOS,
-            'dcasa_terminos_aceptados_en': ahora,
-        })
+        try:
+            with request.env.cr.savepoint():
+                socio = Partner.create({
+                    'name': f'{nombre} {apellido}'.strip(),
+                    'dcasa_celular': celular,
+                    'phone': datos.get('celular'),
+                    'email': correo or False,
+                    'dcasa_cumple': cumple or False,
+                    'dcasa_terminos_version': R.VERSION_TERMINOS,
+                    'dcasa_terminos_aceptados_en': ahora,
+                })
+        except ValidationError:
+            # Otra ficha ya tiene ese correo (o ese dato): no se dice cuál ni de quién.
+            raise UserError(NO_SE_PUDO_CREAR) from None
         socio._dcasa_asegurar_ficha(creado_por='qr')
         if padrino:
             socio._dcasa_asignar_padrino(padrino, ahora)
         socio._dcasa_guardar_pin(pin)
+        socio._dcasa_dejar_rastro('Se registró en la web (/socios) con su celular y eligió su PIN.')
         # Misión «registrarse» (puntos.json, misiones): después del padrino, porque quien llega invitado gana el bono de
         # invitado y no esta. Nunca hace fallar el registro.
         socio._dcasa_revisar_misiones('socio')
@@ -281,26 +314,18 @@ class SociosDcasa(http.Controller):
             raise UserError('Esa fecha de cumpleaños no existe.')
         return cumple
 
-    def _reclamar(self, ficha, datos, apellido, correo, cumple, pin):
-        """El celular ya tiene ficha: la persona compró antes y sus puntos le esperan."""
-        if not ficha.active:
-            raise UserError('Ese número tuvo una cuenta que está retirada. Pasa por la tienda y te la '
-                            'volvemos a activar.')
-        if ficha.dcasa_reclamada:
-            raise UserError('Ese número ya tiene cuenta. Entra con tu PIN; si lo olvidaste, toca «¿Olvidaste tu '
-                            'PIN?» en la página de entrar.')
-        # Con puntos esperando o con compras, reclamarla exige el código impreso en la factura: sin eso, quien
-        # supiera el celular de un vecino se quedaría con sus puntos o vería sus compras en «Mi cuenta».
-        codigo_ok = R.codigo_normal(datos.get('codigo')) == ficha.dcasa_socio_codigo
-        if ficha.dcasa_saldo > 0 and not codigo_ok:
-            raise UserError('Ya tienes compras registradas con ese número, así que tus puntos te esperan. '
-                            'Para reclamarlos escribe el código de socio que aparece en tu factura, o pasa '
-                            'por la tienda y te ayudamos.')
-        if not codigo_ok and ficha._dcasa_tiene_compras():
-            raise UserError('Ya tienes compras registradas con ese número. Para entrar, escribe el código de socio '
-                            'que aparece en tu factura, o escríbenos por WhatsApp y te ayudamos.')
-        if ficha.dcasa_socio_estado == 'suspendido':
-            raise UserError('Tu cuenta está suspendida. Escríbenos por WhatsApp y lo revisamos.')
+    def _reclamar(self, ficha, datos, apellido, correo, cumple, pin, celular):
+        """El celular ya tiene ficha: la persona compró antes (o le escribió a Juan) y sus puntos le esperan.
+
+        Para ponerle PIN a una ficha que tiene algo que cuidar hace falta el código de socio impreso en su factura
+        (``_dcasa_reclamar_exige_codigo``: puntos, compras, cualquier asiento de socios o de vendedores, o ser
+        vendedor del programa). Si no se puede reclamar aquí, la respuesta es SIEMPRE la misma (``YA_ESTA``)."""
+        codigo = R.codigo_normal(datos.get('codigo'))
+        codigo_ok = bool(ficha.dcasa_socio_codigo and codigo) and consteq(codigo, ficha.dcasa_socio_codigo)
+        exige_codigo = ficha._dcasa_reclamar_exige_codigo()
+        if (not ficha.active or ficha.dcasa_reclamada or ficha.dcasa_socio_estado != 'activo'
+                or (ficha.dcasa_celular and ficha.dcasa_celular != celular) or (exige_codigo and not codigo_ok)):
+            raise UserError(YA_ESTA)
         valores = {
             'dcasa_terminos_version': R.VERSION_TERMINOS,
             'dcasa_terminos_aceptados_en': fields.Datetime.now(),
@@ -312,9 +337,20 @@ class SociosDcasa(http.Controller):
             valores['dcasa_cumple'] = cumple
         if apellido and len((ficha.name or '').split()) < 2:
             valores['name'] = f'{ficha.name} {apellido}'.strip()
-        ficha.write(valores)
+        if not ficha.dcasa_celular:
+            valores['dcasa_celular'] = celular   # desde hoy entra con este celular: es la llave de su ficha
+        try:
+            with request.env.cr.savepoint():
+                ficha.write(valores)
+        except ValidationError:
+            raise UserError(NO_SE_PUDO_CREAR) from None
         ficha._dcasa_asegurar_ficha(creado_por='qr')
         ficha._dcasa_guardar_pin(pin)
+        # Quién reclamó la cuenta, cuándo y por dónde queda en la ficha (auditoría 2026-12-03).
+        ficha._dcasa_dejar_rastro(
+            'Entró por primera vez a su cuenta desde la web (registro en /socios) y eligió su PIN. '
+            + ('Dio el código de socio de su factura.' if exige_codigo else
+               'La ficha no tenía compras ni puntos: no hizo falta el código de la factura.'))
         ficha._dcasa_revisar_misiones('socio')   # «registrarse» y lo que ya hubiera hecho (nunca falla)
         return ficha
 
@@ -361,6 +397,8 @@ class SociosDcasa(http.Controller):
         except R.FaltaConfigurar:
             valores['error'] = 'El programa aún no está listo. Escríbenos por WhatsApp.'
             return self._render('dcasa_socios.socios_activar', valores)
+        ficha._dcasa_dejar_rastro('Activó sus puntos desde su cuenta de la tienda en línea (con su correo y su '
+                                  'contraseña) y eligió su PIN.')
         ficha._dcasa_revisar_misiones('socio')   # «registrarse» y lo que ya hubiera hecho (nunca falla)
         self._avisar('¡Listo! Ya eres socio de D’CASA. Tus compras en la tienda suman puntos aquí.', 'success')
         return request.redirect('/socios/cuenta')
@@ -416,6 +454,8 @@ class SociosDcasa(http.Controller):
         socio = self._socio()
         if not socio:
             return request.redirect('/socios')
+        if self._falta_elegir_pin(socio):
+            return self._a_elegir_pin()
         premio = request.env['dcasa.premio'].sudo().browse(int(premio_id or 0)).exists()
         try:
             if premio.libre:
@@ -435,6 +475,8 @@ class SociosDcasa(http.Controller):
         socio = self._socio()
         if not socio:
             return request.redirect('/socios')
+        if self._falta_elegir_pin(socio):
+            return self._a_elegir_pin()
         canje = request.env['dcasa.canje'].sudo().search([
             ('codigo', '=', R.codigo_normal(codigo)), ('partner_id', '=', socio.id), ('estado', '=', 'solicitado'),
         ], limit=1)
@@ -453,8 +495,15 @@ class SociosDcasa(http.Controller):
         if request.httprequest.method != 'POST':
             return self._render('dcasa_socios.socios_pin', {'socio': socio})
         error = None
-        if not socio.dcasa_pin_temporal and not socio._dcasa_pin_correcto(datos.get('actual')):
-            error = 'Tu PIN actual no es ese.'
+        if not socio.dcasa_pin_temporal:
+            # El PIN actual equivocado cuenta como en el login (antes no contaba: con una sesión abierta se podía
+            # probar sin fin). Con el candado puesto, no se prueba.
+            if socio._dcasa_bloqueada():
+                espera = R.cuanto_queda(socio.dcasa_bloqueado_hasta, fields.Datetime.now())
+                error = f'Por seguridad, espera {espera} antes de volver a intentar.'
+            elif not socio._dcasa_pin_correcto(datos.get('actual')):
+                socio._dcasa_registrar_fallo()
+                error = 'Tu PIN actual no es ese.'
         nuevo = (datos.get('nuevo') or '').strip()
         problema = R.problema_del_pin(nuevo, socio.dcasa_celular or '')
         if not error and problema:
@@ -529,7 +578,7 @@ class SociosDcasa(http.Controller):
                 'Ese celular y ese código no coinciden, o el código ya venció. Revisa los números o pide otro en la '
                 'tienda.'))
             return self._pagina_pin('codigo', valores)
-        request.session[SESSION_PIN_NUEVO] = ficha._dcasa_acceso_pase(con_celular=True)
+        request.session[SESSION_PIN_NUEVO] = ficha._dcasa_acceso_pase()
         return request.redirect(PIN_NUEVO)
 
     @http.route('/socios/pin/abrir', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
@@ -556,14 +605,11 @@ class SociosDcasa(http.Controller):
             request.session.pop(SESSION_PIN_NUEVO, None)
             # Sin pase: la página busca el enlace después del «#» y lo manda a /socios/pin/abrir.
             return self._pagina_pin('no_sirve' if enviado else 'abrir')
-        ya_dio_celular = bool(pase.get('celular'))
-        valores = {'pide_celular': not ya_dio_celular, 'pide_terminos': ficha._dcasa_acceso_pide_terminos()}
+        valores = {'pide_terminos': ficha._dcasa_acceso_pide_terminos()}
         if not enviado:
             return self._pagina_pin('nuevo', valores)
         try:
-            ficha._dcasa_acceso_elegir_pin(
-                datos.get('pin'), datos.get('pin2'), acepta=bool(datos.get('acepta')),
-                celular=None if ya_dio_celular else (datos.get('celular') or ''))
+            ficha._dcasa_acceso_elegir_pin(datos.get('pin'), datos.get('pin2'), acepta=bool(datos.get('acepta')))
         except UserError as error:
             if not ficha._dcasa_acceso_pendiente():   # se anuló por intentos, o venció mientras escribía
                 request.session.pop(SESSION_PIN_NUEVO, None)

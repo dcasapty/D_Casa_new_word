@@ -8,7 +8,7 @@
                     <span class="o_camila_avatar" aria-hidden="true">C</span>
                     <div>
                         <h1>Camila</h1>
-                        <p>Arma campañas de correo con lo que hay en la tienda. Nada sale sin que tú lo apruebes.</p>
+                        <p>Arma campañas de correo con lo que hay en la tienda, correos libres y el recordatorio de puntos. Nada sale sin que tú lo apruebes.</p>
                     </div>
                 </div>
                 <button t-if="state.d" type="button" class="btn btn-primary o_camila_nueva"
@@ -82,7 +82,9 @@
                                 t-att-aria-current="campana and campana.id === abierta.id ? 'true' : 'false'"
                                 t-on-click="() => this.elegirCampana(abierta.id)">
                             <span class="o_camila_pestana_nombre" t-esc="abierta.nombre"/>
-                            <span class="o_camila_pestana_detalle"><t t-esc="abierta.estado_nombre"/> · <t t-esc="abierta.productos"/> productos</span>
+                            <span class="o_camila_pestana_detalle"><t t-esc="abierta.estado_nombre"/> ·
+                                <t t-if="abierta.tipo === 'productos'"><t t-esc="abierta.productos"/> productos</t>
+                                <t t-else="" t-esc="abierta.tipo_nombre"/></span>
                         </button>
                     </nav>
 
@@ -90,7 +92,8 @@
                         <h2>No hay ninguna campaña abierta</h2>
                         <p>Arma una desde una idea, con lo nuevo, lo más vendido, lo quieto o lo que más hay en tienda.
                             Camila escoge productos en tienda, con foto y publicados en la web, con el precio de hoy, y
-                            escribe el texto con la voz de D'CASA. Tú la revisas, eliges a quién va y la apruebas.</p>
+                            escribe el texto con la voz de D'CASA. Tú la revisas, eliges a quién va y la apruebas. También
+                            puedes hacer un correo libre (una imagen y tu texto) o recordarles sus puntos a los socios.</p>
                         <button type="button" class="btn btn-primary o_camila_armar" t-on-click="nuevaCampana"
                                 t-att-disabled="state.ocupado">
                             <i class="fa fa-magic me-1" aria-hidden="true"/>Nueva campaña
@@ -101,7 +104,10 @@
                         <div class="o_camila_estado">
                             <span class="badge o_camila_badge" t-esc="campana.estado_nombre"/>
                             <span class="o_camila_nombre" t-esc="campana.nombre"/>
-                            <span class="o_camila_detalle">
+                            <span t-if="esLibre" class="o_camila_detalle">
+                                · <t t-esc="campana.tipo_nombre"/> · Texto: <t t-esc="campana.fuente"/>
+                            </span>
+                            <span t-else="" class="o_camila_detalle">
                                 · <t t-esc="campana.tema_nombre"/> · Precios del <t t-esc="campana.precios_del"/>
                                 · Texto: <t t-esc="campana.fuente"/>
                                 <t t-if="campana.automatica"> · La armó Camila sola</t>
@@ -112,6 +118,8 @@
                             <strong>La última vez no salió:</strong> <t t-esc="campana.error"/>
                         </div>
 
+                        <t t-if="esLibre" t-call="dcasa_camila.CorreoLibre"/>
+                        <t t-else="">
                         <!-- La idea y el redactor con IA -->
                         <div class="o_camila_bloque o_camila_idea">
                             <label class="o_camila_etiqueta" for="o_camila_idea">Idea de la campaña</label>
@@ -246,6 +254,7 @@
                                 </label>
                             </div>
                         </div>
+                        </t>
 
                         <!-- A quién va -->
                         <div class="o_camila_bloque o_camila_publico">
@@ -262,6 +271,10 @@
                             <p class="o_camila_publico_total">
                                 Le llegaría a <strong class="o_camila_publico_n" t-esc="publico.total"/><t
                                     t-esc="publico.total === 1 ? ' cliente.' : ' clientes.'"/>
+                            </p>
+                            <p t-if="publico.puntos" class="o_camila_publico_puntos">
+                                Entre quienes lo reciben, los puntos van de <strong t-esc="publico.puntos.minimo"/> a
+                                <strong t-esc="publico.puntos.maximo"/> (del libro de Socios, ahora).
                             </p>
                             <ul t-if="publico.fuera.length" class="o_camila_fuera">
                                 <li t-foreach="publico.fuera" t-as="fuera" t-key="fuera.motivo">
@@ -280,7 +293,7 @@
                                     t-att-disabled="state.ocupado" t-on-click="previsualizar">
                                 <i class="fa fa-eye me-1" aria-hidden="true"/>Previsualizar
                             </button>
-                            <button t-if="editable" type="button" class="btn btn-secondary o_camila_rearmar"
+                            <button t-if="editable and !esLibre" type="button" class="btn btn-secondary o_camila_rearmar"
                                     t-att-disabled="state.ocupado" t-on-click="confirmarArmar">
                                 <i class="fa fa-refresh me-1" aria-hidden="true"/>
                                 <t t-if="state.ocupado == 'armar'">Armando…</t>
@@ -309,7 +322,7 @@
                             Última prueba a <t t-esc="campana.prueba.a"/> (<t t-esc="campana.prueba.fecha"/>).
                         </p>
                         <p class="o_camila_ayuda">
-                            El mensaje de WhatsApp y los enlaces a la tienda llevan <strong t-esc="campana.marca"/>: así Juan
+                            El mensaje de WhatsApp y los enlaces a la web llevan <strong t-esc="campana.marca"/>: así Juan
                             sabe que el cliente vino del correo, y se cuentan los chats, las ventas y las ventas en la web de esta
                             campaña.
                         </p>
@@ -409,6 +422,152 @@
         </div>
     </t>
 
+    <!-- El correo libre y «tus puntos» (2026-12-03): el asunto, UNA imagen, el título, el texto que escribe la persona y
+         el botón. Sin productos y sin IA. El texto es sencillo: el servidor lo revisa y lo vuelve HTML seguro. -->
+    <t t-name="dcasa_camila.CorreoLibre">
+        <t t-set="d" t-value="state.d"/>
+        <div class="o_camila_bloque o_camila_libre_asunto">
+            <label class="o_camila_etiqueta" for="o_camila_asunto">Asunto</label>
+            <input id="o_camila_asunto" class="form-control o_camila_asunto" type="text"
+                   t-att-maxlength="d.limites.asunto" t-att-disabled="!editable"
+                   t-model="state.borrador.asunto" t-on-input="marcarSucio"/>
+            <label class="o_camila_etiqueta" for="o_camila_preencabezado">Lo que se lee junto al asunto
+                <small>(opcional: la línea gris que muestra el correo antes de abrirlo)</small></label>
+            <input id="o_camila_preencabezado" class="form-control o_camila_preencabezado" type="text"
+                   t-att-maxlength="d.limites.preencabezado" t-att-disabled="!editable"
+                   t-model="state.borrador.libre.preencabezado" t-on-input="marcarSucio"/>
+        </div>
+
+        <div class="o_camila_bloque o_camila_libre_imagen">
+            <h3 class="o_camila_subtitulo">Imagen <small>(una sola y opcional; JPG o PNG)</small></h3>
+            <div class="o_camila_imagen_fila">
+                <img t-if="libre.imagen" t-att-src="libre.imagen.ruta" t-att-alt="libre.imagen.alt"
+                     class="o_camila_imagen_mini"/>
+                <div t-else="" class="o_camila_imagen_vacia">
+                    <i class="fa fa-picture-o" aria-hidden="true"/><span>Sin imagen</span>
+                </div>
+                <div t-if="editable" class="o_camila_imagen_botones">
+                    <input type="file" accept="image/jpeg,image/png,image/webp" class="d-none o_camila_imagen_archivo"
+                           t-ref="archivoImagen" t-on-change="subirImagen" aria-label="Imagen del correo"/>
+                    <button type="button" class="btn btn-secondary o_camila_imagen_subir"
+                            t-att-disabled="state.ocupado" t-on-click="elegirImagen">
+                        <i class="fa fa-upload me-1" aria-hidden="true"/>
+                        <t t-if="state.ocupado == 'imagen'">Subiendo…</t>
+                        <t t-elif="libre.imagen">Cambiar la imagen</t>
+                        <t t-else="">Subir una imagen</t>
+                    </button>
+                    <button t-if="libre.imagen" type="button" class="btn btn-link text-danger o_camila_imagen_quitar"
+                            t-att-disabled="state.ocupado" t-on-click="quitarImagen">Quitar</button>
+                    <p class="o_camila_imagen_ayuda">Se ve a todo el ancho del correo. Mejor apaisada y de 1,200 px
+                        de ancho o más.</p>
+                </div>
+            </div>
+            <t t-if="libre.imagen">
+                <label class="o_camila_etiqueta" for="o_camila_imagen_alt">¿Qué se ve en la imagen?
+                    <small>(lo lee quien no puede verla; sin esto el correo no sale)</small></label>
+                <input id="o_camila_imagen_alt" class="form-control o_camila_imagen_alt" type="text"
+                       placeholder="Por ejemplo: una sala con un sofá azul"
+                       t-att-maxlength="d.limites.alt" t-att-disabled="!editable"
+                       t-model="state.borrador.libre.imagen_alt" t-on-input="marcarSucio"/>
+            </t>
+        </div>
+
+        <div class="o_camila_bloque o_camila_libre_texto">
+            <label class="o_camila_etiqueta" for="o_camila_titulo">Título
+                <small>(opcional: va en la banda azul, en letras grandes)</small></label>
+            <input id="o_camila_titulo" class="form-control o_camila_titulo_libre" type="text"
+                   t-att-maxlength="d.limites.titulo" t-att-disabled="!editable"
+                   t-model="state.borrador.libre.titulo" t-on-input="marcarSucio"/>
+            <label class="o_camila_etiqueta" for="o_camila_texto_libre">Texto</label>
+            <textarea id="o_camila_texto_libre" class="form-control o_camila_texto_libre" rows="9" t-ref="textoLibre"
+                      t-att-maxlength="d.limites.texto" t-att-disabled="!editable"
+                      t-model="state.borrador.libre.texto" t-on-input="marcarSucio"/>
+            <p class="o_camila_ayuda o_camila_ayuda_texto">Escribe como en un mensaje: una línea en blanco separa los
+                párrafos. Para resaltar, <strong>**así**</strong>. Los enlaces solo pueden ir a la página de D'CASA.</p>
+            <div t-if="editable and libre.campos.length" class="o_camila_campos">
+                <span class="o_camila_campos_titulo">Datos de cada persona (toca uno para ponerlo en el texto):</span>
+                <div class="o_camila_chips">
+                    <button t-foreach="libre.campos" t-as="campo" t-key="campo.clave" type="button"
+                            class="o_camila_chip o_camila_campo" t-att-data-campo="campo.clave"
+                            t-att-disabled="state.ocupado" t-on-click="() => this.ponerCampo(campo.clave)">
+                        <span t-esc="campo.nombre"/>
+                        <span class="o_camila_chip_n" t-esc="'{' + campo.clave + '}'"/>
+                    </button>
+                </div>
+            </div>
+            <p t-if="libre.campos_usados.length" class="o_camila_nota_datos">
+                A cada quien le llega con sus datos de ese momento (los puntos salen del libro de Socios al enviar).
+                A quien le falte un dato no le llega: abajo dice cuántos quedan fuera.
+            </p>
+            <t t-if="usaNombre">
+                <label class="o_camila_etiqueta" for="o_camila_si_falta">Si no sabemos su nombre, decirle:
+                    <small>(vacío: a esa persona no le llega)</small></label>
+                <input id="o_camila_si_falta" class="form-control o_camila_si_falta" type="text"
+                       t-att-maxlength="d.limites.si_falta" t-att-disabled="!editable"
+                       t-model="state.borrador.libre.nombre_si_falta" t-on-input="marcarSucio"/>
+            </t>
+            <p t-if="libre.cifras.length" class="o_camila_cifras_texto" role="status">
+                Cifras que lleva el correo: <strong t-esc="libre.cifras.join(', ')"/>. Revisa que sean las de verdad
+                antes de enviarlo.
+            </p>
+        </div>
+
+        <div class="o_camila_bloque o_camila_libre_boton">
+            <h3 class="o_camila_subtitulo">Botón del correo <small>(uno solo; puede ir sin botón)</small></h3>
+            <div class="o_camila_interruptores" role="radiogroup" aria-label="Botón del correo">
+                <label class="o_camila_interruptor">
+                    <input type="radio" name="o_camila_boton_libre" class="form-check-input o_camila_boton_tipo_whatsapp"
+                           t-att-checked="state.borrador.libre.boton.tipo === 'whatsapp'"
+                           t-att-disabled="!editable or state.ocupado"
+                           t-on-change="() => this.cambiarBotonLibre('whatsapp')"/>
+                    <span>«Escríbenos por WhatsApp»</span>
+                </label>
+                <label class="o_camila_interruptor">
+                    <input type="radio" name="o_camila_boton_libre" class="form-check-input o_camila_boton_tipo_enlace"
+                           t-att-checked="state.borrador.libre.boton.tipo === 'enlace'"
+                           t-att-disabled="!editable or state.ocupado"
+                           t-on-change="() => this.cambiarBotonLibre('enlace')"/>
+                    <span>Un enlace a la página de D'CASA</span>
+                </label>
+                <label class="o_camila_interruptor">
+                    <input type="radio" name="o_camila_boton_libre" class="form-check-input o_camila_boton_tipo_ninguno"
+                           t-att-checked="state.borrador.libre.boton.tipo === 'ninguno'"
+                           t-att-disabled="!editable or state.ocupado"
+                           t-on-change="() => this.cambiarBotonLibre('ninguno')"/>
+                    <span>Sin botón</span>
+                </label>
+            </div>
+            <div t-if="state.borrador.libre.boton.tipo === 'enlace'" class="o_camila_boton_enlace">
+                <div>
+                    <label class="o_camila_etiqueta" for="o_camila_boton_texto">Lo que dice el botón</label>
+                    <input id="o_camila_boton_texto" class="form-control o_camila_boton_texto" type="text"
+                           placeholder="Ver mis puntos" t-att-maxlength="d.limites.boton" t-att-disabled="!editable"
+                           t-model="state.borrador.libre.boton.texto" t-on-input="marcarSucio"/>
+                </div>
+                <div>
+                    <label class="o_camila_etiqueta" for="o_camila_boton_url">A dónde lleva
+                        <small>(solo la página de D'CASA)</small></label>
+                    <input id="o_camila_boton_url" class="form-control o_camila_boton_url" type="text"
+                           placeholder="/mi-cuenta/puntos" maxlength="300" t-att-disabled="!editable"
+                           t-model="state.borrador.libre.boton.url" t-on-input="marcarSucio"/>
+                </div>
+            </div>
+            <div class="o_camila_interruptores o_camila_libre_redes">
+                <label class="o_camila_interruptor">
+                    <input type="checkbox" class="form-check-input o_camila_redes"
+                           t-att-checked="campana.botones.redes"
+                           t-att-disabled="!editable or state.ocupado or !campana.redes_del_sitio.length"
+                           t-on-change="cambiarRedesLibre"/>
+                    <span>
+                        Redes sociales al pie
+                        <small t-if="campana.redes_del_sitio.length" class="text-muted">(<t t-esc="campana.redes_del_sitio.join(', ')"/>)</small>
+                        <small t-else="" class="text-muted">(el sitio web no tiene redes con enlace: se ponen en Sitio web › Ajustes)</small>
+                    </span>
+                </label>
+            </div>
+        </div>
+    </t>
+
     <!-- «Previsualizar»: el correo grande, con el asunto y Celular / Computadora. -->
     <!-- «Camila está escribiendo…» o «la IA falló» con «Reintentar» (nunca en silencio). -->
     <t t-name="dcasa_camila.AvisoIA">
@@ -440,6 +599,10 @@
                             t-on-click="() => this.verComo('computadora')">Computadora</button>
                 </div>
             </div>
+            <p t-if="props.campana.libre and props.campana.libre.campos_usados.length" class="o_camila_previa_ejemplo">
+                <i class="fa fa-info-circle me-1" aria-hidden="true"/>El nombre y los puntos son de ejemplo: a cada quien
+                le llegan los suyos, del libro de Socios al momento de enviar.
+            </p>
             <div class="o_camila_marco" t-att-class="state.vista == 'celular' ? 'o_camila_marco_celular' : 'o_camila_marco_computadora'">
                 <iframe t-key="state.vista + props.campana.huella" class="o_camila_previa_correo"
                         title="Vista previa del correo" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
@@ -507,6 +670,36 @@
     <!-- «Nueva campaña»: de dónde salen los productos y, si es desde una idea, la idea. -->
     <t t-name="dcasa_camila.Nueva">
         <Dialog title="'Nueva campaña'" size="'lg'" contentClass="'o_camila_dialogo o_camila_dialogo_nueva'">
+            <div class="o_camila_tipos" role="radiogroup" aria-label="Qué tipo de correo">
+                <button type="button" role="radio" class="o_camila_tipo" data-tipo="productos"
+                        t-att-class="{ o_activa: state.tipo === 'productos' }"
+                        t-att-aria-checked="state.tipo === 'productos' ? 'true' : 'false'"
+                        t-on-click="() => this.elegirTipo('productos')">
+                    <strong>Con productos de la tienda</strong>
+                    <span>Camila escoge productos con su precio de hoy y escribe el texto.</span>
+                </button>
+                <button type="button" role="radio" class="o_camila_tipo" data-tipo="libre"
+                        t-att-class="{ o_activa: state.tipo === 'libre' }"
+                        t-att-aria-checked="state.tipo === 'libre' ? 'true' : 'false'"
+                        t-on-click="() => this.elegirTipo('libre')">
+                    <strong>Correo libre</strong>
+                    <span>Una imagen y el texto que tú escribes, con la marca de D'CASA.</span>
+                </button>
+                <button type="button" role="radio" class="o_camila_tipo" data-tipo="puntos"
+                        t-att-class="{ o_activa: state.tipo === 'puntos' }"
+                        t-att-aria-checked="state.tipo === 'puntos' ? 'true' : 'false'"
+                        t-on-click="() => this.elegirTipo('puntos')">
+                    <strong>Tus puntos</strong>
+                    <span>Le recuerda a cada socio cuántos puntos tiene.</span>
+                </button>
+            </div>
+            <p t-if="state.tipo === 'libre'" class="o_camila_nueva_ayuda o_camila_nueva_ayuda_libre">Queda un borrador en
+                blanco (nunca envía): escribes el asunto y el texto, subes una imagen si quieres y eliges a quién va.
+                Antes de enviar lo ves en «Previsualizar» y te mandas una prueba.</p>
+            <p t-if="state.tipo === 'puntos'" class="o_camila_nueva_ayuda o_camila_nueva_ayuda_puntos">Queda un borrador
+                (nunca envía) con un texto corto que puedes cambiar. A cada socio le llega con sus puntos, sacados del
+                libro de Socios al momento de enviar. Va a los socios con puntos que dijeron que sí a las novedades.</p>
+            <t t-if="state.tipo === 'productos'">
             <p class="o_camila_nueva_ayuda">Camila arma un borrador nuevo (nunca envía): escoge los productos que hay en tienda,
                 con foto y publicados, y escribe el texto. Después lo revisas y eliges a quién va.</p>
             <div class="o_camila_temas" role="radiogroup" aria-label="De dónde">
@@ -515,7 +708,8 @@
                         t-att-aria-checked="state.tema === tema.clave ? 'true' : 'false'" t-att-data-tema="tema.clave"
                         t-on-click="() => this.elegirTema(tema.clave)" t-esc="tema.nombre"/>
             </div>
-            <div t-if="state.tema === 'idea'" class="o_camila_nueva_idea">
+            </t>
+            <div t-if="state.tipo === 'productos' and state.tema === 'idea'" class="o_camila_nueva_idea">
                 <label class="o_camila_etiqueta" for="o_camila_nueva_idea">¿Qué quieres contar?</label>
                 <textarea id="o_camila_nueva_idea" class="form-control" rows="3" maxlength="400"
                           placeholder="Por ejemplo: todo para dormir mejor, camas y colchones para estrenar"
@@ -524,9 +718,10 @@
             </div>
             <t t-set-slot="footer">
                 <button type="button" class="btn btn-primary o_camila_nueva_crear"
-                        t-att-disabled="state.trabajando or (state.tema === 'idea' and !state.idea.trim())" t-on-click="crear">
+                        t-att-disabled="state.trabajando or faltaLaIdea" t-on-click="crear">
                     <t t-if="state.trabajando"><i class="fa fa-circle-o-notch fa-spin me-1" aria-hidden="true"/>Camila está armando…</t>
-                    <t t-else="">Armar la campaña</t>
+                    <t t-elif="state.tipo === 'productos'">Armar la campaña</t>
+                    <t t-else="">Crear el borrador</t>
                 </button>
                 <button type="button" class="btn btn-secondary" t-on-click="props.close">Cancelar</button>
             </t>

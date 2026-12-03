@@ -3,10 +3,12 @@
 Esta guía es para la dueña. Está escrita sin tecnicismos; lo que es solo para quien opera el sistema va
 al final, en el apéndice.
 
-> **Estado (2026-11-06):** el puente está construido y probado con un WhatsApp de mentira (un doble), pero **nunca
-> se conectó a un WhatsApp real ni se desplegó**. Desde el 2026-11-02 Juan atiende el WhatsApp de la tienda por la
-> **API oficial de Meta** ([JUAN_CANALES.md](JUAN_CANALES.md)). Esta guía queda para otra instalación o como plan de
-> emergencia; se mantiene aparte porque el código del puente y su flujo de despliegue la citan.
+> **Estado (2026-12-03):** el puente está construido y probado con un WhatsApp de mentira (un doble), pero **todavía
+> no se ha conectado a un WhatsApp real ni se ha desplegado**. El WhatsApp de la tienda lo atiende Juan por la **API
+> oficial de Meta** ([JUAN_CANALES.md](JUAN_CANALES.md)). El puente se va a usar para el **WhatsApp de seguimiento**: un
+> **segundo número** para seguir a los clientes pasadas las 24 horas ([SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)). El
+> 2026-12-03 se le hizo una auditoría y se reforzó la conexión (sección 12). Lo que solo se ve con un WhatsApp de verdad
+> sigue sin verse: por eso el primer día se hace con calma y con la lista de la sección 3.
 
 ---
 
@@ -22,7 +24,9 @@ un número **como si fuera WhatsApp Web** (por código QR).
    apelación. Tú lo decidiste sabiéndolo. Esta guía te dice cómo bajar ese riesgo (sección 6) y qué hacer si
    pasa (sección 7), pero **nadie puede garantizar que no te bloqueen**.
 2. **Tu teléfono sigue funcionando igual.** Sigues leyendo y contestando desde el teléfono. Lo que tú
-   escribes desde ahí el asistente lo nota y **se calla** en esa conversación (la toma una persona).
+   escribes desde ahí el asistente lo nota y **se calla** en esa conversación (la toma una persona). Por eso
+   conviene **apagar la respuesta automática** de WhatsApp Business en ese teléfono («Gracias por
+   comunicarte…»): el asistente la toma por una persona y se calla (decisión 8 de la sección 11).
 3. **Nunca pegues una contraseña o clave en un chat ni en GitHub.** Van solo en el panel de Cloudflare.
 
 ---
@@ -60,43 +64,87 @@ falta. Cuando los pones, empieza solo (en un minuto).
 
 Hazlo **solo cuando hayas decidido el número** y con el asistente ya probado.
 
-1. En el teléfono del negocio: **WhatsApp → Ajustes → Dispositivos vinculados → Vincular un dispositivo**.
-2. Pide el código QR (en Odoo, cuando esa pantalla esté lista; mientras tanto lo pide quien opera, apéndice A).
-3. Apunta la cámara del teléfono al código. **El código vence a los 45 segundos**: si el teléfono dice
-   «Revisa tu conexión y vuelve a intentarlo», casi seguro el código ya estaba vencido; pide uno nuevo
-   y escanea enseguida.
-4. En unos segundos el estado pasa a **conectado**. Entonces en la lista de dispositivos del teléfono verás
-   uno llamado **DCASA Panama**.
+### Lista para el primer día
+
+**Antes de empezar**
+
+- [ ] Hazlo **fuera del horario de atención** (de noche o un domingo), sin apuro. Si algo sale mal, nadie se
+      queda esperando.
+- [ ] El número nuevo ya lleva **unos días de uso normal desde el teléfono**: conversaciones de verdad con
+      gente que lo tiene guardado. Un chip recién comprado que el mismo día empieza a escribirle a desconocidos
+      es lo que WhatsApp bloquea más rápido.
+- [ ] En ese teléfono: WhatsApp → Ajustes → Cuenta → **Verificación en dos pasos** activada (un PIN que solo
+      tú sabes) y un correo de recuperación.
+- [ ] En ese teléfono: **apagados** el mensaje de bienvenida y el de ausencia de WhatsApp Business.
+- [ ] El teléfono con batería, con internet estable y en tus manos.
+- [ ] Los dos secretos puestos (sección 2) y el aviso por Telegram configurado.
+- [ ] «WhatsApp de seguimiento» **apagado** en los Ajustes de Juan (viene apagado). Se enciende al final.
+
+**Vincular**
+
+1. En el teléfono: **WhatsApp → Ajustes → Dispositivos vinculados → Vincular un dispositivo**.
+2. Pide el código QR (en Odoo › Conexiones; mientras esa pantalla no muestre la cuenta atrás, quien opera lo
+   pide como dice el apéndice A).
+3. Apunta la cámara al código **enseguida**. Cada código dura poco: **60 segundos el primero y 20 segundos
+   los siguientes**; el sistema va sacando uno nuevo solo mientras tengas la pantalla abierta. Si el teléfono
+   dice «Revisa tu conexión y vuelve a intentarlo», el código ya había vencido: espera el siguiente y
+   escanéalo apenas aparezca.
+4. Después de escanear, **espera hasta un minuto sin tocar nada** (no pidas otro código ni reinicies). El
+   estado pasa a **conectado** y en la lista de dispositivos del teléfono aparece uno llamado **DCASA Panama**.
 5. **La prueba que de verdad cuenta:** desde **otro** teléfono, escríbele al número. El asistente tiene que
    contestar. Pídele también una foto del catálogo: tiene que llegar la imagen. (Si solo miras que diga
    «conectado», puede pasar que el aparato haya quedado a medio instalar. Quien opera comprueba además que
    `instalacionCompleta` sea `true`, apéndice A.)
 
+**Los primeros días**
+
+- [ ] **Día 1:** no enciendas todavía el «WhatsApp de seguimiento». Deja que el número solo **reciba y
+      conteste** a quien le escriba (pruebas tuyas y del equipo).
+- [ ] **Días 2 a 7:** enciéndelo con **pocos contactos nuevos por día** (el tope se cambia en los Ajustes de
+      Juan; empieza por 3 a 5 y súbelo de a poco hasta el 10 de fábrica). Empieza por clientes que te conocen
+      y que con seguridad van a contestar: que **respondan** es lo que más protege al número.
+- [ ] Mira cada día el estado (sección 4) y, en el teléfono, **Dispositivos vinculados**: solo debe estar
+      «DCASA Panama».
+- [ ] Si alguien contesta molesto, o WhatsApp muestra cualquier aviso, **para** (sección 7) antes de seguir.
+
 Una vez vinculado **no vuelve a pedir el código**, aunque se reinicie todo: la sesión queda guardada,
-cifrada, dentro del propio sistema.
+cifrada, dentro del propio sistema. Si nadie tiene abierta la pantalla del código, el puente **no** sigue
+generando códigos: queda quieto hasta que alguien lo pida.
 
 ## 4. Cómo saber cómo está
 
-El estado tiene cinco posibilidades:
+El estado tiene seis posibilidades:
 
 | Estado | Qué significa | Qué haces |
 |---|---|---|
 | **conectado** | Todo bien. | Nada. |
 | **necesita QR** | Nunca se vinculó, o se desvinculó desde el teléfono. | Escanear un código nuevo (sección 3). |
 | **desconectado desde hace N min** | Estaba vinculado y se cayó la conexión. Se reintenta solo. | Esperar unos minutos; si pasa de 10, te llega el aviso de Telegram. |
+| **bloqueado** | WhatsApp **restringió o cerró** la sesión. El puente se queda quieto: **no reintenta solo**. Te llega un aviso de Telegram al momento. | Sección 7, fila «bloqueado». No reinicies ni vuelvas a vincular varias veces. |
 | **apagado** | El interruptor `PUENTE_ACTIVO` no está en «on». | Solo si lo apagaste tú a propósito. |
 | **sin configurar** | Faltan secretos (se listan por nombre). | Sección 2. |
 
 ## 5. Lo que el puente hace por ti
 
-- **Responde con ritmo humano:** muestra «escribiendo…», marca el mensaje como leído, deja **al menos 1
-  segundo entre burbujas** y un poco más al azar. No contesta nunca a grupos ni a estados.
-- **Ignora lo viejo:** el historial que WhatsApp entrega al reconectar no se contesta.
+- **Responde con ritmo humano:** muestra «escribiendo…» mientras el asistente piensa y antes de cada
+  burbuja, marca el mensaje como leído, deja **al menos 1 segundo entre burbujas** y un poco más al azar, y
+  manda de una persona a la vez (nunca en ráfaga). No contesta nunca a grupos ni a estados.
+- **No pierde lo que escribieron mientras estaba desconectado:** si un cliente escribe justo cuando el
+  puente se está reconectando o reiniciando, el mensaje se entrega al volver. Si llegó con más de 2 horas de
+  atraso, el asistente no lo contesta solo: lo deja para una persona (regla de Juan). Lo de más de un día no
+  se toca.
 - **Si Juan (el asistente) está caído un rato,** los mensajes de los clientes **no se pierden**: se guardan
   (cifrados, hasta 48 horas) y se entregan en cuanto vuelva.
 - **Cuando escribes tú desde el teléfono,** el asistente se entera y deja de contestar esa conversación.
-- **Copia de seguridad diaria** de la sesión (cifrada), 7 días.
-- **Te avisa por Telegram** si WhatsApp lleva 10 minutos desconectado, y cuando vuelve.
+- **Antes de escribirle primero a alguien, comprueba que ese número tenga WhatsApp.** Si no lo tiene, no
+  sale nada y el mensaje queda como fallido con ese motivo (escribirle a números que no existen es de lo que
+  más delata a un número).
+- **Se cuida solo de reconectar con desesperación:** cada reintento espera más que el anterior y nunca a la
+  misma hora exacta; si WhatsApp lo desvincula o lo bloquea, **para y espera a una persona**.
+- **Copia de seguridad diaria** de la sesión (cifrada), 7 días. También guarda una copia antes de borrar la
+  sesión al desvincular.
+- **Te avisa por Telegram** si WhatsApp lleva 10 minutos desconectado, **al momento si WhatsApp lo bloquea**,
+  y cuando vuelve.
 
 ## 6. Cómo bajar el riesgo de bloqueo
 
@@ -106,6 +154,12 @@ Lo que más delata a un bot no es lo que dice, sino **cómo** escribe. Ya está 
   hora a una misma persona, y **15 personas nuevas por día** (gente que nunca te escribió).
 - **El asistente solo contesta** a quien escribe. Los seguimientos son los dos que tú decidiste (a las 5 horas
   y a los 5 días), nunca campañas masivas.
+- **Escribir primero** (el WhatsApp de seguimiento) tiene sus propios frenos en Odoo
+  ([SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)): pocos por día, minutos entre uno y otro, un solo intento, en
+  horario, y siempre diciendo quién escribe y cómo dejar de recibir. El puente además comprueba que el número
+  exista y nunca le muestra «escribiendo…» a quien no ha escrito.
+- **Reconexiones con freno:** esperas que crecen (3 s, 6 s, 12 s… hasta 5 minutos), con azar, y un reinicio
+  del contenedor que también espera cada vez más (2,5 → 5 → 10 → 20 → 40 minutos, tope 1 hora).
 
 Lo que **te toca a ti**:
 
@@ -115,20 +169,33 @@ Lo que **te toca a ti**:
 - **No envíes mensajes masivos** ni listas de difusión desde ese número, ni por el teléfono.
 - Activa la **verificación en dos pasos** de WhatsApp en ese número.
 - Mantén el teléfono con batería e internet y **ábrelo al menos una vez cada pocos días**.
-- No vincules y desvincules muchas veces seguidas.
+- No vincules y desvincules muchas veces seguidas. Si un intento no sale, espera unos minutos antes del
+  siguiente.
+- **Nunca** vincules el mismo número en dos sitios a la vez (producción y pruebas, u otro programa de
+  WhatsApp Web automático): se quitan la conexión el uno al otro y eso se ve muy mal.
+- **Despliega fuera de horario.** Cada despliegue del puente lo reinicia; lo recibido se entrega antes de
+  apagar, pero es mejor que no haya nadie escribiendo.
 - Si alguien reporta o bloquea al número, o WhatsApp muestra un aviso de «actividad inusual», **para** (ver
   sección 7) antes de que se agrave.
 - Ten el **plan B** (sección 8) preparado de antemano, no el día del bloqueo.
 
-## 7. Si WhatsApp lo desconecta
+## 7. Qué hacer si se cae
+
+**Lo primero, siempre:** mira qué dice el estado (Odoo › Conexiones, o el aviso de Telegram) y busca esa
+palabra en la tabla. **No aprietes «Reiniciar» por si acaso**: casi todo se arregla solo, y reiniciar o
+volver a vincular muchas veces es justo lo que WhatsApp castiga.
 
 | Qué ves | Qué hacer |
 |---|---|
-| «Desconectado hace 2 o 3 min» | Nada: se reconecta solo (y si no, lo reinicia solo a los ~2 minutos y medio). |
-| Aviso de Telegram: «lleva 10 min sin conexión» | Mira el estado. Pide a quien opera que lo **reinicie** (apéndice A, no pide QR). Revisa que el teléfono del negocio tenga internet. |
-| **«Necesita QR»** o en el teléfono ya no aparece el dispositivo «DCASA Panama» | La vinculación se perdió (la quitaron desde el teléfono, o WhatsApp la cerró). Escanea un código nuevo (sección 3). Hasta entonces el asistente no contesta por WhatsApp. |
-| Se desvincula **seguido** | No sigas reintentando: puede ser una señal de WhatsApp. Para y mira la sección 8. |
-| WhatsApp **avisa o restringe** el número | **Para de inmediato:** borra el secreto `WA_TOKEN` en el panel de Cloudflare (el puente apaga el contenedor en un minuto; nada se borra y se puede reanudar). Sigue atendiendo desde el teléfono con normalidad y pasa al plan B. |
+| **«Desconectado hace 2 o 3 min»** | Nada: se reconecta solo. |
+| Aviso de Telegram: **«lleva 10 min sin conexión»** | 1) Mira que el teléfono del negocio tenga internet y que WhatsApp abra. 2) Espera 10 minutos más: el sistema reinicia solo el contenedor. 3) Si sigue igual, aprieta **«Reiniciar» una vez** (no pide QR) y espera 5 minutos. 4) Si sigue igual, avisa a quien opera: no sigas reiniciando. |
+| **«Necesita QR»** o en el teléfono ya no aparece «DCASA Panama» | La vinculación se perdió (la quitaron desde el teléfono, el teléfono estuvo muchos días sin abrir WhatsApp, o WhatsApp la cerró). Abre la pantalla del código y escanea uno nuevo (sección 3, pasos 1 a 5). Hasta entonces el asistente no contesta por ese número. |
+| **«Bloqueado»** (aviso de Telegram «ATENCIÓN…») | WhatsApp restringió o cerró la sesión. **No reinicies ni vuelvas a vincular.** 1) Abre WhatsApp en el teléfono de ese número: ¿abre?, ¿muestra un aviso o una cuenta atrás? 2) Si muestra un aviso con tiempo, **espera a que pase** y sigue atendiendo desde el teléfono. 3) Solo después, y una sola vez, «Reiniciar». 4) Si WhatsApp dice que la cuenta está cerrada, ese número ya no sirve para el puente: sección 8. |
+| Se desvincula **seguido** | No sigas reintentando: es una señal de WhatsApp. Para (fila de abajo) y mira la sección 8. |
+| WhatsApp **avisa o restringe** el número, o mucha gente se queja | **Para de inmediato:** apaga «WhatsApp de seguimiento» en los Ajustes de Juan y borra el secreto `WA_TOKEN` en el panel de Cloudflare (el puente apaga el contenedor en un minuto; nada se borra y se puede reanudar). Sigue atendiendo desde el teléfono con normalidad. |
+| El estado dice **conectado** pero el asistente no contesta | Escríbele desde otro teléfono. Si en 2 minutos no contesta: «Reiniciar» **una vez**. Si sigue, avisa a quien opera (puede ser Juan y no el puente). |
+| Un mensaje a un cliente quedó **fallido: «ese número no tiene WhatsApp»** | El celular de la ficha está mal o no usa WhatsApp. Corrige el número o llámalo. No lo reintentes. |
+| Quieres **cambiar de teléfono o de número** | «Desvincular» (borra la sesión y saca un código nuevo en la misma pantalla) y vincula el otro (sección 3). |
 | Se perdió o se dañó la sesión guardada | Se restaura desde la copia diaria (apéndice B). Si no se puede, escanear un QR nuevo. |
 
 El aviso de Telegram nunca lleva el código QR ni contraseñas; solo te dice qué pasa y dónde mirar.
@@ -188,9 +255,59 @@ se mirará a las 24 horas del primer despliegue.) La copia en R2 está apagada: 
 1. **El número** que se vincula (tú lo decides al final). Recomendación: no el de ventas +507 6026-1919 si
    puedes evitarlo (sección 8).
 2. ¿Quieres el **aviso por Telegram**? Necesita `TELEGRAM_BOT_TOKEN_JUAN` y `ALERTA_TELEGRAM_CHAT`.
+   Recomendación: sí; sin él un bloqueo o una caída de noche no se ve hasta la mañana.
 3. ¿Quieres una **segunda copia de la sesión en R2**, fuera del sistema (protege si se borra el Worker por
    error)? Está apagada. Encenderla es un cambio pequeño de configuración y un bucket nuevo.
 4. ¿Cuándo pasar al **plan B**? (sección 8).
+5. **Cuánto espera el asistente a que el cliente termine de escribir** antes de contestar (la «ráfaga»,
+   `BUFFER_SEGUNDOS` en `juan/wrangler.jsonc`): hoy **15 segundos**. Otra instalación del mismo sistema lo
+   bajó a 7. Más corto = contesta antes, pero puede contestar cuando el cliente todavía está escribiendo.
+   Recomendación: dejar 15 el primer mes en el número nuevo (se ve más humano) y revisarlo con datos.
+6. **Cuánto dura como máximo el «escribiendo…» de cada burbuja**: hoy **5 segundos**. La otra instalación lo
+   bajó a 3. Más corto = respuestas más ágiles y un poco más de aspecto de máquina. Recomendación: dejar 5
+   mientras el número sea nuevo.
+7. **El tamaño del contenedor** (`lite`: el más pequeño y barato). Recomendación: seguir en `lite`; subir a
+   `basic` solo si el estado muestra mensajes en fila sin atender o el contenedor se apaga por memoria.
+8. **Apagar la respuesta automática de WhatsApp Business** en el teléfono de ese número. Recomendación: sí,
+   apagarla (si no, cada «Gracias por comunicarte…» calla al asistente en esa conversación).
+9. **Mensajes atrasados:** hoy el asistente contesta lo que llegó con hasta **2 horas** de atraso (regla de
+   Juan) y deja lo demás para una persona. La otra instalación eligió 15 minutos. Recomendación: dejar 2
+   horas en un número de seguimiento (mejor contestar tarde que no contestar) y revisarlo si un día el puente
+   pasa horas caído.
+10. **Aviso «no entran mensajes hace N minutos»** en horario de atención: **no está puesto**. La otra
+    instalación avisa a los 60 minutos. Recomendación: no ponerlo todavía; en un número de seguimiento, que
+    recibe pocos mensajes, avisaría todos los días sin motivo. Decidirlo con un mes de uso.
+
+## 12. Qué cambió el 2026-12-03 (auditoría del puente)
+
+Se revisó el puente entero y se compararon sus fallas con las que ya había pagado otra instalación del mismo
+código. Todo lo de abajo quedó arreglado y con su prueba; **nada de esto se ha visto todavía con un WhatsApp
+de verdad**.
+
+| Qué pasaba | Cómo queda |
+|---|---|
+| Los mensajes que un cliente mandaba **mientras el puente se reconectaba o reiniciaba se perdían** (se tomaban por «historial»). | Se entregan al volver. Lo de más de 2 horas lo ve una persona; lo de más de un día no se toca. |
+| Al apagarse para un despliegue, salía a los 500 ms: lo ya recibido y sin entregar se perdía. | Cierra la conexión con orden y espera hasta 20 segundos a entregar lo pendiente y guardar la sesión. |
+| Si el Worker tardaba más de 8 segundos en volver, el mensaje recibido se daba por perdido. | Reintenta durante un minuto y medio. |
+| **Vincular costaba varios intentos:** al escanear, WhatsApp pide reconectar y el puente releía la sesión antes de terminar de guardarla. | Espera a que la sesión esté guardada antes de reconectar; si no llegó, usa la que tiene en memoria. |
+| La vigilancia podía pedir «reconecta», o reiniciar el contenedor, **justo mientras alguien escaneaba**. | Mientras se vincula (o una conexión está abriendo) nadie reconecta ni reinicia. |
+| El código QR se mostraba hasta 45 segundos aunque ya hubiera vencido. | Cada código vale lo que WhatsApp lo deja vivo (60 s y 20 s), dice cuánto le queda y se olvida al cerrarse. |
+| Sin vincular, el puente generaba códigos día y noche aunque nadie los mirara. | Código a pedido: solo mientras alguien tiene la pantalla abierta. |
+| «Desvincular» dejaba restos de la sesión vieja y el código nuevo solo salía tras «Reiniciar». | Borra la sesión entera (queda una copia) y saca el código en la misma pantalla; funciona aunque el contenedor esté colgado. |
+| Una conexión que abría y se caía a los segundos reconectaba **cada 3 segundos para siempre**. | La espera solo vuelve a empezar si la conexión duró al menos un minuto; todas las esperas llevan azar. |
+| Con la sesión dañada, el contenedor se reiniciaba cada 2 minutos y medio sin fin (miles de intentos al día). | Cada reinicio espera el doble que el anterior, hasta 1 hora. |
+| Si WhatsApp restringía o cerraba la cuenta, el puente **seguía insistiendo** cada minuto. | Estado «bloqueado»: se queda quieto, avisa al momento y espera a una persona. |
+| Dos sesiones sobre el mismo número se quitaban la conexión cada minuto, sin fin. | Cada vez espera el doble (hasta 15 minutos); y un contenedor viejo que quedó vivo se apaga solo. |
+| Consultar la versión de WhatsApp podía colgar la conexión (sin límite de tiempo, en cada reconexión). | Una vez por arranque y con tope de 3 segundos. |
+| Un cambio de la sesión que no se pudo guardar se perdía en silencio. | Se guardan en orden, se reintentan y el estado dice si hay algo sin guardar. |
+| Un envío que se quedaba colgado bloqueaba la fila de todos los demás. | Tope por mensaje; devuelve lo que sí salió y renueva la conexión. |
+| Se podía escribir primero a un número **sin WhatsApp**: quedaba como «enviado» y gastaba el tope del día. | Se comprueba antes; si no tiene, no sale nada ni gasta tope. |
+| No había «escribiendo…» mientras el asistente pensaba. | Lo hay, solo para quien escribió hace poco. |
+| La foto de perfil podía frenar la respuesta hasta 8 segundos. | El puente la suelta a los 3 segundos. (Pedirla **después** de contestar es un cambio en Juan, pendiente.) |
+
+**Queda pendiente** (no es del puente o lo decides tú): que la pantalla de Conexiones muestre la cuenta atrás
+del código; que Odoo no reintente un «ese número no tiene WhatsApp»; que Juan pida la foto de perfil después
+de contestar; la regla «una respuesta automática del teléfono no calla al asistente»; y las decisiones 5 a 10.
 
 ---
 
@@ -205,21 +322,36 @@ siempre en la cabecera `Authorization: Bearer`; **nunca en la URL** (no se acept
 | Ruta | Para qué |
 |---|---|
 | `GET /health` | «ok». Sin token. |
-| `GET /api/estado` | `estado` (`conectado` · `necesita_qr` · `desconectado` · `iniciando` · `apagado` · `sin_configurar`), `conectado`, `desconectado_min`/`desconectado_desde`, la sesión (`vinculado`, `instalacionCompleta`, `siguiente`, `sinSubir`, `preKeys`…), contadores, cuota, copias, `pendientes`, `secretos_faltantes`. Sin `WA_TOKEN` configurado responde igual, sin token, pero solo con los **nombres** que faltan. |
-| `GET /api/qr` | El QR como imagen (`data:image/png;base64,…`) mientras sirve (<45 s); `null` si ya está conectado. Sin caché. Nunca se imprime en registros. |
+| `GET /api/estado` | `estado` (`conectado` · `necesita_qr` · `desconectado` · `bloqueado` · `iniciando` · `apagado` · `sin_configurar`), `conectado`, `desconectado_min`/`desconectado_desde`, la sesión (`vinculado`, `instalacionCompleta`, `siguiente`, `sinSubir`, `preKeys`…), contadores, cuota, copias, `pendientes`, `secretos_faltantes`. En `contenedor`: `ultimoCierre` y `ultimoError` (el código de cierre de WhatsApp y qué significa), `proximoIntentoEn`, `vinculando`, `qrEnReposo`, `bloqueo`, `credencialesSinGuardar`, `atrasadosEntregados`, `sinWhatsApp`, `entrantesEnCola`. En `latido`: `reiniciosSeguidos`. Sin `WA_TOKEN` configurado responde igual, sin token, pero solo con los **nombres** que faltan. |
+| `GET /api/qr` | El QR como imagen (`data:image/png;base64,…`) mientras sirve, con `venceEnMs` (cuánto le queda: 60 s el primero, 20 s los siguientes), `edadMs`, `preparando` (viene uno en camino) y `vinculando`; `qr: null` si ya está conectado. **Pedirlo es lo que hace que salgan códigos**: mientras se pida (cada 2 s) hay tandas; 5 minutos sin pedirlo y el puente queda en reposo; con el puente desvinculado, pedirlo abre una sesión nueva. Sin caché. Nunca se imprime en registros. |
+| `POST /api/presencia` | `{para}` → «escribiendo…» para ese chat mientras Juan piensa. El puente lo repite cada 10 s, hasta 90 s o hasta que empieza a salir la respuesta, y **solo** si esa persona escribió en los últimos 15 minutos (`mostrado: false` si no). No enciende el contenedor, no cuenta para los topes y nunca devuelve un error que valga reintentar. |
 | `POST /api/foto-perfil` | `{para}` (celular, jid de persona o `@lid`) → 200 `{ok, mime, base64}` con la foto pequeña de WhatsApp (`profilePictureUrl(jid,'preview')`, bajada solo de `pps.whatsapp.net` / `mmg.whatsapp.net`, hasta 300 KB); 404 si no tiene foto o no la deja ver (lo normal); 400 destino inválido (grupos y estados nunca); 409 sin conexión; 502 la descarga falló. No escribe nada ni cuenta para los topes de envío. |
-| `POST /api/enviar` | `{para, chunks:[…], medios?:[{tipo:"imagen\|documento", url, nombre?, mime?, pie?}]}`. Respuestas: 200 `{ok, id_mensaje, ids, enviados}`; 400 cuerpo inválido; 409 sin conexión; 422 medio rechazado; 429 tope (`Retry-After`); 502 falla (con `parcial` e `ids` de lo que sí salió); 503 apagado o cola llena. |
+| `POST /api/enviar` | `{para, chunks:[…], medios?:[{tipo:"imagen\|documento", url, nombre?, mime?, pie?}]}`. Respuestas: 200 `{ok, id_mensaje, ids, enviados}`; 400 cuerpo inválido; 409 sin conexión; 422 medio rechazado **o `motivo: "sin_whatsapp"`** (primer contacto a un número que no tiene WhatsApp: no salió nada y no se reintenta); 429 tope (`Retry-After`); 502 falla (con `parcial` e `ids` de lo que sí salió; también si un mensaje no salió en 45 s, o 120 s un archivo); 503 apagado, cola llena o `motivo: "sin_comprobar"` (no se pudo saber si el número existe: se reintenta). |
 | `POST /api/reiniciar` | Destruye y levanta el contenedor (**no pide QR**). Tras desplegar una imagen nueva, úsalo para que la tome. |
-| `POST /api/desvincular` | Cierra la sesión en WhatsApp y la borra: pedirá QR. |
+| `POST /api/desvincular` | Cierra la sesión en WhatsApp, borra la sesión **entera** (queda una copia restaurable) y abre una nueva: el QR sale enseguida por `/api/qr`. Si el contenedor no contesta en 20 s, lo hace el Durable Object (apaga, borra con copia y levanta limpio); en ese caso hay que quitar el dispositivo a mano en el teléfono. |
 | `GET/POST /api/copias` · `GET /api/copias/exportar?id=` | Listar · sacar una copia ahora · bajar una copia (cifrada) como archivo. |
 | `POST /api/restaurar` | Ver B. |
 | `POST /api/podar` · `POST /api/recifrar` | Podar pre-keys (válvula manual) · recifrar con la clave nueva (C). |
-| `/puente/*` | Solo del contenedor, con **su** token (derivado del `WA_TOKEN` por HMAC). Con `WA_TOKEN` no se abren, y con el del contenedor no se abre `/api/*`. |
+| `/puente/*` | Solo del contenedor, con **su** token (derivado del `WA_TOKEN` por HMAC). Con `WA_TOKEN` no se abren, y con el del contenedor no se abre `/api/*`. Incluye `DELETE /puente/sesion` (borra la sesión entera, guardando antes una copia). |
 
 Variables (en `puente-wa/wrangler.jsonc`): `PUENTE_ACTIVO`, `PUENTE_BASE_URL`, `MEDIOS_HOSTS_PERMITIDOS`
 (dominios de los que se descargan medios: por defecto `dcasapty.com` y `dcasapty.workers.dev`),
-`LIMITE_POR_MINUTO`, `LIMITE_POR_DIA`, `LIMITE_POR_DESTINATARIO_HORA`, `LIMITE_FRIOS_DIA`, `ALERTA_MINUTOS`,
-`ALERTA_REAVISO_MINUTOS`, `COPIA_R2`. El mínimo entre burbujas (1 s) no baja de eso aunque se configure menos.
+`LIMITE_POR_MINUTO`, `LIMITE_POR_DIA`, `LIMITE_POR_DESTINATARIO_HORA`, `LIMITE_FRIOS_DIA`,
+`VERIFICAR_NUMERO_FRIO` («on»; «off» solo como salida de emergencia si WhatsApp cambia esa consulta y empieza a
+negar números buenos), `ALERTA_MINUTOS`, `ALERTA_REAVISO_MINUTOS`, `COPIA_R2`. El mínimo entre burbujas (1 s) no
+baja de eso aunque se configure menos.
+
+Qué hace el puente con cada cierre de WhatsApp (`contenedor.ultimoCierre`):
+
+| Cierre | Qué significa | Qué hace |
+|---|---|---|
+| 401 | El teléfono quitó el dispositivo. | Borra la sesión (con copia) y queda **desvinculado**: no reconecta solo; el siguiente pedido de QR empieza de cero. |
+| 402 · 403 · 406 | WhatsApp restringió, no deja entrar o cerró la cuenta. | **Bloqueado**: ni un intento más, aviso inmediato; la sesión no se borra. Sale con «Reiniciar» o «Desvincular». |
+| 405 | Pide una versión más nueva del cliente. | Vuelve a consultar la versión y espera al menos 60 s. Si persiste, hay que actualizar Baileys. |
+| 440 | Otra sesión tomó el número. | Espera 1, 2, 4, 8 y hasta 15 minutos (el doble cada vez). Buscar el otro sitio donde está vinculado. |
+| 515 | WhatsApp pide reiniciar (normal al vincular). | Reconecta en 1 s la primera vez, después de guardar la sesión; si se repite, espera creciente. |
+| 408 sin vincular | Se acabó la tanda de códigos QR. | Otra tanda si alguien pidió el código hace menos de 5 min; si no, reposo. |
+| Los demás (408, 428, 500, 503…) | Caída de red o del servidor. | Reconecta con espera creciente y azar: 3, 6, 12… 60 s; tras diez fallas seguidas, hasta 5 min. |
 
 Cómo Juan debe usarlo (contrato, docs/JUAN.md): el celular va en E.164 sin «+» (`50760261919`); también se
 aceptan `6026-1919`, `+507 6026 1919`, `00507…` y un jid. **Grupos, estados y canales se rechazan siempre.**
@@ -267,7 +399,9 @@ sirve: hay que escanear un QR nuevo. Si se pierde `WA_SESION_CLAVE`, las copias 
 Dos programas escribiendo la misma sesión de Signal la corrompen. Hay cuatro candados: `max_instances = 1`;
 un único Durable Object (`idFromName("unico")`); una **cola** en el contenedor que manda de una petición a la
 vez (así tampoco se entrelazan las burbujas de dos clientes); y una **época** que sube con cada arranque del
-contenedor y que viaja en cada escritura: un contenedor «zombi» de una época anterior recibe 409 y no escribe.
+contenedor y que viaja en cada escritura: un contenedor «zombi» de una época anterior recibe 409 y no escribe,
+y **al recibir ese 409 suelta su conexión y termina** (antes seguía vivo, con un segundo socket sobre el mismo
+número).
 
 ## E. Despliegue (workflow manual)
 
@@ -297,7 +431,9 @@ número de **pruebas**, nunca el del negocio, y nunca el mismo número en los do
 | Conversaciones fantasma por estados/grupos | `esChatDeUnaPersona` al entrar y al salir. |
 | Notas de voz y fotos llegaban vacías | Se descargan en el momento y viajan en base64; si no se puede, se dice (`medio_omitido`). |
 | `unhandledRejection` mataba Node 22 | Capturado en `servidor.mjs`. |
-| QR vencido → «revisa tu conexión» | El QR se sirve solo si tiene menos de 45 s y nunca con la sesión conectada. |
+| QR vencido → «revisa tu conexión» | Cada QR se sirve solo mientras WhatsApp lo deja vivo (60 s el primero, 20 s los demás), se olvida al cerrarse su conexión y nunca se sirve con la sesión conectada. |
+| Vincular costaba ~10 intentos (carrera del cierre 515) | Las credenciales se guardan en fila y se esperan antes de reconectar; la vigilancia no toca nada mientras se vincula. |
+| Mensajes que llegaban durante una reconexión se perdían | Lo que Baileys entrega como `append` (lo que WhatsApp guardó mientras no había conexión) se entrega igual que lo en vivo. |
 | `npx wrangler@4` rompió el despliegue | Wrangler fijado en el lock; el workflow usa `npm ci`. |
 | Una prueba que pasa no dice que el sistema funcione | Prueba de punta a punta (`test/integracion.test.ts`) y el estado muestra `instalacionCompleta`. |
 

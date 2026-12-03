@@ -49,6 +49,7 @@ class ResendFalso:
         self.destinatarios = {}
         self.llamadas = []
         self.fallar = []          # [(método, regex de la ruta, estado, mensaje)]
+        self.propiedades = {}     # las propiedades de contacto de la cuenta: {clave: {id, key, type}}
         self.estado_al_enviar = 'sent'
         # Los dominios de Resend (``GET /domains``): ``None`` = esa ruta contesta 404 como antes (nadie revisó el
         # remitente: no bloquea nada); un dict ``{nombre: {status, open_tracking, ...}}`` = la cuenta tiene esos.
@@ -79,6 +80,10 @@ class ResendFalso:
         """Deja un contacto como si ya estuviera en Resend."""
         self.contactos[correo] = {'id': self._id('ct'), 'email': correo, 'unsubscribed': not suscrito,
                                   'segmentos': set(segmentos)}
+
+    def datos_de(self, correo):
+        """Los datos de una persona como quedaron en su contacto (``{clave: valor}``)."""
+        return dict(self.contactos[correo].get('propiedades') or {})
 
     def en_segmento(self, segmento):
         return {c['email']: c['unsubscribed'] for c in self.contactos.values() if segmento in c['segmentos']}
@@ -141,13 +146,39 @@ class ResendFalso:
             else:
                 contacto['segmentos'].discard(encontrado.group(2))
             return respuesta(200, {'id': encontrado.group(2)})
+        if ruta == '/contact-properties' and metodo == 'GET':
+            return self._pagina(list(self.propiedades.values()), params)
+        if ruta == '/contact-properties' and metodo == 'POST':
+            clave = cuerpo['key']
+            if clave in self.propiedades or not re.fullmatch(r'[A-Za-z0-9_]{1,50}', clave) \
+                    or cuerpo.get('type') not in ('string', 'number'):
+                return respuesta(422, {'message': 'Invalid contact property'})
+            self.propiedades[clave] = {'id': self._id('prop'), 'key': clave, 'type': cuerpo['type'],
+                                       'fallback_value': cuerpo.get('fallback_value')}
+            return respuesta(200, {'object': 'contact_property', 'id': self.propiedades[clave]['id']})
         encontrado = re.fullmatch(r'/contacts/([^/]+)', ruta)
         if encontrado and metodo == 'PATCH':
             contacto = self._contacto_de(encontrado.group(1))
             if not contacto:
                 return respuesta(404, {'message': 'Contact not found'})
-            contacto['unsubscribed'] = bool(cuerpo.get('unsubscribed'))
+            # Como la API: una propiedad que no existe (o de otro tipo) hace FALLAR la llamada y no guarda nada.
+            propiedades = cuerpo.get('properties') or {}
+            if any(clave not in self.propiedades or (valor is not None and not isinstance(valor, str))
+                   for clave, valor in propiedades.items()):
+                return respuesta(422, {'message': 'Contact property not found or invalid value type'})
+            if 'unsubscribed' in cuerpo:
+                contacto['unsubscribed'] = bool(cuerpo['unsubscribed'])
+            contacto.setdefault('propiedades', {}).update(propiedades)
             return respuesta(200, {'object': 'contact', 'id': contacto['id']})
+        if encontrado and metodo == 'GET':
+            contacto = self._contacto_de(encontrado.group(1))
+            if not contacto:
+                return respuesta(404, {'message': 'Contact not found'})
+            return respuesta(200, {
+                'object': 'contact', 'id': contacto['id'], 'email': contacto['email'],
+                'unsubscribed': contacto['unsubscribed'],
+                'properties': {clave: {'value': valor, 'type': self.propiedades[clave]['type']}
+                               for clave, valor in (contacto.get('propiedades') or {}).items() if valor is not None}})
         if ruta == '/broadcasts' and metodo == 'POST':
             nuevo = self._id('bc')
             self.broadcasts[nuevo] = dict(cuerpo, status='draft')
@@ -244,6 +275,9 @@ class CamilaComun(TransactionCase):
         ICP = self.env['ir.config_parameter'].sudo()
         ICP.set_param('dcasa_brian.proveedor', 'prueba')
         ICP.set_param('dcasa_brian.modelo', 'prueba')
+        # El interruptor de los correos a clientes (Ajustes › Correo a clientes): encendido, como en producción. Apagado,
+        # ninguna campaña sale (``tests/test_libre.py`` lo prueba).
+        ICP.set_param('dcasa_correo.enviar_a_clientes', 'True')
         P.fijar_guion([])
         self.Camila = self.env['dcasa.camila']
 
@@ -266,6 +300,19 @@ class CamilaComun(TransactionCase):
 
     def armar(self, usuario=None):
         return self.Camila.with_user(usuario or self.marketing).armar()
+
+    def puntos(self, ficha, puntos, tipo='ajuste', **extra):
+        """Un asiento en el libro de Socios (el saldo es la suma del libro: no hay otra forma de darle puntos)."""
+        extra.setdefault('motivo', 'Prueba de Camila')
+        return self.env['dcasa.movimiento']._asentar(ficha, tipo, puntos, 'prueba', **extra)
+
+    def libre(self, tipo='libre', usuario=None, **cambios):
+        """Un borrador de correo libre (o de «tus puntos») con lo que se le pase, como desde la pantalla."""
+        Camila = self.Camila.with_user(usuario or self.marketing)
+        campana = Camila.nueva({'tipo': tipo})['campana']
+        if cambios:
+            campana = Camila.guardar(campana['id'], cambios)['campana']
+        return campana
 
     @contextmanager
     def correo_transaccional(self):

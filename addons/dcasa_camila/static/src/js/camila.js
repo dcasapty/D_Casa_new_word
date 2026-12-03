@@ -571,14 +571,12 @@ export class CamilaPanel extends Component {
         if (!this.editable || this.state.ocupado) {
             return;
         }
-        const boton = this.state.borrador.libre.boton;
-        boton.tipo = tipo;
-        if (tipo === "enlace") {
-            this.marcarSucio();   // falta escribir su texto y a dónde lleva: se guarda con «Guardar cambios»
-            return;
-        }
+        this.state.borrador.libre.boton.tipo = tipo;
         this.marcarSucio();
-        await this.guardar({ aviso: false });
+        if (tipo !== "enlace") {
+            // Con enlace falta escribir su texto y a dónde lleva: ese se guarda con «Guardar cambios».
+            await this.guardar({ aviso: false });
+        }
     }
 
     async cambiarRedesLibre(ev) {

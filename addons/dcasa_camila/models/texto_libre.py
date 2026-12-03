@@ -45,15 +45,15 @@ CLAVES = tuple(clave for clave, _nombre in CAMPOS)
 CAMPOS_DE_PUNTOS = frozenset({'puntos', 'equivale', 'puntos_que_puedes_usar'})
 
 _CAMPO = re.compile(r'\{([a-z_]{1,40})\}')
-_ENLACE = re.compile(r'\[([^\[\]\n]{1,80})\]\(([^()\s]{1,%d})\)' % MAX_URL)
+_ENLACE = re.compile(r'\[([^\[\]\n]{1,80})\]\(([^()\s]{1,' + str(MAX_URL) + r'})\)')
 _URL = re.compile(r'(?i:https?)://[^\s<>()\[\]{}"\']+')
 _NEGRITA = re.compile(r'\*\*(?=\S)(.+?)(?<=\S)\*\*')
 # Todo lo que no es letra suelta, en el orden en que se busca (la negrita puede llevar adentro lo demás).
 _PIEZA = re.compile(
     r'\*\*(?=\S)(?P<negrita>.+?)(?<=\S)\*\*'
-    r'|\[(?P<etiqueta>[^\[\]\n]{1,80})\]\((?P<destino>[^()\s]{1,%d})\)'
+    r'|\[(?P<etiqueta>[^\[\]\n]{1,80})\]\((?P<destino>[^()\s]{1,' + str(MAX_URL) + r'})\)'
     r'|(?P<suelta>(?i:https?)://[^\s<>()\[\]{}"\']+)'
-    r'|\{(?P<campo>[a-z_]{1,40})\}' % MAX_URL)
+    r'|\{(?P<campo>[a-z_]{1,40})\}')
 _PARRAFOS = re.compile(r'\n[ \t]*\n+')
 # Tuteo: aquí solo lo que es de usted sin duda («su casa» puede ser la de la mamá de alguien; «ustedes» es el plural
 # de siempre en Panamá).
@@ -128,22 +128,16 @@ def cifras(texto):
     return list(encontradas)[:MAX_CIFRAS]
 
 
-def problemas(texto, maximo=None, con_campos=False, enlace=None, vacio=False):
-    """Lo que no deja guardar un texto libre, en palabras sencillas (lista vacía si está bien).
-
-    ``con_campos``: si ahí se pueden poner datos de la persona (solo en el texto del correo). ``enlace``: la función que
-    dice si una dirección es de la web de D'CASA (``None``: ahí no van enlaces). ``vacio``: si puede ir vacío."""
-    texto = unicodedata.normalize('NFKC', str(texto or ''))
-    if not texto.strip():
-        return [] if vacio else ['Está vacío.']
+def _problemas_de_forma(texto, con_campos, enlace):
+    """Lo que no es texto sencillo: etiquetas, llaves que no son un dato de la persona y enlaces a otra página."""
     salida = []
     if '<' in texto or '>' in texto:
         salida.append('Sin etiquetas < >: es texto sencillo (para negrita, **así**).')
     if con_campos:
         malos = campos_desconocidos(texto)
         if malos:
-            salida.append('Ese dato no existe: %s. Los que hay: %s.' % (
-                ', '.join(malos), ', '.join(f'{{{clave}}}' for clave in CLAVES)))
+            los_que_hay = ', '.join(f'{{{clave}}}' for clave in CLAVES)
+            salida.append(f"Ese dato no existe: {', '.join(malos)}. Los que hay: {los_que_hay}.")
     elif '{' in texto or '}' in texto:
         salida.append('Sin llaves { }: los datos de la persona solo van en el texto del correo.')
     destinos = enlaces(texto)
@@ -151,6 +145,12 @@ def problemas(texto, maximo=None, con_campos=False, enlace=None, vacio=False):
         salida.append('Sin direcciones web aquí: los enlaces van en el texto o en el botón.')
     elif any(not enlace(destino) for destino in destinos):
         salida.append("Los enlaces solo pueden ir a la página de D'CASA.")
+    return salida
+
+
+def _problemas_de_marca(texto):
+    """Las reglas de marca que no se rompen nunca (CLAUDE.md), sobre lo que escribió la persona."""
+    salida = []
     propio = _sin_piezas(texto)
     simple = R.normal(propio)
     if R._REMATE.search(simple):
@@ -168,6 +168,18 @@ def problemas(texto, maximo=None, con_campos=False, enlace=None, vacio=False):
         sin_siglas = sin_siglas.replace(sigla, '')
     if R._GRITO.search(sin_siglas):
         salida.append('Sin palabras en mayúsculas (se lee como un grito).')
+    return salida
+
+
+def problemas(texto, maximo=None, con_campos=False, enlace=None, vacio=False):
+    """Lo que no deja guardar un texto libre, en palabras sencillas (lista vacía si está bien).
+
+    ``con_campos``: si ahí se pueden poner datos de la persona (solo en el texto del correo). ``enlace``: la función que
+    dice si una dirección es de la web de D'CASA (``None``: ahí no van enlaces). ``vacio``: si puede ir vacío."""
+    texto = unicodedata.normalize('NFKC', str(texto or ''))
+    if not texto.strip():
+        return [] if vacio else ['Está vacío.']
+    salida = _problemas_de_forma(texto, con_campos, enlace) + _problemas_de_marca(texto)
     if maximo and len(texto) > maximo:
         salida.append(f'Muy largo: máximo {maximo} letras.')
     return salida

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Atender a un socio (static/src/js/atender.js). Palabras sencillas, botones grandes y un consejo en cada
+         tarjeta: la usa la vendedora de pie, con el cliente enfrente. -->
+    <t t-name="dcasa_socios.Atender">
+        <div class="o_action o_dcasa_atender">
+            <header class="o_da_cabecera">
+                <div class="o_da_envoltura o_da_cabecera_dentro">
+                    <div class="o_da_marca">Socios D'CASA · mostrador</div>
+                    <h1>Atender a un socio</h1>
+                    <form class="o_da_buscar" t-on-submit.prevent="buscar">
+                        <label for="o_da_celular">Celular del cliente</label>
+                        <div class="o_da_buscar_fila">
+                            <input id="o_da_celular" class="o_da_celular" type="tel" inputmode="numeric" autocomplete="off"
+                                   placeholder="6123-4567" t-ref="celular" t-model="state.celular"/>
+                            <button type="submit" class="o_da_boton_buscar" t-att-disabled="state.buscando">
+                                <i class="fa fa-search me-2" aria-hidden="true"/><t t-if="state.buscando">Buscando…</t><t t-else="">Buscar</t>
+                            </button>
+                        </div>
+                        <p class="o_da_ayuda">Escríbelo como te lo dicte: con guion, con espacios o con +507.</p>
+                    </form>
+                </div>
+            </header>
+
+            <main class="o_da_envoltura o_da_cuerpo">
+                <div t-if="state.error" class="o_da_error" role="alert">
+                    <i class="fa fa-exclamation-circle me-2" aria-hidden="true"/><span t-esc="state.error"/>
+                </div>
+
+                <section t-if="!resultado" class="o_da_como">
+                    <h2>Cuando un cliente no puede entrar a sus puntos</h2>
+                    <ol>
+                        <li>Pídele su celular y búscalo aquí arriba.</li>
+                        <li>Si no está en el programa, tócale <strong>Afiliar</strong>.</li>
+                        <li>Toca <strong>Dar acceso</strong> (o <strong>Restablecer PIN</strong>) y mándaselo por WhatsApp, por correo o díctale el código.</li>
+                        <li>El cliente elige su PIN en su celular. Tú nunca lo ves ni lo eliges.</li>
+                        <li>Si salió «bloqueada», toca <strong>Desbloquear</strong>. Para corregir puntos, <strong>Ajustar puntos</strong> (Gerencia).</li>
+                    </ol>
+                </section>
+
+                <t t-else="">
+                    <!-- Nadie tiene ese celular: se crea la ficha aquí mismo -->
+                    <section t-if="!resultado.fichas.length" class="o_da_tarjeta o_da_nadie">
+                        <h2>No hay ningún cliente con el <t t-esc="resultado.celular_fmt"/></h2>
+                        <p>Revisa con el cliente que el número esté bien. Si es nuevo, crea su ficha aquí mismo.</p>
+                        <t t-if="permisos.afiliar">
+                            <form class="o_da_nuevo" t-on-submit.prevent="afiliarNuevo">
+                                <label for="o_da_nombre">Nombre y apellido</label>
+                                <input id="o_da_nombre" class="o_da_campo" type="text" autocomplete="off"
+                                       placeholder="Como aparece en su cédula" t-model="state.nombre"/>
+                                <button type="submit" class="o_da_boton o_da_principal" t-att-disabled="state.ocupada !== 0">
+                                    <i class="fa fa-user-plus me-2" aria-hidden="true"/>Crear ficha y afiliar
+                                </button>
+                            </form>
+                            <p class="o_da_nota">Se crea con su celular <t t-esc="resultado.celular_fmt"/>. Después dale acceso para que elija su PIN.</p>
+                        </t>
+                    </section>
+
+                    <!-- Dos fichas viejas con el mismo celular -->
+                    <div t-if="resultado.fichas.length &gt; 1" class="o_da_repetidas" role="status">
+                        <span class="o_da_repetidas_chip">Ojo</span>
+                        <span>Hay <strong><t t-esc="resultado.fichas.length"/> fichas</strong> con este celular. Atiende la que
+                            dice <strong>«La del programa»</strong> (si ninguna lo dice, la que tenga sus compras) y pídele a
+                            Gerencia que las una en <strong>Socios › Configuración › Posibles duplicados</strong>.</span>
+                    </div>
+
+                    <article t-foreach="resultado.fichas" t-as="ficha" t-key="ficha.id" class="o_da_tarjeta o_da_ficha"
+                             t-att-data-ficha="ficha.id">
+                        <header class="o_da_ficha_cabeza">
+                            <div class="o_da_quien">
+                                <h2 class="o_da_nombre" t-esc="ficha.nombre"/>
+                                <p class="o_da_datos">
+                                    <span t-if="ficha.celular_fmt"><i class="fa fa-mobile me-1" aria-hidden="true"/><t t-esc="ficha.celular_fmt"/></span>
+                                    <span t-if="ficha.codigo">Socio <strong t-esc="ficha.codigo"/></span>
+                                </p>
+                            </div>
+                            <ul class="o_da_chips" aria-label="Cómo está su cuenta">
+                                <li t-if="resultado.fichas.length &gt; 1 and ficha.llave === 'esta'" class="o_da_chip o_da_chip_azul">La del programa</li>
+                                <li t-if="ficha.archivada" class="o_da_chip o_da_chip_mal">Archivada</li>
+                                <li t-if="ficha.suspendido" class="o_da_chip o_da_chip_mal">Suspendido</li>
+                                <li t-if="ficha.en_programa" class="o_da_chip o_da_chip_bien"><i class="fa fa-check me-1" aria-hidden="true"/>En el programa</li>
+                                <li t-else="" class="o_da_chip o_da_chip_falta">No está en el programa</li>
+                                <li t-if="ficha.tiene_pin" class="o_da_chip o_da_chip_bien"><i class="fa fa-check me-1" aria-hidden="true"/>Tiene PIN</li>
+                                <li t-elif="ficha.en_programa" class="o_da_chip o_da_chip_falta">Sin PIN: nunca ha entrado</li>
+                                <li t-if="ficha.bloqueada" class="o_da_chip o_da_chip_mal"><i class="fa fa-lock me-1" aria-hidden="true"/>Bloqueada (<t t-esc="ficha.bloqueada_falta"/>)</li>
+                            </ul>
+                        </header>
+
+                        <dl class="o_da_cifras">
+                            <div class="o_da_cifra">
+                                <dt>Puntos</dt>
+                                <dd class="o_da_numero" t-esc="ficha.puntos_fmt"/>
+                            </div>
+                            <div class="o_da_cifra">
+                                <dt>Puntos que puede usar</dt>
+                                <dd class="o_da_numero" t-esc="ficha.usables_fmt"/>
+                            </div>
+                            <div class="o_da_cifra">
+                                <dt>Correo</dt>
+                                <dd t-if="ficha.correo"><span class="o_da_correo" t-esc="ficha.correo"/>
+                                    <span t-if="ficha.correo_verificado" class="o_da_chip o_da_chip_bien">Verificado</span>
+                                    <span t-else="" class="o_da_chip o_da_chip_falta">Sin verificar</span></dd>
+                                <dd t-else="">No tiene correo</dd>
+                            </div>
+                            <div class="o_da_cifra">
+                                <dt>Última compra</dt>
+                                <dd t-esc="ficha.ultima_compra"/>
+                            </div>
+                        </dl>
+
+                        <p class="o_da_consejo"><i class="fa fa-lightbulb-o me-2" aria-hidden="true"/><t t-esc="consejo(ficha)"/></p>
+
+                        <div t-if="!ficha.archivada" class="o_da_acciones">
+                            <button t-if="!ficha.en_programa and permisos.afiliar" type="button" class="o_da_boton o_da_principal"
+                                    data-accion="afiliar" t-att-disabled="state.ocupada !== 0" t-on-click="() => this.afiliar(ficha)">
+                                <i class="fa fa-user-plus me-2" aria-hidden="true"/>Afiliar
+                            </button>
+                            <t t-if="ficha.en_programa">
+                                <button t-if="permisos.acceso" type="button" data-accion="acceso"
+                                        t-att-class="'o_da_boton ' + (ficha.tiene_pin and !ficha.bloqueada ? 'o_da_secundario' : 'o_da_principal')"
+                                        t-att-disabled="state.ocupada !== 0 or Boolean(porQueNoAcceso(ficha))"
+                                        t-att-title="porQueNoAcceso(ficha)" t-on-click="() => this.darAcceso(ficha)">
+                                    <i class="fa fa-key me-2" aria-hidden="true"/><t t-if="ficha.tiene_pin">Restablecer PIN</t><t t-else="">Dar acceso</t>
+                                </button>
+                                <span t-else="" class="o_da_solo_gerencia"><i class="fa fa-key me-2" aria-hidden="true"/>Dar acceso o restablecer el PIN: pídeselo a Gerencia.</span>
+                                <button t-if="ficha.bloqueada and permisos.desbloquear" type="button" class="o_da_boton o_da_secundario"
+                                        data-accion="desbloquear" t-att-disabled="state.ocupada !== 0" t-on-click="() => this.desbloquear(ficha)">
+                                    <i class="fa fa-unlock me-2" aria-hidden="true"/>Desbloquear
+                                </button>
+                                <button type="button" class="o_da_boton o_da_secundario" data-accion="ajustar"
+                                        t-att-disabled="state.ocupada !== 0" t-on-click="() => this.ajustar(ficha)">
+                                    <i class="fa fa-star me-2" aria-hidden="true"/>Ajustar puntos
+                                </button>
+                                <button t-if="ficha.correo and !ficha.correo_verificado and permisos.verificar" type="button"
+                                        class="o_da_boton o_da_secundario" data-accion="verificar"
+                                        t-att-disabled="state.ocupada !== 0" t-on-click="() => this.verificar(ficha)">
+                                    <i class="fa fa-envelope-o me-2" aria-hidden="true"/>Reenviar verificación de correo
+                                </button>
+                            </t>
+                            <button type="button" class="o_da_boton o_da_enlace" data-accion="ficha" t-on-click="() => this.verFicha(ficha)">
+                                Ver su ficha completa
+                            </button>
+                        </div>
+
+                        <div t-if="state.ayudaAjuste === ficha.id" class="o_da_pedir" role="status">
+                            <h3>Los puntos los ajusta Gerencia</h3>
+                            <p>Dile a Gerencia el <strong>nombre o el celular</strong> del socio, <strong>cuántos puntos</strong>
+                                hay que sumar o restar y <strong>por qué</strong> (el socio lee ese motivo en su cuenta; por
+                                ejemplo: «Compra de julio que no se registró»). Gerencia lo hace en esta misma pantalla.</p>
+                            <button type="button" class="o_da_boton o_da_secundario" data-accion="copiar" t-on-click="() => this.copiarPedido(ficha)">
+                                <i class="fa fa-copy me-2" aria-hidden="true"/>Copiar el pedido para Gerencia
+                            </button>
+                        </div>
+                    </article>
+                </t>
+            </main>
+        </div>
+    </t>
+
+    <!-- «¿Cómo se lo mandas?» -->
+    <t t-name="dcasa_socios.DarAcceso">
+        <Dialog title="titulo" size="'md'">
+            <div class="o_dcasa_dar_acceso">
+                <div t-if="state.error" class="o_da_error" role="alert">
+                    <i class="fa fa-exclamation-circle me-2" aria-hidden="true"/><span t-esc="state.error"/>
+                </div>
+
+                <t t-if="!state.hecho">
+                    <p class="o_da_intro">¿Cómo se lo mandas? El cliente abre lo que le llega y <strong>elige su PIN él
+                        mismo</strong>. Tú no lo ves ni lo eliges.</p>
+                    <div class="o_da_canales">
+                        <button type="button" class="o_da_canal" data-canal="whatsapp" t-att-disabled="Boolean(state.enviando)"
+                                t-on-click="() => this.elegir('whatsapp')">
+                            <i class="fa fa-whatsapp o_da_canal_icono" aria-hidden="true"/>
+                            <span class="o_da_canal_texto"><strong>Por WhatsApp</strong>
+                                <small>Se abre WhatsApp con el mensaje listo para el <t t-esc="props.ficha.celular_fmt"/>. Tú
+                                    solo tocas enviar. Vale <t t-esc="props.minutosEnlace"/> minutos.</small></span>
+                        </button>
+                        <button type="button" class="o_da_canal" data-canal="correo"
+                                t-att-disabled="Boolean(state.enviando) or Boolean(sinCorreo)" t-on-click="() => this.elegir('correo')">
+                            <i class="fa fa-envelope-o o_da_canal_icono" aria-hidden="true"/>
+                            <span class="o_da_canal_texto"><strong>Por correo</strong>
+                                <small t-if="sinCorreo" t-esc="sinCorreo"/>
+                                <small t-else="">Le llega a <t t-esc="props.ficha.correo"/>. Vale
+                                    <t t-esc="props.minutosEnlace"/> minutos.</small></span>
+                        </button>
+                        <button type="button" class="o_da_canal" data-canal="codigo" t-att-disabled="Boolean(state.enviando)"
+                                t-on-click="() => this.elegir('codigo')">
+                            <i class="fa fa-commenting-o o_da_canal_icono" aria-hidden="true"/>
+                            <span class="o_da_canal_texto"><strong>Mostrar un código para dictarlo</strong>
+                                <small>Sale un código de 8 números y se lo dices aquí mismo. Vale
+                                    <t t-esc="props.minutosCodigo"/> minutos.</small></span>
+                        </button>
+                    </div>
+                    <p class="o_da_nota">Solo sirve el último que generes y se usa una sola vez. Queda anotado en su ficha
+                        con tu nombre.</p>
+                </t>
+
+                <t t-elif="state.hecho.canal === 'whatsapp'">
+                    <h3 class="o_da_listo"><i class="fa fa-check-circle me-2" aria-hidden="true"/>El mensaje está listo</h3>
+                    <p>Se abrió WhatsApp con el mensaje para el <strong t-esc="props.ficha.celular_fmt"/>. Toca
+                        <strong>enviar</strong> ahí. El enlace vale <t t-esc="state.hecho.minutos"/> minutos y sirve una sola vez.</p>
+                    <a class="o_da_boton o_da_principal" t-att-href="state.hecho.url" target="_blank" rel="noopener" data-accion="abrir-whatsapp">
+                        <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Abrir WhatsApp
+                    </a>
+                </t>
+
+                <t t-elif="state.hecho.canal === 'correo'">
+                    <h3 class="o_da_listo"><i class="fa fa-check-circle me-2" aria-hidden="true"/>Enviado</h3>
+                    <p>Le mandamos el enlace a <strong t-esc="state.hecho.correo"/>. Que lo abra en su celular y elija su PIN.
+                        Vale <t t-esc="state.hecho.minutos"/> minutos y sirve una sola vez. Si no lo ve, que mire en spam.</p>
+                </t>
+
+                <t t-else="">
+                    <h3 class="o_da_listo">Díctale este código</h3>
+                    <p class="o_da_codigo" aria-label="Código" t-esc="state.hecho.codigo"/>
+                    <p class="o_da_vale">Vale <t t-esc="state.hecho.minutos"/> minutos y sirve una sola vez.</p>
+                    <div class="o_da_pasos">
+                        <img class="o_da_qr" t-att-src="qr" width="200" height="200" alt="Código QR para abrir la página en el celular del cliente"/>
+                        <ol>
+                            <li>El cliente escanea este QR con su celular (o entra a <strong t-esc="state.hecho.donde_corto"/>).</li>
+                            <li>Escribe su celular y este código.</li>
+                            <li>Elige su PIN. Tú no lo ves.</li>
+                        </ol>
+                    </div>
+                </t>
+            </div>
+            <t t-set-slot="footer">
+                <button t-if="state.hecho" type="button" class="btn btn-secondary" data-accion="otra-forma" t-on-click="otraVez">Mandárselo de otra forma</button>
+                <button type="button" class="btn btn-primary" data-accion="cerrar" t-on-click="props.close">
+                    <t t-if="state.hecho">Listo</t><t t-else="">Cancelar</t>
+                </button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

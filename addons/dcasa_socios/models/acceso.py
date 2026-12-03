@@ -19,7 +19,10 @@ Seguridad (no negociable):
   la hora en que vence. Se compara en tiempo constante.
 * Vence en el servidor (30 minutos el enlace, 15 el código): la hora no viaja en el enlace.
 * Uno nuevo mata al anterior; cambiar el PIN por cualquier camino mata al pendiente (``_dcasa_guardar_pin``).
-* Un código equivocado, o un celular equivocado al usar un enlace, cuenta: al quinto, deja de servir.
+* Un código equivocado cuenta: al quinto, deja de servir.
+* El enlace solo sale hacia lo que ya es del socio: su correo VERIFICADO (nunca uno sin verificar: un correo mal
+  escrito le daría la cuenta a un desconocido) o, cuando lo manda la tienda, el WhatsApp de su celular del programa.
+  El código para dictar en el mostrador lo genera solo Gerencia (models/atencion.py).
 * Lo que guarda la sesión del navegador entre el paso «abrí el enlace» y el paso «elegí mi PIN» es el sello, no el
   enlace (las sesiones viven en la base, dcasa_sesiones).
 * «Olvidé mi PIN» nunca dice si un celular existe: no devuelve nada que la página pueda enseñar.
@@ -185,11 +188,11 @@ class ResPartner(models.Model):
         ficha._dcasa_acceso_fallo()
         return vacio
 
-    def _dcasa_acceso_pase(self, con_celular=False):
+    def _dcasa_acceso_pase(self):
         """Lo que guarda la sesión del navegador cuando el enlace o el código ya se comprobaron: la ficha y el SELLO
-        (nunca el enlace ni el código). ``celular``: si ya lo escribió bien (el camino del código)."""
+        (nunca el enlace ni el código)."""
         self.ensure_one()
-        return {'id': self.id, 'sello': self.sudo().dcasa_acceso_huella, 'celular': bool(con_celular)}
+        return {'id': self.id, 'sello': self.sudo().dcasa_acceso_huella}
 
     @api.model
     def _dcasa_acceso_por_pase(self, pase, ahora=None):
@@ -210,22 +213,15 @@ class ResPartner(models.Model):
         ficha = self.sudo()
         return not ficha.dcasa_terminos_aceptados_en or (ficha.dcasa_terminos_version or 0) < R.VERSION_TERMINOS
 
-    def _dcasa_acceso_elegir_pin(self, pin, pin2, acepta=False, celular=None, ahora=None):
+    def _dcasa_acceso_elegir_pin(self, pin, pin2, acepta=False, ahora=None):
         """El último paso: el cliente elige su PIN. ``self`` es la ficha de un acceso YA comprobado (enlace, código o
-        pase). ``celular``: ``None`` si ya lo escribió bien (camino del código); si no, tiene que ser el de la ficha
-        —quien recibió el correo por un error de dedo no sabe el celular del socio—. Lanza ``UserError`` con el texto
-        que ve el cliente. Gasta el acceso (un solo uso) y quita el candado."""
+        pase). Lanza ``UserError`` con el texto que ve el cliente. Gasta el acceso (un solo uso), quita el candado y
+        deja en la ficha quién le dio el acceso y por dónde."""
         self.ensure_one()
         ficha = self.sudo()
         ahora = ahora or fields.Datetime.now()
         if not ficha._dcasa_acceso_pendiente(ahora):
             raise UserError(self.env._('Ese enlace o ese código ya no sirve. Pide otro.'))
-        if celular is not None:
-            escrito = R.celular_de_mostrador(celular)
-            if not escrito or not consteq(escrito, ficha.dcasa_celular or ''):
-                ficha._dcasa_acceso_fallo()
-                raise UserError(self.env._(
-                    'Ese no es el celular de esta cuenta. Escribe el celular con el que compras en D’CASA.'))
         if not ficha.active or ficha.dcasa_socio_estado != 'activo':
             raise UserError(self.env._('Tu cuenta está suspendida. Escríbenos por WhatsApp y lo revisamos.'))
         pin, pin2 = (pin or '').strip(), (pin2 or '').strip()
@@ -244,11 +240,14 @@ class ResPartner(models.Model):
         ficha._dcasa_guardar_pin(pin)   # quita el candado y gasta el acceso pendiente
         if origen == ORIGEN_CLIENTE:
             rastro = self.env._(
-                'El socio eligió un PIN nuevo con el enlace de «Olvidé mi PIN» que le llegó a su correo.')
+                'El socio eligió un PIN nuevo desde la web, con el enlace de «Olvidé mi PIN» que le llegó a su correo '
+                'verificado.')
         elif tipo == 'codigo':
-            rastro = self.env._('El socio eligió su PIN con el código que le dio %s en la tienda.', origen or '?')
+            rastro = self.env._(
+                'Se eligió el PIN de esta cuenta con el código que %s dio en el mostrador.', origen or '?')
         else:
-            rastro = self.env._('El socio eligió su PIN con el enlace que le mandó %s.', origen or '?')
+            rastro = self.env._(
+                'Se eligió el PIN de esta cuenta con el enlace que mandó %s desde «Atender a un socio».', origen or '?')
         if primera_vez:
             rastro += ' ' + self.env._('Aceptó los términos del programa (versión %s).', R.VERSION_TERMINOS)
         ficha._dcasa_dejar_rastro(rastro)
@@ -283,6 +282,9 @@ class ResPartner(models.Model):
         correo = email_normalize(ficha.email or '')
         if not correo:
             raise UserError(self.env._('Esa ficha no tiene un correo bien escrito.'))
+        if not ficha._dcasa_correo_esta_verificado():
+            # Nunca a un correo sin verificar: si está mal escrito, el enlace le llega a un desconocido.
+            raise UserError(self.env._('El correo de esa ficha no está verificado.'))
         if not ficha._dcasa_puede_mandar_acceso(correo):
             raise UserError(self.env._('Ahora no están saliendo los correos a clientes.'))
         token = ficha._dcasa_acceso_crear('enlace', origen, ahora)
@@ -298,8 +300,8 @@ class ResPartner(models.Model):
     @api.model
     def _dcasa_olvide_pin(self, celular, ahora=None):
         """El cliente pidió un enlace para elegir un PIN nuevo. Se lo manda a su correo SOLO si ese celular es de un
-        socio activo que ya tenía PIN y tiene correo, si los correos a clientes están saliendo y si no pidió otro hace
-        un momento. NUNCA lanza ni devuelve nada que la página pueda enseñar: la página contesta siempre lo mismo,
+        socio activo que ya tenía PIN y tiene su correo VERIFICADO, si los correos a clientes están saliendo y si no
+        pidió otro hace un momento. NUNCA lanza ni devuelve nada que la página pueda enseñar: la página contesta siempre lo mismo,
         exista o no el celular. Devuelve si mandó el correo (para las pruebas)."""
         try:
             ficha = self._dcasa_por_celular(R.celular_de_mostrador(celular) if isinstance(celular, str) else '')
@@ -316,7 +318,8 @@ class ResPartner(models.Model):
         ficha = self.sudo()
         correo = email_normalize(ficha.email or '')
         if not (ficha.active and ficha.dcasa_reclamada and ficha.dcasa_socio_estado == 'activo' and correo
-                and R.celular_valido(ficha.dcasa_celular or '') and ficha._dcasa_puede_mandar_acceso(correo)):
+                and ficha._dcasa_correo_esta_verificado() and R.celular_valido(ficha.dcasa_celular or '')
+                and ficha._dcasa_puede_mandar_acceso(correo)):
             return False
         ultimo = ficha.dcasa_acceso_pedido_en
         if ultimo and ahora - ultimo < timedelta(minutes=R.MINUTOS_ENTRE_ENLACES):

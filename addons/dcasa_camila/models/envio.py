@@ -431,12 +431,9 @@ class DcasaCamila(models.AbstractModel):
             raise RC.ErrorResend(self.env._('Todavía faltan %s clientes por subir a Resend: toca «Enviar» otra vez en '
                                             'un minuto (se siguen subiendo).', faltan), temporal=True)
         # Un correo libre con datos de cada persona ({nombre}, {puntos}…): a cada destinatario se le suben los suyos a
-        # Resend ANTES de crear el broadcast (``libre.py``). Si falta alguno, no sale: se sigue al tocar otra vez.
-        sin_datos = self._subir_datos(cliente, campana, segmento, destinatarios, publico['datos'])
-        if sin_datos:
-            raise RC.ErrorResend(self.env._('Todavía faltan %s clientes por ponerles sus datos en Resend: toca '
-                                            '«Enviar» otra vez en un minuto (se siguen subiendo).', sin_datos),
-                                 temporal=True)
+        # Resend ANTES de crear el broadcast (``libre.py``). Si falta alguno, no sale (``ErrorResend``): se sigue al
+        # tocar «Enviar» otra vez.
+        self._subir_datos(cliente, campana, segmento, destinatarios, publico['datos'])
         campana.write({'enviando_desde': fields.Datetime.now()})   # la vuelta sigue viva
         transaccion.confirmar(self.env)
         # La última revisión: si en el segmento queda alguien suscrito que no va en esta campaña, no sale.

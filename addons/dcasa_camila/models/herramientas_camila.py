@@ -181,8 +181,8 @@ class BrianHerramientasCamila(models.AbstractModel):
             chip = PUBLICOS.get(clave) or (clave.replace(' ', '_') if clave.replace(' ', '_') in R.CHIPS_VALIDOS
                                            else None)
             if not chip:
-                raise BrianError('No conozco ese público: «%s». Los que hay: %s.' % (
-                    parte.strip(), ', '.join(clave for clave, _nombre in R.CHIPS)))
+                los_que_hay = ', '.join(clave for clave, _nombre in R.CHIPS)
+                raise BrianError(f'No conozco ese público: «{parte.strip()}». Los que hay: {los_que_hay}.')
             chips.append(chip)
         return chips or ['todos']
 
@@ -200,5 +200,5 @@ class BrianHerramientasCamila(models.AbstractModel):
         inventadas = [cifra for cifra in T.cifras(texto) if not _numeros(cifra) <= dichos]
         if inventadas:
             raise BrianError(
-                'La persona no escribió estas cifras en la conversación: %s. No inventes cifras, precios ni fechas: '
-                'usa solo las que te dio, o pregúntale cuáles son.' % ', '.join(inventadas))
+                f"La persona no escribió estas cifras en la conversación: {', '.join(inventadas)}. No inventes "
+                'cifras, precios ni fechas: usa solo las que te dio, o pregúntale cuáles son.')

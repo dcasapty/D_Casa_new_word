@@ -109,6 +109,9 @@ const PLAZOS_DE_ENVIO = Object.freeze({ textoMs: 45_000, medioMs: 120_000 });
 /** Al apagarse (SIGTERM), cuánto se espera a que lo ya recibido termine de entregarse a Juan. */
 export const DRENAJE_AL_APAGAR_MS = 20_000;
 
+/** Esperas antes de cada intento de entregar un mensaje al Worker (el primero es inmediato). */
+export const ESPERAS_DE_ENTREGA_MS = Object.freeze([0, 2000, 6000, 20_000, 60_000]);
+
 /** Cuántos ids de mensajes entrantes se recuerdan para no entregar dos veces el mismo. */
 const VISTOS_MAX = 1000;
 
@@ -777,9 +780,15 @@ export function crearNucleo(deps) {
     // cayó, y desde que se abrió el último intento de conexión.
     if (Date.now() - Math.max(estado.conexionDesde, intentoDesde) < vigilanteMs) return;
 
+    conectando = false;
+    // Sin sesión vinculada y sin nadie pidiendo el código no hay nada que rescatar: se queda quieto (QR a
+    // pedido). Reciclar aquí sería abrir conexiones contra WhatsApp para siempre sin que nadie las espere.
+    if (sesionVinculada === false && Date.now() - ultimoPedidoQr >= QR_PEDIDO_VIGENTE_MS) {
+      reposar();
+      return;
+    }
     log.error(`Nadie está reconectando y lleva caída. Rescatando (${estado.conexion}).`);
     estado.rescatesDelVigilante += 1;
-    conectando = false;
     programarReconexion(0);
   }
 
@@ -949,7 +958,10 @@ export function crearNucleo(deps) {
     else if (armado.sinMedio) estado.ultimoError = `archivo no adjuntado (${JSON.stringify(armado.payload.medio_omitido)})`;
 
     const cuerpo = JSON.stringify(armado.payload);
-    const esperas = [0, 2000, 6000];
+    // Hasta ~1,5 min de reintentos. WhatsApp ya dio el mensaje por entregado y NO lo vuelve a mandar, y el
+    // contenedor no tiene disco: si el Worker tarda en volver (un despliegue, un corte corto) y aquí se
+    // desiste a los 8 s, ese mensaje del cliente se pierde para siempre.
+    const esperas = ESPERAS_DE_ENTREGA_MS;
     /** @type {unknown} */
     let ultimo = null;
     for (const espera of esperas) {

@@ -583,7 +583,7 @@ describe("mensajes que llegan → JSON del contrato hacia el Worker", () => {
   it("si un mensaje no llegó a Juan, una re-entrega de WhatsApp puede volver a intentarlo", async () => {
     const m = nuevo();
     const sock = await conectado(m);
-    m.puente.fallar(3, 503); // los tres intentos fallan
+    m.puente.fallar(5, 503); // todos los intentos fallan
     sock.upsert([msgTexto("hola", { id: "RE1" })]);
     await asentar();
     expect(m.puente.entrantes).toHaveLength(0);
@@ -643,6 +643,17 @@ describe("entrega al Worker con reintentos", () => {
     await asentar();
     expect(m.nucleo.estado.entregasFallidas).toBe(1);
     expect(m.nucleo.estado.conexion).toBe("conectada");
+  });
+
+  it("aguanta un corte del Worker de más de un minuto antes de dar el mensaje por perdido (WhatsApp no lo reenvía)", async () => {
+    const m = nuevo();
+    const sock = await conectado(m);
+    m.puente.fallar(4); // cuatro intentos fallan (0 s, 2 s, 6 s, 20 s); el quinto, al minuto, entra
+    sock.upsert([msgTexto("¿me apartan la cama?", { id: "R4" })]);
+    await asentar();
+    expect(m.puente.entrantes.map((e) => e.id_mensaje)).toEqual(["R4"]);
+    expect(m.dormido.filter((ms) => ms >= 2000)).toEqual([2000, 6000, 20_000, 60_000]);
+    expect(m.nucleo.estado.entregasFallidas).toBe(0);
   });
 });
 

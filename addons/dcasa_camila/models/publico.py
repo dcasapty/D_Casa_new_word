@@ -190,15 +190,19 @@ class DcasaCamila(models.AbstractModel):
         datos, sin_datos, saldos = self._datos_de_personas(campana, permitidos) if campana else ({}, {}, {})
         minimo = self._minimo_para_premio()
 
+        def no_le_llega(correo):
+            """Por qué a un correo CON permiso no le llega esta campaña (``None`` si le llega): le falta un dato que
+            el correo lleva, o ya le llegó otra hace menos de 15 días."""
+            return sin_datos.get(correo) or ('reciente' if correo in recientes else None)
+
         def clasificar(fichas):
             """Las fichas de un chip, por correo: ``(incluidos {correo: ficha}, fuera {motivo: {claves}})``."""
             dentro, afuera = {}, {motivo: set() for motivo, _t in MOTIVOS_FUERA}
             if fichas is None:
                 for correo, ficha in permitidos.items():
-                    if correo in sin_datos:
-                        afuera[sin_datos[correo]].add(correo)
-                    elif correo in recientes:
-                        afuera['reciente'].add(correo)
+                    motivo = no_le_llega(correo)
+                    if motivo:
+                        afuera[motivo].add(correo)
                     else:
                         dentro[correo] = ficha
                 return dentro, afuera
@@ -212,18 +216,15 @@ class DcasaCamila(models.AbstractModel):
                     afuera['baja'].add(correo)
                 elif correo not in permitidos:
                     afuera['sin_permiso'].add(correo)
-                elif correo in sin_datos:
-                    afuera[sin_datos[correo]].add(correo)
-                elif correo in recientes:
-                    afuera['reciente'].add(correo)
+                elif no_le_llega(correo):
+                    afuera[no_le_llega(correo)].add(correo)
                 else:
                     dentro.setdefault(correo, permitidos[correo])
             return dentro, afuera
 
         # Todos los chips se cuentan (el número en vivo de cada uno, aunque no esté elegido); solo los elegidos suman.
-        for clave, _nombre in R.CHIPS:
-            if clave == 'para_premio' and not minimo:
-                continue   # puntos.json no dice el mínimo para canjear: ese público no existe (no se rellena a ojo)
+        # Si puntos.json no dice el mínimo para canjear, el público «para un premio» no existe (no se rellena a ojo).
+        for clave in [clave for clave, _nombre in R.CHIPS if clave != 'para_premio' or minimo]:
             dentro, afuera = clasificar(self._fichas_del_chip(clave))
             por_chip[clave] = len(dentro)
             if clave not in chips:

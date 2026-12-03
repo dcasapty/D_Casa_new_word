@@ -37,6 +37,7 @@ from markupsafe import Markup
 from PIL import Image, ImageOps
 
 from odoo import api, fields, models
+from odoo.addons.dcasa_correo.models.correo import correo_valido
 from odoo.addons.dcasa_socios.models import reglas as SR
 from odoo.exceptions import UserError
 
@@ -204,8 +205,8 @@ class DcasaCamila(models.AbstractModel):
             todas = self.env['res.partner'].sudo().browse([ficha.id for ficha in fichas.values()])
             todas.invalidate_recordset(['dcasa_saldo'])   # el libro de ahora, no lo que quedó en memoria
         datos, fuera, saldos = {}, {}, {}
-        for correo, ficha in fichas.items():
-            ficha = ficha.sudo()
+        for correo, de_quien in fichas.items():
+            ficha = de_quien.sudo()
             valores = {}
             if con_puntos:
                 saldo = ficha.dcasa_saldo
@@ -583,41 +584,33 @@ class DcasaCamila(models.AbstractModel):
     @api.model
     def _subir_datos(self, cliente, campana, segmento, destinatarios, datos):
         """Le pone a cada destinatario sus datos en Resend (las *contact properties* que el HTML lee con
-        ``{{{contact.dcasa_…}}}``) y devuelve cuántos faltan todavía (0: ya están TODOS; solo entonces sale).
+        ``{{{contact.dcasa_…}}}``). Vuelve solo cuando ya están TODOS; si no, ``ErrorResend`` y no sale nada.
 
-        * Una campaña sin datos de personas no sube nada (0).
+        * Una campaña sin datos de personas no sube nada.
         * Las propiedades se crean una sola vez en la cuenta.
         * Cada subida queda anotada con su huella (``dcasa.camila.dato``): lo ya subido no se repite y, si el dato
-          cambió (sus puntos de ahora), se sube otra vez. Como mucho ``MAX_DATOS_AL_ENVIAR`` por clic.
+          cambió (sus puntos de ahora), se sube otra vez. Como mucho ``MAX_DATOS_AL_ENVIAR`` por clic: si faltan
+          más, pide tocar «Enviar» otra vez (lo subido queda anotado).
         * Se lee de vuelta el primero que se subió: si Resend no guardó lo que se le mandó, no sale nada.
-        * A quien no tiene sus datos calculados o no está en el segmento, no se le inventa nada: no sale."""
+        * A quien no tiene sus datos calculados o no está en el segmento no se le inventa nada: no sale."""
         campos = self._campos_de(campana)
         if not campos:
-            return 0
+            return
         sin_datos = [correo for correo in destinatarios if not datos.get(correo)]
         if sin_datos:
             raise RC.ErrorResend(self.env._('A %s clientes les falta un dato del correo: no salió nada. Vuelve a '
                                             'mirar la campaña.', len(sin_datos)))
-        claves = [PROPIEDADES[campo] for campo in campos]
-        existentes = {propiedad.get('key') for propiedad in cliente.propiedades()}
-        for clave in claves:
-            if clave not in existentes:
-                cliente.crear_propiedad(clave)
-        contactos = {}
-        for contacto in cliente.contactos_del_segmento(segmento):
-            correo = self._correo_de_contacto(contacto)
-            if correo and not contacto.get('unsubscribed') and contacto.get('id'):
-                contactos.setdefault(correo, contacto['id'])
+        contactos = self._preparar_resend_para_datos(cliente, segmento, campos)
         Dato = self.env['dcasa.camila.dato'].sudo()
         anotados = {dato.correo: dato for dato in Dato.search([('campana_id', '=', campana.id)])}
-        (Dato.browse([dato.id for correo, dato in anotados.items() if correo not in destinatarios])).unlink()
+        Dato.browse([dato.id for correo, dato in anotados.items() if correo not in destinatarios]).unlink()
         pendientes = []
         for correo in destinatarios:
             huella = _sha(json.dumps([campos, datos[correo]], ensure_ascii=False, sort_keys=True))
             if not anotados.get(correo) or anotados[correo].huella != huella:
                 pendientes.append((correo, huella))
         ahora = fields.Datetime.now()
-        primero = None
+        subidos = []
         for correo, huella in pendientes[:MAX_DATOS_AL_ENVIAR]:
             if correo not in contactos:
                 raise RC.ErrorResend(self.env._('Resend no tiene a uno de los destinatarios en el segmento: no salió. '
@@ -628,20 +621,38 @@ class DcasaCamila(models.AbstractModel):
                 anotados[correo].write({'huella': huella, 'subido_en': ahora})
             else:
                 Dato.create({'campana_id': campana.id, 'correo': correo, 'huella': huella, 'subido_en': ahora})
-            primero = primero or (contactos[correo], propiedades)
-        if primero:
-            guardado = cliente.contacto(primero[0]).get('properties') or {}
-            for clave, esperado in primero[1].items():
-                valor = guardado.get(clave)
-                valor = valor.get('value') if isinstance(valor, dict) else valor
-                if valor != esperado:
-                    raise RC.ErrorResend(self.env._(
-                        'Resend no guardó los datos de cada persona como se le mandaron: no salió nada. Avísale a '
-                        'quien administra el sistema.'))
-        return max(0, len(pendientes) - MAX_DATOS_AL_ENVIAR)
+            subidos.append((contactos[correo], propiedades))
+        if subidos:
+            self._revisar_dato_subido(cliente, *subidos[0])
+        faltan = len(pendientes) - len(subidos)
+        if faltan > 0:
+            raise RC.ErrorResend(self.env._('Todavía faltan %s clientes por ponerles sus datos en Resend: toca '
+                                            '«Enviar» otra vez en un minuto (se siguen subiendo).', faltan),
+                                 temporal=True)
 
     @api.model
-    def _correo_de_contacto(self, contacto):
-        from odoo.addons.dcasa_correo.models.correo import correo_valido
+    def _preparar_resend_para_datos(self, cliente, segmento, campos):
+        """Crea en Resend las propiedades que falten (una sola vez por cuenta) y devuelve ``{correo: id del
+        contacto}`` de los suscritos del segmento de envío (los datos se ponen por el id, como las bajas)."""
+        existentes = {propiedad.get('key') for propiedad in cliente.propiedades()}
+        for clave in [PROPIEDADES[campo] for campo in campos]:
+            if clave not in existentes:
+                cliente.crear_propiedad(clave)
+        contactos = {}
+        for contacto in cliente.contactos_del_segmento(segmento):
+            correo = correo_valido(contacto.get('email'))
+            if correo and not contacto.get('unsubscribed') and contacto.get('id'):
+                contactos.setdefault(correo, contacto['id'])
+        return contactos
 
-        return correo_valido(contacto.get('email'))
+    @api.model
+    def _revisar_dato_subido(self, cliente, contacto, propiedades):
+        """Lee de vuelta un contacto recién puesto: si Resend no guardó lo que se le mandó, no sale nada (mejor no
+        enviar que enviar un correo con un dato en blanco)."""
+        guardado = cliente.contacto(contacto).get('properties') or {}
+        for clave, esperado in propiedades.items():
+            valor = guardado.get(clave)
+            if (valor.get('value') if isinstance(valor, dict) else valor) != esperado:
+                raise RC.ErrorResend(self.env._(
+                    'Resend no guardó los datos de cada persona como se le mandaron: no salió nada. Avísale a quien '
+                    'administra el sistema.'))

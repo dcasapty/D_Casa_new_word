@@ -4,7 +4,7 @@
  *   Worker → Puente: POST /api/enviar {para, chunks:[...], medios?:[...]}
  * Reescritura de test/channels/whatsappQr.test.ts y test/puente-wa/*.test.ts del CRM de Baby Caleb (la parte del Worker).
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../src/env";
 import { crearWhatsappQr, esChatDeUnaPersona, idExternoDeJid } from "../../src/canales/whatsappQr";
 import { EnvioParcialError } from "../../src/canales/tipos";
@@ -311,5 +311,104 @@ describe("foto de perfil (vía el puente)", () => {
       expect(await adaptador.fotoDePerfil!("whatsapp_qr", jid, env)).toBeNull();
     }
     expect(peticiones).toHaveLength(0);
+  });
+});
+
+// ── Blindaje del puente por QR (auditoría del 2026-12-03) ─────────────────────────────────────────────────────────
+
+describe("«escribiendo…» mientras la IA piensa (POST /api/presencia)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("se lo pide al puente con el token; es el puente quien decide si lo muestra y quien lo repite", async () => {
+    const { env, peticiones } = puenteFalso(() => Response.json({ ok: true, mostrado: true }));
+    await adaptador.escribiendo!("whatsapp_qr", "50760261919", env);
+    expect(peticiones).toHaveLength(1);
+    expect(peticiones[0]).toMatchObject({ metodo: "POST", url: "https://puente/api/presencia", cuerpo: { para: "50760261919" } });
+    expect(peticiones[0].cabeceras["x-wa-token-b64"]).toBe(tokenParaCabecera(WA_TOKEN));
+  });
+
+  it("es un adorno: si el puente falla, contesta un error o no está enlazado, NO lanza (la respuesta al cliente sigue)", async () => {
+    const roto = { WA_TOKEN, PUENTE: { fetch: async () => { throw new Error("Network connection lost"); } } } as unknown as Env;
+    await expect(adaptador.escribiendo!("whatsapp_qr", "50760261919", roto)).resolves.toBeUndefined();
+    await expect(adaptador.escribiendo!("whatsapp_qr", "50760261919", puenteFalso(() => Response.json({ error: "x" }, { status: 409 })).env)).resolves.toBeUndefined();
+    await expect(adaptador.escribiendo!("whatsapp_qr", "50760261919", {} as Env)).resolves.toBeUndefined();
+  });
+
+  it("si el puente no contesta, a los 3 s se deja pasar (no frena al motor)", async () => {
+    vi.useFakeTimers();
+    const mudo = { WA_TOKEN, PUENTE: { fetch: () => new Promise<Response>(() => {}) } } as unknown as Env;
+    let listo = false;
+    const p = adaptador.escribiendo!("whatsapp_qr", "50760261919", mudo).then(() => (listo = true));
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(listo).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await p;
+    expect(listo).toBe(true);
+  });
+
+  it("a un grupo, un estado o un canal ni se intenta", async () => {
+    const { env, peticiones } = puenteFalso();
+    for (const jid of ["120363025246125486@g.us", "status@broadcast", "1203@newsletter"]) await adaptador.escribiendo!("whatsapp_qr", jid, env);
+    expect(peticiones).toHaveLength(0);
+  });
+});
+
+describe("la foto de perfil no frena la respuesta", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("si el puente tarda más de 3 s, se deja para después (lanza y el motor la reintenta más tarde)", async () => {
+    vi.useFakeTimers();
+    const mudo = { WA_TOKEN, PUENTE: { fetch: () => new Promise<Response>(() => {}) } } as unknown as Env;
+    const p = adaptador.fotoDePerfil!("whatsapp_qr", "50760261919", mudo);
+    const visto = expect(p).rejects.toThrow(/no contestó en 3 s/);
+    await vi.advanceTimersByTimeAsync(3100);
+    await visto;
+  });
+});
+
+describe("lo que el puente contesta al enviar llega tal cual a quien reintenta", () => {
+  it("un número sin WhatsApp (422 «sin_whatsapp»): el motivo viaja en el error y NO cuenta como envío parcial", async () => {
+    const { env } = puenteFalso(() => Response.json({ ok: false, error: "Ese número no tiene WhatsApp: no se le escribió.", motivo: "sin_whatsapp" }, { status: 422 }));
+    const fallo = await adaptador.enviar("whatsapp_qr", { para: "50761112222", burbujas: ["Hola, te escribe D'CASA"], medios: [] }, env).catch((e: unknown) => e);
+    expect(fallo).toBeInstanceOf(Error);
+    expect(fallo).not.toBeInstanceOf(EnvioParcialError);
+    expect((fallo as Error).message).toContain("422");
+    expect((fallo as Error).message).toContain("no tiene WhatsApp");
+    expect((fallo as Error).message).toContain("sin_whatsapp");
+  });
+
+  it("el tope de personas nuevas (429 «frios») conserva las palabras con las que Odoo lo reconoce", async () => {
+    const cuerpo = { error: "Tope de envío alcanzado: tope de 15 personas nuevas por día (a quienes no nos han escrito antes).", limite: "frios", reintentar_en_s: 3600 };
+    const { env } = puenteFalso(() => Response.json(cuerpo, { status: 429 }));
+    const fallo = (await adaptador.enviar("whatsapp_qr", { para: "50761112222", burbujas: ["Hola"], medios: [] }, env).catch((e: unknown) => e)) as Error;
+    // addons/dcasa_conversaciones/models/mensaje.py › tope_de_personas_nuevas: «429» y («frios» o «personas nuevas»).
+    expect(fallo.message).toContain("429");
+    expect(fallo.message).toMatch(/frios|personas nuevas/);
+  });
+
+  it("un envío que quedó colgado a medias (502 con lo que salió) sigue siendo parcial: no se repite lo enviado", async () => {
+    const { env } = puenteFalso(() => Response.json({ ok: false, error: "el mensaje no salió en 45 s", parcial: true, ids: ["A1"], enviados: { chunks: 1, medios: 0 } }, { status: 502 }));
+    const fallo = await adaptador.enviar("whatsapp_qr", { para: "50760261919", burbujas: ["uno", "dos"], medios: [] }, env).catch((e: unknown) => e);
+    expect(fallo).toBeInstanceOf(EnvioParcialError);
+    expect((fallo as EnvioParcialError).enviado).toEqual({ burbujas: 1, medios: 0, ids: ["A1"] });
+  });
+});
+
+describe("salud: lo que ve Gerencia en Conexiones", () => {
+  it("bloqueado por WhatsApp: lo dice claro y avisa que NO se reintenta solo", async () => {
+    const { env } = puenteFalso(() => Response.json({ ok: true, estado: "bloqueado", conectado: false, desconectado_min: 4 }));
+    const s = await adaptador.salud!("whatsapp_qr", env);
+    expect(s).toMatchObject({ configurado: true, conectado: false });
+    expect(s.detalle).toContain("bloqueado");
+    expect(s.detalle).toContain("no reintenta solo");
+  });
+
+  it("desconectado: dice hace cuánto; necesita QR y conectado quedan como siempre", async () => {
+    const caido = puenteFalso(() => Response.json({ ok: true, estado: "desconectado", conectado: false, desconectado_min: 12 }));
+    expect((await adaptador.salud!("whatsapp_qr", caido.env)).detalle).toBe("desconectado hace 12 min (se reintenta solo)");
+    const qr = puenteFalso(() => Response.json({ ok: true, estado: "necesita_qr", conectado: false, desconectado_min: 3 }));
+    expect(await adaptador.salud!("whatsapp_qr", qr.env)).toMatchObject({ conectado: false, detalle: "necesita_qr" });
+    const bien = puenteFalso(() => Response.json({ ok: true, estado: "conectado", conectado: true, desconectado_min: null }));
+    expect(await adaptador.salud!("whatsapp_qr", bien.env)).toMatchObject({ conectado: true, detalle: "conectado" });
   });
 });

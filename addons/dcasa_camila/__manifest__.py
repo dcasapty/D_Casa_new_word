@@ -20,14 +20,20 @@ Camila (decisiones de la dueña, 2026-11-06; docs/CAMILA.md):
   conversación; la conversación queda con la etiqueta «Vino del correo» y la cotización dice de qué campaña.
 * **Resultados**: a cuántos se envió, los chats que llegaron con la marca de la campaña y sus ventas (la atribución
   de Conversaciones), y las aperturas y clics que da Resend. Brian: ``estado_campanas``.
+* **El correo libre y «tus puntos»** (pedido de la dueña, 2026-12-03): la misma campaña, con el mismo permiso, el
+  mismo tope y la misma aprobación, pero con UNA imagen y el texto que escribe la persona (texto sencillo, sin HTML),
+  dentro del marco de la marca. El texto puede llevar datos de cada persona (``{nombre}``, ``{puntos}``,
+  ``{equivale}``, ``{puntos_que_puedes_usar}``): salen de su ficha y del libro de Socios al momento de enviar, con las
+  reglas de ``puntos.json``; a quien le falta un dato no le llega. Públicos nuevos: socios con puntos y socios con
+  puntos para un premio. Brian: ``preparar_correo_libre`` (deja un borrador; nunca envía).
 """,
-    'version': '19.0.2.0.0',
+    'version': '19.0.3.0.0',
     'category': 'Marketing',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
     'license': 'LGPL-3',
     'depends': ['dcasa_correo', 'dcasa_marketing', 'dcasa_conversaciones', 'dcasa_sofia', 'dcasa_brian',
-                'dcasa_contactos', 'website_dcasa'],
+                'dcasa_contactos', 'website_dcasa', 'dcasa_socios'],
     'data': [
         'security/ir.model.access.csv',
         'security/pregunta_reglas.xml',

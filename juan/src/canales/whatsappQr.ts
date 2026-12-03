@@ -9,6 +9,8 @@
 //     la manda como texto («Ubicación compartida: lat, lon (lugar)»): se reconoce igual y las coordenadas salen del texto.
 //   Worker → Puente:  POST /api/enviar  {para, chunks:[texto...], medios?:[{tipo, url, nombre?, mime?, pie?}]}
 //     (1 s entre burbujas lo pone el puente). GET /api/estado dice si está conectado o pide QR.
+//     POST /api/presencia {para} (2026-12-03): «escribiendo…» mientras la IA arma la respuesta. El puente lo repite solo (cada 10 s,
+//     hasta 90 s o hasta que empieza a salir la respuesta) y solo se lo muestra a quien escribió hace poco.
 //
 // Es un canal NO oficial (Baileys): el número puede ser bloqueado. Decisión de la dueña, con mitigaciones:
 // ritmo conservador de envío, seguimientos limitados y el adaptador de la Cloud API listo como plan B.
@@ -106,6 +108,17 @@ export function idExternoDeJid(jid: string): string {
   return j.replace(/^\+/, "");
 }
 
+/**
+ * Lo que se le muestra a Gerencia en «Conexiones» junto al estado del puente. Dos casos merecen más que la palabra suelta: cuánto
+ * lleva caído, y que WhatsApp lo bloqueó (ahí el puente NO reintenta solo y reiniciarlo varias veces empeora las cosas).
+ */
+function detalleDelEstado(estado: string, j: Record<string, unknown>): string {
+  if (estado === "bloqueado") return "bloqueado: WhatsApp restringió o cerró la sesión; el puente no reintenta solo (ver docs/JUAN_PUENTE.md)";
+  const min = typeof j.desconectado_min === "number" && Number.isFinite(j.desconectado_min) ? Math.floor(j.desconectado_min) : null;
+  if (estado === "desconectado" && min !== null) return `desconectado hace ${min} min (se reintenta solo)`;
+  return estado;
+}
+
 const TIPOS: Record<string, TipoAdjunto> = { imagen: "imagen", image: "imagen", audio: "audio", documento: "documento", document: "documento", video: "video" };
 
 const SIN_ARCHIVO: Record<string, string> = {
@@ -120,6 +133,23 @@ function decodificarBase64(b64: string): Uint8Array | null {
   } catch {
     return null;
   }
+}
+
+/** Cuánto se espera al puente por un adorno («escribiendo…»): si tarda más, se deja pasar. */
+const PLAZO_PRESENCIA_MS = 3000;
+/**
+ * Cuánto se espera la foto de perfil. El motor la pide ANTES de contestar (con su propio tope de 8 s): si el puente o WhatsApp
+ * van lentos, cada segundo de aquí es un segundo que el cliente espera su respuesta por una foto. Pasado esto se deja para después.
+ */
+const PLAZO_FOTO_MS = 3000;
+
+/** Una promesa con tope: si no termina a tiempo, rechaza (sin `AbortSignal`: el doble de las pruebas y el binding lo ignoran igual). */
+function conPlazo<T>(promesa: Promise<T>, ms: number, que: string): Promise<T> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const tope = new Promise<never>((_, rechazar) => {
+    reloj = setTimeout(() => rechazar(new Error(`${que}: el puente no contestó en ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([promesa, tope]).finally(() => clearTimeout(reloj));
 }
 
 export interface OpcionesWhatsappQr {
@@ -247,7 +277,7 @@ export function crearWhatsappQr(op: OpcionesWhatsappQr = {}): AdaptadorCanal {
 
     async fotoDePerfil(_canal: CanalId, para: string, env: Env): Promise<{ bytes: Uint8Array; mime: string } | null> {
       if (!esChatDeUnaPersona(para)) return null;
-      const r = await llamarAlPuente(env, "/api/foto-perfil", { method: "POST", body: JSON.stringify({ para }) });
+      const r = await conPlazo(llamarAlPuente(env, "/api/foto-perfil", { method: "POST", body: JSON.stringify({ para }) }), PLAZO_FOTO_MS, "foto de perfil");
       // 404 = sin foto o no la deja ver: lo normal. Cualquier otra cosa es un fallo que el motor anota.
       if (r.status === 404) return null;
       if (!r.ok) throw new Error(`puente /api/foto-perfil → ${r.status}`);
@@ -263,6 +293,19 @@ export function crearWhatsappQr(op: OpcionesWhatsappQr = {}): AdaptadorCanal {
       return bytes.length > 0 && bytes.length <= MAX_FOTO_DE_PERFIL_BYTES ? { bytes, mime: typeof j.mime === "string" && j.mime ? j.mime : "image/jpeg" } : null;
     },
 
+    /**
+     * «Escribiendo…» mientras el modelo piensa. Un adorno: nunca lanza ni frena la respuesta (si el puente no contesta en 3 s, o
+     * contesta mal, simplemente no se muestra). El puente decide si se lo muestra (solo a quien escribió hace poco) y lo repite él.
+     */
+    async escribiendo(_canal: CanalId, para: string, env: Env): Promise<void> {
+      if (!esChatDeUnaPersona(para)) return;
+      try {
+        await conPlazo(llamarAlPuente(env, "/api/presencia", { method: "POST", body: JSON.stringify({ para }) }), PLAZO_PRESENCIA_MS, "escribiendo");
+      } catch {
+        // Mejor esfuerzo: perder un «escribiendo…» no es perder nada.
+      }
+    },
+
     async salud(_canal: CanalId, env: Env): Promise<SaludCanal> {
       const faltan = this.faltantes(env, "whatsapp_qr");
       if (faltan.length > 0) return { configurado: false, faltan, conectado: null };
@@ -272,7 +315,7 @@ export function crearWhatsappQr(op: OpcionesWhatsappQr = {}): AdaptadorCanal {
         const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
         const texto = String(j.conexion ?? j.estado ?? "");
         const conectado = typeof j.conectado === "boolean" ? j.conectado : /^(conectad[ao]|open|connected)$/i.test(texto);
-        return { configurado: true, faltan: [], conectado, detalle: texto || undefined };
+        return { configurado: true, faltan: [], conectado, detalle: detalleDelEstado(texto, j) || undefined };
       } catch (e) {
         return { configurado: true, faltan: [], conectado: false, detalle: String(e instanceof Error ? e.message : e).slice(0, 120) };
       }
