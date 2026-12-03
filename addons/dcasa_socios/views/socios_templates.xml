@@ -55,6 +55,8 @@
                                    autocomplete="current-password" class="form-control" required="required"/>
                             <button type="submit" class="btn btn-primary btn-lg w-100 mt-3">Entrar</button>
                         </form>
+                        <p class="mt-3 mb-0"><a href="/socios/pin/olvide">¿Olvidaste tu PIN?</a> ·
+                            <a href="/socios/pin/codigo">Tengo un código de la tienda</a></p>
                         <p class="mt-3 mb-0">¿Primera vez? <a href="/socios/registro">Regístrate con tu celular</a>.
                             Si ya compraste en D'CASA, tus puntos te están esperando.</p>
                     </div>
@@ -429,6 +431,161 @@
     </template>
 
     <!-- Los términos leen las reglas reales: no pueden contradecir al sistema. -->
+    <!-- ===================================================================== olvidé mi PIN
+         «¿Olvidaste tu PIN?», «Tengo un código» y «Elige tu PIN» (controllers/main.py, models/acceso.py). El cuerpo va
+         aparte para que dcasa_mi_cuenta lo pinte dentro de su marco: lleva las clases de las dos hojas de estilo (las
+         de un módulo que no está instalado no hacen nada). Tuteo, letra grande, un botón principal por paso y
+         «Escríbenos por WhatsApp» siempre a mano. Nunca dice si un celular existe. -->
+    <template id="socios_pin_ayuda" name="Socios: olvidé mi PIN">
+        <t t-call="dcasa_socios.socios_layout">
+            <t t-call="dcasa_socios.pin_ayuda_cuerpo"/>
+        </t>
+    </template>
+
+    <template id="pin_no_sirve" name="Socios: el enlace ya no sirve">
+        <h2 class="h4 o_dcasa_mc_h2">Ese enlace ya no sirve</h2>
+        <p>Puede que ya lo hayas usado, que haya vencido o que hayas pedido otro después: solo sirve el último.</p>
+        <a href="/socios/pin/olvide" class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn">Pedir otro enlace</a>
+        <a href="/socios/pin/codigo" class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn">Tengo un código de la tienda</a>
+        <p t-if="whatsapp_ayuda" class="mt-3 mb-0"><a t-att-href="whatsapp_ayuda" target="_blank" rel="noopener">¿Sigues sin poder entrar? Escríbenos por WhatsApp</a></p>
+    </template>
+
+    <template id="pin_ayuda_cuerpo" name="Socios: olvidé mi PIN (cuerpo)">
+        <div t-attf-class="o_dcasa_pin_ayuda o_dcasa_pin_#{paso}">
+
+            <!-- 1. «¿Olvidaste tu PIN?»: el celular, y si tu cuenta tiene correo te llega el enlace. -->
+            <div t-if="paso == 'olvide'" class="o_dcasa_mc_entrar o_dcasa_pin_dos">
+                <section class="o_dcasa_socios_card o_dcasa_mc_tarjeta" aria-labelledby="pin_olvide">
+                    <t t-if="correos">
+                        <h2 id="pin_olvide" class="h4 o_dcasa_mc_h2">Te mandamos un enlace a tu correo</h2>
+                        <p>Escribe tu celular. Si tu cuenta tiene un correo registrado, te llega un enlace para elegir un
+                            PIN nuevo.</p>
+                        <form action="/socios/pin/olvide" method="post" class="o_dcasa_socios_form o_dcasa_mc_form" data-captcha="socios_olvide">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <label for="olvide_celular">Tu celular</label>
+                            <input id="olvide_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                                   class="form-control" placeholder="6000-0000" required="required" t-att-value="celular"/>
+                            <button type="submit" class="btn btn-primary btn-lg w-100 mt-3 o_dcasa_mc_btn">Mandarme el enlace</button>
+                        </form>
+                    </t>
+                    <t t-else="">
+                        <h2 id="pin_olvide" class="h4 o_dcasa_mc_h2">Te ayudamos a cambiarlo</h2>
+                        <p>Por ahora no podemos mandarte el enlace por correo. Escríbenos por WhatsApp, o pasa por la tienda
+                            con tu celular: te damos un código para elegir tu PIN al momento.</p>
+                        <a t-if="whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
+                           class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
+                    </t>
+                </section>
+                <section class="o_dcasa_socios_card o_dcasa_mc_tarjeta" aria-labelledby="pin_otra">
+                    <h2 id="pin_otra" class="h4 o_dcasa_mc_h2">¿Otra forma?</h2>
+                    <a href="/socios/pin/codigo" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
+                        <i class="fa fa-key me-2" aria-hidden="true"/>Tengo un código de la tienda</a>
+                    <a t-if="correos and whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
+                       class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
+                    <p class="mt-3 mb-0 o_dcasa_mc_nota">¿Tu cuenta no tiene correo? En la tienda, con tu celular, te damos
+                        un código para elegir tu PIN al momento. Tu PIN lo eliges tú: nadie de D'CASA te lo va a pedir.</p>
+                    <p class="mt-3 mb-0"><a t-att-href="volver">Volver a entrar</a></p>
+                </section>
+            </div>
+
+            <!-- 2. Siempre la misma respuesta, exista o no ese celular. -->
+            <section t-elif="paso == 'enviado'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-labelledby="pin_enviado">
+                <h2 id="pin_enviado" class="h4 o_dcasa_mc_h2">Si ese celular tiene un correo registrado, ya te mandamos el enlace</h2>
+                <p>Búscalo en tu correo (mira también en spam): se llama <strong>«Elige tu PIN de D'CASA»</strong>. Vale
+                    <t t-out="minutos"/> minutos y sirve una sola vez.</p>
+                <p class="o_dcasa_mc_nota">¿No te llega? Puede que tu cuenta no tenga correo o que el celular esté mal
+                    escrito (escribiste <strong t-out="celular_fmt"/>).</p>
+                <a t-if="whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
+                   class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
+                <a href="/socios/pin/codigo" class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn">Tengo un código de la tienda</a>
+                <p class="mt-3 mb-0"><a href="/socios/pin/olvide">Probar con otro celular</a> · <a t-att-href="volver">Volver a entrar</a></p>
+            </section>
+
+            <!-- 3. «Tengo un código»: el que le dictaron en la tienda, con su celular. -->
+            <section t-elif="paso == 'codigo'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-labelledby="pin_codigo">
+                <h2 id="pin_codigo" class="h4 o_dcasa_mc_h2">Escribe el código que te dieron en la tienda</h2>
+                <form action="/socios/pin/codigo" method="post" class="o_dcasa_socios_form o_dcasa_mc_form" data-captcha="socios_codigo">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <label for="codigo_celular">Tu celular</label>
+                    <input id="codigo_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                           class="form-control" placeholder="6000-0000" required="required" t-att-value="celular"/>
+                    <label for="codigo_codigo">El código (8 números)</label>
+                    <input id="codigo_codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code"
+                           maxlength="11" class="form-control" placeholder="0000 0000" required="required"/>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 mt-3 o_dcasa_mc_btn">Seguir</button>
+                </form>
+                <p class="mt-3 mb-0 o_dcasa_mc_nota">El código vale <t t-out="minutos"/> minutos y sirve una sola vez. ¿No
+                    tienes uno? Pídelo en la tienda con tu celular.</p>
+                <p class="mt-3 mb-0"><a t-att-href="volver">Volver a entrar</a></p>
+            </section>
+
+            <!-- 4. «Elige tu PIN»: con el enlace o el código ya comprobados. -->
+            <section t-elif="paso == 'nuevo'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-labelledby="pin_nuevo">
+                <h2 id="pin_nuevo" class="h4 o_dcasa_mc_h2">Elige un PIN de 6 números</h2>
+                <p>Con tu celular y este PIN entras a ver tus puntos y tus compras. Lo eliges tú: nadie de D'CASA te lo
+                    va a pedir.</p>
+                <form action="/socios/pin/nuevo" method="post" class="o_dcasa_socios_form o_dcasa_mc_form">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <t t-if="pide_celular">
+                        <label for="nuevo_celular">Tu celular (para confirmar que eres tú)</label>
+                        <input id="nuevo_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                               class="form-control" placeholder="6000-0000" required="required"/>
+                    </t>
+                    <label for="nuevo_pin">Tu PIN nuevo (6 números)</label>
+                    <input id="nuevo_pin" name="pin" type="password" inputmode="numeric" maxlength="6"
+                           autocomplete="new-password" class="form-control" required="required"/>
+                    <label for="nuevo_pin2">Repítelo</label>
+                    <input id="nuevo_pin2" name="pin2" type="password" inputmode="numeric" maxlength="6"
+                           autocomplete="new-password" class="form-control" required="required"/>
+                    <div t-if="pide_terminos" class="form-check mt-3">
+                        <input id="nuevo_acepta" name="acepta" type="checkbox" class="form-check-input" required="required"/>
+                        <label for="nuevo_acepta" class="form-check-label">Acepto los
+                            <a href="/socios/terminos" target="_blank">términos del programa</a> y el uso de mis datos
+                            para administrar mis puntos (Ley 81 de 2019).</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 mt-3 o_dcasa_mc_btn">Guardar mi PIN</button>
+                </form>
+                <p class="mt-3 mb-0 o_dcasa_mc_nota">Que no sea fácil de adivinar: sin números seguidos (123456), sin
+                    repetir el mismo (111111) y sin partes de tu celular.</p>
+            </section>
+
+            <!-- 5. El enlace llegó, pero su secreto va después del «#» y eso no sale del navegador: se lee aquí y se manda
+                 con un POST. Si no hay nada que leer (o no sirve), se ve «Ese enlace ya no sirve». -->
+            <section t-elif="paso == 'abrir'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-live="polite">
+                <p id="dcasa_pin_abriendo" class="mb-0">Abriendo tu enlace…</p>
+                <form id="dcasa_pin_abrir" action="/socios/pin/abrir" method="post" class="d-none">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="enlace"/>
+                </form>
+                <div id="dcasa_pin_sin_enlace" class="d-none">
+                    <t t-call="dcasa_socios.pin_no_sirve"/>
+                </div>
+                <noscript>
+                    <p class="mt-3 mb-0">Tu navegador no pudo abrir el enlace. Pide un código en la tienda o
+                        <a t-att-href="whatsapp_ayuda or volver">escríbenos por WhatsApp</a>.</p>
+                </noscript>
+                <script type="text/javascript">
+                    (function () {
+                        var enlace = (window.location.hash || '').slice(1);
+                        var formulario = document.getElementById('dcasa_pin_abrir');
+                        if (enlace) {
+                            formulario.elements.enlace.value = enlace;
+                            window.history.replaceState(null, '', window.location.pathname);
+                            formulario.submit();
+                        } else {
+                            document.getElementById('dcasa_pin_abriendo').classList.add('d-none');
+                            document.getElementById('dcasa_pin_sin_enlace').classList.remove('d-none');
+                        }
+                    })();
+                </script>
+            </section>
+
+            <section t-else="" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una">
+                <t t-call="dcasa_socios.pin_no_sirve"/>
+            </section>
+        </div>
+    </template>
+
     <template id="socios_terminos" name="Socios: términos">
         <t t-call="dcasa_socios.socios_layout">
             <t t-set="titulo">Cómo funciona</t>

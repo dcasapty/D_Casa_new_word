@@ -523,7 +523,8 @@ export function crearNucleo(deps) {
    * @param {number} causa
    */
   async function alCerrarse(causa) {
-    const duroAbierta = abiertaDesde ? Date.now() - abiertaDesde : 0;
+    const llegoAAbrir = abiertaDesde > 0;
+    const duroAbierta = llegoAAbrir ? Date.now() - abiertaDesde : 0;
     const duroElIntento = Date.now() - intentoDesde;
     const estabaVinculada = sesionVinculada === true || Boolean(credenciales.enMemoria?.me?.id);
     conectando = false;
@@ -546,7 +547,7 @@ export function crearNucleo(deps) {
       // El teléfono desvinculó el dispositivo. La sesión ya no vale, y NO se reconecta: se espera a que una
       // persona pida un código nuevo. Si fue un intento de emparejar que murió enseguida, cuenta como falla.
       log.log("Sesión cerrada desde el teléfono. Se borra la sesión.");
-      if (duroElIntento < TANDA_MINIMA_MS && duroAbierta === 0) intentosReconexion += 1;
+      if (!llegoAAbrir && duroElIntento < TANDA_MINIMA_MS) intentosReconexion += 1;
       await desvincular();
       return;
     }

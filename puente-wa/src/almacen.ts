@@ -195,6 +195,17 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     };
   }
 
+  /**
+   * Borra la sesión ENTERA: credenciales, sesiones de Signal, pre-keys, llaves de estado y el mapa LID. Es
+   * lo que hace «Desvincular» (y un cierre 401 del teléfono). Borrar solo `creds` dejaba llaves de la
+   * sesión anterior, que el siguiente emparejamiento heredaba. Quien llama guarda antes una copia.
+   */
+  function borrarSesion(): number {
+    const [{ n }] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth");
+    sql.exec("DELETE FROM wa_auth");
+    return n;
+  }
+
   /** ¿Hay sesión guardada? (Sin descifrar nada: es una sola consulta barata.) */
   function hayCreds(): boolean {
     return filas("SELECT 1 AS x FROM wa_auth WHERE clave = 'creds'").length > 0;
@@ -463,6 +474,7 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     set,
     del,
     lote,
+    borrarSesion,
     hayCreds,
     estadoSesion,
     podarPreKeys,

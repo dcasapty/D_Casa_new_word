@@ -69,6 +69,9 @@
     "LIMITE_POR_DESTINATARIO_HORA": "30",
     // Personas a las que se les escribe sin que ellas hayan escrito antes, por día.
     "LIMITE_FRIOS_DIA": "15",
+    // Antes de escribirle PRIMERO a alguien, comprobar que su número tenga WhatsApp (si no, no sale nada).
+    // «off» solo como salida de emergencia, si WhatsApp cambia esa consulta y empieza a negar números buenos.
+    "VERIFICAR_NUMERO_FRIO": "on",
     // Aviso por Telegram: minutos sin conexión antes del primer aviso, y cada cuántos se repite.
     "ALERTA_MINUTOS": "10",
     "ALERTA_REAVISO_MINUTOS": "120",
@@ -113,6 +116,7 @@
         "LIMITE_POR_DIA": "400",
         "LIMITE_POR_DESTINATARIO_HORA": "30",
         "LIMITE_FRIOS_DIA": "15",
+        "VERIFICAR_NUMERO_FRIO": "on",
         "ALERTA_MINUTOS": "10",
         "ALERTA_REAVISO_MINUTOS": "120",
         "COPIA_R2": "off"

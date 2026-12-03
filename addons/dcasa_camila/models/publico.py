@@ -11,6 +11,9 @@ con el permiso, la baja y el tope de 15 días POR CLIENTE.
   - **Tibios** y **calientes**: la misma temperatura del CRM que usan Juan y Sofía (``crm.lead.dcasa_temperatura``),
     en una oportunidad abierta.
   - **Recién agregados**: la ficha se creó en los últimos 30 días. **De hace más de un año**: se creó hace más de 365.
+  - **Socios con puntos** (2026-12-03): socios activos cuyo libro de puntos suma más de cero, ahora. **Socios con
+    puntos para un premio**: los que hoy pueden usar al menos el mínimo para canjear de ``puntos.json`` (sin esa
+    cifra, el chip no existe).
 * **Quién queda fuera y por qué**: sin correo bien escrito; se dio de baja (o pidió que no lo contacten) en cualquier
   ficha con ese correo; no dijo que sí (o lo dijo con otro correo); o ya le llegó una campaña hace menos de 15 días.
   Se cuenta por correo (una persona, una vez).
@@ -38,6 +41,11 @@ MOTIVOS_FUERA = [
     ('sin_permiso', 'No han dicho que sí (o lo dijeron con otro correo)'),
     ('baja', 'Se dieron de baja o pidieron que no los contacten'),
     ('sin_correo', 'Sin un correo bien escrito'),
+    # El correo libre con datos de cada persona (``libre.py``): a quien le falta un dato no le llega (nunca «Hola
+    # None» ni «tienes 0 puntos»).
+    ('sin_puntos', 'No tienen puntos (este correo le dice a cada quien cuántos tiene)'),
+    ('sin_usables', 'Todavía no pueden usar sus puntos (este correo dice cuántos puede usar)'),
+    ('sin_nombre', 'Sin un nombre que se pueda poner en el saludo'),
 ]
 
 
@@ -144,6 +152,9 @@ class DcasaCamila(models.AbstractModel):
                 ('type', '=', 'opportunity'), ('active', '=', True), ('won_status', '=', 'pending'),
                 ('dcasa_temperatura', '=', temperatura), ('partner_id', '!=', False)])
             return {p.commercial_partner_id.id for p in leads.partner_id}
+        if chip in ('con_puntos', 'para_premio'):
+            # Socios (2026-12-03): el saldo es la suma del libro de puntos, ahora (``libre.py``).
+            return self._fichas_con_puntos(para_premio=chip == 'para_premio')
         Partner = self.env['res.partner'].sudo()
         if chip == 'nuevos':
             return set(Partner.search([('parent_id', '=', False),
@@ -159,9 +170,13 @@ class DcasaCamila(models.AbstractModel):
 
     @api.model
     def _publico(self, chips, campana=None):
-        """``{incluidos: {correo: ficha}, total, chips: [{clave, nombre, n, activo}], fuera: [{motivo, texto, n}]}``.
+        """``{incluidos: {correo: ficha}, total, chips: [{clave, nombre, n, activo}], fuera: [{motivo, texto, n}],
+        datos: {correo: {dato: texto}}, puntos: {minimo, maximo} | None}``.
 
-        ``campana``: la que se va a enviar (lo que ella misma ya registró no cuenta para su propio tope)."""
+        ``campana``: la que se va a enviar (lo que ella misma ya registró no cuenta para su propio tope). Si su texto
+        lleva datos de cada persona (un correo libre con ``{nombre}`` o ``{puntos}``), a quien le falta un dato no le
+        llega: queda en ``fuera`` con el motivo. ``datos`` trae lo de cada incluido y ``puntos``, entre cuánto y
+        cuánto van (sin nombres)."""
         chips = R.leer_chips(chips)
         Partner = self.env['res.partner'].sudo()
         permitidos = Partner._dcasa_promos_con_permiso()
@@ -171,13 +186,18 @@ class DcasaCamila(models.AbstractModel):
         bloqueos = Partner._dcasa_promos_bloqueos_por_correo()
         del_equipo = Partner._dcasa_correos_del_equipo()
         incluidos, fuera, por_chip = {}, {motivo: set() for motivo, _t in MOTIVOS_FUERA}, {}
+        # Los datos de cada persona que lleva el correo (de su ficha y del libro de Socios, ahora) y a quién le faltan.
+        datos, sin_datos, saldos = self._datos_de_personas(campana, permitidos) if campana else ({}, {}, {})
+        minimo = self._minimo_para_premio()
 
         def clasificar(fichas):
             """Las fichas de un chip, por correo: ``(incluidos {correo: ficha}, fuera {motivo: {claves}})``."""
             dentro, afuera = {}, {motivo: set() for motivo, _t in MOTIVOS_FUERA}
             if fichas is None:
                 for correo, ficha in permitidos.items():
-                    if correo in recientes:
+                    if correo in sin_datos:
+                        afuera[sin_datos[correo]].add(correo)
+                    elif correo in recientes:
                         afuera['reciente'].add(correo)
                     else:
                         dentro[correo] = ficha
@@ -192,6 +212,8 @@ class DcasaCamila(models.AbstractModel):
                     afuera['baja'].add(correo)
                 elif correo not in permitidos:
                     afuera['sin_permiso'].add(correo)
+                elif correo in sin_datos:
+                    afuera[sin_datos[correo]].add(correo)
                 elif correo in recientes:
                     afuera['reciente'].add(correo)
                 else:
@@ -200,6 +222,8 @@ class DcasaCamila(models.AbstractModel):
 
         # Todos los chips se cuentan (el número en vivo de cada uno, aunque no esté elegido); solo los elegidos suman.
         for clave, _nombre in R.CHIPS:
+            if clave == 'para_premio' and not minimo:
+                continue   # puntos.json no dice el mínimo para canjear: ese público no existe (no se rellena a ojo)
             dentro, afuera = clasificar(self._fichas_del_chip(clave))
             por_chip[clave] = len(dentro)
             if clave not in chips:
@@ -211,13 +235,21 @@ class DcasaCamila(models.AbstractModel):
         # una vez (son conjuntos).
         for claves in fuera.values():
             claves -= set(incluidos)
+        from odoo.addons.dcasa_socios.models.reglas import como_puntos
+
+        con_saldo = [saldos[correo] for correo in incluidos if correo in saldos]
         return {
             'incluidos': incluidos,
             'total': len(incluidos),
-            'chips': [{'clave': clave, 'nombre': nombre, 'activo': clave in chips, 'n': por_chip.get(clave)}
-                      for clave, nombre in R.CHIPS],
+            # «Para un premio» dice su cifra, la de puntos.json (sin cifra allá, el chip no sale).
+            'chips': [{'clave': clave, 'activo': clave in chips, 'n': por_chip.get(clave),
+                       'nombre': f'{nombre} ({como_puntos(minimo)} o más)' if clave == 'para_premio' else nombre}
+                      for clave, nombre in R.CHIPS if clave in por_chip],
             'fuera': [{'motivo': motivo, 'texto': texto, 'n': len(fuera[motivo])}
                       for motivo, texto in MOTIVOS_FUERA if fuera[motivo]],
+            'datos': {correo: datos[correo] for correo in incluidos if correo in datos},
+            'puntos': {'minimo': como_puntos(min(con_saldo)), 'maximo': como_puntos(max(con_saldo))}
+            if con_saldo else None,
         }
 
     @api.model
@@ -225,4 +257,4 @@ class DcasaCamila(models.AbstractModel):
         """El público sin los correos (la pantalla solo ve cuántos)."""
         datos = self._publico(campana.publico, campana=campana)
         return {'chips': datos['chips'], 'total': datos['total'], 'fuera': datos['fuera'],
-                'elegidos': R.leer_chips(campana.publico)}
+                'elegidos': R.leer_chips(campana.publico), 'puntos': datos['puntos']}

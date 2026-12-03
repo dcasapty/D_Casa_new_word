@@ -2,8 +2,10 @@
 
 Una sola credencial pendiente por ficha, de uno de dos tipos:
 
-* ``enlace``: una dirección de un solo uso (``/socios/pin/nuevo/<enlace>``). Le llega al socio por correo («Olvidé mi
-  PIN», o la vendedora desde «Atender a un socio») o por WhatsApp (la vendedora).
+* ``enlace``: una dirección de un solo uso (``/socios/pin/nuevo#<enlace>``). Le llega al socio por correo («Olvidé mi
+  PIN», o la vendedora desde «Atender a un socio») o por WhatsApp (la vendedora). El secreto va DESPUÉS del «#»: esa
+  parte no sale del navegador con la dirección, así que no queda en el registro de ningún servidor ni del borde, ni
+  viaja a otros sitios; la página la lee y la manda en el cuerpo de un POST (``/socios/pin/abrir``).
 * ``codigo``: ocho números que la vendedora le dicta en el mostrador; el cliente los escribe con su celular en
   ``/socios/pin/codigo``.
 
@@ -241,7 +243,8 @@ class ResPartner(models.Model):
         ficha._dcasa_asegurar_ficha(creado_por='acceso')
         ficha._dcasa_guardar_pin(pin)   # quita el candado y gasta el acceso pendiente
         if origen == ORIGEN_CLIENTE:
-            rastro = self.env._('El socio eligió un PIN nuevo con el enlace de «Olvidé mi PIN» que le llegó a su correo.')
+            rastro = self.env._(
+                'El socio eligió un PIN nuevo con el enlace de «Olvidé mi PIN» que le llegó a su correo.')
         elif tipo == 'codigo':
             rastro = self.env._('El socio eligió su PIN con el código que le dio %s en la tienda.', origen or '?')
         else:
@@ -269,7 +272,8 @@ class ResPartner(models.Model):
         return bool(self._dcasa_puede_mandar_acceso(CORREO_DE_SONDEO))
 
     def _dcasa_acceso_url(self, token):
-        return f'{self._dcasa_base_publica()}/socios/pin/nuevo/{token}'
+        """La dirección que se le manda al socio. El secreto va después del «#» (ver arriba)."""
+        return f'{self._dcasa_base_publica()}/socios/pin/nuevo#{token}'
 
     def _dcasa_enviar_acceso_correo(self, origen, ahora=None):
         """Crea un enlace nuevo y lo manda al correo de la ficha. Devuelve la dirección. Lanza ``UserError`` si no hay

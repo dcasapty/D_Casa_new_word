@@ -274,8 +274,11 @@ export class PuenteWa extends Container<Env> {
       // sigue haciendo falta», no «está sano».
       this.renewActivityTimeout();
 
-      const conexion = await this.#conexionDelContenedor();
-      const veredicto = veredictoDeSalud(conexion);
+      const delContenedor = await this.#estadoDelContenedor();
+      // «Vinculando»: sin sesión o con un QR recién mostrado. No se le pide reconectar ni se destruye.
+      const veredicto = veredictoDeSalud(delContenedor?.conexion ?? null, delContenedor?.vinculando === true);
+      const bloqueo =
+        delContenedor?.conexion === "bloqueada" ? { codigo: Number(delContenedor.bloqueo?.codigo) || 0 } : null;
 
       // Se lee el diario DESPUÉS de las esperas y se escribe enseguida: otras operaciones
       // (un reinicio pedido, el arranque) también lo tocan.
@@ -284,7 +287,7 @@ export class PuenteWa extends Container<Env> {
       let diario: Diario = { ...nuevo, latidos: nuevo.latidos + 1, ultimoLatidoEn: ahora, ultimoFalloDelLatido: null };
 
       // Aviso por Telegram. Se anota ANTES de enviar: si el envío falla no se repite cada 30 s.
-      const alerta = evaluarAlerta(veredicto === "sano" ? previo : diario, veredicto, ahora, leerConfigAlerta(this.env));
+      const alerta = evaluarAlerta(veredicto === "sano" ? previo : diario, veredicto, ahora, leerConfigAlerta(this.env), bloqueo);
       if (alerta) diario = { ...diario, ...despuesDeAvisar(diario, alerta, ahora) };
 
       if (accion === "reiniciar") diario.ultimaMuerteVista = new Date(ahora).toISOString();
@@ -421,11 +424,7 @@ export class PuenteWa extends Container<Env> {
 
   // ── Contenedor ───────────────────────────────────────────────────────────
 
-  /** Qué dice el contenedor de sí mismo. `null` si no contesta. */
-  async #conexionDelContenedor(): Promise<string | null> {
-    return (await this.#estadoDelContenedor())?.conexion ?? null;
-  }
-
+  /** Qué dice el contenedor de sí mismo (`/estado`). `null` si no contesta. */
   async #estadoDelContenedor(): Promise<Record<string, any> | null> {
     try {
       const r = await this.containerFetch("http://contenedor/estado");
@@ -498,6 +497,19 @@ export class PuenteWa extends Container<Env> {
     return (await this.#alm()).lote(cuerpo);
   }
 
+  /**
+   * Borra la sesión entera (lo pide el contenedor al desvincular). Antes guarda lo que había como una copia
+   * más: si el borrado fue un error, `/api/restaurar` la devuelve.
+   */
+  async borrarSesion(epoca: string | null): Promise<{ ok: true; borradas: number; copia: string | null } | Fallo> {
+    if (!this.#epocaVigente(epoca)) return obsoleto();
+    const alm = await this.#alm();
+    const copia = alm.hayCreds() ? alm.copiar().copia : null;
+    const borradas = alm.borrarSesion();
+    console.log(`sesión borrada (${borradas} filas)${copia ? `; quedó la copia ${copia}` : ""}`);
+    return { ok: true, borradas, copia };
+  }
+
   async enviadosRecientes() {
     return (await this.#alm()).enviadosRecientes();
   }
@@ -556,13 +568,17 @@ export class PuenteWa extends Container<Env> {
 
     // Se reserva ANTES de enviar (dos peticiones a la vez no pasan las dos el mismo tope) y
     // se devuelve lo que no llegó a salir.
-    const reservados = alm.reservarEnvios(destino, plan.total, alm.esFrio(destino));
+    const frio = alm.esFrio(destino);
+    const reservados = alm.reservarEnvios(destino, plan.total, frio);
+    // Un primer contacto (esa persona no nos ha escrito): el contenedor comprueba antes que el número tenga
+    // WhatsApp. Si no lo tiene no sale nada, y lo reservado se devuelve (no gasta el tope de personas nuevas).
+    const verificar = frio && this.env.VERIFICAR_NUMERO_FRIO !== "off";
     let respuesta: Response;
     try {
       await this.#arrancar();
       respuesta = await this.containerFetch("http://contenedor/enviar", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(verificar ? { "x-wa-frio": "1" } : {}) },
         body: cuerpoTexto,
       });
     } catch (e) {
@@ -607,6 +623,36 @@ export class PuenteWa extends Container<Env> {
     }
   }
 
+  /**
+   * «Escribiendo…» mientras la IA piensa (lo pide el Worker de Juan). Un adorno: si el contenedor no está
+   * prendido NO se enciende por esto, no cuenta para los topes y nunca devuelve un error que valga reintentar.
+   */
+  async presencia(cuerpoTexto: string): Promise<{ status: number; cuerpo: unknown }> {
+    if (!this.#activo() || this.ctx.container?.running !== true) {
+      return { status: 200, cuerpo: { ok: true, mostrado: false, motivo: "el puente no está encendido" } };
+    }
+    if (cuerpoTexto.length > 2048) return { status: 400, cuerpo: { error: "Cuerpo demasiado grande." } };
+    try {
+      const respuesta = await Promise.race([
+        this.containerFetch("http://contenedor/presencia", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: cuerpoTexto,
+        }),
+        new Promise<null>((r) => setTimeout(() => r(null), 3000)),
+      ]);
+      if (!respuesta) return { status: 200, cuerpo: { ok: true, mostrado: false, motivo: "el contenedor no contestó a tiempo" } };
+      const texto = await respuesta.text();
+      try {
+        return { status: respuesta.status, cuerpo: JSON.parse(texto) };
+      } catch {
+        return { status: 200, cuerpo: { ok: true, mostrado: false } };
+      }
+    } catch {
+      return { status: 200, cuerpo: { ok: true, mostrado: false, motivo: "el contenedor no contestó" } };
+    }
+  }
+
   // ── Estado, QR y vinculación ─────────────────────────────────────────────
 
   async estadoPublico(): Promise<Record<string, unknown>> {
@@ -627,6 +673,7 @@ export class PuenteWa extends Container<Env> {
     const resumen = resumirEstado({
       activo,
       conexion: delContenedor?.conexion,
+      vinculando: delContenedor?.vinculando === true,
       vinculadoAlgunaVez: Boolean(diario.ultimaConexionVista) || sesion.vinculado,
       sinConexionDesde: diario.sinConexionDesde,
       ahora,
@@ -654,7 +701,17 @@ export class PuenteWa extends Container<Env> {
             entregasFallidas: delContenedor.entregasFallidas,
             ignorados: delContenedor.ignorados,
             enviosEnCola: delContenedor.enviosEnCola,
+            entrantesEnCola: delContenedor.entrantesEnCola,
             ultimoError: delContenedor.ultimoError,
+            ultimoCierre: delContenedor.ultimoCierre,
+            proximoIntentoEn: delContenedor.proximoIntentoEn,
+            vinculando: delContenedor.vinculando,
+            qrEnReposo: delContenedor.qrEnReposo,
+            bloqueo: delContenedor.bloqueo ?? null,
+            credencialesSinGuardar: delContenedor.credencialesSinGuardar,
+            atrasadosEntregados: delContenedor.atrasadosEntregados,
+            sinWhatsApp: delContenedor.sinWhatsApp,
+            avisoVersion: delContenedor.avisoVersion,
           }
         : { error: activo ? "el contenedor no respondió en 4 s (puede estar arrancando)" : "apagado" },
       sesion,
@@ -663,6 +720,7 @@ export class PuenteWa extends Container<Env> {
         vencido: latidoVencido(diario.ultimoLatidoEn, ahora),
         desconectadoSeguidos: diario.desconectadoSeguidos,
         reiniciosForzados: diario.reiniciosForzados,
+        reiniciosSeguidos: diario.reiniciosSeguidos,
         ultimoFallo: diario.ultimoFalloDelLatido,
         epoca: this.#epoca,
         arranquesContenedor: diario.arranquesContenedor,
@@ -717,11 +775,46 @@ export class PuenteWa extends Container<Env> {
     }
   }
 
+  /**
+   * «Desvincular»: el contenedor cierra la sesión en WhatsApp, borra la sesión entera (queda una copia) y
+   * abre una nueva para que salga el QR en la misma pantalla.
+   *
+   * Si el contenedor no contesta (colgado, a medio arrancar) el botón NO puede quedarse sin hacer nada: se
+   * apaga el contenedor, se borra la sesión aquí mismo (con su copia) y se levanta limpio. En ese caso
+   * WhatsApp no llegó a enterarse: el dispositivo sigue en la lista del teléfono hasta que se quite a mano.
+   */
   async desvincular(): Promise<{ status: number; cuerpo: unknown }> {
     if (!this.#activo()) return { status: 409, cuerpo: { error: "El puente está apagado." } };
     try {
-      const r = await this.containerFetch("http://contenedor/logout", { method: "POST" });
-      return { status: r.status, cuerpo: await r.json() };
+      const r = await Promise.race([
+        this.containerFetch("http://contenedor/logout", { method: "POST" }),
+        new Promise<null>((res) => setTimeout(() => res(null), 20_000)),
+      ]);
+      if (r && r.ok) return { status: r.status, cuerpo: await r.json() };
+    } catch {
+      /* sigue por el camino de respaldo */
+    }
+    try {
+      try {
+        await this.destroy();
+      } catch {
+        /* ya estaba apagado */
+      }
+      const alm = await this.#alm();
+      const copia = alm.hayCreds() ? alm.copiar().copia : null;
+      const borradas = alm.borrarSesion();
+      await this.ctx.storage.put("diario", { ...(await this.#diario()), ...reinicioPedido(new Date()) });
+      await this.#arrancar(true);
+      return {
+        status: 200,
+        cuerpo: {
+          ok: true,
+          borradas,
+          copia,
+          mensaje:
+            "Sesión borrada (el contenedor no contestaba, así que se reinició). En el teléfono, quita a mano el dispositivo en WhatsApp › Dispositivos vinculados.",
+        },
+      };
     } catch (e) {
       return { status: 502, cuerpo: { error: enmascarar(e instanceof Error ? e.message : String(e)) } };
     }

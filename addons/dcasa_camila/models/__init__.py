@@ -1,4 +1,5 @@
 from . import reglas
+from . import texto_libre
 from . import resend_campanas
 from . import permiso
 from . import partner_merge
@@ -8,6 +9,7 @@ from . import publico
 from . import envio
 from . import panel
 from . import remitente
+from . import libre
 from . import correo
 from . import conversacion
 from . import venta

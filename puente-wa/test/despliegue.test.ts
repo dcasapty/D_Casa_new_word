@@ -262,7 +262,7 @@ describe("higiene: ningún valor de secreto en el repositorio ni en los registro
 
   it("el QR se sirve solo por /api/qr (con token), y el único log del QR dice su número de orden", () => {
     const nucleo = leer("contenedor/nucleo.mjs");
-    expect(nucleo).toContain("QR nuevo disponible (#${qrGenerados}).");
+    expect(nucleo).toContain("QR nuevo disponible (#${estado.qrGenerados}).");
     const logs = [...nucleo.matchAll(/log\.(?:log|error)\(([^)]*)\)/g)].map((m) => m[1]);
     expect(logs.join("\n")).not.toMatch(/\bqr\b|toDataURL/);
   });

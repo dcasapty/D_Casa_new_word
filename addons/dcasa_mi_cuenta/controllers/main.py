@@ -17,7 +17,14 @@ terminar.
 from urllib.parse import urlsplit
 
 from odoo import http
-from odoo.addons.dcasa_socios.controllers.main import SESSION_AVISO, SociosDcasa, socio_por_pin
+from odoo.addons.dcasa_socios.controllers.main import (
+    OLVIDE,
+    SESSION_AVISO,
+    TEXTO_OLVIDE,
+    TITULOS_PIN,
+    SociosDcasa,
+    socio_por_pin,
+)
 from odoo.addons.portal.controllers.portal import CustomerPortal
 from odoo.exceptions import UserError
 from odoo.http import request
@@ -30,7 +37,6 @@ OPINIONES = '/mi-cuenta/opiniones'
 CORREO = '/mi-cuenta/correo'   # el enlace para verificar el correo (misión «completar tus datos»)
 # Lo que pasaba antes al terminar en /socios: la cuenta del socio vivía en /socios/cuenta.
 CUENTA_VIEJA = '/socios/cuenta'
-TEXTO_OLVIDE = "Hola D'CASA, olvidé mi PIN de Mi cuenta. ¿Me ayudan a cambiarlo?"
 # A dónde puede volver quien entra desde la tienda («Entra a tu cuenta» del checkout o del carrito). Solo estas rutas:
 # nada de otro dominio ni del panel (/odoo), que es solo del equipo por /master.
 REGRESOS = ('/shop/checkout', '/shop/cart', '/shop/address', '/shop/payment')
@@ -91,7 +97,7 @@ class MiCuenta(http.Controller):
     def _mc_entrar(self, valores=None):
         """«Entra a tu cuenta»: celular + PIN (el mismo formulario de /socios), o el correo de la tienda."""
         valores = dict(valores or {})
-        valores.setdefault('olvide', request.website._dcasa_whatsapp_url(TEXTO_OLVIDE))
+        valores.setdefault('olvide', OLVIDE)   # «¿Olvidaste tu PIN?»: elige uno nuevo él mismo (dcasa_socios)
         valores['redirect'] = _redirect_seguro(valores.get('redirect'))
         return self._mc_render('dcasa_mi_cuenta.entrar', valores)
 
@@ -290,7 +296,7 @@ class SociosMiCuenta(SociosDcasa):
             respuesta.template = 'dcasa_mi_cuenta.entrar'
             respuesta.qcontext.setdefault('ficha', request.env['res.partner'])
             respuesta.qcontext.setdefault('whatsapp', request.website._dcasa_whatsapp_url())
-            respuesta.qcontext.setdefault('olvide', request.website._dcasa_whatsapp_url(TEXTO_OLVIDE))
+            respuesta.qcontext.setdefault('olvide', OLVIDE)
             respuesta.qcontext['redirect'] = _redirect_seguro(respuesta.qcontext.get('redirect'))
             respuesta.headers['Cache-Control'] = 'no-store'
         return respuesta
@@ -326,6 +332,27 @@ class SociosMiCuenta(SociosDcasa):
     @http.route()
     def cambiar_pin(self, **datos):
         return self._a_mi_cuenta(super().cambiar_pin(**datos), DATOS)
+
+    # --- «¿Olvidaste tu PIN?», «Tengo un código» y «Elige tu PIN»: la lógica es de dcasa_socios; aquí, el marco
+
+    def _whatsapp_de_ayuda(self):
+        """El WhatsApp que la dueña puso en el sitio, con el mensaje de «olvidé mi PIN» ya escrito."""
+        url = request.website._dcasa_whatsapp_url(TEXTO_OLVIDE)
+        return url if url and not url.startswith('/') else super()._whatsapp_de_ayuda()
+
+    def _pagina_pin(self, paso, valores=None):
+        """Las mismas páginas, con el marco de Mi cuenta (la cabecera, la letra de 17 px y los botones de 48 px)."""
+        valores = dict(valores or {}, paso=paso, titulo=TITULOS_PIN[paso], pestana=f'{TITULOS_PIN[paso]} · Mi cuenta')
+        valores.setdefault('aviso', request.session.pop(SESSION_AVISO, None))
+        valores.setdefault('ficha', request.env['res.partner'])
+        valores.setdefault('whatsapp', request.website._dcasa_whatsapp_url())
+        valores.setdefault('whatsapp_ayuda', self._whatsapp_de_ayuda())
+        valores.setdefault('volver', INICIO)
+        return self._sin_guardar(request.render('dcasa_mi_cuenta.pin_ayuda', valores))
+
+    @http.route()
+    def pin_nuevo(self, **datos):
+        return self._a_mi_cuenta(super().pin_nuevo(**datos), INICIO)
 
 
 class PortalMiCuenta(CustomerPortal):

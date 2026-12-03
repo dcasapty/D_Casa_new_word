@@ -25,6 +25,21 @@ from ..models.ir_http import SESSION_PADRINO
 
 SESSION_SOCIO = 'dcasa_socio'
 SESSION_AVISO = 'dcasa_aviso'
+# Entre «abrí el enlace (o escribí el código)» y «elegí mi PIN»: la ficha y el SELLO del acceso, nunca el enlace ni el
+# código (las sesiones viven en la base). Ver models/acceso.py.
+SESSION_PIN_NUEVO = 'dcasa_pin_nuevo'
+OLVIDE = '/socios/pin/olvide'
+PIN_CODIGO = '/socios/pin/codigo'
+PIN_NUEVO = '/socios/pin/nuevo'
+TEXTO_OLVIDE = "Hola D'CASA, olvidé mi PIN de Mi cuenta. ¿Me ayudan a cambiarlo?"
+TITULOS_PIN = {
+    'olvide': '¿Olvidaste tu PIN?',
+    'enviado': 'Revisa tu correo',
+    'codigo': 'Tengo un código',
+    'abrir': 'Elige tu PIN',
+    'nuevo': 'Elige tu PIN',
+    'no_sirve': 'Ese enlace ya no sirve',
+}
 NO_COINCIDEN = 'Ese número y ese PIN no coinciden.'
 MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre',
          'Octubre', 'Noviembre', 'Diciembre']
@@ -135,8 +150,9 @@ class SociosDcasa(http.Controller):
         if socio._dcasa_bloqueada():
             espera = R.cuanto_queda(socio.dcasa_bloqueado_hasta, ahora)
             return self._render('dcasa_socios.socios_inicio', {
-                'error': f'Por seguridad, espera {espera} antes de volver a intentar, o pídenos en la tienda '
-                         f'que te desbloqueemos.', 'celular': celular})
+                'error': f'Por seguridad, espera {espera} antes de volver a intentar. Si olvidaste tu PIN, toca '
+                         f'«¿Olvidaste tu PIN?» y elige uno nuevo, o pídenos ayuda en la tienda.',
+                'celular': celular})
         try:
             correcto = socio._dcasa_pin_correcto(pin)
         except R.FaltaConfigurar:
@@ -271,8 +287,8 @@ class SociosDcasa(http.Controller):
             raise UserError('Ese número tuvo una cuenta que está retirada. Pasa por la tienda y te la '
                             'volvemos a activar.')
         if ficha.dcasa_reclamada:
-            raise UserError('Ese número ya tiene cuenta. Entra con tu PIN, o pídenos en la tienda que '
-                            'te lo reiniciemos.')
+            raise UserError('Ese número ya tiene cuenta. Entra con tu PIN; si lo olvidaste, toca «¿Olvidaste tu '
+                            'PIN?» en la página de entrar.')
         # Con puntos esperando o con compras, reclamarla exige el código impreso en la factura: sin eso, quien
         # supiera el celular de un vecino se quedaría con sus puntos o vería sus compras en «Mi cuenta».
         codigo_ok = R.codigo_normal(datos.get('codigo')) == ficha.dcasa_socio_codigo
@@ -451,6 +467,115 @@ class SociosDcasa(http.Controller):
         if self._socio_por_pin() or not self._socio_de_la_tienda():
             self._iniciar_sesion(socio)
         self._avisar('Tu PIN nuevo quedó guardado.', 'success')
+        return request.redirect('/socios/cuenta')
+
+    # ------------------------------------------------------------------------
+    # «Olvidé mi PIN» y «Tengo un código»: el cliente elige un PIN nuevo sin que nadie del equipo lo vea
+    # (models/acceso.py). Todas cuelgan de /socios/pin/: el borde les pone el mismo freno de intentos que al login.
+    # ------------------------------------------------------------------------
+
+    def _whatsapp_de_ayuda(self):
+        """«Escríbenos por WhatsApp» con el mensaje ya escrito, o '' si la empresa no tiene número."""
+        numero = R.solo_digitos(request.env.company.sudo()._dcasa_whatsapp())
+        if len(numero) == 8:   # número de Panamá sin el código de país
+            numero = f'507{numero}'
+        return whatsapp.enlace(numero, TEXTO_OLVIDE) if numero else ''
+
+    def _pagina_pin(self, paso, valores=None):
+        """Una página de «Olvidé mi PIN» (``paso``: olvide, enviado, codigo, abrir, nuevo o no_sirve). Nunca se guarda
+        ni se indexa, y no manda de dónde viene. dcasa_mi_cuenta la pinta con su marco."""
+        valores = dict(valores or {}, paso=paso, titulo=TITULOS_PIN[paso])
+        valores.setdefault('whatsapp_ayuda', self._whatsapp_de_ayuda())
+        valores.setdefault('volver', '/socios')
+        return self._sin_guardar(self._render('dcasa_socios.socios_pin_ayuda', valores))
+
+    @staticmethod
+    def _sin_guardar(respuesta):
+        respuesta.headers['Cache-Control'] = 'no-store'
+        respuesta.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        respuesta.headers['Referrer-Policy'] = 'no-referrer'
+        return respuesta
+
+    @http.route(OLVIDE, type='http', auth='public', website=True, methods=['GET', 'POST'], sitemap=False,
+                captcha='socios_olvide')
+    def olvide_pin(self, celular='', **kwargs):
+        """El cliente escribe su celular y, si su cuenta tiene correo, le llega un enlace para elegir un PIN nuevo.
+        La página contesta SIEMPRE lo mismo, exista o no ese celular: no es un buscador de quién es cliente. Si los
+        correos a clientes no están saliendo, no se ofrece el correo: se le dice que escriba por WhatsApp."""
+        Partner = request.env['res.partner'].sudo()
+        correos = Partner._dcasa_correos_a_clientes()
+        celular = celular if isinstance(celular, str) else ''
+        if request.httprequest.method != 'POST' or not correos:
+            return self._pagina_pin('olvide', {'correos': correos})
+        normal = R.celular_de_mostrador(celular)
+        if not normal:
+            return self._pagina_pin('olvide', {
+                'correos': correos, 'celular': celular,
+                'error': 'Ese número de celular no parece de Panamá. Son 8 números, como 6026-1919.'})
+        Partner._dcasa_olvide_pin(normal)
+        return self._pagina_pin('enviado', {'celular_fmt': R.celular_fmt(normal), 'minutos': R.MINUTOS_ENLACE_PIN})
+
+    @http.route(PIN_CODIGO, type='http', auth='public', website=True, methods=['GET', 'POST'], sitemap=False,
+                captcha='socios_codigo')
+    def pin_codigo(self, celular='', codigo='', **kwargs):
+        """El código que le dictaron en la tienda, con su celular. Si coincide, pasa a elegir su PIN."""
+        valores = {'minutos': R.MINUTOS_CODIGO_PIN}
+        if request.httprequest.method != 'POST':
+            return self._pagina_pin('codigo', valores)
+        ficha = request.env['res.partner'].sudo()._dcasa_acceso_por_codigo(celular, codigo)
+        if not ficha:
+            request.session.pop(SESSION_PIN_NUEVO, None)
+            valores.update(celular=celular if isinstance(celular, str) else '', error=(
+                'Ese celular y ese código no coinciden, o el código ya venció. Revisa los números o pide otro en la '
+                'tienda.'))
+            return self._pagina_pin('codigo', valores)
+        request.session[SESSION_PIN_NUEVO] = ficha._dcasa_acceso_pase(con_celular=True)
+        return request.redirect(PIN_NUEVO)
+
+    @http.route('/socios/pin/abrir', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
+    def pin_abrir(self, enlace='', **kwargs):
+        """El enlace del correo o del WhatsApp lleva su secreto DESPUÉS del «#» (así no queda en el registro de ningún
+        servidor ni viaja a otros sitios): la página lo lee y lo manda aquí. Si sirve, pasa a elegir su PIN. No se
+        gasta al abrirlo (lo abre también el revisor de enlaces del correo): se gasta al guardar el PIN."""
+        ficha = request.env['res.partner'].sudo()._dcasa_acceso_por_enlace(enlace)
+        if not ficha:
+            request.session.pop(SESSION_PIN_NUEVO, None)
+            return self._pagina_pin('no_sirve')
+        request.session[SESSION_PIN_NUEVO] = ficha._dcasa_acceso_pase()
+        return request.redirect(PIN_NUEVO)
+
+    @http.route(PIN_NUEVO, type='http', auth='public', website=True, methods=['GET', 'POST'], sitemap=False)
+    def pin_nuevo(self, **datos):
+        """«Elige tu PIN»: con el enlace o el código ya comprobados (el pase de la sesión). Al guardarlo se gasta el
+        acceso, se quita el candado y entra a su cuenta."""
+        Partner = request.env['res.partner'].sudo()
+        pase = request.session.get(SESSION_PIN_NUEVO)
+        ficha = Partner._dcasa_acceso_por_pase(pase)
+        enviado = request.httprequest.method == 'POST'
+        if not ficha:
+            request.session.pop(SESSION_PIN_NUEVO, None)
+            # Sin pase: la página busca el enlace después del «#» y lo manda a /socios/pin/abrir.
+            return self._pagina_pin('no_sirve' if enviado else 'abrir')
+        ya_dio_celular = bool(pase.get('celular'))
+        valores = {'pide_celular': not ya_dio_celular, 'pide_terminos': ficha._dcasa_acceso_pide_terminos()}
+        if not enviado:
+            return self._pagina_pin('nuevo', valores)
+        try:
+            ficha._dcasa_acceso_elegir_pin(
+                datos.get('pin'), datos.get('pin2'), acepta=bool(datos.get('acepta')),
+                celular=None if ya_dio_celular else (datos.get('celular') or ''))
+        except UserError as error:
+            if not ficha._dcasa_acceso_pendiente():   # se anuló por intentos, o venció mientras escribía
+                request.session.pop(SESSION_PIN_NUEVO, None)
+                return self._pagina_pin('no_sirve', {'error': error.args[0]})
+            valores['error'] = error.args[0]
+            return self._pagina_pin('nuevo', valores)
+        except R.FaltaConfigurar:
+            valores['error'] = 'El programa aún no está listo. Escríbenos por WhatsApp.'
+            return self._pagina_pin('nuevo', valores)
+        request.session.pop(SESSION_PIN_NUEVO, None)
+        self._iniciar_sesion(ficha)
+        self._avisar('Tu PIN nuevo quedó guardado. Ya estás en tu cuenta.', 'success')
         return request.redirect('/socios/cuenta')
 
     @http.route('/socios/terminos', type='http', auth='public', website=True, sitemap=True)

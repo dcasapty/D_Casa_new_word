@@ -86,7 +86,8 @@ class DcasaSocioAtencion(models.AbstractModel):
                                 order='id', limit=50).commercial_partner_id
         propias = self.env['res.company'].sudo().search([]).partner_id
         fichas = (fichas - propias).filtered(lambda ficha: not ficha._is_public())
-        return fichas.sorted(lambda ficha: (ficha.dcasa_celular != celular, not ficha.active, ficha.id))[:MAXIMO_DE_FICHAS]
+        fichas = fichas.sorted(lambda ficha: (ficha.dcasa_celular != celular, not ficha.active, ficha.id))
+        return fichas[:MAXIMO_DE_FICHAS]
 
     @api.model
     def _ficha_de(self, partner_id):

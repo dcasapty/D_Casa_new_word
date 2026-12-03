@@ -116,8 +116,16 @@ describe("decidirUpsert: ¿cliente, vendedora desde el teléfono, eco o nada?", 
     expect(decidirUpsert(msgTexto("hola", { de: jid, fromMe: true, ts: s(AHORA) }), "notify", ctx())).toEqual({ accion: "ignorar", motivo: "no_es_chat" });
   });
 
-  it("ignora el historial viejo (append) de otros", () => {
-    expect(decidirUpsert(msgTexto("viejo", { ts: s(AHORA) }), "append", ctx())).toEqual({ accion: "ignorar", motivo: "historial" });
+  it("lo que llegó mientras el puente estaba desconectado (append) SÍ es un mensaje del cliente", () => {
+    // Baileys entrega como `append` lo que WhatsApp guardó durante una reconexión o un reinicio. No es historial.
+    expect(decidirUpsert(msgTexto("¿siguen abiertos?", { ts: s(AHORA - 5 * 60_000) }), "append", ctx())).toEqual({ accion: "entrante" });
+    expect(decidirUpsert(msgTexto("de hace 3 horas", { ts: s(AHORA - 3 * 3600_000) }), "append", ctx())).toEqual({ accion: "entrante" });
+  });
+
+  it("un atrasado de más de un día, o sin fecha, no se entrega; tampoco un tipo de evento desconocido", () => {
+    expect(decidirUpsert(msgTexto("viejo", { ts: s(AHORA - ENTRANTE_VIGENTE_MS - 5000) }), "append", ctx())).toEqual({ accion: "ignorar", motivo: "viejo" });
+    expect(decidirUpsert(msgTexto("sin fecha", { ts: 0 }), "append", ctx())).toEqual({ accion: "ignorar", motivo: "atrasado_sin_fecha" });
+    expect(decidirUpsert(msgTexto("otro", { ts: s(AHORA) }), "prepend", ctx())).toEqual({ accion: "ignorar", motivo: "historial" });
   });
 
   it("ignora un mensaje de cliente de hace más de un día aunque llegue «en vivo»", () => {
