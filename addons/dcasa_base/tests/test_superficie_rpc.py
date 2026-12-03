@@ -694,6 +694,19 @@ LISTA_BLANCA = {
     ('dcasa_socios', 'dcasa.anular.compra.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',
     ('dcasa_socios', 'dcasa.compra.manual.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',
     ('dcasa_socios', 'dcasa.cobrar.premio.wizard', 'action_confirmar'): ASISTENTE + ' (vendedora)',
+    # Premios fáciles de poner (2026-12-03): el asistente «Nuevo premio», duplicar y «Ofrecer como premio».
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_elegir_producto'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_elegir_descuento'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_siguiente'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_detalles'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_atras'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_crear'):
+        ASISTENTE + ' (gerencia) Crea el premio como el usuario, sin sudo: lo frena el ACL de dcasa.premio.',
+    ('dcasa_socios', 'dcasa.premio', 'action_duplicar'): SIN_SUDO + ' Copia el premio (pausado) con copy().',
+    ('dcasa_socios', 'product.template', 'action_dcasa_ofrecer_como_premio'):
+        ACCION_VENTANA + ' Exige poder crear premios (Gerencia) antes de abrir el asistente.',
+    ('dcasa_socios', 'product.product', 'action_dcasa_ofrecer_como_premio'):
+        ACCION_VENTANA + ' Exige poder crear premios (Gerencia) antes de abrir el asistente.',
     ('dcasa_socios', 'account.move', 'button_draft'):
         OVERRIDE + ' Comprueba check_access("write") antes de anular puntos con sudo.',
     ('dcasa_socios', 'account.move', 'button_cancel'):
