@@ -43,11 +43,25 @@
         <field name="model">dcasa.cobrar.premio.wizard</field>
         <field name="arch" type="xml">
             <form string="Cobrar premio">
+                <field name="partner_id" invisible="1"/>
+                <field name="hay_pendientes" invisible="1"/>
+                <field name="canje_id" invisible="1"/>
                 <group>
                     <field name="order_id" readonly="1"/>
-                    <field name="codigo" placeholder="Código que enseña el cliente"/>
-                    <field name="canje_id" invisible="not canje_id" readonly="1"/>
                 </group>
+                <!-- La venta ya dice quién es el cliente: sus descuentos pedidos salen aquí para elegirlos con un toque. -->
+                <div invisible="not hay_pendientes">
+                    <label for="pendiente_id" string="Este cliente tiene estos descuentos pedidos. Toca el que va a usar:"/>
+                    <field name="pendiente_id" widget="radio" nolabel="1"/>
+                </div>
+                <p class="text-muted" invisible="hay_pendientes">
+                    Este cliente no tiene descuentos pedidos. Si te enseña un código, escríbelo aquí.
+                </p>
+                <group>
+                    <field name="codigo" placeholder="Código que enseña el cliente"/>
+                </group>
+                <p class="o_dcasa_premio_nota" invisible="not resumen"><field name="resumen"/></p>
+                <p class="o_dcasa_premio_ojo" invisible="not problema" role="alert"><field name="problema"/></p>
                 <footer>
                     <button name="action_confirmar" type="object" string="Aplicar a la venta" class="btn-primary"/>
                     <button special="cancel" string="Cancelar"/>

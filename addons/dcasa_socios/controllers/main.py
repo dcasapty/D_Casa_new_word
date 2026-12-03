@@ -381,37 +381,68 @@ class SociosDcasa(http.Controller):
 
     @http.route('/socios/premios', type='http', auth='public', website=True, sitemap=True)
     def premios(self, **kwargs):
-        """El catálogo de premios, público: lo que edita Gerencia en Socios > Premios. Pedir exige sesión."""
+        """El catálogo de premios, público: lo que arma Gerencia en Socios > Premios, por niveles («Hasta N pts»).
+        Pedir exige sesión; al visitante no se le enseña ningún saldo."""
         socio = self._socio()
         Canje = request.env['dcasa.canje'].sudo()
-        return self._render('dcasa_socios.socios_premios', {
-            'socio': socio,
-            'saldo': socio.dcasa_saldo if socio else 0,
+        # Niveles, candados y la meta salen de un solo sitio (models/premios.py), con lo que el socio puede USAR hoy.
+        catalogo = request.env['dcasa.premio']._dcasa_catalogo_por_niveles(socio)
+        respuesta = self._render('dcasa_socios.socios_premios', dict(
+            catalogo,
+            socio=socio,
+            saldo=socio.dcasa_saldo if socio else 0,
             # Lo que puede pedir HOY: los puntos de misiones esperan a su primera compra con puntos.
-            'canjeable': socio._dcasa_saldo_canjeable() if socio else 0,
-            'premios': request.env['dcasa.premio']._catalogo(),
-            'canjes': Canje.search([('partner_id', '=', socio.id), ('estado', '=', 'solicitado')]) if socio else Canje,
-            'historial': Canje.search([('partner_id', '=', socio.id), ('estado', '!=', 'solicitado')], limit=10)
+            canjeable=socio._dcasa_saldo_canjeable() if socio else 0,
+            canjes=Canje.search([('partner_id', '=', socio.id), ('estado', '=', 'solicitado')],
+                                order='expira_en asc, id asc') if socio else Canje,
+            historial=Canje.search([('partner_id', '=', socio.id), ('estado', '!=', 'solicitado')], limit=10)
             if socio else Canje,
-        })
+        ))
+        if socio:
+            self._pagina_privada(respuesta)
+        return respuesta
+
+    @staticmethod
+    def _pagina_privada(respuesta):
+        """Una página con datos de una persona: ni el navegador ni el borde la guardan, y no se indexa."""
+        respuesta.headers['Cache-Control'] = 'no-store'
+        respuesta.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        return respuesta
 
     @http.route('/socios/canjear', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
     def canjear(self, premio_id=None, volver='cuenta', **kwargs):
         socio = self._socio()
         if not socio:
             return request.redirect('/socios')
-        premio = request.env['dcasa.premio'].sudo().browse(int(premio_id or 0)).exists()
+        Premio = request.env['dcasa.premio'].sudo()
+        premio = Premio.browse(int(premio_id)).exists() if str(premio_id or '').strip().isdigit() else Premio
+        Canje = request.env['dcasa.canje']
         try:
+            if not premio:
+                raise UserError('Ese premio ya no está disponible. Elige otro.')
             if premio.libre:
                 raise UserError('Ese premio no se puede pedir desde aquí.')
-            canje = request.env['dcasa.canje']._pedir(socio, premio)
+            # Dos toques seguidos a «Pedir»: el segundo no pide otro ni enseña un error, lleva al mismo ticket.
+            canje = Canje._dcasa_pendiente_de(socio, premio) or Canje._pedir(socio, premio)
         except UserError as error:
             self._avisar(error.args[0], 'danger')
-        else:
-            horas = R.cargar_reglas()['canje']['vigenciaDelCodigoHoras']
-            donde = 'Recógelo en la tienda' if canje.premio_tipo == 'producto' else 'Enséñalo al pagar en la tienda'
-            self._avisar(f'Tu código es {canje.codigo}. {donde} en las próximas {horas} horas.', 'success')
-        return request.redirect(VOLVER.get(volver, VOLVER['cuenta']))
+            return request.redirect(VOLVER.get(volver, VOLVER['cuenta']))
+        # Al ticket: el código bien grande, qué es y hasta cuándo vale (lo que enseña en el mostrador).
+        return request.redirect(canje._dcasa_ticket()['url'])
+
+    @http.route('/socios/canjes/<string:codigo>', type='http', auth='public', website=True, sitemap=False)
+    def ticket(self, codigo, **kwargs):
+        """El ticket de un premio pedido. Solo lo ve su dueño: el de otra persona responde igual que uno que no
+        existe (404), para que nadie pruebe códigos."""
+        socio = self._socio()
+        if not socio:
+            return request.redirect('/socios')
+        canje = request.env['dcasa.canje'].sudo().search([
+            ('codigo', '=', R.codigo_normal(codigo)), ('partner_id', '=', socio.id)], limit=1)
+        if not canje:
+            raise request.not_found()
+        return self._pagina_privada(self._render('dcasa_socios.socios_ticket', {
+            'socio': socio, 'canje': canje, 'ticket': canje._dcasa_ticket()}))
 
     @http.route('/socios/canjes/<string:codigo>/cancelar', type='http', auth='public', website=True,
                 methods=['POST'], sitemap=False)

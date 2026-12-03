@@ -94,17 +94,6 @@ def dia_mes(valor):
     return f'{dia.day} {MESES[dia.month - 1]}' if dia else ''
 
 
-def fecha_hora(valor):
-    """«19 oct 2026, 6:29 p. m.» (hora de Panamá)."""
-    if not valor:
-        return ''
-    aware = valor if valor.tzinfo else pytz.utc.localize(valor)
-    local = aware.astimezone(TZ)
-    hora = local.hour % 12 or 12
-    sufijo = 'a. m.' if local.hour < 12 else 'p. m.'
-    return f'{fecha_corta(local.date())}, {hora}:{local.minute:02d} {sufijo}'
-
-
 def monto(valor):
     """«$1,070.50» (y «-$5.00»)."""
     valor = round(float(valor or 0.0), 2)
@@ -592,14 +581,10 @@ class DcasaMiCuenta(models.AbstractModel):
             equivale = ''   # sin canje.puntosPorDolar no se dice cuánto valen
         Canje = self.env['dcasa.canje'].sudo()
         estados = dict(ESTADOS_CANJE)
-        por_recoger = [{
-            'codigo': canje.codigo,
-            'premio': canje.premio_nombre,
-            'web': canje.origen == 'web',
-            'producto': canje.premio_tipo == 'producto',
-            'vence': fecha_hora(canje.expira_en),
-        } for canje in Canje.search([('partner_id', '=', ficha.id), ('estado', '=', 'solicitado')],
-                                    order='expira_en asc, id asc')]
+        # «Mis premios»: el mismo ticket que ve al pedir (código, qué es, hasta cuándo y su enlace), de dcasa_socios.
+        por_recoger = [canje._dcasa_ticket()
+                       for canje in Canje.search([('partner_id', '=', ficha.id), ('estado', '=', 'solicitado')],
+                                                 order='expira_en asc, id asc')]
         historial = [{
             'premio': canje.premio_nombre,
             'codigo': canje.codigo,
@@ -607,16 +592,25 @@ class DcasaMiCuenta(models.AbstractModel):
             'estado': estados.get(canje.estado, canje.estado),
             'entregado': canje.estado == 'entregado',
         } for canje in Canje.search([('partner_id', '=', ficha.id), ('estado', '!=', 'solicitado')], limit=10)]
-        premios = self.env['dcasa.premio']._catalogo().sorted(lambda p: (p.puntos, p.id))
-        alcanzables = premios.filtered(lambda p: p.puntos <= canjeable)
-        siguiente = premios.filtered(lambda p: p.puntos > canjeable)[:1]
-        tipos = dict(self.env['dcasa.movimiento']._fields['tipo'].selection)
-        movimientos = [{
-            'motivo': movimiento.motivo or tipos.get(movimiento.tipo, ''),
-            'fecha': fecha_corta(movimiento.ocurrido_en),
-            'puntos': ('+' if movimiento.puntos > 0 else '') + R.como_puntos(movimiento.puntos),
-            'positivo': movimiento.puntos > 0,
-        } for movimiento in self.env['dcasa.movimiento'].sudo().search([('partner_id', '=', ficha.id)], limit=30)]
+        # La meta (el siguiente premio y para cuál ya le alcanza) la calcula dcasa_socios: es la misma del catálogo.
+        Premio = self.env['dcasa.premio']
+        premios = Premio._catalogo().filtered(lambda premio: premio._se_puede_pedir(reglas))
+        meta = Premio._dcasa_meta(canjeable, premios)
+        siguiente = meta['siguiente']
+        # Movimientos por mes, con lo sumado y lo canjeado (ya neto de lo devuelto): también sale del libro.
+        meses = [{
+            'titulo': f"{MESES_LARGOS[mes['mes'] - 1].capitalize()} {mes['anio']}",
+            'abierto': indice == 0,   # el más reciente (el mes en curso, si tuvo movimientos) llega abierto
+            'sumados': R.como_puntos(mes['sumados']),
+            'canjeados': R.como_puntos(mes['canjeados']),
+            'descontados': R.como_puntos(mes['descontados']) if mes['descontados'] else '',
+            'movimientos': [{
+                'motivo': movimiento['motivo'],
+                'fecha': dia_mes(movimiento['dia']),
+                'puntos': ('+' if movimiento['puntos'] > 0 else '') + R.como_puntos(movimiento['puntos']),
+                'positivo': movimiento['puntos'] > 0,
+            } for movimiento in mes['movimientos']],
+        } for indice, mes in enumerate(ficha._dcasa_movimientos_por_mes())]
         codigo = ficha.dcasa_socio_codigo or ''
         link = f'{(base_url or "").rstrip("/")}/r/{codigo}' if codigo and es_socio else ''
         texto = (f"Te invito a D'CASA Panamá: muebles, colchones y todo para tu casa. Regístrate con mi código "
@@ -634,14 +628,12 @@ class DcasaMiCuenta(models.AbstractModel):
             'por_recoger': por_recoger,
             'historial': historial,
             'premios': len(premios),
-            'alcanza': alcanzables[-1:].name or '',
-            'siguiente': {'premio': siguiente.name, 'faltan': R.como_puntos(siguiente.puntos - canjeable),
-                          'porcentaje': max(0, min(100, canjeable * 100 // siguiente.puntos))
-                          if siguiente.puntos else 0}
-                         if siguiente else None,
+            'alcanza': meta['alcanza'],
+            'siguiente': {'premio': siguiente['premio'], 'faltan': R.como_puntos(siguiente['faltan']),
+                          'porcentaje': siguiente['porcentaje']} if siguiente else None,
             'ahijados': [{'nombre': ahijado._dcasa_nombre_publico(), 'compro': bool(ahijado.dcasa_referido_pagado_en)}
                          for ahijado in ficha.dcasa_ahijado_ids.sudo().filtered('active')],
-            'movimientos': movimientos,
+            'meses': meses,
             'link': link,
             'invitar': whatsapp.enlace(None, texto) if link else '',
             'qr': f'/report/barcode/?barcode_type=QR&value={quote(link, safe="")}&width=220&height=220' if link else '',
