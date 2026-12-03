@@ -149,7 +149,7 @@ class TestCorreoLibre(LibreComun):
         self.assertEqual((registro.texto, registro.asunto, registro.titulo), ('Primero lo bueno.', 'Un asunto', False))
         # Lo que sí se guarda sale escapado: un «&» o unas comillas no rompen el correo.
         guardado = Camila.guardar(campana['id'], {'texto': 'Tom & Jerry dicen "hola" a 5 pasos'})['campana']
-        self.assertIn('Tom &amp; Jerry dicen "hola" a 5 pasos', guardado['html'])
+        self.assertIn('Tom &amp; Jerry dicen &#34;hola&#34; a 5 pasos', guardado['html'])
         self.assertEqual(guardado['libre']['cifras'], ['5'])
         self.assertEqual(guardado['fuente'], 'Lo editó una persona')
 
@@ -228,9 +228,12 @@ class TestCorreoLibre(LibreComun):
         self.con_clave()
         Partner = self.env['res.partner']
         self.permiso(self.ana, self.beto)
-        # Dos fichas con el mismo correo (las dos con permiso): le llega una sola vez.
-        gemela = Partner.create({'name': 'Ana Zzcm Repetida', 'email': 'ANA.ZZCM@example.com'})
+        # Dos fichas con el mismo correo (las dos con permiso; las de antes de «un correo, una persona», o las que
+        # llegaron por una importación): le llega una sola vez.
+        gemela = Partner.with_context(dcasa_sin_duplicados=True).create(
+            {'name': 'Ana Zzcm Repetida', 'email': 'ANA.ZZCM@example.com', 'phone': '6000-1099'})
         self.permiso(gemela)
+        self.assertEqual(gemela.dcasa_promos_estado, 'si')
         # Sin permiso, y con baja: no les llega.
         baja = Partner.create({'name': 'Dora Zzcm', 'email': 'dora.zzcm@example.com'})
         self.permiso(baja)
@@ -306,7 +309,9 @@ class TestCorreoLibre(LibreComun):
         de_productos = self.armar()['campana']
         with self.assertRaisesRegex(UserError, 'Los correos a clientes están apagados'):
             self.enviar(de_productos)
-        self.assertFalse(self.resend.llamadas)
+        # Nada tocó los contactos ni las campañas de Resend (solo se le preguntó por el dominio del remitente).
+        self.assertFalse([llamada for llamada in self.resend.llamadas if not llamada[1].startswith('/domains')])
+        self.resend.llamadas.clear()
         # La prueba a mi correo sí sale con el interruptor apagado (va solo al equipo, por la política de siempre).
         with self.correo_transaccional() as post:
             resultado = self.Camila.with_user(self.marketing).enviar_prueba(campana['id'])

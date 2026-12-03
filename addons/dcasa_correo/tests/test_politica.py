@@ -70,3 +70,21 @@ class TestPolitica(BaseCase):
         self.assertEqual(P.puede_salir('verificacion', True, 'produccion', socio, []), (True, ''))
         self.assertEqual(P.puede_salir('verificacion', False, 'produccion', socio, []), (False, P.MOTIVO_APAGADO))
         self.assertEqual(P.puede_salir('verificacion', True, 'staging', socio, []), (False, P.MOTIVO_STAGING))
+
+    def test_el_enlace_para_elegir_el_pin_sale_como_acceso_y_con_el_interruptor_de_la_verificacion(self):
+        """«Olvidé mi PIN» y «Atender a un socio» (dcasa_socios) marcan su correo como ``acceso``: es de D'CASA, no un
+        automático de Odoo. dcasa_socios pregunta «¿va a salir?» con la clase ``verificacion`` y manda con ``acceso``:
+        las dos tienen que dar SIEMPRE la misma respuesta, o la web prometería un correo que no sale."""
+        self.assertEqual(P.clase_de_correo('res.partner', 'email_outgoing', False, 'acceso'), 'acceso')
+        self.assertIn('acceso', P.CLASES_A_CLIENTES)
+        self.assertIn('verificacion', P.CLASES_A_CLIENTES)
+        socio = ['socio.pin@example.com']
+        for encendido in (True, False):
+            for entorno in ('produccion', 'staging', '', 'desarrollo'):
+                with self.subTest(encendido=encendido, entorno=entorno):
+                    self.assertEqual(P.puede_salir('acceso', encendido, entorno, socio, []),
+                                     P.puede_salir('verificacion', encendido, entorno, socio, []))
+        self.assertEqual(P.puede_salir('acceso', True, 'produccion', socio, []), (True, ''))
+        self.assertEqual(P.puede_salir('acceso', False, 'produccion', socio, []), (False, P.MOTIVO_APAGADO))
+        self.assertEqual(P.puede_salir('acceso', True, 'staging', socio, []), (False, P.MOTIVO_STAGING))
+

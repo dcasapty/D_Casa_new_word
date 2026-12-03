@@ -64,11 +64,11 @@ FORMULARIO = """
 
 EDITAR = """
     // El texto: se escribe y, al tocar el chip de un dato, queda puesto donde estaba el cursor.
-    escribir(texto, 'Hola ');
+    escribir(texto, 'Hola :');
     texto.setSelectionRange(5, 5);
     document.querySelector('.o_camila_campo[data-campo="nombre"]').click();
-    await esperar(() => texto.value === 'Hola {nombre}', 'el dato de la persona en el texto');
-    escribir(texto, texto.value + ':\\n\\nTe esperamos este mes con **ideas para tu sala**.');
+    await esperar(() => texto.value === 'Hola {nombre}:', 'el dato de la persona donde estaba el cursor');
+    escribir(texto, texto.value + '\\n\\nTe esperamos este mes con **ideas para tu sala**.');
     const respaldo = await esperar(() => document.querySelector('input.o_camila_si_falta'),
                                    '«Si no sabemos su nombre»');
     escribir(respaldo, 'vecino');

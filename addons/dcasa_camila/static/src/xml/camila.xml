@@ -448,7 +448,7 @@
                 </div>
                 <div t-if="editable" class="o_camila_imagen_botones">
                     <input type="file" accept="image/jpeg,image/png,image/webp" class="d-none o_camila_imagen_archivo"
-                           t-ref="archivoImagen" t-on-change="subirImagen" aria-label="Imagen del correo"/>
+                           t-on-change="subirImagen" aria-label="Imagen del correo"/>
                     <button type="button" class="btn btn-secondary o_camila_imagen_subir"
                             t-att-disabled="state.ocupado" t-on-click="elegirImagen">
                         <i class="fa fa-upload me-1" aria-hidden="true"/>
@@ -479,7 +479,7 @@
                    t-att-maxlength="d.limites.titulo" t-att-disabled="!editable"
                    t-model="state.borrador.libre.titulo" t-on-input="marcarSucio"/>
             <label class="o_camila_etiqueta" for="o_camila_texto_libre">Texto</label>
-            <textarea id="o_camila_texto_libre" class="form-control o_camila_texto_libre" rows="9" t-ref="textoLibre"
+            <textarea id="o_camila_texto_libre" class="form-control o_camila_texto_libre" rows="9"
                       t-att-maxlength="d.limites.texto" t-att-disabled="!editable"
                       t-model="state.borrador.libre.texto" t-on-input="marcarSucio"/>
             <p class="o_camila_ayuda o_camila_ayuda_texto">Escribe como en un mensaje: una línea en blanco separa los

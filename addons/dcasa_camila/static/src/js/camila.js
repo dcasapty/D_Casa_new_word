@@ -11,7 +11,7 @@
  * imagen, un título, el texto que escribe la persona y un botón. El texto es sencillo (el servidor lo revisa y lo vuelve
  * HTML seguro); los datos de cada persona ({nombre}, {puntos}…) se ponen tocando un chip. La IA no escribe nada ahí.
  */
-import { Component, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
@@ -293,9 +293,6 @@ export class CamilaPanel extends Component {
             remitente: "",
         });
         this.inicial = this.props.action?.params?.campana_id || false;
-        // El correo libre: el cuadro del texto (para poner un dato donde está el cursor) y el archivo de la imagen.
-        this.textoLibre = useRef("textoLibre");
-        this.archivoImagen = useRef("archivoImagen");
         onMounted(() => this.cargar(this.inicial));
     }
 
@@ -510,9 +507,11 @@ export class CamilaPanel extends Component {
     }
 
     // --- El correo libre -----------------------------------------------------------------------------------------
-    elegirImagen() {
-        if (this.archivoImagen.el) {
-            this.archivoImagen.el.click();
+    /** «Subir una imagen»: abre el selector de archivos que está junto al botón. */
+    elegirImagen(ev) {
+        const archivo = ev.currentTarget.parentElement.querySelector("input.o_camila_imagen_archivo");
+        if (archivo) {
+            archivo.click();
         }
     }
 
@@ -554,7 +553,7 @@ export class CamilaPanel extends Component {
             return;
         }
         const libre = this.state.borrador.libre;
-        const cuadro = this.textoLibre.el;
+        const cuadro = document.getElementById("o_camila_texto_libre");
         const desde = cuadro ? cuadro.selectionStart : null;
         const hasta = cuadro ? cuadro.selectionEnd : null;
         libre.texto = textoConCampo(libre.texto, clave, desde, hasta);

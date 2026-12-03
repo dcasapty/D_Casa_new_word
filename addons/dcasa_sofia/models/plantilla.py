@@ -37,19 +37,28 @@ class SofiaPlantilla(models.Model):
         help='Puedes usar: {nombre} (su nombre de pila, si su ficha lo tiene), {vendedora} (quien lo envía), '
              '{interes} (lo que le interesó), {cotizacion} (número), {vence} (hasta cuándo vale; en un apartado, '
              'hasta cuándo se le guarda), {para_cuando} (lo que dijo), {que_falta} (los datos que faltan) y '
-             '{apartado} (el número del pedido apartado). Sin precios ni cifras.')
+             '{apartado} (el número del pedido apartado). Escríbelas tal cual (en minúsculas y sin tildes). Cada '
+             'mensaje acepta solo las que ahí siempre tienen dato; al guardar se te dice cuáles. Sin precios ni '
+             'cifras.')
 
     _clave_unica = models.Constraint('UNIQUE(clave)', 'Ya hay un mensaje para eso.')
 
     @api.constrains('texto')
     def _check_texto(self):
         for plantilla in self:
-            desconocidas = R.claves_desconocidas(plantilla.texto)
+            # Lo que este mensaje puede llevar: solo lo que ahí siempre tiene con qué llenarse, escrito tal cual. Una
+            # clave mal escrita («{Nombre}», «{cotización}») le llegaría al cliente con todo y llaves.
+            desconocidas = R.claves_desconocidas(plantilla.texto, plantilla.clave)
             if desconocidas:
                 raise ValidationError(self.env._(
-                    'Sofía no sabe llenar %(claves)s. Usa solo: %(validas)s.',
+                    'Sofía no sabe llenar %(claves)s en este mensaje. Aquí puedes usar solo: %(validas)s (tal cual, '
+                    'en minúsculas y sin tildes).',
                     claves=', '.join(f'{{{c}}}' for c in desconocidas),
-                    validas=', '.join(f'{{{c}}}' for c in R.CLAVES_DE_PLANTILLA)))
+                    validas=', '.join(f'{{{c}}}' for c in R.CLAVES_POR_PLANTILLA.get(
+                        plantilla.clave, R.CLAVES_DE_PLANTILLA))))
+            if R.llaves_sueltas(plantilla.texto):
+                raise ValidationError(self.env._(
+                    'Hay una llave { o } suelta en el mensaje: cada dato va entre las dos, como {nombre}.'))
             if len(plantilla.texto or '') > MAX_TEXTO:
                 raise ValidationError(self.env._('El mensaje es muy largo (máximo %s letras).', MAX_TEXTO))
 

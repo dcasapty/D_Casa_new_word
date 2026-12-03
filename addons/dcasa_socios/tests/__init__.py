@@ -18,3 +18,6 @@ from . import test_solo_lo_suyo
 from . import test_registro_correo
 from . import test_ranking
 from . import test_misiones
+from . import test_acceso_pin
+from . import test_atender
+from . import test_auditoria_acceso

@@ -211,6 +211,33 @@ class TestPideNoContactar(BaseCase):
             with self.subTest(texto=texto):
                 self.assertTrue(H.pide_no_contactar(texto))
 
+    def test_baja_con_cortesias_y_dame_de_baja(self):
+        """Lo que la gente contesta a «responde BAJA» casi nunca es la palabra sola (auditoría de Sofía, 2026-12-03)."""
+        for texto in ('BAJA por favor', 'Baja gracias', 'BAJA 🙏', '"BAJA"', '*BAJA*', '«Baja»', 'Baja, gracias',
+                      'baja 👍', 'Baja porfa', 'BAJA.. no me interesa', 'Stop please', 'STOP 🛑', 'Dame de baja',
+                      'deme de baja', 'Dénme de baja', 'darme de baja por favor', 'Quiero darme de baja',
+                      'quiero que me den de baja', '¿Me pueden dar de baja?', 'den de baja mi número', 'me doy de baja'):
+            with self.subTest(texto=texto):
+                self.assertTrue(H.pide_no_contactar(texto))
+                self.assertEqual(H.solo_dice_baja(texto), 'de baja' not in texto.lower())
+
+    def test_baja_dentro_de_otra_frase_no_es_pedir_la_baja(self):
+        for texto in ('la cama baja', 'bajamos el precio', '¿tienen cama baja?', 'Baja el precio y la compro',
+                      'baja mañana mi esposo a verla', 'Quiero la baja', 'quiero una mesa de baja altura',
+                      'quiero dar de baja el pedido', 'la base baja por favor', 'ok baja', 'baja 50%',
+                      'Baja calidad no quiero', 'stop motion', 'trabajamos de lunes a sábado',
+                      'baja por favor gracias muchas mil ya ok'):   # demasiado largo para ser solo eso
+            with self.subTest(texto=texto):
+                self.assertFalse(H.pide_no_contactar(texto))
+
+    def test_un_mensaje_nuestro_que_pregunta_con_la_palabra_baja(self):
+        self.assertTrue(H.pregunta_con_baja('¡Claro! ¿La quieres alta o baja?'))
+        self.assertTrue(H.pregunta_con_baja('Tenemos la base BAJA en gris.'))
+        self.assertFalse(H.pregunta_con_baja('Si prefieres que no te escribamos por aquí, responde BAJA.'))
+        self.assertFalse(H.pregunta_con_baja('Contesta "baja" y no te escribimos más.'))
+        self.assertFalse(H.pregunta_con_baja('Hola, ¿en qué te ayudo?'))
+        self.assertFalse(H.pregunta_con_baja(None))
+
     def test_conversacion_normal_no_lo_activa(self):
         for texto in ('Hola, ¿tienen camas queen?', 'Escríbeme mañana por la tarde', 'me interesa el colchón',
                       '¿Me puedes escribir el precio?', '', None, 'Es para enviar el pedido a Arraiján',

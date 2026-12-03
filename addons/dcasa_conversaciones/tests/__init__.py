@@ -64,4 +64,5 @@ from . import (
 )
 from . import test_brian_voz
 from . import test_seguir_qr
+from . import test_seguir_qr_revision
 from . import test_whatsapp_envio
