@@ -584,7 +584,9 @@
                         <label for="mc_correo" class="o_dcasa_mc_elegir_titulo">Tu correo</label>
                         <input id="mc_correo" name="correo" type="email" class="form-control" autocomplete="email"
                                inputmode="email" placeholder="tucorreo@ejemplo.com"/>
-                        <p class="o_dcasa_mc_nota mt-1">Te mandamos un enlace para verificarlo.</p>
+                        <p t-if="datos['correos']" class="o_dcasa_mc_nota mt-1">Te mandamos un enlace para verificarlo.</p>
+                        <p t-else="" class="o_dcasa_mc_nota mt-1">Lo guardamos. Por ahora no podemos mandarte el correo para
+                            verificarlo: vuelve pronto y lo verificas aquí mismo.</p>
                     </t>
                     <fieldset t-if="datos['falta_cumple']" class="mb-2">
                         <legend class="o_dcasa_mc_elegir_titulo">Tu cumpleaños</legend>
@@ -608,11 +610,24 @@
                 </form>
                 <div t-if="not datos['falta_correo'] and not datos['correo_verificado']" class="o_dcasa_mc_verificar">
                     <p class="mb-2">Tu correo <strong t-out="datos['correo']"/> todavía no está verificado.</p>
-                    <form action="/mi-cuenta/datos/verificar-correo" method="post">
+                    <form t-if="datos['correos']" action="/mi-cuenta/datos/verificar-correo" method="post">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
                             <i class="fa fa-envelope-o me-2" aria-hidden="true"/>Verificar mi correo</button>
                     </form>
+                    <p t-else="" class="o_dcasa_mc_nota mb-0">Por ahora no podemos mandarte el correo para verificarlo.
+                        Vuelve pronto: lo verificas aquí mismo.</p>
+                    <!-- ¿Lo escribió mal? Mientras no esté verificado, lo corrige aquí (antes, solo por WhatsApp). -->
+                    <details t-if="datos['corrige_correo']" class="o_dcasa_mc_corregir mt-3">
+                        <summary>¿Lo escribiste mal? Corrígelo</summary>
+                        <form action="/mi-cuenta/datos/completar" method="post" class="o_dcasa_mc_formulario mt-2">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <label for="mc_correo_nuevo" class="o_dcasa_mc_elegir_titulo">Tu correo, bien escrito</label>
+                            <input id="mc_correo_nuevo" name="correo" type="email" class="form-control" autocomplete="email"
+                                   inputmode="email" placeholder="tucorreo@ejemplo.com" required="required"/>
+                            <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn mt-2">Guardar mi correo</button>
+                        </form>
+                    </details>
                 </div>
             </section>
 
@@ -648,7 +663,7 @@
          El enlace que le llegó al correo (misión «completar tus datos»). No pide sesión: se abre desde el correo. -->
     <template id="correo_verificado" name="Mi cuenta: correo verificado">
         <t t-call="dcasa_mi_cuenta.marco">
-            <t t-set="titulo" t-value="'Correo verificado' if ok else 'Enlace vencido'"/>
+            <t t-set="titulo" t-value="'Correo verificado' if ok else ('Confirma tu correo' if confirmar else 'Enlace vencido')"/>
             <t t-set="pestana">Tu correo · Mi cuenta</t>
             <section class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta" aria-labelledby="mc_correo">
                 <t t-if="ok">
@@ -656,14 +671,26 @@
                     <p>Tu correo quedó verificado. Si ya tienes tu cumpleaños puesto, la misión «Completa tus datos» suma sus
                         puntos a tu saldo.</p>
                 </t>
+                <t t-elif="confirmar">
+                    <!-- Abrir el enlace no verifica nada (lo abren también los revisores de enlaces del correo): verifica
+                         este botón. -->
+                    <h2 id="mc_correo" class="o_dcasa_mc_h2">Un toque más</h2>
+                    <p>Toca el botón para confirmar que este correo es tuyo.</p>
+                    <form method="post" t-att-action="request.httprequest.path">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <button type="submit" class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn">Confirmar mi correo</button>
+                    </form>
+                </t>
                 <t t-else="">
                     <h2 id="mc_correo" class="o_dcasa_mc_h2">Ese enlace ya no sirve</h2>
                     <p>Puede que ya lo hayas usado, que haya vencido o que tu correo haya cambiado. Entra a Mis datos y
                         pide otro con «Verificar mi correo».</p>
                 </t>
-                <a t-if="con_sesion" t-att-href="'/mi-cuenta/puntos#misiones' if ok else '/mi-cuenta/datos#completar'"
-                   class="btn btn-primary w-100 o_dcasa_mc_btn" t-out="'Ver mis misiones' if ok else 'Ir a Mis datos'"/>
-                <a t-else="" href="/mi-cuenta" class="btn btn-primary w-100 o_dcasa_mc_btn">Entrar a mi cuenta</a>
+                <t t-if="not confirmar">
+                    <a t-if="con_sesion" t-att-href="'/mi-cuenta/puntos#misiones' if ok else '/mi-cuenta/datos#completar'"
+                       class="btn btn-primary w-100 o_dcasa_mc_btn" t-out="'Ver mis misiones' if ok else 'Ir a Mis datos'"/>
+                    <a t-else="" href="/mi-cuenta" class="btn btn-primary w-100 o_dcasa_mc_btn">Entrar a mi cuenta</a>
+                </t>
             </section>
         </t>
     </template>

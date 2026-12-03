@@ -146,6 +146,40 @@ class ResendFalso:
             else:
                 contacto['segmentos'].discard(encontrado.group(2))
             return respuesta(200, {'id': encontrado.group(2)})
+        de_datos = self._atender_datos(metodo, ruta, cuerpo, params)
+        if de_datos is not None:
+            return de_datos
+        if ruta == '/broadcasts' and metodo == 'POST':
+            nuevo = self._id('bc')
+            self.broadcasts[nuevo] = dict(cuerpo, status='draft')
+            return respuesta(200, {'object': 'broadcast', 'id': nuevo})
+        encontrado = re.fullmatch(r'/broadcasts/([^/]+)(/send|/recipients)?', ruta)
+        if encontrado and encontrado.group(1) in self.broadcasts:
+            broadcast = self.broadcasts[encontrado.group(1)]
+            if encontrado.group(2) == '/send' and metodo == 'POST':
+                broadcast['status'] = self.estado_al_enviar   # «sent»; una prueba lo deja «queued» para esperar
+                broadcast['enviado_a'] = sorted(c for c, baja in self.en_segmento(broadcast['segment_id']).items()
+                                                if not baja)
+                return respuesta(200, {'id': encontrado.group(1)})
+            if encontrado.group(2) == '/recipients' and metodo == 'GET':
+                # Un número (cuántos, con correos inventados) o la lista de correos de ese evento.
+                valor = self.destinatarios.get((encontrado.group(1), params.get('type')), 0)
+                correos = valor if isinstance(valor, list) else [f'r{i}@example.com' for i in range(valor)]
+                return self._pagina([{'id': f'r{i}', 'contact_id': None, 'email': correo}
+                                     for i, correo in enumerate(correos)], params)
+            if not encontrado.group(2) and metodo == 'GET':
+                return respuesta(200, {'object': 'broadcast', 'id': encontrado.group(1),
+                                       'status': broadcast['status']})
+            if not encontrado.group(2) and metodo == 'DELETE':
+                if broadcast['status'] not in ('draft', 'scheduled'):
+                    return respuesta(422, {'message': 'Only draft or scheduled broadcasts can be deleted'})
+                del self.broadcasts[encontrado.group(1)]
+                return respuesta(200, {'object': 'broadcast', 'id': encontrado.group(1), 'deleted': True})
+        return respuesta(404, {'message': 'not found'})
+
+    def _atender_datos(self, metodo, ruta, cuerpo, params):
+        """Las propiedades de contacto y un contacto con las suyas (los datos de cada persona de un correo libre).
+        ``None`` si la ruta no es de esto."""
         if ruta == '/contact-properties' and metodo == 'GET':
             return self._pagina(list(self.propiedades.values()), params)
         if ruta == '/contact-properties' and metodo == 'POST':
@@ -179,33 +213,7 @@ class ResendFalso:
                 'unsubscribed': contacto['unsubscribed'],
                 'properties': {clave: {'value': valor, 'type': self.propiedades[clave]['type']}
                                for clave, valor in (contacto.get('propiedades') or {}).items() if valor is not None}})
-        if ruta == '/broadcasts' and metodo == 'POST':
-            nuevo = self._id('bc')
-            self.broadcasts[nuevo] = dict(cuerpo, status='draft')
-            return respuesta(200, {'object': 'broadcast', 'id': nuevo})
-        encontrado = re.fullmatch(r'/broadcasts/([^/]+)(/send|/recipients)?', ruta)
-        if encontrado and encontrado.group(1) in self.broadcasts:
-            broadcast = self.broadcasts[encontrado.group(1)]
-            if encontrado.group(2) == '/send' and metodo == 'POST':
-                broadcast['status'] = self.estado_al_enviar   # «sent»; una prueba lo deja «queued» para esperar
-                broadcast['enviado_a'] = sorted(c for c, baja in self.en_segmento(broadcast['segment_id']).items()
-                                                if not baja)
-                return respuesta(200, {'id': encontrado.group(1)})
-            if encontrado.group(2) == '/recipients' and metodo == 'GET':
-                # Un número (cuántos, con correos inventados) o la lista de correos de ese evento.
-                valor = self.destinatarios.get((encontrado.group(1), params.get('type')), 0)
-                correos = valor if isinstance(valor, list) else [f'r{i}@example.com' for i in range(valor)]
-                return self._pagina([{'id': f'r{i}', 'contact_id': None, 'email': correo}
-                                     for i, correo in enumerate(correos)], params)
-            if not encontrado.group(2) and metodo == 'GET':
-                return respuesta(200, {'object': 'broadcast', 'id': encontrado.group(1),
-                                       'status': broadcast['status']})
-            if not encontrado.group(2) and metodo == 'DELETE':
-                if broadcast['status'] not in ('draft', 'scheduled'):
-                    return respuesta(422, {'message': 'Only draft or scheduled broadcasts can be deleted'})
-                del self.broadcasts[encontrado.group(1)]
-                return respuesta(200, {'object': 'broadcast', 'id': encontrado.group(1), 'deleted': True})
-        return respuesta(404, {'message': 'not found'})
+        return None
 
     def _contacto_de(self, clave):
         """El contacto por su correo (tal como se escribió en Resend) o por su id, como la API de Resend."""
@@ -275,8 +283,8 @@ class CamilaComun(TransactionCase):
         ICP = self.env['ir.config_parameter'].sudo()
         ICP.set_param('dcasa_brian.proveedor', 'prueba')
         ICP.set_param('dcasa_brian.modelo', 'prueba')
-        # El interruptor de los correos a clientes (Ajustes › Correo a clientes): encendido, como en producción. Apagado,
-        # ninguna campaña sale (``tests/test_libre.py`` lo prueba).
+        # El interruptor de los correos a clientes (Ajustes › Correo a clientes): encendido, como en producción.
+        # Apagado, ninguna campaña sale (``tests/test_libre.py`` lo prueba).
         ICP.set_param('dcasa_correo.enviar_a_clientes', 'True')
         P.fijar_guion([])
         self.Camila = self.env['dcasa.camila']

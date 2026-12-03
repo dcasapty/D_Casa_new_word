@@ -54,7 +54,8 @@ CLASE_CORREO = 'verificacion'
 LOTE_DEL_RELOJ = 500
 # Lo que solo escribe el enlace del correo (nunca una persona a mano).
 CAMPOS_DEL_ENLACE = frozenset({'dcasa_correo_verificado', 'dcasa_correo_verificado_en', 'dcasa_correo_secreto',
-                               'dcasa_correo_enlace_en', 'dcasa_correo_enlace_usado'})
+                               'dcasa_correo_enlace_en', 'dcasa_correo_enlace_usado', 'dcasa_correo_intentos',
+                               'dcasa_correo_intentos_desde'})
 
 
 def _huella(token):
@@ -82,6 +83,9 @@ class ResPartner(models.Model):
     dcasa_correo_enlace_usado = fields.Char(copy=False, groups='base.group_system')
     dcasa_correo_enlace_en = fields.Datetime(string='Último enlace de verificación', readonly=True, copy=False,
                                              groups='base.group_system')
+    # Freno de «guardar mi correo» desde Mi cuenta: cuántas veces en la hora que empezó en ``_desde``.
+    dcasa_correo_intentos = fields.Integer(copy=False, groups='base.group_system')
+    dcasa_correo_intentos_desde = fields.Datetime(copy=False, groups='base.group_system')
     dcasa_saldo_canjeable = fields.Integer(
         string='Puntos que puede usar', compute='_compute_dcasa_saldo_canjeable',
         help='El saldo menos los puntos de misiones mientras no tenga una compra que le dio puntos. Sale del libro: '
@@ -369,15 +373,39 @@ class ResPartner(models.Model):
     # Completar los datos (Mi cuenta): solo se llena lo vacío
     # ------------------------------------------------------------------------
 
-    def _dcasa_completar_datos(self, correo='', cumple=''):
-        """Llena SOLO lo que la ficha tiene vacío, como al reclamar la cuenta: un correo o un cumpleaños ya puestos no
-        se cambian desde la web (un cumpleaños movido cobraría el regalo de cumpleaños dos veces en el año). Lanza
-        ``UserError`` con el texto que ve el socio. Devuelve lo que guardó: ``{'email': ..., 'dcasa_cumple': ...}``."""
+    def _dcasa_correo_se_puede_corregir(self):
+        """¿Puede el socio escribir (o corregir) su correo él mismo? Sí mientras no esté verificado: uno mal escrito no
+        se podía arreglar sin escribir por WhatsApp. Uno ya verificado no se cambia desde la web."""
+        self.ensure_one()
+        return not self.commercial_partner_id.sudo()._dcasa_correo_esta_verificado()
+
+    def _dcasa_contar_intento_de_correo(self, ahora=None):
+        """Cuenta un intento de guardar un correo desde Mi cuenta. Al pasar de ``CORREOS_POR_HORA`` en una hora, lanza
+        ``UserError``: así la respuesta «no pudimos guardar ese correo» no sirve para ir probando correos ajenos."""
+        self.ensure_one()
+        ficha = self.commercial_partner_id.sudo()
+        ahora = ahora or fields.Datetime.now()
+        desde = ficha.dcasa_correo_intentos_desde
+        intentos = ficha.dcasa_correo_intentos
+        if not desde or ahora - desde >= timedelta(hours=1):
+            desde, intentos = ahora, 0
+        if intentos >= R.CORREOS_POR_HORA:
+            raise UserError(self.env._(
+                'Ya probaste varias veces con tu correo. Inténtalo otra vez en una hora o escríbenos por WhatsApp.'))
+        ficha.write({'dcasa_correo_intentos': intentos + 1, 'dcasa_correo_intentos_desde': desde})
+
+    def _dcasa_completar_datos(self, correo='', cumple='', ahora=None):
+        """Llena lo que la ficha tiene vacío, como al reclamar la cuenta: un cumpleaños ya puesto no se cambia desde la
+        web (movido, cobraría el regalo de cumpleaños dos veces en el año). El correo se puede escribir o CORREGIR
+        mientras no esté verificado; uno ya verificado no se cambia aquí. Lanza ``UserError`` con el texto que ve el
+        socio. Devuelve lo que guardó: ``{'email': ..., 'dcasa_cumple': ...}``."""
         self.ensure_one()
         ficha = self.commercial_partner_id.sudo()
         valores = {}
         correo = (correo or '').strip() if isinstance(correo, str) else ''
-        if correo and not (ficha.email or '').strip():
+        actual = email_normalize(ficha.email or '') or ''
+        if correo and ficha._dcasa_correo_se_puede_corregir() and email_normalize(correo) != (actual or None):
+            ficha._dcasa_contar_intento_de_correo(ahora)   # cuenta también si después no se puede guardar
             problema, sugerencia = bien_escrito.problema_del_correo(correo)
             if problema == 'dedo':
                 raise UserError(self.env._('Ese correo parece mal escrito. ¿Quisiste decir %s? Revísalo.', sugerencia))
@@ -386,6 +414,10 @@ class ResPartner(models.Model):
             if problema:
                 raise UserError(self.env._('Ese correo no parece un correo. Revísalo.'))
             valores['email'] = bien_escrito.correo_limpio(correo)
+            if actual:
+                # Corrige uno que estaba mal: el enlace viejo ya no sirve (iba firmado con el otro correo) y el nuevo
+                # sale enseguida. El freno de arriba impide usar esto para llenarle el buzón a nadie.
+                valores.update(dcasa_correo_secreto=False, dcasa_correo_enlace_en=False)
         cumple = (cumple or '').strip() if isinstance(cumple, str) else ''
         if cumple and not ficha.dcasa_cumple:
             if not R.cumple_valido(cumple):
@@ -397,10 +429,12 @@ class ResPartner(models.Model):
             with self.env.cr.savepoint():
                 ficha.write(valores)
         except ValidationError:
-            # Otra ficha ya tiene ese correo (dcasa_contactos): no se dice de quién.
+            # Casi siempre: otra ficha ya tiene ese correo (dcasa_contactos). No se dice ni eso ni de quién: si se
+            # dijera, Mi cuenta serviría para averiguar qué correos son de clientes de D'CASA.
             raise UserError(self.env._(
-                'Ese correo ya está en otra cuenta de D’CASA. Escríbenos por WhatsApp y lo revisamos.')) from None
-        return valores
+                'No pudimos guardar ese correo. Revisa que esté bien escrito; si es el tuyo y no te deja, escríbenos '
+                'por WhatsApp y lo arreglamos.')) from None
+        return {clave: valor for clave, valor in valores.items() if clave in ('email', 'dcasa_cumple')}
 
     # ------------------------------------------------------------------------
     # Verificar el correo: un enlace firmado, de un solo uso y con fecha de vencimiento
@@ -455,28 +489,42 @@ class ResPartner(models.Model):
             {'url': url, 'horas': R.HORAS_ENLACE_CORREO}, CLASE_CORREO)
 
     @api.model
-    def _dcasa_verificar_correo(self, token, ahora=None):
-        """Abre el enlace del correo. Devuelve la ficha verificada, o vacío si el enlace no sirve (mal copiado, vencido,
-        ya usado, o el correo cambió). Un enlace bueno se gasta al usarlo y paga la misión si ya está completa."""
+    def _dcasa_correo_leer_enlace(self, token, ahora=None):
+        """``(ficha, estado)`` de un enlace de verificación, SIN gastarlo. ``estado``: ``'listo'`` (ese mismo enlace ya
+        se usó y el correo sigue verificado), ``'sirve'`` (se puede confirmar) o ``'no'`` (mal copiado, vencido, usado
+        con otro, o el correo cambió)."""
         vacio = self.browse()
         partes = (token or '').split('-', 2) if isinstance(token, str) else []
-        if len(partes) != 3 or not partes[0].isdigit() or not partes[1].isdigit():
-            return vacio
+        if len(partes) != 3 or not partes[0].isdigit() or not partes[1].isdigit() or len(partes[0]) > 9:
+            return vacio, 'no'
         ficha = self.sudo().browse(int(partes[0])).exists()
         if ficha and not ficha.dcasa_correo_secreto and ficha._dcasa_correo_esta_verificado() \
                 and ficha.dcasa_correo_enlace_usado and consteq(ficha.dcasa_correo_enlace_usado, _huella(token)):
-            # ESE mismo enlace ya se usó y el correo sigue verificado: casi siempre lo abrió primero el revisor de
-            # enlaces del correo (Outlook, Gmail). Para la persona, funcionó: se muestra el éxito (no se paga de nuevo).
-            return ficha
+            return ficha, 'listo'
         if not ficha or not ficha.dcasa_correo_secreto:
-            return vacio
+            return vacio, 'no'
         vence = int(partes[1])
         ahora = ahora or fields.Datetime.now()
         if _segundos(ahora) > vence:
-            return vacio
+            return vacio, 'no'
         correo = email_normalize(ficha.email or '')
         if not correo or not consteq(ficha._dcasa_correo_firma(correo, vence, ficha.dcasa_correo_secreto), partes[2]):
-            return vacio
+            return vacio, 'no'
+        return ficha, 'sirve'
+
+    @api.model
+    def _dcasa_verificar_correo(self, token, ahora=None):
+        """CONFIRMA el enlace del correo (lo llama el botón «Confirmar mi correo» de la página, con un POST: abrir el
+        enlace no verifica nada, porque los revisores de enlaces del correo —Outlook, Gmail— también lo abren).
+        Devuelve la ficha verificada, o vacío si el enlace no sirve (mal copiado, vencido, ya usado, o el correo
+        cambió). Un enlace bueno se gasta al confirmarlo y paga la misión si ya está completa."""
+        ficha, estado = self._dcasa_correo_leer_enlace(token, ahora)
+        if estado != 'sirve':
+            # ESE mismo enlace ya se confirmó y el correo sigue verificado: para la persona, funcionó (no se paga de
+            # nuevo). Cualquier otro caso: no sirve.
+            return ficha
+        ahora = ahora or fields.Datetime.now()
+        correo = email_normalize(ficha.email or '')
         ficha.write({'dcasa_correo_verificado': correo, 'dcasa_correo_verificado_en': ahora,
                      'dcasa_correo_secreto': False, 'dcasa_correo_enlace_usado': _huella(token)})
         ficha._dcasa_dejar_rastro(self.env._('El socio verificó su correo (%s) con el enlace que le llegó.', correo))

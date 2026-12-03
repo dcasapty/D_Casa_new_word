@@ -47,3 +47,8 @@ class AtenderSocio(http.Controller):
     @http.route('/dcasa/socios/atender/verificar', type='jsonrpc', auth='user', methods=['POST'])
     def verificar(self, partner_id=None):
         return self._atender('_reenviar_verificacion', partner_id)
+
+    @http.route('/dcasa/socios/atender/celular', type='jsonrpc', auth='user', methods=['POST'])
+    def celular(self, partner_id=None, celular=None):
+        return self._atender('_cambiar_celular', partner_id, celular)
+

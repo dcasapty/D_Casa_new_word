@@ -191,6 +191,10 @@ HORAS_ENLACE_CORREO = 48
 # Cada cuánto se puede pedir otro enlace (que nadie use el botón para llenarle de correos el buzón a alguien).
 MINUTOS_ENTRE_ENLACES = 5
 
+# Cuántas veces por hora puede una cuenta probar a guardar un correo desde Mi cuenta (que nadie la use para averiguar
+# qué correos son de otros clientes, ni para mandar correos a direcciones ajenas).
+CORREOS_POR_HORA = 5
+
 # «Olvidé mi PIN» y «Atender a un socio» (models/acceso.py). Tampoco son cifras de puntos: son seguridad.
 # Cuánto vale el enlace con que el cliente elige un PIN nuevo (le llega por correo o por WhatsApp)…
 MINUTOS_ENLACE_PIN = 30

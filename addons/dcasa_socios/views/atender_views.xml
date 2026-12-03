@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Atender a un socio (OWL: static/src/js/atender.js): la pantalla del mostrador. La pantalla no decide nada: cada
+         botón le pide la acción al servidor (controllers/atender.py), que exige el permiso. El menú va en menus.xml. -->
+    <record id="accion_atender_socio" model="ir.actions.client">
+        <field name="name">Atender a un socio</field>
+        <field name="tag">dcasa_socios.atender</field>
+        <field name="path">atender-socio</field>
+    </record>
+</odoo>

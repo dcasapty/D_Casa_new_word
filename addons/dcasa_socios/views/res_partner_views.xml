@@ -23,14 +23,22 @@
                             primera factura pagada, o ahora mismo:</p>
                         <button name="action_dcasa_crear_ficha" type="object" string="Abrir ficha de socio"
                                 class="btn-secondary"/>
+                        <button name="%(dcasa_socios.accion_atender_socio)d" type="action" string="Atender a este cliente"
+                                class="btn-link" context="{'dcasa_atender_partner_id': id}"/>
                     </div>
                     <group invisible="not dcasa_socio_codigo">
                         <group string="Ficha">
                             <field name="dcasa_socio_codigo" class="o_dcasa_copiar"/>
-                            <field name="dcasa_celular" placeholder="p. ej. 6123-4567" class="o_dcasa_copiar"/>
+                            <!-- El celular con que entra: a mano solo lo cambia Gerencia (queda la nota). Los demás lo
+                                 ven; para un cambio de número, «Atender a un socio». -->
+                            <field name="dcasa_celular" placeholder="p. ej. 6123-4567" class="o_dcasa_copiar"
+                                   groups="sales_team.group_sale_manager"/>
+                            <field name="dcasa_celular" class="o_dcasa_copiar" readonly="1"
+                                   groups="!sales_team.group_sale_manager"/>
                             <field name="dcasa_cumple" placeholder="MM-DD"/>
                             <field name="dcasa_correo_verificado_en" invisible="not dcasa_correo_verificado_en"/>
-                            <field name="dcasa_socio_estado"/>
+                            <!-- Se cambia con «Suspender» y «Reactivar» (Gerencia), no a mano. -->
+                            <field name="dcasa_socio_estado" readonly="1"/>
                             <field name="dcasa_reclamada"/>
                             <field name="dcasa_bloqueado_hasta" invisible="not dcasa_bloqueado_hasta"/>
                             <field name="dcasa_creado_por"/>
@@ -53,9 +61,11 @@
                     <div invisible="not dcasa_socio_codigo" class="d-flex flex-wrap gap-2 mb-3">
                         <button name="action_dcasa_ajustar" type="object" string="Ajustar puntos"
                                 groups="sales_team.group_sale_manager"/>
-                        <button name="action_dcasa_reiniciar_pin" type="object" string="Reiniciar PIN"
-                                invisible="not dcasa_reclamada" groups="sales_team.group_sale_manager"
-                                confirm="Se genera un PIN temporal que le dictas al socio. ¿Seguir?"/>
+                        <!-- Antes: «Reiniciar PIN» (Gerencia le dictaba un PIN temporal). Ahora nadie del equipo ve un
+                             PIN: el cliente lo elige con el enlace que sale de «Atender a un socio». -->
+                        <button name="%(dcasa_socios.accion_atender_socio)d" type="action"
+                                string="Dar acceso o restablecer PIN" class="btn-primary"
+                                context="{'dcasa_atender_partner_id': id}"/>
                         <button name="action_dcasa_desbloquear" type="object" string="Desbloquear"
                                 invisible="not dcasa_bloqueado_hasta" groups="sales_team.group_sale_manager"/>
                         <button name="action_dcasa_suspender" type="object" string="Suspender"

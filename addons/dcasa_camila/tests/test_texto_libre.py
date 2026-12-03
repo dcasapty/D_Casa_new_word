@@ -20,8 +20,8 @@ class TestTextoLibre(BaseCase):
     def test_limpiar_conserva_los_parrafos_y_quita_lo_invisible(self):
         self.assertEqual(T.limpiar('Hola  mundo \r\n\r\n\r\n\r\nSegundo\tpárrafo \n línea dos'),
                          'Hola mundo\n\nSegundo párrafo\nlínea dos')
-        self.assertEqual(T.limpiar('re​mate'), 'remate', 'El ancho cero se quita: la revisión ve la palabra')
-        self.assertEqual(T.limpiar('a\x00b‮c'), 'abc')
+        self.assertEqual(T.limpiar('re\u200bmate'), 'remate', 'El ancho cero se quita: la revisión ve la palabra')
+        self.assertEqual(T.limpiar('a\x00b\u202ec'), 'abc')
         self.assertEqual(T.limpiar_linea('Un\ntítulo  largo', 9), 'Un título')
 
     def test_una_oferta_de_verdad_si_se_puede_escribir(self):
@@ -89,7 +89,8 @@ class TestTextoLibre(BaseCase):
                          ['Sin direcciones web aquí: los enlaces van en el texto o en el botón.'])
 
     def test_las_cifras_del_texto_para_quien_aprueba(self):
-        texto = 'Hasta el 15/12: 20% en salas, desde $1,299.50. Tienes {puntos} puntos. Mira https://dcasapty.com/p/123'
+        texto = ('Hasta el 15/12: 20% en salas, desde $1,299.50. Tienes {puntos} puntos. Mira '
+                 'https://dcasapty.com/p/123')
         self.assertEqual(T.cifras(texto), ['15/12', '20%', '$1,299.50'])
         self.assertEqual(T.cifras('Te esperamos en la tienda.'), [])
 
@@ -108,7 +109,8 @@ class TestTextoLibre(BaseCase):
             'target="_blank" style="color:#1340B1;text-decoration:underline;">la tienda</a> o '
             '<a href="https://dcasapty.com/x" target="_blank" style="color:#1340B1;text-decoration:underline;">'
             'https://dcasapty.com/x</a>.')
-        # Lo que no es de la web de D'CASA queda como texto, sin enlace; un dato que no existe y una etiqueta, escapados.
+        # Lo que no es de la web de D'CASA queda como texto, sin enlace; un dato que no existe y una etiqueta,
+        # escapados.
         self.assertNotIn('<a ', parrafos[2])
         self.assertNotIn('<i>', parrafos[2])
         self.assertIn('{otro} &lt;i&gt;x&lt;/i&gt;', parrafos[2])

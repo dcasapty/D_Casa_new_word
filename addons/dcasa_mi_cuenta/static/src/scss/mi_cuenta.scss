@@ -1177,3 +1177,15 @@ $mc-estrella-vacia: #D5D0C4;
     padding-top: 1rem;
     border-top: 1px solid rgba($mc-azul, .1);
 }
+
+// «¿Lo escribiste mal? Corrígelo» (Mis datos, correo sin verificar): un desplegable nativo, con zona de toque de 48 px.
+.o_dcasa_mc_corregir summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    color: $mc-azul;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+    cursor: pointer;
+}

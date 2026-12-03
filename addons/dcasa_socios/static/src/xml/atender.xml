@@ -33,7 +33,7 @@
                     <ol>
                         <li>Pídele su celular y búscalo aquí arriba.</li>
                         <li>Si no está en el programa, tócale <strong>Afiliar</strong>.</li>
-                        <li>Toca <strong>Dar acceso</strong> (o <strong>Restablecer PIN</strong>) y mándaselo por WhatsApp, por correo o díctale el código.</li>
+                        <li>Toca <strong>Dar acceso</strong> (o <strong>Restablecer PIN</strong>) y mándaselo por WhatsApp a su celular, o a su correo verificado.</li>
                         <li>El cliente elige su PIN en su celular. Tú nunca lo ves ni lo eliges.</li>
                         <li>Si salió «bloqueada», toca <strong>Desbloquear</strong>. Para corregir puntos, <strong>Ajustar puntos</strong> (Gerencia).</li>
                     </ol>
@@ -62,7 +62,9 @@
                         <span class="o_da_repetidas_chip">Ojo</span>
                         <span>Hay <strong><t t-esc="resultado.fichas.length"/> fichas</strong> con este celular. Atiende la que
                             dice <strong>«La del programa»</strong> (si ninguna lo dice, la que tenga sus compras) y pídele a
-                            Gerencia que las una en <strong>Socios › Configuración › Posibles duplicados</strong>.</span>
+                            Gerencia que las una en <strong>Socios › Configuración › Posibles duplicados</strong>. Si las dos
+                            tienen código de socio no se pueden unir: Gerencia pasa los puntos con «Ajustar puntos» (los resta
+                            en una y los suma en la otra, con el motivo) y suspende la que sobra.</span>
                     </div>
 
                     <article t-foreach="resultado.fichas" t-as="ficha" t-key="ficha.id" class="o_da_tarjeta o_da_ficha"
@@ -138,10 +140,25 @@
                                     <i class="fa fa-envelope-o me-2" aria-hidden="true"/>Reenviar verificación de correo
                                 </button>
                             </t>
+                            <button t-if="ficha.en_programa and permisos.celular" type="button" class="o_da_boton o_da_secundario"
+                                    data-accion="celular" t-att-disabled="state.ocupada !== 0" t-on-click="() => this.abrirCambioDeCelular(ficha)">
+                                <i class="fa fa-mobile me-2" aria-hidden="true"/>Cambió de número
+                            </button>
                             <button type="button" class="o_da_boton o_da_enlace" data-accion="ficha" t-on-click="() => this.verFicha(ficha)">
                                 Ver su ficha completa
                             </button>
                         </div>
+
+                        <form t-if="state.cambiaCelular === ficha.id" class="o_da_pedir o_da_cambio" t-on-submit.prevent="() => this.cambiarCelular(ficha)">
+                            <h3>¿Cuál es su celular nuevo?</h3>
+                            <p>Con el número nuevo entra a su cuenta, con su PIN de siempre. Pídele su cédula antes de cambiarlo.</p>
+                            <label t-att-for="'o_da_nuevo_' + ficha.id">Celular nuevo</label>
+                            <div class="o_da_cambio_fila">
+                                <input t-att-id="'o_da_nuevo_' + ficha.id" class="o_da_campo" type="tel" inputmode="numeric" autocomplete="off"
+                                       placeholder="6123-4567" t-model="state.celularNuevo"/>
+                                <button type="submit" class="o_da_boton o_da_principal" t-att-disabled="state.ocupada !== 0">Cambiar su celular</button>
+                            </div>
+                        </form>
 
                         <div t-if="state.ayudaAjuste === ficha.id" class="o_da_pedir" role="status">
                             <h3>Los puntos los ajusta Gerencia</h3>
@@ -185,12 +202,14 @@
                                 <small t-else="">Le llega a <t t-esc="props.ficha.correo"/>. Vale
                                     <t t-esc="props.minutosEnlace"/> minutos.</small></span>
                         </button>
-                        <button type="button" class="o_da_canal" data-canal="codigo" t-att-disabled="Boolean(state.enviando)"
-                                t-on-click="() => this.elegir('codigo')">
+                        <button type="button" class="o_da_canal" data-canal="codigo"
+                                t-att-disabled="Boolean(state.enviando) or !props.puedeCodigo" t-on-click="() => this.elegir('codigo')">
                             <i class="fa fa-commenting-o o_da_canal_icono" aria-hidden="true"/>
                             <span class="o_da_canal_texto"><strong>Mostrar un código para dictarlo</strong>
-                                <small>Sale un código de 8 números y se lo dices aquí mismo. Vale
-                                    <t t-esc="props.minutosCodigo"/> minutos.</small></span>
+                                <small t-if="props.puedeCodigo">Sale un código de 8 números y se lo dices aquí mismo. Vale
+                                    <t t-esc="props.minutosCodigo"/> minutos.</small>
+                                <small t-else="">Solo Gerencia: para cuando el cliente no tiene WhatsApp ni correo
+                                    verificado. Llámala al mostrador.</small></span>
                         </button>
                     </div>
                     <p class="o_da_nota">Solo sirve el último que generes y se usa una sola vez. Queda anotado en su ficha

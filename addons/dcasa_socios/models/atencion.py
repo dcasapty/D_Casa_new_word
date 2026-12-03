@@ -3,12 +3,16 @@
 Escribe el celular y ve en una tarjeta quién es, si está en el programa, si tiene PIN, si está bloqueado o suspendido,
 sus puntos y los que puede usar, su correo y su última compra. Desde ahí:
 
-* **Afiliar**: le abre la ficha de socio a un cliente que ya existe, o crea la ficha con su nombre y su celular
+* **Afiliar**: le abre la ficha de socio a un cliente que ya existe (también al que solo tiene su celular en el
+  teléfono de la ficha: el que le escribió a Juan o compró en la tienda), o crea la ficha con su nombre y su celular
   (como la persona: valen las reglas de contactos, «un celular, una persona»).
-* **Dar acceso / Restablecer PIN**: nadie del equipo ve ni elige un PIN. Sale un enlace (por WhatsApp o por correo) o un
-  código para dictarlo, de un solo uso y con vencimiento, con el que el cliente elige su PIN (``acceso.py``).
+* **Dar acceso / Restablecer PIN**: nadie del equipo ve ni elige un PIN. Sale un enlace de un solo uso y con
+  vencimiento con el que el CLIENTE elige su PIN (``acceso.py``), y solo hacia lo que ya es suyo: el WhatsApp de su
+  celular del programa o su correo VERIFICADO. El código para dictarlo en el mostrador lo genera solo Gerencia: con
+  él y el celular, cualquiera le pondría PIN a la cuenta de otro (auditoría 2026-12-03).
 * **Desbloquear**: quita el candado de intentos fallidos.
 * **Reenviar la verificación del correo**.
+* **Cambiar su celular** (solo Gerencia): cuando el cliente cambió de número; queda la nota con el de antes.
 * **Ajustar puntos** no vive aquí: la pantalla abre el asistente de siempre (``dcasa.ajuste.wizard``), que sigue siendo
   solo de Gerencia.
 
@@ -31,7 +35,9 @@ from .res_partner import GRUPO_GERENTE, GRUPO_VENDEDORA
 
 # Ajustes › Ventas: si está encendido, dar acceso y desbloquear son solo de Gerencia.
 PARAM_SOLO_GERENCIA = 'dcasa_socios.acceso_solo_gerencia'
-ACCIONES = ('buscar', 'afiliar', 'acceso', 'desbloquear', 'verificar', 'ajustar')
+ACCIONES = ('buscar', 'afiliar', 'acceso', 'codigo', 'desbloquear', 'verificar', 'ajustar', 'celular')
+# Lo que es SIEMPRE de Gerencia: ajustar puntos (el asistente de siempre), el código para dictar y cambiar el celular.
+SOLO_DE_GERENCIA = ('ajustar', 'codigo', 'celular')
 CANALES = ('whatsapp', 'correo', 'codigo')
 MAXIMO_DE_FICHAS = 8
 
@@ -51,7 +57,7 @@ class DcasaSocioAtencion(models.AbstractModel):
 
     @api.model
     def _grupo_de(self, accion):
-        if accion == 'ajustar' or (accion in ('acceso', 'desbloquear') and self._solo_gerencia()):
+        if accion in SOLO_DE_GERENCIA or (accion in ('acceso', 'desbloquear') and self._solo_gerencia()):
             return GRUPO_GERENTE
         return GRUPO_VENDEDORA
 
@@ -79,15 +85,8 @@ class DcasaSocioAtencion(models.AbstractModel):
 
     @api.model
     def _fichas_del_celular(self, celular):
-        """Las fichas (personas o empresas, no sus contactos) que tienen ese celular: como llave del programa o en su
-        teléfono. Primero la que lo tiene como llave. Archivadas incluidas, para explicar un «ya existe»."""
-        Partner = self.env['res.partner'].sudo().with_context(active_test=False)
-        fichas = Partner.search(['|', ('dcasa_celular', '=', celular), ('dcasa_telefono_digitos', '=', celular)],
-                                order='id', limit=50).commercial_partner_id
-        propias = self.env['res.company'].sudo().search([]).partner_id
-        fichas = (fichas - propias).filtered(lambda ficha: not ficha._is_public())
-        fichas = fichas.sorted(lambda ficha: (ficha.dcasa_celular != celular, not ficha.active, ficha.id))
-        return fichas[:MAXIMO_DE_FICHAS]
+        """Las fichas que tienen ese celular como llave del programa o en su teléfono (``res.partner``)."""
+        return self.env['res.partner']._dcasa_fichas_del_telefono(celular)[:MAXIMO_DE_FICHAS]
 
     @api.model
     def _ficha_de(self, partner_id):
@@ -236,6 +235,8 @@ class DcasaSocioAtencion(models.AbstractModel):
         self._exigir('acceso')
         if canal not in CANALES:
             raise UserError(self.env._('Elige cómo se lo mandas: WhatsApp, correo o código.'))
+        if canal == 'codigo':
+            self._exigir('codigo')   # con el código y el celular, cualquiera elige el PIN: solo Gerencia
         ficha = self._ficha_de(partner_id)
         ficha._dcasa_acceso_exigir_ficha()
         quien = self.env.user.name
@@ -243,10 +244,13 @@ class DcasaSocioAtencion(models.AbstractModel):
         if canal == 'correo':
             correo = email_normalize(ficha.email or '')
             if not correo:
-                raise UserError(self.env._('Ese cliente no tiene correo en su ficha. Usa WhatsApp o el código.'))
-            if not ficha._dcasa_puede_mandar_acceso(correo):
+                raise UserError(self.env._('Ese cliente no tiene correo en su ficha. Mándaselo por WhatsApp.'))
+            if not ficha._dcasa_correo_esta_verificado():
                 raise UserError(self.env._(
-                    'Ahora no están saliendo los correos a clientes. Usa WhatsApp o el código.'))
+                    'Su correo no está verificado: si estuviera mal escrito, el enlace le llegaría a otra persona. '
+                    'Mándaselo por WhatsApp, o reenvíale primero la verificación del correo.'))
+            if not ficha._dcasa_puede_mandar_acceso(correo):
+                raise UserError(self.env._('Ahora no están saliendo los correos a clientes. Mándaselo por WhatsApp.'))
             ficha._dcasa_enviar_acceso_correo(quien)
             resultado = {'canal': canal, 'correo': correo, 'minutos': R.MINUTOS_ENLACE_PIN}
             rastro = self.env._(
@@ -272,8 +276,8 @@ class DcasaSocioAtencion(models.AbstractModel):
             resultado = {'canal': canal, 'codigo': R.codigo_pin_fmt(codigo), 'minutos': R.MINUTOS_CODIGO_PIN,
                          'donde': donde, 'donde_corto': donde.split('://', 1)[-1]}
             rastro = self.env._(
-                '%(quien)s le dio en la tienda un código para elegir su PIN. Vale %(minutos)s minutos y sirve una '
-                'sola vez.', quien=quien, minutos=R.MINUTOS_CODIGO_PIN)
+                '%(quien)s (Gerencia) generó en el mostrador un código para elegir el PIN de esta cuenta. Vale '
+                '%(minutos)s minutos y sirve una sola vez.', quien=quien, minutos=R.MINUTOS_CODIGO_PIN)
         ficha._dcasa_dejar_rastro(rastro)
         resultado.update(ok=True, ficha=self._tarjeta(ficha, ficha.dcasa_celular))
         return resultado
@@ -316,3 +320,41 @@ class DcasaSocioAtencion(models.AbstractModel):
         resultado = self._buscar(partner_id=ficha.id)
         resultado['correo'] = correo
         return resultado
+
+    # ------------------------------------------------------------------------
+    # Cambió de número: el celular del programa (solo Gerencia)
+    # ------------------------------------------------------------------------
+
+    @api.model
+    def _cambiar_celular(self, partner_id, celular):
+        """El cliente cambió de número: Gerencia, con la persona enfrente y su cédula a la vista, le pone el celular
+        nuevo como llave de su cuenta (y en el teléfono de su ficha, si tenía el de antes). El número nuevo no puede
+        ser de otra ficha. Su PIN sigue igual; el enlace o código pendiente se anula. Queda la nota con el de antes."""
+        self._exigir('celular')
+        ficha = self._ficha_de(partner_id)
+        nuevo = R.celular_de_mostrador(celular) if isinstance(celular, str) else ''
+        if not nuevo:
+            raise UserError(self.env._('Ese celular no parece de Panamá. Son 8 números, como 6026-1919.'))
+        if not ficha.active or not ficha.dcasa_socio_codigo:
+            raise UserError(self.env._('Primero afílialo al programa con «Afiliar».'))
+        antes = ficha.dcasa_celular or ''
+        if nuevo == antes:
+            raise UserError(self.env._('Ese ya es su celular del programa.'))
+        otra = (self._fichas_del_celular(nuevo) - ficha)[:1]
+        if otra:
+            raise UserError(self.env._(
+                'El %(celular)s ya es de «%(nombre)s». Si son la misma persona, hay que unir las dos fichas (Socios › '
+                'Configuración › Posibles duplicados); si no, revisa el número con el cliente.',
+                celular=R.celular_fmt(nuevo), nombre=otra.name))
+        valores = {'dcasa_celular': nuevo}
+        if not ficha.phone or R.celular_de_mostrador(ficha.phone) == antes:
+            valores['phone'] = R.celular_fmt(nuevo)   # el teléfono de la ficha era el de antes: cambia con él
+        with self.env.cr.savepoint():
+            ficha.write(valores)
+            ficha._dcasa_acceso_anular()
+        ficha._dcasa_dejar_rastro(self.env._(
+            '%(quien)s cambió el celular del programa de %(antes)s a %(nuevo)s desde «Atender a un socio» (el cliente '
+            'cambió de número). Su PIN sigue igual.',
+            quien=self.env.user.name, antes=R.celular_fmt(antes) or '—', nuevo=R.celular_fmt(nuevo)))
+        return self._buscar(partner_id=ficha.id)
+

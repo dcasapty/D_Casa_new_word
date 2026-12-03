@@ -2,9 +2,10 @@
  * Atender a un socio (Socios › Atender a un socio).
  *
  * La vendedora, con el cliente enfrente, escribe su celular y ve en una tarjeta quién es y cómo está su cuenta. Desde
- * ahí lo afilia, le da acceso (un enlace o un código de un solo uso con el que EL CLIENTE elige su PIN: nadie del
- * equipo lo ve ni lo elige), lo desbloquea, le reenvía la verificación del correo o abre «Ajustar puntos» (el asistente
- * de siempre, solo de Gerencia).
+ * ahí lo afilia, le da acceso (un enlace de un solo uso con el que EL CLIENTE elige su PIN: nadie del equipo lo ve ni
+ * lo elige; va a su WhatsApp o a su correo verificado, y el código para dictarlo es solo de Gerencia), lo desbloquea,
+ * le reenvía la verificación del correo o abre «Ajustar puntos» (el asistente de siempre, solo de Gerencia). Gerencia
+ * además le cambia el celular cuando cambió de número.
  *
  * La pantalla no decide nada: cada botón le pide la acción al servidor (controllers/atender.py), que exige el permiso,
  * la hace, deja la nota en la ficha y devuelve la tarjeta al día.
@@ -79,6 +80,7 @@ export class DarAcceso extends Component {
     static props = {
         ficha: Object,
         correosActivos: Boolean,
+        puedeCodigo: Boolean,
         minutosEnlace: Number,
         minutosCodigo: Number,
         alCambiar: Function,
@@ -97,6 +99,9 @@ export class DarAcceso extends Component {
     /** Por qué no se puede por correo, o "" si sí. */
     get sinCorreo() {
         if (!this.props.ficha.correo) { return "No tiene correo en su ficha."; }
+        if (!this.props.ficha.correo_verificado) {
+            return "Su correo no está verificado: si estuviera mal escrito, le llegaría a otra persona.";
+        }
         if (!this.props.correosActivos) { return "Ahora no están saliendo los correos a clientes."; }
         return "";
     }
@@ -144,6 +149,7 @@ export class AtenderSocio extends Component {
         this.celular = useRef("celular");
         this.state = useState({
             celular: "", nombre: "", buscando: false, ocupada: 0, error: "", resultado: null, ayudaAjuste: 0,
+            cambiaCelular: 0, celularNuevo: "",
         });
         this.consulta = null;   // lo último que se buscó, para refrescar la tarjeta después de cada acción
         onMounted(() => {
@@ -184,6 +190,8 @@ export class AtenderSocio extends Component {
         this.consulta = consulta || this.consulta;
         this.state.resultado = respuesta;
         this.state.ayudaAjuste = 0;
+        this.state.cambiaCelular = 0;
+        this.state.celularNuevo = "";
         if (respuesta.celular_fmt && !this.state.celular.trim()) {
             this.state.celular = respuesta.celular_fmt;
         }
@@ -270,6 +278,7 @@ export class AtenderSocio extends Component {
         this.dialog.add(DarAcceso, {
             ficha,
             correosActivos: Boolean(this.resultado.correos_activos),
+            puedeCodigo: Boolean(this.permisos.codigo),
             minutosEnlace: this.resultado.minutos_enlace,
             minutosCodigo: this.resultado.minutos_codigo,
             alCambiar: () => this.refrescar(),
@@ -294,6 +303,31 @@ export class AtenderSocio extends Component {
             "Sí, reenviar",
             () => this.hacer(ficha, "verificar", { partner_id: ficha.id },
                              `Enviado a ${ficha.correo}. Que revise también la carpeta de spam.`),
+        );
+    }
+
+    /** El cliente cambió de número (solo Gerencia): se abre el renglón para escribir el nuevo. */
+    abrirCambioDeCelular(ficha) {
+        this.state.cambiaCelular = this.state.cambiaCelular === ficha.id ? 0 : ficha.id;
+        this.state.celularNuevo = "";
+    }
+
+    cambiarCelular(ficha) {
+        const nuevo = this.state.celularNuevo.trim();
+        if (!nuevo) {
+            this.state.error = "Escribe el celular nuevo del cliente.";
+            return;
+        }
+        this.preguntar(
+            `¿Cambiar el celular de ${ficha.nombre}?`,
+            `Desde ahora entra a su cuenta con el ${nuevo} y su PIN de siempre. Hazlo solo con la persona enfrente y su `
+            + `cédula a la vista. Queda anotado en su ficha con tu nombre y el celular de antes (${ficha.celular_fmt || "ninguno"}).`,
+            "Sí, cambiar",
+            async () => {
+                this.consulta = { partner_id: ficha.id };
+                await this.hacer(ficha, "celular", { partner_id: ficha.id, celular: nuevo },
+                                 `Listo: ${ficha.nombre} entra ahora con el ${nuevo}.`);
+            },
         );
     }
 

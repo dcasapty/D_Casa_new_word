@@ -28,11 +28,15 @@ a Odoo para que haya un solo sistema:
 * Misiones (puntos.json, sección «misiones»): registrarse, completar los datos (correo verificado y cumpleaños)
   y dejar una reseña publicada; una vez por socio, sin retroactivo, y sus puntos se usan después de la primera
   compra que dé puntos (models/misiones.py).
+* Socios › Atender a un socio: la vendedora escribe el celular del cliente y lo afilia, le da acceso (un enlace
+  de un solo uso a su WhatsApp o a su correo verificado con el que el cliente elige su PIN; nadie del equipo lo ve),
+  lo desbloquea o le reenvía la verificación del correo; todo queda anotado en la ficha (models/atencion.py).
+  «¿Olvidaste tu PIN?» en la web: el socio lo elige de nuevo con un enlace a su correo verificado (models/acceso.py).
 * Socios › Reportes › Socios por puntos (solo Gerencia): los socios de mayor a menor puntos,
   con lo ganado, lo usado en premios, sus compras y la vendedora de la última. Solo lectura:
   todo sale del libro y de las compras al abrir la pantalla.
 """,
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Sales/Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -45,6 +49,7 @@ a Odoo para que haya un solo sistema:
         'data/premios_data.xml',
         'data/ir_cron_data.xml',
         'wizard/wizard_views.xml',
+        'views/atender_views.xml',
         'views/res_partner_views.xml',
         'views/dcasa_compra_views.xml',
         'views/dcasa_movimiento_views.xml',
@@ -68,6 +73,9 @@ a Odoo para que haya un solo sistema:
         ],
         'web.assets_backend': [
             'dcasa_socios/static/src/scss/vendedores_ajustes.scss',
+            'dcasa_socios/static/src/scss/atender.scss',
+            'dcasa_socios/static/src/js/atender.js',
+            'dcasa_socios/static/src/xml/atender.xml',
         ],
     },
     'installable': True,

@@ -3,6 +3,9 @@
     <menuitem id="menu_dcasa_socios_root" name="Socios" sequence="15"
               web_icon="dcasa_socios,static/description/icon.png"
               groups="sales_team.group_sale_salesman"/>
+    <!-- Lo primero del menú: es lo que la vendedora necesita con el cliente enfrente (pedido de la dueña, 2026-12-03). -->
+    <menuitem id="menu_dcasa_atender" name="Atender a un socio" parent="menu_dcasa_socios_root" sequence="5"
+              action="accion_atender_socio"/>
     <menuitem id="menu_dcasa_socios" name="Socios" parent="menu_dcasa_socios_root" sequence="10"
               action="action_dcasa_socios"/>
     <menuitem id="menu_dcasa_canjes" name="Canjes" parent="menu_dcasa_socios_root" sequence="20"

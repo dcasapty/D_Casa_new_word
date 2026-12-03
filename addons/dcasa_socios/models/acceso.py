@@ -301,8 +301,8 @@ class ResPartner(models.Model):
     def _dcasa_olvide_pin(self, celular, ahora=None):
         """El cliente pidió un enlace para elegir un PIN nuevo. Se lo manda a su correo SOLO si ese celular es de un
         socio activo que ya tenía PIN y tiene su correo VERIFICADO, si los correos a clientes están saliendo y si no
-        pidió otro hace un momento. NUNCA lanza ni devuelve nada que la página pueda enseñar: la página contesta siempre lo mismo,
-        exista o no el celular. Devuelve si mandó el correo (para las pruebas)."""
+        pidió otro hace un momento. NUNCA lanza ni devuelve nada que la página pueda enseñar: la página contesta
+        siempre lo mismo, exista o no el celular. Devuelve si mandó el correo (para las pruebas)."""
         try:
             ficha = self._dcasa_por_celular(R.celular_de_mostrador(celular) if isinstance(celular, str) else '')
             if not ficha:

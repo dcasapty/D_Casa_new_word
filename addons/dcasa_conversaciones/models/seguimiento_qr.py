@@ -14,20 +14,29 @@ acoso. Por eso este archivo pone los frenos en el servidor, para todos los camin
 * fuera del horario laboral no sale: se programa para la próxima apertura;
 * si no contestó, no se le vuelve a escribir primero en unos días (solo una vez);
 * cada primer mensaje queda en un libro que no se edita (``dcasa.primer.contacto``): quién, cuándo, por qué y de dónde
-  salió el permiso (Ley 81: escribió antes por el WhatsApp oficial, o compró y es su factura).
+  salió el permiso (Ley 81: escribió antes por el WhatsApp oficial, o compró y es su factura). El libro no se toca
+  nunca; para «ya le escribimos» y para el tope del día solo cuenta el asiento cuyo mensaje salió o va a salir
+  (``_vigentes``): uno que falló o se canceló no frena nada;
+* un primer mensaje PROGRAMADO vuelve a pasar los frenos a la hora de salir (``_despachar_programado``): si el cliente
+  pidió que no le escribamos, volvió a escribir por el oficial, ya contestó por este número o su oportunidad se cerró,
+  no sale y se le avisa a quien lo programó.
 
 Cuando el cliente contesta, su respuesta entra a la MISMA conversación (llave canal + celular) y Juan la atiende
 sabiendo lo que ya se habló por el oficial (``contexto_previo``, unos días, como dato y no como orden).
 """
 import re
+import time as reloj
 from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.modules import module as modulo_odoo
+from odoo.tools import SQL
 
 from . import celulares
 from . import horario as H
 from .ajustes import CANALES_CON_CELULAR
+from .mensaje import CLAVE_SISTEMA
 
 CANAL_QR = 'whatsapp_qr'
 # Canales de Meta: texto libre solo dentro de las 24 horas desde el último mensaje del cliente.
@@ -47,6 +56,17 @@ MOTIVOS = [
 ]
 # Lo que siempre lleva un primer mensaje: quién escribe y cómo dejar de recibir. Si el texto no lo trae, se agrega.
 FRASE_DE_BAJA = 'Si prefieres que no te escribamos por aquí, responde BAJA.'
+# El asiento del libro cuenta mientras su mensaje salió o va a salir. «Fallido», cancelado o borrado: no cuenta.
+ESTADOS_QUE_CUENTAN = ('enviado', 'por_enviar', 'programado')
+# El asiento que ``_dcasa_iniciar_en_qr`` acaba de anotar viaja en el contexto hasta ``_crear_mensaje_de_odoo``, que lo
+# liga a su mensaje en la MISMA confirmación (``enviar_respuesta`` confirma la base antes de llamar al Worker).
+CONTEXTO_PRIMER_CONTACTO = 'dcasa_primer_contacto'
+# Cada cuánto se le vuelve a preguntar al Worker si el puente está conectado. Una pantalla o una aprobación preguntaban
+# dos o tres veces seguidas, con hasta 28 segundos de espera cada una si el Worker no contesta.
+SEGUNDOS_DE_SALUD = 60
+# En las pruebas no se guarda (cada una simula su Worker); la que prueba esto lo enciende.
+SALUD_GUARDADA_EN_PRUEBAS = False
+_salud_guardada = {}   # {base: (momento, conectado)}
 
 
 def ventana_abierta(canal, ultimo_mensaje_cliente, ahora):
@@ -106,6 +126,37 @@ class DcasaPrimerContacto(models.Model):
     def unlink(self):
         raise UserError(self.env._('El libro de primeros mensajes no se borra.'))
 
+    def _vigentes(self):
+        """Los asientos cuyo mensaje salió o va a salir (enviado, por enviar o programado). El que falló, se canceló o
+        no salió NO cuenta para «ya le escribimos» ni para el tope del día (auditoría de Sofía, 2026-12-03: un envío
+        fallido dejaba al cliente 30 días sin seguimiento). El libro no se toca: se mira en qué quedó su mensaje, así
+        que un «Reintentar» que sí sale vuelve a contar solo."""
+        if not self:
+            return self
+        con_mensaje = set(self.env['dcasa.mensaje'].sudo().search([
+            ('dcasa_primer_contacto_id', 'in', self.ids), ('tipo', '=', 'mensaje'),
+            ('estado_envio', 'in', ESTADOS_QUE_CUENTAN)]).dcasa_primer_contacto_id.ids)
+        return self.filtered(lambda asiento: asiento.id in con_mensaje)
+
+
+class DcasaMensaje(models.Model):
+    _inherit = 'dcasa.mensaje'
+
+    dcasa_primer_contacto_id = fields.Many2one(
+        'dcasa.primer.contacto', 'Primer mensaje (libro)', readonly=True, copy=False, index='btree_not_null',
+        ondelete='restrict',
+        help='El asiento del libro de primeros mensajes al que corresponde este mensaje. Con él se sabe si ese primer '
+             'mensaje salió de verdad.')
+
+    def _marcar_enviado_sin_partes(self, id_externo):
+        """Si el Worker ya había registrado su eco de este mensaje, el eco es el que queda: se lleva también el asiento
+        del libro (si no, un primer mensaje que SÍ salió dejaría de contar)."""
+        asiento = self.sudo().dcasa_primer_contacto_id
+        mensaje = super()._marcar_enviado_sin_partes(id_externo)
+        if asiento and mensaje.exists() and not mensaje.sudo().dcasa_primer_contacto_id:
+            mensaje.with_context(**{CLAVE_SISTEMA: True}).sudo().write({'dcasa_primer_contacto_id': asiento.id})
+        return mensaje
+
 
 class DcasaConversacion(models.Model):
     _inherit = 'dcasa.conversacion'
@@ -140,11 +191,26 @@ class DcasaConversacion(models.Model):
         ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
         if not ajustes.qr_seguimiento_activo:
             return False, self.env._('El WhatsApp de seguimiento está apagado (Ajustes de Juan).')
-        salud = self.env['dcasa.juan.cliente'].salud()
-        estado = (salud.get('canales') or {}).get(CANAL_QR) if salud.get('ok') else None
-        if not isinstance(estado, dict) or not estado.get('conectado'):
+        if not self._dcasa_qr_conectado():
             return False, self.env._('El WhatsApp de seguimiento no está conectado ahora.')
         return True, ''
+
+    @api.model
+    def _dcasa_qr_conectado(self):
+        """¿El puente del QR está conectado? Se le pregunta al Worker como mucho una vez cada ``SEGUNDOS_DE_SALUD``
+        (por proceso): la pantalla de Sofía, la revisión y cada aprobación preguntaban una tras otra. Si en ese minuto
+        el puente se cae, el envío queda «por enviar» o fallido, y un fallido ya no cuenta en el libro."""
+        guardar = SEGUNDOS_DE_SALUD > 0 and (not modulo_odoo.current_test or SALUD_GUARDADA_EN_PRUEBAS)
+        base, ahora = self.env.cr.dbname, reloj.monotonic()
+        guardado = _salud_guardada.get(base) if guardar else None
+        if guardado and ahora - guardado[0] < SEGUNDOS_DE_SALUD:
+            return guardado[1]
+        salud = self.env['dcasa.juan.cliente'].salud()
+        estado = (salud.get('canales') or {}).get(CANAL_QR) if salud.get('ok') else None
+        conectado = isinstance(estado, dict) and bool(estado.get('conectado'))
+        if guardar:
+            _salud_guardada[base] = (ahora, conectado)
+        return conectado
 
     @api.model
     def _dcasa_celular_de(self, partner, origen=None):
@@ -181,10 +247,17 @@ class DcasaConversacion(models.Model):
         })
 
     @api.model
-    def _dcasa_ultimo_primer_contacto(self, partner):
-        """El último primer mensaje de seguimiento a este cliente (las facturas no cuentan para «no insistir»)."""
-        return self.env['dcasa.primer.contacto'].sudo().search(
-            [('partner_id', '=', partner.id), ('motivo', '!=', 'factura')], limit=1)
+    def _dcasa_ultimo_primer_contacto(self, partner, celular=None, desde=None):
+        """El último primer mensaje de seguimiento a este cliente que salió o va a salir (las facturas no cuentan para
+        «no insistir»; un envío fallido o cancelado, tampoco). Se busca por su ficha y también por el NÚMERO: la misma
+        persona puede tener el chat en una ficha y la oportunidad en otra (el contacto y su empresa)."""
+        de_quien = [('partner_id', '=', partner.id)]
+        if celular:
+            de_quien = ['|', ('celular', '=', celular)] + de_quien
+        dominio = [('motivo', '!=', 'factura')] + de_quien
+        if desde:
+            dominio.append(('create_date', '>', desde))
+        return self.env['dcasa.primer.contacto'].sudo().search(dominio)._vigentes()[:1]
 
     @api.model
     def _dcasa_motivo_para_no_escribir(self, partner, motivo, ajustes=None, ahora=None, origen=None):
@@ -206,9 +279,9 @@ class DcasaConversacion(models.Model):
         if conv and conv.ultimo_mensaje_cliente:
             return ''   # ya nos escribió a este número: no es un primer mensaje
         if motivo != 'factura':
-            ultimo = self._dcasa_ultimo_primer_contacto(partner)
             dias = ajustes.qr_dias_sin_repetir
-            if ultimo and ultimo.create_date > ahora - timedelta(days=dias):
+            ultimo = self._dcasa_ultimo_primer_contacto(partner, celular, ahora - timedelta(days=dias))
+            if ultimo:
                 return self.env._(
                     'Ya le escribimos por el WhatsApp de seguimiento el %(cuando)s y no ha contestado. Para no '
                     'insistir, no se le vuelve a escribir primero hasta que pasen %(dias)s días.',
@@ -225,8 +298,9 @@ class DcasaConversacion(models.Model):
         ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
         ahora = ahora or fields.Datetime.now()
         horario = ajustes.horario()
+        # Solo lo que salió o va a salir: un envío fallido o cancelado no ocupa un turno del día.
         recientes = self.env['dcasa.primer.contacto'].sudo().search(
-            [('create_date', '>=', ahora - timedelta(days=MAX_DIAS_PARA_PROGRAMAR + 2))])
+            [('create_date', '>=', ahora - timedelta(days=MAX_DIAS_PARA_PROGRAMAR + 2))])._vigentes()
         momentos = sorted(c.sale_en or c.create_date for c in recientes)
         espacio = timedelta(minutes=ajustes.qr_minutos_entre_primeros)
         candidato = H.siguiente_horario_laboral(ahora, horario) or ahora
@@ -297,11 +371,12 @@ class DcasaConversacion(models.Model):
                             'dcasa_contexto_hasta': fields.Datetime.now() + timedelta(days=DIAS_DE_CONTEXTO)})
         if valores:
             conv.with_context(**{'tracking_disable': True}).sudo().write(valores)
-        cuando = None
+        cuando, asiento = None, self.env['dcasa.primer.contacto']
         if primer_mensaje:
             texto = con_frase_de_baja(texto)
+            self._dcasa_tomar_turno(ajustes)
             cuando = self._dcasa_cuando_sale(ajustes)
-            self.env['dcasa.primer.contacto'].sudo().create({
+            asiento = self.env['dcasa.primer.contacto'].sudo().create({
                 'partner_id': partner.id, 'conversacion_id': conv.id, 'origen_id': origen.id if origen else False,
                 'usuario_id': self.env.uid, 'motivo': motivo, 'celular': conv.id_externo, 'texto': texto,
                 'sale_en': cuando,
@@ -310,7 +385,8 @@ class DcasaConversacion(models.Model):
         ids_adjuntos = [a.id for a in adjuntos] if adjuntos else None
         if adjuntos:
             adjuntos.sudo().write({'res_model': conv._name, 'res_id': conv.id})
-        resultado = self.enviar_respuesta(
+        # El asiento viaja con el mensaje: quedan ligados en la misma confirmación (ver ``_crear_mensaje_de_odoo``).
+        resultado = self.with_context(**{CONTEXTO_PRIMER_CONTACTO: asiento.id or False}).enviar_respuesta(
             conv.id, texto, ids_adjuntos, programar_para=cuando.isoformat() if cuando else None, tomar_de=tomar_de)
         if origen and origen != conv:
             origen._aviso(self.env._(
@@ -323,6 +399,74 @@ class DcasaConversacion(models.Model):
         resultado['conversacion_id'] = conv.id
         resultado['programado_para'] = H.a_iso(cuando) if cuando else None
         return resultado
+
+    @api.model
+    def _dcasa_tomar_turno(self, ajustes):
+        """Un primer mensaje a la vez. Dos personas aprobando en el mismo segundo calculaban el mismo turno (cada una
+        con su «foto» de la base, sin ver el asiento de la otra) y los dos mensajes salían juntos, sin los minutos
+        entre uno y otro. Tocar la fila de los Ajustes hace que la segunda espere a la primera y, cuando esta se
+        confirma, choque («could not serialize access»): Odoo repite sola su petición con una foto nueva, donde ya ve
+        el asiento y toma el turno siguiente. Se suelta al confirmar (antes de llamar al Worker)."""
+        self.env.cr.execute(SQL('UPDATE dcasa_juan_ajustes SET write_date = write_date WHERE id = %s', ajustes.id))
+
+    def _crear_mensaje_de_odoo(self, texto, adjuntos=None, usuario=None, programado_para=None, cita=None):
+        """El mensaje de un «escribir primero» queda ligado a su asiento del libro (con eso se sabe después si salió).
+        El contexto lo puede mandar cualquiera por RPC: solo vale el asiento de ESTA conversación, anotado por quien
+        escribe y que todavía no tiene mensaje."""
+        mensaje = super()._crear_mensaje_de_odoo(texto, adjuntos, usuario=usuario, programado_para=programado_para,
+                                                 cita=cita)
+        asiento_id = self.env.context.get(CONTEXTO_PRIMER_CONTACTO)
+        if asiento_id and isinstance(asiento_id, int) and not isinstance(asiento_id, bool):
+            asiento = self.env['dcasa.primer.contacto'].sudo().browse(asiento_id).exists()
+            if asiento and asiento.conversacion_id == self and asiento.usuario_id.id == self.env.uid \
+                    and not self.env['dcasa.mensaje'].sudo().search_count(
+                        [('dcasa_primer_contacto_id', '=', asiento.id)], limit=1):
+                mensaje.with_context(**{CLAVE_SISTEMA: True}).sudo().write({'dcasa_primer_contacto_id': asiento.id})
+        return mensaje
+
+    # ------------------------------------------------------------------
+    # El primer mensaje programado, a su hora
+    # ------------------------------------------------------------------
+
+    def _dcasa_por_que_ya_no_sale(self, asiento):
+        """Por qué un primer mensaje programado ya NO debe salir (``''`` = sale). Entre que se programó (los minutos
+        entre uno y otro, el tope del día, fuera del horario) y su hora pudo pasar de todo (auditoría de Sofía,
+        2026-12-03: salía aunque el cliente hubiera pedido que no le escribieran, vuelto a escribir o comprado)."""
+        self.ensure_one()
+        conv = self.sudo()
+        if conv.partner_id.dcasa_no_contactar or asiento.partner_id.dcasa_no_contactar:
+            return self.env._('el cliente pidió que no le escribamos')
+        if asiento.motivo == 'factura':
+            return ''   # su factura se le manda igual
+        if conv.ultimo_mensaje_cliente:
+            return self.env._('el cliente ya escribió por este número: contéstale en este chat')
+        origen = asiento.origen_id
+        if origen and origen.ultimo_mensaje_cliente and origen.canal in CANALES_CON_VENTANA \
+                and origen.ultimo_mensaje_cliente > asiento.create_date \
+                and ventana_abierta(origen.canal, origen.ultimo_mensaje_cliente, fields.Datetime.now()):
+            return self.env._('volvió a escribir por %s: contéstale por ahí, sin usar el otro número',
+                              dict(self._fields['canal'].selection).get(origen.canal, origen.canal))
+        if asiento.motivo == 'seguir_qr':
+            oportunidad = conv.oportunidad_id or origen.oportunidad_id
+            if oportunidad and not (oportunidad.active and oportunidad.won_status == 'pending'):
+                return self.env._('su oportunidad ya se cerró')
+        return ''
+
+    def _despachar_programado(self, mensaje):
+        """Un primer mensaje por el WhatsApp de seguimiento vuelve a pasar los frenos a la hora de salir; si ya no
+        debe, queda como nota interna y se le avisa a quien lo programó. Si sale, el mensaje nuevo se lleva el asiento
+        del libro."""
+        self.ensure_one()
+        asiento = mensaje.sudo().dcasa_primer_contacto_id
+        if asiento:
+            motivo = self._dcasa_por_que_ya_no_sale(asiento)
+            if motivo:
+                self._programado_ya_no_sale(mensaje, motivo)
+                return self.env['dcasa.mensaje']
+        nuevo = super()._despachar_programado(mensaje)
+        if asiento and nuevo:
+            nuevo.with_context(**{CLAVE_SISTEMA: True}).sudo().write({'dcasa_primer_contacto_id': asiento.id})
+        return nuevo
 
     @api.model
     def _dcasa_base_legal(self, partner, origen, motivo):

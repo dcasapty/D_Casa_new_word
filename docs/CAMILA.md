@@ -6,6 +6,10 @@ contenedor (§6) y que alguien de Marketing o Gerencia la apruebe.
 **2026-11-07: el remitente propio de las campañas y el aviso cuando Resend no cuenta aperturas ni clics (§1d, §3.12,
 §6b), hechos en su rama, sin desplegar.**
 
+**2026-12-03: el correo libre y el recordatorio de «tus puntos» (§1e, §2b, §3.13), hechos en el árbol de trabajo, sin
+subir ni desplegar.** Cambian cómo se ve la pantalla de Camila y traen dos correos nuevos: van con capturas a la dueña
+antes de subir.
+
 Pedido de la dueña (2026-11-06):
 
 > «No olvidemos el mail marketing, ¿quién llevará esta tarea tan importante? Ya para el tema de las redes sociales
@@ -80,6 +84,33 @@ dominio de las campañas.
 | El aviso | Con la clave de campañas y en producción, Camila lee los dominios de Resend y avisa en su pantalla: **«El remitente de las campañas todavía no está verificado en Resend: las campañas no saldrán desde ahí»** (y no deja enviar: un *broadcast* desde un dominio sin verificar falla en Resend), o **«Resend no está contando aperturas / clics de este remitente: Abrieron y Tocaron saldrán en 0»** con los tres pasos para encenderlo. Si Resend falla, una nota suave: la pantalla nunca falla por eso. |
 | Lo que ya salió | **Las campañas que salieron con el conteo apagado dirán 0 para siempre**: el píxel y los enlaces se ponen al enviar. La pantalla lo dice debajo de la tabla. |
 
+## 1e. El correo libre y «tus puntos» (pedido de la dueña, 2026-12-03)
+
+> «Vamos a habilitar la creación de correos en cadena para recordarles a los clientes cuántos puntos tienen, para
+> enviarles ofertas y textos; no solo correos que se arman presentando ciertos productos. Para estos simplemente
+> queremos colocar una imagen y texto: una forma súper libre, correos con nuestro branding. Tu trabajo es habilitar
+> esto para que un agente (Camila) se encargue.»
+
+Lo que se hizo, sobre lo mismo que ya había (no es otra tubería: es la misma campaña de Camila):
+
+| Qué | Cómo quedó |
+|---|---|
+| **Correo libre** | En «Nueva campaña» se escoge **Correo libre**: asunto, la línea que se lee junto al asunto (opcional), **una imagen** (opcional), un título (opcional), **el texto que escribe la persona** y un botón (opcional). Sale con el marco de la marca de siempre: el logo, la banda azul, el pie con los datos de la empresa y «Date de baja aquí». |
+| **El texto** | Texto sencillo, como un mensaje: una línea en blanco separa párrafos, `**así**` es negrita y los enlaces solo pueden ir a la página de D'CASA. **No es HTML**: una etiqueta `<…>` no se guarda. Es el texto de una persona que anuncia su oferta, así que **las cifras, los descuentos y las fechas sí se pueden escribir**; lo que nunca pasa: «remate», «¡¡», gritos en mayúsculas, el trato de usted y testimonios que nadie dio. **La IA no escribe nada aquí.** |
+| **Las cifras** | Camila no las puede comprobar, así que **se las muestra a quien aprueba** («Cifras que lleva el correo: 20%, $150…») en la pantalla y otra vez al preguntar «¿Enviar la campaña?». |
+| **La imagen** | Una sola, JPG o PNG. Se convierte sola a JPEG de hasta 1,200 px, se guarda como adjunto (en producción, en R2) y el correo la muestra a todo su ancho (600 px). **Hay que decir qué se ve** (para quien no puede verla): sin eso el correo no sale. |
+| **El botón** | De fábrica, **«Escríbenos por WhatsApp»** (con la marca de la campaña, como siempre). También puede ser un enlace a una página de D'CASA («Ver mis puntos» → `/mi-cuenta/puntos`) o ir **sin botón**. Uno solo, amarillo sobre la banda azul. |
+| **«Tus puntos»** | En «Nueva campaña» se escoge **Tus puntos**: es un correo libre con una **placa azul con los puntos de cada socio** y un texto corto de fábrica (sin ninguna cifra: se puede cambiar). Va a los **socios con puntos**. |
+| **Los datos de cada persona** | En el texto se pueden poner `{nombre}`, `{puntos}`, `{equivale}` (cuánto valen en dólares) y `{puntos_que_puedes_usar}`, tocando su chip. **Los puntos salen del libro de Socios al momento de enviar** (la suma del libro: no hay columna de saldo) y lo que valen, de `puntos.json` (nunca una cifra escrita en el código; si allí no está, `{equivale}` no se puede usar). |
+| **Si a alguien le falta un dato** | **No le llega**, y la pantalla dice cuántos quedan fuera y por qué: no tienen puntos, todavía no pueden usarlos, o su ficha no tiene un nombre que se pueda poner en un saludo (un celular, una empresa, «Cliente»). Para el nombre se puede escoger qué decirle («Si no sabemos su nombre, decirle: …»). Nunca sale «Hola None» ni «tienes 0 puntos». |
+| **A quién va** | Los chips de siempre y dos nuevos: **Socios con puntos** y **Socios con puntos para un premio** (los que ya pueden usar el mínimo para canjear que dice `puntos.json`; el chip muestra la cifra). Sirven para cualquier campaña. |
+| **Camila lo prepara (Brian)** | A Brian se le puede decir «prepara un correo libre con este texto para los socios con puntos»: deja un **borrador** con el texto tal cual. **No envía**, no acepta un dato que no existe y **no acepta una cifra que la persona no escribió** en esa conversación. |
+| **Lo que no cambia** | Solo a quien dijo que sí; una baja se respeta siempre; a cada cliente, un correo de campaña cada 15 días como mucho (cuenta igual un correo libre o de puntos); **una persona aprueba en la pantalla**; staging nunca envía. |
+| **Nuevo para todas las campañas** | Si en Ajustes › Correo a clientes está apagado **«Enviar correos a clientes»**, **tampoco sale ninguna campaña** (la prueba a tu correo sí). En producción está encendido desde el 2026-10-27. |
+
+**«Correos en cadena».** Aquí se entendió como correos a muchos clientes a la vez. Una **secuencia automática** (un
+correo el día 0 y otro el día 7 sin que nadie lo apruebe) **no se hizo**: queda en §5, para que la dueña decida.
+
 ## 2. Para el equipo de marketing (en corto)
 
 **Marketing › Camila.** Arriba ves **a cuántos clientes con permiso** les puede llegar algo (y por dónde: al agregar
@@ -122,6 +153,28 @@ pestaña.
 11. **«Remitente de las campañas»** (§1d): de qué correo salen y a dónde llegan las respuestas; Gerencia o un
     administrador lo cambian (vacío = el de las facturas). Si Resend no cuenta aperturas o clics, o el remitente no
     está verificado, un aviso arriba lo dice con los pasos; **«Revisar ahora»** vuelve a preguntarle a Resend.
+
+### 2b. Un correo libre o «tus puntos», paso a paso
+
+1. **Marketing › Camila › «Nueva campaña»** y escoge **Correo libre** o **Tus puntos**. Queda un borrador (nada sale).
+2. Escribe el **asunto** y, si quieres, la línea que se lee junto al asunto.
+3. **«Subir una imagen»** (opcional): una sola. Después escribe **qué se ve en la imagen**.
+4. Escribe el **título** (opcional) y el **texto**, como en un mensaje. Una línea en blanco separa párrafos; para
+   resaltar, `**así**`.
+5. Si quieres que diga el nombre o los puntos de cada quien, **toca el chip del dato** y queda puesto en el texto
+   (`{nombre}`, `{puntos}`…). Con `{nombre}` aparece **«Si no sabemos su nombre, decirle:»** (vacío: a esa persona no
+   le llega).
+6. Escoge el **botón**: «Escríbenos por WhatsApp», un enlace a la página de D'CASA o sin botón.
+7. **¿A quién va?**: los chips. Abajo dice **a cuántos les llegaría**, cuántos quedan fuera y por qué y, si el correo
+   lleva puntos, entre cuánto y cuánto van.
+8. **«Previsualizar»** (celular y computadora): si el correo lleva datos de cada persona, los de la vista previa son de
+   ejemplo (Ana, 1,250 puntos) y lo dice. **«Enviarme una prueba»** te lo manda a tu correo, también con el ejemplo.
+9. **«Enviar a N clientes»**: pregunta antes (y te recuerda las cifras que lleva el texto). Si el correo lleva datos de
+   cada persona y son muchos, puede pedirte tocar «Enviar» otra vez en un minuto: va subiendo los datos por tandas y
+   **no sale hasta tenerlos todos**.
+
+**Con Brian**: «Prepara un correo libre con este texto para los socios con puntos: …». Deja el borrador y te dice a
+cuántos les llegaría; la imagen, la vista previa y el envío son en la pantalla.
 
 **Cuando un cliente escribe por el correo**, Juan ya sabe de qué campaña viene y qué productos llevaba; la conversación
 queda con la etiqueta **«Vino del correo»** y la cotización que se le haga en los 30 días siguientes dice de qué campaña.
@@ -256,7 +309,8 @@ Al tocar «Enviar a N clientes», **el servidor revisa todo, aunque llegue por R
 
 1. el grupo (rol Marketing, Gerencia o administradores);
 2. producción (`DCASA_ENTORNO=produccion`; **staging nunca envía**, y un servidor que no lo dice tampoco);
-3. que exista `RESEND_CAMPANAS_API_KEY`;
+3. que exista `RESEND_CAMPANAS_API_KEY` y que **«Enviar correos a clientes»** esté encendido (Ajustes › Correo a
+   clientes, `dcasa_correo.enviar_a_clientes`; desde el 2026-12-03: apagado, no sale ninguna campaña);
 4. que el correo lleve **al menos un botón** (WhatsApp o la tienda en línea);
 5. los precios, fotos y existencias **de ahora**: si algo cambió desde que la persona lo vio (la huella del HTML), no
    sale y se le muestra la versión nueva; lo agotado o sin publicar sale de la campaña;
@@ -347,8 +401,18 @@ cliente.
 `estado_campanas(cuantas?)` (lectura; rol Marketing, Gerencia y administradores): **las campañas abiertas** (nombre,
 estado, asunto, a quién va, a cuántos les llegaría, cuántos quedan fuera y por qué, productos con su precio), cuántos
 clientes tienen permiso, si está la clave, el tope de 15 días por cliente, por qué no puede salir ahora y los
-resultados de las últimas campañas (chats, ventas y ventas en la web; el monto, solo a quien ve la ganancia). Brian no
-arma ni envía campañas: eso se aprueba en la pantalla.
+resultados de las últimas campañas (chats, ventas y ventas en la web; el monto, solo a quien ve la ganancia). De un
+correo libre dice además su tipo y su texto.
+
+`preparar_correo_libre(asunto, texto, publico?, titulo?, tus_puntos?)` (**construcción**, 2026-12-03; los mismos
+grupos): deja un **borrador** de correo libre (o de «tus puntos» con `tus_puntos=true`) con el texto que dio la
+persona, para `publico` = `todos`, `con_puntos`, `para_premio` o cualquier chip. Contesta lo que quedó guardado, a
+cuántos les llegaría, quiénes quedan fuera, un ejemplo de cómo lo lee un cliente y las cifras del texto. **No envía**
+(Brian no tiene con qué: aprobar y enviar es de una persona, en la pantalla). No inventa: el texto pasa por la revisión
+del correo libre (un dato que no existe, una etiqueta o un enlace a otra página no se guardan) y **cada cifra tiene que
+estar en lo que la persona escribió en esa conversación** (los últimos 12 mensajes suyos); por MCP no hay conversación
+que mirar y las cifras solo se devuelven para que la persona las revise. Con un archivo en el turno, pide el visto
+bueno antes de crear el borrador (la regla de siempre de Brian).
 
 ### 3.7 Seguridad y lo que no se rompe
 
@@ -361,6 +425,11 @@ arma ni envía campañas: eso se aprueba en la pantalla.
   ficha y poder escribirla; `sale.order.create` y `write` QUITAN «Vino del correo» de lo que se manda (solo lo
   escribe Camila, con una marca de contexto que es un objeto de Python y no viaja por RPC) y `create` lo anota, en un
   savepoint, de qué campaña vino el cliente.
+- **El correo libre no trae métodos nuevos por RPC**: usa `nueva({tipo})` y `guardar` (los mismos grupos, el mismo
+  bloqueo de la campaña). El texto se guarda como texto y se escapa al dibujar el correo; la imagen se vuelve a
+  codificar en el servidor (nunca se sirve el archivo que subió la persona) y su ruta pública contesta 404 sin la
+  versión exacta. `dcasa.camila.dato` (a quién se le subieron sus datos; solo la huella) lo leen Gerencia y los
+  administradores, como el registro del tope.
 - **Quién llegó por el correo** (`dcasa.camila.llegada`, con la ficha del cliente) lo leen por RPC solo Gerencia y los
   administradores (revisión del 2026-11-06): el rol Marketing ve cuántos chats, no quiénes (la pantalla y Brian cuentan
   con `sudo`). El registro del tope (`dcasa.camila.destinatario`), igual.
@@ -368,6 +437,10 @@ arma ni envía campañas: eso se aprueba en la pantalla.
   errores de Resend se tachan (sin la clave ni correos de personas).
 - **A la IA no le llega ningún dato de clientes**: solo datos de productos y la idea que escribe el equipo. Los logs
   de Camila no llevan correos ni nombres (solo ids y cuántos).
+- **A Resend sí le llegan datos de la persona cuando el correo los lleva** (2026-12-03): hasta ahora solo iba el
+  correo; un correo libre con `{nombre}` o `{puntos}` sube además, a cada destinatario, su nombre de pila y sus puntos
+  (y nada más, y solo los datos que ese correo usa). Quedan guardados en el contacto de Resend hasta que otra campaña
+  los cambie. Es una de las decisiones de §5.
 - **Marketing no ve montos**: la pantalla, Brian y los resultados dan el monto solo a Gerencia y administradores.
 - **Un error de Camila o de Resend nunca hace fallar una venta, un pago ni el correo de una factura**: nada de Camila
   corre dentro de esos flujos; el enlace del pie va en un savepoint; la marca del chat, el contexto para Juan y la marca
@@ -389,6 +462,11 @@ ninguna ficha con ese correo, sin el equipo) y con el tope por cliente. Se cuent
 | Tibios / Calientes del CRM | Una oportunidad abierta con esa temperatura (`crm.lead.dcasa_temperatura`, la misma que usan Juan y Sofía). |
 | Recién agregados | La ficha se creó en los últimos 30 días. |
 | De hace más de un año | La ficha se creó hace más de 365 días. |
+| Socios con puntos (2026-12-03) | Socios activos (no suspendidos) cuyo libro de puntos suma más de cero, ahora. |
+| Socios con puntos para un premio | Los que hoy **pueden usar** al menos el mínimo para canjear (`canje.saldoMinimoParaCanjear` de `puntos.json`; el chip dice la cifra). Si allí no hay cifra, el chip no sale. |
+
+Si el correo lleva datos de cada persona (§3.13), además quedan fuera, con su motivo: **no tienen puntos**, **todavía no
+pueden usar sus puntos** (solo si el texto dice cuántos puede usar) y **sin un nombre que se pueda poner en el saludo**.
 
 **El tope por cliente** (`_correos_recientes`): un correo con una fila en `dcasa.camila.destinatario` desde el comienzo
 del día de Panamá de hace 14 días no recibe otra (si le salió el 6, la próxima puede ser desde el 21). Una campaña
@@ -508,6 +586,51 @@ En el tablero no hay sección de «lo nuevo»: esa campaña se arma desde «Nuev
   guardado lo que dijo Resend). Con un *broadcast* ya creado (un reintento) no se mira: el remitente ya quedó allá.
 - Brian (`estado_campanas`) dice `remitente_de_las_campanas` y, si hay, `aviso_de_resend`.
 
+### 3.13 El correo libre y «tus puntos» (`models/libre.py`, `models/texto_libre.py`, 2026-12-03)
+
+- **La misma campaña** (`dcasa.camila.campana`) con `tipo` = `productos` (lo de siempre), `libre` o `puntos`, y los
+  campos `preencabezado`, `titulo`, `texto`, `imagen` (+ `imagen_version`, `imagen_ancho`, `imagen_alto`,
+  `imagen_alt`), `boton_texto`, `boton_url` y `nombre_si_falta`. `nueva({tipo})` deja el borrador (`_nueva_libre`) y
+  `guardar` lo edita (`_guardar_libre`): no hay métodos nuevos por RPC. `escribir`, `sugerir_productos` y `armar` no
+  aplican (la IA no escribe y no hay productos). El cron diario sigue armando solo campañas de productos.
+- **El texto** (`texto_libre.py`, funciones puras): `limpiar` (NFKC, sin invisibles, párrafos), `problemas` (lo que no
+  deja guardar: etiquetas, llaves que no son un dato, enlaces a otra página, «remate», «¡¡», gritos, usted,
+  testimonios, otro alfabeto, el largo), `cifras` (lo que se le muestra a quien aprueba) y `a_html` (cada letra
+  escapada; solo `<p>`, `<br/>`, `<strong>` y `<a>` a la web de D'CASA). El asunto, el título, la línea junto al asunto,
+  el texto del botón y la descripción de la imagen pasan por la misma revisión, sin datos de la persona ni enlaces.
+- **Los enlaces** (`_enlace_del_sitio`): solo el dominio del sitio (con o sin `www`), por https, sin usuario ni clave
+  en la dirección ni otro puerto; el del botón se guarda como ruta (`/mi-cuenta/puntos`) y todos llevan el UTM de la
+  campaña.
+- **La imagen** (`a_jpeg`, `_imagen_lista`): JPG, PNG, WebP o GIF de hasta 8 MB; se endereza (la orientación de la
+  cámara del celular), se achica a 1,200 px de ancho como mucho (nunca se agranda), lo transparente queda blanco y
+  sale JPEG sin los datos de la cámara. El navegador ya la achica antes de subirla. Se sirve por
+  **`/dcasa/img/camila/<campaña>/foto.jpg?v=<versión>`** (`controllers/main.py`): pública (los programas de correo la
+  piden sin sesión), `image/jpeg`, inmutable por un año, sin cookie y bajo `/dcasa/img/…?v=` para que **el borde la
+  guarde** (`edge/src/routing.ts` ya guarda esa forma: no hubo que tocar el Worker). Sin la versión exacta, 404.
+- **El HTML** (`views/correo_templates.xml`, `correo_libre`): el mismo marco del correo de productos (tablas de 600 px,
+  estilos en línea, sin `<style>` ni JavaScript): logo; la banda azul con el título (Anton → Impact); la imagen a todo
+  el ancho (`width` fijo y `max-width`, con su `alt`); en «tus puntos», **la placa azul** con los puntos en amarillo
+  (solo sobre azul) y «equivalen a $X en premios» (la misma frase de Mi cuenta; solo si `puntos.json` trae la
+  equivalencia); el texto; la banda azul con el botón amarillo; el pie con los datos de la empresa, las redes si se
+  eligen y «Date de baja aquí» (`{{{RESEND_UNSUBSCRIBE_URL}}}`).
+- **Los datos de cada persona** (`_datos_de_personas`): el nombre de pila sale de la ficha (`_nombre_de_pila`: la
+  primera palabra, solo letras; nunca una empresa, un celular, «Sr.» o «Cliente»); los puntos, de `dcasa_saldo` (la
+  suma del libro, leída otra vez al enviar); lo que valen, de `centavos_de_puntos` con `puntos.json`; lo que puede
+  usar, de `_dcasa_saldo_canjeable` (lo decide Socios: los puntos de misiones esperan a la primera compra con
+  puntos). Camila solo LEE de Socios; nunca escribe el libro. A quien le falta un dato, `_publico` lo deja fuera.
+- **Cómo llega a cada correo**: Resend manda **un solo HTML** a todo el segmento; lo que cambia por persona son las
+  *contact properties* (`dcasa_nombre`, `dcasa_puntos`, `dcasa_equivale`, `dcasa_puntos_usar`), que el HTML lee con
+  `{{{contact.dcasa_puntos}}}`. Antes de crear el *broadcast*, `_subir_datos` crea las propiedades si faltan, le pone
+  a cada destinatario sus valores (`PATCH /contacts/{id} {properties}`), anota la huella de lo subido
+  (`dcasa.camila.dato`) y **lee de vuelta el primero**: si Resend no lo guardó, no sale nada. Hasta 250 por clic; si
+  faltan, pide tocar «Enviar» otra vez y **sin los datos de todos no se crea el *broadcast***. No se usa el respaldo
+  de Resend (`{{{contact.x|respaldo}}}`): cada destinatario lleva su valor.
+- **La vista previa y la prueba** llevan datos de ejemplo («Ana», 1,250 puntos; lo que valen se calcula con
+  `puntos.json`) y lo dicen. La huella que se aprueba es la de esa vista previa.
+- **Por confirmar en la primera campaña real** (no se pudo probar contra Resend desde aquí; la API se leyó en su
+  documentación el 2026-12-03, §8): que `{{{contact.dcasa_puntos}}}` llegue cambiado por el dato. Por eso: la primera
+  vez, enviarla a un público de pocos y mirar el correo que llega antes de mandarla a todos.
+
 ## 4. Pruebas
 
 `addons/dcasa_camila/tests/`: reglas puras (`test_reglas.py`), el cliente de Resend (`test_resend.py`), el permiso, la
@@ -568,7 +691,35 @@ nunca llama a Resend ni se cae por el aviso, el cron cada 6 horas y el reintento
 pantalla baja hasta el final** (computadora y celular, sin scroll de lado) y Gerencia cambia el remitente desde la
 pantalla (el aviso se va). En `test_resend.py`: `GET /domains` y `GET /domains/{id}`.
 
+`test_texto_libre.py`, `test_libre.py` y `test_libre_navegador.py` (2026-12-03, el correo libre y «tus puntos»): el
+texto (qué se limpia, qué no se guarda, los datos que existen, los enlaces, las cifras, el HTML escapado); el correo
+(el marco de la marca, la imagen con su dirección https, su ancho y su descripción, el botón de fábrica y el amarillo
+solo sobre azul, la baja); la imagen (PNG transparente → JPEG de 1,200 px, la ruta pública con su versión y 404 sin
+ella); el botón (WhatsApp, un enlace de la web, ninguno; otro dominio no); que sale por Resend solo a quien dijo que
+sí, un correo una vez, con el tope de 15 días; que nada sale sin aprobar, ni en staging, ni con los correos a clientes
+apagados (la prueba sí); los permisos por rol y el ACL de solo lectura; «tus puntos» (el texto de fábrica sin cifras,
+los puntos del libro al enviar, a quién le falta un dato, lo que puede usar, los públicos de puntos con la cifra de
+`puntos.json`, la equivalencia y qué pasa si falta, las tandas, Resend que no guarda los datos, la prueba con el
+ejemplo, la baja y el tope); Brian (el contrato, el borrador y nada enviado, lo que rechaza, las cifras de la
+persona, quién la ve, el visto bueno con un archivo); y en el navegador, el formulario (escribir, el chip del dato,
+subir la imagen, el botón, «Previsualizar», el scroll en computadora y celular) y «Nueva campaña» de «tus puntos».
+
 ## 5. Lo que queda para después
+
+**Decisiones para la dueña (2026-12-03, del correo libre y «tus puntos»):**
+
+1. **Secuencias automáticas** («correos en cadena» como goteo: día 0, día 7…): no se hicieron. Propuesta: empezar
+   con una sola, «bienvenida a Socios» en dos correos, y que cada correo de la secuencia lo apruebe una persona una
+   vez.
+2. **Los datos en Resend**: para decirle a cada quien sus puntos, su nombre de pila y sus puntos quedan guardados en
+   Resend. Recomendado: aceptarlo y nombrarlo en la política de privacidad (ya estaba pendiente nombrar a Resend).
+3. **El tope de 15 días** también cuenta para «tus puntos». Recomendado: dejarlo así al empezar (un recordatorio de
+   puntos al mes es suficiente).
+4. **Con «Enviar correos a clientes» apagado ya no sale ninguna campaña.** Recomendado: dejarlo (un solo interruptor
+   lo apaga todo).
+5. **A quien no tiene nombre en su ficha** no le llega un correo que saluda por el nombre, salvo que se escriba qué
+   decirle. Recomendado: dejarlo vacío y arreglar los nombres en las fichas.
+
 
 - Volver a darse de alta después de una baja (lo hace el cliente; hoy la baja es final). El «sí» en la web (checkout y
   Mi cuenta: origen `web`; hoy la web pública y el portal no activan solas las novedades, §1c).
@@ -646,6 +797,7 @@ Si la clave se filtra: en Resend › API Keys bórrala, crea otra igual y cámbi
 | La campaña | `POST /broadcasts {segment_id, from, subject, html, reply_to, name}` (borrador), `POST /broadcasts/{id}/send`, `GET /broadcasts/{id}` (`status`: draft, scheduled, queued, sent, canceled; un 404 = ya no existe, lo borraron en el panel); `DELETE /broadcasts/{id}` solo si no salió (draft o scheduled) |
 | Resultados | `GET /broadcasts/{id}/recipients?type=delivered\|opened\|clicked\|unsubscribed`, filas `{id (cursor), contact_id, email}` |
 | El dominio del remitente (2026-11-07) | `GET /domains` (sin `limit`: todos; `{id, name, status, open_tracking, click_tracking, capabilities}`) y `GET /domains/{id}` (además `tracking_subdomain` y `records`, con el registro `Tracking`). `status`: `not_started`, `pending`, `verified`, `partially_verified`, `partially_failed`, `failed`, `temporary_failure`. El conteo viene **apagado por dominio** y solo se aplica con el subdominio de seguimiento configurado y verificado |
+| Los datos de cada persona (2026-12-03) | `GET /contact-properties` y `POST /contact-properties {key, type: string\|number, fallback_value?}` (la clave: letras, cifras y `_`, hasta 50); `PATCH /contacts/{id o email} {properties: {clave: valor}}` (si la propiedad no existe o el tipo no es, **la llamada falla**; `null` borra el valor); `GET /contacts/{id}` las devuelve como `properties: {clave: {value, type}}` (las listas de contactos no las traen). En el HTML o el texto de un *broadcast* (solo ahí; en el asunto no está documentado), `{{{contact.<clave>}}}` y `{{{contact.first_name\|respaldo}}}` |
 | Límite | 10 peticiones por segundo por equipo (429 con `retry-after`): pausa corta entre llamadas y reintentos |
 | La baja | `{{{RESEND_UNSUBSCRIBE_URL}}}` en el HTML: Resend pone un enlace único por persona y campaña |
 | Permiso de la clave | `sending_access` contesta 401 `restricted_api_key` en contactos y campañas: hace falta `full_access` |

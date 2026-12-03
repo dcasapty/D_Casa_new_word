@@ -324,7 +324,7 @@ class TestCorreoLibre(LibreComun):
     def test_solo_el_equipo_de_marketing_y_nadie_escribe_por_rpc(self):
         campana = self.libre(asunto='Un asunto', texto='Un texto.')
         de_la_vendedora = self.Camila.with_user(self.vendedora)
-        for llamada in (lambda: de_la_vendedora.panel(), lambda: de_la_vendedora.nueva({'tipo': 'libre'}),
+        for llamada in (de_la_vendedora.panel, lambda: de_la_vendedora.nueva({'tipo': 'libre'}),
                         lambda: de_la_vendedora.nueva({'tipo': 'puntos'}),
                         lambda: de_la_vendedora.guardar(campana['id'], {'texto': 'Otro'}),
                         lambda: de_la_vendedora.enviar_prueba(campana['id']),

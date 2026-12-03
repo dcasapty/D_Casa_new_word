@@ -217,8 +217,9 @@ class MiCuenta(http.Controller):
 
     @http.route(f'{DATOS}/completar', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
     def completar_datos(self, correo='', cumple_mes='', cumple_dia='', **kwargs):
-        """Llena SOLO lo vacío de la ficha (correo, cumpleaños): lo ya puesto no se cambia desde aquí. Con el correo
-        nuevo sale el enlace para verificarlo."""
+        """Llena lo vacío de la ficha (correo, cumpleaños) y deja corregir un correo que todavía no está verificado; un
+        cumpleaños ya puesto o un correo verificado no se cambian desde aquí. Con el correo nuevo sale el enlace para
+        verificarlo (si los correos a clientes están saliendo)."""
         ficha, _persona, _tienda, salir = self._mc_con_sesion()
         if salir:
             return salir
@@ -262,14 +263,26 @@ class MiCuenta(http.Controller):
                             'carpeta de spam.', 'success')
         return request.redirect(DATOS)
 
-    @http.route(f'{CORREO}/<string:token>', type='http', auth='public', website=True, sitemap=False)
+    @http.route(f'{CORREO}/<string:token>', type='http', auth='public', website=True, sitemap=False,
+                methods=['GET', 'POST'])
     def verificar_correo(self, token, **kwargs):
         """El enlace que le llegó al correo: firmado, de un solo uso y con vencimiento. No pide sesión (se abre desde el
-        correo, quizá en otro teléfono): el enlace mismo prueba que el correo es suyo."""
-        verificada = request.env['res.partner'].sudo()._dcasa_verificar_correo(token)
+        correo, quizá en otro teléfono): el enlace mismo prueba que el correo es suyo.
+
+        ABRIRLO no verifica nada: los revisores de enlaces del correo (Outlook, Gmail) también lo abren. La página
+        enseña el botón «Confirmar mi correo», que es el que verifica (un POST). Si ESE enlace ya se confirmó, dice
+        «listo»."""
+        Partner = request.env['res.partner'].sudo()
+        if request.httprequest.method == 'POST':
+            estado = 'listo' if Partner._dcasa_verificar_correo(token) else 'no'
+        else:
+            estado = Partner._dcasa_correo_leer_enlace(token)[1]
         ficha, persona, tienda = sesion_del_cliente()
-        valores = self._mc_valores(ficha, persona, tienda, 'datos', ok=bool(verificada), con_sesion=bool(ficha))
-        return self._mc_render('dcasa_mi_cuenta.correo_verificado', valores)
+        valores = self._mc_valores(ficha, persona, tienda, 'datos', ok=estado == 'listo', confirmar=estado == 'sirve',
+                                   con_sesion=bool(ficha))
+        respuesta = self._mc_render('dcasa_mi_cuenta.correo_verificado', valores)
+        respuesta.headers['Referrer-Policy'] = 'no-referrer'   # el enlace no viaja a otros sitios
+        return respuesta
 
 
 class SociosMiCuenta(SociosDcasa):

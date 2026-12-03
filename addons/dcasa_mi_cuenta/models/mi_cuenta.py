@@ -695,6 +695,11 @@ class DcasaMiCuenta(models.AbstractModel):
                 faltan = [FALTA_PERFIL[f] for f in mision['faltan'] if f in FALTA_PERFIL]
                 item['texto'] = (('Te falta ' + ' y '.join(faltan) + '.') if faltan
                                  else 'Los sumamos dentro de la próxima hora.')
+                sale_el_correo = ficha._dcasa_puede_mandar_verificacion(ficha.email or 'cliente@example.com')
+                if {'correo', 'verificar'}.intersection(mision['faltan']) and not sale_el_correo:
+                    # No se le pide lo que hoy no puede hacer: sin correos a clientes (o en staging) no hay enlace.
+                    item['texto'] += (' Por ahora no podemos mandar el correo para verificarlo: deja tus datos y '
+                                      'vuelve pronto.')
                 item['accion_url'], item['accion_texto'] = '/mi-cuenta/datos#completar', 'Completar mis datos'
             elif clave == 'resena':
                 item['texto'] = 'Opina de algo que compraste. Ganas los puntos cuando la publicamos (una sola vez).'
@@ -723,7 +728,14 @@ class DcasaMiCuenta(models.AbstractModel):
         # Completar los datos (misión «perfil»): solo se llena lo VACÍO de la ficha; lo ya puesto no se cambia aquí.
         perfil = next((m for m in ficha._dcasa_misiones() if m['clave'] == 'perfil'), None) if es_socio else None
         falta_correo = not (ficha.email or '').strip()
+        verificado = not falta_correo and ficha._dcasa_correo_esta_verificado()
         return {
+            # ¿Está saliendo el correo para verificar? Si no (correos apagados, staging), no se le promete un enlace
+            # ni se le enseña un botón que no va a servir (dcasa_socios: _dcasa_puede_mandar_verificacion).
+            'correos': bool(ficha._dcasa_puede_mandar_verificacion(ficha.email or 'cliente@example.com')),
+            # Un correo sin verificar se puede corregir aquí mismo (antes, uno mal escrito solo por WhatsApp). Quien
+            # entra con la cuenta de la tienda no: ese correo es con el que entra.
+            'corrige_correo': bool(not tienda and not falta_correo and not verificado),
             'nombre': persona.name or ficha.name or '',
             'celular': celular,
             'correo': correo if tienda else correo_tapado(correo),
@@ -733,7 +745,7 @@ class DcasaMiCuenta(models.AbstractModel):
             'tienda': tienda,
             'falta_correo': falta_correo,
             'falta_cumple': not ficha.dcasa_cumple,
-            'correo_verificado': not falta_correo and ficha._dcasa_correo_esta_verificado(),
+            'correo_verificado': verificado,
             # «Gana N puntos» solo mientras la misión está pendiente (y tiene cifra en puntos.json).
             'mision_perfil': R.como_puntos(perfil['puntos']) if perfil and perfil['estado'] == 'pendiente' else '',
             'meses': MESES_LARGOS,
