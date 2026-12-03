@@ -350,6 +350,13 @@ class ResPartner(models.Model):
             'dcasa_pin_temporal': temporal,
             'dcasa_intentos_fallidos': 0,
             'dcasa_bloqueado_hasta': False,
+            # Un PIN nuevo, por el camino que sea, mata el enlace o el código pendiente para elegirlo (acceso.py):
+            # un solo uso, y un enlace viejo no sirve para cambiar el PIN que la persona acaba de poner.
+            'dcasa_acceso_huella': False,
+            'dcasa_acceso_tipo': False,
+            'dcasa_acceso_vence': False,
+            'dcasa_acceso_intentos': 0,
+            'dcasa_acceso_origen': False,
         })
 
     def _dcasa_pin_correcto(self, pin):

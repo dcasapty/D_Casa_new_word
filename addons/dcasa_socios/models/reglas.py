@@ -187,6 +187,17 @@ HORAS_ENLACE_CORREO = 48
 # Cada cuánto se puede pedir otro enlace (que nadie use el botón para llenarle de correos el buzón a alguien).
 MINUTOS_ENTRE_ENLACES = 5
 
+# «Olvidé mi PIN» y «Atender a un socio» (models/acceso.py). Tampoco son cifras de puntos: son seguridad.
+# Cuánto vale el enlace con que el cliente elige un PIN nuevo (le llega por correo o por WhatsApp)…
+MINUTOS_ENLACE_PIN = 30
+# …y el código que la vendedora le dicta en el mostrador (más corto: el cliente está ahí mismo).
+MINUTOS_CODIGO_PIN = 15
+LARGO_CODIGO_PIN = 8
+# Códigos o celulares equivocados antes de que ese enlace o ese código deje de servir.
+INTENTOS_ACCESO = 5
+# Correos de «Olvidé mi PIN» por hora en todo el sitio: que nadie gaste con eso el cupo de correos de las facturas.
+ENLACES_PIN_POR_HORA = 40
+
 
 def como_dolares(centavos):
     signo = '-' if centavos < 0 else ''
@@ -248,6 +259,29 @@ def celular_fmt(normal):
 
 def celular_valido(normal):
     return bool(re.fullmatch(r'[234567]\d{7}', normal or ''))
+
+
+def celular_de_mostrador(valor):
+    """El celular como lo teclea la vendedora («6123-4567», «6123 4567», «+507 6123-4567», «50761234567»,
+    «0050761234567») en sus ocho dígitos, o ``''`` si no es un número de Panamá. A diferencia de ``celular_normal``
+    no recorta un número largo: uno de otro país no se confunde con uno de aquí."""
+    digitos = solo_digitos(valor)
+    if digitos.startswith('00'):
+        digitos = digitos[2:]
+    if len(digitos) == 11 and digitos.startswith('507'):
+        digitos = digitos[3:]
+    return digitos if celular_valido(digitos) else ''
+
+
+def nuevo_codigo_pin():
+    """El código de un solo uso que la vendedora le dicta al cliente para que elija su PIN: solo números."""
+    return ''.join(secrets.choice('0123456789') for _ in range(LARGO_CODIGO_PIN))
+
+
+def codigo_pin_fmt(codigo):
+    """'48219053' → '4821 9053': en dos grupos se dicta sin equivocarse."""
+    medio = LARGO_CODIGO_PIN // 2
+    return f'{codigo[:medio]} {codigo[medio:]}' if codigo and len(codigo) == LARGO_CODIGO_PIN else (codigo or '')
 
 
 EXPLICACION_PIN = {

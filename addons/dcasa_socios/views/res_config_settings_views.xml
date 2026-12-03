@@ -10,6 +10,10 @@
                          help="Cómo usa sus puntos un socio en la tienda web. La equivalencia puntos/dólar vive en puntos.json.">
                     <field name="dcasa_puntos_en_carrito" class="o_light_label" widget="radio"/>
                 </setting>
+                <setting id="dcasa_acceso_solo_gerencia" string="Socios: solo Gerencia da acceso"
+                         help="En «Atender a un socio», el enlace o el código para que el cliente elija su PIN, y desbloquear su cuenta. Apagado: lo hace cualquiera de Ventas y queda anotado con su nombre. Encendido: solo Gerencia.">
+                    <field name="dcasa_acceso_solo_gerencia"/>
+                </setting>
             </xpath>
         </field>
     </record>

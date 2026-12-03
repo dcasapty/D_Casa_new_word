@@ -27,9 +27,6 @@ import hashlib
 import logging
 import secrets
 from datetime import timedelta
-from email.utils import formataddr
-
-from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -38,6 +35,7 @@ from odoo.tools.misc import hmac as firmar
 
 from . import bien_escrito
 from . import reglas as R
+from .correo_marca import CABECERA_CORREO  # noqa: F401 — la usan las pruebas y quien arma un correo de Socios
 
 _logger = logging.getLogger(__name__)
 
@@ -51,7 +49,6 @@ MOTIVOS = {
 ALCANCE_FIRMA = 'dcasa_socios.verificar_correo'
 # La marca que lee la política de correos (dcasa_correo/models/politica.py): este correo es de D'CASA, no un
 # automático de Odoo, y sale con el mismo interruptor que la factura (apagado de fábrica, nunca en staging).
-CABECERA_CORREO = 'X-Dcasa-Correo'
 CLASE_CORREO = 'verificacion'
 # Cuántas fichas revisa el reloj en cada vuelta (las que faltan, en la siguiente).
 LOTE_DEL_RELOJ = 500
@@ -452,26 +449,10 @@ class ResPartner(models.Model):
                 'Por ahora no podemos mandarte el correo para verificarlo. Inténtalo más adelante o escríbenos por '
                 'WhatsApp.'))
         url = ficha._dcasa_correo_enlace(base_url, ahora)
-        cuerpo = self.env['ir.qweb']._render('dcasa_socios.correo_verificar', {
-            'nombre': (ficha.name or '').split()[0].capitalize() if ficha.name else '',
-            'url': url,
-            'horas': R.HORAS_ENLACE_CORREO,
-        }, minimal_qcontext=True)
-        compania = self.env.company
-        self.env['mail.mail'].sudo().create({
-            'subject': self.env._("Confirma tu correo en D'CASA"),
-            'body_html': Markup(cuerpo),
-            'email_to': formataddr((ficha.name or '', correo)),
-            'email_from': compania.email_formatted or compania.email or False,
-            'headers': repr({CABECERA_CORREO: CLASE_CORREO}),
-            'model': 'res.partner',
-            'res_id': ficha.id,
-            'auto_delete': True,   # el enlace es un secreto: no se queda guardado en la cola
-        })
-        cron = self.env.ref('mail.ir_cron_mail_scheduler_action', raise_if_not_found=False)
-        if cron:
-            cron.sudo()._trigger()
-        return correo
+        # Con el marco de la marca, como los demás correos de Socios (models/correo_marca.py).
+        return ficha._dcasa_encolar_correo(
+            self.env._("Confirma tu correo en D'CASA"), 'dcasa_socios.correo_verificar',
+            {'url': url, 'horas': R.HORAS_ENLACE_CORREO}, CLASE_CORREO)
 
     @api.model
     def _dcasa_verificar_correo(self, token, ahora=None):
