@@ -12,8 +12,7 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-02: WhatsApp de seguimiento, factura por WhatsApp, Sofía y «Socios por puntos» (rama, sin desplegar)
 1. **La dueña dio su «sí» a las capturas (2026-12-02)** de WhatsApp QR/factura, reseñas de Google, misiones y «Socios por puntos».
-   Siguiente: CI/CD a staging. Desde esta sesión la API de Actions está bloqueada por el proxy: la dueña lanza «Run workflow»
-   (rama `claude/merge-rama-to-main-ty3koz`, `desplegar_en = staging`). Después, producción con su «sí».
+   CI/CD a staging lanzado desde la sesión el 2026-12-03 (run 47046467251, `ca70166`). Después, producción con su «sí».
 2. **GitHub:** el repositorio volvió a ser **público** (comprobado el 2026-12-02), así que los secretos de «environments» llegan. En la
    primera corrida a staging, confirmar que el paso «¿Está configurado este entorno?» diga `listo=true` (si no, `desplegar.yml` se salta
    EN VERDE).

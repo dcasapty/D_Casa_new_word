@@ -131,8 +131,8 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   apagado; enlace gastado por el revisor del correo; «en unos minutos»). Suites: Juan 2,104 en verde; Odoo 2,086 + 1,254 pruebas
   con solo fallas de módulos no instalados en esa corrida (Brian: Guía y abonos; web: tienda), y un `TestSofiaEnElNavegador`
   que falló con dos Odoo corriendo a la vez y pasó solo (vigilarlo en CI).
-- **La dueña dio su «sí» a las capturas** (2026-12-02). Siguiente: CI/CD a staging (lo lanza ella: la API de Actions está
-  bloqueada desde la sesión) y producción con su «sí». Misiones NO retroactivas mientras no diga lo contrario.
+- **La dueña dio su «sí» a las capturas** (2026-12-02). CI/CD a staging lanzado desde la sesión el 2026-12-03 (run
+  47046467251); producción con su «sí». Misiones NO retroactivas mientras no diga lo contrario.
 - **Esperando a la dueña:** el número nuevo (lo consigue su jefe); permiso para leer el repo de Baby Caleb (arreglos de la auditoría del
   puente); las cifras de las misiones de puntos (bienvenida al registrarse, completar datos = correo verificado + cumpleaños, reseña una vez
   al publicarse) — van en `puntos.json` en `null` hasta que las diga. El repositorio volvió a ser público: los secretos de «environments» llegan (vigilar que
