@@ -42,7 +42,7 @@ export type Alerta = { tipo: "caida" | "necesita_qr" | "recuperado" | "bloqueo";
  *    el canal nunca haya llegado a conectar: es lo único en lo que insistir empeora las cosas.
  */
 export function evaluarAlerta(
-  d: Pick<Diario, "sinConexionDesde" | "ultimaConexionVista" | "avisoActivo" | "ultimoAvisoEn">,
+  d: Pick<Diario, "sinConexionDesde" | "ultimaConexionVista" | "avisoActivo" | "ultimoAvisoEn"> & { ultimoAvisoTipo?: string | null },
   veredicto: Veredicto,
   ahora: number,
   cfg: ConfigAlerta,
@@ -59,11 +59,13 @@ export function evaluarAlerta(
   }
 
   if (bloqueo) {
-    if (d.avisoActivo && d.ultimoAvisoEn !== null && ahora - d.ultimoAvisoEn < cfg.reavisoMinutos * 60_000) return null;
+    // Solo calla si lo último que se avisó ya fue ESTE bloqueo: un aviso de «caída» de hace un rato no lo tapa.
+    const yaAvisado = d.avisoActivo && d.ultimoAvisoTipo === "bloqueo";
+    if (yaAvisado && d.ultimoAvisoEn !== null && ahora - d.ultimoAvisoEn < cfg.reavisoMinutos * 60_000) return null;
     return {
       tipo: "bloqueo",
       texto:
-        `${d.avisoActivo ? "Sigue igual. " : ""}ATENCIÓN: WhatsApp restringió o cerró la sesión del puente por QR (código ${bloqueo.codigo}). ` +
+        `${yaAvisado ? "Sigue igual. " : ""}ATENCIÓN: WhatsApp restringió o cerró la sesión del puente por QR (código ${bloqueo.codigo}). ` +
         "El puente se quedó quieto y NO va a reintentar solo. No lo reinicies ni vuelvas a vincular varias veces: primero abre WhatsApp " +
         "en el teléfono de ese número y mira si muestra un aviso. Pasos en docs/JUAN_PUENTE.md («Si WhatsApp lo desconecta»).",
     };
@@ -96,9 +98,9 @@ export function despuesDeAvisar(
   d: Pick<Diario, "avisoActivo" | "ultimoAvisoEn">,
   alerta: Alerta,
   ahora: number,
-): Pick<Diario, "avisoActivo" | "ultimoAvisoEn"> {
-  if (alerta.tipo === "recuperado") return { avisoActivo: false, ultimoAvisoEn: null };
-  return { avisoActivo: true, ultimoAvisoEn: ahora };
+): Pick<Diario, "avisoActivo" | "ultimoAvisoEn" | "ultimoAvisoTipo"> {
+  if (alerta.tipo === "recuperado") return { avisoActivo: false, ultimoAvisoEn: null, ultimoAvisoTipo: null };
+  return { avisoActivo: true, ultimoAvisoEn: ahora, ultimoAvisoTipo: alerta.tipo };
 }
 
 /**

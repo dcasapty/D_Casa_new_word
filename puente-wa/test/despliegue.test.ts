@@ -71,6 +71,12 @@ describe("wrangler.jsonc: producción y staging", () => {
     expect(wrangler.env.staging.vars.PUENTE_BASE_URL).toBe("https://dcasa-puente-wa-staging.dcasapty.workers.dev");
   });
 
+  it("la comprobación del número antes de un primer contacto viene ENCENDIDA en los dos entornos", () => {
+    // «off» es la salida de emergencia; desplegado así, se le escribiría a números sin WhatsApp sin saberlo.
+    expect(wrangler.vars.VERIFICAR_NUMERO_FRIO).toBe("on");
+    expect(wrangler.env.staging.vars.VERIFICAR_NUMERO_FRIO).toBe("on");
+  });
+
   it("staging repite TODAS las variables de producción (los entornos no heredan `vars`)", () => {
     expect(Object.keys(wrangler.env.staging.vars).sort()).toEqual(Object.keys(wrangler.vars).sort());
   });

@@ -147,6 +147,14 @@ describe("blindaje: aviso de bloqueo", () => {
     expect(evaluarAlerta(avisado, "sano", T0 + 200 * MIN, CFG)?.tipo).toBe("recuperado");
   });
 
+  it("un aviso de «caída» de hace un rato NO tapa el del bloqueo (son cosas distintas)", () => {
+    const yaAvisoCaida = { ...caido(12), ...despuesDeAvisar(diarioNuevo(), { tipo: "caida", texto: "" }, T0 - 2 * MIN) };
+    expect(evaluarAlerta(yaAvisoCaida, "caido", T0, CFG)).toBe(null); // la caída no se repite…
+    const a = evaluarAlerta(yaAvisoCaida, "esperando-a-una-persona", T0, CFG, BLOQUEO); // …pero el bloqueo sale ya
+    expect(a?.tipo).toBe("bloqueo");
+    expect(a?.texto).not.toContain("Sigue igual");
+  });
+
   it("el aviso no lleva nada sensible", () => {
     const a = evaluarAlerta({ ...diarioNuevo(), sinConexionDesde: T0 }, "esperando-a-una-persona", T0, CFG, { codigo: 402 });
     expect(a?.texto).not.toMatch(/token|clave|data:image|\d{8,}/i);

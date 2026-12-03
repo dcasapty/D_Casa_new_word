@@ -41,6 +41,8 @@ export interface Diario {
   /** Aviso por Telegram: hay uno enviado y todavía no se avisó la recuperación. */
   avisoActivo: boolean;
   ultimoAvisoEn: number | null;
+  /** De qué fue el último aviso («caida», «necesita_qr», «bloqueo»): un bloqueo se avisa aunque ya se hubiera avisado una caída. */
+  ultimoAvisoTipo: string | null;
   /** Última copia diaria de la sesión (ms desde epoch) y su resultado. */
   ultimaCopiaEn: number | null;
   ultimaCopiaR2: string | null;
@@ -64,6 +66,7 @@ export function diarioNuevo(ahora = new Date()): Diario {
     ultimaSalida: null,
     avisoActivo: false,
     ultimoAvisoEn: null,
+    ultimoAvisoTipo: null,
     ultimaCopiaEn: null,
     ultimaCopiaR2: null,
     ultimoFalloDeCopia: null,

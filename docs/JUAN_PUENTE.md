@@ -83,8 +83,9 @@ Hazlo **solo cuando hayas decidido el número** y con el asistente ya probado.
 **Vincular**
 
 1. En el teléfono: **WhatsApp → Ajustes → Dispositivos vinculados → Vincular un dispositivo**.
-2. Pide el código QR (en Odoo › Conexiones; mientras esa pantalla no muestre la cuenta atrás, quien opera lo
-   pide como dice el apéndice A).
+2. Pide el código QR en Odoo › Conversaciones › Conexiones (solo Gerencia). La pantalla pregunta sola cada pocos
+   segundos durante unos 3 minutos; si se detiene, vuelve a pedirlo. (Todavía no muestra cuánto le queda a
+   cada código: por eso el paso 3 dice «enseguida».)
 3. Apunta la cámara al código **enseguida**. Cada código dura poco: **60 segundos el primero y 20 segundos
    los siguientes**; el sistema va sacando uno nuevo solo mientras tengas la pantalla abierta. Si el teléfono
    dice «Revisa tu conexión y vuelve a intentarlo», el código ya había vencido: espera el siguiente y
@@ -100,9 +101,10 @@ Hazlo **solo cuando hayas decidido el número** y con el asistente ya probado.
 
 - [ ] **Día 1:** no enciendas todavía el «WhatsApp de seguimiento». Deja que el número solo **reciba y
       conteste** a quien le escriba (pruebas tuyas y del equipo).
-- [ ] **Días 2 a 7:** enciéndelo con **pocos contactos nuevos por día** (el tope se cambia en los Ajustes de
-      Juan; empieza por 3 a 5 y súbelo de a poco hasta el 10 de fábrica). Empieza por clientes que te conocen
-      y que con seguridad van a contestar: que **respondan** es lo que más protege al número.
+- [ ] **Días 2 a 7:** enciéndelo con **pocos contactos nuevos por día**: baja el tope en los Ajustes de Juan
+      (viene en 10; para la primera semana conviene bastante menos, por ejemplo la mitad, y subirlo de a
+      poco; es una recomendación de prudencia, la cifra la pones tú). Empieza por clientes que te conocen y
+      que con seguridad van a contestar: que **respondan** es lo que más protege al número.
 - [ ] Mira cada día el estado (sección 4) y, en el teléfono, **Dispositivos vinculados**: solo debe estar
       «DCASA Panama».
 - [ ] Si alguien contesta molesto, o WhatsApp muestra cualquier aviso, **para** (sección 7) antes de seguir.
@@ -303,7 +305,7 @@ de verdad**.
 | Un envío que se quedaba colgado bloqueaba la fila de todos los demás. | Tope por mensaje; devuelve lo que sí salió y renueva la conexión. |
 | Se podía escribir primero a un número **sin WhatsApp**: quedaba como «enviado» y gastaba el tope del día. | Se comprueba antes; si no tiene, no sale nada ni gasta tope. |
 | No había «escribiendo…» mientras el asistente pensaba. | Lo hay, solo para quien escribió hace poco. |
-| La foto de perfil podía frenar la respuesta hasta 8 segundos. | El puente la suelta a los 3 segundos. (Pedirla **después** de contestar es un cambio en Juan, pendiente.) |
+| La foto de perfil podía frenar la respuesta hasta 8 segundos. | Juan deja de esperarla a los 3 segundos y la pide otro día. (Pedirla **después** de contestar es un cambio en el motor de Juan, pendiente.) |
 
 **Queda pendiente** (no es del puente o lo decides tú): que la pantalla de Conexiones muestre la cuenta atrás
 del código; que Odoo no reintente un «ese número no tiene WhatsApp»; que Juan pida la foto de perfil después
