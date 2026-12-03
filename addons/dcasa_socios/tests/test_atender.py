@@ -7,7 +7,9 @@
   código para dictar, solo Gerencia. Queda en la ficha quién, cuándo y por dónde.
 * Desbloquear, reenviar la verificación, cambió de número (Gerencia) y dos fichas con el mismo celular.
 """
+import os
 import re
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from odoo import Command, fields
@@ -385,8 +387,23 @@ class TestAtenderSocioHttp(HttpCase):
         cls.socia = cls.env['res.partner'].create({'name': 'Sara Http Mora', 'phone': '6300-3001'})
         cls.socia._dcasa_asegurar_ficha()
 
+    def setUp(self):
+        super().setUp()
+        patcher = patch.dict(os.environ, {'DCASA_PIN_PEPPER': 'pimienta-de-prueba'})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def pedir(self, ruta, **parametros):
         return self.make_jsonrpc_request(f'/dcasa/socios/atender/{ruta}', parametros)
+
+    def test_sin_la_pimienta_del_pin_lo_dice_en_vez_de_fallar(self):
+        self.authenticate('atender_http_vendedora', 'atender_http_vendedora')
+        with patch.dict(os.environ, {'DCASA_PIN_PEPPER': ''}):
+            respuesta = self.pedir('acceso', partner_id=self.socia.id, canal='whatsapp')
+        self.assertFalse(respuesta['ok'])
+        self.assertIn('DCASA_PIN_PEPPER', respuesta['error'])
+        self.socia.invalidate_recordset()
+        self.assertFalse(self.socia.sudo().dcasa_acceso_huella)
 
     def test_la_vendedora_busca_afilia_y_da_acceso(self):
         self.authenticate('atender_http_vendedora', 'atender_http_vendedora')

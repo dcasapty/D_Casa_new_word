@@ -13,9 +13,8 @@ from odoo.tests import new_test_user, tagged
 AHORA = '2026-11-05 15:00:00'   # 10:00 a. m. en Panamá: dentro del horario
 
 
-@tagged('post_install', '-at_install')
-@freeze_time(AHORA)
-class TestSofia(JuanCase):
+class SofiaCase(JuanCase):
+    """Los datos y las ayudas de las pruebas de Sofía (las usa también ``test_sofia_auditoria``)."""
 
     @classmethod
     def setUpClass(cls):
@@ -55,6 +54,11 @@ class TestSofia(JuanCase):
 
     def analizar(self, usuario=None):
         return self.Sofia.with_user(usuario or self.gerente).analizar()
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestSofia(SofiaCase):
 
     # ------------------------------------------------------------------
     # Lo que propone

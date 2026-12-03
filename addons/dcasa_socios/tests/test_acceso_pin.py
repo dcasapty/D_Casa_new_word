@@ -273,7 +273,8 @@ class TestAccesoPin(SociosCommon):
         self.assertIn('#1340B1', cuerpo, 'El azul de la marca')
         self.assertNotIn('#FED00F', cuerpo.upper(), 'Sin amarillo: así nunca toca el blanco')
         self.assertNotIn('gradient', cuerpo.lower())
-        self.assertEqual(cuerpo.count('border-radius:8px;">Elegir mi PIN</a>'), 1, 'Un solo botón')
+        self.assertEqual(len(re.findall(r'>\s*Elegir mi PIN\s*</a>', cuerpo)), 1, 'Un solo botón')
+        self.assertEqual(cuerpo.count('background-color:#1340B1'), 1, 'Azul con letra blanca, uno solo')
         self.assertIn('te lo va a pedir', cuerpo, 'Tu PIN lo eliges tú: nadie te lo va a pedir')
 
     def test_el_correo_de_verificar_usa_el_mismo_marco(self):

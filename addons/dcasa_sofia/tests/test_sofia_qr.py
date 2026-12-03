@@ -26,8 +26,8 @@ SALUD_QR_CAIDO = {'ok': True, 'canales': {'whatsapp_qr': {'activo': True, 'confi
 DIAS = ('dia_domingo', 'dia_lunes', 'dia_martes', 'dia_miercoles', 'dia_jueves', 'dia_viernes', 'dia_sabado')
 
 
-@tagged('post_install', '-at_install')
-class TestSofiaQr(JuanCase):
+class SofiaQrCase(JuanCase):
+    """Los datos y las ayudas de las pruebas del WhatsApp de seguimiento (las usa también ``test_sofia_auditoria``)."""
 
     @classmethod
     def setUpClass(cls):
@@ -97,6 +97,10 @@ class TestSofiaQr(JuanCase):
     def aplicar(self, propuesta, usuario=None, texto=None):
         texto = texto if texto is not None else self.Sofia._texto(propuesta, usuario or self.vendedora)
         return self.Sofia.with_user(usuario or self.vendedora).aplicar(propuesta.id, 'seguir_qr', texto=texto)
+
+
+@tagged('post_install', '-at_install')
+class TestSofiaQr(SofiaQrCase):
 
     # ------------------------------------------------------------------
     # Lo que propone

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { CONFIG_POR_DEFECTO } from "../../src/config";
-import { noQuiereSeguimiento } from "../../src/dcasa/intencion";
+import { noQuiereSeguimiento, soloDiceBaja } from "../../src/dcasa/intencion";
 import { contextoDelChat } from "../../src/dcasa/prompt";
 import { AHORA_INICIAL, crearMundo } from "../helpers/mundo";
 
@@ -74,6 +74,26 @@ describe("BAJA en el WhatsApp de seguimiento", () => {
   it("«BAJA» o «STOP» como mensaje completo es no querer más mensajes; una palabra dentro de una frase no", () => {
     for (const t of ["BAJA", "baja", " Baja. ", "STOP", "¡stop!"]) expect(noQuiereSeguimiento(t), t).toBe(true);
     for (const t of ["la cama baja", "trabajamos de lunes a sábado", "¿bajan el precio?"]) expect(noQuiereSeguimiento(t), t).toBe(false);
+  });
+
+  it("«BAJA» con cortesías y «dame de baja» también (auditoría de Sofía, 2026-12-03): casi nadie escribe la palabra sola", () => {
+    const si = [
+      "BAJA por favor", "Baja gracias", "BAJA 🙏", '"BAJA"', "*BAJA*", "«Baja»", "Baja, gracias", "baja 👍", "Baja porfa", "BAJA.. no me interesa",
+      "Stop please", "STOP 🛑", "Dame de baja", "deme de baja", "Dénme de baja", "darme de baja por favor", "Quiero darme de baja",
+      "quiero que me den de baja", "¿Me pueden dar de baja?", "den de baja mi número", "me doy de baja",
+    ];
+    for (const t of si) expect(noQuiereSeguimiento(t), t).toBe(true);
+    for (const t of ["BAJA por favor", "Baja, gracias", "BAJA 🙏", '"BAJA"', "STOP 🛑"]) expect(soloDiceBaja(t), t).toBe(true);
+    for (const t of ["Dame de baja", "Baja el precio", "ok baja", ""]) expect(soloDiceBaja(t), t).toBe(false);
+  });
+
+  it("«baja» dentro de otra frase no es pedir la baja", () => {
+    const no = [
+      "la cama baja", "bajamos el precio", "¿tienen cama baja?", "Baja el precio y la compro", "baja mañana mi esposo a verla", "Quiero la baja",
+      "quiero una mesa de baja altura", "quiero dar de baja el pedido", "la base baja por favor", "ok baja", "baja 50%", "Baja calidad no quiero",
+      "stop motion", "baja por favor gracias muchas mil ya ok",
+    ];
+    for (const t of no) expect(noQuiereSeguimiento(t), t).toBe(false);
   });
 
   it("el contexto del seguimiento le dice a Juan cómo contestar un BAJA", () => {

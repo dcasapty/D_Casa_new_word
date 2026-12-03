@@ -35,14 +35,17 @@ class TestOlvidePin(MiCuentaComun, HttpCase):
         self.authenticate(None, None)
 
     def verificar_correo(self):
-        self.socia.write({'dcasa_correo_verificado': CORREO, 'dcasa_correo_verificado_en': fields.Datetime.now()})
+        # Una socia de siempre: aceptó los términos al registrarse (hace tiempo) y ya verificó su correo.
+        self.socia.write({'dcasa_correo_verificado': CORREO, 'dcasa_correo_verificado_en': fields.Datetime.now(),
+                          'dcasa_terminos_version': R.VERSION_TERMINOS,
+                          'dcasa_terminos_aceptados_en': fields.Datetime.now() - timedelta(days=400)})
 
     def correos(self):
         return self.env['mail.mail'].search([('model', '=', 'res.partner'), ('res_id', '=', self.socia.id)])
 
     def enlace(self):
         """El secreto del enlace que le llegó (lo que va después del «#»)."""
-        return re.search(r'/socios/pin/nuevo#([\w-]+)', self.correos()[-1:].body_html).group(1)
+        return re.search(r'/socios/pin/nuevo#([\w-]+)', self.correos()[:1].body_html).group(1)
 
     @staticmethod
     def bloque(respuesta):
@@ -238,14 +241,14 @@ class TestOlvidePin(MiCuentaComun, HttpCase):
         html = self.url_open(DATOS).text
         self.assertIn('¿Lo escribiste mal? Corrígelo', html)
         self.post(f'{DATOS}/verificar-correo')
-        viejo = re.search(r'(/mi-cuenta/correo/[\w-]+)', self.correos()[-1:].body_html).group(1)
+        viejo = re.search(r'(/mi-cuenta/correo/[\w-]+)', self.correos()[:1].body_html).group(1)
         respuesta = self.post(f'{DATOS}/completar', correo='Ana.Corregida@Example.com')
         self.assertIn('Te mandamos un enlace a tu correo', respuesta.text, 'El enlace nuevo sale enseguida')
         self.socia.invalidate_recordset()
         self.assertEqual(self.socia.email, 'ana.corregida@example.com')
         self.assertIn('Ese enlace ya no sirve', self.url_open(viejo).text, 'El enlace del correo de antes muere')
-        nuevo = re.search(r'(/mi-cuenta/correo/[\w-]+)', self.correos()[-1:].body_html).group(1)
-        self.assertIn('ana.corregida@example.com', self.correos()[-1:].email_to)
+        nuevo = re.search(r'(/mi-cuenta/correo/[\w-]+)', self.correos()[:1].body_html).group(1)
+        self.assertIn('ana.corregida@example.com', self.correos()[:1].email_to)
         self.post(nuevo)
         self.socia.invalidate_recordset()
         self.assertTrue(self.socia._dcasa_correo_esta_verificado())
@@ -260,7 +263,7 @@ class TestOlvidePin(MiCuentaComun, HttpCase):
     def test_el_enlace_de_verificar_no_verifica_al_abrirse(self):
         self.entrar()
         self.post(f'{DATOS}/verificar-correo')
-        enlace = re.search(r'(/mi-cuenta/correo/[\w-]+)', self.correos()[-1:].body_html).group(1)
+        enlace = re.search(r'(/mi-cuenta/correo/[\w-]+)', self.correos()[:1].body_html).group(1)
         self.authenticate(None, None)
         for _revisor in range(3):   # el revisor de enlaces del correo lo abre las veces que quiera
             abierto = self.url_open(enlace)
