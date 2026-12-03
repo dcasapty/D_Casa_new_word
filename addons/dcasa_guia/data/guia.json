@@ -1795,6 +1795,55 @@
    ]
   },
   {
+   "id": "camila-correo-libre",
+   "categoria": "clientes",
+   "grupo": "Correo",
+   "titulo": "Enviar un correo libre a los clientes (una imagen y tu texto)",
+   "logras": "En Marketing › Camila tocas «Nueva campaña» y escoges «Correo libre». Escribes el asunto y el texto como en un mensaje, subes una imagen si quieres (y dices qué se ve en ella), eliges el botón («Escríbenos por WhatsApp», un enlace a la página de D'CASA o ninguno) y a quién va. Miras «Previsualizar» en celular y computadora, te mandas una prueba y tocas «Enviar a N clientes». Sale con la marca de D'CASA y solo a quienes dijeron que sí.",
+   "nota": "El texto lo escribes tú: ahí la IA no escribe. Puedes poner ofertas y cifras; la pantalla te las muestra para que las revises antes de enviar. No se puede usar «remate», gritos en mayúsculas ni el trato de usted. A cada cliente le llega un correo de campaña cada 15 días como mucho. Si «Enviar correos a clientes» está apagado en Ajustes, no sale ninguna campaña (la prueba a tu correo sí). Es del rol Marketing, de Gerencia y de los administradores.",
+   "destino": {
+    "menu": "dcasa_camila.menu_camila"
+   },
+   "brian": "Prepara un correo libre para todos los que dieron permiso con este texto:",
+   "palabras": [
+    "correo libre",
+    "correo con imagen",
+    "correo con texto",
+    "enviar oferta por correo",
+    "correo masivo",
+    "mandar un aviso a los clientes",
+    "correo con nuestra marca",
+    "camila",
+    "imagen y texto",
+    "boletin",
+    "promocion por correo"
+   ]
+  },
+  {
+   "id": "camila-tus-puntos",
+   "categoria": "clientes",
+   "grupo": "Correo",
+   "titulo": "Recordarles a los socios cuántos puntos tienen (correo «Tus puntos»)",
+   "logras": "En Marketing › Camila tocas «Nueva campaña» y escoges «Tus puntos». Queda un borrador con un texto corto que puedes cambiar; a cada socio le llega con sus puntos y cuánto valen en premios. Eliges a quién va (socios con puntos, o solo los que ya tienen para un premio), miras «Previsualizar», te mandas una prueba y tocas «Enviar».",
+   "nota": "Los puntos de cada socio salen de su libro de puntos en el momento de enviar. A quien no tiene puntos, o no tiene un nombre que se pueda poner en el saludo, no le llega: la pantalla dice cuántos quedan fuera y por qué. En la vista previa y en la prueba el nombre y los puntos son de ejemplo. Solo les llega a los socios que dijeron que sí a las novedades.",
+   "destino": {
+    "menu": "dcasa_camila.menu_camila"
+   },
+   "brian": "Prepara el recordatorio de puntos para los socios con puntos",
+   "palabras": [
+    "tus puntos",
+    "recordatorio de puntos",
+    "avisar puntos",
+    "correo de puntos",
+    "socios con puntos",
+    "cuantos puntos tiene",
+    "puntos por correo",
+    "camila",
+    "premios",
+    "recordar puntos a los clientes"
+   ]
+  },
+  {
    "id": "camila-permiso",
    "categoria": "clientes",
    "grupo": "Correo",
