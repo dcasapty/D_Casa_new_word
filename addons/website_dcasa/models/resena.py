@@ -127,11 +127,13 @@ class DcasaResena(models.Model):
             return
         # sudo: el grupo ya se comprobó; el estado nunca se escribe por RPC (write lo exige).
         cambian.sudo().write({'estado': estado, 'revisado_por_id': usuario.id, 'revisado_el': fields.Datetime.now()})
-        self._dcasa_renovar_fichas(cambian.product_tmpl_id)
         if estado == 'aprobada':
             # Misión «dejar una reseña» (puntos.json): se paga al PUBLICAR, una vez por socio. Nunca frena la
             # publicación (corre en su propio punto de guardado; si falla, el reloj lo vuelve a intentar).
+            # Va ANTES de renovar las fichas: su punto de guardado vacía lo anotado «antes de confirmar» (precommit),
+            # y la marca de «renovar la ficha en el borde» tiene que quedar anotada después (CI 2026-12-03).
             cambian.partner_id._dcasa_revisar_misiones(usuario.login)
+        self._dcasa_renovar_fichas(cambian.product_tmpl_id)
 
     def _dcasa_renovar_fichas(self, plantillas):
         """La ficha guardada en el borde (Cloudflare) se vuelve a pedir: sus estrellas cambiaron."""

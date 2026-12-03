@@ -1005,6 +1005,16 @@ LISTA_BLANCA = {
     ('dcasa_conversaciones', 'dcasa.mensaje', 'marcar_sensible'):
         'Exige sales_team.group_sale_salesman; busca los mensajes SIN sudo, así que solo marca adjuntos de mensajes '
         'que esa persona puede ver; solo escribe la marca de sensible.',
+    # WhatsApp de seguimiento (2026-12-02, docs/SEGUIMIENTO_QR.md).
+    ('dcasa_conversaciones', 'dcasa.primer.contacto', 'write'):
+        'Bloquea: el libro de primeros mensajes (registro de Ley 81) no se edita.',
+    ('dcasa_conversaciones', 'dcasa.primer.contacto', 'unlink'):
+        'Bloquea: el libro de primeros mensajes (registro de Ley 81) no se borra.',
+    ('dcasa_conversaciones', 'dcasa.whatsapp.envio', 'default_get'):
+        OVERRIDE + ' Exige vendedora (_exigir_vendedora) y solo calcula por dónde puede salir; no escribe nada.',
+    ('dcasa_conversaciones', 'dcasa.whatsapp.envio', 'action_enviar'):
+        'Botón «Enviar»: exige vendedora, vuelve a revisar las rutas y los frenos en el servidor y lee la factura '
+        'con los permisos de quien envía (check_access); el envío pasa por enviar_respuesta.',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'create'): 'Bloquea: los ajustes son un solo registro; sin sudo.',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'unlink'): 'Bloquea: los ajustes no se borran.',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'write'):

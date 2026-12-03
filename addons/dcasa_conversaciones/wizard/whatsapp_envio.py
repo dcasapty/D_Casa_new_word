@@ -51,6 +51,8 @@ class DcasaWhatsappEnvio(models.TransientModel):
 
     @api.model
     def default_get(self, fields_list):
+        # Solo el equipo de ventas (también por RPC): calcular las rutas le pregunta su salud al Worker.
+        self.env['dcasa.conversacion']._exigir_vendedora()
         valores = super().default_get(fields_list)
         contexto = self.env.context
         move = self.env['account.move']
