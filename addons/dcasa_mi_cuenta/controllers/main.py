@@ -232,8 +232,8 @@ class MiCuenta(http.Controller):
         if 'email' in guardado:
             try:
                 ficha._dcasa_enviar_verificacion_correo(request.httprequest.host_url)
-            except UserError:
-                pass   # se puede pedir otra vez con «Verificar mi correo»
+            except UserError as error:
+                texto += ' ' + error.args[0]   # se puede pedir otra vez con «Verificar mi correo»
             else:
                 texto += ' Te mandamos un enlace a tu correo: ábrelo para verificarlo.'
         ficha._dcasa_revisar_misiones('socio')

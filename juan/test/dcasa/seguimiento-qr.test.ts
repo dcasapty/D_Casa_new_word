@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { CONFIG_POR_DEFECTO } from "../../src/config";
+import { noQuiereSeguimiento } from "../../src/dcasa/intencion";
 import { contextoDelChat } from "../../src/dcasa/prompt";
 import { AHORA_INICIAL, crearMundo } from "../helpers/mundo";
 
@@ -66,5 +67,17 @@ describe("contexto_previo (lo que se habló por el WhatsApp oficial)", () => {
     m.odoo.estadoActual = { ...m.odoo.estadoActual, contexto_previo: undefined };
     await m.conversar("ok gracias");
     expect(prompt(m)).not.toContain("cama Queen Roma");
+  });
+});
+
+describe("BAJA en el WhatsApp de seguimiento", () => {
+  it("«BAJA» o «STOP» como mensaje completo es no querer más mensajes; una palabra dentro de una frase no", () => {
+    for (const t of ["BAJA", "baja", " Baja. ", "STOP", "¡stop!"]) expect(noQuiereSeguimiento(t), t).toBe(true);
+    for (const t of ["la cama baja", "trabajamos de lunes a sábado", "¿bajan el precio?"]) expect(noQuiereSeguimiento(t), t).toBe(false);
+  });
+
+  it("el contexto del seguimiento le dice a Juan cómo contestar un BAJA", () => {
+    const c = contextoDelChat(CONFIG_POR_DEFECTO, { canal: "whatsapp_qr", ahora: AHORA_INICIAL, presentacionEnviada: false, contextoPrevio: PREVIO });
+    expect(c).toMatch(/Si responde BAJA o STOP/);
   });
 });

@@ -45,6 +45,9 @@ export function pideUnaPersona(texto: string): boolean {
  */
 export function noQuiereSeguimiento(texto: string): boolean {
   const t = sinAcentos(texto);
+  // «BAJA» o «STOP» como mensaje completo: lo que el WhatsApp de seguimiento le dice que responda para no recibir más
+  // (docs/SEGUIMIENTO_QR.md). Odoo además marca «No contactar» con la misma regla (horario.py, _SOLO_STOP).
+  if (/^[\s¡!.¿?]*(baja|stop)[\s¡!.¿?]*$/.test(t)) return true;
   return /\b(no (me )?interes|ya no (me )?interes|no estoy interesad|sin interes|no,? gracias|no me (escriba|escriban|escribas|contacte|contacten|contactes|moleste|molesten|molestes|llame|llamen)|dej(e|en|a) de (escribir|mandar|molestar)|no (me )?(vuelva|vuelvan|vuelvas) a (escribir|contactar)|no quiero (nada|mas|recibir)|ya (lo |la |los |las )?compre en otr[oa] (lado|parte|sitio|lugar|tienda)|ya (lo )?consegui|ya no (lo |los |las )?necesito|no necesito nada|borr(e|en|a) mi numero|no me escribas)/.test(t);
 }
 

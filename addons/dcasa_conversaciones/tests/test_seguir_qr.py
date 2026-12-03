@@ -3,10 +3,13 @@ por el WhatsApp oficial (o enviarle su factura), con los frenos en el servidor."
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+from psycopg2 import IntegrityError
+
 from odoo import fields
 from odoo.addons.dcasa_contactos.models.res_partner import SIN_DUPLICADOS
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from ..models import seguimiento_qr as Q
 from ..models.mensaje import TEXTO_TOPE_QR, tope_de_personas_nuevas
@@ -213,3 +216,52 @@ class TestFrenos(SeguirQrCase):
     def test_ajustes_con_limites(self):
         with self.assertRaises(ValidationError):
             self.ajustes.qr_primeros_por_dia = 16
+
+
+@tagged('post_install', '-at_install')
+class TestRevisionDelSeguimiento(SeguirQrCase):
+    """Lo que encontró la auditoría del 2026-12-03."""
+
+    def test_una_palabra_con_baja_dentro_no_quita_la_frase_de_baja(self):
+        for texto in ('Hola Ana, trabajamos de lunes a sábado.', 'Tenemos la cama baja que te gustó.',
+                      'Bajamos el precio de tu sofá.'):
+            with self.subTest(texto=texto):
+                self.assertTrue(Q.con_frase_de_baja(texto).endswith(Q.FRASE_DE_BAJA))
+        self.assertEqual(Q.con_frase_de_baja('Hola. Respóndenos BAJA si no quieres más.'),
+                         'Hola. Respóndenos BAJA si no quieres más.')
+
+    def test_la_hora_programada_siempre_queda_al_menos_dos_minutos_adelante_y_en_minuto_exacto(self):
+        self.ajustes.qr_minutos_entre_primeros = 10
+        self.iniciar()
+        primero = self.env['dcasa.primer.contacto'].search([], limit=1)
+        # Justo antes de que se cumplan los 10 minutos, con segundos sueltos.
+        ahora = primero.create_date + timedelta(minutes=9, seconds=40)
+        cuando = self.Conversacion._dcasa_cuando_sale(self.ajustes, ahora)
+        self.assertIsNotNone(cuando)
+        self.assertEqual((cuando.second, cuando.microsecond), (0, 0))
+        self.assertGreaterEqual(cuando, ahora + timedelta(minutes=2))
+
+    def test_una_factura_por_el_qr_no_frena_el_seguimiento_de_sofia(self):
+        self.iniciar('Aquí tienes tu factura.', motivo='factura')
+        r = self.iniciar('¡Hola María! ¿Seguimos con tu cama?', motivo='seguir_qr')
+        self.assertTrue(r['enviado'])
+
+    def test_los_frenos_miran_el_mismo_numero_al_que_sale_el_mensaje(self):
+        # La ficha dice un número; el cliente escribe desde otro (el del chat oficial).
+        self.cliente.with_context(**{SIN_DUPLICADOS: True}).phone = '+507 6999-8888'
+        self.conversacion('Hola, sí sigo interesada', canal='whatsapp_qr', id_externo=CELULAR,
+                          ts=fields.Datetime.now())
+        # Ya contestó por el QR en ESE número: no es un primer mensaje (sin libro ni frase de BAJA).
+        self.assertEqual(self.Conversacion._dcasa_motivo_para_no_escribir(
+            self.cliente, 'seguir_qr', origen=self.oficial), '')
+        self.iniciar('Perfecto, te espero el sábado.', motivo='manual')
+        self.assertEqual(self.envios()[-1]['id_externo'], CELULAR)
+        self.assertNotIn('BAJA', self.envios()[-1]['texto'])
+        self.assertFalse(self.env['dcasa.primer.contacto'].search_count([('partner_id', '=', self.cliente.id)]))
+
+    def test_borrar_la_conversacion_no_borra_el_libro(self):
+        r = self.iniciar()
+        conv = self.Conversacion.browse(r['conversacion_id'])
+        with self.assertRaises((IntegrityError, UserError)), mute_logger('odoo.sql_db'), self.cr.savepoint():
+            conv.sudo().unlink()
+        self.assertEqual(self.env['dcasa.primer.contacto'].search_count([('conversacion_id', '=', conv.id)]), 1)

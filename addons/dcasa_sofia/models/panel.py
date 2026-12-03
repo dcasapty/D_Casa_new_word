@@ -368,10 +368,11 @@ class SofiaPanel(models.AbstractModel):
         partner, conv = p.partner_id, p.conversacion_id
         if conv.partner_id.dcasa_no_contactar:
             return False, self.env._('El cliente pidió que no lo contacten.')
-        freno = Conversacion._dcasa_motivo_para_no_escribir(partner, 'seguir_qr', ajustes)
+        freno = Conversacion._dcasa_motivo_para_no_escribir(partner, 'seguir_qr', ajustes, origen=conv)
         if freno:
             return False, freno
-        if Conversacion._dcasa_conversacion_qr(partner).ultimo_mensaje_cliente:
+        chat_qr = Conversacion._dcasa_conversacion_qr(partner, Conversacion._dcasa_celular_de(partner, conv))
+        if chat_qr.ultimo_mensaje_cliente:
             return True, ''   # ya le escribió a ese número: no es un primer mensaje, sale al momento
         if 'cuando' not in compartido:
             compartido['cuando'] = Conversacion._dcasa_cuando_sale(ajustes)
@@ -400,7 +401,8 @@ class SofiaPanel(models.AbstractModel):
         disponible, por_que = self._qr_disponible(ajustes)
         if not disponible:
             raise UserError(self.env._('%s No salió nada: inténtalo más tarde o crea una tarea.', por_que))
-        freno = self.env['dcasa.conversacion']._dcasa_motivo_para_no_escribir(partner, 'seguir_qr', ajustes)
+        freno = self.env['dcasa.conversacion']._dcasa_motivo_para_no_escribir(
+            partner, 'seguir_qr', ajustes, origen=conv)
         if freno:
             raise YaNoHaceFalta(freno)
         return conv, partner

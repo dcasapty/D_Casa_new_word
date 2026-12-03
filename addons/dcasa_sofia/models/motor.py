@@ -373,7 +373,7 @@ class Sofia(models.AbstractModel):
         if temperatura == CRM.TIBIO and not (orden or apartado):
             return None
         freno = self.env['dcasa.conversacion']._dcasa_motivo_para_no_escribir(
-            partner, 'seguir_qr', ctx['ajustes'], ctx['ahora'])
+            partner, 'seguir_qr', ctx['ajustes'], ctx['ahora'], origen=conv)
         if freno and llamar:
             llamar['motivo'] += self.env._(' No se le escribe por el WhatsApp de seguimiento: %s', freno)
         if freno or clave in ctx['suprimidas']:

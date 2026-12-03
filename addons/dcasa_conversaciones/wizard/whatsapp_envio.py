@@ -84,11 +84,11 @@ class DcasaWhatsappEnvio(models.TransientModel):
         """Qué caminos sirven ahora y por qué no los otros. Le pregunta su salud al Worker UNA vez."""
         Conversacion = self.env['dcasa.conversacion']
         motivo = 'factura' if move else 'manual'
+        oficial = self._conversacion_oficial(partner)
         qr_ok, qr_motivo = Conversacion._dcasa_qr_disponible()
         if qr_ok:
-            qr_motivo = Conversacion._dcasa_motivo_para_no_escribir(partner, motivo)
+            qr_motivo = Conversacion._dcasa_motivo_para_no_escribir(partner, motivo, origen=oficial or None)
             qr_ok = not qr_motivo
-        oficial = self._conversacion_oficial(partner)
         if not oficial:
             oficial_ok, oficial_motivo = False, self.env._('No ha escrito por el WhatsApp oficial.')
         elif not ventana_abierta('whatsapp_cloud', oficial.ultimo_mensaje_cliente, fields.Datetime.now()):

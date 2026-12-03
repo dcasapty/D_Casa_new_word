@@ -690,10 +690,11 @@ class DcasaMiCuenta(models.AbstractModel):
                 item['texto'] = (f'Con tu primera compra ganas {bono} por venir invitado. Es uno o el otro: los dos '
                                  f'regalos no se suman.')
             elif clave == 'registro':
-                item['texto'] = 'Los sumamos a tu saldo en unos minutos.'
+                item['texto'] = 'Los sumamos a tu saldo dentro de la próxima hora.'
             elif clave == 'perfil':
                 faltan = [FALTA_PERFIL[f] for f in mision['faltan'] if f in FALTA_PERFIL]
-                item['texto'] = ('Te falta ' + ' y '.join(faltan) + '.') if faltan else 'Los sumamos en unos minutos.'
+                item['texto'] = (('Te falta ' + ' y '.join(faltan) + '.') if faltan
+                                 else 'Los sumamos dentro de la próxima hora.')
                 item['accion_url'], item['accion_texto'] = '/mi-cuenta/datos#completar', 'Completar mis datos'
             elif clave == 'resena':
                 item['texto'] = 'Opina de algo que compraste. Ganas los puntos cuando la publicamos (una sola vez).'

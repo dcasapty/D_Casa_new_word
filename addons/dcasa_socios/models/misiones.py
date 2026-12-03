@@ -23,6 +23,7 @@ Reglas (no negociables):
 Todos los métodos son privados: nada de esto se llama por RPC.
 """
 import calendar
+import hashlib
 import logging
 import secrets
 from datetime import timedelta
@@ -56,7 +57,12 @@ CLASE_CORREO = 'verificacion'
 LOTE_DEL_RELOJ = 500
 # Lo que solo escribe el enlace del correo (nunca una persona a mano).
 CAMPOS_DEL_ENLACE = frozenset({'dcasa_correo_verificado', 'dcasa_correo_verificado_en', 'dcasa_correo_secreto',
-                               'dcasa_correo_enlace_en'})
+                               'dcasa_correo_enlace_en', 'dcasa_correo_enlace_usado'})
+
+
+def _huella(token):
+    """La huella (SHA-256) del enlace ya usado: se guarda la huella, nunca el enlace."""
+    return hashlib.sha256((token or '').encode()).hexdigest()
 
 
 def _segundos(momento):
@@ -74,6 +80,9 @@ class ResPartner(models.Model):
     dcasa_correo_verificado_en = fields.Datetime(string='Correo verificado el', readonly=True, copy=False)
     # El secreto de UN enlace: se borra al usarlo (un solo uso) y cambia con cada enlace nuevo.
     dcasa_correo_secreto = fields.Char(copy=False, groups='base.group_system')
+    # La huella del último enlace usado: si el revisor de enlaces del correo (Outlook, Gmail) lo abrió primero, cuando
+    # la persona lo toca ve «listo» y no «el enlace no sirve». Solo con ESE enlace (no con cualquier número de ficha).
+    dcasa_correo_enlace_usado = fields.Char(copy=False, groups='base.group_system')
     dcasa_correo_enlace_en = fields.Datetime(string='Último enlace de verificación', readonly=True, copy=False,
                                              groups='base.group_system')
     dcasa_saldo_canjeable = fields.Integer(
@@ -123,7 +132,7 @@ class ResPartner(models.Model):
             actual = email_normalize(partner.email or '')
             if partner.dcasa_correo_verificado and actual != partner.dcasa_correo_verificado:
                 partner.write({'dcasa_correo_verificado': False, 'dcasa_correo_verificado_en': False,
-                               'dcasa_correo_secreto': False})
+                               'dcasa_correo_secreto': False, 'dcasa_correo_enlace_usado': False})
 
     # ------------------------------------------------------------------------
     # Lo que se puede usar
@@ -288,10 +297,18 @@ class ResPartner(models.Model):
                 ('dcasa_movimiento_ids', 'not any', [('tipo', '=', 'mision'), ('mision', '=', 'registro')]),
             ], limit=LOTE_DEL_RELOJ)
         if 'perfil' in activas:
-            candidatos |= Partner.search(base + [
-                ('dcasa_correo_verificado_en', '!=', False),
-                ('dcasa_movimiento_ids', 'not any', [('tipo', '=', 'mision'), ('mision', '=', 'perfil')]),
-            ], limit=LOTE_DEL_RELOJ)
+            # Solo quien de verdad la cumple: sin el cumpleaños (o sin correo verificado, si se exige) la ficha nunca
+            # califica, y dejarla entrar llenaría el lote con los mismos para siempre y taparía al resto.
+            campos = R.campos_del_perfil(R.cargar_reglas())
+            requisitos = []
+            if 'correoVerificado' in campos:
+                requisitos.append(('dcasa_correo_verificado_en', '!=', False))
+            if 'cumpleanos' in campos:
+                requisitos.append(('dcasa_cumple', '!=', False))
+            if requisitos:
+                candidatos |= Partner.search(base + requisitos + [
+                    ('dcasa_movimiento_ids', 'not any', [('tipo', '=', 'mision'), ('mision', '=', 'perfil')]),
+                ], limit=LOTE_DEL_RELOJ, order='id desc')
         return candidatos
 
     @api.model
@@ -410,6 +427,11 @@ class ResPartner(models.Model):
         token = f'{ficha.id}-{vence}-{ficha._dcasa_correo_firma(correo, vence, secreto)}'
         return f'{(base_url or "").rstrip("/")}/mi-cuenta/correo/{token}'
 
+    def _dcasa_puede_mandar_verificacion(self, correo):
+        """¿Va a salir de verdad el correo de verificación a ``correo``? Sin dcasa_correo, sí (lo decide Odoo).
+        dcasa_correo lo sobrescribe con su política (apagado, staging): así la web no promete un correo que no sale."""
+        return True
+
     def _dcasa_enviar_verificacion_correo(self, base_url, ahora=None):
         """Manda el enlace para verificar el correo de la ficha. Lanza ``UserError`` con el texto que ve el socio."""
         self.ensure_one()
@@ -425,6 +447,10 @@ class ResPartner(models.Model):
             raise UserError(self.env._(
                 'Ya te mandamos el enlace hace un momento. Revisa tu correo (también la carpeta de spam) o pide otro '
                 'en unos minutos.'))
+        if not ficha._dcasa_puede_mandar_verificacion(correo):
+            raise UserError(self.env._(
+                'Por ahora no podemos mandarte el correo para verificarlo. Inténtalo más adelante o escríbenos por '
+                'WhatsApp.'))
         url = ficha._dcasa_correo_enlace(base_url, ahora)
         cuerpo = self.env['ir.qweb']._render('dcasa_socios.correo_verificar', {
             'nombre': (ficha.name or '').split()[0].capitalize() if ficha.name else '',
@@ -456,6 +482,11 @@ class ResPartner(models.Model):
         if len(partes) != 3 or not partes[0].isdigit() or not partes[1].isdigit():
             return vacio
         ficha = self.sudo().browse(int(partes[0])).exists()
+        if ficha and not ficha.dcasa_correo_secreto and ficha._dcasa_correo_esta_verificado() \
+                and ficha.dcasa_correo_enlace_usado and consteq(ficha.dcasa_correo_enlace_usado, _huella(token)):
+            # ESE mismo enlace ya se usó y el correo sigue verificado: casi siempre lo abrió primero el revisor de
+            # enlaces del correo (Outlook, Gmail). Para la persona, funcionó: se muestra el éxito (no se paga de nuevo).
+            return ficha
         if not ficha or not ficha.dcasa_correo_secreto:
             return vacio
         vence = int(partes[1])
@@ -466,7 +497,7 @@ class ResPartner(models.Model):
         if not correo or not consteq(ficha._dcasa_correo_firma(correo, vence, ficha.dcasa_correo_secreto), partes[2]):
             return vacio
         ficha.write({'dcasa_correo_verificado': correo, 'dcasa_correo_verificado_en': ahora,
-                     'dcasa_correo_secreto': False})
+                     'dcasa_correo_secreto': False, 'dcasa_correo_enlace_usado': _huella(token)})
         ficha._dcasa_dejar_rastro(self.env._('El socio verificó su correo (%s) con el enlace que le llegó.', correo))
         ficha._dcasa_revisar_misiones('socio')
         return ficha

@@ -351,6 +351,23 @@ class TestMisionPerfil(MisionesCommon):
         self.assertFalse(self.Partner._dcasa_verificar_correo(token), 'Ya se usó')
         self.assertFalse(socio.dcasa_correo_verificado_en)
 
+    def test_si_el_revisor_del_correo_lo_abrio_primero_la_persona_ve_listo(self):
+        socio = self.nuevo_socio(correo='revisor.enlace@example.com', cumple='03-03')
+        token = socio._dcasa_correo_enlace('https://dcasapty.com').rsplit('/', 1)[1]
+        self.assertEqual(self.Partner._dcasa_verificar_correo(token), socio)   # el revisor de Outlook
+        pagadas = len(self.misiones(socio))
+        self.assertEqual(self.Partner._dcasa_verificar_correo(token), socio, 'La persona ve «listo»')
+        self.assertEqual(len(self.misiones(socio)), pagadas, 'Nada se paga dos veces')
+        inventado = f'{socio.id}-{token.split("-")[1]}-otracosa'
+        self.assertFalse(self.Partner._dcasa_verificar_correo(inventado), 'Solo ESE enlace, no cualquiera')
+
+    def test_el_reloj_no_se_atasca_con_quien_nunca_completara_el_perfil(self):
+        socio = self.nuevo_socio(correo='atascado.perfil@example.com')
+        self.verificar_correo(socio)
+        candidatos = self.Partner._dcasa_candidatos_misiones(
+            fields.Datetime.now() - timedelta(days=1), R.misiones_activas(R.cargar_reglas()))
+        self.assertNotIn(socio, candidatos, 'Sin cumpleaños nunca califica: no ocupa lugar en el lote')
+
     def test_el_enlace_vence(self):
         socio = self.nuevo_socio(correo='vence.mision@example.com')
         token = socio._dcasa_correo_enlace('https://dcasapty.com').rsplit('/', 1)[1]

@@ -19,6 +19,7 @@ acoso. Por eso este archivo pone los frenos en el servidor, para todos los camin
 Cuando el cliente contesta, su respuesta entra a la MISMA conversación (llave canal + celular) y Juan la atiende
 sabiendo lo que ya se habló por el oficial (``contexto_previo``, unos días, como dato y no como orden).
 """
+import re
 from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
@@ -66,10 +67,15 @@ def celular_e164(*candidatos):
     return ''
 
 
+# «responde BAJA», «respóndenos baja», «contesta «BAJA»»: así se ve que el texto ya dice cómo dejar de recibir. Una
+# palabra suelta no basta («trabajamos», «la cama baja», «bajamos el precio» no son una forma de darse de baja).
+_YA_DICE_COMO_DARSE_DE_BAJA = re.compile(r'\b(?:respond|respónd|contest|escrib)\w*\s+[«"\']?baja\b', re.IGNORECASE)
+
+
 def con_frase_de_baja(texto):
     """El primer mensaje siempre dice cómo dejar de recibir (si la vendedora ya lo escribió, no se repite)."""
     texto = (texto or '').strip()
-    if 'BAJA' in texto.upper():
+    if _YA_DICE_COMO_DARSE_DE_BAJA.search(texto):
         return texto
     return f'{texto}\n\n{FRASE_DE_BAJA}' if texto else FRASE_DE_BAJA
 
@@ -82,8 +88,9 @@ class DcasaPrimerContacto(models.Model):
 
     partner_id = fields.Many2one('res.partner', 'Cliente', required=True, readonly=True, index=True,
                                  ondelete='restrict')
+    # «restrict»: el libro es el registro de Ley 81; borrar la conversación no puede borrarlo por debajo (SQL).
     conversacion_id = fields.Many2one('dcasa.conversacion', 'Conversación (QR)', required=True, readonly=True,
-                                      index=True, ondelete='cascade')
+                                      index=True, ondelete='restrict')
     origen_id = fields.Many2one('dcasa.conversacion', 'Venía de', readonly=True, ondelete='set null',
                                 help='La conversación del WhatsApp oficial (u otro canal) de donde viene el cliente.')
     usuario_id = fields.Many2one('res.users', 'Quién', required=True, readonly=True, ondelete='restrict')
@@ -175,13 +182,16 @@ class DcasaConversacion(models.Model):
 
     @api.model
     def _dcasa_ultimo_primer_contacto(self, partner):
-        return self.env['dcasa.primer.contacto'].sudo().search([('partner_id', '=', partner.id)], limit=1)
+        """El último primer mensaje de seguimiento a este cliente (las facturas no cuentan para «no insistir»)."""
+        return self.env['dcasa.primer.contacto'].sudo().search(
+            [('partner_id', '=', partner.id), ('motivo', '!=', 'factura')], limit=1)
 
     @api.model
-    def _dcasa_motivo_para_no_escribir(self, partner, motivo, ajustes=None, ahora=None):
+    def _dcasa_motivo_para_no_escribir(self, partner, motivo, ajustes=None, ahora=None, origen=None):
         """Por qué NO se le puede escribir primero por el QR a este cliente (``''`` = sí se puede).
 
         No mira el cupo del día ni el horario: eso no impide, solo programa para después (``_dcasa_cuando_sale``).
+        ``origen``: la conversación de donde viene (el oficial). Se mira el MISMO número al que saldría el mensaje.
         """
         ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
         ahora = ahora or fields.Datetime.now()
@@ -189,7 +199,7 @@ class DcasaConversacion(models.Model):
             return self.env._('Falta el cliente.')
         if partner.dcasa_no_contactar:
             return self.env._('%s pidió que no le escribamos.', partner.display_name)
-        celular = self._dcasa_celular_de(partner)
+        celular = self._dcasa_celular_de(partner, origen)
         if not celular:
             return self.env._('%s no tiene un celular válido en su ficha.', partner.display_name)
         conv = self._dcasa_conversacion_qr(partner, celular)
@@ -235,7 +245,11 @@ class DcasaConversacion(models.Model):
             candidato = H.siguiente_horario_laboral(manana, horario) or manana
         if candidato <= ahora + timedelta(minutes=1):
             return None
-        return candidato.replace(second=0, microsecond=0)
+        # Hacia arriba y con margen: ``enviar_respuesta`` rechaza una hora a menos de 1 minuto de SU ahora.
+        candidato = max(candidato, ahora + timedelta(minutes=2))
+        if candidato.second or candidato.microsecond:
+            candidato = candidato.replace(second=0, microsecond=0) + timedelta(minutes=1)
+        return candidato
 
     # ------------------------------------------------------------------
     # Escribir primero
@@ -263,7 +277,7 @@ class DcasaConversacion(models.Model):
         if not disponible:
             raise UserError(por_que)
         partner = partner.sudo()
-        freno = self._dcasa_motivo_para_no_escribir(partner, motivo, ajustes)
+        freno = self._dcasa_motivo_para_no_escribir(partner, motivo, ajustes, origen=origen)
         if freno:
             raise UserError(freno)
         texto = (texto or '').strip()
