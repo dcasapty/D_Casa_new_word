@@ -152,8 +152,10 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         bien = self.url_open(enlace)
         self.assertIn('¡Listo, gracias!', bien.text)
         self.assertEqual(self.misiones('perfil').puntos, R.cargar_reglas()['misiones']['perfil']['puntos'])
+        # Abrirlo otra vez (casi siempre: el revisor de enlaces del correo lo abrió primero) muestra «listo» y no
+        # paga dos veces (auditoría 2026-12-03). Un enlace inventado sigue sin servir.
         otra_vez = self.url_open(enlace)
-        self.assertIn('Ese enlace ya no sirve', otra_vez.text)
+        self.assertIn('¡Listo, gracias!', otra_vez.text)
         self.assertEqual(len(self.misiones('perfil')), 1)
         self.assertIn('Ese enlace ya no sirve', self.url_open('/mi-cuenta/correo/1-2-abc').text)
 
