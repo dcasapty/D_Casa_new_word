@@ -234,8 +234,8 @@ class TestRevisionDelSeguimiento(SeguirQrCase):
         self.ajustes.qr_minutos_entre_primeros = 10
         self.iniciar()
         primero = self.env['dcasa.primer.contacto'].search([], limit=1)
-        # Justo antes de que se cumplan los 10 minutos, con segundos sueltos.
-        ahora = primero.create_date + timedelta(minutes=9, seconds=40)
+        # Faltan 90 segundos para que se cumplan los 10 minutos (más de 1 minuto: se programa), con segundos sueltos.
+        ahora = primero.create_date + timedelta(minutes=8, seconds=30)
         cuando = self.Conversacion._dcasa_cuando_sale(self.ajustes, ahora)
         self.assertIsNotNone(cuando)
         self.assertEqual((cuando.second, cuando.microsecond), (0, 0))
@@ -262,6 +262,6 @@ class TestRevisionDelSeguimiento(SeguirQrCase):
     def test_borrar_la_conversacion_no_borra_el_libro(self):
         r = self.iniciar()
         conv = self.Conversacion.browse(r['conversacion_id'])
-        with self.assertRaises((IntegrityError, UserError)), mute_logger('odoo.sql_db'), self.cr.savepoint():
+        with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.cr.savepoint():
             conv.sudo().unlink()
         self.assertEqual(self.env['dcasa.primer.contacto'].search_count([('conversacion_id', '=', conv.id)]), 1)

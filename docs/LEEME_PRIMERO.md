@@ -125,6 +125,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   500; no se canjean antes de la primera compra con puntos; invitado = bono de invitado O registro, no los dos; NO
   retroactivo (cuentan desde la instalación). 54 pruebas nuevas; las 12 fallas de website_dcasa en esa corrida son previas
   (módulos no instalados; iguales en `115e734`). Pendientes: Juan y Brian todavía hablan del saldo, no de «puntos que puede usar».
+- **Auditoría (2026-12-03, revisor independiente):** 10 hallazgos, los 10 arreglados con prueba (frase de BAJA que se perdía con
+  «trabajamos»; Juan ante un «BAJA»; hora programada a menos de 1 minuto; factura que frenaba a Sofía; frenos mirando otro
+  número; libro de Ley 81 borrable en cascada; reloj de misiones atascable; correo de verificación prometido con el interruptor
+  apagado; enlace gastado por el revisor del correo; «en unos minutos»). Suites: Juan 2,104 en verde; Odoo 2,086 + 1,254 pruebas
+  con solo fallas de módulos no instalados en esa corrida (Brian: Guía y abonos; web: tienda), y un `TestSofiaEnElNavegador`
+  que falló con dos Odoo corriendo a la vez y pasó solo (vigilarlo en CI).
 - **La dueña dio su «sí» a las capturas** (2026-12-02). Siguiente: CI/CD a staging (lo lanza ella: la API de Actions está
   bloqueada desde la sesión) y producción con su «sí». Misiones NO retroactivas mientras no diga lo contrario.
 - **Esperando a la dueña:** el número nuevo (lo consigue su jefe); permiso para leer el repo de Baby Caleb (arreglos de la auditoría del
