@@ -107,8 +107,10 @@ Para el mostrador (**Socios › Atender a un socio**, lo primero del menú; desd
 1. Pídele su **celular** y escríbelo arriba (con guion, con espacios o con +507, como te lo dicte). Sale su tarjeta:
    quién es, si está en el programa, si tiene PIN, si está bloqueado, sus puntos y los que puede usar.
 2. Si dice «No está en el programa», toca **Afiliar**. Si no sale nadie, escribe su nombre y toca **Crear ficha y afiliar**.
-3. Toca **Dar acceso** (o **Restablecer PIN**) y elige **Por WhatsApp**: se abre WhatsApp con el mensaje listo para su
-   celular; tú solo tocas enviar. Si su correo está verificado, también se lo puedes mandar **Por correo**.
+3. Toca **Dar acceso** (o **Restablecer PIN**) y elige **Por correo**: le llega el enlace a su correo verificado. Si no
+   tiene correo verificado, pídele a **Gerencia** que se lo dé **Por WhatsApp** (se abre WhatsApp con el mensaje listo para
+   su celular; solo toca enviar) o con un código; o que el cliente entre desde su celular a `dcasapty.com/mi-cuenta` y toque
+   «¿Olvidaste tu PIN?» (necesita un correo verificado).
 4. El cliente abre el enlace en su celular y **elige su PIN él mismo** (vale 30 minutos y sirve una vez). Tú nunca ves
    ni eliges un PIN.
 5. Si salió «Bloqueada», toca **Desbloquear**. Para corregir puntos, **Ajustar puntos** (solo Gerencia: dile el nombre,
@@ -123,10 +125,18 @@ Lo que hay que saber (para Gerencia y para quien programa):
 - **Nadie del equipo ve ni elige un PIN.** Sale un enlace (o un código) de un solo uso y con vencimiento; el PIN lo
   elige el cliente. El enlace solo sale hacia lo que ya es suyo: el **WhatsApp de su celular del programa** o su **correo
   verificado**. El **código para dictar** en el mostrador (8 números, 15 minutos) lo genera **solo Gerencia**: con el
-  código y el celular cualquiera le pondría PIN a la cuenta de otro.
-- **Quién puede:** vendedora, Caja y Gerencia buscan, afilian, dan acceso, desbloquean y reenvían la verificación del
-  correo. Solo Gerencia: ajustar puntos, el código para dictar y **«Cambió de número»** (le pone el celular nuevo como
-  llave de su cuenta; queda la nota con el de antes). En Ajustes › Ventas hay un interruptor, **«Socios: solo Gerencia
+  código y el celular cualquiera le pondría PIN a la cuenta de otro. **El WhatsApp también es solo de Gerencia**
+  (revisión adversarial, 2026-12-04): el enlace de un solo uso vuelve al navegador de quien atiende para abrir WhatsApp, y
+  con él cualquiera del equipo elegiría el PIN de cualquier socio; se exige en el servidor, no solo en la pantalla. Por
+  correo el enlace sale del servidor al buzón del cliente y nunca vuelve al navegador.
+- **Quién puede:** vendedora, Caja y Gerencia buscan, afilian, desbloquean, reenvían la verificación del correo y dan
+  acceso **por correo** (al correo verificado). Solo Gerencia: dar acceso por **WhatsApp** o con **código**, ajustar puntos
+  y **«Cambió de número»** (le pone el celular nuevo como llave de su cuenta; queda la nota con el de antes).
+- **Dar acceso por el mostrador quita el correo verificado.** Por WhatsApp, por código o al reiniciar el PIN
+  (`action_dcasa_reiniciar_pin`) el correo que estuviera verificado deja de estarlo (y su enlace de verificar muere): quien
+  reclamó la ficha antes que su dueña y verificó **su** correo no puede retomar la cuenta con «Olvidé mi PIN». A ese
+  correo le llega un aviso («Cambió el acceso a tu cuenta», clase `acceso`, mejor esfuerzo: si no sale, el acceso se da
+  igual). La persona lo verifica otra vez desde Mi cuenta. Por correo no se quita (el enlace sale a ese correo). En Ajustes › Ventas hay un interruptor, **«Socios: solo Gerencia
   da acceso»**, que deja dar acceso y desbloquear solo a Gerencia.
 - **Todo queda anotado** en la ficha del cliente: quién lo afilió, quién le mandó el enlace y por dónde, quién lo
   desbloqueó, y cuándo eligió su PIN (y con el enlace de quién). Nunca el enlace, el código ni el PIN.
@@ -441,6 +451,33 @@ Cada punto tiene su prueba en `addons/dcasa_socios/tests/test_auditoria_dinero.p
 espera. Es una decisión de la dueña; si pone un número, ya lo respetan quien pide y quien entrega un premio, y falta
 que «Puntos que puedes usar» de Mi cuenta lo lea también.
 
+## Lo que cerró la revisión adversarial (2026-12-04)
+
+Cada punto tiene su prueba en `addons/dcasa_socios/tests/test_revision_adversarial_dinero.py`.
+
+- **Las llaves internas ya no viajan por RPC.** `dcasa_aplicando_premio` (poner o tocar la línea de un premio),
+  `dcasa_puntos_los_deshace_la_nota` (quitar el pago al «revertir y crear otra») y la de «el que llama ya se ocupa del
+  canje» llevan ahora un objeto (`models/seguridad_dinero.py`) que el JSON no puede fabricar. Con un `True` mandado
+  por RPC una vendedora saltaba el tope de 10 %, cambiaba el importe del premio (una factura salió en -5,243) o
+  dejaba una factura sin pago y con los puntos puestos.
+- **Una nota de crédito antes del pago descuenta lo devuelto.** Los puntos salen de lo que el cliente pagó
+  (factura de $1,070, nota de $963, paga $107: 107 puntos, no 1,070). Republicar una nota parcial no la descuenta dos veces.
+- **Un premio web que ya no vale sale del carrito** (código vencido, premio cancelado porque anularon la compra que lo
+  respaldaba) y se revisa también justo antes de cobrar; así nunca se cobra con un descuento que ya no existe.
+- **Premios:** un socio no canjea los de vendedores aunque mande el id; un descuento exige un valor mayor que cero y
+  su costo es lo que descuenta (el aviso de costo ya no se calla con el costo en 0).
+- **Canjes:** «Entregar» solo vale para premios de producto fuera de la tienda web, y «Cancelar» es de Gerencia (la
+  pantalla ya lo mostraba así; ahora lo exige también el servidor).
+- **Pequeños:** un padrino en 0 puntos no tumba el pago de la factura; la línea del premio en la factura borrador no se
+  cambia (las demás líneas, sí); borrar el producto del premio no frena las ventas que no llevan premio.
+
+### Pendiente de decisión
+
+- **Premio de producto ya entregado y la compra devuelta entera.** El saldo queda en negativo y el socio se queda con
+  el producto; hoy solo se avisa a Gerencia. Qué hacer (esperar unos días antes de entregar, cobrar la diferencia,
+  dejarlo así) depende de `misiones.candado.diasDeEsperaTrasLaPrimeraCompra`, que sigue en `null` en `puntos.json`: lo
+  decide la dueña. No se implementó nada.
+
 ## Cambiar las reglas
 
 Se edita `addons/dcasa_socios/data/puntos.json`, se sube la `version` y se hace un
@@ -457,3 +494,41 @@ Si el Worker de Abrinay ya tiene socios reales en D1:
 - **PIN:** se derivó con la pimienta de ese Worker, así que no se puede verificar
   aquí. Cada socio elige un PIN nuevo con «Dar acceso» en la tienda (Socios › Atender a un socio), o se
   añade una verificación compatible si se comparte esa pimienta.
+
+## Revisión adversarial del acceso (2026-12-04)
+
+Cada punto tiene su prueba en `addons/dcasa_socios/tests/test_revision_adversarial_acceso.py`.
+
+- **Con el celular de otra persona no se toma su cuenta de la tienda.** El correo de una ficha que es un usuario de la
+  tienda (ella o uno de sus contactos), o que es el login de un usuario, no se escribe ni se corrige desde la web
+  (`_dcasa_es_cuenta_de_usuario`); «Completar mis datos» solo vale con la sesión por PIN del programa, no con la de la
+  tienda sola; y el registro no le pone su correo a esa ficha.
+- **El registro y «Completar mis datos» no delatan nada.** Un correo que ya es de otro contacto no se guarda, y la
+  respuesta es la misma que con un correo libre («Si ese correo es nuevo en D’CASA, te mandamos un enlace…»); el
+  registro se completa igual sin el correo. Un código de socio con «ñ» ya no da 500 (se compara en bytes). *Lo que
+  queda:* quien tenga sesión puede ver en «Mis datos» si su correo quedó guardado o no; lo frena el tope de 5 intentos
+  por hora de cada ficha.
+- **Nada de lo que escribe un visitante da 500:** «²», números de miles de cifras o letras donde va un número
+  (`reglas.entero_ascii`) en `/socios/pin/abrir`, `/mi-cuenta/correo/…`, `/socios/canjear`, el carrito, el canje de
+  vendedores, el cumpleaños del registro y de «Completar mis datos», y un PIN de superíndices.
+- Un contacto nuevo ya no nace con el «correo verificado» (solo lo escribe el enlace del correo, con sudo).
+- El enlace de verificar el correo sale con la dirección pública del sitio (`_dcasa_base_publica`), nunca con la
+  cabecera `Host`.
+- `/socios/canjear` solo pide lo que se le enseña al socio (`_catalogo()`): con el número de un premio de vendedores no
+  se canjea. `/socios/premios` con el PIN temporal manda a elegir uno (no enseña saldo ni códigos).
+
+### Pendiente de decisión
+
+- **Tope global de «Olvidé mi PIN» (40 por hora, `ENLACES_PIN_POR_HORA`) y freno al corregir el correo.** Hoy ese tope
+  solo lo gastan los «Olvidé mi PIN» (no las verificaciones: no se comen el cupo unos a otros), pero 40 fichas falsas con
+  su propio correo verificado lo agotan y el «Olvidé mi PIN» real queda mudo una hora (la página dice «enviado»). No hay
+  forma limpia de distinguir una ficha falsa de una nueva: hay que decidir una política (por dominio de correo, por
+  dirección IP en el borde, o avisar «hay mucha demanda, escríbenos por WhatsApp»). Y corregir un correo sin verificar
+  borra el freno de 5 minutos por ficha a propósito (el enlace nuevo sale enseguida); lo acota el tope de 5 intentos por
+  hora de cada ficha. No se tocó.
+- **Diferencias de tiempo de ~30 ms** entre un celular que existe y uno que no en «Olvidé mi PIN» y en el login: no se
+  implementó; un atacante necesita muchas muestras y ya hay captcha en el borde.
+- **El candado deja unos 150 intentos de PIN en 30 días** a quien espera a que descanse (5 fallos = 15 minutos, 10 = 24
+  horas). Decidir si hay un tope duro mensual o aviso a Gerencia.
+- **Quien conoce el celular puede gastar con 5 códigos malos el código de mostrador pendiente** (cinco equivocados y ese
+  código muere; Gerencia genera otro). Decidir si el freno debe ser por IP o por ficha y celular juntos.

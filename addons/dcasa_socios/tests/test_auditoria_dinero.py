@@ -317,7 +317,7 @@ class TestCandadoDeMisionesYDevoluciones(AuditoriaCommon):
         socia = self.socio_con_misiones('6311-0002')
         factura = self.factura(socia, precio=20.0)
         canje = self.Canje._pedir(socia, self.diez)
-        canje.with_user(self.vendedora).action_entregar()
+        canje._entregar(self.vendedora.login)
         self.nota_de_credito(factura)
         self.assertEqual(canje.estado, 'entregado', 'Lo entregado no se deshace solo')
         self.assertEqual((self.saldo(socia), socia._dcasa_saldo_canjeable()), (0, 0))
@@ -328,13 +328,13 @@ class TestCandadoDeMisionesYDevoluciones(AuditoriaCommon):
         canje = self.Canje._pedir(self.padrino, self.diez)
         self.Mov._asentar(self.padrino, 'ajuste', -200, 'prueba', motivo='Se le quitaron puntos después de pedirlo')
         with self.assertRaisesRegex(UserError, 'ya no se puede entregar'):
-            canje.with_user(self.vendedora).action_entregar()
+            canje._entregar(self.vendedora.login)
         orden = self.venta_con_premio(self.padrino, canje)
         with self.assertRaisesRegex(UserError, 'ya no se puede entregar'):
             orden.with_user(self.vendedora).action_confirm()
         self.assertEqual(canje.estado, 'solicitado')
         self.dar(self.padrino, 200)
-        canje.with_user(self.vendedora).action_entregar()
+        canje._entregar(self.vendedora.login)
         self.assertEqual(canje.estado, 'entregado')
 
     def test_a_un_socio_suspendido_no_se_le_entrega(self):
@@ -342,7 +342,7 @@ class TestCandadoDeMisionesYDevoluciones(AuditoriaCommon):
         canje = self.Canje._pedir(self.padrino, self.diez)
         self.padrino.dcasa_socio_estado = 'suspendido'
         with self.assertRaisesRegex(UserError, 'suspendido'):
-            canje.with_user(self.vendedora).action_entregar()
+            canje._entregar(self.vendedora.login)
         self.assertEqual(canje.estado, 'solicitado')
 
     def test_la_espera_esta_apagada_en_puntos_json_y_si_la_duena_la_enciende_se_respeta(self):
@@ -372,7 +372,7 @@ class TestPadrinoQueQuedaDebiendo(AuditoriaCommon):
 
     def test_si_ya_gasto_el_bono_queda_debiendo_y_no_canjea_hasta_reponerlo(self):
         canje = self.Canje._pedir(self.padrino, self.cinco)
-        canje.with_user(self.vendedora).action_entregar()
+        canje._entregar(self.vendedora.login)
         self.nota_de_credito(self.del_invitado)
         self.assertEqual(self.saldo(self.padrino), -500, 'El libro puede quedar en negativo: debe esos puntos')
         self.assertEqual(self.padrino._dcasa_saldo_canjeable(), 0)

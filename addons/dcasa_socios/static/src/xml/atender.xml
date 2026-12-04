@@ -33,7 +33,7 @@
                     <ol>
                         <li>Pídele su celular y búscalo aquí arriba.</li>
                         <li>Si no está en el programa, tócale <strong>Afiliar</strong>.</li>
-                        <li>Toca <strong>Dar acceso</strong> (o <strong>Restablecer PIN</strong>) y mándaselo por WhatsApp a su celular, o a su correo verificado.</li>
+                        <li>Toca <strong>Dar acceso</strong> (o <strong>Restablecer PIN</strong>) y mándaselo a su correo verificado. Si no tiene correo verificado, pídele a Gerencia que se lo dé por WhatsApp.</li>
                         <li>El cliente elige su PIN en su celular. Tú nunca lo ves ni lo eliges.</li>
                         <li>Si salió «bloqueada», toca <strong>Desbloquear</strong>. Para corregir puntos, <strong>Ajustar puntos</strong> (Gerencia).</li>
                     </ol>
@@ -187,8 +187,8 @@
                     <p class="o_da_intro">¿Cómo se lo mandas? El cliente abre lo que le llega y <strong>elige su PIN él
                         mismo</strong>. Tú no lo ves ni lo eliges.</p>
                     <div class="o_da_canales">
-                        <button type="button" class="o_da_canal" data-canal="whatsapp" t-att-disabled="!!(state.enviando)"
-                                t-on-click="() => this.elegir('whatsapp')">
+                        <button t-if="props.puedeWhatsapp" type="button" class="o_da_canal" data-canal="whatsapp"
+                                t-att-disabled="!!(state.enviando)" t-on-click="() => this.elegir('whatsapp')">
                             <i class="fa fa-whatsapp o_da_canal_icono" aria-hidden="true"/>
                             <span class="o_da_canal_texto"><strong>Por WhatsApp</strong>
                                 <small>Se abre WhatsApp con el mensaje listo para el <t t-esc="props.ficha.celular_fmt"/>. Tú
@@ -212,6 +212,10 @@
                                     verificado. Pídeselo a Gerencia.</small></span>
                         </button>
                     </div>
+                    <p t-if="!props.puedeWhatsapp" class="o_da_nota" data-aviso="sin-whatsapp"><strong>¿Sin correo verificado?</strong>
+                        Pídele a Gerencia que le dé acceso, o que el cliente entre desde su celular a dcasapty.com/mi-cuenta y
+                        toque «¿Olvidaste tu PIN?» (necesita un correo verificado). El WhatsApp y el código para dictar son solo
+                        de Gerencia.</p>
                     <p class="o_da_nota">Solo sirve el último que generes y se usa una sola vez. Queda anotado en su ficha
                         con tu nombre.</p>
                 </t>

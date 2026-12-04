@@ -7,18 +7,33 @@ const CVV = /\b(cvv2?|cvc2?|c[oó]digo de seguridad)\s*[:=]?\s*\d{3,4}\b/gi;
 /** 8-123-4567, PE-12-345, E-8-12345, N-12-345, 8-NT-2-514 ... (provincia/letras-tomo-asiento). */
 const CEDULA = /\b(?:PE|E|N|AV|PI|\d{1,2}(?:-?(?:AV|PI|NT))?)-\d{1,4}-\d{3,6}\b/gi;
 
-/** «mi pin es 482913», «clave: 4829», «contraseña 123456»: el PIN de Socios que alguien escribe en el chat. */
-const PIN_ESCRITO = /\b(?:pin|clave|contrase(?:ñ|n)a)\b[^\d\n]{0,20}(\d{4,8})\b/gi;
+/**
+ * Lo que alguien pone entre las cifras de su PIN al escribirlo a mano: espacio («482 915»), guion («482-915»), punto («482.915»).
+ * Revisión 2026-12-04: «mi pin es 482 915» y «482-915» viajaban a Odoo en claro y «4829 13» se tapaba a medias.
+ */
+const SEP = String.raw`[ \u00a0.\-]`;
+/** Hasta cuántos caracteres (sin cifras) puede haber entre la palabra «pin» y el número; hasta 20 siempre se tapa, más allá se afina. */
+const VENTANA_DE_LA_PALABRA = 60;
+const VENTANA_CERCANA = 20;
+/** De 4 a 8 cifras, con o sin separadores entre ellas (una sola marca entre cifra y cifra). */
+const CIFRAS_DE_PIN = String.raw`\d(?:${SEP}?\d){3,7}`;
+/**
+ * «mi pin es 482913», «clave: 4829», «contraseña 123456»: el PIN de Socios que alguien escribe en el chat, también con espacios o
+ * guiones («mi pin es 482 915») y con la palabra algo lejos del número («mi pin de socio de dcasa es 482913»).
+ */
+const PIN_ESCRITO = new RegExp(String.raw`\b(?:pin|clave|contrase(?:ñ|n)a)\b([^\d\n]{0,${VENTANA_DE_LA_PALABRA}})(${CIFRAS_DE_PIN})\b`, "gi");
 /** Lo último que dijo el negocio fue pedirle el PIN: «¿Me das tu PIN de socio?», «escríbeme tu clave de Socios». */
 const PIDE_EL_PIN = /\b(?:pin|clave|contrase(?:ñ|n)a)\b/i;
 /**
- * Un código suelto de 4 a 8 cifras: sin letras, guiones, barras ni símbolos pegados. Así no es un pedido («S00123», «INV/2026/00123»),
- * ni un celular con guion («6026-1919»), ni un monto («$1,500», «1500.50»), ni parte de un número más largo.
+ * Un código suelto de 4 a 8 cifras (con espacios o guiones entre ellas: «482 915», «482-915», «4829 13»): sin letras, barras ni símbolos
+ * pegados. Así no es un pedido («S00123», «INV/2026/00123»), ni un monto («$1,500», «1500.50»), ni parte de un número más largo
+ * (tampoco si le siguen más cifras separadas: «507 6026 1919»). El celular escrito con guion o espacio («6026-1919») lo descarta
+ * `CELULAR_DE_CORRIDO` sobre sus cifras. El punto no cuenta aquí como separador: «1.500» o «12.50» son montos.
  */
-const CODIGO_SUELTO = /(?<![\p{L}\p{N}$.,/#+-])\d{4,8}(?![\p{L}\p{N}/-]|[.,]\d)/gu;
+const CODIGO_SUELTO = /(?<![\p{L}\p{N}$.,/#+-])\d(?:[ \u00a0-]?\d){3,7}(?![\p{L}\p{N}/-]|[.,]\d|[ \u00a0]\d)/gu;
 /** Lo que delata un monto o una medida: «B/. 1500», «USD 1500» antes; «1500 dólares», «200 cm», «160 x 200» después. */
 const MONEDA_ANTES = /(?:\$|b\/\.?|usd|d[oó]lares?|balboas?|\bx|×|\bpor)\s*$/i;
-const UNIDAD_DESPUES = /^\s*(?:d[oó]lares?|usd|balboas?|pesos?|cm|mm|mts?|metros?|pulgadas?|puntos?|x\b|por\b|%)/i;
+const UNIDAD_DESPUES = /^\s*(?:d[oó]lares?|usd|balboas?|pesos?|cm|mm|mts?|metros?|pulgadas?|puntos?|x\b|por\b(?!\s+favor)|%)/i;
 /** Un celular de Panamá escrito de corrido: ocho cifras que empiezan por 6. */
 const CELULAR_DE_CORRIDO = /^6\d{7}$/;
 
@@ -37,33 +52,70 @@ export function pideElPin(anterior: string | null | undefined): boolean {
   return !!anterior && PIDE_EL_PIN.test(anterior);
 }
 
+/** Un trozo del texto que es un PIN: lo escrito (con sus separadores) y dónde empieza y termina. */
+interface Tramo {
+  pin: string;
+  desde: number;
+  hasta: number;
+}
+
+/** Descarta lo que, aunque tenga forma de PIN, es otra cosa: un celular, el número de esta conversación (si se da), un monto o una medida. */
+function esOtraCosa(texto: string, tramo: Tramo, propio = ""): boolean {
+  const cifras = tramo.pin.replace(/\D/g, "");
+  if (CELULAR_DE_CORRIDO.test(cifras) || (propio && propio.endsWith(cifras))) return true;
+  return MONEDA_ANTES.test(texto.slice(0, tramo.desde)) || UNIDAD_DESPUES.test(texto.slice(tramo.hasta));
+}
+
 /**
  * Los códigos sueltos de un texto que son la respuesta a «¿me das tu PIN?» (auditoría 2026-12-03: «482913» a secas viajaba a Odoo
  * sin tapar y las vendedoras lo leían). Sin esa pregunta antes, ninguno: un número suelto puede ser cualquier cosa. Y aun con ella,
  * no un celular, ni un monto, ni una medida, ni el número de la propia conversación.
  */
-function codigosEnRespuesta(texto: string, contexto: ContextoDePin): { pin: string; desde: number }[] {
+function codigosEnRespuesta(texto: string, contexto: ContextoDePin): Tramo[] {
   if (!pideElPin(contexto.anterior)) return [];
   const propio = (contexto.celular ?? "").replace(/\D/g, "");
-  const hallados: { pin: string; desde: number }[] = [];
+  const hallados: Tramo[] = [];
   for (const m of texto.matchAll(CODIGO_SUELTO)) {
-    const pin = m[0];
     const desde = m.index ?? 0;
-    if (CELULAR_DE_CORRIDO.test(pin) || (propio && propio.endsWith(pin))) continue;
-    if (MONEDA_ANTES.test(texto.slice(0, desde)) || UNIDAD_DESPUES.test(texto.slice(desde + pin.length))) continue;
-    hallados.push({ pin, desde });
+    const tramo = { pin: m[0], desde, hasta: desde + m[0].length };
+    if (!esOtraCosa(texto, tramo, propio)) hallados.push(tramo);
   }
   return hallados;
 }
 
 /**
+ * Los PIN que llegan con su palabra («mi pin es 482 915»). Hasta 20 caracteres entre la palabra y el número, siempre es el PIN (como
+ * siempre; solo se deja un celular de ocho cifras, que no puede ser un PIN de 6). Más lejos («mi pin de socio de dcasa es 482913»)
+ * también, salvo que haya un punto o un signo de cierre de por medio (otra frase) o que el número sea un monto o una medida. Aquí no se
+ * usa el número de la conversación: un PIN igual a las últimas cifras de su propio celular es posible y se tapa.
+ */
+function pinesConPalabra(texto: string): Tramo[] {
+  const hallados: Tramo[] = [];
+  for (const m of texto.matchAll(PIN_ESCRITO)) {
+    const hasta = (m.index ?? 0) + m[0].length;
+    const tramo = { pin: m[2], desde: hasta - m[2].length, hasta };
+    const cerca = m[1].length <= VENTANA_CERCANA;
+    if (cerca ? CELULAR_DE_CORRIDO.test(m[2].replace(/\D/g, "")) : /[.!?;]/.test(m[1]) || esOtraCosa(texto, tramo)) continue;
+    hallados.push(tramo);
+  }
+  return hallados;
+}
+
+/** Todos los PIN del texto, de izquierda a derecha y sin encimarse (si dos reglas ven el mismo número, vale uno). */
+function tramosDePin(texto: string, contexto: ContextoDePin): Tramo[] {
+  const todos = [...pinesConPalabra(texto), ...codigosEnRespuesta(texto, contexto)].sort((a, b) => a.desde - b.desde || b.hasta - a.hasta);
+  const salida: Tramo[] = [];
+  for (const t of todos) if (!salida.length || t.desde >= salida[salida.length - 1].hasta) salida.push(t);
+  return salida;
+}
+
+/**
  * Los PIN que aparecen escritos en un texto (para borrarlos del historial local después del turno): los que vienen con su palabra
- * («mi pin es…») y, si `contexto` dice que se lo acababan de pedir, también el código suelto.
+ * («mi pin es…») y, si `contexto` dice que se lo acababan de pedir, también el código suelto. Tal como se escribieron: con sus
+ * espacios o guiones, para poder encontrarlos igual en el historial.
  */
 export function pinesEscritos(texto: string, contexto: ContextoDePin = {}): string[] {
-  const conPalabra = [...texto.matchAll(PIN_ESCRITO)].map((m) => m[1]);
-  const sueltos = codigosEnRespuesta(texto, contexto).map((c) => c.pin);
-  return [...new Set([...conPalabra, ...sueltos])];
+  return [...new Set(tramosDePin(texto, contexto).map((t) => t.pin))];
 }
 
 /**
@@ -73,12 +125,20 @@ export function pinesEscritos(texto: string, contexto: ContextoDePin = {}): stri
 export function taparPines(texto: string, contexto: ContextoDePin = {}): string {
   let salida = "";
   let cursor = 0;
-  for (const { pin, desde } of codigosEnRespuesta(texto, contexto)) {
+  for (const { desde, hasta } of tramosDePin(texto, contexto)) {
     salida += texto.slice(cursor, desde) + MARCA_PIN_ESCRITO;
-    cursor = desde + pin.length;
+    cursor = hasta;
   }
-  salida += texto.slice(cursor);
-  return salida.replace(PIN_ESCRITO, (m, pin: string) => m.replace(pin, MARCA_PIN_ESCRITO));
+  return salida + texto.slice(cursor);
+}
+
+/**
+ * Cómo se vería en un texto un PIN ya conocido (las cifras que el modelo pasó a `saldo_puntos`) si el cliente lo escribió con
+ * espacios, guiones o puntos entre las cifras. Solo como número entero: no dentro de un celular, un monto o un pedido.
+ */
+export function patronDePin(cifras: string): RegExp | null {
+  if (!/^\d{4,8}$/.test(cifras)) return null;
+  return new RegExp(String.raw`(?<![\p{L}\p{N}$.,/#+-])${[...cifras].join(`${SEP}?`)}(?![\p{L}\p{N}/-]|[.,]\d)`, "gu");
 }
 
 export const MARCA_TARJETA = "[número de tarjeta retirado]";

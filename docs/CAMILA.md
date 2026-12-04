@@ -98,13 +98,13 @@ Lo que se hizo, sobre lo mismo que ya había (no es otra tubería: es la misma c
 | **Correo libre** | En «Nueva campaña» se escoge **Correo libre**: asunto, la línea que se lee junto al asunto (opcional), **una imagen** (opcional), un título (opcional), **el texto que escribe la persona** y un botón (opcional). Sale con el marco de la marca de siempre: el logo, la banda azul, el pie con los datos de la empresa y «Date de baja aquí». |
 | **El texto** | Texto sencillo, como un mensaje: una línea en blanco separa párrafos, `**así**` es negrita y los enlaces solo pueden ir a la página de D'CASA. **No es HTML**: una etiqueta `<…>` no se guarda. Es el texto de una persona que anuncia su oferta, así que **las cifras, los descuentos y las fechas sí se pueden escribir**; lo que nunca pasa: «remate», «¡¡», gritos en mayúsculas, el trato de usted y testimonios que nadie dio. **La IA no escribe nada aquí.** |
 | **Las cifras** | Camila no las puede comprobar, así que **se las muestra a quien aprueba** («Cifras que lleva el correo: 20%, $150…») en la pantalla y otra vez al preguntar «¿Enviar la campaña?». |
-| **La imagen** | Una sola, JPG o PNG. Se convierte sola a JPEG de hasta 1,200 px, se guarda como adjunto (en producción, en R2) y el correo la muestra a todo su ancho (600 px). **Hay que decir qué se ve** (para quien no puede verla): sin eso el correo no sale. |
+| **La imagen** | Una sola, JPG o PNG, de hasta 16 millones de píxeles (4,000 × 4,000; más grande se rechaza antes de abrirla, para no ahogar la memoria del contenedor). Se convierte sola a JPEG de hasta 1,200 px, se guarda como adjunto (en producción, en R2) y el correo la muestra a todo su ancho (600 px). **Hay que decir qué se ve** (para quien no puede verla): sin eso el correo no sale. |
 | **El botón** | De fábrica, **«Escríbenos por WhatsApp»** (con la marca de la campaña, como siempre). También puede ser un enlace a una página de D'CASA («Ver mis puntos» → `/mi-cuenta/puntos`) o ir **sin botón**. Uno solo, amarillo sobre la banda azul. |
-| **«Tus puntos»** | En «Nueva campaña» se escoge **Tus puntos**: es un correo libre con una **placa azul con los puntos de cada socio** y un texto corto de fábrica (sin ninguna cifra: se puede cambiar). Va a los **socios con puntos**. |
+| **«Tus puntos»** | En «Nueva campaña» se escoge **Tus puntos**: es un correo libre con una **placa azul con los puntos que cada socio puede USAR hoy** (y «equivalen a $X en premios», con lo que puede usar, no con su saldo total) y un texto corto de fábrica (sin ninguna cifra: se puede cambiar). Va a los **socios con puntos para un premio**: solo a quien ya puede usar el mínimo para canjear de `puntos.json`; quien tiene 250 puntos solo de misiones, o 1 punto, no lo recibe (revisión 2026-12-04). |
 | **Los datos de cada persona** | En el texto se pueden poner `{nombre}`, `{puntos}`, `{equivale}` (cuánto valen en dólares) y `{puntos_que_puedes_usar}`, tocando su chip. **Los puntos salen del libro de Socios al momento de enviar** (la suma del libro: no hay columna de saldo) y lo que valen, de `puntos.json` (nunca una cifra escrita en el código; si allí no está, `{equivale}` no se puede usar). |
-| **Si a alguien le falta un dato** | **No le llega**, y la pantalla dice cuántos quedan fuera y por qué: no tienen puntos, todavía no pueden usarlos, o su ficha no tiene un nombre que se pueda poner en un saludo (un celular, una empresa, «Cliente»). Para el nombre se puede escoger qué decirle («Si no sabemos su nombre, decirle: …»). Nunca sale «Hola None» ni «tienes 0 puntos». |
+| **Si a alguien le falta un dato** | **No le llega**, y la pantalla dice cuántos quedan fuera y por qué: no tienen puntos, todavía no pueden usarlos, **no verificaron su correo** (un correo mal tecleado en el mostrador no recibe nombre ni saldo de otra persona: con `{puntos}`, `{equivale}`, `{puntos_que_puedes_usar}` o «Tus puntos» el correo tiene que estar verificado), o su ficha no tiene un nombre que se pueda poner en un saludo (un celular, una empresa, «Cliente»). Para el nombre se puede escoger qué decirle («Si no sabemos su nombre, decirle: …»). Nunca sale «Hola None» ni «tienes 0 puntos». |
 | **A quién va** | Los chips de siempre y dos nuevos: **Socios con puntos** y **Socios con puntos para un premio** (los que ya pueden usar el mínimo para canjear que dice `puntos.json`; el chip muestra la cifra). Sirven para cualquier campaña. |
-| **Camila lo prepara (Brian)** | A Brian se le puede decir «prepara un correo libre con este texto para los socios con puntos»: deja un **borrador** con el texto tal cual. **No envía**, no acepta un dato que no existe y **no acepta una cifra que la persona no escribió** en esa conversación. |
+| **Camila lo prepara (Brian)** | A Brian se le puede decir «prepara un correo libre con este texto para los socios con puntos»: deja un **borrador** con el texto tal cual. **No envía**, no acepta un dato que no existe y **no acepta una cifra que la persona no escribió** en esa conversación (el control se hace con el texto ya normalizado en NFKC, como se guarda: «⁵⁰%», «$①⓪⓪» o «³¹/₁₂» no lo burlan). |
 | **Lo que no cambia** | Solo a quien dijo que sí; una baja se respeta siempre; a cada cliente, un correo de campaña cada 15 días como mucho (cuenta igual un correo libre o de puntos); **una persona aprueba en la pantalla**; staging nunca envía. |
 | **Nuevo para todas las campañas** | Si en Ajustes › Correo a clientes está apagado **«Enviar correos a clientes»**, **tampoco sale ninguna campaña** (la prueba a tu correo sí). En producción está encendido desde el 2026-10-27. |
 
@@ -618,6 +618,11 @@ En el tablero no hay sección de «lo nuevo»: esa campaña se arma desde «Nuev
   suma del libro, leída otra vez al enviar); lo que valen, de `centavos_de_puntos` con `puntos.json`; lo que puede
   usar, de `_dcasa_saldo_canjeable` (lo decide Socios: los puntos de misiones esperan a la primera compra con
   puntos). Camila solo LEE de Socios; nunca escribe el libro. A quien le falta un dato, `_publico` lo deja fuera.
+  **Revisión 2026-12-04:** `{equivale}`, `{puntos_que_puedes_usar}` y la placa de «Tus puntos» se calculan con lo que
+  puede USAR (`_dcasa_saldo_canjeable`), no con el saldo total (`{puntos}` sigue siendo el saldo); «Tus puntos» solo
+  va a quien puede usar al menos `canje.saldoMinimoParaCanjear` (sin cifra allá, a nadie: `_valores_de_puntos`). Con
+  cualquier dato de puntos, el correo de la socia tiene que estar verificado (`_dcasa_correo_esta_verificado`; motivo
+  «sin_verificar»): sin eso, un correo mal tecleado en el mostrador recibiría su nombre y su saldo.
 - **Cómo llega a cada correo**: Resend manda **un solo HTML** a todo el segmento; lo que cambia por persona son las
   *contact properties* (`dcasa_nombre`, `dcasa_puntos`, `dcasa_equivale`, `dcasa_puntos_usar`), que el HTML lee con
   `{{{contact.dcasa_puntos}}}`. Antes de crear el *broadcast*, `_subir_datos` crea las propiedades si faltan, le pone
@@ -705,6 +710,16 @@ persona, quién la ve, el visto bueno con un archivo); y en el navegador, el for
 subir la imagen, el botón, «Previsualizar», el scroll en computadora y celular) y «Nueva campaña» de «tus puntos».
 
 ## 5. Lo que queda para después
+
+**Pendiente de la revisión 2026-12-04 (no se hizo, a propósito):**
+
+- **C10 · `preparar_correo_libre` (Brian) no tiene tope de borradores abiertos**: 30 llamadas dejan 30 campañas en
+  borrador. No envía nada ni gasta IA (cada borrador lo aprueba una persona), pero ensucia la lista de Camila. Lo
+  razonable: un tope de borradores abiertos hechos por Brian (p. ej. los de `fuente='brian'` en `borrador`) y, al
+  pasarlo, que la herramienta pida primero archivar uno. Falta decidir la cifra con la dueña (no se inventó una).
+- **`_dcasa_promos_con_permiso` no mira el correo verificado**: a propósito, porque lo usan también las campañas de
+  productos (que no llevan datos de nadie). La exigencia vive en `_datos_de_personas`, solo para los correos con datos
+  de puntos.
 
 **Decisiones para la dueña (2026-12-03, del correo libre y «tus puntos»):**
 

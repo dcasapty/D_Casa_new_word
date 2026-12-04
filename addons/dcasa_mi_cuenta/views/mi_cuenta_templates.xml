@@ -597,10 +597,13 @@
                 <h2 id="mc_completar" class="o_dcasa_mc_h2">Completa tus datos</h2>
                 <p t-if="datos['mision_perfil']" class="o_dcasa_mc_nota">Con tu correo verificado y tu cumpleaños ganas
                     <strong t-out="datos['mision_perfil']"/> puntos, una sola vez.</p>
-                <form t-if="datos['falta_correo'] or datos['falta_cumple']" action="/mi-cuenta/datos/completar" method="post"
-                      class="o_dcasa_mc_formulario">
+                <!-- Solo con la sesión por PIN del programa: la de la tienda sola no cambia los datos de la ficha. -->
+                <p t-if="not datos.get('con_pin') and (datos['falta_correo'] or datos['falta_cumple'])" class="o_dcasa_mc_nota">
+                    Para completar tus datos entra con tu celular y tu PIN de socio.</p>
+                <form t-if="datos.get('con_pin') and ((datos['falta_correo'] and datos['puede_correo']) or datos['falta_cumple'])"
+                      action="/mi-cuenta/datos/completar" method="post" class="o_dcasa_mc_formulario">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <t t-if="datos['falta_correo']">
+                    <t t-if="datos['falta_correo'] and datos['puede_correo']">
                         <label for="mc_correo" class="o_dcasa_mc_elegir_titulo">Tu correo</label>
                         <input id="mc_correo" name="correo" type="email" class="form-control" autocomplete="email"
                                inputmode="email" placeholder="tucorreo@ejemplo.com"/>

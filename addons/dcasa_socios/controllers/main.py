@@ -73,6 +73,14 @@ def socio_por_pin():
     return socio
 
 
+def premio_pedido(premio_id):
+    """El premio (con ``sudo()``) que el formulario pide por su número, o vacío. El número lo escribe el cliente: solo
+    cifras 0-9 (``isdigit()`` acepta «²» y ``int()`` revienta: error 500)."""
+    Premio = request.env['dcasa.premio'].sudo()
+    numero = R.entero_ascii(premio_id)
+    return Premio.browse(numero).exists() if numero is not None else Premio
+
+
 class SociosDcasa(http.Controller):
 
     # ------------------------------------------------------------------------
@@ -271,20 +279,15 @@ class SociosDcasa(http.Controller):
         if existente:
             return self._reclamar(existente, datos, apellido, correo, cumple, pin, celular)
 
-        try:
-            with request.env.cr.savepoint():
-                socio = Partner.create({
-                    'name': f'{nombre} {apellido}'.strip(),
-                    'dcasa_celular': celular,
-                    'phone': datos.get('celular'),
-                    'email': correo or False,
-                    'dcasa_cumple': cumple or False,
-                    'dcasa_terminos_version': R.VERSION_TERMINOS,
-                    'dcasa_terminos_aceptados_en': ahora,
-                })
-        except ValidationError:
-            # Otra ficha ya tiene ese correo (o ese dato): no se dice cuál ni de quién.
-            raise UserError(NO_SE_PUDO_CREAR) from None
+        socio = self._guardar_ficha(Partner.create, {
+            'name': f'{nombre} {apellido}'.strip(),
+            'dcasa_celular': celular,
+            'phone': datos.get('celular'),
+            'email': correo or False,
+            'dcasa_cumple': cumple or False,
+            'dcasa_terminos_version': R.VERSION_TERMINOS,
+            'dcasa_terminos_aceptados_en': ahora,
+        })
         socio._dcasa_asegurar_ficha(creado_por='qr')
         if padrino:
             socio._dcasa_asignar_padrino(padrino, ahora)
@@ -294,6 +297,24 @@ class SociosDcasa(http.Controller):
         # invitado y no esta. Nunca hace fallar el registro.
         socio._dcasa_revisar_misiones('socio')
         return socio
+
+    @staticmethod
+    def _guardar_ficha(guardar, valores):
+        """``guardar(valores)`` (crear o escribir la ficha) en su punto de guardado. Si algo lo rechaza y había un
+        correo, casi siempre es que otro contacto ya lo tiene (dcasa_contactos): se guarda igual SIN el correo, para
+        que el registro se complete con el mismo camino y la misma respuesta que con un correo libre. Si fuera distinto,
+        el registro serviría para averiguar qué correos son de clientes (revisión adversarial, 2026-12-04); la persona
+        agrega su correo después en Mi cuenta. Si aun así algo lo rechaza: ``UserError`` con el texto de siempre."""
+        intentos = [valores]
+        if valores.get('email'):
+            intentos.append(dict(valores, email=False))
+        for intento in intentos:
+            try:
+                with request.env.cr.savepoint():
+                    return guardar(intento)
+            except ValidationError:
+                continue
+        raise UserError(NO_SE_PUDO_CREAR) from None
 
     @staticmethod
     def _pin_nuevo(datos, celular):
@@ -309,7 +330,8 @@ class SociosDcasa(http.Controller):
     def _cumple(datos):
         cumple = ''
         if datos.get('cumple_mes') and datos.get('cumple_dia'):
-            cumple = f"{int(datos['cumple_mes']):02d}-{int(datos['cumple_dia']):02d}"
+            mes, dia = R.entero_ascii(datos['cumple_mes']), R.entero_ascii(datos['cumple_dia'])
+            cumple = f'{mes:02d}-{dia:02d}' if mes is not None and dia is not None else 'x'   # «x»: no existe
         if not R.cumple_valido(cumple):
             raise UserError('Esa fecha de cumpleaños no existe.')
         return cumple
@@ -321,7 +343,10 @@ class SociosDcasa(http.Controller):
         (``_dcasa_reclamar_exige_codigo``: puntos, compras, cualquier asiento de socios o de vendedores, o ser
         vendedor del programa). Si no se puede reclamar aquí, la respuesta es SIEMPRE la misma (``YA_ESTA``)."""
         codigo = R.codigo_normal(datos.get('codigo'))
-        codigo_ok = bool(ficha.dcasa_socio_codigo and codigo) and consteq(codigo, ficha.dcasa_socio_codigo)
+        # En bytes: con una «ñ» en el texto, ``consteq`` de str lanza TypeError (500 solo si el celular tenía ficha con
+        # código: un buscador de quién es cliente). Un código que no es ASCII simplemente no coincide.
+        codigo_ok = bool(ficha.dcasa_socio_codigo and codigo) and consteq(codigo.encode(),
+                                                                         ficha.dcasa_socio_codigo.encode())
         exige_codigo = ficha._dcasa_reclamar_exige_codigo()
         if (not ficha.active or ficha.dcasa_reclamada or ficha.dcasa_socio_estado != 'activo'
                 or (ficha.dcasa_celular and ficha.dcasa_celular != celular) or (exige_codigo and not codigo_ok)):
@@ -331,7 +356,7 @@ class SociosDcasa(http.Controller):
             'dcasa_terminos_aceptados_en': fields.Datetime.now(),
         }
         # Solo se completa lo que falta: la ficha manda.
-        if correo and not ficha.email:
+        if correo and not ficha.email and ficha._dcasa_correo_se_puede_corregir():   # no a la cuenta de un usuario
             valores['email'] = correo
         if cumple and not ficha.dcasa_cumple:
             valores['dcasa_cumple'] = cumple
@@ -339,11 +364,7 @@ class SociosDcasa(http.Controller):
             valores['name'] = f'{ficha.name} {apellido}'.strip()
         if not ficha.dcasa_celular:
             valores['dcasa_celular'] = celular   # desde hoy entra con este celular: es la llave de su ficha
-        try:
-            with request.env.cr.savepoint():
-                ficha.write(valores)
-        except ValidationError:
-            raise UserError(NO_SE_PUDO_CREAR) from None
+        self._guardar_ficha(ficha.write, valores)
         ficha._dcasa_asegurar_ficha(creado_por='qr')
         ficha._dcasa_guardar_pin(pin)
         # Quién reclamó la cuenta, cuándo y por dónde queda en la ficha (auditoría 2026-12-03).
@@ -438,6 +459,8 @@ class SociosDcasa(http.Controller):
         """El catálogo de premios, público: lo que arma Gerencia en Socios > Premios, por niveles («Hasta N pts»).
         Pedir exige sesión; al visitante no se le enseña ningún saldo."""
         socio = self._socio()
+        if socio and self._falta_elegir_pin(socio):   # con el PIN temporal no se ve el saldo ni los códigos
+            return self._a_elegir_pin()
         Canje = request.env['dcasa.canje'].sudo()
         # Niveles, candados y la meta salen de un solo sitio (models/premios.py), con lo que el socio puede USAR hoy.
         catalogo = request.env['dcasa.premio']._dcasa_catalogo_por_niveles(socio)
@@ -470,8 +493,7 @@ class SociosDcasa(http.Controller):
             return request.redirect('/socios')
         if self._falta_elegir_pin(socio):
             return self._a_elegir_pin()
-        Premio = request.env['dcasa.premio'].sudo()
-        premio = Premio.browse(int(premio_id)).exists() if str(premio_id or '').strip().isdigit() else Premio
+        premio = premio_pedido(premio_id)
         Canje = request.env['dcasa.canje']
         try:
             if not premio:
@@ -479,7 +501,13 @@ class SociosDcasa(http.Controller):
             if premio.libre:
                 raise UserError('Ese premio no se puede pedir desde aquí.')
             # Dos toques seguidos a «Pedir»: el segundo no pide otro ni enseña un error, lleva al mismo ticket.
-            canje = Canje._dcasa_pendiente_de(socio, premio) or Canje._pedir(socio, premio)
+            canje = Canje._dcasa_pendiente_de(socio, premio)
+            if not canje:
+                # Solo lo que se le enseña a un socio: con el número de un premio de vendedores (o de uno agotado) a
+                # mano no se pide (revisión adversarial, 2026-12-04).
+                if premio not in request.env['dcasa.premio']._catalogo():
+                    raise UserError('Ese premio ya no está disponible. Elige otro.')
+                canje = Canje._pedir(socio, premio)
         except UserError as error:
             self._avisar(error.args[0], 'danger')
             return request.redirect(VOLVER.get(volver, VOLVER['cuenta']))
@@ -673,9 +701,8 @@ class SociosDcasa(http.Controller):
         if not orden:
             self._avisar('Tu carrito está vacío.', 'danger')
             return request.redirect('/shop/cart')
-        Premio = request.env['dcasa.premio'].sudo()
-        premio = Premio.browse(int(premio_id)).exists() if (premio_id or '').strip().isdigit() else Premio
-        cuantos = int(puntos) if (puntos or '').strip().isdigit() else None
+        premio = premio_pedido(premio_id)
+        cuantos = R.entero_ascii(puntos)
         try:
             canje = orden._dcasa_usar_puntos_web(premio=premio, puntos=cuantos)
         except UserError as error:

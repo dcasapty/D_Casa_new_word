@@ -727,7 +727,11 @@ class DcasaMiCuenta(models.AbstractModel):
             'correos': bool(ficha._dcasa_puede_mandar_verificacion(ficha.email or 'cliente@example.com')),
             # Un correo sin verificar se puede corregir aquí mismo (antes, uno mal escrito solo por WhatsApp). Quien
             # entra con la cuenta de la tienda no: ese correo es con el que entra.
-            'corrige_correo': bool(not tienda and not falta_correo and not verificado),
+            'corrige_correo': bool(not tienda and not falta_correo and not verificado
+                                   and ficha._dcasa_correo_se_puede_corregir()),
+            # ¿Puede escribir su correo aquí? No si su ficha es la cuenta de un usuario de la tienda (ese correo es su
+            # acceso a la tienda): dcasa_socios no lo cambia desde la web.
+            'puede_correo': bool(ficha._dcasa_correo_se_puede_corregir()),
             'nombre': persona.name or ficha.name or '',
             'celular': celular,
             'correo': correo if tienda else correo_tapado(correo),

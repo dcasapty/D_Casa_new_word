@@ -178,6 +178,7 @@ Meta). El par es único.
   parte o se acaban los reintentos, `pasar_a_vendedora` con el motivo (la parte enviada no se repite).
 - **Un mensaje del cliente llega al modelo con un tope de 2 000 letras** (el original queda entero en Odoo).
 - **PIN de Socios** (`pin`, `clave`, `contraseña` + 4 a 8 cifras): se tapa en lo que viaja a Odoo y se borra del historial local después del turno.
+  **Revisión 2026-12-04:** las cifras pueden ir con espacio, guion o punto entre ellas («mi pin es 482 915», «482-915», «48.29.15»; sin la palabra, solo espacio o guion y solo si lo último que dijo el negocio fue pedir el PIN); la palabra puede estar hasta 60 letras antes del número («mi pin de socio de dcasa es 482913»; pasados 20 caracteres no se tapa un celular, un monto ni una medida, ni si hay un punto de por medio). Lo mismo del lado de Odoo: `_j_retirar_pin_del_historial` busca el PIN con separadores entre sus cifras (revisa los últimos 100 mensajes del cliente de las últimas 24 horas) y el historial local lo borra también con separadores (`Mensajes.redactarPin`). Pruebas: `juan/test/dcasa/pin-suelto.test.ts` y `TestJuanLoQuePuedeUsar`.
 - **`crear_oportunidad`**: la `zona` y el `cuando` solo se anotan si el cliente los dijo (todas sus palabras con peso están en lo que escribió).
 - **La guardia de fugas** no confunde la palabra «cotizar» con la herramienta: los nombres de una sola palabra cuentan solo escritos como
   llamada `cotizar(` o entre comillas; los que llevan guion bajo (`buscar_productos`) siempre.

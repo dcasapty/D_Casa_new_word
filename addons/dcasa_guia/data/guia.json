@@ -3853,11 +3853,11 @@
    "categoria": "clientes",
    "grupo": "Socios",
    "titulo": "Un cliente olvidó su PIN o nunca ha entrado",
-   "logras": "En «Atender a un socio» tocas «Dar acceso» (o «Restablecer PIN») y eliges «Por WhatsApp»: se abre WhatsApp con el mensaje listo para su celular y tú solo tocas enviar. Si su correo está verificado, también se lo puedes mandar por correo. El cliente abre el enlace y elige su PIN él mismo.",
+   "logras": "En «Atender a un socio» tocas «Dar acceso» (o «Restablecer PIN») y eliges «Por correo»: le llega el enlace a su correo verificado y elige su PIN él mismo. Si no tiene correo verificado, pídele a Gerencia que se lo dé por WhatsApp (se abre WhatsApp con el mensaje listo y solo toca enviar) o con un código.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_atender"
    },
-   "nota": "Nadie del equipo ve ni elige un PIN. El enlace vale 30 minutos, sirve una sola vez y solo sirve el último que generes. El código para dictar en el mostrador lo genera solo Gerencia. El cliente también puede hacerlo solo en dcasapty.com/mi-cuenta, con «¿Olvidaste tu PIN?», si su correo está verificado.",
+   "nota": "Nadie del equipo ve ni elige un PIN. El enlace vale 30 minutos, sirve una sola vez y solo sirve el último que generes. El WhatsApp y el código para dictar en el mostrador los da solo Gerencia. El cliente también puede hacerlo solo en dcasapty.com/mi-cuenta, con «¿Olvidaste tu PIN?», si su correo está verificado.",
    "palabras": [
     "olvido su pin",
     "restablecer pin",

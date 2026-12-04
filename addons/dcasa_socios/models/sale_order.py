@@ -8,6 +8,13 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare
 
 from . import reglas as R
+from .seguridad_dinero import (
+    APLICANDO_PREMIO,
+    PREMIO_A_CARGO_DE_QUIEN_LLAMA,
+    con_permiso,
+    tiene_permiso,
+    valores_que_cambian,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -98,8 +105,13 @@ class SaleOrder(models.Model):
         cero, y el socio perdía sus puntos sin descuento), la venta no se confirma: se quita el premio y se vuelve a
         cobrar con «Cobrar premio»."""
         self.ensure_one()
-        producto = self.env.ref('dcasa_socios.product_premio_canje').sudo()
-        for linea in self._dcasa_lineas_premio().sudo():
+        lineas = self._dcasa_lineas_premio().sudo()
+        if not lineas:
+            return      # la inmensa mayoría de las ventas: sin premio no hay nada que revisar (ni producto que buscar)
+        # Sin ``raise_if_not_found``, borrar el producto del premio dejaba a TODAS las ventas sin poder confirmarse.
+        producto = (self.env.ref('dcasa_socios.product_premio_canje', raise_if_not_found=False)
+                    or self.env['product.product']).sudo()
+        for linea in lineas:
             canje = linea.dcasa_canje_id
             intacta = (
                 linea.product_id == producto
@@ -235,6 +247,14 @@ class SaleOrder(models.Model):
             self.shop_warning = aviso
         return res
 
+    def _check_cart_is_ready_to_be_paid(self):
+        # El último paso antes de cobrar: un premio que venció o se canceló mientras el socio estaba en el pago sale
+        # AHORA. Si se quedaba, el pago se capturaba y la venta no se confirmaba («El premio ya no está pendiente»): el
+        # cliente pagó y su pedido quedaba en borrador (revisión adversarial, 2026-12-04). Con o sin campaña de precios.
+        for orden in self:
+            orden._dcasa_limpiar_premios_web()
+        return super()._check_cart_is_ready_to_be_paid()
+
     @api.model
     def _dcasa_modo_puntos_en_carrito(self):
         modo = self.env['ir.config_parameter'].sudo().get_param(PARAM_PUNTOS_EN_CARRITO, 'premios')
@@ -309,7 +329,7 @@ class SaleOrder(models.Model):
         lineas = self._dcasa_lineas_premio().sudo()
         caducas = lineas.filtered(lambda line: line.dcasa_canje_id.estado != 'solicitado')
         if caducas:
-            caducas.with_context(dcasa_soltar_canje=False).unlink()
+            con_permiso(caducas, PREMIO_A_CARGO_DE_QUIEN_LLAMA).unlink()
             aviso = self.env._('El código de tu premio venció o se canceló: lo quitamos del carrito.')
         vivas = lineas - caducas
         # Red: un total negativo nunca (p. ej. si el envío cambió al pagar); los puntos vuelven.
@@ -444,8 +464,10 @@ class SaleOrder(models.Model):
         solo quita esa línea, nunca la repone, así que sin esto el socio se quedaba sin puntos Y sin envío gratis."""
         self.ensure_one()
         lineas = self._dcasa_lineas_premio().sudo()
-        lineas.dcasa_canje_id._cancelar_por_socio(motivo or self.env._('Quitaste el premio del carrito.'))
-        lineas.with_context(dcasa_soltar_canje=False).unlink()
+        # Esta función quita la línea ella misma: cerrar el canje no tiene que volver a quitarla.
+        con_permiso(lineas.dcasa_canje_id, PREMIO_A_CARGO_DE_QUIEN_LLAMA)._cancelar_por_socio(
+            motivo or self.env._('Quitaste el premio del carrito.'))
+        con_permiso(lineas, PREMIO_A_CARGO_DE_QUIEN_LLAMA).unlink()
         if hasattr(self, '_dcasa_promocion_volver_a_ofrecer'):
             self._dcasa_promocion_volver_a_ofrecer()
         return True
@@ -487,28 +509,13 @@ class SaleOrderLine(models.Model):
     @api.model
     def _dcasa_lo_escribe_el_sistema(self):
         """El servidor aplicando el canje (``_aplicar_en_venta``) o un proceso con ``sudo()`` (la tienda web)."""
-        return bool(self.env.su or self.env.context.get('dcasa_aplicando_premio'))
+        return bool(self.env.su or tiene_permiso(self.env, APLICANDO_PREMIO))
 
     def _dcasa_premio_cambiaria(self, vals):
         """¿Estos valores cambian de verdad lo que descuenta esta línea de premio? Volver a escribir lo mismo (lo hace
         la pantalla al guardar) no es un cambio."""
         self.ensure_one()
-        for campo in CAMPOS_DEL_PREMIO.intersection(vals):
-            valor, actual, tipo = vals[campo], self[campo], self._fields[campo].type
-            if tipo in ('float', 'monetary'):
-                if float_compare(valor or 0.0, actual or 0.0, precision_digits=6):
-                    return True
-            elif tipo == 'many2one':
-                if (valor or False) != (actual.id or False):
-                    return True
-            elif tipo == 'many2many':
-                reemplazo = (isinstance(valor, (list, tuple)) and len(valor) == 1 and len(valor[0]) == 3
-                             and valor[0][0] == 6)
-                if not reemplazo or set(valor[0][2]) != set(actual.ids):
-                    return True
-            elif valor != actual:
-                return True
-        return False
+        return valores_que_cambian(self, vals, CAMPOS_DEL_PREMIO)
 
     @api.model
     def _dcasa_exigir_servidor_para_el_premio(self):
@@ -516,7 +523,7 @@ class SaleOrderLine(models.Model):
         canje (``dcasa.canje._aplicar_en_venta``) o Gerencia. Si la vendedora pudiera escribirla a mano, bastaría con
         apuntar a cualquier canje para meter una rebaja sin tope (revisión adversarial, 2026-10-16)."""
         usuario = self.env.user
-        if (self.env.su or self.env.context.get('dcasa_aplicando_premio')
+        if (self.env.su or tiene_permiso(self.env, APLICANDO_PREMIO)
                 or usuario.has_group('sales_team.group_sale_manager') or usuario.has_group('base.group_system')):
             return
         raise AccessError(self.env._(
@@ -537,10 +544,12 @@ class SaleOrderLine(models.Model):
         # En un carrito web, quitar la línea del premio (el botón «Quitar» de la tienda) devuelve los
         # puntos: si no, quedarían reservados hasta que el código venza. En el mostrador la vendedora
         # puede quitar la línea y el código sigue valiendo (se cobra en otra venta).
-        if self.env.context.get('dcasa_soltar_canje', True):
+        if not tiene_permiso(self.env, PREMIO_A_CARGO_DE_QUIEN_LLAMA):
             web = self.filtered(lambda line: line.dcasa_canje_id and line.order_id.website_id
                                 and line.order_id.state == 'draft')
-            web.sudo().dcasa_canje_id._cancelar_por_socio(self.env._('Quitaste el premio del carrito.'))
+            # La línea se quita justo después, aquí: cerrar el canje no la busca para quitarla (ya se va).
+            con_permiso(web.sudo().dcasa_canje_id, PREMIO_A_CARGO_DE_QUIEN_LLAMA)._cancelar_por_socio(
+                self.env._('Quitaste el premio del carrito.'))
         return super().unlink()
 
     def _dcasa_etiqueta(self):

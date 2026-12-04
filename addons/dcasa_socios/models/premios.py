@@ -18,7 +18,7 @@ from collections import defaultdict
 import pytz
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
 from . import reglas as R
 from .dcasa_compra import TZ_PANAMA
@@ -102,14 +102,29 @@ class DcasaPremio(models.Model):
         string='Puntos sugeridos', compute='_compute_ayudas',
         help='Lo que vale el premio, pasado a puntos con la regla del programa. Es solo una guía.')
 
+    @api.constrains('valor', 'tipo', 'libre', 'para_vendedores')
+    def _check_descuento_con_valor(self):
+        """Un descuento dice cuánto descuenta. Con ``valor`` en 0 (lo que trae una ficha nueva) el canje queda en cero y
+        ni el costo ni el aviso lo cuentan. Va aquí y no en un CHECK de SQL para no romper las bases que ya tienen
+        premios viejos: solo se mira cuando se crea o se toca ese premio. El premio técnico del canje libre (su valor
+        sale de cada canje) y los de vendedores (no se cobran en una venta) quedan fuera."""
+        for premio in self:
+            if premio.tipo == 'descuento' and not premio.libre and not premio.para_vendedores \
+                    and premio.valor <= 0:
+                raise ValidationError(self.env._(
+                    'El premio «%s» es un descuento: escribe cuánto descuenta (el valor tiene que ser mayor que cero).',
+                    premio.name))
+
     @api.depends('puntos', 'costo', 'valor', 'tipo', 'libre', 'para_vendedores')
     def _compute_ayudas(self):
         reglas = R.cargar_reglas()
         for premio in self:
             de_socios = not premio.libre and not premio.para_vendedores
             premio.explicacion = self._texto_explicacion(premio.puntos, reglas) if de_socios else False
-            premio.aviso_costo = self._texto_aviso_costo(premio.puntos, R.a_centavos(premio.costo), reglas) \
-                if de_socios else False
+            # Un descuento cuesta lo que descuenta: con el costo de la ficha en 0 (lo que trae por defecto) no avisaba
+            # nunca, aunque los puntos valieran muchísimo menos que el descuento (revisión adversarial, 2026-12-04).
+            premio.aviso_costo = self._texto_aviso_costo(
+                premio.puntos, R.a_centavos(premio._costo_efectivo()), reglas) if de_socios else False
             premio.aviso_canje = self._texto_aviso_minimo(premio.tipo, premio.puntos, reglas) if de_socios else False
             premio.puntos_sugeridos = self._puntos_sugeridos(R.a_centavos(premio.valor), reglas) if de_socios else 0
 

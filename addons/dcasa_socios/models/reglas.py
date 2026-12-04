@@ -281,6 +281,15 @@ def solo_digitos(valor):
     return re.sub(r'\D', '', valor or '')
 
 
+def entero_ascii(valor):
+    """El entero que escribió alguien en un formulario o en una dirección (``'12'``), o ``None`` si no son solo las
+    cifras 0-9 (o son demasiadas). Nunca lanza: ``str.isdigit()`` da True para «²» y otros signos, y ``int()``
+    revienta con ellos (y con un número de miles de cifras): una página no puede dar 500 por lo que escribe un
+    visitante."""
+    texto = valor.strip() if isinstance(valor, str) else ''
+    return int(texto) if texto.isascii() and texto.isdigit() and len(texto) <= 18 else None
+
+
 def celular_normal(valor):
     """Los ocho dígitos nacionales: '+507 6026-1919' y '60261919' son la misma persona."""
     digitos = solo_digitos(valor)
@@ -332,7 +341,7 @@ def problema_del_pin(pin, celular=''):
     valor = (pin or '').strip()
     if len(valor) != LARGO_PIN:
         return 'largo'
-    if not valor.isdigit():
+    if not (valor.isascii() and valor.isdigit()):   # «²» pasa isdigit() y revienta int() más abajo
         return 'no-son-digitos'
     if len(set(valor)) == 1:
         return 'repetidos'

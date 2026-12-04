@@ -191,6 +191,26 @@ class TestCorreoLibre(LibreComun):
         self.assertIsNone(sin_imagen['libre']['imagen'])
         self.assertEqual(len(list(lxml_html.fromstring(sin_imagen['html']).iter('img'))), 1, 'Solo queda el logo')
 
+    def test_el_tope_de_pixeles_protege_la_memoria_del_contenedor(self):
+        """Revisión 2026-12-04: un PNG de 190 KB de 7,000 x 7,000 con transparencia llegaba a ~410 MB de RAM (el
+        contenedor tiene 1 GiB). Se rechaza ANTES de decodificarlo, con un mensaje en palabras sencillas."""
+        self.assertEqual(L.MAX_IMAGEN_PIXELES, 16_000_000)
+        Camila = self.Camila.with_user(self.marketing)
+        campana = self.libre(asunto='Con foto', texto='Mira qué bonita.')
+        # Justo en el tope entra (4,000 x 4,000 de un solo color pesa casi nada); un píxel de más, no.
+        entra = imagen(4000, 4000, 'PNG', 'L', 120)
+        Camila.guardar(campana['id'], {'imagen': {'datos': entra}})
+        self.assertEqual(self.registro(campana).imagen_ancho, 1200)
+        version = self.registro(campana).imagen_version
+        for ancho, alto, modo, color in ((4001, 4000, 'L', 120), (5000, 5000, 'RGBA', (19, 64, 177, 255))):
+            demasiado = imagen(ancho, alto, 'PNG', modo, color)
+            # Si pasara del tope llegaría a decodificarse y a enderezarse: eso no debe ocurrir.
+            with self.subTest((ancho, alto)), patch.object(L.ImageOps, 'exif_transpose', side_effect=AssertionError(
+                    'Una imagen que pasó del tope no se decodifica')):
+                with self.assertRaisesRegex(UserError, 'demasiado grande: súbela más pequeña'):
+                    Camila.guardar(campana['id'], {'imagen': {'datos': demasiado}})
+        self.assertEqual(self.registro(campana).imagen_version, version, 'Lo rechazado no cambia la imagen')
+
     def test_el_boton_whatsapp_un_enlace_de_la_web_o_ninguno(self):
         Camila = self.Camila.with_user(self.marketing)
         campana = self.libre(asunto='Tus puntos', texto='Entra y míralos.')
@@ -386,11 +406,11 @@ class TestTusPuntos(LibreComun):
         reglas = dict(self.reglas, canje=dict(self.reglas['canje'], **canje))
         return patch.object(SR, 'cargar_reglas', return_value=reglas)
 
-    def test_nace_con_su_texto_sin_cifras_y_para_los_socios_con_puntos(self):
+    def test_nace_con_su_texto_sin_cifras_y_para_quien_puede_usar_sus_puntos(self):
         campana = self.libre('puntos')
         self.assertEqual((campana['tipo'], campana['tipo_nombre']), ('puntos', 'Tus puntos'))
-        self.assertEqual(campana['publico']['elegidos'], ['con_puntos'])
-        self.assertEqual(campana['libre']['campos_usados'], ['nombre', 'puntos', 'equivale'])
+        self.assertEqual(campana['publico']['elegidos'], ['para_premio'], 'No a cualquiera con un punto')
+        self.assertEqual(campana['libre']['campos_usados'], ['nombre', 'equivale', 'puntos_que_puedes_usar'])
         escrito = ' '.join((campana['asunto'], campana['libre']['titulo'], campana['libre']['preencabezado'],
                             campana['libre']['texto']))
         self.assertEqual(T.cifras(escrito), [], 'El texto de fábrica no lleva ninguna cifra: las pone el libro')
@@ -398,7 +418,7 @@ class TestTusPuntos(LibreComun):
         self.assertEqual(campana['libre']['cifras'], [])
         # La vista previa lleva datos de ejemplo (y lo que valen sale de puntos.json, nunca de un número escrito aquí).
         ejemplo = campana['libre']['ejemplo']
-        self.assertEqual(ejemplo, {'nombre': 'Ana', 'puntos': '1,250',
+        self.assertEqual(ejemplo, {'nombre': 'Ana', 'puntos_que_puedes_usar': '1,250',
                                    'equivale': SR.como_dolares(SR.centavos_de_puntos(1250, self.reglas))})
         arbol = lxml_html.fromstring(campana['html'])
         (placa,) = arbol.xpath("//table[contains(@class, 'o_camila_placa')]")
@@ -415,8 +435,8 @@ class TestTusPuntos(LibreComun):
         self.puntos(self.beto, 80)
         campana = self.libre('puntos')
         publico = campana['publico']
-        self.assertEqual(publico['total'], 2, 'Carla no tiene puntos: no es de este público')
-        self.assertEqual(publico['puntos'], {'minimo': '80', 'maximo': '1,200'})
+        self.assertEqual(publico['total'], 1, 'Carla no tiene puntos y Beto no puede usar el mínimo para un premio')
+        self.assertEqual(publico['puntos'], {'minimo': '1,200', 'maximo': '1,200'})
         # Entre que se vio y se aprobó, Ana ganó más puntos y a Beto le anularon los suyos: sale lo del libro de AHORA.
         self.puntos(self.ana, 300)
         self.puntos(self.beto, -80)
@@ -426,17 +446,98 @@ class TestTusPuntos(LibreComun):
         (broadcast,) = self.resend.broadcasts.values()
         self.assertEqual(broadcast['enviado_a'], ['ana.zzcm@example.com'])
         self.assertEqual(self.resend.datos_de('ana.zzcm@example.com'), {
-            'dcasa_nombre': 'Ana', 'dcasa_puntos': '1,500',
+            'dcasa_nombre': 'Ana', 'dcasa_puntos_usar': '1,500',
             'dcasa_equivale': SR.como_dolares(SR.centavos_de_puntos(1500, self.reglas))})
-        self.assertEqual(set(self.resend.propiedades), {'dcasa_nombre', 'dcasa_puntos', 'dcasa_equivale'})
+        self.assertEqual(set(self.resend.propiedades), {'dcasa_nombre', 'dcasa_puntos_usar', 'dcasa_equivale'})
         self.assertNotIn('beto.zzcm@example.com', self.resend.en_segmento(self.segmento()))
         # El HTML que sale es uno solo: lleva el dato de cada contacto, no el ejemplo ni los puntos de nadie.
         html = broadcast['html']
-        for dato in ('{{{contact.dcasa_nombre}}}', '{{{contact.dcasa_puntos}}}', '{{{contact.dcasa_equivale}}}'):
+        for dato in ('{{{contact.dcasa_nombre}}}', '{{{contact.dcasa_puntos_usar}}}', '{{{contact.dcasa_equivale}}}'):
             self.assertIn(dato, html)
         for ajeno in ('1,250', '1,500', '1,200', 'Hola Ana', '$12', '$15', 'None', '{nombre}', '{puntos}'):
             self.assertNotIn(ajeno, html)
         self.assertEqual(self.registro(campana).destinatario_ids.mapped('correo'), ['ana.zzcm@example.com'])
+
+    def test_tus_puntos_solo_a_quien_puede_usar_el_minimo_y_dice_lo_que_puede_usar(self):
+        """Revisión 2026-12-04: «Tus puntos» y {equivale} se calculaban con el saldo TOTAL y el público era cualquier
+        saldo mayor a 0: una socia con 250 puntos solo de misiones (puede usar 0) recibía «equivalen a $2.50»."""
+        Partner = self.env['res.partner']
+        misiones = Partner.create({'name': 'Mara Zzcm', 'email': 'mara.zzcm@example.com'})
+        uno = Partner.create({'name': 'Uno Zzcm', 'email': 'uno.zzcm@example.com'})
+        mixta = Partner.create({'name': 'Mixta Zzcm', 'email': 'mixta.zzcm@example.com'})
+        self.permiso(misiones, uno, mixta)
+        self.puntos(self.ana, self.minimo)                                            # justo le alcanza
+        self.puntos(misiones, 250, tipo='mision', mision='registro', motivo=False)    # solo misiones: puede usar 0
+        self.puntos(uno, 1)                                                           # 1 punto
+        self.puntos(mixta, self.minimo)                                               # puede usar el mínimo...
+        self.puntos(mixta, 200, tipo='mision', mision='registro', motivo=False)       # ...y 200 más esperan su compra
+        self.assertEqual((misiones._dcasa_saldo_canjeable(), mixta.dcasa_saldo, mixta._dcasa_saldo_canjeable()),
+                         (0, self.minimo + 200, self.minimo))
+        campana = self.libre('puntos')
+        registro = self.registro(campana)
+        publico = campana['publico']
+        self.assertEqual(publico['total'], 2, 'Solo Ana y Mixta pueden usar el mínimo para canjear')
+        minimo = SR.como_puntos(self.minimo)
+        self.assertEqual(publico['puntos'], {'minimo': minimo, 'maximo': minimo})
+        datos = self.Camila._publico(['para_premio'], campana=registro)['datos']
+        self.assertEqual(set(datos), {'ana.zzcm@example.com', 'mixta.zzcm@example.com'})
+        # La placa y {equivale} dicen lo que puede USAR (500), no su saldo (700): nunca se promete más.
+        valen = SR.como_dolares(SR.centavos_de_puntos(self.minimo, self.reglas))
+        self.assertEqual(datos['mixta.zzcm@example.com'], {'nombre': 'Mixta', 'equivale': valen,
+                                                          'puntos_que_puedes_usar': SR.como_puntos(self.minimo)})
+        # Aunque se escoja «todos» (o «con puntos»), «Tus puntos» no le llega a quien no puede usar el mínimo.
+        for chips in (['todos'], ['con_puntos']):
+            with self.subTest(chips):
+                fuera = self.Camila._publico(chips, campana=registro)
+                self.assertEqual(set(fuera['datos']), {'ana.zzcm@example.com', 'mixta.zzcm@example.com'})
+        # El mínimo sale de puntos.json: sin cifra (null), a nadie.
+        for sin_cifra in (None, 'PENDIENTE', 0):
+            with self.subTest(sin_cifra), self.reglas_con(saldoMinimoParaCanjear=sin_cifra):
+                self.assertEqual(self.Camila._publico(['todos'], campana=registro)['datos'], {})
+        # Un correo libre con {equivale} tampoco le dice «$2.50 en premios» a quien no puede usar ningún punto (Mara);
+        # a quien puede usar 1 punto (Uno) le dice lo que vale ese punto, que es lo que de verdad puede usar.
+        libre = self.libre(asunto='Valen', texto='Tus puntos valen {equivale}.', publico=['todos'])
+        valen_libre = self.Camila._publico(['todos'], campana=self.registro(libre))['datos']
+        self.assertEqual(set(valen_libre), {'ana.zzcm@example.com', 'mixta.zzcm@example.com', 'uno.zzcm@example.com'})
+        self.assertEqual(valen_libre['mixta.zzcm@example.com'], {'equivale': valen})
+        self.assertTrue(self.enviar(campana)['ok'])
+        self.assertEqual(self.resend.datos_de('mixta.zzcm@example.com')['dcasa_puntos_usar'], minimo)
+        for sin_premio in ('mara.zzcm@example.com', 'uno.zzcm@example.com'):
+            self.assertNotIn(sin_premio, self.resend.contactos)
+
+    def test_con_datos_de_puntos_solo_a_quien_verifico_su_correo(self):
+        """Revisión 2026-12-04: un correo mal tecleado en el mostrador recibía el nombre y el saldo de otra persona."""
+        self.puntos(self.ana, 900)                       # verificó su correo
+        self.puntos(self.beto, 900, verificado=False)    # su correo nadie lo ha verificado
+        for texto in ('Hola {nombre}: tienes {puntos} puntos.', 'Valen {equivale}.',
+                      'Puedes usar {puntos_que_puedes_usar}.'):
+            with self.subTest(texto):
+                campana = self.libre(asunto='Tus puntos', texto=texto, publico=['todos'])
+                self.assertEqual(campana['publico']['total'], 1)
+                self.assertEqual({fuera['motivo']: fuera['n'] for fuera in campana['publico']['fuera']},
+                                 {'sin_verificar': 1, 'sin_puntos': 1})
+                self.assertEqual(set(self.Camila._publico(['todos'], campana=self.registro(campana))['datos']),
+                                 {'ana.zzcm@example.com'})
+        tus_puntos = self.libre('puntos')
+        registro = self.registro(tus_puntos)
+        self.assertEqual(tus_puntos['publico']['total'], 1)
+        # Sin datos de puntos (solo el nombre), el correo verificado no hace falta: ahí no viaja ningún saldo.
+        saludo = self.libre(asunto='Hola', texto='Hola {nombre}: te esperamos.', publico=['todos'])
+        self.assertEqual(set(self.Camila._publico(['todos'], campana=self.registro(saludo))['datos']),
+                         {'ana.zzcm@example.com', 'beto.zzcm@example.com', 'carla.zzcm@example.com'})
+        # Al verificarlo, entra (y sin verificar, no: nada de nombre ni saldo para quien nadie sabe si es el dueño).
+        de_beto = {'beto.zzcm@example.com': self.beto}
+        sin_verificar = {'beto.zzcm@example.com': 'sin_verificar'}
+        self.assertEqual(self.Camila._datos_de_personas(registro, de_beto)[:2], ({}, sin_verificar))
+        self.verificar_correo(self.beto)
+        datos, fuera, _saldos = self.Camila._datos_de_personas(registro, de_beto)
+        self.assertEqual((set(datos), fuera), ({'beto.zzcm@example.com'}, {}))
+        # Y si cambian su correo, deja de estar verificado y no se le manda nada.
+        self.beto.sudo().write({'email': 'beto.nuevo.zzcm@example.com'})
+        self.assertEqual(self.Camila._datos_de_personas(registro, de_beto)[1], sin_verificar)
+        self.beto.sudo().write({'email': 'beto.zzcm@example.com'})
+        self.assertTrue(self.enviar(tus_puntos)['ok'])
+        self.assertNotIn('beto.zzcm@example.com', self.resend.contactos)
 
     def test_a_quien_le_falta_un_dato_no_le_llega(self):
         Partner = self.env['res.partner']
@@ -538,7 +639,7 @@ class TestTusPuntos(LibreComun):
         Camila = self.Camila.with_user(self.marketing)
         for sin_cifra in (None, 'PENDIENTE'):
             with self.subTest(sin_cifra), self.reglas_con(puntosPorDolar=sin_cifra):
-                self.assertEqual(self.Camila._campos_de(registro), ['nombre', 'puntos'])
+                self.assertEqual(self.Camila._campos_de(registro), ['nombre', 'puntos_que_puedes_usar'])
                 html = self.Camila._html(registro)
                 self.assertNotIn('equivalen a', html)
                 self.assertNotIn('o_camila_placa_equivale', html)
@@ -577,7 +678,8 @@ class TestTusPuntos(LibreComun):
         self.assertEqual(subidas, 3)
         (broadcast,) = self.resend.broadcasts.values()
         self.assertEqual(len(broadcast['enviado_a']), 3)
-        self.assertEqual([self.resend.datos_de(correo)['dcasa_puntos'] for correo in sorted(broadcast['enviado_a'])],
+        correos = sorted(broadcast['enviado_a'])
+        self.assertEqual([self.resend.datos_de(correo)['dcasa_puntos_usar'] for correo in correos],
                          ['900', '800', '700'])
 
     def test_si_resend_no_guarda_los_datos_no_sale_nada(self):
@@ -698,11 +800,12 @@ class TestBrianPreparaUnCorreoLibre(LibreComun):
         # Enviar sigue siendo cosa de una persona en la pantalla: Brian no tiene con qué.
         nombres = set(self.env['brian.herramientas']._todas())
         self.assertFalse({nombre for nombre in nombres if 'enviar_campana' in nombre or 'aprobar_campana' in nombre})
-        # El recordatorio de puntos, sin decir a quién: va a los socios con puntos, con su placa.
+        # El recordatorio de puntos, sin decir a quién: va a quien ya puede usar el mínimo para un premio.
         respuesta = self.ejecutar(asunto='Tus puntos', texto='Hola {nombre}: aquí están tus puntos.', tus_puntos=True)
         self.assertTrue(respuesta['ok'], respuesta)
+        minimo = SR.como_puntos(SR.cargar_reglas()['canje']['saldoMinimoParaCanjear'])
         self.assertEqual((respuesta['datos']['tipo'], respuesta['datos']['a_quien_va']),
-                         ('Tus puntos', ['Socios con puntos']))
+                         ('Tus puntos', [f'Socios con puntos para un premio ({minimo} o más)']))
         self.assertEqual(len(self.Camila._abiertas()), 2)
 
     def test_no_inventa_datos_etiquetas_ni_publicos(self):
@@ -748,6 +851,28 @@ class TestBrianPreparaUnCorreoLibre(LibreComun):
         respuesta = self.ejecutar(asunto='Otro', texto='Solo por hoy, 45% menos.')
         self.assertTrue(respuesta['ok'], respuesta)
         self.assertEqual(respuesta['datos']['cifras_del_texto'], ['45%'])
+
+    def test_las_cifras_escritas_con_caracteres_raros_tambien_se_revisan(self):
+        """Revisión 2026-12-04: el control de cifras se aplicaba ANTES del NFKC con que se guarda el texto, así que
+        «⁵⁰% de descuento», «$①⓪⓪» o «³¹/₁₂» lo burlaban y quedaban guardados como «50%», «$100» y «31/12»."""
+        conversacion = self.conversacion('Prepara un correo libre para todos: sábado de salas, escríbenos.')
+        for inventado in ('Este sábado ⁵⁰% de descuento en salas.', 'Salas desde $①⓪⓪.',
+                          'Este sábado, solo hasta el ³¹/₁₂.', 'Este sábado ５０% de descuento.'):
+            with self.subTest(inventado):
+                respuesta = self.ejecutar(conversacion=conversacion, asunto='Salas', texto=inventado)
+                self.assertFalse(respuesta['ok'], respuesta)
+                self.assertIn('La persona no escribió estas cifras en la conversación', respuesta['error'])
+        # También en el asunto y en el título.
+        for campo in ('asunto', 'titulo'):
+            with self.subTest(campo):
+                argumentos = {'asunto': 'Salas', 'texto': 'Sábado de salas.', campo: '⁵⁰% menos'}
+                respuesta = self.ejecutar(conversacion=conversacion, **argumentos)
+                self.assertFalse(respuesta['ok'], respuesta)
+        self.assertFalse(self.Camila._abiertas(), 'Lo rechazado no deja ningún borrador')
+        # Si la persona sí escribió esa cifra (aunque sea con esos caracteres), entra: se compara ya normalizada.
+        conversacion = self.conversacion('Pon ⁵⁰% de descuento en salas este sábado.')
+        respuesta = self.ejecutar(conversacion=conversacion, asunto='Salas', texto='Este sábado 50% de descuento.')
+        self.assertTrue(respuesta['ok'], respuesta)
 
     def test_solo_el_equipo_de_marketing_la_ve(self):
         respuesta = self.ejecutar(usuario=self.vendedora, asunto='Un asunto', texto='Hola.')

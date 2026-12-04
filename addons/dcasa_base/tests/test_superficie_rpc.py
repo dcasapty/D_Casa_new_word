@@ -676,8 +676,12 @@ LISTA_BLANCA = {
         'El login de /socios usa el privado _dcasa_desbloquear.',
     ('dcasa_socios', 'res.partner', 'action_dcasa_suspender'): 'Botón: exige sales_team.group_sale_manager (S-01).',
     ('dcasa_socios', 'res.partner', 'action_dcasa_activar'): 'Botón: exige sales_team.group_sale_manager (S-01).',
-    ('dcasa_socios', 'dcasa.canje', 'action_entregar'): 'Botón: exige sales_team.group_sale_salesman (S-02).',
-    ('dcasa_socios', 'dcasa.canje', 'action_cancelar'): 'Botón: exige sales_team.group_sale_salesman (S-02).',
+    ('dcasa_socios', 'dcasa.canje', 'action_entregar'):
+        'Botón: exige sales_team.group_sale_salesman (S-02) y solo entrega premios de producto que no son de la tienda '
+        'web (un descuento lo sella la venta que lo cobra).',
+    ('dcasa_socios', 'dcasa.canje', 'action_cancelar'):
+        'Botón: exige Gerencia (sales_team.group_sale_manager) en el servidor (_exigir_gerencia), como lo muestra la '
+        'pantalla.',
     ('dcasa_socios', 'dcasa.compra', 'action_anular'): ACCION_VENTANA + ' El asistente es solo de gerencia.',
     ('dcasa_socios', 'dcasa.movimiento', 'write'): 'Bloquea: el libro de puntos no se edita.',
     ('dcasa_socios', 'dcasa.movimiento', 'unlink'): 'Bloquea: el libro de puntos no se borra.',
@@ -691,6 +695,9 @@ LISTA_BLANCA = {
     ('dcasa_socios', 'sale.order.line', 'unlink'):
         OVERRIDE + ' Al quitar la línea del premio de un carrito web devuelve los puntos (sudo solo sobre el '
                    'canje de esa línea, ya autorizada por el ACL de la línea).',
+    ('dcasa_socios', 'account.move.line', 'write'):
+        OVERRIDE + ' Rechaza (UserError) que alguien cambie lo que descuenta la línea de un premio en la factura '
+                   '(importe, cantidad, descuento, impuesto o producto); las demás líneas pasan; sin sudo().',
     ('dcasa_socios', 'dcasa.ajuste.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',
     ('dcasa_socios', 'dcasa.anular.compra.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',
     ('dcasa_socios', 'dcasa.compra.manual.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',

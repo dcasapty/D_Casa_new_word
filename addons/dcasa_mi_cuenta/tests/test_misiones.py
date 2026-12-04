@@ -153,7 +153,7 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         html = self.url_open(DATOS).text
         self.assertIn('name="correo"', html)
         respuesta = self.post(f'{DATOS}/completar', correo='Ana.Nueva@Example.com')
-        self.assertIn('Te mandamos un enlace a tu correo', respuesta.text)
+        self.assertIn('te mandamos un enlace', respuesta.text)
         self.socia.invalidate_recordset()
         self.assertEqual(self.socia.email, 'ana.nueva@example.com')
         self.assertFalse(self.misiones('perfil'), 'Sin verificar no se paga')

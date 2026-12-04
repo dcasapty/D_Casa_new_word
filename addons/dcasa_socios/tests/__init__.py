@@ -25,3 +25,5 @@ from . import test_atender
 from . import test_auditoria_acceso
 from . import test_atender_navegador
 from . import test_auditoria_dinero
+from . import test_revision_adversarial_dinero
+from . import test_revision_adversarial_acceso

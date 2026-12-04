@@ -18,6 +18,7 @@ texto que dio la persona, y no deja que la IA invente:
 * la respuesta trae exactamente lo que quedó guardado, a quién va, a cuántos les llegaría y quiénes quedan fuera.
 """
 import re
+import unicodedata
 
 from odoo import models
 from odoo.addons.dcasa_brian.models.registro import BrianError, herramienta
@@ -119,7 +120,7 @@ class BrianHerramientasCamila(models.AbstractModel):
                                                        '{equivale}, {puntos_que_puedes_usar}.'},
             'publico': {'type': 'string', 'description': '«todos» (los que dieron permiso), «con_puntos» (socios con '
                                                          'puntos) o «para_premio» (les alcanza para un premio). Por '
-                                                         'defecto, todos.'},
+                                                         'defecto, todos (con tus_puntos, los de para_premio).'},
             'titulo': {'type': 'string', 'description': 'Título corto dentro del correo (opcional).'},
             'tus_puntos': {'type': 'boolean', 'description': 'true: es el recordatorio de puntos (lleva la placa con '
                                                              'los puntos de cada socio).'},
@@ -128,7 +129,7 @@ class BrianHerramientasCamila(models.AbstractModel):
         nivel='construccion', categoria='clientes', grupos=(GRUPOS,),
         ejemplos=['prepara un correo libre con este texto para los socios con puntos → asunto, texto, '
                   'publico=con_puntos',
-                  'recuérdales sus puntos a los socios → tus_puntos=true, publico=con_puntos'],
+                  'recuérdales sus puntos a los socios → tus_puntos=true (va a los de para_premio)'],
     )
     def _h_preparar_correo_libre(self, asunto, texto, publico='', titulo='', tus_puntos=False):
         Camila = self.env['dcasa.camila']
@@ -138,6 +139,9 @@ class BrianHerramientasCamila(models.AbstractModel):
         if not asunto.strip() or not texto.strip():
             raise BrianError('Hacen falta el asunto y el texto, con las palabras de la persona.')
         chips = self._publico_pedido(publico) if publico.strip() else None   # sin decirlo: el de fábrica del tipo
+        # Lo que se revisa es lo que se guarda: ya en NFKC (como lo deja ``_nueva_libre``). Si no, «⁵⁰% de descuento»,
+        # «$①⓪⓪» o «³¹/₁₂» burlan el control de cifras y se guardan como «50%», «$100» y «31/12» (revisión 2026-12-04).
+        asunto, titulo, texto = (unicodedata.normalize('NFKC', valor) for valor in (asunto, titulo, texto))
         self._solo_cifras_de_la_persona(' '.join((asunto, titulo, texto)))
         campana = Camila._nueva_libre('puntos' if tus_puntos is True else 'libre', {
             'asunto': asunto, 'titulo': titulo, 'texto': texto, 'publico': chips}, de_brian=True)
@@ -196,7 +200,8 @@ class BrianHerramientasCamila(models.AbstractModel):
         mensajes = self.env['brian.mensaje'].sudo().search([
             ('conversacion_id', '=', conversacion_id), ('rol', '=', 'user'), ('oculto', '=', False)],
             order='id desc', limit=MENSAJES_DE_LA_PERSONA)
-        dichos = _numeros(' '.join(filter(None, mensajes.mapped('contenido') + mensajes.mapped('datos_adjuntos'))))
+        dichos = _numeros(unicodedata.normalize(
+            'NFKC', ' '.join(filter(None, mensajes.mapped('contenido') + mensajes.mapped('datos_adjuntos')))))
         inventadas = [cifra for cifra in T.cifras(texto) if not _numeros(cifra) <= dichos]
         if inventadas:
             raise BrianError(

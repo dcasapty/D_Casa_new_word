@@ -21,8 +21,11 @@ prueba y la misma aprobación de una persona; sale por el mismo *broadcast* de R
   las *contact properties* de Resend (``{{{contact.dcasa_puntos}}}``). Antes de crear el *broadcast*, Camila sube a
   cada destinatario sus valores (``_subir_datos``) y anota la huella de lo que subió (``dcasa.camila.dato``): si no
   están TODOS, no sale. La vista previa y «Enviarme una prueba» llevan datos de ejemplo, y lo dicen.
-* **«Tus puntos»** es un correo libre con una placa azul arriba del texto con los puntos de cada quien (y cuánto valen,
-  si ``puntos.json`` trae la equivalencia) y el público «Socios con puntos».
+* **«Tus puntos»** es un correo libre con una placa azul arriba del texto con los puntos que cada quien puede USAR hoy
+  (y cuánto valen, si ``puntos.json`` trae la equivalencia) y el público «Socios con puntos para un premio»: solo a
+  quien ya puede usar el mínimo para canjear. Nunca se le dice «equivalen a $2.50 en premios» a quien no puede pedir
+  ninguno (revisión 2026-12-04). Y cualquier correo con datos de puntos solo sale a quien verificó su correo: un correo
+  mal tecleado en el mostrador no le filtra el saldo a un extraño.
 """
 import base64
 import binascii
@@ -52,7 +55,9 @@ ANCHO_IMAGEN = 1200             # el correo mide 600 px: el doble, para pantalla
 ANCHO_EN_EL_CORREO = 600
 CALIDAD_IMAGEN = 85
 MAX_IMAGEN_BYTES = 8 * 1024 * 1024
-MAX_IMAGEN_PIXELES = 50_000_000
+# Tope técnico (revisión 2026-12-04): un PNG de 190 KB de 7,000 x 7,000 con transparencia llegaba a ~410 MB de RAM y el
+# contenedor tiene 1 GiB. 16 millones de píxeles (4,000 x 4,000) sobra para un correo de 600 px de ancho.
+MAX_IMAGEN_PIXELES = 16_000_000
 MIN_IMAGEN_ANCHO = 200
 FORMATOS_IMAGEN = ('JPEG', 'PNG', 'WEBP', 'GIF', 'MPO')
 MAX_DATOS_AL_ENVIAR = 250       # a cuántos se les suben sus datos en un clic «Enviar» (el resto, al tocar otra vez)
@@ -75,10 +80,10 @@ _DIRECCION = re.compile(r"[A-Za-z0-9:/?#@!$&*+,;=%._~-]+")
 # El texto de fábrica de «tus puntos»: sin ninguna cifra (las pone el libro de Socios) y sin prometer nada.
 PUNTOS_DE_FABRICA = {
     'asunto': "Tus puntos en D'CASA",
-    'preencabezado': 'Mira cuántos puntos llevas.',
+    'preencabezado': 'Mira cuántos puntos puedes usar.',
     'titulo': 'Tus puntos',
-    'texto': "Hola {nombre}:\n\nTe contamos cuántos puntos llevas en Socios D'CASA.\n\nSi quieres saber cómo usarlos o "
-             'cuánto te falta para un premio, escríbenos y te ayudamos.',
+    'texto': "Hola {nombre}:\n\nTe contamos cuántos puntos puedes usar hoy en Socios D'CASA.\n\nSi quieres saber cómo "
+             'usarlos en un premio, escríbenos y te ayudamos.',
 }
 
 
@@ -149,12 +154,12 @@ class DcasaCamila(models.AbstractModel):
     @api.model
     def _campos_de(self, campana):
         """Los datos de cada persona que lleva ESTA campaña, en el orden de siempre. «Tus puntos» lleva siempre los
-        puntos (la placa) y, si ``puntos.json`` trae la equivalencia, cuánto valen."""
+        puntos que puede USAR (la placa) y, si ``puntos.json`` trae la equivalencia, cuánto valen."""
         if not self._es_libre(campana):
             return []
         usados = set(T.campos_usados(campana.texto))
         if campana.tipo == 'puntos':
-            usados.add('puntos')
+            usados.add('puntos_que_puedes_usar')
             if self._hay_equivalencia():
                 usados.add('equivale')
         return [clave for clave in T.CLAVES if clave in usados]
@@ -190,16 +195,23 @@ class DcasaCamila(models.AbstractModel):
         """``(datos, fuera, saldos)`` para ``fichas`` = ``{correo: ficha}``:
 
         * ``datos``: ``{correo: {dato: texto}}`` de quienes tienen TODOS los datos que lleva el correo;
-        * ``fuera``: ``{correo: motivo}`` de quienes no (``sin_puntos``, ``sin_usables``, ``sin_nombre``);
+        * ``fuera``: ``{correo: motivo}`` de quienes no (``sin_puntos``, ``sin_usables``, ``sin_verificar``,
+          ``sin_nombre``);
         * ``saldos``: ``{correo: puntos}`` (para decirle a quien aprueba entre cuánto y cuánto van).
 
         Los puntos son la suma del libro de Socios AHORA (``dcasa_saldo``, sin columna guardada) y lo que puede usar
-        lo dice Socios (``_dcasa_saldo_canjeable``). Un socio suspendido o sin puntos queda fuera."""
+        lo dice Socios (``_dcasa_saldo_canjeable``). Un socio suspendido o sin puntos queda fuera. Si el correo lleva
+        datos de puntos, también queda fuera quien no verificó su correo (un correo mal tecleado en el mostrador no le
+        filtra su saldo a un extraño). ``{equivale}``, ``{puntos_que_puedes_usar}`` y la placa de «Tus puntos» hablan de
+        lo que puede USAR (no del saldo total): a quien no puede usar ninguno no le llegan, y «Tus puntos» solo va a
+        quien puede usar al menos el mínimo para canjear de ``puntos.json`` (sin cifra allá, a nadie)."""
         campos = self._campos_de(campana)
         if not campos or not fichas:
             return {}, {}, {}
         con_puntos = bool(T.CAMPOS_DE_PUNTOS.intersection(campos))
         reglas = self._reglas_de_puntos() if con_puntos else None
+        # «Tus puntos» solo va a quien ya puede usar el mínimo para canjear (sin cifra en puntos.json, a nadie).
+        minimo = (self._minimo_para_premio() or 0) if campana.tipo == 'puntos' else None
         respaldo = T.limpiar_linea(campana.nombre_si_falta, T.MAX_SI_FALTA)
         if con_puntos:
             todas = self.env['res.partner'].sudo().browse([ficha.id for ficha in fichas.values()])
@@ -209,26 +221,10 @@ class DcasaCamila(models.AbstractModel):
             ficha = de_quien.sudo()
             valores = {}
             if con_puntos:
-                saldo = ficha.dcasa_saldo
-                if ficha.dcasa_socio_estado != 'activo' or saldo <= 0:
-                    fuera[correo] = 'sin_puntos'
+                valores, saldo, motivo = self._valores_de_puntos(ficha, campos, reglas, minimo)
+                if motivo:
+                    fuera[correo] = motivo
                     continue
-                valores['puntos'] = SR.como_puntos(saldo)
-                if 'equivale' in campos:
-                    try:
-                        centavos = SR.centavos_de_puntos(saldo, reglas)
-                    except (SR.FaltaConfigurar, KeyError, TypeError, ValueError):
-                        centavos = 0
-                    if centavos <= 0:
-                        fuera[correo] = 'sin_puntos'
-                        continue
-                    valores['equivale'] = SR.como_dolares(centavos)
-                if 'puntos_que_puedes_usar' in campos:
-                    usables = ficha._dcasa_saldo_canjeable()
-                    if usables <= 0:
-                        fuera[correo] = 'sin_usables'
-                        continue
-                    valores['puntos_que_puedes_usar'] = SR.como_puntos(usables)
                 saldos[correo] = saldo
             if 'nombre' in campos:
                 nombre = self._nombre_de_pila(ficha) or respaldo
@@ -239,6 +235,36 @@ class DcasaCamila(models.AbstractModel):
                 valores['nombre'] = nombre
             datos[correo] = {campo: valores[campo] for campo in campos}
         return datos, fuera, saldos
+
+    @api.model
+    def _valores_de_puntos(self, ficha, campos, reglas, minimo):
+        """``(valores, saldo, motivo)`` de los datos de puntos de UNA ficha (``motivo``: por qué queda fuera, o
+        ``None``).
+
+        ``saldo`` es lo que ve quien aprueba entre cuánto y cuánto van: el saldo, o lo que puede usar si es «Tus
+        puntos» (``minimo`` no es ``None``). ``{equivale}``, ``{puntos_que_puedes_usar}`` y la placa hablan de lo que
+        puede USAR."""
+        saldo = ficha.dcasa_saldo
+        if ficha.dcasa_socio_estado != 'activo' or saldo <= 0:
+            return {}, 0, 'sin_puntos'
+        if not ficha._dcasa_correo_esta_verificado():
+            return {}, 0, 'sin_verificar'
+        usables = ficha._dcasa_saldo_canjeable()
+        con_usables = 'equivale' in campos or 'puntos_que_puedes_usar' in campos
+        if (con_usables and usables <= 0) or (minimo is not None and (not minimo or usables < minimo)):
+            return {}, 0, 'sin_usables'
+        valores = {'puntos': SR.como_puntos(saldo)}
+        if 'equivale' in campos:
+            try:
+                centavos = SR.centavos_de_puntos(usables, reglas)
+            except (SR.FaltaConfigurar, KeyError, TypeError, ValueError):
+                centavos = 0
+            if centavos <= 0:
+                return {}, 0, 'sin_puntos'
+            valores['equivale'] = SR.como_dolares(centavos)
+        if 'puntos_que_puedes_usar' in campos:
+            valores['puntos_que_puedes_usar'] = SR.como_puntos(usables)
+        return valores, usables if minimo is not None else saldo, None
 
     @api.model
     def _fichas_con_puntos(self, para_premio=False):
@@ -323,7 +349,8 @@ class DcasaCamila(models.AbstractModel):
                 raise UserError(self.env._('La imagen es muy pequeña: que mida al menos %s px de ancho.',
                                            MIN_IMAGEN_ANCHO)) from None
             if motivo == 'grande':
-                raise UserError(self.env._('La imagen es demasiado grande: súbela más pequeña.')) from None
+                raise UserError(self.env._('La imagen es demasiado grande: súbela más pequeña (con 4,000 x 4,000 '
+                                           'píxeles o menos).')) from None
             raise UserError(self.env._('La imagen tiene que ser JPG, PNG o WebP.')) from None
         except Exception:   # noqa: BLE001 — un archivo dañado o que no es una imagen
             raise UserError(self.env._('No pude leer la imagen: prueba con otra (JPG o PNG).')) from None
@@ -411,7 +438,8 @@ class DcasaCamila(models.AbstractModel):
         """Un borrador nuevo de correo libre (``libre``) o de «tus puntos» (``puntos``). Nunca envía.
 
         ``datos``: ``{asunto?, titulo?, texto?, preencabezado?, publico?}``. «Tus puntos» nace con su texto de fábrica
-        (sin cifras: las pone el libro de Socios) y para los socios con puntos; el correo libre nace en blanco.
+        (sin cifras: las pone el libro de Socios) y para los socios que ya pueden usar sus puntos en un premio; el
+        correo libre nace en blanco.
         ``de_brian``: lo preparó Camila desde Brian con el texto que le dio una persona (queda anotado)."""
         if tipo not in LIBRES:
             raise UserError(self.env._('No entendí qué tipo de correo armar.'))
@@ -421,7 +449,8 @@ class DcasaCamila(models.AbstractModel):
         textos.update({campo: datos[campo] for campo in ('asunto', 'titulo', 'texto', 'preencabezado')
                        if datos.get(campo)})
         valores = self._textos_libres(textos, errores)
-        publico = datos.get('publico') or ('con_puntos' if tipo == 'puntos' else 'todos')
+        # «Tus puntos» va a quien ya puede usar el mínimo para canjear, no a cualquiera con un punto (2026-12-04).
+        publico = datos.get('publico') or ('para_premio' if tipo == 'puntos' else 'todos')
         if errores:
             raise UserError('\n'.join(errores))
         hoy = self._ahora_panama().date()
@@ -550,7 +579,8 @@ class DcasaCamila(models.AbstractModel):
                       'ancho': min(ANCHO_EN_EL_CORREO, campana.imagen_ancho or ANCHO_EN_EL_CORREO)}
         placa = None
         if campana.tipo == 'puntos':
-            placa = {'puntos': valor('puntos'), 'equivale': valor('equivale')}
+            # Lo que puede USAR hoy y lo que vale (no el saldo total: los puntos de misiones esperan su compra).
+            placa = {'puntos': valor('puntos_que_puedes_usar'), 'equivale': valor('equivale')}
         return {
             'asunto': T.limpiar_linea(campana.asunto),
             'preencabezado': T.limpiar_linea(campana.preencabezado),

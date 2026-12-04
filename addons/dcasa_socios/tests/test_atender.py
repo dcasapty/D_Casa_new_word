@@ -71,7 +71,8 @@ class TestAtenderSocio(SociosCommon):
         esperado = {
             self.vendedora: {'buscar', 'afiliar', 'acceso', 'desbloquear', 'verificar'},
             self.caja: {'buscar', 'afiliar', 'acceso', 'desbloquear', 'verificar'},
-            self.gerencia: {'buscar', 'afiliar', 'acceso', 'desbloquear', 'verificar', 'codigo', 'ajustar', 'celular'},
+            self.gerencia: {'buscar', 'afiliar', 'acceso', 'desbloquear', 'verificar', 'whatsapp', 'codigo', 'ajustar',
+                            'celular'},
             self.bodega: set(),
             self.portal: set(),
         }
@@ -192,7 +193,7 @@ class TestAtenderSocio(SociosCommon):
         self.assertTrue(repetida.dcasa_socio_codigo)
         self.assertFalse(repetida.dcasa_celular, 'El celular es la llave de UNA ficha')
         with self.assertRaisesRegex(UserError, 'le falta su celular del programa'):
-            self.atencion(self.vendedora)._dar_acceso(repetida.id, 'whatsapp')
+            self.atencion(self.gerencia)._dar_acceso(repetida.id, 'whatsapp')
 
     # ------------------------------------------------------------------
     # Afiliar
@@ -224,7 +225,7 @@ class TestAtenderSocio(SociosCommon):
         self.assertEqual((resultado['fichas'][0]['en_programa'], resultado['fichas'][0]['llave']), (False, 'ninguna'))
         ficha = self.atencion(self.vendedora)._afiliar(partner_id=de_juan.id)['fichas'][0]
         self.assertEqual((ficha['en_programa'], ficha['llave'], ficha['celular_fmt']), (True, 'esta', '6300-2010'))
-        self.assertTrue(self.atencion(self.vendedora)._dar_acceso(de_juan.id, 'whatsapp')['ok'])
+        self.assertTrue(self.atencion(self.gerencia)._dar_acceso(de_juan.id, 'whatsapp')['ok'])
 
     def test_afiliar_creando_la_ficha_con_nombre_y_celular(self):
         antes = self.Partner.search_count([])
@@ -254,7 +255,7 @@ class TestAtenderSocio(SociosCommon):
     # ------------------------------------------------------------------
 
     def test_dar_acceso_por_whatsapp_va_al_celular_de_la_ficha_y_nadie_ve_un_pin(self):
-        resultado = self.atencion(self.vendedora)._dar_acceso(self.socia.id, 'whatsapp')
+        resultado = self.atencion(self.gerencia)._dar_acceso(self.socia.id, 'whatsapp')
         self.assertEqual((resultado['ok'], resultado['canal'], resultado['minutos']),
                          (True, 'whatsapp', R.MINUTOS_ENLACE_PIN))
         consulta = parse_qs(urlsplit(resultado['url']).query)
@@ -269,14 +270,14 @@ class TestAtenderSocio(SociosCommon):
         self.assertTrue(self.socia._dcasa_pin_correcto(PIN))
         self.assertFalse(self.socia.dcasa_pin_temporal)
         nota = self.notas(self.socia)[-1]
-        self.assertIn('Atender Vendedora preparó un WhatsApp al 6300-2001', nota.body)
-        self.assertEqual(nota.author_id, self.vendedora.partner_id)
+        self.assertIn('Atender Gerencia preparó un WhatsApp al 6300-2001', nota.body)
+        self.assertEqual(nota.author_id, self.gerencia.partner_id)
         self.assertNotIn(token.split('-', 1)[1], ' '.join(self.socia.message_ids.mapped('body')),
                          'El enlace nunca queda en la ficha')
         self.assertEqual(resultado['ficha']['acceso_pendiente']['tipo'], 'enlace')
         # El cliente elige su PIN; queda a nombre de quien le dio el acceso.
         self.Partner._dcasa_acceso_por_enlace(token)._dcasa_acceso_elegir_pin(PIN_NUEVO, PIN_NUEVO)
-        self.assertIn('enlace que mandó Atender Vendedora', self.notas(self.socia)[-1].body)
+        self.assertIn('enlace que mandó Atender Gerencia', self.notas(self.socia)[-1].body)
 
     def test_dar_acceso_por_correo_solo_al_correo_verificado(self):
         with self.assertRaisesRegex(UserError, 'no está verificado'):
@@ -314,14 +315,14 @@ class TestAtenderSocio(SociosCommon):
     def test_no_se_le_da_acceso_a_quien_no_esta_listo(self):
         self.socia.dcasa_socio_estado = 'suspendido'
         with self.assertRaisesRegex(UserError, 'suspendido'):
-            self.atencion(self.vendedora)._dar_acceso(self.socia.id, 'whatsapp')
+            self.atencion(self.gerencia)._dar_acceso(self.socia.id, 'whatsapp')
         with self.assertRaisesRegex(UserError, 'afílialo'):
-            self.atencion(self.vendedora)._dar_acceso(self.cliente.id, 'whatsapp')
+            self.atencion(self.gerencia)._dar_acceso(self.cliente.id, 'whatsapp')
         for malo in (0, -1, None, 'x', True, 99999999):
             with self.subTest(malo=malo), self.assertRaises(UserError):
-                self.atencion(self.vendedora)._dar_acceso(malo, 'whatsapp')
+                self.atencion(self.gerencia)._dar_acceso(malo, 'whatsapp')
         with self.assertRaisesRegex(UserError, 'no es de un cliente'):
-            self.atencion(self.vendedora)._dar_acceso(self.company.partner_id.id, 'whatsapp')
+            self.atencion(self.gerencia)._dar_acceso(self.company.partner_id.id, 'whatsapp')
 
     # ------------------------------------------------------------------
     # Desbloquear, verificar, cambió de número
@@ -381,6 +382,7 @@ class TestAtenderSocioHttp(HttpCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.vendedora = usuario(cls.env, 'atender_http_vendedora', 'dcasa_base.group_vendedora')
+        cls.gerencia = usuario(cls.env, 'atender_http_gerencia', 'dcasa_base.group_gerencia')
         cls.bodega = usuario(cls.env, 'atender_http_bodega')
         cls.portal = new_test_user(cls.env, login='atender_http_portal', password='atender_http_portal',
                                    groups='base.group_portal', name='Portal Http')
@@ -397,7 +399,7 @@ class TestAtenderSocioHttp(HttpCase):
         return self.make_jsonrpc_request(f'/dcasa/socios/atender/{ruta}', parametros)
 
     def test_sin_la_pimienta_del_pin_lo_dice_en_vez_de_fallar(self):
-        self.authenticate('atender_http_vendedora', 'atender_http_vendedora')
+        self.authenticate('atender_http_gerencia', 'atender_http_gerencia')
         with patch.dict(os.environ, {'DCASA_PIN_PEPPER': ''}):
             respuesta = self.pedir('acceso', partner_id=self.socia.id, canal='whatsapp')
         self.assertFalse(respuesta['ok'])
@@ -405,25 +407,30 @@ class TestAtenderSocioHttp(HttpCase):
         self.socia.invalidate_recordset()
         self.assertFalse(self.socia.sudo().dcasa_acceso_huella)
 
-    def test_la_vendedora_busca_afilia_y_da_acceso(self):
+    def test_la_vendedora_busca_afilia_y_no_recibe_enlaces(self):
         self.authenticate('atender_http_vendedora', 'atender_http_vendedora')
         resultado = self.pedir('buscar', celular='6300 3001')
         self.assertTrue(resultado['ok'])
         self.assertEqual(resultado['fichas'][0]['nombre'], 'Sara Http Mora')
         self.assertTrue(resultado['permisos']['acceso'])
+        self.assertFalse(resultado['permisos']['whatsapp'], 'El WhatsApp devuelve el enlace a quien atiende: Gerencia')
         self.assertFalse(resultado['permisos']['codigo'])
-        acceso = self.pedir('acceso', partner_id=self.socia.id, canal='whatsapp')
-        self.assertTrue(acceso['ok'])
-        self.assertIn('phone=50763003001', acceso['url'])
-        # Lo que no puede vuelve como un aviso en palabras sencillas, y no cambia nada.
-        codigo = self.pedir('acceso', partner_id=self.socia.id, canal='codigo')
-        self.assertEqual((codigo['ok'], codigo['causa']), (False, 'sin_permiso'))
-        self.assertIn('Gerencia', codigo['error'])
+        # Lo que no puede vuelve como un aviso en palabras sencillas, y no cambia nada ni devuelve ningún enlace.
+        self.socia.sudo()._dcasa_acceso_crear('enlace', 'prueba')
+        huella = self.socia.sudo().dcasa_acceso_huella
+        for canal in ('whatsapp', 'codigo'):
+            with self.subTest(canal=canal):
+                negado = self.pedir('acceso', partner_id=self.socia.id, canal=canal)
+                self.assertEqual((negado['ok'], negado['causa']), (False, 'sin_permiso'))
+                self.assertIn('Gerencia', negado['error'])
+                self.assertNotIn('url', negado)
+                self.assertNotIn('codigo', negado)
         cambio = self.pedir('celular', partner_id=self.socia.id, celular='6300-3099')
         self.assertEqual((cambio['ok'], cambio['causa']), (False, 'sin_permiso'))
         self.socia.invalidate_recordset()
         self.assertEqual(self.socia.dcasa_celular, '63003001')
-        self.assertEqual(self.socia.sudo().dcasa_acceso_tipo, 'enlace', 'Sigue el enlace; no hay código')
+        self.assertEqual((self.socia.sudo().dcasa_acceso_tipo, self.socia.sudo().dcasa_acceso_huella),
+                         ('enlace', huella), 'Sigue el mismo enlace: la vendedora no generó ninguno')
         nueva = self.pedir('afiliar', nombre='Tina Http Nueva', celular='6300-3002')
         self.assertTrue(nueva['ok'])
         self.assertTrue(nueva['fichas'][0]['en_programa'])
@@ -432,6 +439,13 @@ class TestAtenderSocioHttp(HttpCase):
         self.assertIn('ya es de «', repetida['error'])
         self.assertFalse(self.pedir('desbloquear', partner_id=self.socia.id)['ok'], 'No está bloqueada: lo dice')
         self.assertFalse(self.pedir('verificar', partner_id=self.socia.id)['ok'], 'No tiene correo: lo dice')
+
+    def test_gerencia_da_acceso_por_whatsapp_por_la_ruta(self):
+        self.authenticate('atender_http_gerencia', 'atender_http_gerencia')
+        self.assertTrue(self.pedir('buscar', celular='6300 3001')['permisos']['whatsapp'])
+        acceso = self.pedir('acceso', partner_id=self.socia.id, canal='whatsapp')
+        self.assertTrue(acceso['ok'])
+        self.assertIn('phone=50763003001', acceso['url'])
 
     def test_el_resto_del_equipo_y_el_portal_no_pasan(self):
         for login in ('atender_http_bodega', 'atender_http_portal'):

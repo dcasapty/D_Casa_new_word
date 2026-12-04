@@ -9,7 +9,10 @@ sus puntos y los que puede usar, su correo y su última compra. Desde ahí:
 * **Dar acceso / Restablecer PIN**: nadie del equipo ve ni elige un PIN. Sale un enlace de un solo uso y con
   vencimiento con el que el CLIENTE elige su PIN (``acceso.py``), y solo hacia lo que ya es suyo: el WhatsApp de su
   celular del programa o su correo VERIFICADO. El código para dictarlo en el mostrador lo genera solo Gerencia: con
-  él y el celular, cualquiera le pondría PIN a la cuenta de otro (auditoría 2026-12-03).
+  él y el celular, cualquiera le pondría PIN a la cuenta de otro (auditoría 2026-12-03). El canal WhatsApp también es
+  solo de Gerencia: el enlace de un solo uso vuelve al navegador de quien atiende (para abrir WhatsApp) y con él
+  cualquiera del equipo elegiría el PIN de cualquier socio (revisión adversarial, 2026-12-04). Vendedora y Caja dan
+  acceso por correo: ahí el enlace sale del servidor al buzón del cliente y nunca vuelve al navegador.
 * **Desbloquear**: quita el candado de intentos fallidos.
 * **Reenviar la verificación del correo**.
 * **Cambiar su celular** (solo Gerencia): cuando el cliente cambió de número; queda la nota con el de antes.
@@ -35,9 +38,10 @@ from .res_partner import GRUPO_GERENTE, GRUPO_VENDEDORA
 
 # Ajustes › Ventas: si está encendido, dar acceso y desbloquear son solo de Gerencia.
 PARAM_SOLO_GERENCIA = 'dcasa_socios.acceso_solo_gerencia'
-ACCIONES = ('buscar', 'afiliar', 'acceso', 'codigo', 'desbloquear', 'verificar', 'ajustar', 'celular')
-# Lo que es SIEMPRE de Gerencia: ajustar puntos (el asistente de siempre), el código para dictar y cambiar el celular.
-SOLO_DE_GERENCIA = ('ajustar', 'codigo', 'celular')
+ACCIONES = ('buscar', 'afiliar', 'acceso', 'whatsapp', 'codigo', 'desbloquear', 'verificar', 'ajustar', 'celular')
+# Lo que es SIEMPRE de Gerencia: ajustar puntos (el asistente de siempre), los dos canales que entregan el enlace o el
+# código a quien atiende (WhatsApp y código para dictar) y cambiar el celular.
+SOLO_DE_GERENCIA = ('ajustar', 'whatsapp', 'codigo', 'celular')
 CANALES = ('whatsapp', 'correo', 'codigo')
 MAXIMO_DE_FICHAS = 8
 
@@ -227,16 +231,21 @@ class DcasaSocioAtencion(models.AbstractModel):
     def _dar_acceso(self, partner_id, canal):
         """Crea el acceso (enlace o código) con el que el cliente elige su PIN y lo entrega por ``canal``:
 
-        * ``whatsapp``: devuelve la dirección que abre WhatsApp con el mensaje y el enlace ya escritos;
-        * ``correo``: lo manda al correo de la ficha (quien atiende no ve el enlace);
-        * ``codigo``: devuelve el código para dictarlo.
+        * ``whatsapp`` (solo Gerencia): devuelve la dirección que abre WhatsApp con el mensaje y el enlace ya escritos;
+        * ``correo``: lo manda al correo VERIFICADO de la ficha (quien atiende no ve el enlace);
+        * ``codigo`` (solo Gerencia): devuelve el código para dictarlo.
+
+        Los dos canales que le devuelven el enlace o el código a quien atiende (WhatsApp y código) los exige el
+        servidor como Gerencia: sin eso, cualquiera del equipo leería el enlace, lo abriría y elegiría el PIN de un
+        socio.
+        Por WhatsApp y por código el correo que estuviera verificado deja de estarlo (``_dcasa_tienda_toma_el_acceso``).
 
         El anterior deja de servir. En la ficha queda quién, cuándo y por dónde; nunca el enlace ni el código."""
         self._exigir('acceso')
         if canal not in CANALES:
             raise UserError(self.env._('Elige cómo se lo mandas: WhatsApp, correo o código.'))
-        if canal == 'codigo':
-            self._exigir('codigo')   # con el código y el celular, cualquiera elige el PIN: solo Gerencia
+        if canal in ('whatsapp', 'codigo'):
+            self._exigir(canal)   # el enlace o el código vuelven a quien atiende: con él se elige el PIN
         ficha = self._ficha_de(partner_id)
         ficha._dcasa_acceso_exigir_ficha()
         quien = self.env.user.name
@@ -257,6 +266,7 @@ class DcasaSocioAtencion(models.AbstractModel):
                 '%(quien)s le mandó a su correo (%(correo)s) un enlace para elegir su PIN. Vale %(minutos)s minutos y '
                 'sirve una sola vez.', quien=quien, correo=correo, minutos=R.MINUTOS_ENLACE_PIN)
         elif canal == 'whatsapp':
+            ficha._dcasa_tienda_toma_el_acceso()
             url = ficha._dcasa_acceso_url(ficha._dcasa_acceso_crear('enlace', quien))
             nombre = ficha._dcasa_primer_nombre()
             texto = self.env._(
@@ -271,6 +281,7 @@ class DcasaSocioAtencion(models.AbstractModel):
                 'minutos y sirve una sola vez.',
                 quien=quien, celular=R.celular_fmt(ficha.dcasa_celular), minutos=R.MINUTOS_ENLACE_PIN)
         else:
+            ficha._dcasa_tienda_toma_el_acceso()
             codigo = ficha._dcasa_acceso_crear('codigo', quien)
             donde = f'{Partner._dcasa_base_publica()}/socios/pin/codigo'
             resultado = {'canal': canal, 'codigo': R.codigo_pin_fmt(codigo), 'minutos': R.MINUTOS_CODIGO_PIN,

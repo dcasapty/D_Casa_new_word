@@ -11,9 +11,10 @@ from urllib.parse import unquote
 
 from PIL import Image
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.addons.dcasa_brian.models import proveedores as P
 from odoo.tests import TransactionCase
+from odoo.tools import email_normalize
 
 from ..models import resend_campanas as RC
 
@@ -309,9 +310,18 @@ class CamilaComun(TransactionCase):
     def armar(self, usuario=None):
         return self.Camila.with_user(usuario or self.marketing).armar()
 
-    def puntos(self, ficha, puntos, tipo='ajuste', **extra):
-        """Un asiento en el libro de Socios (el saldo es la suma del libro: no hay otra forma de darle puntos)."""
+    def verificar_correo(self, *fichas):
+        """Como si la socia hubiera abierto el enlace que le llegó: su correo queda verificado."""
+        for ficha in fichas:
+            ficha.sudo().write({'dcasa_correo_verificado': email_normalize(ficha.email),
+                                'dcasa_correo_verificado_en': fields.Datetime.now()})
+
+    def puntos(self, ficha, puntos, tipo='ajuste', verificado=True, **extra):
+        """Un asiento en el libro de Socios (el saldo es la suma del libro: no hay otra forma de darle puntos). De
+        fábrica, con el correo de la ficha verificado (``verificado=False`` para la que no lo está)."""
         extra.setdefault('motivo', 'Prueba de Camila')
+        if verificado and ficha.email:
+            self.verificar_correo(ficha)
         return self.env['dcasa.movimiento']._asentar(ficha, tipo, puntos, 'prueba', **extra)
 
     def libre(self, tipo='libre', usuario=None, **cambios):

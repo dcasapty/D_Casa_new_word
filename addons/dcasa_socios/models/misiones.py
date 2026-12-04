@@ -373,11 +373,42 @@ class ResPartner(models.Model):
     # Completar los datos (Mi cuenta): solo se llena lo vacío
     # ------------------------------------------------------------------------
 
+    def _dcasa_es_cuenta_de_usuario(self):
+        """¿Esta ficha es la cuenta de un usuario de Odoo (la tienda en línea o el equipo)? Sí si ella o uno de sus
+        contactos tiene un usuario que no sea el visitante del sitio, o si su correo es el login de alguno. Con el
+        celular y nada más se reclama una ficha sin compras; si además se pudiera cambiar su correo, «¿Olvidaste tu
+        contraseña?» de la tienda mandaría el enlace al correo de quien la reclamó (revisión del 2026-12-04)."""
+        self.ensure_one()
+        ficha = self.commercial_partner_id.sudo()
+        Usuario = self.env['res.users'].sudo().with_context(active_test=False)
+        if any(not usuario._is_public() for usuario in Usuario.search([('partner_id', 'child_of', ficha.id)])):
+            return True
+        correo = email_normalize(ficha.email or '')
+        return bool(correo and Usuario.search_count([('login', '=ilike', correo)], limit=1))
+
     def _dcasa_correo_se_puede_corregir(self):
         """¿Puede el socio escribir (o corregir) su correo él mismo? Sí mientras no esté verificado: uno mal escrito no
-        se podía arreglar sin escribir por WhatsApp. Uno ya verificado no se cambia desde la web."""
+        se podía arreglar sin escribir por WhatsApp. Uno ya verificado no se cambia desde la web, ni el de una ficha que
+        es la cuenta de un usuario de la tienda (``_dcasa_es_cuenta_de_usuario``): ese correo es su acceso."""
         self.ensure_one()
-        return not self.commercial_partner_id.sudo()._dcasa_correo_esta_verificado()
+        ficha = self.commercial_partner_id.sudo()
+        return not ficha._dcasa_correo_esta_verificado() and not ficha._dcasa_es_cuenta_de_usuario()
+
+    def _dcasa_correo_soltar_verificacion(self):
+        """Quita el «correo verificado» de la ficha (y el enlace de verificación pendiente) y devuelve el correo que
+        estaba verificado, o ``''``. Se llama cuando la TIENDA le da acceso a la cuenta (WhatsApp o código del
+        mostrador) o le reinicia el PIN: quien reclamó la ficha antes que su dueña y verificó SU correo no puede seguir
+        usándolo con «Olvidé mi PIN» para retomar la cuenta (revisión adversarial, 2026-12-04). La persona lo verifica
+        otra vez desde Mi cuenta. La misión «completar tus datos» ya pagada no se paga de nuevo (el libro tiene su
+        asiento)."""
+        self.ensure_one()
+        ficha = self.commercial_partner_id.sudo()
+        anterior = email_normalize(ficha.dcasa_correo_verificado or '') or ''
+        if ficha.dcasa_correo_verificado or ficha.dcasa_correo_verificado_en or ficha.dcasa_correo_secreto \
+                or ficha.dcasa_correo_enlace_usado:
+            ficha.write({'dcasa_correo_verificado': False, 'dcasa_correo_verificado_en': False,
+                         'dcasa_correo_secreto': False, 'dcasa_correo_enlace_usado': False})
+        return anterior
 
     def _dcasa_contar_intento_de_correo(self, ahora=None):
         """Cuenta un intento de guardar un correo desde Mi cuenta. Al pasar de ``CORREOS_POR_HORA`` en una hora, lanza
@@ -398,7 +429,8 @@ class ResPartner(models.Model):
         """Llena lo que la ficha tiene vacío, como al reclamar la cuenta: un cumpleaños ya puesto no se cambia desde la
         web (movido, cobraría el regalo de cumpleaños dos veces en el año). El correo se puede escribir o CORREGIR
         mientras no esté verificado; uno ya verificado no se cambia aquí. Lanza ``UserError`` con el texto que ve el
-        socio. Devuelve lo que guardó: ``{'email': ..., 'dcasa_cumple': ...}``."""
+        socio. Devuelve lo que guardó: ``{'email': ..., 'dcasa_cumple': ...}`` (con un correo que ya es de otro contacto
+        devuelve igual la clave ``email``: ver más abajo; quien llama compara con el correo de la ficha)."""
         self.ensure_one()
         ficha = self.commercial_partner_id.sudo()
         valores = {}
@@ -429,11 +461,18 @@ class ResPartner(models.Model):
             with self.env.cr.savepoint():
                 ficha.write(valores)
         except ValidationError:
-            # Casi siempre: otra ficha ya tiene ese correo (dcasa_contactos). No se dice ni eso ni de quién: si se
-            # dijera, Mi cuenta serviría para averiguar qué correos son de clientes de D'CASA.
-            raise UserError(self.env._(
-                'No pudimos guardar ese correo. Revisa que esté bien escrito; si es el tuyo y no te deja, escríbenos '
-                'por WhatsApp y lo arreglamos.')) from None
+            # Casi siempre: otra ficha ya tiene ese correo (dcasa_contactos). No se dice ni eso ni de quién, y la
+            # respuesta es la MISMA que con un correo libre: si fuera distinta, Mi cuenta serviría para averiguar qué
+            # correos son de clientes de D'CASA. El correo no cambia; lo demás (el cumpleaños) sí se guarda.
+            resto = {clave: valor for clave, valor in valores.items()
+                     if clave not in ('email', 'dcasa_correo_secreto', 'dcasa_correo_enlace_en')}
+            try:
+                with self.env.cr.savepoint():
+                    if resto:
+                        ficha.write(resto)
+            except ValidationError:
+                raise UserError(self.env._(
+                    'No pudimos guardar esos datos. Revísalos; si no se arregla, escríbenos por WhatsApp.')) from None
         return {clave: valor for clave, valor in valores.items() if clave in ('email', 'dcasa_cumple')}
 
     # ------------------------------------------------------------------------
@@ -463,6 +502,14 @@ class ResPartner(models.Model):
         dcasa_correo lo sobrescribe con su política (apagado, staging): así la web no promete un correo que no sale."""
         return True
 
+    def _dcasa_exigir_que_salga_el_correo(self, correo):
+        """Lanza ``UserError`` si el correo de verificación a ``correo`` no va a salir (correos a clientes apagados)."""
+        self.ensure_one()
+        if not self._dcasa_puede_mandar_verificacion(correo):
+            raise UserError(self.env._(
+                'Por ahora no podemos mandarte el correo para verificarlo. Inténtalo más adelante o escríbenos por '
+                'WhatsApp.'))
+
     def _dcasa_enviar_verificacion_correo(self, base_url, ahora=None):
         """Manda el enlace para verificar el correo de la ficha. Lanza ``UserError`` con el texto que ve el socio."""
         self.ensure_one()
@@ -478,10 +525,7 @@ class ResPartner(models.Model):
             raise UserError(self.env._(
                 'Ya te mandamos el enlace hace un momento. Revisa tu correo (también la carpeta de spam) o pide otro '
                 'en unos minutos.'))
-        if not ficha._dcasa_puede_mandar_verificacion(correo):
-            raise UserError(self.env._(
-                'Por ahora no podemos mandarte el correo para verificarlo. Inténtalo más adelante o escríbenos por '
-                'WhatsApp.'))
+        ficha._dcasa_exigir_que_salga_el_correo(correo)
         url = ficha._dcasa_correo_enlace(base_url, ahora)
         # Con el marco de la marca, como los demás correos de Socios (models/correo_marca.py).
         return ficha._dcasa_encolar_correo(
@@ -495,20 +539,23 @@ class ResPartner(models.Model):
         con otro, o el correo cambió)."""
         vacio = self.browse()
         partes = (token or '').split('-', 2) if isinstance(token, str) else []
-        if len(partes) != 3 or not partes[0].isdigit() or not partes[1].isdigit() or len(partes[0]) > 9:
+        # Solo cifras 0-9 (``isdigit()`` acepta «²» y ``int()`` revienta: eso era un error 500 en la página).
+        if len(partes) != 3 or R.entero_ascii(partes[0]) is None or R.entero_ascii(partes[1]) is None \
+                or len(partes[0]) > 9:
             return vacio, 'no'
-        ficha = self.sudo().browse(int(partes[0])).exists()
+        ficha = self.sudo().browse(R.entero_ascii(partes[0])).exists()
         if ficha and not ficha.dcasa_correo_secreto and ficha._dcasa_correo_esta_verificado() \
                 and ficha.dcasa_correo_enlace_usado and consteq(ficha.dcasa_correo_enlace_usado, _huella(token)):
             return ficha, 'listo'
         if not ficha or not ficha.dcasa_correo_secreto:
             return vacio, 'no'
-        vence = int(partes[1])
+        vence = R.entero_ascii(partes[1])
         ahora = ahora or fields.Datetime.now()
         if _segundos(ahora) > vence:
             return vacio, 'no'
         correo = email_normalize(ficha.email or '')
-        if not correo or not consteq(ficha._dcasa_correo_firma(correo, vence, ficha.dcasa_correo_secreto), partes[2]):
+        if not correo or not consteq(ficha._dcasa_correo_firma(correo, vence, ficha.dcasa_correo_secreto).encode(),
+                                     partes[2].encode()):   # bytes: un texto con «ñ» no puede lanzar TypeError
             return vacio, 'no'
         return ficha, 'sirve'
 

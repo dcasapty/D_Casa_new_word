@@ -9,6 +9,7 @@ from odoo.exceptions import AccessError, UserError
 
 from . import reglas as R
 from .dcasa_compra import TZ_PANAMA
+from .seguridad_dinero import APLICANDO_PREMIO, PREMIO_A_CARGO_DE_QUIEN_LLAMA, con_permiso, tiene_permiso
 
 _logger = logging.getLogger(__name__)
 # Quién recibe los avisos del programa (los mismos que ajustan puntos): Ventas administrador = Gerencia.
@@ -97,6 +98,13 @@ class DcasaPremio(models.Model):
         self.ensure_one()
         return self.active and (not self.stock_limitado or self.stock > 0)
 
+    def _costo_efectivo(self):
+        """Lo que de verdad le cuesta a D'CASA cada vez que se canjea. Un descuento cuesta lo que descuenta (``valor``):
+        el ``costo`` de la ficha arranca en 0 y, si nadie lo llena, el programa regalaba el descuento sin que ninguna
+        cuenta ni aviso lo notara (revisión adversarial, 2026-12-04). Un producto cuesta su ``costo``."""
+        self.ensure_one()
+        return max(self.costo, self.valor) if self.tipo == 'descuento' else self.costo
+
     @api.model
     def _catalogo(self, tipo=None):
         """Los premios que se enseñan al socio (en /socios/premios y en el carrito): disponibles y del catálogo
@@ -177,6 +185,10 @@ class DcasaCanje(models.Model):
             raise UserError(self.env._('Tu cuenta está suspendida. Escríbenos por WhatsApp y lo revisamos.'))
         if not premio._disponible():
             raise UserError(self.env._('Ese premio se agotó o ya no está disponible. Elige otro.'))
+        # Solo del catálogo de socios (o el técnico del canje libre): un socio que manda a mano el id de un premio de
+        # vendedores lo canjeaba con sus puntos de socio (revisión adversarial, 2026-12-04).
+        if not premio.libre and premio not in self.env['dcasa.premio']._catalogo():
+            raise UserError(self.env._('Ese premio no está en el catálogo de socios. Elige otro.'))
         # El mínimo de puntos.json evita descuentos en dólares de centavos; los premios de producto
         # los define Gerencia con su propio precio en puntos (decisión de la dueña, 2026-10-03:
         # «el administrador decidirá qué premios… dos almohadas por 400 puntos»).
@@ -205,7 +217,7 @@ class DcasaCanje(models.Model):
             f'{R.como_puntos(puntos_del_premio)} puntos en la tienda web',
             'puntos': puntos_del_premio,
             'valor': valor,
-            'costo': valor if premio.libre else premio.costo,
+            'costo': valor if premio.libre else premio._costo_efectivo(),
             'origen': origen,
             'solicitado_en': ahora,
             'expira_en': ahora + timedelta(hours=reglas['canje']['vigenciaDelCodigoHoras']),
@@ -407,8 +419,16 @@ class DcasaCanje(models.Model):
             raise AccessError(self.env._('Solo el equipo de ventas entrega o cancela premios.'))
 
     def action_entregar(self):
-        """Entrega en el mostrador (premios de producto)."""
+        """Entrega en el mostrador (premios de producto). Un descuento no se «entrega»: se cobra en una venta (el
+        ``action_confirm`` de esa venta lo sella), y el del carrito web se sella con el pago. La pantalla ya solo
+        enseña el botón para productos; el servidor lo exige también (por RPC la vendedora lo mandaba sobre cualquier
+        canje y dejaba «entregado» un descuento pendiente: el socio perdía sus puntos y su descuento)."""
         self._exigir_vendedora()
+        for canje in self.sudo():
+            if canje.premio_tipo != 'producto' or canje.origen == 'web':
+                raise UserError(self.env._(
+                    'El premio %s no se entrega aquí: un descuento se cobra en una venta con «Cobrar premio» y el del '
+                    'carrito de la tienda se cobra con el pago.', canje.codigo))
         return self._entregar(self.env.user.login)
 
     def _aplicar_en_venta(self, order):
@@ -450,7 +470,7 @@ class DcasaCanje(models.Model):
                 premio=R.como_dolares(R.a_centavos(canje.valor))))
         producto = self.env.ref('dcasa_socios.product_premio_canje').sudo()
         impuestos, base = self._dcasa_impuestos_y_base(canje.valor, order.company_id)
-        order.with_context(dcasa_aplicando_premio=True).write({'order_line': [(0, 0, {
+        con_permiso(order, APLICANDO_PREMIO).write({'order_line': [(0, 0, {
             'product_id': producto.id,
             'name': self.env._('Premio %(codigo)s: %(premio)s', codigo=canje.codigo, premio=canje.premio_nombre),
             'product_uom_qty': 1,
@@ -479,6 +499,7 @@ class DcasaCanje(models.Model):
         """Cierra los canjes que están en alguno de los estados ``desde`` y devuelve sus puntos
         con un asiento contrario. Repetible: un canje ya cerrado no se toca."""
         Movimiento = self.env['dcasa.movimiento'].sudo()
+        cerrados = self.browse()
         for canje in self.sudo().filtered(lambda c: c.estado in desde):
             canje.write({'estado': estado, 'cerrado_en': fields.Datetime.now(), 'cerrado_motivo': motivo})
             asiento = Movimiento.search([('canje_id', '=', canje.id), ('tipo', '=', 'canje')], limit=1)
@@ -486,9 +507,32 @@ class DcasaCanje(models.Model):
                 asiento._reversar(motivo, autor)
             if canje.premio_id.stock_limitado:
                 canje.premio_id.stock += 1
+            cerrados |= canje
+        if cerrados and not tiene_permiso(self.env, PREMIO_A_CARGO_DE_QUIEN_LLAMA):
+            cerrados._sacar_del_carrito()
+
+    def _sacar_del_carrito(self):
+        """Un premio que ya no vale (venció, se canceló, ya no lo respaldan los puntos) sale de los carritos de la
+        tienda que todavía lo llevan. Si se quedaba, el cliente pagaba con el descuento puesto y la venta no se
+        confirmaba («El premio ya no está pendiente»): su pedido quedaba en borrador con el cobro hecho (revisión
+        adversarial, 2026-12-04). Un pedido que ya no es carrito (cancelado, confirmado) conserva su línea."""
+        lineas = self.env['sale.order.line'].sudo().search([
+            ('dcasa_canje_id', 'in', self.ids), ('order_id.state', '=', 'draft'), ('order_id.website_id', '!=', False)])
+        if lineas:
+            ordenes = lineas.order_id
+            con_permiso(lineas, PREMIO_A_CARGO_DE_QUIEN_LLAMA).unlink()
+            # El mismo aviso que enseña el carrito cuando encuentra el premio vencido (``_dcasa_limpiar_premios_web``).
+            ordenes.shop_warning = self.env._('El código de tu premio venció o se canceló: lo quitamos del carrito.')
+
+    def _exigir_gerencia(self):
+        """Cancelar un premio devuelve puntos y mueve el libro: la pantalla solo le enseña el botón a Gerencia, y el
+        servidor lo exige también (por RPC cualquier vendedora cancelaba cualquier canje, también el de un carrito)."""
+        usuario = self.env.user
+        if not self.env.su and not usuario.has_group(GRUPO_GERENCIA) and not usuario.has_group('base.group_system'):
+            raise AccessError(self.env._('Solo Gerencia cancela un premio y devuelve los puntos.'))
 
     def action_cancelar(self):
-        self._exigir_vendedora()
+        self._exigir_gerencia()
         self._cerrar('cancelado', self.env._('Lo canceló la tienda. Te devolvimos los puntos.'), self.env.user.login)
         return True
 
@@ -498,7 +542,9 @@ class DcasaCanje(models.Model):
     def _devolver_por_pedido(self, motivo, autor):
         """El pedido que cobraba estos premios se canceló: el descuento nunca se consumió, así que
         los puntos vuelven (también si el premio ya se había sellado como entregado al confirmar)."""
-        self._cerrar('cancelado', motivo, autor, desde=('solicitado', 'entregado'))
+        # El pedido que se cancela conserva su línea de premio (es su historia): cerrar el canje no la quita.
+        con_permiso(self, PREMIO_A_CARGO_DE_QUIEN_LLAMA)._cerrar(
+            'cancelado', motivo, autor, desde=('solicitado', 'entregado'))
 
     @api.model
     def _cron_programa(self):

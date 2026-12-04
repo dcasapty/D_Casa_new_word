@@ -2215,3 +2215,18 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   `limit_memory_hard` (2.5 GB virtuales de fábrica) también en una corrida de pruebas. Con ~7,900 pruebas en un solo
   proceso se llegó al tope y falló UNA prueba al azar (la siguiente pasó). `scripts/test.sh` corre ahora con
   `--limit-memory-hard=0`. Si vuelve a salir un `MemoryError` suelto, no es la prueba: es el tope.
+- **Una llave de contexto de seguridad en dinero lleva siempre un objeto, nunca `True` (2026-12-04).** Por RPC
+  (`/web/dataset/call_kw`) quien llama manda el `context` que quiera (`recs.with_context(context)`), así que una llave
+  `dcasa_aplicando_premio=True` la fabrica cualquiera: una vendedora saltaba el tope de 10 % y la línea del premio, y
+  Caja deshacía el cobro sin quitar los puntos. Se usa el centinela de `dcasa_socios/models/seguridad_dinero.py`
+  (`PERMISO = object()`, se compara con `is`; el JSON no puede fabricarlo), como ya hacía `dcasa_base/enlace_factura`.
+- **La revisión adversarial sí encuentra cosas (2026-12-04):** tres revisores independientes (puntos y dinero; acceso
+  y PIN; premios y correos de Camila) sobre lo que ya tenía 7,933 pruebas en verde dieron 2 ALTOS de dinero/acceso y ~25
+  medios/bajos. Dos tomas de cuenta con solo el celular (correo de otra persona verificado por el atacante; ficha de la
+  tienda con correo corregible), un enlace de un solo uso que el JSON devolvía a quien atendía, y una nota de crédito
+  anterior al pago que no descontaba nada. Moraleja: las pruebas del propio autor prueban lo que el autor pensó. Un
+  cambio que toca dinero, permisos o Socios no sube a producción sin ese paso (LEEME_PRIMERO §2).
+- **`str.isdigit()` acepta «²»** y `int('²')` lanza `ValueError` (500 en la ruta). Antes de un `int()`:
+  `.isascii() and .isdigit()` o `try/except`.
+- **`hmac.compare_digest`/`consteq` con texto no ASCII lanza `TypeError`** (500 en unos casos y 200 en otros: un oráculo de
+  celulares). Compara bytes (`.encode()`).

@@ -58,6 +58,10 @@ MARCA_PIN_RETIRADO = '[PIN retirado]'
 PIN_MINIMO, PIN_MAXIMO = 4, 8
 HORAS_PIN_RECIENTE = 24
 MENSAJES_CON_PIN = 20
+# Cuántos mensajes recientes se revisan buscando el PIN: con espacios o guiones entre las cifras ya no sirve un «like».
+MENSAJES_REVISADOS_PIN = 100
+# Lo que se pone entre las cifras de un PIN al escribirlo: espacio, guion o punto («482 915», «482-915»).
+SEPARADOR_DE_PIN = r'[ \u00a0.\-\u2010-\u2015]?'
 MAX_TEXTO = 1000
 MAX_VARIANTES = 10
 MAX_CONOCIMIENTO = 2000
@@ -598,30 +602,33 @@ class BrianHerramientasJuan(models.AbstractModel):
 
         Solo como número entero (nunca dentro de un celular, un monto o un número de pedido) y nunca si es parte del
         celular de la conversación. Nunca hace fallar la consulta de puntos."""
-        codigo = str(pin or '').strip()
+        # El modelo puede pasar «482 915» o «482-915»: lo que cuenta son las cifras.
+        codigo = re.sub(r'[ \u00a0.\-\u2010-\u2015]', '', str(pin or ''))
         if not codigo.isdigit() or not PIN_MINIMO <= len(codigo) <= PIN_MAXIMO:
             return 0
         if codigo in R.solo_digitos(conversacion.id_externo or ''):
             return 0
-        suelto = re.compile(rf'(?<![\w$.,/#-]){codigo}(?![\w/-]|[.,]\d)')
+        # El PIN como número entero, con o sin separadores entre sus cifras («482915», «482 915», «482-915»); no
+        # dentro de un celular, un monto o un número de pedido.
+        suelto = re.compile(rf'(?<![\w$.,/#-]){SEPARADOR_DE_PIN.join(codigo)}(?![\w/-]|[.,]\d)')
         tapados = 0
         try:
             with self.env.cr.savepoint():
                 Mensaje = self.env['dcasa.mensaje'].sudo().with_context(**{CLAVE_MENSAJE_SISTEMA: True})
                 desde = fields.Datetime.now() - timedelta(hours=HORAS_PIN_RECIENTE)
                 base = [('conversacion_id', '=', conversacion.id), ('ts', '>=', desde)]
-                for mensaje in Mensaje.search(base + [('direccion', '=', 'entrante'), ('texto', 'like', codigo)],
-                                              order='ts desc, id desc', limit=MENSAJES_CON_PIN):
-                    limpio = suelto.sub(MARCA_PIN_RETIRADO, mensaje.texto or '')
-                    if limpio == mensaje.texto:
+                for mensaje in Mensaje.search(base + [('direccion', '=', 'entrante')], order='ts desc, id desc',
+                                              limit=MENSAJES_REVISADOS_PIN):
+                    if tapados >= MENSAJES_CON_PIN or not suelto.search(mensaje.texto or ''):
                         continue
-                    mensaje.write({'texto': limpio})
+                    mensaje.write({'texto': suelto.sub(MARCA_PIN_RETIRADO, mensaje.texto)})
                     tapados += 1
                     copia = mensaje.chatter_id.sudo()
-                    if copia and codigo in (copia.body or ''):
+                    if copia and suelto.search(str(copia.body or '')):
                         copia.write({'body': Markup(suelto.sub(MARCA_PIN_RETIRADO, str(copia.body)))})
-                for cita in Mensaje.search(base + [('cita_texto', 'like', codigo)], limit=MENSAJES_CON_PIN):
-                    cita.write({'cita_texto': suelto.sub(MARCA_PIN_RETIRADO, cita.cita_texto or '')})
+                for cita in Mensaje.search(base + [('cita_texto', '!=', False)], limit=MENSAJES_REVISADOS_PIN):
+                    if suelto.search(cita.cita_texto or ''):
+                        cita.write({'cita_texto': suelto.sub(MARCA_PIN_RETIRADO, cita.cita_texto)})
         except Exception:  # noqa: BLE001 — tapar el PIN nunca frena la consulta de puntos
             _logger.exception('Juan: no se pudo retirar el PIN del historial de la conversación %s.', conversacion.id)
         return tapados

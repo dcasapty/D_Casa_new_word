@@ -25,9 +25,11 @@ from odoo.addons.dcasa_socios.controllers.main import (
     SociosDcasa,
     socio_por_pin,
 )
+from odoo.addons.dcasa_socios.models import reglas as R
 from odoo.addons.portal.controllers.portal import CustomerPortal
 from odoo.exceptions import UserError
 from odoo.http import request
+from odoo.tools import email_normalize
 
 INICIO = '/mi-cuenta'
 COMPRAS = '/mi-cuenta/compras'
@@ -205,6 +207,8 @@ class MiCuenta(http.Controller):
         if salir:
             return salir
         datos = self._mc()._mc_datos(ficha, persona, tienda)
+        # Completar o corregir los datos solo vale con la sesión por PIN del programa, no con la de la tienda sola.
+        datos['con_pin'] = bool(socio_por_pin())
         return self._mc_render('dcasa_mi_cuenta.datos', self._mc_valores(ficha, persona, tienda, 'datos', datos=datos))
 
     # ------------------------------------------------------------------------
@@ -215,6 +219,22 @@ class MiCuenta(http.Controller):
     def _mc_avisar(texto, tipo='info'):
         request.session[SESSION_AVISO] = {'texto': texto, 'tipo': tipo}
 
+    @staticmethod
+    def _mc_aviso_del_correo(ficha, correo):
+        """Lo que se le dice al guardar un correo, y manda el enlace para verificarlo. El texto es el MISMO si el correo
+        se guardó o si ya era de otro contacto (que no se guarda): si fuera distinto, esta pantalla serviría para
+        averiguar qué correos son de clientes de D'CASA. El enlace usa la dirección pública del sitio, nunca la cabecera
+        ``Host`` de quien pide la página."""
+        try:
+            if email_normalize(ficha.email or '') == email_normalize(correo):
+                ficha._dcasa_enviar_verificacion_correo(request.env['res.partner']._dcasa_base_publica())
+            else:
+                ficha._dcasa_exigir_que_salga_el_correo(correo)   # igual de estricto, sin guardar nada
+        except UserError as error:
+            return error.args[0]   # se puede pedir otra vez con «Verificar mi correo»
+        return ('Si ese correo es nuevo en D’CASA, te mandamos un enlace para verificarlo: ábrelo. Si no te llega en '
+                'unos minutos, revisa la carpeta de spam o escríbenos por WhatsApp.')
+
     @http.route(f'{DATOS}/completar', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
     def completar_datos(self, correo='', cumple_mes='', cumple_dia='', **kwargs):
         """Llena lo vacío de la ficha (correo, cumpleaños) y deja corregir un correo que todavía no está verificado; un
@@ -223,11 +243,16 @@ class MiCuenta(http.Controller):
         ficha, _persona, _tienda, salir = self._mc_con_sesion()
         if salir:
             return salir
+        if not socio_por_pin():
+            # La sesión de la tienda sola no cambia los datos de la ficha: con el celular de otra persona se reclama una
+            # ficha sin compras, y sin esto se le cambiaba el correo con el que entra a la tienda (2026-12-04).
+            self._mc_avisar('Para completar tus datos entra con tu celular y tu PIN de socio.', 'warning')
+            return request.redirect(DATOS)
         mes, dia = str(cumple_mes or '').strip(), str(cumple_dia or '').strip()
         try:
-            if bool(mes) != bool(dia) or (mes and not (mes.isdigit() and dia.isdigit())):
+            if bool(mes) != bool(dia) or (mes and (R.entero_ascii(mes) is None or R.entero_ascii(dia) is None)):
                 raise UserError('Elige el día y el mes de tu cumpleaños.')
-            cumple = f'{int(mes):02d}-{int(dia):02d}' if mes else ''
+            cumple = f'{R.entero_ascii(mes):02d}-{R.entero_ascii(dia):02d}' if mes else ''
             guardado = ficha._dcasa_completar_datos(correo=correo, cumple=cumple)
         except UserError as error:
             self._mc_avisar(error.args[0], 'danger')
@@ -237,12 +262,7 @@ class MiCuenta(http.Controller):
             return request.redirect(DATOS)
         texto = 'Listo: guardamos tus datos.'
         if 'email' in guardado:
-            try:
-                ficha._dcasa_enviar_verificacion_correo(request.httprequest.host_url)
-            except UserError as error:
-                texto += ' ' + error.args[0]   # se puede pedir otra vez con «Verificar mi correo»
-            else:
-                texto += ' Te mandamos un enlace a tu correo: ábrelo para verificarlo.'
+            texto += ' ' + self._mc_aviso_del_correo(ficha, guardado['email'])
         ficha._dcasa_revisar_misiones('socio')
         self._mc_avisar(texto, 'success')
         return request.redirect(DATOS)
@@ -255,7 +275,7 @@ class MiCuenta(http.Controller):
         if salir:
             return salir
         try:
-            ficha._dcasa_enviar_verificacion_correo(request.httprequest.host_url)
+            ficha._dcasa_enviar_verificacion_correo(request.env['res.partner']._dcasa_base_publica())
         except UserError as error:
             self._mc_avisar(error.args[0], 'warning')
         else:

@@ -1,16 +1,20 @@
 import logging
 
 from odoo import fields, models
+from odoo.exceptions import UserError
 
 from . import reglas as R
+from .seguridad_dinero import APLICANDO_PREMIO, DEVOLVIENDO_FACTURA, con_permiso, tiene_permiso, valores_que_cambian
 
 _logger = logging.getLogger(__name__)
 AVISOS_MAXIMOS = 3
 PAGADA = ('paid', 'in_payment')
 # Estados en que una factura publicada ya NO está pagada. «reversed» no va aquí: esa la deshace su nota de crédito.
 SIN_PAGAR = ('not_paid', 'partial')
-# Llave de contexto: Odoo está devolviendo la factura («revertir y crear otra») y para eso le quita primero el pago.
-DEVOLVIENDO = 'dcasa_puntos_los_deshace_la_nota'
+# Lo que decide cuánto descuenta la línea de un premio en la factura (la misma regla que en la cotización:
+# ``sale_order.CAMPOS_DEL_PREMIO``). Solo el sistema los escribe.
+CAMPOS_DEL_PREMIO_EN_FACTURA = frozenset({'price_unit', 'quantity', 'discount', 'tax_ids', 'product_id',
+                                          'product_uom_id', 'balance', 'amount_currency', 'debit', 'credit'})
 
 
 class AccountMove(models.Model):
@@ -43,7 +47,7 @@ class AccountMove(models.Model):
         ``por_factura``: si la factura vuelve a quedar pagada, da sus puntos otra vez, una sola vez
         (``dcasa.compra._factura_libre``). Nunca hace fallar lo que la llamó: quitar un pago es contabilidad y el
         programa de puntos no la frena; si algo se tuerce queda en el registro."""
-        if self.env.context.get(DEVOLVIENDO):
+        if tiene_permiso(self.env, DEVOLVIENDO_FACTURA):
             return
         for move in self.sudo().exists():
             if move.move_type != 'out_invoice' or move.state != 'posted' or move.payment_state not in SIN_PAGAR:
@@ -60,8 +64,11 @@ class AccountMove(models.Model):
     def _reverse_moves(self, default_values_list=None, cancel=False):
         # «Revertir y crear otra» le quita primero el pago a la factura: los puntos los deshace la nota de crédito al
         # publicarse (con su motivo y sin dejar el número libre), no el aviso de «dejó de estar pagada».
-        moves = self.with_context(**{DEVOLVIENDO: True}) if cancel else self
-        return super(AccountMove, moves)._reverse_moves(default_values_list=default_values_list, cancel=cancel)
+        # La llave es solo del servidor (un objeto, no ``True``: por RPC cualquiera manda un ``True``, y con él Caja
+        # quitaba el pago de una factura sin que los puntos se fueran). Quien llamó no hereda la llave.
+        moves = con_permiso(self, DEVOLVIENDO_FACTURA) if cancel else self
+        notas = super(AccountMove, moves)._reverse_moves(default_values_list=default_values_list, cancel=cancel)
+        return notas.with_env(self.env) if notas else notas
 
     # ------------------------------------------------------------------------
     # Cuánto se ha devuelto de una factura (notas de crédito publicadas)
@@ -204,7 +211,9 @@ class AccountMove(models.Model):
                 # Se suma TODO lo devuelto de la factura, no solo esta nota: varias parciales que juntas la devuelven
                 # entera la anulan (antes la compra seguía activa, con su referido pagado y los puntos de misiones
                 # abiertos, aunque el cliente ya no hubiera comprado nada).
-                if original._dcasa_centavos_devueltos() >= compras.monto_centavos:
+                # «Entera» se mide contra el total de la FACTURA, no contra la compra: lo que se devolvió antes del pago
+                # ya no está en la compra (da puntos solo por lo que de verdad se pagó, ``_registrar_desde_factura``).
+                if original._dcasa_devuelta_entera():
                     compras._anular(self.env._('Nota de crédito %s', nota.name), self.env.user.login)
                 else:
                     compras._devolucion_parcial(nota, self.env.user.login)
@@ -294,6 +303,23 @@ class AccountMove(models.Model):
 
 class AccountMoveLine(models.Model):
     _inherit = 'account.move.line'
+
+    def write(self, vals):
+        # La línea del premio en la factura de cliente no se toca, igual que en la cotización: con el importe a mano,
+        # Caja dejó una factura de 97 en -53.50 (revisión adversarial, 2026-12-04). Solo esa línea: las demás de la
+        # factura (y las de una nota de crédito) se corrigen como siempre. Lo que escribe el sistema (``sudo``, la llave
+        # del premio) pasa.
+        if (CAMPOS_DEL_PREMIO_EN_FACTURA.intersection(vals) and not self.env.su
+                and not tiene_permiso(self.env, APLICANDO_PREMIO)):
+            premios = self.filtered(lambda linea: linea.display_type == 'product'
+                                    and linea.move_id.move_type == 'out_invoice'
+                                    and linea.sudo().sale_line_ids.dcasa_canje_id
+                                    and valores_que_cambian(linea, vals, CAMPOS_DEL_PREMIO_EN_FACTURA))
+            if premios:
+                raise UserError(self.env._(
+                    'La línea de un premio no se cambia: lo que descuenta lo pone el premio. Si no va, anula la '
+                    'factura con una nota de crédito y vuelve a facturar el pedido sin ese premio.'))
+        return super().write(vals)
 
     def _dcasa_es_premio(self):
         self.ensure_one()

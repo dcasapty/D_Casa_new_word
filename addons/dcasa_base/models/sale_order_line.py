@@ -31,9 +31,10 @@ DESCUENTO_MAX_DEFECTO = 10.0
 GRUPO_SIN_TOPE = 'sales_team.group_sale_manager'  # Gerencia lo implica; el admin de Ventas también.
 CAMPOS_PRECIO = {'price_unit', 'discount'}
 # Lo que cambia el precio autorizado de la línea o la deja «exenta»: se vuelve a medir la línea.
+# ``dcasa_canje_id`` (dcasa_socios, el premio cobrado) la deja exenta: quitar la marca la vuelve a medir.
 CAMPOS_DE_LINEA = CAMPOS_PRECIO | {
     'product_id', 'product_uom_id', 'display_type', 'is_downpayment',
-    'combo_item_id', 'linked_line_id', 'linked_virtual_id',
+    'combo_item_id', 'linked_line_id', 'linked_virtual_id', 'dcasa_canje_id',
 }
 # Lo que cambia el total del pedido: se vuelve a medir el pedido entero.
 CAMPOS_TOTAL = CAMPOS_DE_LINEA | {'product_uom_qty', 'order_id'}

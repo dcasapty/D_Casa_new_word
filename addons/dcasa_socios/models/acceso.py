@@ -167,9 +167,11 @@ class ResPartner(models.Model):
         como intento: quien lo inventa no tumba el enlace de otra persona."""
         vacio = self.browse()
         partes = token.split('-', 1) if isinstance(token, str) else []
-        if len(partes) != 2 or not partes[0].isdigit() or len(partes[0]) > 9 or not 20 <= len(partes[1]) <= 128:
+        # Solo cifras 0-9: ``isdigit()`` acepta «²» y ``int()`` revienta (error 500 en /socios/pin/abrir).
+        if len(partes) != 2 or R.entero_ascii(partes[0]) is None or len(partes[0]) > 9 \
+                or not 20 <= len(partes[1]) <= 128:
             return vacio
-        ficha = self.sudo().browse(int(partes[0])).exists()
+        ficha = self.sudo().browse(R.entero_ascii(partes[0])).exists()
         if not ficha or not ficha._dcasa_acceso_coincide('enlace', partes[1], ahora):
             return vacio
         return ficha
@@ -253,6 +255,39 @@ class ResPartner(models.Model):
         ficha._dcasa_dejar_rastro(rastro)
         ficha._dcasa_revisar_misiones('socio')   # «registrarse», si acaba de entrar al programa (nunca falla)
         return ficha
+
+    # ------------------------------------------------------------------------
+    # Cuando la tienda toma el acceso a la cuenta
+    # ------------------------------------------------------------------------
+
+    def _dcasa_tienda_toma_el_acceso(self):
+        """La tienda le da acceso a la cuenta por un camino que NO pasa por su correo verificado (el código o el
+        WhatsApp del mostrador) o le reinicia el PIN: el correo que estuviera verificado deja de estarlo (quien reclamó
+        la ficha antes que su dueña y verificó el suyo no puede retomar la cuenta con «Olvidé mi PIN»; revisión
+        adversarial, 2026-12-04) y a ese correo le llega un aviso. Devuelve el correo que estaba verificado, o ''."""
+        self.ensure_one()
+        ficha = self.commercial_partner_id.sudo()
+        anterior = ficha._dcasa_correo_soltar_verificacion()
+        ficha._dcasa_avisar_cambio_de_acceso(anterior)
+        return anterior
+
+    def _dcasa_avisar_cambio_de_acceso(self, correo):
+        """«Cambió el acceso a tu cuenta» al correo que estaba verificado. Mejor esfuerzo: nunca lanza ni tumba lo que
+        lo llamó (sin correo, con los correos a clientes apagados o si algo falla, no sale y queda en el registro)."""
+        self.ensure_one()
+        ficha = self.commercial_partner_id.sudo()
+        try:
+            if not correo or email_normalize(ficha.email or '') != correo \
+                    or not ficha._dcasa_puede_mandar_acceso(correo):
+                return False
+            with self.env.cr.savepoint():
+                ficha._dcasa_encolar_correo(
+                    self.env._("Cambió el acceso a tu cuenta de D'CASA"), 'dcasa_socios.correo_aviso_acceso', {},
+                    CLASE_ACCESO)
+            return True
+        except Exception:  # noqa: BLE001 — un aviso que no sale no puede frenar el acceso que ya se dio
+            _logger.exception('Acceso: no se pudo avisar el cambio de acceso (sin datos de la persona).')
+            return False
 
     # ------------------------------------------------------------------------
     # El correo con el enlace

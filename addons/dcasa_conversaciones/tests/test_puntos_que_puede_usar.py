@@ -69,6 +69,31 @@ class TestJuanLoQuePuedeUsar(HerramientasCase):
         self.saldo()
         self.assertEqual([m.texto for m in mensajes], list(textos))
 
+    def test_el_pin_escrito_con_espacios_guiones_o_puntos_tambien_se_retira(self):
+        """Revisión 2026-12-04: «mi pin es 482 915» y «482-915» quedaban legibles: se buscaba «482915» pegado."""
+        escritos = ('mi pin es 482 915', '482-915', 'mi pin de socio de dcasa es 48.29.15', 'es el 4829 15, gracias',
+                    '4 8 2 9 1 5', PIN)
+        mensajes = [self.registrar(texto)[1] for texto in escritos]
+        self.assertTrue(self.saldo()['verificado'])
+        self.assertEqual([m.texto for m in mensajes],
+                         [f'mi pin es {MARCA_PIN_RETIRADO}', MARCA_PIN_RETIRADO,
+                          f'mi pin de socio de dcasa es {MARCA_PIN_RETIRADO}', f'es el {MARCA_PIN_RETIRADO}, gracias',
+                          MARCA_PIN_RETIRADO, MARCA_PIN_RETIRADO])
+        self.assertNotRegex(' '.join(self.conv.mensaje_ids.mapped('texto')), r'482[ \-.]?9|48[ .\-]?29')
+
+    def test_con_separadores_tampoco_toca_celulares_montos_ni_otros_numeros(self):
+        textos = ('mi celular es 6123 4567 y el otro 6123-4567', f'pagué ${PIN[:3]} {PIN[3:]} y {PIN[:3]} {PIN[3:]}.50',
+                  f'el pedido S{PIN[:3]} {PIN[3:]} y la {PIN[:3]} {PIN[3:]}-2', f'el número {PIN[:4]} {PIN[4:]}7',
+                  f'factura INV/2026/{PIN[:3]} {PIN[3:]}')
+        mensajes = [self.registrar(texto)[1] for texto in textos]
+        self.saldo()
+        self.assertEqual([m.texto for m in mensajes], list(textos))
+
+    def test_acepta_el_pin_que_el_modelo_pasa_con_separadores(self):
+        _conv, mensaje, _creado = self.registrar('482 915')
+        self.saldo(pin='482-915')
+        self.assertEqual(mensaje.texto, MARCA_PIN_RETIRADO)
+
     def test_nunca_tapa_el_celular_de_la_conversacion(self):
         _conv, mensaje, _creado = self.registrar('mi número es 50761234567 o 61234567')
         self.salida('saldo_puntos', {'celular': '6123-4567', 'pin': '61234567'})

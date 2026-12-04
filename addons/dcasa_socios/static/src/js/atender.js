@@ -3,7 +3,8 @@
  *
  * La vendedora, con el cliente enfrente, escribe su celular y ve en una tarjeta quién es y cómo está su cuenta. Desde
  * ahí lo afilia, le da acceso (un enlace de un solo uso con el que EL CLIENTE elige su PIN: nadie del equipo lo ve ni
- * lo elige; va a su WhatsApp o a su correo verificado, y el código para dictarlo es solo de Gerencia), lo desbloquea,
+ * lo elige; va a su correo verificado, y el WhatsApp y el código para dictarlo son solo de Gerencia: con ellos el
+ * enlace o el código vuelven a quien atiende), lo desbloquea,
  * le reenvía la verificación del correo o abre «Ajustar puntos» (el asistente de siempre, solo de Gerencia). Gerencia
  * además le cambia el celular cuando cambió de número.
  *
@@ -80,6 +81,7 @@ export class DarAcceso extends Component {
     static props = {
         ficha: Object,
         correosActivos: Boolean,
+        puedeWhatsapp: Boolean,
         puedeCodigo: Boolean,
         minutosEnlace: Number,
         minutosCodigo: Number,
@@ -278,6 +280,7 @@ export class AtenderSocio extends Component {
         this.dialog.add(DarAcceso, {
             ficha,
             correosActivos: Boolean(this.resultado.correos_activos),
+            puedeWhatsapp: Boolean(this.permisos.whatsapp),
             puedeCodigo: Boolean(this.permisos.codigo),
             minutosEnlace: this.resultado.minutos_enlace,
             minutosCodigo: this.resultado.minutos_codigo,

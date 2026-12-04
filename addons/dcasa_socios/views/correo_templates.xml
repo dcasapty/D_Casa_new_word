@@ -103,4 +103,19 @@
                 sigue igual.</p>
         </t>
     </template>
+
+    <!-- Aviso al correo que estaba verificado cuando la tienda le da acceso a la cuenta por el mostrador o le reinicia
+         el PIN (models/acceso.py, _dcasa_tienda_toma_el_acceso). -->
+    <template id="correo_aviso_acceso" name="Socios: cambió el acceso a tu cuenta">
+        <t t-call="dcasa_socios.correo_marco">
+            <t t-set="titular">Cambió el acceso a tu cuenta</t>
+            <t t-set="boton_texto">Entrar a Mi cuenta</t>
+            <t t-set="boton_url" t-value="(marca['base'] or '') + '/mi-cuenta'"/>
+            <p style="margin:0 0 12px 0;"><t t-if="nombre">¡Hola, <t t-out="nombre"/>!</t><t t-else="">¡Hola!</t>
+                En la tienda de D'CASA se dio acceso a tu cuenta de Socios para elegir un PIN nuevo (o se reinició tu
+                PIN). Por seguridad, tu correo quedó sin verificar: lo verificas otra vez desde Mi cuenta.</p>
+            <p style="margin:0;font-size:14px;color:#4A5163;">Si fuiste tú, no tienes que hacer nada. Si no fuiste tú,
+                escríbenos por WhatsApp y lo revisamos enseguida.</p>
+        </t>
+    </template>
 </odoo>

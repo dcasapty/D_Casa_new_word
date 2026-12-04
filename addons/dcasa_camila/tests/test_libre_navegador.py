@@ -165,7 +165,9 @@ NUEVA_DE_PUNTOS = """
         throw new Error('No dice que es «tus puntos»');
     }
     const elegido = document.querySelector('.o_camila_chip.o_activa[data-chip]');
-    if (!elegido || elegido.dataset.chip !== 'con_puntos') { throw new Error('No va a los socios con puntos'); }
+    if (!elegido || elegido.dataset.chip !== 'para_premio') {
+        throw new Error('No va a los socios que pueden usar sus puntos');
+    }
     if (document.querySelector('.o_camila_publico_n').textContent.trim() !== '1') {
         throw new Error('Le llegaría a ' + document.querySelector('.o_camila_publico_n').textContent);
     }
@@ -221,5 +223,5 @@ class TestCorreoLibreEnElNavegador(CamilaComun, HttpCase):
         self.browser_size = '390x844'
         self.correr(NUEVA_DE_PUNTOS)
         (campana,) = self.Camila._abiertas()
-        self.assertEqual((campana.tipo, campana.publico, campana.estado), ('puntos', 'con_puntos', 'borrador'))
+        self.assertEqual((campana.tipo, campana.publico, campana.estado), ('puntos', 'para_premio', 'borrador'))
         self.assertFalse(self.resend.llamadas)

@@ -2269,7 +2269,10 @@ export class MotorConversacion {
   private despuesDelTurno(cfg: Config, registro: RegistroDelTurno, pend: FilaMensaje[]): void {
     this.kv.poner("llamadas_t2", this.kv.numero("llamadas_t1") ?? 0);
     this.kv.poner("llamadas_t1", registro.llamadas.length);
-    for (const pin of new Set(registro.pines)) this.mensajes.redactar(pin, MARCA_PIN);
+    for (const pin of new Set(registro.pines)) {
+      this.mensajes.redactar(pin, MARCA_PIN);
+      this.mensajes.redactarPin(pin.replace(/\D/g, ""), MARCA_PIN);
+    }
     // Un PIN escrito en el chat no se queda en la historia que se le muestra al modelo, lo haya usado o no.
     for (const pin of new Set(pend.flatMap((p) => pinesEscritos(p.texto, this.contextoDePin(p.id_mensaje))))) this.mensajes.redactar(pin, MARCA_PIN);
     if (registro.pasoAVendedora) this.kv.poner("pausa_hasta", this.deps.ahora() + cfg.pausa_por_defecto_minutos * 60_000);

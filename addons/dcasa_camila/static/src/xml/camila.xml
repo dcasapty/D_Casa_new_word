@@ -690,15 +690,16 @@
                         t-att-aria-checked="state.tipo === 'puntos' ? 'true' : 'false'"
                         t-on-click="() => this.elegirTipo('puntos')">
                     <strong>Tus puntos</strong>
-                    <span>Le recuerda a cada socio cuántos puntos tiene.</span>
+                    <span>Le recuerda a cada socio cuántos puntos puede usar.</span>
                 </button>
             </div>
             <p t-if="state.tipo === 'libre'" class="o_camila_nueva_ayuda o_camila_nueva_ayuda_libre">Queda un borrador en
                 blanco (nunca envía): escribes el asunto y el texto, subes una imagen si quieres y eliges a quién va.
                 Antes de enviar lo ves en «Previsualizar» y te mandas una prueba.</p>
             <p t-if="state.tipo === 'puntos'" class="o_camila_nueva_ayuda o_camila_nueva_ayuda_puntos">Queda un borrador
-                (nunca envía) con un texto corto que puedes cambiar. A cada socio le llega con sus puntos, sacados del
-                libro de Socios al momento de enviar. Va a los socios con puntos que dijeron que sí a las novedades.</p>
+                (nunca envía) con un texto corto que puedes cambiar. A cada socio le llega con los puntos que puede
+                usar, sacados del libro de Socios al momento de enviar. Va a los socios que ya pueden usar sus puntos en un
+                premio, que dijeron que sí a las novedades y verificaron su correo.</p>
             <t t-if="state.tipo === 'productos'">
             <p class="o_camila_nueva_ayuda">Camila arma un borrador nuevo (nunca envía): escoge los productos que hay en tienda,
                 con foto y publicados, y escribe el texto. Después lo revisas y eliges a quién va.</p>

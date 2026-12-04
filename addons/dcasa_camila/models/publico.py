@@ -45,6 +45,8 @@ MOTIVOS_FUERA = [
     # None» ni «tienes 0 puntos»).
     ('sin_puntos', 'No tienen puntos (este correo le dice a cada quien cuántos tiene)'),
     ('sin_usables', 'Todavía no pueden usar sus puntos (este correo dice cuántos puede usar)'),
+    # Un correo con datos de puntos solo sale a quien verificó su correo (uno mal tecleado no recibe saldos).
+    ('sin_verificar', 'Su correo todavía no está verificado (este correo lleva sus puntos)'),
     ('sin_nombre', 'Sin un nombre que se pueda poner en el saludo'),
 ]
 

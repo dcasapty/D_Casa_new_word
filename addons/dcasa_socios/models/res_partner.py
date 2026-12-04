@@ -8,6 +8,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 
 from . import reglas as R
+from .misiones import CAMPOS_DEL_ENLACE
 
 # El PIN se deriva con PBKDF2-SHA256 y una sal por socio. Antes de derivar se le
 # concatena la PIMIENTA (variable de entorno DCASA_PIN_PEPPER), que vive fuera
@@ -203,8 +204,10 @@ class ResPartner(models.Model):
             return
         gerencia = self.env.user.has_group(GRUPO_GERENTE)
         for partner in self.sudo():
-            if any(partner[campo] for campo in SOLO_EL_SISTEMA) or partner.dcasa_socio_estado != 'activo' \
-                    or (partner.dcasa_celular and not gerencia):
+            # También el «correo verificado» y los sellos de su enlace: solo los escribe el enlace del correo. Sin esto,
+            # un contacto nuevo nacía «verificado» y cobraba la misión «completar tus datos» sin ningún buzón.
+            if any(partner[campo] for campo in SOLO_EL_SISTEMA | CAMPOS_DEL_ENLACE) \
+                    or partner.dcasa_socio_estado != 'activo' or (partner.dcasa_celular and not gerencia):
                 raise AccessError(self.env._(
                     'Los datos del programa de socios (código, PIN, términos, estado, celular del programa) no se '
                     'escriben al crear un contacto. Crea el contacto con su celular y usa «Atender a un socio».'))
@@ -532,6 +535,8 @@ class ResPartner(models.Model):
             temporal = ''.join(secrets.choice('0123456789') for _ in range(R.LARGO_PIN))
             if not R.problema_del_pin(temporal, ficha.dcasa_celular or ''):
                 break
+        # Un PIN que dicta la tienda: el correo que estuviera verificado deja de estarlo (ver acceso.py).
+        ficha._dcasa_tienda_toma_el_acceso()
         ficha._dcasa_guardar_pin(temporal, temporal=True)
         # Rastro de quién lo hizo (nunca el PIN).
         ficha._dcasa_dejar_rastro(self.env._('PIN reiniciado por %s: el socio elige uno nuevo al entrar.',
