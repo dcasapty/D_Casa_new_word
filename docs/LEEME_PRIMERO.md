@@ -110,12 +110,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (rama, SIN desplegar)
+### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (en STAGING `b3ef61d`, sin producción)
 - **Pedido de la dueña:** correos con la marca «de forma súper libre» (una imagen y texto, recordar los puntos, ofertas); auditar a
   Sofía, el WhatsApp del QR («que no se muera») y el sistema de puntos; que al equipo le sea fácil dar acceso, editar puntos e inscribir
   socios, recuperar el PIN (con Resend); que poner premios y descuentos canjeables sea fácil; «trabaja con multi agentes todos en paralelo».
-- **Staging tiene lo aprobado el 2026-12-02** (`a696a93`, Odoo + Juan; corrida 47091425203, repetida por una prueba de Camila que
-  dependía del segundo exacto, arreglada en `35cd114`). Todo lo de esta entrada está en la rama y **no** en staging.
+- **Staging tenía lo aprobado el 2026-12-02** (`a696a93`; corrida 47091425203, repetida por una prueba de Camila que dependía
+  del segundo exacto, arreglada en `35cd114`). Desde el 2026-12-04 staging tiene TODO lo de esta entrada (`b3ef61d`).
 - **Camila (`d481df3`):** «Correo libre» (una imagen y tu texto, con la marca) y «Tus puntos»; Brian los prepara con
   `preparar_correo_libre`. 278 pruebas. Sin probar contra Resend real.
 - **Puente QR (`582aac5`):** 20 arreglos de la auditoría hechos desde el documento (no hubo permiso al repo de Baby Caleb): cola que no
@@ -151,7 +151,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Capturas mandadas a la dueña el 2026-12-04** (antes/después de «Atender a un socio», «¿Olvidaste tu PIN?», tablero y
   asistente de premios, catálogo y ticket): **esperan su «sí»**. CI/CD a staging: la corrida 47285287826 (`3d235d7`) dio 2
   fallas de 7,932 (modo oscuro de las pantallas nuevas y un `MemoryError` por el tope de memoria de la corrida); arregladas en
-  `b3ef61d` y relanzada (corrida 47294044432).
+  `b3ef61d`. **Corrida 47294044432: 7,933 pruebas, 0 fallas; staging desplegado con `b3ef61d8a6dc`** (Odoo y Juan, humo ok).
 - **Trampa de la sesión:** el límite de uso de 5 horas corta a los agentes a medias. Se retoman con `SendMessage` al mismo id, se
   guarda el avance con commits «En curso … [skip ci]» y se deja un disparador (`send_later`) para después de la renovación.
 
