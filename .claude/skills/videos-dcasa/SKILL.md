@@ -22,13 +22,14 @@ Hay tres documentos que se leen según la etapa:
 2. **Primer cuadro = la cama.** Si el video dice «cama desde $X» o «esta cama», la cama es el fondo desde el segundo 0 (foto grande, no recuadro) y el precio entra arriba cuando la voz lo dice. Un fondo crema con el precio no vale: ahí no hay producto que vender.
 3. **Nada de formas alrededor del producto** (círculos, arcos, triángulos, hexágonos, marcos). No le gustan y lo dijo varias veces. Solo si ella lo pide puntualmente; como mucho una forma en un solo cuadro. Para dar profundidad se usan fotos grandes con su fondo desenfocado, líneas finas, parallax de chispas/bokeh, cámara que se mueve y transiciones.
 4. **El producto nunca se ve chico.** Se usa la foto entera a lo ancho (`contener` sobre su propio fondo borroso) o a pantalla completa. Si la foto es un recuadro pequeño en medio de un fondo, está mal.
-5. **Todo dentro de la zona segura** (x 5,5 %–91 %, y 13,5 %–78 % del lienzo 1080×1920) y sin textos encimados. Se ve en la vista previa (`scripts/preview.py`) antes de subir nada.
-6. **Azul y amarillo solo en el logo**, y el logo es el PNG transparente del kit (nunca dentro de una caja blanca; más pequeño en el cierre). El resto: crema/beige, tinta casi negra, nogal, dorado suave.
-7. **Letras mezcladas con función fija:** Anton (títulos, mayúsculas), Dancing Script (acentos a mano), Playfair Display Italic (descripciones), Oswald (etiquetas con espacio), Inter (cuerpo). Un solo tipo de letra en todo el video se ve plano y fue una queja directa.
-8. **Sin susurro.** La voz es Emma con `[cálido y claro]`, `[cálido]` o `[firme]`. Los `[susurrando…]` se pierden bajo la música y la dueña lo pidió expresamente.
-9. **No inventar contenido.** Ni precios, ni «últimas unidades», ni «envío gratis», ni cuotas, ni que un color tiene un detalle que no se comprobó. «Costaba $Y» solo con un precio anterior comprobado (ventas anteriores a la rebaja en el sistema, o el precio que la dueña/los jefes dicen). Todo número sale del ERP (`buscar_productos`, `ver_producto`). Si falta el dato, se pregunta.
-10. **Se deja en el calendario, sin programar ni publicar.** La dueña programa ella. Nunca `programar_publicacion` ni publicar sin que lo pida.
-11. **Voz = dinero.** `generar_locucion` cuesta unos $0.06–0.12; la primera llamada solo da la cifra. Se confirma con la dueña (o con su aprobación general de la serie, si la dio y sigue vigente) y se cuenta el gasto al final.
+5. **Ninguna escena dura menos de 1 s** (se comprueba con `tiempos_locucion` antes de renderizar; si pasa, se unen dos escenas: mientras el texto total sea el mismo, la voz se reutiliza).
+6. **Todo dentro de la zona segura** (x 5,5 %–91 %, y 13,5 %–78 % del lienzo 1080×1920) y sin textos encimados. Se ve en la vista previa (`scripts/preview.py`) antes de subir nada.
+7. **Azul y amarillo solo en el logo**, y el logo es el PNG transparente del kit (nunca dentro de una caja blanca; más pequeño en el cierre). El resto: crema/beige, tinta casi negra, nogal, dorado suave.
+8. **Letras mezcladas con función fija:** Anton (títulos, mayúsculas), Dancing Script (acentos a mano), Playfair Display Italic (descripciones), Oswald (etiquetas con espacio), Inter (cuerpo). Un solo tipo de letra en todo el video se ve plano y fue una queja directa.
+9. **Sin susurro.** La voz es Emma con `[cálido y claro]`, `[cálido]` o `[firme]`. Los `[susurrando…]` se pierden bajo la música y la dueña lo pidió expresamente.
+10. **No inventar contenido.** Ni precios, ni «últimas unidades», ni «envío gratis», ni cuotas, ni que un color tiene un detalle que no se comprobó. «Costaba $Y» solo con un precio anterior comprobado (ventas anteriores a la rebaja en el sistema, o el precio que la dueña/los jefes dicen). Todo número sale del ERP (`buscar_productos`, `ver_producto`). Si falta el dato, se pregunta.
+11. **Se deja en el calendario, sin programar ni publicar.** La dueña programa ella. Nunca `programar_publicacion` ni publicar sin que lo pida.
+12. **Voz = dinero.** `generar_locucion` cuesta unos $0.06–0.12; la primera llamada solo da la cifra. Se confirma con la dueña (o con su aprobación general de la serie, si la dio y sigue vigente) y se cuenta el gasto al final.
 
 ## Flujo corto
 
@@ -57,9 +58,10 @@ scripts/
   medir_voz.py      ¿la voz del mp4 está entera? (compara contra la locución)
   palabras.py       tiempos reales de cada palabra (Vosk local, opcional)
   subir.sh          sube las piezas con los enlaces de subir_a_galeria
+  ids_de_enlaces.py saca los ids de la galería de esos mismos enlaces
   galeria_ids.json  ids de la galería de D'CASA de las piezas comunes (logo, cierre, guirnalda, fondos, chispas…)
   kit/ fonts/       el kit de la dueña (logo transparente, fondo crema, Anton, Oswald, Inter) y Playfair + Dancing Script
-  ejemplos/         los diseños de la 6220 (V3, V4) y la King 2002 (V5, V6) como punto de partida
+  ejemplos/         los diseños de la 6220 (V3, V4), la King 2002 (V5, V6) y la línea 1002 «costaba / te queda» (V7) como punto de partida
 ```
 
 Las piezas se generan en `$DCASA_VIDEO_TRABAJO` (por defecto `./trabajo_video`; dentro van `src/` con las fotos y `assets/` con lo generado). Nada se escribe dentro de la skill.

@@ -110,6 +110,13 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-04 (tarde y noche): reels de camas con la skill `videos-dcasa` y el Excel de embarque contra el sistema (el ERP no se tocó)
+- **Videos (Calendario de Marketing):** siete reels de camas con voz de Emma, todos como publicación sin programar: Full 6220 (V3, V4; la dueña ya los publicó y dijo «fabulosos, perfectos»), King 6877 (V1, V2), King 2002 (V5, V6) y la línea 1002 «costaba / te queda» (V7, 20:30). Voces ≈ $0.89 en total (estimado).
+- **La narración «se cortaba»:** la `pausa` de cada escena metía el silencio dentro de la primera palabra de la escena siguiente. Arreglo: `pausa: 0` salvo la última escena; se comprueba bajando locución y mp4 y corriendo `medir_voz.py`. Detalle en CONTEXTO_AGENTICO.
+- **Skill nueva `.claude/skills/videos-dcasa`** (reglas de la dueña, flujo con las herramientas del calendario, scripts de piezas/vista previa/guion/medición y el kit de marca). Se carga sola al abrir una sesión nueva en el repo; léela antes de hacer cualquier video.
+- **Excel LTSC09 (6 modelos, 22 variantes, 628 unidades) contra el sistema:** 6220 Queen gris claro (Excel 9) y Queen rosada (1) están en 0; no cuadran las cantidades de 6220 Full gris oscuro (199 / 194), beige (108 / 106) y gris claro (28 / 35), de 1002 Full rosada (25 / 24) y Queen rosada (13 / 14; el total de la 1002 sí cuadra en 88) y de 6877 King beige (4 / 13). Los precios del sistema son menores que los del Excel en toda la 1002 y la 2201 Twin: la dueña dice que están bien (los bajaron los jefes). Cada cama tiene 1 sola foto en el sistema (la 6877 King beige y la 2806 King negra tienen 9). **No se cambió nada en el ERP.**
+- **Precios «antes»:** el sistema no guarda el historial. Se comprobaron por ventas anteriores (King 6877: $129.99 el 12 y 15 de nov.; Full rosada 1002: $119.99 el 3 de dic.) o por el Excel de los jefes. De la Full 6220 no hay «antes» (no se vendió antes): se le preguntó a la dueña.
+
 ### 2026-12-04: EN PRODUCCIÓN `682ccb2175fd` (PR #145, squash `080aecc1`, CI/CD 47360565015, Desplegar 47376947359, Juan 47380218926)
 - **Subió a producción a las ~16:50 UTC** todo lo de 2026-12-02 a 12-04 (entrada siguiente), con la dueña diciendo «pásalo a producción lo
   antes posible» (2026-12-04). Imagen `sha256:7c0fa2f0c0d037f80e3724f229d80671c6a0b773b64167d2ecbefc4d0fa7f32f`, respaldo previo

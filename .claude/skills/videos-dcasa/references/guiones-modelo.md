@@ -62,14 +62,21 @@ Solo con precio anterior comprobado. Es la que a la dueña más le gustó: «me 
 
 Variante (V2 «Así amaneces»): f1 `[cálido y claro]` ¿Te imaginas amanecer así? En una cama King de terciopelo. → f2a-c «Terciopelo suave, / cabecero de canales verticales / y base de listones de madera.» → f3 «Antes costaba ciento veintinueve noventa y nueve. Hoy, noventa y nueve noventa y nueve.» → f4 «Treinta dólares menos, más ITBMS, para tu cuarto.» → f5 «La tienes en beige y también en gris claro, al mismo precio.» → f6 cierre.
 
-## Estructura D — «una línea con varios modelos» (para la 1002)
+## Estructura D — «una línea con varios modelos» (V7, la línea 1002)
 
-Un video que muestra varios tamaños/colores y la rebaja de cada uno:
-1. Gancho con la cama más vendida y «antes → ahora» del tamaño principal.
-2. Una escena por **grupo de precio** (no por cada color): «Queen: costaba X, te queda Y», «Full: …», «King: …», con la foto del modelo y el precio viejo tachado + el nuevo.
-3. «Los colores» (una escena rápida con los colores disponibles según el ERP).
-4. Puente de Navidad y cierre fijo.
-Cuenta de rebaja por grupo: antes − ahora (sin ITBMS); todas las cifras comprobadas.
+Un video para varias camas de una línea que bajaron de precio. Se agrupa por **precio**, no por color. Se publicó así (costó $0.11 de voz; 28,6 s):
+
+| # | Dice Emma | Fondo | En pantalla |
+|---|---|---|---|
+| s1 | `[cálido y claro]` Esta cama Queen costaba ciento veintinueve noventa y nueve. | Queen beige contenida | «CAMA QUEEN · LÍNEA 1002 · BEIGE» · «costaba» · **$129.99** grande con la línea de tachado que se dibuja en «nueve» |
+| s2 | `[firme, subiendo]` Hoy te queda en ciento nueve noventa y nueve, más ITBMS. Veinte dólares menos. | la misma cama espejada | «te queda en» · **$109.99** (golpe) · «+ ITBMS» · «¡$20 menos!» |
+| s3 | La Full rosada, de ciento diecinueve noventa y nueve a noventa y nueve noventa y nueve. | Full rosada | «FULL ROSADA» · «costaba ~~$119.99~~» · «te queda en» · **$99.99** · «+ ITBMS» |
+| s4 | Y la King negra, de ciento treinta y nueve noventa y nueve a ciento veintinueve noventa y nueve. | King negra (texto crema) | igual que s3 con $139.99 → $129.99 |
+| s5 | La Queen también en blanco, negro | Queen blanca | «la Queen también en» · «BLANCO» · «NEGRO» (cada uno entra con su palabra) |
+| s6 | y rosado, al mismo precio. | Queen rosada | «ROSADO» · «MISMO PRECIO · $109.99 + ITBMS» |
+| s7 | cierre fijo | cierre | logo, horario, WhatsApp, sitio |
+
+Lecciones de ese video: (1) los colores de una misma cama no llevan una escena cada uno: «negro» solo duraba 0,28 s y se unió a «blanco»; (2) el precio anterior de cada grupo salió de una fuente distinta y se dijo cuál (Queen: precio del sistema de hoy mismo y Excel de los jefes; Full rosada: venta del 3 de diciembre a $119.99; King negra: Excel de los jefes); (3) con precios viejo/nuevo en una misma escena, cada pieza entra con su palabra y se apilan con `pila()`.
 
 ## Tono
 

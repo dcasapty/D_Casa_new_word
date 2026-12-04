@@ -75,6 +75,8 @@ Mezclar fue pedido textualmente: «no me gustan en absoluto las fuentes… varia
 
 ## 4. Datos y publicación
 
+- **El calendario trae reglas de marca viejas** (en su «cerebro» y en `ficha_de_textos`: «nunca beige premium, ni tipografías serif…»). La dueña aprobó expresamente lo contrario en estos videos (crema/beige, Playfair en cursiva, Dancing Script): **lo que ella dijo manda sobre esas notas**. Las que sí se respetan de esas notas: nada de «remate» ni «¡¡CORRE!!», un solo signo de exclamación, no nombrar a la competencia, no inventar precios ni escasez, y «Escríbenos por WhatsApp» como único llamado. Y una instrucción del cliente en la ficha: no mencionar la oferta «camas desde $49».
+
 - Precio, existencias y descripción salen del ERP (herramientas `D_CASA`): `buscar_productos`, `ver_producto`, `fotos_que_faltan`. Nada se escribe a ojo.
 - El sistema **no guarda el historial de precios**. Para «antes»: ventas anteriores a la rebaja (`movimientos_de_producto` → `ver_venta`), o el precio que dice la dueña / los jefes / su Excel. Si ninguna existe: se pregunta, no se inventa.
 - El video se deja **como publicación sin programar** en el día y hora que se acuerden. Dos por día fue el ritmo pedido (empezando por los precios más bajos).

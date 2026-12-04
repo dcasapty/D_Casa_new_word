@@ -21,6 +21,8 @@ Los scripts se corren desde `scripts/` con `DCASA_VIDEO_TRABAJO=<carpeta de trab
 
 ## 2. Fotos
 - Mejores fotos del producto: del sitio, de la galería del calendario o de las que suba la dueña. Se guardan en `$DCASA_VIDEO_TRABAJO/src/`.
+- Del sitio público (así se bajaron las de la 6877 y la 1002): `curl -s "https://dcasapty.com/shop?search=<línea>" | grep -o 'href="/shop/[^"]*"' | sort -u` da las páginas; en cada página `grep -o '/web/image/product\.[a-z]*/[0-9]*/image_1920'` da las fotos (`product.product` = la principal, `product.image` = las extra); se bajan con `curl -o foto.jpg https://dcasapty.com<ruta>`. Mira el tamaño antes: las de la 1002 vienen a 1600×1600, buenas para pantalla.
+- Una foto cuadrada se usa **contenida** (ancho completo sobre su propio fondo desenfocado); un duplicado del mismo cuadro se evita **espejando** la foto (`flip`) en vez de cambiar de cama.
 - Elegir: una de **estudio** (cama completa, pared limpia) para el gancho y las escenas de color; una de **cuarto** (ambiente) para «tu cuarto nuevo»; un **detalle** (cabecero/tela) si existe.
 - Con una sola foto: `bg_contenida` + `bg_recorte` con zoom 0.72 + `bg_recorte` completo (ver `ejemplos/piezas_6220.py`).
 
@@ -42,7 +44,7 @@ Por cada pieza nueva (las comunes ya están en `scripts/galeria_ids.json`: `logo
 1. `subir_a_galeria` (cliente, `titulo` «capa · <nombre>», `proyecto` «Capas video <línea>») → devuelve un enlace de un solo uso (15 min) y un `subida_id`.
 2. `curl -sS -T archivo.png "<enlace>"` (PUT con el archivo tal cual). Varias a la vez: `scripts/subir.sh` con un archivo `nombre enlace` por línea. Cuida copiar el enlace completo (un error de transcripción deja la pieza sin subir).
 3. El `subida_id` es el id de la galería (`archivo` en el guion). `confirmar_subida` es opcional.
-4. Anota `nombre → id` en un `ids_<video>.json`.
+4. Anota `nombre → id` en un `ids_<video>.json`: `python scripts/ids_de_enlaces.py enlaces1.txt enlaces2.txt > ids_<video>.json` saca los ids de los mismos archivos de enlaces que usa `subir.sh` (el id va dentro del enlace). Un video de 8 escenas son ~30 piezas: pide los enlaces de a 15 en un solo mensaje y súbelos en seguida (valen 15 minutos). Si cambias una pieza después, súbela de nuevo con otro enlace y vuelve a sacar los ids.
 
 ## 6. Crear el video
 1. `python build_json.py <layout> <VAR> <ids.json> guion.json` → avisa qué ids faltan.
@@ -56,6 +58,7 @@ Por cada pieza nueva (las comunes ya están en `scripts/galeria_ids.json`: `logo
 2. `generar_locucion` **sin** `confirmado` → devuelve la cifra (417 caracteres ≈ $0.09). Se la dices a la dueña; con su sí (o su aprobación general vigente) se llama otra vez con `confirmado: true`. Tarda 1–2 min; `listar_videos` dice «Con locución».
 3. `sonido_video` con `musica_id` (de `musicas`). Opcional `volumen`. Efectos: los automáticos.
 4. `escuchar_video` (mide sin oídos): vigilar efectos que tapen la voz y los huecos. No hace falta tocar nada si no avisa de algo grave.
+4b. **`tiempos_locucion` antes de renderizar** (gratis): cada escena debe durar **más de 1 s**; una de 0,3 s (en el video de la 1002 «negro» salió de 0,28 s) pasa como un parpadeo. Se arregla **agrupando** las escenas con `editar_escena` (cambiar `habla` de dos escenas contiguas y quitar la sobrante): mientras el texto total que se dice sea el mismo, `aprobar_video` confirma que la voz sirve y no se paga otra. Si hay que cambiar palabras, hay voz nueva.
 5. `renderizar_video` con `version` y `publicacion_id` (así el mp4 queda en esa publicación). **Máximo 2 renders a la vez**: lanzar 4 juntos hizo fallar 2 («Falló el render»); se vuelven a lanzar y salen. `listar_videos` muestra «Renderizando» → «Listo».
 6. `ver_video` da las direcciones del mp4 y de la locución (caducan en 12 h): bájalas con `curl` y corre `scripts/medir_voz.py locucion.mp3 video.mp4` (ver `medir-calidad.md`).
 
@@ -78,6 +81,9 @@ Mensaje corto a la dueña: qué videos quedaron, día y hora de cada uno, gasto 
 | Tiempos de palabra | van ~0,1 s tarde y se descuadran con cifras | anclar el texto a la palabra de ARRIBA (la que lo dispara) y comprobar con `palabras.py` si importa |
 | Escena de 1 palabra sin pausa | dura menos de 1 s; el título no alcanza a leerse | título en palabra 0 o 1 con `golpe`; o unir con la escena vecina |
 | Id mal copiado | el cuadro sale vacío sin error | `ver_escenas` después de crear |
+| Escena de menos de 1 s | parpadea, el título no alcanza a leerse | unirla con la vecina (mismo texto total, la voz se reutiliza) |
+| Duración «estimada» | antes de la voz el motor cuenta 2,5 palabras por segundo y se pasa (34,9 s estimados, 28,6 reales) | decidir el ritmo con `tiempos_locucion`, no con el estimado |
+| Aviso «precio no está en el catálogo» al guardar el texto | el catálogo del calendario es genérico, no el ERP | ignorarlo si el precio viene del ERP o de la dueña |
 | Foto clara + texto claro | no se lee | oscurecer 0.3–0.45 o sombreado horneado arriba |
 | Render simultáneo (4) | dos fallan | de a dos |
 | Editar `capas` o `pausa` | vuelve a borrador | `aprobar_video` otra vez; la voz se reutiliza si el texto no cambió |
