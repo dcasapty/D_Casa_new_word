@@ -2663,7 +2663,7 @@
    "categoria": "clientes",
    "grupo": "Socios",
    "titulo": "Ver qué socios tienen más puntos",
-   "logras": "La lista de socios de mayor a menor puntos: cuánto ganó cada uno, cuánto usó en premios, cuántas compras tiene, cuándo compró por última vez y con qué vendedora. Puedes filtrar (con puntos, sin reclamar su cuenta, sin compras, no compran hace 3 meses) y agrupar por vendedora o por mes de alta.",
+   "logras": "La lista de socios de mayor a menor puntos: cuánto ganó cada uno, cuánto usó en premios, cuántas compras tiene, cuándo compró por última vez y con qué vendedora. Puedes filtrar (con puntos, deben puntos, sin reclamar su cuenta, sin compras, no compran hace 3 meses) y agrupar por vendedora o por mes de alta.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_socios_ranking"
    },
@@ -2675,7 +2675,9 @@
     "top de socios",
     "quien tiene mas puntos",
     "clientes que no compran",
-    "puntos sin reclamar"
+    "puntos sin reclamar",
+    "deben puntos",
+    "saldo negativo"
    ]
   },
   {
@@ -3748,6 +3750,28 @@
     "puntos",
     "factura corregida",
     "compra anulada"
+   ]
+  },
+  {
+   "id": "puntos-cambiaron-solos",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Por qué cambiaron los puntos de un cliente (pago quitado, devolución, pedido cancelado)",
+   "logras": "En el libro de puntos ves cada movimiento con su motivo. Si se quita o se cancela el pago de una factura, sus puntos se anulan y vuelven cuando se paga otra vez (una sola vez). Si cancelas un pedido que usó un premio y su factura sigue publicada, los puntos del premio vuelven al hacer la nota de crédito por el total. Si una devolución deja al cliente sin puntos suficientes, el premio que tenía pedido se cancela y lo puede pedir de nuevo.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_movimientos"
+   },
+   "nota": "La línea del premio en una cotización no se cambia: se quita y se cobra otra vez con «Cobrar premio». Quien quedó debiendo puntos sale en «Socios por puntos» con el filtro «Deben puntos» y no puede pedir premios hasta ponerse al día. Gerencia recibe un aviso cuando pasa algo de esto.",
+   "palabras": [
+    "puntos cambiaron",
+    "perdio puntos",
+    "se quito el pago",
+    "devolucion",
+    "nota de credito",
+    "pedido cancelado",
+    "premio cancelado",
+    "debe puntos",
+    "linea del premio"
    ]
   },
   {

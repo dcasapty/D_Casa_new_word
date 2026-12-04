@@ -799,6 +799,16 @@ class TestFicha(PanelCase):
         self.assertEqual(ficha['socio'], {'es_socio': True, 'puntos': 1500})
         self.assertNotIn('pin', str(ficha).lower())
 
+    def test_si_no_puede_usar_todo_su_saldo_la_ficha_lo_dice(self):
+        """Puntos de misiones antes de su primera compra: están en el saldo, pero no los puede usar todavía."""
+        partner = self.conv.partner_id
+        partner._dcasa_asegurar_ficha()
+        partner._dcasa_guardar_pin(PIN)
+        Mov = self.env['dcasa.movimiento']
+        Mov._asentar(partner, 'mision', 250, 'socio', mision='registro', motivo='Misión de prueba')
+        Mov._asentar(partner, 'ajuste', 300, 'sistema', motivo='Saldo de prueba')
+        self.assertEqual(self.ficha()['socio'], {'es_socio': True, 'puntos': 550, 'puede_usar': 300})
+
     def test_no_es_socio_si_no_reclamo_su_ficha_aunque_tenga_puntos(self):
         self.env['dcasa.movimiento']._asentar(self.conv.partner_id, 'ajuste', 300, 'sistema', motivo='Prueba')
         self.assertEqual(self.ficha()['socio'], {'es_socio': False, 'puntos': None})
