@@ -48,6 +48,7 @@ La vista previa pinta el estado FINAL de cada escena. No muestra la animación n
 - [ ] `pantalla` vacía y `pausa` 0 salvo la última escena; subtítulos apagados.
 - [ ] `medir_voz.py` → VOZ ENTERA.
 - [ ] Hoja de vista previa revisada; contraste sin REVISAR; nada fuera de zona; sin formas.
+- [ ] Dirección web, siglas y marcas escritas como suenan en el `habla` («de casa pitiguay punto com», «Yapi»).
 - [ ] Cifras con palabras en la voz y «más ITBMS»; ninguna cifra que no salga del ERP o de lo que dijo la dueña.
 - [ ] «Costaba» solo con precio anterior comprobado (venta anterior o dato de la dueña).
 - [ ] Música de la biblioteca; no repetida entre el par de videos del día.

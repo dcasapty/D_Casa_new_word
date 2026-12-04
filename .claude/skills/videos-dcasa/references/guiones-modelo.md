@@ -13,6 +13,22 @@ Cada guion es lo que dice Emma, escena por escena. Se pueden copiar y cambiar el
 | $30 menos | treinta dólares menos |
 | + ITBMS | más ITBMS (se deletrea: I-T-B-M-S) |
 
+## Cómo se dicen las marcas y la dirección web
+
+La voz de Emma lee lo que está escrito, no lo que se quiere decir. Se escribe **como suena** en el `habla`; en pantalla va la forma correcta. Lo que la dueña ya corrigió:
+
+| En pantalla | En el `habla` | Por qué |
+|---|---|---|
+| DCASAPTY.COM | **de casa pitiguay punto com** | «pe te i» sonó «dcasapetei» (2026-12-04, hubo que pagar otra voz). PTY en Panamá es «pitiguay». |
+| Yappy | **Yapi** | ella lo dictó así y así suena natural en español |
+| D'CASA | **de casa** | el apóstrofo se lee raro |
+| ITBMS | **ITBMS** en mayúsculas (la voz lo deletrea) | ya funcionaba |
+| PIN | **PIN** | se entiende bien |
+| WhatsApp | **WhatsApp** | se entiende bien |
+| $79.99 | **setenta y nueve noventa y nueve** | ver abajo |
+
+Si una palabra nueva suena rara (sigla, nombre en inglés, dirección), no se adivina: se escribe fonético, se avisa a la dueña de que esa palabra se cambió y, si ella la oye mal, se corrige el `habla`, se aprueba y se genera otra voz (cuesta lo mismo que la primera). Luego se agrega la fila aquí.
+
 Se escribe la cifra con palabras en el guion: la voz la lee limpia y los tiempos por palabra salen bien. «Más ITBMS» va siempre pegado al precio (no «+7 %»). Para «menos de cien dólares» comprobar con el ITBMS: 79,99 × 1,07 = 85,59, entonces sí.
 
 ## Estructura A — «precio primero» (V3 6220, V5 King 2002)

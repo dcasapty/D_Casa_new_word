@@ -30,6 +30,7 @@ Hay tres documentos que se leen según la etapa:
 10. **No inventar contenido.** Ni precios, ni «últimas unidades», ni «envío gratis», ni cuotas, ni que un color tiene un detalle que no se comprobó. «Costaba $Y» solo con un precio anterior comprobado (ventas anteriores a la rebaja en el sistema, o el precio que la dueña/los jefes dicen). Todo número sale del ERP (`buscar_productos`, `ver_producto`). Si falta el dato, se pregunta.
 11. **Se deja en el calendario, sin programar ni publicar.** La dueña programa ella. Nunca `programar_publicacion` ni publicar sin que lo pida.
 12. **Voz = dinero.** `generar_locucion` cuesta unos $0.06–0.12; la primera llamada solo da la cifra. Se confirma con la dueña (o con su aprobación general de la serie, si la dio y sigue vigente) y se cuenta el gasto al final.
+13. **El habla se escribe como suena.** La voz no deletrea bien las direcciones, las siglas ni las marcas: «de casa pe te i punto com» salió «dcasapetei» y hubo que pagar otra voz. Se escribe **«de casa pitiguay punto com»** (PTY como se dice en Panamá: pi-ti-guay), **«Yapi»** para Yappy y **«de casa»** para D'CASA; en pantalla va la forma correcta (DCASAPTY.COM, Yappy). La tabla completa está en `references/guiones-modelo.md` («Cómo se dicen las marcas y la dirección web»). Cambiar una palabra del habla = voz nueva (se vuelve a pagar), así que lo raro se escribe fonético desde el primer guion y se agrega a esa tabla cuando la dueña corrija otra.
 
 ## Flujo corto
 

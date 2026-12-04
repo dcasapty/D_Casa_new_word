@@ -30,6 +30,7 @@ Los scripts se corren desde `scripts/` con `DCASA_VIDEO_TRABAJO=<carpeta de trab
 Siete escenas como máximo, 20–30 s. Estructuras y frases aprobadas en `guiones-modelo.md`. Reglas de escritura:
 - Emoción solo al inicio de la escena que la necesita: `[cálido y claro]`, `[cálido]`, `[firme]`. Nunca susurro.
 - Cifras con palabras; ITBMS en mayúsculas.
+- Direcciones web, siglas y marcas **como suenan**: «de casa pitiguay punto com», «Yapi», «de casa» (tabla en `guiones-modelo.md`). La voz las lee tal cual están escritas y cambiar una palabra después cuesta otra voz.
 - Cada escena una idea corta; las de una o dos palabras duran menos de 1 s sin pausa, así que sus títulos entran con `golpe` en la palabra 0 o 1.
 - El texto de cada escena = lo que dice Emma; `pantalla` siempre `""`.
 
@@ -88,3 +89,4 @@ Mensaje corto a la dueña: qué videos quedaron, día y hora de cada uno, gasto 
 | Render simultáneo (4) | dos fallan | de a dos |
 | Editar `capas` o `pausa` | vuelve a borrador | `aprobar_video` otra vez; la voz se reutiliza si el texto no cambió |
 | Enlace de subida | vale 15 min y una vez | subir en seguida, cada pieza con su enlace |
+| Dirección web, sigla o marca en el `habla` | la voz las lee mal («pe te i» → «dcasapetei») y cambiar la palabra obliga a pagar otra voz | escribirlas como suenan desde el primer guion: «de casa pitiguay punto com», «Yapi» |
