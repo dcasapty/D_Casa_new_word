@@ -1,0 +1,37 @@
+// MODO OSCURO — «Atender a un socio» y su ventana «Dar acceso» (dcasa_socios, static/src/scss/atender.scss).
+// De día el azul de la marca es tinta y relleno a la vez, y las tarjetas son blancas puestas a mano; de noche el relleno
+// es --dc-relleno, las superficies --dc-blanco y la letra sobre amarillo --dc-en-amarillo.
+
+.o_dcasa_atender,
+.o_dcasa_dar_acceso {
+    --da-mal: var(--dc-mal);
+
+    .o_da_principal { background: var(--dc-relleno); border-color: var(--dc-relleno); color: var(--dc-en-relleno); }
+    .o_da_principal:hover:not([disabled]) {
+        background: var(--dc-relleno-2);
+        border-color: var(--dc-relleno-2);
+        color: var(--dc-en-relleno);
+    }
+    .o_da_secundario { background: var(--dc-blanco); }
+    .o_da_error { background: var(--dc-blanco); }
+    .o_da_campo { background: var(--dc-blanco); }
+}
+
+.o_dcasa_atender {
+    .o_da_cabecera { background: var(--dc-cabeza); color: var(--dc-en-cabeza); }
+    h1 { color: var(--dc-en-cabeza); }
+    .o_da_marca { color: var(--dc-en-cabeza-2); }
+    .o_da_celular { background: var(--dc-blanco); }
+    .o_da_boton_buscar { color: var(--dc-en-amarillo); }
+    .o_da_tarjeta,
+    .o_da_como { background: var(--dc-blanco); }
+    .o_da_repetidas { background: var(--dc-cabeza); color: var(--dc-en-cabeza); }
+    .o_da_repetidas_chip { color: var(--dc-en-amarillo); }
+    .o_da_chip { background: var(--dc-blanco); }
+    .o_da_chip_azul { background: var(--dc-relleno); border-color: var(--dc-relleno); color: var(--dc-en-relleno); }
+}
+
+.o_dcasa_dar_acceso {
+    .o_da_canal { background: var(--dc-blanco); }
+    .o_da_codigo { background: var(--dc-relleno); color: var(--dc-en-relleno); }
+}
