@@ -34,12 +34,21 @@ def capa(c, i, ids, faltan):
         if c["oscurecer"]:
             d["oscurecer"] = c["oscurecer"]
         return d
+    if c["k"] == "vid":
+        d = {"tipo": "video", "id": "vid", "pos": "centro", "tam": 1, "entra": {"s": 0}, "archivo": arch(c["asset"]), "encuadre": "completo",
+             "recorte": "cubrir", "sonido": False, "oscurecer": 0, "desde": c["desde"]}
+        if c["hasta"] is not None:
+            d["hasta"] = c["hasta"]
+        return d
     ent = {"s": c["s"]} if c.get("s") is not None else {"palabra": c["entra"]}
     a = {"entrada": c["anim"]}
     if c.get("bucle") and c["bucle"] != "ninguno":
         a["bucle"] = c["bucle"]
-    return {"tipo": "imagen", "id": f"i{i}", "pos": {"x": r(c["cx"]), "y": r(c["cy"])}, "tam": r(c["w"] / W), "entra": ent,
-            "animacion": a, "archivo": arch(c["asset"]), "rol": "foto", "recorte": "contener", "marco": False, "encuadre": "caja"}
+    d = {"tipo": "imagen", "id": f"i{i}", "pos": {"x": r(c["cx"]), "y": r(c["cy"])}, "tam": r(c["w"] / W), "entra": ent,
+         "animacion": a, "archivo": arch(c["asset"]), "rol": "foto", "recorte": "contener", "marco": False, "encuadre": "caja"}
+    if c.get("sale") is not None:   # sale: un entero = «cuando se dice la palabra n de la escena»; un decimal = segundos
+        d["sale"] = {"palabra": c["sale"]} if isinstance(c["sale"], int) else {"s": c["sale"]}
+    return d
 
 
 def video(v, ids):
@@ -51,7 +60,7 @@ def video(v, ids):
             raise SystemExit(f'La escena {e["id"]} tiene {len(capas)} capas: el motor admite 8.')
         pausa = e["pausa"] if k == n - 1 else 0
         escenas.append({"id": e["id"], "tipo": e["tipo"], "habla": e["habla"], "pantalla": "", "pausa": pausa,
-                        "fondo": {"tipo": "plano", "color": "fondo"}, "transicion": e["transicion"], "camara": e["camara"], "capas": capas})
+                        "fondo": {"tipo": "plano", "color": "fondo"}, "transicion": e["transicion"], "capas": capas, **({"camara": e["camara"]} if e.get("camara") else {})})
     j = {"version": 1, "titulo": v["titulo"], "formatos": ["9:16"], "maquetacion": "exacta",
          "estilo": {"paleta": PALETA, "fuentes": {"titular": "kit", "cuerpo": "kit"}, "grano": 0.06, "ritmo": "medio", "vineta": 0},
          "subtitulos": {"activo": False}, "escenas": escenas, "musica": {"estilo": v["musica"], "instrumental": True}}

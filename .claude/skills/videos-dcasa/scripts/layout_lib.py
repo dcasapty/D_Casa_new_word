@@ -29,6 +29,11 @@ def BG(asset, mov="acercar", oscurecer=0.0):
     return dict(k="bg", asset=asset, mov=mov, oscurecer=oscurecer)
 
 
+def VID(asset, desde=0.0, hasta=None):
+    """Un clip de video a sangre (ya armado en 1080x1920: fondo + celular + grabación de pantalla). hasta: segundo del clip donde termina."""
+    return dict(k="vid", asset=asset, desde=desde, hasta=hasta)
+
+
 def D(cx, cy, w, h, formas, entra=0, s=None):
     """Dibujo de líneas sobre una caja de w×h px centrada en cx,cy."""
     return dict(k="dib", cx=cx, cy=cy, w=w, h=h, formas=formas, entra=entra, s=s)

@@ -7,7 +7,7 @@ description: Cómo hacer los videos animados (reels 9:16 con voz de Emma) de D'C
 
 Esta skill junta lo que la dueña pidió y corrigió durante los videos de la King 6877 (V1, V2), la Full 6220 (V3, V4) y la King 2002 (V5, V6). Los de la 6220 y la 6877 los publicó y dijo que quedaron «fabulosos, perfectos». Cada regla de abajo nació de una queja real; el porqué va al lado para que sepas cuándo se puede flexibilizar (casi nunca) y cuándo no.
 
-Hay tres documentos que se leen según la etapa:
+Estos documentos se leen según la etapa:
 
 | Cuándo | Léelo |
 |---|---|
@@ -15,6 +15,7 @@ Hay tres documentos que se leen según la etapa:
 | Al armar y subir el video | `references/flujo-paso-a-paso.md` (herramientas del Calendario, el guion JSON, trampas del motor) |
 | Antes de decir «listo» | `references/medir-calidad.md` (voz, zona segura, contraste, qué mirar) |
 | Para escribir el guion | `references/guiones-modelo.md` (estructuras y frases aprobadas, cómo se dicen las cifras) |
+| Si el video enseña el sitio web, la cuenta, los puntos o el chat | `references/grabar-la-plataforma.md` (grabar el celular con la plataforma real, usuaria de ejemplo, componer los clips) |
 
 ## Lo que no se negocia (resumen)
 
@@ -63,6 +64,8 @@ scripts/
   galeria_ids.json  ids de la galería de D'CASA de las piezas comunes (logo, cierre, guirnalda, fondos, chispas…)
   kit/ fonts/       el kit de la dueña (logo transparente, fondo crema, Anton, Oswald, Inter) y Playfair + Dancing Script
   ejemplos/         los diseños de la 6220 (V3, V4), la King 2002 (V5, V6) y la línea 1002 «costaba / te queda» (V7) como punto de partida
+plataforma/         grabar la plataforma real en un celular de prueba y armar los clips (Tour del sitio web y Puntos): base local, usuaria de ejemplo,
+                    tomas (Playwright), chat Andrés simulado, componer.py (marco de celular + fondo), layout, subida. Guía en references/grabar-la-plataforma.md
 ```
 
 Las piezas se generan en `$DCASA_VIDEO_TRABAJO` (por defecto `./trabajo_video`; dentro van `src/` con las fotos y `assets/` con lo generado). Nada se escribe dentro de la skill.
