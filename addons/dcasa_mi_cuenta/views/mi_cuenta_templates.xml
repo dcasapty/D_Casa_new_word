@@ -172,8 +172,8 @@
                             <div t-out="canje['premio']"/>
                             <div class="o_dcasa_mc_nota">
                                 <t t-if="canje['web']">Aplicado en tu carrito de la tienda web.</t>
-                                <t t-else="">Muéstralo en la tienda antes del <t t-out="canje['vence']"/>.
-                                    <a t-att-href="canje['url']">Ver mi código en grande</a></t>
+                                <t t-else="">Muéstralo en la tienda antes del <t t-out="canje['vence']"/>
+                                    · <a t-att-href="canje['url']">Ver mi código en grande</a></t>
                             </div>
                         </div>
                     </div>
@@ -417,7 +417,7 @@
                             <strong class="o_dcasa_mc_ticket_premio" t-out="canje['premio']"/>
                             <p t-if="canje['web']" class="mb-0">Aplicado en tu carrito de la tienda web.</p>
                             <p t-else="" class="mb-0"><t t-out="'Recógelo en la tienda.' if canje['producto'] else 'Úsalo al pagar en la tienda.'"/>
-                                Muéstralo en la tienda antes del <strong t-out="canje['vence']"/>.</p>
+                                Muéstralo en la tienda antes del <strong t-out="canje['vence']"/></p>
                             <div class="o_dcasa_mc_ticket_acciones">
                                 <a t-att-href="canje['url']" class="btn btn-primary o_dcasa_mc_btn">Ver mi código en grande</a>
                                 <form t-if="not canje['web']" t-attf-action="/socios/canjes/#{canje['codigo']}/cancelar" method="post"

@@ -410,7 +410,7 @@
                                 <span class="d-block" t-out="ticket['premio']"/>
                                 <span class="small text-muted d-block">
                                     <t t-if="ticket['web']">Aplicado en tu carrito de la tienda web.</t>
-                                    <t t-else="">Muéstralo en la tienda antes del <t t-out="ticket['vence']"/>.</t>
+                                    <t t-else="">Muéstralo en la tienda antes del <t t-out="ticket['vence']"/></t>
                                 </span>
                             </span>
                             <span class="o_dcasa_premios_pedido_ver">Ver <i class="fa fa-angle-right" aria-hidden="true"/></span>
@@ -479,7 +479,7 @@
                     </t>
                     <t t-elif="ticket['pendiente']">
                         <p class="o_dcasa_ticket_que" t-out="'Recógelo en la tienda' if ticket['producto'] else 'Úsalo al pagar en la tienda'"/>
-                        <p class="mb-2">Muéstralo en la tienda antes del <strong t-out="ticket['vence']"/>.</p>
+                        <p class="mb-2">Muéstralo en la tienda antes del <strong t-out="ticket['vence']"/></p>
                         <p class="small text-muted">Usaste <t t-out="fmt_puntos(ticket['puntos'])"/> puntos. Si no pasas a tiempo, el
                             código vence y tus puntos vuelven solos.</p>
                         <details class="o_dcasa_ticket_cancelar">
