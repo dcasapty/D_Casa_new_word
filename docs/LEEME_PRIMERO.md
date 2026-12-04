@@ -110,7 +110,22 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (en STAGING `b3ef61d`, sin producción)
+### 2026-12-04: EN PRODUCCIÓN `682ccb2175fd` (PR #145, squash `080aecc1`, CI/CD 47360565015, Desplegar 47376947359, Juan 47380218926)
+- **Subió a producción a las ~16:50 UTC** todo lo de 2026-12-02 a 12-04 (entrada siguiente), con la dueña diciendo «pásalo a producción lo
+  antes posible» (2026-12-04). Imagen `sha256:7c0fa2f0c0d037f80e3724f229d80671c6a0b773b64167d2ecbefc4d0fa7f32f`, respaldo previo
+  hecho, `/dcasa/salud` con `version` `682ccb2175fd`, `base_al_dia: true`, `humo: ok`; inicio, `/socios/premios` y `/mi-cuenta` 200.
+  Juan desplegado a production (cambió `juan/`). El PR con `[skip ci]` no abrió otra corrida; `main` y la rama tienen el mismo árbol
+  (`e8b14c70`, `git merge -s ours`).
+- **Antes de subir pasó la revisión adversarial** (tres revisores independientes: dinero, acceso y PIN, premios y correos) y encontró lo que
+  7,933 pruebas en verde no veían: 3 ALTOS (llave de contexto de dinero forjable por RPC; dos tomas de cuenta con solo el celular) y ~25
+  medios/bajos, todos arreglados con prueba salvo lo anotado en `docs/SOCIOS.md` («Pendiente de decisión») y `docs/CAMILA.md`.
+  Corrida final: Odoo, Juan, borde, puente y simulacro en verde; staging sano con `682ccb2`.
+- **Cambia para el mostrador:** dar acceso por WhatsApp o con código es **solo de Gerencia**; vendedora y Caja buscan, afilian, desbloquean y
+  dan acceso por el correo verificado del cliente; al dar acceso por mostrador el correo verificado de la cuenta se limpia y sale un aviso.
+- **Sigue apagado/pendiente:** el WhatsApp de seguimiento por QR (falta el número, `WA_TOKEN` y `WA_SESION_CLAVE`); correos a clientes solo
+  con el interruptor de producción encendido; sin probar contra Resend ni Telegram reales.
+
+### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (ya en producción, ver arriba)
 - **Pedido de la dueña:** correos con la marca «de forma súper libre» (una imagen y texto, recordar los puntos, ofertas); auditar a
   Sofía, el WhatsApp del QR («que no se muera») y el sistema de puntos; que al equipo le sea fácil dar acceso, editar puntos e inscribir
   socios, recuperar el PIN (con Resend); que poner premios y descuentos canjeables sea fácil; «trabaja con multi agentes todos en paralelo».

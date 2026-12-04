@@ -11,8 +11,8 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-04: socios, premios, correos libres y auditorías (rama `claude/merge-rama-to-main-ty3koz`, sin producción)
-**Staging tiene todo (`b3ef61d8a6dc`, corrida 47294044432: 7,933 pruebas, 0 fallas).** Producción sigue en lo de antes.
-1. **Esperan el «sí» de la dueña a las capturas** (mandadas el 2026-12-04): «Atender a un socio», «¿Olvidaste tu PIN?»,
+**En producción desde el 2026-12-04 ~16:50 UTC: `682ccb2175fd`** (PR #145, Desplegar 47376947359, Juan 47380218926; pasó tres revisiones adversariales y sus arreglos). Lo que sigue:
+1. **La dueña dijo «pásalo a producción» tras ver las capturas** (2026-12-04). Quedan por verificar en producción con datos reales: «Atender a un socio», «¿Olvidaste tu PIN?»,
    tablero y asistente de premios, catálogo por niveles y ticket; y de antes, «Correo libre» y «Tus puntos» de Camila.
    Con su «sí»: PR `[skip ci]`, squash y Desplegar a producción.
 2. **Decisiones de la dueña** (lo construido funciona con lo recomendado; cambiarlo es poco trabajo):
