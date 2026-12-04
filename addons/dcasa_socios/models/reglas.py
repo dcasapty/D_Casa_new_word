@@ -14,6 +14,7 @@ import json
 import re
 import secrets
 from datetime import timedelta
+from fractions import Fraction
 from pathlib import Path
 
 PUNTOS_JSON = Path(__file__).resolve().parent.parent / 'data' / 'puntos.json'
@@ -138,6 +139,32 @@ def puntos_que_caben(centavos, reglas):
     if centavos <= 0:
         return 0
     return centavos * puntos_por_dolar_al_canjear(reglas) // 100
+
+
+# ---------------------------------------------------------------------------
+# Premios: cuántos puntos pedir por un premio y cuánto hay que comprar para ganarlos
+# ---------------------------------------------------------------------------
+
+def _hacia_arriba(fraccion):
+    """Entero más cercano hacia arriba de una fracción exacta (sin coma flotante)."""
+    return -((-fraccion.numerator) // fraccion.denominator)
+
+
+def puntos_para_centavos(centavos, reglas):
+    """Cuántos puntos SUGERIR por un premio que vale ``centavos``: la regla del canje (canje.puntosPorDolar) al
+    revés y hacia arriba, para que un premio nunca salga más barato en puntos que lo que vale. Es una sugerencia para
+    Gerencia (Socios > Premios), no una cifra del programa: quien arma el premio la puede cambiar."""
+    if not isinstance(centavos, int) or isinstance(centavos, bool) or centavos <= 0:
+        return 0
+    return _hacia_arriba(Fraction(centavos) * Fraction(str(puntos_por_dolar_al_canjear(reglas))) / 100)
+
+
+def compras_para_ganar(puntos, reglas):
+    """Cuánto tiene que comprar un cliente (centavos) para ganar ``puntos`` con sus compras: la regla de acumulación
+    (acumulacion.puntosPorDolar) al revés y hacia arriba. ``None`` si esa regla no está definida o no hay puntos."""
+    if not isinstance(puntos, int) or isinstance(puntos, bool) or puntos <= 0 or falta_para_acreditar(reglas):
+        return None
+    return _hacia_arriba(Fraction(puntos) * 100 / Fraction(str(reglas['acumulacion']['puntosPorDolar'])))
 
 
 # ---------------------------------------------------------------------------

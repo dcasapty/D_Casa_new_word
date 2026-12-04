@@ -18,6 +18,10 @@
                 <field name="expira_en"/>
                 <field name="estado" widget="badge" decoration-info="estado == 'solicitado'"
                        decoration-success="estado == 'entregado'"/>
+                <!-- En el mostrador: el premio de producto se entrega desde la misma fila, sin abrir la ficha. -->
+                <field name="premio_tipo" column_invisible="1"/>
+                <button name="action_entregar" type="object" string="Entregar" class="btn-primary"
+                        invisible="estado != 'solicitado' or premio_tipo != 'producto'"/>
             </list>
         </field>
     </record>
@@ -58,7 +62,11 @@
                         </group>
                     </group>
                     <p class="text-muted" invisible="premio_tipo != 'descuento' or estado != 'solicitado'">
-                        Los descuentos se cobran en la venta: botón «Cobrar premio» de la cotización.
+                        Este premio es un descuento: se cobra en la venta. Abre la cotización del cliente y toca
+                        «Cobrar premio».
+                    </p>
+                    <p class="text-muted" invisible="premio_tipo != 'producto' or estado != 'solicitado'">
+                        Este premio es un producto: entrégaselo al cliente y toca «Entregar».
                     </p>
                 </sheet>
             </form>
@@ -70,7 +78,9 @@
         <field name="model">dcasa.canje</field>
         <field name="arch" type="xml">
             <search>
-                <field name="codigo"/>
+                <!-- Lo primero que se escribe en el mostrador: el código que enseña el cliente, su nombre o su celular. -->
+                <field name="codigo" string="Código o cliente (nombre o celular)"
+                       filter_domain="['|', ('codigo', 'ilike', self), ('partner_id', 'ilike', self)]"/>
                 <field name="partner_id"/>
                 <field name="premio_id"/>
                 <filter name="pendientes" string="Pendientes" domain="[('estado', '=', 'solicitado')]"/>
@@ -94,17 +104,24 @@
         <field name="name">dcasa.premio.list</field>
         <field name="model">dcasa.premio</field>
         <field name="arch" type="xml">
-            <list string="Premios">
+            <list string="Premios" decoration-muted="not active">
+                <header>
+                    <!-- Solo en los premios de los socios (los de vendedores tienen su propia pantalla y sus reglas). -->
+                    <button name="%(action_dcasa_premio_nuevo)d" type="action" string="Nuevo premio paso a paso"
+                            display="always" class="btn-primary" invisible="context.get('default_para_vendedores')"/>
+                    <button name="%(action_dcasa_premios_cliente)d" type="action" string="Así lo ve el cliente"
+                            display="always" invisible="context.get('default_para_vendedores')"/>
+                </header>
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
-                <field name="tipo"/>
-                <field name="puntos"/>
+                <field name="tipo" string="Qué se regala"/>
+                <field name="puntos" string="Puntos que pide"/>
                 <field name="currency_id" column_invisible="1"/>
-                <field name="valor"/>
-                <field name="costo"/>
-                <field name="stock_limitado" optional="show"/>
-                <field name="stock" optional="show"/>
-                <field name="active" widget="boolean_toggle"/>
+                <field name="valor" string="Vale para el cliente"/>
+                <field name="costo" string="Le cuesta a D’CASA"/>
+                <field name="stock_limitado" string="Pocas unidades" optional="show"/>
+                <field name="stock" string="Quedan" optional="show" invisible="not stock_limitado"/>
+                <field name="active" string="Se ofrece" widget="boolean_toggle"/>
             </list>
         </field>
     </record>
@@ -114,27 +131,53 @@
         <field name="model">dcasa.premio</field>
         <field name="arch" type="xml">
             <form string="Premio">
+                <header>
+                    <button name="action_archive" type="object" string="Pausar" invisible="not active or not id"/>
+                    <button name="action_unarchive" type="object" string="Volver a ofrecer" class="btn-primary"
+                            invisible="active"/>
+                    <button name="action_duplicar" type="object" string="Duplicar" invisible="not id"/>
+                    <button name="%(action_dcasa_premios_cliente)d" type="action" string="Así lo ve el cliente"
+                            invisible="context.get('default_para_vendedores')"/>
+                </header>
                 <sheet>
+                    <widget name="web_ribbon" title="Pausado" bg_color="text-bg-secondary" invisible="active"/>
                     <field name="image_512" widget="image" class="oe_avatar"/>
-                    <div class="oe_title"><h1><field name="name" placeholder="Ej.: $10 de descuento"/></h1></div>
+                    <div class="oe_title">
+                        <label for="name" string="Nombre que lee el cliente"/>
+                        <h1><field name="name" placeholder="Ej.: $10 de descuento"/></h1>
+                    </div>
                     <group>
-                        <group>
-                            <field name="descripcion"/>
-                            <field name="tipo"/>
-                            <field name="puntos"/>
-                            <field name="active"/>
+                        <group string="El premio">
+                            <field name="tipo" string="Qué se regala"/>
+                            <field name="product_id" invisible="tipo != 'producto'" options="{'no_create': True}"/>
+                            <field name="cantidad" string="Unidades que entrega" invisible="tipo != 'producto'"/>
+                            <field name="descripcion" string="Una línea para el cliente"
+                                   placeholder="Ej.: Se aplica en tu próxima compra."/>
+                            <field name="active" string="Se ofrece a los clientes" widget="boolean_toggle"/>
                             <field name="libre" invisible="not libre"/>
                         </group>
-                        <group>
+                        <group string="Puntos y costo">
                             <field name="currency_id" invisible="1"/>
-                            <field name="valor"/>
-                            <field name="costo"/>
-                            <field name="stock_limitado"/>
-                            <field name="stock" invisible="not stock_limitado"/>
-                            <field name="product_id" invisible="tipo != 'producto'"/>
-                            <field name="cantidad" invisible="tipo != 'producto'"/>
+                            <field name="puntos" string="Puntos que pide"/>
+                            <field name="valor" string="Lo que vale para el cliente"/>
+                            <field name="costo" string="Lo que le cuesta a D’CASA"/>
+                            <field name="stock_limitado" string="Hay pocas unidades"/>
+                            <field name="stock" string="Cuántas quedan" invisible="not stock_limitado"/>
                         </group>
                     </group>
+                    <!-- Lo mismo que explica el asistente «Nuevo premio»: sale de puntos.json, no se escribe aquí. -->
+                    <div class="o_dcasa_premio_nota border-start border-4 border-primary bg-100 rounded" invisible="not explicacion">
+                        <field name="explicacion"/>
+                        <span invisible="not puntos_sugeridos or puntos_sugeridos == puntos" class="d-block mt-1">
+                            Por lo que vale, se sugieren <field name="puntos_sugeridos" class="oe_inline"/> puntos.
+                        </span>
+                    </div>
+                    <div class="o_dcasa_premio_ojo border-start border-4 border-danger bg-100 rounded" invisible="not aviso_costo" role="alert">
+                        <field name="aviso_costo"/>
+                    </div>
+                    <div class="o_dcasa_premio_ojo border-start border-4 border-danger bg-100 rounded" invisible="not aviso_canje" role="alert">
+                        <field name="aviso_canje"/>
+                    </div>
                 </sheet>
             </form>
         </field>
@@ -143,8 +186,15 @@
     <record id="action_dcasa_premios" model="ir.actions.act_window">
         <field name="name">Premios</field>
         <field name="res_model">dcasa.premio</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">kanban,list,form</field>
         <!-- El premio técnico del canje libre no es inventario: no se edita desde aquí. -->
         <field name="domain">[('libre', '=', False), ('para_vendedores', '=', False)]</field>
+        <!-- Los pausados se quedan a la vista (con su marca), para volver a ofrecerlos con un toque. -->
+        <field name="context">{'active_test': False}</field>
+        <field name="search_view_id" ref="view_dcasa_premio_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay premios</p>
+            <p>Toca «Nuevo» y te vamos preguntando: qué regalas, cuántos puntos pide y listo.</p>
+        </field>
     </record>
 </odoo>

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Nuevo premio», guiado: una pregunta a la vez y en palabras sencillas (wizard/dcasa_premio_wizard.py).
+         Las cifras (puntos sugeridos, la equivalencia, los avisos) llegan calculadas con puntos.json: aquí no hay
+         ninguna escrita. -->
+    <record id="view_dcasa_premio_wizard" model="ir.ui.view">
+        <field name="name">dcasa.premio.wizard.form</field>
+        <field name="model">dcasa.premio.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Nuevo premio" class="o_dcasa_premio_asistente">
+                <field name="paso" invisible="1"/>
+                <field name="tipo" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="sin_costo" invisible="1"/>
+                <field name="valor" invisible="1"/>
+
+                <!-- 1. ¿Qué vas a regalar? -->
+                <div class="o_dcasa_asistente_paso" invisible="paso != 'que'">
+                    <p class="o_dcasa_asistente_cuenta text-muted">Paso 1 de 3</p>
+                    <h2 class="o_dcasa_asistente_pregunta">¿Qué vas a regalar?</h2>
+                    <div class="o_dcasa_asistente_opciones">
+                        <button name="action_elegir_producto" type="object" class="btn btn-outline-primary o_dcasa_asistente_opcion">
+                            <i class="fa fa-gift" aria-hidden="true"/>
+                            <span class="o_dcasa_asistente_opcion_titulo">Un producto de la tienda</span>
+                            <span class="o_dcasa_asistente_opcion_nota">El cliente lo recoge en la tienda.</span>
+                        </button>
+                        <button name="action_elegir_descuento" type="object" class="btn btn-outline-primary o_dcasa_asistente_opcion">
+                            <i class="fa fa-tag" aria-hidden="true"/>
+                            <span class="o_dcasa_asistente_opcion_titulo">Un descuento en su compra</span>
+                            <span class="o_dcasa_asistente_opcion_nota">Se le descuenta al pagar.</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2a. Cuál producto -->
+                <div class="o_dcasa_asistente_paso" invisible="paso != 'cual' or tipo != 'producto'">
+                    <p class="o_dcasa_asistente_cuenta text-muted">Paso 2 de 3</p>
+                    <h2 class="o_dcasa_asistente_pregunta">¿Cuál producto vas a regalar?</h2>
+                    <label for="product_id" string="Búscalo por su nombre o su código" class="o_dcasa_asistente_rotulo"/>
+                    <field name="product_id" options="{'no_create': True, 'no_open': True}"
+                           placeholder="Escribe el nombre del producto" class="o_dcasa_asistente_campo"/>
+                    <div class="o_dcasa_asistente_ficha border rounded" invisible="not product_id">
+                        <field name="image_512" widget="image" readonly="1" options="{'size': [112, 112]}"
+                               class="o_dcasa_asistente_foto"/>
+                        <div class="o_dcasa_asistente_datos">
+                            <field name="name" readonly="1" class="o_dcasa_asistente_nombre"/>
+                            <div>En la tienda cuesta <field name="precio_tienda" class="oe_inline fw-bold"/> (con ITBMS).</div>
+                            <div invisible="sin_costo">A D’CASA le cuesta <field name="costo" readonly="1" class="oe_inline fw-bold"/>.</div>
+                            <div invisible="not sin_costo" class="o_dcasa_asistente_ojo_suave text-muted">Este producto no tiene costo
+                                cargado: no vamos a poder avisarte si el premio sale caro.</div>
+                        </div>
+                    </div>
+                    <label for="cantidad" string="¿Cuántas unidades entrega el premio?" class="o_dcasa_asistente_rotulo"/>
+                    <field name="cantidad" class="o_dcasa_asistente_campo o_dcasa_asistente_corto"/>
+                </div>
+
+                <!-- 2b. De cuánto es el descuento -->
+                <div class="o_dcasa_asistente_paso" invisible="paso != 'cual' or tipo != 'descuento'">
+                    <p class="o_dcasa_asistente_cuenta text-muted">Paso 2 de 3</p>
+                    <h2 class="o_dcasa_asistente_pregunta">¿De cuántos dólares es el descuento?</h2>
+                    <label for="descuento" string="Lo que se le descuenta al cliente al pagar" class="o_dcasa_asistente_rotulo"/>
+                    <field name="descuento" class="o_dcasa_asistente_campo o_dcasa_asistente_corto"/>
+                    <p class="o_dcasa_asistente_nota border-start border-4 border-primary bg-100 rounded" invisible="not equivalencia"><field name="equivalencia"/></p>
+                </div>
+
+                <!-- 3. Cuántos puntos pide -->
+                <div class="o_dcasa_asistente_paso" invisible="paso != 'puntos'">
+                    <p class="o_dcasa_asistente_cuenta text-muted">Paso 3 de 3</p>
+                    <h2 class="o_dcasa_asistente_pregunta">¿Cuántos puntos pide?</h2>
+                    <div class="o_dcasa_asistente_ficha border rounded">
+                        <field name="image_512" widget="image" readonly="1" options="{'size': [112, 112]}"
+                               class="o_dcasa_asistente_foto" invisible="not image_512"/>
+                        <div class="o_dcasa_asistente_datos">
+                            <label for="name" string="El cliente lo va a leer así" class="o_dcasa_asistente_rotulo mt-0"/>
+                            <field name="name" class="o_dcasa_asistente_nombre" placeholder="Ej.: $10 de descuento"/>
+                        </div>
+                    </div>
+                    <label for="puntos" string="Puntos que pide el premio" class="o_dcasa_asistente_rotulo"/>
+                    <div class="o_dcasa_asistente_puntos">
+                        <field name="puntos" class="o_dcasa_asistente_campo o_dcasa_asistente_corto"/>
+                        <span>puntos</span>
+                    </div>
+                    <p class="o_dcasa_asistente_ayuda text-muted" invisible="not puntos_sugeridos">
+                        Te sugerimos <field name="puntos_sugeridos" class="oe_inline fw-bold"/> puntos: es lo que vale el premio,
+                        pasado a puntos. Puedes cambiarlo. <field name="equivalencia" class="oe_inline"/>
+                    </p>
+                    <p class="o_dcasa_asistente_nota border-start border-4 border-primary bg-100 rounded" invisible="not explicacion"><field name="explicacion"/></p>
+                    <p class="o_dcasa_asistente_ojo border-start border-4 border-danger bg-100 rounded" invisible="not aviso_costo" role="alert"><field name="aviso_costo"/></p>
+                    <p class="o_dcasa_asistente_ojo border-start border-4 border-danger bg-100 rounded" invisible="not aviso_minimo" role="alert"><field name="aviso_minimo"/></p>
+                </div>
+
+                <!-- 4. Detalles (solo si hacen falta) -->
+                <div class="o_dcasa_asistente_paso" invisible="paso != 'detalles'">
+                    <p class="o_dcasa_asistente_cuenta text-muted">Detalles (solo si hacen falta)</p>
+                    <h2 class="o_dcasa_asistente_pregunta">¿Algo más?</h2>
+                    <div class="o_dcasa_asistente_detalle">
+                        <field name="stock_limitado" class="oe_inline"/>
+                        <label for="stock_limitado" string="Hay pocas unidades (cuando se acaben, deja de ofrecerse solo)"/>
+                    </div>
+                    <div invisible="not stock_limitado">
+                        <label for="stock" string="¿Cuántas hay?" class="o_dcasa_asistente_rotulo"/>
+                        <field name="stock" class="o_dcasa_asistente_campo o_dcasa_asistente_corto"/>
+                    </div>
+                    <label for="descripcion" string="Una línea para el cliente (opcional)" class="o_dcasa_asistente_rotulo"/>
+                    <field name="descripcion" class="o_dcasa_asistente_campo" placeholder="Ej.: Se aplica en tu próxima compra."/>
+                    <label for="image_512" string="Foto (opcional)" class="o_dcasa_asistente_rotulo"/>
+                    <field name="image_512" widget="image" options="{'size': [112, 112]}" class="o_dcasa_asistente_foto"/>
+                    <label for="costo" string="Lo que le cuesta a D’CASA" class="o_dcasa_asistente_rotulo"/>
+                    <field name="costo" class="o_dcasa_asistente_campo o_dcasa_asistente_corto"/>
+                    <p class="o_dcasa_asistente_ayuda text-muted">El orden en que salen los premios se cambia después, arrastrándolos en el tablero.</p>
+                </div>
+
+                <footer>
+                    <button name="action_siguiente" type="object" string="Siguiente" class="btn-primary"
+                            invisible="paso != 'cual'" data-hotkey="q"/>
+                    <button name="action_crear" type="object" string="Crear premio" class="btn-primary"
+                            invisible="paso not in ('puntos', 'detalles')" data-hotkey="q"/>
+                    <button name="action_detalles" type="object" string="Agregar detalles" class="btn-secondary"
+                            invisible="paso != 'puntos'"/>
+                    <button name="action_atras" type="object" string="Atrás" class="btn-secondary"
+                            invisible="paso == 'que'"/>
+                    <button special="cancel" string="Cancelar" class="btn-link" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_dcasa_premio_nuevo" model="ir.actions.act_window">
+        <field name="name">Nuevo premio</field>
+        <field name="res_model">dcasa.premio.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

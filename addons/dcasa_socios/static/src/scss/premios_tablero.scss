@@ -1,0 +1,232 @@
+// Socios > Configuración > Premios: el tablero con fotos, el asistente «Nuevo premio» y las notas de la ficha.
+// Sistema plano de la marca: sin degradados ni sombras, y sin amarillo (aquí todo va sobre blanco). Aquí solo va
+// la forma: los colores los ponen las clases del panel en las vistas (text-primary, text-muted, text-danger, bg-100,
+// border-primary…), así se leen igual en el modo claro y en el oscuro.
+
+// --- El tablero -------------------------------------------------------------------------------------------------
+.o_dcasa_premios_tablero {
+    .o_dcasa_premio_tarjeta {
+        gap: .875rem;
+        align-items: stretch;
+    }
+}
+
+.o_dcasa_premio_tarjeta_foto {
+    flex: 0 0 7rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 7rem;
+    height: 7rem;
+    border-radius: .5rem;
+    overflow: hidden;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    // Un premio pausado se ve apagado: el cliente no lo está viendo.
+    &.o_dcasa_premio_tarjeta_pausada {
+        filter: grayscale(1);
+        opacity: .5;
+    }
+}
+
+.o_dcasa_premio_tarjeta_sin_foto {
+    font-size: 2.25rem;
+}
+
+.o_dcasa_premio_tarjeta_cuerpo {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    min-width: 0;
+}
+
+.o_dcasa_premio_tarjeta_cabeza {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+.o_dcasa_premio_tarjeta_nombre {
+    font-size: 1.05rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.o_dcasa_premio_tarjeta_pausado {
+    flex: 0 0 auto;
+    font-size: .8rem;
+}
+
+.o_dcasa_premio_tarjeta_puntos {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.o_dcasa_premio_tarjeta_tipo,
+.o_dcasa_premio_tarjeta_stock {
+    font-size: .9rem;
+}
+
+.o_dcasa_premio_tarjeta_ojo {
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.o_dcasa_premio_tarjeta_acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: auto;
+    padding-top: .5rem;
+}
+
+// --- Notas de la ficha y de los asistentes: la explicación (filete azul) y el «ojo» (filete rojo) -----------------
+.o_dcasa_premio_nota,
+.o_dcasa_asistente_nota,
+.o_dcasa_premio_ojo,
+.o_dcasa_asistente_ojo {
+    margin: .75rem 0 0;
+    padding: .75rem 1rem;
+}
+
+.o_dcasa_premio_ojo,
+.o_dcasa_asistente_ojo {
+    font-weight: 600;
+}
+
+// --- El asistente «Nuevo premio»: una pregunta a la vez -----------------------------------------------------------
+.o_dcasa_premio_asistente {
+    .o_dcasa_asistente_paso {
+        max-width: 38rem;
+        margin: 0 auto;
+        padding: .5rem 0 1rem;
+    }
+
+    .o_dcasa_asistente_cuenta {
+        margin: 0 0 .25rem;
+        font-size: .85rem;
+        font-weight: 600;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    .o_dcasa_asistente_pregunta {
+        margin: 0 0 1.25rem;
+        font-size: 1.6rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    // Las dos opciones del primer paso: botones grandes, uno al lado del otro (uno debajo del otro en el celular).
+    .o_dcasa_asistente_opciones {
+        display: grid;
+        gap: .75rem;
+
+        @media (min-width: 576px) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .o_dcasa_asistente_opcion {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .35rem;
+        min-height: 8rem;
+        padding: 1.25rem;
+        border-width: 2px;
+        border-radius: .75rem;
+        text-align: left;
+        white-space: normal;
+
+        .fa {
+            font-size: 1.75rem;
+        }
+    }
+
+    .o_dcasa_asistente_opcion_titulo {
+        font-size: 1.15rem;
+        font-weight: 700;
+    }
+
+    .o_dcasa_asistente_opcion_nota {
+        font-weight: 400;
+    }
+
+    .o_dcasa_asistente_rotulo {
+        display: block;
+        margin: 1rem 0 .3rem;
+        font-weight: 600;
+    }
+
+    .o_dcasa_asistente_campo {
+        display: block;
+        width: 100%;
+        font-size: 1.15rem;
+
+        &.o_dcasa_asistente_corto {
+            max-width: 12rem;
+        }
+    }
+
+    // La ficha del premio que se está armando: foto, nombre y sus cifras.
+    .o_dcasa_asistente_ficha {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-top: 1rem;
+        padding: .875rem;
+    }
+
+    .o_dcasa_asistente_foto {
+        flex: 0 0 auto;
+
+        img {
+            width: 7rem;
+            height: 7rem;
+            border-radius: .5rem;
+            object-fit: cover;
+        }
+    }
+
+    .o_dcasa_asistente_datos {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .o_dcasa_asistente_nombre {
+        display: block;
+        font-size: 1.15rem;
+        font-weight: 700;
+    }
+
+    .o_dcasa_asistente_puntos {
+        display: flex;
+        align-items: baseline;
+        gap: .5rem;
+
+        .o_dcasa_asistente_campo {
+            font-size: 1.75rem;
+            font-weight: 700;
+        }
+    }
+
+    .o_dcasa_asistente_ayuda,
+    .o_dcasa_asistente_ojo_suave {
+        margin: .5rem 0 0;
+    }
+
+    .o_dcasa_asistente_detalle {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        font-weight: 600;
+    }
+}

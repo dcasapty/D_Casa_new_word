@@ -446,7 +446,7 @@ class TestSociosWebHttp(HttpCase):
         self.assertEqual(canje.origen, 'app')
         self.assertIn(canje.codigo, respuesta.text)
         self.assertIn('Recógelo en la tienda', respuesta.text)
-        self.assertIn('/socios/premios', respuesta.url)
+        self.assertIn(f'/socios/canjes/{canje.codigo}', respuesta.url, 'Después de pedir, su ticket')
         self.assertEqual(self.socia.dcasa_saldo, 900)
         self.assertEqual(cojin.stock, 1)
         cancelado = self.post(f'/socios/canjes/{canje.codigo}/cancelar', volver='premios')

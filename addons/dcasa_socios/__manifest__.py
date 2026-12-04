@@ -50,9 +50,11 @@ a Odoo para que haya un solo sistema:
         'data/ir_cron_data.xml',
         'wizard/wizard_views.xml',
         'views/atender_views.xml',
+        'wizard/premio_wizard_views.xml',
         'views/res_partner_views.xml',
         'views/dcasa_compra_views.xml',
         'views/dcasa_movimiento_views.xml',
+        'views/premios_views.xml',
         'views/dcasa_canje_views.xml',
         'views/sale_order_views.xml',
         'views/report_invoice.xml',
@@ -70,12 +72,14 @@ a Odoo para que haya un solo sistema:
     'assets': {
         'web.assets_frontend': [
             'dcasa_socios/static/src/scss/socios.scss',
+            'dcasa_socios/static/src/scss/premios.scss',
         ],
         'web.assets_backend': [
             'dcasa_socios/static/src/scss/vendedores_ajustes.scss',
             'dcasa_socios/static/src/scss/atender.scss',
             'dcasa_socios/static/src/js/atender.js',
             'dcasa_socios/static/src/xml/atender.xml',
+            'dcasa_socios/static/src/scss/premios_tablero.scss',
         ],
     },
     'installable': True,
