@@ -230,6 +230,39 @@
    ]
   },
   {
+   "id": "cobrar-premio",
+   "categoria": "vender",
+   "grupo": "Vender",
+   "titulo": "Cobrar un descuento que el cliente canjeó con sus puntos",
+   "logras": "En la cotización tocas «Cobrar premio»: salen los descuentos que ese cliente tiene pedidos y eliges el que va a usar. El descuento entra solo a la venta.",
+   "destino": {
+    "menu": "sale.menu_sale_quotations"
+   },
+   "pasos": [
+    {
+     "texto": "Abre la cotización del cliente (sin confirmar).",
+     "destino": {
+      "menu": "sale.menu_sale_quotations"
+     }
+    },
+    {
+     "texto": "Toca «Cobrar premio».",
+     "destino": null
+    },
+    {
+     "texto": "Toca el descuento que va a usar (o escribe el código que te enseña) y luego «Aplicar a la venta».",
+     "destino": null
+    }
+   ],
+   "nota": "Si el código no sirve, la pantalla dice por qué: no existe, es de otro cliente, ya se usó o es un producto.",
+   "palabras": [
+    "cobrar premio",
+    "descuento con puntos",
+    "codigo de premio",
+    "canje en la venta"
+   ]
+  },
+  {
    "id": "ventas-hoy",
    "categoria": "vender",
    "grupo": "Hoy",
@@ -2554,29 +2587,60 @@
    "categoria": "clientes",
    "grupo": "Socios",
    "titulo": "Entregar un premio que un socio canjeó",
-   "logras": "Buscas el código del canje y lo marcas como entregado.",
+   "logras": "Buscas el canje por el código, el nombre o el celular del cliente y tocas «Entregar» en su fila.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_canjes"
    },
+   "nota": "Es para los premios de producto. Un descuento se cobra en la venta, con «Cobrar premio».",
    "palabras": [
     "premio",
     "canje",
-    "entregar premio"
+    "entregar premio",
+    "codigo del premio"
    ]
   },
   {
    "id": "premios",
    "categoria": "clientes",
    "grupo": "Socios",
-   "titulo": "Crear o cambiar los premios de Socios",
-   "logras": "Defines qué premios se pueden canjear y por cuántos puntos.",
+   "titulo": "Poner un premio nuevo para los socios",
+   "logras": "Armas un premio en tres preguntas: qué regalas (un producto de la tienda o un descuento), cuál y cuántos puntos pide. Los puntos ya vienen sugeridos y la pantalla te avisa si el premio te sale caro.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_premios"
    },
+   "pasos": [
+    {
+     "texto": "Abre Socios › Configuración › Premios y toca «Nuevo».",
+     "destino": {
+      "menu": "dcasa_socios.menu_dcasa_premios"
+     }
+    },
+    {
+     "texto": "Escoge «Un producto de la tienda» o «Un descuento en su compra».",
+     "destino": null
+    },
+    {
+     "texto": "Producto: escribe su nombre y elígelo (el nombre, la foto y el costo se llenan solos). Descuento: escribe de cuántos dólares es. Toca «Siguiente».",
+     "destino": null
+    },
+    {
+     "texto": "Revisa los puntos sugeridos (los puedes cambiar). Si sale un «Ojo» en rojo, es que esos puntos valen menos de lo que el premio le cuesta a D'CASA: te avisa, no te frena.",
+     "destino": null
+    },
+    {
+     "texto": "Toca «Crear premio». Si hay pocas unidades o quieres una línea para el cliente, antes toca «Agregar detalles».",
+     "destino": null
+    }
+   ],
+   "nota": "Solo Gerencia. Un descuento que pida menos del mínimo del programa no se puede crear, porque nadie podría pedirlo.",
    "palabras": [
     "premios",
+    "nuevo premio",
     "puntos necesarios",
-    "catalogo de premios"
+    "catalogo de premios",
+    "regalo",
+    "canjear",
+    "descuento con puntos"
    ]
   },
   {
@@ -3684,6 +3748,139 @@
     "puntos",
     "factura corregida",
     "compra anulada"
+   ]
+  },
+  {
+   "id": "premios-tablero",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Pausar, duplicar u ordenar los premios",
+   "logras": "Ves todos los premios con su foto y sus puntos. Con un toque pausas uno (el cliente deja de verlo), lo vuelves a ofrecer o lo duplicas, y arrastrando las tarjetas cambias el orden en que salen.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_premios"
+   },
+   "nota": "«Así lo ve el cliente» abre el catálogo del sitio. Un premio pausado no se borra: queda con la marca «Pausado».",
+   "palabras": [
+    "pausar premio",
+    "quitar premio",
+    "duplicar premio",
+    "ordenar premios",
+    "premio agotado",
+    "como lo ve el cliente"
+   ]
+  },
+  {
+   "id": "premios-desde-producto",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Ofrecer un producto como premio",
+   "logras": "Desde la ficha del producto tocas «Ofrecer como premio» y se abren los pasos del premio con ese producto ya elegido.",
+   "destino": {
+    "menu": "sale.menu_product_template_action"
+   },
+   "nota": "Solo Gerencia. Si en la ficha hay muchos botones arriba, está dentro de «Más».",
+   "palabras": [
+    "ofrecer como premio",
+    "producto de premio",
+    "regalar producto"
+   ]
+  },
+  {
+   "id": "socio-atender",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Atender a un cliente que no puede entrar a sus puntos",
+   "logras": "Escribes su celular (con guion, con espacios o con +507) y ves en una tarjeta quién es, si está en el programa, si tiene PIN, si está bloqueado, sus puntos y los que puede usar, su correo y su última compra. Desde ahí lo afilias, le das acceso, lo desbloqueas o le reenvías la verificación de su correo.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Todo lo que hagas queda anotado en la ficha del cliente con tu nombre. Si salen dos fichas con el mismo celular, atiende la que dice «La del programa» y pídele a Gerencia que las una en Socios › Configuración › Posibles duplicados.",
+   "palabras": [
+    "no puede entrar",
+    "atender socio",
+    "mostrador",
+    "buscar por celular",
+    "puntos del cliente",
+    "mi cuenta no abre",
+    "socio"
+   ]
+  },
+  {
+   "id": "socio-afiliar",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Afiliar a un cliente al programa de socios",
+   "logras": "Buscas su celular en «Atender a un socio». Si ya es cliente, tocas «Afiliar»; si no sale nadie, escribes su nombre y tocas «Crear ficha y afiliar». Queda con su código de socio y sus compras pagadas le suman puntos. Después le das acceso para que elija su PIN.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Un celular, una persona: si ese celular ya es de otra ficha, no se crea otra. Afiliar no le pone PIN ni acepta los términos por nadie: eso lo hace el cliente al elegir su PIN.",
+   "palabras": [
+    "afiliar",
+    "inscribir",
+    "hacer socio",
+    "registrar socio",
+    "cliente nuevo",
+    "programa de puntos"
+   ]
+  },
+  {
+   "id": "socio-olvido-pin",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Un cliente olvidó su PIN o nunca ha entrado",
+   "logras": "En «Atender a un socio» tocas «Dar acceso» (o «Restablecer PIN») y eliges «Por WhatsApp»: se abre WhatsApp con el mensaje listo para su celular y tú solo tocas enviar. Si su correo está verificado, también se lo puedes mandar por correo. El cliente abre el enlace y elige su PIN él mismo.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Nadie del equipo ve ni elige un PIN. El enlace vale 30 minutos, sirve una sola vez y solo sirve el último que generes. El código para dictar en el mostrador lo genera solo Gerencia. El cliente también puede hacerlo solo en dcasapty.com/mi-cuenta, con «¿Olvidaste tu PIN?», si su correo está verificado.",
+   "palabras": [
+    "olvido su pin",
+    "restablecer pin",
+    "reiniciar pin",
+    "dar acceso",
+    "clave del socio",
+    "no recuerda el pin",
+    "codigo para el pin"
+   ]
+  },
+  {
+   "id": "socio-desbloquear",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Desbloquear la cuenta de un socio",
+   "logras": "Cuando un cliente escribe mal su PIN varias veces, su cuenta se bloquea un rato. En «Atender a un socio» su tarjeta dice «Bloqueada»: tocas «Desbloquear» y puede volver a intentar. Si no recuerda su PIN, mejor «Restablecer PIN»: eso también quita el bloqueo.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "El bloqueo también se quita solo: 15 minutos después de 5 intentos fallidos y 24 horas después de 10.",
+   "palabras": [
+    "bloqueada",
+    "desbloquear",
+    "candado",
+    "muchos intentos",
+    "cuenta bloqueada"
+   ]
+  },
+  {
+   "id": "socio-cambio-numero",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Un socio cambió de número de celular",
+   "logras": "En «Atender a un socio» buscas su ficha, tocas «Cambió de número» y escribes el celular nuevo. Desde ese momento entra con el número nuevo y su PIN de siempre.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Solo Gerencia, con la persona enfrente y su cédula a la vista. Queda anotado en su ficha con el celular de antes. El número nuevo no puede ser de otra ficha.",
+   "palabras": [
+    "cambio de numero",
+    "celular nuevo",
+    "cambiar celular del socio",
+    "numero nuevo"
+   ],
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
    ]
   },
   {
