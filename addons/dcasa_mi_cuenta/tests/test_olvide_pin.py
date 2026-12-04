@@ -79,6 +79,8 @@ class TestOlvidePin(MiCuentaComun, HttpCase):
         sin_correo = self.env['res.partner'].create({'name': 'SIN CORREO OLVIDO', 'phone': '6100-5001'})
         sin_correo._dcasa_asegurar_ficha()
         sin_correo._dcasa_guardar_pin(PIN)
+        Correo = self.env['mail.mail']
+        antes = Correo.search_count([('subject', '=', "Elige tu PIN de D'CASA")])
         bloques = {}
         for caso, celular in (('con correo verificado', CELULAR), ('no existe', '6199-9999'),
                               ('sin correo', '6100-5001'), ('sin PIN', '6100-2002')):
@@ -89,7 +91,7 @@ class TestOlvidePin(MiCuentaComun, HttpCase):
             bloques[caso] = self.bloque(respuesta).replace(R.celular_fmt(R.celular_normal(celular)), 'CELULAR')
         self.assertEqual(len(set(bloques.values())), 1, 'Palabra por palabra, la misma página')
         self.assertEqual(len(self.correos()), 1, 'El correo solo le sale a quien tiene su correo verificado')
-        self.assertEqual(self.env['mail.mail'].search_count([('subject', '=', "Elige tu PIN de D'CASA")]), 1)
+        self.assertEqual(Correo.search_count([('subject', '=', "Elige tu PIN de D'CASA")]), antes + 1)
 
     def test_sin_correo_verificado_no_sale_nada_y_la_pagina_no_lo_delata(self):
         respuesta = self.post(OLVIDE, celular=CELULAR)

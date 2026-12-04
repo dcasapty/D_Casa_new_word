@@ -6,6 +6,11 @@ from . import reglas as R
 
 _logger = logging.getLogger(__name__)
 AVISOS_MAXIMOS = 3
+PAGADA = ('paid', 'in_payment')
+# Estados en que una factura publicada ya NO está pagada. «reversed» no va aquí: esa la deshace su nota de crédito.
+SIN_PAGAR = ('not_paid', 'partial')
+# Llave de contexto: Odoo está devolviendo la factura («revertir y crear otra») y para eso le quita primero el pago.
+DEVOLVIENDO = 'dcasa_puntos_los_deshace_la_nota'
 
 
 class AccountMove(models.Model):
@@ -22,9 +27,58 @@ class AccountMove(models.Model):
         Compra = self.env['dcasa.compra'].sudo()
         # Las facturas cargadas del sistema anterior son historia: no dan puntos.
         for move in self.filtered(lambda m: m.move_type == 'out_invoice' and not m.dcasa_historica
-                                  and m.payment_state in ('paid', 'in_payment')):
+                                  and m.payment_state in PAGADA):
             Compra._registrar_desde_factura(move)
         return res
+
+    # ------------------------------------------------------------------------
+    # Y si deja de estar pagada, los puntos se van con el pago (auditoría 2026-12-03)
+    # ------------------------------------------------------------------------
+
+    def _dcasa_quitar_puntos_si_ya_no_esta_pagada(self):
+        """Una factura de cliente que ya dio puntos y deja de estar pagada (le quitaron la conciliación del pago, o el
+        pago se canceló o se borró) ya no los respalda: su compra se anula con asientos contrarios, igual que cuando la
+        factura vuelve a borrador, y con ella el referido que había pagado. Antes los puntos se quedaban.
+
+        ``por_factura``: si la factura vuelve a quedar pagada, da sus puntos otra vez, una sola vez
+        (``dcasa.compra._factura_libre``). Nunca hace fallar lo que la llamó: quitar un pago es contabilidad y el
+        programa de puntos no la frena; si algo se tuerce queda en el registro."""
+        if self.env.context.get(DEVOLVIENDO):
+            return
+        for move in self.sudo().exists():
+            if move.move_type != 'out_invoice' or move.state != 'posted' or move.payment_state not in SIN_PAGAR:
+                continue
+            if not move.dcasa_compra_ids.filtered(lambda c: not c.anulada_en):
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    move._dcasa_anular_compras(
+                        self.env._('La factura %s dejó de estar pagada: se le quitó el pago.', move.name))
+            except Exception:  # noqa: BLE001 — el programa de puntos nunca frena la contabilidad
+                _logger.exception('No se pudieron quitar los puntos de la factura %s al quedar sin pago', move.name)
+
+    def _reverse_moves(self, default_values_list=None, cancel=False):
+        # «Revertir y crear otra» le quita primero el pago a la factura: los puntos los deshace la nota de crédito al
+        # publicarse (con su motivo y sin dejar el número libre), no el aviso de «dejó de estar pagada».
+        moves = self.with_context(**{DEVOLVIENDO: True}) if cancel else self
+        return super(AccountMove, moves)._reverse_moves(default_values_list=default_values_list, cancel=cancel)
+
+    # ------------------------------------------------------------------------
+    # Cuánto se ha devuelto de una factura (notas de crédito publicadas)
+    # ------------------------------------------------------------------------
+
+    def _dcasa_centavos_devueltos(self):
+        """Lo que ya se devolvió de esta factura con notas de crédito publicadas, en centavos. Se suman TODAS: dos
+        notas parciales que juntas devuelven la factura entera cuentan como una devolución total."""
+        self.ensure_one()
+        notas = self.sudo().reversal_move_ids.filtered(lambda n: n.move_type == 'out_refund' and n.state == 'posted')
+        return sum(R.a_centavos(abs(nota.amount_total_signed)) for nota in notas)
+
+    def _dcasa_devuelta_entera(self):
+        """¿Se devolvió entera (una o varias notas de crédito publicadas que suman su total)?"""
+        self.ensure_one()
+        total = R.a_centavos(abs(self.amount_total_signed))
+        return total > 0 and self._dcasa_centavos_devueltos() >= total
 
     # ------------------------------------------------------------------------
     # Y si la factura se deshace, sus puntos también
@@ -146,22 +200,42 @@ class AccountMove(models.Model):
         for nota in posted.filtered(lambda m: m.move_type == 'out_refund' and m.reversed_entry_id):
             original = nota.reversed_entry_id
             compras = original.sudo().dcasa_compra_ids.filtered(lambda c: not c.anulada_en)
-            if not compras:
-                continue
-            devuelto = R.a_centavos(abs(nota.amount_total_signed))
-            if devuelto >= compras.monto_centavos:
-                compras._anular(self.env._('Nota de crédito %s', nota.name), self.env.user.login)
-            else:
-                compras._devolucion_parcial(nota, self.env.user.login)
+            if compras:
+                # Se suma TODO lo devuelto de la factura, no solo esta nota: varias parciales que juntas la devuelven
+                # entera la anulan (antes la compra seguía activa, con su referido pagado y los puntos de misiones
+                # abiertos, aunque el cliente ya no hubiera comprado nada).
+                if original._dcasa_centavos_devueltos() >= compras.monto_centavos:
+                    compras._anular(self.env._('Nota de crédito %s', nota.name), self.env.user.login)
+                else:
+                    compras._devolucion_parcial(nota, self.env.user.login)
+            original._dcasa_devolver_premios_de_pedidos_cancelados()
         posted._dcasa_reabrir_compras()
         return posted
+
+    def _dcasa_devolver_premios_de_pedidos_cancelados(self):
+        """La otra mitad de «cancelar un pedido no devuelve un premio ya cobrado en su factura»
+        (``sale.order._dcasa_devolver_premios``): cuando esa factura por fin se devuelve entera, los premios de sus
+        pedidos ya cancelados sí vuelven. Así da igual el orden: cancelar y luego la nota de crédito, o al revés.
+        Nunca hace fallar la nota de crédito."""
+        self.ensure_one()
+        try:
+            with self.env.cr.savepoint():
+                if not self._dcasa_devuelta_entera():
+                    return
+                for pedido in self.sudo().invoice_line_ids.sale_line_ids.order_id.filtered(
+                        lambda p: p.state == 'cancel'):
+                    pedido._dcasa_devolver_premios(self.env._(
+                        'Se devolvió la factura %(factura)s del pedido %(pedido)s, que estaba cancelado. Te '
+                        'devolvimos los puntos.', factura=self.name, pedido=pedido.name))
+        except Exception:  # noqa: BLE001 — el programa de puntos nunca frena una nota de crédito
+            _logger.exception('No se pudieron devolver los premios de la factura %s', self.name)
 
     def _dcasa_reabrir_compras(self):
         """Una factura que volvió a borrador y se publica otra vez con su pago todavía puesto vuelve a estar pagada
         sin que Odoo avise (solo avisa cuando el pago se concilia): sin esto, el cliente de una venta real quedaría
         sin los puntos que se anularon por la corrección. Nunca hace fallar la publicación."""
         pagadas = self.filtered(lambda m: m.move_type == 'out_invoice' and not m.dcasa_historica
-                                and m.payment_state in ('paid', 'in_payment'))
+                                and m.payment_state in PAGADA)
         if not pagadas:
             return
         Compra = self.env['dcasa.compra'].sudo()
@@ -209,6 +283,9 @@ class AccountMove(models.Model):
             'compra': compra,
             'por_ganar': 0 if compra else self._dcasa_puntos_por_ganar(),
             'saldo': ficha.dcasa_saldo,
+            # Lo que puede USAR hoy: los puntos de misiones esperan a su primera compra con puntos, y quien debe puntos
+            # no puede usar ninguno. La factura lo dice solo cuando no es igual al saldo.
+            'canjeable': ficha._dcasa_saldo_canjeable() if ficha.dcasa_socio_codigo else 0,
             'canjes': canjes,
             'padrino_codigo': padrino.dcasa_socio_codigo or '',
             'web': self.company_id._dcasa_url_publica_corta(),
@@ -234,3 +311,37 @@ class AccountMoveLine(models.Model):
         if self._dcasa_es_premio():
             return False
         return super()._dcasa_va_aparte()
+
+
+class AccountPartialReconcile(models.Model):
+    _inherit = 'account.partial.reconcile'
+
+    def unlink(self):
+        """Quitar la conciliación de un pago (el botón de la factura, cancelar o borrar el pago, deshacer un extracto)
+        puede dejar sin pagar una factura que ya dio puntos: se mira después de quitarla
+        (``account.move._dcasa_quitar_puntos_si_ya_no_esta_pagada``). Sin sudo aquí: quien no puede quitar la
+        conciliación no llega a tocar ningún punto."""
+        facturas = (self.debit_move_id | self.credit_move_id).move_id.filtered(
+            lambda m: m.move_type == 'out_invoice')
+        res = super().unlink()
+        facturas._dcasa_quitar_puntos_si_ya_no_esta_pagada()
+        return res
+
+
+class AccountPayment(models.Model):
+    _inherit = 'account.payment'
+
+    def write(self, vals):
+        """Un cobro sin asiento contable (sin cuenta de cobros pendientes) paga la factura con su solo estado: si
+        vuelve a borrador, se cancela o se rechaza, la factura deja de estar pagada sin que se quite ninguna
+        conciliación. Se mira después de escribir, como en ``account.partial.reconcile.unlink``."""
+        res = super().write(vals)
+        if 'state' in vals:
+            self.sudo().invoice_ids._dcasa_quitar_puntos_si_ya_no_esta_pagada()
+        return res
+
+    def unlink(self):
+        facturas = self.sudo().invoice_ids
+        res = super().unlink()
+        facturas._dcasa_quitar_puntos_si_ya_no_esta_pagada()
+        return res

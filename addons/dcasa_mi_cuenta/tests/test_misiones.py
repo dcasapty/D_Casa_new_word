@@ -130,8 +130,11 @@ class TestMisionesMiCuenta(MiCuentaComun, HttpCase):
         html = self.url_open(DATOS).text
         self.assertIn('id="completar"', html)
         self.assertIn('name="cumple_dia"', html)
-        self.assertNotIn('name="correo"', html, 'Ya tiene correo: no se pide')
+        self.assertNotIn('id="mc_correo"', html, 'Ya tiene correo: no se pide')
         self.assertIn('todavía no está verificado', html)
+        self.assertIn('¿Lo escribiste mal? Corrígelo', html, 'Sin verificar, lo puede corregir (auditoría 2026-12-03)')
+        # Ya verificado, el correo no se cambia desde la web.
+        self.socia.write({'dcasa_correo_verificado': CORREO, 'dcasa_correo_verificado_en': fields.Datetime.now()})
         respuesta = self.post(f'{DATOS}/completar', correo='otra.persona@example.com', cumple_dia='15', cumple_mes='3')
         self.assertEqual(self.ruta(respuesta), DATOS)
         self.assertIn('Listo: guardamos tus datos.', respuesta.text)

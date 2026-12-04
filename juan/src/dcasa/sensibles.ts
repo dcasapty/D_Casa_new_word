@@ -9,17 +9,76 @@ const CEDULA = /\b(?:PE|E|N|AV|PI|\d{1,2}(?:-?(?:AV|PI|NT))?)-\d{1,4}-\d{3,6}\b/
 
 /** «mi pin es 482913», «clave: 4829», «contraseña 123456»: el PIN de Socios que alguien escribe en el chat. */
 const PIN_ESCRITO = /\b(?:pin|clave|contrase(?:ñ|n)a)\b[^\d\n]{0,20}(\d{4,8})\b/gi;
+/** Lo último que dijo el negocio fue pedirle el PIN: «¿Me das tu PIN de socio?», «escríbeme tu clave de Socios». */
+const PIDE_EL_PIN = /\b(?:pin|clave|contrase(?:ñ|n)a)\b/i;
+/**
+ * Un código suelto de 4 a 8 cifras: sin letras, guiones, barras ni símbolos pegados. Así no es un pedido («S00123», «INV/2026/00123»),
+ * ni un celular con guion («6026-1919»), ni un monto («$1,500», «1500.50»), ni parte de un número más largo.
+ */
+const CODIGO_SUELTO = /(?<![\p{L}\p{N}$.,/#+-])\d{4,8}(?![\p{L}\p{N}/-]|[.,]\d)/gu;
+/** Lo que delata un monto o una medida: «B/. 1500», «USD 1500» antes; «1500 dólares», «200 cm», «160 x 200» después. */
+const MONEDA_ANTES = /(?:\$|b\/\.?|usd|d[oó]lares?|balboas?|\bx|×|\bpor)\s*$/i;
+const UNIDAD_DESPUES = /^\s*(?:d[oó]lares?|usd|balboas?|pesos?|cm|mm|mts?|metros?|pulgadas?|puntos?|x\b|por\b|%)/i;
+/** Un celular de Panamá escrito de corrido: ocho cifras que empiezan por 6. */
+const CELULAR_DE_CORRIDO = /^6\d{7}$/;
 
 export const MARCA_PIN_ESCRITO = "[PIN retirado]";
 
-/** Los PIN que aparecen escritos en un texto (para borrarlos del historial local después del turno). */
-export function pinesEscritos(texto: string): string[] {
-  return [...texto.matchAll(PIN_ESCRITO)].map((m) => m[1]);
+/** Con qué se decide si un número suelto es el PIN: lo que se dijo justo antes y el número de la conversación. */
+export interface ContextoDePin {
+  /** Lo último que dijo el negocio (el asistente o una vendedora) antes de este mensaje del cliente. */
+  anterior?: string | null;
+  /** El número de esta conversación (WhatsApp): nunca se tapa, ni entero ni sus últimas cifras. */
+  celular?: string | null;
 }
 
-/** El texto con los PIN tapados: es lo que viaja a Odoo (la historia que ven las vendedoras no necesita el PIN del socio). */
-export function taparPines(texto: string): string {
-  return texto.replace(PIN_ESCRITO, (m, pin: string) => m.replace(pin, MARCA_PIN_ESCRITO));
+/** ¿Lo último que dijo el negocio fue pedirle el PIN? Solo entonces un número suelto se lee como su respuesta. */
+export function pideElPin(anterior: string | null | undefined): boolean {
+  return !!anterior && PIDE_EL_PIN.test(anterior);
+}
+
+/**
+ * Los códigos sueltos de un texto que son la respuesta a «¿me das tu PIN?» (auditoría 2026-12-03: «482913» a secas viajaba a Odoo
+ * sin tapar y las vendedoras lo leían). Sin esa pregunta antes, ninguno: un número suelto puede ser cualquier cosa. Y aun con ella,
+ * no un celular, ni un monto, ni una medida, ni el número de la propia conversación.
+ */
+function codigosEnRespuesta(texto: string, contexto: ContextoDePin): { pin: string; desde: number }[] {
+  if (!pideElPin(contexto.anterior)) return [];
+  const propio = (contexto.celular ?? "").replace(/\D/g, "");
+  const hallados: { pin: string; desde: number }[] = [];
+  for (const m of texto.matchAll(CODIGO_SUELTO)) {
+    const pin = m[0];
+    const desde = m.index ?? 0;
+    if (CELULAR_DE_CORRIDO.test(pin) || (propio && propio.endsWith(pin))) continue;
+    if (MONEDA_ANTES.test(texto.slice(0, desde)) || UNIDAD_DESPUES.test(texto.slice(desde + pin.length))) continue;
+    hallados.push({ pin, desde });
+  }
+  return hallados;
+}
+
+/**
+ * Los PIN que aparecen escritos en un texto (para borrarlos del historial local después del turno): los que vienen con su palabra
+ * («mi pin es…») y, si `contexto` dice que se lo acababan de pedir, también el código suelto.
+ */
+export function pinesEscritos(texto: string, contexto: ContextoDePin = {}): string[] {
+  const conPalabra = [...texto.matchAll(PIN_ESCRITO)].map((m) => m[1]);
+  const sueltos = codigosEnRespuesta(texto, contexto).map((c) => c.pin);
+  return [...new Set([...conPalabra, ...sueltos])];
+}
+
+/**
+ * El texto con los PIN tapados: es lo que viaja a Odoo (la historia que ven las vendedoras no necesita el PIN del socio). Con
+ * `contexto`, también el código suelto que responde a «¿me das tu PIN?».
+ */
+export function taparPines(texto: string, contexto: ContextoDePin = {}): string {
+  let salida = "";
+  let cursor = 0;
+  for (const { pin, desde } of codigosEnRespuesta(texto, contexto)) {
+    salida += texto.slice(cursor, desde) + MARCA_PIN_ESCRITO;
+    cursor = desde + pin.length;
+  }
+  salida += texto.slice(cursor);
+  return salida.replace(PIN_ESCRITO, (m, pin: string) => m.replace(pin, MARCA_PIN_ESCRITO));
 }
 
 export const MARCA_TARJETA = "[número de tarjeta retirado]";

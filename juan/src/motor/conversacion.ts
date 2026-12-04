@@ -20,7 +20,7 @@ import { crudoDe, entranteDeCrudo, prepararEntrante } from "../canales/preparar"
 import { noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
 import { FRASES_FIJAS_CON_ICONO, contextoDelChat, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
 import { analizar, detectarSerHumano, notaDeCorreccion, quitarGraves, TEXTO_FUGA, TEXTO_SIN_DATO, limpiarForma, type ContextoRevision } from "../dcasa/salvaguardas";
-import { pinesEscritos, taparPines, textoParaElModelo } from "../dcasa/sensibles";
+import { pinesEscritos, taparPines, textoParaElModelo, type ContextoDePin } from "../dcasa/sensibles";
 import { TEXTO_FALLO_TECNICO, TEXTO_TOPE_DIARIO, textoPasoAVendedora } from "../dcasa/textos";
 import { aMilisegundosOdoo, OdooError, type AdjuntoOdoo, type CuerpoComentario, type CuerpoMensaje, type DefHerramienta, type EstadoOdoo, type MotivoSinLeer, type OdooApi, type ParteOdoo, type RespuestaMensaje, type ResultadoUbicacion } from "../odoo/cliente";
 import type { Env } from "../env";
@@ -505,6 +505,18 @@ export class MotorConversacion {
   private canalId(): CanalId {
     return this.kv.texto("canal") as CanalId;
   }
+  /**
+   * Para reconocer el PIN de Socios escrito a secas («482913»): lo último que dijo el negocio ANTES del mensaje `idMensaje` del
+   * cliente y el número de esta conversación (`dcasa/sensibles.ts`, auditoría 2026-12-03).
+   */
+  private contextoDePin(idMensaje: string | null): ContextoDePin {
+    const recientes = this.mensajes.ultimos(12);
+    const hasta = idMensaje ? recientes.findIndex((m) => m.id_mensaje === idMensaje) : -1;
+    const previos = hasta >= 0 ? recientes.slice(0, hasta) : recientes;
+    const anterior = [...previos].reverse().find((m) => m.rol !== "cliente")?.texto ?? null;
+    return { anterior, celular: this.idExterno() };
+  }
+
   private idExterno(): string {
     return this.kv.texto("id_externo") ?? "";
   }
@@ -706,7 +718,7 @@ export class MotorConversacion {
     this.cola.agregar(
       "mensaje",
       {
-        ...this.cuerpoDeMensaje(e, taparPines(texto), "cliente", "entrante", lista),
+        ...this.cuerpoDeMensaje(e, taparPines(texto, this.contextoDePin(e.id_mensaje)), "cliente", "entrante", lista),
         ...(e.cita ? { cita: { id_canal: e.cita.id, ...(e.cita.texto ? { texto: textoDeCita(taparPines(e.cita.texto)) } : {}) } } : {}),
         ...(e.reenviado ? { reenviado: e.reenviado } : {}),
       } satisfies CuerpoMensaje,
@@ -2259,7 +2271,7 @@ export class MotorConversacion {
     this.kv.poner("llamadas_t1", registro.llamadas.length);
     for (const pin of new Set(registro.pines)) this.mensajes.redactar(pin, MARCA_PIN);
     // Un PIN escrito en el chat no se queda en la historia que se le muestra al modelo, lo haya usado o no.
-    for (const pin of new Set(pend.flatMap((p) => pinesEscritos(p.texto)))) this.mensajes.redactar(pin, MARCA_PIN);
+    for (const pin of new Set(pend.flatMap((p) => pinesEscritos(p.texto, this.contextoDePin(p.id_mensaje))))) this.mensajes.redactar(pin, MARCA_PIN);
     if (registro.pasoAVendedora) this.kv.poner("pausa_hasta", this.deps.ahora() + cfg.pausa_por_defecto_minutos * 60_000);
   }
 

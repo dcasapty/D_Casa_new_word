@@ -228,7 +228,12 @@ class DcasaCompra(models.Model):
 
         Todo lo que el libro tiene de esta compra se contrarresta: los puntos, el referido y también lo que una
         devolución parcial ya había descontado; si no, el socio quedaría con puntos de menos. ``por_factura``: la
-        factura misma se deshizo (borrador, cancelada, eliminada) y no una devolución ni una decisión a mano.
+        factura misma se deshizo (borrador, cancelada, eliminada, o dejó de estar pagada) y no una devolución ni una
+        decisión a mano.
+
+        Y lo que esos puntos respaldaban se vuelve a mirar (auditoría 2026-12-03): los premios que el comprador o su
+        padrino tenían pedidos y ya no les alcanzan se cancelan, y Gerencia recibe un aviso si alguno quedó debiendo
+        puntos o ya había gastado puntos de misiones (``dcasa.canje._revisar_respaldo``).
         """
         motivo = (motivo or '').strip()
         if not motivo:
@@ -254,6 +259,13 @@ class DcasaCompra(models.Model):
             if asientos.filtered(lambda a: a.tipo == 'referido'):
                 # Se suelta el sello para que la primera compra de verdad sí pague.
                 compra.partner_id.dcasa_referido_pagado_en = False
+            # A quién se le movieron puntos: al comprador (también pierde lo que le abría sus puntos de misiones) y,
+            # si se deshizo un referido, a su padrino.
+            Canje = self.env['dcasa.canje']
+            Canje._revisar_respaldo(compra.partner_id, self.env._('se le anuló la compra %s', compra.name), autor)
+            Canje._revisar_respaldo(
+                (asientos - ya_reversados).partner_id - compra.partner_id,
+                self.env._('se le deshizo el bono por la compra %s de su invitado, que se anuló', compra.name), autor)
         return True
 
     def action_anular(self):
@@ -276,3 +288,6 @@ class DcasaCompra(models.Model):
             self.env['dcasa.movimiento']._asentar(
                 self.partner_id, 'ajuste', puntos, autor, compra_id=self.id,
                 motivo=f'Devolución parcial ({nota_credito.name}) de la compra {self.name}')
+            self.env['dcasa.canje']._revisar_respaldo(
+                self.partner_id, self.env._('se le descontaron puntos por una devolución de la compra %s', self.name),
+                autor)

@@ -44,6 +44,9 @@
                        filter_domain="['|', '|', ('partner_id', 'ilike', self), ('codigo', 'ilike', self), ('celular', 'ilike', self)]"/>
                 <field name="vendedora_id"/>
                 <filter name="con_saldo" string="Con puntos" domain="[('saldo', '&gt;', 0)]"/>
+                <!-- Quien ya gastó puntos que después se le quitaron (una compra anulada, el bono de un invitado que
+                     devolvió): el libro queda en negativo, no puede pedir premios y lo repone con sus compras. -->
+                <filter name="deben" string="Deben puntos" domain="[('saldo', '&lt;', 0)]"/>
                 <separator/>
                 <filter name="sin_reclamar" string="Sin reclamar" domain="[('reclamada', '=', False)]"/>
                 <filter name="reclamadas" string="Cuenta reclamada" domain="[('reclamada', '=', True)]"/>

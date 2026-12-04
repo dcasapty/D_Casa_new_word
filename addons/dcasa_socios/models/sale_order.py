@@ -1,8 +1,15 @@
+import logging
+
+from markupsafe import Markup
+
 from odoo import api, fields, models
 from odoo.addons.dcasa_invoice.models import lineas as lineas_factura
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import float_compare
 
 from . import reglas as R
+
+_logger = logging.getLogger(__name__)
 
 # Cómo pueden usarse los puntos en el carrito de la tienda web (parámetro
 # ``dcasa_socios.puntos_en_carrito``). La dueña todavía no decidió: los dos modos están probados.
@@ -11,6 +18,13 @@ from . import reglas as R
 #              sale de canje.puntosPorDolar en puntos.json.
 PARAM_PUNTOS_EN_CARRITO = 'dcasa_socios.puntos_en_carrito'
 MODOS_PUNTOS_EN_CARRITO = ('premios', 'todo')
+# Lo que decide cuánto descuenta la línea de un premio. Lo pone el sistema al aplicar el canje
+# (``dcasa.canje._aplicar_en_venta``) y después no se cambia: ni el importe, ni la cantidad, ni el impuesto, ni a qué
+# canje apunta (auditoría 2026-12-03: con un premio de $10 puesto, bastaba editar la línea para descontar $300).
+CAMPOS_DEL_PREMIO = frozenset({'price_unit', 'technical_price_unit', 'product_uom_qty', 'discount', 'tax_ids',
+                               'product_id', 'product_uom_id', 'order_id', 'dcasa_canje_id'})
+# Cuánto puede diferir lo que descuenta la línea del valor del premio: el centavo del redondeo del ITBMS.
+CENTAVO = 0.01
 
 
 class SaleOrder(models.Model):
@@ -20,6 +34,13 @@ class SaleOrder(models.Model):
                                      string='Código de socio')
     dcasa_socio_saldo = fields.Integer(related='partner_id.commercial_partner_id.dcasa_saldo',
                                        string='Puntos del cliente')
+    dcasa_socio_canjeable = fields.Integer(
+        string='Puntos que puede usar', compute='_compute_dcasa_socio_canjeable',
+        help='Lo que el cliente puede usar hoy. Es menos que sus puntos mientras tenga puntos de misiones sin una '
+             'compra que le haya dado puntos, o si debe puntos. Sale del libro: no se guarda en ningún sitio.')
+    dcasa_socio_con_candado = fields.Boolean(
+        compute='_compute_dcasa_socio_canjeable',
+        help='Lo que puede usar no es igual a sus puntos: solo entonces se enseña «Puntos que puede usar».')
     dcasa_referido_por_id = fields.Many2one(
         'res.partner', string='Invitado por', copy=False, index='btree_not_null',
         compute='_compute_dcasa_referido_por_id', store=True, readonly=False, precompute=True,
@@ -34,6 +55,15 @@ class SaleOrder(models.Model):
             padrino = order.partner_id.commercial_partner_id.dcasa_referido_por_id
             # El padrino ya registrado manda; si no hay, se conserva la propuesta (p. ej. el link web).
             order.dcasa_referido_por_id = padrino or order.dcasa_referido_por_id
+
+    @api.depends('partner_id')
+    def _compute_dcasa_socio_canjeable(self):
+        for order in self:
+            ficha = order.partner_id.commercial_partner_id.sudo()
+            usable = ficha._dcasa_saldo_canjeable() if ficha.id and ficha.dcasa_socio_codigo else 0
+            order.dcasa_socio_canjeable = usable
+            order.dcasa_socio_con_candado = bool(ficha.id and ficha.dcasa_socio_codigo
+                                                 and usable != ficha.dcasa_saldo)
 
     @api.depends('partner_id')
     def _compute_dcasa_padrino_fijo(self):
@@ -53,6 +83,7 @@ class SaleOrder(models.Model):
                 raise UserError(self.env._(
                     'Esta venta queda en negativo (%s) por el premio del programa Socios. Quita el premio o agrega '
                     'productos antes de confirmarla.', order.currency_id.format(order.amount_total)))
+            order._dcasa_exigir_premios_intactos()
             order.order_line.dcasa_canje_id._entregar(
                 self.env.user.login, sale_order=order, partner=order.partner_id.commercial_partner_id)
         res = super().action_confirm()
@@ -61,15 +92,85 @@ class SaleOrder(models.Model):
                 order.partner_id._dcasa_asignar_padrino(order.dcasa_referido_por_id)
         return res
 
+    def _dcasa_exigir_premios_intactos(self):
+        """Al confirmar: cada línea de premio descuenta lo que vale su canje, ni un centavo más. Una sola unidad, sin
+        descuento encima y con el producto del premio. Si alguien la cambió (o un recálculo de precios la dejó en
+        cero, y el socio perdía sus puntos sin descuento), la venta no se confirma: se quita el premio y se vuelve a
+        cobrar con «Cobrar premio»."""
+        self.ensure_one()
+        producto = self.env.ref('dcasa_socios.product_premio_canje').sudo()
+        for linea in self._dcasa_lineas_premio().sudo():
+            canje = linea.dcasa_canje_id
+            intacta = (
+                linea.product_id == producto
+                and float_compare(linea.product_uom_qty, 1.0, precision_digits=3) == 0
+                and not linea.discount
+                and linea.price_total <= 0
+                and abs(abs(linea.price_total) - canje.valor) <= CENTAVO + 1e-6
+            )
+            if not intacta:
+                raise UserError(self.env._(
+                    'El premio %(codigo)s vale %(valor)s y en esta venta su línea descuenta %(linea)s. La línea de un '
+                    'premio no se cambia a mano: quítala y vuelve a cobrarlo con «Cobrar premio» (el código sigue '
+                    'sirviendo).', codigo=canje.codigo, valor=R.como_dolares(R.a_centavos(canje.valor)),
+                    linea=R.como_dolares(R.a_centavos(abs(linea.price_total)))))
+
+    def _dcasa_lineas_con_premio_cobrado(self):
+        """Las líneas de premio cuyo descuento ya se cobró: están en una factura de cliente publicada que no se ha
+        devuelto entera con notas de crédito."""
+        self.ensure_one()
+        return self._dcasa_lineas_premio().sudo().filtered(lambda linea: linea.invoice_lines.move_id.filtered(
+            lambda m: m.move_type == 'out_invoice' and m.state == 'posted' and not m._dcasa_devuelta_entera()))
+
+    def _dcasa_devolver_premios(self, motivo):
+        """Devuelve los puntos de los premios de este pedido que NO se llegaron a cobrar (asiento contrario; el libro
+        no se edita). Los que ya se cobraron en una factura publicada se quedan como están y se avisa: cancelar el
+        pedido no deshace esa factura, y devolver sus puntos dejaba usarlos otra vez (auditoría 2026-12-03). Vuelven
+        solos cuando la factura se devuelve entera (``account.move._dcasa_devolver_premios_de_pedidos_cancelados``).
+        Devuelve los canjes que se quedaron sin devolver."""
+        self.ensure_one()
+        lineas = self._dcasa_lineas_premio().sudo()
+        cobradas = self._dcasa_lineas_con_premio_cobrado()
+        (lineas - cobradas).dcasa_canje_id._devolver_por_pedido(motivo, self.env.user.login)
+        retenidos = cobradas.dcasa_canje_id.filtered(lambda canje: canje.estado == 'entregado')
+        if retenidos:
+            self._dcasa_avisar_premio_cobrado(cobradas.filtered(lambda linea: linea.dcasa_canje_id in retenidos))
+        return retenidos
+
+    def _dcasa_avisar_premio_cobrado(self, lineas):
+        """Le dice a quien cancela (aviso que se queda hasta cerrarlo) y deja en el pedido una nota: los puntos de ese
+        premio no vuelven mientras su factura siga en pie. Nunca hace fallar la cancelación."""
+        self.ensure_one()
+        try:
+            with self.env.cr.savepoint():
+                for linea in lineas:
+                    canje = linea.dcasa_canje_id
+                    facturas = ', '.join(linea.invoice_lines.move_id.filtered(
+                        lambda m: m.move_type == 'out_invoice' and m.state == 'posted').mapped('name'))
+                    texto = self.env._(
+                        'El premio %(codigo)s (%(premio)s) ya se cobró en la factura %(facturas)s, que sigue en pie: '
+                        'sus %(puntos)s puntos NO vuelven al cancelar el pedido %(pedido)s. Si la venta se deshace de '
+                        'verdad, Gerencia hace la nota de crédito de esa factura por el total y los puntos vuelven '
+                        'solos.', codigo=canje.codigo, premio=canje.premio_nombre, facturas=facturas,
+                        puntos=R.como_puntos(canje.puntos), pedido=self.name)
+                    self.sudo().message_post(body=Markup('<p>%s</p>') % texto, message_type='comment',
+                                             subtype_xmlid='mail.mt_note')
+                    persona = self.env.user.partner_id
+                    if persona:
+                        self.env['bus.bus']._sendone(persona, 'simple_notification', {
+                            'type': 'warning', 'sticky': True,
+                            'title': self.env._('Los puntos del premio no vuelven'), 'message': texto})
+        except Exception:  # noqa: BLE001 — un aviso nunca hace fallar la cancelación
+            _logger.exception('No se pudo avisar del premio ya cobrado del pedido %s', self.name)
+
     def _action_cancel(self):
         """Un pedido cancelado nunca consumió sus premios: los puntos vuelven con un asiento contrario
-        (el libro no se edita). Vale para el carrito web y para la venta del mostrador."""
+        (el libro no se edita). Vale para el carrito web y para la venta del mostrador. Salvo el premio que ya se
+        cobró en una factura publicada que sigue en pie: ese no vuelve (``_dcasa_devolver_premios``)."""
         for order in self:
-            canjes = order.order_line.dcasa_canje_id
-            if canjes:
-                canjes._devolver_por_pedido(
-                    self.env._('Se canceló el pedido %s. Te devolvimos los puntos.', order.name),
-                    self.env.user.login)
+            if order.order_line.dcasa_canje_id:
+                order._dcasa_devolver_premios(
+                    self.env._('Se canceló el pedido %s. Te devolvimos los puntos.', order.name))
         return super()._action_cancel()
 
     def _get_update_prices_lines(self):
@@ -365,7 +466,49 @@ class SaleOrderLine(models.Model):
     def write(self, vals):
         if vals.get('dcasa_canje_id'):
             self._dcasa_exigir_servidor_para_el_premio()
+        if CAMPOS_DEL_PREMIO.intersection(vals) and not self._dcasa_lo_escribe_el_sistema():
+            premios = self.filtered(lambda linea: linea.dcasa_canje_id and linea._dcasa_premio_cambiaria(vals))
+            if premios and not (self - premios):
+                # Alguien edita la línea del premio: no. Vale para cualquiera (también Gerencia): lo que descuenta un
+                # premio lo pone su canje.
+                raise UserError(self.env._(
+                    'La línea de un premio no se cambia: lo que descuenta lo pone el premio (%s). Si no va en esta '
+                    'venta, quítala; el código sigue sirviendo para otra.',
+                    ', '.join(premios.dcasa_canje_id.mapped('codigo'))))
+            if premios:
+                # Un cambio a muchas líneas a la vez (p. ej. «descuento en todas las líneas»): va a los productos y el
+                # premio se queda entero.
+                libres = {campo: valor for campo, valor in vals.items() if campo not in CAMPOS_DEL_PREMIO}
+                if libres:
+                    super(SaleOrderLine, premios).write(libres)
+                return super(SaleOrderLine, self - premios).write(vals)
         return super().write(vals)
+
+    @api.model
+    def _dcasa_lo_escribe_el_sistema(self):
+        """El servidor aplicando el canje (``_aplicar_en_venta``) o un proceso con ``sudo()`` (la tienda web)."""
+        return bool(self.env.su or self.env.context.get('dcasa_aplicando_premio'))
+
+    def _dcasa_premio_cambiaria(self, vals):
+        """¿Estos valores cambian de verdad lo que descuenta esta línea de premio? Volver a escribir lo mismo (lo hace
+        la pantalla al guardar) no es un cambio."""
+        self.ensure_one()
+        for campo in CAMPOS_DEL_PREMIO.intersection(vals):
+            valor, actual, tipo = vals[campo], self[campo], self._fields[campo].type
+            if tipo in ('float', 'monetary'):
+                if float_compare(valor or 0.0, actual or 0.0, precision_digits=6):
+                    return True
+            elif tipo == 'many2one':
+                if (valor or False) != (actual.id or False):
+                    return True
+            elif tipo == 'many2many':
+                reemplazo = (isinstance(valor, (list, tuple)) and len(valor) == 1 and len(valor[0]) == 3
+                             and valor[0][0] == 6)
+                if not reemplazo or set(valor[0][2]) != set(actual.ids):
+                    return True
+            elif valor != actual:
+                return True
+        return False
 
     @api.model
     def _dcasa_exigir_servidor_para_el_premio(self):

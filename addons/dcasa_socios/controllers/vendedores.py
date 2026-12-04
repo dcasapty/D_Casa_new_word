@@ -123,10 +123,11 @@ class VendedoresDcasa(http.Controller):
         except UserError as error:
             self._avisar(error.args[0], 'danger')
         else:
+            # Las horas son las de las reglas con que se pidió (``_pedir`` no deja pedir si falta la cifra).
             horas = (RV.seccion(request.env['dcasa.vend.reglas']._vigentes()).get('canje') or {}).get(
-                'vigenciaDelCodigoHoras') or 72
-            self._avisar(f'Tu código es {canje.codigo}. Recógelo en la tienda en las próximas {horas} horas.',
-                         'success')
+                'vigenciaDelCodigoHoras')
+            plazo = f' en las próximas {horas:g} horas' if horas else ''
+            self._avisar(f'Tu código es {canje.codigo}. Recógelo en la tienda{plazo}.', 'success')
         return request.redirect('/socios/vendedor')
 
     @http.route('/socios/vendedor/canjes/<string:codigo>/cancelar', type='http', auth='public', website=True,

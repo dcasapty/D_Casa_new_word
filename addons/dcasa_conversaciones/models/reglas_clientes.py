@@ -11,6 +11,13 @@ Función pura: ``redactar(reglas, base_url)`` no toca la base ni lee archivos (e
 from odoo.addons.dcasa_socios.models import reglas as R
 
 PENDIENTE = 'PENDIENTE'
+# Lo que cada misión le pide al socio, en sus palabras (las cifras salen de puntos.json, sección «misiones»).
+MISIONES = {
+    'registro': 'por registrarte en el programa (si llegaste invitado por otro socio ganas el bono de invitado con tu '
+                'primera compra, no esta misión)',
+    'perfil': 'por completar tus datos en Mi cuenta: tu correo verificado y tu cumpleaños',
+    'resena': 'cuando publicamos una opinión tuya de un producto que compraste',
+}
 
 
 def _falta(valor):
@@ -51,9 +58,34 @@ def _como_se_ganan(reglas):
     lineas.append('Los puntos se suman cuando la factura queda pagada, no antes.')
     bienvenida = reglas.get('bienvenida', {}).get('puntos')
     if not _falta(bienvenida):
-        lineas.append('Registrarte no da puntos: los puntos vienen de tus compras.' if bienvenida == 0
-                      else f'Al registrarte recibes {_puntos(bienvenida)}.')
+        if bienvenida:
+            lineas.append(f'Al registrarte recibes {_puntos(bienvenida)}.')
+        elif 'registro' not in R.misiones_activas(reglas):
+            # Con la misión «registrarse» encendida esa frase mentiría: la explican las misiones, más abajo.
+            lineas.append('Registrarte no da puntos: los puntos vienen de tus compras.')
         cifras['puntos_de_bienvenida'] = bienvenida
+    return lineas, cifras
+
+
+def _misiones(reglas):
+    """Las misiones con cifra (una en ``null`` está apagada y no se menciona) y su candado: se ven enseguida y se usan
+    después de la primera compra que suma puntos."""
+    lineas, cifras = [], {}
+    activas = R.misiones_activas(reglas)
+    if not activas:
+        return lineas, cifras
+    for clave, puntos in activas.items():
+        lineas.append(f'Misión: ganas {_puntos(puntos)} {MISIONES[clave]}. Una sola vez.')
+        cifras[f'mision_{clave}'] = puntos
+    minima = reglas.get('acumulacion', {}).get('compraMinimaCentavos')
+    cuenta = f' (una compra de {R.como_dolares(minima)} o más)' if not _falta(minima) and minima > 0 else ''
+    lineas.append('Los puntos de misiones se ven en tu saldo enseguida, pero los puedes usar después de tu primera '
+                  f'compra que sume puntos{cuenta}.')
+    # La espera después de esa compra (misiones.candado): en null no existe, y no se menciona.
+    espera = (reglas.get('misiones', {}).get('candado') or {}).get('diasDeEsperaTrasLaPrimeraCompra')
+    if isinstance(espera, int) and not isinstance(espera, bool) and espera > 0:
+        lineas.append(f'Después de esa primera compra esperan {espera} días.')
+        cifras['dias_de_espera_de_misiones'] = espera
     return lineas, cifras
 
 
@@ -117,7 +149,7 @@ def redactar(reglas, base_url=''):
     """Reglas del programa en lenguaje de cliente: ``{version, resumen, cifras, pendientes, enlaces, aviso}``."""
     base = (base_url or '').rstrip('/')
     resumen, cifras = [], {}
-    for seccion in (_como_se_ganan, _como_se_usan, _referidos, _vencimiento_y_cumpleanos):
+    for seccion in (_como_se_ganan, _misiones, _como_se_usan, _referidos, _vencimiento_y_cumpleanos):
         lineas, valores = seccion(reglas)
         resumen += lineas
         cifras.update(valores)

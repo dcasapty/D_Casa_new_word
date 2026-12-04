@@ -417,9 +417,19 @@ class TestMisionPerfil(MisionesCommon):
 
     def test_desde_la_web_solo_se_llena_lo_vacio(self):
         socio = self.nuevo_socio(cumple='02-14', correo='ya.tenia@example.com')
+        socio.write({'dcasa_correo_verificado': 'ya.tenia@example.com',
+                     'dcasa_correo_verificado_en': fields.Datetime.now()})
         self.assertEqual(socio._dcasa_completar_datos(correo='otro@example.com', cumple='12-24'), {})
         self.assertEqual((socio.email, socio.dcasa_cumple), ('ya.tenia@example.com', '02-14'),
-                         'Un cumpleaños ya puesto no se mueve (cobraría el regalo dos veces)')
+                         'Un correo verificado y un cumpleaños ya puesto no se mueven (cobraría el regalo dos veces)')
+        # Un correo que todavía NO está verificado sí se corrige (auditoría 2026-12-03: uno mal escrito no tenía
+        # arreglo sin escribir por WhatsApp); el cumpleaños ya puesto, tampoco así.
+        sin_verificar = self.nuevo_socio(nombre='Sin Verificar', cumple='02-14', correo='mal.escrito@example.com')
+        self.assertEqual(sin_verificar._dcasa_completar_datos(correo='bien.escrito@example.com', cumple='12-24'),
+                         {'email': 'bien.escrito@example.com'})
+        self.assertEqual((sin_verificar.email, sin_verificar.dcasa_cumple), ('bien.escrito@example.com', '02-14'))
+        self.assertEqual(sin_verificar._dcasa_completar_datos(correo='Bien.Escrito@Example.com'), {},
+                         'El mismo correo no gasta un intento ni cambia nada')
         vacio = self.nuevo_socio(nombre='Vacío Datos')
         guardado = vacio._dcasa_completar_datos(correo=' Vacio.Datos@Gmail.com ', cumple='12-24')
         self.assertEqual(guardado, {'email': 'vacio.datos@gmail.com', 'dcasa_cumple': '12-24'})

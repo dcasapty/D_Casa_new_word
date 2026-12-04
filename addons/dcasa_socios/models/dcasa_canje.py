@@ -1,3 +1,5 @@
+import calendar
+import logging
 from datetime import datetime, time, timedelta
 
 import pytz
@@ -7,6 +9,10 @@ from odoo.exceptions import AccessError, UserError
 
 from . import reglas as R
 from .dcasa_compra import TZ_PANAMA
+
+_logger = logging.getLogger(__name__)
+# Quién recibe los avisos del programa (los mismos que ajustan puntos): Ventas administrador = Gerencia.
+GRUPO_GERENCIA = 'sales_team.group_sale_manager'
 
 ESTADOS_CANJE = [
     ('solicitado', 'Pendiente de entregar'),
@@ -184,17 +190,7 @@ class DcasaCanje(models.Model):
             raise UserError(self.env._(
                 'Ya tienes ese premio pedido (código %s). Enséñalo en la tienda antes de que venza.',
                 pendiente.codigo))
-        # Lo que se puede USAR: los puntos de misiones no se canjean hasta la primera compra que dé puntos
-        # (misiones.py, _dcasa_saldo_canjeable). Sin misiones, es el saldo de siempre.
-        saldo = ficha.dcasa_saldo
-        canjeable = ficha._dcasa_saldo_canjeable()
-        if canjeable < puntos_del_premio:
-            if saldo >= puntos_del_premio:
-                raise UserError(self.env._(
-                    'Tus puntos de misiones se pueden usar después de tu primera compra que sume puntos. Hoy puedes '
-                    'usar %s puntos.', R.como_puntos(canjeable)))
-            raise UserError(self.env._('Te faltan %s puntos para ese premio.',
-                                       R.como_puntos(R.faltan_para(canjeable, puntos_del_premio))))
+        self._exigir_puntos_para_pedir(ficha, puntos_del_premio, reglas)
 
         ahora = fields.Datetime.now()
         for _intento in range(10):
@@ -221,6 +217,168 @@ class DcasaCanje(models.Model):
         return canje
 
     # ------------------------------------------------------------------------
+    # Lo que respalda un premio pedido (auditoría 2026-12-03)
+    # ------------------------------------------------------------------------
+
+    @api.model
+    def _exigir_puntos_para_pedir(self, ficha, puntos_del_premio, reglas):
+        """Lo que se puede USAR: los puntos de misiones no se canjean hasta la primera compra que dé puntos
+        (misiones.py, ``_dcasa_saldo_canjeable``); ``_usable_con`` añade la espera de puntos.json
+        (``misiones.candado.diasDeEsperaTrasLaPrimeraCompra``), hoy apagada (null). Sin misiones, es el saldo de
+        siempre."""
+        saldo = ficha.dcasa_saldo
+        canjeable = min(ficha._dcasa_saldo_canjeable(), self._usable_con(ficha, saldo, reglas))
+        if canjeable >= puntos_del_premio:
+            return
+        if saldo < puntos_del_premio:
+            raise UserError(self.env._('Te faltan %s puntos para ese premio.',
+                                       R.como_puntos(R.faltan_para(canjeable, puntos_del_premio))))
+        dias = self._espera_de_misiones(reglas)
+        if dias and ficha._dcasa_compras_con_puntos():
+            raise UserError(self.env._(
+                'Tus puntos de misiones se pueden usar %(dias)s días después de tu primera compra que sume '
+                'puntos. Hoy puedes usar %(puntos)s puntos.', dias=dias, puntos=R.como_puntos(canjeable)))
+        raise UserError(self.env._(
+            'Tus puntos de misiones se pueden usar después de tu primera compra que sume puntos. Hoy puedes '
+            'usar %s puntos.', R.como_puntos(canjeable)))
+
+    @api.model
+    def _espera_de_misiones(self, reglas=None):
+        """Los días que los puntos de misiones esperan DESPUÉS de la primera compra con puntos, o ``None`` si no hay
+        espera. La cifra vive solo en puntos.json (``misiones.candado.diasDeEsperaTrasLaPrimeraCompra``) y hoy es
+        ``null``: la decide la dueña; aquí no se inventa ninguna."""
+        candado = ((reglas or R.cargar_reglas()).get('misiones') or {}).get('candado') or {}
+        dias = candado.get('diasDeEsperaTrasLaPrimeraCompra')
+        return dias if isinstance(dias, int) and not isinstance(dias, bool) and dias > 0 else None
+
+    @api.model
+    def _candado_de_misiones_abierto(self, ficha, reglas=None):
+        """¿Puede usar ya sus puntos de misiones? Con una compra activa que le dio puntos y, si hay espera, cuando la
+        primera de esas compras ya tiene esos días."""
+        compras = ficha._dcasa_compras_con_puntos()
+        if not compras:
+            return False
+        dias = self._espera_de_misiones(reglas)
+        if not dias:
+            return True
+        return min(compras.mapped('registrada_en')) <= fields.Datetime.now() - timedelta(days=dias)
+
+    @api.model
+    def _usable_con(self, ficha, saldo, reglas=None):
+        """Lo que la ficha podría usar si su saldo fuera ``saldo``: todo, salvo sus puntos de misiones mientras el
+        candado siga cerrado. Nunca menos de cero: quien debe puntos no puede usar ninguno."""
+        ficha = ficha.commercial_partner_id.sudo()
+        return R.saldo_canjeable(saldo, ficha._dcasa_puntos_de_misiones(),
+                                 self._candado_de_misiones_abierto(ficha, reglas))
+
+    def _exigir_respaldo(self):
+        """Antes de entregar: el premio sigue respaldado por puntos que el socio puede usar. Entre pedirlo y recogerlo
+        pueden haberle anulado la compra que le daba esos puntos (o la que le abría los de misiones), o haberlo
+        suspendido: entonces no se entrega. Lo normal es que ni llegue aquí: al anular una compra los premios pendientes
+        que ya no alcanzan se cancelan solos (``_revisar_respaldo``)."""
+        self.ensure_one()
+        ficha = self.partner_id.sudo()
+        if ficha.dcasa_socio_estado != 'activo':
+            raise UserError(self.env._(
+                '%(socio)s está suspendido en el programa: mientras lo esté no se le entregan premios (%(codigo)s).',
+                socio=ficha.display_name, codigo=self.codigo))
+        ficha.invalidate_recordset(['dcasa_saldo'])
+        # El saldo ya tiene descontado este premio (se reservó al pedirlo): se mira lo que tendría sin él.
+        if self._usable_con(ficha, ficha.dcasa_saldo + self.puntos) < self.puntos:
+            raise UserError(self.env._(
+                'El premio %(codigo)s ya no se puede entregar: a %(socio)s ya no le alcanzan los puntos que puede '
+                'usar (se le anuló una compra, o todavía no tiene una compra que le abra sus puntos de misiones). '
+                'Cancela el premio para devolverle sus puntos.', codigo=self.codigo, socio=ficha.display_name))
+
+    @api.model
+    def _revisar_respaldo(self, fichas, causa, autor):
+        """Después de quitarle puntos a un socio (una compra anulada, una devolución): los premios que tenía PEDIDOS y
+        ya no caben en lo que puede usar se cancelan, del más nuevo al más viejo (sus puntos vuelven con el asiento
+        contrario de siempre), y se avisa a Gerencia. También se le avisa si quedó debiendo puntos o si ya había
+        gastado puntos de misiones y se quedó sin una compra que los respalde: eso no se deshace solo.
+
+        ``causa`` es lo que pasó, para el aviso («se anuló la compra INV/…»). Nunca hace fallar lo que la llamó."""
+        for ficha in fichas.sudo():
+            try:
+                with self.env.cr.savepoint():
+                    self._revisar_respaldo_de(ficha, causa, autor)
+            except Exception:  # noqa: BLE001 — el programa de puntos nunca frena una factura ni una nota de crédito
+                _logger.exception('Socios: no se pudieron revisar los premios pendientes de la ficha %s.', ficha.id)
+
+    @api.model
+    def _revisar_respaldo_de(self, ficha, causa, autor):
+        pendientes = self.sudo().search([('partner_id', '=', ficha.id), ('estado', '=', 'solicitado')],
+                                        order='solicitado_en desc, id desc')
+        ficha.invalidate_recordset(['dcasa_saldo'])
+        reservado = sum(pendientes.mapped('puntos'))
+        usable = self._usable_con(ficha, ficha.dcasa_saldo + reservado)
+        cerrados = self.browse()
+        for canje in pendientes:
+            if reservado <= usable:
+                break
+            cerrados |= canje
+            reservado -= canje.puntos
+        if cerrados:
+            cerrados._cerrar('cancelado', self.env._(
+                'Ya no te alcanzaban los puntos para este premio (se te descontaron puntos de una compra): lo '
+                'cancelamos y sus puntos volvieron a tu saldo.'), autor)
+        ficha.invalidate_recordset(['dcasa_saldo'])
+        libre = ficha.dcasa_saldo + reservado           # lo que tiene sin contar los premios que siguen pedidos
+        debe = -libre if libre < 0 else 0
+        gastados = 0
+        de_misiones = ficha._dcasa_puntos_de_misiones()
+        if not debe and de_misiones > 0 and not self._candado_de_misiones_abierto(ficha):
+            gastados = max(0, de_misiones - libre)
+        if not (cerrados or debe or gastados):
+            return
+        partes = [self.env._('Socios: a %(socio)s (%(codigo)s) %(causa)s.', socio=ficha.display_name,
+                             codigo=ficha.dcasa_socio_codigo or '', causa=causa)]
+        if cerrados:
+            partes.append(self.env._(
+                'Tenía premios pedidos que ya no le alcanzaban (%s): se cancelaron y sus puntos volvieron a su saldo.',
+                ', '.join(cerrados.mapped('codigo'))))
+        if gastados:
+            partes.append(self.env._(
+                'Ya había usado %s puntos de misiones y se quedó sin una compra que los respalde: eso no se deshace '
+                'solo.', R.como_puntos(gastados)))
+        if debe:
+            partes.append(self.env._(
+                'Quedó debiendo %s puntos (saldo negativo): no puede pedir premios hasta reponerlos con sus compras.',
+                R.como_puntos(debe)))
+        partes.append(self.env._('Revisa su ficha en Socios.'))
+        self._avisar_a_gerencia(ficha, ' '.join(partes))
+
+    @api.model
+    def _gerencia_del_programa(self):
+        grupo = self.env.ref(GRUPO_GERENCIA, raise_if_not_found=False)
+        if not grupo:
+            return self.env['res.users']
+        return self.env['res.users'].sudo().search([
+            ('share', '=', False), ('active', '=', True), ('all_group_ids', 'in', grupo.ids)])
+
+    @api.model
+    def _avisar_a_gerencia(self, ficha, texto):
+        """Un aviso del programa para Gerencia: queda como nota en la ficha del socio, llega a la bandeja de Odoo de
+        cada persona de Gerencia (al tocarlo abre la ficha; el mismo aviso de ``dcasa_base``) y, si hay un canal
+        instalado, por Telegram (lo añade ``dcasa_brian``). Nunca falla: si algo se tuerce, queda en el registro."""
+        try:
+            with self.env.cr.savepoint():
+                ficha = ficha.sudo()
+                ficha.message_post(body=texto, message_type='comment', subtype_xmlid='mail.mt_note')
+                gerencia = self._gerencia_del_programa()
+                for usuario in gerencia:
+                    ficha._dcasa_avisar(usuario, texto)
+                self._avisar_a_gerencia_por_telegram(gerencia, texto)
+        except Exception:  # noqa: BLE001 — un aviso nunca hace fallar lo que lo llamó
+            _logger.exception('Socios: no se pudo avisar a Gerencia de la ficha %s.', ficha.id)
+
+    @api.model
+    def _avisar_a_gerencia_por_telegram(self, usuarios, texto):
+        """A quiénes les llegó por Telegram. Sin un canal instalado, a nadie: ``dcasa_brian`` lo manda a los chats
+        vinculados de cada persona de Gerencia (igual que las claves de descuento)."""
+        return self.env['res.users']
+
+    # ------------------------------------------------------------------------
     # Entregar, vencer, cancelar
     # ------------------------------------------------------------------------
 
@@ -233,6 +391,7 @@ class DcasaCanje(models.Model):
                 raise UserError(self.env._(
                     'El premio %(codigo)s ya no está pendiente (%(estado)s).',
                     codigo=canje.codigo, estado=dict(ESTADOS_CANJE)[canje.estado]))
+            canje._exigir_respaldo()
             canje.write({
                 'estado': 'entregado',
                 'entregado_en': fields.Datetime.now(),
@@ -348,15 +507,31 @@ class DcasaCanje(models.Model):
         Los pasos son repetibles y corren por separado: si uno falla, el otro se hace igual. El tercero es la red de
         las misiones (misiones.py): paga lo que no se pudo pagar en su momento y nunca lanza.
         """
+        pasos = (
+            ('vencer los códigos que nadie buscó', self._vencer_codigos),
+            ('los regalos de cumpleaños', self._felicitar_a_los_de_hoy),
+            ('las misiones pendientes', self.env['res.partner']._dcasa_cron_misiones),
+        )
+        for nombre, paso in pasos:
+            # Cada paso en su propio punto de guardado: si uno falla se deshace solo lo suyo, queda en el registro y
+            # los demás corren igual (antes, un fallo al vencer códigos dejaba ese día sin regalos de cumpleaños).
+            try:
+                with self.env.cr.savepoint():
+                    paso()
+            except Exception:  # noqa: BLE001 — el reloj sigue con lo demás
+                _logger.exception('Socios: el reloj no pudo con %s; los demás pasos siguen.', nombre)
+
+    @api.model
+    def _vencer_codigos(self):
         vencidos = self.sudo().search([('estado', '=', 'solicitado'), ('expira_en', '<=', fields.Datetime.now())],
                                       limit=500)
         vencidos._cerrar('vencido', 'Venció el código sin pasar por la tienda. Te devolvimos los puntos.', 'sistema')
-        self._felicitar_a_los_de_hoy()
-        self.env['res.partner']._dcasa_cron_misiones()
+        return vencidos
 
     @api.model
     def _felicitar_a_los_de_hoy(self, ahora=None):
-        """Regalo de cumpleaños: una vez por año, y solo a quien ya compró alguna vez."""
+        """Regalo de cumpleaños: una vez por año, y solo a quien ya compró alguna vez. Quien nació un 29 de febrero
+        lo recibe el 28 de febrero en los años que no son bisiestos (si no, lo recibiría uno de cada cuatro)."""
         puntos = R.cargar_reglas()['cumpleanos'].get('puntos')
         if not puntos:
             return self.env['res.partner']
@@ -365,8 +540,11 @@ class DcasaCanje(models.Model):
         inicio_anio = TZ_PANAMA.localize(datetime.combine(local.date().replace(month=1, day=1), time.min))
         inicio_anio = inicio_anio.astimezone(pytz.utc).replace(tzinfo=None)
         Movimiento = self.env['dcasa.movimiento'].sudo()
+        cumplen = [local.strftime('%m-%d')]
+        if cumplen[0] == '02-28' and not calendar.isleap(local.year):
+            cumplen.append('02-29')
         candidatos = self.env['res.partner'].sudo().search([
-            ('dcasa_cumple', '=', local.strftime('%m-%d')),
+            ('dcasa_cumple', 'in', cumplen),
             ('dcasa_socio_estado', '=', 'activo'),
             ('dcasa_socio_codigo', '!=', False),
         ])

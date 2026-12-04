@@ -686,7 +686,8 @@ LISTA_BLANCA = {
                    'canjeado; sin sudo().',
     ('dcasa_socios', 'sale.order.line', 'write'):
         OVERRIDE + ' Rechaza (AccessError) que quien no sea Gerencia ni el sistema escriba la marca de premio '
-                   'canjeado; sin sudo().',
+                   'canjeado, y (UserError) que alguien cambie lo que descuenta la línea de un premio (importe, '
+                   'cantidad, descuento, impuesto, producto o canje); sin sudo().',
     ('dcasa_socios', 'sale.order.line', 'unlink'):
         OVERRIDE + ' Al quitar la línea del premio de un carrito web devuelve los puntos (sudo solo sobre el '
                    'canje de esa línea, ya autorizada por el ACL de la línea).',
@@ -701,6 +702,16 @@ LISTA_BLANCA = {
     ('dcasa_socios', 'account.move', 'unlink'):
         OVERRIDE + ' Comprueba check_access("unlink") antes de anular con sudo los puntos y la comisión de un borrador '
                    'que se borra, y solo después de que Odoo aceptó borrarlo.',
+    # Auditoría de puntos (2026-12-03): la factura que deja de estar pagada devuelve sus puntos.
+    ('dcasa_socios', 'account.partial.reconcile', 'unlink'):
+        OVERRIDE + ' Sin sudo() para quitar la conciliación (lo frenan el ACL y las reglas de Odoo); solo DESPUÉS de '
+                   'que Odoo la quitó anula con asientos contrarios los puntos de la factura que dejó de estar pagada.',
+    ('dcasa_socios', 'account.payment', 'write'):
+        OVERRIDE + ' Sin sudo() para escribir el cobro; solo DESPUÉS de que Odoo aceptó el cambio de estado anula los '
+                   'puntos de la factura que dejó de estar pagada (cobros sin asiento contable).',
+    ('dcasa_socios', 'account.payment', 'unlink'):
+        OVERRIDE + ' Sin sudo() para borrar el cobro; solo DESPUÉS de que Odoo lo borró anula los puntos de la factura '
+                   'que dejó de estar pagada.',
     ('website_dcasa', 'sale.order', 'action_quotation_sent'): OVERRIDE + ' Solo agrega la fecha del apartado.',
     # Carrusel de la portada (models/portada.py): los segundos de cada foto viven en dcasa.portada.ajustes (uno por
     # sitio, ACL de Gerencia y administradores); Gerencia no escribe nada en `website`.

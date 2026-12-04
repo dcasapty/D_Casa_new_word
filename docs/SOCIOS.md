@@ -61,7 +61,9 @@ compra que sume puntos.
   pide el canje (reserva los puntos) y lo aplica a la orden como una línea negativa; si lo quita, o si
   el carrito baja del valor del premio, o si el código vence, los puntos vuelven con un asiento contrario.
 - Si el pedido se cancela (aun confirmado), el canje se cierra y los puntos vuelven con el motivo
-  «Se canceló el pedido …». La línea del premio no admite cantidad: se usa una vez o se quita.
+  «Se canceló el pedido …», **salvo que el premio ya se haya cobrado en una factura publicada** (ver
+  [Lo que cerró la auditoría del dinero](#lo-que-cerró-la-auditoría-del-dinero-2026-12-03)). La línea del premio no se
+  cambia: se usa una vez o se quita.
 - **Un premio nunca puede salirle al cliente más caro que su descuento** (la dueña, 2026-11-17). La línea del premio
   baja la compra medida (decisión M6), así que podía tirarla por debajo del mínimo de la **promoción de envío** y
   hacerle perder el envío gratis: carrito de $205 sin ITBMS, premio de $10 → la compra queda en $195.65 (la línea
@@ -326,6 +328,47 @@ desconcilió y se pagó de nuevo; o una factura nueva usa un número que quedó 
 anuló por una devolución total, ni una que Gerencia anuló a mano, ni una que ya tiene una nota de crédito
 publicada; y cargar a mano una factura que ya dio puntos sigue prohibido («una factura, una carga»).
 
+## Lo que cerró la auditoría del dinero (2026-12-03)
+
+Cada punto tiene su prueba en `addons/dcasa_socios/tests/test_auditoria_dinero.py`.
+
+- **Cancelar un pedido ya facturado no devuelve el premio.** Si el premio se cobró en una factura publicada que sigue en
+  pie, sus puntos no vuelven al cancelar el pedido (antes volvían y se usaban otra vez). Quien cancela ve el aviso y
+  queda una nota en el pedido. Vuelven solos cuando esa factura se devuelve entera con su nota de crédito, en
+  cualquier orden (cancelar y luego la nota, o al revés).
+- **La línea del premio no se cambia.** Ni el importe, ni la cantidad, ni el descuento, ni el impuesto, ni el
+  producto, ni a qué canje apunta; tampoco Gerencia. Un «descuento en todas las líneas» va a los productos y deja el
+  premio entero. Al confirmar se comprueba que la línea descuenta lo que vale el canje; si no, la venta no se confirma
+  y pide quitar el premio y cobrarlo de nuevo.
+- **La factura que deja de estar pagada devuelve sus puntos.** Si se le quita la conciliación al pago, o el pago se
+  cancela o se borra, la compra se anula con asientos contrarios (también el referido que pagó). Si vuelve a quedar
+  pagada, da sus puntos otra vez, una sola vez. Un pago en borrador no cambia nada: Odoo sigue contando la factura
+  como pagada.
+- **Las notas de crédito se suman.** Varias notas parciales que juntas devuelven la factura entera la anulan (antes
+  la compra seguía activa, con su referido pagado y los puntos de misiones abiertos).
+- **Al anular una compra se revisan los premios pedidos** del comprador y de su padrino: los que ya no alcanzan se
+  cancelan solos (del más nuevo al más viejo) y sus puntos vuelven. Un premio tampoco se entrega si sus puntos ya no
+  lo respaldan, ni a un socio suspendido. Gerencia recibe un aviso (nota en la ficha, su bandeja de Odoo y Telegram
+  si lo tiene vinculado) cuando se cancela un premio así, cuando el socio ya había gastado puntos de misiones y se
+  quedó sin compra, o cuando quedó debiendo puntos.
+- **El saldo puede quedar en negativo («debe puntos»).** Pasa cuando alguien ya gastó puntos que después se le
+  quitan (el padrino que canjeó su bono y el invitado devuelve la compra). No se borra nada: no puede pedir premios
+  hasta reponerlos con sus compras, y Gerencia lo ve en *Socios › Reportes › Socios por puntos › Deben puntos*.
+- **«Puntos que puede usar»** sale, solo cuando no es igual al saldo, en la cotización, en la factura impresa, en
+  Brian (`saldo_puntos`, `ver_cliente`) y en Juan (`saldo_puntos`). Las reglas que Juan le explica al cliente ya
+  hablan de las misiones, con las cifras de `puntos.json`.
+- **El PIN que un cliente le escribe a Juan no queda legible.** El Worker tapa el número suelto cuando responde a
+  «¿me das tu PIN?» (sin tocar celulares, pedidos ni montos) y Odoo lo retira del historial cuando la herramienta de
+  puntos lo usa.
+- **El reloj** corre cada paso por separado (si uno falla, los demás siguen) y a quien nació un 29 de febrero le da
+  su regalo el 28 en los años que no son bisiestos.
+- **Ninguna cifra a ojo:** sin las horas del código en las reglas, el canje de vendedores queda apagado (antes había
+  un 72 escrito en el código).
+
+**Espera de los puntos de misiones (apagada).** `misiones.candado.diasDeEsperaTrasLaPrimeraCompra` (en `puntos.json`) está en `null`: hoy no hay
+espera. Es una decisión de la dueña; si pone un número, ya lo respetan quien pide y quien entrega un premio, y falta
+que «Puntos que puedes usar» de Mi cuenta lo lea también.
+
 ## Cambiar las reglas
 
 Se edita `addons/dcasa_socios/data/puntos.json`, se sube la `version` y se hace un
@@ -340,5 +383,5 @@ Si el Worker de Abrinay ya tiene socios reales en D1:
 - **Fichas:** se exportan a partir del celular, el nombre, el padrino y el cumpleaños.
 - **Saldos:** se importan como un asiento «Saldo migrado de la app anterior».
 - **PIN:** se derivó con la pimienta de ese Worker, así que no se puede verificar
-  aquí. Cada socio elige un PIN nuevo con «Reiniciar PIN» (gerencia) en la tienda, o se
+  aquí. Cada socio elige un PIN nuevo con «Dar acceso» en la tienda (Socios › Atender a un socio), o se
   añade una verificación compatible si se comparte esa pimienta.
