@@ -43,6 +43,31 @@ a acoso. Por eso:
 | **Un solo intento**: si no contestó, no se le vuelve a escribir primero en N días (de fábrica 30; las facturas no cuentan) | Ajustes de Juan |
 | Fuera del horario laboral el mensaje queda **programado** para la apertura | Horario de Ajustes de Juan |
 | Si el puente llega a su tope del día (429 «fríos»), el mensaje queda **fallido con aviso** y no se reintenta días después | — |
+| Si el número **no tiene WhatsApp** (422 «sin_whatsapp» del puente), el mensaje queda **fallido al momento**, sin los 12 reintentos: «Ese número no tiene WhatsApp. Revisa el celular de la ficha o llámalo.» | — |
+| **Un primer mensaje a la vez**: dos personas aprobando en el mismo segundo no toman el mismo turno (la segunda repite su petición y toma el siguiente) | — |
+| «No insistir» va por la ficha **y por el número**: la misma persona con el chat en una ficha y la oportunidad en otra (el contacto y su empresa) no recibe dos primeros mensajes | — |
+
+### Lo que cambió con la auditoría del 2026-12-03
+
+* **Un primer mensaje programado vuelve a pasar los frenos a su hora.** Entre que se programa (los minutos entre uno y
+  otro, el tope del día, fuera del horario) y que sale pueden pasar minutos u horas. Si para entonces el cliente pidió
+  que no le escribamos, volvió a escribir por el oficial (ya se le puede contestar por ahí), ya escribió por este
+  número o su oportunidad se cerró, **no sale**: queda en el chat como nota interna con su texto y a quien lo programó
+  le llega un aviso por Telegram. La factura sí sale aunque haya vuelto a escribir (es su factura), pero nunca a quien
+  pidió que no le escribamos.
+* **Quien pide que no le escriban se lleva por delante lo programado.** En cuanto se marca «No contactar» por un
+  mensaje suyo, se cancelan los mensajes que alguien del equipo le había dejado programados en cualquiera de sus chats.
+* **«BAJA» casi nunca viene sola.** También valen «BAJA por favor», «Baja gracias», «BAJA 🙏», «"BAJA"» (la palabra al
+  principio y, como mucho, unas cortesías) y «dame de baja», «quiero darme de baja», «den de baja mi número». No valen
+  «la cama baja», «bajamos el precio» ni «quiero dar de baja el pedido». Y si lo último que le escribimos traía esa
+  palabra sin ser la frase de baja («¿la quieres alta o baja?»), «Baja, por favor» es una respuesta, no un pedido de
+  baja. La misma regla está en Juan (`juan/src/dcasa/intencion.ts`).
+* **El libro solo cuenta lo que salió.** El libro no se edita ni se borra: cada intento queda. Pero para «ya le
+  escribimos» y para el tope del día solo cuenta el asiento cuyo mensaje salió o va a salir (enviado, por enviar o
+  programado). Si falló o se canceló, no frena nada; si después se reintenta y sale, vuelve a contar solo. Antes, un
+  envío fallido dejaba al cliente 30 días sin seguimiento y gastaba el cupo.
+* **La salud del Worker se guarda un minuto.** Una pantalla o una aprobación le preguntaban dos o tres veces seguidas
+  si el puente estaba conectado.
 
 Los valores de fábrica (10 por día, 10 minutos, 30 días) son una propuesta prudente, no una cifra de negocio: la dueña los
 ajusta en la pantalla.
@@ -51,7 +76,8 @@ ajusta en la pantalla.
 
 Cada primer mensaje queda en un libro que no se edita ni se borra (`dcasa.primer.contacto`): quién lo mandó, cuándo,
 por qué (Sofía, factura o desde la ficha), a qué celular y de dónde salió el permiso («nos escribió por WhatsApp
-oficial el …» o «es cliente: se le envía su factura»).
+oficial el …» o «es cliente: se le envía su factura»). Cada mensaje de un primer contacto queda ligado a su asiento:
+así se sabe si de verdad salió.
 
 ## Arreglo en Juan
 

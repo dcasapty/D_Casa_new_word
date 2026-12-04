@@ -216,7 +216,8 @@ class TestPideNoContactar(BaseCase):
         for texto in ('BAJA por favor', 'Baja gracias', 'BAJA 🙏', '"BAJA"', '*BAJA*', '«Baja»', 'Baja, gracias',
                       'baja 👍', 'Baja porfa', 'BAJA.. no me interesa', 'Stop please', 'STOP 🛑', 'Dame de baja',
                       'deme de baja', 'Dénme de baja', 'darme de baja por favor', 'Quiero darme de baja',
-                      'quiero que me den de baja', '¿Me pueden dar de baja?', 'den de baja mi número', 'me doy de baja'):
+                      'quiero que me den de baja', '¿Me pueden dar de baja?', 'den de baja mi número',
+                      'me doy de baja'):
             with self.subTest(texto=texto):
                 self.assertTrue(H.pide_no_contactar(texto))
                 self.assertEqual(H.solo_dice_baja(texto), 'de baja' not in texto.lower())

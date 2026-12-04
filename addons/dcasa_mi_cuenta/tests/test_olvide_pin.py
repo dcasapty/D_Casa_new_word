@@ -83,7 +83,7 @@ class TestOlvidePin(MiCuentaComun, HttpCase):
         for caso, celular in (('con correo verificado', CELULAR), ('no existe', '6199-9999'),
                               ('sin correo', '6100-5001'), ('sin PIN', '6100-2002')):
             respuesta = self.post(OLVIDE, celular=celular)
-            self.assertIn('Si ese celular tiene un correo registrado, ya te mandamos el enlace', respuesta.text)
+            self.assertIn('Si ese celular tiene un correo verificado, ya te mandamos el enlace', respuesta.text)
             self.assertNotIn('ANA MICUENTA', respuesta.text)
             self.assertNotIn(CORREO, respuesta.text, 'Ni el correo, ni tapado')
             bloques[caso] = self.bloque(respuesta).replace(R.celular_fmt(R.celular_normal(celular)), 'CELULAR')

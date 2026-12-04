@@ -458,7 +458,7 @@
                 <section class="o_dcasa_socios_card o_dcasa_mc_tarjeta" aria-labelledby="pin_olvide">
                     <t t-if="correos">
                         <h2 id="pin_olvide" class="h4 o_dcasa_mc_h2">Te mandamos un enlace a tu correo</h2>
-                        <p>Escribe tu celular. Si tu cuenta tiene un correo registrado, te llega un enlace para elegir un
+                        <p>Escribe tu celular. Si tu cuenta tiene un correo verificado, te llega un enlace para elegir un
                             PIN nuevo.</p>
                         <form action="/socios/pin/olvide" method="post" class="o_dcasa_socios_form o_dcasa_mc_form" data-captcha="socios_olvide">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -471,7 +471,7 @@
                     <t t-else="">
                         <h2 id="pin_olvide" class="h4 o_dcasa_mc_h2">Te ayudamos a cambiarlo</h2>
                         <p>Por ahora no podemos mandarte el enlace por correo. Escríbenos por WhatsApp, o pasa por la tienda
-                            con tu celular: te damos un código para elegir tu PIN al momento.</p>
+                            con tu celular: te ayudamos a elegir tu PIN al momento.</p>
                         <a t-if="whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
                            class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
                     </t>
@@ -482,19 +482,20 @@
                         <i class="fa fa-key me-2" aria-hidden="true"/>Tengo un código de la tienda</a>
                     <a t-if="correos and whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
                        class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
-                    <p class="mt-3 mb-0 o_dcasa_mc_nota">¿Tu cuenta no tiene correo? En la tienda, con tu celular, te damos
-                        un código para elegir tu PIN al momento. Tu PIN lo eliges tú: nadie de D'CASA te lo va a pedir.</p>
+                    <p class="mt-3 mb-0 o_dcasa_mc_nota">¿Tu cuenta no tiene un correo verificado? Escríbenos por WhatsApp o
+                        pasa por la tienda con tu celular: te mandamos el enlace a tu WhatsApp al momento. Tu PIN lo eliges
+                        tú: nadie de D'CASA te lo va a pedir.</p>
                     <p class="mt-3 mb-0"><a t-att-href="volver">Volver a entrar</a></p>
                 </section>
             </div>
 
             <!-- 2. Siempre la misma respuesta, exista o no ese celular. -->
             <section t-elif="paso == 'enviado'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-labelledby="pin_enviado">
-                <h2 id="pin_enviado" class="h4 o_dcasa_mc_h2">Si ese celular tiene un correo registrado, ya te mandamos el enlace</h2>
+                <h2 id="pin_enviado" class="h4 o_dcasa_mc_h2">Si ese celular tiene un correo verificado, ya te mandamos el enlace</h2>
                 <p>Búscalo en tu correo (mira también en spam): se llama <strong>«Elige tu PIN de D'CASA»</strong>. Vale
                     <t t-out="minutos"/> minutos y sirve una sola vez.</p>
-                <p class="o_dcasa_mc_nota">¿No te llega? Puede que tu cuenta no tenga correo o que el celular esté mal
-                    escrito (escribiste <strong t-out="celular_fmt"/>).</p>
+                <p class="o_dcasa_mc_nota">¿No te llega? Puede que tu cuenta no tenga un correo verificado o que el celular
+                    esté mal escrito (escribiste <strong t-out="celular_fmt"/>). Te ayudamos por WhatsApp.</p>
                 <a t-if="whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
                    class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
                 <a href="/socios/pin/codigo" class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn">Tengo un código de la tienda</a>

@@ -234,10 +234,15 @@ class TestSofiaQr(SofiaQrCase):
             'dcasa_iniciada_por': 'equipo', 'dcasa_viene_de_id': oficial.id, 'ultima_actividad': ahora,
             'ultimo_mensaje_autor': 'vendedora', 'asignada_a': self.vendedora.id, 'oportunidad_id': lead.id,
             'traspaso_sin_atender_desde': ahora - timedelta(hours=3)})
-        self.Libro.sudo().create({
+        asiento = self.Libro.sudo().create({
             'partner_id': partner.id, 'conversacion_id': qr.id, 'origen_id': oficial.id,
             'usuario_id': self.vendedora.id, 'motivo': 'seguir_qr', 'base_legal': 'Nos escribió por WhatsApp.',
             'celular': '50761004071', 'texto': "Hola, soy Vendedora de D'CASA."})
+        # El asiento cuenta porque su mensaje salió (uno que falló o se canceló no frenaría nada).
+        self.Mensaje.create({
+            'conversacion_id': qr.id, 'id_mensaje': 'sofia.qr.1', 'direccion': 'saliente', 'autor': 'vendedora',
+            'tipo': 'mensaje', 'texto': "Hola, soy Vendedora de D'CASA.", 'ts': ahora, 'estado_envio': 'enviado',
+            'usuario_id': self.vendedora.id, 'dcasa_primer_contacto_id': asiento.id})
         self.revisar()
         self.assertFalse(self.Propuesta.sudo().search([('conversacion_id', '=', qr.id)]))
         propuesta = self.propuestas(partner_id=partner.id)
@@ -330,12 +335,15 @@ class TestSofiaQr(SofiaQrCase):
         self.assertEqual(len(lead.activity_ids), 1)
         self.assertEqual(propuesta.accion, 'tarea')
 
-    def test_descartado_no_vuelve_en_los_dias_del_seguimiento(self):
+    def test_descartado_vuelve_a_los_dias_de_lo_descartado_y_no_a_los_del_seguimiento(self):
+        """Los «días sin volver a escribirle primero» (30) son solo para cuando el mensaje SALIÓ por el QR (lo dice el
+        libro). Descartar la tarjeta la esconde los días de «lo descartado no vuelve en» (7), como a las demás
+        (auditoría, 2026-12-03); mientras tanto, «Llámalo»."""
         partner, _conv, _lead = self.cliente('Descarta Qr', '61004121')
         self.revisar()
         self.Sofia.with_user(self.vendedora).descartar(self.propuestas(partner_id=partner.id).id)
         ahora = fields.Datetime.now()
-        for dias, tipo in ((10, 'llamar'), (31, 'seguir_qr')):
+        for dias, tipo in ((3, 'llamar'), (8, 'seguir_qr')):
             with self.subTest(dias=dias), freeze_time(ahora + timedelta(days=dias)):
                 self.revisar()
                 self.assertEqual(self.propuestas(partner_id=partner.id).tipo, tipo)

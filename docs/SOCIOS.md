@@ -20,8 +20,8 @@ se teclean dos veces.
 | Referido pagado con la **primera compra que da puntos**, nunca al registrarse (la misión de registrarse es aparte y no se suma con el bono de invitado); padrino escrito una sola vez; topes de 50 invitados y 5.000 puntos al mes; un tope nunca hace fallar la venta | Link `/r/CÓDIGO` y `?ref=CÓDIGO` en cualquier página; el carrito web y la cotización proponen el padrino (buscable por código) |
 | Canjes con código de 72 h; puntos reservados al pedir; un pendiente por premio; stock; se devuelven al vencer o cancelar | Los premios de descuento se **cobran dentro de la venta** («Cobrar premio»): el importe lo pone el premio y el código se sella al confirmar. En la tienda web, el socio los aplica él mismo en el carrito («Usar mis puntos») y el pedido cancelado los devuelve solo |
 | Cumpleaños automático (hora de Panamá, una vez al año, con compra previa) | Reportes con pivotes y gráficos de Odoo: puntos por vendedora, pasivo del programa, canjes por premio |
-| App del socio con **celular + PIN** (sin correo), candado 5 fallos → 15 min, 10 → 24 h, PIN con pimienta fuera de la base, mensajes que no revelan quién es cliente | Menú **Socios** propio para las vendedoras; ficha del socio como pestaña del contacto |
-| Reclamar una ficha con puntos exige el código de la factura (desde el 2026-10-16, también una ficha con compras aunque tenga 0 puntos: ver [Mi cuenta](#mi-cuenta)) | Compra manual solo para facturas del sistema anterior (transición) |
+| App del socio con **celular + PIN** (sin correo), candado 5 fallos → 15 min, 10 → 24 h (la cuenta se borra sola tras un día sin fallar), PIN con pimienta fuera de la base, mensajes que no revelan quién es cliente | Menú **Socios** propio para las vendedoras; ficha del socio como pestaña del contacto |
+| Reclamar una ficha con puntos exige el código de la factura (desde el 2026-10-16, también una ficha con compras aunque tenga 0 puntos: ver [Mi cuenta](#mi-cuenta); desde el 2026-12-03, también la de un vendedor del programa y la que tenga cualquier asiento en el libro) | Compra manual solo para facturas del sistema anterior (transición) |
 | Términos generados desde las reglas reales (Ley 81 de 2019) | |
 
 ## Cómo se usa
@@ -95,6 +95,56 @@ compra que sume puntos.
 - Quien solo tiene sesión por PIN (sin cuenta de la tienda) ve en el carrito su saldo y cómo usarlo:
   entrar con su cuenta de la tienda o pedir un premio y dictar el código al coordinar el pedido.
 
+## Cuando un cliente no puede entrar
+
+Para el mostrador (**Socios › Atender a un socio**, lo primero del menú; desde el 2026-12-03):
+
+1. Pídele su **celular** y escríbelo arriba (con guion, con espacios o con +507, como te lo dicte). Sale su tarjeta:
+   quién es, si está en el programa, si tiene PIN, si está bloqueado, sus puntos y los que puede usar.
+2. Si dice «No está en el programa», toca **Afiliar**. Si no sale nadie, escribe su nombre y toca **Crear ficha y afiliar**.
+3. Toca **Dar acceso** (o **Restablecer PIN**) y elige **Por WhatsApp**: se abre WhatsApp con el mensaje listo para su
+   celular; tú solo tocas enviar. Si su correo está verificado, también se lo puedes mandar **Por correo**.
+4. El cliente abre el enlace en su celular y **elige su PIN él mismo** (vale 30 minutos y sirve una vez). Tú nunca ves
+   ni eliges un PIN.
+5. Si salió «Bloqueada», toca **Desbloquear**. Para corregir puntos, **Ajustar puntos** (solo Gerencia: dile el nombre,
+   cuántos puntos y por qué). Todo queda anotado en la ficha del cliente con tu nombre.
+
+**Y el cliente solo, desde su celular:** en `dcasapty.com/mi-cuenta` toca **«¿Olvidaste tu PIN?»**, escribe su celular y
+le llega un enlace a su **correo verificado** para elegir un PIN nuevo. Si no tiene correo verificado, la página se lo
+dice sin delatar a nadie («si ese celular tiene un correo verificado…») y le ofrece WhatsApp o pasar por la tienda.
+
+Lo que hay que saber (para Gerencia y para quien programa):
+
+- **Nadie del equipo ve ni elige un PIN.** Sale un enlace (o un código) de un solo uso y con vencimiento; el PIN lo
+  elige el cliente. El enlace solo sale hacia lo que ya es suyo: el **WhatsApp de su celular del programa** o su **correo
+  verificado**. El **código para dictar** en el mostrador (8 números, 15 minutos) lo genera **solo Gerencia**: con el
+  código y el celular cualquiera le pondría PIN a la cuenta de otro.
+- **Quién puede:** vendedora, Caja y Gerencia buscan, afilian, dan acceso, desbloquean y reenvían la verificación del
+  correo. Solo Gerencia: ajustar puntos, el código para dictar y **«Cambió de número»** (le pone el celular nuevo como
+  llave de su cuenta; queda la nota con el de antes). En Ajustes › Ventas hay un interruptor, **«Socios: solo Gerencia
+  da acceso»**, que deja dar acceso y desbloquear solo a Gerencia.
+- **Todo queda anotado** en la ficha del cliente: quién lo afilió, quién le mandó el enlace y por dónde, quién lo
+  desbloqueó, y cuándo eligió su PIN (y con el enlace de quién). Nunca el enlace, el código ni el PIN.
+- **Dos fichas con el mismo celular:** salen las dos, con «La del programa» marcada. Gerencia las une en *Socios ›
+  Configuración › Posibles duplicados*. Si las dos tienen código de socio no se pueden unir: Gerencia pasa los puntos
+  con «Ajustar puntos» (los resta en una y los suma en la otra, con el motivo) y suspende la que sobra.
+- **El cliente que ya era cliente** (compró en la tienda, le escribió a Juan) y nunca entró: su celular está en el
+  teléfono de su ficha. Ya puede registrarse solo en `/socios/registro` y queda en su misma ficha (si tiene compras o
+  puntos, con el código de socio de su factura); o en el mostrador, con «Afiliar» y «Dar acceso».
+- **Seguridad** (`models/acceso.py`): del enlace y del código se guarda solo un sello (HMAC con la pimienta del PIN),
+  nunca el valor; vencen en el servidor (30 y 15 minutos); uno nuevo mata al anterior; cambiar el PIN mata al pendiente;
+  cinco códigos equivocados y el código muere. El secreto del enlace va después del «#» de la dirección: no queda en
+  el registro de ningún servidor. Elegir el PIN quita el candado.
+- **Lo que solo escribe el sistema:** el código de socio, el PIN, el candado, la fecha en que aceptó los términos y la
+  verificación del correo no se cambian a mano (ni por la ficha ni por otra vía). El **estado** (suspender/reactivar),
+  el **celular del programa** y un **cumpleaños ya puesto** solo los cambia Gerencia, y queda la nota.
+- **El candado descansa:** 5 fallos = 15 minutos, 10 = 24 horas, como siempre; pero la cuenta de fallos se borra sola
+  si pasa un día entero sin fallar (antes no se borraba nunca). El aviso al fallar es el mismo exista o no el número.
+- **Los correos** («Elige tu PIN de D'CASA» y «Confirma tu correo en D'CASA») llevan la marca y salen por Resend con el
+  mismo interruptor que las facturas (clases `acceso` y `verificacion` de `dcasa_correo`); apagado o en staging no
+  salen, y la web no los promete. El enlace de verificar el correo ya no verifica al abrirse: pide tocar «Confirmar mi
+  correo» (los revisores de enlaces del correo lo «verificaban» solos).
+
 ## Mi cuenta
 
 El panel del cliente, en **`/mi-cuenta`** (módulo `dcasa_mi_cuenta`, desde el 2026-10-16). Lo pidió la dueña: «que el
@@ -106,7 +156,9 @@ cliente pueda ver cuánto le falta» de sus abonos y un panel «sencillo, muy bi
 - Con **celular + PIN** (la sesión de Socios; si el PIN es temporal, primero se cambia en `/socios/pin`).
 - Con la **cuenta de la tienda** (correo y contraseña; usuario portal): su ficha es la del usuario (la comercial).
 - Sin sesión, `/mi-cuenta` es «Entra a tu cuenta»: el mismo formulario de `/socios` (con Turnstile), «Entra con tu
-  correo», «Hazte socio» y «¿Olvidaste tu PIN? Escríbenos por WhatsApp». Un PIN equivocado se avisa ahí mismo.
+  correo», «Hazte socio», **«¿Olvidaste tu PIN?»** (elige uno nuevo él mismo; ver
+  [Cuando un cliente no puede entrar](#cuando-un-cliente-no-puede-entrar)) y «Tengo un código de la tienda». Un PIN
+  equivocado se avisa ahí mismo.
 
 **Qué ve.**
 - **Inicio:** lo pendiente primero (la compra con saldo: «Te falta $X», «Pagaste $A de $T» con su barra y hasta
@@ -130,9 +182,11 @@ cliente pueda ver cuánto le falta» de sus abonos y un panel «sencillo, muy bi
   (WhatsApp, copiar el enlace, el QR plegado), invitados, premios anteriores y actividad. Si es vendedor, el acceso
   a su panel.
 - **Mis datos:** nombre, celular, correo (con «Verificado» si ya lo confirmó), código de socio y cumpleaños («Para
-  cambiar tus datos escríbenos por WhatsApp»); «Completa tus datos», que **solo llena lo que está vacío** (correo y
-  cumpleaños) y manda el enlace para verificar el correo (ver [Misiones](#misiones)); cambiar el PIN; con la cuenta de la
-  tienda, cambiar la contraseña y sus direcciones; reglas, privacidad y «Salir».
+  cambiar tus datos escríbenos por WhatsApp»); «Completa tus datos», que **llena lo que está vacío** (correo y
+  cumpleaños), deja **corregir un correo que todavía no está verificado** («¿Lo escribiste mal? Corrígelo») y manda el
+  enlace para verificarlo (ver [Misiones](#misiones)); cambiar el PIN; con la cuenta de la tienda, cambiar la contraseña
+  y sus direcciones; reglas, privacidad y «Salir». Si un correo no se puede guardar, el aviso es siempre el mismo (no
+  dice si es de otro cliente) y hay un tope de 5 intentos por hora.
 
 **De dónde salen las cifras.** Solo de `account.move._dcasa_estado_abono()` (`dcasa_invoice`), la misma función que
 imprime el papel. Mi cuenta **solo lee**: no toca asientos, impuestos, cuentas ni pagos. Los abonos se siguen
@@ -165,9 +219,11 @@ parcial con «Pagar».
 - Hace ajustes con motivo.
 - Anula compras.
 - Suspende y reactiva socios.
-- Reinicia el PIN (le dicta al socio uno temporal) y desbloquea cuentas tras
-  muchos intentos fallidos; queda una nota en el chatter con quién lo hizo.
-  Estos botones exigen el grupo de gerente de ventas en el servidor, no solo en la vista.
+- Da acceso o restablece el PIN desde **Atender a un socio** (también la vendedora y Caja; ver
+  [Cuando un cliente no puede entrar](#cuando-un-cliente-no-puede-entrar)): ya nadie dicta un PIN temporal. Solo
+  Gerencia genera el código para dictar y cambia el celular de quien cambió de número.
+- Desbloquea cuentas tras muchos intentos fallidos; queda una nota en el chatter con quién lo hizo.
+  Todo se exige en el servidor, no solo en la pantalla.
 - Edita premios (*Socios → Configuración → Premios*).
 - Registra a mano facturas del sistema anterior.
 
@@ -207,7 +263,8 @@ Pedido de la dueña (2026-12-02; 100 puntos = $1). Las cifras viven **solo** en
 
 **El correo verificado.** En Mi cuenta › Mis datos, «Completa tus datos» pide solo lo que falta. Al guardar un correo
 nuevo (o con «Verificar mi correo») le llega un enlace: **sirve una sola vez, vence a las 48 horas** y deja de servir si
-pide otro o si el correo cambia. Se puede pedir otro cada 5 minutos. **Cambiar el correo quita la verificación**
+pide otro o si el correo cambia. Abrir el enlace no verifica nada: la página pide tocar **«Confirmar mi correo»**
+(desde el 2026-12-03; los revisores de enlaces del correo lo abrían y lo «verificaban» solos). Se puede pedir otro cada 5 minutos. **Cambiar el correo quita la verificación**
 (la misión ya pagada no se paga otra vez). Nadie del equipo puede marcar un correo como verificado a mano. El correo sale
 con la clase `verificacion` de `dcasa_correo`: con el mismo interruptor que las facturas (si los correos a clientes
 están apagados, o en staging, no sale).

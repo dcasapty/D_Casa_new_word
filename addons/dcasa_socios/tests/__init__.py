@@ -21,3 +21,4 @@ from . import test_misiones
 from . import test_acceso_pin
 from . import test_atender
 from . import test_auditoria_acceso
+from . import test_atender_navegador
