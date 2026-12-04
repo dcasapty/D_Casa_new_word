@@ -2204,3 +2204,14 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **Campos del programa de Socios protegidos (2026-12-04):** código, PIN, candado, términos y verificación del correo
   solo los escribe el sistema; estado, celular y cumpleaños puesto, solo Gerencia (`dcasa_socios/models/res_partner.py`).
   Código de otro módulo que los escriba sin `sudo()` ahora recibe `AccessError`.
+- **Toda pantalla propia nueva necesita su versión de noche** (`dcasa_interfaz/static/src/oscuro/<algo>.dark.scss`; el
+  manifest toma `*.dark.scss` solo). Lo vigila `TestModoOscuroServidor.test_los_rellenos_propios_se_leen_de_noche`, que
+  solo corre bien con TODOS los módulos: dos agentes entregaron pantallas («Atender a un socio», el tipo de correo de
+  Camila) con sus suites en verde y CI las tumbó. Antes de entregar una pantalla:
+  `TEST_TAGS=/dcasa_interfaz:TestModoOscuroServidor scripts/test.sh dcasa_interfaz,<tu_módulo>`. Receta: relleno azul →
+  `var(--dc-relleno)` con `var(--dc-en-relleno)`; blanco puesto a mano → `var(--dc-blanco)`; cabecera →
+  `var(--dc-cabeza)`; letra sobre amarillo → `var(--dc-en-amarillo)`.
+- **`MemoryError` en CI al compilar una plantilla (corrida 47285287826):** Odoo le pone al proceso `RLIMIT_AS` =
+  `limit_memory_hard` (2.5 GB virtuales de fábrica) también en una corrida de pruebas. Con ~7,900 pruebas en un solo
+  proceso se llegó al tope y falló UNA prueba al azar (la siguiente pasó). `scripts/test.sh` corre ahora con
+  `--limit-memory-hard=0`. Si vuelve a salir un `MemoryError` suelto, no es la prueba: es el tope.

@@ -149,7 +149,9 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   mes en Mi cuenta. Crear, pausar y duplicar comprobados en navegador. 585 pruebas en verde antes de unir; unido, 1,160
   (base + socios + mi cuenta + correo), 0 fallas.
 - **Capturas mandadas a la dueña el 2026-12-04** (antes/después de «Atender a un socio», «¿Olvidaste tu PIN?», tablero y
-  asistente de premios, catálogo y ticket): **esperan su «sí»**. CI/CD a staging lanzado (corrida 47285287826, `3d235d7`).
+  asistente de premios, catálogo y ticket): **esperan su «sí»**. CI/CD a staging: la corrida 47285287826 (`3d235d7`) dio 2
+  fallas de 7,932 (modo oscuro de las pantallas nuevas y un `MemoryError` por el tope de memoria de la corrida); arregladas en
+  `b3ef61d` y relanzada (corrida 47294044432).
 - **Trampa de la sesión:** el límite de uso de 5 horas corta a los agentes a medias. Se retoman con `SendMessage` al mismo id, se
   guarda el avance con commits «En curso … [skip ci]» y se deja un disparador (`send_later`) para después de la renovación.
 
