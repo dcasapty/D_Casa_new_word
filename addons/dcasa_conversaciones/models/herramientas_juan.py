@@ -26,6 +26,9 @@ filtros (publicados) y en lo que se devuelve (lista blanca de campos), no en los
 import logging
 import re
 from collections import Counter
+from datetime import timedelta
+
+from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_base.models.codigo_publico import normalizar_codigo_publico
@@ -41,6 +44,7 @@ from . import horario as H
 from . import publico as P
 from .ajustes import CANALES_CON_CELULAR
 from .brian_juan import GRUPO_JUAN
+from .mensaje import CLAVE_SISTEMA as CLAVE_MENSAJE_SISTEMA
 from .reglas_clientes import redactar
 from .tienda import datos_tienda, url_base, website_publico
 
@@ -48,6 +52,16 @@ _logger = logging.getLogger(__name__)
 
 PREFIJO = 'juan_'
 GRUPOS = (GRUPO_JUAN,)
+# El PIN de Socios que un cliente escribe en el chat: la misma marca y los mismos largos que tapa el Worker
+# (juan/src/dcasa/sensibles.ts). Se busca en lo que escribió en las últimas horas, no en todo el historial.
+MARCA_PIN_RETIRADO = '[PIN retirado]'
+PIN_MINIMO, PIN_MAXIMO = 4, 8
+HORAS_PIN_RECIENTE = 24
+MENSAJES_CON_PIN = 20
+# Cuántos mensajes recientes se revisan buscando el PIN: con espacios o guiones entre las cifras ya no sirve un «like».
+MENSAJES_REVISADOS_PIN = 100
+# Lo que se pone entre las cifras de un PIN al escribirlo: espacio, guion o punto («482 915», «482-915»).
+SEPARADOR_DE_PIN = r'[ \u00a0.\-\u2010-\u2015]?'
 MAX_TEXTO = 1000
 MAX_VARIANTES = 10
 MAX_CONOCIMIENTO = 2000
@@ -515,6 +529,8 @@ class BrianHerramientasJuan(models.AbstractModel):
     )
     def _juan_saldo_puntos(self, celular, pin):
         conversacion = self._j_conversacion()
+        # Antes que nada: lo que el cliente escribió como PIN no se queda legible en el historial (acierte o no).
+        self._j_retirar_pin_del_historial(conversacion, pin)
         if conversacion.canal not in CANALES_CON_CELULAR:
             return self._j_no_verificado(
                 'canal_sin_celular', 'Por este canal no puedo comprobar tu número. Escríbenos por WhatsApp '
@@ -552,16 +568,70 @@ class BrianHerramientasJuan(models.AbstractModel):
         if ficha.sudo().dcasa_socio_estado != 'activo':
             return self._j_no_verificado('suspendido', 'Tu cuenta de Socios está en pausa. Una vendedora te ayuda.')
         puntos = ficha.dcasa_saldo
-        return {
+        resultado = {
             'verificado': True,
             'puntos': puntos,
             'puntos_texto': f'{R.como_puntos(puntos)} {"punto" if puntos == 1 else "puntos"}',
             'enlace_para_invitar': f'{self._j_base_url()}/r/{ficha.sudo().dcasa_socio_codigo}',
         }
+        # Lo que puede USAR hoy no siempre es su saldo: los puntos de misiones esperan a su primera compra con puntos
+        # y quien debe puntos no usa ninguno. Solo se dice cuando no coincide, para no prometerle un premio que
+        # todavía no puede pedir (auditoría 2026-12-03).
+        usar = ficha.sudo()._dcasa_saldo_canjeable()
+        if usar != puntos:
+            resultado['puntos_que_puede_usar'] = usar
+            resultado['puntos_que_puede_usar_texto'] = f'{R.como_puntos(usar)} {"punto" if usar == 1 else "puntos"}'
+            resultado['nota'] = (
+                'Tiene saldo negativo: no puede pedir premios hasta reponer esos puntos con sus compras.'
+                if puntos < 0 else
+                'Sus puntos de misiones se pueden usar después de su primera compra que sume puntos. Dile cuántos '
+                'tiene y cuántos puede usar hoy.')
+        return resultado
 
     @api.model
     def _j_no_verificado(self, motivo, mensaje):
         return {'verificado': False, 'motivo': motivo, 'mensaje': mensaje}
+
+    @api.model
+    def _j_retirar_pin_del_historial(self, conversacion, pin):
+        """El PIN que el cliente escribió en el chat no se queda legible en Odoo, donde las vendedoras leen la
+        conversación (auditoría 2026-12-03). El Worker ya tapa «mi pin es 482913» antes de mandar el mensaje; un
+        código suelto («482913») solo se sabe que es un PIN cuando esta herramienta lo usa: aquí se tapa en los
+        mensajes recientes del cliente en ESTA conversación, en lo que otros mensajes citan de ellos y en su copia en
+        la ficha.
+
+        Solo como número entero (nunca dentro de un celular, un monto o un número de pedido) y nunca si es parte del
+        celular de la conversación. Nunca hace fallar la consulta de puntos."""
+        # El modelo puede pasar «482 915» o «482-915»: lo que cuenta son las cifras.
+        codigo = re.sub(r'[ \u00a0.\-\u2010-\u2015]', '', str(pin or ''))
+        if not codigo.isdigit() or not PIN_MINIMO <= len(codigo) <= PIN_MAXIMO:
+            return 0
+        if codigo in R.solo_digitos(conversacion.id_externo or ''):
+            return 0
+        # El PIN como número entero, con o sin separadores entre sus cifras («482915», «482 915», «482-915»); no
+        # dentro de un celular, un monto o un número de pedido.
+        suelto = re.compile(rf'(?<![\w$.,/#-]){SEPARADOR_DE_PIN.join(codigo)}(?![\w/-]|[.,]\d)')
+        tapados = 0
+        try:
+            with self.env.cr.savepoint():
+                Mensaje = self.env['dcasa.mensaje'].sudo().with_context(**{CLAVE_MENSAJE_SISTEMA: True})
+                desde = fields.Datetime.now() - timedelta(hours=HORAS_PIN_RECIENTE)
+                base = [('conversacion_id', '=', conversacion.id), ('ts', '>=', desde)]
+                for mensaje in Mensaje.search(base + [('direccion', '=', 'entrante')], order='ts desc, id desc',
+                                              limit=MENSAJES_REVISADOS_PIN):
+                    if tapados >= MENSAJES_CON_PIN or not suelto.search(mensaje.texto or ''):
+                        continue
+                    mensaje.write({'texto': suelto.sub(MARCA_PIN_RETIRADO, mensaje.texto)})
+                    tapados += 1
+                    copia = mensaje.chatter_id.sudo()
+                    if copia and suelto.search(str(copia.body or '')):
+                        copia.write({'body': Markup(suelto.sub(MARCA_PIN_RETIRADO, str(copia.body)))})
+                for cita in Mensaje.search(base + [('cita_texto', '!=', False)], limit=MENSAJES_REVISADOS_PIN):
+                    if suelto.search(cita.cita_texto or ''):
+                        cita.write({'cita_texto': suelto.sub(MARCA_PIN_RETIRADO, cita.cita_texto)})
+        except Exception:  # noqa: BLE001 — tapar el PIN nunca frena la consulta de puntos
+            _logger.exception('Juan: no se pudo retirar el PIN del historial de la conversación %s.', conversacion.id)
+        return tapados
 
     # ------------------------------------------------------------------
     # La tienda

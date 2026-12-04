@@ -63,3 +63,7 @@ from . import (
     test_precio_campana,
 )
 from . import test_brian_voz
+from . import test_seguir_qr
+from . import test_seguir_qr_revision
+from . import test_whatsapp_envio
+from . import test_puntos_que_puede_usar

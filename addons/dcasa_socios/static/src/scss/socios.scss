@@ -322,3 +322,35 @@ $dcasa-navy: #0B2A6F;
         color: $dcasa-azul;
     }
 }
+
+// «¿Olvidaste tu PIN?», «Tengo un código» y «Elige tu PIN» (pin_ayuda_cuerpo). Móvil primero: una columna, botones de
+// 48 px que no se salen del ancho; en la computadora, el formulario a la izquierda y «¿Otra forma?» a la derecha.
+.o_dcasa_pin_ayuda {
+    .btn {
+        min-height: 48px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: normal;
+    }
+
+    label a {
+        text-decoration: underline;
+        text-underline-offset: .15em;
+    }
+}
+
+.o_dcasa_pin_dos {
+    display: grid;
+    gap: 1.5rem;
+
+    @media (min-width: 992px) {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        align-items: start;
+    }
+}
+
+.o_dcasa_pin_una {
+    max-width: 34rem;
+    margin-inline: auto;
+}

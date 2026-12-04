@@ -40,7 +40,9 @@ class TestMiCuentaHttp(MiCuentaComun, HttpCase):
         self.assertIn('name="origen" value="mi-cuenta"', html)
         self.assertIn('href="/web/login?redirect=/mi-cuenta"', html)
         self.assertIn('href="/socios/registro"', html)
-        self.assertIn('¿Olvidaste tu PIN? Escríbenos por WhatsApp', html)
+        self.assertIn('<a href="/socios/pin/olvide">¿Olvidaste tu PIN?</a>', html,
+                      'Ya no manda a WhatsApp: el cliente elige su PIN nuevo él mismo')
+        self.assertIn('href="/socios/pin/codigo"', html)
         self.assertNotIn('o_dcasa_mc_nav', html, 'Sin sesión no hay barra de secciones')
         # Las secciones sin sesión mandan a entrar (también un id cualquiera: no se distingue nada).
         for ruta in ('/mi-cuenta/compras', '/mi-cuenta/puntos', '/mi-cuenta/datos',

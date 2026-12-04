@@ -2164,3 +2164,69 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **Capturas con datos de prueba:** una base local con el archivo de envíos de prueba (`dcasa_envios/tests/datos`), una venta, y Playwright a 390 y 1280 px; correos y celulares únicos por corrida (el sistema rechaza los repetidos).
 - **El mapa real no se probó** (sin claves). Lo que depende de Google queda anotado como pendiente en `PRIORIDADES.md`.
 
+
+## Lo que enseñó el WhatsApp de seguimiento (2026-12-02)
+
+- **Juan no podía escribir primero.** El Durable Object de `canal:id` nace sin identidad y solo la tomaba de un mensaje
+  entrante: un `/odoo/enviar` a un cliente que nunca escribió a ese número moría con «no hay adaptador para el canal null»
+  (502). Las pruebas del motor no lo veían porque el mundo falso devuelve el mismo canal para cualquier id. Arreglo: la
+  ruta pasa `canal` e `id_externo` y `enviarVendedora` los fija si faltan (`juan/test/dcasa/seguimiento-qr.test.ts`).
+- **Horario «todo el día» en pruebas:** `horario_fin = 24.0` falla (`float_a_hora` solo acepta 0–23.99). Usar 23.99 y
+  dejar `horario_fin_domingo` en 0.0 (0 = igual que los demás días).
+- **Dos fichas con el mismo celular ya no se pueden crear** (`dcasa_contactos`): para probar datos viejos, contexto
+  `dcasa_sin_duplicados`.
+- **Un botón de estadística al final de `button_box` queda escondido en «Más».** Si la dueña pide «un botón fácil», va
+  de primero (`//div[@name='button_box']/*[1]` position="before").
+- **Probar módulos sueltos da fallas ajenas:** `dcasa_guia` (tareas de Nómina) y `dcasa_correo` («Ver en Mi cuenta» solo
+  con `dcasa_mi_cuenta`) fallan si esos módulos no están instalados en la corrida. No son regresiones; CI instala todo.
+- **Entorno local de esta sesión:** `git submodule update --init --depth 1 vendor/odoo`, venv con `python3.12`, rol
+  `odoo/odoo` en PostgreSQL (`CREATE ROLE odoo LOGIN SUPERUSER PASSWORD 'odoo'`), y `PYTHON=.venv/bin/python` para
+  `scripts/test.sh`. En el inicio de sesión del sitio hay tres `button[type=submit]`: usar `form.oe_login_form button`.
+- **GitHub Actions desde la sesión (2026-12-03):** el proxy NO deja leer secretos ni environments
+  (`/actions/secrets`, `/environments` → 403), pero SÍ deja lanzar y seguir corridas:
+  `gh api -X POST repos/dcasapty/D_Casa_new_word/actions/workflows/ci.yml/dispatches -f ref=<rama> -f 'inputs[desplegar_en]=staging'`
+  y `gh api repos/.../actions/runs/<id>` / `.../jobs`. No le pidas a la dueña que lo lance si lo puedes lanzar tú.
+- **Varios agentes a la vez (2026-12-03/04):** el límite de uso de 5 horas los corta a medias y no avisan. Se retoman
+  con `SendMessage` al mismo id (conservan su contexto); el avance se guarda con commits «En curso … [skip ci]» y se deja
+  un `send_later` para después de la renovación. Dos agentes en el mismo árbol chocan si tocan el mismo módulo: el que
+  cambia pantallas grandes va en un worktree (`isolation: worktree`) y se une al final con `git merge` (los choques
+  fueron los de siempre: `__manifest__.py`, `tests/__init__.py`, el controlador y el `.md` del módulo). Solo quien
+  coordina toca `guia.json`, la bitácora y este archivo.
+- **Trampas que encontraron los agentes:** (a) una plantilla OWL no puede llamar `Boolean(...)`: usar `!!(...)`; una
+  prueba de Python no lo ve, solo una en el navegador; (b) con Playwright el panel de Odoo nunca llega a `networkidle`:
+  usar `load` + `waitForSelector`; (c) `--test-tags /dcasa_base:TestSuperficieRpc` corre 0 pruebas si `dcasa_base` no
+  está en `-i`/`-u` de esa corrida (y nadie se entera); (d) un `HttpCase` de socios necesita `DCASA_PIN_PEPPER` puesto en
+  `setUp`; (e) `cr.savepoint()` hace `flush()` y se come lo que estaba en `cr.precommit` (una misión pagada dentro de un
+  savepoint dejó sin renovar las fichas del sitio).
+- **La salud del Worker de Juan** (`GET /odoo/salud`) pregunta a cada canal uno tras otro (4 s + 3 s cada uno). Odoo la
+  espera 12 s (`TIMEOUT_SALUD`), no menos: con 6 s un canal lento hacía decir «el QR no está conectado» un minuto entero
+  (la respuesta se guarda 60 s).
+- **Campos del programa de Socios protegidos (2026-12-04):** código, PIN, candado, términos y verificación del correo
+  solo los escribe el sistema; estado, celular y cumpleaños puesto, solo Gerencia (`dcasa_socios/models/res_partner.py`).
+  Código de otro módulo que los escriba sin `sudo()` ahora recibe `AccessError`.
+- **Toda pantalla propia nueva necesita su versión de noche** (`dcasa_interfaz/static/src/oscuro/<algo>.dark.scss`; el
+  manifest toma `*.dark.scss` solo). Lo vigila `TestModoOscuroServidor.test_los_rellenos_propios_se_leen_de_noche`, que
+  solo corre bien con TODOS los módulos: dos agentes entregaron pantallas («Atender a un socio», el tipo de correo de
+  Camila) con sus suites en verde y CI las tumbó. Antes de entregar una pantalla:
+  `TEST_TAGS=/dcasa_interfaz:TestModoOscuroServidor scripts/test.sh dcasa_interfaz,<tu_módulo>`. Receta: relleno azul →
+  `var(--dc-relleno)` con `var(--dc-en-relleno)`; blanco puesto a mano → `var(--dc-blanco)`; cabecera →
+  `var(--dc-cabeza)`; letra sobre amarillo → `var(--dc-en-amarillo)`.
+- **`MemoryError` en CI al compilar una plantilla (corrida 47285287826):** Odoo le pone al proceso `RLIMIT_AS` =
+  `limit_memory_hard` (2.5 GB virtuales de fábrica) también en una corrida de pruebas. Con ~7,900 pruebas en un solo
+  proceso se llegó al tope y falló UNA prueba al azar (la siguiente pasó). `scripts/test.sh` corre ahora con
+  `--limit-memory-hard=0`. Si vuelve a salir un `MemoryError` suelto, no es la prueba: es el tope.
+- **Una llave de contexto de seguridad en dinero lleva siempre un objeto, nunca `True` (2026-12-04).** Por RPC
+  (`/web/dataset/call_kw`) quien llama manda el `context` que quiera (`recs.with_context(context)`), así que una llave
+  `dcasa_aplicando_premio=True` la fabrica cualquiera: una vendedora saltaba el tope de 10 % y la línea del premio, y
+  Caja deshacía el cobro sin quitar los puntos. Se usa el centinela de `dcasa_socios/models/seguridad_dinero.py`
+  (`PERMISO = object()`, se compara con `is`; el JSON no puede fabricarlo), como ya hacía `dcasa_base/enlace_factura`.
+- **La revisión adversarial sí encuentra cosas (2026-12-04):** tres revisores independientes (puntos y dinero; acceso
+  y PIN; premios y correos de Camila) sobre lo que ya tenía 7,933 pruebas en verde dieron 2 ALTOS de dinero/acceso y ~25
+  medios/bajos. Dos tomas de cuenta con solo el celular (correo de otra persona verificado por el atacante; ficha de la
+  tienda con correo corregible), un enlace de un solo uso que el JSON devolvía a quien atendía, y una nota de crédito
+  anterior al pago que no descontaba nada. Moraleja: las pruebas del propio autor prueban lo que el autor pensó. Un
+  cambio que toca dinero, permisos o Socios no sube a producción sin ese paso (LEEME_PRIMERO §2).
+- **`str.isdigit()` acepta «²»** y `int('²')` lanza `ValueError` (500 en la ruta). Antes de un `int()`:
+  `.isascii() and .isdigit()` o `try/except`.
+- **`hmac.compare_digest`/`consteq` con texto no ASCII lanza `TypeError`** (500 en unos casos y 200 en otros: un oráculo de
+  celulares). Compara bytes (`.encode()`).

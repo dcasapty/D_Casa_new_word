@@ -78,6 +78,17 @@ class DcasaVendCanje(models.Model):
     _codigo_unico = models.Constraint('UNIQUE(codigo)', 'Ese código de canje ya existe.')
 
     @api.model
+    def _horas_del_codigo(self, canje_reglas):
+        """Cuánto dura el código: sale de las reglas (puntos.json y los ajustes de Gerencia). Sin la cifra no se
+        inventa una (antes había un 72 escrito aquí): el canje de vendedores queda apagado hasta que esté."""
+        horas = canje_reglas.get('vigenciaDelCodigoHoras')
+        if not isinstance(horas, (int, float)) or isinstance(horas, bool) or horas <= 0:
+            raise UserError(self.env._(
+                'El canje de vendedores todavía no está configurado (falta cuánto dura el código). Escríbenos por '
+                'WhatsApp y lo revisamos.'))
+        return horas
+
+    @api.model
     def _pedir(self, partner, premio, origen='panel'):
         reglas = self.env['dcasa.vend.reglas']._vigentes()
         canje_reglas = RV.seccion(reglas).get('canje') or {}
@@ -96,6 +107,7 @@ class DcasaVendCanje(models.Model):
                 'y no se pierden: escríbenos por WhatsApp y te avisamos cuando se abra.'))
         if not premio.para_vendedores or not premio._disponible():
             raise UserError(self.env._('Ese premio se agotó o no está disponible para vendedores. Elige otro.'))
+        horas = self._horas_del_codigo(canje_reglas)
         minimo = canje_reglas.get('puntosMinimosParaCanjear')
         if minimo is not None and premio.puntos < minimo:
             raise UserError(self.env._('El canje mínimo es de %s puntos.', R.como_puntos(minimo)))
@@ -123,7 +135,7 @@ class DcasaVendCanje(models.Model):
             'codigo': codigo, 'partner_id': ficha.id, 'premio_id': premio.id, 'premio_nombre': premio.name,
             'puntos': premio.puntos, 'valor': premio.valor, 'costo': premio.costo, 'origen': origen,
             'solicitado_en': ahora,
-            'expira_en': ahora + timedelta(hours=canje_reglas.get('vigenciaDelCodigoHoras') or 72),
+            'expira_en': ahora + timedelta(hours=horas),
         })
         self.env['dcasa.vend.movimiento']._asentar(
             ficha, 'canje', -premio.puntos, 'vendedor' if origen == 'panel' else self.env.user.login,

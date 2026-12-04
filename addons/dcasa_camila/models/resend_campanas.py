@@ -25,6 +25,15 @@ Revisado en la documentación oficial el 2026-11-06 (``https://resend.com/docs/l
   ``records``, con el registro ``Tracking``). El conteo de aperturas y clics viene APAGADO por dominio y solo se aplica
   con el subdominio de seguimiento configurado y verificado (``models/remitente.py``).
 
+* **Los datos de cada persona** (revisado el 2026-12-03, «Contact properties» y «Create Broadcast»): una propiedad
+  se crea una vez (``POST /contact-properties {key, type: string|number}``; ``GET /contact-properties`` las lista, con
+  ``limit`` y ``after``) y a cada contacto se le pone su valor con ``PATCH /contacts/{id o email} {properties: {clave:
+  valor}}`` (si la propiedad no existe o el tipo no es, la llamada FALLA; ``null`` borra el valor).
+  ``GET /contacts/{id}`` las devuelve como ``properties: {clave: {value, type}}`` (las listas de contactos no las
+  traen). En el HTML o el texto de un *broadcast* (solo ahí), ``{{{contact.<clave>}}}`` se cambia por el valor de cada
+  contacto (``{{{contact.first_name|respaldo}}}`` admite un respaldo; Camila no lo usa: a cada destinatario se le sube
+  su valor antes de enviar).
+
 Reglas que no se rompen: la clave nunca sale (ni en un error ni en un log ni en ``repr``); los correos de las personas
 no van al log; nada de esto toca los correos de factura.
 """
@@ -198,6 +207,26 @@ class ClienteCampanas:
             if error.estado == 404:
                 return {}
             raise
+
+    # -- Los datos de cada persona (el correo libre con {nombre} o {puntos}) --
+
+    def propiedades(self):
+        """``[{id, key, type, fallback_value}]``: las propiedades de contacto que ya existen en la cuenta."""
+        return self._paginas('/contact-properties')
+
+    def crear_propiedad(self, clave, tipo='string'):
+        """Crea una propiedad de contacto (una sola vez por cuenta). Sin respaldo: el valor de cada persona se sube
+        antes de enviar."""
+        return self._llamar('POST', '/contact-properties', {'key': clave, 'type': tipo})
+
+    def poner_propiedades(self, contacto, propiedades):
+        """Pone los datos de UNA persona en su contacto (``contacto``: su id o su correo). No toca su baja. Si una
+        propiedad no existe, Resend contesta un error y no guarda nada."""
+        return self._llamar('PATCH', f'/contacts/{contacto_en_ruta(contacto)}', {'properties': propiedades})
+
+    def contacto(self, contacto):
+        """Un contacto con sus propiedades (``properties: {clave: {value, type}}``)."""
+        return self._llamar('GET', f'/contacts/{contacto_en_ruta(contacto)}')
 
     # -- Broadcast ----------------------------------------------------------
 

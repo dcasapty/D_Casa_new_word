@@ -20,7 +20,7 @@ import { crudoDe, entranteDeCrudo, prepararEntrante } from "../canales/preparar"
 import { noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
 import { FRASES_FIJAS_CON_ICONO, contextoDelChat, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
 import { analizar, detectarSerHumano, notaDeCorreccion, quitarGraves, TEXTO_FUGA, TEXTO_SIN_DATO, limpiarForma, type ContextoRevision } from "../dcasa/salvaguardas";
-import { pinesEscritos, taparPines, textoParaElModelo } from "../dcasa/sensibles";
+import { pinesEscritos, taparPines, textoParaElModelo, type ContextoDePin } from "../dcasa/sensibles";
 import { TEXTO_FALLO_TECNICO, TEXTO_TOPE_DIARIO, textoPasoAVendedora } from "../dcasa/textos";
 import { aMilisegundosOdoo, OdooError, type AdjuntoOdoo, type CuerpoComentario, type CuerpoMensaje, type DefHerramienta, type EstadoOdoo, type MotivoSinLeer, type OdooApi, type ParteOdoo, type RespuestaMensaje, type ResultadoUbicacion } from "../odoo/cliente";
 import type { Env } from "../env";
@@ -187,6 +187,14 @@ const CACHE_DE_HERRAMIENTAS_MS = 60_000;
 const MAX_NOTA_DE_LA_VENDEDORA = 500;
 
 /** La nota de una vendedora para el bot (Odoo la limita a 500 letras): un dato sin saltos ni etiquetas, o null. */
+/** El resumen de la conversación del WhatsApp oficial (seguimiento por el QR): una línea, corta. Es un dato, no una orden. */
+export const MAX_CONTEXTO_PREVIO = 600;
+export function limpiarContextoPrevio(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.replace(/\s+/g, " ").trim().slice(0, MAX_CONTEXTO_PREVIO);
+  return t || null;
+}
+
 export function limpiarNota(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const t = v.replace(/\s+/g, " ").trim().slice(0, MAX_NOTA_DE_LA_VENDEDORA);
@@ -306,6 +314,13 @@ export interface SolicitudEnviar {
    * Odoo manda el `id_mensaje` de su propio mensaje.
    */
   id_envio?: string;
+  /**
+   * El canal y el id del cliente (2026-12-02, docs/SEGUIMIENTO_QR.md): los manda la ruta `/odoo/enviar`. Hacen falta cuando ESCRIBIMOS
+   * PRIMERO (el WhatsApp de seguimiento): el objeto de un cliente que nunca escribió a ese número nace sin identidad y, sin esto, el envío
+   * moría con «no hay adaptador para el canal null». Si el objeto ya la tiene, no se toca (el objeto es `canal:id`, así que coincide).
+   */
+  canal?: CanalId;
+  id_externo?: string;
   texto?: string;
   adjuntos?: { tipo: string; url: string; nombre?: string; mime?: string }[];
   /** «Responder» desde Odoo: el id en el canal del mensaje del cliente que se cita. */
@@ -490,6 +505,18 @@ export class MotorConversacion {
   private canalId(): CanalId {
     return this.kv.texto("canal") as CanalId;
   }
+  /**
+   * Para reconocer el PIN de Socios escrito a secas («482913»): lo último que dijo el negocio ANTES del mensaje `idMensaje` del
+   * cliente y el número de esta conversación (`dcasa/sensibles.ts`, auditoría 2026-12-03).
+   */
+  private contextoDePin(idMensaje: string | null): ContextoDePin {
+    const recientes = this.mensajes.ultimos(12);
+    const hasta = idMensaje ? recientes.findIndex((m) => m.id_mensaje === idMensaje) : -1;
+    const previos = hasta >= 0 ? recientes.slice(0, hasta) : recientes;
+    const anterior = [...previos].reverse().find((m) => m.rol !== "cliente")?.texto ?? null;
+    return { anterior, celular: this.idExterno() };
+  }
+
   private idExterno(): string {
     return this.kv.texto("id_externo") ?? "";
   }
@@ -522,6 +549,8 @@ export class MotorConversacion {
     // Las novedades por correo: igual, manda cada respuesta (solo los valores que conoce el prompt).
     const permiso = r.permiso_correo === "activo" || r.permiso_correo === "sin_correo" || r.permiso_correo === "sin_permiso" ? r.permiso_correo : null;
     this.kv.poner("permiso_correo", permiso);
+    // El WhatsApp de seguimiento: lo que ya se habló por el oficial. Igual que la campaña: manda cada respuesta (si no viene, no hay).
+    this.kv.poner("contexto_previo", limpiarContextoPrevio(r.contexto_previo));
   }
 
   /** La pausa que pusimos nosotros (una persona acaba de escribir o Odoo acaba de avisar): es exacta, vale por su hora. */
@@ -689,7 +718,7 @@ export class MotorConversacion {
     this.cola.agregar(
       "mensaje",
       {
-        ...this.cuerpoDeMensaje(e, taparPines(texto), "cliente", "entrante", lista),
+        ...this.cuerpoDeMensaje(e, taparPines(texto, this.contextoDePin(e.id_mensaje)), "cliente", "entrante", lista),
         ...(e.cita ? { cita: { id_canal: e.cita.id, ...(e.cita.texto ? { texto: textoDeCita(taparPines(e.cita.texto)) } : {}) } } : {}),
         ...(e.reenviado ? { reenviado: e.reenviado } : {}),
       } satisfies CuerpoMensaje,
@@ -2112,6 +2141,7 @@ export class MotorConversacion {
         notaDeLaVendedora: this.kv.texto("nota_vendedora") ?? undefined,
         campanaDeCorreo: this.kv.texto("campana_correo") ?? undefined,
         permisoDeCorreo: this.kv.texto("permiso_correo") ?? undefined,
+        contextoPrevio: this.kv.texto("contexto_previo") ?? undefined,
       }) + bloqueDeUbicacion + (op.extraDinamico ?? "") + extra;
     const mensajes = this.mensajesParaElModelo(ids);
 
@@ -2239,9 +2269,12 @@ export class MotorConversacion {
   private despuesDelTurno(cfg: Config, registro: RegistroDelTurno, pend: FilaMensaje[]): void {
     this.kv.poner("llamadas_t2", this.kv.numero("llamadas_t1") ?? 0);
     this.kv.poner("llamadas_t1", registro.llamadas.length);
-    for (const pin of new Set(registro.pines)) this.mensajes.redactar(pin, MARCA_PIN);
+    for (const pin of new Set(registro.pines)) {
+      this.mensajes.redactar(pin, MARCA_PIN);
+      this.mensajes.redactarPin(pin.replace(/\D/g, ""), MARCA_PIN);
+    }
     // Un PIN escrito en el chat no se queda en la historia que se le muestra al modelo, lo haya usado o no.
-    for (const pin of new Set(pend.flatMap((p) => pinesEscritos(p.texto)))) this.mensajes.redactar(pin, MARCA_PIN);
+    for (const pin of new Set(pend.flatMap((p) => pinesEscritos(p.texto, this.contextoDePin(p.id_mensaje))))) this.mensajes.redactar(pin, MARCA_PIN);
     if (registro.pasoAVendedora) this.kv.poner("pausa_hasta", this.deps.ahora() + cfg.pausa_por_defecto_minutos * 60_000);
   }
 
@@ -2498,6 +2531,9 @@ export class MotorConversacion {
       if (idEnvio) this.kv.poner(`${PREFIJO_ID_ENVIO}${idEnvio}`, JSON.stringify({ e, ts: this.deps.ahora(), b: progreso.burbujas, m: progreso.medios, ids: progreso.ids, ...(id ? { id } : {}) } satisfies EnvioRecordado));
     };
     recordar("curso");
+
+    // Escribimos primero (el cliente nunca le escribió a este número): el objeto toma su identidad de la ruta, no de un mensaje entrante.
+    if (!this.kv.texto("canal") && s.canal && s.id_externo?.trim()) this.fijarIdentidad({ canal: s.canal, id_externo: s.id_externo.trim() });
 
     let ids: string[];
     let partes: ParteOdoo[] = [];

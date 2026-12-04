@@ -127,6 +127,12 @@ class DcasaResena(models.Model):
             return
         # sudo: el grupo ya se comprobó; el estado nunca se escribe por RPC (write lo exige).
         cambian.sudo().write({'estado': estado, 'revisado_por_id': usuario.id, 'revisado_el': fields.Datetime.now()})
+        if estado == 'aprobada':
+            # Misión «dejar una reseña» (puntos.json): se paga al PUBLICAR, una vez por socio. Nunca frena la
+            # publicación (corre en su propio punto de guardado; si falla, el reloj lo vuelve a intentar).
+            # Va ANTES de renovar las fichas: su punto de guardado vacía lo anotado «antes de confirmar» (precommit),
+            # y la marca de «renovar la ficha en el borde» tiene que quedar anotada después (CI 2026-12-03).
+            cambian.partner_id._dcasa_revisar_misiones(usuario.login)
         self._dcasa_renovar_fichas(cambian.product_tmpl_id)
 
     def _dcasa_renovar_fichas(self, plantillas):
@@ -256,6 +262,38 @@ class DcasaResena(models.Model):
             return None
         return {'@type': 'AggregateRating', 'ratingValue': round(promedio, 1), 'reviewCount': total,
                 'bestRating': 5, 'worstRating': 1}
+
+
+class ResPartner(models.Model):
+    """Misión «dejar una reseña» (dcasa_socios/models/misiones.py): la cumple quien tiene una opinión PUBLICADA por
+    Gerencia desde que existen las misiones, sean las estrellas que sean. Solo cuentan las de dcasapty.com (las de
+    Google no viven aquí). Escrita o no publicada, no cuenta."""
+
+    _inherit = 'res.partner'
+
+    def _dcasa_misiones_cumplidas(self, desde, reglas=None):
+        hechas = super()._dcasa_misiones_cumplidas(desde, reglas)
+        if self.env['dcasa.resena'].sudo().search_count([
+                ('partner_id', '=', self.commercial_partner_id.id), ('estado', '=', 'aprobada'),
+                ('revisado_el', '>=', desde)], limit=1):
+            hechas.add('resena')
+        return hechas
+
+    @api.model
+    def _dcasa_candidatos_misiones(self, desde, activas):
+        candidatos = super()._dcasa_candidatos_misiones(desde, activas)
+        if 'resena' not in activas:
+            return candidatos
+        publicadas = self.env['dcasa.resena'].sudo().search(
+            [('estado', '=', 'aprobada'), ('revisado_el', '>=', desde)]).partner_id
+        if not publicadas:
+            return candidatos
+        return candidatos | self.sudo().search([
+            ('id', 'in', publicadas.ids),
+            ('active', '=', True), ('dcasa_socio_codigo', '!=', False), ('dcasa_pin_cambiado_en', '!=', False),
+            ('dcasa_socio_estado', '=', 'activo'),
+            ('dcasa_movimiento_ids', 'not any', [('tipo', '=', 'mision'), ('mision', '=', 'resena')]),
+        ])
 
 
 class ProductTemplate(models.Model):

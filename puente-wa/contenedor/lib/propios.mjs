@@ -213,8 +213,13 @@ export function contenidoDe(msg) {
  *   · estados, difusiones, grupos, canales y bots de Meta → ignorar
  *   · `fromMe` → eco del propio puente (ignorar) o una persona desde el teléfono
  *     (`propio`), solo si es reciente
- *   · de otros: solo en vivo (`notify`); `append` es historial que llega al
- *     reconectar y contestarlo sería responder mensajes viejos
+ *   · de otros: en vivo (`notify`) Y los que llegaron mientras el puente estaba
+ *     desconectado (`append`): Baileys entrega así lo que WhatsApp guardó durante
+ *     una reconexión, un reinicio o un despliegue. NO es historial (el historial
+ *     llega por otro evento, `messaging-history.set`, que aquí no se escucha).
+ *     Antes se descartaban como «historial» y el cliente que escribió justo en
+ *     esos segundos —o minutos— se quedaba sin respuesta y sin registro. Qué tan
+ *     tarde se contesta lo decide Juan (lo «vencido» lo deja para una persona).
  *   · sin contenido que atender, stickers y mensajes de más de 24 h → ignorar
  *
  * @param {any} msg
@@ -238,11 +243,14 @@ export function decidirUpsert(msg, type, ctx) {
     return { accion: "propio" };
   }
 
-  if (type !== "notify") return { accion: "ignorar", motivo: "historial" };
+  // Ni `notify` ni `append`: un tipo que Baileys no usa hoy. No se adivina.
+  if (type !== "notify" && type !== "append") return { accion: "ignorar", motivo: "historial" };
   const contenido = contenidoDe(msg);
   if (contenido.clase === null) return { accion: "ignorar", motivo: "sin_contenido" };
   if (contenido.clase === "sticker") return { accion: "ignorar", motivo: "sticker" };
   const ts = aNumero(msg.messageTimestamp) * 1000;
   if (ts && ahora - ts > ENTRANTE_VIGENTE_MS) return { accion: "ignorar", motivo: "viejo" };
+  // Un atrasado sin fecha no se puede saber de cuándo es: no se contesta a ciegas.
+  if (type === "append" && !ts) return { accion: "ignorar", motivo: "atrasado_sin_fecha" };
   return { accion: "entrante" };
 }

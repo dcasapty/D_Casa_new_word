@@ -398,6 +398,89 @@
         font-size: .9rem;
     }
 
+    .o_camila_publico_puntos {
+        margin: 0 0 6px;
+        color: var(--cm-tinta-2);
+        font-size: .9rem;
+        strong { color: var(--cm-navy); }
+    }
+
+    // El correo libre y «tus puntos» (2026-12-03): el asunto, la imagen, el texto y el botón. Plano, como lo demás.
+    .o_camila_libre_asunto .o_camila_etiqueta:first-child,
+    .o_camila_libre_texto .o_camila_etiqueta:first-child { margin-top: 0; }
+    .o_camila_etiqueta small,
+    .o_camila_subtitulo small { font-weight: 400; color: var(--cm-tinta-2); }
+
+    .o_camila_imagen_fila {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 14px;
+    }
+    .o_camila_imagen_mini,
+    .o_camila_imagen_vacia {
+        flex: 0 0 auto;
+        width: 240px;
+        max-width: 100%;
+        border: 1px solid var(--cm-linea);
+        border-radius: 10px;
+        background: var(--cm-niebla);
+    }
+    .o_camila_imagen_mini { height: auto; }
+    .o_camila_imagen_vacia {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        aspect-ratio: 16 / 9;
+        color: var(--cm-tinta-3);
+        font-size: .9rem;
+        .fa { font-size: 1.6rem; }
+    }
+    .o_camila_imagen_botones {
+        flex: 1 1 220px;
+        min-width: 0;
+        .btn { white-space: normal; }
+    }
+    .o_camila_imagen_ayuda {
+        margin: 8px 0 0;
+        color: var(--cm-tinta-2);
+        font-size: .88rem;
+    }
+
+    .o_camila_texto_libre { min-height: 190px; line-height: 1.5; }
+    .o_camila_ayuda_texto { margin-top: 6px; }
+
+    .o_camila_campos { margin-top: 12px; }
+    .o_camila_campos_titulo {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 600;
+        color: var(--cm-navy);
+    }
+    // El dato entre llaves, en el azul claro del chip (nunca amarillo sobre blanco).
+    .o_camila_campo .o_camila_chip_n { font-family: "Inter", system-ui, sans-serif; font-weight: 600; font-size: .82rem; }
+
+    .o_camila_nota_datos,
+    .o_camila_cifras_texto {
+        margin: 12px 0 0;
+        padding: 10px 12px;
+        border-left: 4px solid var(--cm-azul);
+        border-radius: 8px;
+        background: var(--cm-azul-claro);
+        color: var(--cm-navy);
+        font-size: .9rem;
+    }
+
+    .o_camila_boton_enlace {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 0 16px;
+        margin-top: 4px;
+    }
+    .o_camila_libre_redes { margin-top: 14px; }
+
     .o_camila_acciones {
         display: flex;
         flex-wrap: wrap;
@@ -479,6 +562,9 @@
     .o_camila_tabla_asunto { color: var(--cm-tinta-2); font-size: .85rem; }
 
     @media (max-width: 767.98px) {
+        .o_camila_imagen_mini,
+        .o_camila_imagen_vacia { width: 100%; }
+        .o_camila_imagen_botones .btn-secondary { width: 100%; }
         .o_camila_encabezado { padding: 14px 16px; }
         .o_camila_nueva { width: 100%; }
         .o_camila_cuerpo { padding: 16px 16px 32px; }
@@ -600,8 +686,47 @@
     .o_camila_tarjeta_existencias { color: var(--cm-tinta-2); font-size: .8rem; &.o_agotado { color: #B42318; font-weight: 600; } }
     .o_camila_tarjeta_motivo { color: #B42318; font-size: .8rem; font-weight: 600; }
 
+    // La vista previa de un correo con datos de cada persona: son de ejemplo, y se dice.
+    .o_camila_previa_ejemplo {
+        margin: 0 0 10px;
+        padding: 8px 12px;
+        border-left: 4px solid var(--cm-azul);
+        border-radius: 8px;
+        background: var(--cm-azul-claro);
+        color: var(--cm-navy);
+        font-size: .9rem;
+    }
+
     // «Nueva campaña».
     .o_camila_nueva_ayuda { color: var(--cm-tinta-2); }
+    // Primero, qué tipo de correo: con productos, libre o «tus puntos».
+    .o_camila_tipos {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 8px;
+        margin: 0 0 14px;
+    }
+    .o_camila_tipo {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-height: 84px;
+        padding: 12px 14px;
+        text-align: left;
+        background: #FFFFFF;
+        border: 1px solid var(--cm-linea);
+        border-radius: 10px;
+        color: var(--cm-tinta-2);
+        strong { font-family: "Oswald", sans-serif; font-size: 1.05rem; color: var(--cm-navy); }
+        span { font-size: .88rem; }
+        &.o_activa {
+            background: var(--cm-azul);
+            border-color: var(--cm-azul);
+            color: #FFFFFF;
+            strong { color: #FFFFFF; }
+        }
+        &:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--dc-azul-200, #C3D2F6); }
+    }
     .o_camila_temas {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

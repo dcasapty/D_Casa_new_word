@@ -17,10 +17,21 @@ Lo que mira, en este orden (una sola propuesta de mensaje por cliente y por revi
    vendedora o a Juan) y su ficha no los tiene: una tarjeta con todo, que la vendedora revisa y guarda con un toque.
 6. **Llamarlo**: por Messenger, Instagram o WhatsApp oficial ya pasaron 24 horas desde su último mensaje (Meta no deja
    escribirle) y tiene celular: una tarea para llamarlo.
+6b. **Seguir por WhatsApp de seguimiento** (decisión de la dueña, 2026-12-02): en vez de «Llamarlo», a quien venía por
+   el WhatsApp oficial, si el WhatsApp de seguimiento (el número del QR) está encendido y conectado, el cliente está
+   caliente (o tibio con una cotización abierta o un apartado), se le puede escribir primero
+   (``_dcasa_motivo_para_no_escribir``) y queda cupo de primeros mensajes hoy (los calientes primero). Si no,
+   «Llamarlo» como siempre. En el chat del QR que abrimos nosotros y el cliente nunca contestó no se propone otro
+   mensaje: sería insistir dos veces.
 7. **Repartir** (solo Gerencia): oportunidades tibias o calientes sin vendedora (a su vendedora de siempre o a quien
    lleva menos) y oportunidades cuya vendedora no es la que atiende su chat.
 
 Lo que NO toca: el proceso de Juan (sus conversaciones, su reparto, sus seguimientos), la etapa ni la temperatura.
+
+Sin insistir (auditoría, 2026-12-03). No propone otro mensaje a quien Juan le mandó su seguimiento automático hace menos
+de 24 horas, ni a quien ya se le escribió las veces del máximo de seguimientos (Ajustes de Juan) después de su último
+mensaje sin que contestara: ahí propone llamarlo y dice por qué. Y lo de UN registro nunca tumba la revisión: se anota,
+se cuenta y se sigue con los demás (``_uno_por_uno``).
 """
 import logging
 from datetime import timedelta
@@ -31,10 +42,12 @@ from odoo import api, fields, models
 from odoo.addons.dcasa_contactos.models import claves
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.addons.dcasa_conversaciones.models import horario as H
+from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.models.ajustes import CANALES
 from odoo.addons.dcasa_conversaciones.models.conversacion import DIAS_ESPERA_A_UNA_PERSONA
 from odoo.exceptions import UserError
 from odoo.fields import Domain
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import SQL
 
 from . import reglas as R
@@ -48,7 +61,8 @@ HORAS_SIN_CONTESTAR = 1       # «contestar»: el cliente espera a una persona d
 DIAS_SIN_CONTESTAR = DIAS_ESPERA_A_UNA_PERSONA   # …y desde hace menos de una semana (más ya no es «esperando»)
 HORAS_EN_CURSO = 2            # Juan está conversando con el cliente ahora: no se mete nadie
 JUAN_POR_ESCRIBIR = timedelta(hours=2)   # Juan está por mandarle su seguimiento automático: se le deja
-HORAS_APROBADA = 20           # lo que se aprobó hoy no vuelve en la revisión siguiente del mismo día
+JUAN_ACABA_DE_ESCRIBIR = timedelta(hours=24)   # …y si se lo mandó hace menos de un día, también: que le conteste a él
+DIAS_DE_INSISTENCIA = 60      # hasta cuándo se cuentan los mensajes del equipo que el cliente no contestó
 DIAS_DATOS = 30               # mensajes del cliente en los que se buscan sus datos (nombre, correo, cumpleaños)
 MAX_PEDIDOS_DE_DATOS = 1000   # mensajes del equipo o de Juan que le piden sus datos
 MAX_MENSAJES_CON_DATOS = 1000  # mensajes del cliente con algo que se lee siempre (un correo, «me llamo»…)
@@ -58,6 +72,15 @@ RESPUESTAS_AL_PEDIDO = 4      # …en sus primeros mensajes («Hola buenas tarde
 DIAS_VENCE = 1                # cotizaciones que vencen hoy o mañana
 INTERES_POR_DEFECTO = 'nuestros muebles'
 CANDADO = 'dcasa_sofia_revision'
+# El WhatsApp de seguimiento: la propuesta y la de llamar comparten cliente («…:partner:<id>»). Solo para quien venía
+# por el WhatsApp oficial: a quien escribió por Messenger o Instagram no se le salta a WhatsApp sin que lo pida.
+SEGUIR_QR = 'seguir_qr:partner:'
+LLAMAR = 'llamar:partner:'
+CANALES_PARA_SEGUIR_POR_QR = frozenset({'whatsapp_cloud'})
+
+
+class RevisionEnCurso(UserError):
+    """Otra persona (o la revisión de la mañana) ya está revisando: se espera el turno. No es una falla de Sofía."""
 
 
 def nombre_de_pila(usuario):
@@ -81,7 +104,8 @@ class Sofia(models.AbstractModel):
         """
         self.env.cr.execute(SQL('SELECT pg_try_advisory_xact_lock(hashtext(%s))', CANDADO))
         if not self.env.cr.fetchone()[0]:
-            raise UserError(self.env._('Sofía ya está revisando el CRM. Espera unos segundos y vuelve a mirar.'))
+            raise RevisionEnCurso(
+                self.env._('Sofía ya está revisando el CRM. Espera unos segundos y vuelve a mirar.'))
         Reparto = self.env['dcasa.reparto']
         ctx = {
             'ahora': fields.Datetime.now(),
@@ -92,7 +116,10 @@ class Sofia(models.AbstractModel):
             'con_mensaje': set(),      # ('p', cliente) y ('c', chat) que ya tienen un mensaje en esta revisión
             'datos_pedidos': self._datos_pedidos_hace_poco(),
             'omitidas': {},
+            'qr': None,   # (¿conectado?, por qué no): se le pregunta al Worker una sola vez y solo si hace falta
+            'dias_escritos': None,   # {chat: días en que el equipo le escribió sin respuesta}: una vez y si hace falta
         }
+        ctx['tope_sin_respuesta'] = self._tope_sin_respuesta(ctx['ajustes'])
         ctx['suprimidas'] = self._claves_suprimidas(ctx)
         # Los chats donde alguien (Sofía, una vendedora o Juan) ya le pidió sus datos, y los que pueden traerlos.
         ctx['pedidos_en_chat'], ctx['chats_con_datos'] = self._chats_con_datos(ctx)
@@ -105,9 +132,37 @@ class Sofia(models.AbstractModel):
         candidatas += self._escribir_y_pedir_datos(leads, ctx)
         candidatas += self._guardar_datos(ctx)
         candidatas += self._repartir(leads, ctx)
+        candidatas = self._cupo_qr(candidatas, ctx)
         cuentas = self._guardar(candidatas, corrida, ctx)
         corrida.write({'fin': fields.Datetime.now(), **cuentas, 'omitidas': ctx['omitidas'] or False})
+        # El latido: con esto en el registro del servidor se sabe que revisó, cuánto encontró y si algo falló.
+        _logger.info('Sofía: revisión %s (%s): %s propuestas, %s nuevas, %s ya no hacían falta, %s registros con '
+                     'error.', corrida.id, origen, cuentas['total'], cuentas['nuevas'], cuentas['vencidas'],
+                     ctx['omitidas'].get('errores', 0))
         return corrida
+
+    @api.model
+    def _uno_por_uno(self, ctx, que, registros, revisar):
+        """``revisar(registro)`` de cada uno, juntando las propuestas que devuelven. Lo de UN registro nunca tumba la
+        revisión (auditoría, 2026-12-03: un dato raro en una sola conversación dejaba a todo el equipo sin propuestas y
+        sin el resumen de la mañana): queda en el registro del servidor, se cuenta en ``omitidas['errores']`` y se sigue
+        con los demás.
+
+        Un solo punto de retorno para toda la vuelta, no uno por registro (con miles de oportunidades serían miles de
+        idas a la base): revisar solo lee, así que si un error dejó la base a medias basta volver a ese punto. Un
+        choque con otra petición (``PG_CONCURRENCY_EXCEPTIONS_TO_RETRY``) sí sube: Odoo repite la revisión entera."""
+        salida = []
+        with self.env.cr.savepoint() as punto:
+            for registro in registros:
+                try:
+                    salida += revisar(registro) or []
+                except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+                    raise
+                except Exception:   # noqa: BLE001 — lo de uno no deja a los demás sin revisar
+                    _logger.exception('Sofía: no pude revisar %s %s; sigo con los demás.', que, registro.id)
+                    ctx['omitidas']['errores'] = ctx['omitidas'].get('errores', 0) + 1
+                    punto.rollback()
+        return salida
 
     @api.model
     def _oportunidades(self, ctx):
@@ -141,35 +196,67 @@ class Sofia(models.AbstractModel):
     def _datos_pedidos_hace_poco(self):
         """Clientes a los que ya se les pidió su nombre o su correo en los días de Ajustes (para no insistir).
 
-        Solo cuenta si el mensaje salió de verdad: con «Enviar ya», o con «Abrir el chat» y después una vendedora le
-        escribió en ese chat. Aprobar con «Crear tarea» o abrir el chat sin escribir no cuenta como pedido."""
+        Solo cuenta si el mensaje salió de verdad: con «Enviar ya» o con «Abrir el chat», si después hay en ese chat
+        un mensaje de una vendedora que no falló ni quedó programado. Aprobar con «Crear tarea», abrir el chat sin
+        escribir o un «Enviar ya» que no salió no cuentan como pedido (auditoría, 2026-12-03)."""
         dias = self.env['dcasa.juan.ajustes'].obtener().sofia_dias_datos or 30
         desde = fields.Datetime.now() - timedelta(days=dias)
         propuestas = self.env['dcasa.sofia.propuesta'].sudo().search([
             ('pide_datos', '=', True), ('estado', '=', 'aplicada'), ('resuelta_en', '>=', desde),
-            ('accion', 'in', ('enviar', 'chat'))])
-        pedidos = set(propuestas.filtered(lambda p: p.accion == 'enviar').partner_id.ids)
-        Mensaje = self.env['dcasa.mensaje'].sudo()
-        for propuesta in propuestas.filtered(lambda p: p.accion == 'chat' and p.conversacion_id):
-            if Mensaje.search_count([
-                    ('conversacion_id', '=', propuesta.conversacion_id.id), ('autor', '=', 'vendedora'),
-                    ('tipo', '=', 'mensaje'), ('ts', '>=', propuesta.resuelta_en),
-                    ('estado_envio', 'not in', ('programado', 'fallido'))], limit=1):
-                pedidos.add(propuesta.partner_id.id)
-        return pedidos
+            ('accion', 'in', ('enviar', 'chat')), ('conversacion_id', '!=', False)])
+        if not propuestas:
+            return set()
+        escritos = {}
+        for fila in self.env['dcasa.mensaje'].sudo().search_read([
+                ('conversacion_id', 'in', propuestas.conversacion_id.ids), ('autor', '=', 'vendedora'),
+                ('tipo', '=', 'mensaje'), ('ts', '>=', min(propuestas.mapped('resuelta_en'))),
+                ('estado_envio', 'not in', ('programado', 'fallido'))], ['conversacion_id', 'ts']):
+            escritos.setdefault(fila['conversacion_id'][0], []).append(fila['ts'])
+        return {propuesta.partner_id.id for propuesta in propuestas
+                if any(ts >= propuesta.resuelta_en for ts in escritos.get(propuesta.conversacion_id.id, ()))}
 
     @api.model
     def _claves_suprimidas(self, ctx):
-        """Lo que no se vuelve a proponer todavía: lo descartado en los días de Ajustes y lo aprobado hace menos de
-        20 horas. Se mira ANTES de apartar el mensaje del cliente: algo descartado no le quita lugar a lo demás."""
-        dias = ctx['ajustes'].sofia_dias_sin_repetir or 7
-        aprobada = ctx['ahora'] - timedelta(hours=HORAS_APROBADA)
+        """Lo que no se vuelve a proponer todavía. Se mira ANTES de apartar el mensaje del cliente: algo descartado no
+        le quita lugar a lo demás.
+
+        * Lo descartado, en los días de Ajustes («lo descartado no vuelve en»).
+        * Lo aprobado HOY (día de Panamá): no vuelve en otra revisión del mismo día, pero sí en la de mañana (antes
+          eran 20 horas, y lo aprobado por la tarde se saltaba la revisión de la mañana siguiente).
+        * «Seguir por WhatsApp de seguimiento»: los «días sin volver a escribirle primero» solo si el mensaje salió de
+          verdad por el QR (lo dice el libro, ``_vigentes``). Aprobarla con «Crear tarea» (lo que la tarjeta aconseja
+          con el QR caído) o un envío que no salió no la esconden un mes.
+        * Lo aprobado hoy vale para los dos caminos del mismo cliente: quien acaba de seguirlo por el otro número no
+          recibe además «Llámalo» ese día, ni al revés."""
+        ajustes, ahora, hoy = ctx['ajustes'], ctx['ahora'], ctx['hoy']
+        horario = ajustes.horario()
+        dias = ajustes.sofia_dias_sin_repetir or 7
+        dias_qr = ajustes.qr_dias_sin_repetir or 30
+        desde = ahora - timedelta(days=dias)
+        filas = self.env['dcasa.sofia.propuesta'].sudo().search_read(
+            [('estado', 'in', ('aplicada', 'descartada')),
+             ('resuelta_en', '>=', ahora - timedelta(days=max(dias, dias_qr)))],
+            ['clave', 'estado', 'resuelta_en', 'accion', 'partner_id'])
+        escritos_por_qr = set()
+        if any(fila['accion'] == 'seguir_qr' for fila in filas):
+            escritos_por_qr = set(self.env['dcasa.primer.contacto'].sudo().search([
+                ('motivo', '=', 'seguir_qr'),
+                ('create_date', '>=', ahora - timedelta(days=dias_qr))])._vigentes().partner_id.ids)
         suprimidas = set()
-        for fila in self.env['dcasa.sofia.propuesta'].sudo().search_read(
-                [('estado', 'in', ('aplicada', 'descartada')),
-                 ('resuelta_en', '>=', ctx['ahora'] - timedelta(days=dias))], ['clave', 'estado', 'resuelta_en']):
-            if fila['estado'] == 'descartada' or fila['resuelta_en'] >= aprobada:
-                suprimidas.add(fila['clave'])
+        for fila in filas:
+            clave = fila['clave']
+            de_hoy = fila['estado'] == 'aplicada' and H.a_local(fila['resuelta_en'], horario).date() == hoy
+            if fila['estado'] == 'descartada':
+                if fila['resuelta_en'] >= desde:
+                    suprimidas.add(clave)
+            elif de_hoy:
+                suprimidas.add(clave)
+            elif fila['accion'] == 'seguir_qr' and (fila['partner_id'] or [False])[0] in escritos_por_qr:
+                suprimidas.add(clave)
+            if de_hoy and clave.startswith(SEGUIR_QR):
+                suprimidas.add(LLAMAR + clave.removeprefix(SEGUIR_QR))
+            elif de_hoy and clave.startswith(LLAMAR):
+                suprimidas.add(SEGUIR_QR + clave.removeprefix(LLAMAR))
         return suprimidas
 
     @api.model
@@ -232,12 +319,14 @@ class Sofia(models.AbstractModel):
     @api.model
     def _valores(self, partner, conv, lead=None, orden=None):
         """Los datos para llenar la plantilla (todo menos {vendedora}, que es quien la envía)."""
-        # Lo que anotó Juan y lo que dijo el cliente pueden traer un precio: entonces no se usa (nunca cifras).
-        interes = R.sin_montos(R.sin_canal(conv._interes() if conv and conv.oportunidad_id else '',
-                                           [nombre for _clave, nombre in CANALES]))
+        # Lo que anotó Juan y lo que dijo el cliente pueden traer un precio: entonces no se usa (nunca cifras). Y el
+        # nombre que el sistema le pone a la oportunidad cuando nadie dijo qué le interesó («Creada por Ana desde la
+        # bandeja.», «Consulta») tampoco se le dice al cliente.
+        interes = R.interes_seguro(R.sin_canal(conv._interes() if conv and conv.oportunidad_id else '',
+                                               [nombre for _clave, nombre in CANALES]))
         return {
             'nombre': R.primer_nombre(partner.name, self._provisionales(conv)) if conv else '',
-            'interes': (interes or INTERES_POR_DEFECTO)[:80],
+            'interes': interes or INTERES_POR_DEFECTO,
             'cotizacion': orden.name if orden else '',
             'vence': orden.validity_date.strftime('%d/%m/%Y') if orden and orden.validity_date else '',
             'para_cuando': R.sin_montos(lead.dcasa_para_cuando) if lead else '',
@@ -261,6 +350,67 @@ class Sofia(models.AbstractModel):
         return bool(conv.seguimiento_pedido_en) or bool(proximo and proximo <= ctx['ahora'] + JUAN_POR_ESCRIBIR)
 
     @api.model
+    def _juan_acaba_de_escribir(self, conv, ctx):
+        """¿Juan le mandó su seguimiento automático hace menos de un día? Entonces también se le deja: otro mensaje
+        encima sería insistir (auditoría, 2026-12-03: lo de la tarde anterior sale al abrir y Sofía revisa media hora
+        después; proponía «Escríbele» a los mismos)."""
+        ultimo = conv.ultimo_seguimiento_en
+        return bool(ultimo) and ctx['ahora'] - ultimo < JUAN_ACABA_DE_ESCRIBIR
+
+    @api.model
+    def _tope_sin_respuesta(self, ajustes):
+        """Cuántas veces se le escribe a quien no contesta: el máximo de seguimientos de los Ajustes de Juan (decisión
+        de la dueña para Juan; Sofía usa el mismo). Con los seguimientos automáticos apagados (0), el de fábrica."""
+        return ajustes.seguimiento_maximo \
+            or ajustes.default_get(['seguimiento_maximo']).get('seguimiento_maximo') or 1
+
+    @api.model
+    def _dias_escritos(self, ctx, convs=None):
+        """``{chat: días}``: en cuántos DÍAS distintos (de Panamá) alguien del equipo le escribió después de su último
+        mensaje, sin contar el mismo día en que él escribió (eso es contestarle, no insistir). Varios mensajes de una
+        sentada son una sola vez. Una sola consulta para toda la revisión (o para ``convs``)."""
+        self.env.flush_all()
+        de_cuales = SQL('AND m.conversacion_id IN %s', tuple(convs.ids)) if convs else SQL('')
+        self.env.cr.execute(SQL(
+            """SELECT m.conversacion_id, COUNT(DISTINCT (m.ts AT TIME ZONE 'UTC' AT TIME ZONE %(zona)s)::date)
+                 FROM dcasa_mensaje m
+                 JOIN dcasa_conversacion c ON c.id = m.conversacion_id
+                WHERE m.autor = 'vendedora' AND m.tipo = 'mensaje'
+                  AND m.estado_envio NOT IN ('programado', 'fallido')
+                  AND m.ts >= %(desde)s %(de_cuales)s
+                  AND (c.ultimo_mensaje_cliente IS NULL
+                       OR (m.ts > c.ultimo_mensaje_cliente
+                           AND (m.ts AT TIME ZONE 'UTC' AT TIME ZONE %(zona)s)::date
+                               > (c.ultimo_mensaje_cliente AT TIME ZONE 'UTC' AT TIME ZONE %(zona)s)::date))
+                GROUP BY m.conversacion_id""",
+            zona=ctx['ajustes'].horario().zona, desde=ctx['ahora'] - timedelta(days=DIAS_DE_INSISTENCIA),
+            de_cuales=de_cuales))
+        return dict(self.env.cr.fetchall())
+
+    @api.model
+    def _sin_respuesta(self, conv, ctx):
+        """Cuántas veces se le escribió después de su último mensaje sin que contestara: los seguimientos automáticos
+        que Juan le mandó y los días en que le escribió alguien del equipo."""
+        if ctx.get('dias_escritos') is None:
+            ctx['dias_escritos'] = self._dias_escritos(ctx)
+        de_juan = conv.seguimientos_enviados if conv.ultimo_seguimiento_en else 0
+        return de_juan + ctx['dias_escritos'].get(conv.id, 0)
+
+    @api.model
+    def _ya_no_insistir(self, conv, ctx):
+        """Por qué ya no se le propone OTRO mensaje (``''`` = todavía se puede): se le escribió las veces del tope
+        después de su último mensaje y no contestó. En el WhatsApp por QR y en Telegram no hay ventana de 24 horas que
+        lo frene: sin esto, «Escríbele» volvía cada día (auditoría, 2026-12-03: 9 mensajes iguales en 9 días)."""
+        veces = self._sin_respuesta(conv, ctx)
+        if veces < ctx['tope_sin_respuesta']:
+            return ''
+        if veces == 1:
+            return self.env._('Ya se le escribió una vez después de su último mensaje y no ha contestado: otro mensaje '
+                              'sería insistir.')
+        return self.env._('Ya se le escribió %s veces después de su último mensaje y no ha contestado: otro mensaje '
+                          'sería insistir.', veces)
+
+    @api.model
     def _nota_de_juan(self, conv, ctx):
         """Si Juan tenía un seguimiento automático para más adelante: que quien aprueba sepa que ya no saldrá (al
         escribirle una persona, la conversación pasa a ella y Juan calla, como siempre)."""
@@ -271,21 +421,168 @@ class Sofia(models.AbstractModel):
                           local.strftime('%d/%m'))
 
     @api.model
-    def _llamar_o_nada(self, conv, partner, usuario, lead, ctx, motivo):
-        """Ya no se le puede escribir por su canal (ventana de 24 horas de Meta): una tarea para llamarlo, si tiene
-        celular. Si no lo tiene, no hay nada que proponer."""
+    def _qr_sin_respuesta(self, conv):
+        """¿Es un chat del WhatsApp de seguimiento que abrimos nosotros y el cliente nunca contestó? Ahí no se le
+        propone otro mensaje (contestar, su cotización vence, escribirle): sería insistir dos veces."""
+        return conv.canal == Q.CANAL_QR and conv.dcasa_iniciada_por == 'equipo' and not conv.ultimo_mensaje_cliente
+
+    @api.model
+    def _chat_para_proponer(self, conversaciones):
+        """El chat más reciente donde tiene sentido proponerle algo (sin los del seguimiento que no contestó)."""
+        return conversaciones.filtered(lambda conv: not self._qr_sin_respuesta(conv))[:1]
+
+    @api.model
+    def _qr_disponible(self, ajustes):
+        """``(True, '')`` si el WhatsApp de seguimiento está encendido y conectado; si no, ``(False, por qué)``. Un
+        problema al preguntarle al Worker nunca hace fallar la revisión ni la pantalla: se toma como «no conectado»."""
+        try:
+            return self.env['dcasa.conversacion']._dcasa_qr_disponible(ajustes)
+        except Exception:   # la revisión sigue: se propone «Llamarlo» como siempre
+            _logger.warning('Sofía: no se pudo saber si el WhatsApp de seguimiento está conectado.', exc_info=True)
+            return False, self.env._('No se pudo saber si el WhatsApp de seguimiento está conectado.')
+
+    @api.model
+    def _qr_de_la_revision(self, ctx):
+        if ctx.get('qr') is None:
+            ctx['qr'] = self._qr_disponible(ctx['ajustes'])
+        return ctx['qr']
+
+    @api.model
+    def _apartado(self, partner, lead, ctx):
+        """El pedido apartado (sin cobrar, con fecha de vencimiento que no ha pasado) del cliente o de su oportunidad.
+        Los apartados son de ``website_dcasa``: sin ese módulo no hay ninguno."""
+        Orden = self.env['sale.order'].sudo()
+        if 'dcasa_apartado_vence' not in Orden._fields:
+            return Orden
+        suyo = Domain('partner_id', 'child_of', partner.commercial_partner_id.id)
+        if lead:
+            suyo |= Domain('opportunity_id', '=', lead.id)
+        dominio = Domain('state', 'in', ('sent', 'sale')) & Domain('dcasa_apartado_vence', '>=', ctx['hoy']) & suyo
+        # «Sin cobrar»: el que ya tiene factura, pago o entrega deja de ser un apartado esa misma noche; mientras tanto
+        # no se le dice «te lo guardamos hasta el…».
+        return Orden.search(dominio, order='dcasa_apartado_vence, id', limit=5).filtered(
+            lambda orden: not orden._dcasa_apartado_reclamado())[:1]
+
+    @api.model
+    def _cotizacion_abierta(self, lead, ctx):
+        """La cotización sin confirmar de la oportunidad que todavía vale (borrador o enviada, sin vencer)."""
+        if not lead:
+            return self.env['sale.order']
+        return lead.order_ids.filtered(lambda o: o.state in ('draft', 'sent') and not o.locked
+                                       and (not o.validity_date or o.validity_date >= ctx['hoy']))[:1]
+
+    @api.model
+    def _llamar_o_seguir_qr(self, conv, partner, usuario, lead, ctx, motivo, orden=None):
+        """Ya no se le puede escribir por su canal (ventana de 24 horas de Meta). Si se puede, se le sigue por el
+        WhatsApp de seguimiento (otro número); si no, como siempre: una tarea para llamarlo, si tiene celular."""
+        llamar = self._llamar_o_nada(conv, partner, usuario, lead, ctx, motivo)
+        seguir = self._seguir_por_qr(conv, partner, usuario, lead, ctx, motivo, orden, llamar[0] if llamar else None)
+        if not seguir:
+            return llamar
+        self._ocupar(ctx, partner, conv)
+        return [seguir]
+
+    @api.model
+    def _seguir_por_qr(self, conv, partner, usuario, lead, ctx, motivo, orden, llamar):
+        """La propuesta de seguirlo por el WhatsApp de seguimiento, o ``None``. Solo a quien venía por el WhatsApp
+        oficial y está caliente, o tibio con una cotización abierta o un apartado; con el QR conectado y si se le puede
+        escribir primero. Si el QR está conectado pero a este cliente no se le puede escribir, «Llámalo» dice por qué.
+        El cupo del día se reparte al final (``_cupo_qr``): si no cabe, vuelve a ser «Llámalo» (``llamar``)."""
+        clave = f'{SEGUIR_QR}{partner.id}'
+        temperatura = lead.dcasa_temperatura if lead else False
+        if conv.canal not in CANALES_PARA_SEGUIR_POR_QR or temperatura not in (CRM.TIBIO, CRM.CALIENTE):
+            return None
+        # El salto al otro número se decide con las 24 horas DE VERDAD (el margen de 23 es solo para proponer un texto
+        # por el oficial): a las 23 y media todavía se le puede contestar por ahí. Mientras tanto, «Llámalo».
+        if Q.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ctx['ahora']) \
+                or not self._qr_de_la_revision(ctx)[0]:
+            return None
+        apartado = self._apartado(partner, lead, ctx)
+        orden = orden if orden and orden.state in ('draft', 'sent') else self._cotizacion_abierta(lead, ctx)
+        if temperatura == CRM.TIBIO and not (orden or apartado):
+            return None
+        freno = self.env['dcasa.conversacion']._dcasa_motivo_para_no_escribir(
+            partner, 'seguir_qr', ctx['ajustes'], ctx['ahora'], origen=conv)
+        if freno and llamar:
+            llamar['motivo'] += self.env._(' No se le escribe por el WhatsApp de seguimiento: %s', freno)
+        if freno or clave in ctx['suprimidas']:
+            return None
+        valores = self._valores(partner, conv, lead, orden)
+        plantilla, tiene = 'seguir_qr_interes', ''
+        if apartado:
+            plantilla, tiene = 'seguir_qr_apartado', self.env._(' y tiene un apartado (%s)', apartado.name)
+            valores.update(apartado=apartado.name, vence=apartado.dcasa_apartado_vence.strftime('%d/%m/%Y'))
+        elif orden:
+            plantilla, tiene = 'seguir_qr_cotizacion', self.env._(' y tiene la cotización %s', orden.name)
+        nivel = CRM.NOMBRE_TEMPERATURA.get(temperatura, '').lower()
+        return self._base(
+            'seguir_qr', clave, ctx, temperatura=temperatura, usuario_id=usuario.id or False,
+            lead_id=lead.id, conversacion_id=conv.id, partner_id=partner.id, orden_id=orden.id or False,
+            plantilla=plantilla, titulo=self.env._('Síguelo por el WhatsApp de seguimiento'),
+            motivo=self.env._(
+                '%(motivo)s. Por %(canal)s ya pasaron 24 horas desde su último mensaje y Meta no deja escribirle. '
+                'Está %(nivel)s%(tiene)s: se le puede escribir desde el WhatsApp de seguimiento (el otro número). El '
+                'mensaje dice quién le escribe y por qué desde ahí, y cómo pedir que no le escribamos.',
+                motivo=motivo.rstrip('.'), canal=self._canal(conv), nivel=nivel, tiene=tiene),
+            datos={'valores': valores, 'apartado_id': apartado.id or False}, _llamar=llamar)
+
+    @api.model
+    def _cupo_qr(self, candidatas, ctx):
+        """El WhatsApp de seguimiento tiene un tope de primeros mensajes por día (Ajustes de Juan): Sofía no propone
+        más de los que quedan hoy, los calientes primero. Los que no caben vuelven a ser «Llámalo» (si tiene
+        celular), con el porqué."""
+        seguir = [c for c in candidatas if c['tipo'] == 'seguir_qr']
+        if not seguir:
+            return candidatas
+        cupo = self._cupo_qr_de_hoy(ctx)
+        # Estable: con la misma temperatura, en el orden de la revisión (quien espera respuesta, su cotización vence…).
+        seguir.sort(key=lambda c: (-int(c.get('temperatura') or 0), -c['prioridad']))
+        entran = {id(c) for c in seguir[:cupo]}
+        salida = []
+        for c in candidatas:
+            if c['tipo'] != 'seguir_qr':
+                salida.append(c)
+                continue
+            llamar = c.pop('_llamar', None)
+            if id(c) in entran:
+                salida.append(c)
+            elif llamar:
+                llamar['motivo'] += self.env._(
+                    ' Hoy ya no quedan primeros mensajes del WhatsApp de seguimiento (tope de %s por día).',
+                    ctx['ajustes'].qr_primeros_por_dia)
+                salida.append(llamar)
+        return salida
+
+    @api.model
+    def _cupo_qr_de_hoy(self, ctx):
+        """Cuántos primeros mensajes por el WhatsApp de seguimiento quedan hoy (hora de Panamá): el tope de Ajustes
+        menos los del libro que salen (o salieron) hoy."""
+        ajustes = ctx['ajustes']
+        horario = ajustes.horario()
+        reciente = ctx['ahora'] - timedelta(days=2)
+        # Solo lo que salió o va a salir: un envío fallido o cancelado no gasta el cupo del día.
+        hoy = sum(1 for contacto in self.env['dcasa.primer.contacto'].sudo().search(
+            ['|', ('create_date', '>=', reciente), ('sale_en', '>=', reciente)])._vigentes()
+            if H.a_local(contacto.sale_en or contacto.create_date, horario).date() == ctx['hoy'])
+        return max(ajustes.qr_primeros_por_dia - hoy, 0)
+
+    @api.model
+    def _llamar_o_nada(self, conv, partner, usuario, lead, ctx, motivo, por_que=None):
+        """Ya no se le escribe: una tarea para llamarlo, si tiene celular (si no lo tiene, no hay nada que proponer).
+        ``por_que``: por qué no un mensaje. Sin él, lo de siempre: la ventana de 24 horas de Meta."""
         celular = self._celular(partner, conv)
-        clave = f'llamar:partner:{partner.id}'
+        clave = f'{LLAMAR}{partner.id}'
         if not celular or clave in ctx['suprimidas']:
             return []
         self._ocupar(ctx, partner, conv)
+        por_que = por_que or self.env._(
+            'Por %s ya pasaron 24 horas desde su último mensaje y no se le puede escribir hasta que vuelva a '
+            'escribir.', self._canal(conv))
         return [self._base(
             'llamar', clave, ctx, temperatura=lead.dcasa_temperatura if lead else False,
             usuario_id=usuario.id or False, lead_id=lead.id if lead else False, conversacion_id=conv.id,
             partner_id=partner.id, titulo=self.env._('Llámalo al %s', celular),
-            motivo=self.env._('%(motivo)s. Por %(canal)s ya pasaron 24 horas desde su último mensaje y no se le '
-                              'puede escribir hasta que vuelva a escribir.', motivo=motivo, canal=self._canal(conv)),
-            datos={'celular': celular})]
+            motivo=f"{motivo.rstrip('.')}. {por_que}", datos={'celular': celular})]
 
     # ------------------------------------------------------------------
     # 1. Contestar
@@ -305,41 +602,46 @@ class Sofia(models.AbstractModel):
             ('traspaso_sin_atender_desde', '<=', ahora - timedelta(hours=HORAS_SIN_CONTESTAR)),
             ('traspaso_sin_atender_desde', '>=', ahora - timedelta(days=DIAS_SIN_CONTESTAR)),
             ('estado', '!=', 'cerrada')])
-        salida = []
-        for conv in escribio | traspasadas:
-            partner = conv.partner_id
-            if not self._cliente(partner, ctx, conv) or self._ocupado(ctx, partner, conv):
-                continue
-            lead = self._abierta(conv.oportunidad_id)   # quien ya compró también espera respuesta
-            usuario = self._para_quien(ctx, conv.asignada_a, conv.oportunidad_id.user_id)
-            if conv in escribio:
-                espera = self.env['dcasa.reparto']._hace_cuanto(conv.ultimo_mensaje_cliente)
-                horas = int((ahora - conv.ultimo_mensaje_cliente).total_seconds() // 3600)
-                motivo = self.env._('Te escribió %(cuando)s (hace %(horas)s h) y espera respuesta.',
-                                    cuando=espera, horas=horas)
-            else:
-                espera = self.env['dcasa.reparto']._hace_cuanto(conv.traspaso_sin_atender_desde)
-                horas = int((ahora - conv.traspaso_sin_atender_desde).total_seconds() // 3600)
-                motivo = self.env._('Juan se la pasó a una persona %(cuando)s (hace %(horas)s h) y nadie le ha '
-                                    'escrito: espera respuesta.', cuando=espera, horas=horas)
-            if not R.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ahora):
-                salida += self._llamar_o_nada(conv, partner, usuario, lead, ctx, motivo)
-                continue
-            # Cada vez que el cliente le vuelve a escribir a una persona es otra espera: descartar una no esconde las
-            # siguientes. Pero mientras la conversación sigue marcada «espera a una persona» es UNA espera, hasta el
-            # próximo traspaso: aunque el cliente siga escribiendo (y Juan le conteste), lo descartado no vuelve.
-            if conv in traspasadas:
-                clave = f'contestar:traspaso:{conv.id}:{int(conv.traspaso_sin_atender_desde.timestamp())}'
-            else:
-                clave = f'contestar:conv:{conv.id}:{conv.ultimo_cliente_msg_id or 0}'
-            if clave in ctx['suprimidas']:
-                continue
-            self._ocupar(ctx, partner, conv)
-            salida.append(self._base(
-                'contestar', clave, ctx, temperatura=lead.dcasa_temperatura or False,
-                usuario_id=usuario.id or False, lead_id=lead.id or False, conversacion_id=conv.id,
-                partner_id=partner.id, titulo=self.env._('Contéstale: espera respuesta'), motivo=motivo))
-        return salida
+        le_escribio, se_la_pasaron = set(escribio.ids), set(traspasadas.ids)
+        return self._uno_por_uno(
+            ctx, 'la conversación', escribio | traspasadas,
+            lambda conv: self._contestar_a(conv, conv.id in le_escribio, conv.id in se_la_pasaron, ctx))
+
+    @api.model
+    def _contestar_a(self, conv, le_escribio, se_la_pasaron, ctx):
+        ahora = ctx['ahora']
+        partner = conv.partner_id
+        if not self._cliente(partner, ctx, conv) or self._ocupado(ctx, partner, conv) \
+                or self._qr_sin_respuesta(conv):
+            return []
+        lead = self._abierta(conv.oportunidad_id)   # quien ya compró también espera respuesta
+        usuario = self._para_quien(ctx, conv.asignada_a, conv.oportunidad_id.user_id)
+        if le_escribio:
+            espera = self.env['dcasa.reparto']._hace_cuanto(conv.ultimo_mensaje_cliente)
+            horas = int((ahora - conv.ultimo_mensaje_cliente).total_seconds() // 3600)
+            motivo = self.env._('Te escribió %(cuando)s (hace %(horas)s h) y espera respuesta.',
+                                cuando=espera, horas=horas)
+        else:
+            espera = self.env['dcasa.reparto']._hace_cuanto(conv.traspaso_sin_atender_desde)
+            horas = int((ahora - conv.traspaso_sin_atender_desde).total_seconds() // 3600)
+            motivo = self.env._('Juan se la pasó a una persona %(cuando)s (hace %(horas)s h) y nadie le ha '
+                                'escrito: espera respuesta.', cuando=espera, horas=horas)
+        if not R.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ahora):
+            return self._llamar_o_seguir_qr(conv, partner, usuario, lead, ctx, motivo)
+        # Cada vez que el cliente le vuelve a escribir a una persona es otra espera: descartar una no esconde las
+        # siguientes. Pero mientras la conversación sigue marcada «espera a una persona» es UNA espera, hasta el
+        # próximo traspaso: aunque el cliente siga escribiendo (y Juan le conteste), lo descartado no vuelve.
+        if se_la_pasaron:
+            clave = f'contestar:traspaso:{conv.id}:{int(conv.traspaso_sin_atender_desde.timestamp())}'
+        else:
+            clave = f'contestar:conv:{conv.id}:{conv.ultimo_cliente_msg_id or 0}'
+        if clave in ctx['suprimidas']:
+            return []
+        self._ocupar(ctx, partner, conv)
+        return [self._base(
+            'contestar', clave, ctx, temperatura=lead.dcasa_temperatura or False,
+            usuario_id=usuario.id or False, lead_id=lead.id or False, conversacion_id=conv.id,
+            partner_id=partner.id, titulo=self.env._('Contéstale: espera respuesta'), motivo=motivo)]
 
     # ------------------------------------------------------------------
     # 2. Su cotización vence
@@ -352,41 +654,46 @@ class Sofia(models.AbstractModel):
             ('state', 'in', ('draft', 'sent')), ('locked', '=', False), ('validity_date', '>=', hoy),
             ('validity_date', '<=', hoy + timedelta(days=DIAS_VENCE)), ('amount_total', '>', 0)],
             order='validity_date, id', limit=MAX_POR_TIPO * 2)
-        salida = []
+        return self._uno_por_uno(ctx, 'la cotización', ordenes, lambda orden: self._vence_la(orden, ctx))
+
+    @api.model
+    def _vence_la(self, orden, ctx):
+        hoy = ctx['hoy']
         Conversacion = self.env['dcasa.conversacion'].sudo()
-        for orden in ordenes:
-            partner = orden.partner_id.commercial_partner_id if orden.partner_id.parent_id else orden.partner_id
-            clave = f'vence:orden:{orden.id}'
-            if clave in ctx['suprimidas']:
-                continue
-            lead = self._abierta(orden.opportunity_id)
-            conv = (orden.opportunity_id.dcasa_conversacion_ids[:1] if orden.opportunity_id else Conversacion) \
-                or Conversacion.search([('partner_id', '=', partner.id)], limit=1)
-            if not conv or not self._cliente(partner, ctx, conv) or self._ocupado(ctx, partner, conv):
-                continue
-            if self._juan_esta_por_escribir(conv, ctx):
-                continue   # si Juan está por escribirle, se le deja
-            usuario = self._para_quien(ctx, orden.user_id, orden.opportunity_id.user_id, conv.asignada_a)
-            vence_hoy = orden.validity_date == hoy
-            cuando = self.env._('hoy') if vence_hoy else self.env._('mañana')
-            motivo = self.env._('Su cotización %(n)s vence %(cuando)s y no la ha confirmado.', n=orden.name,
-                                cuando=cuando)
-            if not R.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ctx['ahora']):
-                salida += self._llamar_o_nada(conv, partner, usuario, lead, ctx, motivo)
-                continue
-            self._ocupar(ctx, partner, conv)
-            sin_nombre, sin_correo, falta = self._faltan_datos(partner, conv, ctx)
-            valores = self._valores(partner, conv, lead, orden)
-            valores['que_falta'] = R.que_falta(sin_nombre, sin_correo)
-            salida.append(self._base(
-                'vence', clave, ctx, vence_hoy=vence_hoy,
-                temperatura=lead.dcasa_temperatura or False, usuario_id=usuario.id or False, lead_id=lead.id or False,
-                conversacion_id=conv.id, partner_id=partner.id, orden_id=orden.id,
-                titulo=self.env._('Recuérdale su cotización (vence %s)', cuando),
-                motivo=motivo + (self.env._(' Además, %s.', falta) if falta else '') + self._nota_de_juan(conv, ctx),
-                plantilla='cotizacion_por_vencer', pide_datos=bool(sin_nombre or sin_correo),
-                datos={'valores': valores, 'vence_el': fields.Date.to_string(orden.validity_date)}))
-        return salida
+        partner = orden.partner_id.commercial_partner_id if orden.partner_id.parent_id else orden.partner_id
+        clave = f'vence:orden:{orden.id}'
+        if clave in ctx['suprimidas']:
+            return []
+        lead = self._abierta(orden.opportunity_id)
+        conv = self._chat_para_proponer(orden.opportunity_id.dcasa_conversacion_ids if orden.opportunity_id
+                                        else Conversacion) \
+            or self._chat_para_proponer(Conversacion.search([('partner_id', '=', partner.id)], limit=5))
+        if not conv or not self._cliente(partner, ctx, conv) or self._ocupado(ctx, partner, conv):
+            return []
+        if self._juan_esta_por_escribir(conv, ctx) or self._juan_acaba_de_escribir(conv, ctx):
+            return []   # si Juan está por escribirle, o le mandó su seguimiento hace menos de un día, se le deja
+        usuario = self._para_quien(ctx, orden.user_id, orden.opportunity_id.user_id, conv.asignada_a)
+        vence_hoy = orden.validity_date == hoy
+        cuando = self.env._('hoy') if vence_hoy else self.env._('mañana')
+        motivo = self.env._('Su cotización %(n)s vence %(cuando)s y no la ha confirmado.', n=orden.name,
+                            cuando=cuando)
+        insistir = self._ya_no_insistir(conv, ctx)
+        if insistir:   # ya se le escribió las veces del tope sin respuesta: se le llama
+            return self._llamar_o_nada(conv, partner, usuario, lead, ctx, motivo, por_que=insistir)
+        if not R.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ctx['ahora']):
+            return self._llamar_o_seguir_qr(conv, partner, usuario, lead, ctx, motivo, orden)
+        self._ocupar(ctx, partner, conv)
+        sin_nombre, sin_correo, falta = self._faltan_datos(partner, conv, ctx)
+        valores = self._valores(partner, conv, lead, orden)
+        valores['que_falta'] = R.que_falta(sin_nombre, sin_correo)
+        return [self._base(
+            'vence', clave, ctx, vence_hoy=vence_hoy,
+            temperatura=lead.dcasa_temperatura or False, usuario_id=usuario.id or False, lead_id=lead.id or False,
+            conversacion_id=conv.id, partner_id=partner.id, orden_id=orden.id,
+            titulo=self.env._('Recuérdale su cotización (vence %s)', cuando),
+            motivo=motivo + (self.env._(' Además, %s.', falta) if falta else '') + self._nota_de_juan(conv, ctx),
+            plantilla='cotizacion_por_vencer', pide_datos=bool(sin_nombre or sin_correo),
+            datos={'valores': valores, 'vence_el': fields.Date.to_string(orden.validity_date)})]
 
     # ------------------------------------------------------------------
     # 3 y 4. Escribirle y pedir sus datos
@@ -394,65 +701,70 @@ class Sofia(models.AbstractModel):
 
     @api.model
     def _escribir_y_pedir_datos(self, leads, ctx):
-        ahora = ctx['ahora']
         tibias = leads.filtered(lambda lead: lead.dcasa_temperatura in (CRM.TIBIO, CRM.CALIENTE))
         para_hoy = set(self.env['crm.lead'].sudo()._search(
             Domain(self.env['crm.lead']._dcasa_dominio_para_hoy()) & Domain('id', 'in', tibias.ids)))
-        salida = []
-        for lead in tibias:
-            conv = lead.dcasa_conversacion_ids[:1]
-            partner = lead.partner_id or conv.partner_id
-            if not conv or not self._cliente(partner, ctx, conv) or self._ocupado(ctx, partner, conv):
-                continue
-            if conv.estado == 'humano' and conv.ultimo_mensaje_autor == 'cliente':
-                continue   # le está esperando a una persona: eso es «contestar»
-            if conv.estado != 'humano' and conv.ultimo_mensaje_cliente \
-                    and ahora - conv.ultimo_mensaje_cliente < timedelta(hours=HORAS_EN_CURSO):
-                continue   # Juan está conversando con él ahora mismo: nadie se mete
-            if self._juan_esta_por_escribir(conv, ctx):
-                continue   # Juan está por mandarle su seguimiento (o ya lo está mandando): se le deja
-            if f'escribir:lead:{lead.id}' in ctx['suprimidas']:
-                continue   # alguien descartó (o acaba de aprobar) escribirle: tampoco se le piden datos aparte
-            sin_nombre, sin_correo, falta = self._faltan_datos(partner, conv, ctx)
-            pide = sin_nombre or sin_correo
-            toca_escribir = lead.id in para_hoy
-            if not toca_escribir and (not pide or f'pedir_datos:partner:{partner.id}' in ctx['suprimidas']):
-                continue
-            usuario = self._para_quien(ctx, lead.user_id, conv.asignada_a)
-            temperatura = lead.dcasa_temperatura
-            nivel = CRM.NOMBRE_TEMPERATURA.get(temperatura, '').lower()
-            if not R.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ahora):
-                if toca_escribir:
-                    salida += self._llamar_o_nada(conv, partner, usuario, lead, ctx, self.env._(
-                        'Está %(nivel)s y nadie del equipo le ha escrito en 24 horas', nivel=nivel))
-                continue
-            self._ocupar(ctx, partner, conv)
-            orden = lead.order_ids.filtered(lambda o: o.state in ('draft', 'sent'))[:1]
-            valores = self._valores(partner, conv, lead, orden)
-            valores['que_falta'] = R.que_falta(sin_nombre, sin_correo)
-            comun = {'temperatura': temperatura, 'usuario_id': usuario.id or False, 'lead_id': lead.id,
-                     'conversacion_id': conv.id, 'partner_id': partner.id, 'orden_id': orden.id or False,
-                     'pide_datos': bool(pide), 'datos': {'valores': valores}}
-            if toca_escribir:
-                plantilla = ('seguimiento_cotizacion' if orden else
-                             'seguimiento_cuando' if valores['para_cuando'] else 'seguimiento_interes')
-                motivo = self.env._('Está %(nivel)s (%(por_que)s) y nadie del equipo le ha escrito en 24 horas.',
-                                    nivel=nivel, por_que=lead.dcasa_temperatura_motivo or nivel)
-                salida.append(self._base(
-                    'escribir', f'escribir:lead:{lead.id}', ctx, plantilla=plantilla,
-                    titulo=self.env._('Escríbele: está %s', nivel),
-                    motivo=motivo + (self.env._(' Además, %s: el mensaje le pide sus datos.', falta) if pide else '')
-                    + self._nota_de_juan(conv, ctx),
-                    **comun))
-            else:
-                salida.append(self._base(
-                    'pedir_datos', f'pedir_datos:partner:{partner.id}', ctx, plantilla='pedir_datos',
-                    titulo=self.env._('Pídele sus datos: está %s', nivel),
-                    motivo=self.env._('Está %(nivel)s y %(falta)s. Con su nombre y su correo se le puede avisar de '
-                                      'promociones, del programa Socios y de su cumpleaños.', nivel=nivel, falta=falta)
-                    + self._nota_de_juan(conv, ctx),
-                    **comun))
-        return salida
+        return self._uno_por_uno(ctx, 'la oportunidad', tibias,
+                                 lambda lead: self._escribirle_a(lead, lead.id in para_hoy, ctx))
+
+    @api.model
+    def _escribirle_a(self, lead, toca_escribir, ctx):
+        ahora = ctx['ahora']
+        conv = self._chat_para_proponer(lead.dcasa_conversacion_ids)
+        partner = lead.partner_id or conv.partner_id
+        if not conv or not self._cliente(partner, ctx, conv) or self._ocupado(ctx, partner, conv):
+            return []
+        if conv.estado == 'humano' and conv.ultimo_mensaje_autor == 'cliente':
+            return []   # le está esperando a una persona: eso es «contestar»
+        if conv.estado != 'humano' and conv.ultimo_mensaje_cliente \
+                and ahora - conv.ultimo_mensaje_cliente < timedelta(hours=HORAS_EN_CURSO):
+            return []   # Juan está conversando con él ahora mismo: nadie se mete
+        if self._juan_esta_por_escribir(conv, ctx) or self._juan_acaba_de_escribir(conv, ctx):
+            return []   # Juan está por mandarle su seguimiento, o se lo mandó hace menos de un día: se le deja
+        if f'escribir:lead:{lead.id}' in ctx['suprimidas']:
+            return []   # alguien descartó (o acaba de aprobar) escribirle: tampoco se le piden datos aparte
+        sin_nombre, sin_correo, falta = self._faltan_datos(partner, conv, ctx)
+        pide = sin_nombre or sin_correo
+        if not toca_escribir and (not pide or f'pedir_datos:partner:{partner.id}' in ctx['suprimidas']):
+            return []
+        usuario = self._para_quien(ctx, lead.user_id, conv.asignada_a)
+        temperatura = lead.dcasa_temperatura
+        nivel = CRM.NOMBRE_TEMPERATURA.get(temperatura, '').lower()
+        sin_escribirle = self.env._('Está %(nivel)s y nadie del equipo le ha escrito en 24 horas', nivel=nivel)
+        insistir = self._ya_no_insistir(conv, ctx)
+        if insistir:
+            # Ya se le escribió las veces del tope y no contestó: nada de otro mensaje (tampoco para pedirle datos).
+            # Si hoy tocaba escribirle, se le llama.
+            return self._llamar_o_nada(conv, partner, usuario, lead, ctx, sin_escribirle, por_que=insistir) \
+                if toca_escribir else []
+        if not R.ventana_abierta(conv.canal, conv.ultimo_mensaje_cliente, ahora):
+            return self._llamar_o_seguir_qr(conv, partner, usuario, lead, ctx, sin_escribirle) \
+                if toca_escribir else []
+        self._ocupar(ctx, partner, conv)
+        orden = lead.order_ids.filtered(lambda o: o.state in ('draft', 'sent'))[:1]
+        valores = self._valores(partner, conv, lead, orden)
+        valores['que_falta'] = R.que_falta(sin_nombre, sin_correo)
+        comun = {'temperatura': temperatura, 'usuario_id': usuario.id or False, 'lead_id': lead.id,
+                 'conversacion_id': conv.id, 'partner_id': partner.id, 'orden_id': orden.id or False,
+                 'pide_datos': bool(pide), 'datos': {'valores': valores}}
+        if toca_escribir:
+            plantilla = ('seguimiento_cotizacion' if orden else
+                         'seguimiento_cuando' if valores['para_cuando'] else 'seguimiento_interes')
+            motivo = self.env._('Está %(nivel)s (%(por_que)s) y nadie del equipo le ha escrito en 24 horas.',
+                                nivel=nivel, por_que=lead.dcasa_temperatura_motivo or nivel)
+            return [self._base(
+                'escribir', f'escribir:lead:{lead.id}', ctx, plantilla=plantilla,
+                titulo=self.env._('Escríbele: está %s', nivel),
+                motivo=motivo + (self.env._(' Además, %s: el mensaje le pide sus datos.', falta) if pide else '')
+                + self._nota_de_juan(conv, ctx),
+                **comun)]
+        return [self._base(
+            'pedir_datos', f'pedir_datos:partner:{partner.id}', ctx, plantilla='pedir_datos',
+            titulo=self.env._('Pídele sus datos: está %s', nivel),
+            motivo=self.env._('Está %(nivel)s y %(falta)s. Con su nombre y su correo se le puede avisar de '
+                              'promociones, del programa Socios y de su cumpleaños.', nivel=nivel, falta=falta)
+            + self._nota_de_juan(conv, ctx),
+            **comun)]
 
     # ------------------------------------------------------------------
     # 5. Guardar sus datos (lo que el cliente contestó)
@@ -513,53 +825,56 @@ class Sofia(models.AbstractModel):
         Nunca crea fichas ni pisa un dato bueno: el nombre solo si el de la ficha no sirve (un emoji, una frase, solo
         un nombre) y el nuevo es mejor; el correo solo si falta y no es de otra ficha (si lo es, la tarjeta lo dice
         para que Gerencia las una); el cumpleaños solo si falta."""
-        pedidos, chats = ctx['pedidos_en_chat'], ctx['chats_con_datos']
         correos_del_equipo = self.env['res.partner']._dcasa_correos_del_equipo()
-        salida, vistos = [], set()
-        for conv in self.env['dcasa.conversacion'].sudo().browse(chats):
-            partner = conv.partner_id
-            clave = f'guardar_datos:partner:{partner.id}'
-            # La ficha de una empresa no recibe el nombre, el correo ni el cumpleaños de la persona que escribe.
-            if not partner or partner.is_company or partner.id in vistos or clave in ctx['suprimidas'] \
-                    or not self._cliente(partner, ctx, conv):
-                continue
-            provisionales = self._provisionales(conv)
-            faltan = {'nombre': bool(R.falta_el_nombre(partner.name, provisionales)),
-                      'correo': R.falta_el_correo(partner.email), 'cumple': not partner.dcasa_cumple}
-            if not any(faltan.values()):
-                continue
-            datos = self._datos_del_chat(conv, pedidos.get(conv.id), ctx, correos_del_equipo)
-            campos, aviso = {}, ''
-            if faltan['nombre'] and R.mejora_el_nombre(partner.name, datos.get('nombre'), provisionales):
-                campos['nombre'] = datos['nombre']
-            if faltan['correo'] and datos.get('correo'):
-                llave = claves.llave_correo(datos['correo'])
-                otra = llave and partner._dcasa_otra_ficha('correo', llave)
-                if otra:
-                    aviso = self.env._(
-                        'El correo %(correo)s ya es de «%(otra)s»: si es la misma persona, Gerencia las une en '
-                        'Posibles duplicados.', correo=datos['correo'], otra=otra.display_name)
-                else:
-                    campos['correo'] = datos['correo']
-            if faltan['cumple'] and datos.get('cumple'):
-                campos['cumple'] = datos['cumple']
-            if not campos:
-                continue
-            vistos.add(partner.id)
-            lead = self._abierta(conv.oportunidad_id)
-            usuario = self._para_quien(ctx, conv.oportunidad_id.user_id, conv.asignada_a)
-            partes = [campos.get('nombre'), campos.get('correo'),
-                      self.env._('cumpleaños %s', R.cumple_para_mostrar(campos['cumple'])) if 'cumple' in campos
-                      else None]
-            salida.append(self._base(
-                'guardar_datos', clave, ctx, temperatura=lead.dcasa_temperatura or False,
-                usuario_id=usuario.id or False, lead_id=lead.id or False, conversacion_id=conv.id,
-                partner_id=partner.id, titulo=self.env._('Guarda sus datos: %s', ' · '.join(p for p in partes if p)),
-                motivo=self.env._('Los escribió en el chat y su ficha no los tiene. Revísalos antes de guardar.'),
-                datos={'campos': campos, 'aviso': aviso,
-                       'antes': {'nombre': partner.name or '', 'correo': partner.email or '',
-                                 'cumple': partner.dcasa_cumple or ''}}))
-        return salida
+        vistos = set()
+        return self._uno_por_uno(
+            ctx, 'los datos de la conversación', self.env['dcasa.conversacion'].sudo().browse(ctx['chats_con_datos']),
+            lambda conv: self._guardar_los_datos_de(conv, correos_del_equipo, vistos, ctx))
+
+    @api.model
+    def _guardar_los_datos_de(self, conv, correos_del_equipo, vistos, ctx):
+        partner = conv.partner_id
+        clave = f'guardar_datos:partner:{partner.id}'
+        # La ficha de una empresa no recibe el nombre, el correo ni el cumpleaños de la persona que escribe.
+        if not partner or partner.is_company or partner.id in vistos or clave in ctx['suprimidas'] \
+                or not self._cliente(partner, ctx, conv):
+            return []
+        provisionales = self._provisionales(conv)
+        faltan = {'nombre': bool(R.falta_el_nombre(partner.name, provisionales)),
+                  'correo': R.falta_el_correo(partner.email), 'cumple': not partner.dcasa_cumple}
+        if not any(faltan.values()):
+            return []
+        datos = self._datos_del_chat(conv, ctx['pedidos_en_chat'].get(conv.id), ctx, correos_del_equipo)
+        campos, aviso = {}, ''
+        if faltan['nombre'] and R.mejora_el_nombre(partner.name, datos.get('nombre'), provisionales):
+            campos['nombre'] = datos['nombre']
+        if faltan['correo'] and datos.get('correo'):
+            llave = claves.llave_correo(datos['correo'])
+            otra = llave and partner._dcasa_otra_ficha('correo', llave)
+            if otra:
+                aviso = self.env._(
+                    'El correo %(correo)s ya es de «%(otra)s»: si es la misma persona, Gerencia las une en '
+                    'Posibles duplicados.', correo=datos['correo'], otra=otra.display_name)
+            else:
+                campos['correo'] = datos['correo']
+        if faltan['cumple'] and datos.get('cumple'):
+            campos['cumple'] = datos['cumple']
+        if not campos:
+            return []
+        vistos.add(partner.id)
+        lead = self._abierta(conv.oportunidad_id)
+        usuario = self._para_quien(ctx, conv.oportunidad_id.user_id, conv.asignada_a)
+        partes = [campos.get('nombre'), campos.get('correo'),
+                  self.env._('cumpleaños %s', R.cumple_para_mostrar(campos['cumple'])) if 'cumple' in campos
+                  else None]
+        return [self._base(
+            'guardar_datos', clave, ctx, temperatura=lead.dcasa_temperatura or False,
+            usuario_id=usuario.id or False, lead_id=lead.id or False, conversacion_id=conv.id,
+            partner_id=partner.id, titulo=self.env._('Guarda sus datos: %s', ' · '.join(p for p in partes if p)),
+            motivo=self.env._('Los escribió en el chat y su ficha no los tiene. Revísalos antes de guardar.'),
+            datos={'campos': campos, 'aviso': aviso,
+                   'antes': {'nombre': partner.name or '', 'correo': partner.email or '',
+                             'cumple': partner.dcasa_cumple or ''}})]
 
     # ------------------------------------------------------------------
     # 7. Repartir (solo Gerencia)
@@ -568,54 +883,56 @@ class Sofia(models.AbstractModel):
     @api.model
     def _repartir(self, leads, ctx):
         Reparto = self.env['dcasa.reparto']
-        vendedoras = Reparto._vendedoras()
         equipo = Reparto._equipo(ctx['hoy'])
-        disponibles = equipo.filtered('dcasa_disponible') or equipo
-        dias = ctx['ajustes'].reparto_dias_misma_vendedora
-        carga = {u.id: 0 for u in equipo}
+        reparto = {'vendedoras': Reparto._vendedoras(), 'equipo': equipo,
+                   'disponibles': equipo.filtered('dcasa_disponible') or equipo,
+                   'dias': ctx['ajustes'].reparto_dias_misma_vendedora, 'carga': {u.id: 0 for u in equipo}}
         if equipo:
             for usuario, cuenta in self.env['crm.lead'].sudo()._read_group(
                     [('type', '=', 'opportunity'), ('active', '=', True), ('won_status', '=', 'pending'),
                      ('user_id', 'in', equipo.ids)], ['user_id'], ['__count']):
-                carga[usuario.id] = cuenta
-        salida = []
-        for lead in leads:
-            conv = lead.dcasa_conversacion_ids.filtered(lambda c: c.asignada_a in vendedoras)[:1]
-            asignada = conv.asignada_a
-            temperatura = lead.dcasa_temperatura
-            if asignada and lead.user_id != asignada:
-                if f'sincronizar:lead:{lead.id}' in ctx['suprimidas']:
-                    continue
-                antes = lead.user_id.name or self.env._('nadie')
-                salida.append(self._base(
-                    'sincronizar', f'sincronizar:lead:{lead.id}', ctx, temperatura=temperatura, lead_id=lead.id,
-                    conversacion_id=conv.id, partner_id=(lead.partner_id or conv.partner_id).id or False,
-                    destino_id=asignada.id,
-                    titulo=self.env._('Pon a %s en la oportunidad', asignada.name),
-                    motivo=self.env._('%(ella)s atiende su chat, pero la oportunidad dice «%(antes)s».',
-                                      ella=asignada.name, antes=antes),
-                    datos={'antes': lead.user_id.id or False}))
-                continue
-            if temperatura not in (CRM.TIBIO, CRM.CALIENTE) or self._vale_como_vendedora(lead.user_id, ctx):
-                continue
-            if not disponibles or f'asignar:lead:{lead.id}' in ctx['suprimidas']:
-                continue
-            conv = lead.dcasa_conversacion_ids[:1]
-            destino, momento = Reparto._vendedora_de_siempre(conv, equipo, dias)
-            if destino:
-                razon = self.env._('Era su vendedora de siempre (lo atendió %s).', Reparto._hace_cuanto(momento))
-            else:
-                destino = disponibles.sorted(lambda u: (carga.get(u.id, 0), u.dcasa_turno, u.id))[0]
-                razon = self.env._('Es quien lleva menos oportunidades abiertas (%s).', carga.get(destino.id, 0))
-            carga[destino.id] = carga.get(destino.id, 0) + 1
-            nivel = CRM.NOMBRE_TEMPERATURA.get(temperatura, '').lower()
-            salida.append(self._base(
-                'asignar', f'asignar:lead:{lead.id}', ctx, temperatura=temperatura, lead_id=lead.id,
-                conversacion_id=conv.id or False, partner_id=(lead.partner_id or conv.partner_id).id or False,
-                destino_id=destino.id, titulo=self.env._('Dásela a %s', destino.name),
-                motivo=self.env._('Está %(nivel)s y no tiene vendedora. %(razon)s', nivel=nivel, razon=razon),
-                datos={'antes': lead.user_id.id or False}))
-        return salida
+                reparto['carga'][usuario.id] = cuenta
+        return self._uno_por_uno(ctx, 'el reparto de la oportunidad', leads,
+                                 lambda lead: self._repartir_la(lead, reparto, ctx))
+
+    @api.model
+    def _repartir_la(self, lead, reparto, ctx):
+        Reparto = self.env['dcasa.reparto']
+        equipo, disponibles, carga = reparto['equipo'], reparto['disponibles'], reparto['carga']
+        conv = lead.dcasa_conversacion_ids.filtered(lambda c: c.asignada_a in reparto['vendedoras'])[:1]
+        asignada = conv.asignada_a
+        temperatura = lead.dcasa_temperatura
+        if asignada and lead.user_id != asignada:
+            if f'sincronizar:lead:{lead.id}' in ctx['suprimidas']:
+                return []
+            antes = lead.user_id.name or self.env._('nadie')
+            return [self._base(
+                'sincronizar', f'sincronizar:lead:{lead.id}', ctx, temperatura=temperatura, lead_id=lead.id,
+                conversacion_id=conv.id, partner_id=(lead.partner_id or conv.partner_id).id or False,
+                destino_id=asignada.id,
+                titulo=self.env._('Pon a %s en la oportunidad', asignada.name),
+                motivo=self.env._('%(ella)s atiende su chat, pero la oportunidad dice «%(antes)s».',
+                                  ella=asignada.name, antes=antes),
+                datos={'antes': lead.user_id.id or False})]
+        if temperatura not in (CRM.TIBIO, CRM.CALIENTE) or self._vale_como_vendedora(lead.user_id, ctx):
+            return []
+        if not disponibles or f'asignar:lead:{lead.id}' in ctx['suprimidas']:
+            return []
+        conv = lead.dcasa_conversacion_ids[:1]
+        destino, momento = Reparto._vendedora_de_siempre(conv, equipo, reparto['dias'])
+        if destino:
+            razon = self.env._('Era su vendedora de siempre (lo atendió %s).', Reparto._hace_cuanto(momento))
+        else:
+            destino = disponibles.sorted(lambda u: (carga.get(u.id, 0), u.dcasa_turno, u.id))[0]
+            razon = self.env._('Es quien lleva menos oportunidades abiertas (%s).', carga.get(destino.id, 0))
+        carga[destino.id] = carga.get(destino.id, 0) + 1
+        nivel = CRM.NOMBRE_TEMPERATURA.get(temperatura, '').lower()
+        return [self._base(
+            'asignar', f'asignar:lead:{lead.id}', ctx, temperatura=temperatura, lead_id=lead.id,
+            conversacion_id=conv.id or False, partner_id=(lead.partner_id or conv.partner_id).id or False,
+            destino_id=destino.id, titulo=self.env._('Dásela a %s', destino.name),
+            motivo=self.env._('Está %(nivel)s y no tiene vendedora. %(razon)s', nivel=nivel, razon=razon),
+            datos={'antes': lead.user_id.id or False})]
 
     # ------------------------------------------------------------------
     # Guardar: poner al día las propuestas pendientes
@@ -697,6 +1014,9 @@ class Sofia(models.AbstractModel):
         valores = dict((propuesta.datos or {}).get('valores') or {})
         valores['vendedora'] = nombre_de_pila(quien)
         texto = R.rellenar(textos.get(propuesta.plantilla, ''), valores)
+        if propuesta.tipo == 'seguir_qr':
+            # Lo que de verdad sale: el primer mensaje por el otro número siempre dice cómo dejar de recibir.
+            return Q.con_frase_de_baja(texto)
         if propuesta.pide_datos and propuesta.tipo != 'pedir_datos' and textos.get('posdata_datos'):
             texto = f"{texto}\n\n{R.rellenar(textos['posdata_datos'], valores)}"
         return texto

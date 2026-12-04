@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LATIDOS_ANTES_DE_REINICIAR } from "../src/comun";
+import { LATIDOS_ANTES_DE_REINICIAR, LATIDOS_MAX_ENTRE_REINICIOS, latidosParaReiniciar, veredictoDeSalud } from "../src/comun";
 import { aplicarVigilancia, diarioNuevo, normalizarDiario, resumirEstado } from "../src/vigilancia";
 
 const T0 = 1_800_000_000_000;
@@ -114,5 +114,63 @@ describe("resumirEstado (lo que ve Juan en /api/estado)", () => {
 
   it("apagado", () => {
     expect(resumirEstado({ ...base, activo: false, conexion: "conectada" })).toEqual({ estado: "apagado", conectado: false, desconectadoMin: null });
+  });
+});
+
+describe("blindaje: el martillo no entra en ciclo", () => {
+  it("cada reinicio forzado sin recuperar la conexión dobla la espera del siguiente, con tope de 1 hora", () => {
+    expect([0, 1, 2, 3, 4, 5, 9, 50].map(latidosParaReiniciar)).toEqual([5, 10, 20, 40, 80, 120, 120, 120]);
+    expect(latidosParaReiniciar(Number.NaN)).toBe(LATIDOS_ANTES_DE_REINICIAR);
+    expect(LATIDOS_MAX_ENTRE_REINICIOS * 30).toBe(3600); // segundos
+
+    let d = diarioNuevo();
+    const reiniciosEn: number[] = [];
+    for (let i = 1; i <= 200; i++) {
+      const r = aplicarVigilancia(d, "caido", T0 + i * 30_000);
+      d = r.diario;
+      if (r.accion === "reiniciar") reiniciosEn.push(i);
+    }
+    // Antes: uno cada 5 latidos (40 reinicios en 200 latidos). Ahora: a los 5, 15, 35, 75 y 155.
+    expect(reiniciosEn).toEqual([5, 15, 35, 75, 155]);
+    expect(d).toMatchObject({ reiniciosForzados: 5, reiniciosSeguidos: 5 });
+  });
+
+  it("al volver la conexión la espera vuelve al principio; esperar a una persona no la toca", () => {
+    let d = { ...diarioNuevo(), reiniciosSeguidos: 3, desconectadoSeguidos: 7 };
+    d = aplicarVigilancia(d, "esperando-a-una-persona", T0).diario;
+    expect(d).toMatchObject({ reiniciosSeguidos: 3, desconectadoSeguidos: 0 });
+    d = aplicarVigilancia(d, "sano", T0 + 30_000).diario;
+    expect(d.reiniciosSeguidos).toBe(0);
+  });
+
+  it("un diario guardado por una versión anterior (sin el campo nuevo) no da NaN", () => {
+    const viejo = { ...diarioNuevo() } as any;
+    delete viejo.reiniciosSeguidos;
+    const d = normalizarDiario(viejo);
+    expect(d.reiniciosSeguidos).toBe(0);
+    expect(aplicarVigilancia(d, "caido", T0).accion).toBe("pedir_reconexion");
+  });
+});
+
+describe("blindaje: el veredicto", () => {
+  it("«bloqueada» espera a una persona: nunca se le pide reconectar ni se reinicia", () => {
+    expect(veredictoDeSalud("bloqueada")).toBe("esperando-a-una-persona");
+    expect(aplicarVigilancia(diarioNuevo(), veredictoDeSalud("bloqueada"), T0).accion).toBe("nada");
+  });
+
+  it("«vinculando» también, aunque el contenedor diga cerrada o arrancando; un contenedor mudo sigue siendo caído", () => {
+    expect(veredictoDeSalud("cerrada", true)).toBe("esperando-a-una-persona");
+    expect(veredictoDeSalud("arrancando", true)).toBe("esperando-a-una-persona");
+    expect(veredictoDeSalud("cerrada", false)).toBe("caido");
+    expect(veredictoDeSalud(null, true)).toBe("caido"); // no contestó: «vinculando» no se puede creer
+    expect(veredictoDeSalud("conectada", true)).toBe("sano");
+  });
+
+  it("el estado público: «bloqueado», y «necesita QR» mientras se vincula", () => {
+    const base = { activo: true, vinculadoAlgunaVez: true, sinConexionDesde: T0 - 3 * MIN, ahora: T0 };
+    expect(resumirEstado({ ...base, conexion: "bloqueada" })).toEqual({ estado: "bloqueado", conectado: false, desconectadoMin: 3 });
+    expect(resumirEstado({ ...base, conexion: "cerrada", vinculando: true }).estado).toBe("necesita_qr");
+    expect(resumirEstado({ ...base, conexion: "cerrada" }).estado).toBe("desconectado");
+    expect(resumirEstado({ ...base, conexion: undefined, vinculando: true }).estado).toBe("desconectado");
   });
 });

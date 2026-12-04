@@ -2,6 +2,7 @@ import logging
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 from . import formato, lineas
 
@@ -20,6 +21,18 @@ ANTICIPO_MINIMO = 0.5
 
 class AccountMove(models.Model):
     _inherit = 'account.move'
+
+    def _dcasa_pdf_factura(self):
+        """``(pdf, nombre)``: el PDF NUEVO de la factura (con lo pagado hasta hoy), el mismo papel y el mismo nombre que
+        «Imprimir» y «Enviar». Con saldo es el papel de ABONO (título «Abono», SALDO POR PAGAR) y se llama «Abono
+        INV_…pdf». No reemplaza el PDF guardado. Lo usan el correo (dcasa_correo) y WhatsApp (dcasa_conversaciones)."""
+        self.ensure_one()
+        informe = self.env['account.move.send']._get_default_pdf_report_id(self)
+        contenido, tipo = self.env['ir.actions.report'].with_company(self.company_id).with_context(
+            force_report_rendering=True)._render_qweb_pdf(informe, [self.id])
+        if tipo != 'pdf' or not contenido:
+            raise UserError(self.env._('No se pudo armar el PDF de la factura %s.', self.name))
+        return contenido, self._get_invoice_report_filename(report=informe)
 
     # ------------------------------------------------------------------------
     # Pago: un bloque sobrio y verídico, no un sello de goma

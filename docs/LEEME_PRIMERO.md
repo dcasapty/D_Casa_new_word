@@ -110,6 +110,79 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (en STAGING `b3ef61d`, sin producción)
+- **Pedido de la dueña:** correos con la marca «de forma súper libre» (una imagen y texto, recordar los puntos, ofertas); auditar a
+  Sofía, el WhatsApp del QR («que no se muera») y el sistema de puntos; que al equipo le sea fácil dar acceso, editar puntos e inscribir
+  socios, recuperar el PIN (con Resend); que poner premios y descuentos canjeables sea fácil; «trabaja con multi agentes todos en paralelo».
+- **Staging tenía lo aprobado el 2026-12-02** (`a696a93`; corrida 47091425203, repetida por una prueba de Camila que dependía
+  del segundo exacto, arreglada en `35cd114`). Desde el 2026-12-04 staging tiene TODO lo de esta entrada (`b3ef61d`).
+- **Camila (`d481df3`):** «Correo libre» (una imagen y tu texto, con la marca) y «Tus puntos»; Brian los prepara con
+  `preparar_correo_libre`. 278 pruebas. Sin probar contra Resend real.
+- **Puente QR (`582aac5`):** 20 arreglos de la auditoría hechos desde el documento (no hubo permiso al repo de Baby Caleb): cola que no
+  pierde mensajes, apagado ordenado, reintentos con espera y azar, estado «bloqueado», QR a pedido, comprobar que el número tiene
+  WhatsApp (422 `sin_whatsapp`), carrera del 515. 763 pruebas. **Nunca probado contra WhatsApp real.** Faltan: cuenta regresiva del QR
+  en Conexiones, llave de idempotencia Juan↔puente.
+- **Sofía (`8b59341`):** 10 hallazgos arreglados: lo programado vuelve a pasar los frenos a su hora; «No contactar» cancela lo
+  programado; BAJA con cortesías; el libro solo cuenta lo que salió; un primer mensaje a la vez; aviso a Gerencia si Sofía no revisó
+  (`ir_cron_sofia_latido`, ajuste en minutos). Conversaciones+Sofía 1,819 pruebas y Juan 2,116, en verde.
+- **Puntos, arreglos de dinero (`7f984ff`):** cancelar un pedido ya no devuelve el premio si su factura sigue publicada (vuelve con
+  la nota de crédito total); la línea del premio no se cambia (ni Gerencia) y vaciarle el canje ya no deja el código reutilizable;
+  quitar, cancelar o borrar un pago anula la compra y el referido, y volver a pagar acredita una sola vez; las notas de crédito se
+  suman y cancelan los premios pendientes que ya no alcanzan; quien queda debiendo puntos se ve («Deben puntos») y no pide
+  premios; sin la cifra de horas, el canje de vendedores queda apagado; el PIN suelto que un cliente le escribe a Juan se tapa
+  (Worker) y se retira del historial (Odoo). Juan, Brian, la cotización, la factura y la ficha del chat dicen «puede usar N»
+  cuando no es el saldo. 42 pruebas nuevas + 6 de vitest. **Sin hacer:** espera en días para los puntos de misiones
+  (`misiones.candado.diasDeEsperaTrasLaPrimeraCompra: null`, decisión de la dueña) y un cobro sin asiento contable que deja
+  la factura «pagada» sin puntos (visto en una prueba suelta; revisar los métodos de pago de producción).
+- **«Atender a un socio» y PIN (`7f984ff`):** pantalla de mostrador (primera del menú Socios): por celular se ve la ficha y se
+  afilia, se da acceso, se desbloquea y se reenvía la verificación; nadie del equipo ve ni elige un PIN (enlace de 30 min por
+  WhatsApp del celular de la ficha o al correo verificado; código para dictar, solo Gerencia). «¿Olvidaste tu PIN?» del
+  cliente, solo con correo verificado. Correos con la marca (clase `acceso` en `dcasa_correo`). Cerrados: tomar una cuenta
+  sin PIN solo con el celular (si tiene historial pide el código de su factura), campos del programa escribibles por
+  vendedoras, respuestas que delataban si un número existe, el candado que nunca descansaba, y el callejón del cliente
+  viejo que no podía registrarse. 73 pruebas. **Sin hacer:** pasar puntos entre dos fichas con código con un botón; límite
+  por IP en `/mi-cuenta/datos/completar` (va en `edge/`); Turnstile sigue apagado.
+- **Premios fáciles (`3594593`, unido desde el worktree):** tablero con foto, Pausar, Duplicar y arrastrar; asistente «Nuevo
+  premio» en 3 pasos con puntos sugeridos (valor × `canje.puntosPorDolar`) y aviso si cuesta más de lo que valen los puntos;
+  «Ofrecer como premio» en el producto; catálogo del cliente por niveles con candado; ticket con el código
+  (`/socios/canjes/<código>`, solo su dueño); «Cobrar premio» lista los descuentos pendientes del cliente; movimientos por
+  mes en Mi cuenta. Crear, pausar y duplicar comprobados en navegador. 585 pruebas en verde antes de unir; unido, 1,160
+  (base + socios + mi cuenta + correo), 0 fallas.
+- **Capturas mandadas a la dueña el 2026-12-04** (antes/después de «Atender a un socio», «¿Olvidaste tu PIN?», tablero y
+  asistente de premios, catálogo y ticket): **esperan su «sí»**. CI/CD a staging: la corrida 47285287826 (`3d235d7`) dio 2
+  fallas de 7,932 (modo oscuro de las pantallas nuevas y un `MemoryError` por el tope de memoria de la corrida); arregladas en
+  `b3ef61d`. **Corrida 47294044432: 7,933 pruebas, 0 fallas; staging desplegado con `b3ef61d8a6dc`** (Odoo y Juan, humo ok).
+- **Trampa de la sesión:** el límite de uso de 5 horas corta a los agentes a medias. Se retoman con `SendMessage` al mismo id, se
+  guarda el avance con commits «En curso … [skip ci]» y se deja un disparador (`send_later`) para después de la renovación.
+
+### 2026-12-02: WhatsApp de seguimiento (QR), factura por WhatsApp, Sofía y «Socios por puntos» (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
+- **Pedido de la dueña:** pasadas las 24 horas del WhatsApp oficial, seguir a los clientes calientes por el **número del QR** aunque nunca
+  le hayan escrito ahí («solo el número QR»); ahí contestan Juan y las vendedoras («pueden ambos»); botón fácil para mandar la **factura por
+  WhatsApp** (sobre todo por el QR). Diseño, frenos y fase B en [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md).
+- **Hecho y probado:** Juan ya puede recibir un «escribir primero» (antes moría con «canal null»; vitest 2,102 en verde); Odoo
+  `seguimiento_qr.py` con frenos en el servidor y libro `dcasa.primer.contacto`; asistente «Enviar por WhatsApp» en factura y ficha (27
+  pruebas nuevas); Sofía propone «Seguir por WhatsApp de seguimiento» (88 pruebas, 0 fallas); «Socios por puntos» para Gerencia (vista SQL,
+  sin columna de saldo; 426 pruebas de socios, 0 fallas). La corrida conjunta de conversaciones+correo+facturas+guía dio 5 fallas que
+  dependen de módulos no instalados en esa corrida (Nómina, Mi cuenta), no de este cambio: confirmarlas en CI.
+- **Más tarde el mismo día:** reseñas en Google configurables (Documentos D'CASA: enlace y QR; factura de venta y mensaje
+  de WhatsApp; SIN puntos, Google lo prohíbe; 224 pruebas de facturas en verde) y **misiones de puntos** con las cifras de la
+  dueña en `puntos.json` v6: registrarse 250, completar datos (correo verificado + cumpleaños) 250, reseña en dcasapty.com
+  500; no se canjean antes de la primera compra con puntos; invitado = bono de invitado O registro, no los dos; NO
+  retroactivo (cuentan desde la instalación). 54 pruebas nuevas; las 12 fallas de website_dcasa en esa corrida son previas
+  (módulos no instalados; iguales en `115e734`). Pendientes: Juan y Brian todavía hablan del saldo, no de «puntos que puede usar».
+- **Auditoría (2026-12-03, revisor independiente):** 10 hallazgos, los 10 arreglados con prueba (frase de BAJA que se perdía con
+  «trabajamos»; Juan ante un «BAJA»; hora programada a menos de 1 minuto; factura que frenaba a Sofía; frenos mirando otro
+  número; libro de Ley 81 borrable en cascada; reloj de misiones atascable; correo de verificación prometido con el interruptor
+  apagado; enlace gastado por el revisor del correo; «en unos minutos»). Suites: Juan 2,104 en verde; Odoo 2,086 + 1,254 pruebas
+  con solo fallas de módulos no instalados en esa corrida (Brian: Guía y abonos; web: tienda), y un `TestSofiaEnElNavegador`
+  que falló con dos Odoo corriendo a la vez y pasó solo (vigilarlo en CI).
+- **La dueña dio su «sí» a las capturas** (2026-12-02). CI/CD a staging lanzado desde la sesión el 2026-12-03 (run
+  47046467251); producción con su «sí». Misiones NO retroactivas mientras no diga lo contrario.
+- **Esperando a la dueña:** el número nuevo (lo consigue su jefe); permiso para leer el repo de Baby Caleb (arreglos de la auditoría del
+  puente); las cifras de las misiones de puntos (bienvenida al registrarse, completar datos = correo verificado + cumpleaños, reseña una vez
+  al publicarse) — van en `puntos.json` en `null` hasta que las diga. El repositorio volvió a ser público: los secretos de «environments» llegan (vigilar que
+  staging no se salte en verde).
+
 ### 2026-12-01 (tarde): el «¡Vaya!» después de cobrar y el correo del pago en línea (en la rama, sin desplegar)
 - **Qué pasó:** tercera prueba (S02078, «Un Consejo», $1.07): cobrado, «¡Vaya! RPC_ERROR», luego «Gracias». El pedido
   quedó «venta confirmada», **por facturar** y sin entrega (es un servicio: así debe ser), y no salió ningún correo. La

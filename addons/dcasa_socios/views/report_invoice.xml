@@ -18,10 +18,14 @@
                         <div t-if="dcasa_socios['compra']" name="dcasa_socios_ganados">
                             Puntos de esta compra: <strong t-out="dcasa_socios['compra'].puntos"/>
                             · Tu saldo: <strong t-out="dcasa_socios['saldo']"/> puntos
+                            <t t-if="dcasa_socios['canjeable'] != dcasa_socios['saldo']" name="dcasa_socios_usar">
+                                · Puedes usar hoy: <strong t-out="dcasa_socios['canjeable']"/> puntos</t>
                         </div>
                         <div t-elif="dcasa_socios['por_ganar']" name="dcasa_socios_por_ganar">
                             Puntos de esta compra: <strong t-out="dcasa_socios['por_ganar']"/> (se acreditan al pagar)
                             · Tu saldo hoy: <strong t-out="dcasa_socios['saldo']"/> puntos
+                            <t t-if="dcasa_socios['canjeable'] != dcasa_socios['saldo']" name="dcasa_socios_usar_hoy">
+                                · Puedes usar hoy: <strong t-out="dcasa_socios['canjeable']"/> puntos</t>
                         </div>
                         <div t-foreach="dcasa_socios['canjes']" t-as="canje" name="dcasa_socios_premio">
                             Premio cobrado en este pedido: <strong t-out="canje.premio_nombre"/>

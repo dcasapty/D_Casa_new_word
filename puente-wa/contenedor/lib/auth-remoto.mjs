@@ -33,36 +33,192 @@ async function porQue(r) {
 }
 
 /**
+ * El Worker rechazó una ESCRITURA con 409: este contenedor ya no es el vigente (arrancó otro con una época
+ * más nueva). No se arregla reintentando: hay que soltar el socket y salir, o los dos se pelean el número.
+ */
+export class EscritorObsoleto extends Error {
+  /** @param {string} detalle */
+  constructor(detalle) {
+    super(`escritor obsoleto: ${detalle}`);
+    this.name = "EscritorObsoleto";
+    this.code = "ESCRITOR_OBSOLETO";
+  }
+}
+
+/**
+ * Esperas entre reintentos de una llamada al almacén. El Worker deja de contestar unos segundos cada vez que
+ * se despliega o su Durable Object se reinicia; sin reintentar, una credencial que cambió justo entonces no
+ * se guardaba nunca (y tras el siguiente reinicio la sesión arrancaba con datos viejos).
+ */
+export const ESPERAS_KV_MS = [300, 1200];
+
+/**
  * Cliente del almacén remoto de claves.
  * @param {Puente} puente
  * @param {{ reviver: any, replacer: any }} BufferJSON
+ * @param {{ dormir?: (ms: number) => Promise<void>, alObsoleto?: (e: EscritorObsoleto) => void }} [opciones]
  */
-export function crearClienteKv(puente, BufferJSON) {
+export function crearClienteKv(puente, BufferJSON, opciones = {}) {
+  const dormir = opciones.dormir ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)));
+
+  /**
+   * Una llamada con reintentos: se repite ante un fallo de red o un 5xx (pasajeros). Un 4xx es definitivo,
+   * y un 409 al escribir es «escritor obsoleto».
+   * @param {string} nombre @param {string} ruta @param {any} [init] @param {{ escribe?: boolean, admite404?: boolean }} [o]
+   */
+  async function llamar(nombre, ruta, init, o = {}) {
+    /** @type {unknown} */
+    let ultimo = null;
+    for (let intento = 0; intento <= ESPERAS_KV_MS.length; intento++) {
+      if (intento > 0) await dormir(ESPERAS_KV_MS[intento - 1]);
+      /** @type {Awaited<ReturnType<Puente>>} */
+      let r;
+      try {
+        r = await puente(ruta, init);
+      } catch (e) {
+        ultimo = e;
+        continue;
+      }
+      if (r.ok || (o.admite404 && r.status === 404)) return r;
+      const detalle = `${nombre} → ${r.status} · ${await porQue(r)}`;
+      if (r.status === 409 && o.escribe) {
+        const obsoleto = new EscritorObsoleto(detalle);
+        opciones.alObsoleto?.(obsoleto);
+        throw obsoleto;
+      }
+      ultimo = new Error(detalle);
+      if (r.status < 500) break;
+    }
+    throw ultimo instanceof Error ? ultimo : new Error(`${nombre}: sin respuesta del Worker`);
+  }
+
   return {
     async get(/** @type {string} */ clave) {
-      const r = await puente(`/puente/kv?clave=${encodeURIComponent(clave)}`);
+      const r = await llamar(`kvGet(${clave})`, `/puente/kv?clave=${encodeURIComponent(clave)}`, undefined, { admite404: true });
       if (r.status === 404) return null;
-      if (!r.ok) throw new Error(`kvGet(${clave}) → ${r.status} · ${await porQue(r)}`);
       return JSON.parse(await r.text(), BufferJSON.reviver);
     },
     async set(/** @type {string} */ clave, /** @type {unknown} */ valor) {
-      const r = await puente(`/puente/kv?clave=${encodeURIComponent(clave)}`, {
-        method: "PUT",
-        body: JSON.stringify(valor, BufferJSON.replacer),
-      });
-      if (!r.ok) throw new Error(`kvSet(${clave}) → ${r.status} · ${await porQue(r)}`);
+      await llamar(
+        `kvSet(${clave})`,
+        `/puente/kv?clave=${encodeURIComponent(clave)}`,
+        { method: "PUT", body: JSON.stringify(valor, BufferJSON.replacer) },
+        { escribe: true },
+      );
     },
     async del(/** @type {string} */ clave) {
-      await puente(`/puente/kv?clave=${encodeURIComponent(clave)}`, { method: "DELETE" });
+      await llamar(`kvDel(${clave})`, `/puente/kv?clave=${encodeURIComponent(clave)}`, { method: "DELETE" }, { escribe: true, admite404: true });
     },
     async lote(/** @type {{ leer?: string[], escribir?: Record<string, string>, borrar?: string[] }} */ cuerpo) {
-      const r = await puente("/puente/kv-lote", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(cuerpo),
-      });
-      if (!r.ok) throw new Error(`kvLote → ${r.status} · ${await porQue(r)}`);
+      const escribe = Boolean(cuerpo.escribir && Object.keys(cuerpo.escribir).length) || Boolean(cuerpo.borrar?.length);
+      const r = await llamar(
+        "kvLote",
+        "/puente/kv-lote",
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) },
+        { escribe },
+      );
       return r.json();
+    },
+    /**
+     * Borra la sesión ENTERA (credenciales, sesiones de Signal, pre-keys…). El Worker guarda antes una copia
+     * restaurable. Borrar solo `creds` dejaba llaves viejas que el siguiente emparejamiento heredaba.
+     */
+    async borrarSesion() {
+      const r = await llamar("borrarSesion", "/puente/sesion", { method: "DELETE" }, { escribe: true });
+      return r.json().catch(() => ({}));
+    },
+  };
+}
+
+/** ¿Estas credenciales son de un dispositivo YA vinculado? (Baileys pone `me` al emparejar.) */
+/** @param {any} creds */
+export function credsVinculadas(creds) {
+  return Boolean(creds && typeof creds === "object" && creds.me && creds.me.id);
+}
+
+/**
+ * Guarda las credenciales EN ORDEN y sin perder ninguna.
+ *
+ * Antes cada `creds.update` lanzaba su `saveCreds()` «sin esperar»: dos escrituras podían llegar al revés, un
+ * fallo se anotaba y se olvidaba, y —lo peor— al escanear el QR WhatsApp pide reconectar (cierre 515) y el
+ * puente releía en 1 s unas credenciales que todavía no habían terminado de guardarse: el teléfono quedaba
+ * «a medio vincular» o salía otro QR. Aquí hay una sola fila de escrituras, se puede ESPERAR a que termine
+ * antes de reconectar, y lo que falló queda marcado para reintentarlo.
+ *
+ * @param {{ set(clave: string, valor: unknown): Promise<void> }} kv
+ * @param {{ alFallar?: (e: unknown) => void }} [opciones]
+ */
+export function crearGuardadorDeCreds(kv, opciones = {}) {
+  /** La referencia VIVA: Baileys la modifica en sitio (`Object.assign`). @type {any} */
+  let creds = null;
+  /** @type {Promise<void>} */
+  let cadena = Promise.resolve();
+  /** Hay una escritura en fila que todavía no empezó: llevará también los cambios que lleguen ahora. */
+  let enFila = false;
+  /** El último intento falló: lo guardado está más viejo que lo de memoria. */
+  let sucias = false;
+
+  function guardar() {
+    if (!creds || enFila) return cadena;
+    enFila = true;
+    cadena = cadena.then(async () => {
+      enFila = false;
+      const actuales = creds;
+      if (!actuales) return;
+      try {
+        await kv.set("creds", actuales);
+        sucias = false;
+      } catch (e) {
+        sucias = true;
+        opciones.alFallar?.(e);
+      }
+    });
+    return cadena;
+  }
+
+  return {
+    /** Toma las credenciales del socket nuevo como las vigentes. @param {any} nuevas */
+    adoptar(nuevas) {
+      creds = nuevas;
+    },
+    guardar,
+    /** Si el último guardado falló, lo vuelve a intentar (lo llama el vigilante). */
+    reintentar() {
+      return sucias ? guardar() : cadena;
+    },
+    /**
+     * Espera a que no quede nada por escribir, con tope: un Worker caído no puede colgar la reconexión.
+     * @param {number} maxMs
+     */
+    async esperar(maxMs) {
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let reloj;
+      const tope = new Promise((r) => {
+        reloj = setTimeout(r, maxMs);
+      });
+      try {
+        // En bucle: mientras se esperaba pudo entrar otra escritura a la fila.
+        let vista;
+        do {
+          vista = cadena;
+          const gano = await Promise.race([vista.then(() => "listo"), tope.then(() => "tope")]);
+          if (gano === "tope") return false;
+        } while (vista !== cadena);
+        return true;
+      } finally {
+        clearTimeout(reloj);
+      }
+    },
+    /** Tras desvincular: lo de memoria ya no vale y nada pendiente debe volver a escribirse. */
+    olvidar() {
+      creds = null;
+      sucias = false;
+    },
+    get enMemoria() {
+      return creds;
+    },
+    get sucias() {
+      return sucias;
     },
   };
 }
@@ -70,14 +226,20 @@ export function crearClienteKv(puente, BufferJSON) {
 /**
  * @param {ReturnType<typeof crearClienteKv>} kv
  * @param {{ BufferJSON: any, initAuthCreds: () => any, proto: any }} baileys
- * @returns {Promise<{ state: any, saveCreds: () => Promise<void>, veniaGuardada: boolean }>}
+ * @param {{ enMemoria?: any, sucias?: boolean }} [previo]  Las credenciales que este proceso ya tenía en memoria.
+ * @returns {Promise<{ state: any, saveCreds: () => Promise<void>, veniaGuardada: boolean, deMemoria: boolean, vinculada: boolean }>}
  */
-export async function crearEstadoRemoto(kv, { BufferJSON, initAuthCreds, proto }) {
+export async function crearEstadoRemoto(kv, { BufferJSON, initAuthCreds, proto }, previo = {}) {
   const guardadas = await kv.get("creds");
-  const creds = guardadas || initAuthCreds();
+  // Lo de memoria gana cuando lo guardado va ATRÁS: el teléfono ya vinculó y esa escritura no llegó (la
+  // carrera del 515), o el último guardado falló. Hay un solo escritor, así que memoria nunca es más vieja.
+  const deMemoria = credsVinculadas(previo.enMemoria) && (!credsVinculadas(guardadas) || previo.sucias === true);
+  const creds = deMemoria ? previo.enMemoria : guardadas || initAuthCreds();
 
   return {
     veniaGuardada: Boolean(guardadas),
+    deMemoria,
+    vinculada: credsVinculadas(creds),
     state: {
       creds,
       keys: {

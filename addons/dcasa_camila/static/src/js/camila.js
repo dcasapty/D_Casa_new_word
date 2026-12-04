@@ -6,6 +6,10 @@
  * salir. Aquí se arma el correo a todo el ancho (decisión de la dueña, etapa 2: la vista previa no roba espacio; se abre
  * con «Previsualizar»), se cambian productos en un diálogo con buscador y filtros, se escribe con la IA y se elige el
  * público con chips que dicen el número en vivo.
+ *
+ * El correo libre y «tus puntos» (pedido de la dueña, 2026-12-03): la misma pantalla, pero en vez de productos lleva una
+ * imagen, un título, el texto que escribe la persona y un botón. El texto es sencillo (el servidor lo revisa y lo vuelve
+ * HTML seguro); los datos de cada persona ({nombre}, {puntos}…) se ponen tocando un chip. La IA no escribe nada ahí.
  */
 import { Component, onMounted, onWillUnmount, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
@@ -16,6 +20,10 @@ import { mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
 
 const MODELO = "dcasa.camila";
 const PAUSA_BUSQUEDA = 250;
+// La imagen de un correo libre se achica en el navegador antes de subirla (el servidor la convierte igual a JPEG de
+// 1,200 px): así una foto del celular de varios megas no viaja entera.
+const ANCHO_AL_SUBIR = 1600;
+const MAX_IMAGEN_BYTES = 8 * 1024 * 1024;
 
 /** La copia editable de la campaña (lo que la persona cambia antes de guardar). */
 export function borradorEditable(campana) {
@@ -27,17 +35,90 @@ export function borradorEditable(campana) {
         entrada: campana.entrada,
         idea: campana.idea || "",
         lineas: campana.lineas.map((l) => ({ ...l })),
+        // El correo libre: lo que la persona escribe (la imagen se sube aparte, al elegirla).
+        libre: campana.libre
+            ? {
+                preencabezado: campana.libre.preencabezado,
+                titulo: campana.libre.titulo,
+                texto: campana.libre.texto,
+                imagen_alt: campana.libre.imagen_alt,
+                nombre_si_falta: campana.libre.nombre_si_falta,
+                boton: { ...campana.libre.boton },
+            }
+            : null,
     };
 }
 
 /** Lo que se manda al servidor al guardar: el texto, la idea y los productos en orden (el precio lo pone Odoo). */
 export function cambiosParaGuardar(borrador) {
+    if (borrador.libre) {
+        return cambiosDeUnCorreoLibre(borrador);
+    }
     return {
         asunto: borrador.asunto,
         entrada: borrador.entrada,
         idea: borrador.idea || "",
         lineas: borrador.lineas.map((l) => ({ producto_id: l.producto_id, texto: l.texto || "" })),
     };
+}
+
+/**
+ * Lo que se manda al guardar un correo libre: sus textos y el botón. El botón con enlace solo va cuando ya tiene su
+ * texto y su dirección (a medio escribir, lo demás se guarda igual y el botón queda como estaba).
+ */
+export function cambiosDeUnCorreoLibre(borrador) {
+    const libre = borrador.libre;
+    const cambios = {
+        asunto: borrador.asunto || "",
+        preencabezado: libre.preencabezado || "",
+        titulo: libre.titulo || "",
+        texto: libre.texto || "",
+        imagen_alt: libre.imagen_alt || "",
+        nombre_si_falta: libre.nombre_si_falta || "",
+    };
+    const boton = libre.boton || { tipo: "whatsapp" };
+    if (boton.tipo !== "enlace") {
+        cambios.boton = { tipo: boton.tipo };
+    } else if ((boton.texto || "").trim() && (boton.url || "").trim()) {
+        cambios.boton = { tipo: "enlace", texto: boton.texto.trim(), url: boton.url.trim() };
+    }
+    return cambios;
+}
+
+/** El texto con «{dato}» puesto donde estaba el cursor (o al final). */
+export function textoConCampo(texto, clave, desde = null, hasta = null) {
+    const actual = texto || "";
+    const inicio = desde === null ? actual.length : desde;
+    const fin = hasta === null ? inicio : hasta;
+    return actual.slice(0, inicio) + `{${clave}}` + actual.slice(fin);
+}
+
+/** La imagen que eligió la persona, achicada en el navegador (JPEG de hasta 1,600 px), como «data:…;base64,…». */
+export async function imagenParaSubir(archivo) {
+    const leer = () => new Promise((resolver, rechazar) => {
+        const lector = new FileReader();
+        lector.onload = () => resolver(lector.result);
+        lector.onerror = () => rechazar(new Error("No pude leer la imagen."));
+        lector.readAsDataURL(archivo);
+    });
+    try {
+        const mapa = await createImageBitmap(archivo, { imageOrientation: "from-image" });
+        const escala = Math.min(1, ANCHO_AL_SUBIR / mapa.width);
+        const lienzo = document.createElement("canvas");
+        lienzo.width = Math.max(1, Math.round(mapa.width * escala));
+        lienzo.height = Math.max(1, Math.round(mapa.height * escala));
+        const pincel = lienzo.getContext("2d");
+        pincel.fillStyle = "#FFFFFF";
+        pincel.fillRect(0, 0, lienzo.width, lienzo.height);
+        pincel.drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
+        return lienzo.toDataURL("image/jpeg", 0.9);
+    } catch {
+        // El navegador no la pudo achicar: va tal cual (el servidor la revisa y la convierte).
+        if (archivo.size > MAX_IMAGEN_BYTES) {
+            throw new Error("La imagen pesa demasiado: máximo 8 MB.");
+        }
+        return leer();
+    }
 }
 
 /** Los chips elegidos después de tocar uno: «Todos» va solo; los demás se suman; si no queda ninguno, «Todos». */
@@ -159,19 +240,31 @@ export class CamilaNueva extends Component {
     static props = ["temas", "onCrear", "close"];
 
     setup() {
-        this.state = useState({ tema: "idea", idea: "", trabajando: false });
+        // «tipo»: con productos de la tienda (lo de siempre), un correo libre o el recordatorio de «tus puntos».
+        this.state = useState({ tipo: "productos", tema: "idea", idea: "", trabajando: false });
+    }
+
+    elegirTipo(clave) {
+        this.state.tipo = clave;
     }
 
     elegirTema(clave) {
         this.state.tema = clave;
     }
 
+    get faltaLaIdea() {
+        return this.state.tipo === "productos" && this.state.tema === "idea" && !this.state.idea.trim();
+    }
+
     async crear() {
-        if (this.state.tema === "idea" && !this.state.idea.trim()) {
+        if (this.faltaLaIdea) {
             return;
         }
         this.state.trabajando = true;
-        const listo = await this.props.onCrear({ tema: this.state.tema, idea: this.state.idea });
+        const opciones = this.state.tipo === "productos"
+            ? { tema: this.state.tema, idea: this.state.idea }
+            : { tipo: this.state.tipo };
+        const listo = await this.props.onCrear(opciones);
         this.state.trabajando = false;
         if (listo) {
             this.props.close();
@@ -248,10 +341,25 @@ export class CamilaPanel extends Component {
         return (this.campana && this.campana.publico) || { chips: [], total: 0, fuera: [], elegidos: ["todos"] };
     }
 
+    /** ¿Es un correo libre o «tus puntos»? (una imagen y el texto de la persona, sin productos). */
+    get esLibre() {
+        return Boolean(this.campana && this.campana.libre);
+    }
+
+    get libre() {
+        return this.campana && this.campana.libre;
+    }
+
+    /** Si el texto que se está escribiendo saluda por el nombre (para ofrecer «si no sabemos su nombre»). */
+    get usaNombre() {
+        const libre = this.state.borrador && this.state.borrador.libre;
+        return Boolean(libre && (libre.texto || "").includes("{nombre}"));
+    }
+
     get puedeEnviar() {
         const d = this.state.d;
-        return Boolean(d && this.campana && !d.bloqueos.length && this.campana.lineas.length && this.publico.total
-            && !this.state.ocupado);
+        return Boolean(d && this.campana && !d.bloqueos.length && (this.esLibre || this.campana.lineas.length)
+            && this.publico.total && !this.state.ocupado);
     }
 
     get textoEnviar() {
@@ -282,7 +390,12 @@ export class CamilaPanel extends Component {
                     return false;
                 }
                 this.ponerPanel(d);
-                this.notification.add("Camila armó la campaña nueva. Revísala antes de enviarla.", { type: "success" });
+                this.notification.add(
+                    opciones.tipo
+                        ? "Quedó el borrador: escribe el texto y, si quieres, súbele una imagen. Nada sale sin que lo apruebes."
+                        : "Camila armó la campaña nueva. Revísala antes de enviarla.",
+                    { type: "success" }
+                );
                 return true;
             },
         });
@@ -312,14 +425,14 @@ export class CamilaPanel extends Component {
         this.state.sucio = true;
     }
 
-    async guardar({ aviso = true, extra = {} } = {}) {
+    async guardar({ aviso = true, extra = {}, clave = "guardar" } = {}) {
         if (!this.campana || !this.state.borrador) {
             return false;
         }
         // Tocar un chip o un botón sin haber cambiado el texto manda solo eso (el texto sigue siendo de quien lo escribió).
         const soloExtra = !this.state.sucio && Object.keys(extra).length;
         const cambios = soloExtra ? extra : { ...cambiosParaGuardar(this.state.borrador), ...extra };
-        const d = await this.llamar("guardar", "guardar", [this.campana.id, cambios]);
+        const d = await this.llamar(clave, "guardar", [this.campana.id, cambios]);
         if (!d) {
             return false;
         }
@@ -393,6 +506,86 @@ export class CamilaPanel extends Component {
         }
     }
 
+    // --- El correo libre -----------------------------------------------------------------------------------------
+    /** «Subir una imagen»: abre el selector de archivos que está junto al botón. */
+    elegirImagen(ev) {
+        const archivo = ev.currentTarget.parentElement.querySelector("input.o_camila_imagen_archivo");
+        if (archivo) {
+            archivo.click();
+        }
+    }
+
+    /** Sube la imagen que eligió la persona (y guarda de una vez lo que tenía escrito). */
+    async subirImagen(ev) {
+        const archivo = ev.target.files && ev.target.files[0];
+        ev.target.value = "";
+        if (!archivo || !this.editable || this.state.ocupado) {
+            return;
+        }
+        if (!archivo.type.startsWith("image/")) {
+            this.state.error = "Eso no es una imagen: sube un JPG o un PNG.";
+            return;
+        }
+        this.state.ocupado = "imagen";
+        let datos;
+        try {
+            datos = await imagenParaSubir(archivo);
+        } catch (error) {
+            this.state.error = error.message || "No pude leer la imagen.";
+            this.state.ocupado = "";
+            return;
+        }
+        if (await this.guardar({ aviso: false, extra: { imagen: { datos } }, clave: "imagen" })) {
+            this.notification.add("La imagen quedó en el correo. Di qué se ve en ella.", { type: "success" });
+        }
+    }
+
+    async quitarImagen() {
+        if (!this.editable || this.state.ocupado) {
+            return;
+        }
+        await this.guardar({ aviso: false, extra: { imagen: false } });
+    }
+
+    /** Pone «{dato}» en el texto, donde está el cursor. */
+    ponerCampo(clave) {
+        if (!this.editable) {
+            return;
+        }
+        const libre = this.state.borrador.libre;
+        const cuadro = document.getElementById("o_camila_texto_libre");
+        const desde = cuadro ? cuadro.selectionStart : null;
+        const hasta = cuadro ? cuadro.selectionEnd : null;
+        libre.texto = textoConCampo(libre.texto, clave, desde, hasta);
+        this.marcarSucio();
+        if (cuadro) {
+            const cursor = (desde === null ? libre.texto.length - clave.length - 2 : desde) + clave.length + 2;
+            cuadro.focus();
+            requestAnimationFrame(() => cuadro.setSelectionRange(cursor, cursor));
+        }
+    }
+
+    /** El botón del correo libre: WhatsApp, un enlace a la web de D'CASA o ninguno. */
+    async cambiarBotonLibre(tipo) {
+        if (!this.editable || this.state.ocupado) {
+            return;
+        }
+        this.state.borrador.libre.boton.tipo = tipo;
+        this.marcarSucio();
+        if (tipo !== "enlace") {
+            // Con enlace falta escribir su texto y a dónde lleva: ese se guarda con «Guardar cambios».
+            await this.guardar({ aviso: false });
+        }
+    }
+
+    async cambiarRedesLibre(ev) {
+        const casilla = ev.target;
+        const antes = Boolean(this.campana.botones.redes);
+        if (!this.editable || this.state.ocupado || !(await this.guardar({ aviso: false, extra: { redes: !antes } }))) {
+            casilla.checked = antes;
+        }
+    }
+
     // --- La IA ---------------------------------------------------------------------------------------------------
     async escribir(que, productoId = false) {
         if (this.state.sucio && !(await this.guardar({ aviso: false }))) {
@@ -458,10 +651,26 @@ export class CamilaPanel extends Component {
         }
     }
 
+    /** Lo que pregunta antes de enviar: a cuántos les llega y, en un correo libre, las cifras que lleva el texto. */
+    get textoConfirmarEnviar() {
+        const n = this.publico.total;
+        const quienes = `Le llega a ${n} ${n === 1 ? "cliente que dijo" : "clientes que dijeron"} que sí (a ninguno le llegó otra en los últimos ${this.state.d.dias} días)`;
+        if (!this.esLibre) {
+            return `${quienes}, con los precios de hoy. No se puede deshacer.`;
+        }
+        const cifras = this.libre.cifras.length
+            ? ` El texto lleva estas cifras: ${this.libre.cifras.join(", ")}. Revisa que sean las de verdad.`
+            : "";
+        const datos = this.libre.campos_usados.length
+            ? " A cada quien le llega con sus datos de ahora (su nombre, sus puntos)."
+            : "";
+        return `${quienes}.${datos}${cifras} No se puede deshacer.`;
+    }
+
     confirmarEnviar() {
         this.dialog.add(ConfirmationDialog, {
             title: "¿Enviar la campaña?",
-            body: `Le llega a ${this.publico.total} clientes que dijeron que sí (a ninguno le llegó otra en los últimos ${this.state.d.dias} días), con los precios de hoy. No se puede deshacer.`,
+            body: this.textoConfirmarEnviar,
             confirmLabel: this.textoEnviar,
             cancelLabel: "Todavía no",
             confirm: () => this.enviar(),

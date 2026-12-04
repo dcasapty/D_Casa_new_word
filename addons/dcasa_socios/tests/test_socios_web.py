@@ -217,9 +217,11 @@ class TestPuntosEnCarrito(CarritoCommon):
         orden = self.carrito()
         canje = orden._dcasa_usar_puntos_web(premio=self.diez)
         canje._cerrar('vencido', 'Venció', 'sistema')
-        aviso = orden._dcasa_limpiar_premios_web()
-        self.assertIn('venció', aviso)
+        # Al cerrarse el canje, su línea sale sola del carrito (antes se quedaba y el pago se cobraba con el descuento
+        # puesto, sin que la venta se confirmara), y el carrito lo dice.
         self.assertFalse(orden.order_line.filtered('dcasa_canje_id'))
+        self.assertIn('venció', orden.shop_warning)
+        self.assertIsNone(orden._dcasa_limpiar_premios_web(), 'Ya no queda nada que limpiar')
         self.assertEqual(self.socia.dcasa_saldo, 1500, 'Los puntos volvieron una sola vez')
 
     def test_cancelar_el_pedido_reversa_el_canje(self):
@@ -446,7 +448,7 @@ class TestSociosWebHttp(HttpCase):
         self.assertEqual(canje.origen, 'app')
         self.assertIn(canje.codigo, respuesta.text)
         self.assertIn('Recógelo en la tienda', respuesta.text)
-        self.assertIn('/socios/premios', respuesta.url)
+        self.assertIn(f'/socios/canjes/{canje.codigo}', respuesta.url, 'Después de pedir, su ticket')
         self.assertEqual(self.socia.dcasa_saldo, 900)
         self.assertEqual(cojin.stock, 1)
         cancelado = self.post(f'/socios/canjes/{canje.codigo}/cancelar', volver='premios')

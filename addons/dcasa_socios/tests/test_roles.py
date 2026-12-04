@@ -21,7 +21,8 @@ class TestRolesSocios(SociosCommon):
             'group_ids': [Command.set([cls.env.ref('dcasa_base.group_gerencia').id])]})
         cls.reportes = (cls.env.ref('dcasa_socios.menu_dcasa_reportes')
                         | cls.env.ref('dcasa_socios.menu_dcasa_reporte_vendedoras')
-                        | cls.env.ref('dcasa_socios.menu_dcasa_pasivo'))
+                        | cls.env.ref('dcasa_socios.menu_dcasa_pasivo')
+                        | cls.env.ref('dcasa_socios.menu_dcasa_socios_ranking'))
 
     def _menus_visibles(self, usuario):
         return self.env['ir.ui.menu'].with_user(usuario)._visible_menu_ids()
@@ -40,7 +41,8 @@ class TestRolesSocios(SociosCommon):
 
     def test_acciones_de_reportes_solo_para_gerencia(self):
         gerente = self.env.ref('sales_team.group_sale_manager')
-        for xmlid in ('dcasa_socios.action_dcasa_reporte_vendedoras', 'dcasa_socios.action_dcasa_pasivo'):
+        for xmlid in ('dcasa_socios.action_dcasa_reporte_vendedoras', 'dcasa_socios.action_dcasa_pasivo',
+                      'dcasa_socios.action_dcasa_socios_ranking', 'dcasa_socios.action_dcasa_ranking_ver_ficha'):
             self.assertEqual(self.env.ref(xmlid).group_ids, gerente, xmlid)
 
     def test_vendedora_cobra_premio_aunque_la_linea_sea_negativa(self):

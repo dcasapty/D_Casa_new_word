@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -9,6 +9,43 @@ Cada cosa nueva pasa por capturas a la dueña, pruebas, staging y, si toca diner
 la producción. Apruébalo y punto.»); la revisión adversarial no se salta (reglas en LEEME_PRIMERO §2).
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
+
+## Estado al 2026-12-04: socios, premios, correos libres y auditorías (rama `claude/merge-rama-to-main-ty3koz`, sin producción)
+**Staging tiene todo (`b3ef61d8a6dc`, corrida 47294044432: 7,933 pruebas, 0 fallas).** Producción sigue en lo de antes.
+1. **Esperan el «sí» de la dueña a las capturas** (mandadas el 2026-12-04): «Atender a un socio», «¿Olvidaste tu PIN?»,
+   tablero y asistente de premios, catálogo por niveles y ticket; y de antes, «Correo libre» y «Tus puntos» de Camila.
+   Con su «sí»: PR `[skip ci]`, squash y Desplegar a producción.
+2. **Decisiones de la dueña** (lo construido funciona con lo recomendado; cambiarlo es poco trabajo):
+   - Puntos: ¿los de misiones y el bono de quien invita esperan los días de devolución? (hoy no);
+     ¿el invitado recibe su bono si quien invitó llegó a su tope? (hoy no); ¿Juan deja de pedir el PIN por WhatsApp?;
+     ¿«Entregar» solo para premios de producto?; ¿las misiones son retroactivas? (hoy no).
+   - Acceso: quién puede dar acceso (hoy vendedora, Caja y Gerencia; el código para dictar, solo Gerencia); ¿Turnstile
+     encendido en producción?; ¿código por WhatsApp para probar que el número es suyo? (pide el puente QR).
+   - Premios: los agotados ¿se esconden (hoy) o salen apagados con «Agotado»?; ¿aviso en la cotización de que el cliente
+     tiene un descuento pedido?
+   - Camila: ¿«correos en cadena» son secuencias automáticas?; tope de 15 días; nombre y puntos guardados en Resend.
+   - Sofía: tope de seguimientos, aviso diario «todo al día», 7 días de lo descartado.
+3. **WhatsApp del QR (fase B):** el número (lo consigue su jefe), `WA_TOKEN` y `WA_SESION_CLAVE` en Cloudflare (ella, nunca
+   por el chat), desplegar el puente y vincular fuera de horario. **El puente nunca se ha probado contra WhatsApp real.**
+   Consejos: no usar un chip recién comprado, apagar las respuestas automáticas de WhatsApp Business, pocos por día.
+4. **Sin probar contra el servicio real:** Resend (correo libre, «Tus puntos», enlace del PIN, verificación) y Telegram
+   (avisos a Gerencia): hacerlo en staging/producción con un correo y un chat de prueba.
+5. **Pendientes técnicos chicos:** cuenta regresiva del QR en Conexiones; llave de idempotencia Juan↔puente; pantalla de
+   Sofía con los registros que dieron error; límite por IP en `/mi-cuenta/datos/completar` (`edge/`); pasar puntos entre dos
+   fichas con un botón; correo «tu PIN cambió»; Mi cuenta leyendo `diasDeEsperaTrasLaPrimeraCompra`; revisar en producción
+   si hay cobros sin asiento contable (dejan la factura pagada sin puntos); el enlace de reseñas de Google (lo manda ella).
+
+## Estado al 2026-12-02: WhatsApp de seguimiento, factura por WhatsApp, Sofía y «Socios por puntos» (rama, sin desplegar)
+1. **La dueña dio su «sí» a las capturas (2026-12-02)** de WhatsApp QR/factura, reseñas de Google, misiones y «Socios por puntos».
+   CI/CD a staging lanzado desde la sesión el 2026-12-03 (run 47046467251, `ca70166`). Después, producción con su «sí».
+2. **GitHub:** el repositorio volvió a ser **público** (comprobado el 2026-12-02), así que los secretos de «environments» llegan. En la
+   primera corrida a staging, confirmar que el paso «¿Está configurado este entorno?» diga `listo=true` (si no, `desplegar.yml` se salta
+   EN VERDE).
+3. **El número del QR** (fase B de [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)): arreglos de la auditoría (falta permiso al repo de Baby Caleb),
+   `WA_TOKEN`/`WA_SESION_CLAVE` en Cloudflare, desplegar puente y Juan, vincular fuera de horario, encender poco a poco.
+4. **Misiones de puntos:** las cifras las pone la dueña en `puntos.json` (hoy `bienvenida.puntos` = 0 a propósito); la bienvenida al
+   registrarse se canjea solo después de la primera compra.
+5. Página de puntos estilo McDonald's (pestañas por nivel, candado, movimientos por mes): con capturas y su «sí».
 
 ## Estado al 2026-12-01: arreglo de Tilopay en producción (`12f7903304ae`, PR #142)
 

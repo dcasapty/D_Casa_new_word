@@ -59,6 +59,7 @@ function contenedor(d: Do, conexion: string | null = "conectada", extra: Record<
     }
     if (u.pathname === "/reconectar") return jsonResp({ ok: true });
     if (u.pathname === "/logout") return jsonResp({ ok: true });
+    if (u.pathname === "/presencia") return jsonResp({ ok: true, mostrado: true });
     if (u.pathname === "/qr") return jsonResp({ qr: "data:image/png;base64,QQQ", estado: conexion, generados: 1 });
     if (u.pathname === "/enviar") {
       const c = JSON.parse(String(init?.body));
@@ -848,7 +849,213 @@ describe("estado público", () => {
     expect(await d.desvincular()).toEqual({ status: 200, cuerpo: { ok: true } });
     expect(d.llamadas.at(-1).url).toBe("http://contenedor/logout");
   });
+
+  it("desvincular con el contenedor colgado: el botón igual funciona (apaga, borra la sesión con copia y levanta limpio)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.kvLote({ escribir: { creds: '{"me":{"id":"x"}}', "session-a": "1", "pre-key-1": "2" } }, "1");
+    d.manejador = () => new Promise<Response>(() => {}); // no contesta nunca
+    const p = d.desvincular();
+    await vi.advanceTimersByTimeAsync(20_100);
+    const r = await p;
+    expect(r.status).toBe(200);
+    expect(r.cuerpo).toMatchObject({ ok: true, borradas: 3 });
+    expect((r.cuerpo as any).mensaje).toContain("Dispositivos vinculados");
+    expect(await d.kvGet("creds")).toBe(null);
+    expect(await d.kvLote({ leer: ["session-a", "pre-key-1"] }, null)).toMatchObject({ valores: { "session-a": null, "pre-key-1": null } });
+    expect(await d.listarCopias()).toHaveLength(1); // lo borrado se puede restaurar
+    expect(d.paradas).toHaveLength(1);
+    expect(d.arranques.map((a: any) => a.envVars.PUENTE_EPOCA)).toEqual(["1", "2"]); // el zombi ya no puede escribir
+  });
+
+  it("bloqueado: lo dice con ese nombre y no como «desconectado»", async () => {
+    const { d } = await montar();
+    contenedor(d, "bloqueada", { bloqueo: { codigo: 403, desde: "2026-10-09T15:00:00.000Z" } });
+    await d.vigilar();
+    const e = await d.estadoPublico();
+    expect(e).toMatchObject({ estado: "bloqueado", conectado: false, contenedor: { bloqueo: { codigo: 403 } } });
+  });
+
+  it("vinculando (sin sesión, o recién escaneado): se muestra «necesita QR», no «desconectado»", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    contenedor(d, "cerrada", { vinculando: true });
+    avanzar(30_000);
+    await d.vigilar();
+    expect(await d.estadoPublico()).toMatchObject({ estado: "necesita_qr", conectado: false });
+  });
 });
+
+describe("blindaje: la vigilancia no estorba ni insiste", () => {
+  it("vinculando: ni pide reconectar ni destruye el contenedor aunque diga «cerrada» (el instante tras escanear)", async () => {
+    const { d } = await montar();
+    contenedor(d, "cerrada", { vinculando: true });
+    for (let i = 0; i < 20; i++) {
+      await d.vigilar();
+      avanzar(30_000);
+    }
+    expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(0);
+    expect(d.paradas).toHaveLength(0);
+    expect((await d.diario()).desconectadoSeguidos).toBe(0);
+  });
+
+  it("bloqueada: jamás reconecta ni reinicia, y avisa ENSEGUIDA (sin esperar los 10 min, aunque nunca hubiera conectado)", async () => {
+    const { d } = await montar({ TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT: "-100777" });
+    contenedor(d, "bloqueada", { bloqueo: { codigo: 406, desde: "2026-10-09T15:00:00.000Z" } });
+    await d.vigilar();
+    const avisos = () => telegram.mock.calls.filter((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/"));
+    expect(avisos()).toHaveLength(1);
+    const texto = JSON.parse(String((avisos()[0] as any)[1].body)).text;
+    expect(texto).toContain("código 406");
+    expect(texto).toContain("NO va a reintentar");
+    for (let i = 0; i < 40; i++) {
+      avanzar(30_000);
+      await d.vigilar();
+    }
+    expect(avisos()).toHaveLength(1); // no repite cada 30 s (recién a las 2 h)
+    expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(0);
+    expect(d.paradas).toHaveLength(0);
+  });
+
+  it("el martillo espera cada vez más: reiniciar el contenedor a los 2,5 min, luego 5, 10, 20… (nunca un ciclo)", async () => {
+    const { d } = await montar();
+    contenedor(d, "cerrada");
+    const latidosHasta: number[] = [];
+    let latidos = 0;
+    while (latidosHasta.length < 4) {
+      const antes = d.paradas.length;
+      await d.vigilar();
+      avanzar(30_000);
+      latidos += 1;
+      if (d.paradas.length > antes) {
+        latidosHasta.push(latidos);
+        latidos = 0;
+      }
+    }
+    expect(latidosHasta).toEqual([5, 10, 20, 40]);
+    expect((await d.diario()).reiniciosSeguidos).toBe(4);
+    // Al conectar, la cuenta vuelve a cero: la próxima caída vuelve a los 2,5 min.
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect((await d.diario()).reiniciosSeguidos).toBe(0);
+  });
+
+  it("un «Reiniciar» pedido por una persona también borra esa espera", async () => {
+    const { d } = await montar();
+    contenedor(d, "cerrada");
+    for (let i = 0; i < 6; i++) await d.vigilar();
+    expect((await d.diario()).reiniciosSeguidos).toBe(1);
+    expect((await d.matar()).reiniciosSeguidos).toBe(0);
+  });
+});
+
+describe("blindaje: borrar la sesión entera", () => {
+  it("solo el contenedor vigente; guarda antes una copia restaurable y no deja ni una llave", async () => {
+    const { d } = await montar();
+    contenedor(d);
+    await d.vigilar(); // época 1
+    await d.kvLote({ escribir: { creds: '{"me":{"id":"x"}}', "session-a": "1", "pre-key-1": "2", "app-state-sync-key-AA": "3" } }, "1");
+    expect(await d.borrarSesion("0")).toMatchObject({ ok: false, status: 409 });
+    expect(await d.borrarSesion(null)).toMatchObject({ ok: false, status: 409 });
+    expect(await d.kvGet("creds")).not.toBe(null);
+
+    const r = await d.borrarSesion("1");
+    expect(r).toMatchObject({ ok: true, borradas: 4 });
+    expect((r as any).copia).toMatch(/^2026-10-09T/);
+    expect(await d.kvGet("creds")).toBe(null);
+    expect((await d.estadoPublico()).sesion).toMatchObject({ total: 0, vinculado: false });
+    // Si fue un error, se restaura.
+    expect((await d.restaurar({})).status).toBe(200);
+    expect(await d.kvGet("creds")).toBe('{"me":{"id":"x"}}');
+  });
+
+  it("sin sesión no hay nada que copiar y no falla", async () => {
+    const { d } = await montar();
+    contenedor(d);
+    await d.vigilar();
+    expect(await d.borrarSesion("1")).toEqual({ ok: true, borradas: 0, copia: null });
+    expect(await d.listarCopias()).toHaveLength(0);
+  });
+});
+
+describe("blindaje: «escribiendo…» y primer contacto", () => {
+  it("presencia: se la pasa al contenedor, sin gastar topes", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    const r = await d.presencia(JSON.stringify({ para: "60261919" }));
+    expect(r).toEqual({ status: 200, cuerpo: { ok: true, mostrado: true } });
+    expect(d.llamadas.at(-1)).toMatchObject({ url: "http://contenedor/presencia", metodo: "POST" });
+    expect((await d.estadoPublico()).cuotas).toMatchObject({ ultimas_24h: 0 });
+  });
+
+  it("presencia NO enciende un contenedor apagado, y si el contenedor no contesta responde igual (es un adorno)", async () => {
+    const { d } = await montar();
+    expect(await d.presencia(JSON.stringify({ para: "60261919" }))).toMatchObject({ status: 200, cuerpo: { ok: true, mostrado: false } });
+    expect(d.arranques).toHaveLength(0);
+
+    contenedor(d, "conectada");
+    await d.vigilar();
+    d.manejador = () => new Promise<Response>(() => {});
+    const p = d.presencia(JSON.stringify({ para: "60261919" }));
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(await p).toMatchObject({ status: 200, cuerpo: { ok: true, mostrado: false } });
+    d.manejador = () => {
+      throw new Error("contenedor caído");
+    };
+    expect(await d.presencia("{}")).toMatchObject({ status: 200, cuerpo: { mostrado: false } });
+    expect((await d.presencia("x".repeat(3000))).status).toBe(400);
+  });
+
+  it("un primer contacto viaja marcado (x-wa-frio) para que el contenedor compruebe el número; a quien ya escribió, no", async () => {
+    const { d } = await montar();
+    const cabeceras: (string | null)[] = [];
+    d.manejador = (u: URL, init?: RequestInit) => {
+      if (u.pathname === "/estado") return jsonResp({ conexion: "conectada" });
+      if (u.pathname === "/enviar") {
+        cabeceras.push(new Headers(init?.headers).get("x-wa-frio"));
+        return jsonResp({ ok: true, ids: ["A"], enviados: { chunks: 1, medios: 0 } });
+      }
+      return jsonResp({});
+    };
+    await d.vigilar();
+    await d.enviar(JSON.stringify({ para: "61112222", chunks: ["Hola, te escribe D'CASA"] }));
+    await d.marcarEntrante("50760261919");
+    await d.enviar(JSON.stringify({ para: "60261919", chunks: ["¡Claro!"] }));
+    expect(cabeceras).toEqual(["1", null]);
+  });
+
+  it("con VERIFICAR_NUMERO_FRIO=off no se marca (salida de emergencia)", async () => {
+    const { d } = await montar({ VERIFICAR_NUMERO_FRIO: "off" });
+    let cabecera: string | null = "sin-llamar";
+    d.manejador = (u: URL, init?: RequestInit) => {
+      if (u.pathname === "/enviar") cabecera = new Headers(init?.headers).get("x-wa-frio");
+      return jsonResp(u.pathname === "/estado" ? { conexion: "conectada" } : { ok: true, ids: ["A"] });
+    };
+    await d.vigilar();
+    await d.enviar(JSON.stringify({ para: "61112222", chunks: ["Hola"] }));
+    expect(cabecera).toBe(null);
+  });
+
+  it("si el número no tiene WhatsApp (422 del contenedor), no gasta el tope de personas nuevas", async () => {
+    const { d } = await montar({ LIMITE_FRIOS_DIA: "1" });
+    d.manejador = (u: URL, init?: RequestInit) => {
+      if (u.pathname === "/estado") return jsonResp({ conexion: "conectada" });
+      const para = JSON.parse(String(init?.body)).para;
+      return para === "61112222" ? jsonResp({ ok: false, error: "Ese número no tiene WhatsApp: no se le escribió.", motivo: "sin_whatsapp" }, 422) : jsonResp({ ok: true, ids: ["A"] });
+    };
+    await d.vigilar();
+    const sin = await d.enviar(JSON.stringify({ para: "61112222", chunks: ["Hola"] }));
+    expect(sin.status).toBe(422);
+    expect((sin.cuerpo as any).error).toContain("no tiene WhatsApp");
+    expect((await d.estadoPublico()).cuotas).toMatchObject({ personas_nuevas_24h: 0 });
+    // El único cupo del día sigue libre para otra persona.
+    expect((await d.enviar(JSON.stringify({ para: "63334444", chunks: ["Hola"] }))).status).toBe(200);
+  });
+});
+
 
 describe("mantenimiento", () => {
   it("podar y recifrar", async () => {

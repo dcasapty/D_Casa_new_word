@@ -524,11 +524,12 @@ y `guardar_quien_recibe(nombre?, telefono?)` ([JUAN.md](JUAN.md)).
 ## Camila, el correo de novedades (2026-11-06, módulo `dcasa_camila`)
 
 Las mismas cifras de la pantalla **Marketing › Camila** ([CAMILA.md](CAMILA.md)); nada lo calcula el modelo de IA. Brian
-no arma ni envía campañas: eso se aprueba en la pantalla.
+no envía campañas: puede dejar un borrador de correo libre (`preparar_correo_libre`); aprobar y enviar es en la pantalla.
 
 | Herramienta | Qué hace | Nivel | Quién |
 |---|---|---|---|
 | `estado_campanas(cuantas?)` | Las campañas abiertas (desde la etapa 2 pueden ser varias: nombre, estado, asunto, a quién va, a cuántos les llegaría, cuántos quedan fuera y por qué, productos con su precio de la tienda), cuántos clientes tienen permiso, si está la clave de campañas de Resend, el tope (a cada cliente, un correo de campaña cada 15 días), por qué no puede salir ahora y los resultados de las últimas `cuantas` campañas (enviados, chats que llegaron con la marca, ventas por el chat y en la web; el monto solo para Gerencia y administradores; aperturas y clics de Resend) | lectura | Gerencia, administradores y el rol Marketing |
+| `preparar_correo_libre(asunto, texto, publico?, titulo?, tus_puntos?)` | Deja un BORRADOR de correo libre (imagen y texto con la marca) o de «Tus puntos» en Marketing › Camila. No envía: enviar sigue siendo en la pantalla, con una persona. No acepta datos que no existen ni cifras que la persona no escribió | construcción | Gerencia, administradores y rol Marketing |
 
 Ejemplos: «¿cómo va la campaña de correo?» → `estado_campanas`; «¿cuántos clientes reciben las novedades?» →
 `estado_campanas`; «resultados de las últimas 5 campañas» → `estado_campanas(cuantas=5)`.

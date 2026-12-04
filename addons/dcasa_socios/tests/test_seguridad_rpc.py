@@ -2,7 +2,7 @@
 
 Se llama por ``odoo.service.model.call_kw``, la misma puerta que ``/web/dataset/call_kw``.
 """
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.service.model import call_kw
 from odoo.tests import new_test_user, tagged
 
@@ -95,11 +95,22 @@ class TestSeguridadRpcSocios(SociosCommon):
         self.assertEqual(canje.estado, 'solicitado')
         self.assertEqual(self.padrino.dcasa_saldo, 500)
 
-    def test_vendedora_entrega_y_cancela(self):
-        canje = self.canje()
-        self.assertTrue(self.rpc(self.vendedora, 'dcasa.canje', 'action_entregar', canje.ids))
-        self.assertEqual(canje.estado, 'entregado')
-        self.assertEqual(canje.entregado_por, 'rpc_vendedora')
+    def test_vendedora_entrega_un_producto_y_solo_gerencia_cancela(self):
+        """Entregar es del mostrador (premios de producto); cancelar devuelve puntos y es de Gerencia: lo mismo que
+        enseña la pantalla, ahora también exigido en el servidor (revisión adversarial, 2026-12-04)."""
+        descuento = self.canje()
+        self.env['dcasa.movimiento']._asentar(self.padrino, 'ajuste', 1000, 'test', motivo='Más saldo de prueba')
+        cojin = self.env['dcasa.premio'].create({'name': 'Cojín', 'tipo': 'producto', 'puntos': 400})
+        producto = self.env['dcasa.canje']._pedir(self.padrino, cojin)
+        with self.assertRaises(UserError):
+            self.rpc(self.vendedora, 'dcasa.canje', 'action_entregar', descuento.ids)
+        self.assertEqual(descuento.estado, 'solicitado')
+        self.assertTrue(self.rpc(self.vendedora, 'dcasa.canje', 'action_entregar', producto.ids))
+        self.assertEqual(producto.estado, 'entregado')
+        self.assertEqual(producto.entregado_por, 'rpc_vendedora')
         otro = self.env['dcasa.canje']._pedir(self.padrino, self.env.ref('dcasa_socios.premio_desc_5'))
-        self.assertTrue(self.rpc(self.vendedora, 'dcasa.canje', 'action_cancelar', otro.ids))
+        with self.assertRaises(AccessError):
+            self.rpc(self.vendedora, 'dcasa.canje', 'action_cancelar', otro.ids)
+        self.assertEqual(otro.estado, 'solicitado')
+        self.assertTrue(self.rpc(self.gerente, 'dcasa.canje', 'action_cancelar', otro.ids))
         self.assertEqual(otro.estado, 'cancelado')

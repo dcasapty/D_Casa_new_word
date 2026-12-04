@@ -5,6 +5,8 @@ Reglas de Socios que se respetan aquí:
   crear o cambiar un celular nunca duplica una ficha existente.
 * El saldo de puntos ES la suma de ``dcasa.movimiento``: se lee, nunca se escribe aquí.
   El único ajuste que se ofrece pasa por el asistente del propio módulo (con motivo).
+* Lo que el socio PUEDE USAR no siempre es su saldo (los puntos de misiones esperan a su primera compra con puntos;
+  quien debe puntos no usa ninguno): cuando no coincide, se dice (``_b_puntos_del_socio``).
 """
 from odoo import api, fields, models
 from odoo.addons.dcasa_contactos.models import claves
@@ -34,6 +36,20 @@ class BrianHerramientasClientes(models.AbstractModel):
     # ------------------------------------------------------------------
     # Utilidades
     # ------------------------------------------------------------------
+
+    @api.model
+    def _b_puntos_del_socio(self, partner):
+        """``{'puntos': saldo}`` y, solo cuando no es lo mismo, ``'puede_usar'`` con su explicación: así nadie le
+        promete al cliente un premio que todavía no puede pedir. Todo sale del libro (dcasa_socios)."""
+        saldo = partner.dcasa_saldo
+        datos = {'puntos': saldo}
+        usar = partner.sudo()._dcasa_saldo_canjeable()
+        if usar != saldo:
+            datos['puede_usar'] = usar
+            datos['nota_puntos'] = (
+                'Debe puntos (saldo negativo): no puede pedir premios hasta reponerlos con sus compras.' if saldo < 0
+                else 'Sus puntos de misiones se pueden usar después de su primera compra que sume puntos.')
+        return datos
 
     @staticmethod
     def _b_dice_sin_correo(texto):
@@ -174,7 +190,7 @@ class BrianHerramientasClientes(models.AbstractModel):
             ficha['ultimas_compras'] = [{'numero': v.name, 'fecha': c.fecha(v.date_order),
                                          'total': c.moneda(v.amount_total)} for v in ventas]
         if partner.dcasa_socio_codigo:
-            ficha['socio'] = {'codigo': partner.dcasa_socio_codigo, 'puntos': partner.dcasa_saldo,
+            ficha['socio'] = {'codigo': partner.dcasa_socio_codigo, **self._b_puntos_del_socio(partner),
                               'estado': dict(partner._fields['dcasa_socio_estado'].selection).get(
                                   partner.dcasa_socio_estado, '')}
         return ficha
@@ -222,7 +238,7 @@ class BrianHerramientasClientes(models.AbstractModel):
         return {
             'socio': partner.display_name,
             'codigo': partner.dcasa_socio_codigo or 'todavía no está en el programa',
-            'puntos': partner.dcasa_saldo,
+            **self._b_puntos_del_socio(partner),
             'ultimos_movimientos': [{'fecha': c.fecha(m.ocurrido_en), 'tipo': TIPOS_MOVIMIENTO.get(m.tipo, m.tipo),
                                      'puntos': m.puntos, 'motivo': m.motivo or ''} for m in movimientos],
         }
@@ -434,3 +450,22 @@ class BrianHerramientasClientes(models.AbstractModel):
                     'instrucciones. Brian no fusiona fichas.',
             'abrir': {'modelo': 'dcasa.contacto.duplicado', 'titulo': 'Posibles duplicados'},
         }
+
+
+class DcasaCanje(models.Model):
+    _inherit = 'dcasa.canje'
+
+    @api.model
+    def _avisar_a_gerencia_por_telegram(self, usuarios, texto):
+        """Los avisos del programa de Socios para Gerencia (un premio pendiente que se canceló porque ya no alcanzaban
+        los puntos, un socio que quedó debiendo puntos): por Telegram, a los chats vinculados de cada persona, igual
+        que las claves de descuento (``dcasa.descuento.autorizacion._dcasa_enviar_claves``)."""
+        enviados = super()._avisar_a_gerencia_por_telegram(usuarios, texto)
+        Enlace = self.env['brian.telegram.enlace'].sudo()
+        if not Enlace._token():
+            return enviados
+        for usuario in usuarios:
+            for enlace in Enlace.search([('user_id', '=', usuario.id), ('activo', '=', True)]):
+                if Enlace._enlace_vigente(enlace.chat_id) and Enlace._enviar(enlace.chat_id, texto):
+                    enviados |= usuario
+        return enviados

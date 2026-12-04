@@ -598,6 +598,9 @@ class DcasaConversacionPanel(models.Model):
             if partner else self.env['account.move']
         notas = self.env['dcasa.mensaje'].search(
             [('conversacion_id', '=', conv.id), ('tipo', '=', 'nota')], order='id desc', limit=10)
+        puede_usar = comercial._dcasa_saldo_canjeable() if socio else None
+        if puede_usar == comercial.dcasa_saldo:
+            puede_usar = None
         ajustes = self.env['dcasa.juan.ajustes'].obtener()
         return {
             'conversacion': conv._resumen_panel(),
@@ -610,6 +613,8 @@ class DcasaConversacionPanel(models.Model):
                 'es_socio': socio,
                 # Solo lectura y solo el total: el detalle de movimientos vive en Socios.
                 'puntos': comercial.dcasa_saldo if socio else None,
+                # Solo cuando no es lo mismo que su saldo (misiones antes de su primera compra, o debe puntos).
+                **({'puede_usar': puede_usar} if puede_usar is not None else {}),
             },
             'oportunidades': [{
                 'id': o.id, 'nombre': o.name, 'etapa': o.stage_id.name or '',

@@ -156,7 +156,10 @@ class CamilaPregunta(models.TransientModel):
     def _no_hay_un_no_mas_nuevo(self, ficha):
         """Un cuadro viejo (o repetido) no le gana a un «no» que se anotó después de abrirlo."""
         no = ficha.sudo().dcasa_promos_no_fecha
-        if no and no > self.create_date:
+        # El «no» se anota con el reloj en segundos enteros y el cuadro nace con microsegundos: comparar tal cual
+        # dejaba ganar al cuadro cuando los dos caían en el mismo segundo (CI 2026-12-03, falla intermitente). En el
+        # mismo segundo gana el «no» (el lado seguro: no se activa un permiso que el cliente negó).
+        if no and no >= self.create_date.replace(microsecond=0):
             raise UserError(self.env._('Mientras tanto se anotó que el cliente dijo que no: no se activa. Si de verdad '
                                        'cambió de idea, márcalo en su ficha.'))
 

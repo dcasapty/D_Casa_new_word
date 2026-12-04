@@ -8,6 +8,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 
 from . import reglas as R
+from .misiones import CAMPOS_DEL_ENLACE
 
 # El PIN se deriva con PBKDF2-SHA256 y una sal por socio. Antes de derivar se le
 # concatena la PIMIENTA (variable de entorno DCASA_PIN_PEPPER), que vive fuera
@@ -20,6 +21,19 @@ ESTADOS_SOCIO = [('activo', 'Activo'), ('suspendido', 'Suspendido')]
 # servidor, no solo en el botón.
 GRUPO_VENDEDORA = 'sales_team.group_sale_salesman'
 GRUPO_GERENTE = 'sales_team.group_sale_manager'
+# Datos del programa que NADIE cambia a mano (ni desde la ficha ni por RPC): los escriben solo los caminos del programa
+# (registrarse, elegir el PIN, el candado, pagar un referido), que corren con sudo. Auditoría 2026-12-03: una vendedora
+# podía cambiar el código de un socio, quitarle el candado o mover la fecha en que aceptó los términos (y con eso el
+# reloj le pagaba «registrarse» a quien ya era socio).
+SOLO_EL_SISTEMA = frozenset({
+    'dcasa_socio_codigo', 'dcasa_creado_por', 'dcasa_terminos_version', 'dcasa_terminos_aceptados_en',
+    'dcasa_pin_hash', 'dcasa_pin_cambiado_en', 'dcasa_pin_temporal', 'dcasa_intentos_fallidos',
+    'dcasa_bloqueado_hasta', 'dcasa_ultimo_fallo_en', 'dcasa_referido_en', 'dcasa_referido_pagado_en',
+})
+# Y los que a mano solo cambia Gerencia, con una nota en la ficha (o las acciones de «Atender a un socio», que dejan la
+# suya): suspender o reactivar, el celular con que entra y el cumpleaños ya puesto (movido, cobraría el regalo dos
+# veces en el año). Llenar un cumpleaños vacío sí lo hace cualquiera de Ventas.
+SOLO_GERENCIA = frozenset({'dcasa_socio_estado', 'dcasa_celular', 'dcasa_cumple'})
 
 
 class ResPartner(models.Model):
@@ -105,6 +119,8 @@ class ResPartner(models.Model):
                                         help='La vendedora lo reinició: el socio elige uno nuevo al entrar.')
     dcasa_intentos_fallidos = fields.Integer(readonly=True, copy=False)
     dcasa_bloqueado_hasta = fields.Datetime(string='Bloqueado hasta', readonly=True, copy=False)
+    # Para que la cuenta de fallos se borre sola con el tiempo (reglas.fallos_que_cuentan).
+    dcasa_ultimo_fallo_en = fields.Datetime(readonly=True, copy=False)
     dcasa_reclamada = fields.Boolean(string='Ficha reclamada', compute='_compute_dcasa_reclamada',
                                      help='Tiene PIN: entró al programa. Sin PIN, sus puntos le esperan.')
 
@@ -170,10 +186,73 @@ class ResPartner(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             self._dcasa_normalizar(vals)
-        return super().create(vals_list)
+        partners = super().create(vals_list)
+        partners._dcasa_proteger_al_crear()
+        return partners
 
     def write(self, vals):
         self._dcasa_normalizar(vals)
+        cambios = self._dcasa_proteger_programa(vals)
+        resultado = self._dcasa_escribir(vals)
+        self._dcasa_anotar_cambios(cambios, vals)
+        return resultado
+
+    def _dcasa_proteger_al_crear(self):
+        """Una ficha nueva que no creó el sistema nace sin datos del programa (ni por un ``default_*`` del contexto, que
+        llega por RPC): sin código, sin PIN, sin términos aceptados, activa y sin celular del programa."""
+        if self.env.su:
+            return
+        gerencia = self.env.user.has_group(GRUPO_GERENTE)
+        for partner in self.sudo():
+            # También el «correo verificado» y los sellos de su enlace: solo los escribe el enlace del correo. Sin esto,
+            # un contacto nuevo nacía «verificado» y cobraba la misión «completar tus datos» sin ningún buzón.
+            if any(partner[campo] for campo in SOLO_EL_SISTEMA | CAMPOS_DEL_ENLACE) \
+                    or partner.dcasa_socio_estado != 'activo' or (partner.dcasa_celular and not gerencia):
+                raise AccessError(self.env._(
+                    'Los datos del programa de socios (código, PIN, términos, estado, celular del programa) no se '
+                    'escriben al crear un contacto. Crea el contacto con su celular y usa «Atender a un socio».'))
+
+    def _dcasa_proteger_programa(self, vals):
+        """Antes de guardar un cambio: frena lo que solo escribe el sistema y lo que solo cambia Gerencia. Devuelve
+        ``{campo: {id: valor de antes}}`` de lo que Gerencia cambió a mano, para dejar la nota en la ficha."""
+        tocados = (SOLO_EL_SISTEMA | SOLO_GERENCIA).intersection(vals)
+        if self.env.su or not tocados:
+            return {}
+        gerencia = self.env.user.has_group(GRUPO_GERENTE)
+        actuales = self.sudo()
+        cambios = {}
+        for campo in sorted(tocados):
+            nuevo = vals[campo] or False
+            distintas = actuales.filtered(lambda partner, campo=campo, nuevo=nuevo: (partner[campo] or False) != nuevo)
+            if not distintas:
+                continue   # no cambia nada: la pantalla lo mandó de más
+            if campo in SOLO_EL_SISTEMA:
+                raise AccessError(self.env._(
+                    'Ese dato del programa de socios («%s») no se cambia a mano: lo escribe el sistema. Para darle '
+                    'acceso, desbloquearlo o afiliarlo usa «Atender a un socio».',
+                    self._fields[campo]._description_string(self.env) or campo))
+            if campo == 'dcasa_cumple' and nuevo and not any(distintas.mapped('dcasa_cumple')):
+                continue   # llenar un cumpleaños vacío lo hace cualquiera de Ventas (también Sofía)
+            if not gerencia:
+                raise AccessError(self.env._(
+                    '«%s» de un socio solo lo cambia Gerencia, y queda anotado en su ficha. Pídeselo.',
+                    self._fields[campo]._description_string(self.env) or campo))
+            cambios[campo] = {partner.id: partner[campo] or '' for partner in distintas}
+        return cambios
+
+    def _dcasa_anotar_cambios(self, cambios, vals):
+        """La nota en la ficha de lo que Gerencia cambió a mano (quién, qué, de cuál a cuál)."""
+        for campo, antes in cambios.items():
+            campo_def = self._fields[campo]
+            etiqueta = campo_def._description_string(self.env) or campo
+            nombres = dict(campo_def._description_selection(self.env)) if campo_def.type == 'selection' else {}
+            for partner in self.browse(antes):
+                partner._dcasa_dejar_rastro(self.env._(
+                    '%(quien)s cambió «%(dato)s» de «%(antes)s» a «%(ahora)s».', quien=self.env.user.name,
+                    dato=etiqueta, antes=nombres.get(antes[partner.id], antes[partner.id]) or '—',
+                    ahora=nombres.get(vals[campo], vals[campo]) or '—'))
+
+    def _dcasa_escribir(self, vals):
         if vals.get('dcasa_referido_por_id'):
             self._dcasa_check_padrino_se_escribe_una_vez(vals['dcasa_referido_por_id'])
             vals.setdefault('dcasa_referido_en', fields.Datetime.now())
@@ -286,6 +365,37 @@ class ResPartner(models.Model):
         return bool(self.env['sale.order'].sudo().search_count(
             dominio + [('state', 'in', ('sent', 'sale', 'cancel'))], limit=1))
 
+    def _dcasa_reclamar_exige_codigo(self):
+        """¿Para entrar por primera vez a esta ficha (ponerle PIN) hace falta el código de socio de su factura?
+
+        Sí, en cuanto la ficha tiene algo que cuidar: es de un vendedor del programa, tiene CUALQUIER asiento en el
+        libro de socios o en el de vendedores (aunque sume cero), o tiene compras. Sin eso, quien supiera el celular de
+        otra persona se quedaría con su cuenta (auditoría 2026-12-03: la de un vendedor con puntos y sin PIN se
+        reclamaba solo con el número). El código de vendedor no sirve de prueba: es público, va en sus enlaces."""
+        self.ensure_one()
+        ficha = self.commercial_partner_id.sudo()
+        if ficha.dcasa_vendedor_codigo:
+            return True
+        for libro in ('dcasa.movimiento', 'dcasa.vend.movimiento'):
+            if self.env[libro].sudo().search_count([('partner_id', '=', ficha.id)], limit=1):
+                return True
+        return ficha._dcasa_tiene_compras()
+
+    @api.model
+    def _dcasa_fichas_del_telefono(self, celular):
+        """Las fichas (personas o empresas, no sus contactos) que tienen ese celular de Panamá: como llave del programa
+        o en su teléfono. Primero la que lo tiene como llave. Archivadas incluidas (para explicar un «ya existe»); sin
+        las empresas propias ni el visitante del sitio."""
+        celular = R.celular_de_mostrador(celular)
+        Partner = self.sudo().with_context(active_test=False)
+        if not celular:
+            return Partner.browse()
+        fichas = Partner.search(['|', ('dcasa_celular', '=', celular), ('dcasa_telefono_digitos', '=', celular)],
+                                order='id', limit=50).commercial_partner_id
+        propias = self.env['res.company'].sudo().search([]).partner_id
+        fichas = (fichas - propias).filtered(lambda ficha: not ficha._is_public())
+        return fichas.sorted(lambda ficha: (ficha.dcasa_celular != celular, not ficha.active, ficha.id))
+
     def _dcasa_asignar_padrino(self, padrino, cuando=None):
         """Registra quién lo invitó si todavía se puede. Nunca falla: devuelve si se asignó."""
         self.ensure_one()
@@ -350,12 +460,26 @@ class ResPartner(models.Model):
             'dcasa_pin_temporal': temporal,
             'dcasa_intentos_fallidos': 0,
             'dcasa_bloqueado_hasta': False,
+            'dcasa_ultimo_fallo_en': False,
+            # Un PIN nuevo, por el camino que sea, mata el enlace o el código pendiente para elegirlo (acceso.py):
+            # un solo uso, y un enlace viejo no sirve para cambiar el PIN que la persona acaba de poner.
+            'dcasa_acceso_huella': False,
+            'dcasa_acceso_tipo': False,
+            'dcasa_acceso_vence': False,
+            'dcasa_acceso_intentos': 0,
+            'dcasa_acceso_origen': False,
         })
 
     def _dcasa_pin_correcto(self, pin):
         self.ensure_one()
         guardado = self.sudo().dcasa_pin_hash
         return bool(guardado) and PIN_CRYPT.verify((pin or '') + self._dcasa_pimienta(), guardado)
+
+    @api.model
+    def _dcasa_pin_de_mentira(self):
+        """Gasta lo mismo que comprobar un PIN de verdad. Lo usa el login cuando el celular no existe o no tiene PIN:
+        así no se sabe quién es cliente midiendo cuánto tarda la respuesta."""
+        PIN_CRYPT.dummy_verify()
 
     # ------------------------------------------------------------------------
     # Acciones del equipo
@@ -411,6 +535,8 @@ class ResPartner(models.Model):
             temporal = ''.join(secrets.choice('0123456789') for _ in range(R.LARGO_PIN))
             if not R.problema_del_pin(temporal, ficha.dcasa_celular or ''):
                 break
+        # Un PIN que dicta la tienda: el correo que estuviera verificado deja de estarlo (ver acceso.py).
+        ficha._dcasa_tienda_toma_el_acceso()
         ficha._dcasa_guardar_pin(temporal, temporal=True)
         # Rastro de quién lo hizo (nunca el PIN).
         ficha._dcasa_dejar_rastro(self.env._('PIN reiniciado por %s: el socio elige uno nuevo al entrar.',
@@ -436,7 +562,8 @@ class ResPartner(models.Model):
 
     def _dcasa_desbloquear(self):
         """Pone a cero el candado. Privado: lo usa el login de /socios tras un PIN correcto."""
-        self.commercial_partner_id.sudo().write({'dcasa_intentos_fallidos': 0, 'dcasa_bloqueado_hasta': False})
+        self.commercial_partner_id.sudo().write({
+            'dcasa_intentos_fallidos': 0, 'dcasa_bloqueado_hasta': False, 'dcasa_ultimo_fallo_en': False})
 
     def action_dcasa_suspender(self):
         self._dcasa_exigir_grupo(GRUPO_GERENTE)
@@ -457,13 +584,21 @@ class ResPartner(models.Model):
     # Candado
     # ------------------------------------------------------------------------
 
-    def _dcasa_registrar_fallo(self):
+    def _dcasa_registrar_fallo(self, ahora=None):
+        """Un PIN equivocado. La cuenta de fallos se borra sola si la persona llevaba un día sin fallar desde su último
+        fallo y desde que terminó el bloqueo (``reglas.fallos_que_cuentan``): antes no se borraba nunca, y cada fallo
+        suelto de quien ya se había equivocado cinco veces —hace un mes— volvía a cerrarle la cuenta."""
         self.ensure_one()
         ficha = self.sudo()
-        fallos = ficha.dcasa_intentos_fallidos + 1
+        ahora = ahora or fields.Datetime.now()
+        de_antes = R.fallos_que_cuentan(ficha.dcasa_intentos_fallidos, ficha.dcasa_ultimo_fallo_en,
+                                        ficha.dcasa_bloqueado_hasta, ahora)
+        fallos = de_antes + 1
         ficha.write({
             'dcasa_intentos_fallidos': fallos,
-            'dcasa_bloqueado_hasta': R.bloqueo_tras(fallos, fields.Datetime.now()) or ficha.dcasa_bloqueado_hasta,
+            'dcasa_ultimo_fallo_en': ahora,
+            'dcasa_bloqueado_hasta': R.bloqueo_tras(fallos, ahora) or (
+                ficha.dcasa_bloqueado_hasta if de_antes else False),
         })
 
     def _dcasa_bloqueada(self):

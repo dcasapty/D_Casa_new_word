@@ -52,6 +52,9 @@
                     <p class="o_dcj_puntos_socio">
                         <strong t-out="numero(f.socio.puntos)"/> <span>puntos</span>
                     </p>
+                    <p t-if="f.socio.puede_usar !== undefined" class="o_dcj_ayuda o_dcj_puede_usar">
+                        Hoy puede usar <strong t-out="numero(f.socio.puede_usar)"/>. El resto se libera con su primera compra que sume puntos.
+                    </p>
                     <p class="o_dcj_ayuda">Solo lectura. Los puntos se mueven desde Socios, no desde aquí.</p>
                 </section>
 

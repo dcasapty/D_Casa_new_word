@@ -253,6 +253,23 @@ class JuanAjustes(models.Model):
         help='Cuánto calla el asistente cuando una vendedora toma una conversación o la pide. '
              'Cada mensaje de la vendedora la renueva. 0 = hasta que la devuelvan.')
 
+    # --- WhatsApp de seguimiento (docs/SEGUIMIENTO_QR.md) ----------------------------------------------
+    qr_seguimiento_activo = fields.Boolean(
+        'WhatsApp de seguimiento encendido', default=False, tracking=True,
+        help='Deja escribirle PRIMERO por el número del QR a un cliente que venía por el WhatsApp oficial (cuando ya '
+             'pasaron las 24 horas) o enviarle su factura. Escribir primero desde un número que el cliente no conoce '
+             'es lo que hace que WhatsApp bloquee un número: por eso los frenos de abajo.')
+    qr_primeros_por_dia = fields.Integer(
+        'Primeros mensajes por día', default=10, tracking=True,
+        help='Cuántas personas que nunca le escribieron a ese número se pueden contactar por día. Lo que no cabe sale '
+             'al día siguiente. Máximo 15 (el tope del puente).')
+    qr_minutos_entre_primeros = fields.Integer(
+        'Minutos entre un primer mensaje y otro', default=10, tracking=True,
+        help='Para que no salgan todos juntos, como lo haría un robot.')
+    qr_dias_sin_repetir = fields.Integer(
+        'Días sin volver a escribirle primero', default=30, tracking=True,
+        help='Si no contestó, no se le vuelve a escribir primero hasta que pasen estos días (las facturas no cuentan).')
+
     # --- Avisos -------------------------------------------------------------------------------------
     responsable_id = fields.Many2one(
         'res.users', 'Responsable por defecto', default=lambda self: self.env.ref('base.user_admin', False),
@@ -464,6 +481,16 @@ class JuanAjustes(models.Model):
             if not 0 <= registro.seguimiento_maximo <= 2:
                 raise ValidationError(self.env._(
                     'El seguimiento admite como máximo 2 mensajes (decisión de la dueña): pon 0, 1 o 2.'))
+
+    @api.constrains('qr_primeros_por_dia', 'qr_minutos_entre_primeros', 'qr_dias_sin_repetir')
+    def _check_qr_seguimiento(self):
+        for registro in self:
+            if not 1 <= registro.qr_primeros_por_dia <= 15:
+                raise ValidationError(self.env._('Los primeros mensajes por día van de 1 a 15 (el tope del puente).'))
+            if not 0 <= registro.qr_minutos_entre_primeros <= 240:
+                raise ValidationError(self.env._('Los minutos entre un primer mensaje y otro van de 0 a 240.'))
+            if not 1 <= registro.qr_dias_sin_repetir <= 365:
+                raise ValidationError(self.env._('Los días sin volver a escribirle primero van de 1 a 365.'))
 
     @api.constrains('cotizacion_dias_abierta')
     def _check_cotizacion_dias_abierta(self):

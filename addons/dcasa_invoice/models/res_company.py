@@ -1,6 +1,10 @@
+import base64
+
 from markupsafe import Markup
 
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
+from odoo.tools.image import image_data_uri
 
 from . import formato
 
@@ -73,6 +77,41 @@ class ResCompany(models.Model):
              'la cantidad en número grande y en dibujitos (uno por pieza), una casilla para marcar y poco texto. '
              'Sirve a personas con dislexia, autismo, que leen poco o dominan otro idioma. Apagado, la nota de '
              'entrega sale exactamente como siempre.')
+
+    # Reseñas en Google (pedido de la dueña, 2026-12-02): cada negocio pega SU enlace (y, si quiere, sube su QR); nada
+    # vive en el código. Sale en la factura y en el mensaje de la factura por WhatsApp. SIN puntos: Google prohíbe dar
+    # cualquier cosa a cambio de una reseña (los puntos se dan solo por reseñas en el sitio propio).
+    dcasa_resena_google_url = fields.Char(
+        string='Enlace para dejar una reseña en Google',
+        help='El enlace «Pedir reseñas» de tu Perfil de Empresa de Google (empieza con https://). Con él, la factura '
+             'invita al cliente a dejar su opinión y el mensaje de la factura por WhatsApp lleva el enlace. Vacío: no '
+             'sale nada. Nunca se dan puntos por reseñas en Google: Google lo prohíbe.')
+    dcasa_resena_google_qr = fields.Image(
+        string='Código QR de reseñas en Google', max_width=1024, max_height=1024,
+        help='Opcional: el QR que te da Google. Si no lo subes, el sistema lo arma solo con el enlace de arriba.')
+
+    @api.constrains('dcasa_resena_google_url')
+    def _check_dcasa_resena_google_url(self):
+        for empresa in self:
+            url = (empresa.dcasa_resena_google_url or '').strip()
+            if url and (not url.startswith('https://') or any(c.isspace() for c in url) or len(url) > 500):
+                raise ValidationError(self.env._(
+                    'El enlace de reseñas en Google tiene que empezar con https:// y no llevar espacios.'))
+
+    def _dcasa_resena_google(self):
+        """``{'url', 'qr_src'}`` para invitar al cliente a opinar en Google, o ``{}`` si la empresa no lo configuró.
+        El QR es el que subió la empresa o, si no subió ninguno, uno armado con el enlace (incrustado en el HTML, como
+        el QR de uso interno: sale igual en el PDF y en la vista previa)."""
+        self.ensure_one()
+        url = (self.dcasa_resena_google_url or '').strip()
+        if not url:
+            return {}
+        if self.dcasa_resena_google_qr:
+            qr_src = image_data_uri(self.dcasa_resena_google_qr)
+        else:
+            png = self.env['ir.actions.report'].barcode('QR', url, width=600, height=600, quiet=0, barLevel='M')
+            qr_src = 'data:image/png;base64,' + base64.b64encode(png).decode()
+        return {'url': url, 'qr_src': qr_src}
 
     @api.model
     def _dcasa_poner_textos_iniciales(self):

@@ -9,6 +9,7 @@
                 <field name="ocurrido_en"/>
                 <field name="partner_id"/>
                 <field name="tipo"/>
+                <field name="mision" optional="show"/>
                 <field name="motivo"/>
                 <field name="puntos" sum="Total"/>
                 <field name="origen_partner_id" optional="hide"/>
@@ -30,9 +31,12 @@
                 <filter name="entradas" string="Suman" domain="[('puntos', '&gt;', 0)]"/>
                 <filter name="salidas" string="Restan" domain="[('puntos', '&lt;', 0)]"/>
                 <separator/>
+                <filter name="misiones" string="Misiones" domain="[('tipo', '=', 'mision')]"/>
+                <separator/>
                 <filter name="ocurrido_en" string="Fecha" date="ocurrido_en"/>
                 <group>
                     <filter name="g_tipo" string="Tipo" context="{'group_by': 'tipo'}"/>
+                    <filter name="g_mision" string="Misión" context="{'group_by': 'mision'}"/>
                     <filter name="g_socio" string="Socio" context="{'group_by': 'partner_id'}"/>
                     <filter name="g_mes" string="Mes" context="{'group_by': 'ocurrido_en:month'}"/>
                 </group>

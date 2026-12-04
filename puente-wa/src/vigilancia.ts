@@ -5,7 +5,7 @@
 // el diario y qué hay que hacer (nada, pedir que reconecte, o el martillo de
 // destruir el contenedor). Aparte y puro para poder probarlo a fondo.
 
-import { LATIDOS_ANTES_DE_REINICIAR, type Veredicto } from "./comun";
+import { latidosParaReiniciar, type Veredicto } from "./comun";
 
 export interface Diario {
   arrancadoEn: string;
@@ -29,6 +29,11 @@ export interface Diario {
   sinConexionDesde: number | null;
   /** Cuántas veces hubo que destruir el contenedor para recuperarlo. */
   reiniciosForzados: number;
+  /**
+   * Reinicios forzados seguidos SIN haber recuperado la conexión. De aquí sale cuánto espera el siguiente
+   * (cada vez el doble): vuelve a 0 al conectar o cuando una persona pide «Reiniciar».
+   */
+  reiniciosSeguidos: number;
   /** Lo último que impidió vigilar, si algo lo impidió. */
   ultimoFalloDelLatido: string | null;
   /** Por qué murió el contenedor la última vez, según el propio runtime. */
@@ -36,6 +41,8 @@ export interface Diario {
   /** Aviso por Telegram: hay uno enviado y todavía no se avisó la recuperación. */
   avisoActivo: boolean;
   ultimoAvisoEn: number | null;
+  /** De qué fue el último aviso («caida», «necesita_qr», «bloqueo»): un bloqueo se avisa aunque ya se hubiera avisado una caída. */
+  ultimoAvisoTipo: string | null;
   /** Última copia diaria de la sesión (ms desde epoch) y su resultado. */
   ultimaCopiaEn: number | null;
   ultimaCopiaR2: string | null;
@@ -54,10 +61,12 @@ export function diarioNuevo(ahora = new Date()): Diario {
     ultimaConexionVista: null,
     sinConexionDesde: null,
     reiniciosForzados: 0,
+    reiniciosSeguidos: 0,
     ultimoFalloDelLatido: null,
     ultimaSalida: null,
     avisoActivo: false,
     ultimoAvisoEn: null,
+    ultimoAvisoTipo: null,
     ultimaCopiaEn: null,
     ultimaCopiaR2: null,
     ultimoFalloDeCopia: null,
@@ -86,7 +95,8 @@ export type Accion = "nada" | "pedir_reconexion" | "reiniciar";
  *                             para el estado y el aviso.
  *   caido                   → prendido pero mudo: primero se le pide que reconecte
  *                             (barato); tras `LATIDOS_ANTES_DE_REINICIAR` seguidas, el
- *                             martillo.
+ *                             martillo. Si el martillo no lo arregla, el siguiente espera
+ *                             el doble (`latidosParaReiniciar`): nunca un ciclo de reinicios.
  */
 export function aplicarVigilancia(
   diario: Diario,
@@ -97,6 +107,7 @@ export function aplicarVigilancia(
 
   if (veredicto === "sano") {
     d.desconectadoSeguidos = 0;
+    d.reiniciosSeguidos = 0;
     d.sinConexionDesde = null;
     d.ultimaConexionVista = new Date(ahora).toISOString();
     return { diario: d, accion: "nada" };
@@ -110,15 +121,16 @@ export function aplicarVigilancia(
   }
 
   d.desconectadoSeguidos += 1;
-  if (d.desconectadoSeguidos >= LATIDOS_ANTES_DE_REINICIAR) {
+  if (d.desconectadoSeguidos >= latidosParaReiniciar(d.reiniciosSeguidos)) {
     d.reiniciosForzados += 1;
+    d.reiniciosSeguidos += 1;
     d.desconectadoSeguidos = 0;
     return { diario: d, accion: "reiniciar" };
   }
   return { diario: d, accion: "pedir_reconexion" };
 }
 
-export type EstadoCanal = "apagado" | "iniciando" | "necesita_qr" | "conectado" | "desconectado";
+export type EstadoCanal = "apagado" | "iniciando" | "necesita_qr" | "conectado" | "desconectado" | "bloqueado";
 
 /**
  * El estado que se le muestra al mundo en `/api/estado`:
@@ -128,10 +140,13 @@ export type EstadoCanal = "apagado" | "iniciando" | "necesita_qr" | "conectado" 
  *   necesita_qr   hay que escanear un código (nunca vinculado, o desvinculado desde el teléfono).
  *   desconectado  estuvo vinculado y ahora no hay conexión (se está reintentando).
  *   iniciando     recién encendido, todavía sin respuesta del contenedor.
+ *   bloqueado     WhatsApp restringió o cerró la cuenta: el puente NO reintenta; lo decide una persona.
  */
 export function resumirEstado(i: {
   activo: boolean;
   conexion: string | null | undefined;
+  /** El contenedor dice que no hay sesión vinculada (o que hay un QR recién mostrado). */
+  vinculando?: boolean;
   vinculadoAlgunaVez: boolean;
   sinConexionDesde: number | null;
   ahora: number;
@@ -139,7 +154,8 @@ export function resumirEstado(i: {
   if (!i.activo) return { estado: "apagado", conectado: false, desconectadoMin: null };
   const min = i.sinConexionDesde === null ? null : Math.max(0, Math.floor((i.ahora - i.sinConexionDesde) / 60_000));
   if (i.conexion === "conectada") return { estado: "conectado", conectado: true, desconectadoMin: null };
-  if (i.conexion === "esperando-qr" || i.conexion === "desvinculada") {
+  if (i.conexion === "bloqueada") return { estado: "bloqueado", conectado: false, desconectadoMin: min };
+  if (i.conexion === "esperando-qr" || i.conexion === "desvinculada" || (i.vinculando === true && typeof i.conexion === "string")) {
     return { estado: "necesita_qr", conectado: false, desconectadoMin: min };
   }
   if (i.vinculadoAlgunaVez && min !== null) return { estado: "desconectado", conectado: false, desconectadoMin: min };

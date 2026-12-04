@@ -140,6 +140,7 @@ export const ESTADO_INICIAL = {
   nota_para_el_bot: null as string | null,
   campana_correo: undefined as string | null | undefined,
   permiso_correo: undefined as string | null | undefined,
+  contexto_previo: undefined as string | null | undefined,
 };
 
 type Manejador = (args: Record<string, unknown>, odoo: OdooFalso) => unknown;

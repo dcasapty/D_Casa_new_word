@@ -18,6 +18,17 @@
                         <field name="dcasa_factura_cambios" placeholder="Por ejemplo: en qué plazo y en qué condiciones se cambia un producto."/>
                         <field name="dcasa_factura_terminos" placeholder="Por ejemplo: condiciones de apartado, entrega y pago."/>
                     </group>
+                    <group string="Reseñas en Google">
+                        <div class="text-muted mb-2" colspan="2">
+                            Pega el enlace de tu Perfil de Empresa de Google para pedir reseñas (y, si quieres, sube el
+                            QR que te da Google; si no, el sistema lo arma con el enlace). La factura invita al cliente a
+                            dejar su opinión y el mensaje de la factura por WhatsApp lleva el enlace. Vacío: no sale nada.
+                            No se dan puntos por reseñas en Google: Google lo prohíbe.
+                        </div>
+                        <field name="dcasa_resena_google_url" widget="url" placeholder="https://g.page/r/…/review"/>
+                        <field name="dcasa_resena_google_qr" widget="image" options="{'size': [120, 120]}"
+                               invisible="not dcasa_resena_google_url"/>
+                    </group>
                     <group string="Imprimir documentos">
                         <div class="text-muted mb-2" colspan="2">
                             El botón «Imprimir documentos» de la factura y del pedido junta en un solo PDF la

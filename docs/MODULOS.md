@@ -542,7 +542,7 @@ además como módulo de todo el servidor (`server_wide_modules = base,web,dcasa_
   por los métodos de `dcasa.camila`, que exigen el grupo en el servidor. El permiso no se escribe a mano.
 - **Pantallas y menús:** *Marketing › Camila* (y *Marketing › Tablero*, lo de siempre); la casilla «Novedades por
   correo» en la ficha del cliente; la página pública `/novedades/si`.
-- **Herramientas de Brian:** `estado_campanas`.
+- **Herramientas de Brian:** `estado_campanas`, `preparar_correo_libre` (deja un borrador; no envía).
 - **Crons:** «Camila: preparar el borrador de la campaña» (diario; nunca envía) y «Camila: bajas y contactos con Resend»
   (cada hora).
 - **Apagado de fábrica:** **sí** para enviar: sin `RESEND_CAMPANAS_API_KEY` (secreto del panel de Cloudflare, Full

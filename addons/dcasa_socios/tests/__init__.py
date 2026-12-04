@@ -2,6 +2,8 @@ from . import test_reglas
 from . import test_libro
 from . import test_compras
 from . import test_canjes
+from . import test_premios_gerencia
+from . import test_premios_catalogo
 from . import test_app
 from . import test_seguridad_rpc
 from . import test_roles
@@ -16,3 +18,12 @@ from . import test_vendedores_ajustes
 from . import test_borrar_borrador
 from . import test_solo_lo_suyo
 from . import test_registro_correo
+from . import test_ranking
+from . import test_misiones
+from . import test_acceso_pin
+from . import test_atender
+from . import test_auditoria_acceso
+from . import test_atender_navegador
+from . import test_auditoria_dinero
+from . import test_revision_adversarial_dinero
+from . import test_revision_adversarial_acceso

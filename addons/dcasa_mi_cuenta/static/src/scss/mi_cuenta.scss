@@ -817,6 +817,172 @@ $mc-escritorio: 992px;
     line-height: 1.1;
 }
 
+// «Mis premios»: el ticket de un premio pedido. El código, amarillo sobre su placa azul (la única combinación
+// permitida para el amarillo); lo demás, sobre blanco, en azul o navy. Plano: sin sombras ni degradados.
+.o_dcasa_mc_ticket {
+    background: #FFFFFF;
+    border: 2px solid rgba($mc-azul, .4);
+    border-radius: 1rem;
+    overflow: hidden;
+
+    & + & {
+        margin-top: .75rem;
+    }
+
+    @media (min-width: 576px) {
+        display: grid;
+        grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    }
+}
+
+.o_dcasa_mc_ticket_placa {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: $mc-azul;
+    color: #FFFFFF;
+    padding: 1rem 1.25rem;
+    text-align: center;
+}
+
+.o_dcasa_mc_ticket_rotulo {
+    font-family: 'Oswald', sans-serif;
+    font-size: .95rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: rgba(#FFFFFF, .88);
+}
+
+.o_dcasa_mc_ticket_codigo {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(2.75rem, 13vw, 3.5rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .1em;
+    line-height: 1.1;
+    padding-left: .1em;
+    color: $mc-amarillo;
+    overflow-wrap: anywhere;
+}
+
+.o_dcasa_mc_ticket_cuerpo {
+    padding: 1rem 1.25rem;
+    min-width: 0;
+}
+
+.o_dcasa_mc_ticket_premio {
+    display: block;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    color: $mc-navy;
+    margin-bottom: .25rem;
+    overflow-wrap: anywhere;
+}
+
+.o_dcasa_mc_ticket_acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem 1rem;
+    margin-top: .75rem;
+
+    .btn {
+        white-space: normal;
+    }
+}
+
+// Movimientos por mes: cada mes es un <details> con lo sumado y lo canjeado en su cabecera.
+.o_dcasa_mc_mes {
+    border-bottom: 1px solid rgba($mc-azul, .12);
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    > summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .25rem 1rem;
+        min-height: 48px;
+        padding: .75rem 1.75rem .75rem 0;
+        position: relative;
+        cursor: pointer;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        // La flechita de abrir y cerrar, a la derecha.
+        &::after {
+            content: '';
+            position: absolute;
+            right: .25rem;
+            top: 50%;
+            width: .6rem;
+            height: .6rem;
+            margin-top: -.45rem;
+            border-right: 2px solid $mc-azul;
+            border-bottom: 2px solid $mc-azul;
+            transform: rotate(45deg);
+        }
+    }
+
+    &[open] > summary::after {
+        margin-top: -.15rem;
+        transform: rotate(-135deg);
+    }
+
+    .o_dcasa_mc_filas {
+        margin-bottom: .5rem;
+
+        li:last-child {
+            border-bottom: 0;
+        }
+    }
+}
+
+.o_dcasa_mc_mes_titulo {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    color: $mc-navy;
+}
+
+.o_dcasa_mc_mes_sumas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .15rem 1rem;
+    font-size: 1rem;
+}
+
+.o_dcasa_mc_mes_suma {
+    white-space: nowrap;
+    color: $mc-gris;
+
+    strong {
+        color: $mc-tinta;
+    }
+}
+
+.o_dcasa_mc_mes_sumados .fa {
+    color: $mc-verde;
+}
+
+.o_dcasa_mc_mes_canjeados .fa {
+    color: $mc-azul;
+}
+
+.o_dcasa_mc_mes_descontados .fa {
+    color: $mc-rojo;
+}
+
 .o_dcasa_mc_copiar {
     display: flex;
     gap: .5rem;
@@ -1061,4 +1227,131 @@ $mc-estrella-vacia: #D5D0C4;
 
 .o_dcasa_mc_opinion_rechazada {
     color: $mc-gris;
+}
+
+// ---------------------------------------------------------------------------
+// Misiones (puntos.json, sección «misiones»): tarjeta blanca bajo la placa de puntos. Plano: sin sombras ni degradados,
+// y aquí NO va amarillo (está sobre blanco). Lo hecho, en azul; lo pendiente, con el contorno.
+// ---------------------------------------------------------------------------
+
+.o_dcasa_mc_misiones_cabeza {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+
+.o_dcasa_mc_misiones_cuenta {
+    flex: 0 0 auto;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 500;
+    letter-spacing: .02em;
+    padding: .2rem .8rem;
+    border-radius: 999px;
+    background: rgba($mc-azul, .1);
+    color: $mc-navy;
+}
+
+.o_dcasa_mc_misiones_lista {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+}
+
+.o_dcasa_mc_mision {
+    display: flex;
+    align-items: flex-start;
+    gap: .875rem;
+    padding: .875rem 0;
+    border-bottom: 1px solid rgba($mc-azul, .1);
+
+    &:last-child {
+        border-bottom: 0;
+    }
+}
+
+.o_dcasa_mc_mision_icono {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 2px solid rgba($mc-azul, .35);
+    color: $mc-azul;
+    font-size: 1rem;
+}
+
+.o_dcasa_mc_mision_hecha .o_dcasa_mc_mision_icono {
+    background: $mc-azul;
+    border-color: $mc-azul;
+    color: #FFFFFF;
+}
+
+.o_dcasa_mc_mision_cuerpo {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.o_dcasa_mc_mision_titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .15rem .75rem;
+    margin-bottom: .35rem;
+    color: $mc-navy;
+    overflow-wrap: anywhere;
+}
+
+.o_dcasa_mc_mision_puntos {
+    font-family: 'Oswald', sans-serif;
+    font-weight: 500;
+    color: $mc-azul;
+    white-space: nowrap;
+}
+
+.o_dcasa_mc_mision_accion {
+    width: 100%;
+    justify-content: center;
+
+    @media (min-width: 576px) {
+        width: auto;
+    }
+}
+
+.o_dcasa_mc_misiones_candado {
+    border-top: 1px solid rgba($mc-azul, .1);
+    padding-top: .75rem;
+}
+
+.o_dcasa_mc_puntos_usar strong {
+    color: $mc-amarillo;   // sobre la placa azul: el amarillo sí va
+}
+
+.o_dcasa_mc_completar .o_dcasa_mc_formulario .form-control,
+.o_dcasa_mc_completar .o_dcasa_mc_formulario .form-select {
+    min-height: 48px;
+    font-size: 1.0625rem;
+}
+
+.o_dcasa_mc_formulario + .o_dcasa_mc_verificar {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba($mc-azul, .1);
+}
+
+// «¿Lo escribiste mal? Corrígelo» (Mis datos, correo sin verificar): un desplegable nativo, con zona de toque de 48 px.
+.o_dcasa_mc_corregir summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    color: $mc-azul;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+    cursor: pointer;
 }

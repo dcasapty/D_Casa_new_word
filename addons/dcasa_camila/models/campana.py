@@ -12,6 +12,10 @@
 * ``dcasa.camila.llegada``: los chats que llegaron con la marca de la campaña («DCN-0007») en el primer mensaje del
   cliente desde que salió.
 * ``dcasa.camila.prueba``: cada «Enviarme una prueba» que salió (para el tope por persona; sin datos de clientes).
+* **El correo libre y «tus puntos»** (pedido de la dueña, 2026-12-03; ``tipo``): la misma campaña, con el mismo
+  permiso, el mismo tope y la misma aprobación, pero en vez de productos lleva UNA imagen, un título y un texto que
+  escribe la persona (``libre.py``). El texto puede llevar datos de cada persona (``{nombre}``, ``{puntos}``…):
+  ``dcasa.camila.dato`` anota a quién ya se le subieron los suyos a Resend para esa campaña.
 """
 from odoo import fields, models
 
@@ -25,7 +29,12 @@ ESTADOS = [
 ]
 ABIERTAS = ('borrador', 'aprobada')
 FUENTES = [('ia', 'Lo escribió la IA'), ('mixta', 'La IA y el texto fijo'), ('fija', 'Texto fijo'),
-           ('persona', 'Lo editó una persona')]
+           ('persona', 'Lo editó una persona'),
+           ('brian', 'Lo preparó Camila con Brian, con el texto que le dio una persona')]
+# Qué lleva el correo: productos de la tienda (lo de siempre), o una imagen y un texto libres; «tus puntos» es un
+# correo libre que además le dice a cada quien cuántos puntos tiene.
+TIPOS = [('productos', 'Con productos'), ('libre', 'Correo libre'), ('puntos', 'Tus puntos')]
+LIBRES = ('libre', 'puntos')
 
 
 class CamilaCampana(models.Model):
@@ -85,6 +94,26 @@ class CamilaCampana(models.Model):
     enlaces_productos = fields.Boolean('La foto y el nombre llevan a la página del producto', default=True,
                                        readonly=True)
     redes = fields.Boolean('Redes sociales al pie', default=False, readonly=True)
+    # El correo libre y «tus puntos» (2026-12-03): una imagen, un título y el texto que escribe la persona. Nada de
+    # esto lo escribe la IA. La imagen se guarda ya convertida a JPEG (como adjunto: en producción, en R2) y se sirve
+    # por una dirección pública con su versión (``controllers/main.py``).
+    tipo = fields.Selection(TIPOS, 'Qué lleva', default='productos', required=True, readonly=True, index=True)
+    preencabezado = fields.Char('Lo que se lee junto al asunto', readonly=True)
+    titulo = fields.Char('Título', readonly=True)
+    texto = fields.Text('Texto', readonly=True)
+    imagen = fields.Binary('Imagen', attachment=True, readonly=True, copy=False)
+    imagen_version = fields.Char('Versión de la imagen', readonly=True, copy=False)
+    imagen_ancho = fields.Integer(readonly=True, copy=False)
+    imagen_alto = fields.Integer(readonly=True, copy=False)
+    imagen_alt = fields.Char('Qué se ve en la imagen', readonly=True)
+    boton_texto = fields.Char('Texto del botón con enlace', readonly=True)
+    boton_url = fields.Char('A dónde lleva el botón', readonly=True,
+                            help="Solo una página de la web de D'CASA. Vacío con «Escríbenos por WhatsApp» apagado: "
+                                 'el correo va sin botón.')
+    nombre_si_falta = fields.Char('Si no sabemos su nombre', readonly=True,
+                                  help='Lo que va en lugar de {nombre} cuando la ficha no tiene un nombre que se pueda '
+                                       'usar. Vacío: a esa persona no le llega.')
+    dato_ids = fields.One2many('dcasa.camila.dato', 'campana_id', 'Datos subidos a Resend', readonly=True)
 
     def _compute_marca(self):
         for campana in self:
@@ -151,3 +180,21 @@ class CamilaPrueba(models.Model):
     usuario_id = fields.Many2one('res.users', required=True, ondelete='cascade', index=True, readonly=True)
     campana_id = fields.Many2one('dcasa.camila.campana', ondelete='set null', readonly=True)
     enviada_en = fields.Datetime(required=True, default=fields.Datetime.now, index=True, readonly=True)
+
+
+class CamilaDato(models.Model):
+    """A qué correo ya se le subieron a Resend sus datos (su nombre de pila, sus puntos) para ESTA campaña, con la
+    huella de lo que se subió. Si sus puntos cambian antes de enviar, la huella ya no coincide y se suben otra vez: el
+    correo sale con lo que dice el libro de Socios al momento de enviar. Aquí no se guarda ningún dato de la persona
+    (solo la huella); lo escribe el envío."""
+    _name = 'dcasa.camila.dato'
+    _description = 'Datos de una persona subidos a Resend para una campaña de Camila'
+    _order = 'id'
+
+    campana_id = fields.Many2one('dcasa.camila.campana', required=True, ondelete='cascade', index=True,
+                                 readonly=True)
+    correo = fields.Char(required=True, index=True, readonly=True)
+    huella = fields.Char(required=True, readonly=True)
+    subido_en = fields.Datetime('Se subió el', required=True, readonly=True)
+
+    _uno_por_campana = models.Constraint('UNIQUE(campana_id, correo)', 'Ese correo ya está en esa campaña.')

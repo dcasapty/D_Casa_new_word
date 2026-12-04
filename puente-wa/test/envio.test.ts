@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { enviarSecuencia, type MedioListo } from "../contenedor/lib/envio.mjs";
 import { crearRegistroDeEnvios } from "../contenedor/lib/propios.mjs";
 import { RITMO_POR_DEFECTO } from "../contenedor/lib/ritmo.mjs";
@@ -177,5 +177,49 @@ describe("enviarSecuencia: cuando algo falla a mitad", () => {
     sock.fallarEnElEnvio = 1;
     const r = await correr();
     expect(r).toMatchObject({ ok: false, ids: [] });
+  });
+});
+
+describe("blindaje: un envío que no termina", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("con plazo: corta, dice que quedó colgado y devuelve lo que SÍ salió", async () => {
+    vi.useFakeTimers();
+    const m = montar({ burbujas: ["uno", "dos", "tres"], plazos: { textoMs: 45_000, medioMs: 120_000 } });
+    m.sock.colgarEnElEnvio = 2;
+    const p = m.correr();
+    await vi.advanceTimersByTimeAsync(44_000);
+    let listo = false;
+    void p.then(() => (listo = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listo).toBe(false);
+    await vi.advanceTimersByTimeAsync(1500);
+    const r = await p;
+    expect(r).toMatchObject({ ok: false, colgado: true, enviados: { chunks: 1, medios: 0 } });
+    expect(r.ids).toHaveLength(1);
+    expect(r.error).toContain("no salió en 45 s");
+    expect(m.sock.enviados).toHaveLength(1);
+  });
+
+  it("un fallo normal del socket no es «colgado» (no hay que reciclar la conexión por eso)", async () => {
+    const m = montar({ plazos: { textoMs: 45_000, medioMs: 120_000 } });
+    m.sock.fallarEnElEnvio = 1;
+    const r = await m.correr();
+    expect(r.ok).toBe(false);
+    expect(r.colgado).toBeUndefined();
+  });
+
+  it("los archivos tienen más margen que el texto", async () => {
+    vi.useFakeTimers();
+    const medio: MedioListo = { tipo: "documento", bytes: new Uint8Array([1]), mime: "application/pdf", nombre: "factura.pdf", restoPie: [] };
+    const m = montar({ burbujas: [], medios: [medio], plazos: { textoMs: 45_000, medioMs: 120_000 } });
+    m.sock.colgarEnElEnvio = 1;
+    const p = m.correr();
+    let listo = false;
+    void p.then(() => (listo = true));
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(listo).toBe(false);
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect((await p).colgado).toBe(true);
   });
 });

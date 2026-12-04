@@ -676,8 +676,12 @@ LISTA_BLANCA = {
         'El login de /socios usa el privado _dcasa_desbloquear.',
     ('dcasa_socios', 'res.partner', 'action_dcasa_suspender'): 'Botón: exige sales_team.group_sale_manager (S-01).',
     ('dcasa_socios', 'res.partner', 'action_dcasa_activar'): 'Botón: exige sales_team.group_sale_manager (S-01).',
-    ('dcasa_socios', 'dcasa.canje', 'action_entregar'): 'Botón: exige sales_team.group_sale_salesman (S-02).',
-    ('dcasa_socios', 'dcasa.canje', 'action_cancelar'): 'Botón: exige sales_team.group_sale_salesman (S-02).',
+    ('dcasa_socios', 'dcasa.canje', 'action_entregar'):
+        'Botón: exige sales_team.group_sale_salesman (S-02) y solo entrega premios de producto que no son de la tienda '
+        'web (un descuento lo sella la venta que lo cobra).',
+    ('dcasa_socios', 'dcasa.canje', 'action_cancelar'):
+        'Botón: exige Gerencia (sales_team.group_sale_manager) en el servidor (_exigir_gerencia), como lo muestra la '
+        'pantalla.',
     ('dcasa_socios', 'dcasa.compra', 'action_anular'): ACCION_VENTANA + ' El asistente es solo de gerencia.',
     ('dcasa_socios', 'dcasa.movimiento', 'write'): 'Bloquea: el libro de puntos no se edita.',
     ('dcasa_socios', 'dcasa.movimiento', 'unlink'): 'Bloquea: el libro de puntos no se borra.',
@@ -686,14 +690,31 @@ LISTA_BLANCA = {
                    'canjeado; sin sudo().',
     ('dcasa_socios', 'sale.order.line', 'write'):
         OVERRIDE + ' Rechaza (AccessError) que quien no sea Gerencia ni el sistema escriba la marca de premio '
-                   'canjeado; sin sudo().',
+                   'canjeado, y (UserError) que alguien cambie lo que descuenta la línea de un premio (importe, '
+                   'cantidad, descuento, impuesto, producto o canje); sin sudo().',
     ('dcasa_socios', 'sale.order.line', 'unlink'):
         OVERRIDE + ' Al quitar la línea del premio de un carrito web devuelve los puntos (sudo solo sobre el '
                    'canje de esa línea, ya autorizada por el ACL de la línea).',
+    ('dcasa_socios', 'account.move.line', 'write'):
+        OVERRIDE + ' Rechaza (UserError) que alguien cambie lo que descuenta la línea de un premio en la factura '
+                   '(importe, cantidad, descuento, impuesto o producto); las demás líneas pasan; sin sudo().',
     ('dcasa_socios', 'dcasa.ajuste.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',
     ('dcasa_socios', 'dcasa.anular.compra.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',
     ('dcasa_socios', 'dcasa.compra.manual.wizard', 'action_confirmar'): ASISTENTE + ' (gerencia)',
     ('dcasa_socios', 'dcasa.cobrar.premio.wizard', 'action_confirmar'): ASISTENTE + ' (vendedora)',
+    # Premios fáciles de poner (2026-12-03): el asistente «Nuevo premio», duplicar y «Ofrecer como premio».
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_elegir_producto'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_elegir_descuento'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_siguiente'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_detalles'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_atras'): ASISTENTE + ' (gerencia)',
+    ('dcasa_socios', 'dcasa.premio.wizard', 'action_crear'):
+        ASISTENTE + ' (gerencia) Crea el premio como el usuario, sin sudo: lo frena el ACL de dcasa.premio.',
+    ('dcasa_socios', 'dcasa.premio', 'action_duplicar'): SIN_SUDO + ' Copia el premio (pausado) con copy().',
+    ('dcasa_socios', 'product.template', 'action_dcasa_ofrecer_como_premio'):
+        ACCION_VENTANA + ' Exige poder crear premios (Gerencia) antes de abrir el asistente.',
+    ('dcasa_socios', 'product.product', 'action_dcasa_ofrecer_como_premio'):
+        ACCION_VENTANA + ' Exige poder crear premios (Gerencia) antes de abrir el asistente.',
     ('dcasa_socios', 'account.move', 'button_draft'):
         OVERRIDE + ' Comprueba check_access("write") antes de anular puntos con sudo.',
     ('dcasa_socios', 'account.move', 'button_cancel'):
@@ -701,6 +722,16 @@ LISTA_BLANCA = {
     ('dcasa_socios', 'account.move', 'unlink'):
         OVERRIDE + ' Comprueba check_access("unlink") antes de anular con sudo los puntos y la comisión de un borrador '
                    'que se borra, y solo después de que Odoo aceptó borrarlo.',
+    # Auditoría de puntos (2026-12-03): la factura que deja de estar pagada devuelve sus puntos.
+    ('dcasa_socios', 'account.partial.reconcile', 'unlink'):
+        OVERRIDE + ' Sin sudo() para quitar la conciliación (lo frenan el ACL y las reglas de Odoo); solo DESPUÉS de '
+                   'que Odoo la quitó anula con asientos contrarios los puntos de la factura que dejó de estar pagada.',
+    ('dcasa_socios', 'account.payment', 'write'):
+        OVERRIDE + ' Sin sudo() para escribir el cobro; solo DESPUÉS de que Odoo aceptó el cambio de estado anula los '
+                   'puntos de la factura que dejó de estar pagada (cobros sin asiento contable).',
+    ('dcasa_socios', 'account.payment', 'unlink'):
+        OVERRIDE + ' Sin sudo() para borrar el cobro; solo DESPUÉS de que Odoo lo borró anula los puntos de la factura '
+                   'que dejó de estar pagada.',
     ('website_dcasa', 'sale.order', 'action_quotation_sent'): OVERRIDE + ' Solo agrega la fecha del apartado.',
     # Carrusel de la portada (models/portada.py): los segundos de cada foto viven en dcasa.portada.ajustes (uno por
     # sitio, ACL de Gerencia y administradores); Gerencia no escribe nada en `website`.
@@ -1005,6 +1036,16 @@ LISTA_BLANCA = {
     ('dcasa_conversaciones', 'dcasa.mensaje', 'marcar_sensible'):
         'Exige sales_team.group_sale_salesman; busca los mensajes SIN sudo, así que solo marca adjuntos de mensajes '
         'que esa persona puede ver; solo escribe la marca de sensible.',
+    # WhatsApp de seguimiento (2026-12-02, docs/SEGUIMIENTO_QR.md).
+    ('dcasa_conversaciones', 'dcasa.primer.contacto', 'write'):
+        'Bloquea: el libro de primeros mensajes (registro de Ley 81) no se edita.',
+    ('dcasa_conversaciones', 'dcasa.primer.contacto', 'unlink'):
+        'Bloquea: el libro de primeros mensajes (registro de Ley 81) no se borra.',
+    ('dcasa_conversaciones', 'dcasa.whatsapp.envio', 'default_get'):
+        OVERRIDE + ' Exige vendedora (_exigir_vendedora) y solo calcula por dónde puede salir; no escribe nada.',
+    ('dcasa_conversaciones', 'dcasa.whatsapp.envio', 'action_enviar'):
+        'Botón «Enviar»: exige vendedora, vuelve a revisar las rutas y los frenos en el servidor y lee la factura '
+        'con los permisos de quien envía (check_access); el envío pasa por enviar_respuesta.',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'create'): 'Bloquea: los ajustes son un solo registro; sin sudo.',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'unlink'): 'Bloquea: los ajustes no se borran.',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'write'):

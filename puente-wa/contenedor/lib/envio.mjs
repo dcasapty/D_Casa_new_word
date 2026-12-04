@@ -24,15 +24,43 @@ import { esperaEntreBurbujas, pausaMedio, pausaPensar, tiempoEscribiendo } from 
  *   azar: () => number,
  *   ultimoEntrante?: { key: any } | null,
  *   alEnviar?: (id: string, contenido: any) => void,
+ *   plazos?: { textoMs: number, medioMs: number },
  * }} Peticion
  */
+
+/** Un envío que no terminó dentro de su plazo. */
+class EnvioColgado extends Error {
+  /** @param {number} ms */
+  constructor(ms) {
+    super(`el mensaje no salió en ${Math.round(ms / 1000)} s (la conexión con WhatsApp no responde)`);
+    this.name = "EnvioColgado";
+  }
+}
+
+/**
+ * `sendMessage` con tope. Baileys puede quedarse esperando sin fin (una consulta de dispositivos, la subida
+ * de un archivo) cuando el socket está enfermo; sin tope, esa petición colgaba la fila entera de envíos y a
+ * quien la esperaba (Juan y, detrás, Odoo).
+ * @template T
+ * @param {Promise<T>} promesa @param {number | undefined} ms
+ * @returns {Promise<T>}
+ */
+function conTope(promesa, ms) {
+  if (!ms || ms <= 0) return promesa;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let reloj;
+  const tope = new Promise((_, rechazar) => {
+    reloj = setTimeout(() => rechazar(new EnvioColgado(ms)), ms);
+  });
+  return /** @type {Promise<T>} */ (Promise.race([promesa, tope]).finally(() => clearTimeout(reloj)));
+}
 
 /**
  * Manda todo, en orden. Si algo falla a mitad, devuelve lo que SÍ salió (ids)
  * para que quien llama no repita lo ya enviado.
  *
  * @param {Peticion} p
- * @returns {Promise<{ ok: boolean, ids: string[], enviados: { chunks: number, medios: number }, error?: string }>}
+ * @returns {Promise<{ ok: boolean, ids: string[], enviados: { chunks: number, medios: number }, error?: string, colgado?: boolean }>}
  */
 export async function enviarSecuencia(p) {
   const { sock, jid, ritmo, dormir, azar } = p;
@@ -92,7 +120,7 @@ export async function enviarSecuencia(p) {
       // este mensaje de una respuesta escrita por una persona desde el teléfono.
       const messageId = p.generarId(sock.user?.id);
       p.registro.anotar(messageId);
-      await sock.sendMessage(jid, contenido, { messageId });
+      await conTope(sock.sendMessage(jid, contenido, { messageId }), item.clase === "texto" ? p.plazos?.textoMs : p.plazos?.medioMs);
       ids.push(messageId);
       if (item.clase === "texto") enviados.chunks += 1;
       else enviados.medios += 1;
@@ -100,6 +128,6 @@ export async function enviarSecuencia(p) {
     }
     return { ok: true, ids, enviados };
   } catch (e) {
-    return { ok: false, ids, enviados, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, ids, enviados, error: e instanceof Error ? e.message : String(e), ...(e instanceof EnvioColgado ? { colgado: true } : {}) };
   }
 }

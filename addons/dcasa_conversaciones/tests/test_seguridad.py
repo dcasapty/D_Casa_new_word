@@ -139,3 +139,15 @@ class TestSecretos(JuanCase):
         self.assertFalse(resultado['ok'])
         self.assertNotIn(token, '\n'.join(registros.output))
         self.assertNotIn(token, str(resultado))
+
+    def test_la_salud_no_deja_a_nadie_esperando_25_segundos(self):
+        """La salud se pregunta al abrir una pantalla o aprobar un mensaje: espera menos que un envío, pero no menos de
+        lo que el Worker tarda con un canal colgado (4 s + 3 s, juan/src/salud.ts)."""
+        cliente = self.env['dcasa.juan.cliente']
+        with patch.dict(os.environ, {'JUAN_WORKER_TOKEN': 'T' * 40, 'JUAN_URL': 'https://juan.prueba.example.com'}), \
+                patch('requests.request', side_effect=requests.ReadTimeout('tardó')) as worker:
+            self.assertFalse(cliente.salud()['ok'])
+            _conectar, leer = worker.call_args.kwargs['timeout']
+            self.assertTrue(10 <= leer < 25, leer)
+            cliente.enviar('whatsapp_qr', '50760000000', texto='Hola')
+            self.assertGreaterEqual(worker.call_args.kwargs['timeout'][1], 25)

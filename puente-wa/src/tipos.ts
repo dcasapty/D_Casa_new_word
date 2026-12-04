@@ -32,6 +32,11 @@ export interface Env {
   LIMITE_POR_DESTINATARIO_HORA?: string;
   LIMITE_FRIOS_DIA?: string;
   ENTRE_BURBUJAS_MS?: string;
+  /**
+   * Antes de escribirle PRIMERO a alguien, comprobar que su número tenga WhatsApp. Encendido salvo que valga
+   * «off» (la salida de emergencia si WhatsApp cambia esa consulta y empieza a dar falsos «no tiene»).
+   */
+  VERIFICAR_NUMERO_FRIO?: string;
   /** Chat de Telegram de la dueña para los avisos de caída. */
   ALERTA_TELEGRAM_CHAT?: string;
   ALERTA_MINUTOS?: string;
@@ -55,6 +60,8 @@ export interface PuenteStub {
     | { ok: true; leidas: number; escritas: number; borradas: number; valores: Record<string, string | null> }
     | Fallo
   >;
+  /** Borra la sesión entera, guardando antes una copia restaurable. */
+  borrarSesion(epoca: string | null): Promise<{ ok: true; borradas: number; copia: string | null } | Fallo>;
   enviadosRecientes(): Promise<{ id: string; ts: number }[]>;
   marcarEntrante(celular: string): Promise<void>;
   encolarPendiente(cuerpo: string): Promise<number>;
@@ -67,6 +74,7 @@ export interface PuenteStub {
   qr(): Promise<{ status: number; cuerpo: unknown }>;
   enviar(cuerpoTexto: string): Promise<{ status: number; cuerpo: unknown }>;
   fotoPerfil(cuerpoTexto: string): Promise<{ status: number; cuerpo: unknown }>;
+  presencia(cuerpoTexto: string): Promise<{ status: number; cuerpo: unknown }>;
   desvincular(): Promise<{ status: number; cuerpo: unknown }>;
   matar(): Promise<Diario>;
   copiarAhora(): Promise<{ copia: string; filas: number; r2: { subida: boolean; motivo: string } }>;

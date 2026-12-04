@@ -12,8 +12,12 @@ Un solo lugar para el cliente, sencillo y pensado para el celular (se usa de pie
   lista; o los premios por recoger), la última compra con su línea de tiempo, los puntos y WhatsApp.
 * **Compras**: pedidos, cotizaciones, apartados y facturas sueltas en grupos («Por pagar», «Por entregar o
   retirar», «Ya las tienes», «Canceladas»), con foto del mueble y el detalle de cada abono.
-* **Puntos**: lo que antes era /socios/cuenta, ordenado para el mostrador.
-* **Mis datos**: solo lectura, cambiar el PIN o la contraseña y salir.
+* **Puntos**: lo que antes era /socios/cuenta, ordenado para el mostrador, con el bloque «Misiones» (puntos.json,
+  sección «misiones»: registrarse, completar los datos y dejar una reseña) y «Puntos que puedes usar ahora» mientras los
+  de misiones esperan a la primera compra con puntos.
+* **Mis datos**: lo que tenemos; «Completa tus datos» llena SOLO lo vacío (correo y cumpleaños) y manda el enlace para
+  verificar el correo (/mi-cuenta/correo/<enlace>, de un solo uso y con vencimiento); cambiar el PIN o la contraseña y
+  salir.
 * **Tus opiniones** (/mi-cuenta/opiniones): opinar de lo que compró y pagó por completo, una vez por producto, y
   ver en qué quedó (Gerencia la lee antes de publicarla; website_dcasa/models/resena.py).
 
