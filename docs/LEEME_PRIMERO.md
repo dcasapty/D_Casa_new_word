@@ -110,6 +110,27 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (rama, SIN desplegar)
+- **Pedido de la dueña:** correos con la marca «de forma súper libre» (una imagen y texto, recordar los puntos, ofertas); auditar a
+  Sofía, el WhatsApp del QR («que no se muera») y el sistema de puntos; que al equipo le sea fácil dar acceso, editar puntos e inscribir
+  socios, recuperar el PIN (con Resend); que poner premios y descuentos canjeables sea fácil; «trabaja con multi agentes todos en paralelo».
+- **Staging tiene lo aprobado el 2026-12-02** (`a696a93`, Odoo + Juan; corrida 47091425203, repetida por una prueba de Camila que
+  dependía del segundo exacto, arreglada en `35cd114`). Todo lo de esta entrada está en la rama y **no** en staging.
+- **Camila (`d481df3`):** «Correo libre» (una imagen y tu texto, con la marca) y «Tus puntos»; Brian los prepara con
+  `preparar_correo_libre`. 278 pruebas. Sin probar contra Resend real.
+- **Puente QR (`582aac5`):** 20 arreglos de la auditoría hechos desde el documento (no hubo permiso al repo de Baby Caleb): cola que no
+  pierde mensajes, apagado ordenado, reintentos con espera y azar, estado «bloqueado», QR a pedido, comprobar que el número tiene
+  WhatsApp (422 `sin_whatsapp`), carrera del 515. 763 pruebas. **Nunca probado contra WhatsApp real.** Faltan: cuenta regresiva del QR
+  en Conexiones, llave de idempotencia Juan↔puente.
+- **Sofía (`8b59341`):** 10 hallazgos arreglados: lo programado vuelve a pasar los frenos a su hora; «No contactar» cancela lo
+  programado; BAJA con cortesías; el libro solo cuenta lo que salió; un primer mensaje a la vez; aviso a Gerencia si Sofía no revisó
+  (`ir_cron_sofia_latido`, ajuste en minutos). Conversaciones+Sofía 1,819 pruebas y Juan 2,116, en verde.
+- **Puntos (auditoría):** fallas graves que ya existían (tomar la cuenta de un vendedor solo con el celular; cancelar un pedido pagado
+  devolvía puntos canjeados; quitar un pago dejaba los puntos; clientes viejos con teléfono no podían registrarse solos). Arreglos,
+  «Atender a un socio», «Olvidé mi PIN» y premios fáciles: ver la entrada siguiente cuando cierren (agentes en curso al escribir esto).
+- **Trampa de la sesión:** el límite de uso de 5 horas corta a los agentes a medias. Se retoman con `SendMessage` al mismo id, se
+  guarda el avance con commits «En curso … [skip ci]» y se deja un disparador (`send_later`) para después de la renovación.
+
 ### 2026-12-02: WhatsApp de seguimiento (QR), factura por WhatsApp, Sofía y «Socios por puntos» (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
 - **Pedido de la dueña:** pasadas las 24 horas del WhatsApp oficial, seguir a los clientes calientes por el **número del QR** aunque nunca
   le hayan escrito ahí («solo el número QR»); ahí contestan Juan y las vendedoras («pueden ambos»); botón fácil para mandar la **factura por
