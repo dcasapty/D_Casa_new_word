@@ -2186,3 +2186,21 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   (`/actions/secrets`, `/environments` → 403), pero SÍ deja lanzar y seguir corridas:
   `gh api -X POST repos/dcasapty/D_Casa_new_word/actions/workflows/ci.yml/dispatches -f ref=<rama> -f 'inputs[desplegar_en]=staging'`
   y `gh api repos/.../actions/runs/<id>` / `.../jobs`. No le pidas a la dueña que lo lance si lo puedes lanzar tú.
+- **Varios agentes a la vez (2026-12-03/04):** el límite de uso de 5 horas los corta a medias y no avisan. Se retoman
+  con `SendMessage` al mismo id (conservan su contexto); el avance se guarda con commits «En curso … [skip ci]» y se deja
+  un `send_later` para después de la renovación. Dos agentes en el mismo árbol chocan si tocan el mismo módulo: el que
+  cambia pantallas grandes va en un worktree (`isolation: worktree`) y se une al final con `git merge` (los choques
+  fueron los de siempre: `__manifest__.py`, `tests/__init__.py`, el controlador y el `.md` del módulo). Solo quien
+  coordina toca `guia.json`, la bitácora y este archivo.
+- **Trampas que encontraron los agentes:** (a) una plantilla OWL no puede llamar `Boolean(...)`: usar `!!(...)`; una
+  prueba de Python no lo ve, solo una en el navegador; (b) con Playwright el panel de Odoo nunca llega a `networkidle`:
+  usar `load` + `waitForSelector`; (c) `--test-tags /dcasa_base:TestSuperficieRpc` corre 0 pruebas si `dcasa_base` no
+  está en `-i`/`-u` de esa corrida (y nadie se entera); (d) un `HttpCase` de socios necesita `DCASA_PIN_PEPPER` puesto en
+  `setUp`; (e) `cr.savepoint()` hace `flush()` y se come lo que estaba en `cr.precommit` (una misión pagada dentro de un
+  savepoint dejó sin renovar las fichas del sitio).
+- **La salud del Worker de Juan** (`GET /odoo/salud`) pregunta a cada canal uno tras otro (4 s + 3 s cada uno). Odoo la
+  espera 12 s (`TIMEOUT_SALUD`), no menos: con 6 s un canal lento hacía decir «el QR no está conectado» un minuto entero
+  (la respuesta se guarda 60 s).
+- **Campos del programa de Socios protegidos (2026-12-04):** código, PIN, candado, términos y verificación del correo
+  solo los escribe el sistema; estado, celular y cumpleaños puesto, solo Gerencia (`dcasa_socios/models/res_partner.py`).
+  Código de otro módulo que los escriba sin `sudo()` ahora recibe `AccessError`.
