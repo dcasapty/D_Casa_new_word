@@ -125,9 +125,31 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Sofía (`8b59341`):** 10 hallazgos arreglados: lo programado vuelve a pasar los frenos a su hora; «No contactar» cancela lo
   programado; BAJA con cortesías; el libro solo cuenta lo que salió; un primer mensaje a la vez; aviso a Gerencia si Sofía no revisó
   (`ir_cron_sofia_latido`, ajuste en minutos). Conversaciones+Sofía 1,819 pruebas y Juan 2,116, en verde.
-- **Puntos (auditoría):** fallas graves que ya existían (tomar la cuenta de un vendedor solo con el celular; cancelar un pedido pagado
-  devolvía puntos canjeados; quitar un pago dejaba los puntos; clientes viejos con teléfono no podían registrarse solos). Arreglos,
-  «Atender a un socio», «Olvidé mi PIN» y premios fáciles: ver la entrada siguiente cuando cierren (agentes en curso al escribir esto).
+- **Puntos, arreglos de dinero (`7f984ff`):** cancelar un pedido ya no devuelve el premio si su factura sigue publicada (vuelve con
+  la nota de crédito total); la línea del premio no se cambia (ni Gerencia) y vaciarle el canje ya no deja el código reutilizable;
+  quitar, cancelar o borrar un pago anula la compra y el referido, y volver a pagar acredita una sola vez; las notas de crédito se
+  suman y cancelan los premios pendientes que ya no alcanzan; quien queda debiendo puntos se ve («Deben puntos») y no pide
+  premios; sin la cifra de horas, el canje de vendedores queda apagado; el PIN suelto que un cliente le escribe a Juan se tapa
+  (Worker) y se retira del historial (Odoo). Juan, Brian, la cotización, la factura y la ficha del chat dicen «puede usar N»
+  cuando no es el saldo. 42 pruebas nuevas + 6 de vitest. **Sin hacer:** espera en días para los puntos de misiones
+  (`misiones.candado.diasDeEsperaTrasLaPrimeraCompra: null`, decisión de la dueña) y un cobro sin asiento contable que deja
+  la factura «pagada» sin puntos (visto en una prueba suelta; revisar los métodos de pago de producción).
+- **«Atender a un socio» y PIN (`7f984ff`):** pantalla de mostrador (primera del menú Socios): por celular se ve la ficha y se
+  afilia, se da acceso, se desbloquea y se reenvía la verificación; nadie del equipo ve ni elige un PIN (enlace de 30 min por
+  WhatsApp del celular de la ficha o al correo verificado; código para dictar, solo Gerencia). «¿Olvidaste tu PIN?» del
+  cliente, solo con correo verificado. Correos con la marca (clase `acceso` en `dcasa_correo`). Cerrados: tomar una cuenta
+  sin PIN solo con el celular (si tiene historial pide el código de su factura), campos del programa escribibles por
+  vendedoras, respuestas que delataban si un número existe, el candado que nunca descansaba, y el callejón del cliente
+  viejo que no podía registrarse. 73 pruebas. **Sin hacer:** pasar puntos entre dos fichas con código con un botón; límite
+  por IP en `/mi-cuenta/datos/completar` (va en `edge/`); Turnstile sigue apagado.
+- **Premios fáciles (`3594593`, unido desde el worktree):** tablero con foto, Pausar, Duplicar y arrastrar; asistente «Nuevo
+  premio» en 3 pasos con puntos sugeridos (valor × `canje.puntosPorDolar`) y aviso si cuesta más de lo que valen los puntos;
+  «Ofrecer como premio» en el producto; catálogo del cliente por niveles con candado; ticket con el código
+  (`/socios/canjes/<código>`, solo su dueño); «Cobrar premio» lista los descuentos pendientes del cliente; movimientos por
+  mes en Mi cuenta. Crear, pausar y duplicar comprobados en navegador. 585 pruebas en verde antes de unir; unido, 1,160
+  (base + socios + mi cuenta + correo), 0 fallas.
+- **Capturas mandadas a la dueña el 2026-12-04** (antes/después de «Atender a un socio», «¿Olvidaste tu PIN?», tablero y
+  asistente de premios, catálogo y ticket): **esperan su «sí»**. CI/CD a staging lanzado (corrida 47285287826, `3d235d7`).
 - **Trampa de la sesión:** el límite de uso de 5 horas corta a los agentes a medias. Se retoman con `SendMessage` al mismo id, se
   guarda el avance con commits «En curso … [skip ci]» y se deja un disparador (`send_later`) para después de la renovación.
 
