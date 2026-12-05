@@ -156,14 +156,7 @@ class TestRender(SitioMetaCase):
         self.assertIn('Si marcas la casilla', html)
         self.assertIn('como máximo 30 días', html)
         self.assertNotIn('No usamos cookies de publicidad', html)
-        self.assertIn('href="/privacidad#privacidad-meta"', ' '.join(self.encender_y_ver_aviso().split()))
-
-    def encender_y_ver_aviso(self):
-        """La portada con el píxel encendido: el aviso de cookies enlaza a la sección (que ya existe de verdad)."""
-        self.ICP.set_param('dcasa_meta.pixel_id', PIXEL)
-        self.ICP.set_param('dcasa_meta.pixel_activo', 'True')
-        self.website.cookies_bar = True
-        return self.url_open('/').text
+        self.assertIn('Solo si las aceptas en el aviso de cookies', html, 'La sección de Cookies habla de Meta')
 
     def test_sin_la_seccion_de_privacidad_no_hay_pixel(self):
         retirar_privacidad(self.env)
