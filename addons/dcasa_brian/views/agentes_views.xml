@@ -35,7 +35,7 @@
                                 </span>
                                 <span t-else="" class="badge text-bg-secondary">Sin llave</span>
                                 <span t-if="record.user_activo.raw_value and record.llave_vence_dia.raw_value"
-                                      class="small text-muted">vence <field name="llave_vence_dia" widget="date"/></span>
+                                      class="small text-muted">vence <field name="llave_vence_dia"/></span>
                             </div>
                             <div class="o_dcasa_agente_cifras mt-3">
                                 <div>
@@ -48,7 +48,7 @@
                                 </div>
                             </div>
                             <div class="small text-muted mt-2">
-                                <span t-if="record.ultima_accion.raw_value">Última acción: <field name="ultima_accion" widget="datetime"/></span>
+                                <span t-if="record.ultima_accion.raw_value">Última acción: <field name="ultima_accion"/></span>
                                 <span t-else="">Todavía no ha hecho nada.</span>
                             </div>
                             <footer t-if="record.user_activo.raw_value" class="o_dcasa_agente_botones">

@@ -53,6 +53,7 @@ EVENTOS = [
     ('pausa', 'Se pausó la Zona'), ('reanuda', 'Se reanudó la Zona'), ('bloqueo', 'Un freno no dejó enviar'),
     ('venta', 'Venta'), ('resultado', 'Resultado'), ('asignacion', 'Se asignó a una persona'),
     ('cierre', 'Se cerró el caso'), ('nota', 'Nota'),
+    ('rafaga', 'Mensaje de la ráfaga'), ('masivo', 'Envío masivo'),
 ]
 CANALES_DE_EVENTO = [('mcp', 'MCP (agente)'), ('pantalla', 'Pantalla'), ('sofia', 'Sofía'), ('sistema', 'Sistema'),
                      ('juan', 'Juan')]
@@ -60,6 +61,7 @@ HITOS = [
     ('llego_juan', 'Llegó por Juan'), ('paso_vendedora', 'Pasó a una vendedora'),
     ('vencio_ventana', 'Venció la ventana de 24 horas'), ('entro_zona', 'Entró a la Zona'),
     ('zona_escribio', 'La Zona le escribió'), ('compro', 'Compró'),
+    ('consiguio_propio', 'La Zona lo consiguió por su cuenta'),
 ]
 
 # Constantes del ALGORITMO (no son cifras de negocio).

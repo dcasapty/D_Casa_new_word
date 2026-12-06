@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Zona de Ataque»: la pantalla de trabajo (docs/ZONA_DE_ATAQUE.md, «La pantalla»). Arriba la marca, las cifras de
+         hoy y el botón rojo; debajo la barra de funciones (solo las que el servidor ya tiene) y el cuerpo: la cola a la
+         izquierda y el cliente abierto a la derecha (en el celular, una cosa a la vez). -->
+    <t t-name="dcasa_zona_ataque.Pantalla">
+        <div class="o_action o_za" t-attf-class="{{ clases }}">
+            <ZaEncabezado/>
+            <ZaAvisoDePausa t-if="za.pausada"/>
+            <ZaBarra/>
+
+            <!-- Sin permiso o sin poder abrir: se dice claro y se ofrece reintentar. -->
+            <div t-if="za.error and !za.casos.length" class="o_za_cuerpo o_za_falla" role="alert">
+                <div class="o_za_vacio">
+                    <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-lock"/></span>
+                    <h2 t-if="za.sinPermiso">Esta pantalla no es para ti</h2>
+                    <h2 t-else="">No se pudo abrir la Zona</h2>
+                    <p t-esc="za.error"/>
+                    <button t-if="!za.sinPermiso" type="button" class="btn btn-primary o_za_reintentar" t-on-click="() => this.za.iniciar()">
+                        Intentar otra vez
+                    </button>
+                </div>
+            </div>
+
+            <div t-else="" class="o_za_cuerpo">
+                <t t-if="za.pestana !== 'clientes' and za.funcionesEn('pestana').length">
+                    <ZaPestana/>
+                </t>
+                <t t-else="">
+                    <section class="o_za_col_cola" aria-label="Clientes por seguir">
+                        <ZaCola alAbrir.bind="abrirCaso"/>
+                    </section>
+                    <section class="o_za_col_detalle" aria-label="El cliente">
+                        <ZaDetalle t-if="hayDetalle" t-key="za.seleccionadoId" casoId="za.seleccionadoId"
+                                   estrecha="estado.estrecha" alCerrar.bind="cerrarDetalle"/>
+                        <div t-else="" class="o_za_sin_seleccion">
+                            <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-whatsapp"/></span>
+                            <h2>Elige un cliente</h2>
+                            <p>Toca uno de la lista para ver su ficha, su chat y escribirle. Los que acaban de contestar van arriba.</p>
+                        </div>
+                    </section>
+                </t>
+            </div>
+
+            <ZaPanelDeFuncion t-if="za.panel"/>
+        </div>
+    </t>
+
+    <!-- Arriba: la marca, las cifras de hoy, el sonido y el botón rojo. -->
+    <t t-name="dcasa_zona_ataque.Encabezado">
+        <header class="o_za_encabezado">
+            <div class="o_za_titulo">
+                <span class="o_za_avatar" aria-hidden="true">Z</span>
+                <div class="o_za_titulo_texto">
+                    <h1>Zona de Ataque</h1>
+                    <p class="o_za_lema">Tú cierras. Aquí está lo que más urge.</p>
+                </div>
+            </div>
+            <ul class="o_za_cifras" aria-label="Tu día de hoy">
+                <li class="o_za_cifra o_za_cifra_mensajes">
+                    <strong t-esc="za.esfuerzo.mensajes"/> <span>mensajes de hoy</span>
+                </li>
+                <li class="o_za_cifra o_za_cifra_horas">
+                    <strong t-esc="horas"/> <span>horas conectada</span>
+                </li>
+            </ul>
+            <div class="o_za_acciones">
+                <button t-if="haySonido" type="button" class="o_za_sonido" t-on-click="() => this.za.alternarSonido()"
+                        t-att-aria-pressed="za.sonido ? 'true' : 'false'"
+                        t-att-aria-label="za.sonido ? 'Sonido de aviso encendido. Toca para apagarlo' : 'Sonido de aviso apagado. Toca para encenderlo'"
+                        t-att-title="za.sonido ? 'Suena un aviso cuando alguien contesta (toca para apagarlo)' : 'Sin sonido (toca para encenderlo)'">
+                    <i t-attf-class="fa {{ za.sonido ? 'fa-bell' : 'fa-bell-slash-o' }}" aria-hidden="true"/>
+                </button>
+                <ZaBotonRojo/>
+            </div>
+        </header>
+    </t>
+
+    <!-- El botón rojo: se ve siempre. Pausan Gerencia y la persona; solo Gerencia reanuda. -->
+    <t t-name="dcasa_zona_ataque.BotonRojo">
+        <button t-if="!za.pausada and puedePausar" type="button" class="o_za_boton_rojo" t-on-click="() => this.za.pausar()"
+                t-att-disabled="za.pausando" aria-label="Pausar la Zona: detiene todos los envíos">
+            <i class="fa fa-pause-circle" aria-hidden="true"/>
+            <span>Pausar la Zona</span>
+        </button>
+        <t t-elif="za.pausada">
+            <button t-if="puedeReanudar" type="button" class="o_za_boton_reanudar" t-on-click="() => this.za.reanudar()"
+                    t-att-disabled="za.pausando">
+                <i class="fa fa-play-circle" aria-hidden="true"/>
+                <span>Reanudar la Zona</span>
+            </button>
+            <span t-else="" class="o_za_en_pausa"><i class="fa fa-pause-circle" aria-hidden="true"/> En pausa</span>
+        </t>
+    </t>
+
+    <t t-name="dcasa_zona_ataque.AvisoDePausa">
+        <div class="o_za_pausa" role="alert">
+            <i class="fa fa-pause-circle o_za_pausa_icono" aria-hidden="true"/>
+            <p class="o_za_pausa_texto">
+                <strong>La Zona está en pausa.</strong>
+                <t t-if="za.estado.pausada_por"> La pausó <t t-esc="za.estado.pausada_por"/><t t-if="desde"> (<t t-esc="desde"/>)</t>.</t>
+                Nada se envía ni se programa hasta que se reanude.
+                <t t-if="!za.estado.puede_reanudar"> La reanuda Gerencia.</t>
+            </p>
+            <button t-if="za.estado.puede_reanudar" type="button" class="o_za_boton_reanudar" t-on-click="() => this.za.reanudar()"
+                    t-att-disabled="za.pausando">
+                <i class="fa fa-play-circle" aria-hidden="true"/>
+                <span>Reanudar la Zona</span>
+            </button>
+        </div>
+    </t>
+
+    <!-- La barra de funciones: pestañas y botones de lo que ya existe en el servidor. Sin ninguna, no se dibuja. -->
+    <t t-name="dcasa_zona_ataque.Barra">
+        <nav t-if="hay" class="o_za_barra" aria-label="Funciones de la Zona">
+            <div class="o_za_pestanas" role="tablist">
+                <button type="button" role="tab" class="o_za_pestana" t-att-class="{ o_activa: za.pestana === 'clientes' }"
+                        t-att-aria-selected="za.pestana === 'clientes' ? 'true' : 'false'" t-on-click="() => this.za.irA('clientes')">
+                    <i class="fa fa-users" aria-hidden="true"/> Clientes
+                </button>
+                <button t-foreach="pestanas" t-as="f" t-key="f.id" type="button" role="tab" class="o_za_pestana"
+                        t-att-class="{ o_activa: za.pestana === f.id }" t-att-data-funcion="f.id"
+                        t-att-aria-selected="za.pestana === f.id ? 'true' : 'false'" t-on-click="() => this.za.irA(f.id)">
+                    <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
+                </button>
+            </div>
+            <div class="o_za_atajos">
+                <button t-foreach="botones" t-as="f" t-key="f.id" type="button" class="o_za_atajo"
+                        t-att-class="{ o_activa: za.panel === f.id }" t-att-data-funcion="f.id"
+                        t-att-aria-expanded="za.panel === f.id ? 'true' : 'false'" t-on-click="() => this.abrirBoton(f)">
+                    <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <span t-esc="f.etiqueta"/>
+                </button>
+            </div>
+        </nav>
+    </t>
+
+    <!-- Una función de la barra, abierta en un panel (en el celular, a pantalla completa). -->
+    <t t-name="dcasa_zona_ataque.PanelDeFuncion">
+        <div t-if="funcion" class="o_za_panel_funcion" role="dialog" aria-modal="true" t-att-aria-label="funcion.etiqueta">
+            <header class="o_za_panel_cabeza">
+                <h2><i t-att-class="'fa ' + funcion.icono" aria-hidden="true"/> <t t-esc="funcion.etiqueta"/></h2>
+                <button type="button" class="o_za_icono_boton" aria-label="Cerrar" t-on-click="cerrar">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </header>
+            <div class="o_za_panel_cuerpo">
+                <t t-component="funcion.Componente" cerrar.bind="cerrar" alCambiarLaCola.bind="alCambiarLaCola"/>
+            </div>
+        </div>
+    </t>
+
+    <!-- Una pestaña (p. ej. «Resultados»): su componente ocupa el cuerpo. -->
+    <t t-name="dcasa_zona_ataque.Pestana">
+        <section t-if="funcion" class="o_za_pestana_cuerpo" t-att-aria-label="funcion.etiqueta">
+            <t t-component="funcion.Componente" volver.bind="volver"/>
+        </section>
+    </t>
+
+</templates>

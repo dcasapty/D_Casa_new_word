@@ -1,0 +1,192 @@
+/**
+ * «Zona de Ataque» (CRM › Zona de Ataque): la pantalla de trabajo de quien sigue a los clientes y cierra ventas, en la
+ * computadora y en el celular. Acción de cliente OWL (ver ``static/src/README_pantalla.md`` para la arquitectura y para
+ * enchufar funciones nuevas).
+ *
+ *  - Arriba: la marca, las cifras de hoy y el botón rojo. Debajo, la barra de funciones (solo las que el servidor ya
+ *    tiene) y el cuerpo: la cola a la izquierda y el cliente abierto a la derecha (en el celular, una cosa a la vez).
+ *  - Se mantiene al día sola (cola cada 20 s con la pestaña a la vista) y avisa cuando un cliente contesta: sube al tope,
+ *    suena (si la persona lo dejó encendido y ya tocó la pantalla) y el número queda en el título de la pestaña.
+ */
+import { Component, onMounted, onWillUnmount, useEffect, useState, useSubEnv } from "@odoo/owl";
+import { registry } from "@web/core/registry";
+import { useService } from "@web/core/utils/hooks";
+import { usarAtrasDelTelefono } from "@dcasa_conversaciones/js/atras";
+import { ZaCola } from "./cola";
+import { ZaDetalle } from "./detalle";
+import { ZaAvisoDePausa, ZaEncabezado } from "./encabezado";
+import { ZaStore } from "./store";
+
+/** El ancho (en px de la ventana) desde el cual la cola y el cliente abierto caben lado a lado. */
+export const ANCHO_DE_DOS_COLUMNAS = 1100;
+const CONSULTA_ESTRECHA = "(max-width: " + (ANCHO_DE_DOS_COLUMNAS - 0.02) + "px)";
+
+function esEstrecha() {
+    try {
+        return !!window.matchMedia?.(CONSULTA_ESTRECHA)?.matches;
+    } catch {
+        return false;
+    }
+}
+
+/** La barra de funciones: pestañas y botones de lo que ya existe en el servidor. Sin ninguna, no se ve. */
+export class ZaBarra extends Component {
+    static template = "dcasa_zona_ataque.Barra";
+    static props = ["*"];
+
+    setup() {
+        this.za = useState(this.env.za);
+    }
+
+    get pestanas() {
+        return this.za.funcionesEn("pestana");
+    }
+
+    get botones() {
+        return this.za.funcionesEn("barra");
+    }
+
+    get hay() {
+        return this.pestanas.length + this.botones.length > 0;
+    }
+
+    abrirBoton(funcion) {
+        this.za.abrirPanel(this.za.panel === funcion.id ? null : funcion.id);
+    }
+}
+
+/** Donde se dibuja la función de la barra que está abierta (un panel; en el celular, a pantalla completa). */
+export class ZaPanelDeFuncion extends Component {
+    static template = "dcasa_zona_ataque.PanelDeFuncion";
+    static props = ["*"];
+
+    setup() {
+        this.za = useState(this.env.za);
+    }
+
+    get funcion() {
+        return this.za.funciones.find((f) => f.id === this.za.panel) || null;
+    }
+
+    cerrar() {
+        this.za.cerrarPanel();
+    }
+
+    alCambiarLaCola() {
+        return this.za.cargarCola();
+    }
+}
+
+/** La pestaña elegida (p. ej. «Resultados»): su componente ocupa el cuerpo. */
+export class ZaPestana extends Component {
+    static template = "dcasa_zona_ataque.Pestana";
+    static props = ["*"];
+
+    setup() {
+        this.za = useState(this.env.za);
+    }
+
+    get funcion() {
+        return this.za.funciones.find((f) => f.id === this.za.pestana && f.lugar === "pestana") || null;
+    }
+
+    volver() {
+        this.za.irA("clientes");
+    }
+}
+
+export class ZaPantalla extends Component {
+    static template = "dcasa_zona_ataque.Pantalla";
+    static components = { ZaEncabezado, ZaAvisoDePausa, ZaBarra, ZaCola, ZaDetalle, ZaPanelDeFuncion, ZaPestana };
+    static props = ["*"];
+
+    setup() {
+        const almacen = new ZaStore({ orm: useService("orm"), notification: useService("notification") });
+        useSubEnv({ za: almacen });
+        this.za = useState(almacen);
+        this.estado = useState({ estrecha: esEstrecha() });
+        this.alTocar = () => {
+            // El sonido solo se permite después de que la persona tocó la pantalla (los navegadores no dejan sonar antes).
+            this.za.interaccion = true;
+        };
+        this.alCambiarElTamano = () => {
+            this.estado.estrecha = esEstrecha();
+        };
+        this.consulta = null;
+        this.tituloOriginal = null;
+        let alturaDeLaCola = 0;
+        this.guardarAltura = () => {
+            const lista = document.querySelector(".o_za_col_cola");
+            alturaDeLaCola = lista ? lista.scrollTop : 0;
+        };
+        this.restaurarAltura = () => {
+            const lista = document.querySelector(".o_za_col_cola");
+            if (lista) {
+                lista.scrollTop = alturaDeLaCola;
+            }
+        };
+        onMounted(() => {
+            this.za.iniciar();
+            this.za.iniciarReloj();
+            document.addEventListener("pointerdown", this.alTocar, { passive: true });
+            document.addEventListener("keydown", this.alTocar, { passive: true });
+            try {
+                this.consulta = window.matchMedia(CONSULTA_ESTRECHA);
+                this.consulta.addEventListener("change", this.alCambiarElTamano);
+            } catch {
+                /* sin matchMedia la pantalla se acomoda al abrirse */
+            }
+            this.tituloOriginal = document.title.replace(/^\(\d+\)\s*/, "");
+        });
+        onWillUnmount(() => {
+            this.za.detenerReloj();
+            document.removeEventListener("pointerdown", this.alTocar);
+            document.removeEventListener("keydown", this.alTocar);
+            this.consulta?.removeEventListener("change", this.alCambiarElTamano);
+            if (this.tituloOriginal) {
+                document.title = this.tituloOriginal;
+            }
+        });
+        // El número de quien contestó, en el título de la pestaña: «(3) Zona de Ataque».
+        useEffect(
+            (cuantos) => {
+                if (this.tituloOriginal === null) {
+                    return;
+                }
+                document.title = cuantos ? "(" + cuantos + ") " + this.tituloOriginal : this.tituloOriginal;
+            },
+            () => [this.za.respondieron]
+        );
+        // El «atrás» del teléfono cierra el cliente abierto (en vez de sacar a la persona de la pantalla).
+        usarAtrasDelTelefono(
+            () => (this.estado.estrecha && this.za.seleccionadoId ? 1 : 0),
+            () => this.cerrarDetalle()
+        );
+    }
+
+    get hayDetalle() {
+        return !!this.za.seleccionadoId;
+    }
+
+    get clases() {
+        return [
+            this.hayDetalle ? "o_con_detalle" : "",
+            this.estado.estrecha ? "o_estrecha" : "o_ancha",
+            this.za.pausada ? "o_pausada" : "",
+        ].filter(Boolean).join(" ");
+    }
+
+    /** En el celular la lista se esconde mientras se ve un cliente: se guarda dónde iba para volver al mismo lugar. */
+    abrirCaso(id) {
+        this.guardarAltura();
+        this.za.abrir(id);
+    }
+
+    cerrarDetalle() {
+        this.za.cerrarDetalle();
+        // Después de que la lista vuelva a pintarse, al mismo lugar donde iba.
+        requestAnimationFrame(() => requestAnimationFrame(this.restaurarAltura));
+    }
+}
+
+registry.category("actions").add("dcasa_zona_ataque.pantalla", ZaPantalla);

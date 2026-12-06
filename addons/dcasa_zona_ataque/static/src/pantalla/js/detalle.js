@@ -1,0 +1,580 @@
+/**
+ * El detalle de un cliente de la Zona: su ficha completa (``za_tarjeta``), el chat del QR (donde sí se escribe), lo del
+ * WhatsApp oficial SOLO como contexto y en gris (``za_mensajes``), la caja de escribir con «Enviar» y «Programar», y
+ * «Tomar», «Devolver al asistente» y «Descartar». En el celular ocupa toda la pantalla; en la computadora, el panel de
+ * al lado.
+ *
+ * Reglas que esta pantalla cuida (el servidor las vuelve a exigir):
+ *  - Lo que la persona escribió NUNCA se pierde: ante un error se queda en la caja (y se guarda aparte por si se
+ *    recarga); solo se borra cuando el servidor dijo que salió o quedó programado.
+ *  - Los errores del servidor se muestran tal cual, en español.
+ *  - Mientras un envío está en camino los botones quedan apagados. Un envío repetido (doble clic o reintento) no sale
+ *    dos veces: eso ya lo cubre el servidor, aquí no se hace ningún truco.
+ *  - Con la Zona pausada (botón rojo) o el caso cerrado, la caja no deja escribir.
+ */
+import { Component, onMounted, onPatched, onWillUnmount, useEffect, useEnv, useRef, useState } from "@odoo/owl";
+import { useService } from "@web/core/utils/hooks";
+import { fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
+import { MODELO } from "./store";
+import {
+    ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaYHora, filasDeLaCaja,
+    haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar,
+} from "./formato";
+
+const MAX_TEXTO = 4000;
+const CERCA_DEL_FONDO = 120;
+const MS_DEL_AVISO = 6000;
+
+/** Un mensaje del chat. ``contexto``: es del WhatsApp oficial (se ve en gris y no se responde ahí). */
+export class ZaMensaje extends Component {
+    static template = "dcasa_zona_ataque.Mensaje";
+    static props = { m: Object, contexto: { type: Boolean, optional: true }, usuarioId: { type: Number, optional: true }, ahora: { type: Number, optional: true } };
+
+    get m() {
+        return this.props.m;
+    }
+
+    get clase() {
+        const m = this.m;
+        if (m.tipo === "aviso") {
+            return "o_za_aviso_sistema";
+        }
+        if (m.tipo === "nota") {
+            return "o_za_msg_nota";
+        }
+        return m.autor === "cliente" ? "o_za_msg_cliente" : m.autor === "bot" ? "o_za_msg_bot" : "o_za_msg_nuestro";
+    }
+
+    get autor() {
+        const m = this.m;
+        if (m.autor === "cliente") {
+            return "Cliente";
+        }
+        if (m.autor === "bot") {
+            return "Asistente";
+        }
+        if (m.autor === "sistema") {
+            return "Sistema";
+        }
+        if (m.usuario?.id && m.usuario.id === this.props.usuarioId) {
+            return "Tú";
+        }
+        return m.usuario?.nombre || "Equipo";
+    }
+
+    get hora() {
+        return this.m.ts ? hora(this.m.ts) : "";
+    }
+
+    get estadoDeEnvio() {
+        const m = this.m;
+        if (m.estado_envio === "por_enviar") {
+            return { clase: "o_pendiente", texto: "Por enviar: se reintenta solo" };
+        }
+        if (m.estado_envio === "fallido") {
+            return { clase: "o_fallido", texto: "No se pudo enviar" + (m.error ? ": " + m.error : "") };
+        }
+        if (m.estado_envio === "programado") {
+            return { clase: "o_pendiente", texto: "Sale " + fechaYHora(m.programado_para) };
+        }
+        return null;
+    }
+
+    get imagenes() {
+        return (this.m.adjuntos || []).filter((a) => a.tipo === "imagen");
+    }
+
+    get otros() {
+        return (this.m.adjuntos || []).filter((a) => a.tipo !== "imagen");
+    }
+
+    tamano(bytes) {
+        return tamano(bytes);
+    }
+}
+
+export class ZaDetalle extends Component {
+    static template = "dcasa_zona_ataque.Detalle";
+    static components = { ZaMensaje };
+    static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
+
+    setup() {
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.za = useState(useEnv().za);
+        this.cuerpo = useRef("cuerpo");
+        this.caja = useRef("caja");
+        this.motivos = MOTIVOS_DE_DESCARTE;
+        this.maxTexto = MAX_TEXTO;
+        this.relojes = new Set();
+        this.pegarAlFondo = true;
+        this.state = useState({
+            cargando: true,
+            error: null,
+            tarjeta: null,
+            qr: { conversacion_id: null, mensajes: [], hay_mas: false, primer_id: null },
+            oficial: { mensajes: [], hay_mas: false },
+            programados: [],
+            cargandoAntes: false,
+            texto: this.za.leerBorrador(this.props.casoId),
+            enviando: false,
+            errorEnvio: null,
+            avisoEnvio: null,
+            programando: false,
+            cuando: "",
+            accionando: null,
+            errorAccion: null,
+            devolviendo: false,
+            nota: "",
+            descartando: false,
+            funcion: null,
+            ahora: Date.now(),
+        });
+        onMounted(() => this.cargar());
+        onPatched(() => {
+            if (this.pegarAlFondo && this.cuerpo.el) {
+                this.cuerpo.el.scrollTop = this.cuerpo.el.scrollHeight;
+                this.pegarAlFondo = false;
+            }
+        });
+        onWillUnmount(() => {
+            for (const reloj of this.relojes) {
+                clearTimeout(reloj);
+            }
+        });
+        // Cada vez que la cola se refresca, el chat y la ficha también (sin spinner, sin saltos).
+        useEffect(() => {
+            if (this.state.tarjeta) {
+                this.cargar({ silencioso: true });
+            }
+        }, () => [this.za.tick]);
+    }
+
+    // ------------------------------------------------------------------
+    // Lo que se deduce
+    // ------------------------------------------------------------------
+
+    get t() {
+        return this.state.tarjeta;
+    }
+
+    get fila() {
+        return this.t || this.za.casos.find((c) => c.id === this.props.casoId) || null;
+    }
+
+    get nombre() {
+        return this.fila?.cliente?.nombre || "Cliente";
+    }
+
+    get iniciales() {
+        return inicialesDe(this.nombre);
+    }
+
+    get cerrado() {
+        return !!this.t && !ETAPAS_ABIERTAS.includes(this.t.etapa);
+    }
+
+    get pausada() {
+        return this.za.pausada;
+    }
+
+    get puedeEscribir() {
+        return !!this.t && !this.cerrado && !this.pausada;
+    }
+
+    get hayTexto() {
+        return !!this.state.texto.trim();
+    }
+
+    get restantes() {
+        return MAX_TEXTO - this.state.texto.length;
+    }
+
+    get filas() {
+        return filasDeLaCaja(this.state.texto);
+    }
+
+    /** Por qué la caja no deja escribir (o vacío si deja). */
+    get motivoSinCaja() {
+        if (this.cerrado) {
+            return "Este caso ya está cerrado.";
+        }
+        if (this.pausada) {
+            return "La Zona está en pausa (botón rojo): no se puede enviar ni programar hasta que Gerencia la reanude.";
+        }
+        return "";
+    }
+
+    /** De quién es el turno: el candado, en palabras. */
+    get turno() {
+        const t = this.t;
+        if (!t) {
+            return { clase: "", icono: "fa-user-o", texto: "" };
+        }
+        const hasta = t.reclamado_hasta ? " hasta las " + horaDeTurno(t.reclamado_hasta) : "";
+        if (t.reclamado_por_mi) {
+            return { clase: "o_mio", icono: "fa-lock", texto: "Lo tienes tú" + hasta };
+        }
+        if (t.reclamado_por) {
+            return { clase: "o_ajeno", icono: "fa-lock", texto: "Lo atiende " + t.reclamado_por.nombre + hasta };
+        }
+        if (t.espera_persona) {
+            return { clase: "o_espera", icono: "fa-hand-paper-o", texto: "Espera a una persona" + (t.espera_persona_nota ? ": " + t.espera_persona_nota : "") };
+        }
+        const quien = { juan: "Ahora lo atiende el asistente (Juan)", agente: "Ahora lo atiende un agente de IA", persona: "Lo tiene una persona", espera: "Nadie lo ha tomado" };
+        return { clase: "", icono: "fa-unlock", texto: quien[t.atiende] || t.atiende_nombre };
+    }
+
+    get puedeTomar() {
+        const t = this.t;
+        return !!t && !this.cerrado && !t.reclamado_por_mi && !t.reclamado_por;
+    }
+
+    get puedeDevolver() {
+        const t = this.t;
+        return !!t && !this.cerrado && (t.reclamado_por_mi || !t.reclamado_por || this.za.esGerencia);
+    }
+
+    get contacto() {
+        const c = this.t?.contacto;
+        if (!c) {
+            return null;
+        }
+        if (c.se_puede) {
+            return { clase: "o_si", icono: "fa-whatsapp", texto: "Se puede escribir por el QR" };
+        }
+        const cuandoSi = c.cuando_si ? " Podrás " + cuando(c.cuando_si) + "." : "";
+        return { clase: "o_no", icono: "fa-ban", texto: "Ahora no se puede escribir por el QR: " + (c.por_que_no || "no disponible") + "." + cuandoSi };
+    }
+
+    get funcionesDelCaso() {
+        return this.za.funcionesEn("caso");
+    }
+
+    get funcionesDeLaCaja() {
+        return this.za.funcionesEn("caja");
+    }
+
+    get funcionAbierta() {
+        return this.za.funciones.find((f) => f.id === this.state.funcion) || null;
+    }
+
+    get limites() {
+        return limitesParaProgramar();
+    }
+
+    // ------------------------------------------------------------------
+    // Cargar
+    // ------------------------------------------------------------------
+
+    async cargar({ silencioso = false } = {}) {
+        const id = this.props.casoId;
+        const s = this.state;
+        if (!silencioso) {
+            s.cargando = true;
+        }
+        try {
+            const [tarjeta, mensajes] = await Promise.all([
+                this.orm.silent.call(MODELO, "za_tarjeta", [id]),
+                this.orm.silent.call(MODELO, "za_mensajes", [id]),
+            ]);
+            const estabaAbajo = this.estaAbajo();
+            s.tarjeta = tarjeta;
+            this.za.actualizarFila(tarjeta);
+            s.programados = mensajes.programados;
+            s.oficial = mensajes.oficial;
+            const antes = s.qr.mensajes;
+            const hayNuevos = mensajes.qr.mensajes.some((m) => !antes.some((a) => a.id === m.id));
+            // Lo que ya se había cargado hacia atrás se conserva; lo nuevo se junta por id.
+            const juntos = silencioso ? fusionarMensajes(antes, mensajes.qr.mensajes) : mensajes.qr.mensajes;
+            const tenemosMasViejos = silencioso && antes.length && antes[0].id < (mensajes.qr.primer_id ?? Infinity);
+            s.qr = {
+                conversacion_id: mensajes.qr.conversacion_id,
+                mensajes: juntos,
+                hay_mas: tenemosMasViejos ? s.qr.hay_mas : mensajes.qr.hay_mas,
+                primer_id: juntos.length ? juntos[0].id : null,
+            };
+            s.error = null;
+            s.ahora = Date.now();
+            if (!silencioso || (estabaAbajo && hayNuevos)) {
+                this.pegarAlFondo = true;
+            }
+        } catch (error) {
+            if (!silencioso || !s.tarjeta) {
+                s.error = mensajeDeError(error);
+            }
+        } finally {
+            s.cargando = false;
+        }
+    }
+
+    estaAbajo() {
+        const el = this.cuerpo.el;
+        return !el || el.scrollHeight - el.scrollTop - el.clientHeight < CERCA_DEL_FONDO;
+    }
+
+    async verAnteriores() {
+        const s = this.state;
+        if (s.cargandoAntes || !s.qr.hay_mas) {
+            return;
+        }
+        s.cargandoAntes = true;
+        try {
+            const datos = await this.orm.call(MODELO, "za_mensajes", [this.props.casoId], { antes_de_id: s.qr.primer_id });
+            const el = this.cuerpo.el;
+            const alto = el ? el.scrollHeight : 0;
+            s.qr = {
+                ...s.qr,
+                mensajes: fusionarMensajes(s.qr.mensajes, datos.qr.mensajes),
+                hay_mas: datos.qr.hay_mas,
+                primer_id: datos.qr.primer_id,
+            };
+            // Lo viejo se pone arriba sin mover lo que se estaba leyendo.
+            requestAnimationFrame(() => {
+                if (this.cuerpo.el) {
+                    this.cuerpo.el.scrollTop += this.cuerpo.el.scrollHeight - alto;
+                }
+            });
+        } catch (error) {
+            this.state.errorAccion = mensajeDeError(error);
+        } finally {
+            s.cargandoAntes = false;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Escribir
+    // ------------------------------------------------------------------
+
+    alEscribir(ev) {
+        this.state.texto = ev.target.value;
+        this.state.avisoEnvio = null;
+        this.za.guardarBorrador(this.props.casoId, this.state.texto);
+    }
+
+    alTeclear(ev) {
+        // Ctrl o Cmd + Enter envía (en el celular, Enter es salto de línea).
+        if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
+            ev.preventDefault();
+            this.enviar();
+        }
+    }
+
+    /** El texto que otra función (p. ej. «Tres versiones») pone en la caja. */
+    ponerTexto(texto) {
+        this.state.texto = String(texto || "");
+        this.za.guardarBorrador(this.props.casoId, this.state.texto);
+        this.state.funcion = null;
+        if (this.caja.el) {
+            this.caja.el.focus();
+        }
+    }
+
+    avisar(texto) {
+        this.state.avisoEnvio = texto;
+        const reloj = setTimeout(() => {
+            this.relojes.delete(reloj);
+            if (this.state.avisoEnvio === texto) {
+                this.state.avisoEnvio = null;
+            }
+        }, MS_DEL_AVISO);
+        this.relojes.add(reloj);
+    }
+
+    async enviar() {
+        await this.mandar(null);
+    }
+
+    async programar() {
+        const s = this.state;
+        const cuandoSale = deCampoDeFecha(s.cuando);
+        if (!cuandoSale) {
+            s.errorEnvio = "Elige el día y la hora a la que quieres que salga.";
+            return;
+        }
+        await this.mandar(cuandoSale);
+    }
+
+    /** Envía (o programa) lo escrito. Pase lo que pase con el servidor, el texto no se pierde. */
+    async mandar(programarPara) {
+        const s = this.state;
+        const texto = s.texto.trim();
+        if (s.enviando || !this.puedeEscribir || !texto) {
+            return;
+        }
+        s.enviando = true;
+        s.errorEnvio = null;
+        s.avisoEnvio = null;
+        try {
+            const args = [this.props.casoId, texto];
+            const kwargs = programarPara ? { programar_para: programarPara } : {};
+            const r = await this.orm.call(MODELO, "za_enviar", args, kwargs);
+            this.despuesDeEnviar(r);
+        } catch (error) {
+            s.errorEnvio = mensajeDeError(error);
+        } finally {
+            s.enviando = false;
+        }
+    }
+
+    despuesDeEnviar(r) {
+        const s = this.state;
+        s.texto = "";
+        s.programando = false;
+        this.za.guardarBorrador(this.props.casoId, "");
+        if (r.caso) {
+            s.tarjeta = { ...s.tarjeta, ...r.caso };
+            this.za.actualizarFila(r.caso);
+        }
+        const m = r.mensaje;
+        if (r.ya_estaba) {
+            this.avisar("Ese mensaje ya había salido: no se mandó otra vez.");
+        } else if (r.programado) {
+            this.avisar("Programado para " + fechaYHora(r.programado_para) + ".");
+        } else if (m?.estado_envio === "por_enviar") {
+            this.avisar("Quedó por enviar: se reintenta solo.");
+        } else {
+            this.avisar("Enviado.");
+        }
+        if (m) {
+            if (r.programado) {
+                s.programados = fusionarMensajes(s.programados, [m]);
+            } else {
+                s.qr = { ...s.qr, conversacion_id: r.conversacion_id || s.qr.conversacion_id, mensajes: fusionarMensajes(s.qr.mensajes, [m]) };
+            }
+        }
+        this.pegarAlFondo = true;
+        this.za.cargarEsfuerzo();
+        this.cargar({ silencioso: true });
+    }
+
+    async abrirProgramar() {
+        const s = this.state;
+        s.programando = !s.programando;
+        s.errorEnvio = null;
+        if (s.programando && !s.cuando) {
+            // La apertura del horario laboral (la que sugiere el servidor); si ya pasó, se pide de nuevo.
+            let sugerido = this.za.estado.programar_sugerido;
+            try {
+                const estado = await this.orm.silent.call(MODELO, "za_estado", []);
+                sugerido = estado.programar_sugerido || sugerido;
+                this.za.estado = { ...this.za.estado, ...estado };
+            } catch {
+                /* se usa la que ya se tenía */
+            }
+            s.cuando = aCampoDeFecha(sugerido);
+        }
+    }
+
+    ponerApertura() {
+        const sugerido = this.za.estado.programar_sugerido;
+        if (sugerido) {
+            this.state.cuando = aCampoDeFecha(sugerido);
+        }
+    }
+
+    alCambiarCuando(ev) {
+        this.state.cuando = ev.target.value;
+    }
+
+    // ------------------------------------------------------------------
+    // El turno y el descarte
+    // ------------------------------------------------------------------
+
+    async accion(nombre, metodo, args, alTerminar) {
+        const s = this.state;
+        if (s.accionando) {
+            return;
+        }
+        s.accionando = nombre;
+        s.errorAccion = null;
+        try {
+            const respuesta = await this.orm.call(MODELO, metodo, args);
+            await alTerminar(respuesta);
+        } catch (error) {
+            s.errorAccion = mensajeDeError(error);
+        } finally {
+            s.accionando = null;
+        }
+    }
+
+    tomar() {
+        return this.accion("tomar", "za_tomar", [this.props.casoId], (tarjeta) => {
+            this.state.tarjeta = tarjeta;
+            this.za.actualizarFila(tarjeta);
+            this.avisar("Listo: lo tienes tú. El asistente se calla mientras lo tengas.");
+        });
+    }
+
+    pedirDevolver() {
+        this.state.devolviendo = !this.state.devolviendo;
+        this.state.descartando = false;
+        this.state.errorAccion = null;
+    }
+
+    devolver() {
+        const nota = this.state.nota.trim();
+        const args = nota ? [this.props.casoId, nota] : [this.props.casoId];
+        return this.accion("devolver", "za_devolver_al_asistente", args, (tarjeta) => {
+            this.state.tarjeta = tarjeta;
+            this.state.devolviendo = false;
+            this.state.nota = "";
+            this.za.actualizarFila(tarjeta);
+            this.avisar("Se lo devolviste al asistente.");
+        });
+    }
+
+    pedirDescartar() {
+        this.state.descartando = !this.state.descartando;
+        this.state.devolviendo = false;
+        this.state.errorAccion = null;
+    }
+
+    descartar(motivo) {
+        const nombre = this.nombre;
+        const texto = (MOTIVOS_DE_DESCARTE.find((m) => m.clave === motivo) || { nombre: motivo }).nombre;
+        return this.accion("descartar", "za_descartar", [this.props.casoId, motivo], () => {
+            this.za.guardarBorrador(this.props.casoId, "");
+            this.notification.add(nombre + ": " + texto.toLowerCase() + ".", { type: "success", title: "Descartado" });
+            this.za.quitarCaso(this.props.casoId);
+            this.props.alCerrar();
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Funciones enchufadas (de otras piezas)
+    // ------------------------------------------------------------------
+
+    abrirFuncion(id) {
+        this.state.funcion = this.state.funcion === id ? null : id;
+    }
+
+    cerrarFuncion() {
+        this.state.funcion = null;
+    }
+
+    /** Lo que una función del caso cambió: se vuelve a pedir todo (tarjeta y chat). */
+    alCambiarElCaso() {
+        return this.cargar({ silencioso: true });
+    }
+
+    // ------------------------------------------------------------------
+    // Para las plantillas
+    // ------------------------------------------------------------------
+
+    dolares(valor) {
+        return dolares(valor);
+    }
+
+    haceCuanto(iso) {
+        return haceCuanto(iso);
+    }
+
+    fechaYHora(iso) {
+        return fechaYHora(iso);
+    }
+
+    cuando(iso) {
+        return cuando(iso);
+    }
+}

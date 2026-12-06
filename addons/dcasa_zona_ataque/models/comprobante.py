@@ -1,0 +1,245 @@
+"""El comprobante de pago que mandó un cliente de la Zona por el chat (docs/ZONA_DE_ATAQUE.md, «Comprobantes»).
+
+La persona de la Zona NO confirma pagos: cuando el cliente manda el comprobante por el QR, la persona lo manda a Caja
+(``za_enviar_comprobante_a_caja``, en ``cierre_api.py``), que lo ve en CRM › Zona de Ataque › Comprobantes (o en
+Facturación › Clientes) con la imagen al lado del pedido y el monto esperado, y lo VALIDA (registra el pago con lo que
+Caja ya usa) o lo RECHAZA con su motivo. Un agente de IA solo deja su propuesta: «cuadra» o «no cuadra», con una nota.
+
+Reglas (todas en el servidor):
+
+* El adjunto es SENSIBLE: nunca se le devuelve a un agente (ni su imagen ni su texto) y nada de lo que dice se escribe
+  en los registros del servidor. La imagen solo la leen Caja, Gerencia y contabilidad (campo con grupos).
+* Solo Caja valida o rechaza (``dcasa_base.models.cobros``: Caja, Gerencia, contabilidad y administradores). La persona
+  de la Zona y los agentes, no. Un agente nunca, aunque su usuario tuviera Caja.
+* Validar usa el asistente «Pagar» de siempre sobre la factura publicada del pedido (``account.payment.register``):
+  el primer abono de al menos la mitad, quién cobra y el resto de las reglas del dinero son las de siempre; aquí no se
+  inventa ninguna.
+* Lo que se escribió no se edita ni se borra a mano: cambia con los botones y las pruebas lo vigilan.
+"""
+import logging
+
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError
+
+_logger = logging.getLogger(__name__)
+
+# Quién ve la imagen del comprobante (nunca la persona de la Zona ni un agente).
+GRUPOS_DE_CAJA = 'dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system'
+ESTADOS = [('pendiente', 'Por validar'), ('validado', 'Validado'), ('rechazado', 'Rechazado')]
+FORMAS = [('yappy', 'Yappy'), ('transferencia', 'Transferencia'), ('otra', 'Otra')]
+PROPUESTAS = [('cuadra', 'Cuadra'), ('no_cuadra', 'No cuadra')]
+MAX_MOTIVO = 300
+MAX_NOTA = 300
+# Lo único que se escribe sin ser el servidor: Odoo guarda el adjunto principal al comentar.
+CAMPOS_LIBRES = frozenset({'message_main_attachment_id'})
+
+
+def es_caja(usuario):
+    """¿Puede validar o rechazar? Solo Caja (con Gerencia, contabilidad y administradores, que cobran igual) y NUNCA un
+    agente de IA: lo que entra por el MCP no confirma pagos."""
+    if not usuario._dcasa_puede_cobrar():
+        return False
+    agente_solo = usuario.has_group('dcasa_zona_ataque.group_za_agente') \
+        and not usuario.has_group('sales_team.group_sale_manager') and not usuario.has_group('base.group_system')
+    return not agente_solo
+
+
+class ZaComprobante(models.Model):
+    _name = 'dcasa.za.comprobante'
+    _description = 'Comprobante de pago de un cliente de la Zona'
+    _order = 'id desc'
+    _rec_name = 'name'
+
+    name = fields.Char('Comprobante', compute='_compute_name', store=True)
+    caso_id = fields.Many2one('dcasa.za.caso', 'Caso de la Zona', required=True, readonly=True, index=True,
+                              ondelete='restrict')
+    partner_id = fields.Many2one(related='caso_id.partner_id', string='Cliente', store=True, index=True)
+    orden_id = fields.Many2one('sale.order', 'Pedido', required=True, readonly=True, index=True, ondelete='restrict')
+    factura_id = fields.Many2one(
+        'account.move', 'Factura', readonly=True, ondelete='set null', index='btree_not_null',
+        help='La factura publicada del pedido a la que Caja le registra el pago (la última sin pagar, si ya hay).')
+    mensaje_id = fields.Many2one(
+        'dcasa.mensaje', 'Mensaje del cliente', readonly=True, ondelete='set null', index='btree_not_null',
+        help='El mensaje del chat donde el cliente mandó el comprobante.')
+    adjunto_ids = fields.Many2many(
+        'ir.attachment', 'dcasa_za_comprobante_adjunto_rel', 'comprobante_id', 'adjunto_id', 'Archivos', readonly=True,
+        groups=GRUPOS_DE_CAJA, help='Lo que mandó el cliente. Sensible: nunca se le devuelve a un agente.')
+    imagen = fields.Binary('Imagen del comprobante', compute='_compute_archivo', groups=GRUPOS_DE_CAJA)
+    archivo = fields.Binary('Archivo', compute='_compute_archivo', groups=GRUPOS_DE_CAJA)
+    archivo_nombre = fields.Char('Nombre del archivo', compute='_compute_archivo', groups=GRUPOS_DE_CAJA)
+    currency_id = fields.Many2one(related='orden_id.currency_id')
+    monto_esperado = fields.Monetary(
+        'Monto esperado', readonly=True,
+        help='Lo que falta por cobrar de la factura del pedido (o el total del pedido si todavía no tiene factura), '
+             'al mandarlo a Caja. Lo calcula el sistema: nadie lo escribe.')
+    forma = fields.Selection(FORMAS, 'Cómo dijo que pagó', readonly=True)
+    estado = fields.Selection(ESTADOS, default='pendiente', required=True, readonly=True, index=True)
+    motivo_rechazo = fields.Char('Por qué se rechazó', readonly=True)
+    resuelto_por = fields.Many2one('res.users', 'Lo resolvió', readonly=True, ondelete='set null')
+    resuelto_en = fields.Datetime('Resuelto el', readonly=True)
+    pago_id = fields.Many2one('account.payment', 'Pago registrado', readonly=True, ondelete='set null')
+    monto_pagado = fields.Monetary('Monto registrado', readonly=True)
+    enviado_por = fields.Many2one('res.users', 'Lo mandó a Caja', readonly=True, ondelete='set null')
+    enviado_en = fields.Datetime('Mandado a Caja el', readonly=True, default=fields.Datetime.now)
+    propuesta = fields.Selection(PROPUESTAS, 'Propuesta del agente', readonly=True)
+    propuesta_nota = fields.Char('Nota del agente', readonly=True)
+    propuesta_por = fields.Many2one('res.users', 'Quién propuso', readonly=True, ondelete='set null')
+    propuesta_en = fields.Datetime('Propuesta el', readonly=True)
+
+    # Un mismo mensaje no se manda dos veces a Caja (un rechazado sí se puede volver a mandar).
+    _un_mensaje_vigente = models.UniqueIndex(
+        "(mensaje_id) WHERE mensaje_id IS NOT NULL AND estado <> 'rechazado'",
+        'Ese comprobante ya está en Caja.')
+
+    # ------------------------------------------------------------------
+    # Calculados
+    # ------------------------------------------------------------------
+
+    @api.depends('orden_id.name', 'partner_id.name')
+    def _compute_name(self):
+        for comprobante in self:
+            comprobante.name = self.env._('Comprobante de %(cliente)s · %(orden)s',
+                                          cliente=comprobante.partner_id.display_name or '',
+                                          orden=comprobante.orden_id.name or '')
+
+    @api.depends('adjunto_ids')
+    def _compute_archivo(self):
+        """La imagen (o el archivo) para Caja: se lee con sudo porque el adjunto cuelga del chat de la Zona, que Caja
+        como vendedora no ve; quién lo ve lo decide el grupo del campo."""
+        for comprobante in self:
+            adjuntos = comprobante.sudo().adjunto_ids
+            imagenes = adjuntos.filtered(lambda a: (a.mimetype or '').startswith('image/'))
+            primero = (imagenes or adjuntos)[:1]
+            comprobante.imagen = imagenes[:1].datas if imagenes else False
+            comprobante.archivo = primero.datas if primero else False
+            comprobante.archivo_nombre = primero.name if primero else False
+
+    # ------------------------------------------------------------------
+    # Nada se edita ni se borra a mano
+    # ------------------------------------------------------------------
+
+    def write(self, vals):
+        if not self.env.su and set(vals) - CAMPOS_LIBRES:
+            raise AccessError(self.env._('El comprobante se resuelve con sus botones: «Validar» o «Rechazar».'))
+        return super().write(vals)
+
+    def unlink(self):
+        raise UserError(self.env._('Los comprobantes no se borran: se validan o se rechazan.'))
+
+    # ------------------------------------------------------------------
+    # Lo que se devuelve (nunca la imagen, ni el texto del mensaje)
+    # ------------------------------------------------------------------
+
+    def _como_dict(self):
+        """Una fila para la pantalla y para un agente: sin imagen, sin adjuntos y sin el texto del mensaje."""
+        self.ensure_one()
+        comprobante = self.sudo()
+        orden = comprobante.orden_id
+        return {
+            'id': comprobante.id, 'caso_id': comprobante.caso_id.id,
+            'cliente': {'id': comprobante.partner_id.id, 'nombre': comprobante.partner_id.display_name},
+            'orden': {'id': orden.id, 'numero': orden.name, 'total': round(orden.amount_total, 2)},
+            'factura': {'id': comprobante.factura_id.id, 'numero': comprobante.factura_id.name}
+            if comprobante.factura_id else None,
+            'monto_esperado': round(comprobante.monto_esperado, 2), 'forma': comprobante.forma or None,
+            'estado': comprobante.estado, 'estado_nombre': dict(ESTADOS)[comprobante.estado],
+            'motivo_rechazo': comprobante.motivo_rechazo or '',
+            'mandado_en': fields.Datetime.to_string(comprobante.enviado_en) if comprobante.enviado_en else None,
+            'mandado_por': comprobante.enviado_por.name or '',
+            'resuelto_por': comprobante.resuelto_por.name or '',
+            'resuelto_en': fields.Datetime.to_string(comprobante.resuelto_en) if comprobante.resuelto_en else None,
+            'propuesta': comprobante.propuesta or None, 'propuesta_nota': comprobante.propuesta_nota or '',
+            'propuesta_por': comprobante.propuesta_por.name or '',
+        }
+
+    # ------------------------------------------------------------------
+    # Los botones de Caja (abren su asistente; lo que cambia algo lo hace el asistente)
+    # ------------------------------------------------------------------
+
+    def _exigir_caja(self):
+        if not self.env.su and not es_caja(self.env.user):
+            raise AccessError(self.env._(
+                'Solo Caja valida o rechaza un comprobante. La Zona de Ataque no confirma pagos: pídele a Caja.'))
+
+    def _exigir_pendiente(self):
+        self.ensure_one()
+        if self.sudo().estado != 'pendiente':
+            raise UserError(self.env._('Ese comprobante ya está %s.', dict(ESTADOS)[self.sudo().estado].lower()))
+
+    def action_validar(self):
+        """«Validar»: abre el asistente donde Caja pone cómo y cuánto pagó el cliente."""
+        self.ensure_one()
+        self._exigir_caja()
+        self._exigir_pendiente()
+        return {'type': 'ir.actions.act_window', 'name': self.env._('Validar el comprobante'),
+                'res_model': 'dcasa.za.comprobante.validar', 'view_mode': 'form', 'target': 'new',
+                'context': {'default_comprobante_id': self.id}}
+
+    def action_rechazar(self):
+        """«Rechazar»: abre el asistente donde Caja escribe por qué."""
+        self.ensure_one()
+        self._exigir_caja()
+        self._exigir_pendiente()
+        return {'type': 'ir.actions.act_window', 'name': self.env._('Rechazar el comprobante'),
+                'res_model': 'dcasa.za.comprobante.rechazar', 'view_mode': 'form', 'target': 'new',
+                'context': {'default_comprobante_id': self.id}}
+
+    def action_ver_pedido(self):
+        """Abre el pedido del comprobante (para mirar sus líneas y su factura)."""
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'res_model': 'sale.order', 'res_id': self.orden_id.id,
+                'view_mode': 'form', 'target': 'current'}
+
+    # ------------------------------------------------------------------
+    # Lo que usan los asistentes y la API
+    # ------------------------------------------------------------------
+
+    def _factura_para_cobrar(self):
+        """La factura publicada del pedido a la que Caja le registra el pago: la que ya tenía el comprobante si todavía
+        tiene saldo; si no, la última publicada con saldo. Vacía si el pedido todavía no se factura."""
+        self.ensure_one()
+        facturas = self.sudo().orden_id.invoice_ids.filtered(
+            lambda f: f.move_type == 'out_invoice' and f.state == 'posted'
+            and f.currency_id.compare_amounts(f.amount_residual, 0) > 0)
+        if self.sudo().factura_id in facturas:
+            return self.sudo().factura_id
+        return facturas.sorted('id')[-1:]
+
+    @api.private
+    def _despues_de_resolver(self, estado):
+        """Lo que queda dicho cuando Caja valida o rechaza (con sudo: quien llama ya comprobó que es Caja): una nota en el
+        pedido, el libro de la Zona y un aviso a la persona. Un aviso que falle nunca deshace lo que hizo Caja."""
+        self.ensure_one()
+        caso, orden = self.caso_id.sudo(), self.orden_id.sudo()
+        caja = self.env.user
+        if estado == 'validado':
+            detalle = self.env._('%(caja)s validó el comprobante de %(orden)s y registró el pago.',
+                                 caja=caja.name, orden=orden.name)
+            aviso = None   # a la persona le llega el aviso del cierre de la venta (ya no hay nada más que decirle)
+        else:
+            detalle = self.env._('%(caja)s rechazó el comprobante de %(orden)s: %(motivo)s',
+                                 caja=caja.name, orden=orden.name, motivo=self.motivo_rechazo or '')
+            aviso = self.env._('⚠️ Caja rechazó el comprobante de %(cliente)s (%(orden)s): %(motivo)s. Avísale al '
+                               'cliente.', cliente=caso.partner_id.display_name, orden=orden.name,
+                               motivo=self.motivo_rechazo or '')
+        try:
+            with self.env.cr.savepoint():
+                orden.message_post(body=detalle, subtype_xmlid='mail.mt_note')
+                self.env['dcasa.za.evento']._anotar(caso, 'nota', 'pantalla', detalle, caja,
+                                                    datos={'comprobante_id': self.id, 'estado': estado})
+                if aviso:
+                    caso._za_avisar_a(caso.persona_id or self.env['res.users']._za_personas()[:1], aviso)
+        except Exception:   # noqa: BLE001 — el aviso es un extra: lo que Caja hizo ya quedó
+            _logger.exception('Zona de Ataque: no se pudo dejar dicho lo del comprobante %s', self.id)
+
+    @api.private
+    def _proponer(self, cuadra, nota, usuario):
+        """La propuesta de un agente (o de la persona): «cuadra» o «no cuadra», con una nota. No valida nada ni registra
+        ningún pago; Caja decide. Con sudo: quien llama ya comprobó el rol."""
+        self.ensure_one()
+        if self.sudo().estado != 'pendiente':
+            raise UserError(self.env._('Ese comprobante ya está %s: Caja lo resolvió.',
+                                       dict(ESTADOS)[self.sudo().estado].lower()))
+        self.sudo().write({
+            'propuesta': 'cuadra' if cuadra else 'no_cuadra', 'propuesta_nota': nota or False,
+            'propuesta_por': usuario.id, 'propuesta_en': fields.Datetime.now()})
