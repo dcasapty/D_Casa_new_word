@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Lote de hoy»: la lista que armó Sofía, el mensaje exacto de cada cliente, aprobar (solo la persona) y los resultados. -->
+    <t t-name="dcasa_zona_ataque.Lote">
+        <div class="o_za_lote">
+            <p t-if="state.cargando" class="o_za_cargando" role="status">
+                <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Mirando la lista de hoy…
+            </p>
+
+            <div t-elif="state.error" class="o_za_error" role="alert">
+                <t t-esc="state.error"/>
+                <button type="button" class="o_za_btn o_za_lote_reintentar" t-on-click="cargar">Intentar otra vez</button>
+            </div>
+
+            <!-- Todavía no hay lista -->
+            <section t-elif="!lote" class="o_za_lote_vacio">
+                <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-list-ol"/></span>
+                <h3>Todavía no hay lista de hoy</h3>
+                <p t-esc="state.aviso"/>
+                <p t-if="state.errorAccion" class="o_za_error" role="alert" t-esc="state.errorAccion"/>
+                <button t-if="state.puedeArmar" type="button" class="o_za_btn o_za_primario o_za_lote_armar" t-att-disabled="!!state.trabajando" t-on-click="armar">
+                    <i t-att-class="state.trabajando === 'armar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-magic'" aria-hidden="true"/> Pedirle a Sofía que la arme
+                </button>
+            </section>
+
+            <t t-else="">
+                <!-- La lista: qué es, en qué estado y cuántos hay de cada cosa -->
+                <section class="o_za_lote_resumen" aria-label="Resumen de la lista">
+                    <header>
+                        <h3 t-esc="lote.nombre"/>
+                        <span class="o_za_lote_estado" t-att-class="'o_' + lote.estado" t-esc="nombreDelEstado"/>
+                    </header>
+                    <ul class="o_za_lote_conteos">
+                        <li t-foreach="conteosTexto" t-as="c" t-key="c" t-esc="c"/>
+                    </ul>
+
+                    <!-- Cuándo sale (con el límite por hora de Ajustes) -->
+                    <div t-if="porSalir and !descartada" class="o_za_lote_plan">
+                        <p t-if="lote.limite_por_hora">
+                            Límite: <strong t-esc="plural(lote.limite_por_hora, 'cliente', 'clientes')"/> por hora.
+                            <t t-if="plan.salen_ahora">Al aprobar salen <strong t-esc="plan.salen_ahora"/> ahora<t t-if="plan.por_hora.length > 1">; el resto, hora por hora</t>.</t>
+                            <t t-elif="plan.por_hora.length">Al aprobar, todo queda programado hora por hora.</t>
+                        </p>
+                        <ul t-if="plan.por_hora.length" class="o_za_lote_horas">
+                            <li t-foreach="plan.por_hora" t-as="h" t-key="h.hora"><span t-esc="h.hora_texto"/>: <strong t-esc="h.cantidad"/></li>
+                        </ul>
+                        <p t-if="plan.sin_lugar" class="o_za_ayuda">A <t t-esc="plan.sin_lugar"/> no les cabe un lugar en los próximos días con ese límite.</p>
+                    </div>
+                    <p t-if="lote.aprobado_por" class="o_za_ayuda">La aprobó <t t-esc="lote.aprobado_por"/>.</p>
+                </section>
+
+                <!-- Lo que pasó al aprobar -->
+                <section t-if="state.progreso" class="o_za_lote_progreso" role="status">
+                    <p>
+                        <i class="fa fa-check" aria-hidden="true"/> Listo:
+                        <strong t-esc="plural(state.progreso.enviadas, 'enviado', 'enviados')"/><t t-if="state.progreso.programadas">, <strong t-esc="plural(state.progreso.programadas, 'programado', 'programados')"/></t><t t-if="state.progreso.saltadas">, <strong t-esc="plural(state.progreso.saltadas, 'saltado', 'saltados')"/></t>.
+                    </p>
+                    <p t-if="state.progreso.detenido" class="o_za_error" t-esc="state.progreso.detenido"/>
+                </section>
+
+                <!-- Aprobar, descartar, pedir más -->
+                <section t-if="!descartada and porSalir" class="o_za_lote_acciones" aria-label="Qué hacer con la lista">
+                    <div class="o_za_form_botones">
+                        <button t-if="lote.puede_aprobar" type="button" class="o_za_btn o_za_primario o_za_lote_aprobar" t-att-disabled="!!state.trabajando"
+                                t-att-aria-expanded="state.confirmando === 'aprobar' ? 'true' : 'false'" t-on-click="() => this.pedir('aprobar')">
+                            <i class="fa fa-check-circle" aria-hidden="true"/> Aprobar y enviar
+                        </button>
+                        <button type="button" class="o_za_btn o_za_lote_descartar" t-att-disabled="!puedeDescartar"
+                                t-att-aria-expanded="state.confirmando === 'descartar' ? 'true' : 'false'" t-on-click="() => this.pedir('descartar')">
+                            <i class="fa fa-times-circle-o" aria-hidden="true"/> Hoy no
+                        </button>
+                    </div>
+                    <p t-if="!lote.puede_aprobar and lote.motivo_no_aprobar" class="o_za_lote_motivo" role="status">
+                        <i class="fa fa-info-circle" aria-hidden="true"/> <t t-esc="lote.motivo_no_aprobar"/>
+                    </p>
+
+                    <div t-if="state.confirmando === 'aprobar'" class="o_za_confirmar_aqui o_za_lote_confirmar" role="alertdialog" aria-label="Confirmar el envío">
+                        <p>
+                            Vas a aprobar <strong t-esc="porSalir"/> <t t-if="porSalir === 1">mensaje</t><t t-else="">mensajes</t>, cada uno con el texto que ves abajo.
+                            <t t-if="plan.salen_ahora">Salen <strong t-esc="plan.salen_ahora"/> ahora</t><t t-if="plan.por_hora.length > 1"> y el resto queda programado hora por hora</t><t t-if="plan.salen_ahora">.</t>
+                            Después de aprobar ya no se pueden quitar los que salieron.
+                        </p>
+                        <div class="o_za_confirmar_botones">
+                            <button type="button" class="o_za_btn o_za_primario o_za_lote_si_aprobar" t-att-disabled="!!state.trabajando" t-on-click="aprobar">
+                                <i t-att-class="state.trabajando === 'aprobar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-check-circle'" aria-hidden="true"/> Sí, aprobar y enviar
+                            </button>
+                            <button type="button" class="o_za_btn o_za_lote_no" t-att-disabled="!!state.trabajando" t-on-click="cancelar">No, seguir revisando</button>
+                        </div>
+                    </div>
+
+                    <div t-if="state.confirmando === 'descartar'" class="o_za_confirmar_aqui o_za_lote_confirmar" role="alertdialog" aria-label="Confirmar que hoy no se envía">
+                        <p>
+                            Hoy no se le escribe a <strong t-esc="porSalir"/> <t t-if="porSalir === 1">cliente</t><t t-else="">clientes</t> de esta lista.
+                            Lo que ya estaba programado sigue su camino.
+                        </p>
+                        <div class="o_za_confirmar_botones">
+                            <button type="button" class="o_za_btn o_za_primario o_za_lote_si_descartar" t-att-disabled="!!state.trabajando" t-on-click="descartar">Sí, hoy no</button>
+                            <button type="button" class="o_za_btn o_za_lote_no" t-att-disabled="!!state.trabajando" t-on-click="cancelar">No</button>
+                        </div>
+                    </div>
+                </section>
+
+                <p t-if="state.errorAccion" class="o_za_error o_za_lote_error" role="alert" t-esc="state.errorAccion"/>
+                <p t-if="descartada" class="o_za_lote_motivo" role="status"><i class="fa fa-info-circle" aria-hidden="true"/> Esta lista se descartó: hoy no sale nada más de ella.</p>
+
+                <!-- Mensajes · Resultados -->
+                <div class="o_za_pestanas_chicas" role="tablist">
+                    <button type="button" role="tab" class="o_za_pestana_chica o_za_lote_ver_mensajes" t-att-class="{ o_activa: state.vista === 'mensajes' }"
+                            t-att-aria-selected="state.vista === 'mensajes' ? 'true' : 'false'" t-on-click="() => this.verVista('mensajes')">Mensajes</button>
+                    <button type="button" role="tab" class="o_za_pestana_chica o_za_lote_ver_resultados" t-att-class="{ o_activa: state.vista === 'resultados' }"
+                            t-att-aria-selected="state.vista === 'resultados' ? 'true' : 'false'" t-on-click="() => this.verVista('resultados')">Resultados</button>
+                </div>
+
+                <!-- Los mensajes: el EXACTO de cada cliente -->
+                <section t-if="state.vista === 'mensajes'" class="o_za_lote_mensajes" aria-label="Mensaje de cada cliente">
+                    <p t-if="state.errorVista" class="o_za_error" role="alert" t-esc="state.errorVista"/>
+                    <ul class="o_za_lote_lista">
+                        <li t-foreach="state.lineas" t-as="l" t-key="l.id" class="o_za_lote_fila" t-att-class="'o_' + l.estado" t-att-data-linea="l.id">
+                            <header>
+                                <button type="button" class="o_za_enlace o_za_lote_cliente" t-on-click="() => this.abrirCaso(l)" t-esc="l.cliente.nombre"/>
+                                <span class="o_za_lote_linea_estado"><i t-att-class="'fa ' + iconoDe(l)" aria-hidden="true"/> <t t-esc="l.estado_nombre"/></span>
+                            </header>
+                            <p class="o_za_lote_mensaje" t-esc="l.texto"/>
+                            <footer>
+                                <span class="o_za_lote_sale" t-if="l.sale_texto" t-esc="sinPuntoDoble(l.sale_texto)"/>
+                                <span class="o_za_lote_salto" t-if="l.motivo_salto" t-esc="l.motivo_salto"/>
+                                <button t-if="sePuedeQuitar(l)" type="button" class="o_za_btn o_za_lote_quitar" t-att-disabled="state.quitando === l.id"
+                                        t-att-aria-label="'Quitar a ' + l.cliente.nombre + ' de la lista'" t-on-click="() => this.quitar(l)">
+                                    <i t-att-class="state.quitando === l.id ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-times'" aria-hidden="true"/> Quitar
+                                </button>
+                            </footer>
+                        </li>
+                    </ul>
+                    <p t-if="!state.lineas.length and !state.cargandoVista" class="o_za_ayuda">No hay nadie en esta lista.</p>
+                    <p t-if="state.cargandoVista" class="o_za_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Cargando…</p>
+                    <button t-if="state.hayMas and !state.cargandoVista" type="button" class="o_za_btn o_za_lote_ver_mas" t-on-click="verMas">
+                        Ver más (<t t-esc="state.total - state.lineas.length"/> faltan)
+                    </button>
+                </section>
+
+                <!-- Los resultados: contestaron, compraron, se dieron de baja -->
+                <section t-else="" class="o_za_lote_resultados" aria-label="Resultados de la lista">
+                    <p t-if="state.cargandoResultados" class="o_za_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Midiendo…</p>
+                    <p t-if="state.errorResultados" class="o_za_error" role="alert" t-esc="state.errorResultados"/>
+                    <t t-if="state.resultados">
+                        <ul class="o_za_lote_cifras">
+                            <li><strong t-esc="state.resultados.totales.enviados"/> <span>enviados</span></li>
+                            <li><strong t-esc="state.resultados.totales.respuestas"/> <span>contestaron</span> <em t-esc="porcentaje(state.resultados.totales.tasa_respuesta)"/></li>
+                            <li><strong t-esc="state.resultados.totales.compraron"/> <span>compraron</span> <em t-esc="porcentaje(state.resultados.totales.tasa_venta)"/></li>
+                            <li><strong t-esc="state.resultados.totales.bajas"/> <span>pidieron que no les escribamos</span> <em t-esc="porcentaje(state.resultados.totales.tasa_baja)"/></li>
+                        </ul>
+                        <p t-if="state.resultados.totales.por_salir" class="o_za_ayuda"><t t-esc="state.resultados.totales.por_salir"/> todavía no salen (están programados).</p>
+                        <ul class="o_za_lote_lista">
+                            <t t-foreach="state.resultados.lineas" t-as="l" t-key="l.id">
+                                <li t-if="l.salio" class="o_za_lote_fila o_za_lote_res_fila" t-att-data-linea="l.id">
+                                    <header>
+                                        <button type="button" class="o_za_enlace o_za_lote_cliente" t-on-click="() => this.abrirCaso(l)" t-esc="l.cliente"/>
+                                        <span class="o_za_lote_linea_estado">
+                                            <t t-if="l.ventas"><i class="fa fa-usd" aria-hidden="true"/> Compró</t>
+                                            <t t-elif="l.baja"><i class="fa fa-ban" aria-hidden="true"/> Se dio de baja</t>
+                                            <t t-elif="l.respondio"><i class="fa fa-comment" aria-hidden="true"/> Contestó</t>
+                                            <t t-else=""><i class="fa fa-hourglass-half" aria-hidden="true"/> Sin respuesta</t>
+                                        </span>
+                                    </header>
+                                </li>
+                            </t>
+                        </ul>
+                    </t>
+                </section>
+            </t>
+        </div>
+    </t>
+
+</templates>

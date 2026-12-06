@@ -23,3 +23,5 @@ from . import atribucion_move, atribucion_web, resultados_ajustes, resultados_ca
 # mensaje, ráfaga con límite por hora, la lista que arma Sofía y el pase de los clientes de la web sin chat.
 from . import rafaga_reglas, plantilla, rafaga_cupo, rafaga_tanda, lote, sugerencias, rafaga, lote_api
 from . import cliente_propio, lote_sofia, web_reglas, web_sofia
+# La pantalla de trabajo, segunda vuelta: el comprobante dice de qué mensaje es (va después del comprobante).
+from . import comprobante_pantalla

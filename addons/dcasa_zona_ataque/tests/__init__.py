@@ -30,3 +30,5 @@ from . import test_herramientas_za_cierre_mcp
 from . import test_resultados_navegador
 from . import test_pantalla
 from . import test_pantalla_navegador
+from . import test_pantalla_funciones
+from . import test_pantalla_funciones_navegador

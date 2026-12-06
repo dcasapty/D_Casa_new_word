@@ -27,7 +27,7 @@ export const MAXIMO_DE_COLA = 200;
  * seguidos solo si pasan menos de 120 s: uno por minuto. Es un objeto (y no dos números) para que las pruebas del
  * navegador lo acorten sin esperar un minuto de verdad.
  */
-export const RITMO = { cola: 20_000, latido: 60_000 };
+export const RITMO = { cola: 20_000, latido: 60_000, lote: 60_000 };
 /** Al volver a ver la pestaña, se pone al día salvo que se haya hecho hace menos de esto. */
 const AL_VOLVER_SIN_PASAR_DE = 8_000;
 
@@ -64,6 +64,9 @@ export class ZaStore {
             qr_disponible: true, qr_por_que_no: "", funciones: [], programar_sugerido: null, horario_texto: "",
         };
         this.pausando = false;
+        // La lista de hoy que armó Sofía (el aviso de arriba); ``null`` si no hay o la función no está
+        this.lote = null;
+        this.ultimoLote = 0;
         // El día de la persona
         this.esfuerzo = { mensajes: 0, horas: 0 };
         // Qué se ve
@@ -109,6 +112,23 @@ export class ZaStore {
         return !!this.estado.pausada;
     }
 
+    /** El aviso de arriba sobre la lista de hoy («Sofía armó el lote de hoy: 12 clientes»), o ``null`` si no hay. */
+    get bannerLote() {
+        const conteos = this.lote?.conteos;
+        if (!conteos || !this.funciones.some((f) => f.id === "lote")) {
+            return null;
+        }
+        if (this.lote.estado === "borrador" && conteos.borrador > 0) {
+            const n = conteos.borrador;
+            return { titulo: "Sofía armó el lote de hoy: " + n + (n === 1 ? " cliente" : " clientes"), detalle: "Míralo y apruébalo para que salga." };
+        }
+        if (this.lote.estado === "aprobado" && conteos.pendiente > 0) {
+            const n = conteos.pendiente;
+            return { titulo: "Del lote de hoy " + (n === 1 ? "falta 1 cliente" : "faltan " + n + " clientes") + " por enviar", detalle: "Ábrelo para seguir." };
+        }
+        return null;
+    }
+
     get seleccionado() {
         return this.casos.find((c) => c.id === this.seleccionadoId) || null;
     }
@@ -139,6 +159,7 @@ export class ZaStore {
         if (!this.error) {
             this.cargarEsfuerzo();
             this.latido();
+            this.cargarLote();
         }
     }
 
@@ -290,6 +311,9 @@ export class ZaStore {
                 this.aplicarCola(datos, true);
                 this.sinConexion = false;
                 this.tick++;
+                if (Date.now() - this.ultimoLote >= RITMO.lote) {
+                    this.cargarLote();
+                }
             }
         } catch {
             // Sin red o con el servidor ocupado: se queda lo que había y se dice, sin tirar la pantalla.
@@ -346,6 +370,21 @@ export class ZaStore {
 
     cerrarPanel() {
         this.panel = null;
+    }
+
+    /** La lista de hoy (``za_lote_actual``) para el aviso de arriba; sin la función o sin red, no pasa nada. */
+    async cargarLote() {
+        this.ultimoLote = Date.now();
+        if (!this.funciones.some((f) => f.id === "lote")) {
+            this.lote = null;
+            return;
+        }
+        try {
+            const datos = await this.orm.silent.call(MODELO, "za_lote_actual", []);
+            this.lote = datos.lote || null;
+        } catch {
+            /* el aviso no es esencial: se queda lo que había */
+        }
     }
 
     // ------------------------------------------------------------------

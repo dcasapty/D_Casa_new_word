@@ -9,14 +9,29 @@ programar un mensaje.
 * ``programar_sugerido``: la próxima apertura del horario laboral (ISO, UTC), para el «Programar» del mensaje (la
   persona escribe a cualquier hora, y el cliente lo lee cuando abre el negocio). ``horario_texto``: ese horario en
   palabras.
+
+Y para «Cerrar venta» (segunda vuelta), lo que ``za_tarjeta`` ya devolvía ahora trae más llaves (solo se AGREGAN; nada
+cambia de nombre):
+
+* cada línea de ``cotizacion`` / ``apartado`` (y de ``ordenes``) lleva ``linea_id``, ``producto_id``, ``descuento_pct``,
+  ``es_combo``, ``es_pieza`` (una pieza de un combo), ``grupo_id`` (el grupo del combo al que pertenece la pieza) y
+  ``es_envio``: lo que hace falta para volver a mandar la lista COMPLETA a ``za_cotizar`` y para ``za_quitar_linea``;
+* cada orden lleva ``de_la_zona`` (la armó la Zona: solo esas se editan), ``pago_confirmado`` (lo dice el dinero,
+  nunca la pantalla), ``cerrada`` (ya volvió al panel de ventas) y sus ``facturas`` publicadas (con su ``estado_pago``);
+* ``ordenes``: todas las ventas del cliente que la pantalla puede cobrar o cerrar (las que armó la Zona, la cotización
+  abierta, el apartado y las ventas que el cliente pagó después de entrar a la Zona y todavía no volvieron al panel de
+  ventas, para «Cerrar venta a mano»), de la más nueva a la más vieja.
 """
 from datetime import datetime, timedelta
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.exceptions import AccessError
+from odoo.fields import Domain
 from odoo.service.model import get_public_method
 
+MAX_ORDENES = 10        # las ventas de un cliente que se ofrecen para cobrar o cerrar
+MAX_LINEAS_DE_ORDEN = 30
 MINUTOS_DE_MARGEN = 2   # la apertura sugerida tiene que quedar a más de un minuto (lo que pide el servidor)
 
 
@@ -66,3 +81,58 @@ class ZaCasoPantalla(models.Model):
             'horario_texto': horario.texto(),
         })
         return datos
+
+    # ------------------------------------------------------------------
+    # «Cerrar venta»: lo que la ficha del caso tiene que decir de sus ventas
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _za_orden_como_dict(self, orden, lineas=False):
+        """La orden como la dice el núcleo, más lo que la pantalla necesita para cobrarla y cerrarla (ver arriba)."""
+        datos = super()._za_orden_como_dict(orden, lineas)
+        if not datos:
+            return datos
+        orden = orden.sudo()
+        facturas = orden.invoice_ids.filtered(lambda f: f.move_type == 'out_invoice' and f.state == 'posted')
+        datos.update({
+            'de_la_zona': bool(orden.dcasa_za_caso_id),
+            'pago_confirmado': bool(self._za_pago_confirmado(orden)),
+            'cerrada': bool(orden.dcasa_za_cerrada_en),
+            'facturas': [{'id': f.id, 'numero': f.name or '', 'total': round(f.amount_total, 2),
+                          'por_cobrar': round(f.amount_residual, 2), 'estado_pago': f.payment_state}
+                         for f in facturas[:MAX_ORDENES]],
+        })
+        if lineas:
+            visibles = [lin for lin in orden.order_line if not lin.display_type][:MAX_LINEAS_DE_ORDEN]
+            for fila, linea in zip(datos['lineas'], visibles, strict=True):
+                fila.update({
+                    'linea_id': linea.id, 'producto_id': linea.product_id.id, 'descuento_pct': linea.discount or 0.0,
+                    'es_combo': linea.product_type == 'combo', 'es_pieza': bool(linea.combo_item_id),
+                    'grupo_id': linea.combo_item_id.combo_id.id or None, 'es_envio': bool(linea._dcasa_es_envio()),
+                })
+        return datos
+
+    @api.model
+    def za_tarjeta(self, caso_id):
+        """Lo del núcleo y, además, ``ordenes``: las ventas del cliente que la pantalla puede cobrar o cerrar."""
+        fila = super().za_tarjeta(caso_id)
+        caso = self._za_caso_para(caso_id, abierto=False).sudo()
+        ordenes = (caso.orden_ids | caso.cotizacion_id | caso.apartado_id | self._za_ventas_pagadas_sin_cerrar(caso))
+        ordenes = ordenes.filtered(lambda orden: orden.state in ('draft', 'sent', 'sale', 'done')).sorted(
+            'id', reverse=True)[:MAX_ORDENES]
+        fila['ordenes'] = [self._za_orden_como_dict(orden, lineas=True) for orden in ordenes]
+        return fila
+
+    @api.model
+    def _za_ventas_pagadas_sin_cerrar(self, caso):
+        """Las ventas del cliente (o de su oportunidad) confirmadas DESPUÉS de que entró a la Zona, con el pago ya
+        confirmado y que todavía no volvieron al panel de ventas: las que se cierran a mano si el pago no pasó por la
+        Zona."""
+        cliente = caso.partner_id.commercial_partner_id
+        suyas = Domain('partner_id', 'child_of', cliente.ids)
+        if caso.lead_id:
+            suyas |= Domain('opportunity_id', '=', caso.lead_id.id)
+        dominio = (Domain('state', 'in', ('sale', 'done')) & Domain('dcasa_za_cerrada_en', '=', False)
+                   & Domain('date_order', '>=', caso.pasado_en) & suyas)
+        ventas = self.env['sale.order'].sudo().search(dominio, order='id desc', limit=MAX_ORDENES * 3)
+        return ventas.filtered(self._za_pago_confirmado)[:MAX_ORDENES]

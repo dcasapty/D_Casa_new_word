@@ -30,12 +30,61 @@
                 </li>
             </ul>
             <p t-if="estadoDeEnvio" class="o_za_msg_estado" t-att-class="estadoDeEnvio.clase" role="status" t-esc="estadoDeEnvio.texto"/>
+            <!-- «Cerrar venta»: el comprobante del cliente. El estado sale de Caja; la imagen nunca se repite aquí. -->
+            <div t-if="mostrarComprobante" class="o_za_msg_comprobante">
+                <p t-if="props.comprobante" class="o_za_comprobante_estado" t-att-class="'o_' + props.comprobante.estado" role="status">
+                    <i class="fa fa-money" aria-hidden="true"/> Comprobante de <t t-esc="props.comprobante.orden.numero"/>: <strong t-esc="props.comprobante.estado_nombre"/>
+                    <t t-if="props.comprobante.estado === 'pendiente'"> · lo valida Caja, no tú</t>
+                    <t t-if="props.comprobante.estado === 'rechazado' and props.comprobante.motivo_rechazo"> · <t t-esc="props.comprobante.motivo_rechazo"/></t>
+                </p>
+                <button t-if="mostrarBotonComprobante" type="button" class="o_za_btn o_za_mandar_comprobante" t-on-click="() => this.props.alMandarComprobante(m)">
+                    <i class="fa fa-money" aria-hidden="true"/> Mandar comprobante a Caja
+                </button>
+            </div>
         </article>
+    </t>
+
+    <!-- Mandar a Caja el comprobante de un mensaje del cliente: con el pedido y cómo dijo que pagó (debajo de la foto). -->
+    <t t-name="dcasa_zona_ataque.FormularioComprobante">
+        <section class="o_za_comprobante_caja" aria-label="Mandar el comprobante a Caja">
+            <p class="o_za_etiqueta">Mandar a Caja el comprobante que mandó el cliente</p>
+            <p t-if="!props.ordenes.length" class="o_za_error" role="alert">
+                Este cliente todavía no tiene una cotización ni una venta: primero arma la cotización en «Cerrar venta».
+            </p>
+            <div t-else="" class="o_za_comprobante_campos">
+                <label class="o_za_comprobante_campo">
+                    <span class="o_za_etiqueta">Para el pedido</span>
+                    <select class="form-select o_za_comprobante_orden" t-att-value="props.estado.ordenId" t-on-change="props.alElegirOrden">
+                        <option t-foreach="props.ordenes" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="o.id === props.estado.ordenId">
+                            <t t-esc="o.numero"/> · <t t-esc="dolares(o.total)"/>
+                        </option>
+                    </select>
+                </label>
+                <label class="o_za_comprobante_campo">
+                    <span class="o_za_etiqueta">Cómo dijo que pagó</span>
+                    <select class="form-select o_za_comprobante_forma" t-att-value="props.estado.forma" t-on-change="props.alElegirForma">
+                        <option value="">No sé</option>
+                        <option value="yappy">Yappy</option>
+                        <option value="transferencia">Transferencia</option>
+                        <option value="otra">Otra</option>
+                    </select>
+                </label>
+            </div>
+            <p class="o_za_ayuda">Caja lo valida o lo rechaza: tú no confirmas pagos.</p>
+            <p t-if="props.estado.error" class="o_za_error" role="alert" t-esc="props.estado.error"/>
+            <div class="o_za_form_botones">
+                <button type="button" class="o_za_btn o_za_primario o_za_comprobante_mandar" t-att-disabled="props.estado.enviando or !props.ordenes.length" t-on-click="props.alMandar">
+                    <i t-att-class="props.estado.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-money'" aria-hidden="true"/> Mandar a Caja
+                </button>
+                <button type="button" class="o_za_btn o_za_comprobante_cancelar" t-on-click="props.alCancelar">Cancelar</button>
+            </div>
+        </section>
     </t>
 
     <!-- El cliente abierto: su ficha, el chat del QR, lo del oficial como contexto, y la caja de escribir. -->
     <t t-name="dcasa_zona_ataque.Detalle">
         <article class="o_za_detalle" aria-labelledby="o_za_detalle_titulo">
+          <div class="o_za_detalle_principal">
             <header class="o_za_detalle_cabeza">
                 <button t-if="props.estrecha" type="button" class="o_za_icono_boton o_za_volver" aria-label="Volver a la lista de clientes"
                         t-on-click="props.alCerrar">
@@ -124,11 +173,6 @@
                     </div>
 
                     <p t-if="state.errorAccion" class="o_za_error" role="alert" t-esc="state.errorAccion"/>
-                </section>
-
-                <!-- Una función del caso (p. ej. «Cerrar venta») abierta. -->
-                <section t-if="funcionAbierta and funcionAbierta.lugar === 'caso'" class="o_za_funcion_abierta" t-att-aria-label="funcionAbierta.etiqueta">
-                    <t t-component="funcionAbierta.Componente" caso="tarjeta" cerrar.bind="cerrarFuncion" alCambiar.bind="alCambiarElCaso"/>
                 </section>
 
                 <div class="o_za_detalle_cuerpo" t-ref="cuerpo" tabindex="-1">
@@ -226,7 +270,14 @@
                             <div class="o_za_oficial_hilo">
                                 <t t-foreach="hiloOficial" t-as="e" t-key="e.clave">
                                     <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
-                                    <ZaMensaje t-else="" m="e.m" contexto="true" usuarioId="usuarioId"/>
+                                    <t t-else="">
+                                        <ZaMensaje m="e.m" contexto="true" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
+                                                   puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"/>
+                                        <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"
+                                                                 ordenes="ordenesParaComprobante" alElegirOrden.bind="alElegirOrdenDelComprobante"
+                                                                 alElegirForma.bind="alElegirFormaDelComprobante" alMandar.bind="mandarComprobante"
+                                                                 alCancelar.bind="cancelarComprobante"/>
+                                    </t>
                                 </t>
                             </div>
                         </details>
@@ -244,7 +295,14 @@
                             </p>
                             <t t-foreach="hiloQr" t-as="e" t-key="e.clave">
                                 <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
-                                <ZaMensaje t-else="" m="e.m" usuarioId="usuarioId"/>
+                                <t t-else="">
+                                    <ZaMensaje m="e.m" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
+                                               puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"/>
+                                    <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"
+                                                             ordenes="ordenesParaComprobante" alElegirOrden.bind="alElegirOrdenDelComprobante"
+                                                             alElegirForma.bind="alElegirFormaDelComprobante" alMandar.bind="mandarComprobante"
+                                                             alCancelar.bind="cancelarComprobante"/>
+                                </t>
                             </t>
                             <t t-if="state.programados.length">
                                 <h3 class="o_za_programados_titulo"><i class="fa fa-clock-o" aria-hidden="true"/> Programados</h3>
@@ -312,6 +370,12 @@
                     </div>
                 </footer>
             </t>
+          </div>
+
+            <!-- La función del caso abierta (p. ej. «Cerrar venta»): al lado del cliente, de arriba abajo; en el celular, a pantalla completa. -->
+            <aside t-if="tarjeta and funcionAbierta and funcionAbierta.lugar === 'caso'" class="o_za_lado" t-att-aria-label="funcionAbierta.etiqueta" t-att-data-funcion="funcionAbierta.id">
+                <t t-component="funcionAbierta.Componente" caso="tarjeta" comprobantes="state.comprobantes" cerrar.bind="cerrarFuncion" alCambiar.bind="alCambiarElCaso"/>
+            </aside>
         </article>
     </t>
 

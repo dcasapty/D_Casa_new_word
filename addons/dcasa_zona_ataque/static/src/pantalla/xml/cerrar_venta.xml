@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Cerrar venta»: el panel al lado del chat. Producto → cotización → envío → mandar al cliente → pago y Caja.
+         La persona NO valida pagos: solo Caja. -->
+    <t t-name="dcasa_zona_ataque.CerrarVenta">
+        <div class="o_za_cv">
+            <header class="o_za_funcion_cabeza o_za_cv_cabeza">
+                <button type="button" class="o_za_btn o_za_cv_volver" t-on-click="props.cerrar">
+                    <i class="fa fa-arrow-left" aria-hidden="true"/> Volver al chat
+                </button>
+                <h3><i class="fa fa-check-circle" aria-hidden="true"/> Cerrar venta</h3>
+                <button type="button" class="o_za_icono_boton o_za_cv_x" aria-label="Cerrar el panel de cerrar venta" t-on-click="props.cerrar">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </header>
+
+            <p class="o_za_cv_regla">
+                <i class="fa fa-info-circle" aria-hidden="true"/>
+                Tú armas la venta y le mandas al cliente lo que necesita. <strong>El pago lo confirma solo Caja</strong>: tú no lo validas.
+            </p>
+
+            <p t-if="state.error" class="o_za_error o_za_cv_error" role="alert" t-esc="state.error"/>
+            <p t-if="state.exito" class="o_za_exito o_za_cv_exito" role="status"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.exito"/></p>
+
+            <!-- Buscar un producto -->
+            <section class="o_za_cv_seccion o_za_cv_buscar" aria-label="Buscar un producto">
+                <h4>Producto</h4>
+                <label for="o_za_cv_busqueda" class="visually-hidden">Buscar un producto por nombre, código, medida o color</label>
+                <div class="o_za_cv_busqueda">
+                    <i class="fa fa-search" aria-hidden="true"/>
+                    <input id="o_za_cv_busqueda" type="search" autocomplete="off" class="form-control o_za_cv_busqueda_texto"
+                           placeholder="Busca por nombre, código, medida o color (ej.: cama queen)" t-att-value="state.busqueda"
+                           t-on-input="alEscribirBusqueda" t-on-keydown="alTeclearBusqueda"/>
+                    <i t-if="state.buscando" class="fa fa-circle-o-notch fa-spin o_za_cv_buscando" aria-hidden="true"/>
+                </div>
+                <p t-if="state.errorBusqueda" class="o_za_error" role="alert" t-esc="state.errorBusqueda"/>
+                <p t-if="state.resultados and !state.resultados.productos.length" class="o_za_ayuda o_za_cv_sin_resultados">No encontré nada con eso. Prueba con otra palabra.</p>
+                <ul t-if="state.resultados and state.resultados.productos.length" class="o_za_cv_resultados" aria-label="Productos encontrados">
+                    <li t-foreach="state.resultados.productos" t-as="p" t-key="p.id" class="o_za_cv_producto" t-att-data-producto="p.id">
+                        <div class="o_za_cv_producto_info">
+                            <img t-if="p.miniatura" class="o_za_cv_miniatura" t-att-src="p.miniatura" alt="" loading="lazy"/>
+                            <div class="o_za_cv_producto_texto">
+                                <p class="o_za_cv_producto_nombre">
+                                    <strong t-esc="p.nombre"/>
+                                    <span t-if="p.es_combo" class="o_za_cv_etiqueta">Combo</span>
+                                    <span t-if="p.campana" class="o_za_cv_etiqueta o_campana">En campaña</span>
+                                </p>
+                                <p class="o_za_cv_precio" t-esc="precioDe(p)"/>
+                                <p class="o_za_cv_stock" t-att-class="{ o_agotado: sinExistencias(p) }" t-esc="existenciasDe(p)"/>
+                                <p t-if="p.medidas" class="o_za_ayuda" t-esc="p.medidas"/>
+                            </div>
+                        </div>
+                        <div class="o_za_cv_agregar">
+                            <select t-if="p.variantes.length" class="form-select o_za_cv_variante" t-att-aria-label="'Medida o color de ' + p.nombre"
+                                    t-att-value="varianteDe(p)" t-on-change="(ev) => this.alElegirVariante(p, ev)">
+                                <option t-foreach="p.variantes" t-as="v" t-key="v.producto_id" t-att-value="v.producto_id"
+                                        t-att-selected="v.producto_id === varianteDe(p)" t-esc="v.nombre"/>
+                            </select>
+                            <input type="number" min="1" max="999" inputmode="numeric" class="form-control o_za_cv_cantidad" t-att-aria-label="'Cantidad de ' + p.nombre"
+                                   t-att-value="cantidadDe(p)" t-on-input="(ev) => this.alCambiarCantidadBusqueda(p, ev)"/>
+                            <input t-if="tope" type="number" min="0" t-att-max="tope" step="0.5" inputmode="decimal" class="form-control o_za_cv_descuento_nuevo"
+                                   t-att-aria-label="'Descuento en porcentaje para ' + p.nombre" placeholder="% desc."
+                                   t-att-value="descuentoDe(p)" t-on-input="(ev) => this.alCambiarDescuentoBusqueda(p, ev)"/>
+                            <button type="button" class="o_za_btn o_za_primario o_za_cv_agregar_boton" t-att-disabled="!!state.ocupado" t-on-click="() => this.agregar(p)">
+                                <i t-att-class="state.ocupado === 'cotizar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-plus'" aria-hidden="true"/> Agregar
+                            </button>
+                            <button t-if="p.publicado and p.foto" type="button" class="o_za_btn o_za_cv_foto" t-att-disabled="!!state.ocupado"
+                                    t-att-aria-label="'Mandar la foto de ' + p.nombre + ' por el QR'" t-on-click="() => this.enviarFoto(p)">
+                                <i t-att-class="state.ocupado === 'foto:' + p.id ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-picture-o'" aria-hidden="true"/> Foto
+                            </button>
+                        </div>
+                    </li>
+                </ul>
+                <p t-if="state.resultados and state.resultados.encontrados > state.resultados.mostrados" class="o_za_ayuda">
+                    Hay <t t-esc="state.resultados.encontrados"/> productos con eso: afina la búsqueda para ver los otros.
+                </p>
+                <p t-if="state.resultados and state.resultados.aviso" class="o_za_ayuda" t-esc="avisoDeBusqueda"/>
+                <p t-if="!tope" class="o_za_ayuda o_za_cv_sin_descuento">Descuento: Gerencia todavía no autorizó ninguno para la Zona.</p>
+            </section>
+
+            <!-- La cotización de la Zona -->
+            <section class="o_za_cv_seccion o_za_cv_cotizacion" aria-label="La cotización">
+                <h4>Cotización<t t-if="mia"> <span class="o_za_cv_numero" t-esc="mia.numero"/></t></h4>
+                <p t-if="!hayLineas" class="o_za_ayuda o_za_cv_vacia">
+                    Todavía no hay productos en la cotización de la Zona: busca uno arriba y agrégalo.
+                </p>
+                <ul t-if="hayLineas" class="o_za_cv_lineas">
+                    <li t-foreach="grupos" t-as="g" t-key="g.linea_id" class="o_za_cv_linea" t-att-data-linea="g.linea_id">
+                        <div class="o_za_cv_linea_nombre">
+                            <strong t-esc="nombreCorto(g.producto)"/>
+                            <span t-if="g.es_combo" class="o_za_cv_etiqueta">Combo</span>
+                            <span class="o_za_cv_linea_precio"><t t-esc="precioMasItbms(g.precio)"/> c/u</span>
+                            <ul t-if="g.piezas.length" class="o_za_cv_piezas">
+                                <li t-foreach="g.piezas" t-as="pieza" t-key="pieza.linea_id" t-esc="nombreCorto(pieza.producto)"/>
+                            </ul>
+                        </div>
+                        <div class="o_za_cv_linea_ctl">
+                            <label class="o_za_cv_ctl">
+                                <span class="o_za_cv_ctl_nombre">Cantidad</span>
+                                <input type="number" min="1" max="999" inputmode="numeric" class="form-control o_za_cv_cantidad_linea"
+                                       t-att-value="g.cantidad" t-att-disabled="!!state.ocupado" t-att-aria-label="'Cantidad de ' + nombreCorto(g.producto)"
+                                       t-on-change="(ev) => this.alCambiarCantidad(g, ev)"/>
+                            </label>
+                            <label t-if="tope" class="o_za_cv_ctl">
+                                <span class="o_za_cv_ctl_nombre">Desc. %</span>
+                                <input type="number" min="0" t-att-max="tope" step="0.5" inputmode="decimal" class="form-control o_za_cv_descuento_linea"
+                                       t-att-value="g.descuento_pct || ''" t-att-disabled="!!state.ocupado" t-att-aria-label="'Descuento en porcentaje de ' + nombreCorto(g.producto)"
+                                       t-on-change="(ev) => this.alCambiarDescuento(g, ev)"/>
+                            </label>
+                            <strong class="o_za_cv_subtotal" t-esc="dolares(g.subtotal)"/>
+                            <button type="button" class="o_za_icono_boton o_za_cv_quitar" t-att-disabled="!!state.ocupado"
+                                    t-att-aria-label="'Quitar ' + nombreCorto(g.producto) + ' de la cotización'" t-on-click="() => this.quitar(g)">
+                                <i class="fa fa-trash-o" aria-hidden="true"/>
+                            </button>
+                        </div>
+                    </li>
+                    <li t-if="envioLinea" class="o_za_cv_linea o_za_cv_envio_linea">
+                        <div class="o_za_cv_linea_nombre"><strong>Envío</strong></div>
+                        <div class="o_za_cv_linea_ctl">
+                            <strong class="o_za_cv_subtotal" t-esc="dolares(envioLinea.subtotal)"/>
+                            <button type="button" class="o_za_icono_boton o_za_cv_quitar_envio" t-att-disabled="!!state.ocupado" aria-label="Quitar el envío de la cotización" t-on-click="quitarEnvio">
+                                <i class="fa fa-trash-o" aria-hidden="true"/>
+                            </button>
+                        </div>
+                    </li>
+                </ul>
+                <p t-if="mia and mia.total > 0" class="o_za_cv_total">Total con ITBMS <strong t-esc="dolares(mia.total)"/></p>
+                <ul t-if="avisos.length" class="o_za_cv_avisos" role="status">
+                    <li t-foreach="avisos" t-as="aviso" t-key="aviso_index"><i class="fa fa-exclamation-triangle" aria-hidden="true"/> <t t-esc="aviso"/></li>
+                </ul>
+                <div t-foreach="ajenas" t-as="a" t-key="a.id" class="o_za_cv_ajena">
+                    <i class="fa fa-lock" aria-hidden="true"/>
+                    Este cliente tiene la cotización <strong t-esc="a.numero"/> (<t t-esc="dolares(a.total)"/>) de otra persona: se ve, pero aquí no se cambia.
+                </div>
+            </section>
+
+            <!-- El envío -->
+            <section class="o_za_cv_seccion o_za_cv_envio" aria-label="El envío">
+                <h4>Envío</h4>
+                <div class="o_za_cv_envio_fila">
+                    <label for="o_za_cv_lugar" class="visually-hidden">A dónde va el envío</label>
+                    <input id="o_za_cv_lugar" type="text" autocomplete="off" class="form-control o_za_cv_lugar" maxlength="120"
+                           placeholder="¿A dónde va? Barrio, PH o punto de referencia" t-att-value="state.lugar"
+                           t-on-input="alEscribirLugar" t-on-keydown="alTeclearLugar"/>
+                    <button type="button" class="o_za_btn o_za_cv_cotizar_envio" t-att-disabled="!!state.ocupado or !hayLineas" t-on-click="() => this.cotizarEnvio()">
+                        <i t-att-class="state.ocupado === 'cotizar' and state.envio === null ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-truck'" aria-hidden="true"/> Cotizar envío
+                    </button>
+                </div>
+                <div t-if="state.envio" class="o_za_cv_envio_resultado" t-att-class="state.envio.agregado ? 'o_agregado' : 'o_falta'" role="status">
+                    <p t-if="textoDelEnvio" t-esc="textoDelEnvio"/>
+                    <p t-elif="state.envio.estado" class="o_za_cv_envio_estado" t-esc="state.envio.estado"/>
+                    <p t-if="state.envio.parecidos and state.envio.parecidos.length" class="o_za_ayuda">
+                        Parecidos: <t t-esc="state.envio.parecidos.join(', ')"/>.
+                    </p>
+                    <div t-if="state.envio.opciones and state.envio.opciones.length" class="o_za_cv_opciones" role="group" aria-label="Elige el lugar">
+                        <button t-foreach="state.envio.opciones" t-as="o" t-key="o.lugar_id" type="button" class="o_za_btn o_za_cv_opcion" t-att-disabled="!!state.ocupado"
+                                t-on-click="() => this.cotizarEnvio(o)"><t t-esc="o.nombre"/><t t-if="o.zona"> · <t t-esc="o.zona"/></t></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mandarle al cliente la cotización, cómo pagar y la factura -->
+            <section class="o_za_cv_seccion o_za_cv_mandar" aria-label="Mandar al cliente">
+                <h4>Mandar al cliente por el QR</h4>
+                <button type="button" class="o_za_btn o_za_primario o_za_cv_mandar_cotizacion" t-att-disabled="!puedeMandarCotizacion" t-on-click="enviarCotizacion">
+                    <i t-att-class="state.ocupado === 'cotizacion' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-file-pdf-o'" aria-hidden="true"/>
+                    <t t-if="state.reenviar or (mia and mia.estado === 'sent')">Volver a mandar la cotización</t><t t-else="">Mandar la cotización</t>
+                </button>
+                <p t-if="mia and mia.estado === 'sent'" class="o_za_ayuda">Ya se la mandaste: si cambias algo, vuelve a mandársela.</p>
+
+                <div t-if="cobrables.length > 1" class="o_za_cv_orden_pago">
+                    <label for="o_za_cv_orden" class="o_za_etiqueta">Para el pedido</label>
+                    <select id="o_za_cv_orden" class="form-select o_za_cv_orden" t-att-value="ordenDePagoId" t-on-change="alElegirOrdenDePago">
+                        <option t-foreach="cobrables" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="o.id === ordenDePagoId">
+                            <t t-esc="o.numero"/> · <t t-esc="dolares(o.total)"/> · <t t-esc="nombreDeEstado(o.estado)"/>
+                        </option>
+                    </select>
+                </div>
+
+                <p class="o_za_etiqueta o_za_cv_como_pagar">Cómo pagar</p>
+                <div class="o_za_cv_pagos" role="group" aria-label="Decirle al cliente cómo pagar">
+                    <button t-foreach="formasDePago" t-as="f" t-key="f.clave" type="button" class="o_za_btn o_za_cv_pago" t-att-data-forma="f.clave"
+                            t-att-class="{ o_no_disponible: !!state.formasNoDisponibles[f.clave] }"
+                            t-att-disabled="!!state.ocupado or !ordenDePago or !!state.formasNoDisponibles[f.clave]"
+                            t-att-title="state.formasNoDisponibles[f.clave] or ''" t-on-click="() => this.enviarPago(f)">
+                        <i t-att-class="state.ocupado === 'pago:' + f.clave ? 'fa fa-circle-o-notch fa-spin' : 'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.nombre"/>
+                    </button>
+                </div>
+                <ul t-if="formasSinHabilitar.length" class="o_za_cv_no_disponibles">
+                    <li t-foreach="formasSinHabilitar" t-as="n" t-key="n.clave"><strong t-esc="n.nombre"/>: <t t-esc="n.motivo"/></li>
+                </ul>
+
+                <t t-if="facturas.length">
+                    <p class="o_za_etiqueta">Factura</p>
+                    <div class="o_za_cv_facturas">
+                        <button t-foreach="facturas" t-as="f" t-key="f.id" type="button" class="o_za_btn o_za_cv_factura" t-att-disabled="!!state.ocupado"
+                                t-on-click="() => this.enviarFactura(f)">
+                            <i t-att-class="state.ocupado === 'factura:' + f.id ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-file-text-o'" aria-hidden="true"/>
+                            Mandar <t t-esc="f.numero"/> (<t t-esc="dolares(f.total)"/>)
+                        </button>
+                    </div>
+                </t>
+            </section>
+
+            <!-- El pago, que lo confirma Caja -->
+            <section class="o_za_cv_seccion o_za_cv_pago_caja" aria-label="El pago y Caja">
+                <h4>Pago y Caja</h4>
+                <p class="o_za_ayuda o_za_cv_solo_caja">
+                    Cuando el cliente mande el comprobante, tócalo en el chat: «Mandar comprobante a Caja». Caja lo valida o lo rechaza;
+                    cuando el pago queda confirmado la venta pasa sola a ventas.
+                </p>
+                <ul t-if="comprobantes.length" class="o_za_cv_comprobantes" aria-label="Comprobantes de este cliente">
+                    <li t-foreach="comprobantes" t-as="c" t-key="c.id" class="o_za_cv_comprobante" t-att-class="'o_' + c.estado" t-att-data-comprobante="c.id">
+                        <strong t-esc="c.orden.numero"/> · <t t-esc="dolares(c.monto_esperado)"/> ·
+                        <span class="o_za_cv_comprobante_estado" t-esc="c.estado_nombre"/>
+                        <t t-if="c.estado === 'rechazado' and c.motivo_rechazo"> · <t t-esc="c.motivo_rechazo"/></t>
+                        <t t-if="c.estado === 'pendiente'"> · lo valida Caja, no tú</t>
+                    </li>
+                </ul>
+
+                <ul t-if="esperandoPago.length" class="o_za_cv_esperando">
+                    <li t-foreach="esperandoPago" t-as="o" t-key="o.id"><strong t-esc="o.numero"/> está confirmada y espera que Caja confirme el pago.</li>
+                </ul>
+
+                <div t-foreach="porCerrar" t-as="o" t-key="o.id" class="o_za_cv_cierre" t-att-data-orden="o.id">
+                    <p><i class="fa fa-check-circle" aria-hidden="true"/> El pago de <strong t-esc="o.numero"/> ya está confirmado y la venta todavía no pasó a ventas.</p>
+                    <button type="button" class="o_za_btn o_za_cv_cerrar_mano" t-att-disabled="!!state.ocupado"
+                            t-att-aria-expanded="state.confirmandoCierre === o.id ? 'true' : 'false'" t-on-click="() => this.pedirCierre(o)">
+                        <i class="fa fa-flag-checkered" aria-hidden="true"/> Cerrar venta a mano
+                    </button>
+                    <div t-if="state.confirmandoCierre === o.id" class="o_za_confirmar_aqui" role="alertdialog" aria-label="Confirmar el cierre de la venta">
+                        <p>Se devuelve <strong t-esc="o.numero"/> al panel de ventas para la entrega. No cambia ningún pago.</p>
+                        <div class="o_za_confirmar_botones">
+                            <button type="button" class="o_za_btn o_za_primario o_za_cv_si_cerrar" t-att-disabled="!!state.ocupado" t-on-click="() => this.cerrarAMano(o)">
+                                <i t-att-class="state.ocupado === 'cierre' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-flag-checkered'" aria-hidden="true"/> Sí, cerrar la venta
+                            </button>
+                            <button type="button" class="o_za_btn o_za_cv_no_cerrar" t-on-click="() => this.pedirCierre(o)">No</button>
+                        </div>
+                    </div>
+                </div>
+
+                <p t-if="state.cierre" class="o_za_exito o_za_cv_cierre_listo" role="status"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="textoDelCierre"/></p>
+                <p t-foreach="yaCerradas" t-as="o" t-key="o.id" class="o_za_ayuda o_za_cv_ya_cerrada"><t t-esc="o.numero"/> ya pasó a ventas.</p>
+            </section>
+        </div>
+    </t>
+
+</templates>

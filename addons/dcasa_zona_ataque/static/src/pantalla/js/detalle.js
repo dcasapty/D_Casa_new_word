@@ -28,7 +28,16 @@ const MS_DEL_AVISO = 6000;
 /** Un mensaje del chat. ``contexto``: es del WhatsApp oficial (se ve en gris y no se responde ahí). */
 export class ZaMensaje extends Component {
     static template = "dcasa_zona_ataque.Mensaje";
-    static props = { m: Object, contexto: { type: Boolean, optional: true }, usuarioId: { type: Number, optional: true }, ahora: { type: Number, optional: true } };
+    static props = {
+        m: Object,
+        contexto: { type: Boolean, optional: true },
+        usuarioId: { type: Number, optional: true },
+        ahora: { type: Number, optional: true },
+        // «Cerrar venta»: el estado del comprobante de este mensaje (sin imagen) y el botón para mandarlo a Caja.
+        comprobante: { type: [Object, { value: null }], optional: true },
+        puedeComprobante: { type: Boolean, optional: true },
+        alMandarComprobante: { type: Function, optional: true },
+    };
 
     get m() {
         return this.props.m;
@@ -84,6 +93,21 @@ export class ZaMensaje extends Component {
         return (this.m.adjuntos || []).filter((a) => a.tipo === "imagen");
     }
 
+    /** Un mensaje del cliente con una foto o un archivo: puede ser un comprobante de pago. */
+    get puedeSerComprobante() {
+        const m = this.m;
+        return m.autor === "cliente" && m.tipo !== "aviso" && m.tipo !== "nota" && (m.adjuntos || []).length > 0;
+    }
+
+    get mostrarBotonComprobante() {
+        const c = this.props.comprobante;
+        return !!this.props.puedeComprobante && this.puedeSerComprobante && (!c || c.estado === "rechazado");
+    }
+
+    get mostrarComprobante() {
+        return !!this.props.comprobante || this.mostrarBotonComprobante;
+    }
+
     get otros() {
         return (this.m.adjuntos || []).filter((a) => a.tipo !== "imagen");
     }
@@ -93,9 +117,29 @@ export class ZaMensaje extends Component {
     }
 }
 
+/**
+ * El recuadro que se abre debajo de la foto de un cliente para mandarla a Caja: el pedido y cómo dijo que pagó. Caja la valida
+ * o la rechaza; la persona no confirma pagos.
+ */
+export class ZaFormularioComprobante extends Component {
+    static template = "dcasa_zona_ataque.FormularioComprobante";
+    static props = {
+        estado: Object,
+        ordenes: Array,
+        alElegirOrden: Function,
+        alElegirForma: Function,
+        alMandar: Function,
+        alCancelar: Function,
+    };
+
+    dolares(valor) {
+        return dolares(valor);
+    }
+}
+
 export class ZaDetalle extends Component {
     static template = "dcasa_zona_ataque.Detalle";
-    static components = { ZaMensaje };
+    static components = { ZaMensaje, ZaFormularioComprobante };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 
     setup() {
@@ -131,6 +175,8 @@ export class ZaDetalle extends Component {
             nota: "",
             descartando: false,
             funcion: null,
+            comprobantes: [],
+            comprobando: null,
             ahora: Date.now(),
         });
         onMounted(() => {
@@ -301,6 +347,28 @@ export class ZaDetalle extends Component {
         return this.za.funciones.find((f) => f.id === this.state.funcion) || null;
     }
 
+    /** ¿Está la función «Cerrar venta»? (de ella salen los comprobantes y los pedidos del cliente). */
+    get hayCierre() {
+        return this.za.funciones.some((f) => f.id === "cerrar_venta");
+    }
+
+    /** ¿Esta persona puede mandar comprobantes a Caja? Solo la persona de la Zona y Gerencia; un agente no. */
+    get puedeMandarComprobante() {
+        const u = this.za.usuario;
+        return this.hayCierre && !!this.tarjeta && !this.cerrado && !!u && (u.es_persona || u.es_gerencia);
+    }
+
+    /** El comprobante más reciente de un mensaje (sin imagen), o ``null``. */
+    comprobanteDe(mensaje) {
+        const del = this.state.comprobantes.filter((c) => c.mensaje_id === mensaje.id);
+        return del.length ? del.reduce((a, b) => (b.id > a.id ? b : a)) : null;
+    }
+
+    /** Los pedidos a los que se les puede asociar un comprobante (con algo por cobrar). */
+    get ordenesParaComprobante() {
+        return (this.tarjeta?.ordenes || []).filter((o) => ["draft", "sent", "sale"].includes(o.estado) && o.total > 0);
+    }
+
     get limites() {
         return limitesParaProgramar();
     }
@@ -345,6 +413,7 @@ export class ZaDetalle extends Component {
             if (!silencioso || (estabaAbajo && hayNuevos)) {
                 this.pegarAlFondo = true;
             }
+            await this.cargarComprobantes(version);
         } catch (error) {
             if (version === this.vCarga && (!silencioso || !s.tarjeta)) {
                 s.error = mensajeDeError(error);
@@ -353,6 +422,21 @@ export class ZaDetalle extends Component {
             if (version === this.vCarga) {
                 s.cargando = false;
             }
+        }
+    }
+
+    /** Los comprobantes que ya se mandaron a Caja por este cliente (sin imagen): su estado se ve debajo de cada foto. */
+    async cargarComprobantes(version) {
+        if (!this.hayCierre) {
+            return;
+        }
+        try {
+            const r = await this.orm.silent.call(MODELO, "za_comprobantes", ["todos", 100]);
+            if (version === this.vCarga) {
+                this.state.comprobantes = r.comprobantes.filter((c) => c.caso_id === this.props.casoId);
+            }
+        } catch {
+            /* el estado de los comprobantes no es esencial: el chat sigue sin él */
         }
     }
 
@@ -408,13 +492,19 @@ export class ZaDetalle extends Component {
         }
     }
 
-    /** El texto que otra función (p. ej. «Tres versiones») pone en la caja. */
-    ponerTexto(texto) {
+    /**
+     * El texto que otra función (p. ej. «Sugerir») pone en la caja. Por omisión la función se cierra; con
+     * ``{ cerrar: false }`` se queda abierta (para elegir otra versión sin volver a pedirlas).
+     */
+    ponerTexto(texto, { cerrar = true } = {}) {
         this.state.texto = String(texto || "");
+        this.state.avisoEnvio = null;
         this.za.guardarBorrador(this.props.casoId, this.state.texto);
-        this.state.funcion = null;
+        if (cerrar) {
+            this.state.funcion = null;
+        }
         if (this.caja.el) {
-            this.caja.el.focus();
+            this.caja.el.focus({ preventScroll: true });
         }
     }
 
@@ -589,6 +679,56 @@ export class ZaDetalle extends Component {
             this.za.quitarCaso(this.props.casoId);
             this.props.alCerrar();
         });
+    }
+
+    // ------------------------------------------------------------------
+    // El comprobante del cliente, a Caja (lo valida SOLO Caja)
+    // ------------------------------------------------------------------
+
+    /** Abre el recuadro para mandar a Caja el comprobante de este mensaje (con el pedido y cómo dijo que pagó). */
+    pedirComprobante(mensaje) {
+        const ordenes = this.ordenesParaComprobante;
+        this.state.comprobando = {
+            mensajeId: mensaje.id, ordenId: ordenes.length ? ordenes[0].id : null, forma: "", enviando: false, error: "",
+        };
+        // El recuadro se abre debajo de la foto: se deja a la vista sin mover el resto del chat.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            this.cuerpo.el?.querySelector(".o_za_comprobante_caja")?.scrollIntoView({ block: "nearest" });
+        }));
+    }
+
+    cancelarComprobante() {
+        this.state.comprobando = null;
+    }
+
+    alElegirOrdenDelComprobante(ev) {
+        this.state.comprobando.ordenId = Number(ev.target.value);
+    }
+
+    alElegirFormaDelComprobante(ev) {
+        this.state.comprobando.forma = ev.target.value;
+    }
+
+    async mandarComprobante() {
+        const c = this.state.comprobando;
+        if (!c || c.enviando || !c.ordenId) {
+            return;
+        }
+        c.enviando = true;
+        c.error = "";
+        try {
+            const kwargs = c.forma ? { forma: c.forma } : {};
+            const r = await this.orm.call(MODELO, "za_enviar_comprobante_a_caja", [this.props.casoId, c.mensajeId, c.ordenId], kwargs);
+            this.state.comprobando = null;
+            this.notification.add(
+                r.ya_estaba ? "Ese comprobante ya estaba con Caja." : "Comprobante mandado a Caja. Ella lo valida; tú no.",
+                { type: "success", title: "Caja" }
+            );
+            await this.cargar({ silencioso: true });
+        } catch (error) {
+            c.error = mensajeDeError(error);
+            c.enviando = false;
+        }
     }
 
     // ------------------------------------------------------------------

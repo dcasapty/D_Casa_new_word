@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Ráfaga»: un cliente a la vez, un toque cada uno. En el celular ocupa toda la pantalla. -->
+    <t t-name="dcasa_zona_ataque.Rafaga">
+        <div class="o_za_rafaga">
+            <!-- Cargando la primera vez -->
+            <p t-if="state.cargando and !datos" class="o_za_cargando" role="status">
+                <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando al siguiente cliente…
+            </p>
+
+            <!-- No se pudo abrir -->
+            <div t-if="state.error" class="o_za_error" role="alert">
+                <t t-esc="state.error"/>
+                <button type="button" class="o_za_btn o_za_rafaga_reintentar" t-on-click="siguiente">Intentar otra vez</button>
+            </div>
+
+            <!-- Terminó la tanda -->
+            <section t-elif="state.resumen" class="o_za_rafaga_fin" role="status">
+                <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-flag-checkered"/></span>
+                <h3 t-if="state.resumen.completa">Completaste la tanda de <t t-esc="state.resumen.enviados"/></h3>
+                <h3 t-else="">Tanda terminada</h3>
+                <p>
+                    Enviaste <strong t-esc="plural(state.resumen.enviados, 'mensaje', 'mensajes')"/><t t-if="state.resumen.saltados"> y dejaste <strong t-esc="state.resumen.saltados"/> para después</t>.
+                </p>
+                <div class="o_za_form_botones">
+                    <button type="button" class="o_za_btn o_za_primario o_za_rafaga_otra" t-on-click="otraTanda">
+                        <i class="fa fa-bolt" aria-hidden="true"/> Empezar otra tanda
+                    </button>
+                    <button type="button" class="o_za_btn o_za_rafaga_cerrar" t-on-click="props.cerrar">Cerrar</button>
+                </div>
+            </section>
+
+            <!-- Apagada, en pausa, sin nadie o con el tope de la hora lleno: el aviso del servidor, con sus palabras -->
+            <section t-elif="datos and !hayCliente" class="o_za_rafaga_aviso" role="status">
+                <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-info-circle"/></span>
+                <h3 t-esc="titularDelAviso"/>
+                <p class="o_za_rafaga_aviso_texto" t-esc="aviso"/>
+                <p t-if="hora and hora.tope" class="o_za_ayuda">Esta hora llevas <t t-esc="hora.enviados"/> de <t t-esc="hora.tope"/>.</p>
+                <div class="o_za_form_botones">
+                    <button t-if="tanda and (tanda.enviados or tanda.saltados)" type="button" class="o_za_btn o_za_rafaga_terminar" t-att-disabled="ocupado" t-on-click="terminar">
+                        <i class="fa fa-flag-checkered" aria-hidden="true"/> Terminar la tanda
+                    </button>
+                    <button t-if="datos.activa" type="button" class="o_za_btn o_za_rafaga_buscar" t-att-disabled="state.cargando" t-on-click="siguiente">
+                        <i class="fa fa-refresh" aria-hidden="true"/> Buscar otra vez
+                    </button>
+                    <button type="button" class="o_za_btn o_za_rafaga_cerrar" t-on-click="props.cerrar">Cerrar</button>
+                </div>
+            </section>
+
+            <!-- El cliente de ahora -->
+            <section t-elif="hayCliente" class="o_za_rafaga_cliente" aria-live="polite">
+                <header class="o_za_rafaga_cabeza">
+                    <p class="o_za_rafaga_posicion"><strong t-esc="posicion"/></p>
+                    <p t-if="hora and hora.tope" class="o_za_rafaga_hora" t-att-class="{ o_poco: hora.quedan lt 4 }">
+                        Esta hora: <t t-esc="hora.enviados"/> de <t t-esc="hora.tope"/>
+                    </p>
+                </header>
+
+                <h3 class="o_za_rafaga_nombre" t-esc="caso.cliente.nombre"/>
+                <p class="o_za_rafaga_porque">
+                    <span t-esc="caso.motivo_ingreso_nombre"/><t t-if="caso.cliente.celular"> · <t t-esc="caso.cliente.celular"/></t>
+                </p>
+                <p t-if="contexto" class="o_za_rafaga_contexto" t-esc="contexto"/>
+
+                <!-- Lo que la IA no pudo escribir, o de dónde salió el texto -->
+                <p t-if="sugerido and !sugerido.ok" class="o_za_error o_za_rafaga_sin_sugerencia" role="alert" t-esc="sugerido.aviso"/>
+                <p t-elif="sugerido and sugerido.origen === 'plantilla' and sugerido.aviso" class="o_za_ayuda o_za_rafaga_plantilla" t-esc="sugerido.aviso"/>
+                <ul t-if="sugerido and sugerido.avisos and sugerido.avisos.length" class="o_za_avisos_versiones">
+                    <li t-foreach="sugerido.avisos" t-as="a" t-key="a_index" t-esc="a"/>
+                </ul>
+
+                <label for="o_za_rafaga_texto" class="o_za_etiqueta">
+                    El mensaje <span class="o_za_rafaga_tono" t-esc="'(' + nombreDelTono + ')'"/> — lo puedes cambiar
+                </label>
+                <textarea id="o_za_rafaga_texto" class="form-control o_za_rafaga_texto" rows="6" t-att-maxlength="maxTexto"
+                          t-att-value="state.texto" t-on-input="alEscribir" t-att-disabled="ocupado"
+                          placeholder="Escribe el mensaje para este cliente…"/>
+
+                <p t-if="state.errorEnvio" class="o_za_error o_za_rafaga_error" role="alert">
+                    <t t-esc="state.errorEnvio"/>
+                    <span t-if="hayTexto" class="o_za_error_aparte"> Tu mensaje sigue aquí, no se perdió.</span>
+                </p>
+                <p t-if="state.ultimoEnvio and !state.errorEnvio" class="o_za_exito o_za_rafaga_ok" role="status">
+                    <i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.ultimoEnvio"/>
+                </p>
+
+                <div class="o_za_rafaga_botones">
+                    <button type="button" class="o_za_btn o_za_primario o_za_rafaga_enviar" t-att-disabled="!puedeEnviar" t-on-click="enviar">
+                        <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Enviar
+                    </button>
+                    <button type="button" class="o_za_btn o_za_rafaga_saltar" t-att-disabled="ocupado" t-on-click="saltar">
+                        <i t-att-class="state.saltando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-step-forward'" aria-hidden="true"/> Saltar
+                    </button>
+                    <button type="button" class="o_za_btn o_za_rafaga_terminar" t-att-disabled="ocupado" t-on-click="terminar">
+                        <i t-att-class="state.terminando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-flag-checkered'" aria-hidden="true"/> Terminar
+                    </button>
+                </div>
+                <p class="o_za_rafaga_pie">
+                    <button type="button" class="o_za_enlace o_za_rafaga_ver_chat" t-on-click="verChat">Ver su chat completo</button>
+                    <span t-if="state.enviadosAhora or state.saltadosAhora" class="o_za_rafaga_cuenta" t-esc="cuenta"/>
+                </p>
+            </section>
+        </div>
+    </t>
+
+</templates>

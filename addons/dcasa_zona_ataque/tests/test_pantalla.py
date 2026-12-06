@@ -171,7 +171,8 @@ class TestLaGuiaYLosArchivos(ZaCase):
         guia = json.loads(leer('dcasa_guia/data/guia.json'))
         tarea = next(t for t in guia['tareas'] if t['id'] == 'zona-ataque')
         self.assertEqual(self.env.ref(tarea['destino']['menu']), self.env.ref('dcasa_zona_ataque.menu_za'))
-        for frase in ('Programar', 'Tomar', 'Devolver al asistente', 'Descartar', 'botón rojo', 'celular'):
+        for frase in ('Programar', 'Tomar', 'Devolver al asistente', 'Descartar', 'botón rojo', 'celular',
+                      'Cerrar venta', 'Nuevo cliente', 'Sugerir', 'Ráfaga', 'Lote de hoy', 'Resultados', 'Caja'):
             self.assertIn(frase, tarea['logras'] + tarea['nota'], frase)
         self.assertLessEqual(len(tarea['titulo']), 90)
         self.assertTrue({'programar mensaje', 'devolver al asistente', 'descartar cliente'} <= set(tarea['palabras']))

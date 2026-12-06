@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Nuevo cliente»: una ventana corta con el celular, el nombre (si lo sabe) y una nota. -->
+    <t t-name="dcasa_zona_ataque.NuevoCliente">
+        <form class="o_za_form_corta o_za_nuevo_cliente" t-on-submit.prevent="registrar" novalidate="novalidate">
+            <p class="o_za_ayuda">
+                Un cliente que conseguiste tú. Queda en tu cola con su caso abierto; el primer mensaje lo escribes tú.
+            </p>
+
+            <label for="o_za_nc_celular" class="o_za_etiqueta">Celular del cliente</label>
+            <input id="o_za_nc_celular" type="tel" inputmode="tel" autocomplete="off" class="form-control o_za_nc_celular"
+                   t-ref="celular" placeholder="Ej.: 6026-1919" maxlength="40" t-model="state.celular"/>
+
+            <label for="o_za_nc_nombre" class="o_za_etiqueta">Nombre (si lo sabes)</label>
+            <input id="o_za_nc_nombre" type="text" autocomplete="off" class="form-control o_za_nc_nombre"
+                   maxlength="100" t-model="state.nombre"/>
+
+            <label for="o_za_nc_nota" class="o_za_etiqueta">Nota (si quieres)</label>
+            <textarea id="o_za_nc_nota" class="form-control o_za_nc_nota" rows="2" maxlength="300" t-model="state.nota"
+                      placeholder="Ej.: lo conocí en la feria y quiere una cama queen"/>
+
+            <p t-if="state.error" class="o_za_error o_za_nc_error" role="alert" t-esc="state.error"/>
+
+            <div class="o_za_form_botones">
+                <button type="submit" class="o_za_btn o_za_primario o_za_nc_registrar" t-att-disabled="!puede">
+                    <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-user-plus'" aria-hidden="true"/> Registrar cliente
+                </button>
+                <button type="button" class="o_za_btn o_za_nc_cancelar" t-on-click="props.cerrar">Cancelar</button>
+            </div>
+        </form>
+    </t>
+
+</templates>

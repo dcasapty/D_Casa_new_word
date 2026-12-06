@@ -20,6 +20,13 @@ _celulares = itertools.count(1)
 URL = '/odoo/zona-de-ataque'
 PERSONA, PERSONA2, GERENTE, VENDEDORA = 'za_ui_persona', 'za_ui_persona2', 'za_ui_gerente', 'za_ui_vendedora'
 TEXTO = "Buenos días, soy Hillary de D'CASA. ¿Pudiste ver la cotización de la cama?"
+# Lo que contesta el Worker de Juan de mentira cuando le piden tres versiones del mensaje (``/odoo/sugerir``).
+VERSIONES = [
+    {'tono': 'suave', 'texto': 'Hola, ¿cómo vas? Te escribo por si te quedó alguna duda; sin apuro.'},
+    {'tono': 'medio', 'texto': "Hola, soy Hillary de D'CASA. ¿Pudiste ver la cotización? Con gusto te ayudo a cerrarla."},
+    {'tono': 'directo', 'texto': '¿Te la separo hoy? Dime y te mando cómo pagar.'},
+]
+CUERPO_SUGERIR = {'ok': True, 'modelo': 'prueba', 'avisos': [], 'versiones': VERSIONES}
 
 # Ayudas para el código que corre en el navegador (mismo patrón que las pruebas de Sofía y de Conversaciones).
 ESPERAR = """
@@ -140,6 +147,7 @@ class PantallaCase(HttpCase):
         entorno.start()
         self.addCleanup(entorno.stop)
         self.llamadas = []
+        self.cuerpo_sugerir = CUERPO_SUGERIR   # cada prueba lo cambia para simular que Juan no contesta
         parche = patch('requests.request', side_effect=self._worker)
         parche.start()
         self.addCleanup(parche.stop)
@@ -155,6 +163,8 @@ class PantallaCase(HttpCase):
         if ruta == '/odoo/revisar':
             texto = (kw.get('json') or {}).get('texto', '')
             return respuesta_http({'ok': True, 'texto': texto, 'quitado': [], 'avisos': []})
+        if ruta == '/odoo/sugerir':
+            return respuesta_http(self.cuerpo_sugerir() if callable(self.cuerpo_sugerir) else self.cuerpo_sugerir)
         return respuesta_http({'ok': True})
 
     def envios_al_worker(self):

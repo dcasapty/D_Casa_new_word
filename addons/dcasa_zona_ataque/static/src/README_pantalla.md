@@ -12,18 +12,31 @@ endpoints propios**: todo es RPC con el servicio `orm`.
 ```
 static/src/pantalla/
 ├── js/
-│   ├── pantalla.js      ZaPantalla (la acción), ZaBarra, ZaPanelDeFuncion, ZaPestana
+│   ├── pantalla.js      ZaPantalla (la acción), ZaBarra, ZaBannerLote, ZaPanelDeFuncion, ZaPestana
 │   ├── encabezado.js    ZaEncabezado (marca, cifras del día, sonido), ZaBotonRojo, ZaAvisoDePausa
 │   ├── cola.js          ZaCola (tablero, filtros, secciones, «Ver más»), ZaTarjeta
-│   ├── detalle.js       ZaDetalle (ficha, chat del QR, contexto del oficial, caja de escribir, tomar/devolver/descartar), ZaMensaje
-│   ├── store.js         ZaStore: el estado compartido, el reloj (cola cada 20 s, latido cada minuto) y los avisos
+│   ├── detalle.js       ZaDetalle (ficha, chat del QR, contexto del oficial, caja de escribir, tomar/devolver/descartar,
+│   │                    comprobantes), ZaMensaje, ZaFormularioComprobante
+│   ├── store.js         ZaStore: el estado compartido, el reloj (cola cada 20 s, latido cada minuto), el aviso del lote
 │   ├── funciones.js     el registro de funciones enchufables (ver abajo) y su detección
-│   ├── formato.js       ayudas PURAS: «hace 5 min», hora de Panamá del selector, filtros, motivos de descarte
+│   ├── cerrar_venta.js  «Cerrar venta» (lugar `caso`)            ┐
+│   ├── nuevo_cliente.js «Nuevo cliente» (lugar `barra`, modal)   │ las seis funciones: cada una se registra al final
+│   ├── tres_versiones.js «Sugerir» (lugar `caja`)                │ de su propio archivo en `dcasa_za_funciones`
+│   ├── rafaga.js        «Ráfaga» (lugar `barra`)                 │
+│   ├── lote.js          «Lote de hoy» (lugar `barra`)            │
+│   ├── mis_resultados.js «Resultados» de la persona (lugar `pestana`) ┘
+│   ├── formato.js       ayudas PURAS: «hace 5 min», hora de Panamá del selector, filtros, motivos, formas de pago, plural
 │   ├── almacenamiento.js  localStorage (filtro, sonido) y sessionStorage (el mensaje a medio escribir), siempre en try/catch
 │   └── sonido.js        el aviso corto (WebAudio, sin archivos)
-├── xml/                 pantalla.xml · cola.xml · detalle.xml  (las plantillas `dcasa_zona_ataque.*`)
-└── scss/pantalla.scss   marca D'CASA + celular + modo noche (todo con variables `--dc-*`, ver «Marca y modo noche»)
+├── xml/                 pantalla · cola · detalle · cerrar_venta · nuevo_cliente · tres_versiones · rafaga · lote ·
+│                        mis_resultados  (las plantillas `dcasa_zona_ataque.*`; la de Gerencia usa `dcasa_zona_ataque.Resultados`)
+└── scss/
+    ├── pantalla.scss             marca D'CASA + celular + modo noche (todo con variables `--dc-*`, ver «Marca y modo noche»)
+    └── pantalla_funciones.scss   lo de las seis funciones (se carga después: el nombre ordena detrás de `pantalla.scss`)
 ```
+
+> Los archivos nuevos van **directamente** en `js/`, `xml/` y `scss/`: el manifiesto los toma con `pantalla/js/*.js` (sin
+> subcarpetas). La pantalla de Gerencia usa clases `o_zr_*` y sus plantillas no se repiten con las de aquí.
 
 ### Cómo se reparte el estado
 
@@ -71,6 +84,11 @@ Nada nuevo por RPC: `za_estado()` devuelve **tres llaves más**:
 * `programar_sugerido`: la próxima apertura del horario laboral (ISO, UTC);
 * `horario_texto`: el horario en palabras.
 
+Y para «Cerrar venta» (segunda vuelta) **solo se agregan llaves** a lo que ya devolvía `za_tarjeta` (nada cambia de nombre):
+cada línea trae `linea_id`, `producto_id`, `descuento_pct`, `es_combo`, `es_pieza`, `grupo_id` y `es_envio`; cada orden, `de_la_zona`,
+`pago_confirmado`, `cerrada` y sus `facturas`; y la ficha trae `ordenes` (las ventas que la pantalla puede cobrar o cerrar). El
+comprobante (`za_comprobantes`) trae `mensaje_id`. Todo en `models/caso_pantalla.py` y `models/comprobante_pantalla.py`.
+
 Y `CRM › Zona de Ataque` (`menu_za`) apunta a `accion_za_pantalla`; la lista de casos de siempre quedó en
 CRM › Configuración › Zona de Ataque › Casos (lista), con su propia dirección (`zona-de-ataque-casos`).
 
@@ -92,21 +110,23 @@ class CerrarVenta extends Component {
 registry.category("dcasa_za_funciones").add("cerrar_venta", { Componente: CerrarVenta });
 ```
 
-`funciones.js` ya conoce estas (con su `lugar`, su ícono y los métodos que esperan; un registro puede cambiar cualquier
-campo, p. ej. `metodos: ["za_mi_metodo"]`, o ser una función nueva del todo):
+`funciones.js` ya conoce estas (con su `lugar`, su ícono y los métodos REALES que esperan; un registro puede cambiar cualquier
+campo, p. ej. `metodos: ["za_mi_metodo"]`, o ser una función nueva del todo). `panel` (solo en `barra`) dice cómo se abre:
+`modal` (ventana corta al centro) o `ancho`.
 
-| id | etiqueta | lugar | método que tiene que existir |
+| id | etiqueta | lugar | métodos que tienen que existir en el servidor |
 |---|---|---|---|
 | `resultados` | Resultados | `pestana` | `za_mis_resultados` |
-| `cerrar_venta` | Cerrar venta | `caso` | `za_cerrar_venta` |
-| `nuevo_cliente` | Nuevo cliente | `barra` | `za_registrar_cliente` |
-| `rafaga` | Ráfaga | `barra` | `za_rafaga_siguiente`, `za_rafaga_enviar`, `za_rafaga_saltar`, `za_rafaga_terminar` |
-| `lote` | Lote de hoy | `barra` | `za_lote_actual`, `za_lote_armar`, `za_lote_aprobar` |
-| `tres_versiones` | Tres versiones | `caja` | `za_sugerencias` |
+| `cerrar_venta` | Cerrar venta | `caso` | `za_buscar_productos`, `za_cotizar`, `za_quitar_linea`, `za_enviar_cotizacion`, `za_enviar_foto_catalogo`, `za_enviar_pago`, `za_enviar_factura`, `za_enviar_comprobante_a_caja`, `za_comprobantes`, `za_cerrar_venta` |
+| `nuevo_cliente` | Nuevo cliente | `barra` (modal) | `za_registrar_cliente` |
+| `rafaga` | Ráfaga | `barra` (ancho) | `za_rafaga_siguiente`, `za_rafaga_enviar`, `za_rafaga_saltar`, `za_rafaga_terminar` |
+| `lote` | Lote de hoy | `barra` (ancho) | `za_lote_actual`, `za_lote_armar`, `za_lote_vista_previa`, `za_lote_quitar`, `za_lote_descartar`, `za_lote_aprobar`, `za_lote_resultados` |
+| `tres_versiones` | Sugerir | `caja` | `za_sugerencias` |
 
-> Los métodos son los que las otras piezas ya publicaron en el servidor (`cierre_api.py`, `cliente_propio.py`,
-> `rafaga.py`, `lote_api.py`, `sugerencias.py`, `resultados_api.py`). **Si una pieza los cambia de nombre, se cambia solo
-> `metodos` en su registro** (o en `FUNCIONES_CONOCIDAS`): mientras el servidor no tenga alguno, la función no se ve.
+> Los métodos son los que las otras piezas publicaron (`cotizacion_api.py`, `cierre_api.py`, `cliente_propio.py`,
+> `sugerencias.py`, `rafaga.py`, `lote_api.py`, `resultados_api.py`) y una prueba (`test_pantalla_funciones.py`) revisa que
+> **cada uno exista** en `za_estado().funciones`. Si una pieza cambia un nombre, se cambia solo `metodos` en
+> `funciones.js`: mientras el servidor no tenga alguno, la función no se ve y no hay botón muerto.
 
 ### Qué recibe cada lugar
 
@@ -114,11 +134,71 @@ campo, p. ej. `metodos: ["za_mi_metodo"]`, o ser una función nueva del todo):
 |---|---|---|
 | `pestana` | una pestaña al lado de «Clientes»; ocupa el cuerpo | `volver()` |
 | `barra` | un botón en la barra; se abre en un panel (en el celular, a pantalla completa) | `cerrar()`, `alCambiarLaCola()` |
-| `caso` | un botón en el detalle de un cliente; se abre dentro del detalle | `caso` (la ficha de `za_tarjeta`), `cerrar()`, `alCambiar()` (vuelve a pedir ficha y chat) |
-| `caja` | un botón al lado de «Enviar»; se abre sobre la caja | `caso`, `texto`, `ponerTexto(texto)`, `cerrar()` |
+| `caso` | un botón en el detalle de un cliente; se abre **al lado** del cliente | `caso` (la ficha de `za_tarjeta`), `comprobantes` (los de este cliente, sin imagen), `cerrar()`, `alCambiar()` (vuelve a pedir ficha y chat) |
+| `caja` | un botón al lado de «Enviar»; se abre sobre la caja | `caso`, `texto`, `ponerTexto(texto, { cerrar })` (con `cerrar: false` se queda abierta), `cerrar()` |
 
 Todos pueden leer el estado con `useState(useEnv().za)` (cola, usuario, `estado`, `esfuerzo`…) y llamar a la API con
 `useService("orm")`. Para que la cola se ponga al día después de algo, llamar `za.refrescar()` o `za.cargarCola()`.
+
+## Cómo quedó cada función
+
+Todas llaman a `dcasa.za.caso.za_*` con el servicio `orm`; las cuentas, los topes y los frenos son del servidor y la
+pantalla muestra lo que contesta, **con sus mismas palabras**.
+
+### Cerrar venta (`caso`) — `cerrar_venta.js`
+
+Un panel **al lado del chat** (de arriba abajo del cliente; en una pantalla no muy ancha la lista se esconde mientras está
+abierto; en el celular ocupa toda la pantalla con «Volver al chat»). De arriba abajo: *Producto* (buscar con precio
+«+ ITBMS» y las existencias REALES, agregar con cantidad y, **solo si Gerencia puso un tope**, el descuento; «Foto» si está
+publicado) → *Cotización* (la de la Zona viene de la ficha: cambiar cantidad o descuento, quitar, total con ITBMS; la de
+una vendedora se ve pero no se toca) → *Envío* (si el lugar no está claro, el servidor dice qué falta y ofrece opciones) →
+*Mandar al cliente por el QR* (la cotización, y «Cómo pagar»: web, tarjeta, Yappy, transferencia, abonos; una forma que el
+servidor dice que no está habilitada se apaga con su motivo; las facturas publicadas) → *Pago y Caja*.
+
+* **La persona NO valida pagos**: **solo Caja** los valida. La pantalla lo dice (arriba y en «Pago y Caja») y no tiene ningún botón de validar.
+* **Comprobante**: el mensaje del cliente con una foto o un archivo trae «Mandar comprobante a Caja» (un recuadro debajo de la
+  foto: el pedido, si hay varios, y cómo dijo que pagó). El estado («Por validar · lo valida Caja, no tú», «Validado»,
+  «Rechazado: motivo») sale de `za_comprobantes` y se pone **debajo de la foto y en el panel, sin repetir la imagen**.
+* **Cerrar venta a mano** solo aparece cuando el pago ya está confirmado (Caja o la pasarela) y la venta no volvió al panel de
+  ventas; pide confirmar en la pantalla y dice «La venta pasó a ventas; le tocó a <vendedora>».
+* Nunca viaja un precio escrito: `za_cotizar` recibe la lista COMPLETA con `producto_id`, `cantidad`, `descuento_pct` y, en un
+  combo, sus `elecciones`; el precio sale del catálogo.
+* Los datos de la ficha (`za_tarjeta`) traen lo que hace falta (ver «Lo que se agregó en el servidor»).
+
+### Nuevo cliente (`barra`, modal) — `nuevo_cliente.js`
+
+Una ventana corta con el celular, el nombre (si lo sabe) y una nota. El servidor dice por qué NO se puede (es del equipo, pidió
+que no le escribamos, ya está en la cola…) y se muestra tal cual. Al registrar, el cliente queda en la cola y se abre su caso.
+
+### Sugerir (`caja`) — `tres_versiones.js`
+
+El botón «Sugerir» de la caja pide una sola vez `za_sugerencias` y muestra tres opciones (Suave · Medio · Directo); cada una
+rellena la caja (editable) y se puede cambiar de versión sin volver a pedir. Si ya hay algo escrito por la persona, se pregunta
+antes de pisarlo. Si Juan no contesta se muestra el aviso del servidor con «Intentar otra vez» y **no se inventa ningún texto**.
+Nada se envía hasta tocar «Enviar».
+
+### Ráfaga (`barra`) — `rafaga.js`
+
+Un cliente a la vez: «7 de 20», quién es, su última frase, el mensaje sugerido (versión Medio, editable; si se cambia sale como
+«propio») y **Enviar / Saltar / Terminar** (barra fija abajo en el celular). Sin tope por hora en Ajustes la ráfaga está apagada
+(aviso amable con el texto del servidor); con el tope lleno el aviso dice a qué hora se sigue.
+
+### Lote de hoy (`barra`) — `lote.js`
+
+El aviso «Sofía armó el lote de hoy: N clientes» sale arriba de la cola (`ZaStore.bannerLote`, se pone al día cada minuto). El
+panel muestra el plan por hora, **el mensaje exacto de cada cliente** y a qué hora sale; se puede quitar a uno, pedirle a Sofía
+que la arme, decir «Hoy no» y **aprobar** (solo la persona; Gerencia ve la lista y el motivo). Aprobar y descartar piden
+confirmar **en la misma pantalla** (nunca `confirm()`); si el servidor dice que faltan, se vuelve a llamar solo. Luego salen lo
+enviado, lo programado (y cuándo) y, en «Resultados», quién contestó, compró o se dio de baja.
+
+### Resultados (`pestana`) — `mis_resultados.js`
+
+Sus tres números estrella, su embudo, sus ventas (un toque abre al cliente), su **comisión en tiempo real** (hoy, este mes,
+ganada, pagada y lo que se le debe) y su esfuerzo, en 7, 30 o 90 días. Si Gerencia todavía no puso las cifras de la comisión
+dice «Gerencia aún no configura la comisión» (nunca un 0 engañoso) y una tasa que no se puede calcular sale como «—».
+Nada de lo que venden las vendedoras. Gerencia que no es persona de la Zona ve dónde están las cifras de todas (la pantalla de
+Gerencia, CRM › Zona de Ataque › Resultados, es otra pieza). El menú «Trabajo» abre esta pantalla y «Resultados» (solo
+Gerencia) la otra: no chocan.
 
 ## Marca y modo noche
 
@@ -135,7 +215,12 @@ Todos pueden leer el estado con `useState(useEnv().za)` (cola, usuario, `estado`
 
 ## Pruebas
 
-* Servidor: `tests/test_pantalla.py` (menú y acción por grupos, `za_estado`, apertura sugerida, Guía, assets).
-* Navegador (Chromium): `tests/test_pantalla_navegador.py` (cola, filtros, abrir, enviar, programar, tomar, devolver,
-  descartar, botón rojo con los dos roles, estado vacío, celular a 390 px, modo noche, funciones enchufadas, reloj y sonido).
+* Servidor: `tests/test_pantalla.py` (menú y acción por grupos, `za_estado`, apertura sugerida, Guía, assets) y
+  `tests/test_pantalla_funciones.py` (lo que `za_tarjeta` y el comprobante agregan; que **cada método** de `funciones.js` exista;
+  el menú «Trabajo» y «Resultados»; las hojas de estilo compilan; marca, minificador y plantillas de los archivos nuevos).
+* Navegador (Chromium, con el Worker de Juan falso): `tests/test_pantalla_navegador.py` (cola, filtros, abrir, enviar, programar,
+  tomar, devolver, descartar, botón rojo con los dos roles, estado vacío, celular a 390 px, modo noche, funciones
+  enchufadas, reloj y sonido) y `tests/test_pantalla_funciones_navegador.py` (cada flujo de las seis funciones: Cerrar venta
+  con buscar, descuento y tope, envío, QR, comprobante a Caja y cerrar a mano; Nuevo cliente; Sugerir; Ráfaga; Lote de hoy
+  y Resultados).
 * `scripts/test.sh dcasa_zona_ataque` corre todo el módulo.

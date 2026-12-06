@@ -136,3 +136,62 @@ export function resumenDeCaso(caso) {
     }
     return partes.join(", ");
 }
+
+/** Cómo se llama cada estado de una venta (los de ``sale.order``), en palabras de la tienda. */
+export const NOMBRES_DE_ESTADO = {
+    draft: "Borrador", sent: "Enviada al cliente", sale: "Venta confirmada", done: "Venta bloqueada", cancel: "Cancelada",
+};
+
+/** Las formas de decirle al cliente cómo pagar (las claves son las de ``za_enviar_pago``). */
+export const FORMAS_DE_PAGO = [
+    { clave: "web", nombre: "Pagar en el sitio", icono: "fa-globe" },
+    { clave: "tarjeta", nombre: "Tarjeta", icono: "fa-credit-card" },
+    { clave: "yappy", nombre: "Yappy", icono: "fa-mobile" },
+    { clave: "transferencia", nombre: "Transferencia", icono: "fa-university" },
+    { clave: "abono", nombre: "Abonos", icono: "fa-calendar-check-o" },
+];
+
+/** Cómo dijo el cliente que pagó, para el comprobante (las claves son las de ``za_enviar_comprobante_a_caja``). */
+export const FORMAS_DE_COMPROBANTE = [
+    { clave: "yappy", nombre: "Yappy" },
+    { clave: "transferencia", nombre: "Transferencia" },
+    { clave: "otra", nombre: "Otra" },
+];
+
+/** «12.5 %» (o «—» si no hay con qué compararlo: nunca un «0 %» que engañe). */
+export function porcentaje(valor) {
+    return valor === null || valor === undefined ? "—" : String(valor) + " %";
+}
+
+/** «$300.00 + ITBMS»: un precio de lista (sin impuesto) como lo dice la tienda. */
+export function precioMasItbms(valor) {
+    return valor === null || valor === undefined ? "" : dolares(valor) + " + ITBMS";
+}
+
+/** Un texto de unidades libres: «12 libres», «Agotado» o, si no se controla el inventario, «Sin inventario». */
+export function existenciasTexto(libres) {
+    if (libres === null || libres === undefined) {
+        return "Sin control de inventario";
+    }
+    return libres <= 0 ? "Agotado" : libres === 1 ? "1 libre" : libres + " libres";
+}
+
+/** «hace 3 días» → solo el día: «5 dic» (un día como lo da el servidor, ``AAAA-MM-DD``). */
+export function diaCorto(texto) {
+    const [ano, mes, dia] = String(texto || "").split("-").map(Number);
+    if (!ano || !mes || !dia) {
+        return texto || "";
+    }
+    const meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    return dia + " " + meses[mes - 1];
+}
+
+/** Un texto del servidor que termina en «m..» (la hora ya lleva su punto): se deja uno solo. */
+export function sinPuntoDoble(texto) {
+    return String(texto || "").replace(/\.{2,}$/, ".");
+}
+
+/** «1 cliente» / «3 clientes»: el número con su palabra en singular o plural. */
+export function plural(n, uno, varios) {
+    return n + " " + (n === 1 ? uno : varios);
+}

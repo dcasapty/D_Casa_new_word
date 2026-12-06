@@ -9,6 +9,7 @@
             <ZaEncabezado/>
             <ZaAvisoDePausa t-if="za.pausada"/>
             <ZaBarra/>
+            <ZaBannerLote t-if="za.bannerLote and !za.panel and !hayDetalle"/>
 
             <!-- Sin permiso o sin poder abrir: se dice claro y se ofrece reintentar. -->
             <div t-if="za.error and !za.casos.length" class="o_za_cuerpo o_za_falla" role="alert">
@@ -135,18 +136,32 @@
         </nav>
     </t>
 
-    <!-- Una función de la barra, abierta en un panel (en el celular, a pantalla completa). -->
+    <!-- Una función de la barra, abierta en un panel: lateral (el de siempre), ancho, o una ventana corta en el centro
+         («modal»). En el celular, las tres ocupan toda la pantalla. -->
     <t t-name="dcasa_zona_ataque.PanelDeFuncion">
-        <div t-if="funcion" class="o_za_panel_funcion" role="dialog" aria-modal="true" t-att-aria-label="funcion.etiqueta">
-            <header class="o_za_panel_cabeza">
-                <h2><i t-att-class="'fa ' + funcion.icono" aria-hidden="true"/> <t t-esc="funcion.etiqueta"/></h2>
-                <button type="button" class="o_za_icono_boton" aria-label="Cerrar" t-on-click="cerrar">
-                    <i class="fa fa-times" aria-hidden="true"/>
-                </button>
-            </header>
-            <div class="o_za_panel_cuerpo">
-                <t t-component="funcion.Componente" cerrar.bind="cerrar" alCambiarLaCola.bind="alCambiarLaCola"/>
+        <t t-if="funcion">
+            <div t-if="funcion.panel === 'modal'" class="o_za_velo" t-on-click="cerrar"/>
+            <div class="o_za_panel_funcion" t-attf-class="o_za_panel_{{ funcion.panel or 'lateral' }}" role="dialog" aria-modal="true"
+                 t-att-aria-label="funcion.etiqueta" t-att-data-funcion="funcion.id" tabindex="-1" t-on-keydown="alTeclear">
+                <header class="o_za_panel_cabeza">
+                    <h2><i t-att-class="'fa ' + funcion.icono" aria-hidden="true"/> <t t-esc="funcion.etiqueta"/></h2>
+                    <button type="button" class="o_za_icono_boton o_za_panel_cerrar" aria-label="Cerrar" t-on-click="cerrar">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+                <div class="o_za_panel_cuerpo">
+                    <t t-component="funcion.Componente" cerrar.bind="cerrar" alCambiarLaCola.bind="alCambiarLaCola"/>
+                </div>
             </div>
+        </t>
+    </t>
+
+    <!-- El aviso de la lista de hoy que armó Sofía: un toque y se abre. -->
+    <t t-name="dcasa_zona_ataque.BannerLote">
+        <div class="o_za_banner_lote" role="status">
+            <i class="fa fa-list-ol o_za_banner_icono" aria-hidden="true"/>
+            <p class="o_za_banner_texto"><strong t-esc="banner.titulo"/> <span t-esc="banner.detalle"/></p>
+            <button type="button" class="o_za_btn o_za_primario o_za_banner_boton" t-on-click="abrir">Revisar el lote</button>
         </div>
     </t>
 

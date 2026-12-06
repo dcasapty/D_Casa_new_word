@@ -8,7 +8,7 @@
  *  - Se mantiene al día sola (cola cada 20 s con la pestaña a la vista) y avisa cuando un cliente contesta: sube al tope,
  *    suena (si la persona lo dejó encendido y ya tocó la pantalla) y el número queda en el título de la pestaña.
  */
-import { Component, onMounted, onWillUnmount, useEffect, useState, useSubEnv } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, useEffect, useEnv, useState, useSubEnv } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { usarAtrasDelTelefono } from "@dcasa_conversaciones/js/atras";
@@ -78,6 +78,32 @@ export class ZaPanelDeFuncion extends Component {
     alCambiarLaCola() {
         return this.za.cargarCola();
     }
+
+    /** Escape cierra el panel (como en cualquier ventana). */
+    alTeclear(ev) {
+        if (ev.key === "Escape") {
+            ev.stopPropagation();
+            this.cerrar();
+        }
+    }
+}
+
+/** El aviso de la lista de hoy («Sofía armó el lote de hoy: 12 clientes»): un toque abre la función «Lote de hoy». */
+export class ZaBannerLote extends Component {
+    static template = "dcasa_zona_ataque.BannerLote";
+    static props = [];
+
+    setup() {
+        this.za = useState(useEnv().za);
+    }
+
+    get banner() {
+        return this.za.bannerLote || { titulo: "", detalle: "" };
+    }
+
+    abrir() {
+        this.za.abrirPanel("lote");
+    }
 }
 
 /** La pestaña elegida (p. ej. «Resultados»): su componente ocupa el cuerpo. */
@@ -100,7 +126,7 @@ export class ZaPestana extends Component {
 
 export class ZaPantalla extends Component {
     static template = "dcasa_zona_ataque.Pantalla";
-    static components = { ZaEncabezado, ZaAvisoDePausa, ZaBarra, ZaCola, ZaDetalle, ZaPanelDeFuncion, ZaPestana };
+    static components = { ZaEncabezado, ZaAvisoDePausa, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaPanelDeFuncion, ZaPestana };
     static props = ["*"];
 
     setup() {
