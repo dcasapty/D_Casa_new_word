@@ -421,6 +421,68 @@ Queda por cuidar, durante la construcción:
 4. **Cifras de la dueña** (comisión de la Zona, % que se divide, bono, descuento máximo, tiempo de vuelta a Juan, tope de la
    ráfaga): vacías de fábrica; no se enciende nada que dependa de una cifra hasta que ella la ponga.
 
+## Contratos entre piezas (para quien programa; 2026-12-06)
+
+Quien programa una pieza **no cambia** lo que otra pieza consume sin avisar. Dueños de archivos: **núcleo** =
+`addons/dcasa_zona_ataque/**` (nuevo) y cambios pequeños en `dcasa_sofia`; **Juan** = `juan/**`; **MCP** =
+`addons/dcasa_brian/**` y `addons/dcasa_conversaciones/models/brian_conversaciones*.py`; **puente** = `puente-wa/**` y la
+restricción de `qr_primeros_por_dia` en `dcasa_conversaciones/models/ajustes.py`.
+
+**C1. `estado['zona']` (Odoo → Worker).** `dcasa.conversacion._estado_para_worker` (la sobrescribe el módulo del núcleo,
+como ya hacen Camila y el seguimiento por QR con `contexto_previo`, `campana_correo`, `permiso_correo`) agrega la llave
+`zona` **solo** si la conversación pertenece a un caso abierto de la Zona; si no, la llave **no existe**:
+
+```json
+"zona": {
+  "activo": true,
+  "firma": "Hillary",                 // primer nombre de la vendedora original; sin ella: «el equipo de D'CASA»
+  "descuento_max_pct": 5.0,           // null = NO está autorizado a ofrecer descuento (vacío de fábrica)
+  "puede_confirmar_pagos": false,     // siempre false: solo Caja confirma pagos
+  "seguimiento_n": 1,                 // 1 o 2 cuando se redacta un seguimiento; null en una respuesta normal
+  "seguimientos_max": 2,
+  "urgencia_solo_con_stock": true     // «quedan 2» solo con lo que ya devolvió la herramienta de existencias
+}
+```
+
+El Worker en **modo Zona** (cuando existe `estado.zona.activo`): voz «de pana», muy persuasivo y de cierre; firma con
+`firma` («Buenos días, soy Hillary de D'CASA»); nunca ofrece más descuento que `descuento_max_pct` (si es `null`, ninguno);
+nunca promete lo que no devolvió una herramienta; **nunca** confirma pagos (manda al cliente el comprobante a Caja);
+contesta a cualquier hora; si el cliente le pregunta si es una persona o un robot, **dice la verdad** («soy el asistente
+virtual de D'CASA») y sigue ayudando; maneja las objeciones (está caro, lo voy a pensar, lo consulto con mi pareja, lo vi
+más barato y más) sin presionar con mentiras ni nombrar a la competencia; nada de «remate» ni «¡CORRE!». El texto de
+salida pasa por la guardia de siempre.
+
+**C2. Rutas nuevas o ampliadas del Worker** (Bearer `JUAN_WORKER_TOKEN`, como el resto de `/odoo/*`):
+
+* `POST /odoo/revisar` `{ "texto": "...", "canal": "whatsapp_qr", "precios_ok": ["$1,234.00"] }` →
+  `{ "ok": true, "texto": "<limpio>", "quitado": ["..."], "avisos": ["..."] }`. Corre `analizar` + `quitarGraves` de
+  `juan/src/dcasa/salvaguardas.ts` sobre un texto que escribió una persona o un agente. Si no se puede revisar, contesta
+  `{ "ok": false, "causa": "no_se_pudo_revisar" }` y Odoo **no envía** (falla cerrado).
+* `POST /odoo/sugerir` acepta `"versiones": true` y entonces contesta
+  `{ "ok": true, "versiones": [{"tono":"suave","texto":"..."},{"tono":"medio","texto":"..."},{"tono":"directo","texto":"..."}], "avisos": [...], "modelo": "..." }`
+  (y `texto` = la versión «medio», para no romper a quien ya lo usa). Si `estado.zona` viene en la conversación, las tres
+  versiones siguen las reglas del modo Zona.
+* `POST /odoo/seguimiento` en modo Zona redacta el seguimiento n.º 1 o 2 con las reglas del modo Zona (firma, tono, sin
+  descuento sobre el tope).
+
+**C3. Herramientas MCP para agentes (dcasa_brian).** El registro `@herramienta` gana la opción `agentes=True|False`
+(por omisión `False`): un **usuario agente** (miembro de un grupo marcado como «agente», p. ej.
+`dcasa_zona_ataque.group_za_agente`, que se busca por `env.ref(..., raise_if_not_found=False)`) **solo** ve y corre las
+herramientas con `agentes=True`. El estado del turno del MCP trae `canal='mcp'` y `agente=True|False`, y el controlador
+crea el estado del turno para que `texto_externo` (la defensa contra instrucciones escondidas en lo que escribe el cliente)
+**sí** funcione por MCP. Las acciones **sensibles** de un agente las confirma una persona (la del grupo
+`dcasa_zona_ataque.group_za_persona` o Gerencia) y queda `confirmado_por` en `brian.accion`. Hay un interruptor global
+«pausar agentes» (parámetro del sistema `dcasa_brian.agentes_pausados`) que corta todo lo que escribe un agente.
+
+**C4. Ajuste del tope de personas nuevas.** `qr_primeros_por_dia`: **0 = sin tope** (hoy 1–15). El puente
+(`LIMITE_FRIOS_DIA`): **0 = sin tope**; `wrangler.jsonc` **sigue en 15** hasta que la dueña encienda la Zona «sin tope» (entonces
+se cambia a 0 y se despliega el puente).
+
+**C5. Modelos del núcleo que otras piezas usan** (los crea el núcleo; las partes de pantalla, medición y MCP de la Zona
+se escriben **después** de que existan): `dcasa.za.caso` (+ `lead_id`, `partner_id`, `conversacion_id`, `etapa`,
+`atiende`), `dcasa.za.evento` (libro inmutable), `dcasa.za.ruta` (hitos del cliente), `dcasa.za.ajustes` (singleton, vacío
+de fábrica), campo `dcasa_za_caso_id` en `sale.order` y `crm.lead`.
+
 ## Riesgos
 
 * **Sin tope de personas nuevas y envío masivo desde el QR** es lo que más delata a un número (la guía del puente lo
