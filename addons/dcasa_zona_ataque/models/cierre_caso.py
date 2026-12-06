@@ -1,20 +1,20 @@
 """Cerrar la venta: cuando Caja confirma el pago, la Zona cierra el caso y DEVUELVE la venta al panel de ventas.
 
 El flujo real de la tienda (``dcasa_base.models.cobros``): la cotización se confirma, la factura sale del pedido y
-**Caja la cobra** con «Pagar». Lo que une los dos mundos es el primer pago confirmado de una factura de un pedido que la
-Zona atribuyó a un caso (``dcasa_za_caso_id``): ver ``cierre_pago.py``. Aquí está lo que pasa entonces.
+**Caja la cobra** con «Pagar». Lo que une los dos mundos es el primer pago confirmado de una factura de un pedido que
+la Zona atribuyó a un caso (``dcasa_za_caso_id``): ver ``cierre_pago.py``. Aquí está lo que pasa entonces.
 
 ``dcasa.za.caso._al_cerrarse_la_venta(orden)`` es EL GANCHO (contrato con la pieza de medición, que lo extiende con
 ``_inherit`` y ``super()``; no se sobrescribe después): cierra el caso (etapa «Cerrado»), anota el hito «Compró» en la
-ruta del cliente y la venta en el libro y devuelve la venta al panel de ventas con la vendedora de la entrega. Corre UNA
-sola vez por venta (``sale.order.dcasa_za_cerrada_en``): si ya había corrido, devuelve ``{'ya_estaba': True}`` y quien lo
-extiende no hace nada. Nunca paga ni calcula comisiones: eso es de la medición.
+ruta del cliente y la venta en el libro y devuelve la venta al panel de ventas con la vendedora de la entrega. Corre
+UNA sola vez por venta (``sale.order.dcasa_za_cerrada_en``): si ya había corrido, devuelve ``{'ya_estaba': True}`` y
+quien lo extiende no hace nada. Nunca paga ni calcula comisiones: eso es de la medición.
 
-**La entrega** (la logística sigue siendo de las vendedoras): el reparto de siempre (``dcasa.conversacion._repartir_parejo``)
-le da la venta, PAREJO, a una vendedora; la venta queda a su nombre (salvo una venta online de la web, que no se toca: la
-comisión web es de quien la tiene), el chat del QR se le abre solo a ella (``entrega_id``: las reglas de visibilidad ya
-lo respetan) para coordinar la entrega, y se le avisa por Telegram. Si algo de eso falla, el caso queda cerrado igual y
-el pago no se toca: la entrega se rescata a mano.
+**La entrega** (la logística sigue siendo de las vendedoras): el reparto de siempre
+(``dcasa.conversacion._repartir_parejo``) le da la venta, PAREJO, a una vendedora; la venta queda a su nombre (salvo
+una venta online de la web, que no se toca: la comisión web es de quien la tiene), el chat del QR se le abre solo a
+ella (``entrega_id``: las reglas de visibilidad ya lo respetan) para coordinar la entrega, y se le avisa por Telegram.
+Si algo de eso falla, el caso queda cerrado igual y el pago no se toca: la entrega se rescata a mano.
 """
 import logging
 
@@ -58,6 +58,21 @@ class ZaCasoCierre(models.Model):
         for orden in self.sudo().orden_ids.filtered(lambda o: o.state in ESTADOS_DE_VENTA):
             montos |= _montos_de(orden)
         return sorted(montos)
+
+    # ------------------------------------------------------------------
+    # Una etapa que se salta no borra su fecha
+    # ------------------------------------------------------------------
+
+    def _subir_a(self, etapa, canal='sistema', usuario=None, detalle=None):
+        """El embudo nunca retrocede (``_subir_a`` no hace nada si la etapa ya pasó), pero ``contactado_en`` es lo que
+        dice que la Zona YA le escribió al cliente (con él se sabe que el siguiente mensaje no es otro «primer
+        mensaje» que el «un solo intento» frenaría). Si el caso ya estaba «Cotizado» (el mantenimiento o
+        ``za_cotizar`` lo subió antes de escribirle) o «Respondió», el primer mensaje igual deja su fecha."""
+        movido = super()._subir_a(etapa, canal, usuario, detalle)
+        if not movido and etapa == 'contactado' and self.etapa in ('respondio', 'cotizado') \
+                and not self.sudo().contactado_en:
+            self.sudo().write({'contactado_en': fields.Datetime.now()})
+        return movido
 
     # ------------------------------------------------------------------
     # Avisos
@@ -150,9 +165,9 @@ class ZaCasoCierre(models.Model):
             return self.env['res.users']
 
     def _za_elegir_vendedora(self, orden):
-        """``(vendedora, razón)``: la que ya tiene la entrega de este cliente (``entrega_id``) o, si no hay, la del reparto
-        PAREJO de siempre: su vendedora de siempre o quien lleva menos hoy. Con el chat del QR del caso, el reparto lo
-        deja anotado en su libro; sin chat, se elige igual con el mismo orden."""
+        """``(vendedora, razón)``: la que ya tiene la entrega de este cliente (``entrega_id``) o, si no hay, la del
+        reparto PAREJO de siempre: su vendedora de siempre o quien lleva menos hoy. Con el chat del QR del caso, el
+        reparto lo deja anotado en su libro; sin chat, se elige igual con el mismo orden."""
         self.ensure_one()
         Reparto = self.env['dcasa.reparto']
         vacio = self.env['res.users']
@@ -185,8 +200,8 @@ class ZaCasoCierre(models.Model):
         if not vendedora:
             gerencia = self.env['dcasa.reparto']._gerencia_que_recibe_avisos()
             caso._za_avisar_a(gerencia, self.env._(
-                '⚠️ La venta %(orden)s de %(cliente)s ya está pagada, pero no hay una vendedora a quien darle la entrega. '
-                'Asígnala a mano.', orden=orden.name, cliente=cliente))
+                '⚠️ La venta %(orden)s de %(cliente)s ya está pagada, pero no hay una vendedora a quien darle la '
+                'entrega. Asígnala a mano.', orden=orden.name, cliente=cliente))
             return self.env['res.users']
         caso.write({'entrega_id': vendedora.id})
         # Una venta online de la web no cambia de dueña (su comisión no se toca); las demás quedan a nombre de quien

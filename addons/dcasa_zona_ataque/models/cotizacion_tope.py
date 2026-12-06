@@ -1,11 +1,11 @@
-"""El tope de descuento PROPIO de la Zona también vale cuando una persona de la Zona (o un agente) toca las líneas de una
-venta de la Zona por el camino normal de Ventas.
+"""El tope de descuento PROPIO de la Zona también vale cuando una persona de la Zona (o un agente) toca las líneas
+de una venta de la Zona por el camino normal de Ventas.
 
 ``za_cotizar`` ya lo hace cumplir (con sudo, mirando ``dcasa.za.ajustes.descuento_max_pct``). Aquí se cierra el otro
-camino: la persona de la Zona también es Vendedora y podría rebajar la línea desde la pantalla de Ventas con el tope de las
-vendedoras (el de Ajustes de Ventas, que puede ser más alto). Mientras la venta sea de un caso de la Zona, quien no es
-Gerencia no deja una línea con más descuento que el de la Zona (vacío = ninguno). El descuento que Gerencia autoriza con su
-clave corre con ``sudo`` y no pasa por aquí.
+camino: la persona de la Zona también es Vendedora y podría rebajar la línea desde la pantalla de Ventas con el tope
+de las vendedoras (el de Ajustes de Ventas, que puede ser más alto). Mientras la venta sea de un caso de la Zona,
+quien no es Gerencia no deja una línea con más descuento que el de la Zona (vacío = ninguno). El descuento que
+Gerencia autoriza con su clave corre con ``sudo`` y no pasa por aquí.
 """
 from odoo import models
 from odoo.exceptions import ValidationError

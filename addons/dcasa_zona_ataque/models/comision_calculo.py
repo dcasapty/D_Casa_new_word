@@ -27,10 +27,9 @@ class ZaAtribucionComision(models.Model):
 
     @api.model
     def _cuando_rige(self, venta):
-        """El momento con que se miran las cifras: ahora; y si la venta se pagó antes (la atribuyó el cron), el final del
-        día de pago, para no usar cifras que todavía no existían."""
-        ahora = fields.Datetime.now()
-        return min(ahora, self._fin_del_dia(venta.pagada_el)) if venta.pagada_el else ahora
+        """El momento con que se miran las cifras: cuando el sistema registró el cobro que completó la venta. Una versión que
+        Gerencia guarda después de ese cobro nunca lo toca."""
+        return venta.cobrada_en or fields.Datetime.now()
 
     def _calcular_comision_segura(self):
         """Calcula y asienta la comisión sin que nada pueda tumbar a quien llama (el cobro de una factura)."""

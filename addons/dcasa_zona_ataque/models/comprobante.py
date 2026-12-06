@@ -9,10 +9,10 @@ Reglas (todas en el servidor):
 
 * El adjunto es SENSIBLE: nunca se le devuelve a un agente (ni su imagen ni su texto) y nada de lo que dice se escribe
   en los registros del servidor. La imagen solo la leen Caja, Gerencia y contabilidad (campo con grupos).
-* Solo Caja valida o rechaza (``dcasa_base.models.cobros``: Caja, Gerencia, contabilidad y administradores). La persona
-  de la Zona y los agentes, no. Un agente nunca, aunque su usuario tuviera Caja.
-* Validar usa el asistente «Pagar» de siempre sobre la factura publicada del pedido (``account.payment.register``):
-  el primer abono de al menos la mitad, quién cobra y el resto de las reglas del dinero son las de siempre; aquí no se
+* Solo Caja valida o rechaza (``dcasa_base.models.cobros``: Caja, Gerencia, contabilidad y administradores). La
+  persona de la Zona y los agentes, no. Un agente nunca, aunque su usuario tuviera Caja.
+* Validar usa el asistente «Pagar» de siempre sobre la factura publicada del pedido (``account.payment.register``): el
+  primer abono de al menos la mitad, quién cobra y el resto de las reglas del dinero son las de siempre; aquí no se
   inventa ninguna.
 * Lo que se escribió no se edita ni se borra a mano: cambia con los botones y las pruebas lo vigilan.
 """
@@ -124,6 +124,8 @@ class ZaComprobante(models.Model):
         return super().write(vals)
 
     def unlink(self):
+        if not self.env.su:
+            raise AccessError(self.env._('Los comprobantes no se borran: se validan o se rechazan.'))
         raise UserError(self.env._('Los comprobantes no se borran: se validan o se rechazan.'))
 
     # ------------------------------------------------------------------
@@ -207,8 +209,8 @@ class ZaComprobante(models.Model):
 
     @api.private
     def _despues_de_resolver(self, estado):
-        """Lo que queda dicho cuando Caja valida o rechaza (con sudo: quien llama ya comprobó que es Caja): una nota en el
-        pedido, el libro de la Zona y un aviso a la persona. Un aviso que falle nunca deshace lo que hizo Caja."""
+        """Lo que queda dicho cuando Caja valida o rechaza (con sudo: quien llama ya comprobó que es Caja): una nota en
+        el pedido, el libro de la Zona y un aviso a la persona. Un aviso que falle nunca deshace lo que hizo Caja."""
         self.ensure_one()
         caso, orden = self.caso_id.sudo(), self.orden_id.sudo()
         caja = self.env.user

@@ -104,10 +104,13 @@ export class ZaDetalle extends Component {
         this.za = useState(useEnv().za);
         this.cuerpo = useRef("cuerpo");
         this.caja = useRef("caja");
+        this.titulo = useRef("titulo");
         this.motivos = MOTIVOS_DE_DESCARTE;
         this.maxTexto = MAX_TEXTO;
         this.relojes = new Set();
         this.pegarAlFondo = true;
+        /** Cuenta las cargas: la respuesta de una carga vieja nunca pisa lo que llegó después (tomar, devolver, enviar…). */
+        this.vCarga = 0;
         this.state = useState({
             cargando: true,
             error: null,
@@ -130,7 +133,14 @@ export class ZaDetalle extends Component {
             funcion: null,
             ahora: Date.now(),
         });
-        onMounted(() => this.cargar());
+        onMounted(() => {
+            // En el celular el cliente reemplaza a la lista: el foco pasa a su nombre (el teclado y el lector de pantalla no
+            // se quedan en una tarjeta que ya no se ve).
+            if (this.props.estrecha && this.titulo.el) {
+                this.titulo.el.focus({ preventScroll: true });
+            }
+            this.cargar();
+        });
         onPatched(() => {
             if (this.pegarAlFondo && this.cuerpo.el) {
                 this.cuerpo.el.scrollTop = this.cuerpo.el.scrollHeight;
@@ -213,7 +223,8 @@ export class ZaDetalle extends Component {
     }
 
     get filas() {
-        return filasDeLaCaja(this.state.texto);
+        // Cuántas letras caben en una línea (en el celular, menos): para que la caja muestre todo lo escrito.
+        return filasDeLaCaja(this.state.texto, 2, 8, this.props.estrecha ? 30 : 64);
     }
 
     /** Por qué la caja no deja escribir (o vacío si deja). */
@@ -292,6 +303,7 @@ export class ZaDetalle extends Component {
     async cargar({ silencioso = false } = {}) {
         const id = this.props.casoId;
         const s = this.state;
+        const version = ++this.vCarga;
         if (!silencioso) {
             s.cargando = true;
         }
@@ -300,6 +312,9 @@ export class ZaDetalle extends Component {
                 this.orm.silent.call(MODELO, "za_tarjeta", [id]),
                 this.orm.silent.call(MODELO, "za_mensajes", [id]),
             ]);
+            if (version !== this.vCarga) {
+                return;
+            }
             const estabaAbajo = this.estaAbajo();
             s.tarjeta = tarjeta;
             this.za.actualizarFila(tarjeta);
@@ -322,11 +337,13 @@ export class ZaDetalle extends Component {
                 this.pegarAlFondo = true;
             }
         } catch (error) {
-            if (!silencioso || !s.tarjeta) {
+            if (version === this.vCarga && (!silencioso || !s.tarjeta)) {
                 s.error = mensajeDeError(error);
             }
         } finally {
-            s.cargando = false;
+            if (version === this.vCarga) {
+                s.cargando = false;
+            }
         }
     }
 
@@ -522,6 +539,7 @@ export class ZaDetalle extends Component {
 
     tomar() {
         return this.accion("tomar", "za_tomar", [this.props.casoId], (tarjeta) => {
+            this.vCarga++;
             this.state.tarjeta = tarjeta;
             this.za.actualizarFila(tarjeta);
             this.avisar("Listo: lo tienes tú. El asistente se calla mientras lo tengas.");
@@ -538,6 +556,7 @@ export class ZaDetalle extends Component {
         const nota = this.state.nota.trim();
         const args = nota ? [this.props.casoId, nota] : [this.props.casoId];
         return this.accion("devolver", "za_devolver_al_asistente", args, (tarjeta) => {
+            this.vCarga++;
             this.state.tarjeta = tarjeta;
             this.state.devolviendo = false;
             this.state.nota = "";

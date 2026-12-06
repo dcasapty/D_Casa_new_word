@@ -2,9 +2,9 @@
 Panamá.
 
 Es el candado de base del límite por hora (``dcasa.za.ajustes.rafaga_por_hora``): dos clics a la vez, o una ráfaga y una
-aprobación a la vez, no se pasan del tope. Reservar un lugar es UN solo ``UPDATE`` con la condición «si todavía cabe»: la
-base lo hace de uno en uno (una segunda petición espera a la primera y Odoo la repite sola si chocan), así que no hace
-falta contar por aparte. Un lugar reservado dentro de un ``savepoint`` se devuelve solo si el envío falla.
+aprobación a la vez, no se pasan del tope. Reservar un lugar es UN solo ``UPDATE`` con la condición «si todavía
+cabe»: la base lo hace de uno en uno (una segunda petición espera a la primera y Odoo la repite sola si chocan), así
+que no hace falta contar por aparte. Un lugar reservado dentro de un ``savepoint`` se devuelve solo si el envío falla.
 
 Las filas no las toca nadie por RPC: solo Gerencia las lee y se escriben con SQL desde aquí.
 """
@@ -23,7 +23,8 @@ class ZaCupo(models.Model):
     enviados = fields.Integer('Enviados o apartados', readonly=True, default=0)
 
     _hora_unica = models.Constraint('UNIQUE(hora)', 'Ya hay un renglón para esa hora.')
-    _enviados_no_negativos = models.Constraint('CHECK(enviados >= 0)', 'Los envíos de una hora no pueden ser negativos.')
+    _enviados_no_negativos = models.Constraint('CHECK(enviados >= 0)',
+                                               'Los envíos de una hora no pueden ser negativos.')
 
     @api.private
     @api.model

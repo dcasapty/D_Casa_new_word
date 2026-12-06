@@ -1,18 +1,18 @@
 """Los dos asistentes de Caja para un comprobante de la Zona: «Validar» y «Rechazar con motivo».
 
-«Validar» NO inventa reglas de dinero: registra el pago con el asistente «Pagar» de siempre (``account.payment.register``,
-el mismo que usa Brian con ``registrar_pago`` y que revisa el primer abono de al menos la mitad, quién cobra y lo demás
-en ``dcasa_base`` y ``dcasa_invoice``) sobre la factura publicada del pedido, y lo hace CON EL USUARIO DE CAJA (sin
-``sudo``): lo que Caja no puede cobrar, aquí tampoco. Solo después el comprobante queda «Validado» con quién y cuándo.
-Al quedar pagada la factura, el pedido vuelve al panel de ventas (``cierre_pago.py``: nunca hace fallar el pago).
+«Validar» NO inventa reglas de dinero: registra el pago con el asistente «Pagar» de siempre
+(``account.payment.register``, el mismo que usa Brian con ``registrar_pago`` y que revisa el primer abono de al menos
+la mitad, quién cobra y lo demás en ``dcasa_base`` y ``dcasa_invoice``) sobre la factura publicada del pedido, y lo
+hace CON EL USUARIO DE CAJA (sin ``sudo``): lo que Caja no puede cobrar, aquí tampoco. Solo después el comprobante
+queda «Validado» con quién y cuándo. Al quedar pagada la factura, el pedido vuelve al panel de ventas
+(``cierre_pago.py``: nunca hace fallar el pago).
 """
 import logging
 
 from odoo import api, fields, models
-from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.exceptions import UserError
 
-from .comprobante import MAX_MOTIVO, es_caja
+from .comprobante import MAX_MOTIVO
 
 _logger = logging.getLogger(__name__)
 
@@ -67,7 +67,8 @@ class ZaComprobanteValidar(models.TransientModel):
                 'Este pedido todavía no tiene una factura publicada con saldo: primero hay que confirmar la venta y '
                 'facturarla (Ventas). Después se valida el comprobante.'))
         moneda = factura.currency_id
-        if moneda.compare_amounts(self.monto, 0) <= 0 or moneda.compare_amounts(self.monto, factura.amount_residual) > 0:
+        residual = factura.amount_residual
+        if moneda.compare_amounts(self.monto, 0) <= 0 or moneda.compare_amounts(self.monto, residual) > 0:
             raise UserError(self.env._('El monto tiene que ser mayor que cero y hasta lo que falta por cobrar (%s).',
                                        f'${factura.amount_residual:,.2f}'))
         # Con el usuario de Caja y SIN sudo: «Pagar» exige quién cobra y el primer abono de la mitad (los de siempre).

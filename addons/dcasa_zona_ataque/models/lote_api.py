@@ -2,25 +2,26 @@
 
 Sofía arma cada mañana una lista en BORRADOR para cada persona de la Zona (``lote.py``); la persona la mira cliente por
 cliente y la APRUEBA ELLA SOLA. Métodos públicos de ``dcasa.za.caso`` (por RPC): todos exigen el rol EN EL SERVIDOR (la
-persona de la Zona o Gerencia; un agente solo lee), validan cada argumento y devuelven diccionarios sencillos. Los errores
-son ``UserError`` o ``AccessError`` con el texto en español.
+persona de la Zona o Gerencia; un agente solo lee), validan cada argumento y devuelven diccionarios sencillos. Los
+errores son ``UserError`` o ``AccessError`` con el texto en español.
 
 CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS
 -------------------------------------------------------
 * ``za_lote_actual()`` → ``{lote, aviso, limite_por_hora, puede_armar}``: la lista que espera a la persona (la última en
-  borrador o, si no hay, la última). ``lote`` trae ``id, nombre, fecha, estado, persona, conteos{por estado}, plan{salen_ahora,
-  por_hora[{hora, hora_texto, cantidad}], sin_lugar}, puede_aprobar, motivo_no_aprobar``: el plan dice cuántos salen ahora y
-  cuándo sale el resto, con el límite por hora de Ajustes. ``None`` si Sofía todavía no armó nada.
+  borrador o, si no hay, la última). ``lote`` trae ``id, nombre, fecha, estado, persona, conteos{por estado},
+  plan{salen_ahora, por_hora[{hora, hora_texto, cantidad}], sin_lugar}, puede_aprobar, motivo_no_aprobar``: el plan
+  dice cuántos salen ahora y cuándo sale el resto, con el límite por hora de Ajustes. ``None`` si Sofía todavía no
+  armó nada.
 * ``za_lote_armar()`` → le pide a Sofía armar (o completar) la lista de hoy; lo mismo que hace sola cada mañana.
-* ``za_lote_vista_previa(lote_id, limite=100, offset=0)`` → ``{lote, lineas[{id, caso_id, cliente, texto, estado, sale_en,
-  sale_texto, motivo_salto}], total, hay_mas}``: el mensaje EXACTO de CADA cliente (con la frase para darse de baja) y a qué
-  hora saldría.
+* ``za_lote_vista_previa(lote_id, limite=100, offset=0)`` → ``{lote, lineas[{id, caso_id, cliente, texto, estado,
+  sale_en, sale_texto, motivo_salto}], total, hay_mas}``: el mensaje EXACTO de CADA cliente (con la frase para darse
+  de baja) y a qué hora saldría.
 * ``za_lote_quitar(linea_id)`` → saca a ese cliente de la lista (no vuelve hoy). Solo antes de que salga.
 * ``za_lote_aprobar(lote_id)`` → SOLO la persona de la Zona: el primer toque deja aprobada la lista y envía los primeros
-  (hasta ``LINEAS_POR_LLAMADA`` por llamada); cada uno sale por ``_za_enviar`` del núcleo (todos los frenos, la guardia de
-  salida y el botón rojo) y gasta un lugar del límite por hora: lo que no cabe queda PROGRAMADO y el renglón dice cuándo sale.
-  Devuelve ``{enviadas, programadas, saltadas, faltan, detenido, lote}``; si ``faltan > 0`` se vuelve a llamar hasta que no
-  falte nada. Sin tope por hora en Ajustes no se aprueba (nadie inventa una cifra).
+  (hasta ``LINEAS_POR_LLAMADA`` por llamada); cada uno sale por ``_za_enviar`` del núcleo (todos los frenos, la
+  guardia de salida y el botón rojo) y gasta un lugar del límite por hora: lo que no cabe queda PROGRAMADO y el
+  renglón dice cuándo sale. Devuelve ``{enviadas, programadas, saltadas, faltan, detenido, lote}``; si ``faltan > 0``
+  se vuelve a llamar hasta que no falte nada. Sin tope por hora en Ajustes no se aprueba (nadie inventa una cifra).
 * ``za_lote_descartar(lote_id)`` → «hoy no»: ya no sale lo que falta (lo que ya estaba programado sigue su camino).
 * ``za_lote_resultados(lote_id)`` → ``{lote, totales{enviados, respuestas, ventas, bajas, tasas…}, lineas[]}``: cuántos
   contestaron, cuántos compraron (el hito «Compró» de la ruta del cliente) y cuántos se dieron de baja.
@@ -138,7 +139,7 @@ class ZaCasoLote(models.Model):
         if plan is None:
             plan = self._za_plan_vivo(len(sin_enviar), ajustes) if sin_enviar and ajustes.rafaga_por_hora else []
         por_hora = {}
-        for hora, cuando in plan:
+        for hora, _cuando in plan:
             por_hora.setdefault(hora, 0)
             por_hora[hora] += 1
         puede, por_que = self._za_puede_aprobar(lote, usuario, ajustes)
@@ -267,10 +268,11 @@ class ZaCasoLote(models.Model):
         if lote.estado == 'borrador':
             lote.write({'estado': 'aprobado', 'aprobado_por': usuario.id, 'aprobado_en': fields.Datetime.now()})
             lote.linea_ids.filtered(lambda lin: lin.estado == 'borrador').write({'estado': 'pendiente'})
+            clientes = len(lote.linea_ids.filtered(lambda lin: lin.estado == 'pendiente'))
             self.env['dcasa.za.evento']._anotar(
-                None, 'masivo', canal, self.env._('%(quien)s aprobó el envío masivo (%(n)s clientes).', quien=usuario.name,
-                                                  n=len(lote.linea_ids.filtered(lambda lin: lin.estado == 'pendiente'))),
-                usuario, datos={'lote_id': lote.id})
+                None, 'masivo', canal, self.env._('%(quien)s aprobó el envío masivo (%(n)s clientes).',
+                                                  quien=usuario.name, n=clientes), usuario,
+                datos={'lote_id': lote.id})
         resultado = self._za_lote_enviar_tanda(lote, usuario, ajustes, canal)
         lote.invalidate_recordset()
         resultado['lote'] = self._za_lote_como_dict(lote, usuario)
@@ -278,11 +280,13 @@ class ZaCasoLote(models.Model):
 
     @api.model
     def _za_guardia_disponible(self):
-        """La guardia de salida de Juan tiene que contestar antes de empezar: si no, no se manda nada (falla cerrado)."""
+        """La guardia de salida de Juan tiene que contestar antes de empezar: si no, no se manda nada (falla
+        cerrado)."""
         revisar = getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None)
         respuesta = revisar('Hola', 'whatsapp_qr', autor='persona') if revisar else None
         if not isinstance(respuesta, dict) or not respuesta.get('ok'):
-            raise UserError(self.env._('La guardia de salida no contesta: no se envía nada. Inténtalo en unos minutos.'))
+            raise UserError(self.env._('La guardia de salida no contesta: no se envía nada. Inténtalo en unos '
+                                       'minutos.'))
 
     @api.model
     def _za_linea_ya_no_sirve(self, linea, caso, contacto, cotizaciones, apartados):
@@ -301,86 +305,108 @@ class ZaCasoLote(models.Model):
 
     @api.model
     def _za_lote_enviar_tanda(self, lote, usuario, ajustes, canal):
-        """Envía (o programa) hasta ``LINEAS_POR_LLAMADA`` renglones aprobados. Cada uno pasa por ``_za_enviar``; lo que un
-        freno no deja pasar se salta con su porqué."""
-        Cupo, Evento = self.env['dcasa.za.cupo'], self.env['dcasa.za.evento']
+        """Envía (o programa) hasta ``LINEAS_POR_LLAMADA`` renglones aprobados. Cada uno pasa por ``_za_enviar``; lo
+        que un freno no deja pasar se salta con su porqué."""
         pendientes = lote.linea_ids.filtered(lambda lin: lin.estado == 'pendiente').sorted(
             lambda lin: (lin.secuencia, lin.id))[:LINEAS_POR_LLAMADA]
         cuenta = {'enviadas': 0, 'programadas': 0, 'saltadas': 0}
         detenido = ''
-        if not pendientes:
-            return {**cuenta, 'faltan': 0, 'detenido': detenido}
-        casos = pendientes.caso_id
-        contacto = casos._estado_de_contacto()
-        cotizaciones, apartados = casos._cotizaciones_abiertas(), casos._apartados()
-        cola = list(pendientes)
-        plan = self._za_plan_vivo(len(cola), ajustes)
-        horario = self.env['dcasa.juan.ajustes'].obtener().horario()
-        replanes = 0
-        while cola:
-            linea = cola[0]
-            caso = linea.caso_id
-            motivo = self._za_linea_ya_no_sirve(linea, caso, contacto[caso.id], cotizaciones, apartados)
-            if not motivo and not plan:
-                detenido = self.env._('No caben más en los próximos %s días con el límite por hora de Ajustes: vuelve a '
-                                      'aprobar mañana.', RR.MAX_DIAS_ADELANTE)
-                break
-            if not motivo:
-                hora, cuando = plan[0]
-                try:
-                    with self.env.cr.savepoint():   # si algo falla, el lugar apartado se devuelve solo
-                        if not Cupo._reservar(hora, 1, ajustes.rafaga_por_hora):
-                            raise _SinLugar
-                        resultado = self._za_enviar(caso.id, linea.texto, _iso(cuando) if cuando else None, usuario)
-                        if resultado.get('ya_estaba'):
-                            raise UserError(self.env._('Ya se le había escrito este mismo mensaje.'))
-                except _SinLugar:
-                    replanes += 1
-                    plan = self._za_plan_vivo(len(cola), ajustes)
-                    if replanes > 3 or not plan:
-                        detenido = self.env._('El límite por hora se llenó con otros envíos: vuelve a aprobar en un '
-                                              'momento.')
+        if pendientes:
+            casos = pendientes.caso_id
+            contacto = casos._estado_de_contacto()
+            cotizaciones, apartados = casos._cotizaciones_abiertas(), casos._apartados()
+            cola = list(pendientes)
+            plan = self._za_plan_vivo(len(cola), ajustes)
+            replanes = 0
+            while cola:
+                linea, caso = cola[0], cola[0].caso_id
+                motivo = self._za_linea_ya_no_sirve(linea, caso, contacto[caso.id], cotizaciones, apartados)
+                if not motivo:
+                    if not plan:
+                        detenido = self.env._('No caben más en los próximos %s días con el límite por hora de '
+                                              'Ajustes: vuelve a aprobar mañana.', RR.MAX_DIAS_ADELANTE)
                         break
-                    continue
-                except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
-                    raise
-                except UserError as error:
-                    motivo = str(error.args[0] if error.args else error)
-                    if self._za_error_de_todos(motivo):
-                        detenido = motivo
+                    hora, cuando = plan[0]
+                    veredicto, dato = self._za_lote_enviar_una(linea, usuario, ajustes, hora, cuando)
+                    if veredicto == 'sin_lugar':   # otra ráfaga u otra aprobación llenó esa hora: se calcula de nuevo
+                        replanes += 1
+                        plan = self._za_plan_vivo(len(cola), ajustes)
+                        if replanes > 3 or not plan:
+                            detenido = self.env._('El límite por hora se llenó con otros envíos: vuelve a aprobar en '
+                                                  'un momento.')
+                            break
+                        continue
+                    if veredicto == 'para':
+                        detenido = dato
                         break
-                except Exception:   # noqa: BLE001 — lo de un cliente nunca tumba a los demás
-                    _logger.exception('Zona de Ataque: falló el envío masivo al caso %s', caso.id)
-                    motivo = self.env._('No se pudo enviar (error inesperado; quedó anotado para soporte).')
-                else:
-                    plan.pop(0)
-                    asiento = self.env['dcasa.primer.contacto'].sudo().search([
-                        ('partner_id', '=', caso.partner_id.id), ('motivo', '=', 'zona')], order='id desc', limit=1)
-                    programado = resultado.get('programado')
-                    sale = H.de_iso(resultado['programado_para']) if resultado.get('programado_para') else False
-                    linea.sudo().write({
-                        'estado': 'programada' if programado else 'enviada', 'sale_en': sale if programado else False,
-                        'hora_cupo': hora, 'primer_contacto_id': asiento.id or False, 'motivo_salto': False})
-                    Evento._anotar(caso, 'masivo', canal, self.env._(
-                        'Envío masivo: %s.', self.env._('sale el %s', H.texto_fecha_hora(sale, horario)) if programado
-                        and sale else self.env._('salió al aprobar')), usuario,
-                        datos={'lote_id': lote.id, 'linea_id': linea.id, 'programado': bool(programado)})
-                    cuenta['programadas' if programado else 'enviadas'] += 1
-                    cola.pop(0)
-                    continue
-            # Se saltó (ya no sirve o un freno no lo dejó): queda con su porqué y se sigue con el siguiente.
-            linea.sudo().write({'estado': 'saltada', 'motivo_salto': motivo[:300]})
-            Evento._anotar(caso, 'masivo', canal, self.env._('Envío masivo: se saltó (%s).', motivo[:200]), usuario,
-                           datos={'lote_id': lote.id, 'linea_id': linea.id, 'saltado': True})
-            cuenta['saltadas'] += 1
-            cola.pop(0)
+                    if veredicto == 'ok':
+                        plan.pop(0)
+                        programado = self._za_lote_anotar_salida(linea, dato, hora, lote, usuario, canal)
+                        cuenta['programadas' if programado else 'enviadas'] += 1
+                        cola.pop(0)
+                        continue
+                    motivo = dato
+                self._za_lote_saltar(linea, motivo, lote, usuario, canal)   # ya no sirve, o un freno no lo dejó
+                cuenta['saltadas'] += 1
+                cola.pop(0)
         faltan = len(lote.linea_ids.filtered(lambda lin: lin.estado == 'pendiente'))
         return {**cuenta, 'faltan': faltan, 'detenido': detenido}
 
     @api.model
+    def _za_lote_enviar_una(self, linea, usuario, ajustes, hora, cuando):
+        """Envía el mensaje de un renglón por ``_za_enviar``, apartando su lugar de la hora. Devuelve ``(veredicto,
+        dato)``: ``ok`` con el resultado del envío; ``sin_lugar`` si esa hora se llenó; ``salta`` con el porqué; o
+        ``para`` con el porqué si el error le va a pasar igual a todos los que siguen. Un error deja todo como estaba
+        (el lugar apartado se devuelve solo)."""
+        try:
+            with self.env.cr.savepoint():
+                if not self.env['dcasa.za.cupo']._reservar(hora, 1, ajustes.rafaga_por_hora):
+                    raise _SinLugar
+                resultado = self._za_enviar(linea.caso_id.id, linea.texto, _iso(cuando) if cuando else None, usuario)
+                if resultado.get('ya_estaba'):
+                    raise UserError(self.env._('Ya se le había escrito este mismo mensaje.'))
+        except _SinLugar:
+            return 'sin_lugar', None
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+            raise
+        except UserError as error:
+            motivo = str(error.args[0] if error.args else error)
+            return ('para' if self._za_error_de_todos(motivo) else 'salta'), motivo
+        except Exception:   # noqa: BLE001 — lo de un cliente nunca tumba a los demás
+            _logger.exception('Zona de Ataque: falló el envío masivo al caso %s', linea.caso_id.id)
+            return 'salta', self.env._('No se pudo enviar (error inesperado; quedó anotado para soporte).')
+        return 'ok', resultado
+
+    @api.model
+    def _za_lote_anotar_salida(self, linea, resultado, hora, lote, usuario, canal):
+        """Deja en el renglón cómo salió (enviado o programado, y cuándo) y en el libro. Devuelve si quedó
+        programado."""
+        caso = linea.caso_id
+        asiento = self.env['dcasa.primer.contacto'].sudo().search([
+            ('partner_id', '=', caso.partner_id.id), ('motivo', '=', 'zona')], order='id desc', limit=1)
+        programado = bool(resultado.get('programado'))
+        sale = H.de_iso(resultado['programado_para']) if programado and resultado.get('programado_para') else False
+        linea.sudo().write({'estado': 'programada' if programado else 'enviada', 'sale_en': sale, 'hora_cupo': hora,
+                            'primer_contacto_id': asiento.id or False, 'motivo_salto': False})
+        horario = self.env['dcasa.juan.ajustes'].obtener().horario()
+        cuando = self.env._('sale el %s', H.texto_fecha_hora(sale, horario)) if sale else self.env._('salió al aprobar')
+        self.env['dcasa.za.evento']._anotar(
+            caso, 'masivo', canal, self.env._('Envío masivo: %s.', cuando), usuario,
+            datos={'lote_id': lote.id, 'linea_id': linea.id, 'programado': programado})
+        return programado
+
+    @api.model
+    def _za_lote_saltar(self, linea, motivo, lote, usuario, canal):
+        """El renglón no sale: queda «saltada» con su porqué y en el libro."""
+        linea.sudo().write({'estado': 'saltada', 'motivo_salto': motivo[:300]})
+        self.env['dcasa.za.evento']._anotar(
+            linea.caso_id, 'masivo', canal, self.env._('Envío masivo: se saltó (%s).', motivo[:200]), usuario,
+            datos={'lote_id': lote.id, 'linea_id': linea.id, 'saltado': True})
+
+    @api.model
     def _za_error_de_todos(self, mensaje):
-        """¿Este error le va a pasar igual a todos los que siguen? (el botón rojo, el QR caído o la guardia sin contestar):
-        entonces se detiene la aprobación y lo que falta queda sin enviar, no «saltado»."""
+        """¿Este error le va a pasar igual a todos los que siguen? (el botón rojo, el QR caído o la guardia sin
+        contestar): entonces se detiene la aprobación y lo que falta queda sin enviar, no «saltado»."""
         pistas = ('pausada', 'botón rojo', 'no está conectado', 'está apagado', 'no_se_pudo_revisar',
                   'guardia de salida no está disponible')
         return any(pista in mensaje for pista in pistas)
@@ -391,7 +417,8 @@ class ZaCasoLote(models.Model):
 
     @api.model
     def za_lote_resultados(self, lote_id):
-        """Qué pasó con la lista: cuántos salieron, cuántos contestaron, cuántos compraron y cuántos se dieron de baja."""
+        """Qué pasó con la lista: cuántos salieron, cuántos contestaron, cuántos compraron y cuántos se dieron de
+        baja."""
         usuario = self._za_quien()
         lote = self._za_lote_para(lote_id, usuario)
         ahora = fields.Datetime.now()
@@ -418,7 +445,8 @@ class ZaCasoLote(models.Model):
         return {
             'lote': self._za_lote_como_dict(lote, usuario), 'totales': totales,
             'lineas': [{'id': lin.id, 'caso_id': lin.caso_id.id, 'cliente': lin.partner_id.display_name,
-                        'estado': lin.estado, 'salio': datos[lin.id]['salio'], 'salio_en': _iso(datos[lin.id]['salio_en']),
+                        'estado': lin.estado, 'salio': datos[lin.id]['salio'],
+                        'salio_en': _iso(datos[lin.id]['salio_en']),
                         'respondio': datos[lin.id]['respondio'], 'respondio_en': _iso(datos[lin.id]['respondio_en']),
                         'ventas': datos[lin.id]['ventas'], 'baja': datos[lin.id]['baja'],
                         'motivo_salto': lin.motivo_salto or ''} for lin in lineas],

@@ -93,6 +93,10 @@ class ZaAtribucion(models.Model):
     zona_comision = fields.Float('Comisión de la Zona', compute='_compute_libro', digits=(12, 2))
     zona_bono = fields.Float('Bono de la Zona', compute='_compute_libro', digits=(12, 2))
     atribuida_en = fields.Datetime('Atribuida el', default=fields.Datetime.now, readonly=True, index=True)
+    cobrada_en = fields.Datetime(
+        'Cobro registrado el', readonly=True,
+        help='Cuándo registró el sistema el cobro que completó la venta: con esa hora se miran las cifras de la comisión (las '
+             'que regían entonces, nunca las de después).')
     avisada_en = fields.Datetime('Avisada a Gerencia', readonly=True,
                                  help='Cuándo salió el aviso de Telegram de esta venta (una sola vez).')
 
@@ -300,9 +304,20 @@ class ZaAtribucion(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
-    def _atribuir_factura(self, move):
+    def _momento_del_cobro(self, move):
+        """Cuándo registró el sistema el último cobro de la factura (para la atribución que llega tarde, la que hace el cron).
+        Los cobros son los asientos de pago (no las notas de crédito)."""
+        parciales = self.env['account.partial.reconcile'].sudo().search(
+            ['|', ('debit_move_id.move_id', '=', move.id), ('credit_move_id.move_id', '=', move.id)])
+        cobros = parciales.filtered(lambda p: 'entry' in (p.debit_move_id.move_id.move_type,
+                                                          p.credit_move_id.move_id.move_type))
+        return max(cobros.mapped('create_date'), default=False) or fields.Datetime.now()
+
+    @api.model
+    def _atribuir_factura(self, move, en_vivo=True):
         """Atribuye la factura pagada a la Zona si cae dentro de la regla de los 30 días de algún caso. Idempotente.
-        Devuelve la atribución (vacía si no es de la Zona). Corre con sudo: quien llama ya la envolvió en un savepoint."""
+        Devuelve la atribución (vacía si no es de la Zona). Corre con sudo: quien llama ya la envolvió en un savepoint.
+        ``en_vivo``: se atribuye en el momento del cobro (el cron, que llega tarde, lo pone en falso)."""
         move = move.sudo()
         if not self._factura_pagada(move):
             return self.browse()
@@ -310,7 +325,7 @@ class ZaAtribucion(models.Model):
         if existente:
             return existente
         neto = a_centavos(move.amount_untaxed_signed)
-        if neto <= 0:
+        if neto <= 0 or self._devuelto_de(move, neto) >= neto:   # una venta devuelta por completo no es una venta
             return self.browse()
         ordenes = self._ordenes_de(move)
         dia_de_pago = self._dia_de_cobro(move)
@@ -338,6 +353,7 @@ class ZaAtribucion(models.Model):
             'partner_id': move.commercial_partner_id.id, 'persona_id': persona.id or False,
             'vendedora_id': vendedora.id or False, 'origen': caso.origen, 'canal_de_compra': canal, 'via': via,
             'pagada_el': dia_de_pago, 'neto_centavos': neto, 'recupera_cotizacion': recupera,
+            'cobrada_en': fields.Datetime.now() if en_vivo else self._momento_del_cobro(move),
             'devuelto_centavos': self._devuelto_de(move, neto), **datos})
         atribucion._anotar_la_venta(ordenes, move)
         atribucion._calcular_comision_segura()
@@ -454,7 +470,8 @@ class ZaAtribucion(models.Model):
         clientes = casos.partner_id.commercial_partner_id
         dia_minimo = self._dia_local(min(casos.mapped('pasado_en')))
         Move = self.env['account.move'].sudo()
-        atribuidas = self.sudo().search([('estado', '=', 'activa'), ('move_id', '!=', False)]).move_id
+        # Con cualquier atribución (también anulada): una devolución total no se vuelve a atribuir sola.
+        atribuidas = self.sudo().search([('move_id', '!=', False)]).move_id
         facturas = Move.search([
             ('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('payment_state', 'in', ('paid', 'in_payment')),
             ('commercial_partner_id', 'in', clientes.ids), ('invoice_date', '>=', dia_minimo),
@@ -463,7 +480,7 @@ class ZaAtribucion(models.Model):
         for move in facturas:
             try:
                 with self.env.cr.savepoint():
-                    hechas += 1 if self._atribuir_factura(move) else 0
+                    hechas += 1 if self._atribuir_factura(move, en_vivo=False) else 0
             except Exception:   # noqa: BLE001 — una factura rara no frena a las demás
                 _logger.exception('Zona de Ataque: no pude atribuir la factura %s', move.id)
         return hechas

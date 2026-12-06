@@ -40,11 +40,12 @@ class ZaAtribucionTelegram(models.Model):
         venta = self.sudo()
         caso = venta.caso_id
         ruta = self.env['dcasa.za.caso']._res_rutas(caso)[caso.id]
-        camino = ' → '.join([r['nombre'] for r in ruta] + [dict(AR.CANALES_DE_COMPRA)[venta.canal_de_compra]])
+        canal = dict(AR.CANALES_DE_COMPRA)[venta.canal_de_compra].lower()
+        camino = ' → '.join([r['nombre'] for r in ruta] + [self.env._('Compró (%s)', canal)])
         lineas = [
             self.env._('🎯 Venta de la Zona de Ataque: %(monto)s (sin ITBMS).', monto=monto(venta.neto_centavos / 100.0)),
             self.env._('%(cliente)s · factura %(factura)s · %(canal)s.', cliente=venta.partner_id.display_name,
-                       factura=venta.name or '', canal=dict(AR.CANALES_DE_COMPRA)[venta.canal_de_compra].lower()),
+                       factura=venta.name or '', canal=canal),
             self.env._('Persona: %(persona)s · %(forma)s.', persona=venta.persona_id.name or self.env._('sin persona'),
                        forma=dict(AR.FORMAS)[venta.forma].lower()),
             self.env._('Camino: %s.', camino),

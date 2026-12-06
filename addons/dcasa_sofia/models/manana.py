@@ -96,9 +96,9 @@ class SofiaManana(models.AbstractModel):
 
     @api.model
     def _despues_de_la_manana(self, corrida):
-        """Gancho para otros módulos: se llama una vez, justo después de la revisión de cada mañana (no con el botón «Revisar
-        ahora»). La Zona de Ataque arma aquí la lista del envío masivo del día (``dcasa_zona_ataque``). Por defecto no hace
-        nada. Si falla, la revisión de la mañana y su resumen siguen como si nada."""
+        """Gancho para otros módulos: se llama una vez, justo después de la revisión de cada mañana (no con el botón
+        «Revisar ahora»). La Zona de Ataque arma aquí la lista del envío masivo del día (``dcasa_zona_ataque``). Por
+        defecto no hace nada. Si falla, la revisión de la mañana y su resumen siguen como si nada."""
 
     @api.model
     def _cron_latido(self):

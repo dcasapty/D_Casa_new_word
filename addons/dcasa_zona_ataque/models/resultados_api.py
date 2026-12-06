@@ -200,7 +200,8 @@ class ZaCasoResultadosApi(models.Model):
         cohorte = self._res_cohorte(desde, hasta, persona)
         rutas = self._res_rutas(ventas.caso_id)
         comision = self._res_comision(desde, hasta, persona, gerencia=False)
-        saldo = comision['personas'][0] if comision['personas'] else {'devengado': 0.0, 'pagado': 0.0, 'pendiente': 0.0}
+        saldo = {k: v for k, v in (comision['personas'][0] if comision['personas'] else {
+            'devengado': 0.0, 'pagado': 0.0, 'pendiente': 0.0}).items() if k != 'usuario'}
         return {
             **base,
             'estrellas': self._res_estrellas(ventas, cohorte),

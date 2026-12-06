@@ -1,13 +1,13 @@
 """El punto del pago donde la Zona cierra la venta: cuando una factura de un pedido de la Zona recibe su primer pago.
 
-Lo que el dinero dice (nunca la Zona): al conciliarse un cobro con una factura de cliente publicada que ya quedó abonada
-o pagada, si alguno de sus pedidos lo atribuyó la Zona a un caso (``dcasa_za_caso_id``) y todavía no se devolvió, se llama
-a ``dcasa.za.caso._al_cerrarse_la_venta``. Es el mismo punto por donde pasa el cobro de Caja («Pagar», Brian, la
-conciliación) y el de la pasarela de la tienda; ``dcasa_socios`` cuelga sus puntos y comisiones de ``_invoice_paid_hook``,
-que no se dispara con un abono: por eso aquí se usa el gancho de la conciliación, que sí.
+Lo que el dinero dice (nunca la Zona): al conciliarse un cobro con una factura de cliente publicada que ya quedó
+abonada o pagada, si alguno de sus pedidos lo atribuyó la Zona a un caso (``dcasa_za_caso_id``) y todavía no se
+devolvió, se llama a ``dcasa.za.caso._al_cerrarse_la_venta``. Es el mismo punto por donde pasa el cobro de Caja
+(«Pagar», Brian, la conciliación) y el de la pasarela de la tienda; ``dcasa_socios`` cuelga sus puntos y comisiones de
+``_invoice_paid_hook``, que no se dispara con un abono: por eso aquí se usa el gancho de la conciliación, que sí.
 
-REGLA DE ORO (como las comisiones de vendedores): un error de la Zona NUNCA hace fallar un pago. Todo corre dentro de un
-savepoint y, si algo falla, queda en el registro del servidor y el pago sigue. Solo se repiten los choques de
+REGLA DE ORO (como las comisiones de vendedores): un error de la Zona NUNCA hace fallar un pago. Todo corre dentro de
+un savepoint y, si algo falla, queda en el registro del servidor y el pago sigue. Solo se repiten los choques de
 concurrencia (Odoo repite el cobro con una foto nueva de la base).
 """
 import logging

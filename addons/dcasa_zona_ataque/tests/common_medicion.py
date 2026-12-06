@@ -1,0 +1,124 @@
+"""Lo común de las pruebas de la medición de la Zona de Ataque: facturas pagadas en el día que se quiera, cifras de la
+comisión, notas de crédito, pedidos con su factura y mensajes de la Zona en una fecha.
+
+Todo con el reloj congelado (``AHORA``: lunes 7 de diciembre de 2026, 10:00 a. m. en Panamá). Los cobros llevan su propia fecha
+(``payment_date``), así que se puede probar «a los 30 días justos» sin mover el reloj.
+"""
+from datetime import date, timedelta
+
+from odoo import fields
+from odoo.addons.dcasa_base.models.enlace_factura import CLAVE_ENLACE, ENLACE
+from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
+
+from .common import ZaCase
+
+DIA_DEL_PASE = date(2026, 12, 7)   # AHORA en Panamá
+
+
+def dia(n):
+    """El día ``n`` después del pase (0 = el día del pase)."""
+    return DIA_DEL_PASE + timedelta(days=n)
+
+
+class MedicionCase(ZaCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env = cls.env(context=dict(cls.env.context, tracking_disable=True))
+        cls.Atribucion = cls.env['dcasa.za.atribucion']
+        cls.Libro = cls.env['dcasa.za.comision.movimiento']
+        cls.Reglas = cls.env['dcasa.za.comision.reglas']
+        cls.Caso = cls.env['dcasa.za.caso']
+        cls.cama = cls.env['product.product'].create({
+            'name': 'Cama de la medición', 'type': 'consu', 'invoice_policy': 'order', 'list_price': 100.0,
+            'taxes_id': [(5, 0, 0)]})
+
+    # ------------------------------------------------------------------
+    # Las cifras de la comisión
+    # ------------------------------------------------------------------
+
+    def cifras(self, comision=None, reparto=None, bono=None, dividir_entrega=True, desde=None):
+        """Gerencia guarda una versión de las cifras (vacío = no se puso)."""
+        valores = {'comision_pct': comision or 0.0, 'reparto_pct': reparto or 0.0, 'bono_pct': bono or 0.0,
+                   'dividir_entrega': dividir_entrega}
+        if desde:
+            valores['vigente_desde'] = desde
+        return self.Reglas.with_user(self.gerente).create(valores)
+
+    # ------------------------------------------------------------------
+    # Ventas
+    # ------------------------------------------------------------------
+
+    def pedido(self, partner, precio=100.0, usuario=None, **extra):
+        """Un pedido en borrador (no se confirma: no hace falta) con una cama al precio dado."""
+        return self.env['sale.order'].create({
+            'partner_id': partner.id, 'user_id': (usuario or self.vendedora).id,
+            'order_line': [(0, 0, {'product_id': self.cama.id, 'product_uom_qty': 1, 'price_unit': precio})], **extra})
+
+    def factura(self, partner, precio=100.0, cobro=None, pagar=True, vendedora=None, orden=None, monto=None):
+        """Una factura de cliente publicada. Con ``orden``, ligada a sus líneas (así la venta sabe de qué pedido viene).
+        Pagada el día ``cobro`` (por defecto el del pase); con ``monto`` el pago es parcial (un abono)."""
+        cobro = cobro or DIA_DEL_PASE
+        linea = {'product_id': self.cama.id, 'quantity': 1, 'price_unit': precio}
+        if orden:
+            linea['sale_line_ids'] = [(6, 0, orden.order_line.ids)]
+        valores = {'move_type': 'out_invoice', 'partner_id': partner.id, 'invoice_date': cobro,
+                   'invoice_line_ids': [(0, 0, linea)]}
+        if vendedora:
+            valores['invoice_user_id'] = vendedora.id
+        # El enlace con el pedido lo pone el sistema al facturar: aquí, la llave interna de dcasa_base.
+        factura = self.env['account.move'].with_context(**{CLAVE_ENLACE: ENLACE}).create(valores)
+        factura.action_post()
+        if pagar:
+            self.pagar(factura, cobro, monto)
+        return factura
+
+    def pagar(self, factura, cobro, monto=None):
+        asistente = {'payment_date': cobro}
+        if monto is not None:
+            asistente['amount'] = monto
+        self.env['account.payment.register'].with_context(
+            active_model='account.move', active_ids=factura.ids).create(asistente)._create_payments()
+
+    def nota_de_credito(self, factura, precio=None, fecha=None):
+        """Una nota de crédito publicada de la factura (total, o parcial si se da el ``precio`` sin ITBMS)."""
+        nota = factura._reverse_moves([{'invoice_date': fecha or DIA_DEL_PASE, 'date': fecha or DIA_DEL_PASE}])
+        if precio is not None:
+            nota.invoice_line_ids.price_unit = precio
+        nota.action_post()
+        return nota
+
+    # ------------------------------------------------------------------
+    # La Zona le escribe al cliente
+    # ------------------------------------------------------------------
+
+    def zona_escribe_el(self, caso, momento, texto='Hola, ¿seguimos con tu cama?', usuario=None):
+        """Un mensaje de la persona por el QR enviado en ``momento`` (UTC, texto): un mensaje de verdad por la API de la
+        Zona, con el reloj puesto en ese momento."""
+        from freezegun import freeze_time   # noqa: PLC0415
+        with freeze_time(momento):
+            return self.Caso.with_user(usuario or caso.persona_id or self.persona).za_enviar(
+                caso.id, f'{texto} {momento}')
+
+    # ------------------------------------------------------------------
+    # Clientes
+    # ------------------------------------------------------------------
+
+    def caso_nuevo(self, nombre='Marta Medida', celular='61100001', persona=None, motivo='caliente', **kw):
+        """Un cliente del WhatsApp oficial que Sofía ya pasó a la Zona: ``(partner, chat oficial, oportunidad, caso)``. El chat
+        empezó hace dos días y la ventana de 24 horas se venció hace seis horas (así la ruta queda en orden)."""
+        partner, conv, lead = self.cliente(nombre, celular, temperatura=kw.pop('temperatura', CRM.CALIENTE), **kw)
+        ahora = fields.Datetime.now()
+        conv.write({'inicio': ahora - timedelta(days=2)})
+        caso = self.pasar(partner, conv, lead, motivo=motivo, persona=persona or self.persona,
+                          desde=ahora - timedelta(hours=6))
+        return partner, conv, lead, caso
+
+    def caso_propio(self, nombre='Rita Propia', celular='61100099', persona=None):
+        """Un cliente que consiguió la propia Zona (sin Juan ni vendedora)."""
+        partner = self.Partner.create({'name': nombre, 'phone': f'+507 {celular[:4]}-{celular[4:]}',
+                                       'email': f'{celular}@example.com'})
+        return partner, self.Caso._abrir(partner, 'propio', ingreso_por='persona', origen='propio',
+                                         usuario=persona or self.persona, canal='pantalla', persona=persona or
+                                         self.persona)

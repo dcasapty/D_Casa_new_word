@@ -1,20 +1,22 @@
 """El envío masivo de la Zona de Ataque: la lista que arma Sofía cada mañana y que la persona aprueba ella sola.
 
-Sofía arma, en la corrida de la mañana (``dcasa_sofia/models/manana.py``), un lote en BORRADOR por cada persona de la Zona
-con los casos de su cola que tocan hoy (ver ``_armar``): clientes a los que nadie les ha escrito todavía, a los que se les
-puede escribir ahora por el QR (frenos del servidor: «No contactar», «un solo intento», el botón rojo, el QR conectado),
-sin repetir a quien ya salió o a quien la persona quitó hoy. Cada renglón (``dcasa.za.lote.linea``) trae el mensaje YA
-armado con el nombre y el producto del cliente, el que se ve en la vista previa y el que sale.
+Sofía arma, en la corrida de la mañana (``dcasa_sofia/models/manana.py``), un lote en BORRADOR por cada persona de la
+Zona con los casos de su cola que tocan hoy (ver ``_armar``): clientes a los que nadie les ha escrito todavía, a los
+que se les puede escribir ahora por el QR (frenos del servidor: «No contactar», «un solo intento», el botón rojo, el
+QR conectado), sin repetir a quien ya salió o a quien la persona quitó hoy. Cada renglón (``dcasa.za.lote.linea``)
+trae el mensaje YA armado con el nombre y el producto del cliente, el que se ve en la vista previa y el que sale.
 
 NADA sale hasta que la persona lo aprueba (``za_lote_aprobar``): el envío pasa por ``_za_enviar`` del núcleo, o sea, con
 todos los frenos y la guardia de salida, nunca por un camino nuevo, y respeta el límite por hora de los Ajustes (lo que
 no cabe queda programado y cada renglón dice cuándo sale).
 
-Medición del lote (``za_lote_resultados``): por cada renglón se lee, sin guardar nada, si el mensaje salió, si el cliente
-contestó (el libro de la Zona), si pidió que no le escribamos y si compró (el hito «Compró» de la ruta del cliente, que
-escribe la medición). Así un lote dice cuántos contestaron, cuántos compraron y cuántos se dieron de baja.
+Medición del lote (``za_lote_resultados``): por cada renglón se lee, sin guardar nada, si el mensaje salió, si el
+cliente contestó (el libro de la Zona), si pidió que no le escribamos y si compró (el hito «Compró» de la ruta del
+cliente, que escribe la medición). Así un lote dice cuántos contestaron, cuántos compraron y cuántos se dieron de baja.
 """
 import logging
+
+from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
@@ -56,6 +58,10 @@ class ZaLote(models.Model):
     aprobado_por = fields.Many2one('res.users', 'Lo aprobó', readonly=True, ondelete='set null')
     aprobado_en = fields.Datetime('Aprobado el', readonly=True)
     linea_ids = fields.One2many('dcasa.za.lote.linea', 'lote_id', 'Clientes', readonly=True)
+
+    # Una sola lista en borrador por persona y por día: Sofía y el botón «Armar» la completan, no la repiten.
+    _un_borrador_por_persona_y_dia = models.UniqueIndex(
+        "(persona_id, fecha) WHERE estado = 'borrador'", 'Esa persona ya tiene la lista de hoy en borrador.')
 
     @api.depends('fecha', 'persona_id.name')
     def _compute_name(self):
@@ -114,8 +120,8 @@ class ZaLote(models.Model):
         lotes = self.browse()
         textos = self.env['dcasa.za.plantilla']._textos()
         for persona_id, caso_ids in por_persona.items():
-            lote = self.sudo().search([('persona_id', '=', persona_id), ('fecha', '=', hoy), ('estado', '=', 'borrador')],
-                                      limit=1)
+            lote = self.sudo().search([('persona_id', '=', persona_id), ('fecha', '=', hoy),
+                                       ('estado', '=', 'borrador')], limit=1)
             lugar = MAX_LINEAS_POR_LOTE - len(lote.linea_ids)
             if lugar <= 0:
                 continue
@@ -123,9 +129,13 @@ class ZaLote(models.Model):
             if not filas:
                 continue
             if not lote:
-                lote = self.sudo().create({
-                    'fecha': hoy, 'persona_id': persona_id, 'origen': origen,
-                    'corrida_id': corrida.id if corrida else False})
+                try:
+                    with self.env.cr.savepoint():
+                        lote = self.sudo().create({'fecha': hoy, 'persona_id': persona_id, 'origen': origen,
+                                                   'corrida_id': corrida.id if corrida else False})
+                except UniqueViolation:   # otra petición armó la lista de hoy un instante antes: se completa esa
+                    lote = self.sudo().search([('persona_id', '=', persona_id), ('fecha', '=', hoy),
+                                               ('estado', '=', 'borrador')], limit=1)
             base = max(lote.linea_ids.mapped('secuencia') or [0])
             Linea.create([{**fila, 'lote_id': lote.id, 'secuencia': base + n}
                           for n, fila in enumerate(filas, start=1)])
@@ -161,8 +171,8 @@ class ZaLote(models.Model):
         que le interesó (su cotización, o lo que dijo en el chat) y lo de su cotización o apartado."""
         partner = caso.partner_id.sudo()
         base = apartado or orden
-        nombres = [linea.product_id.name for linea in base.sudo().order_line if not linea.display_type
-                   and linea.product_id] if base else []
+        nombres = [linea.product_id._dcasa_nombre_cliente() for linea in base.sudo().order_line
+                   if not linea.display_type and linea.product_id] if base else []
         respaldo = ''
         oficial = caso.conversacion_oficial_id.sudo()
         if not nombres and oficial:
@@ -290,7 +300,8 @@ class ZaLoteLinea(models.Model):
             'id': linea.id, 'caso_id': linea.caso_id.id, 'secuencia': linea.secuencia,
             'cliente': {'id': linea.partner_id.id, 'nombre': linea.partner_id.display_name},
             'plantilla': linea.plantilla, 'plantilla_nombre': dict(P.CLAVES)[linea.plantilla],
-            'texto': linea._texto_final(), 'estado': linea.estado, 'estado_nombre': dict(ESTADOS_DE_LINEA)[linea.estado],
+            'texto': linea._texto_final(), 'estado': linea.estado,
+            'estado_nombre': dict(ESTADOS_DE_LINEA)[linea.estado],
             'motivo_salto': linea.motivo_salto or '', 'sale_en': H.a_iso(sale) if sale else None,
             'sale_texto': sale_texto,
         }

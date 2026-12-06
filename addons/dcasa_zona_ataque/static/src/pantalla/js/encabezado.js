@@ -50,6 +50,6 @@ export class ZaEncabezado extends Component {
     /** «2.4» (horas con un decimal; «0» si todavía no hay). */
     get horas() {
         const horas = this.za.esfuerzo.horas || 0;
-        return horas === 0 ? "0" : horas.toFixed(1);
+        return horas < 0.05 ? "0" : horas.toFixed(1);
     }
 }

@@ -5,33 +5,34 @@ CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS
 -------------------------------------------------------
 * ``za_buscar_productos(texto, limite=12)`` → ``{productos[], encontrados, mostrados, aviso}``. Cada producto trae
   ``id`` (la plantilla), ``producto_id`` (la variante, si es una sola; si no, mira ``variantes[]``), ``nombre``,
-  ``codigo``, ``precio`` y ``precio_texto`` («$349.99 + ITBMS»: el precio de lista es sin ITBMS), las ``existencias`` REALES
-  como número (lo libre = en existencia menos lo reservado; ``None`` si no se controla inventario), la
-  ``disponibilidad`` en etiqueta, ``foto`` / ``miniatura``, ``publicado`` y ``es_combo``. Busca lo publicado y lo que se
-  vende sin estar publicado (la persona puede cotizar un colchón aunque la tienda no lo muestre).
+  ``codigo``, ``precio`` y ``precio_texto`` («$349.99 + ITBMS»: el precio de lista es sin ITBMS), las ``existencias``
+  REALES como número (lo libre = en existencia menos lo reservado; ``None`` si no se controla inventario), la
+  ``disponibilidad`` en etiqueta, ``foto`` / ``miniatura``, ``publicado`` y ``es_combo``. Busca lo publicado y lo que
+  se vende sin estar publicado (la persona puede cotizar un colchón aunque la tienda no lo muestre).
 * ``za_cotizar(caso_id, lineas, envio=None, nota=None, orden_id=None)`` → la cotización con sus líneas, totales y
   ``avisos``. ``lineas`` es la lista COMPLETA que debe quedar: ``[{producto_id, cantidad, descuento_pct,
   elecciones}]``. Crea la cotización de borrador del caso o actualiza la que ya armó (la última sin confirmar de este
-  caso, o la ``orden_id`` que se diga). El PRECIO nunca se escribe: sale del catálogo. ``descuento_pct`` no puede pasar
-  del tope de la Zona (``dcasa.za.ajustes.descuento_max_pct``; vacío = ningún descuento autorizado) y se hace cumplir
-  AQUÍ, en el servidor. Los combos son solo los que ya existen (``elecciones`` = ``{id del grupo: id del producto}`` si el
-  combo pide escoger una pieza). ``envio``: ``{'lugar': 'Villa Lucre'}``, ``{'lugar_id': N}`` o ``{'quitar': True}``;
-  se cotiza con la calculadora de envíos (``dcasa_envios``), con su promoción; si el lugar no está claro la cotización
-  se guarda igual y ``envio`` dice qué hace falta. ``nota`` queda como nota interna del pedido.
+  caso, o la ``orden_id`` que se diga). El PRECIO nunca se escribe: sale del catálogo. ``descuento_pct`` no puede
+  pasar del tope de la Zona (``dcasa.za.ajustes.descuento_max_pct``; vacío = ningún descuento autorizado) y se hace
+  cumplir AQUÍ, en el servidor. Los combos son solo los que ya existen (``elecciones`` = ``{id del grupo: id del
+  producto}`` si el combo pide escoger una pieza). ``envio``: ``{'lugar': 'Villa Lucre'}``, ``{'lugar_id': N}`` o
+  ``{'quitar': True}``; se cotiza con la calculadora de envíos (``dcasa_envios``), con su promoción; si el lugar no
+  está claro la cotización se guarda igual y ``envio`` dice qué hace falta. ``nota`` queda como nota interna del
+  pedido.
 * ``za_quitar_linea(caso_id, linea_id)`` → la cotización sin esa línea (un combo se quita entero, con sus piezas).
 
-Todos exigen el rol EN EL SERVIDOR (persona, agente o Gerencia), trabajan solo con casos abiertos de la cola, respetan el
-candado de turno y dejan lo que hacen en el libro de la Zona. Los errores son ``UserError`` en español. Los métodos
+Todos exigen el rol EN EL SERVIDOR (persona, agente o Gerencia), trabajan solo con casos abiertos de la cola, respetan
+el candado de turno y dejan lo que hacen en el libro de la Zona. Los errores son ``UserError`` en español. Los métodos
 ``_za_*`` los usan las herramientas del MCP con su acción de Brian (``brian_accion``).
 """
 import json
 import math
-import re
+
 from markupsafe import Markup, escape
 
 from odoo import api, models
-from odoo.addons.dcasa_conversaciones.models import publico as P
 from odoo.addons.dcasa_brian.models.registro import BrianError
+from odoo.addons.dcasa_conversaciones.models import publico as P
 from odoo.exceptions import UserError
 
 from .caso_api import _entero
@@ -145,7 +146,8 @@ class ZaCasoCotizacion(models.Model):
                                            'usa «descuento_pct» (dentro del tope de la Zona).'))
             extra = set(linea) - CLAVES_DE_LINEA
             if extra:
-                raise UserError(self.env._('La línea trae algo que no entiendo: %s.', ', '.join(sorted(map(str, extra)))))
+                raise UserError(self.env._('La línea trae algo que no entiendo: %s.',
+                                           ', '.join(sorted(map(str, extra)))))
             producto_id = _entero(linea.get('producto_id'), 'producto_id', minimo=1)
             cantidad = _entero(linea.get('cantidad', 1), 'cantidad', minimo=1, maximo=MAX_CANTIDAD)
             descuento = self._za_descuento(linea.get('descuento_pct'), tope)
@@ -193,7 +195,8 @@ class ZaCasoCotizacion(models.Model):
                 'producto_id': v.id, 'nombre': v.with_context(display_default_code=False).display_name,
                 'codigo': v.default_code or '', 'precio': round(v.lst_price + rebaja, 2),
                 'precio_texto': P.precio_texto(v.lst_price + rebaja, mas_itbms),
-                'existencias': unidades_libres(plantilla, v), 'disponibilidad': herramientas._j_existencias(plantilla, v),
+                'existencias': unidades_libres(plantilla, v),
+                'disponibilidad': herramientas._j_existencias(plantilla, v),
             } for v in variantes[:MAX_VARIANTES]]
         return fila
 
@@ -229,8 +232,8 @@ class ZaCasoCotizacion(models.Model):
 
     def _za_cotizacion_como_dict(self, orden, avisos=None, envio=None):
         """La cotización con lo que dice el PDF (precios «+ ITBMS», lo mismo que dice Juan) y lo que necesita quien la
-        arma: ids, cantidades, descuento y existencias. ``avisos``: lo que hay que mirar; ``envio``: lo que pasó con el
-        envío."""
+        arma: ids, cantidades, descuento y existencias. ``avisos``: lo que hay que mirar; ``envio``: lo que pasó con
+        el envío."""
         herramientas = self.env['brian.herramientas']
         orden = orden.sudo()
         datos = herramientas._j_cotizacion_como_dict(orden)
@@ -316,8 +319,9 @@ class ZaCasoCotizacion(models.Model):
         return caso._za_cotizacion_como_dict(orden, envio=resultado_envio)
 
     def _za_poner_envio(self, orden, envio):
-        """Cotiza el envío con la calculadora (la misma de Juan: precio de la tarifa y promoción vigente) y lo suma a la
-        cotización. Un lugar que no está claro NO es un error: se dice qué hace falta y la cotización queda sin envío."""
+        """Cotiza el envío con la calculadora (la misma de Juan: precio de la tarifa y promoción vigente) y lo suma a
+        la cotización. Un lugar que no está claro NO es un error: se dice qué hace falta y la cotización queda sin
+        envío."""
         self.ensure_one()
         herramientas = self.env['brian.herramientas']
         try:

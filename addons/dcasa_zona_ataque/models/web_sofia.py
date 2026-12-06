@@ -1,11 +1,12 @@
-"""Sofía pasa a la Zona a los clientes de la web que no tienen chat (docs/ZONA_DE_ATAQUE.md: «también entran los de la web con
-intención de compra»).
+"""Sofía pasa a la Zona a los clientes de la web que no tienen chat (docs/ZONA_DE_ATAQUE.md: «también entran los de
+la web con intención de compra»).
 
-El pase de ``sofia.py`` mira solo oportunidades con conversación. Aquí se mira lo que NO tiene chat: el formulario del sitio
-web que dejó un teléfono, el carrito que quedó sin completar y el apartado sin cobrar (los carritos y apartados son pedidos
-del sitio). Con un día sin movimiento y un celular de verdad, Sofía los pasa SOLA a la cola (como con el chat) o los descarta
-con su porqué en su historial; no manda ningún mensaje: el primer mensaje sale después por ``_dcasa_iniciar_en_qr`` con todos
-los frenos, igual que los demás (la base legal del libro dice que dejó su teléfono en el sitio).
+El pase de ``sofia.py`` mira solo oportunidades con conversación. Aquí se mira lo que NO tiene chat: el formulario
+del sitio web que dejó un teléfono, el carrito que quedó sin completar y el apartado sin cobrar (los carritos y
+apartados son pedidos del sitio). Con un día sin movimiento y un celular de verdad, Sofía los pasa SOLA a la cola
+(como con el chat) o los descarta con su porqué en su historial; no manda ningún mensaje: el primer mensaje sale
+después por ``_dcasa_iniciar_en_qr`` con todos los frenos, igual que los demás (la base legal del libro dice que dejó
+su teléfono en el sitio).
 
 No pasa a quien pidió que no lo contacten, ni a empleados, ni a quien ya tiene un caso abierto o chat con Juan. Si una
 vendedora trae al cliente en sus pendientes (tiene tareas en su oportunidad), se le deja.
@@ -13,9 +14,10 @@ vendedora trae al cliente en sus pendientes (tiene tareas en su oportunidad), se
 import logging
 from datetime import timedelta
 
-from odoo import api, fields, models
-from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
+from odoo import api, models
 from odoo.addons.dcasa_contactos.models import claves
+from odoo.addons.dcasa_conversaciones.models import celulares
+from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.exceptions import ValidationError
 from odoo.tools import html2plaintext
 
@@ -102,10 +104,6 @@ class SofiaZonaWeb(models.AbstractModel):
         return bool(self.env['dcasa.conversacion'].sudo().search_count([('partner_id', '=', partner.id)], limit=1))
 
     @api.model
-    def _za_celular_de_web(self, *candidatos):
-        return Q.celular_e164(*candidatos)
-
-    @api.model
     def _za_leads_web(self, ctx, ajustes_za, corte, desde, leads_abiertos):
         """Los formularios del sitio (oportunidades o iniciativas sin ninguna conversación) con un celular de verdad."""
         Lead = self.env['crm.lead'].sudo()
@@ -121,12 +119,11 @@ class SofiaZonaWeb(models.AbstractModel):
             if lead.id in leads_abiertos:
                 continue
             partner = lead.partner_id.sudo()
-            celular = self._za_celular_de_web(partner.dcasa_celular if partner and 'dcasa_celular' in partner._fields
-                                              else '', partner.phone, lead.phone, lead.email_from and '')
+            celular = Q.celular_e164(partner.dcasa_celular, partner.phone, lead.phone)
             if not celular:
                 continue
             if not partner:
-                partner = self.env['res.partner']._dcasa_buscar_ficha(celular=celular, correo=lead.email_from)
+                partner = self._za_ficha_existente(celular, lead.email_from)
             cotizacion = self._cotizacion_abierta(lead, ctx)
             textos = [lead.name or '', html2plaintext(lead.description or '')]
             salida.append({
@@ -159,13 +156,9 @@ class SofiaZonaWeb(models.AbstractModel):
                                      order='id desc', limit=W.MAX_CANDIDATOS_WEB).filtered(
                 lambda o: not o._dcasa_apartado_reclamado())
         salida = []
-        for orden, es_apartado in ((o, True) for o in apartados), ((o, False) for o in carritos):
-            for _o in ():
-                pass
         for orden, es_apartado in [*((o, True) for o in apartados), *((o, False) for o in carritos - apartados)]:
             partner = orden.partner_id.sudo()
-            celular = self._za_celular_de_web(partner.dcasa_celular if 'dcasa_celular' in partner._fields else '',
-                                              partner.phone)
+            celular = Q.celular_e164(partner.dcasa_celular, partner.phone)
             if not partner or not celular:
                 continue
             salida.append({
@@ -219,17 +212,24 @@ class SofiaZonaWeb(models.AbstractModel):
         return True
 
     @api.model
+    def _za_ficha_existente(self, celular, correo):
+        """La ficha que ya tiene ese celular (también la de alguien del equipo: así nunca se crea una ficha nueva con el
+        número de un empleado) o, si no, ese correo; vacío si no hay."""
+        Partner = self.env['res.partner']
+        return Partner._dcasa_conv_buscar(celular) or Partner._dcasa_buscar_ficha(correo=correo)
+
+    @api.model
     def _za_ficha_para_web(self, fila):
-        """La ficha de un formulario que no traía cliente: la que ya tiene ese celular o ese correo, o una nueva con lo que
-        escribió (sin tocar la oportunidad)."""
+        """La ficha de un formulario que no traía cliente: la que ya tiene ese celular o ese correo, o una nueva con
+        lo que escribió (sin tocar la oportunidad)."""
         Partner = self.env['res.partner'].sudo()
-        ficha = Partner._dcasa_buscar_ficha(celular=fila['celular'], correo=fila['correo'])
+        ficha = self._za_ficha_existente(fila['celular'], fila['correo'])
         if ficha:
             return ficha
-        tipo, valor = Q.celulares.interpretar(fila['celular'])
+        tipo, valor = celulares.interpretar(fila['celular'])
         valores = {'name': ' '.join((fila['nombre'] or '').split())[:100]
                    or Partner._dcasa_conv_nombre_provisional(Q.CANAL_QR, fila['celular']),
-                   'phone': Q.celulares.para_mostrar(tipo, valor), 'dcasa_creado_por': 'zona'}
+                   'phone': celulares.para_mostrar(tipo, valor), 'dcasa_creado_por': 'zona'}
         contexto = Partner.with_context(mail_create_nolog=True, mail_create_nosubscribe=True, tracking_disable=True)
         correo = claves.llave_correo(fila['correo'])
         try:
@@ -238,5 +238,3 @@ class SofiaZonaWeb(models.AbstractModel):
         except ValidationError:   # su correo ya es de otra ficha o está mal escrito: se crea sin él
             return contexto.create(valores)
 
-
-_ = fields

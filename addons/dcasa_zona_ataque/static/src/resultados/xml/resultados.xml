@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Resultados de la Zona de Ataque (Gerencia): los tres números estrella arriba, la tienda antes y con la Zona, el embudo,
+         las ventas con su ruta, el esfuerzo y la comisión. Primero el celular: una columna, todo a un toque. -->
+    <t t-name="dcasa_zona_ataque.Resultados">
+        <div class="o_action o_zr">
+            <header class="o_zr_cabeza">
+                <div class="o_zr_titulo">
+                    <h1>Resultados de la Zona</h1>
+                    <p class="o_zr_lema">Lo que vendió la Zona de Ataque y cuánto se nota en la tienda. Elige el periodo.</p>
+                </div>
+                <button type="button" class="o_zr_actualizar" t-on-click="cargar" t-att-disabled="state.cargando"
+                        t-att-aria-busy="state.cargando ? 'true' : 'false'">
+                    <i t-attf-class="fa {{ state.cargando ? 'fa-circle-o-notch fa-spin' : 'fa-refresh' }}" aria-hidden="true"/>
+                    <span>Actualizar</span>
+                </button>
+                <div class="o_zr_periodos" role="group" aria-label="Periodo">
+                    <button t-foreach="periodos" t-as="p" t-key="p.clave" type="button" t-att-data-periodo="p.clave"
+                            t-attf-class="o_zr_chip {{ state.periodo === p.clave ? 'o_activo' : '' }}"
+                            t-att-aria-pressed="state.periodo === p.clave ? 'true' : 'false'"
+                            t-on-click="() => this.elegirPeriodo(p.clave)" t-esc="p.nombre"/>
+                </div>
+                <div class="o_zr_rango" t-if="state.periodo === 'rango'">
+                    <label>Desde
+                        <input type="date" class="o_zr_desde" t-att-value="state.desde" t-att-max="state.hasta"
+                               t-on-change="(ev) => this.cambiarDia('desde', ev)"/>
+                    </label>
+                    <label>Hasta
+                        <input type="date" class="o_zr_hasta" t-att-value="state.hasta" t-att-min="state.desde"
+                               t-on-change="(ev) => this.cambiarDia('hasta', ev)"/>
+                    </label>
+                    <button type="button" class="o_zr_ver" t-on-click="aplicarRango" t-att-disabled="!rangoValido">Ver</button>
+                </div>
+                <p class="o_zr_leyenda">Mirando: <strong t-esc="leyendaDelPeriodo"/></p>
+            </header>
+
+            <div class="o_zr_cuerpo">
+                <div t-if="state.error" class="o_zr_error" role="alert" t-esc="state.error"/>
+
+                <!-- Mientras carga: la forma de lo que viene, para que no salte. -->
+                <div t-if="state.cargando and !d and !state.error" class="o_zr_esqueleto" role="status" aria-live="polite">
+                    <span class="visually-hidden">Cargando los resultados…</span>
+                    <div class="o_zr_esqueleto_caja" t-foreach="[1, 2, 3]" t-as="n" t-key="n"/>
+                </div>
+
+                <t t-if="d">
+                    <ul class="o_zr_avisos" t-if="d.avisos.length" role="status">
+                        <li t-foreach="d.avisos" t-as="aviso" t-key="aviso_index">
+                            <i class="fa fa-info-circle" aria-hidden="true"/> <span t-esc="aviso"/>
+                        </li>
+                    </ul>
+
+                    <!-- Los tres números estrella -->
+                    <section class="o_zr_estrellas" aria-label="Los tres números que importan">
+                        <article class="o_zr_estrella" data-estrella="vendido">
+                            <h2>Dólares vendidos</h2>
+                            <p class="o_zr_cifra" t-esc="dinero(estrellas.vendido.monto)"/>
+                            <p class="o_zr_detalle">
+                                <t t-esc="estrellas.vendido.ventas"/> <t t-esc="estrellas.vendido.ventas === 1 ? 'venta' : 'ventas'"/> · chat <t t-esc="dinero(estrellas.vendido.por_canal.chat)"/>
+                                · tienda <t t-esc="dinero(estrellas.vendido.por_canal.tienda)"/>
+                                · web <t t-esc="dinero(estrellas.vendido.por_canal.web)"/>
+                            </p>
+                            <p class="o_zr_ayuda" t-esc="estrellas.vendido.texto"/>
+                        </article>
+                        <article class="o_zr_estrella" data-estrella="tasa">
+                            <h2>Tasa de cierre</h2>
+                            <div class="o_zr_dos">
+                                <div>
+                                    <p class="o_zr_cifra" data-tasa="pasados" t-esc="porcentaje(estrellas.tasa_cierre.sobre_pasados)"/>
+                                    <p class="o_zr_detalle">de los que le pasaron <span class="o_zr_menos">(<t t-esc="estrellas.tasa_cierre.compraron"/> de <t t-esc="estrellas.tasa_cierre.pasados"/>)</span></p>
+                                </div>
+                                <div>
+                                    <p class="o_zr_cifra" data-tasa="contactados" t-esc="porcentaje(estrellas.tasa_cierre.sobre_contactados)"/>
+                                    <p class="o_zr_detalle">de los que contactó <span class="o_zr_menos">(<t t-esc="estrellas.tasa_cierre.compraron_contactados"/> de <t t-esc="estrellas.tasa_cierre.contactados"/>)</span></p>
+                                </div>
+                            </div>
+                            <p class="o_zr_ayuda" t-esc="estrellas.tasa_cierre.texto"/>
+                        </article>
+                        <article class="o_zr_estrella" data-estrella="recuperado">
+                            <h2>Recuperado de cotizaciones muertas</h2>
+                            <p class="o_zr_cifra" t-esc="dinero(estrellas.recuperado.monto)"/>
+                            <p class="o_zr_detalle"><t t-esc="estrellas.recuperado.ventas"/> <t t-esc="estrellas.recuperado.ventas === 1 ? 'venta' : 'ventas'"/> de cotizaciones que ya estaban abiertas o vencidas</p>
+                            <p class="o_zr_ayuda" t-esc="estrellas.recuperado.texto"/>
+                        </article>
+                    </section>
+
+                    <!-- Antes de la Zona contra con la Zona -->
+                    <section class="o_zr_seccion" data-seccion="antes_vs_con" aria-labelledby="o_zr_t_antes">
+                        <h2 class="o_zr_titulo_seccion" id="o_zr_t_antes">Antes de la Zona y con la Zona</h2>
+                        <t t-if="d.antes_vs_con.disponible">
+                            <ul class="o_zr_barras" aria-label="Ventas por día de la tienda">
+                                <li t-foreach="barrasAntesYCon" t-as="b" t-key="b.clave" t-att-data-barra="b.clave">
+                                    <div class="o_zr_barra_texto">
+                                        <strong t-esc="b.nombre"/>
+                                        <span class="o_zr_menos" t-esc="b.periodo"/>
+                                        <span class="o_zr_barra_valor" t-esc="dinero(b.valor) + ' por día'"/>
+                                    </div>
+                                    <div class="o_zr_barra_pista"><span t-attf-class="o_zr_barra o_{{ b.clave }}" t-attf-style="width: {{ b.barra }}%"/></div>
+                                </li>
+                            </ul>
+                            <div class="o_zr_tabla_caja">
+                                <table class="o_zr_tabla o_zr_tabla_comparar">
+                                    <thead>
+                                        <tr><th scope="col">Qué se compara</th><th scope="col">Antes</th><th scope="col">Con la Zona</th><th scope="col">Cambio</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="filasAntesYCon" t-as="f" t-key="f.clave" t-att-data-fila="f.clave">
+                                            <th scope="row" t-esc="f.nombre"/>
+                                            <td data-label="Antes" t-esc="f.antes"/>
+                                            <td data-label="Con la Zona" t-esc="f.con"/>
+                                            <td data-label="Cambio" t-attf-class="o_zr_cambio {{ f.sube > 0 ? 'o_sube' : (f.sube &lt; 0 ? 'o_baja' : '') }}" t-esc="f.cambio"/>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="o_zr_ayuda">La Zona empezó el <t t-esc="diaCorto(d.antes_vs_con.inicio)"/>. De la Zona misma, en estos días: <strong t-esc="dinero(d.antes_vs_con.con.atribuido_a_la_zona)"/>.
+                                <t t-esc="d.antes_vs_con.nota"/></p>
+                        </t>
+                        <p t-else="" class="o_zr_vacio" t-esc="d.antes_vs_con.motivo"/>
+                    </section>
+
+                    <!-- El embudo -->
+                    <section class="o_zr_seccion" data-seccion="embudo" aria-labelledby="o_zr_t_embudo">
+                        <h2 class="o_zr_titulo_seccion" id="o_zr_t_embudo">El camino de los clientes que entraron</h2>
+                        <ol class="o_zr_embudo" aria-label="Embudo">
+                            <li t-foreach="pasosDelEmbudo" t-as="p" t-key="p.clave" t-att-data-paso="p.clave">
+                                <div class="o_zr_barra_texto">
+                                    <strong t-esc="p.nombre"/>
+                                    <span class="o_zr_barra_valor"><t t-esc="p.cuantos"/> · <t t-esc="porcentaje(p.pct_del_total)"/></span>
+                                </div>
+                                <div class="o_zr_barra_pista"><span t-attf-class="o_zr_barra o_paso_{{ p.clave }}" t-attf-style="width: {{ p.barra }}%"/></div>
+                            </li>
+                        </ol>
+                        <div class="o_zr_tabla_caja">
+                            <table class="o_zr_tabla o_zr_tabla_fija">
+                                <thead>
+                                    <tr><th scope="col">Paso</th><th scope="col">Clientes</th><th scope="col">De los que le pasaron</th><th scope="col">Del paso anterior</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="pasosDelEmbudo" t-as="p" t-key="p.clave">
+                                        <th scope="row" t-esc="p.nombre"/>
+                                        <td data-label="Clientes" t-esc="p.cuantos"/>
+                                        <td data-label="De los que le pasaron" t-esc="porcentaje(p.pct_del_total)"/>
+                                        <td data-label="Del paso anterior" t-esc="porcentaje(p.pct_del_anterior)"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="o_zr_ayuda">
+                            <t t-esc="d.embudo.abiertos"/> siguen abiertos.
+                            <t t-if="d.embudo.perdidos.total">Se descartaron <t t-esc="d.embudo.perdidos.total"/>:
+                                <t t-foreach="d.embudo.perdidos.por_motivo" t-as="m" t-key="m.motivo"><t t-esc="m.nombre.toLowerCase()"/> (<t t-esc="m.cuantos"/>)<t t-if="!m_last">, </t></t>.
+                            </t>
+                        </p>
+                    </section>
+
+                    <!-- Las ventas con su ruta -->
+                    <section class="o_zr_seccion" data-seccion="ventas" aria-labelledby="o_zr_t_ventas">
+                        <h2 class="o_zr_titulo_seccion" id="o_zr_t_ventas">Ventas y de quién son</h2>
+                        <div class="o_zr_filtros" role="group" aria-label="De quién son las ventas">
+                            <button t-foreach="d.filtros" t-as="f" t-key="f.clave" type="button" t-att-data-filtro="f.clave"
+                                    t-attf-class="o_zr_chip o_zr_chip_claro {{ state.filtro === f.clave ? 'o_activo' : '' }}"
+                                    t-att-aria-pressed="state.filtro === f.clave ? 'true' : 'false'"
+                                    t-on-click="() => this.elegirFiltro(f.clave)">
+                                <span t-esc="f.nombre"/> <span class="o_zr_cuenta" t-esc="f.cuantas"/>
+                            </button>
+                        </div>
+                        <p class="o_zr_detalle" t-if="d.ventas.filas.length">
+                            <t t-esc="d.ventas.total"/> <t t-esc="d.ventas.total === 1 ? 'venta' : 'ventas'"/> por <strong t-esc="dinero(d.ventas.monto)"/>
+                            <t t-if="d.ventas.hay_mas"> (se muestran las primeras <t t-esc="d.ventas.filas.length"/>)</t>
+                        </p>
+                        <p class="o_zr_vacio" t-if="!d.ventas.filas.length">No hay ventas de este tipo en el periodo.</p>
+                        <div class="o_zr_tabla_caja" t-if="d.ventas.filas.length">
+                            <table class="o_zr_tabla o_zr_tabla_ventas">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Cliente</th><th scope="col">Pagó</th><th scope="col">Cómo compró</th>
+                                        <th scope="col">Recorrido</th><th scope="col">Persona</th><th scope="col">Vendedora</th>
+                                        <th scope="col">Venta</th><th scope="col">Zona gana</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="d.ventas.filas" t-as="v" t-key="v.factura + '|' + v_index">
+                                        <tr class="o_zr_venta" t-att-data-factura="v.factura">
+                                            <th scope="row">
+                                                <span class="o_zr_cliente" t-esc="v.cliente.nombre"/>
+                                                <span class="o_zr_menos" t-esc="v.factura"/>
+                                                <button type="button" class="o_zr_ver_ruta" t-if="v.ruta and v.ruta.length"
+                                                        t-att-aria-expanded="state.abiertas[v_index] ? 'true' : 'false'"
+                                                        t-on-click="() => this.alternarRuta(v_index)">
+                                                    <t t-if="state.abiertas[v_index]">Ocultar ruta</t><t t-else="">Ver ruta</t>
+                                                </button>
+                                            </th>
+                                            <td data-label="Pagó" t-esc="diaCorto(v.fecha)"/>
+                                            <td data-label="Cómo compró">
+                                                <span t-if="v.canal_nombre" t-attf-class="o_zr_etiqueta o_canal_{{ v.canal }}" t-esc="v.canal_nombre"/>
+                                                <span t-else="" class="o_zr_etiqueta" t-esc="v.origen_nombre"/>
+                                            </td>
+                                            <td data-label="Recorrido">
+                                                <span t-if="v.forma_nombre" t-attf-class="o_zr_etiqueta o_forma_{{ v.forma }}" t-esc="v.forma_nombre"/>
+                                                <span t-else="" class="o_zr_menos">—</span>
+                                                <span t-if="v.recupera_cotizacion" class="o_zr_etiqueta o_recupera">Cotización recuperada</span>
+                                            </td>
+                                            <td data-label="Persona" t-esc="v.persona ? v.persona.nombre : '—'"/>
+                                            <td data-label="Vendedora" t-esc="v.vendedora ? v.vendedora.nombre : '—'"/>
+                                            <td data-label="Venta">
+                                                <strong t-esc="dinero(v.neto_final)"/>
+                                                <span class="o_zr_menos" t-if="v.devuelto">(devolvió <t t-esc="dinero(v.devuelto)"/>)</span>
+                                            </td>
+                                            <td data-label="Zona gana">
+                                                <t t-if="v.comision_estado_nombre">
+                                                    <strong t-esc="dinero((v.comision_zona || 0) + (v.bono_zona || 0))"/>
+                                                    <span class="o_zr_menos" t-if="v.comision_estado !== 'calculada'" t-esc="v.comision_estado_nombre"/>
+                                                    <span class="o_zr_menos" t-if="v.dividida">dividida</span>
+                                                </t>
+                                                <span t-else="" class="o_zr_menos">—</span>
+                                            </td>
+                                        </tr>
+                                        <tr class="o_zr_fila_ruta" t-if="state.abiertas[v_index] and v.ruta and v.ruta.length">
+                                            <td colspan="8">
+                                                <ol class="o_zr_ruta" aria-label="Ruta del cliente">
+                                                    <li t-foreach="v.ruta" t-as="h" t-key="h.hito" t-attf-class="o_zr_hito o_hito_{{ h.hito }}">
+                                                        <strong t-esc="h.nombre"/>
+                                                        <span class="o_zr_menos" t-if="h.texto_cuando" t-esc="h.texto_cuando"/>
+                                                    </li>
+                                                </ol>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- El esfuerzo -->
+                    <section class="o_zr_seccion" data-seccion="esfuerzo" aria-labelledby="o_zr_t_esfuerzo">
+                        <h2 class="o_zr_titulo_seccion" id="o_zr_t_esfuerzo">Esfuerzo</h2>
+                        <p class="o_zr_detalle">
+                            <strong t-esc="d.esfuerzo.mensajes"/> mensajes ·
+                            <strong t-esc="d.esfuerzo.mensajes_por_dia"/> por día ·
+                            <strong t-esc="horas(d.esfuerzo.horas_conectada)"/> conectadas al panel
+                        </p>
+                        <div class="o_zr_tabla_caja" t-if="d.esfuerzo.por_persona.length">
+                            <table class="o_zr_tabla o_zr_tabla_fija">
+                                <thead><tr><th scope="col">Persona</th><th scope="col">Mensajes</th><th scope="col">Por día</th><th scope="col">Horas conectada</th><th scope="col">Días que trabajó</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d.esfuerzo.por_persona" t-as="p" t-key="p.usuario.id">
+                                        <th scope="row" t-esc="p.usuario.nombre"/>
+                                        <td data-label="Mensajes" t-esc="p.mensajes"/>
+                                        <td data-label="Por día" t-esc="p.mensajes_por_dia"/>
+                                        <td data-label="Horas conectada" t-esc="horas(p.horas_conectada)"/>
+                                        <td data-label="Días que trabajó" t-esc="p.dias_activos"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="o_zr_vacio" t-else="">Todavía no hay mensajes ni horas en este periodo.</p>
+                        <ul class="o_zr_dias" t-if="barrasDeMensajes.length" aria-label="Mensajes por día">
+                            <li t-foreach="barrasDeMensajes" t-as="x" t-key="x.dia" t-att-title="diaCorto(x.dia) + ': ' + x.mensajes + ' mensajes'">
+                                <span class="o_zr_dia_barra"><span t-attf-style="height: {{ x.barra }}%"/></span>
+                                <span class="o_zr_dia_n" t-esc="x.mensajes"/>
+                                <span class="o_zr_dia_f" t-esc="diaCorto(x.dia)"/>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <!-- La comisión -->
+                    <section class="o_zr_seccion" data-seccion="comision" aria-labelledby="o_zr_t_comision">
+                        <h2 class="o_zr_titulo_seccion" id="o_zr_t_comision">Comisión de la Zona</h2>
+                        <p class="o_zr_detalle" t-if="resumenDeLasCifras" t-esc="resumenDeLasCifras"/>
+                        <p class="o_zr_vacio" t-else="">Todavía no hay cifras: no se calcula ninguna comisión. Las pones tú, y solo rigen hacia adelante.</p>
+                        <p class="o_zr_detalle">
+                            Ganado en el periodo <strong t-esc="dinero(d.comision.devengado)"/> ·
+                            pagado <strong t-esc="dinero(d.comision.pagado)"/> ·
+                            por pagar en total <strong t-esc="dinero(d.comision.pendiente)"/>
+                        </p>
+                        <div class="o_zr_tabla_caja" t-if="d.comision.personas.length">
+                            <table class="o_zr_tabla o_zr_tabla_fija">
+                                <thead><tr><th scope="col">Persona</th><th scope="col">Ganó en el periodo</th><th scope="col">Pagado</th><th scope="col">Se le debe</th><th scope="col"><span class="visually-hidden">Pagar</span></th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="d.comision.personas" t-as="p" t-key="p.usuario.id" t-att-data-persona="p.usuario.id">
+                                        <th scope="row" t-esc="p.usuario.nombre"/>
+                                        <td data-label="Ganó en el periodo" t-esc="dinero(p.devengado)"/>
+                                        <td data-label="Pagado" t-esc="dinero(p.pagado)"/>
+                                        <td data-label="Se le debe"><strong t-esc="dinero(p.pendiente)"/></td>
+                                        <td>
+                                            <button type="button" class="o_zr_pagar" t-if="p.pendiente > 0" t-on-click="() => this.abrirPago(p)">Anotar pago</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <form class="o_zr_pago" t-if="state.pago" t-on-submit.prevent="guardarPago">
+                            <h3>Anotar un pago a <t t-esc="state.pago.usuario.nombre"/></h3>
+                            <label>¿Cuánto? (dólares)
+                                <input type="text" inputmode="decimal" class="o_zr_pago_monto" placeholder="25.50" t-model="state.pago.monto"/>
+                            </label>
+                            <label>Nota (cómo o cuándo se pagó)
+                                <input type="text" class="o_zr_pago_nota" maxlength="200" t-model="state.pago.nota"/>
+                            </label>
+                            <p class="o_zr_error" t-if="state.pago.error" role="alert" t-esc="state.pago.error"/>
+                            <div class="o_zr_pago_botones">
+                                <button type="submit" class="o_zr_principal" t-att-disabled="state.guardando">Anotar pago</button>
+                                <button type="button" class="o_zr_secundario" t-on-click="cerrarPago">Cancelar</button>
+                            </div>
+                        </form>
+                        <div class="o_zr_enlaces">
+                            <button type="button" class="o_zr_secundario" t-on-click="() => this.abrirPantalla('dcasa_zona_ataque.accion_za_comision_reglas')">Cifras de la comisión</button>
+                            <button type="button" class="o_zr_secundario" t-on-click="() => this.abrirPantalla('dcasa_zona_ataque.accion_za_comision_libro')">Libro de la comisión</button>
+                            <button type="button" class="o_zr_secundario" t-on-click="() => this.abrirPantalla('dcasa_zona_ataque.accion_za_atribuciones')">Ventas atribuidas</button>
+                        </div>
+                    </section>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

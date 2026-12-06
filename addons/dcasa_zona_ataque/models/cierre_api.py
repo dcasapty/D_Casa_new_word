@@ -1,34 +1,35 @@
-"""Cerrar ventas desde la Zona: mandar la cotización, el pago, las fotos y la factura por el QR; el comprobante a Caja; y
-«devolver la venta» al panel de ventas. Lo de cotizar está en ``cotizacion_api.py``.
+"""Cerrar ventas desde la Zona: mandar la cotización, el pago, las fotos y la factura por el QR; el comprobante a Caja
+y «devolver la venta» al panel de ventas. Lo de cotizar está en ``cotizacion_api.py``.
 
 CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS
 -------------------------------------------------------
-Todos estos métodos exigen el rol EN EL SERVIDOR (la persona de la Zona, un agente o Gerencia; el comprobante a Caja, solo
-la persona o Gerencia), trabajan con casos ABIERTOS de la cola, respetan el botón rojo, el candado de turno y TODOS los
-frenos del QR, pasan lo que lee el cliente por la guardia de salida de Juan (si no se puede revisar, NO sale) y dejan cada
-cosa en el libro de la Zona. Devuelven lo mismo que ``za_enviar`` (``{enviado, programado, programado_para, mensaje,
-conversacion_id, ya_estaba, caso}``) más lo propio de cada uno. Un envío repetido (doble clic, reintento del MCP) no sale
-dos veces. Los errores son ``UserError`` o ``AccessError`` en español.
+Todos estos métodos exigen el rol EN EL SERVIDOR (la persona de la Zona, un agente o Gerencia; el comprobante a Caja,
+solo la persona o Gerencia), trabajan con casos ABIERTOS de la cola, respetan el botón rojo, el candado de turno y
+TODOS los frenos del QR, pasan lo que lee el cliente por la guardia de salida de Juan (si no se puede revisar, NO
+sale) y dejan cada cosa en el libro de la Zona. Devuelven lo mismo que ``za_enviar`` (``{enviado, programado,
+programado_para, mensaje, conversacion_id, ya_estaba, caso}``) más lo propio de cada uno. Un envío repetido (doble
+clic, reintento del MCP) no sale dos veces. Los errores son ``UserError`` o ``AccessError`` en español.
 
-* ``za_enviar_cotizacion(caso_id, orden_id=None, texto=None)`` — el PDF de la cotización (la del caso, o la ``orden_id``
-  del cliente) por el QR. Sin ``texto``, un saludo corto. Marca la venta como de la Zona.
-* ``za_enviar_foto_catalogo(caso_id, producto_id, fotos=None, texto=None)`` — fotos de un producto publicado, con su pie
-  (nombre, precio «+ ITBMS», medidas y enlace).
-* ``za_enviar_pago(caso_id, orden_id, como)`` — cómo pagar, con lo que YA existe: ``web`` (el enlace del pedido en el sitio),
-  ``tarjeta`` (Tilopay) o ``yappy`` (Yappy directo), solo si esa forma está habilitada para el público; ``transferencia`` (la
-  cuenta bancaria de los datos de la empresa) y ``abono`` (la regla del primer abono que ya rige). No inventa datos
-  bancarios ni montos: si una forma no está habilitada en esta instalación, el error lo dice.
-* ``za_enviar_factura(caso_id, factura_id)`` — la factura publicada del cliente en PDF por el QR (la misma puerta que ya
-  usan las vendedoras).
-* ``za_enviar_comprobante_a_caja(caso_id, mensaje_id, orden_id, forma=None)`` — el comprobante que mandó el cliente a Caja
-  (solo la persona o Gerencia). Marca el pedido como «pago de la Zona». ``za_proponer_comprobante(comprobante_id, cuadra,
-  nota=None)`` — la propuesta del agente (no valida nada). ``za_comprobantes(estado='pendiente', limite=50)`` — la lista,
-  SIN imagen. Solo Caja valida o rechaza (la bandeja del menú).
-* ``za_cerrar_venta(caso_id, orden_id)`` — devuelve a mano la venta al panel de ventas cuando ya tiene un pago confirmado
-  que no pasó por el flujo de la Zona.
+* ``za_enviar_cotizacion(caso_id, orden_id=None, texto=None)`` — el PDF de la cotización (la del caso, o la
+  ``orden_id`` del cliente) por el QR. Sin ``texto``, un saludo corto. Marca la venta como de la Zona.
+* ``za_enviar_foto_catalogo(caso_id, producto_id, fotos=None, texto=None)`` — fotos de un producto publicado, con su
+  pie (nombre, precio «+ ITBMS», medidas y enlace).
+* ``za_enviar_pago(caso_id, orden_id, como)`` — cómo pagar, con lo que YA existe: ``web`` (el enlace del pedido en el
+  sitio), ``tarjeta`` (Tilopay) o ``yappy`` (Yappy directo), solo si esa forma está habilitada para el público;
+  ``transferencia`` (la cuenta bancaria de los datos de la empresa) y ``abono`` (la regla del primer abono que ya
+  rige). No inventa datos bancarios ni montos: si una forma no está habilitada en esta instalación, el error lo dice.
+* ``za_enviar_factura(caso_id, factura_id)`` — la factura publicada del cliente en PDF por el QR (la misma puerta que
+  ya usan las vendedoras).
+* ``za_enviar_comprobante_a_caja(caso_id, mensaje_id, orden_id, forma=None)`` — el comprobante que mandó el cliente a
+  Caja (solo la persona o Gerencia). Marca el pedido como «pago de la Zona».
+* ``za_proponer_comprobante(comprobante_id, cuadra, nota=None)`` — la propuesta del agente (no valida nada).
+* ``za_comprobantes(estado='pendiente', limite=50)`` — la lista, SIN imagen. Solo Caja valida o rechaza (la bandeja
+  del menú).
+* ``za_cerrar_venta(caso_id, orden_id)`` — devuelve a mano la venta al panel de ventas cuando ya tiene un pago
+  confirmado que no pasó por el flujo de la Zona.
 
-Los métodos ``_za_*`` los usan las herramientas del MCP con su acción de Brian (``brian_accion``): quien llama ya comprobó
-el rol y el método vuelve a mirar todo lo demás.
+Los métodos ``_za_*`` los usan las herramientas del MCP con su acción de Brian (``brian_accion``): quien llama ya
+comprobó el rol y el método vuelve a mirar todo lo demás.
 """
 import logging
 
@@ -87,10 +88,10 @@ class ZaCasoCierre(models.Model):
     @api.private
     @api.model
     def _za_mandar(self, caso_id, texto, usuario, preparar=None, brian_accion=None, esencial=(), motivo=MOTIVO_ZONA):
-        """Manda ``texto`` (y los adjuntos que arme ``preparar(caso, chat)``) por el QR, con todos los frenos: botón rojo,
-        candado de turno, «No contactar», «volvió por el oficial», guardia de salida (si falla, no sale), un solo
-        intento y la frase de «BAJA» en el primero. ``texto`` puede ser una función ``(caso, sigue) -> texto`` (el
-        saludo del primer mensaje depende de eso). Corre con ``sudo``; quien llama ya comprobó el rol."""
+        """Manda ``texto`` (y los adjuntos que arme ``preparar(caso, chat)``) por el QR, con todos los frenos: botón
+        rojo, candado de turno, «No contactar», «volvió por el oficial», guardia de salida (si falla, no sale), un
+        solo intento y la frase de «BAJA» en el primero. ``texto`` puede ser una función ``(caso, sigue) -> texto``
+        (el saludo del primer mensaje depende de eso). Corre con ``sudo``; quien llama ya comprobó el rol."""
         caso = self._za_caso_para(caso_id, bloquear=True)
         caso = self._za_como(caso, usuario, brian_accion)
         env = caso.env
@@ -103,6 +104,9 @@ class ZaCasoCierre(models.Model):
         # Sigue la conversación si el cliente ya escribió por el QR o la Zona ya le escribió primero (una factura sola
         # no cuenta: el primer mensaje de la Zona pasa por todos los frenos).
         sigue = bool(chat) and bool(chat.ultimo_mensaje_cliente or caso.contactado_en)
+        # Un texto que depende de si es el primer mensaje (el saludo) se compara en sus dos formas para saber si ya
+        # salió.
+        formas = [texto(caso, True), texto(caso, False)] if callable(texto) else [texto]
         texto = texto(caso, sigue) if callable(texto) else texto
         if not isinstance(texto, str) or not texto.strip():
             raise UserError(env._('Escribe el mensaje antes de enviarlo.'))
@@ -110,7 +114,8 @@ class ZaCasoCierre(models.Model):
         if len(texto) > MAX_RESPUESTA:
             raise UserError(env._('El mensaje es muy largo (máximo %s letras).', MAX_RESPUESTA))
         if sigue:
-            repetido = self._za_ya_salio(chat, texto, usuario)
+            repetido = next((r for r in (self._za_ya_salio(chat, forma.strip(), usuario) for forma in formas
+                                         if isinstance(forma, str) and forma.strip()) if r), None)
             if repetido:
                 return {'enviado': repetido.estado_envio == 'enviado',
                         'programado': repetido.estado_envio == 'programado',
@@ -286,8 +291,8 @@ class ZaCasoCierre(models.Model):
 
     @api.model
     def _za_texto_de_pago(self, orden, como):
-        """``(texto, esencial)`` de la forma de pago ``como``: solo con lo que ya existe en el sistema y sin inventar nada.
-        Si esa forma no está habilitada, un error claro."""
+        """``(texto, esencial)`` de la forma de pago ``como``: solo con lo que ya existe en el sistema y sin inventar
+        nada. Si esa forma no está habilitada, un error claro."""
         orden = orden.sudo()
         numero = orden.name
         enlace = orden.get_base_url() + orden.get_portal_url()
@@ -404,8 +409,8 @@ class ZaCasoCierre(models.Model):
 
     @api.model
     def za_enviar_comprobante_a_caja(self, caso_id, mensaje_id, orden_id, forma=None):
-        """La persona manda a Caja el comprobante que mandó el cliente y marca el pedido como «pago de la Zona». Caja
-        lo valida o lo rechaza; la Zona nunca confirma un pago."""
+        """La persona manda a Caja el comprobante que mandó el cliente y marca el pedido como «pago de la Zona». Caja lo
+        valida o lo rechaza; la Zona nunca confirma un pago."""
         usuario = self._za_quien(permitir_agente=False)
         return self._za_enviar_comprobante_a_caja(caso_id, mensaje_id, orden_id, forma, usuario)
 
@@ -507,7 +512,7 @@ class ZaCasoCierre(models.Model):
 
     @api.model
     def za_comprobantes(self, estado='pendiente', limite=50):
-        """Los comprobantes mandados a Caja (sin imagen ni texto del cliente): para mirar cuáles esperan y qué dijo Caja."""
+        """Los comprobantes mandados a Caja (sin imagen ni texto del cliente): cuáles esperan y qué dijo Caja."""
         self._za_quien()
         if estado != 'todos' and estado not in dict(ESTADOS_DE_COMPROBANTE):
             raise UserError(self.env._('«estado» es uno de estos: todos, %s.', ', '.join(dict(ESTADOS_DE_COMPROBANTE))))

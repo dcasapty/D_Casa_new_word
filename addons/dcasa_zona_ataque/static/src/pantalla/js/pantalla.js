@@ -21,6 +21,9 @@ import { ZaStore } from "./store";
 export const ANCHO_DE_DOS_COLUMNAS = 1100;
 const CONSULTA_ESTRECHA = "(max-width: " + (ANCHO_DE_DOS_COLUMNAS - 0.02) + "px)";
 
+/** El «(3) » que se le pone al título de la pestaña. */
+const SIN_NUMERO = /^\(\d+\)\s*/;
+
 function esEstrecha() {
     try {
         return !!window.matchMedia?.(CONSULTA_ESTRECHA)?.matches;
@@ -113,7 +116,6 @@ export class ZaPantalla extends Component {
             this.estado.estrecha = esEstrecha();
         };
         this.consulta = null;
-        this.tituloOriginal = null;
         let alturaDeLaCola = 0;
         this.guardarAltura = () => {
             const lista = document.querySelector(".o_za_col_cola");
@@ -126,6 +128,7 @@ export class ZaPantalla extends Component {
             }
         };
         onMounted(() => {
+            ZaStore.actual = this.za;   // el estado reactivo (así lo que se cambie desde fuera también vuelve a pintar)
             this.za.iniciar();
             this.za.iniciarReloj();
             document.addEventListener("pointerdown", this.alTocar, { passive: true });
@@ -136,24 +139,22 @@ export class ZaPantalla extends Component {
             } catch {
                 /* sin matchMedia la pantalla se acomoda al abrirse */
             }
-            this.tituloOriginal = document.title.replace(/^\(\d+\)\s*/, "");
         });
         onWillUnmount(() => {
+            if (ZaStore.actual === this.za) {
+                ZaStore.actual = null;
+            }
             this.za.detenerReloj();
             document.removeEventListener("pointerdown", this.alTocar);
             document.removeEventListener("keydown", this.alTocar);
             this.consulta?.removeEventListener("change", this.alCambiarElTamano);
-            if (this.tituloOriginal) {
-                document.title = this.tituloOriginal;
-            }
+            document.title = document.title.replace(SIN_NUMERO, "");
         });
         // El número de quien contestó, en el título de la pestaña: «(3) Zona de Ataque».
         useEffect(
             (cuantos) => {
-                if (this.tituloOriginal === null) {
-                    return;
-                }
-                document.title = cuantos ? "(" + cuantos + ") " + this.tituloOriginal : this.tituloOriginal;
+                const base = document.title.replace(SIN_NUMERO, "");
+                document.title = cuantos ? "(" + cuantos + ") " + base : base;
             },
             () => [this.za.respondieron]
         );
@@ -183,9 +184,15 @@ export class ZaPantalla extends Component {
     }
 
     cerrarDetalle() {
+        const id = this.za.seleccionadoId;
         this.za.cerrarDetalle();
-        // Después de que la lista vuelva a pintarse, al mismo lugar donde iba.
-        requestAnimationFrame(() => requestAnimationFrame(this.restaurarAltura));
+        // Después de que la lista vuelva a pintarse, al mismo lugar donde iba y con el foco en el cliente que se cerró.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            this.restaurarAltura();
+            if (this.estado.estrecha && id) {
+                document.querySelector('.o_za_tarjeta[data-caso="' + id + '"]')?.focus({ preventScroll: true });
+            }
+        }));
     }
 }
 

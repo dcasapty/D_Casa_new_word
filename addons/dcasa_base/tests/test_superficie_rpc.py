@@ -1192,6 +1192,126 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_pausar'):
         'Botón rojo del formulario: exige Gerencia o la persona de la Zona en el servidor.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_reanudar'): 'Reanudar la Zona: exige Gerencia en el servidor.',
+    # --- dcasa_zona_ataque: cliente propio, tres versiones, ráfaga y envío masivo (todos exigen el rol en _za_quien) --------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_registrar_cliente'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia (un agente no): normaliza el celular, no duplica la ficha, '
+                   'rechaza a empleados, a quien pidió que no le escribamos y a quien habla ahora con Juan; la marca '
+                   '«Cliente de la Zona» solo la leen la Zona y Gerencia.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_sugerencias'):
+        ZONA_API + ' Solo lee: pide las tres versiones al Worker (el texto del cliente viaja como dato) y no envía nada; '
+                   'sin Worker devuelve la causa, nunca un texto inventado.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_siguiente'):
+        ZONA_API + ' Solo lee: el siguiente de la cola con su mensaje sugerido; apagada si Ajustes no trae el tope por hora.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_enviar'):
+        ZONA_API + ' Un toque por _za_enviar (todos los frenos y la guardia de salida) con el límite por hora de Panamá '
+                   'apartado con un UPDATE condicional; un doble clic no sale dos veces.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_saltar'):
+        ZONA_API + ' Solo anota en la tanda de quien llama que deja a ese cliente para después.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_terminar'): ZONA_API + ' Solo cierra la tanda de quien llama.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_actual'):
+        ZONA_API + ' Solo lee: cada persona ve sus listas; Gerencia y los agentes, todas.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_armar'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia: arma o completa la lista en BORRADOR con las reglas de Sofía; '
+                   'no envía nada.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_vista_previa'):
+        ZONA_API + ' Solo lee: el mensaje exacto de cada cliente; cada persona ve sus listas.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_quitar'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia, solo antes de que salga el mensaje; queda en el libro.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_descartar'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia: deja sin enviar lo que falta; queda en el libro.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_aprobar'):
+        ZONA_API + ' SOLO la persona de la Zona (ni Gerencia ni un agente) y solo su lista: cada mensaje sale por '
+                   '_za_enviar con todos los frenos, el botón rojo y el límite por hora; sin tope en Ajustes no se '
+                   'aprueba; el candado de la lista (FOR UPDATE NOWAIT) evita aprobar dos veces a la vez.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_resultados'):
+        ZONA_API + ' Solo lee: respuestas, compras (hito «Compró» de la ruta) y bajas de una lista.',
+    # --- dcasa_zona_ataque: el cierre de ventas (cotizar, mandar por el QR, comprobantes para Caja) ---------------------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_buscar_productos'):
+        ZONA_API + ' Solo lee: productos con su precio + ITBMS y sus existencias reales.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cotizar'):
+        ZONA_API + ' Arma la cotización de borrador del caso: el precio sale del catálogo (uno a mano se rechaza), el '
+                   'descuento no pasa del tope de la Zona (vacío = ninguno) y el envío sale de la calculadora.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_quitar_linea'):
+        ZONA_API + ' Solo quita líneas de las cotizaciones que armó la Zona para ese caso.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_cotizacion'):
+        ZONA_API + ' Escribe SOLO por el QR y con todos los frenos (botón rojo, candado de turno, «No contactar», '
+                   'guardia de salida que falla cerrado, un envío repetido no sale dos veces).',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_foto_catalogo'):
+        ZONA_API + ' Escribe SOLO por el QR y con todos los frenos; solo fotos de productos publicados.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_pago'):
+        ZONA_API + ' Escribe SOLO por el QR y con todos los frenos; solo con lo que ya existe (enlace del pedido, '
+                   'Tilopay, Yappy, cuenta de la empresa): no inventa datos bancarios ni montos.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_factura'):
+        ZONA_API + ' Escribe SOLO por el QR y con todos los frenos; solo facturas publicadas del cliente del caso.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_comprobante_a_caja'):
+        ZONA_API + ' Solo la persona o Gerencia (un agente no): manda el comprobante a Caja, lo marca sensible y '
+                   'marca el pedido como pago de la Zona; NO confirma ningún pago.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_proponer_comprobante'):
+        ZONA_API + ' Solo deja la propuesta («cuadra» o «no cuadra»); no valida ni registra ningún pago.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_comprobantes'):
+        ZONA_API + ' Solo lee: la lista SIN imagen ni texto del cliente.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cerrar_venta'):
+        ZONA_API + ' Solo devuelve al panel de ventas una venta que YA tiene un pago confirmado (lo dice el dinero, no '
+                   'la Zona); no confirma ni calcula nada de dinero.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'write'):
+        'Bloquea: el comprobante solo cambia con sus botones (el servidor, con sudo ya comprobado que es Caja).',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'unlink'): 'Bloquea: los comprobantes no se borran.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_validar'):
+        'Exige Caja (no un agente) en el servidor y solo devuelve la acción que abre el asistente; no escribe.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_rechazar'):
+        'Exige Caja (no un agente) en el servidor y solo devuelve la acción que abre el asistente; no escribe.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_ver_pedido'): ACCION_VENTANA,
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante.validar', 'default_get'):
+        OVERRIDE + ' Exige Caja y un comprobante por validar antes de ofrecer nada.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante.validar', 'action_confirmar'):
+        ASISTENTE + ' Exige Caja (no un agente) en el servidor y registra el pago con «Pagar» COMO EL USUARIO, sin '
+                    'sudo: lo que Caja no cobra, aquí tampoco.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante.rechazar', 'default_get'):
+        OVERRIDE + ' Exige Caja y un comprobante por validar antes de ofrecer nada.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante.rechazar', 'action_confirmar'):
+        ASISTENTE + ' Exige Caja (no un agente) en el servidor; el sudo solo escribe el estado y el motivo.',
+    # --- dcasa_zona_ataque: la medición (atribución de ventas, comisión y resultados), 2026-12-06 ------------------------------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enlace'):
+        ZONA_API + ' Solo crea (una vez) y devuelve el código del enlace a la tienda web de un caso de la cola.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_resultados'):
+        'API de la pantalla de resultados: exige Gerencia o administración en el servidor (_za_quien, solo_gerencia) '
+        'ANTES de leer con sudo; valida periodo y filtro; solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_mis_resultados'):
+        'Pestaña «Resultados» de la persona: exige persona de la Zona o Gerencia (un agente, no) y solo devuelve SUS '
+        'cifras (nada de las vendedoras ni de otras personas); valida los días; solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_registrar_pago'):
+        'Exige Gerencia o administración en el servidor ANTES del asiento; solo anota un pago en el libro de la comisión '
+        '(que nadie edita ni borra), sin pasar de lo pendiente y con nota; candado de base por persona.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_ajustar_comision'):
+        'Exige Gerencia o administración en el servidor ANTES del asiento; solo anota un ajuste con motivo en el libro '
+        'de la comisión (otro asiento: lo anterior no se toca).',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'create'):
+        OVERRIDE + ' Solo fija, una vez, cuándo empezó la Zona (ajustes) al abrirse el primer caso; sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.za.atribucion', 'unlink'):
+        'Bloquea: una venta atribuida no se borra (si se deshizo la venta, queda anulada); ni los permisos de nadie '
+        'la escriben (ACL de solo lectura).',
+    ('dcasa_zona_ataque', 'dcasa.za.comision.movimiento', 'write'): 'Bloquea: el libro de la comisión no se edita.',
+    ('dcasa_zona_ataque', 'dcasa.za.comision.movimiento', 'unlink'): 'Bloquea: el libro de la comisión no se borra.',
+    ('dcasa_zona_ataque', 'dcasa.za.comision.reglas', 'create'):
+        'Exige Gerencia o administración en el servidor (AccessError); numera la versión con candado, solo deja '
+        'cifras hacia adelante y escribe quién la guardó; sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.za.comision.reglas', 'write'): 'Bloquea: las versiones de las cifras no se editan.',
+    ('dcasa_zona_ataque', 'dcasa.za.comision.reglas', 'unlink'): 'Bloquea: las versiones de las cifras no se borran.',
+    ('dcasa_zona_ataque', 'sale.order', 'create'):
+        OVERRIDE + ' Descarta, al crear, el código del enlace de la Zona y el canal de compra (los pone solo el sistema, '
+                   'con una llave interna que por RPC nunca llega); sin sudo().',
+    ('dcasa_zona_ataque', 'sale.order', 'write'):
+        OVERRIDE + ' Niega escribir a mano el código del enlace de la Zona, el canal de compra y el dato de la venta '
+                   'atribuida (solo el sistema, con una llave interna); lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'sale.order', 'default_get'):
+        OVERRIDE + ' Quita los valores por omisión de los datos de la medición (un default_* del contexto no los '
+                   'fabrica); solo lee.',
+    ('dcasa_zona_ataque', 'account.move', 'button_draft'):
+        OVERRIDE + ' Antes de volver a borrador, anula la venta atribuida a la Zona (con asientos contrarios); nunca '
+                   'frena la factura si la medición falla; sin sudo() sobre la factura.',
+    ('dcasa_zona_ataque', 'account.move', 'button_cancel'):
+        OVERRIDE + ' Antes de cancelar, anula la venta atribuida a la Zona (con asientos contrarios); nunca frena la '
+                   'factura si la medición falla; sin sudo() sobre la factura.',
     # --- dcasa_nomina: adelantos y préstamos (G7) y comprobante de pago por correo (G4), 2026-10-22 ----------------
     ('dcasa_nomina', 'dcasa.nomina.prestamo', 'create'):
         'Exige «Administra la nómina» en el servidor y solo deja escribir los datos del borrador (el estado, la '

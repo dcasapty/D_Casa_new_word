@@ -9,9 +9,10 @@ Un agente (Hark, Claude, Muse, Grok Bot…) puede hacer todo MENOS esto, y queda
    oficial.
 
 Los de este archivo (2 y 3, más ``confirmar_venta`` y lo que mueve dinero o manda correo, que siguen cerrados para el
-agente de la Zona) se enganchan donde ya vive todo lo demás que se le cierra a un agente: ``brian.agentes.motivo_bloqueo``.
-La política de Brian lo revisa en CADA llamada (``verificar_agente``) y también cuando una persona permite una acción
-sensible del agente (``confirmar_de_agente``); además decide qué herramientas se ven.
+agente de la Zona) se enganchan donde ya vive todo lo demás que se le cierra a un agente:
+``brian.agentes.motivo_bloqueo``. La política de Brian lo revisa en CADA llamada (``verificar_agente``) y también
+cuando una persona permite una acción sensible del agente (``confirmar_de_agente``); además decide qué herramientas
+se ven.
 
 PUNTO DE EXTENSIÓN (sin copiar código): ``_za_bloqueos`` devuelve los nombres de las comprobaciones, cada una
 ``(spec, argumentos, usuario) -> motivo``; una pieza nueva (cierre, comprobantes…) suma la suya con ``_inherit`` y
@@ -63,6 +64,7 @@ HERRAMIENTAS_CON_CLIENTE = frozenset({
 })
 CLAVES_DE_CLIENTE = ('cliente',)
 CLAVES_DE_DOCUMENTO = ('venta', 'cotizacion', 'factura')
+CLAVES_DE_PRECIO = ('precio', 'precio_unitario', 'price_unit', 'price')
 
 
 def es_agente_de_la_zona(usuario):
@@ -95,8 +97,8 @@ class BrianAgentesZona(models.AbstractModel):
     @api.private
     @api.model
     def motivo_bloqueo(self, spec, argumentos=None):
-        """Lo de siempre (``dcasa_brian``) y, además, lo que la dueña cerró para la Zona. Con ``argumentos=None`` solo se
-        miran los nombres (qué herramientas se ven); con ellos, también lo que piden."""
+        """Lo de siempre (``dcasa_brian``) y, además, lo que la dueña cerró para la Zona. Con ``argumentos=None``
+        solo se miran los nombres (qué herramientas se ven); con ellos, también lo que piden."""
         return super().motivo_bloqueo(spec, argumentos) or self._za_motivo_bloqueo(spec, argumentos)
 
     @api.private
@@ -127,7 +129,8 @@ class BrianAgentesZona(models.AbstractModel):
     @api.private
     @api.model
     def _za_herramientas_con_cliente(self):
-        """PUNTO DE EXTENSIÓN. Las que cotizan o mandan algo a un cliente (el cliente tiene que tener un caso abierto)."""
+        """PUNTO DE EXTENSIÓN. Las que cotizan o mandan algo a un cliente (el cliente tiene que tener un caso
+        abierto)."""
         return HERRAMIENTAS_CON_CLIENTE
 
     # ------------------------------------------------------------------
@@ -149,19 +152,36 @@ class BrianAgentesZona(models.AbstractModel):
         if argumentos is None or spec.get('nivel') == 'lectura':
             return ''
         zona = es_agente_de_la_zona(usuario) \
-            or normalizar(spec.get('nombre', '')) in self.env['brian.herramientas']._za_herramientas()
+            or normalizar(spec.get('nombre', '')) in self.env['brian.herramientas']._za_herramientas_propias()
         if zona and self.env['dcasa.za.ajustes'].esta_pausada():
             return MENSAJE_PAUSA_DE_LA_ZONA
         return ''
 
     @api.private
     @api.model
+    def _za_descuentos_pedidos(self, valor, profundidad=0):
+        """Todo lo que pide la llamada como «descuento», a cualquier profundidad (un dato suelto o dentro de las líneas
+        de una cotización): ``[valor, …]``."""
+        if profundidad > 4:
+            return []
+        encontrados = []
+        if isinstance(valor, dict):
+            for clave, sub in valor.items():
+                if 'descuento' in normalizar(str(clave)):
+                    encontrados.append(sub)
+                else:
+                    encontrados += self._za_descuentos_pedidos(sub, profundidad + 1)
+        elif isinstance(valor, (list, tuple)):
+            for sub in valor:
+                encontrados += self._za_descuentos_pedidos(sub, profundidad + 1)
+        return encontrados
+
+    @api.private
+    @api.model
     def _za_bloqueo_descuento(self, spec, argumentos, usuario):
         """Ningún agente da un descuento sobre el tope de la Zona (vacío = ninguno). Vale para cualquier herramienta que
-        traiga un dato de «descuento»."""
-        for clave, valor in (argumentos or {}).items():
-            if 'descuento' not in normalizar(str(clave)):
-                continue
+        traiga un dato de «descuento», suelto o dentro de las líneas de una cotización."""
+        for valor in self._za_descuentos_pedidos(argumentos or {}):
             pedido = _numero(valor)
             if pedido is None:
                 return 'No entendí el descuento. Un agente solo da un porcentaje dentro del tope de la Zona.'
@@ -177,27 +197,44 @@ class BrianAgentesZona(models.AbstractModel):
 
     @api.private
     @api.model
-    def _za_bloqueo_precio_a_mano(self, spec, argumentos, usuario):
-        """En las herramientas de cotización, el «precio» de un producto (suelto o en «lineas» con «@») tiene que ser el
-        del catálogo: cualquier otro es una rebaja o un invento hecho a mano."""
-        if not argumentos or normalizar(spec.get('nombre', '')) not in self._za_herramientas_de_cotizacion():
-            return ''
+    def _za_precios_pedidos(self, argumentos):
+        """``[(referencia_del_producto, precio)]`` que la llamada fija a mano: el «precio» de un producto, un «@ precio»
+        de las líneas escritas («SOF-001 x 2 @ 99») o un precio dentro de las líneas armadas como lista. Una referencia
+        vacía (``None``) con precio es un precio a mano que no se sabe de qué producto (se rechaza)."""
         pedidos = []
         if argumentos.get('precio') not in (None, '') and argumentos.get('producto'):
             pedidos.append((str(argumentos['producto']), argumentos['precio']))
-        if argumentos.get('lineas'):
+        lineas = argumentos.get('lineas')
+        if isinstance(lineas, str) and lineas.strip():
             try:
-                pedidos += [(ref, precio) for ref, _cantidad, precio in leer_lineas(argumentos['lineas'])
-                            if precio is not None]
+                pedidos += [(ref, precio) for ref, _cantidad, precio in leer_lineas(lineas) if precio is not None]
             except BrianError:
-                return ''   # la herramienta dirá que no entendió las líneas; nada se hace
+                pass   # la herramienta dirá que no entendió las líneas; nada se hace
+        elif isinstance(lineas, (list, tuple)):
+            for linea in lineas:
+                if isinstance(linea, dict):
+                    for clave in CLAVES_DE_PRECIO:
+                        if linea.get(clave) not in (None, ''):
+                            pedidos.append((None, linea[clave]))
+        return pedidos
+
+    @api.private
+    @api.model
+    def _za_bloqueo_precio_a_mano(self, spec, argumentos, usuario):
+        """En las herramientas de cotización, el «precio» de un producto (suelto o en «lineas» con «@») tiene que ser el
+        del catálogo: cualquier otro es una rebaja o un invento hecho a mano. Las que arman las líneas como lista de
+        datos no llevan precio: sale del catálogo."""
+        if not argumentos or normalizar(spec.get('nombre', '')) not in self._za_herramientas_de_cotizacion():
+            return ''
         herramientas = self.env['brian.herramientas'].sudo()
-        for referencia, precio in pedidos:
-            numero = _numero(precio)
+        for referencia, precio in self._za_precios_pedidos(argumentos):
+            if referencia is None:
+                return MENSAJE_PRECIO_A_MANO
             try:
                 producto = herramientas._b_producto(referencia)
             except BrianError:
                 continue   # no existe o es ambiguo: la herramienta falla sola y no cambia nada
+            numero = _numero(precio)
             if numero is None or round(numero, 2) not in self._za_precios_de_catalogo(producto):
                 return MENSAJE_PRECIO_A_MANO
         return ''
@@ -224,6 +261,12 @@ class BrianAgentesZona(models.AbstractModel):
             return ''
         herramientas = self.env['brian.herramientas'].sudo()
         Conversacion = self.env['dcasa.conversacion']
+        if argumentos.get('caso_id') not in (None, ''):
+            caso = self.env['dcasa.za.caso'].sudo().browse(argumentos['caso_id']) \
+                if isinstance(argumentos['caso_id'], int) and not isinstance(argumentos['caso_id'], bool) \
+                else self.env['dcasa.za.caso']
+            if not caso.exists() or not caso.abierto:
+                return MENSAJE_SIN_CASO
         for clave in CLAVES_DE_CLIENTE:
             if argumentos.get(clave) not in (None, ''):
                 try:

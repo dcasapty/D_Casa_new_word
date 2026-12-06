@@ -1,14 +1,15 @@
-"""Lo común de las pruebas de los agentes de IA de la Zona de Ataque: los perfiles (agente de la Zona, agente de gerencia,
-un usuario con los dos), un caso con su chat del QR y las ayudas para llamar las herramientas como lo hace el MCP.
+"""Lo común de las pruebas de los agentes de IA de la Zona de Ataque: los perfiles (agente de la Zona, agente de
+gerencia, un usuario con los dos), un caso con su chat del QR y las ayudas para llamar las herramientas como lo hace
+el MCP.
 
 El Worker de Juan, la guardia de salida y la salud del QR van simulados (``ZaCase``): nada sale a internet.
 """
-import json
 from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields
 from odoo.addons.dcasa_brian.models.registro import herramienta
+from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.tests import new_test_user
 
 from .common import ZaCase
@@ -30,16 +31,17 @@ GRUPOS_DE_LA_ZONA_DE_PRUEBA = (('dcasa_zona_ataque.group_za_agente', 'sales_team
     parametros={'cliente': {'type': 'string', 'description': 'Cliente.'},
                 'producto': {'type': 'string', 'description': 'Producto.'},
                 'precio': {'type': 'number', 'description': 'Precio.'},
-                'descuento': {'type': 'number', 'description': 'Descuento en %.'}},
+                'descuento': {'type': 'number', 'description': 'Descuento en %.'},
+                'caso_id': {'type': 'integer', 'description': 'El caso.'}},
     requeridos=['cliente'], nivel='construccion', categoria='ventas', grupos=GRUPOS_DE_LA_ZONA_DE_PRUEBA,
     agentes=True, segura_con_adjuntos=True)
-def _h_prueba_za_cotizar(self, cliente, producto=None, precio=None, descuento=None):
+def _h_prueba_za_cotizar(self, cliente, producto=None, precio=None, descuento=None, caso_id=None):
     return {'cotizado': True, 'cliente': cliente}
 
 
 def abrir_la_cotizacion_de_prueba(prueba):
-    """Anota ``prueba_za_cotizar`` donde las demás piezas (el cierre de ventas) anotarán las suyas: la lista de lo que ve
-    el agente de la Zona y las dos listas de los bloqueos (cotización y cliente)."""
+    """Anota ``prueba_za_cotizar`` donde las demás piezas (el cierre de ventas) anotarán las suyas: la lista de lo
+    que ve el agente de la Zona y las dos listas de los bloqueos (cotización y cliente)."""
     herramientas = type(prueba.env['brian.herramientas'])
     agentes = type(prueba.env['brian.agentes'])
     original_herramientas = herramientas._za_herramientas
@@ -112,10 +114,16 @@ class AgenteZaCase(ZaCase):
     # Casos
     # ------------------------------------------------------------------
 
+    def caso_de(self, nombre='Marta Zona', celular='61008001', persona=None):
+        """Un cliente del WhatsApp oficial ya pasado a la Zona, de la persona dada (por omisión, Pamela):
+        ``(partner, conv_oficial, lead, caso)``."""
+        partner, conv, lead = self.cliente(nombre, celular, temperatura=CRM.CALIENTE)
+        return partner, conv, lead, self.pasar(partner, conv, lead, persona=persona or self.persona)
+
     def caso_con_chat(self, nombre='Marta Zona', celular='61008001', respuesta='Sí, me interesa la cama queen'):
         """Un caso al que la persona ya le escribió por el QR y el cliente contestó; la persona soltó el turno (Juan
         lo tiene). Devuelve ``(partner, conv_oficial, lead, caso, chat_qr)``."""
-        partner, conv, lead, caso = self.cliente_de_la_zona(nombre, celular)
+        partner, conv, lead, caso = self.caso_de(nombre, celular)
         self.Caso.with_user(self.persona).za_enviar(caso.id, TEXTO)
         chat = caso.conversacion_id
         if respuesta:
@@ -139,6 +147,14 @@ class AgenteZaCase(ZaCase):
     def pausar_agentes(self, pausar=True):
         self.env['ir.config_parameter'].sudo().set_param('dcasa_brian.agentes_pausados', 'True' if pausar else 'False')
 
-    @staticmethod
-    def como_json(datos):
-        return json.dumps(datos, ensure_ascii=False, default=str)
+    def telegram(self, *usuarios):
+        """Vincula el Telegram de cada usuario y devuelve la lista de lo que se le «enviaría» (nada sale a internet)."""
+        enviados = []
+        Enlace = self.env['brian.telegram.enlace'].sudo()
+        for n, usuario in enumerate(usuarios, start=1):
+            Enlace.create({'user_id': usuario.id, 'chat_id': f'77{n}{usuario.id}'})
+        parche = patch.object(type(Enlace), '_enviar', lambda _e, chat_id, texto, botones=None:
+                              enviados.append((chat_id, texto)) or {'ok': True})
+        parche.start()
+        self.addCleanup(parche.stop)
+        return enviados

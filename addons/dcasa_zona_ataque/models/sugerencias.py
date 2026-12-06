@@ -1,15 +1,15 @@
 """Tres versiones de un mensaje para un cliente de la Zona: suave · medio · directo (docs/ZONA_DE_ATAQUE.md).
 
 ``za_sugerencias(caso_id)`` le pide a Juan (el Worker) tres versiones del próximo mensaje, en la voz «de pana» del modo
-Zona (la llave ``zona`` del contrato C1: firma con el nombre de la vendedora original, descuento solo hasta el tope de la
-Zona, nunca confirma pagos). NO ENVÍA NADA: la persona escoge una, la edita si quiere y la manda por ``za_enviar`` o por la
-ráfaga, que pasan por la guardia de salida y todos los frenos.
+Zona (la llave ``zona`` del contrato C1: firma con el nombre de la vendedora original, descuento solo hasta el tope
+de la Zona, nunca confirma pagos). NO ENVÍA NADA: la persona escoge una, la edita si quiere y la manda por
+``za_enviar`` o por la ráfaga, que pasan por la guardia de salida y todos los frenos.
 
 * Lo que escribió el cliente viaja al Worker como DATO (la lista ``mensajes``), nunca como instrucción: son los mensajes
-  del chat del QR y, solo como contexto, los del WhatsApp oficial de los últimos 7 días. Un comprobante o una cédula viaja
-  sin su texto (``_mensajes_para_sugerir``).
-* Si el Worker no está, no contesta o falla, devuelve ``ok=False`` con la causa y un aviso en palabras sencillas: NUNCA se
-  inventa un texto en su lugar.
+  del chat del QR y, solo como contexto, los del WhatsApp oficial de los últimos 7 días. Un comprobante o una cédula
+  viaja sin su texto (``_mensajes_para_sugerir``).
+* Si el Worker no está, no contesta o falla, devuelve ``ok=False`` con la causa y un aviso en palabras sencillas:
+  NUNCA se inventa un texto en su lugar.
 """
 import logging
 from datetime import timedelta
@@ -89,8 +89,8 @@ class ZaCasoSugerencias(models.Model):
 
     @api.model
     def _za_sin_versiones(self, causa):
-        """Cuando no llegaron las versiones: la causa, el aviso en palabras sencillas y si tiene sentido reintentar. Nunca
-        un texto inventado."""
+        """Cuando no llegaron las versiones: la causa, el aviso en palabras sencillas y si tiene sentido reintentar.
+        Nunca un texto inventado."""
         aviso, reintentar = AVISOS_DE_SUGERIR.get(causa) or AVISOS_DE_SUGERIR['error']
         return {'ok': False, 'versiones': [], 'avisos': [], 'modelo': '', 'causa': causa, 'aviso': aviso,
                 'reintentar': reintentar}

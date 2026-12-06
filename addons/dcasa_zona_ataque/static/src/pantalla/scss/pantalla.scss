@@ -272,7 +272,7 @@
         color: var(--za-mal);
 
         .o_za_pausa_icono { font-size: 1.5rem; flex: 0 0 auto; }
-        .o_za_pausa_texto { flex: 1 1 auto; min-width: 0; font-size: 0.92rem; }
+        .o_za_pausa_texto { flex: 1 1 12rem; min-width: 0; font-size: 0.92rem; }
         .o_za_boton_reanudar { flex: 0 0 auto; }
     }
 
@@ -376,7 +376,7 @@
         align-items: flex-start;
         justify-content: center;
         gap: 2px;
-        min-height: 64px;
+        min-height: 58px;
         min-width: 0;
         border: 1px solid var(--za-linea);
         border-radius: 10px;
@@ -386,7 +386,7 @@
         text-align: left;
 
         .o_za_numero { font-family: "Oswald", "Inter", sans-serif; font-size: 1.6rem; font-weight: 500; line-height: 1; color: var(--za-azul); }
-        .o_za_rotulo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; color: var(--za-tinta-2); }
+        .o_za_rotulo { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; font-size: 0.72rem; letter-spacing: -0.01em; color: var(--za-tinta-2); }
         &:hover { border-color: var(--za-azul); }
         &.o_activa { border-color: var(--za-azul); background: var(--za-azul-100); }
 
@@ -406,12 +406,13 @@
     }
 
     .o_za_chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    &.o_ancha .o_za_chip.o_en_tablero { display: none; }
 
     .o_za_chip {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        min-height: 40px;
+        min-height: 36px;
         border: 1px solid var(--za-linea-fuerte);
         border-radius: 999px;
         padding: 4px 12px;
@@ -497,13 +498,13 @@
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 5px;
+        gap: 3px;
         width: 100%;
         min-width: 0;
         border: 1px solid var(--za-linea);
         border-left: 5px solid var(--za-linea-fuerte);
         border-radius: 10px;
-        padding: 10px 12px;
+        padding: 8px 12px 9px;
         background: var(--za-superficie);
         color: var(--za-tinta);
         text-align: left;
@@ -564,23 +565,19 @@
     }
 
     .o_za_porque {
-        display: flex;
-        flex-direction: column;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
         font-size: 0.85rem;
+        color: var(--za-tinta-2);
         strong { color: var(--za-azul); font-weight: 600; }
-        .o_za_porque_texto {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-            color: var(--za-tinta-2);
-        }
     }
 
     .o_za_fila_datos { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8rem; color: var(--za-tinta-2); }
     .o_za_dato { display: inline-flex; align-items: center; gap: 4px; .fa { color: var(--za-azul); } }
     .o_za_valor { color: var(--za-tinta); font-weight: 600; }
-    .o_za_turno.o_mio { color: var(--za-bien); font-weight: 600; .fa { color: var(--za-bien); } }
+    .o_za_turno_dato.o_mio { color: var(--za-bien); font-weight: 600; .fa { color: var(--za-bien); } }
 
     .o_za_contacto {
         display: flex;
@@ -658,6 +655,7 @@
     .o_za_detalle_titulo {
         flex: 1 1 auto;
         min-width: 0;
+        h2:focus { outline: none; }
         h2 {
             font-family: "Oswald", "Inter", sans-serif;
             font-size: 1.25rem;
@@ -682,7 +680,11 @@
 
     // De quién es el turno y lo que se puede hacer.
     .o_za_turno {
-        padding: 8px 14px 10px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        padding: 8px 14px;
         border-bottom: 1px solid var(--za-linea);
         background: var(--za-fondo);
         &.o_mio { border-left: 4px solid var(--za-bien); }
@@ -692,9 +694,10 @@
 
     .o_za_turno_texto {
         display: flex;
+        flex: 1 1 13rem;
         align-items: center;
         gap: 8px;
-        margin-bottom: 8px;
+        min-width: 0;
         font-weight: 600;
         font-size: 0.9rem;
         .fa { color: var(--za-azul); }
@@ -702,10 +705,10 @@
     .o_za_turno.o_mio .o_za_turno_texto { color: var(--za-bien); .fa { color: var(--za-bien); } }
     .o_za_turno.o_ajeno .o_za_turno_texto { color: var(--za-falta); .fa { color: var(--za-falta); } }
 
-    .o_za_turno_botones { display: flex; flex-wrap: wrap; gap: 8px; }
+    .o_za_turno_botones { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 8px; }
 
     .o_za_devolver_caja, .o_za_descartar_caja {
-        margin-top: 10px;
+        flex: 1 1 100%;
         border: 1px solid var(--za-linea-fuerte);
         border-radius: 10px;
         padding: 10px;
@@ -730,6 +733,34 @@
         font-size: 0.9rem;
         &:hover { background: var(--za-mal-fondo); }
         &[disabled] { opacity: 0.55; }
+    }
+
+    .o_za_turno > .o_za_error { flex: 1 1 100%; margin-top: 0; }
+
+    // Lo esencial del caso, siempre a la vista (por qué cayó aquí, temperatura, cuánto vale, con qué nombre se escribe).
+    .o_za_hechos {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        padding: 8px 14px 0;
+        background: var(--za-fondo);
+        border-bottom: 0;
+    }
+    .o_za_hecho {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: 999px;
+        padding: 1px 10px;
+        background: var(--za-superficie);
+        color: var(--za-tinta-2);
+        font-size: 0.8rem;
+        .fa { color: var(--za-azul); }
+        strong { color: var(--za-tinta); }
+        &.o_za_hecho_porque { border-color: var(--za-azul-borde); background: var(--za-azul-100); color: var(--za-azul-fuerte); font-weight: 600; }
+        &.o_za_temp { padding: 1px 10px; border-color: transparent; }
+        &.o_za_t3 { background: var(--za-mal-fondo); color: var(--za-mal); .fa { color: var(--za-mal); } }
     }
 
     .o_za_funcion_abierta {
@@ -757,17 +788,7 @@
         background: var(--za-superficie);
     }
     .o_za_ficha_porque { font-size: 0.9rem; strong { color: var(--za-azul); } }
-    .o_za_resumen { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 0.85rem; color: var(--za-tinta-2); }
-    .o_za_resumen .o_za_temp { padding: 0 10px; }
     .o_za_ficha .o_za_contacto { margin-top: 6px; font-size: 0.85rem; }
-    .o_za_aviso {
-        margin-top: 8px;
-        border-radius: 6px;
-        padding: 6px 10px;
-        background: var(--za-falta-fondo);
-        color: var(--za-falta);
-        font-size: 0.85rem;
-    }
 
     .o_za_todo {
         margin-top: 8px;
@@ -783,7 +804,7 @@
         li { padding: 3px 0; font-size: 0.85rem; }
         .o_za_cuando { display: block; color: var(--za-tinta-2); font-size: 0.78rem; }
     }
-    .o_za_datos_lista, .o_za_datos { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 4px 12px; font-size: 0.85rem; dt { color: var(--za-tinta-2); } dd { overflow-wrap: anywhere; } }
+    .o_za_datos { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 4px 12px; font-size: 0.85rem; dt { color: var(--za-tinta-2); } dd { overflow-wrap: anywhere; } }
     .o_za_lineas li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--za-linea); }
     .o_za_orden_vence { margin-left: 8px; font-size: 0.78rem; color: var(--za-tinta-2); text-transform: none; letter-spacing: 0; }
 
@@ -877,16 +898,15 @@
     .o_za_enviar { flex: 1 1 8rem; }
 
     .o_za_programar {
-        margin-top: 10px;
+        margin-top: 8px;
         border: 1px solid var(--za-linea-fuerte);
         border-radius: 10px;
-        padding: 10px;
+        padding: 8px 10px;
         background: var(--za-fondo);
 
         .o_za_programar_fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
         .form-control { flex: 1 1 12rem; min-height: 44px; min-width: 0; font-size: 1rem; }
-        .o_za_ayuda { margin: 6px 0 8px; font-size: 0.8rem; color: var(--za-tinta-2); }
-        .o_za_confirmar_programar { width: 100%; }
+        .o_za_ayuda { margin: 6px 0 0; font-size: 0.78rem; color: var(--za-tinta-2); }
     }
 
     // --- Un panel de la barra (en el celular, a pantalla completa) ------------------------------------------------
@@ -922,15 +942,19 @@
         &:not(.o_con_detalle) .o_za_col_detalle { display: none; }
         .o_za_col_detalle { background: var(--za-superficie); }
 
+        // El celular: arriba el título y el sonido; abajo las cifras del día y el botón rojo (siempre a la vista).
         .o_za_encabezado {
-            grid-template-columns: minmax(0, 1fr) auto;
-            grid-template-areas: "titulo acciones" "cifras cifras";
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            grid-template-areas: "titulo titulo sonido" "cifras rojo rojo";
             gap: 6px 10px;
             padding: 10px 16px;
         }
-        .o_za_titulo { gap: 10px; h1 { font-size: 1.4rem; } .o_za_lema { display: none; } }
+        .o_za_acciones { display: contents; }
+        .o_za_sonido { grid-area: sonido; }
+        .o_za_boton_rojo, .o_za_boton_reanudar, .o_za_en_pausa { grid-area: rojo; justify-self: end; }
+        .o_za_titulo { gap: 10px; h1 { font-size: 1.3rem; } .o_za_lema { display: none; } }
         .o_za_avatar { width: 38px; height: 38px; font-size: 1.2rem; }
-        .o_za_cifras { gap: 18px; strong { font-size: 1.15rem; } }
+        .o_za_cifras { flex-direction: column; gap: 0; font-size: 0.82rem; strong { font-size: 1.1rem; } }
         .o_za_boton_rojo { padding: 6px 12px; font-size: 0.92rem; letter-spacing: 0.02em; }
         .o_za_pausa { padding: 10px 16px; flex-wrap: wrap; .o_za_boton_reanudar { width: 100%; justify-content: center; } }
         .o_za_barra { padding: 0 8px; }
@@ -939,16 +963,17 @@
 
         // Con un cliente abierto el celular necesita todo el alto: se quitan las cifras y la barra (el botón rojo se queda).
         &.o_con_detalle {
-            .o_za_cifras, .o_za_barra { display: none; }
-            .o_za_encabezado { grid-template-areas: "titulo acciones"; }
-            .o_za_lema { display: none; }
+            .o_za_cifras, .o_za_barra, .o_za_sonido { display: none; }
+            .o_za_encabezado { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titulo rojo"; padding: 8px 16px; }
+            .o_za_titulo h1 { font-size: 1.1rem; }
+            .o_za_avatar { width: 34px; height: 34px; font-size: 1.05rem; }
         }
 
         // La lista del celular: los filtros se quedan arriba y bajan por dentro (la página no se mueve de lado).
         .o_za_filtros { position: sticky; top: 0; z-index: 3; padding: 6px 0; }
         .o_za_chips { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
         .o_za_chip { flex: 0 0 auto; min-height: 44px; }
-        .o_za_tablero { padding: 8px 12px 0; gap: 6px; }
+        .o_za_tablero { grid-template-columns: 1.4fr 1fr 1fr 1fr; padding: 8px 12px 0; gap: 6px; }
         .o_za_ficha_tablero { min-height: 60px; padding: 6px 8px; .o_za_rotulo { font-size: 0.7rem; } }
         .o_za_lista_zona { padding: 10px 12px; }
         .o_za_detalle_cuerpo { padding: 10px 10px; }
@@ -958,6 +983,20 @@
         .o_za_caja { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
         .o_za_caja .o_za_texto { font-size: 1rem; }   // 16 px: el celular no hace zoom al escribir
         .o_za_datos { grid-template-columns: minmax(0, 1fr); gap: 0; dd { margin-bottom: 6px; } }
+        .o_za_solo_ancho { display: none; }
+        .o_za_programar .o_za_ayuda { display: none; }
+        .o_za_programar .o_za_programar_fila > .form-control { flex: 1 1 100%; }
+        .o_za_programar .o_za_apertura { flex: 0 0 auto; }
+        .o_za_programar .o_za_confirmar_programar { flex: 1 1 auto; }
+    }
+}
+
+// El botón flotante de Brian (solo en la computadora) vive abajo a la derecha: nada de lo tocable queda debajo de él
+// (84 px de ancho y 88 de alto, como en las demás pantallas; ver dcasa_brian/static/src/scss/brian_panel.scss).
+@media (min-width: 992px) {
+    body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za {
+        .o_za_caja { padding-right: 84px; }
+        .o_za_panel_cuerpo, .o_za_pestana_cuerpo, .o_za_lista_zona { padding-bottom: 88px; }
     }
 }
 

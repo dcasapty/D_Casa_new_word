@@ -1,23 +1,25 @@
 """El modo RÁFAGA de la Zona de Ataque: hasta 20 clientes seguidos, un toque cada uno, con un LÍMITE POR HORA.
 
-CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS (todo exige el rol en el servidor: la persona de la Zona, un agente
-o Gerencia; los errores son ``UserError`` o ``AccessError`` en español):
+CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS (todo exige el rol en el servidor: la persona de la Zona, un
+agente o Gerencia; los errores son ``UserError`` o ``AccessError`` en español):
 
-* ``za_rafaga_siguiente(filtro=None)`` → el siguiente cliente de la cola con su mensaje sugerido (la versión «medio» de las
-  tres de ``za_sugerencias``; si la IA no está y es un primer mensaje, el texto del envío masivo; nunca un texto inventado):
-  ``{activa, aviso, pausada, caso, sugerido{ok, tono, texto, origen, causa, aviso, avisos}, contexto[], tanda{enviados,
-  maximo, quedan, terminada}, hora{tope, enviados, quedan, abre_en, abre_en_texto}}``. ``caso`` es ``None`` cuando no hay
-  quien (``aviso`` dice por qué). Sin tope por hora en Ajustes la ráfaga está APAGADA (``activa=False``): nadie inventa una
-  cifra. Solo entran los clientes a quienes nadie les ha escrito y los que acaban de contestar, y a los que se puede escribir
-  ahora por el QR: la ráfaga nunca le insiste a quien no ha contestado.
-* ``za_rafaga_enviar(caso_id, texto, tono)`` → UN toque: el mensaje sale por ``_za_enviar`` del núcleo (todos los frenos, la
-  guardia de salida y el botón rojo) y gasta un lugar del límite por hora (hora de Panamá). ``tono`` ∈ suave · medio · directo
-  · propio (si ella lo escribió o lo cambió). Un doble clic no sale dos veces ni gasta dos lugares. Devuelve lo de
-  ``za_enviar`` más ``tanda`` y ``hora``.
-* ``za_rafaga_saltar(caso_id)`` → deja a ese cliente para después (no vuelve a salir en esta tanda). ``za_rafaga_terminar()``.
+* ``za_rafaga_siguiente(filtro=None)`` → el siguiente cliente de la cola con su mensaje sugerido (la versión «medio»
+  de las tres de ``za_sugerencias``; si la IA no está y es un primer mensaje, el texto del envío masivo; nunca un
+  texto inventado): ``{activa, aviso, pausada, caso, sugerido{ok, tono, texto, origen, causa, aviso, avisos},
+  contexto[], tanda{enviados, maximo, quedan, terminada}, hora{tope, enviados, quedan, abre_en, abre_en_texto}}``.
+  ``caso`` es ``None`` cuando no hay quien (``aviso`` dice por qué). Sin tope por hora en Ajustes la ráfaga está
+  APAGADA (``activa=False``): nadie inventa una cifra. Solo entran los clientes a quienes nadie les ha escrito y los
+  que acaban de contestar, y a los que se puede escribir ahora por el QR: la ráfaga nunca le insiste a quien no ha
+  contestado.
+* ``za_rafaga_enviar(caso_id, texto, tono)`` → UN toque: el mensaje sale por ``_za_enviar`` del núcleo (todos los
+  frenos, la guardia de salida y el botón rojo) y gasta un lugar del límite por hora (hora de Panamá). ``tono`` ∈
+  suave · medio · directo · propio (si ella lo escribió o lo cambió). Un doble clic no sale dos veces ni gasta dos
+  lugares. Devuelve lo de ``za_enviar`` más ``tanda`` y ``hora``.
+* ``za_rafaga_saltar(caso_id)`` → deja a ese cliente para después (no vuelve a salir en esta tanda).
+  ``za_rafaga_terminar()`` → termina la tanda.
 
-El límite por hora lo cuenta ``dcasa.za.cupo`` (un solo ``UPDATE`` con condición: dos clics a la vez, o una ráfaga y un
-envío masivo a la vez, no se pasan del tope). Todo envío queda en el libro (``dcasa.za.evento``, tipo «rafaga»).
+El límite por hora lo cuenta ``dcasa.za.cupo`` (un solo ``UPDATE`` con condición: dos clics a la vez, o una ráfaga y
+un envío masivo a la vez, no se pasan del tope). Todo envío queda en el libro (``dcasa.za.evento``, tipo «rafaga»).
 """
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
@@ -31,7 +33,7 @@ from .caso_api import MAX_CASOS_EN_LA_COLA, _entero, _iso
 
 APAGADA = ('La ráfaga está apagada: pon un tope por hora en Ajustes › Zona de Ataque (clientes por hora) para '
            'encenderla.')
-CASOS_POR_REVISION = 25   # de a cuántos se les pregunta si se les puede escribir (una sola pregunta al Worker por tanda)
+CASOS_POR_REVISION = 25   # de a cuántos se les pregunta si se les puede escribir (una pregunta al Worker por tanda)
 MAX_CASOS_A_REVISAR = 200
 MAX_CONTEXTO = 3          # los últimos mensajes que se le enseñan a quien va a tocar «enviar»
 
@@ -109,8 +111,8 @@ class ZaCasoRafaga(models.Model):
     @api.model
     def _za_rafaga_elegir(self, usuario, filtro, tanda):
         """El primer caso de la cola que la ráfaga puede tocar: abierto, sin esperar a una persona, que nadie más tiene
-        tomado, que no se vio ya en esta tanda y al que se le puede escribir ahora por el QR. Solo si nadie le ha escrito
-        todavía o si acaba de contestar (nunca se le insiste a quien no ha contestado)."""
+        tomado, que no se vio ya en esta tanda y al que se le puede escribir ahora por el QR. Solo si nadie le ha
+        escrito todavía o si acaba de contestar (nunca se le insiste a quien no ha contestado)."""
         ahora = fields.Datetime.now()
         abiertos = self.sudo().search([('abierto', '=', True), ('espera_persona', '=', False)],
                                       limit=MAX_CASOS_EN_LA_COLA) - tanda.sudo().caso_ids
@@ -146,9 +148,9 @@ class ZaCasoRafaga(models.Model):
         return self.browse()
 
     def _za_rafaga_sugerido(self):
-        """El mensaje que se le propone a la persona: la versión «medio» de las tres. Si la IA no contesta y es un primer
-        mensaje, el texto del envío masivo con su nombre y su producto (de Gerencia, con los datos de la ficha); si no, sin
-        texto y con la causa: nunca se inventa uno."""
+        """El mensaje que se le propone a la persona: la versión «medio» de las tres. Si la IA no contesta y es un
+        primer mensaje, el texto del envío masivo con su nombre y su producto (de Gerencia, con los datos de la
+        ficha); si no, sin texto y con la causa: nunca se inventa uno."""
         self.ensure_one()
         versiones = self._za_versiones()
         if versiones['ok']:
@@ -160,8 +162,8 @@ class ZaCasoRafaga(models.Model):
         if texto:
             return {'ok': True, 'tono': RR.TONO_MEDIO, 'texto': texto, 'origen': 'plantilla',
                     'causa': versiones['causa'], 'avisos': [],
-                    'aviso': self.env._('La IA no escribió el mensaje (%s): este es el texto de siempre con su nombre y '
-                                        'su producto.', versiones['aviso'].rstrip('.'))}
+                    'aviso': self.env._('La IA no escribió el mensaje (%s): este es el texto de siempre con su '
+                                        'nombre y su producto.', versiones['aviso'].rstrip('.'))}
         return {'ok': False, 'tono': None, 'texto': '', 'origen': None, 'causa': versiones['causa'],
                 'aviso': versiones['aviso'], 'avisos': []}
 

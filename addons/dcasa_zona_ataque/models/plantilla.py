@@ -1,9 +1,9 @@
 """Los textos del envío masivo de la Zona de Ataque: con el nombre del cliente y su producto, en la voz de D'CASA.
 
 Mismas reglas que las plantillas de Sofía (``dcasa_sofia/models/plantilla.py``): solo se aceptan las claves que ahí
-siempre tienen con qué llenarse (una clave mal escrita le llegaría al cliente con todo y llaves), sin llaves sueltas y con
-un largo máximo. Además, por la regla de marca: sin precios ni cifras (los montos los confirma la cotización de Odoo) y
-sin «remate» ni «¡corre!». Gerencia los edita; la persona de la Zona los ve en la vista previa de cada cliente.
+siempre tienen con qué llenarse (una clave mal escrita le llegaría al cliente con todo y llaves), sin llaves sueltas
+y con un largo máximo. Además, por la regla de marca: sin precios ni cifras (los montos los confirma la cotización de
+Odoo) y sin «remate» ni «¡corre!». Gerencia los edita; la persona de la Zona los ve en la vista previa de cada cliente.
 """
 import re
 
@@ -17,7 +17,8 @@ CLAVES = [
     ('masivo_apartado', 'Envío masivo: tiene un apartado o un carrito'),
 ]
 _SIEMPRE = ('nombre', 'firma', 'producto')
-# Y en cada mensaje, solo las que ahí SIEMPRE tienen con qué llenarse. ``nombre`` puede faltar: el saludo se arregla solo.
+# Y en cada mensaje, solo las que ahí SIEMPRE tienen con qué llenarse. ``nombre`` puede faltar: el saludo se arregla
+# solo.
 CLAVES_POR_PLANTILLA = {
     'masivo_interes': _SIEMPRE,
     'masivo_cotizacion': (*_SIEMPRE, 'cotizacion'),
@@ -27,6 +28,8 @@ MAX_TEXTO = 1000
 _ENTRE_LLAVES = re.compile(r'\{([^{}]*)\}')
 # Palabras que la marca no usa nunca (la guardia de salida también las quita; aquí ni se guardan).
 _PROHIBIDAS = re.compile(r'(?<!\w)(?:remate|remates|rematado|corre|corra)(?!\w)', re.IGNORECASE)
+# Un monto en el nombre de un producto (no un modelo como «6220»): no se le dice al cliente.
+_DINERO = re.compile(r'\$|\bb/\.|\busd\b|d[oó]lar|balboa', re.IGNORECASE)
 PRODUCTO_POR_DEFECTO = 'nuestros muebles'
 
 
@@ -42,15 +45,16 @@ def firma_para_el_texto(vendedora_nombre, firma_de_la_zona):
 
 
 def producto_de(nombres_de_lineas, respaldo=''):
-    """Lo que le interesó, para decírselo tal cual: el primer producto de su cotización (y «y N más» si hay otros). Sin
-    montos ni cifras: si el nombre las trae, el que respalda; y si no hay, «nuestros muebles»."""
+    """Lo que le interesó, para decírselo tal cual: el primer producto de su cotización (y «y N más» si hay otros). Los
+    nombres son los del catálogo (ya en formato título, con su modelo si lo tienen): nunca llevan un monto. Lo que no
+    viene del catálogo (``respaldo``: lo que dijo el cliente) pasa por el filtro de Sofía (sin montos ni cifras). Si no
+    hay nada que decir, «nuestros muebles»."""
     limpios = [' '.join(str(n or '').split()) for n in nombres_de_lineas if n]
+    limpios = [n for n in limpios if not _DINERO.search(n)]
     if limpios:
-        primero = RS.interes_seguro(limpios[0])
-        if primero:
-            if len(limpios) > 1:
-                return f'{primero} y {len(limpios) - 1} más' if len(limpios) > 2 else f'{primero} y otro producto'
-            return primero
+        if len(limpios) == 1:
+            return limpios[0]
+        return f'{limpios[0]} y otro producto' if len(limpios) == 2 else f'{limpios[0]} y {len(limpios) - 1} más'
     return RS.interes_seguro(respaldo) or PRODUCTO_POR_DEFECTO
 
 
@@ -92,7 +96,8 @@ class ZaPlantilla(models.Model):
                 raise ValidationError(self.env._(
                     'Los mensajes no llevan precios ni cifras: los montos los confirma la cotización de Odoo.'))
             if _PROHIBIDAS.search(fijo):
-                raise ValidationError(self.env._('Aquí no se escribe «remate» ni «corre»: la voz de D\'CASA no presiona.'))
+                raise ValidationError(self.env._(
+                    'Aquí no se escribe «remate» ni «corre»: la voz de D\'CASA no presiona.'))
 
     @api.private
     @api.model

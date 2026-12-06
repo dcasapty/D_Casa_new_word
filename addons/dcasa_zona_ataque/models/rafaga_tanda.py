@@ -1,9 +1,11 @@
 """Una tanda de la ráfaga: hasta 20 clientes seguidos, un toque cada uno (docs/ZONA_DE_ATAQUE.md).
 
-Cada persona tiene una sola tanda abierta a la vez. Termina sola al llegar a los 20 enviados, cuando ella la termina, o al
-cambiar el día de Panamá (la lista de «ya vistos» no se arrastra de un día a otro). La tanda lleva la cuenta de los que
-se enviaron y de los que se saltó, y esos no vuelven a salir en la misma tanda.
+Cada persona tiene una sola tanda abierta a la vez. Termina sola al llegar a los 20 enviados, cuando ella la termina,
+o al cambiar el día de Panamá (la lista de «ya vistos» no se arrastra de un día a otro). La tanda lleva la cuenta de
+los que se enviaron y de los que se saltó, y esos no vuelven a salir en la misma tanda.
 """
+from psycopg2.errors import UniqueViolation
+
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
 
@@ -51,7 +53,11 @@ class ZaTanda(models.Model):
         viejas._cerrar()
         tanda = (tandas - viejas)[:1]
         if not tanda and crear:
-            tanda = Tanda.create({'usuario_id': usuario.id, 'dia': hoy})
+            try:
+                with self.env.cr.savepoint():
+                    tanda = Tanda.create({'usuario_id': usuario.id, 'dia': hoy})
+            except UniqueViolation:   # dos pantallas abrieron la tanda a la vez: es la misma
+                tanda = Tanda.search([('usuario_id', '=', usuario.id), ('fin', '=', False)], limit=1)
         return tanda
 
     def _cerrar(self):

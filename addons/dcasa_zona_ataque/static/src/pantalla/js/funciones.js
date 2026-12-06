@@ -27,8 +27,8 @@ export const FUNCIONES_CONOCIDAS = [
     { id: "resultados", etiqueta: "Resultados", icono: "fa-bar-chart", lugar: "pestana", orden: 10, metodos: ["za_mis_resultados"] },
     { id: "cerrar_venta", etiqueta: "Cerrar venta", icono: "fa-check-circle", lugar: "caso", orden: 10, metodos: ["za_cerrar_venta"] },
     { id: "nuevo_cliente", etiqueta: "Nuevo cliente", icono: "fa-user-plus", lugar: "barra", orden: 10, metodos: ["za_registrar_cliente"] },
-    { id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, metodos: ["za_rafaga"] },
-    { id: "lote", etiqueta: "Lote de hoy", icono: "fa-list-ol", lugar: "barra", orden: 30, metodos: ["za_lote_hoy"] },
+    { id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, metodos: ["za_rafaga_siguiente", "za_rafaga_enviar", "za_rafaga_saltar", "za_rafaga_terminar"] },
+    { id: "lote", etiqueta: "Lote de hoy", icono: "fa-list-ol", lugar: "barra", orden: 30, metodos: ["za_lote_actual", "za_lote_armar", "za_lote_aprobar"] },
     { id: "tres_versiones", etiqueta: "Tres versiones", icono: "fa-clone", lugar: "caja", orden: 10, metodos: ["za_sugerencias"] },
 ];
 

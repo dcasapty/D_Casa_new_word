@@ -66,9 +66,10 @@ class ZaAjustes(models.Model):
              'programa el mensaje para el horario laboral. Encendido: lo que salga fuera de horario queda programado '
              'para la apertura.')
     rafaga_por_hora = fields.Integer(
-        'Modo ráfaga: clientes por hora', tracking=True,
-        help='El modo ráfaga (hasta 20 clientes seguidos, un toque cada uno) no se enciende hasta que pongas aquí '
-             'cuántos por hora. Vacío (0) = ráfaga apagada.')
+        'Clientes por hora (ráfaga y envío masivo)', tracking=True,
+        help='Cuántos clientes por hora salen de la ráfaga (hasta 20 seguidos, un toque cada uno) y del envío masivo '
+             'que aprueba la persona (lo que no cabe queda programado para la hora siguiente). No se enciende nada de '
+             'eso hasta que pongas aquí el número. Vacío (0) = ráfaga y envío masivo apagados.')
     minutos_vuelta_juan = fields.Integer(
         'Minutos para que vuelva Juan', tracking=True,
         help='Cuánto calla Juan después de que la persona escribe (cada mensaje lo renueva). Vacío (0) = la pausa de '

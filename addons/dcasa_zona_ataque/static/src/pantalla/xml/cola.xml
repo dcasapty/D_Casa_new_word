@@ -17,7 +17,7 @@
             <div class="o_za_filtros" role="group" aria-label="Filtrar los clientes">
                 <div class="o_za_chips">
                     <button t-foreach="filtros" t-as="f" t-key="f.clave" type="button" class="o_za_chip"
-                            t-att-class="{ o_activa: esDelFiltro(f.clave), o_con_urgencia: f.clave === 'respondieron' and cuenta(f.clave) > 0 }"
+                            t-att-class="{ o_activa: esDelFiltro(f.clave), o_en_tablero: f.enTablero, o_con_urgencia: f.clave === 'respondieron' and cuenta(f.clave) > 0 }"
                             t-att-data-filtro="f.clave" t-att-aria-pressed="esDelFiltro(f.clave) ? 'true' : 'false'"
                             t-att-title="f.ayuda" t-on-click="() => this.elegir(f.clave)">
                         <i t-att-class="'fa ' + f.icono" aria-hidden="true"/>
@@ -104,8 +104,9 @@
                     <span class="o_za_cliente" t-esc="caso.cliente.nombre"/>
                     <span t-if="caso.temperatura" class="o_za_temp" t-attf-class="o_za_t{{ caso.temperatura }}" t-esc="caso.temperatura_nombre"/>
                 </span>
-                <span class="o_za_celular" t-if="caso.cliente.celular">
-                    <i class="fa fa-whatsapp" aria-hidden="true"/> <t t-esc="caso.cliente.celular"/>
+                <span class="o_za_celular">
+                    <t t-if="caso.cliente.celular"><i class="fa fa-whatsapp" aria-hidden="true"/> <t t-esc="caso.cliente.celular"/></t>
+                    <t t-if="enLaZona"> · <t t-esc="enLaZona"/></t>
                 </span>
 
                 <span t-if="caso.espera_respuesta" class="o_za_contesto">
@@ -115,15 +116,13 @@
                 </span>
 
                 <span class="o_za_porque">
-                    <strong t-esc="caso.motivo_ingreso_nombre"/>
-                    <span t-if="caso.motivo_texto" class="o_za_porque_texto" t-esc="caso.motivo_texto"/>
+                    <strong t-esc="caso.motivo_ingreso_nombre"/><t t-if="caso.motivo_texto and caso.motivo_texto !== caso.motivo_ingreso_nombre"> · <t t-esc="caso.motivo_texto"/></t>
                 </span>
 
                 <span class="o_za_fila_datos">
                     <span t-if="valor" class="o_za_dato o_za_valor"><i class="fa fa-usd" aria-hidden="true"/> <t t-esc="valor"/> cotizado</span>
-                    <span class="o_za_dato o_za_turno" t-att-class="{ o_mio: turno.mio }"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <t t-esc="turno.texto"/></span>
+                    <span class="o_za_dato o_za_turno_dato" t-att-class="{ o_mio: turno.mio }"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <t t-esc="turno.texto"/></span>
                     <span t-if="!caso.espera_respuesta and actividad" class="o_za_dato"><i class="fa fa-clock-o" aria-hidden="true"/> <t t-esc="actividad"/></span>
-                    <span t-if="enLaZona" class="o_za_dato"><t t-esc="enLaZona"/></span>
                 </span>
 
                 <span class="o_za_contacto" t-att-class="contacto.clase">

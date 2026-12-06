@@ -87,7 +87,8 @@ export class ZaCola extends Component {
 
     setup() {
         this.za = useState(useEnv().za);
-        this.filtros = FILTROS;
+        // Los cuatro del tablero también se ven como fichas grandes: en la computadora no se repiten en la tira.
+        this.filtros = FILTROS.map((f) => ({ ...f, enTablero: FILTROS_DEL_TABLERO.includes(f.clave) }));
     }
 
     nombreDelFiltro(clave) {

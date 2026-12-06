@@ -1,5 +1,5 @@
-"""El agente de la Zona y las tres herramientas de conversaciones del MCP (``buscar_conversaciones``, ``ver_conversacion``
-y ``responder_conversacion``, de ``dcasa_conversaciones``).
+"""El agente de la Zona y las tres herramientas de conversaciones del MCP (``buscar_conversaciones``,
+``ver_conversacion`` y ``responder_conversacion``, de ``dcasa_conversaciones``).
 
 El agente de la Zona (grupo «Agente de Zona de Ataque») las usa, pero MUCHO más limitado que el agente de gerencia:
 
@@ -16,8 +16,9 @@ El agente de gerencia o administración NO cambia: sigue leyendo y contestando t
 WhatsApp oficial, con los frenos de siempre (ventana de 24 horas, «No contactar», guardia de salida, la pausa de los
 agentes y el cliente que atiende una vendedora que está trabajando).
 
-**Dos perfiles en un usuario** (agente de la Zona y además Gerencia o administración): cuando actúa como agente, manda el
-más restrictivo, que es el de la Zona. Tener Gerencia no le abre el WhatsApp oficial ni los clientes que Sofía no pasó.
+**Dos perfiles en un usuario** (agente de la Zona y además Gerencia o administración): cuando actúa como agente, manda
+el más restrictivo, que es el de la Zona. Tener Gerencia no le abre el WhatsApp oficial ni los clientes que Sofía no
+pasó.
 """
 from datetime import timedelta
 
@@ -59,9 +60,14 @@ class BrianHerramientasZonaConversaciones(models.AbstractModel):
     @api.model
     def _brian_conv_permitida(self, usuario, conversacion, accion):
         permiso = super()._brian_conv_permitida(usuario, conversacion, accion)
-        if permiso is not True or not es_agente_de_la_zona(usuario):
+        if permiso is not True:
             return permiso
-        return self._za_conv_permitida(conversacion, accion)
+        if es_agente_de_la_zona(usuario):
+            return self._za_conv_permitida(conversacion, accion)
+        if accion == 'responder' and usuario._brian_es_agente() and conversacion.sudo()._za_chat_qr() \
+                and self.env['dcasa.za.ajustes'].esta_pausada():
+            return MENSAJE_PAUSA_DE_LA_ZONA   # el botón rojo también frena al agente de gerencia en un chat de la Zona
+        return True
 
     @api.model
     def _za_conv_permitida(self, conversacion, accion):

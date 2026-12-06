@@ -1,9 +1,9 @@
 """Reglas PURAS de la ráfaga y del envío masivo (sin base de datos, sin reloj propio): la hora de Panamá y el reparto de
 los envíos por hora.
 
-La dueña decidió un límite POR HORA para la ráfaga y para el envío masivo (``dcasa.za.ajustes.rafaga_por_hora``, vacío de
-fábrica). Aquí no hay cifras de negocio: el límite llega de los Ajustes. «20 clientes seguidos» es la medida de una tanda
-de la ráfaga (decisión de la dueña, docs/ZONA_DE_ATAQUE.md).
+La dueña decidió un límite POR HORA para la ráfaga y para el envío masivo (``dcasa.za.ajustes.rafaga_por_hora``,
+vacío de fábrica). Aquí no hay cifras de negocio: el límite llega de los Ajustes. «20 clientes seguidos» es la medida
+de una tanda de la ráfaga (decisión de la dueña, docs/ZONA_DE_ATAQUE.md).
 
 La hora es la del reloj de Panamá (de 10:00 a 10:59, de 11:00 a 11:59…): el límite se cuenta por cada una. Dentro de la
 hora los mensajes se reparten parejo (con un límite de 20 por hora, uno cada 3 minutos) y no todos a la vez.
@@ -44,11 +44,11 @@ def _hacia_arriba_al_minuto(momento):
 def plan_de_salidas(cantidad, ahora, limite, usados, horario, solo_horario_laboral=True):
     """Cuándo sale cada uno de ``cantidad`` mensajes, respetando ``limite`` por hora de Panamá.
 
-    ``usados``: ``{inicio_de_la_hora_utc: cuántos ya salieron o están reservados en esa hora}`` (los de la ráfaga y los de
-    otros envíos masivos). Devuelve ``[(inicio_de_la_hora_utc, cuándo)]`` con TANTOS como quepan (puede ser menos que
-    ``cantidad``): ``cuándo`` es ``None`` para el que sale ahora mismo (solo el primero y solo si esta misma hora tiene
-    lugar) y, para los demás, la hora (UTC) a la que queda programado. Con ``solo_horario_laboral`` (lo que usa el envío
-    masivo) las horas fuera del horario laboral no se usan: el resto sale cuando abre.
+    ``usados``: ``{inicio_de_la_hora_utc: cuántos ya salieron o están reservados en esa hora}`` (los de la ráfaga y
+    los de otros envíos masivos). Devuelve ``[(inicio_de_la_hora_utc, cuándo)]`` con TANTOS como quepan (puede ser
+    menos que ``cantidad``): ``cuándo`` es ``None`` para el que sale ahora mismo (solo el primero y solo si su lugar
+    de esta hora ya llegó) y, para los demás, la hora (UTC) a la que queda programado. Con ``solo_horario_laboral``
+    (lo que usa el envío masivo) las horas fuera del horario laboral no se usan: el resto sale cuando abre.
     """
     salidas = []
     if cantidad <= 0 or limite <= 0:
@@ -68,8 +68,8 @@ def plan_de_salidas(cantidad, ahora, limite, usados, horario, solo_horario_labor
             momento = hora + timedelta(minutes=_minuto(posicion, limite))
             if momento + timedelta(minutes=1) <= ahora:
                 continue   # ese lugar de la hora ya pasó
-            if hora == hora_actual and not salidas:
-                salidas.append((hora, None))   # el primero sale ya
+            if hora == hora_actual and not salidas and momento <= ahora:
+                salidas.append((hora, None))   # el primero sale ya (si le toca su lugar de la hora; si no, a su minuto)
                 continue
             cuando = _hacia_arriba_al_minuto(max(momento, ahora + MARGEN))
             if cuando >= siguiente:

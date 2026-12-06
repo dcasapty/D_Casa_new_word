@@ -36,6 +36,9 @@ salida);
         'views/menus.xml',
         'data/ir_cron_medicion.xml',
         'views/resultados_views.xml',
+        # Envíos especiales: los mensajes del envío masivo, sus listas y la ficha marcada «Cliente de la Zona».
+        'data/za_plantillas.xml',
+        'views/lote_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

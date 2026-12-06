@@ -1,9 +1,9 @@
 """Los ganchos de la Zona de Ataque para su cara MCP (herramientas de ``herramientas_za*.py``).
 
-Las herramientas del MCP NO duplican lógica: llaman a la API de servidor ``za_*`` (``caso_api.py``) y, para lo que esa API
-todavía no tiene, a los métodos privados de este archivo (pasar a una persona, tarea de llamada, resultado del embudo,
-las tres versiones de un mensaje). Todo corre con el permiso que ya comprobó la herramienta y deja su asiento en el libro
-(``dcasa.za.evento``) con quién (el agente) y por qué canal (``mcp``).
+Las herramientas del MCP NO duplican lógica: llaman a la API de servidor ``za_*`` (``caso_api.py``) y, para lo que
+esa API todavía no tiene, a los métodos privados de este archivo (pasar a una persona, tarea de llamada, resultado del
+embudo, las tres versiones de un mensaje). Todo corre con el permiso que ya comprobó la herramienta y deja su asiento
+en el libro (``dcasa.za.evento``) con quién (el agente) y por qué canal (``mcp``).
 
 **Quién actúa.** Lo que entra por el MCP es el agente; lo que se toca en la pantalla es la persona. Cuando ``_correr``
 (``herramientas_za.py``) corre la herramienta de un agente pone ``dcasa_za_como_agente`` en el contexto, y desde ahí:
@@ -80,10 +80,18 @@ def leer_cuando(valor, nombre='cuando'):
 
 
 class ZaCasoMcp(models.Model):
-    # ``mail.activity.mixin``: las tareas de llamada cuelgan del caso. Las ve quien puede leer el caso (la persona, los
-    # agentes y Gerencia): la vendedora que tenía al cliente no se entera de que existe una Zona.
+    # ``mail.activity.mixin``: las tareas (llamar, atender) cuelgan del caso. Las ve quien puede leer el caso (la
+    # persona, los agentes y Gerencia): la vendedora que tenía al cliente no se entera de que existe una Zona. Una
+    # actividad necesita ``mail.thread`` (los seguidores); no se escribe nada en el hilo y no se manda correo (ver
+    # ``_za_actividad``).
     _name = 'dcasa.za.caso'
-    _inherit = ['dcasa.za.caso', 'mail.activity.mixin']
+    _inherit = ['dcasa.za.caso', 'mail.thread', 'mail.activity.mixin']
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Sin la línea de «caso creado» del hilo ni seguimiento de cambios: el libro de la Zona ya lo cuenta todo."""
+        return super(ZaCasoMcp, self.with_context(mail_create_nolog=True, mail_notrack=True,
+                                                  tracking_disable=True)).create(vals_list)
 
     @api.model
     def _za_solo_agente(self, usuario):
@@ -91,6 +99,15 @@ class ZaCasoMcp(models.Model):
         turno de una persona), aunque su usuario también sea de Gerencia o persona de la Zona. Lo pide el contexto, que
         solo pone el servidor al correr la herramienta de un agente."""
         return bool(self.env.context.get(CLAVE_COMO_AGENTE)) or super()._za_solo_agente(usuario)
+
+    @api.private
+    def _za_actividad(self, tipo, persona, resumen, nota=None, dia=None):
+        """Una actividad del caso para la persona (en la lista de «Mis actividades» de Odoo). No manda el correo de
+        «te asignaron una actividad»: el aviso va por Telegram."""
+        self.ensure_one()
+        return self.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
+            tipo, date_deadline=dia, summary=resumen[:200], note=plaintext2html(nota) if nota else False,
+            user_id=persona.id)
 
     # ------------------------------------------------------------------
     # Pasar a una persona
@@ -122,9 +139,8 @@ class ZaCasoMcp(models.Model):
             self, 'traspaso', canal, self.env._('%(quien)s lo pasó a %(persona)s.%(nota)s', quien=usuario.name,
                                                 persona=persona.name, nota=f' {nota}' if nota else ''), usuario,
             datos={'a': persona.id, 'nota': nota or None})
-        self.sudo().activity_schedule(
-            'mail.mail_activity_data_todo', summary=self.env._('Atender a %s (lo pasó un agente)', cliente)[:200],
-            note=plaintext2html(nota) if nota else False, user_id=persona.id)
+        self._za_actividad('mail.mail_activity_data_todo', persona,
+                           self.env._('Atender a %s (lo pasó un agente)', cliente), nota)
         if chat:
             chat._aviso(self.env._('El agente de IA %(agente)s pasó la conversación a %(persona)s. Motivo: %(nota)s',
                                    agente=usuario.name, persona=persona.name, nota=nota or '—'))
@@ -151,14 +167,12 @@ class ZaCasoMcp(models.Model):
                                        'Gerencia.'))
         resumen = self.env._('Llamar a %(cliente)s (%(cuando)s)', cliente=self.partner_id.sudo().display_name,
                              cuando=texto_cuando)[:200]
-        nota = plaintext2html(guion)
         ya = self.env['mail.activity'].sudo().search([
             ('res_model', '=', self._name), ('res_id', '=', self.id), ('user_id', '=', persona.id),
             ('summary', '=', resumen), ('date_deadline', '=', dia)], limit=1)
         if ya:
             return {'actividad': ya, 'ya_estaba': True, 'persona': persona, 'cuando_texto': texto_cuando}
-        actividad = self.sudo().activity_schedule(
-            'mail.mail_activity_data_call', date_deadline=dia, summary=resumen, note=nota, user_id=persona.id)
+        actividad = self._za_actividad('mail.mail_activity_data_call', persona, resumen, guion, dia)
         self.env['dcasa.za.evento']._anotar(
             self, 'nota', self.env['dcasa.conversacion']._za_canal_de(usuario),
             self.env._('%(quien)s dejó una tarea de llamada para %(persona)s: %(cuando)s.', quien=usuario.name,
@@ -196,12 +210,11 @@ class ZaCasoMcp(models.Model):
                 if self._terminar('cerrado', canal, usuario, detalle=self.env._('%s marcó la venta como ganada.',
                                                                                 usuario.name), tipo='venta'):
                     cambios.append('cerrado')
+            elif self._subir_a(ETAPAS_DEL_AGENTE[etapa], canal, usuario):
+                cambios.append(ETAPAS_DEL_AGENTE[etapa])
             else:
-                if self._subir_a(ETAPAS_DEL_AGENTE[etapa], canal, usuario):
-                    cambios.append(ETAPAS_DEL_AGENTE[etapa])
-                else:
-                    raise UserError(self.env._(
-                        'El caso ya está en «%s»: el embudo solo avanza, no retrocede.', dict(R.ETAPAS)[self.etapa]))
+                raise UserError(self.env._(
+                    'El caso ya está en «%s»: el embudo solo avanza, no retrocede.', dict(R.ETAPAS)[self.etapa]))
         if paso and self.abierto:
             self.sudo().write({'proximo_paso': paso, 'proximo_paso_fecha': fecha_paso or False})
             cambios.append('proximo_paso')
@@ -219,35 +232,16 @@ class ZaCasoMcp(models.Model):
 
     @api.private
     def _za_sugerir_versiones(self):
-        """Suave · medio · directo, redactadas por Juan con las reglas de la Zona. No envía nada. Es el UNICO lugar que
-        sabe de dónde salen (hoy ``dcasa.juan.cliente.sugerir_versiones``): si otra pieza trae una API propia de
-        sugerencias, se cambia aquí. Devuelve ``{ok, versiones, avisos}`` o ``{ok: False, error, reintentar}``."""
+        """Suave · medio · directo, redactadas por Juan con las reglas de la Zona (``za_sugerencias``, de la pieza de
+        envíos: es el UNICO lugar donde se pide; si cambia de dueño, se cambia aquí). No envía nada y gasta IA de Juan,
+        que tiene su propio control de gasto. Devuelve ``{ok, versiones, avisos}`` o ``{ok: False, error,
+        reintentar}``."""
         self.ensure_one()
-        Conversacion = self.env['dcasa.conversacion']
-        Cliente = self.env['dcasa.juan.cliente']
-        chats = (self.conversacion_id | self.conversacion_oficial_id).sudo()
-        conv, mensajes = None, []
-        for chat in chats:
-            propios = chat._mensajes_para_sugerir()
-            if any(m['autor'] == 'cliente' for m in propios):
-                conv, mensajes = chat, propios
-                break
-        if not conv:
-            return {'ok': False, 'error': self.env._('Todavía no hay nada del cliente a lo que responder.'),
-                    'reintentar': False}
-        if not Cliente.configurado():
-            return {'ok': False, 'error': Conversacion._sin_borrador('sin_configurar', conv.id)['error'],
-                    'reintentar': False}
-        zona = (self.conversacion_id.sudo() or Conversacion)._za_llave_zona(self)
-        respuesta = Cliente.sugerir_versiones(
-            conv.id, conv.canal, conv.id_externo, mensajes, nombre=conv._nombre_de_pila(),
-            interes=conv._interes_para_sugerir(), etiquetas=conv.etiqueta_ids.mapped('name'), zona=zona)
-        if not respuesta.get('ok'):
-            fallo = Conversacion._sin_borrador(respuesta.get('causa') or 'error', conv.id, respuesta.get('ms') or 0,
-                                               respuesta.get('estado_http'), respuesta.get('respaldo_sin_clave') or '')
-            return {'ok': False, 'error': ' '.join(p for p in (fallo['error'], fallo['detalle']) if p),
-                    'reintentar': fallo['reintentar']}
-        return {'ok': True, 'versiones': respuesta['versiones'], 'avisos': respuesta.get('avisos') or []}
+        respuesta = self.env['dcasa.za.caso'].za_sugerencias(self.id)
+        if respuesta.get('ok'):
+            return {'ok': True, 'versiones': respuesta['versiones'], 'avisos': respuesta.get('avisos') or []}
+        return {'ok': False, 'error': respuesta.get('aviso') or self.env._('No llegaron las versiones del mensaje.'),
+                'reintentar': bool(respuesta.get('reintentar'))}
 
 
 class DcasaConversacionMcpZa(models.Model):
@@ -269,8 +263,8 @@ class JuanClienteMcpZa(models.AbstractModel):
     @api.model
     def revisar_texto(self, texto, canal=Q.CANAL_QR, precios_ok=None, *, autor=None, zona=None,
                       precios_producto=None, existencias_ok=None):
-        """La guardia de salida de siempre; lo que escribe un agente de IA por el MCP va con ``autor='agente'`` (nunca se
-        presenta como una persona) aunque su usuario también sea persona de la Zona o de Gerencia."""
+        """La guardia de salida de siempre; lo que escribe un agente de IA por el MCP va con ``autor='agente'``
+        (nunca se presenta como una persona) aunque su usuario también sea persona de la Zona o de Gerencia."""
         if self.env.context.get(CLAVE_COMO_AGENTE):
             autor = 'agente'
         return super().revisar_texto(texto, canal, precios_ok, autor=autor, zona=zona,

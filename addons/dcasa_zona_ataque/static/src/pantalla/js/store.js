@@ -22,9 +22,12 @@ export const MODELO = "dcasa.za.caso";
 export const PAGINA = 40;
 /** Lo máximo que el servidor da en una sola llamada. */
 export const MAXIMO_DE_COLA = 200;
-export const CADA_CUANTO_COLA = 20_000;
-/** El servidor cuenta el tiempo entre dos latidos seguidos solo si pasan menos de 120 s: uno por minuto. */
-export const CADA_CUANTO_LATIDO = 60_000;
+/**
+ * Cada cuánto se pone al día la cola y cada cuánto se da el latido (ms). El servidor cuenta el tiempo entre dos latidos
+ * seguidos solo si pasan menos de 120 s: uno por minuto. Es un objeto (y no dos números) para que las pruebas del
+ * navegador lo acorten sin esperar un minuto de verdad.
+ */
+export const RITMO = { cola: 20_000, latido: 60_000 };
 /** Al volver a ver la pestaña, se pone al día salvo que se haya hecho hace menos de esto. */
 const AL_VOLVER_SIN_PASAR_DE = 8_000;
 
@@ -34,6 +37,9 @@ export function esAccesoNegado(error) {
 }
 
 export class ZaStore {
+    /** La pantalla abierta ahora (la deja ``ZaPantalla``): para las pruebas del navegador y para depurar desde la consola. */
+    static actual = null;
+
     constructor({ orm, notification }) {
         this.orm = orm;
         this.notification = notification;
@@ -75,11 +81,7 @@ export class ZaStore {
         this.latidoRechazado = false;
         this.reloj = null;
         this.relojLatido = null;
-        this.alCambiarVisibilidad = () => {
-            if (document.visibilityState === "visible" && Date.now() - this.ultimaCarga > AL_VOLVER_SIN_PASAR_DE) {
-                this.refrescar();
-            }
-        };
+        this.alCambiarVisibilidad = null;
     }
 
     // ------------------------------------------------------------------
@@ -142,16 +144,22 @@ export class ZaStore {
 
     iniciarReloj() {
         this.detenerReloj();
+        // (se arma aquí y no en el constructor: así «this» es el estado reactivo y lo que cambie vuelve a pintar)
+        this.alCambiarVisibilidad = () => {
+            if (document.visibilityState === "visible" && Date.now() - this.ultimaCarga > AL_VOLVER_SIN_PASAR_DE) {
+                this.refrescar();
+            }
+        };
         this.reloj = setInterval(() => {
             if (document.visibilityState === "visible") {
                 this.refrescar();
             }
-        }, CADA_CUANTO_COLA);
+        }, RITMO.cola);
         this.relojLatido = setInterval(() => {
             if (document.visibilityState === "visible") {
                 this.latido();
             }
-        }, CADA_CUANTO_LATIDO);
+        }, RITMO.latido);
         document.addEventListener("visibilitychange", this.alCambiarVisibilidad);
     }
 
@@ -159,7 +167,10 @@ export class ZaStore {
         clearInterval(this.reloj);
         clearInterval(this.relojLatido);
         this.reloj = this.relojLatido = null;
-        document.removeEventListener("visibilitychange", this.alCambiarVisibilidad);
+        if (this.alCambiarVisibilidad) {
+            document.removeEventListener("visibilitychange", this.alCambiarVisibilidad);
+            this.alCambiarVisibilidad = null;
+        }
     }
 
     // ------------------------------------------------------------------
