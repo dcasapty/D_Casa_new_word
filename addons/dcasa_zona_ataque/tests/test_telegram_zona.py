@@ -1,4 +1,5 @@
-"""Telegram a Gerencia: un aviso por cada venta de la Zona y un resumen cada noche. Con un Telegram falso; nunca rompe nada."""
+"""Telegram a Gerencia: un aviso por cada venta de la Zona y un resumen cada noche. Con un Telegram falso; nunca rompe
+nada."""
 from unittest.mock import patch
 
 from freezegun import freeze_time
@@ -123,9 +124,9 @@ class TestElResumenDeLaNoche(TelegramFalso):
         self.Caso.with_user(self.persona).za_latido()
         self.assertTrue(self.Atribucion._cron_resumen_nocturno())
         texto = enviados[-1][1]
-        for dato in ('Resumen de la Zona de Ataque', '07/12/2026', 'Ventas: 2 por $150.00', 'Recuperado de cotizaciones '
-                     'muertas: $50.00', 'Clientes que le pasaron hoy: 2', 'le escribió: 1', 'Esfuerzo: 1 mensajes',
-                     'Comisión devengada hoy'):
+        for dato in ('Resumen de la Zona de Ataque', '07/12/2026', 'Ventas: 2 por $150.00',
+                     'Recuperado de cotizaciones muertas: $50.00', 'Clientes que le pasaron hoy: 2', 'le escribió: 1',
+                     'Esfuerzo: 1 mensajes', 'Comisión devengada hoy'):
             self.assertIn(dato, texto)
         antes = len(enviados)
         self.assertFalse(self.Atribucion._cron_resumen_nocturno(), 'ya se mandó hoy')

@@ -1,19 +1,18 @@
 """Lo que la medición agrega al caso: el enlace con código, el inicio de la Zona y el gancho del cierre de la venta.
 
-* ``codigo_enlace`` y ``za_enlace``: el enlace de la Zona a la tienda web (``/z/<código>``). El código se genera una vez, es
-  único y no se adivina; una venta de la tienda web que llegue con un código que no existe NO se atribuye a nadie.
+* ``codigo_enlace`` y ``za_enlace``: el enlace de la Zona a la tienda web (``/z/<código>``). El código se genera una
+  vez, es único y no se adivina; una venta de la tienda web que llegue con un código que no existe NO se atribuye a
+  nadie.
 * ``create``: el primer caso de la historia fija «cuándo empezó la Zona» (``dcasa.za.ajustes.inicio_en``).
-* ``_al_cerrarse_la_venta(orden)``: el gancho que define la pieza de CIERRE de la Zona; aquí se EXTIENDE (con ``super()``
-  si ya existe) para dejar anotado, en la orden, que se cerró por el chat. La atribución no depende de este gancho: nace
-  cuando la factura queda pagada.
-"""
+* ``_al_cerrarse_la_venta(orden)``: el gancho que define la pieza de CIERRE de la Zona; aquí se EXTIENDE (con
+  ``super()`` si ya existe) para dejar anotado, en la orden, que se cerró por el chat. La atribución no depende de
+  este gancho: nace cuando la factura queda pagada."""
 import logging
 import re
 import secrets
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-
 
 _logger = logging.getLogger(__name__)
 
@@ -24,7 +23,8 @@ CODIGO = re.compile(r'^ZA[A-HJ-NP-Z2-9]{7}$')
 
 
 def codigo_normal(texto):
-    """El código en su forma normal («za k7m3q9h» → «ZAK7M3Q9H»), o ``''`` si no tiene la forma de un código de la Zona."""
+    """El código en su forma normal («za k7m3q9h» → «ZAK7M3Q9H»), o ``''`` si no tiene la forma de un código de la
+    Zona."""
     limpio = re.sub(r'[\s\-_]', '', str(texto or '')).upper()
     return limpio if CODIGO.match(limpio) else ''
 
@@ -38,9 +38,11 @@ class ZaCasoMedicion(models.Model):
 
     codigo_enlace = fields.Char(
         'Código del enlace', readonly=True, copy=False, index='btree_not_null',
-        help='El código del enlace de la Zona a la tienda web (/z/CÓDIGO). La venta que llega por ese enlace se atribuye a '
-             'este cliente. Se crea la primera vez que se pide el enlace.')
-    atribucion_ids = fields.One2many('dcasa.za.atribucion', 'caso_id', 'Ventas atribuidas (medición)', readonly=True)
+        help='El código del enlace de la Zona a la tienda web (/z/CÓDIGO). La venta que llega por ese enlace se '
+             'atribuye a este cliente. Se crea la primera vez que se pide el enlace.')
+    atribucion_ids = fields.One2many(
+        'dcasa.za.atribucion', 'caso_id', 'Ventas atribuidas (medición)', readonly=True,
+        groups='sales_team.group_sale_manager,base.group_system')
 
     _codigo_enlace_unico = models.Constraint('UNIQUE(codigo_enlace)', 'Ese código de enlace ya existe.')
 
@@ -84,9 +86,9 @@ class ZaCasoMedicion(models.Model):
 
     @api.model
     def za_enlace(self, caso_id):
-        """El enlace de la Zona a la tienda web para mandárselo a ese cliente: ``{codigo, ruta, url}``. La venta que llegue
-        por ahí queda atribuida a este caso (si se paga dentro de los 30 días). Lo piden la persona de la Zona, un agente
-        o Gerencia; solo de un caso de la cola."""
+        """El enlace de la Zona a la tienda web para mandárselo a ese cliente: ``{codigo, ruta, url}``. La venta que
+        llegue por ahí queda atribuida a este caso (si se paga dentro de los 30 días). Lo piden la persona de la Zona,
+        un agente o Gerencia; solo de un caso de la cola."""
         self._za_quien()
         caso = self._za_caso_para(caso_id, abierto=False)
         codigo = caso._codigo_de_enlace()
@@ -99,9 +101,9 @@ class ZaCasoMedicion(models.Model):
     # ------------------------------------------------------------------
 
     def _al_cerrarse_la_venta(self, orden):
-        """Lo define la pieza de cierre (devuelve ``{'ya_estaba', 'cerrado', 'orden_id', 'entrega'}``); aquí solo se agrega que
-        esa orden se cerró por el chat de la Zona, para la atribución. Si la venta ya se había devuelto antes
-        (``ya_estaba``), no se hace nada. Sin la pieza de cierre no hay nada anterior que llamar."""
+        """Lo define la pieza de cierre (devuelve ``{'ya_estaba', 'cerrado', 'orden_id', 'entrega'}``); aquí solo se
+        agrega que esa orden se cerró por el chat de la Zona, para la atribución. Si la venta ya se había devuelto
+        antes (``ya_estaba``), no se hace nada. Sin la pieza de cierre no hay nada anterior que llamar."""
         anterior = getattr(super(), '_al_cerrarse_la_venta', None)
         resultado = anterior(orden) if anterior else None
         if isinstance(resultado, dict) and resultado.get('ya_estaba'):

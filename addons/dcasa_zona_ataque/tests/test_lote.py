@@ -115,6 +115,17 @@ class TestSofiaArmaLaLista(LoteCase):
         self.assertEqual(self.lineas(self.lote_de()).caso_id, bueno)
         self.assertTrue(c1)
 
+    def test_a_quien_ya_se_le_escribio_primero_en_los_ultimos_dias_no_vuelve_a_entrar(self):
+        (partner, conv, lead, caso), = self.clientes_nuevos(1)
+        self.Caso.with_user(self.persona).za_enviar(caso.id, "Hola, soy Hillary de D'CASA. ¿Seguimos?")
+        caso.sudo()._terminar('perdido', motivo='otro')
+        nuevo = self.pasar(partner, conv, lead, persona=self.persona)   # Sofía lo vuelve a pasar a la Zona
+        self.arma_sofia()
+        self.assertFalse(self.Lote.sudo().search([]), 'un solo intento: no se le escribe primero otra vez')
+        por_que = nuevo.sudo()._estado_de_contacto()[nuevo.id]
+        self.assertFalse(por_que[0])
+        self.assertIn('Ya le escribimos', por_que[1])
+
     def test_con_el_boton_rojo_el_qr_caido_o_sin_personas_no_se_arma_nada(self):
         self.clientes_nuevos(2)
         self.za._pausar(self.persona)

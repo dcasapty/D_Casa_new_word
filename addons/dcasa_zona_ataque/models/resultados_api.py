@@ -3,45 +3,40 @@
 Métodos públicos de ``dcasa.za.caso`` (por RPC): todos exigen el rol EN EL SERVIDOR, validan cada argumento y devuelven
 diccionarios listos para JSON. Los errores son ``UserError`` o ``AccessError`` con el texto en español.
 
-CONTRATO PARA QUIEN HAGA LA PANTALLA
-------------------------------------
-Los periodos son días de Panamá, ``'AAAA-MM-DD'``, con los dos extremos incluidos. Sin ``desde``/``hasta``: los últimos 30 días
-hasta hoy. Los montos son dólares (sin ITBMS), con dos decimales; los porcentajes, con un decimal, o ``null`` si no hay con qué
-compararlos (nunca un «0 %» que engañe).
+CONTRATO PARA QUIEN HAGA LA PANTALLA ------------------------------------ Los periodos son días de Panamá,
+``'AAAA-MM-DD'``, con los dos extremos incluidos. Sin ``desde``/``hasta``: los últimos 30 días hasta hoy. Los montos
+son dólares (sin ITBMS), con dos decimales; los porcentajes, con un decimal, o ``null`` si no hay con qué compararlos
+(nunca un «0 %» que engañe).
 
-``za_resultados(desde=None, hasta=None, filtro=None)`` — SOLO Gerencia y administración (un agente o la persona de la Zona: nada)::
+``za_resultados(desde=None, hasta=None, filtro=None)`` — SOLO Gerencia y administración (un agente o la persona de la
+Zona: nada)::
 
-    {periodo{desde, hasta, dias}, generado_en, filtro,
-     filtros[{clave, nombre, cuantas}],                # zona · juan · vendedoras · todas
-     estrellas{
-       vendido{monto, ventas, por_canal{chat, tienda, web}, texto},
-       tasa_cierre{sobre_pasados, sobre_contactados, pasados, contactados, compraron, compraron_contactados, texto},
-       recuperado{monto, ventas, texto}},
-     antes_vs_con{disponible, motivo?, inicio, dias, sin_grupo_de_control, nota,
-                  antes{desde, hasta, dias, ventas, facturas, devuelto, ventas_por_dia, ticket, cotizaciones,
-                        cotizaciones_pagadas, tasa_cotizaciones, madura},
-                  con{… lo mismo …, atribuido_a_la_zona},
-                  cambio{ventas_por_dia_pct, tasa_cotizaciones_puntos}},
-     embudo{pasos[{clave, nombre, cuantos, pct_del_total, pct_del_anterior}],   # llegaron → escribió → respondió → compró
-            perdidos{total, por_motivo[]}, abiertos},
-     ventas{filas[], total, hay_mas, monto, filtro},
-     esfuerzo{por_persona[{usuario, mensajes, horas_conectada, dias_activos, mensajes_por_dia}], por_dia[],
-              mensajes, horas_conectada, mensajes_por_dia, detalle[]},     # el mismo detalle de ``za_esfuerzo``
-     comision{personas[{usuario, devengado, pagado, pendiente}], devengado, pagado, pendiente,
-              reglas{numero, configurada, desde, comision_pct, reparto_pct, bono_pct, dividir_entrega},
-              sin_cifras, sin_reparto, web},
-     avisos[]}
+    {periodo{desde, hasta, dias}, generado_en, filtro, filtros[{clave, nombre, cuantas}],                # zona · juan
+    · vendedoras · todas estrellas{ vendido{monto, ventas, por_canal{chat, tienda, web}, texto},
+    tasa_cierre{sobre_pasados, sobre_contactados, pasados, contactados, compraron, compraron_contactados, texto},
+    recuperado{monto, ventas, texto}}, antes_vs_con{disponible, motivo?, inicio, dias, sin_grupo_de_control, nota,
+    antes{desde, hasta, dias, ventas, facturas, devuelto, ventas_por_dia, ticket, cotizaciones, cotizaciones_pagadas,
+    tasa_cotizaciones, madura}, con{… lo mismo …, atribuido_a_la_zona}, cambio{ventas_por_dia_pct,
+    tasa_cotizaciones_puntos}}, embudo{pasos[{clave, nombre, cuantos, pct_del_total, pct_del_anterior}],   # llegaron
+    → escribió → respondió → compró perdidos{total, por_motivo[]}, abiertos}, ventas{filas[], total, hay_mas, monto,
+    filtro}, esfuerzo{por_persona[{usuario, mensajes, horas_conectada, dias_activos, mensajes_por_dia}], por_dia[],
+    mensajes, horas_conectada, mensajes_por_dia, detalle[]},     # el mismo detalle de ``za_esfuerzo``
+    comision{personas[{usuario, devengado, pagado, pendiente}], devengado, pagado, pendiente, reglas{numero,
+    configurada, desde, comision_pct, reparto_pct, bono_pct, dividir_entrega}, sin_cifras, sin_reparto, web},
+    avisos[]}
 
-  Cada fila de ``ventas.filas`` (la Zona): ``{id, caso_id, factura, cliente{id, nombre}, fecha, canal, canal_nombre, via,
-  via_nombre, origen, forma, forma_nombre, neto, devuelto, neto_final, recupera_cotizacion, dividida, comision_zona,
-  bono_zona, comision_estado, comision_estado_nombre, ruta[{hito, nombre, cuando, texto_cuando}], persona, vendedora,
-  vendedora_parte, atribuida_a[]}``. La ruta termina con «Compró» (y su canal). ``forma`` = ``por_su_cuenta`` (la Zona lo
-  consiguió sola) o ``recorrido`` (hizo todo el camino). Con los filtros ``juan``, ``vendedoras`` o ``todas`` las filas son
-  facturas cobradas de la tienda: ``{factura, cliente, fecha, neto, neto_final, origen, origen_nombre, vendedora,
-  atribuida_a[], ruta[]}`` (la ruta solo la trae la que también es de la Zona).
+  Cada fila de ``ventas.filas`` (la Zona): ``{id, caso_id, factura, cliente{id, nombre}, fecha, canal, canal_nombre,
+  via, via_nombre, origen, forma, forma_nombre, neto, devuelto, neto_final, recupera_cotizacion, dividida,
+  comision_zona, bono_zona, comision_estado, comision_estado_nombre, ruta[{hito, nombre, cuando, texto_cuando}],
+  persona, vendedora, vendedora_parte, atribuida_a[]}``. La ruta termina con «Compró» (y su canal). ``forma`` =
+  ``por_su_cuenta`` (la Zona lo consiguió sola) o ``recorrido`` (hizo todo el camino). Con los filtros ``juan``,
+  ``vendedoras`` o ``todas`` las filas son facturas cobradas de la tienda: ``{factura, cliente, fecha, neto,
+  neto_final, origen, origen_nombre, vendedora, atribuida_a[], ruta[]}`` (la ruta solo la trae la que también es de la
+  Zona).
 
-``za_mis_resultados(dias=30)`` — la persona de la Zona (y Gerencia, que si no es persona recibe ``es_persona: false`` y todo
-en cero). Un agente: ``AccessError``. SOLO sus cifras: nada de lo que venden las vendedoras ni de otras personas::
+``za_mis_resultados(dias=30)`` — la persona de la Zona (y Gerencia, que si no es persona recibe ``es_persona: false``
+y todo en cero). Un agente: ``AccessError``. SOLO sus cifras: nada de lo que venden las vendedoras ni de otras
+personas::
 
     {es_persona, periodo{desde, hasta, dias}, generado_en, persona{id, nombre},
      estrellas{vendido, tasa_cierre, recuperado},                   # como arriba, solo suyas
@@ -50,8 +45,8 @@ en cero). Un agente: ``AccessError``. SOLO sus cifras: nada de lo que venden las
      comision{devengado, pagado, pendiente, hoy, mes, reglas{…}},   # en tiempo real, del libro
      esfuerzo{mensajes, horas_conectada, mensajes_por_dia, por_dia[], detalle[]}}
 
-``za_registrar_pago(usuario_id, monto, nota)`` y ``za_ajustar_comision(usuario_id, monto, motivo)`` — SOLO Gerencia: asientan en el
-libro (un pago resta lo que se le debe; un ajuste suma o resta, con motivo). Nada se edita ni se borra.
+``za_registrar_pago(usuario_id, monto, nota)`` y ``za_ajustar_comision(usuario_id, monto, motivo)`` — SOLO Gerencia:
+asientan en el libro (un pago resta lo que se le debe; un ajuste suma o resta, con motivo). Nada se edita ni se borra.
 """
 import math
 from datetime import timedelta
@@ -100,11 +95,13 @@ class ZaCasoResultadosApi(models.Model):
         cobradas = self._res_cobradas_de_la_tienda(desde, hasta)
         avisos = []
         if comision.get('sin_reparto'):
-            avisos.append(self.env._('%s venta(s) se dividen con una vendedora y falta el %% de reparto: ponlo en las cifras '
-                                     'de la comisión (solo rige hacia adelante).', comision['sin_reparto']))
+            avisos.append(self.env._(
+                '%s venta(s) se dividen con una vendedora y falta el %% de reparto: ponlo en las cifras de la comisión '
+                '(solo rige hacia adelante).', comision['sin_reparto']))
         if not comision['reglas']['configurada']:
-            avisos.append(self.env._('Todavía no hay cifras de comisión de la Zona: no se calcula ninguna. Ponlas en CRM › '
-                                     'Configuración › Zona de Ataque › Cifras de la comisión.'))
+            avisos.append(self.env._(
+                'Todavía no hay cifras de comisión de la Zona: no se calcula ninguna. Ponlas en CRM › Configuración › '
+                'Zona de Ataque › Cifras de la comisión.'))
         return {
             'periodo': {'desde': fields.Date.to_string(desde), 'hasta': fields.Date.to_string(hasta),
                         'dias': (hasta - desde).days + 1},
@@ -206,7 +203,8 @@ class ZaCasoResultadosApi(models.Model):
             **base,
             'estrellas': self._res_estrellas(ventas, cohorte),
             'embudo': self._res_embudo(cohorte),
-            'ventas': [self._res_fila_de_venta(v, rutas.get(v.caso_id.id, []), False) for v in ventas[:LIMITE_DE_FILAS]],
+            'ventas': [self._res_fila_de_venta(v, rutas.get(v.caso_id.id, []), False)
+                       for v in ventas[:LIMITE_DE_FILAS]],
             'comision': {**saldo, 'hoy': self._res_devengado(persona, hoy, hoy),
                          'mes': self._res_devengado(persona, hoy.replace(day=1), hoy),
                          'reglas': comision['reglas']},
@@ -243,15 +241,16 @@ class ZaCasoResultadosApi(models.Model):
 
     @api.model
     def za_registrar_pago(self, usuario_id, monto, nota):
-        """Gerencia anota lo que ya le pagó a una persona de la Zona (resta lo que se le debe). No paga más de lo pendiente;
-        el asiento no se edita ni se borra."""
+        """Gerencia anota lo que ya le pagó a una persona de la Zona (resta lo que se le debe). No paga más de lo
+        pendiente; el asiento no se edita ni se borra."""
         usuario = self._za_quien(solo_gerencia=True)
         persona = self._res_persona_del_libro(usuario_id)
         centavos = _monto(monto)
         if not isinstance(nota, str) or not nota.strip():
             raise UserError(self.env._('Escribe una nota del pago (por ejemplo, cómo o cuándo se pagó).'))
         Libro = self.env['dcasa.za.comision.movimiento']
-        self.env.cr.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))', [f'dcasa_za_comision:{persona.id}'])
+        self.env.cr.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))',
+                            [f'dcasa_za_comision:{persona.id}'])
         if centavos > Libro._saldos(persona)[persona.id]['pendiente']:
             raise UserError(self.env._('Eso es más de lo que se le debe a %s.', persona.name))
         Libro._asentar(persona, 'pago', -centavos, usuario.login, motivo=nota.strip()[:200])
@@ -259,8 +258,8 @@ class ZaCasoResultadosApi(models.Model):
 
     @api.model
     def za_ajustar_comision(self, usuario_id, monto, motivo):
-        """Gerencia corrige a mano lo que se le debe a una persona (suma o resta, con motivo). Es otro asiento: lo anterior no
-        se toca."""
+        """Gerencia corrige a mano lo que se le debe a una persona (suma o resta, con motivo). Es otro asiento: lo
+        anterior no se toca."""
         usuario = self._za_quien(solo_gerencia=True)
         persona = self._res_persona_del_libro(usuario_id)
         centavos = _monto(monto, con_signo=True)

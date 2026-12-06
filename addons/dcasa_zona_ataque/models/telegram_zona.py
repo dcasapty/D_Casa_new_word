@@ -1,9 +1,9 @@
 """Los avisos de Telegram a Gerencia: uno por cada venta de la Zona y un resumen cada noche.
 
-Es un extra: NUNCA hace fallar nada (ni una venta ni el cron). Un aviso por venta (``avisada_en`` lo marca antes de mandarlo:
-no sale dos veces aunque el cron corra otra vez) y un solo resumen por día de Panamá. Sin Telegram vinculado, no se manda nada
-y no pasa nada. Solo cuentan en dólares sin ITBMS y con las devoluciones restadas, como en la pantalla de resultados.
-"""
+Es un extra: NUNCA hace fallar nada (ni una venta ni el cron). Un aviso por venta (``avisada_en`` lo marca antes de
+mandarlo: no sale dos veces aunque el cron corra otra vez) y un solo resumen por día de Panamá. Sin Telegram
+vinculado, no se manda nada y no pasa nada. Solo cuentan en dólares sin ITBMS y con las devoluciones restadas, como en
+la pantalla de resultados."""
 import logging
 from datetime import timedelta
 
@@ -25,7 +25,8 @@ class ZaAtribucionTelegram(models.Model):
     _inherit = 'dcasa.za.atribucion'
 
     def _pedir_el_aviso(self):
-        """Pide que el cron mande ya el aviso (sin esperar la media hora). Si no se puede, el cron lo manda en su turno."""
+        """Pide que el cron mande ya el aviso (sin esperar la media hora). Si no se puede, el cron lo manda en su
+        turno."""
         try:
             with self.env.cr.savepoint():
                 cron = self.env.ref('dcasa_zona_ataque.ir_cron_za_medicion', raise_if_not_found=False)
@@ -43,7 +44,8 @@ class ZaAtribucionTelegram(models.Model):
         canal = dict(AR.CANALES_DE_COMPRA)[venta.canal_de_compra].lower()
         camino = ' → '.join([r['nombre'] for r in ruta] + [self.env._('Compró (%s)', canal)])
         lineas = [
-            self.env._('🎯 Venta de la Zona de Ataque: %(monto)s (sin ITBMS).', monto=monto(venta.neto_centavos / 100.0)),
+            self.env._('🎯 Venta de la Zona de Ataque: %(monto)s (sin ITBMS).',
+                       monto=monto(venta.neto_centavos / 100.0)),
             self.env._('%(cliente)s · factura %(factura)s · %(canal)s.', cliente=venta.partner_id.display_name,
                        factura=venta.name or '', canal=canal),
             self.env._('Persona: %(persona)s · %(forma)s.', persona=venta.persona_id.name or self.env._('sin persona'),
@@ -53,7 +55,8 @@ class ZaAtribucionTelegram(models.Model):
         if venta.recupera_cotizacion:
             lineas.append(self.env._('Recuperó una cotización que estaba muerta.'))
         if venta.canal_de_compra == 'web':
-            lineas.append(self.env._('Fue por el sitio web: la comisión web no cambia; la Zona queda solo como un dato.'))
+            lineas.append(self.env._(
+                'Fue por el sitio web: la comisión web no cambia; la Zona queda solo como un dato.'))
         elif venta.comision_estado in ('calculada', 'sin-reparto') and (venta.zona_comision_centavos
                                                                           or venta.zona_bono_centavos):
             lineas.append(self.env._('Comisión de la Zona: %(com)s · bono: %(bono)s.',
@@ -96,8 +99,8 @@ class ZaAtribucionTelegram(models.Model):
         esfuerzo = Caso._res_esfuerzo(dia, dia)
         comision = Caso._res_comision(dia, dia)
         neto = sum(ventas.mapped('neto_final_centavos')) / 100.0
-        por_canal = {c: sum(ventas.filtered(lambda v, c=c: v.canal_de_compra == c).mapped('neto_final_centavos')) / 100.0
-                     for c, _n in AR.CANALES_DE_COMPRA}
+        por_canal = {c: sum(ventas.filtered(lambda v, c=c: v.canal_de_compra == c).mapped(
+            'neto_final_centavos')) / 100.0 for c, _n in AR.CANALES_DE_COMPRA}
         lineas = [self.env._('🌙 Resumen de la Zona de Ataque · %s', dia.strftime('%d/%m/%Y'))]
         if self.env['dcasa.za.ajustes'].obtener().pausada:
             lineas.append(self.env._('🛑 La Zona está pausada (botón rojo).'))

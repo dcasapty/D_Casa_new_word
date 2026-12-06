@@ -11,8 +11,7 @@ VACÍAS. Lo que decidió la dueña (docs/ZONA_DE_ATAQUE.md, «El pago a la Zona�
 * ventas del sitio web: la comisión web NO se toca ni se divide; la Zona queda solo como un dato, sin comisión ni bono.
 
 La parte de la vendedora en una venta dividida es un CÁLCULO REGISTRADO: no mueve ningún libro de la vendedora (ver
-``comision_calculo.py``).
-"""
+``comision_calculo.py``)."""
 from decimal import ROUND_HALF_UP, Decimal
 
 # Un % se guarda con dos decimales como mucho: 2.5 % = 250 centésimas de punto (puntos base).
@@ -59,8 +58,8 @@ def calcular(neto_centavos, canal, hay_vendedora, reglas):
 
     * ``web``: la Zona queda como dato; todo en cero.
     * ``sin-reglas``: Gerencia no puso ninguna cifra todavía; todo en cero y nada falla.
-    * ``sin-reparto``: la venta se divide pero falta el % de reparto: no se calcula la parte de la Zona (el bono, si hay,
-      sí).
+    * ``sin-reparto``: la venta se divide pero falta el % de reparto: no se calcula la parte de la Zona (el bono, si
+      hay, sí).
     * ``calculada``: ``comision_total`` es lo que ganaría una vendedora por esa venta; ``zona`` es lo que se anota a la
       Zona (todo si es directa; su % si se divide); ``vendedora`` es lo que se queda la vendedora (cálculo registrado).
     """

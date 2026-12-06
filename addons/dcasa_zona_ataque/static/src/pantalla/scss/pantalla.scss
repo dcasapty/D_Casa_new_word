@@ -780,6 +780,9 @@
         background: var(--za-fondo);
     }
 
+    // En pantallas muy anchas el chat no se estira: se lee mejor con un ancho cómodo.
+    .o_za_detalle_cuerpo > * { width: 100%; max-width: 880px; margin-inline: auto; }
+
     .o_za_ficha {
         margin-bottom: 12px;
         border: 1px solid var(--za-linea);
@@ -877,6 +880,18 @@
         font-weight: 700;
         text-transform: uppercase;
     }
+    // El separador de día del chat («Hoy», «Ayer»…).
+    .o_za_dia {
+        align-self: center;
+        margin: 4px 0 0;
+        border-radius: 999px;
+        padding: 1px 12px;
+        background: var(--za-perla);
+        color: var(--za-tinta-2);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+    .o_za_oficial_hilo .o_za_dia { align-self: center; background: transparent; }
     .o_za_aviso_sistema { align-self: center; max-width: 90%; padding: 2px 12px; text-align: center; font-size: 0.75rem; font-weight: 600; color: var(--za-tinta-2); overflow-wrap: anywhere; }
 
     // La caja de escribir (siempre a la vista, abajo).

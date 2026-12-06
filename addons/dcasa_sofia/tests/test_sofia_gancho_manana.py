@@ -48,8 +48,10 @@ class TestGanchoDeLaManana(SofiaCase):
             raise RuntimeError('un módulo con un error')
         with patch.object(type(Enlace), '_enviar', lambda self, chat_id, texto, botones=None:
                           enviados.append((chat_id, texto)) or {'ok': True}), \
-                patch.object(type(self.Sofia), '_despues_de_la_manana', se_cae), freeze_time(LA_MANANA):
+                patch.object(type(self.Sofia), '_despues_de_la_manana', se_cae), freeze_time(LA_MANANA), \
+                self.assertLogs('odoo.addons.dcasa_sofia.models.manana', 'ERROR') as registro:   # (queda en el registro)
             self.assertTrue(self.Sofia._cron_manana())
+        self.assertIn('falló lo que se hace después de la revisión de la mañana', registro.output[0])
         corrida = self.env['dcasa.sofia.corrida'].search([], limit=1)
         self.assertEqual((corrida.origen, corrida.avisos_telegram), ('manana', 1))
         self.assertTrue(enviados, 'Gerencia recibió su resumen aunque el gancho falló')

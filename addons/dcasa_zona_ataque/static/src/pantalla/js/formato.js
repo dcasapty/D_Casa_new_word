@@ -67,6 +67,12 @@ export function fechaYHora(iso) {
     return iso ? FORMATO_PROGRAMADO.format(new Date(iso)).replace(/[\u202f\u00a0]/g, " ") : "";
 }
 
+/** «2027-01-05» (un día, como lo da el servidor) → «05/01/27»: día/mes/año, como el resto del panel. */
+export function fechaDeDia(texto) {
+    const [ano, mes, dia] = String(texto || "").split("-");
+    return ano && mes && dia ? dia + "/" + mes + "/" + ano.slice(-2) : texto || "";
+}
+
 /** Una fecha ISO en UTC → el valor de un ``<input type="datetime-local">`` en hora de Panamá («2026-12-07T08:00»). */
 export function aCampoDeFecha(iso) {
     if (!iso) {

@@ -1,10 +1,11 @@
-"""La atribución de ventas a la Zona (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»): 30 días, borde exacto, abonos, devoluciones,
-doble atribución en tienda, web por celular y por código, cliente propio contra recorrido completo."""
+"""La atribución de ventas a la Zona (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»): 30 días, borde exacto, abonos,
+devoluciones, doble atribución en tienda, web por celular y por código, cliente propio contra recorrido completo."""
 from unittest.mock import patch
 
 from freezegun import freeze_time
 
 from odoo.addons.dcasa_contactos.models.res_partner import SIN_DUPLICADOS
+from odoo.addons.website_sale.tests.common import MockRequest
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
@@ -102,15 +103,19 @@ class TestLosTreintaDias(MedicionCase):
         self.assertEqual(self.Atribucion._atribuir_factura(factura), primera)
         self.assertEqual(self.Atribucion.sudo().search_count([('move_id', '=', factura.id)]), 1)
 
-    def test_queda_en_la_ruta_el_libro_y_el_caso_se_cierra(self):
+    def test_queda_en_la_ruta_y_en_el_libro_y_no_toca_el_caso(self):
         partner, conv, _l, caso = self.caso_nuevo('Ruta Completa', '61100021')
         self.zona_escribe_el(caso, '2026-12-07 15:00:00')
-        self.factura(partner, cobro=dia(3))
+        self.factura(partner, 100.0, cobro=dia(3))
         hitos = self.Ruta.search([('caso_id', '=', caso.id)]).mapped('hito')
         for esperado in ('llego_juan', 'vencio_ventana', 'entro_zona', 'zona_escribio', 'compro'):
             self.assertIn(esperado, hitos)
-        self.assertEqual(self.Evento.search_count([('caso_id', '=', caso.id), ('tipo', '=', 'venta')]), 1)
-        self.assertEqual(caso.etapa, 'cerrado', 'a quien ya pagó no se le sigue escribiendo')
+        nota = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'nota')])
+        self.assertEqual(len(nota), 1)
+        self.assertEqual(nota.datos['neto_centavos'], 10000)
+        self.assertEqual(self.Evento.search_count([('caso_id', '=', caso.id), ('tipo', '=', 'venta')]), 0,
+                         'el evento «venta» es del cierre de la Zona (primer pago de lo que ella cerró)')
+        self.assertTrue(caso.abierto, 'cerrar el caso no es de la medición')
 
 
 @tagged('post_install', '-at_install')
@@ -371,3 +376,35 @@ class TestElGanchoDelCierre(MedicionCase):
         orden._za_escribir_medicion(dcasa_za_canal_de_compra='tienda')
         self.assertTrue(caso._al_cerrarse_la_venta(orden)['ya_estaba'])
         self.assertEqual(orden.sudo().dcasa_za_canal_de_compra, 'tienda', 'no se vuelve a marcar')
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElCodigoEnElCarrito(MedicionCase):
+
+    def abrir_carrito(self, codigo):
+        """El carrito que abre alguien que llegó a la tienda con ese código en su sesión (``/z/<código>``)."""
+        website = self.env.ref('website.default_website')
+        with MockRequest(website.env, website=website) as request:
+            request.session['dcasa_za_codigo'] = codigo
+            return website._create_cart()
+
+    def test_el_carrito_lleva_el_codigo_solo_si_existe(self):
+        _p, _c, _l, caso = self.caso_nuevo('Carrito Codigo', '61100080')
+        codigo = self.Caso.with_user(self.persona).za_enlace(caso.id)['codigo']
+        self.assertEqual(self.abrir_carrito(codigo).sudo().dcasa_za_codigo, codigo)
+        self.assertFalse(self.abrir_carrito('ZAXXXXXXX').sudo().dcasa_za_codigo, 'un código inventado no se guarda')
+        self.assertFalse(self.abrir_carrito('cualquier cosa').sudo().dcasa_za_codigo)
+
+    def test_sin_el_enlace_el_carrito_no_trae_nada(self):
+        website = self.env.ref('website.default_website')
+        with MockRequest(website.env, website=website):
+            carrito = website._create_cart()
+        self.assertFalse(carrito.sudo().dcasa_za_codigo)
+        self.assertTrue(carrito.sudo().dcasa_venta_online, 'la marca de la tienda web de siempre no cambia')
+
+    def test_el_codigo_normal_acepta_mayusculas_minusculas_y_espacios(self):
+        from odoo.addons.dcasa_zona_ataque.models.resultados_caso import codigo_normal  # noqa: PLC0415
+        self.assertEqual(codigo_normal(' za k7m3 q9h '), 'ZAK7M3Q9H')
+        for malo in ('', None, 'ZA', 'ZAK7M3Q9', 'ZAK7M3Q9HH', 'XXK7M3Q9H', 'ZA0O1I2L3', 'ZA<script>'):
+            self.assertEqual(codigo_normal(malo), '', malo)

@@ -1,15 +1,16 @@
-"""El cálculo de los resultados de la Zona de Ataque (lo que muestran la pantalla de gerencia y la pestaña de la persona).
+"""El cálculo de los resultados de la Zona de Ataque (lo que muestran la pantalla de gerencia y la pestaña de la
+persona).
 
 Todo sale de lo que Odoo ya sabe (las ventas atribuidas, los casos, el libro de la comisión y el esfuerzo); no hay nada
 guardado aparte ni cifras de negocio inventadas. Los días son de Panamá y los periodos incluyen los dos extremos.
 
-* Los TRES NÚMEROS ESTRELLA: dólares vendidos (lo cobrado, sin ITBMS, menos devoluciones), tasa de cierre (de las DOS formas:
-  sobre los que le pasaron y sobre los que contactó) y dólares recuperados de cotizaciones muertas.
+* Los TRES NÚMEROS ESTRELLA: dólares vendidos (lo cobrado, sin ITBMS, menos devoluciones), tasa de cierre (de las DOS
+  formas: sobre los que le pasaron y sobre los que contactó) y dólares recuperados de cotizaciones muertas.
 * La tasa y el embudo miran a los clientes que ENTRARON a la Zona en el periodo (y si ya compraron); los dólares, a lo
   cobrado EN el periodo. Son dos preguntas distintas y la pantalla lo dice.
-* ANTES de la Zona contra CON la Zona: dos periodos del mismo largo, uno justo antes de que empezara la Zona y otro desde
-  que empezó. Sin grupo de control: la Zona actúa sobre todos desde el inicio. Lo que se compara es la tienda entera.
-"""
+* ANTES de la Zona contra CON la Zona: dos periodos del mismo largo, uno justo antes de que empezara la Zona y otro
+  desde que empezó. Sin grupo de control: la Zona actúa sobre todos desde el inicio. Lo que se compara es la tienda
+  entera."""
 import logging
 from datetime import date, datetime, time, timedelta
 
@@ -149,8 +150,8 @@ class ZaCasoResultados(models.Model):
 
     @api.model
     def _res_cohorte(self, desde, hasta, personas=None):
-        """Los casos que entraron a la Zona en el periodo, con cuántos le escribió la Zona, cuántos contestaron y cuántos
-        compraron (hasta hoy, ya con las devoluciones restadas)."""
+        """Los casos que entraron a la Zona en el periodo, con cuántos le escribió la Zona, cuántos contestaron y
+        cuántos compraron (hasta hoy, ya con las devoluciones restadas)."""
         inicio, fin = self._res_limites(desde, hasta)
         dominio = [('pasado_en', '>=', inicio), ('pasado_en', '<', fin)]
         if personas is not None:
@@ -198,13 +199,13 @@ class ZaCasoResultados(models.Model):
     def _res_estrellas(self, ventas, cohorte):
         neto = sum(ventas.mapped('neto_final_centavos'))
         recuperado = sum(ventas.filtered('recupera_cotizacion').mapped('neto_final_centavos'))
-        por_canal = {clave: dinero(sum(ventas.filtered(lambda v: v.canal_de_compra == clave).mapped(
+        por_canal = {clave: dinero(sum(ventas.filtered(lambda v, c=clave: v.canal_de_compra == c).mapped(
             'neto_final_centavos'))) for clave, _n in AR.CANALES_DE_COMPRA}
         return {
             'vendido': {'monto': dinero(neto), 'ventas': len(ventas.filtered('neto_final_centavos')),
                         'por_canal': por_canal,
-                        'texto': 'Lo cobrado en el periodo de lo que la Zona atribuye, sin ITBMS y con las devoluciones '
-                                 'restadas.'},
+                        'texto': 'Lo cobrado en el periodo de lo que la Zona atribuye, sin ITBMS y con las '
+                                 'devoluciones restadas.'},
             'tasa_cierre': {
                 'sobre_pasados': pct(cohorte['compro'], cohorte['llegaron']),
                 'sobre_contactados': pct(cohorte['compraron_contactados'], cohorte['escribio']),
@@ -214,7 +215,8 @@ class ZaCasoResultados(models.Model):
                          'pasaron y sobre los que la Zona contactó.'},
             'recuperado': {'monto': dinero(recuperado),
                            'ventas': len(ventas.filtered(lambda v: v.recupera_cotizacion and v.neto_final_centavos)),
-                           'texto': 'Lo cobrado de clientes que entraron con una cotización sin pagar (abierta o vencida).'},
+                           'texto': 'Lo cobrado de clientes que entraron con una cotización sin pagar (abierta o '
+                                    'vencida).'},
         }
 
     # ------------------------------------------------------------------
@@ -236,7 +238,8 @@ class ZaCasoResultados(models.Model):
 
     @api.model
     def _res_tienda(self, desde, hasta):
-        """Lo que vendió TODA la tienda en un periodo (con las devoluciones restadas) y cuántas cotizaciones se pagaron."""
+        """Lo que vendió TODA la tienda en un periodo (con las devoluciones restadas) y cuántas cotizaciones se
+        pagaron."""
         cobradas = self._res_cobradas(desde, hasta)
         vendido = sum(round(abs(m.amount_untaxed_signed) * 100) for m in cobradas)
         notas = self.env['account.move'].sudo().search([
@@ -265,8 +268,9 @@ class ZaCasoResultados(models.Model):
 
     @api.model
     def _res_antes_vs_con(self, desde, hasta, ventas_zona):
-        """La tienda entera ANTES de la Zona contra CON la Zona: dos periodos del mismo largo. «Con» es el periodo pedido (desde
-        que empezó la Zona); «antes» es otro igual de largo que termina el día anterior al inicio. Sin grupo de control."""
+        """La tienda entera ANTES de la Zona contra CON la Zona: dos periodos del mismo largo. «Con» es el periodo
+        pedido (desde que empezó la Zona); «antes» es otro igual de largo que termina el día anterior al inicio. Sin
+        grupo de control."""
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         inicio = ajustes._inicio_efectivo()
         if not inicio:
@@ -303,8 +307,8 @@ class ZaCasoResultados(models.Model):
 
     @api.model
     def _res_esfuerzo(self, desde, hasta, personas=None):
-        """Mensajes por día y horas conectada al panel (lo de ``za_esfuerzo``, de un periodo libre). No mide el tiempo de
-        respuesta ni hay metas del día."""
+        """Mensajes por día y horas conectada al panel (lo de ``za_esfuerzo``, de un periodo libre). No mide el tiempo
+        de respuesta ni hay metas del día."""
         dominio = [('dia', '>=', desde), ('dia', '<=', hasta)]
         if personas is not None:
             dominio.append(('usuario_id', 'in', personas.ids))

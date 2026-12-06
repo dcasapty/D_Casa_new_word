@@ -70,7 +70,7 @@
                             <span t-esc="seccion.nombre"/>
                             <span class="o_za_seccion_cuenta" t-esc="seccion.casos.length"/>
                         </h2>
-                        <ul class="o_za_lista">
+                        <ul class="o_za_lista" role="list">
                             <t t-foreach="seccion.casos" t-as="caso" t-key="caso.id">
                                 <ZaTarjeta caso="caso" abierta="estaAbierta(caso)" nuevo="esNuevo(caso)"
                                            maxPuntuacion="maxPuntuacion" alAbrir="props.alAbrir"/>

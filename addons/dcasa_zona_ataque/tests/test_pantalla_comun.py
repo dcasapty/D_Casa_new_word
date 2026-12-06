@@ -223,6 +223,6 @@ class PantallaCase(HttpCase):
         """Corre ``codigo`` (JavaScript) con la pantalla abierta; cualquier error o ``console.error`` hace fallar la prueba."""
         self.env.cr.flush()
         envoltura = ('(async () => {\n' + codigo + '\nconsole.log("test successful");\n})()'
-                     '.catch((e) => console.error(e.message || e));')
+                     '.catch((e) => console.error(e.stack || e.message || e));')
         self.browser_js(url, ESPERAR + CONTRASTE + envoltura, ready='odoo.isReady', login=login, timeout=timeout,
                         cookies=cookies)

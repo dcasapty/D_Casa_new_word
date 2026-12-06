@@ -2,8 +2,8 @@
 
 Mismo espíritu que ``dcasa.vend.reglas`` (programa de vendedores): cada cambio guardado es UNA FILA NUEVA con su
 fecha-hora de vigencia; desde entonces, y solo desde entonces, se calcula con esas cifras. La fila no se edita ni se
-borra (un error se corrige guardando otra versión) y lo ya acreditado NO se recalcula jamás: cada venta guarda la versión
-con que se calculó. Sin ninguna versión no se calcula nada y nada falla.
+borra (un error se corrige guardando otra versión) y lo ya acreditado NO se recalcula jamás: cada venta guarda la
+versión con que se calculó. Sin ninguna versión no se calcula nada y nada falla.
 
 Las cifras (todas opcionales; vacío o 0 = «todavía no»):
 
@@ -14,8 +14,7 @@ Las cifras (todas opcionales; vacío o 0 = «todavía no»):
 * ``bono_pct``: el bono por meta de la Zona, sin techo ni umbral (no tiene salario): % de lo que vende, desde el primer
   dólar;
 * ``dividir_entrega``: si la venta que la Zona cierra y entrega una vendedora se divide (encendido de fábrica, como
-  dijo la dueña); apagado, esa venta es toda de la Zona.
-"""
+  dijo la dueña); apagado, esa venta es toda de la Zona."""
 import logging
 from datetime import timedelta
 

@@ -227,10 +227,12 @@
         <field name="path">zona-de-ataque-resultados</field>
     </record>
 
-    <!-- CRM › Zona de Ataque › Resultados (solo Gerencia y administración). Con un hijo, «Zona de Ataque» pasa a ser un
-         menú desplegable: «Casos» deja a Gerencia la misma puerta de siempre. -->
-    <menuitem id="menu_za_casos_gerencia" name="Casos" parent="dcasa_zona_ataque.menu_za" sequence="1"
-              action="dcasa_zona_ataque.accion_za_casos" groups="sales_team.group_sale_manager"/>
+    <!-- CRM › Zona de Ataque › Resultados (solo Gerencia y administración). Con un hijo, «Zona de Ataque» pasa a ser un menú
+         desplegable: «Trabajo» deja a la persona de la Zona y a Gerencia la misma puerta de siempre (la pantalla de
+         trabajo). -->
+    <menuitem id="menu_za_trabajo" name="Trabajo" parent="dcasa_zona_ataque.menu_za" sequence="1"
+              action="dcasa_zona_ataque.accion_za_pantalla"
+              groups="dcasa_zona_ataque.group_za_persona,sales_team.group_sale_manager"/>
     <menuitem id="menu_za_resultados" name="Resultados" parent="dcasa_zona_ataque.menu_za" sequence="2"
               action="accion_za_resultados" groups="sales_team.group_sale_manager"/>
     <menuitem id="menu_za_ventas" name="Ventas atribuidas" parent="dcasa_zona_ataque.menu_za_config" sequence="50"

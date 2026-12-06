@@ -63,7 +63,9 @@ export class ZaTarjeta extends Component {
         if (caso.espera_persona) {
             return { texto: "Espera a una persona", icono: "fa-hand-paper-o", mio: false };
         }
-        return { texto: caso.atiende_nombre, icono: "fa-user-o", mio: false };
+        const sin = { espera: "Nadie lo ha tomado", juan: "Lo atiende el asistente (Juan)", agente: "Lo atiende un agente de IA",
+            persona: "Su turno venció" };
+        return { texto: sin[caso.atiende] || caso.atiende_nombre, icono: "fa-user-o", mio: false };
     }
 
     get contacto() {

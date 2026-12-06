@@ -483,6 +483,51 @@ se escriben **después** de que existan): `dcasa.za.caso` (+ `lead_id`, `partner
 `atiende`), `dcasa.za.evento` (libro inmutable), `dcasa.za.ruta` (hitos del cliente), `dcasa.za.ajustes` (singleton, vacío
 de fábrica), campo `dcasa_za_caso_id` en `sale.order` y `crm.lead`.
 
+## La medición, como quedó programada
+
+Código en `addons/dcasa_zona_ataque/models/{atribucion*,comision*,resultados*,telegram_zona,sale_order_medicion}.py`, la pantalla
+en `static/src/resultados/` y las pruebas en `tests/test_{atribucion,comision,resultados,telegram_zona,permisos_medicion,
+resultados_navegador}.py`.
+
+* **Venta atribuida** (`dcasa.za.atribucion`, una por factura): se decide cuando la factura de cliente queda **pagada completa**
+  (`account.move._invoice_paid_hook`, dentro de un savepoint: nunca frena un cobro) y vale si se pagó **desde el día del pase** y
+  **hasta 30 días después** (ese día incluido) del último mensaje de la Zona (una persona, un agente o Juan en modo Zona; lo que
+  escribe una vendedora para la entrega no cuenta), del pase a la zona roja o del cierre de la venta, el que sea más reciente.
+  Un abono cuenta cuando se completa el pago. Las devoluciones (notas de crédito) se restan siempre (una total la anula) y la
+  atribución se pone al día sola (`_post` de la nota, `button_draft`, `button_cancel` y el cron de cada 30 minutos). Un cliente
+  con dos casos va al de la vía más fuerte (la cerró la Zona › el código del enlace › la misma ficha › el mismo celular) y, a
+  igual vía, al pase más reciente.
+* **Canal de compra** (`chat` · `tienda` · `web`): `chat` si la cerró la Zona (la orden lleva `dcasa_za_caso_id`: lo pone la
+  cotización de la Zona; la medición **nunca** escribe esa marca, porque dispara la entrega); `web` si más de la mitad de la
+  factura es venta online (la definición única de `dcasa_base`); `tienda` lo demás (doble atribución: la factura sigue siendo de
+  la vendedora y su bono por meta no se toca). En la orden solo queda un **dato** (`dcasa_za_atribuida_caso_id`,
+  `dcasa_za_canal_de_compra`, ambos solo para la Zona y Gerencia y que nadie escribe a mano).
+* **Venta web**: por el celular (la ficha o un celular igual) o por el **enlace con código** `/z/<código>` (o `?za=<código>`): el
+  código vive en el caso (`za_enlace(caso_id)`), se guarda en la sesión y se anota en el carrito (`dcasa_za_codigo`) **solo si
+  existe**; un código inventado no atribuye nada. La comisión web y el bono por meta de las vendedoras no cambian; la Zona
+  queda como dato, sin comisión ni bono.
+* **Comisión** (todo configurable y **vacío de fábrica**): `dcasa.za.comision.reglas` guarda una versión por cada cambio (rige
+  desde que se guarda o desde la fecha que se ponga, nunca antes; no se edita ni se borra): comisión de la venta que la Zona cierra
+  directo (%), parte de la Zona cuando se divide con una vendedora (%), bono por meta (% sin techo ni umbral) y «dividir lo que
+  la Zona cierra y entrega una vendedora» (encendido). Cada venta calcula con las cifras de **cuando se registró su cobro** y las
+  congela: una devolución usa esas mismas. Sin cifras no se calcula nada y nada falla. Lo que se debe es la **suma** del libro
+  (`dcasa.za.comision.movimiento`, inmutable, en centavos; devoluciones y anulaciones restan con un asiento contrario con
+  motivo; pagos y ajustes de Gerencia con `za_registrar_pago` y `za_ajustar_comision`). La parte de la vendedora en una venta
+  dividida es un **cálculo registrado** (`vendedora_parte_centavos`): no mueve su libro de vendedores.
+* **Resultados**: `za_resultados(desde, hasta, filtro)` (solo Gerencia y administración) y `za_mis_resultados(dias)` (la persona:
+  solo lo suyo; un agente, no); la forma exacta está en el docstring de `models/resultados_api.py`. Tres números estrella,
+  la tienda **antes de la Zona contra con la Zona** (dos periodos del mismo largo; sin grupo de control; el inicio sale de
+  `dcasa.za.ajustes.inicio_en`, que se llena sola con el primer caso), embudo, esfuerzo (lo de `za_esfuerzo`), comisión y el filtro
+  de ventas Juan (facturas del chatbot) · vendedoras · Zona.
+* **Telegram**: un aviso a Gerencia por cada venta atribuida (una sola vez) y un resumen cada noche (8:00 p. m. de Panamá, una vez
+  por día); nunca rompe nada si falla.
+
+Preguntas abiertas para la dueña (no se inventó ninguna cifra ni regla): (1) ¿cómo se le descuenta a la vendedora su parte cuando
+la venta se divide: de su bono por meta de la nómina o de sus puntos del programa de vendedores? Hoy solo queda calculado; (2) la
+venta cerrada por la Zona y entregada por una vendedora se **divide** (decidido en «El pago a la Zona»; hay un interruptor por si
+se prefiere que sea toda de la Zona); (3) ¿la «cotización muerta» es la que ya estaba abierta o vencida cuando la Zona la tomó
+(así está medida)?
+
 ## Riesgos
 
 * **Sin tope de personas nuevas y envío masivo desde el QR** es lo que más delata a un número (la guía del puente lo

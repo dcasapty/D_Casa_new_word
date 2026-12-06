@@ -14,10 +14,10 @@
  */
 import { Component, onMounted, onPatched, onWillUnmount, useEffect, useEnv, useRef, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
-import { fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
+import { elementosDelHilo, fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
 import { MODELO } from "./store";
 import {
-    ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaYHora, filasDeLaCaja,
+    ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaDeDia, fechaYHora, filasDeLaCaja,
     haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar,
 } from "./formato";
 
@@ -178,12 +178,21 @@ export class ZaDetalle extends Component {
         return this.za.usuario ? this.za.usuario.id : 0;
     }
 
+    /** El chat del QR y lo del oficial, con un separador por día («Hoy», «Ayer», «martes 1 de diciembre»). */
+    get hiloQr() {
+        return elementosDelHilo(this.state.qr.mensajes, this.state.ahora);
+    }
+
+    get hiloOficial() {
+        return elementosDelHilo(this.state.oficial.mensajes, this.state.ahora);
+    }
+
     /** La cotización y el apartado con sus líneas (los que existan). */
     get ordenes() {
         const t = this.tarjeta;
         return [["Cotización", t?.cotizacion], ["Apartado", t?.apartado]]
             .filter(([, orden]) => orden)
-            .map(([titulo, orden]) => ({ titulo, orden }));
+            .map(([titulo, orden]) => ({ titulo, orden: { ...orden, vence: fechaDeDia(orden.vence) } }));
     }
 
     /** Cuándo pasó cada etapa del embudo (las que ya pasaron). */
@@ -254,7 +263,7 @@ export class ZaDetalle extends Component {
         if (t.espera_persona) {
             return { clase: "o_espera", icono: "fa-hand-paper-o", texto: "Espera a una persona" + (t.espera_persona_nota ? ": " + t.espera_persona_nota : "") };
         }
-        const quien = { juan: "Ahora lo atiende el asistente (Juan)", agente: "Ahora lo atiende un agente de IA", persona: "Lo tiene una persona", espera: "Nadie lo ha tomado" };
+        const quien = { juan: "Ahora lo atiende el asistente (Juan)", agente: "Ahora lo atiende un agente de IA", persona: "El turno de quien lo tenía ya venció", espera: "Nadie lo ha tomado" };
         return { clase: "", icono: "fa-unlock", texto: quien[t.atiende] || t.atiende_nombre };
     }
 

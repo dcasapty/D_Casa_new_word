@@ -1,9 +1,9 @@
 """Lo que la medición de la Zona de Ataque deja en la venta: por dónde compró y el código del enlace de la Zona.
 
-Los dos campos los escribe SOLO el sistema (el carrito de la página, la atribución o el cierre de la Zona) y los lee solo la
-Zona y Gerencia: la vendedora no se entera. Nadie los fabrica a mano, ni por RPC, ni con un ``default_*`` del contexto:
-el mismo seguro que usa ``dcasa_base`` para el origen de la venta (una llave interna que por JSON nunca llega).
-"""
+Los dos campos los escribe SOLO el sistema (el carrito de la página, la atribución o el cierre de la Zona) y los lee
+solo la Zona y Gerencia: la vendedora no se entera. Nadie los fabrica a mano, ni por RPC, ni con un ``default_*`` del
+contexto: el mismo seguro que usa ``dcasa_base`` para el origen de la venta (una llave interna que por JSON nunca
+llega)."""
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
@@ -26,13 +26,13 @@ class SaleOrderMedicion(models.Model):
     dcasa_za_atribuida_caso_id = fields.Many2one(
         'dcasa.za.caso', 'Venta atribuida al caso (Zona)', readonly=True, copy=False, index='btree_not_null',
         ondelete='set null', groups=GRUPOS_DE_LA_ZONA,
-        help='El dato que deja la medición cuando una venta pagada cae dentro de los 30 días de un caso de la Zona (tienda, '
-             'chat o sitio web). Es solo un dato: no es la marca de «la cerró la Zona» (``dcasa_za_caso_id``, que pone el '
-             'cierre) ni cambia ninguna comisión, ni la del sitio web.')
+        help='El dato que deja la medición cuando una venta pagada cae dentro de los 30 días de un caso de la Zona '
+             '(tienda, chat o sitio web). Es solo un dato: no es la marca de «la cerró la Zona» '
+             '(``dcasa_za_caso_id``, que pone el cierre) ni cambia ninguna comisión, ni la del sitio web.')
     dcasa_za_canal_de_compra = fields.Selection(
         AR.CANALES_DE_COMPRA, 'Cómo compró (Zona)', readonly=True, copy=False, groups=GRUPOS_DE_LA_ZONA,
-        help='Por dónde se cerró esta venta que la Zona atribuye: el chat, la tienda física o el sitio web. En el sitio '
-             'web la comisión web de siempre no cambia: la Zona queda solo como un dato.')
+        help='Por dónde se cerró esta venta que la Zona atribuye: el chat, la tienda física o el sitio web. En el '
+             'sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato.')
 
     @api.model
     def default_get(self, fields_list):

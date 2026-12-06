@@ -131,7 +131,7 @@ class TestElClienteEnElNavegador(PantallaCase):
             if (!hechos.includes('Preguntó y no cerró') || !/[$][0-9]{3}[.][0-9]{2} cotizado/.test(hechos) || !hechos.includes('Escribes como Hillary')) { throw new Error('Los hechos: ' + hechos); }
             document.querySelector('.o_za_todo summary').click();
             await esperar(() => texto(document.querySelector('.o_za_todo')).includes('Cotización S'), 'la cotización con sus líneas');
-            if (!texto(document.querySelector('.o_za_todo')).includes('Cama de prueba de la pantalla')) { throw new Error('Faltan las líneas'); }
+            if (!texto(document.querySelector('.o_za_todo')).toUpperCase().includes('CAMA DE PRUEBA DE LA PANTALLA')) { throw new Error('Faltan las líneas: ' + texto(document.querySelector('.o_za_todo'))); }
             // Todavía no se le ha escrito: el chat lo dice y «Enviar» está apagado
             if (!texto(document.querySelector('.o_za_chat')).includes('Todavía no le has escrito')) { throw new Error('Falta el aviso del primer mensaje'); }
             const enviar = document.querySelector('.o_za_enviar');
@@ -416,8 +416,7 @@ class TestElRelojEnElNavegador(PantallaCase):
             await simular();
             if (tonos !== 2) { throw new Error('Debía sonar el aviso (dos tonos), sonaron ' + tonos); }
             await esperar(() => aqui('.o_notification', 'Iris Contestó contestó'), 'la notificación de quien contestó');
-            const tarjeta = de('Iris Contestó');
-            if (!tarjeta.querySelector('.o_za_nuevo') || tarjetas()[0] !== tarjeta) { throw new Error('Iris debía subir al tope con su marca «Nuevo»'); }
+            await esperar(() => de('Iris Contestó') && de('Iris Contestó').querySelector('.o_za_nuevo') && tarjetas()[0] === de('Iris Contestó'), 'Iris al tope con su marca «Nuevo»');
             if (!document.title.startsWith('(1) ')) { throw new Error('El título: ' + document.title); }
             // Al abrirla se le quita la marca de nuevo
             await abrir('Iris Contestó');
@@ -461,7 +460,7 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
             const { Component, xml } = odoo.loader.modules.get('@odoo/owl');
             const { registry } = odoo.loader.modules.get('@web/core/registry');
             const categoria = registry.category('dcasa_za_funciones');
-            const hecha = (clase, texto) => class extends Component { static template = xml('<div class="' + clase + '">' + texto + '</div>'); static props = ['*']; };
+            const hecha = (clase, texto) => class extends Component { static template = xml({ raw: ['<div class="' + clase + '">' + texto + '</div>'] }); static props = ['*']; };
             // «Resultados» (pestaña) y «Cerrar venta» (en el caso) solo existen si el servidor trae su método
             categoria.add('resultados', { Componente: hecha('prueba_resultados', 'Mis resultados de prueba') });
             categoria.add('cerrar_venta', { Componente: hecha('prueba_cerrar', 'Cerrar venta de prueba') });
@@ -633,7 +632,7 @@ class TestElModoNocheEnElNavegador(PantallaCase):
         ];
     """
 
-    def datos(self):
+    def sembrar(self):
         caso = self.cliente('Rosa Noche', cotizar=True, persona=self.persona)
         self.la_zona_escribe(caso)
         self.el_cliente_contesta(caso, 'Hola, ¿todavía la tienen?', minutos=1)
@@ -669,9 +668,9 @@ class TestElModoNocheEnElNavegador(PantallaCase):
         """.replace('__OSCURO__', 'true' if oscuro else 'false')
 
     def test_de_dia_todo_se_lee_con_contraste_AA(self):
-        self.datos()
+        self.sembrar()
         self.navegador(self.recorrido(False))
 
     def test_de_noche_el_fondo_es_oscuro_y_todo_se_lee_con_contraste_AA(self):
-        self.datos()
+        self.sembrar()
         self.navegador(self.recorrido(True), cookies={'color_scheme': 'dark'})

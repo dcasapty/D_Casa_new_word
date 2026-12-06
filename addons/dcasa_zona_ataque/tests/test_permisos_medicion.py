@@ -1,5 +1,6 @@
-"""Quién ve y quién cambia la medición: la persona de la Zona, los agentes y las vendedoras no leen las ventas atribuidas ni el
-libro de la comisión por la puerta del ORM; solo Gerencia y administración leen, y nadie escribe a mano."""
+"""Quién ve y quién cambia la medición: la persona de la Zona, los agentes y las vendedoras no leen las ventas
+atribuidas ni el libro de la comisión por la puerta del ORM; solo Gerencia y administración leen, y nadie escribe a
+mano."""
 from freezegun import freeze_time
 
 from odoo.exceptions import AccessError, UserError

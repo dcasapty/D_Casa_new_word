@@ -1,10 +1,9 @@
-"""Cuándo se atribuye una venta a la Zona: cuando la factura de cliente queda pagada. Y cuándo deja de contar: una nota de
-crédito (devolución), la factura vuelve a borrador o se cancela.
+"""Cuándo se atribuye una venta a la Zona: cuando la factura de cliente queda pagada. Y cuándo deja de contar: una
+nota de crédito (devolución), la factura vuelve a borrador o se cancela.
 
-Mismo patrón que la comisión de vendedores (``dcasa_socios/models/account_move_vend.py``): todo en un SAVEPOINT, así que un error
-de la medición se registra y NUNCA impide el cobro ni la publicación de una factura; un choque de concurrencia sí se repite (Odoo
-vuelve a correr el cobro con una foto nueva de la base).
-"""
+Mismo patrón que la comisión de vendedores (``dcasa_socios/models/account_move_vend.py``): todo en un SAVEPOINT, así
+que un error de la medición se registra y NUNCA impide el cobro ni la publicación de una factura; un choque de
+concurrencia sí se repite (Odoo vuelve a correr el cobro con una foto nueva de la base)."""
 import logging
 
 from odoo import models
@@ -63,7 +62,8 @@ class AccountMoveZona(models.Model):
     def _za_deshacer(self, motivo):
         """La factura se deshace: la venta atribuida a la Zona deja de contar (con asientos contrarios)."""
         def hacer():
-            ventas = self.env['dcasa.za.atribucion'].sudo().search([('move_id', '=', self.id), ('estado', '=', 'activa')])
+            ventas = self.env['dcasa.za.atribucion'].sudo().search([
+                ('move_id', '=', self.id), ('estado', '=', 'activa')])
             ventas._anular(motivo)
         self._za_medir('anular la venta atribuida', hacer)
 

@@ -4,9 +4,8 @@ Lo que decidió la dueña (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»): una venta
 abonos cuentan al completar el pago) hasta 30 DÍAS después del último mensaje de la Zona o, si nunca le escribió, desde
 que el cliente cayó en la zona roja. Las devoluciones y cancelaciones se restan siempre. Los días son de Panamá.
 
-Aquí solo viven las cuentas de fechas, el canal de compra y la forma de llegar; quien las usa (``atribucion.py``) busca
-los datos en Odoo y las trae como fechas.
-"""
+Aquí solo viven las cuentas de fechas, el canal de compra y la forma de llegar; quien las usa (``atribucion.py``)
+busca los datos en Odoo y las trae como fechas."""
 from datetime import timedelta
 
 # La regla de la dueña (2026-12-06): «hasta 30 días después del último mensaje de la Zona».
@@ -61,8 +60,8 @@ def ventana(dia_de_pago, dia_del_pase, dia_ultimo_mensaje=None, dia_del_cierre=N
 
 
 def canal_de_compra(*, es_web, cerrada_por_la_zona):
-    """Cómo compró: ``web`` (la compra online sin vendedora: la comisión del sitio sigue siendo de quien la tiene), ``chat``
-    (la cerró la Zona en el chat) o ``tienda`` (todo lo demás: lo que una vendedora atendió)."""
+    """Cómo compró: ``web`` (la compra online sin vendedora: la comisión del sitio sigue siendo de quien la tiene),
+    ``chat`` (la cerró la Zona en el chat) o ``tienda`` (todo lo demás: lo que una vendedora atendió)."""
     if es_web:
         return 'web'
     return 'chat' if cerrada_por_la_zona else 'tienda'

@@ -1,6 +1,7 @@
-"""Los resultados de la Zona (``za_resultados`` y ``za_mis_resultados``): cifras exactas con datos de prueba, antes contra con la
-Zona, las dos tasas de cierre, el filtro de ventas, el esfuerzo, la comisión y quién ve qué."""
+"""Los resultados de la Zona (``za_resultados`` y ``za_mis_resultados``): cifras exactas con datos de prueba, antes
+contra con la Zona, las dos tasas de cierre, el filtro de ventas, el esfuerzo, la comisión y quién ve qué."""
 import json
+
 from freezegun import freeze_time
 
 from odoo import fields
@@ -14,8 +15,8 @@ from .common_medicion import MedicionCase, dia
 @tagged('post_install', '-at_install')
 @freeze_time(AHORA)
 class TestLosNumerosEstrella(MedicionCase):
-    """Cuatro clientes que entran el mismo día: A (compra en tienda $100) y B (compra por el chat $200, de una cotización
-    muerta) son de Pamela; C (no le escriben) y D (le escriben y contesta, pero no compra) son de Pilar."""
+    """Cuatro clientes que entran el mismo día: A (compra en tienda $100) y B (compra por el chat $200, de una
+    cotización muerta) son de Pamela; C (no le escriben) y D (le escriben y contesta, pero no compra) son de Pilar."""
 
     @classmethod
     def setUpClass(cls):
@@ -91,7 +92,8 @@ class TestLosNumerosEstrella(MedicionCase):
         dia2, dia3 = str(dia(2)), str(dia(3))
         self.assertEqual(za.za_resultados(dia2, dia2)['estrellas']['vendido']['monto'], 100.0, 'un solo día')
         self.assertEqual(za.za_resultados(dia3, dia3)['estrellas']['vendido']['monto'], 200.0)
-        self.assertEqual(za.za_resultados(dia2, dia3)['estrellas']['vendido']['monto'], 300.0, 'los dos extremos cuentan')
+        self.assertEqual(za.za_resultados(dia2, dia3)['estrellas']['vendido']['monto'], 300.0,
+                         'los dos extremos cuentan')
         self.assertEqual(za.za_resultados(str(dia(4)), str(dia(10)))['estrellas']['vendido']['monto'], 0.0)
         semana = za.za_resultados(None, str(dia(6)))
         self.assertEqual((semana['periodo']['dias'], semana['periodo']['hasta']), (30, str(dia(6))))
@@ -119,7 +121,8 @@ class TestAntesContraConLaZona(MedicionCase):
         super().setUp()
         self.ajustes = self.env['dcasa.za.ajustes'].obtener().sudo()
         self.ajustes.inicio_en = '2026-12-07 14:00:00'   # 9:00 a. m. del lunes 7 en Panamá
-        self.otro = self.Partner.create({'name': 'Cliente de Antes', 'phone': '+507 6140-0001', 'email': 'a@example.com'})
+        self.otro = self.Partner.create({'name': 'Cliente de Antes', 'phone': '+507 6140-0001',
+                                         'email': 'a@example.com'})
 
     def test_el_inicio_se_llena_solo_con_el_primer_caso(self):
         self.ajustes.inicio_en = False
@@ -191,8 +194,10 @@ class TestElFiltroDeVentas(MedicionCase):
     def setUp(self):
         super().setUp()
         self.zona, _c, _l, self.caso = self.caso_nuevo('Compra Zona', '61500001')
-        self.otro = self.Partner.create({'name': 'Compra Vendedora', 'phone': '+507 6150-0002', 'email': 'v@example.com'})
-        self.juan_cliente = self.Partner.create({'name': 'Compra Juan', 'phone': '+507 6150-0003', 'email': 'j@example.com'})
+        self.otro = self.Partner.create({'name': 'Compra Vendedora', 'phone': '+507 6150-0002',
+                                         'email': 'v@example.com'})
+        self.juan_cliente = self.Partner.create({'name': 'Compra Juan', 'phone': '+507 6150-0003',
+                                                 'email': 'j@example.com'})
         self.factura(self.zona, 100.0, cobro=dia(1), vendedora=self.vendedora2)
         self.factura(self.otro, 50.0, cobro=dia(1), vendedora=self.vendedora)
         orden_juan = self.env['sale.order'].with_user(self.juan).sudo().create({
@@ -207,9 +212,11 @@ class TestElFiltroDeVentas(MedicionCase):
         zona, vendedoras, juan, todas = (self.filas(f) for f in ('zona', 'vendedoras', 'juan', 'todas'))
         self.assertEqual(sorted(f['cliente']['nombre'] for f in zona['filas']), ['Compra Zona'])
         self.assertEqual(sorted(f['cliente']['nombre'] for f in juan['filas']), ['Compra Juan'])
-        self.assertEqual(sorted(f['cliente']['nombre'] for f in vendedoras['filas']), ['Compra Vendedora', 'Compra Zona'])
+        self.assertEqual(sorted(f['cliente']['nombre'] for f in vendedoras['filas']),
+                         ['Compra Vendedora', 'Compra Zona'])
         self.assertEqual(len(todas['filas']), 3)
-        self.assertEqual((zona['monto'], juan['monto'], vendedoras['monto'], todas['monto']), (100.0, 70.0, 150.0, 220.0))
+        self.assertEqual((zona['monto'], juan['monto'], vendedoras['monto'], todas['monto']),
+                         (100.0, 70.0, 150.0, 220.0))
 
     def test_la_venta_de_tienda_aparece_para_la_vendedora_y_para_la_zona_a_la_vez(self):
         fila = next(f for f in self.filas('todas')['filas'] if f['cliente']['nombre'] == 'Compra Zona')
@@ -241,7 +248,8 @@ class TestElEsfuerzoYLaComision(MedicionCase):
                           pamela['mensajes_por_dia']), (40, 2.5, 2, 20.0))
         self.assertEqual((esfuerzo['mensajes'], esfuerzo['horas_conectada'], esfuerzo['mensajes_por_dia']),
                          (45, 3.5, 22.5))
-        self.assertEqual([(d['dia'], d['mensajes']) for d in esfuerzo['por_dia']], [(str(dia(0)), 35), (str(dia(1)), 10)])
+        self.assertEqual([(d['dia'], d['mensajes']) for d in esfuerzo['por_dia']],
+                         [(str(dia(0)), 35), (str(dia(1)), 10)])
 
     def test_es_lo_mismo_que_za_esfuerzo_y_no_hay_tiempo_de_respuesta_ni_metas(self):
         esfuerzo = self.Caso.with_user(self.gerente).za_resultados(str(dia(-6)), str(dia(1)))['esfuerzo']
@@ -284,7 +292,8 @@ class TestQuienVeQueResultados(MedicionCase):
         self.factura(self.a, 100.0, cobro=dia(0), vendedora=self.vendedora2)
         self.factura(self.c, 300.0, cobro=dia(0))
         # Lo que venden las vendedoras, que la persona NO debe ver
-        self.otra = self.Partner.create({'name': 'Cliente Secreta', 'phone': '+507 6170-0009', 'email': 's@example.com'})
+        self.otra = self.Partner.create({'name': 'Cliente Secreta', 'phone': '+507 6170-0009',
+                                         'email': 's@example.com'})
         self.factura(self.otra, 1000.0, cobro=dia(0), vendedora=self.vendedora)
 
     def test_gerencia_y_administracion_ven_todo(self):

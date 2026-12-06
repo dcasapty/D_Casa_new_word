@@ -1,9 +1,8 @@
 """Lo común de las pruebas de la medición de la Zona de Ataque: facturas pagadas en el día que se quiera, cifras de la
 comisión, notas de crédito, pedidos con su factura y mensajes de la Zona en una fecha.
 
-Todo con el reloj congelado (``AHORA``: lunes 7 de diciembre de 2026, 10:00 a. m. en Panamá). Los cobros llevan su propia fecha
-(``payment_date``), así que se puede probar «a los 30 días justos» sin mover el reloj.
-"""
+Todo con el reloj congelado (``AHORA``: lunes 7 de diciembre de 2026, 10:00 a. m. en Panamá). Los cobros llevan su
+propia fecha (``payment_date``), así que se puede probar «a los 30 días justos» sin mover el reloj."""
 from datetime import date, timedelta
 
 from odoo import fields
@@ -96,7 +95,7 @@ class MedicionCase(ZaCase):
     def zona_escribe_el(self, caso, momento, texto='Hola, ¿seguimos con tu cama?', usuario=None):
         """Un mensaje de la persona por el QR enviado en ``momento`` (UTC, texto): un mensaje de verdad por la API de la
         Zona, con el reloj puesto en ese momento."""
-        from freezegun import freeze_time   # noqa: PLC0415
+        from freezegun import freeze_time  # noqa: PLC0415
         with freeze_time(momento):
             return self.Caso.with_user(usuario or caso.persona_id or self.persona).za_enviar(
                 caso.id, f'{texto} {momento}')
@@ -106,8 +105,9 @@ class MedicionCase(ZaCase):
     # ------------------------------------------------------------------
 
     def caso_nuevo(self, nombre='Marta Medida', celular='61100001', persona=None, motivo='caliente', **kw):
-        """Un cliente del WhatsApp oficial que Sofía ya pasó a la Zona: ``(partner, chat oficial, oportunidad, caso)``. El chat
-        empezó hace dos días y la ventana de 24 horas se venció hace seis horas (así la ruta queda en orden)."""
+        """Un cliente del WhatsApp oficial que Sofía ya pasó a la Zona: ``(partner, chat oficial, oportunidad,
+        caso)``. El chat empezó hace dos días y la ventana de 24 horas se venció hace seis horas (así la ruta queda en
+        orden)."""
         partner, conv, lead = self.cliente(nombre, celular, temperatura=kw.pop('temperatura', CRM.CALIENTE), **kw)
         ahora = fields.Datetime.now()
         conv.write({'inicio': ahora - timedelta(days=2)})

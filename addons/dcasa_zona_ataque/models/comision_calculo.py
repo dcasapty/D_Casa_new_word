@@ -1,15 +1,15 @@
 """El cálculo de la comisión de una venta atribuida y su asiento en el libro de la Zona (``comision_libro.py``).
 
-* Corre DENTRO DE UN SAVEPOINT justo después de la atribución: un error o cualquier cosa rara NUNCA hace fallar una venta (la
-  regla de CLAUDE.md para las comisiones). Lo que no se pudo calcular queda «por calcular» y el cron lo reintenta.
+* Corre DENTRO DE UN SAVEPOINT justo después de la atribución: un error o cualquier cosa rara NUNCA hace fallar una
+  venta (la regla de CLAUDE.md para las comisiones). Lo que no se pudo calcular queda «por calcular» y el cron lo
+  reintenta.
 * Las cifras son las de la VERSIÓN QUE REGÍA al pagarse (``dcasa.za.comision.reglas``): nunca retroactiva. Se guardan en
   ``calculo`` y una devolución las usa tal cual (lo ya acreditado no se recalcula con cifras nuevas).
-* Una devolución o una venta que se deshace resta con ASIENTOS CONTRARIOS por la diferencia (idempotente: correrlo dos veces
-  no asienta nada nuevo).
-* La parte de la VENDEDORA en una venta dividida es un CÁLCULO REGISTRADO (``vendedora_parte_centavos``): este módulo NO
-  toca ``dcasa.vend.movimiento`` ni la comisión del sitio web. Cómo se le descuenta a ella (su bono por meta de la nómina o los
-  puntos del programa de vendedores) es una decisión de la dueña: ver el informe de esta pieza.
-"""
+* Una devolución o una venta que se deshace resta con ASIENTOS CONTRARIOS por la diferencia (idempotente: correrlo dos
+  veces no asienta nada nuevo).
+* La parte de la VENDEDORA en una venta dividida es un CÁLCULO REGISTRADO (``vendedora_parte_centavos``): este módulo
+  NO toca ``dcasa.vend.movimiento`` ni la comisión del sitio web. Cómo se le descuenta a ella (su bono por meta de la
+  nómina o los puntos del programa de vendedores) es una decisión de la dueña: ver el informe de esta pieza."""
 import logging
 from datetime import timedelta
 
@@ -27,8 +27,8 @@ class ZaAtribucionComision(models.Model):
 
     @api.model
     def _cuando_rige(self, venta):
-        """El momento con que se miran las cifras: cuando el sistema registró el cobro que completó la venta. Una versión que
-        Gerencia guarda después de ese cobro nunca lo toca."""
+        """El momento con que se miran las cifras: cuando el sistema registró el cobro que completó la venta. Una
+        versión que Gerencia guarda después de ese cobro nunca lo toca."""
         return venta.cobrada_en or fields.Datetime.now()
 
     def _calcular_comision_segura(self):
@@ -81,9 +81,9 @@ class ZaAtribucionComision(models.Model):
         venta._asentar_diferencias(motivo, objetivo=resultado)
 
     def _asentar_diferencias(self, motivo, objetivo=None):
-        """Compara lo que el libro lleva de esta venta, por parte (comisión y bono), con lo que debería llevar y asienta la
-        diferencia: la primera vez, el asiento de la comisión; si debe bajar, un reverso con motivo. Lo que ya está bien no
-        se toca (correrlo otra vez no asienta nada)."""
+        """Compara lo que el libro lleva de esta venta, por parte (comisión y bono), con lo que debería llevar y
+        asienta la diferencia: la primera vez, el asiento de la comisión; si debe bajar, un reverso con motivo. Lo que
+        ya está bien no se toca (correrlo otra vez no asienta nada)."""
         self.ensure_one()
         venta = self.sudo()
         Libro = self.env['dcasa.za.comision.movimiento'].sudo()

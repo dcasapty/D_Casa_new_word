@@ -1,14 +1,13 @@
 """La pantalla de resultados de Gerencia en el navegador, como la ve Gerencia (computadora y celular).
 
-* Los tres números estrella arriba, la tienda antes y con la Zona, el embudo (gráfico y tabla), las ventas con su ruta y el
-  filtro Juan / vendedoras / Zona, el esfuerzo y la comisión; todo con datos de prueba y sin errores.
+* Los tres números estrella arriba, la tienda antes y con la Zona, el embudo (gráfico y tabla), las ventas con su ruta
+  y el filtro Juan / vendedoras / Zona, el esfuerzo y la comisión; todo con datos de prueba y sin errores.
 * El periodo se elige con un toque (o con dos días), los filtros cambian la tabla, la ruta se abre y se anota un pago.
 * La persona de la Zona abre la misma dirección y solo ve el aviso de que es de Gerencia (ni una cifra).
 * En el celular no hay scroll de lado.
 
-Con ``ZA_CAPTURAS_DIR`` (una carpeta) deja capturas PNG de la pantalla (escritorio y celular, de día y de noche) con estos datos de
-prueba; sin esa variable no escribe nada.
-"""
+Con ``ZA_CAPTURAS_DIR`` (una carpeta) deja capturas PNG de la pantalla (escritorio y celular, de día y de noche) con
+estos datos de prueba; sin esa variable no escribe nada."""
 import base64
 import os
 from datetime import timedelta
@@ -25,13 +24,14 @@ from odoo.tests.common import ChromeBrowser
 from .common_medicion import MedicionCase
 
 RUTA = '/odoo/zona-de-ataque-resultados'
-# Las pruebas de Juan cambian ``requests`` para que nada salga a internet; el navegador de las pruebas habla con Chrome por ahí.
+# Las pruebas de Juan cambian ``requests`` para que nada salga a internet; el navegador de las pruebas habla con
+# Chrome por ahí.
 REQUESTS_DE_VERDAD = {nombre: getattr(requests, nombre) for nombre in ('get', 'post', 'request')}
 
 
 def con_pantalla(nombre, ancho, alto, movil=False):
-    """Le pone al navegador de la prueba el tamaño de una pantalla (computadora o celular) y, si ``ZA_CAPTURAS_DIR`` está
-    puesta, deja una captura PNG cuando el guion termina. Devuelve el parche (un administrador de contexto)."""
+    """Le pone al navegador de la prueba el tamaño de una pantalla (computadora o celular) y, si ``ZA_CAPTURAS_DIR``
+    está puesta, deja una captura PNG cuando el guion termina. Devuelve el parche (un administrador de contexto)."""
     carpeta = os.environ.get('ZA_CAPTURAS_DIR')
     original = ChromeBrowser._wait_code_ok
 
@@ -67,7 +67,8 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
         self.env['dcasa.za.ajustes'].obtener().sudo().inicio_en = fields.Datetime.now() - timedelta(days=7)
         self.cifras(comision=5.0, reparto=30.0, bono=1.0)
         # La tienda antes de la Zona (días 8 a 15 antes de hoy)
-        antes = self.Partner.create({'name': 'Cliente de Antes', 'phone': '+507 6990-0001', 'email': 'antes@example.com'})
+        antes = self.Partner.create({'name': 'Cliente de Antes', 'phone': '+507 6990-0001',
+                                     'email': 'antes@example.com'})
         for atras, precio in ((9, 120.0), (11, 80.0), (14, 150.0)):
             self.factura(antes, precio, cobro=hoy - timedelta(days=atras), vendedora=self.vendedora)
         # Cuatro clientes que entran a la Zona; los dos de Pamela compran y la de Pilar solo contesta
@@ -87,7 +88,8 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
         orden.sudo().write({'dcasa_za_caso_id': self.caso_b.id})
         self.factura(self.b, 200.0, cobro=hoy - timedelta(days=1), orden=orden)
         # La tienda con la Zona: lo de un vendedor, lo de Juan y una venta web de un cliente de la Zona (por su celular)
-        otro = self.Partner.create({'name': 'Cliente de Vendedora', 'phone': '+507 6990-0002', 'email': 'v@example.com'})
+        otro = self.Partner.create({'name': 'Cliente de Vendedora', 'phone': '+507 6990-0002',
+                                    'email': 'v@example.com'})
         self.factura(otro, 90.0, cobro=hoy - timedelta(days=3), vendedora=self.vendedora)
         orden_juan = self.env['sale.order'].with_user(self.juan).sudo().create({
             'partner_id': otro.id, 'order_line': [(0, 0, {'product_id': self.cama.id, 'product_uom_qty': 1,
@@ -108,21 +110,23 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
     # ------------------------------------------------------------------
 
     def navegar(self, *args, **kwargs):
-        """``browser_js`` con ``requests`` de verdad solo mientras corre el navegador (nada de lo que hace la pantalla sale a
-        internet: habla con el servidor de la prueba)."""
+        """``browser_js`` con ``requests`` de verdad solo mientras corre el navegador (nada de lo que hace la pantalla
+        sale a internet: habla con el servidor de la prueba)."""
         with patch('requests.get', REQUESTS_DE_VERDAD['get']), patch('requests.post', REQUESTS_DE_VERDAD['post']), \
                 patch('requests.request', REQUESTS_DE_VERDAD['request']):
             return self.browser_js(*args, **kwargs)
 
     def test_gerencia_ve_los_tres_numeros_el_antes_y_el_embudo(self):
-        codigo = '(async () => {' + COMUN + """
+        codigo = '(async () => {' + COMUN +"""
             const cifra = async (estrella) => (await esperar(
                 () => document.querySelector(`.o_zr_estrella[data-estrella="${estrella}"] .o_zr_cifra`), 'la estrella '
                 + estrella)).textContent.trim();
             await esperar(() => document.querySelector('.o_zr_estrella'), 'los números estrella');
             sinErrores();
             if (await cifra('vendido') !== '$300.00') { throw new Error('Vendido: ' + await cifra('vendido')); }
-            if (await cifra('recuperado') !== '$200.00') { throw new Error('Recuperado: ' + await cifra('recuperado')); }
+            if (await cifra('recuperado') !== '$200.00') {
+                throw new Error('Recuperado: ' + await cifra('recuperado'));
+            }
             const tasa = (clave) => document.querySelector(`[data-tasa="${clave}"]`).textContent.trim();
             if (tasa('pasados') !== '50 %' || tasa('contactados') !== '66.7 %') {
                 throw new Error('Tasas: ' + tasa('pasados') + ' / ' + tasa('contactados'));
@@ -145,9 +149,10 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
 
     def test_el_periodo_y_el_filtro_cambian_lo_que_se_ve_y_la_ruta_se_abre(self):
-        codigo = '(async () => {' + COMUN + """
+        codigo = '(async () => {' + COMUN +"""
             await esperar(() => document.querySelector('.o_zr_estrella'), 'los números estrella');
-            const cifra = () => document.querySelector('.o_zr_estrella[data-estrella="vendido"] .o_zr_cifra').textContent.trim();
+            const cifra = () => document.querySelector(
+                '.o_zr_estrella[data-estrella="vendido"] .o_zr_cifra').textContent.trim();
             const filas = () => [...document.querySelectorAll('.o_zr_venta')];
             await esperar(() => filas().length === 2, 'las dos ventas de la Zona');
             // El filtro de Juan muestra la venta que armó el chatbot
@@ -168,7 +173,8 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
                 return li.length >= 5 ? li : null;
             }, 'la ruta del cliente');
             const texto = hitos.map((h) => h.textContent).join(' | ');
-            for (const paso of ['Llegó por Juan', 'Pasó a una vendedora', 'Venció la ventana', 'Entró a la Zona', 'Compró']) {
+            const pasos = ['Llegó por Juan', 'Pasó a una vendedora', 'Venció la ventana', 'Entró a la Zona', 'Compró'];
+            for (const paso of pasos) {
                 if (!texto.includes(paso)) { throw new Error('La ruta no dice «' + paso + '»: ' + texto); }
             }
             // «Hoy»: no hubo ventas hoy
@@ -191,9 +197,10 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
 
     def test_gerencia_anota_un_pago_y_lo_que_se_le_debe_baja(self):
         pendiente_antes = self.Caso.with_user(self.gerente).za_resultados()['comision']['pendiente']
-        codigo = '(async () => {' + COMUN + """
-            const fila = await esperar(() => document.querySelector('[data-seccion="comision"] tr[data-persona="PERSONA"]'),
-                                       'la fila de Pamela');
+        codigo = '(async () => {' + COMUN +"""
+            const fila = await esperar(
+                () => document.querySelector('[data-seccion="comision"] tr[data-persona="PERSONA"]'),
+                'la fila de Pamela');
             fila.querySelector('.o_zr_pagar').click();
             const monto = await esperar(() => document.querySelector('.o_zr_pago_monto'), 'el campo del monto');
             // Sin monto y sin nota no deja y dice por qué
@@ -216,9 +223,11 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             [('tipo', '=', 'pago'), ('motivo', '=', 'Pago de prueba')]).centavos, -250)
 
     def test_la_persona_de_la_zona_no_ve_cifras_en_esta_pantalla(self):
-        codigo = '(async () => {' + COMUN + """
+        codigo = '(async () => {' + COMUN +"""
             const error = await esperar(() => document.querySelector('.o_zr_error'), 'el aviso de que es de Gerencia');
-            if (!error.textContent.includes('Gerencia')) { throw new Error('El aviso no lo explica: ' + error.textContent); }
+            if (!error.textContent.includes('Gerencia')) {
+                throw new Error('El aviso no lo explica: ' + error.textContent);
+            }
             if (document.querySelector('.o_zr_estrella')) { throw new Error('La persona ve los números de Gerencia'); }
             console.log('test successful');
         })();"""
@@ -226,13 +235,15 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
                         error_checker=lambda mensaje: 'Eso lo hace solo Gerencia' not in mensaje)
 
     def test_en_el_celular_no_hay_scroll_de_lado_y_cada_fila_es_una_tarjeta(self):
-        codigo = '(async () => {' + COMUN + """
-            await esperar(() => document.querySelector('.o_zr_estrella') && document.querySelectorAll('.o_zr_venta').length,
-                          'las cifras y las ventas');
+        codigo = '(async () => {' + COMUN +"""
+            await esperar(() => document.querySelector('.o_zr_estrella')
+                              && document.querySelectorAll('.o_zr_venta').length, 'las cifras y las ventas');
             sinErrores();
             sinScrollDeLado();
             const fila = document.querySelector('.o_zr_venta');
-            if (getComputedStyle(fila).display !== 'block') { throw new Error('En el celular cada venta es una tarjeta'); }
+            if (getComputedStyle(fila).display !== 'block') {
+                throw new Error('En el celular cada venta es una tarjeta');
+            }
             for (const boton of document.querySelectorAll('.o_zr_chip')) {
                 if (boton.getBoundingClientRect().height < 40) { throw new Error('Un botón mide menos de 40 px'); }
             }
@@ -242,10 +253,21 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
 
     def test_de_noche_se_lee(self):
-        codigo = '(async () => {' + COMUN + """
+        codigo = '(async () => {' + COMUN +"""
             await esperar(() => document.querySelector('.o_zr_estrella'), 'los números estrella');
             sinErrores();
             console.log('test successful');
         })();"""
         with con_pantalla('resultados_noche_escritorio', 1440, 2700):
+            self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120, cookies={'color_scheme': 'dark'})
+
+    def test_de_noche_en_el_celular_tambien_se_lee(self):
+        codigo = '(async () => {' + COMUN + """
+            await esperar(() => document.querySelector('.o_zr_estrella')
+                              && document.querySelectorAll('.o_zr_venta').length, 'las cifras y las ventas');
+            sinErrores();
+            sinScrollDeLado();
+            console.log('test successful');
+        })();"""
+        with con_pantalla('resultados_noche_celular', 390, 5200, movil=True):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120, cookies={'color_scheme': 'dark'})

@@ -1,4 +1,5 @@
-"""El libro de la comisión de la Zona: ``dcasa.za.comision.movimiento``. Lo único que dice cuánto se le debe a cada persona.
+"""El libro de la comisión de la Zona: ``dcasa.za.comision.movimiento``. Lo único que dice cuánto se le debe a cada
+persona.
 
 Mismas reglas que el libro de vendedores (``dcasa.vend.movimiento``) y el de Socios: el SALDO ES LA SUMA del libro y no
 vive en ningún otro lado (no hay columna de saldo); un asiento no se edita ni se borra; una corrección es OTRO asiento
@@ -85,11 +86,12 @@ class ZaComisionMovimiento(models.Model):
     @api.private
     @api.model
     def _saldos(self, usuarios=None, desde=None, hasta=None):
-        """``{usuario_id: {devengado, pagado, pendiente}}`` en CENTAVOS, sumando el libro. ``desde``/``hasta`` (momentos)
-        acotan lo DEVENGADO y lo PAGADO a ese periodo; ``pendiente`` es siempre el saldo de todo el libro."""
+        """``{usuario_id: {devengado, pagado, pendiente}}`` en CENTAVOS, sumando el libro. ``desde``/``hasta``
+        (momentos) acotan lo DEVENGADO y lo PAGADO a ese periodo; ``pendiente`` es siempre el saldo de todo el
+        libro."""
         dominio = [('usuario_id', 'in', usuarios.ids)] if usuarios is not None else []
         salida = {}
-        for usuario, tipo, suma in self.sudo()._read_group(dominio, ['usuario_id', 'tipo'], ['centavos:sum']):
+        for usuario, _tipo, suma in self.sudo()._read_group(dominio, ['usuario_id', 'tipo'], ['centavos:sum']):
             fila = salida.setdefault(usuario.id, {'devengado': 0, 'pagado': 0, 'pendiente': 0})
             fila['pendiente'] += suma
         periodo = list(dominio)

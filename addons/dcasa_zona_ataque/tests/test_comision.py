@@ -1,5 +1,5 @@
-"""La comisión de la Zona: vacía de fábrica, versiones hacia adelante, división con la vendedora, bono sin techo, asiento contrario
-por devolución y un error del cálculo que NUNCA rompe el pago."""
+"""La comisión de la Zona: vacía de fábrica, versiones hacia adelante, división con la vendedora, bono sin techo,
+asiento contrario por devolución y un error del cálculo que NUNCA rompe el pago."""
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -249,7 +249,8 @@ class TestLaComisionDeUnaVenta(MedicionCase):
         self.nota_de_credito(factura, fecha=dia(3))
         self.assertEqual(venta.estado, 'anulada')
         self.assertEqual(self.Libro._saldos(self.persona)[self.persona.id]['pendiente'], 0)
-        self.assertEqual(self.Libro.search_count([('atribucion_id', '=', venta.id)]), 4, 'dos asientos y sus dos reversos')
+        self.assertEqual(self.Libro.search_count([('atribucion_id', '=', venta.id)]), 4,
+                         'dos asientos y sus dos reversos')
 
     def test_sin_persona_a_quien_acreditar_la_venta_queda_atribuida_y_la_comision_marcada(self):
         self.cifras(comision=5.0)

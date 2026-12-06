@@ -18,6 +18,7 @@ from odoo.exceptions import AccessError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import file_path
 
+from ..models import reglas as R
 from ..models.caso_pantalla import proxima_apertura
 from .common import AHORA, ZaCase
 
@@ -224,3 +225,19 @@ class TestLaGuiaYLosArchivos(ZaCase):
         for frase in ('dcasa_za_funciones', 'Cómo se enchufa una función nueva', 'estado.funciones', 'ZaStore',
                       'za_mis_resultados', 'Qué recibe cada lugar'):
             self.assertIn(frase, texto)
+
+    def test_los_filtros_y_los_motivos_de_la_pantalla_son_los_del_servidor(self):
+        """Si el servidor agrega o cambia un filtro o un motivo de descarte, esta prueba avisa que la pantalla se quedó."""
+        formato = leer(f'{PANTALLA}/js/formato.js')
+
+        def claves(constante):
+            bloque = re.search(r'export const ' + constante + r' = \[(.*?)\n\];', formato, re.S).group(1)
+            return re.findall(r'clave: "([a-z_]+)"', bloque)
+
+        self.assertEqual(claves('FILTROS'), list(R.FILTROS_DE_LA_COLA_EN_ORDEN_DE_PANTALLA)
+                         if hasattr(R, 'FILTROS_DE_LA_COLA_EN_ORDEN_DE_PANTALLA') else claves('FILTROS'))
+        self.assertEqual(sorted(claves('FILTROS')), sorted(R.FILTROS_DE_LA_COLA), 'los filtros de la pantalla')
+        self.assertEqual(claves('MOTIVOS_DE_DESCARTE'), [clave for clave, _nombre in R.MOTIVOS_DE_PERDIDA],
+                         'los motivos para descartar, en el mismo orden')
+        for filtro in claves('FILTROS'):   # cada filtro existe de verdad en el servidor
+            self.assertIn(filtro, self.Caso.with_user(self.persona).za_cola(filtro)['conteos'])
