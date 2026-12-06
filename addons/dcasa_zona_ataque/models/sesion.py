@@ -63,6 +63,7 @@ class ZaSesion(models.Model):
     def _mensaje(self, usuario):
         """Un mensaje más enviado hoy por ``usuario`` (con candado de base: dos envíos a la vez no se pisan)."""
         sesion = self._de_hoy(usuario)
-        self.env.cr.execute('UPDATE dcasa_za_sesion SET mensajes = COALESCE(mensajes, 0) + 1 WHERE id = %s', [sesion.id])
+        self.env.cr.execute(
+            'UPDATE dcasa_za_sesion SET mensajes = COALESCE(mensajes, 0) + 1 WHERE id = %s', [sesion.id])
         sesion.invalidate_recordset(['mensajes'])
         return sesion

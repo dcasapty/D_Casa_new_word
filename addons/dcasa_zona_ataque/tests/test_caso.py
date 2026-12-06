@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from freezegun import freeze_time
+from psycopg2 import IntegrityError
 
 from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
@@ -29,9 +30,9 @@ class TestCaso(ZaCase):
         partner, conv, lead, caso = self.cliente_de_la_zona()
         self.assertEqual(self.pasar(partner, conv, lead), caso, 'abrirlo otra vez devuelve el mismo')
         self.assertEqual(self.Caso.sudo().search_count([('partner_id', '=', partner.id)]), 1)
-        with mute_logger('odoo.sql_db'), self.assertRaises(Exception), self.cr.savepoint():
+        with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError), self.cr.savepoint():
             self.Caso.sudo().create({'partner_id': partner.id, 'motivo_ingreso': 'caliente'})
-        with mute_logger('odoo.sql_db'), self.assertRaises(Exception), self.cr.savepoint():
+        with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError), self.cr.savepoint():
             otro = self.Partner.create({'name': 'Otra Ficha'})
             self.Caso.sudo().create({'partner_id': otro.id, 'lead_id': lead.id, 'motivo_ingreso': 'caliente'})
 
@@ -91,7 +92,8 @@ class TestCaso(ZaCase):
         with freeze_time('2026-12-07 15:30:00'):
             orden = self.cotizacion(partner, lead)
             # ``create_date`` es la hora de la base, no la del reloj congelado de la prueba
-            self.env.cr.execute('UPDATE sale_order SET create_date = %s WHERE id = %s', [fields.Datetime.now(), orden.id])
+            self.env.cr.execute('UPDATE sale_order SET create_date = %s WHERE id = %s',
+                                [fields.Datetime.now(), orden.id])
             orden.invalidate_recordset(['create_date'])
             self.assertEqual(caso.cotizacion_id, orden)
             self.assertEqual(caso.cotizacion_total, orden.amount_total)

@@ -38,9 +38,10 @@ class DcasaMensaje(models.Model):
         return super()._publicar_en_chatter()
 
     def _enviar(self):
-        """Después de enviar lo que escribió una persona de la Zona por el QR, Juan calla el tiempo PROPIO de la Zona: el
-        Worker pausa a Juan los minutos de Ajustes de Juan en cada envío de vendedora (120), así que Odoo le dice enseguida
-        el estado y hasta cuándo (``POST /odoo/estado``, ``pausada_hasta``). Nunca hace fallar el envío."""
+        """Después de enviar lo que escribió una persona de la Zona por el QR, Juan calla el tiempo PROPIO de la
+        Zona: el Worker pausa a Juan los minutos de Ajustes de Juan en cada envío de vendedora (120), así que Odoo le
+        dice enseguida el estado y hasta cuándo (``POST /odoo/estado``, ``pausada_hasta``). Nunca hace fallar el
+        envío."""
         salieron = super()._enviar()
         chats = self.exists().sudo().filtered(
             lambda m: m.autor == 'vendedora' and m.tipo == 'mensaje' and m.estado_envio == 'enviado').conversacion_id

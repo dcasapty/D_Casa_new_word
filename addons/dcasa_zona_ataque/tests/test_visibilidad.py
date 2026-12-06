@@ -1,4 +1,5 @@
-"""La vendedora que tenía al cliente no se entera de la Zona: su chat queda congelado y nada de lo posterior se le ve."""
+"""La vendedora que tenía al cliente no se entera de la Zona: su chat queda congelado y nada de lo posterior se le
+ve."""
 from freezegun import freeze_time
 
 from odoo.exceptions import AccessError
@@ -24,8 +25,8 @@ class TestElChatCongelado(ZaCase):
             groups='base.group_user,base.group_system,sales_team.group_sale_manager')
 
     def preparar(self):
-        """Un cliente con un mensaje de antes del pase, el pase, y después: el cliente por el oficial, la Zona por el QR y la
-        respuesta del cliente por el QR."""
+        """Un cliente con un mensaje de antes del pase, el pase, y después: el cliente por el oficial, la Zona por el
+        QR y la respuesta del cliente por el QR."""
         partner, conv, lead = self.cliente('Cliente Congelado', '61008001', horas=30)
         self.del_cliente(conv, ANTES, minutos=-1800)
         caso = self.pasar(partner, conv, lead)
@@ -66,7 +67,8 @@ class TestElChatCongelado(ZaCase):
                          ('cerrada', False, False, 0))
         self.assertEqual(resumen['ultimo_mensaje']['texto'], ANTES)
         self.assertEqual([m['texto'] for m in hilo['mensajes'] if m['tipo'] == 'mensaje'], [ANTES])
-        self.assertEqual([m['tipo'] for m in hilo['mensajes']], ['mensaje'], 'ni siquiera los avisos del sistema de la Zona')
+        self.assertEqual([m['tipo'] for m in hilo['mensajes']], ['mensaje'],
+                         'ni siquiera los avisos del sistema de la Zona')
         lista = self.Conversacion.with_user(self.vendedora).lista()
         ids = [c['id'] for c in lista['conversaciones']]
         self.assertIn(conv.id, ids)

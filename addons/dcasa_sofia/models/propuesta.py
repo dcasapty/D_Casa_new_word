@@ -72,8 +72,8 @@ class SofiaPropuesta(models.Model):
     prioridad = fields.Integer('Prioridad', readonly=True, help='3 = hoy sin falta, 2 = hoy, 1 = cuando puedas.')
     usuario_id = fields.Many2one('res.users', 'Para', readonly=True, index=True, ondelete='set null')
     cola = fields.Selection(COLAS, 'Cola', default='ventas', required=True, readonly=True, index=True,
-                            help='«Zona de Ataque»: la ve la persona de la Zona y la vendedora no (Sofía la deja ahí cuando '
-                                 'el cliente ya pasó a la Zona).')
+                            help='«Zona de Ataque»: la ve la persona de la Zona y la vendedora no (Sofía la deja '
+                                 'ahí cuando el cliente ya pasó a la Zona).')
     solo_gerencia = fields.Boolean('Solo Gerencia', readonly=True)
     lead_id = fields.Many2one('crm.lead', 'Oportunidad', readonly=True, index='btree_not_null', ondelete='cascade')
     conversacion_id = fields.Many2one('dcasa.conversacion', 'Conversación', readonly=True, index='btree_not_null',

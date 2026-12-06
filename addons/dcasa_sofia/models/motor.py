@@ -55,6 +55,7 @@ from .propuesta import CON_MENSAJE, SOLO_GERENCIA
 
 _logger = logging.getLogger(__name__)
 
+SIN_TOPE = 10 ** 9            # el cupo del día cuando el tope de primeros mensajes es 0 (= sin tope)
 MAX_OPORTUNIDADES = 3000      # las más recientes; si hay más, se anota cuántas quedaron fuera
 MAX_POR_TIPO = 150            # la pantalla muestra las más urgentes de cada tipo; el resto se cuenta
 HORAS_SIN_CONTESTAR = 1       # «contestar»: el cliente espera a una persona desde hace al menos una hora…
@@ -188,8 +189,8 @@ class Sofia(models.AbstractModel):
 
     @api.model
     def _seguir_qr_permitido(self, partner, ctx):
-        """¿Se le propone «Seguir por WhatsApp de seguimiento» a este cliente? Con la Zona de Ataque trabajando, el QR es
-        de la Zona: solo se propone para sus clientes (en su cola), no a las vendedoras."""
+        """¿Se le propone «Seguir por WhatsApp de seguimiento» a este cliente? Con la Zona de Ataque trabajando, el
+        QR es de la Zona: solo se propone para sus clientes (en su cola), no a las vendedoras."""
         return True
 
     @api.model
@@ -587,17 +588,21 @@ class Sofia(models.AbstractModel):
             if id(c) in entran:
                 salida.append(c)
             elif llamar:
+                tope = ctx['ajustes'].qr_primeros_por_dia
                 llamar['motivo'] += self.env._(
-                    ' Hoy ya no quedan primeros mensajes del WhatsApp de seguimiento (tope de %s por día).',
-                    ctx['ajustes'].qr_primeros_por_dia)
+                    ' Hoy ya no quedan primeros mensajes del WhatsApp de seguimiento (tope de %s por día).', tope
+                ) if tope else self.env._(' Hoy ya no quedan primeros mensajes del WhatsApp de seguimiento.')
                 salida.append(llamar)
         return salida
 
     @api.model
     def _cupo_qr_de_hoy(self, ctx):
         """Cuántos primeros mensajes por el WhatsApp de seguimiento quedan hoy (hora de Panamá): el tope de Ajustes
-        menos los del libro que salen (o salieron) hoy."""
+        menos los del libro que salen (o salieron) hoy. Un tope de 0 es SIN TOPE (el mismo significado que tiene en
+        el libro de primeros mensajes): el cupo no se acaba."""
         ajustes = ctx['ajustes']
+        if not ajustes.qr_primeros_por_dia:
+            return SIN_TOPE
         horario = ajustes.horario()
         reciente = ctx['ahora'] - timedelta(days=2)
         # Solo lo que salió o va a salir: un envío fallido o cancelado no gasta el cupo del día.

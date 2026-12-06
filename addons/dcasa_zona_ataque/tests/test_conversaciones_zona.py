@@ -1,4 +1,5 @@
-"""Las conversaciones de la Zona: quién contesta, el contrato C1 con el Worker, los 2 seguimientos y el primer mensaje."""
+"""Las conversaciones de la Zona: quién contesta, el contrato C1 con el Worker, los 2 seguimientos y el primer
+mensaje."""
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -129,8 +130,8 @@ class TestElPrimerMensaje(ZonaEnElQr):
         res = self.Caso.with_user(self.persona).za_enviar(caso.id, SALUDO, programar_para=cuando.isoformat())
         self.assertTrue(res['programado'] and not res['enviado'])
         self.assertFalse([e for e in self.envios() if e['id_externo'] == '50761007501'], 'todavía no sale')
-        self.assertEqual(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'primer_mensaje')]).datos['programado'],
-                         res['programado_para'])
+        primer = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'primer_mensaje')])
+        self.assertEqual(primer.datos['programado'], res['programado_para'])
 
     def test_los_frenos_del_qr_siguen_no_contactar_apagado_y_un_solo_intento(self):
         partner, conv, lead, caso = self.cliente_de_la_zona('Frenos', '61007601')
@@ -150,7 +151,8 @@ class TestElPrimerMensaje(ZonaEnElQr):
         partner, conv, lead, caso = self.cliente_de_la_zona('Volvio', '61007701')
         self.del_cliente(conv, 'Hola, ya estoy de vuelta', minutos=5)
         self.assertTrue(caso.volvio_oficial_en)
-        self.assertEqual(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'volvio_oficial')]).canal, 'sistema')
+        volvio = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'volvio_oficial')])
+        self.assertEqual(volvio.canal, 'sistema')
         contacto = caso._estado_de_contacto()[caso.id]
         self.assertFalse(contacto[0])
         self.assertIn('WhatsApp oficial', contacto[1])
@@ -191,7 +193,7 @@ class TestElPrimerMensaje(ZonaEnElQr):
     def test_los_precios_de_la_cotizacion_se_le_pasan_a_la_guardia(self):
         partner, conv, lead, caso = self.cliente_de_la_zona('Con Precio', '61007804')
         orden = self.cotizacion(partner, lead)
-        self.Caso.with_user(self.persona).za_enviar(caso.id, 'Tu cotización es de $%.2f' % orden.amount_total)
+        self.Caso.with_user(self.persona).za_enviar(caso.id, f'Tu cotización es de ${orden.amount_total:.2f}')
         precios = self.guardia.call_args.kwargs['precios_ok']
         self.assertTrue(any(f'{orden.amount_total:,.2f}' in p for p in precios), precios)
 
@@ -353,7 +355,8 @@ class TestJuanEnModoZona(ZonaEnElQr):
         avisos = self.telegram(self.persona, self.vendedora)
         _p, conv, _l, caso, chat, _res = self.zona_escribe()
         self.assertEqual(chat._avisar_por_telegram('aviso a todas'), 1)
-        self.assertEqual(chat._avisar_por_telegram('a la vendedora', usuarios=self.vendedora), 1, 'se manda a la persona')
+        self.assertEqual(chat._avisar_por_telegram('a la vendedora', usuarios=self.vendedora), 1,
+                         'se manda a la persona')
         self.assertEqual({c for c, _t in avisos}, {'111'})
         self.assertEqual(conv._avisar_por_telegram('también el oficial'), 1)
         self.assertEqual({c for c, _t in avisos}, {'111'})
@@ -416,7 +419,8 @@ class TestSoloPorLaZona(ZonaEnElQr):
     def test_un_programado_de_la_zona_no_sale_con_la_zona_pausada(self):
         _p, _c, _l, caso, chat, _res = self.zona_escribe()
         cuando = fields.Datetime.now() + timedelta(hours=2)
-        res = self.Caso.with_user(self.persona).za_enviar(caso.id, 'Te escribo luego', programar_para=cuando.isoformat())
+        res = self.Caso.with_user(self.persona).za_enviar(caso.id, 'Te escribo luego',
+                                                          programar_para=cuando.isoformat())
         self.assertTrue(res['programado'])
         self.za._pausar(self.persona)
         with freeze_time('2026-12-07 17:30:00'):

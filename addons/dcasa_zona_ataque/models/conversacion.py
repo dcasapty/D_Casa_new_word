@@ -28,8 +28,8 @@ from odoo.addons.dcasa_conversaciones.models.seguimiento_qr import MOTIVOS
 from odoo.exceptions import AccessError, UserError
 
 from . import reglas as R
-from .reglas import GRUPOS_DE_LA_ZONA
 from .ajustes import es_agente, es_gerencia, es_persona
+from .reglas import GRUPOS_DE_LA_ZONA
 
 _logger = logging.getLogger(__name__)
 
@@ -52,7 +52,8 @@ CAMPOS_DE_AJUSTES_QUE_SE_COPIAN = (
 
 def ajustes_con(ajustes, valores):
     """Una copia de los ajustes de Juan con unos valores distintos (sin escribir nada en la base). Ojo: NO con
-    ``new(origin=…)``: dos copias del mismo registro comparten el caché y la segunda hereda los valores de la primera."""
+    ``new(origin=…)``: dos copias del mismo registro comparten el caché y la segunda hereda los valores de la
+    primera."""
     copia = {campo: ajustes[campo] for campo in CAMPOS_DE_AJUSTES_QUE_SE_COPIAN if campo in ajustes._fields}
     return ajustes.new({**copia, **valores})
 
@@ -267,8 +268,8 @@ class DcasaConversacion(models.Model):
             return 'el último mensaje no es nuestro: Juan le contesta'
         if self.seguimientos_enviados >= R.cargar_za()['seguimientos']:
             return 'ya recibió los seguimientos'
-        # Sin ``_motivo_por_persona``: el chat oficial del mismo cliente (cerrado por las 24 horas) no le quita el turno ni
-        # le gasta los seguimientos al chat de la Zona: los 2 de la Zona son suyos.
+        # Sin ``_motivo_por_persona``: el chat oficial del mismo cliente (cerrado por las 24 horas) no le quita el turno
+        # ni le gasta los seguimientos al chat de la Zona: los 2 de la Zona son suyos.
         if self._ya_compro():
             return 'ya es cliente: ya compró'
         lead = caso.lead_id.sudo()
@@ -291,7 +292,8 @@ class DcasaConversacion(models.Model):
         horario = ajustes.horario()
         regla = H.ReglaSeguimiento(
             primero_horas=za.horas_seguimiento_1 or ajustes.seguimiento_primero_horas,
-            segundo_dias=(za.horas_seguimiento_2 / 24.0) if za.horas_seguimiento_2 else ajustes.seguimiento_segundo_dias,
+            segundo_dias=((za.horas_seguimiento_2 / 24.0) if za.horas_seguimiento_2
+                          else ajustes.seguimiento_segundo_dias),
             solo_horario_laboral=ajustes.seguimiento_solo_horario_laboral, maximo=R.cargar_za()['seguimientos'])
         ahora = fields.Datetime.now()
         for conv in self.sudo():
@@ -382,9 +384,9 @@ class DcasaConversacion(models.Model):
                              base_legal=None):
         caso = self._za_caso_del_cliente(partner)
         if caso and motivo == 'factura':
-            # Las vendedoras siguen mandando facturas por el QR (no es seguimiento ni una persona nueva de la Zona): la
-            # puerta es la de siempre, pero el chat es el de la Zona (escondido y en solo lectura para ellas), así que sale
-            # con el permiso de la Zona y queda anotado.
+            # Las vendedoras siguen mandando facturas por el QR (no es seguimiento ni una persona nueva de la Zona):
+            # la puerta es la de siempre, pero el chat es el de la Zona (escondido y en solo lectura para ellas), así
+            # que sale con el permiso de la Zona y queda anotado.
             zona = self.sudo().with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
             resultado = super(DcasaConversacion, zona)._dcasa_iniciar_en_qr(
                 partner, texto, motivo, origen=origen, adjuntos=adjuntos, resumen=resumen, tomar_de=tomar_de,
@@ -454,7 +456,8 @@ class DcasaConversacion(models.Model):
         return bool(self.sudo().dcasa_za_caso_id) or bool(self._za_caso_del_cliente(self.sudo().partner_id))
 
     def _despachar_programado(self, mensaje):
-        """Lo que la Zona dejó programado vuelve a pasar el botón rojo a su hora (y el caso tiene que seguir abierto)."""
+        """Lo que la Zona dejó programado vuelve a pasar el botón rojo a su hora (y el caso tiene que seguir
+        abierto)."""
         caso = self._za_chat_qr() if self.sudo().dcasa_za_caso_id else None
         if caso and not mensaje.sudo().dcasa_primer_contacto_id:
             if self.env['dcasa.za.ajustes'].obtener().pausada:
@@ -496,8 +499,9 @@ class DcasaConversacion(models.Model):
                                        causa or self.env._('no se pudo revisar')))
         if respuesta.get('quitado'):
             self.env['dcasa.za.evento']._anotar(
-                caso, 'nota', self._za_canal_de(self.env.user), self.env._('La guardia de salida quitó algo del mensaje.'),
-                self.env.user, datos={'quitado': respuesta['quitado'], 'avisos': respuesta.get('avisos')})
+                caso, 'nota', self._za_canal_de(self.env.user),
+                self.env._('La guardia de salida quitó algo del mensaje.'), self.env.user,
+                datos={'quitado': respuesta['quitado'], 'avisos': respuesta.get('avisos')})
         return respuesta['texto'].strip()
 
     def _za_exigir_via_de_la_zona(self, usuario):
@@ -512,10 +516,12 @@ class DcasaConversacion(models.Model):
             return
         if es_persona(usuario) or es_agente(usuario):
             if conv == caso.conversacion_oficial_id:
-                raise AccessError(self.env._('La Zona de Ataque no escribe en el WhatsApp oficial: ese chat es de Juan y '
-                                             'de las vendedoras. Escríbele por el QR desde la Zona de Ataque.'))
-            raise AccessError(self.env._('Los chats de la Zona se escriben desde la pantalla de la Zona de Ataque, donde '
-                                         'están los frenos (botón rojo, guardia de salida, candado de turno).'))
+                raise AccessError(self.env._(
+                    'La Zona de Ataque no escribe en el WhatsApp oficial: ese chat es de Juan y de las vendedoras. '
+                    'Escríbele por el QR desde la Zona de Ataque.'))
+            raise AccessError(self.env._(
+                'Los chats de la Zona se escriben desde la pantalla de la Zona de Ataque, donde están los frenos '
+                '(botón rojo, guardia de salida, candado de turno).'))
         raise AccessError(self.env._('Este chat quedó en solo lectura.'))
 
     @api.model
@@ -574,7 +580,8 @@ class DcasaConversacion(models.Model):
 
     @api.model
     def _dominio_esperan_respuesta(self):
-        """«Sin leer» no cuenta lo de la Zona para quien no es de la Zona (ni Gerencia): su chat congelado no espera nada."""
+        """«Sin leer» no cuenta lo de la Zona para quien no es de la Zona (ni Gerencia): su chat congelado no
+        espera nada."""
         dominio = super()._dominio_esperan_respuesta()
         usuario = self.env.user
         if es_gerencia(usuario) or es_persona(usuario) or es_agente(usuario):
@@ -627,7 +634,8 @@ class DcasaConversacion(models.Model):
                                                 datos={'a': persona.id or False})
         else:
             self.env['dcasa.za.evento']._anotar(
-                caso, 'traspaso', 'juan', self.env._('Pidió una persona por el WhatsApp oficial: %s', (motivo or '—')[:200]),
+                caso, 'traspaso', 'juan',
+                self.env._('Pidió una persona por el WhatsApp oficial: %s', (motivo or '—')[:200]),
                 None, datos={'oficial': True})
         cliente = self.partner_id.sudo().display_name or self.id_externo
         resumen = self.env._('%(u)sAtender a %(c)s (%(canal)s)', u='URGENTE: ' if urgente else '', c=cliente,
@@ -636,8 +644,8 @@ class DcasaConversacion(models.Model):
             conv.activity_schedule('mail.mail_activity_data_todo', summary=resumen[:200], note=(motivo or '')[:1000]
                                    or False, user_id=persona.id)
         donde = self.env._('Ábrelo en CRM › Zona de Ataque.') if conv == caso.conversacion_id else self.env._(
-            'Lo pidió por el WhatsApp oficial y la Zona no escribe ahí: llámalo, o espera a que se cierre la ventana de '
-            '24 horas para escribirle por el QR.')
+            'Lo pidió por el WhatsApp oficial y la Zona no escribe ahí: llámalo, o espera a que se cierre la ventana '
+            'de 24 horas para escribirle por el QR.')
         self._avisar_por_telegram(
             f"{'🔴 URGENTE: ' if urgente else '🙋 '}{cliente} pidió una persona.\n{(motivo or '')[:300]}\n{donde}",
             usuarios=persona or None)

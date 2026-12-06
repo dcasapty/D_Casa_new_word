@@ -108,8 +108,8 @@ class SofiaPanel(models.AbstractModel):
 
     @api.model
     def _dominio_cola(self):
-        """Qué cola ve esta persona en la pantalla de Sofía (la Zona de Ataque la cambia: las vendedoras y Gerencia ven la
-        de ventas, la persona de la Zona la suya)."""
+        """Qué cola ve esta persona en la pantalla de Sofía (la Zona de Ataque la cambia: las vendedoras y Gerencia
+        ven la de ventas, la persona de la Zona la suya)."""
         return []
 
     @api.model

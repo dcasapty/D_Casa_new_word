@@ -37,7 +37,7 @@ from .ajustes import es_agente, es_persona
 
 _logger = logging.getLogger(__name__)
 
-MAX_PASES_POR_REVISION = 500        # una revisión no pasa de golpe a miles de clientes viejos: el resto, en la siguiente
+MAX_PASES_POR_REVISION = 500        # una revisión no pasa de golpe a miles de clientes viejos: el resto, después
 TIPOS_DE_LA_ZONA = ('llamar', 'seguir_qr')
 
 
@@ -192,7 +192,8 @@ class SofiaZona(models.AbstractModel):
         ultimo = self.env['dcasa.mensaje'].sudo().search([
             ('conversacion_id', '=', conv.id), ('autor', '=', 'vendedora'), ('tipo', '=', 'mensaje'),
             ('estado_envio', 'not in', ('programado', 'fallido'))], order='ts desc, id desc', limit=1)
-        momentos = [m for m in (ultimo.ts if ultimo else None, conv.traspaso_sin_atender_desde, conv.reparto_desde) if m]
+        momentos = [m for m in (ultimo.ts if ultimo else None, conv.traspaso_sin_atender_desde,
+                                conv.reparto_desde) if m]
         ultima = max(momentos) if momentos else None
         activa = conv.estado == 'humano' and (not conv.pausada_hasta or conv.pausada_hasta > ctx['ahora'])
         despues_del_cliente = bool(ultima and conv.ultimo_mensaje_cliente and ultima > conv.ultimo_mensaje_cliente)
@@ -232,7 +233,8 @@ class SofiaZona(models.AbstractModel):
             ventana_abierta=fila['ventana_abierta'], tiene_apartado=fila['tiene_apartado'],
             tiene_cotizacion=fila['tiene_cotizacion'], temperatura=fila['temperatura'],
             de_anuncios=fila['de_anuncios'], senales=fila['senales'], vendedora_atiende=fila['vendedora_atiende'],
-            dias_sin_escribir_la_vendedora=fila['dias_sin_escribir'], dias_para_pasar=ajustes_za.dias_sin_escribir_vendedora)
+            dias_sin_escribir_la_vendedora=fila['dias_sin_escribir'],
+            dias_para_pasar=ajustes_za.dias_sin_escribir_vendedora)
         if decision == R.ESPERAR:
             return False
         lead, conv, partner = fila['lead'], fila['conv'], fila['partner']

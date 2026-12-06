@@ -302,8 +302,8 @@ class ZaCaso(models.Model):
         return ultimo > self.pasado_en and not contesto_por_el_qr
 
     def _precios_permitidos(self):
-        """Los montos que la guardia de salida deja decir de este caso: solo los de SU cotización o SU apartado de Odoo (el
-        total, el subtotal y los de cada línea), con el formato «$1,234.00»."""
+        """Los montos que la guardia de salida deja decir de este caso: solo los de SU cotización o SU apartado de Odoo
+        (el total, el subtotal y los de cada línea), con el formato «$1,234.00»."""
         self.ensure_one()
         montos = set()
         for orden in (self.cotizacion_id | self.apartado_id).sudo():

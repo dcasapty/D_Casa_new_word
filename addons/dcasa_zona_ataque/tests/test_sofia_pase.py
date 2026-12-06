@@ -77,18 +77,17 @@ class TestSofiaPasaALaZona(ZaCase):
         self.assertFalse(self.caso_de(partner))
 
     def test_no_pasa_a_un_empleado(self):
-        partner, _conv, _lead = self.cliente('Empleada Prueba', '61006007', horas=30)
-        self.env['res.users'].sudo().browse(self.vendedora2.id).partner_id.phone = partner.phone
-        self.vendedora2.partner_id.write({'phone': partner.phone})
-        equipo = self.env['res.partner']._dcasa_contactos_del_equipo()
-        if partner in equipo:
-            self.revisar()
-            self.assertFalse(self.caso_de(partner))
+        _partner, conv, lead = self.cliente('Empleada Prueba', '61006007', horas=30)
+        ficha = self.vendedora2.partner_id   # una ficha del equipo (usuario interno) que escribió por WhatsApp
+        self.assertIn(ficha, self.env['res.partner']._dcasa_contactos_del_equipo())
+        conv.partner_id = ficha
+        lead.partner_id = ficha
+        self.revisar()
+        self.assertFalse(self.caso_de(ficha))
 
     def test_no_pasa_si_juan_esta_por_escribirle(self):
         partner, conv, _lead = self.cliente('Juan Va', '61006008', horas=30)
-        conv.seguimiento_proximo = self.env.cr.now() if False else conv.ultima_actividad.replace(year=2026, month=12, day=7,
-                                                                                               hour=16)
+        conv.seguimiento_proximo = conv.ultima_actividad.replace(year=2026, month=12, day=7, hour=16)
         self.revisar()
         self.assertFalse(self.caso_de(partner), 'Juan va a escribirle en las próximas 2 horas: se le deja')
 
@@ -212,6 +211,7 @@ class TestSofiaPasaALaZona(ZaCase):
         partner, conv, lead = self.cliente('Sin Vence', '61006020', horas=30)
         orden = self.cotizacion(partner, lead)
         from datetime import timedelta
+
         from odoo import fields
         orden.validity_date = fields.Date.today() + timedelta(days=1)
         self.revisar()

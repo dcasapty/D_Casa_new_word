@@ -4,7 +4,6 @@ from odoo import fields, models
 from .reglas import GRUPOS_DE_LA_ZONA
 
 
-
 class CrmLead(models.Model):
     _inherit = 'crm.lead'
 

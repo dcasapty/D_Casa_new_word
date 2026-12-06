@@ -79,8 +79,9 @@ COMISION_WEB_BLOQUEO = ('Solo BLOQUEA: lo guardado en la comisión web (versione
 COMISION_WEB_ACCION = ('Solo devuelve una acción de ventana con lo que rige hoy ya escrito; no lee ni escribe datos '
                        'delicados: abrirla sin el permiso del modelo no muestra nada (ACL de «Administra la nómina»).')
 
-ZONA_API = ('API de la Zona de Ataque: exige la persona de la Zona, un agente o Gerencia en el servidor (_za_quien) ANTES '
-            'de leer o escribir con sudo; valida cada argumento, trabaja solo con casos de la cola y deja todo en el libro.')
+ZONA_API = ('API de la Zona de Ataque: exige la persona de la Zona, un agente o Gerencia en el servidor (_za_quien) '
+            'ANTES de leer o escribir con sudo; valida cada argumento, trabaja solo con casos de la cola y deja todo '
+            'en el libro.')
 
 # (módulo, modelo, método): motivo por el que puede llamarse por RPC.
 LISTA_BLANCA = {
@@ -1137,8 +1138,8 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_mensajes'):
         ZONA_API + ' Solo lee; a un agente no le da adjuntos sensibles ni su texto.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar'):
-        ZONA_API + ' Escribe SOLO por el QR y con todos los frenos: botón rojo, candado de turno, «No contactar», un solo '
-                   'intento, guardia de salida (falla cerrado) y un envío repetido no sale dos veces.',
+        ZONA_API + ' Escribe SOLO por el QR y con todos los frenos: botón rojo, candado de turno, «No contactar», '
+                   'un solo intento, guardia de salida (falla cerrado) y un envío repetido no sale dos veces.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_tomar'): ZONA_API + ' Candado de turno (FOR UPDATE NOWAIT).',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_devolver_al_asistente'):
         ZONA_API + ' Solo quien lo tiene o Gerencia; un agente no le quita el caso a una persona.',
@@ -1146,8 +1147,8 @@ LISTA_BLANCA = {
         ZONA_API + ' Motivo de una lista fija; solo quien lo tiene o Gerencia; todo queda en el libro.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_estado'): ZONA_API + ' Solo lee.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_pausar'):
-        ZONA_API + ' Botón rojo: lo pausan Gerencia y la persona de la Zona (un agente no); queda en el libro y se avisa a '
-                   'Gerencia.',
+        ZONA_API + ' Botón rojo: lo pausan Gerencia y la persona de la Zona (un agente no); queda en el libro y se '
+                   'avisa a Gerencia.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_reanudar'): ZONA_API + ' Solo Gerencia reanuda el botón rojo.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_latido'): ZONA_API + ' Solo la persona de la Zona (y Gerencia).',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_esfuerzo'):
@@ -1159,8 +1160,8 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'create'): 'Bloquea: los ajustes son un solo registro; sin sudo.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'unlink'): 'Bloquea: los ajustes no se borran.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'write'):
-        OVERRIDE + ' El botón rojo (pausada, quién y cuándo) solo cambia con sus botones: sin sudo, se niega; lo demás lo '
-                   'cambia Gerencia por el ACL.',
+        OVERRIDE + ' El botón rojo (pausada, quién y cuándo) solo cambia con sus botones: sin sudo, se niega; lo '
+                   'demás lo cambia Gerencia por el ACL.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_abrir'): ACCION_VENTANA,
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_pausar'):
         'Botón rojo del formulario: exige Gerencia o la persona de la Zona en el servidor.',

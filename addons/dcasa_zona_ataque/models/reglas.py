@@ -12,7 +12,8 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
-# Quién puede leer los campos de la Zona que cuelgan de modelos de ventas (oportunidad, venta, chat, mensaje): la vendedora no.
+# Quién puede leer los campos de la Zona que cuelgan de modelos de ventas (oportunidad, venta, chat, mensaje): la
+# vendedora no.
 GRUPOS_DE_LA_ZONA = ('dcasa_zona_ataque.group_za_persona,dcasa_zona_ataque.group_za_agente,'
                      'sales_team.group_sale_manager,base.group_system')
 ZA_JSON = Path(__file__).resolve().parent.parent / 'data' / 'za.json'
@@ -63,7 +64,7 @@ HITOS = [
 
 # Constantes del ALGORITMO (no son cifras de negocio).
 INTERES_POR_TEMPERATURA = {'1': 1 / 3, '2': 2 / 3, '3': 1.0}
-MAX_SALTO_DE_LATIDO = 120      # segundos: entre dos latidos seguidos de la pantalla; más que eso no cuenta como conectada
+MAX_SALTO_DE_LATIDO = 120      # segundos entre dos latidos seguidos de la pantalla; más que eso no cuenta
 DIAS_DE_MENSAJES_PARA_INTENCION = 30
 MAX_MENSAJES_PARA_INTENCION = 60
 VENTANA_DE_META_HORAS = 24

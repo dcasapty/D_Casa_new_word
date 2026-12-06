@@ -47,8 +47,9 @@ class TestReglasDeLaZona(BaseCase):
     # --- a quién pasa Sofía ------------------------------------------------------------------------
 
     def decidir(self, **cambios):
-        base = dict(ventana_abierta=False, tiene_apartado=False, tiene_cotizacion=False, temperatura='3', de_anuncios=False,
-                    senales=[], vendedora_atiende=False, dias_sin_escribir_la_vendedora=None, dias_para_pasar=0)
+        base = dict(ventana_abierta=False, tiene_apartado=False, tiene_cotizacion=False, temperatura='3',
+                    de_anuncios=False, senales=[], vendedora_atiende=False, dias_sin_escribir_la_vendedora=None,
+                    dias_para_pasar=0)
         base.update(cambios)
         return R.decidir_pase(**base)
 

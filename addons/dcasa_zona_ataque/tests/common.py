@@ -1,7 +1,8 @@
-"""Lo común de las pruebas de la Zona de Ataque: las personas, el QR conectado, la guardia de salida simulada y los clientes.
+"""Lo común de las pruebas de la Zona de Ataque: las personas, el QR conectado, la guardia de salida simulada y los
+clientes.
 
-Sin reloj propio: cada prueba congela el reloj (``freeze_time``). El puente real NO está conectado: todo se prueba con el
-Worker falso de ``JuanCase`` y con la salud del QR simulada (``SALUD_QR``).
+Sin reloj propio: cada prueba congela el reloj (``freeze_time``). El puente real NO está conectado: todo se prueba con
+el Worker falso de ``JuanCase`` y con la salud del QR simulada (``SALUD_QR``).
 """
 import itertools
 from datetime import timedelta
@@ -39,8 +40,10 @@ class ZaCase(SofiaQrCase):
         cls.agente = new_test_user(cls.env, login='za_agente', name='Agente Hark',
                                    groups='base.group_user,dcasa_zona_ataque.group_za_agente')
         cls.vendedora2 = new_test_user(cls.env, login='za_vendedora2', name='Luisa Segunda', groups=GRUPOS_VENDEDORA)
-        cls.admin = new_test_user(cls.env, login='za_admin', name='Admin Prueba', groups='base.group_user,base.group_system')
-        cls.caja = new_test_user(cls.env, login='za_caja', name='Caja Prueba', groups='base.group_user,dcasa_base.group_caja')
+        cls.admin = new_test_user(cls.env, login='za_admin', name='Admin Prueba',
+                                  groups='base.group_user,base.group_system')
+        cls.caja = new_test_user(cls.env, login='za_caja', name='Caja Prueba',
+                                 groups='base.group_user,dcasa_base.group_caja')
         cls.vendedora.name = 'Hillary Gómez'
         cls.za = cls.env['dcasa.za.ajustes'].obtener()
 
