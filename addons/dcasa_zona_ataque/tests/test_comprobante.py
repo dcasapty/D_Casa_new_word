@@ -12,6 +12,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
 from .common import AHORA
+from ..models.comprobante import es_caja
 from .test_cierre_comun import CierreCase
 
 SALUDO = "Buenos días, soy Hillary de D'CASA. ¿Pudiste ver la cama?"
@@ -192,13 +193,70 @@ class TestSoloCajaValida(ComprobanteCase):
                     default_comprobante_id=comprobante.id).create({'diario_id': self.diario.id})
         self.assertEqual((comprobante.estado, factura.payment_state), ('pendiente', 'not_paid'))
 
-    def test_un_usuario_con_caja_pero_agente_tampoco(self):
-        _caso, _orden, _factura, comprobante = self.mandado()
-        agente_con_caja = new_test_user(
-            self.env, login='za_agente_caja', name='Agente con Caja',
-            groups='base.group_user,dcasa_zona_ataque.group_za_agente,dcasa_base.group_caja')
-        with self.assertRaisesRegex(AccessError, 'Solo Caja'):
-            comprobante.with_user(agente_con_caja).action_validar()
+    def perfiles_de_agente(self):
+        """Los usuarios agente (``_brian_es_agente``) que pueden tener permisos de dinero: el de la Zona con Caja, el de
+        la Zona con Gerencia, y el de Gerencia SIN el grupo «Agente de Zona» (solo el grupo de agente de Brian), que es
+        el que antes se colaba como Caja."""
+        grupos = {
+            'za_agente_caja': 'base.group_user,dcasa_zona_ataque.group_za_agente,dcasa_base.group_caja',
+            'za_agente_gerencia': 'base.group_user,dcasa_zona_ataque.group_za_agente,sales_team.group_sale_manager,'
+                                  'dcasa_base.group_gerencia',
+            'za_agente_brian_gerencia': 'base.group_user,dcasa_brian.group_agente_ia,sales_team.group_sale_manager,'
+                                        'dcasa_base.group_gerencia',
+            'za_agente_brian_contador': 'base.group_user,dcasa_brian.group_agente_ia,account.group_account_manager',
+            'za_agente_brian_admin': 'base.group_user,dcasa_brian.group_agente_ia,base.group_system',
+        }
+        usuarios = [new_test_user(self.env, login=login, name=login, groups=lista) for login, lista in grupos.items()]
+        for usuario in usuarios:
+            self.assertTrue(usuario._brian_es_agente(), usuario.login)
+        sin_za = usuarios[2]
+        self.assertFalse(sin_za.has_group('dcasa_zona_ataque.group_za_agente'), 'el perfil que antes se colaba')
+        self.assertTrue(sin_za._dcasa_puede_cobrar(), 'por sus grupos, el dinero sí le tocaría')
+        return usuarios
+
+    def test_ningun_usuario_agente_valida_ni_rechaza_tenga_los_grupos_que_tenga(self):
+        _caso, _orden, factura, comprobante = self.mandado()
+        for usuario in self.perfiles_de_agente():
+            for boton in ('action_validar', 'action_rechazar'):
+                with self.assertRaisesRegex(AccessError, 'Solo Caja', msg=f'{usuario.login} {boton}'):
+                    getattr(comprobante.with_user(usuario), boton)()
+            for asistente in ('dcasa.za.comprobante.validar', 'dcasa.za.comprobante.rechazar'):
+                with self.assertRaises(AccessError, msg=f'{usuario.login} {asistente}'):
+                    self.env[asistente].with_user(usuario).with_context(
+                        default_comprobante_id=comprobante.id).default_get(['comprobante_id'])
+            self.assertFalse(es_caja(usuario), usuario.login)
+        comprobante.invalidate_recordset()
+        self.assertEqual((comprobante.estado, factura.payment_state), ('pendiente', 'not_paid'))
+        self.assertFalse(comprobante.pago_id)
+
+    def test_un_asistente_ya_abierto_tampoco_lo_confirma_un_agente(self):
+        """Aunque el asistente se hubiera creado con otro usuario, al confirmar se vuelve a mirar quién lo hace."""
+        _caso, _orden, factura, comprobante = self.mandado()
+        accion = comprobante.with_user(self.caja).action_validar()
+        asistente = self.env['dcasa.za.comprobante.validar'].with_user(self.caja).with_context(
+            **accion['context']).create({'diario_id': self.diario.id})
+        for usuario in self.perfiles_de_agente():
+            with self.assertRaises(AccessError, msg=usuario.login):
+                asistente.with_user(usuario).action_confirmar()
+        comprobante.invalidate_recordset()
+        self.assertEqual((comprobante.estado, factura.payment_state), ('pendiente', 'not_paid'))
+
+    def test_la_persona_de_caja_de_verdad_sigue_pudiendo_validar_y_rechazar(self):
+        self.perfiles_de_agente()   # que existan al lado no cambia nada
+        caso, orden, factura, mensaje = self.preparar()
+        por_validar = self.a_caja(caso, mensaje, orden)
+        for usuario in (self.caja, self.gerencia, self.admin):
+            self.assertTrue(es_caja(usuario), usuario.name)
+        self.valida_caja(por_validar)
+        self.assertEqual((por_validar.estado, por_validar.resuelto_por), ('validado', self.caja))
+        self.assertIn(factura.payment_state, ('paid', 'in_payment'))
+        # y rechazar, con otro pedido
+        caso2, orden2, _f2, mensaje2 = self.preparar(celular='61010088', nombre='Otra Marta')
+        por_rechazar = self.a_caja(caso2, mensaje2, orden2)
+        accion = por_rechazar.with_user(self.caja).action_rechazar()
+        self.env['dcasa.za.comprobante.rechazar'].with_user(self.caja).with_context(
+            **accion['context']).create({'motivo': 'No es de este pedido'}).action_confirmar()
+        self.assertEqual((por_rechazar.estado, por_rechazar.resuelto_por), ('rechazado', self.caja))
 
     def test_nadie_edita_ni_borra_un_comprobante_a_mano(self):
         _caso, _orden, _factura, comprobante = self.mandado()
