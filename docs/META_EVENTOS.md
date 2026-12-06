@@ -180,16 +180,20 @@ duplicar una ficha no se copia.
 4. En Administrador de eventos › **Probar eventos**, copiar el código de prueba, pegarlo en Ajustes y apretar
    **«Enviar evento de prueba»**: tiene que aparecer en Meta (Odoo dice «Meta recibió el evento de prueba» y el
    número de rastreo).
-5. Cuando el abogado apruebe la sección de privacidad y la publiquemos (un paso aparte que edita
-   `website_dcasa/views/legal_templates.xml`), encender en este orden: el píxel, «Ventas de la web» y, al final,
-   «Ventas de la tienda». Antes de eso Odoo no deja encender nada («Todavía no se puede encender…»).
+5. **La sección de privacidad ya está publicada** (2026-12-05, en `website_dcasa/views/legal_templates.xml`, con
+   `id="privacidad-meta"`; la dueña dijo que el abogado la aprueba). Encender en este orden: el píxel, «Ventas de la
+   web» y, al final, «Ventas de la tienda». Si alguien la quita de la política, Odoo vuelve a no dejar encender nada
+   («Todavía no se puede encender…»).
 6. Mirar Sitio web › eCommerce › Eventos enviados a Meta los primeros días.
 
-## Borrador de privacidad (para el abogado; NO está publicado)
+## Texto de privacidad (PUBLICADO el 2026-12-05)
 
-Va en `website_dcasa/views/legal_templates.xml` como una sección nueva con `id="privacidad-meta"`, quitando la frase
-«No usamos cookies de publicidad ni de analítica de terceros» y cambiando la fecha «actualizado». Mientras no se
-publique, el módulo no deja encender el píxel ni las ventas.
+Está en `website_dcasa/views/legal_templates.xml` como una sección con `id="privacidad-meta"`. Se quitó la frase «No
+usamos cookies de publicidad ni de analítica de terceros» (la de Cookies ahora dice que las de Meta solo se usan si las
+aceptas) y la fecha «Última actualización» pasó a «5 de diciembre de 2026» (`PAGINAS_LEGALES` en
+`website_dcasa/controllers/main.py`; otros módulos la avanzan si tienen una más nueva, nunca la atrasan). Si se quita la
+sección, el módulo no deja encender el píxel ni las ventas. Para las pruebas de «compuerta cerrada» está
+`retirar_privacidad()` en `dcasa_meta_eventos/tests/common.py`. El texto, tal cual se publicó:
 
 > **Anuncios y medición con Meta**
 >

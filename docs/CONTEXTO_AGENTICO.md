@@ -2230,3 +2230,34 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   `.isascii() and .isdigit()` o `try/except`.
 - **`hmac.compare_digest`/`consteq` con texto no ASCII lanza `TypeError`** (500 en unos casos y 200 en otros: un oráculo de
   celulares). Compara bytes (`.encode()`).
+- **Videos animados (Calendario_Marketing): la `pausa` de una escena corta la voz (2026-12-04).** El motor mete esos segundos
+  de silencio en el punto donde empieza la primera palabra de la escena siguiente según sus tiempos, que van ~0,1 s
+  tarde frente al sonido real: el silencio cae DENTRO de la palabra («E…s la Full», «pa…ra que esta», un hueco de 0,5 s a
+  media frase). La dueña lo oyó como «la narración se corta». Medido bajando la locución y el mp4 y alineando su
+  envolvente (el audio del mp4 debe coincidir con la locución con desfase 0,00 s; con `pausa` no cero se ve +0,5 s,
+  +0,7 s… a trozos). Arreglo: `pausa: 0` en todas las escenas menos la última (la del cierre cae después del último
+  sonido y no corta nada); cambiar solo `pausa` o las capas no obliga a pagar otra voz (`aprobar_video` lo dice).
+  Con `pausa: 0` una escena de una o dos palabras dura menos de 1 s: el título entra con `golpe` en la palabra 0 o 1.
+- **Un video que dice «desde $X» debe mostrar la cama desde el primer cuadro (2026-12-04).** Fondo crema con el precio
+  no vale: la dueña lo rechazó. Primer cuadro = foto de la cama (contenida, bajada para dejar pared limpia arriba) con
+  el precio arriba en tinta, entrando con la voz (guion en 3 piezas: «cama … desde», «$…», «+ ITBMS»).
+  «Antes costaba $Y» solo se dice con un precio anterior comprobado (ventas anteriores a la rebaja); el sistema no
+  guarda el historial de precios. Para las 6220 no hay venta anterior: se le pregunta a la dueña.
+- **La voz no deletrea direcciones ni siglas (2026-12-04).** «de casa pe te i punto com» salió «dcasapetei» y hubo que
+  pagar otra voz. El habla se escribe como suena: **«de casa pitiguay punto com»** (PTY a la panameña), **«Yapi»** (Yappy),
+  **«de casa»** (D'CASA); en pantalla va DCASAPTY.COM / Yappy. Cambiar una palabra del habla = voz nueva; cambiar solo
+  `capas`, `transicion` o `pausa` conserva la ya pagada. Está en la skill `videos-dcasa` (regla 13) y su copia instalada.
+- **Videos con la plataforma grabada (2026-12-04, `.claude/skills/videos-dcasa/plataforma/`).** Método: base Odoo local
+  con el catálogo real espejado (`bajar_prod.py`, `espejo_catalogo.py`), usuaria de ejemplo, Playwright de Node (no hay
+  Playwright de Python) con CDP screencast a 390×560 y `deviceScaleFactor = 1080/390`, y un clip por escena armado con
+  ffmpeg (celular sobre fondo crema/tinta) que entra al guion como capa `video` a pantalla completa. Trampas: (a) el
+  servidor local necesita `DCASA_PIN_PEPPER` o el registro dice «El programa aún no está listo»; (b) tocar «Agregar»
+  antes de 800 ms abre la foto en grande: usar `tocar` (touch) y esperar; (c) la tarjeta solo sale al enlazar el
+  método de pago de prueba con llaves falsas, y «Pago en la tienda» solo después de pasar por `/shop/checkout`; (d) la
+  capa `caja` de video es demasiado chica y la `video` oscurece por defecto: `encuadre:"completo"` y `oscurecer:0`;
+  (e) `revisar_video` ignora `sale` y avisa «GRAVE: textos encimados» de más (falsos positivos): se mira en el render;
+  (f) si lo que se ve va 0,5 s tarde respecto a la voz, se recompone el clip, no se cambia el habla; (g) el chat del
+  sitio es **Andrés** (`dcasa_brian_tienda`, simulado en la toma con productos y precios reales), no Juan.
+- **Subir a la galería de Calendario_Marketing:** `subir_a_galeria` → enlace de un solo uso que vale 15 min → `curl -T`
+  → `confirmar_subida` (con `version_de` si rehace algo); máximo 15 enlaces por tanda. Los ids de la galería se sacan del
+  mismo enlace o del `subida_id`. Cada `ver_video` devuelve el guion entero (mucho texto): usarlo poco.

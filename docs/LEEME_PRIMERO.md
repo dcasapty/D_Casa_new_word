@@ -110,7 +110,36 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (en STAGING `b3ef61d`, sin producción)
+### 2026-12-04 (noche): dos videos con la plataforma real — el tour del sitio web y los puntos (el ERP y la producción no se tocaron)
+- **Calendario de Marketing, sin programar, para hoy:** «Sitio web · Tour “Tu casa en tu celular”» (≈ 42,8 s, publicación `p637e6903c344`, 21:30, música «power electro B») y «Tus puntos» (≈ 38,6 s, publicación `p186f63a01654`, 22:15, música «tráiler bomba navideña»). Voz de Emma, ambos con la voz entera (`medir_voz.py`). Cada uno con su texto, hashtags y la frase «la cuenta que sale en el video es de ejemplo». La dueña los programa.
+- **Cómo se grabaron:** en una copia local de prueba con el catálogo real espejado (nada de producción: ni ventas ni puntos ni socios reales). Celular 390×560 grabado con Playwright, usuaria de ejemplo «Ana Rodríguez» con dos compras pagadas, direcciones, puntos, misiones y canje de verdad calculados por el programa. El chat del sitio es **Andrés** (no Juan) y en la toma responde con un guion con productos y precios reales. Todo el código y la receta quedaron en `.claude/skills/videos-dcasa/plataforma/` y `references/grabar-la-plataforma.md`.
+- **Pronunciación:** «dcasapetei» salía de «de casa pe te i punto com». Se dice **«de casa pitiguay punto com»** y **«Yapi»**; quedó en la skill (regla 13, tabla en `guiones-modelo.md`), en la copia instalada de la dueña y en un `.skill` nuevo. Costó una voz extra (≈ $0.30).
+- **Voces:** ≈ $0.60 en total para los dos (dos generaciones cada uno por la corrección de «pitiguay»).
+- **Esperan a la dueña:** confirmar que **Tarjeta (Tilopay) y Yappy están encendidos en el cobro de producción** (el video los muestra como opciones), que los premios de $5 y «Dos almohadas» (400 puntos) siguen vigentes, y que está de acuerdo en que las frases del chat Andrés en el video son ejemplos. Queda un video de prueba «PRUEBA caja de video (borrar)» en el Calendario (se borra con su visto bueno).
+
+### 2026-12-04 (tarde y noche): reels de camas con la skill `videos-dcasa` y el Excel de embarque contra el sistema (el ERP no se tocó)
+- **Videos (Calendario de Marketing):** siete reels de camas con voz de Emma, todos como publicación sin programar: Full 6220 (V3, V4; la dueña ya los publicó y dijo «fabulosos, perfectos»), King 6877 (V1, V2), King 2002 (V5, V6) y la línea 1002 «costaba / te queda» (V7, 20:30). Voces ≈ $0.89 en total (estimado).
+- **La narración «se cortaba»:** la `pausa` de cada escena metía el silencio dentro de la primera palabra de la escena siguiente. Arreglo: `pausa: 0` salvo la última escena; se comprueba bajando locución y mp4 y corriendo `medir_voz.py`. Detalle en CONTEXTO_AGENTICO.
+- **Skill nueva `.claude/skills/videos-dcasa`** (reglas de la dueña, flujo con las herramientas del calendario, scripts de piezas/vista previa/guion/medición y el kit de marca). Se carga sola al abrir una sesión nueva en el repo; léela antes de hacer cualquier video.
+- **Excel LTSC09 (6 modelos, 22 variantes, 628 unidades) contra el sistema:** 6220 Queen gris claro (Excel 9) y Queen rosada (1) están en 0; no cuadran las cantidades de 6220 Full gris oscuro (199 / 194), beige (108 / 106) y gris claro (28 / 35), de 1002 Full rosada (25 / 24) y Queen rosada (13 / 14; el total de la 1002 sí cuadra en 88) y de 6877 King beige (4 / 13). Los precios del sistema son menores que los del Excel en toda la 1002 y la 2201 Twin: la dueña dice que están bien (los bajaron los jefes). Cada cama tiene 1 sola foto en el sistema (la 6877 King beige y la 2806 King negra tienen 9). **No se cambió nada en el ERP.**
+- **Precios «antes»:** el sistema no guarda el historial. Se comprobaron por ventas anteriores (King 6877: $129.99 el 12 y 15 de nov.; Full rosada 1002: $119.99 el 3 de dic.) o por el Excel de los jefes. De la Full 6220 no hay «antes» (no se vendió antes): se le preguntó a la dueña.
+
+### 2026-12-04: EN PRODUCCIÓN `682ccb2175fd` (PR #145, squash `080aecc1`, CI/CD 47360565015, Desplegar 47376947359, Juan 47380218926)
+- **Subió a producción a las ~16:50 UTC** todo lo de 2026-12-02 a 12-04 (entrada siguiente), con la dueña diciendo «pásalo a producción lo
+  antes posible» (2026-12-04). Imagen `sha256:7c0fa2f0c0d037f80e3724f229d80671c6a0b773b64167d2ecbefc4d0fa7f32f`, respaldo previo
+  hecho, `/dcasa/salud` con `version` `682ccb2175fd`, `base_al_dia: true`, `humo: ok`; inicio, `/socios/premios` y `/mi-cuenta` 200.
+  Juan desplegado a production (cambió `juan/`). El PR con `[skip ci]` no abrió otra corrida; `main` y la rama tienen el mismo árbol
+  (`e8b14c70`, `git merge -s ours`).
+- **Antes de subir pasó la revisión adversarial** (tres revisores independientes: dinero, acceso y PIN, premios y correos) y encontró lo que
+  7,933 pruebas en verde no veían: 3 ALTOS (llave de contexto de dinero forjable por RPC; dos tomas de cuenta con solo el celular) y ~25
+  medios/bajos, todos arreglados con prueba salvo lo anotado en `docs/SOCIOS.md` («Pendiente de decisión») y `docs/CAMILA.md`.
+  Corrida final: Odoo, Juan, borde, puente y simulacro en verde; staging sano con `682ccb2`.
+- **Cambia para el mostrador:** dar acceso por WhatsApp o con código es **solo de Gerencia**; vendedora y Caja buscan, afilian, desbloquean y
+  dan acceso por el correo verificado del cliente; al dar acceso por mostrador el correo verificado de la cuenta se limpia y sale un aviso.
+- **Sigue apagado/pendiente:** el WhatsApp de seguimiento por QR (falta el número, `WA_TOKEN` y `WA_SESION_CLAVE`); correos a clientes solo
+  con el interruptor de producción encendido; sin probar contra Resend ni Telegram reales.
+
+### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (ya en producción, ver arriba)
 - **Pedido de la dueña:** correos con la marca «de forma súper libre» (una imagen y texto, recordar los puntos, ofertas); auditar a
   Sofía, el WhatsApp del QR («que no se muera») y el sistema de puntos; que al equipo le sea fácil dar acceso, editar puntos e inscribir
   socios, recuperar el PIN (con Resend); que poner premios y descuentos canjeables sea fácil; «trabaja con multi agentes todos en paralelo».

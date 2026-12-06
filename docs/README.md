@@ -28,6 +28,7 @@
 | Anunciar los productos en Facebook e Instagram: el catálogo que lee Meta y las campañas | [META_CATALOGO.md](META_CATALOGO.md) |
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
 | Las fotos de los productos en grande y la app Marketing | [MARKETING.md](MARKETING.md) |
+| Hacer los videos animados (reels con la voz de Emma) como los de la 6220 y la King 6877: voz sin cortes, la cama primero, zona segura, sin formas, «costaba / te queda» | [la skill `videos-dcasa`](../.claude/skills/videos-dcasa/SKILL.md) |
 | Qué productos no se mueven, cuánto capital hay parado y qué pasaría con una rebaja (Rotación) | [ROTACION.md](ROTACION.md) |
 | Qué productos más y menos se mueven, comparando dos periodos, para decidir qué anunciar (Movimiento) | [MOVIMIENTO.md](MOVIMIENTO.md) |
 | «Busca con una foto» en la tienda: cómo funciona, sus topes, privacidad y dónde se apaga | [CATALOGO.md › Busca con una foto](CATALOGO.md#busca-con-una-foto) |

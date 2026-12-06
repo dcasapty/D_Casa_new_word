@@ -11,8 +11,8 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-04: socios, premios, correos libres y auditorías (rama `claude/merge-rama-to-main-ty3koz`, sin producción)
-**Staging tiene todo (`b3ef61d8a6dc`, corrida 47294044432: 7,933 pruebas, 0 fallas).** Producción sigue en lo de antes.
-1. **Esperan el «sí» de la dueña a las capturas** (mandadas el 2026-12-04): «Atender a un socio», «¿Olvidaste tu PIN?»,
+**En producción desde el 2026-12-04 ~16:50 UTC: `682ccb2175fd`** (PR #145, Desplegar 47376947359, Juan 47380218926; pasó tres revisiones adversariales y sus arreglos). Lo que sigue:
+1. **La dueña dijo «pásalo a producción» tras ver las capturas** (2026-12-04). Quedan por verificar en producción con datos reales: «Atender a un socio», «¿Olvidaste tu PIN?»,
    tablero y asistente de premios, catálogo por niveles y ticket; y de antes, «Correo libre» y «Tus puntos» de Camila.
    Con su «sí»: PR `[skip ci]`, squash y Desplegar a producción.
 2. **Decisiones de la dueña** (lo construido funciona con lo recomendado; cambiarlo es poco trabajo):
@@ -34,6 +34,10 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
    Sofía con los registros que dieron error; límite por IP en `/mi-cuenta/datos/completar` (`edge/`); pasar puntos entre dos
    fichas con un botón; correo «tu PIN cambió»; Mi cuenta leyendo `diasDeEsperaTrasLaPrimeraCompra`; revisar en producción
    si hay cobros sin asiento contable (dejan la factura pagada sin puntos); el enlace de reseñas de Google (lo manda ella).
+
+6. **Videos y Excel de camas (2026-12-04 noche), esperan a la dueña:** (a) ¿en cuánto estaba antes la Full 6220 beige y gris oscuro? (el V3 ya salió sin «antes»); (b) contar las camas que no cuadran con el Excel (6220 Queen gris claro y rosada en 0; 6220 Full, 1002 Full/Queen rosada, 6877 King beige) y cargar las cantidades que falten; (c) subir al sistema las fotos mejores que dejó en el Excel (Marketing › Fotos; hoy cada cama tiene 1) con su «sí»; (d) el registro automático de cambios de precio que se le ofreció (quién, cuándo, de cuánto a cuánto); (e) probar la skill `videos-dcasa` en una sesión nueva.
+
+7. **Videos del sitio web y de los puntos (2026-12-04 noche), esperan a la dueña:** (a) programarlos y publicarlos (están sin programar en el Calendario: `p637e6903c344` 21:30 y `p186f63a01654` 22:15); (b) confirmar que Tarjeta (Tilopay) y Yappy están encendidos en el cobro de **producción** (el video los enseña como opciones; los docs dicen que su estado era incierto); (c) confirmar que los premios de $5 y «Dos almohadas» (400 puntos) siguen vigentes; (d) su visto bueno para borrar el video de prueba «PRUEBA caja de video (borrar)» del Calendario. Si cambia una cifra del programa de puntos o el chat de la tienda, hay que regrabar las tomas (`plataforma/`, ver `references/grabar-la-plataforma.md`).
 
 ## Estado al 2026-12-02: WhatsApp de seguimiento, factura por WhatsApp, Sofía y «Socios por puntos» (rama, sin desplegar)
 1. **La dueña dio su «sí» a las capturas (2026-12-02)** de WhatsApp QR/factura, reseñas de Google, misiones y «Socios por puntos».
