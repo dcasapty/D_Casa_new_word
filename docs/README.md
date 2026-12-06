@@ -27,6 +27,7 @@
 | El correo a los clientes (factura, abono, bienvenida) por Resend | [CORREO.md](CORREO.md) |
 | Anunciar los productos en Facebook e Instagram: el catálogo que lee Meta y las campañas | [META_CATALOGO.md](META_CATALOGO.md) |
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
+| La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña; sin código todavía) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
 | Las fotos de los productos en grande y la app Marketing | [MARKETING.md](MARKETING.md) |
 | Hacer los videos animados (reels con la voz de Emma) como los de la 6220 y la King 6877: voz sin cortes, la cama primero, zona segura, sin formas, «costaba / te queda» | [la skill `videos-dcasa`](../.claude/skills/videos-dcasa/SKILL.md) |
 | Qué productos no se mueven, cuánto capital hay parado y qué pasaría con una rebaja (Rotación) | [ROTACION.md](ROTACION.md) |
