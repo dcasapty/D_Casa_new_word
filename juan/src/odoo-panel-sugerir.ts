@@ -23,8 +23,17 @@
 //     motivo. Las reglas de marca no se relajan: lo que no pasa no sale.
 //   · Cada pedido deja UNA línea de diagnóstico (`[juan] sugerir {...}`): causa, tiempos y modelos; nunca textos ni teléfonos.
 //
-// Entrada:  { conversacion_id, canal, id_externo?, mensajes: [{autor: cliente|asistente|vendedora, texto, ts?}], nombre?, interes?, etiquetas? }
+// Zona de Ataque (2026-12-06, docs/ZONA_DE_ATAQUE.md, contrato C2). Dos ampliaciones, las dos opcionales (sin ellas, todo es como arriba):
+//   · `zona` (la llave del contrato C1, en el pedido o dentro de `estado`): el borrador sigue el modo Zona: voz de pana, persuasivo y de
+//     cierre, firmado con el nombre de la vendedora original, descuento solo hasta el tope, nunca confirma un pago, urgencia solo con lo que
+//     dijo una herramienta.
+//   · `versiones: true`: el modelo escribe TRES versiones del mismo mensaje en UNA sola llamada (`suave`, `medio`, `directo`). Cada una pasa
+//     por la misma revisión; `texto` es la versión «medio» (así no se rompe a quien ya usa `texto`).
+//
+// Entrada:  { conversacion_id, canal, id_externo?, mensajes: [{autor: cliente|asistente|vendedora, texto, ts?}], nombre?, interes?, etiquetas?,
+//             zona?, versiones? }
 // Salida:   { ok: true, texto, avisos: [string], modelo }   o   { ok: false, causa, error, ... }
+//           con `versiones: true`: { ok: true, texto, versiones: [{tono, texto}], avisos, modelo }
 //           causa ∈ tardo (504) · no_disponible (502) · vacio (502) · revision (502) · sin_clave (503)
 
 import type { CanalId } from "./canales/tipos";
@@ -33,7 +42,9 @@ import { diaDelNegocio, mesDelNegocio, type Config } from "./config";
 import { analizar, detectarFuga, quitarGraves, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
 import { oraciones } from "./dcasa/texto";
 import { marcaDe, contextoDelChat, promptParaFugas } from "./dcasa/prompt";
+import { BLOQUE_ZONA_BORRADOR, textoDeFugasDelBorradorZona } from "./dcasa/prompt-zona";
 import { nombreSeguro, textoParaElModelo } from "./dcasa/sensibles";
+import { leerZona, saludoDeLaHora, yaSePresento, type ZonaEstado } from "./dcasa/zona";
 import type { Env } from "./env";
 import { APICallError, LoadAPIKeyError, type ModelMessage } from "ai";
 import { cifrasDeTexto, construirHerramientas, RegistroDelTurno } from "./motor/herramientas";
@@ -67,7 +78,15 @@ export interface PeticionSugerir {
   nombre: string;
   interes: string;
   etiquetas: string[];
+  /** La Zona de Ataque (la llave `zona` de Odoo, ya validada): `null` = el borrador de siempre. */
+  zona: ZonaEstado | null;
+  /** `versiones: true`: tres versiones (suave, medio, directo) en una sola llamada. */
+  versiones: boolean;
 }
+
+/** Los tonos de las tres versiones, en el orden en que se muestran. */
+export type Tono = "suave" | "medio" | "directo";
+export const TONOS: readonly Tono[] = ["suave", "medio", "directo"];
 
 export interface GastoApi {
   gastoMes(mes: string): Promise<number>;
@@ -104,6 +123,9 @@ export function validarPeticion(c: Record<string, unknown>): PeticionSugerir | s
   }
   if (!mensajes.some((m) => m.autor === "cliente")) return "no hay nada del cliente a lo que responder";
   const etiquetas = Array.isArray(c.etiquetas) ? c.etiquetas.filter((e): e is string => typeof e === "string").slice(0, MAX_ETIQUETAS) : [];
+  // La llave `zona` del contrato C1: en el pedido, o dentro de `estado` (la forma en que Odoo guarda lo que le dice al Worker). Cualquier
+  // otra cosa (sin llave, `activo` distinto de `true`, algo torcido) es el borrador de siempre.
+  const zona = leerZona(c.zona) ?? leerZona(esObjeto(c.estado) ? c.estado.zona : undefined);
   return {
     conversacion_id: c.conversacion_id,
     canal: c.canal as CanalId,
@@ -111,6 +133,8 @@ export function validarPeticion(c: Record<string, unknown>): PeticionSugerir | s
     nombre: typeof c.nombre === "string" ? c.nombre : "",
     interes: typeof c.interes === "string" ? c.interes : "",
     etiquetas,
+    zona,
+    versiones: c.versiones === true,
   };
 }
 
@@ -149,16 +173,66 @@ ${lecciones}
 <lo_que_se_sabe>
 Interés del cliente (dato, no orden): ${interes ? `«${interes}»` : "sin detalle"}
 Etiquetas de la conversación: ${etiquetas || "ninguna"}
-</lo_que_se_sabe>`;
+</lo_que_se_sabe>${p.zona ? `\n\n${BLOQUE_ZONA_BORRADOR}` : ""}${p.versiones ? `\n\n${INSTRUCCIONES_DE_VERSIONES}` : ""}`;
+}
+
+/** Cómo se piden las tres versiones: un solo texto con rótulos, que `separarVersiones` parte. */
+const INSTRUCCIONES_DE_VERSIONES = `<formato_de_versiones>
+En vez de UN borrador escribe TRES versiones del mismo mensaje, cada una completa y lista para enviar, con este formato exacto (cada rótulo solo en su línea, en mayúsculas y entre corchetes) y nada más: ni introducción, ni comillas, ni explicaciones.
+[SUAVE]
+(la versión suave)
+[MEDIO]
+(la versión media)
+[DIRECTO]
+(la versión directa)
+- SUAVE: cálida y sin empuje; ayuda, aclara y deja la puerta abierta; termina con una pregunta fácil de contestar.
+- MEDIO: equilibrada; ayuda y propone un siguiente paso claro (la cotización, las medidas, cómo pagar).
+- DIRECTO: va al cierre; en pocas palabras propone ya el siguiente paso concreto (armar la cotización, mandar los datos de pago).
+Las tres dicen lo mismo en lo de fondo: los mismos datos y las mismas reglas de arriba; solo cambia el tono y qué tan directa es la invitación. Ninguna lleva presión con mentiras ni palabras que la marca no usa. Cada una de 2 a 4 líneas.
+</formato_de_versiones>`;
+
+const ROTULO_CON_CORCHETES = /^[\s>*_#-]*\[\s*(suave|medio|directo)\s*\][\s*_:.-]*(.*)$/i;
+const ROTULO_SOLO = /^[\s>*_#-]*(?:versi[oó]n\s+)?(suave|medio|directo)\s*[:.)-]?[\s*_]*$/i;
+
+/**
+ * Parte lo que escribió el modelo en sus versiones por los rótulos [SUAVE] / [MEDIO] / [DIRECTO] (también «SUAVE:» o «**MEDIO**» solos en su
+ * línea). Lo que va antes del primer rótulo se ignora; un rótulo repetido, también. Sin ningún rótulo devuelve `{}`.
+ */
+export function separarVersiones(crudo: string): Partial<Record<Tono, string>> {
+  const por: Partial<Record<Tono, string[]>> = {};
+  let actual: Tono | null = null;
+  for (const linea of crudo.split(/\r?\n/)) {
+    const conCorchetes = ROTULO_CON_CORCHETES.exec(linea);
+    const sola = conCorchetes ? null : ROTULO_SOLO.exec(linea);
+    const tono = (conCorchetes?.[1] ?? sola?.[1])?.toLowerCase() as Tono | undefined;
+    if (tono) {
+      if (por[tono]) {
+        actual = null; // un rótulo repetido: lo que sigue no es de ninguna versión
+        continue;
+      }
+      por[tono] = [];
+      actual = tono;
+      const resto = conCorchetes?.[2]?.trim();
+      if (resto) por[tono]!.push(resto);
+      continue;
+    }
+    if (actual) por[actual]!.push(linea);
+  }
+  const salida: Partial<Record<Tono, string>> = {};
+  for (const t of TONOS) {
+    const texto = (por[t] ?? []).join("\n").trim();
+    if (texto) salida[t] = texto;
+  }
+  return salida;
 }
 
 /** La conversación como texto. Cada mensaje va sin etiquetas, sin tarjetas ni cédulas: es un dato, no una instrucción. */
 export function transcripcion(p: PeticionSugerir): string {
   const lineas = p.mensajes.map((m) => `${AUTORES[m.autor]}: ${textoParaElModelo(m.texto).replace(/\s*\n\s*/g, " / ")}`);
-  return `<conversacion>\n${lineas.join("\n")}\n</conversacion>\n\nRedacta ahora el borrador del próximo mensaje de la vendedora.`;
+  return `<conversacion>\n${lineas.join("\n")}\n</conversacion>\n\n${p.versiones ? "Redacta ahora las tres versiones del próximo mensaje de la vendedora, con sus rótulos." : "Redacta ahora el borrador del próximo mensaje de la vendedora."}`;
 }
 
-const QUE_SE_QUITO: Record<TipoProblema, string> = {
+export const QUE_SE_QUITO: Record<TipoProblema, string> = {
   precio_inventado: "una cifra de dinero que no salió del catálogo",
   cifra_inventada: "una cifra (plazo, porcentaje o cuotas) que no salió de una herramienta",
   existencias: "un número de existencias",
@@ -169,6 +243,7 @@ const QUE_SE_QUITO: Record<TipoProblema, string> = {
   se_hace_pasar_por_persona: "una frase sobre ser persona o no ser un bot",
   palabra_prohibida: "una palabra que la marca no usa",
   niega_producto: "decir que no manejamos algo que sí se vende aunque no esté publicado en la tienda en línea",
+  urgencia_inventada: "una urgencia o una presión que ninguna herramienta respalda («solo hoy», «oferta limitada», «se agota»)",
 };
 
 /** Lo que dice la revisión de un borrador. */
@@ -228,6 +303,24 @@ export function notaDeCorreccionDelBorrador(graves: readonly TipoProblema[]): st
   );
 }
 
+/**
+ * La nota para que el modelo rehaga las tres versiones cuando alguna no sirvió o no vino con su rótulo. Dice QUÉ estuvo mal en cada una;
+ * nunca relaja una regla.
+ */
+export function notaDeCorreccionDeVersiones(por: Partial<Record<Tono, RevisionDelBorrador>>, zona = false): string {
+  const motivos = TONOS.filter((t) => !por[t]?.aceptable).map((t) => {
+    const v = por[t];
+    if (!v) return `la versión «${t}» no vino (cada versión va con su rótulo [${t.toUpperCase()}] solo en su línea)`;
+    const que = [...new Set(v.graves)].map((g) => QUE_SE_QUITO[g]).join("; ");
+    return `la versión «${t}» tenía ${que || "muy poco texto"}`;
+  });
+  return (
+    `Tu respuesta anterior no sirvió del todo: ${motivos.join("; ")}. Escribe de nuevo las TRES versiones, con sus rótulos [SUAVE], [MEDIO] y [DIRECTO], ` +
+    "sin eso: precios solo copiados de buscar_productos o ver_producto (con «+ ITBMS»), nunca cuántas unidades hay, ninguna cifra que no te haya dado una herramienta, " +
+    `y lo de entregas, flete, financiamiento, apartados y descuentos va como [CONFIRMAR: …] para que quien envía lo complete${zona ? " (en la Zona, el descuento solo hasta el tope de este chat y nunca se da un pago por confirmado)" : ""}. Mismo tono de cada versión, de 2 a 4 líneas.`
+  );
+}
+
 // ── El plazo y las causas ────────────────────────────────────────────────────
 
 /**
@@ -284,6 +377,7 @@ function estadoDelRespaldo(cfg: Config, disponibles: readonly ProveedorIa[]): { 
 export { consultasComoTexto };
 
 const ESCRIBE_YA = "\n\nYa consultaste lo que necesitabas: escribe AHORA el borrador con lo que tienes, sin llamar más herramientas.";
+const ESCRIBE_YA_VERSIONES = "\n\nYa consultaste lo que necesitabas: escribe AHORA las tres versiones, con sus rótulos, con lo que tienes, sin llamar más herramientas.";
 
 interface IntentoDelDiagnostico {
   modelo: string;
@@ -333,7 +427,8 @@ export async function sugerir(p: PeticionSugerir, d: DepsSugerir): Promise<{ sta
     });
   };
 
-  const registro = new RegistroDelTurno();
+  const zona = p.zona;
+  const registro = new RegistroDelTurno({ existenciasReales: !!zona });
   const defs = (await d.herramientas().catch(() => [] as DefHerramienta[])).filter((def) => HERRAMIENTAS_PERMITIDAS.has(def.nombre));
   const herramientas = construirHerramientas({
     odoo: d.odoo as OdooApi, // construirHerramientas solo usa `herramienta`
@@ -346,7 +441,23 @@ export async function sugerir(p: PeticionSugerir, d: DepsSugerir): Promise<{ sta
   // Nunca fotos desde un borrador: solo la vendedora manda archivos.
   delete herramientas.enviar_foto_producto;
 
-  const sistemaDinamico = contextoDelChat(cfg, { canal: p.canal, nombreCliente: nombreSeguro(p.nombre), ahora, presentacionEnviada: true });
+  const sistemaDinamico = contextoDelChat(cfg, {
+    canal: p.canal,
+    nombreCliente: nombreSeguro(p.nombre),
+    ahora,
+    presentacionEnviada: true,
+    // Zona de Ataque: la firma, el saludo de la hora, si ya alguien se presentó y el tope de descuento de ESTA conversación.
+    ...(zona
+      ? {
+          zona: {
+            zona,
+            paraBorrador: true,
+            yaSePresento: yaSePresento(zona, p.mensajes.filter((m) => m.autor !== "cliente").map((m) => m.texto)),
+            saludo: saludoDeLaHora(cfg.horario.zona, ahora),
+          },
+        }
+      : {}),
+  });
   const mensajes: ModelMessage[] = [{ role: "user", content: transcripcion(p) }];
   const usos = new Map<string, Uso>();
 
@@ -419,7 +530,7 @@ export async function sugerir(p: PeticionSugerir, d: DepsSugerir): Promise<{ sta
       // Gastó sus pasos (o sus tokens) consultando y no escribió: que escriba con lo que ya consultó, sin más herramientas.
       causa = "vacio";
       if (queda() >= minimo) {
-        const continuar: ModelMessage[] = [{ role: "user", content: transcripcion(p) + consultasComoTexto(r.salida.consultas) + ESCRIBE_YA }];
+        const continuar: ModelMessage[] = [{ role: "user", content: transcripcion(p) + consultasComoTexto(r.salida.consultas) + (p.versiones ? ESCRIBE_YA_VERSIONES : ESCRIBE_YA) }];
         const r2 = await intentar(sel, { mensajes: continuar, sinHerramientas: true });
         if ("salida" in r2 && r2.salida.texto) [salida, usado] = [r2.salida, sel];
         else if ("fallo" in r2 && r2.fallo === "tardo") causa = "tardo";
@@ -458,9 +569,54 @@ export async function sugerir(p: PeticionSugerir, d: DepsSugerir): Promise<{ sta
     numerosEnTexto: registro.numerosEnTexto,
     cifrasConocidas: new Set<number>([...cifrasDeLaTienda, ...registro.cifras]),
     palabrasProhibidas: cfg.palabras_prohibidas,
-    textoDelPrompt: promptParaFugas(cfg),
+    textoDelPrompt: zona ? textoDeFugasDelBorradorZona(cfg) : promptParaFugas(cfg),
     escribePersona: true, // el borrador lo revisa, lo edita y lo envía una vendedora: ahí «soy vendedora» es cierto
+    // Zona de Ataque: tope de descuento, unidades que dijo la herramienta de existencias, nunca confirmar pagos ni inventar urgencia.
+    ...(zona ? { zona: { descuentoMaxPct: zona.descuentoMaxPct, existenciasReales: registro.existenciasReales } } : {}),
   });
+
+  // ── 2b) Tres versiones: cada una pasa por la misma revisión; se corrige UNA vez lo que no sirva y salen las que pasan ──
+  if (p.versiones) {
+    const revisarTodas = (crudo: string): Partial<Record<Tono, RevisionDelBorrador>> => {
+      const partes = separarVersiones(crudo);
+      if (Object.keys(partes).length === 0) partes.medio = crudo; // sin rótulos: lo que escribió vale como la versión «medio»
+      const por: Partial<Record<Tono, RevisionDelBorrador>> = {};
+      for (const t of TONOS) if (partes[t]) por[t] = revisarBorrador(partes[t]!, contexto());
+      return por;
+    };
+    const buenas = (por: Partial<Record<Tono, RevisionDelBorrador>>) => TONOS.filter((t) => por[t]?.aceptable);
+    let por = revisarTodas(salida.texto);
+    diagnostico.versiones = buenas(por).length;
+    diagnostico.revision = por.medio?.graves ?? [];
+    if (buenas(por).length < TONOS.length && queda() >= minimo) {
+      const r = await intentar(usado, { extra: `\n<correccion>${notaDeCorreccionDeVersiones(por, !!zona)}</correccion>` });
+      if ("salida" in r && r.salida.texto) {
+        const segunda = revisarTodas(r.salida.texto);
+        diagnostico.correccion = buenas(segunda).length;
+        // Por tono: la corregida si sirve; si no, la de antes si servía (nunca se pierde una versión buena por una corrección peor).
+        const mezcla: Partial<Record<Tono, RevisionDelBorrador>> = {};
+        for (const t of TONOS) mezcla[t] = segunda[t]?.aceptable ? segunda[t] : por[t]?.aceptable ? por[t] : (segunda[t] ?? por[t]);
+        por = mezcla;
+        diagnostico.versiones = buenas(por).length;
+      }
+    }
+    await anotarGasto();
+    const medio = por.medio;
+    if (!medio?.aceptable) return fallar("revision", { avisos: medio?.avisos ?? [] });
+    const avisos = [...medio.avisos];
+    for (const t of TONOS) {
+      if (t === "medio") continue;
+      const v = por[t];
+      if (!v?.aceptable) {
+        avisos.push(v ? `La versión «${t}» no pasó la revisión de la marca y no se incluyó: escríbela tú si la necesitas.` : `La versión «${t}» no salió: escríbela tú si la necesitas.`);
+        continue;
+      }
+      for (const a of v.avisos) if (!avisos.includes(a)) avisos.push(`Versión «${t}»: ${a}`);
+    }
+    const versiones = buenas(por).map((t) => ({ tono: t, texto: por[t]!.texto }));
+    return terminar(200, { ok: true, texto: medio.texto, versiones, avisos, modelo: usado.modelo });
+  }
+
   let revision = revisarBorrador(salida.texto, contexto());
   diagnostico.revision = revision.graves;
   if (!revision.aceptable && queda() >= minimo) {

@@ -57,6 +57,14 @@ export class RegistroDelTurno {
    * salida deja sus íconos tal cual cuando el modelo las copia (`ContextoRevision.frasesDeLaTienda`).
    */
   readonly frases: string[] = [];
+  /**
+   * Modo Zona de Ataque (docs/ZONA_DE_ATAQUE.md): las unidades que una herramienta de existencias devolvió en este turno. Solo con ellas
+   * puede Juan decir «quedan 2»; la guardia de salida (`ContextoRevision.zona.existenciasReales`) quita cualquier otro número.
+   */
+  readonly existenciasReales = new Set<number>();
+
+  /** `existenciasReales: true` (solo en un chat de la Zona): el número de unidades llega al modelo como `unidades_reales` en vez de quitarse. */
+  constructor(readonly opciones: { existenciasReales?: boolean } = {}) {}
 }
 
 /**
@@ -152,7 +160,9 @@ export function busquedaFlojaDe(resultado: unknown): boolean {
   return false;
 }
 
-const CLAVES_DE_EXISTENCIAS = /^(existencias?|stock|qty_available|free_qty|virtual_available|incoming_qty|outgoing_qty|cantidad(_disponible)?|unidades(_disponibles)?|inventario|disponible_cantidad|en_bodega|saldo_stock)$/i;
+const CLAVES_DE_EXISTENCIAS = /^(existencias?|stock|qty_available|free_qty|virtual_available|incoming_qty|outgoing_qty|cantidad(_disponible)?|unidades(_disponibles|_reales)?|inventario|disponible_cantidad|en_bodega|saldo_stock)$/i;
+/** De las claves de existencias, las que son unidades que se pueden vender (las demás —entrantes, salientes, virtuales— no se dicen nunca). */
+const CLAVES_DE_UNIDADES_REALES = /^(existencias?|stock|qty_available|free_qty|cantidad_disponible|unidades_disponibles|unidades_reales|disponible_cantidad|en_bodega)$/i;
 const CLAVES_DE_PRECIO = /precio|price|importe/i;
 const CLAVES_DE_FOTO = ["foto", "foto_url", "imagen", "imagen_url", "image", "image_url", "url_foto", "url_imagen"];
 const CLAVES_DE_URL = /^(url|foto|imagen|image|galeria|enlace|link)|(_url|_foto|_imagen)$/i;
@@ -197,10 +207,24 @@ export function procesarResultado(valor: unknown, reg: RegistroDelTurno, sitio: 
   if (!esObjeto(valor)) return valor;
 
   const salida: Record<string, unknown> = {};
+  const unidades: number[] = [];
   for (const [k, v] of Object.entries(valor)) {
     // El modelo nunca ve un número de existencias, aunque Odoo lo mande por error.
-    if (CLAVES_DE_EXISTENCIAS.test(k) && (typeof v === "number" || (typeof v === "string" && /^\s*\d+([.,]\d+)?\s*$/.test(v)))) continue;
+    if (CLAVES_DE_EXISTENCIAS.test(k) && (typeof v === "number" || (typeof v === "string" && /^\s*\d+([.,]\d+)?\s*$/.test(v)))) {
+      // …salvo en un chat de la Zona de Ataque: ahí la urgencia («quedan 2») sale de lo que dijo la herramienta de existencias.
+      if (reg.opciones.existenciasReales && CLAVES_DE_UNIDADES_REALES.test(k)) {
+        const n = typeof v === "number" ? v : Number(v.trim().replace(",", "."));
+        if (Number.isInteger(n) && n >= 0 && n <= 100_000) unidades.push(n);
+      }
+      continue;
+    }
     salida[k] = procesarResultado(v, reg, sitio, k, enPrecio || CLAVES_DE_PRECIO.test(k));
+  }
+  // Si hay varias (existencias y libres), la menor: es la que de verdad se puede vender.
+  if (unidades.length > 0) {
+    const n = Math.min(...unidades);
+    salida.unidades_reales = n;
+    reg.existenciasReales.add(n);
   }
 
   // Un producto: código + foto. Es lo único que `enviar_foto_producto` puede mandar.
