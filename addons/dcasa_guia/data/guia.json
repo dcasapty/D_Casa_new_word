@@ -2986,7 +2986,7 @@
     "volver a escribir",
     "segundo numero"
    ],
-   "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (máximo 15), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
+   "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (de fábrica 10; con 0 no hay tope, pero el puente de WhatsApp tiene su propio tope de 15 que hay que cambiar también allá), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
   },
   {
    "id": "juan-cotizaciones-vencen",

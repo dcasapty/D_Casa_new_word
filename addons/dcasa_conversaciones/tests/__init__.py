@@ -13,6 +13,7 @@ from . import (
     test_bandeja,
     test_celulares,
     test_citas,
+    test_cliente_worker_revisar,
     test_combos,
     test_comentarios,
     test_conocimiento,
@@ -67,3 +68,5 @@ from . import test_seguir_qr
 from . import test_seguir_qr_revision
 from . import test_whatsapp_envio
 from . import test_puntos_que_puede_usar
+from . import test_sin_tope_de_personas_nuevas
+from . import test_brian_conversaciones_agentes

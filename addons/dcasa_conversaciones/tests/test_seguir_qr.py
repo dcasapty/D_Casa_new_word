@@ -214,8 +214,14 @@ class TestFrenos(SeguirQrCase):
         self.assertEqual(mensaje.error_envio, TEXTO_TOPE_QR[:200])
 
     def test_ajustes_con_limites(self):
-        with self.assertRaises(ValidationError):
-            self.ajustes.qr_primeros_por_dia = 16
+        # De 0 (sin tope, docs/ZONA_DE_ATAQUE.md C4) a 1000; fuera de eso, no.
+        for fuera in (-1, 1001):
+            with self.subTest(fuera=fuera), self.assertRaises(ValidationError):
+                self.ajustes.qr_primeros_por_dia = fuera
+        for dentro in (0, 1, 15, 16, 1000):
+            with self.subTest(dentro=dentro):
+                self.ajustes.qr_primeros_por_dia = dentro
+                self.assertEqual(self.ajustes.qr_primeros_por_dia, dentro)
 
 
 @tagged('post_install', '-at_install')

@@ -922,6 +922,13 @@ LISTA_BLANCA = {
     ('dcasa_brian', 'brian.accion', 'write'): 'Bloquea: la auditoría no se edita.',
     ('dcasa_brian', 'brian.accion', 'unlink'): 'Bloquea: la auditoría no se borra.',
     ('dcasa_brian', 'brian.accion', 'argumentos_dict'): SIN_SUDO,
+    ('dcasa_brian', 'brian.accion', 'action_permitir_de_agente'):
+        'Botón del registro (2026-12-06): check_access("read") (regla: Gerencia ve las acciones de los agentes) y '
+        'luego confirmar_de_agente, que exige a una persona de la Zona, de Gerencia o un administrador, nunca al '
+        'propio agente ni a otro agente, ANTES de correr la acción con los permisos del agente.',
+    ('dcasa_brian', 'brian.accion', 'action_rechazar_de_agente'):
+        'Botón del registro (2026-12-06): check_access("read") y luego rechazar_de_agente, con las mismas '
+        'comprobaciones que permitir; solo cierra la acción, no hace nada más.',
     ('dcasa_brian', 'res.config.settings', 'set_values'): OVERRIDE + ' res.config.settings es solo de administradores.',
     ('dcasa_brian', 'res.config.settings', 'action_dcasa_brian_probar'): 'Exige base.group_system (gasta la clave).',
     ('dcasa_brian', 'brian.telegram.enlace', 'action_vincular'): 'Genera el código del propio usuario interno.',
@@ -1479,7 +1486,7 @@ LISTA_BLANCA = {
 }
 
 # Modelos abstractos sin ACL: por RPC no se puede llamar NINGÚN método suyo (S-09).
-SIN_SUPERFICIE = ('brian.herramientas', 'brian.proveedores', 'brian.politica', 'dcasa.mantenimiento',
+SIN_SUPERFICIE = ('brian.herramientas', 'brian.proveedores', 'brian.politica', 'brian.agentes', 'dcasa.mantenimiento',
                   'dcasa.fe.pac', 'dcasa.fe.pac.simulado', 'dcasa.correo', 'dcasa.existencias.alertas')
 
 

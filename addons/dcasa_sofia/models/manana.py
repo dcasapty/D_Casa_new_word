@@ -143,7 +143,8 @@ class SofiaManana(models.AbstractModel):
         enlaces = Enlace.search([('activo', '=', True)])
         if not enlaces:
             return 0
-        pendientes = self.env['dcasa.sofia.propuesta'].sudo().search([('estado', '=', 'pendiente')])
+        pendientes = self.env['dcasa.sofia.propuesta'].sudo().search(
+            [('estado', '=', 'pendiente'), ('cola', '=', 'ventas')])
         gerencia = self.env['dcasa.reparto']._gerencia_que_recibe_avisos()
         enviados = 0
         for enlace in enlaces:

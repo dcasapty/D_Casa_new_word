@@ -718,6 +718,53 @@ describe("enviar: ritmo y topes", () => {
     expect((await d.enviar(cuerpo("60269002", ["otra cosa"]))).status).toBe(200);
   });
 
+  it("LIMITE_FRIOS_DIA=0: sin tope de personas nuevas (nunca 429 «frios»), pero los demás topes siguen", async () => {
+    const { d } = await listo({ LIMITE_FRIOS_DIA: "0", LIMITE_POR_MINUTO: "60", LIMITE_POR_DIA: "30" });
+    // 25 personas nuevas distintas el mismo día: con el tope de fábrica (15) la 16.ª habría dado 429 «frios».
+    for (let i = 0; i < 25; i++) {
+      const r = await d.enviar(cuerpo(`6026${String(1000 + i)}`, ["hola"]));
+      expect(r.status, `persona nueva n.º ${i + 1}`).toBe(200);
+    }
+    const e = await d.estadoPublico();
+    expect(e.cuotas).toMatchObject({ personas_nuevas_24h: 25, limites: { personas_nuevas_por_dia: 0 } });
+    // Los demás topes siguen: el global por día (30) sí frena.
+    for (let i = 25; i < 30; i++) expect((await d.enviar(cuerpo(`6026${String(1000 + i)}`, ["hola"]))).status).toBe(200);
+    const r = await d.enviar(cuerpo("60269999", ["hola"]));
+    expect(r.status).toBe(429);
+    expect(r.cuerpo).toMatchObject({ limite: "dia" });
+  });
+
+  it("LIMITE_FRIOS_DIA=0 sigue comprobando que el número tenga WhatsApp antes de escribirle primero", async () => {
+    const { d } = await listo({ LIMITE_FRIOS_DIA: "0", LIMITE_POR_MINUTO: "60" });
+    let cabecera: string | null = null;
+    d.manejador = (u: URL, init?: RequestInit) => {
+      if (u.pathname === "/estado") return jsonResp({ conexion: "conectada" });
+      cabecera = new Headers(init?.headers).get("x-wa-frio");
+      return jsonResp({ ok: true, ids: ["A"] });
+    };
+    await d.vigilar();
+    expect((await d.enviar(cuerpo("60261234", ["hola"]))).status).toBe(200);
+    expect(cabecera).toBe("1");
+  });
+
+  it("con un tope positivo todo sigue como antes (LIMITE_FRIOS_DIA=3 frena a la cuarta persona nueva)", async () => {
+    const { d } = await listo({ LIMITE_FRIOS_DIA: "3", LIMITE_POR_MINUTO: "60" });
+    for (let i = 0; i < 3; i++) expect((await d.enviar(cuerpo(`6026${String(2000 + i)}`, ["hola"]))).status).toBe(200);
+    const r = await d.enviar(cuerpo("60262999", ["hola"]));
+    expect(r.status).toBe(429);
+    expect(r.cuerpo).toMatchObject({ limite: "frios" });
+  });
+
+  it("un LIMITE_FRIOS_DIA vacío o negativo NO abre el tope: queda el de fábrica (15)", async () => {
+    for (const raro of ["", "-1"]) {
+      const { d } = await listo({ LIMITE_FRIOS_DIA: raro, LIMITE_POR_MINUTO: "60" });
+      for (let i = 0; i < 15; i++) expect((await d.enviar(cuerpo(`6026${String(3000 + i)}`, ["hola"]))).status).toBe(200);
+      const r = await d.enviar(cuerpo("60263999", ["hola"]));
+      expect(r.status, `valor «${raro}»`).toBe(429);
+      expect(r.cuerpo).toMatchObject({ limite: "frios" });
+    }
+  });
+
   it("lo que no salió se devuelve al tope (un fallo del contenedor no gasta cuota)", async () => {
     const { d } = await listo({ LIMITE_POR_DIA: "3", LIMITE_POR_MINUTO: "60" });
     d.manejador = () => jsonResp({ ok: false, error: "No hay conexión con WhatsApp.", estado: "cerrada" }, 409);

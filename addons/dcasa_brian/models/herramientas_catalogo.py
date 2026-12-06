@@ -99,7 +99,7 @@ class BrianHerramientasCatalogo(models.AbstractModel):
             'disponibilidad': {'type': 'string', 'enum': ['todos', 'disponibles', 'agotados'],
                                'description': 'Solo con existencias o solo agotados. Por defecto «todos».'},
         },
-        nivel='lectura', categoria='catalogo', grupos=INTERNO,
+        nivel='lectura', categoria='catalogo', grupos=INTERNO, agentes=True,
         ejemplos=['colchones de menos de $300 → categoria=Colchones, precio_max=300', '¿qué sofás están agotados?'],
     )
     def _h_buscar_productos(self, texto=None, categoria=None, precio_min=None, precio_max=None,
@@ -129,7 +129,7 @@ class BrianHerramientasCatalogo(models.AbstractModel):
         descripcion='Ficha de un producto: precio con y sin ITBMS, medidas, variantes, si está en la web y '
                     'existencias por almacén.',
         parametros={'producto': PARAM_PRODUCTO}, requeridos=['producto'],
-        nivel='lectura', categoria='catalogo', grupos=INTERNO,
+        nivel='lectura', categoria='catalogo', grupos=INTERNO, agentes=True,
         ejemplos=['¿cuánto mide el sofá SOF-001?', '¿cuántos colchones queen hay?'],
     )
     def _h_ver_producto(self, producto):
@@ -158,7 +158,7 @@ class BrianHerramientasCatalogo(models.AbstractModel):
     @herramienta(
         nombre='listar_categorias',
         descripcion='Las categorías de productos con cuántos productos tiene cada una.',
-        nivel='lectura', categoria='catalogo', grupos=INTERNO,
+        nivel='lectura', categoria='catalogo', grupos=INTERNO, agentes=True,
         ejemplos=['¿qué categorías hay?'],
     )
     def _h_listar_categorias(self):

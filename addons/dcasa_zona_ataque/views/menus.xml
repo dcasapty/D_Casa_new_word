@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- CRM › Zona de Ataque: por ahora abre los casos (listas y formularios); la pantalla OWL viene después. -->
+    <menuitem id="menu_za" name="Zona de Ataque" parent="crm.crm_menu_root" sequence="3" action="accion_za_casos"
+              groups="dcasa_zona_ataque.group_za_persona,sales_team.group_sale_manager"/>
+
+    <!-- CRM › Configuración › Zona de Ataque -->
+    <menuitem id="menu_za_config" name="Zona de Ataque" parent="crm.crm_menu_config" sequence="91"
+              groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_za_ajustes" name="Ajustes" parent="menu_za_config" sequence="10" action="accion_za_ajustes"/>
+    <menuitem id="menu_za_libro" name="Libro de la Zona" parent="menu_za_config" sequence="20" action="accion_za_eventos"/>
+    <menuitem id="menu_za_ruta" name="Ruta del cliente" parent="menu_za_config" sequence="30" action="accion_za_ruta"/>
+    <menuitem id="menu_za_esfuerzo" name="Esfuerzo de la Zona" parent="menu_za_config" sequence="40"
+              action="accion_za_sesiones"/>
+</odoo>

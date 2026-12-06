@@ -21,6 +21,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 
+from .agentes import MENSAJE_PAUSA
 from .registro import BrianError, normalizar
 
 LIMITE_POR_MINUTO = 30
@@ -72,6 +73,7 @@ class BrianPolitica(models.AbstractModel):
         """Lanza ``BrianError`` si la acción no se puede hacer. No devuelve nada útil."""
         argumentos = argumentos or {}
         self.limite_por_minuto()
+        self.verificar_agente(spec, argumentos)
         modelo = argumentos.get('modelo') or argumentos.get('model')
         if isinstance(modelo, str) and modelo in MODELOS_TECNICOS:
             raise BrianError(self.env._('No trabajo con «%s»: es configuración técnica del sistema.', modelo))
@@ -82,6 +84,28 @@ class BrianPolitica(models.AbstractModel):
         propia = getattr(self, f"_verificar_{spec.get('nombre')}", None)
         if propia:
             propia(argumentos)
+        return True
+
+    @api.private
+    @api.model
+    def verificar_agente(self, spec, argumentos=None):
+        """Las reglas de los agentes de IA (``agentes.py``); no hacen nada para un usuario normal.
+
+        En este orden: lo bloqueado SIEMPRE (confirmar pagos, borrar o editar el historial: aunque la herramienta diga
+        ``agentes=True``), la lista permitida (``agentes=True``) y la pausa de los agentes
+        (``dcasa_brian.agentes_pausados``): corta lo que ESCRIBE (construcción y sensibles); las lecturas siguen.
+        Quien llega aquí ya quedó en la bitácora, así que un rechazo queda como «bloqueada» con su mensaje."""
+        usuario = self.env.user
+        if not usuario._brian_es_agente():
+            return True
+        agentes = self.env['brian.agentes']
+        motivo = agentes.motivo_bloqueo(spec, argumentos)
+        if motivo:
+            raise BrianError(motivo)
+        if not (spec.get('agentes') or spec.get('nombre') in agentes.nombres_para_agentes()):
+            raise BrianError(self.env._('Esa herramienta no está abierta a los agentes de IA.'))
+        if spec.get('nivel') != 'lectura' and agentes.pausados():
+            raise BrianError(MENSAJE_PAUSA)
         return True
 
     @api.private

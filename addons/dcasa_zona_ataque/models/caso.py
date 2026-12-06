@@ -1,0 +1,501 @@
+"""Un cliente en la cola de la Zona de Ataque (docs/ZONA_DE_ATAQUE.md).
+
+Lo pasa Sofía solo (el cliente venía por el WhatsApp oficial, ya pasaron 24 horas de verdad y la Zona lo puede cerrar) o
+lo registra la propia persona (un cliente que consiguió ella). La Zona SOLO escribe por el número del QR, nunca por el
+WhatsApp oficial, y solo a quien Sofía le pasó. La vendedora que tenía al cliente no se entera de que existe una Zona:
+ve su chat congelado hasta el día del pase y nada de lo posterior (ver ``conversacion.py`` y las reglas de registro).
+
+* Un solo caso ABIERTO por cliente y por oportunidad (restricción única en la base).
+* ``atiende`` dice quién tiene el chat del QR: ``juan`` (el asistente en modo Zona contesta solo), ``persona``,
+``agente``
+  (un agente de IA) o ``espera`` (nadie lo ha tomado todavía). ``reclamado_por`` / ``reclamado_hasta`` es el candado de
+  turno: quien toma un caso lo tiene unos minutos, que cada acción suya renueva.
+* La API de la pantalla vive en ``caso_api.py`` (métodos ``za_*``).
+"""
+import logging
+
+from psycopg2.errors import UniqueViolation
+
+from odoo import api, fields, models
+from odoo.addons.dcasa_conversaciones.models import horario as H
+from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
+from odoo.exceptions import UserError
+from odoo.fields import Domain
+
+from . import reglas as R
+
+_logger = logging.getLogger(__name__)
+
+CANAL_QR = Q.CANAL_QR
+MOTIVO_EN_EL_LIBRO = 'zona'   # el motivo del libro de primeros mensajes (dcasa.primer.contacto)
+
+
+class ZaCaso(models.Model):
+    _name = 'dcasa.za.caso'
+    _description = 'Cliente de la Zona de Ataque'
+    _order = 'id desc'
+    _rec_name = 'name'
+
+    name = fields.Char('Caso', compute='_compute_name', store=True)
+    partner_id = fields.Many2one('res.partner', 'Cliente', required=True, readonly=True, index=True,
+                                 ondelete='restrict')
+    lead_id = fields.Many2one('crm.lead', 'Oportunidad', readonly=True, index='btree_not_null', ondelete='set null')
+    conversacion_oficial_id = fields.Many2one(
+        'dcasa.conversacion', 'Chat del WhatsApp oficial', readonly=True, ondelete='set null', index='btree_not_null',
+        help='De donde venía el cliente. La Zona nunca escribe ahí.')
+    conversacion_id = fields.Many2one(
+        'dcasa.conversacion', 'Chat del QR', readonly=True, ondelete='set null', index='btree_not_null',
+        help='El chat del número de seguimiento (el QR): el único donde escribe la Zona. Se crea con el primer '
+             'mensaje.')
+    motivo_ingreso = fields.Selection(R.MOTIVOS_DE_INGRESO, 'Por qué cayó aquí', required=True, readonly=True)
+    motivo_texto = fields.Char('Por qué (con palabras)', readonly=True)
+    desde = fields.Datetime('Sin respuesta desde', readonly=True,
+                            help='Cuándo se venció la ventana de 24 horas del WhatsApp oficial.')
+    pasado_en = fields.Datetime('Pasó a la Zona', required=True, readonly=True, default=fields.Datetime.now,
+                                help='El momento del pase: la vendedora que lo tenía ve su chat congelado hasta aquí.')
+    ingreso_por = fields.Selection(R.INGRESO_POR, 'Quién lo pasó', required=True, readonly=True, default='sofia')
+    origen = fields.Selection(R.ORIGENES, 'Cómo llegó', required=True, readonly=True, default='sofia')
+    vendedora_origen_id = fields.Many2one(
+        'res.users', 'Vendedora de origen', readonly=True, ondelete='set null',
+        help='De quién era el cliente: con su nombre firma la Zona («Buenos días, soy Hillary de D\'CASA»).')
+    firma = fields.Char('Firma', compute='_compute_firma')
+    persona_id = fields.Many2one(
+        'res.users', 'Persona de la Zona', readonly=True, ondelete='set null', index='btree_not_null',
+        help='A quién le tocó por turno (parejo entre las personas de la Zona).')
+
+    # --- Quién lo tiene ahora -------------------------------------------------------------------------
+    atiende = fields.Selection(R.ATIENDE, 'Lo atiende', default='espera', required=True, readonly=True, index=True)
+    reclamado_por = fields.Many2one('res.users', 'Tomado por', readonly=True, ondelete='set null')
+    reclamado_hasta = fields.Datetime('Lo tiene hasta', readonly=True,
+                                      help='Candado de turno: cada acción de quien lo tiene lo renueva.')
+    espera_persona = fields.Boolean(
+        'Espera a una persona', readonly=True,
+        help='Un agente (o Juan) lo pasó a una persona de la Zona o a Gerencia: el agente ya no escribe en ese chat.')
+    espera_persona_nota = fields.Char('Nota para la persona', readonly=True)
+    espera_persona_a_id = fields.Many2one('res.users', 'Se lo pasaron a', readonly=True, ondelete='set null')
+
+    # --- Embudo ---------------------------------------------------------------------------------------
+    etapa = fields.Selection(R.ETAPAS, 'Etapa', default='nuevo', required=True, readonly=True, index=True)
+    nuevo_en = fields.Datetime('Nuevo desde', readonly=True, default=fields.Datetime.now)
+    contactado_en = fields.Datetime('Contactado el', readonly=True)
+    respondio_en = fields.Datetime('Respondió el', readonly=True)
+    cotizado_en = fields.Datetime('Cotizado el', readonly=True)
+    cerrado_en = fields.Datetime('Cerrado el', readonly=True)
+    perdido_en = fields.Datetime('Perdido el', readonly=True)
+    abierto = fields.Boolean('Abierto', compute='_compute_abierto', store=True, index=True)
+    motivo_perdida = fields.Selection(R.MOTIVOS_DE_PERDIDA, 'Por qué se perdió', readonly=True)
+    motivo_perdida_nota = fields.Char('Nota de la pérdida', readonly=True)
+    proximo_paso = fields.Char('Próximo paso')
+    proximo_paso_fecha = fields.Datetime('Para cuándo')
+    volvio_oficial_en = fields.Datetime(
+        'Volvió por el oficial', readonly=True,
+        help='El cliente volvió a escribir por el WhatsApp oficial después del pase: lo contesta Juan o la vendedora y '
+             'la Zona no escribe hasta que la ventana de 24 horas se cierre otra vez.')
+    entrega_id = fields.Many2one(
+        'res.users', 'Vendedora de la entrega', readonly=True, ondelete='set null',
+        help='Si la Zona cerró la venta, la vendedora a quien el reparto le dio la logística: ve el chat del QR para '
+             'coordinar la entrega.')
+    orden_ids = fields.One2many('sale.order', 'dcasa_za_caso_id', 'Ventas atribuidas', readonly=True)
+
+    # --- Calculados -----------------------------------------------------------------------------------
+    temperatura = fields.Selection(related='lead_id.dcasa_temperatura', string='Temperatura')
+    cotizacion_id = fields.Many2one('sale.order', 'Cotización abierta', compute='_compute_valor')
+    cotizacion_total = fields.Float('Valor cotizado', compute='_compute_valor', digits=(12, 2))
+    cotizacion_cantidad = fields.Float('Piezas cotizadas', compute='_compute_valor')
+    apartado_id = fields.Many2one('sale.order', 'Apartado', compute='_compute_valor')
+    ultima_interaccion = fields.Datetime('Última interacción', compute='_compute_interaccion')
+    espera_respuesta = fields.Boolean('El cliente contestó y espera', compute='_compute_interaccion')
+    puntuacion = fields.Float(
+        'Puntuación de la cola', compute='_compute_puntuacion', digits=(8, 3),
+        help='Mezcla lo cotizado (o el carrito) y el interés, contra lo más alto de los casos que se miran juntos.')
+    se_puede_escribir = fields.Boolean('Se puede escribir por el QR', compute='_compute_contacto')
+    por_que_no_escribir = fields.Char('Por qué no', compute='_compute_contacto')
+    cuando_se_puede = fields.Datetime('Cuándo sí', compute='_compute_contacto')
+
+    # Un solo caso abierto por cliente y por oportunidad.
+    _un_abierto_por_cliente = models.UniqueIndex(
+        "(partner_id) WHERE etapa NOT IN ('cerrado', 'perdido')", 'Ese cliente ya tiene un caso abierto en la Zona.')
+    _un_abierto_por_oportunidad = models.UniqueIndex(
+        "(lead_id) WHERE lead_id IS NOT NULL AND etapa NOT IN ('cerrado', 'perdido')",
+        'Esa oportunidad ya tiene un caso abierto en la Zona.')
+
+    # ------------------------------------------------------------------
+    # Calculados
+    # ------------------------------------------------------------------
+
+    @api.depends('partner_id.name', 'etapa')
+    def _compute_name(self):
+        etapas = dict(R.ETAPAS)
+        for caso in self:
+            caso.name = f'{caso.partner_id.display_name or ""} · {etapas.get(caso.etapa, "")}'
+
+    @api.depends('etapa')
+    def _compute_abierto(self):
+        for caso in self:
+            caso.abierto = caso.etapa in R.ETAPAS_ABIERTAS
+
+    @api.depends('vendedora_origen_id.name')
+    def _compute_firma(self):
+        publico = self.env['dcasa.juan.ajustes'].obtener().nombre_publico
+        for caso in self:
+            caso.firma = R.firma(caso.vendedora_origen_id.sudo().name, publico or "el equipo de D'CASA")
+
+    def _cotizaciones_abiertas(self):
+        """``{caso.id: orden}``: la cotización sin confirmar más reciente del cliente (de su oportunidad o suya). Una
+        sola
+        búsqueda para todos los casos de ``self``."""
+        if not self:
+            return {}
+        Orden = self.env['sale.order'].sudo()
+        hoy = self.env['dcasa.reparto']._hoy()
+        leads, partners = self.lead_id.ids, self.partner_id.commercial_partner_id.ids
+        dominio = Domain('state', 'in', ('draft', 'sent')) & Domain('locked', '=', False) \
+            & Domain('amount_total', '>', 0) \
+            & (Domain('validity_date', '=', False) | Domain('validity_date', '>=', hoy))
+        suyas = Domain('partner_id', 'child_of', partners)
+        if leads:
+            suyas |= Domain('opportunity_id', 'in', leads)
+        ordenes = Orden.search(dominio & suyas, order='id desc', limit=max(len(self) * 5, 50))
+        salida = {}
+        for caso in self:
+            partner = caso.partner_id.commercial_partner_id
+            for orden in ordenes:
+                if (caso.lead_id and orden.opportunity_id == caso.lead_id) \
+                        or orden.partner_id.commercial_partner_id == partner:
+                    salida[caso.id] = orden
+                    break
+        return salida
+
+    def _apartados(self):
+        """``{caso.id: orden}``: el pedido apartado vigente (sin cobrar) del cliente o de su oportunidad. Los apartados
+        son de
+        ``website_dcasa``: sin ese módulo no hay ninguno. Una sola búsqueda para todos los casos."""
+        Orden = self.env['sale.order'].sudo()
+        if not self or 'dcasa_apartado_vence' not in Orden._fields:
+            return {}
+        hoy = self.env['dcasa.reparto']._hoy()
+        suyas = Domain('partner_id', 'child_of', self.partner_id.commercial_partner_id.ids)
+        if self.lead_id:
+            suyas |= Domain('opportunity_id', 'in', self.lead_id.ids)
+        dominio = Domain('state', 'in', ('sent', 'sale')) & Domain('dcasa_apartado_vence', '>=', hoy) & suyas
+        ordenes = Orden.search(dominio, order='dcasa_apartado_vence, id', limit=max(len(self) * 5, 50)).filtered(
+            lambda orden: not orden._dcasa_apartado_reclamado())
+        salida = {}
+        for caso in self:
+            partner = caso.partner_id.commercial_partner_id
+            for orden in ordenes:
+                if (caso.lead_id and orden.opportunity_id == caso.lead_id) \
+                        or orden.partner_id.commercial_partner_id == partner:
+                    salida[caso.id] = orden
+                    break
+        return salida
+
+    @api.depends('lead_id', 'partner_id', 'etapa')
+    def _compute_valor(self):
+        cotizaciones = self._cotizaciones_abiertas()
+        apartados = self._apartados()
+        for caso in self:
+            orden = cotizaciones.get(caso.id)
+            apartado = apartados.get(caso.id)
+            caso.cotizacion_id = orden
+            caso.apartado_id = apartado
+            # Lo que vale lo que tiene en juego: la cotización o el apartado, el que sea más grande.
+            base = max((o for o in (orden, apartado) if o), key=lambda o: o.amount_total, default=None)
+            caso.cotizacion_total = base.amount_total if base else 0.0
+            caso.cotizacion_cantidad = sum(
+                linea.product_uom_qty for linea in base.order_line if not linea.display_type) if base else 0.0
+
+    @api.depends('conversacion_id.ultimo_mensaje_autor', 'conversacion_id.ultima_actividad',
+                 'conversacion_oficial_id.ultimo_mensaje_cliente', 'pasado_en')
+    def _compute_interaccion(self):
+        for caso in self:
+            qr, oficial = caso.conversacion_id.sudo(), caso.conversacion_oficial_id.sudo()
+            momentos = [m for m in (qr.ultima_actividad, oficial.ultimo_mensaje_cliente, caso.pasado_en) if m]
+            caso.ultima_interaccion = max(momentos) if momentos else False
+            caso.espera_respuesta = bool(caso.abierto and qr and qr.ultimo_mensaje_autor == 'cliente')
+
+    @api.depends('lead_id.dcasa_temperatura')
+    def _compute_puntuacion(self):
+        ajustes = self.env['dcasa.za.ajustes'].obtener()
+        cotizaciones = self._cotizaciones_abiertas()
+        filas = [{'id': caso.id, 'temperatura': caso.lead_id.sudo().dcasa_temperatura,
+                  'valor': cotizaciones[caso.id].amount_total if caso.id in cotizaciones else 0.0,
+                  'cantidad': sum(lin.product_uom_qty for lin in cotizaciones[caso.id].order_line
+                                  if not lin.display_type) if caso.id in cotizaciones else 0.0}
+                 for caso in self]
+        puntos = R.puntuaciones(filas, ajustes.peso_valor, ajustes.peso_interes)
+        for caso in self:
+            caso.puntuacion = puntos.get(caso.id, 0.0)
+
+    @api.depends('etapa', 'conversacion_id.ultimo_mensaje_cliente', 'conversacion_oficial_id.ultimo_mensaje_cliente',
+                 'volvio_oficial_en')
+    def _compute_contacto(self):
+        estados = self._estado_de_contacto()
+        for caso in self:
+            se_puede, por_que, cuando = estados[caso.id]
+            caso.se_puede_escribir, caso.por_que_no_escribir, caso.cuando_se_puede = se_puede, por_que, cuando
+
+    @api.private
+    def _estado_de_contacto(self, ajustes=None, ahora=None):
+        """``{caso.id: (se_puede, por_qué_no, cuándo_sí)}``: si se le puede escribir por el QR ahora, y si no, por qué y
+        cuándo sí. Une los frenos de siempre del QR (``_dcasa_qr_disponible`` y ``_dcasa_motivo_para_no_escribir``), el
+        botón
+        rojo y «volvió por el oficial». Una sola pregunta al Worker (la salud del puente) para todos los casos. Si se
+        puede pero no sale enseguida (los minutos entre mensajes, el horario), ``cuándo_sí`` es cuándo sale."""
+        Conversacion = self.env['dcasa.conversacion']
+        ajustes_juan = ajustes or self.env['dcasa.juan.ajustes'].obtener()
+        za = self.env['dcasa.za.ajustes'].obtener()
+        ahora = ahora or fields.Datetime.now()
+        horario = ajustes_juan.horario()
+        qr = None
+        cuando_sale = False
+        salida = {}
+        for caso in self:
+            if caso.etapa not in R.ETAPAS_ABIERTAS:
+                salida[caso.id] = (False, self.env._('El caso ya está cerrado.'), False)
+                continue
+            if za.pausada:
+                salida[caso.id] = (False, self.env._('La Zona está pausada (botón rojo).'), False)
+                continue
+            if qr is None:
+                qr = Conversacion._dcasa_qr_disponible(ajustes_juan)
+            if not qr[0]:
+                salida[caso.id] = (False, qr[1], False)
+                continue
+            partner = caso.partner_id.sudo()
+            if partner.dcasa_no_contactar:
+                salida[caso.id] = (False, self.env._('%s pidió que no le escribamos.', partner.display_name), False)
+                continue
+            oficial, chat_qr = caso.conversacion_oficial_id.sudo(), caso.conversacion_id.sudo()
+            volvio = caso._volvio_por_el_oficial(ahora)
+            if volvio:
+                salida[caso.id] = (False, self.env._(
+                    'Volvió a escribir por el WhatsApp oficial el %s: lo atiende Juan o la vendedora y la Zona no '
+                    'escribe ahí. Cuando se cierre la ventana de 24 horas se le puede escribir por el QR.',
+                    H.texto_fecha_hora(oficial.ultimo_mensaje_cliente, horario)),
+                    oficial.ultimo_mensaje_cliente + Q.VENTANA_24H)
+                continue
+            if chat_qr and chat_qr.ultimo_mensaje_cliente:
+                salida[caso.id] = (True, '', False)   # ya contestó por este número: no es un primer mensaje
+                continue
+            freno = Conversacion._dcasa_motivo_para_no_escribir(partner, MOTIVO_EN_EL_LIBRO, ajustes_juan, ahora,
+                                                                origen=oficial or None)
+            if freno:
+                salida[caso.id] = (False, freno, False)
+                continue
+            if cuando_sale is False:
+                cuando_sale = Conversacion._za_cuando_sale(ajustes_juan, ahora)
+            salida[caso.id] = (True, '', cuando_sale)
+        return salida
+
+    def _volvio_por_el_oficial(self, ahora=None):
+        """¿El cliente está activo por el WhatsApp oficial (se le puede contestar por ahí: ventana de 24 horas abierta)
+        y
+        escribió ahí después que por el QR? Entonces es de Juan o de la vendedora y la Zona no escribe."""
+        self.ensure_one()
+        ahora = ahora or fields.Datetime.now()
+        oficial, qr = self.conversacion_oficial_id.sudo(), self.conversacion_id.sudo()
+        ultimo = oficial.ultimo_mensaje_cliente
+        if not ultimo or not Q.ventana_abierta(oficial.canal, ultimo, ahora):
+            return False
+        contesto_por_el_qr = bool(qr and qr.ultimo_mensaje_cliente and qr.ultimo_mensaje_cliente >= ultimo)
+        return ultimo > self.pasado_en and not contesto_por_el_qr
+
+    # ------------------------------------------------------------------
+    # Abrir un caso
+    # ------------------------------------------------------------------
+
+    @api.private
+    @api.model
+    def _persona_por_turno(self):
+        """A quién le toca el caso nuevo: por turnos y parejo entre las personas de la Zona que reciben (la que lleva
+        menos
+        casos abiertos; con empate, la que lleva más tiempo sin recibir)."""
+        personas = self.env['res.users']._za_personas()
+        recibe = personas.filtered('dcasa_disponible') or personas
+        if not recibe:
+            return personas
+        cuentas = {u.id: 0 for u in recibe}
+        for persona, n in self._read_group([('abierto', '=', True), ('persona_id', 'in', recibe.ids)],
+                                           ['persona_id'], ['__count']):
+            cuentas[persona.id] = n
+        ultima = {}
+        for fila in self.sudo().search_read([('persona_id', 'in', recibe.ids)], ['persona_id', 'id'],
+                                            order='id desc', limit=200):
+            ultima.setdefault(fila['persona_id'][0], fila['id'])
+        return min(recibe, key=lambda u: (cuentas[u.id], ultima.get(u.id, 0), u.id))
+
+    @api.private
+    @api.model
+    def _vendedora_de_origen(self, lead, conv):
+        """De quién era el cliente: la vendedora de su oportunidad o la que atendía su chat; si no, la última que le
+        escribió. Con ella firma la Zona. Vacío si nunca lo tuvo una vendedora (firma «el equipo de D'CASA»)."""
+        personas = self.env['res.users']._za_personas() | self.env['res.users']._za_agentes()
+        juan = self.env.ref('dcasa_conversaciones.user_juan', raise_if_not_found=False)
+        candidatas = [lead.user_id if lead else None, conv.asignada_a if conv else None]
+        if conv:
+            ultimo = self.env['dcasa.mensaje'].sudo().search([
+                ('conversacion_id', '=', conv.id), ('autor', '=', 'vendedora'), ('tipo', '=', 'mensaje'),
+                ('usuario_id', '!=', False)], order='id desc', limit=1)
+            candidatas.append(ultimo.usuario_id)
+        for usuario in candidatas:
+            if usuario and usuario.active and not usuario.share and usuario != juan and usuario not in personas:
+                return usuario
+        return self.env['res.users']
+
+    @api.private
+    @api.model
+    def _abrir(self, partner, motivo, lead=None, oficial=None, texto=None, desde=None, ingreso_por='sofia',
+               origen='sofia', usuario=None, canal='sofia', persona=None):
+        """Abre un caso en la cola (con sudo: quien llama ya comprobó que se puede). Si el cliente ya tiene uno abierto,
+        devuelve ese (no duplica). Deja el pase en el libro, los hitos de la ruta y el chat oficial «congelado» para la
+        vendedora."""
+        Caso = self.sudo()
+        dominio = [('abierto', '=', True)]
+        dominio += ['|', ('partner_id', '=', partner.id), ('lead_id', '=', lead.id)] if lead \
+            else [('partner_id', '=', partner.id)]
+        abierto = Caso.search(dominio, limit=1)
+        if abierto:
+            return abierto
+        origen_vendedora = self._vendedora_de_origen(lead, oficial) if origen == 'sofia' else self.env['res.users']
+        persona = persona if persona is not None else self._persona_por_turno()
+        ahora = fields.Datetime.now()
+        valores = {
+            'partner_id': partner.id, 'lead_id': lead.id if lead else False,
+            'conversacion_oficial_id': oficial.id if oficial else False, 'motivo_ingreso': motivo,
+            'motivo_texto': (texto or '')[:300] or False, 'desde': desde or False, 'pasado_en': ahora,
+            'nuevo_en': ahora,
+            'ingreso_por': ingreso_por, 'origen': origen, 'vendedora_origen_id': origen_vendedora.id or False,
+            'persona_id': persona.id if persona else False,
+        }
+        try:
+            with self.env.cr.savepoint():
+                caso = Caso.create(valores)
+        except UniqueViolation:   # otra revisión lo abrió un instante antes: no es un error
+            return Caso.search([('abierto', '=', True), ('partner_id', '=', partner.id)], limit=1)
+        if oficial:
+            oficial.sudo().write({'dcasa_za_caso_id': caso.id, 'dcasa_za_corte': ahora, 'dcasa_za_oculta': False})
+        if lead:
+            lead.sudo().write({'dcasa_za_caso_id': caso.id})
+        # Si el cliente ya tenía chat por el QR (le mandaron una factura, por ejemplo), es el de la Zona.
+        chat_qr = self.env['dcasa.conversacion']._dcasa_conversacion_qr(partner)
+        if chat_qr:
+            caso._ligar_chat_qr(chat_qr)
+        Evento = self.env['dcasa.za.evento']
+        Evento._anotar(caso, 'ingreso', canal, texto or dict(R.MOTIVOS_DE_INGRESO).get(motivo), usuario,
+                       datos={'motivo': motivo, 'origen': origen, 'ingreso_por': ingreso_por})
+        if persona:
+            Evento._anotar(caso, 'asignacion', 'sistema', self.env._('Le tocó a %s por turno.', persona.name), persona)
+        caso._anotar_la_ruta(oficial, ahora, usuario)
+        return caso
+
+    def _anotar_la_ruta(self, oficial, ahora, usuario=None):
+        """Los hitos del recorrido hasta aquí: llegó por Juan, pasó a una vendedora, venció la ventana y entró."""
+        self.ensure_one()
+        Ruta = self.env['dcasa.za.ruta']
+        partner = self.partner_id
+        if oficial:
+            Ruta._anotar(partner, 'llego_juan', oficial.inicio or oficial.create_date, self, detalle=oficial.canal)
+            reparto = self.env['dcasa.reparto'].sudo().search([('conversacion_id', '=', oficial.id)], order='id',
+                                                              limit=1)
+            if reparto:
+                Ruta._anotar(partner, 'paso_vendedora', reparto.momento, self, reparto.usuario_id)
+            elif self.vendedora_origen_id:
+                Ruta._anotar(partner, 'paso_vendedora', oficial.inicio or oficial.create_date, self,
+                             self.vendedora_origen_id)
+        if self.desde:
+            Ruta._anotar(partner, 'vencio_ventana', self.desde, self)
+        Ruta._anotar(partner, 'entro_zona', ahora, self, usuario)
+
+    @api.private
+    def _ligar_chat_qr(self, chat):
+        """El chat del QR de este cliente es el de la Zona: se liga al caso y se esconde del equipo de ventas."""
+        self.ensure_one()
+        chat = chat.sudo()
+        if self.conversacion_id and self.conversacion_id != chat:
+            return
+        chat.write({'dcasa_za_caso_id': self.id, 'dcasa_za_oculta': True, 'dcasa_za_corte': fields.Datetime.now()})
+        if self.conversacion_id != chat:
+            self.sudo().write({'conversacion_id': chat.id})
+
+    # ------------------------------------------------------------------
+    # Cambios de etapa
+    # ------------------------------------------------------------------
+
+    @api.private
+    def _subir_a(self, etapa, canal='sistema', usuario=None, detalle=None):
+        """Sube el caso a ``etapa`` si es un paso adelante (el embudo nunca retrocede) y deja la fecha y el libro."""
+        self.ensure_one()
+        if self.etapa in R.ETAPAS_FINALES or R.ORDEN_DE_ETAPA[etapa] <= R.ORDEN_DE_ETAPA[self.etapa]:
+            return False
+        antes = self.etapa
+        self.sudo().write({'etapa': etapa, f'{etapa}_en': fields.Datetime.now()})
+        self.env['dcasa.za.evento']._anotar(self, 'etapa', canal, detalle or self.env._(
+            'De «%(antes)s» a «%(ahora)s».', antes=dict(R.ETAPAS)[antes], ahora=dict(R.ETAPAS)[etapa]), usuario,
+            datos={'de': antes, 'a': etapa})
+        return True
+
+    @api.private
+    def _terminar(self, etapa, canal='sistema', usuario=None, motivo=None, nota=None, detalle=None, tipo='cierre'):
+        """Cierra el caso (``cerrado`` = se vendió, ``perdido`` = se descartó). Libera el candado y, si la Zona lo
+        perdió por una razón, la deja escrita. El chat y el historial no se tocan."""
+        self.ensure_one()
+        if self.etapa in R.ETAPAS_FINALES:
+            return False
+        valores = {'etapa': etapa, f'{etapa}_en': fields.Datetime.now(), 'reclamado_por': False,
+                   'reclamado_hasta': False, 'espera_persona': False, 'espera_persona_nota': False,
+                   'espera_persona_a_id': False}
+        if etapa == 'perdido':
+            valores.update({'motivo_perdida': motivo or 'otro', 'motivo_perdida_nota': (nota or '')[:200] or False})
+        self.sudo().write(valores)
+        self.env['dcasa.za.evento']._anotar(
+            self, tipo, canal, detalle or (dict(R.MOTIVOS_DE_PERDIDA).get(motivo) if etapa == 'perdido' else
+                                           self.env._('Se cerró la venta.')), usuario,
+            datos={'etapa': etapa, 'motivo': motivo, 'nota': nota})
+        return True
+
+    # ------------------------------------------------------------------
+    # El mantenimiento (cada 30 minutos)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _cron_mantenimiento(self):
+        """Pone al día los casos abiertos con lo que pasó fuera de la Zona: si su oportunidad se ganó o se perdió, el
+        caso
+        se cierra; si se cotizó, sube a «Cotizado». Nunca falla por un caso raro. Devuelve cuántos movió."""
+        movidos = 0
+        for caso in self.sudo().search([('abierto', '=', True)], limit=2000):
+            try:
+                with self.env.cr.savepoint():
+                    movidos += 1 if caso._sincronizar() else 0
+            except Exception:   # noqa: BLE001 — un caso raro no deja a los demás sin revisar
+                _logger.exception('Zona de Ataque: no pude poner al día el caso %s', caso.id)
+        return movidos
+
+    @api.private
+    def _sincronizar(self):
+        """Lo que pasó con su oportunidad: ganada = «Cerrado»; perdida o archivada = «Perdido» (otro). Si ya tiene una
+        cotización abierta hecha después del pase, sube a «Cotizado»."""
+        self.ensure_one()
+        lead = self.lead_id
+        if lead:
+            if lead.won_status == 'won':
+                return self._terminar('cerrado', detalle=self.env._('La oportunidad se ganó.'), tipo='venta')
+            if lead.won_status == 'lost' or not lead.active:
+                return self._terminar('perdido', motivo='otro', nota=self.env._('La oportunidad se cerró.'))
+        orden = self._cotizaciones_abiertas().get(self.id)
+        if orden and orden.create_date and orden.create_date >= self.pasado_en:
+            return self._subir_a('cotizado', detalle=self.env._('Tiene la cotización %s.', orden.name))
+        return False
+
+    @api.private
+    def _cerrar_las_de(self, partner, motivo='otro', nota=None, canal='sistema'):
+        """Cierra los casos abiertos de ``partner`` (pidió que no lo contacten, compró por otro lado…)."""
+        for caso in self.sudo().search([('abierto', '=', True), ('partner_id', '=', partner.id)]):
+            caso._terminar('perdido', canal, motivo=motivo, nota=nota)
+
+    @api.private
+    def _error_si_cerrado(self):
+        self.ensure_one()
+        if self.etapa not in R.ETAPAS_ABIERTAS:
+            raise UserError(self.env._('Ese caso ya está cerrado.'))

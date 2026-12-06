@@ -153,7 +153,8 @@ El estado tiene seis posibilidades:
 Lo que más delata a un bot no es lo que dice, sino **cómo** escribe. Ya está puesto:
 
 - **Topes de envío** (se pueden bajar, no conviene subirlos): 10 mensajes por minuto, 400 por día, 30 por
-  hora a una misma persona, y **15 personas nuevas por día** (gente que nunca te escribió).
+  hora a una misma persona, y **15 personas nuevas por día** (gente que nunca te escribió; con `LIMITE_FRIOS_DIA` en
+  0 no hay este tope, como pide la Zona de Ataque: entonces te protegen el botón rojo y el «un solo intento»).
 - **El asistente solo contesta** a quien escribe. Los seguimientos son los dos que tú decidiste (a las 5 horas
   y a los 5 días), nunca campañas masivas.
 - **Escribir primero** (el WhatsApp de seguimiento) tiene sus propios frenos en Odoo
@@ -338,10 +339,13 @@ siempre en la cabecera `Authorization: Bearer`; **nunca en la URL** (no se acept
 
 Variables (en `puente-wa/wrangler.jsonc`): `PUENTE_ACTIVO`, `PUENTE_BASE_URL`, `MEDIOS_HOSTS_PERMITIDOS`
 (dominios de los que se descargan medios: por defecto `dcasapty.com` y `dcasapty.workers.dev`),
-`LIMITE_POR_MINUTO`, `LIMITE_POR_DIA`, `LIMITE_POR_DESTINATARIO_HORA`, `LIMITE_FRIOS_DIA`,
-`VERIFICAR_NUMERO_FRIO` («on»; «off» solo como salida de emergencia si WhatsApp cambia esa consulta y empieza a
-negar números buenos), `ALERTA_MINUTOS`, `ALERTA_REAVISO_MINUTOS`, `COPIA_R2`. El mínimo entre burbujas (1 s) no
-baja de eso aunque se configure menos.
+`LIMITE_POR_MINUTO`, `LIMITE_POR_DIA`, `LIMITE_POR_DESTINATARIO_HORA`, `LIMITE_FRIOS_DIA` (personas nuevas por día,
+15 de fábrica; **«0» = sin tope**: nunca contesta 429 «frios», es lo que usa la Zona de Ataque; el máximo es 1000 y un
+valor vacío, negativo o raro vuelve a 15, nunca a «sin tope»; se queda en 15 hasta que la dueña encienda la Zona «sin
+tope»: entonces se pone `"0"` en `puente-wa/wrangler.jsonc` y se despliega el puente), `VERIFICAR_NUMERO_FRIO`
+(«on»; «off» solo como salida de emergencia si WhatsApp cambia esa consulta y empieza a negar números buenos),
+`ALERTA_MINUTOS`, `ALERTA_REAVISO_MINUTOS`, `COPIA_R2`. El mínimo entre burbujas (1 s) no baja de eso aunque se
+configure menos.
 
 Qué hace el puente con cada cierre de WhatsApp (`contenedor.ultimoCierre`):
 

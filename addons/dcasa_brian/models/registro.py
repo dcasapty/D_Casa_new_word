@@ -34,6 +34,12 @@ Contrato de una herramienta::
 La función devuelve un ``dict``. Para errores de uso levanta ``BrianError`` con un mensaje
 en español que el modelo pueda entender y corregir.
 
+Agentes de IA (docs/ZONA_DE_ATAQUE.md, contrato C3): ``agentes=True`` en el decorador abre la herramienta a los
+«usuarios agente» (los miembros de un grupo marcado como agente, ver ``agentes.py``). Un usuario agente SOLO ve y corre
+las herramientas con ``agentes=True`` (también en ``tools/list`` del MCP); por omisión es ``False``, así que ninguna
+herramienta nueva se les abre sin decirlo. Los usuarios normales no cambian. Aun con ``agentes=True``, lo que la dueña
+dejó siempre bloqueado (confirmar pagos, borrar o editar el historial) no se les abre (``agentes.py``).
+
 Pensado para modelos pequeños: nombres en español con verbo + objeto, pocos parámetros,
 tipos simples, descripciones cortas con ejemplos, y ``catalogo(consulta=…)`` que entrega
 solo las herramientas relevantes para el mensaje (ver ``seleccionar``).
@@ -43,13 +49,19 @@ import logging
 import re
 import time
 import unicodedata
+from datetime import timedelta
 
-from odoo import api, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
 NIVELES = ('lectura', 'construccion', 'sensible')
+
+# El «turno» de un cliente MCP (ver ``estado_de_turno_mcp``).
+MINUTOS_TURNO_MCP = 10
+MENSAJE_AGENTE_NO_CONFIRMA = ('Un agente no confirma sus propias acciones sensibles: las confirma una persona de la '
+                              'Zona de Ataque, de Gerencia o un administrador, en el panel de Odoo.')
 
 CATEGORIAS = {
     'general': 'Pantalla actual, búsqueda en todo, abrir pantallas, la Guía, ayuda',
@@ -117,7 +129,8 @@ def tapar(valor):
 
 
 def herramienta(nombre, descripcion, parametros=None, requeridos=(), nivel='lectura', categoria='general',
-                grupos=(), ejemplos=(), segura_con_adjuntos=False, texto_externo=False, privado=False):
+                grupos=(), ejemplos=(), segura_con_adjuntos=False, texto_externo=False, privado=False,
+                agentes=False):
     """Marca un método de ``brian.herramientas`` como herramienta de Brian.
 
     ``segura_con_adjuntos``: solo para herramientas de construcción que únicamente dejan un
@@ -132,6 +145,11 @@ def herramienta(nombre, descripcion, parametros=None, requeridos=(), nivel='lect
     coordenadas, secretos de enlaces ni teléfonos) apenas la acción se cierra (``brian.accion.marcar``); mientras espera
     confirmación los argumentos siguen enteros, porque con ellos se corre. Lo que ve el modelo lo decide la herramienta:
     que no devuelva lo que no debe ver.
+
+    ``agentes``: la herramienta también la ve y la corre un usuario agente (un agente de IA por el MCP). Quien la marca
+    asegura que es segura para un agente: que devuelve el texto de los clientes como dato (``texto_externo``), sin
+    celulares ni adjuntos sensibles, y que sus frenos están en el servidor. Lo sensible sigue quedando «por
+    confirmar» y lo confirma una persona (ver ``confirmar_de_agente``).
     """
     if nivel not in NIVELES:
         raise ValueError(f'Nivel desconocido: {nivel}')
@@ -151,6 +169,7 @@ def herramienta(nombre, descripcion, parametros=None, requeridos=(), nivel='lect
             'segura_con_adjuntos': bool(segura_con_adjuntos),
             'texto_externo': bool(texto_externo),
             'privado': bool(privado),
+            'agentes': bool(agentes),
             'metodo': metodo.__name__,
         }
         return metodo
@@ -248,9 +267,38 @@ class BrianHerramientas(models.AbstractModel):
 
     @api.model
     def _disponible(self, spec):
+        """¿Esta herramienta es para el usuario actual? Sus grupos; y si es un usuario agente (un agente de IA), además
+        solo las de la lista permitida (``agentes=True``, menos lo que está bloqueado siempre) y con los grupos que
+        ``_grupos_de_agente`` pida."""
         usuario = self.env.user
+        grupos = spec['grupos']
+        if usuario._brian_es_agente():
+            if not self._permitida_a_agentes(spec):
+                return False
+            grupos = self._grupos_de_agente(spec)
+        return self._cumple_grupos(usuario, grupos)
+
+    @api.model
+    def _cumple_grupos(self, usuario, grupos):
         return all(any(usuario.has_group(g) for g in grupo) if isinstance(grupo, (tuple, list))
-                   else usuario.has_group(grupo) for grupo in spec['grupos'])
+                   else usuario.has_group(grupo) for grupo in grupos)
+
+    @api.model
+    def _permitida_a_agentes(self, spec):
+        """La lista permitida de los agentes: ``agentes=True`` (o el nombre en ``_nombres_para_agentes``) y que no sea
+        de lo que está bloqueado SIEMPRE para ellos (confirmar pagos, borrar o editar el historial)."""
+        Agentes = self.env['brian.agentes']
+        if Agentes.motivo_bloqueo(spec):
+            return False
+        return bool(spec.get('agentes')) or spec['nombre'] in Agentes.nombres_para_agentes()
+
+    @api.model
+    def _grupos_de_agente(self, spec):
+        """PUNTO DE EXTENSIÓN. Los grupos que pide la herramienta cuando la usa un usuario agente. Por omisión, los
+        suyos (``spec['grupos']``): un agente de Gerencia usa las de Gerencia. El módulo de la Zona de Ataque lo
+        sobrescribe para que su agente (sin Gerencia) vea las herramientas de conversaciones: devuelve el mismo formato
+        de ``grupos`` (una tupla; una tupla dentro pide ALGUNO de sus grupos)."""
+        return spec['grupos']
 
     @api.private
     @api.model
@@ -406,6 +454,49 @@ class BrianHerramientas(models.AbstractModel):
         accion.marcar('hecha', resultado=datos, duracion_ms=ms())
         return {'ok': True, 'datos': datos}
 
+    # ------------------------------------------------------------------
+    # El «turno» de un cliente MCP
+    # ------------------------------------------------------------------
+
+    @api.private
+    @api.model
+    def estado_de_turno_mcp(self):
+        """El estado del turno para una llamada por MCP: ``{'canal': 'mcp', 'agente': bool, 'texto_externo': bool}``.
+
+        Un cliente MCP no tiene «turnos» (cada ``tools/call`` es una petición suelta): sin esto, la defensa
+        ``texto_externo`` no hacía nada por MCP (el estado del turno solo lo creaba el chat). Aquí el turno es la
+        ventana de ``dcasa_brian.mcp_turno_minutos`` minutos (10 de fábrica): si en ese lapso este mismo usuario leyó,
+        por MCP, texto que escribió un cliente (una herramienta ``texto_externo``), lo de construcción pide visto bueno
+        ahora. Se lee de la auditoría (``brian.accion``), no de la memoria del proceso: vale con varios procesos y
+        sobrevive a un reinicio."""
+        usuario = self.env.user
+        return {'canal': 'mcp', 'agente': bool(usuario._brian_es_agente()),
+                'texto_externo': self._leyo_texto_de_clientes_por_mcp(usuario)}
+
+    @api.model
+    def _minutos_de_turno_mcp(self):
+        try:
+            valor = int(self.env['ir.config_parameter'].sudo().get_param(
+                'dcasa_brian.mcp_turno_minutos', MINUTOS_TURNO_MCP))
+        except (TypeError, ValueError):
+            valor = MINUTOS_TURNO_MCP
+        return max(valor, 0)
+
+    @api.model
+    def _leyo_texto_de_clientes_por_mcp(self, usuario):
+        minutos = self._minutos_de_turno_mcp()
+        nombres = [nombre for nombre, spec in self._todas().items() if spec.get('texto_externo')]
+        if not minutos or not nombres:
+            return False
+        desde = fields.Datetime.now() - timedelta(minutes=minutos)
+        return bool(self.env['brian.accion'].sudo().search_count([
+            ('create_uid', '=', usuario.id), ('canal', '=', 'mcp'), ('estado', '=', 'hecha'),
+            ('herramienta', 'in', nombres), ('create_date', '>=', desde)], limit=1))
+
+    # ------------------------------------------------------------------
+    # Confirmar
+    # ------------------------------------------------------------------
+
     @api.private
     @api.model
     def confirmar(self, accion_id):
@@ -413,6 +504,9 @@ class BrianHerramientas(models.AbstractModel):
         accion = self.env['brian.accion'].browse(accion_id).exists()
         if not accion or accion.create_uid != self.env.user or accion.estado != 'por_confirmar':
             return {'ok': False, 'error': 'Esa acción ya no está pendiente de confirmación.'}
+        if accion.create_uid._brian_es_agente():
+            # Un agente nunca confirma su propia acción: la confirma una persona (``confirmar_de_agente``).
+            return {'ok': False, 'error': MENSAJE_AGENTE_NO_CONFIRMA}
         spec = self._todas().get(accion.herramienta)
         if not spec or not self._disponible(spec):
             accion.marcar('error', error='La herramienta ya no existe o ya no tienes permiso para usarla.')
@@ -431,4 +525,71 @@ class BrianHerramientas(models.AbstractModel):
         accion = self.env['brian.accion'].browse(accion_id).exists()
         if accion and accion.create_uid == self.env.user and accion.estado == 'por_confirmar':
             accion.marcar('rechazada')
+        return {'ok': True}
+
+    # ------------------------------------------------------------------
+    # Las acciones sensibles de un agente las confirma una PERSONA
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _accion_de_agente_para_decidir(self, accion_id):
+        """``(acción, error)``: la acción de un agente que espera confirmación, tomada con candado de fila (dos personas
+        pulsando «Permitir» a la vez no la corren dos veces), o el error en español si ya no se puede decidir."""
+        if isinstance(accion_id, bool) or not isinstance(accion_id, int) or accion_id < 1:
+            return None, 'Esa acción ya no está pendiente de confirmación.'
+        accion = self.env['brian.accion'].sudo().browse(accion_id).exists()
+        if not accion:
+            return None, 'Esa acción ya no está pendiente de confirmación.'
+        self.env.cr.execute('SELECT id FROM brian_accion WHERE id = %s FOR UPDATE', [accion.id])
+        accion.invalidate_recordset()
+        if accion.estado != 'por_confirmar':
+            return None, 'Esa acción ya no está pendiente de confirmación.'
+        agente = accion.create_uid
+        persona = self.env.user
+        if not agente._brian_es_agente():
+            return None, 'Esa acción no es de un agente: la confirma quien la pidió.'
+        if agente == persona:
+            return None, MENSAJE_AGENTE_NO_CONFIRMA
+        if not persona._brian_puede_confirmar_agentes():
+            return None, ('Las acciones de un agente las confirma una persona de la Zona de Ataque, de Gerencia o '
+                          'un administrador: tú no.')
+        return accion, None
+
+    @api.private
+    @api.model
+    def confirmar_de_agente(self, accion_id):
+        """Una PERSONA (de la Zona, de Gerencia o un administrador) permite la acción sensible que propuso un agente.
+
+        La acción corre COMO EL AGENTE (con los permisos del agente y su nombre como autor) y queda ``confirmado_por``
+        en ``brian.accion``. Nunca la confirma el propio agente ni otro agente (tampoco ``confirmar``, la del dueño, que
+        rechaza la acción de un agente). Con los agentes pausados, no corre. Es privado: lo llaman la pantalla, el botón
+        del registro y Telegram, que ya saben quién es la persona (``self.env.user``); nunca el MCP.
+        """
+        accion, error = self._accion_de_agente_para_decidir(accion_id)
+        if error:
+            return {'ok': False, 'error': error}
+        persona, agente = self.env.user, accion.create_uid
+        como_agente = self.with_user(agente)
+        spec = self._todas().get(accion.herramienta)
+        if not spec or not como_agente._disponible(spec):
+            accion.marcar('error', error='La herramienta ya no existe o el agente ya no tiene permiso para usarla.')
+            return {'ok': False, 'error': 'Esa herramienta ya no está disponible para el agente.'}
+        argumentos = json.loads(accion.argumentos or '{}')
+        try:
+            self.env['brian.politica'].with_user(agente).verificar(spec, argumentos)
+        except BrianError as error:
+            accion.marcar('bloqueada', error=str(error))
+            return {'ok': False, 'error': str(error)}
+        # Quién la permitió queda escrito ANTES de correrla: si la herramienta falla, igual se sabe quién dio el visto.
+        accion.marcar('por_confirmar', confirmado_por=persona.id)
+        return como_agente._correr(spec, argumentos, accion)
+
+    @api.private
+    @api.model
+    def rechazar_de_agente(self, accion_id):
+        """Una persona descarta la acción sensible de un agente (no se hace nada)."""
+        accion, error = self._accion_de_agente_para_decidir(accion_id)
+        if error:
+            return {'ok': False, 'error': error}
+        accion.marcar('rechazada', error=f'Rechazada por {self.env.user.name}.')
         return {'ok': True}

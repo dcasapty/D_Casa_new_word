@@ -754,7 +754,7 @@ export class PuenteWa extends Container<Env> {
         por_minuto: cfg.porMinuto,
         por_dia: cfg.porDia,
         por_destinatario_hora: cfg.porDestinatarioHora,
-        personas_nuevas_por_dia: cfg.friosPorDia,
+        personas_nuevas_por_dia: cfg.friosPorDia, // 0 = sin tope (LIMITE_FRIOS_DIA="0")
       },
     };
   }

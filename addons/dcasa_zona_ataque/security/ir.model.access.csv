@@ -1,0 +1,15 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_za_caso_persona,dcasa.za.caso persona,model_dcasa_za_caso,group_za_persona,1,0,0,0
+access_za_caso_agente,dcasa.za.caso agente,model_dcasa_za_caso,group_za_agente,1,0,0,0
+access_za_caso_gerencia,dcasa.za.caso gerencia,model_dcasa_za_caso,sales_team.group_sale_manager,1,0,0,0
+access_za_caso_admin,dcasa.za.caso admin,model_dcasa_za_caso,base.group_system,1,0,0,0
+access_za_evento_gerencia,dcasa.za.evento gerencia,model_dcasa_za_evento,sales_team.group_sale_manager,1,0,0,0
+access_za_evento_admin,dcasa.za.evento admin,model_dcasa_za_evento,base.group_system,1,0,0,0
+access_za_ruta_gerencia,dcasa.za.ruta gerencia,model_dcasa_za_ruta,sales_team.group_sale_manager,1,0,0,0
+access_za_ruta_admin,dcasa.za.ruta admin,model_dcasa_za_ruta,base.group_system,1,0,0,0
+access_za_sesion_persona,dcasa.za.sesion persona,model_dcasa_za_sesion,group_za_persona,1,0,0,0
+access_za_sesion_gerencia,dcasa.za.sesion gerencia,model_dcasa_za_sesion,sales_team.group_sale_manager,1,0,0,0
+access_za_ajustes_persona,dcasa.za.ajustes persona,model_dcasa_za_ajustes,group_za_persona,1,0,0,0
+access_za_ajustes_agente,dcasa.za.ajustes agente,model_dcasa_za_ajustes,group_za_agente,1,0,0,0
+access_za_ajustes_gerencia,dcasa.za.ajustes gerencia,model_dcasa_za_ajustes,sales_team.group_sale_manager,1,1,0,0
+access_za_ajustes_admin,dcasa.za.ajustes admin,model_dcasa_za_ajustes,base.group_system,1,1,0,0

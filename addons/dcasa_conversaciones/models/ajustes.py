@@ -57,6 +57,9 @@ MODELOS_POR_PROVEEDOR = {
 }
 NIVELES_IA = ('rapido', 'inteligente')
 TIPOS_PRECIO = ('entrada', 'salida', 'cache')
+# «Primeros mensajes por día» (WhatsApp de seguimiento): 0 = SIN TOPE (docs/ZONA_DE_ATAQUE.md, contrato C4). El máximo
+# es el mismo que acepta el puente en LIMITE_FRIOS_DIA (puente-wa/contenedor/lib/ritmo.mjs, MAX_FRIOS_DIA).
+MAX_PRIMEROS_POR_DIA = 1000
 MAX_LECCIONES = 20
 MAX_LARGO_LECCION = 300
 # «Máximo de clientes esperándole a la vez» (reparto): de 0 (sin límite) a esto.
@@ -262,7 +265,9 @@ class JuanAjustes(models.Model):
     qr_primeros_por_dia = fields.Integer(
         'Primeros mensajes por día', default=10, tracking=True,
         help='Cuántas personas que nunca le escribieron a ese número se pueden contactar por día. Lo que no cabe sale '
-             'al día siguiente. Máximo 15 (el tope del puente).')
+             'al día siguiente. 0 = SIN TOPE. Ojo: el puente de WhatsApp tiene su propio tope (15 de fábrica); para '
+             'pasar de 15 o quitarlo hay que cambiarlo también allá (LIMITE_FRIOS_DIA = 0) o seguirá frenando él. '
+             'Máximo 1000.')
     qr_minutos_entre_primeros = fields.Integer(
         'Minutos entre un primer mensaje y otro', default=10, tracking=True,
         help='Para que no salgan todos juntos, como lo haría un robot.')
@@ -485,8 +490,9 @@ class JuanAjustes(models.Model):
     @api.constrains('qr_primeros_por_dia', 'qr_minutos_entre_primeros', 'qr_dias_sin_repetir')
     def _check_qr_seguimiento(self):
         for registro in self:
-            if not 1 <= registro.qr_primeros_por_dia <= 15:
-                raise ValidationError(self.env._('Los primeros mensajes por día van de 1 a 15 (el tope del puente).'))
+            if not 0 <= registro.qr_primeros_por_dia <= MAX_PRIMEROS_POR_DIA:
+                raise ValidationError(self.env._(
+                    'Los primeros mensajes por día van de 1 a %s (0 = sin tope).', MAX_PRIMEROS_POR_DIA))
             if not 0 <= registro.qr_minutos_entre_primeros <= 240:
                 raise ValidationError(self.env._('Los minutos entre un primer mensaje y otro van de 0 a 240.'))
             if not 1 <= registro.qr_dias_sin_repetir <= 365:

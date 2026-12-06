@@ -38,11 +38,11 @@ a acoso. Por eso:
 |---|---|
 | Viene **apagado**; solo funciona con el QR conectado | Ajustes de Juan › WhatsApp de seguimiento |
 | Nunca a quien pidió que no le escribamos (`No contactar`, vale en todos los canales; «BAJA» lo marca) | La ficha |
-| Tope de **personas nuevas por día** (de fábrica 10, máximo 15 = el tope del puente); lo que no cabe sale al día siguiente | Ajustes de Juan |
+| Tope de **personas nuevas por día** (de fábrica 10; **0 = sin tope**, hasta 1000; el puente tiene el suyo, 15 de fábrica, que se cambia aparte: `LIMITE_FRIOS_DIA`, ver `JUAN_PUENTE.md`); lo que no cabe sale al día siguiente | Ajustes de Juan |
 | **Minutos entre** un primer mensaje y otro (de fábrica 10) | Ajustes de Juan |
 | **Un solo intento**: si no contestó, no se le vuelve a escribir primero en N días (de fábrica 30; las facturas no cuentan) | Ajustes de Juan |
 | Fuera del horario laboral el mensaje queda **programado** para la apertura | Horario de Ajustes de Juan |
-| Si el puente llega a su tope del día (429 «fríos»), el mensaje queda **fallido con aviso** y no se reintenta días después | — |
+| Si el puente llega a su tope del día (429 «fríos»; con Odoo sin tope y el puente todavía en 15 también pasa), el mensaje queda **fallido con aviso** y no se reintenta días después | — |
 | Si el número **no tiene WhatsApp** (422 «sin_whatsapp» del puente), el mensaje queda **fallido al momento**, sin los 12 reintentos: «Ese número no tiene WhatsApp. Revisa el celular de la ficha o llámalo.» | — |
 | **Un primer mensaje a la vez**: dos personas aprobando en el mismo segundo no toman el mismo turno (la segunda repite su petición y toma el siguiente) | — |
 | «No insistir» va por la ficha **y por el número**: la misma persona con el chat en una ficha y la oportunidad en otra (el contacto y su empresa) no recibe dos primeros mensajes | — |
