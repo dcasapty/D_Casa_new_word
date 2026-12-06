@@ -59,16 +59,27 @@ para muchas objeciones («está caro», «lo voy a pensar», «lo consulto con m
 **Nunca**: «remate» o «¡CORRE!», prometer lo que no hay en stock, hablar mal de la competencia, presionar con mentiras.
 Sin mensajes favoritos propios ni ranking de mensajes (no hace falta).
 
-**Juan.** La persona puede **devolver la conversación al asistente** cuando se ausenta, duerme o descansa (como hoy lo
-hacen las vendedoras con «Devolver al asistente») y usar la ayuda de Juan para redactar («Sugerir»).
+**Juan en la Zona (piloto automático).** Como hoy con las vendedoras: la persona **toma el mando** cuando hace falta un
+humano y, pasado un **tiempo propio de la Zona** (ajuste, vacío hasta que ella lo ponga) o cuando ella lo **devuelve**
+(«Devolver al asistente»), **vuelve Juan**. Dentro de la Zona Juan trabaja como **piloto automático con el nombre de la
+vendedora original y las reglas de la Zona** (tope de descuento de la Zona, stock real, nunca confirma pagos): **contesta
+solo a quien escribe** (a cualquier hora, y puede cerrar la venta), hace **solo los 2 seguimientos** y **programa**
+mensajes para el horario laboral. Si el cliente le pregunta si es una persona, **dice la verdad** (es el asistente
+virtual de D'CASA). La persona también usa «Sugerir» de Juan para redactar.
 
-**Envíos masivos.** Sí («lo más práctico»), personalizados con nombre y producto, **los aprueba la persona sola**; se
-miden por respuestas, ventas y bajas.
+**Envíos masivos.** Sí, personalizados con nombre y producto; **Sofía arma la lista** (cada mañana) y **la persona la
+aprueba sola**; se miden por respuestas, ventas y bajas. Además, la ráfaga de 20 clientes (con límite por hora).
 
 **Agentes de IA** (Hark, Claude, Muse, Grok Bot… por el MCP de Brian). Pueden hacer todo **menos** esto, bloqueado
 siempre: **confirmar pagos · dar un descuento sobre el tope de la Zona · escribirle a un cliente que Sofía no pasó
 (ni por el oficial) · borrar o editar el historial**. Lo que cierre un agente **cuenta para la persona**. El gasto de IA
 tiene el **mismo control que Juan**. Las llaves las crean y quitan **gerencia y administración**.
+**Abrir la puerta del MCP:** hoy por el MCP **no se pueden ver ni contestar conversaciones**; la dueña quiere que los
+agentes autónomos (Muse, Grok Bot, Hark, Claude…) puedan **ver, contestar y gestionar dentro de D'CASA**, tanto la persona
+de la Zona (desde su plataforma, por ejemplo Grok Bot) como **ella y administración** («con herramientas suficientes»).
+Dos perfiles: el **agente de la Zona** (solo la cola de la Zona, solo el QR) y el **agente de gerencia/administración**:
+**lee y contesta todas las conversaciones, incluido el WhatsApp oficial**, siempre con los frenos de siempre (ventana de
+24 h, «No contactar», guardia de salida, bloqueos del agente).
 
 **Cómo se mide** (lo más importante para gerencia):
 * **Venta atribuida** = pagada hasta **30 días** después del último mensaje de la Zona (o de caer en la zona roja);
@@ -92,12 +103,14 @@ tiene el **mismo control que Juan**. Las llaves las crean y quitan **gerencia y 
   **pantalla aparte**; la persona tiene una pestaña **«Resultados»** con **sus** cifras y comisión **en tiempo real**; **no
   ve lo que venden las vendedoras**. Se ve el **recorrido completo** (embudo con gráfico, tabla y cifras finales).
 
-**El pago a la Zona (no está decidido; todo configurable, sin cifras de fábrica).** Puede ser comisión, salario o parte
-del bono por meta. La Zona probablemente no tenga salario pero sí **comisión por las ventas en que intervenga**. Venta
-cerrada **directo por la Zona**: la misma comisión que una vendedora. Cliente que **pasó por la Zona y compra en
-tienda**: **se divide la comisión** entre la vendedora y la Zona con un **porcentaje que fija gerencia** (30 %, 50 %…; **sin
-número de fábrica**). El **bono por meta de la Zona no tiene techo ni umbral** (no tiene salario). Se paga **igual que a las
-vendedoras**. Quién cobra por una venta cerrada por la Zona y entregada por una vendedora: **sin decidir**.
+**El pago a la Zona (configurable, sin cifras de fábrica).** Se deja listo **comisión y bono por meta**, con las cifras
+que la dueña pone en Ajustes (versión y vigencia hacia adelante). La Zona probablemente no tenga salario pero sí **comisión
+por las ventas en que intervenga**. Venta cerrada **directo por la Zona**: la misma comisión que una vendedora. Cliente
+que **pasó por la Zona y compra en tienda**, o venta **cerrada por la Zona y entregada por una vendedora**: **se divide la
+comisión** entre la vendedora y la Zona con un **porcentaje que fija gerencia** (30 %, 50 %…; **sin número de fábrica**). El
+**bono por meta de la Zona no tiene techo ni umbral** (no tiene salario). Se paga **igual que a las vendedoras**. **Ventas
+web:** la comisión web **no se divide ni se toca** (es solo de la gente de la web); la intervención de la Zona queda **como un
+dato** más (en la orden o factura), **no como comisión**.
 
 **Plan.** Lo antes posible y **completo**; primero ir a la acción (lista, mensajes, cerrar), después los resultados
 generales. **Todos los clientes desde el inicio** (sin prueba chica). **Capturas o video antes de cada producción.**
@@ -227,17 +240,19 @@ persona la tiene, Juan calla.
 | Agente → persona o Gerencia | `pasar_a_persona(a_quien, nota)` | Queda **«Espera a una persona»** con la nota; avisos por Telegram y actividad; el agente ya no puede escribir en ese chat. |
 | Persona toma | «Tomar» | `atiende = persona`; el agente se calla en ese chat al instante. |
 | Persona devuelve | «Devolver al agente» o **«Devolver al asistente»** (nota opcional) | Al agente de la Zona, o a **Juan** (la dueña lo pidió: como las vendedoras cuando se ausentan). |
-| Pausa | cada mensaje renueva la pausa | Si vence, **vuelve al agente de la Zona**; a Juan solo si la persona lo devolvió. |
+| Pausa | cada mensaje renueva la pausa | Si vence (**tiempo propio de la Zona**) o la persona la devuelve, **vuelve Juan en modo Zona** (piloto automático). |
 | Volvió por el oficial | automático | El caso queda «volvió por el oficial»: Juan o la vendedora; la Zona lo ve y no escribe. |
 | Vendedora → chat de la Zona | — | **No lo ve ni lo toma**: su vista queda **congelada** (solo lectura, hasta el día del pase, sin lo posterior). Gerencia sí. |
 | Zona cierra la venta | «Cerrar venta» | La orden vuelve al **panel de ventas** y el reparto de siempre se la da, **parejo**, a una vendedora; esa vendedora puede escribir **por el mismo QR en ese chat solo para la entrega** (excepción a «el QR es de la Zona»). Se marca como atribuida a la Zona. |
 | Facturas | botón «Enviar por WhatsApp» | Las vendedoras **siguen mandando facturas por el QR**; no es seguimiento y no cuenta como escribir primero a una persona nueva de la Zona. |
 | Agente de IA | MCP | Hace todo lo de la lista **menos** lo bloqueado (pagos, descuento sobre el tope, clientes que Sofía no pasó, borrar o editar historial). Lo que cierra cuenta para la persona. |
 
-Se sobrescribe, solo para conversaciones de la Zona: `_controla_bot` (el bot solo si la persona lo devolvió),
-`_normalizar_pausa` (vuelve al agente de la Zona y no a `bot`, salvo que la persona lo haya devuelto),
-`_estado_para_worker` (`bot_activo = false` mientras la tenga la Zona, así el Worker también calla),
-`_motivo_sin_seguimiento` (nada de seguimientos automáticos de Juan mientras la tenga la Zona). La vista de la
+Se sobrescribe, solo para conversaciones de la Zona: `_controla_bot` (Juan solo en **modo Zona**: reglas y firma de la
+Zona, con la vendedora original como nombre), `_normalizar_pausa` (al vencer la pausa propia de la Zona vuelve a Juan
+en modo Zona), `_estado_para_worker` (le dice al Worker que está en modo Zona y qué reglas aplicar: descuento máximo de
+la Zona, stock real, sin confirmar pagos, decir la verdad si le preguntan si es una persona),
+`_motivo_sin_seguimiento` (los **2 seguimientos** del piloto automático salen por aquí, con la guardia de salida). El
+Worker de Juan necesita un **modo Zona** (prompt y reglas propias; **se despliega Juan antes que Odoo**). La vista de la
 **vendedora** (la bandeja de siempre) se limita con una regla de registro: ve solo lo anterior al pase.
 
 ## La pantalla «Zona de Ataque» (CRM › Zona de Ataque)
@@ -361,9 +376,11 @@ resultados generales, con **todos los clientes desde el inicio**. Por eso:
    clics** (stock, envío, combos, tope de descuento de la Zona), **devolver la venta al panel de ventas** (reparto
    parejo), registrar cliente propio, programar mensajes, botón rojo, quitar el tope duro del puente, Guía y
    `PERMISOS.md`. Capturas a la dueña.
-2. **Agentes, ráfaga y masivo.** Herramientas MCP (lectura y escritura), `/odoo/revisar` en Juan (guardia de salida),
-   lista de agentes y claves con alcance `brian`, lo **bloqueado** para agentes, camino de confirmación, ráfaga con límite
-   por hora, envío masivo con vista previa y aprobación de la propia persona. Capturas.
+2. **Juan en modo Zona, agentes, ráfaga y masivo.** **Modo Zona de Juan** (piloto automático con el nombre de la vendedora,
+   2 seguimientos solos, programar, decir la verdad si le preguntan; ejemplos a la dueña antes de encenderlo), herramientas
+   MCP para **ver y contestar conversaciones** (perfil de la Zona y perfil de gerencia/administración), `/odoo/revisar` en
+   Juan (guardia de salida), lista de agentes y claves con alcance `brian`, lo **bloqueado** para agentes, camino de
+   confirmación, ráfaga con límite por hora, masivo con la lista de Sofía y aprobación de la propia persona. Capturas.
 3. **Medir.** Atribución (30 días, doble atribución en tienda, web por celular y enlace con código, filtro Juan /
    vendedoras / Zona), comisión repartible y configurable, pestaña «Resultados» y pantalla de gerencia (tres números
    estrella, antes vs con Zona, embudo, esfuerzo), comprobantes (bandeja de Caja, «pago de la Zona»), Telegram por cada
@@ -389,25 +406,20 @@ real **no está conectado**: todo se prueba con el doble (`SALUD_QR`, `JuanCase`
 6. **Topes de fábrica:** para personas nuevas **sin tope** (lo acepta); el resto son ajustes de gerencia, sin cifra de
    negocio de fábrica.
 
-## Pendientes (hay que cerrarlos con la dueña antes o durante la construcción)
+## Pendientes
 
-1. **Cómo se le paga a la persona** (comisión, salario, parte del bono por meta) y **quién cobra una venta cerrada por la
-   Zona y entregada por una vendedora**. El sistema lo deja **configurable** (vacío de fábrica); no se programa ninguna cifra
-   sin su «listo».
-2. **«Si son ataques a reventa»**: frase poco clara en la respuesta sobre comprobantes y avisos por Telegram. Preguntar qué
-   quiso decir (¿ventas que ya habían pasado por la Zona?, ¿ventas de reventa?).
-3. **«La guía o el piloto automático»**: hoy existen **«Devolver al asistente»** y **«Sugerir»** de Juan; confirmar que es eso
-   lo que quiere en la Zona y si quiere algo más (por ejemplo, un modo en que Juan sigue solo con una guía de la persona).
-4. **Muse, Grok Bot, Hark y «la IA de Meta (Muse Spark) que ya tiene D'CASA»**: el MCP de Brian ya sirve a cualquier cliente
-   MCP, pero hay que **verificar con ella cómo usa hoy esa IA** y qué quiere conectar, antes de prometer una integración.
-5. **Notificación al celular:** se propone **Telegram** (ya existe) más el aviso en pantalla; si quiere notificaciones de
-   la aplicación del celular, es otra pieza.
-6. **«Lo más práctico»** (envíos masivos): se interpretó como «sí, masivos, aprobados por la propia persona»; confirmar con
-   la primera pantalla.
-7. **Comisión web:** la comisión que hoy tienen ciertos usuarios por ventas web **sigue igual**; la Zona se suma como
-   atribución. Confirmar con la contadora que no hay doble pago de la misma comisión (ver `docs/VENDEDORES.md`).
-8. **Sofía y las vendedoras:** al quitarles «Seguir por WhatsApp de seguimiento», actualizar `docs/SEGUIMIENTO_QR.md` («en
-   ese número contestan Juan y las vendedoras») y la Guía.
+Los pendientes del primer diseño se **cerraron** con la ronda del 2026-12-06 (pago configurable; venta entregada: se
+divide; «ataques a reventa» era una frase mal dictada; el piloto automático es Juan en modo Zona; el MCP se abre a los
+agentes de la Zona y de gerencia; aviso al celular por Telegram; masivos: Sofía arma la lista; la comisión web no se toca).
+Queda por cuidar, durante la construcción:
+
+1. **El modo Zona de Juan** (prompt, tope de descuento propio, stock real, decir la verdad si le preguntan si es una
+   persona, 2 seguimientos solos): es una pieza grande en `juan/`; mostrar a la dueña ejemplos de mensajes antes de encenderlo.
+2. **Qué agentes y cómo se conectan** (Muse, Grok Bot, Hark): el MCP de Brian sirve a cualquier cliente MCP; la dueña
+   quiere que vean y contesten conversaciones. La primera prueba real la hace ella con el agente que escoja.
+3. **Actualizar** `docs/SEGUIMIENTO_QR.md` («en ese número contestan Juan y las vendedoras») y la Guía cuando salga.
+4. **Cifras de la dueña** (comisión de la Zona, % que se divide, bono, descuento máximo, tiempo de vuelta a Juan, tope de la
+   ráfaga): vacías de fábrica; no se enciende nada que dependa de una cifra hasta que ella la ponga.
 
 ## Riesgos
 
@@ -417,8 +429,12 @@ real **no está conectado**: todo se prueba con el doble (`SALUD_QR`, `JuanCase`
 * **Los mensajes salen con el nombre de la vendedora original** («soy Hillary de D'CASA») aunque los escriba otra persona o
   un agente: es lo que hace Sofía hoy y lo que pidió; si el cliente llama o va a la tienda preguntando por esa vendedora,
   ella tiene que poder reconocerlo. Se registra en el libro quién escribió de verdad.
-* **Agentes autónomos:** «pueden hacer todo» menos lo bloqueado; cada envío pasa por la guardia de salida y por el
-  botón rojo, y todo queda en la bitácora de Brian.
+* **Agentes autónomos y Juan en modo Zona:** «pueden hacer todo» menos lo bloqueado; cada envío pasa por la guardia de
+  salida y por el botón rojo, y todo queda en la bitácora de Brian. Juan escribe **él primero** los 2 seguimientos y **sin
+  tope** de personas nuevas: es lo que más expone al número; se enciende con el botón rojo a mano y con ejemplos aprobados.
+* **El agente de gerencia puede contestar por el WhatsApp oficial** (a diferencia del de la Zona): un error ahí le habla a
+  un cliente de Juan o de una vendedora; por eso vale la ventana de 24 h, «No contactar» y la guardia de salida, y queda
+  todo en la bitácora.
 * El puente nunca se ha conectado a un WhatsApp real: lo que solo se ve con uno real se ve el primer día.
 * Hay que desplegar **Juan** (ruta nueva) antes que Odoo; un Odoo nuevo con Juan viejo **no envía** (falla cerrado).
 * Dinero y permisos: no sube a producción sin revisión adversarial.
