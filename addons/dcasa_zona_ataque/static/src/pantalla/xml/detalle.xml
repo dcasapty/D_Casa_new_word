@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Un mensaje del chat. Los del WhatsApp oficial (contexto) se ven en gris y sin responder. -->
+    <t t-name="dcasa_zona_ataque.Mensaje">
+        <div t-if="m.tipo === 'aviso'" class="o_za_aviso_sistema" role="note">
+            <span t-esc="m.texto"/>
+        </div>
+        <article t-else="" class="o_za_msg" t-att-class="clase + (props.contexto ? ' o_contexto' : '')" t-att-data-mensaje="m.id">
+            <header class="o_za_msg_meta">
+                <span class="o_za_msg_autor" t-esc="autor"/>
+                <time class="o_za_msg_hora" t-att-datetime="m.ts" t-esc="hora"/>
+            </header>
+            <p t-if="m.texto" class="o_za_msg_texto" t-esc="m.texto"/>
+            <div t-if="imagenes.length" class="o_za_msg_fotos">
+                <a t-foreach="imagenes" t-as="a" t-key="a.id" class="o_za_msg_foto" t-att-href="a.url" target="_blank" rel="noopener noreferrer"
+                   t-att-aria-label="'Abrir la foto ' + a.nombre">
+                    <img t-att-src="a.miniatura or a.url" t-att-alt="a.nombre" loading="lazy"/>
+                    <span t-if="a.sensible" class="o_za_sensible">Sensible</span>
+                </a>
+            </div>
+            <ul t-if="otros.length" class="o_za_msg_archivos">
+                <li t-foreach="otros" t-as="a" t-key="a.id">
+                    <audio t-if="a.tipo === 'audio' and a.reproducir" controls="controls" preload="none" t-att-src="a.reproducir"/>
+                    <video t-elif="a.tipo === 'video' and a.reproducir" controls="controls" preload="none" t-att-src="a.reproducir"/>
+                    <a t-else="" t-att-href="a.url" target="_blank" rel="noopener noreferrer">
+                        <i class="fa fa-file-o" aria-hidden="true"/> <t t-esc="a.nombre"/> <span t-if="a.tamano" class="o_za_peso" t-esc="tamano(a.tamano)"/>
+                    </a>
+                    <span t-if="a.sensible" class="o_za_sensible">Sensible</span>
+                </li>
+            </ul>
+            <p t-if="estadoDeEnvio" class="o_za_msg_estado" t-att-class="estadoDeEnvio.clase" role="status" t-esc="estadoDeEnvio.texto"/>
+        </article>
+    </t>
+
+    <!-- El cliente abierto: su ficha, el chat del QR, lo del oficial como contexto, y la caja de escribir. -->
+    <t t-name="dcasa_zona_ataque.Detalle">
+        <article class="o_za_detalle" aria-labelledby="o_za_detalle_titulo">
+            <header class="o_za_detalle_cabeza">
+                <button t-if="props.estrecha" type="button" class="o_za_icono_boton o_za_volver" aria-label="Volver a la lista de clientes"
+                        t-on-click="props.alCerrar">
+                    <i class="fa fa-arrow-left" aria-hidden="true"/>
+                </button>
+                <span class="o_za_avatar_cliente" aria-hidden="true" t-esc="iniciales"/>
+                <div class="o_za_detalle_titulo">
+                    <h2 id="o_za_detalle_titulo" t-esc="nombre"/>
+                    <p t-if="fila">
+                        <t t-if="fila.cliente.celular"><i class="fa fa-whatsapp" aria-hidden="true"/> <t t-esc="fila.cliente.celular"/> · </t>
+                        <span class="o_za_etapa" t-att-class="'o_za_e_' + fila.etapa" t-esc="fila.etapa_nombre"/>
+                    </p>
+                </div>
+                <button t-if="!props.estrecha" type="button" class="o_za_icono_boton o_za_cerrar" aria-label="Cerrar el cliente"
+                        t-on-click="props.alCerrar">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </header>
+
+            <!-- No se pudo abrir. -->
+            <div t-if="state.error and !t" class="o_za_vacio o_za_detalle_falla" role="alert">
+                <span class="o_za_vacio_icono o_aviso" aria-hidden="true"><i class="fa fa-exclamation-triangle"/></span>
+                <h2>No se pudo abrir este cliente</h2>
+                <p t-esc="state.error"/>
+                <button type="button" class="btn btn-primary" t-on-click="() => this.cargar()">Intentar otra vez</button>
+            </div>
+
+            <t t-else="">
+                <!-- De quién es el turno (el candado) y lo que se puede hacer con el caso. -->
+                <section t-if="t" class="o_za_turno" t-att-class="turno.clase" aria-label="Turno y acciones">
+                    <p class="o_za_turno_texto" role="status">
+                        <i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <span t-esc="turno.texto"/>
+                    </p>
+                    <div class="o_za_turno_botones">
+                        <button type="button" class="o_za_btn o_za_tomar" t-if="puedeTomar" t-att-disabled="!!state.accionando"
+                                t-on-click="tomar">
+                            <i t-att-class="state.accionando === 'tomar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-hand-paper-o'" aria-hidden="true"/> Tomar
+                        </button>
+                        <button type="button" class="o_za_btn o_za_devolver" t-if="puedeDevolver" t-att-disabled="!!state.accionando"
+                                t-att-aria-expanded="state.devolviendo ? 'true' : 'false'" t-on-click="pedirDevolver">
+                            <i class="fa fa-reply" aria-hidden="true"/> Devolver al asistente
+                        </button>
+                        <button type="button" class="o_za_btn o_za_descartar" t-if="!cerrado" t-att-disabled="!!state.accionando"
+                                t-att-aria-expanded="state.descartando ? 'true' : 'false'" t-on-click="pedirDescartar">
+                            <i class="fa fa-times-circle-o" aria-hidden="true"/> Descartar
+                        </button>
+                        <button t-foreach="funcionesDelCaso" t-as="f" t-key="f.id" type="button" class="o_za_btn o_za_funcion_caso"
+                                t-att-class="{ o_activa: state.funcion === f.id }" t-att-data-funcion="f.id"
+                                t-att-aria-expanded="state.funcion === f.id ? 'true' : 'false'" t-on-click="() => this.abrirFuncion(f.id)">
+                            <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
+                        </button>
+                    </div>
+
+                    <div t-if="state.devolviendo" class="o_za_devolver_caja">
+                        <label for="o_za_nota" class="o_za_etiqueta">Nota para el asistente (si quieres)</label>
+                        <textarea id="o_za_nota" class="form-control" rows="2" maxlength="300" t-model="state.nota"
+                                  placeholder="Ej.: me dijo que el viernes pasa por la tienda"/>
+                        <div class="o_za_devolver_botones">
+                            <button type="button" class="o_za_btn o_za_primario o_za_confirmar_devolver" t-att-disabled="!!state.accionando" t-on-click="devolver">
+                                <i t-if="state.accionando === 'devolver'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                                Sí, devolver al asistente
+                            </button>
+                            <button type="button" class="o_za_btn" t-on-click="pedirDevolver">No</button>
+                        </div>
+                    </div>
+
+                    <div t-if="state.descartando" class="o_za_descartar_caja" role="group" aria-label="Por qué lo descartas (un toque y queda)">
+                        <p class="o_za_etiqueta">Por qué lo descartas (un toque y queda):</p>
+                        <div class="o_za_motivos">
+                            <button t-foreach="motivos" t-as="motivo" t-key="motivo.clave" type="button" class="o_za_motivo"
+                                    t-att-data-motivo="motivo.clave" t-att-disabled="!!state.accionando" t-on-click="() => this.descartar(motivo.clave)">
+                                <i t-att-class="'fa ' + motivo.icono" aria-hidden="true"/> <t t-esc="motivo.nombre"/>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p t-if="state.errorAccion" class="o_za_error" role="alert" t-esc="state.errorAccion"/>
+                </section>
+
+                <!-- Una función del caso (p. ej. «Cerrar venta») abierta. -->
+                <section t-if="funcionAbierta and funcionAbierta.lugar === 'caso'" class="o_za_funcion_abierta" t-att-aria-label="funcionAbierta.etiqueta">
+                    <t t-component="funcionAbierta.Componente" caso="t" cerrar.bind="cerrarFuncion" alCambiar.bind="alCambiarElCaso"/>
+                </section>
+
+                <div class="o_za_detalle_cuerpo" t-ref="cuerpo" tabindex="-1">
+                    <div t-if="state.cargando and !t" class="o_za_esqueleto" role="status" aria-live="polite">
+                        <span class="visually-hidden">Cargando el cliente…</span>
+                        <div class="o_za_esqueleto_tarjeta"><span class="o_za_esqueleto_linea o_corta"/><span class="o_za_esqueleto_linea"/><span class="o_za_esqueleto_linea o_media"/></div>
+                    </div>
+
+                    <t t-if="t">
+                        <!-- La ficha: lo esencial siempre a la vista y el resto en «Todo sobre este cliente». -->
+                        <section class="o_za_ficha" aria-label="Ficha del cliente">
+                            <p class="o_za_ficha_porque">
+                                <strong t-esc="t.motivo_ingreso_nombre"/>
+                                <span t-if="t.motivo_texto" t-esc="' · ' + t.motivo_texto"/>
+                            </p>
+                            <ul class="o_za_resumen">
+                                <li t-if="t.temperatura" class="o_za_dato o_za_temp" t-attf-class="o_za_t{{ t.temperatura }}"><i class="fa fa-thermometer-half" aria-hidden="true"/> <t t-esc="t.temperatura_nombre"/></li>
+                                <li t-if="t.valor > 0" class="o_za_dato"><i class="fa fa-usd" aria-hidden="true"/> <t t-esc="dolares(t.valor)"/> cotizado</li>
+                                <li t-if="t.apartado" class="o_za_dato"><i class="fa fa-bookmark-o" aria-hidden="true"/> Apartado <t t-esc="t.apartado.numero"/></li>
+                                <li t-if="t.firma" class="o_za_dato" t-att-title="'Los mensajes salen con el nombre de ' + t.firma">
+                                    <i class="fa fa-id-badge" aria-hidden="true"/> Escribes como <strong t-esc="t.firma"/>
+                                </li>
+                                <li class="o_za_dato"><i class="fa fa-clock-o" aria-hidden="true"/> En la Zona <t t-esc="haceCuanto(t.pasado_en)"/></li>
+                            </ul>
+                            <p t-if="contacto" class="o_za_contacto" t-att-class="contacto.clase">
+                                <i t-att-class="'fa ' + contacto.icono" aria-hidden="true"/> <t t-esc="contacto.texto"/>
+                            </p>
+                            <p t-if="t.volvio_oficial_en" class="o_za_aviso">
+                                <i class="fa fa-info-circle" aria-hidden="true"/> El cliente volvió a escribir por el WhatsApp oficial
+                                (<t t-esc="haceCuanto(t.volvio_oficial_en)"/>): lo atiende Juan o la vendedora y la Zona no escribe ahí.
+                            </p>
+
+                            <details class="o_za_todo">
+                                <summary>Todo sobre este cliente</summary>
+                                <div class="o_za_todo_cuerpo">
+                                    <dl class="o_za_datos">
+                                        <dt>Cómo llegó</dt>
+                                        <dd t-esc="t.origen === 'propio' ? 'Lo consiguió la Zona por su cuenta' : 'Lo pasó Sofía'"/>
+                                        <dt t-if="t.vendedora_origen">Vendedora de origen</dt>
+                                        <dd t-if="t.vendedora_origen" t-esc="t.vendedora_origen"/>
+                                        <dt t-if="t.oficial">WhatsApp oficial</dt>
+                                        <dd t-if="t.oficial">
+                                            <t t-if="t.oficial.ventana_abierta">Su ventana de 24 horas está abierta: lo atiende Juan o la vendedora.</t>
+                                            <t t-else="">Su ventana de 24 horas ya se cerró<t t-if="t.oficial.ultimo_mensaje_cliente"> (te escribió por última vez <t t-esc="haceCuanto(t.oficial.ultimo_mensaje_cliente)"/>)</t>.</t>
+                                        </dd>
+                                        <dt>Puntuación en la cola</dt>
+                                        <dd t-esc="(t.puntuacion || 0).toFixed(2)"/>
+                                        <dt>Descuento que puedes ofrecer</dt>
+                                        <dd t-if="t.descuento_max_pct" t-esc="'Hasta ' + t.descuento_max_pct + ' %'"/>
+                                        <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>
+                                        <dt t-if="t.proximo_paso">Próximo paso</dt>
+                                        <dd t-if="t.proximo_paso"><t t-esc="t.proximo_paso"/><t t-if="t.proximo_paso_fecha"> (<t t-esc="fechaYHora(t.proximo_paso_fecha)"/>)</t></dd>
+                                        <dt t-if="t.motivo_perdida">Por qué se perdió</dt>
+                                        <dd t-if="t.motivo_perdida"><t t-esc="t.motivo_perdida"/><t t-if="t.motivo_perdida_nota"> · <t t-esc="t.motivo_perdida_nota"/></t></dd>
+                                    </dl>
+
+                                    <t t-foreach="[['Cotización', t.cotizacion], ['Apartado', t.apartado]]" t-as="par" t-key="par[0]">
+                                        <section t-if="par[1]" class="o_za_orden">
+                                            <h3>
+                                                <t t-esc="par[0]"/> <t t-esc="par[1].numero"/> · <t t-esc="dolares(par[1].total)"/>
+                                                <span t-if="par[1].vence" class="o_za_orden_vence">vence <t t-esc="par[1].vence"/></span>
+                                            </h3>
+                                            <ul t-if="par[1].lineas" class="o_za_lineas">
+                                                <li t-foreach="par[1].lineas" t-as="linea" t-key="linea_index">
+                                                    <span class="o_za_linea_producto"><t t-esc="linea.cantidad"/> × <t t-esc="linea.producto"/></span>
+                                                    <span class="o_za_linea_precio" t-esc="dolares(linea.subtotal)"/>
+                                                </li>
+                                            </ul>
+                                        </section>
+                                    </t>
+
+                                    <section t-if="t.ruta and t.ruta.length" class="o_za_ruta">
+                                        <h3>Su recorrido</h3>
+                                        <ol>
+                                            <li t-foreach="t.ruta" t-as="paso" t-key="paso_index">
+                                                <strong t-esc="paso.hito_nombre"/> <span class="o_za_cuando" t-esc="paso.texto_cuando"/>
+                                            </li>
+                                        </ol>
+                                    </section>
+
+                                    <section class="o_za_embudo">
+                                        <h3>Cómo va</h3>
+                                        <ul>
+                                            <li t-foreach="Object.entries(t.fechas).filter(([k, v]) => v)" t-as="par" t-key="par[0]">
+                                                <strong t-esc="par[0]"/> <span class="o_za_cuando" t-esc="fechaYHora(par[1])"/>
+                                            </li>
+                                        </ul>
+                                    </section>
+
+                                    <section t-if="t.eventos and t.eventos.length" class="o_za_eventos">
+                                        <h3>Lo que ha pasado</h3>
+                                        <ul>
+                                            <li t-foreach="t.eventos" t-as="e" t-key="e.id">
+                                                <strong t-esc="e.tipo_nombre"/>
+                                                <span t-if="e.detalle" t-esc="' · ' + e.detalle"/>
+                                                <span class="o_za_cuando"><t t-if="e.quien"><t t-esc="e.quien"/> · </t><t t-esc="fechaYHora(e.cuando)"/></span>
+                                            </li>
+                                        </ul>
+                                    </section>
+                                </div>
+                            </details>
+                        </section>
+
+                        <!-- Lo del WhatsApp oficial: SOLO contexto, en gris; ahí no se escribe. -->
+                        <details t-if="state.oficial.mensajes.length" class="o_za_oficial">
+                            <summary>
+                                <i class="fa fa-whatsapp" aria-hidden="true"/> Antes, por el WhatsApp oficial
+                                <span class="o_za_oficial_nota">solo para que tengas contexto (ahí no se escribe)</span>
+                            </summary>
+                            <div class="o_za_oficial_hilo">
+                                <t t-foreach="state.oficial.mensajes" t-as="m" t-key="m.id">
+                                    <ZaMensaje m="m" contexto="true" usuarioId="za.usuario and za.usuario.id"/>
+                                </t>
+                            </div>
+                        </details>
+
+                        <!-- El chat del QR: donde sí se escribe. -->
+                        <section class="o_za_chat" aria-label="Chat por el QR" aria-live="polite">
+                            <div t-if="state.qr.hay_mas" class="o_za_antes">
+                                <button type="button" class="o_za_btn o_za_ver_anteriores" t-att-disabled="state.cargandoAntes" t-on-click="verAnteriores">
+                                    <i t-if="state.cargandoAntes" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                                    Ver mensajes anteriores
+                                </button>
+                            </div>
+                            <p t-if="!state.qr.mensajes.length and !state.programados.length" class="o_za_chat_vacio">
+                                Todavía no le has escrito por el QR. Tu primer mensaje sale firmado como <strong t-esc="t.firma"/>.
+                            </p>
+                            <t t-foreach="state.qr.mensajes" t-as="m" t-key="m.id">
+                                <ZaMensaje m="m" usuarioId="za.usuario and za.usuario.id"/>
+                            </t>
+                            <t t-if="state.programados.length">
+                                <h3 class="o_za_programados_titulo"><i class="fa fa-clock-o" aria-hidden="true"/> Programados</h3>
+                                <t t-foreach="state.programados" t-as="m" t-key="m.id">
+                                    <ZaMensaje m="m" usuarioId="za.usuario and za.usuario.id"/>
+                                </t>
+                            </t>
+                        </section>
+                    </t>
+                </div>
+
+                <!-- Una función de la caja (p. ej. «Tres versiones») abierta: puede poner texto en la caja. -->
+                <section t-if="funcionAbierta and funcionAbierta.lugar === 'caja'" class="o_za_funcion_abierta o_za_funcion_caja" t-att-aria-label="funcionAbierta.etiqueta">
+                    <t t-component="funcionAbierta.Componente" caso="t" texto="state.texto" ponerTexto.bind="ponerTexto" cerrar.bind="cerrarFuncion"/>
+                </section>
+
+                <!-- La caja de escribir: «Enviar» ahora o «Programar» para el horario laboral. -->
+                <footer t-if="t" class="o_za_caja">
+                    <p t-if="motivoSinCaja" class="o_za_bloqueo" role="status"><i class="fa fa-ban" aria-hidden="true"/> <t t-esc="motivoSinCaja"/></p>
+                    <p t-if="state.errorEnvio" class="o_za_error" role="alert">
+                        <t t-esc="state.errorEnvio"/>
+                        <span t-if="hayTexto" class="o_za_error_aparte"> Tu mensaje sigue aquí, no se perdió.</span>
+                    </p>
+                    <p t-if="state.avisoEnvio" class="o_za_exito" role="status"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.avisoEnvio"/></p>
+
+                    <label for="o_za_texto" class="visually-hidden">Mensaje para <t t-esc="nombre"/></label>
+                    <textarea id="o_za_texto" class="form-control o_za_texto" t-ref="caja" t-att-rows="filas" t-att-maxlength="maxTexto"
+                              t-att-disabled="!puedeEscribir" placeholder="Escribe tu mensaje…"
+                              t-att-value="state.texto" t-on-input="alEscribir" t-on-keydown="alTeclear"/>
+                    <p t-if="restantes lt 400" class="o_za_contador" t-att-class="{ o_poco: restantes lt 100 }"><t t-esc="restantes"/> letras disponibles</p>
+
+                    <div class="o_za_caja_botones">
+                        <button type="button" class="o_za_btn o_za_primario o_za_enviar" t-att-disabled="!puedeEscribir or !hayTexto or state.enviando"
+                                t-on-click="enviar" title="Enviar ahora (Ctrl + Enter)">
+                            <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Enviar
+                        </button>
+                        <button type="button" class="o_za_btn o_za_programar_boton" t-att-disabled="!puedeEscribir or state.enviando"
+                                t-att-aria-expanded="state.programando ? 'true' : 'false'" t-on-click="abrirProgramar">
+                            <i class="fa fa-clock-o" aria-hidden="true"/> Programar
+                        </button>
+                        <button t-foreach="funcionesDeLaCaja" t-as="f" t-key="f.id" type="button" class="o_za_btn o_za_funcion_caja_boton"
+                                t-att-class="{ o_activa: state.funcion === f.id }" t-att-data-funcion="f.id" t-att-disabled="!puedeEscribir"
+                                t-on-click="() => this.abrirFuncion(f.id)">
+                            <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
+                        </button>
+                    </div>
+
+                    <div t-if="state.programando" class="o_za_programar">
+                        <label for="o_za_cuando" class="o_za_etiqueta">Día y hora a la que sale (hora de Panamá)</label>
+                        <div class="o_za_programar_fila">
+                            <input id="o_za_cuando" type="datetime-local" class="form-control" t-att-value="state.cuando"
+                                   t-att-min="limites.min" t-att-max="limites.max" t-on-input="alCambiarCuando" t-on-change="alCambiarCuando"/>
+                            <button t-if="za.estado.programar_sugerido" type="button" class="o_za_btn o_za_apertura" t-on-click="ponerApertura">
+                                Apertura del horario
+                            </button>
+                        </div>
+                        <p t-if="za.estado.horario_texto" class="o_za_ayuda">Horario laboral: <t t-esc="za.estado.horario_texto"/></p>
+                        <button type="button" class="o_za_btn o_za_primario o_za_confirmar_programar"
+                                t-att-disabled="!puedeEscribir or !hayTexto or !state.cuando or state.enviando" t-on-click="programar">
+                            <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-clock-o'" aria-hidden="true"/> Programar mensaje
+                        </button>
+                    </div>
+                </footer>
+            </t>
+        </article>
+    </t>
+
+</templates>
