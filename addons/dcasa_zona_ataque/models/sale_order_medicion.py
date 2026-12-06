@@ -13,7 +13,7 @@ from .reglas import GRUPOS_DE_LA_ZONA
 # Un objeto, no ``True``: el contexto que llega por RPC es JSON y nunca puede traerlo.
 ESCRIBIR_MEDICION = object()
 CLAVE_MEDICION = 'dcasa_za_escribir_medicion'
-CAMPOS_DE_MEDICION = ('dcasa_za_codigo', 'dcasa_za_canal_de_compra')
+CAMPOS_DE_MEDICION = ('dcasa_za_codigo', 'dcasa_za_canal_de_compra', 'dcasa_za_atribuida_caso_id')
 
 
 class SaleOrderMedicion(models.Model):
@@ -23,6 +23,12 @@ class SaleOrderMedicion(models.Model):
         'Código del enlace de la Zona', readonly=True, copy=False, index='btree_not_null', groups=GRUPOS_DE_LA_ZONA,
         help='El cliente llegó a la tienda web por un enlace con código de la Zona de Ataque. Solo se guarda un código '
              'que existe: uno inventado no atribuye nada. Lo escribe el sistema, nunca a mano.')
+    dcasa_za_atribuida_caso_id = fields.Many2one(
+        'dcasa.za.caso', 'Venta atribuida al caso (Zona)', readonly=True, copy=False, index='btree_not_null',
+        ondelete='set null', groups=GRUPOS_DE_LA_ZONA,
+        help='El dato que deja la medición cuando una venta pagada cae dentro de los 30 días de un caso de la Zona (tienda, '
+             'chat o sitio web). Es solo un dato: no es la marca de «la cerró la Zona» (``dcasa_za_caso_id``, que pone el '
+             'cierre) ni cambia ninguna comisión, ni la del sitio web.')
     dcasa_za_canal_de_compra = fields.Selection(
         AR.CANALES_DE_COMPRA, 'Cómo compró (Zona)', readonly=True, copy=False, groups=GRUPOS_DE_LA_ZONA,
         help='Por dónde se cerró esta venta que la Zona atribuye: el chat, la tienda física o el sitio web. En el sitio '

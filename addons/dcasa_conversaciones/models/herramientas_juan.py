@@ -219,6 +219,23 @@ class BrianHerramientasJuan(models.AbstractModel):
         return plantilla._dcasa_disponibilidad(variante)
 
     @api.model
+    def _j_unidades_reales(self, plantilla, variante=None):
+        """PUNTO DE EXTENSIÓN: las unidades libres de verdad (un entero) que Juan puede decir como «quedan 2», o
+        ``None`` (siempre, de fábrica: a un cliente nunca se le da el número). Solo el módulo de la Zona de Ataque lo
+        sobrescribe, y solo para la conversación de un cliente de la Zona (modo Zona, ``urgencia_solo_con_stock``):
+        ahí el número viaja en la llave ``unidades_reales`` de la herramienta, que es lo único que el Worker deja decir
+        como urgencia."""
+        return None
+
+    @api.model
+    def _j_con_unidades_reales(self, fila, plantilla, variante=None):
+        """Agrega ``unidades_reales`` a ``fila`` solo si ``_j_unidades_reales`` da un número. Devuelve ``fila``."""
+        unidades = self._j_unidades_reales(plantilla, variante)
+        if unidades is not None:
+            fila['unidades_reales'] = unidades
+        return fila
+
+    @api.model
     def _j_mas_itbms(self, plantilla):
         website = self._j_website()
         if website:
@@ -280,7 +297,7 @@ class BrianHerramientasJuan(models.AbstractModel):
         precio_texto = P.precio_texto(precio, mas_itbms)
         if campana:
             precio_texto += f' (precio de {campana}; el normal es {P.precio_texto(normal, False)})'
-        return {
+        return self._j_con_unidades_reales({
             'nombre': plantilla._dcasa_nombre_cliente(),   # formato título, como lo lee el cliente (F5)
             # El código público (DC-K7M4PX) es el único que ve el cliente: la referencia del proveedor no sale.
             'codigo': plantilla.dcasa_codigo_publico or '',
@@ -300,7 +317,7 @@ class BrianHerramientasJuan(models.AbstractModel):
             'imagen': f'/web/image/product.template/{plantilla.id}/image_512' if foto else None,
             'ruta': plantilla.website_url or None,
             'agregable': self._j_agregable(plantilla),
-        }
+        }, plantilla)
 
     @api.model
     def _j_candidatos(self, plantillas):
@@ -461,12 +478,12 @@ class BrianHerramientasJuan(models.AbstractModel):
             # Sin código por variante: el código público es del producto y la medida o el color se elige con «opcion».
             # Con campaña rigiendo, cada medida baja lo mismo (la regla de la tarifa): el precio que cobra el carrito.
             rebaja = self._j_rebaja_de_campana(plantilla)
-            ficha['variantes'] = [{
+            ficha['variantes'] = [self._j_con_unidades_reales({
                 'nombre': v._dcasa_nombre_cliente(),
                 'precio': round(v.lst_price + rebaja, 2),
                 'precio_texto': P.precio_texto(v.lst_price + rebaja, mas_itbms),
                 'disponibilidad': self._j_existencias(plantilla, v),
-            } for v in plantilla.sudo().product_variant_ids[:MAX_VARIANTES]]
+            }, plantilla, v) for v in plantilla.sudo().product_variant_ids[:MAX_VARIANTES]]
         ficha['galeria'] = [f'{base}/web/image/product.image/{i.id}/image_1024'
                             for i in plantilla.product_template_image_ids[:MAX_GALERIA]]
         ficha['nota'] = AVISO_PRECIOS

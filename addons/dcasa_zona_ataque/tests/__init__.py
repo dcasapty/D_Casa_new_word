@@ -5,3 +5,8 @@ from . import test_conversaciones_zona
 from . import test_visibilidad
 from . import test_permisos
 from . import test_api
+from . import test_cotizacion
+from . import test_cierre_pagos
+from . import test_comprobante
+from . import test_cierre
+from . import test_cierre_juan_stock

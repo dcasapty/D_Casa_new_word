@@ -119,7 +119,7 @@
                     <span t-if="caso.motivo_texto" class="o_za_porque_texto" t-esc="caso.motivo_texto"/>
                 </span>
 
-                <span class="o_za_datos">
+                <span class="o_za_fila_datos">
                     <span t-if="valor" class="o_za_dato o_za_valor"><i class="fa fa-usd" aria-hidden="true"/> <t t-esc="valor"/> cotizado</span>
                     <span class="o_za_dato o_za_turno" t-att-class="{ o_mio: turno.mio }"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <t t-esc="turno.texto"/></span>
                     <span t-if="!caso.espera_respuesta and actividad" class="o_za_dato"><i class="fa fa-clock-o" aria-hidden="true"/> <t t-esc="actividad"/></span>

@@ -356,17 +356,20 @@ class ZaAtribucion(models.Model):
         caso, partner = self.caso_id.sudo(), self.partner_id.sudo()
         persona = self.persona_id
         canal = dict(AR.CANALES_DE_COMPRA)[self.canal_de_compra].lower()
-        self.env['dcasa.za.ruta']._anotar(partner, 'compro', None, caso, persona, detalle=move.name,
-                                          orden=ordenes[:1], canal_de_compra=self.canal_de_compra)
+        Ruta = self.env['dcasa.za.ruta'].sudo()
+        # La pieza de cierre ya anota «Compró» con el primer pago de su venta: una sola vez por pedido.
+        if not ordenes or not Ruta.search_count([('caso_id', '=', caso.id), ('hito', '=', 'compro'),
+                                                 ('orden_id', 'in', ordenes.ids)], limit=1):
+            Ruta._anotar(partner, 'compro', None, caso, persona, detalle=move.name, orden=ordenes[:1],
+                         canal_de_compra=self.canal_de_compra)
         self.env['dcasa.za.evento']._anotar(
             caso, 'venta', 'sistema', self.env._('Venta pagada %(factura)s (%(canal)s): $%(monto)s.',
                                                  factura=move.name, canal=canal, monto=f'{self.neto_centavos / 100:,.2f}'),
             persona, datos={'atribucion_id': self.id, 'factura': move.name, 'canal': self.canal_de_compra,
                             'via': self.via, 'neto_centavos': self.neto_centavos})
-        for orden in ordenes.sudo():
-            if not orden.dcasa_za_caso_id:
-                orden.write({'dcasa_za_caso_id': caso.id})
-            orden._za_escribir_medicion(dcasa_za_canal_de_compra=self.canal_de_compra)
+        # Solo un DATO en la orden. Nunca ``dcasa_za_caso_id``: esa marca es de «la cerró la Zona» y dispara la entrega.
+        ordenes.sudo()._za_escribir_medicion(dcasa_za_atribuida_caso_id=caso.id,
+                                             dcasa_za_canal_de_compra=self.canal_de_compra)
         if caso.abierto:
             self._cerrar_el_caso(caso, move)
 

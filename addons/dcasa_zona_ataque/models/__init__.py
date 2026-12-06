@@ -6,3 +6,13 @@ from . import ajustes, evento, ruta, sesion, res_users, caso, caso_api
 from . import conversacion, mensaje, reparto, sofia, crm_lead, sale_order
 # La pantalla de trabajo (static/src/pantalla): qué funciones trae el servidor y a qué hora sugiere programar.
 from . import caso_pantalla
+# Las herramientas MCP de la Zona y los bloqueos propios de sus agentes de IA (docs/ZONA_DE_ATAQUE.md, «Agentes de IA»).
+from . import agentes_za, mcp_za, herramientas_za, herramientas_za_conversaciones
+# El cierre de ventas (docs/ZONA_DE_ATAQUE.md, «Cómo cierra»): comprobantes de pago para Caja, cotizar, mandar la cotización, el
+# pago y la factura por el QR, y devolver la venta al panel de ventas (el gancho ``_al_cerrarse_la_venta``). Va ANTES de la medición.
+from . import comprobante, comprobante_asistentes, cotizacion_stock, cotizacion_api, cotizacion_tope
+from . import cierre_orden, cierre_caso, cierre_api, cierre_pago, cierre_juan_stock
+# La medición (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»): atribución de ventas, comisión, resultados y Telegram. Va al FINAL: la
+# pieza de cierre define el gancho ``_al_cerrarse_la_venta`` y resultados_caso lo extiende con super().
+from . import sale_order_medicion, atribucion, comision_version, comision_libro, comision_calculo, telegram_zona
+from . import atribucion_move, atribucion_web, resultados_ajustes, resultados_caso, resultados, resultados_api

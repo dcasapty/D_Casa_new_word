@@ -131,7 +131,7 @@
         <field name="res_model">dcasa.za.caso</field>
         <field name="view_mode">list,form</field>
         <field name="context">{'search_default_abiertos': 1}</field>
-        <field name="path">zona-de-ataque</field>
+        <field name="path">zona-de-ataque-casos</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Todavía no hay clientes en la Zona de Ataque.</p>
             <p>Sofía los pasa sola cuando un cliente del WhatsApp oficial lleva 24 horas sin contestar y nadie lo atiende.</p>

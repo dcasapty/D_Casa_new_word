@@ -31,11 +31,18 @@ salida);
         'data/ir_cron.xml',
         'views/za_views.xml',
         'views/ajustes_views.xml',
+        'views/comprobante_views.xml',
         'views/pantalla_views.xml',
         'views/menus.xml',
+        'data/ir_cron_medicion.xml',
+        'views/resultados_views.xml',
     ],
     'assets': {
         'web.assets_backend': [
+            # La pantalla de resultados de Gerencia (static/src/resultados).
+            'dcasa_zona_ataque/static/src/resultados/scss/*.scss',
+            'dcasa_zona_ataque/static/src/resultados/js/*.js',
+            'dcasa_zona_ataque/static/src/resultados/xml/*.xml',
             # La pantalla de trabajo de la Zona (static/src/pantalla; ver static/src/README_pantalla.md).
             'dcasa_zona_ataque/static/src/pantalla/scss/*.scss',
             'dcasa_zona_ataque/static/src/pantalla/js/*.js',

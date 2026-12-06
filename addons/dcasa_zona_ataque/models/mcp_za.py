@@ -82,6 +82,7 @@ def leer_cuando(valor, nombre='cuando'):
 class ZaCasoMcp(models.Model):
     # ``mail.activity.mixin``: las tareas de llamada cuelgan del caso. Las ve quien puede leer el caso (la persona, los
     # agentes y Gerencia): la vendedora que tenía al cliente no se entera de que existe una Zona.
+    _name = 'dcasa.za.caso'
     _inherit = ['dcasa.za.caso', 'mail.activity.mixin']
 
     @api.model

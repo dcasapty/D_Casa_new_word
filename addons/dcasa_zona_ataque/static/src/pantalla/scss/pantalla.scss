@@ -577,7 +577,7 @@
         }
     }
 
-    .o_za_datos { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8rem; color: var(--za-tinta-2); }
+    .o_za_fila_datos { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8rem; color: var(--za-tinta-2); }
     .o_za_dato { display: inline-flex; align-items: center; gap: 4px; .fa { color: var(--za-azul); } }
     .o_za_valor { color: var(--za-tinta); font-weight: 600; }
     .o_za_turno.o_mio { color: var(--za-bien); font-weight: 600; .fa { color: var(--za-bien); } }

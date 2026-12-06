@@ -100,7 +100,7 @@ class ZaCasoResultadosApi(models.Model):
         cobradas = self._res_cobradas_de_la_tienda(desde, hasta)
         avisos = []
         if comision.get('sin_reparto'):
-            avisos.append(self.env._('%s venta(s) se dividen con una vendedora y falta el % de reparto: ponlo en las cifras '
+            avisos.append(self.env._('%s venta(s) se dividen con una vendedora y falta el %% de reparto: ponlo en las cifras '
                                      'de la comisión (solo rige hacia adelante).', comision['sin_reparto']))
         if not comision['reglas']['configurada']:
             avisos.append(self.env._('Todavía no hay cifras de comisión de la Zona: no se calcula ninguna. Ponlas en CRM › '

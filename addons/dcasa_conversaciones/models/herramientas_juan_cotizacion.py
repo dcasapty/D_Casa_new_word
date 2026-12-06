@@ -222,6 +222,7 @@ class BrianHerramientasJuanCotizacion(models.AbstractModel):
                 'subtotal_texto': _dinero(linea.price_subtotal),
                 'disponibilidad': self._j_existencias(plantilla, linea.product_id),
             }
+            self._j_con_unidades_reales(fila, plantilla, linea.product_id)
             papel = linea._dcasa_combo_en_papel()
             if papel:
                 # Combo cama + colchón (dcasa_catalogo): Juan dice lo mismo que el PDF que manda (decisión de la dueña,

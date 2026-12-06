@@ -40,7 +40,7 @@ class ZaCasoMedicion(models.Model):
         'Código del enlace', readonly=True, copy=False, index='btree_not_null',
         help='El código del enlace de la Zona a la tienda web (/z/CÓDIGO). La venta que llega por ese enlace se atribuye a '
              'este cliente. Se crea la primera vez que se pide el enlace.')
-    atribucion_ids = fields.One2many('dcasa.za.atribucion', 'caso_id', 'Ventas atribuidas', readonly=True)
+    atribucion_ids = fields.One2many('dcasa.za.atribucion', 'caso_id', 'Ventas atribuidas (medición)', readonly=True)
 
     _codigo_enlace_unico = models.Constraint('UNIQUE(codigo_enlace)', 'Ese código de enlace ya existe.')
 
@@ -99,17 +99,16 @@ class ZaCasoMedicion(models.Model):
     # ------------------------------------------------------------------
 
     def _al_cerrarse_la_venta(self, orden):
-        """Lo define la pieza de cierre; aquí solo se agrega que esa orden se cerró por el chat de la Zona (para la
-        atribución). Si la pieza de cierre todavía no existe, no hay nada anterior que llamar."""
+        """Lo define la pieza de cierre (devuelve ``{'ya_estaba', 'cerrado', 'orden_id', 'entrega'}``); aquí solo se agrega que
+        esa orden se cerró por el chat de la Zona, para la atribución. Si la venta ya se había devuelto antes
+        (``ya_estaba``), no se hace nada. Sin la pieza de cierre no hay nada anterior que llamar."""
         anterior = getattr(super(), '_al_cerrarse_la_venta', None)
         resultado = anterior(orden) if anterior else None
+        if isinstance(resultado, dict) and resultado.get('ya_estaba'):
+            return resultado
         try:
             with self.env.cr.savepoint():
-                for caso in self:
-                    orden = orden.sudo()
-                    if not orden.dcasa_za_caso_id:
-                        orden.write({'dcasa_za_caso_id': caso.id})
-                    orden._za_escribir_medicion(dcasa_za_canal_de_compra='chat')
+                orden.sudo()._za_escribir_medicion(dcasa_za_canal_de_compra='chat')
         except Exception:   # noqa: BLE001 — la medición nunca frena el cierre de una venta
             _logger.exception('Zona de Ataque: no se pudo marcar la venta cerrada por la Zona.')
         return resultado

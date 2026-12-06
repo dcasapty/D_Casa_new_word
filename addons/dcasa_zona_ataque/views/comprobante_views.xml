@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        La bandeja de Caja: los comprobantes de pago que la persona de la Zona mandó a validar. Solo Caja (con Gerencia,
+        contabilidad y administradores, que cobran igual) los ve y los resuelve; la persona de la Zona y los agentes no
+        abren esta pantalla: la persona manda el comprobante desde la Zona y el agente solo deja su propuesta.
+        La imagen va al lado del pedido y del monto esperado. «Validar» registra el pago con «Pagar» de siempre.
+    -->
+    <record id="vista_za_comprobante_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.comprobante.list</field>
+        <field name="model">dcasa.za.comprobante</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="id desc"
+                  decoration-warning="estado == 'pendiente'" decoration-muted="estado == 'rechazado'"
+                  decoration-success="estado == 'validado'">
+                <field name="enviado_en" string="Llegó"/>
+                <field name="partner_id"/>
+                <field name="orden_id"/>
+                <field name="monto_esperado" widget="monetary"/>
+                <field name="estado" widget="badge" decoration-warning="estado == 'pendiente'"
+                       decoration-success="estado == 'validado'" decoration-danger="estado == 'rechazado'"/>
+                <field name="propuesta" widget="badge" optional="show" decoration-success="propuesta == 'cuadra'"
+                       decoration-danger="propuesta == 'no_cuadra'"/>
+                <field name="forma" optional="show"/>
+                <field name="enviado_por" optional="show"/>
+                <field name="resuelto_por" optional="hide"/>
+                <field name="resuelto_en" optional="hide"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_za_comprobante_form" model="ir.ui.view">
+        <field name="name">dcasa.za.comprobante.form</field>
+        <field name="model">dcasa.za.comprobante</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_validar" type="object" string="Validar" class="btn-primary"
+                            invisible="estado != 'pendiente'"/>
+                    <button name="action_rechazar" type="object" string="Rechazar" invisible="estado != 'pendiente'"/>
+                    <button name="action_ver_pedido" type="object" string="Ver el pedido"/>
+                    <field name="estado" widget="statusbar" statusbar_visible="pendiente,validado"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="partner_id" readonly="1"/></h1>
+                        <p class="text-muted">
+                            Lo mandó la persona de la Zona de Ataque. Compara la imagen con el pedido y el monto esperado:
+                            solo Caja confirma el pago.
+                        </p>
+                    </div>
+                    <group>
+                        <group string="El pedido">
+                            <field name="orden_id"/>
+                            <field name="factura_id"/>
+                            <field name="monto_esperado" widget="monetary"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="forma"/>
+                            <field name="enviado_por"/>
+                            <field name="enviado_en"/>
+                        </group>
+                        <group string="El comprobante del cliente">
+                            <field name="imagen" widget="image" options="{'size': [0, 520]}" nolabel="1"
+                                   invisible="not imagen"
+                                   groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                            <field name="archivo" filename="archivo_nombre" invisible="imagen or not archivo"
+                                   groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                            <field name="archivo_nombre" invisible="1"
+                                   groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                        </group>
+                    </group>
+                    <group string="Lo que propuso el agente (no valida nada)" invisible="not propuesta">
+                        <field name="propuesta"/>
+                        <field name="propuesta_nota"/>
+                        <field name="propuesta_por"/>
+                        <field name="propuesta_en"/>
+                    </group>
+                    <group string="Cómo se resolvió" invisible="estado == 'pendiente'">
+                        <field name="resuelto_por"/>
+                        <field name="resuelto_en"/>
+                        <field name="monto_pagado" widget="monetary" invisible="estado != 'validado'"/>
+                        <field name="pago_id" invisible="estado != 'validado'"/>
+                        <field name="motivo_rechazo" invisible="estado != 'rechazado'"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="vista_za_comprobante_buscar" model="ir.ui.view">
+        <field name="name">dcasa.za.comprobante.search</field>
+        <field name="model">dcasa.za.comprobante</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="orden_id"/>
+                <field name="enviado_por"/>
+                <filter name="pendientes" string="Por validar" domain="[('estado', '=', 'pendiente')]"/>
+                <filter name="validados" string="Validados" domain="[('estado', '=', 'validado')]"/>
+                <filter name="rechazados" string="Rechazados" domain="[('estado', '=', 'rechazado')]"/>
+                <separator/>
+                <filter name="cuadra" string="El agente dice que cuadra" domain="[('propuesta', '=', 'cuadra')]"/>
+                <filter name="no_cuadra" string="El agente dice que no cuadra" domain="[('propuesta', '=', 'no_cuadra')]"/>
+                <group>
+                    <filter name="por_estado" string="Estado" context="{'group_by': 'estado'}"/>
+                    <filter name="por_forma" string="Cómo pagó" context="{'group_by': 'forma'}"/>
+                    <filter name="por_dia" string="Día" context="{'group_by': 'enviado_en:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_za_comprobantes" model="ir.actions.act_window">
+        <field name="name">Comprobantes de la Zona</field>
+        <field name="res_model">dcasa.za.comprobante</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_pendientes': 1}</field>
+        <field name="path">zona-comprobantes</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No hay comprobantes por validar.</p>
+            <p>Cuando un cliente de la Zona de Ataque paga y manda su comprobante, la persona de la Zona lo manda aquí.
+                Tú lo comparas con el pedido y lo validas (queda registrado el pago) o lo rechazas con su motivo.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_za_comprobantes" name="Comprobantes de la Zona" parent="account.menu_finance_receivables"
+              action="accion_za_comprobantes" sequence="16"
+              groups="dcasa_base.group_caja,account.group_account_user,sales_team.group_sale_manager"/>
+
+    <!-- Los dos asistentes de Caja -->
+    <record id="vista_za_comprobante_validar" model="ir.ui.view">
+        <field name="name">dcasa.za.comprobante.validar.form</field>
+        <field name="model">dcasa.za.comprobante.validar</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="alert alert-warning" role="alert" invisible="not aviso">
+                    <field name="aviso" readonly="1"/>
+                </div>
+                <group>
+                    <group>
+                        <field name="comprobante_id" invisible="1"/>
+                        <field name="orden_id"/>
+                        <field name="factura_id"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="pendiente" widget="monetary"/>
+                    </group>
+                    <group>
+                        <field name="monto" widget="monetary"/>
+                        <field name="diario_id" options="{'no_create': True}"/>
+                        <field name="fecha"/>
+                    </group>
+                </group>
+                <p class="text-muted">
+                    Esto registra el pago igual que «Pagar» en la factura: el primer abono es de al menos la mitad del
+                    total (si es menos, lo registra Gerencia).
+                </p>
+                <footer>
+                    <button name="action_confirmar" type="object" string="Registrar el pago y validar"
+                            class="btn-primary" data-hotkey="q" invisible="not factura_id"/>
+                    <button string="Cancelar" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="vista_za_comprobante_rechazar" model="ir.ui.view">
+        <field name="name">dcasa.za.comprobante.rechazar.form</field>
+        <field name="model">dcasa.za.comprobante.rechazar</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="comprobante_id" invisible="1"/>
+                    <field name="motivo" placeholder="Por ejemplo: el monto no coincide con el pedido"/>
+                </group>
+                <footer>
+                    <button name="action_confirmar" type="object" string="Rechazar" class="btn-primary"
+                            data-hotkey="q"/>
+                    <button string="Cancelar" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
