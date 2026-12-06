@@ -19,8 +19,10 @@ Lo que se le devuelve a un agente: el celular enmascarado, ningún comprobante, 
 y lo que escribió el cliente va como DATO (``texto_externo``: después de leerlo, lo que cambia cosas pide el visto bueno
 de una persona, salvo las que son parte del trabajo y ya traen sus propios frenos).
 
-PUNTOS DE EXTENSIÓN (para quien sume herramientas, p. ej. el cierre de ventas): ``_za_herramientas`` (los nombres que ve
-el agente de la Zona), ``_za_caso_para_herramienta``, ``_za_fila_para_agente`` y ``_za_enviar_como_agente``.
+PUNTOS DE EXTENSIÓN (para quien sume herramientas; las del cierre de ventas están en ``herramientas_za_cierre.py``):
+``_za_herramientas`` (los nombres que ve el agente de la Zona), ``_za_caso_para_herramienta``, ``_za_fila_para_agente``,
+``_za_extras_del_caso`` (lo que ``ver_caso`` suma), ``_za_enviar_como_agente`` (un texto por el QR) y
+``_za_resultado_del_envio`` (lo que sigue a cualquier envío de un agente: la marca de IA, el aviso y lo que devuelve).
 """
 from odoo import api, models
 from odoo.addons.dcasa_brian.models.registro import BrianError, herramienta
@@ -176,6 +178,12 @@ class BrianHerramientasZona(models.AbstractModel):
         return salida
 
     @api.model
+    def _za_extras_del_caso(self, caso):
+        """PUNTO DE EXTENSIÓN. Lo que ``ver_caso`` suma al caso (el cierre de ventas agrega las ventas y las facturas
+        del cliente, que hacen falta para mandar cómo pagar o la factura). De fábrica, nada."""
+        return {}
+
+    @api.model
     def _za_estado_de_la_zona(self):
         """Lo que un agente necesita saber del botón rojo: la Zona, los agentes y el QR."""
         estado = self.env['dcasa.za.caso'].za_estado()
@@ -270,6 +278,7 @@ class BrianHerramientasZona(models.AbstractModel):
                       for e in tarjeta['eventos'][:MAX_EVENTOS]],
             'recorrido': [{'cuando': r['cuando'], 'hito': r['hito_nombre']} for r in tarjeta['ruta']],
         })
+        detalle.update(self._za_extras_del_caso(caso))
         qr, hay_mas_qr = filas(hilos['qr'])
         oficial, hay_mas_oficial = filas(hilos['oficial'])
         return {
@@ -482,15 +491,28 @@ class BrianHerramientasZona(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
+    def _za_accion_de_brian(self):
+        """La acción de Brian de esta llamada (la que ``_correr`` dejó en el contexto) o ``None``: la que viaja al libro
+        de la Zona en cada asiento."""
+        accion = self.env.context.get(CLAVE_ACCION_DE_BRIAN)
+        return accion if isinstance(accion, models.BaseModel) else None
+
+    @api.model
     def _za_enviar_como_agente(self, caso, texto, programar_para=None):
         """Le escribe a un cliente de la cola POR EL QR con todos los frenos del núcleo (``_za_enviar``: botón rojo,
         candado de turno, «No contactar», «un solo intento», horario y tope de la Zona, guardia de salida con
         ``autor = agente``, y un envío repetido no sale dos veces). Marca el mensaje como de una IA y deja la línea de
         aviso. Nunca por el WhatsApp oficial. Lo usan ``escribir_al_cliente`` y ``responder_conversacion``."""
+        resultado = self.env['dcasa.za.caso']._za_enviar(
+            caso.id, texto, programar_para, self.env.user, brian_accion=self._za_accion_de_brian())
+        return self._za_resultado_del_envio(caso, resultado)
+
+    @api.model
+    def _za_resultado_del_envio(self, caso, resultado):
+        """Lo que sigue a CUALQUIER envío de un agente al cliente (un texto, la cotización, las fotos, cómo pagar, la
+        factura): el mensaje queda marcado como de una IA, el chat lleva la línea de aviso y al agente se le devuelve
+        lo mínimo (nunca la ficha completa del caso). Un envío repetido no se marca ni se avisa de nuevo."""
         usuario = self.env.user
-        accion = self.env.context.get(CLAVE_ACCION_DE_BRIAN)
-        accion = accion if isinstance(accion, models.BaseModel) else None
-        resultado = self.env['dcasa.za.caso']._za_enviar(caso.id, texto, programar_para, usuario, brian_accion=accion)
         mensaje = self.env['dcasa.mensaje'].sudo().browse((resultado.get('mensaje') or {}).get('id')).exists()
         chat = self.env['dcasa.conversacion'].sudo().browse(resultado.get('conversacion_id')).exists()
         if mensaje and not resultado.get('ya_estaba'):

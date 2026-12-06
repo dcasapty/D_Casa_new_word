@@ -1226,7 +1226,7 @@ LISTA_BLANCA = {
                    'aprueba; el candado de la lista (FOR UPDATE NOWAIT) evita aprobar dos veces a la vez.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_resultados'):
         ZONA_API + ' Solo lee: respuestas, compras (hito «Compró» de la ruta) y bajas de una lista.',
-    # --- dcasa_zona_ataque: el cierre de ventas (cotizar, mandar por el QR, comprobantes para Caja) ---------------------
+    # --- dcasa_zona_ataque: el cierre de ventas (cotizar, mandar por el QR, comprobantes para Caja) ---------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_buscar_productos'):
         ZONA_API + ' Solo lee: productos con su precio + ITBMS y sus existencias reales.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cotizar'):
@@ -1271,7 +1271,7 @@ LISTA_BLANCA = {
         OVERRIDE + ' Exige Caja y un comprobante por validar antes de ofrecer nada.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante.rechazar', 'action_confirmar'):
         ASISTENTE + ' Exige Caja (no un agente) en el servidor; el sudo solo escribe el estado y el motivo.',
-    # --- dcasa_zona_ataque: la medición (atribución de ventas, comisión y resultados), 2026-12-06 ------------------------------
+    # --- dcasa_zona_ataque: la medición (atribución de ventas, comisión y resultados), 2026-12-06 -----------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enlace'):
         ZONA_API + ' Solo crea (una vez) y devuelve el código del enlace a la tienda web de un caso de la cola.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_resultados'):
@@ -1281,8 +1281,8 @@ LISTA_BLANCA = {
         'Pestaña «Resultados» de la persona: exige persona de la Zona o Gerencia (un agente, no) y solo devuelve SUS '
         'cifras (nada de las vendedoras ni de otras personas); valida los días; solo lee.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_registrar_pago'):
-        'Exige Gerencia o administración en el servidor ANTES del asiento; solo anota un pago en el libro de la comisión '
-        '(que nadie edita ni borra), sin pasar de lo pendiente y con nota; candado de base por persona.',
+        'Exige Gerencia o administración en el servidor ANTES del asiento; solo anota un pago en el libro de la '
+        'comisión (que nadie edita ni borra), sin pasar de lo pendiente y con nota; candado de base por persona.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_ajustar_comision'):
         'Exige Gerencia o administración en el servidor ANTES del asiento; solo anota un ajuste con motivo en el libro '
         'de la comisión (otro asiento: lo anterior no se toca).',
@@ -1299,8 +1299,8 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.comision.reglas', 'write'): 'Bloquea: las versiones de las cifras no se editan.',
     ('dcasa_zona_ataque', 'dcasa.za.comision.reglas', 'unlink'): 'Bloquea: las versiones de las cifras no se borran.',
     ('dcasa_zona_ataque', 'sale.order', 'create'):
-        OVERRIDE + ' Descarta, al crear, el código del enlace de la Zona y el canal de compra (los pone solo el sistema, '
-                   'con una llave interna que por RPC nunca llega); sin sudo().',
+        OVERRIDE + ' Descarta, al crear, el código del enlace de la Zona y el canal de compra (los pone solo el '
+                   'sistema, con una llave interna que por RPC nunca llega); sin sudo().',
     ('dcasa_zona_ataque', 'sale.order', 'write'):
         OVERRIDE + ' Niega escribir a mano el código del enlace de la Zona, el canal de compra y el dato de la venta '
                    'atribuida (solo el sistema, con una llave interna); lo demás sigue igual; sin sudo().',

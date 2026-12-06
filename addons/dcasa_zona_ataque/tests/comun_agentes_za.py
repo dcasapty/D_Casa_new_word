@@ -80,6 +80,11 @@ class AgenteZaCase(ZaCase):
     # Llamar herramientas como el MCP
     # ------------------------------------------------------------------
 
+    def la_zona(self):
+        """Los nombres de las herramientas de la Zona (con las de conversaciones y las del cierre), como los dice el
+        punto de extensión: lo que ve un agente de la Zona además de la consulta."""
+        return set(self.env['brian.herramientas']._za_herramientas())
+
     def herramientas(self, usuario):
         return self.env['brian.herramientas'].with_user(usuario)
 

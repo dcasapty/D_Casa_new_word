@@ -17,11 +17,13 @@ se ven.
 PUNTO DE EXTENSIÓN (sin copiar código): ``_za_bloqueos`` devuelve los nombres de las comprobaciones, cada una
 ``(spec, argumentos, usuario) -> motivo``; una pieza nueva (cierre, comprobantes…) suma la suya con ``_inherit`` y
 ``super()``. ``_za_herramientas_de_cotizacion`` y ``_za_herramientas_con_cliente`` dicen qué herramientas cotizan o
-mandan algo a un cliente: la futura ``za_cotizar`` se anota ahí y cae bajo las mismas reglas.
+mandan algo a un cliente: ``cotizar`` y los envíos por el QR del cierre (``herramientas_za_cierre.py``) se anotan ahí
+y caen bajo las mismas reglas.
 
 Un usuario con DOS perfiles (agente de la Zona y además Gerencia o administración) se rige por LO MÁS RESTRICTIVO cuando
 actúa como agente: si tiene el grupo «Agente de Zona de Ataque», es el agente de la Zona (ver ``es_agente_de_la_zona``).
 """
+import json
 import re
 
 from odoo import api, models
@@ -64,13 +66,25 @@ HERRAMIENTAS_CON_CLIENTE = frozenset({
 })
 CLAVES_DE_CLIENTE = ('cliente',)
 CLAVES_DE_DOCUMENTO = ('venta', 'cotizacion', 'factura')
-CLAVES_DE_PRECIO = ('precio', 'precio_unitario', 'price_unit', 'price')
+# Lo mismo que rechaza el servidor al cotizar (``cotizacion_api.CLAVES_DE_PRECIO``): ningún precio a mano.
+CLAVES_DE_PRECIO = frozenset({'precio', 'precio_unitario', 'price_unit', 'price', 'importe', 'monto'})
 
 
 def es_agente_de_la_zona(usuario):
     """El perfil «agente de la Zona»: el usuario tiene el grupo «Agente de Zona de Ataque». Si además es de Gerencia o
     persona de la Zona, cuando actúa como agente se rige por este perfil (el más restrictivo)."""
     return es_agente(usuario)
+
+
+def _como_datos(valor):
+    """Un dato que a veces llega como texto JSON (los modelos chicos mandan las listas así): ``[…]`` o ``{…}`` pasa a
+    lista o dict; cualquier otra cosa, tal cual."""
+    if isinstance(valor, str) and valor.lstrip()[:1] in ('[', '{'):
+        try:
+            return json.loads(valor)
+        except ValueError:
+            return valor
+    return valor
 
 
 def _numero(valor):
@@ -165,6 +179,7 @@ class BrianAgentesZona(models.AbstractModel):
         if profundidad > 4:
             return []
         encontrados = []
+        valor = _como_datos(valor)
         if isinstance(valor, dict):
             for clave, sub in valor.items():
                 if 'descuento' in normalizar(str(clave)):
@@ -204,7 +219,7 @@ class BrianAgentesZona(models.AbstractModel):
         pedidos = []
         if argumentos.get('precio') not in (None, '') and argumentos.get('producto'):
             pedidos.append((str(argumentos['producto']), argumentos['precio']))
-        lineas = argumentos.get('lineas')
+        lineas = _como_datos(argumentos.get('lineas'))
         if isinstance(lineas, str) and lineas.strip():
             try:
                 pedidos += [(ref, precio) for ref, _cantidad, precio in leer_lineas(lineas) if precio is not None]
@@ -213,9 +228,9 @@ class BrianAgentesZona(models.AbstractModel):
         elif isinstance(lineas, (list, tuple)):
             for linea in lineas:
                 if isinstance(linea, dict):
-                    for clave in CLAVES_DE_PRECIO:
-                        if linea.get(clave) not in (None, ''):
-                            pedidos.append((None, linea[clave]))
+                    for clave, valor in linea.items():
+                        if normalizar(str(clave)) in CLAVES_DE_PRECIO and valor not in (None, ''):
+                            pedidos.append((None, valor))
         return pedidos
 
     @api.private
@@ -251,6 +266,15 @@ class BrianAgentesZona(models.AbstractModel):
 
     @api.private
     @api.model
+    def _za_registro_pedido(self, modelo, valor):
+        """El registro de ``modelo`` con ese «id» (vacío si no existe o si el dato no es un número entero de verdad)."""
+        Modelo = self.env[modelo].sudo()
+        if isinstance(valor, int) and not isinstance(valor, bool):
+            return Modelo.browse(valor).exists()
+        return Modelo
+
+    @api.private
+    @api.model
     def _za_bloqueo_sin_caso(self, spec, argumentos, usuario):
         """El agente de la Zona solo cotiza o manda algo a un cliente con un caso ABIERTO. El cliente (o la cotización)
         se busca con la misma función que usa la herramienta, pero SOLO entre los clientes de la cola: así ni el error
@@ -259,22 +283,39 @@ class BrianAgentesZona(models.AbstractModel):
             return ''
         if normalizar(spec.get('nombre', '')) not in self._za_herramientas_con_cliente():
             return ''
-        herramientas = self.env['brian.herramientas'].sudo()
-        Conversacion = self.env['dcasa.conversacion']
+        return (self._za_sin_caso_por_numero(argumentos) or self._za_sin_caso_el_cliente(argumentos)
+                or self._za_sin_caso_el_documento(argumentos))
+
+    @api.private
+    @api.model
+    def _za_sin_caso_por_numero(self, argumentos):
+        """El «caso_id» (o el «comprobante_id», que es de un caso) tiene que ser de un caso abierto."""
         if argumentos.get('caso_id') not in (None, ''):
-            caso = self.env['dcasa.za.caso'].sudo().browse(argumentos['caso_id']) \
-                if isinstance(argumentos['caso_id'], int) and not isinstance(argumentos['caso_id'], bool) \
-                else self.env['dcasa.za.caso']
-            if not caso.exists() or not caso.abierto:
+            if not self._za_registro_pedido('dcasa.za.caso', argumentos['caso_id']).abierto:
                 return MENSAJE_SIN_CASO
+        if argumentos.get('comprobante_id') not in (None, ''):
+            if not self._za_registro_pedido('dcasa.za.comprobante', argumentos['comprobante_id']).caso_id.abierto:
+                return MENSAJE_SIN_CASO
+        return ''
+
+    @api.private
+    @api.model
+    def _za_sin_caso_el_cliente(self, argumentos):
+        herramientas = self.env['brian.herramientas'].sudo()
         for clave in CLAVES_DE_CLIENTE:
             if argumentos.get(clave) not in (None, ''):
                 try:
                     partner = herramientas._b_contacto(str(argumentos[clave]))
                 except BrianError:
                     return MENSAJE_NO_ENCONTRADO
-                if not Conversacion._za_caso_del_cliente(partner):
+                if not self.env['dcasa.conversacion']._za_caso_del_cliente(partner):
                     return MENSAJE_SIN_CASO
+        return ''
+
+    @api.private
+    @api.model
+    def _za_sin_caso_el_documento(self, argumentos):
+        herramientas = self.env['brian.herramientas'].sudo()
         for clave in CLAVES_DE_DOCUMENTO:
             if argumentos.get(clave) not in (None, ''):
                 try:
@@ -282,6 +323,6 @@ class BrianAgentesZona(models.AbstractModel):
                         else herramientas._b_factura(str(argumentos[clave]))
                 except BrianError:
                     return MENSAJE_NO_ENCONTRADO
-                if not Conversacion._za_caso_del_cliente(documento.partner_id):
+                if not self.env['dcasa.conversacion']._za_caso_del_cliente(documento.partner_id):
                     return MENSAJE_SIN_CASO
         return ''

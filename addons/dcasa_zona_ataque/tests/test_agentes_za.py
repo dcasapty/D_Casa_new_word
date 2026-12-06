@@ -60,14 +60,14 @@ class TestQuienVeQue(AgenteZaCase):
 
     def test_el_agente_de_la_zona_ve_lo_de_la_zona_las_conversaciones_y_la_consulta(self):
         visibles = self.nombres(self.agente_zona)
-        self.assertLessEqual(HERRAMIENTAS_DE_LA_ZONA | TRES, visibles)
+        self.assertLessEqual(self.la_zona(), visibles)
         self.assertIn('buscar_productos', visibles)
         self.assertIn('ayuda', visibles)
         self.assertFalse(visibles & set(LO_QUE_NO_SE_LE_ABRE_A_UN_AGENTE_DE_LA_ZONA),
                          sorted(visibles & set(LO_QUE_NO_SE_LE_ABRE_A_UN_AGENTE_DE_LA_ZONA)))
         # Solo lo que se le abrió: nada de lo que no dice «agentes» ni de lo de otras categorías.
         todas = self.env['brian.herramientas']._todas()
-        for nombre in visibles - HERRAMIENTAS_DE_LA_ZONA - TRES:
+        for nombre in visibles - self.la_zona():
             self.assertTrue(todas[nombre]['agentes'], nombre)
             self.assertIn(todas[nombre]['categoria'], ('general', 'catalogo'), nombre)
 
@@ -79,7 +79,7 @@ class TestQuienVeQue(AgenteZaCase):
 
     def test_el_agente_de_gerencia_ve_las_de_la_zona_y_sigue_viendo_lo_de_antes(self):
         visibles = self.nombres(self.agente_gerencia)
-        self.assertLessEqual(HERRAMIENTAS_DE_LA_ZONA | TRES, visibles)
+        self.assertLessEqual(self.la_zona(), visibles)
         self.assertIn('buscar_productos', visibles)
         # Lo siempre bloqueado sigue cerrado también para él.
         for nombre in ('registrar_pago', 'confirmar_venta', 'editar_factura', 'publicar_factura', 'cerrar_mes'):
@@ -93,7 +93,7 @@ class TestQuienVeQue(AgenteZaCase):
     def test_la_persona_la_vendedora_y_quien_no_tiene_permiso_no_las_ven(self):
         for usuario in (self.persona, self.vendedora, self.vendedora2, self.interno, self.caja, self.portal):
             visibles = self.nombres(usuario) if not usuario.share else set()
-            self.assertFalse(visibles & HERRAMIENTAS_DE_LA_ZONA, usuario.login)
+            self.assertFalse(visibles & (self.la_zona() - TRES), usuario.login)
             self.assertNotIn('responder_conversacion', visibles, usuario.login)
         for usuario in (self.persona, self.vendedora, self.interno, self.caja):
             resultado = self.herramientas(usuario).ejecutar('cola_de_ataque', {})
@@ -101,8 +101,8 @@ class TestQuienVeQue(AgenteZaCase):
             self.assertIn('no tienes permiso', resultado['error'])
 
     def test_gerencia_sin_llave_de_agente_si_las_ve(self):
-        self.assertLessEqual(HERRAMIENTAS_DE_LA_ZONA | TRES, self.nombres(self.gerente))
-        self.assertLessEqual(HERRAMIENTAS_DE_LA_ZONA | TRES, self.nombres(self.admin))
+        self.assertLessEqual(self.la_zona(), self.nombres(self.gerente))
+        self.assertLessEqual(self.la_zona(), self.nombres(self.admin))
 
     def test_los_usuarios_que_no_son_agentes_no_cambian(self):
         """Los demás usuarios ven lo mismo que antes: ninguna herramienta de la Zona se les cuela."""
