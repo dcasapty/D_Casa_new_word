@@ -531,6 +531,52 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
 
 
 @tagged('post_install', '-at_install')
+class TestLasAyudasPurasEnElNavegador(PantallaCase):
+
+    def test_el_formato_de_tiempos_fechas_y_la_hora_de_panama(self):
+        self.cliente('Nora Formato', persona=self.persona)
+        codigo = """
+            await esperar(() => tarjetas().length === 1, 'la tarjeta');
+            const f = modulo('formato');
+            const igual = (real, esperado, que) => { if (real !== esperado) { throw new Error(que + ': salió «' + real + '» y se esperaba «' + esperado + '»'); } };
+            const ahora = Date.UTC(2026, 11, 7, 15, 0, 0);   // lunes 10:00 en Panamá
+            const antes = (min) => new Date(ahora - min * 60000).toISOString();
+            igual(f.haceCuanto(antes(0), ahora), 'hace un momento', 'ahora');
+            igual(f.haceCuanto(antes(1), ahora), 'hace un momento', 'un minuto');
+            igual(f.haceCuanto(antes(5), ahora), 'hace 5 min', '5 min');
+            igual(f.haceCuanto(antes(59), ahora), 'hace 59 min', '59 min');
+            igual(f.haceCuanto(antes(60), ahora), 'hace 1 h', '1 h');
+            igual(f.haceCuanto(antes(125), ahora), 'hace 2 h', '2 h');
+            igual(f.haceCuanto(antes(24 * 60), ahora), 'hace 1 día', '1 día');
+            igual(f.haceCuanto(antes(3 * 24 * 60 + 5), ahora), 'hace 3 días', '3 días');
+            igual(f.haceCuanto(antes(-30), ahora), 'hace un momento', 'una hora del futuro (reloj corrido)');
+            igual(f.haceCuanto(null, ahora), '', 'sin fecha');
+            // La hora del selector es la de Panamá (UTC-5), no la del aparato
+            igual(f.aCampoDeFecha('2026-12-07T13:00:00Z'), '2026-12-07T08:00', 'a campo');
+            igual(f.aCampoDeFecha('2026-12-07T02:30:00Z'), '2026-12-06T21:30', 'a campo (el día anterior)');
+            igual(f.deCampoDeFecha('2026-12-07T08:00'), '2026-12-07T13:00:00Z', 'de campo');
+            igual(f.deCampoDeFecha(f.aCampoDeFecha('2027-01-02T04:05:00Z')), '2027-01-02T04:05:00Z', 'ida y vuelta');
+            igual(f.deCampoDeFecha(''), '', 'vacío');
+            igual(f.deCampoDeFecha('mañana'), '', 'no es una fecha');
+            igual(f.deCampoDeFecha('2026-13-45T99:99'), '', 'fecha imposible');
+            // De 1 minuto a 30 días (con dos minutos de margen en cada punta)
+            const { min, max } = f.limitesParaProgramar(ahora);
+            igual(min, '2026-12-07T10:02', 'mínimo');
+            igual(max, '2027-01-06T09:58', 'máximo');
+            igual(f.fechaDeDia('2027-01-05'), '05/01/27', 'día');
+            igual(f.fechaDeDia(''), '', 'sin día');
+            igual(f.filasDeLaCaja('', 2, 8, 48), 2, 'caja vacía');
+            igual(f.filasDeLaCaja('a\\nb\\nc\\nd', 2, 8, 48), 4, 'cuatro líneas');
+            igual(f.filasDeLaCaja('x'.repeat(500), 2, 8, 48), 8, 'tope de la caja');
+            igual(f.inicialesDe('María Pérez'), 'MP', 'iniciales');
+            // Los filtros de la pantalla son los mismos que cuenta el servidor
+            igual(f.FILTROS.map((x) => x.clave).sort().join(), Object.keys(za().conteos).sort().join(), 'filtros contra conteos');
+            igual(f.MOTIVOS_DE_DESCARTE.length, 5, 'motivos de descarte');
+        """
+        self.navegador(codigo)
+
+
+@tagged('post_install', '-at_install')
 class TestElCelularEnElNavegador(PantallaCase):
 
     def setUp(self):

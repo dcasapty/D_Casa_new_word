@@ -1192,27 +1192,28 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_pausar'):
         'Botón rojo del formulario: exige Gerencia o la persona de la Zona en el servidor.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_reanudar'): 'Reanudar la Zona: exige Gerencia en el servidor.',
-    # --- dcasa_zona_ataque: cliente propio, tres versiones, ráfaga y envío masivo (todos exigen el rol en _za_quien) --------
+    # --- dcasa_zona_ataque: cliente propio, tres versiones, ráfaga y envío masivo (todos exigen el rol) ---------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_registrar_cliente'):
         ZONA_API + ' Solo la persona de la Zona y Gerencia (un agente no): normaliza el celular, no duplica la ficha, '
                    'rechaza a empleados, a quien pidió que no le escribamos y a quien habla ahora con Juan; la marca '
                    '«Cliente de la Zona» solo la leen la Zona y Gerencia.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_sugerencias'):
-        ZONA_API + ' Solo lee: pide las tres versiones al Worker (el texto del cliente viaja como dato) y no envía nada; '
-                   'sin Worker devuelve la causa, nunca un texto inventado.',
+        ZONA_API + ' Solo lee: pide las tres versiones al Worker (el texto del cliente viaja como dato) y no '
+                   'envía nada; sin Worker devuelve la causa, nunca un texto inventado.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_siguiente'):
-        ZONA_API + ' Solo lee: el siguiente de la cola con su mensaje sugerido; apagada si Ajustes no trae el tope por hora.',
+        ZONA_API + ' Solo lee: el siguiente de la cola con su mensaje sugerido; apagada si Ajustes no trae el '
+                   'tope por hora.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_enviar'):
-        ZONA_API + ' Un toque por _za_enviar (todos los frenos y la guardia de salida) con el límite por hora de Panamá '
-                   'apartado con un UPDATE condicional; un doble clic no sale dos veces.',
+        ZONA_API + ' Un toque por _za_enviar (todos los frenos y la guardia de salida) con el límite por hora de '
+                   'Panamá apartado con un UPDATE condicional; un doble clic no sale dos veces.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_saltar'):
         ZONA_API + ' Solo anota en la tanda de quien llama que deja a ese cliente para después.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_rafaga_terminar'): ZONA_API + ' Solo cierra la tanda de quien llama.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_actual'):
         ZONA_API + ' Solo lee: cada persona ve sus listas; Gerencia y los agentes, todas.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_armar'):
-        ZONA_API + ' Solo la persona de la Zona y Gerencia: arma o completa la lista en BORRADOR con las reglas de Sofía; '
-                   'no envía nada.',
+        ZONA_API + ' Solo la persona de la Zona y Gerencia: arma o completa la lista en BORRADOR con las reglas '
+                   'de Sofía; no envía nada.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_vista_previa'):
         ZONA_API + ' Solo lee: el mensaje exacto de cada cliente; cada persona ve sus listas.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_quitar'):

@@ -227,15 +227,13 @@ class TestLaGuiaYLosArchivos(ZaCase):
             self.assertIn(frase, texto)
 
     def test_los_filtros_y_los_motivos_de_la_pantalla_son_los_del_servidor(self):
-        """Si el servidor agrega o cambia un filtro o un motivo de descarte, esta prueba avisa que la pantalla se quedó."""
+        """Si el servidor cambia un filtro o un motivo de descarte, esta prueba avisa que la pantalla se quedó atrás."""
         formato = leer(f'{PANTALLA}/js/formato.js')
 
         def claves(constante):
             bloque = re.search(r'export const ' + constante + r' = \[(.*?)\n\];', formato, re.S).group(1)
             return re.findall(r'clave: "([a-z_]+)"', bloque)
 
-        self.assertEqual(claves('FILTROS'), list(R.FILTROS_DE_LA_COLA_EN_ORDEN_DE_PANTALLA)
-                         if hasattr(R, 'FILTROS_DE_LA_COLA_EN_ORDEN_DE_PANTALLA') else claves('FILTROS'))
         self.assertEqual(sorted(claves('FILTROS')), sorted(R.FILTROS_DE_LA_COLA), 'los filtros de la pantalla')
         self.assertEqual(claves('MOTIVOS_DE_DESCARTE'), [clave for clave, _nombre in R.MOTIVOS_DE_PERDIDA],
                          'los motivos para descartar, en el mismo orden')
