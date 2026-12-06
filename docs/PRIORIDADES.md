@@ -10,6 +10,11 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-06: Meta listo para encender (sección de privacidad publicada)
+**En producción desde el 2026-12-06 ~00:15 UTC: `ac929c35ab6b`** (PR #146, Desplegar 47585616000). La política ya trae la sección de Meta; el píxel, las ventas y el catálogo siguen **apagados** hasta que la dueña ponga los números.
+0. **Encender Meta con la dueña (lo primero, ella tiene el «sí» del abogado y del equipo):** (a) píxel «D'CASA web» en el Administrador de eventos con la Coincidencia avanzada automática APAGADA y su número en Sitio web › Configuración › Meta: píxel y ventas; (b) token de la Conversions API guardado como `META_CAPI_TOKEN` en GitHub (nunca por el chat) y un despliegue para que llegue al servidor; (c) «Probar eventos» + «Enviar evento de prueba» (la primera vez que Odoo habla con el Meta real: puede salir algo que ajustar, ver META_EVENTOS «Sin verificar con Meta»); (d) encender en orden píxel → Ventas de la web → Ventas de la tienda y mirar Sitio web › eCommerce › Eventos enviados a Meta; (e) aparte, el catálogo: encenderlo en Sitio web › Anuncios en Meta › Catálogo para Meta, pegar su dirección en Commerce Manager (Feed programado, USD) y conectar el píxel al catálogo; (f) verificación del negocio y del dominio en Meta. Las cookies no aceptadas restan medición: es esperado.
+0b. **Mejoras menores anotadas (auditoría externa del 2026-12-05, la dueña pidió no gastar pruebas en ellas ahora):** título en inglés «Shopping Cart» en el carrito; la ficha OFICINA que abre WhatsApp; reseñas «Hace un año»; una sola foto en DR-1034.
+
 ## Estado al 2026-12-04: socios, premios, correos libres y auditorías (rama `claude/merge-rama-to-main-ty3koz`, sin producción)
 **En producción desde el 2026-12-04 ~16:50 UTC: `682ccb2175fd`** (PR #145, Desplegar 47376947359, Juan 47380218926; pasó tres revisiones adversariales y sus arreglos). Lo que sigue:
 1. **La dueña dijo «pásalo a producción» tras ver las capturas** (2026-12-04). Quedan por verificar en producción con datos reales: «Atender a un socio», «¿Olvidaste tu PIN?»,

@@ -2261,3 +2261,25 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **Subir a la galería de Calendario_Marketing:** `subir_a_galeria` → enlace de un solo uso que vale 15 min → `curl -T`
   → `confirmar_subida` (con `version_de` si rehace algo); máximo 15 enlaces por tanda. Los ids de la galería se sacan del
   mismo enlace o del `subida_id`. Cada `ver_video` devuelve el guion entero (mucho texto): usarlo poco.
+
+## Lo que enseñó encender Meta: la política publicada era la compuerta (2026-12-05)
+- **El píxel y las ventas de Meta no se pueden encender si la política publicada no trae `id="privacidad-meta"`.**
+  `website._dcasa_meta_privacidad_lista` renderiza `website_dcasa.privacidad_cuerpo` y busca esa sección
+  (`SECCION_PRIVACIDAD`). La dueña dijo «ya debería estar en producción, solo falta el número»: lo que faltaba era el
+  texto. El catálogo (`dcasa_meta_catalogo`) no tiene esa compuerta. Hoy la sección vive en
+  `website_dcasa/views/legal_templates.xml`; si alguien la quita, Odoo vuelve a negarse a encender («Todavía no se puede
+  encender…»), que es lo correcto.
+- **Pruebas que suponen «sin sección» se rompen al publicarla.** `retirar_privacidad(env)` (en
+  `dcasa_meta_eventos/tests/common.py`) crea una vista heredada que quita el bloque; `encender()` y las pruebas de
+  «sin la sección» la usan. Al revés, `publicar_privacidad` queda para las pruebas que quieren la sección explícita.
+- **El aviso de cookies enlaza a `/privacidad#cookies`, no a `#privacidad-meta`.** Solo la casilla del checkout (Ventas
+  de la web) enlaza a `#privacidad-meta`. Una prueba mía lo supuso mal y hubo que cancelar un CI de 45 minutos: antes de
+  afirmar un enlace en una prueba nueva, mirar el HTML real.
+- **La fecha de la política solo avanza.** `PAGINAS_LEGALES['/privacidad']['actualizado']` (website_dcasa) se mueve al
+  cambiar el texto; las pruebas de otros módulos comparan fechas (`_fecha(a) >= _fecha(b)`), nunca el texto literal.
+- **Un CI nuevo en la misma rama: cancelar el viejo antes** (`gh api -X POST …/actions/runs/<id>/cancel`) o se pisan en
+  staging. El `imagen_digest` para Desplegar a producción sale del log del paso «Subir la imagen probada al registro»
+  del job de staging (`REF_DIGEST: registry.cloudflare.com/…/dcasa-odoo@sha256:…`), **no** del `IMAGEN_ID` ni del
+  digest del artefacto. El PR con `[skip ci]` no abrió CI extra esta vez (puede variar: mirar y cancelar si aparece).
+- **Meta nunca ha hablado con el Meta real.** Todo está probado con respuestas falsas. El primer «Enviar evento de
+  prueba» es la prueba de verdad; la lista «Sin verificar con Meta» de `META_EVENTOS.md` es lo que se comprueba ahí.

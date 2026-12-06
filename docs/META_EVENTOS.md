@@ -39,13 +39,13 @@ Dos cambios de lugar respecto del diseño, para que cada quien lo vea de verdad:
   eCommerce**, para que Gerencia también la vea (la Guía la encuentra por su `xmlid`,
   `dcasa_meta_eventos.menu_meta_eventos`).
 
-**Hallazgo previo, no de este módulo (comprobado en una base de pruebas con todos los módulos y SIN este módulo):**
-un administrador sin «Editor y diseñador» no puede **guardar** ninguna pantalla de Ajustes: Odoo responde «Error de
-acceso: No tienes permiso para modificar registros "Sitio web"». La causa: el campo `group_gmc_feed` de `website_sale`
-(«Google Merchant Center») es a la vez un grupo y un campo relacionado con `website.enabled_gmc_src`; como es un
-grupo, siempre viaja al guardar, y su escritura en el sitio pide «Editor y diseñador», que `dcasa_interfaz` le quita a
-todos. Mientras no se arregle (por ejemplo, en `dcasa_interfaz`: no escribir `group_gmc_feed` si no cambió), tampoco se
-pueden guardar los Ajustes de Meta ni usar el botón «Enviar evento de prueba» desde la pantalla.
+**Hallazgo previo, no de este módulo (YA ARREGLADO en `website_dcasa/models/res_config_settings.py`, con su prueba
+`tests/test_ajustes_sin_disenador.py`):** un administrador sin «Editor y diseñador» no podía **guardar** ninguna pantalla
+de Ajustes («Error de acceso: No tienes permiso para modificar registros "Sitio web"»), porque el campo `group_gmc_feed`
+de `website_sale` («Google Merchant Center») es a la vez un grupo y un campo relacionado con `website.enabled_gmc_src`,
+y viajaba siempre al guardar. Hoy solo se escribe si cambió, así que los Ajustes de Meta y el botón «Enviar evento de
+prueba» se usan desde la pantalla. Aun así, esa pantalla nunca se ha probado con Meta de verdad: es lo primero que se
+comprueba al conectar.
 
 ## Cómo funciona
 
