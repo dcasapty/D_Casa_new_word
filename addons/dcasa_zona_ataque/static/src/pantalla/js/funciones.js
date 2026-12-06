@@ -29,10 +29,11 @@ export const CATEGORIA = "dcasa_za_funciones";
  * cada pieza: ``cotizacion_api.py``, ``cierre_api.py``, ``cliente_propio.py``, ``sugerencias.py``, ``rafaga.py``,
  * ``lote_api.py`` y ``resultados_api.py``). ``panel`` (solo para ``barra``): cómo se abre; ``modal`` es una ventana corta
  * en el centro, ``ancho`` un panel más ancho a la derecha y, sin nada, el panel de siempre. En el celular todos ocupan
- * toda la pantalla.
+ * toda la pantalla. ``corta`` es el nombre en la barra inferior del celular y ``nav`` el lugar que ocupa en ella (de
+ * izquierda a derecha, después de «Lista»; una función nueva sin ``nav`` va al final).
  */
 export const FUNCIONES_CONOCIDAS = [
-    { id: "resultados", etiqueta: "Resultados", icono: "fa-bar-chart", lugar: "pestana", orden: 10, metodos: ["za_mis_resultados"] },
+    { id: "resultados", etiqueta: "Resultados", icono: "fa-bar-chart", lugar: "pestana", orden: 10, nav: 4, metodos: ["za_mis_resultados"] },
     {
         id: "cerrar_venta", etiqueta: "Cerrar venta", icono: "fa-check-circle", lugar: "caso", orden: 10,
         metodos: [
@@ -40,13 +41,13 @@ export const FUNCIONES_CONOCIDAS = [
             "za_enviar_pago", "za_enviar_factura", "za_enviar_comprobante_a_caja", "za_comprobantes", "za_cerrar_venta",
         ],
     },
-    { id: "nuevo_cliente", etiqueta: "Nuevo cliente", icono: "fa-user-plus", lugar: "barra", orden: 10, panel: "modal", metodos: ["za_registrar_cliente"] },
+    { id: "nuevo_cliente", etiqueta: "Nuevo cliente", corta: "Nuevo", icono: "fa-user-plus", lugar: "barra", orden: 10, nav: 2, panel: "modal", metodos: ["za_registrar_cliente"] },
     {
-        id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, panel: "ancho",
+        id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, nav: 1, panel: "ancho",
         metodos: ["za_rafaga_siguiente", "za_rafaga_enviar", "za_rafaga_saltar", "za_rafaga_terminar"],
     },
     {
-        id: "lote", etiqueta: "Lote de hoy", icono: "fa-list-ol", lugar: "barra", orden: 30, panel: "ancho",
+        id: "lote", etiqueta: "Lote de hoy", corta: "Lote", icono: "fa-list-ol", lugar: "barra", orden: 30, nav: 3, panel: "ancho",
         metodos: [
             "za_lote_actual", "za_lote_armar", "za_lote_vista_previa", "za_lote_quitar", "za_lote_descartar",
             "za_lote_aprobar", "za_lote_resultados",

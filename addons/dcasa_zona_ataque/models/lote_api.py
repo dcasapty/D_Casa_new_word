@@ -50,10 +50,6 @@ SIN_TOPE = ('El envío masivo respeta el límite por hora: pon «clientes por ho
             'poder aprobarlo.')
 
 
-class _SinLugar(Exception):
-    """El lugar de esa hora se llenó entre el cálculo del plan y el envío (otra ráfaga u otra aprobación)."""
-
-
 class ZaCasoLote(models.Model):
     _inherit = 'dcasa.za.caso'
 
@@ -354,19 +350,19 @@ class ZaCasoLote(models.Model):
 
     @api.model
     def _za_lote_enviar_una(self, linea, usuario, ajustes, hora, cuando):
-        """Envía el mensaje de un renglón por ``_za_enviar``, apartando su lugar de la hora. Devuelve ``(veredicto,
-        dato)``: ``ok`` con el resultado del envío; ``sin_lugar`` si esa hora se llenó; ``salta`` con el porqué; o
-        ``para`` con el porqué si el error le va a pasar igual a todos los que siguen. Un error deja todo como estaba
-        (el lugar apartado se devuelve solo)."""
+        """Envía el mensaje de un renglón por ``_za_enviar``, apartando su lugar de la hora (``_za_enviar_con_lugar``:
+        SIN savepoint, porque un envío inmediato hace un COMMIT de verdad que se lo llevaría; si falla antes de ese
+        COMMIT el lugar se devuelve y si falla después queda gastado). Devuelve ``(veredicto, dato)``: ``ok`` con el
+        resultado del envío; ``sin_lugar`` si esa hora se llenó; ``salta`` con el porqué; o ``para`` con el porqué si
+        el error le va a pasar igual a todos los que siguen."""
         try:
-            with self.env.cr.savepoint():
-                if not self.env['dcasa.za.cupo']._reservar(hora, 1, ajustes.rafaga_por_hora):
-                    raise _SinLugar
-                resultado = self._za_enviar(linea.caso_id.id, linea.texto, _iso(cuando) if cuando else None, usuario)
-                if resultado.get('ya_estaba'):
-                    raise UserError(self.env._('Ya se le había escrito este mismo mensaje.'))
-        except _SinLugar:
-            return 'sin_lugar', None
+            resultado = self._za_enviar_con_lugar(
+                linea.caso_id.id, linea.texto, _iso(cuando) if cuando else None, usuario, hora,
+                ajustes.rafaga_por_hora)
+            if resultado is None:
+                return 'sin_lugar', None
+            if resultado.get('ya_estaba'):
+                raise UserError(self.env._('Ya se le había escrito este mismo mensaje.'))
         except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
             raise
         except UserError as error:

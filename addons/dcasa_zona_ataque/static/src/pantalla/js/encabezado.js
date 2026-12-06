@@ -47,6 +47,12 @@ export class ZaEncabezado extends Component {
         this.haySonido = haySonido();
     }
 
+    /** «Hola, Pamela. Esto es lo que más urge.» (el primer nombre de quien mira; sin nombre, solo la segunda frase). */
+    get saludo() {
+        const nombre = String(this.za.usuario?.nombre || "").trim().split(/\s+/)[0];
+        return (nombre ? "Hola, " + nombre + ". " : "") + "Esto es lo que más urge.";
+    }
+
     /** «2.4» (horas con un decimal; «0» si todavía no hay). */
     get horas() {
         const horas = this.za.esfuerzo.horas || 0;

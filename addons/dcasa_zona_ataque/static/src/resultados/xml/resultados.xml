@@ -7,13 +7,14 @@
         <div class="o_action o_zr">
             <header class="o_zr_cabeza">
                 <div class="o_zr_titulo">
+                    <span class="o_zr_marca" aria-hidden="true"/>
                     <h1>Resultados de la Zona</h1>
                     <p class="o_zr_lema">Lo que vendió la Zona de Ataque y cuánto se nota en la tienda. Elige el periodo.</p>
                 </div>
                 <button type="button" class="o_zr_actualizar" t-on-click="cargar" t-att-disabled="state.cargando"
                         t-att-aria-busy="state.cargando ? 'true' : 'false'">
                     <i t-attf-class="fa {{ state.cargando ? 'fa-circle-o-notch fa-spin' : 'fa-refresh' }}" aria-hidden="true"/>
-                    <span>Actualizar</span>
+                    <span class="o_zr_actualizar_texto">Actualizar</span>
                 </button>
                 <div class="o_zr_periodos" role="group" aria-label="Periodo">
                     <button t-foreach="periodos" t-as="p" t-key="p.clave" type="button" t-att-data-periodo="p.clave"
@@ -128,12 +129,13 @@
                                 <div class="o_zr_barra_texto">
                                     <strong t-esc="p.nombre"/>
                                     <span class="o_zr_barra_valor"><t t-esc="p.cuantos"/> · <t t-esc="porcentaje(p.pct_del_total)"/></span>
+                                    <span class="o_zr_menos o_zr_paso_anterior" t-if="p.pct_del_anterior !== null and p.pct_del_anterior !== undefined"><t t-esc="porcentaje(p.pct_del_anterior)"/> del paso anterior</span>
                                 </div>
                                 <div class="o_zr_barra_pista"><span t-attf-class="o_zr_barra o_paso_{{ p.clave }}" t-attf-style="width: {{ p.barra }}%"/></div>
                             </li>
                         </ol>
                         <div class="o_zr_tabla_caja">
-                            <table class="o_zr_tabla o_zr_tabla_fija">
+                            <table class="o_zr_tabla o_zr_tabla_fija o_zr_tabla_embudo">
                                 <thead>
                                     <tr><th scope="col">Paso</th><th scope="col">Clientes</th><th scope="col">De los que le pasaron</th><th scope="col">Del paso anterior</th></tr>
                                 </thead>

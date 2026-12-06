@@ -129,15 +129,15 @@ export class ZaCola extends Component {
     get textoVacio() {
         const clave = this.za.filtro;
         if (clave === "mios") {
-            return { titulo: "No tienes clientes por seguir", texto: "No hay clientes por seguir. ¡Buen trabajo! Mira «Todos» o «Libres» por si queda alguno sin dueño." };
+            return { titulo: "Por ahora, todo al día", texto: "No tienes clientes esperándote. Buen trabajo. Mira «Todos» o «Libres» por si alguno quedó sin dueño." };
         }
         if (clave === "respondieron") {
-            return { titulo: "Nadie ha contestado todavía", texto: "Cuando un cliente conteste, sube aquí solo y te avisamos." };
+            return { titulo: "Aún nadie contesta", texto: "Cuando un cliente conteste, sube aquí solo y te avisamos. Mientras, escríbele a alguien de la lista." };
         }
         if (clave && clave !== "todos") {
-            return { titulo: "Nada por aquí", texto: "No hay clientes en «" + this.nombreDelFiltro(clave) + "». Prueba con «Todos»." };
+            return { titulo: "Nada por aquí", texto: "No hay clientes en «" + this.nombreDelFiltro(clave) + "» por ahora. Prueba con «Todos»." };
         }
-        return { titulo: "Todo al día", texto: "No hay clientes por seguir. ¡Buen trabajo!" };
+        return { titulo: "Todo al día", texto: "No hay clientes por seguir. Buen trabajo: tómate un respiro, que cuando llegue alguien te avisamos." };
     }
 
     esDelFiltro(clave) {

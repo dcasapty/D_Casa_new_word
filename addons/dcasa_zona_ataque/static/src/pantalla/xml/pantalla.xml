@@ -45,19 +45,16 @@
             </div>
 
             <ZaPanelDeFuncion t-if="za.panel"/>
+            <ZaNavInferior t-if="estado.estrecha and !hayDetalle"/>
         </div>
     </t>
 
-    <!-- Arriba: la marca, las cifras de hoy, el sonido y el botón rojo. -->
+    <!-- Arriba: el sello, el título con un saludo, las cifras de hoy, el sonido y el botón rojo (un encabezado claro). -->
     <t t-name="dcasa_zona_ataque.Encabezado">
         <header class="o_za_encabezado">
-            <div class="o_za_titulo">
-                <span class="o_za_avatar" aria-hidden="true">Z</span>
-                <div class="o_za_titulo_texto">
-                    <h1>Zona de Ataque</h1>
-                    <p class="o_za_lema">Tú cierras. Aquí está lo que más urge.</p>
-                </div>
-            </div>
+            <span class="o_za_avatar" aria-hidden="true">Z</span>
+            <h1>Zona de Ataque</h1>
+            <p class="o_za_lema" t-esc="saludo"/>
             <ul class="o_za_cifras" aria-label="Tu día de hoy">
                 <li class="o_za_cifra o_za_cifra_mensajes">
                     <strong t-esc="za.esfuerzo.mensajes"/> <span>mensajes de hoy</span>
@@ -83,13 +80,13 @@
         <button t-if="!za.pausada and puedePausar" type="button" class="o_za_boton_rojo" t-on-click="() => this.za.pausar()"
                 t-att-disabled="za.pausando" aria-label="Pausar la Zona: detiene todos los envíos">
             <i class="fa fa-pause-circle" aria-hidden="true"/>
-            <span>Pausar la Zona</span>
+            <span>Pausar<span class="o_za_solo_ancho"> la Zona</span></span>
         </button>
         <t t-elif="za.pausada">
             <button t-if="puedeReanudar" type="button" class="o_za_boton_reanudar" t-on-click="() => this.za.reanudar()"
                     t-att-disabled="za.pausando">
                 <i class="fa fa-play-circle" aria-hidden="true"/>
-                <span>Reanudar la Zona</span>
+                <span>Reanudar<span class="o_za_solo_ancho"> la Zona</span></span>
             </button>
             <span t-else="" class="o_za_en_pausa"><i class="fa fa-pause-circle" aria-hidden="true"/> En pausa</span>
         </t>
@@ -154,6 +151,17 @@
                 </div>
             </div>
         </t>
+    </t>
+
+    <!-- La barra inferior del celular: lo principal, redondeada y en la zona del pulgar. -->
+    <t t-name="dcasa_zona_ataque.NavInferior">
+        <nav class="o_za_nav_inferior" aria-label="Zona de Ataque">
+            <button t-foreach="items" t-as="item" t-key="item.id" type="button" class="o_za_nav_item" t-att-class="{ o_activa: item.activo }"
+                    t-att-data-nav="item.id" t-att-aria-current="item.activo ? 'page' : null" t-on-click="item.alTocar">
+                <i t-att-class="'fa ' + item.icono" aria-hidden="true"/>
+                <span t-esc="item.etiqueta"/>
+            </button>
+        </nav>
     </t>
 
     <!-- El aviso de la lista de hoy que armó Sofía: un toque y se abre. -->

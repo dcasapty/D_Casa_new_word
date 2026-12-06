@@ -32,7 +32,7 @@ REQUESTS_DE_VERDAD = {nombre: getattr(requests, nombre) for nombre in ('get', 'p
 def con_pantalla(nombre, ancho, alto, movil=False):
     """Le pone al navegador de la prueba el tamaño de una pantalla (computadora o celular) y, si ``ZA_CAPTURAS_DIR``
     está puesta, deja una captura PNG cuando el guion termina. Devuelve el parche (un administrador de contexto)."""
-    carpeta = os.environ.get('ZA_CAPTURAS_DIR')
+    carpeta = os.environ.get('ZA_CAPTURAS_DIR') if nombre else None
     original = ChromeBrowser._wait_code_ok
 
     def esperar_y_capturar(self, code, timeout, error_checker=None):
@@ -145,7 +145,7 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             sinScrollDeLado();
             console.log('test successful');
         })();"""
-        with con_pantalla('resultados_escritorio', 1440, 2700):
+        with con_pantalla('resultados2_escritorio', 1440, 2700):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
 
     def test_el_periodo_y_el_filtro_cambian_lo_que_se_ve_y_la_ruta_se_abre(self):
@@ -247,18 +247,35 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             for (const boton of document.querySelectorAll('.o_zr_chip')) {
                 if (boton.getBoundingClientRect().height < 40) { throw new Error('Un botón mide menos de 40 px'); }
             }
+            // El encabezado es claro y compacto: nada de franja azul (su fondo es transparente) ni más de 260 px
+            const cabeza = document.querySelector('.o_zr_cabeza');
+            if (getComputedStyle(cabeza).backgroundColor !== 'rgba(0, 0, 0, 0)') {
+                throw new Error('El encabezado no es claro: ' + getComputedStyle(cabeza).backgroundColor);
+            }
+            if (cabeza.getBoundingClientRect().height > 260) {
+                throw new Error('El encabezado ocupa mucho: ' + cabeza.getBoundingClientRect().height);
+            }
+            // Ninguna tabla se esconde detrás de un scroll de lado: en el celular son tarjetas
+            for (const caja of document.querySelectorAll('.o_zr_tabla_caja')) {
+                if (caja.scrollWidth > caja.clientWidth + 1) { throw new Error('Una tabla desborda en el celular'); }
+            }
             console.log('test successful');
         })();"""
-        with con_pantalla('resultados_celular', 390, 5200, movil=True):
+        with con_pantalla('resultados2_celular', 390, 5200, movil=True):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
 
     def test_de_noche_se_lee(self):
         codigo = '(async () => {' + COMUN +"""
             await esperar(() => document.querySelector('.o_zr_estrella'), 'los números estrella');
             sinErrores();
+            // La hoja de noche entró: el fondo es el azul medianoche (#131A2A) y las tarjetas un tono más claro
+            const fondo = getComputedStyle(document.querySelector('.o_zr')).backgroundColor;
+            if (fondo !== 'rgb(19, 26, 42)') { throw new Error('El fondo de noche no es el medianoche: ' + fondo); }
+            const tarjeta = getComputedStyle(document.querySelector('[data-seccion="embudo"]')).backgroundColor;
+            if (tarjeta !== 'rgb(27, 35, 54)') { throw new Error('La tarjeta de noche no es la esperada: ' + tarjeta); }
             console.log('test successful');
         })();"""
-        with con_pantalla('resultados_noche_escritorio', 1440, 2700):
+        with con_pantalla('resultados2_noche_escritorio', 1440, 2700):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120, cookies={'color_scheme': 'dark'})
 
     def test_de_noche_en_el_celular_tambien_se_lee(self):
@@ -269,5 +286,29 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             sinScrollDeLado();
             console.log('test successful');
         })();"""
-        with con_pantalla('resultados_noche_celular', 390, 5200, movil=True):
+        with con_pantalla('resultados2_noche_celular', 390, 5200, movil=True):
+            self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120, cookies={'color_scheme': 'dark'})
+
+    def test_a_360_px_no_hay_scroll_de_lado_ni_de_dia_ni_de_noche(self):
+        codigo = '(async () => {' + COMUN + """
+            await esperar(() => document.querySelector('.o_zr_estrella')
+                              && document.querySelectorAll('.o_zr_venta').length, 'las cifras y las ventas');
+            document.querySelector('.o_zr_ver_ruta').click();
+            await esperar(() => document.querySelector('.o_zr_ruta li'), 'la ruta abierta');
+            sinErrores();
+            sinScrollDeLado();
+            for (const caja of document.querySelectorAll('.o_zr_tabla_caja')) {
+                if (caja.scrollWidth > caja.clientWidth + 1) { throw new Error('Una tabla desborda a 360 px'); }
+            }
+            for (const chip of document.querySelectorAll('.o_zr_chip, .o_zr_actualizar')) {
+                const caja = chip.getBoundingClientRect();
+                if (caja.right > window.innerWidth + 1 || caja.left < -1) {
+                    throw new Error('Un botón se sale de la pantalla');
+                }
+            }
+            console.log('test successful');
+        })();"""
+        with con_pantalla(None, 360, 5200, movil=True):
+            self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
+        with con_pantalla(None, 360, 5200, movil=True):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120, cookies={'color_scheme': 'dark'})

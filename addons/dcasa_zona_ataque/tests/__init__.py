@@ -10,6 +10,7 @@ from . import test_cierre_pagos
 from . import test_comprobante
 from . import test_cierre
 from . import test_cierre_juan_stock
+from . import test_cierre_commit
 from . import test_atribucion
 from . import test_agentes_za
 from . import test_agentes_za_conversaciones
@@ -23,6 +24,7 @@ from . import test_cliente_propio
 from . import test_sugerencias
 from . import test_rafaga
 from . import test_lote
+from . import test_envio_commit_real
 from . import test_web
 from . import test_herramientas_za_mcp
 from . import test_herramientas_za_cierre
@@ -32,3 +34,4 @@ from . import test_pantalla
 from . import test_pantalla_navegador
 from . import test_pantalla_funciones
 from . import test_pantalla_funciones_navegador
+from . import test_resultados_marca

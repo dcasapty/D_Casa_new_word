@@ -11,8 +11,8 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
-from .common import AHORA
 from ..models.comprobante import es_caja
+from .common import AHORA
 from .test_cierre_comun import CierreCase
 
 SALUDO = "Buenos días, soy Hillary de D'CASA. ¿Pudiste ver la cama?"

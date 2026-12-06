@@ -177,6 +177,7 @@ export class ZaDetalle extends Component {
             funcion: null,
             comprobantes: [],
             comprobando: null,
+            mas: false,
             ahora: Date.now(),
         });
         onMounted(() => {
@@ -636,7 +637,17 @@ export class ZaDetalle extends Component {
         }
     }
 
+    /** «Más» (celular): la hoja con las acciones del cliente. */
+    alternarMas() {
+        this.state.mas = !this.state.mas;
+    }
+
+    cerrarMas() {
+        this.state.mas = false;
+    }
+
     tomar() {
+        this.state.mas = false;
         return this.accion("tomar", "za_tomar", [this.props.casoId], (tarjeta) => {
             this.vCarga++;
             this.state.tarjeta = tarjeta;
@@ -646,6 +657,7 @@ export class ZaDetalle extends Component {
     }
 
     pedirDevolver() {
+        this.state.mas = false;
         this.state.devolviendo = !this.state.devolviendo;
         this.state.descartando = false;
         this.state.errorAccion = null;
@@ -665,6 +677,7 @@ export class ZaDetalle extends Component {
     }
 
     pedirDescartar() {
+        this.state.mas = false;
         this.state.descartando = !this.state.descartando;
         this.state.devolviendo = false;
         this.state.errorAccion = null;
@@ -736,6 +749,7 @@ export class ZaDetalle extends Component {
     // ------------------------------------------------------------------
 
     abrirFuncion(id) {
+        this.state.mas = false;
         this.state.funcion = this.state.funcion === id ? null : id;
     }
 

@@ -42,6 +42,8 @@ salida);
     ],
     'assets': {
         'web.assets_backend': [
+            # La marca de la Zona en variables --za-* (antes que las pantallas: la de trabajo y la de Gerencia la leen).
+            'dcasa_zona_ataque/static/src/comun/za_marca.scss',
             # La pantalla de resultados de Gerencia (static/src/resultados).
             'dcasa_zona_ataque/static/src/resultados/scss/*.scss',
             'dcasa_zona_ataque/static/src/resultados/js/*.js',
@@ -50,6 +52,13 @@ salida);
             'dcasa_zona_ataque/static/src/pantalla/scss/*.scss',
             'dcasa_zona_ataque/static/src/pantalla/js/*.js',
             'dcasa_zona_ataque/static/src/pantalla/xml/*.xml',
+        ],
+        # La noche de la pantalla de resultados (azul medianoche suave): solo en el paquete oscuro y DESPUÉS de la hoja
+        # clara, para pisar sus variables. Va en su propia carpeta para que el comodín de la hoja clara no la alcance.
+        'web.assets_web_dark': [
+            # La noche de la marca (--za-*): también DESPUÉS de la clara; nombrada una por una porque vive en `comun/`.
+            'dcasa_zona_ataque/static/src/comun/za_marca.dark.scss',
+            'dcasa_zona_ataque/static/src/resultados/oscuro/*.dark.scss',
         ],
     },
     'installable': True,

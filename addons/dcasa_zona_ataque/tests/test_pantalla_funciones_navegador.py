@@ -35,6 +35,7 @@ window.fetch = (url, opciones) => { rpcs.push([String(url), opciones && opciones
 const llamadasA = (metodo) => rpcs.filter(([url]) => url.includes('/' + metodo));
 const abrirCierre = async (nombre, casoId) => {
     if (casoId) {   // un caso que ya se cerró no está en la cola: se abre por su id
+        await esperar(() => za() && !za().cargando, 'la pantalla lista');
         za().abrir(casoId);
         await esperar(() => texto(document.querySelector('.o_za_detalle h2')).includes(nombre) && document.querySelector('.o_za_chat') && !document.querySelector('.o_za_detalle .o_za_esqueleto'), 'el detalle de ' + nombre);
     } else {
@@ -512,7 +513,8 @@ class TestSugerirEnElNavegador(FuncionesCase):
         self.assertEqual(len(intentos), 2)
 
     def test_sin_mensajes_del_cliente_no_hay_nada_que_sugerir_y_se_dice(self):
-        self.caso_con_chat('Mario Callado')
+        caso = self.cliente('Mario Callado', persona=self.persona, con_oficial=False)
+        self.la_zona_escribe(caso)
         self.js("""
             await abrir('Mario Callado');
             await clic('.o_za_funcion_caja_boton[data-funcion=tres_versiones]');
@@ -651,18 +653,20 @@ class TestLoteEnElNavegador(FuncionesCase):
             await esperar(() => !document.querySelector('.o_za_lote_confirmar'), 'que se cierre la pregunta');
             await clic('.o_za_lote_aprobar');
             await clic('.o_za_lote_si_aprobar');
+            await esperar(() => document.querySelector('.o_za_lote_enviando'), 'el aviso de que está aprobando');
             const progreso = await esperar(() => document.querySelector('.o_za_lote_progreso'), 'lo que pasó al aprobar');
-            if (!/2 enviados/.test(texto(progreso))) { throw new Error('Progreso: ' + texto(progreso)); }
-            await esperar(() => document.querySelectorAll('.o_za_lote_fila.o_enviada').length === 2, 'los renglones enviados');
+            // Solo el primero sale al momento; el otro se reparte dentro de la hora (programado unos minutos después)
+            if (!/1 enviado, 1 programado/.test(texto(progreso))) { throw new Error('Progreso: ' + texto(progreso)); }
+            await esperar(() => document.querySelectorAll('.o_za_lote_fila.o_enviada').length === 1 && document.querySelectorAll('.o_za_lote_fila.o_programada').length === 1, 'un renglón enviado y uno programado');
             if (document.querySelector('.o_za_lote_aprobar')) { throw new Error('Ya aprobada no se vuelve a aprobar'); }
-            // Resultados: nadie ha contestado todavía, pero salieron dos
+            // Resultados: nadie ha contestado todavía, pero ya salió uno
             await clic('.o_za_lote_ver_resultados');
             await esperar(() => document.querySelector('.o_za_lote_cifras'), 'las cifras');
-            if (!texto(document.querySelector('.o_za_lote_cifras li')).includes('2')) { throw new Error('Enviados: ' + texto(document.querySelector('.o_za_lote_cifras'))); }
+            if (!texto(document.querySelector('.o_za_lote_cifras li')).includes('1')) { throw new Error('Enviados: ' + texto(document.querySelector('.o_za_lote_cifras'))); }
             sinErrores();
         """, timeout=240)
-        self.assertEqual(sorted(lote.linea_ids.mapped('estado')), ['enviada', 'enviada'])
-        self.assertEqual(len(self.envios_al_worker()), 2)
+        self.assertEqual(sorted(lote.linea_ids.mapped('estado')), ['enviada', 'programada'])
+        self.assertEqual(len(self.envios_al_worker()), 1, 'el programado todavía no sale: lo despacha el reloj')
 
     def test_lo_que_no_cabe_por_hora_queda_programado_y_dice_cuando(self):
         lote = self.arma_el_lote(cuantos=3, tope=1)
@@ -735,9 +739,8 @@ class TestLoteEnElNavegador(FuncionesCase):
 class TestMisResultadosEnElNavegador(FuncionesCase):
 
     def test_la_pestana_muestra_sus_cifras_sin_las_de_las_vendedoras_y_la_comision_sin_configurar_no_es_un_cero(self):
-        self.cliente('Para Que Haya Cola', persona=self.persona)
         self.js("""
-            await esperar(() => tarjetas().length === 1, 'la cola');
+            await esperar(() => document.querySelector('.o_za_pestana[data-funcion=resultados]'), 'la pestaña');
             await clic('.o_za_pestana[data-funcion=resultados]');
             await esperar(() => document.querySelector('.o_za_mr_estrellas'), 'los tres números');
             const estrellas = [...document.querySelectorAll('.o_za_mr_estrella h3')].map(texto).join('|');
@@ -746,8 +749,8 @@ class TestMisResultadosEnElNavegador(FuncionesCase):
             const comision = document.querySelector('.o_za_mr_comision');
             if (!texto(comision).includes('Gerencia aún no configura la comisión')) { throw new Error('Comisión: ' + texto(comision)); }
             if (/[$][0-9]/.test(texto(comision))) { throw new Error('No debía haber montos de comisión: ' + texto(comision)); }
-            // Una tasa que no se puede calcular es «—», no «0 %»
-            if (/(^| )0 %/.test(texto(document.querySelector('.o_za_mr_tasa .o_za_mr_cifra')))) { throw new Error('Un 0 % que engaña'); }
+            // Sin clientes en el periodo la tasa no se puede calcular: es «—», no «0 %»
+            if (texto(document.querySelector('.o_za_mr_tasa .o_za_mr_cifra')) !== '—') { throw new Error('Debía ser «—»: ' + texto(document.querySelector('.o_za_mr_tasa .o_za_mr_cifra'))); }
             // Nada de las vendedoras
             if (aqui('.o_za_mis_resultados', 'Hillary')) { throw new Error('No debía verse una vendedora'); }
             // El periodo cambia lo que se pide

@@ -4,11 +4,17 @@ calculadora, el PDF simulado, y los pasos de la venta (confirmar, facturar, cobr
 El puente real no está conectado: todo sale por el Worker falso de ``JuanCase`` y la guardia de salida es la simulada de
 ``common.py``. El PDF se simula (``_render_qweb_pdf``): no hace falta wkhtmltopdf.
 """
+from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
+
+from psycopg2.errors import InvalidSavepointSpecification
 
 from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
+from odoo.addons.dcasa_conversaciones.models import transaccion
 from odoo.addons.dcasa_envios.tests.common import importar
+from odoo.sql_db import BaseCursor
 from odoo.tests import new_test_user
 
 from .common import ZaCase
@@ -131,6 +137,54 @@ class CierreCase(ZaCase):
                 'amount': monto or factura.amount_residual, 'journal_id': self.diario.id,
                 'payment_date': fields.Date.today()})
         return asistente._create_payments()
+
+    @contextmanager
+    def commit_de_verdad(self):
+        """Simula el COMMIT y el ROLLBACK REALES de ``dcasa_conversaciones.models.transaccion`` (fuera de pruebas son de
+        verdad; dentro, ``confirmar()`` y ``deshacer()`` no hacen nada y por eso las pruebas no veían el problema): un
+        COMMIT destruye los savepoints abiertos, y al salir de su ``with`` el ``RELEASE`` revienta («no such
+        savepoint»). Aquí, ``confirmar`` y ``deshacer`` sí llegan al cursor; cada uno anota CUÁNTOS savepoints había
+        abiertos (los que abrió ``cr.savepoint()`` dentro de este contexto) y el savepoint que lo vivió revienta al
+        cerrarse, igual que en producción. Devuelve ``SimpleNamespace(commits, rollbacks)``: listas con ese número.
+
+        Una operación que no debe confirmar nada (el cierre de la venta, que corre dentro del pago) deja las dos
+        listas vacías; una que envía por el QR confirma, pero solo con cero savepoints abiertos."""
+        simulador = SimpleNamespace(commits=[], rollbacks=[])
+        abiertos = []
+        original = BaseCursor.savepoint
+
+        def eventos():
+            return len(simulador.commits) + len(simulador.rollbacks)
+
+        def savepoint(cr, flush=True):
+            punto = original(cr, flush)
+            abiertos.append(punto)
+            nacio = eventos()
+            cerrar = punto._close
+
+            def _close(rollback):
+                if eventos() > nacio:   # un COMMIT o ROLLBACK lo destruyó mientras estaba abierto
+                    punto.closed = True
+                    raise InvalidSavepointSpecification('no such savepoint')
+                return cerrar(rollback)
+            punto._close = _close
+            return punto
+
+        def con_abiertos():
+            return sum(1 for punto in abiertos if not punto.closed)
+
+        def commit():
+            simulador.commits.append(con_abiertos())
+            self.env.flush_all()
+            self.env.invalidate_all()
+
+        def rollback():
+            simulador.rollbacks.append(con_abiertos())
+
+        with patch.object(transaccion, 'modulo_odoo', SimpleNamespace(current_test=None)), \
+                patch.object(BaseCursor, 'savepoint', savepoint), \
+                patch.object(self.env.cr, 'commit', commit), patch.object(self.env.cr, 'rollback', rollback):
+            yield simulador
 
     def telegram(self, *usuarios):
         """Vincula a esas personas a Telegram (con un chat falso) y devuelve la lista de lo que se les mandó."""

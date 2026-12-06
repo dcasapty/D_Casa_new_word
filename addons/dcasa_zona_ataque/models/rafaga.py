@@ -185,7 +185,7 @@ class ZaCasoRafaga(models.Model):
             raise UserError(self.env._('Escribe el mensaje antes de enviarlo.'))
         texto = texto.strip()
         caso = self._za_caso_para(caso_id)
-        Tanda, Cupo = self.env['dcasa.za.tanda'], self.env['dcasa.za.cupo']
+        Tanda = self.env['dcasa.za.tanda']
         tanda = Tanda._abierta_de(usuario, crear=True)
         if tanda.enviados >= RR.CLIENTES_POR_TANDA:
             tanda._cerrar()
@@ -197,12 +197,12 @@ class ZaCasoRafaga(models.Model):
             raise UserError(self.env._('A este cliente ya le escribiste en esta tanda.'))
         horario = self.env['dcasa.juan.ajustes'].obtener().horario()
         hora = RR.inicio_de_la_hora(fields.Datetime.now(), horario)
-        with self.env.cr.savepoint():   # si algo falla, el lugar apartado se devuelve solo
-            if not repetido and not Cupo._reservar(hora, 1, ajustes.rafaga_por_hora):
-                raise UserError(self._za_texto_del_tope(self._za_hora_de_la_rafaga(ajustes)))
+        if repetido:   # el doble clic de algo que ya salió no gasta lugar: ``_za_enviar`` devuelve lo de la primera vez
             resultado = self._za_enviar(caso_id, texto, None, usuario)
-            if resultado.get('ya_estaba') and not repetido:
-                Cupo._liberar(hora, 1)
+        else:
+            resultado = self._za_enviar_con_lugar(caso_id, texto, None, usuario, hora, ajustes.rafaga_por_hora)
+            if resultado is None:
+                raise UserError(self._za_texto_del_tope(self._za_hora_de_la_rafaga(ajustes)))
         if not resultado.get('ya_estaba'):
             tanda = tanda.sudo()
             tanda.write({'enviados': tanda.enviados + 1, 'caso_ids': [(4, caso.id)]})
@@ -215,6 +215,43 @@ class ZaCasoRafaga(models.Model):
                 tanda._cerrar()
         resultado.update({'tanda': tanda.sudo()._como_dict(), 'hora': self._za_hora_de_la_rafaga(ajustes)})
         return resultado
+
+    @api.private
+    @api.model
+    def _za_enviar_con_lugar(self, caso_id, texto, programar_para, usuario, hora, limite):
+        """Aparta un lugar de la hora que empieza en ``hora`` y envía por ``_za_enviar`` del núcleo (la ráfaga y el
+        envío masivo pasan por aquí). Devuelve lo de ``_za_enviar`` o ``None`` si esa hora ya no tiene lugar.
+
+        SIN SAVEPOINT: un envío inmediato por el QR hace un COMMIT de verdad (``transaccion.confirmar``) y se lleva
+        cualquier savepoint abierto (el RELEASE de después revienta aunque el mensaje salió). El lugar se aparta y se
+        confirma solo (``dcasa.za.cupo._apartar``) y, si el envío falla, ``_devolver_tras_fallo`` lo devuelve cuando el
+        mensaje no quedó en la base (un freno, la guardia, el botón rojo: todo pasa antes del COMMIT del envío) y lo
+        deja gastado cuando sí quedó (el error vino después: el mensaje está «por enviar»; el límite no se pasa por
+        error). Si el mensaje ya había salido antes (``ya_estaba``, un reintento) el lugar de ahora sobra y se
+        devuelve."""
+        Cupo = self.env['dcasa.za.cupo']
+        if not Cupo._apartar(hora, 1, limite):
+            return None
+        ultimo = self.env['dcasa.mensaje'].sudo().search([], order='id desc', limit=1).id or 0
+        try:
+            resultado = self._za_enviar(caso_id, texto, programar_para, usuario)
+        except Exception:
+            Cupo._devolver_tras_fallo(hora, 1, lambda: self._za_quedo_un_mensaje(caso_id, usuario, ultimo))
+            raise
+        if resultado.get('ya_estaba'):
+            Cupo._liberar(hora, 1)
+        return resultado
+
+    @api.private
+    @api.model
+    def _za_quedo_un_mensaje(self, caso_id, usuario, despues_de):
+        """¿Quedó en la base un mensaje de ``usuario`` para este cliente por el QR, posterior al id ``despues_de``?
+        (con eso se sabe, tras un fallo y su rollback, si el lugar de la hora se gastó de verdad)."""
+        caso = self.sudo().browse(caso_id).exists()
+        chat = self.env['dcasa.conversacion']._dcasa_conversacion_qr(caso.partner_id.sudo()) if caso else False
+        return bool(chat) and bool(self.env['dcasa.mensaje'].sudo().search_count([
+            ('id', '>', despues_de), ('conversacion_id', '=', chat.id), ('usuario_id', '=', usuario.id),
+            ('tipo', '=', 'mensaje'), ('estado_envio', '!=', 'fallido')], limit=1))
 
     @api.model
     def _za_enviado_en_la_tanda(self, tanda, caso):

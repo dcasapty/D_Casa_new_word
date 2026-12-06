@@ -32,7 +32,7 @@ class RafagaCase(EnviosCase):
         return self.Caso.with_user(usuario or self.persona).za_rafaga_enviar(caso.id, texto, tono)
 
     def gastados(self):
-        return {c.hora.isoformat(sep=' '): c.enviados for c in self.Cupo.sudo().search([])}
+        return {c.hora.isoformat(sep=' '): c.enviados for c in self.Cupo.sudo().search([]) if c.enviados}
 
 
 @tagged('post_install', '-at_install')

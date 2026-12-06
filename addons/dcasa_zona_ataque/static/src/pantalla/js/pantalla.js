@@ -88,6 +88,45 @@ export class ZaPanelDeFuncion extends Component {
     }
 }
 
+/**
+ * La barra inferior del celular: Lista y, de las funciones que hay, Ráfaga, Nuevo, Lote y Resultados. Lo que no existe en
+ * el servidor no se ofrece. Sustituye a la barra de arriba (que en el celular se esconde).
+ */
+export class ZaNavInferior extends Component {
+    static template = "dcasa_zona_ataque.NavInferior";
+    static props = [];
+
+    setup() {
+        this.za = useState(useEnv().za);
+    }
+
+    get items() {
+        const za = this.za;
+        const lista = {
+            id: "clientes", etiqueta: "Lista", icono: "fa-users", nav: 0,
+            activo: za.pestana === "clientes" && !za.panel,
+            alTocar: () => {
+                za.cerrarPanel();
+                za.irA("clientes");
+            },
+        };
+        const otras = za.funciones
+            .filter((f) => f.lugar === "barra" || f.lugar === "pestana")
+            .map((f) => ({
+                id: f.id, etiqueta: f.corta || f.etiqueta, icono: f.icono, nav: f.nav ?? 5 + (f.orden || 0) / 100,
+                activo: f.lugar === "pestana" ? za.pestana === f.id && !za.panel : za.panel === f.id,
+                alTocar: () => {
+                    if (f.lugar === "pestana") {
+                        za.irA(f.id);
+                    } else {
+                        za.abrirPanel(za.panel === f.id ? null : f.id);
+                    }
+                },
+            }));
+        return [lista, ...otras].sort((a, b) => a.nav - b.nav);
+    }
+}
+
 /** El aviso de la lista de hoy («Sofía armó el lote de hoy: 12 clientes»): un toque abre la función «Lote de hoy». */
 export class ZaBannerLote extends Component {
     static template = "dcasa_zona_ataque.BannerLote";
@@ -126,7 +165,9 @@ export class ZaPestana extends Component {
 
 export class ZaPantalla extends Component {
     static template = "dcasa_zona_ataque.Pantalla";
-    static components = { ZaEncabezado, ZaAvisoDePausa, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaPanelDeFuncion, ZaPestana };
+    static components = {
+        ZaEncabezado, ZaAvisoDePausa, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaNavInferior, ZaPanelDeFuncion, ZaPestana,
+    };
     static props = ["*"];
 
     setup() {

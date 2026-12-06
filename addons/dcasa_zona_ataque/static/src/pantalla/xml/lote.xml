@@ -51,7 +51,10 @@
                 </section>
 
                 <!-- Lo que pasó al aprobar -->
-                <section t-if="state.progreso" class="o_za_lote_progreso" role="status">
+                <section t-if="state.progreso and state.trabajando === 'aprobar'" class="o_za_lote_enviando" role="status">
+                    <p><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Aprobando y mandando… no cierres esta pantalla.</p>
+                </section>
+                <section t-elif="state.progreso" class="o_za_lote_progreso" role="status">
                     <p>
                         <i class="fa fa-check" aria-hidden="true"/> Listo:
                         <strong t-esc="plural(state.progreso.enviadas, 'enviado', 'enviados')"/><t t-if="state.progreso.programadas">, <strong t-esc="plural(state.progreso.programadas, 'programado', 'programados')"/></t><t t-if="state.progreso.saltadas">, <strong t-esc="plural(state.progreso.saltadas, 'saltado', 'saltados')"/></t>.

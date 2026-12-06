@@ -129,7 +129,8 @@
                     <p class="o_za_turno_texto" role="status">
                         <i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <span t-esc="turno.texto"/>
                     </p>
-                    <div class="o_za_turno_botones">
+                    <div t-if="props.estrecha and state.mas" class="o_za_hoja_velo" t-on-click="cerrarMas"/>
+                    <div class="o_za_turno_botones" t-att-class="{ o_abierto: state.mas }" t-att-role="state.mas ? 'dialog' : null" t-att-aria-label="state.mas ? 'Más acciones de este cliente' : null">
                         <button type="button" class="o_za_btn o_za_tomar" t-if="puedeTomar" t-att-disabled="!!state.accionando"
                                 t-on-click="tomar">
                             <i t-att-class="state.accionando === 'tomar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-hand-paper-o'" aria-hidden="true"/> Tomar
@@ -147,6 +148,13 @@
                                 t-att-aria-expanded="state.funcion === f.id ? 'true' : 'false'" t-on-click="() => this.abrirFuncion(f.id)">
                             <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
                         </button>
+                        <t t-if="props.estrecha">
+                            <button t-foreach="funcionesDeLaCaja" t-as="f" t-key="f.id" type="button" class="o_za_btn o_za_funcion_caja_boton o_za_en_la_hoja"
+                                    t-att-class="{ o_activa: state.funcion === f.id }" t-att-data-funcion="f.id" t-att-disabled="!puedeEscribir"
+                                    t-on-click="() => this.abrirFuncion(f.id)">
+                                <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
+                            </button>
+                        </t>
                     </div>
 
                     <div t-if="state.devolviendo" class="o_za_devolver_caja">
@@ -346,10 +354,15 @@
                                 t-att-aria-expanded="state.programando ? 'true' : 'false'" t-on-click="abrirProgramar">
                             <i class="fa fa-clock-o" aria-hidden="true"/> Programar
                         </button>
-                        <button t-foreach="funcionesDeLaCaja" t-as="f" t-key="f.id" type="button" class="o_za_btn o_za_funcion_caja_boton"
-                                t-att-class="{ o_activa: state.funcion === f.id }" t-att-data-funcion="f.id" t-att-disabled="!puedeEscribir"
-                                t-on-click="() => this.abrirFuncion(f.id)">
-                            <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
+                        <t t-if="!props.estrecha">
+                            <button t-foreach="funcionesDeLaCaja" t-as="f" t-key="f.id" type="button" class="o_za_btn o_za_funcion_caja_boton"
+                                    t-att-class="{ o_activa: state.funcion === f.id }" t-att-data-funcion="f.id" t-att-disabled="!puedeEscribir"
+                                    t-on-click="() => this.abrirFuncion(f.id)">
+                                <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
+                            </button>
+                        </t>
+                        <button t-if="props.estrecha" type="button" class="o_za_btn o_za_mas_boton" t-att-aria-expanded="state.mas ? 'true' : 'false'" t-on-click="alternarMas">
+                            <i class="fa fa-ellipsis-h" aria-hidden="true"/> Más
                         </button>
                     </div>
 

@@ -10,7 +10,7 @@
     .o_za_cargando { margin: 8px 0; color: var(--za-tinta-2); font-size: 0.92rem; }
     .o_za_exito {
         margin: 8px 0 0;
-        border-radius: 8px;
+        border-radius: var(--za-radio-chico);
         padding: 6px 12px;
         background: var(--za-bien-fondo);
         color: var(--za-bien);
@@ -41,7 +41,7 @@
     .o_za_confirmar_aqui {
         margin-top: 10px;
         border: 1px solid var(--za-azul-borde);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 10px 12px;
         background: var(--za-azul-suave);
         color: var(--za-tinta);
@@ -66,6 +66,7 @@
         border-radius: 12px;
         // sin alto fijo: el cuerpo mide lo que mide su contenido (con el de siempre, `flex: 1 1 0`, se aplastaría)
         .o_za_panel_cuerpo { flex: 0 1 auto; }
+        animation-name: o_za_entra_modal;
     }
 
     // --- El aviso de la lista de hoy ----------------------------------------------------------------------------------
@@ -107,7 +108,7 @@
         gap: 4px;
         min-height: 44px;
         border: 1px solid var(--za-linea-fuerte);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 10px;
         background: var(--za-superficie);
         color: var(--za-tinta);
@@ -141,7 +142,7 @@
     .o_za_cv_regla {
         margin: 0;
         border: 1px solid var(--za-azul-borde);
-        border-radius: 8px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 12px;
         background: var(--za-azul-suave);
         color: var(--za-tinta);
@@ -167,12 +168,12 @@
         flex-direction: column;
         gap: 8px;
         border: 1px solid var(--za-linea);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 10px;
         background: var(--za-fondo);
     }
     .o_za_cv_producto_info { display: flex; gap: 10px; min-width: 0; }
-    .o_za_cv_miniatura { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--za-perla); }
+    .o_za_cv_miniatura { flex: 0 0 56px; width: 56px; height: 56px; border-radius: var(--za-radio-chico); object-fit: cover; background: var(--za-perla); }
     .o_za_cv_producto_texto { min-width: 0; p { margin: 0; } }
     .o_za_cv_producto_nombre { overflow-wrap: anywhere; strong { color: var(--za-tinta); } }
     .o_za_cv_precio { font-weight: 600; color: var(--za-azul); }
@@ -207,7 +208,7 @@
         justify-content: space-between;
         gap: 6px 10px;
         border: 1px solid var(--za-linea);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 10px;
         background: var(--za-fondo);
     }
@@ -228,7 +229,7 @@
     .o_za_cv_avisos {
         margin-top: 8px;
         border: 1px solid var(--za-falta-linea);
-        border-radius: 8px;
+        border-radius: var(--za-radio-chico);
         padding: 6px 12px;
         background: var(--za-falta-fondo);
         color: var(--za-falta);
@@ -238,7 +239,7 @@
     .o_za_cv_ajena {
         margin-top: 8px;
         border: 1px dashed var(--za-linea-fuerte);
-        border-radius: 8px;
+        border-radius: var(--za-radio-chico);
         padding: 6px 12px;
         color: var(--za-tinta-2);
         font-size: 0.86rem;
@@ -246,7 +247,7 @@
     .o_za_cv_envio_fila { display: flex; flex-wrap: wrap; gap: 6px; .form-control { flex: 1 1 12rem; min-width: 0; min-height: 44px; font-size: 1rem; } }
     .o_za_cv_envio_resultado {
         margin-top: 8px;
-        border-radius: 8px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 12px;
         font-size: 0.9rem;
         p { margin: 0; }
@@ -272,7 +273,7 @@
     .o_za_cv_cierre {
         margin-top: 10px;
         border: 1px solid var(--za-bien);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 12px;
         background: var(--za-bien-fondo);
         color: var(--za-bien);
@@ -297,7 +298,7 @@
         align-self: stretch;
         margin: 2px 0 8px;
         border: 1px solid var(--za-azul-borde);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 10px 12px;
         background: var(--za-azul-suave);
         color: var(--za-tinta);
@@ -345,7 +346,7 @@
     .o_za_lote { display: flex; flex-direction: column; gap: 10px; }
     .o_za_lote_resumen {
         border: 1px solid var(--za-linea);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 10px 12px;
         background: var(--za-fondo);
         header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -366,7 +367,7 @@
     .o_za_lote_horas { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; color: var(--za-tinta-2); }
     .o_za_lote_progreso {
         border: 1px solid var(--za-bien);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 12px;
         background: var(--za-bien-fondo);
         color: var(--za-bien);
@@ -391,7 +392,7 @@
     .o_za_lote_lista { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
     .o_za_lote_fila {
         border: 1px solid var(--za-linea);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 8px 10px;
         background: var(--za-superficie);
         header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -410,7 +411,7 @@
         overflow-wrap: anywhere;
     }
     .o_za_lote_salto { color: var(--za-falta); }
-    .o_za_lote_cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; li { border: 1px solid var(--za-linea); border-radius: 10px; padding: 8px 10px; background: var(--za-fondo); } strong { display: block; font-family: "Oswald", "Inter", sans-serif; font-size: 1.5rem; color: var(--za-azul); } em { font-style: normal; font-size: 0.82rem; color: var(--za-tinta-2); } }
+    .o_za_lote_cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; li { border: 1px solid var(--za-linea); border-radius: var(--za-radio-chico); padding: 8px 10px; background: var(--za-fondo); } strong { display: block; font-family: "Oswald", "Inter", sans-serif; font-size: 1.5rem; color: var(--za-azul); } em { font-style: normal; font-size: 0.82rem; color: var(--za-tinta-2); } }
 
     // Una pestaña (p. ej. «Resultados») ocupa todo el cuerpo, no solo la columna de la lista.
     .o_za_pestana_cuerpo { grid-column: 1 / -1; }
@@ -423,7 +424,7 @@
     .o_za_mr_estrella {
         border: 1px solid var(--za-linea);
         border-top: 4px solid var(--za-relleno);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 10px 14px;
         background: var(--za-superficie);
         h3 { margin: 0; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--za-tinta-2); }
@@ -433,12 +434,12 @@
     .o_za_mr_detalle { font-size: 0.88rem; color: var(--za-tinta); }
     .o_za_mr_seccion {
         border: 1px solid var(--za-linea);
-        border-radius: 10px;
+        border-radius: var(--za-radio-chico);
         padding: 10px 14px;
         background: var(--za-superficie);
         h3 { margin: 0 0 8px; font-family: "Oswald", "Inter", sans-serif; font-size: 1rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--za-azul); }
     }
-    .o_za_mr_sin_comision { margin: 0; border-radius: 8px; padding: 8px 12px; background: var(--za-falta-fondo); color: var(--za-falta); }
+    .o_za_mr_sin_comision { margin: 0; border-radius: var(--za-radio-chico); padding: 8px 12px; background: var(--za-falta-fondo); color: var(--za-falta); }
     .o_za_mr_cifras { display: flex; flex-wrap: wrap; gap: 10px 22px; strong { display: block; font-family: "Oswald", "Inter", sans-serif; font-size: 1.4rem; color: var(--za-azul); } span { font-size: 0.82rem; color: var(--za-tinta-2); } .o_za_mr_pendiente strong { color: var(--za-bien); } }
     .o_za_mr_pasos { display: flex; flex-direction: column; gap: 6px; li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 3rem; align-items: center; gap: 8px; } strong { text-align: right; color: var(--za-tinta); } }
     .o_za_mr_barra { height: 12px; border-radius: 6px; background: var(--za-perla); overflow: hidden; }
@@ -451,7 +452,7 @@
 
     // --- El celular: las funciones a pantalla completa, una cosa a la vez ------------------------------------------------
     &.o_estrecha {
-        .o_za_panel_modal { top: 0; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: none; transform: none; border: 0; border-radius: 0; .o_za_panel_cuerpo { flex: 1 1 0; } }
+        .o_za_panel_modal { top: 0; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: none; transform: none; border: 0; border-radius: 0; animation-name: o_za_entra; .o_za_panel_cuerpo { flex: 1 1 0; } }
         .o_za_velo { display: none; }
         .o_za_banner_lote { padding: 8px 12px; .o_za_banner_boton { flex: 1 1 100%; } }
         &.o_con_detalle .o_za_banner_lote { display: none; }
@@ -493,4 +494,9 @@
         .o_za_lado { padding-bottom: 88px; }
         .o_za_panel_ancho .o_za_panel_cuerpo { padding-bottom: 88px; }
     }
+}
+
+@keyframes o_za_entra_modal {
+    from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); }
+    to { opacity: 1; transform: translate(-50%, -50%); }
 }

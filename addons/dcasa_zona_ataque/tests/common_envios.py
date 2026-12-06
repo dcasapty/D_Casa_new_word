@@ -3,6 +3,9 @@ web)."""
 import os
 from unittest.mock import patch
 
+from psycopg2.extensions import TRANSACTION_STATUS_INERROR
+
+from odoo.addons.dcasa_conversaciones.models import transaccion
 from odoo.addons.dcasa_conversaciones.tests.common import respuesta_http
 from odoo.addons.dcasa_sofia.tests.test_sofia_qr import SALUD_QR_CAIDO  # noqa: F401 — lo usan las pruebas
 
@@ -18,8 +21,74 @@ CUERPO_DE_VERSIONES = {'ok': True, 'texto': VERSIONES[2]['texto'], 'versiones': 
                        'avisos': ['Se le quitó una cifra que no era de la cotización.'], 'modelo': 'claude-sonnet-5-5'}
 
 
+class PeticionReal:
+    """Hace que, dentro de la prueba, el COMMIT y el ROLLBACK que el envío por el QR hace de verdad en producción
+    (``transaccion.confirmar`` y ``transaccion.deshacer``, que dentro de un test no hacen nada) se porten como los de
+    una petición real, sobre la misma transacción de la prueba y con un punto de guardado:
+
+    * ``confirmar`` suelta el punto del último COMMIT: PostgreSQL destruye con él TODOS los savepoints abiertos después
+      (justo lo que hace un COMMIT de verdad; un ``with cr.savepoint()`` que lo rodee revienta al salir con «savepoint
+      … does not exist»), y abre un punto nuevo;
+    * ``deshacer`` vuelve al punto del último COMMIT (lo escrito desde entonces se va, lo anterior se queda) y vacía lo
+      pendiente del ORM, como ``cr.rollback()``.
+
+    Úsese con ``with`` y SIN ``assertRaises`` alrededor de lo que se mide (su savepoint se llevaría las escrituras
+    «confirmadas»): ``try/except`` y se mira el error y el estado de la base después.
+    """
+
+    def __init__(self, caso):
+        self.env = caso.env
+        self.cr = caso.env.cr
+        self.n = 0
+        self.punto = None
+        self.confirmaciones = 0
+        self.deshechos = 0
+        self._parches = []
+
+    def _punto_nuevo(self):
+        self.n += 1
+        self.punto = f'za_peticion_{self.n}'
+        self.cr.execute(f'SAVEPOINT "{self.punto}"')
+
+    def confirmar(self, env):
+        env.flush_all()
+        self.cr.execute(f'RELEASE SAVEPOINT "{self.punto}"')
+        self.confirmaciones += 1
+        self._punto_nuevo()
+
+    def deshacer(self, env):
+        env.cr.clear()
+        self.cr.execute(f'ROLLBACK TO SAVEPOINT "{self.punto}"')
+        self.deshechos += 1
+
+    def __enter__(self):
+        self.env.flush_all()
+        self._punto_nuevo()
+        self._parches = [patch.object(transaccion, 'confirmar', self.confirmar),
+                         patch.object(transaccion, 'deshacer', self.deshacer)]
+        for parche in self._parches:
+            parche.start()
+        return self
+
+    def __exit__(self, tipo, valor, rastro):
+        for parche in reversed(self._parches):
+            parche.stop()
+        try:
+            if tipo or self.cr._cnx.info.transaction_status == TRANSACTION_STATUS_INERROR:
+                self.cr.execute(f'ROLLBACK TO SAVEPOINT "{self.punto}"')   # (sale de una transacción abortada)
+            self.cr.execute(f'RELEASE SAVEPOINT "{self.punto}"')
+        except Exception:   # noqa: BLE001 — la prueba ya falló por otra cosa: que se vea ESA
+            pass
+        return False
+
+
 class EnviosCase(ZaCase):
     """Un Worker que además sabe sugerir, y ayudas para mirar lo que se le pidió y lo que salió."""
+
+    def peticion_real(self):
+        """``with self.peticion_real() as peticion:`` el envío corre con el COMMIT y el ROLLBACK de verdad (ver
+        ``PeticionReal``)."""
+        return PeticionReal(self)
 
     def setUp(self):
         super().setUp()
