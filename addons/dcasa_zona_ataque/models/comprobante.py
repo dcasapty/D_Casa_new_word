@@ -36,12 +36,12 @@ CAMPOS_LIBRES = frozenset({'message_main_attachment_id'})
 
 def es_caja(usuario):
     """¿Puede validar o rechazar? Solo Caja (con Gerencia, contabilidad y administradores, que cobran igual) y NUNCA un
-    agente de IA: lo que entra por el MCP no confirma pagos."""
-    if not usuario._dcasa_puede_cobrar():
+    usuario agente (un agente de IA: ``usuario._brian_es_agente()``), tenga los grupos que tenga, Gerencia incluida: lo
+    que entra por el MCP no confirma pagos (decisión de la dueña)."""
+    usuario = usuario[:1]
+    if not usuario or usuario._brian_es_agente():
         return False
-    agente_solo = usuario.has_group('dcasa_zona_ataque.group_za_agente') \
-        and not usuario.has_group('sales_team.group_sale_manager') and not usuario.has_group('base.group_system')
-    return not agente_solo
+    return bool(usuario._dcasa_puede_cobrar())
 
 
 class ZaComprobante(models.Model):
