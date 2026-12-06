@@ -12,6 +12,9 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
+# Quién puede leer los campos de la Zona que cuelgan de modelos de ventas (oportunidad, venta, chat, mensaje): la vendedora no.
+GRUPOS_DE_LA_ZONA = ('dcasa_zona_ataque.group_za_persona,dcasa_zona_ataque.group_za_agente,'
+                     'sales_team.group_sale_manager,base.group_system')
 ZA_JSON = Path(__file__).resolve().parent.parent / 'data' / 'za.json'
 
 ETAPAS = [

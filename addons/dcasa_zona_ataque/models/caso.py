@@ -301,6 +301,18 @@ class ZaCaso(models.Model):
         contesto_por_el_qr = bool(qr and qr.ultimo_mensaje_cliente and qr.ultimo_mensaje_cliente >= ultimo)
         return ultimo > self.pasado_en and not contesto_por_el_qr
 
+    def _precios_permitidos(self):
+        """Los montos que la guardia de salida deja decir de este caso: solo los de SU cotización o SU apartado de Odoo (el
+        total, el subtotal y los de cada línea), con el formato «$1,234.00»."""
+        self.ensure_one()
+        montos = set()
+        for orden in (self.cotizacion_id | self.apartado_id).sudo():
+            valores = [orden.amount_total, orden.amount_untaxed]
+            for linea in orden.order_line.filtered(lambda lin: not lin.display_type):
+                valores += [linea.price_unit, linea.price_subtotal]
+            montos.update(f'${valor:,.2f}' for valor in valores if valor)
+        return sorted(montos)
+
     # ------------------------------------------------------------------
     # Abrir un caso
     # ------------------------------------------------------------------

@@ -28,6 +28,7 @@ from odoo.addons.dcasa_conversaciones.models.seguimiento_qr import MOTIVOS
 from odoo.exceptions import AccessError, UserError
 
 from . import reglas as R
+from .reglas import GRUPOS_DE_LA_ZONA
 from .ajustes import es_agente, es_gerencia, es_persona
 
 _logger = logging.getLogger(__name__)
@@ -41,6 +42,19 @@ SIN_TOPE = 10 ** 6
 MOTIVO_ZONA = 'zona'
 if MOTIVO_ZONA not in dict(MOTIVOS):   # el motivo del libro de primeros mensajes para lo que escribe la Zona
     MOTIVOS.append((MOTIVO_ZONA, 'Zona de Ataque'))
+
+
+CAMPOS_DE_AJUSTES_QUE_SE_COPIAN = (
+    'zona_horaria', 'horario_inicio', 'horario_fin', 'horario_fin_domingo', 'dia_domingo', 'dia_lunes', 'dia_martes',
+    'dia_miercoles', 'dia_jueves', 'dia_viernes', 'dia_sabado', 'qr_primeros_por_dia', 'qr_minutos_entre_primeros',
+    'qr_dias_sin_repetir', 'pausa_por_defecto_minutos')
+
+
+def ajustes_con(ajustes, valores):
+    """Una copia de los ajustes de Juan con unos valores distintos (sin escribir nada en la base). Ojo: NO con
+    ``new(origin=…)``: dos copias del mismo registro comparten el caché y la segunda hereda los valores de la primera."""
+    copia = {campo: ajustes[campo] for campo in CAMPOS_DE_AJUSTES_QUE_SE_COPIAN if campo in ajustes._fields}
+    return ajustes.new({**copia, **valores})
 
 
 class ProgramadoPor:
@@ -59,16 +73,18 @@ class DcasaPrimerContacto(models.Model):
 class DcasaConversacion(models.Model):
     _inherit = 'dcasa.conversacion'
 
+    # Estos campos los leen solo la Zona y Gerencia (la vendedora no se entera): las reglas de registro los usan igual.
     dcasa_za_caso_id = fields.Many2one(
-        'dcasa.za.caso', 'Caso de la Zona', copy=False, readonly=True, index='btree_not_null', ondelete='set null')
+        'dcasa.za.caso', 'Caso de la Zona', copy=False, readonly=True, index='btree_not_null', ondelete='set null',
+        groups=GRUPOS_DE_LA_ZONA)
     dcasa_za_oculta = fields.Boolean(
-        'Chat de la Zona (escondido a las vendedoras)', copy=False, readonly=True,
+        'Chat de la Zona (escondido a las vendedoras)', copy=False, readonly=True, groups=GRUPOS_DE_LA_ZONA,
         help='El chat del QR de un cliente de la Zona: las vendedoras no lo ven.')
     dcasa_za_corte = fields.Datetime(
-        'Congelado hasta', copy=False, readonly=True,
+        'Congelado hasta', copy=False, readonly=True, groups=GRUPOS_DE_LA_ZONA,
         help='En el chat de donde venía el cliente: lo anterior a este momento sigue a la vista de la vendedora; lo '
              'posterior, mientras el caso esté abierto, no.')
-    dcasa_za_hay_ocultos = fields.Boolean(copy=False, readonly=True)
+    dcasa_za_hay_ocultos = fields.Boolean(copy=False, readonly=True, groups=GRUPOS_DE_LA_ZONA)
 
     # ------------------------------------------------------------------
     # De qué caso es
@@ -139,7 +155,7 @@ class DcasaConversacion(models.Model):
         if self.sudo().dcasa_za_caso_id and self._za_chat_qr():
             minutos = self.env['dcasa.za.ajustes'].obtener().minutos_vuelta_juan
             if minutos:
-                ajustes = ajustes.new({'pausa_por_defecto_minutos': minutos}, origin=ajustes)
+                ajustes = ajustes_con(ajustes, {'pausa_por_defecto_minutos': minutos})
         return super()._valores_de_pausa(ajustes, ahora, cambia_a_humano)
 
     def _poner_en_humano(self, usuario=None, minutos=None):
@@ -203,17 +219,21 @@ class DcasaConversacion(models.Model):
             za = self.env['dcasa.za.ajustes'].obtener()
             if za.pausada:
                 estado['bot_activo'] = False
-            conv = self.sudo()
-            estado['zona'] = {
-                'activo': True,
-                'firma': caso.firma,
-                'descuento_max_pct': za.descuento_maximo(),
-                'puede_confirmar_pagos': False,
-                'seguimiento_n': conv.seguimiento_numero_pedido if conv.seguimiento_pedido_en else None,
-                'seguimientos_max': R.cargar_za()['seguimientos'],
-                'urgencia_solo_con_stock': True,
-            }
+            estado['zona'] = self._za_llave_zona(caso)
         return estado
+
+    def _za_llave_zona(self, caso):
+        """La llave ``estado['zona']`` del contrato C1 (la misma que se le manda al Worker de Juan y a su guardia)."""
+        conv = self.sudo()
+        return {
+            'activo': True,
+            'firma': caso.firma,
+            'descuento_max_pct': self.env['dcasa.za.ajustes'].obtener().descuento_maximo(),
+            'puede_confirmar_pagos': False,
+            'seguimiento_n': conv.seguimiento_numero_pedido if conv.seguimiento_pedido_en else None,
+            'seguimientos_max': R.cargar_za()['seguimientos'],
+            'urgencia_solo_con_stock': True,
+        }
 
     # ------------------------------------------------------------------
     # Los 2 seguimientos del piloto automático
@@ -361,7 +381,19 @@ class DcasaConversacion(models.Model):
     def _dcasa_iniciar_en_qr(self, partner, texto, motivo, origen=None, adjuntos=None, resumen=None, tomar_de=None,
                              base_legal=None):
         caso = self._za_caso_del_cliente(partner)
-        if not caso or motivo == 'factura':
+        if caso and motivo == 'factura':
+            # Las vendedoras siguen mandando facturas por el QR (no es seguimiento ni una persona nueva de la Zona): la
+            # puerta es la de siempre, pero el chat es el de la Zona (escondido y en solo lectura para ellas), así que sale
+            # con el permiso de la Zona y queda anotado.
+            zona = self.sudo().with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
+            resultado = super(DcasaConversacion, zona)._dcasa_iniciar_en_qr(
+                partner, texto, motivo, origen=origen, adjuntos=adjuntos, resumen=resumen, tomar_de=tomar_de,
+                base_legal=base_legal)
+            self.env['dcasa.za.evento']._anotar(
+                caso, 'nota', self._za_canal_de(self.env.user), self.env._('%s mandó una factura por el QR.',
+                                                                           self.env.user.name), self.env.user)
+            return resultado
+        if not caso:
             return super()._dcasa_iniciar_en_qr(partner, texto, motivo, origen=origen, adjuntos=adjuntos,
                                                 resumen=resumen, tomar_de=tomar_de, base_legal=base_legal)
         za = self.env['dcasa.za.ajustes'].obtener()
@@ -372,7 +404,7 @@ class DcasaConversacion(models.Model):
             raise UserError(self.env._(
                 'El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la vendedora. La Zona no '
                 'escribe hasta que se cierre la ventana de 24 horas.'))
-        texto = self._za_revisar_texto(caso, texto)
+        texto = self._za_revisar_texto(caso, texto, usuario=self.env.user)
         zona = self.with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
         resultado = super(DcasaConversacion, zona)._dcasa_iniciar_en_qr(
             partner, texto, motivo, origen=origen or caso.conversacion_oficial_id.sudo() or None, adjuntos=adjuntos,
@@ -402,7 +434,7 @@ class DcasaConversacion(models.Model):
             valores.update({'horario_inicio': 0.0, 'horario_fin': 23.99, 'horario_fin_domingo': 0.0,
                             **{campo: True for campo in ('dia_domingo', 'dia_lunes', 'dia_martes', 'dia_miercoles',
                                                          'dia_jueves', 'dia_viernes', 'dia_sabado')}})
-        propio = ajustes.new(valores, origin=ajustes)
+        propio = ajustes_con(ajustes, valores)
         cuando = super()._dcasa_cuando_sale(propio, ahora)
         pedido = self.env.context.get(CLAVE_PROGRAMAR)
         if isinstance(pedido, ProgramadoPor) and (cuando is None or pedido.cuando > cuando):
@@ -435,21 +467,27 @@ class DcasaConversacion(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
-    def _za_revisar_texto(self, caso, texto, canal=Q.CANAL_QR):
-        """Pasa lo que va a leer el cliente por la guardia de salida de Juan (``revisar_texto`` del Worker): sin precios
-        sin «+ ITBMS», sin cifras inventadas, sin promesas, sin «remate». FALLA CERRADO: si no se puede revisar, no
-        sale.
+    def _za_revisar_texto(self, caso, texto, canal=Q.CANAL_QR, usuario=None):
+        """Pasa lo que va a leer el cliente por la guardia de salida de Juan (``dcasa.juan.cliente.revisar_texto``): sin
+        precios sin «+ ITBMS», sin cifras inventadas, sin promesas, sin «remate». FALLA CERRADO: si no se puede revisar,
+        no sale. Le dice a la guardia quién escribe (``autor``: «persona» puede presentarse con su nombre; «agente»,
+        nunca como persona) y la llave ``zona`` del contrato C1 (deja pasar un descuento dicho con su porcentaje y
+        dentro del tope que puso Gerencia; sin tope, ninguno).
         Devuelve el texto ya limpio; lo que se quitó queda en el libro."""
         texto = (texto or '').strip()
+        usuario = usuario or self.env.user
         cliente = self.env['dcasa.juan.cliente']
         revisar = getattr(cliente, 'revisar_texto', None)
         if not revisar:
-            self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(self.env.user), self.env._(
-                'No salió: todavía no hay guardia de salida.'), self.env.user)
+            self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(usuario), self.env._(
+                'No salió: todavía no hay guardia de salida.'), usuario)
             raise UserError(self.env._('No se pudo revisar el mensaje (la guardia de salida no está disponible): no se '
                                        'envía. Inténtalo más tarde.'))
         ok_precios = caso._precios_permitidos() if caso else []
-        respuesta = revisar(texto, canal, precios_ok=ok_precios)
+        # (el primer mensaje todavía no tiene chat: la llave sale igual, sin número de seguimiento)
+        zona = (caso.conversacion_id.sudo() or self.env['dcasa.conversacion'])._za_llave_zona(caso) if caso else None
+        autor = 'agente' if es_agente(usuario) and not es_persona(usuario) and not es_gerencia(usuario) else 'persona'
+        respuesta = revisar(texto, canal, precios_ok=ok_precios, autor=autor, zona=zona)
         if not isinstance(respuesta, dict) or not respuesta.get('ok') or not (respuesta.get('texto') or '').strip():
             causa = (respuesta or {}).get('causa') if isinstance(respuesta, dict) else None
             self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(self.env.user), self.env._(
@@ -483,7 +521,7 @@ class DcasaConversacion(models.Model):
     @api.model
     def _para_panel(self, conversacion_id, escritura=False):
         if escritura and isinstance(conversacion_id, int) and not isinstance(conversacion_id, bool):
-            conv = self.sudo().browse(conversacion_id).exists()
+            conv = self.browse(conversacion_id).exists()   # con el entorno de quien llama (el sudo se mira ahí)
             if conv:
                 conv._za_exigir_via_de_la_zona(self.env.user)
         return super()._para_panel(conversacion_id, escritura)
@@ -541,7 +579,8 @@ class DcasaConversacion(models.Model):
         usuario = self.env.user
         if es_gerencia(usuario) or es_persona(usuario) or es_agente(usuario):
             return dominio
-        return dominio + [('dcasa_za_hay_ocultos', '=', False)]
+        congeladas = self.sudo().search([('dcasa_za_hay_ocultos', '=', True)]).ids
+        return dominio + [('id', 'not in', congeladas)] if congeladas else dominio
 
     # ------------------------------------------------------------------
     # Avisos y traspasos a una persona: a la Zona, nunca a la vendedora
@@ -554,9 +593,9 @@ class DcasaConversacion(models.Model):
         if len(self) == 1 and self.sudo().dcasa_za_caso_id and self._za_caso_abierto():
             permitidas = self.env['res.users']._za_personas() | self.env['res.users']._za_agentes() \
                 | self.env['dcasa.reparto']._gerencia_que_recibe_avisos()
-            elegidas = (usuarios & permitidas) if usuarios else self.env['res.users']._za_personas()
-            if not elegidas:
-                elegidas = self.env['dcasa.reparto']._gerencia_que_recibe_avisos()
+            elegidas = (usuarios & permitidas) if usuarios else self.env['res.users']
+            elegidas = elegidas or self.env['res.users']._za_personas() \
+                or self.env['dcasa.reparto']._gerencia_que_recibe_avisos()
             if not elegidas:
                 return 0
             return super()._avisar_por_telegram(texto, usuarios=elegidas, acciones=False, botones=None)

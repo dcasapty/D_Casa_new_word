@@ -1,7 +1,7 @@
 """La venta atribuida a la Zona de Ataque (la medición, después, lee de aquí)."""
 from odoo import fields, models
 
-from .crm_lead import GRUPOS_DE_LA_ZONA
+from .reglas import GRUPOS_DE_LA_ZONA
 
 
 class SaleOrder(models.Model):

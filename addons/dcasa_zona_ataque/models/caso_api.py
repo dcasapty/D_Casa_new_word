@@ -140,6 +140,11 @@ class ZaCasoApi(models.Model):
         self.ensure_one()
         ahora = fields.Datetime.now()
         ajustes = self.env['dcasa.za.ajustes'].obtener()
+        dueno = self.reclamado_por
+        if dueno and dueno != usuario and self.reclamado_hasta and self.reclamado_hasta > ahora:
+            hora = H.a_local(self.reclamado_hasta, self.env['dcasa.juan.ajustes'].obtener().horario()).strftime('%H:%M')
+            raise UserError(self.env._('Lo atiende %(quien)s hasta las %(hora)s. Pídeselo o espera a que termine su '
+                                       'turno.', quien=dueno.name, hora=hora))
         if self.env['dcasa.za.caso']._za_solo_agente(usuario):
             if self.espera_persona:
                 raise UserError(self.env._('Este cliente espera a una persona de la Zona: un agente ya no escribe en ese '
@@ -147,11 +152,6 @@ class ZaCasoApi(models.Model):
             if self.atiende == 'persona' and self.reclamado_por != usuario:
                 raise UserError(self.env._('Este cliente lo tiene una persona de la Zona: un agente ya no escribe en ese '
                                            'chat.'))
-        dueno = self.reclamado_por
-        if dueno and dueno != usuario and self.reclamado_hasta and self.reclamado_hasta > ahora:
-            hora = H.a_local(self.reclamado_hasta, self.env['dcasa.juan.ajustes'].obtener().horario()).strftime('%H:%M')
-            raise UserError(self.env._('Lo atiende %(quien)s hasta las %(hora)s. Pídeselo o espera a que termine su '
-                                       'turno.', quien=dueno.name, hora=hora))
         self.sudo().write({'reclamado_por': usuario.id,
                            'reclamado_hasta': ahora + timedelta(minutes=ajustes.minutos_turno)})
 
@@ -374,9 +374,9 @@ class ZaCasoApi(models.Model):
         caso._za_exigir_turno(usuario)
         chat = caso.conversacion_id
         Mensaje = env['dcasa.mensaje']
-        sigue_la_conversacion = bool(chat) and bool(chat.ultimo_mensaje_cliente or Mensaje.search_count([
-            ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente'),
-            ('estado_envio', 'in', ('enviado', 'por_enviar', 'programado'))], limit=1))
+        # Sigue la conversación si el cliente ya escribió por el QR o la Zona ya le escribió primero. Un chat que solo trae una
+        # factura mandada por una vendedora NO cuenta: el primer mensaje de la Zona pasa por todos los frenos del QR.
+        sigue_la_conversacion = bool(chat) and bool(chat.ultimo_mensaje_cliente or caso.contactado_en)
         if sigue_la_conversacion:
             repetido = self._za_ya_salio(chat, texto, usuario)
             if repetido:
@@ -384,10 +384,12 @@ class ZaCasoApi(models.Model):
                         'programado_para': _iso(repetido.programado_para), 'mensaje': repetido._como_dict(),
                         'conversacion_id': chat.id, 'ya_estaba': True,
                         'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
+            if caso.partner_id.sudo().dcasa_no_contactar:
+                raise UserError(self.env._('%s pidió que no le escribamos.', caso.partner_id.display_name))
             if caso._volvio_por_el_oficial() and not chat.ultimo_mensaje_cliente:
                 raise UserError(self.env._('El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la '
                                            'vendedora. La Zona no escribe hasta que se cierre la ventana de 24 horas.'))
-            texto = Conversacion._za_revisar_texto(caso, texto)
+            texto = Conversacion._za_revisar_texto(caso, texto, usuario=usuario)
             mensaje = chat._crear_mensaje_de_odoo(texto, usuario=usuario, programado_para=cuando)
             if not cuando:
                 mensaje._enviar()
@@ -414,7 +416,7 @@ class ZaCasoApi(models.Model):
         desde = fields.Datetime.now() - timedelta(seconds=SEGUNDOS_DOBLE_ENVIO)
         return self.env['dcasa.mensaje'].sudo().search([
             ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('usuario_id', '=', usuario.id),
-            ('texto', '=', texto), ('create_date', '>=', desde), ('estado_envio', '!=', 'fallido')],
+            ('texto', 'in', [texto, Q.con_frase_de_baja(texto)]), ('ts', '>=', desde), ('estado_envio', '!=', 'fallido')],
             order='id desc', limit=1)
 
     # ------------------------------------------------------------------

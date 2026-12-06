@@ -35,6 +35,9 @@ MAX_AVISOS = 50
 MAX_LARGO_AVISO = 500
 MAX_VERSIONES = 6
 MAX_LARGO_TONO = 20
+MAX_EXISTENCIAS_OK = 200
+# La causa con la que la guardia dice «esto no pasa la revisión de la marca» (la misma palabra que ``sugerir``).
+CAUSA_REVISION = 'revision'
 
 
 def _lista_de_textos(valor):
@@ -47,6 +50,16 @@ def _lista_de_textos(valor):
             if isinstance(elemento, str) and elemento.strip()][:MAX_AVISOS]
 
 
+def _montos_como_texto(montos):
+    """Una lista de montos como textos cortos (``['$1,234.00']``); lo que no es una lista no respalda ninguno."""
+    if isinstance(montos, (set, frozenset)):
+        montos = sorted(montos, key=str)
+    elif not isinstance(montos, (list, tuple)):
+        return []   # nada, o algo que no es una lista de montos (una cadena suelta no lo es)
+    return [str(monto).strip()[:MAX_LARGO_PRECIO] for monto in montos
+            if monto is not None and str(monto).strip()][:MAX_PRECIOS_OK]
+
+
 class JuanClienteRevisar(models.AbstractModel):
     _inherit = 'dcasa.juan.cliente'
 
@@ -56,43 +69,53 @@ class JuanClienteRevisar(models.AbstractModel):
 
     @api.private
     @api.model
-    def revisar_texto(self, texto, canal='whatsapp_qr', precios_ok=None):
+    def revisar_texto(self, texto, canal='whatsapp_qr', precios_ok=None, *, autor=None, zona=None,
+                      precios_producto=None, existencias_ok=None):
         """Pasa un texto por la guardia de salida de Juan. Devuelve SIEMPRE
         ``{'ok': bool, 'texto': str, 'quitado': [..], 'avisos': [..], 'causa': str|None}``.
 
         * ``ok=True``: ``texto`` es lo que SÍ puede salir (el Worker le quitó lo grave; ``quitado`` dice qué, ``avisos``
           lo que hay que mirar). Un texto vacío no tiene nada que revisar: ``ok=True`` con ``texto=''``, sin llamar.
-        * ``ok=False``: NO se envía. ``causa='no_se_pudo_revisar'`` si el Worker no está configurado, no contestó,
-          contestó un error o algo que no se entiende; ``texto`` viene vacío (nunca el original). También si la guardia
-          quitó todo (no queda nada que enviar): ahí ``quitado`` y ``avisos`` traen qué se quitó.
+        * ``ok=False``: NO se envía; ``texto`` viene vacío (nunca el original).
+          ``causa='no_se_pudo_revisar'`` si el Worker no está configurado, no contestó, contestó un error o algo que
+          no se entiende. ``causa='revision'`` si la guardia quitó TODO (no queda nada que enviar): ``quitado`` y
+          ``avisos`` dicen qué se quitó y por qué.
 
         ``precios_ok``: los montos que sí se pueden decir (``['$1,234.00']``: los de la cotización o factura de Odoo).
-        Sin ellos, el Worker solo deja pasar los del catálogo.
+        Sin ellos, el Worker solo deja pasar los del catálogo. Extras opcionales (solo viajan si se dan; sin ellos, la
+        revisión más estricta): ``autor`` («persona» puede decir «soy Hillary de D'CASA»; «agente», nunca que es una
+        persona), ``zona`` (la llave ``estado['zona']`` del contrato C1: deja pasar un descuento dicho con su porcentaje
+        y dentro del tope), ``precios_producto`` (precios de lista: si se dicen sin «+ ITBMS», se les agrega) y
+        ``existencias_ok`` (unidades que dijo la herramienta de existencias; solo valen con ``zona``).
         """
         try:
-            return self._revisar_texto(texto, canal, precios_ok)
+            return self._revisar_texto(texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok)
         except Exception as error:   # una guardia que se cae no deja pasar nada
             _logger.warning('Juan: la revisión de un texto falló por dentro (%s): no se envía.', type(error).__name__)
             return self._revision_fallida()
 
     @api.model
-    def _revision_fallida(self, quitado=None, avisos=None):
+    def _revision_fallida(self, quitado=None, avisos=None, causa=CAUSA_NO_SE_PUDO_REVISAR):
         return {'ok': False, 'texto': '', 'quitado': list(quitado or []), 'avisos': list(avisos or []),
-                'causa': CAUSA_NO_SE_PUDO_REVISAR}
+                'causa': causa}
 
     @api.model
-    def _revisar_texto(self, texto, canal, precios_ok):
+    def _revisar_texto(self, texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok):
         texto = texto if isinstance(texto, str) else ''
         if not texto.strip():
             return {'ok': True, 'texto': '', 'quitado': [], 'avisos': [], 'causa': None}
-        if isinstance(precios_ok, (set, frozenset)):
-            precios_ok = sorted(precios_ok, key=str)
-        elif not isinstance(precios_ok, (list, tuple)):
-            precios_ok = ()   # nada, o algo que no es una lista de montos (una cadena suelta no lo es)
-        precios = [str(precio).strip()[:MAX_LARGO_PRECIO] for precio in precios_ok
-                   if precio is not None and str(precio).strip()][:MAX_PRECIOS_OK]
         datos = {'texto': texto, 'canal': canal if isinstance(canal, str) and canal else 'whatsapp_qr',
-                 'precios_ok': precios}
+                 'precios_ok': _montos_como_texto(precios_ok)}
+        if autor in ('persona', 'agente'):
+            datos['autor'] = autor
+        if isinstance(zona, dict):
+            datos['zona'] = zona
+        if precios_producto is not None:
+            datos['precios_producto'] = _montos_como_texto(precios_producto)
+        if isinstance(existencias_ok, (list, tuple, set, frozenset)):
+            datos['existencias_ok'] = sorted(
+                {n for n in existencias_ok if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 100_000}
+            )[:MAX_EXISTENCIAS_OK]
         inicio = time.monotonic()
         respuesta = self._pedir('POST', '/odoo/revisar', datos, timeout=TIMEOUT_REVISAR)
         if respuesta['causa'] == 'sin_conexion' and time.monotonic() - inicio < REINTENTAR_SI_FALLO_ANTES_DE:
@@ -113,8 +136,8 @@ class JuanClienteRevisar(models.AbstractModel):
             _logger.warning('Juan: el Worker contestó algo que no se entiende a /odoo/revisar: no se envía.')
             return self._revision_fallida()
         if not limpio.strip():
-            # La guardia lo quitó todo: no queda nada que enviar.
-            return self._revision_fallida(quitado, avisos)
+            # La guardia lo quitó todo (el Worker contesta ok con texto vacío): no queda nada que enviar.
+            return self._revision_fallida(quitado, avisos, causa=CAUSA_REVISION)
         return {'ok': True, 'texto': limpio, 'quitado': quitado, 'avisos': avisos, 'causa': None}
 
     # ------------------------------------------------------------------
@@ -124,16 +147,19 @@ class JuanClienteRevisar(models.AbstractModel):
     @api.private
     @api.model
     def sugerir_versiones(self, conversacion_id, canal, id_externo, mensajes, nombre=None, interes=None,
-                          etiquetas=None):
+                          etiquetas=None, *, zona=None):
         """Tres versiones de un mensaje (suave · medio · directo): ``POST /odoo/sugerir`` con ``versiones: true``.
 
         Devuelve ``{'ok': True, 'versiones': [{'tono', 'texto'}, ...], 'avisos': [..], 'modelo': str, 'causa': None}``
         o, con el mismo estilo de errores que ``sugerir``, ``{'ok': False, 'versiones': [], 'causa', 'error', ...}``
         (``causa``: ``sin_configurar`` · ``sin_conexion`` · ``tardo`` · lo que dijo el Worker · ``error``). No envía
-        nada. Cada versión que no traiga ``tono`` y ``texto`` se descarta; sin ninguna válida es un error.
+        nada. Cada versión que no traiga ``tono`` y ``texto`` se descarta; sin ninguna válida es un error. ``zona``
+        (opcional): la llave ``estado['zona']`` del contrato C1; con ella, las tres versiones siguen el modo Zona.
         """
         datos = {'conversacion_id': conversacion_id, 'canal': canal, 'id_externo': id_externo, 'mensajes': mensajes,
                  'nombre': nombre or '', 'interes': interes or '', 'etiquetas': etiquetas or [], 'versiones': True}
+        if isinstance(zona, dict):
+            datos['zona'] = zona
         inicio = time.monotonic()
         respuesta = self._pedir('POST', '/odoo/sugerir', datos, timeout=TIMEOUT_SUGERIR)
         if respuesta['causa'] == 'sin_conexion' and time.monotonic() - inicio < REINTENTAR_SI_FALLO_ANTES_DE:

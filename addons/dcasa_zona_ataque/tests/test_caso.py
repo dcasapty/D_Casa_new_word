@@ -90,6 +90,9 @@ class TestCaso(ZaCase):
         partner, _c, lead, caso = self.cliente_de_la_zona()
         with freeze_time('2026-12-07 15:30:00'):
             orden = self.cotizacion(partner, lead)
+            # ``create_date`` es la hora de la base, no la del reloj congelado de la prueba
+            self.env.cr.execute('UPDATE sale_order SET create_date = %s WHERE id = %s', [fields.Datetime.now(), orden.id])
+            orden.invalidate_recordset(['create_date'])
             self.assertEqual(caso.cotizacion_id, orden)
             self.assertEqual(caso.cotizacion_total, orden.amount_total)
             self.assertEqual(self.Caso._cron_mantenimiento(), 1)
@@ -113,7 +116,7 @@ class TestCaso(ZaCase):
         p2, c2, l2 = self.cliente('Barato Caliente', '61005105', temperatura=CRM.CALIENTE, horas=30)
         p3, c3, l3 = self.cliente('Nada Frio', '61005106', temperatura=CRM.FRIO, horas=30)
         caros = self.cotizacion(p1, l1)
-        caros.order_line.price_unit = 5000.0
+        caros.order_line.write({'price_unit': 5000.0, 'product_uom_qty': 3})
         barato = self.cotizacion(p2, l2)
         barato.order_line.price_unit = 10.0
         casos = self.pasar(p1, c1, l1) | self.pasar(p2, c2, l2) | self.pasar(p3, c3, l3)

@@ -20,8 +20,8 @@ class ZaSesion(models.Model):
 
     usuario_id = fields.Many2one('res.users', 'Persona', required=True, readonly=True, index=True, ondelete='cascade')
     dia = fields.Date('Día (hora de Panamá)', required=True, readonly=True, index=True)
-    mensajes = fields.Integer('Mensajes enviados', readonly=True)
-    segundos_conectada = fields.Integer('Segundos conectada', readonly=True)
+    mensajes = fields.Integer('Mensajes enviados', readonly=True, default=0)
+    segundos_conectada = fields.Integer('Segundos conectada', readonly=True, default=0)
     horas_conectada = fields.Float('Horas conectada', compute='_compute_horas', digits=(6, 2))
     ultimo_latido = fields.Datetime('Último latido', readonly=True)
 
@@ -63,6 +63,6 @@ class ZaSesion(models.Model):
     def _mensaje(self, usuario):
         """Un mensaje más enviado hoy por ``usuario`` (con candado de base: dos envíos a la vez no se pisan)."""
         sesion = self._de_hoy(usuario)
-        self.env.cr.execute('UPDATE dcasa_za_sesion SET mensajes = mensajes + 1 WHERE id = %s', [sesion.id])
+        self.env.cr.execute('UPDATE dcasa_za_sesion SET mensajes = COALESCE(mensajes, 0) + 1 WHERE id = %s', [sesion.id])
         sesion.invalidate_recordset(['mensajes'])
         return sesion

@@ -66,6 +66,19 @@ class TestRevisarTexto(JuanCase):
         self.assertEqual(enviados[2], [])
         self.assertEqual(len(enviados[3]), 200, 'tope de montos')
 
+    def test_los_extras_de_juan_solo_viajan_si_se_dan(self):
+        zona = {'activo': True, 'firma': 'Hillary', 'descuento_max_pct': 5.0, 'puede_confirmar_pagos': False,
+                'seguimiento_n': None, 'seguimientos_max': 2, 'urgencia_solo_con_stock': True}
+        self.Cliente.revisar_texto(TEXTO, 'whatsapp_qr', ['$499.00'], autor='persona', zona=zona,
+                                   precios_producto={'$399.00'}, existencias_ok=[2, 2, True, -1, 'x', 7])
+        self.Cliente.revisar_texto(TEXTO, autor='robot', zona='no es un diccionario', existencias_ok='2')
+        con_extras, sin_extras = (p.kwargs['json'] for p in self.pedidos())
+        self.assertEqual(con_extras, {
+            'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': ['$499.00'], 'autor': 'persona', 'zona': zona,
+            'precios_producto': ['$399.00'], 'existencias_ok': [2, 7]})
+        self.assertEqual(sin_extras, {'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': []},
+                         'lo que no sirve no viaja: la revisión queda en la más estricta')
+
     def test_un_texto_vacio_no_tiene_nada_que_revisar_y_no_llama_al_worker(self):
         for vacio in ('', '   \n', None, 12345):
             with self.subTest(vacio=vacio):
@@ -147,12 +160,13 @@ class TestRevisarTexto(JuanCase):
         self.worker.return_value = respuesta
         self.assertEqual(self.Cliente.revisar_texto(TEXTO), FALLA_CERRADA)
 
-    def test_si_la_guardia_quita_todo_no_hay_nada_que_enviar(self):
+    def test_si_la_guardia_quita_todo_no_hay_nada_que_enviar_y_la_causa_es_la_revision(self):
+        # Juan contesta ok con texto vacío cuando se quitó todo: aquí es ok=False (no se envía) con su propia causa.
         self.worker.return_value = respuesta_http(
             {'ok': True, 'texto': '  ', 'quitado': ['¡Remate, corre!'], 'avisos': ['Se quitó todo.']})
         self.assertEqual(self.Cliente.revisar_texto('¡Remate, corre!'),
                          {'ok': False, 'texto': '', 'quitado': ['¡Remate, corre!'], 'avisos': ['Se quitó todo.'],
-                          'causa': 'no_se_pudo_revisar'})
+                          'causa': 'revision'})
 
     def test_nunca_lanza_aunque_algo_falle_por_dentro(self):
         with patch.object(type(self.Cliente), '_pedir', side_effect=RuntimeError('algo se rompió')):
@@ -213,6 +227,15 @@ class TestSugerirVersiones(JuanCase):
         self.assertEqual(pedido.kwargs['headers']['Authorization'], f'Bearer {TOKEN_WORKER}')
         self.assertNotIn(TOKEN_WORKER, str(pedido.kwargs['json']))
         self.assertFalse([c for c in self.worker.call_args_list if c.args[1].endswith('/odoo/enviar')])
+
+    def test_con_zona_las_versiones_siguen_el_modo_zona(self):
+        zona = {'activo': True, 'firma': 'Hillary', 'descuento_max_pct': None, 'puede_confirmar_pagos': False,
+                'seguimiento_n': 1, 'seguimientos_max': 2, 'urgencia_solo_con_stock': True}
+        self.pedir(zona=zona)
+        self.pedir(zona='no es un diccionario')
+        con, sin = (p.kwargs['json'] for p in self.pedidos())
+        self.assertEqual(con['zona'], zona)
+        self.assertNotIn('zona', sin)
 
     def test_odoo_espera_al_worker_lo_mismo_que_en_sugerir(self):
         self.pedir()

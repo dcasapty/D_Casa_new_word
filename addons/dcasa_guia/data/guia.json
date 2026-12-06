@@ -4207,6 +4207,73 @@
    ]
   },
   {
+   "id": "zona-ataque",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Cada caso dice por qué cayó ahí, qué tiene cotizado, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Les escribes solo por ese número, con el nombre de la vendedora que los tenía, y cuando el cliente contesta sube al principio de la lista.",
+   "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona. Si algo sale mal, el botón rojo pausa todo lo que sale de la Zona; solo Gerencia lo reanuda. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿Qué clientes tiene la Zona de Ataque?",
+   "palabras": [
+    "zona de ataque",
+    "ataque",
+    "cerrar ventas",
+    "seguimiento",
+    "cotizaciones sin pagar",
+    "clientes sin respuesta",
+    "whatsapp de seguimiento",
+    "qr",
+    "boton rojo",
+    "pausar",
+    "persona de la zona",
+    "cola de seguimiento"
+   ]
+  },
+  {
+   "id": "zona-ataque-ajustes",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente y las palabras que cuentan como intención de compra. Todo viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "palabras": [
+    "ajustes de la zona",
+    "descuento de la zona",
+    "boton rojo",
+    "pausar la zona",
+    "reanudar la zona",
+    "personas nuevas por dia",
+    "senales de compra",
+    "intencion de compra",
+    "orden de la cola"
+   ]
+  },
+  {
+   "id": "zona-ataque-libro",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver lo que hizo la Zona de Ataque (libro, ruta del cliente y esfuerzo)",
+   "logras": "En CRM › Configuración › Zona de Ataque ves el libro de todo lo que pasó con cada cliente (quién, por qué canal y qué), la ruta del cliente (llegó por Juan, pasó a una vendedora, se venció la ventana, entró a la Zona, la Zona le escribió) y cuántos mensajes mandó cada persona por día y cuántas horas estuvo conectada.",
+   "nota": "Solo Gerencia. El libro no se edita ni se borra: un error se corrige con otro asiento.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_libro"
+   },
+   "palabras": [
+    "libro de la zona",
+    "ruta del cliente",
+    "esfuerzo",
+    "mensajes por dia",
+    "horas conectada",
+    "auditoria de la zona"
+   ]
+  },
+  {
    "id": "envio-cuanto-cuesta",
    "categoria": "vender",
    "tambien": [

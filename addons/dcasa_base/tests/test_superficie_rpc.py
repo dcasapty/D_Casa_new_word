@@ -79,6 +79,9 @@ COMISION_WEB_BLOQUEO = ('Solo BLOQUEA: lo guardado en la comisión web (versione
 COMISION_WEB_ACCION = ('Solo devuelve una acción de ventana con lo que rige hoy ya escrito; no lee ni escribe datos '
                        'delicados: abrirla sin el permiso del modelo no muestra nada (ACL de «Administra la nómina»).')
 
+ZONA_API = ('API de la Zona de Ataque: exige la persona de la Zona, un agente o Gerencia en el servidor (_za_quien) ANTES '
+            'de leer o escribir con sudo; valida cada argumento, trabaja solo con casos de la cola y deja todo en el libro.')
+
 # (módulo, modelo, método): motivo por el que puede llamarse por RPC.
 LISTA_BLANCA = {
     # --- dcasa_base -------------------------------------------------------------------------
@@ -1128,6 +1131,40 @@ LISTA_BLANCA = {
                 'Contactos.',
     ('dcasa_sofia', 'dcasa.sofia', 'descartar'): SOFIA,
     ('dcasa_sofia', 'crm.lead', 'action_dcasa_sofia'): ACCION_VENTANA,
+    # --- dcasa_zona_ataque (la Zona de Ataque, núcleo, 2026-12-06) -------------------------------------------------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cola'): ZONA_API + ' Solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_tarjeta'): ZONA_API + ' Solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_mensajes'):
+        ZONA_API + ' Solo lee; a un agente no le da adjuntos sensibles ni su texto.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar'):
+        ZONA_API + ' Escribe SOLO por el QR y con todos los frenos: botón rojo, candado de turno, «No contactar», un solo '
+                   'intento, guardia de salida (falla cerrado) y un envío repetido no sale dos veces.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_tomar'): ZONA_API + ' Candado de turno (FOR UPDATE NOWAIT).',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_devolver_al_asistente'):
+        ZONA_API + ' Solo quien lo tiene o Gerencia; un agente no le quita el caso a una persona.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_descartar'):
+        ZONA_API + ' Motivo de una lista fija; solo quien lo tiene o Gerencia; todo queda en el libro.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_estado'): ZONA_API + ' Solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_pausar'):
+        ZONA_API + ' Botón rojo: lo pausan Gerencia y la persona de la Zona (un agente no); queda en el libro y se avisa a '
+                   'Gerencia.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_reanudar'): ZONA_API + ' Solo Gerencia reanuda el botón rojo.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_latido'): ZONA_API + ' Solo la persona de la Zona (y Gerencia).',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_esfuerzo'):
+        ZONA_API + ' La persona ve el suyo; Gerencia, el de todas.',
+    ('dcasa_zona_ataque', 'dcasa.za.evento', 'write'): 'Bloquea: el libro de la Zona no se edita.',
+    ('dcasa_zona_ataque', 'dcasa.za.evento', 'unlink'): 'Bloquea: el libro de la Zona no se borra.',
+    ('dcasa_zona_ataque', 'dcasa.za.ruta', 'write'): 'Bloquea: la ruta del cliente no se edita.',
+    ('dcasa_zona_ataque', 'dcasa.za.ruta', 'unlink'): 'Bloquea: la ruta del cliente no se borra.',
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'create'): 'Bloquea: los ajustes son un solo registro; sin sudo.',
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'unlink'): 'Bloquea: los ajustes no se borran.',
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'write'):
+        OVERRIDE + ' El botón rojo (pausada, quién y cuándo) solo cambia con sus botones: sin sudo, se niega; lo demás lo '
+                   'cambia Gerencia por el ACL.',
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_abrir'): ACCION_VENTANA,
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_pausar'):
+        'Botón rojo del formulario: exige Gerencia o la persona de la Zona en el servidor.',
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_reanudar'): 'Reanudar la Zona: exige Gerencia en el servidor.',
     # --- dcasa_nomina: adelantos y préstamos (G7) y comprobante de pago por correo (G4), 2026-10-22 ----------------
     ('dcasa_nomina', 'dcasa.nomina.prestamo', 'create'):
         'Exige «Administra la nómina» en el servidor y solo deja escribir los datos del borrador (el estado, la '

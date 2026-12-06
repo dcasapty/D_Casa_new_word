@@ -3,11 +3,13 @@
 Sin reloj propio: cada prueba congela el reloj (``freeze_time``). El puente real NO está conectado: todo se prueba con el
 Worker falso de ``JuanCase`` y con la salud del QR simulada (``SALUD_QR``).
 """
+import itertools
 from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
+from odoo.addons.dcasa_conversaciones.tests.common import respuesta_http
 from odoo.addons.dcasa_sofia.tests.test_sofia_qr import SALUD_QR, SofiaQrCase
 from odoo.tests import new_test_user
 
@@ -15,8 +17,9 @@ AHORA = '2026-12-07 15:00:00'   # 10:00 a. m. en Panamá (un lunes)
 GRUPOS_VENDEDORA = 'base.group_user,sales_team.group_sale_salesman'
 
 
-def guardia_que_deja_pasar(texto, canal='whatsapp_qr', precios_ok=None):
-    """La guardia de salida de Juan, simulada: deja pasar el texto tal cual."""
+def guardia_que_deja_pasar(texto, canal='whatsapp_qr', precios_ok=None, *, autor=None, zona=None,
+                           precios_producto=None, existencias_ok=None):
+    """La guardia de salida de Juan (``dcasa.juan.cliente.revisar_texto``), simulada: deja pasar el texto tal cual."""
     return {'ok': True, 'texto': texto, 'quitado': [], 'avisos': [], 'causa': None}
 
 
@@ -44,11 +47,14 @@ class ZaCase(SofiaQrCase):
     def setUp(self):
         super().setUp()
         # La guardia de salida es de otra pieza (Worker): aquí se simula; cada prueba puede cambiarla.
-        parche = patch.object(type(self.env['dcasa.juan.cliente']), 'revisar_texto', create=True,
+        parche = patch.object(type(self.env['dcasa.juan.cliente']), 'revisar_texto',
                               side_effect=guardia_que_deja_pasar)
         self.guardia = parche.start()
         self.addCleanup(parche.stop)
         self.salud.return_value = SALUD_QR
+        # Cada envío trae su propio id (con el mismo id el Worker falso fusionaría todos los mensajes en uno solo).
+        ids = itertools.count(1)
+        self.worker.side_effect = lambda *a, **k: respuesta_http({'ok': True, 'id_mensaje': f'wamid.za.{next(ids)}'})
 
     # ------------------------------------------------------------------
     # Clientes y casos
