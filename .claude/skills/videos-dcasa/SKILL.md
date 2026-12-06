@@ -16,6 +16,7 @@ Estos documentos se leen según la etapa:
 | Antes de decir «listo» | `references/medir-calidad.md` (voz, zona segura, contraste, qué mirar) |
 | Para escribir el guion | `references/guiones-modelo.md` (estructuras y frases aprobadas, cómo se dicen las cifras) |
 | Si el video enseña el sitio web, la cuenta, los puntos o el chat | `references/grabar-la-plataforma.md` (grabar el celular con la plataforma real, usuaria de ejemplo, componer los clips) |
+| Si la dueña sube un video suyo (evento, tienda) para editarlo | `references/tomas-de-la-duena.md` (clip como capa de video, cortes con la voz, cierre de marca, no ligar a una publicación que ya salió) |
 
 ## Lo que no se negocia (resumen)
 
@@ -64,6 +65,7 @@ scripts/
   galeria_ids.json  ids de la galería de D'CASA de las piezas comunes (logo, cierre, guirnalda, fondos, chispas…)
   kit/ fonts/       el kit de la dueña (logo transparente, fondo crema, Anton, Oswald, Inter) y Playfair + Dancing Script
   ejemplos/         los diseños de la 6220 (V3, V4), la King 2002 (V5, V6) y la línea 1002 «costaba / te queda» (V7) como punto de partida
+  ejemplos/ (también) piezas_gracias.py / layout_gracias.py: un clip de la dueña con voz, letras con sombra y cierre de marca
 plataforma/         grabar la plataforma real en un celular de prueba y armar los clips (Tour del sitio web y Puntos): base local, usuaria de ejemplo,
                     tomas (Playwright), chat Andrés simulado, componer.py (marco de celular + fondo), layout, subida. Guía en references/grabar-la-plataforma.md
 ```

@@ -2283,3 +2283,12 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   digest del artefacto. El PR con `[skip ci]` no abrió CI extra esta vez (puede variar: mirar y cancelar si aparece).
 - **Meta nunca ha hablado con el Meta real.** Todo está probado con respuestas falsas. El primer «Enviar evento de
   prueba» es la prueba de verdad; la lista «Sin verificar con Meta» de `META_EVENTOS.md` es lo que se comprueba ahí.
+
+## Lo que enseñó el video de gracias con el clip de la dueña (2026-12-06)
+- **Un clip suyo sin habla (evento, tienda) se arma como video animado con capa `video`**, no con la receta `editar-video-grabado` (esa es para gente hablando a cámara). Método completo en `.claude/skills/videos-dcasa/references/tomas-de-la-duena.md`. El audio original se deja apagado (`sonido:false`).
+- **Antes de ligar un video a una publicación, mirar `ver_cola` («SALIERON»).** `ligar_video`/`renderizar_video` con un `publicacion_id` ya publicado cambia los medios de esa ficha en el calendario y no hay herramienta para ver ni devolver los de antes (`ligar_video` con id vacío desliga pero «no quita el mp4 del post de antes»). Una idea escrita en el calendario con fecha pasada puede ser una publicación ya publicada: crear una nueva (`crear_publicacion`) en vez de reutilizarla. Tampoco guardar `guion`/`forma_gancho` en una ficha ajena sin necesidad.
+- **La transición `cortina` pinta un paño azul de marca a pantalla completa** aunque se le pase `color`: rompe «azul y amarillo solo en el logo». Para entrar al cierre, `zoom`.
+- **`revisar_video` pide que el clip dure ≥ voz + 0,5 s** («se quedaría quieto en su último cuadro»): `hasta` = inicio + voz + 0,55. Los cortes definitivos se ponen después de `tiempos_locucion`; cambiar solo `capas` no pide voz nueva.
+- **Mirar el mp4 final, no solo `ver_escenas`:** esa hoja pinta las tomas como cuadro negro con «Video». Las frases cambiadas de toma, las letras doradas perdidas sobre fuegos dorados y el paño azul solo se vieron en una hoja de cuadros del mp4 bajado (`ffmpeg -vf fps=1,scale=216:-1,tile=5x5`).
+- **Entorno de piezas:** el `venv` con `--system-site-packages` trajo un Pillow del sistema roto (`cannot import name '_imaging'`); crear el venv limpio (`python3 -m venv venv && pip install pillow numpy`).
+- **Costo de la voz:** `generar_locucion` pide «sí» a la cifra exacta. Aquí se tomó «hazme el video… con todo la voz» como el pedido (≈ $0,09) y se avisa al entregar; si la cifra fuera mayor, preguntar antes.
