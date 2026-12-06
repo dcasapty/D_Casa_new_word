@@ -56,7 +56,7 @@
             </header>
 
             <!-- No se pudo abrir. -->
-            <div t-if="state.error and !t" class="o_za_vacio o_za_detalle_falla" role="alert">
+            <div t-if="state.error and !tarjeta" class="o_za_vacio o_za_detalle_falla" role="alert">
                 <span class="o_za_vacio_icono o_aviso" aria-hidden="true"><i class="fa fa-exclamation-triangle"/></span>
                 <h2>No se pudo abrir este cliente</h2>
                 <p t-esc="state.error"/>
@@ -65,7 +65,7 @@
 
             <t t-else="">
                 <!-- De quién es el turno (el candado) y lo que se puede hacer con el caso. -->
-                <section t-if="t" class="o_za_turno" t-att-class="turno.clase" aria-label="Turno y acciones">
+                <section t-if="tarjeta" class="o_za_turno" t-att-class="turno.clase" aria-label="Turno y acciones">
                     <p class="o_za_turno_texto" role="status">
                         <i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <span t-esc="turno.texto"/>
                     </p>
@@ -117,37 +117,37 @@
 
                 <!-- Una función del caso (p. ej. «Cerrar venta») abierta. -->
                 <section t-if="funcionAbierta and funcionAbierta.lugar === 'caso'" class="o_za_funcion_abierta" t-att-aria-label="funcionAbierta.etiqueta">
-                    <t t-component="funcionAbierta.Componente" caso="t" cerrar.bind="cerrarFuncion" alCambiar.bind="alCambiarElCaso"/>
+                    <t t-component="funcionAbierta.Componente" caso="tarjeta" cerrar.bind="cerrarFuncion" alCambiar.bind="alCambiarElCaso"/>
                 </section>
 
                 <div class="o_za_detalle_cuerpo" t-ref="cuerpo" tabindex="-1">
-                    <div t-if="state.cargando and !t" class="o_za_esqueleto" role="status" aria-live="polite">
+                    <div t-if="state.cargando and !tarjeta" class="o_za_esqueleto" role="status" aria-live="polite">
                         <span class="visually-hidden">Cargando el cliente…</span>
                         <div class="o_za_esqueleto_tarjeta"><span class="o_za_esqueleto_linea o_corta"/><span class="o_za_esqueleto_linea"/><span class="o_za_esqueleto_linea o_media"/></div>
                     </div>
 
-                    <t t-if="t">
+                    <t t-if="tarjeta">
                         <!-- La ficha: lo esencial siempre a la vista y el resto en «Todo sobre este cliente». -->
                         <section class="o_za_ficha" aria-label="Ficha del cliente">
                             <p class="o_za_ficha_porque">
-                                <strong t-esc="t.motivo_ingreso_nombre"/>
-                                <span t-if="t.motivo_texto" t-esc="' · ' + t.motivo_texto"/>
+                                <strong t-esc="tarjeta.motivo_ingreso_nombre"/>
+                                <span t-if="tarjeta.motivo_texto" t-esc="' · ' + tarjeta.motivo_texto"/>
                             </p>
                             <ul class="o_za_resumen">
-                                <li t-if="t.temperatura" class="o_za_dato o_za_temp" t-attf-class="o_za_t{{ t.temperatura }}"><i class="fa fa-thermometer-half" aria-hidden="true"/> <t t-esc="t.temperatura_nombre"/></li>
-                                <li t-if="t.valor > 0" class="o_za_dato"><i class="fa fa-usd" aria-hidden="true"/> <t t-esc="dolares(t.valor)"/> cotizado</li>
-                                <li t-if="t.apartado" class="o_za_dato"><i class="fa fa-bookmark-o" aria-hidden="true"/> Apartado <t t-esc="t.apartado.numero"/></li>
-                                <li t-if="t.firma" class="o_za_dato" t-att-title="'Los mensajes salen con el nombre de ' + t.firma">
-                                    <i class="fa fa-id-badge" aria-hidden="true"/> Escribes como <strong t-esc="t.firma"/>
+                                <li t-if="tarjeta.temperatura" class="o_za_dato o_za_temp" t-attf-class="o_za_t{{ tarjeta.temperatura }}"><i class="fa fa-thermometer-half" aria-hidden="true"/> <t t-esc="tarjeta.temperatura_nombre"/></li>
+                                <li t-if="tarjeta.valor > 0" class="o_za_dato"><i class="fa fa-usd" aria-hidden="true"/> <t t-esc="dolares(tarjeta.valor)"/> cotizado</li>
+                                <li t-if="tarjeta.apartado" class="o_za_dato"><i class="fa fa-bookmark-o" aria-hidden="true"/> Apartado <t t-esc="tarjeta.apartado.numero"/></li>
+                                <li t-if="tarjeta.firma" class="o_za_dato" t-att-title="'Los mensajes salen con el nombre de ' + tarjeta.firma">
+                                    <i class="fa fa-id-badge" aria-hidden="true"/> Escribes como <strong t-esc="tarjeta.firma"/>
                                 </li>
-                                <li class="o_za_dato"><i class="fa fa-clock-o" aria-hidden="true"/> En la Zona <t t-esc="haceCuanto(t.pasado_en)"/></li>
+                                <li class="o_za_dato"><i class="fa fa-clock-o" aria-hidden="true"/> En la Zona <t t-esc="haceCuanto(tarjeta.pasado_en)"/></li>
                             </ul>
                             <p t-if="contacto" class="o_za_contacto" t-att-class="contacto.clase">
                                 <i t-att-class="'fa ' + contacto.icono" aria-hidden="true"/> <t t-esc="contacto.texto"/>
                             </p>
-                            <p t-if="t.volvio_oficial_en" class="o_za_aviso">
+                            <p t-if="tarjeta.volvio_oficial_en" class="o_za_aviso">
                                 <i class="fa fa-info-circle" aria-hidden="true"/> El cliente volvió a escribir por el WhatsApp oficial
-                                (<t t-esc="haceCuanto(t.volvio_oficial_en)"/>): lo atiende Juan o la vendedora y la Zona no escribe ahí.
+                                (<t t-esc="haceCuanto(tarjeta.volvio_oficial_en)"/>): lo atiende Juan o la vendedora y la Zona no escribe ahí.
                             </p>
 
                             <details class="o_za_todo">
@@ -155,33 +155,32 @@
                                 <div class="o_za_todo_cuerpo">
                                     <dl class="o_za_datos">
                                         <dt>Cómo llegó</dt>
-                                        <dd t-esc="t.origen === 'propio' ? 'Lo consiguió la Zona por su cuenta' : 'Lo pasó Sofía'"/>
-                                        <dt t-if="t.vendedora_origen">Vendedora de origen</dt>
-                                        <dd t-if="t.vendedora_origen" t-esc="t.vendedora_origen"/>
-                                        <dt t-if="t.oficial">WhatsApp oficial</dt>
-                                        <dd t-if="t.oficial">
-                                            <t t-if="t.oficial.ventana_abierta">Su ventana de 24 horas está abierta: lo atiende Juan o la vendedora.</t>
-                                            <t t-else="">Su ventana de 24 horas ya se cerró<t t-if="t.oficial.ultimo_mensaje_cliente"> (te escribió por última vez <t t-esc="haceCuanto(t.oficial.ultimo_mensaje_cliente)"/>)</t>.</t>
+                                        <dd t-esc="tarjeta.origen === 'propio' ? 'Lo consiguió la Zona por su cuenta' : 'Lo pasó Sofía'"/>
+                                        <dt t-if="tarjeta.vendedora_origen">Vendedora de origen</dt>
+                                        <dd t-if="tarjeta.vendedora_origen" t-esc="tarjeta.vendedora_origen"/>
+                                        <dt t-if="tarjeta.oficial">WhatsApp oficial</dt>
+                                        <dd t-if="tarjeta.oficial">
+                                            <t t-if="tarjeta.oficial.ventana_abierta">Su ventana de 24 horas está abierta: lo atiende Juan o la vendedora.</t>
+                                            <t t-else="">Su ventana de 24 horas ya se cerró<t t-if="tarjeta.oficial.ultimo_mensaje_cliente"> (te escribió por última vez <t t-esc="haceCuanto(tarjeta.oficial.ultimo_mensaje_cliente)"/>)</t>.</t>
                                         </dd>
                                         <dt>Puntuación en la cola</dt>
-                                        <dd t-esc="(t.puntuacion || 0).toFixed(2)"/>
+                                        <dd t-esc="(tarjeta.puntuacion || 0).toFixed(2)"/>
                                         <dt>Descuento que puedes ofrecer</dt>
-                                        <dd t-if="t.descuento_max_pct" t-esc="'Hasta ' + t.descuento_max_pct + ' %'"/>
+                                        <dd t-if="tarjeta.descuento_max_pct" t-esc="'Hasta ' + tarjeta.descuento_max_pct + ' %'"/>
                                         <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>
-                                        <dt t-if="t.proximo_paso">Próximo paso</dt>
-                                        <dd t-if="t.proximo_paso"><t t-esc="t.proximo_paso"/><t t-if="t.proximo_paso_fecha"> (<t t-esc="fechaYHora(t.proximo_paso_fecha)"/>)</t></dd>
-                                        <dt t-if="t.motivo_perdida">Por qué se perdió</dt>
-                                        <dd t-if="t.motivo_perdida"><t t-esc="t.motivo_perdida"/><t t-if="t.motivo_perdida_nota"> · <t t-esc="t.motivo_perdida_nota"/></t></dd>
+                                        <dt t-if="tarjeta.proximo_paso">Próximo paso</dt>
+                                        <dd t-if="tarjeta.proximo_paso"><t t-esc="tarjeta.proximo_paso"/><t t-if="tarjeta.proximo_paso_fecha"> (<t t-esc="fechaYHora(tarjeta.proximo_paso_fecha)"/>)</t></dd>
+                                        <dt t-if="tarjeta.motivo_perdida">Por qué se perdió</dt>
+                                        <dd t-if="tarjeta.motivo_perdida"><t t-esc="tarjeta.motivo_perdida"/><t t-if="tarjeta.motivo_perdida_nota"> · <t t-esc="tarjeta.motivo_perdida_nota"/></t></dd>
                                     </dl>
 
-                                    <t t-foreach="[['Cotización', t.cotizacion], ['Apartado', t.apartado]]" t-as="par" t-key="par[0]">
-                                        <section t-if="par[1]" class="o_za_orden">
+                                    <section t-foreach="ordenes" t-as="o" t-key="o.titulo" class="o_za_orden">
                                             <h3>
-                                                <t t-esc="par[0]"/> <t t-esc="par[1].numero"/> · <t t-esc="dolares(par[1].total)"/>
-                                                <span t-if="par[1].vence" class="o_za_orden_vence">vence <t t-esc="par[1].vence"/></span>
+                                                <t t-esc="o.titulo"/> <t t-esc="o.orden.numero"/> · <t t-esc="dolares(o.orden.total)"/>
+                                                <span t-if="o.orden.vence" class="o_za_orden_vence">vence <t t-esc="o.orden.vence"/></span>
                                             </h3>
-                                            <ul t-if="par[1].lineas" class="o_za_lineas">
-                                                <li t-foreach="par[1].lineas" t-as="linea" t-key="linea_index">
+                                            <ul t-if="o.orden.lineas" class="o_za_lineas">
+                                                <li t-foreach="o.orden.lineas" t-as="linea" t-key="linea_index">
                                                     <span class="o_za_linea_producto"><t t-esc="linea.cantidad"/> × <t t-esc="linea.producto"/></span>
                                                     <span class="o_za_linea_precio" t-esc="dolares(linea.subtotal)"/>
                                                 </li>
@@ -189,10 +188,10 @@
                                         </section>
                                     </t>
 
-                                    <section t-if="t.ruta and t.ruta.length" class="o_za_ruta">
+                                    <section t-if="tarjeta.ruta and tarjeta.ruta.length" class="o_za_ruta">
                                         <h3>Su recorrido</h3>
                                         <ol>
-                                            <li t-foreach="t.ruta" t-as="paso" t-key="paso_index">
+                                            <li t-foreach="tarjeta.ruta" t-as="paso" t-key="paso_index">
                                                 <strong t-esc="paso.hito_nombre"/> <span class="o_za_cuando" t-esc="paso.texto_cuando"/>
                                             </li>
                                         </ol>
@@ -201,16 +200,16 @@
                                     <section class="o_za_embudo">
                                         <h3>Cómo va</h3>
                                         <ul>
-                                            <li t-foreach="Object.entries(t.fechas).filter(([k, v]) => v)" t-as="par" t-key="par[0]">
-                                                <strong t-esc="par[0]"/> <span class="o_za_cuando" t-esc="fechaYHora(par[1])"/>
+                                            <li t-foreach="fechasDelEmbudo" t-as="paso" t-key="paso.nombre">
+                                                <strong t-esc="paso.nombre"/> <span class="o_za_cuando" t-esc="fechaYHora(paso.cuando)"/>
                                             </li>
                                         </ul>
                                     </section>
 
-                                    <section t-if="t.eventos and t.eventos.length" class="o_za_eventos">
+                                    <section t-if="tarjeta.eventos and tarjeta.eventos.length" class="o_za_eventos">
                                         <h3>Lo que ha pasado</h3>
                                         <ul>
-                                            <li t-foreach="t.eventos" t-as="e" t-key="e.id">
+                                            <li t-foreach="tarjeta.eventos" t-as="e" t-key="e.id">
                                                 <strong t-esc="e.tipo_nombre"/>
                                                 <span t-if="e.detalle" t-esc="' · ' + e.detalle"/>
                                                 <span class="o_za_cuando"><t t-if="e.quien"><t t-esc="e.quien"/> · </t><t t-esc="fechaYHora(e.cuando)"/></span>
@@ -229,7 +228,7 @@
                             </summary>
                             <div class="o_za_oficial_hilo">
                                 <t t-foreach="state.oficial.mensajes" t-as="m" t-key="m.id">
-                                    <ZaMensaje m="m" contexto="true" usuarioId="za.usuario and za.usuario.id"/>
+                                    <ZaMensaje m="m" contexto="true" usuarioId="usuarioId"/>
                                 </t>
                             </div>
                         </details>
@@ -243,15 +242,15 @@
                                 </button>
                             </div>
                             <p t-if="!state.qr.mensajes.length and !state.programados.length" class="o_za_chat_vacio">
-                                Todavía no le has escrito por el QR. Tu primer mensaje sale firmado como <strong t-esc="t.firma"/>.
+                                Todavía no le has escrito por el QR. Tu primer mensaje sale firmado como <strong t-esc="tarjeta.firma"/>.
                             </p>
                             <t t-foreach="state.qr.mensajes" t-as="m" t-key="m.id">
-                                <ZaMensaje m="m" usuarioId="za.usuario and za.usuario.id"/>
+                                <ZaMensaje m="m" usuarioId="usuarioId"/>
                             </t>
                             <t t-if="state.programados.length">
                                 <h3 class="o_za_programados_titulo"><i class="fa fa-clock-o" aria-hidden="true"/> Programados</h3>
                                 <t t-foreach="state.programados" t-as="m" t-key="m.id">
-                                    <ZaMensaje m="m" usuarioId="za.usuario and za.usuario.id"/>
+                                    <ZaMensaje m="m" usuarioId="usuarioId"/>
                                 </t>
                             </t>
                         </section>
@@ -260,11 +259,11 @@
 
                 <!-- Una función de la caja (p. ej. «Tres versiones») abierta: puede poner texto en la caja. -->
                 <section t-if="funcionAbierta and funcionAbierta.lugar === 'caja'" class="o_za_funcion_abierta o_za_funcion_caja" t-att-aria-label="funcionAbierta.etiqueta">
-                    <t t-component="funcionAbierta.Componente" caso="t" texto="state.texto" ponerTexto.bind="ponerTexto" cerrar.bind="cerrarFuncion"/>
+                    <t t-component="funcionAbierta.Componente" caso="tarjeta" texto="state.texto" ponerTexto.bind="ponerTexto" cerrar.bind="cerrarFuncion"/>
                 </section>
 
                 <!-- La caja de escribir: «Enviar» ahora o «Programar» para el horario laboral. -->
-                <footer t-if="t" class="o_za_caja">
+                <footer t-if="tarjeta" class="o_za_caja">
                     <p t-if="motivoSinCaja" class="o_za_bloqueo" role="status"><i class="fa fa-ban" aria-hidden="true"/> <t t-esc="motivoSinCaja"/></p>
                     <p t-if="state.errorEnvio" class="o_za_error" role="alert">
                         <t t-esc="state.errorEnvio"/>

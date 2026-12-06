@@ -17,7 +17,7 @@ import { useService } from "@web/core/utils/hooks";
 import { fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
 import { MODELO } from "./store";
 import {
-    ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaYHora, filasDeLaCaja,
+    ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaYHora, filasDeLaCaja,
     haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar,
 } from "./formato";
 
@@ -154,12 +154,34 @@ export class ZaDetalle extends Component {
     // Lo que se deduce
     // ------------------------------------------------------------------
 
-    get t() {
+    /** La ficha completa del caso (``za_tarjeta``); ``null`` mientras carga. */
+    get tarjeta() {
         return this.state.tarjeta;
     }
 
+    /** Lo que ya se sabe del cliente (la fila de la cola, mientras llega la ficha completa). */
     get fila() {
-        return this.t || this.za.casos.find((c) => c.id === this.props.casoId) || null;
+        return this.tarjeta || this.za.casos.find((c) => c.id === this.props.casoId) || null;
+    }
+
+    get usuarioId() {
+        return this.za.usuario ? this.za.usuario.id : 0;
+    }
+
+    /** La cotización y el apartado con sus líneas (los que existan). */
+    get ordenes() {
+        const t = this.tarjeta;
+        return [["Cotización", t?.cotizacion], ["Apartado", t?.apartado]]
+            .filter(([, orden]) => orden)
+            .map(([titulo, orden]) => ({ titulo, orden }));
+    }
+
+    /** Cuándo pasó cada etapa del embudo (las que ya pasaron). */
+    get fechasDelEmbudo() {
+        const fechas = this.tarjeta?.fechas || {};
+        return Object.keys(ETAPAS)
+            .filter((etapa) => fechas[etapa])
+            .map((etapa) => ({ nombre: ETAPAS[etapa], cuando: fechas[etapa] }));
     }
 
     get nombre() {
@@ -171,7 +193,7 @@ export class ZaDetalle extends Component {
     }
 
     get cerrado() {
-        return !!this.t && !ETAPAS_ABIERTAS.includes(this.t.etapa);
+        return !!this.tarjeta && !ETAPAS_ABIERTAS.includes(this.tarjeta.etapa);
     }
 
     get pausada() {
@@ -179,7 +201,7 @@ export class ZaDetalle extends Component {
     }
 
     get puedeEscribir() {
-        return !!this.t && !this.cerrado && !this.pausada;
+        return !!this.tarjeta && !this.cerrado && !this.pausada;
     }
 
     get hayTexto() {
@@ -207,7 +229,7 @@ export class ZaDetalle extends Component {
 
     /** De quién es el turno: el candado, en palabras. */
     get turno() {
-        const t = this.t;
+        const t = this.tarjeta;
         if (!t) {
             return { clase: "", icono: "fa-user-o", texto: "" };
         }
@@ -226,17 +248,17 @@ export class ZaDetalle extends Component {
     }
 
     get puedeTomar() {
-        const t = this.t;
+        const t = this.tarjeta;
         return !!t && !this.cerrado && !t.reclamado_por_mi && !t.reclamado_por;
     }
 
     get puedeDevolver() {
-        const t = this.t;
+        const t = this.tarjeta;
         return !!t && !this.cerrado && (t.reclamado_por_mi || !t.reclamado_por || this.za.esGerencia);
     }
 
     get contacto() {
-        const c = this.t?.contacto;
+        const c = this.tarjeta?.contacto;
         if (!c) {
             return null;
         }
