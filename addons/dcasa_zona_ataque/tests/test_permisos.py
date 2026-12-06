@@ -1,10 +1,8 @@
 """Los roles de la Zona de Ataque y quién puede qué: vendedora, persona, agente, Gerencia y administración."""
 from freezegun import freeze_time
-from psycopg2 import IntegrityError
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
-from odoo.tools import mute_logger
 
 from .common import AHORA, ZaCase
 
@@ -111,8 +109,7 @@ class TestPermisos(ZaCase):
         for valores in ({'descuento_max_pct': -1.0}, {'descuento_max_pct': 101.0}, {'primeros_por_dia': -1},
                         {'minutos_turno': 0}, {'peso_valor': 0.0, 'peso_interes': 0.0}, {'horas_seguimiento_1': -2.0},
                         {'minutos_entre_primeros': 500}):
-            with self.assertRaises((ValidationError, IntegrityError), msg=str(valores)), mute_logger('odoo.sql_db'), \
-                    self.cr.savepoint():
+            with self.assertRaises(ValidationError, msg=str(valores)), self.cr.savepoint():
                 self.za.write(valores)
 
     def test_el_motivo_de_la_zona_existe_en_el_libro_de_primeros_mensajes(self):

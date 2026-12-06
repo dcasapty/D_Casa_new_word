@@ -445,5 +445,6 @@ class TestFacturasPorElQr(ZonaEnElQr):
         # el primer mensaje de la Zona sigue siendo el primero: pasa por todos los frenos
         res = self.Caso.with_user(self.persona).za_enviar(caso.id, SALUDO)
         self.assertTrue(res['enviado'])
-        self.assertEqual(self.env['dcasa.primer.contacto'].search([('partner_id', '=', partner.id)]).motivo, 'zona')
+        motivos = self.env['dcasa.primer.contacto'].search([('partner_id', '=', partner.id)]).mapped('motivo')
+        self.assertEqual(sorted(motivos), ['factura', 'zona'])
         self.assertEqual(caso.etapa, 'contactado')

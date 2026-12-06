@@ -13,20 +13,18 @@
             <kanban create="false" delete="false" records_draggable="false" class="o_dcasa_agentes_kanban">
                 <field name="user_activo"/>
                 <field name="estado_llave"/>
-                <field name="llave_vence"/>
+                <field name="llave_vence_dia"/>
                 <field name="ultima_accion"/>
                 <field name="esperan_confirmacion"/>
                 <templates>
                     <t t-name="card">
                         <main>
-                            <div class="d-flex justify-content-between align-items-start gap-2">
-                                <div class="o_dcasa_agente_nombre">
-                                    <field name="name" class="fw-bold fs-5 d-block text-truncate"/>
-                                    <field name="login" class="small text-muted d-block text-truncate"/>
-                                </div>
-                                <field name="tipo" class="badge rounded-pill text-bg-light border flex-shrink-0"/>
+                            <div class="o_dcasa_agente_nombre">
+                                <field name="name" class="fw-bold fs-5 d-block"/>
+                                <field name="login" class="small text-muted d-block text-truncate"/>
                             </div>
-                            <div class="mt-2">
+                            <div class="o_dcasa_agente_insignias mt-2">
+                                <field name="tipo" class="badge rounded-pill text-bg-light border"/>
                                 <span t-if="!record.user_activo.raw_value" class="badge text-bg-danger">Desactivado</span>
                                 <span t-elif="record.estado_llave.raw_value == 'vigente'" class="badge text-bg-success">
                                     <i class="fa fa-key me-1"/>Con llave
@@ -35,8 +33,8 @@
                                     Solo una llave global: no sirve
                                 </span>
                                 <span t-else="" class="badge text-bg-secondary">Sin llave</span>
-                                <span t-if="record.user_activo.raw_value and record.llave_vence.raw_value"
-                                      class="small text-muted ms-1">vence <field name="llave_vence" widget="date"/></span>
+                                <span t-if="record.user_activo.raw_value and record.llave_vence_dia.raw_value"
+                                      class="small text-muted">vence <field name="llave_vence_dia" widget="date"/></span>
                             </div>
                             <div class="o_dcasa_agente_cifras mt-3">
                                 <div>
@@ -100,7 +98,7 @@
                             <field name="tipo"/>
                             <field name="user_activo"/>
                             <field name="estado_llave"/>
-                            <field name="llave_vence"/>
+                            <field name="llave_vence_dia"/>
                             <field name="llaves_globales" invisible="llaves_globales == 0"/>
                         </group>
                         <group string="Lo que ha hecho">
@@ -168,16 +166,7 @@
         <field name="model">brian.agente.ia.panel</field>
         <field name="arch" type="xml">
             <form string="Agentes de IA" create="false" edit="false" delete="false" duplicate="false"
-                  class="o_dcasa_agentes">
-                <header>
-                    <button name="action_crear_agente" type="object" string="Crear agente" class="btn-primary"
-                            icon="fa-plus"/>
-                    <button name="action_pausar" type="object" string="Pausar agentes" class="btn-danger"
-                            icon="fa-pause" invisible="pausados"/>
-                    <button name="action_reanudar" type="object" string="Reanudar agentes" class="btn-primary"
-                            icon="fa-play" invisible="not pausados" groups="sales_team.group_sale_manager"
-                            confirm="¿Reanudar a los agentes? Vuelven a poder escribir y cambiar cosas, con la lista de herramientas de siempre."/>
-                </header>
+                  class="o_dcasa_agentes o_dcasa_agentes_panel">
                 <sheet>
                     <field name="pausados" invisible="1"/>
                     <field name="hay_agentes" invisible="1"/>
@@ -188,13 +177,27 @@
                             hecho hoy y los frenas cuando haga falta. Solo Gerencia y administración entran aquí.</p>
                     </div>
 
-                    <div class="alert alert-danger o_dcasa_estado" role="alert" invisible="not pausados">
-                        <strong>Los agentes están pausados.</strong> No pueden escribir ni cambiar nada: solo consultar.
-                        Solo Gerencia los reanuda.
+                    <div class="mb-3">
+                        <button name="action_crear_agente" type="object" string="Crear agente" class="btn btn-primary btn-lg"
+                                icon="fa-plus"/>
                     </div>
-                    <div class="alert alert-info o_dcasa_estado" role="alert" invisible="pausados">
-                        <strong>Los agentes están trabajando.</strong> Si algo se ve raro, «Pausar agentes» los frena al
-                        instante; las consultas siguen.
+
+                    <div class="alert alert-danger o_dcasa_estado" role="alert" invisible="not pausados">
+                        <div class="o_dcasa_estado_texto">
+                            <strong>Los agentes están pausados.</strong> No pueden escribir ni cambiar nada: solo
+                            consultar. Solo Gerencia los reanuda.
+                        </div>
+                        <button name="action_reanudar" type="object" string="Reanudar agentes" class="btn btn-primary"
+                                icon="fa-play" groups="sales_team.group_sale_manager"
+                                confirm="¿Reanudar a los agentes? Vuelven a poder escribir y cambiar cosas, con la lista de herramientas de siempre."/>
+                    </div>
+                    <div class="alert o_dcasa_estado o_dcasa_estado_ok" role="alert" invisible="pausados">
+                        <div class="o_dcasa_estado_texto">
+                            <strong>Los agentes están trabajando.</strong> Si algo se ve raro, «Pausar agentes» los
+                            frena al instante; las consultas siguen.
+                        </div>
+                        <button name="action_pausar" type="object" string="Pausar agentes" class="btn btn-danger"
+                                icon="fa-pause"/>
                     </div>
 
                     <separator string="Tus agentes"/>

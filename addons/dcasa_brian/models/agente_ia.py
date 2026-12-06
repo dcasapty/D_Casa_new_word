@@ -101,6 +101,11 @@ def inicio_de_hoy_utc():
     return inicio.astimezone(pytz.utc).replace(tzinfo=None)
 
 
+def en_panama(momento):
+    """Un instante guardado en UTC (sin zona) → la hora de Panamá."""
+    return pytz.utc.localize(momento).astimezone(pytz.timezone(ZONA_PANAMA))
+
+
 def vence_por_omision():
     return hoy_en_panama() + timedelta(days=DIAS_POR_OMISION)
 
@@ -201,6 +206,8 @@ class AgenteIa(models.Model):
     llaves_vigentes = fields.Integer('Llaves del MCP vigentes', compute='_compute_llaves')
     llaves_globales = fields.Integer('Llaves globales (no sirven)', compute='_compute_llaves')
     llave_vence = fields.Datetime('La llave vence', compute='_compute_llaves')
+    llave_vence_dia = fields.Date('La llave vence', compute='_compute_llaves',
+                                  help='El día (hora de Panamá) en que vence la llave: vale hasta el final de ese día.')
     ultima_accion = fields.Datetime('Última acción', compute='_compute_uso')
     acciones_hoy = fields.Integer('Acciones de hoy', compute='_compute_uso')
     esperan_confirmacion = fields.Integer('Esperan permiso', compute='_compute_uso')
@@ -236,6 +243,7 @@ class AgenteIa(models.Model):
             ficha.llaves_globales = len(vigentes) - len(del_mcp)
             # Una llave sin vencimiento (la creó alguien a mano) deja la fecha vacía: la pantalla lo dice.
             ficha.llave_vence = max(vencimientos) if vencimientos and all(vencimientos) else False
+            ficha.llave_vence_dia = en_panama(ficha.llave_vence).date() if ficha.llave_vence else False
             ficha.estado_llave = 'vigente' if del_mcp else ('global' if vigentes else 'sin_llave')
 
     @api.depends('user_id')

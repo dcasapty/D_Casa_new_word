@@ -54,6 +54,11 @@ class AgenteIaPanel(models.TransientModel):
                                   compute='_compute_agentes', string='Últimos movimientos')
 
     @api.depends_context('uid')
+    def _compute_display_name(self):
+        for panel in self:
+            panel.display_name = self.env._('Agentes de IA')
+
+    @api.depends_context('uid')
     def _compute_panel(self):
         pausados = self.env['brian.agentes'].pausados()
         url = url_del_mcp(self.env)

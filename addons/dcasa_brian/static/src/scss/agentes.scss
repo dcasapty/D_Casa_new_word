@@ -5,13 +5,17 @@
     // Las tarjetas de los agentes: una al ancho completo en el celular, varias en fila en la computadora.
     .o_dcasa_agentes_kanban {
         .o_kanban_renderer {
-            display: flex;
-            flex-flow: row wrap;
+            display: grid;
+            // ``min()`` va entre comillas: Sass no sabe mezclar «rem» con «%» y se lo pasaría al navegador roto.
+            grid-template-columns: repeat(auto-fill, minmax(#{'min(100%, 24rem)'}, 1fr));
             gap: 0.75rem;
             padding: 0;
         }
+        .o_kanban_ghost {
+            display: none;
+        }
         .o_kanban_record {
-            flex: 1 1 18rem;
+            width: auto;
             min-width: 0;
             max-width: 100%;
             margin: 0;
@@ -22,9 +26,41 @@
         }
     }
 
+    // El estado de la pausa: el aviso y su botón en la misma franja (en el celular el botón baja y queda a lo ancho).
+    .o_dcasa_estado {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        .o_dcasa_estado_texto {
+            flex: 1 1 18rem;
+            min-width: 0;
+        }
+        .btn {
+            flex: 0 0 auto;
+        }
+    }
+    .o_dcasa_estado_ok {
+        border-color: var(--dc-azul-200, #C3D2F6);
+        background: var(--dc-azul-50, #F2F6FE);
+        color: var(--dc-azul-900, #0B1F52);
+    }
+    @media (max-width: 575.98px) {
+        .o_dcasa_estado .btn {
+            width: 100%;
+        }
+    }
+
     .o_dcasa_agente_nombre {
         min-width: 0;
-        flex: 1 1 auto;
+        overflow-wrap: anywhere;
+    }
+    .o_dcasa_agente_insignias {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.5rem;
     }
 
     .o_dcasa_agente_cifras {
@@ -33,7 +69,11 @@
         gap: 0.25rem 1.75rem;
     }
     .o_dcasa_cifra {
+        display: inline;
         margin-right: 0.35rem;
+        padding: 0;
+        border: 0;
+        background: transparent;
         font-size: 1.5rem;
         font-weight: 700;
         line-height: 1.1;
@@ -64,7 +104,7 @@
             color: var(--dc-azul-800, #0E2A6B);
         }
         code {
-            word-break: break-all;
+            overflow-wrap: anywhere;
             color: var(--dc-azul-800, #0E2A6B);
         }
     }
@@ -83,7 +123,7 @@
             font-family: var(--bs-font-monospace, monospace);
             font-size: 0.85rem;
             white-space: pre-wrap;
-            word-break: break-all;
+            overflow-wrap: anywhere;
         }
     }
 
@@ -105,9 +145,18 @@
     }
     .o_dcasa_llave_copiar {
         margin-top: 0.75rem;
+        .o_field_widget {
+            display: block;
+            width: 100%;
+        }
         .btn {
             width: 100%;
             min-height: 2.75rem;
         }
     }
+}
+
+// La pantalla es un panel de un solo registro: el «1 / 1» y las flechas del paginador no dicen nada.
+.o_action:has(.o_dcasa_agentes_panel) .o_cp_pager {
+    display: none;
 }
