@@ -147,11 +147,11 @@ class ZaCasoApi(models.Model):
                                        'turno.', quien=dueno.name, hora=hora))
         if self.env['dcasa.za.caso']._za_solo_agente(usuario):
             if self.espera_persona:
-                raise UserError(self.env._('Este cliente espera a una persona de la Zona: un agente ya no escribe en ese '
-                                           'chat.'))
+                raise UserError(self.env._(
+                    'Este cliente espera a una persona de la Zona: un agente ya no escribe en ese chat.'))
             if self.atiende == 'persona' and self.reclamado_por != usuario:
-                raise UserError(self.env._('Este cliente lo tiene una persona de la Zona: un agente ya no escribe en ese '
-                                           'chat.'))
+                raise UserError(self.env._(
+                    'Este cliente lo tiene una persona de la Zona: un agente ya no escribe en ese chat.'))
         self.sudo().write({'reclamado_por': usuario.id,
                            'reclamado_hasta': ahora + timedelta(minutes=ajustes.minutos_turno)})
 
@@ -186,13 +186,17 @@ class ZaCasoApi(models.Model):
                 'celular': R.mascara_de_celular(celular) if agente else (partner.phone or celular or ''),
             },
             'etapa': caso.etapa, 'etapa_nombre': dict(R.ETAPAS)[caso.etapa],
-            'motivo_ingreso': caso.motivo_ingreso, 'motivo_ingreso_nombre': dict(R.MOTIVOS_DE_INGRESO)[caso.motivo_ingreso],
+            'motivo_ingreso': caso.motivo_ingreso,
+            'motivo_ingreso_nombre': dict(R.MOTIVOS_DE_INGRESO)[caso.motivo_ingreso],
             'motivo_texto': caso.motivo_texto or '',
-            'temperatura': caso.temperatura or '', 'temperatura_nombre': CRM.NOMBRE_TEMPERATURA.get(caso.temperatura, ''),
+            'temperatura': caso.temperatura or '',
+            'temperatura_nombre': CRM.NOMBRE_TEMPERATURA.get(caso.temperatura, ''),
             'valor': round(caso.cotizacion_total, 2), 'cantidad': caso.cotizacion_cantidad,
-            'cotizacion': self._za_orden_como_dict(caso.cotizacion_id), 'apartado': self._za_orden_como_dict(caso.apartado_id),
+            'cotizacion': self._za_orden_como_dict(caso.cotizacion_id),
+            'apartado': self._za_orden_como_dict(caso.apartado_id),
             'puntuacion': caso.puntuacion, 'espera_respuesta': caso.espera_respuesta,
-            'ultima_interaccion': _iso(caso.ultima_interaccion), 'desde': _iso(caso.desde), 'pasado_en': _iso(caso.pasado_en),
+            'ultima_interaccion': _iso(caso.ultima_interaccion), 'desde': _iso(caso.desde),
+            'pasado_en': _iso(caso.pasado_en),
             'atiende': caso.atiende, 'atiende_nombre': dict(R.ATIENDE)[caso.atiende],
             'reclamado_por': {'id': caso.reclamado_por.id, 'nombre': caso.reclamado_por.name}
             if caso.reclamado_por and caso.reclamado_hasta and caso.reclamado_hasta > fields.Datetime.now() else None,
@@ -365,22 +369,24 @@ class ZaCasoApi(models.Model):
         cuando = Conversacion._hora_de_envio(programar_para) if programar_para else None
         caso = self._za_caso_para(caso_id, bloquear=True)
         contexto_de_brian = {CLAVE_ACCION_DE_BRIAN: brian_accion} if brian_accion else {}
-        caso = caso.with_user(usuario).sudo().with_context(**contexto_de_brian)   # sudo conserva a ``usuario`` como autor
+        # (el sudo conserva a ``usuario`` como autor)
+        caso = caso.with_user(usuario).sudo().with_context(**contexto_de_brian)
         env = caso.env
         Conversacion = env['dcasa.conversacion']
         if env['dcasa.za.ajustes'].obtener().pausada:
-            raise UserError(self.env._('La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la '
-                                       'reanude.'))
+            raise UserError(self.env._(
+                'La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la reanude.'))
         caso._za_exigir_turno(usuario)
         chat = caso.conversacion_id
         Mensaje = env['dcasa.mensaje']
-        # Sigue la conversación si el cliente ya escribió por el QR o la Zona ya le escribió primero. Un chat que solo trae una
-        # factura mandada por una vendedora NO cuenta: el primer mensaje de la Zona pasa por todos los frenos del QR.
+        # Sigue la conversación si el cliente ya escribió por el QR o la Zona ya le escribió primero. Un chat que solo
+        # trae una factura mandada por una vendedora NO cuenta: el primer mensaje de la Zona pasa por todos los frenos.
         sigue_la_conversacion = bool(chat) and bool(chat.ultimo_mensaje_cliente or caso.contactado_en)
         if sigue_la_conversacion:
             repetido = self._za_ya_salio(chat, texto, usuario)
             if repetido:
-                return {'enviado': repetido.estado_envio == 'enviado', 'programado': repetido.estado_envio == 'programado',
+                return {'enviado': repetido.estado_envio == 'enviado',
+                        'programado': repetido.estado_envio == 'programado',
                         'programado_para': _iso(repetido.programado_para), 'mensaje': repetido._como_dict(),
                         'conversacion_id': chat.id, 'ya_estaba': True,
                         'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
@@ -394,8 +400,9 @@ class ZaCasoApi(models.Model):
             if not cuando:
                 mensaje._enviar()
                 if not mensaje.exists():   # el Worker ya había registrado su eco y se fusionaron
-                    mensaje = Mensaje.search([('conversacion_id', '=', chat.id), ('usuario_id', '=', usuario.id),
-                                              ('origen', '=', 'odoo'), ('tipo', '=', 'mensaje')], order='id desc', limit=1)
+                    mensaje = Mensaje.search([
+                        ('conversacion_id', '=', chat.id), ('usuario_id', '=', usuario.id), ('origen', '=', 'odoo'),
+                        ('tipo', '=', 'mensaje')], order='id desc', limit=1)
             resultado = {'mensaje': mensaje._como_dict(), 'enviado': mensaje.estado_envio == 'enviado',
                          'programado': bool(cuando), 'programado_para': _iso(cuando), 'conversacion_id': chat.id}
         else:
@@ -412,12 +419,13 @@ class ZaCasoApi(models.Model):
 
     @api.model
     def _za_ya_salio(self, chat, texto, usuario):
-        """El mismo texto, de la misma persona, hace menos de un minuto: es un doble clic o un reintento (no sale dos veces)."""
+        """El mismo texto, de la misma persona, hace menos de un minuto: un doble clic o un reintento (no sale dos
+        veces)."""
         desde = fields.Datetime.now() - timedelta(seconds=SEGUNDOS_DOBLE_ENVIO)
         return self.env['dcasa.mensaje'].sudo().search([
             ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('usuario_id', '=', usuario.id),
-            ('texto', 'in', [texto, Q.con_frase_de_baja(texto)]), ('ts', '>=', desde), ('estado_envio', '!=', 'fallido')],
-            order='id desc', limit=1)
+            ('texto', 'in', [texto, Q.con_frase_de_baja(texto)]), ('ts', '>=', desde),
+            ('estado_envio', '!=', 'fallido')], order='id desc', limit=1)
 
     # ------------------------------------------------------------------
     # El candado de turno
@@ -450,9 +458,10 @@ class ZaCasoApi(models.Model):
             raise UserError(self.env._('La nota para el asistente tiene que ser texto.'))
         caso = self._za_caso_para(caso_id, bloquear=True)
         ahora = fields.Datetime.now()
-        if caso.reclamado_por and caso.reclamado_por != usuario and caso.reclamado_hasta and caso.reclamado_hasta > ahora \
-                and not es_gerencia(usuario):
-            raise UserError(self.env._('Lo atiende %s: pídeselo o espera a que termine su turno.', caso.reclamado_por.name))
+        if caso.reclamado_por and caso.reclamado_por != usuario and caso.reclamado_hasta \
+                and caso.reclamado_hasta > ahora and not es_gerencia(usuario):
+            raise UserError(self.env._('Lo atiende %s: pídeselo o espera a que termine su turno.',
+                                       caso.reclamado_por.name))
         if self._za_solo_agente(usuario) and caso.atiende == 'persona':
             raise UserError(self.env._('Lo tiene una persona de la Zona: solo ella lo devuelve.'))
         chat = caso.conversacion_id.sudo()
@@ -503,7 +512,8 @@ class ZaCasoApi(models.Model):
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         disponible, por_que = self.env['dcasa.conversacion']._dcasa_qr_disponible()
         return {
-            'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '', 'pausada_en': _iso(ajustes.pausada_en),
+            'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
+            'pausada_en': _iso(ajustes.pausada_en),
             'puede_pausar': not self._za_solo_agente(usuario), 'puede_reanudar': es_gerencia(usuario),
             'qr_disponible': disponible, 'qr_por_que_no': por_que,
             'minutos_turno': ajustes.minutos_turno, 'descuento_max_pct': ajustes.descuento_maximo(),
@@ -513,7 +523,8 @@ class ZaCasoApi(models.Model):
 
     @api.model
     def za_pausar(self):
-        """El botón rojo: pausa todo lo que sale de la Zona. Lo pausan Gerencia y la persona de la Zona (un agente no)."""
+        """El botón rojo: pausa todo lo que sale de la Zona. Lo pausan Gerencia y la persona de la Zona (un agente
+        no)."""
         usuario = self._za_quien(permitir_agente=False)
         cambio = self.env['dcasa.za.ajustes'].obtener()._pausar(usuario, canal='pantalla')
         return {**self.za_estado(), 'cambio': cambio}
@@ -531,7 +542,8 @@ class ZaCasoApi(models.Model):
 
     @api.model
     def za_latido(self):
-        """El latido de la pantalla (cada tanto): suma el tiempo conectada. Solo la persona de la Zona (y Gerencia si la usa)."""
+        """El latido de la pantalla (cada tanto): suma el tiempo conectada. Solo la persona de la Zona (y Gerencia si
+        la usa)."""
         usuario = self._za_quien(permitir_agente=False)
         sesion = self.env['dcasa.za.sesion']._latido(usuario)
         return {'mensajes_hoy': sesion.mensajes, 'horas_conectada_hoy': round(sesion.segundos_conectada / 3600.0, 2)}
