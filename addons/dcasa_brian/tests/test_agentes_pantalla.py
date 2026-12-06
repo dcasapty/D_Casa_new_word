@@ -424,6 +424,7 @@ class TestPermisosDeLaPantalla(_Base, TransactionCase):
             'reanudar': lambda: panel.with_user(usuario).action_reanudar(),
             'crear un agente': lambda: crear.with_user(usuario).action_crear(),
             'crear un agente (sudo)': lambda: crear.with_user(usuario).sudo().action_crear(),
+            'ver la ficha': ficha.action_ver,
             'renovar (abrir)': ficha.action_renovar_llave,
             'renovar': renovar.with_user(usuario).action_renovar,
             'quitar la llave': ficha.action_quitar_llaves,
@@ -525,6 +526,13 @@ class TestLaPantalla(_Base, TransactionCase):
                 visibles = self.env['ir.ui.menu'].with_user(usuario)._visible_menu_ids()
                 self.assertEqual(menu.id in visibles, se_ve)
                 self.assertEqual(bitacora.id in visibles, se_ve)
+
+    def test_la_ficha_se_abre_solo_para_mirar(self):
+        _a, _l, ficha = self.crear_agente(nombre='Para Mirar')
+        accion = ficha.with_user(self.gerente).action_ver()
+        self.assertEqual((accion['res_model'], accion['res_id'], accion['target']),
+                         ('brian.agente.ia', ficha.id, 'new'))
+        self.assertEqual(accion['views'], [(self.env.ref('dcasa_brian.vista_agente_ia_form').id, 'form')])
 
     def test_la_accion_del_menu_abre_la_pantalla(self):
         accion = self.env.ref('dcasa_brian.accion_agentes_ia').with_user(self.gerente).run()

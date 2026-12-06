@@ -949,6 +949,7 @@ LISTA_BLANCA = {
         OVERRIDE + ' Después del write estándar (que ya exige permisos), si se archiva al usuario apaga sus chats de '
                    'Telegram; no devuelve datos.',
     # Pantalla «Agentes de IA» (2026-12-06): crear, ver y quitar agentes y sus llaves.
+    ('dcasa_brian', 'brian.agente.ia', 'action_ver'): AGENTES_IA + ' Solo abre la ficha para mirarla.',
     ('dcasa_brian', 'brian.agente.ia', 'action_renovar_llave'):
         AGENTES_IA + ' Solo abre el asistente de la fecha: no cambia nada.',
     ('dcasa_brian', 'brian.agente.ia', 'action_quitar_llaves'): AGENTES_IA + ' Quita todas las llaves del agente.',

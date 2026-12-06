@@ -83,6 +83,25 @@ return true;
 })()
 """
 
+FICHA = """
+(async () => {
+""" + AYUDAS + """
+await abierta();
+const tarjeta = [...document.querySelectorAll(".o_dcasa_agentes_kanban .o_kanban_record")]
+    .find((t) => t.textContent.includes("Grok Bot"));
+tarjeta.querySelector(".o_dcasa_agente_nombre").click();
+const modal = await esperar(() => document.querySelector(".modal .o_form_view"), "la ficha del agente");
+await esperar(() => modal.textContent.includes("Movimientos de este agente"), "los movimientos de la ficha");
+for (const frase of ["Grok Bot", "agente-grok-bot@agentes.invalid", "Acciones de hoy", "Esperan permiso",
+                     "Agente creado"]) {
+    if (!modal.textContent.includes(frase)) { falla("la ficha no dice «" + frase + "»"); }
+}
+const dialogo = document.querySelector(".modal");
+if (dialogo.getBoundingClientRect().right > innerWidth + 1) { falla("la ficha se sale del ancho"); }
+return true;
+})()
+"""
+
 CREAR = """
 (async () => {
 """ + AYUDAS + """
@@ -234,6 +253,10 @@ class TestAgentesEnElNavegador(HttpCase):
             self._capturar(browser, 'agentes_computadora.png', ancho=1366, alto=1900)
         with self._chrome(1366, 800) as browser:
             self._abrir(browser)
+            self._js(browser, FICHA)
+            self._capturar(browser, 'ficha_computadora.png')
+        with self._chrome(1366, 800) as browser:
+            self._abrir(browser)
             self._js(browser, PAUSAR)
 
     def test_en_el_celular(self):
@@ -242,18 +265,25 @@ class TestAgentesEnElNavegador(HttpCase):
                 self._abrir(browser)
                 self._js(browser, REVISAR)
                 self._capturar(browser, f'agentes_celular_{ancho}.png', ancho=ancho, alto=3600, movil=True)
+            if ancho == 390:
+                with self._chrome(ancho, alto, movil=True, escala=2) as browser:
+                    self._abrir(browser)
+                    self._js(browser, FICHA)
+                    self._capturar(browser, 'ficha_celular.png')
 
     def test_crear_un_agente_de_punta_a_punta_y_la_llave_se_ve_una_vez(self):
         for ancho, alto, movil in ((1366, 800, False), (390, 844, True)):
-            with self.subTest(ancho=ancho), self._chrome(ancho, alto, movil=movil) as browser:
-                self._abrir(browser)
-                llave = self._js(browser, CREAR)
-                self.assertRegex(llave, r'^[0-9a-f]{40}$')
-                self._capturar(browser, f'llave_{ancho}.png')
-                self.assertTrue(self._js(browser, CERRAR, LLAVE=llave))
-                self._abrir(browser)      # recargar: la llave no vuelve
-                self.assertTrue(self._js(browser, DESPUES_DE_RECARGAR, LLAVE=llave))
-                # La llave sirve (alcance «brian») y no quedó escrita en ninguna tabla de la pantalla.
+            with self.subTest(ancho=ancho):
+                with self._chrome(ancho, alto, movil=movil) as browser:
+                    self._abrir(browser)
+                    llave = self._js(browser, CREAR)
+                    self.assertRegex(llave, r'^[0-9a-f]{40}$')
+                    self._capturar(browser, f'llave_{ancho}.png')
+                    self.assertTrue(self._js(browser, CERRAR, LLAVE=llave))
+                    self._abrir(browser)      # recargar: la llave no vuelve
+                    self.assertTrue(self._js(browser, DESPUES_DE_RECARGAR, LLAVE=llave))
+                # Con el navegador cerrado (el servidor y la prueba comparten la conexión): la llave sirve (alcance
+                # «brian») y no quedó escrita en el libro.
                 ficha = self.env['brian.agente.ia'].sudo().search([('name', '=', 'Hark de Prueba')],
                                                                    order='id desc', limit=1)
                 self.assertEqual(self.env['res.users.apikeys']._check_credentials(scope='brian', key=llave),

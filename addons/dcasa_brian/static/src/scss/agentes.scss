@@ -52,6 +52,10 @@
         }
     }
 
+    // Los datos sueltos de la tarjeta («vence 24 jun 2027», «Última acción: …») van en la misma línea que su texto.
+    .o_dcasa_agentes_kanban .o_field_widget {
+        display: inline;
+    }
     .o_dcasa_agente_nombre {
         min-width: 0;
         overflow-wrap: anywhere;
@@ -157,6 +161,6 @@
 }
 
 // La pantalla es un panel de un solo registro: el «1 / 1» y las flechas del paginador no dicen nada.
-.o_action:has(.o_dcasa_agentes_panel) .o_cp_pager {
+.o_form_view.o_dcasa_agentes_panel .o_cp_pager {
     display: none;
 }

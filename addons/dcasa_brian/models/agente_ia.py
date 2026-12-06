@@ -158,6 +158,12 @@ class AgenteIaEvento(models.Model):
     tipo = fields.Selection(TIPOS_DE_MOVIMIENTO, 'Qué pasó', required=True, readonly=True, index=True)
     detalle = fields.Char('Detalle', readonly=True)
 
+    @api.depends('tipo', 'agente_nombre')
+    def _compute_display_name(self):
+        etiquetas = dict(self._fields['tipo'].selection)
+        for evento in self:
+            evento.display_name = ' · '.join(filter(None, [etiquetas.get(evento.tipo), evento.agente_nombre]))
+
     @api.model
     def _anotar(self, tipo, agente=None, detalle=''):
         """Una línea del libro. Corre con ``sudo`` (nadie la escribe por RPC) pero a nombre de quien la hizo."""
@@ -389,6 +395,14 @@ class AgenteIa(models.Model):
     # ------------------------------------------------------------------
     # Los botones de cada agente
     # ------------------------------------------------------------------
+
+    def action_ver(self):
+        """Al tocar la tarjeta de un agente: su ficha, solo para mirar (con los botones de abajo)."""
+        self.ensure_one()
+        self._exigir_jefe()
+        return {'type': 'ir.actions.act_window', 'name': self.name, 'res_model': self._name, 'res_id': self.id,
+                'view_mode': 'form', 'views': [(self.env.ref('dcasa_brian.vista_agente_ia_form').id, 'form')],
+                'target': 'new'}
 
     def action_renovar_llave(self):
         """Abre el asistente que pide hasta cuándo vale la llave nueva."""
