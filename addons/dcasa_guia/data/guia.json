@@ -3617,6 +3617,36 @@
    ]
   },
   {
+   "id": "agentes-ia",
+   "categoria": "administrar",
+   "grupo": "Brian",
+   "titulo": "Crear, ver y quitar los agentes de IA y sus llaves",
+   "logras": "En Brian › Agentes de IA creas a cada agente (Hark, Claude, Grok Bot…) con su llave, ves cuáles están activos, cuándo hicieron algo por última vez, cuántas acciones llevan hoy y cuáles esperan tu permiso, y los frenas a todos con «Pausar agentes». La misma pantalla trae la dirección del MCP y cómo pegar la llave en el programa del agente.",
+   "nota": "Solo Gerencia y administración; reanudar a los agentes pausados es solo de Gerencia. La llave se muestra una sola vez: cópiala y guárdala, porque no se vuelve a ver (si se pierde, «Renovar llave»). Una llave global, la que se crea en «Mis preferencias», no sirve: el MCP la rechaza. «Desactivar» archiva al agente y quita sus llaves, pero lo que hizo se conserva.",
+   "destino": {
+    "menu": "dcasa_brian.menu_brian_agentes"
+   },
+   "brian": "¿Los agentes de IA están pausados?",
+   "palabras": [
+    "agentes de ia",
+    "agente",
+    "hark",
+    "grok",
+    "claude",
+    "chatgpt",
+    "muse",
+    "llave",
+    "llave de api",
+    "mcp",
+    "pausar agentes",
+    "reanudar agentes",
+    "crear agente",
+    "quitar llave",
+    "renovar llave",
+    "conectar un agente"
+   ]
+  },
+  {
    "id": "brian-notas-de-voz",
    "categoria": "administrar",
    "grupo": "Brian",

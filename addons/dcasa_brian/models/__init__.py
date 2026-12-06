@@ -11,3 +11,5 @@ from . import herramientas_generales, herramientas_ventas, herramientas_catalogo
 from . import herramientas_pantallas, herramientas_asistentes, herramientas_meta
 # Agentes de IA por el MCP: pausar y reanudar (2026-12-06, contrato C3 de docs/ZONA_DE_ATAQUE.md).
 from . import herramientas_agentes
+# Pantalla «Agentes de IA»: crear, ver y quitar agentes y sus llaves (2026-12-06).
+from . import agente_ia, agente_ia_asistentes

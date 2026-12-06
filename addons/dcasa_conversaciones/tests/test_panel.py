@@ -908,7 +908,10 @@ class TestRendimientoDeLaBandeja(PanelCase):
         self.panel.hilo(conv.id, limite=3)
         con_3 = self.consultas(lambda: self.panel.hilo(conv.id, limite=3))
         con_40 = self.consultas(lambda: self.panel.hilo(conv.id, limite=40))
-        self.assertEqual(con_3, con_40)
+        # Lo que NO puede pasar es una consulta por mensaje. Con la Zona de Ataque instalada, la regla que esconde sus
+        # mensajes a las vendedoras se revisa también en los adjuntos de otros mensajes que Odoo trae de golpe: una sola
+        # consulta de más cuando esos mensajes todavía no están en la caché (con 40 ya lo están), no una por mensaje.
+        self.assertLessEqual(abs(con_3 - con_40), 1, f'{con_3} consultas con 3 mensajes y {con_40} con 40')
 
     def test_la_busqueda_mira_el_texto_de_los_mensajes_una_sola_vez(self):
         """Antes la bandeja contaba y luego pedía la página: el subselect sobre TODOS los mensajes corría dos veces."""

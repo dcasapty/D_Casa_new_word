@@ -20,6 +20,7 @@ incluso con modelos pequeños. Ver docs/BRIAN.md.
         'security/ir.model.access.csv',
         'data/brian_data.xml',
         'views/brian_views.xml',
+        'views/agentes_views.xml',
         'security/telegram_security.xml',
         'views/telegram_views.xml',
         'views/importacion_views.xml',

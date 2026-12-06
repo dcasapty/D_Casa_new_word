@@ -1,0 +1,113 @@
+// Pantalla «Agentes de IA» (Brian › Agentes de IA): plana, azul y blanco. Sin amarillo (nunca toca el blanco).
+// Se ve igual de bien en la computadora y en el celular: las tarjetas se acomodan solas y nada se sale del ancho.
+
+.o_dcasa_agentes {
+    // Las tarjetas de los agentes: una al ancho completo en el celular, varias en fila en la computadora.
+    .o_dcasa_agentes_kanban {
+        .o_kanban_renderer {
+            display: flex;
+            flex-flow: row wrap;
+            gap: 0.75rem;
+            padding: 0;
+        }
+        .o_kanban_record {
+            flex: 1 1 18rem;
+            min-width: 0;
+            max-width: 100%;
+            margin: 0;
+            border: 1px solid var(--dc-linea, #E2E7F0);
+            border-radius: var(--dc-r-md, 12px);
+            background: var(--dc-blanco, #FFFFFF);
+            box-shadow: none;
+        }
+    }
+
+    .o_dcasa_agente_nombre {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .o_dcasa_agente_cifras {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.75rem;
+    }
+    .o_dcasa_cifra {
+        margin-right: 0.35rem;
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--dc-azul-600, #1340B1);
+    }
+    .o_dcasa_esperan {
+        color: var(--bs-danger, #B42318);
+        font-weight: 600;
+        .o_dcasa_cifra {
+            color: var(--bs-danger, #B42318);
+        }
+    }
+
+    .o_dcasa_agente_botones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--dc-linea, #E2E7F0);
+    }
+
+    // Las instrucciones: lo que se copia va en cajas grises con letra de código; nada se sale del ancho.
+    .o_dcasa_agentes_ayuda {
+        max-width: 56rem;
+        h3 {
+            margin-top: 1.25rem;
+            color: var(--dc-azul-800, #0E2A6B);
+        }
+        code {
+            word-break: break-all;
+            color: var(--dc-azul-800, #0E2A6B);
+        }
+    }
+    .o_dcasa_codigo,
+    .o_dcasa_copiar {
+        .o_field_widget,
+        .o_field_text,
+        .o_field_char {
+            display: block;
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--dc-linea, #E2E7F0);
+            border-radius: var(--dc-r-sm, 8px);
+            background: var(--dc-niebla, #F4F6FA);
+            color: var(--dc-tinta, #0E1A33);
+            font-family: var(--bs-font-monospace, monospace);
+            font-size: 0.85rem;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+    }
+
+    // La llave recién creada: grande, fácil de leer y de copiar; el botón de copiar abajo, a lo ancho.
+    .o_dcasa_llave .o_field_widget {
+        display: block;
+        width: 100%;
+        padding: 1rem;
+        border: 2px solid var(--dc-azul-600, #1340B1);
+        border-radius: var(--dc-r-md, 12px);
+        background: var(--dc-azul-50, #F2F6FE);
+        color: var(--dc-azul-900, #0B1F52);
+        font-family: var(--bs-font-monospace, monospace);
+        font-size: 1.15rem;
+        letter-spacing: 0.02em;
+        text-align: center;
+        word-break: break-all;
+        user-select: all;
+    }
+    .o_dcasa_llave_copiar {
+        margin-top: 0.75rem;
+        .btn {
+            width: 100%;
+            min-height: 2.75rem;
+        }
+    }
+}

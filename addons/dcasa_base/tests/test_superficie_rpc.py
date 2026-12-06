@@ -79,6 +79,11 @@ COMISION_WEB_BLOQUEO = ('Solo BLOQUEA: lo guardado en la comisión web (versione
 COMISION_WEB_ACCION = ('Solo devuelve una acción de ventana con lo que rige hoy ya escrito; no lee ni escribe datos '
                        'delicados: abrirla sin el permiso del modelo no muestra nada (ACL de «Administra la nómina»).')
 
+AGENTES_IA = ('Pantalla «Agentes de IA» (Brian): exige Gerencia o administración y nunca un agente (_exigir_jefe, '
+              'AccessError) en el servidor ANTES de tocar nada; el sudo solo escribe el usuario técnico del agente, su '
+              'llave de alcance «brian» y el libro de movimientos (que nadie edita ni borra); la llave se muestra una '
+              'sola vez y no se guarda en ningún campo, mensaje ni registro.')
+
 ZONA_API = ('API de la Zona de Ataque: exige la persona de la Zona, un agente o Gerencia en el servidor (_za_quien) '
             'ANTES de leer o escribir con sudo; valida cada argumento, trabaja solo con casos de la cola y deja todo '
             'en el libro.')
@@ -943,6 +948,26 @@ LISTA_BLANCA = {
     ('dcasa_brian', 'res.users', 'write'):
         OVERRIDE + ' Después del write estándar (que ya exige permisos), si se archiva al usuario apaga sus chats de '
                    'Telegram; no devuelve datos.',
+    # Pantalla «Agentes de IA» (2026-12-06): crear, ver y quitar agentes y sus llaves.
+    ('dcasa_brian', 'brian.agente.ia', 'action_renovar_llave'):
+        AGENTES_IA + ' Solo abre el asistente de la fecha: no cambia nada.',
+    ('dcasa_brian', 'brian.agente.ia', 'action_quitar_llaves'): AGENTES_IA + ' Quita todas las llaves del agente.',
+    ('dcasa_brian', 'brian.agente.ia', 'action_desactivar'):
+        AGENTES_IA + ' Archiva al usuario y quita sus llaves; no borra nada.',
+    ('dcasa_brian', 'brian.agente.ia.evento', 'create'):
+        'Bloquea: el libro de los agentes solo lo escribe el sistema (ACL solo lectura).',
+    ('dcasa_brian', 'brian.agente.ia.evento', 'write'): 'Bloquea: el libro de los agentes no se edita.',
+    ('dcasa_brian', 'brian.agente.ia.evento', 'unlink'): 'Bloquea: el libro de los agentes no se borra.',
+    ('dcasa_brian', 'brian.agente.ia.panel', 'action_abrir'):
+        AGENTES_IA + ' Crea la ficha de los usuarios agente que falten y abre la pantalla.',
+    ('dcasa_brian', 'brian.agente.ia.panel', 'action_crear_agente'):
+        AGENTES_IA + ' Solo abre el asistente de crear agente.',
+    ('dcasa_brian', 'brian.agente.ia.panel', 'action_pausar'): AGENTES_IA + ' Pausar es de Gerencia y administración.',
+    ('dcasa_brian', 'brian.agente.ia.panel', 'action_reanudar'): AGENTES_IA + ' Reanudar es solo de Gerencia.',
+    ('dcasa_brian', 'brian.agente.ia.crear', 'action_crear'):
+        ASISTENTE + ' ' + AGENTES_IA + ' Crea el usuario y UNA llave de alcance «brian».',
+    ('dcasa_brian', 'brian.agente.ia.renovar', 'action_renovar'):
+        ASISTENTE + ' ' + AGENTES_IA + ' Crea la llave nueva y quita las anteriores.',
     # --- dcasa_conversaciones (Juan, el asistente de clientes) ---------------------------------
     # Todo lo que escribe con sudo() (registrar mensajes, estado, seguimiento, tokens) es privado (_ o @api.private)
     # y solo lo llama la API /dcasa/juan/v1 (con token) o el propio módulo. Lo público de abajo:
