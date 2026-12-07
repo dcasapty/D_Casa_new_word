@@ -3,12 +3,90 @@
 
 Ojo: aquí ``self.za`` es la API de la PERSONA (como en ``CierreCase``); los ajustes de la Zona son ``self.ajustes``.
 """
-from odoo import fields
+from contextlib import contextmanager
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from .comun_agentes_za import TEXTO, AgenteZaCase
+from odoo import fields
+from odoo.addons.dcasa_brian.models.registro import herramienta
+from odoo.addons.dcasa_conversaciones.models import transaccion
+from odoo.exceptions import UserError
+from odoo.sql_db import BaseCursor
+
+from .comun_agentes_za import GRUPOS_DE_LA_ZONA_DE_PRUEBA, TEXTO, AgenteZaCase
 from .test_cierre_comun import CierreCase
 from .test_cierre_pagos import foto_de_prueba
 from .test_comprobante import TEXTO_PRIVADO, jpeg_de_prueba
+
+ANTES = 'Zona: antes de confirmar'
+DESPUES = 'Zona: despues de confirmar'
+
+
+@herramienta(
+    nombre='prueba_za_envia_y_falla',
+    descripcion='Una que confirma la transacción por dentro, como un envío por el QR.',
+    parametros={'caso_id': {'type': 'integer', 'description': 'El caso.'},
+                'falla': {'type': 'boolean', 'description': 'Si se cae después de confirmar.'}},
+    requeridos=['caso_id'], nivel='construccion', categoria='ventas', grupos=GRUPOS_DE_LA_ZONA_DE_PRUEBA,
+    agentes=True, segura_con_adjuntos=True, confirma=True)
+def _h_prueba_za_envia_y_falla(self, caso_id, falla=False):
+    self._za_caso_para_herramienta(caso_id, abierto=True)
+    Contacto = self.env['res.partner'].sudo()
+    Contacto.create({'name': ANTES})
+    self._confirmar_transaccion()   # como ``transaccion.confirmar`` antes de llamar al Worker
+    Contacto.create({'name': DESPUES})
+    if falla:
+        raise UserError('Se cayó después de confirmar')
+    return {'confirmado': True}
+
+
+def abrir_la_herramienta_que_confirma(prueba):
+    """Pone ``prueba_za_envia_y_falla`` entre las de la Zona (y entre las que piden un caso abierto)."""
+    herramientas = type(prueba.env['brian.herramientas'])
+    agentes = type(prueba.env['brian.agentes'])
+    original_herramientas = herramientas._za_herramientas
+    original_cliente = agentes._za_herramientas_con_cliente
+    prueba.startPatcher(patch.object(
+        herramientas, '_za_herramientas', lambda s: original_herramientas(s) | {'prueba_za_envia_y_falla'}))
+    prueba.startPatcher(patch.object(
+        agentes, '_za_herramientas_con_cliente', lambda s: original_cliente(s) | {'prueba_za_envia_y_falla'}))
+    prueba.startPatcher(patch.object(
+        herramientas, '_h_prueba_za_envia_y_falla', _h_prueba_za_envia_y_falla, create=True))
+
+
+@contextmanager
+def commit_de_verdad_del_http():
+    """Lo mismo que ``commit_de_verdad`` (``test_cierre_comun.py``) pero para una petición HTTP de la prueba: ahí el
+    cursor es un ``TestCursor`` aparte, cuyo ``commit`` y ``rollback`` ya simulan los de verdad sobre la transacción de
+    la prueba (un COMMIT suelta el punto de guardado de la petición y PostgreSQL se lleva con él todos los savepoints
+    abiertos después: el ``RELEASE`` de un ``with cr.savepoint()`` que lo rodee revienta). Lo único que hace falta es
+    que ``transaccion.confirmar`` y ``transaccion.deshacer`` lleguen al cursor, y anotar CUÁNTOS savepoints había
+    abiertos en cada uno. Devuelve ``SimpleNamespace(commits, rollbacks)``: listas con ese número."""
+    simulador = SimpleNamespace(commits=[], rollbacks=[])
+    abiertos = []
+    savepoint_original = BaseCursor.savepoint
+    confirmar_original, deshacer_original = transaccion.confirmar, transaccion.deshacer
+
+    def savepoint(cr, flush=True):
+        punto = savepoint_original(cr, flush)
+        abiertos.append(punto)
+        return punto
+
+    def libres():
+        return sum(1 for punto in abiertos if not punto.closed)
+
+    def confirmar(env):
+        simulador.commits.append(libres())
+        return confirmar_original(env)
+
+    def deshacer(env):
+        simulador.rollbacks.append(libres())
+        return deshacer_original(env)
+
+    with patch.object(transaccion, 'modulo_odoo', SimpleNamespace(current_test=None)), \
+            patch.object(BaseCursor, 'savepoint', savepoint), \
+            patch.object(transaccion, 'confirmar', confirmar), patch.object(transaccion, 'deshacer', deshacer):
+        yield simulador
 
 
 class AgenteCierreCase(AgenteZaCase, CierreCase):

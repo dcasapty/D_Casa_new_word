@@ -12,7 +12,7 @@ endpoints propios**: todo es RPC con el servicio `orm`.
 ```
 static/src/pantalla/
 ├── js/
-│   ├── pantalla.js      ZaPantalla (la acción), ZaBarra, ZaBannerLote, ZaPanelDeFuncion, ZaPestana
+│   ├── pantalla.js      ZaPantalla (la acción), ZaBarra, ZaNavInferior (la barra del celular), ZaBannerLote, ZaPanelDeFuncion, ZaPestana
 │   ├── encabezado.js    ZaEncabezado (marca, cifras del día, sonido), ZaBotonRojo, ZaAvisoDePausa
 │   ├── cola.js          ZaCola (tablero, filtros, secciones, «Ver más»), ZaTarjeta
 │   ├── detalle.js       ZaDetalle (ficha, chat del QR, contexto del oficial, caja de escribir, tomar/devolver/descartar,
@@ -31,8 +31,12 @@ static/src/pantalla/
 ├── xml/                 pantalla · cola · detalle · cerrar_venta · nuevo_cliente · tres_versiones · rafaga · lote ·
 │                        mis_resultados  (las plantillas `dcasa_zona_ataque.*`; la de Gerencia usa `dcasa_zona_ataque.Resultados`)
 └── scss/
-    ├── pantalla.scss             marca D'CASA + celular + modo noche (todo con variables `--dc-*`, ver «Marca y modo noche»)
+    ├── pantalla.scss             la pantalla de trabajo: encabezado, cola, detalle, celular (todo con variables `--za-*`)
     └── pantalla_funciones.scss   lo de las seis funciones (se carga después: el nombre ordena detrás de `pantalla.scss`)
+
+static/src/comun/
+    ├── za_marca.scss        la marca en variables `--za-*` (la clara): la leen esta pantalla y la de Gerencia
+    └── za_marca.dark.scss   su noche (azul medianoche suave); solo entra en el paquete oscuro
 ```
 
 > Los archivos nuevos van **directamente** en `js/`, `xml/` y `scss/`: el manifiesto los toma con `pantalla/js/*.js` (sin
@@ -200,27 +204,56 @@ Nada de lo que venden las vendedoras. Gerencia que no es persona de la Zona ve d
 Gerencia, CRM › Zona de Ataque › Resultados, es otra pieza). El menú «Trabajo» abre esta pantalla y «Resultados» (solo
 Gerencia) la otra: no chocan.
 
-## Marca y modo noche
+## Marca y modo noche (rediseño)
 
-* Azul `#1340B1`; el amarillo `#FED00F` **solo sobre azul** (la franja de arriba, los números de «Respondieron», «Nuevo»);
-  Anton para el título (caja alta), Oswald para lo que destaca e Inter para el cuerpo; todo plano, sin degradados.
-* El modo noche **no tiene hoja aparte**: `pantalla.scss` define `--za-*` a partir de las variables `--dc-*` del panel
-  (`dcasa_interfaz`), que cambian de noche, con el valor de claro de reserva. El botón rojo es el mismo rojo de día y de noche.
-* Celular (menos de 1100 px): una cosa a la vez (la lista **o** el cliente), el «atrás» del teléfono cierra el cliente
-  (`usarAtrasDelTelefono`, de Conversaciones), tocables de 44 px y sin scroll de lado (las tiras de filtros bajan por
-  dentro). Con la Zona pausada, el botón rojo se queda a la vista.
-* Accesible: foco visible, `aria-label`s, `aria-pressed` en los filtros, `role="alert"`/`status` en avisos y errores,
-  el foco pasa al nombre del cliente al abrirlo en el celular y vuelve a su tarjeta al cerrar.
+La marca vive en **`static/src/comun/za_marca.scss`** (la clara) y **`za_marca.dark.scss`** (la noche): variables CSS `--za-*` en
+`:root`. Las dos pantallas de la Zona (esta y la de Gerencia, `static/src/resultados`) las leen, así se ven de la misma familia;
+aquí no hay colores sueltos (una prueba lo exige). La hoja de noche solo entra en el paquete oscuro (`web.assets_web_dark`).
+
+**Reglas:** azul `#1340B1` y amarillo `#FED00F` (el amarillo **nunca toca el blanco**: solo la «Z» del sello, que va sobre azul);
+Anton (títulos y números grandes), Oswald (subtítulos) e Inter (cuerpo); plano, sin degradados ni sombras; voz de «pana».
+
+**El azul es acento, no superficie.** Fondo hueso `#F6F5F2` (el del sitio web), tarjetas blancas de borde fino (1 px) y esquinas
+de 16 px; el azul sólido es solo de los botones primarios y de los chips de identidad (el sello «Z» y las iniciales del cliente).
+Lo demás son tintes suaves con texto oscuro (contraste AA): «Contestó hace 18 min» y el filtro activo en azul claro, «Caliente» en
+rojo claro, «Tibio» y los avisos en ámbar claro. Los mensajes nuestros del chat son de tinte azul claro, no un bloque azul.
+La noche es azul medianoche suave (`#131A2A` de fondo, tarjetas `#1B2336`).
+
+| Grupo | Variables `--za-*` |
+|---|---|
+| azules | `azul` (tinta de acento), `azul-fuerte`, `marino` (títulos y números), `azul-100` (tinte), `azul-suave` (tinte muy claro), `azul-borde`, `relleno` / `relleno-2` / `en-relleno` (botón primario) |
+| amarillo | `amarillo`, `en-amarillo` (solo sobre azul) |
+| superficies | `fondo` (hueso), `superficie` (tarjeta), `nieve`, `perla`, `linea` (borde de 1 px), `linea-fuerte` |
+| tinta | `tinta`, `tinta-2` (gris azulado: lo secundario, se lee sobre blanco y sobre el hueso), `tinta-3` (solo íconos) |
+| estados (tinte suave) | `bien` / `bien-fondo` / `bien-linea`, `mal` / `mal-fondo` / `mal-linea`, `falta` / `falta-fondo` / `falta-linea` (ámbar) |
+| botón rojo | `rojo`, `rojo-2`, `en-rojo` (el mismo rojo de día y de noche) |
+| forma y ritmo | `radio` (16 px), `radio-chico` (14 px), `radio-pastilla`, `aire` (20 px), `aire-chico` (12 px), `aire-grande` (28 px), `trans` (180 ms), `foco` |
+| letras | `f-titulo` (Anton), `f-sub` (Oswald), `f-cuerpo` (Inter) |
+
+* **Encabezado**: claro, con un hilo de azul arriba; el sello «Z», «Zona de Ataque», un saludo («Hola, Pamela. Esto es lo que más
+  urge.»), las cifras del día en pastillas, el sonido y el botón rojo (una pastilla sobria, siempre a la vista).
+* **Celular** (menos de 1100 px): una cosa a la vez. Encabezado compacto; los contadores y los filtros se deslizan en una fila
+  (por dentro, la página no se mueve de lado a 390 ni a 360 px); una **barra inferior redondeada** en la zona del pulgar con
+  *Lista · Ráfaga · Nuevo · Lote · Resultados* (solo lo que el servidor tiene; `ZaNavInferior`, con `corta` y `nav` de
+  `funciones.js`); con un cliente abierto la caja dice **Enviar · Programar · Más** y «Más» abre una hoja desde abajo con tomar,
+  devolver, descartar, cerrar venta y sugerir. «Atrás» del teléfono cierra el cliente. Respeta el área segura (notch y barra de
+  abajo), tocables de 44 px o más.
+* **Movimiento**: transiciones de 150 a 200 ms (hover, pulsar, abrir y cerrar paneles), esqueletos de carga suaves y todo se apaga
+  con `prefers-reduced-motion`. Foco visible y estados vacíos con una frase cálida.
+* Accesible: foco visible, `aria-label`s, `aria-pressed` en los filtros, `role="alert"`/`status` en avisos y errores, el foco pasa
+  al nombre del cliente al abrirlo en el celular y vuelve a su tarjeta al cerrar.
 * El botón flotante de Brian (solo en computadora) no tapa nada: la caja y las listas dejan su hueco.
 
 ## Pruebas
 
-* Servidor: `tests/test_pantalla.py` (menú y acción por grupos, `za_estado`, apertura sugerida, Guía, assets) y
+* Servidor: `tests/test_pantalla.py` (menú y acción por grupos, `za_estado`, apertura sugerida, Guía, assets, la marca: variables
+  claras y de noche con los mismos nombres, sin degradados ni sombras ni amarillo suelto, la noche solo en el paquete oscuro) y
   `tests/test_pantalla_funciones.py` (lo que `za_tarjeta` y el comprobante agregan; que **cada método** de `funciones.js` exista;
   el menú «Trabajo» y «Resultados»; las hojas de estilo compilan; marca, minificador y plantillas de los archivos nuevos).
 * Navegador (Chromium, con el Worker de Juan falso): `tests/test_pantalla_navegador.py` (cola, filtros, abrir, enviar, programar,
-  tomar, devolver, descartar, botón rojo con los dos roles, estado vacío, celular a 390 px, modo noche, funciones
-  enchufadas, reloj y sonido) y `tests/test_pantalla_funciones_navegador.py` (cada flujo de las seis funciones: Cerrar venta
+  tomar, devolver, descartar, botón rojo con los dos roles, estado vacío, celular a 390 px y a 360 px, la barra inferior y «Más»,
+  el rediseño —encabezado claro con saludo, azul solo como acento, tintes suaves, transiciones—, modo noche con contraste AA,
+  funciones enchufadas, reloj y sonido) y `tests/test_pantalla_funciones_navegador.py` (cada flujo de las seis funciones: Cerrar venta
   con buscar, descuento y tope, envío, QR, comprobante a Caja y cerrar a mano; Nuevo cliente; Sugerir; Ráfaga; Lote de hoy
   y Resultados).
 * `scripts/test.sh dcasa_zona_ataque` corre todo el módulo.

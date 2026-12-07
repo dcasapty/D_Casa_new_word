@@ -296,6 +296,7 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
                     'texto': PARAM_TEXTO_DEL_ENVIO},
         requeridos=['caso_id'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
+        confirma=True,   # sale por el QR: COMMIT por dentro, sin savepoint (ver ``@herramienta``)
         ejemplos=['mándale la cotización → caso_id=12'],
     )
     def _h_enviar_cotizacion_por_qr(self, caso_id, orden_id=None, texto=None):
@@ -318,6 +319,7 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
                                                                'fábrica (con el precio del catálogo).'}},
         requeridos=['caso_id', 'producto_id'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
+        confirma=True,   # sale por el QR: COMMIT por dentro, sin savepoint (ver ``@herramienta``)
         ejemplos=['mándale la foto de la cama → caso_id=12, producto_id=77'],
     )
     def _h_enviar_foto_por_qr(self, caso_id, producto_id, fotos=None, texto=None):
@@ -342,6 +344,7 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
                     'como': {'type': 'string', 'enum': list(FORMAS_DE_PAGO), 'description': 'La forma de pago.'}},
         requeridos=['caso_id', 'orden_id', 'como'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
+        confirma=True,   # sale por el QR: COMMIT por dentro, sin savepoint (ver ``@herramienta``)
         ejemplos=['dile cómo pagar por transferencia → caso_id=12, orden_id=88, como=transferencia'],
     )
     def _h_enviar_pago_por_qr(self, caso_id, orden_id, como):
@@ -362,6 +365,7 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
                                                                f'{MAX_FACTURA_TEXTO} letras). Sin él, el de fábrica.'}},
         requeridos=['caso_id', 'factura_id'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
+        confirma=True,   # sale por el QR: COMMIT por dentro, sin savepoint (ver ``@herramienta``)
         ejemplos=['mándale la factura → caso_id=12, factura_id=410'],
     )
     def _h_enviar_factura_por_qr(self, caso_id, factura_id, texto=None):

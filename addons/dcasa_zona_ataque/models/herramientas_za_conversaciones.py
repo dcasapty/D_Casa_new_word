@@ -47,7 +47,8 @@ def _como_la_de_conversaciones(nombre_del_metodo, agregado=''):
         nombre=ficha['nombre'], descripcion=ficha['descripcion'] + agregado, parametros=ficha['parametros'],
         requeridos=ficha['requeridos'], nivel=ficha['nivel'], categoria=ficha['categoria'], grupos=ficha['grupos'],
         ejemplos=ficha['ejemplos'], segura_con_adjuntos=ficha['segura_con_adjuntos'],
-        texto_externo=ficha['texto_externo'], privado=ficha['privado'], agentes=ficha['agentes'])
+        texto_externo=ficha['texto_externo'], privado=ficha['privado'], agentes=ficha['agentes'],
+        confirma=ficha['confirma'])
 
 
 class BrianHerramientasZonaConversaciones(models.AbstractModel):

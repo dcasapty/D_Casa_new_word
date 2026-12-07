@@ -49,10 +49,12 @@ import logging
 import re
 import time
 import unicodedata
+from contextlib import contextmanager
 from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.modules import module as modulo_odoo
 
 _logger = logging.getLogger(__name__)
 
@@ -130,7 +132,7 @@ def tapar(valor):
 
 def herramienta(nombre, descripcion, parametros=None, requeridos=(), nivel='lectura', categoria='general',
                 grupos=(), ejemplos=(), segura_con_adjuntos=False, texto_externo=False, privado=False,
-                agentes=False):
+                agentes=False, confirma=False):
     """Marca un método de ``brian.herramientas`` como herramienta de Brian.
 
     ``segura_con_adjuntos``: solo para herramientas de construcción que únicamente dejan un
@@ -150,6 +152,15 @@ def herramienta(nombre, descripcion, parametros=None, requeridos=(), nivel='lect
     asegura que es segura para un agente: que devuelve el texto de los clientes como dato (``texto_externo``), sin
     celulares ni adjuntos sensibles, y que sus frenos están en el servidor. Lo sensible sigue quedando «por
     confirmar» y lo confirma una persona (ver ``confirmar_de_agente``).
+
+    ``confirma``: la herramienta CONFIRMA la transacción por dentro. Toda herramienta que le escribe a un cliente por
+    WhatsApp la lleva: el envío llama al Worker de Juan y, antes, hace un COMMIT de verdad
+    (``dcasa_conversaciones.models.transaccion.confirmar``: el Worker y el puente llaman de vuelta a Odoo y solo ven lo
+    confirmado), y un COMMIT destruye los savepoints abiertos. Por eso ``_correr`` NO la envuelve en un savepoint (el
+    ``RELEASE`` de después reventaba aunque el mensaje ya había salido y la acción quedaba como error): confirma lo
+    anterior (la acción de la bitácora incluida) antes de correrla y, si la herramienta lanza una excepción, deshace de
+    verdad lo que ella hizo desde su último COMMIT; lo ya confirmado se queda. Una herramienta que confirma no debe
+    correr dentro de un savepoint de quien la llama.
     """
     if nivel not in NIVELES:
         raise ValueError(f'Nivel desconocido: {nivel}')
@@ -170,6 +181,7 @@ def herramienta(nombre, descripcion, parametros=None, requeridos=(), nivel='lect
             'texto_externo': bool(texto_externo),
             'privado': bool(privado),
             'agentes': bool(agentes),
+            'confirma': bool(confirma),
             'metodo': metodo.__name__,
         }
         return metodo
@@ -423,6 +435,47 @@ class BrianHerramientas(models.AbstractModel):
         return bool(contexto.get('brian_turno_con_adjuntos')
                     or (contexto.get('brian_turno_estado') or {}).get('texto_externo'))
 
+    @api.private
+    @api.model
+    def _transaccion_propia(self):
+        """¿Esta ejecución puede confirmar y deshacer la transacción de verdad? No dentro de una prueba (la prueba
+        deshace todo al terminar). ``dcasa_conversaciones`` lo cambia para leer lo mismo que ``transaccion.confirmar``
+        (y así los simuladores del COMMIT real de las pruebas valen)."""
+        return not modulo_odoo.current_test
+
+    @api.private
+    @api.model
+    def _confirmar_transaccion(self):
+        """COMMIT (si se puede). ``dcasa_conversaciones`` lo manda por ``transaccion.confirmar``."""
+        if self._transaccion_propia():
+            self.env.cr.commit()
+
+    @api.private
+    @api.model
+    def _deshacer_transaccion(self):
+        """ROLLBACK (si se puede). ``dcasa_conversaciones`` lo manda por ``transaccion.deshacer``."""
+        if self._transaccion_propia():
+            self.env.cr.rollback()
+
+    @contextmanager
+    def _aislar_la_ejecucion(self, spec):
+        """Dónde corre el método de una herramienta. De ordinario, en un savepoint: si falla, lo que escribió se va y lo
+        demás sigue. Una que ``confirma`` (manda un mensaje por WhatsApp: hace COMMIT por dentro) no puede ir en un
+        savepoint, porque el COMMIT lo destruye y el ``RELEASE`` de después revienta aunque el mensaje ya salió: se
+        confirma antes lo que ya estaba (la acción de la bitácora incluida) y, si el método lanza una excepción, se
+        deshace de verdad lo que hizo desde su último COMMIT (lo ya confirmado se queda). En las pruebas
+        (``_transaccion_propia`` falso) sí lleva su savepoint."""
+        if not (spec.get('confirma') and self._transaccion_propia()):
+            with self.env.cr.savepoint():
+                yield
+            return
+        self._confirmar_transaccion()
+        try:
+            yield
+        except Exception:
+            self._deshacer_transaccion()
+            raise
+
     @api.model
     def _correr(self, spec, argumentos, accion):
         metodo = getattr(self, spec['metodo'])
@@ -432,7 +485,7 @@ class BrianHerramientas(models.AbstractModel):
             return int((time.monotonic() - inicio) * 1000)
 
         try:
-            with self.env.cr.savepoint():
+            with self._aislar_la_ejecucion(spec):
                 datos = metodo(**argumentos)
             json.dumps(datos, default=str)
         except BrianError as error:

@@ -32,3 +32,4 @@ from . import test_puntos_que_puede_usar
 from . import test_agentes_mcp
 from . import test_agentes_pantalla
 from . import test_agentes_navegador
+from . import test_herramientas_que_confirman

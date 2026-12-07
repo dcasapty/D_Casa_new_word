@@ -48,6 +48,7 @@ from odoo.exceptions import AccessError
 
 from . import adjuntos as A
 from . import horario as H
+from . import transaccion
 from .ajustes import CANALES
 from .conversacion import ESTADOS
 from .conversacion_panel import MAX_RESPUESTA
@@ -113,6 +114,27 @@ class DcasaMensaje(models.Model):
 
 class BrianHerramientasConversacionesAgentes(models.AbstractModel):
     _inherit = 'brian.herramientas'
+
+    # ------------------------------------------------------------------
+    # La transacción de las herramientas que le escriben a un cliente (``@herramienta(confirma=True)``)
+    # ------------------------------------------------------------------
+
+    @api.private
+    @api.model
+    def _transaccion_propia(self):
+        """Lo mismo que mira ``transaccion.confirmar``: el COMMIT es de verdad fuera de las pruebas (y en los
+        simuladores del COMMIT real de las pruebas, que cambian esa referencia)."""
+        return not transaccion.modulo_odoo.current_test
+
+    @api.private
+    @api.model
+    def _confirmar_transaccion(self):
+        transaccion.confirmar(self.env)
+
+    @api.private
+    @api.model
+    def _deshacer_transaccion(self):
+        transaccion.deshacer(self.env)
 
     # ------------------------------------------------------------------
     # PUNTO DE EXTENSIÓN
@@ -417,6 +439,8 @@ class BrianHerramientasConversacionesAgentes(models.AbstractModel):
         # texto de clientes no lo deja «por confirmar», que es justo lo que el agente viene a hacer. Lo demás de
         # construcción sí lo pide (``texto_externo``).
         segura_con_adjuntos=True,
+        # El envío confirma la transacción por dentro (COMMIT antes de llamar al Worker): no puede ir en un savepoint.
+        confirma=True,
         ejemplos=['contéstale a la 123: «Hola Karen, sí tenemos la queen disponible» → conversacion_id=123'],
     )
     def _h_responder_conversacion(self, conversacion_id, texto, programar_para=None):

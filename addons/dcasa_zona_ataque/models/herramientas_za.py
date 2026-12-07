@@ -553,6 +553,7 @@ class BrianHerramientasZona(models.AbstractModel):
         },
         requeridos=['caso_id', 'texto'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
+        confirma=True,   # el envío por el QR hace COMMIT por dentro: no puede ir en un savepoint (ver ``@herramienta``)
         ejemplos=['escríbele al caso 12 → caso_id=12, texto="Buenos días, soy Hillary de D\'CASA…"'],
     )
     def _h_escribir_al_cliente(self, caso_id, texto, programar_para=None):
