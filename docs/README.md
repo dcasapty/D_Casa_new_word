@@ -49,7 +49,7 @@
 
 ## Por módulo (`addons/`)
 
-`addons/` tiene **30 módulos**; el contenedor instala 29 (todos menos `dcasa_fe_pa`, a propósito). Resumen de cada uno
+`addons/` tiene **38 módulos**; el contenedor instala 37 (todos menos `dcasa_fe_pa`, a propósito). Resumen de cada uno
 (para qué, dependencias, modelos, menús, herramientas de Brian, qué viene apagado): [MODULOS.md](MODULOS.md).
 
 | Módulo | Documento |
