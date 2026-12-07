@@ -127,7 +127,7 @@
             letter-spacing: 0.06em;
             text-transform: uppercase;
         }
-        .o_group_config, .o_kanban_config, .o_kanban_quick_add { display: none; }
+        .o_group_config, .o_kanban_config, .o_kanban_quick_add { display: none !important; }
     }
     .o_kanban_counter, .o_kanban_group_count { color: za(tinta-2, #44506A); font-variant-numeric: tabular-nums; }
 
@@ -232,9 +232,9 @@
         margin: 0 auto;
         padding: 24px;
         background: transparent;
-        border: 0;
+        border: 0 !important;       // dcasa_interfaz le pone marco y sombra a toda hoja con !important
         border-radius: 0;
-        box-shadow: none;
+        box-shadow: none !important;
     }
 
     .o_za_cmp_pagina {

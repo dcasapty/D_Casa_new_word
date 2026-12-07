@@ -3025,6 +3025,26 @@
    ]
   },
   {
+   "id": "juan-nombres-y-paginas",
+   "categoria": "tienda",
+   "grupo": "Conversaciones",
+   "titulo": "Decirle a Juan y a la Zona qué tiendas no nombrar y qué páginas sí pueden mandar",
+   "logras": "En Ajustes de Juan, en «Textos», escribes (una por línea) las otras tiendas que Juan y la Zona de Ataque nunca nombran y las páginas que sí se pueden mandar a un cliente además de dcasapty.com. Si un mensaje nombra una de esas tiendas o trae un enlace que no está en la lista, la guardia le quita esa parte antes de que salga.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
+   },
+   "nota": "Las dos listas vienen vacías: pon solo lo que tú conozcas. Un nombre o una página por línea; las páginas sin «https://» (por ejemplo tienda.ejemplo.com). Solo Gerencia las cambia. La guardia también quita sola los números de teléfono o de cuenta que no sean los de D'CASA y cualquier enlace raro, aunque no los hayas puesto aquí.",
+   "palabras": [
+    "competencia",
+    "otras tiendas",
+    "no nombrar",
+    "paginas permitidas",
+    "enlaces",
+    "guardia de juan",
+    "palabras prohibidas"
+   ]
+  },
+  {
    "id": "juan-preguntas",
    "categoria": "tienda",
    "grupo": "Conversaciones",
