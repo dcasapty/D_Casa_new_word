@@ -11,7 +11,7 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-07: Zona de Ataque construida y PAUSADA a pedido de la dueña (sin producción)
-0. **Zona de Ataque lista para que la dueña la mire (2026-12-07, relevo terminado):** los 8 bloques del relevo hechos; corrida completa 4428 pruebas (3 fallas de pruebas, corregidas); CI sin desplegar y PR en borrador. **Capturas aprobadas por la dueña; eligió staging primero** (corrida 47828985646). **Sigue:** que revise staging y dé su «sí» para producción. No marcar el PR como listo ni desplegar sin ese «sí». La regla alternativa de los 30 días sigue apagada.
+0. **Zona de Ataque lista para que la dueña la mire (2026-12-07, relevo terminado):** los 8 bloques del relevo hechos; corrida completa 4428 pruebas (3 fallas de pruebas, corregidas); CI sin desplegar y PR en borrador. **Capturas aprobadas por la dueña; eligió staging primero** (corrida 47828985646). **Staging arriba y en verde.** **Sigue:** que revise staging y dé su «sí» para producción. No marcar el PR como listo ni desplegar sin ese «sí». La regla alternativa de los 30 días sigue apagada.
 1. **Retomar la Zona de Ataque (historial):** todo el plan, el orden de lo que falta y lo que NO se debe hacer sin su «sí» está en [RELEVO_ZONA_DE_ATAQUE.md](RELEVO_ZONA_DE_ATAQUE.md). Antes de cualquier producción: cerrar el dinero (C1), los permisos, correr todo junto y mostrarle capturas.
 
 ## Estado al 2026-12-06 (noche): Zona de Ataque diseñada con 103 respuestas de la dueña — espera su «sí» para programar

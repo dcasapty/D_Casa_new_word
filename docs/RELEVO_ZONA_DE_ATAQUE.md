@@ -180,3 +180,6 @@ pantalla «Puesta en marcha». Receta de producción (solo con su «sí»): PR c
   Se canceló el CI sin despliegue 47827793822 y se lanzó la corrida 47828985646 con `desplegar_en=staging` (mismo
   commit `2a20552`; despliega solo si todas las pruebas pasan). **Producción sigue esperando otro «sí» suyo** después
   de que revise staging; el PR sigue en borrador.
+- 2026-12-07 · **Staging arriba:** la corrida 47828985646 terminó en verde (todas las pruebas, incluidas las de Odoo;
+  despliegue de Odoo y de Juan a staging exitosos). Comprobado a mano: `/`, `/web/login` y `/web/health` de
+  `dcasa-staging.dcasapty.workers.dev` responden 200. **Falta:** que la dueña revise staging y dé su «sí» para producción.
