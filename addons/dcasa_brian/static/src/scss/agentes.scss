@@ -694,6 +694,9 @@
 }
 
 // ===== La ficha y los asistentes (crear, renovar) ======================================================================
+.o_dcasa_agentes.o_ag_asistente .o_ag_lema {
+    margin-bottom: var(--ag-aire-chico);
+}
 .o_dcasa_agentes.o_ag_ficha,
 .o_dcasa_agentes.o_ag_asistente {
     .o_form_label {

@@ -393,35 +393,36 @@ class TestAgentesEnElNavegador(HttpCase):
 
     def test_capturas(self):
         """Con DCASA_CAPTURAS_AGENTES=<carpeta>: la lista, la ficha, la llave, la pausa y crear agente, en la
-        computadora (1366) y en el celular (390), de día y de noche. Sin la variable no hace nada."""
+        computadora (1366) y en el celular (390), de día y de noche. Sin la variable no hace nada. Cada vuelta se
+        deshace al terminar (un punto de guardado): la siguiente parte de los mismos agentes."""
         if not os.environ.get(VAR_CAPTURAS):
             self.skipTest(f'Sin {VAR_CAPTURAS} no se sacan capturas.')
         for modo, noche in (('claro', False), ('noche', True)):
             for equipo, ancho, alto, movil, tall in (('escritorio', 1366, 800, False, 1900),
                                                      ('celular', 390, 844, True, 3700)):
                 base = f'{equipo}_{modo}'
-                with self._chrome(ancho, alto, movil=movil, escala=2 if movil else 1, noche=noche) as browser:
-                    self._abrir(browser)
-                    self._js(browser, REVISAR)
-                    self._capturar(browser, f'{base}_lista.png', ancho=ancho, alto=tall, movil=movil)
-                with self._chrome(ancho, alto, movil=movil, escala=2 if movil else 1, noche=noche) as browser:
-                    self._abrir(browser)
-                    self._js(browser, FICHA)
-                    self._capturar(browser, f'{base}_ficha.png')
-                with self._chrome(ancho, alto, movil=movil, escala=2 if movil else 1, noche=noche) as browser:
-                    self._abrir(browser)
-                    self._js(browser, ABRIR_CREAR)
-                    self._capturar(browser, f'{base}_crear.png')
-                with self._chrome(ancho, alto, movil=movil, escala=2 if movil else 1, noche=noche) as browser:
-                    self._abrir(browser)
-                    self._js(browser, CREAR)
-                    self._capturar(browser, f'{base}_llave.png')
-                with self._chrome(ancho, alto, movil=movil, escala=2 if movil else 1, noche=noche) as browser:
-                    self._abrir(browser)
-                    self._js(browser, PAUSAR_SOLO)
-                    self._capturar(browser, f'{base}_pausada.png', ancho=ancho, alto=tall, movil=movil)
-                # Con el navegador cerrado: se deja todo como estaba para la vuelta que sigue.
-                self.env['brian.agente.ia.panel'].with_user(self.gerente).action_reanudar()
-                for ficha in self.env['brian.agente.ia'].sudo().search([('name', '=', 'Hark de Prueba')]):
-                    if ficha.user_id.active:
-                        ficha.with_user(self.gerente).action_desactivar()
+                chrome = {'ancho': ancho, 'alto': alto, 'movil': movil, 'escala': 2 if movil else 1, 'noche': noche}
+                with self.cr.savepoint() as punto:
+                    with self._chrome(**chrome) as browser:
+                        self._abrir(browser)
+                        self._js(browser, REVISAR)
+                        self._capturar(browser, f'{base}_lista.png', ancho=ancho, alto=tall, movil=movil)
+                    with self._chrome(**chrome) as browser:
+                        self._abrir(browser)
+                        self._js(browser, FICHA)
+                        self._capturar(browser, f'{base}_ficha.png')
+                    with self._chrome(**chrome) as browser:
+                        self._abrir(browser)
+                        self._js(browser, ABRIR_CREAR)
+                        self._capturar(browser, f'{base}_crear.png')
+                    with self._chrome(**chrome) as browser:
+                        self._abrir(browser)
+                        self._js(browser, CREAR)
+                        self._capturar(browser, f'{base}_llave.png')
+                    with self._chrome(**chrome) as browser:
+                        self._abrir(browser)
+                        self._js(browser, PAUSAR_SOLO)
+                        self._capturar(browser, f'{base}_pausada.png', ancho=ancho, alto=tall, movil=movil)
+                    punto.rollback()
+                self.env.invalidate_all()
+                self.env.registry.clear_cache()

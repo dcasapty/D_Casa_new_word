@@ -251,7 +251,7 @@
         width: auto !important;
         height: auto !important;
         max-width: 100% !important;
-        max-height: min(78vh, 920px) !important;
+        max-height: #{"min(78vh, 920px)"} !important;
         object-fit: contain;
         border-radius: 12px;
         background: za(perla, #EEF1F6);

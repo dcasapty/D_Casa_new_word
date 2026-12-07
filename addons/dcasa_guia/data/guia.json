@@ -4297,6 +4297,31 @@
    ]
   },
   {
+   "id": "zona-puesta-en-marcha",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver qué falta encender para que la Zona de Ataque funcione",
+   "logras": "En CRM › Zona de Ataque › Puesta en marcha ves, en una lista corta y en palabras sencillas, qué falta llenar o encender para que cada cosa de la Zona funcione. Arriba te dice si todo está listo o cuántas cosas te faltan. Abajo hay grupos que puedes abrir y cerrar (quién trabaja la Zona, el WhatsApp de seguimiento, cerrar las ventas, a quién le pasa Sofía, y los resultados y avisos). Cada cosa dice qué es, qué pasa si falta, cómo está ahora (listo, falta, con cuidado u opcional) y trae un botón que te lleva a la pantalla exacta donde se arregla. El botón «Comprobar de nuevo» vuelve a mirar todo.",
+   "nota": "Solo Gerencia y administración. Es solo una guía: desde esa pantalla no se enciende ni se cambia nada, y no te dice qué número poner; eso lo decides tú en cada ajuste. Si algo no se puede comprobar en ese momento, dice «No pude comprobarlo» en vez de adivinar. El tope de personas nuevas por día del puente de WhatsApp se confirma aparte: la pantalla te lo recuerda cuando lo dejas sin tope. Si no ves el botón de una cosa, es porque la arregla un administrador.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_puesta"
+   },
+   "brian": "¿Qué le falta a la Zona de Ataque para funcionar?",
+   "palabras": [
+    "puesta en marcha",
+    "poner en marcha la zona",
+    "que falta para la zona",
+    "que falta encender",
+    "zona de ataque",
+    "configurar la zona",
+    "tope por hora",
+    "rafaga apagada",
+    "lote apagado",
+    "whatsapp de seguimiento",
+    "lista de pendientes de la zona"
+   ]
+  },
+  {
    "id": "zona-comprobantes",
    "categoria": "facturar",
    "grupo": "Cobrar",
