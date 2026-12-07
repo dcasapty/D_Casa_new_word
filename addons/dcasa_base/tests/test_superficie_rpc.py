@@ -1372,8 +1372,8 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.mensaje', 'write'):
         OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
     ('dcasa_zona_ataque', 'account.move', 'create'):
-        OVERRIDE + ' Niega (AccessError) crear una factura con el estado de pago o el saldo puestos a mano: los '
-                   'calcula el sistema; sin sudo().',
+        OVERRIDE + ' Descarta al crear el estado de pago y el saldo que vengan de afuera (el formulario los manda): '
+                   'los calcula el sistema; sin sudo().',
     ('dcasa_zona_ataque', 'account.move', 'write'):
         OVERRIDE + ' Niega (AccessError) escribir a mano el estado de pago, el saldo o el pago de origen de una '
                    'factura (C1); deja «Bloquear pago» de Odoo; sin sudo().',

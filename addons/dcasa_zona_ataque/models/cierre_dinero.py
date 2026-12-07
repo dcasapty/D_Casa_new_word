@@ -37,10 +37,10 @@ class AccountMovePagoDelServidor(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if not self.env.su and any(CAMPOS_DE_PAGO & set(vals) for vals in vals_list):
-            raise AccessError(self.env._(
-                'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja registra '
-                'el pago.'))
+        # Al crear se descartan (no se rechazan): el formulario de factura manda ``payment_state = 'not_paid'`` al
+        # guardar, y una factura nueva no tiene pagos: el sistema calcula el estado y el saldo.
+        if not self.env.su:
+            vals_list = [{k: v for k, v in vals.items() if k not in CAMPOS_DE_PAGO} for vals in vals_list]
         return super().create(vals_list)
 
 

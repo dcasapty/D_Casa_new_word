@@ -253,7 +253,7 @@ class TestLoQueUnAgenteNoPuede(McpDeLaZonaCase):
                                        ('cola_de_ataque', {}), ('buscar_conversaciones', {'palabra': 'cédula'}),
                                        ('sugerir_respuesta', {'caso_id': caso.id})):
                 self.llamar(usuario, nombre, argumentos)
-                for secreto in ('8-765', '4111', 'cédula es'):
+                for secreto in ('8-765', '4111 1111', 'cédula es'):   # «4111» solo podía coincidir con un id (14111)
                     self.assertNotIn(secreto, self.ultimo_cuerpo, f'{usuario.login}: {nombre}')
 
     def test_con_el_boton_rojo_pausa_lo_corta_pero_las_consultas_siguen(self):

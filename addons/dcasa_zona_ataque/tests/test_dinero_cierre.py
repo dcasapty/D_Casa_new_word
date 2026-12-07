@@ -19,7 +19,7 @@ from freezegun import freeze_time
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 from .common import AHORA
 from .test_medicion_dinero import DineroCase
@@ -67,6 +67,20 @@ class TestC1NadieMarcaUnaFacturaPagada(CierreDineroCase):
                     factura.with_user(usuario).write(valores)
         factura.invalidate_recordset()
         self.assertEqual(factura.payment_state, 'not_paid')
+
+    def test_al_crear_una_factura_el_estado_de_pago_que_venga_se_descarta(self):
+        # El formulario de factura manda payment_state al guardar: crearla no puede fallar ni nacer «pagada».
+        cliente = self.env['res.partner'].create({'name': 'Proveedor C1 Crear'})
+        facturador = new_test_user(self.env, login='za_c1_facturador',
+                                   groups='base.group_user,account.group_account_invoice,purchase.group_purchase_user')
+        for usuario in (facturador,):
+            factura = self.env['account.move'].with_user(usuario).create({
+                # Factura de proveedor: las de cliente salen solo del pedido (regla de dcasa_base).
+                'move_type': 'in_invoice', 'partner_id': cliente.id, 'payment_state': 'paid',
+                'amount_residual': 0.0, 'amount_residual_signed': 0.0,
+                'invoice_line_ids': [(0, 0, {'name': 'Mueble', 'quantity': 1, 'price_unit': 100.0})]})
+            self.assertEqual(factura.payment_state, 'not_paid', usuario.name)
+            self.assertEqual(factura.amount_residual, factura.amount_total, usuario.name)
 
     def test_el_flujo_normal_de_pagar_sigue_funcionando(self):
         _p, caso, orden, factura = self.vender('Marta Normal', '61050002')

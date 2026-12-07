@@ -166,3 +166,8 @@ pantalla «Puesta en marcha». Receta de producción (solo con su «sí»): PR c
   por el MCP; un valor rechazado en Ajustes quedaba en memoria). Corregidas y vueltas a correr sus tres clases: 0
   fallas (18 + 21 pruebas). CI nuevo con `desplegar_en=ninguno`: corrida 47795280935. PR en **borrador**. Nada se
   desplegó: producción y staging esperan el «sí» de la dueña tras ver las capturas.
+- 2026-12-07 · **CI 47795280935** (todos los módulos, 9417 pruebas): 1 falla y 1 error. Arreglo real: el formulario de
+  factura manda el estado de pago al guardar y el candado de C1 rechazaba la factura entera; ahora al **crear** esos
+  campos se descartan (al escribir se siguen rechazando). Prueba nueva que fallaba antes y pasa después. La otra era
+  una prueba que buscaba «4111» y lo encontró dentro del número de un mensaje (14111). Clases afectadas vueltas a
+  correr: 34 pruebas, 0 fallas. CI nuevo lanzado con `desplegar_en=ninguno`.
