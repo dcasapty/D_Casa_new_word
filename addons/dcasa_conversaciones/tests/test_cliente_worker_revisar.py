@@ -142,8 +142,8 @@ class TestRevisarTexto(JuanCase):
         self.assertEqual(self.datos_enviados(), [])
 
     def test_datos_ok_nunca_trae_datos_de_clientes(self):
-        cliente = self.env['res.partner'].create({
-            'name': 'Ana Cliente', 'phone': '+507 6999-8888', 'mobile': '+507 6111-2222'})
+        cliente = self.env['res.partner'].create({'name': 'Ana Cliente', 'phone': '+507 6999-8888'})
+        self.env['res.partner'].create({'name': 'Otro Cliente', 'phone': '+507 6111-2222'})
         self.env['res.partner.bank'].create({'partner_id': cliente.id, 'acc_number': '999888777666'})
         enviados = str(self.datos_enviados())
         for ajeno in ('69998888', '61112222', '999888777666'):

@@ -283,6 +283,7 @@ class TestAjustesEditables(JuanCase):
             a.dominios_permitidos = '\n'.join(f'p{n}.ejemplo.com' for n in range(21))
         with self.assertRaisesRegex(ValidationError, 'admite hasta 60'):
             a.competidores = 'x' * 61
+        a.invalidate_recordset()   # lo rechazado no queda en la memoria del registro
         with self.assertRaisesRegex(ValidationError, 'admite hasta 100'):
             a.dominios_permitidos = 'a' * 101 + '.com'
 

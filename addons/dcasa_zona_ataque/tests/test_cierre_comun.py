@@ -86,7 +86,7 @@ class CierreCase(ZaCase):
 
     def cotizada(self, caso, *productos, descuento=None, usuario=None):
         """La cotización de borrador del caso con esos productos (por la API), como ``usuario`` (la persona)."""
-        za = self.Caso.with_user(usuario or self.persona)
+        za = self.por_el_mcp(usuario or self.persona)
         datos = za.za_cotizar(caso.id, self.lineas(*(productos or (self.cama,)), descuento=descuento))
         return self.env['sale.order'].browse(datos['id'])
 

@@ -188,7 +188,7 @@ class TestEnviarCotizacion(PagosCase):
         for usuario in (self.agente, self.gerente):
             _p, _c, _l, caso = self.caso_de_persona(f'Cliente {usuario.login}', f'6101{usuario.id % 10000:04d}')
             self.cotizada(caso, usuario=usuario)
-            resultado = self.Caso.with_user(usuario).za_enviar_cotizacion(caso.id)
+            resultado = self.por_el_mcp(usuario).za_enviar_cotizacion(caso.id)
             self.assertTrue(resultado['enviado'], usuario.name)
         _p, _c, _l, caso = self.caso_de_persona('Cliente Cerrado', '61019999')
         for usuario in (self.vendedora, self.caja, self.interno, self.portal):
