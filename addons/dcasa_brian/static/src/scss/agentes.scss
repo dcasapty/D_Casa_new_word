@@ -1,166 +1,772 @@
-// Pantalla «Agentes de IA» (Brian › Agentes de IA): plana, azul y blanco. Sin amarillo (nunca toca el blanco).
-// Se ve igual de bien en la computadora y en el celular: las tarjetas se acomodan solas y nada se sale del ancho.
+// Pantalla «Agentes de IA» (Brian › Agentes de IA) — de la misma familia que la Zona de Ataque.
+//
+// Marca D'CASA: el azul #1340B1 es ACENTO (botón primario, una rayita, un número), no la superficie. Fondo hueso suave,
+// tarjetas BLANCAS de borde fino y 16 px de radio, estados con TINTES suaves (fondo claro + texto oscuro), Anton en los
+// títulos y los números, Oswald en lo que destaca e Inter en el cuerpo. Plano: sin degradados ni sombras. El amarillo de
+// la marca no se usa aquí (nunca toca el blanco). Tuteo, sin «remate».
+//
+// LA PALETA (``--ag-*``): mismos valores que ``za_marca.scss`` de dcasa_zona_ataque, mantener en sincronía. Se repite aquí
+// porque dcasa_brian NO puede depender del módulo de la Zona (la Zona es opcional y se instala después). La prueba
+// ``test_agentes_marca.py`` compara cada nombre con el de la Zona cuando la Zona está a la mano, y mide el contraste AA
+// de cada par letra/fondo, de día y de noche. La noche está en ``oscuro/agentes.dark.scss`` (solo el paquete oscuro).
+.o_dcasa_agentes,
+.modal:has(.o_dcasa_agentes) {
+    // --- Azules -------------------------------------------------------------------------------------------------------
+    --ag-azul: #1340B1;            // el azul como TINTA de acento (enlaces, íconos, números activos)
+    --ag-azul-fuerte: #0F3591;
+    --ag-marino: #0B1F52;          // títulos y números grandes (navy)
+    --ag-azul-borde: #C3D2F6;
+    --ag-azul-100: #E4ECFD;        // tinte azul claro (el tipo de agente)
+    --ag-azul-suave: #F2F6FE;      // tinte azul MUY claro (la franja de «trabajando», la llave)
+    --ag-relleno: #1340B1;         // el azul como RELLENO: solo botones primarios
+    --ag-relleno-2: #0F3591;       // el mismo, al pasar el puntero
+    --ag-en-relleno: #FFFFFF;      // lo que va escrito sobre el relleno
+
+    // --- Superficies y líneas (hueso cálido de fondo; tarjetas blancas con borde fino) ----------------------------------
+    --ag-fondo: #F6F5F2;           // el hueso de la marca (el del sitio web)
+    --ag-superficie: #FFFFFF;
+    --ag-nieve: #FAFBFD;
+    --ag-perla: #EEF1F6;
+    --ag-linea: #E4E8F0;           // el borde de 1 px de las tarjetas
+    --ag-linea-fuerte: #CDD4E2;
+
+    // --- Tinta (texto) ----------------------------------------------------------------------------------------------------
+    --ag-tinta: #0E1A33;
+    --ag-tinta-2: #44506A;         // gris azulado para lo secundario: se lee sobre blanco Y sobre el hueso
+    --ag-tinta-3: #6B7690;         // solo íconos y detalles (no llega a AA como texto chico)
+
+    // --- Estados: tinte suave (fondo claro + texto oscuro) ----------------------------------------------------------------
+    --ag-bien: #0F6B3C;
+    --ag-bien-fondo: #E6F4EC;
+    --ag-bien-linea: #BFE0CC;
+    --ag-mal: #A61B1B;
+    --ag-mal-fondo: #FDECEC;
+    --ag-mal-linea: #F0B8B8;
+    --ag-falta: #7A4300;           // ámbar oscuro (no es el amarillo de la marca)
+    --ag-falta-fondo: #FFF4D6;
+    --ag-falta-linea: #E8D29A;
+
+    // --- El rojo sobrio (el mismo de día y de noche) -------------------------------------------------------------------------
+    --ag-rojo: #C62828;
+    --ag-rojo-2: #A61B1B;
+    --ag-en-rojo: #FFFFFF;
+
+    // --- Foco, forma, ritmo y letras ---------------------------------------------------------------------------------------
+    --ag-foco: #1340B1;
+    --ag-radio: 16px;              // tarjetas y paneles
+    --ag-radio-chico: 14px;        // cajas, tarjetas chicas, botones
+    --ag-radio-pastilla: 999px;    // chips y pastillas
+    --ag-aire: 20px;               // el aire de una pantalla y entre secciones
+    --ag-aire-chico: 12px;
+    --ag-aire-grande: 28px;
+    --ag-trans: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);   // hover, pulsar, abrir y cerrar
+    --ag-f-titulo: "Anton", "Oswald", sans-serif;
+    --ag-f-sub: "Oswald", "Inter", sans-serif;
+    --ag-f-cuerpo: "Inter", system-ui, sans-serif;
+}
+
+// ===== Los botones: primario (azul de marca), secundario (borde fino) y peligro (rojo sobrio) ===========================
+@mixin ag-boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 6px 16px;
+    border: 1px solid var(--ag-linea-fuerte);
+    border-radius: var(--ag-radio-chico);
+    background: var(--ag-superficie);
+    color: var(--ag-azul);
+    font-family: var(--ag-f-cuerpo);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: background-color var(--ag-trans), border-color var(--ag-trans), color var(--ag-trans);
+    &:hover:not([disabled]) {
+        background: var(--ag-azul-suave);
+        border-color: var(--ag-azul-borde);
+        color: var(--ag-azul);
+    }
+    &:active:not([disabled]) {
+        background: var(--ag-azul-100);
+    }
+    &:focus-visible {
+        outline: 2px solid var(--ag-foco);
+        outline-offset: 2px;
+    }
+    &[disabled] {
+        opacity: 0.6;
+    }
+    @media (max-width: 767.98px) {
+        min-height: 44px;
+    }
+}
+@mixin ag-boton-primario {
+    border-color: var(--ag-relleno);
+    background: var(--ag-relleno);
+    color: var(--ag-en-relleno);
+    &:hover:not([disabled]),
+    &:active:not([disabled]) {
+        border-color: var(--ag-relleno-2);
+        background: var(--ag-relleno-2);
+        color: var(--ag-en-relleno);
+    }
+}
+@mixin ag-boton-peligro {
+    border-color: var(--ag-mal-linea);
+    background: var(--ag-superficie);
+    color: var(--ag-mal);
+    &:hover:not([disabled]),
+    &:active:not([disabled]) {
+        border-color: var(--ag-mal);
+        background: var(--ag-mal-fondo);
+        color: var(--ag-mal);
+    }
+}
 
 .o_dcasa_agentes {
-    // Las tarjetas de los agentes: una al ancho completo en el celular, varias en fila en la computadora.
-    .o_dcasa_agentes_kanban {
-        .o_kanban_renderer {
-            display: grid;
-            // ``min()`` va entre comillas: Sass no sabe mezclar «rem» con «%» y se lo pasaría al navegador roto.
-            grid-template-columns: repeat(auto-fill, minmax(#{'min(100%, 24rem)'}, 1fr));
-            gap: 0.75rem;
-            padding: 0;
-        }
-        .o_kanban_ghost {
-            display: none;
-        }
-        .o_kanban_record {
-            width: auto;
-            min-width: 0;
-            max-width: 100%;
-            margin: 0;
-            border: 1px solid var(--dc-linea, #E2E7F0);
-            border-radius: var(--dc-r-md, 12px);
-            background: var(--dc-blanco, #FFFFFF);
-            box-shadow: none;
-        }
-    }
+    color: var(--ag-tinta);
+    font-family: var(--ag-f-cuerpo);
 
-    // El estado de la pausa: el aviso y su botón en la misma franja (en el celular el botón baja y queda a lo ancho).
-    .o_dcasa_estado {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        .o_dcasa_estado_texto {
-            flex: 1 1 18rem;
-            min-width: 0;
-        }
-        .btn {
-            flex: 0 0 auto;
-        }
+    .o_ag_btn {
+        @include ag-boton;
     }
-    .o_dcasa_estado_ok {
-        border-color: var(--dc-azul-200, #C3D2F6);
-        background: var(--dc-azul-50, #F2F6FE);
-        color: var(--dc-azul-900, #0B1F52);
+    .o_ag_btn_primario {
+        @include ag-boton-primario;
     }
-    @media (max-width: 575.98px) {
-        .o_dcasa_estado .btn {
-            width: 100%;
-        }
+    .o_ag_btn_peligro {
+        @include ag-boton-peligro;
     }
+}
 
-    // Los datos sueltos de la tarjeta («vence 24 jun 2027», «Última acción: …») van en la misma línea que su texto.
-    .o_dcasa_agentes_kanban .o_field_widget {
-        display: inline;
+// Las ventanas (crear, renovar, la llave, la ficha): los botones del pie son los mismos de la pantalla.
+.modal:has(.o_dcasa_agentes) {
+    .modal-content {
+        border: 1px solid var(--ag-linea);
+        border-radius: var(--ag-radio);
+        background: var(--ag-superficie);
+        color: var(--ag-tinta);
     }
-    .o_dcasa_agente_nombre {
-        min-width: 0;
-        overflow-wrap: anywhere;
+    .modal-header,
+    .modal-footer {
+        border-color: var(--ag-linea);
+        background: var(--ag-superficie);
     }
-    .o_dcasa_agente_insignias {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.35rem 0.5rem;
+    .modal-title {
+        font-family: var(--ag-f-sub);
+        font-weight: 500;
+        color: var(--ag-marino);
     }
+    .modal-body,
+    .o_form_sheet_bg,
+    .o_form_sheet_bg > .o_form_sheet {
+        background: var(--ag-superficie);
+        color: var(--ag-tinta);
+    }
+    // La hoja de Odoo trae su propio borde y su radio: aquí la tarjeta es el diálogo, no la hoja.
+    .o_form_sheet_bg > .o_form_sheet {
+        border-style: none;
+        border-width: 0;
+        border-radius: 0;
+    }
+    .modal-footer .btn {
+        @include ag-boton;
+    }
+    .modal-footer .btn-primary {
+        @include ag-boton-primario;
+    }
+}
 
-    .o_dcasa_agente_cifras {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem 1.75rem;
+// ===== La pantalla: fondo hueso, tarjetas blancas ==========================================================================
+.o_form_view.o_dcasa_agentes_panel {
+    --formView-sheet-border-width: 0;
+    --formView-sheet-border-width-md: 0;
+    --formView-sheet-border-radius: 0;
+    --formView-sheet-border-radius-md: 0;
+    --formView-sheet-padding-x: 0;
+    --formView-sheet-padding-x-md: 0;
+    --formView-sheet-padding-x-lg: 0;
+    --formView-sheet-padding-x-xxl: 0;
+    background: var(--ag-fondo);
+
+    .o_content,
+    .o_form_sheet_bg {
+        background: var(--ag-fondo);
     }
-    .o_dcasa_cifra {
-        display: inline;
-        margin-right: 0.35rem;
-        padding: 0;
-        border: 0;
+    .o_form_sheet_bg {
+        max-width: 1160px;
+        margin-inline: auto;
+    }
+    // Con la especificidad de la hoja de Odoo (que trae su borde y su radio): aquí la hoja no se ve, las tarjetas sí.
+    .o_form_sheet_bg > .o_form_sheet {
+        padding-block: var(--ag-aire) var(--ag-aire-grande);
+        border-style: none;
+        border-width: 0;
+        border-radius: 0;
         background: transparent;
-        font-size: 1.5rem;
-        font-weight: 700;
-        line-height: 1.1;
-        color: var(--dc-azul-600, #1340B1);
-    }
-    .o_dcasa_esperan {
-        color: var(--bs-danger, #B42318);
-        font-weight: 600;
-        .o_dcasa_cifra {
-            color: var(--bs-danger, #B42318);
-        }
-    }
-
-    .o_dcasa_agente_botones {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-top: 1rem;
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--dc-linea, #E2E7F0);
-    }
-
-    // Las instrucciones: lo que se copia va en cajas grises con letra de código; nada se sale del ancho.
-    .o_dcasa_agentes_ayuda {
-        max-width: 56rem;
-        h3 {
-            margin-top: 1.25rem;
-            color: var(--dc-azul-800, #0E2A6B);
-        }
-        code {
-            overflow-wrap: anywhere;
-            color: var(--dc-azul-800, #0E2A6B);
-        }
-    }
-    .o_dcasa_codigo,
-    .o_dcasa_copiar {
-        .o_field_widget,
-        .o_field_text,
-        .o_field_char {
-            display: block;
-            width: 100%;
-            padding: 0.75rem;
-            border: 1px solid var(--dc-linea, #E2E7F0);
-            border-radius: var(--dc-r-sm, 8px);
-            background: var(--dc-niebla, #F4F6FA);
-            color: var(--dc-tinta, #0E1A33);
-            font-family: var(--bs-font-monospace, monospace);
-            font-size: 0.85rem;
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-        }
-    }
-
-    // La llave recién creada: grande, fácil de leer y de copiar; el botón de copiar abajo, a lo ancho.
-    .o_dcasa_llave .o_field_widget {
-        display: block;
-        width: 100%;
-        padding: 1rem;
-        border: 2px solid var(--dc-azul-600, #1340B1);
-        border-radius: var(--dc-r-md, 12px);
-        background: var(--dc-azul-50, #F2F6FE);
-        color: var(--dc-azul-900, #0B1F52);
-        font-family: var(--bs-font-monospace, monospace);
-        font-size: 1.15rem;
-        letter-spacing: 0.02em;
-        text-align: center;
-        word-break: break-all;
-        user-select: all;
-    }
-    .o_dcasa_llave_copiar {
-        margin-top: 0.75rem;
-        .o_field_widget {
-            display: block;
-            width: 100%;
-        }
-        .btn {
-            width: 100%;
-            min-height: 2.75rem;
-        }
     }
 }
 
 // La pantalla es un panel de un solo registro: el «1 / 1» y las flechas del paginador no dicen nada.
 .o_form_view.o_dcasa_agentes_panel .o_cp_pager {
     display: none;
+}
+
+.o_dcasa_agentes {
+    // --- El encabezado: claro y compacto, con la rayita de la marca ---------------------------------------------------------
+    .o_ag_cabeza {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 12px 20px;
+        align-items: end;
+        margin-bottom: var(--ag-aire);
+        @media (max-width: 575.98px) {
+            grid-template-columns: minmax(0, 1fr);
+            .o_ag_btn {
+                width: 100%;
+            }
+        }
+    }
+    .o_ag_marca {
+        display: block;
+        width: 32px;
+        height: 4px;
+        margin-bottom: 8px;
+        border-radius: 2px;
+        background: var(--ag-relleno);
+    }
+    .o_ag_cabeza h1,
+    .o_ag_cabeza_ficha h1 {
+        margin: 0;
+        font-family: var(--ag-f-titulo);
+        font-size: 1.45rem;
+        font-weight: 400;
+        line-height: 1.1;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: var(--ag-marino);
+        @media (min-width: 768px) {
+            font-size: 1.9rem;
+        }
+    }
+    .o_ag_lema {
+        max-width: 46rem;
+        margin: 6px 0 0;
+        font-size: 0.9rem;
+        color: var(--ag-tinta-2);
+    }
+    .o_ag_suave {
+        margin: 6px 0;
+        font-size: 0.85rem;
+        color: var(--ag-tinta-2);
+    }
+
+    // --- Títulos de sección (Anton chico, en mayúsculas) ----------------------------------------------------------------
+    .o_ag_seccion {
+        margin: var(--ag-aire-grande) 0 var(--ag-aire-chico);
+        font-family: var(--ag-f-titulo);
+        font-size: 1.05rem;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--ag-marino);
+    }
+    .o_ag_tarjeta > .o_ag_seccion:first-child {
+        margin-top: 0;
+    }
+    .o_ag_vacio {
+        padding: var(--ag-aire);
+        border: 1px dashed var(--ag-linea-fuerte);
+        border-radius: var(--ag-radio);
+        background: var(--ag-superficie);
+        color: var(--ag-tinta-2);
+    }
+
+    // --- La franja de la pausa: ligera, un tinte suave y un botón claro -----------------------------------------------------
+    .o_dcasa_estado {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 16px;
+        margin-bottom: var(--ag-aire);
+        padding: 14px 18px;
+        border: 1px solid transparent;
+        border-radius: var(--ag-radio-chico);
+        font-size: 0.9rem;
+        .o_dcasa_estado_texto {
+            flex: 1 1 18rem;
+            min-width: 0;
+        }
+        .o_ag_btn {
+            flex: 0 0 auto;
+            @media (max-width: 575.98px) {
+                width: 100%;
+            }
+        }
+    }
+    .o_dcasa_estado_ok {
+        border-color: var(--ag-azul-borde);
+        background: var(--ag-azul-suave);
+        color: var(--ag-marino);
+    }
+    .o_dcasa_estado_pausa {
+        border-color: var(--ag-mal-linea);
+        background: var(--ag-mal-fondo);
+        color: var(--ag-mal);
+    }
+
+    // --- Las tarjetas ---------------------------------------------------------------------------------------------------------
+    .o_ag_tarjeta {
+        margin-top: var(--ag-aire-grande);
+        padding: var(--ag-aire);
+        border: 1px solid var(--ag-linea);
+        border-radius: var(--ag-radio);
+        background: var(--ag-superficie);
+    }
+
+    // Los chips: tintes suaves.
+    .o_ag_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 10px;
+        border: 1px solid transparent;
+        border-radius: var(--ag-radio-pastilla);
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+    }
+    .o_ag_chip_tipo {
+        border-color: var(--ag-azul-borde);
+        background: var(--ag-azul-100);
+        color: var(--ag-azul-fuerte);
+    }
+    .o_ag_chip_bien {
+        border-color: var(--ag-bien-linea);
+        background: var(--ag-bien-fondo);
+        color: var(--ag-bien);
+    }
+    .o_ag_chip_mal {
+        border-color: var(--ag-mal-linea);
+        background: var(--ag-mal-fondo);
+        color: var(--ag-mal);
+    }
+    .o_ag_chip_neutro {
+        border-color: var(--ag-linea);
+        background: var(--ag-perla);
+        color: var(--ag-tinta-2);
+    }
+}
+
+// ===== Las tarjetas de los agentes =====================================================================================
+.o_dcasa_agentes .o_dcasa_agentes_kanban {
+    .o_kanban_renderer {
+        display: grid;
+        // ``min()`` va entre comillas: Sass no sabe mezclar «rem» con «%» y se lo pasaría al navegador roto.
+        grid-template-columns: repeat(auto-fill, minmax(#{'min(100%, 22rem)'}, 1fr));
+        gap: var(--ag-aire-chico);
+        padding: 0;
+    }
+    .o_kanban_ghost {
+        display: none;
+    }
+    .o_kanban_record {
+        width: auto;
+        min-width: 0;
+        max-width: 100%;
+        margin: 0;
+        padding: var(--ag-aire);
+        border: 1px solid var(--ag-linea);
+        border-radius: var(--ag-radio);
+        background: var(--ag-superficie);
+        color: var(--ag-tinta);
+        transition: border-color var(--ag-trans), background-color var(--ag-trans);
+        &:hover {
+            border-color: var(--ag-azul-borde);
+        }
+    }
+    .o_field_widget {
+        display: inline;
+    }
+    .o_dcasa_agente_nombre {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .o_ag_nombre {
+        display: block;
+        font-family: var(--ag-f-sub);
+        font-size: 1.15rem;
+        font-weight: 500;
+        line-height: 1.25;
+        color: var(--ag-marino);
+    }
+    .o_ag_login {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--ag-tinta-2);
+    }
+    .o_dcasa_agente_insignias {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+        margin-top: 12px;
+    }
+    .o_ag_vence {
+        font-size: 0.8rem;
+        color: var(--ag-tinta-2);
+    }
+
+    // Los dos números: Anton navy en una cajita suave; si hay algo esperando permiso, la caja se tiñe de ámbar.
+    .o_ag_cifras {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 16px;
+    }
+    .o_ag_cifra_caja {
+        padding: 10px 12px;
+        border: 1px solid var(--ag-linea);
+        border-radius: var(--ag-radio-chico);
+        background: var(--ag-nieve);
+    }
+    .o_ag_cifra {
+        display: block;
+        font-family: var(--ag-f-titulo);
+        font-size: 1.7rem;
+        line-height: 1.1;
+        color: var(--ag-marino);
+        font-variant-numeric: tabular-nums;
+    }
+    .o_ag_cifra_etiqueta {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--ag-tinta-2);
+    }
+    .o_ag_esperan {
+        border-color: var(--ag-falta-linea);
+        background: var(--ag-falta-fondo);
+        .o_ag_cifra,
+        .o_ag_cifra_etiqueta {
+            color: var(--ag-falta);
+        }
+    }
+    .o_ag_ultima {
+        margin-top: 12px;
+        font-size: 0.8rem;
+        color: var(--ag-tinta-2);
+        font-variant-numeric: tabular-nums;
+    }
+    .o_dcasa_agente_botones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--ag-linea);
+        .o_ag_btn {
+            flex: 1 1 auto;
+        }
+    }
+}
+
+// ===== Las instrucciones: tarjeta limpia, pasos numerados y bloques de código ===============================================
+.o_dcasa_agentes .o_dcasa_agentes_ayuda {
+    p {
+        margin: 0 0 8px;
+    }
+    code {
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--ag-azul-suave);
+        color: var(--ag-azul-fuerte);
+        font-size: 0.85em;
+        overflow-wrap: anywhere;
+    }
+    .o_ag_pasos {
+        max-width: 62rem;
+        display: grid;
+        gap: var(--ag-aire);
+        margin: var(--ag-aire-chico) 0 var(--ag-aire);
+        padding: 0;
+        list-style: none;
+        li {
+            display: grid;
+            grid-template-columns: 32px minmax(0, 1fr);
+            gap: 14px;
+        }
+        h3 {
+            margin: 3px 0 4px;
+            font-family: var(--ag-f-sub);
+            font-size: 1.05rem;
+            font-weight: 500;
+            color: var(--ag-marino);
+        }
+    }
+    .o_ag_num {
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border: 1px solid var(--ag-azul-borde);
+        border-radius: 50%;
+        background: var(--ag-azul-100);
+        color: var(--ag-azul-fuerte);
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+}
+
+// Lo que se copia: la dirección y el comando en una caja con su botón fino; el ejemplo, en un bloque de código.
+.o_dcasa_agentes .o_dcasa_copiar {
+    margin: 8px 0 12px;
+    .o_field_widget {
+        display: block;
+        width: 100%;
+    }
+    .d-grid {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 4px 4px 14px;
+        border: 1px solid var(--ag-linea);
+        border-radius: var(--ag-radio-chico);
+        background: var(--ag-nieve);
+    }
+    .d-grid .o_field_widget {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--ag-tinta);
+        font-family: var(--bs-font-monospace, monospace);
+        font-size: 0.82rem;
+        text-align: left;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+    .d-grid .btn {
+        flex: 0 0 auto;
+        min-width: 36px;
+        min-height: 36px;
+        border: 1px solid var(--ag-linea-fuerte);
+        border-radius: 10px;
+        background: var(--ag-superficie);
+        color: var(--ag-azul);
+        transition: background-color var(--ag-trans), border-color var(--ag-trans);
+        &:hover {
+            border-color: var(--ag-azul-borde);
+            background: var(--ag-azul-suave);
+        }
+        &:focus-visible {
+            outline: 2px solid var(--ag-foco);
+            outline-offset: 2px;
+        }
+        @media (max-width: 767.98px) {
+            min-width: 44px;
+            min-height: 44px;
+        }
+    }
+}
+.o_dcasa_agentes .o_dcasa_codigo {
+    margin: 8px 0 12px;
+    .o_field_widget {
+        display: block;
+        width: 100%;
+        padding: 14px 16px;
+        border: 1px solid var(--ag-linea);
+        border-radius: var(--ag-radio-chico);
+        background: var(--ag-nieve);
+        color: var(--ag-tinta);
+        font-family: var(--bs-font-monospace, monospace);
+        font-size: 0.82rem;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+}
+
+// Los avisos: un tinte suave con su ícono (ámbar para «guárdala», rojo para «no sirve»).
+.o_dcasa_agentes .o_ag_aviso {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: var(--ag-aire) 0 var(--ag-aire-chico);
+    padding: 14px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--ag-radio-chico);
+    font-size: 0.9rem;
+    > .fa {
+        flex: 0 0 auto;
+        margin-top: 3px;
+    }
+    strong {
+        display: block;
+        font-size: 1rem;
+    }
+}
+.o_dcasa_agentes .o_ag_aviso_mal {
+    border-color: var(--ag-mal-linea);
+    background: var(--ag-mal-fondo);
+    color: var(--ag-mal);
+}
+.o_dcasa_agentes .o_ag_aviso_falta {
+    border-color: var(--ag-falta-linea);
+    background: var(--ag-falta-fondo);
+    color: var(--ag-falta);
+}
+.o_dcasa_agentes .o_ag_nota {
+    margin: 0 0 var(--ag-aire-chico);
+    padding: 12px 16px;
+    border: 1px solid var(--ag-azul-borde);
+    border-radius: var(--ag-radio-chico);
+    background: var(--ag-azul-suave);
+    color: var(--ag-marino);
+    font-size: 0.9rem;
+}
+
+// ===== Los movimientos: una lista limpia (y en el celular, filas sueltas dentro de la tarjeta) ===============================
+.o_dcasa_agentes .o_ag_movimientos {
+    .o_list_renderer,
+    .o_list_table {
+        background: transparent;
+        color: var(--ag-tinta);
+    }
+    .o_list_table {
+        thead th {
+            border-bottom: 1px solid var(--ag-linea-fuerte);
+            background: transparent;
+            color: var(--ag-tinta-2);
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        tbody td {
+            border-top: 1px solid var(--ag-linea);
+            background: transparent;
+            color: var(--ag-tinta);
+            font-variant-numeric: tabular-nums;
+        }
+        tbody tr:hover td {
+            background: var(--ag-nieve);
+        }
+    }
+    .o_dcasa_movimientos_kanban {
+        .o_kanban_renderer {
+            display: block;
+            padding: 0;
+        }
+        .o_kanban_record {
+            margin: 0;
+            padding: 12px 0;
+            border: 0;
+            border-bottom: 1px solid var(--ag-linea);
+            border-radius: 0;
+            background: transparent;
+        }
+        .o_kanban_ghost {
+            display: none;
+        }
+        .o_ag_mov_cabeza {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+        .o_ag_mov_tipo {
+            font-weight: 600;
+            color: var(--ag-marino);
+        }
+        .o_ag_mov_cuando,
+        .o_ag_mov_detalle {
+            font-size: 0.8rem;
+            color: var(--ag-tinta-2);
+            font-variant-numeric: tabular-nums;
+        }
+        .o_ag_mov_agente {
+            font-size: 0.85rem;
+        }
+    }
+}
+
+// ===== La ficha y los asistentes (crear, renovar) ======================================================================
+.o_dcasa_agentes.o_ag_ficha,
+.o_dcasa_agentes.o_ag_asistente {
+    .o_form_label {
+        color: var(--ag-tinta-2);
+        font-weight: 500;
+    }
+    .o_horizontal_separator {
+        font-family: var(--ag-f-sub);
+        letter-spacing: 0.04em;
+        color: var(--ag-marino);
+    }
+}
+.o_dcasa_agentes .o_ag_cabeza_ficha {
+    margin-bottom: var(--ag-aire-chico);
+}
+
+// ===== La llave (se ve una sola vez): cálida y clara =====================================================================
+.o_dcasa_agentes.o_ag_llave_form {
+    .o_ag_etiqueta {
+        margin: 0 0 2px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ag-tinta-2);
+    }
+    .o_ag_titulo_llave {
+        margin: 0;
+        font-family: var(--ag-f-titulo);
+        font-size: 1.35rem;
+        font-weight: 400;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: var(--ag-marino);
+    }
+    .o_dcasa_llave .o_field_widget {
+        display: block;
+        width: 100%;
+        padding: 18px 16px;
+        border: 1px solid var(--ag-azul-borde);
+        border-radius: var(--ag-radio-chico);
+        background: var(--ag-azul-suave);
+        color: var(--ag-marino);
+        font-family: var(--bs-font-monospace, monospace);
+        font-size: 1.1rem;
+        letter-spacing: 0.02em;
+        text-align: center;
+        overflow-wrap: anywhere;
+        user-select: all;
+    }
+    .o_dcasa_llave_copiar {
+        margin-top: var(--ag-aire-chico);
+        .o_field_widget {
+            display: block;
+            width: 100%;
+        }
+        .btn {
+            @include ag-boton;
+            @include ag-boton-primario;
+            width: 100%;
+            min-height: 48px;
+            font-size: 1rem;
+        }
+    }
+    .o_ag_despues {
+        margin: var(--ag-aire) 0 8px;
+    }
+}
+
+// Quien pide menos movimiento no ve nada moverse.
+@media (prefers-reduced-motion: reduce) {
+    .o_dcasa_agentes *,
+    .modal:has(.o_dcasa_agentes) * {
+        transition: none;
+    }
 }

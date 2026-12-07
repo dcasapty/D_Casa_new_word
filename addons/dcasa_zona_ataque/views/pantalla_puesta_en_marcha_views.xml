@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Puesta en marcha»: la guía de qué falta llenar o encender para que cada cosa de la Zona funcione (OWL:
+         static/src/pantalla/js/puesta_en_marcha.js). Solo lee y abre las pantallas que ya existen: no cambia nada. -->
+    <record id="accion_za_puesta_en_marcha" model="ir.actions.client">
+        <field name="name">Puesta en marcha de la Zona de Ataque</field>
+        <field name="tag">dcasa_zona_ataque.puesta_en_marcha</field>
+        <field name="path">zona-de-ataque-puesta-en-marcha</field>
+    </record>
+
+    <!-- CRM › Zona de Ataque › Puesta en marcha (solo Gerencia y administración; la API vuelve a exigirlo en el servidor). -->
+    <menuitem id="menu_za_puesta" name="Puesta en marcha" parent="dcasa_zona_ataque.menu_za" sequence="3"
+              action="accion_za_puesta_en_marcha" groups="sales_team.group_sale_manager,base.group_system"/>
+</odoo>

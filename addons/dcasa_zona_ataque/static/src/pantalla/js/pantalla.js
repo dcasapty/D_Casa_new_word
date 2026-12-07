@@ -15,6 +15,7 @@ import { usarAtrasDelTelefono } from "@dcasa_conversaciones/js/atras";
 import { ZaCola } from "./cola";
 import { ZaDetalle } from "./detalle";
 import { ZaAvisoDePausa, ZaEncabezado } from "./encabezado";
+import { ZaAvisoPuesta } from "./puesta_en_marcha";
 import { ZaStore } from "./store";
 
 /** El ancho (en px de la ventana) desde el cual la cola y el cliente abierto caben lado a lado. */
@@ -166,7 +167,8 @@ export class ZaPestana extends Component {
 export class ZaPantalla extends Component {
     static template = "dcasa_zona_ataque.Pantalla";
     static components = {
-        ZaEncabezado, ZaAvisoDePausa, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaNavInferior, ZaPanelDeFuncion, ZaPestana,
+        ZaEncabezado, ZaAvisoDePausa, ZaAvisoPuesta, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaNavInferior,
+        ZaPanelDeFuncion, ZaPestana,
     };
     static props = ["*"];
 

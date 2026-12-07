@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Puesta en marcha»: qué falta llenar o encender para que cada cosa de la Zona funcione. Solo es una guía: cada
+         botón abre la pantalla de Odoo donde se arregla; desde aquí no se cambia nada. -->
+    <t t-name="dcasa_zona_ataque.PuestaEnMarcha">
+        <div class="o_action o_za o_za_pm">
+            <header class="o_za_pm_cabeza">
+                <div class="o_za_pm_titulo">
+                    <h1>Puesta en marcha</h1>
+                    <p>Lo que falta llenar o encender para que cada cosa de la Zona funcione. Aquí solo se mira: nada cambia desde esta pantalla.</p>
+                </div>
+                <button type="button" class="o_za_btn o_za_pm_comprobar" t-on-click="comprobar" t-att-disabled="state.comprobando or state.cargando">
+                    <i t-att-class="'fa ' + (state.comprobando ? 'fa-circle-o-notch fa-spin' : 'fa-refresh')" aria-hidden="true"/>
+                    <span>Comprobar de nuevo</span>
+                </button>
+            </header>
+
+            <div class="o_za_pm_cuerpo" t-att-aria-busy="(state.cargando or state.comprobando) ? 'true' : 'false'">
+
+                <!-- Cargando la primera vez: bloques suaves -->
+                <div t-if="state.cargando" class="o_za_pm_esqueleto" role="status" aria-label="Comprobando la Zona">
+                    <span class="o_za_pm_hueso o_grande"/>
+                    <span class="o_za_pm_hueso"/>
+                    <span class="o_za_pm_hueso"/>
+                    <span class="o_za_pm_hueso"/>
+                </div>
+
+                <!-- Sin permiso o sin poder abrir -->
+                <div t-elif="state.error and !datos" class="o_za_pm_falla" role="alert">
+                    <span class="o_za_vacio_icono o_aviso" aria-hidden="true"><i t-att-class="'fa ' + (state.sinPermiso ? 'fa-lock' : 'fa-exclamation-triangle')"/></span>
+                    <h2 t-if="state.sinPermiso">Esta pantalla es de Gerencia y administración</h2>
+                    <h2 t-else="">No pude comprobar la Zona</h2>
+                    <p t-esc="state.error"/>
+                    <button t-if="!state.sinPermiso" type="button" class="o_za_btn o_za_primario o_za_pm_reintentar" t-on-click="comprobar">Intentar otra vez</button>
+                </div>
+
+                <t t-elif="datos">
+                    <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
+
+                    <!-- Arriba: el resumen amable -->
+                    <section class="o_za_pm_resumen" t-att-class="'o_' + tono" role="status" t-att-data-tono="tono">
+                        <span class="o_za_pm_resumen_icono" aria-hidden="true">
+                            <i t-att-class="'fa ' + estados[tono].icono"/>
+                        </span>
+                        <div class="o_za_pm_resumen_texto">
+                            <h2 t-esc="datos.resumen"/>
+                            <ul class="o_za_pm_conteos" aria-label="Cuántas cosas hay de cada tipo">
+                                <li t-foreach="conteos" t-as="c" t-key="c.estado" class="o_za_pm_conteo" t-att-class="'o_' + c.estado" t-esc="c.texto"/>
+                            </ul>
+                            <p class="o_za_pm_comprobado">Comprobado <t t-esc="comprobado"/>.</p>
+                        </div>
+                    </section>
+
+                    <!-- Los grupos, plegables -->
+                    <section t-foreach="datos.grupos" t-as="grupo" t-key="grupo.clave" class="o_za_pm_grupo" t-att-data-grupo="grupo.clave">
+                        <h2 class="o_za_pm_grupo_titulo">
+                            <button type="button" class="o_za_pm_grupo_boton" t-att-aria-expanded="abierto(grupo) ? 'true' : 'false'"
+                                    t-att-aria-controls="'o_za_pm_g_' + grupo.clave" t-on-click="() => this.alternar(grupo)">
+                                <i class="fa fa-chevron-down o_za_pm_flecha" aria-hidden="true"/>
+                                <span class="o_za_pm_grupo_nombre" t-esc="grupo.titulo"/>
+                                <span class="o_za_pm_grupo_resumen" t-esc="resumenDe(grupo)"/>
+                            </button>
+                        </h2>
+                        <ul t-if="abierto(grupo)" class="o_za_pm_items" t-att-id="'o_za_pm_g_' + grupo.clave">
+                            <li t-foreach="grupo.items" t-as="item" t-key="item.clave" class="o_za_pm_item" t-att-class="'o_' + item.estado"
+                                t-att-data-item="item.clave" t-att-data-estado="item.estado">
+                                <span class="o_za_pm_icono" aria-hidden="true"><i t-att-class="'fa ' + estados[item.estado].icono"/></span>
+                                <div class="o_za_pm_item_cuerpo">
+                                    <div class="o_za_pm_item_cabeza">
+                                        <h3 t-esc="item.titulo"/>
+                                        <span class="o_za_pm_etiqueta" t-att-class="'o_' + item.estado" t-esc="estados[item.estado].etiqueta"/>
+                                    </div>
+                                    <p t-if="item.valor" class="o_za_pm_valor" t-esc="item.valor"/>
+                                    <p class="o_za_pm_que_es" t-esc="item.que_es"/>
+                                    <p class="o_za_pm_si_falta"><strong>Si falta:</strong> <t t-esc="item.que_pasa_si_falta"/></p>
+                                    <p t-if="item.detalle" class="o_za_pm_detalle" t-esc="item.detalle"/>
+                                    <div t-if="hayBoton(item) or (item.accion and item.accion.donde)" class="o_za_pm_accion">
+                                        <button t-if="hayBoton(item)" type="button" class="o_za_btn o_za_pm_boton"
+                                                t-att-class="{ o_za_primario: botonFuerte(item) and item.accion.puede }"
+                                                t-att-disabled="!item.accion.puede" t-on-click="() => this.abrir(item)">
+                                            <span t-esc="item.accion.texto"/>
+                                            <i class="fa fa-angle-right" aria-hidden="true"/>
+                                        </button>
+                                        <p t-if="hayBoton(item) and !item.accion.puede" class="o_za_pm_sin_permiso">Esto lo abre un administrador.</p>
+                                        <p t-if="item.accion and item.accion.donde" class="o_za_pm_donde">
+                                            <i class="fa fa-map-marker" aria-hidden="true"/> <t t-esc="item.accion.donde"/>
+                                        </p>
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                    </section>
+                </t>
+            </div>
+        </div>
+    </t>
+
+    <!-- El aviso discreto de la pantalla de trabajo (solo Gerencia y administración, solo si algo está en «falta»). -->
+    <t t-name="dcasa_zona_ataque.AvisoPuesta">
+        <div class="o_za_aviso_puesta" role="status">
+            <i class="fa fa-sliders o_za_aviso_puesta_icono" aria-hidden="true"/>
+            <p class="o_za_aviso_puesta_texto" t-esc="texto"/>
+            <button type="button" class="o_za_enlace o_za_aviso_puesta_ver" t-on-click="ver">Ver la lista</button>
+            <button type="button" class="o_za_icono_boton o_za_aviso_puesta_ocultar" aria-label="Ocultar este aviso" t-on-click="ocultar">
+                <i class="fa fa-times" aria-hidden="true"/>
+            </button>
+        </div>
+    </t>
+
+</templates>

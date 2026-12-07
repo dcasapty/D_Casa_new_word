@@ -25,3 +25,5 @@ from . import rafaga_reglas, plantilla, rafaga_cupo, rafaga_tanda, lote, sugeren
 from . import cliente_propio, lote_sofia, web_reglas, web_sofia
 # La pantalla de trabajo, segunda vuelta: el comprobante dice de qué mensaje es (va después del comprobante).
 from . import comprobante_pantalla
+# La puesta en marcha: qué falta llenar o encender para que cada cosa funcione (solo lectura; va al final: lee de todo).
+from . import puesta_en_marcha

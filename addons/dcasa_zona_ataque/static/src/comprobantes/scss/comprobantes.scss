@@ -1,0 +1,359 @@
+// Comprobantes de la Zona (la bandeja de Caja) — de la misma familia que la pantalla de la Zona de Ataque.
+//
+// Aquí Caja mira la foto del comprobante junto al pedido y confirma la plata, así que la pantalla tiene que ser clara y
+// tranquila: fondo hueso de la marca, tarjetas BLANCAS de borde fino de 1 px (radio 14-16 px), mucho aire, el azul solo de
+// ACENTO (el botón de validar, un número, un enlace) y los estados con tintes suaves (por validar en ámbar, validado en
+// verde, rechazado en rojo) que pasan el contraste AA. Sistema plano: sin degradados ni sombras. El amarillo de la marca
+// no se usa aquí (nunca toca el blanco). Números con `tabular-nums`: los montos se leen alineados.
+//
+// Todo sale de las variables `--za-*` de `comun/za_marca.scss`; la noche (azul medianoche suave) la cambia
+// `comun/za_marca.dark.scss` redefiniendo esas mismas variables, así que esta hoja no necesita una hoja de noche.
+//
+// Primero el celular: una columna, la imagen arriba, los botones fijos abajo y todo lo que se toca mide 44 px o más.
+// Nada produce scroll de lado.
+
+@function za($nombre, $respaldo) {
+    @return var(--za-#{$nombre}, #{$respaldo});
+}
+
+// --- Piezas comunes: chips de estado y botones --------------------------------------------------------------------------
+.o_za_cmp_chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+    max-width: 100%;
+    padding: 2px 12px;
+    border: 1px solid za(linea, #E4E8F0);
+    border-radius: 999px;
+    background: za(perla, #EEF1F6);
+    color: za(tinta-2, #44506A);
+    font: 600 12.5px/1.25 var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    .o_field_widget, .o_field_widget span { display: inline; color: inherit; font: inherit; white-space: normal; }
+    &.o_pendiente, &.o_larga { background: za(falta-fondo, #FFF4D6); border-color: za(falta-linea, #E8D29A); color: za(falta, #7A4300); }
+    &.o_validado, &.o_cuadra { background: za(bien-fondo, #E6F4EC); border-color: za(bien-linea, #BFE0CC); color: za(bien, #0F6B3C); }
+    &.o_rechazado, &.o_no_cuadra { background: za(mal-fondo, #FDECEC); border-color: za(mal-linea, #F0B8B8); color: za(mal, #A61B1B); }
+    &.o_forma { background: za(azul-100, #E4ECFD); border-color: za(azul-borde, #C3D2F6); color: za(azul-fuerte, #0F3591); }
+}
+
+.o_za_cmp_validar, .o_za_cmp_rechazar, .o_za_cmp_rechazar_solido, .o_za_cmp_enlace {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 22px;
+    border: 1.5px solid transparent;
+    border-radius: 14px;
+    font: 600 15px/1 var(--za-f-sub, "Oswald", "Inter", sans-serif);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    &:focus-visible { outline: 3px solid za(foco, #1340B1); outline-offset: 2px; }
+    &:disabled { opacity: 0.6; cursor: default; }
+}
+.o_za_cmp_validar {
+    background: za(relleno, #1340B1);
+    border-color: za(relleno, #1340B1);
+    color: za(en-relleno, #FFFFFF);
+    &:hover:not(:disabled) { background: za(relleno-2, #0F3591); border-color: za(relleno-2, #0F3591); color: za(en-relleno, #FFFFFF); }
+}
+.o_za_cmp_rechazar {
+    background: za(superficie, #FFFFFF);
+    border-color: za(mal-linea, #F0B8B8);
+    color: za(mal, #A61B1B);
+    &:hover:not(:disabled) { background: za(mal-fondo, #FDECEC); border-color: za(mal, #A61B1B); color: za(mal, #A61B1B); }
+}
+.o_za_cmp_rechazar_solido {
+    background: za(rojo, #C62828);
+    border-color: za(rojo, #C62828);
+    color: za(en-rojo, #FFFFFF);
+    &:hover:not(:disabled) { background: za(rojo-2, #A61B1B); border-color: za(rojo-2, #A61B1B); color: za(en-rojo, #FFFFFF); }
+}
+.o_za_cmp_enlace {
+    min-height: 44px;
+    padding: 0 16px;
+    background: transparent;
+    border-color: za(azul-borde, #C3D2F6);
+    color: za(azul, #1340B1);
+    font-size: 13px;
+    &:hover:not(:disabled) { background: za(azul-suave, #F2F6FE); border-color: za(azul, #1340B1); color: za(azul, #1340B1); }
+}
+
+.o_za_cmp_rotulo {
+    display: block;
+    color: za(tinta-2, #44506A);
+    font: 600 12px/1.3 var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+// =========================================================================================================================
+// La bandeja de tarjetas
+// =========================================================================================================================
+.o_kanban_view.o_za_cmp_kanban {
+    background: za(fondo, #F6F5F2);
+    font-family: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+
+    .o_kanban_renderer {
+        background: za(fondo, #F6F5F2);
+        padding: 20px 24px 40px;
+        gap: 20px;
+        align-items: flex-start;
+    }
+
+    // Una columna por estado: sin fondo propio, con el título en Oswald y su cuenta al lado.
+    .o_kanban_group {
+        flex: 1 1 340px;
+        min-width: 300px;
+        max-width: 440px;
+        background: transparent;
+        border: 0;
+        padding: 0;
+    }
+    .o_kanban_header {
+        padding: 0 4px 12px;
+        background: transparent;
+        border: 0;
+        .o_column_title, .o_kanban_header_title {
+            color: za(marino, #0B1F52);
+            font: 600 16px/1.2 var(--za-f-sub, "Oswald", "Inter", sans-serif);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+        .o_kanban_config, .o_kanban_quick_add { display: none; }
+    }
+    .o_kanban_counter, .o_kanban_group_count { color: za(tinta-2, #44506A); font-variant-numeric: tabular-nums; }
+
+    // La tarjeta: blanca, borde fino, radio de 16 px, sin sombra.
+    .o_kanban_record.o_za_cmp_card {
+        display: block;
+        width: auto;
+        margin: 0 0 16px;
+        padding: 0;
+        overflow: hidden;
+        background: za(superficie, #FFFFFF);
+        border: 1px solid za(linea, #E4E8F0);
+        border-radius: 16px;
+        box-shadow: none;
+        color: za(tinta, #0E1A33);
+        transition: border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        &:hover { border-color: za(azul-borde, #C3D2F6); box-shadow: none; }
+        &:focus-visible { outline: 3px solid za(foco, #1340B1); outline-offset: 2px; }
+    }
+
+    // La miniatura GRANDE del comprobante (se ve la parte de arriba del recibo: el monto y la referencia).
+    .o_za_cmp_foto {
+        position: relative;
+        height: 240px;
+        background: za(perla, #EEF1F6);
+        border-bottom: 1px solid za(linea, #E4E8F0);
+        .o_za_cmp_miniatura { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+        .o_za_cmp_sin_imagen {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            height: 100%;
+            padding: 16px;
+            color: za(tinta-2, #44506A);
+            font-size: 14px;
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+        .o_za_cmp_estado { position: absolute; top: 12px; left: 12px; }
+    }
+
+    .o_za_cmp_cuerpo { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 6px; }
+    .o_za_cmp_cliente {
+        color: za(marino, #0B1F52);
+        font: 600 19px/1.25 var(--za-f-sub, "Oswald", "Inter", sans-serif);
+        letter-spacing: 0.02em;
+        overflow-wrap: anywhere;
+    }
+    .o_za_cmp_pedido, .o_za_cmp_quien { color: za(tinta-2, #44506A); font-size: 14px; line-height: 1.4; }
+    .o_za_cmp_monto_fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 2px; }
+    .o_za_cmp_monto {
+        color: za(marino, #0B1F52);
+        font: 400 30px/1.1 var(--za-f-titulo, "Anton", "Oswald", sans-serif);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+    }
+    .o_za_cmp_fila_chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .o_za_cmp_espera {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: za(tinta-2, #44506A);
+        font-size: 14px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        &.o_larga { color: za(falta, #7A4300); }
+    }
+
+    .o_za_cmp_acciones { display: flex; gap: 12px; padding: 12px 18px 18px; }
+    .o_za_cmp_acciones > button { flex: 1 1 0; min-width: 0; }
+}
+
+// El celular: cada tarjeta es una columna entera, los botones llenan el ancho.
+.o_kanban_view.o_za_cmp_kanban.o_kanban_mobile, .o_kanban_view.o_za_cmp_kanban.o_kanban_mobile.o_kanban_grouped {
+    .o_kanban_renderer { padding: 12px 16px 32px; }
+    .o_kanban_group { flex: 1 1 100%; min-width: 0; max-width: none; }
+    .o_za_cmp_foto { height: 220px; }
+    .o_za_cmp_acciones > button { min-height: 48px; }
+}
+
+// =========================================================================================================================
+// El comprobante abierto
+// =========================================================================================================================
+.o_form_view.o_za_cmp_form {
+    background: za(fondo, #F6F5F2);
+    font-family: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+
+    .o_form_sheet_bg { background: za(fondo, #F6F5F2); border: 0; }
+    .o_form_sheet {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px;
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .o_za_cmp_pagina {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+        gap: 24px;
+        align-items: start;
+    }
+    .o_za_cmp_col_foto { position: sticky; top: 16px; min-width: 0; }
+    .o_za_cmp_col_resumen { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+    // La imagen GRANDE, entera (no recortada), en su marco.
+    .o_za_cmp_marco {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 320px;
+        padding: 16px;
+        background: za(superficie, #FFFFFF);
+        border: 1px solid za(linea, #E4E8F0);
+        border-radius: 16px;
+    }
+    .o_za_cmp_imagen, .o_za_cmp_imagen.o_field_image { display: flex; justify-content: center; width: 100%; }
+    .o_za_cmp_imagen img {
+        display: block;
+        width: auto !important;
+        height: auto !important;
+        max-width: 100% !important;
+        max-height: min(78vh, 920px) !important;
+        object-fit: contain;
+        border-radius: 12px;
+        background: za(perla, #EEF1F6);
+    }
+    .o_za_cmp_documento { text-align: center; color: za(tinta-2, #44506A); }
+
+    .o_za_cmp_tarjeta {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 20px 22px;
+        background: za(superficie, #FFFFFF);
+        border: 1px solid za(linea, #E4E8F0);
+        border-radius: 16px;
+        box-shadow: none;
+    }
+    .o_za_cmp_fila_chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .o_za_cmp_cliente {
+        margin: 4px 0 0;
+        color: za(marino, #0B1F52);
+        font: 400 34px/1.1 var(--za-f-titulo, "Anton", "Oswald", sans-serif);
+        letter-spacing: 0.01em;
+        text-transform: uppercase;
+        overflow-wrap: anywhere;
+        .o_field_widget { display: inline; font: inherit; color: inherit; }
+        a, .o_form_uri { color: inherit; }
+    }
+    .o_za_cmp_sub, .o_za_cmp_nota, .o_za_cmp_quien { margin: 0; color: za(tinta-2, #44506A); font-size: 14.5px; line-height: 1.5; }
+    .o_za_cmp_nota { color: za(tinta, #0E1A33); font-size: 16px; }
+
+    .o_za_cmp_datos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+    .o_za_cmp_dato { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 15px; color: za(tinta, #0E1A33); }
+    .o_za_cmp_dato .o_field_widget { display: block; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .o_za_cmp_dato a, .o_za_cmp_dato .o_form_uri { color: za(azul, #1340B1); }
+    .o_za_cmp_dato_monto { grid-column: 1 / -1; }
+    .o_za_cmp_monto, .o_za_cmp_monto .o_input {
+        color: za(marino, #0B1F52);
+        font: 400 44px/1.05 var(--za-f-titulo, "Anton", "Oswald", sans-serif);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+    }
+    .o_za_cmp_monto_chico { font-weight: 600; }
+    .o_za_cmp_datos .o_za_cmp_enlace { grid-column: 1 / -1; justify-self: start; }
+    .o_za_cmp_resuelto .o_za_cmp_dato { margin-top: 0; }
+
+    // «Solo Caja confirma el pago»: una línea clara, en tinte azul suave.
+    .o_za_cmp_aviso {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin: 0;
+        padding: 14px 18px;
+        background: za(azul-suave, #F2F6FE);
+        border: 1px solid za(azul-borde, #C3D2F6);
+        border-radius: 14px;
+        color: za(azul-fuerte, #0F3591);
+        font-size: 14.5px;
+        font-weight: 600;
+        line-height: 1.45;
+        .fa { margin-top: 2px; }
+    }
+
+    .o_za_cmp_acciones { display: flex; gap: 12px; }
+    .o_za_cmp_acciones > button { flex: 1 1 0; min-width: 0; }
+}
+
+// Celular: una columna (la imagen arriba) y los botones FIJOS abajo, siempre a la mano.
+@media (max-width: 767.98px) {
+    .o_form_view.o_za_cmp_form {
+        .o_form_sheet { padding: 12px 16px 128px; }
+        .o_za_cmp_pagina { display: flex; flex-direction: column; gap: 16px; }
+        .o_za_cmp_col_foto { position: static; }
+        .o_za_cmp_marco { min-height: 0; padding: 10px; }
+        .o_za_cmp_imagen img { max-height: 62vh !important; }
+        .o_za_cmp_cliente { font-size: 28px; }
+        .o_za_cmp_monto, .o_za_cmp_monto .o_input { font-size: 38px; }
+        .o_za_cmp_tarjeta { padding: 16px; }
+        .o_za_cmp_datos { grid-template-columns: 1fr; gap: 14px; }
+        .o_za_cmp_acciones {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 30;
+            gap: 12px;
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+            background: za(superficie, #FFFFFF);
+            border-top: 1px solid za(linea, #E4E8F0);
+        }
+        .o_za_cmp_acciones > button { min-height: 52px; }
+    }
+}
+
+// =========================================================================================================================
+// Los dos asistentes (Validar y Rechazar con motivo) y la lista de segunda mano
+// =========================================================================================================================
+.o_form_view.o_za_cmp_dialogo {
+    font-family: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+    .o_za_cmp_nota_dialogo { margin: 12px 0 0; color: za(tinta-2, #44506A); font-size: 14px; line-height: 1.5; }
+}
+.modal-footer .o_za_cmp_validar, .modal-footer .o_za_cmp_rechazar_solido { min-height: 48px; }
+
+.o_list_view.o_za_cmp_lista {
+    .o_list_number, .o_field_monetary { font-variant-numeric: tabular-nums; }
+}

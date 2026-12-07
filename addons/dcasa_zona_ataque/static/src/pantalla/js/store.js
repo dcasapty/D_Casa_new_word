@@ -67,6 +67,9 @@ export class ZaStore {
         // La lista de hoy que armó Sofía (el aviso de arriba); ``null`` si no hay o la función no está
         this.lote = null;
         this.ultimoLote = 0;
+        // La puesta en marcha (solo Gerencia y administración): lo que trae ``za_puesta_en_marcha`` para el aviso de arriba
+        this.puesta = null;
+        this.puestaOculta = false;
         // El día de la persona
         this.esfuerzo = { mensajes: 0, horas: 0 };
         // Qué se ve
@@ -129,6 +132,11 @@ export class ZaStore {
         return null;
     }
 
+    /** El aviso discreto de la puesta en marcha: solo Gerencia y administración, solo si hay algo en «falta». */
+    get avisoPuesta() {
+        return this.puesta && this.puesta.faltan > 0 && !this.puestaOculta ? this.puesta : null;
+    }
+
     get seleccionado() {
         return this.casos.find((c) => c.id === this.seleccionadoId) || null;
     }
@@ -160,6 +168,20 @@ export class ZaStore {
             this.cargarEsfuerzo();
             this.latido();
             this.cargarLote();
+            this.cargarPuesta();
+        }
+    }
+
+    /** Una sola vez al abrir y sin estorbar: si algo falla, simplemente no hay aviso (la pantalla sigue). */
+    async cargarPuesta() {
+        if (!this.esGerencia || !(this.estado.funciones || []).includes("za_puesta_en_marcha")) {
+            this.puesta = null;
+            return;
+        }
+        try {
+            this.puesta = await this.orm.silent.call(MODELO, "za_puesta_en_marcha", []);
+        } catch {
+            this.puesta = null;
         }
     }
 

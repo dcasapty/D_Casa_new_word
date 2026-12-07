@@ -36,6 +36,8 @@ salida);
         'views/menus.xml',
         'data/ir_cron_medicion.xml',
         'views/resultados_views.xml',
+        # CRM › Zona de Ataque › Puesta en marcha (cuelga del menú de la Zona, que ya existe aquí).
+        'views/pantalla_puesta_en_marcha_views.xml',
         # Envíos especiales: los mensajes del envío masivo, sus listas y la ficha marcada «Cliente de la Zona».
         'data/za_plantillas.xml',
         'views/lote_views.xml',
@@ -44,6 +46,8 @@ salida);
         'web.assets_backend': [
             # La marca de la Zona en variables --za-* (antes que las pantallas: la de trabajo y la de Gerencia la leen).
             'dcasa_zona_ataque/static/src/comun/za_marca.scss',
+            # La bandeja de comprobantes de Caja (static/src/comprobantes): su noche sale de las variables --za-*.
+            'dcasa_zona_ataque/static/src/comprobantes/scss/*.scss',
             # La pantalla de resultados de Gerencia (static/src/resultados).
             'dcasa_zona_ataque/static/src/resultados/scss/*.scss',
             'dcasa_zona_ataque/static/src/resultados/js/*.js',

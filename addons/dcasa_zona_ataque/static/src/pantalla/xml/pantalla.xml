@@ -8,6 +8,7 @@
         <div class="o_action o_za" t-attf-class="{{ clases }}">
             <ZaEncabezado/>
             <ZaAvisoDePausa t-if="za.pausada"/>
+            <ZaAvisoPuesta t-if="za.avisoPuesta and !za.panel and !hayDetalle"/>
             <ZaBarra/>
             <ZaBannerLote t-if="za.bannerLote and !za.panel and !hayDetalle"/>
 

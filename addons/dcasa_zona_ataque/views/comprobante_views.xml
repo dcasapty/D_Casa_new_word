@@ -10,7 +10,7 @@
         <field name="name">dcasa.za.comprobante.list</field>
         <field name="model">dcasa.za.comprobante</field>
         <field name="arch" type="xml">
-            <list create="0" edit="0" delete="0" default_order="id desc"
+            <list class="o_za_cmp_lista" create="0" edit="0" delete="0" default_order="id desc"
                   decoration-warning="estado == 'pendiente'" decoration-muted="estado == 'rechazado'"
                   decoration-success="estado == 'validado'">
                 <field name="enviado_en" string="Llegó"/>
@@ -30,59 +30,194 @@
         </field>
     </record>
 
+    <!--
+        La bandeja de tarjetas (la vista de siempre de Caja): una tarjeta por comprobante, agrupadas por estado con lo
+        «Por validar» primero. La miniatura sale de ``/web/image`` sobre el campo ``imagen`` (que tiene los grupos de
+        Caja): quien no es Caja recibe la imagen de relleno, nunca el comprobante, y no hay ningún enlace público.
+    -->
+    <record id="vista_za_comprobante_kanban" model="ir.ui.view">
+        <field name="name">dcasa.za.comprobante.kanban</field>
+        <field name="model">dcasa.za.comprobante</field>
+        <field name="arch" type="xml">
+            <kanban class="o_za_cmp_kanban" default_group_by="estado" default_order="enviado_en desc"
+                    create="0" edit="0" delete="0" quick_create="0" group_create="0" group_delete="0"
+                    group_edit="0" records_draggable="0" groups_draggable="0" sample="0">
+                <field name="estado"/>
+                <field name="partner_id"/>
+                <field name="orden_id"/>
+                <field name="currency_id"/>
+                <field name="monto_esperado"/>
+                <field name="forma"/>
+                <field name="enviado_por"/>
+                <field name="espera_texto"/>
+                <field name="espera_larga"/>
+                <field name="propuesta"/>
+                <field name="imagen" groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                <field name="archivo_nombre" groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                <templates>
+                    <t t-name="card" class="o_za_cmp_card">
+                        <t t-set="pendiente" t-value="record.estado.raw_value == 'pendiente'"/>
+                        <div class="o_za_cmp_foto">
+                            <img t-if="record.imagen.raw_value" class="o_za_cmp_miniatura" loading="lazy"
+                                 alt="Comprobante del cliente"
+                                 t-att-src="'/web/image/dcasa.za.comprobante/' + record.id.raw_value + '/imagen/520x520'"/>
+                            <div t-elif="record.archivo_nombre.raw_value" class="o_za_cmp_sin_imagen">
+                                <i class="fa fa-file-o" role="img" aria-label="Archivo"/>
+                                <field name="archivo_nombre"/>
+                            </div>
+                            <div t-else="" class="o_za_cmp_sin_imagen">Sin imagen</div>
+                            <span t-attf-class="o_za_cmp_chip o_za_cmp_estado o_#{record.estado.raw_value}">
+                                <field name="estado"/>
+                            </span>
+                        </div>
+                        <div class="o_za_cmp_cuerpo">
+                            <div class="o_za_cmp_cliente"><field name="partner_id"/></div>
+                            <div class="o_za_cmp_pedido">Pedido <field name="orden_id"/></div>
+                            <div class="o_za_cmp_monto_fila">
+                                <span class="o_za_cmp_rotulo">Esperado</span>
+                                <field name="monto_esperado" widget="monetary" class="o_za_cmp_monto"/>
+                            </div>
+                            <div class="o_za_cmp_fila_chips">
+                                <span t-if="record.forma.raw_value" class="o_za_cmp_chip o_forma"><field name="forma"/></span>
+                                <span t-else="" class="o_za_cmp_chip">Sin forma de pago</span>
+                                <span t-if="record.propuesta.raw_value"
+                                      t-attf-class="o_za_cmp_chip o_#{record.propuesta.raw_value}">
+                                    El agente dice: <field name="propuesta"/>
+                                </span>
+                            </div>
+                            <div t-attf-class="o_za_cmp_espera #{record.espera_larga.raw_value ? 'o_larga' : ''}">
+                                <i class="fa fa-clock-o" role="img" aria-label="Reloj"/>
+                                <field name="espera_texto"/>
+                            </div>
+                            <div class="o_za_cmp_quien">Lo mandó <field name="enviado_por"/></div>
+                        </div>
+                        <div t-if="pendiente" class="o_za_cmp_acciones">
+                            <button type="object" name="action_rechazar" class="o_za_cmp_rechazar">Rechazar</button>
+                            <button type="object" name="action_validar" class="o_za_cmp_validar">Validar</button>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!--
+        El comprobante abierto: la imagen GRANDE al lado del resumen del pedido (en el celular, una columna: la imagen
+        arriba y los botones fijos abajo). Los botones son los de siempre (``action_validar`` / ``action_rechazar``):
+        aquí solo cambia cómo se ve. La imagen sigue siendo del campo ``imagen`` (con los grupos de Caja).
+    -->
     <record id="vista_za_comprobante_form" model="ir.ui.view">
         <field name="name">dcasa.za.comprobante.form</field>
         <field name="model">dcasa.za.comprobante</field>
         <field name="arch" type="xml">
-            <form create="0" edit="0" delete="0">
-                <header>
-                    <button name="action_validar" type="object" string="Validar" class="btn-primary"
-                            invisible="estado != 'pendiente'"/>
-                    <button name="action_rechazar" type="object" string="Rechazar" invisible="estado != 'pendiente'"/>
-                    <button name="action_ver_pedido" type="object" string="Ver el pedido"/>
-                    <field name="estado" widget="statusbar" statusbar_visible="pendiente,validado"/>
-                </header>
+            <form create="0" edit="0" delete="0" class="o_za_cmp_form">
+                <field name="estado" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="espera_larga" invisible="1"/>
                 <sheet>
-                    <div class="oe_title">
-                        <h1><field name="partner_id" readonly="1"/></h1>
-                        <p class="text-muted">
-                            Lo mandó la persona de la Zona de Ataque. Compara la imagen con el pedido y el monto esperado:
-                            solo Caja confirma el pago.
-                        </p>
+                    <div class="o_za_cmp_pagina">
+                        <div class="o_za_cmp_col_foto">
+                            <div class="o_za_cmp_marco">
+                                <field name="imagen" widget="image" nolabel="1" class="o_za_cmp_imagen"
+                                       options="{'size': [0, 1100]}" invisible="not imagen"
+                                       groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                                <div class="o_za_cmp_documento" invisible="imagen or not archivo">
+                                    <p>Este comprobante no es una imagen: descárgalo para verlo.</p>
+                                    <field name="archivo" filename="archivo_nombre" nolabel="1"
+                                           groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                                </div>
+                                <field name="archivo_nombre" invisible="1" groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
+                            </div>
+                        </div>
+                        <div class="o_za_cmp_col_resumen">
+                            <div class="o_za_cmp_tarjeta o_za_cmp_cabeza">
+                                <div class="o_za_cmp_fila_chips">
+                                    <span class="o_za_cmp_chip o_pendiente" invisible="estado != 'pendiente'">Por validar</span>
+                                    <span class="o_za_cmp_chip o_validado" invisible="estado != 'validado'">Validado</span>
+                                    <span class="o_za_cmp_chip o_rechazado" invisible="estado != 'rechazado'">Rechazado</span>
+                                    <span class="o_za_cmp_chip o_larga" invisible="not espera_larga">
+                                        <field name="espera_texto" nolabel="1"/>
+                                    </span>
+                                    <span class="o_za_cmp_chip" invisible="espera_larga">
+                                        <field name="espera_texto" nolabel="1"/>
+                                    </span>
+                                </div>
+                                <h1 class="o_za_cmp_cliente"><field name="partner_id" readonly="1" nolabel="1"/></h1>
+                                <p class="o_za_cmp_sub">Lo mandó la persona de la Zona de Ataque. Compara la imagen con el pedido
+                                    y con el monto esperado antes de decidir.</p>
+                            </div>
+                            <div class="o_za_cmp_tarjeta o_za_cmp_datos">
+                                <div class="o_za_cmp_dato o_za_cmp_dato_monto">
+                                    <span class="o_za_cmp_rotulo">Monto esperado</span>
+                                    <field name="monto_esperado" widget="monetary" nolabel="1" class="o_za_cmp_monto"/>
+                                </div>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Cómo dijo que pagó</span>
+                                    <field name="forma" nolabel="1" placeholder="No lo dijo"/>
+                                </div>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Pedido</span>
+                                    <field name="orden_id" nolabel="1"/>
+                                </div>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Factura</span>
+                                    <field name="factura_id" nolabel="1"/>
+                                </div>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Lo mandó a Caja (la persona de la Zona)</span>
+                                    <field name="enviado_por" nolabel="1"/>
+                                </div>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Llegó</span>
+                                    <field name="enviado_en" nolabel="1"/>
+                                </div>
+                                <button name="action_ver_pedido" type="object" class="o_za_cmp_enlace">Ver el pedido</button>
+                            </div>
+                            <div class="o_za_cmp_tarjeta o_za_cmp_agente" invisible="not propuesta">
+                                <span class="o_za_cmp_rotulo">Lo que propuso el agente (no valida nada)</span>
+                                <div class="o_za_cmp_fila_chips">
+                                    <span class="o_za_cmp_chip o_cuadra" invisible="propuesta != 'cuadra'">El agente dice: cuadra</span>
+                                    <span class="o_za_cmp_chip o_no_cuadra" invisible="propuesta != 'no_cuadra'">El agente dice: no cuadra</span>
+                                    <field name="propuesta" invisible="1"/>
+                                </div>
+                                <p class="o_za_cmp_nota"><field name="propuesta_nota" nolabel="1"/></p>
+                                <p class="o_za_cmp_quien">
+                                    <field name="propuesta_por" nolabel="1"/> · <field name="propuesta_en" nolabel="1"/>
+                                </p>
+                            </div>
+                            <div class="o_za_cmp_tarjeta o_za_cmp_resuelto" invisible="estado == 'pendiente'">
+                                <span class="o_za_cmp_rotulo">Cómo se resolvió</span>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Lo resolvió</span>
+                                    <field name="resuelto_por" nolabel="1"/>
+                                </div>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Cuándo</span>
+                                    <field name="resuelto_en" nolabel="1"/>
+                                </div>
+                                <div class="o_za_cmp_dato" invisible="estado != 'validado'">
+                                    <span class="o_za_cmp_rotulo">Monto registrado</span>
+                                    <field name="monto_pagado" widget="monetary" nolabel="1" class="o_za_cmp_monto_chico"/>
+                                </div>
+                                <div class="o_za_cmp_dato" invisible="estado != 'validado'">
+                                    <span class="o_za_cmp_rotulo">Pago registrado</span>
+                                    <field name="pago_id" nolabel="1"/>
+                                </div>
+                                <div class="o_za_cmp_dato" invisible="estado != 'rechazado'">
+                                    <span class="o_za_cmp_rotulo">Por qué se rechazó</span>
+                                    <field name="motivo_rechazo" nolabel="1"/>
+                                </div>
+                            </div>
+                            <p class="o_za_cmp_aviso" role="note">
+                                <i class="fa fa-lock" role="img" aria-label="Candado"/>
+                                Solo Caja confirma el pago. La persona de la Zona y los agentes de IA no validan nada.
+                            </p>
+                            <div class="o_za_cmp_acciones" invisible="estado != 'pendiente'">
+                                <button name="action_rechazar" type="object" class="o_za_cmp_rechazar">Rechazar</button>
+                                <button name="action_validar" type="object" class="o_za_cmp_validar">Validar</button>
+                            </div>
+                        </div>
                     </div>
-                    <group>
-                        <group string="El pedido">
-                            <field name="orden_id"/>
-                            <field name="factura_id"/>
-                            <field name="monto_esperado" widget="monetary"/>
-                            <field name="currency_id" invisible="1"/>
-                            <field name="forma"/>
-                            <field name="enviado_por"/>
-                            <field name="enviado_en"/>
-                        </group>
-                        <group string="El comprobante del cliente">
-                            <field name="imagen" widget="image" options="{'size': [0, 520]}" nolabel="1"
-                                   invisible="not imagen"
-                                   groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
-                            <field name="archivo" filename="archivo_nombre" invisible="imagen or not archivo"
-                                   groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
-                            <field name="archivo_nombre" invisible="1"
-                                   groups="dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system"/>
-                        </group>
-                    </group>
-                    <group string="Lo que propuso el agente (no valida nada)" invisible="not propuesta">
-                        <field name="propuesta"/>
-                        <field name="propuesta_nota"/>
-                        <field name="propuesta_por"/>
-                        <field name="propuesta_en"/>
-                    </group>
-                    <group string="Cómo se resolvió" invisible="estado == 'pendiente'">
-                        <field name="resuelto_por"/>
-                        <field name="resuelto_en"/>
-                        <field name="monto_pagado" widget="monetary" invisible="estado != 'validado'"/>
-                        <field name="pago_id" invisible="estado != 'validado'"/>
-                        <field name="motivo_rechazo" invisible="estado != 'rechazado'"/>
-                    </group>
                 </sheet>
             </form>
         </field>
@@ -114,8 +249,7 @@
     <record id="accion_za_comprobantes" model="ir.actions.act_window">
         <field name="name">Comprobantes de la Zona</field>
         <field name="res_model">dcasa.za.comprobante</field>
-        <field name="view_mode">list,form</field>
-        <field name="context">{'search_default_pendientes': 1}</field>
+        <field name="view_mode">kanban,list,form</field>
         <field name="path">zona-comprobantes</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No hay comprobantes por validar.</p>
@@ -133,7 +267,7 @@
         <field name="name">dcasa.za.comprobante.validar.form</field>
         <field name="model">dcasa.za.comprobante.validar</field>
         <field name="arch" type="xml">
-            <form>
+            <form class="o_za_cmp_dialogo">
                 <div class="alert alert-warning" role="alert" invisible="not aviso">
                     <field name="aviso" readonly="1"/>
                 </div>
@@ -151,13 +285,13 @@
                         <field name="fecha"/>
                     </group>
                 </group>
-                <p class="text-muted">
+                <p class="o_za_cmp_nota_dialogo">
                     Esto registra el pago igual que «Pagar» en la factura: el primer abono es de al menos la mitad del
                     total (si es menos, lo registra Gerencia).
                 </p>
                 <footer>
                     <button name="action_confirmar" type="object" string="Registrar el pago y validar"
-                            class="btn-primary" data-hotkey="q" invisible="not factura_id"/>
+                            class="btn-primary o_za_cmp_validar" data-hotkey="q" invisible="not factura_id"/>
                     <button string="Cancelar" class="btn-secondary" special="cancel" data-hotkey="x"/>
                 </footer>
             </form>
@@ -168,13 +302,13 @@
         <field name="name">dcasa.za.comprobante.rechazar.form</field>
         <field name="model">dcasa.za.comprobante.rechazar</field>
         <field name="arch" type="xml">
-            <form>
+            <form class="o_za_cmp_dialogo">
                 <group>
                     <field name="comprobante_id" invisible="1"/>
                     <field name="motivo" placeholder="Por ejemplo: el monto no coincide con el pedido"/>
                 </group>
                 <footer>
-                    <button name="action_confirmar" type="object" string="Rechazar" class="btn-primary"
+                    <button name="action_confirmar" type="object" string="Rechazar" class="btn-primary o_za_cmp_rechazar_solido"
                             data-hotkey="q"/>
                     <button string="Cancelar" class="btn-secondary" special="cancel" data-hotkey="x"/>
                 </footer>

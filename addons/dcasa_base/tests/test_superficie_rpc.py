@@ -1179,6 +1179,11 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_latido'): ZONA_API + ' Solo la persona de la Zona (y Gerencia).',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_esfuerzo'):
         ZONA_API + ' La persona ve el suyo; Gerencia, el de todas.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_puesta_en_marcha'):
+        'Solo Gerencia y administración (_za_quien con solo_gerencia; un agente no, aunque tenga esos grupos): solo '
+        'lee y arma la lista de qué falta encender; no cambia nada, no sugiere cifras de negocio y no devuelve '
+        'secretos (de la cuenta bancaria solo los últimos números); cada chequeo va en su propio try y lo único que '
+        'sale a la red es una pregunta corta al Worker de Juan.',
     ('dcasa_zona_ataque', 'dcasa.za.evento', 'write'): 'Bloquea: el libro de la Zona no se edita.',
     ('dcasa_zona_ataque', 'dcasa.za.evento', 'unlink'): 'Bloquea: el libro de la Zona no se borra.',
     ('dcasa_zona_ataque', 'dcasa.za.ruta', 'write'): 'Bloquea: la ruta del cliente no se edita.',

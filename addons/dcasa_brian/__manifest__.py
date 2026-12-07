@@ -31,6 +31,11 @@ incluso con modelos pequeños. Ver docs/BRIAN.md.
             'dcasa_brian/static/src/js/*.js',
             'dcasa_brian/static/src/xml/*.xml',
         ],
+        # La noche de la pantalla «Agentes de IA» (azul medianoche suave): solo en el paquete oscuro y DESPUÉS de la
+        # hoja clara, para pisar sus variables. Va en su propia carpeta para que el comodín de la clara no la alcance.
+        'web.assets_web_dark': [
+            'dcasa_brian/static/src/oscuro/*.dark.scss',
+        ],
     },
     'external_dependencies': {'python': []},
     'installable': True,

@@ -28,6 +28,8 @@ GRUPOS_DE_CAJA = 'dcasa_base.group_caja,account.group_account_user,account.group
 ESTADOS = [('pendiente', 'Por validar'), ('validado', 'Validado'), ('rechazado', 'Rechazado')]
 FORMAS = [('yappy', 'Yappy'), ('transferencia', 'Transferencia'), ('otra', 'Otra')]
 PROPUESTAS = [('cuadra', 'Cuadra'), ('no_cuadra', 'No cuadra')]
+# Solo pinta de ámbar lo que lleva rato esperando en la bandeja (no cambia nada del dinero ni de quién valida).
+ESPERA_LARGA_MINUTOS = 30
 MAX_MOTIVO = 300
 MAX_NOTA = 300
 # Lo único que se escribe sin ser el servidor: Odoo guarda el adjunto principal al comentar.
@@ -42,6 +44,19 @@ def es_caja(usuario):
     if not usuario or usuario._brian_es_agente():
         return False
     return bool(usuario._dcasa_puede_cobrar())
+
+
+def _duracion_texto(env, minutos):
+    """``7 min``, ``2 h 15 min``, ``3 días``: lo que dura algo, en palabras cortas."""
+    if minutos < 1:
+        return env._('menos de 1 min')
+    if minutos < 60:
+        return env._('%s min', minutos)
+    horas, resto = divmod(minutos, 60)
+    if horas < 24:
+        return env._('%(horas)s h %(minutos)s min', horas=horas, minutos=resto) if resto else env._('%s h', horas)
+    dias = horas // 24
+    return env._('1 día') if dias == 1 else env._('%s días', dias)
 
 
 class ZaComprobante(models.Model):
@@ -73,7 +88,9 @@ class ZaComprobante(models.Model):
         help='Lo que falta por cobrar de la factura del pedido (o el total del pedido si todavía no tiene factura), '
              'al mandarlo a Caja. Lo calcula el sistema: nadie lo escribe.')
     forma = fields.Selection(FORMAS, 'Cómo dijo que pagó', readonly=True)
-    estado = fields.Selection(ESTADOS, default='pendiente', required=True, readonly=True, index=True)
+    # ``group_expand``: en la bandeja de tarjetas las columnas salen siempre en este orden (por validar primero).
+    estado = fields.Selection(ESTADOS, default='pendiente', required=True, readonly=True, index=True,
+                              group_expand=True)
     motivo_rechazo = fields.Char('Por qué se rechazó', readonly=True)
     resuelto_por = fields.Many2one('res.users', 'Lo resolvió', readonly=True, ondelete='set null')
     resuelto_en = fields.Datetime('Resuelto el', readonly=True)
@@ -85,6 +102,10 @@ class ZaComprobante(models.Model):
     propuesta_nota = fields.Char('Nota del agente', readonly=True)
     propuesta_por = fields.Many2one('res.users', 'Quién propuso', readonly=True, ondelete='set null')
     propuesta_en = fields.Datetime('Propuesta el', readonly=True)
+    # Solo para mirar en la bandeja (no se guardan): cuánto lleva esperando (o cuánto tardó en resolverse).
+    espera_minutos = fields.Integer('Minutos', compute='_compute_espera')
+    espera_larga = fields.Boolean('Lleva rato', compute='_compute_espera')
+    espera_texto = fields.Char('Espera', compute='_compute_espera')
 
     # Un mismo mensaje no se manda dos veces a Caja (un rechazado sí se puede volver a mandar).
     _un_mensaje_vigente = models.UniqueIndex(
@@ -101,6 +122,22 @@ class ZaComprobante(models.Model):
             comprobante.name = self.env._('Comprobante de %(cliente)s · %(orden)s',
                                           cliente=comprobante.partner_id.display_name or '',
                                           orden=comprobante.orden_id.name or '')
+
+    @api.depends('estado', 'enviado_en', 'resuelto_en')
+    def _compute_espera(self):
+        """«Lleva 12 min esperando» (por validar) o «Se resolvió en 7 min» (ya resuelto). Es solo para que la bandeja diga
+        cuánto lleva cada uno; no cambia nada."""
+        ahora = fields.Datetime.now()
+        for comprobante in self:
+            pendiente = comprobante.estado == 'pendiente'
+            llego = comprobante.enviado_en
+            fin = ahora if pendiente or not comprobante.resuelto_en else comprobante.resuelto_en
+            minutos = max(0, int((fin - llego).total_seconds() // 60)) if llego else 0
+            duracion = _duracion_texto(self.env, minutos)
+            comprobante.espera_minutos = minutos
+            comprobante.espera_larga = pendiente and minutos >= ESPERA_LARGA_MINUTOS
+            comprobante.espera_texto = self.env._('Lleva %s esperando', duracion) if pendiente \
+                else self.env._('Se resolvió en %s', duracion)
 
     @api.depends('adjunto_ids')
     def _compute_archivo(self):
