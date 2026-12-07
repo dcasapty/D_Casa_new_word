@@ -172,6 +172,8 @@
                         <field name="mensaje_bienvenida" placeholder="Lo primero que dice el asistente"/>
                         <field name="texto_privacidad_corto"/>
                         <field name="palabras_prohibidas" placeholder="Una palabra por línea"/>
+                        <field name="competidores" placeholder="Una tienda por línea"/>
+                        <field name="dominios_permitidos" placeholder="Una página por línea. Ejemplo: tienda.ejemplo.com"/>
                         <field name="lecciones_aprendidas"
                                placeholder="Una por línea. Ejemplo: cuando pregunten por la garantía, di que una vendedora se la confirma."/>
                     </group>

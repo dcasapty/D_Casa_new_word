@@ -8,9 +8,10 @@ from unittest.mock import patch
 from freezegun import freeze_time
 
 from odoo import fields
+from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.tests.common import respuesta_http
 from odoo.exceptions import UserError
-from odoo.tests import tagged
+from odoo.tests import BaseCase, tagged
 
 from .common import AHORA
 from .common_envios import SALUD_QR_CAIDO, EnviosCase
@@ -475,3 +476,24 @@ class TestTextosDeAvisos(FrenosCase):
         self.assertTrue(linea)
         self.assertNotIn('61012603', linea.texto)
         self.assertNotIn('+507', linea.texto)
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# La baja dicha con otras palabras
+# ----------------------------------------------------------------------------------------------------------------
+
+@tagged('post_install', '-at_install')
+class TestLaBajaConOtrasPalabras(BaseCase):
+
+    def test_otras_formas_de_pedir_la_baja_tambien_cuentan(self):
+        for texto in ('Bájenme de la lista', 'bajame de la lista por favor', 'Sáquenme de su lista',
+                      'sacame de la lista', 'Unsubscribe', 'quiero cancelar la suscripción',
+                      'cancelen mi suscripcion'):
+            with self.subTest(texto=texto):
+                self.assertTrue(H.pide_no_contactar(texto))
+
+    def test_sin_falsos_positivos(self):
+        for texto in ('Bájame el precio de la lista de precios', 'baja el precio de la cama', 'la lista de bodas',
+                      'Quiero suscribirme a las ofertas', 'me gustaría ver la lista de camas', 'bajamos de la lista'):
+            with self.subTest(texto=texto):
+                self.assertFalse(H.pide_no_contactar(texto))

@@ -248,6 +248,11 @@ _PIDE_NO_CONTACTAR = re.compile(
     r'|no\s+quiero\s+(?:que\s+me\s+(?:escriban|escribas|contacten|contactes|llamen|llames)|mas\s+mensajes)'
     r'|no\s+(?:me\s+)?interesa\s+(?:que\s+me\s+)?(?:escriban|escribas|contacten|contactes)'
     r'|borra(?:n)?\s+mi\s+numero'
+    # «Bájenme de la lista», «sáquenme de su lista», «unsubscribe», «cancelar la suscripción»: la forma de decirlo de
+    # quien ya vio la frase de baja de un boletín (no «baja el precio de la lista»).
+    r'|(?:baj|saqu|sac)(?:a|e|en)(?:me|nos)\s+de\s+(?:la|esta|su|sus)\s+lista(?!\s+de\s+precios)'
+    r'|unsubscribe'
+    r'|cancel(?:ar|a|o|en)\s+(?:la\s+|mi\s+|esta\s+)?suscripcion'
     r')\b')
 
 
