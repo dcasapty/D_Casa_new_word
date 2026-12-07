@@ -176,3 +176,7 @@ pantalla «Puesta en marcha». Receta de producción (solo con su «sí»): PR c
   cierre de una venta ajena, un error de base en la Puesta en marcha) la dejaban. Ahora esas pruebas la capturan con
   `assertLogs` (y de paso comprueban que se registra). Las 3 clases: 44 pruebas, 0 fallas, 0 líneas ERROR. CI nuevo
   lanzado con `desplegar_en=ninguno`.
+- 2026-12-07 · **La dueña aprobó las capturas** y eligió (en el chat, opción múltiple) **«Tienda de prueba primero»**.
+  Se canceló el CI sin despliegue 47827793822 y se lanzó la corrida 47828985646 con `desplegar_en=staging` (mismo
+  commit `2a20552`; despliega solo si todas las pruebas pasan). **Producción sigue esperando otro «sí» suyo** después
+  de que revise staging; el PR sigue en borrador.
