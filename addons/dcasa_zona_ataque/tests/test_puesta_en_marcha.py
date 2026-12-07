@@ -304,7 +304,7 @@ class TestPuestaEnMarcha(MedicionCase):
     def test_un_error_de_base_de_datos_en_un_chequeo_tampoco_tira_la_lista(self):
         def roto(self_):
             self_.env.cr.execute('SELECT * FROM tabla_que_no_existe')
-        with patch.object(type(self.Caso), '_pm_chequeo_personas', roto):
+        with patch.object(type(self.Caso), '_pm_chequeo_personas', roto), self.assertLogs('odoo.sql_db', 'ERROR'):
             datos = self.lista()
         self.assertEqual(next(i for g in datos['grupos'] for i in g['items'] if i['clave'] == 'personas')['estado'],
                          'cuidado')

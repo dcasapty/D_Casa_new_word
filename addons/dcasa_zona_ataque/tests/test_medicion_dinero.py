@@ -153,7 +153,9 @@ class TestElCasoTieneQueSerDelCliente(DineroCase):
         pedido.sudo().action_confirm()
         factura = pedido.sudo()._create_invoices()
         factura.action_post()
-        self.cobra_caja(factura)
+        # El cierre de esa venta ajena falla adentro y queda en el registro; el pago sigue.
+        with self.assertLogs('odoo.addons.dcasa_zona_ataque.models.cierre_pago', 'ERROR'):
+            self.cobra_caja(factura)
         self.assertFalse(self.la_venta(factura), 'una venta ajena no se le atribuye a la Zona por esa marca')
         self.assertFalse(self.Libro.sudo().search([('caso_id', '=', caso.id)]))
 

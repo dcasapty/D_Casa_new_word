@@ -171,3 +171,8 @@ pantalla «Puesta en marcha». Receta de producción (solo con su «sí»): PR c
   campos se descartan (al escribir se siguen rechazando). Prueba nueva que fallaba antes y pasa después. La otra era
   una prueba que buscaba «4111» y lo encontró dentro del número de un mensaje (14111). Clases afectadas vueltas a
   correr: 34 pruebas, 0 fallas. CI nuevo lanzado con `desplegar_en=ninguno`.
+- 2026-12-07 · **CI 47810522328**: **9418 pruebas, 0 fallas**; el paso se cayó solo porque `scripts/test.sh` también
+  rechaza cualquier línea ERROR del registro, y tres pruebas que rompen algo a propósito (el PDF que no se arma, el
+  cierre de una venta ajena, un error de base en la Puesta en marcha) la dejaban. Ahora esas pruebas la capturan con
+  `assertLogs` (y de paso comprueban que se registra). Las 3 clases: 44 pruebas, 0 fallas, 0 líneas ERROR. CI nuevo
+  lanzado con `desplegar_en=ninguno`.

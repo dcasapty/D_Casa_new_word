@@ -179,6 +179,7 @@ class TestEnviarCotizacion(PagosCase):
             self.Caso.with_user(self.persona2).za_enviar_cotizacion(caso.id)
         with patch('odoo.addons.base.models.ir_actions_report.IrActionsReport._render_qweb_pdf',
                    side_effect=RuntimeError('wkhtmltopdf no está')), \
+                self.assertLogs('odoo.addons.dcasa_conversaciones.models.herramientas_juan_cotizacion', 'ERROR'), \
                 self.assertRaisesRegex(UserError, 'No pude armar el PDF'):
             self.za.za_enviar_cotizacion(caso.id)
         self.assertFalse(self.envios())
