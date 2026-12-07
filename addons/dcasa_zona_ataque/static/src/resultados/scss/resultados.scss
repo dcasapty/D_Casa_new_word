@@ -31,8 +31,8 @@
     --zr-azul-suave: var(--za-azul-suave, var(--dc-azul-50, #F2F6FE));
     --zr-azul-100: var(--za-azul-100, var(--dc-azul-100, #E4ECFD));
     --zr-azul-borde: var(--za-azul-borde, var(--dc-azul-200, #C3D2F6));
-    --zr-relleno: var(--za-relleno, var(--dc-relleno, #1340B1));     // el azul como RELLENO (fichas, barras, botón)
-    --zr-relleno-2: var(--za-relleno-2, var(--dc-relleno-2, #0F3591));
+    --zr-relleno: var(--za-relleno, #1340B1);     // el azul como RELLENO (fichas, barras, botón)
+    --zr-relleno-2: var(--za-relleno-2, #0F3591);
     --zr-en-relleno: var(--za-en-relleno, var(--dc-en-relleno, #FFFFFF));
     --zr-fondo: var(--za-fondo, var(--dc-niebla, #F6F5F2));          // el hueso de la marca
     --zr-superficie: var(--za-superficie, var(--dc-blanco, #FFFFFF));
