@@ -158,16 +158,16 @@
         color: var(--ag-marino);
     }
     .modal-body,
-    .o_form_sheet_bg,
-    .o_form_sheet_bg > .o_form_sheet {
+    .o_form_view,
+    .o_content,
+    .o_form_renderer {
         background: var(--ag-superficie);
         color: var(--ag-tinta);
     }
-    // La hoja de Odoo trae su propio borde y su radio: aquí la tarjeta es el diálogo, no la hoja.
-    .o_form_sheet_bg > .o_form_sheet {
-        border-style: none;
-        border-width: 0;
-        border-radius: 0;
+    // Sin hoja de Odoo (el panel de D'CASA le pone borde y sombra a TODA hoja con ``!important``): la página va en un
+    // ``div`` propio y la tarjeta es el diálogo.
+    .o_ag_pagina {
+        padding: var(--ag-aire-chico) var(--ag-aire);
     }
     .modal-footer .btn {
         @include ag-boton;
@@ -179,31 +179,19 @@
 
 // ===== La pantalla: fondo hueso, tarjetas blancas ==========================================================================
 .o_form_view.o_dcasa_agentes_panel {
-    --formView-sheet-border-width: 0;
-    --formView-sheet-border-width-md: 0;
-    --formView-sheet-border-radius: 0;
-    --formView-sheet-border-radius-md: 0;
-    --formView-sheet-padding-x: 0;
-    --formView-sheet-padding-x-md: 0;
-    --formView-sheet-padding-x-lg: 0;
-    --formView-sheet-padding-x-xxl: 0;
     background: var(--ag-fondo);
 
     .o_content,
-    .o_form_sheet_bg {
+    .o_form_renderer {
         background: var(--ag-fondo);
     }
-    .o_form_sheet_bg {
+    // La página: centrada, con aire a los lados (sin hoja de Odoo: las tarjetas son las que se ven).
+    .o_ag_pagina {
+        box-sizing: border-box;
+        width: 100%;
         max-width: 1160px;
         margin-inline: auto;
-    }
-    // Con la especificidad de la hoja de Odoo (que trae su borde y su radio): aquí la hoja no se ve, las tarjetas sí.
-    .o_form_sheet_bg > .o_form_sheet {
-        padding-block: var(--ag-aire) var(--ag-aire-grande);
-        border-style: none;
-        border-width: 0;
-        border-radius: 0;
-        background: transparent;
+        padding: var(--ag-aire) 16px var(--ag-aire-grande);
     }
 }
 

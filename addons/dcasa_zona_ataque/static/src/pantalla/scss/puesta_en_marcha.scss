@@ -124,9 +124,10 @@
     .o_za_pm_grupo { display: flex; flex-direction: column; gap: 8px; }
     .o_za_pm_grupo_titulo { margin: 0; font-size: inherit; }
     .o_za_pm_grupo_boton {
-        display: flex;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
         align-items: center;
-        gap: 10px;
+        column-gap: 10px;
         width: 100%;
         min-height: 48px;
         border: 1px solid var(--za-linea);
@@ -137,10 +138,9 @@
         text-align: left;
         transition: background-color var(--za-trans), border-color var(--za-trans);
         &:hover { background: var(--za-azul-suave); border-color: var(--za-azul-borde); }
-        .o_za_pm_flecha { flex: 0 0 auto; width: 1rem; color: var(--za-tinta-2); transition: transform var(--za-trans); }
+        .o_za_pm_flecha { width: 1rem; color: var(--za-tinta-2); transition: transform var(--za-trans); }
         &[aria-expanded="false"] .o_za_pm_flecha { transform: rotate(-90deg); }
         .o_za_pm_grupo_nombre {
-            flex: 1 1 auto;
             min-width: 0;
             font-family: var(--za-f-sub);
             font-size: 1rem;
@@ -148,7 +148,7 @@
             letter-spacing: 0.04em;
             text-transform: uppercase;
         }
-        .o_za_pm_grupo_resumen { flex: 0 0 auto; font-size: 0.82rem; color: var(--za-tinta-2); text-align: right; }
+        .o_za_pm_grupo_resumen { font-size: 0.82rem; color: var(--za-tinta-2); text-align: right; }
     }
 
     // --- Una cosa por revisar -----------------------------------------------------------------------------------------------
@@ -210,7 +210,12 @@
 
     // --- El botón que lleva al sitio exacto ---------------------------------------------------------------------------------
     .o_za_pm_accion { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
-    .o_za_pm_boton { align-self: flex-start; max-width: 100%; }
+    .o_za_pm_boton {
+        align-self: flex-start;
+        max-width: 100%;
+        // Un botón que este usuario no puede usar se ve apagado pero se lee (la frase de abajo dice por qué).
+        &[disabled] { border-color: var(--za-linea); background: var(--za-perla); color: var(--za-tinta-2); opacity: 1; }
+    }
     .o_za_pm_sin_permiso { font-size: 0.85rem; color: var(--za-falta); }
     .o_za_pm_donde { font-size: 0.82rem; color: var(--za-tinta-2); overflow-wrap: anywhere; i { color: var(--za-tinta-3); } }
 }
@@ -244,7 +249,10 @@
         .o_za_pm_comprobar { width: 100%; }
         .o_za_pm_cuerpo { padding: 12px 14px 24px; }
         .o_za_pm_resumen { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
-        .o_za_pm_grupo_boton { flex-wrap: wrap; row-gap: 0; .o_za_pm_grupo_resumen { flex: 1 1 100%; text-align: left; padding-left: 26px; } }
+        .o_za_pm_grupo_boton {
+            grid-template-columns: auto minmax(0, 1fr);
+            .o_za_pm_grupo_resumen { grid-column: 2; text-align: left; }
+        }
         .o_za_pm_item { padding: 12px; gap: 10px; }
         .o_za_pm_icono { width: 32px; height: 32px; font-size: 1.05rem; }
         .o_za_pm_boton { align-self: stretch; }

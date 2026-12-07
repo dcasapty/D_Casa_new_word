@@ -171,11 +171,45 @@ class ZaAtribucion(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
+    def _lo_conciliado(self, move):
+        """``(pagos, notas, otros)``: lo conciliado contra la factura, en la moneda de la empresa, según CON QUIÉN se
+        concilió: ``pagos`` = un pago de verdad (``account.payment`` o línea de extracto), ``notas`` = una nota de
+        crédito de cliente, ``otros`` = cualquier otro asiento (un descuadre que Caja canceló, por ejemplo)."""
+        move = move.sudo()
+        lineas = move.line_ids.filtered(lambda linea: linea.account_id.account_type == 'asset_receivable')
+        pagos = notas = otros = 0.0
+        for parcial in (lineas.matched_debit_ids | lineas.matched_credit_ids):
+            contra = parcial.credit_move_id if parcial.debit_move_id in lineas else parcial.debit_move_id
+            asiento = contra.move_id
+            if asiento == move:
+                continue
+            if asiento.move_type == 'out_refund':
+                notas += parcial.amount
+            elif asiento.origin_payment_id or asiento.statement_line_id:
+                pagos += parcial.amount
+            else:
+                otros += parcial.amount
+        return pagos, notas, otros
+
+    @api.model
+    def _hay_pago_real(self, move):
+        """¿La factura está pagada de verdad? No basta lo que diga ``payment_state`` (un campo que alguien con permiso
+        sobre su propia factura podría escribir a mano): tiene que haber un pago REAL conciliado (``account.payment`` o
+        extracto, no una nota de crédito) y lo conciliado (pagos, notas de crédito y descuadres) tiene que cubrir el
+        total, con el saldo de la factura por debajo de su total."""
+        move = move.sudo()
+        if move.currency_id.compare_amounts(move.amount_residual, move.amount_total) >= 0:
+            return False   # a la factura no se le ha pagado nada
+        pagos, notas, otros = self._lo_conciliado(move)
+        moneda = move.company_currency_id
+        return pagos > 0 and moneda.compare_amounts(pagos + notas + otros, abs(move.amount_total_signed)) >= 0
+
+    @api.model
     def _factura_pagada(self, move):
-        """Una factura de cliente publicada y pagada por completo (los abonos cuentan al completar el pago); las que se
-        cargaron del sistema anterior no."""
+        """Una factura de cliente publicada y pagada por completo con un pago REAL (los abonos cuentan al completar el
+        pago); las que se cargaron del sistema anterior no."""
         return (move.move_type == 'out_invoice' and move.state == 'posted' and not move.dcasa_historica
-                and move.payment_state in ('paid', 'in_payment'))
+                and move.payment_state in ('paid', 'in_payment') and self._hay_pago_real(move))
 
     @api.model
     def _dia_de_cobro(self, move):
@@ -228,7 +262,11 @@ class ZaAtribucion(models.Model):
                 if actual is None or AR.PRIORIDAD_DE_LA_VIA[via] < AR.PRIORIDAD_DE_LA_VIA[actual[1]]:
                     vistos[caso.id] = (caso, via)
 
-        sumar(ordenes.sudo().dcasa_za_caso_id, 'cierre')
+        # «La cerró la Zona» solo vale si el caso es del MISMO cliente de la venta: la marca del pedido no basta
+        # (alguien con permiso sobre su pedido podría ponerle el caso de otro cliente a mano).
+        duenos = cliente | ordenes.sudo().partner_id.commercial_partner_id
+        sumar(ordenes.sudo().dcasa_za_caso_id.filtered(
+            lambda caso: caso.partner_id.commercial_partner_id in duenos), 'cierre')
         codigos = [c for c in ordenes.sudo().mapped('dcasa_za_codigo') if c]
         if codigos:
             sumar(Caso.search([('codigo_enlace', 'in', codigos)]), 'codigo')
@@ -253,18 +291,22 @@ class ZaAtribucion(models.Model):
 
     @api.model
     def _ultimo_mensaje_de_la_zona(self, caso, antes_de):
-        """El último mensaje que la Zona le mandó al cliente por el QR (una persona, un agente o Juan en modo Zona)
-        desde el pase y antes de ``antes_de`` (UTC). Lo que escriben las vendedoras (la factura, la entrega) no
-        cuenta."""
+        """El último mensaje de la Zona que RENUEVA los 30 días: el que le mandó al cliente por el QR (una persona, un
+        agente o Juan en modo Zona) desde el pase y antes de ``antes_de`` (UTC), con la condición de que dependiera de
+        una respuesta del cliente (ver ``AR.ultimo_que_renueva``). Lo que escriben las vendedoras (la factura, la
+        entrega) no cuenta."""
         chat = caso.conversacion_id.sudo()
         if not chat:
             return False
         zona = self._usuarios_de_la_zona() | caso.persona_id
-        mensaje = self.env['dcasa.mensaje'].sudo().search([
-            ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente'),
-            ('estado_envio', '=', 'enviado'), ('ts', '>=', caso.pasado_en), ('ts', '<', antes_de),
-            '|', ('autor', '=', 'bot'), ('usuario_id', 'in', zona.ids)], order='ts desc, id desc', limit=1)
-        return mensaje.ts or False
+        mensajes = self.env['dcasa.mensaje'].sudo().search([
+            ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('ts', '>=', caso.pasado_en),
+            ('ts', '<', antes_de), '|',
+            '&', ('direccion', '=', 'entrante'), ('autor', '=', 'cliente'),
+            '&', '&', ('direccion', '=', 'saliente'), ('estado_envio', '=', 'enviado'),
+            '|', ('autor', '=', 'bot'), ('usuario_id', 'in', zona.ids)], order='ts, id')
+        eventos = [(m.ts, 'cliente' if m.autor == 'cliente' else 'zona') for m in mensajes]
+        return AR.ultimo_que_renueva(eventos) or False
 
     @api.model
     def _ventana_de(self, caso, dia_de_pago, ordenes):
@@ -354,8 +396,10 @@ class ZaAtribucion(models.Model):
         canal = AR.canal_de_compra(es_web=es_web, cerrada_por_la_zona=cerrada)
         persona = self._persona_de(caso)
         vendedora = self._vendedora_de(caso, move, ordenes, canal, persona)
-        recupera = caso.motivo_ingreso == 'cotizacion' or any(
-            o.create_date and o.create_date < caso.pasado_en for o in ordenes)
+        # Un cliente propio de la Zona no «recupera» nada: lo que ya estaba cotizado con una vendedora no es una
+        # cotización muerta de la Zona.
+        recupera = caso.origen != 'propio' and (caso.motivo_ingreso == 'cotizacion' or any(
+            o.create_date and o.create_date < caso.pasado_en for o in ordenes))
         atribucion = self.sudo().create({
             'name': move.name, 'move_id': move.id, 'orden_id': ordenes[:1].id or False, 'caso_id': caso.id,
             'partner_id': move.commercial_partner_id.id, 'persona_id': persona.id or False,
@@ -370,9 +414,25 @@ class ZaAtribucion(models.Model):
 
     @api.model
     def _devuelto_de(self, move, neto):
-        """Lo que las notas de crédito publicadas de la factura ya devolvieron (sin ITBMS), sin pasar de lo vendido."""
-        notas = move.sudo().reversal_move_ids.filtered(lambda n: n.state == 'posted' and n.move_type == 'out_refund')
-        return min(neto, sum(a_centavos(n.amount_untaxed_signed) for n in notas))
+        """Lo que las notas de crédito publicadas de la factura ya devolvieron (sin ITBMS), sin pasar de lo vendido.
+        Cuentan las notas hechas desde la factura («Revertir») por completo y las notas SUELTAS (sin
+        ``reversed_entry_id``) en la proporción en que se conciliaron contra esta factura."""
+        move = move.sudo()
+        notas = {}
+        for nota in move.reversal_move_ids.filtered(lambda n: n.state == 'posted' and n.move_type == 'out_refund'):
+            notas[nota.id] = (nota, 1.0)
+        lineas = move.line_ids.filtered(lambda linea: linea.account_id.account_type == 'asset_receivable')
+        conciliado = {}
+        for parcial in (lineas.matched_debit_ids | lineas.matched_credit_ids):
+            contra = parcial.credit_move_id if parcial.debit_move_id in lineas else parcial.debit_move_id
+            nota = contra.move_id
+            if nota.move_type == 'out_refund' and nota.state == 'posted' and nota.id not in notas:
+                conciliado[nota] = conciliado.get(nota, 0.0) + parcial.amount
+        for nota, monto in conciliado.items():
+            total = abs(nota.amount_total_signed)
+            notas[nota.id] = (nota, min(1.0, monto / total) if total else 0.0)
+        devuelto = sum(a_centavos(nota.amount_untaxed_signed * parte) for nota, parte in notas.values())
+        return min(neto, devuelto)
 
     def _seguro(self, que, hacer):
         """Cada cosa que se anota de una venta va aparte: si una falla (una orden bloqueada, un caso raro), las demás y

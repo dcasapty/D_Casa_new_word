@@ -207,7 +207,7 @@ const igual = (que, el, propiedad, esperado) => {
     const real = estilo(el, propiedad);
     if (real !== esperado) { falla(que + ": " + propiedad + " es " + real + " y debía ser " + esperado); }
 };
-const fondo = document.querySelector(".o_form_view.o_dcasa_agentes_panel .o_form_sheet_bg");
+const fondo = document.querySelector(".o_form_view.o_dcasa_agentes_panel .o_content");
 igual("el fondo", fondo, "backgroundColor", __FONDO__);
 const tarjeta = document.querySelector(".o_dcasa_agentes_kanban .o_kanban_record");
 igual("la tarjeta", tarjeta, "backgroundColor", __SUPERFICIE__);
@@ -236,7 +236,8 @@ igual("la franja de «trabajando»", franja, "borderTopWidth", "1px");
 // Nada de sombras en esta pantalla.
 for (const e of document.querySelectorAll(".o_dcasa_agentes, .o_dcasa_agentes *")) {
     const s = estilo(e, "boxShadow");
-    const transparente = s && s.startsWith("rgba(0, 0, 0, 0)");
+    // (El tinte casi invisible de «pasar el puntero» por una celda de la lista es de Odoo: es un inset de 9999px.)
+    const transparente = s && (s.startsWith("rgba(0, 0, 0, 0)") || s.includes("inset"));
     const mia = e.closest(".o_dcasa_agentes_kanban, .o_ag_tarjeta, .o_dcasa_estado, .o_ag_cabeza");
     if (s && s !== "none" && !transparente && mia) {
         falla("hay una sombra en " + (e.className || e.tagName) + ": " + s);
@@ -425,4 +426,4 @@ class TestAgentesEnElNavegador(HttpCase):
                         self._capturar(browser, f'{base}_pausada.png', ancho=ancho, alto=tall, movil=movil)
                     punto.rollback()
                 self.env.invalidate_all()
-                self.env.registry.clear_cache()
+                self.env.registry.clear_all_caches()

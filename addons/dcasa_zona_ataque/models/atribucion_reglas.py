@@ -32,6 +32,7 @@ ESTADOS_DE_COMISION = [
     ('sin-reglas', 'Todavía no hay cifras de comisión de la Zona'),
     ('sin-reparto', 'Falta el % de reparto con la vendedora'),
     ('sin-persona', 'No hay persona de la Zona a quien acreditarla'),
+    ('descartado', 'El caso estaba descartado: la venta cuenta como dato, sin comisión'),
     ('anulada', 'Anulada'),
 ]
 
@@ -42,6 +43,23 @@ def forma_de_llegar(origen):
     """``por_su_cuenta`` si el cliente lo consiguió la propia Zona (le escribió directo, sin pasar por Juan ni por las
     vendedoras); si no, ``recorrido`` (Juan → vendedora → ventana perdida → zona roja)."""
     return 'por_su_cuenta' if origen == 'propio' else 'recorrido'
+
+
+def ultimo_que_renueva(eventos):
+    """El momento del último mensaje de la Zona que RENUEVA los 30 días. ``eventos``: ``[(momento, quien)]`` en orden
+    (``quien``: ``'cliente'`` o ``'zona'``). Un mensaje de la Zona cuenta si DEPENDIÓ de una respuesta del cliente: él
+    escribió justo antes (la Zona le contestó) o él contestó justo después (el mensaje obtuvo respuesta). Los mensajes
+    seguidos que nadie contestó (los envíos masivos, los recordatorios sin respuesta) no renuevan nada: si no, bastaría
+    escribirle a todos cada 29 días para quedarse con sus ventas para siempre. ``None`` si ninguno cuenta."""
+    ultimo = None
+    for i, (momento, quien) in enumerate(eventos):
+        if quien != 'zona':
+            continue
+        antes = eventos[i - 1][1] if i > 0 else None
+        despues = eventos[i + 1][1] if i + 1 < len(eventos) else None
+        if antes == 'cliente' or despues == 'cliente':
+            ultimo = momento
+    return ultimo
 
 
 def ancla(dia_del_pase, dia_ultimo_mensaje=None, dia_del_cierre=None):

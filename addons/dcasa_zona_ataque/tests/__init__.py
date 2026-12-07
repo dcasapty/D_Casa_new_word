@@ -12,6 +12,8 @@ from . import test_cierre
 from . import test_cierre_juan_stock
 from . import test_cierre_commit
 from . import test_comprobante_navegador
+from . import test_comprobante_vistas
+from . import test_comprobante_marca
 from . import test_atribucion
 from . import test_agentes_za
 from . import test_agentes_za_conversaciones
@@ -38,3 +40,4 @@ from . import test_pantalla_funciones
 from . import test_pantalla_funciones_navegador
 from . import test_resultados_marca
 from . import test_puesta_en_marcha
+from . import test_puesta_en_marcha_navegador

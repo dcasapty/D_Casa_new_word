@@ -50,6 +50,13 @@ class ZaAtribucionComision(models.Model):
         venta.invalidate_recordset(['comision_estado', 'estado'])
         if venta.comision_estado != 'pendiente':
             return False
+        if venta.caso_id.etapa == 'perdido':
+            # La venta se pagó de un caso que la Zona ya había descartado: queda como dato, sin comisión ni bono. Gerencia
+            # la ve marcada (y recibe el aviso de la venta) por si hay que reabrir el caso.
+            venta.write({'comision_estado': 'descartado'})
+            return True
+        if venta._espera_la_entrega():
+            return False   # la entrega todavía no tiene vendedora: se calcula cuando exista (o pasado un día)
         reglas = self.env['dcasa.za.comision.reglas']._reglas_de(self._cuando_rige(venta))
         hay_vendedora = bool(venta.vendedora_id)
         resultado = CR.calcular(venta.neto_final_centavos, venta.canal_de_compra, hay_vendedora, reglas)
@@ -66,13 +73,31 @@ class ZaAtribucionComision(models.Model):
             venta._asentar_diferencias(self.env._('Venta %s', venta.name))
         return True
 
+    def _espera_la_entrega(self):
+        """Una venta que la Zona cerró por el chat se divide con la vendedora que la entrega. El cierre le da la entrega al
+        pagarse, y a veces (un solo pago) el cobro llega aquí ANTES de que se la den: sin esperar, la Zona se llevaría
+        toda la comisión. Mientras no haya vendedora y el cierre todavía no haya corrido, la comisión espera (la calcula
+        el gancho del cierre o el cron). Pasado un día se calcula con lo que haya. Si la entrega ya existe, la toma."""
+        self.ensure_one()
+        venta = self.sudo()
+        if venta.canal_de_compra != 'chat' or venta.vendedora_id:
+            return False
+        ordenes = self._ordenes_de(venta.move_id) if venta.move_id else self.env['sale.order']
+        vendedora = self._vendedora_de(venta.caso_id, venta.move_id, ordenes, 'chat', venta.persona_id)
+        if vendedora:
+            venta.write({'vendedora_id': vendedora.id})
+            return False
+        sin_cerrar = ordenes.sudo().filtered(lambda o: o.dcasa_za_caso_id == venta.caso_id and not o.dcasa_za_cerrada_en)
+        reciente = venta.atribuida_en and venta.atribuida_en > fields.Datetime.now() - timedelta(days=1)
+        return bool(sin_cerrar and reciente)
+
     def _ajustar_comision(self, motivo, anulada=False):
         """Pone el libro al día con lo que la venta vale ahora (una devolución parcial o una anulación) con asientos
         contrarios por la diferencia. Usa las cifras congeladas al pagarse."""
         self.ensure_one()
         venta = self.sudo()
         calculo = venta.calculo or {}
-        if venta.comision_estado in ('pendiente', 'web', 'sin-reglas') or not calculo:
+        if venta.comision_estado in ('pendiente', 'web', 'sin-reglas', 'descartado') or not calculo:
             return
         neto = 0 if anulada else venta.neto_final_centavos
         resultado = CR.calcular(neto, calculo.get('canal') or venta.canal_de_compra, bool(calculo.get('hay_vendedora')),

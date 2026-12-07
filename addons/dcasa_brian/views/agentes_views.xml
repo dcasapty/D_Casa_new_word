@@ -88,12 +88,12 @@
                             class="btn o_ag_btn o_ag_btn_peligro" invisible="not user_activo"
                             confirm="¿Desactivar este agente? Se archiva su usuario y se quitan sus llaves. Lo que hizo se queda en el registro."/>
                 </header>
-                <sheet>
-                    <widget name="web_ribbon" title="Desactivado" bg_color="text-bg-danger" invisible="user_activo"/>
+                <div class="o_ag_pagina">
                     <div class="o_ag_cabeza_ficha">
                         <span class="o_ag_marca"/>
                         <h1><field name="name"/></h1>
                         <p class="o_ag_lema"><field name="login"/></p>
+                        <span class="o_ag_chip o_ag_chip_mal" invisible="user_activo">Desactivado</span>
                     </div>
                     <group>
                         <group string="Cómo está">
@@ -118,7 +118,7 @@
                             <field name="detalle"/>
                         </list>
                     </field>
-                </sheet>
+                </div>
                 <footer>
                     <button special="cancel" string="Cerrar" class="btn-secondary" data-hotkey="x"/>
                 </footer>
@@ -203,7 +203,7 @@
         <field name="arch" type="xml">
             <form string="Agentes de IA" create="false" edit="false" delete="false" duplicate="false"
                   class="o_dcasa_agentes o_dcasa_agentes_panel">
-                <sheet>
+                <div class="o_ag_pagina">
                     <field name="pausados" invisible="1"/>
                     <field name="hay_agentes" invisible="1"/>
                     <field name="hay_desactivados" invisible="1"/>
@@ -302,7 +302,7 @@
                         <h2 class="o_ag_seccion">Últimos movimientos</h2>
                         <field name="evento_ids" nolabel="1" readonly="1" class="o_ag_movimientos"/>
                     </div>
-                </sheet>
+                </div>
             </form>
         </field>
     </record>
@@ -320,7 +320,7 @@
         <field name="model">brian.agente.ia.crear</field>
         <field name="arch" type="xml">
             <form string="Crear agente" class="o_dcasa_agentes o_ag_asistente">
-                <sheet>
+                <div class="o_ag_pagina">
                     <p class="o_ag_lema">Un agente es un programa de IA (Hark, Claude, Grok Bot…) que trabaja por Brian.
                         Aquí le creas su usuario y su llave.</p>
                     <group>
@@ -338,7 +338,7 @@
                     </div>
                     <p class="o_ag_suave">Nunca confirma pagos ni borra o edita el historial, sea del tipo que sea. La
                         llave se te muestra <strong>una sola vez</strong> y vale como máximo un año.</p>
-                </sheet>
+                </div>
                 <footer>
                     <button name="action_crear" type="object" string="Crear agente y su llave" class="btn-primary"
                             data-hotkey="q"/>
@@ -354,7 +354,7 @@
         <field name="model">brian.agente.ia.renovar</field>
         <field name="arch" type="xml">
             <form string="Renovar llave" class="o_dcasa_agentes o_ag_asistente">
-                <sheet>
+                <div class="o_ag_pagina">
                     <p class="o_ag_lema">Se crea una llave nueva y <strong>la de ahora deja de servir en seguida</strong>:
                         el agente tiene que usar la nueva.</p>
                     <group>
@@ -362,7 +362,7 @@
                         <field name="vence"/>
                     </group>
                     <p class="o_ag_suave">La llave nueva se te muestra <strong>una sola vez</strong>. Vale como máximo un año.</p>
-                </sheet>
+                </div>
                 <footer>
                     <button name="action_renovar" type="object" string="Renovar llave" class="btn-primary"
                             data-hotkey="q"/>
@@ -378,7 +378,7 @@
         <field name="model">brian.agente.ia.llave</field>
         <field name="arch" type="xml">
             <form string="Llave del agente" class="o_dcasa_agentes o_ag_llave_form">
-                <sheet>
+                <div class="o_ag_pagina">
                     <span class="o_ag_marca"/>
                     <p class="o_ag_etiqueta">Llave nueva</p>
                     <h2 class="o_ag_titulo_llave">La llave de <field name="agente" class="oe_inline"/></h2>
@@ -400,7 +400,7 @@
                     <div class="o_dcasa_copiar"><field name="url" widget="CopyClipboardChar" readonly="1" nolabel="1"/></div>
                     <p class="o_ag_suave">Es una llave solo para el MCP de Brian. Cualquiera que la tenga puede actuar
                         como este agente: no la mandes por chat ni por correo.</p>
-                </sheet>
+                </div>
                 <footer>
                     <button special="cancel" string="Ya la guardé" class="btn-secondary" data-hotkey="x"/>
                 </footer>

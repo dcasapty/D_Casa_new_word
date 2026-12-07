@@ -125,8 +125,8 @@ class ZaComprobante(models.Model):
 
     @api.depends('estado', 'enviado_en', 'resuelto_en')
     def _compute_espera(self):
-        """«Lleva 12 min esperando» (por validar) o «Se resolvió en 7 min» (ya resuelto). Es solo para que la bandeja diga
-        cuánto lleva cada uno; no cambia nada."""
+        """«Lleva 12 min esperando» (por validar) o «Se resolvió en 7 min» (ya resuelto). Es solo para que la bandeja
+        diga cuánto lleva cada uno; no cambia nada."""
         ahora = fields.Datetime.now()
         for comprobante in self:
             pendiente = comprobante.estado == 'pendiente'

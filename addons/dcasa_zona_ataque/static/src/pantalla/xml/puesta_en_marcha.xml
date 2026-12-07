@@ -82,7 +82,7 @@
                                             <span t-esc="item.accion.texto"/>
                                             <i class="fa fa-angle-right" aria-hidden="true"/>
                                         </button>
-                                        <p t-if="hayBoton(item) and !item.accion.puede" class="o_za_pm_sin_permiso">Esto lo abre un administrador.</p>
+                                        <p t-if="hayBoton(item) and !item.accion.puede" class="o_za_pm_sin_permiso">Tu usuario no puede abrir esto: pídeselo a un administrador.</p>
                                         <p t-if="item.accion and item.accion.donde" class="o_za_pm_donde">
                                             <i class="fa fa-map-marker" aria-hidden="true"/> <t t-esc="item.accion.donde"/>
                                         </p>

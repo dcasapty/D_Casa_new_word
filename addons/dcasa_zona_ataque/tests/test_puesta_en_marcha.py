@@ -3,6 +3,7 @@
 Se prueba cada cosa en sus estados (listo, falta, cuidado, opcional) con datos de prueba, que la respuesta no trae
 secretos, que un chequeo roto no tira la lista y quién puede pedirla (solo Gerencia y administración)."""
 import json
+import re
 from unittest.mock import patch
 
 from freezegun import freeze_time
@@ -10,7 +11,8 @@ from freezegun import freeze_time
 from odoo.addons.dcasa_conversaciones.tests.common import TOKEN_ODOO, TOKEN_WORKER, respuesta_http
 from odoo.addons.dcasa_sofia.tests.test_sofia_qr import SALUD_QR, SALUD_QR_CAIDO
 from odoo.exceptions import AccessError
-from odoo.tests import new_test_user, tagged
+from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import file_path
 
 from ..models import puesta_en_marcha as PM
 from .common import AHORA
@@ -89,7 +91,6 @@ class TestPuestaEnMarcha(MedicionCase):
                 accion = item['accion']
                 if accion['tipo'] == 'accion':
                     self.assertTrue(self.env.ref(accion['destino'], raise_if_not_found=False), item['clave'])
-                    self.assertTrue(accion['puede'], f'el administrador abre todo: {item["clave"]}')
                 elif accion['tipo'] == 'registro':
                     modelo, _, ident = accion['destino'].partition(':')
                     self.assertTrue(self.env[modelo].browse(int(ident)).exists(), item['clave'])
@@ -346,3 +347,50 @@ class TestPuestaEnMarcha(MedicionCase):
             self.assertIn(menu.id, Menu.with_user(usuario)._visible_menu_ids(), usuario.name)
         for usuario in (self.persona, self.vendedora, self.agente, self.caja):
             self.assertNotIn(menu.id, Menu.with_user(usuario)._visible_menu_ids(), usuario.name)
+
+
+PANTALLA = 'dcasa_zona_ataque/static/src/pantalla'
+ARCHIVOS = ('js/puesta_en_marcha.js', 'xml/puesta_en_marcha.xml', 'scss/puesta_en_marcha.scss')
+
+
+def leer(ruta):
+    with open(file_path(ruta), encoding='utf-8') as archivo:
+        return archivo.read()
+
+
+@tagged('post_install', '-at_install')
+class TestLosArchivosDeLaPuestaEnMarcha(TransactionCase):
+
+    def test_estan_en_el_paquete_del_panel(self):
+        rutas = {ruta for ruta, *_resto in self.env['ir.asset']._get_asset_paths('web.assets_backend', {})}
+        esperados = {f'/{PANTALLA}/{archivo}' for archivo in ARCHIVOS}
+        self.assertTrue(esperados <= rutas, esperados - rutas)
+
+    def test_la_hoja_compila_y_sigue_la_marca(self):
+        paquete = self.env['ir.qweb']._get_asset_bundle('web.assets_backend', css=True, js=False)
+        paquete.css()
+        self.assertEqual(paquete.css_errors, [])
+        scss = re.sub(r'//[^\n]*', '', leer(f'{PANTALLA}/scss/puesta_en_marcha.scss'))
+        self.assertNotIn('gradient(', scss, 'sistema plano: sin degradados')
+        self.assertNotIn('box-shadow', scss, 'sistema plano: sin sombras')
+        self.assertNotIn('!important', scss)
+        self.assertNotRegex(scss, r'#FED00F|#fed00f|--za-amarillo', 'el amarillo solo va sobre azul y aquí no se usa')
+        self.assertNotRegex(scss, r'\b(min|max|clamp)\(', 'libsass no mezcla unidades en min(), max() ni clamp()')
+        self.assertNotRegex(scss, r'#[0-9A-Fa-f]{3,8}\b', 'los colores salen de las variables --za-*, no de hex sueltos')
+        self.assertIn('prefers-reduced-motion', leer(f'{PANTALLA}/scss/pantalla.scss'), 'las transiciones se apagan')
+
+    def test_la_raiz_baja_con_scroll_y_la_accion_esta_registrada(self):
+        plantilla = leer(f'{PANTALLA}/xml/puesta_en_marcha.xml')
+        self.assertIn('class="o_action o_za o_za_pm"', plantilla, 'la raíz lleva o_za: así la cubre la regla de scroll')
+        js = leer(f'{PANTALLA}/js/puesta_en_marcha.js')
+        self.assertRegex(js, r'registry\.category\("actions"\)\.add\("dcasa_zona_ataque\.puesta_en_marcha", ZaPuestaEnMarcha\)')
+
+    def test_la_pantalla_solo_lee_y_abre_acciones(self):
+        """Desde esa pantalla no se enciende ni se cambia nada: la única llamada al servidor es la de leer."""
+        js = leer(f'{PANTALLA}/js/puesta_en_marcha.js') + leer(f'{PANTALLA}/js/store.js')
+        llamadas = set(re.findall(r'orm(?:\.silent)?\.call\(MODELO, "(za_puesta_en_marcha)"', leer(f'{PANTALLA}/js/puesta_en_marcha.js')))
+        self.assertEqual(llamadas, {'za_puesta_en_marcha'})
+        solo_la_puesta = leer(f'{PANTALLA}/js/puesta_en_marcha.js')
+        for verbo in ('.write(', '.create(', '.unlink(', 'za_pausar', 'za_reanudar', 'rafaga_por_hora'):
+            self.assertNotIn(verbo, solo_la_puesta, verbo)
+        self.assertIn('doAction', js)

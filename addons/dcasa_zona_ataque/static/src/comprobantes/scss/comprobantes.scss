@@ -150,10 +150,10 @@
     // La miniatura GRANDE del comprobante (se ve la parte de arriba del recibo: el monto y la referencia).
     .o_za_cmp_foto {
         position: relative;
-        height: 240px;
+        height: 270px;
         background: za(perla, #EEF1F6);
         border-bottom: 1px solid za(linea, #E4E8F0);
-        .o_za_cmp_miniatura { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+        .o_za_cmp_miniatura { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 24%; }
         .o_za_cmp_sin_imagen {
             display: flex;
             align-items: center;
@@ -200,12 +200,23 @@
     .o_za_cmp_acciones > button { flex: 1 1 0; min-width: 0; }
 }
 
-// El celular: cada tarjeta es una columna entera, los botones llenan el ancho.
-.o_kanban_view.o_za_cmp_kanban.o_kanban_mobile, .o_kanban_view.o_za_cmp_kanban.o_kanban_mobile.o_kanban_grouped {
-    .o_kanban_renderer { padding: 12px 16px 32px; }
-    .o_kanban_group { flex: 1 1 100%; min-width: 0; max-width: none; }
-    .o_za_cmp_foto { height: 220px; }
-    .o_za_cmp_acciones > button { min-height: 48px; }
+// El celular: una sola columna (las de estado, una debajo de otra con lo «Por validar» primero), cada tarjeta a lo ancho
+// y los botones llenando el ancho. Nada se desliza de lado.
+@media (max-width: 767.98px) {
+    .o_kanban_view.o_za_cmp_kanban {
+        .o_kanban_renderer, .o_kanban_renderer.o_kanban_grouped {
+            display: flex;
+            flex-direction: column;
+            flex-wrap: nowrap;
+            align-items: stretch;
+            gap: 8px;
+            padding: 12px 16px 32px;
+            overflow-x: hidden;
+        }
+        .o_kanban_group { flex: 0 0 auto; width: 100%; min-width: 0; max-width: none; }
+        .o_za_cmp_foto { height: 230px; }
+        .o_za_cmp_acciones > button { min-height: 48px; }
+    }
 }
 
 // =========================================================================================================================
@@ -215,13 +226,14 @@
     background: za(fondo, #F6F5F2);
     font-family: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
 
-    .o_form_sheet_bg { background: za(fondo, #F6F5F2); border: 0; }
-    .o_form_sheet {
+    .o_form_sheet_bg { background: za(fondo, #F6F5F2); border: 0; padding: 0; }
+    .o_form_sheet_bg > .o_form_sheet, .o_form_sheet {
         max-width: 1180px;
         margin: 0 auto;
         padding: 24px;
         background: transparent;
         border: 0;
+        border-radius: 0;
         box-shadow: none;
     }
 
@@ -246,12 +258,13 @@
         border-radius: 16px;
     }
     .o_za_cmp_imagen, .o_za_cmp_imagen.o_field_image { display: flex; justify-content: center; width: 100%; }
+    .o_za_cmp_imagen > div, .o_za_cmp_imagen .o_field_image_wrapper { display: flex; justify-content: center; width: 100%; margin: 0 auto; }
     .o_za_cmp_imagen img {
         display: block;
         width: auto !important;
         height: auto !important;
         max-width: 100% !important;
-        max-height: #{"min(78vh, 920px)"} !important;
+        max-height: 78vh !important;
         object-fit: contain;
         border-radius: 12px;
         background: za(perla, #EEF1F6);

@@ -226,6 +226,7 @@ class ZaPuestaEnMarcha(models.Model):
             registro = self.env.ref(boton['destino'], raise_if_not_found=False)
             if not registro:
                 return accion(boton['texto'], None, donde=boton['donde'])
+            registro = registro.sudo()   # las acciones no se leen con el usuario: solo se mira a qué modelo apuntan
             modelo = getattr(registro, 'res_model', None) or getattr(registro, 'model_name', None)
             boton['puede'] = bool(self.env[modelo].has_access(permiso)) if modelo in self.env else True
         elif boton['tipo'] == 'registro':
