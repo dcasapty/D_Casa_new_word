@@ -178,10 +178,11 @@ class DcasaJuanPanel(models.AbstractModel):
         inicio, fin = H.a_utc(inicio_local), H.a_utc(fin_local)
         cr = self.env.cr
 
-        cr.execute("""
+        extra, extra_m = self._mensajes_que_no_cuentan(), self._mensajes_que_no_cuentan('m')
+        cr.execute(f"""
             SELECT direccion, autor, COUNT(*), COUNT(DISTINCT conversacion_id)
               FROM dcasa_mensaje
-             WHERE tipo = 'mensaje' AND ts >= %s AND ts < %s
+             WHERE tipo = 'mensaje' AND ts >= %s AND ts < %s{extra}
           GROUP BY direccion, autor""", [inicio, fin])
         por_autor = {(direccion, autor): n for direccion, autor, n, _c in cr.fetchall()}
         entrantes = por_autor.get(('entrante', 'cliente'), 0)
@@ -191,14 +192,14 @@ class DcasaJuanPanel(models.AbstractModel):
         clientes_unicos, conversaciones = self._clientes_y_conversaciones(inicio, fin)
 
         # «Resuelta sin humano»: el cliente escribió, contestó el asistente y ninguna persona escribió ni la tomó.
-        cr.execute("""
+        cr.execute(f"""
             SELECT COUNT(*)
               FROM dcasa_conversacion c
              WHERE c.estado <> 'humano'
                AND EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
-                              AND m.autor = 'cliente' AND m.ts >= %(i)s AND m.ts < %(f)s)
+                              AND m.autor = 'cliente' AND m.ts >= %(i)s AND m.ts < %(f)s{extra_m})
                AND EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
-                              AND m.autor = 'bot' AND m.ts >= %(i)s AND m.ts < %(f)s)
+                              AND m.autor = 'bot' AND m.ts >= %(i)s AND m.ts < %(f)s{extra_m})
                AND NOT EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
                               AND m.autor = 'vendedora' AND m.ts >= %(i)s AND m.ts < %(f)s)""",
                    {'i': inicio, 'f': fin})
@@ -234,12 +235,19 @@ class DcasaJuanPanel(models.AbstractModel):
     @api.model
     def _clientes_y_conversaciones(self, inicio, fin):
         """``(clientes únicos, conversaciones)``: las conversaciones donde el cliente escribió en el periodo (UTC)."""
-        self.env.cr.execute("""
+        self.env.cr.execute(f"""
             SELECT COUNT(DISTINCT COALESCE(partner_id::text, 'c' || conversacion_id::text)),
                    COUNT(DISTINCT conversacion_id)
               FROM dcasa_mensaje
-             WHERE tipo = 'mensaje' AND autor = 'cliente' AND ts >= %s AND ts < %s""", [inicio, fin])
+             WHERE tipo = 'mensaje' AND autor = 'cliente' AND ts >= %s AND ts < %s{self._mensajes_que_no_cuentan()}""",
+                            [inicio, fin])
         return self.env.cr.fetchone()
+
+    @api.model
+    def _mensajes_que_no_cuentan(self, alias=''):
+        """Condición SQL extra (texto fijo, nunca datos de afuera) para dejar fuera del Resumen los mensajes que no son
+        del trabajo de Juan y las vendedoras. Vacío aquí; la Zona de Ataque quita sus mensajes escondidos."""
+        return ''
 
     @api.model
     def tasas_de_cierre(self):

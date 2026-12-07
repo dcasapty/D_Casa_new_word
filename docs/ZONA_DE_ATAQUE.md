@@ -340,8 +340,6 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 * **«Sin insistir»** de Sofía (tope de seguimientos, días distintos).
 * **Pausar Zona de Ataque** (Gerencia): corta a los agentes al instante en la política de Brian, también las
   confirmaciones y los programados de la Zona al llegar su hora.
-* **Tope de mensajes por día por usuario**, con candado de base (`pg_advisory_xact_lock`) para que dos llamadas a la
-  vez no se lo pasen; Panamá a medianoche.
 * **Límites del MCP** de siempre (120 por minuto del controlador, 30 acciones por minuto de la política).
 * Todo en `brian.accion` + el libro de la Zona; Gerencia lo audita.
 

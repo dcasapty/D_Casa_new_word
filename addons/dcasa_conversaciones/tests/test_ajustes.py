@@ -256,10 +256,16 @@ class TestAjustesEditables(JuanCase):
 
     def test_el_tope_de_las_listas_es_el_del_worker(self):
         from ..models.ajustes import (
-            MAX_COMPETIDORES, MAX_DOMINIOS_PERMITIDOS, MAX_LARGO_COMPETIDOR, MAX_LARGO_DOMINIO, lineas_de_texto)
+            MAX_COMPETIDORES,
+            MAX_DOMINIOS_PERMITIDOS,
+            MAX_LARGO_COMPETIDOR,
+            MAX_LARGO_DOMINIO,
+            lineas_de_texto,
+        )
         self.assertEqual((MAX_COMPETIDORES, MAX_LARGO_COMPETIDOR), (50, 60))        # juan/src/config.ts
         self.assertEqual((MAX_DOMINIOS_PERMITIDOS, MAX_LARGO_DOMINIO), (20, 100))
-        # Aunque algo se cuele sin pasar por el formulario, lo que viaja respeta el tope: cada línea recortada y hasta N.
+        # Aunque algo se cuele sin pasar por el formulario, lo que viaja respeta el tope: cada línea recortada y
+        # hasta N.
         muchas = '\n'.join(f'Tienda {n}' for n in range(80))
         self.assertEqual(len(lineas_de_texto(muchas, 50, 60)), 50)
         self.assertEqual(lineas_de_texto('x' * 200, 50, 60), ['x' * 60])

@@ -16,7 +16,6 @@ from odoo.exceptions import ValidationError
 
 from .ajustes import es_agente, es_gerencia, es_persona
 
-
 CLAVE_TOPE_ZONA = 'dcasa_za_tope_zona'
 
 

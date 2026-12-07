@@ -109,7 +109,8 @@ class TestRevisarTexto(JuanCase):
 
     def test_datos_ok_lleva_el_whatsapp_del_sitio_con_el_507(self):
         self.assertEqual(self.datos_enviados(), ['50760261919'])
-        self.website.dcasa_whatsapp_number = '6026-1919'    # 8 cifras: se le pone el 507 de Panamá, como al botón del sitio
+        # 8 cifras: se le pone el 507 de Panamá, como al botón del sitio
+        self.website.dcasa_whatsapp_number = '6026-1919'
         self.assertEqual(self.datos_enviados(), ['50760261919'])
         self.website.dcasa_whatsapp_number = '+507 6026-1919'
 

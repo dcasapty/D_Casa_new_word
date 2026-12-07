@@ -788,8 +788,9 @@ class DcasaConversacion(models.Model):
                              canal=self.env._('WhatsApp de seguimiento') if por_el_qr
                              else self.env._('WhatsApp oficial'))
         if persona:
-            conv.activity_schedule('mail.mail_activity_data_todo', summary=resumen[:200], note=(motivo or '')[:1000]
-                                   or False, user_id=persona.id)
+            conv.with_context(mail_activity_quick_update=True).activity_schedule(
+                'mail.mail_activity_data_todo', summary=resumen[:200], note=(motivo or '')[:1000] or False,
+                user_id=persona.id)
         donde = self.env._('Ábrelo en CRM › Zona de Ataque.') if por_el_qr else self.env._(
             'Lo pidió por el WhatsApp oficial y la Zona no escribe ahí: llámalo, o espera a que se cierre la ventana '
             'de 24 horas para escribirle por el QR.')

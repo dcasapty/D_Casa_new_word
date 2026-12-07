@@ -310,3 +310,14 @@ class CrmLeadVisibilidad(models.Model):
         if de_la_zona:
             super(CrmLeadVisibilidad, de_la_zona.with_user(SUPERUSER_ID))._dcasa_al_cotizar(orden)
         return super(CrmLeadVisibilidad, self - de_la_zona)._dcasa_al_cotizar(orden)
+
+
+class PanelJuanSinLaZona(models.AbstractModel):
+    """Revisión de permisos B8: el Resumen de Juan (que ven las vendedoras) no cuenta los mensajes que la Zona escondió;
+    su trabajo se mide en la pantalla de Resultados de la Zona."""
+    _inherit = 'dcasa.juan.panel'
+
+    @api.model
+    def _mensajes_que_no_cuentan(self, alias=''):
+        columna = f'{alias}.dcasa_za_oculto' if alias else 'dcasa_za_oculto'
+        return super()._mensajes_que_no_cuentan(alias) + f' AND {columna} IS NOT TRUE'

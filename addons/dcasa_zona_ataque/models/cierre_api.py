@@ -32,7 +32,6 @@ Los métodos ``_za_*`` los usan las herramientas del MCP con su acción de Brian
 comprobó el rol y el método vuelve a mirar todo lo demás.
 """
 import logging
-
 from datetime import timedelta
 
 from odoo import api, fields, models
@@ -619,7 +618,8 @@ class ZaCasoCierre(models.Model):
                 'venta se devuelve sola al panel de ventas.', orden.name))
         if orden.dcasa_za_caso_id != caso and not self._za_pagada_despues_del_pase(caso, orden):
             raise UserError(env._(
-                'La venta %s se pagó antes de que el cliente pasara a la Zona: no es una venta de la Zona.', orden.name))
+                'La venta %s se pagó antes de que el cliente pasara a la Zona: no es una venta de la Zona.',
+                orden.name))
         resultado = caso._al_cerrarse_la_venta(orden)
         entrega = resultado['entrega']
         caso.invalidate_recordset()

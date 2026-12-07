@@ -62,7 +62,8 @@ TIPOS_PRECIO = ('entrada', 'salida', 'cache')
 MAX_PRIMEROS_POR_DIA = 1000
 MAX_LECCIONES = 20
 MAX_LARGO_LECCION = 300
-# Las listas de la guardia de salida de la Zona de Ataque: los mismos topes que ``juan/src/config.ts`` (``listaDeTextos``:
+# Las listas de la guardia de salida de la Zona de Ataque: los mismos topes que ``juan/src/config.ts``
+# (``listaDeTextos``:
 # 50 × 60 y 20 × 100). Lo que pase de ahí, el Worker lo recorta en silencio; aquí se avisa antes.
 MAX_COMPETIDORES = 50
 MAX_LARGO_COMPETIDOR = 60
@@ -123,8 +124,8 @@ def lineas_de_texto(valor, maximo, largo):
     if not isinstance(valor, str):
         return []
     salida, vistas = [], set()
-    for linea in valor.splitlines():
-        linea = linea.strip()[:largo].strip()
+    for cruda in valor.splitlines():
+        linea = cruda.strip()[:largo].strip()
         if linea and linea.casefold() not in vistas:
             vistas.add(linea.casefold())
             salida.append(linea)
@@ -759,13 +760,15 @@ class JuanAjustes(models.Model):
 
     @api.private
     def lista_competidores(self):
-        """Las otras tiendas que Juan y la Zona nunca nombran (una por línea; vacío de fábrica; con el tope del Worker)."""
+        """Las otras tiendas que Juan y la Zona nunca nombran (una por línea; vacío de fábrica; con el tope del
+        Worker)."""
         self.ensure_one()
         return lineas_de_texto(self.competidores, MAX_COMPETIDORES, MAX_LARGO_COMPETIDOR)
 
     @api.private
     def lista_dominios_permitidos(self):
-        """Otras páginas que se pueden mandar a un cliente además del sitio (vacío de fábrica; con el tope del Worker)."""
+        """Otras páginas que se pueden mandar a un cliente además del sitio (vacío de fábrica; con el tope del
+        Worker)."""
         self.ensure_one()
         return lineas_de_texto(self.dominios_permitidos, MAX_DOMINIOS_PERMITIDOS, MAX_LARGO_DOMINIO)
 

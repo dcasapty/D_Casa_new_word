@@ -479,3 +479,25 @@ class TestElResumenConIa(VisibilidadCase):
         self.assertFalse(primero['desde_cache'])
         self.assertIn('TOKNORMAL', conv.sudo().resumen_ia)
         self.assertTrue(self.resumir(self.vendedora, conv)['desde_cache'])
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElResumenDeJuanNoCuentaLaZona(VisibilidadCase):
+    """B8: el Resumen de Juan (Conversaciones › Resumen, que ven las vendedoras) no cuenta los mensajes escondidos de la
+    Zona: ni los de la persona, ni lo que el cliente le contestó por el QR."""
+
+    def test_los_mensajes_escondidos_no_suman_en_el_resumen(self):
+        Panel = self.env['dcasa.juan.panel']
+        antes = Panel.with_user(self.vendedora).resumen('hoy')['mensajes']
+        _partner, _conv, _lead, _caso, chat = self.preparar()
+        ocultos = self.Mensaje.sudo().search([('conversacion_id', '=', chat.id), ('dcasa_za_oculto', '=', True)])
+        self.assertTrue(ocultos, 'la prueba parte de que hay mensajes escondidos de la Zona')
+        despues = Panel.with_user(self.vendedora).resumen('hoy')['mensajes']
+        for texto in (DESPUES_ZONA, RESPUESTA_QR):
+            self.assertTrue(ocultos.filtered(lambda m, t=texto: m.texto == t), texto)
+        visibles_nuevos = self.Mensaje.sudo().search_count([
+            ('tipo', '=', 'mensaje'), ('dcasa_za_oculto', '!=', True), ('texto', 'like', 'TOK'),
+            ('autor', 'in', ('cliente', 'bot', 'vendedora')), ('ts', '>=', '2026-12-07 05:00:00')])
+        self.assertEqual(despues['total'] - antes['total'], visibles_nuevos,
+                         'solo suman los mensajes que la vendedora puede ver')
