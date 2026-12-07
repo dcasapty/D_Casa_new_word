@@ -168,7 +168,7 @@
     <t t-name="dcasa_zona_ataque.BannerLote">
         <div class="o_za_banner_lote" role="status">
             <i class="fa fa-list-ol o_za_banner_icono" aria-hidden="true"/>
-            <p class="o_za_banner_texto"><strong t-esc="banner.titulo"/> <span t-esc="banner.detalle"/></p>
+            <p class="o_za_banner_texto"><strong t-esc="banner.titulo"/>. <span t-esc="banner.detalle"/></p>
             <button type="button" class="o_za_btn o_za_primario o_za_banner_boton" t-on-click="abrir">Revisar el lote</button>
         </div>
     </t>

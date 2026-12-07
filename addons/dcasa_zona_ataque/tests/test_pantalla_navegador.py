@@ -103,7 +103,7 @@ class TestLaColaEnElNavegador(PantallaCase):
         self.navegador("""
             await esperar(() => document.querySelector('.o_za_vacio'), 'el estado vacío');
             const vacio = texto(document.querySelector('.o_za_vacio'));
-            if (!vacio.includes('No hay clientes por seguir. ¡Buen trabajo!')) { throw new Error('Estado vacío: ' + vacio); }
+            if (!vacio.includes('Por ahora, todo al día') || !vacio.includes('No tienes clientes esperándote')) { throw new Error('Estado vacío: ' + vacio); }
             if (tarjetas().length) { throw new Error('No debía haber tarjetas'); }
             // «Ver todos» lleva a la lista de todos
             document.querySelector('.o_za_ver_todos').click();

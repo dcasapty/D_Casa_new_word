@@ -256,4 +256,8 @@ La noche es azul medianoche suave (`#131A2A` de fondo, tarjetas `#1B2336`).
   funciones enchufadas, reloj y sonido) y `tests/test_pantalla_funciones_navegador.py` (cada flujo de las seis funciones: Cerrar venta
   con buscar, descuento y tope, envío, QR, comprobante a Caja y cerrar a mano; Nuevo cliente; Sugerir; Ráfaga; Lote de hoy
   y Resultados).
+* Las pruebas del navegador **no dependen de la hora a la que se corren**: `FuncionesCase` limpia el cupo por hora
+  (`dcasa_za_cupo`), abre el horario laboral todo el día y cobra con la fecha de Panamá (el reloj del servidor es UTC). El lote
+  se prueba con 60 por hora (un lugar por minuto: el primero sale ya a cualquier minuto); con 1 por hora el único lugar de la hora
+  es el minuto 0, así que ahí lo que importa es que nunca salgan más de 1 y que lo demás quede programado.
 * `scripts/test.sh dcasa_zona_ataque` corre todo el módulo.

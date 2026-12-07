@@ -49,7 +49,7 @@
             </section>
 
             <!-- El cliente de ahora -->
-            <section t-elif="hayCliente" class="o_za_rafaga_cliente" aria-live="polite">
+            <section t-elif="hayCliente" class="o_za_rafaga_cliente" t-att-class="{ o_cargando: state.cargando or ocupado }" t-att-aria-busy="(state.cargando or ocupado) ? 'true' : 'false'" aria-live="polite">
                 <header class="o_za_rafaga_cabeza">
                     <p class="o_za_rafaga_posicion"><strong t-esc="posicion"/></p>
                     <p t-if="hora and hora.tope" class="o_za_rafaga_hora" t-att-class="{ o_poco: hora.quedan lt 4 }">

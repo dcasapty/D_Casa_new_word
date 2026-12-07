@@ -312,7 +312,18 @@
 
     // --- Ráfaga ------------------------------------------------------------------------------------------------------------
     .o_za_rafaga { display: flex; flex-direction: column; min-height: 100%; }
-    .o_za_rafaga_cliente { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; }
+    .o_za_rafaga_cliente {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1 1 auto;
+        transition: opacity 0.18s ease;
+        // Mientras llega el siguiente cliente, el actual se apaga un poco: no se confunde con el nuevo.
+        &.o_cargando .o_za_rafaga_nombre,
+        &.o_cargando .o_za_rafaga_porque,
+        &.o_cargando .o_za_rafaga_contexto,
+        &.o_cargando .o_za_rafaga_texto { opacity: 0.55; }
+    }
     .o_za_rafaga_cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; p { margin: 0; } }
     .o_za_rafaga_posicion strong { font-family: "Oswald", "Inter", sans-serif; font-size: 1.5rem; letter-spacing: 0.03em; color: var(--za-azul); }
     .o_za_rafaga_hora { font-size: 0.85rem; color: var(--za-tinta-2); &.o_poco { color: var(--za-falta); font-weight: 600; } }

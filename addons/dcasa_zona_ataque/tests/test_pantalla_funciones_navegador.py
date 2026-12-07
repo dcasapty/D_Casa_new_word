@@ -12,6 +12,7 @@ import re
 from unittest.mock import patch
 
 from odoo import fields
+from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_envios.tests.common import importar
 from odoo.tests import new_test_user, tagged
 
@@ -96,6 +97,14 @@ class FuncionesCase(PantallaCase):
         parche = patch(RENDER, return_value=PDF)   # el PDF se simula: no hace falta wkhtmltopdf
         parche.start()
         self.addCleanup(parche.stop)
+        # El cupo de envíos por hora es un contador global: cada prueba empieza con la hora limpia (se deshace al terminar).
+        self.env.cr.execute('DELETE FROM dcasa_za_cupo')
+        self.env['dcasa.za.cupo'].invalidate_model()
+        # El envío masivo solo sale en horario laboral: con el reloj de verdad una corrida de noche programaría todo.
+        # Se abre todo el día, todos los días, para que la prueba no dependa de la hora en que se corre.
+        self.env['dcasa.juan.ajustes'].obtener().sudo().write({
+            'horario_inicio': 0.0, 'horario_fin': 23.98, 'dia_domingo': True, 'dia_lunes': True, 'dia_martes': True,
+            'dia_miercoles': True, 'dia_jueves': True, 'dia_viernes': True, 'dia_sabado': True})
 
     def con_tope(self, porcentaje):
         self.za_ajustes.descuento_max_pct = porcentaje
@@ -123,8 +132,13 @@ class FuncionesCase(PantallaCase):
     def cobra_caja(self, factura):
         asistente = self.env['account.payment.register'].with_user(self.caja).with_context(
             active_model='account.move', active_ids=factura.ids).create({
-                'amount': factura.amount_residual, 'journal_id': self.diario.id, 'payment_date': fields.Date.today()})
+                'amount': factura.amount_residual, 'journal_id': self.diario.id, 'payment_date': self.hoy_de_panama()})
         return asistente._create_payments()
+
+    def hoy_de_panama(self):
+        """El día de hoy en Panamá (Caja anota los cobros con ese día; el reloj del servidor es UTC)."""
+        horario = self.env['dcasa.juan.ajustes'].obtener().horario()
+        return H.a_local(fields.Datetime.now(), horario).date()
 
     def con_tarifa_aprobada(self):
         importar(self.env, self.gerencia)
@@ -561,7 +575,10 @@ class TestRafagaEnElNavegador(FuncionesCase):
             await poner(caja, caja.value + ' Cualquier cosa me dices.');
             if (!texto(document.querySelector('.o_za_rafaga_tono')).includes('Escrito por ti')) { throw new Error('Debía ser propio'); }
             await clic('.o_za_rafaga_enviar');
-            await esperar(() => document.querySelector('.o_za_rafaga_ok') && !document.querySelector('.o_za_cargando'), 'el siguiente');
+            await esperar(() => {
+                const c = document.querySelector('.o_za_rafaga_cliente');
+                return c && !c.classList.contains('o_cargando') && texto(document.querySelector('.o_za_rafaga_posicion')).includes('2 de 20');
+            }, 'el siguiente cliente (2 de 20)');
             if (!texto(document.querySelector('.o_za_rafaga_posicion')).includes('2 de 20')) { throw new Error('Posición 2: ' + texto(document.querySelector('.o_za_rafaga_posicion'))); }
             if (texto(document.querySelector('.o_za_rafaga_nombre')) === nombre) { throw new Error('Debía ser otro cliente'); }
             // Saltar: no vuelve en esta tanda
@@ -605,9 +622,12 @@ class TestRafagaEnElNavegador(FuncionesCase):
 @tagged('post_install', '-at_install')
 class TestLoteEnElNavegador(FuncionesCase):
 
-    def arma_el_lote(self, cuantos=3, tope=50):
-        """La lista que arma Sofía para la persona (con el tope de ahora; el de la aprobación puede ser otro)."""
-        self.za_ajustes.rafaga_por_hora = 50
+    def arma_el_lote(self, cuantos=3, tope=60):
+        """La lista que arma Sofía para la persona (con el tope de ahora; el de la aprobación puede ser otro).
+
+        60 por hora = un lugar cada minuto: el primero de la lista sale ya a cualquier hora en que se corra la prueba
+        (con 50 hay huecos entre lugar y lugar y, si cae en uno, el primero queda programado)."""
+        self.za_ajustes.rafaga_por_hora = 60
         for n in range(cuantos):
             self.cliente(f'Lote Cliente {n + 1}', persona=self.persona, horas=30 + n)
         lotes = self.env['dcasa.za.lote']._armar(persona=self.persona, origen='sofia')
@@ -678,12 +698,17 @@ class TestLoteEnElNavegador(FuncionesCase):
             await clic('.o_za_lote_aprobar');
             await clic('.o_za_lote_si_aprobar');
             const progreso = await esperar(() => document.querySelector('.o_za_lote_progreso'), 'el resultado');
-            if (!/1 enviado, 2 programados/.test(texto(progreso))) { throw new Error('Progreso: ' + texto(progreso)); }
-            await esperar(() => document.querySelectorAll('.o_za_lote_fila.o_programada').length === 2, 'los programados');
+            // Con 1 por hora el único lugar de cada hora es el minuto 0: si ya pasó, hasta el primero queda programado.
+            // Qué pasa depende de la hora a la que se corre la prueba, pero nunca salen más de 1 y los demás esperan.
+            const cuenta = /Listo: (\\d+) enviados?, (\\d+) programados?/.exec(texto(progreso));
+            if (!cuenta || +cuenta[1] > 1 || +cuenta[1] + +cuenta[2] !== 3) { throw new Error('Progreso: ' + texto(progreso)); }
+            const programados = +cuenta[2];
+            await esperar(() => document.querySelectorAll('.o_za_lote_fila.o_programada').length === programados, 'los programados');
             if (!texto(document.querySelector('.o_za_lote_fila.o_programada .o_za_lote_sale')).includes('Sale el')) { throw new Error('Falta cuándo sale'); }
             sinErrores();
         """, timeout=240)
-        self.assertEqual(sorted(lote.linea_ids.mapped('estado')), ['enviada', 'programada', 'programada'])
+        self.assertIn(sorted(lote.linea_ids.mapped('estado')),
+                      [['enviada', 'programada', 'programada'], ['programada', 'programada', 'programada']])
 
     def test_hoy_no_descarta_la_lista_con_confirmacion_y_sin_tope_no_se_aprueba(self):
         self.arma_el_lote(cuantos=2)
@@ -710,7 +735,7 @@ class TestLoteEnElNavegador(FuncionesCase):
             if (!texto(document.querySelector('.o_za_lote_motivo')).includes('clientes por hora')) { throw new Error('Falta el motivo: ' + texto(document.querySelector('.o_za_lote'))); }
             sinErrores();
         """, timeout=240)
-        self.za_ajustes.rafaga_por_hora = 50
+        self.za_ajustes.rafaga_por_hora = 60
         self.js("""
             await esperar(() => tarjetas().length >= 1, 'la cola de Gerencia');
             await clic('.o_za_atajo[data-funcion=lote]');
@@ -721,7 +746,7 @@ class TestLoteEnElNavegador(FuncionesCase):
         """, login=GERENTE, timeout=240)
 
     def test_sin_lista_se_le_puede_pedir_a_sofia_que_la_arme(self):
-        self.za_ajustes.rafaga_por_hora = 50
+        self.za_ajustes.rafaga_por_hora = 60
         for n in range(2):
             self.cliente(f'Pedida {n + 1}', persona=self.persona, horas=30 + n)
         self.js("""
