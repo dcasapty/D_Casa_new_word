@@ -277,14 +277,14 @@ class TestAjustesEditables(JuanCase):
         a.dominios_permitidos = '\n'.join(f'p{n}.ejemplo.com' for n in range(20))
         self.assertEqual(len(a.como_json()['competidores']), 50)
         self.assertEqual(len(a.como_json()['dominios_permitidos']), 20)
-        with self.assertRaisesRegex(ValidationError, 'demasiadas'):
+        # Cada intento en su savepoint: al deshacerlo, lo rechazado no queda en la memoria del registro.
+        with self.assertRaisesRegex(ValidationError, 'demasiadas'), self.env.cr.savepoint():
             a.competidores = '\n'.join(f'Tienda {n}' for n in range(51))
-        with self.assertRaisesRegex(ValidationError, 'demasiadas'):
+        with self.assertRaisesRegex(ValidationError, 'demasiadas'), self.env.cr.savepoint():
             a.dominios_permitidos = '\n'.join(f'p{n}.ejemplo.com' for n in range(21))
-        with self.assertRaisesRegex(ValidationError, 'admite hasta 60'):
+        with self.assertRaisesRegex(ValidationError, 'admite hasta 60'), self.env.cr.savepoint():
             a.competidores = 'x' * 61
-        a.invalidate_recordset()   # lo rechazado no queda en la memoria del registro
-        with self.assertRaisesRegex(ValidationError, 'admite hasta 100'):
+        with self.assertRaisesRegex(ValidationError, 'admite hasta 100'), self.env.cr.savepoint():
             a.dominios_permitidos = 'a' * 101 + '.com'
 
     def test_solo_gerencia_cambia_las_listas_de_la_guardia(self):

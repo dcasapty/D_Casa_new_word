@@ -237,12 +237,14 @@ class TestUnAgenteSinElMcp(AgenteZaCase):
         self.assertEqual(len(self.envios()), antes)
         self.assertEqual(caso.etapa, 'respondio', 'el caso sigue como estaba')
 
-    def test_con_los_agentes_pausados_el_agente_no_usa_ni_la_lectura(self):
+    def test_con_los_agentes_pausados_el_agente_lee_pero_no_escribe(self):
+        # Como en Brian: la pausa frena lo que cambia algo; las consultas siguen.
         _p, _c, _l, caso, chat = self.caso_con_chat('Agentes Pausados', '61013302')
         self.assertTrue(self.Caso.with_user(self.agente_zona).za_cola())
         self.pausar_agentes()
+        self.assertTrue(self.Caso.with_user(self.agente_zona).za_cola(), 'leer sigue en pausa')
         with self.assertRaisesRegex(AccessError, 'paus'):
-            self.Caso.with_user(self.agente_zona).za_cola()
+            self.por_el_mcp(self.agente_zona).za_tomar(caso.id)
         self.assertTrue(self.Caso.with_user(self.persona).za_cola(), 'la persona sigue trabajando')
 
     def test_la_persona_que_usa_su_llave_no_se_ve_afectada_por_la_pausa_de_agentes(self):

@@ -29,7 +29,7 @@ class RafagaCase(EnviosCase):
         return self.Caso.with_user(usuario or self.persona).za_rafaga_siguiente(**kw)
 
     def enviar(self, caso, texto=TEXTO, tono='medio', usuario=None):
-        return self.Caso.with_user(usuario or self.persona).za_rafaga_enviar(caso.id, texto, tono)
+        return self.por_el_mcp(usuario or self.persona).za_rafaga_enviar(caso.id, texto, tono)
 
     def gastados(self):
         return {c.hora.isoformat(sep=' '): c.enviados for c in self.Cupo.sudo().search([]) if c.enviados}
