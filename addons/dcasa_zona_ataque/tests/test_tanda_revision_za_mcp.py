@@ -108,6 +108,7 @@ class TestLasLlavesDeUnAgente(McpDeLaZonaCase):
     def test_una_llave_global_vieja_de_un_agente_no_abre_json2_y_la_de_una_persona_si(self):
         llave_agente = self.global_vieja(self.agente_zona)
         llave_persona = self.global_vieja(self.persona)
+        self.env.registry.clear_cache()   # la primera llamada de cada usuario: sin los grupos ya calculados en memoria
         servida = self.json2(llave_persona)
         self.assertEqual(servida.status_code, 200, f'la de una persona sigue sirviendo: {servida.text[:300]}')
         rechazada = self.json2(llave_agente)
@@ -118,6 +119,7 @@ class TestLasLlavesDeUnAgente(McpDeLaZonaCase):
         llave_agente = self.global_vieja(self.agente_zona)
         llave_persona = self.global_vieja(self.persona)
         db = self.env.cr.dbname
+        self.env.registry.clear_cache()
         self.assertEqual(self.xmlrpc_common.authenticate(db, self.persona.login, llave_persona, {}), self.persona.id)
         self.assertFalse(self.xmlrpc_common.authenticate(db, self.agente_zona.login, llave_agente, {}))
         self.assertTrue(self.xmlrpc_object.execute_kw(db, self.persona.id, llave_persona, 'res.users', 'context_get',
@@ -262,7 +264,7 @@ class TestLasHerramientasSeFrenanComoLaApi(McpDeLaZonaCase):
                                                                            'texto': RESPUESTA})
         self.assertEqual(len(llamadas), 3)
         self.assertEqual([args[0] for args, _k in llamadas], [caso.id, caso.id, otro.id])
-        for args, kwargs in llamadas:
+        for _args, kwargs in llamadas:
             self.assertTrue(kwargs['brian_accion'], 'la acción de Brian viaja al libro')
 
     def test_las_herramientas_no_traen_copias_de_los_frenos_del_nucleo(self):

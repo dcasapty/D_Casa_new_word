@@ -45,15 +45,26 @@ def forma_de_llegar(origen):
     return 'por_su_cuenta' if origen == 'propio' else 'recorrido'
 
 
-def ultimo_que_renueva(eventos):
+# ¿Solo renuevan los 30 días los mensajes que dependieron de una respuesta del cliente? (revisión de dinero,
+# 2026-12-07).
+# Con ``False`` vuelve la regla original: renueva el último mensaje de la Zona, lo haya contestado o no el cliente.
+SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA = True
+
+
+def ultimo_que_renueva(eventos, solo_con_respuesta=None):
     """El momento del último mensaje de la Zona que RENUEVA los 30 días. ``eventos``: ``[(momento, quien)]`` en orden
     (``quien``: ``'cliente'`` o ``'zona'``). Un mensaje de la Zona cuenta si DEPENDIÓ de una respuesta del cliente: él
     escribió justo antes (la Zona le contestó) o él contestó justo después (el mensaje obtuvo respuesta). Los mensajes
     seguidos que nadie contestó (los envíos masivos, los recordatorios sin respuesta) no renuevan nada: si no, bastaría
     escribirle a todos cada 29 días para quedarse con sus ventas para siempre. ``None`` si ninguno cuenta."""
+    if solo_con_respuesta is None:
+        solo_con_respuesta = SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA
     ultimo = None
     for i, (momento, quien) in enumerate(eventos):
         if quien != 'zona':
+            continue
+        if not solo_con_respuesta:
+            ultimo = momento
             continue
         antes = eventos[i - 1][1] if i > 0 else None
         despues = eventos[i + 1][1] if i + 1 < len(eventos) else None

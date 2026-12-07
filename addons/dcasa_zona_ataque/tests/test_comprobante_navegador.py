@@ -173,12 +173,12 @@ class BandejaCase(HttpCase, ComprobanteCase):
 
 ESPERAR_LA_BANDEJA = """
 await esperar(() => document.querySelector('.o_kanban_view .o_za_cmp_card, .o_list_view .o_data_row'), 'la bandeja');
-await esperar(() => [...document.images].every((i) => i.complete), 'las imágenes', 30000);
+await esperar(() => [...document.images].filter((i) => i.getBoundingClientRect().top < window.innerHeight).every((i) => i.complete), 'las imágenes que se ven', 30000);
 await pausa(400);
 """
 ESPERAR_EL_COMPROBANTE = """
 await esperar(() => document.querySelector('.o_form_view .o_form_sheet'), 'el comprobante');
-await esperar(() => [...document.images].every((i) => i.complete), 'las imágenes', 30000);
+await esperar(() => [...document.images].filter((i) => i.getBoundingClientRect().top < window.innerHeight).every((i) => i.complete), 'las imágenes que se ven', 30000);
 await pausa(400);
 """
 

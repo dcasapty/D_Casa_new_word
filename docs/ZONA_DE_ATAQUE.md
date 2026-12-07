@@ -522,6 +522,25 @@ resultados_navegador}.py`.
 * **Telegram**: un aviso a Gerencia por cada venta atribuida (una sola vez) y un resumen cada noche (8:00 p. m. de Panamá, una vez
   por día); nunca rompe nada si falla.
 
+**Tanda de arreglos tras la revisión adversarial de dinero (2026-12-07):**
+
+* **Un pago tiene que ser REAL** (`Atribucion._factura_pagada` → `_hay_pago_real`): no basta `payment_state` (alguien con
+  permiso sobre su propia factura puede escribirlo a mano). Hace falta un pago de verdad conciliado (`account.payment` o línea de
+  extracto, **no** una nota de crédito), que lo conciliado (pagos + notas + descuadres) cubra el total y que el saldo esté por
+  debajo del total. `_revisar_pagos` (cron) anula la venta cuyo pago ya no es real y le quita la comisión con asientos contrarios.
+* **«La cerró la Zona» solo vale si el caso es del mismo cliente** de la venta (`_casos_candidatos`).
+* **Pago único = dos pagos:** la comisión de una venta cerrada por el chat espera a que el cierre dé la entrega (si el cobro
+  llega a la medición antes) y se calcula en cuanto existe (`_al_cerrarse_la_venta` la dispara) o pasado un día con lo que haya.
+* **Caso descartado que paga:** la venta se atribuye como dato (`comision_estado = descartado`), sin comisión ni bono; Gerencia
+  recibe el aviso «Venta pagada de un caso descartado».
+* **Cliente propio:** `recupera_cotizacion` es siempre falso (lo cotizado antes con una vendedora no es de la Zona).
+* **Notas de crédito sueltas** (sin `reversed_entry_id`) restan en la proporción en que se concilien contra la factura.
+* **Los 30 días se renuevan solo con mensajes que dependieron de una respuesta del cliente** (él escribió justo antes o contestó
+  justo después; `AR.ultimo_que_renueva`). Los recordatorios y envíos masivos que nadie contestó no renuevan nada: si no,
+  bastaría escribirle a todos cada 29 días para quedarse con sus ventas. **Cambia la regla de «el último mensaje de la Zona»:
+  pendiente del visto bueno de la dueña** (se revierte en una línea).
+* La base de la comisión **incluye el flete** (decidido por la dueña).
+
 Preguntas abiertas para la dueña (no se inventó ninguna cifra ni regla): (1) ¿cómo se le descuenta a la vendedora su parte cuando
 la venta se divide: de su bono por meta de la nómina o de sus puntos del programa de vendedores? Hoy solo queda calculado; (2) la
 venta cerrada por la Zona y entregada por una vendedora se **divide** (decidido en «El pago a la Zona»; hay un interruptor por si

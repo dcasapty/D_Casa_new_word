@@ -35,10 +35,18 @@ class ResUsersApikeysBrian(models.Model):
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_LLAVE_GLOBAL) or 'False'
         return str2bool(valor, default=False)
 
+    def _brian_dueno_de_la_llave_es_agente(self, uid):
+        """¿El dueño de la llave es un agente de IA? Se mira con un entorno ya a nombre de ese usuario: en el
+        ``bearer`` de ``/json/2`` la petición todavía no tiene usuario (``env.uid`` vacío) y, con la caché de grupos en
+        frío, calcular los grupos escribe un campo calculado que exige el usuario de origen de la transacción
+        (``default_env``); sin esto la llave de CUALQUIER usuario fallaba con «Access Denied» la primera vez.
+        ``request.update_env`` fija el mismo usuario justo después, así que no cambia a quién se le hace la petición."""
+        return self.env['res.users'].with_user(uid).sudo().browse(uid)._brian_es_agente()
+
     def _check_credentials(self, *, scope, key):
         uid = super()._check_credentials(scope=scope, key=key)
         if uid and scope not in ALCANCES_DEL_MCP and not self._brian_llave_global_permitida() \
-                and self.env['res.users'].sudo().browse(uid)._brian_es_agente():
+                and self._brian_dueno_de_la_llave_es_agente(uid):
             _logger.warning('Brian: llave de un agente de IA rechazada fuera del MCP (usuario #%s, alcance %s).',
                             uid, scope)
             return None

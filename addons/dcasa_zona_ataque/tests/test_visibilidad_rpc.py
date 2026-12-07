@@ -1,9 +1,9 @@
-"""La vendedora que tenía al cliente no se entera de la Zona NI POR RPC (revisión adversarial, 2026-12-07: A1, M1, M2, M3).
+"""La vendedora que tenía al cliente no se entera de la Zona NI POR RPC (revisión adversarial, 2026-12-07).
 
-Cada prueba reproduce lo que se demostró con la llave de una vendedora real: lecturas directas (``read``, ``search_read``,
-``web_search_read``, ``search_count``, ``read_group``) de los modelos que una regla de registro no cubría, el chatter de la
-oportunidad, el bus, la presencia, la lista del equipo y el resumen con IA. La persona de la Zona, Gerencia y la vendedora de
-la entrega siguen viendo todo; los chats normales no cambian.
+Cada prueba reproduce lo que se demostró con la llave de una vendedora real: lecturas directas (``read``,
+``search_read``, ``web_search_read``, ``search_count``, ``read_group``) de los modelos que una regla de registro no
+cubría, el chatter de la oportunidad, el bus, la presencia, la lista del equipo y el resumen con IA. La persona de la
+Zona, Gerencia y la vendedora de la entrega siguen viendo todo; los chats normales no cambian.
 """
 from unittest.mock import patch
 
@@ -23,7 +23,7 @@ DESPUES_DEL_CIERRE = 'Mi dirección es la casa azul TOKCIERRE'
 
 
 class VisibilidadCase(CierreCase):
-    """Un cliente con un mensaje de antes del pase, el pase, la Zona por el QR, el cliente por el QR y por el oficial."""
+    """Un cliente con un mensaje de antes del pase, el pase, la Zona por el QR y el cliente por el QR y el oficial."""
 
     @classmethod
     def setUpClass(cls):
@@ -45,7 +45,8 @@ class VisibilidadCase(CierreCase):
 
     def antes_del_pase(self, conv):
         """Lo que la vendedora puede ver del resumen del chat: lo último que pasó ANTES del pase."""
-        mensaje = self.Mensaje.sudo().search([('conversacion_id', '=', conv.id), ('texto', 'like', 'TOKANTES')], limit=1)
+        mensaje = self.Mensaje.sudo().search(
+            [('conversacion_id', '=', conv.id), ('texto', 'like', 'TOKANTES')], limit=1)
         return mensaje
 
 
@@ -58,16 +59,17 @@ class TestLoQueNoCubriaUnaRegla(VisibilidadCase):
         partner, _conv, _lead, caso, chat = self.preparar()
         Libro = self.env['dcasa.primer.contacto']
         asiento = Libro.sudo().search([('partner_id', '=', partner.id)])
-        self.assertEqual(asiento.motivo, 'zona', 'la prueba parte de que el primer mensaje de la Zona quedó en el libro')
+        self.assertEqual(asiento.motivo, 'zona', 'la prueba parte de que la Zona dejó su primer mensaje en el libro')
         for usuario in (self.vendedora, self.vendedora2):
             self.assertFalse(Libro.with_user(usuario).search([('partner_id', '=', partner.id)]), usuario.name)
             self.assertFalse(Libro.with_user(usuario).search([('motivo', '=', 'zona')]), usuario.name)
-            self.assertFalse(Libro.with_user(usuario).search_read([('texto', 'ilike', 'TOKZONA')], ['texto', 'celular']))
+            self.assertFalse(
+                Libro.with_user(usuario).search_read([('texto', 'ilike', 'TOKZONA')], ['texto', 'celular']))
         for usuario in (self.persona, self.gerente):
             self.assertEqual(Libro.with_user(usuario).search([('partner_id', '=', partner.id)]), asiento, usuario.name)
 
     def test_el_libro_de_la_vendedora_sigue_trayendo_lo_que_no_es_de_la_zona(self):
-        # Un primer mensaje de una vendedora (Sofía, «seguir_qr») a un cliente cualquiera: su chat y su asiento son visibles.
+        # Un primer mensaje de una vendedora (Sofía, «seguir_qr») a un cliente cualquiera: su chat y su asiento se ven.
         partner, _conv, _lead = self.cliente('Cliente Normal', '61008002', horas=30)
         asiento = self.env['dcasa.primer.contacto'].sudo().create({
             'partner_id': partner.id, 'conversacion_id': self.Conversacion.sudo().create({
@@ -86,7 +88,8 @@ class TestLoQueNoCubriaUnaRegla(VisibilidadCase):
             self.assertFalse(Parte.with_user(usuario).search([('conversacion_id', '=', chat.id)]), usuario.name)
             self.assertFalse(Parte.with_user(usuario).search([('texto', 'ilike', 'TOKZONA')]), usuario.name)
         for usuario in (self.persona, self.gerente):
-            self.assertEqual(Parte.with_user(usuario).search([('conversacion_id', '=', chat.id)]), propias, usuario.name)
+            self.assertEqual(
+                Parte.with_user(usuario).search([('conversacion_id', '=', chat.id)]), propias, usuario.name)
 
     def test_las_burbujas_de_un_chat_normal_siguen_a_la_vista(self):
         partner, conv, _lead = self.cliente('Cliente Normal', '61008003', horas=1)
@@ -169,14 +172,16 @@ class TestElResumenDelChatCongelado(VisibilidadCase):
 
     def test_buscar_por_lo_escondido_no_es_un_oraculo(self):
         _p, conv, _l, _caso, _chat = self.preparar()
-        for usuario, esperado_oficial in ((self.vendedora, 0), (self.vendedora2, 0), (self.persona, 1), (self.gerente, 1)):
+        for usuario, esperado_oficial in (
+                (self.vendedora, 0), (self.vendedora2, 0), (self.persona, 1), (self.gerente, 1)):
             Conversacion = self.Conversacion.with_user(usuario)
             self.assertEqual(Conversacion.search_count([('ultimo_mensaje_texto', 'ilike', 'TOKOFICIAL')]),
                              esperado_oficial, usuario.name)
             self.assertEqual(Conversacion.search_count([('ultimo_mensaje_texto', 'ilike', 'TOKANTES')]),
                              0 if esperado_oficial else 1, usuario.name)
-            self.assertEqual(Conversacion.search_count([('id', '=', conv.id), ('ultimo_mensaje_autor', '=', 'cliente')]),
-                             1, usuario.name)
+            self.assertEqual(
+                Conversacion.search_count([('id', '=', conv.id), ('ultimo_mensaje_autor', '=', 'cliente')]),
+                1, usuario.name)
 
     def test_el_estado_y_la_actividad_tampoco_se_buscan_ni_se_agrupan(self):
         _p, conv, _l, _caso, _chat = self.preparar()
@@ -207,7 +212,8 @@ class TestElResumenDelChatCongelado(VisibilidadCase):
         self.assertEqual(self.Conversacion.with_user(self.vendedora2).search_count(
             [('ultimo_mensaje_texto', 'ilike', 'TOKOFICIAL')]), 1)
         # y la otra sigue sin verlo
-        self.assertEqual(conv.with_user(self.vendedora).read(['ultimo_mensaje_texto'])[0]['ultimo_mensaje_texto'], ANTES)
+        leido = conv.with_user(self.vendedora).read(['ultimo_mensaje_texto'])[0]
+        self.assertEqual(leido['ultimo_mensaje_texto'], ANTES)
 
     def test_el_servidor_sigue_usando_lo_real_aunque_lo_pida_la_vendedora(self):
         """El caché del ORM no se envenena: la ventana de 24 horas, quién contesta y los seguimientos usan lo real."""

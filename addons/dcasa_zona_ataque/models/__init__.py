@@ -6,7 +6,7 @@ from . import protegidos, ajustes, evento, ruta, sesion, res_users, caso, caso_a
 from . import conversacion, mensaje, reparto, sofia, crm_lead, sale_order
 # La pantalla de trabajo (static/src/pantalla): qué funciones trae el servidor y a qué hora sugiere programar.
 from . import caso_pantalla
-# Lo que la vendedora no puede ver NI POR RPC: el resumen de sus chats, el bus, el equipo, el resumen con IA y el hilo del CRM.
+# Lo que la vendedora no puede ver NI POR RPC: el resumen de sus chats, el bus, el equipo, el resumen con IA y el CRM.
 from . import visibilidad_rpc
 # Las herramientas MCP de la Zona y los bloqueos propios de sus agentes de IA (docs/ZONA_DE_ATAQUE.md, «Agentes de IA»).
 from . import agentes_za, mcp_za, herramientas_za, herramientas_za_conversaciones
