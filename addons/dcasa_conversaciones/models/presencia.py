@@ -54,23 +54,36 @@ class DcasaPresencia(models.Model):
             except IntegrityError:   # otra pestaña de la misma persona se adelantó
                 self.sudo().search([('usuario_id', '=', usuario.id)], limit=1).write(valores)
         self._avisar(usuario, conversacion.id or None, anterior, bool(valores['escribe_hasta']))
-        return self._mapa(excepto=usuario)
+        return self._mapa(excepto=usuario, para=usuario)
 
     @api.model
     def _avisar(self, usuario, conversacion_id, anterior, escribiendo):
-        """Por el bus, a las demás pantallas, solo ids (jamás texto). Un fallo aquí no importa."""
-        carga = {'evento': 'presencia', 'usuario_id': usuario.id, 'conversacion_id': conversacion_id,
-                 'anterior': anterior, 'escribiendo': escribiendo}
+        """Por el bus, a las demás pantallas, solo ids (jamás texto). Un fallo aquí no importa. Una conversación que
+        una pantalla no puede ver en vivo (``_usuarios_que_ven_en_vivo``) no le llega: ni su id ni quién la tiene
+        abierta."""
         try:
             with self.env.cr.savepoint():
-                for otra in self.env['dcasa.conversacion']._usuarios_del_panel() - usuario:
-                    otra._bus_send(CANAL_BUS, carga)
+                Conversacion = self.env['dcasa.conversacion']
+                otras = Conversacion._usuarios_del_panel() - usuario
+                ven = {}
+                for id_ in {conversacion_id, anterior} - {None, False}:
+                    chat = Conversacion.sudo().browse(id_).exists()
+                    ven[id_] = chat._usuarios_que_ven_en_vivo(otras) if chat else otras
+                for otra in otras:
+                    actual = conversacion_id if conversacion_id and otra in ven[conversacion_id] else None
+                    antes = anterior if anterior and otra in ven[anterior] else None
+                    if (conversacion_id or anterior) and not (actual or antes):
+                        continue   # lo único que pasó es en una conversación que esta pantalla no ve
+                    otra._bus_send(CANAL_BUS, {'evento': 'presencia', 'usuario_id': usuario.id,
+                                               'conversacion_id': actual, 'anterior': antes,
+                                               'escribiendo': escribiendo and bool(actual)})
         except Exception:   # noqa: BLE001 — es un extra de la pantalla
             _logger.exception('Juan: no se pudo avisar la presencia')
 
     @api.model
-    def _mapa(self, excepto=None):
-        """``{conversacion_id: [{usuario_id, escribiendo}]}`` de quienes dieron un pulso hace poco."""
+    def _mapa(self, excepto=None, para=None):
+        """``{conversacion_id: [{usuario_id, escribiendo}]}`` de quienes dieron un pulso hace poco. ``para``: quien
+        lo pide (solo ve las conversaciones que puede ver en vivo)."""
         ahora = fields.Datetime.now()
         dominio = [('conversacion_id', '!=', False), ('visto_en', '>=', ahora - timedelta(seconds=VIVA_SEGUNDOS))]
         if excepto:
@@ -81,6 +94,12 @@ class DcasaPresencia(models.Model):
                 'usuario_id': fila.usuario_id.id,
                 'escribiendo': bool(fila.escribe_hasta and fila.escribe_hasta > ahora),
             })
+        if para is not None and mapa:
+            Conversacion = self.env['dcasa.conversacion']
+            todos = Conversacion._usuarios_del_panel()
+            for chat in Conversacion.sudo().browse(list(mapa)).exists():
+                if para not in chat._usuarios_que_ven_en_vivo(todos):
+                    del mapa[chat.id]
         return mapa
 
     @api.model

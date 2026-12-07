@@ -1157,6 +1157,9 @@ LISTA_BLANCA = {
                 'cada campo (solo los que Sofía propuso), no pisa lo que la ficha ya tiene y pasa por las reglas de '
                 'Contactos.',
     ('dcasa_sofia', 'dcasa.sofia', 'descartar'): SOFIA,
+    ('dcasa_sofia', 'dcasa.sofia', 'redactar_propuesta'):
+        SOFIA + ' «Redactar de nuevo»: la propuesta pasa por la regla de registro (cada vendedora solo las suyas) y '
+                'su candado; le pide el texto a Juan sin enviar nada y, si la IA no sirve, no cambia el mensaje.',
     ('dcasa_sofia', 'crm.lead', 'action_dcasa_sofia'): ACCION_VENTANA,
     # --- dcasa_zona_ataque (la Zona de Ataque, núcleo, 2026-12-06) -------------------------------------------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cola'): ZONA_API + ' Solo lee.',
@@ -1225,6 +1228,12 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo la persona de la Zona y Gerencia, solo antes de que salga el mensaje; queda en el libro.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_descartar'):
         ZONA_API + ' Solo la persona de la Zona y Gerencia: deja sin enviar lo que falta; queda en el libro.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_redactar'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia, solo en una lista en borrador: le pide el mensaje a Juan '
+                   'sin enviar nada; sin IA que sirva el texto no cambia.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_editar'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia, solo en una lista en borrador: el texto pasa por la '
+                   'guardia de salida antes de guardarse; queda en el libro.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_lote_aprobar'):
         ZONA_API + ' SOLO la persona de la Zona (ni Gerencia ni un agente) y solo su lista: cada mensaje sale por '
                    '_za_enviar con todos los frenos, el botón rojo y el límite por hora; sin tope en Ajustes no se '

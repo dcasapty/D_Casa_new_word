@@ -1108,6 +1108,12 @@ class DcasaConversacion(models.Model):
         # all_group_ids: la gerencia también es de ventas por herencia de grupos, aunque no lo tenga marcado.
         return self.env['res.users'].sudo().search([('all_group_ids', 'in', grupo.ids), ('share', '=', False)])
 
+    def _usuarios_que_ven_en_vivo(self, todos=None):
+        """PUNTO DE EXTENSIÓN. A quién le llegan por el bus (mensajes nuevos, palomitas, presencia) los avisos de esta
+        conversación: por omisión, a todo el equipo de ventas (``todos``: ``_usuarios_del_panel()``, para no
+        buscarlo una vez por conversación). La Zona de Ataque lo recorta en los chats que la vendedora no ve."""
+        return self._usuarios_del_panel() if todos is None else todos
+
     def _notificar_panel(self, evento, mensaje=None, activo=None):
         """Avisa por el bus de Odoo a las pantallas abiertas que algo cambió (mensaje nuevo, estado, etiquetas…).
 
@@ -1125,7 +1131,7 @@ class DcasaConversacion(models.Model):
                     }
                     if activo is not None:
                         carga['activo'] = bool(activo)
-                    for usuario in conv._usuarios_del_panel():
+                    for usuario in conv._usuarios_que_ven_en_vivo():
                         usuario._bus_send(CANAL_BUS, carga)
             except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
                 # No es del aviso: al entrar al savepoint se escriben las escrituras pendientes de la petición, y si
@@ -1147,9 +1153,17 @@ class DcasaConversacion(models.Model):
             return
         try:
             with self.env.cr.savepoint():
-                carga = {'evento': 'recibos', 'cambios': cambios[:200]}
-                for usuario in self._usuarios_del_panel():
-                    usuario._bus_send(CANAL_BUS, carga)
+                cambios = cambios[:200]
+                todos = self._usuarios_del_panel()
+                # Cada quien recibe solo las palomitas de las conversaciones que puede ver en vivo.
+                destinos = {conv.id: conv._usuarios_que_ven_en_vivo(todos) for conv in self.sudo().browse(
+                    {cambio['conversacion_id'] for cambio in cambios if isinstance(cambio.get('conversacion_id'), int)}
+                ).exists()}
+                for usuario in todos:
+                    suyos = [cambio for cambio in cambios
+                             if usuario in destinos.get(cambio.get('conversacion_id'), todos)]
+                    if suyos:
+                        usuario._bus_send(CANAL_BUS, {'evento': 'recibos', 'cambios': suyos})
         except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
             raise
         except Exception:   # noqa: BLE001 — avisar a las pantallas es un extra

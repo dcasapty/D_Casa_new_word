@@ -113,4 +113,19 @@ class ZaCasoMedicion(models.Model):
                 orden.sudo()._za_escribir_medicion(dcasa_za_canal_de_compra='chat')
         except Exception:   # noqa: BLE001 — la medición nunca frena el cierre de una venta
             _logger.exception('Zona de Ataque: no se pudo marcar la venta cerrada por la Zona.')
+        self._za_calcular_lo_que_esperaba_la_entrega()
         return resultado
+
+    def _za_calcular_lo_que_esperaba_la_entrega(self):
+        """Con un solo pago, el cobro puede llegar a la medición antes de que el cierre dé la entrega: esa comisión
+        esperó. Ya con la entrega dada (o sin vendedora disponible), se calcula ahora, con la misma regla que si el pago
+        hubiera sido en dos. Nunca frena el cierre."""
+        try:
+            with self.env.cr.savepoint():
+                ventas = self.env['dcasa.za.atribucion'].sudo().search([
+                    ('caso_id', '=', self.id), ('estado', '=', 'activa'), ('comision_estado', '=', 'pendiente')])
+                ventas._calcular_comision_segura()
+                if ventas:
+                    ventas._pedir_el_aviso()
+        except Exception:   # noqa: BLE001 — la medición nunca frena el cierre de una venta
+            _logger.exception('Zona de Ataque: no se pudo calcular la comisión que esperaba la entrega.')

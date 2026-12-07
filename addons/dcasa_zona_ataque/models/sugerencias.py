@@ -18,6 +18,7 @@ from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel_extra import AVISOS_DE_SUGERIR
+from odoo.addons.dcasa_sofia.models import redaccion as RR_IA
 from odoo.addons.dcasa_sofia.models import reglas as RS
 
 from . import rafaga_reglas as RR
@@ -57,22 +58,37 @@ class ZaCasoSugerencias(models.Model):
         mensajes.sort(key=lambda m: m['ts'])
         return mensajes[-MAX_MENSAJES_EN_TOTAL:]
 
-    def _za_versiones(self):
+    def _za_peticion(self, mensajes, interes_extra=''):
+        """Lo que se le pide a Juan para este caso, listo para ``sugerir_versiones``: los mensajes ya leídos, el nombre
+        de pila, lo que le interesó (más ``interes_extra``: su cotización o apartado, sin precios), las etiquetas y la
+        llave ``zona`` del contrato C1."""
+        self.ensure_one()
+        caso = self.sudo()
+        qr, oficial = caso.conversacion_id.sudo(), caso.conversacion_oficial_id.sudo()
+        base = oficial if oficial.oportunidad_id or not qr else qr
+        partner = caso.partner_id.sudo()
+        Conversacion = self.env['dcasa.conversacion']
+        interes = base._interes_para_sugerir() if base else (caso.lead_id.sudo().name or '')
+        return {
+            'conversacion_id': qr.id or oficial.id or caso.id, 'canal': Q.CANAL_QR,
+            'id_externo': Conversacion._dcasa_celular_de(partner, oficial or None), 'mensajes': mensajes,
+            'nombre': RS.primer_nombre(partner.name), 'interes': RR_IA.interes_corto(interes_extra, interes),
+            'etiquetas': sorted(set((qr | oficial).etiqueta_ids.mapped('name'))),
+            'zona': (qr or Conversacion)._za_llave_zona(caso),
+        }
+
+    def _za_versiones(self, interes_extra=''):
         """Lo de ``za_sugerencias`` para este caso (ya comprobado el permiso)."""
         self.ensure_one()
         caso = self.sudo()
         mensajes = caso._za_mensajes_para_sugerir()
         if not any(m['autor'] == 'cliente' for m in mensajes):
             return self._za_sin_versiones('sin_cliente')
-        qr, oficial = caso.conversacion_id.sudo(), caso.conversacion_oficial_id.sudo()
-        base = oficial if oficial.oportunidad_id or not qr else qr
-        partner = caso.partner_id.sudo()
-        Conversacion = self.env['dcasa.conversacion']
+        peticion = caso._za_peticion(mensajes, interes_extra)
         respuesta = self.env['dcasa.juan.cliente'].sugerir_versiones(
-            qr.id or oficial.id or caso.id, Q.CANAL_QR, Conversacion._dcasa_celular_de(partner, oficial or None),
-            mensajes, nombre=RS.primer_nombre(partner.name), interes=base._interes_para_sugerir() if base
-            else (caso.lead_id.sudo().name or ''), etiquetas=sorted(set((qr | oficial).etiqueta_ids.mapped('name'))),
-            zona=(qr or Conversacion)._za_llave_zona(caso))
+            peticion.pop('conversacion_id'), peticion.pop('canal'), peticion.pop('id_externo'),
+            peticion.pop('mensajes'),
+            **peticion)
         if not respuesta.get('ok'):
             return self._za_sin_versiones(respuesta.get('causa') or 'error')
         orden = {tono: n for n, tono in enumerate(RR.TONOS)}

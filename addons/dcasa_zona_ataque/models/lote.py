@@ -4,7 +4,10 @@ Sofía arma, en la corrida de la mañana (``dcasa_sofia/models/manana.py``), un 
 Zona con los casos de su cola que tocan hoy (ver ``_armar``): clientes a los que nadie les ha escrito todavía, a los
 que se les puede escribir ahora por el QR (frenos del servidor: «No contactar», «un solo intento», el botón rojo, el
 QR conectado), sin repetir a quien ya salió o a quien la persona quitó hoy. Cada renglón (``dcasa.za.lote.linea``)
-trae el mensaje YA armado con el nombre y el producto del cliente, el que se ve en la vista previa y el que sale.
+trae el mensaje YA armado, el que se ve en la vista previa y el que sale: nace con el texto de la plantilla (con el
+nombre y el producto del cliente: rápido y garantizado) y un segundo paso (``lote_redaccion.py``, un cron corto) lo
+reemplaza por el que REDACTA LA IA leyendo la conversación de ese cliente. La plantilla queda de respaldo. El renglón
+dice quién lo escribió (``texto_de``: la IA, la plantilla de respaldo o la persona, si lo editó).
 
 NADA sale hasta que la persona lo aprueba (``za_lote_aprobar``): el envío pasa por ``_za_enviar`` del núcleo, o sea, con
 todos los frenos y la guardia de salida, nunca por un camino nuevo, y respeta el límite por hora de los Ajustes (lo que
@@ -21,6 +24,7 @@ from psycopg2.errors import UniqueViolation
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
+from odoo.addons.dcasa_sofia.models import redaccion as RR_IA
 from odoo.addons.dcasa_sofia.models import reglas as RS
 
 from . import plantilla as P
@@ -37,6 +41,8 @@ ESTADOS_SIN_ENVIAR = ('borrador', 'pendiente')
 # Lo que «ocupa» al cliente: ya está en una lista que espera, ya salió o va a salir.
 ESTADOS_QUE_OCUPAN = ('borrador', 'pendiente', 'programada', 'enviada')
 ORIGENES_DEL_LOTE = [('sofia', 'Lo armó Sofía'), ('persona', 'Lo pidió la persona')]
+# Quién escribió el mensaje de un renglón (la etiqueta discreta de la vista previa).
+TEXTOS_DE = [('plantilla', 'Plantilla de respaldo'), ('ia', 'Escrito por IA'), ('persona', 'Lo editaste tú')]
 # Límites del algoritmo (no son cifras de negocio): una lista no crece sin fin y una aprobación no se come la petición.
 MAX_LINEAS_POR_LOTE = 300
 MAX_CASOS_A_MIRAR = 3000
@@ -149,6 +155,9 @@ class ZaLote(models.Model):
         mensaje posible (falta la plantilla) no entra. Una sola búsqueda de cotizaciones y de apartados para todos."""
         Plantilla = self.env['dcasa.za.plantilla']
         cotizaciones, apartados = casos._cotizaciones_abiertas(), casos._apartados()
+        # Con la IA conectada, el segundo paso (el cron) los redacta; sin ella, la plantilla es el texto y se dice
+        # por qué.
+        con_ia, sin_ia = self.env['dcasa.sofia.redaccion']._ia_listo()
         filas = []
         for caso in casos:
             orden, apartado = cotizaciones.get(caso.id), apartados.get(caso.id)
@@ -161,7 +170,8 @@ class ZaLote(models.Model):
                 continue
             referencia = apartado or orden
             filas.append({'caso_id': caso.id, 'partner_id': caso.partner_id.id, 'plantilla': clave, 'texto': texto,
-                          'orden_id': referencia.id if referencia else False})
+                          'orden_id': referencia.id if referencia else False, 'texto_de': 'plantilla',
+                          'ia_pendiente': con_ia, 'ia_nota': '' if con_ia else RR_IA.nota_de(sin_ia)})
         return filas
 
     @api.private
@@ -201,6 +211,22 @@ class ZaLote(models.Model):
         cuentas['total'] = sum(cuentas.values())
         return cuentas
 
+    def _redaccion(self):
+        """Quién escribió lo que todavía no sale y cuántos mensajes espera la IA: ``{por_ia, plantilla, persona,
+        por_redactar, aviso}``. Si la persona aprueba antes de que la IA termine, esos salen con su plantilla."""
+        self.ensure_one()
+        sin_enviar = self.sudo().linea_ids.filtered(lambda lin: lin.estado in ESTADOS_SIN_ENVIAR)
+        por_redactar = sin_enviar.filtered('ia_pendiente')
+        cuentas = {'por_ia': len(sin_enviar.filtered(lambda lin: lin.texto_de == 'ia')),
+                   'plantilla': len(sin_enviar.filtered(lambda lin: lin.texto_de == 'plantilla')),
+                   'persona': len(sin_enviar.filtered(lambda lin: lin.texto_de == 'persona')),
+                   'por_redactar': len(por_redactar), 'aviso': ''}
+        if por_redactar:
+            cuentas['aviso'] = self.env._(
+                'La IA todavía está escribiendo %s mensajes. Si apruebas ahora, esos salen con el texto de respaldo '
+                '(la plantilla).', len(por_redactar))
+        return cuentas
+
 
 class ZaLoteLinea(models.Model):
     _name = 'dcasa.za.lote.linea'
@@ -218,6 +244,16 @@ class ZaLoteLinea(models.Model):
                         help='Lo que sale, con su nombre y su producto (a lo que se le agrega siempre la frase para '
                              'darse de baja).')
     orden_id = fields.Many2one('sale.order', 'Su cotización o apartado', readonly=True, ondelete='set null')
+    texto_de = fields.Selection(TEXTOS_DE, 'Quién escribió el mensaje', required=True, readonly=True,
+                                default='plantilla',
+                                help='«Escrito por IA»: lo redactó Juan leyendo la conversación del cliente. '
+                                     '«Plantilla de respaldo»: el texto de siempre con su nombre y su producto '
+                                     '(la IA no estaba, no tenía qué leer o su texto no pasó la guardia). «Lo editaste '
+                                     'tú»: lo cambió la persona.')
+    ia_pendiente = fields.Boolean('Falta que la IA lo redacte', readonly=True, index=True)
+    ia_nota = fields.Char('Por qué quedó la plantilla', readonly=True)
+    ia_intentos = fields.Integer('Veces que se le pidió a la IA', readonly=True, default=0)
+    ia_modelo = fields.Char('Modelo de IA', readonly=True)
     estado = fields.Selection(ESTADOS_DE_LINEA, 'Estado', required=True, readonly=True, default='borrador', index=True)
     motivo_salto = fields.Char('Por qué se saltó', readonly=True)
     sale_en = fields.Datetime('Sale el', readonly=True, help='Cuándo sale (vacío: salió al momento de aprobar).')
@@ -300,7 +336,11 @@ class ZaLoteLinea(models.Model):
             'id': linea.id, 'caso_id': linea.caso_id.id, 'secuencia': linea.secuencia,
             'cliente': {'id': linea.partner_id.id, 'nombre': linea.partner_id.display_name},
             'plantilla': linea.plantilla, 'plantilla_nombre': dict(P.CLAVES)[linea.plantilla],
-            'texto': linea._texto_final(), 'estado': linea.estado,
+            'texto': linea._texto_final(), 'texto_de': linea.texto_de,
+            'texto_de_nombre': dict(TEXTOS_DE)[linea.texto_de], 'ia_pendiente': bool(linea.ia_pendiente),
+            'ia_nota': linea.ia_nota or '' if linea.texto_de == 'plantilla' else '',
+            'editable': linea.estado == 'borrador' and linea.lote_id.estado == 'borrador',
+            'estado': linea.estado,
             'estado_nombre': dict(ESTADOS_DE_LINEA)[linea.estado],
             'motivo_salto': linea.motivo_salto or '', 'sale_en': H.a_iso(sale) if sale else None,
             'sale_texto': sale_texto,

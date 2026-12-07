@@ -28,7 +28,7 @@ from odoo.tools import SQL
 from . import reglas as R
 from .corrida import ORIGENES
 from .motor import HORAS_EN_CURSO
-from .propuesta import ACCIONES, CON_MENSAJE, GRUPO_DEL_TIPO, NOMBRE_TIPO
+from .propuesta import ACCIONES, CON_MENSAJE, GRUPO_DEL_TIPO, NOMBRE_TIPO, TIPOS_CON_IA
 
 GRUPO_VENDEDORA = 'sales_team.group_sale_salesman'
 GRUPO_GERENCIA = 'sales_team.group_sale_manager'
@@ -179,6 +179,10 @@ class SofiaPanel(models.AbstractModel):
             'titulo': p.titulo or '',
             'motivo': p.motivo or '',
             'mensaje': self._texto(p, self.env.user, textos),
+            'texto_de': 'ia' if p._texto_es_de_ia() else 'plantilla',
+            'texto_de_nombre': 'Escrito por IA' if p._texto_es_de_ia() else 'Plantilla',
+            'puede_redactar': bool(p.tipo in TIPOS_CON_IA and p.plantilla and p.cola == 'ventas'
+                                   and p._ia_conversacion()),
             'pide_datos': p.pide_datos,
             'acciones': acciones,
             'aviso': aviso,

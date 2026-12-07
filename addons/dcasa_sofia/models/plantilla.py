@@ -31,7 +31,10 @@ class SofiaPlantilla(models.Model):
     _order = 'id'
     _rec_name = 'clave'
 
-    clave = fields.Selection(CLAVES, 'Para qué', required=True, readonly=True)
+    clave = fields.Selection(
+        CLAVES, 'Para qué', required=True, readonly=True,
+        help='Es el texto de respaldo: Sofía escribe cada mensaje con IA mirando la conversación del cliente, y este '
+             'texto sale solo cuando la IA no está, no contesta o su texto no sirve.')
     texto = fields.Text(
         'Mensaje', required=True,
         help='Puedes usar: {nombre} (su nombre de pila, si su ficha lo tiene), {vendedora} (quien lo envía), '

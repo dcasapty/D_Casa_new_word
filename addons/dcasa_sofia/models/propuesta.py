@@ -35,6 +35,8 @@ GRUPO_DEL_TIPO = {
 }
 SOLO_GERENCIA = frozenset({'asignar', 'sincronizar'})
 CON_MENSAJE = frozenset({'vence', 'escribir', 'pedir_datos', 'seguir_qr'})
+# Los que redacta la IA (``redaccion_propuesta.py``): «pedir datos» se queda con su plantilla, que pide campos exactos.
+TIPOS_CON_IA = CON_MENSAJE - {'pedir_datos'}
 # Lo que se puede hacer con cada tipo (además de descartar). Un tipo que ya no se propone («guardar_correo») no
 # tiene acciones: si quedó alguna pendiente, solo se descarta, y la próxima revisión la deja «ya no hacía falta».
 ACCIONES = {

@@ -376,21 +376,21 @@ class TestLosArchivosDeLaPuestaEnMarcha(TransactionCase):
         self.assertNotIn('!important', scss)
         self.assertNotRegex(scss, r'#FED00F|#fed00f|--za-amarillo', 'el amarillo solo va sobre azul y aquí no se usa')
         self.assertNotRegex(scss, r'\b(min|max|clamp)\(', 'libsass no mezcla unidades en min(), max() ni clamp()')
-        self.assertNotRegex(scss, r'#[0-9A-Fa-f]{3,8}\b', 'los colores salen de las variables --za-*, no de hex sueltos')
+        self.assertNotRegex(scss, r'#[0-9A-Fa-f]{3,8}\b', 'los colores salen de las variables --za-*')
         self.assertIn('prefers-reduced-motion', leer(f'{PANTALLA}/scss/pantalla.scss'), 'las transiciones se apagan')
 
     def test_la_raiz_baja_con_scroll_y_la_accion_esta_registrada(self):
         plantilla = leer(f'{PANTALLA}/xml/puesta_en_marcha.xml')
         self.assertIn('class="o_action o_za o_za_pm"', plantilla, 'la raíz lleva o_za: así la cubre la regla de scroll')
         js = leer(f'{PANTALLA}/js/puesta_en_marcha.js')
-        self.assertRegex(js, r'registry\.category\("actions"\)\.add\("dcasa_zona_ataque\.puesta_en_marcha", ZaPuestaEnMarcha\)')
+        self.assertRegex(js, r'registry\.category\("actions"\)\.add\("dcasa_zona_ataque\.puesta_en_marcha", '
+                             r'ZaPuestaEnMarcha\)')
 
     def test_la_pantalla_solo_lee_y_abre_acciones(self):
         """Desde esa pantalla no se enciende ni se cambia nada: la única llamada al servidor es la de leer."""
-        js = leer(f'{PANTALLA}/js/puesta_en_marcha.js') + leer(f'{PANTALLA}/js/store.js')
-        llamadas = set(re.findall(r'orm(?:\.silent)?\.call\(MODELO, "(za_puesta_en_marcha)"', leer(f'{PANTALLA}/js/puesta_en_marcha.js')))
-        self.assertEqual(llamadas, {'za_puesta_en_marcha'})
         solo_la_puesta = leer(f'{PANTALLA}/js/puesta_en_marcha.js')
+        llamadas = set(re.findall(r'\.call\(MODELO, "(\w+)"', solo_la_puesta))
+        self.assertEqual(llamadas, {'za_puesta_en_marcha'})
         for verbo in ('.write(', '.create(', '.unlink(', 'za_pausar', 'za_reanudar', 'rafaga_por_hora'):
             self.assertNotIn(verbo, solo_la_puesta, verbo)
-        self.assertIn('doAction', js)
+        self.assertIn('doAction', solo_la_puesta)

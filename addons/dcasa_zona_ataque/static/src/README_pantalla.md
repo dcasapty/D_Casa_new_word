@@ -25,14 +25,16 @@ static/src/pantalla/
 │   ├── rafaga.js        «Ráfaga» (lugar `barra`)                 │
 │   ├── lote.js          «Lote de hoy» (lugar `barra`)            │
 │   ├── mis_resultados.js «Resultados» de la persona (lugar `pestana`) ┘
+│   ├── puesta_en_marcha.js  «Puesta en marcha» (acción propia, NO es una función enchufable) y ZaAvisoPuesta
 │   ├── formato.js       ayudas PURAS: «hace 5 min», hora de Panamá del selector, filtros, motivos, formas de pago, plural
 │   ├── almacenamiento.js  localStorage (filtro, sonido) y sessionStorage (el mensaje a medio escribir), siempre en try/catch
 │   └── sonido.js        el aviso corto (WebAudio, sin archivos)
 ├── xml/                 pantalla · cola · detalle · cerrar_venta · nuevo_cliente · tres_versiones · rafaga · lote ·
-│                        mis_resultados  (las plantillas `dcasa_zona_ataque.*`; la de Gerencia usa `dcasa_zona_ataque.Resultados`)
+│                        mis_resultados · puesta_en_marcha  (las plantillas `dcasa_zona_ataque.*`; la de Gerencia usa `dcasa_zona_ataque.Resultados`)
 └── scss/
     ├── pantalla.scss             la pantalla de trabajo: encabezado, cola, detalle, celular (todo con variables `--za-*`)
-    └── pantalla_funciones.scss   lo de las seis funciones (se carga después: el nombre ordena detrás de `pantalla.scss`)
+    ├── pantalla_funciones.scss   lo de las seis funciones (se carga después: el nombre ordena detrás de `pantalla.scss`)
+    └── puesta_en_marcha.scss     la guía «Puesta en marcha» y su aviso (después de las dos: `pa` va antes que `pu`)
 
 static/src/comun/
     ├── za_marca.scss        la marca en variables `--za-*` (la clara): la leen esta pantalla y la de Gerencia
@@ -204,6 +206,29 @@ Nada de lo que venden las vendedoras. Gerencia que no es persona de la Zona ve d
 Gerencia, CRM › Zona de Ataque › Resultados, es otra pieza). El menú «Trabajo» abre esta pantalla y «Resultados» (solo
 Gerencia) la otra: no chocan.
 
+## Puesta en marcha (CRM › Zona de Ataque › Puesta en marcha)
+
+Una **guía de solo lectura**: qué falta llenar o encender para que cada cosa de la Zona funcione, en palabras sencillas y con un
+botón que abre el sitio exacto donde se arregla. Es una acción de cliente propia (`dcasa_zona_ataque.puesta_en_marcha`, dirección
+`/odoo/zona-de-ataque-puesta-en-marcha`, menú solo para Gerencia y administración) y NO una función enchufable: no vive en
+`dcasa_za_funciones`.
+
+* **Servidor**: `dcasa.za.caso.za_puesta_en_marcha()` (`models/puesta_en_marcha.py`; solo Gerencia y administración, nunca un
+  agente). Devuelve `{listo, resumen, faltan, cuidados, conteos, grupos: [{clave, titulo, items: [{clave, titulo, estado, que_es,
+  que_pasa_si_falta, valor, detalle, accion: {texto, tipo, destino, donde, puede}}]}]}`. `estado`: `listo` · `falta` ·
+  `cuidado` · `opcional`. Cada chequeo va en su propio `try` y savepoint: uno roto sale «cuidado» con «No pude comprobarlo». No
+  trae secretos (de la cuenta bancaria, solo los últimos 4 números) ni sugiere cifras de negocio.
+* **Pantalla** (`puesta_en_marcha.js` / `.xml` / `.scss`): arriba un resumen amable («Te faltan 3 cosas…» / «Todo listo»),
+  grupos plegables (los que piden algo arrancan abiertos) y una tarjeta por cosa con estado en tinte suave (listo verde, falta
+  rojo, con cuidado ámbar, opcional gris; el amarillo de la marca no se usa). Cada botón hace `doAction` de una acción de Odoo que
+  ya existe (`tipo: "accion"`) o abre la ficha de un registro (`tipo: "registro"`, destino `modelo:id`); `puede` dice si el
+  usuario tiene permiso (si no, el botón sale apagado con la frase «pídeselo a un administrador»). **No escribe nada.**
+* **Aviso**: `ZaAvisoPuesta` (en la pantalla de trabajo, solo Gerencia y administración y solo con algo en «falta»): una línea
+  con «Ver la lista» y una «×» para ocultarlo. El store lo trae UNA vez al abrir (`cargarPuesta`, silencioso: si falla, no hay
+  aviso).
+* **Cómo se agrega una cosa**: una fila en `GRUPOS` (título, qué es, qué pasa si falta) y un `_pm_chequeo_<clave>` que devuelva
+  `paquete(estado, valor, detalle, accion(...))`; su prueba va en `tests/test_puesta_en_marcha.py`.
+
 ## Marca y modo noche (rediseño)
 
 La marca vive en **`static/src/comun/za_marca.scss`** (la clara) y **`za_marca.dark.scss`** (la noche): variables CSS `--za-*` en
@@ -260,4 +285,7 @@ La noche es azul medianoche suave (`#131A2A` de fondo, tarjetas `#1B2336`).
   (`dcasa_za_cupo`), abre el horario laboral todo el día y cobra con la fecha de Panamá (el reloj del servidor es UTC). El lote
   se prueba con 60 por hora (un lugar por minuto: el primero sale ya a cualquier minuto); con 1 por hora el único lugar de la hora
   es el minuto 0, así que ahí lo que importa es que nunca salgan más de 1 y que lo demás quede programado.
+* La puesta en marcha: `tests/test_puesta_en_marcha.py` (cada cosa en sus estados, permisos, sin secretos, un chequeo roto,
+  la marca de los archivos) y `tests/test_puesta_en_marcha_navegador.py` (se pinta, grupos plegables, cada botón al sitio
+  correcto, «Comprobar de nuevo», quien no es de Gerencia, celular a 390 y 360 px, día y noche con contraste AA, el aviso).
 * `scripts/test.sh dcasa_zona_ataque` corre todo el módulo.

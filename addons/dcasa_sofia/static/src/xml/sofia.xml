@@ -163,7 +163,18 @@
                                         <div class="o_sofia_mensaje_cabeza">
                                             <span t-att-id="'o_sofia_msj_titulo_' + p.id">
                                                 Mensaje que propone<t t-if="cambiado(p)"> (lo cambiaste)</t>
+                                                <!-- Quién lo escribió: la IA, o la plantilla de respaldo -->
+                                                <small t-if="p.texto_de_nombre" class="o_sofia_origen"
+                                                       t-esc="'· ' + p.texto_de_nombre"/>
                                             </span>
+                                            <button t-if="p.puede_redactar and !state.editando[p.id]" type="button"
+                                                    class="btn btn-link o_sofia_editar o_sofia_redactar"
+                                                    t-att-disabled="state.ocupada ? true : undefined"
+                                                    t-on-click="() => this.redactarDeNuevo(p)">
+                                                <i class="fa fa-refresh me-1" aria-hidden="true"/>
+                                                <t t-if="state.enCurso === 'redactar' and state.ocupada === p.id">Redactando…</t>
+                                                <t t-else="">Redactar de nuevo</t>
+                                            </button>
                                             <button t-if="!state.editando[p.id]" type="button"
                                                     class="btn btn-link o_sofia_editar"
                                                     t-on-click="() => this.editar(p)">

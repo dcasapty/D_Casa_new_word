@@ -3,7 +3,9 @@
 Mismas reglas que las plantillas de Sofía (``dcasa_sofia/models/plantilla.py``): solo se aceptan las claves que ahí
 siempre tienen con qué llenarse (una clave mal escrita le llegaría al cliente con todo y llaves), sin llaves sueltas
 y con un largo máximo. Además, por la regla de marca: sin precios ni cifras (los montos los confirma la cotización de
-Odoo) y sin «remate» ni «¡corre!». Gerencia los edita; la persona de la Zona los ve en la vista previa de cada cliente.
+Odoo) y sin «remate» ni «¡corre!». Son el RESPALDO: cada mensaje del envío masivo lo redacta la IA
+(``lote_redaccion.py``) y estos textos salen solo cuando la IA no está o no sirve. Gerencia los edita; la persona de
+la Zona ve en la vista previa cuál salió en cada cliente.
 """
 import re
 
@@ -64,7 +66,10 @@ class ZaPlantilla(models.Model):
     _order = 'id'
     _rec_name = 'clave'
 
-    clave = fields.Selection(CLAVES, 'Para qué', required=True, readonly=True)
+    clave = fields.Selection(
+        CLAVES, 'Para qué', required=True, readonly=True,
+        help='Es el texto de respaldo: cada mensaje del envío masivo lo escribe la IA mirando la conversación del '
+             'cliente, y este texto sale solo cuando la IA no está, no contesta o su texto no sirve.')
     texto = fields.Text(
         'Mensaje', required=True,
         help='Puedes usar: {nombre} (su nombre de pila, si su ficha lo tiene), {firma} (quién escribe: «Hillary de '

@@ -14,17 +14,20 @@ en el libro (``dcasa.za.evento``) con quién (el agente) y por qué canal (``mcp
 * la guardia de salida sabe que escribe un agente: nunca se presenta como una persona (``revisar_texto``).
 """
 import logging
+import re
 from datetime import date, datetime, time, timedelta
 
 import pytz
 
 from odoo import api, models
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
+from odoo.addons.dcasa_conversaciones.models.brian_conversaciones import texto_ajeno
 from odoo.exceptions import UserError
 from odoo.tools import plaintext2html
 
 from . import reglas as R
 from .agentes_za import CLAVE_COMO_AGENTE
+from .ajustes import GRUPO_PERSONA
 
 _logger = logging.getLogger(__name__)
 
@@ -35,6 +38,16 @@ MAX_PASO = 200
 MAX_DIAS_DE_LA_TAREA = 90
 ETAPAS_DEL_AGENTE = {'contactado': 'contactado', 'respondio': 'respondio', 'cotizado': 'cotizado',
                      'ganada': 'cerrado', 'perdida': 'perdido'}
+GRUPO_DE_JUAN = 'dcasa_conversaciones.group_juan'   # el usuario técnico del asistente: no es una persona
+# Un celular escrito en un nombre («+507 6100-9501»): hay clientes que entran con su número de nombre.
+_CELULAR_EN_EL_NOMBRE = re.compile(r'\+?\d[\d\s().-]{5,}\d')
+
+
+def nombre_sin_celular(nombre, largo=60):
+    """El nombre de un cliente para una tarea o un aviso: lo que escribió el cliente va como dato (``texto_ajeno``) y un
+    celular puesto de nombre sale enmascarado («••••9501»), nunca entero."""
+    enmascarado = _CELULAR_EN_EL_NOMBRE.sub(lambda coincide: R.mascara_de_celular(coincide.group()), nombre or '')
+    return texto_ajeno(enmascarado, largo) or '(sin nombre)'
 
 
 def _texto(valor, nombre, maximo, obligatorio=False):
@@ -103,8 +116,12 @@ class ZaCasoMcp(models.Model):
     @api.private
     def _za_actividad(self, tipo, persona, resumen, nota=None, dia=None):
         """Una actividad del caso para la persona (en la lista de «Mis actividades» de Odoo). No manda el correo de
-        «te asignaron una actividad»: el aviso va por Telegram."""
+        «te asignaron una actividad»: el aviso va por Telegram. Solo a una persona de verdad: nunca a un agente de IA ni
+        al usuario técnico de Juan (nadie los lee)."""
         self.ensure_one()
+        if not persona._za_es_persona_real():
+            raise UserError(self.env._('Una tarea es para una persona de la Zona, no para un agente de IA ni para el '
+                                       'usuario técnico de Juan.'))
         return self.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
             tipo, date_deadline=dia, summary=resumen[:200], note=plaintext2html(nota) if nota else False,
             user_id=persona.id)
@@ -112,6 +129,16 @@ class ZaCasoMcp(models.Model):
     # ------------------------------------------------------------------
     # Pasar a una persona
     # ------------------------------------------------------------------
+
+    @api.private
+    def _za_persona_para_tareas(self):
+        """La persona de este caso a quien dejarle una tarea o un aviso: la del caso si es una persona de verdad
+        (activa, ni agente de IA ni el usuario técnico de Juan) o, si no, la primera persona de verdad de la Zona; si
+        no hay, vacío."""
+        self.ensure_one()
+        reales = self.persona_id | self.env['res.users']._za_personas()
+        return next((persona for persona in (self.persona_id, *reales) if persona._za_es_persona_real()),
+                    self.env['res.users'])
 
     @api.private
     def _za_pasar_a_persona(self, usuario, nota=None):
@@ -123,7 +150,7 @@ class ZaCasoMcp(models.Model):
         if self.espera_persona:
             return {'ya_estaba': True, 'persona': self.espera_persona_a_id}
         self._za_exigir_turno(usuario)   # si otra persona (o agente) lo tiene, «lo atiende X»
-        persona = self.persona_id if self.persona_id.active else self.env['res.users']._za_personas()[:1]
+        persona = self._za_persona_para_tareas()
         if not persona:
             raise UserError(self.env._(
                 'No hay ninguna persona de la Zona activa para recibirlo. Déjalo anotado con '
@@ -134,7 +161,7 @@ class ZaCasoMcp(models.Model):
             chat._poner_en_humano(usuario=persona)   # Juan calla: lo tiene una persona
         self.sudo().write({'espera_persona': True, 'espera_persona_nota': nota or False,
                            'espera_persona_a_id': persona.id, 'reclamado_por': False, 'reclamado_hasta': False})
-        cliente = self.partner_id.sudo().display_name
+        cliente = nombre_sin_celular(self.partner_id.sudo().display_name)
         self.env['dcasa.za.evento']._anotar(
             self, 'traspaso', canal, self.env._('%(quien)s lo pasó a %(persona)s.%(nota)s', quien=usuario.name,
                                                 persona=persona.name, nota=f' {nota}' if nota else ''), usuario,
@@ -161,12 +188,12 @@ class ZaCasoMcp(models.Model):
         self.ensure_one()
         guion = _texto(guion, 'guion', MAX_GUION, obligatorio=True)
         dia, texto_cuando, _utc = leer_cuando(cuando)
-        persona = self.persona_id if self.persona_id.active else self.env['res.users']._za_personas()[:1]
+        persona = self._za_persona_para_tareas()
         if not persona:
             raise UserError(self.env._('No hay ninguna persona de la Zona activa a quien dejarle la tarea. Avísale a '
                                        'Gerencia.'))
-        resumen = self.env._('Llamar a %(cliente)s (%(cuando)s)', cliente=self.partner_id.sudo().display_name,
-                             cuando=texto_cuando)[:200]
+        resumen = self.env._('Llamar a %(cliente)s (%(cuando)s)', cliente=nombre_sin_celular(
+            self.partner_id.sudo().display_name), cuando=texto_cuando)[:200]
         ya = self.env['mail.activity'].sudo().search([
             ('res_model', '=', self._name), ('res_id', '=', self.id), ('user_id', '=', persona.id),
             ('summary', '=', resumen), ('date_deadline', '=', dia)], limit=1)
@@ -242,6 +269,20 @@ class ZaCasoMcp(models.Model):
             return {'ok': True, 'versiones': respuesta['versiones'], 'avisos': respuesta.get('avisos') or []}
         return {'ok': False, 'error': respuesta.get('aviso') or self.env._('No llegaron las versiones del mensaje.'),
                 'reintentar': bool(respuesta.get('reintentar'))}
+
+
+class ResUsersMcpZa(models.Model):
+    _inherit = 'res.users'
+
+    @api.private
+    def _za_es_persona_real(self):
+        """¿Es una persona de verdad a quien dejarle una tarea o un aviso? Activa, interna, ni el usuario técnico de
+        Juan ni un agente de IA (a menos que además sea persona de la Zona: la misma gente que usa su llave y trabaja
+        la pantalla)."""
+        persona = self.sudo()
+        if len(persona) != 1 or not persona.active or persona.share or persona.has_group(GRUPO_DE_JUAN):
+            return False
+        return not persona._brian_es_agente() or persona.has_group(GRUPO_PERSONA)
 
 
 class DcasaConversacionMcpZa(models.Model):

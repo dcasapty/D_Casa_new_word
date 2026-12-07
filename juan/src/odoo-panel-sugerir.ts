@@ -43,6 +43,7 @@ import { analizar, detectarFuga, quitarGraves, type ContextoRevision, type TipoP
 import { oraciones } from "./dcasa/texto";
 import { marcaDe, contextoDelChat, promptParaFugas } from "./dcasa/prompt";
 import { BLOQUE_ZONA_BORRADOR, textoDeFugasDelBorradorZona } from "./dcasa/prompt-zona";
+import { hostsPermitidos } from "./dcasa/estricto";
 import { nombreSeguro, textoParaElModelo } from "./dcasa/sensibles";
 import { leerZona, saludoDeLaHora, yaSePresento, type ZonaEstado } from "./dcasa/zona";
 import type { Env } from "./env";
@@ -244,6 +245,10 @@ export const QUE_SE_QUITO: Record<TipoProblema, string> = {
   palabra_prohibida: "una palabra que la marca no usa",
   niega_producto: "decir que no manejamos algo que sí se vende aunque no esté publicado en la tienda en línea",
   urgencia_inventada: "una urgencia o una presión que ninguna herramienta respalda («solo hoy», «oferta limitada», «se agota»)",
+  enlace_ajeno: "un enlace que no es de D'CASA",
+  datos_de_pago: "un teléfono, una cuenta o un dato de pago que no es de D'CASA",
+  pide_datos_sensibles: "pedirle al cliente su clave, PIN, CVV o los datos de su tarjeta",
+  competencia: "nombrar o hablar mal de la competencia",
 };
 
 /** Lo que dice la revisión de un borrador. */
@@ -572,7 +577,20 @@ export async function sugerir(p: PeticionSugerir, d: DepsSugerir): Promise<{ sta
     textoDelPrompt: zona ? textoDeFugasDelBorradorZona(cfg) : promptParaFugas(cfg),
     escribePersona: true, // el borrador lo revisa, lo edita y lo envía una vendedora: ahí «soy vendedora» es cierto
     // Zona de Ataque: tope de descuento, unidades que dijo la herramienta de existencias, nunca confirmar pagos ni inventar urgencia.
-    ...(zona ? { zona: { descuentoMaxPct: zona.descuentoMaxPct, existenciasReales: registro.existenciasReales } } : {}),
+    ...(zona
+      ? {
+          zona: {
+            descuentoMaxPct: zona.descuentoMaxPct,
+            existenciasReales: registro.existenciasReales,
+            // Reglas estrictas (A4): lo mismo que en el chat de la Zona; el borrador igual pasa por /odoo/revisar antes de salir.
+            dominiosPermitidos: hostsPermitidos(d.sitio, ...cfg.dominios_permitidos),
+            datosPermitidos: registro.datosDeContacto,
+            competidores: cfg.competidores,
+            pocasRespaldado: registro.disponibilidades.has("pocas"),
+            gratisRespaldado: registro.mencionaGratis,
+          },
+        }
+      : {}),
   });
 
   // ── 2b) Tres versiones: cada una pasa por la misma revisión; se corrige UNA vez lo que no sirva y salen las que pasan ──

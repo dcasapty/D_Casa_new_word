@@ -51,6 +51,11 @@ HERRAMIENTAS_DE_CONVERSACIONES = frozenset({'buscar_conversaciones', 'ver_conver
 # De las que ya existían, las de consulta: solo las que cualquier usuario interno puede usar (sin grupos de más).
 CATEGORIAS_DE_CONSULTA = ('general', 'catalogo')
 
+# Las que el agente de la Zona corre con ``sudo`` (el usuario sigue siendo él): su usuario no tiene permiso sobre las
+# conversaciones ni sobre las existencias (``stock.move``). Lo que devuelven lo acotan los ganchos de cada una.
+HERRAMIENTAS_CON_SUDO_ACOTADO = frozenset({'buscar_conversaciones', 'ver_conversacion', 'buscar_productos',
+                                           'ver_producto'})
+
 MAX_COLA = 25
 MAX_MENSAJES = 50
 POR_OMISION_MENSAJES = 10
@@ -107,21 +112,25 @@ class BrianHerramientasZona(models.AbstractModel):
     def _correr(self, spec, argumentos, accion):
         """Lo que hace un agente de IA con una herramienta de la Zona (o el agente de la Zona con cualquiera) corre
         «como agente»: el celular enmascarado, sin adjuntos sensibles, canal «mcp» y la guardia de salida con
-        ``autor = agente``. La acción de Brian queda ligada a cada asiento del libro. Las de buscar y ver
-        conversaciones del agente de la Zona corren con ``sudo`` porque su usuario no tiene permiso sobre
-        ``dcasa.conversacion``: lo que ve lo decide ``_brian_conv_permitida`` (solo su cola, solo el QR) y el usuario
-        sigue siendo el agente."""
+        ``autor = agente``. La acción de Brian queda ligada a cada asiento del libro (de CUALQUIER herramienta de un
+        agente). Las del agente de la Zona que leen conversaciones o el catálogo corren con ``sudo`` acotado
+        (``HERRAMIENTAS_CON_SUDO_ACOTADO``) porque su usuario no tiene permiso sobre ``dcasa.conversacion`` ni sobre
+        las existencias: lo que ve lo deciden los ganchos (``_brian_conv_permitida``: solo su cola y solo el QR; el
+        catálogo, solo la etiqueta de existencia) y el usuario sigue siendo el agente."""
         usuario = self.env.user
-        if usuario._brian_es_agente() and (
-                es_agente_de_la_zona(usuario) or spec['nombre'] in self._za_herramientas_propias()):
-            contexto = {CLAVE_COMO_AGENTE: True}
-            if isinstance(accion, models.BaseModel):
-                contexto[CLAVE_ACCION_DE_BRIAN] = accion
-            entorno = self.with_context(**contexto)
-            if es_agente_de_la_zona(usuario) and spec['nombre'] in ('buscar_conversaciones', 'ver_conversacion'):
-                entorno = entorno.sudo()
-            return super(BrianHerramientasZona, entorno)._correr(spec, argumentos, accion)
-        return super()._correr(spec, argumentos, accion)
+        if not usuario._brian_es_agente():
+            return super()._correr(spec, argumentos, accion)
+        # Todo lo que hace un agente de IA lleva su acción de Brian al libro de la Zona; las de la Zona (y todas las
+        # del agente de la Zona) corren además «como agente».
+        contexto = {}
+        if isinstance(accion, models.BaseModel):
+            contexto[CLAVE_ACCION_DE_BRIAN] = accion
+        if es_agente_de_la_zona(usuario) or spec['nombre'] in self._za_herramientas_propias():
+            contexto[CLAVE_COMO_AGENTE] = True
+        entorno = self.with_context(**contexto)
+        if es_agente_de_la_zona(usuario) and spec['nombre'] in HERRAMIENTAS_CON_SUDO_ACOTADO:
+            entorno = entorno.sudo()
+        return super(BrianHerramientasZona, entorno)._correr(spec, argumentos, accion)
 
     # ------------------------------------------------------------------
     # Ayudas
@@ -367,9 +376,11 @@ class BrianHerramientasZona(models.AbstractModel):
         nombre='atender',
         descripcion='Toma el turno de un cliente de la cola: Juan se calla en su chat y nadie más (otro agente ni otra '
                     'persona) lo toca mientras lo tienes. Cada acción tuya renueva el turno. Si lo tiene otra persona, '
-                    'te dice quién.',
+                    'te dice quién. El tiempo máximo del turno lo fija el servidor, no tú.',
         parametros={'caso_id': PARAM_CASO,
-                    'minutos': {'type': 'integer', 'description': 'Opcional: cuánto calla Juan (de 0 a 10080).'}},
+                    'minutos': {'type': 'integer', 'description': 'Opcional: cuánto calla Juan, en minutos. El máximo '
+                                                                  'lo fija el servidor: si pides más, te lo recorta o '
+                                                                  'te lo rechaza y te dice cuánto es.'}},
         requeridos=['caso_id'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
         ejemplos=['tomo el caso 12 → caso_id=12'],
@@ -399,7 +410,8 @@ class BrianHerramientasZona(models.AbstractModel):
         nombre='descartar_lead',
         descripcion='Descarta un cliente de la cola con un motivo rápido (no le interesa, compró en otro lado, número '
                     'equivocado, duplicado u otro): cierra el caso, cancela lo que estaba programado y Juan deja de '
-                    'seguirlo. Si acabas de leer mensajes de clientes, lo confirma una persona antes de hacerse.',
+                    'seguirlo. Siempre lo confirma una persona antes de hacerse: queda «por confirmar», no se hace '
+                    'solo.',
         parametros={'caso_id': PARAM_CASO, 'motivo': {'type': 'string', 'enum': MOTIVOS, 'description': 'Por qué.'},
                     'nota': PARAM_NOTA},
         requeridos=['caso_id', 'motivo'],
@@ -459,9 +471,9 @@ class BrianHerramientasZona(models.AbstractModel):
         nombre='registrar_resultado',
         descripcion='Anota cómo va un cliente: la etapa del embudo (contactado, respondio, cotizado: solo hacia '
                     'adelante; perdida, con motivo; ganada, solo si ya hay una venta confirmada ligada al caso) y/o '
-                    'el siguiente paso con su fecha. Para descartar a alguien después de leer sus mensajes usa '
-                    'descartar_lead (lo confirma una persona). Una venta se cierra y su pago lo confirma una persona,'
-                    ' nunca un agente.',
+                    'el siguiente paso con su fecha. Dar a alguien por perdido (perdida) siempre lo confirma una '
+                    'persona, igual que descartar_lead: queda «por confirmar». Una venta se cierra y su pago lo '
+                    'confirma una persona, nunca un agente.',
         parametros={
             'caso_id': PARAM_CASO,
             'etapa': {'type': 'string', 'enum': ['contactado', 'respondio', 'cotizado', 'ganada', 'perdida'],

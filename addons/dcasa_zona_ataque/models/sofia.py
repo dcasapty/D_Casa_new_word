@@ -160,6 +160,8 @@ class SofiaZona(models.AbstractModel):
             return []
         if not self._cliente(partner, ctx, conv):
             return []   # nunca a quien pidió que no lo contacten, ni a empleados
+        if partner.sudo()._dcasa_conv_ya_compro():
+            return []   # ni a quien ya compró (el mismo criterio de los seguimientos de Juan): ya es cliente
         za = info['za']
         if za.dias_atras_maximo and ahora - conv.ultimo_mensaje_cliente > timedelta(days=za.dias_atras_maximo):
             return []

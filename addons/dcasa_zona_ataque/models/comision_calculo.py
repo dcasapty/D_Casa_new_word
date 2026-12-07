@@ -51,8 +51,8 @@ class ZaAtribucionComision(models.Model):
         if venta.comision_estado != 'pendiente':
             return False
         if venta.caso_id.etapa == 'perdido':
-            # La venta se pagó de un caso que la Zona ya había descartado: queda como dato, sin comisión ni bono. Gerencia
-            # la ve marcada (y recibe el aviso de la venta) por si hay que reabrir el caso.
+            # La venta se pagó de un caso que la Zona ya había descartado: queda como dato, sin comisión ni bono.
+            # Gerencia la ve marcada (y recibe el aviso de la venta) por si hay que reabrir el caso.
             venta.write({'comision_estado': 'descartado'})
             return True
         if venta._espera_la_entrega():
@@ -74,10 +74,11 @@ class ZaAtribucionComision(models.Model):
         return True
 
     def _espera_la_entrega(self):
-        """Una venta que la Zona cerró por el chat se divide con la vendedora que la entrega. El cierre le da la entrega al
-        pagarse, y a veces (un solo pago) el cobro llega aquí ANTES de que se la den: sin esperar, la Zona se llevaría
-        toda la comisión. Mientras no haya vendedora y el cierre todavía no haya corrido, la comisión espera (la calcula
-        el gancho del cierre o el cron). Pasado un día se calcula con lo que haya. Si la entrega ya existe, la toma."""
+        """Una venta que la Zona cerró por el chat se divide con la vendedora que la entrega. El cierre le da la
+        entrega al pagarse, y a veces (un solo pago) el cobro llega aquí ANTES de que se la den: sin esperar, la Zona
+        se llevaría toda la comisión. Mientras no haya vendedora y el cierre todavía no haya corrido, la comisión
+        espera (la calcula el gancho del cierre o el cron). Pasado un día se calcula con lo que haya. Si la entrega ya
+        existe, la toma."""
         self.ensure_one()
         venta = self.sudo()
         if venta.canal_de_compra != 'chat' or venta.vendedora_id:
@@ -87,7 +88,8 @@ class ZaAtribucionComision(models.Model):
         if vendedora:
             venta.write({'vendedora_id': vendedora.id})
             return False
-        sin_cerrar = ordenes.sudo().filtered(lambda o: o.dcasa_za_caso_id == venta.caso_id and not o.dcasa_za_cerrada_en)
+        sin_cerrar = ordenes.sudo().filtered(
+            lambda o: o.dcasa_za_caso_id == venta.caso_id and not o.dcasa_za_cerrada_en)
         reciente = venta.atribuida_en and venta.atribuida_en > fields.Datetime.now() - timedelta(days=1)
         return bool(sin_cerrar and reciente)
 

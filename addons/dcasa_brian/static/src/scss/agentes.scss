@@ -139,6 +139,27 @@
     }
 }
 
+// La barra de botones de la ficha: sin el fondo gris de Odoo y con los mismos botones (la barra les pone sus reglas, por
+// eso va con la especificidad de la vista).
+.o_form_view.o_dcasa_agentes {
+    .o_form_statusbar,
+    .o_form_statusbar .o_statusbar_buttons {
+        border: 0;
+        background-color: transparent;
+    }
+    .o_form_statusbar {
+        .o_ag_btn {
+            @include ag-boton;
+        }
+        .o_ag_btn_primario {
+            @include ag-boton-primario;
+        }
+        .o_ag_btn_peligro {
+            @include ag-boton-peligro;
+        }
+    }
+}
+
 // Las ventanas (crear, renovar, la llave, la ficha): los botones del pie son los mismos de la pantalla.
 .modal:has(.o_dcasa_agentes) {
     .modal-content {

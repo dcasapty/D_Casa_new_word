@@ -218,3 +218,18 @@ def puntuaciones(filas, peso_valor=1.0, peso_interes=1.0):
 def pesos_validos(peso_valor, peso_interes):
     """Los pesos son números de cero para arriba y no pueden ser los dos cero (la cola quedaría sin orden)."""
     return peso_valor >= 0 and peso_interes >= 0 and (peso_valor > 0 or peso_interes > 0)
+
+
+# Los marcadores que el modo Zona de ``/odoo/sugerir`` deja donde Juan no sabe un dato («[CONFIRMAR: precio]»): un texto
+# que todavía los trae NO es un mensaje, es un borrador a medias.
+_MARCADOR_SIN_COMPLETAR = re.compile(r'\[\s*confirmar[^\]\n]{0,80}\]?', re.IGNORECASE)
+
+
+def marcadores_sin_completar(texto):
+    """Los marcadores ``[CONFIRMAR…]`` que quedan en un texto (sin repetir, en orden); vacío si no hay ninguno."""
+    vistos = []
+    for encontrado in _MARCADOR_SIN_COMPLETAR.findall(texto or ''):
+        marcador = ' '.join(encontrado.split())
+        if marcador not in vistos:
+            vistos.append(marcador)
+    return vistos

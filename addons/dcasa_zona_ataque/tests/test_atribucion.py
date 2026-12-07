@@ -54,10 +54,42 @@ class TestLosTreintaDias(MedicionCase):
     def test_un_mensaje_mas_nuevo_estira_la_ventana(self):
         partner, _c, _l, caso = self.caso_nuevo('Estirada', '61100014')
         self.zona_escribe_el(caso, '2026-12-07 15:00:00')
-        self.zona_escribe_el(caso, '2026-12-20 15:00:00')
+        self.zona_escribe_el(caso, '2026-12-20 15:00:00', responde=True)
         self.factura(partner, cobro=dia(40))   # 27 días después del segundo mensaje
         venta = ventas_de(caso)
         self.assertEqual((len(venta), venta.ancla_el), (1, dia(13)))
+
+    def test_los_recordatorios_que_nadie_contesto_no_estiran_la_ventana(self):
+        """B4: escribirle a todos cada pocos días no deja la venta de la Zona para siempre: solo renuevan los
+        mensajes que dependieron de una respuesta del cliente."""
+        partner, _c, _l, caso = self.caso_nuevo('Recordatorio', '61100031')
+        for momento in ('2026-12-07 15:00:00', '2026-12-20 15:00:00', '2027-01-02 15:00:00'):
+            self.zona_escribe_el(caso, momento)   # tres mensajes y el cliente nunca contesta
+        self.factura(partner, cobro=dia(40))
+        self.assertFalse(ventas_de(caso), 'los 30 días siguen contando desde el pase: ningún mensaje los renovó')
+
+    def test_despues_de_una_respuesta_solo_el_primer_mensaje_que_la_sigue_renueva(self):
+        partner, _c, _l, caso = self.caso_nuevo('Despues de responder', '61100034')
+        self.zona_escribe_el(caso, '2026-12-07 15:00:00', responde=True)
+        self.zona_escribe_el(caso, '2026-12-20 15:00:00')   # le contesta al cliente: renueva (día 13)
+        self.zona_escribe_el(caso, '2027-01-02 15:00:00')   # un recordatorio más: ya no (día 26)
+        self.factura(partner, cobro=dia(44))   # 31 días después del que sí renovó
+        self.assertFalse(ventas_de(caso))
+
+    def test_un_mensaje_que_contesta_al_cliente_si_estira_la_ventana(self):
+        partner, _c, _l, caso = self.caso_nuevo('Le contesto', '61100032')
+        self.zona_escribe_el(caso, '2026-12-07 15:00:00')   # sin respuesta
+        self.cliente_escribe_el(caso, '2026-12-19 15:00:00')
+        self.zona_escribe_el(caso, '2026-12-20 15:00:00')   # le contesta: depende de lo que él escribió
+        self.factura(partner, cobro=dia(40))
+        venta = ventas_de(caso)
+        self.assertEqual((len(venta), venta.ancla_el), (1, dia(13)))
+
+    def test_el_primer_mensaje_que_el_cliente_contesto_cuenta(self):
+        partner, _c, _l, caso = self.caso_nuevo('Contesto el primero', '61100033')
+        self.zona_escribe_el(caso, '2026-12-10 15:00:00', responde=True)
+        self.factura(partner, cobro=dia(30))
+        self.assertEqual(ventas_de(caso).ancla_el, dia(3))
 
     def test_un_mensaje_que_viene_despues_del_pago_no_estira_nada(self):
         partner, _c, _l, caso = self.caso_nuevo('Tardio', '61100015')
@@ -79,6 +111,7 @@ class TestLosTreintaDias(MedicionCase):
     def test_los_mensajes_de_juan_en_modo_zona_cuentan_como_de_la_zona(self):
         partner, _c, _l, caso = self.caso_nuevo('Juan Zona', '61100017')
         self.zona_escribe_el(caso, '2026-12-07 15:00:00')
+        self.cliente_escribe_el(caso, '2026-12-25 14:00:00', 'Gracias, lo pienso')
         self.Mensaje.create({
             'conversacion_id': caso.conversacion_id.id, 'id_mensaje': 'za.juan.1', 'direccion': 'saliente',
             'autor': 'bot', 'tipo': 'mensaje', 'texto': 'Seguimiento de Juan', 'estado_envio': 'enviado',

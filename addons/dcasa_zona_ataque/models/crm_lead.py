@@ -5,7 +5,9 @@ from .reglas import GRUPOS_DE_LA_ZONA
 
 
 class CrmLead(models.Model):
-    _inherit = 'crm.lead'
+    _name = 'crm.lead'
+    _inherit = ['crm.lead', 'dcasa.za.protegido']
+    _za_protegidos = ('dcasa_za_caso_id',)
 
     dcasa_za_caso_id = fields.Many2one(
         'dcasa.za.caso', 'Caso de la Zona de Ataque', readonly=True, copy=False, index='btree_not_null',

@@ -20,6 +20,7 @@ import { crudoDe, entranteDeCrudo, prepararEntrante } from "../canales/preparar"
 import { noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
 import { FRASES_FIJAS_CON_ICONO, contextoDelChat, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
 import { promptEstableZona, promptParaFugasZona, promptSeguimientoZona } from "../dcasa/prompt-zona";
+import { hostsPermitidos } from "../dcasa/estricto";
 import { leerZona, saludoDeLaHora, yaSePresento, zonaComoJson, zonaGuardada, type ZonaEstado } from "../dcasa/zona";
 import { analizar, detectarSerHumano, notaDeCorreccion, quitarGraves, TEXTO_FUGA, TEXTO_SIN_DATO, limpiarForma, type ContextoRevision } from "../dcasa/salvaguardas";
 import { pinesEscritos, taparPines, textoParaElModelo, type ContextoDePin } from "../dcasa/sensibles";
@@ -2218,7 +2219,20 @@ export class MotorConversacion {
       haySinPublicar: registro.haySinPublicar,
       frasesDeLaTienda: [...registro.frases, ...FRASES_FIJAS_CON_ICONO],
       // Zona de Ataque: tope de descuento de Odoo, unidades que dijo la herramienta de existencias, nunca confirmar pagos ni inventar urgencia.
-      ...(zona ? { zona: { descuentoMaxPct: zona.descuentoMaxPct, existenciasReales: registro.existenciasReales } } : {}),
+      ...(zona
+        ? {
+            zona: {
+              descuentoMaxPct: zona.descuentoMaxPct,
+              existenciasReales: registro.existenciasReales,
+              // Reglas estrictas (A4): solo el sitio de D'CASA, solo sus teléfonos, nada de la competencia, y lo que una herramienta respalda.
+              dominiosPermitidos: hostsPermitidos(this.deps.urlSitio, ...cfg.dominios_permitidos),
+              datosPermitidos: registro.datosDeContacto,
+              competidores: cfg.competidores,
+              pocasRespaldado: registro.disponibilidades.has("pocas"),
+              gratisRespaldado: registro.mencionaGratis,
+            },
+          }
+        : {}),
     });
     let analisis = analizar(salida.texto, contextoDeRevision());
     const reparables = analisis.graves.filter((g) => g.tipo !== "fuga");
@@ -2745,7 +2759,7 @@ export class MotorConversacion {
       cifrasConocidas: new Set(),
       palabrasProhibidas: cfg.palabras_prohibidas,
       textoDelPrompt: zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg),
-      ...(zona ? { zona: { descuentoMaxPct: numero === 2 ? zona.descuentoMaxPct : null } } : {}),
+      ...(zona ? { zona: { descuentoMaxPct: numero === 2 ? zona.descuentoMaxPct : null, dominiosPermitidos: hostsPermitidos(this.deps.urlSitio, ...cfg.dominios_permitidos), competidores: cfg.competidores } } : {}),
     };
     const a = analizar(r.salida.texto, ctx);
     const texto = a.graves.length ? quitarGraves(a.limpio, ctx) : a.limpio;

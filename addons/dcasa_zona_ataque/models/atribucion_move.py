@@ -75,3 +75,18 @@ class AccountMoveZona(models.Model):
                 self.env['dcasa.za.atribucion'].sudo().search([
                     ('move_id', 'in', originales.ids), ('estado', '=', 'activa')])._sincronizar_devoluciones()
         self._za_medir('poner al día las devoluciones', hacer)
+
+
+class AccountMoveLineZona(models.Model):
+    _inherit = 'account.move.line'
+
+    def _reconcile_post_hook(self, data):
+        """Una nota de crédito suelta (sin ``reversed_entry_id``) que se concilia contra la factura de una venta
+        atribuida es una devolución: se pone al día lo devuelto (idempotente) en el momento, sin esperar al cron."""
+        res = super()._reconcile_post_hook(data)
+        facturas = self.move_id.filtered(lambda m: m.move_type == 'out_invoice')
+        if facturas:
+            facturas._za_medir('poner al día las devoluciones de lo conciliado', lambda: self.env[
+                'dcasa.za.atribucion'].sudo().search([('move_id', 'in', facturas.ids),
+                                                      ('estado', '=', 'activa')])._sincronizar_devoluciones())
+        return res

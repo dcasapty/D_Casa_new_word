@@ -374,6 +374,13 @@ $sofia-niebla: var(--dc-niebla, #F5F7FB);
         color: $sofia-tinta-3;
     }
 
+    // Quién escribió el mensaje: discreto (la IA o la plantilla de respaldo).
+    .o_sofia_origen {
+        margin-left: 4px;
+        font-size: 0.74rem;
+        color: $sofia-tinta-3;
+    }
+
     .o_sofia_editar {
         min-height: 32px;
         padding: 2px 6px;

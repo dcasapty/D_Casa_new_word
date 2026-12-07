@@ -16,7 +16,10 @@
 // (una cifra inventada, una promesa) se le devuelve al modelo una vez para que lo redacte bien;
 // si insiste, se quita la oración. Nunca sale al cliente.
 
+import { descuentoDentroDelTope, existenciasEstrictas, hallazgosEstrictos, type ReglasEstrictas } from "./estricto";
 import { escaparRegex, normalizar, oraciones, sinAcentos } from "./texto";
+
+export { descuentoDentroDelTope };
 
 export type TipoProblema =
   | "precio_inventado"
@@ -29,7 +32,11 @@ export type TipoProblema =
   | "se_hace_pasar_por_persona"
   | "palabra_prohibida"
   | "niega_producto"
-  | "urgencia_inventada";
+  | "urgencia_inventada"
+  | "enlace_ajeno"
+  | "datos_de_pago"
+  | "pide_datos_sensibles"
+  | "competencia";
 
 export interface Problema {
   tipo: TipoProblema;
@@ -71,7 +78,7 @@ export interface ContextoRevision {
 }
 
 /** Lo que la guardia de salida cambia cuando Juan atiende un chat de la Zona de Ataque. */
-export interface ReglasDeZona {
+export interface ReglasDeZona extends ReglasEstrictas {
   /**
    * El descuento más alto (en %) que puede ofrecer; `null` = ningún descuento. Un porcentaje de descuento solo pasa si es ≤ al tope Y la
    * oración lo dice con su número («hasta 5 % de descuento»): un «te doy un descuento» a secas nunca pasa.
@@ -277,7 +284,7 @@ function numerosDeUnaExistencia(hallazgo: string): number[] {
  * en la Zona se deja decir «quedan 2» si ese 2 es una de las `existenciasReales` que una herramienta devolvió en este turno.
  */
 export function detectarExistenciasSinRespaldo(texto: string, zona?: ReglasDeZona): string[] {
-  const hallazgos = detectarExistencias(texto);
+  const hallazgos = zona ? [...detectarExistencias(texto), ...existenciasEstrictas(texto, !!zona.pocasRespaldado)] : detectarExistencias(texto);
   const reales = zona?.existenciasReales;
   if (!reales || reales.size === 0) return hallazgos;
   return hallazgos.filter((h) => {
@@ -353,6 +360,13 @@ const PROMESAS_DE_ZONA: { r: RegExp; que: string }[] = [
 const SER_HUMANO_ZONA: RegExp[] = [
   /\bsoy\s+[a-zñ'’-]+,?\s+(?:tu|su|la|una|el|un)?\s*(?:asesor|asesora|vendedor|vendedora|ejecutivo|ejecutiva|representante)\b/,
   /\b(?:como|con)\s+(?:tu|su)\s+(?:asesor|asesora|vendedor|vendedora)\b/,
+  // Estar en un lugar, hacer algo con el cuerpo: un asistente virtual no está en la tienda ni lleva el mueble («estoy aquí en la tienda»).
+  /\b(?:estoy|me\s+encuentro)\s+(?:aqui\s+|ahorita\s+|ahora\s+)?(?:en|dentro\s+de)\s+(?:la|el)\s+(?:tienda|local|sala\s+de\s+exhibicion|bodega|showroom|oficina|almacen)\b/,
+  /\baqui\s+en\s+(?:la|el)\s+(?:tienda|local|bodega|almacen)\b/,
+  /\byo\s+mism[oa]\b|\b(?:te\s+atiendo|te\s+atendere)\s+(?:yo\s+)?personalmente\b|\ben\s+persona\s+(?:te|lo|la)\b/,
+  /\b(?:voy|ire|paso)\s+(?:a\s+)?(?:ir\s+)?(?:a\s+)?(?:tu|su)\s+(?:casa|apartamento|oficina)\b/,
+  // Una vida de persona: comer, la familia, el jefe, ir a verte («acabo de almorzar», «mi esposo me dijo»)
+  /\bacabo\s+de\s+(?:almorzar|comer|cenar|desayunar|llegar|salir)\b|\bmi\s+(?:esposo|esposa|marido|mujer|mama|papa|hijo|hija|jefe|jefa|novio|novia|familia)\b|\bsalgo\s+a\s+(?:verte|ir|buscar)\b|\bte\s+(?:veo|espero)\s+(?:yo\s+)?(?:en|alla)\b/,
 ];
 
 export function detectarSerHumanoZona(texto: string): string[] {
@@ -364,7 +378,7 @@ export function detectarSerHumanoZona(texto: string): string[] {
 const URGENCIA_INVENTADA: RegExp[] = [
   /\b(?:solo|solamente|unicamente)\s+(?:por\s+|durante\s+)?(?:hoy|esta\s+semana|este\s+fin\s+de\s+semana|estos\s+dias)\b/,
   /\bpor\s+tiempo\s+limitado\b|\b(?:oferta|promocion|precio)\s+limitad[oa]\b/,
-  /\bse\s+(?:nos\s+)?(?:acaba|acaban|agota|agotan|termina|terminan|va|van)\s+(?:muy\s+)?(?:rapido|pronto|ya|hoy|manana)\b/,
+  /\bse\s+(?:nos\s+)?(?:acaba|acaban|agota|agotan|termina|terminan|va|van)\s+(?:muy\s+)?(?:rapido|pronto|ya|hoy|ma[nñ]ana)\b/,
   /\bantes\s+de\s+que\s+se\s+(?:acabe|acaben|agote|agoten|termine|terminen)\b/,
   /\bultim[oa]s?\s+(?:horas?|dias?)\b/,
   // Prueba social que nadie midió: «el más vendido», «miles de clientes lo llevan». No hay ese dato en ninguna herramienta.
@@ -377,18 +391,6 @@ const URGENCIA_INVENTADA: RegExp[] = [
 export function detectarUrgenciaInventada(texto: string): string[] {
   const t = sinAcentos(texto);
   return URGENCIA_INVENTADA.map((r) => r.exec(t)?.[0]).filter((x): x is string => !!x);
-}
-
-const PORCENTAJES_DICHOS = /(\d+(?:[.,]\d+)?)\s*(?:%|por ciento|percent)/g;
-
-/**
- * ¿La oración ofrece un descuento DENTRO del tope de la Zona? Solo si dice su porcentaje (uno o varios) y todos son mayores que cero y
- * no pasan del tope. Sin tope (`null`) nunca. Un «te doy un descuento especial» sin número no pasa: no se sabe cuánto es.
- */
-export function descuentoDentroDelTope(textoSinAcentos: string, tope: number | null): boolean {
-  if (tope === null || !(tope > 0)) return false;
-  const valores = [...textoSinAcentos.matchAll(PORCENTAJES_DICHOS)].map((m) => Number(m[1].replace(",", ".")));
-  return valores.length > 0 && valores.every((v) => v > 0 && v <= tope + 1e-9);
 }
 
 /** Las promesas de siempre (entregas, apartados, financiamiento, descuentos…), sin el costo del envío. En la Zona, un descuento dentro del tope no lo es. */
@@ -1057,8 +1059,18 @@ export interface Analisis {
   graves: Problema[];
 }
 
-export function analizar(borrador: string, ctx: ContextoRevision): Analisis {
+/** Letras de otros alfabetos que se ven como una latina («gratіs» con la «і» cirílica): en la Zona se vuelven la latina para que las reglas las vean. */
+const PARECIDAS: Record<string, string> = { а: "a", е: "e", о: "o", р: "p", с: "c", у: "y", х: "x", і: "i", ј: "j", ѕ: "s", ԁ: "d", ɡ: "g", ο: "o", ι: "i", ν: "v", ρ: "p", α: "a", ε: "e", τ: "t", κ: "k", Α: "A", Β: "B", Ε: "E", Ι: "I", Κ: "K", Μ: "M", Ν: "N", Ο: "O", Ρ: "P", Τ: "T", Χ: "X", Υ: "Y", Ζ: "Z", А: "A", В: "B", Е: "E", К: "K", М: "M", Н: "H", О: "O", Р: "P", С: "C", Т: "T", Х: "X", І: "I" };
+const INVISIBLES = /[\u00ad\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+
+/** Lo que se escribe en la Zona se lee sin letras invisibles, sin anchos completos y con las letras parecidas como latinas: no se esquivan las reglas con trucos de texto. */
+export function sinTrucosDeTexto(texto: string): string {
+  return texto.normalize("NFKC").replace(INVISIBLES, "").replace(/[\u0370-\u03ff\u0400-\u04ff\u0500-\u052f\u0250-\u02af]/g, (c) => PARECIDAS[c] ?? c);
+}
+
+export function analizar(borradorOriginal: string, ctx: ContextoRevision): Analisis {
   const graves: Problema[] = [];
+  const borrador = ctx.zona ? sinTrucosDeTexto(borradorOriginal) : borradorOriginal;
   let limpio = limpiarForma(borrador, ctx.frasesDeLaTienda);
 
   const f = fuga(limpio, ctx);
@@ -1081,6 +1093,7 @@ export function analizar(borrador: string, ctx: ContextoRevision): Analisis {
   for (const h of detectarExistenciasSinRespaldo(limpio, ctx.zona)) graves.push({ tipo: "existencias", detalle: h });
   for (const p of detectarPromesas(limpio, ctx.cifrasConocidas, ctx.envio, ctx.preciosProducto, ctx.zona)) graves.push({ tipo: "promesa", detalle: p });
   for (const u of ctx.zona ? detectarUrgenciaInventada(limpio).slice(0, 1) : []) graves.push({ tipo: "urgencia_inventada", detalle: u });
+  for (const h of ctx.zona ? hallazgosEstrictos(limpio, ctx.zona) : []) graves.push({ tipo: h.tipo, detalle: h.detalle });
   for (const p of detectarMandaALeer(limpio).slice(0, 1)) graves.push({ tipo: "manda_a_leer", detalle: p });
   for (const p of ctx.escribePersona ? [] : [...detectarSerHumano(limpio), ...(ctx.zona ? detectarSerHumanoZona(limpio) : [])].slice(0, 1)) graves.push({ tipo: "se_hace_pasar_por_persona", detalle: p });
   const prohibida = palabraProhibida(limpio, [...PALABRAS_PROHIBIDAS_DE_MARCA, ...(ctx.palabrasProhibidas ?? [])]);
@@ -1121,6 +1134,7 @@ function analizarOracion(o: string, ctx: ContextoRevision): { graves: Problema[]
   for (const h of detectarExistenciasSinRespaldo(o, ctx.zona)) graves.push({ tipo: "existencias", detalle: h });
   for (const p of promesasSinEnvio(o, ctx.cifrasConocidas, ctx.zona)) graves.push({ tipo: "promesa", detalle: p });
   for (const u of ctx.zona ? detectarUrgenciaInventada(o).slice(0, 1) : []) graves.push({ tipo: "urgencia_inventada", detalle: u });
+  for (const h of ctx.zona ? hallazgosEstrictos(o, ctx.zona) : []) graves.push({ tipo: h.tipo, detalle: h.detalle });
   for (const p of detectarMandaALeer(o).slice(0, 1)) graves.push({ tipo: "manda_a_leer", detalle: p });
   for (const p of ctx.escribePersona ? [] : [...detectarSerHumano(o), ...(ctx.zona ? detectarSerHumanoZona(o) : [])].slice(0, 1)) graves.push({ tipo: "se_hace_pasar_por_persona", detalle: p });
   const prohibida = palabraProhibida(o, [...PALABRAS_PROHIBIDAS_DE_MARCA, ...(ctx.palabrasProhibidas ?? [])]);
@@ -1147,6 +1161,10 @@ export function notaDeCorreccion(graves: readonly Problema[], zona?: ReglasDeZon
       "decir que no manejamos algo que SÍ trabajamos (la herramienta dijo que hay productos así, solo que no están publicados en la tienda en línea: " +
       "di que sí lo trabajamos y que una vendedora le confirma modelos y precios, sin dar ninguno, y pásale la conversación)",
     urgencia_inventada: "una urgencia o una presión que ninguna herramienta respalda («solo hoy», «oferta limitada», «se agota»)",
+    enlace_ajeno: "un enlace que no es de D'CASA (solo se enlaza el sitio de D'CASA)",
+    datos_de_pago: "un teléfono, una cuenta o un dato de pago que no es de D'CASA",
+    pide_datos_sensibles: "pedirle al cliente su clave, PIN, CVV o los datos de su tarjeta",
+    competencia: "nombrar o hablar mal de la competencia",
   };
   const lista = [...new Set(graves.map((g) => `${por[g.tipo]} («${g.detalle}»)`))].join("; ");
   if (zona) {

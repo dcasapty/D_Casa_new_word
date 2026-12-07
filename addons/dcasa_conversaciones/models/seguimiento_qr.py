@@ -392,8 +392,7 @@ class DcasaConversacion(models.Model):
             conv.id, texto, ids_adjuntos, programar_para=cuando.isoformat() if cuando else None, tomar_de=tomar_de)
         if origen and origen != conv:
             origen._aviso(self.env._(
-                '%(quien)s siguió a este cliente por el WhatsApp de seguimiento (%(cel)s).',
-                quien=self.env.user.name, cel=conv.celular or conv.id_externo))
+                '%(quien)s siguió a este cliente por el WhatsApp de seguimiento.', quien=self.env.user.name))
         conv._aviso(self.env._('%(quien)s le escribió primero por el WhatsApp de seguimiento%(cuando)s.',
                                quien=self.env.user.name,
                                cuando=self.env._(' (sale el %s)', H.texto_fecha_hora(cuando, ajustes.horario()))

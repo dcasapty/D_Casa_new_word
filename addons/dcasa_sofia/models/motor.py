@@ -52,6 +52,7 @@ from odoo.tools import SQL
 
 from . import reglas as R
 from .propuesta import CON_MENSAJE, SOLO_GERENCIA
+from .redaccion import firmar
 
 _logger = logging.getLogger(__name__)
 
@@ -1058,7 +1059,12 @@ class Sofia(models.AbstractModel):
         textos = textos if textos is not None else self.env['dcasa.sofia.plantilla']._textos()
         valores = dict((propuesta.datos or {}).get('valores') or {})
         valores['vendedora'] = nombre_de_pila(self._quien_firma(propuesta, quien))
-        texto = R.rellenar(textos.get(propuesta.plantilla, ''), valores)
+        if propuesta._texto_es_de_ia():
+            # El que redactó la IA (ya pasó la guardia), firmado por quien lo envía. Lo que sigue (la posdata de datos y
+            # la frase de baja) lo pone el código, igual que con la plantilla: no lo inventa la IA.
+            texto = firmar(propuesta.texto_ia, valores['vendedora'])
+        else:
+            texto = R.rellenar(textos.get(propuesta.plantilla, ''), valores)
         if propuesta.tipo == 'seguir_qr':
             # Lo que de verdad sale: el primer mensaje por el otro número siempre dice cómo dejar de recibir.
             return Q.con_frase_de_baja(texto)

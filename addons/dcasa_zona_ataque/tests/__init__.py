@@ -27,12 +27,15 @@ from . import test_cliente_propio
 from . import test_sugerencias
 from . import test_rafaga
 from . import test_lote
+from . import test_lote_ia
 from . import test_envio_commit_real
 from . import test_web
 from . import test_herramientas_za_mcp
 from . import test_herramientas_za_cierre
 from . import test_herramientas_za_cierre_mcp
 from . import test_herramientas_za_commit
+from . import test_tanda_revision_za
+from . import test_tanda_revision_za_mcp
 from . import test_resultados_navegador
 from . import test_pantalla
 from . import test_pantalla_navegador
@@ -41,3 +44,7 @@ from . import test_pantalla_funciones_navegador
 from . import test_resultados_marca
 from . import test_puesta_en_marcha
 from . import test_puesta_en_marcha_navegador
+from . import test_medicion_dinero
+from . import test_frenos_envio
+from . import test_permisos_de_envio
+from . import test_visibilidad_rpc

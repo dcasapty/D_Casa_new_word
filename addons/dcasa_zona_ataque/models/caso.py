@@ -235,6 +235,53 @@ class ZaCaso(models.Model):
             se_puede, por_que, cuando = estados[caso.id]
             caso.se_puede_escribir, caso.por_que_no_escribir, caso.cuando_se_puede = se_puede, por_que, cuando
 
+    def _fichas_del_cliente(self):
+        """Todas las fichas con las que este cliente puede estar en el sistema: la del caso, su ficha comercial (la
+        empresa), la de la oportunidad y la de quien escribió por cada chat (el contacto de la empresa)."""
+        self.ensure_one()
+        fichas = (self.partner_id | self.lead_id.partner_id | self.conversacion_oficial_id.partner_id
+                  | self.conversacion_id.partner_id).sudo()
+        return fichas | fichas.commercial_partner_id
+
+    def _ficha_que_pidio_no_contactar(self):
+        """La ficha que pidió que no le escribamos (vacía si ninguna). «No contactar» vale si lo tiene CUALQUIERA de
+        las fichas del cliente: la baja la da quien escribe, que no siempre es la ficha del caso."""
+        self.ensure_one()
+        return self._fichas_del_cliente().filtered('dcasa_no_contactar')[:1]
+
+    def _ya_compro(self):
+        """¿Ya es cliente? El mismo criterio de los seguimientos de Juan (una factura pagada, de cuando sea): la Zona
+        es para quien quiso comprar y nunca compró."""
+        self.ensure_one()
+        return bool(self.partner_id) and self.partner_id.sudo()._dcasa_conv_ya_compro()
+
+    def _es_del_equipo(self, equipo=None):
+        """¿El cliente del caso es del equipo (usuario, empleado o empresa propia)? A ellos no se les escribe."""
+        self.ensure_one()
+        equipo = equipo if equipo is not None else self.env['res.partner']._dcasa_contactos_del_equipo()
+        return bool((self.partner_id | self.partner_id.commercial_partner_id) & equipo)
+
+    def _freno_de_la_ficha(self, memoria=None):
+        """Por qué no se le escribe a este cliente por QUIÉN ES (``''`` si nada lo frena): una de sus fichas pidió que
+        no le escribamos, es del equipo o ya es cliente (compró). ``memoria``: un diccionario para no repetir las
+        preguntas con muchos casos."""
+        self.ensure_one()
+        memoria = {} if memoria is None else memoria
+        partner = self.partner_id.sudo()
+        baja = self._ficha_que_pidio_no_contactar()
+        if baja:
+            return self.env._('%s pidió que no le escribamos.', baja.display_name)
+        if 'equipo' not in memoria:
+            memoria['equipo'] = self.env['res.partner']._dcasa_contactos_del_equipo()
+        if self._es_del_equipo(memoria['equipo']):
+            return self.env._('%s es del equipo de D\'CASA: no se le escribe como cliente.', partner.display_name)
+        if ('compro', partner.id) not in memoria:
+            memoria[('compro', partner.id)] = self._ya_compro()
+        if memoria[('compro', partner.id)]:
+            return self.env._('%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
+                              partner.display_name)
+        return ''
+
     @api.private
     def _estado_de_contacto(self, ajustes=None, ahora=None):
         """``{caso.id: (se_puede, por_qué_no, cuándo_sí)}``: si se le puede escribir por el QR ahora, y si no, por qué y
@@ -249,6 +296,7 @@ class ZaCaso(models.Model):
         horario = ajustes_juan.horario()
         qr = None
         cuando_sale = False
+        memoria = {}   # (lo del equipo y lo de quién ya compró se pregunta una vez, no por caso)
         salida = {}
         for caso in self:
             if caso.etapa not in R.ETAPAS_ABIERTAS:
@@ -263,8 +311,9 @@ class ZaCaso(models.Model):
                 salida[caso.id] = (False, qr[1], False)
                 continue
             partner = caso.partner_id.sudo()
-            if partner.dcasa_no_contactar:
-                salida[caso.id] = (False, self.env._('%s pidió que no le escribamos.', partner.display_name), False)
+            freno = caso._freno_de_la_ficha(memoria)
+            if freno:
+                salida[caso.id] = (False, freno, False)
                 continue
             oficial, chat_qr = caso.conversacion_oficial_id.sudo(), caso.conversacion_id.sudo()
             volvio = caso._volvio_por_el_oficial(ahora)
@@ -300,6 +349,36 @@ class ZaCaso(models.Model):
             return False
         contesto_por_el_qr = bool(qr and qr.ultimo_mensaje_cliente and qr.ultimo_mensaje_cliente >= ultimo)
         return ultimo > self.pasado_en and not contesto_por_el_qr
+
+    @api.private
+    def _motivo_de_freno(self, con_qr=True, volvio=True):
+        """Por qué NO se le puede escribir al cliente de este caso por el QR ahora (``''`` si sí). Es la lista de TODO
+        lo que sale por la Zona (el texto libre, el material de cierre, lo programado, el reintento): el botón rojo,
+        el caso cerrado, «No contactar» en CUALQUIERA de sus fichas, alguien del equipo, el cliente que volvió por el
+        WhatsApp oficial sin contestar por el QR y, con ``con_qr``, que el WhatsApp de seguimiento esté encendido y
+        conectado. ``volvio=False`` salta lo de «volvió por el oficial» (la factura sale igual, como en la puerta de
+        siempre)."""
+        self.ensure_one()
+        if self.env['dcasa.za.ajustes'].obtener().pausada:
+            return self.env._('La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la '
+                              'reanude.')
+        if self.etapa not in R.ETAPAS_ABIERTAS:
+            return self.env._('El caso ya está cerrado.')
+        baja = self._ficha_que_pidio_no_contactar()
+        if baja:
+            return self.env._('%s pidió que no le escribamos.', baja.display_name)
+        if self._es_del_equipo():
+            return self.env._('%s es del equipo de D\'CASA: no se le escribe como cliente.',
+                              self.partner_id.sudo().display_name)
+        chat = self.conversacion_id.sudo()
+        if volvio and self._volvio_por_el_oficial() and not (chat and chat.ultimo_mensaje_cliente):
+            return self.env._('El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la vendedora. '
+                              'La Zona no escribe hasta que se cierre la ventana de 24 horas.')
+        if con_qr:
+            disponible, por_que = self.env['dcasa.conversacion']._dcasa_qr_disponible()
+            if not disponible:
+                return por_que
+        return ''
 
     def _precios_permitidos(self):
         """Los montos que la guardia de salida deja decir de este caso: solo los de SU cotización o SU apartado de Odoo
@@ -464,7 +543,28 @@ class ZaCaso(models.Model):
             self, tipo, canal, detalle or (dict(R.MOTIVOS_DE_PERDIDA).get(motivo) if etapa == 'perdido' else
                                            self.env._('Se cerró la venta.')), usuario,
             datos={'etapa': etapa, 'motivo': motivo, 'nota': nota})
+        self._cancelar_lo_programado(self.env._('se descartó el caso') if tipo == 'descarte'
+                                     else self.env._('el caso de la Zona se cerró'))
         return True
+
+    @api.private
+    def _cancelar_lo_programado(self, motivo):
+        """Lo que la Zona dejó programado en el chat del QR de este caso ya no sale: queda como nota interna con su
+        texto y se le avisa a quien lo programó. Nunca tumba el cierre del caso. Devuelve cuántos canceló."""
+        self.ensure_one()
+        chat = self.conversacion_id.sudo()
+        if not chat:
+            return 0
+        cancelados = 0
+        for programado in self.env['dcasa.mensaje'].sudo().search([
+                ('conversacion_id', '=', chat.id), ('estado_envio', '=', 'programado')]):
+            try:
+                with self.env.cr.savepoint():
+                    chat._programado_ya_no_sale(programado, motivo)
+                    cancelados += 1
+            except Exception:   # noqa: BLE001 — cerrar el caso no depende de que se pueda avisar
+                _logger.exception('Zona de Ataque: no pude cancelar el mensaje programado %s', programado.id)
+        return cancelados
 
     # ------------------------------------------------------------------
     # El mantenimiento (cada 30 minutos)
@@ -501,9 +601,15 @@ class ZaCaso(models.Model):
         return False
 
     @api.private
-    def _cerrar_las_de(self, partner, motivo='otro', nota=None, canal='sistema'):
-        """Cierra los casos abiertos de ``partner`` (pidió que no lo contacten, compró por otro lado…)."""
-        for caso in self.sudo().search([('abierto', '=', True), ('partner_id', '=', partner.id)]):
+    def _cerrar_las_de(self, partner, motivo='otro', nota=None, canal='sistema', conversaciones=None):
+        """Cierra los casos abiertos de ``partner`` (pidió que no lo contacten, compró por otro lado…) y los ligados a
+        esas ``conversaciones``: quien pide la baja es quien escribe por el chat, que no siempre es la ficha del
+        caso (el contacto de una empresa)."""
+        dominio = [('partner_id', 'in', (partner | partner.commercial_partner_id).ids)]
+        if conversaciones:
+            dominio = ['|', '|'] + dominio + [('conversacion_oficial_id', 'in', conversaciones.ids),
+                                             ('conversacion_id', 'in', conversaciones.ids)]
+        for caso in self.sudo().search([('abierto', '=', True)] + dominio):
             caso._terminar('perdido', canal, motivo=motivo, nota=nota)
 
     @api.private

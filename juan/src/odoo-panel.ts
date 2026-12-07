@@ -29,7 +29,7 @@ export async function rutasDelPanel(ruta: string, req: Request, env: Env, d: Dep
     case "/odoo/sugerir":
       return manejarSugerir(req, env, d);
     case "/odoo/revisar":
-      return manejarRevisar(req, d);
+      return manejarRevisar(req, env, d);
     case "/odoo/resumir":
       return manejarResumir(req, env, d);
     case "/odoo/embeber":

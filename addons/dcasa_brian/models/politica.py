@@ -25,6 +25,9 @@ from .agentes import MENSAJE_PAUSA
 from .registro import BrianError, normalizar
 
 LIMITE_POR_MINUTO = 30
+# Cómo empieza la pregunta que una herramienta arma COMPLETA en voz del agente («🤖 El agente «Hark» te pide permiso
+# para…»): Telegram la manda tal cual, sin el encabezado de siempre ni el «Detalle exacto» con los datos crudos.
+PREGUNTA_DE_AGENTE = '🤖 El agente «'
 
 # Nunca se borran (se corrigen con asientos contrarios, por una persona).
 MODELOS_NO_BORRABLES = {
@@ -107,6 +110,30 @@ class BrianPolitica(models.AbstractModel):
         if spec.get('nivel') != 'lectura' and agentes.pausados():
             raise BrianError(MENSAJE_PAUSA)
         return True
+
+    @api.private
+    @api.model
+    def exige_persona(self, spec, argumentos):
+        """PUNTO DE EXTENSIÓN. ¿Esta llamada de un AGENTE de IA la decide siempre una persona (queda por confirmar
+        aunque el agente no haya leído nada de un cliente)? De fábrica ninguna; la Zona de Ataque dice que descartar a
+        un cliente sí."""
+        return False
+
+    @api.private
+    @api.model
+    def armar_pregunta(self, spec, argumentos, resumen, por_adjuntos=False):
+        """Lo que se muestra cuando una acción de construcción espera el visto bueno de una persona: el ``resumen`` de
+        la acción y el porqué de la pregunta. Con un archivo en el mensaje, o texto de clientes leído hace un momento.
+        Cuando la pide un agente de IA va en su voz (no en la de Brian: «acabo de leer»); una herramienta que arma su
+        propio texto completo (la Zona de Ataque) sobrescribe esto."""
+        if por_adjuntos:
+            return resumen + ('\n(Te lo pregunto porque en este mensaje hay un archivo o una foto: lo que sale de un '
+                              'adjunto no se aplica sin tu visto bueno.)')
+        if self.env.user._brian_es_agente():
+            return resumen + ('\n(Te lo pregunto porque el agente acaba de leer mensajes de clientes y, después de '
+                              'eso, nada se hace sin tu visto bueno.)')
+        return resumen + ('\n(Te lo pregunto porque acabo de leer textos que escribieron clientes: lo que sale de ahí '
+                          'no se aplica sin tu visto bueno.)')
 
     @api.private
     @api.model

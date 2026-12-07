@@ -45,12 +45,11 @@ class TestLasVistasDeLaBandeja(BandejaCase):
             self.assertIn(f'name="{boton}"', formulario)
         self.assertIn('Solo Caja confirma el pago', formulario)
 
-    def test_quien_no_es_caja_recibe_las_vistas_sin_el_campo_de_la_imagen(self):
+    def test_quien_no_es_caja_no_puede_ni_cargar_las_vistas(self):
         for usuario in (self.persona, self.agente, self.vendedora, self.interno):
-            Comprobante = self.Comprobante.with_user(usuario)
-            for tipo in ('kanban', 'form'):
-                self.assertNotIn('name="imagen"', Comprobante.get_view(view_type=tipo)['arch'], usuario.name)
-                self.assertNotIn('name="archivo"', Comprobante.get_view(view_type=tipo)['arch'], usuario.name)
+            for tipo in ('kanban', 'form', 'list'):
+                with self.assertRaises(AccessError, msg=f'{usuario.name} {tipo}'):
+                    self.Comprobante.with_user(usuario).get_view(view_type=tipo)
 
     def test_los_botones_son_los_de_siempre_y_nadie_mas_valida(self):
         for usuario in (self.persona, self.agente, self.vendedora, self.interno):
@@ -118,14 +117,13 @@ class TestLasVistasDeLaBandeja(BandejaCase):
 
     # ------------------------------------------------------------------ las columnas y la espera
 
-    def test_las_columnas_salen_en_orden_aunque_alguna_este_vacia(self):
-        Comprobante = self.Comprobante.with_user(self.caja)
-        grupos = Comprobante.web_read_group([], ['estado'], ['__count'])['groups']
-        self.assertEqual([g['estado'][0] for g in grupos], ['pendiente', 'validado', 'rechazado'])
-        self.assertEqual([g['__count'] for g in grupos], [2, 1, 1])
-        sin_rechazados = Comprobante.web_read_group([('estado', '!=', 'rechazado')], ['estado'], ['__count'])['groups']
-        self.assertEqual([(g['estado'][0], g['__count']) for g in sin_rechazados],
-                         [('pendiente', 2), ('validado', 1), ('rechazado', 0)], 'la columna vacía también sale')
+    def test_las_columnas_salen_por_validar_primero_y_las_vacias_tambien(self):
+        """El orden y las columnas vacías lo da ``group_expand`` (el navegador lo comprueba con la bandeja pintada)."""
+        self.assertTrue(self.Comprobante._fields['estado'].group_expand)
+        self.assertEqual([estado for estado, _nombre in self.Comprobante._fields['estado'].selection],
+                         ['pendiente', 'validado', 'rechazado'])
+        grupos = self.Comprobante.with_user(self.caja).web_read_group([], ['estado'], ['__count'])['groups']
+        self.assertEqual({g['estado']: g['__count'] for g in grupos}, {'pendiente': 2, 'validado': 1, 'rechazado': 1})
 
     def test_cuanto_lleva_esperando_cada_uno(self):
         self.assertEqual((self.marta.espera_texto, self.marta.espera_larga), ('Lleva 6 min esperando', False))

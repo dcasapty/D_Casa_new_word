@@ -477,12 +477,18 @@ describe("la guardia de la Zona, frase por frase", () => {
     "Soy el asistente virtual de D'CASA y te escribo en nombre del equipo.",
     "Caja lo revisa y te confirma el pago por aquí.",
     "Te armo la cotización con las medidas.",
-    "Del sofá Roma quedan pocas.",
     "Gracias por mandarme el comprobante.",
   ])("pasa: «%s»", (frase) => {
     const r = quitada(frase);
     expect(r.graves, frase).toEqual([]);
     expect(r.texto, frase).toBe(`Hola Karen. ${frase} ¿Te armo la cotización?`);
+  });
+
+  it("«quedan pocas» solo pasa si una herramienta dijo «pocas» en este turno (el engine lo respalda con la etiqueta)", () => {
+    const sinEtiqueta = quitada("Del sofá Roma quedan pocas.");
+    expect(sinEtiqueta.graves).toContain("existencias");
+    const conEtiqueta: ContextoRevision = { ...ctx(), zona: { descuentoMaxPct: 5, pocasRespaldado: true } };
+    expect(quitada("Del sofá Roma quedan pocas.", conEtiqueta).graves).toEqual([]);
   });
 
   it("fuera de la Zona esas frases no cambian de significado (la guardia de siempre no sabe de ellas)", () => {

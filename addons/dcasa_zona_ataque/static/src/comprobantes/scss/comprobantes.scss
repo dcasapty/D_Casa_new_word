@@ -61,7 +61,8 @@
     background: za(relleno, #1340B1);
     border-color: za(relleno, #1340B1);
     color: za(en-relleno, #FFFFFF);
-    &:hover:not(:disabled) { background: za(relleno-2, #0F3591); border-color: za(relleno-2, #0F3591); color: za(en-relleno, #FFFFFF); }
+    // Al pasar el puntero se aclara un poco (de noche un relleno más claro no pasaría AA con la letra blanca).
+    &:hover:not(:disabled) { opacity: 0.92; color: za(en-relleno, #FFFFFF); }
 }
 .o_za_cmp_rechazar {
     background: za(superficie, #FFFFFF);
@@ -334,7 +335,7 @@
 // Celular: una columna (la imagen arriba) y los botones FIJOS abajo, siempre a la mano.
 @media (max-width: 767.98px) {
     .o_form_view.o_za_cmp_form {
-        .o_form_sheet { padding: 12px 16px 128px; }
+        .o_form_sheet_bg > .o_form_sheet, .o_form_sheet { padding: 12px 16px 128px; }
         .o_za_cmp_pagina { display: flex; flex-direction: column; gap: 16px; }
         .o_za_cmp_col_foto { position: static; }
         .o_za_cmp_marco { min-height: 0; padding: 10px; }

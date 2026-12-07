@@ -92,13 +92,23 @@ class MedicionCase(ZaCase):
     # La Zona le escribe al cliente
     # ------------------------------------------------------------------
 
-    def zona_escribe_el(self, caso, momento, texto='Hola, ¿seguimos con tu cama?', usuario=None):
+    def zona_escribe_el(self, caso, momento, texto='Hola, ¿seguimos con tu cama?', usuario=None, responde=False):
         """Un mensaje de la persona por el QR enviado en ``momento`` (UTC, texto): un mensaje de verdad por la API de la
-        Zona, con el reloj puesto en ese momento."""
+        Zona, con el reloj puesto en ese momento. Con ``responde``, el cliente le contesta un minuto después: solo los
+        mensajes que dependieron de una respuesta del cliente renuevan los 30 días (``AR.ultimo_que_renueva``)."""
         from freezegun import freeze_time  # noqa: PLC0415
         with freeze_time(momento):
-            return self.Caso.with_user(usuario or caso.persona_id or self.persona).za_enviar(
+            enviado = self.Caso.with_user(usuario or caso.persona_id or self.persona).za_enviar(
                 caso.id, f'{texto} {momento}')
+            if responde:
+                self.cliente_escribe_el(caso, momento, minutos=1)
+            return enviado
+
+    def cliente_escribe_el(self, caso, momento, texto='Sí, cuéntame más', minutos=0):
+        """El cliente le escribe a la Zona por el QR (``minutos`` después de ``momento``, UTC)."""
+        from freezegun import freeze_time  # noqa: PLC0415
+        with freeze_time(momento):
+            return self.del_cliente(caso.conversacion_id, texto, minutos=minutos)
 
     # ------------------------------------------------------------------
     # Clientes

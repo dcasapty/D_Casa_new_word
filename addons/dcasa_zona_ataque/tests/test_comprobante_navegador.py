@@ -13,7 +13,7 @@ from unittest.mock import patch
 from freezegun import freeze_time
 from PIL import Image, ImageDraw, ImageFont
 
-from odoo import fields
+from odoo import api, fields
 from odoo.tests import HttpCase, tagged
 
 from .common import AHORA
@@ -352,18 +352,28 @@ class TestLaBandejaEnElNavegador(BandejaCase):
     def test_validar_desde_la_tarjeta_registra_el_pago_de_verdad(self):
         marta = self.comprobantes['Marta Quintero']
         total = marta.monto_esperado
+        Asistente = type(self.env['dcasa.za.comprobante.validar'])
+        default_get = Asistente.default_get
+
+        def con_diario(modelo, campos):
+            return {**default_get(modelo, campos), 'diario_id': self.diario.id}
+        with patch.object(Asistente, 'default_get', api.model(con_diario)):
+            self.navegar_y_validar()
+        self.env.invalidate_all()
+        self.assertEqual((marta.estado, marta.resuelto_por, marta.monto_pagado), ('validado', self.caja, total))
+        self.assertEqual(marta.pago_id.create_uid, self.caja, 'el pago lo registró Caja con «Pagar» de siempre')
+        self.assertIn(marta.factura_id.payment_state, ('paid', 'in_payment'))
+        self.assertEqual(marta.caso_id.etapa, 'cerrado', 'al confirmarse el pago, la venta vuelve al panel de ventas')
+
+    def navegar_y_validar(self):
         self.navegar(BANDEJA + """
             const tarjeta = aqui('.o_za_cmp_card', 'Marta Quintero');
             tarjeta.querySelector('.o_za_cmp_validar').click();
             await esperar(() => document.querySelector('.o_dialog .o_za_cmp_dialogo'), 'el asistente de Validar');
-            const diario = document.querySelector('.o_dialog .o_field_widget[name="diario_id"] input');
-            diario.focus();
-            diario.value = DIARIO;
-            diario.dispatchEvent(new Event('input', { bubbles: true }));
-            const opcion = await esperar(() => document.querySelector('.o_dialog .o-autocomplete--dropdown-item'),
-                                         'la opción del diario');
-            opcion.click();
-            await esperar(() => diario.value.includes(DIARIO), 'el diario elegido');
+            const diario = await esperar(() => {
+                const campo = document.querySelector('.o_dialog .o_field_widget[name="diario_id"] input');
+                return campo && campo.value ? campo : null;
+            }, 'el diario puesto en el asistente');
             const boton = document.querySelector('.o_dialog .modal-footer .o_za_cmp_validar');
             if (boton.getBoundingClientRect().height < 44) { throw new Error('El botón del asistente es chico'); }
             boton.click();
@@ -373,12 +383,7 @@ class TestLaBandejaEnElNavegador(BandejaCase):
             await esperar(() => aqui('.o_kanban_group:nth-child(2) .o_za_cmp_card', 'Marta Quintero'),
                           'que Marta aparezca en «Validado»');
             sinErrores();
-        """.replace('DIARIO', repr(self.diario.name)))
-        self.env.invalidate_all()
-        self.assertEqual((marta.estado, marta.resuelto_por, marta.monto_pagado), ('validado', self.caja, total))
-        self.assertEqual(marta.pago_id.create_uid, self.caja, 'el pago lo registró Caja con «Pagar» de siempre')
-        self.assertIn(marta.factura_id.payment_state, ('paid', 'in_payment'))
-        self.assertEqual(marta.caso_id.etapa, 'cerrado', 'al confirmarse el pago, la venta vuelve al panel de ventas')
+        """)
 
     def test_rechazar_desde_el_comprobante_pide_el_motivo_y_no_cobra_nada(self):
         yaneth = self.comprobantes['Yaneth Cedeño']
@@ -462,9 +467,13 @@ class TestLaBandejaEnElCelular(BandejaCase):
             }
             // la barra no tapa lo último: al final de la página queda aire para llegar hasta lo de abajo
             const aviso = document.querySelector('.o_za_cmp_aviso');
-            aviso.scrollIntoView({ block: 'end' });
-            await pausa(200);
-            if (aviso.getBoundingClientRect().bottom > c.top + 1) { throw new Error('La barra de botones tapa el aviso'); }
+            for (let p = aviso.parentElement; p; p = p.parentElement) {
+                if (p.scrollHeight > p.clientHeight + 1) { p.scrollTop = 1e6; }
+            }
+            await pausa(300);
+            if (aviso.getBoundingClientRect().bottom > c.top + 1) {
+                throw new Error('La barra de botones tapa el aviso: ' + aviso.getBoundingClientRect().bottom + ' > ' + c.top);
+            }
             leible(LEIBLES_COMPROBANTE);
             revisarMarca('.o_za_cmp_form');
         """

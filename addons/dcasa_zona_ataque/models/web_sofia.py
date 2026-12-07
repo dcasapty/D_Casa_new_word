@@ -14,11 +14,12 @@ vendedora trae al cliente en sus pendientes (tiene tareas en su oportunidad), se
 import logging
 from datetime import timedelta
 
-from odoo import api, models
+from odoo import api, fields, models
 from odoo.addons.dcasa_contactos.models import claves
 from odoo.addons.dcasa_conversaciones.models import celulares
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.exceptions import ValidationError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import html2plaintext
 
 from . import reglas as R
@@ -33,9 +34,38 @@ class SofiaZonaWeb(models.AbstractModel):
 
     @api.model
     def _antes_de_proponer(self, leads, ctx):
+        ultimo = self.env['dcasa.za.caso'].sudo().search([], order='id desc', limit=1).id or 0
         super()._antes_de_proponer(leads, ctx)
         if self._za_activa(ctx):
             self._za_pasar_web(ctx)
+        self._za_avisar_los_pasados(ultimo)
+
+    @api.model
+    def _za_avisar_los_pasados(self, desde_id):
+        """Cuando Sofía pasó clientes a la cola de una persona (los de esta revisión, con chat o de la web), se lo dice
+        por Telegram: cuántos, UNA VEZ POR DÍA para cada persona (la primera revisión del día que le pase alguno). Es un
+        extra: nunca hace fallar la revisión de Sofía."""
+        try:
+            Caso = self.env['dcasa.za.caso'].sudo()
+            nuevos = Caso.search([('id', '>', desde_id), ('ingreso_por', '=', 'sofia'), ('abierto', '=', True)])
+            if not nuevos:
+                return
+            hoy = fields.Date.to_string(self.env['dcasa.za.lote']._hoy())
+            Param = self.env['ir.config_parameter'].sudo()
+            for persona in nuevos.persona_id:
+                clave = f'dcasa_zona_ataque.aviso_pase.{persona.id}'
+                if Param.get_param(clave) == hoy:
+                    continue
+                cuantos = len(nuevos.filtered(lambda c, persona=persona: c.persona_id == persona))
+                texto = self.env._('📥 Sofía pasó %(cuantos)s a tu cola de la Zona de Ataque. Míralos en CRM › Zona de '
+                                   'Ataque.', cuantos=self.env._('1 cliente') if cuantos == 1 else self.env._(
+                                       '%s clientes', cuantos))
+                if Caso._za_avisar_a(persona, texto):
+                    Param.set_param(clave, hoy)
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+            raise
+        except Exception:   # noqa: BLE001 — el aviso es un extra
+            _logger.warning('Zona de Ataque: no se pudo avisar de los clientes que Sofía pasó.', exc_info=True)
 
     # ------------------------------------------------------------------
     # Quiénes podrían pasar

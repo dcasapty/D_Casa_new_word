@@ -13,3 +13,5 @@ from . import herramientas_pantallas, herramientas_asistentes, herramientas_meta
 from . import herramientas_agentes
 # Pantalla «Agentes de IA»: crear, ver y quitar agentes y sus llaves (2026-12-06).
 from . import agente_ia, agente_ia_asistentes
+# Las llaves de API de un agente de IA: solo con alcance «brian» (no sirven en /json/2, xmlrpc ni call_kw).
+from . import apikeys

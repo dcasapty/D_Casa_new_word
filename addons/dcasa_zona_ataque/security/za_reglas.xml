@@ -13,7 +13,11 @@
     <record id="regla_mensaje_vendedora" model="ir.rule">
         <field name="name">Zona: la vendedora no ve lo que quedó escondido</field>
         <field name="model_id" ref="dcasa_conversaciones.model_dcasa_mensaje"/>
-        <field name="domain_force">['|', ('dcasa_za_oculto', '=', False), ('conversacion_id.dcasa_za_caso_id.entrega_id', '=', user.id)]</field>
+        <!-- Dos cosas se esconden: el mensaje marcado (``dcasa_za_oculto``: lo que la Zona escribió o lo que el cliente dijo
+             después del pase, mientras el caso estuvo abierto) y TODO lo que viva en un chat escondido (el del QR de la Zona),
+             aunque el mensaje nazca sin la marca: los avisos del cierre, la coordinación de la entrega y lo que el cliente
+             escribe después de que el caso se cerró o se perdió. La vendedora de la entrega ve lo del caso que le tocó. -->
+        <field name="domain_force">['|', ('conversacion_id.dcasa_za_caso_id.entrega_id', '=', user.id), '&amp;', ('dcasa_za_oculto', '=', False), ('conversacion_id.dcasa_za_oculta', '=', False)]</field>
         <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
         <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="False"/>
@@ -23,6 +27,43 @@
     <record id="regla_mensaje_zona" model="ir.rule">
         <field name="name">Zona: la persona, los agentes y Gerencia ven todo el chat</field>
         <field name="model_id" ref="dcasa_conversaciones.model_dcasa_mensaje"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_za_persona')), (4, ref('group_za_agente')), (4, ref('sales_team.group_sale_manager'))]"/>
+    </record>
+
+    <!-- Las burbujas tal como salieron por el canal (``dcasa.mensaje.parte``: guarda las primeras letras de cada una y sus
+         palomitas) y el libro de primeros mensajes (``dcasa.primer.contacto``: el texto exacto, el celular y quién lo
+         escribió) tienen su propio permiso de lectura para la vendedora: sin estas reglas las leía por RPC aunque su chat
+         estuviera escondido (revisión adversarial 2026-12-07, A1). -->
+    <record id="regla_parte_vendedora" model="ir.rule">
+        <field name="name">Zona: la vendedora no ve las burbujas de lo escondido</field>
+        <field name="model_id" ref="dcasa_conversaciones.model_dcasa_mensaje_parte"/>
+        <field name="domain_force">['|', ('conversacion_id.dcasa_za_caso_id.entrega_id', '=', user.id), '&amp;', ('mensaje_id.dcasa_za_oculto', '=', False), ('conversacion_id.dcasa_za_oculta', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="regla_parte_zona" model="ir.rule">
+        <field name="name">Zona: la persona, los agentes y Gerencia ven todas las burbujas</field>
+        <field name="model_id" ref="dcasa_conversaciones.model_dcasa_mensaje_parte"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_za_persona')), (4, ref('group_za_agente')), (4, ref('sales_team.group_sale_manager'))]"/>
+    </record>
+    <record id="regla_primer_contacto_vendedora" model="ir.rule">
+        <field name="name">Zona: la vendedora no ve los primeros mensajes de la Zona</field>
+        <field name="model_id" ref="dcasa_conversaciones.model_dcasa_primer_contacto"/>
+        <field name="domain_force">['|', ('conversacion_id.dcasa_za_caso_id.entrega_id', '=', user.id), '&amp;', ('motivo', '!=', 'zona'), ('conversacion_id.dcasa_za_oculta', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="regla_primer_contacto_zona" model="ir.rule">
+        <field name="name">Zona: la persona, los agentes y Gerencia ven todo el libro de primeros mensajes</field>
+        <field name="model_id" ref="dcasa_conversaciones.model_dcasa_primer_contacto"/>
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[(4, ref('group_za_persona')), (4, ref('group_za_agente')), (4, ref('sales_team.group_sale_manager'))]"/>
     </record>

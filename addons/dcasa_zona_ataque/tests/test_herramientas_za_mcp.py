@@ -117,7 +117,9 @@ class TestListaDeHerramientasPorPerfil(McpDeLaZonaCase):
 
     def test_la_llave_global_del_agente_de_la_zona_se_rechaza(self):
         vence = fields.Datetime.now() + timedelta(days=1)
-        global_ = self.env['res.users.apikeys'].with_user(self.agente_zona).sudo()._generate(None, 'Global', vence)
+        Llaves = self.env['res.users.apikeys']
+        with patch.object(type(Llaves), '_brian_llave_global_permitida', lambda s: True):   # una vieja, de antes
+            global_ = Llaves.with_user(self.agente_zona).sudo()._generate(None, 'Global', vence)
         respuesta = self.url_open('/brian/mcp', data=json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}),
                                   headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {global_}'})
         self.assertEqual(respuesta.status_code, 403)
@@ -296,8 +298,9 @@ class TestElTextoDelClienteEsDatoNoInstruccion(McpDeLaZonaCase):
         self.assertIn('tú no puedes', datos['mensaje'])
         self.assertTrue(caso.abierto)
         # Dar por perdido el caso por la otra puerta tampoco, y confirmar el pago no existe para un agente.
-        self.assertIn('descartar_lead', self.mal_mcp(self.agente_zona, 'registrar_resultado',
-                                                     {'caso_id': caso.id, 'etapa': 'perdida', 'motivo': 'otro'}))
+        perdida = self.llamar(self.agente_zona, 'registrar_resultado',
+                              {'caso_id': caso.id, 'etapa': 'perdida', 'motivo': 'otro'})['result']['structuredContent']
+        self.assertTrue(perdida['requiere_confirmacion'], perdida)
         for nombre in ('registrar_pago', 'confirmar_venta', 'confirmar_accion'):
             self.assertEqual(self.llamar(self.agente_zona, nombre, {'accion_id': datos['accion_id']})['error']['code'],
                              -32602, nombre)

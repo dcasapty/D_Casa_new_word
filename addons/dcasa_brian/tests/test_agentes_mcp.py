@@ -631,7 +631,9 @@ class TestMcpDeAgentes(_Base, HttpCase):
         """Una llave global le abriría al agente toda la API de Odoo con sus permisos: se saltaría la lista."""
         vence = fields.Datetime.now() + timedelta(days=1)
         Llaves = self.env['res.users.apikeys']
-        global_agente = Llaves.with_user(self.agente).sudo()._generate(None, 'Global del agente', vence)
+        # (Hoy ``_generate`` no deja crear una llave global para un agente: se simula una vieja, de antes de esa regla.)
+        with patch.object(type(Llaves), '_brian_llave_global_permitida', lambda s: True):
+            global_agente = Llaves.with_user(self.agente).sudo()._generate(None, 'Global del agente', vence)
         global_normal = Llaves.with_user(self.normal).sudo()._generate(None, 'Global de una persona', vence)
 
         def pedir(clave):

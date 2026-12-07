@@ -39,6 +39,8 @@ import requests
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .politica import PREGUNTA_DE_AGENTE
+
 _logger = logging.getLogger(__name__)
 
 API_TELEGRAM = 'https://api.telegram.org'
@@ -358,11 +360,12 @@ class BrianTelegramEnlace(models.Model):
         Ataque, Gerencia, administradores), nunca a otro agente ni al propio agente. Devuelve si salió a alguien."""
         enlaces = self.sudo().search([('activo', '=', True), ('user_id', '!=', agente.id)]).filtered(
             lambda e: e.user_id.active and e.user_id._brian_puede_confirmar_agentes())
-        detalle = self._texto_detalle(self._detalle_de_accion(accion_id)) if enlaces else ''
+        propio = resumen.startswith(PREGUNTA_DE_AGENTE)   # la herramienta ya armó el texto entero, en voz del agente
+        detalle = self._texto_detalle(self._detalle_de_accion(accion_id)) if enlaces and not propio else ''
         for enlace in enlaces:
-            self._enviar(enlace.chat_id,
-                         f'El agente de IA «{agente.name}» quiere hacer algo que necesita tu permiso:\n\n'
-                         f'{resumen}{detalle}', botones=self._botones(accion_id))
+            texto = resumen if propio else (f'El agente de IA «{agente.name}» quiere hacer algo que necesita tu '
+                                            f'permiso:\n\n{resumen}{detalle}')
+            self._enviar(enlace.chat_id, texto, botones=self._botones(accion_id))
         return bool(enlaces)
 
     # ------------------------------------------------------------------

@@ -125,9 +125,12 @@ class TestElResumenDeLaNoche(TelegramFalso):
         self.assertTrue(self.Atribucion._cron_resumen_nocturno())
         texto = enviados[-1][1]
         for dato in ('Resumen de la Zona de Ataque', '07/12/2026', 'Ventas: 2 por $150.00',
-                     'Recuperado de cotizaciones muertas: $50.00', 'Clientes que le pasaron hoy: 2', 'le escribió: 1',
-                     'Esfuerzo: 1 mensajes', 'Comisión devengada hoy'):
+                     'Recuperado de cotizaciones muertas: $50.00',
+                     'Clientes nuevos en la Zona hoy: 2 · ya se les escribió a 1 · contestaron 0.',
+                     'Esfuerzo: 1 mensaje · 0 horas conectadas.', 'Comisión devengada hoy'):
             self.assertIn(dato, texto)
+        for jerga in ('Clientes que le pasaron', 'horas conectadas.\n0.0', '0.0 horas'):
+            self.assertNotIn(jerga, texto)
         antes = len(enviados)
         self.assertFalse(self.Atribucion._cron_resumen_nocturno(), 'ya se mandó hoy')
         self.assertEqual(len(enviados), antes)

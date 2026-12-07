@@ -314,7 +314,7 @@ class TestAtenderYDevolver(HerramientasCase):
 class TestDescartar(HerramientasCase):
 
     def test_descarta_con_su_motivo_y_queda_en_el_libro(self):
-        datos = self.bien(self.agente_zona, 'descartar_lead', {
+        datos = self.bien_con_permiso(self.agente_zona, 'descartar_lead', {
             'caso_id': self.caso.id, 'motivo': 'compro_en_otro_lado', 'nota': 'Dijo que ya compró'})
         self.assertEqual((datos['etapa'], datos['motivo']), ('perdido', 'compro_en_otro_lado'))
         self.assertEqual((self.caso.etapa, self.caso.motivo_perdida), ('perdido', 'compro_en_otro_lado'))
@@ -334,7 +334,7 @@ class TestDescartar(HerramientasCase):
         hora = (fields.Datetime.now() + timedelta(hours=5)).isoformat() + 'Z'
         self.Caso.with_user(self.persona).za_enviar(caso.id, 'Te escribo más tarde.', hora)
         self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)
-        self.bien(self.agente_zona, 'descartar_lead', {'caso_id': caso.id, 'motivo': 'no_le_interesa'})
+        self.bien_con_permiso(self.agente_zona, 'descartar_lead', {'caso_id': caso.id, 'motivo': 'no_le_interesa'})
         self.assertFalse(self.env['dcasa.mensaje'].sudo().search([('conversacion_id', '=', chat.id),
                                                                   ('estado_envio', '=', 'programado')]))
 
@@ -516,15 +516,23 @@ class TestRegistrarResultado(HerramientasCase):
         self.assertIn('motivo', self.mal(self.agente_zona, 'registrar_resultado',
                                           {'caso_id': self.caso.id, 'etapa': 'perdida'}))
         self.assertTrue(self.caso.abierto)
-        datos = self.registrar(etapa='perdida', motivo='no_le_interesa')
+        datos = self.bien_con_permiso(self.agente_zona, 'registrar_resultado', {
+            'caso_id': self.caso.id, 'etapa': 'perdida', 'motivo': 'no_le_interesa'})
         self.assertEqual(datos['cambios'], ['perdido'])
         self.assertEqual((self.caso.etapa, self.caso.motivo_perdida), ('perdido', 'no_le_interesa'))
 
-    def test_perdida_despues_de_leer_mensajes_de_clientes_va_por_descartar_lead(self):
-        self.bien(self.agente_zona, 'ver_caso', {'caso_id': self.caso.id})
-        error = self.mal(self.agente_zona, 'registrar_resultado',
-                         {'caso_id': self.caso.id, 'etapa': 'perdida', 'motivo': 'otro'})
-        self.assertIn('descartar_lead', error)
+    def test_perdida_siempre_la_confirma_una_persona_haya_leido_o_no(self):
+        for leer in (False, True):
+            if leer:
+                self.bien(self.agente_zona, 'ver_caso', {'caso_id': self.caso.id})
+            resultado = self.correr(self.agente_zona, 'registrar_resultado',
+                                    {'caso_id': self.caso.id, 'etapa': 'perdida', 'motivo': 'otro'})
+            self.assertTrue(resultado.get('requiere_confirmacion'), (leer, resultado))
+            self.assertTrue(self.caso.abierto, 'no se hizo todavía')
+            accion = self.env['brian.accion'].browse(resultado['accion_id'])
+            self.assertEqual((accion.estado, accion.agente), ('por_confirmar', True))
+            self.assertFalse(self.herramientas(self.agente_zona).confirmar_de_agente(accion.id)['ok'])
+            self.assertTrue(self.herramientas(self.persona).rechazar_de_agente(accion.id)['ok'])
         self.assertTrue(self.caso.abierto)
         # Lo demás (avanzar la etapa) no estorba: es parte del trabajo.
         self.registrar(etapa='contactado')

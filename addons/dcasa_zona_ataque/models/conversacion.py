@@ -24,11 +24,13 @@ import logging
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
+from odoo.addons.dcasa_conversaciones.models.avisos_texto import armar
 from odoo.addons.dcasa_conversaciones.models.seguimiento_qr import MOTIVOS
 from odoo.exceptions import AccessError, UserError
 
 from . import reglas as R
 from .ajustes import es_agente, es_gerencia, es_persona
+from .evento import CLAVE_ACCION_DE_BRIAN
 from .reglas import GRUPOS_DE_LA_ZONA
 
 _logger = logging.getLogger(__name__)
@@ -72,7 +74,9 @@ class DcasaPrimerContacto(models.Model):
 
 
 class DcasaConversacion(models.Model):
-    _inherit = 'dcasa.conversacion'
+    _name = 'dcasa.conversacion'
+    _inherit = ['dcasa.conversacion', 'dcasa.za.protegido']
+    _za_protegidos = ('dcasa_za_caso_id', 'dcasa_za_oculta', 'dcasa_za_corte', 'dcasa_za_hay_ocultos')
 
     # Estos campos los leen solo la Zona y Gerencia (la vendedora no se entera): las reglas de registro los usan igual.
     dcasa_za_caso_id = fields.Many2one(
@@ -259,7 +263,7 @@ class DcasaConversacion(models.Model):
             return 'la atiende una persona'
         if caso.espera_persona:
             return 'espera a una persona de la Zona'
-        if self.partner_id.dcasa_no_contactar:
+        if caso._ficha_que_pidio_no_contactar():
             return 'pidió que no lo contacten'
         # A diferencia de Juan solo, aquí escribimos NOSOTROS primero: el seguimiento va después de nuestro último
         # mensaje
@@ -364,6 +368,26 @@ class DcasaConversacion(models.Model):
                 'El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la vendedora; la Zona no '
                 'escribe ahí.'), None, datos={'mensaje_id': mensaje.id})
 
+    def _texto_espera(self, minutos, para_quien_lo_tiene):
+        """«Un cliente te espera» en un chat de la Zona: no se «atiende» con un botón de las vendedoras; se abre desde
+        la Zona de Ataque."""
+        if not (self.sudo().dcasa_za_caso_id and self._za_chat_qr()):
+            return super()._texto_espera(minutos, para_quien_lo_tiene)
+        cliente, cuanto = self._aviso_cliente(), self._cuanto_tiempo(minutos)
+        if para_quien_lo_tiene:
+            return armar(
+                self.env._('⏰ Un cliente te espera'),
+                self.env._('%(cliente)s te escribe por el WhatsApp de seguimiento y lleva %(cuanto)s sin respuesta.',
+                           cliente=cliente, cuanto=cuanto),
+                self.env._('Ábrelo en CRM › Zona de Ataque para contestarle.'))
+        atiende = self.sudo().asignada_a
+        return armar(
+            self.env._('⏰ Un cliente espera respuesta'),
+            self.env._('%(cliente)s escribe por el WhatsApp de seguimiento y lleva %(cuanto)s sin respuesta.',
+                       cliente=cliente, cuanto=cuanto),
+            self.env._('Lo atiende %s.', atiende.name) if atiende else self.env._('Nadie lo tiene todavía.'),
+            self.env._('Ábrelo en CRM › Zona de Ataque si lo vas a contestar tú.'))
+
     def _za_avisar_a_la_persona(self, texto, caso=None):
         """Un aviso corto por Telegram a la persona de la Zona de ese caso (nunca a una vendedora)."""
         caso = caso or self._za_caso_abierto()
@@ -372,10 +396,25 @@ class DcasaConversacion(models.Model):
 
     def _marcar_no_contactar(self, motivo):
         super()._marcar_no_contactar(motivo)
-        partner = self.sudo().partner_id
-        if partner:
-            self._za_seguro('cerrar el caso de quien pidió que no lo contacten', lambda: self.env[
-                'dcasa.za.caso']._cerrar_las_de(partner, 'no_le_interesa', self.env._('Pidió que no lo contacten.')))
+        # Se cierra el caso de la ficha y TODO caso ligado a esta conversación: quien escribe la baja no siempre es la
+        # ficha del caso (el contacto de una empresa, por ejemplo).
+        self._za_seguro('cerrar el caso de quien pidió que no lo contacten', lambda: self.env[
+            'dcasa.za.caso']._cerrar_las_de(self.sudo().partner_id, 'no_le_interesa',
+                                            self.env._('Pidió que no lo contacten.'), conversaciones=self.sudo()))
+
+    @api.model
+    def _dcasa_motivo_para_no_escribir(self, partner, motivo, ajustes=None, ahora=None, origen=None):
+        freno = super()._dcasa_motivo_para_no_escribir(partner, motivo, ajustes, ahora, origen)
+        if freno or not partner:
+            return freno
+        # «No contactar» vale si lo tiene CUALQUIERA de las fichas: la del caso, su empresa y la de quien escribió por
+        # el WhatsApp oficial de donde viene.
+        fichas = origen.sudo().partner_id if origen else self.env['res.partner']
+        caso = self._za_caso_del_cliente(partner)
+        if caso:
+            fichas |= caso._fichas_del_cliente()
+        baja = fichas.filtered('dcasa_no_contactar')[:1]
+        return self.env._('%s pidió que no le escribamos.', baja.display_name) if baja else ''
 
     # --- el primer mensaje por el QR -------------------------------------------------------------------
 
@@ -383,18 +422,14 @@ class DcasaConversacion(models.Model):
     def _dcasa_iniciar_en_qr(self, partner, texto, motivo, origen=None, adjuntos=None, resumen=None, tomar_de=None,
                              base_legal=None):
         caso = self._za_caso_del_cliente(partner)
+        if caso and motivo not in (MOTIVO_ZONA, 'factura'):
+            # El asistente de WhatsApp («manual») y Sofía («seguir_qr») no le escriben a un cliente de la Zona: es de la
+            # Zona. Se dice ANTES de tocar nada (ni conversación ni asiento del libro a medias).
+            raise UserError(self.env._(
+                '%s es cliente de la Zona de Ataque: se le escribe desde CRM › Zona de Ataque, no desde aquí.',
+                partner.sudo().display_name))
         if caso and motivo == 'factura':
-            # Las vendedoras siguen mandando facturas por el QR (no es seguimiento ni una persona nueva de la Zona):
-            # la puerta es la de siempre, pero el chat es el de la Zona (escondido y en solo lectura para ellas), así
-            # que sale con el permiso de la Zona y queda anotado.
-            zona = self.sudo().with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
-            resultado = super(DcasaConversacion, zona)._dcasa_iniciar_en_qr(
-                partner, texto, motivo, origen=origen, adjuntos=adjuntos, resumen=resumen, tomar_de=tomar_de,
-                base_legal=base_legal)
-            self.env['dcasa.za.evento']._anotar(
-                caso, 'nota', self._za_canal_de(self.env.user), self.env._('%s mandó una factura por el QR.',
-                                                                           self.env.user.name), self.env.user)
-            return resultado
+            return self._za_factura_por_el_qr(caso, partner, texto, origen, adjuntos, resumen, tomar_de, base_legal)
         if not caso:
             return super()._dcasa_iniciar_en_qr(partner, texto, motivo, origen=origen, adjuntos=adjuntos,
                                                 resumen=resumen, tomar_de=tomar_de, base_legal=base_legal)
@@ -406,7 +441,7 @@ class DcasaConversacion(models.Model):
             raise UserError(self.env._(
                 'El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la vendedora. La Zona no '
                 'escribe hasta que se cierre la ventana de 24 horas.'))
-        texto = self._za_revisar_texto(caso, texto, usuario=self.env.user)
+        texto = self._za_revisar_texto(caso, texto, usuario=self.env.user, con_qr=False)
         zona = self.with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
         resultado = super(DcasaConversacion, zona)._dcasa_iniciar_en_qr(
             partner, texto, motivo, origen=origen or caso.conversacion_oficial_id.sudo() or None, adjuntos=adjuntos,
@@ -419,6 +454,38 @@ class DcasaConversacion(models.Model):
             self.env.user, datos={'conversacion_id': resultado.get('conversacion_id'), 'programado': programado})
         self.env['dcasa.za.ruta']._anotar(
             partner.sudo(), 'zona_escribio', H.de_iso(programado) if programado else None, caso, self.env.user)
+        return resultado
+
+    def _za_factura_por_el_qr(self, caso, partner, texto, origen, adjuntos, resumen, tomar_de, base_legal):
+        """La factura de un cliente de la Zona por el QR (es la puerta de siempre: el asistente de WhatsApp de la
+        factura): solo la persona de la Zona, un agente, Gerencia o la vendedora de la ENTREGA de ese cliente; con el
+        botón rojo; el texto pasa por la guardia de salida (no es texto libre sin revisar) y el mismo envío repetido no
+        sale dos veces. El chat es el de la Zona (escondido y en solo lectura para las vendedoras), así que sale con el
+        permiso de la Zona y queda anotado."""
+        usuario = self.env.user
+        if not (es_gerencia(usuario) or es_persona(usuario) or es_agente(usuario) or caso.sudo().entrega_id == usuario):
+            raise AccessError(self.env._(
+                'Este cliente es de la Zona de Ataque: su factura la manda la persona de la Zona o la vendedora de su '
+                'entrega.'))
+        if self.env['dcasa.za.ajustes'].obtener().pausada:
+            raise UserError(self.env._('La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia '
+                                       'la reanude.'))
+        chat = caso.sudo().conversacion_id
+        repetido = self.env['dcasa.za.caso']._za_ya_salio(chat, (texto or '').strip(), usuario) if chat else None
+        if repetido:
+            return {'mensaje': repetido._como_dict(), 'enviado': repetido.estado_envio == 'enviado',
+                    'programado': repetido.estado_envio == 'programado', 'conversacion_id': chat.id,
+                    'programado_para': H.a_iso(repetido.programado_para) if repetido.programado_para else None,
+                    'ya_estaba': True}
+        # (la factura sigue su camino aunque el cliente haya vuelto por el oficial, como en la puerta de siempre)
+        texto = self._za_revisar_texto(caso, texto, usuario=usuario, con_qr=False, volvio=False)
+        zona = self.sudo().with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
+        resultado = super(DcasaConversacion, zona)._dcasa_iniciar_en_qr(
+            partner, texto, 'factura', origen=origen, adjuntos=adjuntos, resumen=resumen, tomar_de=tomar_de,
+            base_legal=base_legal)
+        self.env['dcasa.za.evento']._anotar(
+            caso, 'nota', self._za_canal_de(usuario), self.env._('%s mandó una factura por el QR.', usuario.name),
+            usuario)
         return resultado
 
     @api.model
@@ -455,42 +522,120 @@ class DcasaConversacion(models.Model):
     def _za_hay_caso_de_la_zona(self):
         return bool(self.sudo().dcasa_za_caso_id) or bool(self._za_caso_del_cliente(self.sudo().partner_id))
 
+    def _za_por_que_ya_no_sale(self, mensaje, reintento=False):
+        """Por qué un mensaje de un chat del QR de la Zona ya NO debe salir (``''`` si sí): lo programado a su hora y lo
+        «por enviar» en cada reintento vuelven a pasar los mismos frenos que el envío (el botón rojo, el caso cerrado,
+        «No contactar» en cualquier ficha, alguien del equipo, el cliente que volvió por el oficial sin contestar por
+        el QR). En un reintento, lo que no es texto libre de la Zona (su factura, por ejemplo) todavía sale aunque el
+        caso ya esté cerrado."""
+        conv = self.sudo()
+        caso = conv.dcasa_za_caso_id
+        if not caso or caso.conversacion_id != conv:
+            return ''
+        if not caso.abierto:
+            if reintento and not mensaje.sudo().dcasa_za_libre:
+                return ''
+            return self.env._('el caso de la Zona ya se cerró')
+        return caso._motivo_de_freno(con_qr=False).rstrip('.')
+
     def _despachar_programado(self, mensaje):
-        """Lo que la Zona dejó programado vuelve a pasar el botón rojo a su hora (y el caso tiene que seguir
-        abierto)."""
-        caso = self._za_chat_qr() if self.sudo().dcasa_za_caso_id else None
-        if caso and not mensaje.sudo().dcasa_primer_contacto_id:
-            if self.env['dcasa.za.ajustes'].obtener().pausada:
-                self._programado_ya_no_sale(mensaje, self.env._('la Zona de Ataque está pausada'))
-                return self.env['dcasa.mensaje']
-        return super()._despachar_programado(mensaje)
+        """Lo que la Zona dejó programado vuelve a pasar los frenos a su hora (el botón rojo, el caso, «No contactar»,
+        el equipo, «volvió por el oficial»); si ya no debe salir, queda como nota interna y se le avisa a quien lo
+        programó."""
+        motivo = self._za_por_que_ya_no_sale(mensaje)
+        if motivo:
+            self._programado_ya_no_sale(mensaje, motivo)
+            return self.env['dcasa.mensaje']
+        libre = mensaje.sudo().dcasa_za_libre
+        nuevo = super()._despachar_programado(mensaje)
+        if libre and nuevo:   # el programado se reemplaza por uno nuevo: sigue siendo texto libre de la Zona
+            nuevo._za_marcar_libre()
+        return nuevo
+
+    def _za_sin_respuesta(self):
+        """``(cuántos textos libres de la Zona van sin respuesta, cuántos son de una persona o un agente, cuándo fue
+        el último de esos)`` en este chat del QR: lo que ya se le mandó (o está por salir) desde que el cliente
+        escribió por última vez o desde el último material de cierre (cotización, foto, pago, factura: son la
+        respuesta a un paso del cliente y empiezan la cuenta de nuevo). Cuenta lo de Juan también."""
+        self.ensure_one()
+        chat = self.sudo()
+        Mensaje = self.env['dcasa.mensaje'].sudo()
+        base = [('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente'),
+                ('estado_envio', 'in', ('enviado', 'por_enviar', 'programado'))]
+        material = Mensaje.search(base + [('autor', '=', 'vendedora'), ('dcasa_za_libre', '=', False)],
+                                  order='ts desc, id desc', limit=1)
+        desde = max((momento for momento in (chat.ultimo_mensaje_cliente, material.ts) if momento), default=None)
+        dominio = base + ['|', ('autor', '=', 'bot'), '&', ('autor', '=', 'vendedora'), ('dcasa_za_libre', '=', True)]
+        if desde:
+            dominio.append(('ts', '>', desde))
+        mensajes = Mensaje.search(dominio, order='ts, id')
+        humanos = mensajes.filtered(lambda m: m.autor == 'vendedora')
+        return len(mensajes), len(humanos), humanos[-1:].ts if humanos else None
 
     # ------------------------------------------------------------------
     # La guardia de salida y los frenos de escribir
     # ------------------------------------------------------------------
 
     @api.model
-    def _za_revisar_texto(self, caso, texto, canal=Q.CANAL_QR, usuario=None):
-        """Pasa lo que va a leer el cliente por la guardia de salida de Juan (``dcasa.juan.cliente.revisar_texto``): sin
-        precios sin «+ ITBMS», sin cifras inventadas, sin promesas, sin «remate». FALLA CERRADO: si no se puede revisar,
-        no sale. Le dice a la guardia quién escribe (``autor``: «persona» puede presentarse con su nombre; «agente»,
-        nunca como persona) y la llave ``zona`` del contrato C1 (deja pasar un descuento dicho con su porcentaje y
-        dentro del tope que puso Gerencia; sin tope, ninguno).
+    def _za_autor_de(self, usuario):
+        """Quién escribe, para la guardia de salida: «agente» (estricta: nunca dice que es una persona) siempre que
+        escriba un agente de IA, por el MCP o con su usuario; «persona» (puede presentarse con su nombre) si no."""
+        por_el_mcp = isinstance(self.env.context.get(CLAVE_ACCION_DE_BRIAN), models.BaseModel) \
+            or self.env.context.get('brian_canal') == 'mcp'
+        if por_el_mcp or self.env['dcasa.za.caso']._za_es_agente_de_ia(usuario) \
+                or (es_agente(usuario) and not es_persona(usuario) and not es_gerencia(usuario)):
+            return 'agente'
+        return 'persona'
+
+    @api.model
+    def _za_pedir_a_la_guardia(self, caso, texto, usuario, canal=Q.CANAL_QR):
+        """La respuesta de la guardia de salida de Juan (``dcasa.juan.cliente.revisar_texto``) para este texto, o
+        ``None`` si no hay guardia. Le dice quién escribe (``autor``) y la llave ``zona`` del contrato C1 (deja pasar
+        un descuento dicho con su porcentaje y dentro del tope que puso Gerencia; sin tope, ninguno)."""
+        revisar = getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None)
+        if not revisar:
+            return None
+        ok_precios = caso._precios_permitidos() if caso else []
+        # (el primer mensaje todavía no tiene chat: la llave sale igual, sin número de seguimiento)
+        zona = (caso.conversacion_id.sudo() or self.env['dcasa.conversacion'])._za_llave_zona(caso) if caso else None
+        return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona)
+
+    @api.model
+    def _za_texto_limpio(self, caso, texto, usuario):
+        """Lo que la guardia dejaría salir de este texto, sin escribir nada en el libro (``''`` si no se puede revisar
+        o no deja salir nada): para reconocer un envío repetido por lo que quedó guardado."""
+        try:
+            respuesta = self._za_pedir_a_la_guardia(caso, (texto or '').strip(), usuario)
+        except Exception:   # noqa: BLE001 — sin guardia no hay comparación, y el envío ya se frenará por su lado
+            return ''
+        if isinstance(respuesta, dict) and respuesta.get('ok'):
+            return (respuesta.get('texto') or '').strip()
+        return ''
+
+    @api.model
+    def _za_revisar_texto(self, caso, texto, canal=Q.CANAL_QR, usuario=None, con_qr=True, volvio=True):
+        """Todo lo que lee el cliente de la Zona pasa por aquí (el texto libre, el material de cierre, la factura, el
+        primer mensaje): primero los frenos del caso (el botón rojo, «No contactar» en cualquier ficha, el equipo, el
+        cliente que volvió por el oficial, el WhatsApp de seguimiento apagado o desconectado), después los marcadores
+        sin completar (``[CONFIRMAR…]``) y por último la guardia de salida de Juan: sin precios sin «+ ITBMS», sin
+        cifras inventadas, sin promesas, sin «remate». FALLA CERRADO: si no se puede revisar, no sale.
         Devuelve el texto ya limpio; lo que se quitó queda en el libro."""
         texto = (texto or '').strip()
         usuario = usuario or self.env.user
-        cliente = self.env['dcasa.juan.cliente']
-        revisar = getattr(cliente, 'revisar_texto', None)
-        if not revisar:
+        if caso:
+            freno = caso._motivo_de_freno(con_qr=con_qr, volvio=volvio)
+            if freno:
+                raise UserError(freno)
+        faltan = R.marcadores_sin_completar(texto)
+        if faltan:
+            raise UserError(self.env._('Falta completar: %s. Escríbelo en el mensaje antes de enviarlo.',
+                                       ', '.join(faltan)))
+        if not getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None):
             self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(usuario), self.env._(
                 'No salió: todavía no hay guardia de salida.'), usuario)
             raise UserError(self.env._('No se pudo revisar el mensaje (la guardia de salida no está disponible): no se '
                                        'envía. Inténtalo más tarde.'))
-        ok_precios = caso._precios_permitidos() if caso else []
-        # (el primer mensaje todavía no tiene chat: la llave sale igual, sin número de seguimiento)
-        zona = (caso.conversacion_id.sudo() or self.env['dcasa.conversacion'])._za_llave_zona(caso) if caso else None
-        autor = 'agente' if es_agente(usuario) and not es_persona(usuario) and not es_gerencia(usuario) else 'persona'
-        respuesta = revisar(texto, canal, precios_ok=ok_precios, autor=autor, zona=zona)
+        respuesta = self._za_pedir_a_la_guardia(caso, texto, usuario, canal)
         if not isinstance(respuesta, dict) or not respuesta.get('ok') or not (respuesta.get('texto') or '').strip():
             causa = (respuesta or {}).get('causa') if isinstance(respuesta, dict) else None
             self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(self.env.user), self.env._(
@@ -638,12 +783,14 @@ class DcasaConversacion(models.Model):
                 self.env._('Pidió una persona por el WhatsApp oficial: %s', (motivo or '—')[:200]),
                 None, datos={'oficial': True})
         cliente = self.partner_id.sudo().display_name or self.id_externo
-        resumen = self.env._('%(u)sAtender a %(c)s (%(canal)s)', u='URGENTE: ' if urgente else '', c=cliente,
-                             canal=dict(self._fields['canal'].selection).get(self.canal, self.canal))
+        por_el_qr = conv == caso.conversacion_id
+        resumen = self.env._('%(u)sAtender a %(c)s · %(canal)s', u='URGENTE: ' if urgente else '', c=cliente,
+                             canal=self.env._('WhatsApp de seguimiento') if por_el_qr
+                             else self.env._('WhatsApp oficial'))
         if persona:
             conv.activity_schedule('mail.mail_activity_data_todo', summary=resumen[:200], note=(motivo or '')[:1000]
                                    or False, user_id=persona.id)
-        donde = self.env._('Ábrelo en CRM › Zona de Ataque.') if conv == caso.conversacion_id else self.env._(
+        donde = self.env._('Ábrelo en CRM › Zona de Ataque.') if por_el_qr else self.env._(
             'Lo pidió por el WhatsApp oficial y la Zona no escribe ahí: llámalo, o espera a que se cierre la ventana '
             'de 24 horas para escribirle por el QR.')
         self._avisar_por_telegram(
@@ -653,7 +800,14 @@ class DcasaConversacion(models.Model):
                                (motivo or '—')[:300]))
         self._notificar_panel('estado')
         cuando = H.cuando_atienden(ahora, ajustes.horario())
-        texto = self.env._('Listo, ya avisé a una persona para que te atienda. Te escribe %s.', cuando.rstrip('.')) \
-            if not dentro else self.env._('Listo, ya avisé a una persona para que te atienda por aquí. Te escribe en '
-                                          'cuanto pueda.')
+        if not por_el_qr:
+            # El cliente volvió por el WhatsApp oficial: la Zona no escribe ahí, así que la persona le escribe por el
+            # otro número o lo llama.
+            texto = self.env._('Listo, ya avisé a una persona para que te atienda. Te escribe o te llama en cuanto '
+                               'pueda.')
+        elif not dentro:
+            texto = self.env._('Listo, ya avisé a una persona para que te atienda. Te escribe %s.', cuando.rstrip('.'))
+        else:
+            texto = self.env._('Listo, ya avisé a una persona para que te atienda por aquí. Te escribe en cuanto '
+                               'pueda.')
         return {'texto_para_el_cliente': texto, 'dentro_de_horario': dentro, 'urgente': urgente}

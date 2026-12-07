@@ -42,6 +42,14 @@ class ZaAtribucionTelegram(models.Model):
         caso = venta.caso_id
         ruta = self.env['dcasa.za.caso']._res_rutas(caso)[caso.id]
         canal = dict(AR.CANALES_DE_COMPRA)[venta.canal_de_compra].lower()
+        if venta.comision_estado == 'descartado':
+            return '\n'.join([
+                self.env._('⚠️ Venta pagada de un caso descartado: %(monto)s (sin ITBMS).',
+                           monto=monto(venta.neto_centavos / 100.0)),
+                self.env._('%(cliente)s · factura %(factura)s · %(canal)s.', cliente=venta.partner_id.display_name,
+                           factura=venta.name or '', canal=canal),
+                self.env._('La Zona había descartado este caso: la venta queda como dato y sin comisión. Revísala por '
+                           'si hay que reabrir el caso.')])
         camino = ' → '.join([r['nombre'] for r in ruta] + [self.env._('Compró (%s)', canal)])
         lineas = [
             self.env._('🎯 Venta de la Zona de Ataque: %(monto)s (sin ITBMS).',
@@ -72,8 +80,10 @@ class ZaAtribucionTelegram(models.Model):
     def _enviar_avisos_pendientes(self):
         """Manda el aviso de cada venta que todavía no lo tiene (de los últimos dos días). Devuelve cuántos mandó."""
         desde = fields.Datetime.now() - timedelta(days=2)
-        pendientes = self.sudo().search([('estado', '=', 'activa'), ('avisada_en', '=', False),
-                                         ('atribuida_en', '>=', desde)], order='id', limit=AVISOS_POR_CORRIDA)
+        pendientes = self.sudo().search([
+            ('estado', '=', 'activa'), ('avisada_en', '=', False), ('atribuida_en', '>=', desde),
+            '|', ('comision_estado', '!=', 'pendiente'),
+            ('atribuida_en', '<', fields.Datetime.now() - timedelta(days=1))], order='id', limit=AVISOS_POR_CORRIDA)
         mandados = 0
         for venta in pendientes:
             # Primero se marca (el aviso sale una sola vez); si Telegram falla, la venta no se vuelve a avisar.
@@ -112,10 +122,14 @@ class ZaAtribucionTelegram(models.Model):
         if recuperado:
             lineas.append(self.env._('Recuperado de cotizaciones muertas: %s.', monto(recuperado)))
         lineas.append(self.env._(
-            'Clientes que le pasaron hoy: %(pasados)s · le escribió: %(escribio)s · respondieron: %(respondio)s.',
-            pasados=cohorte['llegaron'], escribio=cohorte['escribio'], respondio=cohorte['respondio']))
-        lineas.append(self.env._('Esfuerzo: %(mensajes)s mensajes · %(horas)s horas conectadas.',
-                                 mensajes=esfuerzo['mensajes'], horas=esfuerzo['horas_conectada']))
+            'Clientes nuevos en la Zona hoy: %(pasados)s · ya se les escribió a %(escribio)s · contestaron '
+            '%(respondio)s.', pasados=cohorte['llegaron'], escribio=cohorte['escribio'],
+            respondio=cohorte['respondio']))
+        horas = esfuerzo['horas_conectada']
+        lineas.append(self.env._('Esfuerzo: %(mensajes)s %(m)s · %(horas)s %(h)s conectadas.',
+                                 mensajes=esfuerzo['mensajes'],
+                                 m=self.env._('mensaje') if esfuerzo['mensajes'] == 1 else self.env._('mensajes'),
+                                 horas=f'{horas:g}', h=self.env._('hora') if horas == 1 else self.env._('horas')))
         if comision['reglas']['configurada']:
             lineas.append(self.env._('Comisión devengada hoy: %(hoy)s · pendiente de pagar en total: %(pendiente)s.',
                                      hoy=monto(comision['devengado']), pendiente=monto(comision['pendiente'])))

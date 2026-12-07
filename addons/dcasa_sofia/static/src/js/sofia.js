@@ -364,6 +364,33 @@ export class SofiaPanel extends Component {
         this.state.editando[propuesta.id] = true;
     }
 
+    /** «Redactar de nuevo»: Juan escribe otra vez el mensaje de esta propuesta (no envía nada). Si la IA no pudo, el mensaje
+     * queda como estaba y se dice por qué. */
+    async redactarDeNuevo(propuesta) {
+        if (this.state.ocupada) {
+            return;
+        }
+        this.state.ocupada = propuesta.id;
+        this.state.enCurso = "redactar";
+        try {
+            const respuesta = await this.orm.call(MODELO, "redactar_propuesta", [propuesta.id]);
+            if (respuesta.ok) {
+                propuesta.mensaje = respuesta.mensaje;
+                propuesta.texto_de = respuesta.texto_de;
+                propuesta.texto_de_nombre = respuesta.texto_de_nombre;
+                this.state.textos[propuesta.id] = respuesta.mensaje;
+                delete this.state.editando[propuesta.id];
+            } else {
+                this.notification.add(respuesta.aviso, { type: "warning" });
+            }
+        } catch (error) {
+            this.notification.add(mensajeDeError(error), { type: "danger" });
+        } finally {
+            this.state.ocupada = null;
+            this.state.enCurso = null;
+        }
+    }
+
     dejarDeEditar(propuesta) {
         delete this.state.editando[propuesta.id];
     }

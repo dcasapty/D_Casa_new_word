@@ -1,6 +1,10 @@
 """Registrar a un cliente propio de la Zona: la ficha marcada, el caso «lo consiguió por su cuenta» y sus frenos."""
+from datetime import timedelta
+from unittest.mock import patch
+
 from freezegun import freeze_time
 
+from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
@@ -179,3 +183,135 @@ class TestRegistrarClientePropio(EnviosCase):
                                                groups='base.group_user')
         cls.portal_de_prueba = new_test_user(cls.env, login='za_portal_propio', name='Portal',
                                              groups='base.group_portal')
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElClientePropioNoEsDeOtraVendedora(EnviosCase):
+    """No se registra como «propio» a quien ya tiene una venta en camino con una vendedora, o ya compró: su venta se le
+    atribuiría a la Zona y le daría comisión de más (hallazgo M4)."""
+
+    def ficha(self, nombre='Rosa Vieja'):
+        return self.Partner.create({'name': nombre, 'phone': '+507 6200-1919'})
+
+    def cotizacion_de(self, ficha, **valores):
+        return self.env['sale.order'].create({
+            'partner_id': ficha.id, 'user_id': self.vendedora.id,
+            'order_line': [(0, 0, {'product_id': self.producto.id, 'product_uom_qty': 1})], **valores})
+
+    def registrar(self, usuario=None, **kw):
+        return self.Caso.with_user(usuario or self.persona).za_registrar_cliente(CELULAR, **kw)
+
+    def sin_caso(self, ficha):
+        self.assertFalse(self.Caso.sudo().search([('partner_id', '=', ficha.id)]))
+        self.assertFalse(ficha.dcasa_za_cliente_propio)
+
+    def test_con_una_cotizacion_abierta_de_una_vendedora_la_persona_no_lo_registra(self):
+        ficha = self.ficha()
+        orden = self.cotizacion_de(ficha)
+        with self.assertRaisesRegex(UserError, rf'Rosa Vieja tiene una cotización o un pedido abierto \({orden.name}'):
+            self.registrar()
+        with self.assertRaisesRegex(UserError, 'pídele a Gerencia que lo registre con su motivo'):
+            self.registrar()
+        self.sin_caso(ficha)
+
+    def test_gerencia_solo_lo_registra_con_un_motivo_escrito_y_queda_en_el_libro(self):
+        ficha = self.ficha()
+        orden = self.cotizacion_de(ficha)
+        with self.assertRaisesRegex(UserError, 'escribe el motivo'):
+            self.registrar(usuario=self.gerente)
+        with self.assertRaisesRegex(UserError, 'escribe el motivo'):
+            self.registrar(usuario=self.gerente, motivo='   ')
+        self.sin_caso(ficha)
+        res = self.registrar(usuario=self.gerente, motivo='  Lo conocí en la feria; la cotización era de otra cosa  ')
+        caso = self.Caso.browse(res['caso_id'])
+        self.assertEqual((caso.partner_id, caso.origen, caso.ingreso_por), (ficha, 'propio', 'gerencia'))
+        self.assertTrue(ficha.dcasa_za_cliente_propio)
+        nota = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'nota')])
+        self.assertIn('Gerencia lo registró como cliente propio aunque', nota.detalle)
+        self.assertIn('Lo conocí en la feria; la cotización era de otra cosa', nota.detalle)
+        self.assertEqual(nota.datos['motivo'], 'Lo conocí en la feria; la cotización era de otra cosa')
+        self.assertIn(orden.name, nota.datos['excepcion'][0])
+        self.assertEqual(nota.usuario_id, self.gerente)
+
+    def test_la_persona_no_puede_pasar_por_alto_nada_ni_con_un_motivo(self):
+        ficha = self.ficha()
+        self.cotizacion_de(ficha)
+        with self.assertRaisesRegex(UserError, 'pídele a Gerencia'):
+            self.registrar(motivo='Es mío, de verdad')
+        self.sin_caso(ficha)
+
+    def test_el_motivo_tiene_que_ser_texto(self):
+        with self.assertRaisesRegex(UserError, 'El motivo tiene que ser texto'):
+            self.registrar(usuario=self.gerente, motivo=5)
+
+    def test_una_cotizacion_vencida_cancelada_o_en_cero_no_cuenta(self):
+        ficha = self.ficha()
+        self.cotizacion_de(ficha, validity_date='2026-12-01')   # venció (hoy es 7 de diciembre)
+        cancelada = self.cotizacion_de(ficha)
+        cancelada.action_cancel()
+        res = self.registrar()
+        self.assertTrue(res['ok'])
+        self.assertTrue(ficha.dcasa_za_cliente_propio)
+
+    def test_un_pedido_confirmado_que_falta_por_facturar_tampoco(self):
+        ficha = self.ficha()
+        orden = self.cotizacion_de(ficha)
+        orden.action_confirm()
+        self.assertEqual(orden.invoice_status, 'to invoice')
+        with self.assertRaisesRegex(UserError, 'cotización o un pedido abierto'):
+            self.registrar()
+        self.sin_caso(ficha)
+
+    def test_quien_ya_compro_no_se_registra_con_el_mismo_criterio_de_los_seguimientos_de_juan(self):
+        ficha = self.ficha()
+        with patch.object(type(ficha), '_dcasa_conv_ya_compro', return_value=True) as ya_compro:
+            with self.assertRaisesRegex(UserError, 'ya compró en D.CASA'):
+                self.registrar()
+            self.assertTrue(ya_compro.called)
+            self.sin_caso(ficha)
+            self.assertTrue(self.registrar(usuario=self.gerente, motivo='Es de la feria')['ok'])
+
+    def test_una_factura_por_cobrar_cuenta(self):
+        ficha = self.ficha()
+        try:
+            factura = self.env['account.move'].create({
+                'move_type': 'out_invoice', 'partner_id': ficha.id,
+                'invoice_line_ids': [(0, 0, {'name': 'Cama', 'quantity': 1, 'price_unit': 100.0})]})
+            factura.action_post()
+        except Exception:   # noqa: BLE001 — sin plan de cuentas de prueba no hay cómo facturar
+            self.skipTest('No hay diario de ventas en esta base para facturar.')
+        with self.assertRaisesRegex(UserError, 'factura por cobrar'):
+            self.registrar()
+        self.sin_caso(ficha)
+
+    def test_con_un_chat_activo_con_una_vendedora_no_se_registra(self):
+        ficha = self.ficha()
+        chat = self.Conversacion.create({
+            'canal': 'whatsapp_qr', 'id_externo': '50762001919', 'partner_id': ficha.id, 'estado': 'humano',
+            'asignada_a': self.vendedora.id, 'pausada_hasta': fields.Datetime.now() + timedelta(hours=2)})
+        with self.assertRaisesRegex(UserError, 'chat activo con una vendedora'):
+            self.registrar()
+        self.sin_caso(ficha)
+        chat.write({'pausada_hasta': fields.Datetime.now() - timedelta(minutes=5)})   # ya le tocaba otra vez a Juan
+        self.assertTrue(self.registrar()['ok'])
+
+    def test_un_chat_que_atiende_juan_no_cuenta(self):
+        ficha = self.ficha()
+        self.Conversacion.create({'canal': 'whatsapp_qr', 'id_externo': '50762001919', 'partner_id': ficha.id,
+                                  'estado': 'bot'})
+        self.assertTrue(self.registrar()['ok'])
+
+    def test_si_hay_varias_razones_se_dicen_todas_y_una_ficha_limpia_sigue_pasando(self):
+        ficha = self.ficha()
+        self.cotizacion_de(ficha)
+        self.Conversacion.create({
+            'canal': 'whatsapp_qr', 'id_externo': '50762001919', 'partner_id': ficha.id, 'estado': 'humano',
+            'asignada_a': self.vendedora.id, 'pausada_hasta': fields.Datetime.now() + timedelta(hours=2)})
+        with self.assertRaises(UserError) as error:
+            self.registrar()
+        self.assertIn('cotización o un pedido abierto', str(error.exception))
+        self.assertIn('chat activo con una vendedora', str(error.exception))
+        limpia = self.Partner.create({'name': 'Limpia Total', 'phone': '+507 6200-2020'})
+        self.assertTrue(self.Caso.with_user(self.persona).za_registrar_cliente('6200-2020')['ok'])
+        self.assertTrue(limpia.dcasa_za_cliente_propio)

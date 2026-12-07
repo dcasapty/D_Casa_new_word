@@ -122,7 +122,8 @@ describe("quita lo que la marca no permite (analizar + quitarGraves)", () => {
     const r = await montar({ palabras_prohibidas: ["gratis"] }).revisar({ texto: "Hola Karen. Estamos de remate. El armado va gratis. ¿Qué cama buscas?" });
     expect(r.cuerpo.texto).toBe("Hola Karen. ¿Qué cama buscas?");
     expect(r.cuerpo.quitado).toEqual(["Estamos de remate.", "El armado va gratis."]);
-    expect(r.cuerpo.avisos).toEqual(["Quité una palabra que la marca no usa: confírmalo tú antes de escribirlo."]);
+    expect(r.cuerpo.avisos[0]).toBe("Quité una promesa de entrega, flete, financiamiento, apartado o descuento: confírmalo tú antes de escribirlo.");
+    expect(r.cuerpo.avisos).toContain("Quité una palabra que la marca no usa: confírmalo tú antes de escribirlo.");
   });
 
   it("números de existencias y presión inventada", async () => {
@@ -133,12 +134,14 @@ describe("quita lo que la marca no permite (analizar + quitarGraves)", () => {
     expect(u.cuerpo.avisos[0]).toContain("urgencia");
   });
 
-  it("las unidades que dijo la herramienta de existencias (`existencias_ok`, con zona) sí valen; sin ellas no", async () => {
+  it("las unidades que dijo la herramienta de existencias (`existencias_ok`) sí valen, con o sin zona; sin ellas, o con otro número, no", async () => {
     const con = await montar().revisar({ texto: "Hola Karen. Quedan 2 de esa cama. ¿Te armo la cotización?", zona: ZONA, existencias_ok: [2] });
     expect(con.cuerpo.texto).toBe("Hola Karen. Quedan 2 de esa cama. ¿Te armo la cotización?");
+    const sinZona = await montar().revisar({ texto: "Hola Karen. Quedan 2 de esa cama. ¿Te armo la cotización?", existencias_ok: [2] });
+    expect(sinZona.cuerpo.texto).toBe("Hola Karen. Quedan 2 de esa cama. ¿Te armo la cotización?");
     const otra = await montar().revisar({ texto: "Hola Karen. Quedan 9 de esa cama. ¿Te armo la cotización?", zona: ZONA, existencias_ok: [2] });
     expect(otra.cuerpo.texto).toBe("Hola Karen. ¿Te armo la cotización?");
-    const sin = await montar().revisar({ texto: "Hola Karen. Quedan 2 de esa cama. ¿Te armo la cotización?", existencias_ok: [2] });
+    const sin = await montar().revisar({ texto: "Hola Karen. Quedan 2 de esa cama. ¿Te armo la cotización?" });
     expect(sin.cuerpo.texto).toBe("Hola Karen. ¿Te armo la cotización?");
   });
 
@@ -300,7 +303,7 @@ describe("lo que sale pasa la guardia otra vez (falla cerrado)", () => {
 });
 
 describe("la revisión como función", () => {
-  const base: PeticionRevisar = { texto: "", canal: null, preciosOk: [], preciosProducto: [], existenciasOk: [], autor: "agente", zona: null };
+  const base: PeticionRevisar = { texto: "", canal: null, preciosOk: [], preciosProducto: [], existenciasOk: [], datosOk: [], disponibilidadOk: [], apartadoOk: false, gratisOk: false, autor: "agente", zona: null };
 
   it("validarRevisar normaliza lo opcional", () => {
     const p = validarRevisar({ texto: "Hola", canal: "whatsapp_qr", precios_ok: ["$1,234.00", 5], zona: ZONA }) as PeticionRevisar;

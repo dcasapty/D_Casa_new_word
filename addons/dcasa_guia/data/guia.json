@@ -4223,7 +4223,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cambiar los mensajes que propone Sofía",
-   "logras": "En CRM › Configuración › Sofía › Mensajes de Sofía cambias el texto de cada mensaje (seguimiento, cotización que vence, pedir datos, WhatsApp de seguimiento). Puedes usar {nombre}, {vendedora}, {interes}, {cotizacion}, {vence}, {para_cuando}, {que_falta} y {apartado} (el número del pedido apartado).",
+   "logras": "En CRM › Configuración › Sofía › Mensajes de Sofía cambias el texto de respaldo de cada mensaje (seguimiento, cotización que vence, pedir datos, WhatsApp de seguimiento). Sofía escribe cada mensaje con IA mirando la conversación del cliente y la vendedora lo ve con una etiqueta «Escrito por IA»; la puede editar o pedir que lo redacte de nuevo. Este texto de siempre solo sale cuando la IA no está o no sirve. Puedes usar {nombre}, {vendedora}, {interes}, {cotizacion}, {vence}, {para_cuando}, {que_falta} y {apartado} (el número del pedido apartado).",
    "nota": "Solo Gerencia. No pongas precios ni cifras: eso lo confirma la vendedora con las reglas vigentes. Los ajustes (revisar cada mañana, el resumen por Telegram) están en Ajustes de Juan, en el grupo «Sofía».",
    "destino": {
     "menu": "dcasa_sofia.menu_sofia_plantillas"
@@ -4355,7 +4355,7 @@
    "grupo": "Hoy",
    "titulo": "Registrar un cliente que conseguiste tú (Zona de Ataque)",
    "logras": "En CRM › Zona de Ataque, con «Nuevo cliente», escribes el celular del cliente que conseguiste por tu cuenta (y su nombre, si lo sabes). Se crea su ficha —o se usa la que ya tiene ese celular, nunca se repite— y queda marcada «Cliente de la Zona». Entra a tu cola como «Lo consiguió la Zona por su cuenta»: se distingue de los que pasaron por Juan y por las vendedoras. El primer mensaje sale por el WhatsApp de seguimiento, con los mismos frenos que los demás.",
-   "nota": "Solo la persona de la Zona y Gerencia. La marca «Cliente de la Zona» no la ven las vendedoras. No se registra a alguien del equipo, a quien pidió que no le escribamos, a una ficha archivada, a quien ya está en la cola ni a quien ahora mismo está hablando con Juan o con una vendedora por el WhatsApp oficial: ese ya tiene quien lo atienda.",
+   "nota": "Solo la persona de la Zona y Gerencia. La marca «Cliente de la Zona» no la ven las vendedoras. No se registra a alguien del equipo, a quien pidió que no le escribamos, a una ficha archivada, a quien ya está en la cola ni a quien ahora mismo está hablando con Juan o con una vendedora por el WhatsApp oficial: ese ya tiene quien lo atienda. Tampoco a quien ya tiene una cotización o un pedido abierto, una factura por cobrar, una compra anterior o un chat con una vendedora: su venta ya venía en camino y no sería de la Zona. Si de verdad lo consiguió la Zona, Gerencia lo registra escribiendo el motivo.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
    },
@@ -4373,8 +4373,8 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Aprobar el envío masivo del día (Zona de Ataque)",
-   "logras": "Cada mañana Sofía arma la lista de los clientes nuevos a los que hoy se les puede escribir por el WhatsApp de seguimiento. La ves cliente por cliente, con el mensaje exacto que le llegaría (con su nombre y su producto) y a qué hora saldría; quitas a quien no quieras y, cuando está bien, la apruebas tú sola. Lo que no cabe en el límite por hora queda programado y cada cliente dice cuándo sale. Después ves cuántos contestaron, cuántos compraron y cuántos pidieron que no les escribamos.",
-   "nota": "Solo la persona de la Zona aprueba (ni Gerencia ni un agente por ella) y solo su lista. No sale nada hasta que la apruebes, ni con el botón rojo puesto. Necesita que Gerencia haya puesto cuántos clientes por hora en Ajustes: viene vacío y sin ese número no se aprueba. A quien pidió que no le escribamos, o ya no tiene su cotización o su apartado, se le salta y la lista dice por qué.",
+   "logras": "Cada mañana Sofía arma la lista de los clientes nuevos a los que hoy se les puede escribir por el WhatsApp de seguimiento. La ves cliente por cliente, con el mensaje exacto que le llegaría y a qué hora saldría. Cada mensaje lo escribe la IA leyendo lo que ese cliente conversó, y debajo dice «Escrito por IA» (o «Plantilla de respaldo» si la IA no pudo): puedes pedir «Redactar de nuevo con IA» o editarlo tú. Quitas a quien no quieras y, cuando está bien, la apruebas tú sola. Lo que no cabe en el límite por hora queda programado y cada cliente dice cuándo sale. Después ves cuántos contestaron, cuántos compraron y cuántos pidieron que no les escribamos.",
+   "nota": "Solo la persona de la Zona aprueba (ni Gerencia ni un agente por ella) y solo su lista. No sale nada hasta que la apruebes, ni con el botón rojo puesto. Si apruebas antes de que la IA termine de escribir, esos mensajes salen con el texto de respaldo. Necesita que Gerencia haya puesto cuántos clientes por hora en Ajustes: viene vacío y sin ese número no se aprueba. A quien pidió que no le escribamos, o ya no tiene su cotización o su apartado, se le salta y la lista dice por qué.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
    },
@@ -4395,7 +4395,7 @@
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
    "titulo": "Ver los envíos masivos y cambiar sus mensajes (Zona de Ataque)",
-   "logras": "En CRM › Configuración › Zona de Ataque › Envíos masivos ves cada lista (quién la aprobó, cuántos salieron, cuántos están programados o se saltaron y por qué) y, por cliente, si contestó, si compró o si pidió que no le escribamos. En «Mensajes del envío masivo» cambias el texto de cada mensaje; puedes usar {nombre}, {firma}, {producto}, {cotizacion}, {apartado} y {vence}. Al final siempre sale la frase para darse de baja.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Envíos masivos ves cada lista (quién la aprobó, cuántos salieron, cuántos están programados o se saltaron y por qué) y, por cliente, si contestó, si compró o si pidió que no le escribamos. En «Mensajes del envío masivo» cambias el texto de respaldo (el que sale cuando la IA no pudo escribir el mensaje de un cliente); puedes usar {nombre}, {firma}, {producto}, {cotizacion}, {apartado} y {vence}. Al final siempre sale la frase para darse de baja.",
    "nota": "Solo Gerencia. Los mensajes no llevan precios ni cifras (los montos los confirma la cotización) ni palabras como «remate». El número de clientes por hora de la ráfaga y del envío masivo se pone en Ajustes de la Zona de Ataque.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_lotes"

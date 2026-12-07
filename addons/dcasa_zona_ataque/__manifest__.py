@@ -40,6 +40,7 @@ salida);
         'views/pantalla_puesta_en_marcha_views.xml',
         # Envíos especiales: los mensajes del envío masivo, sus listas y la ficha marcada «Cliente de la Zona».
         'data/za_plantillas.xml',
+        'data/ir_cron_redaccion.xml',
         'views/lote_views.xml',
     ],
     'assets': {

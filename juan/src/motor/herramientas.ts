@@ -16,6 +16,7 @@
 import { jsonSchema, tool, type ToolSet } from "ai";
 import type { DefHerramienta, OdooApi, ResultadoHerramienta } from "../odoo/cliente";
 import type { MedioSaliente } from "../canales/tipos";
+import { extraerDatos } from "../dcasa/estricto";
 import { extraerMontos, parseMonto, type LugarDeEnvio } from "../dcasa/salvaguardas";
 import { sinAcentos } from "../dcasa/texto";
 
@@ -62,6 +63,15 @@ export class RegistroDelTurno {
    * puede Juan decir «quedan 2»; la guardia de salida (`ContextoRevision.zona.existenciasReales`) quita cualquier otro número.
    */
   readonly existenciasReales = new Set<number>();
+  /**
+   * Zona de Ataque: los teléfonos y cuentas que dijeron las herramientas en este turno (sus cifras, normalizadas): los únicos que Juan puede decir
+   * (el WhatsApp de la tienda de `horario_y_tienda`, por ejemplo). Cualquier otro número de teléfono o de cuenta se quita.
+   */
+  readonly datosDeContacto = new Set<string>();
+  /** Las etiquetas de existencias que dijeron las herramientas en este turno («disponible», «pocas», «agotado»): sin «pocas» no se dice «quedan pocas». */
+  readonly disponibilidades = new Set<string>();
+  /** Una herramienta (que no sea la de envíos) dijo «gratis» o «regalo» en este turno: solo así Juan puede decir «gratis». */
+  mencionaGratis = false;
 
   /** `existenciasReales: true` (solo en un chat de la Zona): el número de unidades llega al modelo como `unidades_reales` en vez de quitarse. */
   constructor(readonly opciones: { existenciasReales?: boolean } = {}) {}
@@ -200,12 +210,17 @@ export function procesarResultado(valor: unknown, reg: RegistroDelTurno, sitio: 
       if (enPrecio) reg.preciosProducto.add(m.valor);
     }
     // Direcciones de fotos y rutas llevan números que no son datos (ids): no cuentan.
-    if (!CLAVES_DE_URL.test(clave) && !/^(?:https?:)?\/|^data:/i.test(valor.trim())) for (const n of cifrasDeTexto(valor)) reg.numerosEnTexto.add(n);
+    if (!CLAVES_DE_URL.test(clave) && !/^(?:https?:)?\/|^data:/i.test(valor.trim())) {
+      for (const n of cifrasDeTexto(valor)) reg.numerosEnTexto.add(n);
+      // Un teléfono o una cuenta que dijo una herramienta (el WhatsApp de la tienda) es de D'CASA.
+      for (const formas of extraerDatos(valor)) for (const f of formas) reg.datosDeContacto.add(f);
+    }
     return valor;
   }
 
   if (!esObjeto(valor)) return valor;
 
+  if (typeof valor.disponibilidad === "string") reg.disponibilidades.add(valor.disponibilidad.trim().toLowerCase());
   const salida: Record<string, unknown> = {};
   const unidades: number[] = [];
   for (const [k, v] of Object.entries(valor)) {
@@ -410,6 +425,8 @@ export function haySinPublicarEn(nombre: string, resultado: unknown): boolean {
 /** Procesa el resultado para el modelo y anota si la consulta sirvió o salió floja. */
 function anotarConsulta(nombre: string, resultado: unknown, reg: RegistroDelTurno, sitio: string | undefined): unknown {
   if (haySinPublicarEn(nombre, resultado)) reg.haySinPublicar = true;
+  // «Gratis» o «regalo» en lo que dijo una herramienta que no es la de envíos: respalda decirlo (el de los envíos lo respalda `respaldo_envio`).
+  if (!HERRAMIENTAS_DE_ENVIO.has(nombre) && /\b(?:gratis|gratuit[oa]|regalo|regala|regalamos)\b/i.test(JSON.stringify(resultado) ?? "")) reg.mencionaGratis = true;
   if (esObjeto(resultado) && typeof resultado.frase_para_el_cliente === "string" && resultado.frase_para_el_cliente.trim()) reg.frases.push(resultado.frase_para_el_cliente);
   if (nombre === "buscar_conocimiento" && busquedaFlojaDe(resultado)) {
     reg.busquedasFlojas++;

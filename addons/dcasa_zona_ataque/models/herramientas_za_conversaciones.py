@@ -29,7 +29,7 @@ from odoo.addons.dcasa_conversaciones.models.brian_conversaciones import (
     BrianHerramientasConversacionesAgentes as Conversaciones,
 )
 
-from .agentes_za import MENSAJE_PAUSA_DE_LA_ZONA, es_agente_de_la_zona
+from .agentes_za import CLAVE_COMO_AGENTE, MENSAJE_PAUSA_DE_LA_ZONA, es_agente_de_la_zona
 
 MENSAJE_NO_ES_DE_LA_ZONA = 'Esa conversación no es de la Zona.'
 MENSAJE_OFICIAL = ('La Zona no escribe por el WhatsApp oficial: ese chat es de Juan y de las vendedoras. Escríbele al '
@@ -130,7 +130,20 @@ class BrianHerramientasZonaConversaciones(models.AbstractModel):
 
     @_como_la_de_conversaciones('_h_responder_conversacion', NOTA_DEL_AGENTE_DE_LA_ZONA)
     def _h_responder_conversacion(self, conversacion_id, texto, programar_para=None):
-        if not es_agente_de_la_zona(self.env.user):
+        usuario = self.env.user
+        if not es_agente_de_la_zona(usuario):
+            if usuario._brian_es_agente():
+                # El agente de gerencia contesta TODO (también el WhatsApp oficial) con los frenos de siempre; pero en
+                # el chat del QR de un caso ABIERTO de la Zona valen los frenos de la Zona, los mismos que el agente de
+                # la Zona y que la pantalla: candado de turno, «espera a una persona», botón rojo, «No contactar», la
+                # guardia de salida con las reglas de la Zona y el libro. Todo eso vive en ``_za_enviar``.
+                conv = self._b_conv(conversacion_id, 'responder', escritura=True)
+                caso = conv.sudo()._za_chat_qr()
+                if caso:
+                    if not isinstance(texto, str):
+                        raise BrianError('«texto» tiene que ser texto.')
+                    como_agente = self.with_context(**{CLAVE_COMO_AGENTE: True})
+                    return como_agente._za_enviar_como_agente(caso, texto, programar_para)
             return super()._h_responder_conversacion(conversacion_id, texto, programar_para)
         # El agente de la Zona: ni siquiera se mira el permiso de la vendedora sobre el chat (no lo tiene); manda
         # ``_brian_conv_permitida`` (su cola, solo el QR, Zona sin pausa) y escribe por ``_za_enviar``.

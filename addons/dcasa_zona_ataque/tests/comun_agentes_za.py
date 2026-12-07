@@ -27,6 +27,22 @@ GRUPOS_DE_LA_ZONA_DE_PRUEBA = (('dcasa_zona_ataque.group_za_agente', 'sales_team
 
 
 @herramienta(
+    nombre='prueba_za_pide_permiso', descripcion='Una de construcción que NO es segura con adjuntos (pide permiso).',
+    parametros={'cliente': {'type': 'string', 'description': 'Cliente.'}}, requeridos=['cliente'],
+    nivel='construccion', categoria='ventas', grupos=GRUPOS_DE_LA_ZONA_DE_PRUEBA, agentes=True)
+def _h_prueba_za_pide_permiso(self, cliente):
+    return {'hecho': True, 'cliente': cliente}
+
+
+@herramienta(
+    nombre='prueba_za_sin_permiso_de_stock', descripcion='Lee un modelo al que el agente no tiene acceso.',
+    nivel='lectura', categoria='ventas', grupos=GRUPOS_DE_LA_ZONA_DE_PRUEBA, agentes=True)
+def _h_prueba_za_sin_permiso_de_stock(self):
+    self.env['stock.move'].search([], limit=1)   # sin permiso: AccessError con la lista de grupos de Odoo
+    return {'ok': True}
+
+
+@herramienta(
     nombre='prueba_za_cotizar', descripcion='Una cotización de mentira (la futura «za_cotizar»).',
     parametros={'cliente': {'type': 'string', 'description': 'Cliente.'},
                 'producto': {'type': 'string', 'description': 'Producto.'},
@@ -37,6 +53,18 @@ GRUPOS_DE_LA_ZONA_DE_PRUEBA = (('dcasa_zona_ataque.group_za_agente', 'sales_team
     agentes=True, segura_con_adjuntos=True)
 def _h_prueba_za_cotizar(self, cliente, producto=None, precio=None, descuento=None, caso_id=None):
     return {'cotizado': True, 'cliente': cliente}
+
+
+def abrir_las_herramientas_de_permiso(prueba):
+    """Pone ``prueba_za_pide_permiso`` y ``prueba_za_sin_permiso_de_stock`` entre las que ve el agente de la Zona."""
+    herramientas = type(prueba.env['brian.herramientas'])
+    original = herramientas._za_herramientas
+    prueba.startPatcher(patch.object(
+        herramientas, '_za_herramientas',
+        lambda s: original(s) | {'prueba_za_pide_permiso', 'prueba_za_sin_permiso_de_stock'}))
+    prueba.startPatcher(patch.object(herramientas, '_h_prueba_za_pide_permiso', _h_prueba_za_pide_permiso, create=True))
+    prueba.startPatcher(patch.object(herramientas, '_h_prueba_za_sin_permiso_de_stock',
+                                     _h_prueba_za_sin_permiso_de_stock, create=True))
 
 
 def abrir_la_cotizacion_de_prueba(prueba):
@@ -103,6 +131,15 @@ class AgenteZaCase(ZaCase):
         self.assertTrue(resultado.get('ok'), resultado)
         return resultado['datos']
 
+    def bien_con_permiso(self, usuario, nombre, argumentos=None, persona=None, **contexto):
+        """Una herramienta que un agente de IA NUNCA hace solo (``descartar_lead``, ``registrar_resultado`` perdida):
+        queda «por confirmar», una persona la permite y corre COMO EL AGENTE. Devuelve sus datos."""
+        pedido = self.correr(usuario, nombre, argumentos, **contexto)
+        self.assertTrue(pedido.get('requiere_confirmacion'), pedido)
+        permitido = self.herramientas(persona or self.persona).confirmar_de_agente(pedido['accion_id'])
+        self.assertTrue(permitido.get('ok'), permitido)
+        return permitido['datos']
+
     def mal(self, usuario, nombre, argumentos=None, **contexto):
         """El error (texto) de una llamada que NO debe salir bien."""
         resultado = self.correr(usuario, nombre, argumentos, **contexto)
@@ -151,6 +188,18 @@ class AgenteZaCase(ZaCase):
 
     def pausar_agentes(self, pausar=True):
         self.env['ir.config_parameter'].sudo().set_param('dcasa_brian.agentes_pausados', 'True' if pausar else 'False')
+
+    def telegram_con_botones(self, *usuarios):
+        """Como ``telegram`` pero anota también los botones: ``[(chat_id, texto, botones)]``."""
+        enviados = []
+        Enlace = self.env['brian.telegram.enlace'].sudo()
+        for n, usuario in enumerate(usuarios, start=1):
+            Enlace.create({'user_id': usuario.id, 'chat_id': f'66{n}{usuario.id}'})
+        parche = patch.object(type(Enlace), '_enviar', lambda _e, chat_id, texto, botones=None:
+                              enviados.append((chat_id, texto, botones)) or {'ok': True})
+        parche.start()
+        self.addCleanup(parche.stop)
+        return enviados
 
     def telegram(self, *usuarios):
         """Vincula el Telegram de cada usuario y devuelve la lista de lo que se le «enviaría» (nada sale a internet)."""

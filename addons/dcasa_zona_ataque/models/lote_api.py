@@ -144,7 +144,7 @@ class ZaCasoLote(models.Model):
             'estado_nombre': dict(L.ESTADOS_DEL_LOTE)[lote.estado], 'origen': lote.origen,
             'persona': {'id': lote.persona_id.id, 'nombre': lote.persona_id.name} if lote.persona_id else None,
             'aprobado_por': lote.aprobado_por.name or '', 'aprobado_en': _iso(lote.aprobado_en),
-            'conteos': lote._conteos(),
+            'conteos': lote._conteos(), 'redaccion': lote._redaccion(),
             'plan': {'salen_ahora': sum(1 for _h, cuando in plan if cuando is None),
                      'por_hora': [{'hora': _iso(hora), 'hora_texto': H.texto_fecha_hora(hora, horario),
                                    'cantidad': n} for hora, n in sorted(por_hora.items())],
@@ -263,7 +263,8 @@ class ZaCasoLote(models.Model):
         canal = self.env['dcasa.conversacion']._za_canal_de(usuario)
         if lote.estado == 'borrador':
             lote.write({'estado': 'aprobado', 'aprobado_por': usuario.id, 'aprobado_en': fields.Datetime.now()})
-            lote.linea_ids.filtered(lambda lin: lin.estado == 'borrador').write({'estado': 'pendiente'})
+            lote.linea_ids.filtered(lambda lin: lin.estado == 'borrador').write({'estado': 'pendiente',
+                                                                                 'ia_pendiente': False})
             clientes = len(lote.linea_ids.filtered(lambda lin: lin.estado == 'pendiente'))
             self.env['dcasa.za.evento']._anotar(
                 None, 'masivo', canal, self.env._('%(quien)s aprobó el envío masivo (%(n)s clientes).',

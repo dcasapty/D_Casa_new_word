@@ -1,4 +1,6 @@
 """Sofía pasa SOLA a la Zona de Ataque (docs/ZONA_DE_ATAQUE.md): sin mandar nada, con su porqué en el historial."""
+from unittest.mock import patch
+
 from freezegun import freeze_time
 
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
@@ -237,3 +239,11 @@ class TestSofiaPasaALaZona(ZaCase):
         panel_gerencia = self.Sofia.with_user(self.gerente).panel()
         self.assertFalse([f for f in panel_gerencia['propuestas'] if f['partner_id'] == partner.id],
                          'Gerencia ve la cola de ventas en la pantalla de Sofía; lo de la Zona, en la Zona')
+
+    def test_no_pasa_a_quien_ya_compro(self):
+        partner, _conv, _lead = self.cliente('Ya Compro Pase', '61006020', horas=30)
+        with patch.object(type(self.env['res.partner']), '_dcasa_conv_ya_compro', return_value=True):
+            self.revisar()
+        self.assertFalse(self.caso_de(partner), 'quien ya compró es cliente: la Zona no lo persigue')
+        self.revisar()
+        self.assertTrue(self.caso_de(partner), 'y sin la compra, el mismo cliente sí pasa')

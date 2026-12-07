@@ -229,6 +229,14 @@ def _coercer_valor(tipo, valor):
     return valor
 
 
+def sin_lista_de_grupos(mensaje):
+    """El texto de un ``AccessError`` de Odoo sin sus párrafos de «esto lo pueden hacer estos grupos: …» y «pide
+    acceso a tu administrador»: el primero dice qué no se pudo; los nombres de los roles de la empresa no son para
+    quien llama (un agente de IA, un modelo)."""
+    texto = str(mensaje or '')
+    return texto.split('\n\n', 1)[0].strip() or texto
+
+
 def describir_parametros(spec):
     """«texto (texto, obligatorio), limite (entero)»: para que el modelo corrija una llamada."""
     tipos = {'string': 'texto', 'number': 'número', 'integer': 'entero', 'boolean': 'true/false'}
@@ -405,15 +413,11 @@ class BrianHerramientas(models.AbstractModel):
         except BrianError as error:
             accion.marcar('bloqueada', error=str(error))
             return {'ok': False, 'error': str(error)}
-        if not confirmado and self._pide_confirmacion(spec):
+        if not confirmado and self._pide_confirmacion(spec, argumentos):
             resumen = politica.resumir(spec, argumentos)
             if spec['nivel'] != 'sensible':
-                if self.env.context.get('brian_turno_con_adjuntos'):
-                    resumen += ('\n(Te lo pregunto porque en este mensaje hay un archivo o una foto: lo que '
-                                'sale de un adjunto no se aplica sin tu visto bueno.)')
-                else:
-                    resumen += ('\n(Te lo pregunto porque acabo de leer textos que escribieron clientes: lo que '
-                                'sale de ahí no se aplica sin tu visto bueno.)')
+                resumen = politica.armar_pregunta(
+                    spec, argumentos, resumen, por_adjuntos=bool(self.env.context.get('brian_turno_con_adjuntos')))
             accion.marcar('por_confirmar', resumen=resumen)
             return {'ok': False, 'requiere_confirmacion': True, 'accion_id': accion.id, 'resumen': resumen}
         resultado = self._correr(spec, argumentos, accion)
@@ -423,13 +427,21 @@ class BrianHerramientas(models.AbstractModel):
         return resultado
 
     @api.model
-    def _pide_confirmacion(self, spec):
+    def _pide_confirmacion(self, spec, argumentos=None):
         """Sensibles, siempre. Construcción, también cuando el turno trae adjuntos (contenido de
         terceros: una factura, un Excel, una foto): defensa contra instrucciones escondidas en el
-        archivo. Las que solo dejan un borrador revisable van marcadas ``segura_con_adjuntos``."""
+        archivo. Las que solo dejan un borrador revisable van marcadas ``segura_con_adjuntos``.
+
+        Lo que un AGENTE de IA hace y ``brian.politica.exige_persona`` dice que decide siempre una persona
+        (descartar a un cliente, por ejemplo) queda por confirmar SIEMPRE, no solo dentro de la ventana de
+        minutos que sigue a leer texto de un cliente; vale aunque la herramienta sea ``segura_con_adjuntos``."""
         if spec['nivel'] == 'sensible':
             return True
-        if spec['nivel'] != 'construccion' or spec.get('segura_con_adjuntos'):
+        if spec['nivel'] != 'construccion':
+            return False
+        if self.env.user._brian_es_agente() and self.env['brian.politica'].exige_persona(spec, argumentos):
+            return True
+        if spec.get('segura_con_adjuntos'):
             return False
         contexto = self.env.context
         return bool(contexto.get('brian_turno_con_adjuntos')
@@ -493,6 +505,8 @@ class BrianHerramientas(models.AbstractModel):
             return {'ok': False, 'error': str(error)}
         except (AccessError, UserError, ValidationError) as error:
             mensaje = error.args[0] if error.args else str(error)
+            if isinstance(error, AccessError):
+                mensaje = sin_lista_de_grupos(mensaje)
             accion.marcar('error', error=mensaje, duracion_ms=ms())
             return {'ok': False, 'error': mensaje}
         except TypeError as error:

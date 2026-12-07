@@ -38,7 +38,7 @@ PARES = (
     ('tinta', 'superficie'), ('tinta-2', 'superficie'), ('tinta-2', 'fondo'), ('marino', 'superficie'),
     ('marino', 'fondo'), ('azul', 'superficie'), ('azul', 'fondo'), ('falta', 'falta-fondo'), ('bien', 'bien-fondo'),
     ('mal', 'mal-fondo'), ('azul-fuerte', 'azul-100'), ('azul-fuerte', 'azul-suave'), ('en-relleno', 'relleno'),
-    ('en-relleno', 'relleno-2'), ('mal', 'superficie'), ('en-rojo', 'rojo'), ('en-rojo', 'rojo-2'),
+    ('mal', 'superficie'), ('en-rojo', 'rojo'), ('en-rojo', 'rojo-2'),
     ('falta', 'superficie'), ('tinta-2', 'perla'),
 )
 

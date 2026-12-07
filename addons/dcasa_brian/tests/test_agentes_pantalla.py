@@ -10,6 +10,7 @@
 """
 import json
 from datetime import datetime, time, timedelta
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.addons.dcasa_brian.models.agente_ia import DIAS_MAXIMO, DIAS_POR_OMISION
@@ -330,7 +331,9 @@ class TestRenovarQuitarDesactivar(_Base, TransactionCase):
     def test_una_llave_global_sola_se_ve_como_tal(self):
         _accion, _llave, ficha = self.crear_agente(nombre='Global Sola')
         ficha.with_user(self.gerente).action_quitar_llaves()
-        self.Llaves.with_user(ficha.user_id).sudo()._generate(None, 'Global', fields.Datetime.now() + timedelta(days=1))
+        with patch.object(type(self.Llaves), '_brian_llave_global_permitida', lambda s: True):   # una vieja, de antes
+            self.Llaves.with_user(ficha.user_id).sudo()._generate(
+                None, 'Global', fields.Datetime.now() + timedelta(days=1))
         ficha.invalidate_recordset()
         self.assertEqual((ficha.estado_llave, ficha.llaves_vigentes, ficha.llaves_globales), ('global', 0, 1))
 
