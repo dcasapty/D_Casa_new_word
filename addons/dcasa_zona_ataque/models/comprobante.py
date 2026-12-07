@@ -199,6 +199,11 @@ class ZaComprobante(models.Model):
         if not self.env.su and not es_caja(self.env.user):
             raise AccessError(self.env._(
                 'Solo Caja valida o rechaza un comprobante. La Zona de Ataque no confirma pagos: pídele a Caja.'))
+        # Revisión de dinero B2: quien lo mandó a Caja no lo valida ni lo rechaza, aunque también tenga Caja.
+        if not self.env.su and self.env.user in self.sudo().enviado_por:
+            raise AccessError(self.env._(
+                'Quien mandó el comprobante a Caja no puede validarlo ni rechazarlo: que lo revise otra persona de '
+                'Caja.'))
 
     def _exigir_pendiente(self):
         self.ensure_one()
@@ -258,9 +263,12 @@ class ZaComprobante(models.Model):
         else:
             detalle = self.env._('%(caja)s rechazó el comprobante de %(orden)s: %(motivo)s',
                                  caja=caja.name, orden=orden.name, motivo=self.motivo_rechazo or '')
-            aviso = self.env._('⚠️ Caja rechazó el comprobante de %(cliente)s (%(orden)s): %(motivo)s. Avísale al '
-                               'cliente.', cliente=caso.partner_id.display_name, orden=orden.name,
-                               motivo=self.motivo_rechazo or '')
+            # Texto ⚠9: el motivo en minúscula y sin punto doble.
+            motivo = ' '.join((self.motivo_rechazo or '').split()).rstrip('.').strip()
+            motivo = (motivo[:1].lower() + motivo[1:]) if motivo else self.env._('sin motivo escrito')
+            aviso = self.env._('⚠️ Caja rechazó el comprobante de %(cliente)s (pedido %(orden)s). Motivo: %(motivo)s. '
+                               'Avísale al cliente para que mande otro.', cliente=caso.partner_id.display_name,
+                               orden=orden.name, motivo=motivo)
         try:
             with self.env.cr.savepoint():
                 orden.message_post(body=detalle, subtype_xmlid='mail.mt_note')

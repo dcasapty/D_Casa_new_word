@@ -33,7 +33,9 @@ comprobó el rol y el método vuelve a mirar todo lo demás.
 """
 import logging
 
-from odoo import api, models
+from datetime import timedelta
+
+from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import adjuntos as A
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel import MAX_RESPUESTA
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel_catalogo import nombre_de_foto, pie_de_foto
@@ -52,6 +54,8 @@ _logger = logging.getLogger(__name__)
 
 FORMAS_DE_PAGO = ('web', 'tarjeta', 'yappy', 'transferencia', 'abono')
 ESTADOS_PARA_COBRAR = ('draft', 'sent', 'sale')
+# Dos pulsaciones de «Mandar la factura» en este rato mandan un solo PDF.
+MINUTOS_FACTURA_REPETIDA = 10
 MAX_COMPROBANTES = 100
 MAX_FACTURA_TEXTO = 1000
 AVISO_COMPROBANTE = ("Cuando pagues, mándame aquí el comprobante y yo se lo paso a Caja para confirmarlo.")
@@ -153,12 +157,31 @@ class ZaCasoCierre(models.Model):
 
     @api.private
     @api.model
+    def _za_exigir_que_no_sea_ajena(self, caso, orden):
+        """Revisión de dinero M6: la Zona no se queda con una venta que YA estaba pagada antes de tocarla (de otra
+        vendedora, de la tienda o de antes de la Zona): ni la manda a cobrar ni le manda un comprobante a Caja. Una
+        cotización abierta del cliente sí se puede revivir (sin cambiarle la vendedora)."""
+        orden = orden.sudo()
+        if orden.dcasa_za_caso_id == caso:
+            return
+        if self._za_pago_confirmado(orden):
+            raise UserError(self.env._(
+                'La venta %s ya estaba pagada y es de otra vendedora (o de antes de la Zona): la Zona no la toma. '
+                'Para una compra nueva, arma una cotización nueva.', orden.name))
+
+    @api.private
+    @api.model
     def _za_marcar_venta(self, caso, orden):
         """La venta que la Zona manda, cobra o cierra queda atribuida a su caso («pago de la Zona»), y a su oportunidad
         si todavía no la tenía. Una venta de otro caso no se toca."""
         orden = orden.sudo()
         if orden.dcasa_za_caso_id and orden.dcasa_za_caso_id != caso:
             raise UserError(self.env._('Esa venta es de otro caso de la Zona.'))
+        # Revisión de dinero A1: solo ventas del cliente del caso (su ficha o su empresa) o de su oportunidad.
+        de_la_oportunidad = bool(caso.sudo().lead_id) and orden.opportunity_id == caso.sudo().lead_id
+        if not caso._za_es_del_cliente(orden) and not de_la_oportunidad:
+            raise UserError(self.env._('La venta %(orden)s no es de %(cliente)s.', orden=orden.name,
+                                       cliente=caso.sudo().partner_id.display_name))
         valores = {}
         if not orden.dcasa_za_caso_id:
             valores['dcasa_za_caso_id'] = caso.id
@@ -348,6 +371,7 @@ class ZaCasoCierre(models.Model):
         orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR)
         if orden.currency_id.compare_amounts(orden.amount_total, 0) <= 0:
             raise UserError(self.env._('La venta %s no tiene nada que cobrar.', orden.name))
+        self._za_exigir_que_no_sea_ajena(caso, orden)
         cuerpo, esencial = self._za_texto_de_pago(orden, como)
 
         def armar_texto(caso_, sigue):
@@ -387,6 +411,14 @@ class ZaCasoCierre(models.Model):
             raise UserError(self.env._('Esa factura no es de %s.', caso.partner_id.display_name))
         if factura.state != 'posted':
             raise UserError(self.env._('Solo se manda una factura ya publicada.'))
+        repetida = self._za_factura_que_ya_salio(caso, factura, usuario)
+        if repetida:
+            caso_ = self._za_como(caso, usuario, brian_accion)
+            return {'mensaje': repetida._como_dict(), 'enviado': repetida.estado_envio == 'enviado',
+                    'programado': repetida.estado_envio == 'programado',
+                    'programado_para': _iso(repetida.programado_para), 'conversacion_id': repetida.conversacion_id.id,
+                    'ya_estaba': True, 'caso': caso_._za_fila(self._za_contacto_de(caso_), usuario),
+                    'factura': {'id': factura.id, 'numero': factura.name}}
         sugerido = self.env['dcasa.whatsapp.envio']._texto_sugerido(caso.partner_id, factura)
 
         def preparar(caso_, _chat):
@@ -402,6 +434,22 @@ class ZaCasoCierre(models.Model):
                 body=self.env._('Enviada por el WhatsApp de seguimiento (QR) por %s, desde la Zona de Ataque.',
                                 usuario.name), subtype_xmlid='mail.mt_note')
         return {**resultado, 'factura': {'id': factura.id, 'numero': factura.name}}
+
+    @api.private
+    @api.model
+    def _za_factura_que_ya_salio(self, caso, factura, usuario):
+        """El PDF de esta factura que la misma persona mandó por el QR hace un momento (dos pulsaciones seguidas): no
+        sale otra vez. El texto de una factura no sirve para saberlo (la primera sale con saludo), el PDF sí."""
+        desde = fields.Datetime.now() - timedelta(minutes=MINUTOS_FACTURA_REPETIDA)
+        socio = caso.partner_id.sudo().commercial_partner_id
+        chats = caso.conversacion_id | self.env['dcasa.conversacion'].sudo().search([
+            ('partner_id', 'child_of', socio.id), ('canal', '=', 'whatsapp_qr')])
+        if not chats:
+            return self.env['dcasa.mensaje']
+        nombre = (factura.name or '').replace('/', '_')
+        return self.env['dcasa.mensaje'].sudo().search([
+            ('conversacion_id', 'in', chats.ids), ('usuario_id', '=', usuario.id), ('ts', '>=', desde),
+            ('estado_envio', '!=', 'fallido'), ('adjunto_ids.name', 'ilike', nombre)], order='id desc', limit=1)
 
     # ------------------------------------------------------------------
     # El comprobante a Caja
@@ -432,6 +480,7 @@ class ZaCasoCierre(models.Model):
         orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR)
         if orden.currency_id.compare_amounts(orden.amount_total, 0) <= 0:
             raise UserError(env._('La venta %s no tiene nada que cobrar.', orden.name))
+        self._za_exigir_que_no_sea_ajena(caso, orden)
         Comprobante = env['dcasa.za.comprobante']
         existente = Comprobante.search([('mensaje_id', '=', mensaje.id), ('estado', '!=', 'rechazado')], limit=1)
         if existente:
@@ -459,7 +508,9 @@ class ZaCasoCierre(models.Model):
         llegó, con una tarea en el pedido. Nunca falla."""
         self.ensure_one()
         grupo = self.env.ref('dcasa_base.group_caja')
+        # Texto ⚠6: solo personas reales de Caja (ni agentes de IA ni el usuario técnico).
         cajas = self.env['res.users'].sudo().search([('all_group_ids', 'in', grupo.ids), ('share', '=', False)])
+        cajas = cajas.filtered(lambda u: not u._is_superuser() and not u._brian_es_agente())
         orden = comprobante.sudo().orden_id
         texto = self.env._(
             '💵 Comprobante por validar: %(cliente)s, pedido %(orden)s, esperado $%(monto)s. Ábrelo en Facturación › '
@@ -471,7 +522,8 @@ class ZaCasoCierre(models.Model):
         try:
             with self.env.cr.savepoint():
                 for caja in cajas[:3]:
-                    orden.sudo().activity_schedule(
+                    # Texto ⚠7: sin el correo automático «le acaba de asignar la siguiente actividad».
+                    orden.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
                         'mail.mail_activity_data_todo', user_id=caja.id, summary=self.env._(
                             'Validar el comprobante de %s', self.partner_id.display_name)[:200],
                         note=self.env._('La Zona mandó un comprobante de pago: míralo en Facturación › Clientes › '
@@ -521,6 +573,21 @@ class ZaCasoCierre(models.Model):
         filas = self.env['dcasa.za.comprobante'].sudo().search(dominio, limit=limite)
         return {'comprobantes': [fila._como_dict() for fila in filas], 'estado': estado}
 
+    @api.private
+    @api.model
+    def _za_pagada_despues_del_pase(self, caso, orden):
+        """¿Algún pago REAL de la venta se concilió después de que el cliente pasó a la Zona? (M6: cerrar a mano una
+        venta que el cliente ya había pagado antes no es mérito de la Zona.) Un pago en línea cuenta por su fecha."""
+        orden, pase = orden.sudo(), caso.sudo().pasado_en
+        for factura in orden.invoice_ids.filtered(
+                lambda f: f.move_type == 'out_invoice' and f.state == 'posted' and self._za_factura_con_pago_real(f)):
+            lineas = factura.line_ids.filtered(lambda lin: lin.account_type == 'asset_receivable')
+            # La fecha contable del pago (el día del cobro): el mismo día del pase cuenta como después.
+            if any(p.credit_move_id.date and p.credit_move_id.date >= pase.date() for p in lineas.matched_credit_ids):
+                return True
+        return any(t.state == 'done' and (t.last_state_change or t.create_date).date() >= pase.date()
+                   for t in orden.transaction_ids)
+
     # ------------------------------------------------------------------
     # Devolver la venta al panel de ventas (a mano)
     # ------------------------------------------------------------------
@@ -550,6 +617,9 @@ class ZaCasoCierre(models.Model):
             raise UserError(env._(
                 'La venta %s todavía no tiene un pago confirmado: solo Caja lo confirma. Cuando Caja lo registre, la '
                 'venta se devuelve sola al panel de ventas.', orden.name))
+        if orden.dcasa_za_caso_id != caso and not self._za_pagada_despues_del_pase(caso, orden):
+            raise UserError(env._(
+                'La venta %s se pagó antes de que el cliente pasara a la Zona: no es una venta de la Zona.', orden.name))
         resultado = caso._al_cerrarse_la_venta(orden)
         entrega = resultado['entrega']
         caso.invalidate_recordset()

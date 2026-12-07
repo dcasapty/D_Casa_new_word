@@ -27,7 +27,9 @@ class AccountMovePagoDelServidor(models.Model):
     _inherit = 'account.move'
 
     def write(self, vals):
-        if not self.env.su and CAMPOS_DE_PAGO_AL_ESCRIBIR & set(vals):
+        # «Bloquear pago» de Odoo (``action_toggle_block_payment``) escribe ``blocked``/``not_paid``: no da ningún pago.
+        solo_bloqueo = set(vals) == {'payment_state'} and vals['payment_state'] in ('blocked', 'not_paid')
+        if not self.env.su and not solo_bloqueo and CAMPOS_DE_PAGO_AL_ESCRIBIR & set(vals):
             raise AccessError(self.env._(
                 'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja registra '
                 'el pago.'))

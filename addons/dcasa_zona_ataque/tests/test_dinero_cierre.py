@@ -32,8 +32,18 @@ class CierreDineroCase(DineroCase):
         return self.telegram(*usuarios)
 
     def entregar_avisos(self):
-        """Lo que el cobro dejó para mandar después del commit (en una prueba el commit no existe: se corre a mano)."""
-        self.env.cr.postcommit.run()
+        """Lo que el cobro dejó para mandar después del commit (en una prueba el commit no existe: se corre a mano).
+        Solo los avisos de la Zona: lo que otros módulos dejaron en la cola puede ser de una prueba anterior."""
+        cola = self.env.cr.postcommit._funcs
+        nuestros = [f for f in list(cola) if '_za_avisar_despues' in getattr(f, '__qualname__', '')]
+        for funcion in nuestros:
+            cola.remove(funcion)
+            funcion()
+
+    def descuento_global(self):
+        """El producto «Descuento» (precio 0): así se arma una línea negativa en Ventas."""
+        return self.env['product.product'].create({'name': 'DESCUENTO ZONA', 'type': 'service', 'list_price': 0.0,
+                                                   'taxes_id': [(6, 0, self.cama.taxes_id.ids)]})
 
     def pagada_por_caja(self, nombre, celular, **kw):
         _p, caso, orden, factura = self.vender(nombre, celular)
@@ -191,8 +201,8 @@ class TestA3ElTopeDeLaZonaTambienVaEnElPrecio(CierreDineroCase):
         como_persona, orden = self.en_ventas(caso)
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.env['sale.order.line'].with_user(self.persona).create({
-                'order_id': orden.id, 'name': 'Ajuste', 'product_id': self.servicio_libre.id, 'product_uom_qty': 1,
-                'price_unit': -25.0})
+                'order_id': orden.id, 'name': 'Ajuste', 'product_id': self.descuento_global().id,
+                'product_uom_qty': 1, 'price_unit': -25.0})
 
     def test_dentro_del_tope_de_la_zona_si_se_puede(self):
         _p, _c, _l, caso = self.caso_de_persona('Marta A3c', '61050032')
@@ -202,12 +212,13 @@ class TestA3ElTopeDeLaZonaTambienVaEnElPrecio(CierreDineroCase):
         linea.write({'price_unit': round(linea.price_unit * 0.95, 2)})   # 5 %: dentro del 10 % de la Zona
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             linea.write({'price_unit': round(linea.price_unit * 0.85, 2)})   # otro 15 %: ya pasa del 10 %
+        descuento = self.descuento_global()
         self.env['sale.order.line'].with_user(self.persona).create({
-            'order_id': orden.id, 'name': 'Ajuste', 'product_id': self.servicio_libre.id, 'product_uom_qty': 1,
+            'order_id': orden.id, 'name': 'Ajuste', 'product_id': descuento.id, 'product_uom_qty': 1,
             'price_unit': -5.0})
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.env['sale.order.line'].with_user(self.persona).create({
-                'order_id': orden.id, 'name': 'Ajuste grande', 'product_id': self.servicio_libre.id,
+                'order_id': orden.id, 'name': 'Ajuste grande', 'product_id': descuento.id,
                 'product_uom_qty': 1, 'price_unit': -60.0})
 
     def test_gerencia_no_pasa_por_el_tope_de_la_zona(self):
@@ -285,8 +296,11 @@ class TestLaEntregaYSusAvisos(CierreDineroCase):
         primera = caso1.entrega_id
         self.assertTrue(primera)
         primera.sudo().dcasa_disponible = False
-        orden2 = self.confirmada(self.cotizada(caso1))
-        factura2 = self.facturada(orden2)
+        # Otra venta del mismo caso (ya cerrado): la marca la pone el servidor
+        orden2 = self.env['sale.order'].sudo().create({
+            'partner_id': caso1.partner_id.id, 'dcasa_za_caso_id': caso1.id,
+            'order_line': [(0, 0, {'product_id': self.cama.id, 'product_uom_qty': 1})]})
+        factura2 = self.facturada(self.confirmada(orden2))
         self.cobra_caja(factura2)
         caso1.invalidate_recordset()
         self.assertNotEqual(caso1.entrega_id, primera, 'se la da a otra: la primera está «No disponible»')
@@ -354,13 +368,13 @@ class TestM6LaZonaNoSeQuedaConLoDeOtros(CierreDineroCase):
 
     def test_una_venta_ya_pagada_de_otra_vendedora_no_se_marca_ni_se_cierra_a_mano(self):
         partner, _conv, lead, caso = self.caso_de_persona('Marta Vieja', '61050050')
+        self.za.za_enviar(caso.id, "Buenos días, soy Hillary de D'CASA.")
         vieja = self.confirmada(self.cotizacion(partner, lead))
         factura = self.facturada(vieja)
         self.cobra_caja(factura)
         # Ya pagada y de otra vendedora: ni se manda a Caja ni se «revive» desde la Zona
         with self.assertRaisesRegex(UserError, 'otra vendedora'):
             self.za.za_enviar_pago(caso.id, vieja.id, 'web')
-        self.za.za_enviar(caso.id, "Buenos días, soy Hillary de D'CASA.")
         mensaje = self.env['dcasa.mensaje'].create({
             'conversacion_id': caso.conversacion_id.id, 'id_mensaje': 'wamid.cmp.vieja', 'direccion': 'entrante',
             'autor': 'cliente', 'tipo': 'mensaje', 'texto': 'ya pagué', 'estado_envio': 'recibido',
