@@ -127,7 +127,7 @@
             letter-spacing: 0.06em;
             text-transform: uppercase;
         }
-        .o_kanban_config, .o_kanban_quick_add { display: none; }
+        .o_group_config, .o_kanban_config, .o_kanban_quick_add { display: none; }
     }
     .o_kanban_counter, .o_kanban_group_count { color: za(tinta-2, #44506A); font-variant-numeric: tabular-nums; }
 
@@ -212,9 +212,8 @@
             align-items: stretch;
             gap: 8px;
             padding: 12px 16px 32px;
-            overflow-x: hidden;
         }
-        .o_kanban_group { flex: 0 0 auto; width: 100%; min-width: 0; max-width: none; }
+        .o_kanban_group { flex: 0 0 auto; width: 100%; min-width: 0; max-width: none; overflow: visible; height: auto; max-height: none; }
         .o_za_cmp_foto { height: 230px; }
         .o_za_cmp_acciones > button { min-height: 48px; }
     }
@@ -227,7 +226,7 @@
     background: za(fondo, #F6F5F2);
     font-family: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
 
-    .o_form_sheet_bg { background: za(fondo, #F6F5F2); border: 0; padding: 0; }
+    .o_form_sheet_bg { width: 100%; max-width: none; margin: 0; background: za(fondo, #F6F5F2); border: 0; padding: 0; }
     .o_form_sheet_bg > .o_form_sheet, .o_form_sheet {
         max-width: 1180px;
         margin: 0 auto;
@@ -259,7 +258,8 @@
         border-radius: 16px;
     }
     .o_za_cmp_imagen, .o_za_cmp_imagen.o_field_image { display: flex; justify-content: center; width: 100%; }
-    .o_za_cmp_imagen > div, .o_za_cmp_imagen .o_field_image_wrapper { display: flex; justify-content: center; width: 100%; margin: 0 auto; }
+    .o_za_cmp_imagen div { width: 100%; max-width: 100%; text-align: center; }
+    .o_za_cmp_imagen img { margin: 0 auto; }
     .o_za_cmp_imagen img {
         display: block;
         width: auto !important;

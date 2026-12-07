@@ -215,6 +215,25 @@ class TestElResumenDelChatCongelado(VisibilidadCase):
         leido = conv.with_user(self.vendedora).read(['ultimo_mensaje_texto'])[0]
         self.assertEqual(leido['ultimo_mensaje_texto'], ANTES)
 
+    def test_un_chat_que_ya_tenia_lo_escondido_antes_del_campo_se_llena_al_actualizar(self):
+        """El ``init()`` de la conversación y el del mensaje llenan la actividad visible de los chats ya congelados.
+
+        Al instalar en una base nueva, Odoo prepara la tabla de la conversación antes que la del mensaje: el relleno
+        no puede romper esa instalación ni dejar vacía la columna cuando ya hay datos."""
+        _p, conv, _l, _caso, _chat = self.preparar()
+        antes = conv.sudo().dcasa_za_vis_actividad
+        self.assertTrue(antes, 'la prueba parte de un chat congelado con su actividad visible')
+        self.env.cr.execute('UPDATE dcasa_conversacion SET dcasa_za_vis_actividad = NULL WHERE id = %s', [conv.id])
+        self.env.invalidate_all()
+        self.Mensaje.init()
+        conv.invalidate_recordset()
+        self.assertEqual(conv.sudo().dcasa_za_vis_actividad, antes)
+        self.env.cr.execute('UPDATE dcasa_conversacion SET dcasa_za_vis_actividad = NULL WHERE id = %s', [conv.id])
+        self.env.invalidate_all()
+        self.Conversacion.init()
+        conv.invalidate_recordset()
+        self.assertEqual(conv.sudo().dcasa_za_vis_actividad, antes)
+
     def test_el_servidor_sigue_usando_lo_real_aunque_lo_pida_la_vendedora(self):
         """El caché del ORM no se envenena: la ventana de 24 horas, quién contesta y los seguimientos usan lo real."""
         _p, conv, _l, _caso, _chat = self.preparar()

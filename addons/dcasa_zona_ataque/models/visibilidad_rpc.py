@@ -28,6 +28,7 @@ import contextvars
 
 from odoo import SUPERUSER_ID, api, fields, models
 from odoo.tools import SQL, Query
+from odoo.tools.sql import column_exists
 
 from .ajustes import es_agente, es_gerencia, es_persona
 from .reglas import GRUPOS_DE_LA_ZONA
@@ -48,6 +49,24 @@ def ve_todo_el_chat(entorno):
     return es_gerencia(usuario) or es_persona(usuario) or es_agente(usuario)
 
 
+def _rellenar_la_actividad_visible(cr):
+    """Pone ``dcasa_za_vis_actividad`` a los chats que ya tenían mensajes escondidos antes de existir la columna.
+
+    Odoo prepara las tablas modelo por modelo: al llegar el ``init()`` de la conversación puede que la columna
+    ``dcasa_za_oculto`` del mensaje aún no exista (instalación en una base nueva o primera vez que se instala la Zona
+    en una con datos). Por eso lo corren los dos ``init()`` y lo hace el que llega cuando ya están las dos columnas;
+    es seguro repetirlo (solo toca los chats que aún no tienen la columna llena)."""
+    if not (column_exists(cr, 'dcasa_mensaje', 'dcasa_za_oculto')
+            and column_exists(cr, 'dcasa_conversacion', 'dcasa_za_vis_actividad')
+            and column_exists(cr, 'dcasa_conversacion', 'dcasa_za_hay_ocultos')):
+        return
+    cr.execute("""
+        UPDATE dcasa_conversacion c SET dcasa_za_vis_actividad = COALESCE(
+            (SELECT MAX(m.ts) FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
+                AND m.dcasa_za_oculto IS NOT TRUE), c.create_date)
+         WHERE c.dcasa_za_hay_ocultos IS TRUE AND c.dcasa_za_vis_actividad IS NULL""")
+
+
 class DcasaConversacionVisibilidad(models.Model):
     _inherit = 'dcasa.conversacion'
 
@@ -64,11 +83,7 @@ class DcasaConversacionVisibilidad(models.Model):
         self.env.cr.execute("""
             CREATE INDEX IF NOT EXISTS dcasa_conversacion_za_actividad_idx ON dcasa_conversacion
                 ((COALESCE(dcasa_za_vis_actividad, ultima_actividad)) DESC NULLS LAST, id DESC)""")
-        self.env.cr.execute("""
-            UPDATE dcasa_conversacion c SET dcasa_za_vis_actividad = COALESCE(
-                (SELECT MAX(m.ts) FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
-                    AND m.dcasa_za_oculto IS NOT TRUE), c.create_date)
-             WHERE c.dcasa_za_hay_ocultos IS TRUE AND c.dcasa_za_vis_actividad IS NULL""")
+        _rellenar_la_actividad_visible(self.env.cr)
 
     @api.private
     def _za_guardar_la_actividad_visible(self):
@@ -252,6 +267,11 @@ class DcasaConversacionVisibilidad(models.Model):
 
 class DcasaMensajeVisibilidad(models.Model):
     _inherit = 'dcasa.mensaje'
+
+    def init(self):
+        """Si la tabla del mensaje llegó después que la de la conversación, aquí se llena la actividad visible."""
+        super().init()
+        _rellenar_la_actividad_visible(self.env.cr)
 
     @api.model
     def _crear_si_no_existe(self, valores):
