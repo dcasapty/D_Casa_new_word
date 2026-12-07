@@ -250,9 +250,9 @@ class TestElCandadoDeTurno(ZaCase):
         self.Caso.with_user(self.persona).za_tomar(caso.id)
         for usuario in (self.persona2, self.gerente, self.agente):
             with self.assertRaisesRegex(UserError, 'Lo atiende Pamela Zona', msg=usuario.name):
-                self.Caso.with_user(usuario).za_tomar(caso.id)
+                self.por_el_mcp(usuario).za_tomar(caso.id)
             with self.assertRaisesRegex(UserError, 'Lo atiende Pamela Zona', msg=usuario.name):
-                self.Caso.with_user(usuario).za_enviar(caso.id, TEXTO)
+                self.por_el_mcp(usuario).za_enviar(caso.id, TEXTO)
         self.assertFalse(self.envios())
         # al vencer su turno, otra persona puede
         with freeze_time('2026-12-07 15:16:00'):
@@ -265,24 +265,24 @@ class TestElCandadoDeTurno(ZaCase):
             'group_ids': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('dcasa_zona_ataque.group_za_agente').id])]})
         _p, _c, _l, caso = self.cliente_de_la_zona('Dos Agentes', '61009303')
-        self.Caso.with_user(self.agente).za_enviar(caso.id, TEXTO)
+        self.por_el_mcp(self.agente).za_enviar(caso.id, TEXTO)
         self.assertEqual(caso.atiende, 'agente')
         with self.assertRaisesRegex(UserError, 'Lo atiende Agente Hark'):
-            self.Caso.with_user(agente2).za_enviar(caso.id, 'Hola, soy otro agente')
+            self.por_el_mcp(agente2).za_enviar(caso.id, 'Hola, soy otro agente')
         self.assertEqual(len([e for e in self.envios() if e['id_externo'] == '50761009303']), 1)
 
     def test_un_agente_no_escribe_si_espera_a_una_persona_ni_si_la_tiene_una_persona(self):
         _p, _c, _l, caso = self.cliente_de_la_zona('Espera', '61009304')
-        self.Caso.with_user(self.agente).za_enviar(caso.id, TEXTO)
+        self.por_el_mcp(self.agente).za_enviar(caso.id, TEXTO)
         caso.write({'espera_persona': True, 'reclamado_por': False, 'reclamado_hasta': False})
         with self.assertRaisesRegex(UserError, 'espera a una persona'):
-            self.Caso.with_user(self.agente).za_enviar(caso.id, 'Sigo yo')
+            self.por_el_mcp(self.agente).za_enviar(caso.id, 'Sigo yo')
         caso.espera_persona = False
         self.Caso.with_user(self.persona).za_tomar(caso.id)
         with freeze_time('2026-12-07 15:20:00'):   # venció su candado, pero la persona sigue con el chat
             self.assertEqual(caso.atiende, 'persona')
             with self.assertRaisesRegex(UserError, 'una persona de la Zona'):
-                self.Caso.with_user(self.agente).za_enviar(caso.id, 'Sigo yo')
+                self.por_el_mcp(self.agente).za_enviar(caso.id, 'Sigo yo')
 
     def test_devolver_al_asistente_libera_el_candado_y_solo_quien_lo_tiene_o_gerencia(self):
         _p, _c, _l, caso = self.cliente_de_la_zona('Devolver', '61009305')
@@ -290,7 +290,7 @@ class TestElCandadoDeTurno(ZaCase):
         with self.assertRaisesRegex(UserError, 'Lo atiende'):
             self.Caso.with_user(self.persona2).za_devolver_al_asistente(caso.id)
         with self.assertRaisesRegex(UserError, 'solo ella|Lo atiende'):
-            self.Caso.with_user(self.agente).za_devolver_al_asistente(caso.id)
+            self.por_el_mcp(self.agente).za_devolver_al_asistente(caso.id)
         self.Caso.with_user(self.gerente).za_devolver_al_asistente(caso.id)
         self.assertEqual((caso.atiende, caso.reclamado_por.id, caso.conversacion_id.estado), ('juan', False, 'bot'))
         estados = [c.kwargs['json'] for c in self.worker.call_args_list if c.args[1].endswith('/odoo/estado')]

@@ -174,7 +174,7 @@ class ZaCasoRafaga(models.Model):
     @api.model
     def za_rafaga_enviar(self, caso_id, texto, tono):
         """Envía el mensaje a este cliente (un toque de la ráfaga). Ver el contrato arriba."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         if not ajustes.rafaga_por_hora:
             raise UserError(APAGADA)
@@ -262,7 +262,7 @@ class ZaCasoRafaga(models.Model):
     @api.model
     def za_rafaga_saltar(self, caso_id):
         """Deja a este cliente para después: no vuelve a salir en esta tanda. Devuelve la tanda."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         caso = self._za_caso_para(caso_id, abierto=False)
         tanda = self.env['dcasa.za.tanda']._abierta_de(usuario, crear=True).sudo()
         if caso not in tanda.caso_ids:

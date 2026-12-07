@@ -51,7 +51,7 @@ class TestLaMarcaDeLaBandeja(TransactionCase):
         self.assertNotIn('gradient', hoja, 'nada de degradados')
         self.assertNotIn('text-shadow', hoja)
         for sombra in re.findall(r'box-shadow\s*:\s*([^;]+);', hoja):
-            self.assertEqual(sombra.strip(), 'none', 'ninguna sombra: el sistema es plano')
+            self.assertEqual(sombra.replace('!important', '').strip(), 'none', 'ninguna sombra: el sistema es plano')
         self.assertFalse(re.search(r'fed00f|--za-amarillo|za\(amarillo|yellow', hoja, re.I),
                          'el amarillo de la marca no toca el blanco: aquí no se usa')
 

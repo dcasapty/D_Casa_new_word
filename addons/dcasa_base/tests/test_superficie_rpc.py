@@ -1330,6 +1330,53 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'account.move', 'button_cancel'):
         OVERRIDE + ' Antes de cancelar, anula la venta atribuida a la Zona (con asientos contrarios); nunca frena la '
                    'factura si la medición falla; sin sudo() sobre la factura.',
+    # --- dcasa_zona_ataque: campos que solo escribe el sistema y el pago de la factura (2026-12-07) --
+    ('dcasa_zona_ataque', 'dcasa.za.protegido', 'default_get'):
+        OVERRIDE + ' Quita los valores por omisión de los campos de la Zona (un default_* del contexto no los '
+                   'fabrica); solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.protegido', 'create'):
+        OVERRIDE + ' Descarta al crear los campos de la Zona (los pone solo el sistema, con una llave interna que '
+                   'por RPC nunca llega); sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.za.protegido', 'write'):
+        OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'res.partner', 'default_get'):
+        OVERRIDE + ' Quita los valores por omisión de los campos de la Zona (un default_* del contexto no los '
+                   'fabrica); solo lee.',
+    ('dcasa_zona_ataque', 'res.partner', 'create'):
+        OVERRIDE + ' Descarta al crear los campos de la Zona (los pone solo el sistema, con una llave interna que '
+                   'por RPC nunca llega); sin sudo().',
+    ('dcasa_zona_ataque', 'res.partner', 'write'):
+        OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'crm.lead', 'default_get'):
+        OVERRIDE + ' Quita los valores por omisión de los campos de la Zona (un default_* del contexto no los '
+                   'fabrica); solo lee.',
+    ('dcasa_zona_ataque', 'crm.lead', 'create'):
+        OVERRIDE + ' Descarta al crear los campos de la Zona (los pone solo el sistema, con una llave interna que '
+                   'por RPC nunca llega); sin sudo().',
+    ('dcasa_zona_ataque', 'crm.lead', 'write'):
+        OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'default_get'):
+        OVERRIDE + ' Quita los valores por omisión de los campos de la Zona (un default_* del contexto no los '
+                   'fabrica); solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'create'):
+        OVERRIDE + ' Descarta al crear los campos de la Zona (los pone solo el sistema, con una llave interna que '
+                   'por RPC nunca llega); sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'write'):
+        OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.mensaje', 'default_get'):
+        OVERRIDE + ' Quita los valores por omisión de los campos de la Zona (un default_* del contexto no los '
+                   'fabrica); solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.mensaje', 'create'):
+        OVERRIDE + ' Descarta al crear los campos de la Zona (los pone solo el sistema, con una llave interna que '
+                   'por RPC nunca llega); sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.mensaje', 'write'):
+        OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'account.move', 'create'):
+        OVERRIDE + ' Niega (AccessError) crear una factura con el estado de pago o el saldo puestos a mano: los '
+                   'calcula el sistema; sin sudo().',
+    ('dcasa_zona_ataque', 'account.move', 'write'):
+        OVERRIDE + ' Niega (AccessError) escribir a mano el estado de pago, el saldo o el pago de origen de una '
+                   'factura (C1); deja «Bloquear pago» de Odoo; sin sudo().',
     # --- dcasa_nomina: adelantos y préstamos (G7) y comprobante de pago por correo (G4), 2026-10-22 ----------------
     ('dcasa_nomina', 'dcasa.nomina.prestamo', 'create'):
         'Exige «Administra la nómina» en el servidor y solo deja escribir los datos del borrador (el estado, la '

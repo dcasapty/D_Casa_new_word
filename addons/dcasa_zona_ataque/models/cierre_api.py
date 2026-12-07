@@ -196,7 +196,7 @@ class ZaCasoCierre(models.Model):
     @api.model
     def za_enviar_cotizacion(self, caso_id, orden_id=None, texto=None):
         """Manda la cotización en PDF por el QR, con todos los frenos (ver el contrato arriba)."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_enviar_cotizacion(caso_id, orden_id, texto, usuario)
 
     @api.private
@@ -256,7 +256,7 @@ class ZaCasoCierre(models.Model):
     @api.model
     def za_enviar_foto_catalogo(self, caso_id, producto_id, fotos=None, texto=None):
         """Manda las fotos de un producto publicado, con su pie (nombre, precio + ITBMS, medidas y enlace)."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_enviar_foto_catalogo(caso_id, producto_id, fotos, texto, usuario)
 
     @api.private
@@ -358,7 +358,7 @@ class ZaCasoCierre(models.Model):
     @api.model
     def za_enviar_pago(self, caso_id, orden_id, como):
         """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · transferencia · abono), por el QR."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_enviar_pago(caso_id, orden_id, como, usuario)
 
     @api.private
@@ -393,7 +393,7 @@ class ZaCasoCierre(models.Model):
     @api.model
     def za_enviar_factura(self, caso_id, factura_id, texto=None):
         """Manda la factura publicada del cliente en PDF por el QR (la misma puerta de siempre)."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_enviar_factura(caso_id, factura_id, texto, usuario)
 
     @api.private
@@ -535,7 +535,7 @@ class ZaCasoCierre(models.Model):
     def za_proponer_comprobante(self, comprobante_id, cuadra, nota=None):
         """La propuesta de un agente (o de la persona): «cuadra» o «no cuadra», con una nota. No valida ni registra
         ningún pago: lo decide Caja."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_proponer_comprobante(comprobante_id, cuadra, nota, usuario)
 
     @api.private
@@ -595,7 +595,7 @@ class ZaCasoCierre(models.Model):
     def za_cerrar_venta(self, caso_id, orden_id):
         """Devuelve la venta al panel de ventas cuando YA tiene un pago confirmado (por Caja o por la pasarela de la
         tienda) que no pasó por el flujo de la Zona. No confirma ningún pago: lo dice el dinero."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_cerrar_venta(caso_id, orden_id, usuario)
 
     @api.private

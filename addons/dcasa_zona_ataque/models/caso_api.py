@@ -105,14 +105,15 @@ class ZaCasoApi(models.Model):
 
         Defensa en profundidad con un agente de IA (el controlador del MCP ya rechaza sus llaves globales): con los
         agentes pausados no usa nada, y para ESCRIBIR tiene que venir por una herramienta del MCP (que deja la acción
-        de Brian en el contexto), nunca por la API directa."""
+        de Brian en el contexto), nunca por la API directa. Sus consultas siguen aunque estén pausados."""
         usuario = self.env.user
         if self.env.su:
             return usuario
-        if self._za_es_agente_de_ia(usuario):
+        if self._za_es_agente_de_ia(usuario) and escribe:
+            # Con los agentes pausados no escriben ni cambian nada; sus consultas siguen (como en Brian).
             if self.env['brian.agentes'].pausados():
                 raise AccessError(self.env._('Los agentes de IA están pausados: Gerencia los reanuda.'))
-            if escribe and not isinstance(self.env.context.get(CLAVE_ACCION_DE_BRIAN), models.BaseModel):
+            if not isinstance(self.env.context.get(CLAVE_ACCION_DE_BRIAN), models.BaseModel):
                 raise AccessError(self.env._('Un agente de IA solo escribe en la Zona por el MCP (sus herramientas).'))
         if solo_gerencia:
             if not es_gerencia(usuario):

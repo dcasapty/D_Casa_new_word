@@ -117,6 +117,14 @@ class CierreCase(ZaCase):
     # La venta: confirmar, facturar y cobrar
     # ------------------------------------------------------------------
 
+    def entregar_avisos(self):
+        """Los avisos de Telegram de la Zona salen DESPUÉS del commit del cobro; en una prueba el commit no existe y se
+        corren a mano. Solo los de la Zona: lo que otros módulos dejaron en la cola puede ser de una prueba anterior."""
+        cola = self.env.cr.postcommit._funcs
+        for funcion in [f for f in list(cola) if '_za_avisar_despues' in getattr(f, '__qualname__', '')]:
+            cola.remove(funcion)
+            funcion()
+
     def confirmada(self, orden):
         """La venta confirmada (con el celular y el correo que ya trae el cliente de prueba)."""
         orden.sudo().action_confirm()

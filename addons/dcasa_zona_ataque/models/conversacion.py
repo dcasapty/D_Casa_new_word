@@ -422,9 +422,12 @@ class DcasaConversacion(models.Model):
     def _dcasa_iniciar_en_qr(self, partner, texto, motivo, origen=None, adjuntos=None, resumen=None, tomar_de=None,
                              base_legal=None):
         caso = self._za_caso_del_cliente(partner)
-        if caso and motivo not in (MOTIVO_ZONA, 'factura'):
+        usuario = self.env.user
+        de_la_zona = es_persona(usuario) or es_gerencia(usuario) or es_agente(usuario)
+        if caso and motivo not in (MOTIVO_ZONA, 'factura') and not (motivo == 'seguir_qr' and de_la_zona):
             # El asistente de WhatsApp («manual») y Sofía («seguir_qr») no le escriben a un cliente de la Zona: es de la
-            # Zona. Se dice ANTES de tocar nada (ni conversación ni asiento del libro a medias).
+            # Zona. La propuesta de Sofía que aprueba la persona de la Zona (su cola «ataque») sí sale, con sus frenos.
+            # Se dice ANTES de tocar nada (ni conversación ni asiento del libro a medias).
             raise UserError(self.env._(
                 '%s es cliente de la Zona de Ataque: se le escribe desde CRM › Zona de Ataque, no desde aquí.',
                 partner.sudo().display_name))

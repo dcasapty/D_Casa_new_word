@@ -142,4 +142,18 @@ pantalla «Puesta en marcha». Receta de producción (solo con su «sí»): PR c
 
 ## Avance del relevo (el otro Claude agrega aquí, una línea por bloque)
 
-- (vacío: nadie ha continuado todavía)
+- 2026-12-07 · **Bloque 1, dinero**: C1 (el estado de pago no se escribe a mano; «Bloquear pago» de Odoo sí), A1
+  (solo se marca una venta del cliente del caso), A3 (el tope de la Zona sobre el precio neto y las líneas negativas),
+  M6 (una venta ya pagada de otra vendedora no se manda ni se cierra), B2 (quien mandó el comprobante no lo valida),
+  factura sin doble envío en 10 minutos, textos ⚠6/⚠7/⚠9, B8 (el Resumen de Juan no cuenta lo escondido).
+  `test_dinero_cierre`: 30 de 30 pasan.
+- 2026-12-07 · **Bloques 2–5 (núcleo, permisos, agentes)**: casi todo ya estaba en el código; faltaba que las pruebas lo
+  reflejaran. Arreglo nuevo de seguridad: **todo lo que escribe** (pago, factura, cotizar, cerrar, ráfaga…) exige que un
+  agente de IA llegue por el MCP; leer sigue permitido aunque los agentes estén en pausa (prueba nueva en
+  `test_cierre_pagos`). Sofía puede proponer seguir por el QR; una venta creada por un proceso del servidor no cuenta
+  como «de otra vendedora». Lista blanca RPC al día (17 entradas nuevas de la Zona). Corrida completa de
+  `/dcasa_zona_ataque` antes de estos arreglos: 1183 pruebas, 26 con falla; tras arreglarlas, las 199 de las clases
+  afectadas: 3 fallas (pruebas mal planteadas), corregidas y vueltas a correr: 0 fallas; `TestSuperficieRpc`: 0
+  fallas de 5. `juan/`: 2523 pasan (40 saltadas), typecheck bien; `puente-wa/`: 774 pasan. **Pendiente**: bloques 6–8
+  (visibilidad completa por RPC, Puesta en marcha y bandeja de Caja con capturas, la corrida completa única, CI, PR en
+  borrador).

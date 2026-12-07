@@ -269,7 +269,7 @@ class ZaCasoCotizacion(models.Model):
     @api.model
     def za_cotizar(self, caso_id, lineas, envio=None, nota=None, orden_id=None):
         """Crea o actualiza la cotización de borrador del caso (ver el contrato arriba)."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_cotizar(caso_id, lineas, envio, nota, orden_id, usuario)
 
     @api.private
@@ -361,7 +361,7 @@ class ZaCasoCotizacion(models.Model):
     @api.model
     def za_quitar_linea(self, caso_id, linea_id, orden_id=None):
         """Quita una línea de la cotización del caso (un combo, entero con sus piezas; el envío, con su promoción)."""
-        usuario = self._za_quien()
+        usuario = self._za_quien(escribe=True)
         return self._za_quitar_linea(caso_id, linea_id, orden_id, usuario)
 
     @api.private

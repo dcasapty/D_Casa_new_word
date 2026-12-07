@@ -31,15 +31,6 @@ class CierreDineroCase(DineroCase):
         """Vincula a esas personas a Telegram; devuelve la lista de lo que SALE (solo después del commit)."""
         return self.telegram(*usuarios)
 
-    def entregar_avisos(self):
-        """Lo que el cobro dejó para mandar después del commit (en una prueba el commit no existe: se corre a mano).
-        Solo los avisos de la Zona: lo que otros módulos dejaron en la cola puede ser de una prueba anterior."""
-        cola = self.env.cr.postcommit._funcs
-        nuestros = [f for f in list(cola) if '_za_avisar_despues' in getattr(f, '__qualname__', '')]
-        for funcion in nuestros:
-            cola.remove(funcion)
-            funcion()
-
     def descuento_global(self):
         """El producto «Descuento» (precio 0): así se arma una línea negativa en Ventas."""
         return self.env['product.product'].create({'name': 'DESCUENTO ZONA', 'type': 'service', 'list_price': 0.0,

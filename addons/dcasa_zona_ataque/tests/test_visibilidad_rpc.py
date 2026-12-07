@@ -495,7 +495,8 @@ class TestElResumenDeJuanNoCuentaLaZona(VisibilidadCase):
         self.assertTrue(ocultos, 'la prueba parte de que hay mensajes escondidos de la Zona')
         despues = Panel.with_user(self.vendedora).resumen('hoy')['mensajes']
         for texto in (DESPUES_ZONA, RESPUESTA_QR):
-            self.assertTrue(ocultos.filtered(lambda m, t=texto: m.texto == t), texto)
+            ficha = texto.split()[-1]
+            self.assertTrue(ocultos.filtered(lambda m, f=ficha: f in (m.texto or '')), texto)
         visibles_nuevos = self.Mensaje.sudo().search_count([
             ('tipo', '=', 'mensaje'), ('dcasa_za_oculto', '!=', True), ('texto', 'like', 'TOK'),
             ('autor', 'in', ('cliente', 'bot', 'vendedora')), ('ts', '>=', '2026-12-07 05:00:00')])

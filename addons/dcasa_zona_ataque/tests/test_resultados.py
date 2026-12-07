@@ -177,10 +177,15 @@ class TestAntesContraConLaZona(MedicionCase):
         self.assertIn('todavía no empieza', cambio['motivo'])
 
     def test_las_cotizaciones_de_antes_y_con_la_zona(self):
-        with freeze_time('2026-12-03 15:00:00'):
+        with freeze_time('2026-12-05 15:00:00'):
             orden = self.pedido(self.otro, 100.0)
-            self.factura(self.otro, 100.0, cobro=dia(-4), orden=orden)
-            self.pedido(self.otro, 80.0)
+            self.factura(self.otro, 100.0, cobro=dia(-2), orden=orden)
+            otra = self.pedido(self.otro, 80.0)
+        # La fecha de creación la pone la base (su hora real, no la congelada): se fija a mano.
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE sale_order SET create_date = %s WHERE id IN %s",
+                            ['2026-12-05 15:00:00', (orden.id, otra.id)])
+        self.env.invalidate_all()
         cambio = self.Caso.with_user(self.gerente).za_resultados(str(dia(0)), str(dia(2)))['antes_vs_con']['antes']
         self.assertEqual((cambio['cotizaciones'], cambio['cotizaciones_pagadas'], cambio['tasa_cotizaciones']),
                          (2, 1, 50.0))

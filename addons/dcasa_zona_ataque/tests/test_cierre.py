@@ -57,7 +57,8 @@ class TestAlConfirmarCajaElPago(CierreDeVentaCase):
         self.assertEqual(asignacion.usuario_id, entrega)
         compro = self.Ruta.search([('caso_id', '=', caso.id), ('hito', '=', 'compro')])
         self.assertEqual((compro.orden_id, compro.canal_de_compra, compro.usuario_id), (orden, 'chat', self.persona))
-        # Los avisos: «te tocó la entrega» a ella, el cierre a la persona
+        # Los avisos (salen después del commit): «te tocó la entrega» a ella, el cierre a la persona
+        self.entregar_avisos()
         para_ella = [t for _chat, t in avisos if 'Te tocó la entrega' in t]
         self.assertEqual(len(para_ella), 1)
         self.assertIn('Marta Cierre', para_ella[0])
@@ -122,6 +123,7 @@ class TestAlConfirmarCajaElPago(CierreDeVentaCase):
         self.assertEqual(len(self.eventos(caso, 'venta')), 1)
         self.assertEqual(len(self.eventos(caso, 'cierre')), 1)
         self.assertEqual(self.Ruta.search_count([('caso_id', '=', caso.id), ('hito', '=', 'compro')]), 1)
+        self.entregar_avisos()
         self.assertEqual(len([t for _c, t in avisos if 'Te tocó la entrega' in t]), 1)
         # y llamarlo a mano otra vez no hace nada
         self.assertTrue(caso._al_cerrarse_la_venta(orden)['ya_estaba'])
@@ -132,7 +134,8 @@ class TestAlConfirmarCajaElPago(CierreDeVentaCase):
         resultado = caso._al_cerrarse_la_venta(orden)
         self.assertEqual((resultado['ya_estaba'], resultado['cerrado'], resultado['orden_id']), (False, True, orden.id))
         self.assertEqual(resultado['entrega'], caso.entrega_id)
-        self.assertEqual(set(resultado), {'ya_estaba', 'cerrado', 'orden_id', 'entrega'})
+        self.assertEqual(set(resultado), {'ya_estaba', 'cerrado', 'descartado', 'orden_id', 'entrega'})
+        self.assertFalse(resultado['descartado'])
 
     def test_una_venta_de_otro_caso_o_de_un_caso_perdido_no_se_cierra(self):
         caso, orden, _f = self.venta_pagada_por_caja(pagar=False)
@@ -143,7 +146,8 @@ class TestAlConfirmarCajaElPago(CierreDeVentaCase):
         perdido._terminar('perdido', motivo='otro')
         ajena = self.cotizada(self.caso_de_persona('Tercera Persona', '61020032')[3])
         ajena.dcasa_za_caso_id = False
-        with self.assertRaisesRegex(UserError, 'se descartó'):
+        # Una venta de otro cliente no se le cierra a nadie (aunque el caso esté descartado: revisión de dinero A1)
+        with self.assertRaisesRegex(UserError, 'no es de'):
             perdido._al_cerrarse_la_venta(ajena)
 
     def test_no_calcula_ni_paga_comisiones(self):
@@ -175,7 +179,7 @@ class TestUnErrorDelCierreNoRompeElPago(CierreDeVentaCase):
         self.assertIn(factura.payment_state, ('paid', 'in_payment'))
         self.assertEqual(self.estado(caso), 'cerrado')
         self.assertFalse(caso.entrega_id)
-        self.assertTrue(orden.dcasa_za_cerrada_en)
+        self.assertFalse(orden.dcasa_za_cerrada_en, 'sin entrega no se da por devuelta: un cron la reintenta (M2)')
 
     def test_un_error_de_aviso_tampoco_rompe_nada(self):
         self.telegram(self.vendedora, self.vendedora2, self.caja)
@@ -203,7 +207,8 @@ class TestUnErrorDelCierreNoRompeElPago(CierreDeVentaCase):
             self.cobra_caja(factura)
         self.assertEqual(self.estado(caso), 'cerrado')
         self.assertFalse(caso.entrega_id)
-        self.assertTrue([t for _c, t in avisos if 'no hay una vendedora' in t])
+        self.entregar_avisos()
+        self.assertTrue([t for _c, t in avisos if 'ninguna vendedora puede tomar la entrega' in t])
         self.assertEqual(orden.user_id, self.persona, 'la venta se queda como estaba hasta que alguien la asigne')
 
 
@@ -294,5 +299,5 @@ class TestCerrarLaVentaAMano(CierreDeVentaCase):
         for usuario in (self.vendedora, self.caja, self.interno, self.portal):
             with self.assertRaises(AccessError, msg=usuario.name):
                 self.Caso.with_user(usuario).za_cerrar_venta(caso.id, orden.id)
-        self.assertTrue(self.Caso.with_user(self.agente).za_cerrar_venta(caso.id, orden.id)['ya_estaba'])
+        self.assertTrue(self.por_el_mcp(self.agente).za_cerrar_venta(caso.id, orden.id)['ya_estaba'])
         self.assertTrue(self.Caso.with_user(self.gerente).za_cerrar_venta(caso.id, orden.id)['ya_estaba'])

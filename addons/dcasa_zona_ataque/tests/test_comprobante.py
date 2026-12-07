@@ -99,9 +99,9 @@ class TestMandarElComprobanteACaja(ComprobanteCase):
     def test_nada_del_comprobante_va_a_un_agente_ni_al_libro(self):
         caso, orden, _f, mensaje = self.preparar()
         comprobante = self.a_caja(caso, mensaje, orden)
-        self.Caso.with_user(self.agente).za_proponer_comprobante(comprobante.id, False, 'El monto no coincide')
+        self.por_el_mcp(self.agente).za_proponer_comprobante(comprobante.id, False, 'El monto no coincide')
         for datos in (self.Caso.with_user(self.agente).za_comprobantes('todos'),
-                      self.Caso.with_user(self.agente).za_proponer_comprobante(comprobante.id, True, 'Ahora sí'),
+                      self.por_el_mcp(self.agente).za_proponer_comprobante(comprobante.id, True, 'Ahora sí'),
                       self.Caso.with_user(self.persona).za_comprobantes('todos'), comprobante._como_dict()):
             texto = json.dumps(datos, default=str)
             for secreto in ('comprobante.jpg', 'cédula', '8-123', 'adjunto', 'imagen', 'raw'):
@@ -390,7 +390,7 @@ class TestRechazar(ComprobanteCase):
         self.assertEqual(caso.etapa, 'cotizado', 'el caso sigue abierto')
         aviso = [texto for _chat, texto in enviados if 'rechazó el comprobante' in texto]
         self.assertEqual(len(aviso), 1)
-        self.assertIn('El monto no coincide', aviso[0])
+        self.assertIn('Motivo: el monto no coincide con el pedido.', aviso[0])   # texto ⚠9
 
     def test_el_motivo_es_obligatorio(self):
         caso, orden, _f, mensaje = self.preparar()
@@ -416,12 +416,12 @@ class TestPropuestaDelAgente(ComprobanteCase):
     def test_el_agente_propone_cuadra_o_no_cuadra_y_no_valida_nada(self):
         caso, orden, factura, mensaje = self.preparar()
         comprobante = self.a_caja(caso, mensaje, orden)
-        fila = self.Caso.with_user(self.agente).za_proponer_comprobante(
+        fila = self.por_el_mcp(self.agente).za_proponer_comprobante(
             comprobante.id, True, '  El monto   y la fecha cuadran  ')['comprobante']
         self.assertEqual((fila['propuesta'], fila['propuesta_nota'], fila['propuesta_por']),
                          ('cuadra', 'El monto y la fecha cuadran', 'Agente Hark'))
         self.assertEqual((comprobante.estado, factura.payment_state), ('pendiente', 'not_paid'))
-        fila = self.Caso.with_user(self.agente).za_proponer_comprobante(comprobante.id, False)['comprobante']
+        fila = self.por_el_mcp(self.agente).za_proponer_comprobante(comprobante.id, False)['comprobante']
         self.assertEqual((fila['propuesta'], fila['propuesta_nota']), ('no_cuadra', ''))
         self.assertEqual(self.eventos(caso, 'nota').filtered(lambda e: 'Propuso' in e.detalle).mapped('canal'),
                          ['mcp', 'mcp'])

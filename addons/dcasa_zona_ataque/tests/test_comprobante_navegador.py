@@ -135,7 +135,7 @@ class BandejaCase(HttpCase, ComprobanteCase):
                     nombre=cliente, celular=celular, producto=producto, cantidad=cantidad)
                 comprobante = self.a_caja(caso, mensaje, orden, forma)
                 if propuesta:
-                    self.Caso.with_user(self.agente).za_proponer_comprobante(comprobante.id, propuesta[0] == 'cuadra',
+                    self.por_el_mcp(self.agente).za_proponer_comprobante(comprobante.id, propuesta[0] == 'cuadra',
                                                                              propuesta[1])
                 if estado == 'validado':
                     self.valida_caja(comprobante)
@@ -273,7 +273,7 @@ class TestLaBandejaEnElNavegador(BandejaCase):
             // Lo que dice cada tarjeta por validar
             const marta = aqui('.o_za_cmp_card', 'Marta Quintero');
             const dicho = texto(marta);
-            for (const esperado of ['Pedido S', 'Esperado', '$ 374,49', 'Yappy', 'Lleva 6 min esperando',
+            for (const esperado of ['Pedido S', 'Esperado', '$ 374.49', 'Yappy', 'Lleva 6 min esperando',
                                     'Lo mandó Pamela Ríos']) {
                 if (!dicho.includes(esperado)) { throw new Error('A la tarjeta de Marta le falta «' + esperado + '»: ' + dicho); }
             }
@@ -331,7 +331,7 @@ class TestLaBandejaEnElNavegador(BandejaCase):
                 throw new Error('La imagen debía ir AL LADO del resumen: imagen ' + JSON.stringify(caja) + ' resumen ' + JSON.stringify(resumen));
             }
             const dicho = texto(document.querySelector('.o_za_cmp_col_resumen'));
-            for (const esperado of ['Por validar', 'Lleva 2 h 15 min esperando', 'YANETH', 'Monto esperado', '$ 618,46',
+            for (const esperado of ['Por validar', 'Lleva 2 h 15 min esperando', 'YANETH', 'Monto esperado', '$ 618.46',
                                     'Cómo dijo que pagó', 'Yappy', 'Pamela Ríos', 'El agente dice: no cuadra',
                                     'En la foto la referencia aparece cortada.', 'Hark (agente de IA)',
                                     'Solo Caja confirma el pago']) {

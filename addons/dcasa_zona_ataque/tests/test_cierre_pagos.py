@@ -313,10 +313,38 @@ class TestEnviarPago(PagosCase):
         with self.assertRaisesRegex(UserError, 'pausada'):
             self.za.za_enviar_pago(caso.id, orden.id, 'abono')
 
+    def test_un_agente_no_escribe_por_la_api_directa_solo_por_sus_herramientas(self):
+        """Revisión de permisos (2026-12-07): mandar el pago, la factura, la cotización, las fotos, cotizar, quitar una
+        línea, la ráfaga, proponer un comprobante y cerrar la venta ESCRIBEN: un agente de IA que llama la API directa
+        (sin pasar por una herramienta del MCP, que deja su acción en el libro) no puede; y con los agentes pausados,
+        tampoco por el MCP."""
+        _p, caso, orden = self.preparar()
+        self.soltar(caso)
+        antes = len(self.envios())
+        directo = self.Caso.with_user(self.agente)
+        llamadas = (
+            lambda c: c.za_enviar_pago(caso.id, orden.id, 'web'),
+            lambda c: c.za_enviar_cotizacion(caso.id, orden.id),
+            lambda c: c.za_cotizar(caso.id, self.lineas(self.cama)),
+            lambda c: c.za_cerrar_venta(caso.id, orden.id),
+            lambda c: c.za_rafaga_enviar(caso.id, 'Hola', 'medio'),
+        )
+        for llamar in llamadas:
+            with self.assertRaisesRegex(AccessError, 'por el MCP'), self.env.cr.savepoint():
+                llamar(directo)
+        self.assertEqual(len(self.envios()), antes, 'no salió nada')
+        self.env['brian.agentes'].with_user(self.gerente).poner_pausa(True)
+        with self.assertRaisesRegex(AccessError, 'pausados'):
+            self.por_el_mcp(self.agente).za_enviar_pago(caso.id, orden.id, 'web')
+        # Sus consultas siguen aunque estén pausados
+        self.assertTrue(self.Caso.with_user(self.agente).za_tarjeta(caso.id))
+        self.env['brian.agentes'].with_user(self.gerente).poner_pausa(False)
+        self.assertTrue(self.por_el_mcp(self.agente).za_enviar_pago(caso.id, orden.id, 'web')['enviado'])
+
     def test_quien_puede_mandarlo(self):
         _p, caso, orden = self.preparar()
         self.soltar(caso)
-        self.Caso.with_user(self.agente).za_enviar_pago(caso.id, orden.id, 'web')
+        self.por_el_mcp(self.agente).za_enviar_pago(caso.id, orden.id, 'web')
         for usuario in (self.vendedora, self.caja, self.interno):
             with self.assertRaises(AccessError, msg=usuario.name):
                 self.Caso.with_user(usuario).za_enviar_pago(caso.id, orden.id, 'web')

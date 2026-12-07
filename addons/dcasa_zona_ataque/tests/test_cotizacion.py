@@ -197,7 +197,7 @@ class TestElTopeDeLaZona(CierreCase):
                   {'producto_id': self.colchon.id, 'cantidad': 1, 'descuento_pct': 6}]
         for usuario in (self.persona, self.agente, self.gerente):
             with self.assertRaisesRegex(UserError, 'máximo de la Zona', msg=usuario.name):
-                self.Caso.with_user(usuario).za_cotizar(caso.id, lineas)
+                self.por_el_mcp(usuario).za_cotizar(caso.id, lineas)
 
     def test_tambien_vale_por_el_camino_normal_de_ventas(self):
         """La persona de la Zona es también vendedora: el tope de las vendedoras (10 %) no le abre más descuento en una
@@ -373,7 +373,7 @@ class TestQuienCotiza(CierreCase):
 
     def test_el_agente_cotiza_y_la_cotizacion_cuenta_para_la_persona_del_caso(self):
         _p, _c, _l, caso = self.caso_de_persona()
-        datos = self.Caso.with_user(self.agente).za_cotizar(caso.id, self.lineas(self.cama))
+        datos = self.por_el_mcp(self.agente).za_cotizar(caso.id, self.lineas(self.cama))
         orden = self.env['sale.order'].browse(datos['id'])
         self.assertEqual(orden.user_id, self.persona, 'lo que cierra un agente cuenta para la persona')
         self.assertEqual(self.eventos(caso, 'nota').mapped('canal'), ['mcp'])
@@ -400,4 +400,4 @@ class TestQuienCotiza(CierreCase):
         _p, _c, _l, caso = self.caso_de_persona()
         caso.sudo().write({'espera_persona': True})
         with self.assertRaisesRegex(UserError, 'espera a una persona'):
-            self.Caso.with_user(self.agente).za_cotizar(caso.id, self.lineas(self.cama))
+            self.por_el_mcp(self.agente).za_cotizar(caso.id, self.lineas(self.cama))

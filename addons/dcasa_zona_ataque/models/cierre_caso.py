@@ -297,7 +297,9 @@ class ZaCasoCierre(models.Model):
         cambia la vendedora al cerrarlas: la venta que ya era de otra vendedora sigue siendo suya."""
         orden = orden.sudo()
         dueno = orden.user_id
-        return not dueno or dueno == self.persona_id or es_persona(dueno) or es_agente(dueno)
+        # El usuario técnico (una venta que armó un proceso del servidor) tampoco es «otra vendedora».
+        return (not dueno or dueno._is_superuser() or dueno == self.persona_id or es_persona(dueno)
+                or es_agente(dueno))
 
     def _za_dar_la_entrega_a(self, orden, primera_vez=True):
         self.ensure_one()

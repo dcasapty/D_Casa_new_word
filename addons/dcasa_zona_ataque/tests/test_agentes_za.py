@@ -277,7 +277,7 @@ class TestSoloClientesQueSofiaPaso(AgenteZaCase):
         self.assertEqual(self.acciones('prueba_za_cotizar', self.agente_zona)[:1].estado, 'bloqueada')
 
     def test_con_el_caso_cerrado_tampoco(self):
-        self.Caso.with_user(self.agente_zona).za_descartar(self.caso.id, 'no_le_interesa')
+        self.por_el_mcp(self.agente_zona).za_descartar(self.caso.id, 'no_le_interesa')
         self.assertEqual(self.mal(self.agente_zona, 'prueba_za_cotizar', {'cliente': 'Marta Con Caso'}),
                          AZ.MENSAJE_SIN_CASO)
 
@@ -320,7 +320,7 @@ class TestSoloClientesQueSofiaPaso(AgenteZaCase):
                                                                          'caso_id': True}), AZ.MENSAJE_SIN_CASO)
         self.assertTrue(self.bien(self.agente_zona, 'prueba_za_cotizar',
                                   {'cliente': 'Marta Con Caso', 'caso_id': self.caso.id})['cotizado'])
-        self.Caso.with_user(self.agente_zona).za_descartar(self.caso.id, 'otro')
+        self.por_el_mcp(self.agente_zona).za_descartar(self.caso.id, 'otro')
         self.assertEqual(self.mal(self.agente_zona, 'prueba_za_cotizar', {'cliente': 'Marta Con Caso',
                                                                          'caso_id': self.caso.id}), AZ.MENSAJE_SIN_CASO)
 
@@ -330,7 +330,7 @@ class TestSoloClientesQueSofiaPaso(AgenteZaCase):
             argumentos = {'caso_id': 999999, **({'texto': 'hola'} if nombre == 'escribir_al_cliente' else {}),
                           **({'nota': 'x'} if nombre == 'pasar_a_persona' else {})}
             self.assertIn('ya no existe', self.mal(self.agente_zona, nombre, argumentos), nombre)
-        self.Caso.with_user(self.agente_zona).za_descartar(self.caso.id, 'no_le_interesa')
+        self.por_el_mcp(self.agente_zona).za_descartar(self.caso.id, 'no_le_interesa')
         for nombre in ('ver_caso', 'estado_de_contacto', 'atender', 'escribir_al_cliente'):
             argumentos = {'caso_id': self.caso.id, **({'texto': 'hola'} if nombre == 'escribir_al_cliente' else {})}
             self.assertIn('cerrado', self.mal(self.agente_zona, nombre, argumentos), nombre)

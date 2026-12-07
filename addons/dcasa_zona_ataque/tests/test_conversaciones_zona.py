@@ -211,7 +211,7 @@ class TestElPrimerMensaje(ZonaEnElQr):
 
     def test_si_escribe_un_agente_la_guardia_lo_sabe(self):
         _p, _c, _l, caso = self.cliente_de_la_zona('Autor Agente', '61007806')
-        self.Caso.with_user(self.agente).za_enviar(caso.id, 'Hola, ¿pudiste ver la cama?')
+        self.por_el_mcp(self.agente).za_enviar(caso.id, 'Hola, ¿pudiste ver la cama?')
         self.assertEqual(self.guardia.call_args.kwargs['autor'], 'agente')
 
 
@@ -435,12 +435,18 @@ class TestFacturasPorElQr(ZonaEnElQr):
 
     def test_una_vendedora_puede_mandar_la_factura_de_un_cliente_de_la_zona_y_no_cuenta_como_primer_mensaje(self):
         partner, conv, lead, caso = self.cliente_de_la_zona('Con Factura', '61007950')
+        # Revisión de permisos A2: solo la vendedora de la ENTREGA (además de la Zona y Gerencia) manda la factura
+        with self.assertRaises(AccessError):
+            self.Conversacion.with_user(self.vendedora)._dcasa_iniciar_en_qr(partner, 'Aquí tu factura', 'factura',
+                                                                            origen=conv)
+        caso.sudo().entrega_id = self.vendedora
         res = self.Conversacion.with_user(self.vendedora)._dcasa_iniciar_en_qr(partner, 'Aquí tu factura', 'factura',
                                                                                origen=conv)
         self.assertTrue(res['enviado'])
         chat = caso.conversacion_id
         self.assertEqual(chat.dcasa_za_caso_id, caso)
-        self.assertEqual(self.mensajes_de(chat, self.vendedora), self.Mensaje, 'ella no ve lo que escondió la Zona')
+        # la vendedora de la entrega ve todo (B1); otra vendedora no ve lo que escondió la Zona
+        self.assertEqual(self.mensajes_de(chat, self.vendedora2), self.Mensaje, 'otra no ve lo que escondió la Zona')
         self.assertTrue(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'nota')]))
         # el primer mensaje de la Zona sigue siendo el primero: pasa por todos los frenos
         res = self.Caso.with_user(self.persona).za_enviar(caso.id, SALUDO)

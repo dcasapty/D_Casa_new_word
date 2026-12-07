@@ -12,6 +12,7 @@ from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.addons.dcasa_conversaciones.tests.common import respuesta_http
 from odoo.addons.dcasa_sofia.tests.test_sofia_qr import SALUD_QR, SofiaQrCase
+from odoo.addons.dcasa_zona_ataque.models.evento import CLAVE_ACCION_DE_BRIAN
 from odoo.tests import new_test_user
 
 AHORA = '2026-12-07 15:00:00'   # 10:00 a. m. en Panamá (un lunes)
@@ -58,6 +59,16 @@ class ZaCase(SofiaQrCase):
         # Cada envío trae su propio id (con el mismo id el Worker falso fusionaría todos los mensajes en uno solo).
         ids = itertools.count(1)
         self.worker.side_effect = lambda *a, **k: respuesta_http({'ok': True, 'id_mensaje': f'wamid.za.{next(ids)}'})
+
+    def por_el_mcp(self, usuario):
+        """``dcasa.za.caso`` como lo usa ese usuario. Un agente de IA solo escribe en la Zona por sus herramientas del
+        MCP (que dejan la acción de Brian en el contexto): así se simula esa puerta; una persona va directo."""
+        Caso = self.Caso.with_user(usuario)
+        if not usuario._brian_es_agente():
+            return Caso
+        accion = self.env['brian.accion'].with_user(usuario).sudo().with_context(brian_accion_sistema=True).create(
+            {'herramienta': 'prueba_zona', 'canal': 'mcp', 'agente': True})
+        return Caso.with_context(**{CLAVE_ACCION_DE_BRIAN: accion})
 
     # ------------------------------------------------------------------
     # Clientes y casos
