@@ -168,7 +168,7 @@
                                                        t-esc="'· ' + p.texto_de_nombre"/>
                                             </span>
                                             <button t-if="p.puede_redactar and !state.editando[p.id]" type="button"
-                                                    class="btn btn-link o_sofia_editar o_sofia_redactar"
+                                                    class="btn btn-link o_sofia_redactar"
                                                     t-att-disabled="state.ocupada ? true : undefined"
                                                     t-on-click="() => this.redactarDeNuevo(p)">
                                                 <i class="fa fa-refresh me-1" aria-hidden="true"/>

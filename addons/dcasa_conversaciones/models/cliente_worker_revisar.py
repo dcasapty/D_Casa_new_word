@@ -12,6 +12,7 @@ una excepción y nunca devuelve el texto original como bueno. Esos textos no se 
 causa y el estado HTTP).
 """
 import logging
+import re
 import time
 
 from odoo import api, models
@@ -36,6 +37,10 @@ MAX_LARGO_AVISO = 500
 MAX_VERSIONES = 6
 MAX_LARGO_TONO = 20
 MAX_EXISTENCIAS_OK = 200
+# Los teléfonos y cuentas de D'CASA que la guardia deja decir (``datos_ok``): pocos y cortos (el Worker los lee con el
+# mismo tope de 60 letras por dato).
+MAX_DATOS_OK = 10
+MAX_LARGO_DATO = 60
 # La causa con la que la guardia dice «esto no pasa la revisión de la marca» (la misma palabra que ``sugerir``).
 CAUSA_REVISION = 'revision'
 
@@ -58,6 +63,17 @@ def _montos_como_texto(montos):
         return []   # nada, o algo que no es una lista de montos (una cadena suelta no lo es)
     return [str(monto).strip()[:MAX_LARGO_PRECIO] for monto in montos
             if monto is not None and str(monto).strip()][:MAX_PRECIOS_OK]
+
+
+def _dato_de_contacto(valor):
+    """Un teléfono o una cuenta de la empresa como lo lee la guardia: solo dígitos (con el 507 de Panamá si son 8, como
+    ``website._dcasa_whatsapp_numero``). ``''`` si no trae una cifra de teléfono o cuenta (7 o más dígitos)."""
+    if not isinstance(valor, str):
+        return ''
+    digitos = re.sub(r'\D', '', valor)
+    if len(digitos) == 8:
+        digitos = f'507{digitos}'
+    return digitos if 7 <= len(digitos) <= MAX_LARGO_DATO else ''
 
 
 class JuanClienteRevisar(models.AbstractModel):
@@ -95,6 +111,32 @@ class JuanClienteRevisar(models.AbstractModel):
             return self._revision_fallida()
 
     @api.model
+    def _datos_de_la_empresa(self):
+        """Los teléfonos y cuentas REALES de D'CASA que un mensaje sí puede decir (``datos_ok`` de ``/odoo/revisar``):
+
+        * el WhatsApp de ventas del sitio y el teléfono de la empresa (los mismos de ``tienda.datos_tienda``);
+        * el número de cada cuenta bancaria ya cargada en la ficha de la empresa (``acc_number``).
+
+        Nada se inventa: sin fuentes, ``[]`` (y la guardia quita cualquier teléfono o cuenta). Nunca sale un dato de un
+        cliente: solo la empresa y el sitio. Un fallo al leerlos deja ``[]`` (la guardia queda más estricta).
+        """
+        try:
+            empresa = self.env.company.sudo()
+            website = self.env['website'].sudo().search([], order='sequence, id', limit=1)
+            crudos = [website.dcasa_whatsapp_number if website else '', empresa.phone]
+            crudos += empresa.partner_id.bank_ids.mapped('acc_number')
+            datos = []
+            for crudo in crudos:
+                dato = _dato_de_contacto(crudo)
+                if dato and dato not in datos:
+                    datos.append(dato)
+            return datos[:MAX_DATOS_OK]
+        except Exception as error:   # sin datos de la empresa la revisión sigue, solo más estricta
+            _logger.warning('Juan: no se pudieron leer los datos de la empresa para la revisión (%s).',
+                            type(error).__name__)
+            return []
+
+    @api.model
     def _revision_fallida(self, quitado=None, avisos=None, causa=CAUSA_NO_SE_PUDO_REVISAR):
         return {'ok': False, 'texto': '', 'quitado': list(quitado or []), 'avisos': list(avisos or []),
                 'causa': causa}
@@ -105,7 +147,9 @@ class JuanClienteRevisar(models.AbstractModel):
         if not texto.strip():
             return {'ok': True, 'texto': '', 'quitado': [], 'avisos': [], 'causa': None}
         datos = {'texto': texto, 'canal': canal if isinstance(canal, str) and canal else 'whatsapp_qr',
-                 'precios_ok': _montos_como_texto(precios_ok)}
+                 'precios_ok': _montos_como_texto(precios_ok),
+                 # Los datos reales de D'CASA (WhatsApp, cuenta): sin ellos la guardia quita todo teléfono o cuenta.
+                 'datos_ok': self._datos_de_la_empresa()}
         if autor in ('persona', 'agente'):
             datos['autor'] = autor
         if isinstance(zona, dict):

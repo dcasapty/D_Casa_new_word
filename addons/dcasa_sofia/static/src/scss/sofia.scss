@@ -381,7 +381,8 @@ $sofia-niebla: var(--dc-niebla, #F5F7FB);
         color: $sofia-tinta-3;
     }
 
-    .o_sofia_editar {
+    .o_sofia_editar,
+    .o_sofia_redactar {
         min-height: 32px;
         padding: 2px 6px;
         font-size: 0.85rem;

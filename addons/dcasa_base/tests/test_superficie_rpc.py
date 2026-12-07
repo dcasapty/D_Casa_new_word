@@ -1157,6 +1157,9 @@ LISTA_BLANCA = {
                 'cada campo (solo los que Sofía propuso), no pisa lo que la ficha ya tiene y pasa por las reglas de '
                 'Contactos.',
     ('dcasa_sofia', 'dcasa.sofia', 'descartar'): SOFIA,
+    ('dcasa_sofia', 'dcasa.sofia.propuesta', 'write'):
+        OVERRIDE + ' Si Sofía la pone al día con otra plantilla, descarta el texto que había redactado la IA; el '
+                   'ACL es de solo lectura (nadie la escribe por RPC).',
     ('dcasa_sofia', 'dcasa.sofia', 'redactar_propuesta'):
         SOFIA + ' «Redactar de nuevo»: la propuesta pasa por la regla de registro (cada vendedora solo las suyas) y '
                 'su candado; le pide el texto a Juan sin enviar nada y, si la IA no sirve, no cambia el mensaje.',
