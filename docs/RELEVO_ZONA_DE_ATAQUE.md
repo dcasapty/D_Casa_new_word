@@ -157,3 +157,12 @@ pantalla «Puesta en marcha». Receta de producción (solo con su «sí»): PR c
   fallas de 5. `juan/`: 2523 pasan (40 saltadas), typecheck bien; `puente-wa/`: 774 pasan. **Pendiente**: bloques 6–8
   (visibilidad completa por RPC, Puesta en marcha y bandeja de Caja con capturas, la corrida completa única, CI, PR en
   borrador).
+- 2026-12-07 · **Bloques 6–8 (visibilidad, puesta en marcha, cierre)**: visibilidad por RPC con las pruebas al día (los
+  mensajes ocultos se reconocen por su ficha; la vendedora del envío ve todo el chat, B1). Capturas antes/después de la
+  bandeja de Caja, el comprobante y los agentes, y de la Puesta en marcha (computadora, celular y noche) en
+  `docs/capturas/zona_de_ataque/` (15 imágenes). **Corrida completa única** (todos los módulos instalados; pruebas de
+  Zona, Brian, conversaciones, Sofía, contabilidad, abonos, socios y `TestSuperficieRpc`): **4428 pruebas, 2 fallas y 1
+  error**, las tres en pruebas que no seguían lo ya decidido (la pausa de agentes deja leer; un agente manda la ráfaga
+  por el MCP; un valor rechazado en Ajustes quedaba en memoria). Corregidas y vueltas a correr sus tres clases: 0
+  fallas (18 + 21 pruebas). CI nuevo con `desplegar_en=ninguno`: corrida 47795280935. PR en **borrador**. Nada se
+  desplegó: producción y staging esperan el «sí» de la dueña tras ver las capturas.
