@@ -70,6 +70,13 @@ class _Base:
                                                            order='id desc', limit=1)
         return accion, llave, ficha
 
+    def llave_global_de(self, usuario, nombre='Global puesta a mano'):
+        """Una llave global en el usuario de un agente, como las que ya existían de antes: hoy ``_generate`` no deja
+        crearla (``models/apikeys.py``), así que se permite solo mientras se crea."""
+        with patch.object(type(self.Llaves), '_brian_llave_global_permitida', lambda s: True):
+            return self.Llaves.with_user(usuario).sudo()._generate(
+                None, nombre, fields.Datetime.now() + timedelta(days=1))
+
     def llaves_de(self, usuario):
         return self.Llaves.sudo().search([('user_id', '=', usuario.id)])
 
@@ -281,8 +288,7 @@ class TestRenovarQuitarDesactivar(_Base, TransactionCase):
 
     def test_renovar_crea_una_llave_nueva_y_revoca_la_vieja(self):
         _accion, vieja, ficha = self.crear_agente(nombre='Renovable')
-        global_ = self.Llaves.with_user(ficha.user_id).sudo()._generate(
-            None, 'Global puesta a mano', fields.Datetime.now() + timedelta(days=1))
+        global_ = self.llave_global_de(ficha.user_id)
         self.assertEqual(self.usuario_de_la_llave(global_), ficha.user_id.id)
         nueva = self.renovar(ficha, self.administrador, dias=90)
         self.assertNotEqual(nueva, vieja)
@@ -309,8 +315,7 @@ class TestRenovarQuitarDesactivar(_Base, TransactionCase):
 
     def test_quitar_la_llave_revoca_todas_y_el_agente_se_queda(self):
         _accion, llave, ficha = self.crear_agente(nombre='Sin Llave')
-        global_ = self.Llaves.with_user(ficha.user_id).sudo()._generate(
-            None, 'Global', fields.Datetime.now() + timedelta(days=1))
+        global_ = self.llave_global_de(ficha.user_id)
         self.assertEqual(ficha.estado_llave, 'vigente')
         self.assertEqual(ficha.llaves_globales, 1)
         aviso = ficha.with_user(self.gerente).action_quitar_llaves()
@@ -331,9 +336,7 @@ class TestRenovarQuitarDesactivar(_Base, TransactionCase):
     def test_una_llave_global_sola_se_ve_como_tal(self):
         _accion, _llave, ficha = self.crear_agente(nombre='Global Sola')
         ficha.with_user(self.gerente).action_quitar_llaves()
-        with patch.object(type(self.Llaves), '_brian_llave_global_permitida', lambda s: True):   # una vieja, de antes
-            self.Llaves.with_user(ficha.user_id).sudo()._generate(
-                None, 'Global', fields.Datetime.now() + timedelta(days=1))
+        self.llave_global_de(ficha.user_id)
         ficha.invalidate_recordset()
         self.assertEqual((ficha.estado_llave, ficha.llaves_vigentes, ficha.llaves_globales), ('global', 0, 1))
 
@@ -703,8 +706,7 @@ class TestLaLlaveCreadaEntraPorElMcp(_Base, HttpCase):
                 for cerrada in ('registrar_pago', 'confirmar_venta', 'crear_usuario'):
                     self.assertNotIn(cerrada, herramientas, 'un agente nunca ve lo que se le cierra')
                 # Una llave global del MISMO agente la rechaza el MCP.
-                global_ = self.Llaves.with_user(ficha.user_id).sudo()._generate(
-                    None, 'Global', fields.Datetime.now() + timedelta(days=1))
+                global_ = self.llave_global_de(ficha.user_id)
                 rechazada = self.pedir(global_)
                 self.assertEqual(rechazada.status_code, 403)
                 self.assertIn('alcance «brian»', rechazada.json()['error']['message'])
