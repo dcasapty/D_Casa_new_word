@@ -1943,6 +1943,14 @@ Lo que quedó escrito para no repetirlo:
   el secreto en el panel no basta, y Desplegar con la **misma** imagen tampoco: el contenedor queda «no changes». Hace
   falta un despliegue con imagen nueva (2026-11-06, `RESEND_CAMPANAS_API_KEY` de Camila). Además, el nombre tiene que
   estar en la lista blanca de `variablesDelContenedor` (`edge/src/handler.ts`).
+- **Pruebas con `freeze_time`: `create_date` y `write_date` NO se congelan** (2026-12-07): el ORM los pone con `cr.now()`, la hora de la
+  base de datos. Una prueba que congela «hoy 10:00» y luego mezcla filas con ese reloj (el espacio entre primeros mensajes, lo gastado en
+  la hora) solo pasa mientras la hora real sea anterior a la congelada; pasada esa hora fallaba, y el CI quedaba rojo hasta de un día
+  para otro (CI 47889230188). `ZaCase.setUp` (dcasa_zona_ataque) ya hace que la hora de la base siga al reloj de Python
+  (`patch('odoo.sql_db.BaseCursor.now', …)`); en pruebas nuevas con fechas fijas, no uses la fecha de hoy ni dependas del reloj real.
+- **Un CI que se frena antes de subir la imagen no deja digest** (2026-12-07): *Desplegar* a mano pide el `imagen_digest` de una imagen ya
+  subida; si las pruebas fallan, el despliegue a staging se salta, la imagen queda solo como artefacto de la corrida y no hay nada que
+  desplegar. Hay que arreglar y repetir el CI completo.
 - «Network connection lost.» en `reenvio_fallido` = se cortó el enlace Worker → Durable Object (el evento «stateless»
   no tiene par en `OdooContainer`); no implica que Odoo se cayó. Las lecturas se repiten en `reenviar` (2026-10-23).
 - Cloudflare puede arrancar la imagen nueva con las variables del arranque anterior (`APP_VERSION` atrasada).
