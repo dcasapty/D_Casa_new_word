@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de inducción — Zona de Ataque · D'CASA Panamá</title>
+<style>
+@font-face { font-family: Anton; src: url(../../addons/website_dcasa/static/src/fonts/anton-latin.woff2) format('woff2'); }
+@font-face { font-family: Oswald; src: url(../../addons/website_dcasa/static/src/fonts/oswald-latin-var.woff2) format('woff2'); font-weight: 200 700; }
+@font-face { font-family: Inter; src: url(../../addons/website_dcasa/static/src/fonts/inter-latin-var.woff2) format('woff2'); font-weight: 100 900; }
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+:root { --azul: #1340B1; --amarillo: #FED00F; --navy: #0B1F4D; --tinte: #EEF2FC; --gris: #5A6478; --rojo: #C62828; }
+* { box-sizing: border-box; }
+body { font-family: Inter, sans-serif; color: var(--navy); font-size: 9.6pt; line-height: 1.42; margin: 0; }
+h1, h2 { font-family: Anton, sans-serif; text-transform: uppercase; color: var(--azul); font-weight: 400; letter-spacing: .5px; margin: 0 0 6pt; }
+h1 { font-size: 30pt; line-height: 1.05; }
+h2 { font-size: 19pt; margin-top: 4pt; }
+h3 { font-family: Oswald, sans-serif; font-weight: 600; color: var(--navy); font-size: 11.5pt; margin: 9pt 0 3pt; text-transform: uppercase; letter-spacing: .3px; }
+p { margin: 0 0 6pt; }
+ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+li { margin-bottom: 3pt; }
+b, strong { color: var(--navy); }
+.seccion { page-break-before: always; }
+.portada { height: 262mm; background: var(--azul); color: #fff; padding: 26mm 18mm; display: flex; flex-direction: column; justify-content: space-between; }
+.portada h1 { color: #fff; font-size: 44pt; }
+.portada .sub { font-family: Oswald, sans-serif; font-size: 17pt; color: var(--amarillo); margin-top: 6pt; }
+.portada p { color: #fff; font-size: 11.5pt; max-width: 140mm; }
+.portada .pie { font-size: 9.5pt; opacity: .9; }
+.sello { display: inline-block; background: var(--amarillo); color: var(--azul); font-family: Anton, sans-serif; font-size: 13pt; padding: 4pt 10pt; border-radius: 4pt; letter-spacing: .5px; }
+.num { font-family: Oswald, sans-serif; color: var(--azul); font-size: 10pt; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+figure { margin: 8pt 0 10pt; }
+figure img { width: 100%; max-height: 92mm; object-fit: contain; object-position: left; border: 1px solid #D5DCEB; border-radius: 6pt; display: block; }
+figcaption { font-size: 8.5pt; color: var(--gris); margin-top: 3pt; }
+.dos { display: flex; gap: 12pt; align-items: flex-start; }
+.dos > * { flex: 1; }
+.cel img { width: auto; height: 150mm; max-height: 150mm; }
+.caja { background: var(--tinte); border-left: 4px solid var(--azul); border-radius: 4pt; padding: 8pt 11pt; margin: 8pt 0; }
+.caja.no { border-left-color: var(--rojo); background: #FCEFEF; }
+.caja h3 { margin-top: 0; }
+table { width: 100%; border-collapse: collapse; margin: 5pt 0 8pt; font-size: 9pt; }
+th { background: var(--azul); color: #fff; text-align: left; padding: 5pt 7pt; font-family: Oswald, sans-serif; font-weight: 500; text-transform: uppercase; letter-spacing: .3px; }
+td { border-bottom: 1px solid #D5DCEB; padding: 3.5pt 6pt; vertical-align: top; }
+.check li { list-style: none; margin-left: -14pt; }
+.check li::before { content: '☐  '; color: var(--azul); font-weight: 700; }
+.nota { font-size: 8.8pt; color: var(--gris); }
+.hoja { border: 2px solid var(--azul); border-radius: 8pt; padding: 12pt 14pt; }
+.hoja h2 { font-size: 22pt; }
+.hoja .col { display: flex; gap: 14pt; }
+.hoja .col > div { flex: 1; }
+.franja { background: var(--azul); color: #fff; border-radius: 6pt; padding: 8pt 12pt; margin-top: 10pt; }
+.franja b { color: var(--amarillo); }
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<div class="portada">
+  <div>
+    <span class="sello">D'CASA PANAMÁ</span>
+    <h1 style="margin-top:22mm">Zona de<br>Ataque</h1>
+    <div class="sub">Manual de inducción para la persona que la opera</div>
+  </div>
+  <p>Aquí aprendes qué es la Zona, cómo se usa la pantalla y cómo se cierra una venta paso a paso. También lo que nunca se hace y qué hacer cuando algo no sale. Al final hay una hoja de una página para tener a la mano.</p>
+  <div class="pie">Las capturas son de una copia de prueba, con clientes, productos y montos <b style="color:#fff">de ejemplo</b>. En el sistema real verás tus propios clientes.<br>Versión del 7 de diciembre de 2026.</div>
+</div>
+
+<!-- 1 -->
+<div class="seccion">
+  <div class="num">Parte 1</div>
+  <h2>Qué es la Zona de Ataque</h2>
+  <p>Es la mesa de trabajo para <b>darle seguimiento y cerrar las ventas que se quedaron a medias</b>. Son clientes que escribieron por el WhatsApp oficial de D'CASA y después dejaron de contestar.</p>
+  <p>El WhatsApp oficial solo deja escribir libremente durante 24 horas después del último mensaje del cliente. Pasado eso, ese cliente se pierde. La Zona lo retoma por <b>otro número: el WhatsApp de seguimiento</b>, el del QR.</p>
+
+  <h3>¿De dónde salen tus clientes?</h3>
+  <p>Cada mañana <b>Sofía</b>, la asistente que revisa las conversaciones, decide quién pasa a la Zona. Pasa un cliente cuando:</p>
+  <ul>
+    <li>llegó por el WhatsApp oficial,</li>
+    <li>ya pasó <b>un día completo (24 horas) sin respuesta</b>, y</li>
+    <li>tiene una <b>cotización sin pagar</b>, <b>preguntó y no cerró</b>, o dejó un <b>apartado o un carrito sin completar</b>.</li>
+  </ul>
+  <p>Un cliente frío o que vino de un anuncio solo pasa si Sofía ve ganas de comprar. Tampoco pasa mientras una vendedora lo esté atendiendo. Que Sofía lo pase <b>no le manda ningún mensaje al cliente</b>: solo lo pone en tu lista.</p>
+
+  <h3>Tu trabajo, en una línea</h3>
+  <div class="franja">Escribirle a cada cliente por el WhatsApp de seguimiento, resolverle las dudas, <b>cerrar la venta</b> y mandar el comprobante de pago a Caja.</div>
+
+  <h3>¿Y después de cerrar?</h3>
+  <p>Cuando Caja confirma el pago, la venta <b>vuelve sola al panel de ventas</b> y le toca a una vendedora, repartida en partes iguales. Ella se encarga de la entrega. La Zona <b>solo cierra ventas</b>.</p>
+
+  <h3>Quién es quién</h3>
+  <table>
+    <tr><th>Quién</th><th>Qué hace en la Zona</th></tr>
+    <tr><td><b>Tú</b> (persona de la Zona)</td><td>Trabajas la lista, escribes, cotizas, cierras y mandas los comprobantes a Caja.</td></tr>
+    <tr><td><b>Sofía</b></td><td>Decide cada mañana quién pasa a la Zona y arma la lista del envío masivo del día.</td></tr>
+    <tr><td><b>Juan</b> (el asistente)</td><td>Puede llevar la conversación mientras tú no la tengas. Cuando tú escribes, Juan se calla.</td></tr>
+    <tr><td><b>Caja</b></td><td>Es la única que confirma un pago, al validar el comprobante que tú le mandas.</td></tr>
+    <tr><td><b>Gerencia</b></td><td>Ve todo, pone las cifras (descuento máximo, clientes por hora, comisión) y es la única que reanuda la Zona si se pausó.</td></tr>
+    <tr><td><b>Las vendedoras</b></td><td>No se enteran del pase y no toman chats de la Zona. Reciben la venta ya cerrada para la entrega.</td></tr>
+  </table>
+</div>
+
+<!-- 2 -->
+<div class="seccion">
+  <div class="num">Parte 2</div>
+  <h2>Las reglas que no se rompen</h2>
+  <div class="caja no">
+    <h3>Nunca</h3>
+    <ul>
+      <li><b>Nunca escribas por el WhatsApp oficial</b>, ni por Messenger, Instagram o Telegram. Esos canales son de Juan y de las vendedoras. Lo del oficial lo ves en gris, solo para que tengas contexto.</li>
+      <li><b>Nunca le escribas a un cliente que Sofía no te pasó.</b> Si conseguiste uno por tu cuenta, regístralo con «Nuevo cliente» (Parte 6).</li>
+      <li><b>Nunca te metas</b> en un chat donde Juan está hablando en vivo o donde lo atiende una persona.</li>
+      <li><b>Nunca des por pagado</b> algo que Caja no ha validado. Tú mandas el comprobante; Caja lo valida.</li>
+      <li><b>Nunca ofrezcas un descuento</b> que Gerencia no haya autorizado. La pantalla solo te deja dar hasta el tope que puso Gerencia, y si no hay tope, no hay descuento.</li>
+      <li><b>Nunca inventes</b> precios, plazos de entrega ni promociones. Los precios salen del sistema y el total lo confirma la cotización.</li>
+      <li><b>Nunca le vuelvas a escribir</b> a quien respondió BAJA o pidió que no le escribamos. El sistema no te deja.</li>
+    </ul>
+  </div>
+  <div class="caja">
+    <h3>Siempre</h3>
+    <ul>
+      <li>Trata al cliente <b>de tú</b>, con calma, como el pana que sabe de casas. Sin presionar y sin palabras como «remate».</li>
+      <li>Lee lo que el cliente ya conversó antes de escribir (el bloque gris del WhatsApp oficial).</li>
+      <li>Si algo no sale, <b>lee lo que dice la pantalla</b>: siempre explica por qué y lo que escribiste no se borra.</li>
+      <li>Si ves algo raro o un error grande, usa el <b>botón rojo «Pausar la Zona»</b> y avísale a Gerencia.</li>
+    </ul>
+  </div>
+
+  <h3>El botón rojo</h3>
+  <p>Arriba a la derecha está <b>«Pausar la Zona»</b>, en rojo. Lo pueden tocar tú y Gerencia. Pausa <b>todo</b> lo que sale de la Zona: tus mensajes, los programados, el envío masivo y lo que escribe Juan en la Zona. Mientras está pausada, la caja de escribir no deja enviar ni programar. <b>Solo Gerencia la reanuda.</b></p>
+</div>
+
+<!-- 3 -->
+<div class="seccion">
+  <div class="num">Parte 3</div>
+  <h2>Tu pantalla</h2>
+  <p>Entras por <b>CRM › Zona de Ataque</b>. Lo primero que ves es lo que más urge.</p>
+  <figure><img src="img/pantalla.jpg"><figcaption>La pantalla de trabajo en la computadora (datos de ejemplo).</figcaption></figure>
+  <table>
+    <tr><th>Parte de la pantalla</th><th>Para qué sirve</th></tr>
+    <tr><td><b>Arriba</b></td><td>Tus mensajes de hoy, las horas que llevas conectada, la campana del aviso de sonido y el botón rojo.</td></tr>
+    <tr><td><b>Clientes / Resultados</b></td><td>Las dos pestañas: tu lista de trabajo y tus cifras.</td></tr>
+    <tr><td><b>Nuevo cliente · Ráfaga · Lote de hoy</b></td><td>Registrar a uno que conseguiste tú, escribirle a varios seguidos y aprobar la lista de Sofía.</td></tr>
+    <tr><td><b>Los contadores y filtros</b></td><td>Respondieron, Mis casos, Calientes y Cotización. Debajo: Todos, Libres, Apartados, Sin seguimiento y Esperan persona. Tócalos para ver solo una parte.</td></tr>
+    <tr><td><b>Acaban de contestar</b></td><td>Los que te respondieron suben aquí, arriba de todo, con un aviso corto (la campana lo apaga) y el número en la pestaña del navegador. <b>Atiéndelos primero.</b></td></tr>
+    <tr><td><b>Lo que sigue por prioridad</b></td><td>Los demás, ordenados por lo cotizado y el interés.</td></tr>
+  </table>
+  <h3>Cómo leer una tarjeta</h3>
+  <ul>
+    <li><b>El nombre y el celular</b>, y desde cuándo está en la Zona.</li>
+    <li><b>Por qué cayó aquí</b>: «Preguntó y no cerró», «Cotización sin pagar», etc.</li>
+    <li><b>Cuánto tiene cotizado</b> y quién lo tiene: «Lo tienes tú» o «Nadie lo ha tomado».</li>
+    <li><b>Si se le puede escribir por el QR</b>. Si no, la tarjeta dice por qué y cuándo sí.</li>
+    <li>La etiqueta de color dice qué tan <b>caliente</b> está.</li>
+  </ul>
+</div>
+
+<!-- 4 -->
+<div class="seccion">
+  <div class="num">Parte 4</div>
+  <h2>Trabajar un cliente</h2>
+  <p>Toca una tarjeta y se abre a la derecha: su ficha, el chat del WhatsApp de seguimiento y la caja para escribir.</p>
+  <figure><img src="img/cliente.jpg"><figcaption>Un cliente abierto: arriba sus datos, en medio el chat y abajo la caja de escribir (datos de ejemplo).</figcaption></figure>
+  <h3>Los botones, uno por uno</h3>
+  <table>
+    <tr><th>Botón</th><th>Qué hace</th></tr>
+    <tr><td><b>Enviar</b></td><td>Manda el mensaje ya, por el WhatsApp de seguimiento. Sale con el nombre de la vendedora que tenía al cliente («Escribes como…»). Al escribir, <b>el cliente queda tuyo por un rato</b> («Lo tienes tú hasta las…») y Juan se calla.</td></tr>
+    <tr><td><b>Programar</b></td><td>Deja el mensaje para el día y la hora que elijas. De entrada te propone la apertura del horario.</td></tr>
+    <tr><td><b>Sugerir</b></td><td>Te da <b>tres versiones</b> del mensaje (suave, medio y directo) para que elijas una y la cambies a tu gusto.</td></tr>
+    <tr><td><b>Devolver al asistente</b></td><td>Le devuelves el cliente a Juan para que siga él. Puedes dejarle una nota.</td></tr>
+    <tr><td><b>Descartar</b></td><td>Lo sacas de tu lista con un motivo rápido: no le interesa, compró en otro lado, número equivocado o duplicado.</td></tr>
+    <tr><td><b>Cerrar venta</b></td><td>Abre el panel para armar la venta (Parte 5).</td></tr>
+    <tr><td><b>Todo sobre este cliente</b></td><td>Su cotización con las líneas, sus datos y lo que ha pasado con él.</td></tr>
+  </table>
+  <div class="caja">El primer mensaje lleva al final la frase para darse de baja («Si prefieres que no te escribamos por aquí, responde BAJA»). No la quites: así lo pide la regla del WhatsApp de seguimiento.</div>
+</div>
+
+<!-- 5 -->
+<div class="seccion">
+  <div class="num">Parte 5</div>
+  <h2>Cerrar la venta</h2>
+  <figure><img src="img/cerrar_venta.jpg"><figcaption>El panel «Cerrar venta» al lado del chat (productos y precios de ejemplo).</figcaption></figure>
+  <ol>
+    <li>Con el cliente abierto, toca <b>Cerrar venta</b>.</li>
+    <li><b>Busca el producto</b> por nombre, código, medida o color. Ves el precio <b>más ITBMS</b> y cuántos hay libres de verdad en bodega.</li>
+    <li>Toca <b>Agregar</b> y ajusta la cantidad. El total con ITBMS lo calcula el sistema; tú nunca escribes un precio.</li>
+    <li>Si hace falta, <b>calcula el envío</b>.</li>
+    <li>Si Gerencia puso un tope de descuento, puedes aplicarlo hasta ese tope. Si no lo puso, no se ofrece descuento.</li>
+    <li>Mándale al cliente por el QR <b>la cotización</b>, las fotos que necesite y <b>cómo pagar</b>.</li>
+    <li>Cuando acepte, confirma la venta y mándale <b>la factura</b> por el QR.</li>
+  </ol>
+  <h3>Cuando el cliente paga</h3>
+  <ol>
+    <li>El cliente te manda su comprobante (foto de la transferencia o del Yappy) por el chat.</li>
+    <li>Desde el chat lo <b>pasas a Caja</b>. Ahí ves en qué quedó.</li>
+    <li><b>Caja lo valida</b> (el pago queda registrado) o lo <b>rechaza con un motivo</b>. Si lo rechaza, le avisas al cliente qué falta.</li>
+    <li>Con el pago registrado, la venta pasa sola a una vendedora para la entrega.</li>
+  </ol>
+  <div class="caja">El primer abono tiene que ser de al menos la mitad del total. Si es menos, lo registra Gerencia.</div>
+</div>
+
+<!-- 6 -->
+<div class="seccion">
+  <div class="num">Parte 6</div>
+  <h2>Ráfaga, lote de hoy y cliente nuevo</h2>
+  <figure><img src="img/rafaga.jpg"><figcaption>La ráfaga: un cliente a la vez, con el mensaje listo para revisar (datos de ejemplo).</figcaption></figure>
+  <h3>Ráfaga</h3>
+  <p>Te lleva de un cliente al siguiente, <b>hasta 20 seguidos</b>, con un toque cada uno. Ves lo último que le dijeron y un mensaje que puedes cambiar. Luego tocas <b>Enviar</b>, <b>Saltar</b> o <b>Terminar</b>. Arriba dice cuántos llevas en esta hora. Gerencia pone el límite por hora, y si no lo ha puesto, la ráfaga está apagada.</p>
+  <h3>Lote de hoy (el envío masivo)</h3>
+  <p>Cada mañana Sofía arma la lista de clientes nuevos a los que hoy se les puede escribir. La revisas cliente por cliente: ves el mensaje exacto que le llegaría y a qué hora saldría.</p>
+  <ul>
+    <li>Cada mensaje lo escribe la IA leyendo lo que ese cliente conversó, y dice <b>«Escrito por IA»</b>. Si la IA no pudo, dice <b>«Plantilla de respaldo»</b>.</li>
+    <li>Puedes pedir <b>«Redactar de nuevo con IA»</b>, editarlo tú o quitar a quien no quieras.</li>
+    <li><b>No sale nada hasta que tú lo apruebes.</b> Solo tú apruebas tu lista.</li>
+    <li>Lo que no cabe en el límite por hora queda programado, y cada cliente dice cuándo sale.</li>
+  </ul>
+  <h3>Nuevo cliente (uno que conseguiste tú)</h3>
+  <p>Con <b>Nuevo cliente</b> escribes su celular y su nombre si lo sabes. Si ya existe una ficha con ese celular, se usa esa; nunca se repite. Queda marcado <b>«Cliente de la Zona»</b> y entra a tu lista. No se puede registrar a alguien que ya tiene quien lo atienda: alguien del equipo, quien está hablando con Juan o con una vendedora, o quien ya tiene una cotización, un pedido, una factura o una compra.</p>
+</div>
+
+<!-- 7 -->
+<div class="seccion">
+  <div class="num">Parte 7</div>
+  <h2>Tus resultados</h2>
+  <figure><img src="img/resultados.jpg"><figcaption>La pestaña «Resultados» (cifras de ejemplo, en cero).</figcaption></figure>
+  <ul>
+    <li><b>Lo que vendiste:</b> lo cobrado de las ventas que se le atribuyen a la Zona, sin ITBMS y restando devoluciones.</li>
+    <li><b>Tasa de cierre:</b> cuántos de los clientes que te pasaron ya compraron, y cuántos de los que les escribiste.</li>
+    <li><b>Lo que recuperaste:</b> lo cobrado de clientes que entraron con una cotización sin pagar.</li>
+    <li><b>Mi comisión:</b> la ves en tiempo real cuando Gerencia la configure. Mientras no esté, la pantalla te lo dice.</li>
+    <li><b>Cómo van tus clientes, tus ventas y tu esfuerzo</b> (mensajes y horas conectada). Eliges 7, 30 o 90 días.</li>
+  </ul>
+  <p class="nota">Aquí no ves lo que venden las vendedoras: solo lo tuyo.</p>
+
+</div>
+
+<div class="seccion">
+  <div class="num">Parte 7 · sigue</div>
+  <h2>En el celular</h2>
+  <p>Funciona igual, una pantalla a la vez. La lista, el chat y «Cerrar venta» caben en una mano. En el celular, «Sugerir» y las demás opciones están en <b>«Más»</b>.</p>
+  <div class="dos">
+    <figure class="cel"><img src="img/pantalla_celular.jpg"><figcaption>La lista en el celular.</figcaption></figure>
+    <figure class="cel"><img src="img/cliente_celular.jpg"><figcaption>Un cliente abierto en el celular.</figcaption></figure>
+  </div>
+</div>
+
+<!-- 8 -->
+<div class="seccion">
+  <div class="num">Parte 8</div>
+  <h2>Tu primer día</h2>
+  <h3>Antes de empezar (lo deja listo Gerencia)</h3>
+  <p>Gerencia revisa en <b>CRM › Zona de Ataque › Puesta en marcha</b> que todo esté encendido. Esa pantalla dice qué falta y qué pasa si falta.</p>
+  <ul class="check">
+    <li>Tienes tu usuario con el rol «Zona de Ataque» y entras a CRM › Zona de Ataque.</li>
+    <li>El WhatsApp de seguimiento (el del QR) está conectado. Sin él puedes ver tu lista, pero no escribirle a nadie.</li>
+    <li>Gerencia puso el límite de clientes por hora (sin él, la ráfaga y el lote no salen).</li>
+    <li>Gerencia decidió el descuento máximo de la Zona (o que no haya descuento).</li>
+    <li>Están la cuenta bancaria y las formas de pago que se le ofrecen al cliente.</li>
+    <li>Sabes quién es Caja ese día, para tus comprobantes.</li>
+  </ul>
+  <h3>Práctica guiada (con quien te induce al lado)</h3>
+  <ol>
+    <li>Recorre la pantalla: contadores, filtros, «Acaban de contestar» y una tarjeta.</li>
+    <li>Abre un cliente y lee su historia del WhatsApp oficial (en gris) antes de escribir.</li>
+    <li>Pide <b>Sugerir</b>, compara las tres versiones y ajusta una con tus palabras.</li>
+    <li>Programa un mensaje para mañana y mira dónde queda.</li>
+    <li>Arma una cotización de prueba en <b>Cerrar venta</b> sin enviarla.</li>
+    <li>Revisa la lista de <b>Lote de hoy</b> sin aprobarla, para ver cómo se ve.</li>
+    <li>Ubica el <b>botón rojo</b> y la campana del sonido.</li>
+  </ol>
+  <h3>Un día normal (sugerencia)</h3>
+  <ol>
+    <li><b>Al entrar:</b> atiende primero «Acaban de contestar».</li>
+    <li>Revisa y aprueba el <b>Lote de hoy</b>.</li>
+    <li>Trabaja <b>lo que sigue por prioridad</b>: cotizaciones primero, luego los calientes.</li>
+    <li>Usa la <b>Ráfaga</b> para los que solo necesitan un recordatorio.</li>
+    <li>Cada vez que llegue un comprobante, pásalo a Caja enseguida.</li>
+    <li><b>Al cerrar el día:</b> descarta con su motivo a los que ya no van, programa los mensajes de mañana y mira tus Resultados.</li>
+  </ol>
+</div>
+
+<!-- 9 -->
+<div class="seccion">
+  <div class="num">Parte 9</div>
+  <h2>Preguntas frecuentes</h2>
+  <table>
+    <tr><th style="width:38%">Si pasa esto…</th><th>…haz esto</th></tr>
+    <tr><td>La tarjeta dice que no se le puede escribir por el QR.</td><td>Lee el motivo y cuándo sí se puede. Puede ser que el cliente volvió a escribir por el oficial (ahí lo atiende Juan o la vendedora), que pidió que no le escribamos o que se llegó al límite del día.</td></tr>
+    <tr><td>El cliente volvió a escribir por el WhatsApp oficial.</td><td>Esa conversación es de Juan o de la vendedora. Tú no escribes hasta que esa ventana se cierre otra vez. La tarjeta te lo indica.</td></tr>
+    <tr><td>Un mensaje no salió.</td><td>La pantalla dice por qué y tu texto no se borra. Corrige lo que indique y vuelve a enviar.</td></tr>
+    <tr><td>La caja de escribir no deja enviar ni programar.</td><td>Seguramente la Zona está pausada (hay un aviso arriba). Solo Gerencia la reanuda.</td></tr>
+    <tr><td>El cliente pide un descuento mayor.</td><td>Solo puedes dar hasta el tope que puso Gerencia. Si pide más, consúltalo con Gerencia. No lo prometas.</td></tr>
+    <tr><td>El cliente pregunta por la entrega.</td><td>Calcula el envío desde «Cerrar venta». La entrega la coordina después la vendedora a la que le toque la venta.</td></tr>
+    <tr><td>Caja rechazó un comprobante.</td><td>Lee el motivo y explícale al cliente con calma qué falta.</td></tr>
+    <tr><td>Quiero que Juan siga con un cliente.</td><td>Toca «Devolver al asistente» y déjale una nota si hace falta.</td></tr>
+    <tr><td>Un cliente ya no va a comprar.</td><td>Toca «Descartar» y elige el motivo. Así no lo vuelves a ver en tu lista.</td></tr>
+    <tr><td>Vi algo raro o un error grande.</td><td>Toca el botón rojo «Pausar la Zona» y avísale a Gerencia.</td></tr>
+  </table>
+  <p class="nota">En el sistema también está la <b>Guía</b> (busca «zona de ataque»), con estas mismas explicaciones.</p>
+</div>
+
+<!-- HOJA DE UNA PÁGINA -->
+<div class="seccion hoja">
+  <span class="sello" style="background:var(--azul);color:#fff">HOJA PARA TENER A LA MANO</span>
+  <h2 style="margin-top:8pt">Zona de Ataque en una página</h2>
+  <p><b>Dónde:</b> CRM › Zona de Ataque. <b>Tu trabajo:</b> retomar por el WhatsApp de seguimiento a los clientes que Sofía te pasó, cerrar la venta y mandar el comprobante a Caja.</p>
+  <div class="col">
+    <div>
+      <h3>Cada día</h3>
+      <ol>
+        <li>Primero, «Acaban de contestar».</li>
+        <li>Revisa y aprueba el «Lote de hoy».</li>
+        <li>Cotizaciones primero, luego los calientes.</li>
+        <li>«Ráfaga» para los recordatorios.</li>
+        <li>Comprobante que llega, comprobante que va a Caja.</li>
+        <li>Al cierre: descartar con motivo y programar lo de mañana.</li>
+      </ol>
+      <h3>Botones</h3>
+      <ul>
+        <li><b>Enviar</b> ya · <b>Programar</b> para luego</li>
+        <li><b>Sugerir:</b> 3 versiones del mensaje</li>
+        <li><b>Devolver al asistente</b> · <b>Descartar</b></li>
+        <li><b>Cerrar venta:</b> producto, cotización, envío, factura</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Nunca</h3>
+      <ul>
+        <li>Escribir por el WhatsApp oficial.</li>
+        <li>Escribirle a quien Sofía no te pasó.</li>
+        <li>Meterte donde está Juan en vivo o una persona.</li>
+        <li>Dar por pagado sin que Caja valide.</li>
+        <li>Descuentos fuera del tope de Gerencia.</li>
+        <li>Inventar precios, plazos o promociones.</li>
+        <li>Escribirle a quien pidió BAJA.</li>
+      </ul>
+      <h3>Si algo sale mal</h3>
+      <p>Lee lo que dice la pantalla: siempre explica por qué. Si es grave, toca el <b>botón rojo «Pausar la Zona»</b> y avisa a Gerencia. Solo Gerencia reanuda.</p>
+    </div>
+  </div>
+  <div class="franja">Tú cierras la venta. <b>Caja confirma el pago.</b> La vendedora hace la entrega.</div>
+</div>
+
+</body>
+</html>

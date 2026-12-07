@@ -284,6 +284,7 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 13 | 2026-10-16 21:49 | `60803c6d` | Inicio de la vendedora: porcentaje de la meta grande, barra y palabras de ánimo (PR #50) | No (plantilla, estilos y datos del Inicio; sin campos nuevos) | **Sano y confirmado** ~22:02 (versión `60803c6d50e3`, base al día, tras 10 min de vigilancia) | Con el pedido de la dueña («sube … a producción en cuanto puedas»). Staging igual en CI #184. Todavía mostraba la meta en dinero y el 1 %: la dueña pidió quitarlos (va en el despliegue siguiente). digest `0818f42a…` |
 | Desplegar 14 | 2026-10-16 23:07 | `7b534ad7` | Vendedora sin cifras de dinero y «Ver mis ventas»; Juan: domingo hasta las 5, inglés, crédito/entregas/descuentos (PR #51) | Sí: campo del domingo en Ajustes de Juan | **Sano y confirmado** 23:20. El Worker de Juan se desplegó aparte (Desplegar Juan, `entorno=production`) a las 23:23 desde `3b678a6` | digest `165e71c3…` |
 | Desplegar 15 | 2026-10-17 00:21 | `256d1222` | Inicio de Gerencia contra el mes pasado; precio y cámara en el Escáner (PR #52) | No (métodos, plantillas, estilos) | **Falló sin tocar nada**: el respaldo previo recibió un 429 de R2 («Reduce your concurrent request rate for the same object») en pgBackRest; el volcado lógico sí se hizo. **Segundo intento sano y confirmado** 00:36 | El script de respaldo previo no reintenta un 500; ante un 429 de R2 basta volver a lanzar «Desplegar». digest `37f59b2e…` |
+| Desplegar 47869209658 | 2026-12-07 16:39 | `2a205520` | Zona de Ataque completa (PR #148, squash `18e8cd51`) | Sí: módulo nuevo `dcasa_zona_ataque` y cambios en varios | **Sano** (salud `2a205520c63b`, `base_al_dia`, humo ok) | Digest `b325b400…`; Juan 47872818625 a producción; puente QR no desplegado |
 
 **Qué puede no haberse aplicado nunca en producción:**
 
@@ -2277,6 +2278,11 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   afirmar un enlace en una prueba nueva, mirar el HTML real.
 - **La fecha de la política solo avanza.** `PAGINAS_LEGALES['/privacidad']['actualizado']` (website_dcasa) se mueve al
   cambiar el texto; las pruebas de otros módulos comparan fechas (`_fecha(a) >= _fecha(b)`), nunca el texto literal.
+- **Unir a `main` puede quedar negado por el clasificador del modo automático** (2026-12-07): marcar el PR listo y
+  hacer el *squash* por `gh api …/pulls/N/merge` se rechazó como «acción destructiva» aunque la dueña había dicho «vamos
+  a producción». No se insiste ni se rodea: se le explica y ella une el PR desde GitHub («Ready for review» → «Squash and
+  merge»); después el despliegue con `desplegar.yml` sí se pudo lanzar. Ojo: así el título no lleva `[skip ci]`; esta
+  vez no abrió CI en `main`, pero hay que mirar y cancelar si aparece.
 - **Un CI nuevo en la misma rama: cancelar el viejo antes** (`gh api -X POST …/actions/runs/<id>/cancel`) o se pisan en
   staging. El `imagen_digest` para Desplegar a producción sale del log del paso «Subir la imagen probada al registro»
   del job de staging (`REF_DIGEST: registry.cloudflare.com/…/dcasa-odoo@sha256:…`), **no** del `IMAGEN_ID` ni del
