@@ -11,7 +11,7 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-07: Zona de Ataque construida y PAUSADA a pedido de la dueña (sin producción)
-0. **Zona de Ataque EN PRODUCCIÓN (2026-12-07, `2a205520c63b`, PR #148).** **Sigue:** conectar el WhatsApp de seguimiento (el QR, `puente-wa`) en producción con el «sí» de la dueña —sin él la Zona no puede escribir—, y que Gerencia complete CRM › Zona de Ataque › Puesta en marcha. Manual de inducción: `docs/manual_zona_de_ataque/Manual_Zona_de_Ataque.pdf`. La regla alternativa de los 30 días sigue apagada.
+0. **Zona de Ataque EN PRODUCCIÓN (2026-12-07, `2a205520c63b`, PR #148).** El módulo no se instaló solo (faltaba en `ODOO_MODULES`); la dueña lo activa desde Aplicaciones. **Primero:** subir el arreglo `8dd0b58` (lista de arranque + prueba) en la próxima actualización, con su «sí». **Sigue:** conectar el WhatsApp de seguimiento (el QR, `puente-wa`) en producción con el «sí» de la dueña —sin él la Zona no puede escribir—, y que Gerencia complete CRM › Zona de Ataque › Puesta en marcha. Manual de inducción: `docs/manual_zona_de_ataque/Manual_Zona_de_Ataque.pdf`. La regla alternativa de los 30 días sigue apagada.
 1. **Retomar la Zona de Ataque (historial):** todo el plan, el orden de lo que falta y lo que NO se debe hacer sin su «sí» está en [RELEVO_ZONA_DE_ATAQUE.md](RELEVO_ZONA_DE_ATAQUE.md). Antes de cualquier producción: cerrar el dinero (C1), los permisos, correr todo junto y mostrarle capturas.
 
 ## Estado al 2026-12-06 (noche): Zona de Ataque diseñada con 103 respuestas de la dueña — espera su «sí» para programar

@@ -2278,6 +2278,10 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   afirmar un enlace en una prueba nueva, mirar el HTML real.
 - **La fecha de la política solo avanza.** `PAGINAS_LEGALES['/privacidad']['actualizado']` (website_dcasa) se mueve al
   cambiar el texto; las pruebas de otros módulos comparan fechas (`_fecha(a) >= _fecha(b)`), nunca el texto literal.
+- **Un módulo nuevo tiene que entrar en `ODOO_MODULES`** (`docker/entrypoint.sh`) (2026-12-07): la Zona de Ataque
+  subió a producción sin instalarse y su menú no apareció; las pruebas (que instalan todo con `scripts/test.sh`) no lo
+  notaban. Ahora `scripts/tests/test_modulos_de_arranque.py` (en el lint del CI) falla si falta uno. Al revisar staging,
+  **abrir el menú nuevo**, no solo la salud: la salud estaba en verde y el módulo no existía.
 - **Unir a `main` puede quedar negado por el clasificador del modo automático** (2026-12-07): marcar el PR listo y
   hacer el *squash* por `gh api …/pulls/N/merge` se rechazó como «acción destructiva» aunque la dueña había dicho «vamos
   a producción». No se insiste ni se rodea: se le explica y ella une el PR desde GitHub («Ready for review» → «Squash and
