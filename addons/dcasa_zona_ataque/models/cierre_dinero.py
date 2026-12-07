@@ -1,0 +1,68 @@
+"""Lo que nadie escribe a mano: el estado de pago de una factura y las marcas de la Zona en una venta.
+
+La revisión de dinero (2026-12-07) mostró que quien puede escribir en su PROPIA factura (la regla «Personal
+Invoices» de Odoo) podía dejar ``payment_state = 'paid'`` sin ningún pago, y con eso conseguir el cierre, la
+atribución y la comisión; y que quien arma una venta podía ponerle a mano ``dcasa_za_caso_id`` (atribuírsela a un
+caso ajeno) o ``dcasa_za_cerrada_en``. Ahora:
+
+* ``account.move``: el estado de pago y el saldo (``payment_state``, ``amount_residual``,
+  ``amount_residual_signed``) y el pago del que viene un asiento (``origin_payment_id``) solo los escribe el servidor
+  (``sudo``): es lo que hace Odoo al conciliar un pago. Quien escribe por la pantalla o por RPC no puede, tenga el
+  permiso que tenga.
+* ``sale.order``: ``dcasa_za_caso_id``, ``dcasa_za_cerrada_en`` y ``dcasa_za_pago_visto_en`` solo las escribe el
+  servidor. Lo que llegue de afuera al crear se descarta; al escribir, se rechaza.
+
+Y aunque alguien lograra escribir el estado por otro camino, la Zona no se fía de él: cierra solo con un pago REAL
+(``dcasa.za.caso._za_factura_con_pago_real``).
+"""
+from odoo import api, models
+from odoo.exceptions import AccessError, UserError
+
+CAMPOS_DE_PAGO = frozenset({'payment_state', 'amount_residual', 'amount_residual_signed'})
+CAMPOS_DE_PAGO_AL_ESCRIBIR = CAMPOS_DE_PAGO | {'origin_payment_id'}
+CAMPOS_DE_LA_VENTA_DE_LA_ZONA = ('dcasa_za_caso_id', 'dcasa_za_cerrada_en', 'dcasa_za_pago_visto_en')
+
+
+class AccountMovePagoDelServidor(models.Model):
+    _inherit = 'account.move'
+
+    def write(self, vals):
+        if not self.env.su and CAMPOS_DE_PAGO_AL_ESCRIBIR & set(vals):
+            raise AccessError(self.env._(
+                'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja registra '
+                'el pago.'))
+        return super().write(vals)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su and any(CAMPOS_DE_PAGO & set(vals) for vals in vals_list):
+            raise AccessError(self.env._(
+                'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja registra '
+                'el pago.'))
+        return super().create(vals_list)
+
+
+class SaleOrderMarcasDeLaZona(models.Model):
+    _inherit = 'sale.order'
+
+    @api.model
+    def default_get(self, fields_list):
+        valores = super().default_get(fields_list)
+        if not self.env.su:
+            for campo in CAMPOS_DE_LA_VENTA_DE_LA_ZONA:
+                valores.pop(campo, None)
+        return valores
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            vals_list = [{k: v for k, v in vals.items() if k not in CAMPOS_DE_LA_VENTA_DE_LA_ZONA}
+                         for vals in vals_list]
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su and any(campo in vals for campo in CAMPOS_DE_LA_VENTA_DE_LA_ZONA):
+            raise UserError(self.env._(
+                'A qué caso de la Zona de Ataque pertenece una venta y cuándo se devolvió al panel de ventas lo pone '
+                'el sistema: no se cambia a mano.'))
+        return super().write(vals)

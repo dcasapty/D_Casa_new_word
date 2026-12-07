@@ -152,14 +152,16 @@ class TestLasVersiones(MedicionCase):
 class TestLaComisionDeUnaVenta(MedicionCase):
 
     def test_venta_cerrada_directo_por_la_zona_es_toda_la_comision_de_una_vendedora(self):
-        self.cifras(comision=5.0, reparto=30.0)
+        """Sin dividir la entrega (Gerencia lo apagó) la Zona se queda con toda la comisión, aunque una vendedora la
+        entregue. Con el interruptor encendido se divide: eso lo prueba ``TestPagoUnicoIgualADosPagos``."""
+        self.cifras(comision=5.0, reparto=30.0, dividir_entrega=False)
         partner, _c, _l, caso = self.caso_nuevo('Directa', '61200010')
         orden = self.pedido(partner, 200.0)
         orden.sudo().write({'dcasa_za_caso_id': caso.id})
         self.factura(partner, 200.0, cobro=dia(1), orden=orden)
         venta = la_venta(caso)
-        self.assertEqual((venta.canal_de_compra, venta.comision_estado, venta.vendedora_id), ('chat', 'calculada',
-                                                                                              self.env['res.users']))
+        self.assertEqual((venta.canal_de_compra, venta.comision_estado), ('chat', 'calculada'))
+        self.assertFalse(venta.calculo['resultado']['dividida'])
         asientos = self.Libro.search([('atribucion_id', '=', venta.id)])
         self.assertEqual([(a.tipo, a.centavos, a.usuario_id) for a in asientos], [('comision', 1000, self.persona)])
         self.assertEqual(self.Libro._saldos(self.persona)[self.persona.id]['pendiente'], 1000)
