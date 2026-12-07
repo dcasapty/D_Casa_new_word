@@ -293,7 +293,8 @@ class DcasaConversacion(models.Model):
         """Cuándo puede salir el próximo primer mensaje: ``None`` = ahora; si no, la hora (UTC) programada.
 
         Respeta el horario laboral, el tope del día (lo que no cabe, sale el día siguiente) y los minutos entre uno y
-        otro.
+        otro. ``qr_primeros_por_dia`` = 0 es SIN TOPE (docs/ZONA_DE_ATAQUE.md, C4): ningún día se da por lleno, así que
+        el tope nunca difiere un mensaje (los minutos entre uno y otro y el horario siguen como estén).
         """
         ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
         ahora = ahora or fields.Datetime.now()
@@ -303,11 +304,12 @@ class DcasaConversacion(models.Model):
             [('create_date', '>=', ahora - timedelta(days=MAX_DIAS_PARA_PROGRAMAR + 2))])._vigentes()
         momentos = sorted(c.sale_en or c.create_date for c in recientes)
         espacio = timedelta(minutes=ajustes.qr_minutos_entre_primeros)
+        tope = ajustes.qr_primeros_por_dia   # 0 = sin tope
         candidato = H.siguiente_horario_laboral(ahora, horario) or ahora
         for _dia in range(MAX_DIAS_PARA_PROGRAMAR):
             dia = H.a_local(candidato, horario).date()
             del_dia = [m for m in momentos if H.a_local(m, horario).date() == dia]
-            if len(del_dia) < ajustes.qr_primeros_por_dia:
+            if not tope or len(del_dia) < tope:
                 if del_dia:
                     candidato = max(candidato, del_dia[-1] + espacio)
                 candidato = H.siguiente_horario_laboral(candidato, horario) or candidato
@@ -390,8 +392,7 @@ class DcasaConversacion(models.Model):
             conv.id, texto, ids_adjuntos, programar_para=cuando.isoformat() if cuando else None, tomar_de=tomar_de)
         if origen and origen != conv:
             origen._aviso(self.env._(
-                '%(quien)s siguió a este cliente por el WhatsApp de seguimiento (%(cel)s).',
-                quien=self.env.user.name, cel=conv.celular or conv.id_externo))
+                '%(quien)s siguió a este cliente por el WhatsApp de seguimiento.', quien=self.env.user.name))
         conv._aviso(self.env._('%(quien)s le escribió primero por el WhatsApp de seguimiento%(cuando)s.',
                                quien=self.env.user.name,
                                cuando=self.env._(' (sale el %s)', H.texto_fecha_hora(cuando, ajustes.horario()))

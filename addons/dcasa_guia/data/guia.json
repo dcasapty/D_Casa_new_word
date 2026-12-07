@@ -2986,7 +2986,7 @@
     "volver a escribir",
     "segundo numero"
    ],
-   "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (máximo 15), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
+   "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (de fábrica 10; con 0 no hay tope, pero el puente de WhatsApp tiene su propio tope de 15 que hay que cambiar también allá), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
   },
   {
    "id": "juan-cotizaciones-vencen",
@@ -3022,6 +3022,26 @@
     "respuestas",
     "entrenar",
     "preguntas frecuentes"
+   ]
+  },
+  {
+   "id": "juan-nombres-y-paginas",
+   "categoria": "tienda",
+   "grupo": "Conversaciones",
+   "titulo": "Decirle a Juan y a la Zona qué tiendas no nombrar y qué páginas sí pueden mandar",
+   "logras": "En Ajustes de Juan, en «Textos», escribes (una por línea) las otras tiendas que Juan y la Zona de Ataque nunca nombran y las páginas que sí se pueden mandar a un cliente además de dcasapty.com. Si un mensaje nombra una de esas tiendas o trae un enlace que no está en la lista, la guardia le quita esa parte antes de que salga.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
+   },
+   "nota": "Las dos listas vienen vacías: pon solo lo que tú conozcas. Un nombre o una página por línea; las páginas sin «https://» (por ejemplo tienda.ejemplo.com). Solo Gerencia las cambia. La guardia también quita sola los números de teléfono o de cuenta que no sean los de D'CASA y cualquier enlace raro, aunque no los hayas puesto aquí.",
+   "palabras": [
+    "competencia",
+    "otras tiendas",
+    "no nombrar",
+    "paginas permitidas",
+    "enlaces",
+    "guardia de juan",
+    "palabras prohibidas"
    ]
   },
   {
@@ -3617,6 +3637,36 @@
    ]
   },
   {
+   "id": "agentes-ia",
+   "categoria": "administrar",
+   "grupo": "Brian",
+   "titulo": "Crear, ver y quitar los agentes de IA y sus llaves",
+   "logras": "En Brian › Agentes de IA creas a cada agente (Hark, Claude, Grok Bot…) con su llave, ves cuáles están activos, cuándo hicieron algo por última vez, cuántas acciones llevan hoy y cuáles esperan tu permiso, y los frenas a todos con «Pausar agentes». La misma pantalla trae la dirección del MCP y cómo pegar la llave en el programa del agente.",
+   "nota": "Solo Gerencia y administración; reanudar a los agentes pausados es solo de Gerencia. La llave se muestra una sola vez: cópiala y guárdala, porque no se vuelve a ver (si se pierde, «Renovar llave»). Una llave global, la que se crea en «Mis preferencias», no sirve: el MCP la rechaza. «Desactivar» archiva al agente y quita sus llaves, pero lo que hizo se conserva.",
+   "destino": {
+    "menu": "dcasa_brian.menu_brian_agentes"
+   },
+   "brian": "¿Los agentes de IA están pausados?",
+   "palabras": [
+    "agentes de ia",
+    "agente",
+    "hark",
+    "grok",
+    "claude",
+    "chatgpt",
+    "muse",
+    "llave",
+    "llave de api",
+    "mcp",
+    "pausar agentes",
+    "reanudar agentes",
+    "crear agente",
+    "quitar llave",
+    "renovar llave",
+    "conectar un agente"
+   ]
+  },
+  {
    "id": "brian-notas-de-voz",
    "categoria": "administrar",
    "grupo": "Brian",
@@ -4193,7 +4243,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cambiar los mensajes que propone Sofía",
-   "logras": "En CRM › Configuración › Sofía › Mensajes de Sofía cambias el texto de cada mensaje (seguimiento, cotización que vence, pedir datos, WhatsApp de seguimiento). Puedes usar {nombre}, {vendedora}, {interes}, {cotizacion}, {vence}, {para_cuando}, {que_falta} y {apartado} (el número del pedido apartado).",
+   "logras": "En CRM › Configuración › Sofía › Mensajes de Sofía cambias el texto de respaldo de cada mensaje (seguimiento, cotización que vence, pedir datos, WhatsApp de seguimiento). Sofía escribe cada mensaje con IA mirando la conversación del cliente y la vendedora lo ve con una etiqueta «Escrito por IA»; la puede editar o pedir que lo redacte de nuevo. Este texto de siempre solo sale cuando la IA no está o no sirve. Puedes usar {nombre}, {vendedora}, {interes}, {cotizacion}, {vence}, {para_cuando}, {que_falta} y {apartado} (el número del pedido apartado).",
    "nota": "Solo Gerencia. No pongas precios ni cifras: eso lo confirma la vendedora con las reglas vigentes. Los ajustes (revisar cada mañana, el resumen por Telegram) están en Ajustes de Juan, en el grupo «Sofía».",
    "destino": {
     "menu": "dcasa_sofia.menu_sofia_plantillas"
@@ -4204,6 +4254,242 @@
     "cambiar mensaje",
     "texto del seguimiento",
     "sofia ajustes"
+   ]
+  },
+  {
+   "id": "zona-ataque",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros (Mis casos, Todos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Esperan persona) te dejan ver una parte de la lista. Cada tarjeta dice por qué cayó ahí, cuánto lleva sin respuesta, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» te deja elegir el motivo y listo. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites, «Ráfaga» te lleva de a un cliente con un toque cada uno, «Lote de hoy» es la lista que armó Sofía: la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
+   "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy y las horas que llevas conectada. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿Qué clientes tiene la Zona de Ataque?",
+   "palabras": [
+    "zona de ataque",
+    "cerrar venta",
+    "nuevo cliente",
+    "tres versiones del mensaje",
+    "rafaga",
+    "lote de hoy",
+    "comprobante a caja",
+    "ataque",
+    "cerrar ventas",
+    "seguimiento",
+    "cotizaciones sin pagar",
+    "clientes sin respuesta",
+    "whatsapp de seguimiento",
+    "qr",
+    "boton rojo",
+    "pausar",
+    "persona de la zona",
+    "cola de seguimiento",
+    "programar mensaje",
+    "tomar el cliente",
+    "devolver al asistente",
+    "descartar cliente",
+    "clientes que contestaron",
+    "tablero de la zona"
+   ]
+  },
+  {
+   "id": "zona-ataque-ajustes",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente y las palabras que cuentan como intención de compra. Todo viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "palabras": [
+    "ajustes de la zona",
+    "descuento de la zona",
+    "boton rojo",
+    "pausar la zona",
+    "reanudar la zona",
+    "personas nuevas por dia",
+    "senales de compra",
+    "intencion de compra",
+    "orden de la cola"
+   ]
+  },
+  {
+   "id": "zona-puesta-en-marcha",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver qué falta encender para que la Zona de Ataque funcione",
+   "logras": "En CRM › Zona de Ataque › Puesta en marcha ves, en una lista corta y en palabras sencillas, qué falta llenar o encender para que cada cosa de la Zona funcione. Arriba te dice si todo está listo o cuántas cosas te faltan. Abajo hay grupos que puedes abrir y cerrar (quién trabaja la Zona, el WhatsApp de seguimiento, cerrar las ventas, a quién le pasa Sofía, y los resultados y avisos). Cada cosa dice qué es, qué pasa si falta, cómo está ahora (listo, falta, con cuidado u opcional) y trae un botón que te lleva a la pantalla exacta donde se arregla. El botón «Comprobar de nuevo» vuelve a mirar todo.",
+   "nota": "Solo Gerencia y administración. Es solo una guía: desde esa pantalla no se enciende ni se cambia nada, y no te dice qué número poner; eso lo decides tú en cada ajuste. Si algo no se puede comprobar en ese momento, dice «No pude comprobarlo» en vez de adivinar. El tope de personas nuevas por día del puente de WhatsApp se confirma aparte: la pantalla te lo recuerda cuando lo dejas sin tope. Si no ves el botón de una cosa, es porque la arregla un administrador.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_puesta"
+   },
+   "brian": "¿Qué le falta a la Zona de Ataque para funcionar?",
+   "palabras": [
+    "puesta en marcha",
+    "poner en marcha la zona",
+    "que falta para la zona",
+    "que falta encender",
+    "zona de ataque",
+    "configurar la zona",
+    "tope por hora",
+    "rafaga apagada",
+    "lote apagado",
+    "whatsapp de seguimiento",
+    "lista de pendientes de la zona"
+   ]
+  },
+  {
+   "id": "zona-comprobantes",
+   "categoria": "facturar",
+   "grupo": "Cobrar",
+   "titulo": "Validar los comprobantes de pago de la Zona de Ataque",
+   "logras": "En Facturación › Clientes › Comprobantes de la Zona ves los comprobantes que la persona de la Zona te manda cuando un cliente paga: la imagen queda al lado del pedido y del monto esperado. Si cuadra, tocas «Validar» y el pago queda registrado igual que con «Pagar»; si no, tocas «Rechazar» y escribes el motivo para que la persona le avise al cliente.",
+   "nota": "Solo Caja (y Gerencia o contabilidad) confirma un pago: la persona de la Zona y los agentes de IA solo mandan el comprobante o dejan su opinión de «cuadra» o «no cuadra», que no valida nada. El primer abono es de al menos la mitad del total; si es menos, lo registra Gerencia. El comprobante es un dato sensible: no se le muestra a ningún agente. Cuando el pago queda registrado, la venta vuelve sola al panel de ventas y le toca a una vendedora para la entrega.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_comprobantes"
+   },
+   "palabras": [
+    "comprobante",
+    "comprobantes de pago",
+    "validar un pago",
+    "rechazar un comprobante",
+    "zona de ataque",
+    "transferencia",
+    "yappy",
+    "el cliente ya pago",
+    "pago de la zona"
+   ],
+   "grupos": [
+    "dcasa_base.group_caja",
+    "account.group_account_user",
+    "account.group_account_manager",
+    "base.group_system"
+   ]
+  },
+  {
+   "id": "zona-ataque-cliente-propio",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Registrar un cliente que conseguiste tú (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque, con «Nuevo cliente», escribes el celular del cliente que conseguiste por tu cuenta (y su nombre, si lo sabes). Se crea su ficha —o se usa la que ya tiene ese celular, nunca se repite— y queda marcada «Cliente de la Zona». Entra a tu cola como «Lo consiguió la Zona por su cuenta»: se distingue de los que pasaron por Juan y por las vendedoras. El primer mensaje sale por el WhatsApp de seguimiento, con los mismos frenos que los demás.",
+   "nota": "Solo la persona de la Zona y Gerencia. La marca «Cliente de la Zona» no la ven las vendedoras. No se registra a alguien del equipo, a quien pidió que no le escribamos, a una ficha archivada, a quien ya está en la cola ni a quien ahora mismo está hablando con Juan o con una vendedora por el WhatsApp oficial: ese ya tiene quien lo atienda. Tampoco a quien ya tiene una cotización o un pedido abierto, una factura por cobrar, una compra anterior o un chat con una vendedora: su venta ya venía en camino y no sería de la Zona. Si de verdad lo consiguió la Zona, Gerencia lo registra escribiendo el motivo.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "cliente de la zona",
+    "cliente propio",
+    "registrar cliente",
+    "nuevo cliente de la zona",
+    "consiguio por su cuenta",
+    "ficha marcada"
+   ]
+  },
+  {
+   "id": "zona-ataque-envio-masivo",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Aprobar el envío masivo del día (Zona de Ataque)",
+   "logras": "Cada mañana Sofía arma la lista de los clientes nuevos a los que hoy se les puede escribir por el WhatsApp de seguimiento. La ves cliente por cliente, con el mensaje exacto que le llegaría y a qué hora saldría. Cada mensaje lo escribe la IA leyendo lo que ese cliente conversó, y debajo dice «Escrito por IA» (o «Plantilla de respaldo» si la IA no pudo): puedes pedir «Redactar de nuevo con IA» o editarlo tú. Quitas a quien no quieras y, cuando está bien, la apruebas tú sola. Lo que no cabe en el límite por hora queda programado y cada cliente dice cuándo sale. Después ves cuántos contestaron, cuántos compraron y cuántos pidieron que no les escribamos.",
+   "nota": "Solo la persona de la Zona aprueba (ni Gerencia ni un agente por ella) y solo su lista. No sale nada hasta que la apruebes, ni con el botón rojo puesto. Si apruebas antes de que la IA termine de escribir, esos mensajes salen con el texto de respaldo. Necesita que Gerencia haya puesto cuántos clientes por hora en Ajustes: viene vacío y sin ese número no se aprueba. A quien pidió que no le escribamos, o ya no tiene su cotización o su apartado, se le salta y la lista dice por qué.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿Cómo va el envío masivo de hoy en la Zona de Ataque?",
+   "palabras": [
+    "envio masivo",
+    "lista de sofia",
+    "lista de hoy",
+    "aprobar lista",
+    "mensajes personalizados",
+    "limite por hora",
+    "rafaga",
+    "bajas"
+   ]
+  },
+  {
+   "id": "zona-ataque-envio-masivo-lista",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver los envíos masivos y cambiar sus mensajes (Zona de Ataque)",
+   "logras": "En CRM › Configuración › Zona de Ataque › Envíos masivos ves cada lista (quién la aprobó, cuántos salieron, cuántos están programados o se saltaron y por qué) y, por cliente, si contestó, si compró o si pidió que no le escribamos. En «Mensajes del envío masivo» cambias el texto de respaldo (el que sale cuando la IA no pudo escribir el mensaje de un cliente); puedes usar {nombre}, {firma}, {producto}, {cotizacion}, {apartado} y {vence}. Al final siempre sale la frase para darse de baja.",
+   "nota": "Solo Gerencia. Los mensajes no llevan precios ni cifras (los montos los confirma la cotización) ni palabras como «remate». El número de clientes por hora de la ráfaga y del envío masivo se pone en Ajustes de la Zona de Ataque.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_lotes"
+   },
+   "palabras": [
+    "envios masivos",
+    "mensajes del envio masivo",
+    "cambiar mensaje masivo",
+    "resultados del envio",
+    "quien contesto",
+    "bajas del envio"
+   ]
+  },
+  {
+   "id": "zona-ataque-libro",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver lo que hizo la Zona de Ataque (libro, ruta del cliente y esfuerzo)",
+   "logras": "En CRM › Configuración › Zona de Ataque ves el libro de todo lo que pasó con cada cliente (quién, por qué canal y qué), la ruta del cliente (llegó por Juan, pasó a una vendedora, se venció la ventana, entró a la Zona, la Zona le escribió) y cuántos mensajes mandó cada persona por día y cuántas horas estuvo conectada.",
+   "nota": "Solo Gerencia. El libro no se edita ni se borra: un error se corrige con otro asiento.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_libro"
+   },
+   "palabras": [
+    "libro de la zona",
+    "ruta del cliente",
+    "esfuerzo",
+    "mensajes por dia",
+    "horas conectada",
+    "auditoria de la zona"
+   ]
+  },
+  {
+   "id": "zona-ataque-resultados",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver cuánto vende la Zona de Ataque y si se nota (Resultados)",
+   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona, el camino de los clientes (le pasaron, le escribió, respondió, compró), las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
+   "nota": "Solo Gerencia y administración. Una venta es de la Zona si se pagó completa hasta treinta días después del último mensaje que la Zona le mandó al cliente (o desde que cayó en la zona roja); un abono cuenta cuando se completa el pago y las devoluciones se restan. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_resultados"
+   },
+   "brian": "¿Cuánto ha vendido la Zona de Ataque este mes?",
+   "palabras": [
+    "resultados de la zona",
+    "cuanto vende la zona",
+    "tasa de cierre",
+    "antes y despues de la zona",
+    "recuperado",
+    "cotizaciones muertas",
+    "ventas atribuidas",
+    "ventas de la zona",
+    "embudo",
+    "ruta del cliente"
+   ]
+  },
+  {
+   "id": "zona-ataque-comision",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Poner la comisión de la Zona de Ataque y anotar lo que se le paga",
+   "logras": "En CRM › Configuración › Zona de Ataque › Cifras de la comisión pones lo que gana la Zona: la comisión de una venta que cierra directo (la misma de una vendedora), qué parte es de la Zona cuando la venta se divide con una vendedora y el bono por meta (sin techo ni umbral, porque no tiene salario). Todo viene vacío: mientras no pongas una cifra, no se calcula nada. Cada cambio guardado es una versión nueva que rige desde ese momento hacia adelante; lo ya acreditado no se recalcula. En Resultados, en la sección Comisión, ves lo ganado, lo pagado y lo que se le debe a cada persona, y con Anotar pago dejas escrito lo que ya le pagaste.",
+   "nota": "Solo Gerencia. El libro de la comisión no se edita ni se borra: un error se corrige con otro asiento, y una devolución resta con un asiento contrario. La parte de la vendedora en una venta dividida solo queda calculada y escrita; no se le mueve nada en su cuenta. La comisión del sitio web no se toca.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_comision_reglas"
+   },
+   "palabras": [
+    "comision de la zona",
+    "cifras de la comision",
+    "bono por meta de la zona",
+    "dividir la comision",
+    "pagar a la zona",
+    "libro de la comision",
+    "anotar pago"
    ]
   },
   {

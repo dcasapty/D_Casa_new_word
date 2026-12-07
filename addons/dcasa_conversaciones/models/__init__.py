@@ -12,6 +12,8 @@ from . import conversacion_panel, conversacion_panel_extra, conversacion_panel_c
 # El WhatsApp de seguimiento: escribir primero por el QR (2026-12-02, docs/SEGUIMIENTO_QR.md).
 from . import seguimiento_qr
 from . import cliente_worker_panel, panel_juan, panel_reparto, telegram_consola
+# La guardia de salida y las tres versiones (Zona de Ataque, contrato C2 de docs/ZONA_DE_ATAQUE.md).
+from . import cliente_worker_revisar
 # Comentarios de Instagram y Facebook que atendió Juan (2026-11-12).
 from . import comentario
 # «Costos de IA»: anotar que Meta ya cobró y ver lo consumido desde el último pago (2026-11-12).
@@ -23,6 +25,8 @@ from . import brian_voz
 from . import sale_origen
 # Brian lee el Resumen, el Reparto y las cotizaciones que vencen solas (2026-11-06).
 from . import herramientas_conversaciones
+# Brian lee y contesta conversaciones, para Gerencia y los agentes de IA por el MCP (2026-12-06, contrato C3).
+from . import brian_conversaciones
 # El horario de la tienda en el sitio (Visítanos y el pie), de estos mismos ajustes (2026-11-13).
 from . import horario_sitio
 # Solo para el entorno de prueba.

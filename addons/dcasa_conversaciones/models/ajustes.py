@@ -57,8 +57,18 @@ MODELOS_POR_PROVEEDOR = {
 }
 NIVELES_IA = ('rapido', 'inteligente')
 TIPOS_PRECIO = ('entrada', 'salida', 'cache')
+# «Primeros mensajes por día» (WhatsApp de seguimiento): 0 = SIN TOPE (docs/ZONA_DE_ATAQUE.md, contrato C4). El máximo
+# es el mismo que acepta el puente en LIMITE_FRIOS_DIA (puente-wa/contenedor/lib/ritmo.mjs, MAX_FRIOS_DIA).
+MAX_PRIMEROS_POR_DIA = 1000
 MAX_LECCIONES = 20
 MAX_LARGO_LECCION = 300
+# Las listas de la guardia de salida de la Zona de Ataque: los mismos topes que ``juan/src/config.ts``
+# (``listaDeTextos``:
+# 50 × 60 y 20 × 100). Lo que pase de ahí, el Worker lo recorta en silencio; aquí se avisa antes.
+MAX_COMPETIDORES = 50
+MAX_LARGO_COMPETIDOR = 60
+MAX_DOMINIOS_PERMITIDOS = 20
+MAX_LARGO_DOMINIO = 100
 # «Máximo de clientes esperándole a la vez» (reparto): de 0 (sin límite) a esto.
 MAX_ESPERANDO_A_LA_VEZ = 50
 
@@ -106,6 +116,20 @@ def quitar_nombre(texto):
 
 PRIVACIDAD = ""
 PALABRAS_PROHIBIDAS = "remate\ncorre\n¡¡\n!!"
+
+
+def lineas_de_texto(valor, maximo, largo):
+    """Las líneas de un texto como lista limpia: solo textos con algo, sin repetir (sin fijarse en mayúsculas), cada
+    uno recortado a ``largo`` y hasta ``maximo``. Lo que no es un texto (vacío, un número, una lista) no cuenta."""
+    if not isinstance(valor, str):
+        return []
+    salida, vistas = [], set()
+    for cruda in valor.splitlines():
+        linea = cruda.strip()[:largo].strip()
+        if linea and linea.casefold() not in vistas:
+            vistas.add(linea.casefold())
+            salida.append(linea)
+    return salida[:maximo]
 
 
 class JuanAjustes(models.Model):
@@ -244,6 +268,16 @@ class JuanAjustes(models.Model):
     palabras_prohibidas = fields.Text(
         'Palabras prohibidas', default=PALABRAS_PROHIBIDAS,
         help='Una por línea. El asistente no las usa jamás.')
+    competidores = fields.Text(
+        'Otras tiendas que no se nombran',
+        help=f'Una por línea, hasta {MAX_COMPETIDORES}. Nombres de otras tiendas que Juan y la Zona de Ataque nunca '
+             'nombran: si un mensaje las menciona, la guardia le quita esa parte. Viene vacío: pon solo las que tú '
+             'conoces. No hace falta poner mayúsculas ni tildes.')
+    dominios_permitidos = fields.Text(
+        'Otras páginas que se pueden mandar',
+        help=f'Una por línea, hasta {MAX_DOMINIOS_PERMITIDOS}, solo el nombre de la página (por ejemplo '
+             'tienda.ejemplo.com, sin https://). Otras páginas que se pueden mandar a un cliente además de '
+             'dcasapty.com (que ya está permitida). Cualquier otro enlace, la guardia lo quita. Viene vacío.')
     lecciones_aprendidas = fields.Text(
         'Lecciones aprendidas', tracking=True,
         help=f'Una por línea, hasta {MAX_LECCIONES}. Lo que el asistente debe recordar siempre, p. ej. «cuando '
@@ -262,7 +296,9 @@ class JuanAjustes(models.Model):
     qr_primeros_por_dia = fields.Integer(
         'Primeros mensajes por día', default=10, tracking=True,
         help='Cuántas personas que nunca le escribieron a ese número se pueden contactar por día. Lo que no cabe sale '
-             'al día siguiente. Máximo 15 (el tope del puente).')
+             'al día siguiente. 0 = SIN TOPE. Ojo: el puente de WhatsApp tiene su propio tope (15 de fábrica); para '
+             'pasar de 15 o quitarlo hay que cambiarlo también allá (LIMITE_FRIOS_DIA = 0) o seguirá frenando él. '
+             'Máximo 1000.')
     qr_minutos_entre_primeros = fields.Integer(
         'Minutos entre un primer mensaje y otro', default=10, tracking=True,
         help='Para que no salgan todos juntos, como lo haría un robot.')
@@ -485,8 +521,9 @@ class JuanAjustes(models.Model):
     @api.constrains('qr_primeros_por_dia', 'qr_minutos_entre_primeros', 'qr_dias_sin_repetir')
     def _check_qr_seguimiento(self):
         for registro in self:
-            if not 1 <= registro.qr_primeros_por_dia <= 15:
-                raise ValidationError(self.env._('Los primeros mensajes por día van de 1 a 15 (el tope del puente).'))
+            if not 0 <= registro.qr_primeros_por_dia <= MAX_PRIMEROS_POR_DIA:
+                raise ValidationError(self.env._(
+                    'Los primeros mensajes por día van de 1 a %s (0 = sin tope).', MAX_PRIMEROS_POR_DIA))
             if not 0 <= registro.qr_minutos_entre_primeros <= 240:
                 raise ValidationError(self.env._('Los minutos entre un primer mensaje y otro van de 0 a 240.'))
             if not 1 <= registro.qr_dias_sin_repetir <= 365:
@@ -539,6 +576,22 @@ class JuanAjustes(models.Model):
             if any(len(leccion) > MAX_LARGO_LECCION for leccion in lecciones):
                 raise ValidationError(self.env._(
                     'Cada lección admite hasta %s caracteres. Acórtala.', MAX_LARGO_LECCION))
+
+    @api.constrains('competidores', 'dominios_permitidos')
+    def _check_listas_de_la_guardia(self):
+        for registro in self:
+            for campo, maximo, largo, nombre in (
+                    ('competidores', MAX_COMPETIDORES, MAX_LARGO_COMPETIDOR, 'otras tiendas'),
+                    ('dominios_permitidos', MAX_DOMINIOS_PERMITIDOS, MAX_LARGO_DOMINIO, 'páginas')):
+                lineas = [linea.strip() for linea in (registro[campo] or '').splitlines() if linea.strip()]
+                if len(lineas) > maximo:
+                    raise ValidationError(self.env._(
+                        'Son demasiadas %(nombre)s (%(n)s): el máximo es %(max)s. Quita algunas.',
+                        nombre=nombre, n=len(lineas), max=maximo))
+                if any(len(linea) > largo for linea in lineas):
+                    raise ValidationError(self.env._(
+                        'Cada línea de %(nombre)s admite hasta %(largo)s caracteres. Acórtala.',
+                        nombre=nombre, largo=largo))
 
     @api.constrains('reparto_dias_misma_vendedora', 'reparto_activa_minutos', 'reparto_reasignar_minutos',
                     'reparto_max_esperando')
@@ -706,6 +759,20 @@ class JuanAjustes(models.Model):
         return [linea.strip() for linea in (self.palabras_prohibidas or '').splitlines() if linea.strip()]
 
     @api.private
+    def lista_competidores(self):
+        """Las otras tiendas que Juan y la Zona nunca nombran (una por línea; vacío de fábrica; con el tope del
+        Worker)."""
+        self.ensure_one()
+        return lineas_de_texto(self.competidores, MAX_COMPETIDORES, MAX_LARGO_COMPETIDOR)
+
+    @api.private
+    def lista_dominios_permitidos(self):
+        """Otras páginas que se pueden mandar a un cliente además del sitio (vacío de fábrica; con el tope del
+        Worker)."""
+        self.ensure_one()
+        return lineas_de_texto(self.dominios_permitidos, MAX_DOMINIOS_PERMITIDOS, MAX_LARGO_DOMINIO)
+
+    @api.private
     def como_json(self):
         """La configuración tal como la lee el Worker (``GET /dcasa/juan/v1/config``)."""
         self.ensure_one()
@@ -733,6 +800,8 @@ class JuanAjustes(models.Model):
             'mensaje_bienvenida': self.mensaje_bienvenida or '',
             'texto_privacidad_corto': self.texto_privacidad_corto or '',
             'palabras_prohibidas': self.lista_palabras_prohibidas(),
+            'competidores': self.lista_competidores(),
+            'dominios_permitidos': self.lista_dominios_permitidos(),
             'pausa_por_defecto_minutos': self.pausa_por_defecto_minutos,
             'guardar_foto_perfil': bool(self.guardar_foto_perfil),
             'telegram_chats': self.telegram_chats(),

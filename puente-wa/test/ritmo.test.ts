@@ -78,6 +78,33 @@ describe("leerRitmo (variables del Worker)", () => {
     expect(leerRitmo({ LIMITE_POR_MINUTO: "" }).porMinuto).toBe(D.porMinuto);
   });
 
+  it("LIMITE_FRIOS_DIA: los valores positivos se leen como siempre (hasta 1000)", () => {
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: "1" }).friosPorDia).toBe(1);
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: "15" }).friosPorDia).toBe(15);
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: " 20 " }).friosPorDia).toBe(20);
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: "3.6" }).friosPorDia).toBe(4);
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: "1000" }).friosPorDia).toBe(1000);
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: "99999" }).friosPorDia).toBe(1000);
+    expect(leerRitmo({}).friosPorDia).toBe(15);
+  });
+
+  it("LIMITE_FRIOS_DIA = «0» es SIN TOPE (solo un cero escrito)", () => {
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: "0" }).friosPorDia).toBe(0);
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: " 0 " }).friosPorDia).toBe(0);
+    expect(leerRitmo({ LIMITE_FRIOS_DIA: 0 }).friosPorDia).toBe(0);
+  });
+
+  it("LIMITE_FRIOS_DIA: lo vacío, negativo o raro NUNCA abre el tope (vuelve al de fábrica)", () => {
+    for (const raro of ["", "   ", "-1", "-5", "-0", "abc", "NaN", "Infinity", "0.3", "-0.2", undefined, null]) {
+      expect(leerRitmo({ LIMITE_FRIOS_DIA: raro }).friosPorDia, String(raro)).toBe(D.friosPorDia);
+    }
+  });
+
+  it("los demás topes no cambian con el cero de las personas nuevas", () => {
+    const r = leerRitmo({ LIMITE_FRIOS_DIA: "0" });
+    expect(r).toEqual({ ...D, friosPorDia: 0 });
+  });
+
   it("los defaults son conservadores", () => {
     expect(D.porMinuto).toBeLessThanOrEqual(12);
     expect(D.porDia).toBeLessThanOrEqual(500);
@@ -163,5 +190,33 @@ describe("evaluarCuotas", () => {
   it("lo de hace más de un día ya no cuenta", () => {
     const viejos = envios(500, DIA + HORA, "50762222222", true);
     expect(evaluarCuotas({ ...base, esFrio: true, envios: viejos })).toEqual({ ok: true });
+  });
+
+  describe("friosPorDia = 0 (sin tope de personas nuevas)", () => {
+    const sinTope = { ...cfg, friosPorDia: 0, porMinuto: 60, porDia: 5000, porDestinatarioHora: 500 };
+    // 200 personas nuevas distintas en el último día.
+    const muchas = Array.from({ length: 200 }, (_, i) => ({ ts: AHORA - 3 * HORA, para: `5076${String(i).padStart(7, "0")}`, frio: true }));
+
+    it("nunca contesta «frios»: una persona nueva más pasa aunque ya haya cientos hoy", () => {
+      const r = evaluarCuotas({ ...base, cantidad: 1, esFrio: true, cfg: sinTope, envios: muchas });
+      expect(r).toEqual({ ok: true });
+    });
+
+    it("con el mismo historial y un tope positivo SÍ frena (nada cambia con valores positivos)", () => {
+      for (const tope of [1, 3, 15, 200]) {
+        const r = evaluarCuotas({ ...base, cantidad: 1, esFrio: true, cfg: { ...sinTope, friosPorDia: tope }, envios: muchas });
+        expect(r, `tope ${tope}`).toMatchObject({ ok: false, limite: "frios" });
+      }
+      expect(evaluarCuotas({ ...base, cantidad: 1, esFrio: true, cfg: { ...sinTope, friosPorDia: 201 }, envios: muchas })).toEqual({ ok: true });
+    });
+
+    it("los otros topes siguen mandando: minuto, día y destinatario por hora", () => {
+      const minuto = evaluarCuotas({ ...base, cantidad: 3, esFrio: true, cfg: { ...sinTope, porMinuto: 10 }, envios: envios(9, 20 * SEG, "50762222222", true) });
+      expect(minuto).toMatchObject({ ok: false, limite: "minuto" });
+      const dia = evaluarCuotas({ ...base, cantidad: 1, esFrio: true, cfg: { ...sinTope, porDia: 200 }, envios: muchas });
+      expect(dia).toMatchObject({ ok: false, limite: "dia" });
+      const destinatario = evaluarCuotas({ ...base, cantidad: 3, esFrio: true, cfg: { ...sinTope, porDestinatarioHora: 8 }, envios: envios(6, 10 * MIN, "50761111111", true) });
+      expect(destinatario).toMatchObject({ ok: false, limite: "destinatario" });
+    });
   });
 });

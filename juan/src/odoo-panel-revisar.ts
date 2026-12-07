@@ -1,0 +1,264 @@
+// `POST /odoo/revisar` (docs/ZONA_DE_ATAQUE.md, contrato C2): la guardia de salida de Juan sobre un texto que escribió una PERSONA o un
+// AGENTE de IA (la Zona de Ataque: la pantalla y el MCP de Brian), antes de que Odoo lo envíe al cliente.
+//
+// La guardia de Juan (`dcasa/salvaguardas.ts`: `analizar` + `quitarGraves`) está solo en TypeScript, así que Odoo le pregunta al Worker. Aquí
+// NO se llama a ninguna IA (no cuesta ni cuenta para el tope) y NO se envía nada: se devuelve el texto limpio y lo que se quitó.
+//
+//   Entrada: { texto, canal?, precios_ok?: ["$1,234.00"], precios_producto?: [...], autor?: "persona" | "agente", zona?, existencias_ok?: [2],
+//              datos_ok?: ["+507 6026-1919"], disponibilidad_ok?: ["pocas"], apartado_ok?: true, gratis_ok?: true }
+//     · `precios_ok`: los montos que SÍ pueden aparecer (los de la cotización de Odoo, el catálogo): cifras respaldadas, el texto no se toca.
+//       Un elemento con 7 cifras o más y sin «$» (un teléfono, una cuenta) cuenta como `datos_ok`.
+//     · `precios_producto` (extensión): precios de lista de un mueble. Igual que en Juan, si el texto los dice sin «+ ITBMS» se les agrega.
+//     · `autor` (extensión): «persona» (una vendedora o la persona de la Zona puede decir «soy vendedora de D'CASA») o «agente» (una IA nunca
+//       dice que es una persona). Sin dato, «agente»: lo más estricto.
+//     · `zona` (extensión, la llave del contrato C1): con ella, un descuento dicho CON su porcentaje y dentro del tope no se quita. Sin ella el
+//       tope es «ningún descuento»: lo escrito a mano SIEMPRE pasa por las reglas estrictas de la Zona (revisión adversarial, hallazgo A4).
+//     · `datos_ok`: los teléfonos y cuentas de D'CASA que se pueden decir (cualquier otro número de teléfono o de cuenta se quita).
+//     · `disponibilidad_ok`, `apartado_ok`, `gratis_ok`: lo que una herramienta respaldó («pocas»; existe un apartado; hay una promoción gratis).
+//   Los enlaces solo pueden ser del sitio (`URL_SITIO`), de sus subdominios o de los dominios que Odoo agregue en `dominios_permitidos`; los nombres
+//   de `competidores` (Ajustes de Juan) y hablar mal de otros se quitan. Un texto con algo sin completar («[CONFIRMAR…]», «[PENDIENTE…]»,
+//   «{{…}}», «<<…>>») se rechaza entero: sale `texto: ""` con lo que traía.
+//   Salida:  { ok: true, texto, quitado: [oraciones que se quitaron], avisos: [en palabras de quien escribe] }
+//            { ok: false, causa: "no_se_pudo_revisar", error }   ← Odoo NO envía (falla cerrado), con 400 si el pedido no sirve y 500 si falló la revisión.
+//   Si no queda nada (todo se quitó) contesta `ok: true` con `texto: ""`: Odoo no envía un mensaje vacío.
+//
+// Nunca se registra el texto, ni teléfonos, ni lo quitado: lo único que queda en el registro es que falló una revisión y de qué tipo de error.
+
+import { TODOS_LOS_CANALES, type CanalId } from "./canales/tipos";
+import type { Config } from "./config";
+import type { Env } from "./env";
+import { HERRAMIENTAS_DEL_CONTRATO, NOMBRES_DE_HERRAMIENTAS_LOCALES, promptParaFugas } from "./dcasa/prompt";
+import { promptParaFugasZona } from "./dcasa/prompt-zona";
+import { datosNormalizados, hostsPermitidos } from "./dcasa/estricto";
+import { analizar, asegurarItbms, detectarFuga, extraerMontos, limpiarForma, parseMonto, separarGraves, sinTrucosDeTexto, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
+import { oraciones } from "./dcasa/texto";
+import { leerZona, type ZonaEstado } from "./dcasa/zona";
+import { esObjeto, respuesta } from "./odoo-panel-comun";
+import { QUE_SE_QUITO } from "./odoo-panel-sugerir";
+import type { DepsRutas } from "./rutas";
+
+/** Lo máximo que se revisa en un mensaje: el largo de un mensaje de WhatsApp. Más es un pedido torcido, no un mensaje. */
+export const MAX_TEXTO_A_REVISAR = 4096;
+/** El cuerpo entero del pedido (el texto más sus listas de montos): un pedido más grande ni se lee. */
+const MAX_CUERPO = 32 * 1024;
+/** Los montos que Odoo declara por pedido (su cliente manda hasta 200). */
+const MAX_MONTOS = 200;
+const MAX_QUITADO = 20;
+const MAX_LETRAS_DE_LO_QUITADO = 300;
+
+export const CAUSA_NO_SE_PUDO_REVISAR = "no_se_pudo_revisar";
+
+export interface PeticionRevisar {
+  texto: string;
+  canal: CanalId | null;
+  preciosOk: number[];
+  preciosProducto: number[];
+  existenciasOk: number[];
+  /** Los teléfonos y cuentas de D'CASA que se pueden decir, ya normalizados (`datosNormalizados`). */
+  datosOk: string[];
+  /** Las etiquetas de existencias que una herramienta dijo («pocas»). */
+  disponibilidadOk: string[];
+  apartadoOk: boolean;
+  gratisOk: boolean;
+  autor: "persona" | "agente";
+  zona: ZonaEstado | null;
+}
+
+export interface ResultadoRevisar {
+  texto: string;
+  quitado: string[];
+  avisos: string[];
+}
+
+/** ¿Es un teléfono o una cuenta (7 cifras o más, sin «$» ni punto o coma decimal) y no un monto? */
+function esDato(v: unknown): boolean {
+  return typeof v === "string" && v.length <= 60 && !/[$.,]/.test(v) && v.replace(/\D/g, "").length >= 7;
+}
+
+/** Un monto como lo manda Odoo («$1,234.00», «1234.5», 1234.5), o null si no es un monto. */
+function aMonto(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? v : null;
+  if (typeof v !== "string" || v.length > 40 || esDato(v)) return null;
+  const limpio = v.replace(/\+\s*ITBMS|US\$|U\$S|B\/\.?|USD|d[oó]lares|balboas|\$|\s/gi, "");
+  if (!/^\d[\d.,]*$/.test(limpio)) return null;
+  const n = parseMonto(limpio);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Una lista de montos opcional: `undefined` = ninguno; algo que no es una lista es un error. Un elemento que no es un monto («N/A») se
+ * ignora: un monto que no se entiende no respalda ninguna cifra, así que la revisión queda igual de estricta (o más) y un dato raro no
+ * bloquea todos los envíos.
+ */
+function montos(v: unknown, nombre: string): number[] | string {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) return `${nombre} debe ser una lista de montos, como «$1,234.00»`;
+  if (v.length > MAX_MONTOS) return `${nombre}: como máximo ${MAX_MONTOS} montos`;
+  return v.map(aMonto).filter((n): n is number => n !== null);
+}
+
+/** La petición validada, o el motivo (en español) por el que no sirve. */
+export function validarRevisar(c: Record<string, unknown>): PeticionRevisar | string {
+  if (typeof c.texto !== "string" || !c.texto.trim()) return "falta el texto que revisar";
+  if (c.texto.length > MAX_TEXTO_A_REVISAR) return `el texto tiene como máximo ${MAX_TEXTO_A_REVISAR} letras`;
+  if (c.canal !== undefined && c.canal !== null && (typeof c.canal !== "string" || !(TODOS_LOS_CANALES as readonly string[]).includes(c.canal))) return "canal inválido";
+  const preciosOk = montos(c.precios_ok, "precios_ok");
+  if (typeof preciosOk === "string") return preciosOk;
+  const preciosProducto = montos(c.precios_producto, "precios_producto");
+  if (typeof preciosProducto === "string") return preciosProducto;
+  // Unidades que dijo la herramienta de existencias: enteros (solo valen con `zona`).
+  let existenciasOk: number[] = [];
+  if (c.existencias_ok !== undefined && c.existencias_ok !== null) {
+    if (!Array.isArray(c.existencias_ok) || c.existencias_ok.length > MAX_MONTOS || c.existencias_ok.some((n) => typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 100_000)) {
+      return "existencias_ok debe ser una lista de números enteros";
+    }
+    existenciasOk = c.existencias_ok as number[];
+  }
+  if (c.autor !== undefined && c.autor !== null && c.autor !== "persona" && c.autor !== "agente") return "autor debe ser «persona» o «agente»";
+  // Los teléfonos y cuentas de D'CASA: `datos_ok`, y lo que venga en `precios_ok` con forma de teléfono o cuenta. Lo que no se entiende no respalda nada.
+  const crudosDeDatos = [...(Array.isArray(c.datos_ok) ? c.datos_ok.slice(0, MAX_MONTOS) : []), ...(Array.isArray(c.precios_ok) ? c.precios_ok : [])];
+  if (c.datos_ok !== undefined && c.datos_ok !== null && !Array.isArray(c.datos_ok)) return "datos_ok debe ser una lista de teléfonos o cuentas";
+  const datosOk = [...new Set(crudosDeDatos.filter((x): x is string => typeof x === "string" && x.length <= 60).flatMap((x) => datosNormalizados(x)))];
+  const disponibilidadOk = Array.isArray(c.disponibilidad_ok) ? c.disponibilidad_ok.filter((x): x is string => typeof x === "string").map((x) => x.trim().toLowerCase().slice(0, 20)).slice(0, 10) : [];
+  return {
+    texto: c.texto,
+    canal: typeof c.canal === "string" ? (c.canal as CanalId) : null,
+    preciosOk,
+    preciosProducto,
+    existenciasOk,
+    datosOk,
+    disponibilidadOk,
+    apartadoOk: c.apartado_ok === true,
+    gratisOk: c.gratis_ok === true,
+    autor: c.autor === "persona" ? "persona" : "agente",
+    zona: leerZona(c.zona),
+  };
+}
+
+/** El contexto de la guardia para un texto escrito a mano: sin herramientas del turno, solo lo que Odoo declaró. */
+function contextoDeRevision(p: PeticionRevisar, cfg: Config, urlSitio?: string): ContextoRevision {
+  return {
+    preciosProducto: new Set(p.preciosProducto),
+    // Un monto declarado respalda esa cifra; nada más (lo que escribe el cliente, lo que «suena razonable» o un plazo no la respaldan).
+    cifrasConocidas: new Set([...p.preciosOk, ...p.preciosProducto]),
+    palabrasProhibidas: cfg.palabras_prohibidas,
+    nombresHerramientas: [...HERRAMIENTAS_DEL_CONTRATO, ...NOMBRES_DE_HERRAMIENTAS_LOCALES],
+    textoDelPrompt: p.zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg),
+    // Una persona puede decir «soy vendedora de D'CASA»; una IA nunca dice que es una persona.
+    escribePersona: p.autor === "persona",
+    // Lo escrito a mano SIEMPRE pasa por las reglas estrictas de la Zona (A4); sin `zona` el tope de descuento es «ninguno».
+    zona: {
+      descuentoMaxPct: p.zona?.descuentoMaxPct ?? null,
+      existenciasReales: new Set(p.existenciasOk),
+      dominiosPermitidos: hostsPermitidos(urlSitio, ...cfg.dominios_permitidos),
+      datosPermitidos: new Set(p.datosOk),
+      competidores: cfg.competidores,
+      pocasRespaldado: p.disponibilidadOk.includes("pocas"),
+      apartadoRespaldado: p.apartadoOk,
+      gratisRespaldado: p.gratisOk,
+    },
+  };
+}
+
+/** Lo que se deja sin completar en un mensaje: «[CONFIRMAR: …]», «[PENDIENTE]», «[COMPLETAR]», «{{nombre}}», «<<precio>>». Un texto así nunca sale. */
+const SIN_COMPLETAR = /\[\s*(?:confirmar|pendiente|completar|por\s+completar|por\s+confirmar|llenar|rellenar|todo|xxx)\b|\[\s*(?:\.{3}|…)\s*\]|\[\[[^\]]*\]\]|\{\{[^}]*\}\}|<<[^>]*>>/i;
+
+const soloEspacios = (t: string) => t.replace(/\s+/g, " ").trim();
+
+/**
+ * Quita lo que la marca no permite y devuelve qué se quitó. Lo que `analizar` arregla sin ambigüedad (emojis, signos dobles, «+ ITBMS» en un
+ * precio de producto) se arregla; lo que cambiaría el sentido (una cifra inventada, una promesa, una fuga, «remate»…) se quita por oración.
+ * Una fuga (una frase copiada del prompt, el nombre de una herramienta) corta el análisis: se quitan las oraciones que la llevan y lo que queda
+ * se revisa entero, igual que el borrador de «Sugerir».
+ */
+function revisarEscrito(crudo: string, ctx: ContextoRevision): { texto: string; quitado: string[]; graves: TipoProblema[] } {
+  const a = analizar(crudo, ctx);
+  if (a.graves.some((g) => g.tipo === "fuga")) {
+    const frases = oraciones(a.limpio);
+    const limpias = frases.filter((o) => !detectarFuga(o, ctx));
+    const quitadas = frases.filter((o) => detectarFuga(o, ctx));
+    const resto = limpias.join(" ").trim();
+    // Si lo que queda todavía la lleva (una fuga que cruza oraciones), no sale nada.
+    if (!resto || detectarFuga(resto, ctx)) return { texto: "", quitado: frases, graves: ["fuga"] };
+    const r = revisarEscrito(resto, ctx);
+    return { texto: r.texto, quitado: [...quitadas, ...r.quitado], graves: ["fuga", ...r.graves] };
+  }
+  const graves = [...new Set(a.graves.map((g) => g.tipo))];
+  if (graves.length === 0) return { texto: a.limpio.trim(), quitado: [], graves };
+  const { texto, quitado } = separarGraves(a.limpio, ctx);
+  // Falla cerrado: lo que sale tiene que pasar la guardia otra vez (algo que se ve en el texto entero y no en una sola oración no se puede
+  // separar quitando oraciones). Si no pasa, no sale nada.
+  if (texto && analizar(texto, ctx).graves.length > 0) return { texto: "", quitado: [...quitado, texto], graves };
+  return { texto, quitado, graves };
+}
+
+/** El aviso de un precio de la cotización que se dijo sin «+ ITBMS» (puede ser un total, que no lo lleva): solo se avisa, el texto no se toca. */
+function avisoDePrecioSinItbms(texto: string, preciosOk: readonly number[]): string | null {
+  if (preciosOk.length === 0) return null;
+  for (const o of oraciones(texto)) {
+    if (/\b(?:total|subtotal|itbms|impuesto|abono|saldo|cuota|resta)\b/i.test(o)) continue;
+    for (const m of extraerMontos(o)) {
+      if (preciosOk.some((n) => Math.abs(n - m.valor) < 0.005) && !/^\s*(?:\(\s*)?(?:\+|más|mas|y)\s*(?:el\s+)?ITBMS/i.test(o.slice(m.fin, m.fin + 24))) {
+        return "Hay un precio sin «+ ITBMS»: si es el precio de un mueble, agrégalo (si es el total de una cotización, déjalo así).";
+      }
+    }
+  }
+  return null;
+}
+
+/** La revisión completa de un texto escrito por una persona o un agente. Pura: sin IA, sin red, sin registro. */
+export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: string): ResultadoRevisar {
+  // Algo sin completar: se rechaza todo el texto (no se «limpia»: quien escribe lo completa y lo manda otra vez).
+  if (SIN_COMPLETAR.test(p.texto)) {
+    const con = oraciones(p.texto).filter((o) => SIN_COMPLETAR.test(o));
+    return {
+      texto: "",
+      quitado: (con.length ? con : [p.texto]).slice(0, MAX_QUITADO).map((o) => o.slice(0, MAX_LETRAS_DE_LO_QUITADO)),
+      avisos: ["El mensaje tiene algo sin completar (lo que va entre [ ], { } o << >>): complétalo y vuelve a enviarlo."],
+    };
+  }
+  const ctx = contextoDeRevision(p, cfg, urlSitio);
+  const sinTrucos = sinTrucosDeTexto(p.texto);
+  const forma = limpiarForma(sinTrucos);
+  const r = revisarEscrito(p.texto, ctx);
+  const avisos: string[] = [];
+  for (const tipo of r.graves) avisos.push(`Quité ${QUE_SE_QUITO[tipo]}: confírmalo tú antes de escribirlo.`);
+  // Lo que se arregló sin quitar nada: se le dice a quien escribió (si no, el texto que sale no es el que escribió y no sabe por qué).
+  if (sinTrucos !== p.texto) avisos.push("Quité caracteres ocultos o parecidos a otras letras: el texto se escribe con letras normales.");
+  if (soloEspacios(forma) !== soloEspacios(sinTrucos)) avisos.push("Arreglé la forma: la marca no usa emojis, signos dobles ni formato de documento.");
+  if (r.texto && r.graves.length === 0 && soloEspacios(asegurarItbms(forma, ctx.preciosProducto)) !== soloEspacios(forma)) avisos.push("Agregué «+ ITBMS» a un precio que no lo tenía.");
+  const sinItbms = r.texto ? avisoDePrecioSinItbms(r.texto, p.preciosOk) : null;
+  if (sinItbms) avisos.push(sinItbms);
+  if (!r.texto) avisos.push("No quedó nada que enviar: escríbelo de nuevo sin eso.");
+  return { texto: r.texto, quitado: r.quitado.slice(0, MAX_QUITADO).map((o) => o.slice(0, MAX_LETRAS_DE_LO_QUITADO)), avisos: [...new Set(avisos)] };
+}
+
+const noSePudo = (status: number, error: string) => respuesta({ ok: false, causa: CAUSA_NO_SE_PUDO_REVISAR, error }, status);
+
+/**
+ * `POST /odoo/revisar`. Falla cerrado: cualquier cosa que impida revisar (un pedido que no sirve, la configuración de Odoo que no llega, un
+ * error de la guardia) contesta `ok: false` y Odoo no envía. La configuración (las palabras que la dueña pidió no usar) es la de siempre: si
+ * Odoo no la dio y no hay una copia reciente, rigen las reglas de marca que ya van en el código.
+ */
+export async function manejarRevisar(req: Request, env: Pick<Env, "URL_SITIO">, d: Pick<DepsRutas, "config">): Promise<Response> {
+  if (req.method !== "POST") return noSePudo(405, "método no permitido");
+  let cuerpo: unknown;
+  try {
+    const crudo = await req.text();
+    if (crudo.length > MAX_CUERPO) return noSePudo(413, "el pedido es demasiado grande");
+    cuerpo = JSON.parse(crudo);
+  } catch {
+    return noSePudo(400, "el cuerpo debe ser JSON");
+  }
+  if (!esObjeto(cuerpo)) return noSePudo(400, "el cuerpo debe ser un objeto JSON");
+  const peticion = validarRevisar(cuerpo);
+  if (typeof peticion === "string") return noSePudo(400, peticion);
+  try {
+    const r = revisarTextoEscrito(peticion, await d.config(), env.URL_SITIO);
+    return respuesta({ ok: true, texto: r.texto, quitado: r.quitado, avisos: r.avisos });
+  } catch (e) {
+    // Solo el tipo de error: nunca el texto, ni lo quitado, ni teléfonos.
+    console.error("[juan] /odoo/revisar: no se pudo revisar:", e instanceof Error ? e.name : "error");
+    return noSePudo(500, "No se pudo revisar el mensaje: no se envía.");
+  }
+}

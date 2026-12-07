@@ -6,8 +6,9 @@
 //   GET  /media/<conv>/<id>?exp&sig   → archivo temporal del cliente, firmado, para que Odoo lo descargue
 //   POST /odoo/enviar                 → una vendedora escribe desde Odoo (o Odoo, a nombre del asistente: `autor: "bot"`)
 //   POST /odoo/estado                 → tomar o devolver la conversación
-//   POST /odoo/seguimiento            → redactar y enviar el seguimiento n.º 1 o 2
+//   POST /odoo/seguimiento            → redactar y enviar el seguimiento n.º 1 o 2 (con `zona`, en modo Zona de Ataque)
 //   POST /odoo/olvidar                → borrar la copia de trabajo de una conversación (cuando Odoo la elimina)
+//   POST /odoo/revisar                → la guardia de salida sobre un texto escrito por una persona o un agente (Zona de Ataque; sin IA)
 //   GET  /odoo/salud                  → estado del Worker
 //   (las cuatro de /odoo/* con Authorization: Bearer <JUAN_WORKER_TOKEN>, en tiempo constante)
 //   POST /tienda/v1/mensaje           → Brian de la tienda, el chat de dcasapty.com (CORS + pase de Odoo: tienda/rutas.ts)
@@ -374,6 +375,9 @@ async function odoo(ruta: string, req: Request, env: Env, d: DepsRutas): Promise
       if (typeof cuerpo.conversacion_id !== "number") return error("falta conversacion_id", 400);
       if (cuerpo.numero !== 1 && cuerpo.numero !== 2) return error("numero debe ser 1 o 2", 400);
       const ctx = esObjeto(cuerpo.contexto) ? cuerpo.contexto : {};
+      // Modo Zona de Ataque (docs/ZONA_DE_ATAQUE.md, C1): `zona` en el pedido (o dentro de `contexto`) si Odoo la manda; el motor la valida.
+      // Si no, usa la que Odoo le dijo en su `/estado`.
+      const zona = esObjeto(cuerpo.zona) ? cuerpo.zona : esObjeto(ctx.zona) ? ctx.zona : undefined;
       const r = await conv.seguimiento({
         conversacion_id: cuerpo.conversacion_id,
         numero: cuerpo.numero,
@@ -381,6 +385,7 @@ async function odoo(ruta: string, req: Request, env: Env, d: DepsRutas): Promise
           interes: typeof ctx.interes === "string" ? ctx.interes : undefined,
           ultimo_mensaje_ts: typeof ctx.ultimo_mensaje_ts === "string" || typeof ctx.ultimo_mensaje_ts === "number" ? ctx.ultimo_mensaje_ts : undefined,
         },
+        ...(zona ? { zona } : {}),
       });
       return json(r, r.ok ? 200 : 502);
     }

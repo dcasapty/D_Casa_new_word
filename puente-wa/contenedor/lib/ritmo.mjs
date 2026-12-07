@@ -43,7 +43,11 @@ export const RITMO_POR_DEFECTO = /** @type {Ritmo} */ (Object.freeze({
   porMinuto: 10,
   porDia: 400,
   porDestinatarioHora: 30,
-  /** Destinatarios a los que se les escribe sin que ellos hayan escrito antes, por día. */
+  /**
+   * Destinatarios a los que se les escribe sin que ellos hayan escrito antes, por día.
+   * 0 = SIN TOPE (la Zona de Ataque, docs/ZONA_DE_ATAQUE.md C4): no se rechaza nunca con 429 «frios». Los demás
+   * topes (minuto, día, destinatario/hora) siguen igual. El valor de fábrica sigue en 15.
+   */
   friosPorDia: 15,
   /** Si falta menos de esto para que quepa en el minuto, se espera en vez de rechazar. */
   esperaMaxPorMinutoS: 20,
@@ -56,6 +60,9 @@ const MIN_MS = 60_000;
 const HORA_MS = 3_600_000;
 const DIA_MS = 86_400_000;
 
+/** Máximo que acepta `LIMITE_FRIOS_DIA` (el mismo que `qr_primeros_por_dia` en Odoo). */
+export const MAX_FRIOS_DIA = 1000;
+
 /**
  * @param {unknown} valor
  * @param {number} porDefecto
@@ -67,6 +74,26 @@ function numeroEnRango(valor, porDefecto, min, max) {
   const n = Number(valor);
   if (!Number.isFinite(n)) return porDefecto;
   return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+/**
+ * `LIMITE_FRIOS_DIA`: personas nuevas por día; **0 = sin tope**. Como un cero quita un freno, aquí solo vale un cero
+ * ESCRITO («0»): un texto raro, vacío, solo espacios, negativo o un decimal que redondea a cero (0.3) cae al valor por
+ * defecto (el tope de fábrica), nunca a «sin tope». Antes un 0 significaba «ninguna persona nueva» y un negativo se
+ * recortaba a 0; con el significado nuevo eso abriría el tope sin querer.
+ *
+ * @param {unknown} valor
+ * @param {number} porDefecto
+ */
+function friosPorDiaDe(valor, porDefecto) {
+  if (valor === undefined || valor === null) return porDefecto;
+  const texto = String(valor).trim();
+  if (texto === "" || texto.startsWith("-")) return porDefecto; // «-0» tampoco es un cero escrito en serio
+  const n = Number(texto);
+  if (!Number.isFinite(n) || n < 0) return porDefecto;
+  const redondeado = Math.round(n);
+  if (redondeado === 0 && n !== 0) return porDefecto;
+  return Math.min(MAX_FRIOS_DIA, redondeado);
 }
 
 /**
@@ -83,7 +110,7 @@ export function leerRitmo(env = {}) {
     porMinuto: numeroEnRango(env.LIMITE_POR_MINUTO, d.porMinuto, 1, 60),
     porDia: numeroEnRango(env.LIMITE_POR_DIA, d.porDia, 1, 5000),
     porDestinatarioHora: numeroEnRango(env.LIMITE_POR_DESTINATARIO_HORA, d.porDestinatarioHora, 1, 500),
-    friosPorDia: numeroEnRango(env.LIMITE_FRIOS_DIA, d.friosPorDia, 0, 500),
+    friosPorDia: friosPorDiaDe(env.LIMITE_FRIOS_DIA, d.friosPorDia),
     entreBurbujasMs: numeroEnRango(env.ENTRE_BURBUJAS_MS, d.entreBurbujasMs, 1000, 30_000),
   };
 }
@@ -170,8 +197,8 @@ export function segundosParaQueQuepa(marcas, ahora, ventanaMs, limite, n) {
  * ¿Se puede enviar `cantidad` burbujas a `para` ahora?
  *
  * Mira, en este orden: minuto (global), día (global), destinatario por hora y
- * destinatarios «fríos» por día (alguien que nunca nos escribió). Devuelve el
- * primer tope que se pasaría y en cuántos segundos volver a intentar.
+ * destinatarios «fríos» por día (alguien que nunca nos escribió; con `friosPorDia` en 0 este último no se mira:
+ * sin tope). Devuelve el primer tope que se pasaría y en cuántos segundos volver a intentar.
  *
  * @param {{ ahora: number, para: string, esFrio: boolean, cantidad: number, envios: Envio[], cfg?: Ritmo }} p
  * @returns {Cuota}
@@ -206,7 +233,9 @@ export function evaluarCuotas({ ahora, para, esFrio, cantidad, envios, cfg = RIT
     };
   }
 
-  if (esFrio) {
+  // `friosPorDia` = 0: sin tope de personas nuevas (Zona de Ataque). Quien escribe a decenas de números nuevos
+  // al día se expone al bloqueo; la protección entonces es el botón rojo, el «un solo intento» y los topes de arriba.
+  if (esFrio && cfg.friosPorDia > 0) {
     // Un «frío» se cuenta una vez por destinatario y día, no por burbuja.
     const friosHoy = new Set(
       envios.filter((e) => e.frio && ahora - e.ts < DIA_MS && e.para !== para).map((e) => e.para),

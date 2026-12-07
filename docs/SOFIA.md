@@ -206,7 +206,7 @@ caminos.
 * **Nunca dos veces.** Enviar confirma la base a mitad de la petición (antes de llamar al Worker): la propuesta queda
   aprobada en esa misma confirmación. Un doble clic, otra persona o Odoo repitiendo la petición la encuentran resuelta;
   si fue la misma persona hace un momento, contesta «ya quedó» en vez de un error.
-* **No inventa cifras.** Los mensajes salen de plantillas (CRM › Configuración › Sofía) con datos que Odoo ya sabe: el
+* **No inventa cifras.** Los mensajes de respaldo salen de plantillas (CRM › Configuración › Sofía) con datos que Odoo ya sabe: el
   nombre de pila, lo que le interesó, el número de su cotización y hasta cuándo vale. Una plantilla no acepta claves
   que Sofía no sabe llenar. Sin precios ni cifras del programa Socios: eso lo confirma la vendedora. Si lo que anotó
   Juan («lo que le interesó») o lo que dijo el cliente («para cuándo») trae un monto, no se usa: también un número
@@ -219,8 +219,17 @@ caminos.
 * **No escribe a quien pidió que no lo contacten**, ni a empleados, usuarios o la empresa propia. Fuera de las 24 horas
   de Meta no ofrece escribir por ese canal (Meta lo rechazaría): propone llamar o, si se puede, seguir por el WhatsApp
   de seguimiento.
-* **No gasta IA.** Esta etapa es de reglas y plantillas. Para un mensaje más a la medida está el botón «Sugerir» del
-  chat (lo redacta Juan).
+* **El mensaje lo escribe la IA; la plantilla es el respaldo** (pedido de la dueña, 2026-12-07). Cada propuesta con
+  mensaje (seguimiento, cotización por vencer, seguir por el WhatsApp de seguimiento) nace con el texto de su plantilla
+  y, en poco rato, un cron corto (`dcasa.sofia.propuesta._cron_redactar_con_ia`, de a pocas, con tiempo máximo) lo
+  reemplaza por el que redacta Juan (la versión «medio» de `sugerir_versiones`) leyendo los últimos mensajes de ese
+  cliente. La tarjeta dice «Escrito por IA» o «Plantilla», y la vendedora puede editarlo o pedir «Redactar de nuevo»
+  (`dcasa.sofia.redactar_propuesta`). Si la IA no está, no contesta, el cliente no tiene mensajes que leer, el texto trae
+  un `[CONFIRMAR…]` o una llave sin llenar o la guardia de salida no lo deja pasar, queda la plantilla y se anota por qué
+  (`ia_nota`): es un respaldo, no un error. La posdata de datos y la frase de baja se siguen agregando por código al
+  final; «Pedir sus datos» se queda con su plantilla (pide campos exactos). Lo ya redactado no se vuelve a pedir, y
+  nada de esto envía nada: el gasto de IA lo cuenta el Worker de Juan (una llamada por propuesta) y la vuelta se detiene
+  si Juan está apagado o falla seguido. El chat de un cliente que ya está en la Zona de Ataque no se le pasa a la IA.
 
 ## Seguridad
 

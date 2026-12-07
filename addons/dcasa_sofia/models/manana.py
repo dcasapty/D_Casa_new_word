@@ -83,9 +83,22 @@ class SofiaManana(models.AbstractModel):
             self._avisar_que_no_reviso(ajustes, local.date(), self.env._(
                 'La revisión automática de esta mañana falló. Se vuelve a intentar sola cada media hora.'))
             return False
+        try:
+            with self.env.cr.savepoint():
+                self.sudo()._despues_de_la_manana(corrida)
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+            raise
+        except Exception:   # noqa: BLE001 — lo que se le agrega a la mañana nunca tumba la revisión ni el resumen
+            _logger.exception('Sofía: falló lo que se hace después de la revisión de la mañana.')
         if ajustes.sofia_telegram:
             corrida.avisos_telegram = self._avisar_por_telegram((corrida.omitidas or {}).get('errores', 0))
         return True
+
+    @api.model
+    def _despues_de_la_manana(self, corrida):
+        """Gancho para otros módulos: se llama una vez, justo después de la revisión de cada mañana (no con el botón
+        «Revisar ahora»). La Zona de Ataque arma aquí la lista del envío masivo del día (``dcasa_zona_ataque``). Por
+        defecto no hace nada. Si falla, la revisión de la mañana y su resumen siguen como si nada."""
 
     @api.model
     def _cron_latido(self):
@@ -143,7 +156,8 @@ class SofiaManana(models.AbstractModel):
         enlaces = Enlace.search([('activo', '=', True)])
         if not enlaces:
             return 0
-        pendientes = self.env['dcasa.sofia.propuesta'].sudo().search([('estado', '=', 'pendiente')])
+        pendientes = self.env['dcasa.sofia.propuesta'].sudo().search(
+            [('estado', '=', 'pendiente'), ('cola', '=', 'ventas')])
         gerencia = self.env['dcasa.reparto']._gerencia_que_recibe_avisos()
         enviados = 0
         for enlace in enlaces:

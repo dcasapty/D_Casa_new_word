@@ -52,9 +52,11 @@ from odoo.tools import SQL
 
 from . import reglas as R
 from .propuesta import CON_MENSAJE, SOLO_GERENCIA
+from .redaccion import firmar
 
 _logger = logging.getLogger(__name__)
 
+SIN_TOPE = 10 ** 9            # el cupo del día cuando el tope de primeros mensajes es 0 (= sin tope)
 MAX_OPORTUNIDADES = 3000      # las más recientes; si hay más, se anota cuántas quedaron fuera
 MAX_POR_TIPO = 150            # la pantalla muestra las más urgentes de cada tipo; el resto se cuenta
 HORAS_SIN_CONTESTAR = 1       # «contestar»: el cliente espera a una persona desde hace al menos una hora…
@@ -125,13 +127,16 @@ class Sofia(models.AbstractModel):
         ctx['pedidos_en_chat'], ctx['chats_con_datos'] = self._chats_con_datos(ctx)
         corrida = self.env['dcasa.sofia.corrida'].sudo().create({
             'origen': origen, 'usuario_id': self.env.uid if origen == 'boton' else False, 'dia': ctx['hoy']})
+        ctx['corrida'] = corrida
         leads = self._oportunidades(ctx)
+        self._antes_de_proponer(leads, ctx)
         candidatas = []
         candidatas += self._contestar(ctx)
         candidatas += self._vencen(ctx)
         candidatas += self._escribir_y_pedir_datos(leads, ctx)
         candidatas += self._guardar_datos(ctx)
         candidatas += self._repartir(leads, ctx)
+        candidatas = self._filtrar_candidatas(candidatas, ctx)
         candidatas = self._cupo_qr(candidatas, ctx)
         cuentas = self._guardar(candidatas, corrida, ctx)
         corrida.write({'fin': fields.Datetime.now(), **cuentas, 'omitidas': ctx['omitidas'] or False})
@@ -163,6 +168,36 @@ class Sofia(models.AbstractModel):
                     ctx['omitidas']['errores'] = ctx['omitidas'].get('errores', 0) + 1
                     punto.rollback()
         return salida
+
+    # ------------------------------------------------------------------
+    # Ganchos para la Zona de Ataque (``dcasa_zona_ataque``; por defecto no hacen nada)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _antes_de_proponer(self, leads, ctx):
+        """Antes de proponer nada: la Zona de Ataque pasa aquí a su cola a los clientes que cumplen su regla (queda ya
+        aplicado en el historial, sin mandar ningún mensaje) y deja en ``ctx`` quiénes ya son de la Zona."""
+
+    @api.model
+    def _cola_de(self, tipo, propuesta, ctx):
+        """De quién es esta propuesta: ``ventas`` (las vendedoras) o ``ataque`` (la persona de la Zona)."""
+        return 'ventas'
+
+    @api.model
+    def _filtrar_candidatas(self, candidatas, ctx):
+        """Las propuestas que de verdad se guardan (la Zona le quita a las vendedoras lo que ya es de la Zona)."""
+        return candidatas
+
+    @api.model
+    def _seguir_qr_permitido(self, partner, ctx):
+        """¿Se le propone «Seguir por WhatsApp de seguimiento» a este cliente? Con la Zona de Ataque trabajando, el
+        QR es de la Zona: solo se propone para sus clientes (en su cola), no a las vendedoras."""
+        return True
+
+    @api.model
+    def _quien_firma(self, propuesta, quien):
+        """Con el nombre de quién sale el mensaje de una propuesta (por defecto, quien lo aprueba)."""
+        return quien
 
     @api.model
     def _oportunidades(self, ctx):
@@ -340,6 +375,9 @@ class Sofia(models.AbstractModel):
             'prioridad': R.prioridad(tipo, valores.get('temperatura'), valores.pop('vence_hoy', False)),
         }
         propuesta.update(valores)
+        propuesta['cola'] = self._cola_de(tipo, propuesta, ctx)
+        if propuesta['cola'] != 'ventas':
+            propuesta['usuario_id'] = False   # lo que no es de ventas no es de una vendedora
         return propuesta
 
     @api.model
@@ -490,7 +528,8 @@ class Sofia(models.AbstractModel):
         El cupo del día se reparte al final (``_cupo_qr``): si no cabe, vuelve a ser «Llámalo» (``llamar``)."""
         clave = f'{SEGUIR_QR}{partner.id}'
         temperatura = lead.dcasa_temperatura if lead else False
-        if conv.canal not in CANALES_PARA_SEGUIR_POR_QR or temperatura not in (CRM.TIBIO, CRM.CALIENTE):
+        if conv.canal not in CANALES_PARA_SEGUIR_POR_QR or temperatura not in (CRM.TIBIO, CRM.CALIENTE) \
+                or not self._seguir_qr_permitido(partner, ctx):
             return None
         # El salto al otro número se decide con las 24 horas DE VERDAD (el margen de 23 es solo para proponer un texto
         # por el oficial): a las 23 y media todavía se le puede contestar por ahí. Mientras tanto, «Llámalo».
@@ -535,9 +574,12 @@ class Sofia(models.AbstractModel):
         if not seguir:
             return candidatas
         cupo = self._cupo_qr_de_hoy(ctx)
+        # Lo de la Zona de Ataque tiene otro tope (el ajuste de la Zona, que puede quedar sin tope): no gasta este cupo.
+        de_la_zona = {id(c) for c in seguir if c.get('cola', 'ventas') != 'ventas'}
+        seguir = [c for c in seguir if id(c) not in de_la_zona]
         # Estable: con la misma temperatura, en el orden de la revisión (quien espera respuesta, su cotización vence…).
         seguir.sort(key=lambda c: (-int(c.get('temperatura') or 0), -c['prioridad']))
-        entran = {id(c) for c in seguir[:cupo]}
+        entran = {id(c) for c in seguir[:cupo]} | de_la_zona
         salida = []
         for c in candidatas:
             if c['tipo'] != 'seguir_qr':
@@ -547,17 +589,21 @@ class Sofia(models.AbstractModel):
             if id(c) in entran:
                 salida.append(c)
             elif llamar:
+                tope = ctx['ajustes'].qr_primeros_por_dia
                 llamar['motivo'] += self.env._(
-                    ' Hoy ya no quedan primeros mensajes del WhatsApp de seguimiento (tope de %s por día).',
-                    ctx['ajustes'].qr_primeros_por_dia)
+                    ' Hoy ya no quedan primeros mensajes del WhatsApp de seguimiento (tope de %s por día).', tope
+                ) if tope else self.env._(' Hoy ya no quedan primeros mensajes del WhatsApp de seguimiento.')
                 salida.append(llamar)
         return salida
 
     @api.model
     def _cupo_qr_de_hoy(self, ctx):
         """Cuántos primeros mensajes por el WhatsApp de seguimiento quedan hoy (hora de Panamá): el tope de Ajustes
-        menos los del libro que salen (o salieron) hoy."""
+        menos los del libro que salen (o salieron) hoy. Un tope de 0 es SIN TOPE (el mismo significado que tiene en
+        el libro de primeros mensajes): el cupo no se acaba."""
         ajustes = ctx['ajustes']
+        if not ajustes.qr_primeros_por_dia:
+            return SIN_TOPE
         horario = ajustes.horario()
         reciente = ctx['ahora'] - timedelta(days=2)
         # Solo lo que salió o va a salir: un envío fallido o cancelado no gasta el cupo del día.
@@ -1012,8 +1058,13 @@ class Sofia(models.AbstractModel):
             return ''
         textos = textos if textos is not None else self.env['dcasa.sofia.plantilla']._textos()
         valores = dict((propuesta.datos or {}).get('valores') or {})
-        valores['vendedora'] = nombre_de_pila(quien)
-        texto = R.rellenar(textos.get(propuesta.plantilla, ''), valores)
+        valores['vendedora'] = nombre_de_pila(self._quien_firma(propuesta, quien))
+        if propuesta._texto_es_de_ia():
+            # El que redactó la IA (ya pasó la guardia), firmado por quien lo envía. Lo que sigue (la posdata de datos y
+            # la frase de baja) lo pone el código, igual que con la plantilla: no lo inventa la IA.
+            texto = firmar(propuesta.texto_ia, valores['vendedora'])
+        else:
+            texto = R.rellenar(textos.get(propuesta.plantilla, ''), valores)
         if propuesta.tipo == 'seguir_qr':
             # Lo que de verdad sale: el primer mensaje por el otro número siempre dice cómo dejar de recibir.
             return Q.con_frase_de_baja(texto)

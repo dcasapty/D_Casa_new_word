@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La pantalla de trabajo de la Zona de Ataque (OWL: static/src/pantalla/js/pantalla.js). Solo la ven la persona de
+         la Zona y Gerencia (el menú lo limita por grupos y la API del servidor vuelve a exigir el rol). -->
+    <record id="accion_za_pantalla" model="ir.actions.client">
+        <field name="name">Zona de Ataque</field>
+        <field name="tag">dcasa_zona_ataque.pantalla</field>
+        <field name="path">zona-de-ataque</field>
+    </record>
+</odoo>

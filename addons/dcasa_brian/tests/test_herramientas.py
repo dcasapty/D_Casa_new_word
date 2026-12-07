@@ -62,10 +62,16 @@ class TestHerramientas(TransactionCase):
             # lleva varios productos: su única lista de líneas (``juan_cotizar.lineas``) es la excepción; el Worker de
             # Juan la prueba con su propio contrato y le devuelve al modelo el texto para corregirse (422).
             tipos = simples | {'array'} if nombre.startswith('juan_') else simples
+            # Las de agentes de IA (``agentes=True``: Claude, Hark, Muse… por el MCP) las lee un modelo grande: pueden
+            # traer datos con forma (la lista de líneas de una cotización) y una descripción más larga (lo que no puede
+            # hacer y por qué), que a ellos sí les sirve. Lo demás del contrato (≤5 parámetros, cada uno con su
+            # descripción) vale igual.
+            if spec['agentes']:
+                tipos = simples | {'array', 'object'}
             for parametro, esquema in spec['parametros'].items():
                 self.assertIn(esquema['type'], tipos, f'{nombre}.{parametro}')
                 self.assertTrue(esquema.get('description'), f'{nombre}.{parametro}')
-            self.assertLess(len(spec['descripcion']), 260, nombre)
+            self.assertLess(len(spec['descripcion']), 700 if spec['agentes'] else 260, nombre)
 
     def test_vendedor_no_ve_usuarios_ni_contabilidad(self):
         nombres = {h['name'] for h in self.env['brian.herramientas'].with_user(self.vendedor).catalogo()}

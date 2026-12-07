@@ -200,6 +200,7 @@ describe("/odoo/*: el token", () => {
     ["POST /odoo/sugerir", () => post("/odoo/sugerir", { conversacion_id: 1, canal: "telegram", mensajes: [{ autor: "cliente", texto: "hola" }] })],
     ["POST /odoo/resumir", () => post("/odoo/resumir", { conversacion_id: 1, canal: "telegram", mensajes: [{ autor: "cliente", texto: "hola" }] })],
     ["POST /odoo/embeber", () => post("/odoo/embeber", { textos: ["hola"] })],
+    ["POST /odoo/revisar", () => post("/odoo/revisar", { texto: "Hola Karen, ¿qué cama buscas?" })],
   ];
 
   it("sin JUAN_WORKER_TOKEN en el Worker: 503 con el NOMBRE que falta, aunque la petición traiga un Bearer cualquiera", async () => {
@@ -444,6 +445,19 @@ describe("POST /odoo/seguimiento", () => {
     const m = montar();
     expect((await m.pedir(post("/odoo/seguimiento", { ...base, contexto: undefined }, deOdoo))).status).toBe(200);
     expect(m.conv.seguimientos[0]).toMatchObject({ contexto: {} });
+  });
+
+  it("modo Zona de Ataque: la llave `zona` (en el pedido o dentro de `contexto`) llega a la conversación; sin ella, el pedido es el de siempre", async () => {
+    const zona = { activo: true, firma: "Hillary", descuento_max_pct: 5, seguimiento_n: 1 };
+    const m = montar();
+    await m.pedir(post("/odoo/seguimiento", { ...base, zona }, deOdoo));
+    await m.pedir(post("/odoo/seguimiento", { ...base, contexto: { ...base.contexto, zona } }, deOdoo));
+    expect(m.conv.seguimientos[0]).toMatchObject({ conversacion_id: 42, numero: 1, zona });
+    expect(m.conv.seguimientos[1]).toMatchObject({ zona });
+    await m.pedir(post("/odoo/seguimiento", { ...base, zona: "Hillary" }, deOdoo)); // algo que no es un objeto no pasa
+    expect(m.conv.seguimientos[2]).not.toHaveProperty("zona");
+    await m.pedir(post("/odoo/seguimiento", base, deOdoo));
+    expect(m.conv.seguimientos[3]).toEqual({ conversacion_id: 42, numero: 1, contexto: { interes: "cama queen", ultimo_mensaje_ts: "2026-10-08T15:00:00Z" } });
   });
 });
 

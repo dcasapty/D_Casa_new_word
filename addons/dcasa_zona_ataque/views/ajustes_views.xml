@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="vista_za_ajustes_form" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="arch" type="xml">
+            <form string="Ajustes de la Zona de Ataque" create="false" delete="false">
+                <header>
+                    <button name="action_pausar" type="object" string="Pausar la Zona (botón rojo)" class="btn-danger"
+                            invisible="pausada"
+                            groups="sales_team.group_sale_manager,dcasa_zona_ataque.group_za_persona"/>
+                    <button name="action_reanudar" type="object" string="Reanudar la Zona" class="btn-primary"
+                            invisible="not pausada" groups="sales_team.group_sale_manager"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>Zona de Ataque</h1>
+                        <p class="text-muted">Todo vacío de fábrica: aquí pones tú las cifras. Vacío (0) quiere decir «sin
+                            tope» o «usa lo de Juan» según el ajuste.</p>
+                    </div>
+                    <div class="alert alert-danger" role="alert" invisible="not pausada">
+                        La Zona está <strong>pausada</strong> (<field name="pausada_por" readonly="1" nolabel="1"
+                        class="oe_inline"/>): nada de la Zona se envía. Solo Gerencia la reanuda.
+                    </div>
+                    <field name="pausada" invisible="1"/>
+                    <group>
+                        <group string="Escribir por el QR">
+                            <field name="descuento_max_pct"/>
+                            <field name="primeros_por_dia"/>
+                            <field name="minutos_entre_primeros"/>
+                            <field name="primeros_solo_horario"/>
+                            <field name="rafaga_por_hora"/>
+                        </group>
+                        <group string="Juan en modo Zona">
+                            <field name="minutos_vuelta_juan"/>
+                            <field name="horas_seguimiento_1"/>
+                            <field name="horas_seguimiento_2"/>
+                            <field name="minutos_turno"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="A quién pasa Sofía">
+                            <field name="dias_sin_escribir_vendedora"/>
+                            <field name="dias_atras_maximo"/>
+                        </group>
+                        <group string="El orden de la cola">
+                            <field name="peso_valor"/>
+                            <field name="peso_interes"/>
+                        </group>
+                    </group>
+                    <group string="Más señales de intención de compra (una por línea)">
+                        <field name="senales_extra" nolabel="1" placeholder="Por ejemplo: «cuántas cuotas», «aceptan tarjeta»…"/>
+                        <div class="text-muted" colspan="2">Las de siempre: pidió precio o cotización, preguntó por entrega o
+                            envío, pidió medidas, fotos o stock y dijo cuándo piensa comprar. Estas se suman.</div>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_za_ajustes" model="ir.actions.server">
+        <field name="name">Ajustes de la Zona de Ataque</field>
+        <field name="model_id" ref="model_dcasa_za_ajustes"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_abrir()</field>
+    </record>
+</odoo>

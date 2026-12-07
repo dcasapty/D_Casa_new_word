@@ -312,7 +312,10 @@ class DcasaConversacionPanelExtra(models.Model):
             raise UserError(self.env._('Todavía no hay mensajes que resumir.'))
         ahora = fields.Datetime.now()
         reciente = conv.resumen_ia_en and ahora - conv.resumen_ia_en < ESPERA_ENTRE_RESUMENES
-        if conv.resumen_ia and ((conv.resumen_ia_hasta_id >= ultimo and not regenerar) or reciente):
+        # ¿Lo guardado en el chat es de todos? (Zona de Ataque: si quien pide ve mensajes que la vendedora no ve, su
+        # resumen no se guarda ni se contesta de lo guardado: lo leería la vendedora.)
+        compartido = conv._resumen_ia_compartido()
+        if compartido and conv.resumen_ia and ((conv.resumen_ia_hasta_id >= ultimo and not regenerar) or reciente):
             return {**conv._resumen_ia_datos(ultimo), 'desde_cache': True, 'avisos': []}
         mensajes = conv._mensajes_para_sugerir(CONTEXTO_PARA_RESUMIR)
         if not any(m['autor'] == 'cliente' for m in mensajes):
@@ -329,9 +332,18 @@ class DcasaConversacionPanelExtra(models.Model):
             raise UserError(self.env._(
                 'No pude resumir la conversación ahora: %s',
                 (respuesta.get('error') or 'el Worker no devolvió texto')[:300]))
-        conv.sudo().write({'resumen_ia': texto[:4000], 'resumen_ia_en': ahora, 'resumen_ia_hasta_id': ultimo})
         avisos = [str(a)[:200] for a in (respuesta.get('avisos') or []) if isinstance(a, str)][:5]
+        if not compartido:
+            return {'texto': texto[:4000], 'generado_en': H.a_iso(ahora), 'vigente': True, 'desde_cache': False,
+                    'avisos': avisos}
+        conv.sudo().write({'resumen_ia': texto[:4000], 'resumen_ia_en': ahora, 'resumen_ia_hasta_id': ultimo})
         return {**conv._resumen_ia_datos(ultimo), 'desde_cache': False, 'avisos': avisos}
+
+    def _resumen_ia_compartido(self):
+        """PUNTO DE EXTENSIÓN. ¿El resumen guardado en el chat (``resumen_ia``) es para todo el equipo? Sí. La Zona
+        de Ataque dice que no cuando quien pide ve mensajes que la vendedora que tenía al cliente no ve."""
+        self.ensure_one()
+        return True
 
     @api.model
     def nueva_oportunidad(self, conversacion_id):

@@ -1,0 +1,470 @@
+// Resultados de la Zona de Ataque (Gerencia) — marca D'CASA: sistema plano (sin degradados ni sombras), azul #1340B1 como
+// acento (tinta de los títulos pequeños, fichas elegidas, barras) y NO como bloque: fondo claro de la marca, tarjetas
+// blancas de borde fino, números en azul marino. Anton en los números y los títulos, Oswald en lo que destaca e Inter en
+// el cuerpo. El amarillo de la marca no se usa en esta pantalla (nunca toca el blanco).
+//
+// Los colores salen de las variables del panel (`--dc-*`, las que cambian de noche) y de la familia de la pantalla de
+// trabajo (`--za-*`) con su valor de claro de reserva. La noche (azul medianoche suave) vive en `resultados.dark.scss`.
+//
+// Primero el celular: una columna, todo a un toque (40 px como mínimo) y cada fila de una tabla es una tarjeta. Nada
+// produce scroll de lado en la página.
+
+// Odoo pone a todo `.o_action` en columna con `overflow: hidden` y esa regla pesa más que `.o_zr`: sin esta regla fuerte
+// la pantalla queda cortada. La prueba de scroll de dcasa_interfaz la exige. NO quitar.
+.o_web_client > .o_action_manager > .o_zr.o_action {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    &::-webkit-scrollbar { display: block; width: 8px; }
+    &::-webkit-scrollbar-thumb { background: var(--dc-linea, #D7DEEA); border-radius: 4px; }
+    > * { flex-shrink: 0; }
+}
+
+.o_zr {
+    // --- La paleta: la familia de la Zona (`--za-*`, en `comun/za_marca.scss`, con su noche en `za_marca.dark.scss`) con
+    // las variables del panel (`--dc-*`) y un valor de claro de reserva detrás. Solo lo que esta pantalla necesita de más
+    // (la gama del embudo, un gris que sí pasa AA como texto chico) se define aquí y en `oscuro/resultados.dark.scss`.
+    --zr-azul: var(--za-azul, var(--dc-azul-600, #1340B1));          // el azul como TINTA (enlaces, títulos chicos)
+    --zr-azul-fuerte: var(--za-azul-fuerte, var(--dc-azul-700, #0F3591));
+    --zr-marino: var(--za-marino, var(--dc-azul-900, #0B1F52));      // la tinta de los números grandes
+    --zr-azul-suave: var(--za-azul-suave, var(--dc-azul-50, #F2F6FE));
+    --zr-azul-100: var(--za-azul-100, var(--dc-azul-100, #E4ECFD));
+    --zr-azul-borde: var(--za-azul-borde, var(--dc-azul-200, #C3D2F6));
+    --zr-relleno: var(--za-relleno, #1340B1);     // el azul como RELLENO (fichas, barras, botón)
+    --zr-relleno-2: var(--za-relleno-2, #0F3591);
+    --zr-en-relleno: var(--za-en-relleno, var(--dc-en-relleno, #FFFFFF));
+    --zr-fondo: var(--za-fondo, var(--dc-niebla, #F6F5F2));          // el hueso de la marca
+    --zr-superficie: var(--za-superficie, var(--dc-blanco, #FFFFFF));
+    --zr-nieve: var(--za-nieve, var(--dc-nieve, #FAFBFD));
+    --zr-perla: var(--za-perla, var(--dc-perla, #EEF1F6));
+    --zr-linea: var(--za-linea, var(--dc-linea, #E4E8F0));
+    --zr-linea-fuerte: var(--za-linea-fuerte, var(--dc-linea-fuerte, #CDD4E2));
+    --zr-tinta: var(--za-tinta, var(--dc-tinta, #0E1A33));
+    --zr-tinta-2: var(--za-tinta-2, var(--dc-tinta-2, #44506A));
+    --zr-tinta-3: #5A6580;                                           // el gris más suave que todavía pasa AA como texto
+    --zr-mal: var(--za-mal, var(--dc-mal, #A61B1B));
+    --zr-mal-fondo: var(--za-mal-fondo, var(--dc-mal-fondo, #FDECEC));
+    --zr-mal-linea: var(--za-mal-linea, var(--dc-mal-linea, #F0B8B8));
+    --zr-bien: var(--za-bien, var(--dc-bien, #0F6B3C));
+    --zr-bien-fondo: var(--za-bien-fondo, var(--dc-bien-fondo, #E6F4EC));
+    --zr-falta: var(--za-falta, var(--dc-falta, #7A4300));
+    --zr-falta-fondo: var(--za-falta-fondo, var(--dc-falta-fondo, #FFF4D6));
+    --zr-falta-linea: var(--za-falta-linea, var(--dc-falta-linea, #E8D29A));
+    --zr-foco: var(--za-foco, var(--dc-azul-600, #1340B1));
+    // Los cuatro pasos del embudo y la tienda de antes: una sola gama de azules que se va cerrando.
+    --zr-paso-1: #8BA7EC;
+    --zr-paso-2: #5C82E3;
+    --zr-paso-3: #2F5BD3;
+    --zr-paso-4: var(--zr-relleno);
+    --zr-antes: #B9C3D6;
+    // Forma, ritmo y letras
+    --zr-radio: var(--za-radio, var(--dc-r-lg, 16px));
+    --zr-radio-chico: var(--za-radio-chico, 14px);
+    --zr-pastilla: var(--za-radio-pastilla, 999px);
+    --zr-aire: var(--za-aire, 20px);
+    --zr-suave: var(--za-trans, 180ms cubic-bezier(.2, .8, .2, 1));
+    --zr-f-titulo: var(--za-f-titulo, "Anton", "Oswald", sans-serif);
+    --zr-f-sub: var(--za-f-sub, "Oswald", "Inter", sans-serif);
+    --zr-f-cuerpo: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+
+    background: var(--zr-fondo);
+    color: var(--zr-tinta);
+    font-family: var(--zr-f-cuerpo);
+    font-size: 0.95rem;
+    line-height: 1.45;
+
+    button { transition: background-color var(--zr-suave), border-color var(--zr-suave), color var(--zr-suave); }
+    button:focus-visible, input:focus-visible, a:focus-visible {
+        outline: 2px solid var(--zr-foco);
+        outline-offset: 2px;
+    }
+
+    h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+    ul, ol { list-style: none; }
+
+    .o_zr_menos { color: var(--zr-tinta-3); font-size: 0.85em; }
+    .o_zr_cifra, .o_zr_barra_valor, .o_zr_tabla td, .o_zr_cuenta { font-variant-numeric: tabular-nums; }
+
+    // --- El encabezado: claro y compacto (sin franja azul), con una rayita de la marca ----------------------------------
+    .o_zr_cabeza {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: start;
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 18px 16px 4px;
+        color: var(--zr-tinta);
+
+        .o_zr_marca { display: block; width: 32px; height: 4px; margin-bottom: 8px; border-radius: 2px; background: var(--zr-relleno); }
+        h1 {
+            font-family: var(--zr-f-titulo);
+            font-size: 1.45rem;
+            font-weight: 400;
+            line-height: 1.1;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            color: var(--zr-marino);
+        }
+        .o_zr_lema { margin-top: 4px; font-size: 0.85rem; color: var(--zr-tinta-2); }
+        .o_zr_periodos, .o_zr_rango, .o_zr_leyenda { grid-column: 1 / -1; }
+        .o_zr_leyenda { font-size: 0.82rem; color: var(--zr-tinta-2); }
+        .o_zr_leyenda strong { color: var(--zr-tinta); font-weight: 600; }
+    }
+
+    .o_zr_actualizar, .o_zr_ver {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 6px 14px;
+        border: 1px solid var(--zr-linea-fuerte);
+        border-radius: var(--zr-pastilla);
+        background: var(--zr-superficie);
+        color: var(--zr-azul);
+        font-size: 0.875rem;
+        font-weight: 600;
+        &:hover:not([disabled]) { background: var(--zr-azul-suave); border-color: var(--zr-azul-borde); }
+        &[disabled] { opacity: 0.6; }
+    }
+
+    // Los periodos y los filtros: pastillas suaves; la elegida va en el azul de la marca con texto blanco.
+    .o_zr_periodos, .o_zr_filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+    .o_zr_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 4px 14px;
+        border: 1px solid var(--zr-linea);
+        border-radius: var(--zr-pastilla);
+        background: var(--zr-superficie);
+        color: var(--zr-tinta);
+        font-size: 0.875rem;
+        font-weight: 500;
+        &:hover:not(.o_activo) { background: var(--zr-azul-suave); border-color: var(--zr-azul-borde); }
+        &.o_activo { background: var(--zr-relleno); border-color: var(--zr-relleno); color: var(--zr-en-relleno); font-weight: 600; }
+        .o_zr_cuenta {
+            min-width: 1.7em;
+            padding: 0 7px;
+            border-radius: var(--zr-pastilla);
+            background: var(--zr-perla);
+            color: var(--zr-tinta-2);
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-align: center;
+        }
+        &.o_activo .o_zr_cuenta { background: rgba(255, 255, 255, 0.22); color: inherit; }
+    }
+
+    .o_zr_rango {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 10px;
+        label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--zr-tinta-2); }
+        input { min-height: 40px; padding: 4px 10px; border: 1px solid var(--zr-linea-fuerte); border-radius: 12px; background: var(--zr-superficie); color: var(--zr-tinta); }
+    }
+
+    // --- El cuerpo ---------------------------------------------------------------------------------------------------
+    .o_zr_cuerpo {
+        display: flex;
+        flex-direction: column;
+        gap: var(--zr-aire);
+        width: 100%;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 16px 16px 64px;
+    }
+
+    .o_zr_error {
+        padding: 12px 14px;
+        border: 1px solid var(--zr-mal-linea);
+        border-radius: var(--zr-radio-chico);
+        background: var(--zr-mal-fondo);
+        color: var(--zr-mal);
+    }
+
+    .o_zr_avisos {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        li {
+            padding: 10px 14px;
+            border: 1px solid var(--zr-falta-linea);
+            border-radius: var(--zr-radio-chico);
+            background: var(--zr-falta-fondo);
+            color: var(--zr-falta);
+        }
+    }
+
+    // --- Los tres números estrella: marino grande, etiqueta suave; el primero lleva borde azul y un tinte ---------------
+    .o_zr_estrellas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .o_zr_estrella {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+        padding: 18px 18px 16px;
+        border: 1px solid var(--zr-linea);
+        border-radius: var(--zr-radio);
+        background: var(--zr-superficie);
+
+        h2 {
+            font-family: var(--zr-f-cuerpo);
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--zr-tinta-3);
+        }
+        &[data-estrella="vendido"] { border-color: var(--zr-azul); background: var(--zr-azul-suave); }
+    }
+    .o_zr_cifra {
+        font-family: var(--zr-f-titulo);
+        font-size: 2.5rem;
+        line-height: 1.05;
+        letter-spacing: 0.01em;
+        color: var(--zr-marino);
+        overflow-wrap: anywhere;
+    }
+    .o_zr_dos {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        .o_zr_cifra { font-size: 2.1rem; }
+    }
+    .o_zr_detalle { color: var(--zr-tinta-2); }
+    .o_zr_ayuda { font-size: 0.8rem; color: var(--zr-tinta-3); }
+
+    // --- Secciones: tarjeta blanca de borde fino ---------------------------------------------------------------------
+    .o_zr_seccion {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+        padding: 18px;
+        border: 1px solid var(--zr-linea);
+        border-radius: var(--zr-radio);
+        background: var(--zr-superficie);
+    }
+    .o_zr_titulo_seccion {
+        font-family: var(--zr-f-titulo);
+        font-size: 1.1rem;
+        font-weight: 400;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: var(--zr-marino);
+    }
+    .o_zr_vacio { padding: 8px 0; color: var(--zr-tinta-3); }
+
+    // --- Barras finas y redondeadas (antes y con la Zona, embudo) -----------------------------------------------------
+    .o_zr_barras, .o_zr_embudo { display: flex; flex-direction: column; gap: 14px; }
+    .o_zr_barra_texto { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 6px; }
+    .o_zr_barra_texto strong { font-weight: 600; }
+    .o_zr_barra_valor { margin-left: auto; font-family: var(--zr-f-sub); font-size: 1rem; color: var(--zr-tinta); }
+    .o_zr_barra_pista { height: 8px; border-radius: var(--zr-pastilla); background: var(--zr-perla); overflow: hidden; }
+    .o_zr_barra { display: block; height: 100%; border-radius: var(--zr-pastilla); background: var(--zr-relleno); transition: width var(--zr-suave); }
+    .o_zr_barra.o_antes { background: var(--zr-antes); }
+    .o_zr_barra.o_paso_llegaron { background: var(--zr-paso-1); }
+    .o_zr_barra.o_paso_escribio { background: var(--zr-paso-2); }
+    .o_zr_barra.o_paso_respondio { background: var(--zr-paso-3); }
+    .o_zr_barra.o_paso_compro { background: var(--zr-paso-4); }
+    .o_zr_paso_anterior { display: none; flex-basis: 100%; }
+
+    // --- Tablas limpias: sin cajas, cabeceras discretas, separadores finos ----------------------------------------------
+    .o_zr_tabla_caja { overflow-x: auto; }
+    .o_zr_tabla {
+        width: 100%;
+        border-collapse: collapse;
+        th, td { padding: 12px 12px; text-align: left; vertical-align: top; }
+        thead th {
+            padding-top: 4px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--zr-linea-fuerte);
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--zr-tinta-3);
+            white-space: nowrap;
+        }
+        tbody tr { border-bottom: 1px solid var(--zr-linea); transition: background-color var(--zr-suave); }
+        tbody tr:last-child { border-bottom: 0; }
+        tbody tr:hover { background: var(--zr-nieve); }
+        tbody th { font-weight: 600; }
+    }
+    .o_zr_cambio.o_sube { color: var(--zr-bien); font-weight: 700; }
+    .o_zr_cambio.o_baja { color: var(--zr-mal); font-weight: 700; }
+
+    .o_zr_cliente { display: block; font-weight: 600; }
+    .o_zr_tabla td .o_zr_menos { display: block; }
+    .o_zr_tabla td { overflow-wrap: break-word; }
+    // Chips y estados: tintes suaves con letra oscura (contraste AA).
+    .o_zr_etiqueta {
+        display: inline-block;
+        margin: 0 4px 2px 0;
+        padding: 2px 10px;
+        border-radius: var(--zr-pastilla);
+        background: var(--zr-azul-100);
+        color: var(--zr-azul-fuerte);
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: nowrap;
+        &.o_forma_por_su_cuenta, &.o_recupera { background: var(--zr-bien-fondo); color: var(--zr-bien); }
+        &.o_canal_web { background: var(--zr-falta-fondo); color: var(--zr-falta); }
+    }
+    .o_zr_ver_ruta, .o_zr_pagar {
+        min-height: 36px;
+        margin-top: 6px;
+        padding: 2px 12px;
+        border: 1px solid var(--zr-azul-100);
+        border-radius: var(--zr-pastilla);
+        background: var(--zr-azul-suave);
+        color: var(--zr-azul-fuerte);
+        font-size: 0.82rem;
+        font-weight: 600;
+        &:hover { background: var(--zr-azul-100); border-color: var(--zr-azul-borde); }
+    }
+
+    // La ruta del cliente: «llegó por Juan → pasó a una vendedora → … → compró».
+    .o_zr_ruta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 4px;
+        .o_zr_hito {
+            display: flex;
+            flex-direction: column;
+            padding: 6px 12px;
+            border: 1px solid var(--zr-azul-100);
+            border-radius: var(--zr-radio-chico);
+            background: var(--zr-azul-suave);
+            &:not(:last-child)::after { content: none; }
+            &.o_hito_compro { background: var(--zr-relleno); border-color: var(--zr-relleno); color: var(--zr-en-relleno); }
+            &.o_hito_compro .o_zr_menos { color: var(--zr-en-relleno); }
+        }
+        .o_zr_hito + .o_zr_hito { position: relative; margin-left: 16px; }
+        .o_zr_hito + .o_zr_hito::before { content: "→"; position: absolute; left: -15px; top: 50%; transform: translateY(-50%); color: var(--zr-tinta-3); }
+    }
+
+    // --- Esfuerzo: mensajes por día ----------------------------------------------------------------------------------
+    .o_zr_dias {
+        display: flex;
+        align-items: flex-end;
+        gap: 6px;
+        min-height: 110px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        li { display: flex; flex: 1 1 28px; flex-direction: column; align-items: center; max-width: 52px; gap: 4px; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+        .o_zr_dia_barra { display: flex; align-items: flex-end; width: 100%; height: 60px; border-radius: 8px; background: var(--zr-perla); overflow: hidden; span { display: block; width: 100%; border-radius: 8px; background: var(--zr-relleno); transition: height var(--zr-suave); } }
+        .o_zr_dia_f { color: var(--zr-tinta-3); white-space: nowrap; }
+    }
+
+    // --- Pago y enlaces ----------------------------------------------------------------------------------------------
+    .o_zr_pago {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 16px;
+        border: 1px solid var(--zr-azul-100);
+        border-radius: var(--zr-radio-chico);
+        background: var(--zr-azul-suave);
+        h3 { font-family: var(--zr-f-sub); font-size: 1rem; font-weight: 500; color: var(--zr-marino); }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--zr-tinta-2); }
+        input { min-height: 44px; padding: 4px 12px; border: 1px solid var(--zr-linea-fuerte); border-radius: 12px; background: var(--zr-superficie); color: var(--zr-tinta); }
+    }
+    .o_zr_pago_botones, .o_zr_enlaces { display: flex; flex-wrap: wrap; gap: 10px; }
+    .o_zr_principal, .o_zr_secundario {
+        min-height: 44px;
+        padding: 6px 18px;
+        border-radius: var(--zr-pastilla);
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+    .o_zr_principal { border: 1px solid var(--zr-relleno); background: var(--zr-relleno); color: var(--zr-en-relleno); &:hover:not([disabled]) { background: var(--zr-relleno-2); border-color: var(--zr-relleno-2); } }
+    .o_zr_secundario { border: 1px solid var(--zr-linea-fuerte); background: var(--zr-superficie); color: var(--zr-azul); &:hover { background: var(--zr-azul-suave); border-color: var(--zr-azul-borde); } }
+
+    // --- Mientras carga -----------------------------------------------------------------------------------------------
+    .o_zr_esqueleto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .o_zr_esqueleto_caja { height: 120px; border-radius: var(--zr-radio); background: var(--zr-perla); animation: o_zr_latido 1.2s ease-in-out infinite; }
+}
+
+@keyframes o_zr_latido { 50% { opacity: 0.5; } }
+
+// Quien pidió menos movimiento no ve nada moverse.
+@media (prefers-reduced-motion: reduce) {
+    .o_zr, .o_zr * { transition: none; }
+    .o_zr .o_zr_esqueleto_caja { animation: none; }
+}
+
+// --- Celular: cada fila de una tabla es una tarjeta ------------------------------------------------------------------
+@media (max-width: 767.98px) {
+    .o_zr {
+        // «Actualizar» queda en un botón redondo con solo el ícono (el texto se sigue leyendo para quien usa lector).
+        .o_zr_actualizar {
+            width: 40px;
+            padding: 0;
+            .o_zr_actualizar_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        }
+        .o_zr_paso_anterior { display: block; margin-top: 4px; }
+        .o_zr_tabla_caja { overflow: visible; }
+        .o_zr_tabla {
+            display: block;
+            thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+            tbody, tr { display: block; }
+            tbody tr { margin-bottom: 12px; padding: 4px 0; border: 1px solid var(--zr-linea); border-radius: var(--zr-radio-chico); background: var(--zr-nieve); }
+            tbody tr:last-child { margin-bottom: 0; border-bottom: 1px solid var(--zr-linea); }
+            tbody tr:hover { background: var(--zr-nieve); }
+            th, td {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 2px 12px;
+                padding: 7px 14px;
+                text-align: right;
+                &::before { content: attr(data-label); margin-right: auto; font-size: 0.78rem; font-weight: 600; color: var(--zr-tinta-3); text-align: left; }
+                &:not([data-label])::before { content: none; }
+            }
+            // El nombre de la fila es el título de la tarjeta
+            tbody th { display: block; padding-top: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--zr-linea); font-size: 1rem; text-align: left; }
+            .o_zr_cliente { display: inline; margin-right: 8px; }
+            td .o_zr_menos { display: inline; }
+            // Lo que no tiene valor no ocupa una línea vacía en la tarjeta.
+            td:empty { display: none; }
+        }
+        // La tabla del embudo repite las barras: en el celular, el «del paso anterior» va bajo cada barra.
+        .o_zr_tabla.o_zr_tabla_embudo { display: none; }
+        .o_zr_fila_ruta { border: 0; background: transparent; padding: 0; }
+        .o_zr_fila_ruta td { display: block; padding: 4px 4px 0; text-align: left; &::before { content: none; } }
+    }
+}
+
+// --- Computadora: tres números lado a lado y más aire ---------------------------------------------------------------------
+@media (min-width: 768px) {
+    .o_zr {
+        .o_zr_cabeza {
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 14px 16px;
+            padding: 28px 32px 4px;
+            h1 { font-size: 1.9rem; }
+            .o_zr_periodos { grid-column: 1; }
+            .o_zr_leyenda { grid-column: 2; justify-self: end; align-self: center; }
+        }
+        .o_zr_cuerpo { padding: 20px 32px 72px; gap: 24px; }
+        .o_zr_estrellas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+        .o_zr_estrella { padding: 22px 24px 20px; }
+        .o_zr_cifra { font-size: 2.9rem; }
+        .o_zr_dos .o_zr_cifra { font-size: 2.3rem; }
+        .o_zr_esqueleto { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+        .o_zr_seccion { padding: 24px 28px; gap: 18px; }
+        .o_zr_ruta .o_zr_hito { padding: 6px 14px; }
+        // Una fecha o un monto no se parten en dos renglones.
+        .o_zr_tabla_ventas td[data-label="Pagó"], .o_zr_tabla_ventas td[data-label="Venta"],
+        .o_zr_tabla_ventas td[data-label="Zona gana"] { white-space: nowrap; }
+    }
+}

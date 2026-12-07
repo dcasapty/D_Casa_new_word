@@ -1,0 +1,17 @@
+// Resultados de la Zona de Ataque — lo que la noche necesita DE MÁS sobre la noche de la familia (`comun/za_marca.dark.scss`,
+// que ya trae el azul medianoche suave, las tarjetas un tono más claras y los tintes de estado oscuros: esta pantalla los
+// lee por `var(--za-…)`). Solo entra en el paquete oscuro (`web.assets_web_dark`, ver el manifiesto) y va DESPUÉS de la hoja
+// clara. Vive en esta carpeta aparte para que el comodín de la hoja clara no la alcance. Plano: sin degradados ni sombras.
+// Cada par letra/fondo pasa el contraste AA (4.5:1); la prueba `test_la_noche_y_el_dia_pasan_el_contraste_aa` lo mide.
+.o_zr {
+    // El gris suave de apoyo (de día lleva su propio valor que sí pasa AA sobre blanco y sobre el hueso).
+    --zr-tinta-3: #97A2BA;
+    // Al pasar el puntero, el relleno se oscurece un poco: así el texto blanco sigue pasando AA (6.6:1).
+    --zr-relleno-2: #2F55BE;
+    // La gama del embudo, de más apagada a más viva (de noche lo vivo es lo claro).
+    --zr-paso-1: #52648F;
+    --zr-paso-2: #4F6CB5;
+    --zr-paso-3: #5F82DE;
+    --zr-paso-4: #7F9FEE;
+    --zr-antes: #5B6785;
+}

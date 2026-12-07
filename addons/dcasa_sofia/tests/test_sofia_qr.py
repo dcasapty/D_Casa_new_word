@@ -217,6 +217,22 @@ class TestSofiaQr(SofiaQrCase):
         self.assertFalse(self.propuestas(tipo='seguir_qr'))
         self.assertEqual(self.propuestas(partner_id=caliente.id).tipo, 'llamar')
 
+    def test_con_el_tope_en_cero_no_hay_tope_y_nadie_pasa_a_llamarlo_por_eso(self):
+        """``qr_primeros_por_dia = 0`` es SIN TOPE (como en el libro de primeros mensajes): el cupo no se acaba."""
+        a, _c1, _l1 = self.cliente('Sin Tope Uno', '61004055')
+        b, _c2, lead2 = self.cliente('Sin Tope Dos', '61004056', temperatura=CRM.TIBIO)
+        self.cotizacion(b, lead2)
+        ya, _c3, _l3 = self.cliente('Ya Salio Sin Tope', '61004057', temperatura=CRM.FRIO)
+        self.Conversacion.with_user(self.vendedora)._dcasa_iniciar_en_qr(ya, "Hola, soy Ana de D'CASA.", 'manual')
+        self.ajustes.qr_primeros_por_dia = 0
+        cupo = self.env['dcasa.sofia']._cupo_qr_de_hoy({
+            'ajustes': self.ajustes, 'ahora': fields.Datetime.now(), 'hoy': self.env['dcasa.reparto']._hoy()})
+        self.assertGreater(cupo, 10 ** 6)
+        self.revisar()
+        self.assertEqual(self.propuestas(partner_id=a.id).tipo, 'seguir_qr')
+        self.assertEqual(self.propuestas(partner_id=b.id).tipo, 'seguir_qr')
+        self.assertFalse([p for p in self.propuestas(tipo='llamar') if 'tope de 0' in (p.motivo or '')])
+
     def test_si_nadie_lo_necesita_no_se_le_pregunta_al_worker(self):
         self.cliente('Tibio Sin Nada Dos', '61004061', temperatura=CRM.FRIO)
         self.revisar()

@@ -563,11 +563,18 @@ class TestAvisoDelPagoSinAplicar(LibroCommon, SociosCommon):
 
     def test_sin_pago_no_hay_aviso(self):
         factura = self.factura(pagar=False)
-        notas = len(factura.message_ids)
+
+        def escritas():
+            # Las notas que alguien escribió. Las de «Revisada: Sí → No» que Odoo deja solo por seguimiento del campo no
+            # cuentan: salen (o no) según cuándo se vacíen los cálculos pendientes (cualquier consulta lo hace), no por
+            # lo que haga este botón.
+            return factura.message_ids.filtered(lambda m: not m.tracking_value_ids)
+
+        notas = len(escritas())
         antes = self.cuantos()
         self.assertTrue(factura.button_draft())
         self.assertFalse(self.avisos(antes))
-        self.assertEqual(len(factura.message_ids), notas, 'Tampoco deja nota')
+        self.assertEqual(len(escritas()), notas, 'Tampoco deja nota')
 
     def test_dos_pagos_se_listan_en_el_mismo_aviso(self):
         factura = self.factura(pagar=False)

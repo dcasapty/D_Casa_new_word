@@ -30,6 +30,7 @@ export interface Env {
   LIMITE_POR_MINUTO?: string;
   LIMITE_POR_DIA?: string;
   LIMITE_POR_DESTINATARIO_HORA?: string;
+  /** Personas nuevas por día (a quienes no nos han escrito). «0» = SIN TOPE; vacío o raro = 15 (ver ritmo.mjs). */
   LIMITE_FRIOS_DIA?: string;
   ENTRE_BURBUJAS_MS?: string;
   /**

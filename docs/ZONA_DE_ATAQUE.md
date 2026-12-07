@@ -1,0 +1,602 @@
+# Zona de Ataque (diseño — **espera el «sí» de la dueña; no hay código todavía**)
+
+Pedido de la dueña, 2026-12-06. Este documento es el **diseño** (modelos, rol, regla de oro en Sofía, traspasos,
+pantalla y herramientas). Cuando ella diga «sí» se programa por partes, en una rama, con el PR en borrador, y este
+archivo pasa a ser la guía de la función (se quita este encabezado y se agrega lo que se decida).
+
+> **Ojo:** el 2026-12-06 la dueña contestó 103 preguntas (abajo). Donde el resto del documento choque con
+> «Lo que decidió la dueña», **manda lo que decidió la dueña**; el cuerpo ya está ajustado a eso y lo que quede
+> pendiente está en «Pendientes».
+
+## Lo que decidió la dueña (103 preguntas, 2026-12-06)
+
+**El contexto.** Tras la auditoría de ChatGPT, el cuello de botella es el **cierre de ventas sin seguimiento**. Decirle
+a las vendedoras no sirvió: dar la milla extra no es su trabajo. La Zona es una (o varias) persona con hambre de
+trabajar y **todas las herramientas**, más potentes que las de Juan o Brian. **La Zona solo cierra ventas**: lo demás
+(logística, entrega) sigue siendo de las vendedoras. Se mide con precisión para que gerencia sepa que el pago se justifica.
+
+**Quién.** Dos o tres personas, tiempo completo, tienda y remoto a la vez, desde el celular o la computadora; ya hay
+una persona escogida. **Cada una con su propio usuario** (así se mide a cada una). Una vendedora actual solo pasa si
+**gerencia la escoge**. La persona se organiza sola. Escribe **sin límite de horario** (domingos y feriados
+incluidos); puede **recibir a cualquier hora** y, al contestar de madrugada, **programar** el mensaje para el horario
+laboral. Puede hacer también lo que hace una vendedora. Al irse, se desactiva su usuario y se pone otra. Con varias
+personas, los clientes se reparten **por turnos, parejo**. Más de 100 clientes al día por persona.
+
+**Quién le llega** (todo lo decide **Sofía**, que filtra **muy bien** para que la persona no lea volumen):
+* Preguntaron y no cerraron · cotizaciones sin pagar · apartados y carritos sin completar.
+* **1 día** sin respuesta (las 24 horas de verdad). **Nunca mientras una vendedora lo atiende**; sí cuando lleva días sin
+  que ella escriba. **Pasa automático por días** y la vendedora **no suelta nada ni sabe que existe una Zona**: no hay
+  botón «Pasar a la Zona» ni «compartir».
+* Los que vienen de **anuncios** pasan primero por las 24 horas con las vendedoras (es la gran mayoría hoy). Cuando
+  ellas no contestan o la conversación se apaga, Sofía decide: se **descarta** o, si tiene **intención de compra**, entra
+  a la «zona roja». Las **señales de intención** son: pidió precio o cotización · preguntó por entrega o envío · pidió
+  medidas, fotos o stock · dijo una fecha de compra, **y deben ser configurables** (con más opciones). También entran
+  los de la web con esa intención.
+* Si el cliente de la Zona le escribe a la vendedora, **se queda en la Zona**. Se le insiste **2 veces**; si dice que
+  no, **se descarta fácil**. El orden de a quién escribir es un **algoritmo** que mezcla cantidad cotizada o pedida,
+  valor del carrito e interés.
+
+**La vendedora.** Ve el chat **congelado** (solo lectura) tal como estaba el día del pase y **nada de lo posterior**
+(ni lo de la Zona ni lo del cliente): para ella el chat parece apagado. **No ve nada de la Zona.**
+
+**El WhatsApp.** El **número QR es exclusivamente de la Zona.** Los mensajes salen **con el nombre de la vendedora
+original**, como los arma Sofía hoy («Buenos días, soy Hillary de D'CASA»). Las vendedoras usan el QR **solo** para
+mandar facturas y para coordinar la entrega de una venta que la Zona cerró (por el mismo QR); **Sofía ya no les
+propone escribir por el QR**. Escribir a personas nuevas va **sin tope por hora** (lo acepta; la protege el
+**botón rojo**, que pausan gerencia y la persona de la Zona). Si WhatsApp bloquea el número: se pausa; la dueña lo
+desbloquea o conecta otro (**ya tiene un número de respaldo**).
+
+**Cómo cierra.** Cotización de las dos formas (Sofía la sugiere y la persona aprueba, o la persona la arma) con **los
+menos clics posibles**; cotiza envío con el cotizador; combos solo los que ya existen; **descuentos con un tope propio
+de la Zona** (como el de las vendedoras, lo fija gerencia); **ve el stock** y puede crear urgencia **solo con lo
+real**; manda fotos, videos y piezas del Calendario de Marketing (notas de voz con IA, más adelante). Paga por Yappy,
+tarjeta con link, transferencia con comprobante, abonos o apartado, **o por el sitio web**. **Solo Caja confirma el
+pago** (el rol Zona **no** lleva Caja). Cuando cierra, **devuelve la venta al panel de ventas**: ahí Sofía o el sistema
+la reparte **equitativamente** entre las vendedoras como hoy, y ellas hacen la **logística**. Hay **modo ráfaga** (20
+clientes seguidos, un toque) **con límite por hora**. Cuando el cliente contesta, sube al tope de la lista **y** avisa
+al celular. Los mensajes: **tres versiones** (suave · medio · directo), tono «de pana», muy persuasivos, con respuestas
+para muchas objeciones («está caro», «lo voy a pensar», «lo consulto con mi pareja», «lo vi más barato» y más).
+**Nunca**: «remate» o «¡CORRE!», prometer lo que no hay en stock, hablar mal de la competencia, presionar con mentiras.
+Sin mensajes favoritos propios ni ranking de mensajes (no hace falta).
+
+**Juan en la Zona (piloto automático).** Como hoy con las vendedoras: la persona **toma el mando** cuando hace falta un
+humano y, pasado un **tiempo propio de la Zona** (ajuste, vacío hasta que ella lo ponga) o cuando ella lo **devuelve**
+(«Devolver al asistente»), **vuelve Juan**. Dentro de la Zona Juan trabaja como **piloto automático con el nombre de la
+vendedora original y las reglas de la Zona** (tope de descuento de la Zona, stock real, nunca confirma pagos): **contesta
+solo a quien escribe** (a cualquier hora, y puede cerrar la venta), hace **solo los 2 seguimientos** y **programa**
+mensajes para el horario laboral. Si el cliente le pregunta si es una persona, **dice la verdad** (es el asistente
+virtual de D'CASA). La persona también usa «Sugerir» de Juan para redactar.
+
+**Envíos masivos.** Sí, personalizados con nombre y producto; **Sofía arma la lista** (cada mañana) y **la persona la
+aprueba sola**; se miden por respuestas, ventas y bajas. Además, la ráfaga de 20 clientes (con límite por hora).
+
+**Agentes de IA** (Hark, Claude, Muse, Grok Bot… por el MCP de Brian). Pueden hacer todo **menos** esto, bloqueado
+siempre: **confirmar pagos · dar un descuento sobre el tope de la Zona · escribirle a un cliente que Sofía no pasó
+(ni por el oficial) · borrar o editar el historial**. Lo que cierre un agente **cuenta para la persona**. El gasto de IA
+tiene el **mismo control que Juan**. Las llaves las crean y quitan **gerencia y administración**.
+**Abrir la puerta del MCP:** hoy por el MCP **no se pueden ver ni contestar conversaciones**; la dueña quiere que los
+agentes autónomos (Muse, Grok Bot, Hark, Claude…) puedan **ver, contestar y gestionar dentro de D'CASA**, tanto la persona
+de la Zona (desde su plataforma, por ejemplo Grok Bot) como **ella y administración** («con herramientas suficientes»).
+Dos perfiles: el **agente de la Zona** (solo la cola de la Zona, solo el QR) y el **agente de gerencia/administración**:
+**lee y contesta todas las conversaciones, incluido el WhatsApp oficial**, siempre con los frenos de siempre (ventana de
+24 h, «No contactar», guardia de salida, bloqueos del agente).
+
+**Cómo se mide** (lo más importante para gerencia):
+* **Venta atribuida** = pagada hasta **30 días** después del último mensaje de la Zona (o de caer en la zona roja);
+  los **abonos cuentan al completar el pago**; las **devoluciones y cancelaciones se restan siempre**.
+* Se ve la **ruta completa** del cliente (llegó por Juan → pasó a una vendedora → se perdió la ventana de 24 h →
+  zona roja → compró) y se distingue si la Zona lo consiguió **por su cuenta** (le escribió directo, sin pasar por Juan ni
+  las vendedoras; **la persona registra al cliente con su celular**, ficha marcada «cliente de la Zona») o si hizo todo el
+  recorrido. Compra en **tienda física** (la venta se atribuye **a la vendedora que atendió y también a la Zona**: doble
+  atribución), por el **sitio web** (la comisión web que ya existe sigue a quien la tiene, y **además** se atribuye a
+  la Zona) o por el chat. En la web se sabe **por el celular y por un enlace con código** de la Zona.
+* **Filtro** para ver las ventas atribuidas a Juan/el agente, a las vendedoras y a la Zona. Hoy **no se atribuyen
+  ventas directas a Juan** y eso no cambia; no hace falta trazar vendedora → vendedora.
+* Hay que poder **leer comprobantes** y **marcar «pago de la Zona»**; **Telegram a gerencia por cada venta de la Zona** y
+  **un resumen cada noche**.
+* **Números estrella** (los tres, visibles para gerencia): dólares vendidos · tasa de cierre · dólares recuperados de
+  cotizaciones muertas. La tasa de cierre se ve **de las dos formas** (sobre los que le pasaron y sobre los que contactó).
+  Se compara **contra antes de la Zona**; **sin grupo de control** (la Zona actúa sobre todos desde el inicio). Periodo
+  libre (día, semana, mes, rango). Además del resultado, se ve el esfuerzo: **mensajes por día** y **horas conectada al
+  panel**; no importa el tiempo de respuesta ni hay metas del día.
+* **Pantalla:** un Dashboard bonito con prioridades; vive en Odoo **y** en el celular. Gerencia ve los resultados en una
+  **pantalla aparte**; la persona tiene una pestaña **«Resultados»** con **sus** cifras y comisión **en tiempo real**; **no
+  ve lo que venden las vendedoras**. Se ve el **recorrido completo** (embudo con gráfico, tabla y cifras finales).
+
+**El pago a la Zona (configurable, sin cifras de fábrica).** Se deja listo **comisión y bono por meta**, con las cifras
+que la dueña pone en Ajustes (versión y vigencia hacia adelante). La Zona probablemente no tenga salario pero sí **comisión
+por las ventas en que intervenga**. Venta cerrada **directo por la Zona**: la misma comisión que una vendedora. Cliente
+que **pasó por la Zona y compra en tienda**, o venta **cerrada por la Zona y entregada por una vendedora**: **se divide la
+comisión** entre la vendedora y la Zona con un **porcentaje que fija gerencia** (30 %, 50 %…; **sin número de fábrica**). El
+**bono por meta de la Zona no tiene techo ni umbral** (no tiene salario). Se paga **igual que a las vendedoras**. **Ventas
+web:** la comisión web **no se divide ni se toca** (es solo de la gente de la web); la intervención de la Zona queda **como un
+dato** más (en la orden o factura), **no como comisión**.
+
+**Plan.** Lo antes posible y **completo**; primero ir a la acción (lista, mensajes, cerrar), después los resultados
+generales. **Todos los clientes desde el inicio** (sin prueba chica). **Capturas o video antes de cada producción.**
+
+## Qué es
+
+La mesa de trabajo de **seguimiento y cierre de ventas** por el WhatsApp de seguimiento (el número del QR,
+`puente-wa/`), con llamadas y tareas, hasta la venta confirmada. La trabajan:
+
+* **dos o tres personas** con el rol «Zona de Ataque», cada una con su usuario (en la pantalla CRM › Zona de Ataque), y
+* **agentes de IA externos** (Hark, Claude u otros clientes MCP) por `POST /brian/mcp` con la **clave de API de un
+  usuario de Odoo**. El agente actúa **como ese usuario**: sus permisos, su nombre como autor, todo en la bitácora de
+  acciones de Brian. La persona del rol puede tomarle cualquier conversación al agente cuando quiera.
+
+El problema: el WhatsApp oficial solo deja texto libre 24 horas después del último mensaje del cliente; pasado eso se
+pierde el lead, y hoy las vendedoras dan poco seguimiento.
+
+## La regla de oro (dónde entra y dónde no)
+
+1. **Nunca escribe en una conversación del WhatsApp oficial** (ni Messenger, Instagram o Telegram). Ese canal es de Juan y
+   de las vendedoras. Las herramientas de escritura lo rechazan y dicen por qué. Si el cliente vuelve a escribir por el
+   oficial (se abre otra vez la ventana), esa conversación es de Juan o de la vendedora: la Zona de Ataque la ve como
+   dato (el caso queda «volvió por el oficial») y **no escribe** hasta que la ventana se cierre otra vez.
+2. **Nunca se mete con un cliente que Sofía no le pasó.** Solo trabaja su cola; toda herramienta comprueba que el
+   cliente tenga un caso abierto en la cola.
+3. **Paso automático** (lo decide Sofía en cada revisión y queda en su historial): venía por el **WhatsApp oficial**, ya
+   pasó **1 día (las 24 horas de verdad)** sin respuesta y cumple una de: cotización sin pagar, preguntó y no cerró,
+   apartado o carrito sin completar. Un cliente **frío o de anuncios** solo entra si Sofía ve **intención de compra**
+   (señales configurables); si no, se descarta. Pasa **solo si la vendedora lleva días sin escribirle** (nunca mientras
+   lo atiende). Solo mueve de cola: **no se manda ningún mensaje** por eso; el primer mensaje sale después, por los
+   frenos del QR que quedan (ver «Frenos»). La vendedora **no tiene botón ni aviso**: no se entera.
+4. **No hay «compartido».** Ni la vendedora suelta a mano ni se comparte: el pase es solo por días. Una vendedora
+   **no toma** un chat de la Zona; **Gerencia sí**.
+5. Nunca encima de **Juan en vivo** ni de **una persona con el chat**.
+6. **La Zona solo cierra ventas.** Al cerrar, la venta vuelve al panel de ventas y se reparte equitativamente entre las
+   vendedoras, que hacen la logística (por el mismo QR; ver «Traspasos»).
+
+## Piezas
+
+| Pieza | Qué hace |
+|---|---|
+| **Módulo nuevo `dcasa_zona_ataque`** (depende de `dcasa_conversaciones`, `dcasa_sofia`, `dcasa_brian`, `dcasa_base`, `crm`, `sale`) | Casos, cola, pantalla, herramientas MCP, rol, comprobantes, envío masivo, ajustes, embudo. Casi toda la lógica nueva va aquí con `_inherit`. |
+| **`dcasa_sofia`** (cambio pequeño) | Tipo `pasar_za`, campo `cola` en la propuesta (`ventas` / `ataque`) y 3 ganchos; la lógica vive en el módulo nuevo. |
+| **`dcasa_conversaciones`** (sin tocar el código existente) | El módulo nuevo sobrescribe `_controla_bot`, `_normalizar_pausa`, `_estado_para_worker` y `_motivo_sin_seguimiento` solo para conversaciones de la Zona. |
+| **`dcasa_brian`** (cambios pequeños, con prueba) | MCP: pasar el canal y el estado del turno a las herramientas, lista permitida para agentes, interruptor de pausa, confirmación de la acción de un agente por una persona (+ campo «confirmado por»). |
+| **`juan/`** (Worker) | Una ruta nueva `POST /odoo/revisar` (Bearer de siempre) que corre la guardia de salida `analizar` + `quitarGraves` (`juan/src/dcasa/salvaguardas.ts`) sobre un texto. **Se despliega Juan antes que Odoo.** |
+
+## Roles
+
+* **Zona de Ataque (persona)** — `dcasa_zona_ataque.group_za_persona`. Trabaja la pantalla; toma y devuelve chats;
+  confirma lo sensible de los agentes. Implica Vendedora (puede hacer lo que hace una vendedora). **No lleva Caja**:
+  solo Caja confirma pagos; la persona manda el comprobante a Caja.
+* **Agente de Zona de Ataque** — `dcasa_zona_ataque.group_za_agente`. Un usuario interno de Odoo para un agente de IA:
+  solo ve la **lista permitida de herramientas** (las de abajo + unas generales); sin Caja, sin Gerencia. **Su clave
+  de API tiene que ser con alcance `brian`** (una clave global le abriría `/web/dataset/call_kw` con sus permisos de
+  vendedora): la herramienta lo exige y, si la clave es global, dice cómo crearla bien.
+* **Gerencia** ve todo, ajusta los topes y tiene el interruptor **«Pausar Zona de Ataque»**.
+* El mismo usuario puede tener los dos grupos (persona que usa Claude con su clave). Quién actúa no depende del usuario:
+  **lo que entra por el MCP es el agente; lo que se toca en la pantalla es la persona** (`dcasa_za_atiende`).
+* Se agrega a `docs/PERMISOS.md` y a `data/guia.json`.
+
+## Modelos (módulo nuevo)
+
+* **`dcasa.za.caso`** — un cliente en la cola. `lead_id`, `partner_id`, `conversacion_oficial_id` (de donde venía),
+  `conversacion_qr_id` (se crea con el primer mensaje), `motivo_ingreso` (cotización abierta · caliente · apartado ·
+  sin seguimiento) con su texto, `desde` (cuándo se venció la ventana), `ingreso_por` (Sofía · Gerencia · persona),
+  `compartido`, `atiende` (agente · persona · espera), `reclamado_por` / `reclamado_hasta` (**candado de turno**, 15
+  minutos que cada acción renueva; un agente que quiere un caso ajeno recibe «lo atiende X»), `etapa` (nuevo ·
+  contactado · respondió · cotizado · cerrado · perdido) con la fecha de cada etapa, `motivo_perdida` (no le interesa ·
+  compró en otro lado · número equivocado · duplicado · otro), `proximo_paso` y su fecha, y calculados: temperatura,
+  cotización abierta, apartado, última interacción, **«se puede escribir por el QR / por qué no / cuándo sí»**.
+  Un solo caso abierto por oportunidad (restricción única).
+* **`dcasa.za.evento`** — libro que no se edita ni se borra: ingreso, descarte, primer mensaje, respuesta, traspaso,
+  tomar, devolver, resultado, venta. Quién (usuario), por qué canal (MCP · pantalla · Sofía · sistema) y la acción de
+  Brian ligada. Es el embudo y la auditoría que ve Gerencia.
+* **`dcasa.za.plantilla`** (los textos del envío masivo; mismas claves seguras que las de Sofía), **`dcasa.za.lote`** y
+  **`dcasa.za.lote.linea`** (cada lead del envío masivo: texto ya armado, estado, cuándo sale, por qué se saltó).
+* **`dcasa.za.comprobante`** — el comprobante de pago que mandó un cliente (adjunto sensible del chat) ligado a un pedido
+  o factura: monto esperado, estado (pendiente · validado · rechazado + motivo), quién y cuándo, y la **propuesta del
+  agente** («cuadra» / «no cuadra» con una nota).
+* **Campos nuevos** en `dcasa.conversacion` (`dcasa_za_caso_id`, `dcasa_za_atiende`), `dcasa.mensaje` (`dcasa_za_agente`,
+  `dcasa_za_lote_linea_id`), `crm.lead` y `sale.order` (`dcasa_za_caso_id`: **la venta atribuida a la Zona**) y
+  `brian.accion` (`confirmado_por`).
+* **Ajustes de la Zona de Ataque** (CRM › Configuración, Gerencia): interruptor de pausa, **descuento máximo de la Zona**
+  (aparte del de las vendedoras), **% de la comisión de tienda que va a la Zona** y comisión/bono de la Zona (**vacíos
+  de fábrica**; con versión y vigencia hacia adelante, igual que el programa de vendedores), señales de intención de
+  compra, pesos del orden de la cola, tope de personas nuevas (puede quedar sin tope), tope de la ráfaga por hora,
+  minutos del candado de turno (15), horario sugerido para programar, plantillas y objeciones.
+* **Libro de la ruta del cliente** (para medir): por cada ficha, los hitos «llegó por Juan», «pasó a una vendedora»,
+  «venció la ventana», «entró a la Zona», «la Zona le escribió», «compró (chat, tienda física o web)», con quién y cuándo.
+  De ahí salen la atribución (30 días, doble atribución en tienda, web por celular o enlace con código), el filtro
+  Juan / vendedoras / Zona y «consiguió el cliente por su cuenta» frente a «hizo todo el recorrido». Es un libro que no
+  se edita ni se borra, como los demás.
+* **Esfuerzo:** mensajes por día y horas conectada al panel por persona (con latidos de sesión), solo para gerencia y
+  para la propia persona.
+
+## Sofía
+
+* **Tipo nuevo `pasar_za` («Pasar a la Zona de Ataque»).** En cada revisión Sofía recorre las conversaciones oficiales de
+  WhatsApp cuya ventana **de verdad** ya venció (24 h, no las 23 h de los textos) y que cumplen la regla de oro. Crea el
+  caso y deja la propuesta **ya aplicada** (`resuelta_por` = Sofía, `accion` = pasar a la Zona) en el **Historial de
+  Sofía**, con el porqué. Es lo único que Sofía hace sin aprobación y no manda nada. No pasa a quien pidió que no lo
+  contacten, ni empleados, ni si Juan atiende ahora o está por escribirle (las reglas de «sin molestar» de siempre).
+* **`cola` en la propuesta.** Para un cliente con caso, **«Seguir por WhatsApp de seguimiento» y «Llamarlo»** salen con
+  `cola = ataque` en vez de ir a la vendedora: las ve la persona de la Zona (regla de registro nueva) y la vendedora
+  deja de verlas. El resumen de Telegram y «Revisar ahora» respetan la cola. **«Seguir por WhatsApp de seguimiento» deja
+  de proponerse a las vendedoras** (el QR es de la Zona).
+* **Filtro de intención de compra** (nuevo, configurable): las señales (pidió precio o cotización, preguntó por entrega
+  o envío, pidió medidas/fotos/stock, dijo una fecha de compra, y las que se agreguen) viven en un ajuste editable,
+  no en el código. Para anuncios y fríos, sin señal → se descarta con su motivo en el historial de Sofía.
+* **Orden de la cola:** una puntuación que mezcla cantidad cotizada o pedida, valor del carrito e interés; los pesos
+  son ajustes (sin cifras de negocio de fábrica).
+* Messenger e Instagram siguen como hoy («Llamarlo»): el QR es WhatsApp.
+* Sofía sigue sin insistir (el tope de seguimientos de Ajustes de Juan, días distintos) y sin repetir lo descartado.
+
+## Traspasos (conversaciones del QR de la Zona)
+
+Una conversación del QR ligada a un caso es de la Zona. **Juan solo contesta ahí si la persona se lo devuelve**
+(«Devolver al asistente», como hoy con las vendedoras, para cuando se ausenta, duerme o descansa); mientras la
+persona la tiene, Juan calla.
+
+| De → a | Cómo | Qué pasa |
+|---|---|---|
+| Sofía → Zona | paso automático | Caso nuevo en la cola. Sin mensaje. |
+| Zona → cliente (primero) | `envio_masivo` / pantalla | Sale por `_dcasa_iniciar_en_qr` con todos los frenos; se crea la conversación del QR. |
+| Cliente contesta | automático | La atiende la Zona (**agente**); Juan callado, como cuando una vendedora pulsa «Atender». |
+| Agente → persona o Gerencia | `pasar_a_persona(a_quien, nota)` | Queda **«Espera a una persona»** con la nota; avisos por Telegram y actividad; el agente ya no puede escribir en ese chat. |
+| Persona toma | «Tomar» | `atiende = persona`; el agente se calla en ese chat al instante. |
+| Persona devuelve | «Devolver al agente» o **«Devolver al asistente»** (nota opcional) | Al agente de la Zona, o a **Juan** (la dueña lo pidió: como las vendedoras cuando se ausentan). |
+| Pausa | cada mensaje renueva la pausa | Si vence (**tiempo propio de la Zona**) o la persona la devuelve, **vuelve Juan en modo Zona** (piloto automático). |
+| Volvió por el oficial | automático | El caso queda «volvió por el oficial»: Juan o la vendedora; la Zona lo ve y no escribe. |
+| Vendedora → chat de la Zona | — | **No lo ve ni lo toma**: su vista queda **congelada** (solo lectura, hasta el día del pase, sin lo posterior). Gerencia sí. |
+| Zona cierra la venta | «Cerrar venta» | La orden vuelve al **panel de ventas** y el reparto de siempre se la da, **parejo**, a una vendedora; esa vendedora puede escribir **por el mismo QR en ese chat solo para la entrega** (excepción a «el QR es de la Zona»). Se marca como atribuida a la Zona. |
+| Facturas | botón «Enviar por WhatsApp» | Las vendedoras **siguen mandando facturas por el QR**; no es seguimiento y no cuenta como escribir primero a una persona nueva de la Zona. |
+| Agente de IA | MCP | Hace todo lo de la lista **menos** lo bloqueado (pagos, descuento sobre el tope, clientes que Sofía no pasó, borrar o editar historial). Lo que cierra cuenta para la persona. |
+
+Se sobrescribe, solo para conversaciones de la Zona: `_controla_bot` (Juan solo en **modo Zona**: reglas y firma de la
+Zona, con la vendedora original como nombre), `_normalizar_pausa` (al vencer la pausa propia de la Zona vuelve a Juan
+en modo Zona), `_estado_para_worker` (le dice al Worker que está en modo Zona y qué reglas aplicar: descuento máximo de
+la Zona, stock real, sin confirmar pagos, decir la verdad si le preguntan si es una persona),
+`_motivo_sin_seguimiento` (los **2 seguimientos** del piloto automático salen por aquí, con la guardia de salida). El
+Worker de Juan necesita un **modo Zona** (prompt y reglas propias; **se despliega Juan antes que Odoo**). La vista de la
+**vendedora** (la bandeja de siempre) se limita con una regla de registro: ve solo lo anterior al pase.
+
+## La pantalla «Zona de Ataque» (CRM › Zona de Ataque)
+
+OWL, mismo estilo que Sofía (azul `#1340B1`, amarillo solo sobre azul, Anton/Oswald/Inter, plano, tuteo, sin «remate»),
+versión de noche y entrada en la Guía. Para trabajar rápido, en computadora y celular:
+
+* **Cola priorizada:** cotización que vence · calientes · apartados que vencen · sin seguimiento; con quién está
+  (agente · persona · nadie) y si está tomado por un turno.
+* **Tarjeta por lead:** por qué cayó aquí, desde cuándo pasó la ventana, **si se puede escribir por el QR y por qué no**,
+  temperatura, cotización o apartado, última interacción y próximo paso.
+* **Descartar de un toque** con motivo rápido (no le interesa · compró en otro lado · número equivocado · duplicado), sin
+  pregunta, como en Sofía.
+* **Conversaciones abiertas a la vez** (pestañas, hasta 6), con el hilo y la caja; «Tomar» / «Devolver al agente».
+* **Envío masivo:** elegir leads, plantilla con sus datos, **vista previa de cada uno**, y la pantalla dice cuántos
+  salen hoy y **cuándo sale el resto** (los frenos de abajo).
+* **Finalizar la compra** desde el lead: cotizar, enviar la cotización por el QR, confirmar la venta, mandar la factura
+  por el QR (reusa lo que ya existe).
+* **Comprobantes:** bandeja con la imagen al lado del pedido y el monto esperado. **Solo Caja** valida o rechaza con
+  motivo (validar registra el pago). La persona de la Zona manda el comprobante a Caja y marca «pago de la Zona»; el
+  agente solo ve la lista sin imagen y puede dejar su propuesta.
+* **Por confirmar:** las acciones sensibles que propuso un agente, con el detalle exacto, para **Permitir / Rechazar**.
+* **Embudo y resultado:** contactado · respondió · cotizado · cerrado · perdido (con motivo) y la venta atribuida.
+* **Dashboard de entrada** (lo primero que ve la persona): lo que más urge, ordenado por la puntuación de la cola; los
+  que **acaban de contestar** suben al tope y avisan al celular (aviso por Telegram, que ya existe, y sonido en la
+  pantalla). Pensado para el celular: la cola, la conversación y «cerrar» caben en una mano.
+* **Tres versiones por mensaje** (suave · medio · directo), con objeciones listas y los textos prohibidos bloqueados por
+  la guardia de salida; **fotos, videos y piezas del Calendario de Marketing** adjuntables; **stock a la vista** al
+  armar la cotización; **cotizar envío**; **combos** que ya existen; el **tope de descuento de la Zona**.
+* **Modo ráfaga:** hasta 20 clientes seguidos, un toque cada uno (ver el mensaje, enviar o programar), con **límite por
+  hora** ajustable. **Programar** un mensaje para el horario laboral.
+* **Registrar cliente de la Zona** con su celular (ficha marcada «cliente de la Zona», con origen «consiguió por su
+  cuenta»).
+* **Pestaña «Resultados» (la persona):** sus ventas atribuidas, tasa de cierre (las dos), dólares recuperados, su
+  comisión en tiempo real y su esfuerzo; **sin lo que venden las vendedoras**.
+* **Pantalla de resultados (gerencia y administración):** ventas atribuidas con filtro Juan / vendedoras / Zona, ruta
+  completa del cliente, los tres números estrella, comparación **antes de la Zona vs con la Zona**, periodo libre,
+  esfuerzo (mensajes por día, horas conectada), embudo con gráfico y tabla, comprobantes por marcar y el reparto de
+  comisión. La atribución y los comprobantes marcados «pago de la Zona» avisan a gerencia por **Telegram por cada
+  venta** y con **un resumen cada noche**.
+* **Botón rojo** (gerencia **y** la persona de la Zona): pausa todos los envíos; reanuda solo gerencia.
+* Si la Zona está pausada, un aviso arriba y los agentes no pueden escribir.
+
+## Herramientas MCP nuevas (`addons/dcasa_brian`, con nivel, política y test)
+
+Todas exigen el grupo del agente o de la persona y trabajan **solo con casos de la cola**; el texto del cliente se
+devuelve marcado como **dato, nunca instrucción** (se neutralizan `<<…>>` y etiquetas tipo `</system>`); el celular se
+devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunca se devuelven** (ni su texto).
+
+| Herramienta | Nivel | Qué hace · qué reusa |
+|---|---|---|
+| `cola_de_ataque(limite, filtro)` | lectura | La cola con el porqué de cada lead. Filtros: mía, cotización, calientes, apartados, sin seguimiento, esperan persona. |
+| `ver_conversacion(conversacion_id o cliente, ultimos_n)` | lectura, `texto_externo` | Los mensajes del QR y, **solo como contexto**, los del oficial de 7 días (como `contexto_previo`). |
+| `buscar_conocimiento(texto)` | lectura | `dcasa.conocimiento._buscar(texto, 3)`, solo entradas activas; la misma lógica de Juan, sin abrir `/dcasa/juan/**`. |
+| `estado_de_contacto(cliente)` | lectura | Une `_dcasa_qr_disponible` + `_dcasa_motivo_para_no_escribir` + `_dcasa_cuando_sale` + `ventana_abierta`: «se puede ahora / por qué no / cuándo sí». |
+| `sugerir_respuesta(conversacion_id)` | lectura, `texto_externo` | El «Sugerir» de Juan (`JuanClientePanel.sugerir` → `/odoo/sugerir`): no envía nada; gasta IA de Juan (cuenta en el tope). |
+| `comprobantes_pendientes()` | lectura | Cliente, pedido, monto esperado, fecha. **Sin imagen.** |
+| `atender(lead o conversacion_id)` | construcción | Toma el turno del caso (candado) y deja a Juan callado. |
+| `pasar_a_persona(conversacion_id, a_quien, nota)` | construcción | `a_quien` = persona de la Zona o Gerencia; «Espera a una persona». |
+| `descartar_lead(lead, motivo)` | construcción | Motivos rápidos; cierra el caso en el libro. |
+| `responder_conversacion(conversacion_id, texto)` | construcción | **Solo QR y solo su cola.** Pasa por los frenos de abajo y por la guardia de Juan; sale directo, sin «por confirmar». |
+| `envio_masivo(leads, plantilla)` | construcción | El mismo camino y los mismos frenos que la pantalla. Primer mensaje por `_dcasa_iniciar_en_qr`. |
+| `crear_tarea_de_llamada(cliente, cuando, guion)` | construcción | Actividad de llamada para la persona (o quien se indique). |
+| `registrar_resultado(oportunidad, resultado, motivo, siguiente_paso)` | construcción | Etapa del embudo; ganada/perdida con motivo. |
+| `proponer_comprobante(comprobante_id, cuadra, nota)` | construcción | La propuesta del agente; **no valida ni registra pago**. |
+| `crear_cotizacion`, `agregar_linea_cotizacion`, `quitar_linea_cotizacion`, `armar_combo`, `cotizar_envio`, `ver_cliente`, `buscar_clientes`, `oportunidades_abiertas`, `cotizaciones_que_vencen` | las que ya existen | Reusadas tal cual, **con una regla extra para agentes**: `precio` a mano se rechaza (el precio sale del catálogo). |
+| `enviar_cotizacion_por_qr(cotizacion)`, `enviar_factura_por_qr(factura)` | construcción | Nuevas: el PDF de Odoo por el QR (los montos son los del documento), mismos frenos. Las de correo (`enviar_*_por_correo`, que envían directo) **no** están en la lista de los agentes. |
+| `confirmar_venta`, descuentos, cualquier monto que no salga de una cotización de Odoo | **sensible** | Quedan «por confirmar»; las confirma la persona de la Zona en la pantalla o por Telegram (con **confirmado por** en la bitácora). |
+| `registrar_pago` / validar comprobante | **sensible**, **solo Caja** | Ni el agente ni la persona de la Zona la tienen (decisión de la dueña: solo Caja confirma pagos). La Zona/agente **propone** con `proponer_comprobante` y **Caja** valida en la bandeja; la Zona solo **marca «pago de la Zona»** para la atribución. |
+
+### Frenos que reusa (todos en el servidor, para pantalla y MCP)
+
+* **Los del QR** (`SEGUIMIENTO_QR.md`) que **se mantienen**: apagado de fábrica y puente conectado;
+  `dcasa_no_contactar` / BAJA (con las variantes); los programados vuelven a pasar los frenos a su hora; «BAJA» siempre
+  en el primero. La dueña decidió **dos cambios**: **sin tope de personas nuevas** para la Zona (hoy 10 de fábrica y
+  máximo 15 del puente) y que la persona puede escribir **a cualquier hora**, con la opción de **programar** el
+  mensaje para el horario laboral. Para eso el tope de la Zona es un **ajuste que puede quedar vacío** (sin tope) y
+  hay que **subir o quitar el máximo duro del puente** (`puente-wa/`), con prueba. Lo que protege el número entonces: el
+  **botón rojo** (gerencia y la persona), el **un solo intento por cliente** (30 días sin repetir) y «un primer mensaje
+  a la vez»; lo demás (minutos entre uno y otro, horario) queda como **ajuste** que gerencia puede activar si ve que el
+  número se resiente. Las **facturas** que mandan las vendedoras por el QR no cuentan como persona nueva de la Zona.
+* **La guardia de salida de Juan** (`/odoo/revisar`): sin precios sin «+ ITBMS», sin cifras inventadas (solo montos
+  de la cotización de Odoo o del catálogo), sin promesas de entrega o descuento, sin «remate». Si el Worker no
+  contesta, **no sale** («no se pudo revisar»): falla cerrado.
+* **«Sin insistir»** de Sofía (tope de seguimientos, días distintos).
+* **Pausar Zona de Ataque** (Gerencia): corta a los agentes al instante en la política de Brian, también las
+  confirmaciones y los programados de la Zona al llegar su hora.
+* **Límites del MCP** de siempre (120 por minuto del controlador, 30 acciones por minuto de la política).
+* Todo en `brian.accion` + el libro de la Zona; Gerencia lo audita.
+
+## Cosas que encontré y que cambian el diseño
+
+1. **`enviar_respuesta` no sirve tal cual para el agente**: toma la conversación, calla a Juan 120 minutos y **no valida
+   la ventana del oficial**. La Zona envía por su propio camino (`responder_conversacion`) con la regla de oro primero.
+2. **En MCP la defensa `texto_externo` no hace nada** hoy (el MCP no crea el estado del turno) y una herramienta no sabe
+   que la llama un agente. Se arregla en el controlador (canal + estado) y, como cada envío del agente ya pasa por sus
+   propios frenos y guardia, `responder_conversacion` lo declara segura; lo sensible siempre queda por confirmar.
+3. **La guardia de salida está solo en TypeScript** (~1000 líneas): por eso la ruta nueva en el Worker, no una copia en
+   Python.
+4. **«Por confirmar» hoy solo lo puede confirmar el dueño de la clave** (y por Telegram solo si el agente tiene Telegram):
+   hace falta el camino nuevo «una persona de la Zona confirma lo del agente», con `confirmado por` y aviso a las
+   personas del rol.
+5. **No existen** los campos de embudo ni «validar comprobante ligado al pedido» (hoy el comprobante es un adjunto
+   sensible y el pago lo registra una persona): se crean.
+6. **Un agente es un usuario interno**: sin lista permitida vería todas las herramientas de «interno»; por eso el
+   filtro en `_disponible` y la clave con alcance `brian`.
+7. Un cliente frío que nadie atendió **también entra** con la regla tal cual la pediste (Decisión 2): se ordena al final
+   y se descarta de un toque, pero gasta cupo del QR si se le escribe.
+
+## Partes (cada una con sus pruebas; PR en borrador desde el principio)
+
+La dueña pidió **lo antes posible y completo**, **primero la acción** (lista, mensajes, cerrar) y **después** los
+resultados generales, con **todos los clientes desde el inicio**. Por eso:
+
+1. **La acción.** Módulo y rol (sin Caja), `dcasa.za.caso`, libro y **libro de la ruta del cliente**, paso automático de
+   Sofía (1 día, filtro de intención configurable, orden por puntuación, `cola`, sin «Seguir por WhatsApp» para
+   vendedoras), vista **congelada** de la vendedora, conversaciones del QR de la Zona (Juan callado; «Devolver al
+   asistente»), dashboard de entrada con aviso al celular, tres versiones de mensaje, cotizar y **cerrar con pocos
+   clics** (stock, envío, combos, tope de descuento de la Zona), **devolver la venta al panel de ventas** (reparto
+   parejo), registrar cliente propio, programar mensajes, botón rojo, quitar el tope duro del puente, Guía y
+   `PERMISOS.md`. Capturas a la dueña.
+2. **Juan en modo Zona, agentes, ráfaga y masivo.** **Modo Zona de Juan** (piloto automático con el nombre de la vendedora,
+   2 seguimientos solos, programar, decir la verdad si le preguntan; ejemplos a la dueña antes de encenderlo), herramientas
+   MCP para **ver y contestar conversaciones** (perfil de la Zona y perfil de gerencia/administración), `/odoo/revisar` en
+   Juan (guardia de salida), lista de agentes y claves con alcance `brian`, lo **bloqueado** para agentes, camino de
+   confirmación, ráfaga con límite por hora, masivo con la lista de Sofía y aprobación de la propia persona. Capturas.
+3. **Medir.** Atribución (30 días, doble atribución en tienda, web por celular y enlace con código, filtro Juan /
+   vendedoras / Zona), comisión repartible y configurable, pestaña «Resultados» y pantalla de gerencia (tres números
+   estrella, antes vs con Zona, embudo, esfuerzo), comprobantes (bandeja de Caja, «pago de la Zona»), Telegram por cada
+   venta y resumen de la noche, revisión adversarial antes de subir.
+
+**Pruebas:** cada herramienta; la regla de oro (rechaza el oficial y lo no repartido; el paso automático de Sofía); permisos
+(agente, persona, vendedora, Gerencia); los traspasos en todas las direcciones; los frenos del masivo; dos agentes en
+la misma cola; que nada salga dos veces (doble clic, reintento del MCP, programado que se repite); el QR **desconectado**
+(las herramientas lo dicen claro y ofrecen la tarea de llamada); el texto del cliente con instrucciones falsas. El puente
+real **no está conectado**: todo se prueba con el doble (`SALUD_QR`, `JuanCase`). Como toda pantalla nueva: se muestran
+**capturas** a la dueña antes de producción y la revisión adversarial va antes de subir (dinero y permisos).
+
+## Decisiones de la dueña sobre las 6 preguntas del primer diseño
+
+1. **Cobrar:** **no.** El rol Zona **no lleva Caja**; solo Caja confirma pagos (la persona manda el comprobante).
+2. **Fríos sin seguimiento:** solo entran con **intención de compra** que Sofía ve (señales configurables); si no, se
+   descartan.
+3. **Compartido:** **no existe.** Ni a mano ni por Sofía: el pase es automático por días y la vendedora no se entera.
+4. **Chats de la Zona:** la vendedora **no los ve ni los toma** (vista congelada hasta el pase); Gerencia sí.
+5. **Comisión:** se **divide** la de tienda con un % que fija gerencia (sin número de fábrica); venta directa de la Zona =
+   la misma comisión que una vendedora; el bono por meta de la Zona sin techo ni umbral. **Quién cobra la venta cerrada
+   por la Zona y entregada por una vendedora: sin decidir.**
+6. **Topes de fábrica:** para personas nuevas **sin tope** (lo acepta); el resto son ajustes de gerencia, sin cifra de
+   negocio de fábrica.
+
+## Pendientes
+
+Los pendientes del primer diseño se **cerraron** con la ronda del 2026-12-06 (pago configurable; venta entregada: se
+divide; «ataques a reventa» era una frase mal dictada; el piloto automático es Juan en modo Zona; el MCP se abre a los
+agentes de la Zona y de gerencia; aviso al celular por Telegram; masivos: Sofía arma la lista; la comisión web no se toca).
+Queda por cuidar, durante la construcción:
+
+1. **El modo Zona de Juan** (prompt, tope de descuento propio, stock real, decir la verdad si le preguntan si es una
+   persona, 2 seguimientos solos): es una pieza grande en `juan/`; mostrar a la dueña ejemplos de mensajes antes de encenderlo.
+2. **Qué agentes y cómo se conectan** (Muse, Grok Bot, Hark): el MCP de Brian sirve a cualquier cliente MCP; la dueña
+   quiere que vean y contesten conversaciones. La primera prueba real la hace ella con el agente que escoja.
+3. **Actualizar** `docs/SEGUIMIENTO_QR.md` («en ese número contestan Juan y las vendedoras») y la Guía cuando salga.
+4. **Cifras de la dueña** (comisión de la Zona, % que se divide, bono, descuento máximo, tiempo de vuelta a Juan, tope de la
+   ráfaga): vacías de fábrica; no se enciende nada que dependa de una cifra hasta que ella la ponga.
+
+## Contratos entre piezas (para quien programa; 2026-12-06)
+
+Quien programa una pieza **no cambia** lo que otra pieza consume sin avisar. Dueños de archivos: **núcleo** =
+`addons/dcasa_zona_ataque/**` (nuevo) y cambios pequeños en `dcasa_sofia`; **Juan** = `juan/**`; **MCP** =
+`addons/dcasa_brian/**` y `addons/dcasa_conversaciones/models/brian_conversaciones*.py`; **puente** = `puente-wa/**` y la
+restricción de `qr_primeros_por_dia` en `dcasa_conversaciones/models/ajustes.py`.
+
+**C1. `estado['zona']` (Odoo → Worker).** `dcasa.conversacion._estado_para_worker` (la sobrescribe el módulo del núcleo,
+como ya hacen Camila y el seguimiento por QR con `contexto_previo`, `campana_correo`, `permiso_correo`) agrega la llave
+`zona` **solo** si la conversación pertenece a un caso abierto de la Zona; si no, la llave **no existe**:
+
+```json
+"zona": {
+  "activo": true,
+  "firma": "Hillary",                 // primer nombre de la vendedora original; sin ella: «el equipo de D'CASA»
+  "descuento_max_pct": 5.0,           // null = NO está autorizado a ofrecer descuento (vacío de fábrica)
+  "puede_confirmar_pagos": false,     // siempre false: solo Caja confirma pagos
+  "seguimiento_n": 1,                 // 1 o 2 cuando se redacta un seguimiento; null en una respuesta normal
+  "seguimientos_max": 2,
+  "urgencia_solo_con_stock": true     // «quedan 2» solo con lo que ya devolvió la herramienta de existencias
+}
+```
+
+El Worker en **modo Zona** (cuando existe `estado.zona.activo`): voz «de pana», muy persuasivo y de cierre; firma con
+`firma` («Buenos días, soy Hillary de D'CASA»); nunca ofrece más descuento que `descuento_max_pct` (si es `null`, ninguno);
+nunca promete lo que no devolvió una herramienta; **nunca** confirma pagos (manda al cliente el comprobante a Caja);
+contesta a cualquier hora; si el cliente le pregunta si es una persona o un robot, **dice la verdad** («soy el asistente
+virtual de D'CASA») y sigue ayudando; maneja las objeciones (está caro, lo voy a pensar, lo consulto con mi pareja, lo vi
+más barato y más) sin presionar con mentiras ni nombrar a la competencia; nada de «remate» ni «¡CORRE!». El texto de
+salida pasa por la guardia de siempre.
+
+**C2. Rutas nuevas o ampliadas del Worker** (Bearer `JUAN_WORKER_TOKEN`, como el resto de `/odoo/*`):
+
+* `POST /odoo/revisar` `{ "texto": "...", "canal": "whatsapp_qr", "precios_ok": ["$1,234.00"] }` →
+  `{ "ok": true, "texto": "<limpio>", "quitado": ["..."], "avisos": ["..."] }`. Corre `analizar` + `quitarGraves` de
+  `juan/src/dcasa/salvaguardas.ts` sobre un texto que escribió una persona o un agente. Si no se puede revisar, contesta
+  `{ "ok": false, "causa": "no_se_pudo_revisar" }` y Odoo **no envía** (falla cerrado).
+* `POST /odoo/sugerir` acepta `"versiones": true` y entonces contesta
+  `{ "ok": true, "versiones": [{"tono":"suave","texto":"..."},{"tono":"medio","texto":"..."},{"tono":"directo","texto":"..."}], "avisos": [...], "modelo": "..." }`
+  (y `texto` = la versión «medio», para no romper a quien ya lo usa). Si `estado.zona` viene en la conversación, las tres
+  versiones siguen las reglas del modo Zona.
+* `POST /odoo/seguimiento` en modo Zona redacta el seguimiento n.º 1 o 2 con las reglas del modo Zona (firma, tono, sin
+  descuento sobre el tope).
+
+**C3. Herramientas MCP para agentes (dcasa_brian).** El registro `@herramienta` gana la opción `agentes=True|False`
+(por omisión `False`): un **usuario agente** (miembro de un grupo marcado como «agente», p. ej.
+`dcasa_zona_ataque.group_za_agente`, que se busca por `env.ref(..., raise_if_not_found=False)`) **solo** ve y corre las
+herramientas con `agentes=True`. El estado del turno del MCP trae `canal='mcp'` y `agente=True|False`, y el controlador
+crea el estado del turno para que `texto_externo` (la defensa contra instrucciones escondidas en lo que escribe el cliente)
+**sí** funcione por MCP. Las acciones **sensibles** de un agente las confirma una persona (la del grupo
+`dcasa_zona_ataque.group_za_persona` o Gerencia) y queda `confirmado_por` en `brian.accion`. Hay un interruptor global
+«pausar agentes» (parámetro del sistema `dcasa_brian.agentes_pausados`) que corta todo lo que escribe un agente.
+
+**C4. Ajuste del tope de personas nuevas.** `qr_primeros_por_dia`: **0 = sin tope** (hoy 1–15). El puente
+(`LIMITE_FRIOS_DIA`): **0 = sin tope**; `wrangler.jsonc` **sigue en 15** hasta que la dueña encienda la Zona «sin tope» (entonces
+se cambia a 0 y se despliega el puente).
+
+**C5. Modelos del núcleo que otras piezas usan** (los crea el núcleo; las partes de pantalla, medición y MCP de la Zona
+se escriben **después** de que existan): `dcasa.za.caso` (+ `lead_id`, `partner_id`, `conversacion_id`, `etapa`,
+`atiende`), `dcasa.za.evento` (libro inmutable), `dcasa.za.ruta` (hitos del cliente), `dcasa.za.ajustes` (singleton, vacío
+de fábrica), campo `dcasa_za_caso_id` en `sale.order` y `crm.lead`.
+
+## La medición, como quedó programada
+
+Código en `addons/dcasa_zona_ataque/models/{atribucion*,comision*,resultados*,telegram_zona,sale_order_medicion}.py`, la pantalla
+en `static/src/resultados/` y las pruebas en `tests/test_{atribucion,comision,resultados,telegram_zona,permisos_medicion,
+resultados_navegador}.py`.
+
+* **Venta atribuida** (`dcasa.za.atribucion`, una por factura): se decide cuando la factura de cliente queda **pagada completa**
+  (`account.move._invoice_paid_hook`, dentro de un savepoint: nunca frena un cobro) y vale si se pagó **desde el día del pase** y
+  **hasta 30 días después** (ese día incluido) del último mensaje de la Zona (una persona, un agente o Juan en modo Zona; lo que
+  escribe una vendedora para la entrega no cuenta), del pase a la zona roja o del cierre de la venta, el que sea más reciente.
+  Un abono cuenta cuando se completa el pago. Las devoluciones (notas de crédito) se restan siempre (una total la anula) y la
+  atribución se pone al día sola (`_post` de la nota, `button_draft`, `button_cancel` y el cron de cada 30 minutos). Un cliente
+  con dos casos va al de la vía más fuerte (la cerró la Zona › el código del enlace › la misma ficha › el mismo celular) y, a
+  igual vía, al pase más reciente.
+* **Canal de compra** (`chat` · `tienda` · `web`): `chat` si la cerró la Zona (la orden lleva `dcasa_za_caso_id`: lo pone la
+  cotización de la Zona; la medición **nunca** escribe esa marca, porque dispara la entrega); `web` si más de la mitad de la
+  factura es venta online (la definición única de `dcasa_base`); `tienda` lo demás (doble atribución: la factura sigue siendo de
+  la vendedora y su bono por meta no se toca). En la orden solo queda un **dato** (`dcasa_za_atribuida_caso_id`,
+  `dcasa_za_canal_de_compra`, ambos solo para la Zona y Gerencia y que nadie escribe a mano).
+* **Venta web**: por el celular (la ficha o un celular igual) o por el **enlace con código** `/z/<código>` (o `?za=<código>`): el
+  código vive en el caso (`za_enlace(caso_id)`), se guarda en la sesión y se anota en el carrito (`dcasa_za_codigo`) **solo si
+  existe**; un código inventado no atribuye nada. La comisión web y el bono por meta de las vendedoras no cambian; la Zona
+  queda como dato, sin comisión ni bono.
+* **Comisión** (todo configurable y **vacío de fábrica**): `dcasa.za.comision.reglas` guarda una versión por cada cambio (rige
+  desde que se guarda o desde la fecha que se ponga, nunca antes; no se edita ni se borra): comisión de la venta que la Zona cierra
+  directo (%), parte de la Zona cuando se divide con una vendedora (%), bono por meta (% sin techo ni umbral) y «dividir lo que
+  la Zona cierra y entrega una vendedora» (encendido). Cada venta calcula con las cifras de **cuando se registró su cobro** y las
+  congela: una devolución usa esas mismas. Sin cifras no se calcula nada y nada falla. Lo que se debe es la **suma** del libro
+  (`dcasa.za.comision.movimiento`, inmutable, en centavos; devoluciones y anulaciones restan con un asiento contrario con
+  motivo; pagos y ajustes de Gerencia con `za_registrar_pago` y `za_ajustar_comision`). La parte de la vendedora en una venta
+  dividida es un **cálculo registrado** (`vendedora_parte_centavos`): no mueve su libro de vendedores.
+* **Resultados**: `za_resultados(desde, hasta, filtro)` (solo Gerencia y administración) y `za_mis_resultados(dias)` (la persona:
+  solo lo suyo; un agente, no); la forma exacta está en el docstring de `models/resultados_api.py`. Tres números estrella,
+  la tienda **antes de la Zona contra con la Zona** (dos periodos del mismo largo; sin grupo de control; el inicio sale de
+  `dcasa.za.ajustes.inicio_en`, que se llena sola con el primer caso), embudo, esfuerzo (lo de `za_esfuerzo`), comisión y el filtro
+  de ventas Juan (facturas del chatbot) · vendedoras · Zona.
+* **Telegram**: un aviso a Gerencia por cada venta atribuida (una sola vez) y un resumen cada noche (8:00 p. m. de Panamá, una vez
+  por día); nunca rompe nada si falla.
+
+**Tanda de arreglos tras la revisión adversarial de dinero (2026-12-07):**
+
+* **Un pago tiene que ser REAL** (`Atribucion._factura_pagada` → `_hay_pago_real`): no basta `payment_state` (alguien con
+  permiso sobre su propia factura puede escribirlo a mano). Hace falta un pago de verdad conciliado (`account.payment` o línea de
+  extracto, **no** una nota de crédito), que lo conciliado (pagos + notas + descuadres) cubra el total y que el saldo esté por
+  debajo del total. `_revisar_pagos` (cron) anula la venta cuyo pago ya no es real y le quita la comisión con asientos contrarios.
+* **«La cerró la Zona» solo vale si el caso es del mismo cliente** de la venta (`_casos_candidatos`).
+* **Pago único = dos pagos:** la comisión de una venta cerrada por el chat espera a que el cierre dé la entrega (si el cobro
+  llega a la medición antes) y se calcula en cuanto existe (`_al_cerrarse_la_venta` la dispara) o pasado un día con lo que haya.
+* **Caso descartado que paga:** la venta se atribuye como dato (`comision_estado = descartado`), sin comisión ni bono; Gerencia
+  recibe el aviso «Venta pagada de un caso descartado».
+* **Cliente propio:** `recupera_cotizacion` es siempre falso (lo cotizado antes con una vendedora no es de la Zona).
+* **Notas de crédito sueltas** (sin `reversed_entry_id`) restan en la proporción en que se concilien contra la factura.
+* **Los 30 días se renuevan solo con mensajes que dependieron de una respuesta del cliente** (él escribió justo antes o contestó
+  justo después; `AR.ultimo_que_renueva`). Los recordatorios y envíos masivos que nadie contestó no renuevan nada: si no,
+  bastaría escribirle a todos cada 29 días para quedarse con sus ventas. **Cambia la regla de «el último mensaje de la Zona»:
+  pendiente del visto bueno de la dueña** (se revierte en una línea).
+* La base de la comisión **incluye el flete** (decidido por la dueña).
+
+Preguntas abiertas para la dueña (no se inventó ninguna cifra ni regla): (1) ¿cómo se le descuenta a la vendedora su parte cuando
+la venta se divide: de su bono por meta de la nómina o de sus puntos del programa de vendedores? Hoy solo queda calculado; (2) la
+venta cerrada por la Zona y entregada por una vendedora se **divide** (decidido en «El pago a la Zona»; hay un interruptor por si
+se prefiere que sea toda de la Zona); (3) ¿la «cotización muerta» es la que ya estaba abierta o vencida cuando la Zona la tomó
+(así está medida)?
+
+## Riesgos
+
+* **Sin tope de personas nuevas y envío masivo desde el QR** es lo que más delata a un número (la guía del puente lo
+  desaconseja). La dueña **aceptó el riesgo** y tiene un número de respaldo; la protección es el botón rojo, el «un solo
+  intento» y, si ella los activa, los minutos entre mensajes y el horario. El riesgo de bloqueo es real.
+* **Los mensajes salen con el nombre de la vendedora original** («soy Hillary de D'CASA») aunque los escriba otra persona o
+  un agente: es lo que hace Sofía hoy y lo que pidió; si el cliente llama o va a la tienda preguntando por esa vendedora,
+  ella tiene que poder reconocerlo. Se registra en el libro quién escribió de verdad.
+* **Agentes autónomos y Juan en modo Zona:** «pueden hacer todo» menos lo bloqueado; cada envío pasa por la guardia de
+  salida y por el botón rojo, y todo queda en la bitácora de Brian. Juan escribe **él primero** los 2 seguimientos y **sin
+  tope** de personas nuevas: es lo que más expone al número; se enciende con el botón rojo a mano y con ejemplos aprobados.
+* **El agente de gerencia puede contestar por el WhatsApp oficial** (a diferencia del de la Zona): un error ahí le habla a
+  un cliente de Juan o de una vendedora; por eso vale la ventana de 24 h, «No contactar» y la guardia de salida, y queda
+  todo en la bitácora.
+* El puente nunca se ha conectado a un WhatsApp real: lo que solo se ve con uno real se ve el primer día.
+* Hay que desplegar **Juan** (ruta nueva) antes que Odoo; un Odoo nuevo con Juan viejo **no envía** (falla cerrado).
+* Dinero y permisos: no sube a producción sin revisión adversarial.
+
+## Estado al pausar (2026-12-07, a pedido de la dueña)
+
+La dueña pidió pausar lo pendiente. Se detuvieron los agentes y las corridas de pruebas. Lo que sigue está en la rama
+`claude/merge-rama-to-main-ty3koz` (guardado como avance, **sin** la corrida completa de pruebas del final: puede haber
+pruebas rotas a medio arreglar). No hay nada en producción ni en staging con esto.
+
+**Terminado y probado:** núcleo, cierre, entradas y envíos, medición y Resultados, pantalla de trabajo, Juan en modo Zona,
+herramientas MCP, pantalla de Agentes de IA rediseñada (misma familia visual que la Zona), puente sin tope, guardia
+estricta de Juan (`juan/`, 2523 pruebas y typecheck en verde), arreglos de medición (55/55 de sus clases), prueba de
+Socios corregida (la nota «Revisada» de Odoo no cuenta como nota escrita).
+
+**A medio hacer (retomar en este orden):**
+1. Dinero (pieza de cierre): C1 `payment_state` escribible por la persona (guarda de escritura en `account.move` + pago
+   real en el cierre; `dcasa.za.atribucion._hay_pago_real` es la función de medición), A1 `dcasa_za_caso_id` /
+   `dcasa_za_cerrada_en` en `sale.order`, A2 cierre antes de atribución, A3 tope de descuento sobre precio neto y líneas
+   negativas, M1–M3, M6, M8, factura doble por QR, textos ⚠5/⚠6/⚠7/⚠9. Hay un `tests/test_dinero_cierre.py` empezado.
+2. Núcleo y permisos (pieza de núcleo): 12 arreglos de la primera revisión + A2 (texto libre por el QR en la rama
+   «factura»), M5 (campos `dcasa_za_*` de `crm.lead`/`res.partner`; hay un mixin `protegidos.py` y falta su entrada en la
+   lista blanca de `TestSuperficieRpc`), M4 (tope de minutos de `za_tomar` para agentes), B8.
+3. Herramientas de agentes: M7 (`descartar_lead` siempre por confirmar), B2 (llaves globales de agentes, ya existe
+   `dcasa_brian/models/apikeys.py`), B5 (etiqueta de existencia para el perfil Zona).
+4. Mensajes escritos por la IA (decisión de la dueña, 2026-12-07): el lote de la mañana y las propuestas de Sofía a las
+   vendedoras; la plantilla queda solo de respaldo; etiqueta «Escrito por IA» / «Plantilla». Más M4 (cliente propio con
+   historial) y ⚠10 (Telegram cuando Sofía arma la lista).
+5. Lado Odoo de la guardia: ajustes `competidores` y `dominios_permitidos`, `datos_ok` automático en
+   `cliente_worker_revisar.py` (los campos nuevos de `dcasa.juan.ajustes` piden `-u dcasa_conversaciones` en las bases).
+6. Visibilidad por RPC (revisor): código hecho en `models/visibilidad_rpc.py` y `security/za_reglas.xml`; falta su corrida
+   completa (`/dcasa_zona_ataque`, `/dcasa_conversaciones`, `TestSuperficieRpc`).
+7. Pantalla «Puesta en marcha» y rediseño de la bandeja de Caja: hay avance; faltan corrida y capturas.
+
+**Después:** una sola corrida completa de todo, CI nuevo (`desplegar_en=ninguno`), documentación (esta, bitácora de
+`LEEME_PRIMERO`, `PRIORIDADES`, `CONTEXTO_AGENTICO`, `PERMISOS`, `BRIAN`, `SEGUIMIENTO_QR`, `SOFIA`, `JUAN`), capturas de
+antes y después para la dueña, PR en borrador. Producción solo con su «sí».
+
+**Pregunta abierta para la dueña:** los 30 días de atribución. Hoy renueva el último mensaje de la Zona, lo conteste o no el
+cliente (como ella decidió). La regla alternativa (solo renuevan los mensajes que el cliente contestó) está programada y
+apagada: `SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA` en `atribucion_reglas.py`.

@@ -19,6 +19,9 @@ import { EnvioParcialError, enlaceDeMedio, partirPorLargo, sinNegritas } from ".
 import { crudoDe, entranteDeCrudo, prepararEntrante } from "../canales/preparar";
 import { noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
 import { FRASES_FIJAS_CON_ICONO, contextoDelChat, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
+import { promptEstableZona, promptParaFugasZona, promptSeguimientoZona } from "../dcasa/prompt-zona";
+import { hostsPermitidos } from "../dcasa/estricto";
+import { leerZona, saludoDeLaHora, yaSePresento, zonaComoJson, zonaGuardada, type ZonaEstado } from "../dcasa/zona";
 import { analizar, detectarSerHumano, notaDeCorreccion, quitarGraves, TEXTO_FUGA, TEXTO_SIN_DATO, limpiarForma, type ContextoRevision } from "../dcasa/salvaguardas";
 import { pinesEscritos, taparPines, textoParaElModelo, type ContextoDePin } from "../dcasa/sensibles";
 import { TEXTO_FALLO_TECNICO, TEXTO_TOPE_DIARIO, textoPasoAVendedora } from "../dcasa/textos";
@@ -337,6 +340,11 @@ export interface SolicitudSeguimiento {
   conversacion_id: number;
   numero: number;
   contexto?: { interes?: string; ultimo_mensaje_ts?: string | number };
+  /**
+   * La llave `zona` de Odoo (contrato C1), si Odoo la manda en el pedido: sirve igual que la que ya trae su respuesta de `/estado`. Se valida
+   * con `leerZona`. Sin ninguna de las dos, el seguimiento es el de siempre.
+   */
+  zona?: unknown;
 }
 
 export type ResultadoSeguimiento =
@@ -551,6 +559,20 @@ export class MotorConversacion {
     this.kv.poner("permiso_correo", permiso);
     // El WhatsApp de seguimiento: lo que ya se habló por el oficial. Igual que la campaña: manda cada respuesta (si no viene, no hay).
     this.kv.poner("contexto_previo", limpiarContextoPrevio(r.contexto_previo));
+    // Modo Zona de Ataque (docs/ZONA_DE_ATAQUE.md, C1): igual que la campaña, manda cada respuesta. Sin la llave `zona` (o con `activo`
+    // distinto de `true`) el chat NO es de la Zona y Juan es el de siempre: el modo no se queda pegado cuando el caso se cierra.
+    const zona = leerZona(r.zona);
+    this.kv.poner("zona", zona ? JSON.stringify(zonaComoJson(zona)) : null);
+  }
+
+  /** El modo Zona de Ataque de esta conversación (lo último que dijo Odoo), o null: entonces todo es como siempre. */
+  private zonaDeLaConversacion(): ZonaEstado | null {
+    return zonaGuardada(this.kv.texto("zona"));
+  }
+
+  /** ¿Alguien del equipo (el asistente o una persona) ya se presentó con la firma de la Zona en lo último de la conversación? */
+  private yaSePresentoLaZona(zona: ZonaEstado): boolean {
+    return yaSePresento(zona, this.mensajes.ultimos(HISTORIAL_PARA_EL_MODELO).filter((f) => f.rol !== "cliente").map((f) => f.texto));
   }
 
   /** La pausa que pusimos nosotros (una persona acaba de escribir o Odoo acaba de avisar): es exacta, vale por su hora. */
@@ -2095,7 +2117,9 @@ export class MotorConversacion {
     if (bajo) this.log("warn", "tope mensual de IA alcanzado: se usa el modelo económico");
     const plan = planDeIntentos(cfg, nivel, this.deps.proveedoresDisponibles());
 
-    const registro = new RegistroDelTurno();
+    // Modo Zona de Ataque: reglas y prompt propios; sin la llave `zona` de Odoo todo lo de abajo es lo de siempre.
+    const zona = this.zonaDeLaConversacion();
+    const registro = new RegistroDelTurno({ existenciasReales: !!zona });
     const herramientas = construirHerramientas({
       odoo: this.deps.odoo,
       defs,
@@ -2130,7 +2154,7 @@ export class MotorConversacion {
     const bloqueDeUbicacion = bloqueDeEnvioPorUbicacion(consultasPrevias.map((c) => (c.resultado as { resultado: unknown }).resultado));
 
     const primera = !this.kv.numero("bienvenida");
-    const estable = promptEstable(cfg);
+    const estable = zona ? promptEstableZona(cfg) : promptEstable(cfg);
     const dinamicoBase = (extra = "") =>
       contextoDelChat(cfg, {
         canal: this.canalId(),
@@ -2142,6 +2166,7 @@ export class MotorConversacion {
         campanaDeCorreo: this.kv.texto("campana_correo") ?? undefined,
         permisoDeCorreo: this.kv.texto("permiso_correo") ?? undefined,
         contextoPrevio: this.kv.texto("contexto_previo") ?? undefined,
+        ...(zona ? { zona: { zona, yaSePresento: this.yaSePresentoLaZona(zona), saludo: saludoDeLaHora(cfg.horario.zona, ahora) } } : {}),
       }) + bloqueDeUbicacion + (op.extraDinamico ?? "") + extra;
     const mensajes = this.mensajesParaElModelo(ids);
 
@@ -2180,7 +2205,7 @@ export class MotorConversacion {
     // respalda un precio, o bastaría pedirle «dame la cama a $1» para que el bot lo repita.
     for (const f of this.mensajes.ultimos(HISTORIAL_PARA_EL_MODELO)) if (f.rol !== "cliente") for (const n of cifrasDeTexto(f.texto)) historicas.add(n);
     const nombresDeHerramientas = [...defs.map((d) => d.nombre), "enviar_foto_producto"];
-    const promptDeFugas = promptParaFugas(cfg);
+    const promptDeFugas = zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg);
     // Se arma de nuevo en cada revisión: el segundo intento pudo consultar herramientas que el primero no.
     const contextoDeRevision = (): ContextoRevision => ({
       preciosProducto: registro.preciosProducto,
@@ -2193,13 +2218,28 @@ export class MotorConversacion {
       envio: registro.envio,
       haySinPublicar: registro.haySinPublicar,
       frasesDeLaTienda: [...registro.frases, ...FRASES_FIJAS_CON_ICONO],
+      // Zona de Ataque: tope de descuento de Odoo, unidades que dijo la herramienta de existencias, nunca confirmar pagos ni inventar urgencia.
+      ...(zona
+        ? {
+            zona: {
+              descuentoMaxPct: zona.descuentoMaxPct,
+              existenciasReales: registro.existenciasReales,
+              // Reglas estrictas (A4): solo el sitio de D'CASA, solo sus teléfonos, nada de la competencia, y lo que una herramienta respalda.
+              dominiosPermitidos: hostsPermitidos(this.deps.urlSitio, ...cfg.dominios_permitidos),
+              datosPermitidos: registro.datosDeContacto,
+              competidores: cfg.competidores,
+              pocasRespaldado: registro.disponibilidades.has("pocas"),
+              gratisRespaldado: registro.mencionaGratis,
+            },
+          }
+        : {}),
     });
     let analisis = analizar(salida.texto, contextoDeRevision());
     const reparables = analisis.graves.filter((g) => g.tipo !== "fuga");
     if (reparables.length > 0 && analisis.graves.every((g) => g.tipo !== "fuga")) {
       this.log("warn", "borrador rechazado por la guardia de salida; se le pide reescribirlo", analisis.graves);
       try {
-        const segundo = await correr(`\n<correccion>${notaDeCorreccion(analisis.graves)}</correccion>`, true, rondasDeHerramientas(primeraPasada.mensajes));
+        const segundo = await correr(`\n<correccion>${notaDeCorreccion(analisis.graves, zona ? contextoDeRevision().zona : undefined)}</correccion>`, true, rondasDeHerramientas(primeraPasada.mensajes));
         analisis = analizar(segundo.texto, contextoDeRevision());
       } catch {
         /* sigue con el primer borrador, que se repara abajo */
@@ -2360,7 +2400,8 @@ export class MotorConversacion {
   private async responder(cfg: Config, texto: string, medios: MedioSaliente[], modelo: string | undefined, pedirUbicacion?: string): Promise<void> {
     const burbujas = partirEnBurbujas(texto);
     const primera = !this.kv.numero("bienvenida");
-    const todas = primera ? [...this.presentacion(cfg), ...burbujas] : burbujas;
+    // En un chat de la Zona de Ataque no hay presentación de «Juan»: el mensaje va firmado con el nombre de la vendedora (lo escribe el modelo).
+    const todas = primera && !this.zonaDeLaConversacion() ? [...this.presentacion(cfg), ...burbujas] : burbujas;
     await this.emitir({ burbujas: todas, medios, autor: "bot", registrar: true, modelo, pedirUbicacion });
     if (primera) this.kv.poner("bienvenida", this.deps.ahora());
   }
@@ -2683,6 +2724,10 @@ export class MotorConversacion {
       return { ok: true, resultado: "pospuesto", motivo: "fuera del horario laboral" };
     }
 
+    // Modo Zona de Ataque (docs/ZONA_DE_ATAQUE.md, C1): la llave `zona` que Odoo mande en este pedido, o la de su `/estado` de hace un momento.
+    // Sin ninguna, el seguimiento es el de siempre.
+    const zona = leerZona(s.zona) ?? this.zonaDeLaConversacion();
+
     // ── Redactar (sin herramientas: no puede traer precios ni existencias) ──
     const epoca0 = this.epoca();
     const mes = mesDelNegocio(cfg.horario.zona, ahora);
@@ -2693,7 +2738,9 @@ export class MotorConversacion {
     let r: { salida: SalidaDelTurno; usado: SeleccionDeModelo };
     try {
       r = await this.correrConRespaldo(plan, {
-        sistemaEstable: promptSeguimiento(cfg, { numero, interes: s.contexto?.interes ?? "", ahora, nombreCliente: this.kv.texto("nombre") ?? undefined }),
+        sistemaEstable: zona
+          ? promptSeguimientoZona(cfg, { numero, interes: s.contexto?.interes ?? "", ahora, nombreCliente: this.kv.texto("nombre") ?? undefined, zona, yaSePresento: this.yaSePresentoLaZona(zona) })
+          : promptSeguimiento(cfg, { numero, interes: s.contexto?.interes ?? "", ahora, nombreCliente: this.kv.texto("nombre") ?? undefined }),
         sistemaDinamico: "Redacta el mensaje de seguimiento ahora.",
         mensajes: reciente.length ? reciente : [{ role: "user", content: "(sin mensajes)" }],
         herramientas: {},
@@ -2706,8 +2753,14 @@ export class MotorConversacion {
     const modelo = r.usado.modelo;
     await this.anotarGasto(mes, modelo, r.salida.uso, cfg);
 
-    // Un seguimiento no lleva cifras de dinero: cualquiera es una invención.
-    const ctx: ContextoRevision = { preciosProducto: new Set(), cifrasConocidas: new Set(), palabrasProhibidas: cfg.palabras_prohibidas, textoDelPrompt: promptParaFugas(cfg) };
+    // Un seguimiento no lleva cifras de dinero: cualquiera es una invención. En la Zona, solo el último puede decir el tope de descuento (si hay).
+    const ctx: ContextoRevision = {
+      preciosProducto: new Set(),
+      cifrasConocidas: new Set(),
+      palabrasProhibidas: cfg.palabras_prohibidas,
+      textoDelPrompt: zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg),
+      ...(zona ? { zona: { descuentoMaxPct: numero === 2 ? zona.descuentoMaxPct : null, dominiosPermitidos: hostsPermitidos(this.deps.urlSitio, ...cfg.dominios_permitidos), competidores: cfg.competidores } } : {}),
+    };
     const a = analizar(r.salida.texto, ctx);
     const texto = a.graves.length ? quitarGraves(a.limpio, ctx) : a.limpio;
     if (!texto) return { ok: false, error: "el borrador del seguimiento no pasó la guardia de salida" };

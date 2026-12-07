@@ -155,6 +155,11 @@ class CrmLead(models.Model):
         self.sudo().message_post(body=cuerpo, subtype_xmlid='mail.mt_note')
         return True
 
+    def _dcasa_nombre_de_la_cotizacion(self, orden):
+        """PUNTO DE EXTENSIÓN. Cómo se nombra la cotización en la nota automática (por omisión, su número). La Zona
+        de Ataque no le dice a la vendedora dueña de la oportunidad el número de la cotización de la Zona."""
+        return orden.name if orden else self.env._('la cotización')
+
     def _dcasa_seguro(self, que, funcion):
         """Corre ``funcion`` y NUNCA deja que su error llegue a quien llamó (una cotización, una herramienta)."""
         try:
@@ -183,7 +188,7 @@ class CrmLead(models.Model):
             return False
         antes = self.stage_id.display_name or '—'
         self.sudo().with_context(dcasa_auto=True).write({'stage_id': etapa.id})
-        cotizacion = orden.name if orden else self.env._('la cotización')
+        cotizacion = self._dcasa_nombre_de_la_cotizacion(orden)
         self._dcasa_nota(self.env._(
             'Etapa: de «%(antes)s» a «%(ahora)s» (automático): se envió %(cotizacion)s.',
             antes=antes, ahora=etapa.display_name, cotizacion=cotizacion))
