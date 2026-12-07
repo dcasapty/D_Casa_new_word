@@ -1,12 +1,14 @@
 """La pantalla «Puesta en marcha» en el navegador (Chromium, con el Worker de Juan falso): se pinta, los grupos se pliegan,
 cada botón lleva a la acción correcta, «Comprobar de nuevo» vuelve a mirar, quien no es de Gerencia no la ve, el celular a
 390 y 360 px, la noche con contraste AA y el aviso discreto de la pantalla de trabajo."""
+import os
 from unittest.mock import patch
 
 from odoo import api
 from odoo.tests import new_test_user, tagged
 
 from .test_pantalla_comun import GERENTE, PERSONA, URL, VENDEDORA, PantallaCase
+from .test_resultados_navegador import con_pantalla
 
 URL_PUESTA = '/odoo/zona-de-ataque-puesta-en-marcha'
 ADMIN = 'za_ui_admin'
@@ -361,3 +363,16 @@ class TestElAvisoEnLaPantallaDeTrabajo(PuestaCase):
                 if (document.querySelector('.o_za_aviso_puesta')) { throw new Error('Sin datos no hay aviso'); }
                 sinErrores();
             """, url=URL)
+
+
+@tagged('post_install', '-at_install')
+class TestCapturasDeLaPuesta(PuestaCase):
+    """Deja las fotos de la pantalla para que la dueña la vea. Sin ``ZA_CAPTURAS_DIR`` no hace nada (no prueba nada)."""
+
+    def test_capturas(self):
+        if not os.environ.get('ZA_CAPTURAS_DIR'):
+            self.skipTest('Sin ZA_CAPTURAS_DIR: no se hacen capturas.')
+        for tema, cookies in (('claro', None), ('noche', {'color_scheme': 'dark'})):
+            for nombre, ancho, alto, movil in (('escritorio_1366', 1366, 2200, False), ('celular_390', 390, 4200, True)):
+                with con_pantalla(f'despues_puesta_{nombre}_{tema}', ancho, alto, movil=movil):
+                    self.puesta('await abrirPuesta();\nawait abrirTodo();\nawait pausa(500);', cookies=cookies)
