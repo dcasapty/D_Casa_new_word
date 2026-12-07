@@ -279,9 +279,10 @@ class TestElClientePropioNoRecupera(DineroCase):
     """M4: lo que ya estaba cotizado con una vendedora no es «recuperado» por la Zona si el cliente es propio."""
 
     def venta_con_cotizacion_vieja(self, partner, caso):
-        vieja = self.env['sale.order'].create({
-            'partner_id': partner.id, 'user_id': self.vendedora.id,
-            'order_line': [(0, 0, {'product_id': self.cama.id, 'product_uom_qty': 1, 'price_unit': 300.0})]})
+        with freeze_time('2026-12-07 14:00:00'):   # la cotización es de ANTES de que el caso pasara a la Zona (15:00)
+            vieja = self.env['sale.order'].create({
+                'partner_id': partner.id, 'user_id': self.vendedora.id,
+                'order_line': [(0, 0, {'product_id': self.cama.id, 'product_uom_qty': 1, 'price_unit': 300.0})]})
         vieja.sudo().action_confirm()
         factura = vieja.sudo()._create_invoices()
         factura.action_post()

@@ -55,6 +55,13 @@ class ZaCase(SofiaQrCase):
                               side_effect=guardia_que_deja_pasar)
         self.guardia = parche.start()
         self.addCleanup(parche.stop)
+        # ``create_date`` y ``write_date`` salen de la hora de la BASE DE DATOS (``cr.now()``), que ``freeze_time`` no
+        # congela. Con el reloj en «lunes 10:00 a. m.» y la base en otra hora, el código que mezcla las dos (el espacio
+        # entre primeros mensajes, lo gastado en la hora…) veía filas «del futuro» o «del pasado» y las pruebas solo
+        # pasaban antes de las 15:00 UTC de ese día (2026-12-07). Aquí las filas siguen el mismo reloj que el código.
+        reloj = patch('odoo.sql_db.BaseCursor.now', lambda cursor: fields.Datetime.now())
+        reloj.start()
+        self.addCleanup(reloj.stop)
         self.salud.return_value = SALUD_QR
         # Cada envío trae su propio id (con el mismo id el Worker falso fusionaría todos los mensajes en uno solo).
         ids = itertools.count(1)
