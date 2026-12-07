@@ -28,6 +28,13 @@ class TestRevisarTexto(JuanCase):
         self.Cliente = self.env['dcasa.juan.cliente']
         self.worker.return_value = respuesta_http(
             {'ok': True, 'texto': LIMPIO, 'quitado': ['¡Es un remate!'], 'avisos': ['Quité «remate».']})
+        # Los datos reales de D'CASA que viajan siempre en ``datos_ok``: el WhatsApp del sitio (ya con el 507).
+        self.empresa = self.env.company
+        self.website = self.env['website'].sudo().search([], order='sequence, id', limit=1)
+        self.empresa.partner_id.bank_ids.unlink()
+        self.empresa.phone = False
+        self.website.dcasa_whatsapp_number = '+507 6026-1919'
+        self.datos_ok = ['50760261919']
 
     def pedidos(self):
         return [c for c in self.worker.call_args_list if c.args[1] == f'{URL_WORKER}/odoo/revisar']
@@ -44,7 +51,7 @@ class TestRevisarTexto(JuanCase):
         (pedido,) = self.pedidos()
         self.assertEqual(pedido.args[0], 'POST')
         self.assertEqual(pedido.kwargs['json'], {'texto': TEXTO, 'canal': 'whatsapp_qr',
-                                                 'precios_ok': ['$499.00', '$1,234.00']})
+                                                 'precios_ok': ['$499.00', '$1,234.00'], 'datos_ok': self.datos_ok})
         self.assertEqual(pedido.kwargs['headers']['Authorization'], f'Bearer {TOKEN_WORKER}')
         self.assertNotIn(TOKEN_WORKER, str(pedido.kwargs['json']), 'el token nunca viaja en el cuerpo')
         self.assertFalse(pedido.kwargs['allow_redirects'])
@@ -53,7 +60,8 @@ class TestRevisarTexto(JuanCase):
     def test_por_omision_es_el_canal_del_qr_y_sin_montos_permitidos(self):
         self.Cliente.revisar_texto(TEXTO)
         (pedido,) = self.pedidos()
-        self.assertEqual(pedido.kwargs['json'], {'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': []})
+        self.assertEqual(pedido.kwargs['json'], {'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': [],
+                                                 'datos_ok': self.datos_ok})
 
     def test_los_montos_permitidos_viajan_como_lista_de_textos(self):
         self.Cliente.revisar_texto(TEXTO, precios_ok={'$2.00', '$1.00'})
@@ -74,9 +82,11 @@ class TestRevisarTexto(JuanCase):
         self.Cliente.revisar_texto(TEXTO, autor='robot', zona='no es un diccionario', existencias_ok='2')
         con_extras, sin_extras = (p.kwargs['json'] for p in self.pedidos())
         self.assertEqual(con_extras, {
-            'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': ['$499.00'], 'autor': 'persona', 'zona': zona,
+            'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': ['$499.00'], 'datos_ok': self.datos_ok,
+            'autor': 'persona', 'zona': zona,
             'precios_producto': ['$399.00'], 'existencias_ok': [2, 7]})
-        self.assertEqual(sin_extras, {'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': []},
+        self.assertEqual(sin_extras, {'texto': TEXTO, 'canal': 'whatsapp_qr', 'precios_ok': [],
+                                      'datos_ok': self.datos_ok},
                          'lo que no sirve no viaja: la revisión queda en la más estricta')
 
     def test_un_texto_vacio_no_tiene_nada_que_revisar_y_no_llama_al_worker(self):
@@ -90,6 +100,75 @@ class TestRevisarTexto(JuanCase):
         self.worker.return_value = respuesta_http({'ok': True, 'texto': LIMPIO})
         self.assertEqual(self.Cliente.revisar_texto(TEXTO),
                          {'ok': True, 'texto': LIMPIO, 'quitado': [], 'avisos': [], 'causa': None})
+
+    # --- datos_ok: el WhatsApp y la cuenta REALES de D'CASA, sin que quien llama los pase ---------------------------
+
+    def datos_enviados(self):
+        self.Cliente.revisar_texto(TEXTO)
+        return self.pedidos()[-1].kwargs['json']['datos_ok']
+
+    def test_datos_ok_lleva_el_whatsapp_del_sitio_con_el_507(self):
+        self.assertEqual(self.datos_enviados(), ['50760261919'])
+        self.website.dcasa_whatsapp_number = '6026-1919'    # 8 cifras: se le pone el 507 de Panamá, como al botón del sitio
+        self.assertEqual(self.datos_enviados(), ['50760261919'])
+        self.website.dcasa_whatsapp_number = '+507 6026-1919'
+
+    def test_datos_ok_lleva_el_telefono_de_la_empresa(self):
+        self.website.dcasa_whatsapp_number = False
+        self.empresa.phone = '+507 6000-0000'
+        self.assertEqual(self.datos_enviados(), ['50760000000'])
+        self.website.dcasa_whatsapp_number = '+507 6026-1919'
+        self.assertEqual(self.datos_enviados(), ['50760261919', '50760000000'], 'el del sitio primero, sin repetir')
+        self.empresa.phone = '507 6026 1919'
+        self.assertEqual(self.datos_enviados(), ['50760261919'], 'el mismo número escrito distinto no se repite')
+
+    def test_datos_ok_lleva_la_cuenta_bancaria_de_la_empresa_si_esta_cargada(self):
+        banco = self.env['res.bank'].create({'name': 'Banco de prueba'})
+        self.env['res.partner.bank'].create({
+            'partner_id': self.empresa.partner_id.id, 'acc_number': '04-30-01-123456-7', 'bank_id': banco.id})
+        self.assertEqual(self.datos_enviados(), ['50760261919', '0430011234567'])
+
+    def test_datos_ok_sin_fuentes_es_una_lista_vacia_y_no_rompe(self):
+        self.website.dcasa_whatsapp_number = False
+        self.assertEqual(self.datos_enviados(), [])
+        r = self.Cliente.revisar_texto(TEXTO)
+        self.assertEqual((r['ok'], r['texto']), (True, LIMPIO), 'sin datos de la empresa la revisión sigue')
+
+    def test_datos_ok_ignora_lo_que_no_es_un_telefono_o_una_cuenta(self):
+        self.website.dcasa_whatsapp_number = False
+        self.empresa.phone = 'sin teléfono'
+        self.env['res.partner.bank'].create({'partner_id': self.empresa.partner_id.id, 'acc_number': 'ABC'})
+        self.assertEqual(self.datos_enviados(), [])
+
+    def test_datos_ok_nunca_trae_datos_de_clientes(self):
+        cliente = self.env['res.partner'].create({
+            'name': 'Ana Cliente', 'phone': '+507 6999-8888', 'mobile': '+507 6111-2222'})
+        self.env['res.partner.bank'].create({'partner_id': cliente.id, 'acc_number': '999888777666'})
+        enviados = str(self.datos_enviados())
+        for ajeno in ('69998888', '61112222', '999888777666'):
+            self.assertNotIn(ajeno, enviados)
+        self.assertEqual(self.datos_enviados(), ['50760261919'])
+
+    def test_datos_ok_se_lee_con_permisos_de_sistema_aunque_llame_una_vendedora(self):
+        vendedora = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Vendedora de prueba', 'login': 'vend_datos_ok', 'email': 'vend_datos_ok@example.com',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('sales_team.group_sale_salesman').id])]})
+        self.Cliente.with_user(vendedora).revisar_texto(TEXTO)
+        self.assertEqual(self.pedidos()[-1].kwargs['json']['datos_ok'], self.datos_ok)
+
+    def test_si_no_se_pueden_leer_los_datos_de_la_empresa_la_revision_sigue_mas_estricta(self):
+        with patch.object(type(self.env['website']), 'search', side_effect=ValueError('roto')):
+            self.assertEqual(self.Cliente._datos_de_la_empresa(), [])
+        self.assertEqual(self.datos_enviados(), self.datos_ok)
+
+    def test_datos_ok_respeta_el_tope(self):
+        for n in range(15):
+            self.env['res.partner.bank'].create({
+                'partner_id': self.empresa.partner_id.id, 'acc_number': f'1234567{n:02d}'})
+        datos = self.datos_enviados()
+        self.assertEqual(len(datos), 10, 'tope de datos')
+        self.assertEqual(datos[0], '50760261919')
 
     # --- FALLA CERRADO: nunca deja pasar el texto -------------------------------------------------------------
 

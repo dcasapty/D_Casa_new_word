@@ -564,3 +564,41 @@ se prefiere que sea toda de la Zona); (3) ¿la «cotización muerta» es la que 
 * El puente nunca se ha conectado a un WhatsApp real: lo que solo se ve con uno real se ve el primer día.
 * Hay que desplegar **Juan** (ruta nueva) antes que Odoo; un Odoo nuevo con Juan viejo **no envía** (falla cerrado).
 * Dinero y permisos: no sube a producción sin revisión adversarial.
+
+## Estado al pausar (2026-12-07, a pedido de la dueña)
+
+La dueña pidió pausar lo pendiente. Se detuvieron los agentes y las corridas de pruebas. Lo que sigue está en la rama
+`claude/merge-rama-to-main-ty3koz` (guardado como avance, **sin** la corrida completa de pruebas del final: puede haber
+pruebas rotas a medio arreglar). No hay nada en producción ni en staging con esto.
+
+**Terminado y probado:** núcleo, cierre, entradas y envíos, medición y Resultados, pantalla de trabajo, Juan en modo Zona,
+herramientas MCP, pantalla de Agentes de IA rediseñada (misma familia visual que la Zona), puente sin tope, guardia
+estricta de Juan (`juan/`, 2523 pruebas y typecheck en verde), arreglos de medición (55/55 de sus clases), prueba de
+Socios corregida (la nota «Revisada» de Odoo no cuenta como nota escrita).
+
+**A medio hacer (retomar en este orden):**
+1. Dinero (pieza de cierre): C1 `payment_state` escribible por la persona (guarda de escritura en `account.move` + pago
+   real en el cierre; `dcasa.za.atribucion._hay_pago_real` es la función de medición), A1 `dcasa_za_caso_id` /
+   `dcasa_za_cerrada_en` en `sale.order`, A2 cierre antes de atribución, A3 tope de descuento sobre precio neto y líneas
+   negativas, M1–M3, M6, M8, factura doble por QR, textos ⚠5/⚠6/⚠7/⚠9. Hay un `tests/test_dinero_cierre.py` empezado.
+2. Núcleo y permisos (pieza de núcleo): 12 arreglos de la primera revisión + A2 (texto libre por el QR en la rama
+   «factura»), M5 (campos `dcasa_za_*` de `crm.lead`/`res.partner`; hay un mixin `protegidos.py` y falta su entrada en la
+   lista blanca de `TestSuperficieRpc`), M4 (tope de minutos de `za_tomar` para agentes), B8.
+3. Herramientas de agentes: M7 (`descartar_lead` siempre por confirmar), B2 (llaves globales de agentes, ya existe
+   `dcasa_brian/models/apikeys.py`), B5 (etiqueta de existencia para el perfil Zona).
+4. Mensajes escritos por la IA (decisión de la dueña, 2026-12-07): el lote de la mañana y las propuestas de Sofía a las
+   vendedoras; la plantilla queda solo de respaldo; etiqueta «Escrito por IA» / «Plantilla». Más M4 (cliente propio con
+   historial) y ⚠10 (Telegram cuando Sofía arma la lista).
+5. Lado Odoo de la guardia: ajustes `competidores` y `dominios_permitidos`, `datos_ok` automático en
+   `cliente_worker_revisar.py` (los campos nuevos de `dcasa.juan.ajustes` piden `-u dcasa_conversaciones` en las bases).
+6. Visibilidad por RPC (revisor): código hecho en `models/visibilidad_rpc.py` y `security/za_reglas.xml`; falta su corrida
+   completa (`/dcasa_zona_ataque`, `/dcasa_conversaciones`, `TestSuperficieRpc`).
+7. Pantalla «Puesta en marcha» y rediseño de la bandeja de Caja: hay avance; faltan corrida y capturas.
+
+**Después:** una sola corrida completa de todo, CI nuevo (`desplegar_en=ninguno`), documentación (esta, bitácora de
+`LEEME_PRIMERO`, `PRIORIDADES`, `CONTEXTO_AGENTICO`, `PERMISOS`, `BRIAN`, `SEGUIMIENTO_QR`, `SOFIA`, `JUAN`), capturas de
+antes y después para la dueña, PR en borrador. Producción solo con su «sí».
+
+**Pregunta abierta para la dueña:** los 30 días de atribución. Hoy renueva el último mensaje de la Zona, lo conteste o no el
+cliente (como ella decidió). La regla alternativa (solo renuevan los mensajes que el cliente contestó) está programada y
+apagada: `SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA` en `atribucion_reglas.py`.
