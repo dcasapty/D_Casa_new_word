@@ -9,6 +9,7 @@ from odoo.addons.website_sale.tests.common import MockRequest
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
+from ..models import atribucion_reglas as AR
 from .common import AHORA
 from .common_medicion import MedicionCase, dia
 
@@ -51,6 +52,16 @@ class TestLosTreintaDias(MedicionCase):
         self.assertFalse(ventas_de(caso31))
         self.assertFalse(ventas_de(caso30).ultimo_mensaje_en)
 
+    def test_de_fabrica_renueva_el_ultimo_mensaje_aunque_nadie_lo_conteste(self):
+        """La regla que decidió la dueña: el último mensaje de la Zona renueva los 30 días, lo haya contestado o no."""
+        self.assertFalse(AR.SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA)
+        partner, _c, _l, caso = self.caso_nuevo('De fabrica', '61100035')
+        self.zona_escribe_el(caso, '2026-12-07 15:00:00')
+        self.zona_escribe_el(caso, '2026-12-20 15:00:00')   # nadie lo contesta
+        self.factura(partner, cobro=dia(40))   # 27 días después del último mensaje
+        venta = ventas_de(caso)
+        self.assertEqual((len(venta), venta.ancla_el), (1, dia(13)))
+
     def test_un_mensaje_mas_nuevo_estira_la_ventana(self):
         partner, _c, _l, caso = self.caso_nuevo('Estirada', '61100014')
         self.zona_escribe_el(caso, '2026-12-07 15:00:00')
@@ -59,6 +70,7 @@ class TestLosTreintaDias(MedicionCase):
         venta = ventas_de(caso)
         self.assertEqual((len(venta), venta.ancla_el), (1, dia(13)))
 
+    @patch.object(AR, 'SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA', True)   # la regla opcional, apagada de fábrica
     def test_los_recordatorios_que_nadie_contesto_no_estiran_la_ventana(self):
         """B4: escribirle a todos cada pocos días no deja la venta de la Zona para siempre: solo renuevan los
         mensajes que dependieron de una respuesta del cliente."""
@@ -68,6 +80,7 @@ class TestLosTreintaDias(MedicionCase):
         self.factura(partner, cobro=dia(40))
         self.assertFalse(ventas_de(caso), 'los 30 días siguen contando desde el pase: ningún mensaje los renovó')
 
+    @patch.object(AR, 'SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA', True)   # la regla opcional, apagada de fábrica
     def test_despues_de_una_respuesta_solo_el_primer_mensaje_que_la_sigue_renueva(self):
         partner, _c, _l, caso = self.caso_nuevo('Despues de responder', '61100034')
         self.zona_escribe_el(caso, '2026-12-07 15:00:00', responde=True)
