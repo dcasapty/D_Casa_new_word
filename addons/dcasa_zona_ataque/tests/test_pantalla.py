@@ -193,14 +193,44 @@ class TestLaGuiaYLosArchivos(ZaCase):
         scss = re.sub(r'//[^\n]*', '', crudo)   # sin los comentarios
         self.assertIn('.o_web_client > .o_action_manager > .o_za.o_action {', scss)
         self.assertRegex(scss, r'\.o_za\.o_action \{[^}]*overflow-y:\s*auto')
-        self.assertNotIn('gradient(', scss, 'sistema plano: sin degradados')
-        self.assertNotIn('box-shadow', scss, 'sistema plano: sin sombras')
-        self.assertNotIn('!important', scss)
-        # El amarillo de la marca solo aparece detrás de su variable (y siempre sobre azul): nunca como un color suelto.
-        self.assertNotRegex(scss.replace('var(--dc-amarillo, #FED00F)', ''), r'#FED00F|#fed00f')
-        # La paleta de noche viene de las variables del panel (no hay hoja oscura aparte).
-        self.assertIn('var(--dc-blanco', scss)
-        self.assertIn('var(--dc-relleno', scss)
+        # Sistema plano, y los colores NO son de esta hoja: salen de las variables --za-* de comun/za_marca.scss
+        for archivo in (f'{PANTALLA}/scss/pantalla.scss', 'dcasa_zona_ataque/static/src/comun/za_marca.scss',
+                        'dcasa_zona_ataque/static/src/comun/za_marca.dark.scss'):
+            hoja = re.sub(r'//[^\n]*', '', leer(archivo))
+            with self.subTest(archivo=archivo):
+                self.assertNotIn('gradient(', hoja, 'sistema plano: sin degradados')
+                self.assertNotIn('box-shadow', hoja, 'sistema plano: sin sombras')
+                self.assertNotIn('!important', hoja)
+                # El amarillo de la marca solo aparece detrás de su variable (y siempre sobre azul): nunca suelto.
+                self.assertNotRegex(hoja.replace('var(--dc-amarillo, #FED00F)', ''), r'#FED00F|#fed00f')
+        self.assertNotRegex(scss, r'#[0-9A-Fa-f]{3,8}\b', 'pantalla.scss no tiene colores sueltos: usa --za-*')
+
+    def test_la_marca_define_la_paleta_clara_y_la_de_noche_con_los_mismos_nombres(self):
+        """Las dos pantallas de la Zona leen estas variables: la de noche pisa a la clara, nombre por nombre."""
+        clara = leer('dcasa_zona_ataque/static/src/comun/za_marca.scss')
+        noche = leer('dcasa_zona_ataque/static/src/comun/za_marca.dark.scss')
+        definidas = set(re.findall(r'(--za-[a-z0-9-]+):', clara))
+        de_noche = set(re.findall(r'(--za-[a-z0-9-]+):', noche))
+        self.assertTrue({'--za-azul', '--za-marino', '--za-relleno', '--za-fondo', '--za-superficie', '--za-linea',
+                         '--za-tinta', '--za-tinta-2', '--za-bien', '--za-mal', '--za-falta', '--za-radio',
+                         '--za-radio-chico', '--za-aire', '--za-trans', '--za-rojo'} <= definidas)
+        self.assertFalse(de_noche - definidas, 'la noche solo pisa variables que existen de día')
+        self.assertTrue({'--za-fondo', '--za-superficie', '--za-tinta', '--za-azul', '--za-relleno'} <= de_noche)
+        # Todo lo que las demás hojas de la Zona leen de la marca existe de verdad
+        for archivo in (f'{PANTALLA}/scss/pantalla.scss', f'{PANTALLA}/scss/pantalla_funciones.scss',
+                        'dcasa_zona_ataque/static/src/resultados/scss/resultados.scss'):
+            usadas = set(re.findall(r'var\((--za-[a-z0-9-]+)', leer(archivo)))
+            with self.subTest(archivo=archivo):
+                self.assertFalse(usadas - definidas, f'variables --za-* que no existen: {sorted(usadas - definidas)}')
+
+    def test_la_marca_va_en_el_paquete_claro_y_su_noche_solo_en_el_oscuro(self):
+        claro = {ruta for ruta, *_resto in self.env['ir.asset']._get_asset_paths('web.assets_backend', {})}
+        oscuro = {ruta for ruta, *_resto in self.env['ir.asset']._get_asset_paths('web.assets_web_dark', {})}
+        marca = '/dcasa_zona_ataque/static/src/comun/za_marca.scss'
+        noche = '/dcasa_zona_ataque/static/src/comun/za_marca.dark.scss'
+        self.assertIn(marca, claro)
+        self.assertNotIn(noche, claro, 'la hoja de noche no entra en el paquete claro')
+        self.assertIn(noche, oscuro)
 
     def test_el_javascript_no_usa_lo_que_el_minificador_de_odoo_estropea(self):
         """«Sin plantillas ``…`` anidadas: el minificador de Odoo (rjsmin) se come los espacios de la de adentro»."""

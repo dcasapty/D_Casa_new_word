@@ -15,6 +15,7 @@ from psycopg2 import errors as pg
 from odoo.addons.dcasa_conversaciones.models import transaccion
 from odoo.exceptions import UserError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from .common import AHORA
 from .common_envios import EnviosCase
@@ -38,6 +39,7 @@ class CupoCase:
 @freeze_time(AHORA)
 class TestElSimulador(EnviosCase):
 
+    @mute_logger('odoo.sql_db')   # (el error es justo lo que se quiere ver)
     def test_un_savepoint_abierto_no_sobrevive_al_commit_de_verdad(self):
         """Esto es lo que pasaba en producción: confirma la forma del error para que las demás pruebas valgan."""
         error = None

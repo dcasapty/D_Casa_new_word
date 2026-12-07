@@ -145,7 +145,7 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             sinScrollDeLado();
             console.log('test successful');
         })();"""
-        with con_pantalla('resultados2_escritorio', 1440, 2700):
+        with con_pantalla('resultados2_escritorio', 1440, 3100):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
 
     def test_el_periodo_y_el_filtro_cambian_lo_que_se_ve_y_la_ruta_se_abre(self):
@@ -275,7 +275,7 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             if (tarjeta !== 'rgb(27, 35, 54)') { throw new Error('La tarjeta de noche no es la esperada: ' + tarjeta); }
             console.log('test successful');
         })();"""
-        with con_pantalla('resultados2_noche_escritorio', 1440, 2700):
+        with con_pantalla('resultados2_noche_escritorio', 1440, 3100):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120, cookies={'color_scheme': 'dark'})
 
     def test_de_noche_en_el_celular_tambien_se_lee(self):
