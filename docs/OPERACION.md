@@ -28,7 +28,7 @@ Según `docs/auditoria/ronda3/cf-plataforma.md` (precios oficiales de Cloudflare
 
 | Concepto | Costo al mes |
 |---|---|
-| Producción: plan Workers Paid ($5) + contenedor **`standard-1`** (½ vCPU, 4 GiB) encendido 24/7 | **≈ $31** el contenedor, según ese comentario (la memoria se cobra reservada; la CPU, por uso). Odoo y PostgreSQL en `basic` (1 GiB) iban justos y el panel lento |
+| Producción: plan Workers Paid ($5) + contenedor **a la medida: 1 vCPU, 4 GiB, 8 GB** (desde 2026-12-08; antes `standard-1`, ½ vCPU, con la misma memoria y disco, así que el costo fijo no cambió) encendido 24/7 | **≈ $31** el contenedor, según ese comentario (la memoria se cobra reservada; la CPU, por uso). Odoo y PostgreSQL en `basic` (1 GiB) iban justos y el panel lento |
 | Respaldos y adjuntos en R2 | $0 mientras todo quepa en los 10 GB gratis (hoy la base pesa unos cientos de MB; las fotos y PDF van aparte, en `adjuntos/`, sin copias repetidas en cada respaldo) |
 | Staging (entorno de prueba) | contenedor `basic` (1 GiB). Hoy está configurado **24/7** como producción (`ODOO_DORMIR_TRAS` vacío en `edge/wrangler.jsonc`); con `"1h"` se dormiría tras una hora sin visitas y costaría menos |
 | Brian (inteligencia artificial) | aparte: lo que consuma el proveedor de IA |
