@@ -48,6 +48,8 @@ MENSAJE_PAGOS = ('Un agente de IA nunca confirma pagos: eso lo hace Caja a mano 
                  'caso a una persona.')
 MENSAJE_HISTORIAL = ('Un agente de IA nunca borra ni edita el historial (facturas, conversaciones, mensajes, libros '
                      'de puntos o de acciones): se corrige con asientos contrarios, por una persona.')
+MENSAJE_CONOCIMIENTO = ('Un agente de IA no cambia lo que sabe Juan (Conocimiento del bot): Juan se lo dice a los '
+                        'clientes. Propónselo a una persona de Gerencia, que lo enseña por Brian o en la pantalla.')
 MENSAJE_PAUSA = ('Los agentes de IA están pausados: no pueden escribir ni cambiar nada hasta que Gerencia los reanude '
                  '(las consultas siguen funcionando).')
 
@@ -61,6 +63,10 @@ BLOQUEADAS_POR_HISTORIAL = frozenset({
     'editar_factura', 'agregar_linea_factura', 'quitar_linea_factura', 'publicar_factura', 'cerrar_mes',
     'ajustar_puntos', 'ajustar_puntos_vendedor',
 })
+# Lo que sabe Juan (2026-12-08, revisión del conocimiento por MCP): leerlo sí; enseñarle, cambiarlo o quitarlo, nunca,
+# aunque alguien lo abra en «dcasa_brian.herramientas_agentes». El patrón atrapa los que se agreguen («ensenar_a_…»).
+BLOQUEADAS_POR_CONOCIMIENTO = frozenset({'ensenar_a_juan', 'cambiar_conocimiento', 'borrar_conocimiento'})
+_PATRON_CONOCIMIENTO = re.compile(r'^(ensenar|ensenale)_|_conocimiento(_|$)')
 _PATRON_PAGOS = re.compile(
     r'^(registrar|confirmar|validar|aprobar|conciliar|cobrar)_(el_|los_|un_|una_)?'
     r'(pago|pagos|cobro|cobros|comprobante|comprobantes|abono|abonos)(_|$)')
@@ -130,6 +136,9 @@ class BrianAgentes(models.AbstractModel):
         nombre = normalizar(spec.get('nombre', ''))
         if nombre in BLOQUEADAS_POR_PAGOS or _PATRON_PAGOS.match(nombre):
             return MENSAJE_PAGOS
+        if nombre in BLOQUEADAS_POR_CONOCIMIENTO or (
+                spec.get('nivel') != 'lectura' and _PATRON_CONOCIMIENTO.search(nombre)):
+            return MENSAJE_CONOCIMIENTO
         if nombre in BLOQUEADAS_POR_HISTORIAL or _PATRON_BORRAR.match(nombre) or _PATRON_EDITAR.match(nombre):
             return MENSAJE_HISTORIAL
         modelo = (argumentos or {}).get('modelo') or (argumentos or {}).get('model')
