@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Los casos de la cola (por ahora, listas y formularios; la pantalla OWL viene después). Solo lectura: todo cambia
+         por la API de la Zona (za_*), que deja cada cosa en el libro. -->
+    <record id="vista_za_caso_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.caso.list</field>
+        <field name="model">dcasa.za.caso</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="id desc">
+                <field name="partner_id"/>
+                <field name="etapa" widget="badge" decoration-info="etapa in ('nuevo', 'contactado')"
+                       decoration-warning="etapa in ('respondio', 'cotizado')" decoration-success="etapa == 'cerrado'"
+                       decoration-muted="etapa == 'perdido'"/>
+                <field name="motivo_ingreso"/>
+                <field name="temperatura" optional="show"/>
+                <field name="cotizacion_total" optional="show"/>
+                <field name="atiende" optional="show"/>
+                <field name="persona_id" optional="show"/>
+                <field name="espera_respuesta" optional="show"/>
+                <field name="ultima_interaccion" optional="show"/>
+                <field name="pasado_en" optional="hide"/>
+                <field name="vendedora_origen_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_za_caso_form" model="ir.ui.view">
+        <field name="name">dcasa.za.caso.form</field>
+        <field name="model">dcasa.za.caso</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <field name="etapa" widget="statusbar" statusbar_visible="nuevo,contactado,respondio,cotizado,cerrado"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="partner_id" readonly="1"/></h1>
+                        <p class="text-muted"><field name="motivo_texto"/></p>
+                    </div>
+                    <group>
+                        <group string="Por qué cayó aquí">
+                            <field name="motivo_ingreso"/>
+                            <field name="origen"/>
+                            <field name="ingreso_por"/>
+                            <field name="desde"/>
+                            <field name="pasado_en"/>
+                            <field name="vendedora_origen_id"/>
+                            <field name="firma"/>
+                        </group>
+                        <group string="Quién lo tiene">
+                            <field name="persona_id"/>
+                            <field name="atiende"/>
+                            <field name="reclamado_por"/>
+                            <field name="reclamado_hasta"/>
+                            <field name="espera_persona"/>
+                            <field name="espera_persona_nota" invisible="not espera_persona"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Lo que tiene en juego">
+                            <field name="temperatura"/>
+                            <field name="cotizacion_id"/>
+                            <field name="cotizacion_total"/>
+                            <field name="cotizacion_cantidad"/>
+                            <field name="apartado_id"/>
+                            <field name="puntuacion"/>
+                        </group>
+                        <group string="Se le puede escribir por el QR">
+                            <field name="se_puede_escribir"/>
+                            <field name="por_que_no_escribir" invisible="se_puede_escribir"/>
+                            <field name="cuando_se_puede"/>
+                            <field name="volvio_oficial_en"/>
+                            <field name="ultima_interaccion"/>
+                            <field name="espera_respuesta"/>
+                        </group>
+                    </group>
+                    <group string="Los chats">
+                        <field name="conversacion_oficial_id"/>
+                        <field name="conversacion_id"/>
+                        <field name="lead_id"/>
+                    </group>
+                    <group string="El embudo">
+                        <group>
+                            <field name="nuevo_en"/>
+                            <field name="contactado_en"/>
+                            <field name="respondio_en"/>
+                        </group>
+                        <group>
+                            <field name="cotizado_en"/>
+                            <field name="cerrado_en"/>
+                            <field name="perdido_en"/>
+                            <field name="motivo_perdida" invisible="not motivo_perdida"/>
+                            <field name="motivo_perdida_nota" invisible="not motivo_perdida_nota"/>
+                        </group>
+                    </group>
+                    <group string="Próximo paso">
+                        <field name="proximo_paso" readonly="1"/>
+                        <field name="proximo_paso_fecha" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="vista_za_caso_buscar" model="ir.ui.view">
+        <field name="name">dcasa.za.caso.search</field>
+        <field name="model">dcasa.za.caso</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="persona_id"/>
+                <field name="vendedora_origen_id"/>
+                <filter name="abiertos" string="Abiertos" domain="[('abierto', '=', True)]"/>
+                <filter name="respondieron" string="Contestaron y esperan" domain="[('etapa', 'in', ('nuevo', 'contactado', 'respondio', 'cotizado'))]"/>
+                <filter name="cerrados" string="Cerrados" domain="[('etapa', '=', 'cerrado')]"/>
+                <filter name="perdidos" string="Perdidos" domain="[('etapa', '=', 'perdido')]"/>
+                <separator/>
+                <filter name="espera_persona" string="Esperan a una persona" domain="[('espera_persona', '=', True)]"/>
+                <group>
+                    <filter name="por_etapa" string="Etapa" context="{'group_by': 'etapa'}"/>
+                    <filter name="por_persona" string="Persona" context="{'group_by': 'persona_id'}"/>
+                    <filter name="por_motivo" string="Por qué cayó" context="{'group_by': 'motivo_ingreso'}"/>
+                    <filter name="por_atiende" string="Quién lo tiene" context="{'group_by': 'atiende'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_za_casos" model="ir.actions.act_window">
+        <field name="name">Zona de Ataque</field>
+        <field name="res_model">dcasa.za.caso</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_abiertos': 1}</field>
+        <field name="path">zona-de-ataque-casos</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay clientes en la Zona de Ataque.</p>
+            <p>Sofía los pasa sola cuando un cliente del WhatsApp oficial lleva 24 horas sin contestar y nadie lo atiende.</p>
+        </field>
+    </record>
+
+    <!-- El libro, la ruta del cliente y el esfuerzo (solo lectura; nadie los edita ni los borra) -->
+    <record id="vista_za_evento_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.evento.list</field>
+        <field name="model">dcasa.za.evento</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="id desc">
+                <field name="cuando"/>
+                <field name="partner_id"/>
+                <field name="tipo"/>
+                <field name="canal"/>
+                <field name="usuario_id"/>
+                <field name="detalle"/>
+            </list>
+        </field>
+    </record>
+    <record id="vista_za_evento_buscar" model="ir.ui.view">
+        <field name="name">dcasa.za.evento.search</field>
+        <field name="model">dcasa.za.evento</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="usuario_id"/>
+                <group>
+                    <filter name="por_tipo" string="Qué pasó" context="{'group_by': 'tipo'}"/>
+                    <filter name="por_canal" string="Por dónde" context="{'group_by': 'canal'}"/>
+                    <filter name="por_usuario" string="Quién" context="{'group_by': 'usuario_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="accion_za_eventos" model="ir.actions.act_window">
+        <field name="name">Libro de la Zona de Ataque</field>
+        <field name="res_model">dcasa.za.evento</field>
+        <field name="view_mode">list</field>
+        <field name="path">zona-de-ataque-libro</field>
+    </record>
+
+    <record id="vista_za_ruta_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.ruta.list</field>
+        <field name="model">dcasa.za.ruta</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="partner_id, cuando">
+                <field name="partner_id"/>
+                <field name="hito"/>
+                <field name="cuando"/>
+                <field name="usuario_id"/>
+                <field name="canal_de_compra"/>
+                <field name="detalle"/>
+            </list>
+        </field>
+    </record>
+    <record id="accion_za_ruta" model="ir.actions.act_window">
+        <field name="name">Ruta del cliente</field>
+        <field name="res_model">dcasa.za.ruta</field>
+        <field name="view_mode">list</field>
+        <field name="path">zona-de-ataque-ruta</field>
+    </record>
+
+    <record id="vista_za_sesion_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.sesion.list</field>
+        <field name="model">dcasa.za.sesion</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="dia desc">
+                <field name="dia"/>
+                <field name="usuario_id"/>
+                <field name="mensajes" sum="Mensajes"/>
+                <field name="horas_conectada" sum="Horas"/>
+            </list>
+        </field>
+    </record>
+    <record id="accion_za_sesiones" model="ir.actions.act_window">
+        <field name="name">Esfuerzo de la Zona</field>
+        <field name="res_model">dcasa.za.sesion</field>
+        <field name="view_mode">list</field>
+        <field name="path">zona-de-ataque-esfuerzo</field>
+    </record>
+</odoo>

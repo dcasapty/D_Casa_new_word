@@ -151,7 +151,10 @@ class DcasaCompra(models.Model):
         """Una factura de cliente pagada suma puntos. Idempotente: si ya se cargó, no hace nada."""
         if not self._factura_libre(R.factura_normal(move.name), move):
             return self.browse()
-        monto = R.a_centavos(move.amount_total_signed)
+        # Los puntos son de lo que el cliente de verdad pagó: lo que ya se devolvió con notas de crédito publicadas
+        # ANTES del pago no cuenta (factura de 1,070, nota de 963 aplicada, el cliente paga 107: ganaba 1,070 puntos,
+        # diez veces lo justo; revisión adversarial, 2026-12-04). Las notas de DESPUÉS del pago las descuenta ``_post``.
+        monto = R.a_centavos(move.amount_total_signed) - move.sudo()._dcasa_centavos_devueltos()
         if monto <= 0:
             return self.browse()
         vendedor = move.invoice_user_id or self.env.user
@@ -201,9 +204,18 @@ class DcasaCompra(models.Model):
         if tope_mes is not None and del_mes + al_padrino > tope_mes:
             return 'tope-del-mes'
 
-        Movimiento._asentar(padrino, 'referido', al_padrino, autor, origen_partner_id=comprador.id,
-                            compra_id=self.id, motivo=f'Primera compra de {comprador._dcasa_nombre_publico()}')
-        if al_ahijado:
+        # Una cifra en cero es válida («no se le paga nada al padrino»): el libro no acepta asientos de cero puntos y el
+        # pago de la factura fallaba por eso (revisión adversarial, 2026-12-04). Igual que con el bono del invitado.
+        if al_padrino:
+            Movimiento._asentar(padrino, 'referido', al_padrino, autor, origen_partner_id=comprador.id,
+                                compra_id=self.id, motivo=f'Primera compra de {comprador._dcasa_nombre_publico()}')
+        # El bono de invitado y la misión «registrarse» no se suman (la dueña, 2026-12-02: uno o el otro). Lo normal es
+        # que quien llega invitado no gane la misión; pero si el padrino se anotó DESPUÉS de que ya la ganó, el padrino
+        # cobra lo suyo y el invitado se queda con la misión, sin bono.
+        if al_ahijado and comprador._dcasa_gano_mision('registro'):
+            self.notas = ' '.join(filter(None, [
+                self.notas, 'Sin bono de invitado: ya ganó la misión de registrarse (no se suman).']))
+        elif al_ahijado:
             Movimiento._asentar(comprador, 'referido', al_ahijado, autor, compra_id=self.id,
                                 motivo='Bono por venir invitado')
         comprador.sudo().dcasa_referido_pagado_en = fields.Datetime.now()
@@ -222,7 +234,12 @@ class DcasaCompra(models.Model):
 
         Todo lo que el libro tiene de esta compra se contrarresta: los puntos, el referido y también lo que una
         devolución parcial ya había descontado; si no, el socio quedaría con puntos de menos. ``por_factura``: la
-        factura misma se deshizo (borrador, cancelada, eliminada) y no una devolución ni una decisión a mano.
+        factura misma se deshizo (borrador, cancelada, eliminada, o dejó de estar pagada) y no una devolución ni una
+        decisión a mano.
+
+        Y lo que esos puntos respaldaban se vuelve a mirar (auditoría 2026-12-03): los premios que el comprador o su
+        padrino tenían pedidos y ya no les alcanzan se cancelan, y Gerencia recibe un aviso si alguno quedó debiendo
+        puntos o ya había gastado puntos de misiones (``dcasa.canje._revisar_respaldo``).
         """
         motivo = (motivo or '').strip()
         if not motivo:
@@ -248,6 +265,13 @@ class DcasaCompra(models.Model):
             if asientos.filtered(lambda a: a.tipo == 'referido'):
                 # Se suelta el sello para que la primera compra de verdad sí pague.
                 compra.partner_id.dcasa_referido_pagado_en = False
+            # A quién se le movieron puntos: al comprador (también pierde lo que le abría sus puntos de misiones) y,
+            # si se deshizo un referido, a su padrino.
+            Canje = self.env['dcasa.canje']
+            Canje._revisar_respaldo(compra.partner_id, self.env._('se le anuló la compra %s', compra.name), autor)
+            Canje._revisar_respaldo(
+                (asientos - ya_reversados).partner_id - compra.partner_id,
+                self.env._('se le deshizo el bono por la compra %s de su invitado, que se anuló', compra.name), autor)
         return True
 
     def action_anular(self):
@@ -266,7 +290,15 @@ class DcasaCompra(models.Model):
         self.ensure_one()
         devuelto = R.a_centavos(abs(nota_credito.amount_total_signed))
         puntos = -(self.puntos * devuelto // self.monto_centavos)
+        motivo = f'Devolución parcial ({nota_credito.name}) de la compra {self.name}'
+        # Una nota se descuenta UNA vez: si se pasa a borrador y se publica otra vez, el asiento ya está en el libro
+        # (antes se descontaba de nuevo cada vez que se republicaba; revisión adversarial, 2026-12-04).
+        if puntos and self.env['dcasa.movimiento'].sudo().search_count([
+                ('compra_id', '=', self.id), ('tipo', '=', 'ajuste'), ('motivo', '=', motivo)], limit=1):
+            return
         if puntos:
             self.env['dcasa.movimiento']._asentar(
-                self.partner_id, 'ajuste', puntos, autor, compra_id=self.id,
-                motivo=f'Devolución parcial ({nota_credito.name}) de la compra {self.name}')
+                self.partner_id, 'ajuste', puntos, autor, compra_id=self.id, motivo=motivo)
+            self.env['dcasa.canje']._revisar_respaldo(
+                self.partner_id, self.env._('se le descontaron puntos por una devolución de la compra %s', self.name),
+                autor)

@@ -1,0 +1,42 @@
+// Pantalla «Agentes de IA» — la NOCHE de ``scss/agentes.scss``: azul medianoche suave (poco saturado), tarjetas un tono más
+// claras que el fondo, tinta de azul pálido y tintes de estado oscuros con letra clara. Plano: sin degradados ni sombras.
+//
+// Mismos valores que ``za_marca.dark.scss`` de dcasa_zona_ataque, mantener en sincronía (dcasa_brian no puede depender de la
+// Zona). Solo entra en el paquete oscuro (``web.assets_web_dark``, ver el manifiesto) y va DESPUÉS de la hoja clara, para
+// pisar sus variables; vive en esta carpeta aparte para que el comodín de la hoja clara no la alcance. Cada par letra/fondo
+// pasa el contraste AA (4.5:1): ``test_agentes_marca.py`` lo mide.
+.o_dcasa_agentes,
+.modal:has(.o_dcasa_agentes) {
+    --ag-azul: #9DB8F5;
+    --ag-azul-fuerte: #B4C8F7;
+    --ag-marino: #E3E9F7;
+    --ag-azul-borde: #3A4D7C;
+    --ag-azul-100: #26355A;
+    --ag-azul-suave: #1D2A47;
+    --ag-relleno: #3A63CF;         // azul medio para botones primarios (texto blanco encima: 5.4:1)
+    --ag-relleno-2: #2F55BE;       // al pasar el puntero se oscurece un poco: así el texto blanco sigue pasando AA (6.6:1)
+    --ag-en-relleno: #FFFFFF;
+
+    --ag-fondo: #131A2A;
+    --ag-superficie: #1B2336;
+    --ag-nieve: #1F283D;
+    --ag-perla: #262F46;
+    --ag-linea: #2D3853;
+    --ag-linea-fuerte: #3B4868;
+
+    --ag-tinta: #E6EAF3;
+    --ag-tinta-2: #B8C1D4;
+    --ag-tinta-3: #97A2BA;
+
+    --ag-bien: #7AD3A6;
+    --ag-bien-fondo: #1F3A31;
+    --ag-bien-linea: #2F5A49;
+    --ag-mal: #FF9D96;
+    --ag-mal-fondo: #3A2430;
+    --ag-mal-linea: #6B3A44;
+    --ag-falta: #E6B866;
+    --ag-falta-fondo: #3D3322;
+    --ag-falta-linea: #6B5730;
+
+    --ag-foco: #9DB8F5;
+}

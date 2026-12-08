@@ -167,6 +167,12 @@ async function rutasDelContenedor(request: Request, env: Env, s: PuenteStub, rut
     return r.ok ? json(200, r) : json(r.status, { error: r.error });
   }
 
+  // «Desvincular» (o el teléfono quitó el dispositivo): la sesión entera se borra, con copia restaurable.
+  if (ruta === "/puente/sesion" && request.method === "DELETE") {
+    const r = await s.borrarSesion(epoca);
+    return r.ok ? json(200, r) : json(r.status, { error: r.error });
+  }
+
   // Los ids que el puente ya envió: el contenedor los carga al arrancar para no tomar el
   // eco de un mensaje suyo por una respuesta escrita por una persona.
   if (ruta === "/puente/enviados" && request.method === "GET") {
@@ -237,6 +243,12 @@ async function rutasDeApi(request: Request, env: Env, s: PuenteStub, ruta: strin
 
   if (ruta === "/api/foto-perfil" && request.method === "POST") {
     const r = await s.fotoPerfil(await request.text());
+    return json(r.status, r.cuerpo);
+  }
+
+  // «Escribiendo…» mientras la IA arma la respuesta. Es un adorno: no despierta al contenedor ni cuenta para los topes.
+  if (ruta === "/api/presencia" && request.method === "POST") {
+    const r = await s.presencia(await request.text());
     return json(r.status, r.cuerpo);
   }
 

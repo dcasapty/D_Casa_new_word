@@ -24,6 +24,18 @@ class TestPaginasLegales(HttpCase):
         self.assertRegex(html, r'notas de voz\s+y lee las fotos')
         self.assertIn('id="cookies"', html)
 
+    def test_privacidad_dice_lo_de_meta_y_no_lo_contrario(self):
+        """Anuncios y medición con Meta (2026-12-05): la sección existe (la compuerta de dcasa_meta_eventos la exige
+        para encender el píxel y las ventas) y la política ya no dice que no hay cookies de publicidad."""
+        html = ' '.join(self.url_open('/privacidad').text.split())
+        self.assertIn('id="privacidad-meta"', html)
+        self.assertIn('Anuncios y medición con Meta', html)
+        self.assertIn('Si marcas la casilla', html)
+        self.assertIn('Tu consentimiento, con fecha registrada', html)
+        self.assertIn('info@dcasapty.com', html)
+        self.assertNotIn('No usamos cookies de publicidad', html)
+        self.assertIn('Solo si las aceptas en el aviso de cookies', html)
+
     def test_terminos(self):
         respuesta = self.url_open('/terminos')
         self.assertEqual(respuesta.status_code, 200)

@@ -10,4 +10,27 @@
         <field name="interval_type">minutes</field>
         <field name="active" eval="True"/>
     </record>
+    <!-- El latido: OTRO cron que avisa a Gerencia si, pasados los minutos de Ajustes desde que abrimos, la revisión de
+         la mañana no corrió (sirve justo cuando el de arriba está apagado o fallando). Una vez al día. -->
+    <record id="ir_cron_sofia_latido" model="ir.cron">
+        <field name="name">Sofía: ¿revisó el CRM hoy?</field>
+        <field name="model_id" ref="model_dcasa_sofia"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_latido()</field>
+        <field name="interval_number">30</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+    <!-- Cada 2 minutos: la IA redacta, de a pocas y con tiempo máximo, el mensaje de las propuestas pendientes que todavía
+         tienen su plantilla (la plantilla es el respaldo). Un fallo de un cliente no frena a los demás; si Juan está
+         apagado o falla seguido, la vuelta se detiene. -->
+    <record id="ir_cron_sofia_redactar" model="ir.cron">
+        <field name="name">Sofía: la IA redacta los mensajes de las propuestas</field>
+        <field name="model_id" ref="model_dcasa_sofia_propuesta"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_redactar_con_ia()</field>
+        <field name="interval_number">2</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

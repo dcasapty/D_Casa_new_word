@@ -200,6 +200,7 @@ describe("/odoo/*: el token", () => {
     ["POST /odoo/sugerir", () => post("/odoo/sugerir", { conversacion_id: 1, canal: "telegram", mensajes: [{ autor: "cliente", texto: "hola" }] })],
     ["POST /odoo/resumir", () => post("/odoo/resumir", { conversacion_id: 1, canal: "telegram", mensajes: [{ autor: "cliente", texto: "hola" }] })],
     ["POST /odoo/embeber", () => post("/odoo/embeber", { textos: ["hola"] })],
+    ["POST /odoo/revisar", () => post("/odoo/revisar", { texto: "Hola Karen, ¿qué cama buscas?" })],
   ];
 
   it("sin JUAN_WORKER_TOKEN en el Worker: 503 con el NOMBRE que falta, aunque la petición traiga un Bearer cualquiera", async () => {
@@ -261,13 +262,13 @@ describe("POST /odoo/enviar", () => {
     const res = await m.pedir(post("/odoo/enviar", { ...base, id_externo: " 50760261919 ", adjuntos: [{ tipo: "imagen", url: "https://sitio/foto.jpg", nombre: "foto.jpg", mime: "image/jpeg", extra: 1 }, "basura"] }, deOdoo));
     expect([res.status, await res.json()]).toEqual([200, { ok: true, id_mensaje: "m1" }]);
     expect(m.pedidas).toEqual([["whatsapp_qr", "50760261919"]]);
-    expect(m.conv.enviados).toEqual([{ texto: "Hola, soy Marisol.", adjuntos: [{ tipo: "imagen", url: "https://sitio/foto.jpg", nombre: "foto.jpg", mime: "image/jpeg" }] }]);
+    expect(m.conv.enviados).toEqual([{ canal: "whatsapp_qr", id_externo: "50760261919", texto: "Hola, soy Marisol.", adjuntos: [{ tipo: "imagen", url: "https://sitio/foto.jpg", nombre: "foto.jpg", mime: "image/jpeg" }] }]);
   });
 
   it("id_envio (la llave contra duplicados) pasa tal cual a la conversación; sin él, un Odoo viejo sigue funcionando", async () => {
     const m = montar();
     expect((await m.pedir(post("/odoo/enviar", { ...base, id_envio: "odoo-0f1e2d3c4b5a69788796a5b4c3d2e1f0" }, deOdoo))).status).toBe(200);
-    expect(m.conv.enviados).toEqual([{ id_envio: "odoo-0f1e2d3c4b5a69788796a5b4c3d2e1f0", texto: "Hola, soy Marisol.", adjuntos: [] }]);
+    expect(m.conv.enviados).toEqual([{ id_envio: "odoo-0f1e2d3c4b5a69788796a5b4c3d2e1f0", canal: "whatsapp_qr", id_externo: "50760261919", texto: "Hola, soy Marisol.", adjuntos: [] }]);
     expect((await m.pedir(post("/odoo/enviar", base, deOdoo))).status).toBe(200);
     expect((m.conv.enviados[1] as { id_envio?: string }).id_envio).toBeUndefined();
   });
@@ -275,7 +276,7 @@ describe("POST /odoo/enviar", () => {
   it("autor «bot» (Odoo a nombre del asistente, docs/UBICACION.md) pasa a la conversación; cualquier otro valor es una vendedora", async () => {
     const m = montar();
     expect((await m.pedir(post("/odoo/enviar", { ...base, autor: "bot" }, deOdoo))).status).toBe(200);
-    expect(m.conv.enviados[0]).toEqual({ autor: "bot", texto: "Hola, soy Marisol.", adjuntos: [] });
+    expect(m.conv.enviados[0]).toEqual({ canal: "whatsapp_qr", id_externo: "50760261919", autor: "bot", texto: "Hola, soy Marisol.", adjuntos: [] });
     // Ausente, «vendedora» o un valor raro: como siempre (sin `autor`, que la conversación trata como vendedora), nunca un 400.
     for (const autor of [undefined, "vendedora", "Bot", "BOT", "cliente", "asistente", 5, null, { a: 1 }]) {
       const res = await m.pedir(post("/odoo/enviar", { ...base, autor }, deOdoo));
@@ -444,6 +445,19 @@ describe("POST /odoo/seguimiento", () => {
     const m = montar();
     expect((await m.pedir(post("/odoo/seguimiento", { ...base, contexto: undefined }, deOdoo))).status).toBe(200);
     expect(m.conv.seguimientos[0]).toMatchObject({ contexto: {} });
+  });
+
+  it("modo Zona de Ataque: la llave `zona` (en el pedido o dentro de `contexto`) llega a la conversación; sin ella, el pedido es el de siempre", async () => {
+    const zona = { activo: true, firma: "Hillary", descuento_max_pct: 5, seguimiento_n: 1 };
+    const m = montar();
+    await m.pedir(post("/odoo/seguimiento", { ...base, zona }, deOdoo));
+    await m.pedir(post("/odoo/seguimiento", { ...base, contexto: { ...base.contexto, zona } }, deOdoo));
+    expect(m.conv.seguimientos[0]).toMatchObject({ conversacion_id: 42, numero: 1, zona });
+    expect(m.conv.seguimientos[1]).toMatchObject({ zona });
+    await m.pedir(post("/odoo/seguimiento", { ...base, zona: "Hillary" }, deOdoo)); // algo que no es un objeto no pasa
+    expect(m.conv.seguimientos[2]).not.toHaveProperty("zona");
+    await m.pedir(post("/odoo/seguimiento", base, deOdoo));
+    expect(m.conv.seguimientos[3]).toEqual({ conversacion_id: 42, numero: 1, contexto: { interes: "cama queen", ultimo_mensaje_ts: "2026-10-08T15:00:00Z" } });
   });
 });
 

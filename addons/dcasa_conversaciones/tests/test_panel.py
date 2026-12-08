@@ -799,6 +799,16 @@ class TestFicha(PanelCase):
         self.assertEqual(ficha['socio'], {'es_socio': True, 'puntos': 1500})
         self.assertNotIn('pin', str(ficha).lower())
 
+    def test_si_no_puede_usar_todo_su_saldo_la_ficha_lo_dice(self):
+        """Puntos de misiones antes de su primera compra: están en el saldo, pero no los puede usar todavía."""
+        partner = self.conv.partner_id
+        partner._dcasa_asegurar_ficha()
+        partner._dcasa_guardar_pin(PIN)
+        Mov = self.env['dcasa.movimiento']
+        Mov._asentar(partner, 'mision', 250, 'socio', mision='registro', motivo='Misión de prueba')
+        Mov._asentar(partner, 'ajuste', 300, 'sistema', motivo='Saldo de prueba')
+        self.assertEqual(self.ficha()['socio'], {'es_socio': True, 'puntos': 550, 'puede_usar': 300})
+
     def test_no_es_socio_si_no_reclamo_su_ficha_aunque_tenga_puntos(self):
         self.env['dcasa.movimiento']._asentar(self.conv.partner_id, 'ajuste', 300, 'sistema', motivo='Prueba')
         self.assertEqual(self.ficha()['socio'], {'es_socio': False, 'puntos': None})
@@ -898,7 +908,10 @@ class TestRendimientoDeLaBandeja(PanelCase):
         self.panel.hilo(conv.id, limite=3)
         con_3 = self.consultas(lambda: self.panel.hilo(conv.id, limite=3))
         con_40 = self.consultas(lambda: self.panel.hilo(conv.id, limite=40))
-        self.assertEqual(con_3, con_40)
+        # Lo que NO puede pasar es una consulta por mensaje. Con la Zona de Ataque instalada, la regla que esconde sus
+        # mensajes a las vendedoras se revisa también en los adjuntos de otros mensajes que Odoo trae de golpe: una sola
+        # consulta de más cuando esos mensajes todavía no están en la caché (con 40 ya lo están), no una por mensaje.
+        self.assertLessEqual(abs(con_3 - con_40), 1, f'{con_3} consultas con 3 mensajes y {con_40} con 40')
 
     def test_la_busqueda_mira_el_texto_de_los_mensajes_una_sola_vez(self):
         """Antes la bandeja contaba y luego pedía la página: el subselect sobre TODOS los mensajes corría dos veces."""
@@ -1040,6 +1053,100 @@ class TestRefrescar(PanelCase):
         for usuario in (self.interno, self.portal):
             with self.assertRaises(AccessError):
                 call_kw(self.env(user=usuario)['dcasa.conversacion'], 'refrescar', [], {})
+
+
+@tagged('post_install', '-at_install')
+class TestRefrescarFilas(PanelCase):
+    """Incidente 9 (2026-12-08): cada aviso del bus volvía a pedir la lista ENTERA en cada pantalla abierta (unas 300
+    veces en 8 minutos en hora pico). Con ``ids``, ``refrescar`` trae solo las filas que cambiaron."""
+
+    def test_las_filas_son_las_mismas_de_la_lista_y_las_que_no_van_salen_en_fuera(self):
+        a, b, c = self.cliente(1), self.cliente(2, canal='telegram'), self.cliente(3)
+        r = self.panel.refrescar({}, 30, None, 50, [b.id, a.id])
+        lista = self.panel.lista({})
+        self.assertIsNone(r['hilo'])
+        self.assertNotIn('lista', r)
+        filas = r['filas']
+        self.assertEqual(filas['conversaciones'], [f for f in lista['conversaciones'] if f['id'] in (a.id, b.id)],
+                         'Las mismas filas que la lista, en el mismo orden')
+        self.assertEqual((filas['fuera'], filas['total'], filas['sin_leer_total']),
+                         ([], lista['total'], lista['sin_leer_total']))
+        # Con filtros: la que ya no cumple sale en «fuera» (la pantalla la quita).
+        r = self.panel.refrescar({'canal': 'telegram'}, 30, None, 50, [a.id, b.id, c.id])['filas']
+        self.assertEqual(self.ids(r), [b.id])
+        self.assertEqual(r['fuera'], [a.id, c.id])
+        self.assertEqual(r['total'], 1)
+        # Con búsqueda no se cuenta el total (lo caro): la pantalla conserva el que tenía.
+        self.assertIsNone(self.panel.refrescar({'busqueda': 'Zzcliente'}, 30, None, 50, [a.id])['filas']['total'])
+
+    def test_con_la_abierta_trae_tambien_su_hilo_en_la_misma_llamada(self):
+        conv = self.cliente(1)
+        r = self.panel.refrescar({}, 30, conv.id, 50, [conv.id])
+        self.assertEqual(r['hilo'], self.panel.hilo(conv.id, None, 50))
+        self.assertEqual(self.ids(r['filas']), [conv.id])
+
+    def test_una_que_no_existe_o_que_no_se_puede_ver_sale_en_fuera_sin_datos(self):
+        conv = self.cliente(1)
+        borrada = self.cliente(2)
+        borrada_id = borrada.id
+        borrada.sudo().unlink()
+        r = self.panel.refrescar({}, 30, None, 50, [conv.id, borrada_id])['filas']
+        self.assertEqual((self.ids(r), r['fuera']), ([conv.id], [borrada_id]))
+
+    def test_valida_lo_que_recibe_y_solo_para_ventas(self):
+        conv = self.cliente(1)
+        for malo in ([], 'x', [0], [-1], ['1'], [True], [1.5], list(range(1, 52)), {'id': 1}):
+            with self.subTest(ids=malo), self.assertRaises(UserError):
+                self.panel.refrescar({}, 30, None, 50, malo)
+        with self.assertRaises(UserError):
+            self.panel.refrescar({'inventado': True}, 30, None, 50, [conv.id])
+        self.assertEqual(self.ids(self.panel.refrescar({}, 30, None, 50, [conv.id, conv.id])['filas']), [conv.id],
+                         'Repetidas cuentan una vez')
+        for usuario in (self.interno, self.portal):
+            with self.subTest(usuario=usuario.login), self.assertRaises(AccessError):
+                call_kw(self.env(user=usuario)['dcasa.conversacion'], 'refrescar', [{}, 30, None, 50, [conv.id]], {})
+
+    def test_pedir_una_fila_cuesta_lo_mismo_con_10_que_con_100_conversaciones_y_mucho_menos_que_la_lista(self):
+        """La regla 9 de docs/CONTEXTO_AGENTICO.md (incidente 6, 2026-10-23) que a Conversaciones no se le aplicó: lo
+        que corre en cada aviso se mide y no crece con los registros. Lo caro de la lista no son las consultas (Odoo las
+        agrupa: ~14 para 100 filas) sino armar cada fila; por aviso, ahora se arma solo la que cambió."""
+        def esperando(n):   # una que espera a la vendedora (cuenta en «sin leer»)
+            self.cliente(n).sudo().write({'estado': 'humano', 'asignada_a': self.vendedora.id})
+
+        for n in range(10):
+            esperando(n)
+        nueva = self.cliente(500)
+        Modelo = type(self.Conversacion)
+        original = Modelo._resumen_panel
+        armadas = []
+
+        def contar(registro, *args, **kw):
+            armadas.append(registro.id)
+            return original(registro, *args, **kw)
+
+        def medir(funcion):
+            funcion()   # la primera vez carga lo que se carga una sola vez
+            self.env.invalidate_all()
+            armadas.clear()
+            antes, reloj = self.env.cr.sql_log_count, time.perf_counter()
+            with patch.object(Modelo, '_resumen_panel', contar):
+                funcion()
+            _logger.info('… tardó %.0f ms', (time.perf_counter() - reloj) * 1000)
+            return self.env.cr.sql_log_count - antes, len(armadas)
+
+        def una_fila():
+            return self.panel.refrescar({}, 30, None, 50, [nueva.id])
+
+        consultas_10, filas_10 = medir(una_fila)
+        for n in range(10, 120):
+            esperando(n)
+        consultas_100, filas_100 = medir(una_fila)
+        consultas_lista, filas_lista = medir(lambda: self.panel.lista({}, 0, 100))
+        _logger.info('Una fila: %s consultas y %s fila armada (10 conv.), %s y %s (120 conv.); la lista: %s y %s',
+                     consultas_10, filas_10, consultas_100, filas_100, consultas_lista, filas_lista)
+        self.assertEqual((filas_10, filas_100), (1, 1), 'Solo se arma la fila que cambió')
+        self.assertEqual(filas_lista, 100, 'La lista entera arma hasta 100')
+        self.assertLessEqual(consultas_100, consultas_10, 'No crece con las conversaciones')
 
 
 @tagged('post_install', '-at_install')

@@ -355,3 +355,24 @@ describe("entrantes pendientes (si Juan no está disponible)", () => {
     expect(primeros[0].cuerpo).not.toBe("nuevo"); // se descartaron los más viejos
   });
 });
+
+describe("blindaje: borrar la sesión entera", () => {
+  it("no deja credenciales, sesiones, pre-keys ni llaves de estado; lo demás (topes, contactos, copias) queda", async () => {
+    const { almacen } = await montar();
+    await almacen.lote({ escribir: { creds: "{}", "session-50760261919.0": "a", "pre-key-1": "b", "pre-key-2": "c", "app-state-sync-key-AA==": "d", "lid-mapping-1": "e" } });
+    almacen.marcarEntrante("50760261919");
+    almacen.reservarEnvios("50760261919", 2, false);
+    const { copia } = almacen.copiar();
+
+    expect(almacen.borrarSesion()).toBe(6);
+    expect(almacen.hayCreds()).toBe(false);
+    expect(await almacen.estadoSesion()).toMatchObject({ total: 0, preKeys: 0, appState: 0, lidMapping: 0, vinculado: false });
+    expect(almacen.borrarSesion()).toBe(0); // idempotente
+
+    expect(almacen.esFrio("50760261919")).toBe(false);
+    expect(almacen.enviosRecientes()).toHaveLength(2);
+    expect(almacen.filasDeCopia(copia)).toHaveLength(6); // la copia sirve para restaurar
+    await almacen.restaurar(almacen.filasDeCopia(copia));
+    expect(almacen.hayCreds()).toBe(true);
+  });
+});

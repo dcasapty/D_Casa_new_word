@@ -55,6 +55,8 @@
                                    autocomplete="current-password" class="form-control" required="required"/>
                             <button type="submit" class="btn btn-primary btn-lg w-100 mt-3">Entrar</button>
                         </form>
+                        <p class="mt-3 mb-0"><a href="/socios/pin/olvide">¿Olvidaste tu PIN?</a> ·
+                            <a href="/socios/pin/codigo">Tengo un código de la tienda</a></p>
                         <p class="mt-3 mb-0">¿Primera vez? <a href="/socios/registro">Regístrate con tu celular</a>.
                             Si ya compraste en D'CASA, tus puntos te están esperando.</p>
                     </div>
@@ -313,95 +315,202 @@
         </t>
     </template>
 
-    <!-- El catálogo de premios: lo que Gerencia edita en Socios > Premios (foto, nombre, puntos). -->
+    <!-- El catálogo de premios: lo que Gerencia arma en Socios > Configuración > Premios (foto, nombre, puntos).
+         Como la app que le gustó a la dueña (2026-12-03): los puntos que el socio puede USAR bien grandes, la barra
+         hasta el siguiente premio, los premios en pestañas por nivel («Hasta N pts», que salen de los precios de los
+         premios que hay) y un candado en los que todavía no alcanza. Sin JavaScript: las pestañas son anclas.
+         Los datos los arma dcasa.premio._dcasa_catalogo_por_niveles (models/premios.py). -->
+    <template id="socios_premio_tarjeta" name="Socios: tarjeta de un premio">
+        <t t-set="premio" t-value="tarjeta['premio']"/>
+        <t t-set="estado" t-value="tarjeta['estado']"/>
+        <article t-attf-class="o_dcasa_premio h-100 #{'o_dcasa_premio_candado' if estado == 'candado' else ''}">
+            <div class="o_dcasa_premio_foto">
+                <img t-if="premio.image_512" t-att-src="image_data_uri(premio.image_512)" t-att-alt="premio.name"
+                     loading="lazy" width="512" height="512"/>
+                <div t-else="" class="o_dcasa_premio_sin_foto" aria-hidden="true">
+                    <span t-if="premio.tipo == 'descuento' and premio.valor" t-out="fmt_dolares(int(round(premio.valor * 100)))"/>
+                    <i t-else="" class="fa fa-gift"/>
+                </div>
+                <span t-if="estado == 'candado'" class="o_dcasa_premio_candado_marca" aria-hidden="true"><i class="fa fa-lock"/></span>
+            </div>
+            <div class="o_dcasa_premio_cuerpo">
+                <span class="o_dcasa_kicker" t-out="'Descuento en la tienda' if premio.tipo == 'descuento' else 'Recógelo en la tienda'"/>
+                <h3 class="o_dcasa_premio_nombre" t-out="premio.name"/>
+                <p t-if="premio.descripcion" class="small text-muted mb-2" t-out="premio.descripcion"/>
+                <div class="o_dcasa_premio_puntos"><strong t-out="fmt_puntos(premio.puntos)"/> puntos</div>
+                <div t-if="premio.stock_limitado" class="small text-muted">Quedan <t t-out="premio.stock"/></div>
+                <div class="o_dcasa_premio_accion">
+                    <!-- Le alcanza: «Pedir» abre la confirmación ahí mismo (sin ventanas del navegador). -->
+                    <details t-if="estado == 'pedir'" class="o_dcasa_premio_pedir">
+                        <summary class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Pedir</summary>
+                        <form action="/socios/canjear" method="post" class="o_dcasa_premio_confirmar">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <input type="hidden" name="premio_id" t-att-value="premio.id"/>
+                            <input type="hidden" name="volver" value="premios"/>
+                            <p class="mb-2">¿Lo pedimos? Usas <strong t-out="fmt_puntos(premio.puntos)"/> de tus puntos.</p>
+                            <button type="submit" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Sí, pedirlo</button>
+                            <button type="button" class="btn btn-link w-100 o_dcasa_socios_btn_toque"
+                                    onclick="this.closest('details').open = false">Todavía no</button>
+                        </form>
+                    </details>
+                    <a t-elif="estado == 'pedido'" t-att-href="tarjeta['canje']._dcasa_ticket()['url']"
+                       class="btn btn-outline-primary w-100 o_dcasa_socios_btn_toque">Ya lo pediste: ver mi código</a>
+                    <p t-elif="estado == 'candado'" class="o_dcasa_premio_faltan mb-0">
+                        <i class="fa fa-lock me-1" aria-hidden="true"/>Te faltan <strong t-out="fmt_puntos(tarjeta['faltan'])"/></p>
+                    <a t-else="" href="/socios" class="btn btn-outline-primary w-100 o_dcasa_socios_btn_toque">Entra para pedirlo</a>
+                </div>
+            </div>
+        </article>
+    </template>
+
     <template id="socios_premios" name="Socios: catálogo de premios">
         <t t-call="dcasa_socios.socios_layout">
             <t t-set="titulo">Premios</t>
-            <div class="row g-4">
-                <div class="col-lg-4" t-if="socio">
-                    <div class="o_dcasa_socios_saldo">
-                        <div class="o_dcasa_kicker">Tus puntos</div>
-                        <div class="o_dcasa_socios_saldo_n" t-out="fmt_puntos(saldo)"/>
-                        <div>Pides aquí, te sale un código y lo enseñas en la tienda.
-                            Tienes <t t-out="reglas['canje']['vigenciaDelCodigoHoras']"/> horas; si no, los puntos vuelven solos.</div>
+            <div class="o_dcasa_premios">
+                <!-- La placa: lo que puede usar HOY (los puntos de misiones esperan a su primera compra con puntos). -->
+                <section t-if="socio" class="o_dcasa_socios_saldo o_dcasa_premios_placa" aria-labelledby="premios_puedes_usar">
+                    <div class="o_dcasa_premios_placa_saldo">
+                        <h2 id="premios_puedes_usar" class="o_dcasa_kicker">Puntos que puedes usar ahora</h2>
+                        <div class="o_dcasa_socios_saldo_n" t-out="fmt_puntos(canjeable)"/>
+                        <p t-if="canjeable &lt; saldo" class="mb-0 o_dcasa_premios_placa_misiones">Tienes
+                            <strong t-out="fmt_puntos(saldo)"/> puntos en total. Tus puntos de misiones se pueden usar después
+                            de tu primera compra que sume puntos.</p>
                     </div>
-                    <div t-if="canjes" class="o_dcasa_socios_card mt-4">
-                        <h2 class="h5">Por recoger</h2>
-                        <div t-foreach="canjes" t-as="canje" class="o_dcasa_socios_canje">
-                            <div>
-                                <div class="o_dcasa_socios_codigo fs-3" t-out="canje.codigo"/>
-                                <div t-out="canje.premio_nombre"/>
-                                <div class="small text-muted">
-                                    <t t-if="canje.origen == 'web'">Aplicado en tu carrito de la tienda web.</t>
-                                    <t t-elif="canje.premio_tipo == 'producto'">Recógelo en la tienda antes del</t>
-                                    <t t-else="">Enséñalo al pagar antes del</t>
-                                    <span t-if="canje.origen != 'web'" t-field="canje.expira_en" t-options="{'widget': 'datetime', 'tz_name': 'America/Panama', 'format': 'dd/MM/yyyy h:mm a'}"/>
-                                </div>
-                            </div>
-                            <form t-if="canje.origen != 'web'" t-attf-action="/socios/canjes/#{canje.codigo}/cancelar" method="post"
-                                  data-confirmar="¿Cancelar este premio? Los puntos vuelven a tu saldo."
-                                  onsubmit="return confirm(this.dataset.confirmar)">
+                    <div class="o_dcasa_premios_placa_meta">
+                        <t t-if="meta['siguiente']">
+                            <progress class="o_dcasa_premios_barra" max="100" t-att-value="meta['siguiente']['porcentaje']"
+                                      t-att-aria-label="'Te faltan %s puntos para %s' % (fmt_puntos(meta['siguiente']['faltan']), meta['siguiente']['premio'])"/>
+                            <p class="mb-1">Te faltan <strong t-out="fmt_puntos(meta['siguiente']['faltan'])"/> puntos para
+                                <strong t-out="meta['siguiente']['premio']"/>.</p>
+                            <p t-if="meta['alcanza']" class="mb-1">Ya te alcanza para <strong t-out="meta['alcanza']"/>.</p>
+                        </t>
+                        <p t-elif="meta['alcanza']" class="mb-1">Ya te alcanza para todos los premios.</p>
+                        <p class="mb-0 o_dcasa_premios_placa_como">Pides aquí, te sale un código y lo muestras en la tienda.
+                            Tienes <t t-out="reglas['canje']['vigenciaDelCodigoHoras']"/> horas; si no, los puntos vuelven solos.</p>
+                    </div>
+                </section>
+                <section t-else="" class="o_dcasa_socios_card o_dcasa_premios_entrar">
+                    <div>
+                        <h2 class="h5">¿Ya eres socio?</h2>
+                        <p class="mb-0">Entra con tu celular y tu PIN para pedir un premio. Si todavía no, regístrate: tus compras en
+                            D'CASA ya pueden estar sumando puntos.</p>
+                    </div>
+                    <div class="o_dcasa_premios_entrar_botones">
+                        <a href="/socios" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Entrar</a>
+                        <a href="/socios/registro" class="btn btn-outline-primary w-100 o_dcasa_socios_btn_toque">Hazte socio</a>
+                    </div>
+                </section>
+
+                <!-- Lo que ya pidió: su código, a un toque. -->
+                <section t-if="canjes" class="o_dcasa_socios_card o_dcasa_premios_pedidos" aria-labelledby="premios_pedidos">
+                    <h2 id="premios_pedidos" class="h5">Mis premios</h2>
+                    <t t-foreach="canjes" t-as="canje">
+                        <t t-set="ticket" t-value="canje._dcasa_ticket()"/>
+                        <a t-att-href="ticket['url']" class="o_dcasa_socios_canje o_dcasa_premios_pedido">
+                            <span>
+                                <span class="o_dcasa_socios_codigo fs-3 d-block" t-out="ticket['codigo']"/>
+                                <span class="d-block" t-out="ticket['premio']"/>
+                                <span class="small text-muted d-block">
+                                    <t t-if="ticket['web']">Aplicado en tu carrito de la tienda web.</t>
+                                    <t t-else="">Muéstralo en la tienda antes del <t t-out="ticket['vence']"/></t>
+                                </span>
+                            </span>
+                            <span class="o_dcasa_premios_pedido_ver">Ver <i class="fa fa-angle-right" aria-hidden="true"/></span>
+                        </a>
+                    </t>
+                </section>
+
+                <p t-if="not niveles" class="text-muted">Pronto habrá premios en el catálogo.</p>
+
+                <!-- Pestañas por nivel: anclas a cada grupo (funcionan sin JavaScript). -->
+                <nav t-if="len(niveles) &gt; 1" class="o_dcasa_premios_niveles" aria-label="Premios por puntos">
+                    <a t-foreach="niveles" t-as="nivel" t-att-href="'#' + nivel['ancla']" class="o_dcasa_premios_nivel_pestana">
+                        <span t-out="nivel['titulo']"/>
+                        <small t-if="socio and nivel['alcanza']"><t t-out="nivel['alcanza']"/> a tu alcance</small>
+                        <small t-elif="socio"><i class="fa fa-lock" aria-hidden="true"/> Todavía no</small>
+                    </a>
+                </nav>
+
+                <section t-foreach="niveles" t-as="nivel" t-att-id="nivel['ancla']" class="o_dcasa_premios_nivel"
+                         t-att-aria-labelledby="nivel['ancla'] + '-titulo'">
+                    <h2 t-att-id="nivel['ancla'] + '-titulo'" class="o_dcasa_premios_nivel_titulo" t-out="nivel['titulo']"/>
+                    <div class="o_dcasa_premios_grid">
+                        <t t-foreach="nivel['tarjetas']" t-as="tarjeta">
+                            <t t-call="dcasa_socios.socios_premio_tarjeta"/>
+                        </t>
+                    </div>
+                </section>
+
+                <section t-if="historial" class="o_dcasa_socios_card o_dcasa_premios_historial">
+                    <h2 class="h5">Tus premios anteriores</h2>
+                    <ul class="list-unstyled mb-0 o_dcasa_socios_lista">
+                        <li t-foreach="historial" t-as="h" class="d-flex justify-content-between gap-3">
+                            <span><span t-out="h.premio_nombre"/>
+                                <br/><small class="text-muted" t-field="h.solicitado_en" t-options="{'widget': 'date', 'tz_name': 'America/Panama'}"/></span>
+                            <span t-attf-class="badge align-self-center #{'text-bg-success' if h.estado == 'entregado' else 'text-bg-light'}"
+                                  t-out="estados_canje[h.estado]"/>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- El ticket de un premio pedido: el código bien grande, qué es y hasta cuándo vale. Es lo que el socio enseña
+         en el mostrador. Solo lo ve su dueño (controllers/main.py: de otra persona o inexistente, 404). -->
+    <template id="socios_ticket" name="Socios: tu premio pedido">
+        <t t-call="dcasa_socios.socios_layout">
+            <t t-set="titulo">Tu premio</t>
+            <div class="o_dcasa_ticket mx-auto">
+                <section class="o_dcasa_ticket_placa" aria-labelledby="ticket_codigo">
+                    <h2 id="ticket_codigo" class="o_dcasa_kicker">
+                        <t t-if="ticket['pendiente']">Tu código</t>
+                        <t t-else="">Código</t>
+                    </h2>
+                    <p class="o_dcasa_ticket_codigo" t-out="ticket['codigo']"/>
+                    <p class="o_dcasa_ticket_premio mb-0" t-out="ticket['premio']"/>
+                </section>
+                <section class="o_dcasa_socios_card o_dcasa_ticket_cuerpo">
+                    <img t-if="ticket['foto']" t-att-src="image_data_uri(ticket['foto'])" t-att-alt="ticket['premio']"
+                         class="o_dcasa_ticket_foto" width="512" height="512"/>
+                    <t t-if="ticket['pendiente'] and ticket['web']">
+                        <p class="o_dcasa_ticket_que">Está en tu carrito</p>
+                        <p>Este premio ya está aplicado en tu carrito de la tienda web. Si no lo quieres, quítalo desde el
+                            carrito y tus puntos vuelven.</p>
+                        <a href="/shop/cart" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Ir a mi carrito</a>
+                    </t>
+                    <t t-elif="ticket['pendiente']">
+                        <p class="o_dcasa_ticket_que" t-out="'Recógelo en la tienda' if ticket['producto'] else 'Úsalo al pagar en la tienda'"/>
+                        <p class="mb-2">Muéstralo en la tienda antes del <strong t-out="ticket['vence']"/></p>
+                        <p class="small text-muted">Usaste <t t-out="fmt_puntos(ticket['puntos'])"/> puntos. Si no pasas a tiempo, el
+                            código vence y tus puntos vuelven solos.</p>
+                        <details class="o_dcasa_ticket_cancelar">
+                            <summary class="btn btn-outline-primary w-100 o_dcasa_socios_btn_toque">Cancelar este premio</summary>
+                            <form t-attf-action="/socios/canjes/#{ticket['codigo']}/cancelar" method="post" class="mt-3">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <input type="hidden" name="volver" value="premios"/>
-                                <button type="submit" class="btn btn-link o_dcasa_socios_btn_toque">Cancelar</button>
+                                <p class="mb-2">¿Lo cancelamos? Tus <t t-out="fmt_puntos(ticket['puntos'])"/> puntos vuelven a tu saldo.</p>
+                                <button type="submit" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Sí, cancelarlo</button>
+                                <button type="button" class="btn btn-link w-100 o_dcasa_socios_btn_toque"
+                                        onclick="this.closest('details').open = false">No, lo quiero</button>
                             </form>
-                        </div>
+                        </details>
+                    </t>
+                    <t t-else="">
+                        <p class="o_dcasa_ticket_que">
+                            <t t-if="ticket['estado'] == 'entregado'">Ya lo usaste</t>
+                            <t t-elif="ticket['estado'] == 'vencido'">Venció</t>
+                            <t t-else="">Cancelado</t>
+                        </p>
+                        <p t-if="ticket['estado'] == 'entregado'">Quedó entregado el <t t-out="ticket['cerrado']"/>.</p>
+                        <p t-elif="ticket['estado'] == 'vencido'">El código venció sin pasar por la tienda. Tus puntos volvieron a tu saldo.</p>
+                        <p t-else="">Este premio se canceló y tus puntos volvieron a tu saldo.</p>
+                    </t>
+                    <div class="o_dcasa_ticket_enlaces">
+                        <a href="/socios/premios">Ver más premios</a>
+                        <a href="/socios/cuenta">Mi cuenta</a>
                     </div>
-                    <div t-if="historial" class="o_dcasa_socios_card mt-4">
-                        <h2 class="h5">Tus premios anteriores</h2>
-                        <ul class="list-unstyled mb-0 o_dcasa_socios_lista">
-                            <li t-foreach="historial" t-as="h" class="d-flex justify-content-between gap-3">
-                                <span><span t-out="h.premio_nombre"/>
-                                    <br/><small class="text-muted" t-field="h.solicitado_en" t-options="{'widget': 'date', 'tz_name': 'America/Panama'}"/></span>
-                                <span t-attf-class="badge align-self-center #{'text-bg-success' if h.estado == 'entregado' else 'text-bg-light'}"
-                                      t-out="estados_canje[h.estado]"/>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-                <div class="col-lg-4" t-else="">
-                    <div class="o_dcasa_socios_card">
-                        <h2 class="h5">¿Ya eres socio?</h2>
-                        <p>Entra con tu celular y tu PIN para pedir un premio. Si todavía no, regístrate: tus compras en
-                            D'CASA ya pueden estar sumando puntos.</p>
-                        <a href="/socios" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Entrar</a>
-                        <a href="/socios/registro" class="btn btn-outline-primary w-100 mt-2 o_dcasa_socios_btn_toque">Hazte socio</a>
-                    </div>
-                </div>
-                <div class="col-lg-8">
-                    <p t-if="not premios" class="text-muted">Pronto habrá premios en el catálogo.</p>
-                    <div class="row g-3 o_dcasa_premios_grid">
-                        <div t-foreach="premios" t-as="premio" class="col-6 col-md-4">
-                            <article class="o_dcasa_premio h-100">
-                                <div class="o_dcasa_premio_foto">
-                                    <img t-if="premio.image_512" t-att-src="image_data_uri(premio.image_512)" t-att-alt="premio.name"
-                                         loading="lazy" width="512" height="512"/>
-                                    <div t-else="" class="o_dcasa_premio_sin_foto" aria-hidden="true">
-                                        <span t-if="premio.tipo == 'descuento' and premio.valor" t-out="fmt_dolares(int(round(premio.valor * 100)))"/>
-                                        <i t-else="" class="fa fa-gift"/>
-                                    </div>
-                                </div>
-                                <div class="o_dcasa_premio_cuerpo">
-                                    <span class="o_dcasa_kicker" t-out="'Descuento en la tienda' if premio.tipo == 'descuento' else 'Recógelo en la tienda'"/>
-                                    <h2 class="h6 mb-1" t-out="premio.name"/>
-                                    <p t-if="premio.descripcion" class="small text-muted mb-2" t-out="premio.descripcion"/>
-                                    <div class="o_dcasa_premio_puntos"><strong t-out="fmt_puntos(premio.puntos)"/> puntos</div>
-                                    <div t-if="premio.stock_limitado" class="small text-muted">Quedan <t t-out="premio.stock"/></div>
-                                    <form t-if="socio" action="/socios/canjear" method="post" class="mt-2"
-                                          t-att-data-confirmar="'¿Pedir «%s»? Se descuentan %s puntos de tu saldo.' % (premio.name, fmt_puntos(premio.puntos))"
-                                          onsubmit="return confirm(this.dataset.confirmar)">
-                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                        <input type="hidden" name="premio_id" t-att-value="premio.id"/>
-                                        <input type="hidden" name="volver" value="premios"/>
-                                        <button t-if="saldo &gt;= premio.puntos" type="submit" class="btn btn-primary w-100 o_dcasa_socios_btn_toque">Pedir</button>
-                                        <span t-else="" class="small d-block">Te faltan <t t-out="fmt_puntos(premio.puntos - saldo)"/></span>
-                                    </form>
-                                    <a t-else="" href="/socios" class="btn btn-outline-primary w-100 mt-2 o_dcasa_socios_btn_toque">Entra para pedirlo</a>
-                                </div>
-                            </article>
-                        </div>
-                    </div>
-                </div>
+                </section>
             </div>
         </t>
     </template>
@@ -427,6 +536,162 @@
     </template>
 
     <!-- Los términos leen las reglas reales: no pueden contradecir al sistema. -->
+    <!-- ===================================================================== olvidé mi PIN
+         «¿Olvidaste tu PIN?», «Tengo un código» y «Elige tu PIN» (controllers/main.py, models/acceso.py). El cuerpo va
+         aparte para que dcasa_mi_cuenta lo pinte dentro de su marco: lleva las clases de las dos hojas de estilo (las
+         de un módulo que no está instalado no hacen nada). Tuteo, letra grande, un botón principal por paso y
+         «Escríbenos por WhatsApp» siempre a mano. Nunca dice si un celular existe. -->
+    <template id="socios_pin_ayuda" name="Socios: olvidé mi PIN">
+        <t t-call="dcasa_socios.socios_layout">
+            <t t-call="dcasa_socios.pin_ayuda_cuerpo"/>
+        </t>
+    </template>
+
+    <template id="pin_no_sirve" name="Socios: el enlace ya no sirve">
+        <h2 class="h4 o_dcasa_mc_h2">Ese enlace ya no sirve</h2>
+        <p>Puede que ya lo hayas usado, que haya vencido o que hayas pedido otro después: solo sirve el último.</p>
+        <a href="/socios/pin/olvide" class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn">Pedir otro enlace</a>
+        <a href="/socios/pin/codigo" class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn">Tengo un código de la tienda</a>
+        <p t-if="whatsapp_ayuda" class="mt-3 mb-0"><a t-att-href="whatsapp_ayuda" target="_blank" rel="noopener">¿Sigues sin poder entrar? Escríbenos por WhatsApp</a></p>
+    </template>
+
+    <template id="pin_ayuda_cuerpo" name="Socios: olvidé mi PIN (cuerpo)">
+        <div t-attf-class="o_dcasa_pin_ayuda o_dcasa_pin_#{paso}">
+
+            <!-- 1. «¿Olvidaste tu PIN?»: el celular, y si tu cuenta tiene correo te llega el enlace. -->
+            <div t-if="paso == 'olvide'" class="o_dcasa_mc_entrar o_dcasa_pin_dos">
+                <section class="o_dcasa_socios_card o_dcasa_mc_tarjeta" aria-labelledby="pin_olvide">
+                    <t t-if="correos">
+                        <h2 id="pin_olvide" class="h4 o_dcasa_mc_h2">Te mandamos un enlace a tu correo</h2>
+                        <p>Escribe tu celular. Si tu cuenta tiene un correo verificado, te llega un enlace para elegir un
+                            PIN nuevo.</p>
+                        <form action="/socios/pin/olvide" method="post" class="o_dcasa_socios_form o_dcasa_mc_form" data-captcha="socios_olvide">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <label for="olvide_celular">Tu celular</label>
+                            <input id="olvide_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                                   class="form-control" placeholder="6000-0000" required="required" t-att-value="celular"/>
+                            <button type="submit" class="btn btn-primary btn-lg w-100 mt-3 o_dcasa_mc_btn">Mandarme el enlace</button>
+                        </form>
+                    </t>
+                    <t t-else="">
+                        <h2 id="pin_olvide" class="h4 o_dcasa_mc_h2">Te ayudamos a cambiarlo</h2>
+                        <p>Por ahora no podemos mandarte el enlace por correo. Escríbenos por WhatsApp, o pasa por la tienda
+                            con tu celular: te ayudamos a elegir tu PIN al momento.</p>
+                        <a t-if="whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
+                           class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
+                    </t>
+                </section>
+                <section class="o_dcasa_socios_card o_dcasa_mc_tarjeta" aria-labelledby="pin_otra">
+                    <h2 id="pin_otra" class="h4 o_dcasa_mc_h2">¿Otra forma?</h2>
+                    <a href="/socios/pin/codigo" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
+                        <i class="fa fa-key me-2" aria-hidden="true"/>Tengo un código de la tienda</a>
+                    <a t-if="correos and whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
+                       class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
+                    <p class="mt-3 mb-0 o_dcasa_mc_nota">¿Tu cuenta no tiene un correo verificado? Escríbenos por WhatsApp o
+                        pasa por la tienda con tu celular: te mandamos el enlace a tu WhatsApp al momento. Tu PIN lo eliges
+                        tú: nadie de D'CASA te lo va a pedir.</p>
+                    <p class="mt-3 mb-0"><a t-att-href="volver">Volver a entrar</a></p>
+                </section>
+            </div>
+
+            <!-- 2. Siempre la misma respuesta, exista o no ese celular. -->
+            <section t-elif="paso == 'enviado'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-labelledby="pin_enviado">
+                <h2 id="pin_enviado" class="h4 o_dcasa_mc_h2">Si ese celular tiene un correo verificado, ya te mandamos el enlace</h2>
+                <p>Búscalo en tu correo (mira también en spam): se llama <strong>«Elige tu PIN de D'CASA»</strong>. Vale
+                    <t t-out="minutos"/> minutos y sirve una sola vez.</p>
+                <p class="o_dcasa_mc_nota">¿No te llega? Puede que tu cuenta no tenga un correo verificado o que el celular
+                    esté mal escrito (escribiste <strong t-out="celular_fmt"/>). Te ayudamos por WhatsApp.</p>
+                <a t-if="whatsapp_ayuda" t-att-href="whatsapp_ayuda" target="_blank" rel="noopener"
+                   class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp</a>
+                <a href="/socios/pin/codigo" class="btn btn-outline-primary w-100 mt-3 o_dcasa_mc_btn">Tengo un código de la tienda</a>
+                <p class="mt-3 mb-0"><a href="/socios/pin/olvide">Probar con otro celular</a> · <a t-att-href="volver">Volver a entrar</a></p>
+            </section>
+
+            <!-- 3. «Tengo un código»: el que le dictaron en la tienda, con su celular. -->
+            <section t-elif="paso == 'codigo'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-labelledby="pin_codigo">
+                <h2 id="pin_codigo" class="h4 o_dcasa_mc_h2">Escribe el código que te dieron en la tienda</h2>
+                <form action="/socios/pin/codigo" method="post" class="o_dcasa_socios_form o_dcasa_mc_form" data-captcha="socios_codigo">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <label for="codigo_celular">Tu celular</label>
+                    <input id="codigo_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                           class="form-control" placeholder="6000-0000" required="required" t-att-value="celular"/>
+                    <label for="codigo_codigo">El código (8 números)</label>
+                    <input id="codigo_codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code"
+                           maxlength="11" class="form-control" placeholder="0000 0000" required="required"/>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 mt-3 o_dcasa_mc_btn">Seguir</button>
+                </form>
+                <p class="mt-3 mb-0 o_dcasa_mc_nota">El código vale <t t-out="minutos"/> minutos y sirve una sola vez. ¿No
+                    tienes uno? Pídelo en la tienda con tu celular.</p>
+                <p class="mt-3 mb-0"><a t-att-href="volver">Volver a entrar</a></p>
+            </section>
+
+            <!-- 4. «Elige tu PIN»: con el enlace o el código ya comprobados. -->
+            <section t-elif="paso == 'nuevo'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-labelledby="pin_nuevo">
+                <h2 id="pin_nuevo" class="h4 o_dcasa_mc_h2">Elige un PIN de 6 números</h2>
+                <p>Con tu celular y este PIN entras a ver tus puntos y tus compras. Lo eliges tú: nadie de D'CASA te lo
+                    va a pedir.</p>
+                <form action="/socios/pin/nuevo" method="post" class="o_dcasa_socios_form o_dcasa_mc_form">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <t t-if="pide_celular">
+                        <label for="nuevo_celular">Tu celular (para confirmar que eres tú)</label>
+                        <input id="nuevo_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                               class="form-control" placeholder="6000-0000" required="required"/>
+                    </t>
+                    <label for="nuevo_pin">Tu PIN nuevo (6 números)</label>
+                    <input id="nuevo_pin" name="pin" type="password" inputmode="numeric" maxlength="6"
+                           autocomplete="new-password" class="form-control" required="required"/>
+                    <label for="nuevo_pin2">Repítelo</label>
+                    <input id="nuevo_pin2" name="pin2" type="password" inputmode="numeric" maxlength="6"
+                           autocomplete="new-password" class="form-control" required="required"/>
+                    <div t-if="pide_terminos" class="form-check mt-3">
+                        <input id="nuevo_acepta" name="acepta" type="checkbox" class="form-check-input" required="required"/>
+                        <label for="nuevo_acepta" class="form-check-label">Acepto los
+                            <a href="/socios/terminos" target="_blank">términos del programa</a> y el uso de mis datos
+                            para administrar mis puntos (Ley 81 de 2019).</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 mt-3 o_dcasa_mc_btn">Guardar mi PIN</button>
+                </form>
+                <p class="mt-3 mb-0 o_dcasa_mc_nota">Que no sea fácil de adivinar: sin números seguidos (123456), sin
+                    repetir el mismo (111111) y sin partes de tu celular.</p>
+            </section>
+
+            <!-- 5. El enlace llegó, pero su secreto va después del «#» y eso no sale del navegador: se lee aquí y se manda
+                 con un POST. Si no hay nada que leer (o no sirve), se ve «Ese enlace ya no sirve». -->
+            <section t-elif="paso == 'abrir'" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una" aria-live="polite">
+                <p id="dcasa_pin_abriendo" class="mb-0">Abriendo tu enlace…</p>
+                <form id="dcasa_pin_abrir" action="/socios/pin/abrir" method="post" class="d-none">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="enlace"/>
+                </form>
+                <div id="dcasa_pin_sin_enlace" class="d-none">
+                    <t t-call="dcasa_socios.pin_no_sirve"/>
+                </div>
+                <noscript>
+                    <p class="mt-3 mb-0">Tu navegador no pudo abrir el enlace. Pide un código en la tienda o
+                        <a t-att-href="whatsapp_ayuda or volver">escríbenos por WhatsApp</a>.</p>
+                </noscript>
+                <script type="text/javascript">
+                    (function () {
+                        var enlace = (window.location.hash || '').slice(1);
+                        var formulario = document.getElementById('dcasa_pin_abrir');
+                        if (enlace) {
+                            formulario.elements.enlace.value = enlace;
+                            window.history.replaceState(null, '', window.location.pathname);
+                            formulario.submit();
+                        } else {
+                            document.getElementById('dcasa_pin_abriendo').classList.add('d-none');
+                            document.getElementById('dcasa_pin_sin_enlace').classList.remove('d-none');
+                        }
+                    })();
+                </script>
+            </section>
+
+            <section t-else="" class="o_dcasa_socios_card o_dcasa_mc_tarjeta o_dcasa_pin_una">
+                <t t-call="dcasa_socios.pin_no_sirve"/>
+            </section>
+        </div>
+    </template>
+
     <template id="socios_terminos" name="Socios: términos">
         <t t-call="dcasa_socios.socios_layout">
             <t t-set="titulo">Cómo funciona</t>
@@ -445,7 +710,7 @@
                 <p>Cuando alguien se registra con tu código y hace su primera compra, tú ganas
                     <t t-out="fmt_puntos(ref['puntosAlPadrino'])"/> puntos<t t-if="ref.get('puntosAlAhijado')"> y esa
                     persona gana <t t-out="fmt_puntos(ref['puntosAlAhijado'])"/></t>. Se paga una sola vez por
-                    persona, y solo cuando compra de verdad: registrarse no paga nada.</p>
+                    persona, y solo cuando compra de verdad: que tu invitado se registre no te paga nada.</p>
                 <p t-if="ref.get('topeDePuntosPorPadrinoAlMes') and ref.get('puntosAlPadrino')">Hay un tope de
                     <t t-out="ref['topeDePuntosPorPadrinoAlMes'] // ref['puntosAlPadrino']"/> invitaciones cobrables al
                     mes<t t-if="ref.get('topeDeAhijadosPorPadrino')"> y de
@@ -454,6 +719,22 @@
                     <h2>Tu cumpleaños</h2>
                     <p>El día de tu cumpleaños te regalamos <t t-out="fmt_puntos(reglas['cumpleanos']['puntos'])"/>
                         puntos, una vez al año. Para eso hay que haber comprado alguna vez.</p>
+                </t>
+                <t t-if="misiones">
+                    <h2>Misiones</h2>
+                    <p>Ganas puntos extra haciendo estas cosas, una sola vez cada una:</p>
+                    <ul>
+                        <li t-if="misiones.get('registro')">Registrarte en el programa:
+                            <t t-out="fmt_puntos(misiones['registro'])"/> puntos. Si llegaste invitado, en su lugar ganas
+                            el bono por venir invitado con tu primera compra: los dos no se suman.</li>
+                        <li t-if="misiones.get('perfil')">Completar tus datos (tu correo verificado y tu cumpleaños):
+                            <t t-out="fmt_puntos(misiones['perfil'])"/> puntos.</li>
+                        <li t-if="misiones.get('resena')">Dejar una reseña de algo que compraste, aquí en dcasapty.com:
+                            <t t-out="fmt_puntos(misiones['resena'])"/> puntos cuando la publicamos. Las opiniones en Google
+                            no dan puntos.</li>
+                    </ul>
+                    <p>Los puntos de misiones se ven en tu cuenta enseguida, pero los puedes usar después de tu primera
+                        compra que sume puntos.</p>
                 </t>
                 <h2>Cómo los cambias</h2>
                 <p>Pides el premio desde tu cuenta, te sale un código y lo enseñas en la tienda. Los puntos salen de

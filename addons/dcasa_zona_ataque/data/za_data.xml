@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- El registro único de ajustes de la Zona de Ataque (todo vacío de fábrica, salvo el candado de turno de 15 minutos). -->
+    <record id="ajustes_za" model="dcasa.za.ajustes">
+        <field name="name">Zona de Ataque</field>
+    </record>
+</odoo>

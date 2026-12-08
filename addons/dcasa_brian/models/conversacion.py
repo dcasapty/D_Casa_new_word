@@ -842,6 +842,8 @@ class BrianConversacion(models.Model):
             "permiso; se aprueba y se envía en su pantalla.",
             "- Tú no apruebas propuestas de Sofía ni envías campañas de Camila: consultas, explicas y abres la "
             "pantalla (abrir_pantalla). Si no sabes dónde está algo, usa buscar_en_guia.",
+            "- Con preparar_correo_libre puedes dejar un BORRADOR de correo libre (imagen y texto) o de «Tus puntos» "
+            "en Camila, con el texto que la persona te dio; enviarlo siempre lo hace una persona en la pantalla.",
         ])
 
     def _sistema(self, contexto):

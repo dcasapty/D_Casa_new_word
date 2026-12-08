@@ -1,0 +1,3 @@
+# para preview.py, build_assets.py y medir_voz.py (palabras.py pide además vosk; ver su cabecera)
+Pillow
+numpy

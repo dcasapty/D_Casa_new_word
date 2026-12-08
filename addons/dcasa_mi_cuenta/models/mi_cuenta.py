@@ -34,6 +34,18 @@ MESES_LARGOS = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 ESTADOS_VISIBLES = ('sent', 'sale', 'cancel')
 LIMITE = 200
 
+# Misiones (puntos.json, sección «misiones»): cómo se llaman y qué le falta al perfil, en palabras del cliente.
+TITULO_MISION = {
+    'registro': 'Regístrate en el programa',
+    'perfil': 'Completa tus datos',
+    'resena': 'Deja una reseña',
+}
+FALTA_PERFIL = {
+    'correo': 'escribir tu correo',
+    'verificar': 'verificar tu correo',
+    'cumple': 'poner tu cumpleaños',
+}
+
 GRUPOS = (
     ('por_pagar', 'Por pagar'),
     ('por_entregar', 'Por entregar o retirar'),
@@ -80,17 +92,6 @@ def dia_mes(valor):
     """«16 oct»."""
     dia = _a_fecha(valor)
     return f'{dia.day} {MESES[dia.month - 1]}' if dia else ''
-
-
-def fecha_hora(valor):
-    """«19 oct 2026, 6:29 p. m.» (hora de Panamá)."""
-    if not valor:
-        return ''
-    aware = valor if valor.tzinfo else pytz.utc.localize(valor)
-    local = aware.astimezone(TZ)
-    hora = local.hour % 12 or 12
-    sufijo = 'a. m.' if local.hour < 12 else 'p. m.'
-    return f'{fecha_corta(local.date())}, {hora}:{local.minute:02d} {sufijo}'
 
 
 def monto(valor):
@@ -571,6 +572,8 @@ class DcasaMiCuenta(models.AbstractModel):
         reglas = R.cargar_reglas()
         ficha = ficha.commercial_partner_id.sudo()
         saldo = ficha.dcasa_saldo
+        # Lo que puede USAR hoy: los puntos de misiones se ven en el saldo pero esperan a su primera compra con puntos.
+        canjeable = ficha._dcasa_saldo_canjeable()
         es_socio = bool(ficha.active and ficha.dcasa_reclamada and ficha.dcasa_socio_estado == 'activo')
         try:
             equivale = R.como_dolares(R.centavos_de_puntos(saldo, reglas)) if saldo > 0 else ''
@@ -578,14 +581,10 @@ class DcasaMiCuenta(models.AbstractModel):
             equivale = ''   # sin canje.puntosPorDolar no se dice cuánto valen
         Canje = self.env['dcasa.canje'].sudo()
         estados = dict(ESTADOS_CANJE)
-        por_recoger = [{
-            'codigo': canje.codigo,
-            'premio': canje.premio_nombre,
-            'web': canje.origen == 'web',
-            'producto': canje.premio_tipo == 'producto',
-            'vence': fecha_hora(canje.expira_en),
-        } for canje in Canje.search([('partner_id', '=', ficha.id), ('estado', '=', 'solicitado')],
-                                    order='expira_en asc, id asc')]
+        # «Mis premios»: el mismo ticket que ve al pedir (código, qué es, hasta cuándo y su enlace), de dcasa_socios.
+        por_recoger = [canje._dcasa_ticket()
+                       for canje in Canje.search([('partner_id', '=', ficha.id), ('estado', '=', 'solicitado')],
+                                                 order='expira_en asc, id asc')]
         historial = [{
             'premio': canje.premio_nombre,
             'codigo': canje.codigo,
@@ -593,16 +592,25 @@ class DcasaMiCuenta(models.AbstractModel):
             'estado': estados.get(canje.estado, canje.estado),
             'entregado': canje.estado == 'entregado',
         } for canje in Canje.search([('partner_id', '=', ficha.id), ('estado', '!=', 'solicitado')], limit=10)]
-        premios = self.env['dcasa.premio']._catalogo().sorted(lambda p: (p.puntos, p.id))
-        alcanzables = premios.filtered(lambda p: p.puntos <= saldo)
-        siguiente = premios.filtered(lambda p: p.puntos > saldo)[:1]
-        tipos = dict(self.env['dcasa.movimiento']._fields['tipo'].selection)
-        movimientos = [{
-            'motivo': movimiento.motivo or tipos.get(movimiento.tipo, ''),
-            'fecha': fecha_corta(movimiento.ocurrido_en),
-            'puntos': ('+' if movimiento.puntos > 0 else '') + R.como_puntos(movimiento.puntos),
-            'positivo': movimiento.puntos > 0,
-        } for movimiento in self.env['dcasa.movimiento'].sudo().search([('partner_id', '=', ficha.id)], limit=30)]
+        # La meta (el siguiente premio y para cuál ya le alcanza) la calcula dcasa_socios: es la misma del catálogo.
+        Premio = self.env['dcasa.premio']
+        premios = Premio._catalogo().filtered(lambda premio: premio._se_puede_pedir(reglas))
+        meta = Premio._dcasa_meta(canjeable, premios)
+        siguiente = meta['siguiente']
+        # Movimientos por mes, con lo sumado y lo canjeado (ya neto de lo devuelto): también sale del libro.
+        meses = [{
+            'titulo': f"{MESES_LARGOS[mes['mes'] - 1].capitalize()} {mes['anio']}",
+            'abierto': indice == 0,   # el más reciente (el mes en curso, si tuvo movimientos) llega abierto
+            'sumados': R.como_puntos(mes['sumados']),
+            'canjeados': R.como_puntos(mes['canjeados']),
+            'descontados': R.como_puntos(mes['descontados']) if mes['descontados'] else '',
+            'movimientos': [{
+                'motivo': movimiento['motivo'],
+                'fecha': dia_mes(movimiento['dia']),
+                'puntos': ('+' if movimiento['puntos'] > 0 else '') + R.como_puntos(movimiento['puntos']),
+                'positivo': movimiento['puntos'] > 0,
+            } for movimiento in mes['movimientos']],
+        } for indice, mes in enumerate(ficha._dcasa_movimientos_por_mes())]
         codigo = ficha.dcasa_socio_codigo or ''
         link = f'{(base_url or "").rstrip("/")}/r/{codigo}' if codigo and es_socio else ''
         texto = (f"Te invito a D'CASA Panamá: muebles, colchones y todo para tu casa. Regístrate con mi código "
@@ -612,24 +620,91 @@ class DcasaMiCuenta(models.AbstractModel):
             'suspendido': ficha.dcasa_socio_estado != 'activo',
             'saldo': saldo,
             'saldo_fmt': R.como_puntos(saldo),
+            'canjeable': canjeable,
+            'canjeable_fmt': R.como_puntos(canjeable),
+            'con_candado': canjeable < saldo,
             'equivale': equivale,
             'codigo': codigo,
             'por_recoger': por_recoger,
             'historial': historial,
             'premios': len(premios),
-            'alcanza': alcanzables[-1:].name or '',
-            'siguiente': {'premio': siguiente.name, 'faltan': R.como_puntos(siguiente.puntos - saldo),
-                          'porcentaje': max(0, min(100, saldo * 100 // siguiente.puntos)) if siguiente.puntos else 0}
-                         if siguiente else None,
+            'alcanza': meta['alcanza'],
+            'siguiente': {'premio': siguiente['premio'], 'faltan': R.como_puntos(siguiente['faltan']),
+                          'porcentaje': siguiente['porcentaje']} if siguiente else None,
             'ahijados': [{'nombre': ahijado._dcasa_nombre_publico(), 'compro': bool(ahijado.dcasa_referido_pagado_en)}
                          for ahijado in ficha.dcasa_ahijado_ids.sudo().filtered('active')],
-            'movimientos': movimientos,
+            'meses': meses,
             'link': link,
             'invitar': whatsapp.enlace(None, texto) if link else '',
             'qr': f'/report/barcode/?barcode_type=QR&value={quote(link, safe="")}&width=220&height=220' if link else '',
             'al_padrino': R.como_puntos(reglas['referido']['puntosAlPadrino']),
             'horas': reglas['canje']['vigenciaDelCodigoHoras'],
             'vendedor': bool(ficha.dcasa_vendedor_codigo),
+            'misiones': self._mc_misiones(ficha, reglas) if es_socio else None,
+        }
+
+    def _mc_misiones(self, ficha, reglas):
+        """El bloque «Misiones» de Puntos: cada misión con cifra en puntos.json (las que están en null no salen), su
+        estado y qué hacer. Las cifras salen SOLO de puntos.json; el estado, de ``res.partner._dcasa_misiones``."""
+        misiones = ficha._dcasa_misiones()
+        if not misiones:
+            return None
+        minimo = reglas['acumulacion'].get('compraMinimaCentavos')
+        de_compra = f' (de {R.como_dolares(minimo)} o más)' if minimo else ''
+        al_ahijado = reglas['referido'].get('puntosAlAhijado')
+        # Reseñas en Google (dcasa_invoice, datos de la empresa): solo un enlace al lado, NUNCA con puntos (Google
+        # prohíbe dar algo a cambio de una reseña). Sin el enlace configurado, no sale nada.
+        empresa = self.env['website'].sudo().get_current_website().company_id or self.env.company
+        google = (empresa.sudo().dcasa_resena_google_url or '').strip()
+        lista = []
+        for mision in misiones:
+            clave, estado = mision['clave'], mision['estado']
+            item = {
+                'clave': clave,
+                'titulo': TITULO_MISION[clave],
+                'puntos_fmt': R.como_puntos(mision['puntos']),
+                'hecha': estado in ('hecha', 'bloqueada', 'invitado_hecha'),
+                'etiqueta': 'Hecha' if estado in ('hecha', 'bloqueada', 'invitado_hecha') else 'Pendiente',
+                'texto': '',
+                'accion_url': '',
+                'accion_texto': '',
+                'google_url': google if clave == 'resena' else '',
+            }
+            if estado == 'bloqueada':
+                item['texto'] = 'Se puede usar después de tu primera compra que sume puntos.'
+            elif estado == 'hecha':
+                item['texto'] = 'Ya están en tu saldo y los puedes usar.'
+            elif estado == 'invitado_hecha':
+                item['texto'] = 'Llegaste invitado: ya ganaste tu bono por venir invitado, en lugar de este regalo.'
+            elif estado == 'invitado':
+                item['etiqueta'] = 'Llegaste invitado'
+                bono = f'{R.como_puntos(al_ahijado)} puntos' if al_ahijado else 'tu bono'
+                item['texto'] = (f'Con tu primera compra ganas {bono} por venir invitado. Es uno o el otro: los dos '
+                                 f'regalos no se suman.')
+            elif clave == 'registro':
+                item['texto'] = 'Los sumamos a tu saldo dentro de la próxima hora.'
+            elif clave == 'perfil':
+                faltan = [FALTA_PERFIL[f] for f in mision['faltan'] if f in FALTA_PERFIL]
+                item['texto'] = (('Te falta ' + ' y '.join(faltan) + '.') if faltan
+                                 else 'Los sumamos dentro de la próxima hora.')
+                sale_el_correo = ficha._dcasa_puede_mandar_verificacion(ficha.email or 'cliente@example.com')
+                if {'correo', 'verificar'}.intersection(mision['faltan']) and not sale_el_correo:
+                    # No se le pide lo que hoy no puede hacer: sin correos a clientes (o en staging) no hay enlace.
+                    item['texto'] += (' Por ahora no podemos mandar el correo para verificarlo: deja tus datos y '
+                                      'vuelve pronto.')
+                item['accion_url'], item['accion_texto'] = '/mi-cuenta/datos#completar', 'Completar mis datos'
+            elif clave == 'resena':
+                item['texto'] = 'Opina de algo que compraste. Ganas los puntos cuando la publicamos (una sola vez).'
+                item['accion_url'], item['accion_texto'] = '/mi-cuenta/opiniones', 'Opinar de mis compras'
+            lista.append(item)
+        return {
+            'lista': lista,
+            'hechas': sum(1 for item in lista if item['hecha']),
+            'total': len(lista),
+            # La regla del candado solo se le explica a quien todavía no tiene una compra que le dio puntos.
+            'candado': '' if ficha._dcasa_compras_con_puntos() else
+            f'Los puntos de misiones se ven en tu saldo enseguida y se pueden usar después de tu primera compra que '
+            f'sume puntos{de_compra}.',
         }
 
     def _mc_datos(self, ficha, persona=None, tienda=False):
@@ -641,14 +716,35 @@ class DcasaMiCuenta(models.AbstractModel):
         if tienda and not celular:
             celular = persona.phone or ficha.phone or ''
         correo = persona.email or ficha.email or ''
+        es_socio = bool(ficha.active and ficha.dcasa_reclamada and ficha.dcasa_socio_estado == 'activo')
+        # Completar los datos (misión «perfil»): solo se llena lo VACÍO de la ficha; lo ya puesto no se cambia aquí.
+        perfil = next((m for m in ficha._dcasa_misiones() if m['clave'] == 'perfil'), None) if es_socio else None
+        falta_correo = not (ficha.email or '').strip()
+        verificado = not falta_correo and ficha._dcasa_correo_esta_verificado()
         return {
+            # ¿Está saliendo el correo para verificar? Si no (correos apagados, staging), no se le promete un enlace
+            # ni se le enseña un botón que no va a servir (dcasa_socios: _dcasa_puede_mandar_verificacion).
+            'correos': bool(ficha._dcasa_puede_mandar_verificacion(ficha.email or 'cliente@example.com')),
+            # Un correo sin verificar se puede corregir aquí mismo (antes, uno mal escrito solo por WhatsApp). Quien
+            # entra con la cuenta de la tienda no: ese correo es con el que entra.
+            'corrige_correo': bool(not tienda and not falta_correo and not verificado
+                                   and ficha._dcasa_correo_se_puede_corregir()),
+            # ¿Puede escribir su correo aquí? No si su ficha es la cuenta de un usuario de la tienda (ese correo es su
+            # acceso a la tienda): dcasa_socios no lo cambia desde la web.
+            'puede_correo': bool(ficha._dcasa_correo_se_puede_corregir()),
             'nombre': persona.name or ficha.name or '',
             'celular': celular,
             'correo': correo if tienda else correo_tapado(correo),
             'codigo': ficha.dcasa_socio_codigo or '',
             'cumple': cumple_texto(ficha.dcasa_cumple),
-            'es_socio': bool(ficha.active and ficha.dcasa_reclamada and ficha.dcasa_socio_estado == 'activo'),
+            'es_socio': es_socio,
             'tienda': tienda,
+            'falta_correo': falta_correo,
+            'falta_cumple': not ficha.dcasa_cumple,
+            'correo_verificado': verificado,
+            # «Gana N puntos» solo mientras la misión está pendiente (y tiene cifra en puntos.json).
+            'mision_perfil': R.como_puntos(perfil['puntos']) if perfil and perfil['estado'] == 'pendiente' else '',
+            'meses': MESES_LARGOS,
         }
 
     # ------------------------------------------------------------------------
@@ -676,7 +772,12 @@ class DcasaMiCuenta(models.AbstractModel):
             'estado': resena.estado,
             'estado_texto': ESTADO_OPINION[resena.estado],
         } for resena in self.env['dcasa.resena']._dcasa_del_cliente(ficha)]
-        return {'por_opinar': self._mc_por_opinar(ficha, website), 'enviadas': enviadas, 'largo_maximo': LARGO_OPINION}
+        ficha = ficha.commercial_partner_id.sudo()
+        socio = bool(ficha.active and ficha.dcasa_reclamada and ficha.dcasa_socio_estado == 'activo')
+        # Misión «dejar una reseña»: se dice solo si tiene cifra, es socio y todavía no la ganó.
+        resena = next((m for m in ficha._dcasa_misiones() if m['clave'] == 'resena'), None) if socio else None
+        return {'por_opinar': self._mc_por_opinar(ficha, website), 'enviadas': enviadas, 'largo_maximo': LARGO_OPINION,
+                'mision_resena': R.como_puntos(resena['puntos']) if resena and resena['estado'] == 'pendiente' else ''}
 
     @staticmethod
     def _mc_primer_nombre(persona):

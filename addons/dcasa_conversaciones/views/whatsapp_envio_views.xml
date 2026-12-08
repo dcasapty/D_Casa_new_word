@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Enviar por WhatsApp» (2026-12-02, docs/SEGUIMIENTO_QR.md): la factura en PDF o un mensaje, desde la factura o
+         desde la ficha del cliente o socio. Por el WhatsApp de seguimiento (QR) o, si escribió hace menos de 24 horas,
+         por el oficial. -->
+    <record id="view_dcasa_whatsapp_envio_form" model="ir.ui.view">
+        <field name="name">dcasa.whatsapp.envio.form</field>
+        <field name="model">dcasa.whatsapp.envio</field>
+        <field name="arch" type="xml">
+            <form string="Enviar por WhatsApp">
+                <field name="qr_ok" invisible="1"/>
+                <field name="oficial_ok" invisible="1"/>
+                <field name="oficial_conversacion_id" invisible="1"/>
+                <field name="commercial_partner_id" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="qr_ok or oficial_ok">
+                    <i class="fa fa-exclamation-triangle me-1" aria-hidden="true"/>
+                    Ahora no hay por dónde mandarlo por WhatsApp. Envíala por correo desde la factura.
+                </div>
+                <group>
+                    <field name="partner_id"/>
+                    <field name="move_id" options="{'no_create': True, 'no_open': True}"/>
+                    <!-- Solo se escoge cuando sirven los dos; si sirve uno, se dice por dónde sale. -->
+                    <field name="canal" widget="radio" invisible="not (qr_ok and oficial_ok)"
+                           required="qr_ok or oficial_ok"/>
+                    <field name="sale_por" invisible="(qr_ok and oficial_ok) or not (qr_ok or oficial_ok)"/>
+                </group>
+                <div class="text-muted small" invisible="qr_ok">
+                    <i class="fa fa-qrcode me-1" aria-hidden="true"/>
+                    <field name="qr_motivo" class="d-inline"/>
+                </div>
+                <div class="text-muted small" invisible="oficial_ok">
+                    <i class="fa fa-whatsapp me-1" aria-hidden="true"/>
+                    <field name="oficial_motivo" class="d-inline"/>
+                </div>
+                <field name="texto" placeholder="Escribe tu mensaje. Si es la primera vez que le escribimos por el número de seguimiento, se agrega cómo dejar de recibir (responder BAJA)."/>
+                <footer>
+                    <button name="action_enviar" type="object" string="Enviar" class="btn-primary"
+                            invisible="not qr_ok and not oficial_ok" data-hotkey="q"/>
+                    <button string="Cancelar" special="cancel" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_whatsapp_envio" model="ir.actions.act_window">
+        <field name="name">Enviar por WhatsApp</field>
+        <field name="res_model">dcasa.whatsapp.envio</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="group_ids" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+
+    <!-- En la factura: junto a «Enviar» e «Imprimir». -->
+    <record id="view_move_form_dcasa_whatsapp" model="ir.ui.view">
+        <field name="name">account.move.form.dcasa.whatsapp</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="(//button[@name='action_print_pdf'])[1]" position="before">
+                <button name="%(dcasa_conversaciones.accion_whatsapp_envio)d" type="action" string="Enviar por WhatsApp"
+                        icon="fa-whatsapp" groups="sales_team.group_sale_salesman"
+                        context="{'default_move_id': id}"
+                        invisible="state != 'posted' or move_type not in ('out_invoice', 'out_refund', 'out_receipt')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- En la ficha del cliente o socio (son la misma ficha): siempre a la mano, tenga o no conversaciones. -->
+    <record id="view_partner_form_dcasa_whatsapp" model="ir.ui.view">
+        <field name="name">res.partner.form.dcasa.whatsapp</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <!-- De primero (antes de «Chat»): si va al final, Odoo lo esconde en «Más» y no es «un botón fácil». -->
+            <xpath expr="//div[@name='button_box']/*[1]" position="before">
+                <button name="%(dcasa_conversaciones.accion_whatsapp_envio)d" type="action" class="oe_stat_button"
+                        icon="fa-whatsapp" groups="sales_team.group_sale_salesman"
+                        context="{'default_partner_id': id}">
+                    <div class="o_stat_info">
+                        <span class="o_stat_text">WhatsApp</span>
+                        <span class="o_stat_text">Enviar factura</span>
+                    </div>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

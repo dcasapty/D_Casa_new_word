@@ -16,6 +16,7 @@ ventas; los botones (``action_*``) lo comprueban en el servidor, no solo en la v
 import base64
 import hashlib
 import logging
+import uuid
 from datetime import datetime, timedelta
 
 from markupsafe import Markup, escape
@@ -29,6 +30,7 @@ from . import celulares, transaccion
 from . import crm_reglas as R
 from . import horario as H
 from .ajustes import CANALES, CANALES_CON_CELULAR
+from .avisos_texto import armar
 from .mensaje import CLAVE_SISTEMA, VENTANA_ADOPCION
 
 _logger = logging.getLogger(__name__)
@@ -531,7 +533,7 @@ class DcasaConversacion(models.Model):
             if self.estado == 'cerrada':
                 valores['estado'] = 'bot'
                 self._aviso(self.env._('La conversación estaba cerrada y se reabrió porque el cliente escribió.'))
-            if H.pide_no_contactar(mensaje.texto):
+            if H.pide_no_contactar(mensaje.texto) and not self._baja_es_una_respuesta(mensaje):
                 self._marcar_no_contactar(self.env._('El cliente pidió que no lo contactemos.'))
         elif mensaje.autor == 'vendedora':
             valores['seguimiento_proximo'] = False
@@ -552,6 +554,19 @@ class DcasaConversacion(models.Model):
             return {}   # «hasta que la devuelvan»: se queda así
         return {'pausada_hasta': max(self.pausada_hasta, ahora + timedelta(minutes=minutos)) if minutos else False}
 
+    def _baja_es_una_respuesta(self, mensaje):
+        """«Baja» (o «Baja, por favor») también lo contesta quien le preguntaron «¿la quieres alta o baja?»: si lo
+        último que le escribimos trae esa palabra y no era la frase para darse de baja («responde BAJA»), es una
+        respuesta y no un pedido de que no le escribamos (auditoría de Sofía, 2026-12-03)."""
+        self.ensure_one()
+        if not H.solo_dice_baja(mensaje.texto, palabras=('baja',)):
+            return False
+        anterior = self.env['dcasa.mensaje'].sudo().search([
+            ('conversacion_id', '=', self.id), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente'),
+            ('estado_envio', 'not in', ('programado', 'fallido')), ('ts', '<=', mensaje.ts),
+            ('id', '!=', mensaje.id)], order='ts desc, id desc', limit=1)
+        return bool(anterior) and H.pregunta_con_baja(anterior.texto)
+
     def _marcar_no_contactar(self, motivo):
         self.ensure_one()
         partner = self.partner_id.sudo()
@@ -559,6 +574,27 @@ class DcasaConversacion(models.Model):
             partner.write({'dcasa_no_contactar': True})
             self.sudo().message_post(body=escape(motivo), subtype_xmlid='mail.mt_note')
         self.sudo().write({'seguimiento_proximo': False})
+        self._cancelar_programados_por_no_contactar()
+
+    def _cancelar_programados_por_no_contactar(self):
+        """Lo que alguien del equipo le dejó programado, en cualquiera de sus conversaciones, ya no sale: pidió que no
+        le escribamos (auditoría de Sofía, 2026-12-03: un primer mensaje programado salía igual minutos después).
+        Nunca hace fallar el mensaje que llegó. Devuelve cuántos canceló."""
+        self.ensure_one()
+        partner = self.sudo().partner_id
+        de_quien = ('partner_id', '=', partner.id) if partner else ('conversacion_id', '=', self.id)
+        cancelados = 0
+        for mensaje in self.env['dcasa.mensaje'].sudo().search(
+                [('estado_envio', '=', 'programado'), ('tipo', '=', 'mensaje'), de_quien]):
+            try:
+                with self.env.cr.savepoint():
+                    mensaje.conversacion_id._programado_ya_no_sale(
+                        mensaje, self.env._('el cliente pidió que no le escribamos'))
+                    cancelados += 1
+            except Exception:   # noqa: BLE001 — cancelar un programado nunca tumba el mensaje del cliente
+                _logger.exception('Juan: no se pudo cancelar el mensaje programado %s de quien pidió que no le '
+                                  'escriban', mensaje.id)
+        return cancelados
 
     # ------------------------------------------------------------------
     # Seguimiento: Odoo decide quién y cuándo
@@ -1072,6 +1108,12 @@ class DcasaConversacion(models.Model):
         # all_group_ids: la gerencia también es de ventas por herencia de grupos, aunque no lo tenga marcado.
         return self.env['res.users'].sudo().search([('all_group_ids', 'in', grupo.ids), ('share', '=', False)])
 
+    def _usuarios_que_ven_en_vivo(self, todos=None):
+        """PUNTO DE EXTENSIÓN. A quién le llegan por el bus (mensajes nuevos, palomitas, presencia) los avisos de esta
+        conversación: por omisión, a todo el equipo de ventas (``todos``: ``_usuarios_del_panel()``, para no
+        buscarlo una vez por conversación). La Zona de Ataque lo recorta en los chats que la vendedora no ve."""
+        return self._usuarios_del_panel() if todos is None else todos
+
     def _notificar_panel(self, evento, mensaje=None, activo=None):
         """Avisa por el bus de Odoo a las pantallas abiertas que algo cambió (mensaje nuevo, estado, etiquetas…).
 
@@ -1089,7 +1131,7 @@ class DcasaConversacion(models.Model):
                     }
                     if activo is not None:
                         carga['activo'] = bool(activo)
-                    for usuario in conv._usuarios_del_panel():
+                    for usuario in conv._usuarios_que_ven_en_vivo():
                         usuario._bus_send(CANAL_BUS, carga)
             except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
                 # No es del aviso: al entrar al savepoint se escriben las escrituras pendientes de la petición, y si
@@ -1111,9 +1153,17 @@ class DcasaConversacion(models.Model):
             return
         try:
             with self.env.cr.savepoint():
-                carga = {'evento': 'recibos', 'cambios': cambios[:200]}
-                for usuario in self._usuarios_del_panel():
-                    usuario._bus_send(CANAL_BUS, carga)
+                cambios = cambios[:200]
+                todos = self._usuarios_del_panel()
+                # Cada quien recibe solo las palomitas de las conversaciones que puede ver en vivo.
+                destinos = {conv.id: conv._usuarios_que_ven_en_vivo(todos) for conv in self.sudo().browse(
+                    {cambio['conversacion_id'] for cambio in cambios if isinstance(cambio.get('conversacion_id'), int)}
+                ).exists()}
+                for usuario in todos:
+                    suyos = [cambio for cambio in cambios
+                             if usuario in destinos.get(cambio.get('conversacion_id'), todos)]
+                    if suyos:
+                        usuario._bus_send(CANAL_BUS, {'evento': 'recibos', 'cambios': suyos})
         except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
             raise
         except Exception:   # noqa: BLE001 — avisar a las pantallas es un extra
@@ -1220,6 +1270,32 @@ class DcasaConversacion(models.Model):
         conv.write({'foto_perfil': base64.b64encode(foto), 'foto_perfil_huella': huella,
                     'foto_perfil_en': fields.Datetime.now()})
         return True
+
+    def _programado_ya_no_sale(self, mensaje, motivo):
+        """Un mensaje programado que ya NO debe salir (el cliente pidió que no le escribamos; en el WhatsApp de
+        seguimiento, además: volvió a escribir, ya contestó o su oportunidad se cerró). Queda en el hilo como nota
+        interna con su texto (el cliente no la ve) y se le avisa por Telegram a quien lo programó. A diferencia de
+        ``_cancelar_programado`` (el cliente pasó a otra vendedora), aquí no se invita a copiarlo y enviarlo."""
+        self.ensure_one()
+        quien = mensaje.usuario_id
+        texto = mensaje.texto or ''
+        nota = self.env._('No salió este mensaje que %(quien)s dejó programado: %(motivo)s. El cliente no lo recibió.',
+                          quien=quien.name or self.env._('alguien del equipo'), motivo=motivo)
+        if texto:
+            nota = f'{nota}\n\n{texto}'
+        mensaje.with_context(**{CLAVE_SISTEMA: True}).sudo().write({
+            'tipo': 'nota', 'direccion': 'interna', 'estado_envio': 'enviado', 'programado_para': False,
+            'ts': fields.Datetime.now(), 'texto': nota, 'cita_id': False, 'cita_id_canal': False,
+            'id_mensaje': f'nota-{uuid.uuid4().hex}'})
+        mensaje._publicar_en_chatter()
+        self._notificar_panel('mensaje', mensaje)
+        if quien and quien.active:
+            self._avisar_por_telegram(armar(
+                self.env._('⏸️ Un mensaje programado no salió'),
+                self.env._('El mensaje que dejaste programado para %(cliente)s (%(canal)s) no salió: %(motivo)s.',
+                           cliente=self.sudo().partner_id.display_name or self.id_externo,
+                           canal=dict(CANALES).get(self.canal, self.canal), motivo=motivo),
+                self.env._('Quedó en su chat como nota interna (el cliente no la ve).')), usuarios=quien)
 
     def _despachar_programado(self, mensaje):
         """Llegó la hora de un mensaje programado: sale como uno nuevo (queda al final del hilo) y toma la conversación.

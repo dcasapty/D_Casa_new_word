@@ -21,6 +21,20 @@ export const VIGILANTE_MS = 30_000;
 export const LATIDOS_ANTES_DE_REINICIAR = 5;
 
 /**
+ * El martillo también espera cada vez más. Si destruir el contenedor no lo arregló, volver a destruirlo a
+ * los 2,5 min tampoco lo hará, y cada contenedor nuevo son varios intentos de conexión contra WhatsApp: con
+ * una sesión rota eran miles al día, que es justo lo que hace que bloqueen un número. Tras cada reinicio
+ * forzado sin recuperar la conexión se espera el doble (2,5 → 5 → 10 → 20 → 40 min), con este tope (1 hora).
+ */
+export const LATIDOS_MAX_ENTRE_REINICIOS = 120;
+
+/** Cuántas vigilancias seguidas «caído» hacen falta para el próximo reinicio forzado. */
+export function latidosParaReiniciar(reiniciosSeguidos: number): number {
+  const n = Number.isFinite(reiniciosSeguidos) && reiniciosSeguidos > 0 ? Math.floor(reiniciosSeguidos) : 0;
+  return Math.min(LATIDOS_ANTES_DE_REINICIAR * 2 ** Math.min(n, 10), LATIDOS_MAX_ENTRE_REINICIOS);
+}
+
+/**
  * Cada cuántos SEGUNDOS el Durable Object vigila su contenedor (en segundos porque
  * `schedule()` los cuenta así). Sin retroceso: el retroceso exponencial alargaba
  * los huecos hasta quince minutos y fue parte de por qué las noches quedaban mudas.
@@ -145,11 +159,19 @@ export type Veredicto = "sano" | "esperando-a-una-persona" | "caido";
  *
  * `esperando-a-una-persona` no es un estado sano, pero TAMPOCO es un fallo que se
  * arregle reiniciando: si nadie ha escaneado el QR, reiniciar solo genera un código
- * nuevo y le tumba al dueño el que está mirando.
+ * nuevo y le tumba al dueño el que está mirando. Entran aquí también:
+ *
+ *   · `bloqueada`: WhatsApp restringió o cerró la cuenta. Reconectar o reiniciar es insistir contra un
+ *     bloqueo, lo peor que se puede hacer; espera a que una persona decida.
+ *   · `vinculando`: el contenedor dice que no hay sesión vinculada o que hay un QR mostrado hace poco.
+ *     Entre el escaneo y la conexión el estado pasa unos segundos por «cerrada» (WhatsApp pide reconectar,
+ *     cierre 515): si justo ahí la vigilancia pedía «reconecta» o destruía el contenedor, el teléfono
+ *     quedaba a medio vincular (auditoría del 2026-12-02).
  */
-export function veredictoDeSalud(conexion: string | null | undefined): Veredicto {
+export function veredictoDeSalud(conexion: string | null | undefined, vinculando = false): Veredicto {
   if (conexion === "conectada") return "sano";
-  if (conexion === "esperando-qr" || conexion === "desvinculada") return "esperando-a-una-persona";
+  if (conexion === "esperando-qr" || conexion === "desvinculada" || conexion === "bloqueada") return "esperando-a-una-persona";
+  if (vinculando && typeof conexion === "string" && conexion !== "") return "esperando-a-una-persona";
   return "caido";
 }
 
@@ -166,6 +188,7 @@ export function latidoVencido(ultimoLatidoEn: number | null | undefined, ahora: 
 export interface ReinicioPedido {
   ultimaMuerteVista: string;
   desconectadoSeguidos: 0;
+  reiniciosSeguidos: 0;
 }
 
 /**
@@ -175,5 +198,5 @@ export interface ReinicioPedido {
  * botón «Reiniciar» tampoco reiniciaba nada por heredar el castigo del retroceso).
  */
 export function reinicioPedido(ahora: Date): ReinicioPedido {
-  return { ultimaMuerteVista: ahora.toISOString(), desconectadoSeguidos: 0 };
+  return { ultimaMuerteVista: ahora.toISOString(), desconectadoSeguidos: 0, reiniciosSeguidos: 0 };
 }

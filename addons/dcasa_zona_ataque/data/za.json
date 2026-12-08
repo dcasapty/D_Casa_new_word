@@ -1,0 +1,51 @@
+{
+ "$comentario": "LO QUE LA ZONA DE ATAQUE DECIDIÓ LA DUEÑA Y NO ES UNA CIFRA DE NEGOCIO (2026-12-06, docs/ZONA_DE_ATAQUE.md). Aquí NO hay porcentajes, descuentos, comisiones ni topes: esas cifras viven vacías en Ajustes (CRM › Configuración › Zona de Ataque) hasta que ella las ponga. Las palabras de «señales de intención de compra» son solo las iniciales: la dueña agrega más desde Ajustes (una por línea) y se suman a estas. Se comparan sin tildes y en minúsculas. «expresiones» son expresiones regulares (también sin tildes y en minúsculas).",
+ "version": 1,
+ "seguimientos": 2,
+ "senales_de_intencion": [
+  {
+   "clave": "precio",
+   "titulo": "Pidió precio o cotización",
+   "palabras": [
+    "precio", "precios", "cuanto cuesta", "cuanto vale", "cuanto sale", "cuanto es", "cuanto me sale", "cuanto estan",
+    "cotizacion", "cotizar", "cotizame", "presupuesto", "costo", "me das el valor", "valor de"
+   ]
+  },
+  {
+   "clave": "entrega",
+   "titulo": "Preguntó por entrega o envío",
+   "palabras": [
+    "envio", "envios", "entrega", "entregan", "entregas", "delivery", "domicilio", "despacho", "flete", "llevan",
+    "lo llevan", "me lo llevan", "hacen envios", "llegan a"
+   ]
+  },
+  {
+   "clave": "detalle",
+   "titulo": "Pidió medidas, fotos o stock",
+   "palabras": [
+    "medidas", "medida", "dimensiones", "tamano", "tamanos", "fotos", "foto", "imagenes", "videos", "video",
+    "stock", "disponible", "disponibles", "disponibilidad", "hay en existencia", "tienen en existencia", "en existencia",
+    "hay en stock", "colores", "que colores"
+   ]
+  },
+  {
+   "clave": "fecha",
+   "titulo": "Dijo cuándo piensa comprar",
+   "palabras": [
+    "esta semana", "la proxima semana", "proxima semana", "este fin de semana", "fin de semana", "a fin de mes",
+    "fin de mes", "quincena", "cuando cobre", "el mes que viene", "el proximo mes", "la semana que viene", "manana",
+    "pasado manana", "hoy mismo", "esta tarde", "voy para alla", "paso por la tienda", "paso por alla", "voy a pasar"
+   ],
+   "expresiones": [
+    "\\bpara el \\d{1,2}\\b", "\\bel \\d{1,2} de [a-z]+\\b", "\\ben \\d{1,2} (?:dias|semanas)\\b", "\\bpara (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\\b"
+   ]
+  }
+ ],
+ "motivos_de_descarte": [
+  {"clave": "no_le_interesa", "titulo": "No le interesa"},
+  {"clave": "compro_en_otro_lado", "titulo": "Compró en otro lado"},
+  {"clave": "numero_equivocado", "titulo": "Número equivocado"},
+  {"clave": "duplicado", "titulo": "Duplicado"},
+  {"clave": "otro", "titulo": "Otro"}
+ ]
+}

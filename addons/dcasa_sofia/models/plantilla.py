@@ -16,6 +16,11 @@ CLAVES = [
     ('cotizacion_por_vencer', 'Su cotización vence'),
     ('pedir_datos', 'Pedir sus datos (mensaje solo)'),
     ('posdata_datos', 'Pedir sus datos (al final de un seguimiento)'),
+    # El WhatsApp de seguimiento (el número del QR), pasadas las 24 horas de Meta: el primer mensaje desde un número que
+    # el cliente no conoce dice quién escribe y por qué desde ahí, y no insiste (decisión de la dueña, 2026-12-02).
+    ('seguir_qr_cotizacion', 'WhatsApp de seguimiento: tiene una cotización'),
+    ('seguir_qr_apartado', 'WhatsApp de seguimiento: tiene un apartado'),
+    ('seguir_qr_interes', 'WhatsApp de seguimiento: le interesó algo'),
 ]
 MAX_TEXTO = 1500
 
@@ -26,24 +31,37 @@ class SofiaPlantilla(models.Model):
     _order = 'id'
     _rec_name = 'clave'
 
-    clave = fields.Selection(CLAVES, 'Para qué', required=True, readonly=True)
+    clave = fields.Selection(
+        CLAVES, 'Para qué', required=True, readonly=True,
+        help='Es el texto de respaldo: Sofía escribe cada mensaje con IA mirando la conversación del cliente, y este '
+             'texto sale solo cuando la IA no está, no contesta o su texto no sirve.')
     texto = fields.Text(
         'Mensaje', required=True,
         help='Puedes usar: {nombre} (su nombre de pila, si su ficha lo tiene), {vendedora} (quien lo envía), '
-             '{interes} (lo que le interesó), {cotizacion} (número), {vence} (hasta cuándo vale), {para_cuando} '
-             '(lo que dijo) y {que_falta} (los datos que faltan). Sin precios ni cifras.')
+             '{interes} (lo que le interesó), {cotizacion} (número), {vence} (hasta cuándo vale; en un apartado, '
+             'hasta cuándo se le guarda), {para_cuando} (lo que dijo), {que_falta} (los datos que faltan) y '
+             '{apartado} (el número del pedido apartado). Escríbelas tal cual (en minúsculas y sin tildes). Cada '
+             'mensaje acepta solo las que ahí siempre tienen dato; al guardar se te dice cuáles. Sin precios ni '
+             'cifras.')
 
     _clave_unica = models.Constraint('UNIQUE(clave)', 'Ya hay un mensaje para eso.')
 
     @api.constrains('texto')
     def _check_texto(self):
         for plantilla in self:
-            desconocidas = R.claves_desconocidas(plantilla.texto)
+            # Lo que este mensaje puede llevar: solo lo que ahí siempre tiene con qué llenarse, escrito tal cual. Una
+            # clave mal escrita («{Nombre}», «{cotización}») le llegaría al cliente con todo y llaves.
+            desconocidas = R.claves_desconocidas(plantilla.texto, plantilla.clave)
             if desconocidas:
                 raise ValidationError(self.env._(
-                    'Sofía no sabe llenar %(claves)s. Usa solo: %(validas)s.',
+                    'Sofía no sabe llenar %(claves)s en este mensaje. Aquí puedes usar solo: %(validas)s (tal cual, '
+                    'en minúsculas y sin tildes).',
                     claves=', '.join(f'{{{c}}}' for c in desconocidas),
-                    validas=', '.join(f'{{{c}}}' for c in R.CLAVES_DE_PLANTILLA)))
+                    validas=', '.join(f'{{{c}}}' for c in R.CLAVES_POR_PLANTILLA.get(
+                        plantilla.clave, R.CLAVES_DE_PLANTILLA))))
+            if R.llaves_sueltas(plantilla.texto):
+                raise ValidationError(self.env._(
+                    'Hay una llave { o } suelta en el mensaje: cada dato va entre las dos, como {nombre}.'))
             if len(plantilla.texto or '') > MAX_TEXTO:
                 raise ValidationError(self.env._('El mensaje es muy largo (máximo %s letras).', MAX_TEXTO))
 

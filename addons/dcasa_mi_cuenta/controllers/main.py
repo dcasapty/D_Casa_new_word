@@ -17,19 +17,28 @@ terminar.
 from urllib.parse import urlsplit
 
 from odoo import http
-from odoo.addons.dcasa_socios.controllers.main import SESSION_AVISO, SociosDcasa, socio_por_pin
+from odoo.addons.dcasa_socios.controllers.main import (
+    OLVIDE,
+    SESSION_AVISO,
+    TEXTO_OLVIDE,
+    TITULOS_PIN,
+    SociosDcasa,
+    socio_por_pin,
+)
+from odoo.addons.dcasa_socios.models import reglas as R
 from odoo.addons.portal.controllers.portal import CustomerPortal
 from odoo.exceptions import UserError
 from odoo.http import request
+from odoo.tools import email_normalize
 
 INICIO = '/mi-cuenta'
 COMPRAS = '/mi-cuenta/compras'
 PUNTOS = '/mi-cuenta/puntos'
 DATOS = '/mi-cuenta/datos'
 OPINIONES = '/mi-cuenta/opiniones'
+CORREO = '/mi-cuenta/correo'   # el enlace para verificar el correo (misión «completar tus datos»)
 # Lo que pasaba antes al terminar en /socios: la cuenta del socio vivía en /socios/cuenta.
 CUENTA_VIEJA = '/socios/cuenta'
-TEXTO_OLVIDE = "Hola D'CASA, olvidé mi PIN de Mi cuenta. ¿Me ayudan a cambiarlo?"
 # A dónde puede volver quien entra desde la tienda («Entra a tu cuenta» del checkout o del carrito). Solo estas rutas:
 # nada de otro dominio ni del panel (/odoo), que es solo del equipo por /master.
 REGRESOS = ('/shop/checkout', '/shop/cart', '/shop/address', '/shop/payment')
@@ -90,7 +99,7 @@ class MiCuenta(http.Controller):
     def _mc_entrar(self, valores=None):
         """«Entra a tu cuenta»: celular + PIN (el mismo formulario de /socios), o el correo de la tienda."""
         valores = dict(valores or {})
-        valores.setdefault('olvide', request.website._dcasa_whatsapp_url(TEXTO_OLVIDE))
+        valores.setdefault('olvide', OLVIDE)   # «¿Olvidaste tu PIN?»: elige uno nuevo él mismo (dcasa_socios)
         valores['redirect'] = _redirect_seguro(valores.get('redirect'))
         return self._mc_render('dcasa_mi_cuenta.entrar', valores)
 
@@ -198,7 +207,102 @@ class MiCuenta(http.Controller):
         if salir:
             return salir
         datos = self._mc()._mc_datos(ficha, persona, tienda)
+        # Completar o corregir los datos solo vale con la sesión por PIN del programa, no con la de la tienda sola.
+        datos['con_pin'] = bool(socio_por_pin())
         return self._mc_render('dcasa_mi_cuenta.datos', self._mc_valores(ficha, persona, tienda, 'datos', datos=datos))
+
+    # ------------------------------------------------------------------------
+    # Completar los datos y verificar el correo (misión «completar tus datos», dcasa_socios/models/misiones.py)
+    # ------------------------------------------------------------------------
+
+    @staticmethod
+    def _mc_avisar(texto, tipo='info'):
+        request.session[SESSION_AVISO] = {'texto': texto, 'tipo': tipo}
+
+    @staticmethod
+    def _mc_aviso_del_correo(ficha, correo):
+        """Lo que se le dice al guardar un correo, y manda el enlace para verificarlo. El texto es el MISMO si el correo
+        se guardó o si ya era de otro contacto (que no se guarda): si fuera distinto, esta pantalla serviría para
+        averiguar qué correos son de clientes de D'CASA. El enlace usa la dirección pública del sitio, nunca la cabecera
+        ``Host`` de quien pide la página."""
+        try:
+            if email_normalize(ficha.email or '') == email_normalize(correo):
+                ficha._dcasa_enviar_verificacion_correo(request.env['res.partner']._dcasa_base_publica())
+            else:
+                ficha._dcasa_exigir_que_salga_el_correo(correo)   # igual de estricto, sin guardar nada
+        except UserError as error:
+            return error.args[0]   # se puede pedir otra vez con «Verificar mi correo»
+        return ('Si ese correo es nuevo en D’CASA, te mandamos un enlace para verificarlo: ábrelo. Si no te llega en '
+                'unos minutos, revisa la carpeta de spam o escríbenos por WhatsApp.')
+
+    @http.route(f'{DATOS}/completar', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
+    def completar_datos(self, correo='', cumple_mes='', cumple_dia='', **kwargs):
+        """Llena lo vacío de la ficha (correo, cumpleaños) y deja corregir un correo que todavía no está verificado; un
+        cumpleaños ya puesto o un correo verificado no se cambian desde aquí. Con el correo nuevo sale el enlace para
+        verificarlo (si los correos a clientes están saliendo)."""
+        ficha, _persona, _tienda, salir = self._mc_con_sesion()
+        if salir:
+            return salir
+        if not socio_por_pin():
+            # La sesión de la tienda sola no cambia los datos de la ficha: con el celular de otra persona se reclama una
+            # ficha sin compras, y sin esto se le cambiaba el correo con el que entra a la tienda (2026-12-04).
+            self._mc_avisar('Para completar tus datos entra con tu celular y tu PIN de socio.', 'warning')
+            return request.redirect(DATOS)
+        mes, dia = str(cumple_mes or '').strip(), str(cumple_dia or '').strip()
+        try:
+            if bool(mes) != bool(dia) or (mes and (R.entero_ascii(mes) is None or R.entero_ascii(dia) is None)):
+                raise UserError('Elige el día y el mes de tu cumpleaños.')
+            cumple = f'{R.entero_ascii(mes):02d}-{R.entero_ascii(dia):02d}' if mes else ''
+            guardado = ficha._dcasa_completar_datos(correo=correo, cumple=cumple)
+        except UserError as error:
+            self._mc_avisar(error.args[0], 'danger')
+            return request.redirect(DATOS)
+        if not guardado:
+            self._mc_avisar('No había nada nuevo que guardar.')
+            return request.redirect(DATOS)
+        texto = 'Listo: guardamos tus datos.'
+        if 'email' in guardado:
+            texto += ' ' + self._mc_aviso_del_correo(ficha, guardado['email'])
+        ficha._dcasa_revisar_misiones('socio')
+        self._mc_avisar(texto, 'success')
+        return request.redirect(DATOS)
+
+    @http.route(f'{DATOS}/verificar-correo', type='http', auth='public', website=True, methods=['POST'],
+                sitemap=False)
+    def pedir_enlace_correo(self, **kwargs):
+        """Manda (otra vez) el enlace para verificar el correo que la ficha ya tiene."""
+        ficha, _persona, _tienda, salir = self._mc_con_sesion()
+        if salir:
+            return salir
+        try:
+            ficha._dcasa_enviar_verificacion_correo(request.env['res.partner']._dcasa_base_publica())
+        except UserError as error:
+            self._mc_avisar(error.args[0], 'warning')
+        else:
+            self._mc_avisar('Te mandamos un enlace a tu correo: ábrelo para verificarlo. Si no lo ves, revisa la '
+                            'carpeta de spam.', 'success')
+        return request.redirect(DATOS)
+
+    @http.route(f'{CORREO}/<string:token>', type='http', auth='public', website=True, sitemap=False,
+                methods=['GET', 'POST'])
+    def verificar_correo(self, token, **kwargs):
+        """El enlace que le llegó al correo: firmado, de un solo uso y con vencimiento. No pide sesión (se abre desde el
+        correo, quizá en otro teléfono): el enlace mismo prueba que el correo es suyo.
+
+        ABRIRLO no verifica nada: los revisores de enlaces del correo (Outlook, Gmail) también lo abren. La página
+        enseña el botón «Confirmar mi correo», que es el que verifica (un POST). Si ESE enlace ya se confirmó, dice
+        «listo»."""
+        Partner = request.env['res.partner'].sudo()
+        if request.httprequest.method == 'POST':
+            estado = 'listo' if Partner._dcasa_verificar_correo(token) else 'no'
+        else:
+            estado = Partner._dcasa_correo_leer_enlace(token)[1]
+        ficha, persona, tienda = sesion_del_cliente()
+        valores = self._mc_valores(ficha, persona, tienda, 'datos', ok=estado == 'listo', confirmar=estado == 'sirve',
+                                   con_sesion=bool(ficha))
+        respuesta = self._mc_render('dcasa_mi_cuenta.correo_verificado', valores)
+        respuesta.headers['Referrer-Policy'] = 'no-referrer'   # el enlace no viaja a otros sitios
+        return respuesta
 
 
 class SociosMiCuenta(SociosDcasa):
@@ -225,7 +329,7 @@ class SociosMiCuenta(SociosDcasa):
             respuesta.template = 'dcasa_mi_cuenta.entrar'
             respuesta.qcontext.setdefault('ficha', request.env['res.partner'])
             respuesta.qcontext.setdefault('whatsapp', request.website._dcasa_whatsapp_url())
-            respuesta.qcontext.setdefault('olvide', request.website._dcasa_whatsapp_url(TEXTO_OLVIDE))
+            respuesta.qcontext.setdefault('olvide', OLVIDE)
             respuesta.qcontext['redirect'] = _redirect_seguro(respuesta.qcontext.get('redirect'))
             respuesta.headers['Cache-Control'] = 'no-store'
         return respuesta
@@ -261,6 +365,27 @@ class SociosMiCuenta(SociosDcasa):
     @http.route()
     def cambiar_pin(self, **datos):
         return self._a_mi_cuenta(super().cambiar_pin(**datos), DATOS)
+
+    # --- «¿Olvidaste tu PIN?», «Tengo un código» y «Elige tu PIN»: la lógica es de dcasa_socios; aquí, el marco
+
+    def _whatsapp_de_ayuda(self):
+        """El WhatsApp que la dueña puso en el sitio, con el mensaje de «olvidé mi PIN» ya escrito."""
+        url = request.website._dcasa_whatsapp_url(TEXTO_OLVIDE)
+        return url if url and not url.startswith('/') else super()._whatsapp_de_ayuda()
+
+    def _pagina_pin(self, paso, valores=None):
+        """Las mismas páginas, con el marco de Mi cuenta (la cabecera, la letra de 17 px y los botones de 48 px)."""
+        valores = dict(valores or {}, paso=paso, titulo=TITULOS_PIN[paso], pestana=f'{TITULOS_PIN[paso]} · Mi cuenta')
+        valores.setdefault('aviso', request.session.pop(SESSION_AVISO, None))
+        valores.setdefault('ficha', request.env['res.partner'])
+        valores.setdefault('whatsapp', request.website._dcasa_whatsapp_url())
+        valores.setdefault('whatsapp_ayuda', self._whatsapp_de_ayuda())
+        valores.setdefault('volver', INICIO)
+        return self._sin_guardar(request.render('dcasa_mi_cuenta.pin_ayuda', valores))
+
+    @http.route()
+    def pin_nuevo(self, **datos):
+        return self._a_mi_cuenta(super().pin_nuevo(**datos), INICIO)
 
 
 class PortalMiCuenta(CustomerPortal):

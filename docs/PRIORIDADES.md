@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -9,6 +9,66 @@ Cada cosa nueva pasa por capturas a la dueña, pruebas, staging y, si toca diner
 la producción. Apruébalo y punto.»); la revisión adversarial no se salta (reglas en LEEME_PRIMERO §2).
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
+
+## Estado al 2026-12-08: velocidad y WhatsApp de seguimiento
+0. **Lentitud arreglada en la rama (incidente 9):** CI a staging, enseñarle a la dueña el antes y el después y producción con su «sí». Después de subir, mirar en los registros que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas.
+1. **Capacidad 1 vCPU (PR #151):** la dueña lo une en GitHub; desplegar fuera del horario de la tienda con la imagen ya probada (ver bitácora). Puede ir junto con el punto 0 si sale todo en una imagen.
+2. **WhatsApp de seguimiento:** la dueña vincula el teléfono en Conversaciones › Conexiones; comprobar `/salud` de Juan y que llegue un mensaje. Día 1 solo recibir.
+3. **Zona de Ataque:** usuario de la persona (rol «Persona de la Zona de Ataque», aparte de gerencia) y completar Puesta en marcha.
+
+## Estado al 2026-12-07: Zona de Ataque construida y PAUSADA a pedido de la dueña (sin producción)
+0. **Zona de Ataque EN PRODUCCIÓN (2026-12-07, `2a205520c63b`, PR #148).** El módulo no se instaló solo (faltaba en `ODOO_MODULES`); la dueña lo activa desde Aplicaciones. **Primero:** subir el arreglo `8dd0b58` (lista de arranque + prueba) en la próxima actualización, con su «sí». **Sigue:** conectar el WhatsApp de seguimiento (el QR, `puente-wa`) en producción con el «sí» de la dueña —sin él la Zona no puede escribir—, y que Gerencia complete CRM › Zona de Ataque › Puesta en marcha. Manual de inducción: `docs/manual_zona_de_ataque/Manual_Zona_de_Ataque.pdf`. La regla alternativa de los 30 días sigue apagada.
+1. **Retomar la Zona de Ataque (historial):** todo el plan, el orden de lo que falta y lo que NO se debe hacer sin su «sí» está en [RELEVO_ZONA_DE_ATAQUE.md](RELEVO_ZONA_DE_ATAQUE.md). Antes de cualquier producción: cerrar el dinero (C1), los permisos, correr todo junto y mostrarle capturas.
+
+## Estado al 2026-12-06 (noche): Zona de Ataque diseñada con 103 respuestas de la dueña — espera su «sí» para programar
+0. **Zona de Ataque (la mesa que sigue y cierra ventas por el QR):** el diseño está en [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md), arriba con **«Lo que decidió la dueña»** (103 preguntas contestadas por el chat; quiere que se le pregunte **ahí mismo, no en un artefacto**). Falta su **«sí»** para programar. Pide: lo antes posible y **completo**, **todos los clientes desde el inicio**, primero la acción y luego los resultados, **capturas antes de cada producción**. **Segunda ronda de preguntas (misma noche, todo contestado):** pago = comisión y bono por meta configurables y vacíos de fábrica; venta cerrada por la Zona y entregada por una vendedora = se divide con un % que fija ella; la comisión web **no se toca** (la Zona queda como dato); **Juan trabaja en la Zona como piloto automático** con el nombre de la vendedora (contesta solo, hace los 2 seguimientos, programa; vuelve a Juan tras un tiempo propio de la Zona; dice la verdad si le preguntan si es una persona); el MCP se abre para **ver y contestar conversaciones** (agentes de la Zona y de gerencia, estos últimos también en el oficial); aviso al celular por Telegram; masivos: Sofía arma la lista.
+   **Lo que cambia lo existente:** el QR pasa a ser **solo de la Zona** (las vendedoras solo mandan facturas y coordinan la entrega de lo que la Zona cerró; Sofía deja de proponerles «Seguir por WhatsApp de seguimiento»), sin tope de personas nuevas (hay que quitar el máximo duro del puente), la vendedora ve el chat congelado y no sabe que existe la Zona, y solo Caja confirma pagos.
+
+## Estado al 2026-12-06: Meta listo para encender (sección de privacidad publicada)
+**En producción desde el 2026-12-06 ~00:15 UTC: `ac929c35ab6b`** (PR #146, Desplegar 47585616000). La política ya trae la sección de Meta; el píxel, las ventas y el catálogo siguen **apagados** hasta que la dueña ponga los números.
+0. **Encender Meta con la dueña (lo primero, ella tiene el «sí» del abogado y del equipo):** (a) píxel «D'CASA web» en el Administrador de eventos con la Coincidencia avanzada automática APAGADA y su número en Sitio web › Configuración › Meta: píxel y ventas; (b) token de la Conversions API guardado como `META_CAPI_TOKEN` en GitHub (nunca por el chat) y un despliegue para que llegue al servidor; (c) «Probar eventos» + «Enviar evento de prueba» (la primera vez que Odoo habla con el Meta real: puede salir algo que ajustar, ver META_EVENTOS «Sin verificar con Meta»); (d) encender en orden píxel → Ventas de la web → Ventas de la tienda y mirar Sitio web › eCommerce › Eventos enviados a Meta; (e) aparte, el catálogo: encenderlo en Sitio web › Anuncios en Meta › Catálogo para Meta, pegar su dirección en Commerce Manager (Feed programado, USD) y conectar el píxel al catálogo; (f) verificación del negocio y del dominio en Meta. Las cookies no aceptadas restan medición: es esperado.
+0b. **Mejoras menores anotadas (auditoría externa del 2026-12-05, la dueña pidió no gastar pruebas en ellas ahora):** título en inglés «Shopping Cart» en el carrito; la ficha OFICINA que abre WhatsApp; reseñas «Hace un año»; una sola foto en DR-1034.
+
+## Estado al 2026-12-04: socios, premios, correos libres y auditorías (rama `claude/merge-rama-to-main-ty3koz`, sin producción)
+**En producción desde el 2026-12-04 ~16:50 UTC: `682ccb2175fd`** (PR #145, Desplegar 47376947359, Juan 47380218926; pasó tres revisiones adversariales y sus arreglos). Lo que sigue:
+1. **La dueña dijo «pásalo a producción» tras ver las capturas** (2026-12-04). Quedan por verificar en producción con datos reales: «Atender a un socio», «¿Olvidaste tu PIN?»,
+   tablero y asistente de premios, catálogo por niveles y ticket; y de antes, «Correo libre» y «Tus puntos» de Camila.
+   Con su «sí»: PR `[skip ci]`, squash y Desplegar a producción.
+2. **Decisiones de la dueña** (lo construido funciona con lo recomendado; cambiarlo es poco trabajo):
+   - Puntos: ¿los de misiones y el bono de quien invita esperan los días de devolución? (hoy no);
+     ¿el invitado recibe su bono si quien invitó llegó a su tope? (hoy no); ¿Juan deja de pedir el PIN por WhatsApp?;
+     ¿«Entregar» solo para premios de producto?; ¿las misiones son retroactivas? (hoy no).
+   - Acceso: quién puede dar acceso (hoy vendedora, Caja y Gerencia; el código para dictar, solo Gerencia); ¿Turnstile
+     encendido en producción?; ¿código por WhatsApp para probar que el número es suyo? (pide el puente QR).
+   - Premios: los agotados ¿se esconden (hoy) o salen apagados con «Agotado»?; ¿aviso en la cotización de que el cliente
+     tiene un descuento pedido?
+   - Camila: ¿«correos en cadena» son secuencias automáticas?; tope de 15 días; nombre y puntos guardados en Resend.
+   - Sofía: tope de seguimientos, aviso diario «todo al día», 7 días de lo descartado.
+3. **WhatsApp del QR (fase B):** el número (lo consigue su jefe), `WA_TOKEN` y `WA_SESION_CLAVE` en Cloudflare (ella, nunca
+   por el chat), desplegar el puente y vincular fuera de horario. **El puente nunca se ha probado contra WhatsApp real.**
+   Consejos: no usar un chip recién comprado, apagar las respuestas automáticas de WhatsApp Business, pocos por día.
+4. **Sin probar contra el servicio real:** Resend (correo libre, «Tus puntos», enlace del PIN, verificación) y Telegram
+   (avisos a Gerencia): hacerlo en staging/producción con un correo y un chat de prueba.
+5. **Pendientes técnicos chicos:** cuenta regresiva del QR en Conexiones; llave de idempotencia Juan↔puente; pantalla de
+   Sofía con los registros que dieron error; límite por IP en `/mi-cuenta/datos/completar` (`edge/`); pasar puntos entre dos
+   fichas con un botón; correo «tu PIN cambió»; Mi cuenta leyendo `diasDeEsperaTrasLaPrimeraCompra`; revisar en producción
+   si hay cobros sin asiento contable (dejan la factura pagada sin puntos); el enlace de reseñas de Google (lo manda ella).
+
+6. **Videos y Excel de camas (2026-12-04 noche), esperan a la dueña:** (a) ¿en cuánto estaba antes la Full 6220 beige y gris oscuro? (el V3 ya salió sin «antes»); (b) contar las camas que no cuadran con el Excel (6220 Queen gris claro y rosada en 0; 6220 Full, 1002 Full/Queen rosada, 6877 King beige) y cargar las cantidades que falten; (c) subir al sistema las fotos mejores que dejó en el Excel (Marketing › Fotos; hoy cada cama tiene 1) con su «sí»; (d) el registro automático de cambios de precio que se le ofreció (quién, cuándo, de cuánto a cuánto); (e) probar la skill `videos-dcasa` en una sesión nueva.
+
+7. **Videos del sitio web y de los puntos (2026-12-04 noche), esperan a la dueña:** (a) programarlos y publicarlos (están sin programar en el Calendario: `p637e6903c344` 21:30 y `p186f63a01654` 22:15); (b) confirmar que Tarjeta (Tilopay) y Yappy están encendidos en el cobro de **producción** (el video los enseña como opciones; los docs dicen que su estado era incierto); (c) confirmar que los premios de $5 y «Dos almohadas» (400 puntos) siguen vigentes; (d) su visto bueno para borrar el video de prueba «PRUEBA caja de video (borrar)» del Calendario. Si cambia una cifra del programa de puntos o el chat de la tienda, hay que regrabar las tomas (`plataforma/`, ver `references/grabar-la-plataforma.md`).
+
+## Estado al 2026-12-02: WhatsApp de seguimiento, factura por WhatsApp, Sofía y «Socios por puntos» (rama, sin desplegar)
+1. **La dueña dio su «sí» a las capturas (2026-12-02)** de WhatsApp QR/factura, reseñas de Google, misiones y «Socios por puntos».
+   CI/CD a staging lanzado desde la sesión el 2026-12-03 (run 47046467251, `ca70166`). Después, producción con su «sí».
+2. **GitHub:** el repositorio volvió a ser **público** (comprobado el 2026-12-02), así que los secretos de «environments» llegan. En la
+   primera corrida a staging, confirmar que el paso «¿Está configurado este entorno?» diga `listo=true` (si no, `desplegar.yml` se salta
+   EN VERDE).
+3. **El número del QR** (fase B de [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)): arreglos de la auditoría (falta permiso al repo de Baby Caleb),
+   `WA_TOKEN`/`WA_SESION_CLAVE` en Cloudflare, desplegar puente y Juan, vincular fuera de horario, encender poco a poco.
+4. **Misiones de puntos:** las cifras las pone la dueña en `puntos.json` (hoy `bienvenida.puntos` = 0 a propósito); la bienvenida al
+   registrarse se canjea solo después de la primera compra.
+5. Página de puntos estilo McDonald's (pestañas por nivel, candado, movimientos por mes): con capturas y su «sí».
 
 ## Estado al 2026-12-01: arreglo de Tilopay en producción (`12f7903304ae`, PR #142)
 

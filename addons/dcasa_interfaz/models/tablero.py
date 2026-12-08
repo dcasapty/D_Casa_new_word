@@ -150,7 +150,7 @@ class DcasaTablero(models.AbstractModel):
         conversaciones = self.env.get('dcasa.conversacion')
         if conversaciones is not None and conversaciones.has_access('read') \
                 and self.env.ref('dcasa_conversaciones.accion_conversaciones', raise_if_not_found=False):
-            sin_leer = len(conversaciones._ids_con_sin_leer())
+            sin_leer = conversaciones._contar_sin_leer()
             atajos.append({
                 'clave': 'conversaciones', 'titulo': 'Conversaciones',
                 # Lo que espera a una persona (lo que atiende Juan no cuenta): decisión de la dueña, 2026-11-03.

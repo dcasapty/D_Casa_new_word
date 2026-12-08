@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El envío masivo de la Zona (docs/ZONA_DE_ATAQUE.md): Sofía arma la lista cada mañana y la persona la aprueba ella
+         sola. Aquí Gerencia ve las listas, lo que se midió de cada una y edita los mensajes. Todo cambia por la API de la
+         Zona (za_lote_*): estas vistas son de solo lectura. -->
+
+    <!-- Los mensajes (solo cambia su texto) -->
+    <record id="vista_za_plantilla_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.plantilla.list</field>
+        <field name="model">dcasa.za.plantilla</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0">
+                <field name="clave"/>
+                <field name="texto"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_za_plantilla_form" model="ir.ui.view">
+        <field name="name">dcasa.za.plantilla.form</field>
+        <field name="model">dcasa.za.plantilla</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0">
+                <sheet>
+                    <div class="oe_title"><h1><field name="clave"/></h1></div>
+                    <group><field name="texto" nolabel="1" colspan="2"/></group>
+                    <div class="text-muted">
+                        Usa {nombre}, {firma}, {producto} y, según el mensaje, {cotizacion}, {apartado} y {vence}, tal cual
+                        (en minúsculas y sin tildes). Sin precios ni cifras. Al final siempre sale la frase para darse de baja.
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_za_plantillas" model="ir.actions.act_window">
+        <field name="name">Mensajes del envío masivo</field>
+        <field name="res_model">dcasa.za.plantilla</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Las listas del envío masivo -->
+    <record id="vista_za_lote_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.lote.list</field>
+        <field name="model">dcasa.za.lote</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="id desc">
+                <field name="name"/>
+                <field name="fecha"/>
+                <field name="persona_id"/>
+                <field name="estado" widget="badge" decoration-info="estado == 'borrador'"
+                       decoration-success="estado == 'aprobado'" decoration-muted="estado == 'descartado'"/>
+                <field name="origen" optional="show"/>
+                <field name="aprobado_por" optional="show"/>
+                <field name="aprobado_en" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_za_lote_form" model="ir.ui.view">
+        <field name="name">dcasa.za.lote.form</field>
+        <field name="model">dcasa.za.lote</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <field name="estado" widget="statusbar" statusbar_visible="borrador,aprobado"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="fecha"/>
+                            <field name="persona_id"/>
+                            <field name="origen"/>
+                        </group>
+                        <group>
+                            <field name="aprobado_por"/>
+                            <field name="aprobado_en"/>
+                            <field name="corrida_id"/>
+                        </group>
+                    </group>
+                    <field name="linea_ids">
+                        <list create="0" delete="0" edit="0">
+                            <field name="secuencia"/>
+                            <field name="partner_id"/>
+                            <field name="plantilla"/>
+                            <field name="texto"/>
+                            <field name="estado"/>
+                            <field name="sale_en"/>
+                            <field name="motivo_salto"/>
+                            <field name="salio"/>
+                            <field name="respondio"/>
+                            <field name="baja"/>
+                            <field name="ventas"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_za_lotes" model="ir.actions.act_window">
+        <field name="name">Envíos masivos</field>
+        <field name="res_model">dcasa.za.lote</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_za_lotes" name="Envíos masivos" parent="menu_za_config" sequence="50" action="accion_za_lotes"/>
+    <menuitem id="menu_za_plantillas" name="Mensajes del envío masivo" parent="menu_za_config" sequence="60"
+              action="accion_za_plantillas"/>
+
+    <!-- La ficha marcada «Cliente de la Zona»: la ven la Zona y Gerencia; la vendedora no -->
+    <record id="view_partner_form_za_cliente_propio" model="ir.ui.view">
+        <field name="name">res.partner.form.za.cliente.propio</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="Zona de Ataque" name="dcasa_za_cliente_propio_pagina"
+                      groups="dcasa_zona_ataque.group_za_persona,dcasa_zona_ataque.group_za_agente,sales_team.group_sale_manager,base.group_system"
+                      invisible="parent_id or not dcasa_za_cliente_propio">
+                    <group>
+                        <field name="dcasa_za_cliente_propio" readonly="1"/>
+                    </group>
+                    <div class="text-muted">
+                        Lo registró la persona de la Zona: es un cliente que consiguió ella por su cuenta. Las vendedoras no
+                        ven esta marca.
+                    </div>
+                </page>
+            </notebook>
+        </field>
+    </record>
+</odoo>

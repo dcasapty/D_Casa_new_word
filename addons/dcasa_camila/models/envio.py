@@ -347,12 +347,15 @@ class DcasaCamila(models.AbstractModel):
             # Lo de ahora: precios, fotos y existencias. Si cambió algo desde que la persona lo vio, no sale.
             quitados = self._poner_al_dia(campana)
             self._guardar_html(campana)
-            if not campana.linea_ids:
+            libre = self._es_libre(campana)   # un correo libre no lleva productos (``libre.py``)
+            if not libre and not campana.linea_ids:
                 raise UserError(self.env._('Ya no queda ningún producto que se pueda ofrecer (agotados o sin '
                                            'publicar): vuelve a armarla.'))
             if campana.huella != (huella or ''):
-                mensaje = self.env._('Cambió algo desde que la viste (un precio, una foto o un producto agotado): '
-                                     'revisa la vista previa otra vez antes de enviar.')
+                mensaje = self.env._('Cambió algo desde que la viste (el texto, la imagen o un dato de la tienda): '
+                                     'revisa la vista previa otra vez antes de enviar.') if libre else \
+                    self.env._('Cambió algo desde que la viste (un precio, una foto o un producto agotado): '
+                               'revisa la vista previa otra vez antes de enviar.')
                 if quitados:
                     mensaje += ' ' + self.env._('Salió de la campaña: %s.', ', '.join(quitados))
                 return {'ok': False, 'cambio': True, 'mensaje': mensaje}
@@ -414,7 +417,8 @@ class DcasaCamila(models.AbstractModel):
             raise RC.ErrorResend(self.env._('La campaña «%s» todavía está saliendo en Resend: prueba otra vez en unos '
                                             'minutos.', saliendo.name), temporal=True)
         self._sincronizar(cliente)
-        destinatarios = self._publico(campana.publico, campana=campana)['incluidos']
+        publico = self._publico(campana.publico, campana=campana)
+        destinatarios = publico['incluidos']
         if not destinatarios:
             raise RC.ErrorResend(self.env._('Después de traer las bajas, nadie de este público puede recibirla: no '
                                             'salió nada.'))
@@ -426,6 +430,10 @@ class DcasaCamila(models.AbstractModel):
         if faltan:
             raise RC.ErrorResend(self.env._('Todavía faltan %s clientes por subir a Resend: toca «Enviar» otra vez en '
                                             'un minuto (se siguen subiendo).', faltan), temporal=True)
+        # Un correo libre con datos de cada persona ({nombre}, {puntos}…): a cada destinatario se le suben los suyos a
+        # Resend ANTES de crear el broadcast (``libre.py``). Si falta alguno, no sale (``ErrorResend``): se sigue al
+        # tocar «Enviar» otra vez.
+        self._subir_datos(cliente, campana, segmento, destinatarios, publico['datos'])
         campana.write({'enviando_desde': fields.Datetime.now()})   # la vuelta sigue viva
         transaccion.confirmar(self.env)
         # La última revisión: si en el segmento queda alguien suscrito que no va en esta campaña, no sale.

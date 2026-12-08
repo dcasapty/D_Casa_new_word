@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Sugerir»: tres versiones del próximo mensaje (Suave · Medio · Directo). Cada una rellena la caja; nada sale hasta «Enviar». -->
+    <t t-name="dcasa_zona_ataque.TresVersiones">
+        <div class="o_za_versiones">
+            <header class="o_za_funcion_cabeza">
+                <h3><i class="fa fa-magic" aria-hidden="true"/> Tres versiones del mensaje</h3>
+                <button type="button" class="o_za_icono_boton o_za_versiones_cerrar" aria-label="Cerrar las versiones" t-on-click="props.cerrar">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </header>
+
+            <p t-if="state.cargando" class="o_za_cargando" role="status">
+                <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Juan está escribiendo tres versiones…
+            </p>
+
+            <div t-if="state.error or state.aviso" class="o_za_error o_za_versiones_error" role="alert">
+                <span t-esc="state.error or state.aviso"/>
+                <button t-if="state.reintentar" type="button" class="o_za_btn o_za_reintentar_versiones" t-on-click="pedir">
+                    <i class="fa fa-refresh" aria-hidden="true"/> Intentar otra vez
+                </button>
+            </div>
+
+            <div t-if="chips.length" class="o_za_chips_versiones" role="group" aria-label="Elige una versión">
+                <button t-foreach="chips" t-as="v" t-key="v.tono" type="button" class="o_za_version"
+                        t-att-class="{ o_activa: state.elegida === v.tono }" t-att-data-tono="v.tono"
+                        t-att-aria-pressed="state.elegida === v.tono ? 'true' : 'false'" t-on-click="() => this.elegir(v)">
+                    <strong class="o_za_version_nombre" t-esc="v.nombre"/>
+                    <span class="o_za_version_texto" t-esc="v.texto"/>
+                </button>
+            </div>
+
+            <div t-if="state.pendiente" class="o_za_confirmar_aqui" role="alert">
+                <p>Ya escribiste algo en la caja. ¿Lo cambio por la versión <strong t-esc="nombreDelPendiente"/>?</p>
+                <div class="o_za_confirmar_botones">
+                    <button type="button" class="o_za_btn o_za_primario o_za_reemplazar" t-on-click="confirmarReemplazo">Sí, cambiarlo</button>
+                    <button type="button" class="o_za_btn o_za_no_reemplazar" t-on-click="cancelarReemplazo">No, dejarlo</button>
+                </div>
+            </div>
+
+            <p t-if="chips.length" class="o_za_ayuda">
+                Al elegir una, queda en la caja y la puedes cambiar antes de enviar. No se manda nada hasta que toques «Enviar».
+            </p>
+            <ul t-if="state.avisos.length" class="o_za_avisos_versiones">
+                <li t-foreach="state.avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
+            </ul>
+        </div>
+    </t>
+
+</templates>

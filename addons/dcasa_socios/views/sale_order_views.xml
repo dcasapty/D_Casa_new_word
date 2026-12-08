@@ -12,6 +12,10 @@
             <field name="payment_term_id" position="after">
                 <field name="dcasa_socio_codigo" invisible="not dcasa_socio_codigo"/>
                 <field name="dcasa_socio_saldo" invisible="not dcasa_socio_codigo"/>
+                <!-- Solo cuando no es igual a sus puntos: tiene puntos de misiones sin una compra que le haya dado
+                     puntos, o debe puntos. Así la vendedora no le promete un premio que todavía no puede pedir. -->
+                <field name="dcasa_socio_con_candado" invisible="1"/>
+                <field name="dcasa_socio_canjeable" invisible="not dcasa_socio_con_candado"/>
                 <field name="dcasa_padrino_fijo" invisible="1"/>
                 <field name="dcasa_referido_por_id" placeholder="Código DCA… o nombre de quien lo invitó"
                        options="{'no_create': True}" readonly="dcasa_padrino_fijo or state in ('sale', 'cancel')"/>

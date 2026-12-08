@@ -207,6 +207,12 @@ class DcasaCamila(models.AbstractModel):
             salida.append(self.env._(
                 'Todavía no está la clave de campañas de Resend, así que no se puede enviar. Quien administra el '
                 'sistema la crea en Resend y la pega como secreto en Cloudflare (docs/CAMILA.md, paso a paso).'))
+        # El interruptor de siempre de los correos a clientes (Ajustes › Correo a clientes, ``dcasa_correo``): apagado,
+        # tampoco sale ninguna campaña (2026-12-03). «Enviarme una prueba» sí sale: va solo al equipo.
+        if not self.env['dcasa.correo'].sudo()._config()['enviar_a_clientes']:
+            salida.append(self.env._(
+                'Los correos a clientes están apagados (Ajustes › Correo a clientes): así no sale ninguna campaña. '
+                'La prueba a tu correo sí sale.'))
         # Lo guardado de Resend (``remitente.py``): un broadcast desde un dominio sin verificar falla allá. Va antes del
         # permiso y del público: quien llama con ``con_permiso=0`` o ``publico`` toma el último mensaje.
         if self._remitente_no_verificado():
@@ -217,9 +223,18 @@ class DcasaCamila(models.AbstractModel):
             salida.append(self.env._(
                 'Nadie de este público puede recibirla ahora (mira abajo quiénes quedan fuera y por qué: a cada '
                 'cliente le llega como mucho un correo de campaña cada %s días).', R.DIAS_ENTRE_CAMPANAS))
-        if campana is not None and campana and not campana.linea_ids:
+        if campana is not None and campana:
+            salida += self._bloqueos_del_contenido(campana)
+        return salida
+
+    @api.model
+    def _bloqueos_del_contenido(self, campana):
+        """Lo que le falta al correo mismo para poder salir. El de productos: al menos un producto y un botón. El
+        correo libre y «tus puntos» lo dicen en ``libre.py``."""
+        salida = []
+        if not campana.linea_ids:
             salida.append(self.env._('La campaña no tiene productos: agrega al menos uno.'))
-        if campana is not None and campana and not (campana.boton_whatsapp or campana.boton_web):
+        if not (campana.boton_whatsapp or campana.boton_web):
             salida.append(self.env._('El correo necesita al menos un botón: «Escríbenos por WhatsApp», «Visita '
                                      'nuestra tienda en línea» o los dos.'))
         return salida

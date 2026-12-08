@@ -42,7 +42,8 @@ class TestAjustesPorDefecto(JuanCase):
             'nombre_publico', 'bot_activo_global', 'canales_activos', 'horario', 'seguimiento',
             'presupuesto_ia_mensual_usd', 'proveedor_ia', 'proveedor_respaldo_ia', 'modelo_rapido',
             'modelo_inteligente', 'modelos_por_defecto', 'precios', 'precios_ia', 'lecciones', 'mensaje_bienvenida',
-            'texto_privacidad_corto', 'palabras_prohibidas', 'pausa_por_defecto_minutos', 'guardar_foto_perfil',
+            'texto_privacidad_corto', 'palabras_prohibidas', 'competidores', 'dominios_permitidos',
+            'pausa_por_defecto_minutos', 'guardar_foto_perfil',
             'telegram_chats', 'telegram_abierto', 'comentarios'})
         self.assertEqual(datos['horario'], {'inicio': '08:00', 'fin': '17:00', 'dias': [0, 1, 2, 3, 4, 5, 6],
                                             'zona': 'America/Panama'})
@@ -53,6 +54,8 @@ class TestAjustesPorDefecto(JuanCase):
                                                          'instagram'})
         self.assertIsInstance(datos['palabras_prohibidas'], list)
         self.assertIn('remate', datos['palabras_prohibidas'])
+        # Las listas de la guardia de la Zona viajan SIEMPRE, vacías de fábrica (nada inventado).
+        self.assertEqual((datos['competidores'], datos['dominios_permitidos']), ([], []))
 
     def test_textos_en_la_voz_de_la_marca(self):
         bienvenida = self.ajustes.mensaje_bienvenida
@@ -226,6 +229,73 @@ class TestAjustesEditables(JuanCase):
     def test_palabras_prohibidas_una_por_linea(self):
         self.ajustes.palabras_prohibidas = 'remate\n  ofertón \n\ncorre'
         self.assertEqual(self.ajustes.lista_palabras_prohibidas(), ['remate', 'ofertón', 'corre'])
+
+    # --- Guardia de salida de la Zona: otras tiendas que no se nombran y otras páginas permitidas ---------------
+
+    def test_competidores_y_dominios_viajan_en_el_json_de_config(self):
+        self.ajustes.write({'competidores': 'Casa López\n  Muebles Pérez \n\ncasa lópez\nMuebles Pérez',
+                            'dominios_permitidos': 'tienda.ejemplo.com\n pagos.ejemplo.com \n\n'})
+        datos = self.ajustes.como_json()
+        self.assertEqual(datos['competidores'], ['Casa López', 'Muebles Pérez'], 'sin vacías ni repetidas')
+        self.assertEqual(datos['dominios_permitidos'], ['tienda.ejemplo.com', 'pagos.ejemplo.com'])
+        self.assertEqual(self.ajustes.lista_competidores(), ['Casa López', 'Muebles Pérez'])
+        self.assertEqual(self.ajustes.lista_dominios_permitidos(), ['tienda.ejemplo.com', 'pagos.ejemplo.com'])
+
+    def test_competidores_y_dominios_vacios_no_rompen_nada(self):
+        for valor in (False, '', '   \n \n'):
+            with self.subTest(valor=valor):
+                self.ajustes.write({'competidores': valor, 'dominios_permitidos': valor})
+                datos = self.ajustes.como_json()
+                self.assertEqual((datos['competidores'], datos['dominios_permitidos']), ([], []))
+
+    def test_lo_que_no_es_texto_no_cuenta(self):
+        from ..models.ajustes import lineas_de_texto
+        for raro in (None, False, 12, ['a', 'b'], {'a': 1}, b'bytes'):
+            with self.subTest(raro=raro):
+                self.assertEqual(lineas_de_texto(raro, 50, 60), [])
+
+    def test_el_tope_de_las_listas_es_el_del_worker(self):
+        from ..models.ajustes import (
+            MAX_COMPETIDORES,
+            MAX_DOMINIOS_PERMITIDOS,
+            MAX_LARGO_COMPETIDOR,
+            MAX_LARGO_DOMINIO,
+            lineas_de_texto,
+        )
+        self.assertEqual((MAX_COMPETIDORES, MAX_LARGO_COMPETIDOR), (50, 60))        # juan/src/config.ts
+        self.assertEqual((MAX_DOMINIOS_PERMITIDOS, MAX_LARGO_DOMINIO), (20, 100))
+        # Aunque algo se cuele sin pasar por el formulario, lo que viaja respeta el tope: cada línea recortada y
+        # hasta N.
+        muchas = '\n'.join(f'Tienda {n}' for n in range(80))
+        self.assertEqual(len(lineas_de_texto(muchas, 50, 60)), 50)
+        self.assertEqual(lineas_de_texto('x' * 200, 50, 60), ['x' * 60])
+        self.assertEqual(len(lineas_de_texto(muchas, 20, 100)), 20)
+
+    def test_el_formulario_no_deja_pasar_el_tope(self):
+        a = self.ajustes
+        a.competidores = '\n'.join(f'Tienda {n}' for n in range(50))             # justo el tope: sí
+        a.dominios_permitidos = '\n'.join(f'p{n}.ejemplo.com' for n in range(20))
+        self.assertEqual(len(a.como_json()['competidores']), 50)
+        self.assertEqual(len(a.como_json()['dominios_permitidos']), 20)
+        # Cada intento en su savepoint: al deshacerlo, lo rechazado no queda en la memoria del registro.
+        with self.assertRaisesRegex(ValidationError, 'demasiadas'), self.env.cr.savepoint():
+            a.competidores = '\n'.join(f'Tienda {n}' for n in range(51))
+        with self.assertRaisesRegex(ValidationError, 'demasiadas'), self.env.cr.savepoint():
+            a.dominios_permitidos = '\n'.join(f'p{n}.ejemplo.com' for n in range(21))
+        with self.assertRaisesRegex(ValidationError, 'admite hasta 60'), self.env.cr.savepoint():
+            a.competidores = 'x' * 61
+        with self.assertRaisesRegex(ValidationError, 'admite hasta 100'), self.env.cr.savepoint():
+            a.dominios_permitidos = 'a' * 101 + '.com'
+
+    def test_solo_gerencia_cambia_las_listas_de_la_guardia(self):
+        vendedora = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Vendedora de prueba', 'login': 'vend_listas_guardia', 'email': 'vend_listas@example.com',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('sales_team.group_sale_salesman').id])]})
+        with self.assertRaises(AccessError):
+            self.ajustes.with_user(vendedora).write({'competidores': 'Casa López'})
+        with self.assertRaises(AccessError):
+            self.ajustes.with_user(vendedora).write({'dominios_permitidos': 'tienda.ejemplo.com'})
 
     def test_los_cambios_quedan_en_el_historial(self):
         self.ajustes.presupuesto_ia_mensual_usd = 45

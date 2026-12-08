@@ -14,7 +14,9 @@ from odoo.addons.dcasa_socios.models import bien_escrito as B
 # Canales de Meta: fuera de las 24 horas desde el último mensaje del cliente no se le puede escribir un texto libre
 # (Meta lo rechaza; no hay plantillas aprobadas). WhatsApp por QR y Telegram no tienen esa ventana.
 CANALES_CON_VENTANA = frozenset({'whatsapp_cloud', 'messenger', 'instagram'})
-# Un poco antes de las 24 horas, para que el mensaje salga con tiempo aunque la vendedora tarde en aprobarlo.
+# Un poco antes de las 24 horas, para que el mensaje salga con tiempo aunque la vendedora tarde en aprobarlo. Este
+# margen es SOLO para proponer un texto por ese canal: el salto al WhatsApp de seguimiento se decide con las 24 horas
+# de verdad (``seguimiento_qr.ventana_abierta``), para no decirle «por el otro número ya no me deja» antes de tiempo.
 VENTANA = timedelta(hours=23)
 
 ALTA, MEDIA, BAJA = 3, 2, 1
@@ -32,12 +34,39 @@ NO_SON_NOMBRE = frozenset({
 MAX_PALABRAS_DE_UN_NOMBRE = 5
 SOLO_EL_NOMBRE = 'solo tiene un nombre: falta el apellido'
 
-# Lo que se puede poner en una plantilla. Cualquier otra {clave} no se acepta al guardarla.
-CLAVES_DE_PLANTILLA = ('nombre', 'vendedora', 'interes', 'cotizacion', 'vence', 'para_cuando', 'que_falta')
+# Lo que se puede poner en una plantilla. Cualquier otra {clave} no se acepta al guardarla. ``apartado``: el número del
+# pedido apartado (WhatsApp de seguimiento; con él, ``vence`` es hasta cuándo se le guarda).
+CLAVES_DE_PLANTILLA = ('nombre', 'vendedora', 'interes', 'cotizacion', 'vence', 'para_cuando', 'que_falta', 'apartado')
+# Y en cada mensaje, solo las que ahí SIEMPRE tienen con qué llenarse (auditoría, 2026-12-03: «{vence}» en un mensaje
+# sin cotización salía «vale hasta el .»). ``nombre`` puede faltar: el saludo se arregla solo («¡Hola!»).
+_SIEMPRE = ('nombre', 'vendedora', 'interes')
+CLAVES_POR_PLANTILLA = {
+    'seguimiento_cotizacion': (*_SIEMPRE, 'cotizacion'),
+    'seguimiento_cuando': (*_SIEMPRE, 'para_cuando'),
+    'seguimiento_interes': _SIEMPRE,
+    'cotizacion_por_vencer': (*_SIEMPRE, 'cotizacion', 'vence'),
+    'pedir_datos': (*_SIEMPRE, 'que_falta'),
+    'posdata_datos': (*_SIEMPRE, 'que_falta'),
+    'seguir_qr_cotizacion': (*_SIEMPRE, 'cotizacion'),
+    'seguir_qr_apartado': (*_SIEMPRE, 'apartado', 'vence'),
+    'seguir_qr_interes': _SIEMPRE,
+}
 _CLAVE = re.compile(r'\{([a-z_]+)\}')
+_ENTRE_LLAVES = re.compile(r'\{([^{}]*)\}')
 _CORREO = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 # Un monto o un precio (para que nunca se cuele una cifra en un mensaje desde lo que anotó Juan o dijo el cliente).
-_MONTO = re.compile(r'\$|\bb/\.|\busd\b|d[oó]lar|balboa|\d+[.,]\d{2}\b', re.IGNORECASE)
+# También un número suelto de tres cifras o más («sofá de 599») y los miles con su separador («en 1,200»): «3 puestos»
+# o «6 sillas» no lo son, y una medida pegada («200x180») tampoco.
+_MONTO = re.compile(r'\$|\bb/\.|\busd\b|d[oó]lar|balboa|\d+[.,]\d{2}\b|\b\d{3,}\b|\b\d{1,3}(?:[.,]\d{3})+\b',
+                    re.IGNORECASE)
+# El nombre de una oportunidad que NO dice lo que le interesó al cliente: el que pone el sistema cuando nadie lo dijo
+# («Creada por Ana desde la bandeja.», «Consulta»), el número de un pedido («S00012») o la lista de una cotización
+# («1 × [COL-001] Colchón Queen, 2 × Almohada»).
+_NO_ES_UN_INTERES = re.compile(
+    r'^(?:creada\s+por\b|consulta\W*$|cotizaci[oó]n\s+\S+\s*:|[a-z]{1,3}\d{3,}\W*$)|\d\s*[×x]\s+\S|\[[^\]]*\]',
+    re.IGNORECASE)
+MAX_LETRAS_DE_UN_INTERES = 80
+MAX_PALABRAS_DE_UN_INTERES = 10
 
 
 def ventana_abierta(canal, ultimo_mensaje_cliente, ahora):
@@ -118,9 +147,21 @@ def que_falta(sin_nombre, sin_correo):
     return ' y '.join(partes)
 
 
-def claves_desconocidas(texto):
-    """Las ``{claves}`` de una plantilla que Sofía no sabe llenar."""
-    return sorted({c for c in _CLAVE.findall(texto or '') if c not in CLAVES_DE_PLANTILLA})
+def claves_desconocidas(texto, plantilla=None):
+    """Lo que una plantilla trae entre llaves y Sofía no sabe llenar: una clave inventada, una mal escrita («{Nombre}»,
+    «{ nombre }», «{cotización}») o, si se dice para qué ``plantilla`` es, una que en ese mensaje saldría vacía."""
+    permitidas = CLAVES_POR_PLANTILLA.get(plantilla, CLAVES_DE_PLANTILLA)
+    return sorted({dentro for dentro in _ENTRE_LLAVES.findall(texto or '') if dentro not in permitidas})
+
+
+def llaves_sueltas(texto):
+    """¿Quedó una llave sin su pareja («Hola {nombre», «}»)?"""
+    return any(llave in _ENTRE_LLAVES.sub('', texto or '') for llave in '{}')
+
+
+def tiene_llaves(texto):
+    """¿El mensaje que se va a enviar trae una llave? Entonces algo quedó sin llenar: no se le manda así al cliente."""
+    return any(llave in (texto or '') for llave in '{}')
 
 
 def rellenar(plantilla, valores):
@@ -143,9 +184,21 @@ def sin_canal(texto, canales):
 
 
 def sin_montos(texto):
-    """El texto tal cual, o vacío si trae un monto o un precio («sofá $899», «unos 450.00»)."""
+    """El texto tal cual, o vacío si trae un monto o un precio («sofá $899», «unos 450.00», «sofá de 599»)."""
     texto = ' '.join(str(texto or '').split())
     return '' if _MONTO.search(texto) else texto
+
+
+def interes_seguro(texto):
+    """Lo que le interesó, solo si se le puede decir tal cual al cliente: corto, sin montos y que no sea el nombre que
+    el sistema le pone a la oportunidad cuando nadie dijo qué le interesó. Si no, vacío (el mensaje dice «nuestros
+    muebles»): antes salía «¿Seguimos con Creada por Ana desde la pantalla de Conversaciones.?» (auditoría,
+    2026-12-03)."""
+    texto = sin_montos(texto).rstrip(' .,;:')
+    if not texto or len(texto) > MAX_LETRAS_DE_UN_INTERES or len(texto.split()) > MAX_PALABRAS_DE_UN_INTERES \
+            or _NO_ES_UN_INTERES.search(texto):
+        return ''
+    return texto
 
 
 def correos_en(texto):
@@ -419,7 +472,7 @@ def prioridad(tipo, temperatura=None, vence_hoy=False):
         return ALTA
     if tipo == 'vence':
         return ALTA if vence_hoy else MEDIA
-    if tipo in ('escribir', 'asignar'):
+    if tipo in ('escribir', 'asignar', 'seguir_qr'):
         return ALTA if caliente else MEDIA if temperatura == CRM.TIBIO else BAJA
     if tipo in ('llamar', 'pedir_datos'):
         return MEDIA if caliente else BAJA

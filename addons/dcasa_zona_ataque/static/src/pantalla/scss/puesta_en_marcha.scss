@@ -1,0 +1,261 @@
+// Zona de Ataque — «Puesta en marcha» (CRM › Zona de Ataque › Puesta en marcha) y su aviso en la pantalla de trabajo.
+// La misma familia visual que la pantalla de trabajo: sistema plano (sin degradados ni sombras), tarjetas blancas con borde
+// fino sobre el hueso de la marca, el azul solo como acento, Anton en los títulos e Inter en el cuerpo. Los colores, radios y
+// ritmos son las variables `--za-*` de `static/src/comun/za_marca.scss` (y su noche): aquí no hay colores sueltos. Cada estado
+// usa un TINTE suave con su letra oscura (los pares ya pasan el contraste AA): listo en verde, falta en rojo, con cuidado en
+// ámbar (no es el amarillo de la marca, que solo va sobre azul) y opcional en gris. Todo lo tocable mide al menos 44 px y
+// nada produce scroll de lado.
+
+// La pantalla baja entera con scroll propio (Odoo pone a todo `.o_action` con `overflow: hidden`): la regla fuerte de
+// `pantalla.scss` (`.o_za.o_action`) ya la cubre porque la raíz también lleva `o_za`.
+
+.o_za.o_za_pm {
+    // --- Arriba: título y «Comprobar de nuevo» ------------------------------------------------------------------------
+    .o_za_pm_cabeza {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px var(--za-aire);
+        padding: 14px var(--za-aire);
+        border-top: 3px solid var(--za-relleno);
+        border-bottom: 1px solid var(--za-linea);
+        background: var(--za-superficie);
+    }
+    .o_za_pm_titulo {
+        flex: 1 1 18rem;
+        min-width: 0;
+        h1 {
+            font-family: var(--za-f-titulo);
+            font-weight: 400;
+            font-size: 1.6rem;
+            line-height: 1.1;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            color: var(--za-marino);
+        }
+        p { margin-top: 4px; font-size: 0.9rem; color: var(--za-tinta-2); }
+    }
+    .o_za_pm_comprobar { flex: 0 0 auto; }
+
+    // --- El cuerpo: una columna centrada ---------------------------------------------------------------------------------
+    .o_za_pm_cuerpo {
+        width: 100%;
+        max-width: 880px;
+        margin: 0 auto;
+        padding: var(--za-aire);
+        display: flex;
+        flex-direction: column;
+        gap: var(--za-aire-chico);
+        flex: 1 0 auto;
+    }
+
+    // --- Cargando ---------------------------------------------------------------------------------------------------------
+    .o_za_pm_esqueleto { display: flex; flex-direction: column; gap: var(--za-aire-chico); }
+    .o_za_pm_hueso {
+        display: block;
+        height: 96px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio);
+        background: var(--za-perla);
+        animation: o_za_latido 1.6s ease-in-out infinite;
+        &.o_grande { height: 120px; }
+    }
+
+    // --- No se pudo abrir ---------------------------------------------------------------------------------------------------
+    .o_za_pm_falla {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 40px 16px;
+        text-align: center;
+        h2 { font-family: var(--za-f-titulo); font-weight: 400; font-size: 1.4rem; text-transform: uppercase; color: var(--za-marino); }
+        p { max-width: 36rem; color: var(--za-tinta-2); overflow-wrap: anywhere; }
+    }
+
+    // --- El resumen amable ------------------------------------------------------------------------------------------------
+    .o_za_pm_resumen {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        border: 1px solid var(--za-linea);
+        border-left-width: 4px;
+        border-radius: var(--za-radio);
+        padding: 18px var(--za-aire);
+        background: var(--za-superficie);
+        .o_za_pm_resumen_icono {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            font-size: 1.7rem;
+        }
+        .o_za_pm_resumen_texto { flex: 1 1 auto; min-width: 0; }
+        h2 { font-family: var(--za-f-titulo); font-weight: 400; font-size: 1.35rem; line-height: 1.2; letter-spacing: 0.02em; text-transform: uppercase; color: var(--za-marino); }
+        .o_za_pm_comprobado { margin-top: 8px; font-size: 0.82rem; color: var(--za-tinta-2); }
+        &.o_listo { border-left-color: var(--za-bien); .o_za_pm_resumen_icono { background: var(--za-bien-fondo); color: var(--za-bien); } }
+        &.o_falta { border-left-color: var(--za-mal); .o_za_pm_resumen_icono { background: var(--za-mal-fondo); color: var(--za-mal); } }
+        &.o_cuidado { border-left-color: var(--za-falta); .o_za_pm_resumen_icono { background: var(--za-falta-fondo); color: var(--za-falta); } }
+    }
+    .o_za_pm_conteos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+    // Una pastilla de tinte suave por estado (el mismo vestido en los conteos de arriba y en la etiqueta de cada cosa).
+    .o_za_pm_conteo, .o_za_pm_etiqueta {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-pastilla);
+        padding: 2px 10px;
+        background: var(--za-perla);
+        color: var(--za-tinta-2);
+        font-size: 0.8rem;
+        font-weight: 600;
+        white-space: nowrap;
+        &.o_listo { border-color: var(--za-bien-linea); background: var(--za-bien-fondo); color: var(--za-bien); }
+        &.o_falta { border-color: var(--za-mal-linea); background: var(--za-mal-fondo); color: var(--za-mal); }
+        &.o_cuidado { border-color: var(--za-falta-linea); background: var(--za-falta-fondo); color: var(--za-falta); }
+    }
+
+    // --- Un grupo plegable --------------------------------------------------------------------------------------------------
+    .o_za_pm_grupo { display: flex; flex-direction: column; gap: 8px; }
+    .o_za_pm_grupo_titulo { margin: 0; font-size: inherit; }
+    .o_za_pm_grupo_boton {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 10px;
+        width: 100%;
+        min-height: 48px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        padding: 8px 14px;
+        background: var(--za-superficie);
+        color: var(--za-marino);
+        text-align: left;
+        transition: background-color var(--za-trans), border-color var(--za-trans);
+        &:hover { background: var(--za-azul-suave); border-color: var(--za-azul-borde); }
+        .o_za_pm_flecha { width: 1rem; color: var(--za-tinta-2); transition: transform var(--za-trans); }
+        &[aria-expanded="false"] .o_za_pm_flecha { transform: rotate(-90deg); }
+        .o_za_pm_grupo_nombre {
+            min-width: 0;
+            font-family: var(--za-f-sub);
+            font-size: 1rem;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .o_za_pm_grupo_resumen { font-size: 0.82rem; color: var(--za-tinta-2); text-align: right; }
+    }
+
+    // --- Una cosa por revisar -----------------------------------------------------------------------------------------------
+    .o_za_pm_items { display: flex; flex-direction: column; gap: 8px; animation: o_za_entra 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .o_za_pm_item {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        border: 1px solid var(--za-linea);
+        border-left-width: 4px;
+        border-radius: var(--za-radio);
+        padding: 14px 16px;
+        background: var(--za-superficie);
+        transition: border-color var(--za-trans);
+        &.o_listo { border-left-color: var(--za-bien-linea); }
+        &.o_falta { border-left-color: var(--za-mal); }
+        &.o_cuidado { border-left-color: var(--za-falta); }
+        &.o_opcional { border-left-color: var(--za-linea-fuerte); }
+    }
+    .o_za_pm_icono {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--za-perla);
+        color: var(--za-tinta-2);
+        font-size: 1.2rem;
+    }
+    .o_za_pm_item {
+        &.o_listo .o_za_pm_icono { background: var(--za-bien-fondo); color: var(--za-bien); }
+        &.o_falta .o_za_pm_icono { background: var(--za-mal-fondo); color: var(--za-mal); }
+        &.o_cuidado .o_za_pm_icono { background: var(--za-falta-fondo); color: var(--za-falta); }
+        &.o_falta .o_za_pm_detalle { border-color: var(--za-mal-linea); background: var(--za-mal-fondo); color: var(--za-mal); }
+        &.o_cuidado .o_za_pm_detalle { border-color: var(--za-falta-linea); background: var(--za-falta-fondo); color: var(--za-falta); }
+    }
+    .o_za_pm_item_cuerpo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .o_za_pm_item_cabeza {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        h3 { margin: 0; font-family: var(--za-f-cuerpo); font-size: 1.05rem; font-weight: 600; color: var(--za-tinta); overflow-wrap: anywhere; }
+    }
+    .o_za_pm_valor { font-weight: 600; color: var(--za-marino); overflow-wrap: anywhere; }
+    .o_za_pm_que_es { color: var(--za-tinta-2); }
+    .o_za_pm_si_falta { font-size: 0.9rem; color: var(--za-tinta-2); strong { color: var(--za-tinta); } }
+    .o_za_pm_detalle {
+        border: 1px solid var(--za-linea);
+        border-radius: 10px;
+        padding: 8px 12px;
+        background: var(--za-nieve);
+        color: var(--za-tinta);
+        font-size: 0.9rem;
+        overflow-wrap: anywhere;
+    }
+
+    // --- El botón que lleva al sitio exacto ---------------------------------------------------------------------------------
+    .o_za_pm_accion { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
+    .o_za_pm_boton {
+        align-self: flex-start;
+        max-width: 100%;
+        // Un botón que este usuario no puede usar se ve apagado pero se lee (la frase de abajo dice por qué).
+        &[disabled] { border-color: var(--za-linea); background: var(--za-perla); color: var(--za-tinta-2); opacity: 1; }
+    }
+    .o_za_pm_sin_permiso { font-size: 0.85rem; color: var(--za-falta); }
+    .o_za_pm_donde { font-size: 0.82rem; color: var(--za-tinta-2); overflow-wrap: anywhere; i { color: var(--za-tinta-3); } }
+}
+
+// --- El aviso discreto de la pantalla de trabajo (una línea, sin gritar) ---------------------------------------------------
+.o_za .o_za_aviso_puesta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px var(--za-aire);
+    border-bottom: 1px solid var(--za-linea);
+    background: var(--za-perla);
+    color: var(--za-tinta);
+    font-size: 0.86rem;
+    .o_za_aviso_puesta_icono { flex: 0 0 auto; color: var(--za-azul); }
+    .o_za_aviso_puesta_texto { flex: 1 1 12rem; min-width: 0; }
+    .o_za_aviso_puesta_ver { flex: 0 0 auto; min-height: 44px; padding: 0 6px; font-weight: 600; text-decoration: underline; }
+    .o_za_aviso_puesta_ocultar { flex: 0 0 auto; }
+}
+
+// El botón flotante de Brian (solo en la computadora) vive abajo a la derecha: nada de lo tocable queda debajo de él.
+@media (min-width: 992px) {
+    body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za.o_za_pm .o_za_pm_cuerpo { padding-bottom: 96px; }
+}
+
+// El celular: una columna, botones a todo el ancho y nada de scroll de lado.
+@media (max-width: 767px) {
+    .o_za.o_za_pm {
+        .o_za_pm_cabeza { padding: 12px 14px; }
+        .o_za_pm_titulo h1 { font-size: 1.35rem; }
+        .o_za_pm_comprobar { width: 100%; }
+        .o_za_pm_cuerpo { padding: 12px 14px 24px; }
+        .o_za_pm_resumen { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
+        .o_za_pm_grupo_boton {
+            grid-template-columns: auto minmax(0, 1fr);
+            .o_za_pm_grupo_resumen { grid-column: 2; text-align: left; }
+        }
+        .o_za_pm_item { padding: 12px; gap: 10px; }
+        .o_za_pm_icono { width: 32px; height: 32px; font-size: 1.05rem; }
+        .o_za_pm_boton { align-self: stretch; }
+    }
+    .o_za .o_za_aviso_puesta { padding: 4px 14px; flex-wrap: wrap; }
+}

@@ -21,6 +21,10 @@ from odoo import api, models
 _logger = logging.getLogger(__name__)
 
 TIMEOUT = (3.05, 25)
+# La salud se pregunta al abrir una pantalla o al aprobar un mensaje: esa persona no espera 25 segundos. No menos
+# de 12: el Worker le da 4 s a cada canal y 3 s a su puerta (juan/src/salud.ts), uno tras otro; con un canal colgado
+# contesta en unos 7 s.
+TIMEOUT_SALUD = (3.05, 12)
 HOSTS_LOCALES = {'localhost', '127.0.0.1', '::1'}
 MAX_RESPUESTA = 64 * 1024
 
@@ -44,7 +48,7 @@ class JuanCliente(models.AbstractModel):
         return bool(url and self._url_valida(url) and ajustes.token_worker())
 
     @api.model
-    def _llamar(self, metodo, ruta, datos=None):
+    def _llamar(self, metodo, ruta, datos=None, timeout=TIMEOUT):
         ajustes = self.env['dcasa.juan.ajustes']
         url = ajustes.url_worker()
         token = ajustes.token_worker()
@@ -56,7 +60,7 @@ class JuanCliente(models.AbstractModel):
                     'sin_configurar': True}
         try:
             respuesta = requests.request(
-                metodo, f'{url}{ruta}', json=datos if metodo != 'GET' else None, timeout=TIMEOUT,
+                metodo, f'{url}{ruta}', json=datos if metodo != 'GET' else None, timeout=timeout,
                 headers={'Authorization': f'Bearer {token}', 'Accept': 'application/json'},
                 allow_redirects=False)
         except requests.RequestException as error:
@@ -127,7 +131,7 @@ class JuanCliente(models.AbstractModel):
     def salud(self):
         """Salud del Worker. Un Worker con problemas (faltan secretos, un canal sin conectar) contesta 200 con
         ``ok: false``: respondió, así que se devuelve lo que dijo (``mensaje``, ``canales``…) con ``con_problemas``."""
-        resultado = self._llamar('GET', '/odoo/salud')
+        resultado = self._llamar('GET', '/odoo/salud', timeout=TIMEOUT_SALUD)
         if resultado.get('estado_http') == 200 and resultado.get('cuerpo'):
             return {**resultado['cuerpo'], 'ok': True, 'con_problemas': True}
         return resultado

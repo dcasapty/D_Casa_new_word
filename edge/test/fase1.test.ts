@@ -446,9 +446,10 @@ describe("wrangler.jsonc (producción y staging)", () => {
   const config = leerWrangler();
   const contenedor = (c: Record<string, any>) => c.containers[0];
 
-  it("producción: standard-1 (decisión de la dueña), singleton, cerca de Panamá, política default", () => {
+  it("producción: 1 vCPU y la misma memoria y disco de standard-1 (decisión de la dueña, 2026-12-08), singleton, cerca de Panamá, política default", () => {
     const c = contenedor(config);
-    expect(c.instance_type).toBe("standard-1");
+    // A la medida: el doble de procesador sin reservar más memoria (la memoria y el disco se cobran reservados).
+    expect(c.instance_type).toEqual({ vcpu: 1, memory_mib: 4096, disk_mb: 8000 });
     expect(c.max_instances).toBe(1);
     expect(c.constraints.regions).toEqual(["ENAM"]);
     expect(c.scheduling_policy).toBe("default");

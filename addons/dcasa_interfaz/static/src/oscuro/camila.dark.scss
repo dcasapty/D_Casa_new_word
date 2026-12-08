@@ -42,6 +42,14 @@
     }
     .o_camila_tarjeta_existencias.o_agotado,
     .o_camila_tarjeta_motivo { color: var(--dc-mal); }
+    // «Nueva campaña»: qué tipo de correo (con productos, libre o «tus puntos»).
+    .o_camila_tipo { background: var(--dc-blanco); }
+    .o_camila_tipo.o_activa {
+        background: var(--dc-relleno);
+        border-color: var(--dc-relleno);
+        color: var(--dc-en-relleno);
+        strong { color: var(--dc-en-relleno); }
+    }
 }
 
 .o_dcasa_camila_pregunta {

@@ -1,0 +1,387 @@
+// Catálogo de premios por niveles, candados y el ticket de un premio pedido (2026-12-03, pedido de la dueña).
+// Sistema plano D'CASA: sin degradados ni sombras. El amarillo SOLO va dentro de las placas azules (los puntos, la
+// barra, el código del ticket); sobre blanco, azul o navy. Móvil primero: todo cabe a 390 px sin moverse de lado.
+// Las tarjetas (.o_dcasa_premio…) vienen de socios.scss; aquí va lo nuevo.
+
+$dcasa-azul: #1340B1;
+$dcasa-amarillo: #FED00F;
+$dcasa-navy: #0B2A6F;
+$dcasa-hueso: #F6F5F2;
+$dcasa-gris: #4A5163;        // 7.9:1 sobre blanco
+$dcasa-apagado: #6B7691;     // la placa de un premio con candado (blanco encima: 4.6:1)
+
+.o_dcasa_premios {
+    display: grid;
+    gap: 1.5rem;
+    min-width: 0;
+
+    > * {
+        min-width: 0;
+    }
+}
+
+// --- La placa: puntos que puede usar, barra hasta el siguiente premio --------------------------------------------
+.o_dcasa_premios_placa {
+    display: grid;
+    gap: 1.25rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+        align-items: center;
+        gap: 2.5rem;
+        padding: 2rem 2.25rem;
+    }
+
+    h2.o_dcasa_kicker {
+        font-size: .95rem;
+        margin: 0;
+    }
+
+    .o_dcasa_socios_saldo_n {
+        font-size: clamp(3.5rem, 17vw, 5.5rem);
+        margin-bottom: .25rem;
+    }
+}
+
+.o_dcasa_premios_placa_misiones strong {
+    color: $dcasa-amarillo;   // sobre la placa azul: el amarillo sí va
+}
+
+.o_dcasa_premios_placa_como {
+    color: rgba(255, 255, 255, .88);
+    font-size: .95rem;
+}
+
+// <progress> nativo y plano: pista blanca translúcida, avance amarillo (amarillo sobre azul).
+.o_dcasa_premios_barra {
+    appearance: none;
+    -webkit-appearance: none;
+    display: block;
+    width: 100%;
+    height: .875rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .25);
+    color: $dcasa-amarillo;
+    overflow: hidden;
+    margin: 0 0 .6rem;
+
+    &::-webkit-progress-bar {
+        background: rgba(255, 255, 255, .25);
+        border-radius: 999px;
+    }
+
+    &::-webkit-progress-value {
+        background: $dcasa-amarillo;
+        border-radius: 999px;
+    }
+
+    &::-moz-progress-bar {
+        background: $dcasa-amarillo;
+        border-radius: 999px;
+    }
+}
+
+// --- Visitante: entrar o hacerse socio ---------------------------------------------------------------------------
+.o_dcasa_premios_entrar {
+    display: grid;
+    gap: 1rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: minmax(0, 1fr) 15rem;
+        align-items: center;
+        gap: 2rem;
+    }
+}
+
+.o_dcasa_premios_entrar_botones {
+    display: grid;
+    gap: .5rem;
+}
+
+// --- Mis premios (lo ya pedido): cada uno lleva a su ticket ------------------------------------------------------
+a.o_dcasa_premios_pedido {
+    color: inherit;
+    text-decoration: none;
+    min-height: 44px;
+
+    &:hover,
+    &:focus-visible {
+        border-color: $dcasa-azul;
+    }
+}
+
+.o_dcasa_premios_pedido_ver {
+    flex: 0 0 auto;
+    font-family: 'Oswald', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: $dcasa-azul;
+    white-space: nowrap;
+}
+
+// --- Pestañas por nivel («Hasta N pts»): anclas, sin JavaScript --------------------------------------------------
+.o_dcasa_premios_niveles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+        gap: .75rem;
+    }
+}
+
+.o_dcasa_premios_nivel_pestana {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: .5rem .75rem;
+    border: 2px solid $dcasa-azul;
+    border-radius: .75rem;
+    background: #FFFFFF;
+    color: $dcasa-azul;   // sobre blanco: azul, nunca amarillo
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 500;
+    letter-spacing: .04em;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    text-transform: uppercase;
+
+    small {
+        font-family: 'Inter', sans-serif;
+        font-size: .8rem;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+        color: $dcasa-gris;
+    }
+
+    &:hover,
+    &:focus-visible {
+        background: $dcasa-azul;
+        color: #FFFFFF;
+
+        small {
+            color: #FFFFFF;
+        }
+    }
+}
+
+.o_dcasa_premios_nivel {
+    scroll-margin-top: 6rem;   // que la cabecera del sitio no tape el título al llegar por la pestaña
+}
+
+.o_dcasa_premios_nivel_titulo {
+    font-family: 'Anton', 'Oswald', sans-serif;
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    font-weight: 400;
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: $dcasa-navy;
+    margin: 0 0 .85rem;
+}
+
+.o_dcasa_premios_grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    @media (min-width: 1200px) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+// --- La tarjeta de un premio ------------------------------------------------------------------------------------
+.o_dcasa_premio_foto {
+    position: relative;
+}
+
+.o_dcasa_premio_nombre {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: $dcasa-navy;
+    margin: 0 0 .25rem;
+    overflow-wrap: anywhere;
+}
+
+.o_dcasa_premio_accion {
+    margin-top: auto;
+    padding-top: .75rem;
+
+    .btn {
+        white-space: normal;
+    }
+}
+
+// «Pedir» abre la confirmación en la misma tarjeta (un <details>): sin ventanas del navegador.
+.o_dcasa_premio_pedir,
+.o_dcasa_ticket_cancelar {
+    > summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+    }
+
+    &[open] > summary {
+        display: none;
+    }
+}
+
+.o_dcasa_premio_confirmar {
+    border-top: 2px solid rgba($dcasa-azul, .12);
+    padding-top: .75rem;
+    font-size: .95rem;
+}
+
+// Todavía no le alcanza: tarjeta plana y apagada, con su candado. Nada de amarillo aquí.
+.o_dcasa_premio_candado {
+    background: $dcasa-hueso;
+    border-color: rgba($dcasa-navy, .1);
+
+    .o_dcasa_premio_foto {
+        background: #E4E6EB;
+
+        img {
+            filter: grayscale(1);
+            opacity: .5;
+        }
+    }
+
+    .o_dcasa_premio_sin_foto {
+        background: $dcasa-apagado;
+        color: #FFFFFF;
+    }
+
+    .o_dcasa_premio_nombre,
+    .o_dcasa_premio_puntos {
+        color: $dcasa-gris;
+    }
+}
+
+.o_dcasa_premio_candado_marca {
+    position: absolute;
+    top: .5rem;
+    right: .5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 2px solid rgba($dcasa-navy, .15);
+    background: #FFFFFF;
+    color: $dcasa-navy;
+    font-size: 1.1rem;
+}
+
+.o_dcasa_premio_faltan {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 .3rem;
+    min-height: 44px;
+    color: $dcasa-navy;
+    font-weight: 600;
+}
+
+// --- El ticket: lo que se enseña en el mostrador ----------------------------------------------------------------
+.o_dcasa_ticket {
+    display: grid;
+    gap: 1rem;
+    max-width: 30rem;
+}
+
+.o_dcasa_ticket_placa {
+    background: $dcasa-azul;
+    color: #FFFFFF;
+    border-radius: 1rem;
+    padding: 1.75rem 1.25rem;
+    text-align: center;
+
+    h2.o_dcasa_kicker {
+        color: rgba(255, 255, 255, .88);
+        font-size: .95rem;
+        margin: 0;
+    }
+}
+
+.o_dcasa_ticket_codigo {
+    font-family: 'Oswald', sans-serif;
+    font-size: clamp(3.25rem, 16vw, 4.75rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .1em;
+    line-height: 1.1;
+    color: $dcasa-amarillo;   // amarillo sobre azul
+    margin: .25rem 0 .5rem;
+    padding-left: .1em;       // compensa el espacio de la última letra: el código queda centrado
+    overflow-wrap: anywhere;
+}
+
+.o_dcasa_ticket_premio {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.35rem;
+    line-height: 1.25;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.o_dcasa_ticket_cuerpo {
+    text-align: center;
+}
+
+.o_dcasa_ticket_foto {
+    display: block;
+    width: 9rem;
+    height: 9rem;
+    margin: 0 auto 1rem;
+    border-radius: .75rem;
+    object-fit: cover;
+}
+
+.o_dcasa_ticket_que {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    color: $dcasa-navy;
+    margin-bottom: .5rem;
+}
+
+.o_dcasa_ticket_enlaces {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1.5rem;
+    margin-top: 1rem;
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: $dcasa-azul;
+        text-decoration: underline;
+        text-underline-offset: .15em;
+    }
+}
+
+.o_dcasa_premios_historial {
+    max-width: 40rem;
+}

@@ -444,6 +444,12 @@ const QUE_ESTUVO_MAL: Record<TipoProblema, string> = {
   se_hace_pasar_por_persona: "decir que eres una persona o que no eres un bot (eres Andrés, el asistente virtual de D'CASA)",
   palabra_prohibida: "una palabra que la marca no usa",
   niega_producto: "decir que no manejamos algo que sí se trabaja aunque no esté en la tienda en línea (di que sí y ofrece WhatsApp)",
+  // Solo la guardia del modo Zona de Ataque lo detecta (Juan); aquí nunca sale, pero el mapa tiene que estar completo.
+  urgencia_inventada: "una urgencia o una presión que ninguna herramienta respalda",
+  enlace_ajeno: "un enlace que no es de D'CASA",
+  datos_de_pago: "un dato de pago que no es de D'CASA",
+  pide_datos_sensibles: "pedir datos sensibles del cliente",
+  competencia: "hablar de la competencia",
 };
 
 function notaDeCorreccion(graves: readonly TipoProblema[]): string {

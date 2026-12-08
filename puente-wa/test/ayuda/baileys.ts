@@ -54,8 +54,11 @@ export const msgTemporal = (texto: string, b: Base = {}) => envolver(b, { epheme
 
 // ── El socket falso ──────────────────────────────────────────────────────────
 
+/** Unas credenciales de un dispositivo YA vinculado (Baileys pone `me` al emparejar). Sin `me` = sin vincular. */
+export const CREDS_VINCULADAS = JSON.stringify({ registrationId: 777, me: { id: NEGOCIO }, nextPreKeyId: 5, firstUnuploadedPreKeyId: 5 });
+
 export interface Llamada {
-  tipo: "sendMessage" | "sendPresenceUpdate" | "presenceSubscribe" | "readMessages";
+  tipo: "sendMessage" | "sendPresenceUpdate" | "presenceSubscribe" | "readMessages" | "onWhatsApp";
   args: any[];
   /** Instante virtual en ms (acumulado por `dormir`). */
   t: number;
@@ -70,6 +73,12 @@ export class SockFalso {
   loggedOut = false;
   /** Falla el envío número N (1 = el primero). */
   fallarEnElEnvio: number | null = null;
+  /** El envío número N no termina nunca (un socket enfermo). */
+  colgarEnElEnvio: number | null = null;
+  /** Números (E.164) que NO tienen WhatsApp. */
+  sinWhatsApp = new Set<string>();
+  /** Cómo responde `onWhatsApp`: normal, sin lista (`undefined`), lanzando o sin contestar. */
+  modoOnWhatsApp: "normal" | "indefinido" | "falla" | "cuelga" = "normal";
   enviosHechos = 0;
   lids: Record<string, string> = {};
   /** Reloj virtual: lo mueve quien inyecta `dormir`. */
@@ -90,6 +99,7 @@ export class SockFalso {
   async sendMessage(jid: string, contenido: any, opciones: any) {
     this.enviosHechos += 1;
     if (this.fallarEnElEnvio === this.enviosHechos) throw new Error("socket cerrado a medias");
+    if (this.colgarEnElEnvio === this.enviosHechos) return new Promise<never>(() => {});
     this.anotar("sendMessage", [jid, contenido, opciones]);
     // Baileys emite el eco de lo enviado EN EL MISMO TICK en que termina sendMessage.
     queueMicrotask(() =>
@@ -109,6 +119,14 @@ export class SockFalso {
   async readMessages(...args: any[]) {
     this.anotar("readMessages", args);
   }
+  /** Como Baileys: devuelve SOLO los que existen (`[]` si el número no tiene WhatsApp). */
+  async onWhatsApp(...numeros: string[]) {
+    this.anotar("onWhatsApp", numeros);
+    if (this.modoOnWhatsApp === "falla") throw new Error("timed out");
+    if (this.modoOnWhatsApp === "cuelga") return new Promise<never>(() => {});
+    if (this.modoOnWhatsApp === "indefinido") return undefined;
+    return numeros.filter((n) => !this.sinWhatsApp.has(n.replace(/\D/g, ""))).map((n) => ({ jid: `${n.replace(/\D/g, "")}@s.whatsapp.net`, exists: true }));
+  }
   updateMediaMessage = vi.fn();
   /** Fotos de perfil por jid: una URL, o `null` = sin foto (Baileys lanza «item-not-found»). */
   fotos: Record<string, string | null> = {};
@@ -122,8 +140,10 @@ export class SockFalso {
   end() {
     this.ended = true;
   }
+  /** Como Baileys: cerrar sesión provoca un cierre 401 (si alguien sigue escuchando). */
   async logout() {
     this.loggedOut = true;
+    queueMicrotask(() => this.cierre(401));
   }
 
   /** Lo que enviaron: [jid, contenido]. */
@@ -155,7 +175,7 @@ export function crearBaileysFalso() {
     }),
     DisconnectReason: { loggedOut: 401, connectionReplaced: 440, restartRequired: 515 },
     BufferJSON: { replacer: undefined as any, reviver: undefined as any },
-    initAuthCreds: () => ({ registrationId: 1234, nextPreKeyId: 1, firstUnuploadedPreKeyId: 1 }),
+    initAuthCreds: (): Record<string, any> => ({ registrationId: 1234, nextPreKeyId: 1, firstUnuploadedPreKeyId: 1 }),
     proto: { Message: { AppStateSyncKeyData: { fromObject: (x: unknown) => x } } },
     fetchLatestBaileysVersion: vi.fn(async () => ({ version: [2, 3000, 1] as [number, number, number] })),
     downloadMediaMessage: vi.fn(async () => Buffer.from("BYTES-DEL-ARCHIVO")),
@@ -176,6 +196,12 @@ export interface PuenteFalso {
   kv: Map<string, string>;
   /** Hace que la siguiente(s) N llamadas fallen con este estado (0 = error de red). */
   fallar(n: number, estado?: number): void;
+  /** Las escrituras de la sesión contestan 409 «escritor obsoleto» (otro contenedor es el vigente). */
+  obsoleto: boolean;
+  /** Cuánto tarda (ms reales o de reloj falso) en guardarse `creds`: para reproducir la carrera del 515. */
+  demoraCredsMs: number;
+  /** Cuántas veces se pidió borrar la sesión entera. */
+  sesionesBorradas: number;
   enviados: { id: string; ts: number }[];
 }
 
@@ -204,10 +230,19 @@ export function crearPuenteFalso(): PuenteFalso {
       return resp(estadoFallo, { error: "falla de prueba" });
     }
     const u = new URL(ruta, "https://puente.test");
+    const escribe = (u.pathname === "/puente/kv" && metodo !== "GET") || u.pathname === "/puente/sesion" || (u.pathname === "/puente/kv-lote" && (Object.keys(cuerpo?.escribir ?? {}).length > 0 || (cuerpo?.borrar ?? []).length > 0));
+    if (puente.obsoleto && escribe) return resp(409, { error: "Escritor obsoleto: este contenedor no es el vigente." });
+    if (u.pathname === "/puente/sesion" && metodo === "DELETE") {
+      const borradas = puente.kv.size;
+      puente.kv.clear();
+      puente.sesionesBorradas += 1;
+      return resp(200, { ok: true, borradas, copia: borradas ? "2026-12-03T10-00-00Z" : null });
+    }
     if (u.pathname === "/puente/kv") {
       const clave = u.searchParams.get("clave")!;
       if (metodo === "GET") return puente.kv.has(clave) ? resp(200, puente.kv.get(clave)!) : resp(404, "no existe");
       if (metodo === "PUT") {
+        if (clave === "creds" && puente.demoraCredsMs > 0) await new Promise((r) => setTimeout(r, puente.demoraCredsMs));
         puente.kv.set(clave, init.body);
         return resp(200, { ok: true });
       }
@@ -234,6 +269,9 @@ export function crearPuenteFalso(): PuenteFalso {
   puente.entrantes = [];
   puente.kv = new Map();
   puente.enviados = [];
+  puente.obsoleto = false;
+  puente.demoraCredsMs = 0;
+  puente.sesionesBorradas = 0;
   puente.fallar = (n, estado = 0) => {
     fallos = n;
     estadoFallo = estado;

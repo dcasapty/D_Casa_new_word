@@ -3,6 +3,7 @@
 // los últimos mensajes, la ráfaga pendiente, una cola de escrituras a Odoo y archivos temporales.
 
 import { createHash } from "node:crypto";
+import { patronDePin } from "../dcasa/sensibles";
 import { bytesDeBlob, type Sql } from "./sql";
 
 const ESQUEMA = [
@@ -306,6 +307,19 @@ export class Mensajes {
       if (!c.cita?.texto?.includes(secreto)) continue;
       c.cita = { ...c.cita, texto: c.cita.texto.split(secreto).join(marca) };
       this.sql.correr("UPDATE mensajes SET contexto = ? WHERE id = ?", JSON.stringify(c), f.id);
+    }
+  }
+
+  /**
+   * Lo mismo que `redactar` para un PIN que el modelo ya usó (solo cifras) y que el cliente pudo escribir con espacios, guiones o
+   * puntos entre ellas («482 915»): `REPLACE` no lo encuentra, así que se busca en los últimos mensajes del cliente con `patronDePin`.
+   */
+  redactarPin(cifras: string, marca: string): void {
+    const patron = patronDePin(cifras);
+    if (!patron) return;
+    for (const f of this.sql.todos<{ id: number; texto: string }>("SELECT id, texto FROM mensajes WHERE rol = 'cliente' ORDER BY id DESC LIMIT 60")) {
+      const limpio = f.texto.replace(patron, marca);
+      if (limpio !== f.texto) this.sql.correr("UPDATE mensajes SET texto = ? WHERE id = ?", limpio, f.id);
     }
   }
 

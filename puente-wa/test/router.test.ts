@@ -18,6 +18,8 @@ function stubFalso(sobre: Partial<Record<keyof PuenteStub, any>> = {}) {
     kvDel: f({ ok: true }),
     kvLote: f({ ok: true, leidas: 0, escritas: 0, borradas: 0, valores: {} }),
     enviadosRecientes: f([]),
+    borrarSesion: f({ ok: true, borradas: 4, copia: "2026-10-09T03-17-00Z" }),
+    presencia: f({ status: 200, cuerpo: { ok: true, mostrado: true } }),
     marcarEntrante: f(undefined),
     encolarPendiente: f(7),
     estadoPublico: f({ ok: true, estado: "conectado", conectado: true }),
@@ -215,6 +217,15 @@ describe("/api/*: lo que ve Juan", () => {
     expect(r.headers.get("retry-after")).toBe(esperado);
   });
 
+  it("POST /api/presencia: «escribiendo…» pasa al Durable Object tal cual; sin token, 401", async () => {
+    const stub = stubFalso();
+    const r = await api(envBase(), stub, "/api/presencia", { method: "POST", body: JSON.stringify({ para: "50760261919" }) });
+    expect(r.status).toBe(200);
+    expect(await cuerpo(r)).toEqual({ ok: true, mostrado: true });
+    expect(stub.presencia).toHaveBeenCalledWith(JSON.stringify({ para: "50760261919" }));
+    expect((await api(envBase(), stubFalso(), "/api/presencia", { method: "POST", body: "{}", token: null })).status).toBe(401);
+  });
+
   it("desvincular y reiniciar", async () => {
     const stub = stubFalso();
     expect((await api(envBase(), stub, "/api/desvincular", { method: "POST" })).status).toBe(200);
@@ -338,6 +349,19 @@ describe("/puente/*: lo que llama el contenedor", () => {
       expect((await puente(env, stub, "/puente/kv-lote", { method: "POST", body: JSON.stringify(mal) })).status).toBe(400);
     }
     expect((await puente(env, stub, "/puente/kv-lote", { method: "POST", body: "no json" })).status).toBe(400);
+  });
+
+  it("DELETE /puente/sesion: borra la sesión entera, con la época; un escritor obsoleto recibe 409", async () => {
+    const stub = stubFalso();
+    const r = await puente(envBase(), stub, "/puente/sesion", { method: "DELETE", epoca: "3" });
+    expect(r.status).toBe(200);
+    expect(await cuerpo(r)).toMatchObject({ ok: true, borradas: 4 });
+    expect(stub.borrarSesion).toHaveBeenCalledWith("3");
+
+    const viejo = stubFalso({ borrarSesion: vi.fn(async () => ({ ok: false, status: 409, error: "Escritor obsoleto" })) });
+    expect((await puente(envBase(), viejo, "/puente/sesion", { method: "DELETE", epoca: "2" })).status).toBe(409);
+    // Con el WA_TOKEN (el de Juan) NO se puede borrar la sesión por esta ruta.
+    expect((await pedir(envBase(), stubFalso(), "/puente/sesion", { method: "DELETE" })).status).toBe(401);
   });
 
   it("enviados recientes", async () => {

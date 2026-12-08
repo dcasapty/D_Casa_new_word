@@ -1,0 +1,35 @@
+# Reglas puras (sin base de datos).
+from . import reglas
+# Modelos y libros de la Zona de Ataque.
+from . import protegidos, ajustes, evento, ruta, sesion, res_users, caso, caso_api
+# Lo que la Zona cambia en las conversaciones, Sofía, el reparto, las oportunidades y las ventas (solo con _inherit).
+from . import conversacion, mensaje, reparto, sofia, crm_lead, sale_order
+# La pantalla de trabajo (static/src/pantalla): qué funciones trae el servidor y a qué hora sugiere programar.
+from . import caso_pantalla
+# Lo que la vendedora no puede ver NI POR RPC: el resumen de sus chats, el bus, el equipo, el resumen con IA y el CRM.
+from . import visibilidad_rpc
+# Las herramientas MCP de la Zona y los bloqueos propios de sus agentes de IA (docs/ZONA_DE_ATAQUE.md, «Agentes de IA»).
+from . import agentes_za, mcp_za, herramientas_za, herramientas_za_conversaciones
+# El catálogo del agente de la Zona (solo la etiqueta de existencia) y lo que se le pregunta a la persona cuando un
+# agente espera su permiso (un resumen propio por herramienta).
+from . import herramientas_za_catalogo, resumenes_za
+# El cierre de ventas (docs/ZONA_DE_ATAQUE.md, «Cómo cierra»): comprobantes de pago para Caja, cotizar, mandar la
+# cotización, el pago y la factura por el QR, y devolver la venta al panel de ventas (el gancho
+# ``_al_cerrarse_la_venta``). Va ANTES de la medición.
+from . import comprobante, comprobante_asistentes, cotizacion_stock, cotizacion_api, cotizacion_tope
+from . import cierre_orden, cierre_dinero, cierre_caso, cierre_api, cierre_pago, cierre_juan_stock
+# Las herramientas MCP del cierre (cotizar, mandar por el QR, proponer comprobantes): van DESPUÉS de la API que llaman.
+from . import herramientas_za_cierre
+# La medición (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»): atribución de ventas, comisión, resultados y Telegram. Va al
+# FINAL: la pieza de cierre define el gancho ``_al_cerrarse_la_venta`` y resultados_caso lo extiende con super().
+from . import sale_order_medicion, atribucion, comision_version, comision_libro, comision_calculo, telegram_zona
+from . import atribucion_move, atribucion_web, resultados_ajustes, resultados_caso, resultados, resultados_api
+# Las entradas y envíos especiales (docs/ZONA_DE_ATAQUE.md, «Envíos masivos»): cliente propio, tres versiones del
+# mensaje, ráfaga con límite por hora, la lista que arma Sofía y el pase de los clientes de la web sin chat.
+from . import rafaga_reglas, plantilla, rafaga_cupo, rafaga_tanda, lote, sugerencias, rafaga, lote_api
+from . import lote_redaccion
+from . import cliente_propio, lote_sofia, web_reglas, web_sofia
+# La pantalla de trabajo, segunda vuelta: el comprobante dice de qué mensaje es (va después del comprobante).
+from . import comprobante_pantalla
+# La puesta en marcha: qué falta llenar o encender para que cada cosa funcione (solo lectura; va al final: lee de todo).
+from . import puesta_en_marcha

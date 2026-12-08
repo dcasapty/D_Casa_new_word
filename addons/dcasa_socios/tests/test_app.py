@@ -5,6 +5,8 @@ from unittest.mock import patch
 from odoo import Command
 from odoo.tests import HttpCase, TransactionCase, tagged
 
+from ..models import reglas as R
+
 
 @tagged('post_install', '-at_install')
 class TestAppSocio(HttpCase):
@@ -102,7 +104,12 @@ class TestAppSocio(HttpCase):
         ficha = cliente._dcasa_asegurar_ficha()
         self.env['dcasa.movimiento']._asentar(ficha, 'ajuste', 353, 'test', motivo='Compra')
         sin_codigo = self.registrar()
-        self.assertIn('tus puntos te esperan', sin_codigo.text)
+        # Desde la auditoría del 2026-12-03 la respuesta es una sola para toda ficha que no se puede reclamar ahí
+        # (no dice si tiene puntos, compras o PIN): pide el código de la factura o pasar por la tienda.
+        self.assertIn('Ese celular ya está en D', sin_codigo.text)
+        self.assertIn('código de socio que aparece en tu factura', sin_codigo.text)
+        ficha.invalidate_recordset()
+        self.assertFalse(ficha.dcasa_reclamada)
         con_codigo = self.registrar(codigo=ficha.dcasa_socio_codigo.lower())
         self.assertIn('353', con_codigo.text)
         self.assertEqual(self.Partner.search_count([('dcasa_celular', '=', '61234567')]), 1, 'Una sola ficha')
@@ -120,12 +127,14 @@ class TestAppSocio(HttpCase):
         factura.action_post()
         self.assertEqual(ficha.dcasa_saldo, 0, 'Sin puntos: antes se reclamaba sin código')
         sin_codigo = self.registrar()
-        self.assertIn('Ya tienes compras registradas con ese número', sin_codigo.text)
+        self.assertIn('Ese celular ya está en D', sin_codigo.text)
         self.assertIn('código de socio', sin_codigo.text)
         ficha.invalidate_recordset()
         self.assertFalse(ficha.dcasa_reclamada)
         mal_codigo = self.registrar(codigo='DCA222222')
-        self.assertIn('Ya tienes compras registradas con ese número', mal_codigo.text)
+        self.assertIn('Ese celular ya está en D', mal_codigo.text)
+        ficha.invalidate_recordset()
+        self.assertFalse(ficha.dcasa_reclamada, 'Con un código que no es el suyo, tampoco')
         con_codigo = self.registrar(codigo=ficha.dcasa_socio_codigo.lower())
         self.assertIn(ficha.dcasa_socio_codigo, con_codigo.text)
         ficha.invalidate_recordset()
@@ -150,15 +159,17 @@ class TestAppSocio(HttpCase):
     def test_pedir_un_premio_desde_la_app(self):
         self.registrar()
         socio = self.Partner.search([('dcasa_celular', '=', '61234567')])
+        # Registrarse paga la misión (puntos.json, misiones.registro): se ve en el saldo pero no se canjea todavía.
+        de_mision = R.misiones_activas(R.cargar_reglas()).get('registro', 0)
         self.env['dcasa.movimiento']._asentar(socio, 'ajuste', 600, 'test', motivo='Saldo')
         premio = self.env.ref('dcasa_socios.premio_desc_5')
         cuenta = self.post('/socios/canjear', premio_id=premio.id)
         canje = self.env['dcasa.canje'].search([('partner_id', '=', socio.id)])
         self.assertIn(canje.codigo, cuenta.text)
-        self.assertEqual(socio.dcasa_saldo, 100)
+        self.assertEqual(socio.dcasa_saldo, 100 + de_mision)
         self.post(f'/socios/canjes/{canje.codigo}/cancelar')
         self.assertEqual(canje.estado, 'cancelado')
-        self.assertEqual(socio.dcasa_saldo, 600)
+        self.assertEqual(socio.dcasa_saldo, 600 + de_mision)
 
     def test_reiniciar_pin_cierra_las_sesiones(self):
         self.registrar()

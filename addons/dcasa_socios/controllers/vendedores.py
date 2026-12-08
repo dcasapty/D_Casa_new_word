@@ -19,7 +19,7 @@ from ..models import reglas_vendedores as RV
 from ..models.dcasa_canje import ESTADOS_CANJE
 from ..models.dcasa_compra import TZ_PANAMA
 from ..models.ir_http import SESSION_VENDEDOR
-from .main import SESSION_AVISO, socio_por_pin
+from .main import SESSION_AVISO, premio_pedido, socio_por_pin
 
 
 class VendedoresDcasa(http.Controller):
@@ -116,17 +116,17 @@ class VendedoresDcasa(http.Controller):
         ficha = self._ficha()
         if not ficha or not ficha.dcasa_vendedor_codigo:
             return request.redirect('/socios')
-        premio = request.env['dcasa.premio'].sudo().browse(int(premio_id)).exists() \
-            if (premio_id or '').strip().isdigit() else request.env['dcasa.premio']
+        premio = premio_pedido(premio_id)
         try:
             canje = request.env['dcasa.vend.canje']._pedir(ficha, premio)
         except UserError as error:
             self._avisar(error.args[0], 'danger')
         else:
+            # Las horas son las de las reglas con que se pidió (``_pedir`` no deja pedir si falta la cifra).
             horas = (RV.seccion(request.env['dcasa.vend.reglas']._vigentes()).get('canje') or {}).get(
-                'vigenciaDelCodigoHoras') or 72
-            self._avisar(f'Tu código es {canje.codigo}. Recógelo en la tienda en las próximas {horas} horas.',
-                         'success')
+                'vigenciaDelCodigoHoras')
+            plazo = f' en las próximas {horas:g} horas' if horas else ''
+            self._avisar(f'Tu código es {canje.codigo}. Recógelo en la tienda{plazo}.', 'success')
         return request.redirect('/socios/vendedor')
 
     @http.route('/socios/vendedor/canjes/<string:codigo>/cancelar', type='http', auth='public', website=True,

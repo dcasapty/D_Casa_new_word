@@ -637,3 +637,34 @@ despachar. Un método público que usa `sudo()` sin exigir grupo sería una puer
 Regla para todas: no prometen plazos, garantías ni condiciones que el dueño no haya fijado; se revisan con un abogado.
 La ficha de producto de Odoo trae promesas propias («devolución de 30 días») que `website_dcasa` apaga en cada
 despliegue.
+
+## Apéndice: la Zona de Ataque (núcleo, 2026-12-06)
+
+Diseño en [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md); código en `addons/dcasa_zona_ataque/`; pruebas de permisos en
+`tests/test_permisos.py` y `tests/test_visibilidad.py`.
+
+| | Vendedora | Caja | Persona de la Zona | Agente de la Zona | Gerencia | Administración (sistema) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Ver CRM › Zona de Ataque (la cola de casos) y usar la API `za_*` | No | No | Sí | Solo la API | Sí | Solo leer los casos |
+| Escribirle a un cliente de la Zona por el QR (`za_enviar`) | No | No | Sí (candado de turno, botón rojo, guardia de salida) | Sí, con las mismas reglas; no si espera a una persona o la tiene una persona | Sí | No |
+| Escribir por el **WhatsApp oficial** a un cliente de la Zona | **No** (su chat queda en solo lectura) | No | **Nunca** | **Nunca** | Sí (como siempre) | — |
+| Ver el chat oficial que tenía: lo de antes del pase | Sí, congelado | Sí | Todo | Todo (por la API) | Todo | — |
+| Ver lo posterior al pase (lo del cliente y lo de la Zona) y el chat del QR de la Zona | **No** | No | Sí | Sí (por la API; sin adjuntos sensibles ni su texto) | Sí | — |
+| Pausar el botón rojo | No | No | Sí | No | Sí | — |
+| Reanudarlo | No | No | No | No | **Solo Gerencia** | — |
+| Cambiar los ajustes de la Zona (descuento, topes, horarios, señales) | No | No | No | No | Sí | Leer |
+| Libro, ruta del cliente y esfuerzo de todas | No | No | El suyo (esfuerzo) | No | Sí | Leer |
+| Confirmar un pago | No | **Sí** | **No** | No | Sí | — |
+
+* La persona **implica Vendedora y no lleva Caja** (`group_za_persona`); el agente (`group_za_agente`) es solo un usuario
+  interno: sin ventas, sin Caja, sin Gerencia. El mismo usuario puede tener los dos. Su clave de API tiene que ser con
+  alcance `brian`.
+* **La vendedora no se entera de la Zona.** Reglas de registro (`security/za_reglas.xml`): los mensajes que nacen en un chat
+  de la Zona (`dcasa_za_oculto`) y el chat del QR de la Zona (`dcasa_za_oculta`) no se ven; el chat oficial se ve hasta el día
+  del pase y su resumen (último mensaje, estado, «sin leer») queda congelado y apagado; y mientras el caso está abierto no se
+  escribe, ni por la pantalla ni por `write`. Lo escondido tampoco se copia al chatter de la ficha, ni los avisos por
+  Telegram llegan a la vendedora (van a la persona o a Gerencia). La vendedora a quien el reparto le da la entrega de una venta
+  cerrada por la Zona (`entrega_id`) sí ve el chat del QR.
+* Los campos `dcasa_za_caso_id` de `crm.lead` y `sale.order` solo los leen la Zona, los agentes y Gerencia.
+* El libro (`dcasa.za.evento`) y la ruta (`dcasa.za.ruta`) no se editan ni se borran, con ningún usuario; el botón rojo
+  (`pausada`) solo cambia con sus botones.

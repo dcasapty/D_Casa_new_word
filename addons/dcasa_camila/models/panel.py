@@ -11,6 +11,10 @@ Etapa 2 (decisiones de la dueña, 2026-11-06): varias campañas abiertas a la ve
 lo nuevo, lo más vendido, lo quieto, lo que más hay o en blanco, y «Crear campaña con estos» desde el tablero de
 Marketing), el público con chips del CRM, el redactor con IA (por producto y desde la idea) y el buscador de productos
 con filtros. A la IA solo le llegan datos de productos y la idea.
+
+El correo libre y «tus puntos» (2026-12-03, ``libre.py``) usan los MISMOS métodos: ``nueva({tipo: 'libre'})`` deja el
+borrador y ``guardar`` recibe su texto, su imagen y su botón. Ahí la IA no escribe nada (``escribir`` y
+``sugerir_productos`` no aplican) y no hay «Volver a armar».
 """
 from datetime import timedelta
 
@@ -20,6 +24,7 @@ from odoo.fields import Domain
 
 from . import reglas as R
 from .camila import ErrorIA
+from .campana import LIBRES, TIPOS
 
 MAX_HISTORIAL = 8
 MAX_BUSQUEDA = 24
@@ -69,13 +74,14 @@ class DcasaCamila(models.AbstractModel):
                        'hace': self._hace(dia_ultima)} if ultima else None,
             'abiertas': [{'id': c.id, 'nombre': c.name, 'asunto': c.asunto or '', 'estado': c.estado,
                           'estado_nombre': dict(c._fields['estado'].selection).get(c.estado),
+                          'tipo': c.tipo, 'tipo_nombre': dict(TIPOS).get(c.tipo, ''),
                           'productos': len(c.linea_ids)} for c in abiertas],
             'campana': dict(self._campana_para_pantalla(campana), publico=publico) if campana else None,
             'historial': [dict(self._resultados(c), id=c.id, nombre=c.name, asunto=c.asunto,
                                fecha=self._fecha_texto(self._dia_panama(c.enviada_en)))
                           for c in enviadas],
-            'limites': {'asunto': R.MAX_ASUNTO, 'entrada': R.MAX_ENTRADA, 'linea': R.MAX_LINEA,
-                        'productos': R.MAX_PRODUCTOS, 'idea': R.MAX_IDEA},
+            'limites': dict(self._limites_libre(), asunto=R.MAX_ASUNTO, entrada=R.MAX_ENTRADA, linea=R.MAX_LINEA,
+                            productos=R.MAX_PRODUCTOS, idea=R.MAX_IDEA),
             'dias': R.DIAS_ENTRE_CAMPANAS,
             'temas': [{'clave': clave, 'nombre': nombre} for clave, nombre in R.TEMAS if clave != 'mezcla'],
             'enlace_pie': {'encendido': self._enlace_pie_encendido(), 'puede_cambiar': self._ve_dinero()},
@@ -96,6 +102,10 @@ class DcasaCamila(models.AbstractModel):
             'de': self._remitente_texto(),
             'entrada': campana.entrada or '',
             'idea': campana.idea or '',
+            # Qué lleva: productos (lo de siempre) o un correo libre / «tus puntos» (``libre.py``).
+            'tipo': campana.tipo,
+            'tipo_nombre': dict(TIPOS).get(campana.tipo, ''),
+            'libre': self._libre_para_pantalla(campana) if campana.tipo in LIBRES else None,
             'tema': campana.tema or 'mezcla',
             'tema_nombre': dict(R.TEMAS).get(campana.tema or 'mezcla', ''),
             'fuente': dict(campana._fields['fuente'].selection).get(campana.fuente, ''),
@@ -169,9 +179,16 @@ class DcasaCamila(models.AbstractModel):
         * ``idea``: lo que el equipo quiere decir (obligatoria con «Desde una idea»: la IA sugiere los productos y
           escribe el texto con ella; si la IA no puede sugerir, quedan los de siempre y la pantalla lo dice).
         * ``productos``: una lista de ids (el tablero de Marketing): solo van los que se pueden ofrecer.
+        * ``tipo``: ``libre`` (un correo con una imagen y el texto que escribe la persona) o ``puntos`` (el
+          recordatorio de «tus puntos»): nace el borrador sin productos y sin IA (``libre.py``); lo demás no aplica.
         Nunca envía: deja un borrador nuevo y devuelve la pantalla con él."""
         self._exigir()
         opciones = opciones if isinstance(opciones, dict) else {}
+        tipo = opciones.get('tipo') or 'productos'
+        if tipo not in dict(TIPOS):
+            raise UserError(self.env._('No entendí qué tipo de correo armar.'))
+        if tipo in LIBRES:
+            return self.panel(self._nueva_libre(tipo).id)
         tema = opciones.get('tema') or 'mezcla'
         if tema not in dict(R.TEMAS):
             raise UserError(self.env._('No entendí de dónde armar la campaña.'))
@@ -202,6 +219,8 @@ class DcasaCamila(models.AbstractModel):
         if not campana_id:
             return self.panel(self._armar().id)
         campana = self._editable(campana_id)
+        if campana.tipo in LIBRES:
+            raise UserError(self.env._('Un correo libre no se vuelve a armar: el texto y la imagen los pones tú.'))
         self._armar(campana=campana, tema='mezcla' if campana.tema == 'blanco' else campana.tema)
         return self.panel(campana.id)
 
@@ -218,6 +237,10 @@ class DcasaCamila(models.AbstractModel):
         if not isinstance(cambios, dict):
             raise UserError(self.env._('No entendí los cambios.'))
         campana = self._editable(campana_id)
+        if campana.tipo in LIBRES:
+            # El correo libre: su texto, su imagen, su botón, el público y las redes (``libre.py``).
+            self._guardar_libre(campana, cambios)
+            return self.panel(campana.id)
         errores = []
         valores = {}
         for campo, maximo, nombre in (('asunto', R.MAX_ASUNTO, self.env._('El asunto')),
@@ -316,6 +339,12 @@ class DcasaCamila(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
+    def _solo_con_productos(self, campana):
+        """En un correo libre la IA no escribe ni sugiere nada: el texto es de la persona (no se inventa contenido)."""
+        if campana.tipo in LIBRES:
+            raise UserError(self.env._('En un correo libre el texto lo escribes tú: ahí la IA no escribe.'))
+
+    @api.model
     def escribir(self, campana_id, que, producto_id=False):
         """«Escribir con IA»: ``que`` = ``linea`` (de ``producto_id``, con sus datos reales), ``asunto``, ``entrada`` o
         ``todo`` (con la idea y los productos elegidos). Lo deja en la campaña. Si la IA falla o lo que escribe no
@@ -326,6 +355,7 @@ class DcasaCamila(models.AbstractModel):
         if que == 'linea' and not _id_valido(producto_id):
             raise UserError(self.env._('Ese producto no es válido.'))
         campana = self._editable(campana_id)
+        self._solo_con_productos(campana)
         try:
             escrito = self._escribir(campana, que, producto_id if que == 'linea' else None)
         except ErrorIA as error:
@@ -338,6 +368,7 @@ class DcasaCamila(models.AbstractModel):
         las tarjetas para el buscador, o ``{ok: False, mensaje}``."""
         self._exigir()
         campana = self._editable(campana_id)
+        self._solo_con_productos(campana)
         idea = idea if isinstance(idea, str) and idea.strip() else campana.idea
         try:
             datos = self._sugerir(idea, excluir=set(campana.linea_ids.producto_id.ids))

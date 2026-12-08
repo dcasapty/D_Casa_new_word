@@ -248,6 +248,11 @@ _PIDE_NO_CONTACTAR = re.compile(
     r'|no\s+quiero\s+(?:que\s+me\s+(?:escriban|escribas|contacten|contactes|llamen|llames)|mas\s+mensajes)'
     r'|no\s+(?:me\s+)?interesa\s+(?:que\s+me\s+)?(?:escriban|escribas|contacten|contactes)'
     r'|borra(?:n)?\s+mi\s+numero'
+    # «Bájenme de la lista», «sáquenme de su lista», «unsubscribe», «cancelar la suscripción»: la forma de decirlo de
+    # quien ya vio la frase de baja de un boletín (no «baja el precio de la lista»).
+    r'|(?:baj|saqu|sac)(?:a|e|en)(?:me|nos)\s+de\s+(?:la|esta|su|sus)\s+lista(?!\s+de\s+precios)'
+    r'|unsubscribe'
+    r'|cancel(?:ar|a|o|en)\s+(?:la\s+|mi\s+|esta\s+)?suscripcion'
     r')\b')
 
 
@@ -256,8 +261,42 @@ def _sin_acentos(texto):
     return ''.join(c for c in texto if not unicodedata.combining(c))
 
 
-# «STOP» solo, como mensaje completo: la señal de baja que usa todo el mundo en WhatsApp y SMS.
-_SOLO_STOP = re.compile(r'[\s¡!.¿?]*(?:stop|baja)[\s¡!.¿?]*')
+# «BAJA» o «STOP» como PRIMERA palabra de un mensaje corto: la señal de baja que usa todo el mundo en WhatsApp y SMS, y
+# lo que el WhatsApp de seguimiento le dice que responda (docs/SEGUIMIENTO_QR.md). La gente no la escribe sola: «BAJA
+# por favor», «Baja, gracias», «BAJA 🙏», «"BAJA"». Después de la palabra solo valen cortesías o «no me interesa»:
+# «baja el precio» o «baja mañana mi esposo» no son pedir la baja (auditoría de Sofía, 2026-12-03).
+PALABRAS_DE_BAJA = frozenset({'baja', 'stop'})
+CORTESIAS_DE_BAJA = frozenset({
+    'por', 'favor', 'porfa', 'porfavor', 'porfis', 'plis', 'pls', 'please', 'gracias', 'muchas', 'mil', 'ya', 'ok',
+    'okay', 'okey', 'no', 'me', 'interesa', 'quiero', 'mas', 'mensajes', 'saludos', 'bendiciones'})
+MAX_PALABRAS_DE_BAJA = 6
+_PALABRA = re.compile(r'[a-z0-9]+')
+# «Dame de baja», «quiero darme de baja», «que me den de baja», «den de baja mi número». Se exige «me» o «mi número»:
+# «dar de baja el pedido» es anular un pedido, y «quiero la baja» puede ser la cama baja y no la alta.
+_DARSE_DE_BAJA = re.compile(
+    r'\b(?:da|de|den|dar|pon|ponga|pongan|poner)(?:me|nos)\s+de\s+baja\b'
+    r'|\bme\s+(?:das?|dan|den|de|doy|pones?|ponen|pongan?'
+    r'|(?:pueden?|puedes|podrian?|quiero|quisiera|voy\s+a)\s+(?:dar|poner))\s+de\s+baja\b'
+    r'|\bde\s+baja\s+(?:a\s+)?(?:mi|este|el)\s+(?:numero|celular|telefono|whatsapp|contacto)\b')
+# Un mensaje NUESTRO que explica cómo darse de baja («responde BAJA», «contesta "baja"»), y uno que solo trae la palabra
+# («¿la quieres alta o baja?»): al segundo, «Baja, por favor» es una respuesta y no un pedido de que no le escribamos.
+_EXPLICA_LA_BAJA = re.compile(r'\b(?:respond|contest|escrib)\w*\s+\W{0,2}baja\b')
+_BAJA_COMO_PALABRA = re.compile(r'\bbaj[ao]s?\b')
+
+
+def solo_dice_baja(texto, palabras=PALABRAS_DE_BAJA):
+    """¿El mensaje es «BAJA» (o «STOP») y, como mucho, unas cortesías? Los signos, las comillas y los emojis no
+    cuentan."""
+    dichas = _PALABRA.findall(_sin_acentos(texto))
+    return bool(dichas) and dichas[0] in palabras and len(dichas) <= MAX_PALABRAS_DE_BAJA \
+        and all(palabra in CORTESIAS_DE_BAJA for palabra in dichas[1:])
+
+
+def pregunta_con_baja(texto):
+    """¿Un mensaje nuestro trae la palabra «baja» sin ser la frase para darse de baja? («¿alta o baja?», «la cama
+    baja»). A eso, «Baja» es una respuesta."""
+    limpio = _sin_acentos(texto)
+    return bool(_BAJA_COMO_PALABRA.search(limpio)) and not _EXPLICA_LA_BAJA.search(limpio)
 
 
 def pide_no_contactar(texto):
@@ -267,4 +306,4 @@ def pide_no_contactar(texto):
     deja de hacerle seguimiento, que es el lado seguro. La vendedora puede quitar la marca.
     """
     limpio = _sin_acentos(texto)
-    return bool(_PIDE_NO_CONTACTAR.search(limpio) or _SOLO_STOP.fullmatch(limpio))
+    return bool(_PIDE_NO_CONTACTAR.search(limpio) or _DARSE_DE_BAJA.search(limpio)) or solo_dice_baja(texto)

@@ -230,6 +230,39 @@
    ]
   },
   {
+   "id": "cobrar-premio",
+   "categoria": "vender",
+   "grupo": "Vender",
+   "titulo": "Cobrar un descuento que el cliente canjeó con sus puntos",
+   "logras": "En la cotización tocas «Cobrar premio»: salen los descuentos que ese cliente tiene pedidos y eliges el que va a usar. El descuento entra solo a la venta.",
+   "destino": {
+    "menu": "sale.menu_sale_quotations"
+   },
+   "pasos": [
+    {
+     "texto": "Abre la cotización del cliente (sin confirmar).",
+     "destino": {
+      "menu": "sale.menu_sale_quotations"
+     }
+    },
+    {
+     "texto": "Toca «Cobrar premio».",
+     "destino": null
+    },
+    {
+     "texto": "Toca el descuento que va a usar (o escribe el código que te enseña) y luego «Aplicar a la venta».",
+     "destino": null
+    }
+   ],
+   "nota": "Si el código no sirve, la pantalla dice por qué: no existe, es de otro cliente, ya se usó o es un producto.",
+   "palabras": [
+    "cobrar premio",
+    "descuento con puntos",
+    "codigo de premio",
+    "canje en la venta"
+   ]
+  },
+  {
    "id": "ventas-hoy",
    "categoria": "vender",
    "grupo": "Hoy",
@@ -537,6 +570,25 @@
     "buscar factura"
    ],
    "nota": "Con «Cada vendedora ve solo sus documentos» encendido (así viene), la vendedora ve las suyas y las que no tienen vendedora; Caja y Gerencia ven todas. La vendedora no hace facturas sueltas: hace una cotización (Ventas › Nueva cotización) y la factura sale del pedido, así Caja la encuentra para cobrar."
+  },
+  {
+   "id": "factura-por-whatsapp",
+   "categoria": "facturar",
+   "grupo": "Facturas de clientes",
+   "titulo": "Enviarle a un cliente su factura por WhatsApp",
+   "logras": "Abres la factura publicada y tocas «Enviar por WhatsApp»: sale el PDF con un saludo corto y se abre la conversación para seguir hablando. También está en la ficha del cliente o socio, en el botón «WhatsApp», donde escoges cuál de sus facturas mandar o le escribes un mensaje.",
+   "destino": {
+    "menu": "dcasa_base.menu_dcasa_ventas_facturas"
+   },
+   "palabras": [
+    "factura por whatsapp",
+    "mandar factura",
+    "enviar factura al cliente",
+    "pdf de la factura",
+    "whatsapp del cliente",
+    "whatsapp de seguimiento"
+   ],
+   "nota": "Sale por el WhatsApp de seguimiento (el número del QR) si está encendido y conectado; si no, por el WhatsApp oficial solo si el cliente escribió en las últimas 24 horas. Si no hay por dónde, te lo dice y la mandas por correo. Nunca le llega a quien pidió que no le escribamos. Si es la primera vez que le escribimos por el número de seguimiento, el mensaje dice cómo dejar de recibir (responder BAJA)."
   },
   {
    "id": "facturado-por-dia",
@@ -1776,6 +1828,55 @@
    ]
   },
   {
+   "id": "camila-correo-libre",
+   "categoria": "clientes",
+   "grupo": "Correo",
+   "titulo": "Enviar un correo libre a los clientes (una imagen y tu texto)",
+   "logras": "En Marketing › Camila tocas «Nueva campaña» y escoges «Correo libre». Escribes el asunto y el texto como en un mensaje, subes una imagen si quieres (y dices qué se ve en ella), eliges el botón («Escríbenos por WhatsApp», un enlace a la página de D'CASA o ninguno) y a quién va. Miras «Previsualizar» en celular y computadora, te mandas una prueba y tocas «Enviar a N clientes». Sale con la marca de D'CASA y solo a quienes dijeron que sí.",
+   "nota": "El texto lo escribes tú: ahí la IA no escribe. Puedes poner ofertas y cifras; la pantalla te las muestra para que las revises antes de enviar. No se puede usar «remate», gritos en mayúsculas ni el trato de usted. A cada cliente le llega un correo de campaña cada 15 días como mucho. Si «Enviar correos a clientes» está apagado en Ajustes, no sale ninguna campaña (la prueba a tu correo sí). Es del rol Marketing, de Gerencia y de los administradores.",
+   "destino": {
+    "menu": "dcasa_camila.menu_camila"
+   },
+   "brian": "Prepara un correo libre para todos los que dieron permiso con este texto:",
+   "palabras": [
+    "correo libre",
+    "correo con imagen",
+    "correo con texto",
+    "enviar oferta por correo",
+    "correo masivo",
+    "mandar un aviso a los clientes",
+    "correo con nuestra marca",
+    "camila",
+    "imagen y texto",
+    "boletin",
+    "promocion por correo"
+   ]
+  },
+  {
+   "id": "camila-tus-puntos",
+   "categoria": "clientes",
+   "grupo": "Correo",
+   "titulo": "Recordarles a los socios cuántos puntos tienen (correo «Tus puntos»)",
+   "logras": "En Marketing › Camila tocas «Nueva campaña» y escoges «Tus puntos». Queda un borrador con un texto corto que puedes cambiar; a cada socio le llega con sus puntos y cuánto valen en premios. Eliges a quién va (socios con puntos, o solo los que ya tienen para un premio), miras «Previsualizar», te mandas una prueba y tocas «Enviar».",
+   "nota": "Los puntos de cada socio salen de su libro de puntos en el momento de enviar. A quien no tiene puntos, o no tiene un nombre que se pueda poner en el saludo, no le llega: la pantalla dice cuántos quedan fuera y por qué. En la vista previa y en la prueba el nombre y los puntos son de ejemplo. Solo les llega a los socios que dijeron que sí a las novedades.",
+   "destino": {
+    "menu": "dcasa_camila.menu_camila"
+   },
+   "brian": "Prepara el recordatorio de puntos para los socios con puntos",
+   "palabras": [
+    "tus puntos",
+    "recordatorio de puntos",
+    "avisar puntos",
+    "correo de puntos",
+    "socios con puntos",
+    "cuantos puntos tiene",
+    "puntos por correo",
+    "camila",
+    "premios",
+    "recordar puntos a los clientes"
+   ]
+  },
+  {
    "id": "camila-permiso",
    "categoria": "clientes",
    "grupo": "Correo",
@@ -2486,29 +2587,60 @@
    "categoria": "clientes",
    "grupo": "Socios",
    "titulo": "Entregar un premio que un socio canjeó",
-   "logras": "Buscas el código del canje y lo marcas como entregado.",
+   "logras": "Buscas el canje por el código, el nombre o el celular del cliente y tocas «Entregar» en su fila.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_canjes"
    },
+   "nota": "Es para los premios de producto. Un descuento se cobra en la venta, con «Cobrar premio».",
    "palabras": [
     "premio",
     "canje",
-    "entregar premio"
+    "entregar premio",
+    "codigo del premio"
    ]
   },
   {
    "id": "premios",
    "categoria": "clientes",
    "grupo": "Socios",
-   "titulo": "Crear o cambiar los premios de Socios",
-   "logras": "Defines qué premios se pueden canjear y por cuántos puntos.",
+   "titulo": "Poner un premio nuevo para los socios",
+   "logras": "Armas un premio en tres preguntas: qué regalas (un producto de la tienda o un descuento), cuál y cuántos puntos pide. Los puntos ya vienen sugeridos y la pantalla te avisa si el premio te sale caro.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_premios"
    },
+   "pasos": [
+    {
+     "texto": "Abre Socios › Configuración › Premios y toca «Nuevo».",
+     "destino": {
+      "menu": "dcasa_socios.menu_dcasa_premios"
+     }
+    },
+    {
+     "texto": "Escoge «Un producto de la tienda» o «Un descuento en su compra».",
+     "destino": null
+    },
+    {
+     "texto": "Producto: escribe su nombre y elígelo (el nombre, la foto y el costo se llenan solos). Descuento: escribe de cuántos dólares es. Toca «Siguiente».",
+     "destino": null
+    },
+    {
+     "texto": "Revisa los puntos sugeridos (los puedes cambiar). Si sale un «Ojo» en rojo, es que esos puntos valen menos de lo que el premio le cuesta a D'CASA: te avisa, no te frena.",
+     "destino": null
+    },
+    {
+     "texto": "Toca «Crear premio». Si hay pocas unidades o quieres una línea para el cliente, antes toca «Agregar detalles».",
+     "destino": null
+    }
+   ],
+   "nota": "Solo Gerencia. Un descuento que pida menos del mínimo del programa no se puede crear, porque nadie podría pedirlo.",
    "palabras": [
     "premios",
+    "nuevo premio",
     "puntos necesarios",
-    "catalogo de premios"
+    "catalogo de premios",
+    "regalo",
+    "canjear",
+    "descuento con puntos"
    ]
   },
   {
@@ -2524,6 +2656,69 @@
     "pasivo",
     "deuda de puntos",
     "cuanto cuestan los puntos"
+   ]
+  },
+  {
+   "id": "socios-ranking",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Ver qué socios tienen más puntos",
+   "logras": "La lista de socios de mayor a menor puntos: cuánto ganó cada uno, cuánto usó en premios, cuántas compras tiene, cuándo compró por última vez y con qué vendedora. Puedes filtrar (con puntos, deben puntos, sin reclamar su cuenta, sin compras, no compran hace 3 meses) y agrupar por vendedora o por mes de alta.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_socios_ranking"
+   },
+   "nota": "Solo Gerencia, porque suma las compras de todas las vendedoras. Es solo para mirar: para corregir puntos toca «Ver ficha» y usa «Ajustar puntos» en la pestaña Socio D'CASA. Puntos = ganados menos usados en premios; un premio cancelado o vencido devuelve sus puntos.",
+   "palabras": [
+    "ranking",
+    "mejores clientes",
+    "más puntos",
+    "top de socios",
+    "quien tiene mas puntos",
+    "clientes que no compran",
+    "puntos sin reclamar",
+    "deben puntos",
+    "saldo negativo"
+   ]
+  },
+  {
+   "id": "socios-misiones",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Ver quién ganó puntos por las misiones (registrarse, completar datos, reseña)",
+   "logras": "En el libro de puntos, con el filtro «Misiones», ves cada misión pagada: a quién, cuál y cuándo. Cada socio la gana una sola vez.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_movimientos",
+    "contexto": {
+     "search_default_misiones": 1
+    }
+   },
+   "nota": "Las cifras están en las reglas del programa (puntos.json, sección «misiones»). Los puntos de misiones se ven en el saldo enseguida, pero el socio los puede usar después de su primera compra que sume puntos. Quien llegó invitado no gana «registrarse»: gana el bono por venir invitado con su primera compra. Para quitar una misión se usa «Ajustar puntos» (un ajuste contrario con motivo); esa misión ya no se vuelve a pagar.",
+   "palabras": [
+    "misiones",
+    "puntos por registrarse",
+    "completar datos",
+    "reseña",
+    "puntos extra",
+    "candado",
+    "puntos que puede usar"
+   ]
+  },
+  {
+   "id": "socios-correo-verificado",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Saber si un socio verificó su correo y cuántos puntos puede usar",
+   "logras": "En la ficha del cliente, pestaña «Socio D'CASA», ves «Correo verificado el», las «Misiones hechas» y los «Puntos que puede usar».",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_socios"
+   },
+   "nota": "Nadie del equipo marca un correo como verificado: lo hace el socio con el enlace que le llega desde Mi cuenta › Mis datos (sirve una vez y vence a las 48 horas). Si cambias su correo, deja de estar verificado.",
+   "palabras": [
+    "correo verificado",
+    "verificar correo",
+    "misiones",
+    "puntos que puede usar",
+    "no puede canjear"
    ]
   },
   {
@@ -2774,6 +2969,26 @@
    ]
   },
   {
+   "id": "juan-whatsapp-seguimiento",
+   "categoria": "tienda",
+   "grupo": "Juan (el asistente de los clientes)",
+   "titulo": "Seguir a un cliente por el WhatsApp de seguimiento",
+   "logras": "Cuando un cliente del WhatsApp oficial ya no escribe hace más de 24 horas (Meta no deja contestarle), le escribes desde el número del QR. Lo propone Sofía con un mensaje listo, o lo haces desde su ficha con «WhatsApp». Su respuesta llega a Conversaciones y la atienden Juan o la vendedora, y Juan sabe lo que ya se había hablado.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
+   },
+   "palabras": [
+    "whatsapp de seguimiento",
+    "whatsapp qr",
+    "24 horas",
+    "ventana de 24 horas",
+    "cliente caliente",
+    "volver a escribir",
+    "segundo numero"
+   ],
+   "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (de fábrica 10; con 0 no hay tope, pero el puente de WhatsApp tiene su propio tope de 15 que hay que cambiar también allá), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
+  },
+  {
    "id": "juan-cotizaciones-vencen",
    "categoria": "tienda",
    "grupo": "Conversaciones",
@@ -2807,6 +3022,26 @@
     "respuestas",
     "entrenar",
     "preguntas frecuentes"
+   ]
+  },
+  {
+   "id": "juan-nombres-y-paginas",
+   "categoria": "tienda",
+   "grupo": "Conversaciones",
+   "titulo": "Decirle a Juan y a la Zona qué tiendas no nombrar y qué páginas sí pueden mandar",
+   "logras": "En Ajustes de Juan, en «Textos», escribes (una por línea) las otras tiendas que Juan y la Zona de Ataque nunca nombran y las páginas que sí se pueden mandar a un cliente además de dcasapty.com. Si un mensaje nombra una de esas tiendas o trae un enlace que no está en la lista, la guardia le quita esa parte antes de que salga.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
+   },
+   "nota": "Las dos listas vienen vacías: pon solo lo que tú conozcas. Un nombre o una página por línea; las páginas sin «https://» (por ejemplo tienda.ejemplo.com). Solo Gerencia las cambia. La guardia también quita sola los números de teléfono o de cuenta que no sean los de D'CASA y cualquier enlace raro, aunque no los hayas puesto aquí.",
+   "palabras": [
+    "competencia",
+    "otras tiendas",
+    "no nombrar",
+    "paginas permitidas",
+    "enlaces",
+    "guardia de juan",
+    "palabras prohibidas"
    ]
   },
   {
@@ -2886,7 +3121,8 @@
     "comentarios de clientes",
     "aprobar opinion",
     "calificaciones"
-   ]
+   ],
+   "nota": "Al publicar la primera opinión de un socio en dcasapty.com, gana los puntos de la misión «Dejar una reseña» (una sola vez, sean las estrellas que sean). «No publicar» no da puntos."
   },
   {
    "id": "horario-tienda",
@@ -3401,6 +3637,36 @@
    ]
   },
   {
+   "id": "agentes-ia",
+   "categoria": "administrar",
+   "grupo": "Brian",
+   "titulo": "Crear, ver y quitar los agentes de IA y sus llaves",
+   "logras": "En Brian › Agentes de IA creas a cada agente (Hark, Claude, Grok Bot…) con su llave, ves cuáles están activos, cuándo hicieron algo por última vez, cuántas acciones llevan hoy y cuáles esperan tu permiso, y los frenas a todos con «Pausar agentes». La misma pantalla trae la dirección del MCP y cómo pegar la llave en el programa del agente.",
+   "nota": "Solo Gerencia y administración; reanudar a los agentes pausados es solo de Gerencia. La llave se muestra una sola vez: cópiala y guárdala, porque no se vuelve a ver (si se pierde, «Renovar llave»). Una llave global, la que se crea en «Mis preferencias», no sirve: el MCP la rechaza. «Desactivar» archiva al agente y quita sus llaves, pero lo que hizo se conserva.",
+   "destino": {
+    "menu": "dcasa_brian.menu_brian_agentes"
+   },
+   "brian": "¿Los agentes de IA están pausados?",
+   "palabras": [
+    "agentes de ia",
+    "agente",
+    "hark",
+    "grok",
+    "claude",
+    "chatgpt",
+    "muse",
+    "llave",
+    "llave de api",
+    "mcp",
+    "pausar agentes",
+    "reanudar agentes",
+    "crear agente",
+    "quitar llave",
+    "renovar llave",
+    "conectar un agente"
+   ]
+  },
+  {
    "id": "brian-notas-de-voz",
    "categoria": "administrar",
    "grupo": "Brian",
@@ -3534,6 +3800,161 @@
     "puntos",
     "factura corregida",
     "compra anulada"
+   ]
+  },
+  {
+   "id": "puntos-cambiaron-solos",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Por qué cambiaron los puntos de un cliente (pago quitado, devolución, pedido cancelado)",
+   "logras": "En el libro de puntos ves cada movimiento con su motivo. Si se quita o se cancela el pago de una factura, sus puntos se anulan y vuelven cuando se paga otra vez (una sola vez). Si cancelas un pedido que usó un premio y su factura sigue publicada, los puntos del premio vuelven al hacer la nota de crédito por el total. Si una devolución deja al cliente sin puntos suficientes, el premio que tenía pedido se cancela y lo puede pedir de nuevo.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_movimientos"
+   },
+   "nota": "La línea del premio en una cotización no se cambia: se quita y se cobra otra vez con «Cobrar premio». Quien quedó debiendo puntos sale en «Socios por puntos» con el filtro «Deben puntos» y no puede pedir premios hasta ponerse al día. Gerencia recibe un aviso cuando pasa algo de esto.",
+   "palabras": [
+    "puntos cambiaron",
+    "perdio puntos",
+    "se quito el pago",
+    "devolucion",
+    "nota de credito",
+    "pedido cancelado",
+    "premio cancelado",
+    "debe puntos",
+    "linea del premio"
+   ]
+  },
+  {
+   "id": "premios-tablero",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Pausar, duplicar u ordenar los premios",
+   "logras": "Ves todos los premios con su foto y sus puntos. Con un toque pausas uno (el cliente deja de verlo), lo vuelves a ofrecer o lo duplicas, y arrastrando las tarjetas cambias el orden en que salen.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_premios"
+   },
+   "nota": "«Así lo ve el cliente» abre el catálogo del sitio. Un premio pausado no se borra: queda con la marca «Pausado».",
+   "palabras": [
+    "pausar premio",
+    "quitar premio",
+    "duplicar premio",
+    "ordenar premios",
+    "premio agotado",
+    "como lo ve el cliente"
+   ]
+  },
+  {
+   "id": "premios-desde-producto",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Ofrecer un producto como premio",
+   "logras": "Desde la ficha del producto tocas «Ofrecer como premio» y se abren los pasos del premio con ese producto ya elegido.",
+   "destino": {
+    "menu": "sale.menu_product_template_action"
+   },
+   "nota": "Solo Gerencia. Si en la ficha hay muchos botones arriba, está dentro de «Más».",
+   "palabras": [
+    "ofrecer como premio",
+    "producto de premio",
+    "regalar producto"
+   ]
+  },
+  {
+   "id": "socio-atender",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Atender a un cliente que no puede entrar a sus puntos",
+   "logras": "Escribes su celular (con guion, con espacios o con +507) y ves en una tarjeta quién es, si está en el programa, si tiene PIN, si está bloqueado, sus puntos y los que puede usar, su correo y su última compra. Desde ahí lo afilias, le das acceso, lo desbloqueas o le reenvías la verificación de su correo.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Todo lo que hagas queda anotado en la ficha del cliente con tu nombre. Si salen dos fichas con el mismo celular, atiende la que dice «La del programa» y pídele a Gerencia que las una en Socios › Configuración › Posibles duplicados.",
+   "palabras": [
+    "no puede entrar",
+    "atender socio",
+    "mostrador",
+    "buscar por celular",
+    "puntos del cliente",
+    "mi cuenta no abre",
+    "socio"
+   ]
+  },
+  {
+   "id": "socio-afiliar",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Afiliar a un cliente al programa de socios",
+   "logras": "Buscas su celular en «Atender a un socio». Si ya es cliente, tocas «Afiliar»; si no sale nadie, escribes su nombre y tocas «Crear ficha y afiliar». Queda con su código de socio y sus compras pagadas le suman puntos. Después le das acceso para que elija su PIN.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Un celular, una persona: si ese celular ya es de otra ficha, no se crea otra. Afiliar no le pone PIN ni acepta los términos por nadie: eso lo hace el cliente al elegir su PIN.",
+   "palabras": [
+    "afiliar",
+    "inscribir",
+    "hacer socio",
+    "registrar socio",
+    "cliente nuevo",
+    "programa de puntos"
+   ]
+  },
+  {
+   "id": "socio-olvido-pin",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Un cliente olvidó su PIN o nunca ha entrado",
+   "logras": "En «Atender a un socio» tocas «Dar acceso» (o «Restablecer PIN») y eliges «Por correo»: le llega el enlace a su correo verificado y elige su PIN él mismo. Si no tiene correo verificado, pídele a Gerencia que se lo dé por WhatsApp (se abre WhatsApp con el mensaje listo y solo toca enviar) o con un código.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Nadie del equipo ve ni elige un PIN. El enlace vale 30 minutos, sirve una sola vez y solo sirve el último que generes. El WhatsApp y el código para dictar en el mostrador los da solo Gerencia. El cliente también puede hacerlo solo en dcasapty.com/mi-cuenta, con «¿Olvidaste tu PIN?», si su correo está verificado.",
+   "palabras": [
+    "olvido su pin",
+    "restablecer pin",
+    "reiniciar pin",
+    "dar acceso",
+    "clave del socio",
+    "no recuerda el pin",
+    "codigo para el pin"
+   ]
+  },
+  {
+   "id": "socio-desbloquear",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Desbloquear la cuenta de un socio",
+   "logras": "Cuando un cliente escribe mal su PIN varias veces, su cuenta se bloquea un rato. En «Atender a un socio» su tarjeta dice «Bloqueada»: tocas «Desbloquear» y puede volver a intentar. Si no recuerda su PIN, mejor «Restablecer PIN»: eso también quita el bloqueo.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "El bloqueo también se quita solo: 15 minutos después de 5 intentos fallidos y 24 horas después de 10.",
+   "palabras": [
+    "bloqueada",
+    "desbloquear",
+    "candado",
+    "muchos intentos",
+    "cuenta bloqueada"
+   ]
+  },
+  {
+   "id": "socio-cambio-numero",
+   "categoria": "clientes",
+   "grupo": "Socios",
+   "titulo": "Un socio cambió de número de celular",
+   "logras": "En «Atender a un socio» buscas su ficha, tocas «Cambió de número» y escribes el celular nuevo. Desde ese momento entra con el número nuevo y su PIN de siempre.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_atender"
+   },
+   "nota": "Solo Gerencia, con la persona enfrente y su cédula a la vista. Queda anotado en su ficha con el celular de antes. El número nuevo no puede ser de otra ficha.",
+   "palabras": [
+    "cambio de numero",
+    "celular nuevo",
+    "cambiar celular del socio",
+    "numero nuevo"
+   ],
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
    ]
   },
   {
@@ -3788,8 +4209,8 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Que Sofía te diga qué hacer hoy con tus clientes",
-   "logras": "Sofía revisa el CRM cada mañana (o cuando tocas «Organizar con Sofía» arriba del tablero del CRM) y te propone: a quién contestar, a quién escribirle, qué cotización vence y a qué cliente pedirle su nombre y su correo. Lo urgente sale arriba, en «Hoy sin falta»; con los botones de «Qué mirar» ves un solo tipo (Gerencia también por vendedora). El mensaje ya viene escrito: lo cambias con «Editar» si quieres y tocas «Abrir el chat con este mensaje» o «Enviar ya». Cuando el cliente te contesta su nombre, su correo o su cumpleaños, toca «Revisar ahora»: Sofía te muestra «Guarda sus datos», los revisas y tocas «Guardar y responderle» (se guardan y se abre su chat con un borrador para darle las gracias y seguir con la venta) o «Solo guardar». Nada sale ni se guarda sin que tú lo apruebes.",
-   "nota": "Cada vendedora ve solo lo suyo. Gerencia ve todo y además aprueba cómo repartir las oportunidades sin vendedora. Lo que descartas no vuelve en unos días. Cuando no queda nada, Sofía dice «Todo al día».",
+   "logras": "Sofía revisa el CRM cada mañana (o cuando tocas «Organizar con Sofía» arriba del tablero del CRM) y te propone: a quién contestar, a quién escribirle, qué cotización vence y a qué cliente pedirle su nombre y su correo. Lo urgente sale arriba, en «Hoy sin falta»; con los botones de «Qué mirar» ves un solo tipo (Gerencia también por vendedora). El mensaje ya viene escrito: lo cambias con «Editar» si quieres y tocas «Abrir el chat con este mensaje» o «Enviar ya». Si un cliente caliente del WhatsApp oficial ya no se puede contestar (pasaron 24 horas), Sofía te propone seguirlo por el WhatsApp de seguimiento (el otro número) en vez de llamarlo: tocas «Seguir por WhatsApp de seguimiento» y se abre ese chat. Cuando el cliente te contesta su nombre, su correo o su cumpleaños, toca «Revisar ahora»: Sofía te muestra «Guarda sus datos», los revisas y tocas «Guardar y responderle» (se guardan y se abre su chat con un borrador para darle las gracias y seguir con la venta) o «Solo guardar». Nada sale ni se guarda sin que tú lo apruebes.",
+   "nota": "Cada vendedora ve solo lo suyo. Gerencia ve todo y además aprueba cómo repartir las oportunidades sin vendedora. Lo que descartas no vuelve en unos días. Cuando no queda nada, Sofía dice «Todo al día». Si una mañana Sofía no revisa el CRM (90 minutos después de abrir), Gerencia recibe un aviso por Telegram; mientras tanto cada quien puede tocar «Revisar ahora». Los minutos se cambian en Ajustes de Juan › Sofía («Avisar a Gerencia si Sofía no revisó»; con 0 no avisa).",
    "destino": {
     "menu": "dcasa_sofia.menu_sofia"
    },
@@ -3811,7 +4232,10 @@
     "prioridades del dia",
     "hoy sin falta",
     "filtrar por vendedora",
-    "asistente del crm"
+    "asistente del crm",
+    "whatsapp de seguimiento",
+    "sofia no reviso",
+    "aviso de sofia"
    ]
   },
   {
@@ -3819,7 +4243,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cambiar los mensajes que propone Sofía",
-   "logras": "En CRM › Configuración › Sofía › Mensajes de Sofía cambias el texto de cada mensaje (seguimiento, cotización que vence, pedir datos). Puedes usar {nombre}, {vendedora}, {interes}, {cotizacion}, {vence}, {para_cuando} y {que_falta}.",
+   "logras": "En CRM › Configuración › Sofía › Mensajes de Sofía cambias el texto de respaldo de cada mensaje (seguimiento, cotización que vence, pedir datos, WhatsApp de seguimiento). Sofía escribe cada mensaje con IA mirando la conversación del cliente y la vendedora lo ve con una etiqueta «Escrito por IA»; la puede editar o pedir que lo redacte de nuevo. Este texto de siempre solo sale cuando la IA no está o no sirve. Puedes usar {nombre}, {vendedora}, {interes}, {cotizacion}, {vence}, {para_cuando}, {que_falta} y {apartado} (el número del pedido apartado).",
    "nota": "Solo Gerencia. No pongas precios ni cifras: eso lo confirma la vendedora con las reglas vigentes. Los ajustes (revisar cada mañana, el resumen por Telegram) están en Ajustes de Juan, en el grupo «Sofía».",
    "destino": {
     "menu": "dcasa_sofia.menu_sofia_plantillas"
@@ -3830,6 +4254,242 @@
     "cambiar mensaje",
     "texto del seguimiento",
     "sofia ajustes"
+   ]
+  },
+  {
+   "id": "zona-ataque",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros (Mis casos, Todos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Esperan persona) te dejan ver una parte de la lista. Cada tarjeta dice por qué cayó ahí, cuánto lleva sin respuesta, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» te deja elegir el motivo y listo. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites, «Ráfaga» te lleva de a un cliente con un toque cada uno, «Lote de hoy» es la lista que armó Sofía: la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
+   "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy y las horas que llevas conectada. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿Qué clientes tiene la Zona de Ataque?",
+   "palabras": [
+    "zona de ataque",
+    "cerrar venta",
+    "nuevo cliente",
+    "tres versiones del mensaje",
+    "rafaga",
+    "lote de hoy",
+    "comprobante a caja",
+    "ataque",
+    "cerrar ventas",
+    "seguimiento",
+    "cotizaciones sin pagar",
+    "clientes sin respuesta",
+    "whatsapp de seguimiento",
+    "qr",
+    "boton rojo",
+    "pausar",
+    "persona de la zona",
+    "cola de seguimiento",
+    "programar mensaje",
+    "tomar el cliente",
+    "devolver al asistente",
+    "descartar cliente",
+    "clientes que contestaron",
+    "tablero de la zona"
+   ]
+  },
+  {
+   "id": "zona-ataque-ajustes",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente y las palabras que cuentan como intención de compra. Todo viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "palabras": [
+    "ajustes de la zona",
+    "descuento de la zona",
+    "boton rojo",
+    "pausar la zona",
+    "reanudar la zona",
+    "personas nuevas por dia",
+    "senales de compra",
+    "intencion de compra",
+    "orden de la cola"
+   ]
+  },
+  {
+   "id": "zona-puesta-en-marcha",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver qué falta encender para que la Zona de Ataque funcione",
+   "logras": "En CRM › Zona de Ataque › Puesta en marcha ves, en una lista corta y en palabras sencillas, qué falta llenar o encender para que cada cosa de la Zona funcione. Arriba te dice si todo está listo o cuántas cosas te faltan. Abajo hay grupos que puedes abrir y cerrar (quién trabaja la Zona, el WhatsApp de seguimiento, cerrar las ventas, a quién le pasa Sofía, y los resultados y avisos). Cada cosa dice qué es, qué pasa si falta, cómo está ahora (listo, falta, con cuidado u opcional) y trae un botón que te lleva a la pantalla exacta donde se arregla. El botón «Comprobar de nuevo» vuelve a mirar todo.",
+   "nota": "Solo Gerencia y administración. Es solo una guía: desde esa pantalla no se enciende ni se cambia nada, y no te dice qué número poner; eso lo decides tú en cada ajuste. Si algo no se puede comprobar en ese momento, dice «No pude comprobarlo» en vez de adivinar. El tope de personas nuevas por día del puente de WhatsApp se confirma aparte: la pantalla te lo recuerda cuando lo dejas sin tope. Si no ves el botón de una cosa, es porque la arregla un administrador.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_puesta"
+   },
+   "brian": "¿Qué le falta a la Zona de Ataque para funcionar?",
+   "palabras": [
+    "puesta en marcha",
+    "poner en marcha la zona",
+    "que falta para la zona",
+    "que falta encender",
+    "zona de ataque",
+    "configurar la zona",
+    "tope por hora",
+    "rafaga apagada",
+    "lote apagado",
+    "whatsapp de seguimiento",
+    "lista de pendientes de la zona"
+   ]
+  },
+  {
+   "id": "zona-comprobantes",
+   "categoria": "facturar",
+   "grupo": "Cobrar",
+   "titulo": "Validar los comprobantes de pago de la Zona de Ataque",
+   "logras": "En Facturación › Clientes › Comprobantes de la Zona ves los comprobantes que la persona de la Zona te manda cuando un cliente paga: la imagen queda al lado del pedido y del monto esperado. Si cuadra, tocas «Validar» y el pago queda registrado igual que con «Pagar»; si no, tocas «Rechazar» y escribes el motivo para que la persona le avise al cliente.",
+   "nota": "Solo Caja (y Gerencia o contabilidad) confirma un pago: la persona de la Zona y los agentes de IA solo mandan el comprobante o dejan su opinión de «cuadra» o «no cuadra», que no valida nada. El primer abono es de al menos la mitad del total; si es menos, lo registra Gerencia. El comprobante es un dato sensible: no se le muestra a ningún agente. Cuando el pago queda registrado, la venta vuelve sola al panel de ventas y le toca a una vendedora para la entrega.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_comprobantes"
+   },
+   "palabras": [
+    "comprobante",
+    "comprobantes de pago",
+    "validar un pago",
+    "rechazar un comprobante",
+    "zona de ataque",
+    "transferencia",
+    "yappy",
+    "el cliente ya pago",
+    "pago de la zona"
+   ],
+   "grupos": [
+    "dcasa_base.group_caja",
+    "account.group_account_user",
+    "account.group_account_manager",
+    "base.group_system"
+   ]
+  },
+  {
+   "id": "zona-ataque-cliente-propio",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Registrar un cliente que conseguiste tú (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque, con «Nuevo cliente», escribes el celular del cliente que conseguiste por tu cuenta (y su nombre, si lo sabes). Se crea su ficha —o se usa la que ya tiene ese celular, nunca se repite— y queda marcada «Cliente de la Zona». Entra a tu cola como «Lo consiguió la Zona por su cuenta»: se distingue de los que pasaron por Juan y por las vendedoras. El primer mensaje sale por el WhatsApp de seguimiento, con los mismos frenos que los demás.",
+   "nota": "Solo la persona de la Zona y Gerencia. La marca «Cliente de la Zona» no la ven las vendedoras. No se registra a alguien del equipo, a quien pidió que no le escribamos, a una ficha archivada, a quien ya está en la cola ni a quien ahora mismo está hablando con Juan o con una vendedora por el WhatsApp oficial: ese ya tiene quien lo atienda. Tampoco a quien ya tiene una cotización o un pedido abierto, una factura por cobrar, una compra anterior o un chat con una vendedora: su venta ya venía en camino y no sería de la Zona. Si de verdad lo consiguió la Zona, Gerencia lo registra escribiendo el motivo.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "cliente de la zona",
+    "cliente propio",
+    "registrar cliente",
+    "nuevo cliente de la zona",
+    "consiguio por su cuenta",
+    "ficha marcada"
+   ]
+  },
+  {
+   "id": "zona-ataque-envio-masivo",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Aprobar el envío masivo del día (Zona de Ataque)",
+   "logras": "Cada mañana Sofía arma la lista de los clientes nuevos a los que hoy se les puede escribir por el WhatsApp de seguimiento. La ves cliente por cliente, con el mensaje exacto que le llegaría y a qué hora saldría. Cada mensaje lo escribe la IA leyendo lo que ese cliente conversó, y debajo dice «Escrito por IA» (o «Plantilla de respaldo» si la IA no pudo): puedes pedir «Redactar de nuevo con IA» o editarlo tú. Quitas a quien no quieras y, cuando está bien, la apruebas tú sola. Lo que no cabe en el límite por hora queda programado y cada cliente dice cuándo sale. Después ves cuántos contestaron, cuántos compraron y cuántos pidieron que no les escribamos.",
+   "nota": "Solo la persona de la Zona aprueba (ni Gerencia ni un agente por ella) y solo su lista. No sale nada hasta que la apruebes, ni con el botón rojo puesto. Si apruebas antes de que la IA termine de escribir, esos mensajes salen con el texto de respaldo. Necesita que Gerencia haya puesto cuántos clientes por hora en Ajustes: viene vacío y sin ese número no se aprueba. A quien pidió que no le escribamos, o ya no tiene su cotización o su apartado, se le salta y la lista dice por qué.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿Cómo va el envío masivo de hoy en la Zona de Ataque?",
+   "palabras": [
+    "envio masivo",
+    "lista de sofia",
+    "lista de hoy",
+    "aprobar lista",
+    "mensajes personalizados",
+    "limite por hora",
+    "rafaga",
+    "bajas"
+   ]
+  },
+  {
+   "id": "zona-ataque-envio-masivo-lista",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver los envíos masivos y cambiar sus mensajes (Zona de Ataque)",
+   "logras": "En CRM › Configuración › Zona de Ataque › Envíos masivos ves cada lista (quién la aprobó, cuántos salieron, cuántos están programados o se saltaron y por qué) y, por cliente, si contestó, si compró o si pidió que no le escribamos. En «Mensajes del envío masivo» cambias el texto de respaldo (el que sale cuando la IA no pudo escribir el mensaje de un cliente); puedes usar {nombre}, {firma}, {producto}, {cotizacion}, {apartado} y {vence}. Al final siempre sale la frase para darse de baja.",
+   "nota": "Solo Gerencia. Los mensajes no llevan precios ni cifras (los montos los confirma la cotización) ni palabras como «remate». El número de clientes por hora de la ráfaga y del envío masivo se pone en Ajustes de la Zona de Ataque.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_lotes"
+   },
+   "palabras": [
+    "envios masivos",
+    "mensajes del envio masivo",
+    "cambiar mensaje masivo",
+    "resultados del envio",
+    "quien contesto",
+    "bajas del envio"
+   ]
+  },
+  {
+   "id": "zona-ataque-libro",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver lo que hizo la Zona de Ataque (libro, ruta del cliente y esfuerzo)",
+   "logras": "En CRM › Configuración › Zona de Ataque ves el libro de todo lo que pasó con cada cliente (quién, por qué canal y qué), la ruta del cliente (llegó por Juan, pasó a una vendedora, se venció la ventana, entró a la Zona, la Zona le escribió) y cuántos mensajes mandó cada persona por día y cuántas horas estuvo conectada.",
+   "nota": "Solo Gerencia. El libro no se edita ni se borra: un error se corrige con otro asiento.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_libro"
+   },
+   "palabras": [
+    "libro de la zona",
+    "ruta del cliente",
+    "esfuerzo",
+    "mensajes por dia",
+    "horas conectada",
+    "auditoria de la zona"
+   ]
+  },
+  {
+   "id": "zona-ataque-resultados",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver cuánto vende la Zona de Ataque y si se nota (Resultados)",
+   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona, el camino de los clientes (le pasaron, le escribió, respondió, compró), las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
+   "nota": "Solo Gerencia y administración. Una venta es de la Zona si se pagó completa hasta treinta días después del último mensaje que la Zona le mandó al cliente (o desde que cayó en la zona roja); un abono cuenta cuando se completa el pago y las devoluciones se restan. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_resultados"
+   },
+   "brian": "¿Cuánto ha vendido la Zona de Ataque este mes?",
+   "palabras": [
+    "resultados de la zona",
+    "cuanto vende la zona",
+    "tasa de cierre",
+    "antes y despues de la zona",
+    "recuperado",
+    "cotizaciones muertas",
+    "ventas atribuidas",
+    "ventas de la zona",
+    "embudo",
+    "ruta del cliente"
+   ]
+  },
+  {
+   "id": "zona-ataque-comision",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Poner la comisión de la Zona de Ataque y anotar lo que se le paga",
+   "logras": "En CRM › Configuración › Zona de Ataque › Cifras de la comisión pones lo que gana la Zona: la comisión de una venta que cierra directo (la misma de una vendedora), qué parte es de la Zona cuando la venta se divide con una vendedora y el bono por meta (sin techo ni umbral, porque no tiene salario). Todo viene vacío: mientras no pongas una cifra, no se calcula nada. Cada cambio guardado es una versión nueva que rige desde ese momento hacia adelante; lo ya acreditado no se recalcula. En Resultados, en la sección Comisión, ves lo ganado, lo pagado y lo que se le debe a cada persona, y con Anotar pago dejas escrito lo que ya le pagaste.",
+   "nota": "Solo Gerencia. El libro de la comisión no se edita ni se borra: un error se corrige con otro asiento, y una devolución resta con un asiento contrario. La parte de la vendedora en una venta dividida solo queda calculada y escrita; no se le mueve nada en su cuenta. La comisión del sitio web no se toca.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_comision_reglas"
+   },
+   "palabras": [
+    "comision de la zona",
+    "cifras de la comision",
+    "bono por meta de la zona",
+    "dividir la comision",
+    "pagar a la zona",
+    "libro de la comision",
+    "anotar pago"
    ]
   },
   {
@@ -4467,6 +5127,25 @@
     "cotizacion",
     "nota de entrega",
     "documentos"
+   ]
+  },
+  {
+   "id": "resenas-google",
+   "categoria": "facturar",
+   "grupo": "Documentos",
+   "titulo": "Invitar a los clientes a dejar una reseña en Google",
+   "logras": "La factura de venta lleva un QR con «¿Te gustó tu compra? Déjanos tu opinión en Google», y el mensaje de la factura por WhatsApp lleva el enlace.",
+   "destino": null,
+   "nota": "Ajustes › Empresas › D'CASA Panamá, pestaña «Documentos D'CASA», grupo «Reseñas en Google»: pega el enlace para pedir reseñas de tu Perfil de Empresa de Google (empieza con https://) y, si quieres, sube el QR que te da Google; si no lo subes, el sistema lo arma con el enlace. Vacío, no sale nada. Nunca se dan puntos por reseñas en Google: Google lo prohíbe y puede borrar las reseñas o castigar el perfil. Los puntos son solo por reseñas en dcasapty.com.",
+   "palabras": [
+    "reseñas",
+    "google",
+    "opiniones",
+    "google maps",
+    "perfil de empresa",
+    "qr de google",
+    "pedir reseña",
+    "estrellas"
    ]
   },
   {

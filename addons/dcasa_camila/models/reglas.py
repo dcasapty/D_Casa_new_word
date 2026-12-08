@@ -61,6 +61,10 @@ CHIPS = [
     ('calientes', 'Calientes del CRM'),
     ('nuevos', 'Recién agregados (30 días)'),
     ('antiguos', 'Clientes de hace más de un año'),
+    # Socios (2026-12-03): el saldo es la suma del libro de puntos al momento de mirar; «para un premio» usa el mínimo
+    # para canjear de ``puntos.json`` (si allí no hay cifra, ese chip no existe).
+    ('con_puntos', 'Socios con puntos'),
+    ('para_premio', 'Socios con puntos para un premio'),
 ]
 CHIPS_VALIDOS = frozenset(clave for clave, _nombre in CHIPS)
 

@@ -14,6 +14,7 @@ import json
 import re
 import secrets
 from datetime import timedelta
+from fractions import Fraction
 from pathlib import Path
 
 PUNTOS_JSON = Path(__file__).resolve().parent.parent / 'data' / 'puntos.json'
@@ -29,6 +30,10 @@ VERSION_TERMINOS = 1
 
 # El candado contra fuerza bruta del PIN: a los 5 fallos, 15 minutos; a los 10, 24 horas.
 ESCALONES_CANDADO = ((5, 15), (10, 60 * 24))
+# La cuenta de fallos se borra sola si pasan estas horas SIN fallar desde el último fallo y desde que terminó el
+# bloqueo (lo que sea más tarde): quien se equivocó hace un mes no arranca hoy con el candado a medio cerrar. Quien
+# quiere adivinar un PIN sigue teniendo unos 10 intentos cada dos días.
+HORAS_DE_DESCANSO_DEL_CANDADO = 24
 
 
 class FaltaConfigurar(Exception):
@@ -136,6 +141,99 @@ def puntos_que_caben(centavos, reglas):
     return centavos * puntos_por_dolar_al_canjear(reglas) // 100
 
 
+# ---------------------------------------------------------------------------
+# Premios: cuántos puntos pedir por un premio y cuánto hay que comprar para ganarlos
+# ---------------------------------------------------------------------------
+
+def _hacia_arriba(fraccion):
+    """Entero más cercano hacia arriba de una fracción exacta (sin coma flotante)."""
+    return -((-fraccion.numerator) // fraccion.denominator)
+
+
+def puntos_para_centavos(centavos, reglas):
+    """Cuántos puntos SUGERIR por un premio que vale ``centavos``: la regla del canje (canje.puntosPorDolar) al
+    revés y hacia arriba, para que un premio nunca salga más barato en puntos que lo que vale. Es una sugerencia para
+    Gerencia (Socios > Premios), no una cifra del programa: quien arma el premio la puede cambiar."""
+    if not isinstance(centavos, int) or isinstance(centavos, bool) or centavos <= 0:
+        return 0
+    return _hacia_arriba(Fraction(centavos) * Fraction(str(puntos_por_dolar_al_canjear(reglas))) / 100)
+
+
+def compras_para_ganar(puntos, reglas):
+    """Cuánto tiene que comprar un cliente (centavos) para ganar ``puntos`` con sus compras: la regla de acumulación
+    (acumulacion.puntosPorDolar) al revés y hacia arriba. ``None`` si esa regla no está definida o no hay puntos."""
+    if not isinstance(puntos, int) or isinstance(puntos, bool) or puntos <= 0 or falta_para_acreditar(reglas):
+        return None
+    return _hacia_arriba(Fraction(puntos) * 100 / Fraction(str(reglas['acumulacion']['puntosPorDolar'])))
+
+
+# ---------------------------------------------------------------------------
+# Misiones (sección «misiones» de puntos.json, versión 6)
+# ---------------------------------------------------------------------------
+
+# Las misiones que el código sabe comprobar, en el orden en que se enseñan.
+MISIONES = ('registro', 'perfil', 'resena')
+# Lo que puede pedir la misión «perfil» (misiones.perfil.campos).
+CAMPOS_PERFIL = ('correoVerificado', 'cumpleanos')
+
+
+def _puntos_validos(valor):
+    """Una cifra de puntos usable: entero mayor que cero. ``null``, ``PENDIENTE`` o un cero apagan."""
+    return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0
+
+
+def campos_del_perfil(reglas):
+    """Lo que exige la misión «perfil», o ``()`` si la lista falta, está vacía o trae algo que el código no sabe
+    comprobar: entonces la misión no se paga (mejor apagada que pagada por algo que nadie revisó)."""
+    campos = ((reglas.get('misiones') or {}).get('perfil') or {}).get('campos')
+    if not isinstance(campos, list) or not campos or any(c not in CAMPOS_PERFIL for c in campos):
+        return ()
+    return tuple(dict.fromkeys(campos))
+
+
+def misiones_activas(reglas):
+    """``{misión: puntos}`` de las misiones con cifra, en el orden de ``MISIONES``. Una en ``null`` no existe."""
+    seccion = reglas.get('misiones') or {}
+    activas = {}
+    for clave in MISIONES:
+        puntos = (seccion.get(clave) or {}).get('puntos')
+        if not _puntos_validos(puntos):
+            continue
+        if clave == 'perfil' and not campos_del_perfil(reglas):
+            continue
+        activas[clave] = puntos
+    return activas
+
+
+def saldo_canjeable(saldo_actual, puntos_de_misiones, ya_compro):
+    """Lo que el socio puede USAR hoy. Los puntos de misiones se ven en el saldo pero no se canjean hasta su primera
+    compra que dio puntos: antes de eso, el saldo menos lo que ganó con misiones (nunca menos de cero)."""
+    if ya_compro or puntos_de_misiones <= 0:
+        return max(0, saldo_actual)
+    return max(0, saldo_actual - puntos_de_misiones)
+
+
+# Cuánto vale el enlace para verificar el correo. No es una cifra de puntos: es seguridad, como el candado del PIN.
+HORAS_ENLACE_CORREO = 48
+# Cada cuánto se puede pedir otro enlace (que nadie use el botón para llenarle de correos el buzón a alguien).
+MINUTOS_ENTRE_ENLACES = 5
+
+# Cuántas veces por hora puede una cuenta probar a guardar un correo desde Mi cuenta (que nadie la use para averiguar
+# qué correos son de otros clientes, ni para mandar correos a direcciones ajenas).
+CORREOS_POR_HORA = 5
+
+# «Olvidé mi PIN» y «Atender a un socio» (models/acceso.py). Tampoco son cifras de puntos: son seguridad.
+# Cuánto vale el enlace con que el cliente elige un PIN nuevo (le llega por correo o por WhatsApp)…
+MINUTOS_ENLACE_PIN = 30
+# …y el código que la vendedora le dicta en el mostrador (más corto: el cliente está ahí mismo).
+MINUTOS_CODIGO_PIN = 15
+LARGO_CODIGO_PIN = 8
+# Códigos o celulares equivocados antes de que ese enlace o ese código deje de servir.
+INTENTOS_ACCESO = 5
+# Correos de «Olvidé mi PIN» por hora en todo el sitio: que nadie gaste con eso el cupo de correos de las facturas.
+ENLACES_PIN_POR_HORA = 40
+
+
 def como_dolares(centavos):
     signo = '-' if centavos < 0 else ''
     enteros, resto = divmod(abs(centavos), 100)
@@ -183,6 +281,15 @@ def solo_digitos(valor):
     return re.sub(r'\D', '', valor or '')
 
 
+def entero_ascii(valor):
+    """El entero que escribió alguien en un formulario o en una dirección (``'12'``), o ``None`` si no son solo las
+    cifras 0-9 (o son demasiadas). Nunca lanza: ``str.isdigit()`` da True para «²» y otros signos, y ``int()``
+    revienta con ellos (y con un número de miles de cifras): una página no puede dar 500 por lo que escribe un
+    visitante."""
+    texto = valor.strip() if isinstance(valor, str) else ''
+    return int(texto) if texto.isascii() and texto.isdigit() and len(texto) <= 18 else None
+
+
 def celular_normal(valor):
     """Los ocho dígitos nacionales: '+507 6026-1919' y '60261919' son la misma persona."""
     digitos = solo_digitos(valor)
@@ -198,6 +305,29 @@ def celular_valido(normal):
     return bool(re.fullmatch(r'[234567]\d{7}', normal or ''))
 
 
+def celular_de_mostrador(valor):
+    """El celular como lo teclea la vendedora («6123-4567», «6123 4567», «+507 6123-4567», «50761234567»,
+    «0050761234567») en sus ocho dígitos, o ``''`` si no es un número de Panamá. A diferencia de ``celular_normal``
+    no recorta un número largo: uno de otro país no se confunde con uno de aquí."""
+    digitos = solo_digitos(valor)
+    if digitos.startswith('00'):
+        digitos = digitos[2:]
+    if len(digitos) == 11 and digitos.startswith('507'):
+        digitos = digitos[3:]
+    return digitos if celular_valido(digitos) else ''
+
+
+def nuevo_codigo_pin():
+    """El código de un solo uso que la vendedora le dicta al cliente para que elija su PIN: solo números."""
+    return ''.join(secrets.choice('0123456789') for _ in range(LARGO_CODIGO_PIN))
+
+
+def codigo_pin_fmt(codigo):
+    """'48219053' → '4821 9053': en dos grupos se dicta sin equivocarse."""
+    medio = LARGO_CODIGO_PIN // 2
+    return f'{codigo[:medio]} {codigo[medio:]}' if codigo and len(codigo) == LARGO_CODIGO_PIN else (codigo or '')
+
+
 EXPLICACION_PIN = {
     'largo': f'Tu PIN son {LARGO_PIN} números.',
     'no-son-digitos': 'El PIN son solo números, sin letras ni espacios.',
@@ -211,7 +341,7 @@ def problema_del_pin(pin, celular=''):
     valor = (pin or '').strip()
     if len(valor) != LARGO_PIN:
         return 'largo'
-    if not valor.isdigit():
+    if not (valor.isascii() and valor.isdigit()):   # «²» pasa isdigit() y revienta int() más abajo
         return 'no-son-digitos'
     if len(set(valor)) == 1:
         return 'repetidos'
@@ -270,6 +400,16 @@ def bloqueo_tras(fallos, ahora):
 
 def sigue_bloqueada(bloqueado_hasta, ahora):
     return bool(bloqueado_hasta) and bloqueado_hasta > ahora
+
+
+def fallos_que_cuentan(fallos, ultimo_fallo, bloqueado_hasta, ahora):
+    """Los fallos que siguen contando. Vuelven a cero si la persona lleva ``HORAS_DE_DESCANSO_DEL_CANDADO`` sin fallar,
+    contadas desde su último fallo o desde que terminó el bloqueo (lo más tarde). Sin la hora del último fallo (fichas
+    de antes), cuenta desde el fin del bloqueo; si tampoco la hay, no se borra nada."""
+    desde = max((momento for momento in (ultimo_fallo, bloqueado_hasta) if momento), default=None)
+    if fallos and desde and ahora - desde >= timedelta(hours=HORAS_DE_DESCANSO_DEL_CANDADO):
+        return 0
+    return fallos or 0
 
 
 def cuanto_queda(bloqueado_hasta, ahora):

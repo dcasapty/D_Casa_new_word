@@ -10,6 +10,13 @@ TIPOS = [
     ('reverso', 'Reverso'),
     ('cumpleanos', 'Cumpleaños'),
     ('vencimiento', 'Vencimiento'),
+    ('mision', 'Misión'),
+]
+# Las misiones de puntos.json (sección «misiones»). Cada una se paga UNA sola vez por socio.
+MISIONES = [
+    ('registro', 'Registrarse'),
+    ('perfil', 'Completar sus datos'),
+    ('resena', 'Dejar una reseña'),
 ]
 
 
@@ -47,11 +54,20 @@ class DcasaMovimiento(models.Model):
     autor = fields.Char(required=True, readonly=True,
                         help="Usuario que lo registró, o 'sistema' / 'socio' para lo automático.")
     vence_en = fields.Datetime(readonly=True)
+    mision = fields.Selection(MISIONES, string='Misión', readonly=True,
+                              help='En un asiento de misión: cuál. Se paga una sola vez por socio.')
 
     _puntos_no_cero = models.Constraint(
         'CHECK(puntos <> 0)', 'Un asiento de cero puntos no dice nada: no se registra.')
     # Un reverso anula UN asiento, y una sola vez.
     _reversa_unica = models.Constraint('UNIQUE(reversa_id)', 'Ese asiento ya fue anulado.')
+    # Un asiento de misión dice cuál misión; ningún otro asiento lleva misión.
+    _mision_con_nombre = models.Constraint(
+        "CHECK((tipo = 'mision') = (mision IS NOT NULL))", 'Un asiento de misión dice cuál misión es.')
+    # Cada misión se paga una sola vez por socio, nunca dos: ni con dos clics, ni con dos procesos a la vez, ni aunque
+    # alguien la anule con un asiento contrario (el asiento anulado sigue en el libro y sigue ocupando su lugar).
+    _mision_una_vez = models.UniqueIndex(
+        "(partner_id, mision) WHERE tipo = 'mision'", 'Esa misión ya se pagó: cada misión es una sola vez por socio.')
 
     @api.constrains('tipo', 'motivo')
     def _check_motivo(self):

@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Los correos de Socios (models/correo_marca.py), con la marca D'CASA y el mismo aspecto que los de dcasa_correo
+         (layout_correo): tablas de 600 px con estilos en línea (sin <style>, sin JS, sin degradados ni sombras), logo
+         arriba, titular en azul, pocas líneas en tuteo, UN botón azul #1340B1 con letra blanca, «¿Dudas? Escríbenos por
+         WhatsApp» como enlace de texto y un pie corto. Sin amarillo: así nunca toca el blanco. El marco se dibuja aquí
+         porque dcasa_correo depende de dcasa_socios, no al revés.
+
+         Quien lo llama pone: titular, boton_texto, boton_url y, dentro, los párrafos (cada uno, un <p> con su estilo). -->
+    <template id="correo_marco" name="Socios: correo con la marca">
+<html lang="es">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="color-scheme" content="light"/>
+    <meta name="supported-color-schemes" content="light"/>
+</head>
+<body style="margin:0;padding:0;background-color:#F4F1EA;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#F4F1EA;opacity:0;" t-out="asunto"/>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#F4F1EA;">
+    <tr>
+        <td align="center" style="padding:24px 12px;">
+            <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:separate;background-color:#FFFFFF;border-radius:12px;">
+                <tr>
+                    <td align="center" style="padding:28px 24px 4px 24px;">
+                        <a t-att-href="marca['base'] or None" style="text-decoration:none;"><img t-att-src="marca['logo']" width="150" alt="D'CASA" style="display:block;width:150px;max-width:150px;height:auto;border:0;"/></a>
+                    </td>
+                </tr>
+                <tr>
+                    <td align="center" style="padding:18px 28px 0 28px;">
+                        <h1 style="margin:0;font-family:Anton, Impact, 'Arial Narrow Bold', Arial, sans-serif;font-size:26px;line-height:1.2;font-weight:normal;letter-spacing:0.5px;text-transform:uppercase;color:#1340B1;" t-out="titular"/>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:18px 28px 4px 28px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.55;color:#1B2233;">
+                        <t t-out="0"/>
+                    </td>
+                </tr>
+                <tr>
+                    <td align="center" style="padding:20px 28px 8px 28px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
+                            <tr>
+                                <td align="center" bgcolor="#1340B1" style="background-color:#1340B1;border-radius:8px;">
+                                    <a t-att-href="boton_url" target="_blank" style="display:inline-block;padding:14px 32px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:16px;font-weight:bold;line-height:1.2;color:#FFFFFF;text-decoration:none;border-radius:8px;" t-out="boton_texto"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr t-if="marca['whatsapp']">
+                    <td align="center" style="padding:6px 28px 28px 28px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:14px;line-height:1.5;">
+                        <a t-att-href="marca['whatsapp']" target="_blank" style="color:#1340B1;text-decoration:underline;">¿Dudas? Escríbenos por WhatsApp</a>
+                    </td>
+                </tr>
+                <tr t-else="">
+                    <td style="padding:0 0 20px 0;font-size:1px;line-height:1px;">&#160;</td>
+                </tr>
+            </table>
+            <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+                <tr>
+                    <td align="center" style="padding:18px 24px 4px 24px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:12px;line-height:1.6;color:#4A5163;">
+                        <span style="font-weight:bold;color:#1B2233;" t-out="marca['pie']['nombre']"/>
+                        <t t-if="marca['pie']['direccion']"><br/><t t-out="marca['pie']['direccion']"/></t>
+                        <t t-if="marca['pie']['whatsapp']"><br/>WhatsApp <t t-out="marca['pie']['whatsapp']"/></t>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
+    </template>
+
+    <!-- Verificar la dirección del socio (misión «completar tus datos», models/misiones.py). -->
+    <template id="correo_verificar" name="Socios: verificar el correo">
+        <t t-call="dcasa_socios.correo_marco">
+            <t t-set="titular">Confirma tu correo</t>
+            <t t-set="boton_texto">Confirmar mi correo</t>
+            <t t-set="boton_url" t-value="url"/>
+            <p style="margin:0 0 12px 0;"><t t-if="nombre">¡Hola, <t t-out="nombre"/>!</t><t t-else="">¡Hola!</t>
+                Toca el botón para confirmar que este es tu correo. Así te podemos mandar tus facturas y los avisos de
+                tus puntos.</p>
+            <p style="margin:0;font-size:14px;color:#4A5163;">El enlace sirve una sola vez y vence en
+                <t t-out="horas"/> horas. Si no pediste esto, ignora este correo: no cambia nada en tu cuenta.</p>
+        </t>
+    </template>
+
+    <!-- Elegir un PIN nuevo (models/acceso.py): lo pidió el socio con «Olvidé mi PIN», o se lo mandó la tienda desde
+         «Atender a un socio». El PIN lo elige siempre el socio; nadie del equipo lo ve. -->
+    <template id="correo_pin" name="Socios: elegir un PIN nuevo">
+        <t t-call="dcasa_socios.correo_marco">
+            <t t-set="titular">Elige tu PIN</t>
+            <t t-set="boton_texto">Elegir mi PIN</t>
+            <t t-set="boton_url" t-value="url"/>
+            <p style="margin:0 0 12px 0;"><t t-if="nombre">¡Hola, <t t-out="nombre"/>!</t><t t-else="">¡Hola!</t>
+                <t t-if="de_la_tienda">Te lo mandamos desde la tienda para que entres a Mi cuenta.</t>
+                <t t-else="">Nos pediste entrar a Mi cuenta porque olvidaste tu PIN.</t>
+                Toca el botón y elige un PIN de 6 números: con tu celular y ese PIN ves tus puntos y tus compras.</p>
+            <p style="margin:0 0 12px 0;font-size:14px;color:#4A5163;">El enlace sirve una sola vez y vence en
+                <t t-out="minutos"/> minutos. Tu PIN lo eliges tú: nadie de D'CASA te lo va a pedir.</p>
+            <p style="margin:0;font-size:14px;color:#4A5163;">Si no pediste esto, ignora este correo: tu PIN de siempre
+                sigue igual.</p>
+        </t>
+    </template>
+
+    <!-- Aviso al correo que estaba verificado cuando la tienda le da acceso a la cuenta por el mostrador o le reinicia
+         el PIN (models/acceso.py, _dcasa_tienda_toma_el_acceso). -->
+    <template id="correo_aviso_acceso" name="Socios: cambió el acceso a tu cuenta">
+        <t t-call="dcasa_socios.correo_marco">
+            <t t-set="titular">Cambió el acceso a tu cuenta</t>
+            <t t-set="boton_texto">Entrar a Mi cuenta</t>
+            <t t-set="boton_url" t-value="(marca['base'] or '') + '/mi-cuenta'"/>
+            <p style="margin:0 0 12px 0;"><t t-if="nombre">¡Hola, <t t-out="nombre"/>!</t><t t-else="">¡Hola!</t>
+                En la tienda de D'CASA se dio acceso a tu cuenta de Socios para elegir un PIN nuevo (o se reinició tu
+                PIN). Por seguridad, tu correo quedó sin verificar: lo verificas otra vez desde Mi cuenta.</p>
+            <p style="margin:0;font-size:14px;color:#4A5163;">Si fuiste tú, no tienes que hacer nada. Si no fuiste tú,
+                escríbenos por WhatsApp y lo revisamos enseguida.</p>
+        </t>
+    </template>
+</odoo>

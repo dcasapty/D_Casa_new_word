@@ -136,6 +136,8 @@ describe("salud", () => {
     expect(reinicioPedido(new Date("2026-10-09T12:00:00Z"))).toEqual({
       ultimaMuerteVista: "2026-10-09T12:00:00.000Z",
       desconectadoSeguidos: 0,
+      // Un «Reiniciar» pedido por una persona también borra la espera creciente del martillo.
+      reiniciosSeguidos: 0,
     });
   });
 });

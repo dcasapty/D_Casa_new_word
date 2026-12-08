@@ -28,3 +28,9 @@ from . import test_brian_al_dia
 from . import test_boton_no_tapa
 from . import test_revision_adversarial_3
 from . import test_voz
+from . import test_puntos_que_puede_usar
+from . import test_agentes_mcp
+from . import test_agentes_pantalla
+from . import test_agentes_navegador
+from . import test_herramientas_que_confirman
+from . import test_agentes_marca

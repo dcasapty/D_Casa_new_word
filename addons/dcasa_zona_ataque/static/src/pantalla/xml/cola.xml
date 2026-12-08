@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- La cola: lo que más urge arriba (tablero), los filtros con sus conteos y las tarjetas livianas. -->
+    <t t-name="dcasa_zona_ataque.Cola">
+        <div class="o_za_cola">
+            <section class="o_za_tablero" aria-label="Lo que más urge">
+                <button t-foreach="tablero" t-as="ficha" t-key="ficha.clave" type="button" class="o_za_ficha_tablero"
+                        t-att-class="{ o_activa: esDelFiltro(ficha.clave), o_urgente: ficha.clave === 'respondieron' and ficha.cuantos > 0 }"
+                        t-att-data-filtro="ficha.clave" t-att-aria-pressed="esDelFiltro(ficha.clave) ? 'true' : 'false'"
+                        t-att-title="ficha.ayuda" t-on-click="() => this.elegir(ficha.clave)">
+                    <strong class="o_za_numero" t-esc="ficha.cuantos"/>
+                    <span class="o_za_rotulo" t-esc="ficha.nombre"/>
+                </button>
+            </section>
+
+            <div class="o_za_filtros" role="group" aria-label="Filtrar los clientes">
+                <div class="o_za_chips">
+                    <button t-foreach="filtros" t-as="f" t-key="f.clave" type="button" class="o_za_chip"
+                            t-att-class="{ o_activa: esDelFiltro(f.clave), o_en_tablero: f.enTablero, o_con_urgencia: f.clave === 'respondieron' and cuenta(f.clave) > 0 }"
+                            t-att-data-filtro="f.clave" t-att-aria-pressed="esDelFiltro(f.clave) ? 'true' : 'false'"
+                            t-att-title="f.ayuda" t-on-click="() => this.elegir(f.clave)">
+                        <i t-att-class="'fa ' + f.icono" aria-hidden="true"/>
+                        <span class="o_za_chip_nombre" t-esc="f.nombre"/>
+                        <span class="o_za_cuenta" t-esc="cuenta(f.clave)"/>
+                    </button>
+                </div>
+            </div>
+
+            <div class="o_za_lista_zona" role="region" aria-label="Clientes" t-att-aria-busy="za.cargandoCola ? 'true' : 'false'"
+                 t-att-class="{ o_cargando: za.cargandoCola }">
+                <p t-if="za.sinConexion" class="o_za_sin_conexion" role="status">
+                    <i class="fa fa-exclamation-triangle" aria-hidden="true"/>
+                    No se pudo actualizar. Estás viendo lo último que llegó<t t-if="ultimaActualizacion"> (<t t-esc="ultimaActualizacion"/>)</t>.
+                </p>
+
+                <!-- Cargando: la forma de las tarjetas, para que no salte cuando llegan. -->
+                <div t-if="za.cargando and !za.casos.length" class="o_za_esqueleto" role="status" aria-live="polite">
+                    <span class="visually-hidden">Cargando los clientes…</span>
+                    <div class="o_za_esqueleto_tarjeta" t-foreach="[1, 2, 3, 4]" t-as="n" t-key="n">
+                        <span class="o_za_esqueleto_linea o_corta"/>
+                        <span class="o_za_esqueleto_linea"/>
+                        <span class="o_za_esqueleto_linea o_media"/>
+                    </div>
+                </div>
+
+                <!-- No se pudo traer la cola. -->
+                <div t-elif="za.errorCola and !za.casos.length" class="o_za_vacio" role="alert">
+                    <span class="o_za_vacio_icono o_aviso" aria-hidden="true"><i class="fa fa-exclamation-triangle"/></span>
+                    <h2>No se pudo traer la lista</h2>
+                    <p t-esc="za.errorCola"/>
+                    <button type="button" class="btn btn-primary o_za_reintentar" t-on-click="reintentar">Intentar otra vez</button>
+                </div>
+
+                <!-- Nadie por seguir. -->
+                <div t-elif="!za.casos.length" class="o_za_vacio" role="status">
+                    <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-check"/></span>
+                    <h2 t-esc="textoVacio.titulo"/>
+                    <p t-esc="textoVacio.texto"/>
+                    <button t-if="za.filtro !== 'todos'" type="button" class="btn btn-primary o_za_ver_todos" t-on-click="() => this.elegir('todos')">
+                        Ver todos
+                    </button>
+                </div>
+
+                <t t-else="">
+                    <p t-if="za.errorCola" class="o_za_error" role="alert" t-esc="za.errorCola"/>
+                    <section t-foreach="secciones" t-as="seccion" t-key="seccion.clave" class="o_za_seccion"
+                             t-att-class="{ o_urgente: seccion.urgente }" t-att-aria-labelledby="'o_za_seccion_' + seccion.clave">
+                        <h2 class="o_za_seccion_titulo" t-att-id="'o_za_seccion_' + seccion.clave">
+                            <span t-esc="seccion.nombre"/>
+                            <span class="o_za_seccion_cuenta" t-esc="seccion.casos.length"/>
+                        </h2>
+                        <ul class="o_za_lista" role="list">
+                            <t t-foreach="seccion.casos" t-as="caso" t-key="caso.id">
+                                <ZaTarjeta caso="caso" abierta="estaAbierta(caso)" nuevo="esNuevo(caso)"
+                                           maxPuntuacion="maxPuntuacion" alAbrir="props.alAbrir"/>
+                            </t>
+                        </ul>
+                    </section>
+
+                    <div class="o_za_mas">
+                        <p class="o_za_total" role="status">
+                            Viendo <t t-esc="za.casos.length"/> de <t t-esc="za.total"/>
+                        </p>
+                        <p t-if="za.errorMas" class="o_za_error" role="alert" t-esc="za.errorMas"/>
+                        <button t-if="za.hayMas" type="button" class="btn btn-outline-primary o_za_ver_mas"
+                                t-att-disabled="za.cargandoMas" t-on-click="verMas">
+                            <i t-if="za.cargandoMas" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                            Ver más clientes
+                        </button>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+
+    <!-- Un cliente en la lista: liviana, con lo que hace falta para decidir a quién escribir primero. -->
+    <t t-name="dcasa_zona_ataque.Tarjeta">
+        <li class="o_za_item">
+            <button type="button" class="o_za_tarjeta" t-on-click="abrir" t-att-data-caso="caso.id"
+                    t-att-class="{ o_abierta: props.abierta, o_contesto: caso.espera_respuesta, o_nueva: props.nuevo }"
+                    t-att-aria-current="props.abierta ? 'true' : null">
+                <span class="o_za_tarjeta_cabeza">
+                    <span class="o_za_cliente" t-esc="caso.cliente.nombre"/>
+                    <span t-if="caso.temperatura" class="o_za_temp" t-attf-class="o_za_t{{ caso.temperatura }}" t-esc="caso.temperatura_nombre"/>
+                </span>
+                <span class="o_za_celular">
+                    <t t-if="caso.cliente.celular"><i class="fa fa-whatsapp" aria-hidden="true"/> <t t-esc="caso.cliente.celular"/></t>
+                    <t t-if="enLaZona"> · <t t-esc="enLaZona"/></t>
+                </span>
+
+                <span t-if="caso.espera_respuesta" class="o_za_contesto">
+                    <i class="fa fa-bell" aria-hidden="true"/>
+                    <t t-esc="actividad"/>
+                    <span t-if="props.nuevo" class="o_za_nuevo">Nuevo</span>
+                </span>
+
+                <span class="o_za_porque">
+                    <strong t-esc="caso.motivo_ingreso_nombre"/><t t-if="caso.motivo_texto and caso.motivo_texto !== caso.motivo_ingreso_nombre"> · <t t-esc="caso.motivo_texto"/></t>
+                </span>
+
+                <span class="o_za_fila_datos">
+                    <span t-if="valor" class="o_za_dato o_za_valor"><i class="fa fa-usd" aria-hidden="true"/> <t t-esc="valor"/> cotizado</span>
+                    <span class="o_za_dato o_za_turno_dato" t-att-class="{ o_mio: turno.mio }"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <t t-esc="turno.texto"/></span>
+                    <span t-if="!caso.espera_respuesta and actividad" class="o_za_dato"><i class="fa fa-clock-o" aria-hidden="true"/> <t t-esc="actividad"/></span>
+                </span>
+
+                <span class="o_za_contacto" t-att-class="contacto.clase">
+                    <i t-att-class="'fa ' + contacto.icono" aria-hidden="true"/> <t t-esc="contacto.texto"/>
+                </span>
+
+                <span class="o_za_barra_prioridad" aria-hidden="true" t-att-title="puntuacionTexto">
+                    <span class="o_za_barra_llena" t-att-style="'width:' + anchoDeLaBarra + '%'"/>
+                </span>
+                <span class="visually-hidden" t-esc="puntuacionTexto"/>
+            </button>
+        </li>
+    </t>
+
+</templates>

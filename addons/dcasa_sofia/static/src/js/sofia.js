@@ -30,6 +30,7 @@ export const TIPOS = [
     { clave: "pedir_datos", nombre: "Pedir sus datos", icono: "fa-id-card-o" },
     { clave: "guardar_datos", nombre: "Guardar sus datos", icono: "fa-address-card-o" },
     { clave: "llamar", nombre: "Llamarlo", icono: "fa-phone" },
+    { clave: "seguir_qr", nombre: "WhatsApp de seguimiento", icono: "fa-whatsapp" },
     { clave: "asignar", nombre: "Darle vendedora", icono: "fa-user-plus" },
     { clave: "sincronizar", nombre: "Poner su vendedora", icono: "fa-exchange" },
     { clave: "guardar_correo", nombre: "Guardar su correo", icono: "fa-envelope-o" },
@@ -42,6 +43,8 @@ const PRIORIDADES = [3, 2, 1];
 const BOTONES = {
     chat: { texto: "Abrir el chat", conMensaje: "Abrir el chat con este mensaje", icono: "fa-comments" },
     enviar: { texto: "Enviar ya", icono: "fa-paper-plane" },
+    /** Pasadas las 24 horas de Meta: le escribe primero por el otro número (el del QR) y abre ese chat. */
+    seguir_qr: { texto: "Seguir por WhatsApp de seguimiento", icono: "fa-whatsapp" },
     tarea: { texto: "Crear tarea", icono: "fa-calendar-check-o" },
     guardar: { texto: "Guardar en su ficha", icono: "fa-check" },
     responder: { texto: "Guardar y responderle", icono: "fa-comments" },
@@ -349,7 +352,8 @@ export class SofiaPanel extends Component {
     }
 
     editable(propuesta) {
-        return !!propuesta.mensaje && propuesta.acciones.some((a) => ["chat", "enviar", "tarea"].includes(a));
+        return !!propuesta.mensaje
+            && propuesta.acciones.some((a) => ["chat", "enviar", "tarea", "seguir_qr"].includes(a));
     }
 
     cambiado(propuesta) {
@@ -358,6 +362,33 @@ export class SofiaPanel extends Component {
 
     editar(propuesta) {
         this.state.editando[propuesta.id] = true;
+    }
+
+    /** «Redactar de nuevo»: Juan escribe otra vez el mensaje de esta propuesta (no envía nada). Si la IA no pudo, el mensaje
+     * queda como estaba y se dice por qué. */
+    async redactarDeNuevo(propuesta) {
+        if (this.state.ocupada) {
+            return;
+        }
+        this.state.ocupada = propuesta.id;
+        this.state.enCurso = "redactar";
+        try {
+            const respuesta = await this.orm.call(MODELO, "redactar_propuesta", [propuesta.id]);
+            if (respuesta.ok) {
+                propuesta.mensaje = respuesta.mensaje;
+                propuesta.texto_de = respuesta.texto_de;
+                propuesta.texto_de_nombre = respuesta.texto_de_nombre;
+                this.state.textos[propuesta.id] = respuesta.mensaje;
+                delete this.state.editando[propuesta.id];
+            } else {
+                this.notification.add(respuesta.aviso, { type: "warning" });
+            }
+        } catch (error) {
+            this.notification.add(mensajeDeError(error), { type: "danger" });
+        } finally {
+            this.state.ocupada = null;
+            this.state.enCurso = null;
+        }
     }
 
     dejarDeEditar(propuesta) {

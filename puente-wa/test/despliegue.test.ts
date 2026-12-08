@@ -71,6 +71,12 @@ describe("wrangler.jsonc: producción y staging", () => {
     expect(wrangler.env.staging.vars.PUENTE_BASE_URL).toBe("https://dcasa-puente-wa-staging.dcasapty.workers.dev");
   });
 
+  it("la comprobación del número antes de un primer contacto viene ENCENDIDA en los dos entornos", () => {
+    // «off» es la salida de emergencia; desplegado así, se le escribiría a números sin WhatsApp sin saberlo.
+    expect(wrangler.vars.VERIFICAR_NUMERO_FRIO).toBe("on");
+    expect(wrangler.env.staging.vars.VERIFICAR_NUMERO_FRIO).toBe("on");
+  });
+
   it("staging repite TODAS las variables de producción (los entornos no heredan `vars`)", () => {
     expect(Object.keys(wrangler.env.staging.vars).sort()).toEqual(Object.keys(wrangler.vars).sort());
   });
@@ -262,7 +268,7 @@ describe("higiene: ningún valor de secreto en el repositorio ni en los registro
 
   it("el QR se sirve solo por /api/qr (con token), y el único log del QR dice su número de orden", () => {
     const nucleo = leer("contenedor/nucleo.mjs");
-    expect(nucleo).toContain("QR nuevo disponible (#${qrGenerados}).");
+    expect(nucleo).toContain("QR nuevo disponible (#${estado.qrGenerados}).");
     const logs = [...nucleo.matchAll(/log\.(?:log|error)\(([^)]*)\)/g)].map((m) => m[1]);
     expect(logs.join("\n")).not.toMatch(/\bqr\b|toDataURL/);
   });

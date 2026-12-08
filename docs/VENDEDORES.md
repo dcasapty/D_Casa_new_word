@@ -291,7 +291,9 @@ están en `models/reglas_ajustes.py` (`CAMPOS`).
 - Una cifra que Gerencia deja igual a la de fábrica deja de ser un ajuste: vuelve a seguir a `puntos.json`. Los
   ajustes se acumulan: cada versión dice todo lo que está cambiado frente a la fábrica.
 - Si dos personas tienen la pantalla abierta a la vez, la segunda que guarda recibe un aviso y no pisa el cambio de la
-  primera. Si `puntos.json` sube de versión después de un ajuste, la pantalla avisa.
+  primera. Si `puntos.json` sube de versión después de un ajuste, la pantalla avisa. La **versión 6** (2026-12-02)
+  solo añadió las misiones de Socios: ninguna cifra de vendedores cambió, así que si la pantalla avisa que la fábrica
+  pasó a la versión 6, tus cifras siguen siendo las mismas.
 
 ### El historial
 

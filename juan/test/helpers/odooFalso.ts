@@ -140,6 +140,9 @@ export const ESTADO_INICIAL = {
   nota_para_el_bot: null as string | null,
   campana_correo: undefined as string | null | undefined,
   permiso_correo: undefined as string | null | undefined,
+  contexto_previo: undefined as string | null | undefined,
+  /** Juan en modo Zona de Ataque (docs/ZONA_DE_ATAQUE.md, C1): Odoo solo manda la llave si la conversación es de un caso de la Zona. */
+  zona: undefined as unknown,
 };
 
 type Manejador = (args: Record<string, unknown>, odoo: OdooFalso) => unknown;

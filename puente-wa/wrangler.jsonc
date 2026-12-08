@@ -67,8 +67,15 @@
     "LIMITE_POR_MINUTO": "10",
     "LIMITE_POR_DIA": "400",
     "LIMITE_POR_DESTINATARIO_HORA": "30",
-    // Personas a las que se les escribe sin que ellas hayan escrito antes, por día.
+    // Personas a las que se les escribe sin que ellas hayan escrito antes, por día. «0» = SIN TOPE (no hay 429
+    // «frios»; los demás topes siguen). AQUÍ SE QUEDA EN 15 a propósito: la dueña lo cambia a "0" y despliega el
+    // puente SOLO el día que encienda la Zona de Ataque «sin tope» (docs/ZONA_DE_ATAQUE.md, contrato C4), a la vez que
+    // pone «Primeros mensajes por día» en 0 en Odoo. Mientras tanto Odoo con 0 y el puente en 15 sigue frenando en el
+    // puente (el mensaje queda «fallido» con aviso). Un valor vacío, negativo o raro vuelve a 15, nunca a «sin tope».
     "LIMITE_FRIOS_DIA": "15",
+    // Antes de escribirle PRIMERO a alguien, comprobar que su número tenga WhatsApp (si no, no sale nada).
+    // «off» solo como salida de emergencia, si WhatsApp cambia esa consulta y empieza a negar números buenos.
+    "VERIFICAR_NUMERO_FRIO": "on",
     // Aviso por Telegram: minutos sin conexión antes del primer aviso, y cada cuántos se repite.
     "ALERTA_MINUTOS": "10",
     "ALERTA_REAVISO_MINUTOS": "120",
@@ -112,7 +119,9 @@
         "LIMITE_POR_MINUTO": "10",
         "LIMITE_POR_DIA": "400",
         "LIMITE_POR_DESTINATARIO_HORA": "30",
+        // Igual que arriba: «0» = sin tope; se queda en 15 hasta que la dueña encienda la Zona «sin tope».
         "LIMITE_FRIOS_DIA": "15",
+        "VERIFICAR_NUMERO_FRIO": "on",
         "ALERTA_MINUTOS": "10",
         "ALERTA_REAVISO_MINUTOS": "120",
         "COPIA_R2": "off"

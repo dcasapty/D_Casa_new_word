@@ -74,6 +74,13 @@ export interface Config {
   mensaje_bienvenida: string;
   texto_privacidad_corto: string;
   palabras_prohibidas: string[];
+  /**
+   * Zona de Ataque (revisión adversarial, A4): los nombres de la competencia que nadie escribe a un cliente (vacía de fábrica: la dueña los pone
+   * en Ajustes de Juan). Lo que escribe una persona o un agente, y lo que contesta Juan en la Zona, no los nombra.
+   */
+  competidores: string[];
+  /** Zona de Ataque: otros dominios que se pueden enlazar además del sitio (`URL_SITIO`) y sus subdominios (vacía de fábrica). */
+  dominios_permitidos: string[];
   pausa_por_defecto_minutos: number;
   /** Guardar en Odoo la foto de perfil de quien escribe (la dueña lo apaga en Ajustes de Juan). Nunca va a la IA. */
   guardar_foto_perfil: boolean;
@@ -197,6 +204,8 @@ export const CONFIG_POR_DEFECTO: Config = {
   mensaje_bienvenida: "",
   texto_privacidad_corto: "",
   palabras_prohibidas: [],
+  competidores: [],
+  dominios_permitidos: [],
   pausa_por_defecto_minutos: 120,
   guardar_foto_perfil: true,
   telegram_chats: [],
@@ -405,6 +414,8 @@ export function normalizarConfig(crudo: unknown): Config {
     palabras_prohibidas: Array.isArray(c.palabras_prohibidas)
       ? c.palabras_prohibidas.filter((p): p is string => typeof p === "string" && p.trim().length > 0).map((p) => p.trim())
       : [],
+    competidores: listaDeTextos(c.competidores, 50, 60),
+    dominios_permitidos: listaDeTextos(c.dominios_permitidos, 20, 100),
     pausa_por_defecto_minutos: numero(c.pausa_por_defecto_minutos, d.pausa_por_defecto_minutos, 1, 60 * 24 * 14),
     guardar_foto_perfil: typeof c.guardar_foto_perfil === "boolean" ? c.guardar_foto_perfil : d.guardar_foto_perfil,
     telegram_chats: normalizarChats(c.telegram_chats),
@@ -473,6 +484,12 @@ export const CONFIG_TTL_MS = 60_000;
  * Caché de 60 s de la configuración. Una instancia por isolate; si Odoo falla se sirve la última buena
  * (aunque esté vencida) para que el bot siga contestando.
  */
+/** Una lista de textos de la configuración: solo textos con algo, recortados, sin repetir y hasta `max` (lo que Odoo mande torcido no rompe la guardia). */
+function listaDeTextos(v: unknown, max: number, largo: number): string[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim().slice(0, largo)))].slice(0, max);
+}
+
 export class CargadorConfig {
   private ultima: { config: Config; en: number } | null = null;
   private pendiente: Promise<Config> | null = null;

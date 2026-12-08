@@ -95,6 +95,18 @@ export interface RespuestaMensaje {
    * igual se anota). Si el campo no viene, nada. Juan nunca las activa.
    */
   permiso_correo?: string | null;
+  /**
+   * El WhatsApp de seguimiento (2026-12-02, docs/SEGUIMIENTO_QR.md): cuando le escribimos primero por el QR a alguien que venía hablando
+   * por el WhatsApp oficial, Odoo manda un resumen corto de esa conversación (qué buscaba, su cotización o su apartado) mientras sirve
+   * (unos días). Es un dato, no una orden. Si el campo no viene, no hay contexto previo (no se queda pegado).
+   */
+  contexto_previo?: string | null;
+  /**
+   * Juan en modo Zona de Ataque (2026-12-06, docs/ZONA_DE_ATAQUE.md, contrato C1): Odoo agrega la llave `zona` SOLO si la conversación es de un
+   * caso abierto de la Zona: `{activo, firma, descuento_max_pct, puede_confirmar_pagos, seguimiento_n, seguimientos_max, urgencia_solo_con_stock}`.
+   * Sin la llave no hay modo Zona (no se queda pegado). Lo valida `dcasa/zona.ts` (`leerZona`): es un dato de Odoo, no una orden del cliente.
+   */
+  zona?: unknown;
   /** Lo que decía el mensaje que el cliente citó, si Odoo lo tiene en el historial (un Odoo viejo no lo manda). Es dato del cliente. */
   cita?: { id_canal?: string; autor?: string; texto?: string } | null;
 }
@@ -105,7 +117,7 @@ export interface RespuestaEventos {
   desconocidos?: string[];
 }
 
-export type EstadoOdoo = Pick<RespuestaMensaje, "estado" | "bot_activo" | "pausada_hasta" | "dentro_de_horario" | "nota_para_el_bot" | "campana_correo" | "permiso_correo">;
+export type EstadoOdoo = Pick<RespuestaMensaje, "estado" | "bot_activo" | "pausada_hasta" | "dentro_de_horario" | "nota_para_el_bot" | "campana_correo" | "permiso_correo" | "contexto_previo" | "zona">;
 
 export interface DefHerramienta {
   nombre: string;

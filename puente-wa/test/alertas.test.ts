@@ -123,3 +123,40 @@ describe("enviarTelegram", () => {
     expect(JSON.stringify(red)).not.toContain(TOKEN_FALSO);
   });
 });
+
+describe("blindaje: aviso de bloqueo", () => {
+  const BLOQUEO = { codigo: 403 };
+
+  it("se avisa ENSEGUIDA (sin esperar los minutos) y aunque el canal nunca haya conectado", () => {
+    const nunca = { ...diarioNuevo(), sinConexionDesde: T0 };
+    const a = evaluarAlerta(nunca, "esperando-a-una-persona", T0, CFG, BLOQUEO);
+    expect(a?.tipo).toBe("bloqueo");
+    expect(a?.texto).toContain("código 403");
+    expect(a?.texto).toContain("NO va a reintentar");
+    expect(a?.texto).toContain("No lo reinicies ni vuelvas a vincular varias veces");
+    // Sin el bloqueo, ese mismo diario no avisaría (instalación nueva).
+    expect(evaluarAlerta(nunca, "esperando-a-una-persona", T0, CFG)).toBe(null);
+  });
+
+  it("no se repite en cada vigilancia: recién al cumplirse el reaviso, y al recuperarse avisa", () => {
+    const avisado = { ...diarioNuevo(), sinConexionDesde: T0, ...despuesDeAvisar(diarioNuevo(), { tipo: "bloqueo", texto: "" }, T0) };
+    expect(avisado.avisoActivo).toBe(true);
+    expect(evaluarAlerta(avisado, "esperando-a-una-persona", T0 + 30_000, CFG, BLOQUEO)).toBe(null);
+    expect(evaluarAlerta(avisado, "esperando-a-una-persona", T0 + 119 * MIN, CFG, BLOQUEO)).toBe(null);
+    expect(evaluarAlerta(avisado, "esperando-a-una-persona", T0 + 121 * MIN, CFG, BLOQUEO)?.texto).toContain("Sigue igual");
+    expect(evaluarAlerta(avisado, "sano", T0 + 200 * MIN, CFG)?.tipo).toBe("recuperado");
+  });
+
+  it("un aviso de «caída» de hace un rato NO tapa el del bloqueo (son cosas distintas)", () => {
+    const yaAvisoCaida = { ...caido(12), ...despuesDeAvisar(diarioNuevo(), { tipo: "caida", texto: "" }, T0 - 2 * MIN) };
+    expect(evaluarAlerta(yaAvisoCaida, "caido", T0, CFG)).toBe(null); // la caída no se repite…
+    const a = evaluarAlerta(yaAvisoCaida, "esperando-a-una-persona", T0, CFG, BLOQUEO); // …pero el bloqueo sale ya
+    expect(a?.tipo).toBe("bloqueo");
+    expect(a?.texto).not.toContain("Sigue igual");
+  });
+
+  it("el aviso no lleva nada sensible", () => {
+    const a = evaluarAlerta({ ...diarioNuevo(), sinConexionDesde: T0 }, "esperando-a-una-persona", T0, CFG, { codigo: 402 });
+    expect(a?.texto).not.toMatch(/token|clave|data:image|\d{8,}/i);
+  });
+});

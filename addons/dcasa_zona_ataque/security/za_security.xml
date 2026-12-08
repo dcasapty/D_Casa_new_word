@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Los dos roles de la Zona de Ataque (docs/ZONA_DE_ATAQUE.md, «Roles»). Cada uno tiene su propio selector en la sección
+        D'CASA de la ficha del usuario, así el mismo usuario puede tener los dos (una persona que usa Claude con su clave).
+
+        * Zona de Ataque (persona): implica Vendedora (puede hacer lo que hace una vendedora) y NO implica Caja: solo Caja
+          confirma pagos (decisión de la dueña, 2026-12-06). No entra al reparto de las vendedoras.
+        * Agente de Zona de Ataque: un usuario interno para un agente de IA. No implica ningún grupo de Ventas: solo ve la
+          lista permitida de herramientas del MCP y la API de la Zona. Su clave de API tiene que ser con alcance «brian».
+    -->
+    <record id="res_groups_privilege_za_persona" model="res.groups.privilege">
+        <field name="name">Zona de Ataque</field>
+        <field name="description">Cierra las ventas que se quedaron sin seguimiento, por el WhatsApp de seguimiento (el QR). Además hace lo de una Vendedora. No cobra: el pago lo confirma Caja.</field>
+        <field name="placeholder">Sin acceso</field>
+        <field name="sequence">4</field>
+        <field name="category_id" ref="dcasa_base.module_category_dcasa"/>
+    </record>
+    <record id="group_za_persona" model="res.groups">
+        <field name="name">Persona de la Zona de Ataque</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_za_persona"/>
+        <field name="comment">Trabaja la cola de la Zona de Ataque (CRM › Zona de Ataque): escribe por el QR, toma y devuelve chats, pausa el botón rojo. Implica Vendedora; NO lleva Caja.</field>
+        <field name="implied_ids" eval="[(4, ref('dcasa_base.group_vendedora'))]"/>
+    </record>
+
+    <record id="res_groups_privilege_za_agente" model="res.groups.privilege">
+        <field name="name">Agente de Zona de Ataque</field>
+        <field name="description">Usuario de un agente de IA (Hark, Claude, Muse, Grok Bot…) que trabaja solo la cola de la Zona, solo por el QR. Su clave de API tiene que ser con alcance «brian».</field>
+        <field name="placeholder">Sin acceso</field>
+        <field name="sequence">5</field>
+        <field name="category_id" ref="dcasa_base.module_category_dcasa"/>
+    </record>
+    <record id="group_za_agente" model="res.groups">
+        <field name="name">Agente de Zona de Ataque</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_za_agente"/>
+        <field name="comment">Un usuario para un agente de IA: solo la cola de la Zona y solo el QR; sin Caja ni Gerencia.</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+</odoo>

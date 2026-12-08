@@ -110,6 +110,159 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-08: WhatsApp de seguimiento en producción, más capacidad en espera y la lentitud medida y arreglada en la rama (sin producción)
+- **Puente del QR en producción:** `puente-wa` desplegado (prueba en seco 47948224449, despliegue 47949004388); la dueña puso `WA_TOKEN` y `WA_SESION_CLAVE` en el panel de Cloudflare. Juan quedó enlazado al puente (binding `PUENTE`, PR #150, Desplegar Juan 47955149177) y, tras poner ella el mismo `WA_TOKEN` en `dcasa-juan`, `/salud` dice `whatsapp_qr` configurado sin faltantes. **Falta:** que la dueña vincule el teléfono (Conversaciones › Conexiones). Día 1 solo recibir; desde el día 2, pocos contactos nuevos por día.
+- **Capacidad:** la dueña eligió 1 vCPU con la misma memoria y disco (4 GiB, 8 GB): mismo costo fijo. PR #151 abierto, **espera su «Squash and merge»** y se despliega fuera del horario de la tienda (unos minutos sin servicio), con la imagen ya probada (`sha256:b63708bf…`, `app_version` `8695c180443f…`).
+- **Lentitud (incidente 9 en CONTEXTO_AGENTICO):** la dueña pidió auditar antes de tocar código y revisar si ya había pasado. Con sus registros: la lista de Conversaciones se pedía entera ~300 veces en 8 min (cada aviso, en cada pantalla abierta) y el pulso de «Ana está viendo» avisaba a todo el equipo cada 20 s aunque nada cambiara. Es la reincidencia del incidente 6 (la regla 9 nunca se aplicó a Conversaciones); no fue la Zona (los registros son de antes de que subiera). **Arreglado en la rama, con pruebas que fallaban antes:** la pantalla pide solo las filas que cambiaron, en tandas de al menos 1,5 s; «sin leer» se cuenta; el pulso solo avisa si algo cambió. La configuración de Juan se midió (0,6 % del tiempo) y no se tocó. **Sigue:** CI a staging, mostrarle el antes y el después, y producción con su «sí».
+- **De paso, un error real de la Zona:** «Cerrar a mano» rechazaba de 7 p. m. a medianoche un cobro de esa misma noche (comparaba el día de Panamá del cobro con el día UTC del pase). Arreglado con su prueba (`test_un_cobro_de_esa_misma_noche_en_panama_cuenta_como_despues_del_pase`); salió porque una prueba de navegador fallaba solo de noche, también con el código anterior.
+- **La dueña preguntó** si un administrador puede trabajar la Zona: sí (ve y hace todo), pero sin el rol de persona no le reparten casos, no le cuentan las ventas y no tiene el tope de descuento; se le recomendó un usuario aparte con solo el rol de persona.
+
+### 2026-12-07 (noche): despliegue a producción `8695c180443f` para cargar el token de Meta (PR #149, squash `3995414a`, CI/CD 47908830308, Desplegar 47933396438)
+- **Para qué:** la dueña pegó `META_CAPI_TOKEN` en el panel de Cloudflare del Worker `dcasa` y Odoo seguía diciendo «Falta el token»: el contenedor solo lee los secretos nuevos cuando arranca con una **imagen nueva** (no basta guardar el secreto ni desplegar la misma imagen; ver CONTEXTO_AGENTICO › Cloudflare). La imagen nueva lleva el arreglo del arranque (`dcasa_zona_ataque` en `ODOO_MODULES`, con su prueba), las pruebas de la Zona con el reloj congelado de verdad y el manual de la Zona.
+- **Lo que pasó en el camino:** el CI 47889230188 (commit `dab61af`) falló en 8 de 9418 pruebas **solo por el reloj**: las pruebas de la Zona congelan «lunes 2026-12-07 10:00 a. m.» y `create_date` sale de la hora de la base (`cr.now()`), que `freeze_time` no congela; pasaban únicamente antes de las 15:00 UTC de ese día. Se arregló en `ZaCase.setUp` (la hora de la base sigue al reloj de Python) y una cotización «vieja» de prueba se crea antes del caso. Como esa imagen nunca se subió al registro (el CI se frenó), **no había digest que desplegar a mano**: hubo que repetir el CI completo (47908830308, todo verde, imagen `sha256:b63708bf…` en staging) y desplegar esa.
+- **Resultado:** `/dcasa/salud` con `version` `8695c180443f`, `base_al_dia: true`, `humo: ok`; Inicio 200. **Falta que la dueña confirme** que Ajustes › Meta dice «Token de Meta: cargado» y que «Enviar evento de prueba» llega a «Probar eventos».
+- **Meta, lo ya comprobado:** el píxel `1718550176584103` está puesto en el sitio y Meta recibe los PageView del navegador (Probar eventos). Decidido con la dueña: primero el píxel, luego «Ventas de la web»; «Ventas de la tienda» espera la respuesta del abogado sobre el consentimiento en tienda.
+
+### 2026-12-07 (tarde): Zona de Ataque EN PRODUCCIÓN `2a205520c63b` (PR #148, squash `18e8cd51`, CI/CD 47828985646, Desplegar 47869209658, Juan 47872818625)
+- **Autorización:** la dueña revisó staging y dijo «Bueno, vamos a producción».
+- **Cómo:** receta de DESPLIEGUE.md. Imagen ya vista en staging (`imagen_digest` `sha256:b325b400cca02437031fb8cca7fd74b8234c1fb840e3db3ec196158769992e3c`, `app_version` `2a205520c63bed4fb4aaf03c60db264cd3011577`, respaldo previo). El árbol de `main` = el de la punta de la rama (`957ac9aa`); del commit probado solo difieren 4 documentos. **La unión del PR la hizo la dueña** en GitHub: a esta sesión el clasificador del modo automático le negó unir a `main` (ver CONTEXTO_AGENTICO). No se abrió CI en `main`.
+- **Verificado:** `/dcasa/salud` → `version` `2a205520c63b`, `base_al_dia` true, `humo` ok; `/`, `/shop` y `/web/login` en 200. Juan desplegado a producción (sus pruebas en verde). **No se desplegó** el puente QR (`puente-wa`): en producción ese canal sigue sin configurar, así que la Zona ve su cola pero no puede escribir hasta conectar el WhatsApp de seguimiento (lo dice la pantalla Puesta en marcha).
+- **Manual de inducción:** la dueña pidió un PDF con capturas para la persona que opere la Zona: [manual_zona_de_ataque/Manual_Zona_de_Ataque.pdf](manual_zona_de_ataque/Manual_Zona_de_Ataque.pdf) (fuente `manual.html`; capturas con datos de ejemplo hechas con una prueba temporal que no se subió).
+- **Falla después de subir:** el menú no apareció. `dcasa_zona_ataque` **no estaba en `ODOO_MODULES`** (`docker/entrypoint.sh`): el código llegó pero el módulo no se instaló (tampoco en staging; nadie lo miró allí). La dueña lo activó ella desde Aplicaciones y confirmó que el menú ya aparece. Arreglo en la rama (`8dd0b58`): el módulo en la lista y `scripts/tests/test_modulos_de_arranque.py` (falla si un módulo propio no se instala al arrancar, salvo `dcasa_fe_pa`). **Ese arreglo no está en producción**: sube en la próxima actualización con su «sí»; mientras tanto, una actualización que no lo lleve no pone al día la Zona (`-u` no la incluye).
+- **Sigue:** conectar el WhatsApp de seguimiento en producción (desplegar `puente-wa` con su «sí») y que Gerencia complete Puesta en marcha (personas, tope por hora, descuento, cuenta bancaria, Telegram, comisión). La regla alternativa de los 30 días sigue apagada.
+
+### 2026-12-07: Zona de Ataque — relevo terminado, corrida completa y PR en borrador (ya en producción, ver arriba)
+- **Qué se hizo:** los 8 bloques de «Lo que falta» en [RELEVO_ZONA_DE_ATAQUE.md](RELEVO_ZONA_DE_ATAQUE.md): dinero (C1, A1, A3, M6, B2…), núcleo y permisos (un agente de IA solo escribe por el MCP; leer sigue aunque estén en pausa), herramientas de agentes, mensajes escritos por IA, guardia de Juan del lado Odoo, visibilidad por RPC, Puesta en marcha y bandeja de Caja con capturas antes/después (`docs/capturas/zona_de_ataque/`).
+- **Pruebas:** corrida completa única con todos los módulos instalados: 4428 pruebas, 2 fallas y 1 error (pruebas que no seguían lo decidido), corregidas y vueltas a correr (0 fallas). `juan/` 2523 pasan, `puente-wa/` 774 pasan. CI 47795280935 con `desplegar_en=ninguno`.
+- **Tropiezos:** dos reinicios del contenedor cortaron corridas largas (hubo que levantar PostgreSQL de nuevo); la primera corrida falló en masa por no instalar la Guía y «Mi cuenta» (se instalan todos los módulos y se limitan las etiquetas de prueba).
+- **La dueña aprobó las capturas y eligió staging primero** (corrida 47828985646, `desplegar_en=staging`). **Staging quedó arriba y en verde** (Odoo y Juan desplegados; portada, login y salud responden 200). **Espera su «sí» para producción** tras revisar staging; el PR sigue en borrador. La regla alternativa de los 30 días sigue apagada.
+
+### 2026-12-06 (noche): Zona de Ataque — 103 preguntas a la dueña y diseño al día (solo documentos; el ERP y la producción no se tocaron)
+- **Qué se hizo:** la dueña contó el contexto (la auditoría de ChatGPT mostró que el cuello de botella es el cierre de ventas sin seguimiento; las vendedoras no dan la milla extra; quiere una o varias personas con «un arsenal» y que se mida con precisión para justificar su pago) y pidió **mínimo 100 preguntas de opción múltiple con «No entendí» siempre**. Se contestaron **103**, por el chat. Quedaron en [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md): «Lo que decidió la dueña», el cuerpo ajustado a eso, las 6 decisiones del primer diseño resueltas y los **Pendientes**.
+- **Cómo se le pregunta:** primero se publicó un artefacto con las 149 preguntas (https://claude.ai/artifact/DXGon1CPSUxwqkSMWEKJ3K) y **ella pidió que fuera «aquí mismo, no en un artefacto»**: se preguntó con `AskUserQuestion` de a 4 (3 opciones + «No entendí»); cuando contesta largo, se resume fiel y se sigue. El artefacto quedó sin uso (no se borró; no se le pidió).
+- **Lo que más cambia el diseño:** el QR es de la Zona; Sofía pasa a la Zona al **1 día** sin respuesta (con filtro de intención configurable) y la vendedora no se entera; la Zona **solo cierra** y devuelve la venta al panel de ventas (reparto parejo; logística de las vendedoras); atribución a **30 días** con ruta completa y doble atribución en tienda; solo Caja confirma pagos; el pago a la Zona **no está decidido** (todo configurable, vacío de fábrica).
+- **Segunda ronda (misma noche, pedida por ella: «hazme esas de las que no entendiste»):** se preguntaron los pendientes y quedaron cerrados (ver `docs/ZONA_DE_ATAQUE.md`, «Pendientes»). Lo nuevo más grande: **Juan trabaja en la Zona como piloto automático con el nombre de la vendedora** (modo Zona en `juan/`), y el **MCP se abre para ver y contestar conversaciones** (agentes de la Zona y de gerencia).
+- **Esperan a la dueña:** su «sí» para programar.
+
+### 2026-12-06: video de gracias con las tomas de la dueña (Papá Noel y los juegos artificiales del 5 de dic) — el ERP no se tocó
+- **Calendario de Marketing, sin programar:** «Gracias · Inauguración de la Navidad» (24,4 s), publicación `p71e79ad6df60` (hoy 20:00; la dueña borró la anterior `p1b9e56d90030` y se creó otra igual, con texto, hashtags y guion). Video `b8853dc3-7753-4125-a66c-887cf13ca072`. Voz de Emma (≈ $0,09, 393 caracteres; se reutilizó en cada versión), música «D'CASA Black Friday — fiesta electrónica 30 s (1)». Se usó la skill `videos-dcasa` tal cual está; **no se le agregó nada** (ver abajo).
+- **Cómo:** el clip `.mov` (HEVC, 19 s, 1080×1920) se pasó a H.264 sin audio (el original era ruido de gente y música en vivo) y entró como capa `video` por escenas; letras Anton crema + Dancing dorado; cierre con el logo y las piezas de la galería (`galeria_ids.json`).
+- **Primera entrega (v3) y lo que dijo la dueña:** «no me gusta ese sonido de transición» (el automático, que suena como un grillo): más sutil o ninguno; «no me parece bien oscurecer el video» (la skill sugiere `oscurecer` 0,3–0,45 y se aplicó 0,3): se puede difuminar partes para que el texto se lea; «las podemos mejorar». **v4:** sin `oscurecer`; el clip lleva **difuminada solo la franja de arriba** (ffmpeg: copia con `gblur` pegada con una máscara que baja de y 0,10 a 0,33) y las letras llevan una sombra más fuerte; las transiciones suenan con efectos colocados a mano (`swipe-velvet`, `swish-soft`) a -10 dB (≈ -17 a -20 dB bajo la voz, -1 dB sobre la música) en lugar de los automáticos.
+- **La dueña pidió que no se aprenda ni se agregue nada a la skill: «yo no te he dicho nada que aprendas, sino que utilices la skill».** Se había agregado un archivo nuevo, dos ejemplos y una fila a `SKILL.md` y se le mandó el `.skill` rehecho: **se devolvió la skill a como estaba** (queda en el historial de git, commit `0564536`). Lo técnico va solo en estas notas y en CONTEXTO_AGENTICO. Regla: con la skill se *usa*; solo se le escribe algo cuando ella lo dice.
+- **Error mío, a contar:** se ligó el video a la publicación `pb24112fed72c` («La gran final de la Navidad») **sin mirar que ya había salido ayer a las 7:15 p. m.** (Instagram, Facebook y TikTok). Se desligó y se creó la publicación nueva, pero el video v2 quedó puesto en los medios de esa ficha del calendario (lo publicado en las redes no se tocó) y no se pudo recuperar el video que tenía antes (no hay herramienta para verlo). También se le guardó, y luego se vació, un guion y la «forma de gancho». La dueña dijo que va a eliminar el video del calendario para que se rehaga.
+- **Esperan a la dueña:** programar `p71e79ad6df60` (su hora de hoy 20:00 es provisional); confirmar la frase «familia de casa» dicha así; saber qué video llevaba «La gran final» para volver a ponerlo.
+
+### 2026-12-05/06: EN PRODUCCIÓN `ac929c35ab6b` — la política de privacidad ya trae la sección de Meta (PR #146, squash `e50f1b00`, CI/CD 47578568976, Desplegar 47585616000)
+- **Qué se pidió:** la dueña dijo que el abogado y el equipo ya aprobaron todo y que el píxel y el catálogo de Meta «ya deberían estar en producción»: solo faltaría poner el número y publicar. Se revisó y **la única pieza que faltaba era la sección «Anuncios y medición con Meta» en la política publicada**: sin ella, `_dcasa_meta_validar` no deja encender el píxel ni las ventas («Todavía no se puede encender…»). El catálogo (`dcasa_meta_catalogo`) nunca tuvo esa compuerta.
+- **Qué quedó:** `website_dcasa/views/legal_templates.xml` con el bloque `id="privacidad-meta"` (qué se usa, qué datos, solo si aceptas, a quién y dónde, base legal, cómo retirarlo, conservación) y el párrafo de Cookies ya no dice «no usamos cookies de publicidad»; la fecha de `/privacidad` avanzó al 5 de diciembre de 2026 (`PAGINAS_LEGALES['/privacidad']['actualizado']`; otros módulos solo la avanzan). Nada se enciende solo: píxel, ventas y catálogo siguen apagados (`estado_de_meta`: `clave_de_meta` falta, `es_produccion` true, 304 productos listos para el catálogo, 0 fuera).
+- **Pruebas:** las que suponían «sin sección» ahora la retiran a propósito (`retirar_privacidad` en `dcasa_meta_eventos/tests/common.py`); una prueba nueva comprueba que la política real trae la sección y que el píxel se enciende sin publicar nada; la prueba de fecha de Brian compara fechas, no texto (`_fecha`). El primer CI se canceló: una prueba mía suponía que el aviso de cookies enlaza a `#privacidad-meta` (solo la casilla del checkout lo hace; el aviso enlaza a `#cookies`).
+- **Verificado en producción:** `/dcasa/salud` → `version` `ac929c35ab6b`, `base_al_dia` true, `humo` ok; `/`, `/shop`, `/contactus` y `/privacidad` en 200; `/privacidad` trae `id="privacidad-meta"`. El PR #146 no abrió CI extra. Se trajo `main` a la rama con `merge -s ours` (mismo árbol `bcd8b1860e60`). Juan no se desplegó (`juan/` no cambió).
+- **También en este PR:** los dos videos de la plataforma y la skill `videos-dcasa` (ver la entrada de abajo).
+- **Lo que sigue (la dueña, con nosotros, ver META_EVENTOS «Paso a paso»):** crear el píxel «D'CASA web» (Coincidencia avanzada automática APAGADA), pegar su número en Odoo, guardar el token como `META_CAPI_TOKEN` en GitHub (nunca por el chat) y pedir un despliegue, «Enviar evento de prueba», y encender en orden: píxel → Ventas de la web → Ventas de la tienda. El catálogo va aparte (Sitio web › Anuncios en Meta › Catálogo para Meta). **Los módulos de Meta nunca han hablado con el Meta real:** el evento de prueba es la primera vez; esperar que las cookies no aceptadas resten medición.
+- **Anotado para después (auditoría externa que la dueña pegó el 2026-12-05):** el título en inglés «Shopping Cart» del carrito, la ficha OFICINA que abre WhatsApp, las reseñas «Hace un año» y una sola foto en DR-1034. Sus tres «graves» no lo eran (agotado se puede comprar por diseño y se confirma por WhatsApp; los métodos de pago existen; «por cotizar» ya existe). La dueña pidió no gastar pruebas en el título.
+
+### 2026-12-04 (noche): dos videos con la plataforma real — el tour del sitio web y los puntos (el ERP y la producción no se tocaron)
+- **Calendario de Marketing, sin programar, para hoy:** «Sitio web · Tour “Tu casa en tu celular”» (≈ 42,8 s, publicación `p637e6903c344`, 21:30, música «power electro B») y «Tus puntos» (≈ 38,6 s, publicación `p186f63a01654`, 22:15, música «tráiler bomba navideña»). Voz de Emma, ambos con la voz entera (`medir_voz.py`). Cada uno con su texto, hashtags y la frase «la cuenta que sale en el video es de ejemplo». La dueña los programa.
+- **Cómo se grabaron:** en una copia local de prueba con el catálogo real espejado (nada de producción: ni ventas ni puntos ni socios reales). Celular 390×560 grabado con Playwright, usuaria de ejemplo «Ana Rodríguez» con dos compras pagadas, direcciones, puntos, misiones y canje de verdad calculados por el programa. El chat del sitio es **Andrés** (no Juan) y en la toma responde con un guion con productos y precios reales. Todo el código y la receta quedaron en `.claude/skills/videos-dcasa/plataforma/` y `references/grabar-la-plataforma.md`.
+- **Pronunciación:** «dcasapetei» salía de «de casa pe te i punto com». Se dice **«de casa pitiguay punto com»** y **«Yapi»**; quedó en la skill (regla 13, tabla en `guiones-modelo.md`), en la copia instalada de la dueña y en un `.skill` nuevo. Costó una voz extra (≈ $0.30).
+- **Voces:** ≈ $0.60 en total para los dos (dos generaciones cada uno por la corrección de «pitiguay»).
+- **Esperan a la dueña:** confirmar que **Tarjeta (Tilopay) y Yappy están encendidos en el cobro de producción** (el video los muestra como opciones), que los premios de $5 y «Dos almohadas» (400 puntos) siguen vigentes, y que está de acuerdo en que las frases del chat Andrés en el video son ejemplos. Queda un video de prueba «PRUEBA caja de video (borrar)» en el Calendario (se borra con su visto bueno).
+
+### 2026-12-04 (tarde y noche): reels de camas con la skill `videos-dcasa` y el Excel de embarque contra el sistema (el ERP no se tocó)
+- **Videos (Calendario de Marketing):** siete reels de camas con voz de Emma, todos como publicación sin programar: Full 6220 (V3, V4; la dueña ya los publicó y dijo «fabulosos, perfectos»), King 6877 (V1, V2), King 2002 (V5, V6) y la línea 1002 «costaba / te queda» (V7, 20:30). Voces ≈ $0.89 en total (estimado).
+- **La narración «se cortaba»:** la `pausa` de cada escena metía el silencio dentro de la primera palabra de la escena siguiente. Arreglo: `pausa: 0` salvo la última escena; se comprueba bajando locución y mp4 y corriendo `medir_voz.py`. Detalle en CONTEXTO_AGENTICO.
+- **Skill nueva `.claude/skills/videos-dcasa`** (reglas de la dueña, flujo con las herramientas del calendario, scripts de piezas/vista previa/guion/medición y el kit de marca). Se carga sola al abrir una sesión nueva en el repo; léela antes de hacer cualquier video.
+- **Excel LTSC09 (6 modelos, 22 variantes, 628 unidades) contra el sistema:** 6220 Queen gris claro (Excel 9) y Queen rosada (1) están en 0; no cuadran las cantidades de 6220 Full gris oscuro (199 / 194), beige (108 / 106) y gris claro (28 / 35), de 1002 Full rosada (25 / 24) y Queen rosada (13 / 14; el total de la 1002 sí cuadra en 88) y de 6877 King beige (4 / 13). Los precios del sistema son menores que los del Excel en toda la 1002 y la 2201 Twin: la dueña dice que están bien (los bajaron los jefes). Cada cama tiene 1 sola foto en el sistema (la 6877 King beige y la 2806 King negra tienen 9). **No se cambió nada en el ERP.**
+- **Precios «antes»:** el sistema no guarda el historial. Se comprobaron por ventas anteriores (King 6877: $129.99 el 12 y 15 de nov.; Full rosada 1002: $119.99 el 3 de dic.) o por el Excel de los jefes. De la Full 6220 no hay «antes» (no se vendió antes): se le preguntó a la dueña.
+
+### 2026-12-04: EN PRODUCCIÓN `682ccb2175fd` (PR #145, squash `080aecc1`, CI/CD 47360565015, Desplegar 47376947359, Juan 47380218926)
+- **Subió a producción a las ~16:50 UTC** todo lo de 2026-12-02 a 12-04 (entrada siguiente), con la dueña diciendo «pásalo a producción lo
+  antes posible» (2026-12-04). Imagen `sha256:7c0fa2f0c0d037f80e3724f229d80671c6a0b773b64167d2ecbefc4d0fa7f32f`, respaldo previo
+  hecho, `/dcasa/salud` con `version` `682ccb2175fd`, `base_al_dia: true`, `humo: ok`; inicio, `/socios/premios` y `/mi-cuenta` 200.
+  Juan desplegado a production (cambió `juan/`). El PR con `[skip ci]` no abrió otra corrida; `main` y la rama tienen el mismo árbol
+  (`e8b14c70`, `git merge -s ours`).
+- **Antes de subir pasó la revisión adversarial** (tres revisores independientes: dinero, acceso y PIN, premios y correos) y encontró lo que
+  7,933 pruebas en verde no veían: 3 ALTOS (llave de contexto de dinero forjable por RPC; dos tomas de cuenta con solo el celular) y ~25
+  medios/bajos, todos arreglados con prueba salvo lo anotado en `docs/SOCIOS.md` («Pendiente de decisión») y `docs/CAMILA.md`.
+  Corrida final: Odoo, Juan, borde, puente y simulacro en verde; staging sano con `682ccb2`.
+- **Cambia para el mostrador:** dar acceso por WhatsApp o con código es **solo de Gerencia**; vendedora y Caja buscan, afilian, desbloquean y
+  dan acceso por el correo verificado del cliente; al dar acceso por mostrador el correo verificado de la cuenta se limpia y sale un aviso.
+- **Sigue apagado/pendiente:** el WhatsApp de seguimiento por QR (falta el número, `WA_TOKEN` y `WA_SESION_CLAVE`); correos a clientes solo
+  con el interruptor de producción encendido; sin probar contra Resend ni Telegram reales.
+
+### 2026-12-03/04: seis agentes en paralelo: correos libres, auditorías de Sofía, del puente QR y de puntos, atención a socios y premios (ya en producción, ver arriba)
+- **Pedido de la dueña:** correos con la marca «de forma súper libre» (una imagen y texto, recordar los puntos, ofertas); auditar a
+  Sofía, el WhatsApp del QR («que no se muera») y el sistema de puntos; que al equipo le sea fácil dar acceso, editar puntos e inscribir
+  socios, recuperar el PIN (con Resend); que poner premios y descuentos canjeables sea fácil; «trabaja con multi agentes todos en paralelo».
+- **Staging tenía lo aprobado el 2026-12-02** (`a696a93`; corrida 47091425203, repetida por una prueba de Camila que dependía
+  del segundo exacto, arreglada en `35cd114`). Desde el 2026-12-04 staging tiene TODO lo de esta entrada (`b3ef61d`).
+- **Camila (`d481df3`):** «Correo libre» (una imagen y tu texto, con la marca) y «Tus puntos»; Brian los prepara con
+  `preparar_correo_libre`. 278 pruebas. Sin probar contra Resend real.
+- **Puente QR (`582aac5`):** 20 arreglos de la auditoría hechos desde el documento (no hubo permiso al repo de Baby Caleb): cola que no
+  pierde mensajes, apagado ordenado, reintentos con espera y azar, estado «bloqueado», QR a pedido, comprobar que el número tiene
+  WhatsApp (422 `sin_whatsapp`), carrera del 515. 763 pruebas. **Nunca probado contra WhatsApp real.** Faltan: cuenta regresiva del QR
+  en Conexiones, llave de idempotencia Juan↔puente.
+- **Sofía (`8b59341`):** 10 hallazgos arreglados: lo programado vuelve a pasar los frenos a su hora; «No contactar» cancela lo
+  programado; BAJA con cortesías; el libro solo cuenta lo que salió; un primer mensaje a la vez; aviso a Gerencia si Sofía no revisó
+  (`ir_cron_sofia_latido`, ajuste en minutos). Conversaciones+Sofía 1,819 pruebas y Juan 2,116, en verde.
+- **Puntos, arreglos de dinero (`7f984ff`):** cancelar un pedido ya no devuelve el premio si su factura sigue publicada (vuelve con
+  la nota de crédito total); la línea del premio no se cambia (ni Gerencia) y vaciarle el canje ya no deja el código reutilizable;
+  quitar, cancelar o borrar un pago anula la compra y el referido, y volver a pagar acredita una sola vez; las notas de crédito se
+  suman y cancelan los premios pendientes que ya no alcanzan; quien queda debiendo puntos se ve («Deben puntos») y no pide
+  premios; sin la cifra de horas, el canje de vendedores queda apagado; el PIN suelto que un cliente le escribe a Juan se tapa
+  (Worker) y se retira del historial (Odoo). Juan, Brian, la cotización, la factura y la ficha del chat dicen «puede usar N»
+  cuando no es el saldo. 42 pruebas nuevas + 6 de vitest. **Sin hacer:** espera en días para los puntos de misiones
+  (`misiones.candado.diasDeEsperaTrasLaPrimeraCompra: null`, decisión de la dueña) y un cobro sin asiento contable que deja
+  la factura «pagada» sin puntos (visto en una prueba suelta; revisar los métodos de pago de producción).
+- **«Atender a un socio» y PIN (`7f984ff`):** pantalla de mostrador (primera del menú Socios): por celular se ve la ficha y se
+  afilia, se da acceso, se desbloquea y se reenvía la verificación; nadie del equipo ve ni elige un PIN (enlace de 30 min por
+  WhatsApp del celular de la ficha o al correo verificado; código para dictar, solo Gerencia). «¿Olvidaste tu PIN?» del
+  cliente, solo con correo verificado. Correos con la marca (clase `acceso` en `dcasa_correo`). Cerrados: tomar una cuenta
+  sin PIN solo con el celular (si tiene historial pide el código de su factura), campos del programa escribibles por
+  vendedoras, respuestas que delataban si un número existe, el candado que nunca descansaba, y el callejón del cliente
+  viejo que no podía registrarse. 73 pruebas. **Sin hacer:** pasar puntos entre dos fichas con código con un botón; límite
+  por IP en `/mi-cuenta/datos/completar` (va en `edge/`); Turnstile sigue apagado.
+- **Premios fáciles (`3594593`, unido desde el worktree):** tablero con foto, Pausar, Duplicar y arrastrar; asistente «Nuevo
+  premio» en 3 pasos con puntos sugeridos (valor × `canje.puntosPorDolar`) y aviso si cuesta más de lo que valen los puntos;
+  «Ofrecer como premio» en el producto; catálogo del cliente por niveles con candado; ticket con el código
+  (`/socios/canjes/<código>`, solo su dueño); «Cobrar premio» lista los descuentos pendientes del cliente; movimientos por
+  mes en Mi cuenta. Crear, pausar y duplicar comprobados en navegador. 585 pruebas en verde antes de unir; unido, 1,160
+  (base + socios + mi cuenta + correo), 0 fallas.
+- **Capturas mandadas a la dueña el 2026-12-04** (antes/después de «Atender a un socio», «¿Olvidaste tu PIN?», tablero y
+  asistente de premios, catálogo y ticket): **esperan su «sí»**. CI/CD a staging: la corrida 47285287826 (`3d235d7`) dio 2
+  fallas de 7,932 (modo oscuro de las pantallas nuevas y un `MemoryError` por el tope de memoria de la corrida); arregladas en
+  `b3ef61d`. **Corrida 47294044432: 7,933 pruebas, 0 fallas; staging desplegado con `b3ef61d8a6dc`** (Odoo y Juan, humo ok).
+- **Trampa de la sesión:** el límite de uso de 5 horas corta a los agentes a medias. Se retoman con `SendMessage` al mismo id, se
+  guarda el avance con commits «En curso … [skip ci]» y se deja un disparador (`send_later`) para después de la renovación.
+
+### 2026-12-02: WhatsApp de seguimiento (QR), factura por WhatsApp, Sofía y «Socios por puntos» (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
+- **Pedido de la dueña:** pasadas las 24 horas del WhatsApp oficial, seguir a los clientes calientes por el **número del QR** aunque nunca
+  le hayan escrito ahí («solo el número QR»); ahí contestan Juan y las vendedoras («pueden ambos»); botón fácil para mandar la **factura por
+  WhatsApp** (sobre todo por el QR). Diseño, frenos y fase B en [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md).
+- **Hecho y probado:** Juan ya puede recibir un «escribir primero» (antes moría con «canal null»; vitest 2,102 en verde); Odoo
+  `seguimiento_qr.py` con frenos en el servidor y libro `dcasa.primer.contacto`; asistente «Enviar por WhatsApp» en factura y ficha (27
+  pruebas nuevas); Sofía propone «Seguir por WhatsApp de seguimiento» (88 pruebas, 0 fallas); «Socios por puntos» para Gerencia (vista SQL,
+  sin columna de saldo; 426 pruebas de socios, 0 fallas). La corrida conjunta de conversaciones+correo+facturas+guía dio 5 fallas que
+  dependen de módulos no instalados en esa corrida (Nómina, Mi cuenta), no de este cambio: confirmarlas en CI.
+- **Más tarde el mismo día:** reseñas en Google configurables (Documentos D'CASA: enlace y QR; factura de venta y mensaje
+  de WhatsApp; SIN puntos, Google lo prohíbe; 224 pruebas de facturas en verde) y **misiones de puntos** con las cifras de la
+  dueña en `puntos.json` v6: registrarse 250, completar datos (correo verificado + cumpleaños) 250, reseña en dcasapty.com
+  500; no se canjean antes de la primera compra con puntos; invitado = bono de invitado O registro, no los dos; NO
+  retroactivo (cuentan desde la instalación). 54 pruebas nuevas; las 12 fallas de website_dcasa en esa corrida son previas
+  (módulos no instalados; iguales en `115e734`). Pendientes: Juan y Brian todavía hablan del saldo, no de «puntos que puede usar».
+- **Auditoría (2026-12-03, revisor independiente):** 10 hallazgos, los 10 arreglados con prueba (frase de BAJA que se perdía con
+  «trabajamos»; Juan ante un «BAJA»; hora programada a menos de 1 minuto; factura que frenaba a Sofía; frenos mirando otro
+  número; libro de Ley 81 borrable en cascada; reloj de misiones atascable; correo de verificación prometido con el interruptor
+  apagado; enlace gastado por el revisor del correo; «en unos minutos»). Suites: Juan 2,104 en verde; Odoo 2,086 + 1,254 pruebas
+  con solo fallas de módulos no instalados en esa corrida (Brian: Guía y abonos; web: tienda), y un `TestSofiaEnElNavegador`
+  que falló con dos Odoo corriendo a la vez y pasó solo (vigilarlo en CI).
+- **La dueña dio su «sí» a las capturas** (2026-12-02). CI/CD a staging lanzado desde la sesión el 2026-12-03 (run
+  47046467251); producción con su «sí». Misiones NO retroactivas mientras no diga lo contrario.
+- **Esperando a la dueña:** el número nuevo (lo consigue su jefe); permiso para leer el repo de Baby Caleb (arreglos de la auditoría del
+  puente); las cifras de las misiones de puntos (bienvenida al registrarse, completar datos = correo verificado + cumpleaños, reseña una vez
+  al publicarse) — van en `puntos.json` en `null` hasta que las diga. El repositorio volvió a ser público: los secretos de «environments» llegan (vigilar que
+  staging no se salte en verde).
+
 ### 2026-12-01 (tarde): el «¡Vaya!» después de cobrar y el correo del pago en línea (en la rama, sin desplegar)
 - **Qué pasó:** tercera prueba (S02078, «Un Consejo», $1.07): cobrado, «¡Vaya! RPC_ERROR», luego «Gracias». El pedido
   quedó «venta confirmada», **por facturar** y sin entrega (es un servicio: así debe ser), y no salió ningún correo. La

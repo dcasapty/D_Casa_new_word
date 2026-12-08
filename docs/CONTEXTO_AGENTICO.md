@@ -28,9 +28,10 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
    cuenta (total de facturas − total del Inicio = $236.88, una sola factura sin pedido) mostró que sí los contaba, y hubo
    que corregirlo. Una explicación «razonable» sin la resta es una suposición.
 8. **Si después del «sí» de la dueña cambia el código (por ejemplo, por una revisión), decírselo antes de unir a `main`.** El 2026-10-16 el «sí» fue antes de que la revisión independiente encontrara 5 fallas de dinero del bono; se desplegó lo corregido y se le explicó qué cambió antes de cerrar («Sí, termina»).
-9. **Lo que corre en el Inicio o en un sondeo (`setInterval`) se mide en consultas con datos de tamaño real antes de
-   subir, y lleva una prueba de que no crece con los registros.** El 2026-10-23 un acceso nuevo del Inicio y el panel de
-   Bodega (cada minuto) hacían 1.500-1.800 consultas por carga y volvieron lento todo el sistema (incidente 6). En un
+9. **Lo que corre en el Inicio, en un sondeo (`setInterval`) o en cada aviso del bus se mide con datos de tamaño real
+   antes de subir (consultas, filas armadas y cuántas veces se llama por pantalla abierta), y lleva una prueba de que no
+   crece con los registros.** No aplicarla a Conversaciones fue el incidente 9 (2026-12-08). El 2026-10-23 un acceso
+   nuevo del Inicio y el panel de Bodega (cada minuto) hacían 1.500-1.800 consultas por carga y volvieron lento todo el sistema (incidente 6). En un
    servidor de ½ vCPU con un solo proceso de Odoo, una pantalla pesada frena a todas las demás.
 10. **Cuando uno llama a otro (Odoo → Worker → IA), el que llama espera MÁS que el plazo del que contesta, y una prueba
    lo exige.** La varita («Sugerir», 2026-11-06): Odoo se rendía a los 25 s y el Worker no tenía plazo (Meta con
@@ -219,6 +220,40 @@ uno antes:
   («Encountered an error while post-processing transaction»), no en el del Worker. Y lo que solo pasa en producción
   suele ser concurrencia: la prueba local de punta a punta lo descarta rápido.
 
+### 9. 2026-12-07/08 · Sistema lento en horas pico (reincidencia del incidente 6: la regla 9 no se aplicó a Conversaciones)
+
+- **Síntoma:** la dueña: «el sistema ha estado bastante lento». CPU del contenedor (½ vCPU) en P99 ~100 % casi a diario
+  en horas pico; P50 10 %, P90 38 % en 7 días. Abrir una conversación ~1,3 s (p90 3,5 s), ponerse al día ~1,2 s (máx.
+  7,7 s), enviar ~1,8 s. Empezó a notarse desde el 4 de diciembre (WhatsApp de seguimiento, Socios y premios: más
+  mensajes).
+- **Cómo se midió (sin tocar código, a pedido de la dueña):** registros del Worker `dcasa` exportados por la dueña
+  (11:01–11:09 a. m. del 7 dic, **antes** de que la Zona de Ataque subiera a las 11:39: no fue la Zona). Ojo: cada
+  petición sale **dos veces** en la exportación (entrada del Worker y `OdooContainer`) y la exportación se corta en
+  2000 (1000 desde el cuadro de descarga). Sumando `wallTimeMs` por ruta (solo `OdooContainer`, sin `/websocket`):
+  `presencia` 130 llamadas, mediana **546 ms**, 122 s en total (lo más caro); `lista` **306 llamadas** en 8 min (en
+  ráfagas de 4–5 por segundo), mediana 124 ms, 113 s; `/dcasa/juan/v1/config` 109 llamadas pero solo 167 ms de mediana
+  (0,6 % del tiempo).
+- **Causa:** (a) cada mensaje o cambio de estado avisa por el bus y **cada pantalla de Conversaciones abierta volvía a
+  pedir la lista ENTERA** (hasta 100 filas armadas una por una, más el conteo de «sin leer» trayendo todos los ids);
+  así funcionaba desde que se hizo la pantalla (2026-11-06). El 2026-11-07 se sacaron las palomitas de ese camino,
+  pero no los mensajes. (b) El pulso de «Ana está viendo» (cada 20 s por pantalla abierta) **avisaba a todo el equipo
+  de ventas aunque nada cambiara**. La regla 9 (de abajo) ya pedía medir lo que corre en un sondeo o en cada aviso: a
+  Conversaciones nunca se le aplicó.
+- **Arreglo (rama `claude/merge-rama-to-main-ty3koz`, 2026-12-08):** `refrescar(..., ids)` trae solo las filas que
+  cambiaron (`_filas`, mismos filtros y permisos, `fuera` para las que ya no van; la Zona esconde lo mismo que en la
+  lista); la pantalla las pone en su lugar (`_aplicarFilas`) y junta los avisos en tandas con al menos 1,5 s entre una
+  y otra, nunca dos a la vez (`PAUSA_ENTRE_TANDAS`). La lista entera queda para abrir, filtrar, reconectar y cuando hay
+  búsqueda. «Sin leer» se cuenta (`_contar_sin_leer`) en vez de traer los ids (también en el Inicio y en el panel de
+  Juan). El pulso solo avisa si cambió la conversación, si empezó o dejó de escribir o si volvió tras desaparecer.
+  Pruebas: `TestRefrescarFilas` (1 fila armada por aviso contra 100; no crece con las conversaciones),
+  `test_un_pulso_que_no_cambia_nada_no_avisa_a_nadie`, `test_las_filas_sueltas_de_un_aviso_esconden_lo_mismo_que_la_lista`
+  (Zona) y 6 en `juan/test/panel/almacen.test.ts` (40 avisos en 10 s → a lo más 6 llamadas, ninguna perdida).
+- **Lo que se midió y se dejó:** Juan pide su configuración por separado en cada isolate (caché de 60 s en memoria);
+  compartirla entre isolates no es fiable (la caché de Cloudflare no sirve dentro de un Durable Object ni en
+  `workers.dev`) y cuesta 0,6 % del tiempo: no se tocó.
+- **Lección:** antes de subir la capacidad, medir qué se repite. La pista estaba en contar llamadas por ruta en los
+  registros, no en la CPU total. Subir de ½ a 1 vCPU (PR #151) alivia, pero sin esto volvería a pasar con más mensajes.
+
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
 - **2026-10-01** · El contenedor no arrancaba en Cloudflare: `pg_ctl -l /dev/stderr` falla con ENXIO porque ahí stderr
@@ -284,6 +319,7 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 13 | 2026-10-16 21:49 | `60803c6d` | Inicio de la vendedora: porcentaje de la meta grande, barra y palabras de ánimo (PR #50) | No (plantilla, estilos y datos del Inicio; sin campos nuevos) | **Sano y confirmado** ~22:02 (versión `60803c6d50e3`, base al día, tras 10 min de vigilancia) | Con el pedido de la dueña («sube … a producción en cuanto puedas»). Staging igual en CI #184. Todavía mostraba la meta en dinero y el 1 %: la dueña pidió quitarlos (va en el despliegue siguiente). digest `0818f42a…` |
 | Desplegar 14 | 2026-10-16 23:07 | `7b534ad7` | Vendedora sin cifras de dinero y «Ver mis ventas»; Juan: domingo hasta las 5, inglés, crédito/entregas/descuentos (PR #51) | Sí: campo del domingo en Ajustes de Juan | **Sano y confirmado** 23:20. El Worker de Juan se desplegó aparte (Desplegar Juan, `entorno=production`) a las 23:23 desde `3b678a6` | digest `165e71c3…` |
 | Desplegar 15 | 2026-10-17 00:21 | `256d1222` | Inicio de Gerencia contra el mes pasado; precio y cámara en el Escáner (PR #52) | No (métodos, plantillas, estilos) | **Falló sin tocar nada**: el respaldo previo recibió un 429 de R2 («Reduce your concurrent request rate for the same object») en pgBackRest; el volcado lógico sí se hizo. **Segundo intento sano y confirmado** 00:36 | El script de respaldo previo no reintenta un 500; ante un 429 de R2 basta volver a lanzar «Desplegar». digest `37f59b2e…` |
+| Desplegar 47869209658 | 2026-12-07 16:39 | `2a205520` | Zona de Ataque completa (PR #148, squash `18e8cd51`) | Sí: módulo nuevo `dcasa_zona_ataque` y cambios en varios | **Sano** (salud `2a205520c63b`, `base_al_dia`, humo ok) | Digest `b325b400…`; Juan 47872818625 a producción; puente QR no desplegado |
 
 **Qué puede no haberse aplicado nunca en producción:**
 
@@ -1942,6 +1978,14 @@ Lo que quedó escrito para no repetirlo:
   el secreto en el panel no basta, y Desplegar con la **misma** imagen tampoco: el contenedor queda «no changes». Hace
   falta un despliegue con imagen nueva (2026-11-06, `RESEND_CAMPANAS_API_KEY` de Camila). Además, el nombre tiene que
   estar en la lista blanca de `variablesDelContenedor` (`edge/src/handler.ts`).
+- **Pruebas con `freeze_time`: `create_date` y `write_date` NO se congelan** (2026-12-07): el ORM los pone con `cr.now()`, la hora de la
+  base de datos. Una prueba que congela «hoy 10:00» y luego mezcla filas con ese reloj (el espacio entre primeros mensajes, lo gastado en
+  la hora) solo pasa mientras la hora real sea anterior a la congelada; pasada esa hora fallaba, y el CI quedaba rojo hasta de un día
+  para otro (CI 47889230188). `ZaCase.setUp` (dcasa_zona_ataque) ya hace que la hora de la base siga al reloj de Python
+  (`patch('odoo.sql_db.BaseCursor.now', …)`); en pruebas nuevas con fechas fijas, no uses la fecha de hoy ni dependas del reloj real.
+- **Un CI que se frena antes de subir la imagen no deja digest** (2026-12-07): *Desplegar* a mano pide el `imagen_digest` de una imagen ya
+  subida; si las pruebas fallan, el despliegue a staging se salta, la imagen queda solo como artefacto de la corrida y no hay nada que
+  desplegar. Hay que arreglar y repetir el CI completo.
 - «Network connection lost.» en `reenvio_fallido` = se cortó el enlace Worker → Durable Object (el evento «stateless»
   no tiene par en `OdooContainer`); no implica que Odoo se cayó. Las lecturas se repiten en `reenviar` (2026-10-23).
 - Cloudflare puede arrancar la imagen nueva con las variables del arranque anterior (`APP_VERSION` atrasada).
@@ -2164,3 +2208,178 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **Capturas con datos de prueba:** una base local con el archivo de envíos de prueba (`dcasa_envios/tests/datos`), una venta, y Playwright a 390 y 1280 px; correos y celulares únicos por corrida (el sistema rechaza los repetidos).
 - **El mapa real no se probó** (sin claves). Lo que depende de Google queda anotado como pendiente en `PRIORIDADES.md`.
 
+
+## Lo que enseñó el WhatsApp de seguimiento (2026-12-02)
+
+- **Juan no podía escribir primero.** El Durable Object de `canal:id` nace sin identidad y solo la tomaba de un mensaje
+  entrante: un `/odoo/enviar` a un cliente que nunca escribió a ese número moría con «no hay adaptador para el canal null»
+  (502). Las pruebas del motor no lo veían porque el mundo falso devuelve el mismo canal para cualquier id. Arreglo: la
+  ruta pasa `canal` e `id_externo` y `enviarVendedora` los fija si faltan (`juan/test/dcasa/seguimiento-qr.test.ts`).
+- **Horario «todo el día» en pruebas:** `horario_fin = 24.0` falla (`float_a_hora` solo acepta 0–23.99). Usar 23.99 y
+  dejar `horario_fin_domingo` en 0.0 (0 = igual que los demás días).
+- **Dos fichas con el mismo celular ya no se pueden crear** (`dcasa_contactos`): para probar datos viejos, contexto
+  `dcasa_sin_duplicados`.
+- **Un botón de estadística al final de `button_box` queda escondido en «Más».** Si la dueña pide «un botón fácil», va
+  de primero (`//div[@name='button_box']/*[1]` position="before").
+- **Probar módulos sueltos da fallas ajenas:** `dcasa_guia` (tareas de Nómina) y `dcasa_correo` («Ver en Mi cuenta» solo
+  con `dcasa_mi_cuenta`) fallan si esos módulos no están instalados en la corrida. No son regresiones; CI instala todo.
+- **Entorno local de esta sesión:** `git submodule update --init --depth 1 vendor/odoo`, venv con `python3.12`, rol
+  `odoo/odoo` en PostgreSQL (`CREATE ROLE odoo LOGIN SUPERUSER PASSWORD 'odoo'`), y `PYTHON=.venv/bin/python` para
+  `scripts/test.sh`. En el inicio de sesión del sitio hay tres `button[type=submit]`: usar `form.oe_login_form button`.
+- **GitHub Actions desde la sesión (2026-12-03):** el proxy NO deja leer secretos ni environments
+  (`/actions/secrets`, `/environments` → 403), pero SÍ deja lanzar y seguir corridas:
+  `gh api -X POST repos/dcasapty/D_Casa_new_word/actions/workflows/ci.yml/dispatches -f ref=<rama> -f 'inputs[desplegar_en]=staging'`
+  y `gh api repos/.../actions/runs/<id>` / `.../jobs`. No le pidas a la dueña que lo lance si lo puedes lanzar tú.
+- **Varios agentes a la vez (2026-12-03/04):** el límite de uso de 5 horas los corta a medias y no avisan. Se retoman
+  con `SendMessage` al mismo id (conservan su contexto); el avance se guarda con commits «En curso … [skip ci]» y se deja
+  un `send_later` para después de la renovación. Dos agentes en el mismo árbol chocan si tocan el mismo módulo: el que
+  cambia pantallas grandes va en un worktree (`isolation: worktree`) y se une al final con `git merge` (los choques
+  fueron los de siempre: `__manifest__.py`, `tests/__init__.py`, el controlador y el `.md` del módulo). Solo quien
+  coordina toca `guia.json`, la bitácora y este archivo.
+- **Trampas que encontraron los agentes:** (a) una plantilla OWL no puede llamar `Boolean(...)`: usar `!!(...)`; una
+  prueba de Python no lo ve, solo una en el navegador; (b) con Playwright el panel de Odoo nunca llega a `networkidle`:
+  usar `load` + `waitForSelector`; (c) `--test-tags /dcasa_base:TestSuperficieRpc` corre 0 pruebas si `dcasa_base` no
+  está en `-i`/`-u` de esa corrida (y nadie se entera); (d) un `HttpCase` de socios necesita `DCASA_PIN_PEPPER` puesto en
+  `setUp`; (e) `cr.savepoint()` hace `flush()` y se come lo que estaba en `cr.precommit` (una misión pagada dentro de un
+  savepoint dejó sin renovar las fichas del sitio).
+- **La salud del Worker de Juan** (`GET /odoo/salud`) pregunta a cada canal uno tras otro (4 s + 3 s cada uno). Odoo la
+  espera 12 s (`TIMEOUT_SALUD`), no menos: con 6 s un canal lento hacía decir «el QR no está conectado» un minuto entero
+  (la respuesta se guarda 60 s).
+- **Campos del programa de Socios protegidos (2026-12-04):** código, PIN, candado, términos y verificación del correo
+  solo los escribe el sistema; estado, celular y cumpleaños puesto, solo Gerencia (`dcasa_socios/models/res_partner.py`).
+  Código de otro módulo que los escriba sin `sudo()` ahora recibe `AccessError`.
+- **Toda pantalla propia nueva necesita su versión de noche** (`dcasa_interfaz/static/src/oscuro/<algo>.dark.scss`; el
+  manifest toma `*.dark.scss` solo). Lo vigila `TestModoOscuroServidor.test_los_rellenos_propios_se_leen_de_noche`, que
+  solo corre bien con TODOS los módulos: dos agentes entregaron pantallas («Atender a un socio», el tipo de correo de
+  Camila) con sus suites en verde y CI las tumbó. Antes de entregar una pantalla:
+  `TEST_TAGS=/dcasa_interfaz:TestModoOscuroServidor scripts/test.sh dcasa_interfaz,<tu_módulo>`. Receta: relleno azul →
+  `var(--dc-relleno)` con `var(--dc-en-relleno)`; blanco puesto a mano → `var(--dc-blanco)`; cabecera →
+  `var(--dc-cabeza)`; letra sobre amarillo → `var(--dc-en-amarillo)`.
+- **`MemoryError` en CI al compilar una plantilla (corrida 47285287826):** Odoo le pone al proceso `RLIMIT_AS` =
+  `limit_memory_hard` (2.5 GB virtuales de fábrica) también en una corrida de pruebas. Con ~7,900 pruebas en un solo
+  proceso se llegó al tope y falló UNA prueba al azar (la siguiente pasó). `scripts/test.sh` corre ahora con
+  `--limit-memory-hard=0`. Si vuelve a salir un `MemoryError` suelto, no es la prueba: es el tope.
+- **Una llave de contexto de seguridad en dinero lleva siempre un objeto, nunca `True` (2026-12-04).** Por RPC
+  (`/web/dataset/call_kw`) quien llama manda el `context` que quiera (`recs.with_context(context)`), así que una llave
+  `dcasa_aplicando_premio=True` la fabrica cualquiera: una vendedora saltaba el tope de 10 % y la línea del premio, y
+  Caja deshacía el cobro sin quitar los puntos. Se usa el centinela de `dcasa_socios/models/seguridad_dinero.py`
+  (`PERMISO = object()`, se compara con `is`; el JSON no puede fabricarlo), como ya hacía `dcasa_base/enlace_factura`.
+- **La revisión adversarial sí encuentra cosas (2026-12-04):** tres revisores independientes (puntos y dinero; acceso
+  y PIN; premios y correos de Camila) sobre lo que ya tenía 7,933 pruebas en verde dieron 2 ALTOS de dinero/acceso y ~25
+  medios/bajos. Dos tomas de cuenta con solo el celular (correo de otra persona verificado por el atacante; ficha de la
+  tienda con correo corregible), un enlace de un solo uso que el JSON devolvía a quien atendía, y una nota de crédito
+  anterior al pago que no descontaba nada. Moraleja: las pruebas del propio autor prueban lo que el autor pensó. Un
+  cambio que toca dinero, permisos o Socios no sube a producción sin ese paso (LEEME_PRIMERO §2).
+- **`str.isdigit()` acepta «²»** y `int('²')` lanza `ValueError` (500 en la ruta). Antes de un `int()`:
+  `.isascii() and .isdigit()` o `try/except`.
+- **`hmac.compare_digest`/`consteq` con texto no ASCII lanza `TypeError`** (500 en unos casos y 200 en otros: un oráculo de
+  celulares). Compara bytes (`.encode()`).
+- **Videos animados (Calendario_Marketing): la `pausa` de una escena corta la voz (2026-12-04).** El motor mete esos segundos
+  de silencio en el punto donde empieza la primera palabra de la escena siguiente según sus tiempos, que van ~0,1 s
+  tarde frente al sonido real: el silencio cae DENTRO de la palabra («E…s la Full», «pa…ra que esta», un hueco de 0,5 s a
+  media frase). La dueña lo oyó como «la narración se corta». Medido bajando la locución y el mp4 y alineando su
+  envolvente (el audio del mp4 debe coincidir con la locución con desfase 0,00 s; con `pausa` no cero se ve +0,5 s,
+  +0,7 s… a trozos). Arreglo: `pausa: 0` en todas las escenas menos la última (la del cierre cae después del último
+  sonido y no corta nada); cambiar solo `pausa` o las capas no obliga a pagar otra voz (`aprobar_video` lo dice).
+  Con `pausa: 0` una escena de una o dos palabras dura menos de 1 s: el título entra con `golpe` en la palabra 0 o 1.
+- **Un video que dice «desde $X» debe mostrar la cama desde el primer cuadro (2026-12-04).** Fondo crema con el precio
+  no vale: la dueña lo rechazó. Primer cuadro = foto de la cama (contenida, bajada para dejar pared limpia arriba) con
+  el precio arriba en tinta, entrando con la voz (guion en 3 piezas: «cama … desde», «$…», «+ ITBMS»).
+  «Antes costaba $Y» solo se dice con un precio anterior comprobado (ventas anteriores a la rebaja); el sistema no
+  guarda el historial de precios. Para las 6220 no hay venta anterior: se le pregunta a la dueña.
+- **La voz no deletrea direcciones ni siglas (2026-12-04).** «de casa pe te i punto com» salió «dcasapetei» y hubo que
+  pagar otra voz. El habla se escribe como suena: **«de casa pitiguay punto com»** (PTY a la panameña), **«Yapi»** (Yappy),
+  **«de casa»** (D'CASA); en pantalla va DCASAPTY.COM / Yappy. Cambiar una palabra del habla = voz nueva; cambiar solo
+  `capas`, `transicion` o `pausa` conserva la ya pagada. Está en la skill `videos-dcasa` (regla 13) y su copia instalada.
+- **Videos con la plataforma grabada (2026-12-04, `.claude/skills/videos-dcasa/plataforma/`).** Método: base Odoo local
+  con el catálogo real espejado (`bajar_prod.py`, `espejo_catalogo.py`), usuaria de ejemplo, Playwright de Node (no hay
+  Playwright de Python) con CDP screencast a 390×560 y `deviceScaleFactor = 1080/390`, y un clip por escena armado con
+  ffmpeg (celular sobre fondo crema/tinta) que entra al guion como capa `video` a pantalla completa. Trampas: (a) el
+  servidor local necesita `DCASA_PIN_PEPPER` o el registro dice «El programa aún no está listo»; (b) tocar «Agregar»
+  antes de 800 ms abre la foto en grande: usar `tocar` (touch) y esperar; (c) la tarjeta solo sale al enlazar el
+  método de pago de prueba con llaves falsas, y «Pago en la tienda» solo después de pasar por `/shop/checkout`; (d) la
+  capa `caja` de video es demasiado chica y la `video` oscurece por defecto: `encuadre:"completo"` y `oscurecer:0`;
+  (e) `revisar_video` ignora `sale` y avisa «GRAVE: textos encimados» de más (falsos positivos): se mira en el render;
+  (f) si lo que se ve va 0,5 s tarde respecto a la voz, se recompone el clip, no se cambia el habla; (g) el chat del
+  sitio es **Andrés** (`dcasa_brian_tienda`, simulado en la toma con productos y precios reales), no Juan.
+- **Subir a la galería de Calendario_Marketing:** `subir_a_galeria` → enlace de un solo uso que vale 15 min → `curl -T`
+  → `confirmar_subida` (con `version_de` si rehace algo); máximo 15 enlaces por tanda. Los ids de la galería se sacan del
+  mismo enlace o del `subida_id`. Cada `ver_video` devuelve el guion entero (mucho texto): usarlo poco.
+
+## Lo que enseñó encender Meta: la política publicada era la compuerta (2026-12-05)
+- **El píxel y las ventas de Meta no se pueden encender si la política publicada no trae `id="privacidad-meta"`.**
+  `website._dcasa_meta_privacidad_lista` renderiza `website_dcasa.privacidad_cuerpo` y busca esa sección
+  (`SECCION_PRIVACIDAD`). La dueña dijo «ya debería estar en producción, solo falta el número»: lo que faltaba era el
+  texto. El catálogo (`dcasa_meta_catalogo`) no tiene esa compuerta. Hoy la sección vive en
+  `website_dcasa/views/legal_templates.xml`; si alguien la quita, Odoo vuelve a negarse a encender («Todavía no se puede
+  encender…»), que es lo correcto.
+- **Pruebas que suponen «sin sección» se rompen al publicarla.** `retirar_privacidad(env)` (en
+  `dcasa_meta_eventos/tests/common.py`) crea una vista heredada que quita el bloque; `encender()` y las pruebas de
+  «sin la sección» la usan. Al revés, `publicar_privacidad` queda para las pruebas que quieren la sección explícita.
+- **El aviso de cookies enlaza a `/privacidad#cookies`, no a `#privacidad-meta`.** Solo la casilla del checkout (Ventas
+  de la web) enlaza a `#privacidad-meta`. Una prueba mía lo supuso mal y hubo que cancelar un CI de 45 minutos: antes de
+  afirmar un enlace en una prueba nueva, mirar el HTML real.
+- **La fecha de la política solo avanza.** `PAGINAS_LEGALES['/privacidad']['actualizado']` (website_dcasa) se mueve al
+  cambiar el texto; las pruebas de otros módulos comparan fechas (`_fecha(a) >= _fecha(b)`), nunca el texto literal.
+- **Un módulo nuevo tiene que entrar en `ODOO_MODULES`** (`docker/entrypoint.sh`) (2026-12-07): la Zona de Ataque
+  subió a producción sin instalarse y su menú no apareció; las pruebas (que instalan todo con `scripts/test.sh`) no lo
+  notaban. Ahora `scripts/tests/test_modulos_de_arranque.py` (en el lint del CI) falla si falta uno. Al revisar staging,
+  **abrir el menú nuevo**, no solo la salud: la salud estaba en verde y el módulo no existía.
+- **Unir a `main` puede quedar negado por el clasificador del modo automático** (2026-12-07): marcar el PR listo y
+  hacer el *squash* por `gh api …/pulls/N/merge` se rechazó como «acción destructiva» aunque la dueña había dicho «vamos
+  a producción». No se insiste ni se rodea: se le explica y ella une el PR desde GitHub («Ready for review» → «Squash and
+  merge»); después el despliegue con `desplegar.yml` sí se pudo lanzar. Ojo: así el título no lleva `[skip ci]`; esta
+  vez no abrió CI en `main`, pero hay que mirar y cancelar si aparece.
+- **Un CI nuevo en la misma rama: cancelar el viejo antes** (`gh api -X POST …/actions/runs/<id>/cancel`) o se pisan en
+  staging. El `imagen_digest` para Desplegar a producción sale del log del paso «Subir la imagen probada al registro»
+  del job de staging (`REF_DIGEST: registry.cloudflare.com/…/dcasa-odoo@sha256:…`), **no** del `IMAGEN_ID` ni del
+  digest del artefacto. El PR con `[skip ci]` no abrió CI extra esta vez (puede variar: mirar y cancelar si aparece).
+- **Meta nunca ha hablado con el Meta real.** Todo está probado con respuestas falsas. El primer «Enviar evento de
+  prueba» es la prueba de verdad; la lista «Sin verificar con Meta» de `META_EVENTOS.md` es lo que se comprueba ahí.
+
+## Lo que enseñó el video de gracias con el clip de la dueña (2026-12-06)
+- **Un clip suyo sin habla (evento, tienda) se arma como video animado con capa `video`**, no con la receta `editar-video-grabado` (esa es para gente hablando a cámara). El audio original se deja apagado (`sonido:false`). Pasos: pasar el clip a H.264 sin audio, subirlo, una frase por toma (mirando el clip cada 0,5 s para que lo que se dice caiga con lo que se ve), crear con cortes provisionales, generar la voz, fijar `desde`/`hasta` con `tiempos_locucion`, cierre de marca con las piezas de `galeria_ids.json`.
+- **Antes de ligar un video a una publicación, mirar `ver_cola` («SALIERON»).** `ligar_video`/`renderizar_video` con un `publicacion_id` ya publicado cambia los medios de esa ficha en el calendario y no hay herramienta para ver ni devolver los de antes (`ligar_video` con id vacío desliga pero «no quita el mp4 del post de antes»). Una idea escrita en el calendario con fecha pasada puede ser una publicación ya publicada: crear una nueva (`crear_publicacion`) en vez de reutilizarla. Tampoco guardar `guion`/`forma_gancho` en una ficha ajena sin necesidad.
+- **La dueña no quiere el video oscurecido ni el sonido de transición automático** (suena «como un grillo»). Para que el texto se lea sobre las tomas: **difuminar la franja de arriba del clip** antes de subirlo (`ffmpeg … -filter_complex "[0:v]split=2[o][b];[b]gblur=sigma=26:steps=2[bl];color=c=black:s=1080x1920:r=30,format=gray,geq=lum='255*clip((0.33-Y/H)/0.23,0,1)'[m];[bl][m]alphamerge[blm];[o][blm]overlay=shortest=1:format=auto,format=yuv420p[v]"`), `oscurecer: 0`, y a las letras una sombra suave horneada fuerte (alfa 0,9, dos pasadas). Las transiciones se suenan con `sonido_video colocados` (`swipe-velvet`, `swish-soft`, `volumen: -10`): con lista, los automáticos callan. La skill sugiere oscurecer; la dueña lo corrigió para estos videos con clip suyo, pero **no se le cambió la skill** (ella no lo pidió).
+- **Con la skill se usa; no se le agrega ni se le «enseña» nada sin que la dueña lo pida** (2026-12-06: «yo no te he dicho nada que aprendas, sino que utilices la skill»). Lo aprendido va en CONTEXTO_AGENTICO, no en `.claude/skills/`.
+- **La transición `cortina` pinta un paño azul de marca a pantalla completa** aunque se le pase `color`: rompe «azul y amarillo solo en el logo». Para entrar al cierre, `zoom`.
+- **`revisar_video` pide que el clip dure ≥ voz + 0,5 s** («se quedaría quieto en su último cuadro»): `hasta` = inicio + voz + 0,55. Los cortes definitivos se ponen después de `tiempos_locucion`; cambiar solo `capas` no pide voz nueva.
+- **Mirar el mp4 final, no solo `ver_escenas`:** esa hoja pinta las tomas como cuadro negro con «Video». Las frases cambiadas de toma, las letras doradas perdidas sobre fuegos dorados y el paño azul solo se vieron en una hoja de cuadros del mp4 bajado (`ffmpeg -vf fps=1,scale=216:-1,tile=5x5`).
+- **Entorno de piezas:** el `venv` con `--system-site-packages` trajo un Pillow del sistema roto (`cannot import name '_imaging'`); crear el venv limpio (`python3 -m venv venv && pip install pillow numpy`).
+- **Costo de la voz:** `generar_locucion` pide «sí» a la cifra exacta. Aquí se tomó «hazme el video… con todo la voz» como el pedido (≈ $0,09) y se avisa al entregar; si la cifra fuera mayor, preguntar antes.
+
+## Lo que enseñó el cuestionario de la Zona de Ataque (2026-12-06)
+- **Las preguntas a la dueña van en el chat, no en un artefacto** («preferiría que me preguntaras aquí mismo, no en un artefacto»). `AskUserQuestion` admite 4 preguntas por llamada y 4 opciones por pregunta: **3 opciones + «No entendí»** (y «Otro» lo pone la herramienta). Para varias respuestas, `multiSelect`. Para no perder lo contestado cuando se reinicia el contexto, **anotar cada ronda en un archivo del scratchpad** (`respuestas_za.md`) junto a la siguiente pregunta.
+- **Cuando contesta largo («Otro»), no es un «no sé»:** trae reglas de negocio. Resumirlas fiel, anotarlas y hacer la pregunta de seguimiento que cierre lo ambiguo (aquí: plazo de atribución, quién cobra la venta cerrada por la Zona, qué hace el QR con las facturas).
+- **Una pregunta cuya respuesta es «¿qué crees que sea lo mejor?»** se contesta con una recomendación corta y se vuelve a preguntar con la recomendada primero; así lo hizo la dueña con «qué ve la vendedora al abrir el chat».
+- **Antes de dar por buena una respuesta, cruzarla con el código/docs:** «el QR es exclusivo de la Zona» chocaba con que hoy las vendedoras contestan en el QR y mandan **facturas sobre todo por el QR** (`docs/SEGUIMIENTO_QR.md`). Se contó el choque y se preguntó; salió una excepción acotada (facturas y entrega de lo que la Zona cerró).
+- **Una respuesta puede contradecir un freno de seguridad hecho a propósito** («sin tope» frente al máximo de 15 personas nuevas por día del puente). Se respeta la decisión de la dueña (es suya), se deja **escrito como riesgo aceptado** y se deja el tope como ajuste vacío, con el botón rojo como protección; no se calla.
+- **Cifras de negocio de fábrica: ninguna** (porcentaje de comisión de la Zona, descuento máximo, topes): quedan vacías hasta que la dueña las ponga en Ajustes, con versión y vigencia hacia adelante, como el programa de vendedores.
+
+## Lo que enseñó el relevo de la Zona de Ataque (2026-12-07)
+- **`freeze_time` no congela `create_date`**: la base la pone con la hora real de PostgreSQL (`cr.now()`). Una prueba que cuenta por `create_date` la fija con un `UPDATE` en SQL (tras `flush_all()`, y luego `invalidate_all()`). Y la fecha tiene que caer **dentro** del periodo que se mide: «antes de la Zona» es el periodo del mismo largo que termina el día anterior al inicio.
+- **Los avisos que salen «después del commit»** (`cr.postcommit`) no corren en las pruebas. El ayudante `entregar_avisos()` (`tests/test_cierre_comun.py`) corre solo los de la Zona (`_za_avisar_despues`) y los saca de la cola; correrlos todos dispara callbacks viejos de otros módulos (un `MissingError`).
+- **Un agente de IA escribe en la Zona solo por el MCP**: `_za_quien(..., escribe=True)` en **todo** lo que escribe o envía (pago, factura, cotizar, quitar línea, ráfaga, comprobante, cerrar). Antes, solo `za_enviar` lo exigía y un agente podía mandar el pago o la factura llamando la API directo. Leer (`za_tarjeta`, la cola) sigue permitido aunque los agentes estén en pausa. En pruebas: `self.por_el_mcp(agente)` (crea una `brian.accion` con `brian_accion_sistema=True`).
+- **Una venta creada por un proceso del servidor** (dueño = superusuario) no es «de otra vendedora»: si no, el cierre de la Zona la rechazaba.
+- **Cada override nuevo de `create`/`write`/`default_get` va a la lista blanca de `TestSuperficieRpc`**, con su motivo; un mixin (`dcasa.za.protegido`) cuenta una vez por cada modelo que lo hereda.
+- **Capturas de «antes»**: con un `git worktree` del commit anterior al rediseño (o del commit actual con solo la vista vieja) y la ruta de `vendor/odoo` del repositorio principal en `--addons-path`; dos `-u` a la vez sobre la misma base chocan por candado: una base por corrida.
+- **Un valor rechazado por un `@api.constrains` se queda en la memoria del registro** y vuelve a saltar en la siguiente asignación de la misma prueba (el mensaje que sale es el del campo viejo). `invalidate_recordset()` no sirve: primero vuelca lo pendiente. Cada intento rechazado va en su `with self.assertRaises(...), self.env.cr.savepoint():` (en pruebas sí; nunca alrededor de un envío real).
+- **La corrida completa necesita todos los módulos instalados** aunque las etiquetas de prueba se limiten: si falta la Guía o «Mi cuenta» de Socios, fallan en masa pruebas que no tienen nada que ver. Instalar todo (`find addons -maxdepth 2 -name __manifest__.py`) y limitar con `TEST_TAGS`. Tarda unas 3 h con 4 CPU; un reinicio del contenedor la corta y apaga PostgreSQL (`service postgresql start`).
+- **Una prueba vieja que choca con una decisión ya tomada se pone al día, no se cambia el código**: p. ej. «con los agentes en pausa el agente no lee» contra la regla de Brian (la pausa frena lo que escribe; las consultas siguen).
+- **El CI falla aunque todas las pruebas pasen si queda una línea `ERROR` en el registro** (`scripts/test.sh`). Una prueba que rompe algo a propósito y el código lo registra con `_logger.exception` la captura con `self.assertLogs('<logger>', 'ERROR')` (o `mute_logger`). Mirar `grep -E '^[0-9-]+ [0-9:,]+ [0-9]+ (ERROR|CRITICAL) '` en el registro local antes de lanzar el CI.
+- **Para hallar la corrida que uno lanzó, filtrar por `event=workflow_dispatch`**: `actions/runs?branch=…&per_page=1` puede devolver la del PR (evento `pull_request`), y cancelar «esa» deja viva la manual. Dos corridas manuales de la misma rama comparten grupo de concurrencia y **no se cancelan entre sí**: la segunda queda «pending» hasta que termine la primera.
+- **La exportación de registros del Worker `dcasa` cuenta cada petición DOS veces** (la entrada del Worker, sin
+  `entrypoint` o `JuanEntrada`, y `OdooContainer`) y se corta en 2000 eventos (1000 desde el cuadro de descarga del
+  panel: pedir ventanas de 2–3 minutos). Para saber qué gasta, sumar `wallTimeMs` por `event.path` solo de
+  `OdooContainer` y dejar fuera `/websocket` (conexiones largas, no CPU).
+- **La cuota gratis de vCPU de Containers se gasta al empezar cada ciclo de cobro**: la barra «púrpura» del costo sube de
+  golpe esos días sin que el uso se haya triplicado (2026-12-07 se le dijo mal a la dueña que se triplicaba; era ~30 %).
+- **Un día que se compara con otro día tiene que ser del mismo reloj.** Caja anota los cobros con el día de Panamá y
+  `pasado_en` se guarda en UTC: comparar `pasado_en.date()` con la fecha del cobro rechazaba, de 7 p. m. a medianoche,
+  un cobro de esa misma noche («se pagó antes de que el cliente pasara a la Zona», `_za_pagada_despues_del_pase`). Se
+  vio porque una prueba de navegador de la Zona fallaba solo de noche (2026-12-08). Las fechas de negocio se pasan a la
+  hora de Panamá con `horario.a_local(...)` antes de tomar `.date()`. Si una prueba falla solo a ciertas horas, buscar
+  primero un `.date()` sobre UTC.
+- **El puente del QR existe antes que el enlace de Juan:** después de desplegar `puente-wa`, Juan necesita el
+  service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
+  `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).

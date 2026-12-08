@@ -39,12 +39,36 @@ export function pideUnaPersona(texto: string): boolean {
   return DENTRO_DE_FRASE.some((r) => r.test(t)) || EN_INGLES.some((r) => r.test(t));
 }
 
+// «BAJA» o «STOP» como PRIMERA palabra de un mensaje corto: lo que el WhatsApp de seguimiento le dice que responda para
+// no recibir más (docs/SEGUIMIENTO_QR.md). La gente no la escribe sola: «BAJA por favor», «Baja, gracias», «BAJA 🙏»,
+// «"BAJA"». Después de la palabra solo valen cortesías o «no me interesa»: «baja el precio» o «baja mañana mi esposo» no
+// son pedir la baja. La MISMA regla que Odoo (addons/dcasa_conversaciones/models/horario.py, `solo_dice_baja`), que es
+// quien marca «No contactar» (auditoría de Sofía, 2026-12-03).
+const PALABRAS_DE_BAJA = new Set(["baja", "stop"]);
+const CORTESIAS_DE_BAJA = new Set([
+  "por", "favor", "porfa", "porfavor", "porfis", "plis", "pls", "please", "gracias", "muchas", "mil", "ya", "ok", "okay", "okey",
+  "no", "me", "interesa", "quiero", "mas", "mensajes", "saludos", "bendiciones",
+]);
+const MAX_PALABRAS_DE_BAJA = 6;
+// «Dame de baja», «quiero darme de baja», «que me den de baja», «den de baja mi número». Se exige «me» o «mi número»:
+// «dar de baja el pedido» es anular un pedido, y «quiero la baja» puede ser la cama baja y no la alta.
+const DARSE_DE_BAJA =
+  /\b(?:da|de|den|dar|pon|ponga|pongan|poner)(?:me|nos)\s+de\s+baja\b|\bme\s+(?:das?|dan|den|de|doy|pones?|ponen|pongan?|(?:pueden?|puedes|podrian?|quiero|quisiera|voy\s+a)\s+(?:dar|poner))\s+de\s+baja\b|\bde\s+baja\s+(?:a\s+)?(?:mi|este|el)\s+(?:numero|celular|telefono|whatsapp|contacto)\b/;
+
+/** ¿El mensaje es «BAJA» (o «STOP») y, como mucho, unas cortesías? Los signos, las comillas y los emojis no cuentan. */
+export function soloDiceBaja(texto: string): boolean {
+  const dichas = sinAcentos(texto).match(/[a-z0-9ñ]+/g) ?? [];
+  const [primera, ...demas] = dichas;
+  return primera !== undefined && PALABRAS_DE_BAJA.has(primera) && dichas.length <= MAX_PALABRAS_DE_BAJA && demas.every((p) => CORTESIAS_DE_BAJA.has(p));
+}
+
 /**
  * ¿Pidió que no le escriban más / dijo que ya no le interesa? Una sola vez basta: no se le
  * vuelve a escribir (regla 10). Conservador a propósito: un seguimiento de menos no molesta.
  */
 export function noQuiereSeguimiento(texto: string): boolean {
   const t = sinAcentos(texto);
+  if (soloDiceBaja(texto) || DARSE_DE_BAJA.test(t)) return true;
   return /\b(no (me )?interes|ya no (me )?interes|no estoy interesad|sin interes|no,? gracias|no me (escriba|escriban|escribas|contacte|contacten|contactes|moleste|molesten|molestes|llame|llamen)|dej(e|en|a) de (escribir|mandar|molestar)|no (me )?(vuelva|vuelvan|vuelvas) a (escribir|contactar)|no quiero (nada|mas|recibir)|ya (lo |la |los |las )?compre en otr[oa] (lado|parte|sitio|lugar|tienda)|ya (lo )?consegui|ya no (lo |los |las )?necesito|no necesito nada|borr(e|en|a) mi numero|no me escribas)/.test(t);
 }
 

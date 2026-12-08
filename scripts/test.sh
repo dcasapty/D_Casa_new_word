@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instala los módulos de D'CASA en una base limpia y corre sus tests.
 # Uso: scripts/test.sh [modulo1,modulo2]   (por defecto: todos los de addons/)
-# Variables: DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME HTTP_PORT PYTHON
+# Variables: DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME HTTP_PORT PYTHON LIMIT_MEMORY_HARD
 #            ODOO_DIR (Odoo a usar; por defecto vendor/odoo)  TEST_TAGS (p. ej. /website_dcasa:TestContratoVisual)
 set -euo pipefail
 
@@ -15,6 +15,10 @@ DB_PASSWORD="${DB_PASSWORD:-odoo}"
 HTTP_PORT="${HTTP_PORT:-8169}"
 LOG="${LOG:-$ROOT/.test.log}"
 ODOO_DIR="${ODOO_DIR:-$ROOT/vendor/odoo}"
+# Odoo le pone al proceso un tope de memoria VIRTUAL (limit_memory_hard, 2.5 GB de fábrica) pensado para un servidor que
+# atiende peticiones. Toda la suite corre en UN proceso: con ~7,900 pruebas llegó al tope y una plantilla dio MemoryError al
+# compilarse (corrida 47285287826, 2026-12-04). 0 = sin tope en las pruebas; producción conserva el suyo (docker/entrypoint.sh).
+LIMIT_MEMORY_HARD="${LIMIT_MEMORY_HARD:-0}"
 
 if [[ $# -gt 0 ]]; then
   MODULES="$1"
@@ -37,6 +41,7 @@ set +e
   -d "$DB_NAME" -i "$MODULES" \
   --test-enable --test-tags="$TEST_TAGS" \
   --stop-after-init --log-level=test --http-port="$HTTP_PORT" \
+  --limit-memory-hard="$LIMIT_MEMORY_HARD" \
   2>&1 | tee "$LOG"
 rc=${PIPESTATUS[0]}
 set -e

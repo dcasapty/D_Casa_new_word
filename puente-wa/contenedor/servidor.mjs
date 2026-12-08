@@ -19,11 +19,12 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   generateMessageIDV2,
   initAuthCreds,
+  makeCacheableSignalKeyStore,
   proto,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import QRCode from "qrcode";
-import { crearNucleo } from "./nucleo.mjs";
+import { DRENAJE_AL_APAGAR_MS, crearNucleo } from "./nucleo.mjs";
 import { descargarSeguro } from "./lib/descarga.mjs";
 import { leerRitmo } from "./lib/ritmo.mjs";
 import { parsearListaHosts } from "./lib/urls.mjs";
@@ -69,6 +70,7 @@ const nucleo = crearNucleo({
     fetchLatestBaileysVersion,
     generateMessageIDV2,
     initAuthCreds,
+    makeCacheableSignalKeyStore,
     proto,
   },
   puente,
@@ -78,6 +80,14 @@ const nucleo = crearNucleo({
   config: {
     ritmo: leerRitmo(process.env),
     hostsPermitidos: parsearListaHosts(process.env.MEDIOS_HOSTS_PERMITIDOS),
+  },
+  // El Worker dijo «escritor obsoleto»: otro contenedor arrancó después y ESTE ya no puede guardar la
+  // sesión. Seguir vivo sería sostener un segundo socket sobre el mismo número (los dos se expulsan en
+  // ciclo). El núcleo ya soltó el socket; el proceso termina y el Worker levanta el contenedor vigente.
+  alObsoleto: () => {
+    console.error("Escritor obsoleto: este contenedor termina para que quede solo el vigente.");
+    servidor.close();
+    setTimeout(() => process.exit(0), 300).unref();
   },
 });
 
@@ -118,7 +128,8 @@ const servidor = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://contenedor");
     const cuerpo = req.method === "POST" || req.method === "PUT" ? await leer(req) : "";
-    const r = await nucleo.manejar({ metodo: req.method, ruta: url.pathname, cuerpo });
+    // `x-wa-frio`: lo pone el Durable Object cuando ese envío es un primer contacto (ver nucleo.mjs › enviar).
+    const r = await nucleo.manejar({ metodo: req.method, ruta: url.pathname, cuerpo, frio: req.headers["x-wa-frio"] === "1" });
     responder(r.status, r.cuerpo);
   } catch (e) {
     nucleo.anotarError("http", e);
@@ -128,12 +139,23 @@ const servidor = http.createServer(async (req, res) => {
 
 servidor.listen(PUERTO, () => console.log(`Servidor interno en :${PUERTO}`));
 
-// Cloudflare para el contenedor con SIGTERM: se cierra el socket con orden.
+// Cloudflare para el contenedor con SIGTERM (y da varios minutos antes de matarlo): se cierra el socket con
+// orden y se espera, con tope, a que las credenciales pendientes queden guardadas y a que lo ya recibido de
+// los clientes termine de entregarse. Salir a los 500 ms perdía esos mensajes en cada despliegue: WhatsApp
+// ya los había dado por entregados y no los vuelve a mandar.
+let apagando = false;
 process.on("SIGTERM", () => {
-  console.log("SIGTERM: cerrando el socket.");
-  nucleo.detener();
+  if (apagando) return;
+  apagando = true;
+  console.log("SIGTERM: cerrando el socket y entregando lo pendiente.");
   servidor.close();
-  setTimeout(() => process.exit(0), 500).unref();
+  const salir = () => process.exit(0);
+  // Cinturón: pase lo que pase con el drenaje, el proceso termina.
+  setTimeout(salir, DRENAJE_AL_APAGAR_MS + 5000).unref();
+  nucleo
+    .detener({ drenarMs: DRENAJE_AL_APAGAR_MS })
+    .catch((e) => nucleo.anotarError("apagado", e))
+    .finally(() => setTimeout(salir, 200).unref());
 });
 
 nucleo.arrancar();

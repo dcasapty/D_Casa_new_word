@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Lo que la medición agrega a los ajustes: desde cuándo cuenta la Zona (la raya entre «antes» y «con la Zona»). -->
+    <record id="vista_za_ajustes_form_medicion" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.medicion</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="dcasa_zona_ataque.vista_za_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Resultados">
+                    <field name="inicio_en"/>
+                    <div class="text-muted" colspan="2">Se llena sola cuando el primer cliente pasa a la Zona. De aquí hacia
+                        adelante es «con la Zona»; lo anterior, «antes». Corrígela solo si el primer caso fue una prueba.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Las ventas que la Zona atribuye (solo lectura: las pone el sistema cuando la factura queda pagada) -->
+    <record id="vista_za_atribucion_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.atribucion.list</field>
+        <field name="model">dcasa.za.atribucion</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="pagada_el desc, id desc"
+                  decoration-muted="estado == 'anulada'">
+                <field name="pagada_el"/>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="canal_de_compra" widget="badge"/>
+                <field name="forma"/>
+                <field name="persona_id"/>
+                <field name="vendedora_id" optional="show"/>
+                <field name="neto" sum="Total"/>
+                <field name="devuelto" optional="show"/>
+                <field name="neto_final" sum="Total"/>
+                <field name="recupera_cotizacion" optional="show"/>
+                <field name="comision_estado" optional="show"/>
+                <field name="zona_comision" optional="show" sum="Comisión"/>
+                <field name="zona_bono" optional="show" sum="Bono"/>
+                <field name="via" optional="hide"/>
+                <field name="estado" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="vista_za_atribucion_form" model="ir.ui.view">
+        <field name="name">dcasa.za.atribucion.form</field>
+        <field name="model">dcasa.za.atribucion</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                        <p class="text-muted"><field name="partner_id"/></p>
+                    </div>
+                    <group>
+                        <group string="La venta">
+                            <field name="pagada_el"/>
+                            <field name="canal_de_compra"/>
+                            <field name="via"/>
+                            <field name="neto"/>
+                            <field name="devuelto"/>
+                            <field name="neto_final"/>
+                            <field name="recupera_cotizacion"/>
+                            <field name="estado"/>
+                            <field name="anulada_motivo" invisible="estado != 'anulada'"/>
+                        </group>
+                        <group string="De quién es">
+                            <field name="caso_id"/>
+                            <field name="origen"/>
+                            <field name="forma"/>
+                            <field name="persona_id"/>
+                            <field name="vendedora_id"/>
+                            <field name="ultimo_mensaje_en"/>
+                            <field name="ancla_el"/>
+                            <field name="ventana_hasta"/>
+                        </group>
+                    </group>
+                    <group string="La comisión">
+                        <group>
+                            <field name="comision_estado"/>
+                            <field name="zona_comision"/>
+                            <field name="zona_bono"/>
+                        </group>
+                        <group>
+                            <field name="vendedora_parte_centavos" string="Parte de la vendedora (centavos, solo informa)"/>
+                            <field name="avisada_en"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="vista_za_atribucion_buscar" model="ir.ui.view">
+        <field name="name">dcasa.za.atribucion.search</field>
+        <field name="model">dcasa.za.atribucion</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="persona_id"/>
+                <filter name="activas" string="Activas" domain="[('estado', '=', 'activa')]"/>
+                <filter name="web" string="Sitio web" domain="[('canal_de_compra', '=', 'web')]"/>
+                <filter name="tienda" string="En la tienda" domain="[('canal_de_compra', '=', 'tienda')]"/>
+                <filter name="chat" string="Por el chat" domain="[('canal_de_compra', '=', 'chat')]"/>
+                <filter name="recuperadas" string="Cotizaciones recuperadas" domain="[('recupera_cotizacion', '=', True)]"/>
+                <group>
+                    <filter name="por_canal" string="Dónde compró" context="{'group_by': 'canal_de_compra'}"/>
+                    <filter name="por_persona" string="Persona" context="{'group_by': 'persona_id'}"/>
+                    <filter name="por_forma" string="Recorrido" context="{'group_by': 'forma'}"/>
+                    <filter name="por_dia" string="Día de pago" context="{'group_by': 'pagada_el:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="accion_za_atribuciones" model="ir.actions.act_window">
+        <field name="name">Ventas atribuidas a la Zona</field>
+        <field name="res_model">dcasa.za.atribucion</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_activas': 1}</field>
+        <field name="path">zona-de-ataque-ventas</field>
+    </record>
+
+    <!-- El libro de la comisión (solo lectura: se corrige con otro asiento) -->
+    <record id="vista_za_comision_libro_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.comision.movimiento.list</field>
+        <field name="model">dcasa.za.comision.movimiento</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" default_order="ocurrido_en desc, id desc">
+                <field name="ocurrido_en"/>
+                <field name="usuario_id"/>
+                <field name="tipo"/>
+                <field name="monto" sum="Total"/>
+                <field name="atribucion_id" optional="show"/>
+                <field name="motivo"/>
+                <field name="autor" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="vista_za_comision_libro_buscar" model="ir.ui.view">
+        <field name="name">dcasa.za.comision.movimiento.search</field>
+        <field name="model">dcasa.za.comision.movimiento</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="usuario_id"/>
+                <field name="motivo"/>
+                <group>
+                    <filter name="por_persona" string="Persona" context="{'group_by': 'usuario_id'}"/>
+                    <filter name="por_tipo" string="Qué es" context="{'group_by': 'tipo'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="accion_za_comision_libro" model="ir.actions.act_window">
+        <field name="name">Libro de la comisión de la Zona</field>
+        <field name="res_model">dcasa.za.comision.movimiento</field>
+        <field name="view_mode">list</field>
+        <field name="path">zona-de-ataque-comision</field>
+    </record>
+
+    <!-- Las cifras de la comisión: una versión por cada cambio, desde su fecha hacia adelante (vacío de fábrica) -->
+    <record id="vista_za_comision_reglas_lista" model="ir.ui.view">
+        <field name="name">dcasa.za.comision.reglas.list</field>
+        <field name="model">dcasa.za.comision.reglas</field>
+        <field name="arch" type="xml">
+            <list edit="0" delete="0" default_order="vigente_desde desc, numero desc"
+                  decoration-success="rige_ahora">
+                <field name="numero"/>
+                <field name="vigente_desde"/>
+                <field name="rige_ahora"/>
+                <field name="resumen"/>
+                <field name="autor"/>
+                <field name="motivo"/>
+            </list>
+        </field>
+    </record>
+    <record id="vista_za_comision_reglas_form" model="ir.ui.view">
+        <field name="name">dcasa.za.comision.reglas.form</field>
+        <field name="model">dcasa.za.comision.reglas</field>
+        <field name="arch" type="xml">
+            <form delete="0">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>Cifras de la comisión de la Zona</h1>
+                        <p class="text-muted">Todo vacío de fábrica: aquí pones tú las cifras. Cada cambio es una versión nueva que
+                            rige desde que la guardas (o desde la fecha que pongas) y nunca antes: lo ya acreditado no se
+                            recalcula. Las versiones no se editan ni se borran.</p>
+                    </div>
+                    <group>
+                        <group string="Qué gana la Zona">
+                            <field name="comision_pct" readonly="id"/>
+                            <field name="reparto_pct" readonly="id"/>
+                            <field name="bono_pct" readonly="id"/>
+                            <field name="dividir_entrega" readonly="id"/>
+                        </group>
+                        <group string="Cuándo rige">
+                            <field name="numero" invisible="not id"/>
+                            <field name="vigente_desde" readonly="id" placeholder="Vacío = desde que guardes"/>
+                            <field name="rige_ahora" invisible="not id"/>
+                            <field name="autor" invisible="not id"/>
+                            <field name="motivo" readonly="id"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        <p><strong>Comisión:</strong> la misma que gana una vendedora por una venta que la Zona cierra directo.
+                            <strong>Parte de la Zona al dividir:</strong> cuando el cliente compra en tienda tras pasar por la
+                            Zona, o la Zona cierra y una vendedora entrega, se divide esa comisión: este % es de la Zona y el
+                            resto, de la vendedora (solo se registra el cálculo; no se le mueve nada a la vendedora).
+                            <strong>Bono:</strong> sin techo ni umbral, porque la Zona no tiene salario.</p>
+                        <p>Las ventas del sitio web no se dividen ni cambian: su comisión es la de siempre y la Zona queda solo
+                            como un dato.</p>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="accion_za_comision_reglas" model="ir.actions.act_window">
+        <field name="name">Cifras de la comisión de la Zona</field>
+        <field name="res_model">dcasa.za.comision.reglas</field>
+        <field name="view_mode">list,form</field>
+        <field name="path">zona-de-ataque-cifras</field>
+    </record>
+
+    <!-- La pantalla de resultados de Gerencia (OWL: static/src/resultados) -->
+    <record id="accion_za_resultados" model="ir.actions.client">
+        <field name="name">Resultados de la Zona de Ataque</field>
+        <field name="tag">dcasa_zona_ataque.resultados</field>
+        <field name="path">zona-de-ataque-resultados</field>
+    </record>
+
+    <!-- CRM › Zona de Ataque › Resultados (solo Gerencia y administración). Con un hijo, «Zona de Ataque» pasa a ser un menú
+         desplegable: «Trabajo» deja a la persona de la Zona y a Gerencia la misma puerta de siempre (la pantalla de
+         trabajo). -->
+    <menuitem id="menu_za_trabajo" name="Trabajo" parent="dcasa_zona_ataque.menu_za" sequence="1"
+              action="dcasa_zona_ataque.accion_za_pantalla"
+              groups="dcasa_zona_ataque.group_za_persona,sales_team.group_sale_manager"/>
+    <menuitem id="menu_za_resultados" name="Resultados" parent="dcasa_zona_ataque.menu_za" sequence="2"
+              action="accion_za_resultados" groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_za_ventas" name="Ventas atribuidas" parent="dcasa_zona_ataque.menu_za_config" sequence="50"
+              action="accion_za_atribuciones"/>
+    <menuitem id="menu_za_comision_libro" name="Libro de la comisión" parent="dcasa_zona_ataque.menu_za_config"
+              sequence="60" action="accion_za_comision_libro"/>
+    <menuitem id="menu_za_comision_reglas" name="Cifras de la comisión" parent="dcasa_zona_ataque.menu_za_config"
+              sequence="70" action="accion_za_comision_reglas"/>
+</odoo>
