@@ -757,7 +757,7 @@ sin anunciarse como asistente, y nunca dice ser humano (Parte 1, «Qué es»).
                   Worker dcasa -> Odoo            puente de WhatsApp (QR)*
 ```
 
-\* El puente QR nunca se desplegó y el binding `PUENTE` está comentado: WhatsApp entra por la API oficial
+\* El puente QR de producción se desplegó el 2026-12-07 y el binding `PUENTE` quedó encendido en producción (staging no tiene puente). WhatsApp oficial sigue entrando por la API oficial
 (`/webhooks/whatsapp-cloud`) desde el 2026-11-02.
 
 ### Qué hay en cada carpeta de `juan/src/`
