@@ -2383,3 +2383,39 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **El puente del QR existe antes que el enlace de Juan:** después de desplegar `puente-wa`, Juan necesita el
   service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
   `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).
+
+## Lo que enseñó la campaña de Reyes Magos en el calendario (2026-12-08)
+- **El precio se dice entero y con su motivo:** «Costaba $99.99, con la oferta de Reyes Magos te queda en $89.99», en
+  pantalla y en la voz. La dueña corrigió dos veces: primero faltaba el «costaba / te queda» («la gente tiene que
+  entender que te costaba tanto y ahora te queda en tanto»); luego «precio de Reyes» no se entendía («nadie entendería
+  esa analogía»). En una campaña de temporada **el gancho nombra la ocasión** (Reyes Magos) y todo dice «Oferta de
+  Reyes Magos». Cambiarlo obligó a pagar otra voz para los 4 reels (≈ $0,56): la frase de precio se decide antes de la
+  primera voz.
+- **«Costaba» = precio de hoy en el ERP; «te queda» = el del PDF de los jefes.** Los precios de oferta no estaban en el
+  ERP ni en el catálogo del calendario, y el calendario avisa en cada publicación que «el precio no está en su
+  catálogo». Es esperado: se explica en la `nota_interna` y se le dice a la dueña que cargue los precios en el ERP
+  antes de que salga la campaña (si no, Juan, el sitio y la caja dicen otro número).
+- **Borrador quiere decir sin programar.** Con «yo lo programo y yo lo publico» no se llama `programar_publicacion` ni
+  `programar_lo_aprobado`; al final, `ver_cola` del cliente comprueba que ninguna pieza nueva quedó en la cola. Esa
+  misma cola enseña lo que **ya** estaba programado en las fechas de la campaña (aquí, cinco piezas con precios de
+  antes): se le avisa a la dueña; no se toca.
+- **Subir lo hecho fuera del calendario:** `subir_a_galeria` (con `titulo`, `proyecto` y, si es portada, `portada_de`
+  = id del mp4 en la galería) → `curl -sS -T archivo "<enlace>"` (vale 15 min, una vez) → `confirmar_subida` con
+  `publicacion_id` y `como:"portada"` para la portada de un reel. Las láminas de carruseles y posts se suben
+  sueltas y se ponen de una vez con `poner_en_publicacion` (`post_id` y `archivo_ids` en el orden de las láminas). La portada de un reel: un cuadro del mp4 cuando ya
+  está todo el gancho en pantalla (`ffmpeg -ss <t> -frames:v 1 -q:v 2`), mirado antes de subirlo.
+- **Textos de cada publicación:** `ficha_de_textos` por publicación da los ids de `forma_gancho` y lo que el código ya
+  decidió; se guardan con `editar_publicacion` (texto, hashtags, guion en el formato de la agencia, `nota_interna`) y
+  se corrigen los avisos que devuelve.
+- **El golpe automático de efectos puede tapar la voz.** En dos reels `escuchar_video` marcó un impacto encima de una
+  palabra: con `sonido_video` `colocados` (la lista reemplaza los automáticos) y el impacto a −1 dB en vez de +5 se
+  quitó el aviso. Siempre `escuchar_video` antes de renderizar. La música de la biblioteca tiene que durar al menos
+  lo que el video.
+- **`medir_voz.py` puede dar un falso «corte» con frases cortas parecidas:** en el R4 emparejó «La Queen:» (0,6 s) con
+  «La Full:» cinco segundos después y marcó dos «silencios metidos», aunque el trozo siguiente estaba en +0,00 s.
+  Se comprueba correlacionando ese trozo de la locución con el audio del mp4 cerca de su sitio (salió 0,91 a 0,005 s):
+  si está en su lugar, la voz está entera; si no, es un corte de verdad y se vuelve a renderizar con `pausa: 0`.
+- **La transición `cortina` en una paleta sin azul** (acento nogal) salió tinta y crema, no azul de marca: el paño
+  sale de la paleta. Igual se mira el cuadro del mp4 en ese corte.
+- **Las piezas del video se generan en `$DCASA_VIDEO_TRABAJO`** (exportarla al scratchpad), nunca dentro de la skill;
+  a la skill no se le agregó nada (la dueña no lo pidió).

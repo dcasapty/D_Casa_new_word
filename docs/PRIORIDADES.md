@@ -10,6 +10,13 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-08 (noche): campaña de Reyes Magos en el calendario (borradores; el ERP no se tocó)
+Lo técnico de abajo («velocidad y WhatsApp de seguimiento») sigue igual. De la campaña «Oferta de Reyes Magos» (9 dic – 6 ene; detalle en la bitácora):
+0. **La dueña revisa y programa las 12 publicaciones** (4 reels, 4 carruseles, 4 posts; proyecto «Reyes Magos 2026»). Están en su fecha y hora sugeridas, **sin programar**: programar y publicar es decisión suya; ninguna sesión llama `programar_publicacion` ni `programar_lo_aprobado` para estas piezas.
+1. **Precios de Reyes en el ERP antes del 9 dic:** las piezas dicen «costaba» (precio de hoy en el sistema) y «con la oferta de Reyes Magos te queda en» (precio del PDF). Si el ERP, el sitio, Juan y la caja siguen con el precio de siempre, el cliente que escriba verá otro número. Cargarlos es un cambio de precios: con el «sí» de la dueña.
+2. **Publicaciones ya programadas con precios de antes** dentro de la campaña: 14 dic `pe74e33969189`, 23 dic `p1f589fd4d178`, 29 dic `pf59929a502ca`, 31 dic `85c5383201ee` y `pfd39c381d432`. Decide ella si se quedan, se mueven o se cambian.
+3. **Datos que faltan:** horario de la tienda después del 23 dic (las piezas de cierre no lo dicen); precio «antes» de los combos (hoy van sin tachado).
+
 ## Estado al 2026-12-08: velocidad y WhatsApp de seguimiento
 0. **Lentitud arreglada en la rama (incidente 9):** CI a staging, enseñarle a la dueña el antes y el después y producción con su «sí». Después de subir, mirar en los registros que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas.
 1. **Capacidad 1 vCPU (PR #151):** la dueña lo une en GitHub; desplegar fuera del horario de la tienda con la imagen ya probada (ver bitácora). Puede ir junto con el punto 0 si sale todo en una imagen.
