@@ -24,9 +24,7 @@ DIARIOS_FINANCIAMIENTO = [
 ]
 PARAMETRO_FINANCIAMIENTO = 'dcasa_base.diarios_financiamiento_creados'
 
-# Menús raíz que una mueblería no usa: los ve solo el grupo sin miembros ``GRUPO_MENUS_OCULTOS``, así que nadie los ve,
-# tampoco en modo desarrollador (antes quedaban en base.group_no_one y aparecían con ?debug=1; gerencia, 2026-12-01).
-GRUPO_MENUS_OCULTOS = 'dcasa_base.group_menus_ocultos'
+# Menús raíz que una mueblería no usa en el día a día: quedan solo en modo desarrollador.
 MENUS_OCULTOS = [
     'mail.menu_root_discuss',
     'calendar.mail_menu_calendar',
@@ -198,11 +196,11 @@ def _configurar_interfaz(env):
         if grupo and grupo not in empleados.implied_ids:
             empleados.implied_ids = [(4, grupo.id)]
 
-    ocultos = env.ref(GRUPO_MENUS_OCULTOS)
+    desarrollador = env.ref('base.group_no_one')
     for xmlid in MENUS_OCULTOS:
         menu = env.ref(xmlid, raise_if_not_found=False)
         if menu:
-            menu.group_ids = [(6, 0, ocultos.ids)]
+            menu.group_ids = [(6, 0, desarrollador.ids)]
 
     # Se venden camas, no cuartos de cama: cantidades enteras en ventas, compras e inventario.
     unidades = env.ref('uom.decimal_product_uom', raise_if_not_found=False)
