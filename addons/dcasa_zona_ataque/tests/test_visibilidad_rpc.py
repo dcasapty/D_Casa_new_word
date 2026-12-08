@@ -273,6 +273,20 @@ class TestElResumenDelChatCongelado(VisibilidadCase):
         fila = next(f for f in lista['conversaciones'] if f['id'] == conv.id)
         self.assertEqual(fila['ultimo_mensaje']['texto'], ANTES)
 
+    def test_las_filas_sueltas_de_un_aviso_esconden_lo_mismo_que_la_lista(self):
+        """Incidente 9 (2026-12-08): en cada aviso la pantalla pide solo las filas que cambiaron. La vendedora no recibe
+        así ni el chat del QR ni lo nuevo del congelado; la persona de la Zona sí."""
+        _p, conv, _l, _caso, chat = self.preparar()
+        filas = self.Conversacion.with_user(self.vendedora).refrescar({}, 30, None, 50, [conv.id, chat.id])['filas']
+        self.assertEqual([f['id'] for f in filas['conversaciones']], [conv.id])
+        self.assertEqual(filas['fuera'], [chat.id], 'el chat del QR no le llega, ni su nombre ni su texto')
+        self.assertEqual(filas['conversaciones'][0]['ultimo_mensaje']['texto'], ANTES)
+        self.assertNotIn('TOK', str({k: v for k, v in filas['conversaciones'][0].items() if k != 'ultimo_mensaje'}))
+        self.assertEqual(filas['conversaciones'], [f for f in self.Conversacion.with_user(self.vendedora).lista()[
+            'conversaciones'] if f['id'] == conv.id], 'igual que su fila en la lista entera')
+        de_la_zona = self.Conversacion.with_user(self.persona).refrescar({}, 30, None, 50, [conv.id, chat.id])['filas']
+        self.assertEqual(sorted(f['id'] for f in de_la_zona['conversaciones']), sorted([conv.id, chat.id]))
+
 
 @tagged('post_install', '-at_install')
 @freeze_time(AHORA)

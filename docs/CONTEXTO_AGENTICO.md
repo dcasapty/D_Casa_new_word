@@ -28,9 +28,10 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
    cuenta (total de facturas − total del Inicio = $236.88, una sola factura sin pedido) mostró que sí los contaba, y hubo
    que corregirlo. Una explicación «razonable» sin la resta es una suposición.
 8. **Si después del «sí» de la dueña cambia el código (por ejemplo, por una revisión), decírselo antes de unir a `main`.** El 2026-10-16 el «sí» fue antes de que la revisión independiente encontrara 5 fallas de dinero del bono; se desplegó lo corregido y se le explicó qué cambió antes de cerrar («Sí, termina»).
-9. **Lo que corre en el Inicio o en un sondeo (`setInterval`) se mide en consultas con datos de tamaño real antes de
-   subir, y lleva una prueba de que no crece con los registros.** El 2026-10-23 un acceso nuevo del Inicio y el panel de
-   Bodega (cada minuto) hacían 1.500-1.800 consultas por carga y volvieron lento todo el sistema (incidente 6). En un
+9. **Lo que corre en el Inicio, en un sondeo (`setInterval`) o en cada aviso del bus se mide con datos de tamaño real
+   antes de subir (consultas, filas armadas y cuántas veces se llama por pantalla abierta), y lleva una prueba de que no
+   crece con los registros.** No aplicarla a Conversaciones fue el incidente 9 (2026-12-08). El 2026-10-23 un acceso
+   nuevo del Inicio y el panel de Bodega (cada minuto) hacían 1.500-1.800 consultas por carga y volvieron lento todo el sistema (incidente 6). En un
    servidor de ½ vCPU con un solo proceso de Odoo, una pantalla pesada frena a todas las demás.
 10. **Cuando uno llama a otro (Odoo → Worker → IA), el que llama espera MÁS que el plazo del que contesta, y una prueba
    lo exige.** La varita («Sugerir», 2026-11-06): Odoo se rendía a los 25 s y el Worker no tenía plazo (Meta con
@@ -218,6 +219,40 @@ uno antes:
 - **Lección:** el «¡Vaya!» de `/payment/status/poll` deja la traza en el registro del **contenedor**
   («Encountered an error while post-processing transaction»), no en el del Worker. Y lo que solo pasa en producción
   suele ser concurrencia: la prueba local de punta a punta lo descarta rápido.
+
+### 9. 2026-12-07/08 · Sistema lento en horas pico (reincidencia del incidente 6: la regla 9 no se aplicó a Conversaciones)
+
+- **Síntoma:** la dueña: «el sistema ha estado bastante lento». CPU del contenedor (½ vCPU) en P99 ~100 % casi a diario
+  en horas pico; P50 10 %, P90 38 % en 7 días. Abrir una conversación ~1,3 s (p90 3,5 s), ponerse al día ~1,2 s (máx.
+  7,7 s), enviar ~1,8 s. Empezó a notarse desde el 4 de diciembre (WhatsApp de seguimiento, Socios y premios: más
+  mensajes).
+- **Cómo se midió (sin tocar código, a pedido de la dueña):** registros del Worker `dcasa` exportados por la dueña
+  (11:01–11:09 a. m. del 7 dic, **antes** de que la Zona de Ataque subiera a las 11:39: no fue la Zona). Ojo: cada
+  petición sale **dos veces** en la exportación (entrada del Worker y `OdooContainer`) y la exportación se corta en
+  2000 (1000 desde el cuadro de descarga). Sumando `wallTimeMs` por ruta (solo `OdooContainer`, sin `/websocket`):
+  `presencia` 130 llamadas, mediana **546 ms**, 122 s en total (lo más caro); `lista` **306 llamadas** en 8 min (en
+  ráfagas de 4–5 por segundo), mediana 124 ms, 113 s; `/dcasa/juan/v1/config` 109 llamadas pero solo 167 ms de mediana
+  (0,6 % del tiempo).
+- **Causa:** (a) cada mensaje o cambio de estado avisa por el bus y **cada pantalla de Conversaciones abierta volvía a
+  pedir la lista ENTERA** (hasta 100 filas armadas una por una, más el conteo de «sin leer» trayendo todos los ids);
+  así funcionaba desde que se hizo la pantalla (2026-11-06). El 2026-11-07 se sacaron las palomitas de ese camino,
+  pero no los mensajes. (b) El pulso de «Ana está viendo» (cada 20 s por pantalla abierta) **avisaba a todo el equipo
+  de ventas aunque nada cambiara**. La regla 9 (de abajo) ya pedía medir lo que corre en un sondeo o en cada aviso: a
+  Conversaciones nunca se le aplicó.
+- **Arreglo (rama `claude/merge-rama-to-main-ty3koz`, 2026-12-08):** `refrescar(..., ids)` trae solo las filas que
+  cambiaron (`_filas`, mismos filtros y permisos, `fuera` para las que ya no van; la Zona esconde lo mismo que en la
+  lista); la pantalla las pone en su lugar (`_aplicarFilas`) y junta los avisos en tandas con al menos 1,5 s entre una
+  y otra, nunca dos a la vez (`PAUSA_ENTRE_TANDAS`). La lista entera queda para abrir, filtrar, reconectar y cuando hay
+  búsqueda. «Sin leer» se cuenta (`_contar_sin_leer`) en vez de traer los ids (también en el Inicio y en el panel de
+  Juan). El pulso solo avisa si cambió la conversación, si empezó o dejó de escribir o si volvió tras desaparecer.
+  Pruebas: `TestRefrescarFilas` (1 fila armada por aviso contra 100; no crece con las conversaciones),
+  `test_un_pulso_que_no_cambia_nada_no_avisa_a_nadie`, `test_las_filas_sueltas_de_un_aviso_esconden_lo_mismo_que_la_lista`
+  (Zona) y 6 en `juan/test/panel/almacen.test.ts` (40 avisos en 10 s → a lo más 6 llamadas, ninguna perdida).
+- **Lo que se midió y se dejó:** Juan pide su configuración por separado en cada isolate (caché de 60 s en memoria);
+  compartirla entre isolates no es fiable (la caché de Cloudflare no sirve dentro de un Durable Object ni en
+  `workers.dev`) y cuesta 0,6 % del tiempo: no se tocó.
+- **Lección:** antes de subir la capacidad, medir qué se repite. La pista estaba en contar llamadas por ruta en los
+  registros, no en la CPU total. Subir de ½ a 1 vCPU (PR #151) alivia, pero sin esto volvería a pasar con más mensajes.
 
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
@@ -2333,3 +2368,12 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **Una prueba vieja que choca con una decisión ya tomada se pone al día, no se cambia el código**: p. ej. «con los agentes en pausa el agente no lee» contra la regla de Brian (la pausa frena lo que escribe; las consultas siguen).
 - **El CI falla aunque todas las pruebas pasen si queda una línea `ERROR` en el registro** (`scripts/test.sh`). Una prueba que rompe algo a propósito y el código lo registra con `_logger.exception` la captura con `self.assertLogs('<logger>', 'ERROR')` (o `mute_logger`). Mirar `grep -E '^[0-9-]+ [0-9:,]+ [0-9]+ (ERROR|CRITICAL) '` en el registro local antes de lanzar el CI.
 - **Para hallar la corrida que uno lanzó, filtrar por `event=workflow_dispatch`**: `actions/runs?branch=…&per_page=1` puede devolver la del PR (evento `pull_request`), y cancelar «esa» deja viva la manual. Dos corridas manuales de la misma rama comparten grupo de concurrencia y **no se cancelan entre sí**: la segunda queda «pending» hasta que termine la primera.
+- **La exportación de registros del Worker `dcasa` cuenta cada petición DOS veces** (la entrada del Worker, sin
+  `entrypoint` o `JuanEntrada`, y `OdooContainer`) y se corta en 2000 eventos (1000 desde el cuadro de descarga del
+  panel: pedir ventanas de 2–3 minutos). Para saber qué gasta, sumar `wallTimeMs` por `event.path` solo de
+  `OdooContainer` y dejar fuera `/websocket` (conexiones largas, no CPU).
+- **La cuota gratis de vCPU de Containers se gasta al empezar cada ciclo de cobro**: la barra «púrpura» del costo sube de
+  golpe esos días sin que el uso se haya triplicado (2026-12-07 se le dijo mal a la dueña que se triplicaba; era ~30 %).
+- **El puente del QR existe antes que el enlace de Juan:** después de desplegar `puente-wa`, Juan necesita el
+  service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
+  `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).

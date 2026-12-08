@@ -72,6 +72,38 @@ class TestPresencia(JuanCase):
         for _u, c in ultimos:
             self.assertFalse({'texto', 'nombre'} & set(c), 'Por el bus viajan solo ids')
 
+    def test_un_pulso_que_no_cambia_nada_no_avisa_a_nadie(self):
+        """Incidente 9 (2026-12-08): cada pulso (cada 20 s por pantalla abierta) avisaba a todo el equipo de ventas
+        aunque la persona siguiera en la misma conversación; era lo que más servidor gastaba de la pantalla."""
+        def avisos():
+            return [c for _u, canal, c in self.avisos if canal == 'dcasa_conversaciones/evento']
+        self.ana.presencia(self.conv.id)
+        self.assertTrue(avisos(), 'Abrir una conversación sí se avisa')
+        self.avisos.clear()
+        for _ in range(3):
+            self.ana.presencia(self.conv.id)
+        self.assertEqual(avisos(), [], 'Seguir en la misma conversación no se avisa')
+        # Lo que sí cambia, se sigue avisando.
+        self.ana.presencia(self.conv.id, True)
+        self.assertTrue(avisos() and avisos()[-1]['escribiendo'], 'Empezar a escribir se avisa')
+        self.avisos.clear()
+        self.ana.presencia(self.conv.id)
+        self.assertTrue(avisos() and not avisos()[-1]['escribiendo'], 'Dejar de escribir se avisa una vez')
+        self.avisos.clear()
+        self.ana.presencia(self.conv.id)
+        self.assertEqual(avisos(), [])
+        self.ana.presencia(None)
+        self.assertTrue(avisos() and avisos()[-1]['anterior'] == self.conv.id, 'Dejar la conversación se avisa')
+        self.avisos.clear()
+        self.ana.presencia(self.conv.id)
+        self.avisos.clear()
+        with patch.object(fields.Datetime, 'now', return_value=fields.Datetime.now() + timedelta(seconds=60)):
+            self.ana.presencia(self.conv.id)
+        self.assertTrue(avisos(), 'Quien vuelve después de desaparecer se avisa: las demás ya lo habían quitado')
+        # Y quien no recibe avisos igual la ve con su propio pulso.
+        self.assertEqual(self.beto_panel.presencia(None)['presencia'],
+                         {self.conv.id: [{'usuario_id': self.vendedora.id, 'escribiendo': False}]})
+
     def test_una_fila_por_persona(self):
         for _ in range(3):
             self.ana.presencia(self.conv.id)

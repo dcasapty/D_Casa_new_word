@@ -18,7 +18,10 @@ function mundo() {
   const respuestas: Record<string, (args: unknown[]) => unknown> = {
     lista: () => ({ conversaciones: [], total: 0, hay_mas: false, sin_leer_total: 0 }),
     hilo: () => ({ mensajes: [], programados: [], hay_mas: false, conversacion: { id: 7 } }),
-    refrescar: () => ({ lista: { conversaciones: [], total: 0, hay_mas: false, sin_leer_total: 0 }, hilo: { mensajes: [], programados: [], hay_mas: false, conversacion: { id: 7 } } }),
+    refrescar: (a) =>
+      a[4]
+        ? { filas: { conversaciones: [], fuera: [], total: 0, sin_leer_total: 0 }, hilo: a[2] ? { mensajes: [], programados: [], hay_mas: false, conversacion: { id: 7 } } : null }
+        : { lista: { conversaciones: [], total: 0, hay_mas: false, sin_leer_total: 0 }, hilo: { mensajes: [], programados: [], hay_mas: false, conversacion: { id: 7 } } },
     presencia: () => ({ presencia: {} }),
     fijar_disponible: (a) => ({ disponible: a[0] }),
   };
@@ -71,6 +74,7 @@ async function crear(m = mundo()) {
     },
   });
   reactivo.iniciado = true;
+  reactivo.cargandoLista = false; // como una pantalla que ya cargó su primera página
   escrituras.length = 0;
   return { m, almacen: reactivo, escrituras };
 }
@@ -178,7 +182,7 @@ describe("«En vivo»", () => {
 describe("los avisos del servidor", () => {
   const aviso = (m: ReturnType<typeof mundo>, e: object) => m.suscritos.get("dcasa_conversaciones/evento")!({ evento: "mensaje", autor: "cliente", ...e });
 
-  it("un cambio en la conversación abierta se trae con UNA sola llamada (lista + hilo)", async () => {
+  it("un cambio en la conversación abierta se trae con UNA sola llamada (su fila + su hilo, no la lista entera)", async () => {
     const { m, almacen } = await crear();
     almacen.suscribir();
     almacen.seleccionadaId = 7;
@@ -187,17 +191,96 @@ describe("los avisos del servidor", () => {
     aviso(m, { conversacion_id: 7 }); // varios avisos juntos se atienden una vez
     await vi.advanceTimersByTimeAsync(500);
     expect(m.llamadas.map((l) => l.metodo).filter((x) => x !== "ficha")).toEqual(["refrescar"]);
-    expect(m.llamadas[0].args).toEqual([expect.any(Object), 30, 7, 50]);
+    expect(m.llamadas[0].args).toEqual([expect.any(Object), 30, 7, 50, [7]]);
   });
 
-  it("un cambio en OTRA conversación solo repone la lista", async () => {
+  it("un cambio en OTRA conversación trae solo esa fila (incidente 9: antes, la lista entera en cada aviso)", async () => {
     const { m, almacen } = await crear();
     almacen.suscribir();
     almacen.seleccionadaId = 7;
     m.llamadas.length = 0;
     aviso(m, { conversacion_id: 9 });
+    aviso(m, { conversacion_id: 4 });
     await vi.advanceTimersByTimeAsync(500);
+    expect(m.llamadas.map((l) => l.metodo)).toEqual(["refrescar"]);
+    expect(m.llamadas[0].args).toEqual([expect.any(Object), 30, null, 50, [9, 4]]);
+  });
+
+  it("en hora pico (varios avisos por segundo) hay a lo más una llamada cada 1,5 s, y nunca dos a la vez", async () => {
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    m.llamadas.length = 0;
+    let enCurso = 0;
+    let maximo = 0;
+    m.respuestas.refrescar = async (a) => {
+      enCurso++;
+      maximo = Math.max(maximo, enCurso);
+      await new Promise((r) => setTimeout(r, 2000)); // un servidor ocupado
+      enCurso--;
+      return { filas: { conversaciones: [], fuera: a[4], total: 0, sin_leer_total: 0 }, hilo: null };
+    };
+    for (let i = 0; i < 40; i++) {
+      aviso(m, { conversacion_id: 100 + i }); // 4 por segundo durante 10 s
+      await vi.advanceTimersByTimeAsync(250);
+    }
+    await vi.advanceTimersByTimeAsync(10_000);
+    const pedidas = m.llamadas.filter((l) => l.metodo === "refrescar");
+    expect(maximo).toBe(1);
+    expect(pedidas.length).toBeLessThanOrEqual(6); // antes: 40 listas enteras
+    // Y no se pierde ninguna: cada conversación avisada se pidió en alguna tanda.
+    expect(new Set(pedidas.flatMap((l) => l.args[4] as number[])).size).toBe(40);
+    expect(m.llamadas.some((l) => l.metodo === "lista")).toBe(false);
+  });
+
+  it("las filas que llegan se ponen en su lugar, las que ya no van se quitan y las demás no se tocan", async () => {
+    const { m, almacen } = await crear();
+    const fila = (id: number, hora: string, extra = {}) => ({ id, nombre: `C${id}`, ultima_actividad: hora, sin_leer: 0, ...extra });
+    almacen.lista = [fila(1, "2026-10-10T14:00:00Z"), fila(2, "2026-10-10T13:00:00Z"), fila(3, "2026-10-10T12:00:00Z")];
+    almacen.hayMas = false;
+    almacen.seleccionadaId = 3;
+    m.respuestas.refrescar = () => ({
+      filas: { conversaciones: [fila(3, "2026-10-10T15:00:00Z", { sin_leer: 2 }), fila(8, "2026-10-10T13:30:00Z")], fuera: [2], total: 3, sin_leer_total: 5 },
+      hilo: null,
+    });
+    await almacen.refrescarFilas([3, 8, 2]);
+    expect(almacen.lista.map((c: any) => c.id)).toEqual([3, 1, 8]);
+    expect(almacen.conversacion.sin_leer).toBe(2); // la abierta se pone al día con su fila
+    expect(almacen.total).toBe(3);
+    expect(almacen.sinLeerTotal).toBe(5);
+    expect(m.llamadas.some((l) => l.metodo === "lista")).toBe(false);
+  });
+
+  it("una fila nueva más vieja que la última cargada no se cuela si hay más páginas (llega al bajar)", async () => {
+    const { m, almacen } = await crear();
+    const fila = (id: number, hora: string) => ({ id, nombre: `C${id}`, ultima_actividad: hora, sin_leer: 0 });
+    almacen.lista = [fila(1, "2026-10-10T14:00:00Z"), fila(2, "2026-10-10T13:00:00Z")];
+    almacen.hayMas = true;
+    m.respuestas.refrescar = () => ({ filas: { conversaciones: [fila(5, "2026-10-01T10:00:00Z")], fuera: [], total: 40, sin_leer_total: 0 }, hilo: null });
+    await almacen.refrescarFilas([5]);
+    expect(almacen.lista.map((c: any) => c.id)).toEqual([1, 2]);
+    expect(almacen.hayMas).toBe(true);
+  });
+
+  it("con búsqueda, o con una carga completa en curso, se pide la lista entera (como antes)", async () => {
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    almacen.filtros.busqueda = "karen";
+    m.llamadas.length = 0;
+    aviso(m, { conversacion_id: 9 });
+    await vi.advanceTimersByTimeAsync(2000);
     expect(m.llamadas.map((l) => l.metodo)).toEqual(["lista"]);
+  });
+
+  it("si mientras llegaban las filas empezó una carga completa, no se aplican (manda la completa)", async () => {
+    const { m, almacen } = await crear();
+    let soltar!: () => void;
+    const espera = new Promise<void>((r) => (soltar = r));
+    m.respuestas.refrescar = () => espera.then(() => ({ filas: { conversaciones: [{ id: 99, ultima_actividad: "2026-10-10T15:00:00Z" }], fuera: [], total: 1, sin_leer_total: 0 }, hilo: null })) as any;
+    const p = almacen.refrescarFilas([99]);
+    almacen._numeroDeListado++; // la persona cambió un filtro
+    soltar();
+    await p;
+    expect(almacen.lista).toEqual([]);
   });
 
   it("sin conversación abierta, refrescarTodo es solo la lista", async () => {

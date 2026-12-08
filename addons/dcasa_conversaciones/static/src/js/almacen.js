@@ -23,6 +23,21 @@ const POR_PAGINA = 30;
 const MAX_LISTA = 100;
 const TRAMO_DEL_HILO = 50;
 const ESPERA_DE_EVENTOS = 350;
+// Entre una tanda de avisos y la siguiente pasa al menos esto: en hora pico llegan varios por segundo y cada tanda es una
+// llamada al servidor por pantalla abierta (incidente 9, 2026-12-08).
+const PAUSA_ENTRE_TANDAS = 1500;
+// Hasta cuántas conversaciones de un aviso se piden sueltas (lo mismo que acepta el servidor, MAX_FILAS_POR_AVISO).
+const MAX_FILAS_POR_AVISO = 50;
+
+/** El orden de la lista, igual que el del servidor (`_order` de dcasa.conversacion): lo más reciente primero. */
+function vaAntes(a, b) {
+    const x = a.ultima_actividad || "";
+    const y = b.ultima_actividad || "";
+    if (x !== y) {
+        return !y || (!!x && x > y);
+    }
+    return a.id > b.id;
+}
 // La presencia («Ana está viendo») se renueva con cada pulso (cada 20 s); sin pulso en este tiempo, se borra sola.
 const VIDA_DE_PRESENCIA_MS = 55_000;
 const CADA_CUANTO_AVISA_QUE_ESCRIBE_MS = 4_000;
@@ -116,6 +131,8 @@ export class Almacen {
         this._numeroDeListado = 0;
         this._numeroDeHilo = 0;
         this._temporizadorEventos = null;
+        this._atendiendoEventos = false;
+        this._ultimaTanda = 0;
         this._eventosPendientes = new Set();
         // «En vivo» solo lo dice la conexión de verdad (no un deseo): se enciende al conectar y se apaga al caerse.
         this._ultimaSincronizacion = Date.now();
@@ -347,6 +364,7 @@ export class Almacen {
         this._escuchas = [];
         window.removeEventListener("online", this._alVolverLaRed);
         clearTimeout(this._temporizadorEventos);
+        this._temporizadorEventos = null;
         clearTimeout(this._temporizadorRecibos);
     }
 
@@ -396,8 +414,22 @@ export class Almacen {
             this.escribiendoBot[carga.conversacion_id] = 0; // ya contestó (el asistente o una persona)
         }
         this._eventosPendientes.add(JSON.stringify(carga));
-        clearTimeout(this._temporizadorEventos);
-        this._temporizadorEventos = setTimeout(() => this._atenderEventos(), ESPERA_DE_EVENTOS);
+        this._programarEventos();
+    }
+
+    /**
+     * Junta los avisos de un instante en UNA tanda, y entre tanda y tanda deja pasar `PAUSA_ENTRE_TANDAS`: lo que llega
+     * mientras se atiende una tanda espera a la siguiente (nunca dos a la vez).
+     */
+    _programarEventos() {
+        if (this._temporizadorEventos || this._atendiendoEventos) {
+            return;
+        }
+        const espera = Math.max(ESPERA_DE_EVENTOS, this._ultimaTanda + PAUSA_ENTRE_TANDAS - Date.now());
+        this._temporizadorEventos = setTimeout(() => {
+            this._temporizadorEventos = null;
+            this._atenderEventos();
+        }, espera);
     }
 
     /**
@@ -534,21 +566,94 @@ export class Almacen {
     }
 
     async _atenderEventos() {
-        const eventos = [...this._eventosPendientes].map((e) => JSON.parse(e));
-        this._eventosPendientes.clear();
-        const abierta = this.seleccionadaId;
-        const tocaLaAbierta = eventos.some((e) => e.conversacion_id === abierta);
-        const llegoDeCliente = eventos.filter((e) => e.evento === "mensaje" && e.autor === "cliente" && e.conversacion_id !== abierta);
-        if (tocaLaAbierta) {
-            await this.refrescarTodo();
-        } else {
-            await this.cargarLista({ silencioso: true });
-        }
-        for (const evento of llegoDeCliente.slice(0, 2)) {
-            const fila = this.lista.find((c) => c.id === evento.conversacion_id);
-            if (fila) {
-                this.notification.add(`${fila.nombre} escribió.`, { type: "info" });
+        this._atendiendoEventos = true;
+        this._ultimaTanda = Date.now();
+        try {
+            const eventos = [...this._eventosPendientes].map((e) => JSON.parse(e));
+            this._eventosPendientes.clear();
+            const abierta = this.seleccionadaId;
+            const tocaLaAbierta = eventos.some((e) => e.conversacion_id === abierta);
+            const llegoDeCliente = eventos.filter((e) => e.evento === "mensaje" && e.autor === "cliente" && e.conversacion_id !== abierta);
+            const ids = [...new Set(eventos.map((e) => e.conversacion_id))];
+            // Solo las filas que cambiaron (incidente 9: antes, la lista ENTERA en cada aviso y en cada pantalla). La
+            // lista entera queda para cuando no se puede de a pocas: con búsqueda (contarla es lo caro), con una carga
+            // completa en curso (sus resultados mandan) o con avisos raros sin conversación.
+            const sueltas =
+                ids.length > 0 &&
+                ids.length <= MAX_FILAS_POR_AVISO &&
+                ids.every((id) => Number.isInteger(id) && id > 0) &&
+                !this.filtros.busqueda.trim() &&
+                !this.cargandoLista;
+            if (sueltas) {
+                await this.refrescarFilas(ids, tocaLaAbierta);
+            } else if (tocaLaAbierta) {
+                await this.refrescarTodo();
+            } else {
+                await this.cargarLista({ silencioso: true });
             }
+            for (const evento of llegoDeCliente.slice(0, 2)) {
+                const fila = this.lista.find((c) => c.id === evento.conversacion_id);
+                if (fila) {
+                    this.notification.add(`${fila.nombre} escribió.`, { type: "info" });
+                }
+            }
+        } finally {
+            this._atendiendoEventos = false;
+            if (this._eventosPendientes.size) {
+                this._programarEventos();
+            }
+        }
+    }
+
+    /**
+     * Trae solo las filas `ids` (y, con `conAbierta`, el hilo reciente de la abierta) en UNA llamada, y las pone en su
+     * lugar. Si mientras tanto empezó una carga completa de la lista, la respuesta no se aplica: manda la completa.
+     */
+    async refrescarFilas(ids, conAbierta = false) {
+        const id = conAbierta ? this.seleccionadaId : null;
+        const numeroLista = this._numeroDeListado;
+        const numeroHilo = this._numeroDeHilo;
+        const teniaAntes = this.mensajes.length;
+        try {
+            const r = await this.orm.silent.call(MODELO, "refrescar", [this._filtrosParaElServidor(), POR_PAGINA, id, TRAMO_DEL_HILO, ids]);
+            if (r.filas && numeroLista === this._numeroDeListado) {
+                this._aplicarFilas(r.filas);
+            }
+            if (id && r.hilo && id === this.seleccionadaId && numeroHilo === this._numeroDeHilo) {
+                this._aplicarHiloReciente(r.hilo, teniaAntes);
+            }
+        } catch {
+            /* el tiempo real es un extra: la próxima vez se pone al día */
+        }
+    }
+
+    /**
+     * Pone en la lista las filas que cambiaron, en su lugar por la hora de su última actividad, y quita las que ya no van
+     * (`fuera`). Las demás no se tocan. Una fila nueva más vieja que la última cargada, si hay más por cargar, no se
+     * pone: llegará en su página al bajar.
+     */
+    _aplicarFilas(r) {
+        const cambiaron = new Set([...(r.fuera || []), ...r.conversaciones.map((c) => c.id)]);
+        const yaEstaban = new Set(this.lista.filter((c) => cambiaron.has(c.id)).map((c) => c.id));
+        const ultima = this.lista[this.lista.length - 1];
+        const lista = this.lista.filter((c) => !cambiaron.has(c.id));
+        for (const fila of r.conversaciones) {
+            if (!yaEstaban.has(fila.id) && this.hayMas && ultima && !vaAntes(fila, ultima)) {
+                continue;
+            }
+            const donde = lista.findIndex((c) => vaAntes(fila, c));
+            lista.splice(donde < 0 ? lista.length : donde, 0, fila);
+        }
+        this.lista = lista;
+        if (r.total !== null && r.total !== undefined) {
+            this.total = r.total;
+            this.hayMas = lista.length < r.total;
+        }
+        this.sinLeerTotal = r.sin_leer_total;
+        this._ultimaSincronizacion = Date.now();
+        const abierta = lista.find((c) => c.id === this.seleccionadaId);
+        if (abierta) {
+            this.conversacion = abierta;
         }
     }
 
