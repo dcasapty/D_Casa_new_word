@@ -145,8 +145,7 @@ class UbicacionEnlace(models.Model):
                 # envío que puso una persona no se reemplaza solo. El equipo decide con la nota.
                 orden._dcasa_ubic_nota_sin_recalcular(zona, motivo)
             else:
-                # El envío del pedido sale del punto nuevo, sin perder la promoción prometida (y con nota si cambia).
-                orden._dcasa_ubic_envio_al_punto()
+                orden._set_delivery_method(orden.carrier_id)   # el envío del pedido sale del punto nuevo
         if orden:
             orden.message_post(body=Markup('<p>%s</p>') % escape(self.env._(
                 'El cliente marcó su punto de entrega desde la página del pedido: %s.', zona['texto'] or '—')),
