@@ -225,7 +225,7 @@ class DcasaJuanPanel(models.AbstractModel):
             'primera_respuesta': self._primera_respuesta(inicio, fin),
             'necesitan_atencion': self.env['dcasa.conversacion'].search_count(
                 [('estado', '=', 'humano'), ('ultimo_mensaje_autor', '=', 'cliente')]),
-            'sin_leer_total': len(self.env['dcasa.conversacion']._ids_con_sin_leer()),
+            'sin_leer_total': self.env['dcasa.conversacion']._contar_sin_leer(),
             'es_gerencia': self.env.user.has_group(GRUPO_GERENCIA),
             'bot_conectado': bool(self.env['dcasa.juan.cliente'].configurado()),
             'bot_encendido': bool(self.env['dcasa.juan.ajustes'].obtener().bot_activo_global),

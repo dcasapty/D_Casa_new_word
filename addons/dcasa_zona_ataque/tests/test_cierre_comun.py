@@ -137,13 +137,14 @@ class CierreCase(ZaCase):
             factura.action_post()
         return factura
 
-    def cobra_caja(self, factura, monto=None, usuario=None):
-        """Caja registra el pago con «Pagar» de siempre (como el usuario, sin sudo)."""
+    def cobra_caja(self, factura, monto=None, usuario=None, fecha=None):
+        """Caja registra el pago con «Pagar» de siempre (como el usuario, sin sudo). ``fecha``: el día que anota Caja
+        (el de Panamá); por omisión, el de hoy en UTC."""
         usuario = usuario or self.caja
         asistente = self.env['account.payment.register'].with_user(usuario).with_context(
             active_model='account.move', active_ids=factura.ids).create({
                 'amount': monto or factura.amount_residual, 'journal_id': self.diario.id,
-                'payment_date': fields.Date.today()})
+                'payment_date': fecha or fields.Date.today()})
         return asistente._create_payments()
 
     @contextmanager

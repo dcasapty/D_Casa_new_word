@@ -10,6 +10,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-08: velocidad y WhatsApp de seguimiento
+0. **Lentitud arreglada en la rama (incidente 9):** CI a staging, enseñarle a la dueña el antes y el después y producción con su «sí». Después de subir, mirar en los registros que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas.
+1. **Capacidad 1 vCPU (PR #151):** la dueña lo une en GitHub; desplegar fuera del horario de la tienda con la imagen ya probada (ver bitácora). Puede ir junto con el punto 0 si sale todo en una imagen.
+2. **WhatsApp de seguimiento:** la dueña vincula el teléfono en Conversaciones › Conexiones; comprobar `/salud` de Juan y que llegue un mensaje. Día 1 solo recibir.
+3. **Zona de Ataque:** usuario de la persona (rol «Persona de la Zona de Ataque», aparte de gerencia) y completar Puesta en marcha.
+
 ## Estado al 2026-12-07: Zona de Ataque construida y PAUSADA a pedido de la dueña (sin producción)
 0. **Zona de Ataque EN PRODUCCIÓN (2026-12-07, `2a205520c63b`, PR #148).** El módulo no se instaló solo (faltaba en `ODOO_MODULES`); la dueña lo activa desde Aplicaciones. **Primero:** subir el arreglo `8dd0b58` (lista de arranque + prueba) en la próxima actualización, con su «sí». **Sigue:** conectar el WhatsApp de seguimiento (el QR, `puente-wa`) en producción con el «sí» de la dueña —sin él la Zona no puede escribir—, y que Gerencia complete CRM › Zona de Ataque › Puesta en marcha. Manual de inducción: `docs/manual_zona_de_ataque/Manual_Zona_de_Ataque.pdf`. La regla alternativa de los 30 días sigue apagada.
 1. **Retomar la Zona de Ataque (historial):** todo el plan, el orden de lo que falta y lo que NO se debe hacer sin su «sí» está en [RELEVO_ZONA_DE_ATAQUE.md](RELEVO_ZONA_DE_ATAQUE.md). Antes de cualquier producción: cerrar el dinero (C1), los permisos, correr todo junto y mostrarle capturas.

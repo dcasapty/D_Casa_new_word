@@ -1,6 +1,6 @@
 # Despliegue en Cloudflare
 
-Arquitectura elegida (opción A, `docs/auditoria/DECISION_Y_PLAN.md`): **un Container (`standard-1` en producción, `basic` en staging) de
+Arquitectura elegida (opción A, `docs/auditoria/DECISION_Y_PLAN.md`): **un Container (a la medida en producción: 1 vCPU, 4 GiB, 8 GB desde 2026-12-08, antes `standard-1`; `basic` en staging) de
 Cloudflare con Odoo y PostgreSQL 16 adentro**. El disco del contenedor es efímero, así que la base
 vive protegida por **pgBackRest**, que manda el WAL (cada cambio) a un bucket de **R2** de forma
 continua (RPO aceptado ≈ 1 min), más un respaldo lógico diario (`pg_dump` cifrado, 03:17 de Panamá)

@@ -35,12 +35,18 @@ class DcasaPresencia(models.Model):
     def _pulso(self, usuario, conversacion, escribiendo):
         """Anota que ``usuario`` tiene abierta ``conversacion`` (o ninguna) y avisa a las demás pantallas.
 
-        Devuelve el mapa de quienes están ahora (menos ``usuario``): así cada pulso también refresca lo que ve esa
-        pantalla, aunque se haya perdido un aviso.
+        Solo avisa si algo cambió para las demás: otra conversación, empezó o dejó de escribir, o volvió después de
+        desaparecer. Devuelve el mapa de quienes están ahora (menos ``usuario``): así cada pulso también refresca lo que
+        ve esa pantalla, aunque se haya perdido un aviso.
         """
         ahora = fields.Datetime.now()
         fila = self.sudo().search([('usuario_id', '=', usuario.id)], limit=1)
         anterior = fila.conversacion_id.id or None
+        # Lo que las demás pantallas ya saben de esta persona: si el pulso no cambia nada de eso, no se les avisa (cada
+        # pantalla refresca el mapa completo con su propio pulso). Antes cada pulso, cada 20 s, avisaba a TODO el equipo
+        # de ventas aunque nada cambiara (incidente 9, 2026-12-08: era lo que más servidor gastaba de la pantalla).
+        ya_sabian = bool(fila) and fila.visto_en >= ahora - timedelta(seconds=VIVA_SEGUNDOS)
+        escribia = bool(fila.escribe_hasta) if fila else False
         valores = {
             'conversacion_id': conversacion.id or False, 'visto_en': ahora,
             'escribe_hasta': ahora + timedelta(seconds=ESCRIBIENDO_SEGUNDOS) if escribiendo and conversacion else False,
@@ -53,7 +59,9 @@ class DcasaPresencia(models.Model):
                     self.sudo().create({'usuario_id': usuario.id, **valores})
             except IntegrityError:   # otra pestaña de la misma persona se adelantó
                 self.sudo().search([('usuario_id', '=', usuario.id)], limit=1).write(valores)
-        self._avisar(usuario, conversacion.id or None, anterior, bool(valores['escribe_hasta']))
+        escribe = bool(valores['escribe_hasta'])
+        if not (ya_sabian and anterior == (conversacion.id or None) and not escribe and not escribia):
+            self._avisar(usuario, conversacion.id or None, anterior, escribe)
         return self._mapa(excepto=usuario, para=usuario)
 
     @api.model

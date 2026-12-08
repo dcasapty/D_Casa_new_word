@@ -33,6 +33,8 @@ MAX_DIAS_PROGRAMADO = 30
 MAX_PROGRAMADOS_VISIBLES = 20
 LIMITE_LISTA = 100
 LIMITE_LISTA_POR_DEFECTO = 30
+# Cuántas conversaciones puede pedir de una vez la pantalla cuando le avisan que cambiaron (``refrescar`` con ``ids``).
+MAX_FILAS_POR_AVISO = 50
 LIMITE_HILO = 100
 LIMITE_HILO_POR_DEFECTO = 50
 MAX_BUSQUEDA = 100
@@ -227,19 +229,51 @@ class DcasaConversacionPanel(models.Model):
         return {
             'conversaciones': [c._resumen_panel(sin_leer) for c in conversaciones],
             'total': total, 'hay_mas': offset + len(conversaciones) < total,
-            'sin_leer_total': len(self._ids_con_sin_leer()),
+            'sin_leer_total': self._contar_sin_leer(),
+        }
+
+    @api.model
+    def _contar_sin_leer(self):
+        """Cuántas esperan a esta persona (el número de arriba de la lista): se cuentan, sin traerlas."""
+        return self.search_count(self._dominio_esperan_respuesta())
+
+    @api.model
+    def _filas(self, filtros, ids):
+        """Solo las conversaciones ``ids`` (las que acaban de cambiar), con los mismos filtros y permisos que la lista:
+        ``{conversaciones, fuera, total, sin_leer_total}``. ``fuera``: las pedidas que ya no van en esta lista (no
+        cumplen los filtros, no existen o no se pueden ver); la pantalla las quita. ``total`` es ``None`` con búsqueda
+        (contar mirando el texto de todos los mensajes es lo caro: la pantalla conserva el que tenía).
+
+        Incidente 9 (2026-12-08): cada aviso del bus volvía a pedir la lista ENTERA (hasta 100 filas) en cada pantalla
+        abierta; en hora pico, unas 300 veces en 8 minutos."""
+        if not isinstance(ids, list) or not ids or len(ids) > MAX_FILAS_POR_AVISO:
+            raise UserError(self.env._('Se piden de 1 a %s conversaciones a la vez.', MAX_FILAS_POR_AVISO))
+        ids = list(dict.fromkeys(_entero(i, 'ids', minimo=1) for i in ids))
+        dominio = self._dominio_panel(filtros)
+        con_busqueda = bool(self._dominio_busqueda((filtros or {}).get('busqueda')))
+        conversaciones = self.search(dominio + [('id', 'in', ids)])
+        sin_leer = self._sin_leer(conversaciones.ids)
+        return {
+            'conversaciones': [c._resumen_panel(sin_leer) for c in conversaciones],
+            'fuera': [i for i in ids if i not in conversaciones.ids],
+            'total': None if con_busqueda else self.search_count(dominio),
+            'sin_leer_total': self._contar_sin_leer(),
         }
 
     @api.model
     def refrescar(self, filtros=None, limite=LIMITE_LISTA_POR_DEFECTO, conversacion_id=None,
-                  tramo=LIMITE_HILO_POR_DEFECTO):
+                  tramo=LIMITE_HILO_POR_DEFECTO, ids=None):
         """Lo que la pantalla pide cuando le avisan que algo cambió: la lista (desde la primera) y, si hay una
         conversación abierta, su hilo más reciente, en UNA sola llamada (antes eran dos).
+
+        Con ``ids`` (las conversaciones del aviso), en vez de la lista entera devuelve solo esas filas (``filas``, ver
+        ``_filas``): es lo que pide la pantalla en cada aviso; la lista entera queda para abrir, filtrar y reconectar.
         """
-        return {
-            'lista': self.lista(filtros, 0, limite),
-            'hilo': self.hilo(conversacion_id, None, tramo) if conversacion_id else None,
-        }
+        hilo = self.hilo(conversacion_id, None, tramo) if conversacion_id else None
+        if ids is not None:
+            self._exigir_vendedora()
+            return {'filas': self._filas(filtros, ids), 'hilo': hilo}
+        return {'lista': self.lista(filtros, 0, limite), 'hilo': hilo}
 
     @api.model
     def hilo(self, conversacion_id, antes_de_id=None, limite=LIMITE_HILO_POR_DEFECTO):

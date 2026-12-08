@@ -19,10 +19,12 @@
       // que admite snapshots, pero rechaza instance_type, max_instances y constraints, y
       // no sirve con la clase Container. Ver CONTRATO_CONTENEDOR.md → «Política».
       "scheduling_policy": "default",
-      // standard-1 = 1/2 vCPU, 4 GiB, 8 GB de disco (decisión de la dueña, 2026-10-02: ≈ $31/mes
-      // encendido 24/7; la memoria se cobra reservada, la CPU por uso). Odoo + PostgreSQL en
-      // basic (1 GiB) iban justos y 1/4 vCPU hacía lento el panel. Staging sigue en basic.
-      "instance_type": "standard-1",
+      // A la medida: 1 vCPU, 4 GiB, 8 GB de disco (decisión de la dueña, 2026-12-08). Antes standard-1
+      // (1/2 vCPU, 4 GiB, 8 GB; 2026-10-02): en horas pico la CPU llegaba al 100 % (P99 casi a diario).
+      // La memoria y el disco se cobran reservados y no cambian; la CPU se cobra por uso. Cloudflare
+      // exige al menos 3 GiB por vCPU en los tipos a la medida. Odoo + PostgreSQL en basic (1 GiB)
+      // iban justos y 1/4 vCPU hacía lento el panel. Staging sigue en basic.
+      "instance_type": { "vcpu": 1, "memory_mib": 4096, "disk_mb": 8000 },
       // Singleton: nunca dos PostgreSQL escribiendo al mismo repositorio de R2.
       "max_instances": 1,
       // Este de Norteamérica: lo más cercano a Panamá (y al bucket de R2, que debe crearse
