@@ -310,8 +310,11 @@ class DcasaConversacion(models.Model):
             dia = H.a_local(candidato, horario).date()
             del_dia = [m for m in momentos if H.a_local(m, horario).date() == dia]
             if not tope or len(del_dia) < tope:
-                if del_dia:
-                    candidato = max(candidato, del_dia[-1] + espacio)
+                # Los minutos entre uno y otro no se reinician a medianoche: cuenta el último hasta ese día, aunque
+                # haya salido la noche anterior (el tope sí es por día).
+                hasta_ese_dia = [m for m in momentos if H.a_local(m, horario).date() <= dia]
+                if hasta_ese_dia:
+                    candidato = max(candidato, hasta_ese_dia[-1] + espacio)
                 candidato = H.siguiente_horario_laboral(candidato, horario) or candidato
                 if H.a_local(candidato, horario).date() == dia:
                     break

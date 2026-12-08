@@ -3,7 +3,7 @@
 Con 0 el tope del día no difiere ningún primer mensaje (ni calcula «cuándo sale» por él); con un valor positivo todo
 sigue como antes. Los demás frenos (minutos entre uno y otro, un solo intento, «No contactar») no cambian. Y si el
 puente todavía tiene su tope de fábrica (15) y contesta 429 «frios», el mensaje queda fallido con aviso, como antes."""
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
@@ -70,6 +70,23 @@ class TestSinTopeDePersonasNuevas(SeguirQrCase):
         self.assertIsNotNone(cuando, 'quedan 10 minutos de los 15: el siguiente espera')
         self.assertGreaterEqual(cuando, libro.create_date + timedelta(minutes=15))
         self.assertLess(cuando, libro.create_date + timedelta(minutes=17), 'espera los minutos, no un día')
+
+    def test_los_minutos_entre_uno_y_otro_cuentan_aunque_cambie_el_dia_a_medianoche(self):
+        """Uno salió a las 11:56 p. m. de Panamá: a las 12:01 a. m. el siguiente sigue esperando sus 15 minutos.
+
+        Antes solo se miraban los del mismo día local: pasada la medianoche no veía el de las 11:56 y dejaba salir el
+        siguiente al momento (lo destapó el CI #429, que corrió a las 11:56 p. m.)."""
+        self.ajustes.write({'qr_primeros_por_dia': 0, 'qr_minutos_entre_primeros': 15})
+        (primero,) = self.escribir_a(1)
+        self.assertTrue(primero['enviado'])
+        libro = self.env['dcasa.primer.contacto'].search([], limit=1)
+        noche = datetime(2026, 12, 9, 4, 56)   # 23:56 del 8 de diciembre en Panamá (UTC-5)
+        self.env.cr.execute('UPDATE dcasa_primer_contacto SET create_date = %s WHERE id = %s', (noche, libro.id))
+        libro.invalidate_recordset(['create_date'])
+        cuando = self.Conversacion._dcasa_cuando_sale(self.ajustes, noche + timedelta(minutes=5))
+        self.assertIsNotNone(cuando, 'pasada la medianoche todavía faltan 10 de los 15 minutos')
+        self.assertGreaterEqual(cuando, noche + timedelta(minutes=15))
+        self.assertLess(cuando, noche + timedelta(minutes=17), 'espera los minutos, no un día')
 
     def test_sin_tope_un_solo_intento_y_no_contactar_siguen_mandando(self):
         self.ajustes.qr_primeros_por_dia = 0
