@@ -3017,6 +3017,8 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_conocimiento"
    },
+   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada.",
+   "brian": "¿Qué sabe Juan de la garantía?",
    "palabras": [
     "conocimiento",
     "respuestas",
