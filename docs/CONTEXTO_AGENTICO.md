@@ -253,6 +253,10 @@ uno antes:
   `workers.dev`) y cuesta 0,6 % del tiempo: no se tocó.
 - **Lección:** antes de subir la capacidad, medir qué se repite. La pista estaba en contar llamadas por ruta en los
   registros, no en la CPU total. Subir de ½ a 1 vCPU (PR #151) alivia, pero sin esto volvería a pasar con más mensajes.
+- **En producción:** 2026-12-08 05:58 UTC, `1413dba87ed5` junto con 1 vCPU (Desplegar 47997906984, ver historial).
+  **Para no volver a caer:** toda pantalla que escuche avisos del bus pide solo lo que cambió (o recarga con un
+  temporizador fijo, nunca por cada aviso), y todo aviso periódico se manda solo si algo cambió. Una prueba que cuente
+  llamadas bajo carga (como la de 40 avisos) acompaña a cada pantalla nueva en vivo.
 
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
@@ -320,6 +324,7 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 14 | 2026-10-16 23:07 | `7b534ad7` | Vendedora sin cifras de dinero y «Ver mis ventas»; Juan: domingo hasta las 5, inglés, crédito/entregas/descuentos (PR #51) | Sí: campo del domingo en Ajustes de Juan | **Sano y confirmado** 23:20. El Worker de Juan se desplegó aparte (Desplegar Juan, `entorno=production`) a las 23:23 desde `3b678a6` | digest `165e71c3…` |
 | Desplegar 15 | 2026-10-17 00:21 | `256d1222` | Inicio de Gerencia contra el mes pasado; precio y cámara en el Escáner (PR #52) | No (métodos, plantillas, estilos) | **Falló sin tocar nada**: el respaldo previo recibió un 429 de R2 («Reduce your concurrent request rate for the same object») en pgBackRest; el volcado lógico sí se hizo. **Segundo intento sano y confirmado** 00:36 | El script de respaldo previo no reintenta un 500; ante un 429 de R2 basta volver a lanzar «Desplegar». digest `37f59b2e…` |
 | Desplegar 47869209658 | 2026-12-07 16:39 | `2a205520` | Zona de Ataque completa (PR #148, squash `18e8cd51`) | Sí: módulo nuevo `dcasa_zona_ataque` y cambios en varios | **Sano** (salud `2a205520c63b`, `base_al_dia`, humo ok) | Digest `b325b400…`; Juan 47872818625 a producción; puente QR no desplegado |
+| Desplegar 47997906984 | 2026-12-08 05:54 | `1413dba8` | Velocidad (incidente 9: filas sueltas, pulso sin avisos repetidos), 1 vCPU, cierre de la Zona con el día de Panamá (PR #151, squash `863fb4d6`) | No (JS, métodos y pruebas; el tamaño del contenedor va en `wrangler.jsonc`) | **Sano** (salud `1413dba87ed5`, `base_al_dia`, humo ok; 600 s estable) | Digest `5dda475b…`; CI 47986171636 con staging; respaldo previo 52 s; `vcpu 0.5 → 1` en el diff de wrangler; Juan sin desplegar (solo pruebas) |
 
 **Qué puede no haberse aplicado nunca en producción:**
 
@@ -809,6 +814,14 @@ provocan a propósito: ruido). El resultado real está en la línea `✖ Fallaro
 ## Trampas de Odoo 19 / Cloudflare / GitHub ya conocidas
 
 ### Esta máquina (sesiones de Claude)
+
+- **`staging.dcasapty.com` no responde desde la sesión en la nube** (2026-12-08: 502 `connect_unreachable` del
+  proxy) y la API de Cloudflare dio «Authentication error» en ambas cuentas. Para ver staging sano, leer el paso
+  `esperar_salud.sh` del registro del job «Desplegar a staging» (trae la salud y los 600 s de vigilancia). Producción
+  (`dcasapty.com`) sí responde.
+- **El aviso «la base pesa … (basic ≈ 1 GB máx.)»** (`_texto_alerta_base`, umbral 0.7 GB) se escribió para el
+  contenedor `basic`; producción tiene hoy 8 GB de disco. No es emergencia si no salta también el aviso de disco; lo
+  que hay que mirar es qué creció (`dcasa.reporte_tamanos`).
 
 - **La línea del premio de Socios no baja la compra por su valor de cara** (2026-11-17): rebaja la BASE sin
   impuesto y el ITBMS va encima (base + ITBMS = el valor del premio). Un premio de $10 baja la compra medida sin
