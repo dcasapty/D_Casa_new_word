@@ -36,6 +36,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import adjuntos as A
+from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel import MAX_RESPUESTA
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel_catalogo import nombre_de_foto, pie_de_foto
 from odoo.addons.dcasa_conversaciones.models.mensaje import CLAVE_SISTEMA
@@ -577,14 +578,18 @@ class ZaCasoCierre(models.Model):
     def _za_pagada_despues_del_pase(self, caso, orden):
         """¿Algún pago REAL de la venta se concilió después de que el cliente pasó a la Zona? (M6: cerrar a mano una
         venta que el cliente ya había pagado antes no es mérito de la Zona.) Un pago en línea cuenta por su fecha."""
-        orden, pase = orden.sudo(), caso.sudo().pasado_en
+        orden = orden.sudo()
+        horario = self.env['dcasa.juan.ajustes'].obtener().horario()
+        # El día de Panamá, no el de UTC: Caja anota el cobro con el día de Panamá y, de 7 p. m. a medianoche, en UTC ya
+        # es el día siguiente (antes, un cobro de esa misma noche después del pase se tomaba como «de antes»).
+        dia_del_pase = H.a_local(caso.sudo().pasado_en, horario).date()
         for factura in orden.invoice_ids.filtered(
                 lambda f: f.move_type == 'out_invoice' and f.state == 'posted' and self._za_factura_con_pago_real(f)):
             lineas = factura.line_ids.filtered(lambda lin: lin.account_type == 'asset_receivable')
             # La fecha contable del pago (el día del cobro): el mismo día del pase cuenta como después.
-            if any(p.credit_move_id.date and p.credit_move_id.date >= pase.date() for p in lineas.matched_credit_ids):
+            if any(p.credit_move_id.date and p.credit_move_id.date >= dia_del_pase for p in lineas.matched_credit_ids):
                 return True
-        return any(t.state == 'done' and (t.last_state_change or t.create_date).date() >= pase.date()
+        return any(t.state == 'done' and H.a_local(t.last_state_change or t.create_date, horario).date() >= dia_del_pase
                    for t in orden.transaction_ids)
 
     # ------------------------------------------------------------------

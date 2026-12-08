@@ -2374,6 +2374,12 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   `OdooContainer` y dejar fuera `/websocket` (conexiones largas, no CPU).
 - **La cuota gratis de vCPU de Containers se gasta al empezar cada ciclo de cobro**: la barra «púrpura» del costo sube de
   golpe esos días sin que el uso se haya triplicado (2026-12-07 se le dijo mal a la dueña que se triplicaba; era ~30 %).
+- **Un día que se compara con otro día tiene que ser del mismo reloj.** Caja anota los cobros con el día de Panamá y
+  `pasado_en` se guarda en UTC: comparar `pasado_en.date()` con la fecha del cobro rechazaba, de 7 p. m. a medianoche,
+  un cobro de esa misma noche («se pagó antes de que el cliente pasara a la Zona», `_za_pagada_despues_del_pase`). Se
+  vio porque una prueba de navegador de la Zona fallaba solo de noche (2026-12-08). Las fechas de negocio se pasan a la
+  hora de Panamá con `horario.a_local(...)` antes de tomar `.date()`. Si una prueba falla solo a ciertas horas, buscar
+  primero un `.date()` sobre UTC.
 - **El puente del QR existe antes que el enlace de Juan:** después de desplegar `puente-wa`, Juan necesita el
   service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
   `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).

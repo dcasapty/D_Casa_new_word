@@ -32,13 +32,13 @@ class TestAtajoDeConversaciones(TransactionCase):
         self.assertEqual((atajo['titulo'], atajo['icono']), ('Conversaciones', 'fa-comments'))
 
     def test_dice_cuantas_esperan_lectura_o_que_todo_esta_al_dia(self):
-        with patch.object(self.env.registry[CONVERSACION], '_ids_con_sin_leer', return_value=[]):
+        with patch.object(self.env.registry[CONVERSACION], '_contar_sin_leer', return_value=0):
             atajo = self.atajos(self.vendedora)['conversaciones']
         self.assertEqual((atajo['detalle'], atajo['cuenta']), ('Todo al día', 0))
-        with patch.object(self.env.registry[CONVERSACION], '_ids_con_sin_leer', return_value=[4, 5, 6]):
+        with patch.object(self.env.registry[CONVERSACION], '_contar_sin_leer', return_value=3):
             atajo = self.atajos(self.vendedora)['conversaciones']
         self.assertEqual((atajo['detalle'], atajo['cuenta']), ('3 esperan respuesta', 3))
-        with patch.object(self.env.registry[CONVERSACION], '_ids_con_sin_leer', return_value=[4]):
+        with patch.object(self.env.registry[CONVERSACION], '_contar_sin_leer', return_value=1):
             atajo = self.atajos(self.vendedora)['conversaciones']
         self.assertEqual(atajo['detalle'], '1 espera respuesta')
 

@@ -1,6 +1,6 @@
 """Cerrar la venta: cuando Caja confirma el pago, el caso se cierra y la venta VUELVE al panel de ventas, repartida
 PAREJO a una vendedora que coordina la entrega por el mismo QR. Un error del cierre nunca rompe un pago."""
-from datetime import timedelta
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from freezegun import freeze_time
@@ -256,6 +256,22 @@ class TestCerrarLaVentaAMano(CierreDeVentaCase):
         self.assertEqual((ajena.dcasa_za_caso_id, ajena.user_id), (caso, caso.entrega_id))
         self.assertEqual(resultado['caso']['etapa'], 'cerrado')
         self.assertTrue(self.za.za_cerrar_venta(caso.id, ajena.id)['ya_estaba'])
+
+    def test_un_cobro_de_esa_misma_noche_en_panama_cuenta_como_despues_del_pase(self):
+        """De 7 p. m. a medianoche en Panamá, en UTC ya es el día siguiente. Caja anota el cobro con el día de Panamá:
+        comparado con el día UTC del pase, un cobro de esa misma noche salía «de antes del pase» y no se podía
+        devolver la venta (2026-12-08: la prueba del navegador fallaba solo de noche)."""
+        with freeze_time('2026-12-08 02:00:00'):   # 9:00 p. m. del lunes 7 en Panamá
+            partner, _conv, lead, caso = self.caso_de_persona('Cliente De Noche', '61030009')
+            ajena = self.confirmada(self.cotizacion(partner, lead))
+            self.cobra_caja(self.facturada(ajena), fecha=date(2026, 12, 7))
+            self.assertTrue(self.za.za_cerrar_venta(caso.id, ajena.id)['cerrado'])
+            # Un cobro del día anterior (en Panamá) sigue sin ser de la Zona.
+            otro, _c, otro_lead, otro_caso = self.caso_de_persona('Cliente De Antes', '61030010')
+            vieja = self.confirmada(self.cotizacion(otro, otro_lead))
+            self.cobra_caja(self.facturada(vieja), fecha=date(2026, 12, 6))
+            with self.assertRaisesRegex(UserError, 'se pagó antes de que el cliente pasara'):
+                self.za.za_cerrar_venta(otro_caso.id, vieja.id)
 
     def test_sin_un_pago_confirmado_no_hay_forma_de_cerrarla(self):
         caso, orden, factura = self.venta_pagada_por_caja(pagar=False)
