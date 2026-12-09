@@ -175,7 +175,8 @@ class DcasaCuartoTienda(http.Controller):
             return _sin_cache(request.redirect('/shop'))
         producto = uso.producto_id
         campo = 'clics_comprar' if donde == 'comprar' else 'clics_whatsapp'
-        request.env.cr.execute(f'UPDATE dcasa_cuarto_uso SET {campo} = {campo} + 1 WHERE id = %s', [uso.id])  # noqa: S608
+        request.env.cr.execute(  # noqa: S608 — el nombre de la columna es uno de dos fijos
+            f'UPDATE dcasa_cuarto_uso SET {campo} = COALESCE({campo}, 0) + 1 WHERE id = %s', [uso.id])
         enlace = producto.website_url
         if donde == 'comprar':
             return _sin_cache(request.redirect(enlace))

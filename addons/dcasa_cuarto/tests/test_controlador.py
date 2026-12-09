@@ -1,0 +1,165 @@
+"""Las páginas y rutas de «Previsualiza tu cuarto» por HTTP: lo que ve el cliente, lo que se cuenta y lo que se
+niega."""
+import base64
+import io
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
+
+from PIL import Image, ImageDraw
+
+from odoo.tests import HttpCase, tagged
+
+from ..models.cuarto import DcasaCuarto
+
+CAMA = (120, 70, 30)
+
+
+def _cuarto():
+    imagen = Image.new('RGB', (640, 480), (200, 205, 210))
+    ImageDraw.Draw(imagen).rectangle([0, 340, 640, 480], fill=(150, 120, 90))
+    return imagen
+
+
+def _b64(imagen):
+    salida = io.BytesIO()
+    imagen.save(salida, 'JPEG', quality=92)
+    return base64.b64encode(salida.getvalue()).decode()
+
+
+def _resultado_bueno():
+    imagen = _cuarto()
+    ImageDraw.Draw(imagen).rectangle([200, 250, 460, 400], fill=CAMA)
+    return _b64(imagen)
+
+
+@tagged('post_install', '-at_install')
+class TestPaginasDelCuarto(HttpCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.Param = cls.env['ir.config_parameter'].sudo()
+        cls.website = cls.env.ref('website.default_website')
+        categoria = cls.env.ref('website_dcasa.public_category_recamaras')
+        producto = Image.new('RGB', (400, 400), (255, 255, 255))
+        ImageDraw.Draw(producto).rectangle([60, 140, 340, 300], fill=CAMA)
+        cls.cama = cls.env['product.template'].sudo().create({
+            'name': 'Cama de prueba HTTP', 'list_price': 321.0, 'sale_ok': True, 'is_published': True,
+            'public_categ_ids': [(6, 0, categoria.ids)], 'dcasa_cuarto_apto': True, 'image_1920': _b64(producto)})
+        cls.env['dcasa.cuarto.uso'].sudo().search([]).unlink()
+
+    def _modo(self, modo):
+        self.Param.set_param('dcasa_cuarto.modo', modo)
+
+    def _vista_lista(self):
+        """Una vista terminada, como la deja el recorrido completo (con la IA simulada)."""
+        self._modo('publico')
+
+        def falso(modelo_, cuarto, producto, intento):
+            return {'ok': True, 'causa': None, 'imagen_base64': _resultado_bueno(), 'costo_usd': 0.01}
+        with patch.object(DcasaCuarto, '_llamar_proveedor', falso):
+            return self.env['dcasa.cuarto']._dcasa_generar(
+                self.website, self.env.ref('base.public_user'), 's-http', '203.0.113.9', self.cama.id,
+                _b64(_cuarto()))['token']
+
+    def test_apagado_la_pagina_lo_dice_y_lleva_a_whatsapp(self):
+        self._modo('apagado')
+        r = self.url_open('/previsualiza-tu-cuarto')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('api.whatsapp.com', r.text)
+        self.assertNotIn(self.cama.name, r.text)
+        self.assertEqual(r.headers.get('Cache-Control'), 'no-store')
+        self.assertIn('noindex', r.headers.get('X-Robots-Tag', ''))
+
+    def test_en_modo_administradores_el_publico_ve_el_aviso(self):
+        self._modo('admins')
+        r = self.url_open('/previsualiza-tu-cuarto')
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn(self.cama.name, r.text)
+
+    def test_publico_muestra_las_camas_la_foto_y_el_consentimiento(self):
+        self._modo('publico')
+        r = self.url_open(f'/previsualiza-tu-cuarto?producto={self.cama.id}')
+        self.assertEqual(r.status_code, 200)
+        for esperado in ('Previsualiza tu cuarto', self.cama.name, '321', 'Tomar una foto',
+                         'Subir de mi galería', '/privacidad', 'Imagen ilustrativa generada con IA',
+                         'Que se vea el piso'):
+            self.assertIn(esperado, r.text)
+        self.assertRegex(r.text, rf'value="{self.cama.id}"[^>]*checked')
+
+    def test_la_ficha_del_producto_lleva_el_boton_solo_en_modo_publico(self):
+        self._modo('apagado')
+        self.assertNotIn('/previsualiza-tu-cuarto?producto=', self.url_open(self.cama.website_url).text)
+        self._modo('publico')
+        self.assertIn(f'/previsualiza-tu-cuarto?producto={self.cama.id}', self.url_open(self.cama.website_url).text)
+
+    def test_el_menu_trae_la_opcion_solo_en_modo_publico(self):
+        self._modo('apagado')
+        self.assertNotIn('/previsualiza-tu-cuarto', self.url_open('/').text)
+        self._modo('publico')
+        self.assertIn('/previsualiza-tu-cuarto', self.url_open('/').text)
+
+    def test_generar_sin_csrf_se_rechaza(self):
+        self._modo('publico')
+        datos = {'producto': self.cama.id, 'foto': _b64(_cuarto()), 'consentimiento': '1'}
+        r = self.url_open('/previsualiza-tu-cuarto/generar', data=datos)
+        self.assertIn(r.status_code, (400, 403))
+        self.assertEqual(self.env['dcasa.cuarto.uso'].sudo().search_count([]), 0)
+
+    def test_el_resultado_muestra_antes_despues_aviso_y_botones(self):
+        clave = self._vista_lista()
+        r = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}')
+        self.assertEqual(r.status_code, 200)
+        for esperado in ('Antes', 'Después', 'Imagen ilustrativa generada con IA', 'Comprar ahora',
+                         'Pedirla por WhatsApp', 'Probar otra cama', 'Descargar', 'Compartir',
+                         f'/imagen/{clave}/despues'):
+            self.assertIn(esperado, r.text)
+
+    def test_las_imagenes_se_sirven_sin_cache_y_la_descarga_baja_como_archivo(self):
+        clave = self._vista_lista()
+        for tipo in ('antes', 'despues'):
+            r = self.url_open(f'/previsualiza-tu-cuarto/imagen/{clave}/{tipo}')
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.headers['Content-Type'], 'image/jpeg')
+            self.assertEqual(r.headers['Cache-Control'], 'no-store')
+            self.assertEqual(Image.open(io.BytesIO(r.content)).format, 'JPEG')
+        r = self.url_open(f'/previsualiza-tu-cuarto/imagen/{clave}/despues?descargar=1')
+        self.assertIn('attachment', r.headers['Content-Disposition'])
+
+    def test_sin_la_clave_correcta_no_se_ve_nada(self):
+        self._vista_lista()
+        for ruta in ('/imagen/clave-inventada/antes', '/imagen/clave-inventada/despues', '/imagen/x/otro'):
+            self.assertEqual(self.url_open('/previsualiza-tu-cuarto' + ruta).status_code, 404, ruta)
+        r = self.url_open('/previsualiza-tu-cuarto/resultado/clave-inventada')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('ya no está disponible', r.text)
+        self.assertNotIn('Comprar ahora', r.text)
+
+    def test_apagado_las_imagenes_tampoco_se_sirven(self):
+        clave = self._vista_lista()
+        self._modo('apagado')
+        self.assertEqual(self.url_open(f'/previsualiza-tu-cuarto/imagen/{clave}/despues').status_code, 404)
+
+    def test_comprar_y_whatsapp_cuentan_el_clic_y_van_al_lugar_correcto(self):
+        clave = self._vista_lista()
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', allow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertEqual(urlparse(r.headers['Location']).path, self.cama.website_url)
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/whatsapp', allow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        destino = urlparse(r.headers['Location'])
+        self.assertEqual(destino.netloc, 'api.whatsapp.com')
+        texto = parse_qs(destino.query)['text'][0]
+        self.assertIn(self.cama.name, texto)
+        self.assertIn(self.cama.website_url, texto)
+        self.assertIn('Previsualiza tu cuarto', texto)
+        self.env['dcasa.cuarto.uso'].invalidate_model()
+        uso = self.env['dcasa.cuarto.uso'].sudo().search([('token', '=', clave)])
+        self.assertEqual((uso.clics_comprar, uso.clics_whatsapp), (1, 1))
+
+    def test_un_clic_con_clave_falsa_va_a_la_tienda_y_no_cuenta(self):
+        self._modo('publico')
+        r = self.url_open('/previsualiza-tu-cuarto/ir/falsa/comprar', allow_redirects=False)
+        self.assertEqual(urlparse(r.headers['Location']).path, '/shop')
+        otro = self.url_open('/previsualiza-tu-cuarto/ir/falsa/otro', allow_redirects=False)
+        self.assertEqual(otro.status_code, 404)
