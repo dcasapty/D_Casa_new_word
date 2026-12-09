@@ -376,7 +376,7 @@ class TestPrevisualizaTuCuarto(TransactionCase):
     def _worker(self, respuesta):
         vistos = []
 
-        def falso(modelo_, metodo, ruta, datos=None, timeout=None):
+        def falso(modelo_, metodo, ruta, datos=None, timeout=None, max_respuesta=None):
             vistos.append((metodo, ruta, datos, timeout))
             return respuesta
         return vistos, patch.object(type(self.env['dcasa.juan.cliente']), '_pedir', falso)
@@ -418,3 +418,63 @@ class TestPrevisualizaTuCuarto(TransactionCase):
         guardado, mime = self.env['dcasa.cuarto.imagen']._dcasa_leer(token, 'despues')
         self.assertEqual(mime, 'image/jpeg')
         self.assertEqual(Image.open(io.BytesIO(guardado)).format, 'JPEG')
+
+    # --- hallazgos de la auditoría independiente (2026-12-09) -----------------------------------
+
+    def test_una_respuesta_grande_del_worker_no_se_pierde(self):
+        """Hallazgo 1: Odoo ignoraba en silencio las respuestas de más de 256 KB (casi toda imagen de Muse)."""
+        grande = base64.b64encode(_jpeg(Image.effect_noise((1600, 1200), 90).convert('RGB'))).decode()
+        self.assertGreater(len(grande), 300 * 1024)
+        cuerpo = f'{{"ok": true, "costo_usd": 0.01, "imagen_base64": "{grande}"}}'.encode()
+
+        class Falsa:
+            status_code = 200
+            content = cuerpo
+
+            def json(self_):
+                import json
+                return json.loads(cuerpo)
+        ajustes = self.env['dcasa.juan.ajustes']
+        with patch.object(type(ajustes), 'url_worker', lambda *a: 'https://juan.example'), \
+                patch.object(type(ajustes), 'token_worker', lambda *a: 'token'), \
+                patch('requests.request', lambda *a, **k: Falsa()):
+            resultado = self.Cuarto._llamar_proveedor(b'a', b'b', 1)
+        self.assertTrue(resultado['ok'], resultado)
+        self.assertEqual(resultado['imagen_base64'], grande)
+
+    def test_un_200_vacio_del_worker_cuenta_una_llamada(self):
+        vistos, parche = self._worker({'conectado': True, 'estado_http': 200, 'error': None, 'causa': None,
+                                       'cuerpo': {}})
+        with parche:
+            resultado = self.Cuarto._llamar_proveedor(b'a', b'b', 1)
+        self.assertFalse(resultado['ok'])
+        self.assertAlmostEqual(resultado['costo_usd'], 0.01)
+
+    def test_una_imagen_gigante_se_rechaza_antes_de_abrirla_entera(self):
+        """Hallazgo 3: un PNG liso de 280 KB que se expande a ~1 GB de memoria."""
+        gigante = Image.new('RGB', (9400, 9400), (200, 200, 200))
+        crudo = io.BytesIO()
+        gigante.save(crudo, 'PNG', optimize=False, compress_level=9)
+        del gigante
+        self.assertLess(len(crudo.getvalue()), 1536 * 1024)
+        class Cargo(BaseException):   # no es una Exception: si se carga, la prueba no puede tragárselo
+            pass
+        with patch('PIL.Image.Image.load', side_effect=Cargo('no debía cargarla entera')):
+            self.assertEqual(self._generar(foto=base64.b64encode(crudo.getvalue()).decode())['estado'], 'formato')
+
+    def test_sin_r2_la_foto_no_cae_en_la_base_en_produccion(self):
+        """Hallazgo 4: sin credenciales de R2 la foto se guardaba en la base (y en sus copias de 45 días)."""
+        Imagen = self.env['dcasa.cuarto.imagen']
+        with patch.object(type(Imagen), '_permite_db', lambda *a: False), \
+                patch.object(type(Imagen), '_conf_r2', lambda *a: None):
+            with self._ia(_resultado_bueno_b64()):
+                self.assertEqual(self._generar()['estado'], 'no_ahora')
+        self.assertFalse(Imagen.sudo().search_count([]))
+
+    def test_con_claves_de_turnstile_la_pagina_las_trae_y_el_servidor_las_exige(self):
+        """Hallazgo 2: la página nunca mandaba el token; con claves puestas todo fallaba."""
+        self.assertEqual(self.Cuarto._turnstile_clave_publica(), '')
+        self.Param.set_param('cf.turnstile_site_key', 'clave-publica')
+        self.Param.set_param('cf.turnstile_secret_key', 'clave-secreta')
+        self.assertEqual(self.Cuarto._turnstile_clave_publica(), 'clave-publica')
+

@@ -24,7 +24,8 @@ público hasta probarlo bien.
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
     'license': 'LGPL-3',
-    'depends': ['website_dcasa', 'dcasa_buscar_foto', 'dcasa_conversaciones', 'dcasa_adjuntos_r2', 'website_sale'],
+    'depends': ['website_dcasa', 'dcasa_buscar_foto', 'dcasa_conversaciones', 'dcasa_adjuntos_r2', 'website_sale',
+                'website_cf_turnstile'],
     'data': [
         'security/ir.model.access.csv',
         'data/parametros.xml',

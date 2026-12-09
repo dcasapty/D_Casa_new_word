@@ -34,10 +34,22 @@ class ImagenNoValida(ValueError):
     """Los bytes no son una imagen que se pueda abrir."""
 
 
+# 24 MP (6000 x 4000) todavía pasa (el navegador ya la achica a 1024 px); más es casi seguro un ataque de memoria.
+MAX_PIXELES = 24_000_000
+
+
+def _revisar_tamano(imagen):
+    if imagen.width * imagen.height > MAX_PIXELES:
+        raise ImagenNoValida('muy_grande')
+
+
 def abrir(datos):
     try:
         imagen = Image.open(io.BytesIO(datos))
+        _revisar_tamano(imagen)   # antes de cargarla: un PNG liso de 280 KB puede pesar 1 GB abierto
         imagen.load()
+    except ImagenNoValida:
+        raise
     except Exception as error:  # noqa: BLE001 — cualquier cosa rara de Pillow es «no es una imagen válida»
         raise ImagenNoValida(str(type(error).__name__)) from error
     return ImageOps.exif_transpose(imagen).convert('RGB')
@@ -189,6 +201,7 @@ def preparar_resultado(datos, lado_max=1600):
 def preparar_producto(datos, lado_max=1024):
     """La foto de nuestro producto, en JPEG de a lo más ``lado_max`` px (fondo blanco si traía transparencia)."""
     imagen = Image.open(io.BytesIO(datos))
+    _revisar_tamano(imagen)
     imagen.load()
     if imagen.mode in ('RGBA', 'LA', 'P'):
         imagen = imagen.convert('RGBA')

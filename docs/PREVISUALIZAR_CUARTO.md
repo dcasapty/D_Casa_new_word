@@ -60,6 +60,7 @@ La página es `/previsualiza-tu-cuarto` (con `?producto=<id>` llega con la cama 
 | Solo imágenes razonables; lo que no es un cuarto se rechaza | Odoo (bytes, tamaño) + Worker (lector) | `test_la_foto_se_valida_por_los_bytes` |
 | Fidelidad (la guardia) | `models/guardia.py` | `test_guardia.py` |
 | Las llaves nunca en el navegador ni en el repositorio | `META_AI_API_KEY` es un secreto del Worker | — |
+| Bots: Turnstile en `/generar` (si hay claves) | `controllers/main.py`, `static/src/js/cuarto.js` | `test_con_turnstile_sin_token_bueno_…` |
 | El borde frena ráfagas por IP (4/min) y no guarda nada de esto | `edge/src/bots.ts` (cubeta `cuarto`), `NEVER_CACHE_PREFIXES` | `edge/test/previsualiza-cuarto.test.ts` |
 
 Los ajustes viven en **Sitio web › Previsualiza tu cuarto** (Gerencia y administradores): modo, categorías habilitadas
@@ -123,6 +124,35 @@ WhatsApp, productos más vistos). El botón «Marcar las camas publicadas como a
 >   medidas con nosotros antes de comprar.
 > - **Tus derechos:** puedes pedirnos que borremos lo que tengamos escribiendo a info@dcasapty.com (conforme a la Ley 81 de
 >   2019).
+
+## Auditoría independiente (2026-12-09)
+
+Un revisor que no vio la construcción la auditó en frío. Las pruebas pasaban, pero tres hallazgos **altos** las esquivaban porque
+simulaban la capa que fallaba. Quedaron arreglados, cada uno con una prueba que falló antes:
+
+1. **Las imágenes de Muse se perdían en silencio:** `_pedir` ignoraba respuestas de más de 256 KB y casi toda imagen pesa más;
+   la función habría fallado casi siempre, Meta cobrando sin que Odoo lo anotara (el tope del mes ciego). Ahora esta ruta
+   admite hasta 8 MB y una respuesta vacía con 200 cuenta una llamada.
+2. **Turnstile no funcionaba:** la página nunca mandaba el token. Ahora la página trae el widget (si hay claves), manda el token
+   y el servidor lo exige en `/generar`; `/reintentar` exige la clave de una vista ya verificada. El módulo depende de
+   `website_cf_turnstile`.
+3. **Bomba de descompresión:** un PNG liso de 280 KB llegaba a ~1 GB de memoria. Ahora se rechaza por tamaño (24 MP) antes de
+   abrirlo y el semáforo de «dos a la vez» cubre también la decodificación.
+
+También: sin R2 las fotos **no** caen en la base (solo en pruebas/desarrollo, o con `DCASA_CUARTO_PERMITE_DB=1`); `?producto=²`
+ya no da error 500; `/reintentar` acepta cuerpos de a lo más 4 KB.
+
+**Pendiente a propósito (bajo / aceptado):**
+- Cambiar la cookie de sesión anula el tope «por persona» (5): el freno real sin cuenta es el de la conexión (30), el total del
+  día (300) y el gasto del mes, más Turnstile. Con IPv6 se puede rotar entre redes.
+- Un atacante constante puede ocupar los 2 cupos simultáneos del proceso y hacer que otros reciban «ahora no podemos»;
+  Turnstile y el borde (4 por minuto por IP) lo encarecen, no lo eliminan.
+- Dos `/reintentar` simultáneos con la misma clave pueden hacer una llamada extra a Muse (centavos).
+- Si Meta falla con red/5xx no se anota costo (Meta no suele cobrar fallos).
+- La foto que sube el cliente puede traer texto escrito: llega a Muse como imagen (no como instrucción nuestra). La revisión
+  liviana no detecta texto ni imágenes inapropiadas; el lector de Workers AI las rechaza antes de mandarlas a Meta.
+- Gerencia puede leer el registro (con la clave de la vista) y por tanto abrir una foto durante las 24 h.
+- La primera petición del día puede chocar con «Busca con una foto» al crear la sal diaria (un 500 aislado).
 
 ## Rutas y piezas
 

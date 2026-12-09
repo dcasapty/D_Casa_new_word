@@ -12,9 +12,10 @@ Dónde viven:
 La fila guarda solo la clave, el tipo, el plazo y dónde está: nunca el nombre de quien subió la foto.
 """
 import logging
+import os
 from datetime import timedelta
 
-from odoo import api, fields, models
+from odoo import api, fields, models, tools
 from odoo.addons.dcasa_adjuntos_r2 import r2
 
 _logger = logging.getLogger(__name__)
@@ -43,6 +44,12 @@ class DcasaCuartoImagen(models.Model):
         return r2.configuracion()
 
     @api.model
+    def _permite_db(self):
+        """¿Se puede guardar en la base cuando no hay R2? Solo en pruebas y desarrollo: en producción las fotos irían a
+        las copias de seguridad (45 días) y romperían la promesa de borrarlas a las 24 horas."""
+        return bool(tools.config.get('test_enable')) or os.environ.get('DCASA_CUARTO_PERMITE_DB') == '1'
+
+    @api.model
     def _clave(self, token, tipo):
         return f'{PREFIJO}{token}/{tipo}'
 
@@ -61,6 +68,8 @@ class DcasaCuartoImagen(models.Model):
                                ContentType=mime)
             valores['donde'] = 'r2'
         else:
+            if not self._permite_db():
+                raise RuntimeError('Sin R2 no se guardan fotos de clientes (DCASA_CUARTO_PERMITE_DB: solo desarrollo).')
             valores.update(donde='db', datos=datos)
         return self.sudo().create(valores)
 

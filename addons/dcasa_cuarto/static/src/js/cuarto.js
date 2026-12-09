@@ -162,9 +162,19 @@ export class DcasaCuarto extends Interaction {
         }
         this.ocupado = true;
         this.aviso("");
-        mostrarCargando();
         try {
-            let resultado = await pedir("/generar", { producto, foto: this.foto, consentimiento: "1" });
+            // Turnstile (si el sitio lo tiene): se resuelve ANTES de la capa de espera, por si pide un toque.
+            const turnstile = this.el.dataset.turnstile ? await this.tokenTurnstile() : "";
+            if (this.el.dataset.turnstile && !turnstile) {
+                this.aviso(TEXTO_SIN_RED);
+                return;
+            }
+            mostrarCargando();
+            const campos = { producto, foto: this.foto, consentimiento: "1" };
+            if (turnstile) {
+                campos.turnstile_captcha = turnstile;
+            }
+            let resultado = await pedir("/generar", campos);
             if (resultado.estado === "reintentar") {
                 resultado = await pedir("/reintentar", { clave: resultado.clave });
             }
@@ -180,6 +190,42 @@ export class DcasaCuarto extends Interaction {
         } finally {
             this.ocupado = false;
         }
+    }
+
+    /** El token de Turnstile (el captcha de Cloudflare), o "" si no se pudo en 20 segundos. */
+    tokenTurnstile() {
+        const clave = this.el.dataset.turnstile;
+        const caja = this.el.querySelector(".o_dcasa_cuarto_turnstile");
+        return new Promise((resolver) => {
+            let listo = false;
+            const fin = (token) => {
+                if (!listo) {
+                    listo = true;
+                    caja.hidden = true;
+                    caja.replaceChildren();
+                    resolver(token || "");
+                }
+            };
+            const pintar = () => {
+                try {
+                    caja.hidden = false;
+                    window.turnstile.render(caja, { sitekey: clave, callback: fin, "error-callback": () => fin(""), "expired-callback": () => fin("") });
+                } catch {
+                    fin("");
+                }
+            };
+            setTimeout(() => fin(""), 20000);
+            if (window.turnstile) {
+                pintar();
+                return;
+            }
+            const script = document.createElement("script");
+            script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+            script.async = true;
+            script.onload = pintar;
+            script.onerror = () => fin("");
+            document.head.append(script);
+        });
     }
 
     /** Volver atrás desde el resultado (caché de páginas del navegador): la capa no puede quedar puesta. */

@@ -22,7 +22,8 @@
                     </t>
                     <t t-else="">
                         <p class="o_dcasa_lead">Sube una foto de tu cuarto, elige una cama y mira cómo quedaría antes de comprarla.</p>
-                        <form class="o_dcasa_cuarto_form" method="post" action="#" novalidate="novalidate">
+                        <form class="o_dcasa_cuarto_form" method="post" action="#" novalidate="novalidate"
+                              t-att-data-turnstile="turnstile or None">
                             <h2 class="o_dcasa_cuarto_paso">1. Elige la cama</h2>
                             <div class="o_dcasa_cuarto_filtros" role="search">
                                 <input type="search" class="o_dcasa_cuarto_buscar" placeholder="Busca por nombre o color" aria-label="Busca por nombre o color"/>
@@ -63,6 +64,7 @@
                                 <span>Tengo 18 años o más. Tu foto se usa solo para esta previsualización y se borra a las
                                     <t t-out="horas"/> horas. <a href="/privacidad#previsualiza-tu-cuarto">Política de privacidad</a>.</span>
                             </label>
+                            <div class="o_dcasa_cuarto_turnstile" hidden="hidden"/>
                             <p class="o_dcasa_cuarto_aviso" role="alert" hidden="hidden"/>
                             <button type="submit" class="btn btn-lg btn-primary o_dcasa_cuarto_enviar" disabled="disabled">Previsualizar mi cuarto</button>
                             <p class="o_dcasa_cuarto_ia mt-3" t-out="aviso"/>

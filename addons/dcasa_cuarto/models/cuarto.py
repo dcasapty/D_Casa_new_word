@@ -52,6 +52,8 @@ PROVEEDORES = ('muse',)
 PROVEEDOR_DE_FABRICA = 'muse'
 # Odoo espera más que el Worker (juan/src/odoo-panel-cuarto.ts, PLAZO_CUARTO_MS = 45 s; una prueba lo exige).
 TIMEOUT_CUARTO = (3.05, 55)
+# La imagen del resultado viaja en base64 dentro de la respuesta (más que los 256 KB de las demás rutas del panel).
+MAX_RESPUESTA_CUARTO = 8 * 1024 * 1024
 MAX_A_LA_VEZ = 2
 _SEMAFORO = threading.BoundedSemaphore(MAX_A_LA_VEZ)
 CERROJO_TOPES = 0x0DCA5F071
@@ -119,6 +121,16 @@ class DcasaCuarto(models.AbstractModel):
     @api.model
     def _retencion_horas(self):
         return self._numero('retencion_horas', RETENCION_HORAS_DE_FABRICA, int, 1, MAX_RETENCION_HORAS)
+
+    @api.model
+    def _turnstile_clave_publica(self):
+        """La clave pública de Turnstile si el sitio lo tiene (las dos claves y el módulo de Odoo); si no, ``''``."""
+        Parametro = self.env['ir.config_parameter'].sudo()
+        publica = (Parametro.get_param('cf.turnstile_site_key') or '').strip()
+        secreta = (Parametro.get_param('cf.turnstile_secret_key') or '').strip()
+        if not (publica and secreta) or not hasattr(self.env['ir.http'], '_verify_turnstile_token'):
+            return ''
+        return publica
 
     @api.model
     def _proveedor(self):
@@ -275,7 +287,7 @@ class DcasaCuarto(models.AbstractModel):
             {'proveedor': self._proveedor(), 'intento': intento, 'costo_por_llamada_usd': self._costo_por_llamada(),
              'cuarto': {'mime': 'image/jpeg', 'base64': base64.b64encode(cuarto).decode()},
              'producto': {'mime': 'image/jpeg', 'base64': base64.b64encode(producto).decode()}},
-            timeout=TIMEOUT_CUARTO)
+            timeout=TIMEOUT_CUARTO, max_respuesta=MAX_RESPUESTA_CUARTO)
         cuerpo = respuesta.get('cuerpo') if isinstance(respuesta.get('cuerpo'), dict) else {}
         if respuesta.get('error') or not respuesta.get('conectado') or cuerpo.get('ok') is not True:
             causa = cuerpo.get('causa') if isinstance(cuerpo.get('causa'), str) else None
@@ -285,12 +297,13 @@ class DcasaCuarto(models.AbstractModel):
             costo = cuerpo.get('costo_usd')
             valido = isinstance(costo, (int, float)) and not isinstance(costo, bool) and costo >= 0
             costo = float(costo) if valido else 0.0
-            if causa == 'tardo' and not costo:
+            vacio_con_200 = respuesta.get('estado_http') == 200 and not cuerpo   # no se pudo leer: pudo cobrarse
+            if (causa == 'tardo' or vacio_con_200) and not costo:
                 costo = self._costo_por_llamada()   # no sabemos si Meta alcanzó a cobrarla: se cuenta (más seguro)
             return {'ok': False, 'causa': causa, 'imagen_base64': None, 'costo_usd': costo}
         imagen, costo = cuerpo.get('imagen_base64'), cuerpo.get('costo_usd')
         if not isinstance(imagen, str) or not imagen:
-            return {'ok': False, 'causa': 'error', 'imagen_base64': None, 'costo_usd': 0.0}
+            return {'ok': False, 'causa': 'error', 'imagen_base64': None, 'costo_usd': self._costo_por_llamada()}
         if isinstance(costo, bool) or not isinstance(costo, (int, float)) or costo < 0:
             costo = self._costo_por_llamada()
         return {'ok': True, 'causa': None, 'imagen_base64': imagen, 'costo_usd': float(costo)}
@@ -311,20 +324,21 @@ class DcasaCuarto(models.AbstractModel):
         foto = decodificar_foto(foto_base64)
         if not foto:
             return {'estado': 'formato'}
-        try:
-            cuarto, _mime = guardia.preparar_cuarto(foto[0])
-            nuestro, _mime = guardia.preparar_producto(base64.b64decode(producto.image_1024 or b''))
-        except guardia.ImagenNoValida:
-            return {'estado': 'formato'}
-        except Exception:  # noqa: BLE001 — la foto del producto falta o no se abre: no es culpa del cliente
-            _logger.warning('Previsualiza tu cuarto: no se pudo abrir la foto del producto %s.', producto.id,
-                            exc_info=True)
-            return {'estado': 'producto'}
-        del foto
+        # El semáforo cubre también la decodificación de la imagen (es lo que más memoria usa).
         if not _SEMAFORO.acquire(blocking=False):
             _logger.info('Previsualiza tu cuarto: ya hay %s vistas a la vez en este proceso.', MAX_A_LA_VEZ)
             return {'estado': 'no_ahora'}
         try:
+            try:
+                cuarto, _mime = guardia.preparar_cuarto(foto[0])
+                nuestro, _mime = guardia.preparar_producto(base64.b64decode(producto.image_1024 or b''))
+            except guardia.ImagenNoValida:
+                return {'estado': 'formato'}
+            except Exception:  # noqa: BLE001 — la foto del producto falta o no se abre: no es culpa del cliente
+                _logger.warning('Previsualiza tu cuarto: no se pudo abrir la foto del producto %s.', producto.id,
+                                exc_info=True)
+                return {'estado': 'producto'}
+            del foto
             uso_id, token, tope = self._reservar(usuario.id, sesion, conexion, producto.id)
             if tope:
                 if tope == 'mes':

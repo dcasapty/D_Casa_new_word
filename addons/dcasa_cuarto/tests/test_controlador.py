@@ -2,6 +2,7 @@
 niega."""
 import base64
 import io
+import re
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
@@ -164,3 +165,39 @@ class TestPaginasDelCuarto(HttpCase):
         self.assertEqual(urlparse(r.headers['Location']).path, '/shop')
         otro = self.url_open('/previsualiza-tu-cuarto/ir/falsa/otro', allow_redirects=False)
         self.assertEqual(otro.status_code, 404)
+
+    def test_la_pagina_con_turnstile_lleva_la_clave_y_sin_el_no(self):
+        self._modo('publico')
+        self.assertNotIn('data-turnstile', self.url_open('/previsualiza-tu-cuarto').text)
+        self.Param.set_param('cf.turnstile_site_key', 'clave-publica')
+        self.Param.set_param('cf.turnstile_secret_key', 'clave-secreta')
+        self.assertIn('data-turnstile="clave-publica"', self.url_open('/previsualiza-tu-cuarto').text)
+
+    def test_producto_con_digitos_raros_no_da_500(self):
+        """Hallazgo 7: «²».isdigit() es verdadero pero int() falla."""
+        self._modo('publico')
+        self.assertEqual(self.url_open('/previsualiza-tu-cuarto?producto=%C2%B2').status_code, 200)
+
+    def test_con_turnstile_sin_token_bueno_no_se_gasta_nada(self):
+        self._modo('publico')
+        self.Param.set_param('cf.turnstile_site_key', 'clave-publica')
+        self.Param.set_param('cf.turnstile_secret_key', 'clave-secreta')
+        pagina = self.url_open('/previsualiza-tu-cuarto').text
+        csrf = re.search(r'csrf_token["\']?\s*[:=]\s*["\']([^"\']+)["\']', pagina)
+        self.assertTrue(csrf, 'la página trae el token CSRF')
+        llamadas = []
+
+        def falso(modelo_, *a, **k):
+            llamadas.append(1)
+            return {'ok': True, 'causa': None, 'imagen_base64': _resultado_bueno(), 'costo_usd': 0.01}
+        datos = {'csrf_token': csrf.group(1), 'producto': self.cama.id, 'foto': _b64(_cuarto()), 'consentimiento': '1'}
+        with patch.object(DcasaCuarto, '_llamar_proveedor', falso), \
+                patch.object(type(self.env['ir.http']), '_verify_turnstile_token', lambda *a, **k: 'wrong_token'):
+            r = self.url_open('/previsualiza-tu-cuarto/generar', data=datos)
+            self.assertEqual(r.json()['estado'], 'no_ahora')
+            self.assertFalse(llamadas)
+        with patch.object(DcasaCuarto, '_llamar_proveedor', falso), \
+                patch.object(type(self.env['ir.http']), '_verify_turnstile_token', lambda *a, **k: 'is_human'):
+            datos['turnstile_captcha'] = 'token-bueno'
+            self.assertEqual(self.url_open('/previsualiza-tu-cuarto/generar', data=datos).json()['estado'], 'listo')
+

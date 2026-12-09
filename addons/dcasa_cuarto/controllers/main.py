@@ -46,6 +46,11 @@ def _json(datos, estado=200):
     return respuesta
 
 
+def _entero(texto):
+    """El número que trae el texto (solo dígitos ASCII), o ``None``: «²».isdigit() es verdadero pero int() falla."""
+    return int(texto) if isinstance(texto, str) and texto.isascii() and texto.isdigit() and len(texto) < 12 else None
+
+
 def _sin_cache(respuesta):
     respuesta.headers['Cache-Control'] = 'no-store'
     respuesta.headers['X-Robots-Tag'] = 'noindex'
@@ -65,9 +70,11 @@ class DcasaCuartoTienda(http.Controller):
 
     def _verificar_humano(self):
         """Turnstile (captcha invisible de Cloudflare): sin claves no hace nada; con ellas exige el token."""
+        if not request.env['dcasa.cuarto']._turnstile_clave_publica():
+            return True
         resultado = request.env['ir.http']._verify_turnstile_token(
             request.httprequest.remote_addr, request.params.get('turnstile_captcha'), 'previsualiza_cuarto')
-        return resultado in ('is_human', 'no_secret')
+        return resultado == 'is_human'
 
     def _productos(self):
         website = request.website
@@ -89,10 +96,11 @@ class DcasaCuartoTienda(http.Controller):
                 'disponible': False, 'nombre': NOMBRE, 'mensaje': MENSAJES['apagado'], 'items': [], 'elegido': 0,
                 'aviso': AVISO_IA, 'horas': Cuarto._retencion_horas(), 'whatsapp': request.website._dcasa_whatsapp_url(
                     "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))
-        elegido = int(producto) if isinstance(producto, str) and producto.isdigit() else 0
+        elegido = _entero(producto) or 0
         return _sin_cache(request.render('dcasa_cuarto.pagina', {
             'disponible': True, 'nombre': NOMBRE, 'mensaje': '', 'items': self._productos(), 'elegido': elegido,
-            'aviso': AVISO_IA, 'horas': Cuarto._retencion_horas(), 'whatsapp': request.website._dcasa_whatsapp_url(
+            'aviso': AVISO_IA, 'horas': Cuarto._retencion_horas(), 'turnstile': Cuarto._turnstile_clave_publica(),
+            'whatsapp': request.website._dcasa_whatsapp_url(
                 "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))
 
     @http.route(RUTA + '/generar', type='http', auth='public', website=True, methods=['POST'], sitemap=False,
@@ -105,21 +113,17 @@ class DcasaCuartoTienda(http.Controller):
             return _json({'estado': 'consentimiento', 'mensaje': MENSAJES['consentimiento']})
         if not self._verificar_humano():
             return _json({'estado': 'no_ahora', 'mensaje': MENSAJES['no_ahora']})
-        try:
-            producto_id = int(producto) if isinstance(producto, str) and producto.isdigit() else None
-        except ValueError:
-            producto_id = None
+        producto_id = _entero(producto)
         resultado = Cuarto._dcasa_generar(
             request.website, request.env.user, request.session.sid, request.httprequest.remote_addr,
             producto_id, foto if isinstance(foto, str) else None)
         return self._responder(resultado)
 
     @http.route(RUTA + '/reintentar', type='http', auth='public', website=True, methods=['POST'],
-                sitemap=False, csrf=True)
+                sitemap=False, csrf=True, max_content_length=4096)
     def reintentar(self, clave=None, **kwargs):
         Cuarto = request.env['dcasa.cuarto']
-        if not self._verificar_humano():
-            return _json({'estado': 'no_ahora', 'mensaje': MENSAJES['no_ahora']})
+        # Sin Turnstile aquí: el token es de un solo uso y el reintento exige la clave de una vista ya verificada.
         resultado = Cuarto._dcasa_reintentar(request.website, request.env.user, request.session.sid,
                                              clave if isinstance(clave, str) else None)
         return self._responder(resultado)
