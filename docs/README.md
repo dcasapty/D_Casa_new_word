@@ -74,6 +74,7 @@
 | `dcasa_correo` (correo a clientes por Resend; encendido en producción desde el 2026-10-27) | [CORREO.md](CORREO.md) |
 | `dcasa_meta_catalogo` (catálogo para Meta por URL, apagado de fábrica) | [META_CATALOGO.md](META_CATALOGO.md) |
 | `dcasa_buscar_foto` («Busca con una foto» en la tienda, encendido de fábrica) | [CATALOGO.md › Busca con una foto](CATALOGO.md#busca-con-una-foto) |
+| `dcasa_cuarto` («Previsualiza tu cuarto», apagado de fábrica) | [PREVISUALIZAR_CUARTO.md](PREVISUALIZAR_CUARTO.md) |
 | `dcasa_meta_eventos` (píxel y Conversions API de Meta, apagados de fábrica) | [META_EVENTOS.md](META_EVENTOS.md) |
 | `dcasa_pago_tilopay` (pagos con tarjeta y Yappy por Tilopay, apagado de fábrica; incluye la investigación, las amenazas y qué poner en Cloudflare) | [TILOPAY.md](TILOPAY.md) |
 | `dcasa_pago_yappy` (pago directo con el Botón de Pago de Yappy Comercial, apagado de fábrica; qué hace el aviso firmado, qué compró cada persona, la lista para la dueña y lo que Yappy no documentó) | [YAPPY.md](YAPPY.md) |

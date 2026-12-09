@@ -110,6 +110,23 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-09: «Previsualiza tu cuarto» construido y APAGADO (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
+- **Pedido de la dueña:** una función nueva de la tienda: el cliente sube la foto de su cuarto, elige una cama publicada y ve
+  cómo quedaría. Aprobó el plan («crear esta nueva sección y no tirarlo a producción hasta que lo testeemos bien») y aclaró que
+  la fidelidad es «lo máximo posible», no al píxel. Descartó el nombre «Míralo en tu cuarto»: quedó **«Previsualiza tu cuarto»**
+  (una constante, `NOMBRE` en `models/cuarto.py`).
+- **Hecho:** módulo `dcasa_cuarto` (apagado de fábrica; modos apagado / solo administradores / público), endpoint `POST /odoo/cuarto`
+  del Worker de Juan (Muse Image con instrucciones fijas, revisión del cuarto con Workers AI), freno de ráfagas y «nada en
+  caché» en el borde, entrada en La Guía y [PREVISUALIZAR_CUARTO.md](PREVISUALIZAR_CUARTO.md) (checklist de lanzamiento, costo,
+  propuesta de privacidad). 43 pruebas de Odoo, 16 del Worker y 3 del borde.
+- **Las pruebas atraparon dos fallas reales antes de salir:** el gasto del mes nunca sumaba (columna `NULL` + `costo_usd + x`
+  = `NULL`) y el tope del mes saltaba una vista antes (la reserva se contaba dos veces).
+- **Falta (solo la dueña lo da):** la llave de Meta con Muse Image en `META_AI_API_KEY`, claves de Turnstile, 10 fotos de cuartos
+  con permiso, la regla de 1 día del bucket R2 para `visualizador/`, el «sí» al texto de privacidad (con el abogado) y a las
+  capturas. **Nada se publicó**: ni la sección de `/privacidad`, ni staging, ni producción.
+- **Sigue pendiente de antes:** el aviso «la base pesa 1.03 GB» (revisar `dcasa.reporte_tamanos`), vincular el teléfono del
+  QR, el usuario aparte de la Zona, y el arreglo del reloj de medianoche del QR (commit `9c6df44`, va con la próxima subida).
+
 ### 2026-12-08 (madrugada): velocidad y 1 vCPU EN PRODUCCIÓN `1413dba87ed5` (PR #151, squash `863fb4d6`, CI/CD 47986171636, Desplegar 47997906984)
 - **Autorización:** la dueña dijo «si pasa staging puedes pasarlo a producción, necesito que mañana a primera hora el sistema ya esté rápido» y «si algo falla corrígelo y continúa hasta que esté en producción».
 - **Cómo:** CI completo a staging (todo verde; staging sano y estable 600 s con `1413dba87ed5`). PR #151 unido por squash a `main` (esta vez el clasificador no lo negó); árbol de `main` = commit probado. Desplegar a producción con `imagen_digest` `sha256:5dda475b4e9d9055972658f33c0f22c8792f3daad7ee0cf3469af8d4ecd5c3a5`, `app_version` `1413dba87ed571e8ddac71a55f08cb052d9628cf`, respaldo previo (52 s). El contenedor pasó de `vcpu 0.5` a `vcpu 1` (misma memoria y disco). Juan no se desplegó: solo cambiaron sus pruebas.

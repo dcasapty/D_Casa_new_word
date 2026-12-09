@@ -10,6 +10,10 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-09: «Previsualiza tu cuarto» construido y apagado (sin desplegar)
+0. **Probar «Previsualiza tu cuarto» con fotos reales antes de abrirlo** (la dueña: «no tirarlo a producción hasta que lo testeemos bien»). Orden en [PREVISUALIZAR_CUARTO.md](PREVISUALIZAR_CUARTO.md) › «Lista para lanzar»: llave de Meta (`META_AI_API_KEY`, con Muse Image habilitado), claves de Turnstile, regla de 1 día del bucket para `visualizador/`; desplegar Juan y Odoo (apagado); **10 fotos de cuartos × 5 camas** en modo «Solo administradores» y entregarle las imágenes; afinar instrucciones y umbrales; su «sí» al texto de privacidad (con el abogado) y a las capturas; recién entonces «Público». Nada de esto se hace sin su «sí».
+1. Lo de abajo (velocidad, aviso de 1.03 GB, QR, Zona) sigue vigente.
+
 ## Estado al 2026-12-08: velocidad y 1 vCPU en producción (`1413dba87ed5`)
 0. **Comprobar la velocidad con datos reales:** en los registros de un día de tienda, que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas; darle a la dueña el antes y el después.
 1. **Aviso «la base pesa 1.03 GB»:** ver en `dcasa.reporte_tamanos` qué creció (tablas y adjuntos); sacar a R2 los adjuntos que estén en la base; poner el texto y el umbral (`DCASA_ALERTA_BASE_GB`) de acuerdo con el contenedor actual, con su prueba.

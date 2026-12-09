@@ -2396,3 +2396,25 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **El puente del QR existe antes que el enlace de Juan:** después de desplegar `puente-wa`, Juan necesita el
   service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
   `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).
+
+## Lo que enseñó «Previsualiza tu cuarto» (2026-12-09)
+
+- **Sumar con SQL directo sobre una columna que nace `NULL` deja el total en `NULL`.** `costo_usd = costo_usd + %s` no sumaba
+  nada (el gasto del mes siempre era 0 y el tope del mes jamás se habría activado). Una columna que se suma nace en 0
+  (`default=0.0`) y se suma con `COALESCE(col, 0) + %s`. Se vio al mirar la fila con `SELECT` crudo en la prueba.
+- **El ORM no ve lo que otra transacción escribió con SQL:** tras `_anotar` (UPDATE crudo en otro cursor) la fila ya cargada en
+  la caché de la prueba sigue vieja; releerla con `invalidate_model()` antes de afirmar.
+- **Un cursor aparte (`registry.cursor()`) en una prueba de Odoo necesita `self.registry_enter_test_mode()` en `setUp`**; si no,
+  el cursor nuevo no ve los datos de la prueba y el `INSERT` falla por llave foránea.
+- **Una reserva que ya cuenta como «llamada en curso» no se suma otra vez al revisar el presupuesto** (se cortaba una vista
+  antes del tope).
+- **Una vista que hereda `website_sale.cta_wrapper` ancla en `//div[@id='o_wsale_cta_wrapper']`**; el `id` no existe en
+  `website_sale.product` (ahí solo se hereda `cta_wrapper`, como lo hace `product_cta_dcasa`).
+- **Muse Image (Meta) no tiene máscara ni `input_fidelity`:** la fidelidad se pide en el texto y se revisa después
+  (`models/guardia.py`, solo Pillow). Búsqueda web y terminal vienen ENCENDIDAS de fábrica: se apagan con `tool_enablement`.
+  La misma `META_AI_API_KEY` y `META_AI_BASE_URL` de Juan sirven; el formato exacto de la respuesta se confirma con una llave real.
+- **Las fotos de clientes que deben borrarse a las 24 h no van a `ir.attachment`** (R2 se borra a los 45 días para poder
+  restaurar) ni a la base (cada copia las guardaría 45 días): prefijo propio `visualizador/` + cron cada hora + regla del bucket.
+- **Una ruta con una clave secreta en la dirección va en `NEVER_CACHE_PREFIXES` del borde**, y un POST que gasta dinero nunca
+  es repetible (`esRepetible`).
+
