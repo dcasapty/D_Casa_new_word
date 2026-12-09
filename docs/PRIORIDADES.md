@@ -10,6 +10,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-08 (tarde): conocimiento por MCP en producción y recordatorio del píxel
+**En producción desde el 2026-12-08 19:01 UTC: `31f767f7f5a5`** (PR #152, Desplegar 48133786389).
+0. **Conocimiento de Juan por Brian y el MCP de Gerencia:** listo. Gerencia ve, enseña (crea o actualiza), corrige y apaga entradas; una llamada a `ensenar_a_juan` por tema, hasta 2.000 letras, sin cifras de Socios; un agente de IA solo lee. En el MCP aparece en una sesión nueva o tras reconectar el conector. Lo que el dueño quiera cargar, se carga por ahí.
+1. **Píxel de Meta:** el recordatorio está arriba de [META_EVENTOS.md](META_EVENTOS.md): lo que se enciende a mano («Ventas de la web» primero, tras «Probar eventos») y lo que hay que programar (cada punto con el «sí» del dueño, en D'CASA y en la copia de Baby Caleb a la vez). La coincidencia avanzada y la puerta de enlace se quedan encendidas por decisión del dueño.
+2. **Tres cambios viejos apartados** (menús ocultos, envío en la pasarela, prueba del código público): esperan el «sí» de la dueña; se recuperan revirtiendo sus «Revert» (ver bitácora).
+
 ## Estado al 2026-12-08: velocidad y WhatsApp de seguimiento
 0. **Lentitud arreglada en la rama (incidente 9):** CI a staging, enseñarle a la dueña el antes y el después y producción con su «sí». Después de subir, mirar en los registros que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas.
 1. **Capacidad 1 vCPU (PR #151):** la dueña lo une en GitHub; desplegar fuera del horario de la tienda con la imagen ya probada (ver bitácora). Puede ir junto con el punto 0 si sale todo en una imagen.
