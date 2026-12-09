@@ -42,7 +42,7 @@ class TestBrianComboDeCampana(TransactionCase):
 
     def poner_combo(self):
         respuesta = self.ejecutar(self.gerencia, 'poner_combo_de_campana', {
-            'cama': 'BRR-CAMA-K', 'precio': 600, 'colchones': ['BRR-COL-K']})
+            'cama': 'BRR-CAMA-K', 'precio': 600, 'colchones': 'BRR-COL-K'})
         self.assertTrue(respuesta['ok'], respuesta)
         return respuesta['datos']
 
@@ -68,7 +68,7 @@ class TestBrianComboDeCampana(TransactionCase):
 
     def test_la_vendedora_no_pone_el_combo(self):
         respuesta = self.ejecutar(self.vendedora, 'poner_combo_de_campana', {
-            'cama': 'BRR-CAMA-K', 'precio': 600, 'colchones': ['BRR-COL-K']})
+            'cama': 'BRR-CAMA-K', 'precio': 600, 'colchones': 'BRR-COL-K'})
         self.assertFalse(respuesta['ok'])
         self.assertFalse(self.cama.product_tmpl_id.dcasa_campana_combo_precio)
 

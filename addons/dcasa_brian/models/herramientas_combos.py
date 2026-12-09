@@ -181,20 +181,19 @@ class BrianHerramientasCombos(models.AbstractModel):
 
     @herramienta(
         nombre='poner_combo_de_campana',
-        descripcion='Pone o quita (precio 0) el combo de la campaña de una cama: el total cama + un colchón (sin '
-                    'ITBMS) que dice el anuncio y los colchones de su medida que entran. Mientras rige la campaña, '
-                    'la cama va a su precio de campaña y el colchón a la diferencia; la web, Juan y las cotizaciones '
-                    'lo ponen solos. La cama tiene que tener su precio de campaña.',
+        descripcion='Pone o quita (precio 0) el combo de la campaña de una cama: total cama + colchón sin ITBMS y '
+                    'los colchones que entran. Mientras rige, la cama va a su precio de campaña y el colchón a la '
+                    'diferencia; web, Juan y cotizaciones lo ponen solos.',
         parametros={'cama': PARAM_CAMA,
                     'precio': {'type': 'number',
                                'description': 'Total del combo sin ITBMS, p. ej. 379.99. 0 lo quita.'},
-                    'colchones': {'type': 'array', 'items': {'type': 'string'},
-                                  'description': 'Los colchones que entran (código o nombre con su medida), p. ej. '
-                                                 '[«DR-1024»]. No hace falta para quitarlo.'}},
+                    'colchones': {'type': 'string',
+                                  'description': 'Los colchones que entran (código o nombre con su medida), separados '
+                                                 'por coma, p. ej. «IM-2002, T102». No hace falta para quitarlo.'}},
         requeridos=['cama', 'precio'],
         nivel='construccion', categoria='catalogo', grupos=GERENCIA,
         ejemplos=['la King 6877 en combo con el Dr Dream king a 379.99 → cama=6877KBE, precio=379.99, '
-                  'colchones=[DR-1024]'],
+                  'colchones=DR-1024'],
     )
     def _h_poner_combo_de_campana(self, cama, precio, colchones=None):
         plantilla = self._b_cama_o_colchon(cama, 'cama').product_tmpl_id
@@ -204,9 +203,10 @@ class BrianHerramientasCombos(models.AbstractModel):
             raise BrianError(f'«{precio}» no es un precio. Escríbelo como 379.99 (0 para quitarlo).') from error
         if nuevo:
             if isinstance(colchones, str):
-                colchones = [colchones]
+                colchones = [texto.strip() for texto in colchones.split(',')]
+            colchones = [texto for texto in colchones or () if texto]
             if not colchones:
-                raise BrianError('Dime qué colchones entran en el combo («colchones», p. ej. [«DR-1024»]).')
+                raise BrianError('Dime qué colchones entran en el combo («colchones», p. ej. «IM-2002, T102»).')
             variantes = self.env['product.product']
             for texto in colchones[:c.MAX_FILAS]:
                 variantes |= self._b_cama_o_colchon(texto, 'colchon')

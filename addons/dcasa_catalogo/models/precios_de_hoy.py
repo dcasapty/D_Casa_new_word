@@ -42,6 +42,10 @@ class SaleOrderLine(models.Model):
         precio que puso el sistema: ni secciones, ni anticipos, ni combos de Odoo, ni un precio negociado a mano."""
         self.ensure_one()
         producto = self.product_id
+        # Ni el envío ni un premio: su precio no sale de la tarifa (revisión adversarial, 2026-12-09: el envío que
+        # puso el sistema iba a 0 al «poner precios de hoy»).
+        if getattr(self, 'is_delivery', False) or getattr(self, 'reward_id', False):
+            return False
         return bool(not self.display_type and producto and not self.is_downpayment and not self.combo_item_id
                     and producto.type != 'combo' and not self.qty_invoiced and self.product_uom_qty > 0
                     and self.product_uom_id == producto.uom_id and not self._dcasa_precio_a_mano())
@@ -70,8 +74,11 @@ class SaleOrder(models.Model):
         ahora = ahora or fields.Datetime.now()
         moneda = self.currency_id or self.company_id.currency_id
         candidatas = self.order_line.filtered(lambda ln: ln._dcasa_puede_ir_a_hoy())
+        # Una cama que ya va en un combo de la campaña tiene el total del par fijo: si baja la cama, sube el colchón.
+        en_par_de_campana = self.order_line.filtered('dcasa_combo_precio_campana').dcasa_combo_cama_id
+        Regla = self.env['product.pricelist.item'].sudo()
         lineas = vacia
-        for linea in candidatas:
+        for linea in candidatas - en_par_de_campana:
             producto = linea.product_id
             fecha = linea._get_order_date()
             if not fecha or fecha >= ahora:
@@ -83,10 +90,13 @@ class SaleOrder(models.Model):
             hoy = tarifa._get_product_price(producto, linea.product_uom_qty, currency=moneda, date=ahora)
             if moneda.compare_amounts(hoy, antes) < 0:
                 lineas |= linea
-            elif (not linea.dcasa_combo_con_precio and not linea.pricelist_item_id._show_discount()
-                    and moneda.compare_amounts(hoy, linea.technical_price_unit) < 0):
-                # Cotizada el día de la oferta antes de encenderla: la tarifa de su fecha ya da la oferta, pero la
-                # línea conserva el precio que puso el sistema entonces.
+            elif (not linea.dcasa_combo_con_precio and moneda.compare_amounts(hoy, linea.technical_price_unit) < 0
+                    and Regla.browse(tarifa._get_product_rule(producto, linea.product_uom_qty, currency=moneda,
+                                                              date=ahora)).dcasa_campana):
+                # Cotizada el día de la oferta antes de encenderla: la tarifa de su fecha ya da la oferta (la regla de
+                # la campaña rige desde las 00:00), pero la línea conserva el precio que puso el sistema entonces. Solo
+                # con una regla de la campaña: un precio del sistema que no sale de la tarifa (envío, extras) no
+                # cuenta.
                 lineas |= linea
         return lineas | self._dcasa_combos_de_hoy(candidatas)
 
@@ -121,7 +131,7 @@ class SaleOrder(models.Model):
         lineas = self._dcasa_lineas_de_antes()
         if not lineas:
             raise UserError(self.env._('%s ya tiene los precios de hoy: no hay nada que bajar.', self.name))
-        antes = {linea: linea.price_subtotal for linea in lineas}
+        antes = {linea.id: linea.price_subtotal for linea in self.order_line}
         total_antes = self.amount_total
         moneda = self.currency_id or self.company_id.currency_id
         exceso_previo = self._dcasa_exceso_previo()
@@ -137,9 +147,11 @@ class SaleOrder(models.Model):
                     raise _NoBaja()
         except _NoBaja:
             raise UserError(self.env._('%s ya tiene los precios de hoy: no hay nada que bajar.', self.name)) from None
+        # Todas las líneas que cambiaron, también las que subieron dentro de un combo que en total baja.
         detalle = ', '.join(
-            f'{linea.product_id.display_name}: {antes[linea]:,.2f} → {linea.price_subtotal:,.2f}'
-            for linea in lineas.exists())
+            f'{linea.product_id.display_name}: {antes[linea.id]:,.2f} → {linea.price_subtotal:,.2f}'
+            for linea in self.order_line
+            if linea.id in antes and moneda.compare_amounts(antes[linea.id], linea.price_subtotal))
         self.message_post(body=self.env._(
             'Precios de hoy: %(lineas)s. Total: %(antes)s → %(despues)s.',
             lineas=detalle, antes=f'{total_antes:,.2f}', despues=f'{self.amount_total:,.2f}'))

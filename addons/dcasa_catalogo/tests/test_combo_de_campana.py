@@ -270,5 +270,65 @@ class TestComboDeCampana(CombosCommon):
         orden = self.orden(productos=[self.cama_king, self.colchon_sin])
         self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: 275.0})
 
+    # --- Revisión adversarial (2026-12-09) ----------------------------------------------
+
+    def test_un_precio_del_sistema_que_no_sale_de_la_tarifa_no_avisa(self):
+        """Como el envío que pone el sistema (15 con la tarifa en 0): «precios de hoy» lo dejaba en 0."""
+        orden = self.orden(productos=[self.cama_king, self.mesa])
+        mesa = self.linea(orden, self.mesa)
+        mesa.with_context(sale_write_from_compute=True).sudo().write({'price_unit': 95.0, 'technical_price_unit': 95.0})
+        self.assertFalse(mesa._dcasa_precio_a_mano())
+        orden.invalidate_recordset(['dcasa_precios_de_antes'])
+        self.assertFalse(orden.dcasa_precios_de_antes)
+        if 'is_delivery' in mesa._fields:
+            mesa.sudo().is_delivery = True
+            self.assertFalse(mesa._dcasa_puede_ir_a_hoy())
+
+    def test_el_orden_de_las_lineas_no_cambia_el_combo_de_la_campana(self):
+        """Una cama, el colchón de la oferta y otro con su combo de siempre: la cama va con el de la oferta."""
+        for productos in ([self.cama_king, self.colchon_king, self.colchon_sin],
+                          [self.cama_king, self.colchon_sin, self.colchon_king]):
+            orden = self.orden(productos=productos)
+            self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: COLCHON_EN_OFERTA,
+                                                   self.colchon_king: NORMAL_KING})
+
+    def test_un_combo_de_siempre_que_encarece_no_le_quita_la_oferta_al_otro_colchon(self):
+        """Dos camas en una línea; el colchón king con un precio en combo que encarece el par (290: gana 10, la cama
+        pierde 15). Se deshace ese combo y el colchón de la oferta conserva la suya."""
+        self.colchon_king.dcasa_precio_combo = 290.0
+        orden = self.orden(productos=[self.cama_king, self.colchon_king, self.colchon_sin])
+        self.linea(orden, self.cama_king).with_user(self.vendedora).product_uom_qty = 2
+        self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: COLCHON_EN_OFERTA,
+                                               self.colchon_king: NORMAL_KING})
+        self.assertEqual(orden.amount_untaxed, 2 * CAMPANA_CAMA + COLCHON_EN_OFERTA + NORMAL_KING)
+
+    def test_el_colchon_que_estaba_con_otra_cama_se_va_con_la_de_la_oferta(self):
+        orden = self.orden(productos=[self.cama_var_king, self.colchon_sin])
+        self.env['sale.order.line'].with_user(self.vendedora).create(
+            {'order_id': orden.id, 'product_id': self.cama_king.id, 'product_uom_qty': 1})
+        self.assertEqual(self.linea(orden, self.colchon_sin).price_unit, COLCHON_EN_OFERTA)
+        self.assertEqual(self.linea(orden, self.cama_king).price_unit, CAMPANA_CAMA)
+
+    def test_un_colchon_agregado_despues_del_fin_no_toma_el_combo(self):
+        """I-B: la cama se cotizó en la campaña y conserva su precio; el colchón que se agrega cuando ya terminó, no."""
+        hoy = fields.Date.context_today(self.campana)
+        self.campana.write({'fecha_inicio': hoy - timedelta(days=5), 'fecha_fin': hoy - timedelta(days=1)})
+        orden = self.orden(productos=[self.cama_king])
+        orden.order_line.sudo().write({'dcasa_fecha_precio': fields.Datetime.now() - timedelta(days=3)})
+        orden.order_line._dcasa_reponer_precio()
+        self.assertEqual(self.linea(orden, self.cama_king).price_unit, CAMPANA_CAMA)
+        self.env['sale.order.line'].with_user(self.vendedora).create(
+            {'order_id': orden.id, 'product_id': self.colchon_sin.id, 'product_uom_qty': 1})
+        self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: 280.0})
+
+    def test_si_gerencia_baja_la_cama_de_un_combo_de_la_campana_no_avisa(self):
+        """El par ya suma el total: bajar la cama subiría el colchón. Antes el aviso quedaba pegado."""
+        orden = self.orden(productos=[self.cama_king, self.colchon_sin])
+        self.plantilla_cama.dcasa_campana_precio = 375.0
+        self.assertEqual(self.tarifa._get_product_price(self.cama_king, 1.0), 375.0, 'la regla ya cambió')
+        orden.invalidate_recordset(['dcasa_precios_de_antes'])
+        self.assertFalse(orden.dcasa_precios_de_antes)
+        self.assertEqual(orden.amount_untaxed, TOTAL)
+
     def test_normal_king_sigue_igual(self):
         self.assertEqual(self.colchon_king.lst_price, NORMAL_KING)

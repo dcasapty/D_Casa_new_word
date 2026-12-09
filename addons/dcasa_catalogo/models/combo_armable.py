@@ -573,7 +573,11 @@ class SaleOrder(models.Model):
                        'propio': linea._dcasa_combo_en_moneda() if con_precio else None}
             # Las camas de la venta cuya oferta de combo de la campaña incluye este colchón: va con ellas primero y,
             # mientras sea combo de campaña, no le quita la campaña a su cama (no cuenta en ``uso``).
-            afines = [cama for cama, oferta in ofertas.items() if producto.id in oferta['colchones']] \
+            # La oferta tiene que regir también en la fecha del colchón: uno agregado después del fin de la campaña no
+            # toma el combo de la campaña aunque la cama sea de antes (I-B; revisión adversarial, 2026-12-09).
+            fecha_colchon = linea._get_order_date() if en_su_unidad else None
+            afines = [cama for cama, oferta in ofertas.items() if producto.id in oferta['colchones']
+                      and por_clave[cama].product_id._dcasa_oferta_de_combo(self, fecha_colchon)] \
                 if en_su_unidad else []
             if afines:
                 colchon.update({'afines': afines, 'campana': True, 'con_precio': True, 'descuento': False,
@@ -585,13 +589,15 @@ class SaleOrder(models.Model):
         for _vuelta in range(2 * len(colchones) + 2):
             uso_claves, detalle, reparto = {}, {}, {}
             pares = reglas.emparejar_combos(camas, colchones, uso=uso_claves, detalle=detalle, reparto=reparto)
+            # Primero se deshacen los combos de siempre que encarecen: liberan su cama y el colchón de la campaña que
+            # la quería ya no se cae por ellos (revisión adversarial, 2026-12-09).
+            if hay_campana and self._dcasa_marcar_combos_que_encarecen(colchones, pierde, detalle, moneda):
+                continue
             precios_claves, caidos = self._dcasa_precios_de_campana(
                 colchones, pares, uso_claves, reparto, ofertas, moneda, pierde)
             if caidos:
                 for colchon in caidos:
                     colchon.update({**colchon['propios'], 'campana': False, 'afines': []})
-                continue
-            if hay_campana and self._dcasa_marcar_combos_que_encarecen(colchones, pierde, detalle, moneda):
                 continue
             break
         if uso is not None:

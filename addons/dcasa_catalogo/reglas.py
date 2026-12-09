@@ -384,7 +384,9 @@ def emparejar_combos(camas, colchones, uso=None, detalle=None, reparto=None):
     oferta.
 
     ``afines`` (en cada colchón, opcional): claves de camas que lo prefieren, en orden (las de la oferta de combo de la
-    campaña que lo incluyen). Van después de la preferida y antes que las demás camas de su medida.
+    campaña que lo incluyen). Un colchón con afines va antes que los demás de su grupo, y sus camas afines antes que
+    cualquier otra (la preferida, primero si es una de ellas): así el combo de la campaña no depende del orden de las
+    líneas ni de con qué cama estaba antes (revisión adversarial, 2026-12-09).
     """
     libre = {cama['clave']: float(cama['capacidad'] or 0) for cama in camas}
     por_medida = {}
@@ -394,14 +396,18 @@ def emparejar_combos(camas, colchones, uso=None, detalle=None, reparto=None):
     resultado = {}
     for con_precio in (True, False):
         grupo = [c for c in colchones if bool(c['con_precio']) == con_precio and c['medida'] and c['cantidad'] > 0]
-        grupo.sort(key=lambda c: 0 if c.get('preferida') in por_medida.get(c['medida'], ()) else 1)
+        grupo.sort(key=lambda c: (0 if c.get('afines') else 1,
+                                  0 if c.get('preferida') in por_medida.get(c['medida'], ()) else 1))
         for colchon in grupo:
             claves = por_medida.get(colchon['medida'], [])
             if sum(libre[clave] for clave in claves) + _TOLERANCIA < colchon['cantidad']:
                 continue
             preferida = colchon.get('preferida')
-            primero = ([preferida] if preferida in claves else [])
-            primero += [c for c in colchon.get('afines') or () if c in claves and c not in primero]
+            afines = [c for c in colchon.get('afines') or () if c in claves]
+            if afines:
+                primero = ([preferida] if preferida in afines else []) + [c for c in afines if c != preferida]
+            else:
+                primero = [preferida] if preferida in claves else []
             orden = primero + [c for c in claves if c not in primero]
             principal = next(clave for clave in orden if libre[clave] > _TOLERANCIA)
             falta = colchon['cantidad']
