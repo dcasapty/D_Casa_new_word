@@ -5,6 +5,47 @@ Módulo `addons/dcasa_meta_eventos` (Paquete 2 del diseño de Meta del 17 oct 20
 lo encienda, el sitio y el sistema se comportan igual que antes: ninguna página lleva nada de Meta y no sale ningún
 dato.
 
+## Recordatorio del 2026-12-08: lo que falta encender y programar
+
+Salió de una revisión del píxel en los dos sitios (solo lectura). El dueño pidió dejarlo escrito y programarlo
+después: **cada punto de programación necesita su «sí»**.
+
+**Decisión del dueño (2026-12-08):** lo que ya está encendido en Meta para D'CASA —la «coincidencia avanzada
+automática» del píxel y la «puerta de enlace» de la Conversions API— está encendido a propósito y se deja así (esto
+reemplaza el «déjala apagada» del paso 2 de abajo). Si el abogado pide que la política lo diga, se ajusta el texto.
+
+**Cómo está hoy (`estado_de_meta`):** píxel encendido (`1718550176584103`), token cargado, catálogo encendido;
+**«Ventas de la web» apagado** y «Ventas de la tienda» apagado. Con «Ventas de la web» apagado **ninguna compra llega a
+Meta**, y lo que se venda antes de encenderlo no se puede reportar después. El navegador manda bien `PageView`,
+`ViewContent`, `Search` y `AddToCart` (solo con las cookies aceptadas).
+
+**Lo que se enciende a mano, en este orden:**
+1. En Meta › «Probar eventos»: copiar el código, pegarlo en Odoo (Sitio web › Configuración › Meta: píxel y ventas) y
+   tocar «Enviar evento de prueba». Borrar el código al terminar.
+2. Encender **«Ventas de la web»**.
+3. Probar con el navegador: aceptar las cookies, agregar al carrito y llegar a `/shop/checkout`; en «Probar eventos»
+   debe aparecer «Pago iniciado».
+4. Con la primera compra real: «Enviado» en Sitio web › eCommerce › Eventos enviados a Meta y, en Meta, la compra como
+   «Servidor», la calidad de la coincidencia y la deduplicación.
+5. Si no está hecho: verificar `dcasapty.com` en Meta y conectar el píxel al catálogo (Catálogo › Orígenes de eventos).
+6. Decidir con la contadora la **factura automática**: hoy la compra llega a Meta cuando la vendedora publica la
+   factura; si tarda, llega tarde, y si no se factura, no llega.
+
+«Ventas de la tienda» sigue esperando al abogado.
+
+**Lo que hay que programar (en D'CASA y en la copia de Baby Caleb a la vez, con su prueba):**
+1. Compra con anticipo: que Meta reciba la venta entera (hoy, $1,000 con $300 de anticipo se reporta como $700).
+2. «Pago iniciado» una sola vez por carrito (hoy cada recarga cuenta otro).
+3. «Pago iniciado» con un monto estable, y decidir con el dueño si el envío va dentro (igual en la compra).
+4. (Opcional) «Pago iniciado» también desde el botón de pagar del carrito: hoy sale después de que la persona escribe
+   su dirección.
+5. Las ventas por WhatsApp (cotizaciones de Juan) como «mensajería», no «tienda física».
+6. Quitar el `PageView` doble de las fichas (`fbq.disablePushState = true`).
+7. Pruebas del camino completo «pago en línea → factura → compra».
+8. Si no se enciende la factura automática: mandar la compra web al confirmarse el pago (número reservado
+   `pedido-<id>`), sin duplicarla con la factura.
+9. Todo ajuste nuevo, también por MCP (`estado_de_meta`).
+
 ## En corto (para la dueña)
 
 - **El píxel** mide en la web qué productos se ven, qué se agrega al carrito, quién empieza a pagar, qué se busca y
