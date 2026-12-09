@@ -1,7 +1,7 @@
 // Intenciones del cliente que se resuelven SIN esperar al modelo: son reglas del contrato
 // (docs/JUAN.md, reglas 1 y 10) y no pueden depender de que la IA obedezca.
 
-import { normalizar, sinAcentos } from "./texto";
+import { normalizar, oraciones, sinAcentos } from "./texto";
 
 const QUIEN = "(?:persona|vendedora|vendedor|humano|humana|asesor|asesora|agente|ejecutiva|ejecutivo|representante|alguien)";
 const ARTICULO = "(?:una |un |la |el )?";
@@ -76,4 +76,73 @@ export function noQuiereSeguimiento(texto: string): boolean {
 export function hayFrustracion(texto: string): boolean {
   const t = sinAcentos(texto);
   return /\b(no sirve|no funciona|horrible|pesim[oa]|mal servicio|molest[oa]|queja|reclamo|estafa|harto|harta|inaceptable|decepcion|me enganaron|es la (segunda|tercera|cuarta) vez|nadie me (contesta|responde)|no me (contestan|responden)|ya les escribi|garantia|devolucion|devolver|defectuos[oa]|danado|dañado|roto|llego mal|llego danado)\b/.test(t);
+}
+
+// ── «Ok» después de la despedida ────────────────────────────────────────────
+// Conversación 836 (2026-12): a cada «Ok» del cliente Juan volvía a despedirse («quedas con Zaideth»), y el cliente volvía a decir «Ok».
+// Un acuse suelto después de la despedida de Juan o de su pase a una persona no se contesta: no hay nada que agregar.
+
+const PALABRAS_DE_ACUSE = new Set([
+  "ok", "oka", "okay", "okey", "oki", "okis", "k", "vale", "va", "sale", "listo", "lista", "listos", "perfecto", "perfecta", "dale", "bueno",
+  "buena", "bien", "muy", "entendido", "entendida", "entiendo", "claro", "si", "sip", "ya", "genial", "excelente", "super", "chevere",
+  "gracias", "muchas", "muchisimas", "mil", "thanks", "thank", "thx", "ty", "you", "igualmente", "igual", "tambien", "a", "ti", "usted", "ustedes",
+  "de", "nada", "amen", "bendiciones", "dios", "lo", "le", "te", "los", "bendiga", "saludos", "chao", "chau", "bye", "adios", "hasta", "luego",
+  "pronto", "nos", "vemos", "hablamos", "estamos", "hablando", "quedo", "atento", "atenta", "pendiente", "espero", "esperando", "feliz", "buen",
+  "buenas", "dia", "tarde", "noche", "ja", "je", "perfect", "great", "cool", "fine", "good", "alright", "pues", "porfa", "por", "favor",
+  "cuidese", "cuidate", "y", "e", "o",
+]);
+const MAX_PALABRAS_DE_ACUSE = 6;
+const STICKER = /^\(el cliente mandó un sticker\)$/i;
+const SOLO_SIGNOS_Y_EMOJIS = /^[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\s.!¡,]+$/u;
+
+/** «okkk» → «ok», «graciasss» → «gracias», «jajaja» → «ja»: así se reconoce la palabra. */
+const sinRepetir = (p: string) => p.replace(/([a-zñ])\1+/g, "$1").replace(/^((?:ja|je))+$/, "$1");
+
+/** ¿El mensaje es solo un «ok», un «gracias», un «listo», un emoji o un sticker? Una pregunta nunca lo es. */
+export function esAcuseSuelto(texto: string): boolean {
+  const t = texto.trim();
+  if (!t || t.includes("?") || t.includes("¿")) return false;
+  if (STICKER.test(t)) return true;
+  if (SOLO_SIGNOS_Y_EMOJIS.test(t)) return /\p{Extended_Pictographic}/u.test(t);
+  const palabras = normalizar(t).split(" ").filter(Boolean);
+  return palabras.length > 0 && palabras.length <= MAX_PALABRAS_DE_ACUSE && palabras.every((p) => PALABRAS_DE_ACUSE.has(p) || PALABRAS_DE_ACUSE.has(sinRepetir(p)));
+}
+
+/** Una oferta o una pregunta: el cliente puede contestarla con un «ok» o un «sí», y eso SÍ se contesta. */
+const PIDE_RESPUESTA =
+  /\?|\bsi (?:quieres|prefieres|gustas|deseas|te parece|necesitas)\b|\bquieres que\b|\bte gustaria\b|\bprefieres\b|\bpuedo\b|\bavisame\b|\bdime\b|\bcuentame\b|\bconfirmame\b|\bescribeme\b|\bif you (?:want|like|prefer)\b|\bwould you like\b|\blet me know\b/;
+/** La despedida de Juan o su pase a una persona («ya avisé a una vendedora», «te escribe en cuanto pueda», «que tengas buen día»). */
+const CIERRA = new RegExp(
+  [
+    "\\bquedas? con\\b",
+    "\\bte (?:escribe|escribira|va a escribir|escriben|escribiran|van a escribir|atiende|atendera|va a atender|atienden|contacta|contactara|contactan)\\b",
+    "\\bte paso con\\b",
+    "\\b(?:le|les) pase tu\\b",
+    "\\bya (?:le |les )?avise\\b",
+    "\\bdeje tu consulta\\b",
+    "\\bque tengas? (?:un |una )?(?:buen|buena|bonito|bonita|lindo|linda|feliz|excelente)",
+    "\\bfeliz (?:dia|tarde|noche|fin de semana)\\b",
+    "\\bbuen fin de semana\\b",
+    "\\bhasta (?:pronto|luego|manana|la proxima)\\b",
+    "\\bnos vemos\\b",
+    "\\ba la orden\\b",
+    "\\bcon (?:mucho )?gusto\\b",
+    "\\bgracias a ti\\b",
+    "\\bgracias por (?:escribir|escribirnos|tu tiempo|confiar|preferirnos|tu compra)\\b",
+    "\\baqui (?:estoy|estamos)\\b",
+    "\\bquedo (?:atento|pendiente)\\b",
+    "\\bcuando gustes\\b",
+    "\\bun abrazo\\b",
+    "\\bbendiciones\\b",
+    "\\b(?:have a (?:great|nice|good) (?:day|evening|night)|you(?:'re| are) welcome|anytime|take care)\\b",
+  ].join("|"),
+);
+
+/**
+ * ¿Lo último que dijo Juan cerraba la conversación (se despidió o la pasó a una persona), sin preguntar ni ofrecer nada? Cuenta la última
+ * oración: «Con gusto. La queen está disponible.» no es una despedida; «La queen está disponible. Con gusto te ayudo.» sí.
+ */
+export function esCierreDeJuan(texto: string): boolean {
+  const t = sinAcentos(texto);
+  return !PIDE_RESPUESTA.test(t) && CIERRA.test(oraciones(t).at(-1) ?? "");
 }

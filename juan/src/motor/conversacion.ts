@@ -17,14 +17,14 @@ import type { AdaptadorCanal, CanalId, CitaEntrante, ComentarioEntrante, Entrant
 import { VIDA_DE_UN_COMENTARIO_MS } from "../canales/metaComentarios";
 import { EnvioParcialError, enlaceDeMedio, partirPorLargo, sinNegritas } from "../canales/tipos";
 import { crudoDe, entranteDeCrudo, prepararEntrante } from "../canales/preparar";
-import { noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
-import { FRASES_FIJAS_CON_ICONO, contextoDelChat, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
+import { esAcuseSuelto, esCierreDeJuan, noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
+import { FRASES_FIJAS_CON_ICONO, contextoDelChat, marcaDeVendedora, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
 import { promptEstableZona, promptParaFugasZona, promptSeguimientoZona } from "../dcasa/prompt-zona";
 import { hostsPermitidos } from "../dcasa/estricto";
 import { leerZona, saludoDeLaHora, yaSePresento, zonaComoJson, zonaGuardada, type ZonaEstado } from "../dcasa/zona";
 import { analizar, detectarSerHumano, notaDeCorreccion, quitarGraves, TEXTO_FUGA, TEXTO_SIN_DATO, limpiarForma, type ContextoRevision } from "../dcasa/salvaguardas";
 import { pinesEscritos, taparPines, textoParaElModelo, type ContextoDePin } from "../dcasa/sensibles";
-import { TEXTO_FALLO_TECNICO, TEXTO_TOPE_DIARIO, textoPasoAVendedora } from "../dcasa/textos";
+import { TEXTO_FALLO_TECNICO, textoPasoAVendedora, textoTopeDiario } from "../dcasa/textos";
 import { aMilisegundosOdoo, OdooError, type AdjuntoOdoo, type CuerpoComentario, type CuerpoMensaje, type DefHerramienta, type EstadoOdoo, type MotivoSinLeer, type OdooApi, type ParteOdoo, type RespuestaMensaje, type ResultadoUbicacion } from "../odoo/cliente";
 import type { Env } from "../env";
 import { Bandeja, Cola, Comentarios, crearEsquema, Fotos, Kv, Medios, Mensajes, Recibidos, type CitaLocal, type ContextoLocal, type FilaBandeja, type FilaComentario, type FilaMensaje, type UbicacionLocal } from "./almacen";
@@ -433,9 +433,12 @@ interface OpcionesDeRedaccion {
 
 /** Un turno ya redactado y revisado por la guardia de salida (todavía sin enviar). */
 interface Redaccion {
+  /** Lo que se le envía al cliente. Vacío: el borrador era solo una nota interna y no se envía nada (ver `turnoCallado`). */
   texto: string;
   registro: RegistroDelTurno;
   modelo: string;
+  /** Las notas internas que la guardia quitó del borrador (para el registro). */
+  notasInternas?: string[];
 }
 
 /** Cómo se compara un eco: Messenger e Instagram no entienden la negrita de WhatsApp y la devuelven sin asteriscos (`sinNegritas`). */
@@ -690,7 +693,11 @@ export class MotorConversacion {
 
     // ── Anti-spam (corre antes de todo lo demás, sin gastar IA) ──
     const repetido = this.esRepeticion(textoOriginal, e.cita?.id ?? null);
-    const sobreElTope = superaTopeDiario(this.mensajes.delClienteDesde(ahora - 24 * 3600_000), this.deps.topeDiario ?? TOPE_DIARIO_POR_DEFECTO);
+    // Mientras una persona del equipo atiende (según lo último que dijo Odoo), el tope del asistente no corre: el cliente está hablando con
+    // ella (conversación 13508), y lo que escribe no cuenta para el tope (`conPersona`).
+    const conPersona = this.silencioLocal(ahora) || this.silencioDeOdoo(ahora);
+    const turnos = this.turnosDelDia(ahora);
+    const sobreElTope = !conPersona && superaTopeDiario(turnos, this.deps.topeDiario ?? TOPE_DIARIO_POR_DEFECTO);
     // Lo que dijo el cliente: lo escrito y cada nota de voz transcrita (una nota de voz que pide una persona vale igual; issue #24).
     const dicho = [textoOriginal, ...transcripciones].filter(Boolean);
     const pide = dicho.some(pideUnaPersona);
@@ -732,7 +739,7 @@ export class MotorConversacion {
       ...(e.reenviado ? { reenviado: e.reenviado } : {}),
       ...(ubicacion ? { ubicacion } : {}),
     };
-    this.mensajes.insertar({ id_mensaje: e.id_mensaje, rol: "cliente", texto: texto || "(archivo)", adjuntos: adjuntosLocales, ts: e.ts, pendiente: destino === "persona" || destino === "espera", contexto });
+    this.mensajes.insertar({ id_mensaje: e.id_mensaje, rol: "cliente", texto: texto || "(archivo)", adjuntos: adjuntosLocales, ts: e.ts, pendiente: destino === "persona" || destino === "espera", contexto, conPersona });
     if (e.ubicacion) this.ubicaciones.set(e.id_mensaje, { punto: e.ubicacion, desde: ahora });
     this.kv.poner("ultimo_cliente_ts", Math.max(this.kv.numero("ultimo_cliente_ts") ?? 0, e.ts));
 
@@ -772,6 +779,8 @@ export class MotorConversacion {
       this.kv.poner("descanso_hasta", ahora + (destino === "repetido" ? DESCANSO_POR_REPETIDO_MS : DESCANSO_POR_TOPE_MS));
       this.mensajes.limpiarPendientes();
       this.kv.poner("t_rafaga", null);
+      // El tope cuenta de nuevo desde aquí: si una persona devuelve el chat al asistente, no vuelve a saltar con los mensajes de antes.
+      if (destino === "tope") this.kv.poner("tope_desde", ahora);
     } else if (destino === "espera") {
       this.kv.poner("t_rafaga", this.siguienteSalidaDeRafaga(ahora));
     }
@@ -782,14 +791,72 @@ export class MotorConversacion {
         this.log("warn", "mensaje repetido: la conversación descansa 1 hora");
         return { ok: true, accion: "descanso" };
       case "tope":
-        await this.emitir({ burbujas: [TEXTO_TOPE_DIARIO], medios: [], autor: "bot", registrar: true }).catch((err) => this.log("error", "despedida del tope diario", String(err)));
-        await this.programar();
+        await this.pasarPorElTope(ahora, turnos);
         return { ok: true, accion: "tope_diario" };
       case "espera":
         return { ok: true, accion: "en_espera" };
       default:
         return { ok: true, accion: destino };
     }
+  }
+
+  /**
+   * Tope diario de turnos (regla 9). El cliente no se queda hablando solo con un «mañana seguimos» (conversación 13508): se le pasa a una
+   * persona del equipo (por la cola, así llega a Odoo aunque ahora no conteste), se le dice con amabilidad y sin prometer una hora, y el
+   * asistente se calla: la pausa de siempre y, contra el abuso, el descanso de 12 horas (una persona lo devuelve antes desde Odoo).
+   */
+  private async pasarPorElTope(ahora: number, turnos: number): Promise<void> {
+    const motivo = `El cliente escribió muchos mensajes hoy: llegó al tope diario del asistente (${turnos} en 24 horas). Que lo siga una persona del equipo.`;
+    this.cola.agregar("herramienta", { nombre: "pasar_a_vendedora", argumentos: { motivo } }, ahora);
+    let cfg: Config | null = null;
+    try {
+      cfg = await this.deps.config();
+    } catch (err) {
+      this.log("warn", "tope diario: no se pudo leer la configuración; se usan los valores de siempre", String(err));
+    }
+    this.kv.poner("pausa_hasta", ahora + (cfg?.pausa_por_defecto_minutos ?? 120) * 60_000);
+    const dentro = this.kv.texto("odoo_dentro_horario") !== null ? this.kv.bandera("odoo_dentro_horario") : cfg ? dentroDeHorario(cfg.horario, ahora) : true;
+    this.log("warn", `tope diario de turnos (${turnos}): se pasa a una persona del equipo`);
+    await this.emitir({ burbujas: [textoTopeDiario(dentro)], medios: [], autor: "bot", registrar: true }).catch((err) => this.log("error", "aviso del tope diario", String(err)));
+    this.marcarCierre();
+    await this.programar();
+  }
+
+  /** Los turnos del asistente que cuentan para el tope diario: lo que escribió el cliente en 24 horas, sin lo que atendió una persona, desde el último tope. */
+  private turnosDelDia(ahora: number): number {
+    return this.mensajes.delClienteDesde(Math.max(ahora - 24 * 3600_000, this.kv.numero("tope_desde") ?? 0));
+  }
+
+  /** Lo último que dijo Juan cerró la conversación (se despidió o la pasó a una persona): un «ok» después no se contesta. */
+  private marcarCierre(): void {
+    const ultima = this.mensajes.ultimos(1)[0];
+    if (ultima?.rol === "bot") this.kv.poner("cierre_id", ultima.id);
+  }
+
+  /**
+   * ¿Lo que escribió el cliente es solo un «ok», un «gracias» o un emoji, justo después de que Juan se despidió o pasó la conversación a una
+   * persona? Entonces no hay nada que contestar (conversación 836: el bucle de «quedas con Zaideth»). Solo cuenta lo que dijo Juan: si lo
+   * último fue de una vendedora, se sigue como siempre.
+   */
+  private esAcuseTrasElCierre(pend: FilaMensaje[]): boolean {
+    const plano = (p: FilaMensaje) => {
+      if (p.contexto) return false; // cita, reenvío o ubicación: lo mira el modelo
+      if (!p.adjuntos) return true;
+      try {
+        return (JSON.parse(p.adjuntos) as AdjuntoLocal[]).every((a) => a.sticker);
+      } catch {
+        return false;
+      }
+    };
+    const acuse = (p: FilaMensaje) => p.rol === "cliente" && plano(p) && esAcuseSuelto(p.texto);
+    if (!pend.every(acuse)) return false;
+    const primera = Math.min(...pend.map((p) => p.id));
+    const antes = this.mensajes.ultimos(HISTORIAL_PARA_EL_MODELO + pend.length).filter((f) => f.id < primera);
+    // Los «ok» de antes que tampoco se contestaron (el cliente manda «Ok» y después «👍») no tapan la despedida.
+    while (antes.length > 0 && acuse(antes[antes.length - 1])) antes.pop();
+    const ultima = antes.at(-1);
+    if (!ultima || ultima.rol !== "bot") return false;
+    return this.kv.numero("cierre_id") === ultima.id || esCierreDeJuan(ultima.texto);
   }
 
   /**
@@ -907,7 +974,8 @@ export class MotorConversacion {
     const descanso = this.kv.numero("descanso_hasta");
     if (descanso !== null && descanso > ahora) return false;
     if (this.esRepeticion(textoOriginal, citaId)) return false;
-    return !superaTopeDiario(this.mensajes.delClienteDesde(ahora - 24 * 3600_000), this.deps.topeDiario ?? TOPE_DIARIO_POR_DEFECTO);
+    if (this.silencioLocal(ahora) || this.silencioDeOdoo(ahora)) return true; // lo atiende una persona: el tope del asistente no corre
+    return !superaTopeDiario(this.turnosDelDia(ahora), this.deps.topeDiario ?? TOPE_DIARIO_POR_DEFECTO);
   }
 
   /**
@@ -1912,11 +1980,20 @@ export class MotorConversacion {
       this.log("info", "bot apagado en Odoo para este canal: se guarda el mensaje y no se contesta");
       return;
     }
-    if (this.silencio(ahora)) return;
+    if (this.silencio(ahora)) {
+      // Lo que el cliente escribió mientras lo atiende una persona no cuenta para el tope diario del asistente.
+      this.mensajes.marcarConPersona(ids);
+      return;
+    }
 
     if (this.kv.bandera("pide_persona")) {
       this.kv.poner("pide_persona", null);
       await this.atenderPeticionDePersona(cfg, "El cliente pidió hablar con una persona.");
+      return;
+    }
+
+    if (this.esAcuseTrasElCierre(pend)) {
+      this.log("info", "el cliente solo confirmó después de la despedida (o del pase a una persona): no se contesta");
       return;
     }
 
@@ -1949,6 +2026,7 @@ export class MotorConversacion {
     const dentro = this.kv.texto("odoo_dentro_horario") !== null ? this.kv.bandera("odoo_dentro_horario") : dentroDeHorario(cfg.horario, ahora);
     texto ??= textoPasoAVendedora(dentro, cfg.horario);
     await this.responder(cfg, texto, [], undefined);
+    this.marcarCierre();
     this.kv.poner("pausa_hasta", ahora + cfg.pausa_por_defecto_minutos * 60_000);
     await this.programar();
   }
@@ -1960,7 +2038,8 @@ export class MotorConversacion {
    * guarda con un id mayor que la segunda pregunta. Si el historial acabara con la voz del propio bot, el modelo lo tomaría como el
    * comienzo de su respuesta (o contestaría vacío). Por eso esa respuesta se coloca justo antes de lo que se contesta ahora.
    */
-  private mensajesParaElModelo(ahora: number[] = []): ModelMessage[] {
+  private mensajesParaElModelo(ahora: number[] = [], zonaHoraria = "America/Panama"): ModelMessage[] {
+    const reloj = this.deps.ahora();
     let filas = this.mensajes.ultimos(HISTORIAL_PARA_EL_MODELO);
     let fin = filas.length;
     while (fin > 0 && filas[fin - 1].rol === "bot") fin--;
@@ -1975,7 +2054,8 @@ export class MotorConversacion {
       if (f.rol === "cliente") {
         salida.push({ role: "user", content: `${notaDeContexto(f.contexto, (id) => this.mensajes.buscar(id))}${recortarParaElModelo(textoParaElModelo(f.texto))}${adj}` });
       } else if (f.rol === "vendedora") {
-        salida.push({ role: "assistant", content: `[Vendedora] ${f.texto}` });
+        // Con el día y la hora: un mensaje de hace días no es una persona atendiendo ahora (conversación 836).
+        salida.push({ role: "assistant", content: `${marcaDeVendedora(f.ts, reloj, zonaHoraria)} ${f.texto}` });
       } else {
         salida.push({ role: "assistant", content: f.texto });
       }
@@ -2167,8 +2247,9 @@ export class MotorConversacion {
         permisoDeCorreo: this.kv.texto("permiso_correo") ?? undefined,
         contextoPrevio: this.kv.texto("contexto_previo") ?? undefined,
         ...(zona ? { zona: { zona, yaSePresento: this.yaSePresentoLaZona(zona), saludo: saludoDeLaHora(cfg.horario.zona, ahora) } } : {}),
+        atencion: { ultimaPersonaTs: this.mensajes.ultimoTsDe("vendedora") },
       }) + bloqueDeUbicacion + (op.extraDinamico ?? "") + extra;
-    const mensajes = this.mensajesParaElModelo(ids);
+    const mensajes = this.mensajesParaElModelo(ids, cfg.horario.zona);
 
     // Mientras el modelo piensa y las herramientas consultan a Odoo, el cliente ve «escribiendo…».
     if (!op.sinEscribiendo) this.mostrarEscribiendo();
@@ -2218,6 +2299,8 @@ export class MotorConversacion {
       envio: registro.envio,
       haySinPublicar: registro.haySinPublicar,
       frasesDeLaTienda: [...registro.frases, ...FRASES_FIJAS_CON_ICONO],
+      // «Quedas con…», «una vendedora te escribe»: solo si este turno pasó la conversación con la herramienta (conversación 836).
+      ...(zona ? {} : { paseHecho: registro.pasoAVendedora }),
       // Zona de Ataque: tope de descuento de Odoo, unidades que dijo la herramienta de existencias, nunca confirmar pagos ni inventar urgencia.
       ...(zona
         ? {
@@ -2254,7 +2337,9 @@ export class MotorConversacion {
       texto = quitarGraves(analisis.limpio, ctx) || TEXTO_SIN_DATO;
     }
     if (!texto && registro.textoDeVendedora) texto = limpiarForma(registro.textoDeVendedora);
-    if (!texto) texto = TEXTO_SIN_DATO;
+    // El borrador era solo una nota interna («[No responder: …]», «[SIN RESPUESTA]»): no se envía nada (conversación 537).
+    const soloNotas = !texto && !!analisis.notasInternas?.length;
+    if (!texto && !soloNotas) texto = TEXTO_SIN_DATO;
 
     // El gasto se anota aunque la respuesta no llegue a salir (cada modelo con SU precio).
     for (const { sel, uso } of usos.values()) await this.anotarGasto(mes, sel.modelo, uso, cfg);
@@ -2272,7 +2357,7 @@ export class MotorConversacion {
       );
     }
     this.kv.poner("busqueda_floja", registro.busquedasFlojas > 0 || registro.preguntaRegistrada);
-    return { ok: true, r: { texto, registro, modelo: usado.modelo } };
+    return { ok: true, r: { texto, registro, modelo: usado.modelo, ...(analisis.notasInternas?.length ? { notasInternas: analisis.notasInternas } : {}) } };
   }
 
   private async turnoDeIA(cfg: Config, pend: FilaMensaje[], ids: number[], epoca0: number): Promise<void> {
@@ -2283,6 +2368,10 @@ export class MotorConversacion {
     }
     const { texto, registro, modelo } = red.r;
     const ahora = this.deps.ahora();
+    if (!texto) {
+      await this.turnoCallado(cfg, red.r, pend, epoca0);
+      return;
+    }
 
     // ── Última puerta: ¿alguien tomó la conversación mientras el bot pensaba? ──
     if (!(await this.puedeEnviar(epoca0, registro.pasoAVendedora))) {
@@ -2305,6 +2394,23 @@ export class MotorConversacion {
     this.despuesDelTurno(cfg, registro, pend);
   }
 
+  /**
+   * El borrador era solo una nota interna («[No responder: …]», «[SIN RESPUESTA]»): al cliente no se le envía nada (conversación 537). Si lo
+   * que escribió era solo un «ok», un «gracias» o un emoji, ahí queda. Si preguntaba algo, no se le deja sin respuesta: se avisa a una
+   * persona del equipo (sin decirle nada al cliente) y el asistente se calla mientras ella lo toma.
+   */
+  private async turnoCallado(cfg: Config, r: Redaccion, pend: FilaMensaje[], epoca0: number): Promise<void> {
+    const ahora = this.deps.ahora();
+    this.log("warn", "el borrador era solo una nota interna: no se le envía nada al cliente", r.notasInternas);
+    this.despuesDelTurno(cfg, r.registro, pend);
+    if (pend.every((p) => esAcuseSuelto(p.texto))) return;
+    if (this.epoca() !== epoca0 || this.silencio(ahora)) return; // una persona ya lo tiene
+    const motivo = "El asistente no le contestó al cliente (escribió una nota interna en vez de una respuesta). Revisar la conversación y escribirle.";
+    this.cola.agregar("herramienta", { nombre: "pasar_a_vendedora", argumentos: { motivo } }, ahora);
+    this.kv.poner("pausa_hasta", ahora + cfg.pausa_por_defecto_minutos * 60_000);
+    await this.programar();
+  }
+
   /** Lo que queda de un turno que SÍ salió: cuántas herramientas usó, los PIN tapados y la pausa si pasó a una vendedora. */
   private despuesDelTurno(cfg: Config, registro: RegistroDelTurno, pend: FilaMensaje[]): void {
     this.kv.poner("llamadas_t2", this.kv.numero("llamadas_t1") ?? 0);
@@ -2315,7 +2421,10 @@ export class MotorConversacion {
     }
     // Un PIN escrito en el chat no se queda en la historia que se le muestra al modelo, lo haya usado o no.
     for (const pin of new Set(pend.flatMap((p) => pinesEscritos(p.texto, this.contextoDePin(p.id_mensaje))))) this.mensajes.redactar(pin, MARCA_PIN);
-    if (registro.pasoAVendedora) this.kv.poner("pausa_hasta", this.deps.ahora() + cfg.pausa_por_defecto_minutos * 60_000);
+    if (registro.pasoAVendedora) {
+      this.kv.poner("pausa_hasta", this.deps.ahora() + cfg.pausa_por_defecto_minutos * 60_000);
+      this.marcarCierre();
+    }
   }
 
   private async anotarGasto(mes: string, modelo: string, uso: Uso, cfg: Config): Promise<void> {
@@ -2341,6 +2450,7 @@ export class MotorConversacion {
     const motivo = "Falla técnica del asistente: no pudo responder al cliente. Atender a mano.";
     this.cola.agregar("herramienta", { nombre: "pasar_a_vendedora", argumentos: { motivo } }, this.deps.ahora());
     await this.responder(cfg, TEXTO_FALLO_TECNICO, [], undefined);
+    this.marcarCierre();
     this.kv.poner("pausa_hasta", this.deps.ahora() + cfg.pausa_por_defecto_minutos * 60_000);
   }
 
@@ -2734,7 +2844,7 @@ export class MotorConversacion {
     // El seguimiento siempre es del nivel económico: redactar dos líneas no necesita más (y respeta el tope).
     const plan = planDeIntentos(cfg, "rapido", this.deps.proveedoresDisponibles());
     if (plan.length === 0) return { ok: false, error: "ningún proveedor de IA tiene clave" };
-    const reciente = this.mensajesParaElModelo().slice(-6);
+    const reciente = this.mensajesParaElModelo([], cfg.horario.zona).slice(-6);
     let r: { salida: SalidaDelTurno; usado: SeleccionDeModelo };
     try {
       r = await this.correrConRespaldo(plan, {
@@ -2759,9 +2869,15 @@ export class MotorConversacion {
       cifrasConocidas: new Set(),
       palabrasProhibidas: cfg.palabras_prohibidas,
       textoDelPrompt: zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg),
-      ...(zona ? { zona: { descuentoMaxPct: numero === 2 ? zona.descuentoMaxPct : null, dominiosPermitidos: hostsPermitidos(this.deps.urlSitio, ...cfg.dominios_permitidos), competidores: cfg.competidores } } : {}),
+      // El seguimiento no pasa la conversación a nadie: no puede decir que una persona lo atiende o le va a escribir.
+      ...(zona ? { zona: { descuentoMaxPct: numero === 2 ? zona.descuentoMaxPct : null, dominiosPermitidos: hostsPermitidos(this.deps.urlSitio, ...cfg.dominios_permitidos), competidores: cfg.competidores } } : { paseHecho: false }),
     };
     const a = analizar(r.salida.texto, ctx);
+    if (a.notasInternas?.length && !a.limpio) {
+      // Una nota para sí mismo («[No responder: …]») nunca sale (conversación 537): el modelo no vio nada que decir.
+      this.log("warn", "seguimiento: el borrador era solo una nota interna; no se envía", a.notasInternas);
+      return cierra("descartado", "el borrador del seguimiento era una nota interna");
+    }
     const texto = a.graves.length ? quitarGraves(a.limpio, ctx) : a.limpio;
     if (!texto) return { ok: false, error: "el borrador del seguimiento no pasó la guardia de salida" };
 

@@ -249,6 +249,7 @@ export const QUE_SE_QUITO: Record<TipoProblema, string> = {
   datos_de_pago: "un teléfono, una cuenta o un dato de pago que no es de D'CASA",
   pide_datos_sensibles: "pedirle al cliente su clave, PIN, CVV o los datos de su tarjeta",
   competencia: "nombrar o hablar mal de la competencia",
+  pase_sin_herramienta: "decir que una persona del equipo atiende o va a escribir sin haber pasado la conversación",
 };
 
 /** Lo que dice la revisión de un borrador. */
