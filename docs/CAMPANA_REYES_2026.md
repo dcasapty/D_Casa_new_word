@@ -518,6 +518,7 @@ Mensaje para las vendedoras:
 5. Si el sistema no te deja bajar el colchón porque pasa tu tope, pide la clave a Gerencia, como con cualquier descuento.
 6. Si el cliente quiere otro colchón, no es el combo de Reyes: la cama va a su precio de Reyes y el colchón a su precio.
 7. Si el colchón está en 0, se vende igual: Caja avisa cuándo llega.
+8. Solo del 15 al 17 de diciembre: con cada combo de Reyes agrega en la misma cotización 2 almohadas ALMOHADA-001 (Almohada Twin Cloud Rest) y ponles precio 0. Es un regalo: pide la clave a Gerencia para ese descuento.
 
 Cama (todos sus colores) | Colchón | Precio del colchón | Total sin ITBMS | Total con ITBMS
 King 6877 | DR-1024 Dr Dream King | 290.00 | 379.99 | 406.59
