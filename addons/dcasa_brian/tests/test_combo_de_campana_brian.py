@@ -94,3 +94,14 @@ class TestBrianComboDeCampana(TransactionCase):
         self.assertIn('precios de hoy puestos', respuesta['datos']['mensaje'])
         otra_vez = self.ejecutar(self.vendedora, 'poner_precios_de_hoy', {'venta': orden.name})
         self.assertIn('ya tiene los precios de hoy', otra_vez['datos']['mensaje'])
+
+    def test_avisa_si_el_combo_de_siempre_ya_sale_mas_barato(self):
+        """Como la Queen con el Dulces Sueños: con «La campaña también rebaja los combos», cama 385 + colchón en combo
+        200 = 585, menos que un combo de la campaña de 600. Gerencia lo sabe al ponerlo."""
+        self.campana.dcasa_rebaja_combos = True
+        self.colchon.dcasa_precio_combo = 200.0
+        datos = self.poner_combo()
+        self.assertEqual(len(datos['avisos']), 1)
+        self.assertIn('$585.00', datos['avisos'][0])
+        self.colchon.dcasa_precio_combo = 250.0
+        self.assertNotIn('avisos', self.poner_combo())

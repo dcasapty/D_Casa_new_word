@@ -5,16 +5,46 @@ Cada línea de una cotización que no es de la tienda en línea se calcula con l
 hecha ANTES de la oferta conserva el precio de antes, y Odoo solo ofrece «Actualizar precios» cuando cambia la tarifa.
 La dueña (2026-12-09): esas cotizaciones se cobran al precio de la oferta.
 
-* ``dcasa_precios_de_antes``: la cotización tiene alguna línea que HOY sale más barata (el precio de tarifa de hoy es
-  menor que el de su fecha, o la cama hoy entra en el combo de la campaña con un colchón de la misma cotización). La
-  cotización lo avisa arriba.
+* ``dcasa_precios_de_antes``: la cotización tiene alguna línea que HOY sale más barata. La cotización lo avisa arriba.
+  Cuenta una línea (sin precio a mano, sin facturar) cuyo precio de tarifa de hoy es menor que el de su fecha (se
+  cotizó antes de la oferta) o que el que tiene puesto (se cotizó el mismo día de la oferta, antes de encenderla: la
+  regla rige desde las 00:00, así que en su fecha ya «tocaba» la oferta pero nadie le recalculó el precio), y el
+  colchón que hoy, con todas las líneas a la fecha de hoy, iría a un precio de combo de la campaña menor que el suyo
+  (con su cama).
 * «Poner precios de hoy» (botón del aviso y Brian): esas líneas pasan a la fecha de hoy y vuelven a calcular su precio
-  con la tarifa (y los combos). Solo baja precios: una línea que hoy no sale más barata no se toca, ni una con precio
-  puesto a mano, ni lo facturado. Lo puede hacer quien edita la cotización (la fecha la escribe el sistema).
+  con la tarifa y los combos. Si al final el total no baja, no se cambia nada (savepoint): solo baja precios. Una línea
+  con precio puesto a mano o facturada no se toca. Lo puede hacer quien edita la cotización (la fecha la escribe el
+  sistema).
 """
 from odoo import api, fields, models
-from odoo.addons.website_dcasa.models.campana import COMBO_SIN_CAMPANA, INTERNO
+from odoo.addons.website_dcasa.models.campana import COMBO_SIN_CAMPANA, INTERNO, es_interno
 from odoo.exceptions import UserError
+
+# Bandera interna: el precio de cada línea se calcula como si se hubiera agregado AHORA (simular «precios de hoy» sin
+# escribir nada). Su valor: ``INTERNO``; una llamada de afuera no la puede poner.
+PRECIO_DE_HOY = 'dcasa_precio_de_hoy'
+
+
+class _NoBaja(Exception):
+    """«Poner precios de hoy» no bajó el total: se deshace."""
+
+
+class SaleOrderLine(models.Model):
+    _inherit = 'sale.order.line'
+
+    def _get_order_date(self):
+        if es_interno(self.env, PRECIO_DE_HOY) and not self.order_id.website_id:
+            return fields.Datetime.now()
+        return super()._get_order_date()
+
+    def _dcasa_puede_ir_a_hoy(self):
+        """¿Esta línea puede pasar a los precios de hoy? Un producto con cantidad, en su unidad, sin facturar y con el
+        precio que puso el sistema: ni secciones, ni anticipos, ni combos de Odoo, ni un precio negociado a mano."""
+        self.ensure_one()
+        producto = self.product_id
+        return bool(not self.display_type and producto and not self.is_downpayment and not self.combo_item_id
+                    and producto.type != 'combo' and not self.qty_invoiced and self.product_uom_qty > 0
+                    and self.product_uom_id == producto.uom_id and not self._dcasa_precio_a_mano())
 
 
 class SaleOrder(models.Model):
@@ -24,28 +54,25 @@ class SaleOrder(models.Model):
         string='Precios de antes', compute='_compute_dcasa_precios_de_antes',
         help='Alguna línea de esta cotización se cotizó antes de una oferta y hoy sale más barata.')
 
-    @api.depends('order_line.dcasa_fecha_precio', 'order_line.price_unit', 'order_line.product_id', 'state',
-                 'pricelist_id')
+    @api.depends('order_line.dcasa_fecha_precio', 'order_line.price_unit', 'order_line.technical_price_unit',
+                 'order_line.product_id', 'order_line.product_uom_qty', 'order_line.dcasa_combo_precio_campana',
+                 'state', 'pricelist_id')
     def _compute_dcasa_precios_de_antes(self):
         for orden in self:
             orden.dcasa_precios_de_antes = bool(orden.id and orden._dcasa_lineas_de_antes())
 
     def _dcasa_lineas_de_antes(self, ahora=None):
-        """Las líneas de esta cotización que hoy salen más baratas que en su fecha (ver el encabezado)."""
+        """Las líneas de esta cotización que hoy salen más baratas (ver el encabezado)."""
         self.ensure_one()
         vacia = self.env['sale.order.line']
         if self.website_id or self.state not in ('draft', 'sent') or self.locked or not self.pricelist_id:
             return vacia
         ahora = ahora or fields.Datetime.now()
         moneda = self.currency_id or self.company_id.currency_id
-        productos_en_venta = self.order_line.product_id
+        candidatas = self.order_line.filtered(lambda ln: ln._dcasa_puede_ir_a_hoy())
         lineas = vacia
-        for linea in self.order_line:
+        for linea in candidatas:
             producto = linea.product_id
-            if (linea.display_type or not producto or linea.is_downpayment or linea.combo_item_id
-                    or producto.type == 'combo' or linea.qty_invoiced or linea.product_uom_qty <= 0
-                    or linea.product_uom_id != producto.uom_id or linea._dcasa_precio_a_mano()):
-                continue
             fecha = linea._get_order_date()
             if not fecha or fecha >= ahora:
                 continue
@@ -56,13 +83,35 @@ class SaleOrder(models.Model):
             hoy = tarifa._get_product_price(producto, linea.product_uom_qty, currency=moneda, date=ahora)
             if moneda.compare_amounts(hoy, antes) < 0:
                 lineas |= linea
-                continue
-            # La cama de un combo de los de antes (sin campaña) que hoy entra en el combo de la campaña con un colchón
-            # de esta misma cotización: el par sale más barato hoy.
-            if producto.dcasa_tipo_combo == 'cama' and not producto._dcasa_oferta_de_combo(self, fecha):
-                oferta = producto._dcasa_oferta_de_combo(self, ahora)
-                if oferta and set(productos_en_venta.ids) & oferta['colchones']:
-                    lineas |= linea
+            elif (not linea.dcasa_combo_con_precio and not linea.pricelist_item_id._show_discount()
+                    and moneda.compare_amounts(hoy, linea.technical_price_unit) < 0):
+                # Cotizada el día de la oferta antes de encenderla: la tarifa de su fecha ya da la oferta, pero la
+                # línea conserva el precio que puso el sistema entonces.
+                lineas |= linea
+        return lineas | self._dcasa_combos_de_hoy(candidatas)
+
+    def _dcasa_combos_de_hoy(self, candidatas):
+        """Los colchones (y sus camas) que con todas las líneas a la fecha de hoy irían a un precio de combo de la
+        campaña menor que el que tienen: una cotización de antes de la oferta, o de antes de que Gerencia le pusiera
+        el combo a la cama."""
+        vacia = self.env['sale.order.line']
+        if not any(ln.product_id.dcasa_tipo_combo == 'cama'
+                   and ln.product_id.product_tmpl_id.sudo().dcasa_campana_combo_precio for ln in candidatas):
+            return vacia
+        precios = {}
+        hoy = self.with_context(**{PRECIO_DE_HOY: INTERNO})
+        pares = hoy._dcasa_emparejar(precios=precios)
+        # La simulación no deja en caché la regla de la tarifa «de hoy» de ninguna línea.
+        self.order_line.invalidate_recordset(['pricelist_item_id'])
+        moneda = self.currency_id or self.company_id.currency_id
+        lineas = vacia
+        for simulado, precio in precios.items():
+            colchon = simulado.with_env(self.env)
+            if colchon in candidatas and moneda.compare_amounts(precio, colchon.price_unit) < 0:
+                lineas |= colchon
+                cama = pares.get(simulado, (vacia,))[0].with_env(self.env)
+                if cama in candidatas:
+                    lineas |= cama
         return lineas
 
     def action_dcasa_precios_de_hoy(self):
@@ -74,13 +123,20 @@ class SaleOrder(models.Model):
             raise UserError(self.env._('%s ya tiene los precios de hoy: no hay nada que bajar.', self.name))
         antes = {linea: linea.price_subtotal for linea in lineas}
         total_antes = self.amount_total
+        moneda = self.currency_id or self.company_id.currency_id
         exceso_previo = self._dcasa_exceso_previo()
-        # La fecha del precio la escribe el sistema (la vendedora no puede fecharla: website_dcasa); aquí solo se
-        # mueve a HOY y solo en líneas que bajan.
-        lineas.sudo().write({'dcasa_fecha_precio': fields.Datetime.now()})
-        lineas._dcasa_reponer_precio()
-        # Los combos (y el de la campaña) y el tope del pedido, como en cualquier cambio de líneas.
-        self._dcasa_validar_tope_del_pedido(exceso_previo)
+        try:
+            with self.env.cr.savepoint():
+                # La fecha del precio la escribe el sistema (la vendedora no puede fecharla: website_dcasa); aquí solo
+                # se mueve a HOY y solo en líneas que bajan.
+                lineas.sudo().write({'dcasa_fecha_precio': fields.Datetime.now()})
+                lineas._dcasa_reponer_precio()
+                # Los combos (y el de la campaña) y el tope del pedido, como en cualquier cambio de líneas.
+                self._dcasa_validar_tope_del_pedido(exceso_previo)
+                if moneda.compare_amounts(self.amount_total, total_antes) >= 0:
+                    raise _NoBaja()
+        except _NoBaja:
+            raise UserError(self.env._('%s ya tiene los precios de hoy: no hay nada que bajar.', self.name)) from None
         detalle = ', '.join(
             f'{linea.product_id.display_name}: {antes[linea]:,.2f} → {linea.price_subtotal:,.2f}'
             for linea in lineas.exists())

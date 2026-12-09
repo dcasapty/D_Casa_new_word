@@ -221,5 +221,54 @@ class TestComboDeCampana(CombosCommon):
         with self.assertRaisesRegex(Exception, 'ya tiene los precios de hoy'):
             orden.with_user(self.vendedora).action_dcasa_precios_de_hoy()
 
+    def test_una_cotizacion_del_mismo_dia_antes_de_encender_la_campana_avisa(self):
+        """Como las de Juan del 9/12 en la mañana: la campaña se encendió a las 2 p. m. «desde el 9/12», así que en la
+        fecha de la línea la tarifa ya da la oferta, pero la línea conserva el precio que puso el sistema entonces."""
+        hoy = fields.Date.context_today(self.campana)
+        self.campana.write({'fecha_inicio': hoy + timedelta(days=1), 'fecha_fin': hoy + timedelta(days=2)})
+        orden = self.orden(productos=[self.cama_king, self.colchon_sin])
+        self.assertEqual(self.precios(orden), {self.cama_king: 400.0, self.colchon_sin: 280.0})
+        self.campana.write({'fecha_inicio': hoy - timedelta(days=1)})
+        orden.invalidate_recordset(['dcasa_precios_de_antes'])
+        self.assertTrue(orden.dcasa_precios_de_antes)
+        orden.with_user(self.vendedora).action_dcasa_precios_de_hoy()
+        self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: COLCHON_EN_OFERTA})
+        orden.invalidate_recordset(['dcasa_precios_de_antes'])
+        self.assertFalse(orden.dcasa_precios_de_antes)
+
+    def test_el_combo_que_gerencia_pone_despues_tambien_avisa(self):
+        self.plantilla_cama.with_user(self.gerencia).write({
+            'dcasa_campana_combo_precio': 0.0, 'dcasa_campana_combo_colchon_ids': [Command.clear()]})
+        orden = self.orden(productos=[self.cama_king, self.colchon_sin])
+        self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: 280.0})
+        self.plantilla_cama.with_user(self.gerencia).write({
+            'dcasa_campana_combo_precio': TOTAL,
+            'dcasa_campana_combo_colchon_ids': [Command.set(self.colchon_sin.ids)]})
+        orden.invalidate_recordset(['dcasa_precios_de_antes'])
+        self.assertTrue(orden.dcasa_precios_de_antes)
+        orden.with_user(self.vendedora).action_dcasa_precios_de_hoy()
+        self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: COLCHON_EN_OFERTA})
+
+    def test_dos_colchones_para_una_cama_no_avisan_para_siempre(self):
+        orden = self.orden(productos=[self.cama_king])
+        self.env['sale.order.line'].with_user(self.vendedora).create(
+            {'order_id': orden.id, 'product_id': self.colchon_sin.id, 'product_uom_qty': 2})
+        orden.invalidate_recordset(['dcasa_precios_de_antes'])
+        self.assertFalse(orden.dcasa_precios_de_antes, 'hoy tampoco harían combo: no hay nada que bajar')
+
+    def test_si_el_combo_de_siempre_sale_mas_barato_se_queda_ese(self):
+        """Como la Queen con el Dulces Sueños: cama 385 + colchón en combo 260 = 645 (con «La campaña también rebaja
+        los combos») es menos que un combo de la campaña de 660. El par no sube: se queda el combo de siempre."""
+        self.campana.dcasa_rebaja_combos = True
+        self.plantilla_cama.with_user(self.gerencia).write({
+            'dcasa_campana_combo_precio': 660.0,
+            'dcasa_campana_combo_colchon_ids': [Command.set((self.colchon_sin | self.colchon_king).ids)]})
+        orden = self.orden(productos=[self.cama_king, self.colchon_king])
+        self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_king: COMBO_KING})
+        self.assertFalse(self.linea(orden, self.colchon_king).dcasa_combo_precio_campana)
+        # Con el colchón sin precio en combo, la oferta sí rige (660 − 385 = 275, menos que 280 suelto).
+        orden = self.orden(productos=[self.cama_king, self.colchon_sin])
+        self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: 275.0})
+
     def test_normal_king_sigue_igual(self):
         self.assertEqual(self.colchon_king.lst_price, NORMAL_KING)

@@ -568,7 +568,9 @@ class SaleOrder(models.Model):
                 # precio en combo. Puede ser negativo, si la campaña lo deja más barato que el combo.
                 'gana': (linea._dcasa_gana_por_el_combo() if (hay_campana and con_precio) else None)}
             colchon = {'clave': clave(linea), 'medida': producto.dcasa_medida, 'cantidad': linea.product_uom_qty,
-                       'preferida': clave(preferida) if preferida else None, 'propios': propios, **propios}
+                       'preferida': clave(preferida) if preferida else None, 'propios': propios, **propios,
+                       # Su precio en combo de siempre (por unidad), para que el de la campaña nunca encarezca el par.
+                       'propio': linea._dcasa_combo_en_moneda() if con_precio else None}
             # Las camas de la venta cuya oferta de combo de la campaña incluye este colchón: va con ellas primero y,
             # mientras sea combo de campaña, no le quita la campaña a su cama (no cuenta en ``uso``).
             afines = [cama for cama, oferta in ofertas.items() if producto.id in oferta['colchones']] \
@@ -584,7 +586,7 @@ class SaleOrder(models.Model):
             uso_claves, detalle, reparto = {}, {}, {}
             pares = reglas.emparejar_combos(camas, colchones, uso=uso_claves, detalle=detalle, reparto=reparto)
             precios_claves, caidos = self._dcasa_precios_de_campana(
-                colchones, pares, uso_claves, reparto, ofertas, moneda)
+                colchones, pares, uso_claves, reparto, ofertas, moneda, pierde)
             if caidos:
                 for colchon in caidos:
                     colchon.update({**colchon['propios'], 'campana': False, 'afines': []})
@@ -599,13 +601,15 @@ class SaleOrder(models.Model):
         return {por_clave[colchon]: (por_clave[cama], con_precio) for colchon, (cama, con_precio) in pares.items()}
 
     @staticmethod
-    def _dcasa_precios_de_campana(colchones, pares, uso_claves, reparto, ofertas, moneda):
+    def _dcasa_precios_de_campana(colchones, pares, uso_claves, reparto, ofertas, moneda, pierde=None):
         """``({colchón: precio por unidad}, [colchones que no cuadran])`` del combo de la campaña.
 
         Un colchón de la oferta va al precio de la oferta (total − precio de campaña de la cama) solo si TODO él cae en
         camas cuya oferta lo incluye, todas del mismo producto y al mismo precio, que no estén ya en un combo con
-        precio en combo, y si ese precio sale mayor que 0 y menor que el del colchón suelto. Si no, no es combo de
-        campaña: vuelve a sus reglas de siempre (su precio en combo, si tiene, o el normal)."""
+        precio en combo, y si ese precio sale mayor que 0, menor que el del colchón suelto y, si el colchón tiene
+        precio en combo de siempre, si el par sale más barato que en ese combo (la cama a su precio en combo, que pierde
+        ``pierde`` de su campaña salvo con «La campaña también rebaja los combos», y el colchón a su precio en combo).
+        Si no, no es combo de campaña: vuelve a sus reglas de siempre (su precio en combo, si tiene, o el normal)."""
         precios, caidos = {}, []
         for colchon in colchones:
             if not colchon.get('campana'):
@@ -621,6 +625,10 @@ class SaleOrder(models.Model):
             oferta = ofertas[par[0]]
             precio = moneda.round(oferta['total'] - oferta['cama'])
             if moneda.compare_amounts(precio, 0.0) <= 0 or moneda.compare_amounts(precio, colchon['suelto']) >= 0:
+                caidos.append(colchon)
+                continue
+            propio = colchon.get('propio')
+            if propio is not None and moneda.compare_amounts(precio, propio + (pierde or {}).get(par[0], 0.0)) >= 0:
                 caidos.append(colchon)
                 continue
             precios[colchon['clave']] = precio

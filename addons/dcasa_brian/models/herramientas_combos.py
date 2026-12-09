@@ -224,7 +224,30 @@ class BrianHerramientasCombos(models.AbstractModel):
             respuesta['rige_ahora'] = bool(combo)
             if combo:
                 respuesta['combo_de_campana'] = combo
+            avisos = self._b_combos_de_siempre_mas_baratos(plantilla, nuevo)
+            if avisos:
+                respuesta['avisos'] = avisos
         return respuesta
+
+    @api.model
+    def _b_combos_de_siempre_mas_baratos(self, plantilla, total):
+        """Los colchones de la lista con un precio en combo de siempre que ya deja el par en ``total`` o menos: con
+        ellos la cotización cobra ese combo, no el de la campaña (el combo de la campaña nunca encarece el par)."""
+        sitio = self.env['website'].sudo().get_current_website()
+        campana = self.env['dcasa.campana'].sudo().search([('website_id', '=', sitio.id)], limit=1) if sitio else None
+        cama = plantilla.product_variant_ids[:1]
+        # En el combo de siempre la cama pierde su campaña, salvo con «La campaña también rebaja los combos».
+        precio_cama = plantilla.dcasa_campana_precio if campana and campana.dcasa_rebaja_combos else cama.lst_price
+        avisos = []
+        for colchon in plantilla.dcasa_campana_combo_colchon_ids.filtered(lambda v: v.dcasa_precio_combo > 0):
+            siempre = round(precio_cama + colchon.dcasa_precio_combo, 2)
+            if siempre <= total:
+                avisos.append(
+                    f'Con «{colchon.display_name}» el combo de siempre sale {c.moneda(siempre)} (cama '
+                    f'{c.moneda(precio_cama)} + colchón en combo {c.moneda(colchon.dcasa_precio_combo)}), igual o '
+                    f'menos que {c.moneda(total)}: las cotizaciones cobran ese. Para que cobren {c.moneda(total)}, '
+                    'cambia el precio en combo de ese colchón o pon otro colchón.')
+        return avisos
 
     @herramienta(
         nombre='poner_precios_de_hoy',
