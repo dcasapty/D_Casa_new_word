@@ -394,24 +394,102 @@ class BrianHerramientasJuan(models.AbstractModel):
     # Catálogo (vista pública)
     # ------------------------------------------------------------------
 
+    @api.model
+    def _j_precio_pedido(self, precio):
+        """El parámetro ``precio`` de buscar_productos: None si no vino; si no, dólares, un número mayor que cero."""
+        if precio is None or precio == '':
+            return None
+        if isinstance(precio, str):
+            precio = P.precio_en_texto(precio)[0]
+        if isinstance(precio, bool) or not isinstance(precio, (int, float)) or precio <= 0:
+            raise BrianError('El precio va en dólares y como número, p. ej. 79 o 74.99.')
+        return round(float(precio), 2)
+
+    @api.model
+    def _j_precio_de_la_consulta(self, consulta, precio):
+        """``(precio, palabras)`` para buscar por precio, o ``(None, …)``: el precio que dice el cliente es el del
+        parámetro o uno con «$» en la consulta; ``palabras``, lo demás de la consulta («cama full»). Un número suelto
+        («la de 79») no cuenta aquí: solo se lee como precio si por palabras no sale nada, porque puede ser un modelo
+        («6220»)."""
+        pedido = self._j_precio_pedido(precio)
+        if pedido is None:
+            return P.precio_en_texto(consulta, solo_con_signo=True)
+        # Si la consulta repite el precio («la de 79», precio=79) se quita; otro número («cama 6220») se queda.
+        numero, resto = P.precio_en_texto(consulta)
+        return pedido, resto if numero is not None and P.mismo_precio(pedido, numero) else P.sin_relleno_de_precio(
+            consulta)
+
+    @api.model
+    def _j_resultado(self, plantillas, limite, nota):
+        """La respuesta de buscar_productos con productos: cuántos hay, cuántos se muestran, sus fichas y la nota."""
+        tope = P.limite_seguro(limite)
+        base = self._j_base_url()
+        return {
+            'encontrados': len(plantillas),
+            'mostrados': min(len(plantillas), tope),
+            'productos': [self._j_ficha_corta(p, base) for p in plantillas[:tope]],
+            'nota': nota,
+        }
+
+    @api.model
+    def _j_buscar_por_precio(self, precio, palabras, candidatos, candidatos_sin_publicar, ids_de_la_categoria,
+                             limite):
+        """Los productos publicados (de la categoría, si la hay) que cuestan ``precio``, a ``P.MARGEN_DE_PRECIO`` o
+        menos: el precio de ahora (el de campaña, si rige) o el normal; el más cercano primero. ``palabras`` («cama
+        full») acota; las que no salen en ningún producto («tienes», «busco») no cuentan. Lo no publicado no se busca
+        por precio: su precio no está revisado para clientes."""
+        todos = candidatos + candidatos_sin_publicar
+        acotan = ' '.join(p for p in palabras.split() if any(P.puntuar(p, n, c, e) for _pl, n, c, e in todos))
+        if acotan:
+            plantillas = self._j_puntuados(acotan, candidatos)
+        else:
+            plantillas = [fila[0] for fila in candidatos]
+        cercanos = []
+        for orden, plantilla in enumerate(plantillas):
+            if plantilla.id not in ids_de_la_categoria:
+                continue
+            ahora, normal, _campana = self._j_precio(plantilla)
+            if P.mismo_precio(precio, ahora, normal):
+                distancia = min(abs(v - precio) for v in (ahora, normal) if v is not None)
+                cercanos.append((round(distancia, 2), orden, plantilla))
+        cercanos.sort(key=lambda t: t[:2])
+        buscado = f'de {P.precio_texto(precio, False)}' + (f' con «{acotan}»' if acotan else '')
+        if not cercanos:
+            return {'encontrados': 0, 'mostrados': 0, 'productos': [], 'estado': 'busca_de_nuevo',
+                    'nota': f'No hay productos publicados {buscado} (a un dólar o menos). Pídele al cliente el '
+                            f'nombre, el código o una foto del producto y búscalo así. {NO_NIEGUES}'}
+        return self._j_resultado(
+            [t[2] for t in cercanos], limite,
+            f'Buscados por precio: los {buscado}, a un dólar o menos (el precio de ahora o el normal). '
+            f'{AVISO_PRECIOS}')
+
     @herramienta(
         nombre=PREFIJO + 'buscar_productos',
-        descripcion='Busca productos de la tienda por nombre, código, categoría, tamaño o color: precio (+ ITBMS), '
-                    'disponibilidad, medidas, combo, enlace y foto. Sin resultados, sigue el «estado» '
-                    '(hay_sin_publicar, busca_de_nuevo o no_lo_manejamos).',
+        # Menos de 260 letras (contrato para modelos pequeños, dcasa_brian): el detalle del precio va en su parámetro.
+        descripcion='Busca productos de la tienda por nombre, código, categoría, tamaño, color (español o inglés) o '
+                    'precio: precio (+ ITBMS), disponibilidad, medidas, combo, enlace y foto. Sin resultados, sigue '
+                    'el «estado» (hay_sin_publicar, busca_de_nuevo o no_lo_manejamos).',
         parametros={
             'consulta': PARAM_CONSULTA,
             'categoria': {'type': 'string', 'description': 'Opcional: una categoría de la tienda, p. ej. «Colchones».'},
             'limite': {'type': 'integer', 'description': f'Cuántos como máximo (1 a {P.LIMITE_MAXIMO}). '
                                                          f'Por defecto {P.LIMITE_POR_DEFECTO}.'},
+            'precio': {'type': 'number', 'description': 'Opcional: el precio que dice el cliente («la de 79»), en '
+                                                        'dólares, p. ej. 79 o 74.99. Salen los que cuestan eso, a un '
+                                                        'dólar o menos (el precio de ahora o el normal); lo demás de '
+                                                        'la consulta («cama full») acota.'},
         },
         requeridos=['consulta'], nivel='lectura', categoria='catalogo', grupos=GRUPOS,
         ejemplos=['«¿tienen camas queen?» → consulta=cama queen',
-                  '«colchones» → consulta=colchón, categoria=Colchones'],
+                  '«colchones» → consulta=colchón, categoria=Colchones',
+                  '«la cama full gris» → consulta=cama full gris',
+                  '«la cama full de 79» → consulta=cama full, precio=79',
+                  '«¿todavía tienen la de $74.99?» → consulta=la de 74.99, precio=74.99'],
     )
-    def _juan_buscar_productos(self, consulta, categoria=None, limite=P.LIMITE_POR_DEFECTO):
+    def _juan_buscar_productos(self, consulta, categoria=None, limite=P.LIMITE_POR_DEFECTO, precio=None):
         consulta = str(consulta or '').strip()[:200]
-        if not P.palabras(consulta):
+        por_precio, palabras_del_precio = self._j_precio_de_la_consulta(consulta, precio)
+        if por_precio is None and not P.palabras(consulta):
             raise BrianError('Dime qué producto buscas, por ejemplo «cama queen» o el código de la ficha (DC-…).')
         publicadas = self._j_plantillas_publicadas()
         en_la_categoria = publicadas
@@ -419,25 +497,27 @@ class BrianHerramientasJuan(models.AbstractModel):
             categorias = self._j_categorias_que_coinciden(str(categoria))
             en_la_categoria = publicadas.filtered(lambda p: p.public_categ_ids & categorias)
         candidatos = self._j_candidatos(publicadas)
-        todos = self._j_puntuados(consulta, candidatos)
         ids_de_la_categoria = set(en_la_categoria.ids)
-        encontrados = [p for p in todos if p.id in ids_de_la_categoria]
         # Lo no publicado se busca igual (las mismas palabras, sin categoría: la pregunta es si D'CASA lo trabaja).
         candidatos_sin_publicar = self._j_candidatos(self._j_plantillas_sin_publicar())
+        if por_precio is not None:
+            return self._j_buscar_por_precio(por_precio, palabras_del_precio, candidatos, candidatos_sin_publicar,
+                                             ids_de_la_categoria, limite)
+        todos = self._j_puntuados(consulta, candidatos)
+        encontrados = [p for p in todos if p.id in ids_de_la_categoria]
         sin_publicar = self._j_puntuados(consulta, candidatos_sin_publicar)
         if encontrados:
-            tope = P.limite_seguro(limite)
-            base = self._j_base_url()
-            resultado = {
-                'encontrados': len(encontrados),
-                'mostrados': min(len(encontrados), tope),
-                'productos': [self._j_ficha_corta(p, base) for p in encontrados[:tope]],
-                'nota': AVISO_PRECIOS,
-            }
+            resultado = self._j_resultado(encontrados, limite, AVISO_PRECIOS)
             if sin_publicar:
                 resultado.update(self._j_sin_publicar(f'«{consulta}»', sin_publicar),
                                  nota_sin_publicar=NOTA_TAMBIEN_SIN_PUBLICAR)
             return resultado
+        numero, palabras_del_numero = P.precio_en_texto(consulta)
+        if numero is not None:   # «la de 79»: por palabras no sale nada; ¿hay algo de ese precio?
+            resultado = self._j_buscar_por_precio(numero, palabras_del_numero, candidatos, candidatos_sin_publicar,
+                                                  ids_de_la_categoria, limite)
+            if resultado['encontrados']:
+                return resultado
         vacio = {'encontrados': 0, 'mostrados': 0, 'productos': []}
         if todos:   # publicados sí hay, pero en otra categoría
             return {**vacio, 'estado': 'busca_de_nuevo',

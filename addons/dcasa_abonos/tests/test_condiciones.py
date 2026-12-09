@@ -70,15 +70,36 @@ class TestCondicionesSinBase(BaseCase):
 
     def test_el_texto_inicial_es_la_hoja_de_la_tienda(self):
         lista = condiciones.lista_de_condiciones(condiciones.CONDICIONES_INICIALES)
-        self.assertEqual(len(lista), 7)
+        self.assertEqual(len(lista), 6)
         self.assertEqual(lista[0], 'Deberá presentar la factura original para poder retirar la mercancía abonada.')
         self.assertEqual(lista[1], 'Los artículos abonados no podrán ser cambiados por ningún otro artículo.')
         self.assertIn('se le penalizará con el 10% del valor total de la factura', lista[2])
         self.assertIn('en un periodo de tiempo no mayor a 3 meses', lista[3])
-        self.assertEqual(lista[4], 'No podrá abonarse mercancía en ofertas, promociones o con descuentos.')
-        self.assertIn('recargo sobre el valor de la factura del 15%', lista[5])
-        self.assertEqual(lista[6], 'No hay devolución de dinero.')
+        self.assertIn('recargo sobre el valor de la factura del 15%', lista[4])
+        self.assertEqual(lista[5], 'No hay devolución de dinero.')
         self.assertEqual(condiciones.TITULO_POR_DEFECTO, 'Condiciones de abono')
+
+    def test_lo_que_esta_en_oferta_tambien_se_abona(self):
+        """Decisión de la dueña (2026-12-09): la hoja ya no dice que no se abona lo que está en oferta, en promoción o
+        con descuento."""
+        texto = condiciones.CONDICIONES_INICIALES.lower()
+        for palabra in ('oferta', 'promoci', 'descuento'):
+            self.assertNotIn(palabra, texto)
+
+    def test_quitar_la_condicion_retirada_deja_lo_demas_tal_cual(self):
+        quitar = condiciones.sin_condiciones_retiradas
+        frase = 'No podrá abonarse mercancía en ofertas, promociones o con descuentos.'
+        self.assertEqual(quitar(f'Uno.\n{frase}\nDos.'), 'Uno.\nDos.')
+        # Con su número escrito a mano, con otros saltos de renglón o sin el punto final: se va el renglón entero.
+        self.assertEqual(quitar(f'1) Uno.\r\n5) {frase}\r\n6) Dos.'), '1) Uno.\r\n6) Dos.')
+        self.assertEqual(quitar(f'Uno.\n  {frase[:-1]}  \nDos'), 'Uno.\nDos')
+        # Dentro de un renglón con más texto: solo la frase.
+        self.assertEqual(quitar(f'Uno. {frase} Aplica a todo.\nDos.'), 'Uno. Aplica a todo.\nDos.')
+        # Lo que no es esa frase exacta no se toca.
+        for propio in ('Mi condición propia.', 'no podrá abonarse mercancía en ofertas.', '', None,
+                       'Se abona lo que está en oferta.\n'):
+            self.assertEqual(quitar(propio), propio)
+        self.assertEqual(quitar(condiciones.CONDICIONES_INICIALES), condiciones.CONDICIONES_INICIALES)
 
     def test_una_condicion_por_renglon_y_sin_el_numero_escrito_a_mano(self):
         self.assertEqual(condiciones.lista_de_condiciones('1) Uno\n\n  2. Dos  \n3 - Tres\n4: Cuatro\nCinco'),
@@ -163,6 +184,33 @@ class TestTextoInicial(TransactionCase):
         empresa.dcasa_abono_condiciones = False
         Empresa._dcasa_abonos_poner_condiciones_iniciales()
         self.assertFalse(empresa.dcasa_abono_condiciones)
+
+    def test_la_migracion_quita_solo_la_condicion_de_ofertas(self):
+        """La migración 19.0.1.0.1 en una base con la hoja de antes (y otra empresa con su texto propio)."""
+        import importlib.util
+
+        from odoo.tools.misc import file_path
+        spec = importlib.util.spec_from_file_location(
+            'mig_ofertas', file_path('dcasa_abonos/migrations/19.0.1.0.1/post-migrate.py'))
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        frase = 'No podrá abonarse mercancía en ofertas, promociones o con descuentos.'
+        renglones = condiciones.CONDICIONES_INICIALES.split('\n')
+        de_antes = '\n'.join([*renglones[:4], frase, *renglones[4:]])
+        empresa = self.env.ref('base.main_company')
+        empresa.write({'dcasa_abono_condiciones': de_antes.replace('No hay devolución', 'Nunca hay devolución'),
+                       'dcasa_abono_condiciones_titulo': 'Condiciones del apartado'})
+        propia = self.env['res.company'].create({'name': 'Empresa con texto propio (abonos)',
+                                                  'dcasa_abono_condiciones': '1) Mi condición.\n2) Otra.'})
+        mig.migrate(self.env.cr, '19.0.1.0.0')
+        self.env.invalidate_all()
+        self.assertEqual(empresa.dcasa_abono_condiciones,
+                         condiciones.CONDICIONES_INICIALES.replace('No hay devolución', 'Nunca hay devolución'),
+                         'solo se fue esa frase: lo que se cambió a mano sigue igual')
+        self.assertEqual(empresa.dcasa_abono_condiciones_titulo, 'Condiciones del apartado')
+        self.assertEqual(propia.dcasa_abono_condiciones, '1) Mi condición.\n2) Otra.')
+        self.assertEqual(self.env['res.company']._dcasa_abonos_quitar_condiciones_retiradas(), 0,
+                         'se puede volver a correr')
 
     def test_aviso_en_ajustes_si_el_texto_no_deja_lugar(self):
         empresa = self.env.ref('base.main_company')

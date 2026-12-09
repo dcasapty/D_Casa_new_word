@@ -24,7 +24,7 @@ de D'CASA (dcasa_invoice):
   ya vencieron, con lo que falta y un botón para escribirle al cliente por WhatsApp desde el teléfono. El vencimiento
   se guarda en la factura (``dcasa_abono_vence``) y se recalcula con cada pago y cada noche.
 """,
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'category': 'Accounting/Accounting',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

@@ -93,10 +93,13 @@ Meta). El par es único.
    `{"nombre":"buscar_productos","argumentos":{...},"conversacion_id":12}` →
    `{"ok":true,"resultado":{...}}`. Se ejecuta como el usuario técnico `juan` (grupo propio, sin
    los grupos internos), registrado en `brian.accion`. Herramientas (todas de **vista pública**):
-   - `buscar_productos(consulta, categoria?, limite?)` → nombre, código, precio, `mas_itbms:true`,
+   - `buscar_productos(consulta, categoria?, limite?, precio?)` → nombre, código, precio, `mas_itbms:true`,
      disponibilidad en etiqueta (`disponible|pocas|agotado`, **nunca** el número; la misma regla y el mismo cálculo
      que la ficha de la tienda: `dcasa_base/disponibilidad.py` y `product.template._dcasa_disponibilidad`), medidas,
-     combo, URL, foto, solo **publicados**.
+     combo, URL, foto, solo **publicados**. Los colores valen en español o en inglés («gris» encuentra «Grey»; la
+     tabla corta es `COLORES` en `models/publico.py`). Con `precio` (o un «$79» en la consulta, o un número suelto
+     cuando por palabras no sale nada) salen los que cuestan eso a un dólar o menos, el precio de ahora (el de campaña,
+     si rige) o el normal (2026-12-09).
    - `ver_producto(codigo)` → lo anterior más descripción, variantes, galería.
    - `listar_categorias()`.
    - `reglas_socios()` → cifras de `puntos.json` ya redactadas en lenguaje de cliente.

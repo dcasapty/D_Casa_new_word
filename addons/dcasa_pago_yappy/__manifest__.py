@@ -23,7 +23,7 @@ Pagos con Yappy directo
 
 Cómo funciona, qué poner en Cloudflare, la lista antes de cobrar de verdad y las amenazas: ``docs/YAPPY.md``.
 """,
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'category': 'Accounting/Payment Providers',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

@@ -20,10 +20,16 @@ CONDICIONES_INICIALES = '\n'.join([
     'En caso que desista del abono realizado, deberá pagar una penalidad del 10% del monto total de la factura, y de '
     'haber un excedente se devolverá a través de una nota de crédito que deberá usarse en la misma sucursal donde se '
     'realizó el abono y en un periodo de tiempo no mayor a 3 meses.',
-    'No podrá abonarse mercancía en ofertas, promociones o con descuentos.',
     'El atraso en el pago mayor al tiempo de vencimiento generará un recargo sobre el valor de la factura del 15%.',
     'No hay devolución de dinero.',
 ])
+
+# Condiciones que ya no rigen y que la migración quita del texto guardado (solo ese renglón, tal cual: lo demás que haya
+# escrito alguien se queda). Decisión de la dueña (2026-12-09): lo que está en oferta, en promoción o con descuento
+# también se puede abonar.
+CONDICIONES_RETIRADAS = (
+    'No podrá abonarse mercancía en ofertas, promociones o con descuentos.',
+)
 
 # «1)», «2. », «3 - », «4: » delante de un renglón: el número que alguien escribió a mano (la hoja numera sola). Con
 # punto, guion o dos puntos tiene que seguir un espacio: «1.5 %» o «15-20 días» no son un número de renglón.
@@ -46,6 +52,31 @@ def lista_de_condiciones(texto):
         if limpio:
             condiciones.append(limpio)
     return condiciones
+
+
+def sin_condiciones_retiradas(texto):
+    """El texto de las condiciones sin las de ``CONDICIONES_RETIRADAS``; todo lo demás, tal cual (renglones, números,
+    espacios). Un renglón que es solo esa condición (con o sin el número delante, con o sin el punto final) se quita
+    entero; si alguien la dejó dentro de un renglón con más texto, se quita solo la frase. Sin nada que quitar devuelve
+    el mismo texto."""
+    if not texto:
+        return texto
+    salida = []
+    for renglon in texto.splitlines(keepends=True):
+        contenido = renglon.rstrip('\r\n')
+        final = renglon[len(contenido):]
+        limpio = _NUMERO_DELANTE.sub('', contenido).strip()
+        if any(limpio.rstrip('.') == retirada.rstrip('.') for retirada in CONDICIONES_RETIRADAS):
+            continue
+        nuevo = contenido
+        for retirada in CONDICIONES_RETIRADAS:
+            nuevo = re.sub(r'[ \t]*' + re.escape(retirada) + r'[ \t]*', ' ', nuevo)
+        if nuevo != contenido:
+            nuevo = nuevo.strip()
+            if not _NUMERO_DELANTE.sub('', nuevo).strip():
+                continue
+        salida.append(nuevo + final)
+    return ''.join(salida)
 
 
 def sin_referencia(descripcion, referencia):

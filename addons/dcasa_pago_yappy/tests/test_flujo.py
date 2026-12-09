@@ -441,7 +441,7 @@ class TestElAvisoPaga(BaseYappy):
 
     def test_una_transaccion_de_otro_proveedor_no_se_busca_por_la_orden(self):
         transferencia = self.env.ref('payment.payment_provider_transfer')
-        metodo = self.env['payment.method'].search([('code', '=', 'wire_transfer')], limit=1)
+        metodo = self.env.ref('payment_custom.payment_method_wire_transfer')   # apagado: la tienda ya no lo ofrece
         pedido = self.pedido()
         otra = self.env['payment.transaction'].create({
             'provider_id': transferencia.id, 'payment_method_id': metodo.id, 'amount': pedido.amount_total,

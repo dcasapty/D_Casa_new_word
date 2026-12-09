@@ -180,11 +180,15 @@ class TestCuandoSeOfrece(Base):
 
     def test_los_otros_metodos_no_cambian(self):
         pedido = self.pedido()
+        # Con entrega, como un pedido de verdad de la tienda: así también sale «Pago en la tienda».
+        pedido.carrier_id = self.env['delivery.carrier'].search([('allow_cash_on_delivery', '=', True)], limit=1)
         con_yappy = self.compatibles(pedido) - self.proveedor - self.manual()
         self.proveedor.state = 'disabled'
         sin_yappy = self.compatibles(pedido) - self.manual()
         self.assertEqual(con_yappy, sin_yappy, 'encender Yappy directo no mueve a ningún otro método')
-        self.assertIn(self.env.ref('payment.payment_provider_transfer'), con_yappy, 'la transferencia sigue igual')
+        self.assertIn(self.env.ref('delivery.payment_provider_cod'), con_yappy, 'el pago en la tienda sigue igual')
+        self.assertNotIn(self.env.ref('payment.payment_provider_transfer'), con_yappy,
+                         'la transferencia ya no se ofrece (2026-12-09)')
 
 
 @tagged('post_install', '-at_install')
