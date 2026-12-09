@@ -219,14 +219,15 @@ describe("la vendedora escribe desde Odoo (POST /odoo/enviar)", () => {
     expect(m.canal.textos).toEqual(["Hola, soy Marisol."]);
   });
 
-  it("queda en el historial del bot como «[Vendedora]», para que no la contradiga cuando vuelva", async () => {
+  it("queda en el historial del bot como «[Vendedora · día, hora · hace cuánto]», para que no la contradiga cuando vuelva", async () => {
     const m = crearMundo();
     const g = m.guion([{ texto: "Perfecto." }]);
     await m.conversar("hola");
     await m.motor.enviarVendedora({ texto: "La cama queen la tenemos en el showroom." });
     await m.motor.fijarEstado({ estado: "bot" });
     await m.conversar("gracias");
-    expect(g.prompts().at(-1)).toContain("[Vendedora] La cama queen la tenemos en el showroom.");
+    // Con la hora de Panamá en que lo escribió (el reloj de las pruebas empieza el viernes 9 de octubre a las 10:00 de Panamá).
+    expect(g.prompts().at(-1)).toMatch(/\[Vendedora · viernes, 9 de octubre, 10:00 · hace un momento\] La cama queen la tenemos en el showroom\./);
   });
 
   it("no manda un texto largo cortado a medias: respeta el máximo del canal", async () => {

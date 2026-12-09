@@ -3,9 +3,17 @@
 
 import type { Horario } from "../config";
 
-export const TEXTO_TOPE_DIARIO =
-  "Gracias por escribirnos tanto. Por hoy ya te acompañé un buen rato; mañana seguimos con gusto. " +
-  "Si prefieres, escríbeme *persona* y te atiende una vendedora.";
+/**
+ * Al llegar al tope diario de turnos el cliente no se queda hablando solo: se pasa a una persona del equipo (la conversación 13508 se cortó
+ * con un «mañana seguimos» mientras hablaba con una vendedora). Sin prometer una hora.
+ */
+export const TEXTO_TOPE_DIARIO = "Te paso con una persona del equipo para seguir; en un momento te escriben por aquí.";
+export const TEXTO_TOPE_DIARIO_FUERA_DE_HORARIO = "Te paso con una persona del equipo para seguir; te escriben por aquí cuando abramos.";
+
+/** El texto del tope diario según si las vendedoras están en horario. */
+export function textoTopeDiario(dentroDeHorario: boolean): string {
+  return dentroDeHorario ? TEXTO_TOPE_DIARIO : TEXTO_TOPE_DIARIO_FUERA_DE_HORARIO;
+}
 
 export const TEXTO_FALLO_TECNICO = "Ahorita no puedo responderte yo, pero ya avisé: una vendedora te atiende por aquí en cuanto pueda.";
 

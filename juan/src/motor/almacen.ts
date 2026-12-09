@@ -73,6 +73,8 @@ export function crearEsquema(sql: Sql): void {
   // 2026-11-07: lo que el cliente citó o si reenvió el mensaje (`ContextoLocal`, JSON). Las conversaciones que ya existían tienen la
   // tabla sin la columna.
   asegurarColumna(sql, "mensajes", "contexto", "TEXT");
+  // 2026-12-09: el mensaje del cliente llegó mientras lo atendía una persona del equipo (conversación 13508): no cuenta para el tope diario.
+  asegurarColumna(sql, "mensajes", "persona", "INTEGER NOT NULL DEFAULT 0");
 }
 
 /** Agrega una columna a una tabla que ya existía (CREATE TABLE IF NOT EXISTS no la toca). Idempotente. */
@@ -102,6 +104,8 @@ export interface FilaMensaje {
   modelo: string | null;
   /** Lo que el cliente citó o si lo reenvió (`ContextoLocal` como JSON), o null. */
   contexto?: string | null;
+  /** 1 = llegó mientras una persona del equipo atendía el chat (no cuenta para el tope diario del asistente). */
+  persona?: number;
 }
 
 /**
@@ -177,9 +181,9 @@ export class Mensajes {
     return !!this.sql.uno("SELECT 1 AS x FROM mensajes WHERE id_mensaje = ?", idMensaje);
   }
 
-  insertar(m: { id_mensaje: string | null; rol: Rol; texto: string; adjuntos?: unknown[]; ts: number; pendiente?: boolean; modelo?: string; contexto?: ContextoLocal | null }): number {
+  insertar(m: { id_mensaje: string | null; rol: Rol; texto: string; adjuntos?: unknown[]; ts: number; pendiente?: boolean; modelo?: string; contexto?: ContextoLocal | null; conPersona?: boolean }): number {
     this.sql.correr(
-      "INSERT INTO mensajes (id_mensaje, rol, texto, adjuntos, ts, pendiente, modelo, contexto) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO mensajes (id_mensaje, rol, texto, adjuntos, ts, pendiente, modelo, contexto, persona) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       m.id_mensaje,
       m.rol,
       m.texto,
@@ -188,6 +192,7 @@ export class Mensajes {
       m.pendiente ? 1 : 0,
       m.modelo ?? null,
       m.contexto && (m.contexto.cita || m.contexto.reenviado || m.contexto.comentario || m.contexto.ubicacion) ? JSON.stringify(m.contexto) : null,
+      m.conPersona ? 1 : 0,
     );
     return this.sql.uno<{ id: number }>("SELECT last_insert_rowid() AS id")!.id;
   }
@@ -243,6 +248,11 @@ export class Mensajes {
     for (const id of ids) this.sql.correr("UPDATE mensajes SET pendiente = ? WHERE id = ?", valor ? 1 : 0, id);
   }
 
+  /** Marca mensajes del cliente como llegados mientras una persona del equipo atendía (no cuentan para el tope diario). */
+  marcarConPersona(ids: number[]): void {
+    for (const id of ids) this.sql.correr("UPDATE mensajes SET persona = 1 WHERE id = ?", id);
+  }
+
   limpiarPendientes(): void {
     this.sql.correr("UPDATE mensajes SET pendiente = 0 WHERE pendiente = 1");
   }
@@ -252,9 +262,17 @@ export class Mensajes {
     return this.sql.todos<FilaMensaje>("SELECT * FROM mensajes ORDER BY id DESC LIMIT ?", n).reverse();
   }
 
-  /** Mensajes del cliente en las últimas 24 h (para el tope diario). */
+  /**
+   * Mensajes del cliente desde `desde` que atendió el asistente (para el tope diario). Los que llegaron mientras una persona del equipo
+   * atendía el chat no cuentan: el tope es de turnos del asistente, no de lo que el cliente habla con una vendedora.
+   */
   delClienteDesde(desde: number): number {
-    return this.sql.uno<{ n: number }>("SELECT COUNT(*) AS n FROM mensajes WHERE rol = 'cliente' AND ts > ?", desde)?.n ?? 0;
+    return this.sql.uno<{ n: number }>("SELECT COUNT(*) AS n FROM mensajes WHERE rol = 'cliente' AND persona = 0 AND ts > ?", desde)?.n ?? 0;
+  }
+
+  /** Cuándo escribió por última vez alguien con ese rol (p. ej. una persona del equipo), o null. */
+  ultimoTsDe(rol: Rol): number | null {
+    return this.sql.uno<{ ts: number | null }>("SELECT MAX(ts) AS ts FROM mensajes WHERE rol = ?", rol)?.ts ?? null;
   }
 
   /** Los textos de los últimos `n` mensajes del cliente (para detectar repetidos). */

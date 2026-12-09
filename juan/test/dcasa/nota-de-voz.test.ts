@@ -82,7 +82,8 @@ describe("transcribir y leer imágenes, después del anti-spam y del tope diario
     await m.escribir("uno");
     await m.escribir("dos");
     expect((await m.escribir("", AUDIO)).accion).toBe("tope_diario");
-    expect((await m.escribir("", AUDIO)).accion).toBe("descanso");
+    // El tope pasó el chat a una persona: el asistente se calla y no gasta IA en transcribir.
+    expect((await m.escribir("", AUDIO)).accion).toBe("silencio");
     expect(veces.n).toBe(0);
   });
 
