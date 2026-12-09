@@ -336,16 +336,16 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
         nombre='enviar_pago_por_qr',
         descripcion='Le dice al cliente de la cola cómo pagar su cotización o venta, por el WHATSAPP DE SEGUIMIENTO '
                     '(el QR; nunca por el oficial), solo con lo que ya existe en el sistema: «web» (el enlace del '
-                    'pedido en el sitio), «tarjeta» o «yappy» (solo si están habilitadas), «transferencia» (la '
-                    'cuenta de los datos de la empresa) o «abono» (el primer abono de la mitad). No inventa datos ni '
-                    'montos: si una forma no está habilitada, te lo dice. NO confirma ningún pago: el cliente manda '
-                    'su comprobante y lo valida Caja.',
+                    'pedido en el sitio), «tarjeta» o «yappy» (solo si están habilitadas) o «abono» (el primer abono '
+                    "de la mitad). D'CASA ya no recibe transferencias. No inventa datos ni montos: si una forma no "
+                    'está habilitada, te lo dice. NO confirma ningún pago: el cliente manda su comprobante y lo valida '
+                    'Caja.',
         parametros={'caso_id': PARAM_CASO, 'orden_id': PARAM_ORDEN,
                     'como': {'type': 'string', 'enum': list(FORMAS_DE_PAGO), 'description': 'La forma de pago.'}},
         requeridos=['caso_id', 'orden_id', 'como'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
         confirma=True,   # sale por el QR: COMMIT por dentro, sin savepoint (ver ``@herramienta``)
-        ejemplos=['dile cómo pagar por transferencia → caso_id=12, orden_id=88, como=transferencia'],
+        ejemplos=['dile cómo pagar en abonos → caso_id=12, orden_id=88, como=abono'],
     )
     def _h_enviar_pago_por_qr(self, caso_id, orden_id, como):
         Caso, usuario, caso, accion = self._za_para_cerrar(caso_id)

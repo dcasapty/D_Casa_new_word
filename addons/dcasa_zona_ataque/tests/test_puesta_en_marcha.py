@@ -18,8 +18,9 @@ from ..models import puesta_en_marcha as PM
 from .common import AHORA
 from .common_medicion import MedicionCase
 
+# Sin «banco»: D'CASA ya no recibe transferencias (2026-12-09), así que no hace falta una cuenta para el cliente.
 CLAVES = ['personas', 'boton_rojo', 'agentes', 'qr', 'tope_dia', 'tope_hora', 'worker', 'vuelta_juan', 'descuento',
-          'banco', 'pagos', 'sofia', 'senales', 'comision', 'telegram']
+          'pagos', 'sofia', 'senales', 'comision', 'telegram']
 SALUD_DE_JUAN = {'ok': True, 'version': 'a1b2c3d4e5f6', 'canales': SALUD_QR['canales']}
 CUENTA = '0099-TRANSFERENCIA-7788'
 TOKEN_DE_TELEGRAM = '123456:token-de-telegram-que-no-se-ve'
@@ -206,17 +207,27 @@ class TestPuestaEnMarcha(MedicionCase):
         self.assertEqual(item['estado'], 'falta')
         self.assertEqual(item['accion']['tipo'], 'ninguna')
 
-    def test_cuenta_bancaria(self):
+    def test_la_transferencia_ya_no_se_ofrece_ni_pide_cuenta_bancaria(self):
+        """D'CASA ya no recibe transferencias (2026-12-09): ni la cuenta de la empresa es algo que «falta», ni la
+        transferencia sale entre las formas que se ofrecen, aunque la empresa tenga su cuenta cargada."""
         empresa = self.env.company.partner_id
         empresa.bank_ids.unlink()
-        self.assertEqual(self.estado('banco'), 'falta')
+        sin_cuenta = self.lista()
         self.env['res.partner.bank'].create({'acc_number': CUENTA, 'partner_id': empresa.id})
-        item = self.item('banco')
-        self.assertEqual(item['estado'], 'listo')
-        self.assertIn('7788', item['valor'])
-        self.assertNotIn(CUENTA, json.dumps(self.lista()), 'solo los últimos números de la cuenta')
-        self.assertEqual(item['accion']['tipo'], 'registro')
-        self.assertEqual(item['accion']['destino'], f'res.partner:{empresa.id}')
+        con_cuenta = self.lista()
+        for datos in (sin_cuenta, con_cuenta):
+            claves = [i['clave'] for g in datos['grupos'] for i in g['items']]
+            self.assertNotIn('banco', claves)
+            texto = json.dumps(datos, ensure_ascii=False).lower()
+            self.assertNotIn('transferencia', texto.replace('transferencias ya no se reciben', ''), 'solo el aviso')
+            self.assertNotIn('cuenta bancaria', texto)
+            self.assertNotIn('7788', texto)
+        self.assertEqual(sin_cuenta['conteos'], con_cuenta['conteos'], 'la cuenta del banco no cambia nada aquí')
+        pagos = self.item('pagos')
+        self.assertNotIn('Transferencia', pagos['valor'])
+        self.assertIn('Transferencias ya no se reciben', pagos['que_es'])
+        self.assertNotIn('transferencia', pagos['que_pasa_si_falta'].lower())
+        self.assertFalse(hasattr(self.Caso, '_pm_chequeo_banco'))
 
     def test_formas_de_pago(self):
         Caso = type(self.Caso)
@@ -225,6 +236,7 @@ class TestPuestaEnMarcha(MedicionCase):
         self.assertEqual(sin_tienda['estado'], 'opcional')
         self.assertIn('Sitio web', sin_tienda['valor'])
         self.assertNotIn('Yappy', sin_tienda['valor'])
+        self.assertEqual(sin_tienda['valor'], 'Sitio web, Abonos')
         con_yappy = self.env['payment.provider'].new({})
         with patch.object(Caso, '_za_proveedor_en_linea', side_effect=lambda c: con_yappy if c == 'yappy' else
                           self.env['payment.provider']):
@@ -294,10 +306,10 @@ class TestPuestaEnMarcha(MedicionCase):
     # ------------------------------------------------------------------
 
     def test_un_chequeo_roto_sale_en_cuidado_y_no_tira_la_lista(self):
-        with patch.object(type(self.Caso), '_pm_chequeo_banco', side_effect=RuntimeError('algo se rompió')):
+        with patch.object(type(self.Caso), '_pm_chequeo_pagos', side_effect=RuntimeError('algo se rompió')):
             datos = self.lista()
-        banco = next(i for g in datos['grupos'] for i in g['items'] if i['clave'] == 'banco')
-        self.assertEqual((banco['estado'], banco['valor']), ('cuidado', 'No pude comprobarlo'))
+        pagos = next(i for g in datos['grupos'] for i in g['items'] if i['clave'] == 'pagos')
+        self.assertEqual((pagos['estado'], pagos['valor']), ('cuidado', 'No pude comprobarlo'))
         self.assertNotIn('algo se rompió', json.dumps(datos), 'el error técnico no se le enseña a nadie')
         self.assertEqual(sum(len(g['items']) for g in datos['grupos']), len(CLAVES), 'las demás cosas salen igual')
 

@@ -451,10 +451,15 @@ class TestMandarPorElQrComoAgente(AgenteCierreCase):
         self.assertIn('abonos', abono['texto_enviado'])
         self.assertIn('comprobante', abono['nota_del_pago'])
 
-    def test_la_transferencia_sin_cuenta_en_la_empresa_no_inventa_datos(self):
+    def test_la_transferencia_ya_no_se_ofrece_ni_con_la_cuenta_de_la_empresa(self):
+        """D'CASA ya no recibe transferencias (2026-12-09): el agente recibe el motivo y no sale nada."""
         orden = self.cotizada_por_la_persona()
-        self.assertIn('No hay una cuenta bancaria', self.mal(self.agente_zona, 'enviar_pago_por_qr', {
-            'caso_id': self.caso.id, 'orden_id': orden.id, 'como': 'transferencia'}))
+        self.env['res.partner.bank'].create({'acc_number': '04-0202-998877',
+                                             'partner_id': self.env.company.partner_id.id})
+        error = self.mal(self.agente_zona, 'enviar_pago_por_qr', {
+            'caso_id': self.caso.id, 'orden_id': orden.id, 'como': 'transferencia'})
+        self.assertIn("D'CASA ya no recibe transferencias", error)
+        self.assertNotIn('998877', error)
         self.assertFalse(self.envios())
 
     def test_la_factura_publicada_del_cliente_sale_en_pdf(self):

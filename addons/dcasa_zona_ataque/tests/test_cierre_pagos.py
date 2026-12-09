@@ -11,6 +11,7 @@ from odoo.addons.dcasa_sofia.tests.test_sofia_qr import SALUD_QR_CAIDO
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
+from ..models.cierre_api import FORMAS_DE_PAGO
 from .common import AHORA
 from .test_cierre_comun import CierreCase
 
@@ -210,7 +211,7 @@ class TestEnviarPago(PagosCase):
 
     def test_cada_forma_valida_y_las_que_no_existen(self):
         _p, caso, orden = self.preparar()
-        for como in ('', 'efectivo', None, 5, 'YAPPY'):
+        for como in ('', 'efectivo', None, 5, 'YAPPY', 'TRANSFERENCIA'):
             with self.assertRaisesRegex(UserError, 'formas de pago'):
                 self.za.za_enviar_pago(caso.id, orden.id, como)
         self.assertFalse(self.envios())
@@ -252,24 +253,35 @@ class TestEnviarPago(PagosCase):
             self.assertFalse(self.Caso._za_proveedor_en_linea('custom'))
         self.assertFalse(self.Caso._za_proveedor_en_linea('proveedor_que_no_existe'))
 
-    def test_transferencia_sin_cuenta_en_los_datos_de_la_empresa_no_inventa_nada(self):
-        _p, caso, orden = self.preparar()
-        self.empresa.partner_id.bank_ids.unlink()
-        with self.assertRaisesRegex(UserError, 'no inventa datos de transferencia'):
-            self.za.za_enviar_pago(caso.id, orden.id, 'transferencia')
-        self.assertFalse(self.envios())
-
-    def test_transferencia_con_la_cuenta_de_la_empresa(self):
+    def test_la_transferencia_ya_no_se_ofrece_aunque_la_empresa_tenga_su_cuenta(self):
+        """D'CASA ya no recibe transferencias (2026-12-09): se rechaza con su motivo, no sale nada al cliente, no se
+        anota nada en el libro y la cuenta de la empresa no aparece en ningún lado."""
         _p, caso, orden = self.preparar()
         banco = self.env['res.bank'].create({'name': 'Banco de Prueba'})
         self.env['res.partner.bank'].create({
             'acc_number': '04-0202-998877', 'partner_id': self.empresa.partner_id.id, 'bank_id': banco.id,
             'acc_holder_name': 'Muebles de Prueba S.A.'})
-        self.za.za_enviar_pago(caso.id, orden.id, 'transferencia')
-        texto = self.ultimo_envio()['texto']
-        for pieza in ('Banco de Prueba', 'Muebles de Prueba S.A.', '04-0202-998877',
-                      f'En la referencia pon {orden.name}', 'mándame aquí el comprobante'):
-            self.assertIn(pieza, texto)
+        notas_antes = len(self.eventos(caso, 'nota'))
+        venta_antes = (orden.state, orden.dcasa_za_caso_id, orden.write_date)
+        with self.assertRaisesRegex(UserError, "D'CASA ya no recibe transferencias: usa el sitio web, tarjeta, Yappy o "
+                                               'abonos.'):
+            self.za.za_enviar_pago(caso.id, orden.id, 'transferencia')
+        self.assertFalse(self.envios())
+        self.assertEqual(len(self.eventos(caso, 'nota')), notas_antes, 'nada en el libro de la Zona')
+        orden.invalidate_recordset()
+        self.assertEqual((orden.state, orden.dcasa_za_caso_id, orden.write_date), venta_antes, 'la venta no se toca')
+        self.assertNotIn('transferencia', FORMAS_DE_PAGO)
+        # Ni por la puerta de adentro: el texto de pago no cae en otra forma (p. ej. el abono) por descarte.
+        with self.assertRaisesRegex(UserError, 'formas de pago'):
+            self.Caso._za_texto_de_pago(orden, 'transferencia')
+
+    def test_tarjeta_y_yappy_apagados_ya_no_mandan_a_transferir(self):
+        _p, caso, orden = self.preparar()
+        for como in ('tarjeta', 'yappy'):
+            with self.assertRaises(UserError) as error:
+                self.za.za_enviar_pago(caso.id, orden.id, como)
+            self.assertIn('Usa el sitio web o los abonos', str(error.exception), como)
+            self.assertNotIn('transferencia', str(error.exception).lower(), como)
 
     def test_si_la_guardia_le_quita_la_cuenta_o_el_enlace_no_se_manda_a_medias(self):
         _p, caso, orden = self.preparar()

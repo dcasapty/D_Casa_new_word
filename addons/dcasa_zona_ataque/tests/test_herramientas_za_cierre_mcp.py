@@ -67,7 +67,10 @@ class TestListaYEsquemaDelCierre(McpCierreCase):
         self.assertEqual(set(propiedades), {'producto_id', 'cantidad', 'descuento_pct', 'elecciones'})
         pago = herramientas['enviar_pago_por_qr']['inputSchema']
         self.assertEqual(pago['required'], ['caso_id', 'orden_id', 'como'])
-        self.assertEqual(pago['properties']['como']['enum'], ['web', 'tarjeta', 'yappy', 'transferencia', 'abono'])
+        # Sin transferencia: D'CASA ya no la recibe (2026-12-09); la descripción no la ofrece como forma.
+        self.assertEqual(pago['properties']['como']['enum'], ['web', 'tarjeta', 'yappy', 'abono'])
+        self.assertNotIn('«transferencia»', herramientas['enviar_pago_por_qr']['description'])
+        self.assertIn("D'CASA ya no recibe transferencias", herramientas['enviar_pago_por_qr']['description'])
         propuesta = herramientas['proponer_comprobante']['inputSchema']
         self.assertEqual((propuesta['required'], propuesta['properties']['cuadra']['type']),
                          (['comprobante_id', 'cuadra'], 'boolean'))
