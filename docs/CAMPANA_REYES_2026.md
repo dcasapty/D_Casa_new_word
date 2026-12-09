@@ -493,3 +493,40 @@ estaban vacías, así que vuelven a quedar vacías:
 - Yo había recomendado encender el interruptor de combos. Es mejor dejarlo apagado: no afecta a los combos de Reyes, que
   son productos aparte, y respeta la decisión del 16/11.
 - Yo contaba 22 camas; son 24 (con las 3 de la Queen 805).
+
+## 7. Combos de Reyes en la cotización, mientras se construye el precio del combo en la campaña (desde el 9/12)
+
+Sin productos combo. Gerencia enciende en «Campaña del sitio» el interruptor **«La campaña también rebaja los combos»**:
+con eso, una de las 24 camas armada con un colchón que tiene precio en combo va a su precio de Reyes (no al normal) y el
+colchón a su precio en combo. La vendedora solo ajusta el precio del colchón al de la tabla. Colchones de los 5 combos
+King y Full UP004/801: DR-1024 y First Class Full (opción B, la recomendada; mismo precio del PDF, ahorro real, con
+existencia y publicados). Si se eligen los del PDF, cambian esas 5 filas. Cuando el precio del combo esté en la campaña,
+el sistema lo pone solo y este mensaje se retira.
+
+Mensaje para las vendedoras:
+
+```text
+*Combos de Reyes Magos (cama + colchón) — desde hoy*
+
+1. En la cotización agrega la cama y su colchón de la tabla (con «Agregar un producto» o con el botón «Armar combo cama + colchón»). Una cama y un colchón por combo, en la misma cotización.
+2. La cama sale sola a su precio de Reyes: no la toques.
+3. Cuando la cotización ya tenga todo, en la línea del colchón escribe el «Precio del colchón» de la tabla (sin ITBMS). Así el combo queda en su precio de Reyes.
+4. Revisa que la cama + el colchón den el «Total» de la tabla.
+5. Si el sistema no te deja bajar el colchón porque pasa tu tope, pide la clave a Gerencia, como con cualquier descuento.
+6. Si el cliente quiere otro colchón, no es el combo de Reyes: la cama va a su precio de Reyes y el colchón a su precio.
+7. Si el colchón está en 0, se vende igual: Caja avisa cuándo llega.
+
+Cama (todos sus colores) | Colchón | Precio del colchón | Total sin ITBMS | Total con ITBMS
+King 6877 | DR-1024 Dr Dream King | 290.00 | 379.99 | 406.59
+King N-F12002 | DR-1024 Dr Dream King | 290.00 | 389.99 | 417.29
+King 2806 | DR-1024 Dr Dream King | 295.00 | 409.99 | 438.69
+Queen UP004 | DSRSOQ Dulces Sueños Queen | 175.00 | 259.99 | 278.19
+Queen Y0300300 | DSRSOQ Dulces Sueños Queen | 170.00 | 279.99 | 299.59
+Queen 805 | DSRSOQ Dulces Sueños Queen | 175.00 | 289.99 | 310.29
+Full 6220 | IM-2002 Imperial Full | 85.00 | 159.99 | 171.19
+Full UP004 | First Class Full (CLFCCVTR00LBE547510P) | 140.00 | 229.99 | 246.09
+Full 801 | First Class Full (CLFCCVTR00LBE547510P) | 140.00 | 269.99 | 288.89
+Twin 2201 | IM-2001 Imperial Twin | 70.00 | 139.99 | 149.79
+Twin 801 | IM-2001 Imperial Twin | 65.00 | 154.99 | 165.84
+Twin baúl ML-1505 | IM-2001 Imperial Twin | 60.00 | 199.99 | 213.99
+```
