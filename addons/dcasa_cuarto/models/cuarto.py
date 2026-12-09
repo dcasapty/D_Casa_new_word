@@ -272,7 +272,7 @@ class DcasaCuarto(models.AbstractModel):
         """``{ok, causa, imagen_base64, costo_usd}`` con todo ya validado. ``ok`` falso: ``causa`` de lista cerrada."""
         respuesta = self.env['dcasa.juan.cliente'].sudo()._pedir(
             'POST', '/odoo/cuarto',
-            {'proveedor': self._proveedor(), 'intento': intento, 'tope_mes_usd': self._tope_mes(),
+            {'proveedor': self._proveedor(), 'intento': intento, 'costo_por_llamada_usd': self._costo_por_llamada(),
              'cuarto': {'mime': 'image/jpeg', 'base64': base64.b64encode(cuarto).decode()},
              'producto': {'mime': 'image/jpeg', 'base64': base64.b64encode(producto).decode()}},
             timeout=TIMEOUT_CUARTO)
@@ -284,7 +284,10 @@ class DcasaCuarto(models.AbstractModel):
             _logger.info('Previsualiza tu cuarto: el Worker no hizo la imagen (%s).', causa)
             costo = cuerpo.get('costo_usd')
             valido = isinstance(costo, (int, float)) and not isinstance(costo, bool) and costo >= 0
-            return {'ok': False, 'causa': causa, 'imagen_base64': None, 'costo_usd': float(costo) if valido else 0.0}
+            costo = float(costo) if valido else 0.0
+            if causa == 'tardo' and not costo:
+                costo = self._costo_por_llamada()   # no sabemos si Meta alcanzó a cobrarla: se cuenta (más seguro)
+            return {'ok': False, 'causa': causa, 'imagen_base64': None, 'costo_usd': costo}
         imagen, costo = cuerpo.get('imagen_base64'), cuerpo.get('costo_usd')
         if not isinstance(imagen, str) or not imagen:
             return {'ok': False, 'causa': 'error', 'imagen_base64': None, 'costo_usd': 0.0}
@@ -385,6 +388,11 @@ class DcasaCuarto(models.AbstractModel):
         try:
             imagen = base64.b64decode(respuesta['imagen_base64'], validate=True)
         except (ValueError, TypeError):
+            self._anotar(uso_id, resultado='falla', motivo='imagen_rota')
+            return {'estado': 'no_ahora'}
+        try:
+            imagen, _mime = guardia.preparar_resultado(imagen)
+        except guardia.ImagenNoValida:
             self._anotar(uso_id, resultado='falla', motivo='imagen_rota')
             return {'estado': 'no_ahora'}
         ok, motivo, detalle = guardia.revisar(cuarto, imagen, nuestro)

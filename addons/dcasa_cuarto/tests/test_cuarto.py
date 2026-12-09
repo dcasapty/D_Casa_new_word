@@ -370,3 +370,51 @@ class TestPrevisualizaTuCuarto(TransactionCase):
             self.Param.set_param('dcasa_cuarto.modo', 'publico')
         with self.assertRaises(AccessError):
             self.env['dcasa.cuarto.ajustes'].with_user(self.vendedora).create({}).execute()
+
+    # --- la conversación con el Worker ---------------------------------------------------------
+
+    def _worker(self, respuesta):
+        vistos = []
+
+        def falso(modelo_, metodo, ruta, datos=None, timeout=None):
+            vistos.append((metodo, ruta, datos, timeout))
+            return respuesta
+        return vistos, patch.object(type(self.env['dcasa.juan.cliente']), '_pedir', falso)
+
+    def test_al_worker_solo_viajan_las_dos_imagenes_y_numeros_fijos(self):
+        ok = {'conectado': True, 'estado_http': 200, 'error': None, 'causa': None,
+              'cuerpo': {'ok': True, 'imagen_base64': _resultado_bueno_b64(), 'costo_usd': 0.01}}
+        vistos, parche = self._worker(ok)
+        with parche:
+            self.assertEqual(self._generar()['estado'], 'listo')
+        metodo, ruta, datos, timeout = vistos[0]
+        self.assertEqual((metodo, ruta, timeout), ('POST', '/odoo/cuarto', modelo.TIMEOUT_CUARTO))
+        self.assertEqual(sorted(datos), ['costo_por_llamada_usd', 'cuarto', 'intento', 'producto', 'proveedor'])
+        self.assertEqual(sorted(datos['cuarto']), ['base64', 'mime'])
+        self.assertEqual(datos['proveedor'], 'muse')
+
+    def test_si_el_worker_no_contesta_a_tiempo_se_cuenta_una_llamada_por_si_acaso(self):
+        vistos, parche = self._worker({'conectado': False, 'estado_http': None, 'cuerpo': {}, 'causa': 'tardo',
+                                       'error': 'El Worker de Juan tardó demasiado.'})
+        with parche:
+            self.assertEqual(self._generar()['estado'], 'no_ahora')
+        self.Uso.invalidate_model()
+        self.assertAlmostEqual(self.Uso.search([], limit=1).costo_usd, 0.01)
+
+    def test_una_causa_rara_del_worker_se_vuelve_error(self):
+        vistos, parche = self._worker({'conectado': True, 'estado_http': 200, 'error': None, 'causa': None,
+                                       'cuerpo': {'ok': False, 'causa': '<script>alert(1)</script>'}})
+        with parche:
+            resultado = self.Cuarto._llamar_proveedor(b'a', b'b', 1)
+        self.assertEqual(resultado['causa'], 'error')
+
+    def test_el_resultado_se_guarda_como_jpeg_sin_metadatos(self):
+        imagen = _cuarto()
+        ImageDraw.Draw(imagen).rectangle([200, 250, 460, 400], fill=CAMA)
+        crudo = io.BytesIO()
+        imagen.save(crudo, 'PNG')   # Muse puede devolver PNG
+        with self._ia(base64.b64encode(crudo.getvalue()).decode()):
+            token = self._generar()['token']
+        guardado, mime = self.env['dcasa.cuarto.imagen']._dcasa_leer(token, 'despues')
+        self.assertEqual(mime, 'image/jpeg')
+        self.assertEqual(Image.open(io.BytesIO(guardado)).format, 'JPEG')

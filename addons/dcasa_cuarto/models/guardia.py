@@ -176,6 +176,16 @@ def preparar_cuarto(datos, lado_max=1280):
     return salida.getvalue(), 'image/jpeg'
 
 
+def preparar_resultado(datos, lado_max=1600):
+    """El resultado de la IA, listo para guardar y mostrar: JPEG sin metadatos de a lo más ``lado_max`` px.
+    Lanza ``ImagenNoValida`` si no se puede abrir."""
+    imagen = abrir(datos)
+    imagen.thumbnail((lado_max, lado_max), Image.Resampling.LANCZOS)
+    salida = io.BytesIO()
+    imagen.save(salida, 'JPEG', quality=90, optimize=True)
+    return salida.getvalue(), 'image/jpeg'
+
+
 def preparar_producto(datos, lado_max=1024):
     """La foto de nuestro producto, en JPEG de a lo más ``lado_max`` px (fondo blanco si traía transparencia)."""
     imagen = Image.open(io.BytesIO(datos))
