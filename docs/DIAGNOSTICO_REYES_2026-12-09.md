@@ -98,10 +98,29 @@ por medida: Twin $75, Full $87, Queen $159, King $210), y eso no da la lista del
 
 ### Otros fallos de Juan (su problema 5)
 
-PENDIENTE: lo está revisando una revisión aparte; se completa aquí.
+Revisado conversación por conversación y en el código de Juan. Tres son ciertos tal cual, siete en parte, y en dos la
+causa es otra.
+
+| Lo que dice | Veredicto | Lo que pasa de verdad | Arreglo |
+|---|---|---|---|
+| Nota interna enviada al cliente (537) | **Cierto, y más amplio** | 4 veces «[No responder: …]» entre 11:49 y 11:50. El mismo fallo (Juan copia la marca interna «[Vendedora]») salió en 5 chats más desde noviembre (10510, 6667, 2404, 1312, 1366). Causa: se acabó la pausa de la vendedora, el chat volvió a Juan y él «decidió callar», pero no tiene forma de no decir nada; el filtro de salida no revisa esas marcas. | Filtro de salida que no deje pasar texto entre corchetes ni notas internas, y una salida real de «no responder». **Va primero:** le llega al cliente. |
+| Contesta cada «Ok» con «quedas con …» (836) | En parte | 7 mensajes entre 9:59 y 10:12. Pero nadie tenía el chat: la vendedora nombrada escribió por última vez el 3/12. Juan ve el historial sin fechas y creyó que seguía a cargo. Tras el pase de las 10:13 **nadie contestó**: ese es el pase que no llegó. | Darle a Juan quién atiende ahora y la fecha del último mensaje de la vendedora; no gastar un turno en un «Ok» suelto. |
+| Pase a vendedora que no llega (13768, 13942) | En parte | 13768: la vendedora llegó a los 38 minutos; 13942: a los 20. Lento, pero llegaron. Hoy hubo 55 reasignaciones «porque no contestó» y una vendedora tenía 6 clientes esperando (el tope es 3). | Aviso a Gerencia si un pase pasa N minutos sin respuesta, y que no vuelva solo a Juan. |
+| Niega productos que existen (13610, 1790, 13735, 13797, 13790) | Cierto en 4; **13790 no** (ahí Juan sí la encontró y cotizó S02727) | Juan busca palabra por palabra en el nombre, y los nombres van en inglés: «gris» no encuentra «DARK GREY» ni «LIGTH GREY» (además, mal escrito). Prueba: «cama full gris» da 0 y «cama full grey» da 9. Con foto sí la encuentra porque lee el código. | Sinónimos de colores español–inglés y corregir «LIGTH». Que Juan pueda buscar por precio («la de 79»). |
+| Ofrece transferencia (13508, 13626, 13745) | **Los textos, ciertos; la decisión, sin rastro** | Lo dice la entrada 7 «Formas de pago» (encendida desde el 16/10): «Aceptamos efectivo, Yappy, tarjetas y transferencias». Salió en más de 160 chats. La web también tiene pago por transferencia. No encontré escrita la decisión de quitarla. | Si Abrinay la confirma (D5): cambiar la entrada 7, el pago de la web y la pregunta frecuente juntos. |
+| Corta al cliente que objeta (13508) | **La causa es otra** | Es el tope antispam: 50 mensajes del cliente en 24 h y después 12 horas de descanso. Coincidió con la objeción; no fue por ella. Además, el cliente no esperó 9 horas: la vendedora le contestó a las 18:38 (con un dato de zona equivocado), y fue él quien volvió 9 horas después. | Que no cuenten los mensajes que atiende una vendedora, y un texto más amable. |
+| Reglas de abono distintas (13729, 13793) | En parte | **Juan es el que cumple la regla**: 50 % y un mes, la entrada 17 y la decisión contable A3. Lo de «mayor a $100» y «tendría que ser con colchón» lo dijo una vendedora y no está en ningún lado. Conflicto escondido: la hoja impresa de «Condiciones de abono» dice que no se abona mercancía en oferta, y Juan ofrece abono en camas de Reyes. | Abrinay fija una sola regla (D6), incluido si se abona en oferta; se alinean la entrada 17, la hoja y las vendedoras. |
+| Duración de la oferta (13929) | **No es fallo** | «Hasta agotar existencias» sin fecha es justo lo decidido el 9/12 (entrada 77). | Nada. |
+| Ficha duplicada de la Queen beige (13734) | En parte | No es duplicada: son tres camas distintas (812QBE $159.99, 811QBE $161.99 y 908QBE $159.99), con nombres casi iguales y sin el modelo. | Poner el modelo en el nombre (811, 812, 908); no unirlas. |
+
+Visto de paso: en 13745 Juan calculó el envío a «Casa Colón (Bella Vista)» para un cliente de Cristóbal, Colón. La
+herramienta de envíos escogió el lugar equivocado.
 
 ### Observaciones menores
 
+- **Pregunta frecuente de la web, cierto:** dice «Transferencia bancaria, Yappy o en la tienda (efectivo o Yappy)» (la
+  entrada 7 dice que también tarjeta) y «al interior todavía no», cuando la entrada 19 y las vendedoras ya envían al
+  interior por encomienda. Es texto del sitio: se cambia con el «sí» de Abrinay.
 - La Queen 6220 no está en la lista y no tiene precio de Reyes. Así lo dice el PDF; lo confirma Abrinay (D4).
 - Full 6220: en existencia hay 321 (beige 85, gris oscuro 147, gris claro 35, rosada 54). Ella contó 290 «libres», que es lo que queda tras lo apartado. La lista del jefe dice 344. La diferencia es de conteo, no de precio.
 
@@ -121,6 +140,8 @@ PENDIENTE: lo está revisando una revisión aparte; se completa aquí.
   - Se re-cotizan las 10 de arriba y las de días anteriores que salgan.
   - S02746: decidir si se le devuelven los $5.35 de diferencia (con ITBMS).
 - **D4. Queen 6220 fuera de la oferta.** Confirmar.
+- **D5. Transferencia bancaria.** ¿Se deja de ofrecer? Hoy la ofrecen la entrada 7, la web y el pago en línea.
+- **D6. Abono.** Una sola regla: el 50 % y un mes que ya dice el sistema, o la de las vendedoras. ¿Se abona en oferta?
 
 ### Hoy, sin programar
 
@@ -147,10 +168,15 @@ Cada paso con pruebas y con revisión aparte cuando toca dinero. Las capturas y 
 - **B4. Precio viejo a la vista:** una cotización abierta con un producto de campaña a otro precio lo avisa y se actualiza
   con un botón.
 - **B5. Aviso a vendedoras al activar una campaña** (opcional).
-- **B6. Los fallos de Juan del problema 5** (abajo, con su orden).
+- **B6. Los fallos de Juan del problema 5**, en este orden:
+  1. La nota interna que le llega al cliente.
+  2. Quién atiende ahora y desde cuándo, más no contestar un «Ok» suelto.
+  3. Colores en español e inglés, y buscar por precio.
+  4. El tope antispam sin los mensajes de la vendedora.
+  5. El aviso por pase sin respuesta.
 
-**Orden sugerido:** primero lo de «Hoy», después B1 + B2 + B3 juntos, después B4, B5 y B6. Si en B6 hay algo que le llega
-mal al cliente, va primero.
+**Orden sugerido:** primero lo de «Hoy» y el arreglo de la nota interna (B6.1), que le llega al cliente. Después
+B1 + B2 + B3 juntos, y luego B4, el resto de B6 y B5.
 
 **Riesgo:** B1 y B2 tocan cuánto se cobra. Van con pruebas de cada uno de los 12 combos, revisión aparte y una cotización
 de prueba en staging antes de producción.
