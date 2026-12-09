@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Al instalar: sitio en español, pagos (Yappy, transferencia, al recibir), entregas
-         (retiro en tienda, domicilio por cotizar) y dirección para Panamá. En bases ya
+    <!-- Al instalar: sitio en español, pagos (Yappy y en la tienda; la transferencia queda apagada desde el
+         2026-12-09), entregas (retiro en tienda, domicilio por cotizar) y dirección para Panamá. En bases ya
          instaladas lo aplica la migración 19.0.1.6.0; después, lo que la dueña cambie se respeta. -->
     <data noupdate="1">
         <function model="website" name="_dcasa_configurar_tienda"/>
