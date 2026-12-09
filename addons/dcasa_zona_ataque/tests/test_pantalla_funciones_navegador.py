@@ -286,20 +286,26 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             await clic('.o_za_cv_mandar_cotizacion');
             await esperar(() => document.querySelector('.o_za_cv_exito') && !cargando(), 'el aviso de que salió');
             await esperar(() => aqui('.o_za_msg', 'Aquí tienes tu cotización'), 'la cotización en el chat');
-            // Pagar en el sitio y por transferencia salen; tarjeta y Yappy no están habilitados todavía: el error claro
+            // Las formas de pago: sitio, tarjeta, Yappy y abonos. Transferencia ya no (D'CASA ya no la recibe), aunque
+            // la empresa tenga su cuenta cargada.
+            const formas = [...document.querySelectorAll('.o_za_cv_pago')].map((b) => b.dataset.forma).join();
+            if (formas !== 'web,tarjeta,yappy,abono') { throw new Error('Las formas de pago: ' + formas); }
+            if (aqui('.o_za_cv_pagos button', 'Transferencia')) { throw new Error('No debía haber botón de Transferencia'); }
+            // Pagar en el sitio sale; tarjeta y Yappy no están habilitados todavía: el error claro
             await clic('.o_za_cv_pago[data-forma=web]');
             await esperar(() => aqui('.o_za_msg', 'pagarlo directo en nuestro sitio'), 'el enlace de pago en el chat');
-            await clic('.o_za_cv_pago[data-forma=transferencia]');
-            await esperar(() => aqui('.o_za_msg', 'transferencia'), 'los datos de transferencia en el chat');
             await clic('.o_za_cv_pago[data-forma=tarjeta]');
             await esperar(() => document.querySelector('.o_za_cv_pago[data-forma=tarjeta]').disabled, 'que la tarjeta se apague');
-            if (!texto(document.querySelector('.o_za_cv_no_disponibles')).includes('no está habilitado todavía')) { throw new Error('Falta el motivo: ' + texto(document.querySelector('.o_za_cv_no_disponibles'))); }
+            const motivo = texto(document.querySelector('.o_za_cv_no_disponibles'));
+            if (!motivo.includes('no está habilitado todavía')) { throw new Error('Falta el motivo: ' + motivo); }
+            if (/transferencia/i.test(motivo)) { throw new Error('El motivo ya no manda a transferir: ' + motivo); }
             if (document.querySelector('.o_za_cv_pago[data-forma=web]').disabled) { throw new Error('Una forma que sí sale no se apaga'); }
             sinErrores();
         """, timeout=240)
         envios = [e['texto'] for e in self.envios_al_worker()]
         self.assertTrue(any('cotización' in t for t in envios), envios)
-        self.assertTrue(any('0000-PRUEBA' in t for t in envios), 'los datos de transferencia son los de la empresa')
+        self.assertFalse(any('0000-PRUEBA' in t or 'transferencia' in t.lower() for t in envios),
+                         'ningún dato de transferencia sale al cliente')
         orden.invalidate_recordset()
         self.assertEqual(orden.state, 'sent')
         factura = self.confirmada_y_facturada(orden)

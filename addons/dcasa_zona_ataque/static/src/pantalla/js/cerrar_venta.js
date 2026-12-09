@@ -29,7 +29,7 @@ const ESPERA_DE_BUSQUEDA = 350;
 const MAX_RESULTADOS = 8;
 const MAX_CANTIDAD = 999;
 /** Lo que dice el servidor cuando una forma de pago todavía no está encendida en esta instalación. */
-const NO_HABILITADA = /no está habilitado|No hay una cuenta/i;
+const NO_HABILITADA = /no está habilitado/i;
 
 /**
  * Las líneas de una cotización agrupadas como se ven: cada producto con sus piezas (si es un combo). Quita el envío (va

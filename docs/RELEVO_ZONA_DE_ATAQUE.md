@@ -133,9 +133,9 @@ escribiéndole a todos cada 29 días— está programada y **apagada**: `SOLO_RE
 ## Lo que NUNCA se probó
 
 WhatsApp real y el puente real: todo se probó con un Worker simulado. Los ejemplos de mensajes de Juan que se le
-mostraron a la dueña eran ilustrativos, no salida real de un modelo (no hay llave de modelo en este entorno). Para
-**transferencias** hay que cargar la cuenta bancaria en el contacto de la empresa (`company.partner_id.bank_ids`). Para
-encender la Zona: puente con `LIMITE_FRIOS_DIA=0` desplegado y, después, `qr_primeros_por_dia=0`; Juan se despliega
+mostraron a la dueña eran ilustrativos, no salida real de un modelo (no hay llave de modelo en este entorno). La Zona
+**ya no ofrece transferencias** (2026-12-09, «quitarla de todo»): no hace falta cargar la cuenta bancaria de la empresa
+para la Zona. Para encender la Zona: puente con `LIMITE_FRIOS_DIA=0` desplegado y, después, `qr_primeros_por_dia=0`; Juan se despliega
 **antes** que Odoo; la dueña llena sus ajustes (tope por hora, descuento máximo, comisión, minutos de vuelta a Juan) con la
 pantalla «Puesta en marcha». Receta de producción (solo con su «sí»): PR con `[skip ci]` squash, Desplegar con
 `imagen_digest` y `app_version`, `respaldo_previo=true`, revisar `/dcasa/salud`, y `git merge -s ours origin/main`.

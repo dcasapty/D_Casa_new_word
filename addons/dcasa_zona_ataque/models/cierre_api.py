@@ -15,9 +15,10 @@ clic, reintento del MCP) no sale dos veces. Los errores son ``UserError`` o ``Ac
 * ``za_enviar_foto_catalogo(caso_id, producto_id, fotos=None, texto=None)`` — fotos de un producto publicado, con su
   pie (nombre, precio «+ ITBMS», medidas y enlace).
 * ``za_enviar_pago(caso_id, orden_id, como)`` — cómo pagar, con lo que YA existe: ``web`` (el enlace del pedido en el
-  sitio), ``tarjeta`` (Tilopay) o ``yappy`` (Yappy directo), solo si esa forma está habilitada para el público;
-  ``transferencia`` (la cuenta bancaria de los datos de la empresa) y ``abono`` (la regla del primer abono que ya
-  rige). No inventa datos bancarios ni montos: si una forma no está habilitada en esta instalación, el error lo dice.
+  sitio), ``tarjeta`` (Tilopay) o ``yappy`` (Yappy directo), solo si esa forma está habilitada para el público, y
+  ``abono`` (la regla del primer abono que ya rige). No inventa montos: si una forma no está habilitada en esta
+  instalación, el error lo dice. D'CASA ya no recibe transferencias (decisión del 2026-12-09): ``transferencia`` se
+  rechaza con ese motivo y nunca salen datos bancarios.
 * ``za_enviar_factura(caso_id, factura_id)`` — la factura publicada del cliente en PDF por el QR (la misma puerta que
   ya usan las vendedoras).
 * ``za_enviar_comprobante_a_caja(caso_id, mensaje_id, orden_id, forma=None)`` — el comprobante que mandó el cliente a
@@ -52,7 +53,11 @@ from .evento import CLAVE_ACCION_DE_BRIAN
 
 _logger = logging.getLogger(__name__)
 
-FORMAS_DE_PAGO = ('web', 'tarjeta', 'yappy', 'transferencia', 'abono')
+FORMAS_DE_PAGO = ('web', 'tarjeta', 'yappy', 'abono')
+# D'CASA ya no recibe transferencias (decisión del 2026-12-09, «quitarla de todo»): quien la pida recibe este motivo, no
+# la lista de formas. El comprobante sí conserva «Transferencia» (``comprobante.FORMAS``): un cliente pudo haber pagado
+# así antes del cambio y Caja tiene que reconocerlo.
+FORMA_RETIRADA = 'transferencia'
 ESTADOS_PARA_COBRAR = ('draft', 'sent', 'sale')
 # Dos pulsaciones de «Mandar la factura» en este rato mandan un solo PDF.
 MINUTOS_FACTURA_REPETIDA = 10
@@ -325,30 +330,18 @@ class ZaCasoCierre(models.Model):
         if como == 'tarjeta':
             if not self._za_proveedor_en_linea('tilopay'):
                 raise UserError(self.env._(
-                    'El pago con tarjeta por enlace (Tilopay) no está habilitado todavía en esta instalación. Usa '
-                    'transferencia o el sitio web, o pídele a Gerencia que lo encienda.'))
+                    'El pago con tarjeta por enlace (Tilopay) no está habilitado todavía en esta instalación. Usa el '
+                    'sitio web o los abonos, o pídele a Gerencia que lo encienda.'))
             return self.env._('Para pagar con tarjeta entra aquí, es seguro: %(enlace)s', enlace=enlace), [enlace]
         if como == 'yappy':
             if not self._za_proveedor_en_linea('yappy'):
                 raise UserError(self.env._(
                     'El pago con Yappy por enlace no está habilitado todavía en esta instalación (el número de Yappy '
-                    'de la tienda no está guardado en el sistema). Usa transferencia o el sitio web, o pídele a '
-                    'Gerencia que lo encienda.'))
+                    'de la tienda no está guardado en el sistema). Usa el sitio web o los abonos, o pídele a Gerencia '
+                    'que lo encienda.'))
             return self.env._('Para pagar con Yappy entra aquí: %(enlace)s', enlace=enlace), [enlace]
-        if como == 'transferencia':
-            empresa = orden.company_id
-            cuenta = empresa.partner_id.bank_ids.filtered('active')[:1]
-            if not cuenta or not cuenta.acc_number:
-                raise UserError(self.env._(
-                    'No hay una cuenta bancaria en los datos de la empresa (Ajustes › Empresas): el sistema no '
-                    'inventa datos de transferencia. Pídele a Gerencia que la agregue, o mándalos tú.'))
-            titular = cuenta.acc_holder_name or empresa.name
-            lineas = [self.env._('Para pagar por transferencia, estos son los datos de D\'CASA:')]
-            if cuenta.bank_id:
-                lineas.append(self.env._('Banco: %s', cuenta.bank_id.name))
-            lineas += [self.env._('A nombre de: %s', titular), self.env._('Cuenta: %s', cuenta.acc_number),
-                       self.env._('En la referencia pon %s.', numero), AVISO_COMPROBANTE]
-            return '\n'.join(lineas), [cuenta.acc_number]
+        if como != 'abono':   # nada cae en el abono por descarte (p. ej. la transferencia, que ya no se ofrece)
+            raise UserError(self.env._('«como» es una de estas formas de pago: %s.', ', '.join(FORMAS_DE_PAGO)))
         # abono: la regla del primer abono que ya rige (la mitad del total, ver dcasa_invoice)
         minimo = orden.currency_id.round(orden.amount_total * ANTICIPO_MINIMO)
         return self.env._(
@@ -358,13 +351,16 @@ class ZaCasoCierre(models.Model):
 
     @api.model
     def za_enviar_pago(self, caso_id, orden_id, como):
-        """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · transferencia · abono), por el QR."""
+        """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · abono), por el QR."""
         usuario = self._za_quien(escribe=True)
         return self._za_enviar_pago(caso_id, orden_id, como, usuario)
 
     @api.private
     @api.model
     def _za_enviar_pago(self, caso_id, orden_id, como, usuario, brian_accion=None):
+        if como == FORMA_RETIRADA:
+            raise UserError(self.env._(
+                "D'CASA ya no recibe transferencias: usa el sitio web, tarjeta, Yappy o abonos."))
         if como not in FORMAS_DE_PAGO:
             raise UserError(self.env._('«como» es una de estas formas de pago: %s.', ', '.join(FORMAS_DE_PAGO)))
         caso = self._za_caso_para(caso_id)

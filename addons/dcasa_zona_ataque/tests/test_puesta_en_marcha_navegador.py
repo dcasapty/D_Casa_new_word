@@ -49,7 +49,8 @@ class PuestaCase(PantallaCase):
 
     def setUp(self):
         super().setUp()
-        # Sin tope por hora, sin cuenta bancaria y sin Telegram: tres cosas en «falta», siempre las mismas.
+        # Sin tope por hora y sin Telegram: cosas en «falta», siempre las mismas. Sin cuenta bancaria: la cuenta ya no es
+        # parte de la lista (D'CASA ya no recibe transferencias), y así se ve que no hace falta.
         self.za_ajustes.rafaga_por_hora = 0
         self.env.company.partner_id.bank_ids.unlink()
 
@@ -75,7 +76,7 @@ class TestLaPuestaEnMarchaSePinta(PuestaCase):
             const grupos = [...document.querySelectorAll('.o_za_pm_grupo')].map((g) => g.dataset.grupo).join();
             if (grupos !== 'personas,qr,ventas,sofia,resultados') { throw new Error('Los grupos: ' + grupos); }
             const claves = [...document.querySelectorAll('.o_za_pm_item')].map((i) => i.dataset.item).sort().join();
-            const esperadas = 'agentes,banco,boton_rojo,comision,descuento,pagos,personas,qr,senales,sofia,telegram,tope_dia,tope_hora,vuelta_juan,worker';
+            const esperadas = 'agentes,boton_rojo,comision,descuento,pagos,personas,qr,senales,sofia,telegram,tope_dia,tope_hora,vuelta_juan,worker';
             if (claves !== esperadas) { throw new Error('Las cosas: ' + claves); }
             for (const tarjeta of document.querySelectorAll('.o_za_pm_item')) {
                 const nombre = tarjeta.dataset.item;
@@ -91,9 +92,9 @@ class TestLaPuestaEnMarchaSePinta(PuestaCase):
             const faltante = document.querySelector('.o_za_pm_item.o_falta .o_za_pm_etiqueta');
             const listo = document.querySelector('.o_za_pm_item.o_listo .o_za_pm_etiqueta');
             if (!listo || color(faltante) === color(listo)) { throw new Error('Listo y falta no se distinguen'); }
-            // Los conteos de arriba suman las 15 cosas
+            // Los conteos de arriba suman las 14 cosas
             const suma = [...document.querySelectorAll('.o_za_pm_conteo')].reduce((t, c) => t + Number(c.textContent.match(/\\d+/)[0]), 0);
-            if (suma !== 15) { throw new Error('Los conteos suman ' + suma); }
+            if (suma !== 14) { throw new Error('Los conteos suman ' + suma); }
             if (!texto(document.querySelector('.o_za_pm_comprobado')).includes('Comprobado hace')) { throw new Error('Falta cuándo se comprobó'); }
             sinErrores();
         """)
@@ -110,8 +111,12 @@ class TestLaPuestaEnMarchaSePinta(PuestaCase):
             const detalle = texto(item('tope_dia').querySelector('.o_za_pm_detalle'));
             if (!detalle.includes('LIMITE_FRIOS_DIA') || !detalle.includes('Confírmalo')) { throw new Error('Falta el «confírmalo»: ' + detalle); }
             if (item('tope_dia').dataset.estado !== 'cuidado') { throw new Error('Sin tope debía ser «con cuidado»'); }
-            const banco = texto(item('banco'));
-            if (!banco.includes('7788') || banco.includes('TRANSFERENCIA')) { throw new Error('La cuenta se dice solo por sus últimos números: ' + banco); }
+            // D'CASA ya no recibe transferencias: aunque la empresa tenga su cuenta, ni se pide ni se ofrece
+            if (item('banco')) { throw new Error('La cuenta bancaria ya no es parte de la puesta en marcha'); }
+            const pagos = texto(item('pagos').querySelector('.o_za_pm_valor'));
+            if (pagos.includes('Transferencia')) { throw new Error('La transferencia ya no se ofrece: ' + pagos); }
+            const todo = texto(document.querySelector('.o_za_pm'));
+            if (todo.includes('7788') || todo.includes('TRANSFERENCIA')) { throw new Error('Ningún dato de la cuenta en la pantalla'); }
             sinErrores();
         """)
 
@@ -167,19 +172,17 @@ class TestLosBotonesLlevanAlSitioExacto(PuestaCase):
             sinErrores();
         """)
 
-    def test_agentes_de_ia_y_la_ficha_de_la_empresa_para_la_cuenta(self):
+    def test_agentes_de_ia_y_de_vuelta_a_la_puesta(self):
         self.puesta("""
             await abrirPuesta();
             await abrirTodo();
             item('agentes').querySelector('.o_za_pm_boton').click();
             await esperar(() => document.querySelector('.o_form_view') && migas().includes('Agentes de IA'), 'la pantalla de Agentes de IA');
-            // De vuelta (por las migas) y a la cuenta bancaria: abre la ficha de la empresa
+            // De vuelta (por las migas) a la puesta en marcha
             document.querySelector('.o_breadcrumb .o_back_button, .o_breadcrumb .breadcrumb-item a').click();
             await abrirPuesta();
             await abrirTodo();
-            item('banco').querySelector('.o_za_pm_boton').click();
-            await esperar(() => document.querySelector('.o_form_view') && document.querySelector('.o_form_view [name=name], .o_form_view [name=display_name]'), 'la ficha de la empresa');
-            if (migas().includes('Agentes')) { throw new Error('Debía ser la ficha de la empresa: ' + migas()); }
+            if (!item('pagos')) { throw new Error('Volvió a la puesta en marcha sin las tarjetas'); }
             sinErrores();
         """, login=ADMIN)
 
