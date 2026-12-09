@@ -2418,3 +2418,4 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **Una ruta con una clave secreta en la dirección va en `NEVER_CACHE_PREFIXES` del borde**, y un POST que gasta dinero nunca
   es repetible (`esRepetible`).
 
+**Auditoría (2026-12-09):** las pruebas con un `_pedir` falso no vieron que el real descartaba respuestas >256 KB; toda ruta nueva que reciba cuerpos grandes debe pasar su propio tope (`max_respuesta`). Un widget (Turnstile) se prueba también en el cliente, no solo en el servidor. Valida el tamaño en píxeles antes de `Image.load()`. Sin R2, las fotos de clientes nunca caen en la base (`DCASA_CUARTO_PERMITE_DB`).

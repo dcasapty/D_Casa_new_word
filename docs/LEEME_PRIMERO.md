@@ -111,6 +111,9 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
 ### 2026-12-09: «Previsualiza tu cuarto» construido y APAGADO (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
+
+**Auditoría independiente (misma fecha):** un revisor en frío halló 3 fallos altos que las pruebas esquivaban (respuesta de Muse >256 KB descartada y gasto sin anotar; Turnstile nunca enviado desde la página; bomba de descompresión de imágenes) más fotos a la base sin R2 y `?producto=²` con 500. Arreglados con prueba que falló antes (commit f1f8932). Quedan, aceptados y documentados en docs/PREVISUALIZAR_CUARTO.md: tope por persona saltable con cookies, cupos simultáneos ocupables, doble /reintentar, sal diaria con carrera rara, lectura del token por Gerencia. Falta tope de tamaño en el Worker para la descarga de la imagen de Meta.
+
 - **Pedido de la dueña:** una función nueva de la tienda: el cliente sube la foto de su cuarto, elige una cama publicada y ve
   cómo quedaría. Aprobó el plan («crear esta nueva sección y no tirarlo a producción hasta que lo testeemos bien») y aclaró que
   la fidelidad es «lo máximo posible», no al píxel. Descartó el nombre «Míralo en tu cuarto»: quedó **«Previsualiza tu cuarto»**
