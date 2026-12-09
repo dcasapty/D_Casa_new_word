@@ -112,7 +112,7 @@ class TestPaginasDelCuarto(HttpCase):
         clave = self._vista_lista()
         r = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}')
         self.assertEqual(r.status_code, 200)
-        for esperado in ('Antes', 'Después', 'Imagen ilustrativa generada con IA', 'Comprar ahora',
+        for esperado in ('Así quedaría', 'Antes', 'Imagen ilustrativa generada con IA', 'Comprar ahora',
                          'Pedirla por WhatsApp', 'Probar otra cama', 'Descargar', 'Compartir',
                          f'/imagen/{clave}/despues'):
             self.assertIn(esperado, r.text)
@@ -194,10 +194,76 @@ class TestPaginasDelCuarto(HttpCase):
         with patch.object(DcasaCuarto, '_llamar_proveedor', falso), \
                 patch.object(type(self.env['ir.http']), '_verify_turnstile_token', lambda *a, **k: 'wrong_token'):
             r = self.url_open('/previsualiza-tu-cuarto/generar', data=datos)
-            self.assertEqual(r.json()['estado'], 'no_ahora')
+            # Dice lo que pasó (no «revisa tu internet»): que no pudimos confirmar que es una persona.
+            self.assertEqual(r.json()['estado'], 'no_verifica')
+            self.assertIn('confirmar que eres tú', r.json()['mensaje'])
             self.assertFalse(llamadas)
         with patch.object(DcasaCuarto, '_llamar_proveedor', falso), \
                 patch.object(type(self.env['ir.http']), '_verify_turnstile_token', lambda *a, **k: 'is_human'):
             datos['turnstile_captcha'] = 'token-bueno'
             self.assertEqual(self.url_open('/previsualiza-tu-cuarto/generar', data=datos).json()['estado'], 'listo')
 
+
+    # --- el celular (auditoría de diseño y experiencia, 2026-12-09) -----------------------------------------
+
+    def _csrf(self, html):
+        return re.search(r'csrf_token["\']?\s*[:=]\s*["\']([^"\']+)["\']', html).group(1)
+
+    def _sid(self):
+        return self.opener.cookies.get('session_id')
+
+    def test_con_la_cama_elegida_la_lista_llega_cerrada_y_se_ve_cual(self):
+        """En el teléfono la lista entera eran ~9 pantallas antes del paso 2: con la cama elegida, no estorba."""
+        self._modo('publico')
+        r = self.url_open(f'/previsualiza-tu-cuarto?producto={self.cama.id}')
+        self.assertRegex(r.text, r'class="o_dcasa_cuarto_elegida"(?![^>]*hidden)')
+        self.assertRegex(r.text, r'class="o_dcasa_cuarto_lista"[^>]*hidden')
+        self.assertIn('Cambiar cama', r.text)
+        sin = self.url_open('/previsualiza-tu-cuarto').text
+        self.assertRegex(sin, r'class="o_dcasa_cuarto_elegida"[^>]*hidden')
+        self.assertRegex(sin, r'class="o_dcasa_cuarto_lista"(?![^>]*hidden)')
+
+    def test_el_resultado_pone_primero_el_despues_y_whatsapp_es_el_unico_boton_lleno(self):
+        clave = self._vista_lista()
+        html = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        self.assertLess(html.index(f'/imagen/{clave}/despues'), html.index(f'/imagen/{clave}/antes'))
+        self.assertLess(html.index('Imagen ilustrativa generada con IA'), html.index(f'/imagen/{clave}/antes'))
+        llenos = re.findall(r'class="btn btn-primary[^"]*"[^>]*>\s*(?:<i[^>]*>\s*)?(?:</i>)?\s*([^<]+)', html)
+        self.assertEqual([t.strip() for t in llenos], ['Pedirla por WhatsApp'])
+        self.assertIn(f'/previsualiza-tu-cuarto?desde={clave}', html)
+
+    def test_probar_otra_cama_reusa_la_foto_solo_para_la_misma_persona(self):
+        self._modo('publico')
+        pagina = self.url_open('/previsualiza-tu-cuarto').text   # crea la sesión de este navegador
+
+        def falso(modelo_, cuarto, producto, intento):
+            return {'ok': True, 'causa': None, 'imagen_base64': _resultado_bueno(), 'costo_usd': 0.01}
+        with patch.object(DcasaCuarto, '_llamar_proveedor', falso):
+            clave = self.env['dcasa.cuarto']._dcasa_generar(
+                self.website, self.env.ref('base.public_user'), self._sid(), '203.0.113.9', self.cama.id,
+                _b64(_cuarto()))['token']
+            mia = self.url_open(f'/previsualiza-tu-cuarto?desde={clave}').text
+            self.assertIn('Usamos la misma foto de tu cuarto', mia)
+            self.assertIn(f'data-desde="{clave}"', mia)
+            datos = {'csrf_token': self._csrf(pagina), 'producto': self.cama.id, 'consentimiento': '1',
+                     'desde': clave}
+            r = self.url_open('/previsualiza-tu-cuarto/generar', data=datos).json()
+            self.assertEqual(r['estado'], 'listo')
+            self.assertNotEqual(r['clave'], clave)
+            # Otra persona (otra sesión) no puede usar la foto ajena aunque tenga la clave.
+            self.opener.cookies.clear()
+            ajena = self.url_open(f'/previsualiza-tu-cuarto?desde={clave}').text
+            self.assertNotIn('Usamos la misma foto de tu cuarto', ajena)
+            datos['csrf_token'] = self._csrf(ajena)
+            r = self.url_open('/previsualiza-tu-cuarto/generar', data=datos).json()
+            self.assertEqual(r['estado'], 'formato')
+
+    def test_el_enlace_de_privacidad_abre_aparte_y_lleva_a_una_seccion_que_existe(self):
+        """Tocarlo ya no borra la foto ni la cama elegidas, y la sección existe en /privacidad."""
+        self._modo('publico')
+        html = self.url_open('/previsualiza-tu-cuarto').text
+        enlace = re.search(r'<a href="(/privacidad#[^"]+)"([^>]*)>', html)
+        self.assertTrue(enlace)
+        self.assertIn('target="_blank"', enlace.group(2))
+        ancla = enlace.group(1).split('#')[1]
+        self.assertIn(f'id="{ancla}"', self.url_open('/privacidad').text)

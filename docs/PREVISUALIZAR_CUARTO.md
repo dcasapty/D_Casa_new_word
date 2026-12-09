@@ -152,11 +152,43 @@ ya no da error 500; `/reintentar` acepta cuerpos de a lo más 4 KB.
 - La foto que sube el cliente puede traer texto escrito: llega a Muse como imagen (no como instrucción nuestra). La revisión
   liviana no detecta texto ni imágenes inapropiadas; el lector de Workers AI las rechaza antes de mandarlas a Meta.
 - Gerencia puede leer el registro (con la clave de la vista) y por tanto abrir una foto durante las 24 h.
-- La primera petición del día puede chocar con «Busca con una foto» al crear la sal diaria (un 500 aislado).
+
+## Segunda auditoría: diseño en el celular y experiencia (2026-12-09)
+
+La dueña pidió revisar el trabajo y la primera auditoría con foco en el celular. El revisor abrió la página en un Odoo local
+a 390, 360 y 320 px (y acostado), recorrió el camino completo con capturas, y encontró tres fallos graves de experiencia
+que ninguna prueba veía. Todos arreglados, cada uno con una prueba que falló antes (incluida una prueba en un navegador
+de verdad, `tests/test_navegador.py`, que recorre el camino del cliente):
+
+| Hallazgo | Arreglo |
+|---|---|
+| **La lista de camas eran ~9 pantallas** antes del paso 2 (una cama por fila; el `height="256"` de la imagen ganaba al `aspect-ratio`) | Dos camas por fila en el teléfono, imagen 4:3 con `height: auto`. Elegir una cama cierra la lista y deja «Elegiste X · Cambiar cama»; si llega elegida desde la ficha, la lista llega cerrada. El paso 2 quedó a ~550 px (antes 7.500–9.000) |
+| **Los errores salían abajo, tapados por el botón de WhatsApp**, y el de la foto lejos de los botones de foto | Cada mensaje junto a lo que lo causó, la pantalla baja hasta él y le da el foco; si menciona WhatsApp trae el enlace; espacio abajo para el botón flotante |
+| **El resultado mostraba primero el «antes»**; el «después» y el aviso de IA, más abajo | «Así quedaría»: primero el «después» (cabe entero, también acostado), el aviso de IA debajo, los botones y al final la foto original pequeña |
+| La espera (hasta ~2 min) decía «hasta un minuto», sin cancelar | Dice en qué va («Un intento más…»), «hasta 2 minutos», **Cancelar**, diálogo modal (`inert` en lo de atrás). Si la red se corta tras el primer intento, el siguiente toque retoma esa vista con `/reintentar` sin gastar otra |
+| «Compartir» en iPhone terminaba descargando | La imagen se baja antes del toque y `navigator.share` se llama enseguida; si no comparte archivos, comparte el enlace |
+| El enlace de privacidad iba a una sección inexistente y, al tocarlo, se perdía la foto | Abre aparte y lleva a «Inteligencia artificial» de /privacidad (la sección propia sigue esperando el sí de la dueña y el abogado) |
+| Dos botones llenos (Comprar y WhatsApp), contra la regla de un solo CTA | **WhatsApp es el único botón lleno**; Comprar, Probar otra cama, Descargar y Compartir de a dos por fila |
+| «Probar otra cama» volvía a la misma cama y pedía la foto otra vez | Va a la lista con la **misma foto** (`?desde=<clave>`; solo para la misma persona: sesión o cuenta, y mientras no venza) |
+| El botón de enviar estaba apagado sin decir por qué; tocarlo antes de que cargue el JS daba error 405 | Siempre se toca y dice qué falta; sin JS el formulario es GET y solo recarga con la cama elegida |
+| Si Turnstile fallaba, decía «revisa tu internet» | «No pudimos confirmar que eres tú. Toca el botón otra vez.» (estado `no_verifica`); 60 s para el desafío; el widget con la acción `previsualiza_cuarto` |
+| Textos y detalles | HEIC/foto que no abre: «Tómala de nuevo con Tomar una foto…»; `alt=""` en las cartas (el nombre se leía dos veces); el encabezado fijo ya no tapa los títulos (`scroll-margin-top`); el botón de la ficha mide 44 px |
+
+Y de la parte de seguridad que el revisor dejó anotada:
+- El Worker corta la imagen de Muse si pasa de 5 MB (en base64 cabe en los 8 MB con que Odoo lee) y no la lee entera si
+  anuncia más; desde que Muse contesta 200 todo fallo posterior cuenta la llamada (Meta ya cobró); la descarga no sigue
+  redirecciones.
+- `/reintentar` después de la medianoche ya no dice «esa foto no la pudimos abrir»: se reconoce con la sal de ayer.
+- La sal del día se crea con el cerrojo de «Busca con una foto» tomado (ya no chocan al crearla).
+- La prueba de Turnstile que pasaba también con el código viejo: ahora la prueba del navegador comprueba que la página
+  manda el token y la acción.
+
+Capturas (base local de prueba, nada real): el antes en `pagina-*.png` / `resultado-*.png` y el después en `despues-*.png`
+de la carpeta temporal de la sesión; se rehacen con `ux/despues.js`.
 
 ## Rutas y piezas
 
-`/previsualiza-tu-cuarto` (GET) · `/generar`, `/reintentar` (POST, con CSRF y Turnstile) · `/resultado/<clave>` ·
+`/previsualiza-tu-cuarto` (GET) · `/generar` (POST, con CSRF y Turnstile) · `/reintentar` (POST, con CSRF; exige ser de la misma persona) · `/resultado/<clave>` ·
 `/imagen/<clave>/antes|despues` · `/ir/<clave>/comprar|whatsapp` (cuenta el clic y redirige). La clave es secreta y
 aleatoria (`secrets.token_urlsafe(24)`); sin ella no se ve nada, y vencida (24 h) tampoco.
 

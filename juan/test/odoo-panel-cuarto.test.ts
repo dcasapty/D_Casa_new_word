@@ -15,7 +15,10 @@ import {
   cuerpoDeMuse,
   INSTRUCCIONES_MUSE,
   manejarCuarto,
+  MAX_BASE64_DE_SALIDA,
   MAX_BYTES_IMAGEN,
+  MAX_IMAGEN_DE_SALIDA,
+  MAX_RESPUESTA_MUSE,
   normalizarRevision,
   PLAZO_CUARTO_MS,
   previsualizarCuarto,
@@ -270,6 +273,39 @@ describe("la llamada a Muse Image", () => {
       expect(r.cuerpo.ok).toBe(false);
     }
     expect(registros.join("\n")).not.toContain("A".repeat(60));
+  });
+
+  it("una imagen de Muse más grande de lo que Odoo lee se corta aquí, y cuenta la llamada", async () => {
+    const enorme = "A".repeat(MAX_BASE64_DE_SALIDA + 4);
+    const m = montar();
+    const r = await previsualizarCuarto(peticion(), m.env, { pedir: vi.fn(async () => respuestaMuse({ data: [{ b64_json: enorme }] })) });
+    expect([r.status, r.cuerpo.causa, r.cuerpo.costo_usd]).toEqual([502, "error", 0.01]);
+    // y el tope cabe en los 8 MB con que Odoo lee esta respuesta (MAX_RESPUESTA_CUARTO de dcasa_cuarto)
+    const odoo = readFileSync(new URL("../../addons/dcasa_cuarto/models/cuarto.py", import.meta.url), "utf8");
+    const mb = Number(/MAX_RESPUESTA_CUARTO = (\d+) \* 1024 \* 1024/.exec(odoo)?.[1]);
+    expect(MAX_RESPUESTA_MUSE + 4096).toBeLessThan(mb * 1024 * 1024);
+  });
+
+  it("si Muse ya contestó y la descarga de su imagen falla, la llamada cuenta (Meta ya cobró)", async () => {
+    const m = montar();
+    const pedir = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.includes("/images/edits")) return respuestaMuse({ data: [{ url: "https://cdn.example/x.jpg" }] });
+      expect(init.redirect).toBe("error");
+      throw new Error("se cayó la red");
+    });
+    const r = await previsualizarCuarto(peticion(), m.env, { pedir });
+    expect([r.status, r.cuerpo.causa, r.cuerpo.costo_usd]).toEqual([502, "error", 0.01]);
+  });
+
+  it("una descarga que anuncia más peso del permitido no se lee", async () => {
+    const m = montar();
+    const leer = vi.fn();
+    const pedir = vi.fn(async (url: string) => url.includes("/images/edits")
+      ? respuestaMuse({ data: [{ url: "https://cdn.example/x.jpg" }] })
+      : ({ ok: true, headers: new Headers({ "content-length": String(MAX_IMAGEN_DE_SALIDA + 1) }), arrayBuffer: leer } as unknown as Response));
+    const r = await previsualizarCuarto(peticion(), m.env, { pedir });
+    expect(leer).not.toHaveBeenCalled();
+    expect(r.cuerpo.costo_usd).toBe(0.01);
   });
 
   it("si Muse tarda, contesta «tardó» a tiempo y cuenta la llamada", async () => {

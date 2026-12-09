@@ -1,14 +1,17 @@
 /**
  * «Previsualiza tu cuarto» (views/templates.xml, controllers/main.py).
  *
- * El cliente elige una cama de la lista, toma o sube la foto de su cuarto y acepta el aviso. Al enviar:
+ * Pensado primero para el celular:
  *
- *   1. Se ve «Estamos poniendo la cama en tu cuarto…» (una capa encima de todo que el lector de pantalla anuncia).
- *   2. La foto ya viene achicada (lado mayor de 1024 px, JPEG: la misma rutina de «Busca con una foto»).
- *   3. Se pide un token CSRF fresco (las páginas pueden venir de la caché del borde) y se manda a /generar con fetch.
- *      Si la revisión del servidor pide un segundo intento, el mismo navegador llama a /reintentar (cada llamada
- *      queda por debajo del minuto). Con «listo» se abre la página del resultado; con cualquier otro estado, el
- *      mensaje claro y el formulario sigue como estaba.
+ *   · Elegir una cama cierra la lista y deja una línea «Elegiste X · Cambiar cama» (la lista entera, en un teléfono,
+ *     son muchas pantallas). Si la cama ya viene elegida (desde la ficha), la lista llega cerrada.
+ *   · El botón «Previsualizar mi cuarto» siempre se puede tocar: si falta algo, dice qué y lleva hasta ahí.
+ *   · Cada mensaje aparece junto a lo que lo causó (el de la foto, junto a los botones de foto) y la pantalla baja hasta
+ *     él; si el mensaje menciona WhatsApp, trae el enlace.
+ *   · La espera (hasta ~2 minutos: /generar y, si la revisión lo pide, /reintentar) dice en qué va, se puede cancelar y
+ *     no deja tocar lo de atrás. Si se corta la red después del primer intento, el siguiente toque retoma esa misma
+ *     vista con /reintentar en vez de gastar otra.
+ *   · Turnstile (si el sitio lo tiene) se resuelve antes de la espera, con la acción `previsualiza_cuarto`.
  *
  * Nada de la foto se guarda en el navegador (ni localStorage ni el historial): solo vive en memoria hasta enviarla.
  */
@@ -17,9 +20,18 @@ import { registry } from "@web/core/registry";
 import { prepararFoto, tokenCsrf } from "@dcasa_buscar_foto/js/buscar_foto";
 
 export const RUTA = "/previsualiza-tu-cuarto";
+export const ACCION_TURNSTILE = "previsualiza_cuarto";
 export const TEXTO_CARGANDO = "Estamos poniendo la cama en tu cuarto…";
-export const TEXTO_NO_ABRE = "Esa foto no la pudimos abrir. Prueba con otra en JPG, PNG o WebP.";
-export const TEXTO_SIN_RED = "No pudimos conectarnos. Revisa tu internet e inténtalo otra vez.";
+export const TEXTO_OTRO_INTENTO = "Un intento más para que quede bien…";
+export const TEXTO_ESPERA = "Puede tardar hasta 2 minutos. Deja esta página abierta y la pantalla encendida.";
+export const TEXTO_NO_ABRE = "Esa foto no la pudimos abrir. Tómala de nuevo con «Tomar una foto» o elige otra de tu galería.";
+export const TEXTO_SIN_RED = "No pudimos conectarnos. Revisa tu internet y toca el botón otra vez.";
+export const TEXTO_NO_VERIFICA = "No pudimos confirmar que eres tú. Toca el botón otra vez.";
+export const TEXTO_CANCELADO = "Cancelaste la previsualización. Si ya habíamos empezado, cuenta como una de las de hoy.";
+/** Lo más que se espera cada llamada (Odoo corta a los 55 s). */
+export const PLAZO_LLAMADA_MS = 75_000;
+/** Lo más que se espera a Turnstile (si pide un toque, la persona necesita tiempo). */
+export const PLAZO_TURNSTILE_MS = 60_000;
 
 /** Las cartas que se ven con ese texto y esa medida (sin tildes ni mayúsculas). */
 export function coincide(nombre, texto, medida) {
@@ -28,45 +40,104 @@ export function coincide(nombre, texto, medida) {
     return (!texto || n.includes(limpiar(texto).trim())) && (!medida || n.includes(limpiar(medida)));
 }
 
+/** Lo que falta para enviar, en palabras, o "" si está todo. */
+export function loQueFalta({ cama, foto, acepta }) {
+    const partes = [];
+    if (!cama) {
+        partes.push("elegir la cama");
+    }
+    if (!foto) {
+        partes.push("subir la foto de tu cuarto");
+    }
+    if (!acepta) {
+        partes.push("marcar la casilla de 18 años y el uso de tu foto");
+    }
+    if (!partes.length) {
+        return "";
+    }
+    const lista = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+    return `Te falta ${lista}.`;
+}
+
+/** Bajar (o subir) la pantalla hasta ese elemento y dejarle el foco, sin saltos si la persona pidió menos movimiento. */
+function llevarA(el, bloque = "center") {
+    if (!el) {
+        return;
+    }
+    const suave = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView?.({ block: bloque, behavior: suave ? "smooth" : "auto" });
+    el.focus?.({ preventScroll: true });
+}
+
 let capa = null;
 
-export function mostrarCargando() {
+/** La capa de espera: un diálogo que tapa todo, anuncia en qué va y deja cancelar. */
+export function mostrarCargando(alCancelar) {
     if (!capa) {
         capa = document.createElement("div");
         capa.className = "o_dcasa_cuarto_cargando";
-        capa.setAttribute("role", "status");
-        capa.setAttribute("aria-live", "assertive");
+        capa.setAttribute("role", "dialog");
+        capa.setAttribute("aria-modal", "true");
+        capa.setAttribute("aria-labelledby", "o_dcasa_cuarto_cargando_titulo");
         const caja = document.createElement("div");
         caja.className = "o_dcasa_cuarto_cargando_caja";
         const giro = document.createElement("span");
         giro.className = "o_dcasa_cuarto_giro";
         giro.setAttribute("aria-hidden", "true");
         const titulo = document.createElement("p");
+        titulo.id = "o_dcasa_cuarto_cargando_titulo";
         titulo.className = "o_dcasa_cuarto_cargando_titulo";
-        titulo.textContent = TEXTO_CARGANDO;
+        titulo.setAttribute("aria-live", "polite");
         const sub = document.createElement("p");
         sub.className = "o_dcasa_cuarto_cargando_sub";
-        sub.textContent = "Puede tardar hasta un minuto. No cierres esta página.";
-        caja.append(giro, titulo, sub);
+        sub.textContent = TEXTO_ESPERA;
+        const cancelar = document.createElement("button");
+        cancelar.type = "button";
+        cancelar.className = "btn btn-outline-primary o_dcasa_cuarto_cancelar";
+        cancelar.textContent = "Cancelar";
+        caja.append(giro, titulo, sub, cancelar);
         capa.append(caja);
     }
+    capa.querySelector(".o_dcasa_cuarto_cargando_titulo").textContent = TEXTO_CARGANDO;
+    capa.querySelector(".o_dcasa_cuarto_cancelar").onclick = alCancelar || null;
     document.body.appendChild(capa);
     document.documentElement.classList.add("o_dcasa_cuarto_ocupado");
+    document.getElementById("wrap")?.setAttribute("inert", "");
+    capa.querySelector(".o_dcasa_cuarto_cancelar").focus();
+}
+
+export function etapaCargando(texto) {
+    const titulo = capa?.querySelector(".o_dcasa_cuarto_cargando_titulo");
+    if (titulo) {
+        titulo.textContent = texto;
+    }
 }
 
 export function ocultarCargando() {
     capa?.remove();
     document.documentElement.classList.remove("o_dcasa_cuarto_ocupado");
+    document.getElementById("wrap")?.removeAttribute("inert");
 }
 
-async function pedir(ruta, campos) {
+async function pedir(ruta, campos, señal) {
     const datos = new FormData();
     datos.append("csrf_token", await tokenCsrf());
     for (const [nombre, valor] of Object.entries(campos)) {
         datos.append(nombre, valor);
     }
-    const respuesta = await fetch(RUTA + ruta, { method: "POST", body: datos, credentials: "same-origin", cache: "no-store" });
-    return respuesta.json();
+    const plazo = new AbortController();
+    const reloj = setTimeout(() => plazo.abort(), PLAZO_LLAMADA_MS);
+    const cortar = () => plazo.abort();
+    señal?.addEventListener("abort", cortar);
+    try {
+        const respuesta = await fetch(RUTA + ruta, {
+            method: "POST", body: datos, credentials: "same-origin", cache: "no-store", signal: plazo.signal,
+        });
+        return await respuesta.json();
+    } finally {
+        clearTimeout(reloj);
+        señal?.removeEventListener("abort", cortar);
+    }
 }
 
 export class DcasaCuarto extends Interaction {
@@ -75,43 +146,81 @@ export class DcasaCuarto extends Interaction {
         ".o_dcasa_cuarto_archivo": { "t-on-change.noUpdate": this.alElegirFoto },
         ".o_dcasa_cuarto_buscar": { "t-on-input.noUpdate": this.filtrar },
         ".o_dcasa_cuarto_medida": { "t-on-click.noUpdate": this.alElegirMedida },
-        "input[name='producto']": { "t-on-change.noUpdate": this.actualizar },
-        "input[name='consentimiento']": { "t-on-change.noUpdate": this.actualizar },
+        ".o_dcasa_cuarto_cambiar": { "t-on-click.noUpdate": this.abrirLista },
+        "input[name='producto']": { "t-on-change.noUpdate": this.alElegirCama },
+        "input[name='consentimiento']": { "t-on-change.noUpdate": this.limpiarAvisos },
         _root: { "t-on-submit.noUpdate": this.alEnviar },
         _window: { "t-on-pageshow.noUpdate": this.alVolver },
     };
 
     setup() {
         this.foto = null;
+        this.desde = this.el.dataset.desde || "";
         this.medida = "";
         this.ocupado = false;
+        this.pendiente = ""; // la clave de una vista que quedó a medias (se cortó la red antes del segundo intento)
+        this.control = null;
+        this.cancelado = false;
     }
 
     start() {
-        this.actualizar();
+        this.el.dataset.listo = "1"; // ya responde (antes, el botón solo recarga la página con la cama elegida)
+    }
+
+    // ---- Mensajes ----------------------------------------------------------------------------------------------
+
+    /** Pone el texto en esa caja; si menciona WhatsApp, con el enlace. Vacío la esconde. */
+    escribir(caja, texto) {
+        if (!caja) {
+            return;
+        }
+        caja.replaceChildren();
+        caja.hidden = !texto;
+        if (!texto) {
+            return;
+        }
+        const whatsapp = this.el.dataset.whatsapp;
+        const i = texto.indexOf("WhatsApp");
+        if (whatsapp && i >= 0) {
+            const enlace = document.createElement("a");
+            enlace.href = whatsapp;
+            enlace.target = "_blank";
+            enlace.rel = "noopener";
+            enlace.textContent = "WhatsApp";
+            caja.append(texto.slice(0, i), enlace, texto.slice(i + "WhatsApp".length));
+        } else {
+            caja.textContent = texto;
+        }
+        llevarA(caja);
     }
 
     aviso(texto) {
-        const caja = this.el.querySelector(".o_dcasa_cuarto_aviso");
-        if (caja) {
-            caja.textContent = texto || "";
-            caja.hidden = !texto;
+        this.escribir(this.el.querySelector(".o_dcasa_cuarto_aviso_general"), texto);
+    }
+
+    avisoFoto(texto) {
+        this.escribir(this.el.querySelector(".o_dcasa_cuarto_aviso_foto"), texto);
+    }
+
+    limpiarAvisos() {
+        for (const caja of this.el.querySelectorAll(".o_dcasa_cuarto_aviso")) {
+            caja.hidden = true;
+            caja.replaceChildren();
         }
     }
 
-    actualizar() {
-        const hayProducto = !!this.el.querySelector("input[name='producto']:checked");
-        const acepta = !!this.el.querySelector("input[name='consentimiento']")?.checked;
-        const boton = this.el.querySelector(".o_dcasa_cuarto_enviar");
-        if (boton) {
-            boton.disabled = !(hayProducto && this.foto && acepta);
-        }
-    }
+    // ---- La cama -----------------------------------------------------------------------------------------------
 
     filtrar() {
         const texto = this.el.querySelector(".o_dcasa_cuarto_buscar")?.value || "";
+        let visibles = 0;
         for (const carta of this.el.querySelectorAll(".o_dcasa_cuarto_carta")) {
             carta.hidden = !coincide(carta.dataset.nombre, texto, this.medida);
+            visibles += carta.hidden ? 0 : 1;
+        }
+        const nada = this.el.querySelector(".o_dcasa_cuarto_sin_coincidencias");
+        if (nada) {
+            nada.hidden = visibles > 0 || !this.el.querySelector(".o_dcasa_cuarto_carta");
         }
     }
 
@@ -126,95 +235,179 @@ export class DcasaCuarto extends Interaction {
         this.filtrar();
     }
 
+    /** Elegir una cama cierra la lista y deja el resumen, con el paso 2 justo debajo. */
+    alElegirCama(ev) {
+        const carta = ev.currentTarget.closest(".o_dcasa_cuarto_carta");
+        const resumen = this.el.querySelector(".o_dcasa_cuarto_elegida");
+        if (!carta || !resumen) {
+            return;
+        }
+        this.pendiente = "";
+        this.limpiarAvisos();
+        resumen.querySelector(".o_dcasa_cuarto_elegida_img").src = carta.querySelector("img")?.src || "";
+        resumen.querySelector(".o_dcasa_cuarto_elegida_nombre").textContent = carta.dataset.nombre || "";
+        resumen.querySelector(".o_dcasa_cuarto_elegida_precio").textContent =
+            carta.querySelector(".o_dcasa_cuarto_precio")?.textContent.trim() || "";
+        resumen.hidden = false;
+        this.el.querySelector(".o_dcasa_cuarto_lista").hidden = true;
+        llevarA(resumen, "start");
+    }
+
+    abrirLista() {
+        const lista = this.el.querySelector(".o_dcasa_cuarto_lista");
+        lista.hidden = false;
+        this.el.querySelector(".o_dcasa_cuarto_elegida").hidden = true;
+        const elegida = this.el.querySelector("input[name='producto']:checked");
+        const carta = elegida?.closest(".o_dcasa_cuarto_carta");
+        if (carta && !carta.hidden) {
+            carta.scrollIntoView?.({ block: "center" });
+            elegida.focus({ preventScroll: true });
+        } else {
+            llevarA(this.el.querySelector(".o_dcasa_cuarto_paso_cama"), "start");
+        }
+    }
+
+    // ---- La foto -----------------------------------------------------------------------------------------------
+
     async alElegirFoto(ev) {
         const input = ev.currentTarget;
         const archivo = input.files?.[0];
         if (!archivo) {
             return;
         }
-        this.aviso("");
+        this.limpiarAvisos();
+        this.pendiente = "";
+        let foto = null;
         try {
-            this.foto = await prepararFoto(archivo);
+            foto = await prepararFoto(archivo);
         } catch {
-            this.foto = null;
-        }
-        const vista = this.el.querySelector(".o_dcasa_cuarto_vista");
-        if (this.foto) {
-            if (vista) {
-                vista.src = "data:image/jpeg;base64," + this.foto;
-                vista.hidden = false;
-            }
-        } else {
-            if (vista) {
-                vista.hidden = true;
-            }
-            this.aviso(TEXTO_NO_ABRE);
+            foto = null;
         }
         input.value = ""; // la misma foto se puede volver a elegir
-        this.actualizar();
+        const caja = this.el.querySelector(".o_dcasa_cuarto_vista_caja");
+        if (!foto) {
+            // Si había otra foto (o la de la vista anterior) se queda: solo se avisa.
+            this.avisoFoto(TEXTO_NO_ABRE);
+            return;
+        }
+        this.foto = foto;
+        this.desde = "";
+        if (caja) {
+            caja.querySelector(".o_dcasa_cuarto_vista").src = "data:image/jpeg;base64," + foto;
+            caja.querySelector(".o_dcasa_cuarto_vista_texto").textContent = "Esta es tu foto. Si quieres, cámbiala.";
+            caja.hidden = false;
+        }
+        for (const texto of this.el.querySelectorAll(".o_dcasa_cuarto_subir_texto")) {
+            texto.textContent = texto.dataset.otra || texto.textContent;
+        }
     }
+
+    // ---- Enviar ------------------------------------------------------------------------------------------------
 
     async alEnviar(ev) {
         ev.preventDefault();
+        if (this.ocupado) {
+            return;
+        }
         const producto = this.el.querySelector("input[name='producto']:checked")?.value;
-        if (this.ocupado || !producto || !this.foto) {
+        const consentimiento = this.el.querySelector("input[name='consentimiento']");
+        const faltante = loQueFalta({ cama: !!producto, foto: !!(this.foto || this.desde), acepta: !!consentimiento?.checked });
+        if (faltante) {
+            this.aviso(faltante);
             return;
         }
         this.ocupado = true;
-        this.aviso("");
+        this.limpiarAvisos();
+        this.control = new AbortController();
+        const señal = this.control.signal;
         try {
-            // Turnstile (si el sitio lo tiene): se resuelve ANTES de la capa de espera, por si pide un toque.
-            const turnstile = this.el.dataset.turnstile ? await this.tokenTurnstile() : "";
-            if (this.el.dataset.turnstile && !turnstile) {
-                this.aviso(TEXTO_SIN_RED);
-                return;
+            let resultado;
+            if (this.pendiente) {
+                // La vista anterior quedó a medias (se cortó la red): se retoma, sin gastar otra.
+                mostrarCargando(() => this.cancelar());
+                etapaCargando(TEXTO_OTRO_INTENTO);
+                resultado = await pedir("/reintentar", { clave: this.pendiente }, señal);
+            } else {
+                // Turnstile (si el sitio lo tiene): ANTES de la capa de espera, por si pide un toque.
+                const turnstile = this.el.dataset.turnstile ? await this.tokenTurnstile() : "";
+                if (this.el.dataset.turnstile && !turnstile) {
+                    this.aviso(TEXTO_NO_VERIFICA);
+                    return;
+                }
+                mostrarCargando(() => this.cancelar());
+                const campos = { producto, consentimiento: "1" };
+                if (this.foto) {
+                    campos.foto = this.foto;
+                } else {
+                    campos.desde = this.desde;
+                }
+                if (turnstile) {
+                    campos.turnstile_captcha = turnstile;
+                }
+                resultado = await pedir("/generar", campos, señal);
             }
-            mostrarCargando();
-            const campos = { producto, foto: this.foto, consentimiento: "1" };
-            if (turnstile) {
-                campos.turnstile_captcha = turnstile;
+            if (resultado.estado === "reintentar" && resultado.clave) {
+                this.pendiente = resultado.clave;
+                etapaCargando(TEXTO_OTRO_INTENTO);
+                resultado = await pedir("/reintentar", { clave: resultado.clave }, señal);
             }
-            let resultado = await pedir("/generar", campos);
-            if (resultado.estado === "reintentar") {
-                resultado = await pedir("/reintentar", { clave: resultado.clave });
-            }
+            this.pendiente = "";
             if (resultado.estado === "listo" && resultado.clave) {
                 window.location.assign(`${RUTA}/resultado/${encodeURIComponent(resultado.clave)}`);
                 return;
             }
             ocultarCargando();
-            this.aviso(resultado.mensaje || TEXTO_SIN_RED);
+            if (resultado.estado === "formato") {
+                this.avisoFoto(resultado.mensaje || TEXTO_NO_ABRE);
+            } else {
+                this.aviso(resultado.mensaje || TEXTO_SIN_RED);
+            }
         } catch {
             ocultarCargando();
-            this.aviso(TEXTO_SIN_RED);
+            this.aviso(señal.aborted && this.cancelado ? TEXTO_CANCELADO : TEXTO_SIN_RED);
         } finally {
             this.ocupado = false;
+            this.cancelado = false;
+            this.control = null;
         }
     }
 
-    /** El token de Turnstile (el captcha de Cloudflare), o "" si no se pudo en 20 segundos. */
+    /** «Cancelar» en la espera: fue la persona (no la red) quien cortó. */
+    cancelar() {
+        this.cancelado = true;
+        this.control?.abort();
+    }
+
+    /** El token de Turnstile (el captcha de Cloudflare), o "" si no se pudo a tiempo. */
     tokenTurnstile() {
         const clave = this.el.dataset.turnstile;
+        const marco = this.el.querySelector(".o_dcasa_cuarto_turnstile_caja");
         const caja = this.el.querySelector(".o_dcasa_cuarto_turnstile");
         return new Promise((resolver) => {
             let listo = false;
             const fin = (token) => {
                 if (!listo) {
                     listo = true;
-                    caja.hidden = true;
+                    marco.hidden = true;
                     caja.replaceChildren();
                     resolver(token || "");
                 }
             };
             const pintar = () => {
                 try {
-                    caja.hidden = false;
-                    window.turnstile.render(caja, { sitekey: clave, callback: fin, "error-callback": () => fin(""), "expired-callback": () => fin("") });
+                    marco.hidden = false;
+                    window.turnstile.render(caja, {
+                        sitekey: clave,
+                        action: ACCION_TURNSTILE,
+                        callback: fin,
+                        "error-callback": () => fin(""),
+                        "expired-callback": () => fin(""),
+                    });
                 } catch {
                     fin("");
                 }
             };
-            setTimeout(() => fin(""), 20000);
+            setTimeout(() => fin(""), PLAZO_TURNSTILE_MS);
             if (window.turnstile) {
                 pintar();
                 return;
@@ -236,24 +429,50 @@ export class DcasaCuarto extends Interaction {
     }
 }
 
-/** En la página del resultado: «Compartir» manda la imagen si el teléfono lo permite; si no, la descarga. */
+/**
+ * En la página del resultado: «Compartir». La imagen se baja ANTES del toque (Safari solo deja compartir si
+ * `navigator.share` se llama enseguida del toque, sin esperar la red). Si el teléfono no comparte archivos, comparte el
+ * enlace de esta página; si tampoco, la descarga.
+ */
 export class DcasaCuartoCompartir extends Interaction {
     static selector = ".o_dcasa_cuarto_compartir";
     dynamicContent = { _root: { "t-on-click.noUpdate": this.compartir } };
 
-    async compartir() {
-        const url = this.el.dataset.imagen;
+    setup() {
+        this.archivo = null;
+    }
+
+    async willStart() {
         try {
-            const blob = await (await fetch(url, { credentials: "same-origin" })).blob();
-            const archivo = new File([blob], "mi-cuarto-dcasa.jpg", { type: blob.type || "image/jpeg" });
-            if (navigator.canShare?.({ files: [archivo] })) {
-                await navigator.share({ files: [archivo], title: "Mi cuarto con una cama de D'CASA" });
-                return;
+            const blob = await (await fetch(this.el.dataset.imagen, { credentials: "same-origin" })).blob();
+            this.archivo = new File([blob], "mi-cuarto-dcasa.jpg", { type: blob.type || "image/jpeg" });
+        } catch {
+            this.archivo = null;
+        }
+    }
+
+    compartir() {
+        const titulo = "Mi cuarto con una cama de D'CASA";
+        const descargar = () => window.location.assign(this.el.dataset.imagen + "?descargar=1");
+        let promesa = null;
+        try {
+            if (this.archivo && navigator.canShare?.({ files: [this.archivo] })) {
+                promesa = navigator.share({ files: [this.archivo], title: titulo });
+            } else if (navigator.share) {
+                promesa = navigator.share({ title: titulo, url: window.location.href });
             }
         } catch {
-            // se descarga
+            promesa = null;
         }
-        window.location.assign(url + "?descargar=1");
+        if (!promesa) {
+            descargar();
+            return;
+        }
+        promesa.catch((e) => {
+            if (e?.name !== "AbortError") {
+                descargar();
+            }
+        });
     }
 }
 

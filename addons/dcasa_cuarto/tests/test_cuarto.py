@@ -233,6 +233,35 @@ class TestPrevisualizaTuCuarto(TransactionCase):
         self.assertEqual(segundo['estado'], 'listo')
         self.assertEqual(self._uso(primero['token']).intentos, 2)
 
+    def test_el_segundo_intento_despues_de_la_medianoche_sigue_siendo_de_la_misma_persona(self):
+        """Una vista de las 11:59 p. m. cuyo segundo intento llega a las 12:00 a. m. no puede decir «esa foto no la
+        pudimos abrir»: se reconoce con la sal de ayer."""
+        respuestas = iter([_foto_cuarto_b64(), _resultado_bueno_b64()])
+
+        def falso(modelo_, cuarto, producto, intento):
+            return {'ok': True, 'causa': None, 'imagen_base64': next(respuestas), 'costo_usd': 0.01}
+        BuscarFoto = type(self.env['dcasa.buscar.foto'])
+        with patch.object(DcasaCuarto, '_llamar_proveedor', falso):
+            primero = self._generar()
+            self.assertEqual(primero['estado'], 'reintentar')
+            manana = self.env['dcasa.buscar.foto']._dcasa_ahora_local() + timedelta(days=1)
+            with patch.object(BuscarFoto, '_dcasa_ahora_local', lambda self_, ahora=None: manana):
+                self.env['dcasa.buscar.foto.sal'].sudo().create({'fecha': manana.date(), 'valor': 'f' * 64})
+                segundo = self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        self.assertEqual(segundo['estado'], 'listo')
+
+    def test_la_foto_de_una_vista_solo_se_reusa_para_la_misma_persona(self):
+        with self._ia(_resultado_bueno_b64()):
+            token = self._generar()['token']
+        self.assertTrue(self.Cuarto._foto_de(token, self.publico, 'sesion-1'))
+        self.assertIsNone(self.Cuarto._foto_de(token, self.publico, 'otra-sesion'))
+        self.assertIsNone(self.Cuarto._foto_de('clave-falsa', self.publico, 'sesion-1'))
+        self.assertIsNone(self.Cuarto._foto_de(None, self.publico, 'sesion-1'))
+        otra = self._producto('Otra cama de prueba', self.recamaras)
+        with self._ia(_resultado_bueno_b64()):
+            r = self._generar(producto=otra, foto=self.Cuarto._foto_de(token, self.publico, 'sesion-1'))
+        self.assertEqual(r['estado'], 'listo')
+
     def test_una_foto_que_no_sirve_se_avisa_sin_mostrar_nada(self):
         for causa in modelo.CAUSAS_DEL_CUARTO:
             with self.subTest(causa=causa), self._ia(ok=False, causa=causa, costo=0.01):

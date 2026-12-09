@@ -11,7 +11,7 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-09: «Previsualiza tu cuarto» construido y apagado (sin desplegar)
-0. **Probar «Previsualiza tu cuarto» con fotos reales antes de abrirlo** (la dueña: «no tirarlo a producción hasta que lo testeemos bien»). Orden en [PREVISUALIZAR_CUARTO.md](PREVISUALIZAR_CUARTO.md) › «Lista para lanzar»: llave de Meta (`META_AI_API_KEY`, con Muse Image habilitado), claves de Turnstile, regla de 1 día del bucket para `visualizador/`; desplegar Juan y Odoo (apagado); **10 fotos de cuartos × 5 camas** en modo «Solo administradores» y entregarle las imágenes; afinar instrucciones y umbrales; su «sí» al texto de privacidad (con el abogado) y a las capturas; recién entonces «Público». Nada de esto se hace sin su «sí».
+0. **Probar «Previsualiza tu cuarto» con fotos reales antes de abrirlo** (la dueña: «no tirarlo a producción hasta que lo testeemos bien»). Orden en [PREVISUALIZAR_CUARTO.md](PREVISUALIZAR_CUARTO.md) › «Lista para lanzar»: llave de Meta (`META_AI_API_KEY`, con Muse Image habilitado), claves de Turnstile, regla de 1 día del bucket para `visualizador/`; desplegar Juan y Odoo (apagado); **10 fotos de cuartos × 5 camas** en modo «Solo administradores» y entregarle las imágenes; afinar instrucciones y umbrales; su «sí» al texto de privacidad (con el abogado) y a las capturas; recién entonces «Público». Nada de esto se hace sin su «sí». Ya pasó dos auditorías (seguridad, y diseño en el celular), con todo lo hallado arreglado.
 1. Lo de abajo (velocidad, aviso de 1.03 GB, QR, Zona) sigue vigente.
 
 ## Estado al 2026-12-08: velocidad y 1 vCPU en producción (`1413dba87ed5`)

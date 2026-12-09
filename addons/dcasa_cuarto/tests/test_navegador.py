@@ -1,0 +1,141 @@
+# ruff: noqa: E501 — el recorrido es JavaScript dentro de una cadena; sus líneas no se parten
+"""«Previsualiza tu cuarto» en un navegador de verdad (static/src/js/cuarto.js), como lo usa un cliente en el celular.
+
+La IA y Turnstile se simulan dentro de la página (``fetch`` y ``window.turnstile``): nada sale a internet ni se gasta.
+Cubre lo que la auditoría de diseño y experiencia (2026-12-09) encontró, y lo que las pruebas del servidor no pueden
+ver: que el navegador sí mande el token de Turnstile con su acción, que elegir una cama cierre la lista, que el botón
+diga qué falta, que los mensajes traigan el enlace de WhatsApp, y que un corte de red retome la misma vista sin gastar
+otra."""
+from odoo.tests import HttpCase, tagged
+
+CODIGO = """
+(async () => {
+    const esperar = async (fn, que, intentos = 150) => {
+        for (let i = 0; i < intentos; i++) {
+            const r = fn();
+            if (r) { return r; }
+            await new Promise((ok) => setTimeout(ok, 100));
+        }
+        throw new Error('No pasó: ' + que);
+    };
+    const $ = (s) => document.querySelector(s);
+    const visible = (s) => { const el = $(s); return el && !el.hidden; };
+    const aviso = () => $('.o_dcasa_cuarto_aviso_general');
+
+    // --- llamadas simuladas ---------------------------------------------------------------------------
+    const llamadas = [];
+    let guion = [];
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = async (url, init) => {
+        const ruta = String(url);
+        if (!ruta.includes('/previsualiza-tu-cuarto/')) { return fetchOriginal(url, init); }
+        const campos = Object.fromEntries([...(init.body || new FormData()).entries()]);
+        llamadas.push({ ruta, campos });
+        const paso = guion.shift();
+        if (!paso) { throw new Error('Llamada inesperada a ' + ruta); }
+        if (paso === 'sin_red') { throw new TypeError('Failed to fetch'); }
+        return new Response(JSON.stringify(paso), { headers: { 'Content-Type': 'application/json' } });
+    };
+    let accion = null;
+    window.turnstile = { render: (el, op) => { accion = op.action; setTimeout(() => op.callback('token-123'), 20); } };
+
+    // --- 1. Llega con la cama elegida (desde la ficha): la lista no estorba ---------------------------
+    await esperar(() => $('.o_dcasa_cuarto_form[data-listo]'), 'el formulario');
+    if (!visible('.o_dcasa_cuarto_elegida')) { throw new Error('No se ve la cama elegida'); }
+    if (visible('.o_dcasa_cuarto_lista')) { throw new Error('La lista llegó abierta con la cama ya elegida'); }
+
+    // --- 2. El botón siempre se toca y dice qué falta -------------------------------------------------
+    const enviar = $('.o_dcasa_cuarto_enviar');
+    if (enviar.disabled) { throw new Error('El botón está apagado sin decir por qué'); }
+    enviar.click();
+    await esperar(() => visible('.o_dcasa_cuarto_aviso_general'), 'el aviso de lo que falta');
+    if (!/Te falta subir la foto de tu cuarto y marcar la casilla/.test(aviso().textContent)) {
+        throw new Error('El aviso no dice qué falta: ' + aviso().textContent);
+    }
+    if (llamadas.length) { throw new Error('Se llamó al servidor sin foto'); }
+
+    // --- 3. Cambiar cama abre la lista; elegir otra la cierra y muestra su nombre ----------------------
+    $('.o_dcasa_cuarto_cambiar').click();
+    if (!visible('.o_dcasa_cuarto_lista')) { throw new Error('«Cambiar cama» no abrió la lista'); }
+    const otra = [...document.querySelectorAll('.o_dcasa_cuarto_carta')].find((c) => c.dataset.nombre === 'OTRA_CAMA');
+    otra.querySelector('label').click();
+    await esperar(() => visible('.o_dcasa_cuarto_elegida') && !visible('.o_dcasa_cuarto_lista'), 'que la lista se cierre');
+    if ($('.o_dcasa_cuarto_elegida_nombre').textContent !== 'OTRA_CAMA') { throw new Error('No se ve la cama elegida'); }
+
+    // --- 4. La foto (un JPEG hecho aquí) --------------------------------------------------------------
+    const lienzo = document.createElement('canvas');
+    lienzo.width = 800; lienzo.height = 600;
+    const ctx = lienzo.getContext('2d');
+    ctx.fillStyle = '#c8cdd2'; ctx.fillRect(0, 0, 800, 600);
+    ctx.fillStyle = '#967a5a'; ctx.fillRect(0, 420, 800, 180);
+    const blob = await new Promise((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.9));
+    const entrada = document.querySelectorAll('.o_dcasa_cuarto_archivo')[1];
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'cuarto.jpg', { type: 'image/jpeg' }));
+    entrada.files = dt.files;
+    entrada.dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(() => visible('.o_dcasa_cuarto_vista_caja') && $('.o_dcasa_cuarto_vista').src.startsWith('data:'), 'la vista de la foto');
+    $('input[name="consentimiento"]').click();
+
+    // --- 5. Enviar: Turnstile con su acción; el mensaje trae el enlace de WhatsApp --------------------
+    guion = [{ estado: 'limite', mensaje: 'Hoy ya usaste todas tus vistas previas. Vuelve mañana o escríbenos por WhatsApp y te ayudamos.' }];
+    enviar.click();
+    await esperar(() => visible('.o_dcasa_cuarto_aviso_general') && /Hoy ya usaste/.test(aviso().textContent), 'el aviso del límite');
+    const generar = llamadas.at(-1);
+    if (!generar.ruta.endsWith('/generar')) { throw new Error('No llamó a /generar'); }
+    if (generar.campos.turnstile_captcha !== 'token-123') { throw new Error('El navegador no mandó el token de Turnstile'); }
+    if (accion !== 'previsualiza_cuarto') { throw new Error('Turnstile sin la acción previsualiza_cuarto: ' + accion); }
+    if (!generar.campos.foto || generar.campos.producto !== 'OTRA_ID') { throw new Error('Faltan la foto o la cama'); }
+    if (!aviso().querySelector('a[href*="whatsapp"]')) { throw new Error('El mensaje no trae el enlace de WhatsApp'); }
+    if ($('.o_dcasa_cuarto_cargando')) { throw new Error('La capa de espera se quedó puesta'); }
+    if ($('#wrap').hasAttribute('inert')) { throw new Error('La página quedó bloqueada'); }
+    if (document.activeElement !== aviso()) { throw new Error('El mensaje no recibió el foco'); }
+
+    // --- 6. Se corta la red en el segundo intento: el siguiente toque retoma la misma vista ------------
+    guion = [{ estado: 'reintentar', clave: 'clave-pendiente' }, 'sin_red'];
+    enviar.click();
+    await esperar(() => /No pudimos conectarnos/.test(aviso().textContent), 'el aviso de sin red');
+    const antes = llamadas.length;
+    guion = [{ estado: 'no_fiel', mensaje: 'No logramos una imagen que se vea bien con esta foto.' }];
+    enviar.click();
+    await esperar(() => /No logramos/.test(aviso().textContent), 'el resultado del intento retomado');
+    const retomada = llamadas.slice(antes);
+    if (retomada.length !== 1 || !retomada[0].ruta.endsWith('/reintentar') || retomada[0].campos.clave !== 'clave-pendiente') {
+        throw new Error('No retomó la misma vista: ' + JSON.stringify(retomada.map((l) => l.ruta)));
+    }
+
+    // --- 7. «Cancelar» en la espera ---------------------------------------------------------------------
+    window.fetch = (url, init) => String(url).includes('/previsualiza-tu-cuarto/')
+        ? new Promise((_ok, mal) => init.signal.addEventListener('abort', () => mal(new DOMException('cortado', 'AbortError'))))
+        : fetchOriginal(url, init);
+    enviar.click();
+    const cancelar = await esperar(() => $('.o_dcasa_cuarto_cancelar'), 'el botón Cancelar');
+    if (document.activeElement !== cancelar) { throw new Error('El foco no entró a la espera'); }
+    if (!$('#wrap').hasAttribute('inert')) { throw new Error('Lo de atrás se puede tocar durante la espera'); }
+    cancelar.click();
+    await esperar(() => /Cancelaste/.test(aviso().textContent), 'el aviso de cancelado');
+    console.log('test successful');
+})();
+"""
+
+
+@tagged('post_install', '-at_install')
+class TestCuartoEnElNavegador(HttpCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        categoria = cls.env.ref('website_dcasa.public_category_recamaras')
+        Producto = cls.env['product.template'].sudo()
+        valores = {'list_price': 100.0, 'sale_ok': True, 'is_published': True,
+                   'public_categ_ids': [(6, 0, categoria.ids)], 'dcasa_cuarto_apto': True}
+        cls.cama = Producto.create(dict(valores, name='CAMA NAVEGADOR UNO'))
+        cls.otra = Producto.create(dict(valores, name='CAMA NAVEGADOR DOS'))
+        Param = cls.env['ir.config_parameter'].sudo()
+        Param.set_param('dcasa_cuarto.modo', 'publico')
+        Param.set_param('cf.turnstile_site_key', 'clave-publica-de-prueba')
+        Param.set_param('cf.turnstile_secret_key', 'clave-secreta-de-prueba')
+
+    def test_el_recorrido_del_cliente_en_el_celular(self):
+        codigo = CODIGO.replace('OTRA_CAMA', self.otra.name).replace('OTRA_ID', str(self.otra.id))
+        self.browser_js(f'/previsualiza-tu-cuarto?producto={self.cama.id}', codigo, timeout=120)

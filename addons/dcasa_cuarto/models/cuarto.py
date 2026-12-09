@@ -27,6 +27,7 @@ import pytz
 
 from odoo import SUPERUSER_ID, api, fields, models
 from odoo.addons.dcasa_base.red import llave_ip
+from odoo.addons.dcasa_buscar_foto.models.buscar_foto import CERROJO_TOPES as CERROJO_SALES
 from odoo.addons.dcasa_buscar_foto.models.buscar_foto import decodificar_foto, huella
 from odoo.sql_db import Cursor
 
@@ -234,6 +235,9 @@ class DcasaCuarto(models.AbstractModel):
             if isinstance(cr, Cursor):
                 cr.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')
             cr.execute('SELECT pg_advisory_xact_lock(%s)', [CERROJO_TOPES])
+            # La sal del día la comparte «Busca con una foto»: se crea con SU cerrojo tomado (dos primeras peticiones
+            # del día, una de cada función, no chocan al crearla). Siempre en este orden: primero el nuestro.
+            cr.execute('SELECT pg_advisory_xact_lock(%s)', [CERROJO_SALES])
             env = api.Environment(cr, SUPERUSER_ID, {})
             Cuarto, Uso = env['dcasa.cuarto'], env['dcasa.cuarto.uso']
             topes = Cuarto._topes()
@@ -357,16 +361,42 @@ class DcasaCuarto(models.AbstractModel):
             _SEMAFORO.release()
 
     @api.model
+    def _es_de(self, uso, usuario, sesion):
+        """¿Esa vista es de esta persona (misma sesión, o misma cuenta)? Con la sal de hoy o la de ayer: una vista
+        de las 11:59 p. m. se reconoce después de la medianoche. Solo lee las sales (nunca las crea)."""
+        if not uso:
+            return False
+        hoy = self.env['dcasa.buscar.foto']._dcasa_ahora_local().date()
+        sales = self.env['dcasa.buscar.foto.sal'].sudo().search(
+            [('fecha', 'in', [hoy, hoy - timedelta(days=1)])]).mapped('valor')
+        con_cuenta = usuario and not usuario._is_public()
+        for sal in sales:
+            if sesion and uso.huella_visitante and uso.huella_visitante == huella(sal, 'cv', sesion):
+                return True
+            if con_cuenta and uso.huella_usuario and uso.huella_usuario == huella(sal, 'cu', str(usuario.id)):
+                return True
+        return False
+
+    @api.model
+    def _foto_de(self, token, usuario, sesion):
+        """La foto del cuarto (base64) de una vista anterior de esta misma persona, para «Probar otra cama» sin
+        subirla otra vez; ``None`` si no es suya, ya venció o no existe."""
+        if not isinstance(token, str) or not token:
+            return None
+        uso = self.env['dcasa.cuarto.uso'].sudo().search([('token', '=', token)], limit=1)
+        if not self._es_de(uso, usuario, sesion):
+            return None
+        antes = self.env['dcasa.cuarto.imagen']._dcasa_leer(token, 'antes')
+        return base64.b64encode(antes[0]).decode() if antes else None
+
+    @api.model
     def _dcasa_reintentar(self, website, usuario, sesion, token):
         """El segundo intento de una vista que no pasó la revisión: misma persona y misma foto, sin subirla otra vez."""
         if not self._activa_para(usuario) or not isinstance(token, str):
             return {'estado': 'apagado'}
         Uso = self.env['dcasa.cuarto.uso'].sudo()
         uso = Uso.search([('token', '=', token), ('resultado', '=', 'reservado'), ('intentos', '=', 1)], limit=1)
-        sal_hoy, _sal_ayer = self.env['dcasa.buscar.foto']._dcasa_sales()
-        h_visitante = huella(sal_hoy, 'cv', sesion)
-        h_usuario = huella(sal_hoy, 'cu', str(usuario.id)) if not usuario._is_public() else False
-        if not uso or not (uso.huella_visitante == h_visitante or (h_usuario and uso.huella_usuario == h_usuario)):
+        if not self._es_de(uso, usuario, sesion):
             return {'estado': 'formato'}   # no es de esta persona, o ya se usó: se empieza de nuevo
         producto = self._producto_elegible(website, uso.producto_id.id)
         cuarto = self.env['dcasa.cuarto.imagen']._dcasa_leer(token, 'antes')

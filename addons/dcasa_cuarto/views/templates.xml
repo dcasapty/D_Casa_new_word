@@ -21,52 +21,77 @@
                             <span class="visually-hidden">(se abre en una pestaña nueva)</span></a>
                     </t>
                     <t t-else="">
-                        <p class="o_dcasa_lead">Sube una foto de tu cuarto, elige una cama y mira cómo quedaría antes de comprarla.</p>
-                        <form class="o_dcasa_cuarto_form" method="post" action="#" novalidate="novalidate"
-                              t-att-data-turnstile="turnstile or None">
-                            <h2 class="o_dcasa_cuarto_paso">1. Elige la cama</h2>
-                            <div class="o_dcasa_cuarto_filtros" role="search">
-                                <input type="search" class="o_dcasa_cuarto_buscar" placeholder="Busca por nombre o color" aria-label="Busca por nombre o color"/>
-                                <button type="button" class="o_dcasa_cuarto_medida" data-medida="twin" aria-pressed="false">Twin</button>
-                                <button type="button" class="o_dcasa_cuarto_medida" data-medida="full" aria-pressed="false">Full</button>
-                                <button type="button" class="o_dcasa_cuarto_medida" data-medida="queen" aria-pressed="false">Queen</button>
-                                <button type="button" class="o_dcasa_cuarto_medida" data-medida="king" aria-pressed="false">King</button>
+                        <p class="o_dcasa_lead">Elige una cama, sube una foto de tu cuarto y mira cómo quedaría antes de comprarla.</p>
+                        <!-- Sin JavaScript todavía (teléfono lento), tocar el botón solo recarga con la cama elegida: nunca un error. -->
+                        <form class="o_dcasa_cuarto_form" method="get" action="/previsualiza-tu-cuarto" novalidate="novalidate"
+                              t-att-data-turnstile="turnstile or None" t-att-data-whatsapp="whatsapp"
+                              t-att-data-desde="desde or None">
+                            <h2 class="o_dcasa_cuarto_paso o_dcasa_cuarto_paso_cama">1. Elige la cama</h2>
+                            <!-- La cama elegida, en una línea (en el celular la lista entera son muchas pantallas). -->
+                            <div class="o_dcasa_cuarto_elegida" t-att-hidden="None if elegida else 'hidden'" tabindex="-1">
+                                <img class="o_dcasa_cuarto_elegida_img" alt="" width="96" height="96"
+                                     t-att-src="'/web/image/product.template/%s/image_256' % elegida['producto'].id if elegida else None"/>
+                                <div class="o_dcasa_cuarto_elegida_texto">
+                                    <span class="o_dcasa_cuarto_elegida_titulo">Elegiste</span>
+                                    <strong class="o_dcasa_cuarto_elegida_nombre" t-out="elegida['producto'].name if elegida else ''"/>
+                                    <span class="o_dcasa_cuarto_elegida_precio"><t t-if="elegida" t-out="elegida['precio']" t-options="{'widget': 'monetary', 'display_currency': elegida['moneda']}"/></span>
+                                </div>
+                                <button type="button" class="o_dcasa_cuarto_cambiar">Cambiar cama</button>
                             </div>
-                            <p t-if="not items" class="o_dcasa_cuarto_aviso" role="status">Todavía no hay camas listas para previsualizar. Escríbenos por WhatsApp y te ayudamos.</p>
-                            <ul class="o_dcasa_cuarto_grid" role="list">
-                                <li t-foreach="items" t-as="item" class="o_dcasa_cuarto_carta" t-att-data-nombre="item['producto'].name">
-                                    <label>
-                                        <input type="radio" name="producto" t-att-value="item['producto'].id" t-att-checked="'checked' if item['producto'].id == elegido else None"/>
-                                        <img t-att-src="'/web/image/product.template/%s/image_256' % item['producto'].id" t-att-alt="item['producto'].name" loading="lazy" width="256" height="256"/>
-                                        <span class="o_dcasa_cuarto_nombre" t-out="item['producto'].name"/>
-                                        <span class="o_dcasa_cuarto_precio" t-out="item['precio']" t-options="{'widget': 'monetary', 'display_currency': item['moneda']}"/>
-                                    </label>
-                                </li>
-                            </ul>
+                            <div class="o_dcasa_cuarto_lista" t-att-hidden="'hidden' if elegida else None">
+                                <div class="o_dcasa_cuarto_filtros" role="search">
+                                    <input type="search" class="o_dcasa_cuarto_buscar" placeholder="Busca por nombre o color" aria-label="Busca por nombre o color"/>
+                                    <button type="button" class="o_dcasa_cuarto_medida" data-medida="twin" aria-pressed="false">Twin</button>
+                                    <button type="button" class="o_dcasa_cuarto_medida" data-medida="full" aria-pressed="false">Full</button>
+                                    <button type="button" class="o_dcasa_cuarto_medida" data-medida="queen" aria-pressed="false">Queen</button>
+                                    <button type="button" class="o_dcasa_cuarto_medida" data-medida="king" aria-pressed="false">King</button>
+                                </div>
+                                <p t-if="not items" class="o_dcasa_cuarto_nota" role="status">Todavía no hay camas listas para previsualizar. Escríbenos por WhatsApp y te ayudamos.</p>
+                                <p class="o_dcasa_cuarto_nota o_dcasa_cuarto_sin_coincidencias" role="status" hidden="hidden">Ninguna cama coincide. Prueba con otra palabra o quita la medida.</p>
+                                <ul class="o_dcasa_cuarto_grid" role="list">
+                                    <li t-foreach="items" t-as="item" class="o_dcasa_cuarto_carta" t-att-data-nombre="item['producto'].name">
+                                        <label>
+                                            <input type="radio" name="producto" t-att-value="item['producto'].id" t-att-checked="'checked' if item['producto'].id == elegido else None"/>
+                                            <img t-att-src="'/web/image/product.template/%s/image_256' % item['producto'].id" alt="" loading="lazy" width="256" height="256"/>
+                                            <span class="o_dcasa_cuarto_nombre" t-out="item['producto'].name"/>
+                                            <span class="o_dcasa_cuarto_precio" t-out="item['precio']" t-options="{'widget': 'monetary', 'display_currency': item['moneda']}"/>
+                                        </label>
+                                    </li>
+                                </ul>
+                            </div>
 
-                            <h2 class="o_dcasa_cuarto_paso">2. Tu foto</h2>
+                            <h2 class="o_dcasa_cuarto_paso o_dcasa_cuarto_paso_foto" tabindex="-1">2. Tu foto</h2>
                             <ul class="o_dcasa_cuarto_consejos">
                                 <li>Toma la foto de frente a la pared donde iría la cama.</li>
                                 <li>Con buena luz.</li>
                                 <li>Que se vea el piso.</li>
                             </ul>
+                            <figure class="o_dcasa_cuarto_vista_caja" t-att-hidden="None if desde else 'hidden'">
+                                <img class="o_dcasa_cuarto_vista" alt="La foto de tu cuarto"
+                                     t-att-src="'/previsualiza-tu-cuarto/imagen/%s/antes' % desde if desde else None"/>
+                                <figcaption class="o_dcasa_cuarto_vista_texto" t-out="'Usamos la misma foto de tu cuarto. Si quieres, cámbiala.' if desde else 'Esta es tu foto. Si quieres, cámbiala.'"/>
+                            </figure>
                             <div class="o_dcasa_cuarto_fotos">
-                                <label class="o_dcasa_cuarto_subir"><i class="fa fa-camera" aria-hidden="true"/>Tomar una foto
+                                <label class="o_dcasa_cuarto_subir"><i class="fa fa-camera" aria-hidden="true"/><span class="o_dcasa_cuarto_subir_texto" data-otra="Tomar otra foto">Tomar una foto</span>
                                     <input type="file" accept="image/*" capture="environment" class="o_dcasa_cuarto_archivo"/></label>
-                                <label class="o_dcasa_cuarto_subir"><i class="fa fa-picture-o" aria-hidden="true"/>Subir de mi galería
+                                <label class="o_dcasa_cuarto_subir"><i class="fa fa-picture-o" aria-hidden="true"/><span class="o_dcasa_cuarto_subir_texto" data-otra="Elegir otra de mi galería">Subir de mi galería</span>
                                     <input type="file" accept="image/*" class="o_dcasa_cuarto_archivo"/></label>
                             </div>
-                            <img class="o_dcasa_cuarto_vista" alt="La foto de tu cuarto" hidden="hidden"/>
+                            <p class="o_dcasa_cuarto_aviso o_dcasa_cuarto_aviso_foto" role="alert" tabindex="-1" hidden="hidden"/>
 
                             <h2 class="o_dcasa_cuarto_paso">3. Listo</h2>
                             <label class="o_dcasa_cuarto_consentimiento">
                                 <input type="checkbox" name="consentimiento" value="1"/>
                                 <span>Tengo 18 años o más. Tu foto se usa solo para esta previsualización y se borra a las
-                                    <t t-out="horas"/> horas. <a href="/privacidad#previsualiza-tu-cuarto">Política de privacidad</a>.</span>
+                                    <t t-out="horas"/> horas.</span>
                             </label>
-                            <div class="o_dcasa_cuarto_turnstile" hidden="hidden"/>
-                            <p class="o_dcasa_cuarto_aviso" role="alert" hidden="hidden"/>
-                            <button type="submit" class="btn btn-lg btn-primary o_dcasa_cuarto_enviar" disabled="disabled">Previsualizar mi cuarto</button>
+                            <p class="o_dcasa_cuarto_privacidad"><a href="/privacidad#inteligencia-artificial" target="_blank" rel="noopener">Política de privacidad<span class="visually-hidden"> (se abre en una pestaña nueva)</span></a></p>
+                            <div class="o_dcasa_cuarto_turnstile_caja" hidden="hidden">
+                                <p class="o_dcasa_cuarto_nota">Un momento: confirmamos que eres tú.</p>
+                                <div class="o_dcasa_cuarto_turnstile"/>
+                            </div>
+                            <p class="o_dcasa_cuarto_aviso o_dcasa_cuarto_aviso_general" role="alert" tabindex="-1" hidden="hidden"/>
+                            <button type="submit" class="btn btn-lg btn-primary o_dcasa_cuarto_enviar">Previsualizar mi cuarto</button>
                             <p class="o_dcasa_cuarto_ia mt-3" t-out="aviso"/>
                         </form>
                     </t>
@@ -75,37 +100,46 @@
         </t>
     </template>
 
-    <!-- El resultado: antes y después, el aviso de IA y los botones. -->
+    <!-- El resultado: primero el «después» con el aviso de IA y los botones; la foto original, más abajo y pequeña. -->
     <template id="resultado" name="D'CASA: resultado de Previsualiza tu cuarto">
         <t t-call="website.layout">
             <t t-set="additional_title" t-value="nombre"/>
             <div id="wrap" class="o_dcasa_cuarto_pagina">
                 <section class="o_dcasa_container">
-                    <p class="o_dcasa_kicker">Catálogo D'CASA</p>
-                    <h1 class="o_dcasa_h2" t-out="nombre"/>
+                    <p class="o_dcasa_kicker" t-out="nombre"/>
                     <t t-if="listo">
-                        <div class="o_dcasa_cuarto_comparar">
-                            <figure><img t-att-src="'/previsualiza-tu-cuarto/imagen/%s/antes' % clave" alt="Tu cuarto, antes"/><figcaption>Antes</figcaption></figure>
-                            <figure><img t-att-src="'/previsualiza-tu-cuarto/imagen/%s/despues' % clave" alt="Tu cuarto con la cama, después"/><figcaption>Después</figcaption></figure>
-                        </div>
+                        <h1 class="o_dcasa_h2">Así quedaría</h1>
+                        <p t-if="producto" class="o_dcasa_cuarto_resultado_cama" t-out="producto.name"/>
+                        <figure class="o_dcasa_cuarto_despues">
+                            <img t-att-src="'/previsualiza-tu-cuarto/imagen/%s/despues' % clave"
+                                 t-att-alt="'Tu cuarto con la cama %s' % producto.name if producto else 'Tu cuarto con la cama'"/>
+                        </figure>
                         <p class="o_dcasa_cuarto_ia" t-out="aviso"/>
-                        <p t-if="producto" class="o_dcasa_lead" t-out="producto.name"/>
                         <div class="o_dcasa_cuarto_acciones">
-                            <a t-att-href="'/previsualiza-tu-cuarto/ir/%s/comprar' % clave" class="btn btn-primary btn-lg">Comprar ahora</a>
-                            <a t-att-href="'/previsualiza-tu-cuarto/ir/%s/whatsapp' % clave" target="_blank" rel="noopener" class="btn btn-outline-primary btn-lg">
+                            <a t-att-href="'/previsualiza-tu-cuarto/ir/%s/whatsapp' % clave" target="_blank" rel="noopener" class="btn btn-primary btn-lg o_dcasa_cuarto_principal">
                                 <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Pedirla por WhatsApp
                                 <span class="visually-hidden">(se abre en una pestaña nueva)</span></a>
-                            <a t-att-href="'/previsualiza-tu-cuarto' + ('?producto=%s' % producto.id if producto else '')" class="btn btn-outline-primary btn-lg">Probar otra cama</a>
-                            <a t-att-href="'/previsualiza-tu-cuarto/imagen/%s/despues?descargar=1' % clave" class="btn btn-outline-primary btn-lg">Descargar</a>
-                            <button type="button" class="btn btn-outline-primary btn-lg o_dcasa_cuarto_compartir" t-att-data-imagen="'/previsualiza-tu-cuarto/imagen/%s/despues' % clave">Compartir</button>
+                            <div class="o_dcasa_cuarto_secundarias">
+                                <a t-att-href="'/previsualiza-tu-cuarto/ir/%s/comprar' % clave" class="btn btn-outline-primary">Comprar ahora</a>
+                                <a t-att-href="'/previsualiza-tu-cuarto?desde=%s' % clave" class="btn btn-outline-primary">Probar otra cama</a>
+                                <a t-att-href="'/previsualiza-tu-cuarto/imagen/%s/despues?descargar=1' % clave" class="btn btn-outline-primary">Descargar</a>
+                                <button type="button" class="btn btn-outline-primary o_dcasa_cuarto_compartir" t-att-data-imagen="'/previsualiza-tu-cuarto/imagen/%s/despues' % clave">Compartir</button>
+                            </div>
                         </div>
-                        <p class="o_dcasa_cuarto_consejos mt-3">Guardamos esta imagen <t t-out="horas"/> horas y luego se borra.</p>
+                        <figure class="o_dcasa_cuarto_antes">
+                            <img t-att-src="'/previsualiza-tu-cuarto/imagen/%s/antes' % clave" alt="Tu cuarto, antes" loading="lazy"/>
+                            <figcaption>Antes: tu foto</figcaption>
+                        </figure>
+                        <p class="o_dcasa_cuarto_consejos">Guardamos estas imágenes <t t-out="horas"/> horas y luego se borran.</p>
                     </t>
                     <t t-else="">
+                        <h1 class="o_dcasa_h2" t-out="nombre"/>
                         <div class="o_dcasa_cuarto_aviso" role="status">Esta previsualización ya no está disponible. Puedes hacer otra o escribirnos por WhatsApp.</div>
                         <div class="o_dcasa_cuarto_acciones">
-                            <a href="/previsualiza-tu-cuarto" class="btn btn-primary btn-lg">Hacer otra previsualización</a>
-                            <a t-att-href="whatsapp_general" target="_blank" rel="noopener" class="btn btn-outline-primary btn-lg">Escríbenos por WhatsApp</a>
+                            <a t-att-href="whatsapp_general" target="_blank" rel="noopener" class="btn btn-primary btn-lg o_dcasa_cuarto_principal">
+                                <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp
+                                <span class="visually-hidden">(se abre en una pestaña nueva)</span></a>
+                            <a href="/previsualiza-tu-cuarto" class="btn btn-outline-primary btn-lg">Hacer otra previsualización</a>
                         </div>
                     </t>
                 </section>
@@ -117,7 +151,7 @@
     <template id="boton_en_la_ficha" inherit_id="website_sale.cta_wrapper" name="D'CASA: botón Previsualiza tu cuarto en la ficha">
         <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="after">
             <div t-if="website and website._dcasa_cuarto_boton(product)" class="o_dcasa_cuarto_boton_ficha">
-                <a t-attf-href="/previsualiza-tu-cuarto?producto=#{product.id}" class="btn btn-outline-primary w-100">
+                <a t-attf-href="/previsualiza-tu-cuarto?producto=#{product.id}" class="btn btn-outline-primary w-100 o_dcasa_cuarto_boton">
                     <i class="fa fa-camera me-2" aria-hidden="true"/>Previsualiza tu cuarto</a>
             </div>
         </xpath>

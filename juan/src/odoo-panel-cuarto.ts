@@ -38,7 +38,12 @@ export const MUSE_MODELO = "muse-image-1.0";
 export const MUSE_BASE_POR_DEFECTO = "https://api.meta.ai/v1";
 export const COSTO_POR_LLAMADA_POR_DEFECTO_USD = 0.01;
 export const MAX_COSTO_POR_LLAMADA_USD = 10;
-export const MAX_IMAGEN_DE_SALIDA = 12 * 1024 * 1024;
+/** La imagen de Muse más grande que se acepta: en base64 (×4/3) más el JSON queda bajo el tope de 8 MB con que Odoo lee
+ * esta respuesta (MAX_RESPUESTA_CUARTO). Más grande se pagaría y Odoo la tiraría: se corta aquí, con su costo. */
+export const MAX_IMAGEN_DE_SALIDA = 5 * 1024 * 1024;
+export const MAX_BASE64_DE_SALIDA = Math.ceil(MAX_IMAGEN_DE_SALIDA / 3) * 4;
+/** Lo más que se lee de la respuesta JSON de Muse (la imagen en base64 y un poco de sobra). */
+export const MAX_RESPUESTA_MUSE = MAX_BASE64_DE_SALIDA + 64 * 1024;
 
 export const CAUSAS_DEL_CUARTO = ["no_interior", "hay_gente", "sin_piso", "muy_oscura", "de_lado"] as const;
 export type CausaDelCuarto = (typeof CAUSAS_DEL_CUARTO)[number];
@@ -264,10 +269,14 @@ export async function imagenDeMuse(cuerpo: unknown, pedir: Pedir, señal: AbortS
   const data = (cuerpo as { data?: unknown }).data;
   const primero = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
   if (!primero) return null;
-  if (typeof primero.b64_json === "string" && primero.b64_json) return primero.b64_json;
+  if (typeof primero.b64_json === "string" && primero.b64_json) {
+    return primero.b64_json.length <= MAX_BASE64_DE_SALIDA ? primero.b64_json : null;
+  }
   if (typeof primero.url === "string" && /^https:\/\//.test(primero.url)) {
-    const r = await pedir(primero.url, { signal: señal });
+    const r = await pedir(primero.url, { signal: señal, redirect: "error" });
     if (!r.ok) return null;
+    const largo = Number(r.headers.get("content-length") ?? "0");
+    if (Number.isFinite(largo) && largo > MAX_IMAGEN_DE_SALIDA) return null;
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (bytes.length === 0 || bytes.length > MAX_IMAGEN_DE_SALIDA) return null;
     return aBase64(bytes);
@@ -321,6 +330,8 @@ export async function previsualizarCuarto(p: PeticionCuarto, env: Env, d: DepsCu
   const control = new AbortController();
   const restante = Math.max(1000, plazoTotal - (Date.now() - inicio));
   const reloj = setTimeout(() => control.abort(), restante);
+  // Desde que Muse contesta 200 la imagen ya se cobró: todo lo que falle después cuenta una llamada.
+  let cobrada = false;
   try {
     const r = await d.pedir(`${base}/images/edits`, {
       method: "POST",
@@ -333,13 +344,18 @@ export async function previsualizarCuarto(p: PeticionCuarto, env: Env, d: DepsCu
       console.warn(`[juan] cuarto: Muse Image contestó ${r.status}`);
       return noPuede(502, "error", `Muse Image contestó ${r.status}.`);
     }
+    cobrada = true;
+    const largo = Number(r.headers.get("content-length") ?? "0");
+    if (Number.isFinite(largo) && largo > MAX_RESPUESTA_MUSE) {
+      return noPuede(502, "error", "Muse Image devolvió una imagen demasiado grande.", p.costoPorLlamadaUsd);
+    }
     const imagen = await imagenDeMuse(await r.json().catch(() => null), d.pedir, control.signal);
     if (!imagen) return noPuede(502, "error", "Muse Image no devolvió una imagen.", p.costoPorLlamadaUsd);
     return { status: 200, cuerpo: { ok: true, imagen_base64: imagen, costo_usd: p.costoPorLlamadaUsd } };
   } catch (e) {
     if (control.signal.aborted) return noPuede(504, "tardo", "La imagen tardó demasiado.", p.costoPorLlamadaUsd);
     console.warn(`[juan] cuarto: Muse Image falló: ${errorSinImagen(e)}`);
-    return noPuede(502, "error", "No pude pedir la imagen ahora.");
+    return noPuede(502, "error", "No pude pedir la imagen ahora.", cobrada ? p.costoPorLlamadaUsd : 0);
   } finally {
     clearTimeout(reloj);
   }

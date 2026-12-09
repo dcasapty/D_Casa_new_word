@@ -8,12 +8,97 @@ $dcasa-cuarto-hueso: #F6F5F2;
 $dcasa-cuarto-gris: #4A5163;
 
 .o_dcasa_cuarto_pagina {
-    padding-block: clamp(2rem, 5vw, 3.5rem) 3rem;
+    // Abajo, espacio para el botón redondo de WhatsApp que flota en todo el sitio (no tapa mensajes ni botones).
+    padding-block: clamp(2rem, 5vw, 3.5rem) 6.5rem;
+}
+
+// Lo que la pantalla trae a la vista queda debajo del encabezado fijo, no detrás.
+.o_dcasa_cuarto_paso,
+.o_dcasa_cuarto_elegida,
+.o_dcasa_cuarto_aviso,
+.o_dcasa_cuarto_carta {
+    scroll-margin-top: 6rem;
 }
 
 .o_dcasa_cuarto_paso {
     margin: 2rem 0 1rem;
     color: $dcasa-cuarto-navy;
+
+    &:focus {
+        outline: none;
+    }
+}
+
+.o_dcasa_cuarto_nota {
+    margin: .5rem 0 1rem;
+    color: $dcasa-cuarto-gris;
+}
+
+// La cama elegida, en una línea
+.o_dcasa_cuarto_elegida {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: center;
+    padding: .5rem;
+    border: 2px solid $dcasa-cuarto-azul;
+    border-radius: .75rem;
+    background: #fff;
+
+    &[hidden] {
+        display: none;
+    }
+
+    &:focus {
+        outline: 3px solid $dcasa-cuarto-navy;
+        outline-offset: 2px;
+    }
+}
+
+.o_dcasa_cuarto_elegida_img {
+    flex: none;
+    width: 4.5rem;
+    height: 4.5rem;
+    object-fit: contain;
+    border-radius: .5rem;
+    background: $dcasa-cuarto-hueso;
+}
+
+.o_dcasa_cuarto_elegida_texto {
+    display: flex;
+    flex: 1 1 8rem;
+    flex-direction: column;
+    min-width: 0;
+    color: $dcasa-cuarto-navy;
+}
+
+.o_dcasa_cuarto_elegida_titulo {
+    color: $dcasa-cuarto-gris;
+    font-size: .85rem;
+}
+
+.o_dcasa_cuarto_elegida_nombre {
+}
+
+.o_dcasa_cuarto_elegida_precio {
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+}
+
+.o_dcasa_cuarto_cambiar {
+    // En el teléfono, abajo y a todo lo ancho: el nombre de la cama se lee entero.
+    flex: 1 1 100%;
+    min-height: 2.75rem;
+    padding: .5rem .75rem;
+    border: 2px solid $dcasa-cuarto-azul;
+    border-radius: .75rem;
+    background: #fff;
+    color: $dcasa-cuarto-azul;
+    font-weight: 700;
+
+    @media (min-width: 576px) {
+        flex: none;
+    }
 }
 
 .o_dcasa_cuarto_filtros {
@@ -50,8 +135,14 @@ $dcasa-cuarto-gris: #4A5163;
 
 .o_dcasa_cuarto_grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: .75rem;
+    // En el teléfono, dos camas por fila (con una sola, 24 camas eran unas 9 pantallas); en pantallas anchas, las que quepan.
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+
+    @media (min-width: 576px) {
+        grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+        gap: .75rem;
+    }
     padding: 0;
     list-style: none;
 }
@@ -73,7 +164,8 @@ $dcasa-cuarto-gris: #4A5163;
 
     img {
         width: 100%;
-        aspect-ratio: 1;
+        height: auto;  // el atributo height="256" ganaba al aspect-ratio y cada carta medía casi una pantalla
+        aspect-ratio: 4 / 3;  // más bajita que cuadrada: caben más camas por pantalla en el teléfono
         object-fit: contain;
         background: $dcasa-cuarto-hueso;
         border-radius: .5rem;
@@ -103,7 +195,12 @@ $dcasa-cuarto-gris: #4A5163;
     margin-top: .5rem;
     color: $dcasa-cuarto-navy;
     font-weight: 600;
-    font-size: .95rem;
+    font-size: .9rem;
+    line-height: 1.25;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
 }
 
 .o_dcasa_cuarto_precio {
@@ -148,19 +245,32 @@ $dcasa-cuarto-gris: #4A5163;
     }
 }
 
+.o_dcasa_cuarto_vista_caja {
+    margin: 0 0 1rem;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
 .o_dcasa_cuarto_vista {
     display: block;
     max-width: 100%;
-    max-height: 18rem;
-    margin-bottom: 1rem;
+    max-height: 50svh;
     border-radius: .75rem;
+}
+
+.o_dcasa_cuarto_vista_texto {
+    margin-top: .4rem;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
 }
 
 .o_dcasa_cuarto_consentimiento {
     display: flex;
     gap: .6rem;
     align-items: flex-start;
-    margin: 1rem 0;
+    margin: 1rem 0 .25rem;
     color: $dcasa-cuarto-navy;
 
     input {
@@ -171,47 +281,84 @@ $dcasa-cuarto-gris: #4A5163;
     }
 }
 
+.o_dcasa_cuarto_privacidad a {
+    display: inline-block;
+    padding: .6rem 0;  // 44 px para el dedo
+    color: $dcasa-cuarto-azul;
+    text-decoration: underline;
+}
+
+.o_dcasa_cuarto_turnstile_caja[hidden] {
+    display: none;
+}
+
 .o_dcasa_cuarto_aviso {
     margin: 1rem 0;
     padding: .75rem 1rem;
     border-left: 4px solid $dcasa-cuarto-azul;
     background: $dcasa-cuarto-hueso;
     color: $dcasa-cuarto-navy;
+
+    &[hidden] {
+        display: none;
+    }
+
+    &:focus {
+        outline: none;
+    }
+
+    a {
+        color: $dcasa-cuarto-azul;
+        font-weight: 700;
+        text-decoration: underline;
+    }
 }
 
 .o_dcasa_cuarto_enviar {
+    width: 100%;
+    max-width: 24rem;
     min-height: 3rem;
     padding: .5rem 1.5rem;
     font-weight: 700;
 }
 
-// El antes y el después
-.o_dcasa_cuarto_comparar {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
+// El resultado: primero el «después», que cabe entero en la pantalla (también con el teléfono acostado)
+.o_dcasa_cuarto_resultado_cama {
+    margin: 0 0 .75rem;
+    color: $dcasa-cuarto-navy;
+    font-weight: 600;
+}
 
-    @media (min-width: 768px) {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    figure {
-        margin: 0;
-    }
+.o_dcasa_cuarto_despues {
+    margin: 0;
 
     img {
+        display: block;
         width: 100%;
-        height: auto;
+        max-height: 70svh;
+        object-fit: contain;
         border-radius: .75rem;
+        background: $dcasa-cuarto-hueso;
+    }
+}
+
+.o_dcasa_cuarto_antes {
+    max-width: 14rem;
+    margin: 1.5rem 0 .5rem;
+
+    img {
+        display: block;
+        width: 100%;
+        max-height: 40svh;
+        object-fit: contain;
+        border-radius: .5rem;
         background: $dcasa-cuarto-hueso;
     }
 
     figcaption {
         margin-top: .4rem;
-        color: $dcasa-cuarto-navy;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .04em;
+        color: $dcasa-cuarto-gris;
+        font-size: .9rem;
     }
 }
 
@@ -226,16 +373,39 @@ $dcasa-cuarto-gris: #4A5163;
 
 .o_dcasa_cuarto_acciones {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: .75rem;
+    max-width: 32rem;
 
     .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         min-height: 2.75rem;
+    }
+}
+
+// Un solo botón lleno (WhatsApp, la regla de la marca); lo demás, de a dos por fila.
+.o_dcasa_cuarto_secundarias {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+
+    .btn {
+        padding-inline: .5rem;
+        white-space: normal;
     }
 }
 
 .o_dcasa_cuarto_boton_ficha {
     margin-top: .75rem;
+
+    .o_dcasa_cuarto_boton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+    }
 }
 
 // La capa de «espera»
@@ -268,6 +438,12 @@ $dcasa-cuarto-gris: #4A5163;
     margin: 0;
     color: $dcasa-cuarto-gris;
     font-size: .9rem;
+}
+
+.o_dcasa_cuarto_cancelar {
+    min-height: 2.75rem;
+    margin-top: 1rem;
+    padding-inline: 1.5rem;
 }
 
 .o_dcasa_cuarto_giro {

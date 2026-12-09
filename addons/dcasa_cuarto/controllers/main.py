@@ -1,6 +1,8 @@
 """``/previsualiza-tu-cuarto``: elegir una cama, subir la foto del cuarto y ver cómo quedaría (models/cuarto.py).
 
-* ``GET /previsualiza-tu-cuarto[?producto=ID]``: la página. Apagada (o en modo «solo administradores» para quien no es
+* ``GET /previsualiza-tu-cuarto[?producto=ID][&desde=CLAVE]``: la página. Con ``producto`` la cama llega elegida (la
+  lista queda cerrada, con «Cambiar cama»); con ``desde`` («Probar otra cama») se reusa la foto del cuarto de esa vista,
+  si es de la misma persona y no venció. Apagada (o en modo «solo administradores» para quien no es
   del equipo) dice con amabilidad que todavía no está disponible: no es un 404.
 * ``POST /previsualiza-tu-cuarto/generar`` (con CSRF, ``consentimiento`` obligatorio) y
   ``/reintentar``: JSON con el estado.
@@ -24,12 +26,13 @@ AVISO_IA = ('Imagen ilustrativa generada con IA. Colores, tamaño y proporciones
 MENSAJES = {
     'apagado': 'Esta función todavía no está disponible. Mientras tanto, escríbenos por WhatsApp y te ayudamos.',
     'producto': 'Esa cama no está disponible para previsualizar. Elige otra de la lista.',
-    'formato': 'Esa foto no la pudimos abrir. Prueba con otra en JPG, PNG o WebP.',
+    'formato': 'Esa foto no la pudimos abrir. Tómala de nuevo con «Tomar una foto» o elige otra de tu galería.',
     'consentimiento': 'Para continuar, confirma que tienes 18 años o más y aceptas el uso de tu foto.',
     'limite': 'Hoy ya usaste todas tus vistas previas. Vuelve mañana o escríbenos por WhatsApp y te ayudamos.',
     'limite_general': 'Hoy hay mucha gente probando. Inténtalo más tarde o escríbenos por WhatsApp.',
     'no_fiel': 'No logramos una imagen que se vea bien con esta foto. Prueba con otra foto o escríbenos por WhatsApp.',
     'no_ahora': 'Ahora no podemos hacerlo. Inténtalo en un momento o escríbenos por WhatsApp.',
+    'no_verifica': 'No pudimos confirmar que eres tú. Toca el botón otra vez.',
     'no_interior': 'Esa foto no parece de un cuarto. Prueba con una foto de tu habitación.',
     'hay_gente': 'Prueba con otra foto donde no salgan personas.',
     'sin_piso': 'Prueba con otra foto donde se vea el piso donde iría la cama.',
@@ -89,7 +92,7 @@ class DcasaCuartoTienda(http.Controller):
                 for p in productos]
 
     @http.route(RUTA, type='http', auth='public', website=True, methods=['GET'], sitemap=False)
-    def pagina(self, producto=None, **kwargs):
+    def pagina(self, producto=None, desde=None, **kwargs):
         Cuarto = request.env['dcasa.cuarto']
         if not Cuarto._activa_para(request.env.user):
             return _sin_cache(request.render('dcasa_cuarto.pagina', {
@@ -97,23 +100,31 @@ class DcasaCuartoTienda(http.Controller):
                 'aviso': AVISO_IA, 'horas': Cuarto._retencion_horas(), 'whatsapp': request.website._dcasa_whatsapp_url(
                     "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))
         elegido = _entero(producto) or 0
+        items = self._productos()
+        elegida = next((i for i in items if i['producto'].id == elegido), None)
+        desde = desde if isinstance(desde, str) and Cuarto._foto_de(desde, request.env.user, request.session.sid) \
+            else None
         return _sin_cache(request.render('dcasa_cuarto.pagina', {
-            'disponible': True, 'nombre': NOMBRE, 'mensaje': '', 'items': self._productos(), 'elegido': elegido,
+            'disponible': True, 'nombre': NOMBRE, 'mensaje': '', 'items': items, 'elegido': elegido,
+            'elegida': elegida, 'desde': desde,
             'aviso': AVISO_IA, 'horas': Cuarto._retencion_horas(), 'turnstile': Cuarto._turnstile_clave_publica(),
             'whatsapp': request.website._dcasa_whatsapp_url(
                 "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))
 
     @http.route(RUTA + '/generar', type='http', auth='public', website=True, methods=['POST'], sitemap=False,
                 max_content_length=MAX_PETICION, csrf=True)
-    def generar(self, producto=None, foto=None, consentimiento=None, **kwargs):
+    def generar(self, producto=None, foto=None, consentimiento=None, desde=None, **kwargs):
         Cuarto = request.env['dcasa.cuarto']
         if not Cuarto._activa_para(request.env.user):
             return _json({'estado': 'apagado', 'mensaje': MENSAJES['apagado']})
         if consentimiento != '1':
             return _json({'estado': 'consentimiento', 'mensaje': MENSAJES['consentimiento']})
         if not self._verificar_humano():
-            return _json({'estado': 'no_ahora', 'mensaje': MENSAJES['no_ahora']})
+            return _json({'estado': 'no_verifica', 'mensaje': MENSAJES['no_verifica']})
         producto_id = _entero(producto)
+        if not isinstance(foto, str) or not foto:
+            # «Probar otra cama»: la foto de la vista anterior de esta misma persona (o nada, y sale «formato»).
+            foto = Cuarto._foto_de(desde, request.env.user, request.session.sid)
         resultado = Cuarto._dcasa_generar(
             request.website, request.env.user, request.session.sid, request.httprequest.remote_addr,
             producto_id, foto if isinstance(foto, str) else None)
@@ -123,7 +134,8 @@ class DcasaCuartoTienda(http.Controller):
                 sitemap=False, csrf=True, max_content_length=4096)
     def reintentar(self, clave=None, **kwargs):
         Cuarto = request.env['dcasa.cuarto']
-        # Sin Turnstile aquí: el token es de un solo uso y el reintento exige la clave de una vista ya verificada.
+        # Sin Turnstile aquí (solo CSRF): el token es de un solo uso y el reintento exige la clave de una vista que ya
+        # pasó Turnstile en /generar y que sea de esta misma persona.
         resultado = Cuarto._dcasa_reintentar(request.website, request.env.user, request.session.sid,
                                              clave if isinstance(clave, str) else None)
         return self._responder(resultado)
