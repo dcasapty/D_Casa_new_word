@@ -3,6 +3,15 @@
 Preparado el miércoles 9 de diciembre de 2026 (hora de Panamá). Hasta aquí solo se leyó información: el ERP, la web y el
 calendario no se tocaron.
 
+> **CAMBIO DE PLAN (9/12, tarde, decisión de quien lleva el sistema):** los combos de Reyes **NO van como productos
+> «COMBO REYES …»**. Fue el error del Día de las Madres: un producto combo amarra la cama a un colchón, hay que
+> archivarlo a mano y deja al cliente sin la opción de comprar las piezas sueltas. Regla: **la cama y el colchón se
+> venden solos o juntos, siempre con la oferta de la campaña**, y el precio del combo lo pone la herramienta «Campaña del
+> sitio», que hoy no lo sabe hacer. Se construye: «colchón del combo» y «precio del combo» por cama en «Elegir productos y
+> precios». Chrome borra los 7 combos que alcanzó a crear, no hace el PASO 6 (texto a mano), sí hace el 6B, y las camas
+> se activan solas. Los PASOS 5, 6 y 8, la tabla B y la tarea del 7 de enero sobre combos quedan **sin efecto**: se
+> dejan abajo como historia.
+
 **De dónde sale cada cifra** (ninguna se inventó):
 
 - **El PDF del jefe** «Campaña Reyes Magos D'Casa», con existencias al 7 de diciembre, más sus «Piezas digitales» de
