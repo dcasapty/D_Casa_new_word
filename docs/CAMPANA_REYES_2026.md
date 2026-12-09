@@ -217,6 +217,7 @@ Se hace al final de las camas, para que la web cambie toda de una vez. En la fic
 - Nombre: Oferta de Reyes Magos
 - Frase corta: Los Reyes Magos y el Niño Jesús se acercan ya
 - Desde: 09/12/2026 · Hasta: 06/01/2027 (hora de Panamá; el último día cuenta entero)
+Escribe el nombre exacto, sin cambiarle nada: Juan reconoce la oferta por ese nombre.
 Guarda. El estado debe quedar en «Activa ahora». Dime si sale algún aviso.
 
 PASO 5 — LOS 12 COMBOS DE REYES (productos de precio fijo; todavía sin publicar)
@@ -291,7 +292,20 @@ b) Abre su página en la tienda. Al agregarlo al carrito, la página pide escoge
    nunca entra con un solo clic.
 c) Prueba uno sin pagar, el Full 6220: tiene que salir $159.99 + ITBMS $11.20 = $171.19. Vacía el carrito.
 d) Dame la lista de los enlaces de cada combo publicado.
+
+PASO 9 — QUE JUAN SEPA DE LA OFERTA (cuando el PASO 7 salga bien)
+Menú Conversaciones › Conocimiento del bot (si no lo ves, quita el filtro y busca también las apagadas):
+a) Enciende la entrada «Oferta de Reyes Magos (camas y combos)» (id 77). Está apagada a propósito: no le cambies el
+   texto.
+b) Apaga estas tres, sin borrarlas ni cambiarlas (traen la Full 6220 a su precio de antes y se vuelven a encender cuando
+   termine la oferta):
+   - id 72 «Combo Día de las Madres: precio, la cama de 79 y ofrecerlo primero»
+   - id 74 «Sí hay cama full gris: Full 6220 Dark Grey y Light Grey»
+   - id 76 «Cama Full 6220 de 79.99: ofrece el combo con colchón en la misma respuesta»
+c) Dime cómo quedó cada una (encendida o apagada).
 ```
+
+Lo del PASO 9 también lo puede hacer Claude Code por el MCP en un minuto: avísale «ya está activa la campaña».
 
 **Según lo que responda Gerencia, se agrega al final de la instrucción, antes de pegarla:**
 
@@ -345,18 +359,34 @@ combo de cada cama y el interruptor que no se toca.
     deshace.
   - Ejemplos con las piezas sueltas: King 6877 + CSOK-10 da $309.99 (el combo de Reyes es $379.99); Queen UP004 + DSRSOQ
     da $268.99 (el de Reyes, $259.99); Twin 2201 + IM-2001 da $151.98 (el de Reyes, $139.99).
-- **Juan** lee el texto «Combo con colchón $…» de cada cama, así que dirá el precio de Reyes del combo. Un producto de
-  tipo Combo no lo cotiza: pasa al cliente a una vendedora, como siempre.
+- **Juan:**
+  - **Precio de la cama:** lo saca el sistema solo. Durante la campaña dice el de Reyes y el normal («precio de Oferta de
+    Reyes Magos; el normal es …»), y nunca la fecha de fin.
+  - **Combo:** lee el texto «Combo con colchón $…» de cada cama.
+  - **La entrada de conocimiento 77** le dice qué camas están en la oferta, qué colchón lleva cada combo, que es «por
+    tiempo limitado, hasta agotar existencias» (sin fecha), que no se suma con otros descuentos y lo de las almohadas
+    del 15 al 17.
+  - **Si un cliente quiere el combo,** Juan no lo cotiza por piezas: lo pasa a una vendedora.
+  - **Pruebas en el código:** `dcasa_conversaciones/tests/test_precio_campana.py` (Juan) y
+    `website_dcasa/tests/test_campana.py` (38 pruebas de la campaña).
+- **La web sí muestra las fechas:** en /promociones y en la portada sale la frase con «del 9 de diciembre de 2026 al 6 de
+  enero de 2027», igual que la publicidad. Si se alarga la fecha, la web se pone al día sola. Quitar la fecha de la web
+  es un cambio de diseño en el código: necesita capturas, el «sí» y una subida a producción.
 - **Colchón sin existencia:** se cotiza y se vende igual; si no ha llegado, Caja lo dice.
 - **Las cotizaciones de la campaña anterior:** al poner las fechas de Reyes, la regla de precio de esa campaña se borra.
   Lo que ya está escrito en una cotización abierta no cambia, pero si alguien toca esa línea, vuelve al precio normal.
 
 ## 5. El 7 de enero de 2027 (después de Reyes)
 
+**Para alargar la oferta:** en Sitio web › Configuración › Campaña del sitio se cambia solo «Hasta» y se guarda. Las
+reglas de precio se mueven solas, la web se pone al día y Juan no cambia nada, porque no dice fechas. Todo lo de esta
+sección pasa al día siguiente de la nueva fecha de fin.
+
 - **Las camas:** no hay que hacer nada. Vuelven solas al precio normal a las 00:00 del 7 de enero. Las cotizaciones
   abiertas conservan el precio de Reyes 30 días en las líneas que ya tenían.
 - **El texto del combo de las 24 camas:** se devuelve a lo que se anotó en el PASO 1d. Si estaba vacío, se deja vacío.
 - **Los 12 productos «COMBO REYES …»:** se despublican (si se publicaron) y se archivan.
+- **Juan:** apagar la entrada 77 (Oferta de Reyes) y volver a encender la 72, la 74 y la 76.
 - **La campaña:** queda «Terminada». La próxima empieza con «Empezar de cero».
 
 **Instrucción para Claude en Chrome el 7 de enero.** Guarda la lista que te dé Claude en el PASO 1d del 9 de
@@ -371,7 +401,9 @@ usuario de Gerencia:
 3. En las 24 camas de la campaña, devuelve el campo «Combo (texto del Excel)» a lo que decía antes de Reyes, según esta
    lista del 9 de diciembre. Si una cama no tenía texto, déjalo vacío:
    [PEGAR AQUÍ LA LISTA DEL PASO 1d]
-4. Comprueba en la web la King 6877 beige: $99.99 + ITBMS, sin precio tachado.
+4. Conversaciones › Conocimiento del bot: apaga «Oferta de Reyes Magos (camas y combos)» (id 77) y vuelve a encender
+   la 72, la 74 y la 76, sin cambiarles el texto.
+5. Comprueba en la web la King 6877 beige: $99.99 + ITBMS, sin precio tachado.
 Dame el resultado de cada punto.
 ```
 
