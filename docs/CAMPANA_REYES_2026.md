@@ -564,3 +564,8 @@ Hola. En el panel de Odoo de D'CASA (https://dcasapty.com/odoo), con mi usuario 
 Dame el resultado de cada cama.
 ```
 
+**Hecho el 9/12 en la tarde.** Chrome encontró los tres textos tal cual, los vació y guardó; no tocó nada más.
+Comprobado desde fuera: en /promociones y en las fichas de las tres camas ya no sale «También en combo», y los precios
+son los de Reyes ($89.99, $99.99 y $114.99 + ITBMS, antes $99.99, $109.99 y $129.99). Chrome dijo que la campaña seguía
+«Terminada (27–30 nov)»: no es así; eso lo recordaba del PASO 1. La página pública dice «Oferta de Reyes Magos», del 9 de
+diciembre al 6 de enero, con las 24 camas.
