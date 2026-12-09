@@ -347,13 +347,15 @@ combo de cada cama y el interruptor que no se toca.
 1. **Los 5 combos que salen más caros que comprar suelto** (§1). Hay dos caminos:
    - dejarlos como dicen los PDF;
    - cambiarles el colchón: DR-1024 en King, First Class Full en Full UP004 y 801. El precio no cambia.
-2. **Publicar los combos en la web (PASO 8).** Hoy los combos se piden por WhatsApp. Publicarlos cambia cómo vende la web.
+2. **Publicar los combos en la web (PASO 8).** ~~Anulado el 9/12: no hay productos de combo; el combo se arma en la
+   cotización (§7).~~ Texto anterior: Hoy los combos se piden por WhatsApp. Publicarlos cambia cómo vende la web.
    Lo que hay que saber:
    - técnicamente se puede: la ficha abre la ventana para escoger color y colchón;
    - en esta tienda nunca se ha probado una compra de combo de punta a punta, por eso el PASO 8 la prueba primero;
    - Juan no cotiza productos de tipo Combo: si un cliente lo pide, lo pasa a una vendedora, como siempre;
    - el 7 de enero hay que despublicarlos a mano.
-3. **Las 2 almohadas de regalo (15, 16 y 17 de diciembre).** La campaña no lo hace sola. Hay que decidir cómo lo anotan
+3. **Las 2 almohadas de regalo (15, 16 y 17 de diciembre).** **Decidido el 9/12:** punto 8 del mensaje a las vendedoras
+   (§7): 2 ALMOHADA-001 en la misma cotización del combo, a precio 0 con la clave de Gerencia. Texto anterior: La campaña no lo hace sola. Hay que decidir cómo lo anotan
    las vendedoras: la almohada ALMOHADA-001 cuesta $3.99 y no está publicada.
 4. **Piezas del calendario con precios de antes, durante Reyes.**
    - La «Queen Black $129.99» sale en `p90a54dd7c1d7` (12/12), `pe74e33969189` (14/12), `pf59929a502ca` (29/12),
@@ -417,8 +419,8 @@ diciembre: aquí se pega.
 Hola. La «Oferta de Reyes Magos» de D'CASA terminó el 6 de enero. En el panel de Odoo (https://dcasapty.com/odoo), con mi
 usuario de Gerencia:
 1. Sitio web › Configuración › Campaña del sitio: confirma que el estado dice «Terminada». No cambies nada ahí.
-2. Ventas › Productos, busca «COMBO REYES». Deben ser 12. Si alguno está publicado en el sitio web, despublícalo. Después
-   archiva los 12 (Acción › Archivar). No archives ningún otro producto.
+2. Ventas › Productos, busca «COMBO REYES». No debe salir ninguno: se borraron el 9 de diciembre. Si sale alguno, no lo
+   toques y avísame.
 3. En las 24 camas de la campaña, devuelve el campo «Combo (texto del Excel)» a lo que decía antes de Reyes, según esta
    lista del 9 de diciembre. Si una cama no tenía texto, déjalo vacío:
    - 6877KBE: Combo con colchón $339.99
@@ -534,3 +536,31 @@ Twin 2201 | IM-2001 Imperial Twin | 70.00 | 139.99 | 149.79
 Twin 801 | IM-2001 Imperial Twin | 65.00 | 154.99 | 165.84
 Twin baúl ML-1505 | IM-2001 Imperial Twin | 60.00 | 199.99 | 213.99
 ```
+
+## 8. Paz y salvo con el PDF (9/12, en la tarde)
+
+Lo que ya quedó hecho por herramientas:
+- Conocimiento de Juan: la 77 (Reyes) encendida y sin precios; la 69, 72, 73, 74 y 76 apagadas; la 33 (camarote triple)
+  y la 39 (825Q) reescritas sin precio; la 10, 19, 20, 63 y 71 revisadas, sin choque con Reyes.
+- Almohadas del 15 al 17: punto 8 del mensaje a las vendedoras (§7).
+
+Lo único que el asistente del panel no puede cambiar es el campo «Combo (texto del Excel)» de las camas. Tres camas King
+todavía dicen el combo de antes ($339.99 o $349.99) y la web lo muestra como «También en combo» en su ficha y en
+/promociones. El PDF dice $379.99, $389.99 y $409.99. Se vacían y el combo de Reyes lo da la vendedora con la tabla del
+§7; el 7 de enero el §5 les devuelve el texto de antes. Instrucción para Claude en Chrome:
+
+```text
+Hola. En el panel de Odoo de D'CASA (https://dcasapty.com/odoo), con mi usuario de Gerencia, haz solo esto:
+1. Ventas › Productos. Busca el código 6877KBE (CAMA KING BEIGE 6877) y ábrelo.
+2. En la ficha, debajo de «Categoría», está el campo «Combo (texto del Excel)». Hoy dice «Combo con colchón $339.99».
+   Bórralo para que quede vacío y guarda.
+3. Haz lo mismo con estas dos:
+   - N-F12002-K-BR (CAMA KING TONO ARENA, CABECERO CON CANALES): hoy dice «Combo con colchón $349.99».
+   - LTSC-01-2806-K-BK (CAMA KING BLACK 2806): hoy dice «Combo con colchón $339.99».
+4. No cambies nada más: ni precio, ni nombre, ni fotos, ni otro campo, ni otras camas. Si alguna ya está vacía o dice
+   otra cosa, no la toques y avísame.
+5. Al final abre https://dcasapty.com/promociones y dime si en alguna de esas tres camas todavía aparece «También en
+   combo» o un precio de combo.
+Dame el resultado de cada cama.
+```
+
