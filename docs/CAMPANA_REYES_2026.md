@@ -151,7 +151,7 @@ REGLAS
    salen los centavos.
 4. Si algo no cuadra (un código que no encuentras, un precio normal distinto al de la tabla, un mensaje de error, una
    pantalla distinta a la que te describo), no lo resuelvas a tu manera: para y avísame.
-5. No archives ni cambies los combos que ya existen, tampoco los dos del Día de las Madres. No dupliques un combo que ya
+5. No archives ni cambies los combos que ya existen (los dos del Día de las Madres se archivan solo en el PASO 6B). No dupliques un combo que ya
    existe para hacer uno nuevo: sus «opciones de combo» quedarían compartidas y al cambiar el nuevo cambiarías también el
    viejo.
 6. No toques el interruptor «La campaña también rebaja los combos»: se queda como está (apagado).
@@ -269,6 +269,11 @@ Y0300300QBK                                     → Combo con colchón $279.99
 801-TB, 801-TW                                  → Combo con colchón $154.99
 ML-1505TBE                                      → Combo con colchón $199.99
 
+PASO 6B — ARCHIVAR LOS DOS COMBOS DEL DÍA DE LAS MADRES
+Terminaron el 9 de diciembre y sus camas entran en Reyes. En Ventas › Productos busca «DÍA DE LAS MADRES»: tienen que
+salir solo «COMBO CAMA FULL BEIGE 6220 DÍA DE LAS MADRES» y «COMBO CAMA FULL DARK GREY 6220 DÍA DE LAS MADRES». Si
+alguno está publicado, despublícalo. Archiva esos dos (Acción › Archivar) y ningún otro. No toques sus opciones de combo.
+
 ACTIVAR — LO HAGO YO
 Cuando termines el PASO 6, dime «lista para activar» y espera. Yo pongo en la ficha «Campaña del sitio» Desde 09/12/2026
 y Hasta 06/01/2027 (hora de Panamá; el último día cuenta entero) y guardo. También puedo escribirte «actívala»: entonces
@@ -346,7 +351,8 @@ combo de cada cama y el interruptor que no se toca.
      `85c5383201ee` y `pfd39c381d432` (31/12). La «King Black $129.99» y la «Full 801 $145.99» salen el 14/12 y el 23/12.
    - Las de servidor público («Queen Black de $129.99 a $103.99») también.
    - Con Reyes, la web dirá $109.99 en la Queen negra y $129.99 en la Full 801. Esas piezas se arreglan en el calendario.
-5. **Los combos del Día de las Madres** (Full 6220 beige y gris oscuro, $159.99, sin publicar): ¿se archivan? Por ahora
+5. **Los combos del Día de las Madres** (Full 6220 beige y gris oscuro, $159.99, sin publicar). **Decidido el 9/12:**
+   terminaron ese día y sus camas entran en Reyes; Chrome los archiva en el PASO 6B. Texto anterior: ¿se archivan? Por ahora
    no se tocan.
 
 ## 4. Para las vendedoras, Juan y Caja
@@ -367,7 +373,8 @@ combo de cada cama y el interruptor que no se toca.
   - **Regla desde el 9/12 (Gerencia):** los precios y la existencia Juan los saca siempre de la ficha del producto (la
     etiqueta disponible / pocas / agotado) y de la campaña, nunca del conocimiento. Las notas con precio escrito a mano
     que chocan con Reyes se apagan para siempre al activar: la 72, la 74 y la 76 (la Full 6220 a $79.99 y $99.99, del
-    Día de las Madres) y la 73 («la King de $109.99 del anuncio»: con Reyes, la N-F12002 está a $99.99). Lo hace Claude
+    Día de las Madres), la 69 (los dos combos del Día de las Madres sin envío gratis, que se archivan) y la 73 («la
+    King de $109.99 del anuncio»: con Reyes, la N-F12002 está a $99.99). Lo hace Claude
     por el MCP, no Chrome. Quedan otras con precio a mano que no chocan con Reyes: la 33 (camarote triple) y la 39
     (Queen 825Q).
   - **Si un cliente quiere el combo,** Juan no lo cotiza por piezas: lo pasa a una vendedora.
@@ -390,7 +397,7 @@ sección pasa al día siguiente de la nueva fecha de fin.
   abiertas conservan el precio de Reyes 30 días en las líneas que ya tenían.
 - **El texto del combo de las 24 camas:** se devuelve a lo que se anotó en el PASO 1d. Si estaba vacío, se deja vacío.
 - **Los 12 productos «COMBO REYES …»:** se despublican (si se publicaron) y se archivan.
-- **Juan:** apagar la entrada 77 (Oferta de Reyes). La 72, la 73, la 74 y la 76 NO se vuelven a encender: se
+- **Juan:** apagar la entrada 77 (Oferta de Reyes). La 69, la 72, la 73, la 74 y la 76 NO se vuelven a encender: se
   retiraron el 9/12, porque los precios salen de la ficha y de la campaña.
 - **La campaña:** queda «Terminada». La próxima empieza con «Empezar de cero».
 
@@ -405,15 +412,18 @@ usuario de Gerencia:
    archiva los 12 (Acción › Archivar). No archives ningún otro producto.
 3. En las 24 camas de la campaña, devuelve el campo «Combo (texto del Excel)» a lo que decía antes de Reyes, según esta
    lista del 9 de diciembre. Si una cama no tenía texto, déjalo vacío:
-   [PEGAR AQUÍ LA LISTA DEL PASO 1d]
+   - 6877KBE: Combo con colchón $339.99
+   - N-F12002-K-BR: Combo con colchón $349.99
+   - LTSC-01-2806-K-BK: Combo con colchón $339.99
+   - Las otras 21 camas: vacío.
 4. Conversaciones › Conocimiento del bot: apaga «Oferta de Reyes Magos (camas y combos)» (id 77). No enciendas ninguna
    otra.
 5. Comprueba en la web la King 6877 beige: $99.99 + ITBMS, sin precio tachado.
 Dame el resultado de cada punto.
 ```
 
-Si se pierde la lista: la revisión del 9/12 vio estos textos (las demás camas revisadas no tenían; la Queen 805 no se
-revisó):
+La lista del PASO 1d (Claude en Chrome, 9/12, las 24 camas leídas una por una): solo 3 tenían texto y las otras 21
+estaban vacías, así que vuelven a quedar vacías:
 
 - 6877KBE: «Combo con colchón $339.99»
 - N-F12002-K-BR: «Combo con colchón $349.99»
