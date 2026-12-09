@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-09** (Reyes Magos; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -9,6 +9,11 @@ Cada cosa nueva pasa por capturas a la dueña, pruebas, staging y, si toca diner
 la producción. Apruébalo y punto.»); la revisión adversarial no se salta (reglas en LEEME_PRIMERO §2).
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
+
+## Estado al 2026-12-09: Oferta de Reyes Magos (9 dic – 6 ene)
+0. **Cargar la campaña con Claude en Chrome** siguiendo [CAMPANA_REYES_2026.md](CAMPANA_REYES_2026.md): 24 camas en «Campaña del sitio», 12 productos «COMBO REYES …» de precio fijo y el texto del combo en cada cama.
+1. **Decisiones de Abrinay:** los 5 combos que salen más caros que comprar suelto; publicar o no los combos en la web; las 2 almohadas del 15 al 17 de diciembre; las piezas del calendario con precios viejos.
+2. **7 de enero de 2027:** devolver el texto del combo de las 24 camas y archivar los 12 combos. Las camas vuelven solas.
 
 ## Estado al 2026-12-08: velocidad y WhatsApp de seguimiento
 0. **Lentitud arreglada en la rama (incidente 9):** CI a staging, enseñarle a la dueña el antes y el después y producción con su «sí». Después de subir, mirar en los registros que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas.

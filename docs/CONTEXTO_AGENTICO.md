@@ -40,6 +40,10 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
    55 (`TIMEOUT_SUGERIR`); `juan/test/odoo-panel-sugerir.test.ts` lee la línea de Python y exige el margen.
 11. **Un fallo que la persona necesita ver no va en una notificación que se va sola**: queda en la pantalla, dice la
    causa en corto y ofrece «Reintentar». La dueña no pudo decir qué salía en pantalla porque el aviso duraba segundos.
+12. **Antes de dar por «faltante» un dato del calendario, abrir la pieza completa** (`ficha_de_textos`): `ver_calendario`
+   corta las descripciones. El 2026-12-09 una instrucción dejó fuera la Queen 805 de Reyes «porque no tenía precio»,
+   y el precio sí estaba ($114.99, carrusel `p7c4bd99cbba1`). Con la misma idea: un precio de campaña se sigue hasta el
+   campo que lo pinta (el combo de cada cama sale de `dcasa_combo`, que la campaña no toca).
 
 ---
 

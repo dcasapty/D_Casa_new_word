@@ -1,0 +1,346 @@
+# Oferta de Reyes Magos 2026: lista de precios e instrucción para Claude en Chrome
+
+Preparado el miércoles 9 de diciembre de 2026 (hora de Panamá). Hasta aquí solo se leyó información: el ERP, la web y el
+calendario no se tocaron.
+
+**De dónde sale cada cifra** (ninguna se inventó):
+
+- **El PDF del jefe** «Campaña Reyes Magos D'Casa», con existencias al 7 de diciembre, más sus «Piezas digitales» de
+  7 páginas. Trae el precio regular, el precio de Reyes y el combo de las 12 camas.
+- **El calendario de marketing.** Coincide con el PDF en todo:
+  - carrusel del 9/12 (`p6cadafcae98d`)
+  - carrusel del 12/12 (`p7c4bd99cbba1`), que trae la Queen 805 completa
+  - carrusel del 16/12 (`p40bb0f4d3f03`)
+  - carrusel del 18/12 (`p4517bc15ca97`)
+  - reels del 9/12, 22/12 y 5/1
+- **El sistema:** códigos, precio normal, existencia y el «precio en combo» de los colchones.
+- **El código de la campaña del sitio:** `website_dcasa/models/campana.py`, más `dcasa_catalogo` para los combos.
+- **Las decisiones del 9/12:**
+  - Abrinay: los 4 colores de la 6220 a $74.99; los colchones de cada medida; los precios de combo del PDF.
+  - La persona que lleva la agencia: que el sistema quede listo según los PDF aunque hoy falten colchones. Si no llegan,
+    Caja lo dice y listo.
+
+## 1. La lista: a cuánto queda cada cama y cada combo
+
+Todo va sin ITBMS; la columna «con ITBMS» suma el 7 %. Del 9 de diciembre de 2026 al 6 de enero de 2027, hasta agotar
+existencias.
+
+| Rey · medida | Cama (códigos del sistema) | Normal | **Reyes** | Reyes con ITBMS | **Combo** | Combo con ITBMS | Colchón del combo |
+|---|---|---|---|---|---|---|---|
+| Melchor · King | 6877: beige 6877KBE, verde 6877KGR, gris claro 6877KLG | $99.99 | **$89.99** | $96.29 | **$379.99** | $406.59 | First Class King CSOK-10 |
+| Melchor · King | N-F12002: gris N-F12002-K-GR, tono arena N-F12002-K-BR | $109.99 | **$99.99** | $106.99 | **$389.99** | $417.29 | First Class King CSOK-10 |
+| Melchor · King | 2806: beige, negra, gris claro (LTSC-01-2806-K-BE / -K-BK / -K-LG) | $129.99 | **$114.99** | $123.04 | **$409.99** | $438.69 | First Class King CSOK-10 |
+| Gaspar · Queen | UP004 negra 070QBK | $109.99 | **$84.99** | $90.94 | **$259.99** | $278.19 | Dulces Sueños Queen DSRSOQ |
+| Gaspar · Queen | Y0300300 negra Y0300300QBK | $129.99 | **$109.99** | $117.69 | **$279.99** | $299.59 | Dulces Sueños Queen DSRSOQ |
+| Gaspar · Queen | 805: beige 805QBE, negra 805QBK, gris claro 805QLG | $133.99 | **$114.99** | $123.04 | **$289.99** | $310.29 | Dulces Sueños Queen DSRSOQ |
+| Baltasar · Full | 6220: beige 6220FBE, gris oscuro 6220FDG ($79.99); gris claro 6220FLG, rosada 6220FPK ($99.99) | $79.99 / $99.99 | **$74.99** | $80.24 | **$159.99** | $171.19 | Imperial Full IM-2002 |
+| Baltasar · Full | UP004 negra 070FBK | $99.99 | **$89.99** | $96.29 | **$229.99** | $246.09 | Imperial Full IM-2002 |
+| Baltasar · Full | 801: beige 801FBE, blanca 801FWH | $145.99 | **$129.99** | $139.09 | **$269.99** | $288.89 | Imperial Full IM-2002 |
+| Niño Jesús · Twin | 2201 rosada 2201TPK | $109.99 | **$69.99** | $74.89 | **$139.99** | $149.79 | Imperial Twin IM-2001 |
+| Niño Jesús · Twin | 801: beige 801-TB, blanca 801-TW | $129.99 | **$89.99** | $96.29 | **$154.99** | $165.84 | Imperial Twin IM-2001 |
+| Niño Jesús · Twin | Baúl ML-1505 beige ML-1505TBE | $169.99 | **$139.99** | $149.79 | **$199.99** | $213.99 | Imperial Twin IM-2001 |
+
+Son **24 productos** (cada color es su propio producto en el sistema) y **12 combos**.
+
+**Aviso para Abrinay (no frena nada; el sistema se prepara como dicen los PDF).** Un combo debería salir más barato que
+comprar las dos piezas sueltas. Con estos colchones, 5 combos salen más caros:
+
+| Combo | Cama de Reyes + colchón suelto | Combo de Reyes | Diferencia |
+|---|---|---|---|
+| King 6877 + CSOK-10 | $89.99 + $243.99 = $333.98 | $379.99 | el combo cuesta $46.01 más |
+| King N-F12002 + CSOK-10 | $343.98 | $389.99 | $46.01 más |
+| King 2806 + CSOK-10 | $358.98 | $409.99 | $51.01 más |
+| Full UP004 + IM-2002 | $89.99 + $96.99 = $186.98 | $229.99 | $43.01 más |
+| Full 801 + IM-2002 | $226.98 | $269.99 | $43.01 más |
+
+Los otros 7 combos sí ahorran: entre $9.99 y $21.99.
+
+Si un cliente hace la cuenta, verá que le conviene comprar suelto. Para que esos 5 combos ahorren y se mantenga el precio
+del PDF, hay un arreglo: cambiar el colchón dentro del combo (un minuto por combo, sin tocar el precio):
+
+- en King, DR Dream DR-1024 ($324.99): el combo ahorra $29.99 en la 2806 y $34.99 en las otras dos;
+- en Full UP004 y Full 801, First Class Full ($157.99): el combo ahorra $17.99.
+
+## 2. Instrucción para pegar en Claude en Chrome
+
+Antes de pegarla:
+
+- Entra en https://dcasapty.com/odoo con un usuario de **Gerencia o administrador**. Los demás usuarios no pueden cambiar
+  la campaña.
+- Ten a mano este documento: Claude te mostrará un resumen y esperará tu «sí».
+
+```text
+Hola. Vas a preparar la campaña «Oferta de Reyes Magos» de D'CASA Panamá en su panel de Odoo
+(https://dcasapty.com/odoo). Ya estoy dentro con un usuario de Gerencia. Trabaja solo en esta pestaña, paso a paso, y lee
+cada pantalla antes de tocar.
+
+QUÉ QUEREMOS
+Del 9 de diciembre de 2026 al 6 de enero de 2027, 24 camas bajan a su precio de Reyes, y ese precio tiene que ser el mismo
+en la web y en el sistema: las cotizaciones de las vendedoras, Caja, Juan (el asistente de WhatsApp) y Brian. Además, los
+12 combos cama + colchón tienen que existir con su precio de Reyes.
+
+CÓMO FUNCIONA (no lo cambies)
+- El precio de las camas lo pone la herramienta «Campaña del sitio», que ya existe: crea las reglas de precio, tacha el
+  precio normal en la web y, al terminar el 6 de enero, vuelve sola al precio normal.
+- Esa herramienta NO rebaja combos: el sistema no deja ponerle precio de campaña a un producto de tipo Combo. Por eso cada
+  combo de Reyes es un producto aparte, de tipo Combo, con su precio fijo. Ese producto NO vuelve solo a nada el 6 de
+  enero.
+- En la web, el texto «También en combo: …» de cada cama sale del campo «Combo (texto del Excel)» de esa cama. La campaña
+  tampoco lo cambia: se cambia a mano.
+Todos los precios de abajo van SIN ITBMS. La web ya muestra «+ ITBMS» y el carrito suma el 7 %: no cambies nada de eso.
+
+REGLAS
+1. Primero haz el PASO 1 (solo mirar, sin guardar nada), muéstrame el resumen y espera mi «sí». Publicar en la web va
+   aparte: solo en el PASO 8 y cuando yo te escriba «publica los combos».
+2. No cambies el precio normal («Precio de venta») de ninguna cama. No toques productos que no estén en esta instrucción.
+   No cambies fotos, nombres ni descripciones de las camas. En las camas solo se escriben dos cosas: el precio de campaña
+   (PASO 3) y el texto del combo (PASO 6).
+3. Escribe cada precio exacto, al centavo. No uses la acción «Aplicar un descuento de campaña»: con un porcentaje no
+   salen los centavos.
+4. Si algo no cuadra (un código que no encuentras, un precio normal distinto al de la tabla, un mensaje de error, una
+   pantalla distinta a la que te describo), no lo resuelvas a tu manera: para y avísame.
+5. No archives ni cambies los combos que ya existen, tampoco los dos del Día de las Madres. No dupliques un combo que ya
+   existe para hacer uno nuevo: sus «opciones de combo» quedarían compartidas y al cambiar el nuevo cambiarías también el
+   viejo.
+6. No toques el interruptor «La campaña también rebaja los combos»: se queda como está (apagado).
+7. Que un colchón tenga 0 en existencia no frena nada: habrá reposición y, si no llega, Caja lo dice. No cambies
+   existencias.
+8. No escribas a clientes ni a Juan, no confirmes ventas y no toques envíos, puntos, descuentos ni clientes.
+
+PASO 1 — MIRAR (no guardes nada)
+a) Menú Sitio web › Configuración › Campaña del sitio. Dime: Nombre, Desde, Hasta, el estado (Apagada / Programada /
+   Activa ahora / Terminada) y si el interruptor «La campaña también rebaja los combos» está encendido.
+   Si el estado es «Activa ahora» o «Programada» con otra campaña: PARA y avísame.
+b) Botón «Elegir productos y precios». Quita el filtro «Publicados en la tienda» y usa el filtro «En la campaña». Dime
+   cuántos productos siguen marcados de la campaña anterior y cuáles son. Si no se limpian (PASO 2), al poner las fechas
+   de Reyes saldrían rebajados con sus precios viejos.
+c) En esa misma lista, busca uno por uno los 24 códigos de la TABLA A (el buscador encuentra por código) y dime si el
+   «Precio normal» de cada uno coincide con la tabla.
+d) Abre cada una de las 24 camas (Ventas › Productos, búscala por su código) y anota lo que dice hoy el campo «Combo
+   (texto del Excel)». Está en la ficha, debajo de «Categoría». Esa anotación sirve para devolver el texto el 7 de enero.
+e) Busca en Ventas › Productos los colchones CSOK-10, DSRSOQ, IM-2002 e IM-2001: dime su nombre exacto y su existencia.
+f) Abre el producto «COMBO CAMA FULL BEIGE 6220 DÍA DE LAS MADRES» solo para mirar: dime su tipo, su categoría, sus
+   impuestos de venta y qué opciones de combo tiene.
+Muéstrame todo en un resumen corto y espera mi «sí».
+
+PASO 2 — LIMPIAR LA CAMPAÑA ANTERIOR
+Solo si en 1b quedaron productos marcados y la campaña está «Terminada» o «Apagada»: en la ficha «Campaña del sitio»,
+botón «Empezar de cero». Desmarca todos los productos y borra sus precios de campaña. Comprueba que el filtro «En la
+campaña» quede vacío.
+
+PASO 3 — LAS 24 CAMAS
+En «Elegir productos y precios», sin el filtro «Publicados en la tienda», haz esto con cada código de la TABLA A:
+activa «En la campaña» y escribe su «Precio de campaña». Revisa que el «Descuento %» de cada una salga mayor que cero. Con
+el asa de la izquierda, ordénalas así: King, Queen, Full, Twin.
+
+TABLA A — precio de campaña de cada cama (sin ITBMS)
+Código              | Cama                          | Precio normal | Precio de campaña
+6877KBE             | King 6877 beige               | 99.99         | 89.99
+6877KGR             | King 6877 verde               | 99.99         | 89.99
+6877KLG             | King 6877 gris claro          | 99.99         | 89.99
+N-F12002-K-GR       | King N-F12002 gris            | 109.99        | 99.99
+N-F12002-K-BR       | King N-F12002 tono arena      | 109.99        | 99.99
+LTSC-01-2806-K-BE   | King 2806 beige               | 129.99        | 114.99
+LTSC-01-2806-K-BK   | King 2806 negra               | 129.99        | 114.99
+LTSC-01-2806-K-LG   | King 2806 gris claro          | 129.99        | 114.99
+070QBK              | Queen UP004 negra             | 109.99        | 84.99
+Y0300300QBK         | Queen Y0300300 negra          | 129.99        | 109.99
+805QBE              | Queen 805 beige               | 133.99        | 114.99
+805QBK              | Queen 805 negra               | 133.99        | 114.99
+805QLG              | Queen 805 gris claro          | 133.99        | 114.99
+6220FBE             | Full 6220 beige               | 79.99         | 74.99
+6220FDG             | Full 6220 gris oscuro         | 79.99         | 74.99
+6220FLG             | Full 6220 gris claro          | 99.99         | 74.99
+6220FPK             | Full 6220 rosada              | 99.99         | 74.99
+070FBK              | Full UP004 negra              | 99.99         | 89.99
+801FBE              | Full 801 beige                | 145.99        | 129.99
+801FWH              | Full 801 blanca               | 145.99        | 129.99
+2201TPK             | Twin 2201 rosada              | 109.99        | 69.99
+801-TB              | Twin 801 beige                | 129.99        | 89.99
+801-TW              | Twin 801 blanca               | 129.99        | 89.99
+ML-1505TBE          | Twin baúl ML-1505 beige       | 169.99        | 139.99
+
+PASO 4 — NOMBRE Y FECHAS
+Se hace al final de las camas, para que la web cambie toda de una vez. En la ficha «Campaña del sitio»:
+- Nombre: Oferta de Reyes Magos
+- Frase corta: Los Reyes Magos y el Niño Jesús se acercan ya
+- Desde: 09/12/2026 · Hasta: 06/01/2027 (hora de Panamá; el último día cuenta entero)
+Guarda. El estado debe quedar en «Activa ahora». Dime si sale algún aviso.
+
+PASO 5 — LOS 12 COMBOS DE REYES (productos de precio fijo; todavía sin publicar)
+Para cada combo de la TABLA B: Ventas › Productos › Nuevo.
+- Nombre: el de la tabla.
+- Tipo de producto: Combo.
+- Precio de venta: el de la tabla (sin ITBMS).
+- Categoría e impuestos de venta: los mismos que viste en el combo del Día de las Madres (PASO 1f).
+- Se puede vender: sí. Publicado en el sitio web: todavía NO.
+- Foto: si el combo del Día de las Madres tiene una que sirva de modelo, dime; si no, déjalo sin foto y anótalo.
+- Opciones de combo: créalas NUEVAS; no escojas ninguna de las que ya existen:
+  · una opción de cama, con el nombre «Reyes · Cama <modelo>», que lleve todos los colores de ese modelo (los códigos de
+    la tabla), cada uno con precio extra 0;
+  · una opción de colchón, con el nombre «Reyes · Colchón <medida>», que lleve el colchón de la tabla con precio extra 0.
+    Cada opción de colchón se crea una sola vez y se usa en los 3 combos de su medida («Reyes · Colchón King», «Reyes ·
+    Colchón Queen», «Reyes · Colchón Full» y «Reyes · Colchón Twin»).
+Guarda cada combo y dime su nombre y su precio.
+
+TABLA B — los 12 combos (sin ITBMS)
+Nombre del producto                                  | Camas de la opción de cama                  | Colchón  | Precio
+COMBO REYES CAMA KING 6877 + COLCHON KING            | 6877KBE, 6877KGR, 6877KLG                   | CSOK-10  | 379.99
+COMBO REYES CAMA KING N-F12002 + COLCHON KING        | N-F12002-K-GR, N-F12002-K-BR                | CSOK-10  | 389.99
+COMBO REYES CAMA KING 2806 + COLCHON KING            | LTSC-01-2806-K-BE, -K-BK, -K-LG             | CSOK-10  | 409.99
+COMBO REYES CAMA QUEEN UP004 + COLCHON QUEEN         | 070QBK                                      | DSRSOQ   | 259.99
+COMBO REYES CAMA QUEEN Y0300300 + COLCHON QUEEN      | Y0300300QBK                                 | DSRSOQ   | 279.99
+COMBO REYES CAMA QUEEN 805 + COLCHON QUEEN           | 805QBE, 805QBK, 805QLG                      | DSRSOQ   | 289.99
+COMBO REYES CAMA FULL 6220 + COLCHON FULL            | 6220FBE, 6220FDG, 6220FLG, 6220FPK          | IM-2002  | 159.99
+COMBO REYES CAMA FULL UP004 + COLCHON FULL           | 070FBK                                      | IM-2002  | 229.99
+COMBO REYES CAMA FULL 801 + COLCHON FULL             | 801FBE, 801FWH                              | IM-2002  | 269.99
+COMBO REYES CAMA TWIN 2201 + COLCHON TWIN            | 2201TPK                                     | IM-2001  | 139.99
+COMBO REYES CAMA TWIN 801 + COLCHON TWIN             | 801-TB, 801-TW                              | IM-2001  | 154.99
+COMBO REYES CAMA TWIN BAUL ML-1505 + COLCHON TWIN    | ML-1505TBE                                  | IM-2001  | 199.99
+
+PASO 6 — EL TEXTO DEL COMBO EN LA PÁGINA DE CADA CAMA
+En cada una de las 24 camas de la TABLA C, escribe en el campo «Combo (texto del Excel)» exactamente el texto de la tabla:
+«colchón» con tilde y el signo $ pegado a la cifra. Ese texto es el que ven el cliente (en la página de la cama y en
+/promociones) y Juan.
+
+TABLA C — texto nuevo del campo «Combo (texto del Excel)»
+6877KBE, 6877KGR, 6877KLG                       → Combo con colchón $379.99
+N-F12002-K-GR, N-F12002-K-BR                    → Combo con colchón $389.99
+LTSC-01-2806-K-BE, -K-BK, -K-LG                 → Combo con colchón $409.99
+070QBK                                          → Combo con colchón $259.99
+Y0300300QBK                                     → Combo con colchón $279.99
+805QBE, 805QBK, 805QLG                          → Combo con colchón $289.99
+6220FBE, 6220FDG, 6220FLG, 6220FPK              → Combo con colchón $159.99
+070FBK                                          → Combo con colchón $229.99
+801FBE, 801FWH                                  → Combo con colchón $269.99
+2201TPK                                         → Combo con colchón $139.99
+801-TB, 801-TW                                  → Combo con colchón $154.99
+ML-1505TBE                                      → Combo con colchón $199.99
+
+PASO 7 — COMPROBAR
+La tienda de la web puede tardar hasta 1 hora en ponerse al día. Si no ves el cambio, espera y vuelve a mirar.
+a) https://dcasapty.com/promociones: tienen que salir las 24 camas con el precio de Reyes y el normal tachado.
+b) Página de la King 6877 beige: $89.99 + ITBMS, con $99.99 tachado, y debajo «También en combo: Combo con colchón
+   $379.99». Página de la Full 6220 rosada: $74.99, antes $99.99. Página de la Twin 2201: $69.99.
+c) Carrito: agrega una King 6877 beige. Tiene que salir subtotal $89.99, ITBMS $6.30 y total $96.29. Vacía el carrito sin
+   pagar.
+d) Ventas › Cotizaciones › Nuevo. Cliente: «D'CASA Panamá» (la propia empresa). No la envíes.
+   - Agrega la cama 6220FPK: tiene que salir 74.99.
+   - Agrega «COMBO REYES CAMA FULL 6220 + COLCHON FULL». Se abre una ventana para escoger la cama (color) y el colchón:
+     escoge cualquiera. El combo tiene que sumar 159.99, con la cama y el colchón debajo.
+   Después bórrala (Acción › Eliminar); si no te deja, cancélala.
+e) Un producto que NO está en la lista, por ejemplo una Queen 6220, sigue con su precio de siempre.
+Dame el resultado de cada punto y, al final, una lista corta: lo que quedó listo, lo que no pudiste hacer, los combos sin
+foto y cualquier diferencia que encontraste.
+
+PASO 8 — PUBLICAR LOS COMBOS (solo cuando yo te escriba «publica los combos»)
+a) Marca como publicado en el sitio web cada combo de la TABLA B que tenga foto. Los que no tengan foto no se publican.
+b) Abre su página en la tienda. Al agregarlo al carrito, la página pide escoger el color de la cama y el colchón; un combo
+   nunca entra con un solo clic.
+c) Prueba uno sin pagar, el Full 6220: tiene que salir $159.99 + ITBMS $11.20 = $171.19. Vacía el carrito.
+d) Dame la lista de los enlaces de cada combo publicado.
+```
+
+**Lo que hace la instrucción con lo de la compañera:** respeta sus decisiones (colchones, precios, «hasta agotar
+existencias», no archivar los combos del Día de las Madres, resumen y «sí» antes de guardar). Le agrega lo que el sistema
+exige y ella no podía ver: el camino exacto, «Empezar de cero», cómo se arma un combo sin compartir opciones, el texto del
+combo de cada cama y el interruptor que no se toca.
+
+## 3. Lo que falta decidir (Abrinay)
+
+1. **Los 5 combos que salen más caros que comprar suelto** (§1). Hay dos caminos:
+   - dejarlos como dicen los PDF;
+   - cambiarles el colchón: DR-1024 en King, First Class Full en Full UP004 y 801. El precio no cambia.
+2. **Publicar los combos en la web (PASO 8).** Hoy los combos se piden por WhatsApp. Publicarlos cambia cómo vende la web.
+   Lo que hay que saber:
+   - técnicamente se puede: la ficha abre la ventana para escoger color y colchón;
+   - en esta tienda nunca se ha probado una compra de combo de punta a punta, por eso el PASO 8 la prueba primero;
+   - Juan no cotiza productos de tipo Combo: si un cliente lo pide, lo pasa a una vendedora, como siempre;
+   - el 7 de enero hay que despublicarlos a mano.
+3. **Las 2 almohadas de regalo (15, 16 y 17 de diciembre).** La campaña no lo hace sola. Hay que decidir cómo lo anotan
+   las vendedoras: la almohada ALMOHADA-001 cuesta $3.99 y no está publicada.
+4. **Piezas del calendario con precios de antes, durante Reyes.**
+   - La «Queen Black $129.99» sale en `p90a54dd7c1d7` (12/12), `pe74e33969189` (14/12), `pf59929a502ca` (29/12),
+     `85c5383201ee` y `pfd39c381d432` (31/12). La «King Black $129.99» y la «Full 801 $145.99» salen el 14/12 y el 23/12.
+   - Las de servidor público («Queen Black de $129.99 a $103.99») también.
+   - Con Reyes, la web dirá $109.99 en la Queen negra y $129.99 en la Full 801. Esas piezas se arreglan en el calendario.
+5. **Los combos del Día de las Madres** (Full 6220 beige y gris oscuro, $159.99, sin publicar): ¿se archivan? Por ahora
+   no se tocan.
+
+## 4. Para las vendedoras, Juan y Caja
+
+- **Para cotizar un combo de Reyes, se agrega el producto «COMBO REYES …», no la cama y el colchón por separado.**
+  - Si se ponen sueltos, el sistema arma el combo solo con su regla de siempre: la cama a su precio **normal** y el colchón
+    a su precio en combo (decisión de la dueña del 16/11: «los combos son inamovibles»). Si así sale más caro, el combo se
+    deshace.
+  - Ejemplos con las piezas sueltas: King 6877 + CSOK-10 da $309.99 (el combo de Reyes es $379.99); Queen UP004 + DSRSOQ
+    da $268.99 (el de Reyes, $259.99); Twin 2201 + IM-2001 da $151.98 (el de Reyes, $139.99).
+- **Juan** lee el texto «Combo con colchón $…» de cada cama, así que dirá el precio de Reyes del combo. Un producto de
+  tipo Combo no lo cotiza: pasa al cliente a una vendedora, como siempre.
+- **Colchón sin existencia:** se cotiza y se vende igual; si no ha llegado, Caja lo dice.
+- **Las cotizaciones de la campaña anterior:** al poner las fechas de Reyes, la regla de precio de esa campaña se borra.
+  Lo que ya está escrito en una cotización abierta no cambia, pero si alguien toca esa línea, vuelve al precio normal.
+
+## 5. El 7 de enero de 2027 (después de Reyes)
+
+- **Las camas:** no hay que hacer nada. Vuelven solas al precio normal a las 00:00 del 7 de enero. Las cotizaciones
+  abiertas conservan el precio de Reyes 30 días en las líneas que ya tenían.
+- **El texto del combo de las 24 camas:** se devuelve a lo que se anotó en el PASO 1d. Si estaba vacío, se deja vacío.
+- **Los 12 productos «COMBO REYES …»:** se despublican (si se publicaron) y se archivan.
+- **La campaña:** queda «Terminada». La próxima empieza con «Empezar de cero».
+
+## 6. Espejo con la instrucción de la compañera (segunda versión, con los PDF)
+
+### Ya estamos en la misma página
+- Los precios de las 13 líneas de camas: 12 modelos, con la 6220 partida en dos por su precio normal. La Queen 805 a
+  $114.99 ya entró.
+- Los 12 combos y sus precios.
+- El colchón de cada medida: CSOK-10, DSRSOQ, IM-2002 e IM-2001.
+- Las fechas, «+ ITBMS», «hasta agotar existencias» y que Reyes no se acumula.
+- No tocar los combos del Día de las Madres.
+- Resumen y «sí» antes de guardar, y avisar ante cualquier diferencia.
+
+### Lo que todavía le falta o está mal (y qué aprender)
+1. **Pide que la herramienta de campañas cobre los combos.** El sistema no deja: a un producto de tipo Combo se le niega
+   el precio de campaña («es un combo: su precio sale de sus partes»).
+   - Su instrucción deja que Claude en Chrome adivine «la forma más limpia». Esa forma ya está definida: un producto Combo
+     de precio fijo con opciones nuevas, sin duplicar los viejos.
+   - *Aprender:* si una herramienta no se ve desde donde uno trabaja, se busca en el código o se pregunta. No se deja el
+     «cómo» abierto a quien ejecuta.
+2. **No limpia la campaña anterior.** Si quedaron productos marcados de la última campaña y su regla 2 prohíbe tocarlos,
+   al poner las fechas de Reyes esos productos salen rebajados con sus precios viejos.
+   - *Aprender:* antes de encender algo, mirar qué quedó encendido de la vez anterior.
+3. **No cambia el texto del combo de las camas** («Combo con colchón $…»), y su regla 2 («no cambies descripciones») lo
+   impide.
+   - Ese texto es lo que el cliente ve en la página y en /promociones, y lo que dice Juan.
+   - Sin cambiarlo, la King 6877 beige seguiría anunciando su combo viejo de $339.99, la tono arena $349.99 y la 2806
+     negra $339.99; las demás no dirían nada del combo.
+   - *Aprender:* seguir cada cifra hasta la pantalla del cliente y ver de qué campo sale.
+4. **No dice nada del interruptor «La campaña también rebaja los combos».** Claude en Chrome podría encenderlo pensando
+   que «la campaña incluye combos». Eso cambiaría los combos armados en las cotizaciones, contra la decisión de la dueña
+   del 16/11.
+5. **«Comprar en la web con enlace directo» y «cada combo publicado»:**
+   - un combo nunca entra al carrito con un clic, el enlace lleva a su ficha para escoger color y colchón;
+   - publicarlo cambia cómo vende la web y necesita el «sí» de Abrinay;
+   - en esta tienda nunca se ha probado una compra de combo.
+6. **«Compruebas que la campaña termina sola el 6 de enero y los precios vuelven al normal»:**
+   - no se puede comprobar el 9 de diciembre;
+   - solo vale para las camas: los combos y los textos no vuelven solos;
+   - falta la tarea del 7 de enero (§5).
+7. **«El sistema interno muestra el mismo precio para cada combo»:** solo si la vendedora agrega el producto «COMBO
+   REYES». Con la cama y el colchón sueltos, el sistema da otro precio (§4). Además, para comprobarlo hace falta una
+   cotización de prueba, y su regla 9 prohíbe tocar cotizaciones.
+8. **Cosas que quedaron de la versión anterior:**
+   - en la PARTE B dice «te la daré cuando confirme el colchón», pero el colchón ya está;
+   - en la PARTE A siguen la Queen 805 «a confirmar» (tablas 1 y 2) y el punto 10 que la deja fuera.
+   - *Aprender:* al cambiar una decisión, buscarla en todo el documento.
+9. **Su tabla 2 compara mal el combo:** suma «cama de Reyes + precio en combo del colchón». El sistema no cobra así (ver
+   §4), y lo que importa al cliente es «cama + colchón sueltos». Por eso no vio que 5 combos salen más caros que comprar
+   suelto (§1).
+
+### Lo que su trabajo corrigió del mío
+- Yo había propuesto otros colchones (DR-1024 King, T111 Queen, T102 / First Class Full y T101 Twin). Se usan los de ella,
+  que Abrinay eligió.
+- Yo había recomendado encender el interruptor de combos. Es mejor dejarlo apagado: no afecta a los combos de Reyes, que
+  son productos aparte, y respeta la decisión del 16/11.
+- Yo contaba 22 camas; son 24 (con las 3 de la Queen 805).
