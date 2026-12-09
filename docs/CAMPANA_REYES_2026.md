@@ -212,13 +212,12 @@ Y0300300QBK         | Queen Y0300300 negra          | 129.99        | 109.99
 801-TW              | Twin 801 blanca               | 129.99        | 89.99
 ML-1505TBE          | Twin baúl ML-1505 beige       | 169.99        | 139.99
 
-PASO 4 — NOMBRE Y FECHAS
-Se hace al final de las camas, para que la web cambie toda de una vez. En la ficha «Campaña del sitio»:
+PASO 4 — NOMBRE Y FRASE (las fechas NO: la campaña la activo yo)
+En la ficha «Campaña del sitio»:
 - Nombre: Oferta de Reyes Magos
 - Frase corta: Los Reyes Magos y el Niño Jesús se acercan ya
-- Desde: 09/12/2026 · Hasta: 06/01/2027 (hora de Panamá; el último día cuenta entero)
-Escribe el nombre exacto, sin cambiarle nada: Juan reconoce la oferta por ese nombre.
-Guarda. El estado debe quedar en «Activa ahora». Dime si sale algún aviso.
+Escribe el nombre exacto, sin cambiarle nada: Juan reconoce la oferta por ese nombre. No toques «Desde» ni «Hasta»:
+las fechas son las que encienden la campaña. Guarda y dime si sale algún aviso.
 
 PASO 5 — LOS 12 COMBOS DE REYES (productos de precio fijo; todavía sin publicar)
 Para cada combo de la TABLA B: Ventas › Productos › Nuevo.
@@ -269,6 +268,12 @@ Y0300300QBK                                     → Combo con colchón $279.99
 2201TPK                                         → Combo con colchón $139.99
 801-TB, 801-TW                                  → Combo con colchón $154.99
 ML-1505TBE                                      → Combo con colchón $199.99
+
+ACTIVAR — LO HAGO YO
+Cuando termines el PASO 6, dime «lista para activar» y espera. Yo pongo en la ficha «Campaña del sitio» Desde 09/12/2026
+y Hasta 06/01/2027 (hora de Panamá; el último día cuenta entero) y guardo. También puedo escribirte «actívala»: entonces
+lo haces tú con esas fechas. El estado tiene que quedar en «Activa ahora». Cuando te diga «activada», sigue con el
+PASO 7.
 
 PASO 7 — COMPROBAR
 La tienda de la web puede tardar hasta 1 hora en ponerse al día. Si no ves el cambio, espera y vuelve a mirar.
