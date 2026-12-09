@@ -503,6 +503,9 @@ King y Full UP004/801: DR-1024 y First Class Full (opción B, la recomendada; mi
 existencia y publicados). Si se eligen los del PDF, cambian esas 5 filas. Cuando el precio del combo esté en la campaña,
 el sistema lo pone solo y este mensaje se retira.
 
+**Encendido el 9/12 en la tarde** (quien lleva el sistema). Al terminar la campaña no hace daño, pero la próxima campaña
+empieza con él encendido: decidir ahí si se deja.
+
 Mensaje para las vendedoras:
 
 ```text
