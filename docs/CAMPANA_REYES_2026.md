@@ -27,10 +27,10 @@ Va tal cual (los asteriscos son las negritas de WhatsApp). Dice qué queda autom
 ```text
 *Campaña Reyes Magos D'CASA · para aprobar*
 
-Si la aprueban, la activamos hoy mismo. Corre *del 9 de diciembre al 6 de enero* y *se apaga sola el 6 de enero a las 11:59 p. m.*: el 7 las camas vuelven solas a su precio normal.
+Si la aprueban, la activamos hoy mismo. Corre *del 9 de diciembre al 6 de enero*, hasta agotar existencias, y *se apaga sola el 6 de enero a las 11:59 p. m.*: el 7 las camas vuelven solas a su precio normal.
 
 *Qué queda automático*
-✅ Las 24 camas (12 modelos, todos sus colores) toman solas su precio de Reyes en la web, en las cotizaciones de las vendedoras, en Caja y en Juan (WhatsApp). En la web se ve el precio normal tachado.
+✅ Los 12 modelos de cama del PDF, en todos sus colores, toman solos su precio de Reyes en la web, en las cotizaciones de las vendedoras, en Caja y en Juan (WhatsApp). En la web se ve el precio normal tachado.
 ✅ En la web el cliente compra y paga la cama en línea al precio de Reyes.
 ✅ En la tienda nadie pone descuentos a mano: se cotiza, se cobra y se factura.
 ✅ Los 12 combos quedan en el sistema con su precio fijo de Reyes: la vendedora agrega el «COMBO REYES» y el precio sale solo.
