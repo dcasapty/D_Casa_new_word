@@ -1197,7 +1197,18 @@ las de Juan y Brian), el panel «Armar combo» (el colchón de la oferta sale pr
 (`combo_de_campana`) y Brian. Reglas: la cama necesita su precio de campaña; el total tiene que ser mayor que ese
 precio y menor que la cama y el colchón sueltos; el colchón tiene que caer entero en camas de la oferta (si no, va con
 sus reglas de siempre); funciona con el interruptor «La campaña también rebaja los combos» prendido o apagado. «Empezar
-de cero» lo borra. Brian: `poner_combo_de_campana` (Gerencia).
+de cero» lo borra. Brian: `poner_combo_de_campana` (Gerencia). Nunca encarece: si el combo de siempre del colchón
+deja el par más barato, se queda ese (Brian lo avisa al ponerlo), y con dos colchones para una sola cama el de la oferta
+no le quita la cama al otro si así la venta sale más cara.
+
+Lo que todavía no hace (revisión adversarial, 2026-12-09; se corrige a mano):
+- **El total se lee en vivo.** Si Gerencia cambia el total o usa «Empezar de cero» mientras rige la campaña, una
+  cotización abierta (o una venta confirmada sin bloquear) que se edite toma el total nuevo. Cambiarlo solo antes de
+  cotizar, o revisar las ventas abiertas de esa cama después.
+- **Una línea de 2 colchones para dos camas de la oferta** no toma el combo de la campaña (sí lo toma con dos líneas
+  de un colchón cada una).
+- **Una línea de 2 camas con un solo colchón de la oferta**: si después Gerencia baja el precio de campaña de la cama,
+  «Poner precios de hoy» no baja esa línea; se cambia a mano o se vuelve a cotizar.
 
 **Cotizaciones con precios de antes** (decisión de la dueña, 2026-12-09: se cobran al precio de la oferta). Cada línea
 se calcula con la fecha en que se agregó, así que una cotización hecha antes de una oferta conserva sus precios de
