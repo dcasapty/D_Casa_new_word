@@ -1,0 +1,295 @@
+// «Previsualiza tu cuarto» (views/templates.xml). Sistema plano de la marca: azul #1340B1, navy para el texto, el
+// amarillo NUNCA sobre blanco. Botones de 44 px o más (dedo, no cursor); los campos de 16 px (el iPhone no acerca la
+// pantalla). Sin degradados ni sombras.
+
+$dcasa-cuarto-azul: #1340B1;
+$dcasa-cuarto-navy: #0E2A6B;
+$dcasa-cuarto-hueso: #F6F5F2;
+$dcasa-cuarto-gris: #4A5163;
+
+.o_dcasa_cuarto_pagina {
+    padding-bottom: 3rem;
+}
+
+.o_dcasa_cuarto_paso {
+    margin: 2rem 0 1rem;
+    color: $dcasa-cuarto-navy;
+}
+
+.o_dcasa_cuarto_filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+
+    input[type="search"] {
+        flex: 1 1 14rem;
+        min-height: 2.75rem;
+        padding: .5rem .75rem;
+        border: 2px solid $dcasa-cuarto-azul;
+        border-radius: .75rem;
+        font-size: 1rem;
+    }
+}
+
+.o_dcasa_cuarto_medida {
+    min-height: 2.75rem;
+    padding: .5rem 1rem;
+    border: 2px solid $dcasa-cuarto-azul;
+    border-radius: .75rem;
+    background: #fff;
+    color: $dcasa-cuarto-azul;
+    font-weight: 600;
+
+    &[aria-pressed="true"] {
+        background: $dcasa-cuarto-azul;
+        color: #fff;
+    }
+}
+
+.o_dcasa_cuarto_grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: .75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.o_dcasa_cuarto_carta {
+    &[hidden] {
+        display: none;
+    }
+
+    label {
+        display: block;
+        height: 100%;
+        padding: .5rem;
+        border: 2px solid #d8dbe3;
+        border-radius: .75rem;
+        background: #fff;
+        cursor: pointer;
+    }
+
+    img {
+        width: 100%;
+        aspect-ratio: 1;
+        object-fit: contain;
+        background: $dcasa-cuarto-hueso;
+        border-radius: .5rem;
+    }
+
+    input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    input:checked + label,
+    label:has(input:checked) {
+        border-color: $dcasa-cuarto-azul;
+        outline: 3px solid $dcasa-cuarto-azul;
+    }
+
+    input:focus-visible + label,
+    label:has(input:focus-visible) {
+        outline: 3px solid $dcasa-cuarto-navy;
+        outline-offset: 2px;
+    }
+}
+
+.o_dcasa_cuarto_nombre {
+    display: block;
+    margin-top: .5rem;
+    color: $dcasa-cuarto-navy;
+    font-weight: 600;
+    font-size: .95rem;
+}
+
+.o_dcasa_cuarto_precio {
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+}
+
+.o_dcasa_cuarto_consejos {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    color: $dcasa-cuarto-gris;
+}
+
+.o_dcasa_cuarto_fotos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.o_dcasa_cuarto_subir {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: .5rem 1rem;
+    border: 2px solid $dcasa-cuarto-azul;
+    border-radius: .75rem;
+    background: #fff;
+    color: $dcasa-cuarto-azul;
+    font-weight: 700;
+    cursor: pointer;
+
+    input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        font-size: 1rem;
+    }
+}
+
+.o_dcasa_cuarto_vista {
+    display: block;
+    max-width: 100%;
+    max-height: 18rem;
+    margin-bottom: 1rem;
+    border-radius: .75rem;
+}
+
+.o_dcasa_cuarto_consentimiento {
+    display: flex;
+    gap: .6rem;
+    align-items: flex-start;
+    margin: 1rem 0;
+    color: $dcasa-cuarto-navy;
+
+    input {
+        flex: none;
+        width: 1.4rem;
+        height: 1.4rem;
+        margin-top: .15rem;
+    }
+}
+
+.o_dcasa_cuarto_aviso {
+    margin: 1rem 0;
+    padding: .75rem 1rem;
+    border-left: 4px solid $dcasa-cuarto-azul;
+    background: $dcasa-cuarto-hueso;
+    color: $dcasa-cuarto-navy;
+}
+
+.o_dcasa_cuarto_enviar {
+    min-height: 3rem;
+    padding: .5rem 1.5rem;
+    font-weight: 700;
+}
+
+// El antes y el después
+.o_dcasa_cuarto_comparar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+
+    @media (min-width: 768px) {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    figure {
+        margin: 0;
+    }
+
+    img {
+        width: 100%;
+        height: auto;
+        border-radius: .75rem;
+        background: $dcasa-cuarto-hueso;
+    }
+
+    figcaption {
+        margin-top: .4rem;
+        color: $dcasa-cuarto-navy;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+    }
+}
+
+.o_dcasa_cuarto_ia {
+    margin: 1rem 0;
+    padding: .75rem 1rem;
+    border-left: 4px solid $dcasa-cuarto-azul;
+    background: $dcasa-cuarto-hueso;
+    color: $dcasa-cuarto-navy;
+    font-weight: 600;
+}
+
+.o_dcasa_cuarto_acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+
+    .btn {
+        min-height: 2.75rem;
+    }
+}
+
+.o_dcasa_cuarto_boton_ficha {
+    margin-top: .75rem;
+}
+
+// La capa de «espera»
+.o_dcasa_cuarto_cargando {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba($dcasa-cuarto-navy, .88);
+}
+
+.o_dcasa_cuarto_cargando_caja {
+    max-width: 22rem;
+    padding: 1.5rem;
+    border-radius: 1rem;
+    background: #fff;
+    text-align: center;
+    color: $dcasa-cuarto-navy;
+}
+
+.o_dcasa_cuarto_cargando_titulo {
+    margin: .75rem 0 .25rem;
+    font-weight: 700;
+}
+
+.o_dcasa_cuarto_cargando_sub {
+    margin: 0;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+}
+
+.o_dcasa_cuarto_giro {
+    display: inline-block;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 4px solid #d8dbe3;
+    border-top-color: $dcasa-cuarto-azul;
+    border-radius: 50%;
+    animation: o_dcasa_cuarto_gira 1s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation-duration: 3s;
+    }
+}
+
+@keyframes o_dcasa_cuarto_gira {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+html.o_dcasa_cuarto_ocupado {
+    overflow: hidden;
+}

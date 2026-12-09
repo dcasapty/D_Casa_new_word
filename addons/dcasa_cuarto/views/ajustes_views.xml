@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Sitio web › Previsualiza tu cuarto (Gerencia y administradores): el interruptor, los topes, el gasto y cómo va. -->
+    <record id="view_dcasa_cuarto_ajustes_form" model="ir.ui.view">
+        <field name="name">dcasa.cuarto.ajustes.form</field>
+        <field name="model">dcasa.cuarto.ajustes</field>
+        <field name="arch" type="xml">
+            <form string="Previsualiza tu cuarto" class="oe_form_configuration o_dcasa_cuarto_ajustes" js_class="base_settings">
+                <app string="Previsualiza tu cuarto" name="website">
+                    <block title="Estado" name="dcasa_cuarto_estado">
+                        <setting id="dcasa_cuarto_modo"
+                                 help="El cliente sube la foto de su cuarto, elige una cama publicada y ve cómo quedaría. Apagado: no sale nada. Solo administradores: pruébalo en privado entrando a /previsualiza-tu-cuarto. Público: aparece en el menú y en la ficha de cada cama marcada.">
+                            <field name="modo"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_categorias" string="Categorías habilitadas"
+                                 help="De fábrica, solo Recámaras. Para sumar colchones, sofás u otras, agrégalas aquí y marca los productos aptos.">
+                            <field name="categoria_ids" widget="many2many_tags"/>
+                            <button name="action_marcar_camas" type="object" class="btn-link" string="Marcar las camas publicadas como aptas"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_proveedor" string="Proveedor de IA" help="Se puede cambiar sin tocar la página.">
+                            <field name="proveedor"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_retencion" string="Horas que se guarda la foto"
+                                 help="Pasado el plazo se borran la foto del cliente y el resultado.">
+                            <field name="retencion_horas"/>
+                        </setting>
+                    </block>
+                    <block title="Topes (cuidan el costo de la IA y frenan abusos)" name="dcasa_cuarto_topes">
+                        <setting id="dcasa_cuarto_sin_cuenta" string="Sin cuenta, por persona y por día" help="0 = nadie puede usarlo.">
+                            <field name="sin_cuenta"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_con_cuenta" string="Con cuenta de «Mi cuenta», por persona y por día">
+                            <field name="con_cuenta"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_conexion" string="Por conexión a internet y por día"
+                                 help="Varios teléfonos pueden salir por la misma conexión: por eso es más alto.">
+                            <field name="conexion"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_total" string="En total, por día" help="Entre todos los visitantes, en el día (hora de Panamá).">
+                            <field name="total_dia"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_tope_mes" string="Tope de gasto de IA en el mes (USD)"
+                                 help="Al llegar a este tope la función se APAGA sola y se avisa por Telegram.">
+                            <field name="tope_mes_usd"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_costo" string="Costo de cada llamada a la IA (USD)"
+                                 help="Meta publica 0,01 USD por imagen (Muse Image). Se usa para el tope cuando el Worker no dice el costo real.">
+                            <field name="costo_por_llamada_usd"/>
+                        </setting>
+                    </block>
+                    <block title="Cómo va" name="dcasa_cuarto_uso">
+                        <setting id="dcasa_cuarto_hoy" string="Vistas previas" help="Hoy y en el mes (hora de Panamá).">
+                            <div class="d-flex flex-column">
+                                <div>Hoy: <field name="vistas_hoy" class="oe_inline" readonly="1"/></div>
+                                <div>Este mes: <field name="vistas_mes" class="oe_inline" readonly="1"/></div>
+                            </div>
+                        </setting>
+                        <setting id="dcasa_cuarto_fin" string="Cómo terminaron (este mes)">
+                            <div class="d-flex flex-column">
+                                <div>Se mostraron: <field name="se_mostraron" class="oe_inline" readonly="1"/></div>
+                                <div>No pasaron la revisión de la imagen: <field name="no_fieles" class="oe_inline" readonly="1"/></div>
+                                <div>La foto no servía: <field name="rechazadas" class="oe_inline" readonly="1"/></div>
+                                <div>Fallaron: <field name="fallas" class="oe_inline" readonly="1"/></div>
+                            </div>
+                        </setting>
+                        <setting id="dcasa_cuarto_gasto" string="Gasto de IA del mes (USD)">
+                            <field name="gasto_mes_usd" readonly="1"/>
+                        </setting>
+                        <setting id="dcasa_cuarto_clics" string="Después de ver la imagen (este mes)">
+                            <div class="d-flex flex-column">
+                                <div>Tocaron «Comprar ahora»: <field name="clics_comprar" class="oe_inline" readonly="1"/></div>
+                                <div>Tocaron «Pedirla por WhatsApp»: <field name="clics_whatsapp" class="oe_inline" readonly="1"/></div>
+                            </div>
+                        </setting>
+                        <setting id="dcasa_cuarto_productos" string="Productos más vistos (este mes)">
+                            <field name="por_producto" readonly="1"/>
+                        </setting>
+                    </block>
+                </app>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_dcasa_cuarto_ajustes" model="ir.actions.act_window">
+        <field name="name">Previsualiza tu cuarto</field>
+        <field name="res_model">dcasa.cuarto.ajustes</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+        <field name="view_id" ref="view_dcasa_cuarto_ajustes_form"/>
+        <field name="context">{'module': 'website', 'bin_size': False}</field>
+    </record>
+
+    <menuitem id="menu_dcasa_cuarto" name="Previsualiza tu cuarto" parent="website.menu_website_configuration"
+              action="action_dcasa_cuarto_ajustes" sequence="46"
+              groups="dcasa_base.group_gerencia,base.group_system"/>
+
+    <!-- La casilla en el producto (junto al «Publicado»). -->
+    <record id="view_product_template_cuarto" model="ir.ui.view">
+        <field name="name">product.template.form.dcasa.cuarto</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="website_sale.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='public_categ_ids']" position="after">
+                <field name="dcasa_cuarto_apto"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

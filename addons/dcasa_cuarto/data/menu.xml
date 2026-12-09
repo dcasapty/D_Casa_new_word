@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La opción del menú (se ve solo con el modo «Público»); no duplica si se vuelve a instalar. -->
+    <function model="website.menu" name="_dcasa_cuarto_asegurar_menu"/>
+</odoo>

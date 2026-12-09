@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cada hora: borra las fotos y los resultados que ya cumplieron su plazo (24 horas de fábrica). -->
+    <record id="cron_borrar_vencidos" model="ir.cron">
+        <field name="name">Previsualiza tu cuarto: borrar fotos vencidas</field>
+        <field name="model_id" ref="model_dcasa_cuarto_imagen"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_borrar_vencidos()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
+    <!-- Cada día: borra las huellas de más de un día y las filas de más de 90 días. -->
+    <record id="cron_limpiar_uso" model="ir.cron">
+        <field name="name">Previsualiza tu cuarto: borrar huellas y registros viejos</field>
+        <field name="model_id" ref="model_dcasa_cuarto_uso"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_limpiar()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>
