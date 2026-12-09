@@ -11,7 +11,7 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
 ## Estado al 2026-12-09: Oferta de Reyes Magos (9 dic – 6 ene)
-0. **Cargar la campaña con Claude en Chrome** siguiendo [CAMPANA_REYES_2026.md](CAMPANA_REYES_2026.md): 24 camas en «Campaña del sitio», 12 productos «COMBO REYES …» de precio fijo y el texto del combo en cada cama.
+0. **HECHO 9/12: campaña activa (9 dic – 6 ene) y Juan al día (77 encendida; 69, 72, 73, 74 y 76 apagadas para siempre).** Sigue: el precio del combo dentro de la campaña (espera el «sí») y la decisión de los 5 combos; vaciar o no los 3 textos viejos de combo de las King. Lo de abajo es historia: **Cargar la campaña con Claude en Chrome** siguiendo [CAMPANA_REYES_2026.md](CAMPANA_REYES_2026.md): 24 camas en «Campaña del sitio», 12 productos «COMBO REYES …» de precio fijo y el texto del combo en cada cama.
 1. **Decisiones de Abrinay:** los 5 combos que salen más caros que comprar suelto; publicar o no los combos en la web; las 2 almohadas del 15 al 17 de diciembre; las piezas del calendario con precios viejos.
 2. **Juan, al activar la campaña (lo avisa el dueño; por MCP):** encender la 77 sin precios y apagar para siempre la 69, 72, 73, 74 y 76 (precios a mano que chocan con Reyes y los combos del Día de las Madres, que terminaron el 9/12 y Chrome archiva en el PASO 6B). Regla: Juan saca precio y existencia de la ficha y de la campaña, nunca del conocimiento.
 3. **7 de enero de 2027:** devolver el texto del combo de las 24 camas, archivar los 12 combos y apagar la 77. Las camas vuelven solas.
