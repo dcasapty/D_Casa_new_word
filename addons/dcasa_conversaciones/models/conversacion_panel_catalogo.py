@@ -103,6 +103,7 @@ class DcasaConversacionCatalogo(models.Model):
             } for v in plantilla.sudo().product_variant_ids[:MAX_VARIANTES]],
         })
         ficha.pop('combo', None)
+        ficha.pop('combo_de_campana', None)
         return ficha
 
     @api.model

@@ -354,7 +354,7 @@ def medida_de_valor(valor):
 _TOLERANCIA = 1e-6
 
 
-def emparejar_combos(camas, colchones, uso=None, detalle=None):
+def emparejar_combos(camas, colchones, uso=None, detalle=None, reparto=None):
     """Qué colchón va en combo con qué cama de la misma venta.
 
     ``camas``: lista de dicts ``{'clave', 'medida', 'capacidad'}`` en el orden de la venta (capacidad = cuántas camas
@@ -378,6 +378,13 @@ def emparejar_combos(camas, colchones, uso=None, detalle=None):
     ``detalle`` (otro dict que se llena, opcional): lo mismo pero abierto por colchón,
     ``{clave del colchón: {clave de la cama: colchones que le ocupa}}``. Sirve para comparar el total de cada par
     (cuánto pierde la cama contra cuánto gana el colchón).
+
+    ``reparto`` (otro dict que se llena, opcional): como ``detalle`` pero de TODOS los colchones que entran en combo,
+    con o sin descuento. Sirve para el combo de la campaña: su precio vale solo si todo el colchón cae en camas de la
+    oferta.
+
+    ``afines`` (en cada colchón, opcional): claves de camas que lo prefieren, en orden (las de la oferta de combo de la
+    campaña que lo incluyen). Van después de la preferida y antes que las demás camas de su medida.
     """
     libre = {cama['clave']: float(cama['capacidad'] or 0) for cama in camas}
     por_medida = {}
@@ -393,7 +400,9 @@ def emparejar_combos(camas, colchones, uso=None, detalle=None):
             if sum(libre[clave] for clave in claves) + _TOLERANCIA < colchon['cantidad']:
                 continue
             preferida = colchon.get('preferida')
-            orden = ([preferida] if preferida in claves else []) + [c for c in claves if c != preferida]
+            primero = ([preferida] if preferida in claves else [])
+            primero += [c for c in colchon.get('afines') or () if c in claves and c not in primero]
+            orden = primero + [c for c in claves if c not in primero]
             principal = next(clave for clave in orden if libre[clave] > _TOLERANCIA)
             falta = colchon['cantidad']
             cuenta = uso is not None and con_precio and colchon.get('descuento', True)
@@ -401,6 +410,9 @@ def emparejar_combos(camas, colchones, uso=None, detalle=None):
                 toma = min(libre[clave], falta)
                 libre[clave] -= toma
                 falta -= toma
+                if reparto is not None and toma > _TOLERANCIA:
+                    reparto.setdefault(colchon['clave'], {})[clave] = \
+                        reparto.setdefault(colchon['clave'], {}).get(clave, 0.0) + toma
                 if cuenta and toma > _TOLERANCIA:
                     uso[clave] = uso.get(clave, 0.0) + toma
                     if detalle is not None:

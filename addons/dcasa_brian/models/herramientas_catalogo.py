@@ -44,32 +44,67 @@ class BrianHerramientasCatalogo(models.AbstractModel):
                 'precio_sin_itbms': c.moneda(calculo['total_excluded'])}
 
     @api.model
+    def _b_campana(self, plantilla):
+        """``(precio de campaña, nombre de la campaña, rebaja)`` si la campaña del sitio rige ahora para este producto
+        (el precio que cobran la tienda y las cotizaciones de hoy); ``(None, None, 0.0)`` si no. Antes Brian decía
+        siempre el precio de lista y, en plena oferta, la vendedora leía un precio que ese día no se cobraba."""
+        sitio = self.env['website'].sudo().get_current_website()
+        rebaja = sitio._dcasa_campana_rebaja_vigente(plantilla) if sitio else 0.0
+        if not rebaja:
+            return None, None, 0.0
+        return round(plantilla.list_price + rebaja, 2), sitio._dcasa_campana_nombre(), rebaja
+
+    @api.model
+    def _b_combo_de_campana(self, plantilla):
+        """El combo de la campaña de una cama si rige ahora: total cama + colchón (sin y con ITBMS) y los colchones."""
+        oferta = plantilla.sudo()._dcasa_oferta_de_combo_vigente()
+        if not oferta:
+            return None
+        return {'total_sin_itbms': c.moneda(oferta['precio']), 'total_con_itbms': c.moneda(oferta['con_itbms']),
+                'colchones': [{'colchon': colchon.display_name, 'codigo': colchon.default_code or '',
+                               'disponibles': c.cantidad(colchon.free_qty) if colchon.is_storable else None}
+                              for colchon in oferta['colchones']],
+                'nota': 'Cama + un colchón de la lista. En la cotización se pone solo: agrega la cama y el colchón.'}
+
+    @api.model
     def _b_fila_producto(self, plantilla):
         fila = {'producto': plantilla.display_name, 'codigo': plantilla.default_code or '',
                 'categoria': plantilla.categ_id.name or '', 'precio': c.moneda(plantilla.list_price)}
+        campana, nombre, _rebaja = self._b_campana(plantilla)
+        if campana:
+            fila.update({'precio': c.moneda(campana), 'precio_normal': c.moneda(plantilla.list_price),
+                         'campana': nombre})
         if plantilla.is_storable:
             fila['existencias'] = c.cantidad(plantilla.qty_available)
         return fila
 
     @api.model
     def _b_ficha_producto(self, plantilla):
+        campana, nombre, rebaja = self._b_campana(plantilla)
         ficha = {
             'producto': plantilla.display_name,
             'codigo': plantilla.default_code or '',
             'categoria': plantilla.categ_id.complete_name or '',
-            **self._b_precios(plantilla),
+            **self._b_precios(plantilla, campana),
             'medidas': plantilla.dcasa_medidas or '',
             'publicado_en_web': bool(plantilla.is_published),
             'tiene_foto': bool(plantilla.image_1920),
         }
-        if plantilla.dcasa_combo:
+        if campana:
+            # El precio de arriba es el de la campaña (el que se cobra hoy); el de lista, aparte.
+            ficha['campana'] = nombre
+            ficha['precio_normal'] = self._b_precios(plantilla)
+        combo_de_campana = self._b_combo_de_campana(plantilla)
+        if combo_de_campana:
+            ficha['combo_de_campana'] = combo_de_campana
+        elif plantilla.dcasa_combo:
             ficha['combo'] = plantilla.dcasa_combo
         if plantilla.description_sale:
             ficha['descripcion'] = plantilla.description_sale[:500]
         if plantilla.product_variant_count > 1:
             ficha['variantes'] = [{
                 'variante': v.display_name, 'codigo': v.default_code or '',
-                'precio': c.moneda(v.lst_price),
+                'precio': c.moneda(v.lst_price + rebaja),
                 'existencias': c.cantidad(v.qty_available) if plantilla.is_storable else None,
             } for v in plantilla.product_variant_ids[:c.MAX_FILAS]]
         if plantilla.is_storable:

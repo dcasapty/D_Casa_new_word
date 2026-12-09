@@ -68,3 +68,27 @@ class TestPrecioDeCampanaEnLaFicha(TransactionCase):
         self.assertEqual(precios, [150.0, 210.0], 'la King conserva sus 60 de diferencia')
         combo = self.herramientas._j_combo(self.cama)
         self.assertEqual(combo and combo['precio'], 469.99, 'el combo es intocable: sigue con su precio de siempre')
+
+    def test_el_combo_de_la_campana_va_en_la_ficha_y_tapa_el_del_catalogo(self):
+        """Diagnóstico de Reyes (2026-12-09): Juan ve el total cama + colchón del anuncio y con qué colchones."""
+        hoy = fields.Date.context_today(self.campana)
+        self.campana.write({'fecha_inicio': hoy - timedelta(days=1), 'fecha_fin': hoy + timedelta(days=1)})
+        cama = self.env['product.template'].create({
+            'name': 'CAMA FICHA COMBO KING', 'list_price': 400.0, 'is_published': True, 'sale_ok': True,
+            'dcasa_combo': 'Combo con colchón First Class $699.99'})
+        colchon = self.env['product.product'].create({
+            'name': 'COLCHON FICHA COMBO KING', 'list_price': 280.0, 'is_published': True, 'sale_ok': True})
+        cama.write({'dcasa_black_weekend': True, 'dcasa_campana_precio': 385.0})
+        cama.write({'dcasa_campana_combo_precio': 600.0, 'dcasa_campana_combo_colchon_ids': [Command.set(colchon.ids)]})
+        ficha = self.herramientas._j_ficha_corta(cama, '')
+        combo = ficha['combo_de_campana']
+        self.assertEqual(combo['nombre'], 'Combo de Black Friday')
+        self.assertEqual(combo['precio'], 600.0)
+        self.assertIn('$600.00', combo['precio_texto'])
+        self.assertEqual(combo['colchones'][0]['producto_id'], colchon.id)
+        self.assertTrue(combo['colchones'][0]['cotizable'])
+        self.assertIsNone(ficha['combo'], 'el texto del catálogo no se dice mientras rige el de la campaña')
+        self.campana.write({'fecha_inicio': hoy - timedelta(days=9), 'fecha_fin': hoy - timedelta(days=5)})
+        ficha = self.herramientas._j_ficha_corta(cama, '')
+        self.assertIsNone(ficha['combo_de_campana'])
+        self.assertEqual(ficha['combo']['precio'], 699.99)

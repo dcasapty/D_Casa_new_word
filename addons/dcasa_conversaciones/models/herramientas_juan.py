@@ -245,6 +245,9 @@ class BrianHerramientasJuan(models.AbstractModel):
     @api.model
     def _j_combo(self, plantilla):
         # También con precio de campaña: el combo es una promoción permanente y no se toca (la dueña, 2026-11-16).
+        # Con combo de la campaña (``combo_de_campana``) ese es el que vale: el texto del catálogo no se dice.
+        if plantilla.sudo()._dcasa_oferta_de_combo_vigente(self._j_website()):
+            return None
         texto = (plantilla.dcasa_combo or '').strip()
         if not texto:
             return None
@@ -252,6 +255,39 @@ class BrianHerramientasJuan(models.AbstractModel):
         if not combo:
             return {'texto': texto}   # tal cual viene del catálogo (ya trae su cifra)
         return {'texto': combo['texto'], 'precio': combo['precio'], 'precio_texto': P.precio_texto(combo['precio'])}
+
+    @api.model
+    def _j_combo_de_campana(self, plantilla):
+        """El combo de la campaña de esta cama si rige ahora (dcasa_catalogo, la lista de productos de la campaña): el
+        total cama + colchón del anuncio y los colchones que entran. Juan lo dice tal cual; para cotizarlo manda la
+        cama y el colchón a ``cotizar`` y el sistema pone solo el precio del combo. ``None`` si no hay."""
+        oferta = plantilla.sudo()._dcasa_oferta_de_combo_vigente(self._j_website())
+        if not oferta:
+            return None
+        publicadas = self._j_plantillas_publicadas()
+        colchones = []
+        for colchon in oferta['colchones']:
+            de_colchon = colchon.product_tmpl_id
+            colchones.append({
+                'nombre': colchon._dcasa_nombre_cliente(),
+                'codigo': de_colchon.dcasa_codigo_publico or '',
+                'producto_id': colchon.id,
+                'disponibilidad': self._j_existencias(de_colchon, colchon),
+                # Solo lo publicado en la tienda se cotiza (``cotizar``); lo demás, con una vendedora.
+                'cotizable': de_colchon in publicadas,
+            })
+        website = self._j_website()
+        campana = website._dcasa_campana_nombre() if website else ''
+        return {
+            'nombre': f'Combo de {campana}' if campana else 'Combo de la oferta',
+            'colchones': colchones,
+            'precio': round(oferta['precio'], 2),
+            'precio_texto': P.precio_texto(oferta['precio'], self._j_mas_itbms(plantilla)),
+            'precio_con_itbms_texto': f"${oferta['con_itbms']:,.2f}",
+            'nota': 'Precio de la cama + UN colchón de la lista, mientras dure la oferta (no digas fecha de fin). '
+                    'Para cotizarlo, cotiza la cama y el colchón con sus códigos: el sistema pone solo el precio del '
+                    'combo. Si el colchón no es cotizable o no está disponible, pasa la conversación a una vendedora.',
+        }
 
     @api.model
     def _j_foto(self, plantilla, base):
@@ -307,6 +343,7 @@ class BrianHerramientasJuan(models.AbstractModel):
             'disponibilidad': self._j_existencias(plantilla),
             'medidas': plantilla.dcasa_medidas or '',
             'combo': self._j_combo(plantilla),
+            'combo_de_campana': self._j_combo_de_campana(plantilla),
             'categorias': plantilla.public_categ_ids.mapped('name'),
             'url': f'{base}{plantilla.website_url}' if plantilla.website_url else None,
             'foto': foto,

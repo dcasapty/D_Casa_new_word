@@ -423,6 +423,12 @@ precio normal. Brian corre como quien le habla (tope de descuento y «solo lo su
 | `armar_combo(cama, colchon, venta? / cliente?, cantidad?)` | Agrega la cama y el colchón de su misma medida a una cotización (o a una nueva para `cliente`); devuelve el resumen con `el_cliente_ahorra_sin_itbms` | construcción | Ventas |
 | `cambiar_combo(venta, cama_nueva? / colchon_nuevo?, cama_actual?)` | Cambia la cama o el colchón del combo (con varios combos, `cama_actual` dice cuál); el precio se vuelve a calcular | construcción | Ventas |
 | `poner_precio_en_combo(colchon, precio)` | El precio en combo de un colchón en una medida (sin ITBMS, menor que el normal; 0 lo quita) | construcción | Gerencia |
+| `poner_combo_de_campana(cama, precio, colchones?)` | El combo de la campaña de una cama: el total cama + un colchón del anuncio (sin ITBMS) y los colchones de su medida que entran (0 lo quita). Dice si ya rige | construcción | Gerencia |
+| `poner_precios_de_hoy(venta)` | Una cotización hecha antes de una oferta: pasa a los precios de hoy las líneas que hoy salen más baratas (nunca sube un precio, no toca uno puesto a mano) | construcción | Ventas |
+
+En plena campaña del sitio, `buscar_productos`, `ver_producto` y `colchones_para_cama` dicen el precio que se cobra
+hoy (el de campaña, con el normal aparte y el nombre de la campaña) y, si la cama tiene combo de la campaña, su total y
+sus colchones (`combo_de_campana`). Antes decían el de lista (diagnóstico de Reyes, 2026-12-09).
 
 `crear_cotizacion` con una cama y un colchón de la misma medida ya da el precio en combo, y el resumen de cualquier
 cotización (`ver_venta`, `crear_cotizacion`…) marca las líneas que van en combo (`combo`: «Combo · ahorras $40.00»).
