@@ -8,7 +8,7 @@ $dcasa-cuarto-hueso: #F6F5F2;
 $dcasa-cuarto-gris: #4A5163;
 
 .o_dcasa_cuarto_pagina {
-    padding-bottom: 3rem;
+    padding-block: clamp(2rem, 5vw, 3.5rem) 3rem;
 }
 
 .o_dcasa_cuarto_paso {

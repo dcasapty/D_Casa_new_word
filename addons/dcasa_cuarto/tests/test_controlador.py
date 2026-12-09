@@ -86,6 +86,7 @@ class TestPaginasDelCuarto(HttpCase):
                          'Que se vea el piso'):
             self.assertIn(esperado, r.text)
         self.assertRegex(r.text, rf'value="{self.cama.id}"[^>]*checked')
+        self.assertIn('se borra a las 24 horas', ' '.join(r.text.split()))
 
     def test_la_ficha_del_producto_lleva_el_boton_solo_en_modo_publico(self):
         self._modo('apagado')

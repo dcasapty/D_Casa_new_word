@@ -87,12 +87,12 @@ class DcasaCuartoTienda(http.Controller):
         if not Cuarto._activa_para(request.env.user):
             return _sin_cache(request.render('dcasa_cuarto.pagina', {
                 'disponible': False, 'nombre': NOMBRE, 'mensaje': MENSAJES['apagado'], 'items': [], 'elegido': 0,
-                'aviso': AVISO_IA, 'whatsapp': request.website._dcasa_whatsapp_url(
+                'aviso': AVISO_IA, 'horas': Cuarto._retencion_horas(), 'whatsapp': request.website._dcasa_whatsapp_url(
                     "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))
         elegido = int(producto) if isinstance(producto, str) and producto.isdigit() else 0
         return _sin_cache(request.render('dcasa_cuarto.pagina', {
             'disponible': True, 'nombre': NOMBRE, 'mensaje': '', 'items': self._productos(), 'elegido': elegido,
-            'aviso': AVISO_IA, 'whatsapp': request.website._dcasa_whatsapp_url(
+            'aviso': AVISO_IA, 'horas': Cuarto._retencion_horas(), 'whatsapp': request.website._dcasa_whatsapp_url(
                 "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))
 
     @http.route(RUTA + '/generar', type='http', auth='public', website=True, methods=['POST'], sitemap=False,
