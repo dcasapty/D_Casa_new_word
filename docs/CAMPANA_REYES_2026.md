@@ -20,6 +20,58 @@ calendario no se tocaron.
   - La persona que lleva la agencia: que el sistema quede listo según los PDF aunque hoy falten colchones. Si no llegan,
     Caja lo dice y listo.
 
+## 0. Texto para que Gerencia lo apruebe por WhatsApp
+
+Va tal cual (los asteriscos son las negritas de WhatsApp). Dice qué queda automático y qué no, para no prometer de más.
+
+```text
+*Campaña Reyes Magos D'CASA · para aprobar*
+
+Si la aprueban, la activamos hoy mismo. Corre *del 9 de diciembre al 6 de enero* y *se apaga sola el 6 de enero a las 11:59 p. m.*: el 7 las camas vuelven solas a su precio normal.
+
+*Qué queda automático*
+✅ Las 24 camas (12 modelos, todos sus colores) toman solas su precio de Reyes en la web, en las cotizaciones de las vendedoras, en Caja y en Juan (WhatsApp). En la web se ve el precio normal tachado.
+✅ En la web el cliente compra y paga la cama en línea al precio de Reyes.
+✅ En la tienda nadie pone descuentos a mano: se cotiza, se cobra y se factura.
+✅ Los 12 combos quedan en el sistema con su precio fijo de Reyes: la vendedora agrega el «COMBO REYES» y el precio sale solo.
+
+*Qué no es automático*
+• Los combos no se apagan solos: el 7 de enero en la mañana los retiramos nosotros.
+• Las 2 almohadas de regalo del 15 al 17 de diciembre las agrega la vendedora.
+• Reyes no se suma con otros descuentos (servidor público, bolitas del árbol).
+• Si un colchón aún no ha llegado, se vende igual y Caja le avisa al cliente.
+
+*Precios + ITBMS: cama normal → cama Reyes · combo con colchón*
+
+👑 *Melchor · King* (colchón First Class King)
+• King 6877 (gris claro, beige, verde): $99.99 → *$89.99* · combo *$379.99*
+• King N-F12002 (gris, tono arena): $109.99 → *$99.99* · combo *$389.99*
+• King 2806 (gris claro, beige, negra): $129.99 → *$114.99* · combo *$409.99*
+
+✨ *Gaspar · Queen* (colchón Dulces Sueños Queen)
+• Queen UP004 negra: $109.99 → *$84.99* · combo *$259.99*
+• Queen Y0300300 negra: $129.99 → *$109.99* · combo *$279.99*
+• Queen 805 (beige, negra, gris claro): $133.99 → *$114.99* · combo *$289.99*
+
+🌟 *Baltasar · Full* (colchón Imperial Full)
+• Full 6220 (gris oscuro, beige, rosada, gris claro): $79.99 a $99.99 → *$74.99* · combo *$159.99*
+• Full UP004 negra: $99.99 → *$89.99* · combo *$229.99*
+• Full 801 (blanca, beige): $145.99 → *$129.99* · combo *$269.99*
+
+⭐ *Niño Jesús · Twin* (colchón Imperial Twin)
+• Twin 2201 rosada: $109.99 → *$69.99* · combo *$139.99*
+• Twin 801 (blanca, beige): $129.99 → *$89.99* · combo *$154.99*
+• Twin Baúl ML-1505 beige: $169.99 → *$139.99* · combo *$199.99*
+
+*Necesitamos su respuesta en 2 puntos*
+1️⃣ Con esos colchones, 5 combos salen más caros que comprar cama y colchón por separado: los 3 King, la Full UP004 y la Full 801. Ejemplo: King 6877 $89.99 + colchón First Class $243.99 = $333.98, y el combo cuesta $379.99.
+   *A)* Se dejan así.
+   *B)* Mismo precio de combo, pero con colchón DR Dream en King y First Class en Full UP004 y 801. Así el combo sí ahorra ($34.99 en la King 6877).
+2️⃣ ¿Los combos también se venden y pagan en la web, o se siguen pidiendo por WhatsApp? Las camas sí se pagan en la web.
+
+Respóndannos, por ejemplo: *«Aprobado, 1B, 2 WhatsApp»*.
+```
+
 ## 1. La lista: a cuánto queda cada cama y cada combo
 
 Todo va sin ITBMS; la columna «con ITBMS» suma el 7 %. Del 9 de diciembre de 2026 al 6 de enero de 2027, hasta agotar
@@ -241,6 +293,24 @@ c) Prueba uno sin pagar, el Full 6220: tiene que salir $159.99 + ITBMS $11.20 = 
 d) Dame la lista de los enlaces de cada combo publicado.
 ```
 
+**Según lo que responda Gerencia, se agrega al final de la instrucción, antes de pegarla:**
+
+- **Si responde 1B** (cambiar el colchón de los 5 combos):
+
+  ```text
+  CAMBIO APROBADO POR GERENCIA EN LOS COMBOS (manda sobre la TABLA B; el precio de cada combo no cambia):
+  - Los 3 combos King llevan el colchón DR-1024 (DR Dream King) en vez de CSOK-10. La opción se sigue llamando
+    «Reyes · Colchón King».
+  - «COMBO REYES CAMA FULL UP004 + COLCHON FULL» y «COMBO REYES CAMA FULL 801 + COLCHON FULL» llevan el colchón First
+    Class Full (código CLFCCVTR00LBE547510P), en una opción nueva «Reyes · Colchón Full First Class».
+  - El combo Full 6220 sigue con IM-2002 («Reyes · Colchón Full»).
+  - En el PASO 1e busca también DR-1024 y CLFCCVTR00LBE547510P y dime su nombre exacto y su existencia.
+  ```
+
+- **Si responde «2 web»:** cuando el PASO 7 salga bien, se le escribe a Claude «publica los combos» (PASO 8).
+- **Si responde «2 WhatsApp»:** no se hace el PASO 8. En la web, cada cama dice «También en combo: Combo con colchón $…
+  Pídelo por WhatsApp».
+
 **Lo que hace la instrucción con lo de la compañera:** respeta sus decisiones (colchones, precios, «hasta agotar
 existencias», no archivar los combos del Día de las Madres, resumen y «sí» antes de guardar). Le agrega lo que el sistema
 exige y ella no podía ver: el camino exacto, «Empezar de cero», cómo se arma un combo sin compartir opciones, el texto del
@@ -288,6 +358,29 @@ combo de cada cama y el interruptor que no se toca.
 - **El texto del combo de las 24 camas:** se devuelve a lo que se anotó en el PASO 1d. Si estaba vacío, se deja vacío.
 - **Los 12 productos «COMBO REYES …»:** se despublican (si se publicaron) y se archivan.
 - **La campaña:** queda «Terminada». La próxima empieza con «Empezar de cero».
+
+**Instrucción para Claude en Chrome el 7 de enero.** Guarda la lista que te dé Claude en el PASO 1d del 9 de
+diciembre: aquí se pega.
+
+```text
+Hola. La «Oferta de Reyes Magos» de D'CASA terminó el 6 de enero. En el panel de Odoo (https://dcasapty.com/odoo), con mi
+usuario de Gerencia:
+1. Sitio web › Configuración › Campaña del sitio: confirma que el estado dice «Terminada». No cambies nada ahí.
+2. Ventas › Productos, busca «COMBO REYES». Deben ser 12. Si alguno está publicado en el sitio web, despublícalo. Después
+   archiva los 12 (Acción › Archivar). No archives ningún otro producto.
+3. En las 24 camas de la campaña, devuelve el campo «Combo (texto del Excel)» a lo que decía antes de Reyes, según esta
+   lista del 9 de diciembre. Si una cama no tenía texto, déjalo vacío:
+   [PEGAR AQUÍ LA LISTA DEL PASO 1d]
+4. Comprueba en la web la King 6877 beige: $99.99 + ITBMS, sin precio tachado.
+Dame el resultado de cada punto.
+```
+
+Si se pierde la lista: la revisión del 9/12 vio estos textos (las demás camas revisadas no tenían; la Queen 805 no se
+revisó):
+
+- 6877KBE: «Combo con colchón $339.99»
+- N-F12002-K-BR: «Combo con colchón $349.99»
+- LTSC-01-2806-K-BK: «Combo con colchón $339.99»
 
 ## 6. Espejo con la instrucción de la compañera (segunda versión, con los PDF)
 
