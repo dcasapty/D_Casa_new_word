@@ -85,7 +85,7 @@ export function esEscaner(userAgent: string | null): boolean {
 
 // ------------------------------------------------------------------ límite de intentos
 
-export type Cubeta = "acceso" | "formulario" | "carrito" | "foto" | "pdf";
+export type Cubeta = "acceso" | "formulario" | "carrito" | "foto" | "cuarto" | "pdf";
 
 /**
  * Intentos por minuto y por IP. Generosos: en Panamá mucha gente sale a internet por la
@@ -98,6 +98,9 @@ export const LIMITES: Record<Cubeta, number> = {
   // «Busca con una foto» (addons/dcasa_buscar_foto): cada una ocupa a Odoo y a la IA hasta 30 s. Freno de ráfagas;
   // los topes de verdad (por visitante y por hora, y por día) los pone Odoo.
   foto: 6,
+  // «Previsualiza tu cuarto» (addons/dcasa_cuarto): cada una llama a la IA y ocupa a Odoo hasta un minuto. Freno de ráfagas;
+  // los topes de verdad (por persona, por conexión, del día y del mes) los pone Odoo.
+  cuarto: 4,
   // La cotización en PDF del chat de la tienda (addons/dcasa_brian_tienda): cada una arranca wkhtmltopdf en Odoo y ocupa
   // una conexión de la base (workers = 0). El único GET con freno; Odoo además pone su tope por conexión y por hora.
   pdf: 6,
@@ -120,6 +123,8 @@ const RUTAS_CARRITO = ["/shop/cart/", "/shop/address", "/shop/checkout", "/shop/
 export const RUTA_FOTO = "/shop/foto";
 const RUTAS_FOTO = [RUTA_FOTO];
 export const FOTO_ESPERA = `${RUTA_FOTO}?espera=1`;
+/** Adonde llegan la foto del cuarto y el segundo intento (POST, JSON). */
+export const RUTAS_CUARTO = ["/previsualiza-tu-cuarto/generar", "/previsualiza-tu-cuarto/reintentar"];
 /** La cotización en PDF del carrito, desde el chat de la tienda: un GET caro (wkhtmltopdf en Odoo). */
 export const RUTA_PDF_TIENDA = "/dcasa/brian/v1/carrito/cotizacion.pdf";
 
@@ -134,6 +139,7 @@ export function cubetaDe(method: string, pathname: string): Cubeta | null {
   if (empieza(RUTAS_FORMULARIO)) return "formulario";
   if (empieza(RUTAS_CARRITO)) return "carrito";
   if (empieza(RUTAS_FOTO)) return "foto";
+  if (empieza(RUTAS_CUARTO)) return "cuarto";
   return null;
 }
 
@@ -220,6 +226,7 @@ const enMemoria: Record<Cubeta, LimitadorMemoria> = {
   formulario: new LimitadorMemoria(LIMITES.formulario),
   carrito: new LimitadorMemoria(LIMITES.carrito),
   foto: new LimitadorMemoria(LIMITES.foto),
+  cuarto: new LimitadorMemoria(LIMITES.cuarto),
   pdf: new LimitadorMemoria(LIMITES.pdf),
 };
 
@@ -232,6 +239,20 @@ function demasiados(cubeta: Cubeta): Response {
       status: 303,
       headers: { Location: FOTO_ESPERA, "Cache-Control": "no-store", "Retry-After": String(REINTENTO_429_S) },
     });
+  }
+  if (cubeta === "cuarto") {
+    // La página lo pide con fetch y espera JSON: el mismo formato de los avisos de Odoo.
+    return new Response(
+      JSON.stringify({ estado: "limite", mensaje: "Estás pidiendo muy seguido. Espera un minuto y vuelve a intentar." }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Retry-After": String(REINTENTO_429_S),
+        },
+      },
+    );
   }
   return new Response("Demasiados intentos seguidos. Espera un minuto y vuelve a intentar.\n", {
     status: 429,

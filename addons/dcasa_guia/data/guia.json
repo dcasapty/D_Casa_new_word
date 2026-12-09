@@ -3204,6 +3204,26 @@
    ]
   },
   {
+   "id": "previsualiza-tu-cuarto",
+   "categoria": "tienda",
+   "grupo": "Tienda en línea",
+   "titulo": "Encender o apagar «Previsualiza tu cuarto» en la tienda",
+   "logras": "El cliente sube la foto de su cuarto, elige una de nuestras camas y ve cómo quedaría antes de comprarla. Aquí lo enciendes (solo para administradores, para probarlo, o para todo el público), eliges qué camas participan, cambias cuántas previsualizaciones puede pedir cada persona, el tope de gasto del mes y ves cuántas hubo y cuántos tocaron Comprar o WhatsApp.",
+   "destino": {
+    "menu": "dcasa_cuarto.menu_dcasa_cuarto"
+   },
+   "nota": "Viene apagado. Para probarlo en privado, ponlo en «Solo administradores» y entra a /previsualiza-tu-cuarto. Para que una cama salga, debe estar publicada y tener marcada la casilla «Se puede previsualizar en el cuarto del cliente» (el botón «Marcar las camas publicadas como aptas» lo hace de una vez). La imagen es una ilustración hecha con IA: puede no ser idéntica al producto, y por eso la página lo avisa. Las fotos de los clientes se borran solas a las 24 horas. Al llegar al tope de gasto del mes se apaga solo y avisa por Telegram. Solo Gerencia y los administradores lo cambian.",
+   "palabras": [
+    "cuarto",
+    "previsualiza",
+    "previsualizacion",
+    "foto del cuarto",
+    "cama en mi cuarto",
+    "ia",
+    "tienda"
+   ]
+  },
+  {
    "id": "metodos-envio",
    "categoria": "tienda",
    "grupo": "Tienda en línea",

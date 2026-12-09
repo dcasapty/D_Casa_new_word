@@ -105,6 +105,9 @@ export function isBlockedPath(pathname: string): boolean {
  *   jamás se guardan, ni el GET del aviso ni la respuesta del arranque (que trae un token de un solo pago). Son públicas a
  *   propósito (las manda Yappy, sin cookies), no están en las rutas bloqueadas ni en los frenos de ritmo, y Odoo no se fía
  *   del navegador: solo la firma HMAC del aviso marca un pago (docs/YAPPY.md).
+ * - `/previsualiza-tu-cuarto`: «Previsualiza tu cuarto» (addons/dcasa_cuarto). La foto del cuarto del cliente y el
+ *   resultado viven bajo una clave secreta en la ruta (`/imagen/<clave>/…`, `/resultado/<clave>`) y se borran a las 24
+ *   horas; la página cambia con el modo (apagado / solo administradores / público). Jamás se guarda nada de esto.
  */
 const NEVER_CACHE_PREFIXES = [
   "/brian/",
@@ -114,6 +117,7 @@ const NEVER_CACHE_PREFIXES = [
   "/payment/yappy/",
   "/u/",
   "/entrega/",
+  "/previsualiza-tu-cuarto",
 ];
 
 /**
