@@ -298,16 +298,9 @@ b) Abre su página en la tienda. Al agregarlo al carrito, la página pide escoge
 c) Prueba uno sin pagar, el Full 6220: tiene que salir $159.99 + ITBMS $11.20 = $171.19. Vacía el carrito.
 d) Dame la lista de los enlaces de cada combo publicado.
 
-PASO 9 — QUE JUAN SEPA DE LA OFERTA (cuando el PASO 7 salga bien)
-Menú Conversaciones › Conocimiento del bot (si no lo ves, quita el filtro y busca también las apagadas):
-a) Enciende la entrada «Oferta de Reyes Magos (camas y combos)» (id 77). Está apagada a propósito: no le cambies el
-   texto.
-b) Apaga estas tres, sin borrarlas ni cambiarlas (traen la Full 6220 a su precio de antes y se vuelven a encender cuando
-   termine la oferta):
-   - id 72 «Combo Día de las Madres: precio, la cama de 79 y ofrecerlo primero»
-   - id 74 «Sí hay cama full gris: Full 6220 Dark Grey y Light Grey»
-   - id 76 «Cama Full 6220 de 79.99: ofrece el combo con colchón en la misma respuesta»
-c) Dime cómo quedó cada una (encendida o apagada).
+PASO 9 — JUAN: NO LO HAGAS TÚ
+El conocimiento de Juan lo pone al día Claude por el MCP cuando yo le avise que la campaña está activa. No toques
+Conversaciones › Conocimiento del bot.
 ```
 
 Lo del PASO 9 también lo puede hacer Claude Code por el MCP en un minuto: avísale «ya está activa la campaña».
@@ -370,7 +363,13 @@ combo de cada cama y el interruptor que no se toca.
   - **Combo:** lee el texto «Combo con colchón $…» de cada cama.
   - **La entrada de conocimiento 77** le dice qué camas están en la oferta, qué colchón lleva cada combo, que es «por
     tiempo limitado, hasta agotar existencias» (sin fecha), que no se suma con otros descuentos y lo de las almohadas
-    del 15 al 17.
+    del 15 al 17. No lleva precios.
+  - **Regla desde el 9/12 (Gerencia):** los precios y la existencia Juan los saca siempre de la ficha del producto (la
+    etiqueta disponible / pocas / agotado) y de la campaña, nunca del conocimiento. Las notas con precio escrito a mano
+    que chocan con Reyes se apagan para siempre al activar: la 72, la 74 y la 76 (la Full 6220 a $79.99 y $99.99, del
+    Día de las Madres) y la 73 («la King de $109.99 del anuncio»: con Reyes, la N-F12002 está a $99.99). Lo hace Claude
+    por el MCP, no Chrome. Quedan otras con precio a mano que no chocan con Reyes: la 33 (camarote triple) y la 39
+    (Queen 825Q).
   - **Si un cliente quiere el combo,** Juan no lo cotiza por piezas: lo pasa a una vendedora.
   - **Pruebas en el código:** `dcasa_conversaciones/tests/test_precio_campana.py` (Juan) y
     `website_dcasa/tests/test_campana.py` (38 pruebas de la campaña).
@@ -391,7 +390,8 @@ sección pasa al día siguiente de la nueva fecha de fin.
   abiertas conservan el precio de Reyes 30 días en las líneas que ya tenían.
 - **El texto del combo de las 24 camas:** se devuelve a lo que se anotó en el PASO 1d. Si estaba vacío, se deja vacío.
 - **Los 12 productos «COMBO REYES …»:** se despublican (si se publicaron) y se archivan.
-- **Juan:** apagar la entrada 77 (Oferta de Reyes) y volver a encender la 72, la 74 y la 76.
+- **Juan:** apagar la entrada 77 (Oferta de Reyes). La 72, la 73, la 74 y la 76 NO se vuelven a encender: se
+  retiraron el 9/12, porque los precios salen de la ficha y de la campaña.
 - **La campaña:** queda «Terminada». La próxima empieza con «Empezar de cero».
 
 **Instrucción para Claude en Chrome el 7 de enero.** Guarda la lista que te dé Claude en el PASO 1d del 9 de
@@ -406,8 +406,8 @@ usuario de Gerencia:
 3. En las 24 camas de la campaña, devuelve el campo «Combo (texto del Excel)» a lo que decía antes de Reyes, según esta
    lista del 9 de diciembre. Si una cama no tenía texto, déjalo vacío:
    [PEGAR AQUÍ LA LISTA DEL PASO 1d]
-4. Conversaciones › Conocimiento del bot: apaga «Oferta de Reyes Magos (camas y combos)» (id 77) y vuelve a encender
-   la 72, la 74 y la 76, sin cambiarles el texto.
+4. Conversaciones › Conocimiento del bot: apaga «Oferta de Reyes Magos (camas y combos)» (id 77). No enciendas ninguna
+   otra.
 5. Comprueba en la web la King 6877 beige: $99.99 + ITBMS, sin precio tachado.
 Dame el resultado de cada punto.
 ```
