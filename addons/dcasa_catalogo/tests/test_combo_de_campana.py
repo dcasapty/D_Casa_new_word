@@ -292,6 +292,19 @@ class TestComboDeCampana(CombosCommon):
             self.assertEqual(self.precios(orden), {self.cama_king: CAMPANA_CAMA, self.colchon_sin: COLCHON_EN_OFERTA,
                                                    self.colchon_king: NORMAL_KING})
 
+    def test_el_combo_de_la_campana_no_le_quita_la_cama_a_un_combo_de_siempre_que_sale_mas_barato(self):
+        """N6: con un total de 660 el colchón de la oferta ahorra 5 (275 contra 280), y quitarle la cama al colchón king
+        le cuesta 40 (300 contra 260) menos los 15 que la cama gana con su campaña. Se queda el combo de siempre:
+        400 + 260 + 280 = 940, no 385 + 275 + 300 = 960. Con el total de 600 (ahorra 65) sí gana la oferta."""
+        self.plantilla_cama.with_user(self.gerencia).dcasa_campana_combo_precio = 660.0
+        orden = self.orden(productos=[self.cama_king, self.colchon_king, self.colchon_sin])
+        self.assertEqual(self.precios(orden), {self.cama_king: 400.0, self.colchon_king: COMBO_KING,
+                                               self.colchon_sin: 280.0})
+        self.assertEqual(orden.amount_untaxed, 940.0)
+        self.plantilla_cama.with_user(self.gerencia).dcasa_campana_combo_precio = TOTAL
+        orden = self.orden(productos=[self.cama_king, self.colchon_king, self.colchon_sin])
+        self.assertEqual(orden.amount_untaxed, CAMPANA_CAMA + COLCHON_EN_OFERTA + NORMAL_KING)
+
     def test_un_combo_de_siempre_que_encarece_no_le_quita_la_oferta_al_otro_colchon(self):
         """Dos camas en una línea; el colchón king con un precio en combo que encarece el par (290: gana 10, la cama
         pierde 15). Se deshace ese combo y el colchón de la oferta conserva la suya."""

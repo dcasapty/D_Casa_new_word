@@ -158,6 +158,20 @@ def _aviso_gerencia(env):
                              'cuántos colchones lleva una cama.'))
 
 
+
+def _desplazado_por_la_campana(colchon, colchones, pares, reparto, camas):
+    """Lo más que deja de ganar por unidad (``gana``: suelto − precio en combo) un colchón con combo de siempre de la
+    misma medida que ``colchon`` (el de la campaña) dejó sin cama y que cabría si ``colchon`` la soltara; ``None`` si no
+    desplaza a ninguno."""
+    capacidad = sum(cama['capacidad'] for cama in camas if cama['medida'] == colchon['medida'])
+    ocupado = sum(sum(reparto.get(otro['clave'], {}).values()) for otro in colchones
+                  if otro is not colchon and otro['medida'] == colchon['medida'] and otro['con_precio'])
+    return max((otro['gana'] for otro in colchones
+                if otro is not colchon and not otro.get('campana') and otro['con_precio']
+                and otro.get('gana') is not None and otro['medida'] == colchon['medida']
+                and otro['clave'] not in pares and otro['cantidad'] <= capacidad - ocupado + 1e-6),
+               default=None)
+
 class ProductTemplate(models.Model):
     _inherit = 'product.template'
 
@@ -594,7 +608,7 @@ class SaleOrder(models.Model):
             if hay_campana and self._dcasa_marcar_combos_que_encarecen(colchones, pierde, detalle, moneda):
                 continue
             precios_claves, caidos = self._dcasa_precios_de_campana(
-                colchones, pares, uso_claves, reparto, ofertas, moneda, pierde)
+                colchones, pares, uso_claves, reparto, ofertas, moneda, pierde, camas)
             if caidos:
                 for colchon in caidos:
                     colchon.update({**colchon['propios'], 'campana': False, 'afines': []})
@@ -607,14 +621,15 @@ class SaleOrder(models.Model):
         return {por_clave[colchon]: (por_clave[cama], con_precio) for colchon, (cama, con_precio) in pares.items()}
 
     @staticmethod
-    def _dcasa_precios_de_campana(colchones, pares, uso_claves, reparto, ofertas, moneda, pierde=None):
+    def _dcasa_precios_de_campana(colchones, pares, uso_claves, reparto, ofertas, moneda, pierde=None, camas=None):
         """``({colchón: precio por unidad}, [colchones que no cuadran])`` del combo de la campaña.
 
         Un colchón de la oferta va al precio de la oferta (total − precio de campaña de la cama) solo si TODO él cae en
         camas cuya oferta lo incluye, todas del mismo producto y al mismo precio, que no estén ya en un combo con
         precio en combo, y si ese precio sale mayor que 0, menor que el del colchón suelto y, si el colchón tiene
         precio en combo de siempre, si el par sale más barato que en ese combo (la cama a su precio en combo, que pierde
-        ``pierde`` de su campaña salvo con «La campaña también rebaja los combos», y el colchón a su precio en combo).
+        ``pierde`` de su campaña salvo con «La campaña también rebaja los combos», y el colchón a su precio en combo),
+        y si, al quitarle la cama a otro colchón con combo de siempre, ahorra más de lo que ese otro deja de ganar.
         Si no, no es combo de campaña: vuelve a sus reglas de siempre (su precio en combo, si tiene, o el normal)."""
         precios, caidos = {}, []
         for colchon in colchones:
@@ -635,6 +650,14 @@ class SaleOrder(models.Model):
                 continue
             propio = colchon.get('propio')
             if propio is not None and moneda.compare_amounts(precio, propio + (pierde or {}).get(par[0], 0.0)) >= 0:
+                caidos.append(colchon)
+                continue
+            # Si al tomar la cama deja sin su combo de siempre a otro colchón de la misma medida, el de la campaña
+            # vale solo si ahorra más de lo que ese otro deja de ganar (menos lo que la cama pierde en ese combo).
+            # Si no, el total de la venta subiría (N6; revisión adversarial, 2026-12-09).
+            desplaza = _desplazado_por_la_campana(colchon, colchones, pares, reparto, camas or ())
+            if desplaza is not None and moneda.compare_amounts(
+                    colchon['suelto'] - precio, desplaza - (pierde or {}).get(par[0], 0.0)) <= 0:
                 caidos.append(colchon)
                 continue
             precios[colchon['clave']] = precio
