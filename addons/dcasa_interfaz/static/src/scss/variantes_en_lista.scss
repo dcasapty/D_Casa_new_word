@@ -1,0 +1,205 @@
+// Productos por variante (js/variantes_en_lista.js): el interruptor de arriba, el botón de cada producto, las subfilas
+// de la lista y la lista de variantes de la tarjeta (celular). Solo con los colores del sistema (tokens.scss): el modo
+// oscuro los cambia solo (salvo la bolita del interruptor encendido, en oscuro/interfaz.dark.scss). Plano, sin
+// degradados ni sombras: el azul de la marca y los grises fríos del panel; nada de amarillo.
+
+// --- El interruptor «Existencias: Por variante» (junto a Filtrar y Ordenar) -------------------------------------------
+.o_dcasa_variantes_grupo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.o_dcasa_interruptor_variantes {
+    gap: 8px;
+}
+
+.o_dcasa_interruptor_riel {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--dc-linea-fuerte);
+    transition: background var(--dc-transicion);
+}
+
+.o_dcasa_interruptor_bola {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--dc-blanco);
+    transition: transform var(--dc-transicion);
+}
+
+.o_dcasa_interruptor_variantes.o_activo {
+    .o_dcasa_interruptor_riel { background: rgba(255, 255, 255, .4); }
+    .o_dcasa_interruptor_bola { transform: translateX(12px); }
+}
+
+// En el celular, su propia fila encima de la de los filtros (esa se desliza de lado y cortaría los botones): entera,
+// sin el rótulo (no cabe junto a los dos botones) y con botones de 44 px para el dedo. Si no cupieran, bajan a otra
+// línea en vez de salirse de la pantalla.
+.o_dcasa_variantes_fila {
+    display: flex;
+    margin-top: -4px;
+
+    .o_dcasa_variantes_grupo {
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+        white-space: normal;
+    }
+
+    .o_dcasa_variantes_titulo { display: none; }
+
+    .o_dcasa_chip { min-height: 44px; }
+}
+
+// --- El botón del producto («▸ 4»): abre y cierra sus variantes -------------------------------------------------------
+.o_dcasa_var_boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 26px;
+    margin-right: 8px;
+    padding: 0 8px 0 4px;
+    border: 1px solid var(--dc-linea-fuerte);
+    border-radius: 999px;
+    background: var(--dc-blanco);
+    color: var(--dc-azul-600);
+    font-size: .8rem;
+    font-weight: 600;
+    line-height: 1;
+    vertical-align: middle;
+
+    &:hover { border-color: var(--dc-azul-300); color: var(--dc-azul-700); }
+    &:focus-visible { outline: none; box-shadow: var(--dc-foco); }
+
+    &.o_abierta {
+        background: var(--dc-azul-50);
+        border-color: var(--dc-azul-200);
+    }
+}
+
+// En la lista, el botón va a la izquierda del nombre y el nombre se corta con «…» en lo que queda (sin el `float`, la
+// celda escondía el nombre entero detrás de unos puntos). El nombre es un bloque flexible: se acomoda al lado del botón
+// sin meterse debajo, y su ícono de copiar (dcasa_base, copiar.scss) se queda a su lado, no en otro renglón. Los
+// márgenes negativos lo centran con el renglón del nombre sin hacer más alta la fila.
+.o_list_renderer .o_data_row td > .o_dcasa_var_boton {
+    float: left;
+    margin-top: -4px;
+    margin-bottom: -4px;
+
+    + .o_field_widget {
+        display: flex !important;
+        align-items: center;
+        max-width: none;
+        overflow: hidden;
+        white-space: nowrap;
+    }
+}
+
+// Con el dedo (o en una pantalla de celular), un blanco que se pueda tocar sin errar: 44 px, también el interruptor en
+// una pantalla táctil grande.
+@media (pointer: coarse), (max-width: 767.98px) {
+    .o_dcasa_var_boton,
+    .o_dcasa_interruptor_variantes,
+    .o_dcasa_variantes_todas {
+        min-height: 44px;
+        min-width: 44px;
+        justify-content: center;
+    }
+
+    // La fila crece un poco (no se monta sobre la de arriba) y el nombre queda a media altura del botón.
+    .o_list_renderer .o_data_row td > .o_dcasa_var_boton {
+        margin-top: -6px;
+        margin-bottom: -6px;
+
+        + .o_field_widget { min-height: 32px; }
+    }
+}
+
+// --- Las subfilas de la lista -----------------------------------------------------------------------------------------
+.o_list_renderer .o_list_table tbody > tr.o_dcasa_variante {
+    cursor: pointer;
+
+    > td {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        border-color: var(--dc-perla);
+        background-color: var(--dc-niebla);
+        box-shadow: none;
+        color: var(--dc-tinta-2);
+        font-size: .875rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    &:hover > td { background-color: var(--dc-azul-50); }
+}
+
+// El nombre de la variante, colgado de su producto con una línea como la de un árbol.
+.o_dcasa_variante_nombre {
+    position: relative;
+    padding-left: 30px;
+    color: var(--dc-tinta);
+    font-weight: 500;
+
+    &::before {
+        content: "";
+        position: absolute;
+        left: 12px;
+        top: -6px;
+        width: 12px;
+        height: 14px;
+        border-left: 2px solid var(--dc-azul-200);
+        border-bottom: 2px solid var(--dc-azul-200);
+        border-bottom-left-radius: 4px;
+    }
+}
+
+.o_dcasa_variante_cuantas {
+    margin-left: 8px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+// --- La tarjeta (celular) ---------------------------------------------------------------------------------------------
+// El widget va donde Odoo escribía «3 Variantes» (en línea, tras el código): su caja no cambia ese renglón.
+.o_widget_dcasa_variantes_tarjeta { display: contents; }
+
+.o_dcasa_var_boton_tarjeta {
+    margin: 2px 0;
+    font-size: .9rem;
+}
+
+.o_dcasa_variantes_tarjeta {
+    margin: 4px 0 8px;
+    padding: 2px 12px;
+    border-radius: var(--dc-r-sm);
+    background: var(--dc-niebla);
+
+    > li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 36px;
+        border-bottom: 1px solid var(--dc-linea);
+
+        &:last-child { border-bottom: 0; }
+    }
+
+    .o_dcasa_variante_nombre {
+        padding-left: 0;
+
+        &::before { display: none; }
+    }
+}

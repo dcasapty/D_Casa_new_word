@@ -1612,6 +1612,52 @@
    ]
   },
   {
+   "id": "existencias-por-variante",
+   "categoria": "productos",
+   "grupo": "Catálogo",
+   "titulo": "Ver cuánto hay de cada medida o color de un producto",
+   "logras": "En la lista de Productos, cada producto con medidas o colores (Twin, Full, Queen, King…) se abre en una fila por cada una con lo que hay de ella. Así el total no te engaña: 10 camas pueden ser 9 Queen y 1 King.",
+   "destino": {
+    "menu": "sale.menu_product_template_action"
+   },
+   "pasos": [
+    {
+     "texto": "Abre Productos. Arriba, junto a «Filtrar» y «Ordenar», toca el interruptor «Existencias: Por variante» (en el celular va solo, en la fila de arriba de los filtros).",
+     "destino": {
+      "menu": "sale.menu_product_template_action"
+     }
+    },
+    {
+     "texto": "Cada producto con medidas o colores trae un botón con cuántas tiene. Tócalo para abrir o cerrar ese producto, o usa «Abrir todas» o «Cerrar todas»."
+    },
+    {
+     "texto": "Debajo del producto sale cada medida o color con su código, su precio y lo que hay, en la columna Stock (en rojo si es negativo, en naranja si no queda). En el celular, en la tarjeta del producto."
+    },
+    {
+     "texto": "Si manejas el inventario y tienes a la vista las columnas «A la mano» y «Previsto», también salen por cada medida."
+    },
+    {
+     "texto": "Para volver a la lista de siempre, apaga el interruptor. Lo que elijas queda guardado para ti, en la computadora y en el celular."
+    }
+   ],
+   "nota": "Cada persona lo enciende o lo apaga para sí: no le cambia la lista a nadie más.",
+   "brian": "¿Cuánto hay de cada medida de la cama 6220?",
+   "palabras": [
+    "variantes",
+    "por variante",
+    "medidas",
+    "tamaños",
+    "stock por medida",
+    "cuantas hay de cada medida",
+    "colores",
+    "existencias por color",
+    "twin",
+    "full",
+    "queen",
+    "king"
+   ]
+  },
+  {
    "id": "productos-repetidos",
    "categoria": "productos",
    "grupo": "Productos",

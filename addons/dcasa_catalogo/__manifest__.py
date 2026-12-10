@@ -30,6 +30,9 @@ las ventas y la tienda web.
   entran como productos (publicados solo con foto); combos con colchón sin publicar.
 * Stock ordenable en Productos (campo dcasa_stock, guardado en cada producto): la lista de Productos ordena, filtra
   y suma por stock, precio y categoría para elegir qué empujar en una campaña; Productos abre en lista.
+* Existencias por variante (dcasa_existencias_variantes): lo que hay de cada medida o color, lo mismo que suma el
+  Stock, para el interruptor «Existencias: Por variante» de la lista de Productos (dcasa_interfaz). Se lee para toda
+  la página de una vez y solo lo lee el personal.
 * Código público (DC-K7M4PX) a la vista en la ficha del producto, columna opcional en la lista y buscable en
   Productos y en las cotizaciones (el campo y el sorteo viven en dcasa_base). Esta versión se lo da a los
   productos que ya existían. Ver docs/CATALOGO.md.
@@ -41,7 +44,7 @@ las ventas y la tienda web.
 * Idempotente: volver a correr la carga solo crea lo que falta; no pisa lo que la
   dueña cambió en Odoo (precios, fotos, textos).
 """,
-    'version': '19.0.1.13.0',
+    'version': '19.0.1.14.0',
     'category': 'Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
