@@ -29,6 +29,7 @@
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
 | La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña y estado actual del código) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
 | Relevo de la Zona de Ataque: qué falta y cómo seguirlo con otro Claude (pausado el 2026-12-07) | [RELEVO_ZONA_DE_ATAQUE.md](RELEVO_ZONA_DE_ATAQUE.md) |
+| Relevo de «Previsualiza tu cuarto»: terminado, auditado y con el diseño aprobado; qué desplegar y cómo (para la sesión que lleva los trabajos a producción) | [RELEVO_PREVISUALIZAR_CUARTO.md](RELEVO_PREVISUALIZAR_CUARTO.md) |
 | Las fotos de los productos en grande y la app Marketing | [MARKETING.md](MARKETING.md) |
 | Hacer los videos animados (reels con la voz de Emma) como los de la 6220 y la King 6877: voz sin cortes, la cama primero, zona segura, sin formas, «costaba / te queda» | [la skill `videos-dcasa`](../.claude/skills/videos-dcasa/SKILL.md) |
 | Qué productos no se mueven, cuánto capital hay parado y qué pasaría con una rebaja (Rotación) | [ROTACION.md](ROTACION.md) |

@@ -110,6 +110,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-10 (noche): «Previsualiza tu cuarto» entregado para despliegue (SIN fusionar ni desplegar)
+- La dueña pidió dejarlo subido y que la sesión que junta los trabajos de todas las secciones haga la fusión y el
+  despliegue. Rama `claude/merge-rama-to-main-ty3koz`, empujada. Todo lo que esa sesión necesita (qué está aprobado,
+  qué desplegar, secretos que pone ella, auditorías, problemas y cómo se resolvieron, pruebas) está en
+  [RELEVO_PREVISUALIZAR_CUARTO.md](RELEVO_PREVISUALIZAR_CUARTO.md).
+
 ### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (SIN desplegar)
 - La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora
   y tablet** para el resultado. Hecho, con pruebas en navegador a 1366/810/390 px. Le dijo «no» a poner el límite de
