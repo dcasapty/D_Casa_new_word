@@ -35,7 +35,7 @@
 import type { DurableObject } from "cloudflare:workers";
 import { Container } from "@cloudflare/containers";
 import { enviarTelegram, evaluarAlerta, despuesDeAvisar, leerConfigAlerta } from "./alertas";
-import { crearAlmacen, iniciarEsquema, type Almacen, PRE_KEYS_A_CONSERVAR } from "./almacen";
+import { crearAlmacen, iniciarEsquema, type Almacen, type ApartadoVisible, PRE_KEYS_A_CONSERVAR } from "./almacen";
 import { crearCifrador } from "./cifrado";
 import { revisarConfiguracion } from "./configuracion";
 import {
@@ -66,6 +66,14 @@ const MANTENIMIENTO_CADA_MS = HORA_MS;
 
 /** Cuántos pendientes se intentan entregar por vigilancia. */
 const PENDIENTES_POR_VIGILANCIA = 10;
+
+/**
+ * Cuántas veces puede fallar un mismo pendiente antes de que deje de tapar a los que vienen detrás (2026-12-10). Con la
+ * espera creciente (30 s, 1, 2, 4, 8 min…) son unos 15 minutos de reintentos: más que un despliegue de Juan. Y solo se
+ * aparta si mientras tanto OTRO sí entró (ver `#drenarPendientes`): con Juan caído no se aparta nada. Lo apartado no se
+ * reintenta solo: a mano, con `reintentarApartados()` (`POST /api/apartados/reintentar`).
+ */
+export const PENDIENTE_INTENTOS_MAX = 5;
 
 /** Lo que importa de las métricas del contenedor, para guardarlo en el diario (sobrevive a su muerte). */
 function resumirMetricas(m: any, ahora: number): UltimasMetricas {
@@ -517,18 +525,38 @@ export class PuenteWa extends Container<Env> {
         this.#drenajeFallos = 0;
         return;
       }
+      // Uno que ya falló `PENDIENTE_INTENTOS_MAX` veces se salta (no tapa a los de detrás). Si en esta misma vuelta OTRO
+      // entró, Juan está bien y el problema es ese mensaje: se aparta (wa_apartados). Si no entró ninguno, Juan sigue
+      // caído: no se aparta nada y se espera, como siempre.
+      const saltados: number[] = [];
+      let entroAlguno = false;
+      let fallo = false;
       for (const p of await alm.pendientes(PENDIENTES_POR_VIGILANCIA)) {
         const r = await entregarAJuan(this.env, p.cuerpo);
         if (r.ok || (r.definitivo && [400, 413, 422].includes(r.status))) {
           alm.borrarPendiente(p.id);
-          if (r.ok) alm.anotarLectura({ entregados: 1 });
+          if (r.ok) {
+            entroAlguno = true;
+            alm.anotarLectura({ entregados: 1 });
+          }
           this.#drenajeFallos = 0;
           continue;
         }
         alm.fallarPendiente(p.id);
+        fallo = true;
+        if (p.intentos + 1 >= PENDIENTE_INTENTOS_MAX) {
+          saltados.push(p.id);
+          continue;
+        }
+        break; // en orden: si el más viejo no entra (y no es uno de los atascados), los demás tampoco
+      }
+      if (entroAlguno && saltados.length) {
+        const n = alm.apartarPendientes(saltados);
+        console.log(`pendientes: ${n} mensaje(s) que fallaron ${PENDIENTE_INTENTOS_MAX} veces o más se apartaron (otros sí entraban)`);
+      }
+      if (fallo && !entroAlguno) {
         this.#drenajeFallos += 1;
         this.#drenajeProximo = Date.now() + Math.min(30_000 * 2 ** this.#drenajeFallos, 10 * 60_000);
-        break; // en orden: si el más viejo no entra, los demás tampoco
       }
     } catch (e) {
       console.error("pendientes:", enmascarar(e instanceof Error ? e.message : String(e)));
@@ -973,6 +1001,8 @@ export class PuenteWa extends Container<Env> {
       // mensajes entregados a Juan, en la ventana del detector y en la última hora.
       lectura: this.#lectura(alm, diario, ahora),
       pendientes: alm.contarPendientes(),
+      // Los que fallaron muchas veces mientras otros sí entraban: apartados, no se reintentan solos (48 h).
+      pendientes_apartados: alm.contarApartados(),
       cuotas: this.#cuotasEnUso(alm, ahora),
       aviso_telegram: {
         configurado: Boolean(this.env.TELEGRAM_BOT_TOKEN_JUAN && this.env.ALERTA_TELEGRAM_CHAT),
@@ -1157,5 +1187,43 @@ export class PuenteWa extends Container<Env> {
 
   async recifrar() {
     return (await this.#alm()).recifrar();
+  }
+
+  /** Los mensajes apartados (`GET /api/apartados`): id, cuánto hace, intentos. Nunca el mensaje ni quién lo mandó. */
+  async apartados(): Promise<ApartadoVisible[]> {
+    return (await this.#alm()).listarApartados();
+  }
+
+  /**
+   * Reintentar a mano los apartados (`POST /api/apartados/reintentar`, 2026-12-10): vuelven a la cola de pendientes, primero
+   * y en orden, con los intentos en cero, y la próxima vigilancia (≤ 30 s) se los entrega a Juan como a cualquier pendiente
+   * (sin la espera creciente que traía de antes). Si vuelve a fallar 5 veces mientras otros sí entran, se aparta otra vez.
+   * Idempotente: otra llamada ya no encuentra nada que devolver. Solo cuentas: ni el mensaje ni quién lo mandó.
+   */
+  async reintentarApartados() {
+    const alm = await this.#alm();
+    const r = alm.devolverApartados();
+    if (r.devueltos) {
+      this.#drenajeProximo = 0;
+      this.#drenajeFallos = 0;
+    }
+    console.log(`apartados: ${r.devueltos} devuelto(s) a la cola a mano · ${r.vencidos} de más de 48 h · ${r.sinLugar} sin lugar en la cola`);
+    const activo = this.#activo();
+    // Corto a propósito (el Worker `juan` no pasa textos de más de 200 caracteres).
+    const partes = [
+      r.devueltos
+        ? `${r.devueltos} mensaje(s) volvieron a la fila: Juan los recibe ${activo ? "en menos de un minuto." : "cuando el puente vuelva a prender."}`
+        : "No había mensajes apartados que reintentar.",
+      r.vencidos ? `${r.vencidos} ya tenían más de 48 h y no se entregan.` : "",
+      r.sinLugar ? `${r.sinLugar} no cupieron: inténtalo cuando la fila se vacíe.` : "",
+    ];
+    return {
+      devueltos: r.devueltos,
+      vencidos: r.vencidos,
+      sin_lugar: r.sinLugar,
+      quedan_apartados: alm.contarApartados(),
+      pendientes: alm.contarPendientes(),
+      mensaje: partes.filter(Boolean).join(" "),
+    };
   }
 }

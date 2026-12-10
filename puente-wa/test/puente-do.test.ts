@@ -9,7 +9,7 @@ vi.mock("@cloudflare/containers", async () => {
   return { Container: m.ContenedorBase };
 });
 
-import { PuenteWa } from "../src/puente-do";
+import { PENDIENTE_INTENTOS_MAX, PuenteWa } from "../src/puente-do";
 import { derivarTokenContenedor } from "../src/comun";
 import { diarioNuevo } from "../src/vigilancia";
 
@@ -1479,5 +1479,116 @@ describe("enviar: id_envio y envío dudoso", () => {
   it("un id_envio con forma rara es 400", async () => {
     const { d } = await listo();
     expect((await d.enviar(conId("con espacios"))).status).toBe(400);
+  });
+});
+
+describe("pendientes que no entran nunca se apartan (no tapan la cola)", () => {
+  function juanQueRechaza(malo: string) {
+    const recibidos: string[] = [];
+    return {
+      recibidos,
+      fetch: vi.fn(async (r: Request) => {
+        const t = await r.text();
+        recibidos.push(t);
+        return new Response("{}", { status: t.includes(malo) ? 500 : 200 });
+      }),
+    };
+  }
+
+  it(`uno que falla ${PENDIENTE_INTENTOS_MAX} veces mientras otro sí entra se aparta; el de detrás llega`, async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN); // más que la espera más larga entre intentos
+    }
+    expect(juan.recibidos).toContain('{"id_mensaje":"B"}');
+    const e: any = await d.estadoPublico();
+    expect(e.pendientes).toBe(0);
+    expect(e.pendientes_apartados).toBe(1);
+  });
+
+  it("con Juan caído no se aparta nada (no es culpa del mensaje)", async () => {
+    const juan = juanFalso(503);
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX + 2; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN);
+    }
+    const e: any = await d.estadoPublico();
+    expect(e.pendientes).toBe(2);
+    expect(e.pendientes_apartados).toBe(0);
+  });
+
+  it("un pendiente que falla pero no llega al máximo sigue tapando a los de detrás (en orden), como siempre", async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    await vigilarAvanzando(d);
+    expect(juan.recibidos.length).toBeGreaterThan(0);
+    expect(juan.recibidos.every((t) => t === '{"id_mensaje":"A"}')).toBe(true); // B espera su turno (solo se intentó A)
+    expect(((await d.estadoPublico()) as any).pendientes).toBe(2);
+  });
+
+  it("reintentar a mano: el apartado vuelve a la cola, la próxima vigilancia se lo entrega a Juan y repetirlo no hace nada", async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A","de":"50760001111","texto":"dato de cliente"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN);
+    }
+    expect(((await d.estadoPublico()) as any).pendientes_apartados).toBe(1);
+
+    // Lo que se puede ver: id, cuánto hace e intentos. Nada del mensaje ni del número.
+    const lista = await d.apartados();
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({ intentos: PENDIENTE_INTENTOS_MAX, vencido: false });
+    expect(JSON.stringify(lista)).not.toMatch(/dato de cliente|50760001111|id_mensaje/);
+
+    // Juan ya lo acepta (se arregló lo que fallaba): a mano vuelve a la cola…
+    juan.fetch.mockImplementation(async (r: Request) => {
+      juan.recibidos.push(await r.text());
+      return new Response("{}", { status: 200 });
+    });
+    const r = await d.reintentarApartados();
+    expect(r).toMatchObject({ devueltos: 1, vencidos: 0, sin_lugar: 0, quedan_apartados: 0, pendientes: 1 });
+    expect(r.mensaje).toContain("menos de un minuto");
+    expect(JSON.stringify(r)).not.toMatch(/dato de cliente|50760001111/);
+    // …y la próxima vigilancia se lo entrega, sin esperar la espera creciente que traía.
+    juan.recibidos.length = 0;
+    await vigilarAvanzando(d);
+    expect(juan.recibidos).toEqual(['{"id_mensaje":"A","de":"50760001111","texto":"dato de cliente"}']);
+    const e: any = await d.estadoPublico();
+    expect([e.pendientes, e.pendientes_apartados]).toEqual([0, 0]);
+
+    // Idempotente.
+    expect(await d.reintentarApartados()).toMatchObject({ devueltos: 0, quedan_apartados: 0, mensaje: "No había mensajes apartados que reintentar." });
+  });
+
+  it("reintentar a mano nunca escribe el mensaje ni el número en los registros", async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A","de":"50760001111","texto":"dato de cliente"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN);
+    }
+    await d.reintentarApartados();
+    const registros = [...(console.log as any).mock.calls, ...(console.error as any).mock.calls].flat().map(String).join("\n");
+    expect(registros).toContain("devuelto(s) a la cola a mano");
+    expect(registros).not.toMatch(/dato de cliente|50760001111/);
   });
 });

@@ -21,6 +21,8 @@ function stubFalso(sobre: Partial<Record<keyof PuenteStub, any>> = {}) {
     borrarSesion: f({ ok: true, borradas: 4, copia: "2026-10-09T03-17-00Z" }),
     presencia: f({ status: 200, cuerpo: { ok: true, mostrado: true } }),
     marcarEntrante: f(undefined),
+    apartados: f([{ id: 4, llego_hace_min: 30, apartado_hace_min: 12, intentos: 5, vencido: false }]),
+    reintentarApartados: f({ devueltos: 1, vencidos: 0, sin_lugar: 0, quedan_apartados: 0, pendientes: 1, mensaje: "1 mensaje(s) volvieron a la fila." }),
     anotarIlegibles: f({ ok: true }),
     anotarEntregado: f(undefined),
     encolarPendiente: f(7),
@@ -121,6 +123,8 @@ describe("autenticación de /api/* (WA_TOKEN, en tiempo constante)", () => {
     ["POST", "/api/restaurar"],
     ["POST", "/api/podar"],
     ["POST", "/api/recifrar"],
+    ["GET", "/api/apartados"],
+    ["POST", "/api/apartados/reintentar"],
   ];
 
   it.each(rutas)("%s %s sin token → 401, y nada llega al Durable Object", async (metodo, ruta) => {
@@ -128,6 +132,20 @@ describe("autenticación de /api/* (WA_TOKEN, en tiempo constante)", () => {
     const r = await api(envBase(), stub, ruta, { method: metodo, token: null });
     expect(r.status).toBe(401);
     for (const fn of Object.values(stub)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("apartados: verlos (sin el mensaje) y reintentarlos a mano, cada uno con su método", async () => {
+    const stub = stubFalso();
+    const lista = await cuerpo(await api(envBase(), stub, "/api/apartados"));
+    expect(lista).toEqual({ ok: true, total: 1, apartados: [{ id: 4, llego_hace_min: 30, apartado_hace_min: 12, intentos: 5, vencido: false }] });
+    const r = await api(envBase(), stub, "/api/apartados/reintentar", { method: "POST" });
+    expect(r.status).toBe(200);
+    expect(await cuerpo(r)).toMatchObject({ ok: true, devueltos: 1, quedan_apartados: 0, pendientes: 1 });
+    expect(stub.reintentarApartados).toHaveBeenCalledTimes(1);
+    // Un GET no reintenta nada, ni un POST lista.
+    expect((await api(envBase(), stub, "/api/apartados/reintentar")).status).toBe(404);
+    expect((await api(envBase(), stub, "/api/apartados", { method: "POST" })).status).toBe(404);
+    expect(stub.reintentarApartados).toHaveBeenCalledTimes(1);
   });
 
   it("token equivocado → 401, y la respuesta no revela nada del esperado", async () => {
