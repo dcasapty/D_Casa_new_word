@@ -41,6 +41,12 @@ class TestPreciosEnElTexto(BaseCase):
         dicho = T.montos_con_su_itbms('Son $171.19 con ITBMS. Repito: $171.19 con ITBMS.')
         self.assertEqual(dicho[T.CON], {171.19})
 
+    def test_el_precio_normal_que_escribe_el_catalogo_junto_al_de_campana(self):
+        dicho = T.montos_con_su_itbms('$99.99 + ITBMS (precio de Oferta de Reyes; el normal es $159.99)')
+        self.assertEqual((dicho[T.CON], dicho[T.MAS]), (set(), {99.99, 159.99}))
+        dicho = T.montos_con_su_itbms('Antes $159.99 y ahora $99.99')
+        self.assertEqual((dicho[T.CON], dicho[T.MAS]), (set(), set()))
+
     def test_texto_vacio_o_sin_texto(self):
         for texto in ('', None, 'Hola, ¿qué cama buscas?'):
             dicho = T.montos_con_su_itbms(texto)
@@ -119,3 +125,32 @@ class TestPreciosDelCatalogo(CierreCase):
     def test_un_texto_sin_precios_no_agrega_nada(self):
         self.env['dcasa.conversacion']._za_pedir_a_la_guardia(self.caso, 'Hola, ¿qué cama buscas?', self.persona)
         self.assertEqual(self.guardia.call_args.kwargs['precios_ok'], [])
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElPieDeLaFotoEnCampana(CierreCase):
+    """La foto de un producto en campaña (cama 6220 de Reyes) llegaba sin precio: el pie dice el precio de campaña
+    con su «+ ITBMS» y, entre paréntesis, «el normal es $…» (sin impuesto); la guardia quitaba toda la línea."""
+
+    def test_el_pie_de_un_producto_en_campana_respalda_los_dos_precios(self):
+        cama = self.cama.product_tmpl_id
+        self.env.cr.execute('UPDATE product_template SET dcasa_campana_precio = 412.34 WHERE id = %s', (cama.id,))
+        cama.invalidate_recordset()
+        website = type(self.env['website'])
+        original = website._dcasa_campana_rebaja_vigente
+        with patch.object(website, '_dcasa_campana_rebaja_vigente',
+                          lambda sitio, plantilla, ahora=None: (412.34 - cama.list_price) if plantilla == cama
+                          else original(sitio, plantilla, ahora)):
+            pie = ('CAMA CIERRE DE PRUEBA\n$412.34 + ITBMS (precio de Oferta de Reyes; el normal es $300.00)\n'
+                   'Medidas: 160 x 200 cm\nhttps://dcasapty.com/shop/cama-cierre-1')
+            self.assertEqual(self.Caso._montos_del_catalogo_en(pie), {'$412.34', '$300.00'})
+        sin_campana = self.Caso._montos_del_catalogo_en(pie)
+        self.assertNotIn('$412.34', sin_campana, 'si la campaña ya no rige, ese precio ya no existe')
+
+    def test_el_precio_normal_solo_se_respalda_si_existe_y_con_la_frase_del_catalogo(self):
+        for texto in ('Antes salía en $77.77 y el normal es $77.77', 'El normal es $87.65 y no se vende'):
+            self.assertEqual(self.Caso._montos_del_catalogo_en(texto), set(), texto)
+        self.assertEqual(self.Caso._montos_del_catalogo_en('La cama, el normal es $300.00'), {'$300.00'})
+        self.assertEqual(self.Caso._montos_del_catalogo_en('La cama normal: $300.00'), set(),
+                         'solo la frase «el normal es» que escribe el catálogo')

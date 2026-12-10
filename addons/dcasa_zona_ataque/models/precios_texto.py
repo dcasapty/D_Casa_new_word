@@ -9,6 +9,9 @@ Aquí se leen los montos de un texto y cómo dicen su impuesto, con las mismas f
 
 * ``con``: «$171.19 con ITBMS», «$171.19 (ITBMS incluido)»: el precio con el impuesto ya puesto.
 * ``mas``: «$159.99 + ITBMS», «$159.99 más ITBMS»: el precio sin impuesto, con el impuesto aparte.
+* ``mas`` también: el precio normal que el catálogo escribe junto al de una campaña, «… $99.99 + ITBMS (precio de
+  Oferta de Reyes; el normal es $159.99)» (``herramientas_juan._j_ficha_corta``): sin esa frase, el pie de la foto de
+  un producto en campaña perdía toda la línea del precio.
 * un monto que no nombra el ITBMS (o dice «sin ITBMS») no es de ninguna de las dos: sigue sin respaldo.
 
 Quién decide si el monto EXISTE en el catálogo es ``caso_precios.py``; este archivo solo lee el texto.
@@ -22,6 +25,9 @@ _CON_ITBMS = re.compile(
     r'^\s*[,:]?\s*(?:\(\s*)?(?:ya\s+)?(?:con|incluye|incluido|incluyendo)\s+(?:el\s+)?ITBMS'
     r'|^\s*(?:\(\s*)?ITBMS\s+incluido', re.IGNORECASE)
 _MAS_ITBMS = re.compile(r'^\s*(?:\(\s*)?(?:\+|más|mas)\s*(?:el\s+)?ITBMS', re.IGNORECASE)
+# La frase con la que el catálogo pone el precio de lista junto al de la campaña: «el normal es $159.99».
+_EL_NORMAL_ES = re.compile(r'\bel\s+normal\s+es\s*$', re.IGNORECASE)
+_ANTES = 20
 # Cuánto texto después del monto se mira para ver si dice su ITBMS (la guardia mira 24 y 28 letras).
 _VENTANA = 28
 CON = 'con'
@@ -53,7 +59,9 @@ def montos_con_su_itbms(texto):
         except ValueError:
             continue
         despues = texto[m.end():m.end() + _VENTANA]
-        forma = CON if _CON_ITBMS.search(despues) else MAS if _MAS_ITBMS.search(despues) else None
+        antes = texto[max(0, m.start() - _ANTES):m.start()]
+        forma = CON if _CON_ITBMS.search(despues) else \
+            MAS if _MAS_ITBMS.search(despues) or _EL_NORMAL_ES.search(antes) else None
         formas.setdefault(valor, set()).add(forma)
     salida = {CON: set(), MAS: set()}
     for valor, vistas in formas.items():

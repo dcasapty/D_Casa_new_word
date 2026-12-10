@@ -99,7 +99,7 @@ class ZaCasoCierre(models.Model):
     def _za_mandar(self, caso_id, texto, usuario, preparar=None, brian_accion=None, esencial=(), motivo=MOTIVO_ZONA):
         """Manda ``texto`` (y los adjuntos que arme ``preparar(caso, chat)``) por el QR, con todos los frenos: botón
         rojo, candado de turno, «No contactar», «volvió por el oficial», guardia de salida (si falla, no sale), un
-        solo intento y la frase de «BAJA» en el primero. ``texto`` puede ser una función ``(caso, sigue) -> texto``
+        solo intento. ``texto`` puede ser una función ``(caso, sigue) -> texto``
         (el saludo del primer mensaje depende de eso). Corre con ``sudo``; quien llama ya comprobó el rol."""
         caso = self._za_caso_para(caso_id, bloquear=True)
         caso = self._za_como(caso, usuario, brian_accion)
