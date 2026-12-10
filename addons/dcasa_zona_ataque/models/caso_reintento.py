@@ -5,7 +5,12 @@ quedaron «fallidos». Aun así el caso pasó a «Contactado» y la Ráfaga, el 
 escrito. Desde ahora un primer mensaje que no salió deja al caso «Nuevo» (ver ``conversacion._dcasa_iniciar_en_qr``).
 Aquí se arreglan los que ya habían quedado así.
 """
+from datetime import timedelta
+
 from odoo import api, models
+from odoo.addons.dcasa_conversaciones.models import horario as H
+
+from . import reglas as R
 
 ESTADOS_QUE_SALEN = ('enviado', 'por_enviar', 'programado')
 
@@ -41,3 +46,23 @@ class CasoReintento(models.Model):
             if caso._za_primer_mensaje_no_salio():
                 reabiertos += 1
         return reabiertos
+
+    def _estado_de_seguimiento(self, chat, za, horario, ahora):
+        """``(se_puede, por_qué_no, cuándo_sí)`` de un cliente al que ya se le escribió por el QR y no ha contestado: el
+        primer seguimiento a las 48 horas (o las de los Ajustes de la Zona), el segundo 72 horas después, y de ahí no
+        pasa (la dueña, 2026-12-10: «esperar 30 días es mucho para vender»). Lo mismo que exige el servidor al
+        mandar (``_za_exigir_que_no_se_insista``): lo que aquí se dice que se puede, sale."""
+        self.ensure_one()
+        n, humanos, ultimo = chat._za_sin_respuesta()
+        if n >= 1 + R.cargar_za()['seguimientos']:
+            return (False, self.env._('Ya le escribiste %s veces sin respuesta: descártalo o pásalo a llamada.', n),
+                    False)
+        horas = za.horas_del_seguimiento(humanos)
+        desde = ultimo or chat.ultima_actividad
+        if horas and desde:
+            hasta = desde + timedelta(hours=horas)
+            if ahora < hasta:
+                return (False, self.env._(
+                    'Se le puede escribir otra vez el %s: ya le escribiste hace poco y no ha contestado.',
+                    H.texto_fecha_hora(hasta, horario)), hasta)
+        return (True, '', False)

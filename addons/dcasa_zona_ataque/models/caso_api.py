@@ -239,10 +239,10 @@ class ZaCasoApi(models.Model):
     @api.model
     def _za_ya_escrito_en(self, casos, ahora):
         """``caso -> bool``: ¿ya se le escribió por el QR y se espera su respuesta? Es cuando la Zona mandó algo que
-        SALIÓ (un mensaje «fallido» no cuenta) hace menos de 30 días y el cliente no ha contestado después (la regla
-        de no insistir: pasado ese tiempo vuelve a tocarle un mensaje). Quien contestó NO está aquí: sube solo. Una
+        SALIÓ (un mensaje «fallido» no cuenta) hace menos de 2 días y el cliente no ha contestado después (pasado ese
+        tiempo se le puede hacer el primer seguimiento). Quien contestó NO está aquí: sube solo. Una
         sola búsqueda para todos los casos."""
-        limite = ahora - timedelta(days=R.DIAS_ESPERANDO_RESPUESTA)
+        limite = ahora - timedelta(hours=R.HORAS_ESPERANDO_RESPUESTA)
         chats = casos.conversacion_id
         ultimos = {}
         if chats:
@@ -496,7 +496,7 @@ class ZaCasoApi(models.Model):
         if n >= 1 + R.cargar_za()['seguimientos']:
             raise UserError(self.env._('Ya le escribiste %s veces sin respuesta: descártalo o pásalo a llamada.', n))
         za = self.env['dcasa.za.ajustes'].obtener()
-        horas = za.horas_seguimiento_1 if humanos == 1 else za.horas_seguimiento_2
+        horas = za.horas_del_seguimiento(humanos)
         if humanos and ultimo and horas:
             hasta = ultimo + timedelta(hours=horas)
             if fields.Datetime.now() < hasta:

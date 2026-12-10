@@ -418,6 +418,16 @@ class TestOtrosFrenosAlEnviar(FrenosCase):
             self.Caso.with_user(self.persona).za_enviar(caso.id, 'Hola [confirmar] ¿sí?')
         self.assertEqual(len(self.envios()), antes)
 
+    def test_un_enlace_con_un_dato_tapado_no_sale(self):
+        """«[número]» y «[correo]» son lo que se le tapa al agente al LEER un chat: copiados en un mensaje romperían el
+        enlace del cliente (2026-12-10)."""
+        _p, _c, _l, caso, chat = self.conversando()
+        antes = len(self.envios())
+        for roto in ('Mira https://dcasapty.com/shop/cama-full-beige-[número]', 'Escríbeme a [correo] por favor'):
+            with self.assertRaisesRegex(UserError, 'Falta completar'):
+                self.Caso.with_user(self.persona).za_enviar(caso.id, roto)
+        self.assertEqual(len(self.envios()), antes)
+
     def test_la_guardia_sabe_que_escribe_un_agente_aunque_sea_de_gerencia(self):
         _p, _c, _l, caso, chat = self.conversando()
         self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)   # suelta el turno

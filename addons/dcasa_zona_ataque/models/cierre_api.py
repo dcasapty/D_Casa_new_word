@@ -79,7 +79,7 @@ class ZaCasoCierre(models.Model):
         self.ensure_one()
         nombre = (self.partner_id.sudo().name or '').strip().split(' ')[0].title()
         hola = self.env._('¡Hola %s!', nombre) if nombre else self.env._('¡Hola!')
-        if self.vendedora_origen_id:
+        if self.vendedora_origen_id or self.env['dcasa.za.ajustes'].obtener().firma_de_la_zona:
             return f"{hola} {self.env._('Soy %s de D\'CASA.', self.firma)}"
         return f"{hola} {self.env._('Te escribimos de D\'CASA.')}"
 

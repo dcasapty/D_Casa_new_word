@@ -85,12 +85,28 @@ def enmascarar_celular(valor):
     return f'****{digitos[-4:]}' if len(digitos) >= 4 else '****'
 
 
+# Un enlace del sitio de D'CASA lleva números que NO son de nadie («…/shop/cama-full-beige-6220-989»): taparlos lo
+# rompía («cama-full-beige-[número]») y un agente que lo copiaba le mandaba al cliente un enlace roto (2026-12-10).
+_ENLACE_DEL_SITIO = re.compile(r'https?://(?:[\w-]+\.)*dcasapty\.(?:com|workers\.dev)(?:/[^\s<>"\']*)?', re.IGNORECASE)
+
+
+def _tapar_numeros(texto):
+    """Tapa los números largos (cédulas, cuentas, celulares) menos los de un enlace del propio sitio."""
+    partes, desde = [], 0
+    for enlace in _ENLACE_DEL_SITIO.finditer(texto):
+        partes.append(_NUMERO_LARGO.sub('[número]', texto[desde:enlace.start()]))
+        partes.append(enlace.group(0))
+        desde = enlace.end()
+    partes.append(_NUMERO_LARGO.sub('[número]', texto[desde:]))
+    return ''.join(partes)
+
+
 def texto_ajeno(texto, largo=MAX_TEXTO_MENSAJE):
     """Lo que escribió otra persona, listo para un agente: sin marcas que finjan el sistema, sin correos ni números
     largos (cédulas, cuentas, celulares) y con tope."""
     limpio = _neutralizar(str(texto or ''))
     limpio = _CORREO.sub('[correo]', limpio)
-    limpio = _NUMERO_LARGO.sub('[número]', limpio)
+    limpio = _tapar_numeros(limpio)
     limpio = re.sub(r'[ \t]+', ' ', limpio).strip()
     return limpio if len(limpio) <= largo else limpio[:largo].rstrip() + '…'
 

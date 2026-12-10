@@ -189,7 +189,7 @@ class ZaLote(models.Model):
                 'interes', '')
         return {
             'nombre': RS.primer_nombre(partner.name),
-            'firma': P.firma_para_el_texto(caso.vendedora_origen_id.sudo().name, caso.firma),
+            'firma': P.firma_para_el_texto(caso.vendedora_origen_id.sudo().name or caso.firma, caso.firma),
             'producto': P.producto_de(nombres, respaldo),
             'cotizacion': orden.name if orden else '',
             'apartado': apartado.name if apartado else '',

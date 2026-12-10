@@ -76,10 +76,15 @@ class ZaAjustes(models.Model):
              'los Ajustes de Juan.')
     horas_seguimiento_1 = fields.Float(
         'Primer seguimiento (horas después)', tracking=True,
-        help='Cuántas horas después de nuestro último mensaje Juan hace el primer seguimiento. Vacío (0) = el de Juan.')
+        help='Cuántas horas después de nuestro último mensaje se puede hacer el primer seguimiento (y lo hace Juan). '
+             'Vacío (0) = 48 horas (2 días).')
     horas_seguimiento_2 = fields.Float(
         'Segundo seguimiento (horas después del primero)', tracking=True,
-        help='Cuántas horas después del primero hace el segundo. Vacío (0) = el de Juan (en días).')
+        help='Cuántas horas después del primero se puede hacer el segundo. Vacío (0) = 72 horas (3 días).')
+    firma_de_la_zona = fields.Char(
+        'Firma de la Zona', tracking=True,
+        help='El nombre con el que firman los mensajes de la Zona («Soy Hillary de D\'CASA»), sin importar quién '
+             'era la vendedora del cliente. Vacío = firma la vendedora original del cliente.')
     minutos_turno = fields.Integer(
         'Minutos del candado de turno', default=15, tracking=True,
         help='Quien toma un cliente de la Zona lo tiene este tiempo; cada acción suya lo renueva. Un agente que quiere '
@@ -105,6 +110,22 @@ class ZaAjustes(models.Model):
     # ------------------------------------------------------------------
 
     @api.private
+    def horas_del_seguimiento(self, humanos):
+        """Las horas mínimas antes del próximo seguimiento: el primero (después de un mensaje de la persona o el agente)
+        y el segundo. Un Ajuste vacío (0) usa 48 y 72 horas (2 y 3 días)."""
+        self.ensure_one()
+        if humanos <= 1:
+            return self.horas_seguimiento_1 or R.HORAS_DEL_PRIMER_SEGUIMIENTO
+        return self.horas_seguimiento_2 or R.HORAS_DEL_SEGUNDO_SEGUIMIENTO
+
+    @api.model
+    def _za_firma_por_omision(self):
+        """Al actualizar: la firma de la Zona queda en «Hillary» si nadie la había puesto (pedido de la dueña,
+        2026-12-10: los mensajes salían con el nombre de la vendedora original)."""
+        ajustes = self.obtener()
+        if not (ajustes.firma_de_la_zona or '').strip():
+            ajustes.firma_de_la_zona = 'Hillary'
+
     @api.model
     def obtener(self):
         """El único registro de ajustes (lo crea vacío si no existe)."""

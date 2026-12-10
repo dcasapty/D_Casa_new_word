@@ -52,12 +52,11 @@ class TestLaColaSeparaLosYaEscritos(ZaCase):
                          (2, 1, 3))
         self.assertEqual(cola['filtro'], 'por_escribir', 'Gerencia abre en lo que hay que trabajar')
 
-    def test_a_los_30_dias_sin_contestar_vuelve_a_por_escribir(self):
-        chat = self.escrito.sudo().conversacion_id
-        hace = fields.Datetime.now() - timedelta(days=31)
-        chat.write({'ultima_actividad': hace})
-        self.assertIn(self.escrito.id, self.ids('por_escribir'))
-        self.assertEqual(self.ids('ya_escritos'), [])
+    def test_a_los_2_dias_sin_contestar_vuelve_a_por_escribir_para_su_seguimiento(self):
+        self.assertEqual(self.ids('ya_escritos'), [self.escrito.id])
+        with freeze_time(fields.Datetime.now() + timedelta(hours=49)):
+            self.assertIn(self.escrito.id, self.ids('por_escribir'))
+            self.assertEqual(self.ids('ya_escritos'), [])
 
     def test_quien_nunca_tuvo_chat_del_qr_cuenta_como_por_escribir(self):
         self.assertFalse(self.nuevo.sudo().conversacion_id)

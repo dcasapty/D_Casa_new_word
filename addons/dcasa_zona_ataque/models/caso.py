@@ -137,8 +137,10 @@ class ZaCaso(models.Model):
     @api.depends('vendedora_origen_id.name')
     def _compute_firma(self):
         publico = self.env['dcasa.juan.ajustes'].obtener().nombre_publico
+        # Con firma fija en los Ajustes de la Zona (Hillary), firma ella; si no, la vendedora original del cliente.
+        fija = R.primer_nombre(self.env['dcasa.za.ajustes'].obtener().firma_de_la_zona)
         for caso in self:
-            caso.firma = R.firma(caso.vendedora_origen_id.sudo().name, publico or "el equipo de D'CASA")
+            caso.firma = fija or R.firma(caso.vendedora_origen_id.sudo().name, publico or "el equipo de D'CASA")
 
     def _cotizaciones_abiertas(self):
         """``{caso.id: orden}``: la cotización sin confirmar más reciente del cliente (de su oportunidad o suya). Una
@@ -326,6 +328,11 @@ class ZaCaso(models.Model):
                 continue
             if chat_qr and chat_qr.ultimo_mensaje_cliente:
                 salida[caso.id] = (True, '', False)   # ya contestó por este número: no es un primer mensaje
+                continue
+            if chat_qr and caso.contactado_en:
+                # Ya se le escribió y no ha contestado: ahora toca un SEGUIMIENTO (a los 2 días el primero, a los 3 el
+                # segundo; no hay que esperar los 30 días de un primer mensaje nuevo).
+                salida[caso.id] = caso._estado_de_seguimiento(chat_qr, za, horario, ahora)
                 continue
             freno = Conversacion._dcasa_motivo_para_no_escribir(partner, MOTIVO_EN_EL_LIBRO, ajustes_juan, ahora,
                                                                 origen=oficial or None)

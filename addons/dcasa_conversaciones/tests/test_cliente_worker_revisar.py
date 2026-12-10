@@ -399,3 +399,22 @@ class TestSugerirVersiones(JuanCase):
             r = self.pedir()
         self.assertEqual((r['ok'], r['causa'], r['versiones']), (False, 'sin_conexion', []))
         self.assertEqual(len(self.pedidos()), 2)
+
+
+class TestTextoAjenoNoRompeLosEnlacesDelSitio(JuanCase):
+    """Lo que lee un agente tapa los números largos, pero NO los de un enlace del sitio (pedido de la dueña,
+    2026-12-10: «cama-full-beige-[número]» llegaba como enlace roto)."""
+
+    def test_el_enlace_del_sitio_queda_entero_y_el_celular_se_tapa(self):
+        from ..models.brian_conversaciones import texto_ajeno
+        enlace = 'https://dcasapty.com/shop/cama-full-beige-6220-989'
+        dicho = texto_ajeno(f'Mira {enlace} o llámame al 6026-1919-123 gracias')
+        self.assertIn(enlace, dicho)
+        self.assertIn('[número]', dicho)
+        self.assertNotIn('6026-1919', dicho)
+
+    def test_otros_enlaces_con_numeros_largos_siguen_tapados(self):
+        from ..models.brian_conversaciones import texto_ajeno
+        dicho = texto_ajeno('https://wa.me/50761234567 y https://dcasapty.com/shop/mesa-1234-567')
+        self.assertNotIn('50761234567', dicho)
+        self.assertIn('https://dcasapty.com/shop/mesa-1234-567', dicho)

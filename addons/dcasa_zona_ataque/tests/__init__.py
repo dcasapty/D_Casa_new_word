@@ -52,3 +52,5 @@ from . import test_visibilidad_rpc
 from . import test_origen_zona
 from . import test_precios_catalogo
 from . import test_primer_mensaje_fallido
+from . import test_seguimiento_a_los_dias
+from . import test_firma_de_la_zona
