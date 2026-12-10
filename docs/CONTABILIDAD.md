@@ -133,7 +133,12 @@ chofer»). Lo que se le debe, el pago y el cuadre del Inicio salen de esas líne
 
 - **Cambiar o vaciar la cuenta después** no deja nada varado: lo ya facturado se le paga al chofer contra la cuenta
   donde quedó (la vieja), que queda en cero; lo que se facture después va a la nueva (o a ventas, si se vació).
-- La **nota de crédito** («Revertir») copia la cuenta y la marca de la factura.
+- La **nota de crédito sigue a la factura que devuelve** («Revertir», o hecha desde la venta sin enlace: las líneas ya
+  publicadas de los mismos renglones): el envío vuelve a la cuenta donde quedó, con la marca, aunque hoy el ajuste sea
+  otro o esté vacío; el de una factura **de antes** de poner la cuenta vuelve **por ventas**, sin marca (también tras
+  «Actualizar impuestos y cuentas»). Solo sin factura a la que seguir manda el ajuste.
+- **«Duplicar»** una factura no copia la deuda con el chofer: la copia no es de ninguna venta despachada, así que su
+  envío va a su cuenta normal (ventas) y sin marca.
 - En el **borrador**, «Actualizar impuestos y cuentas» o cambiar el producto de la línea **no** devuelven el envío a
   ventas; con la cuenta vaciada, «Actualizar impuestos y cuentas» sí lo devuelve (y le quita la marca).
 - **Una factura de varias ventas** (Caja selecciona varias y «Crear factura»): cada venta queda con **su** envío; una
@@ -193,8 +198,18 @@ Lo que hay que saber:
 
 Pagarlo lo hace la persona que lo pide, con sus permisos (nunca con sudo sobre la contabilidad), **una sola vez por
 venta**; deja una nota en la venta con el chofer, el monto, el diario, la factura y quién pagó. Si dos personas lo pagan
-al mismo tiempo, a la segunda le dice que ya se pagó (o que otra persona lo está pagando) y no hace otro pago. Un error
-del pago **nunca** hace fallar la entrega. Los agentes de IA no pueden pagar ni cambiar los ajustes.
+al mismo tiempo, a la segunda le dice que ya se pagó (o que otra persona lo está pagando) y no hace otro pago, también
+en la tarjeta de Telegram. Un error del pago **nunca** hace fallar la entrega. Los agentes de IA no pueden pagar ni
+cambiar los ajustes.
+
+Límites conocidos (a propósito, sin daño):
+
+- Si lo que preparó la tarjeta se deshace dentro de la misma operación (un error más adelante, en su savepoint), la
+  tarjeta de Telegram igual puede llegar; tocar «Permitir» no paga nada: contesta que ya no está pendiente.
+- Cada línea de factura de cliente hace unas pocas consultas más (2 a 4) para saber si es un envío por pagar.
+- Las tarjetas cuentan para el freno de Brian de acciones por minuto de cada persona (`limite_por_minuto`): si Bodega
+  despacha muchas entregas en un minuto, alguna puede quedarse sin tarjeta; el envío por pagar igual queda en la lista
+  y se paga desde **Envíos › Envíos por pagar**.
 
 ### Inicio
 

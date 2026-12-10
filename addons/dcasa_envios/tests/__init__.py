@@ -2,6 +2,7 @@ from . import (  # noqa: F401
     test_choferes,
     test_choferes_navegador,
     test_cotizar,
+    test_devoluciones_envios_por_pagar,
     test_importar,
     test_menu,
     test_motor,

@@ -575,6 +575,10 @@ class BrianTelegramEnlace(models.Model):
             return self._enviar(chat_id, 'Cancelado: no se hizo nada.')
         resultado = Herramientas.confirmar(accion_id)
         if resultado.get('ok'):
+            datos = resultado.get('datos')
+            if isinstance(datos, dict) and datos.get('repetido') and datos.get('mensaje'):
+                # No hizo nada porque ya estaba hecho (o lo está haciendo otra persona): se dice eso, no «hecho».
+                return self._enviar(chat_id, str(datos['mensaje']))
             return self._enviar(chat_id, 'Listo, hecho.')
         return self._enviar(chat_id, f'No se pudo: {resultado.get("error")}')
 

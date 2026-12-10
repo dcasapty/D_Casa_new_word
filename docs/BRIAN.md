@@ -541,7 +541,9 @@ y «Rechazar»; el mensaje sale **después del commit**, con su propia conexión
 **`sistema`** («Aviso del sistema», nuevo en `brian.accion`): como las del MCP, no nacen en una conversación y se
 confirman con «Permitir» en Telegram. El aviso y el botón «Pagar al chofer» de la pantalla nombran la venta por su
 número de registro (`#26`: dos empresas pueden tener una entrega con el mismo nombre) y pasan por la misma herramienta
-(queda en la bitácora de Brian). Si dos personas pagan a la vez, a la segunda le dice que ya se pagó.
+(queda en la bitácora de Brian). Si dos personas pagan a la vez, a la segunda le dice que ya se pagó. En Telegram,
+«Permitir» contesta «Listo, hecho.» solo si se hizo: cuando la herramienta no hizo nada porque ya estaba hecho
+(`repetido` con su `mensaje`), contesta ese mensaje.
 
 `reporte_del_dia` trae además `productos_sin_itbms` y `envios_sin_itbms` cuando hubo envíos en el día.
 
