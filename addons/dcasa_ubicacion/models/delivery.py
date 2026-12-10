@@ -156,8 +156,9 @@ class SaleOrder(models.Model):
         envío se quedaba con el precio de la barriada escrita aunque el punto cayera en otro lugar de la tabla (y así se
         podía ganar la promoción escribiendo una barriada de otra zona). El punto es lo que vale:
 
-        * ``mismo``: el envío ya es del lugar del punto. ``igual``: otro lugar con el mismo precio (y, si hay promoción,
-          el mismo distrito): no se toca nada.
+        * ``mismo``: el envío ya es del lugar del punto. ``igual``: otro lugar con el mismo precio y la misma
+          promoción de hoy con la compra de ahora (segunda revisión: un punto en Panamá Oeste puede ganar el envío
+          gratis que la barriada escrita no daba): no se toca nada.
         * ``corregido``: cotización abierta sin pago en curso (``_dcasa_ubic_no_recalcular``): el envío se rehace con el
           lugar del punto por ``_dcasa_envio_poner`` (la promoción, la de hoy con el punto de verdad).
         * ``sin_cambiar``: con un pago en curso, la venta confirmada (sin entregar), un envío o flete que puso una
@@ -180,13 +181,19 @@ class SaleOrder(models.Model):
         precio = self.env['dcasa.ubicacion']._precio(punto)
         datos = {'orden': orden.name, 'escrito': escrito.name, 'antes': linea.price_unit,
                  'antes_texto': dinero(linea.price_unit), 'punto': punto.name or '',
-                 'ahora': precio.get('total'), 'ahora_texto': precio.get('total_txt') or ''}
+                 'ahora': precio.get('total'), 'ahora_texto': precio.get('total_txt') or '', 'detalle': ''}
         if escrito == punto:
             return dict(datos, estado='mismo')
+        if precio['con_precio']:
+            # Lo que la frase del envío dice después del precio (cargos aparte e ITBMS), igual que cotizar_envio.
+            Herramientas = self.env['brian.herramientas'].sudo()
+            datos['detalle'] = Herramientas._j_envio_detalle(Herramientas._j_envio_tarjeta(punto),
+                                                             orden._dcasa_envio_lleva_itbms())
         moneda = orden.currency_id or orden.company_id.currency_id
-        promocion = orden.order_line.filtered('dcasa_promocion_envio_id')
         if precio['con_precio'] and not moneda.compare_amounts(linea.price_unit, precio['total']) \
-                and (not promocion or (escrito.prov, escrito.dist) == (punto.prov, punto.dist)):
+                and not moneda.compare_amounts(orden._dcasa_ubic_ahorro_de_hoy(punto, linea.price_unit),
+                                               -sum(orden.order_line.filtered('dcasa_promocion_envio_id')
+                                                    .mapped('price_unit'))):
             return dict(datos, estado='igual')
         motivo = 'confirmada' if orden.state == 'sale' or orden.locked else orden._dcasa_ubic_no_recalcular()
         if not motivo and not precio['con_precio']:
@@ -198,6 +205,15 @@ class SaleOrder(models.Model):
             motivo = puesto['motivo']
         orden._dcasa_ubic_nota_envio_escrito(datos, motivo)
         return dict(datos, estado='sin_cambiar', motivo=motivo)
+
+    def _dcasa_ubic_ahorro_de_hoy(self, lugar, precio):
+        """Lo que la promoción de envío de HOY le quitaría a un envío de ``precio`` a ``lugar`` con la compra de ahora
+        (lo mismo que ``_dcasa_promocion_calcular`` con la línea del envío), o 0."""
+        self.ensure_one()
+        Promocion = self.env['dcasa.envio.promocion'].sudo()
+        resultado, _promocion = Promocion._aplicar(precio, lugar.prov, lugar.dist, self._dcasa_envio_compra(),
+                                                   fecha=Promocion._hoy())
+        return resultado['ahorro'] if resultado['aplica'] and resultado['ahorro'] > 0 else 0.0
 
     def _dcasa_ubic_nota_envio_escrito(self, datos, motivo):
         """La nota para la vendedora cuando el envío de la barriada escrita no se cambió solo con el punto exacto."""

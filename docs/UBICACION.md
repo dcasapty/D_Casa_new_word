@@ -329,7 +329,8 @@ un enlace de esta conversación), `cotizar_envio()` sin `lugar` ni `lugar_id`:
   un precio con el punto guardado (`por_ubicacion: true`, el de hoy o ya confirmado), antes de registrarlo como
   respaldo, salvo que ese punto lo haya compartido en ese mismo turno. `diceQueNoEstaAhi` ya no dispara con «ahorita no
   estoy ahí pero mi mamá lo recibe» ni con «es la misma» / «no tengo otra dirección», y entiende «vivo en otro lado
-  ahora», «nos fuimos a vivir a Chorrera», «ahora vivo en Arraiján».
+  ahora», «nos fuimos a vivir a Chorrera», «ahora vivo en Arraiján». Decir que se mudó gana a «la misma» («me mudé,
+  pero en la misma barriada»), y «ahora estoy en el trabajo» solo no es mudarse.
 - **Sin punto**: `{"estado": "sin_ubicacion"}` (no es un error) con la orden `PRIMERO_LA_BARRIADA`: Juan pregunta por
   texto «📍 ¿En qué barriada o sector te lo llevamos?», cotiza con `lugar=` lo que escriba y la ubicación exacta (clip,
   botón o enlace de este canal) se la pide cuando ya dijo que sí. Si lo retira en la tienda, nada de esto.
@@ -340,13 +341,19 @@ pide si ya hay un punto de este chat **en el mismo lugar** que se acaba de sumar
 casa, otra zona) no cuenta y la pide igual.
 
 **Cuando llega el punto exacto y la cotización ya tiene el envío de un lugar escrito** (revisión del 2026-12-10;
-`sale.order._dcasa_ubic_envio_escrito_al_punto`, por el clip en `POST /ubicacion` y por el enlace en `enlace._confirmar`):
+`sale.order._dcasa_ubic_envio_escrito_al_punto`, por el clip en `POST /ubicacion` y por el enlace en `enlace._confirmar`).
+El clip y el enlace miran la misma cotización: la abierta más reciente de la conversación que ya tiene envío
+(`_ubic_cotizacion_con_envio`), aunque haya otra más nueva sin envío; el enlace de un aviso o de «Sale hoy», su venta.
 
 | Caso | Qué pasa | Lo que ve el modelo / el cliente |
 |------|----------|----------------------------------|
-| El punto cae en el mismo lugar, o en otro con el mismo precio (y, con promoción, en el mismo distrito) | Nada cambia | `envio_ya_sumado`: «ya quedó su ubicación para el chofer», sin repetir el precio |
-| Otro precio y la cotización se puede tocar (borrador o enviada, sin pago en curso, envío puesto por Juan) | `_dcasa_envio_poner` con el lugar y el precio de su punto; la promoción se recalcula con el punto | `envio_corregido` y la frase «Con tu ubicación exacta el envío queda en $X. Ya está así en tu cotización S…» |
-| Otro precio y no se puede tocar (pago en curso, venta confirmada, envío o flete puesto por una persona, o la tabla no da precio para su punto) | La línea no se toca; nota en la venta con los dos lugares y los dos precios | `envio_sin_cambiar`, sin ningún precio, y a una vendedora (el enlace la pasa él mismo) |
+| El punto cae en el mismo lugar, o en otro con el mismo precio y la misma promoción de hoy con la compra de ahora | Nada cambia | `envio_ya_sumado`: «ya quedó su ubicación para el chofer», sin repetir el precio |
+| Otro precio, u otra promoción (lo escrito no la daba y el punto sí, o al revés), y la cotización se puede tocar (borrador o enviada, sin pago en curso, envío puesto por Juan) | `_dcasa_envio_poner` con el lugar y el precio de su punto; la promoción se recalcula con el punto | `envio_corregido` y la frase «Con tu ubicación exacta el envío queda en $X. [Tarifa $… + peaje $…. Al envío se le suma el ITBMS.] Ya está así en tu cotización S…» (lo de después del precio, como en `cotizar_envio`: `_j_envio_detalle`) |
+| Otro precio y no se puede tocar (pago en curso, envío o flete puesto por una persona, o la tabla no da precio para su punto) | La línea no se toca; nota en la venta con los dos lugares y los dos precios | `envio_sin_cambiar`, sin ningún precio, y a una vendedora (el enlace la pasa él mismo) |
+| Venta ya confirmada (el enlace del aviso o de «Sale hoy») | La venta no se toca; la nota con los dos lugares y precios | Solo «✅ ¡Listo! Ya tenemos tu casa… Tu pedido S… irá a esa dirección.», sin hablar del costo y sin pasar a una persona. Por el clip, una venta confirmada no cuenta: el precio de su punto sale como en una consulta nueva |
+
+En la venta, la nota del punto dice de dónde vino: «desde la página del pedido» solo con ese enlace; con los del chat,
+«con el enlace que le mandamos por el chat».
 
 Se sabe y queda así por ahora: la cotización corregida **no manda un PDF nuevo** (el total está en la cotización y la
 vendedora lo reenvía si hace falta), y si el cliente cambia a **retiro en tienda** después de sumado el envío, el envío
