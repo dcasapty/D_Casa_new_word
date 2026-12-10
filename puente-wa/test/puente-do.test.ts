@@ -1154,3 +1154,55 @@ describe("métricas del contenedor (lo que faltó para saber de qué murió un 1
     expect((await d.estadoPublico()).ultimas_metricas).toBe(null);
   });
 });
+
+describe("salidas propias del contenedor (códigos 75 y 76)", () => {
+  it("las dice con palabras, las cuenta aparte y la vigilancia lo vuelve a levantar con época nueva (sin QR)", async () => {
+    const { d, ctx } = await montar();
+    contenedor(d);
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+
+    await d.morir(75, "exit");
+    const diario = await d.diario();
+    expect(diario.ultimaSalida).toContain("código 75");
+    expect(diario.ultimaSalida).toContain("la sesión no se pudo guardar");
+    expect(diario.salidasPropias).toBe(1);
+    expect(diario.ultimaSalidaPropia).toMatchObject({ codigo: 75, motivo: expect.stringContaining("salida propia") });
+    expect(ctx.container.running).toBe(false);
+
+    avanzar(30_000);
+    await d.vigilar(); // ≤ 30 s después
+    expect(ctx.container.running).toBe(true);
+    expect(d.arranques).toHaveLength(2);
+    expect(d.arranques[1].envVars.PUENTE_EPOCA).toBe("2");
+    expect(ctx.storage.kv.get("epoca")).toBe(2);
+
+    await d.morir(76, "exit");
+    expect((await d.diario()).salidasPropias).toBe(2);
+    expect((await d.diario()).ultimaSalidaPropia?.codigo).toBe(76);
+    const e = await d.estadoPublico();
+    expect((e.latido as any).salidasPropias).toBe(2);
+    expect((e.latido as any).ultimaSalidaPropia).toMatchObject({ codigo: 76 });
+  });
+
+  it("una muerte común (137, SIGTERM) NO cuenta como salida propia", async () => {
+    const { d } = await montar();
+    contenedor(d);
+    await d.vigilar();
+    await d.morir(137, "runtime_signal");
+    await d.morir(0, "exit");
+    const diario = await d.diario();
+    expect(diario.salidasPropias).toBe(0);
+    expect(diario.ultimaSalidaPropia).toBe(null);
+    expect(diario.ultimaSalida).toBe("código 137 · runtime_signal");
+  });
+
+  it("un diario guardado por una versión anterior (sin esos campos) se lee sin NaN", async () => {
+    const { d, ctx } = await montar();
+    await ctx.storage.put("diario", { latidos: 4 });
+    contenedor(d);
+    await d.vigilar();
+    await d.morir(75, "exit");
+    expect((await d.diario()).salidasPropias).toBe(1);
+  });
+});

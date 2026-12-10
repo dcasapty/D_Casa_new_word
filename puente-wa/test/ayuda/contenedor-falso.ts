@@ -81,6 +81,17 @@ export class ContenedorBase {
     }
   }
 
+  /** El contenedor se apaga SOLO con ese código (la plataforma avisa con `onStop`): 75/76 son las salidas propias del puente. */
+  async morir(exitCode: number, reason = "exit"): Promise<void> {
+    const estabaCorriendo = this.ctx.container.running;
+    this.ctx.container.running = false;
+    if (estabaCorriendo) {
+      const p = { exitCode, reason };
+      this.paradas.push(p);
+      await this.onStop(p);
+    }
+  }
+
   async onStart(): Promise<void> {}
   async onStop(_p: { exitCode: number; reason: string }): Promise<void> {}
   onError(e: unknown): unknown {

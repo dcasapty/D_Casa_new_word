@@ -20,6 +20,9 @@
 //     que las credenciales nuevas estén guardadas (auditoría del 2026-12-02).
 //   · reconectar sin freno es lo que hace que WhatsApp bloquee un número: toda espera
 //     crece, lleva azar, y «desvinculada» o «bloqueada» esperan a una persona.
+//   · «conectado pero sordo» (2026-12-10): una escritura de llaves que no se guardó deja la memoria y lo guardado
+//     distintos, y a los minutos ningún mensaje se puede abrir. Si un lote de llaves no se guarda (tras reintentar), el
+//     contenedor sale con su propio código (lib/salida.mjs) y el Durable Object lo levanta con la sesión guardada, sin QR.
 
 import { EscritorObsoleto, crearClienteKv, crearEstadoRemoto, crearGuardadorDeCreds } from "./lib/auth-remoto.mjs";
 import { ColaLlena, EsperaAgotada, crearCola } from "./lib/cola.mjs";
@@ -32,6 +35,7 @@ import { VENTANA_MS, crearMedidor, crearSerie } from "./lib/metricas.mjs";
 import { enmascarar, resolverDestino, sinDispositivo } from "./lib/numeros.mjs";
 import { crearRegistroDeEnvios, decidirUpsert } from "./lib/propios.mjs";
 import { RITMO_POR_DEFECTO } from "./lib/ritmo.mjs";
+import { SALIDA_LLAVES } from "./lib/salida.mjs";
 
 /** Cada cuánto se revisa a sí mismo. Mismo valor que VIGILANTE_MS en src/comun.ts. */
 export const VIGILANTE_MS = 30_000;
@@ -50,6 +54,14 @@ export const QR_PEDIDO_VIGENTE_MS = 5 * 60_000;
 export const TANDA_MINIMA_MS = 30_000;
 /** Con un QR mostrado hace menos de esto, alguien puede estar escaneando: nadie reconecta ni reinicia. */
 export const VINCULANDO_MS = 5 * 60_000;
+
+/**
+ * Cuánto se espera, como mucho, un momento sin envíos ni entregas en curso para reiniciarse por una causa que no urge
+ * (la memoria). Pasado eso se sale igual: si no, lo que llega es el 137 de la plataforma, que es peor.
+ */
+export const SALIDA_ESPERA_MAX_MS = 2 * 60_000;
+/** Lo que se espera a que terminen de guardarse las llaves antes de salir por una salida propia. */
+export const CIERRE_ESPERA_ESCRITURAS_MS = 8_000;
 
 /** Una conexión que duró abierta al menos esto fue buena: la próxima caída vuelve a esperar poco. */
 export const ESTABLE_MS = 60_000;
@@ -154,7 +166,11 @@ export function conPlazo(promesa, ms, que) {
  *   log?: { log: (...a: any[]) => void, error: (...a: any[]) => void },
  *   alObsoleto?: () => void,
  *   medidor?: ReturnType<typeof crearMedidor>,
+ *   salir?: (codigo: number, motivo: string) => void,
  * }} Dependencias
+ *
+ * `salir`: apagar el proceso con ese código (servidor.mjs: guarda lo pendiente y llama a `process.exit`). El núcleo nunca
+ * sale por su cuenta: lo pide, y en las pruebas es un doble.
  */
 
 /** @param {Dependencias} deps */
@@ -245,6 +261,8 @@ export function crearNucleo(deps) {
     atrasadosEntregados: 0,
     /** Primeros mensajes que NO salieron porque el número no tiene WhatsApp. */
     sinWhatsApp: 0,
+    /** Por qué se va a reiniciar solo, si ya lo decidió (lib/salida.mjs); null = no. */
+    saliendo: /** @type {string | null} */ (null),
     /** Mensajes de clientes que el Worker recibió (entregados de verdad, no solo llegados). */
     mensajesProcesados: 0,
     /** Cuándo llegó el último mensaje de un cliente (ISO). */
@@ -294,7 +312,59 @@ export function crearNucleo(deps) {
     }
   }
 
-  const kv = crearClienteKv(puente, baileys.BufferJSON, { dormir, alObsoleto: retirarse });
+  const kv = crearClienteKv(puente, baileys.BufferJSON, {
+    dormir,
+    alObsoleto: retirarse,
+    // 2026-12-10: una escritura de la sesión que no se guardó tras reintentar (ver lib/auth-remoto.mjs).
+    alFallarEscritura: (e, { obsoleto, tipo }) => {
+      // Un 409 ya lo atiende `retirarse` (este contenedor se retira y el Worker levanta el vigente).
+      if (obsoleto) return;
+      // Las credenciales se guardan ENTERAS cada vez (la próxima escritura lo arregla) y borrar la sesión al desvincular
+      // descarta lo de memoria igual: solo un lote de LLAVES perdido deja memoria y guardado distintos para siempre.
+      if (tipo === "llaves") {
+        anotarError("sesión (llaves sin guardar)", e);
+        pedirSalida(SALIDA_LLAVES, "un lote de llaves no se pudo guardar tras reintentar");
+      }
+    },
+  });
+  /** Espera las escrituras de llaves en vuelo del socket actual (se renueva en cada `conectar()`). @type {((maxMs: number) => Promise<boolean>) | null} */
+  let esperarLlaves = null;
+
+  // ── Salir a propósito (lib/salida.mjs) ───────────────────────────────────
+
+  /** @type {null | { codigo: number, motivo: string, desde: number, esperarTrabajo: boolean }} */
+  let salida = null;
+  let salidaPedida = false;
+
+  /** Envíos o entregas a Juan en curso (o esperando turno): cortarlos a la mitad es peor que esperar un poco. */
+  function hayTrabajoEnCurso() {
+    return colaEnvios.pendientes > 0 || colaEntrantes.pendientes > 0;
+  }
+
+  /**
+   * Decide salir. Por llaves sin guardar se sale ya (cada minuto así es un minuto sordo); si `esperarTrabajo`, se espera un
+   * momento sin envíos ni entregas, como mucho `SALIDA_ESPERA_MAX_MS`. Desde ahí no se aceptan envíos nuevos (503: Juan lo
+   * reintenta después, cuando ya volvió).
+   * @param {number} codigo @param {string} motivo @param {{ esperarTrabajo?: boolean }} [o]
+   */
+  function pedirSalida(codigo, motivo, { esperarTrabajo = false } = {}) {
+    if (salida || detenido) return;
+    salida = { codigo, motivo, desde: Date.now(), esperarTrabajo };
+    estado.saliendo = motivo;
+    log.error(`El contenedor se va a reiniciar solo (código ${codigo}): ${motivo}.`);
+    intentarSalir();
+  }
+
+  function intentarSalir() {
+    if (!salida || salidaPedida) return;
+    if (salida.esperarTrabajo && hayTrabajoEnCurso() && Date.now() - salida.desde < SALIDA_ESPERA_MAX_MS) return;
+    salidaPedida = true;
+    try {
+      deps.salir?.(salida.codigo, salida.motivo);
+    } catch (e) {
+      anotarError("salir", e);
+    }
+  }
   const credenciales = crearGuardadorDeCreds(kv, { alFallar: (e) => anotarError("saveCreds", e) });
 
   // ── QR ───────────────────────────────────────────────────────────────────
@@ -447,7 +517,8 @@ export function crearNucleo(deps) {
       }
 
       const previo = { enMemoria: credenciales.enMemoria, sucias: credenciales.sucias };
-      const { state, veniaGuardada, deMemoria, vinculada } = await crearEstadoRemoto(kv, baileys, { ...previo, alEscribir: alEscribirLlaves });
+      const { state, veniaGuardada, deMemoria, vinculada, esperarEscrituras } = await crearEstadoRemoto(kv, baileys, { ...previo, alEscribir: alEscribirLlaves });
+      esperarLlaves = esperarEscrituras;
       estado.credencialesVenianDeAlmacen = veniaGuardada;
       await precargarEnviados();
       const version = await versionDeWhatsApp();
@@ -795,6 +866,7 @@ export function crearNucleo(deps) {
   function vigilar() {
     estado.ultimaVigilancia = new Date().toISOString();
     medidor.muestrear();
+    intentarSalir();
     estado.vinculando = vinculando();
     estado.credencialesSinGuardar = credenciales.sucias;
     if (obsoleto) return;
@@ -971,11 +1043,15 @@ export function crearNucleo(deps) {
         recordarEntrante(sinDispositivo(msg.key.remoteJid), msg.key);
       }
 
-      colaEntrantes.ejecutar(() => entregar(s, msg, propio)).catch((e) => {
-        // Si no llegó a Juan, que una re-entrega de WhatsApp pueda volver a intentarlo.
-        vistos.delete(id);
-        anotarError("entregar", e);
-      });
+      colaEntrantes
+        .ejecutar(() => entregar(s, msg, propio))
+        .catch((e) => {
+          // Si no llegó a Juan, que una re-entrega de WhatsApp pueda volver a intentarlo.
+          vistos.delete(id);
+          anotarError("entregar", e);
+        })
+        // Una salida que espera trabajo en curso se reintenta al terminar cada entrega.
+        .finally(intentarSalir);
     }
   }
 
@@ -1103,6 +1179,10 @@ export function crearNucleo(deps) {
     if (estado.conexion !== "conectada" || !socket) {
       return { status: 409, cuerpo: { error: "No hay conexión con WhatsApp.", estado: estado.conexion } };
     }
+    // El contenedor se va a reiniciar: lo que entre ahora quedaría cortado a la mitad. Juan reintenta después.
+    if (salida) {
+      return { status: 503, cuerpo: { error: "El puente se está reiniciando; reintentar en un momento.", reintentar_en_s: 30 } };
+    }
 
     try {
       const res = await colaEnvios.ejecutar(async () => {
@@ -1170,6 +1250,9 @@ export function crearNucleo(deps) {
         });
         estado.mensajesEnviados += envio.ids.length;
         return { envio };
+      }).finally(() => {
+        // Una salida que espera trabajo en curso se reintenta al terminar cada envío.
+        queueMicrotask(intentarSalir);
       });
 
       if ("fallo" in res && res.fallo) return res.fallo;
@@ -1427,7 +1510,9 @@ export function crearNucleo(deps) {
    * las credenciales pendientes queden guardadas y a que lo ya recibido termine de llegarle a Juan. Antes el
    * proceso salía a los 500 ms: un mensaje que WhatsApp ya había dado por entregado y seguía en la fila se
    * perdía para siempre en cada despliegue.
+   * Devuelve `true` si todo lo que iba camino del Worker (credenciales y llaves) quedó guardado.
    * @param {{ drenarMs?: number }} [opciones]
+   * @returns {Promise<boolean>}
    */
   async function detener({ drenarMs = 0 } = {}) {
     detenido = true;
@@ -1438,13 +1523,16 @@ export function crearNucleo(deps) {
     reconexionProgramada = false;
     generacion += 1; // un conectar() en marcha ya no abre nada
     cerrarAnterior();
-    if (drenarMs <= 0) return;
+    if (drenarMs <= 0) return true;
     const hasta = Date.now() + drenarMs;
     await credenciales.reintentar();
-    await credenciales.esperar(Math.min(5000, drenarMs));
+    const credsGuardadas = await credenciales.esperar(Math.min(5000, drenarMs));
+    // Las llaves en vuelo también: salir con un lote todavía viajando deja lo guardado detrás de lo que Baileys tiene en memoria.
+    const llavesGuardadas = esperarLlaves ? await esperarLlaves(Math.min(CIERRE_ESPERA_ESCRITURAS_MS, drenarMs)) : true;
     while (colaEntrantes.pendientes > 0 && Date.now() < hasta) {
       await new Promise((r) => setTimeout(r, 100));
     }
+    return credsGuardadas && llavesGuardadas;
   }
 
   return {

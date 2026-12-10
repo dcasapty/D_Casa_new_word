@@ -202,6 +202,11 @@ export interface PuenteFalso {
   demoraCredsMs: number;
   /** Cuántas veces se pidió borrar la sesión entera. */
   sesionesBorradas: number;
+  /**
+   * Detiene las llamadas cuya ruta empieza por `prefijo` (y cuyo método coincide, si se da) hasta que se llame a la
+   * función devuelta: así se prueba la carrera de una escritura que todavía viaja.
+   */
+  demorar(prefijo: string, metodo?: string): () => void;
   enviados: { id: string; ts: number }[];
 }
 
@@ -209,8 +214,11 @@ export interface PuenteFalso {
 export function crearPuenteFalso(): PuenteFalso {
   let fallos = 0;
   let estadoFallo = 0;
+  const compuertas: { prefijo: string; metodo?: string; abierta: Promise<void> }[] = [];
   const puente = (async (ruta: string, init: any = {}) => {
     const metodo = init.method ?? "GET";
+    const compuerta = compuertas.find((c) => ruta.startsWith(c.prefijo) && (!c.metodo || c.metodo === metodo));
+    if (compuerta) await compuerta.abierta;
     let cuerpo: any = undefined;
     if (typeof init.body === "string") {
       try {
@@ -275,6 +283,15 @@ export function crearPuenteFalso(): PuenteFalso {
   puente.fallar = (n, estado = 0) => {
     fallos = n;
     estadoFallo = estado;
+  };
+  puente.demorar = (prefijo, metodo) => {
+    let soltar!: () => void;
+    const c = { prefijo, metodo, abierta: new Promise<void>((r) => (soltar = r)) };
+    compuertas.push(c);
+    return () => {
+      compuertas.splice(compuertas.indexOf(c), 1);
+      soltar();
+    };
   };
   return puente;
 }

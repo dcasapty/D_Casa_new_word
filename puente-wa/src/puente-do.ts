@@ -52,6 +52,7 @@ import { aplicarVigilancia, normalizarDiario, resumirEstado, type Diario, type U
 import { validarEnviar } from "../contenedor/lib/contrato.mjs";
 import { enmascarar } from "../contenedor/lib/numeros.mjs";
 import { evaluarCuotas, leerRitmo } from "../contenedor/lib/ritmo.mjs";
+import { motivoDeSalida } from "../contenedor/lib/salida.mjs";
 import { parsearListaHosts } from "../contenedor/lib/urls.mjs";
 
 const PUERTO_CONTENEDOR = 8080;
@@ -250,12 +251,20 @@ export class PuenteWa extends Container<Env> {
    */
   override async onStop({ exitCode, reason }: { exitCode: number; reason: string }): Promise<void> {
     const diario = await this.#diario();
-    diario.ultimaMuerteVista = new Date().toISOString();
-    diario.ultimaSalida = `código ${exitCode} · ${reason}`;
+    const ahora = new Date().toISOString();
+    diario.ultimaMuerteVista = ahora;
+    // 75 y 76: el contenedor se apagó A PROPÓSITO (contenedor/lib/salida.mjs). Se dice con palabras y se cuenta aparte;
+    // la vigilancia lo vuelve a levantar en ≤ 30 s con época nueva y la sesión guardada (sin QR).
+    const propia = motivoDeSalida(exitCode);
+    diario.ultimaSalida = propia ? `código ${exitCode} · ${propia}` : `código ${exitCode} · ${reason}`;
+    if (propia) {
+      diario.salidasPropias += 1;
+      diario.ultimaSalidaPropia = { codigo: exitCode, motivo: propia, en: ahora };
+    }
     await this.ctx.storage.put("diario", diario);
     const m = diario.ultimasMetricas;
     const memoria = m ? ` · última memoria ${m.rssMB ?? "?"} MB (pico ${m.rssMaximoMB ?? "?"} MB) a las ${m.en}` : "";
-    console.log(`contenedor abajo: código ${exitCode} · ${reason}${memoria}`);
+    console.log(`contenedor abajo: ${diario.ultimaSalida}${memoria}`);
   }
 
   override onError(error: unknown): unknown {
@@ -730,6 +739,8 @@ export class PuenteWa extends Container<Env> {
             sinWhatsApp: delContenedor.sinWhatsApp,
             avisoVersion: delContenedor.avisoVersion,
             mensajesProcesados: delContenedor.mensajesProcesados,
+            // Por qué se va a reiniciar solo, si ya lo decidió (llaves sin guardar, memoria alta).
+            saliendo: delContenedor.saliendo ?? null,
             // memoria (rss/heap), procesador, atraso del bucle, llaves y mensajes de los últimos 15 min, colas
             metricas: delContenedor.metricas,
           }
@@ -747,6 +758,9 @@ export class PuenteWa extends Container<Env> {
         epoca: this.#epoca,
         arranquesContenedor: diario.arranquesContenedor,
         ultimaSalida: diario.ultimaSalida,
+        // Las veces que el contenedor se reinició a propósito (llaves sin guardar, memoria alta): ver lib/salida.mjs.
+        salidasPropias: diario.salidasPropias,
+        ultimaSalidaPropia: diario.ultimaSalidaPropia,
       },
       copias: {
         ultima: alm.ultimaCopiaEn() ? new Date(alm.ultimaCopiaEn()!).toISOString() : null,
