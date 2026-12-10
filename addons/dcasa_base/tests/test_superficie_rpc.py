@@ -848,6 +848,13 @@ LISTA_BLANCA = {
         'Botón: exige Gerencia o administrador en el servidor ANTES de crear la versión de fábrica (con sudo).',
     ('dcasa_socios', 'dcasa.vend.ajustes', 'action_dcasa_vend_historial'):
         ACCION_VENTANA + ' Exige Gerencia o administrador.',
+    ('dcasa_cuarto', 'dcasa.cuarto.ajustes', 'execute'):
+        'Botón «Guardar» de «Previsualiza tu cuarto»: exige Gerencia o administrador en el servidor (_dcasa_exigir) '
+        'ANTES de escribir; valida el estado y los topes y solo entonces guarda los parámetros (con sudo).',
+    ('dcasa_cuarto', 'dcasa.cuarto.ajustes', 'cancel'): ACCION_VENTANA,
+    ('dcasa_cuarto', 'dcasa.cuarto.ajustes', 'action_marcar_camas'):
+        'Botón: exige Gerencia o administrador en el servidor (_dcasa_exigir) ANTES de marcar las camas aptas (con '
+        'sudo); no toca precios ni existencias.',
     ('dcasa_socios', 'dcasa.vend.ajustes.mixin', 'action_dcasa_vend_fabrica'):
         'Botón del molde de la pantalla de ajustes: exige Gerencia o administrador en el servidor ANTES de escribir.',
     ('dcasa_socios', 'dcasa.vend.ajustes.mixin', 'action_dcasa_vend_historial'):
