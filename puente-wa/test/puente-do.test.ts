@@ -1206,3 +1206,59 @@ describe("salidas propias del contenedor (códigos 75 y 76)", () => {
     expect((await d.diario()).salidasPropias).toBe(1);
   });
 });
+
+describe("un solo arranque a la vez: la época del contenedor es SIEMPRE la vigente", () => {
+  it("dos pedidos casi juntos con el contenedor apagado (uno arranca por la librería): UN arranque, y sus escrituras pasan", async () => {
+    const { d, ctx } = await montar();
+    d.imitarLibreria = true; // containerFetch arranca solo, como la librería real
+    contenedor(d, "conectada");
+    // El QR va directo a containerFetch (lo arranca la librería); la foto pasa por #arrancar (sube la época).
+    const [foto, qr] = await Promise.all([d.fotoPerfil(JSON.stringify({ para: "60261919" })), d.qr()]);
+    expect(foto.status).toBe(200);
+    expect(qr.status).toBe(200);
+    expect(d.arranques).toHaveLength(1);
+    const delContenedor = d.arranques[0].envVars.PUENTE_EPOCA;
+    expect(Number(delContenedor)).toBeGreaterThanOrEqual(1); // hubo época nueva
+    expect(delContenedor).toBe(String(ctx.storage.kv.get("epoca"))); // y es la que el Durable Object reconoce
+    expect(await d.kvSet("creds", "{}", delContenedor)).toEqual({ ok: true });
+  });
+
+  it("dos arranques pedidos por el Durable Object a la vez (vigilancia y envío): uno solo, con una sola época nueva", async () => {
+    const { d, ctx } = await montar();
+    d.imitarLibreria = true;
+    contenedor(d, "conectada");
+    await Promise.all([d.vigilar(), d.fotoPerfil(JSON.stringify({ para: "60261919" })), d.fotoPerfil(JSON.stringify({ para: "60262020" }))]);
+    expect(d.arranques.map((a: any) => a.envVars.PUENTE_EPOCA)).toEqual(["1"]);
+    expect(ctx.storage.kv.get("epoca")).toBe(1);
+    expect((await d.diario()).arranquesContenedor).toBe(1);
+  });
+
+  it("un reinicio a propósito espera al arranque en curso y hace el suyo: el último contenedor tiene la última época", async () => {
+    const { d, ctx } = await montar();
+    d.imitarLibreria = true;
+    contenedor(d, "conectada");
+    await Promise.all([d.fotoPerfil(JSON.stringify({ para: "60261919" })), d.matar()]);
+    const epocas = d.arranques.map((a: any) => a.envVars.PUENTE_EPOCA);
+    expect(ctx.container.running).toBe(true);
+    expect(epocas.at(-1)).toBe(String(ctx.storage.kv.get("epoca")));
+    expect(await d.kvSet("creds", "{}", epocas.at(-1))).toEqual({ ok: true });
+  });
+
+  it("apagado: la librería no puede arrancarlo por su cuenta (containerFetch contesta 500, no enciende nada)", async () => {
+    const { d } = await montar({ PUENTE_ACTIVO: "off" });
+    d.imitarLibreria = true;
+    const r = await d.containerFetch("http://contenedor/estado");
+    expect(r.status).toBe(500);
+    expect(d.arranques).toHaveLength(0);
+  });
+
+  it("un arranque que falla no deja el candado puesto: el siguiente pedido lo intenta de nuevo", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    d.fallarArranque = true;
+    await expect(d.fotoPerfil(JSON.stringify({ para: "60261919" }))).resolves.toMatchObject({ status: 502 });
+    d.fallarArranque = false;
+    expect((await d.fotoPerfil(JSON.stringify({ para: "60261919" }))).status).toBe(200);
+    expect(d.arranques).toHaveLength(1);
+  });
+});

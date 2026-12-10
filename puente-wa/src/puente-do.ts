@@ -102,6 +102,8 @@ export class PuenteWa extends Container<Env> {
   #drenando = false;
   #drenajeProximo = 0;
   #drenajeFallos = 0;
+  /** El arranque en curso: todos los que piden arrancar a la vez esperan ESE (ver `#arrancar()`). */
+  #arranqueEnCurso: Promise<void> | null = null;
 
   constructor(ctx: DurableObject["ctx"], env: Env) {
     super(ctx, env);
@@ -202,8 +204,51 @@ export class PuenteWa extends Container<Env> {
    * un contenedor que no se cayó ni una vez. Y la cuenta de arranques contra la de latidos
    * es LA señal con la que se encontró el fallo del 17-sep: una señal que sube sola no sirve.
    */
-  async #arrancar(forzarEpocaNueva = false): Promise<void> {
+  #arrancar(forzarEpocaNueva = false): Promise<void> {
+    // Un solo arranque a la vez (2026-12-10, «conectado pero sordo»). Antes, dos pedidos casi juntos (la vigilancia y un
+    // envío, o un envío y el QR) veían los dos el contenedor apagado, subían los dos la época y el contenedor arrancaba
+    // con la PRIMERA: el Durable Object quedaba en N+1, el contenedor en N, y desde ahí TODAS sus escrituras de la sesión
+    // eran 409 mientras las lecturas pasaban. Conectado, pero guardando nada. Ahora el segundo espera al primero; y uno
+    // que pide época nueva (un reinicio a propósito) espera a que termine el que está en curso y hace el suyo.
+    const enCurso = this.#arranqueEnCurso;
+    if (enCurso && !forzarEpocaNueva) return enCurso;
+    const turno = (async () => {
+      if (enCurso) await enCurso.catch(() => {});
+      await this.#arrancarSolo(forzarEpocaNueva);
+    })();
+    this.#arranqueEnCurso = turno;
+    const soltar = () => {
+      if (this.#arranqueEnCurso === turno) this.#arranqueEnCurso = null;
+    };
+    turno.then(soltar, soltar);
+    return turno;
+  }
+
+  /**
+   * Los arranques que dispara la librería sola (`containerFetch` con el contenedor caído, también desde el /estado o el
+   * QR) pasan por el MISMO camino: época nueva y un solo arranque a la vez. Antes iban directo y podían arrancar el
+   * contenedor con la época vieja justo mientras `#arrancar()` subía la nueva. OJO, comprobado en la librería
+   * (@cloudflare/containers 0.3.7): si ese arranque falla, `containerFetch` DEVUELVE un 500/503 en vez de lanzar; un
+   * `try/catch` alrededor no lo ve, por eso quien necesita saberlo arranca antes y aparte (`#arrancar()`).
+   */
+  override async startAndWaitForPorts(..._args: unknown[]): Promise<void> {
+    if (!this.#activo()) throw new Error("El puente está apagado (PUENTE_ACTIVO o secretos): no se arranca el contenedor.");
+    await this.#arrancar();
+  }
+
+  async #arrancarSolo(forzarEpocaNueva: boolean): Promise<void> {
     let corriendo = this.ctx.container?.running === true;
+
+    // Forzado = un contenedor NUEVO con época nueva. Quien lo pide ya lo destruyó; pero si otro arranque lo volvió a
+    // encender mientras esperaba su turno, seguiría vivo con la época vieja (y sordo para escribir). Se apaga primero.
+    if (forzarEpocaNueva && corriendo) {
+      try {
+        await this.destroy();
+      } catch {
+        /* ya estaba apagado */
+      }
+      corriendo = this.ctx.container?.running === true;
+    }
 
     // Si la dueña cambió WA_TOKEN en el panel, el contenedor vivo conserva el token viejo y todas
     // sus llamadas darían 401 (no podría ni leer su sesión). Se reconoce por la huella del token
@@ -229,7 +274,8 @@ export class PuenteWa extends Container<Env> {
     }
     this.#yaEstabaPrendido = corriendo && !forzarEpocaNueva;
     try {
-      await this.startAndWaitForPorts({ ports: PUERTO_CONTENEDOR });
+      // `super`: el de la librería (el de esta clase vuelve a pasar por `#arrancar()`).
+      await super.startAndWaitForPorts({ ports: PUERTO_CONTENEDOR });
     } finally {
       this.#yaEstabaPrendido = false;
     }
