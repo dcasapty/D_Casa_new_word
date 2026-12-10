@@ -521,6 +521,27 @@ usan con clientes» y Brian tiene que decirlo.
 Ejemplos: «¿cuánto cuesta el envío a Villa Lucre?» → `cotizar_envio(lugar=Villa Lucre)`; «¿y a 34 km con peaje?» →
 `cotizar_envio(km=34, peaje=true)`.
 
+### Envíos por pagar al chofer (2026-12-10, `dcasa_envios/models/herramientas_por_pagar.py`)
+
+El envío no es venta: se le debe al chofer externo ([CONTABILIDAD.md](CONTABILIDAD.md#el-envío-no-es-venta-envíos-por-pagar-al-chofer-para-la-contadora)).
+Todas son de la categoría contabilidad y del grupo de contabilidad `account.group_account_user` (o superior): Gerencia y
+contabilidad. Ninguna está abierta a los agentes de IA (`agentes=False`) y `brian.agentes.motivo_bloqueo` les cierra
+además las dos sensibles: un agente nunca paga ni cambia la cuenta.
+
+| Herramienta | Qué hace | Nivel | Quién |
+|---|---|---|---|
+| `envios_por_pagar(todos?)` | Lo que se le debe a los choferes y su total; con `todos`, también lo pagado y a qué chofer | lectura | Gerencia y contabilidad |
+| `pagar_envio_al_chofer(entrega, chofer?)` | Factura del proveedor al chofer (el de siempre o el que se diga) contra la cuenta de los envíos y el pago por el diario; una sola vez por venta; no paga si la factura cambió después del despacho | sensible | Gerencia y contabilidad |
+| `ver_ajustes_de_envios_por_pagar()` | La cuenta, el chofer de siempre, el diario y si el envío ya va al pasivo | lectura | Gerencia y contabilidad |
+| `cambiar_ajustes_de_envios_por_pagar(cuenta?, chofer?, diario?, vaciar?)` | Cambia o vacía los ajustes | sensible | Gerencia y contabilidad |
+
+Al despachar, el sistema prepara `pagar_envio_al_chofer` **como cada persona que puede pagar** y le manda la tarjeta
+por Telegram con «Permitir» y «Rechazar». Esas acciones van con el canal **`sistema`** («Aviso del sistema», nuevo en
+`brian.accion`): como las del MCP, no nacen en una conversación y se confirman con «Permitir» en Telegram.
+El botón «Pagar al chofer» de la pantalla pasa por la misma herramienta (queda en la bitácora de Brian).
+
+`reporte_del_dia` trae además `productos_sin_itbms` y `envios_sin_itbms` cuando hubo envíos en el día.
+
 ### La ubicación exacta de la entrega (2026-11-25, módulo `dcasa_ubicacion`)
 
 Detalle en [UBICACION.md](UBICACION.md). Todas van marcadas `privado=True`: la auditoría (`brian.accion`) guarda sin

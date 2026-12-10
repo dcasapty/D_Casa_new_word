@@ -1526,6 +1526,19 @@ LISTA_BLANCA = {
     ('dcasa_envios', 'dcasa.envio.importar', 'action_cargar'):
         ASISTENTE + ' Además exige Gerencia o administrador en el servidor; escribe los lugares y la tarifa como el '
                     'usuario (sin sudo), valida cada dato del archivo y no toca lo agregado en Odoo.',
+    # El envío no es venta: lo que se le debe al chofer (la dueña, 2026-12-10).
+    ('dcasa_envios', 'dcasa.envio.por.pagar', 'action_abrir_pago'):
+        'Botón «Pagar al chofer»: exige account.group_account_user (Gerencia o contabilidad) y check_access("read") '
+        'en el servidor; solo devuelve la acción de ventana de dcasa.envio.por.pagar.pago (no paga nada).',
+    ('dcasa_envios', 'dcasa.envio.por.pagar.pago', 'action_pagar'):
+        ASISTENTE + ' Exige account.group_account_user en el servidor y check_access("read") del envío y del chofer; '
+                    'paga por la herramienta sensible de Brian pagar_envio_al_chofer (confirmada por quien toca, en la '
+                    'bitácora): factura del proveedor y pago como la persona, sin sudo en la contabilidad, una sola '
+                    'vez por venta (fila bloqueada) y nada si la factura de la venta cambió después del despacho.',
+    ('dcasa_envios', 'dcasa.envio.por.pagar.ajustes', 'action_guardar'):
+        ASISTENTE + ' Exige account.group_account_user (Gerencia o contabilidad) ANTES del sudo con que escribe solo '
+                    'los tres ajustes de envíos por pagar en la empresa en que está la persona (la cuenta solo de '
+                    'pasivo y el diario solo de banco o efectivo, por constraint); deja la nota de quién los cambió.',
     # --- dcasa_camila (Camila, la asistente del mail marketing, 2026-11-06) ------------------------------------------
     ('dcasa_camila', 'dcasa.camila', 'panel'): CAMILA,
     ('dcasa_camila', 'dcasa.camila', 'armar'): CAMILA + ' Nunca envía.',

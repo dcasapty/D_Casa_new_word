@@ -7,6 +7,7 @@ from . import (  # noqa: F401
     test_motor,
     test_navegador,
     test_permisos,
+    test_por_pagar,
     test_promocion,
     test_promocion_motor,
 )
