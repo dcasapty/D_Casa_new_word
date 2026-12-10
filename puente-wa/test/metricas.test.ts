@@ -18,7 +18,7 @@ describe("clasificarLlaves: ¿trabaja o da vueltas?", () => {
     expect(c).toMatchObject({ trafico: 5, soloPreKeys: false, progreso: true });
   });
 
-  it("una pre-key BORRADA es una clienta nueva cuyo mensaje se descifró: progreso", () => {
+  it("una pre-key BORRADA es un cliente nuevo cuyo mensaje se descifró: progreso", () => {
     expect(clasificarLlaves([], ["pre-key-7"])).toMatchObject({ preKeysUsadas: 1, progreso: true, soloPreKeys: false });
     expect(clasificarLlaves(["pre-key-9"], ["pre-key-7"]).soloPreKeys).toBe(false);
   });

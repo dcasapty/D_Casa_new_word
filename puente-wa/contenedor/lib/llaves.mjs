@@ -5,8 +5,8 @@
 // Lección de la caída de otra instalación de este puente (24-nov-2026, docs/JUAN_PUENTE.md § F): durante
 // 14 horas el puente solo escribía pre-keys DE 5 EN 5 y nada más. Eso es Baileys reponiendo
 // llaves de un solo uso cada vez que conecta, y luego muriendo antes de procesar nada. Un
-// puente que de verdad procesa mensajes escribe OTRAS llaves: sesiones de cada clienta,
-// identidades, mapas de LID, y BORRA pre-keys (cada clienta nueva gasta una al escribir).
+// puente que de verdad procesa mensajes escribe OTRAS llaves: sesiones de cada cliente,
+// identidades, mapas de LID, y BORRA pre-keys (cada cliente nuevo gasta una al escribir).
 //
 // Lo usan los dos lados: el contenedor (para su /estado) y el Durable Object (que ve TODAS
 // las escrituras, sobreviva o no el contenedor, y con eso decide si hay progreso).
@@ -30,7 +30,7 @@ export const PREFIJO_PRE_KEY = "pre-key-";
  *
  *   preKeysNuevas  pre-keys escritas: Baileys reponiendo llaves (al conectar o cuando
  *                  WhatsApp avisa que quedan pocas). NO es progreso por sí solo.
- *   preKeysUsadas  pre-keys borradas: una clienta nueva escribió y su mensaje se descifró.
+ *   preKeysUsadas  pre-keys borradas: un cliente nuevo escribió y su mensaje se descifró.
  *   trafico        sesiones, identidades, LID, sender-keys, app-state…: mensajes de verdad.
  *   creds          la credencial del dispositivo (cambia por muchas razones; no es progreso).
  *   soloPreKeys    el lote solo trae pre-keys nuevas: la firma de la caída del 24-nov.

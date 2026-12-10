@@ -4,9 +4,9 @@
 // de QR, el reloj, el azar), así que se prueba entero con un doble de Baileys sin
 // tocar WhatsApp. `servidor.mjs` es solo el cableado real (HTTP + Baileys de verdad).
 //
-// Cada `try` de este archivo tiene un incidente detrás. Ver la bitácora del CRM de
-// origen (docs/bitacora-whatsapp-qr.md de crm-baby-caleb) y docs/JUAN_PUENTE.md
-// antes de «simplificar» alguno. Los más caros:
+// Cada `try` de este archivo tiene un incidente detrás (los del CRM de origen y los de
+// otra instalación de este mismo puente). Ver docs/JUAN_PUENTE.md (apéndice F y
+// «Arranque, memoria y conectado pero sordo») antes de «simplificar» alguno. Los más caros:
 //
 //   · programarReconexion() encadena SIEMPRE el siguiente intento. Sin eso, un
 //     fallo al leer las credenciales dejaba el canal mudo para siempre (16-sep).

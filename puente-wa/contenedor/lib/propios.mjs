@@ -3,7 +3,7 @@
 // una persona desde el teléfono del negocio, lo mandó el propio puente (eco), o
 // no es nada que atender (estados, grupos, historial viejo, reacciones…)?
 //
-// Heredado del CRM de Baby Caleb (puente-wa/contenedor/propios.mjs) y ampliado:
+// Heredado del CRM de origen de este puente (puente-wa/contenedor/propios.mjs) y ampliado:
 // ahora también clasifica el contenido (texto, imagen, audio, documento, video…)
 // para el contrato con Juan. Vive aparte del socket para probarse sin abrir uno.
 //
