@@ -1875,3 +1875,32 @@ describe("poda automática de pre-keys (src/poda.ts) desde la vigilancia", () =>
     expect(await d.kvGet("lid-mapping-1")).toBe("L");
   });
 });
+
+describe("el QR cuando el contenedor tarda en contestar (justo después de escanear)", () => {
+  async function conQrMudo() {
+    const m = await montar();
+    m.d.manejador = (u: URL) => (u.pathname === "/qr" ? new Promise<Response>(() => {}) : jsonResp({ conexion: "conectada" }));
+    return m;
+  }
+  const esperar = async (p: Promise<{ status: number; cuerpo: unknown }>) => {
+    await vi.advanceTimersByTimeAsync(4100);
+    return p;
+  };
+
+  it("sin sesión guardada: «arrancando» a secas", async () => {
+    const { d } = await conQrMudo();
+    expect(await esperar(d.qr())).toEqual({ status: 202, cuerpo: { qr: null, estado: "arrancando" } });
+  });
+
+  it("con sesión guardada (se está instalando): sigue diciendo «arrancando» (el panel no conoce otra palabra) y suma ocupado:true", async () => {
+    const { d } = await conQrMudo();
+    await d.kvSet("creds", '{"me":{"id":"x"}}', "0");
+    expect(await esperar(d.qr())).toEqual({ status: 202, cuerpo: { qr: null, estado: "arrancando", ocupado: true } });
+  });
+
+  it("si el contenedor contesta, el QR sale tal cual y sin el dato nuevo", async () => {
+    const { d } = await montar();
+    contenedor(d, "esperando-qr");
+    expect(await d.qr()).toMatchObject({ status: 200, cuerpo: { qr: "data:image/png;base64,QQQ" } });
+  });
+});

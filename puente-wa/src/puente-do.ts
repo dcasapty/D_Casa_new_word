@@ -1174,10 +1174,24 @@ export class PuenteWa extends Container<Env> {
         this.containerFetch("http://contenedor/qr"),
         new Promise<null>((res) => setTimeout(() => res(null), 4000)),
       ]);
-      if (!r) return { status: 202, cuerpo: { qr: null, estado: "arrancando" } };
+      if (!r) return { status: 202, cuerpo: { qr: null, estado: "arrancando", ...(await this.#instalando()) } };
       return { status: r.status, cuerpo: await r.json() };
     } catch {
-      return { status: 202, cuerpo: { qr: null, estado: "arrancando" } };
+      return { status: 202, cuerpo: { qr: null, estado: "arrancando", ...(await this.#instalando()) } };
+    }
+  }
+
+  /**
+   * El contenedor no contestó el QR a tiempo. Con sesión guardada eso es lo normal justo después de escanear: el contenedor
+   * está OCUPADO instalándola (sube sus llaves, recibe lo inicial), no «arrancando». Quien acababa de escanear creía que había
+   * fallado y volvía a empezar, cortando la instalación. El `estado` sigue diciendo «arrancando» (el panel de Odoo no conoce
+   * otra palabra); `ocupado: true` es el dato nuevo, solo para quien lo sepa leer.
+   */
+  async #instalando(): Promise<{ ocupado?: true }> {
+    try {
+      return (await this.#alm()).hayCreds() ? { ocupado: true } : {};
+    } catch {
+      return {};
     }
   }
 
