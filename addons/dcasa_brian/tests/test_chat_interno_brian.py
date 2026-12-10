@@ -55,7 +55,10 @@ class TestChatInternoBrian(TransactionCase):
         self.assertTrue(leido['ok'], leido)
         fila = leido['datos']['mensajes'][-1]
         self.assertEqual((fila['quien'], fila['es_asistente_de_ia']), (self.gerencia.partner_id.name, False))
-        self.assertIn('Grok: Hola Claude.', fila['texto'])
+        # La lectura devuelve texto plano (la firma en negrita sale como «*Grok:*»); el HTML del mensaje sale como texto.
+        self.assertIn('Grok:', fila['texto'])
+        self.assertIn('Hola Claude.', fila['texto'])
+        self.assertIn('<b>no</b>', fila['texto'])
         self.assertEqual(leido['datos']['ultimo_id'], fila['id'])
         # Solo lo nuevo: después del último que leyó no hay nada.
         self.assertEqual(self.ejecutar('leer_chat_interno', {'despues_de': fila['id']})['datos']['mensajes'], [])
