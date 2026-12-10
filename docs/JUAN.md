@@ -261,7 +261,11 @@ Heredado del CRM de Baby Caleb y **ampliado con medios**. Service binding `PUENT
    **Combo de la campaña (2026-12-09):** si la ficha de una cama trae `combo_de_campana` (lo pone Gerencia con
    `poner_combo_de_campana`), Juan lo ofrece con su nombre, el precio + ITBMS y el precio con ITBMS tal como vienen, la
    cama con uno de los colchones de la lista, sin decir hasta cuándo dura; se pide por WhatsApp. La salvaguarda no toma
-   un monto «con ITBMS» como precio sin impuesto.
+   un monto «con ITBMS» como precio sin impuesto. Desde el 2026-12-10 el nombre es el mismo que dicen la ficha y el
+   carrito de la tienda («Combo de la Oferta de Reyes Magos», `website._dcasa_campana_combo_nombre`).
+   **La ficha en campaña** sigue con `precio_texto` = «$99.99 + ITBMS (precio de Oferta de Reyes Magos; el normal es
+   $114.99)» (Juan lo dice igual que antes) y suma `precio_tarjeta_texto` (el precio solo), `precio_normal_texto` y
+   `campana`, para las tarjetas de Andrés (abajo).
 3. Entregas, flete, financiamiento, apartados y descuentos (decisión de la dueña, 2026-10-16): explica **solo lo que
    diga `buscar_conocimiento`**, con sus mismas cifras y condiciones; lo que no esté ahí, y el caso concreto del
    cliente (costo y fecha de su entrega, si le aprueban el crédito), «te lo confirma una vendedora». El bot no hace
@@ -474,6 +478,22 @@ sin una copia reciente) está apagado.** Además, opcional, `avisar_cerrado` (ve
 - **Contesta con la herramienta `responder_tienda`**: el texto y, por id, qué tarjetas mostrar. **Las tarjetas las arma el
   Worker** con los datos de `buscar_productos` / `ver_producto` de **ese turno** (nombre, `precio_texto`, disponibilidad,
   imagen y ficha en rutas relativas); un id que no devolvió una herramienta no tiene tarjeta.
+  **El precio de la tarjeta en campaña (2026-12-10).** La tarjeta salía cortada («$99.99 + ITBMS (precio de Oferta de
+  Reye»): la nota de la campaña que lleva `precio_texto` para el modelo no cabe. Ahora la tarjeta lleva el precio solo
+  (`precio_tarjeta_texto` de Odoo; con un Odoo de antes, `precio_texto` sin lo que va entre paréntesis) y, en campaña,
+  `precio_normal_texto` (la página lo pinta tachado y más chico) y `campana` (una etiqueta azul con letra blanca). El
+  modelo sigue viendo la nota: en la herramienta y en el resumen de las tarjetas del turno siguiente. La vitrina «Lo más
+  buscado» (`/dcasa/brian/v1/vitrina`) manda lo mismo. Pruebas: `juan/test/tienda/combo-campana.test.ts`,
+  `test_combo_de_campana.py` y `test_navegador.py` (`dcasa_brian_tienda`). Captura:
+  [docs/capturas/combo_en_la_web/andres_tarjeta_390.png](capturas/combo_en_la_web/andres_tarjeta_390.png).
+- **El combo de la campaña (regla 7 del prompt, 2026-12-10)**, como la de Juan: si el visitante pregunta por una cama con
+  colchón y la ficha trae `combo_de_campana`, Andrés lo ofrece por su nombre y con su `precio_texto` tal cual. El precio
+  del combo lo pone el carrito de la tienda solo cuando están la cama y UNO de los colchones de la lista
+  (`dcasa_catalogo`, ver OPERACION.md): Andrés invita a abrir la ficha de la cama («Agregar el combo al carrito» pone los
+  dos) o, si se lo piden ahí, pone la cama y el colchón uno a la vez, cada uno con su sí (`proponer_carrito` lleva un
+  solo producto). Otro colchón: cada pieza a su precio. Colchón no cotizable o todos agotados: WhatsApp. Nunca calcula el
+  precio ni el ahorro; si preguntan por combos en general, busca las camas en vez de negarlo; nunca dice la fecha de fin.
+  La regla no trae ninguna cifra (prueba).
 - **El carrito:** el modelo nunca pone nada. `proponer_carrito` sale solo con un producto ya visto en la sesión,
   `agregable`, con cantidad de 1 a 20 **y** si el visitante lo pidió o lo confirmó en ese mensaje; si no, se le pregunta
   «¿Te pongo … en el carrito?» y su «sí» o «no» corto se resuelve sin IA. Con `confirmar_carrito` ok, el «Listo, te puse …
