@@ -51,7 +51,8 @@
   // Cloudflare (Workers → este Worker → Settings → Variables and Secrets). Los despliegues nunca los borran.
   //   obligatorios:  WA_TOKEN (el mismo valor que en el Worker `juan`), WA_SESION_CLAVE (cifra la sesión;
   //                  se genera UNA vez y NO se cambia: docs/JUAN_PUENTE.md)
-  //   opcionales:    TELEGRAM_BOT_TOKEN_JUAN y ALERTA_TELEGRAM_CHAT (aviso si WhatsApp se desconecta),
+  //   opcionales:    TELEGRAM_BOT_TOKEN_JUAN y ALERTA_TELEGRAM_CHAT (avisos: caída, bucle, «solo pre-keys», «conectado pero
+  //                  sordo»; también sirve ALERTA_TELEGRAM_CHAT_ID, el nombre que usa el Worker `juan`),
   //                  WA_SESION_CLAVE_ANTERIOR (solo durante una rotación de clave)
   // Sin los obligatorios el puente arranca «sin configurar»: no enciende el contenedor, no conecta WhatsApp y
   // GET /api/estado dice qué nombres faltan.
@@ -79,6 +80,16 @@
     // Aviso por Telegram: minutos sin conexión antes del primer aviso, y cada cuántos se repite.
     "ALERTA_MINUTOS": "10",
     "ALERTA_REAVISO_MINUTOS": "120",
+    // Aviso «no entra ningún mensaje de clientes desde hace N min» (solo en horario de atención; 0 = APAGADO, y así viene).
+    // Apagado a propósito: el número del QR es el de SEGUIMIENTO (docs/SEGUIMIENTO_QR.md) y solo le escriben quienes contestan
+    // un primer mensaje, así que horas sin mensajes son lo normal y avisaría todos los días. Se enciende (p. ej. "120") si
+    // este número pasa a ser un canal de entrada. El horario es el mismo de Ajustes de Juan (de fábrica 8:00 a 17:00, todos
+    // los días, hora de Panamá): si lo cambias allá, cámbialo aquí. Días: 0 = domingo … 6 = sábado.
+    "ALERTA_SIN_MENSAJES_MINUTOS": "0",
+    "HORARIO_INICIO": "08:00",
+    "HORARIO_FIN": "17:00",
+    "HORARIO_DIAS": "0,1,2,3,4,5,6",
+    "HORARIO_ZONA": "America/Panama",
     // «Conectado pero sordo» (src/sordera.ts): si en SORDERA_MINUTOS llegan al menos SORDERA_ILEGIBLES mensajes que no se
     // pueden abrir (y más que los que sí), se reinicia el contenedor y se avisa; si después sigue igual, se avisa que hace
     // falta el QR. A cualquier hora. Uno suelto es normal (un cliente que cambió de teléfono); cinco en diez minutos ya no.
@@ -129,6 +140,11 @@
         "VERIFICAR_NUMERO_FRIO": "on",
         "ALERTA_MINUTOS": "10",
         "ALERTA_REAVISO_MINUTOS": "120",
+        "ALERTA_SIN_MENSAJES_MINUTOS": "0",
+        "HORARIO_INICIO": "08:00",
+        "HORARIO_FIN": "17:00",
+        "HORARIO_DIAS": "0,1,2,3,4,5,6",
+        "HORARIO_ZONA": "America/Panama",
         "SORDERA_ILEGIBLES": "5",
         "SORDERA_MINUTOS": "10",
         "COPIA_R2": "off"

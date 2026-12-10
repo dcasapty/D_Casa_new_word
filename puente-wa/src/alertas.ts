@@ -102,6 +102,18 @@ export function evaluarAlerta(
   };
 }
 
+/**
+ * El chat de Telegram de los avisos. El puente usa `ALERTA_TELEGRAM_CHAT`; el Worker `juan` usa `ALERTA_TELEGRAM_CHAT_ID`
+ * para lo mismo. Se acepta cualquiera de los dos para que la dueña no tenga que cargar dos nombres distintos con el mismo
+ * valor (manda el del puente si están los dos).
+ */
+export function chatDeAvisos(env: { ALERTA_TELEGRAM_CHAT?: string; ALERTA_TELEGRAM_CHAT_ID?: string }): string | null {
+  const propio = env.ALERTA_TELEGRAM_CHAT?.trim();
+  if (propio) return propio;
+  const deJuan = env.ALERTA_TELEGRAM_CHAT_ID?.trim();
+  return deJuan || null;
+}
+
 /** Lo que cambia en el diario una vez enviado (o intentado) un aviso. */
 export function despuesDeAvisar(
   d: Pick<Diario, "avisoActivo" | "ultimoAvisoEn">,

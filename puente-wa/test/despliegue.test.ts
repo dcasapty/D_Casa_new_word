@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { leerHorario } from "../src/alarmas";
 import { leerConfigSordera, SORDERA_POR_DEFECTO } from "../src/sordera";
 
 // Guardas de lo que NO se puede probar ejecutándolo (no se despliega nada): la configuración de Cloudflare, el
@@ -112,6 +113,14 @@ describe("wrangler.jsonc: producción y staging", () => {
       expect(leerConfigSordera(v)).toMatchObject({ ilegibles: SORDERA_POR_DEFECTO.ilegibles, minutos: SORDERA_POR_DEFECTO.minutos });
       expect(v.SORDERA_ILEGIBLES).toBe("5");
       expect(v.SORDERA_MINUTOS).toBe("10");
+    }
+  });
+
+  it("la alarma «sin mensajes» viene APAGADA (el número del QR es el de seguimiento) y su horario, si se enciende, es válido", () => {
+    for (const v of [wrangler.vars, wrangler.env.staging.vars]) {
+      expect(v.ALERTA_SIN_MENSAJES_MINUTOS).toBe("0");
+      // el de Ajustes de Juan de fábrica (docs/JUAN.md): 8:00 a 17:00, todos los días, hora de Panamá
+      expect(leerHorario(v)).toEqual({ inicio: "08:00", fin: "17:00", dias: [0, 1, 2, 3, 4, 5, 6], zona: "America/Panama" });
     }
   });
 

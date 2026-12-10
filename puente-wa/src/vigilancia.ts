@@ -16,6 +16,7 @@ import {
   REINICIO_ESPERA_MAX_MS,
   type Veredicto,
 } from "./comun";
+import { alarmasNuevas, normalizarAlarmas, type EstadoAlarmas } from "./alarmas";
 import { normalizarSordera, sorderaNueva, type EstadoSordera } from "./sordera";
 
 /** Lo último que el contenedor dijo de su memoria y su procesador (sobrevive a su muerte: contenedor/lib/metricas.mjs). */
@@ -59,6 +60,8 @@ export interface Diario {
   ultimoReinicioForzadoEn: number | null;
   /** Desde cuándo está «ocupado» (sin conexión pero con progreso), o null. */
   ocupadoDesde: number | null;
+  /** Cuándo arrancó el contenedor las últimas veces (ms): muchos en una hora es un bucle. */
+  arranquesRecientes: number[];
   /** Lo último que impidió vigilar, si algo lo impidió. */
   ultimoFalloDelLatido: string | null;
   /** Por qué murió el contenedor la última vez, según el propio runtime. */
@@ -82,6 +85,8 @@ export interface Diario {
   ultimaSalidaPropia: { codigo: number; motivo: string; en: string } | null;
   /** El detector de «conectado pero sordo» (src/sordera.ts). */
   sordera: EstadoSordera;
+  /** Las alarmas nuevas (solo pre-keys, sin mensajes, bucle): ver src/alarmas.ts. */
+  alarmas: EstadoAlarmas;
 }
 
 export function diarioNuevo(ahora = new Date()): Diario {
@@ -99,6 +104,7 @@ export function diarioNuevo(ahora = new Date()): Diario {
     reiniciosSeguidos: 0,
     ultimoReinicioForzadoEn: null,
     ocupadoDesde: null,
+    arranquesRecientes: [],
     ultimoFalloDelLatido: null,
     ultimaSalida: null,
     ultimasMetricas: null,
@@ -111,6 +117,7 @@ export function diarioNuevo(ahora = new Date()): Diario {
     salidasPropias: 0,
     ultimaSalidaPropia: null,
     sordera: sorderaNueva(),
+    alarmas: alarmasNuevas(),
   };
 }
 
@@ -123,6 +130,8 @@ export function normalizarDiario(guardado: Partial<Diario> | undefined | null, a
   if (!guardado) return base;
   const d = { ...base, ...guardado };
   d.sordera = normalizarSordera(guardado.sordera);
+  d.alarmas = normalizarAlarmas(guardado.alarmas);
+  if (!Array.isArray(d.arranquesRecientes)) d.arranquesRecientes = [];
   if (typeof d.salidasPropias !== "number" || !Number.isFinite(d.salidasPropias)) d.salidasPropias = 0;
   return d;
 }
@@ -163,7 +172,7 @@ export function aplicarVigilancia(
   ahora: number,
   ctx: ContextoVigilancia = {},
 ): { diario: Diario; accion: Accion } {
-  const d = { ...diario };
+  const d: Diario = { ...diario, arranquesRecientes: [...(diario.arranquesRecientes ?? [])] };
 
   if (veredicto === "sano") {
     d.desconectadoSeguidos = 0;

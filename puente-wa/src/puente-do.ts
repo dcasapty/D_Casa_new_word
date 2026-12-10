@@ -34,7 +34,8 @@
 
 import type { DurableObject } from "cloudflare:workers";
 import { Container } from "@cloudflare/containers";
-import { enviarTelegram, evaluarAlerta, despuesDeAvisar, leerConfigAlerta } from "./alertas";
+import { evaluarAlarmas, leerConfigAlarmas } from "./alarmas";
+import { chatDeAvisos, enviarTelegram, evaluarAlerta, despuesDeAvisar, leerConfigAlerta } from "./alertas";
 import { crearAlmacen, iniciarEsquema, type Almacen, type ApartadoVisible, PRE_KEYS_A_CONSERVAR } from "./almacen";
 import { crearCifrador } from "./cifrado";
 import { revisarConfiguracion } from "./configuracion";
@@ -306,8 +307,11 @@ export class PuenteWa extends Container<Env> {
   override async onStart(): Promise<void> {
     if (this.#yaEstabaPrendido) return; // no fue un arranque, fue una comprobación
     const diario = await this.#diario();
+    const ahora = Date.now();
     diario.arranquesContenedor += 1;
-    diario.ultimoArranque = new Date().toISOString();
+    diario.ultimoArranque = new Date(ahora).toISOString();
+    // Los arranques de la última hora: muchos seguidos son un bucle (alarma «bucle», src/alarmas.ts).
+    diario.arranquesRecientes = [...diario.arranquesRecientes.filter((t) => ahora - t < HORA_MS), ahora].slice(-50);
     await this.ctx.storage.put("diario", diario);
     console.log(`contenedor arriba (época ${this.#epoca})`);
   }
@@ -403,8 +407,28 @@ export class PuenteWa extends Container<Env> {
       const alerta = evaluarAlerta(veredicto === "sano" ? previo : diario, veredicto, ahora, leerConfigAlerta(this.env), bloqueo);
       if (alerta) diario = { ...diario, ...despuesDeAvisar(diario, alerta, ahora) };
 
-      // «Conectado pero sordo» (src/sordera.ts): a cualquier hora, mire lo que mire el resto.
+      // Las alarmas que avisan antes de que alguien note el silencio (src/alarmas.ts).
       const avisos: string[] = [];
+      const cfgAlarmas = leerConfigAlarmas(this.env as unknown as Record<string, unknown>);
+      const reconexiones = Number(delContenedor?.metricas?.reconexionesUltimaHora);
+      const alarmas = evaluarAlarmas(
+        {
+          vinculado: Boolean(diario.ultimaConexionVista),
+          caidaAvisada: diario.avisoActivo,
+          ventana: alm.actividadDesde(ahora - cfgAlarmas.soloPreKeysMinutos * 60_000),
+          ultimoEntranteEn: alm.ultimoEntranteEn(),
+          arranquesUltimaHora: diario.arranquesRecientes.filter((t) => ahora - t < HORA_MS).length,
+          reconexionesUltimaHora: Number.isFinite(reconexiones) ? reconexiones : null,
+          ultimaSalida: diario.ultimaSalida,
+          rssMaximoMB: diario.ultimasMetricas?.rssMaximoMB ?? null,
+        },
+        diario.alarmas,
+        ahora,
+        cfgAlarmas,
+      );
+      diario.alarmas = alarmas.estado;
+      for (const a of alarmas.avisos) avisos.push(a.texto);
+      // «Conectado pero sordo» (src/sordera.ts): a cualquier hora, mire lo que mire el resto.
       const cfgSordera = leerConfigSordera(this.env as unknown as Record<string, unknown>);
       const desdeSordera = inicioDeLaVentana(diario.sordera, ahora, cfgSordera);
       const sordera = evaluarSordera(
@@ -507,9 +531,9 @@ export class PuenteWa extends Container<Env> {
 
   async #avisar(texto: string): Promise<void> {
     const token = this.env.TELEGRAM_BOT_TOKEN_JUAN;
-    const chat = this.env.ALERTA_TELEGRAM_CHAT;
+    const chat = chatDeAvisos(this.env);
     if (!token || !chat) {
-      console.log("aviso de caída sin enviar: faltan TELEGRAM_BOT_TOKEN_JUAN o ALERTA_TELEGRAM_CHAT");
+      console.log("aviso sin enviar: faltan TELEGRAM_BOT_TOKEN_JUAN o ALERTA_TELEGRAM_CHAT");
       return;
     }
     const r = await enviarTelegram(fetch, token, chat, texto);
@@ -1033,6 +1057,7 @@ export class PuenteWa extends Container<Env> {
         ultimoFallo: diario.ultimoFalloDelLatido,
         epoca: this.#epoca,
         arranquesContenedor: diario.arranquesContenedor,
+        arranquesUltimaHora: diario.arranquesRecientes.filter((t) => ahora - t < HORA_MS).length,
         ultimaSalida: diario.ultimaSalida,
         // Las veces que el contenedor se reinició a propósito (llaves sin guardar, memoria alta): ver lib/salida.mjs.
         salidasPropias: diario.salidasPropias,
@@ -1045,6 +1070,7 @@ export class PuenteWa extends Container<Env> {
         ultimaR2: diario.ultimaCopiaR2,
         ultimoFallo: diario.ultimoFalloDeCopia,
       },
+      alarmas: diario.alarmas,
       // Cómo decide el vigilante (src/vigilancia.ts): cuánta paciencia le queda antes del martillo.
       paciencia: {
         gracia_tras_arranque_hasta: finDeGracia && finDeGracia > ahora ? new Date(finDeGracia).toISOString() : null,
@@ -1061,7 +1087,7 @@ export class PuenteWa extends Container<Env> {
       pendientes_apartados: alm.contarApartados(),
       cuotas: this.#cuotasEnUso(alm, ahora),
       aviso_telegram: {
-        configurado: Boolean(this.env.TELEGRAM_BOT_TOKEN_JUAN && this.env.ALERTA_TELEGRAM_CHAT),
+        configurado: Boolean(this.env.TELEGRAM_BOT_TOKEN_JUAN && chatDeAvisos(this.env)),
         activo: diario.avisoActivo,
       },
     };

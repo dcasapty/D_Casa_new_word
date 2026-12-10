@@ -41,9 +41,18 @@ export interface Env {
   VERIFICAR_NUMERO_FRIO?: string;
   /** Chat de Telegram de la dueña para los avisos de caída. */
   ALERTA_TELEGRAM_CHAT?: string;
+  /** El mismo chat con el nombre que usa el Worker `juan`; se acepta si falta el de arriba. */
+  ALERTA_TELEGRAM_CHAT_ID?: string;
   /** «Conectado pero sordo» (src/sordera.ts): cuántos mensajes ilegibles, y en cuántos minutos, hacen reiniciar. */
   SORDERA_ILEGIBLES?: string;
   SORDERA_MINUTOS?: string;
+  /** Minutos sin mensajes de clientes, en horario de atención, para avisar (0 = apagada, de fábrica en D'CASA). */
+  ALERTA_SIN_MENSAJES_MINUTOS?: string;
+  /** Horario de atención (para la alarma «sin mensajes»): «HH:MM», días 0-6 (0 = domingo) y zona IANA. */
+  HORARIO_INICIO?: string;
+  HORARIO_FIN?: string;
+  HORARIO_DIAS?: string;
+  HORARIO_ZONA?: string;
   ALERTA_MINUTOS?: string;
   ALERTA_REAVISO_MINUTOS?: string;
   /** «on» sube además la copia diaria a R2 (necesita el bucket COPIAS). */

@@ -1702,3 +1702,101 @@ describe("pendientes que no entran nunca se apartan (no tapan la cola)", () => {
     expect(registros).not.toMatch(/dato de cliente|50760001111/);
   });
 });
+
+describe("alarmas (src/alarmas.ts) desde la vigilancia", () => {
+  const conAvisos = { TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT: "-100777" };
+  const avisos = () =>
+    telegram.mock.calls.filter((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/")).map((c: any[]) => JSON.parse(String(c[1].body)).text as string);
+
+  it("«solo pre-keys»: tres ráfagas de pre-keys en 15 min y ni un mensaje → avisa; al volver el tráfico, avisa que se recuperó", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    for (let i = 0; i < 3; i++) {
+      await d.kvLote({ escribir: { [`pre-key-${100 + i}`]: "x" } }, "1");
+      avanzar(2 * MIN);
+    }
+    await d.vigilar();
+    expect(avisos().some((t) => t.includes("solo reponiendo llaves"))).toBe(true);
+    expect(((await d.estadoPublico()) as any).alarmas.solo_prekeys.activo).toBe(true);
+    await d.kvLote({ escribir: { "session-1.0": "x" } }, "1");
+    avanzar(30_000);
+    await d.vigilar();
+    expect(avisos().some((t) => t.includes("volvió a procesar mensajes"))).toBe(true);
+  });
+
+  it("«bucle»: 4 arranques en una hora avisan, con la salida y la memoria; con 3 no", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada", { metricas: { memoria: { rssMB: 240, rssMaximoMB: 248 }, cpu: {}, bucle: {}, reconexionesUltimaHora: 0 } });
+    await d.vigilar();
+    for (let i = 0; i < 2; i++) {
+      await d.morir(137, "runtime_signal");
+      avanzar(30_000);
+      await d.vigilar();
+    }
+    expect(((await d.estadoPublico()) as any).latido.arranquesUltimaHora).toBe(3);
+    expect(avisos().filter((t) => t.includes("se reinició"))).toHaveLength(0);
+    await d.morir(137, "runtime_signal");
+    avanzar(30_000);
+    await d.vigilar();
+    const aviso = avisos().find((t) => t.includes("se reinició 4 veces"));
+    expect(aviso).toBeDefined();
+    expect(aviso).toContain("137");
+    expect(aviso).toContain("248 MB");
+    expect(aviso).toContain("D'CASA");
+  });
+
+  it("los arranques de más de una hora ya no cuentan", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    for (let i = 0; i < 3; i++) {
+      await d.morir(137, "x");
+      await d.vigilar();
+    }
+    avanzar(61 * MIN);
+    expect(((await d.estadoPublico()) as any).latido.arranquesUltimaHora).toBe(0);
+  });
+
+  it("«sin mensajes» viene apagada: horas sin que escriba nadie no avisan nada", async () => {
+    vi.setSystemTime(Date.UTC(2026, 9, 12, 15, 0, 0)); // lunes 10:00 en Panamá
+    const { d } = await montar({ ...conAvisos, HORARIO_INICIO: "08:00", HORARIO_FIN: "17:00", HORARIO_DIAS: "0,1,2,3,4,5,6" });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(5 * HORA);
+    await d.vigilar();
+    expect(avisos().filter((t) => t.includes("No entra ningún mensaje"))).toHaveLength(0);
+  });
+
+  it("encendida (ALERTA_SIN_MENSAJES_MINUTOS) y en horario, avisa a la hora sin mensajes de clientes", async () => {
+    vi.setSystemTime(Date.UTC(2026, 9, 12, 13, 0, 0)); // lunes 08:00 en Panamá: acaba de abrir
+    const { d } = await montar({
+      ...conAvisos,
+      ALERTA_SIN_MENSAJES_MINUTOS: "60",
+      HORARIO_INICIO: "08:00",
+      HORARIO_FIN: "17:00",
+      HORARIO_DIAS: "0,1,2,3,4,5,6",
+    });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(61 * MIN);
+    await d.vigilar();
+    expect(avisos().filter((t) => t.includes("No entra ningún mensaje de clientes"))).toHaveLength(1);
+    avanzar(MIN);
+    await d.marcarEntrante("50760261919");
+    avanzar(30_000);
+    await d.vigilar();
+    expect(avisos().some((t) => t.includes("Volvieron a entrar mensajes de clientes"))).toBe(true);
+  });
+
+  it("el chat de los avisos también puede llamarse ALERTA_TELEGRAM_CHAT_ID (como en el Worker de Juan)", async () => {
+    const { d } = await montar({ TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT_ID: "-100888" });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).aviso_telegram).toMatchObject({ configurado: true });
+    await d.anotarIlegibles(5, "1");
+    await d.vigilar(); // sordera: avisa
+    const envio = telegram.mock.calls.find((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/"));
+    expect(JSON.parse(String((envio as any)[1].body)).chat_id).toBe("-100888");
+  });
+});
