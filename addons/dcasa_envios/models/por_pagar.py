@@ -7,33 +7,42 @@ choferes externos: el de siempre sale de una vez y quien paga puede escoger otro
 
 * **Los ajustes** (de la empresa, vacíos de fábrica; los cambian Gerencia y contabilidad desde Envíos › Ajustes de
   envíos por pagar o con ``cambiar_ajustes_de_envios_por_pagar``): la **cuenta de los envíos por pagar** (solo una
-  cuenta de pasivo corriente o no corriente, nunca la de proveedores; el número lo escoge la contadora: PENDIENTE), el
-  **chofer de siempre** (el que sale de una vez al pagar) y el **diario con que se le paga** (banco o efectivo). Con la
-  cuenta vacía, el envío se factura como siempre (como venta) y nada de esto corre.
+  cuenta de pasivo corriente o no corriente de la empresa; nunca la de proveedores, la de un impuesto ni la de
+  anticipos de clientes; el número lo escoge la contadora: PENDIENTE), el **chofer de siempre** (el que sale de una vez
+  al pagar) y el **diario con que se le paga** (banco o efectivo). Con la cuenta vacía, el envío se factura como venta.
 * **La factura** sigue llevando el envío (el cliente paga productos y envío), pero con la cuenta puesta sus líneas (las
   de ``_dcasa_es_envio``: el envío y, si la hay, la línea de la promoción; no el «Retiro en tienda» en $0) van a esa
-  cuenta de pasivo y no a ventas (``_prepare_invoice_line``). El ITBMS, si la línea lo lleva, sigue yendo a su cuenta de
-  impuesto: al pasivo va el monto sin ITBMS. El estado de resultados ya no lo cuenta como venta; el balance general lo
-  muestra como su propia fila del pasivo.
-* **Pagarle al chofer:** cuando Bodega valida la salida de una entrega cuya venta llevó envío a esa cuenta, con los
-  tres ajustes puestos, queda un **envío por pagar** (``dcasa.envio.por.pagar``) por lo que las facturas le
-  acreditaron a la cuenta. Nunca hace fallar la entrega. Lo confirma una persona de contabilidad o Gerencia: en la
-  pantalla (Envíos › Envíos por pagar, donde escoge o confirma el chofer que lo llevó) o con «Permitir» en Telegram
-  (al chofer de siempre; es una acción sensible de Brian, ``pagar_envio_al_chofer``). Al confirmar se hacen la factura
-  del proveedor al chofer (una línea contra la misma cuenta de pasivo, que queda en cero) y su pago con el diario de los
-  ajustes, como esa persona y sin ``sudo`` en la contabilidad.
-* **Una sola vez por venta:** un envío por pagar por venta (índice único; una entrega en dos partes no paga dos
-  veces) y la fila se bloquea antes de pagar: dos toques a la vez no duplican nada.
+  cuenta de pasivo y no a ventas, y quedan **marcadas** (``dcasa_envio_por_pagar`` en la línea del asiento). El cambio
+  de cuenta se hace al calcular la cuenta de la línea (``_compute_account_id``): sobrevive a «Actualizar impuestos y
+  cuentas» y a cambiar el producto en el borrador. La nota de crédito («Revertir») copia la cuenta y la marca. El ITBMS,
+  si la línea lo lleva, sigue yendo a su cuenta de impuesto: al pasivo va el monto sin ITBMS.
+* **Lo que se le debe sale de las líneas marcadas**, no del ajuste de hoy: cambiar o vaciar la cuenta no deja nada
+  varado (se paga contra la cuenta donde quedó cada línea) ni abre una diferencia falsa en el Inicio. Cada venta cuenta
+  solo las líneas de SUS renglones: una factura de dos ventas no paga dos veces.
+* **El envío por pagar** (``dcasa.envio.por.pagar``) aparece cuando la venta tiene líneas marcadas y su entrega ya
+  salió: al validar la salida o, si la factura se publica después, al publicarla. Aparece aunque falten el chofer o el
+  diario (esos dos solo hacen falta para PAGAR, y pagar dice cuál falta). Nunca hace fallar la entrega ni la factura.
+* **Pagarle al chofer** lo confirma una persona de contabilidad o Gerencia: en la pantalla (Envíos › Envíos por pagar,
+  donde escoge o confirma el chofer que lo llevó) o con «Permitir» en Telegram (al chofer de siempre; es una acción
+  sensible de Brian, ``pagar_envio_al_chofer``; el aviso sale DESPUÉS del commit). Al confirmar se hacen la factura del
+  proveedor al chofer (contra la misma cuenta de pasivo donde quedó el envío, que queda en cero) y su pago con el diario
+  de los ajustes, como esa persona y sin ``sudo`` en la contabilidad.
+* **Una sola vez por venta:** un envío por pagar por venta (índice único) y la fila se bloquea antes de pagar: si dos
+  personas pagan a la vez, a la segunda le dice que ya se pagó.
 * **Si la factura cambió** después del despacho (una nota de crédito, otra factura), no se paga nada: el monto ya no es
   el que se le enseñó a la persona. Qué se le paga al chofer en ese caso lo deciden Gerencia y la contadora (no hay
   regla todavía; ver docs/CONTABILIDAD.md).
 """
 import logging
+from collections import defaultdict
 
-from odoo import Command, api, fields, models
+from psycopg2 import errors as errores_pg
+
+from odoo import SUPERUSER_ID, Command, api, fields, models
 from odoo.addons.dcasa_brian.models.herramientas_comun import moneda
 from odoo.addons.dcasa_invoice.models import lineas as lineas_factura
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools.sql import column_exists, create_column
 
 _logger = logging.getLogger(__name__)
 
@@ -42,6 +51,8 @@ GRUPO_PAGA = 'account.group_account_user'
 # Solo pasivo: «por pagar» (``liability_payable``) no, porque Odoo usa esa cuenta para el saldo de los proveedores.
 TIPOS_PASIVO = ('liability_current', 'liability_non_current')
 TIPOS_DIARIO = ('bank', 'cash')
+# Las facturas de cliente: solo ahí el envío va a la cuenta de los envíos por pagar.
+FACTURAS_DE_CLIENTE = ('out_invoice', 'out_refund')
 ESTADOS = [('por_pagar', 'Por pagar'), ('pagado', 'Pagado')]
 # A cuántas personas (con Telegram vinculado) les llega el aviso con «Permitir».
 MAX_AVISOS = 10
@@ -79,12 +90,9 @@ class ResCompanyEnviosPorPagar(models.Model):
                 raise ValidationError(self.env._(
                     'La cuenta de los envíos por pagar tiene que ser de pasivo (corriente o no corriente): %s no lo '
                     'es.', cuenta.display_name))
-            Cuentas = self.env['account.account'].sudo()
-            if cuenta and not Cuentas.search_count(
-                    [*Cuentas._check_company_domain(empresa), ('id', '=', cuenta.id)], limit=1):
-                raise ValidationError(self.env._(
-                    'La cuenta de los envíos por pagar tiene que ser de esta empresa: %s no lo es.',
-                    cuenta.display_name))
+            problema = cuenta and empresa._dcasa_envio_cuenta_no_sirve(cuenta)
+            if problema:
+                raise ValidationError(problema)
             diario = empresa.dcasa_envio_diario_id
             if diario and diario.type not in TIPOS_DIARIO:
                 raise ValidationError(self.env._(
@@ -95,14 +103,48 @@ class ResCompanyEnviosPorPagar(models.Model):
                     'El diario con que se le paga al chofer tiene que ser de esta empresa: %s no lo es.',
                     diario.display_name))
 
+    def _dcasa_envio_cuenta_no_sirve(self, cuenta):
+        """Por qué esa cuenta no sirve para los envíos por pagar (vacío: sirve; el tipo de cuenta se revisa aparte):
+        tiene que ser de esta empresa y no puede ser la de un impuesto (el ITBMS se mezclaría con lo del chofer) ni la
+        de anticipos de clientes."""
+        self.ensure_one()
+        empresa = self.sudo()
+        Cuentas = self.env['account.account'].sudo()
+        if not Cuentas.search_count([*Cuentas._check_company_domain(empresa), ('id', '=', cuenta.id)], limit=1):
+            return self.env._('La cuenta de los envíos por pagar tiene que ser de esta empresa: %s no lo es.',
+                              cuenta.display_name)
+        if self.env['account.tax.repartition.line'].sudo().search_count([('account_id', '=', cuenta.id)], limit=1):
+            return self.env._('La cuenta de los envíos por pagar no puede ser la de un impuesto: %s la usa un impuesto '
+                              '(el ITBMS se mezclaría con lo que se le debe al chofer).', cuenta.display_name)
+        if cuenta == empresa.downpayment_account_id:
+            return self.env._('La cuenta de los envíos por pagar no puede ser la de los anticipos de clientes: %s lo '
+                              'es.', cuenta.display_name)
+        return ''
+
     def _dcasa_envio_por_pagar_faltan(self):
-        """Los nombres de los ajustes que faltan para pagarle al chofer (vacío: están los tres)."""
+        """Los nombres de los ajustes que están vacíos (vacío: están los tres)."""
         self.ensure_one()
         empresa = self.sudo()
         nombres = {'dcasa_envio_cuenta_pasivo_id': 'la cuenta de los envíos por pagar',
                    'dcasa_envio_chofer_id': 'el chofer de siempre',
                    'dcasa_envio_diario_id': 'el diario con que se le paga'}
         return [texto for campo, texto in nombres.items() if not empresa[campo]]
+
+    def _dcasa_envio_faltan_para_pagar(self, chofer=None):
+        """Lo que falta para PAGARLE al chofer: el diario y, si no se dijo quién lo llevó, el chofer de siempre. La
+        cuenta no: se paga contra la cuenta donde quedó cada envío, aunque hoy el ajuste esté vacío o sea otra."""
+        self.ensure_one()
+        empresa = self.sudo()
+        faltan = []
+        if not (chofer or empresa.dcasa_envio_chofer_id):
+            faltan.append('el chofer de siempre (o escoger quién lo llevó)')
+        if not empresa.dcasa_envio_diario_id:
+            faltan.append('el diario con que se le paga')
+        return faltan
+
+    def _dcasa_envio_texto_faltan(self, faltan):
+        return self.env._('Para pagarle al chofer falta: %s. Ponlo en Envíos › Ajustes de envíos por pagar (o con '
+                          'cambiar_ajustes_de_envios_por_pagar).', ', '.join(faltan))
 
     def _dcasa_envio_por_pagar_poner(self, cuenta, chofer, diario):
         """Escribe los tres ajustes (quien llama ya comprobó el permiso: escribir en la empresa es de administradores,
@@ -132,20 +174,99 @@ class SaleOrderLineEnviosPorPagar(models.Model):
     _inherit = 'sale.order.line'
 
     def _prepare_invoice_line(self, **optional_values):
-        """Con la cuenta puesta, el envío de la factura va al pasivo «envíos por pagar», no a ventas. El «Retiro en
-        tienda» ($0) no es un envío que se le pague a nadie: se queda como está."""
+        """Con la cuenta puesta, el envío de la factura va al pasivo «envíos por pagar», no a ventas, y la línea queda
+        marcada. El «Retiro en tienda» ($0) no es un envío que se le pague a nadie: se queda como está."""
         valores = super()._prepare_invoice_line(**optional_values)
-        if (not self.display_type and valores.get('display_type', 'product') == 'product'
-                and self._dcasa_es_envio() and not self._dcasa_es_retiro()):
-            cuenta = self.order_id.company_id.sudo().dcasa_envio_cuenta_pasivo_id
+        if not self.display_type and valores.get('display_type', 'product') == 'product':
+            cuenta = self._dcasa_cuenta_de_envio_por_pagar()
             if cuenta:
-                valores['account_id'] = cuenta.id
+                valores.update(account_id=cuenta.id, dcasa_envio_por_pagar=True)
         return valores
+
+    def _dcasa_cuenta_de_envio_por_pagar(self):
+        """La cuenta de los envíos por pagar si esta línea es un envío que se le paga al chofer (vacía si no)."""
+        cuenta = self.env['account.account']
+        if len(self) != 1 or self.display_type or not self._dcasa_es_envio() or self._dcasa_es_retiro():
+            return cuenta
+        return self.order_id.company_id.sudo().dcasa_envio_cuenta_pasivo_id.sudo(False)
+
+
+class AccountMoveLineEnviosPorPagar(models.Model):
+    """La marca de la línea: «este envío se le debe al chofer». Se pone cuando la línea va a la cuenta de los envíos
+    por pagar y no depende del ajuste de hoy: lo que se le debe, el pago y el cuadre del Inicio salen de ella."""
+    _inherit = 'account.move.line'
+
+    dcasa_envio_por_pagar = fields.Boolean(
+        'Envío por pagar al chofer', compute='_compute_dcasa_envio_por_pagar', store=True, readonly=False,
+        precompute=True, copy=True,
+        help='La línea es un envío que fue a la cuenta de los envíos por pagar: se le debe al chofer, no es venta.')
+
+    def _auto_init(self):
+        """La columna se crea vacía (falso para todas las líneas que ya existen): calcularla al instalar recorrería
+        todos los asientos, y antes de esto ningún envío iba a la cuenta (en producción la cuenta está vacía)."""
+        if not column_exists(self.env.cr, 'account_move_line', 'dcasa_envio_por_pagar'):
+            create_column(self.env.cr, 'account_move_line', 'dcasa_envio_por_pagar', 'boolean')
+        return super()._auto_init()
+
+    def _dcasa_cuenta_de_envio(self):
+        """La cuenta de los envíos por pagar si esta línea de factura de cliente es un envío que se le paga al
+        chofer (vacía si no)."""
+        self.ensure_one()
+        if self.display_type != 'product' or self.move_id.move_type not in FACTURAS_DE_CLIENTE:
+            return self.env['account.account']
+        if not self.move_id.company_id.sudo().dcasa_envio_cuenta_pasivo_id:
+            return self.env['account.account']
+        for venta in self.sale_line_ids:
+            cuenta = venta._dcasa_cuenta_de_envio_por_pagar()
+            if cuenta:
+                return cuenta
+        return self.env['account.account']
+
+    @api.depends('account_id')
+    def _compute_dcasa_envio_por_pagar(self):
+        for linea in self:
+            cuenta = linea._dcasa_cuenta_de_envio()
+            linea.dcasa_envio_por_pagar = bool(cuenta) and linea.account_id == cuenta
+
+    def _compute_account_id(self):
+        """El envío va a la cuenta de los envíos por pagar también cuando Odoo vuelve a calcular la cuenta («Actualizar
+        impuestos y cuentas», otro producto en el borrador), y la marca se recalcula con ella."""
+        super()._compute_account_id()
+        for linea in self:
+            cuenta = linea._dcasa_cuenta_de_envio()
+            if cuenta:
+                linea.account_id = cuenta
+        existentes = self.filtered('id')
+        if existentes:
+            # La cuenta recalculada así no avisa a quienes dependen de ella: la marca se recalcula a mano.
+            self.env.add_to_compute(self._fields['dcasa_envio_por_pagar'], existentes)
+
+
+class AccountMoveEnviosPorPagar(models.Model):
+    _inherit = 'account.move'
+
+    def _post(self, soft=True):
+        """Si la factura con envío por pagar se publica cuando la entrega ya salió (un anticipo antes del despacho y la
+        factura final después, o se facturó tarde), queda el envío por pagar al publicarla. Nunca hace fallar la
+        factura: va en su propio savepoint y un error solo queda en el registro."""
+        publicados = super()._post(soft)
+        lineas = publicados.sudo().filtered(
+            lambda m: m.move_type in FACTURAS_DE_CLIENTE and m.state == 'posted').line_ids.filtered(
+            'dcasa_envio_por_pagar')
+        for orden in lineas.sale_line_ids.order_id:
+            try:
+                with self.env.cr.savepoint():
+                    self.env['dcasa.envio.por.pagar']._preparar_de_la_venta(orden)
+            except Exception:  # noqa: BLE001
+                _logger.warning('Envíos: no se pudo preparar el envío por pagar de %s al publicar la factura.',
+                                orden.name, exc_info=True)
+        return publicados
 
 
 class DcasaTableroEnvios(models.AbstractModel):
-    """El Inicio y Brian muestran los productos y los envíos por separado, y el cuadre con Contabilidad no ve una
-    diferencia falsa cuando el envío va a la cuenta de pasivo."""
+    """Los datos de las ventas traen los productos y los envíos por separado (Brian los dice en ``reporte_del_dia``; el
+    Inicio no los muestra: «preferiblemente no en el dashboard») y el cuadre con Contabilidad no ve una diferencia falsa
+    cuando el envío va a la cuenta de pasivo."""
     _inherit = 'dcasa.tablero'
 
     @api.model
@@ -166,10 +287,11 @@ class DcasaTableroEnvios(models.AbstractModel):
         return lineas.filtered(lambda linea: linea._dcasa_es_envio(de_flete))
 
     @api.model
-    def _cuentas_fuera_de_ingresos(self):
-        """La cuenta de los envíos por pagar: lo que la factura manda ahí no es venta (la lectura de los asientos la
-        hace ``dcasa_interfaz``, solo sobre facturas de cliente)."""
-        return super()._cuentas_fuera_de_ingresos() | self.env.companies.sudo().dcasa_envio_cuenta_pasivo_id
+    def _dominio_fuera_de_ingresos(self):
+        """Las líneas marcadas como envío por pagar: lo que la factura manda ahí no es venta, aunque hoy la cuenta del
+        ajuste sea otra o esté vacía (la lectura de los asientos la hace ``dcasa_interfaz``, solo en facturas de
+        cliente)."""
+        return [('dcasa_envio_por_pagar', '=', True)]
 
 
 class DcasaEnvioPorPagar(models.Model):
@@ -203,18 +325,20 @@ class DcasaEnvioPorPagar(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
-    def _monto_de_la_venta(self, orden):
-        """Lo que las facturas publicadas de la venta acreditaron a la cuenta de los envíos por pagar (en las líneas de
-        envío; una nota de crédito lo resta). Solo facturas de cliente: ``out_invoice``/``out_refund``."""
+    def _lineas_de_la_venta(self, orden):
+        """Las líneas marcadas como envío por pagar de las facturas de cliente publicadas de ESTA venta: solo las de sus
+        renglones (en una factura de dos ventas, cada una ve su envío). Una nota de crédito resta."""
         orden = orden.sudo()
-        cuenta = orden.company_id.dcasa_envio_cuenta_pasivo_id
-        if not cuenta:
-            return 0.0
-        facturas = orden.invoice_ids.filtered(
-            lambda m: m.move_type in ('out_invoice', 'out_refund') and m.state == 'posted')
-        lineas = facturas.line_ids.filtered(
-            lambda ln: ln.account_id == cuenta and any(sl._dcasa_es_envio() for sl in ln.sale_line_ids))
-        return orden.company_id.currency_id.round(-sum(lineas.mapped('balance')))
+        return orden.order_line.invoice_lines.filtered(
+            lambda ln: ln.dcasa_envio_por_pagar and ln.parent_state == 'posted'
+            and ln.move_id.move_type in FACTURAS_DE_CLIENTE and ln.sale_line_ids.order_id == orden)
+
+    @api.model
+    def _monto_de_la_venta(self, orden):
+        """Lo que las facturas publicadas de la venta acreditaron como envío por pagar (las líneas marcadas, en la
+        cuenta donde quedaron, aunque hoy el ajuste sea otra; una nota de crédito lo resta), sin ITBMS."""
+        orden = orden.sudo()
+        return orden.company_id.currency_id.round(-sum(self._lineas_de_la_venta(orden).mapped('balance')))
 
     def _monto_cambio(self):
         """El monto de hoy si ya no es el que quedó al despachar (una nota de crédito u otra factura de la venta);
@@ -236,31 +360,46 @@ class DcasaEnvioPorPagar(models.Model):
 
     @api.model
     def _preparar_de_la_entrega(self, entrega, avisar=True):
-        """El envío por pagar de la venta de esta entrega (ya despachada), si falta. Devuelve el registro o nada."""
+        """El envío por pagar de la venta de esta entrega (ya despachada), si falta y la venta tiene envío por pagar.
+        Aparece aunque falten el chofer o el diario (solo hacen falta para pagar); el aviso por Telegram, solo con los
+        dos puestos. Devuelve el registro o nada."""
         entrega = entrega.sudo()
         orden = entrega.sale_id
         if not orden or entrega.picking_type_code != 'outgoing' or entrega.state != 'done':
-            return self.browse()
-        empresa = orden.company_id
-        if empresa._dcasa_envio_por_pagar_faltan():
             return self.browse()
         if self.sudo().search_count([('orden_id', '=', orden.id)], limit=1):
             return self.browse()
         monto = self._monto_de_la_venta(orden)
         if monto <= 0:
             return self.browse()
+        empresa = orden.company_id
         registro = self.sudo().create({
             'name': self.env._('Envío de %(venta)s (%(entrega)s)', venta=orden.name, entrega=entrega.name),
             'orden_id': orden.id, 'entrega_id': entrega.id, 'company_id': empresa.id, 'monto': monto})
-        if avisar:
+        if avisar and not empresa._dcasa_envio_faltan_para_pagar():
             registro._avisar()
         return registro
 
+    @api.model
+    def _preparar_de_la_venta(self, orden, avisar=True):
+        """Lo mismo desde la venta (al publicar su factura): solo si su entrega ya salió."""
+        salidas = orden.sudo().picking_ids.filtered(
+            lambda p: p.picking_type_code == 'outgoing' and p.state == 'done')
+        if not salidas:
+            return self.browse()
+        return self._preparar_de_la_entrega(salidas.sorted('date_done')[-1:], avisar=avisar)
+
     def _referencia(self):
-        """Cómo se nombra este envío ante Brian: la entrega o, si no quedó, la venta."""
+        """Cómo se nombra este envío ante una persona: la entrega o, si no quedó, la venta."""
         self.ensure_one()
         registro = self.sudo()
         return registro.entrega_id.name or registro.orden_id.name
+
+    def _para_brian(self):
+        """Cómo se lo nombra a Brian sin ambigüedad: el número de registro de la venta (``#26``). Dos empresas pueden
+        tener una entrega con el mismo nombre."""
+        self.ensure_one()
+        return f'#{self.sudo().orden_id.id}'
 
     def _quien_paga_por_telegram(self):
         """Quienes pueden pagar y tienen Telegram vinculado (personas, no agentes de IA)."""
@@ -275,16 +414,18 @@ class DcasaEnvioPorPagar(models.Model):
 
     def _avisar(self):
         """A cada quien puede pagar, por Telegram: la tarjeta de la acción sensible con «Permitir» y «Rechazar» (al
-        chofer de siempre). La prepara Brian como esa persona (``canal='sistema'``); un aviso que falla no deshace
-        nada."""
+        chofer de siempre). La prepara Brian como esa persona (``canal='sistema'``); los mensajes salen DESPUÉS del
+        commit (``_mandar_avisos_despues``): Telegram no retiene la validación de la entrega y un aviso que falla no
+        deshace nada."""
         self.ensure_one()
         Enlace = self.env['brian.telegram.enlace'].sudo()
         acciones = []
+        mensajes = []
         for persona in self._quien_paga_por_telegram():
             try:
                 with self.env.cr.savepoint():
                     respuesta = self.env['brian.herramientas'].with_user(persona).ejecutar(
-                        HERRAMIENTA, {'entrega': self._referencia()}, canal='sistema')
+                        HERRAMIENTA, {'entrega': self._para_brian()}, canal='sistema')
                 if not respuesta.get('requiere_confirmacion'):
                     continue
                 acciones.append(respuesta['accion_id'])
@@ -293,53 +434,93 @@ class DcasaEnvioPorPagar(models.Model):
                     'otro chofer, toca «Rechazar» y págalo desde Envíos › Envíos por pagar, donde escoges el chofer.',
                     entrega=self._referencia(), resumen=respuesta['resumen'])
                 for enlace in Enlace.search([('user_id', '=', persona.id), ('activo', '=', True)]):
-                    Enlace._enviar(enlace.chat_id, texto, botones=Enlace._botones(respuesta['accion_id']))
+                    mensajes.append((enlace.chat_id, texto, respuesta['accion_id']))
             except Exception:  # noqa: BLE001 — un aviso nunca tumba la entrega
                 _logger.warning('Envíos: no se pudo avisar del pago al chofer de %s.', self.orden_id.name,
                                 exc_info=True)
         self.sudo().avisos = acciones
+        self._mandar_avisos_despues(mensajes)
         return acciones
+
+    def _mandar_avisos_despues(self, mensajes):
+        """Manda ``[(chat_id, texto, accion_id)]`` por Telegram después del commit, con su propia conexión (como la
+        Zona de Ataque): Telegram puede tardar y la entrega no lo espera. Sin commit (se deshizo), no sale nada."""
+        if not mensajes:
+            return
+        registro = self.env.registry
+
+        def mandar():
+            try:
+                with registro.cursor() as cr:
+                    Enlace = api.Environment(cr, SUPERUSER_ID, {})['brian.telegram.enlace']
+                    for chat_id, texto, accion_id in mensajes:
+                        try:
+                            Enlace._enviar(chat_id, texto, botones=Enlace._botones(accion_id))
+                        except Exception:  # noqa: BLE001 — un aviso que falla no afecta nada
+                            _logger.warning('Envíos: no se pudo mandar un aviso de pago al chofer.', exc_info=True)
+            except Exception:  # noqa: BLE001
+                _logger.warning('Envíos: no se pudieron mandar los avisos de pago al chofer.', exc_info=True)
+        self.env.cr.postcommit.add(mandar)
 
     # ------------------------------------------------------------------
     # Pagar (como la persona)
     # ------------------------------------------------------------------
 
+    def _bloquear(self):
+        """Bloquea la fila sin esperar. ``False`` si otra persona la tiene bloqueada (lo está pagando en este momento)
+        o la cambió después de que empezó esta transacción (ya la pagó): el pago de ella es el que vale."""
+        try:
+            with self.env.cr.savepoint(flush=False):
+                self.env.cr.execute('SELECT id FROM dcasa_envio_por_pagar WHERE id = %s FOR UPDATE NOWAIT', [self.id])
+        except (errores_pg.LockNotAvailable, errores_pg.SerializationFailure):
+            return False
+        return True
+
     def _pagar(self, chofer=None):
         """Factura del proveedor al chofer y su pago, como la persona (contabilidad o Gerencia), sin ``sudo`` en la
         contabilidad. ``chofer``: a quién se le paga (sin decirlo, el chofer de siempre de los ajustes). Una sola vez:
-        la fila se bloquea y, si ya estaba pagado, no se repite nada."""
+        la fila se bloquea y, si ya estaba pagado (o otra persona lo está pagando), no se repite nada. Se paga contra la
+        cuenta donde quedó cada envío (las líneas marcadas), aunque hoy el ajuste sea otra cuenta o esté vacío."""
         self.ensure_one()
         if not puede_pagar(self.env.user):
             raise AccessError(self.env._('Pagarle el envío al chofer es de contabilidad: lo hacen Gerencia o '
                                          'contabilidad.'))
-        self.env.cr.execute('SELECT id FROM dcasa_envio_por_pagar WHERE id = %s FOR UPDATE', [self.id])
-        self.invalidate_recordset()
         registro = self.sudo()
         orden = registro.orden_id
+        if not self._bloquear():
+            return {'repetido': True, 'mensaje': self.env._(
+                'El envío de %s ya se pagó o lo está pagando otra persona en este mismo momento: no hice otro pago. '
+                'Revisa Envíos › Envíos por pagar en un momento.', orden.name)}
+        self.invalidate_recordset()
         if registro.estado == 'pagado':
             return {'repetido': True, 'mensaje': self.env._(
                 'El envío de %(venta)s ya se le pagó al chofer (%(factura)s, lo pagó %(quien)s): no hice otro pago.',
                 venta=orden.name, factura=registro.factura_id.name, quien=registro.pagado_por.name)}
         empresa = registro.company_id
-        faltan = empresa._dcasa_envio_por_pagar_faltan()
+        faltan = empresa._dcasa_envio_faltan_para_pagar(chofer)
         if faltan:
-            raise UserError(self.env._('Faltan los ajustes de envíos por pagar: %s. Ponlos en Envíos › Ajustes de '
-                                       'envíos por pagar.', ', '.join(faltan)))
+            raise UserError(empresa._dcasa_envio_texto_faltan(faltan))
         vivo = self._monto_cambio()
         if vivo is not None:
             raise UserError(self._texto_monto_cambio(vivo))
         ajustes = empresa.sudo()
-        cuenta, diario = ajustes.dcasa_envio_cuenta_pasivo_id, ajustes.dcasa_envio_diario_id
+        diario = ajustes.dcasa_envio_diario_id
         chofer = chofer or ajustes.dcasa_envio_chofer_id.sudo(False)
+        por_cuenta = defaultdict(float)
+        for linea in self._lineas_de_la_venta(orden):
+            por_cuenta[linea.account_id.id] -= linea.balance
+        moneda_empresa = empresa.currency_id
+        nombre = self.env._('Envío de %(venta)s (%(entrega)s)', venta=orden.name,
+                            entrega=registro.entrega_id.name or '—')
         hoy = fields.Date.context_today(self)
         Movimiento = self.env['account.move'].with_company(empresa)
         factura = Movimiento.create({
             'move_type': 'in_invoice', 'partner_id': chofer.id, 'invoice_date': hoy,
             'ref': self.env._('Envío %s', orden.name), 'invoice_origin': orden.name,
             'invoice_line_ids': [Command.create({
-                'name': self.env._('Envío de %(venta)s (%(entrega)s)', venta=orden.name,
-                                   entrega=registro.entrega_id.name or '—'),
-                'account_id': cuenta.id, 'quantity': 1, 'price_unit': registro.monto, 'tax_ids': [Command.clear()]})],
+                'name': nombre, 'account_id': cuenta_id, 'quantity': 1, 'price_unit': moneda_empresa.round(monto),
+                'tax_ids': [Command.clear()]})
+                for cuenta_id, monto in por_cuenta.items() if not moneda_empresa.is_zero(monto)],
         })
         factura.action_post()
         pagos = self.env['account.payment.register'].with_company(empresa).with_context(
@@ -388,8 +569,8 @@ class StockPickingEnviosPorPagar(models.Model):
     _inherit = 'stock.picking'
 
     def _action_done(self):
-        """Al validar la salida, queda el envío por pagar al chofer (si hay ajustes y envío). Nunca hace fallar la
-        entrega: va en su propio savepoint y un error solo queda en el registro."""
+        """Al validar la salida, queda el envío por pagar al chofer (si la venta llevó envío por pagar). Nunca hace
+        fallar la entrega: va en su propio savepoint y un error solo queda en el registro."""
         resultado = super()._action_done()
         for entrega in self.filtered(lambda p: p.state == 'done' and p.picking_type_code == 'outgoing'
                                      and p.sale_id):
@@ -415,11 +596,18 @@ class DcasaEnvioPorPagarPago(models.TransientModel):
     monto = fields.Monetary(related='registro_id.monto')
     currency_id = fields.Many2one(related='registro_id.currency_id')
     chofer_id = fields.Many2one(
-        'res.partner', 'Chofer', required=True,
-        default=lambda self: self.env.company.sudo().dcasa_envio_chofer_id.sudo(False),
+        'res.partner', 'Chofer', required=True, default=lambda self: self._chofer_de_siempre(),
         help='A quién se le paga este envío: sale el chofer de siempre (Ajustes de envíos por pagar). Cámbialo si lo '
              'llevó otro.')
     diario = fields.Char('Se paga por', compute='_compute_diario')
+
+    @api.model
+    def _chofer_de_siempre(self):
+        """El chofer de siempre de la empresa del ENVÍO (no la empresa en que está quien paga)."""
+        registro = self.env['dcasa.envio.por.pagar'].sudo().browse(
+            self.env.context.get('default_registro_id')).exists()
+        empresa = registro.company_id or self.env.company
+        return empresa.sudo().dcasa_envio_chofer_id.sudo(False)
 
     @api.depends('registro_id')
     def _compute_diario(self):
@@ -437,12 +625,13 @@ class DcasaEnvioPorPagarPago(models.TransientModel):
         registro.check_access('read')
         self.chofer_id.check_access('read')
         respuesta = self.env['brian.herramientas'].ejecutar(
-            HERRAMIENTA, {'entrega': registro._referencia(), 'chofer': f'#{self.chofer_id.id}'}, canal='chat',
+            HERRAMIENTA, {'entrega': registro._para_brian(), 'chofer': f'#{self.chofer_id.id}'}, canal='chat',
             confirmado=True)
         if not respuesta.get('ok'):
             raise UserError(respuesta.get('error') or self.env._('No se pudo pagar.'))
         return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
-            'type': 'success', 'message': respuesta['datos'].get('mensaje'), 'sticky': False,
+            'type': 'warning' if respuesta['datos'].get('repetido') else 'success',
+            'message': respuesta['datos'].get('mensaje'), 'sticky': False,
             'next': {'type': 'ir.actions.act_window_close'}}}
 
 

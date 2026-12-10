@@ -21,7 +21,8 @@ from .por_pagar import ESTADOS, GRUPO_PAGA, SIN_PERMISO, TIPOS_DIARIO, TIPOS_PAS
 
 QUIEN_PAGA = (GRUPO_PAGA,)
 MAX_FILAS = 50
-PARAM_ENTREGA = {'type': 'string', 'description': 'La entrega (WH/OUT/00012) o la venta (S00026).'}
+PARAM_ENTREGA = {'type': 'string', 'description': 'La entrega (WH/OUT/00012), la venta (S00026) o el número de '
+                                                  'registro de la venta (#26).'}
 # Pagarle al chofer y cambiar la cuenta de los envíos: nunca un agente de IA.
 BLOQUEADAS_A_AGENTES = frozenset({'pagar_envio_al_chofer', 'cambiar_ajustes_de_envios_por_pagar'})
 MENSAJE_AGENTES = ('Un agente de IA nunca le paga el envío al chofer ni cambia la cuenta de los envíos por pagar: lo '
@@ -36,22 +37,35 @@ class BrianHerramientasEnviosPorPagar(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def _b_envio_por_pagar(self, texto, crear=False):
-        """El envío por pagar de la entrega o la venta que se dijo. Sin crear: solo revisa que se pueda pagar (lanza
-        ``BrianError`` con el porqué) y devuelve el registro si ya existe. ``crear``: si falta, lo prepara (sin aviso).
-        """
+    def _b_venta_del_envio(self, texto):
+        """La venta de la que se habla, en las empresas de la persona: por el número de registro de la venta (``#26``,
+        así la mandan la pantalla y el aviso de Telegram: dos empresas pueden tener una entrega con el mismo nombre),
+        por la entrega o por la venta."""
         texto = str(texto or '').strip()
         if not texto:
             raise BrianError('Dime la entrega (WH/OUT/00012) o la venta (S00026).')
         empresas = self.env.companies.ids
-        entrega = self.env['stock.picking'].sudo().search([
-            ('name', '=ilike', texto), ('picking_type_code', '=', 'outgoing'), ('company_id', 'in', empresas)],
-            limit=2)
-        orden = entrega.sale_id if len(entrega) == 1 else self.env['sale.order'].sudo().search(
-            [('name', '=ilike', texto), ('company_id', 'in', empresas)], limit=2)
+        Ventas = self.env['sale.order'].sudo()
+        exacto = re.fullmatch(r'#\s*(\d+)', texto)
+        if exacto:
+            orden = Ventas.search([('id', '=', int(exacto.group(1))), ('company_id', 'in', empresas)])
+        else:
+            entrega = self.env['stock.picking'].sudo().search([
+                ('name', '=ilike', texto), ('picking_type_code', '=', 'outgoing'), ('company_id', 'in', empresas)],
+                limit=2)
+            orden = entrega.sale_id if len(entrega) == 1 else Ventas.search(
+                [('name', '=ilike', texto), ('company_id', 'in', empresas)], limit=2)
         if len(orden) != 1:
             raise BrianError(f'No encontré la entrega ni la venta «{texto}». Dime el número exacto (WH/OUT/00012 o '
                              'S00026).')
+        return orden
+
+    @api.model
+    def _b_envio_por_pagar(self, texto, crear=False):
+        """El envío por pagar de la entrega o la venta que se dijo. Sin crear: solo revisa que haya algo que pagar
+        (lanza ``BrianError`` con el porqué) y devuelve el registro si ya existe. ``crear``: si falta, lo prepara (sin
+        aviso). Que falten el chofer o el diario se revisa al pagar, no aquí."""
+        orden = self._b_venta_del_envio(texto)
         PorPagar = self.env['dcasa.envio.por.pagar']
         registro = PorPagar.sudo().search([('orden_id', '=', orden.id)], limit=1)
         if registro:
@@ -60,10 +74,6 @@ class BrianHerramientasEnviosPorPagar(models.AbstractModel):
         if not salidas:
             raise BrianError(f'{orden.name} todavía no sale de bodega: el envío se le paga al chofer cuando Bodega '
                              'valida la entrega.')
-        faltan = orden.company_id._dcasa_envio_por_pagar_faltan()
-        if faltan:
-            raise BrianError('Faltan los ajustes de envíos por pagar: ' + ', '.join(faltan) + '. Ponlos en Envíos › '
-                             'Ajustes de envíos por pagar (o con cambiar_ajustes_de_envios_por_pagar).')
         if PorPagar._monto_de_la_venta(orden) <= 0:
             raise BrianError(f'La factura de {orden.name} no llevó envío a la cuenta de los envíos por pagar: no hay '
                              'nada que pagarle al chofer por aquí. Si se facturó antes de poner la cuenta, su envío '
@@ -109,6 +119,9 @@ class BrianHerramientasEnviosPorPagar(models.AbstractModel):
             if nueva_cuenta.account_type not in TIPOS_PASIVO:
                 raise BrianError(f'{nueva_cuenta.display_name} no es una cuenta de pasivo (corriente o no corriente): '
                                  'los envíos por pagar van a una de pasivo.')
+            problema = self.env.company._dcasa_envio_cuenta_no_sirve(nueva_cuenta)
+            if problema:
+                raise BrianError(problema)
         nuevo_chofer = empresa.dcasa_envio_chofer_id.sudo(False)
         if chofer:
             nuevo_chofer = self._b_contacto(chofer, 'chofer')
@@ -121,7 +134,7 @@ class BrianHerramientasEnviosPorPagar(models.AbstractModel):
     @api.model
     def _b_ajustes_envios(self):
         empresa = self.env.company.sudo()
-        faltan = empresa._dcasa_envio_por_pagar_faltan()
+        faltan = empresa._dcasa_envio_faltan_para_pagar()
         return {
             'cuenta': empresa.dcasa_envio_cuenta_pasivo_id.display_name or 'vacía (PENDIENTE: la escoge la contadora)',
             'chofer_de_siempre': empresa.dcasa_envio_chofer_id.display_name or 'vacío',
@@ -129,8 +142,12 @@ class BrianHerramientasEnviosPorPagar(models.AbstractModel):
             'envio_en_la_factura': ('va a la cuenta de los envíos por pagar (no es venta)'
                                     if empresa.dcasa_envio_cuenta_pasivo_id else
                                     'se factura como venta (falta la cuenta)'),
-            'pago_al_despachar': ('se prepara al validar la entrega' if not faltan else
-                                  'no se prepara: falta ' + ', '.join(faltan)),
+            'pago_al_despachar': (
+                'sin la cuenta no queda nada nuevo por pagar (lo ya facturado con una cuenta sí se paga)'
+                if not empresa.dcasa_envio_cuenta_pasivo_id else
+                'se prepara al validar la entrega (o al publicar la factura, si la entrega ya salió) y se avisa por '
+                'Telegram' if not faltan else
+                'se prepara igual, pero para pagarlo falta: ' + ', '.join(faltan)),
         }
 
     # ------------------------------------------------------------------
@@ -224,8 +241,8 @@ class BrianPoliticaEnviosPorPagar(models.AbstractModel):
     _inherit = 'brian.politica'
 
     def _verificar_pagar_envio_al_chofer(self, argumentos):
-        """Quien paga es contabilidad o Gerencia; la venta salió de bodega, hay ajustes y envío; no está pagado; el
-        monto sigue siendo el del despacho; el chofer existe."""
+        """Quien paga es contabilidad o Gerencia; la venta salió de bodega y tiene envío por pagar; no está pagado; el
+        monto sigue siendo el del despacho; están el diario y el chofer (el de siempre o el que se dijo, que existe)."""
         if not puede_pagar(self.env.user):
             raise BrianError(SIN_PERMISO)
         Herramientas = self.env['brian.herramientas']
@@ -237,8 +254,11 @@ class BrianPoliticaEnviosPorPagar(models.AbstractModel):
             vivo = registro._monto_cambio()
             if vivo is not None:
                 raise BrianError(registro._texto_monto_cambio(vivo))
-        if argumentos.get('chofer'):
-            Herramientas._b_chofer(argumentos['chofer'])
+        chofer = Herramientas._b_chofer(argumentos['chofer']) if argumentos.get('chofer') else None
+        empresa = Herramientas._b_venta_del_envio(argumentos.get('entrega')).company_id
+        faltan = empresa._dcasa_envio_faltan_para_pagar(chofer)
+        if faltan:
+            raise BrianError(empresa._dcasa_envio_texto_faltan(faltan))
 
     def _resumir_pagar_envio_al_chofer(self, argumentos):
         Herramientas = self.env['brian.herramientas']
@@ -247,17 +267,17 @@ class BrianPoliticaEnviosPorPagar(models.AbstractModel):
         if registro:
             orden, entrega, monto = registro.orden_id, registro.entrega_id, registro.monto
         else:
-            texto = str(argumentos.get('entrega') or '').strip()
-            entrega = self.env['stock.picking'].sudo().search([('name', '=ilike', texto)], limit=1)
-            orden = entrega.sale_id or self.env['sale.order'].sudo().search([('name', '=ilike', texto)], limit=1)
+            orden = Herramientas._b_venta_del_envio(argumentos.get('entrega'))
+            entrega = orden.picking_ids.filtered(
+                lambda p: p.picking_type_code == 'outgoing' and p.state == 'done').sorted('date_done')[-1:]
             monto = PorPagar._monto_de_la_venta(orden)
         ajustes = orden.company_id.sudo()
+        cuentas = ', '.join(PorPagar._lineas_de_la_venta(orden).account_id.mapped('display_name'))
         chofer = Herramientas._b_chofer_del_pago(registro or orden, argumentos.get('chofer'))
         return '\n'.join((
             f'Pagarle al chofer el envío de {orden.name}'
             + (f' (entrega {entrega.name}' if entrega else ' (') + f', cliente {orden.partner_id.display_name}).',
-            f'• Factura del proveedor a {chofer.display_name} por {moneda(monto)}, contra la cuenta '
-            f'{ajustes.dcasa_envio_cuenta_pasivo_id.display_name}.',
+            f'• Factura del proveedor a {chofer.display_name} por {moneda(monto)}, contra la cuenta {cuentas}.',
             f'• Pago de {moneda(monto)} por {ajustes.dcasa_envio_diario_id.display_name}.',
             '• Una sola vez: si ya se pagó, no se repite.'))
 

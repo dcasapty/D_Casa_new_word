@@ -10,4 +10,5 @@ from . import (  # noqa: F401
     test_por_pagar,
     test_promocion,
     test_promocion_motor,
+    test_revision_envios_por_pagar,
 )

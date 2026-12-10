@@ -360,18 +360,27 @@ pagarles; si no, se inflaría la contabilidad». Lo que el cliente paga por el e
 El detalle para la contadora (qué asienta cada paso) está en
 [CONTABILIDAD.md](CONTABILIDAD.md#el-envío-no-es-venta-envíos-por-pagar-al-chofer-para-la-contadora).
 
-- **Envíos › Ajustes de envíos por pagar** (Gerencia y contabilidad): la cuenta de pasivo (la escoge la contadora), el
-  chofer de siempre y el diario con que se le paga. **Vacíos de fábrica: con la cuenta vacía todo sigue como hoy.**
+- **Envíos › Ajustes de envíos por pagar** (Gerencia y contabilidad): la cuenta de pasivo (la escoge la contadora; no
+  sirven la de proveedores, la de un impuesto ni la de anticipos de clientes), el chofer de siempre y el diario con que
+  se le paga. **Vacíos de fábrica: con la cuenta vacía todo sigue como hoy.**
 - Con la cuenta puesta, la factura del cliente sigue igual (productos y envío), pero las líneas de envío (el envío por
-  zona, el de la tienda web, el flete y la línea de la promoción) van a esa cuenta y no a ventas. El «Retiro en tienda»
-  ($0) no es un envío por pagar.
-- Cuando Bodega valida la entrega queda **un envío por pagar por venta** (aunque salga en dos partes; nunca hace fallar
-  la entrega) y a quien puede pagar le llega por Telegram la tarjeta con «Permitir» al chofer de siempre.
+  zona, el de la tienda web, el flete y la línea de la promoción) van a esa cuenta y no a ventas, y **quedan marcadas**
+  en el asiento. Lo que se le debe al chofer sale de las líneas marcadas: cambiar o vaciar la cuenta después no deja
+  nada varado (se paga contra la cuenta donde quedó), la nota de crédito lleva la marca y una factura de varias ventas
+  deja a cada venta con su envío. El «Retiro en tienda» ($0) no es un envío por pagar.
+- Cuando Bodega valida la entrega (o, si la factura se publica después, al publicarla) queda **un envío por pagar por
+  venta** (aunque salga en dos partes; nunca hace fallar la entrega ni la factura). Aparece aunque falten el chofer o el
+  diario: esos dos solo hacen falta para pagarlo, y pagar dice cuál falta. Con los dos puestos, a quien puede pagar le
+  llega por Telegram (después de guardar la entrega) la tarjeta con «Permitir» al chofer de siempre.
 - **Envíos › Envíos por pagar** (Gerencia y contabilidad): «Pagar al chofer» deja **escoger el chofer que lo llevó**
-  (D'CASA trabaja con varios choferes externos) y hace la factura del proveedor y el pago. Una sola vez por venta.
-- Promoción del envío gratis: al chofer se le paga lo que pagó el cliente (con el envío gratis, nada). **Pregunta
-  abierta para la dueña** (abajo).
-- En el Inicio, debajo de las ventas y solo si hubo envíos: «Productos $… · Envíos $…» (la cifra grande no cambia).
+  (D'CASA trabaja con varios choferes externos; sale el chofer de siempre de la empresa del envío) y hace la factura del
+  proveedor y el pago. Una sola vez por venta: si dos personas lo pagan a la vez, a la segunda le dice que ya se pagó.
+- Promoción del envío gratis: al chofer se le paga lo que pagó el cliente (con el envío gratis, $0; con una promoción
+  que solo rebaja, el envío menos la rebaja). **No encender la cuenta durante una promoción de envío gratis hasta que la
+  dueña decida** qué se le paga al chofer en ese caso (pregunta abierta, abajo).
+- **El Inicio no cambia** («preferiblemente no en el dashboard», la dueña): no hay línea aparte de productos y envíos;
+  el cuadre con Contabilidad resta las líneas marcadas. Brian (`reporte_del_dia`) sí da los productos y los envíos
+  aparte.
 
 Brian: `envios_por_pagar`, `pagar_envio_al_chofer` (sensible), `ver_ajustes_de_envios_por_pagar` y
 `cambiar_ajustes_de_envios_por_pagar` (sensible), de Gerencia y contabilidad (`account.group_account_user`; [BRIAN.md](BRIAN.md)).
@@ -379,8 +388,11 @@ Brian: `envios_por_pagar`, `pagar_envio_al_chofer` (sensible), `ver_ajustes_de_e
 Pruebas: `tests/test_por_pagar.py` (de fábrica vacío y como hoy; con la cuenta, el pasivo y su fila en el balance; el
 ITBMS; el retiro en tienda; la promoción gratis y la que solo rebaja; Telegram con «Permitir» y «Rechazar»; otro chofer
 desde la pantalla; una sola vez; la entrega en dos partes; el abono; Brian y el MCP; las notas de crédito antes y
-después de pagar; permisos, agentes de IA y sin sudo; los ajustes; el Inicio que separa y sigue cuadrando con
-Contabilidad).
+después de pagar; permisos, agentes de IA y sin sudo; los ajustes; el cuadre con Contabilidad) y
+`tests/test_revision_envios_por_pagar.py` (lo que encontró la revisión: la factura de dos ventas, cambiar o vaciar la
+cuenta, los ajustes a medias, el anticipo y la factura después del despacho, «Actualizar impuestos y cuentas», la nota
+de crédito con la marca, Telegram después del commit, el Inicio sin la línea, la venta por su número, el chofer de la
+empresa del envío, las cuentas que no sirven y dos personas que pagan a la vez).
 
 ```
 PGPASSWORD=odoo TEST_TAGS=/dcasa_envios scripts/test.sh dcasa_envios

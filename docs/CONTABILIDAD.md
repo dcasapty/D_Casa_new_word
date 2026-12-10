@@ -103,7 +103,8 @@ a nivel contable, que lo podamos ver en los balances». Código: `dcasa_envios/m
 
 La factura del cliente **no cambia** (lleva los productos y el envío, como siempre). Lo que cambia es **a qué cuenta va
 la línea del envío**: en vez de ventas, a una cuenta de pasivo, porque esa plata se le debe al chofer externo. Cuando
-Bodega despacha queda el **envío por pagar** de esa venta; pagarlo hace la factura del proveedor al chofer y el pago.
+Bodega despacha (o, si la factura se publica después, al publicarla) queda el **envío por pagar** de esa venta;
+pagarlo hace la factura del proveedor al chofer y el pago.
 
 ### Qué se configura (Envíos › Ajustes de envíos por pagar)
 
@@ -113,13 +114,30 @@ contadora** (el sistema no trae ni inventa ninguno).
 
 | Ajuste | Qué es | Reglas |
 |---|---|---|
-| **Cuenta de los envíos por pagar** | Donde queda lo cobrado por envío hasta pagárselo al chofer | Pasivo corriente o no corriente, de la misma empresa; **nunca** la de cuentas por pagar (proveedores) |
+| **Cuenta de los envíos por pagar** | Donde queda lo cobrado por envío hasta pagárselo al chofer | Pasivo corriente o no corriente, de la misma empresa; **nunca** la de cuentas por pagar (proveedores), la de un impuesto (la que usa el ITBMS) ni la de anticipos de clientes: el sistema no las acepta |
 | **Chofer de siempre** | El contacto al que se le hace la factura si nadie escoge otro | Cualquier contacto; al pagar desde la pantalla se puede escoger otro chofer (D'CASA trabaja con varios) |
 | **Diario con que se le paga al chofer** | De dónde sale la plata | Banco o efectivo |
 
 **Mientras la cuenta esté vacía todo sigue como hoy**: el envío de la factura va a ingresos (la cuenta del producto), al
 despachar no se prepara nada y Contabilidad no ve nada nuevo. Con la cuenta puesta pero sin chofer o sin diario, el
-envío ya va al pasivo, pero no se prepara el pago hasta completar los ajustes (Brian lo prepara al pagar).
+envío ya va al pasivo y el envío por pagar **aparece igual** en la lista al despachar (la lista dice todo lo que el
+balance dice que se debe); el chofer y el diario solo hacen falta para **pagarlo**, y pagar dice cuál falta. El aviso
+de Telegram sale solo con los dos puestos.
+
+**No encender la cuenta durante una promoción de envío gratis hasta que la dueña decida** qué se le paga al chofer en
+ese caso: con el envío gratis, el cliente no paga envío y al chofer le toca **$0** por esa venta (con una promoción que
+solo rebaja, el envío menos la rebaja). Si el chofer igual cobra su viaje, eso es un gasto de D'CASA y no sale de aquí.
+
+**La línea queda marcada.** Cada línea de envío que va a la cuenta queda marcada en el asiento («Envío por pagar al
+chofer»). Lo que se le debe, el pago y el cuadre del Inicio salen de esas líneas marcadas, **no del ajuste de hoy**:
+
+- **Cambiar o vaciar la cuenta después** no deja nada varado: lo ya facturado se le paga al chofer contra la cuenta
+  donde quedó (la vieja), que queda en cero; lo que se facture después va a la nueva (o a ventas, si se vació).
+- La **nota de crédito** («Revertir») copia la cuenta y la marca de la factura.
+- En el **borrador**, «Actualizar impuestos y cuentas» o cambiar el producto de la línea **no** devuelven el envío a
+  ventas; con la cuenta vaciada, «Actualizar impuestos y cuentas» sí lo devuelve (y le quita la marca).
+- **Una factura de varias ventas** (Caja selecciona varias y «Crear factura»): cada venta queda con **su** envío; una
+  venta sin envío facturada junto a otra que sí lo lleva no queda debiéndole nada al chofer.
 
 ### Qué asienta cada paso
 
@@ -132,8 +150,8 @@ factura; aquí no hay cifras.
 | **Factura con la promoción del envío gratis** | Cuentas por cobrar P + I | Ventas P · ITBMS I. En el pasivo, la línea del envío (haber E) y la de la promoción (debe E) se anulan: queda en cero y al despachar no hay nada que pagar |
 | **Promoción que solo rebaja (abono)** | Cuentas por cobrar P + (E − A) + I | Ventas P · ITBMS I · Envíos por pagar E − A (al chofer se le paga lo que pagó el cliente) |
 | **Retiro en tienda** (línea de envío en $0) | — | La línea en $0 sigue en ventas, sin monto; al despachar no queda nada por pagar |
-| **Bodega valida la entrega** | — | **Ningún asiento**: queda el registro «envío por pagar» de la venta (una sola vez, aunque salga en dos partes) |
-| **Se le paga al chofer: la factura del proveedor** | **Envíos por pagar E** | Cuentas por pagar del chofer E (sin impuestos: al chofer no se le cobra ITBMS) |
+| **Bodega valida la entrega** (o se publica la factura de una venta ya despachada) | — | **Ningún asiento**: queda el registro «envío por pagar» de la venta (una sola vez, aunque salga en dos partes) |
+| **Se le paga al chofer: la factura del proveedor** | **Envíos por pagar E** (la cuenta donde quedó el envío) | Cuentas por pagar del chofer E (sin impuestos: al chofer no se le cobra ITBMS) |
 | **Se le paga al chofer: el pago** (diario escogido) | Cuentas por pagar del chofer E | La cuenta de salida del método de pago del diario. De fábrica los métodos de Banco y Efectivo no tienen una (el sistema no se la pone), así que va a **«Pagos pendientes»** (la del plan de Panamá) y el pago queda «en proceso» hasta cruzarlo con la salida de la caja o del banco (Bancos › Conciliación, pestaña «Cobros y pagos sin movimiento»). La factura del chofer sí queda pagada |
 | **Nota de crédito de la venta** (la reversión copia las cuentas) | Ventas P · ITBMS I · **Envíos por pagar E** | Cuentas por cobrar P + E + I |
 
@@ -156,8 +174,9 @@ Lo que hay que saber:
 - **Nota de crédito después de pagarle**: el pago no se toca; la cuenta de los envíos queda **al debe** por E (en el
   balance, una fila del pasivo en negativo) hasta que Gerencia y la contadora decidan qué se hace (cobrárselo al chofer,
   dejarlo como gasto…). **No hay regla en el sistema: es pregunta abierta.**
-- **La factura se publicó después del despacho**: al despachar no había nada que pagar; Brian lo prepara cuando se le pide
-  pagarlo.
+- **La factura se publicó después del despacho** (se facturó tarde, o un anticipo antes y la factura final después): al
+  despachar no había nada que pagar; al publicar la factura aparece el envío por pagar (y llega el aviso). Si algo
+  fallara ahí, Brian lo prepara cuando se le pide pagarlo. Nunca hace fallar la factura.
 - **Lo facturado antes de poner la cuenta** no cambia: su envío se queda en ventas y al despacharlo no queda nada por
   pagar desde la cuenta (ese chofer se paga como hasta hoy).
 - **Factura hecha a mano, sin venta**, con el producto de flete: sigue yendo a ventas (no hay entrega de la que pagar).
@@ -168,24 +187,25 @@ Lo que hay que saber:
 - **Envíos › Envíos por pagar** (Gerencia y contabilidad): la lista con «Por pagar» y «Pagados», agrupable por chofer.
   «Pagar al chofer» abre una ventana para **escoger o confirmar el chofer** (de fábrica, el de siempre) y paga.
 - **Telegram**: al despachar le llega a quien puede pagar (y tiene su Telegram vinculado a Brian) la tarjeta con
-  «Permitir» y «Rechazar», al chofer de siempre. Si lo llevó otro chofer: «Rechazar» y pagarlo desde la pantalla.
+  «Permitir» y «Rechazar», al chofer de siempre. Sale **después** de guardar la entrega (Telegram no la retiene). Si lo
+  llevó otro chofer: «Rechazar» y pagarlo desde la pantalla.
 - **Brian**: `pagar_envio_al_chofer` (sensible: una persona la confirma). Ver [Brian](#brian).
 
 Pagarlo lo hace la persona que lo pide, con sus permisos (nunca con sudo sobre la contabilidad), **una sola vez por
-venta**; deja una nota en la venta con el chofer, el monto, el diario, la factura y quién pagó. Un error del pago
-**nunca** hace fallar la entrega. Los agentes de IA no pueden pagar ni cambiar los ajustes.
+venta**; deja una nota en la venta con el chofer, el monto, el diario, la factura y quién pagó. Si dos personas lo pagan
+al mismo tiempo, a la segunda le dice que ya se pagó (o que otra persona lo está pagando) y no hace otro pago. Un error
+del pago **nunca** hace fallar la entrega. Los agentes de IA no pueden pagar ni cambiar los ajustes.
 
 ### Inicio
 
-La cifra grande de ventas **no cambia** (sigue siendo lo facturado sin ITBMS, como la factura). Debajo, solo si hubo
-envíos en el periodo, una línea pequeña: **Productos $… · Envíos $…**. El «cuadre con Contabilidad» del Inicio resta lo
-que se fue a la cuenta de los envíos, así que no muestra una diferencia que no existe. Brian (`reporte_del_dia`) da
-también `productos_sin_itbms` y `envios_sin_itbms` cuando hubo envíos. **Esa línea es un cambio de diseño del Inicio:
-necesita el «sí» de la dueña** antes de producción (antes y después en `docs/capturas/envios_por_pagar/inicio_ventas_*`;
-el «antes» es la misma pantalla con la línea escondida, que es lo único que cambia).
+La dueña lo pidió «preferiblemente no en el dashboard»: **el Inicio no cambia** (la cifra de ventas sigue siendo lo
+facturado sin ITBMS, como la factura, y no hay una línea aparte de productos y envíos). El «cuadre con Contabilidad» del
+Inicio resta las líneas marcadas como envío por pagar, así que no muestra una diferencia que no existe, tampoco después
+de cambiar o vaciar la cuenta. Brian (`reporte_del_dia`) sí da `productos_sin_itbms` y `envios_sin_itbms` cuando hubo
+envíos.
 
 Capturas (base de prueba, datos inventados, cuenta «EJEMPLO»): `docs/capturas/envios_por_pagar/` (la lista, «Pagar al
-chofer», los ajustes y el Inicio; computadora y celular).
+chofer» y los ajustes; computadora y celular).
 
 ### Comisiones y el envío (sin cambios)
 
@@ -230,7 +250,7 @@ agentes de IA no pagan ni cambian los ajustes):
 | Herramienta | Qué hace | Nivel |
 |---|---|---|
 | `envios_por_pagar(todos?)` | Lo que se le debe a los choferes (venta, entrega, cliente, monto) y su total; con `todos`, también lo ya pagado y a qué chofer | lectura |
-| `pagar_envio_al_chofer(entrega, chofer?)` | Factura del proveedor al chofer (el de siempre o el que se diga) contra la cuenta de los envíos y el pago por el diario; una vez por venta | sensible |
+| `pagar_envio_al_chofer(entrega, chofer?)` | Factura del proveedor al chofer (el de siempre o el que se diga) contra la cuenta donde quedó el envío y el pago por el diario; una vez por venta. `entrega`: la entrega, la venta o el número de registro de la venta (`#26`, así lo mandan la pantalla y Telegram) | sensible |
 | `ver_ajustes_de_envios_por_pagar()` | La cuenta, el chofer de siempre, el diario y si el envío ya va al pasivo | lectura |
 | `cambiar_ajustes_de_envios_por_pagar(cuenta?, chofer?, diario?, vaciar?)` | Cambia los ajustes (o los vacía: el envío vuelve a ser venta) | sensible |
 
