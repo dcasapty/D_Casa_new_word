@@ -1,6 +1,7 @@
 // Anti-spam determinista: corre ANTES del modelo, así el spam no cuesta ni un token (regla 9).
 //   · el mismo mensaje por 3.ª vez entre los últimos 5 → la conversación descansa 1 hora;
-//   · tope diario de turnos por persona → una despedida amable y descanso de 12 horas.
+//   · tope diario de turnos del asistente por persona → se pasa a una persona del equipo (con un aviso amable, sin prometer
+//     hora) y el asistente descansa 12 horas. Lo que el cliente escribe mientras lo atiende una persona no cuenta.
 // Viene de src/spam.ts del CRM de Baby Caleb, sin base de datos: recibe los textos ya leídos.
 
 import { normalizar } from "../dcasa/texto";

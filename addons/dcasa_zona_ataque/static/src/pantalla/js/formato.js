@@ -142,16 +142,21 @@ export const NOMBRES_DE_ESTADO = {
     draft: "Borrador", sent: "Enviada al cliente", sale: "Venta confirmada", done: "Venta bloqueada", cancel: "Cancelada",
 };
 
-/** Las formas de decirle al cliente cómo pagar (las claves son las de ``za_enviar_pago``). */
+/**
+ * Las formas de decirle al cliente cómo pagar (las claves son las de ``za_enviar_pago``). Sin transferencia: D'CASA ya
+ * no la recibe (decisión del 2026-12-09).
+ */
 export const FORMAS_DE_PAGO = [
     { clave: "web", nombre: "Pagar en el sitio", icono: "fa-globe" },
     { clave: "tarjeta", nombre: "Tarjeta", icono: "fa-credit-card" },
     { clave: "yappy", nombre: "Yappy", icono: "fa-mobile" },
-    { clave: "transferencia", nombre: "Transferencia", icono: "fa-university" },
     { clave: "abono", nombre: "Abonos", icono: "fa-calendar-check-o" },
 ];
 
-/** Cómo dijo el cliente que pagó, para el comprobante (las claves son las de ``za_enviar_comprobante_a_caja``). */
+/**
+ * Cómo dijo el cliente que pagó, para el comprobante (las claves son las de ``za_enviar_comprobante_a_caja``). La
+ * transferencia se queda aquí: un cliente pudo haber pagado así antes de que se dejara de ofrecer, y Caja lo reconoce.
+ */
 export const FORMAS_DE_COMPROBANTE = [
     { clave: "yappy", nombre: "Yappy" },
     { clave: "transferencia", nombre: "Transferencia" },

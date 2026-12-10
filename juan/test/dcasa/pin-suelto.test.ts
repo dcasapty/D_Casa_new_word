@@ -158,7 +158,8 @@ describe("el PIN escrito con espacios, guiones o puntos, o con la palabra «pin�
 
   it("no llega a Odoo ni queda en el historial del modelo: «mi pin es 482 915» y «482-915»", async () => {
     const m = crearMundo();
-    const g = m.guion([{ texto: PREGUNTA }, { texto: "No me llegó bien, ¿me lo escribes otra vez? Tu PIN de socio." }, { texto: "Con gusto." }]);
+    // La última respuesta pregunta algo: un «gracias» después de una despedida ya no se contesta (y aquí hace falta ver el historial).
+    const g = m.guion([{ texto: PREGUNTA }, { texto: "No me llegó bien, ¿me lo escribes otra vez? Tu PIN de socio." }, { texto: "Con gusto. ¿Te ayudo con algo más?" }]);
     await m.conversar("¿cuántos puntos tengo?");
     await m.conversar("mi pin de socio de dcasa es 482 915");
     await m.conversar("482-915");

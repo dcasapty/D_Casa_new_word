@@ -76,15 +76,16 @@ PROMESAS_RETIRADAS = [
     ('<strong>Financiamiento</strong><span>Crédito flexible para que amueblar no te apriete.</span>',
      '<strong>Míralo en tienda</strong><span>Visítanos en La Chorrera y pruébalo antes de llevártelo.</span>'),
     ('Varias, y también financiamiento flexible. Escríbenos y te explicamos la que mejor te sirve.',
-     'Transferencia bancaria, Yappy, o pagas al recibir o en la tienda. Escríbenos y te explicamos '
-     'la que mejor te sirve.'),
+     'Yappy o en la tienda (efectivo o Yappy). El mueble se entrega cuando está pagado completo. Escríbenos y te '
+     'explicamos la que mejor te sirve.'),
     ('Pagas al recibir o en la tienda: efectivo, Yappy o tarjeta.',
      'Pagas al recibir o en la tienda: efectivo o Yappy.'),
 ]
 
-# Textos de la portada que ya no son ciertos (decisión de la dueña, 2026-10-17: no hay pago contra entrega y las
-# entregas son por zona). Se corrigen en las copias por sitio; solo coincidencias exactas.
+# Textos de la portada que ya no son ciertos. Se corrigen en las copias por sitio; solo coincidencias exactas, en este
+# orden (un texto viejo pasa por cada versión hasta la de hoy en una sola vuelta).
 TEXTOS_CORREGIDOS = [
+    # Decisión de la dueña, 2026-10-17: no hay pago contra entrega y las entregas son por zona.
     ('Transferencia bancaria, Yappy, o pagas al recibir o en la tienda. Escríbenos y te explicamos '
      'la que mejor te sirve.',
      'Transferencia bancaria, Yappy o en la tienda (efectivo o Yappy). El mueble se entrega cuando está '
@@ -92,9 +93,19 @@ TEXTOS_CORREGIDOS = [
     ('Sí, llegamos a todo el país. Cuéntanos tu zona por WhatsApp y te decimos costo y fecha de entrega.',
      'Hacemos entregas en La Chorrera, Arraiján, Capira, Panamá y Colón; al interior todavía no. El costo y la '
      'fecha dependen de tu zona: te los confirma una vendedora por WhatsApp.'),
-    # Al interior todavía no se entrega (decisión de la dueña, 2026-10-17): la portada, la barra de arriba y el pie.
+    # La barra de arriba y el pie dicen las zonas de entrega (no «todo Panamá»).
     ('¿Hacen entregas a todo Panamá?', '¿A dónde hacen entregas?'),
     ('Entrega a todo Panamá', 'Entregas en Panamá Oeste, Panamá y Colón'),
+    # Decisión de la dueña, 2026-12-09: ya no se ofrece la transferencia bancaria, y al interior sí se envía, por
+    # encomienda.
+    ('Transferencia bancaria, Yappy o en la tienda (efectivo o Yappy). El mueble se entrega cuando está '
+     'pagado completo. Escríbenos y te explicamos la que mejor te sirve.',
+     'Yappy o en la tienda (efectivo o Yappy). El mueble se entrega cuando está pagado completo. Escríbenos y te '
+     'explicamos la que mejor te sirve.'),
+    ('Hacemos entregas en La Chorrera, Arraiján, Capira, Panamá y Colón; al interior todavía no. El costo y la '
+     'fecha dependen de tu zona: te los confirma una vendedora por WhatsApp.',
+     'Hacemos entregas en Panamá Oeste, Panamá y Colón, y al interior enviamos por encomienda. El costo y la fecha '
+     'dependen de tu zona: te los confirma una vendedora por WhatsApp.'),
 ]
 
 # Categorías de la portada: (xmlid, nombre, texto alternativo). La foto es static/src/img/cat-<xmlid>.webp.

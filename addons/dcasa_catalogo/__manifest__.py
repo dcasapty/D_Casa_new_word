@@ -41,7 +41,7 @@ las ventas y la tienda web.
 * Idempotente: volver a correr la carga solo crea lo que falta; no pisa lo que la
   dueña cambió en Odoo (precios, fotos, textos).
 """,
-    'version': '19.0.1.12.0',
+    'version': '19.0.1.13.0',
     'category': 'Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -55,6 +55,7 @@ las ventas y la tienda web.
         'views/copiar_views.xml',
         'views/product_templates.xml',
         'views/combos_views.xml',
+        'views/precios_de_hoy_views.xml',
         'views/report_combos.xml',
         'security/ir.model.access.csv',
         'views/productos_limpios_views.xml',

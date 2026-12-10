@@ -40,6 +40,10 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
    55 (`TIMEOUT_SUGERIR`); `juan/test/odoo-panel-sugerir.test.ts` lee la línea de Python y exige el margen.
 11. **Un fallo que la persona necesita ver no va en una notificación que se va sola**: queda en la pantalla, dice la
    causa en corto y ofrece «Reintentar». La dueña no pudo decir qué salía en pantalla porque el aviso duraba segundos.
+12. **Antes de dar por «faltante» un dato del calendario, abrir la pieza completa** (`ficha_de_textos`): `ver_calendario`
+   corta las descripciones. El 2026-12-09 una instrucción dejó fuera la Queen 805 de Reyes «porque no tenía precio»,
+   y el precio sí estaba ($114.99, carrusel `p7c4bd99cbba1`). Con la misma idea: un precio de campaña se sigue hasta el
+   campo que lo pinta (el combo de cada cama sale de `dcasa_combo`, que la campaña no toca).
 
 ---
 
@@ -325,6 +329,7 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 15 | 2026-10-17 00:21 | `256d1222` | Inicio de Gerencia contra el mes pasado; precio y cámara en el Escáner (PR #52) | No (métodos, plantillas, estilos) | **Falló sin tocar nada**: el respaldo previo recibió un 429 de R2 («Reduce your concurrent request rate for the same object») en pgBackRest; el volcado lógico sí se hizo. **Segundo intento sano y confirmado** 00:36 | El script de respaldo previo no reintenta un 500; ante un 429 de R2 basta volver a lanzar «Desplegar». digest `37f59b2e…` |
 | Desplegar 47869209658 | 2026-12-07 16:39 | `2a205520` | Zona de Ataque completa (PR #148, squash `18e8cd51`) | Sí: módulo nuevo `dcasa_zona_ataque` y cambios en varios | **Sano** (salud `2a205520c63b`, `base_al_dia`, humo ok) | Digest `b325b400…`; Juan 47872818625 a producción; puente QR no desplegado |
 | Desplegar 47997906984 | 2026-12-08 05:54 | `1413dba8` | Velocidad (incidente 9: filas sueltas, pulso sin avisos repetidos), 1 vCPU, cierre de la Zona con el día de Panamá (PR #151, squash `863fb4d6`) | No (JS, métodos y pruebas; el tamaño del contenedor va en `wrangler.jsonc`) | **Sano** (salud `1413dba87ed5`, `base_al_dia`, humo ok; 600 s estable) | Digest `5dda475b…`; CI 47986171636 con staging; respaldo previo 52 s; `vcpu 0.5 → 1` en el diff de wrangler; Juan sin desplegar (solo pruebas) |
+| Desplegar 48133786389 | 2026-12-08 18:44 | `31f767f7` | Conocimiento de Juan por Brian y el MCP de Gerencia (PR #152, squash `aff3c9ef`) | Sí: `guia.json` (nota de «Enseñarle algo nuevo a Juan») | **Sano** 19:01 (salud `31f767f7f5a5`, `base_al_dia`, humo ok) | Digest `f4f579a4…`; CI 48114440389 con staging; Juan no (no cambió `juan/`) |
 
 **Qué puede no haberse aplicado nunca en producción:**
 
@@ -2437,3 +2442,27 @@ en la lista sin píxel y su segmento se tapa en los registros del borde aunque n
 **Pruebas heredadas en Odoo (2026-12-10):** una clase de prueba que hereda de otra (p. ej. la misma prueba a otro
 `browser_size`) no corre los métodos heredados: el cargador de Odoo solo mira el `__dict__` de la clase, salvo que tenga
 `allow_inherited_tests_method = True`. Sin eso la corrida dice «OK» con menos pruebas: contar las que arrancan.
+## Lo que enseñó el combo de la campaña y «precios de hoy» (2026-12-09)
+- **La regla de una campaña empieza a las 00:00 del día de inicio, aunque se encienda a las 2 p. m.** Una cotización
+  hecha esa mañana tiene `dcasa_fecha_precio` dentro de la campaña pero su precio viejo: comparar solo la tarifa de su
+  fecha con la de hoy no la ve. Lo que sí la ve: `technical_price_unit` (el precio que puso el sistema) mayor que el de
+  hoy con la regla de hoy marcada `dcasa_campana`, y simular el emparejamiento con la fecha de hoy
+  (`PRECIO_DE_HOY` con el centinela `INTERNO`, que no se puede mandar por RPC).
+- **Al «poner el precio de hoy» la línea del envío se iba a 0**: su precio lo pone el transportista, no la tarifa, y la
+  tarifa le daba 0. Toda acción que reponga precios en lote excluye `is_delivery`, `reward_id`, anticipos, secciones,
+  piezas de combos de Odoo, lo facturado, otra unidad y lo puesto a mano (`_dcasa_puede_ir_a_hoy`), y corre en un
+  savepoint que se deshace si el total no baja.
+- **`pricelist_item_id` se guarda en caché**: si el precio depende de una fecha por línea, esa fecha va en el
+  `@api.depends` de `_compute_pricelist_item_id`; si no, la prueba de «fecha vieja» pasa o falla según el orden.
+- **El emparejamiento cama + colchón no puede depender del orden de las líneas** ni de con qué cama estaba antes el
+  colchón. Cada regla nueva que da prioridad (la oferta primero) se prueba con las líneas en los dos órdenes y con un
+  segundo colchón que compite por la misma cama, y se compara el TOTAL de la venta, no el precio de una línea.
+- **Un combo de campaña puede encarecer**: el colchón con su combo de siempre más la cama con «La campaña también rebaja
+  los combos» puede salir por debajo del total del anuncio (las Queen: $243.99 contra $259.99). El código cede ante el
+  más barato y Brian lo avisa al ponerlo; los números del PDF no se dan por buenos sin calcular la otra ruta.
+- **Capturas de antes y después de una vista que el código nuevo agrega**: bajar la base «antes» al código viejo falla
+  porque las vistas nuevas apuntan a campos que ya no existen; se borran esas vistas y sus `ir_model_data` en la base de
+  capturas (nunca en producción) y se vuelve a actualizar. Playwright de Python no está en el contenedor: usar el de
+  Node (`/opt/node-tools/node_modules/playwright`); el login se envía con Enter (el botón es ambiguo).
+- **Una revisión adversarial se repite sobre los arreglos de la anterior**: la segunda encontró un caso nuevo que causó
+  el propio arreglo (la oferta primero le quitaba la cama a un combo de siempre más barato).

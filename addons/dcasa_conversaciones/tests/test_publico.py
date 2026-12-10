@@ -41,6 +41,58 @@ class TestBusqueda(BaseCase):
     def test_el_nombre_pesa_mas_que_las_categorias(self):
         self.assertGreater(P.puntuar('sofa', 'SOFA GRIS', '', ''), P.puntuar('sofa', 'Mesa', '', 'Sofas'))
 
+    def test_los_colores_valen_en_espanol_o_en_ingles(self):
+        oscuro = ('CAMA FULL DARK GREY 6220', '6220-DG', 'Camas')
+        claro = ('CAMA FULL LIGHT GREY 6220', '6220-LG', 'Camas')
+        negra = ('Cama Full Black UP004', 'UP004', 'Camas')
+
+        def encuentra(consulta):
+            return {fila[0] for fila in (oscuro, claro, negra) if P.puntuar(consulta, *fila)}
+
+        grises = {oscuro[0], claro[0]}
+        self.assertEqual(encuentra('cama full gris'), grises)
+        self.assertEqual(encuentra('CAMA FULL GRÍS'), grises, 'sin importar acentos ni mayúsculas')
+        self.assertEqual(encuentra('camas grises'), grises, 'también en plural')
+        self.assertEqual(encuentra('cama full grey'), grises, 'lo que ya funcionaba sigue igual')
+        self.assertEqual(encuentra('gris oscuro'), {oscuro[0]})
+        self.assertEqual(encuentra('gris oscura'), {oscuro[0]})
+        self.assertEqual(encuentra('gris claro'), {claro[0]})
+        self.assertEqual(encuentra('gris ligth'), {claro[0]}, 'la falta de ortografía de las fichas viejas')
+        self.assertEqual(encuentra('cama full negra'), {negra[0]})
+        self.assertEqual(encuentra('cama negro'), {negra[0]})
+        self.assertEqual(encuentra('cama blanca'), set(), 'un color que no hay no trae nada')
+        # Y al revés: el cliente escribe en inglés y la ficha está en español.
+        self.assertGreater(P.puntuar('sofa grey', 'SOFÁ GRIS', '', ''), 0)
+        self.assertGreater(P.puntuar('sofa pink', 'Sofá Rosado', '', ''), 0)
+        self.assertGreater(P.puntuar('mesa brown', 'MESA CAFÉ', '', ''), 0)
+        self.assertGreater(P.puntuar('cama gris', 'CAMA', '', 'Color: Gray'), 0, 'el color de la variante cuenta')
+
+    def test_un_color_traducido_cuenta_solo_como_palabra_entera(self):
+        self.assertEqual(P.puntuar('cortina negra', 'CORTINA BLACKOUT', '', ''), 0)
+        self.assertEqual(P.puntuar('perro gris', 'PERRO GREYHOUND', '', ''), 0)
+        self.assertGreater(P.puntuar('sofas azules', 'SOFAS BLUES', '', ''), 0, 'el plural del color sí cuenta')
+        self.assertGreater(P.puntuar('cortina black', 'CORTINA BLACKOUT', '', ''), 0,
+                           'lo que escribe el cliente vale como siempre, también dentro de otra palabra')
+
+    def test_lee_el_precio_que_dice_el_cliente(self):
+        self.assertEqual(P.precio_en_texto('la de 79'), (79.0, ''))
+        self.assertEqual(P.precio_en_texto('¿todavía tienen la de $74.99?'), (74.99, 'todavia tienen'))
+        self.assertEqual(P.precio_en_texto('cama full $ 79,99'), (79.99, 'cama full'))
+        self.assertEqual(P.precio_en_texto('cuesta 1,299.50 dólares más ITBMS'), (1299.5, ''))
+        self.assertEqual(P.precio_en_texto('la 6220 de 79'), (79.0, '6220'), 'el último número es el precio')
+        self.assertEqual(P.precio_en_texto('UP004'), (None, 'UP004'), 'un código no es un precio')
+        self.assertEqual(P.precio_en_texto('la de 79', solo_con_signo=True), (None, 'la de 79'))
+        self.assertEqual(P.precio_en_texto('la de $79', solo_con_signo=True), (79.0, ''))
+        self.assertEqual(P.precio_en_texto(None), (None, ''))
+
+    def test_mismo_precio_a_un_dolar_o_menos(self):
+        self.assertTrue(P.mismo_precio(79, 79.99))
+        self.assertTrue(P.mismo_precio(78.99, 79.99))
+        self.assertFalse(P.mismo_precio(78.98, 79.99))
+        self.assertTrue(P.mismo_precio(74.99, 74.99, 79.99), 'el de ahora o el normal')
+        self.assertTrue(P.mismo_precio(79.99, 74.99, 79.99))
+        self.assertFalse(P.mismo_precio(79.99, 74.99, None))
+
     def test_limite_seguro(self):
         self.assertEqual(P.limite_seguro(None), P.LIMITE_POR_DEFECTO)
         self.assertEqual(P.limite_seguro('abc'), P.LIMITE_POR_DEFECTO)

@@ -131,6 +131,14 @@ describe("el prompt de la Zona", () => {
     for (const objecion of ["Está caro", "Lo voy a pensar", "Lo consulto con mi pareja", "Lo vi más barato"]) expect(BLOQUE_ZONA, objecion).toContain(objecion);
   });
 
+  it("D'CASA ya no recibe transferencias (2026-12-09): no está entre las formas de pago, pero sigue sin confirmar ninguna", () => {
+    const formas = BLOQUE_ZONA.split("\n").find((linea) => linea.startsWith("- Cómo se paga lo dice buscar_conocimiento"));
+    expect(formas).toBeDefined();
+    expect(formas).toContain("Yappy");
+    expect(formas).not.toMatch(/transferencia/i);
+    expect(BLOQUE_ZONA).toMatch(/NUNCA des por recibido ni confirmado un pago, un abono, un Yappy, una transferencia/);
+  });
+
   it("las objeciones y sus ejemplos no cuentan como una fuga del prompt: el modelo puede decirlos casi tal cual", () => {
     const fugas = promptParaFugasZona(CONFIG_POR_DEFECTO);
     expect(fugas).not.toContain("Te entiendo, es una decisión importante");

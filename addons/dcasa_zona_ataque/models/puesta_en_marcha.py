@@ -4,8 +4,8 @@ funcione, en palabras sencillas y con el sitio exacto donde se arregla.
 Hoy los ajustes son un formulario normal con muchos campos vacíos y es fácil dejar algo sin poner (sin el tope por hora,
 por ejemplo, la ráfaga y el lote no funcionan). Esta API es SOLO de lectura: no enciende ni cambia nada, no sugiere
 ningún valor de negocio (ni descuento, ni comisión, ni topes) y nunca devuelve un secreto (ni claves, ni números de
-cuenta completos). La pantalla (``static/src/pantalla/js/puesta_en_marcha.js``) solo pinta lo que dice y abre las
-pantallas de Odoo que ya existen.
+cuenta). La pantalla (``static/src/pantalla/js/puesta_en_marcha.js``) solo pinta lo que dice y abre las pantallas de
+Odoo que ya existen.
 
 ``za_puesta_en_marcha()`` (solo Gerencia y administración; ni la persona de la Zona, ni un agente, ni una vendedora)::
 
@@ -40,7 +40,6 @@ LISTO, FALTA, CUIDADO, OPCIONAL = 'listo', 'falta', 'cuidado', 'opcional'
 ESTADOS = (LISTO, FALTA, CUIDADO, OPCIONAL)
 NO_PUDE = 'No pude comprobarlo'
 NOMBRES_A_LA_VISTA = 5           # cuántos nombres de personas se escriben en «Personas de la Zona»
-ULTIMOS_DIGITOS = 4              # de una cuenta bancaria solo se dicen los últimos números
 # El tope de personas nuevas por día con que viene el puente de WhatsApp (puente-wa/wrangler.jsonc, LIMITE_FRIOS_DIA:
 # 15; 0 = sin tope). El servidor no lo puede leer: solo se usa para avisar «confírmalo».
 PUENTE_FRIOS_POR_DIA_DE_FABRICA = 15
@@ -102,15 +101,11 @@ GRUPOS = (
          'Lo máximo que la Zona puede ofrecer de descuento (aparte del tope de las vendedoras). Juan, en modo Zona, '
          'tampoco ofrece más.',
          'La Zona no ofrece ningún descuento: vende al precio de lista.'),
-        ('banco', 'Cuenta bancaria para transferencias',
-         'La cuenta de la empresa que se le manda al cliente cuando quiere pagar por transferencia. El sistema nunca '
-         'inventa datos bancarios: usa la que está en la ficha de la empresa.',
-         'El botón de pagar por transferencia da error: la persona tendría que escribirle los datos a mano.'),
+        # Sin «cuenta bancaria para transferencias»: D'CASA ya no recibe transferencias (decisión del 2026-12-09).
         ('pagos', 'Formas de pago que se ofrecen',
-         'Cómo puede pagar el cliente desde la Zona: en el sitio web, con tarjeta (Tilopay), con Yappy, por '
-         'transferencia o en abonos. Tarjeta y Yappy dependen de lo que ya tiene encendido la tienda.',
-         'Solo se ofrece pagar en el sitio, por transferencia o en abonos. No es un problema: es menos comodidad para '
-         'el cliente.'),
+         'Cómo puede pagar el cliente desde la Zona: en el sitio web, con tarjeta (Tilopay), con Yappy o en abonos. '
+         'Tarjeta y Yappy dependen de lo que ya tiene encendido la tienda. Transferencias ya no se reciben.',
+         'Solo se ofrece pagar en el sitio o en abonos. No es un problema: es menos comodidad para el cliente.'),
     )),
     ('sofia', 'A quién le pasa Sofía', (
         ('sofia', 'Sofía: la revisión de cada mañana y el pase',
@@ -410,34 +405,15 @@ class ZaPuestaEnMarcha(models.Model):
 
     @api.private
     @api.model
-    def _pm_chequeo_banco(self):
-        empresa = self.env.company.sudo()
-        cuentas = empresa.partner_id.bank_ids.filtered(lambda c: c.active and c.acc_number)
-        boton = accion(self.env._('Agregar la cuenta de la empresa'), f'res.partner:{empresa.partner_id.id}',
-                       tipo='registro', donde=self.env._('Ficha de la empresa › Contabilidad › Cuentas bancarias'))
-        if not cuentas:
-            return paquete(FALTA, self.env._('Ninguna cuenta'), boton=boton)
-        cuenta = cuentas[0]
-        numero = ''.join(c for c in cuenta.acc_number if c.isalnum())
-        valor = self.env._('Cuenta terminada en %s', numero[-ULTIMOS_DIGITOS:])
-        if cuenta.bank_id:
-            valor = f'{cuenta.bank_id.name} · {valor}'
-        return paquete(LISTO, valor, boton=boton)
-
-    @api.private
-    @api.model
     def _pm_chequeo_pagos(self):
         Caso = self.env['dcasa.za.caso']
         tilopay = bool(Caso._za_proveedor_en_linea('tilopay'))
         yappy = bool(Caso._za_proveedor_en_linea('yappy'))
-        cuentas = self.env.company.sudo().partner_id.bank_ids.filtered(lambda c: c.active and c.acc_number)
         ofrecidas = [self.env._('Sitio web')]
         if tilopay:
             ofrecidas.append(self.env._('Tarjeta'))
         if yappy:
             ofrecidas.append('Yappy')
-        if cuentas:
-            ofrecidas.append(self.env._('Transferencia'))
         ofrecidas.append(self.env._('Abonos'))
         boton = accion(self.env._('Ver los proveedores de pago'), ACCION_PROVEEDORES_DE_PAGO,
                        donde=self.env._('Facturación › Configuración › Proveedores de pago'))

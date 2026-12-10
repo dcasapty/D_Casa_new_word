@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -17,6 +17,23 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 ## Estado al 2026-12-08: velocidad y 1 vCPU en producción (`1413dba87ed5`)
 0. **Comprobar la velocidad con datos reales:** en los registros de un día de tienda, que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas; darle a la dueña el antes y el después.
 1. **Aviso «la base pesa 1.03 GB»:** ver en `dcasa.reporte_tamanos` qué creció (tablas y adjuntos); sacar a R2 los adjuntos que estén en la base; poner el texto y el umbral (`DCASA_ALERTA_BASE_GB`) de acuerdo con el contenedor actual, con su prueba.
+## Estado al 2026-12-09: Oferta de Reyes Magos (9 dic – 6 ene)
+0. **HECHO 9/12: campaña activa (9 dic – 6 ene) y Juan al día (77 encendida; 69, 72, 73, 74 y 76 apagadas para siempre).**
+   **Lo primero ahora (rama `claude/upbeat-knuth-ttio4t`):** con el «sí» de la dueña a las capturas de `docs/capturas/combo_campana/` (y las de la Zona sin transferencia), CI a staging, producción con respaldo y Desplegar Juan. Después: los 12 combos con `poner_combo_de_campana` (tabla y colchones en la bitácora del 9/12 noche), `poner_precios_de_hoy` en las cotizaciones viejas de Reyes, la 77 con el combo, mensaje a las vendedoras y a Caja (S02746). Decide la dueña: las 3 Queen ya salen más baratas que el PDF por el combo de siempre del Dulces Sueños.
+   Lo de antes: vaciar o no los 3 textos viejos de combo de las King. Lo de abajo es historia: **Cargar la campaña con Claude en Chrome** siguiendo [CAMPANA_REYES_2026.md](CAMPANA_REYES_2026.md): 24 camas en «Campaña del sitio», 12 productos «COMBO REYES …» de precio fijo y el texto del combo en cada cama.
+1. **Decisiones de Abrinay:** los 5 combos que salen más caros que comprar suelto; publicar o no los combos en la web; las 2 almohadas del 15 al 17 de diciembre; las piezas del calendario con precios viejos.
+2. **Juan, al activar la campaña (lo avisa el dueño; por MCP):** encender la 77 sin precios y apagar para siempre la 69, 72, 73, 74 y 76 (precios a mano que chocan con Reyes y los combos del Día de las Madres, que terminaron el 9/12 y Chrome archiva en el PASO 6B). Regla: Juan saca precio y existencia de la ficha y de la campaña, nunca del conocimiento.
+3. **7 de enero de 2027:** devolver el texto del combo de las 24 camas, archivar los 12 combos y apagar la 77. Las camas vuelven solas.
+
+## Estado al 2026-12-08 (tarde): conocimiento por MCP en producción y recordatorio del píxel
+**En producción desde el 2026-12-08 19:01 UTC: `31f767f7f5a5`** (PR #152, Desplegar 48133786389).
+0. **Conocimiento de Juan por Brian y el MCP de Gerencia:** listo. Gerencia ve, enseña (crea o actualiza), corrige y apaga entradas; una llamada a `ensenar_a_juan` por tema, hasta 2.000 letras, sin cifras de Socios; un agente de IA solo lee. En el MCP aparece en una sesión nueva o tras reconectar el conector. Lo que el dueño quiera cargar, se carga por ahí.
+1. **Píxel de Meta:** el recordatorio está arriba de [META_EVENTOS.md](META_EVENTOS.md): lo que se enciende a mano («Ventas de la web» primero, tras «Probar eventos») y lo que hay que programar (cada punto con el «sí» del dueño, en D'CASA y en la copia de Baby Caleb a la vez). La coincidencia avanzada y la puerta de enlace se quedan encendidas por decisión del dueño.
+2. **Tres cambios viejos apartados** (menús ocultos, envío en la pasarela, prueba del código público): esperan el «sí» de la dueña; se recuperan revirtiendo sus «Revert» (ver bitácora).
+
+## Estado al 2026-12-08: velocidad y WhatsApp de seguimiento
+0. **Lentitud arreglada en la rama (incidente 9):** CI a staging, enseñarle a la dueña el antes y el después y producción con su «sí». Después de subir, mirar en los registros que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas.
+1. **Capacidad 1 vCPU (PR #151):** la dueña lo une en GitHub; desplegar fuera del horario de la tienda con la imagen ya probada (ver bitácora). Puede ir junto con el punto 0 si sale todo en una imagen.
 2. **WhatsApp de seguimiento:** la dueña vincula el teléfono en Conversaciones › Conexiones; comprobar `/salud` de Juan y que llegue un mensaje. Día 1 solo recibir.
 3. **Zona de Ataque:** usuario de la persona (rol «Persona de la Zona de Ataque», aparte de gerencia) y completar Puesta en marcha.
 

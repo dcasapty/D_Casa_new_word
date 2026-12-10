@@ -283,6 +283,14 @@ LISTA_BLANCA = {
     ('dcasa_catalogo', 'product.product', 'write'):
         OVERRIDE + ' Agrega que el precio en combo y la medida solo los cambia Gerencia; sin sudo().',
     ('dcasa_catalogo', 'product.template', 'action_dcasa_precios_combo'): ACCION_VENTANA,
+    # Combo de la campaña por cama y «Poner precios de hoy» (2026-12-09, dcasa_catalogo/models/precios_de_hoy.py).
+    ('dcasa_catalogo', 'dcasa.campana', 'action_empezar_de_cero'):
+        'Extiende el botón de website_dcasa (misma superficie): también borra el combo de la campaña de cada cama; '
+        'exige quien cambia precios (_exigir_precios) ANTES de escribir los productos, sin sudo().',
+    ('dcasa_catalogo', 'sale.order', 'action_dcasa_precios_de_hoy'):
+        'Botón: check_access("write") de la cotización ANTES de nada; solo baja (si el total no baja, se deshace). El '
+        'único sudo() escribe la fecha del precio (= ahora) en líneas de ESA cotización; el precio lo pone el ORM '
+        'con el tope del pedido.',
     # F5: nombres en MAYÚSCULAS y productos repetidos (dcasa_catalogo/models/nombres_productos.py y siguientes).
     ('dcasa_catalogo', 'dcasa.producto.mayusculas', 'default_get'):
         OVERRIDE + ' Arma la vista previa; exige Gerencia (product.group_product_manager) o administrador.',

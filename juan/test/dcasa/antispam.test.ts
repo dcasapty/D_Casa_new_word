@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { esRepetido, superaTopeDiario } from "../../src/motor/antispam";
-import { TEXTO_TOPE_DIARIO } from "../../src/dcasa/textos";
+import { TEXTO_TOPE_DIARIO, TEXTO_TOPE_DIARIO_FUERA_DE_HORARIO, textoTopeDiario } from "../../src/dcasa/textos";
 import { crearMundo } from "../helpers/mundo";
 
 describe("¿es el mismo mensaje otra vez?", () => {
@@ -79,7 +79,7 @@ describe("mensaje repetido → la conversación descansa 1 hora, sin gastar IA",
 });
 
 describe("tope diario de turnos por persona", () => {
-  it("al cruzarlo: UNA despedida amable y 12 horas de descanso", async () => {
+  it("al cruzarlo: UN aviso amable de que lo sigue una persona, y el asistente se calla", async () => {
     const m = crearMundo({ topeDiario: 4 });
     m.guion([{ texto: "Respuesta." }]);
     for (const t of ["uno", "dos", "tres", "cuatro"]) await m.escribir(t);
@@ -93,21 +93,42 @@ describe("tope diario de turnos por persona", () => {
     expect(m.canal.textos).toHaveLength(1);
   });
 
-  it("la despedida respeta la voz: tuteo, sin emojis, ofrece una persona", () => {
-    expect(TEXTO_TOPE_DIARIO).toContain("*persona*");
-    expect(TEXTO_TOPE_DIARIO).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(TEXTO_TOPE_DIARIO).not.toMatch(/\busted\b/i);
+  it("el aviso respeta la voz: tuteo, sin emojis, dice que sigue una persona del equipo y no promete una hora", () => {
+    for (const t of [TEXTO_TOPE_DIARIO, TEXTO_TOPE_DIARIO_FUERA_DE_HORARIO]) {
+      expect(t).toContain("una persona del equipo");
+      expect(t).not.toMatch(/\p{Extended_Pictographic}/u);
+      expect(t).not.toMatch(/\busted\b/i);
+      expect(t).not.toMatch(/\d/); // ninguna hora ni plazo
+      expect(t).not.toMatch(/mañana seguimos|\*persona\*/);
+    }
+    expect(textoTopeDiario(true)).toBe(TEXTO_TOPE_DIARIO);
+    expect(textoTopeDiario(false)).toBe(TEXTO_TOPE_DIARIO_FUERA_DE_HORARIO);
   });
 
-  it("a las 12 horas vuelve", async () => {
+  it("cuando una persona devuelve el chat, el asistente vuelve a contestar y el tope cuenta desde cero", async () => {
     const m = crearMundo({ topeDiario: 3 });
     m.guion([{ texto: "De vuelta." }]);
     for (const t of ["uno", "dos", "tres", "cuatro"]) await m.escribir(t);
-    await m.pasar(13 * 3600_000);
+    await m.pasar(60_000);
+    // La vendedora lo atendió y se lo devolvió al asistente desde Odoo.
+    m.odoo.estadoActual = { ...m.odoo.estadoActual, estado: "bot", bot_activo: true };
+    await m.motor.fijarEstado({ estado: "bot" });
     await m.conversar("hola otra vez");
-    // Pasaron más de 12 h pero menos de 24: los 3 mensajes de antes siguen contando, así que ahora entra el tope otra vez
-    // salvo que ya hayan salido de la ventana de 24 h. Se comprueba con el reloj a +25 h.
-    await m.pasar(12 * 3600_000);
+    expect(m.canal.textos.join("\n")).toContain("De vuelta.");
+  });
+
+  it("sin que nadie lo devuelva, el descanso de 12 horas contra el abuso sigue; después, la cuenta empieza desde el tope", async () => {
+    const m = crearMundo({ topeDiario: 3 });
+    m.guion([{ texto: "De vuelta." }]);
+    for (const t of ["uno", "dos", "tres", "cuatro"]) await m.escribir(t);
+    await m.pasar(60_000);
+    expect(m.odoo.de("pasar_a_vendedora")).toHaveLength(1);
+    // La pausa de Odoo venció y nadie escribió: el asistente sigue descansando hasta las 12 horas.
+    m.odoo.estadoActual = { ...m.odoo.estadoActual, estado: "bot", bot_activo: true };
+    await m.pasar(3 * 3600_000);
+    expect((await m.escribir("sigo aquí")).accion).toBe("descanso");
+    await m.pasar(10 * 3600_000);
+    // Menos de 24 horas después de los cuatro mensajes, pero el tope cuenta desde que saltó.
     await m.conversar("buenas, una pregunta");
     expect(m.canal.textos.join("\n")).toContain("De vuelta.");
   });

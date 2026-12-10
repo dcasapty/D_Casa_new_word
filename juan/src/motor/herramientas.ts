@@ -174,6 +174,11 @@ const CLAVES_DE_EXISTENCIAS = /^(existencias?|stock|qty_available|free_qty|virtu
 /** De las claves de existencias, las que son unidades que se pueden vender (las demás —entrantes, salientes, virtuales— no se dicen nunca). */
 const CLAVES_DE_UNIDADES_REALES = /^(existencias?|stock|qty_available|free_qty|cantidad_disponible|unidades_disponibles|unidades_reales|disponible_cantidad|en_bodega)$/i;
 const CLAVES_DE_PRECIO = /precio|price|importe/i;
+/**
+ * Un precio que ya trae el ITBMS adentro (`precio_con_itbms_texto` del combo de campaña: «$171.19»). Respalda la cifra, pero no es un precio
+ * «+ ITBMS»: si contara como precio de producto, la guardia le pegaría otro «+ ITBMS» al total.
+ */
+const CLAVES_CON_ITBMS = /con_itbms|itbms_incluido|with_itbms/i;
 const CLAVES_DE_FOTO = ["foto", "foto_url", "imagen", "imagen_url", "image", "image_url", "url_foto", "url_imagen"];
 const CLAVES_DE_URL = /^(url|foto|imagen|image|galeria|enlace|link)|(_url|_foto|_imagen)$/i;
 const CLAVES_SIN_CIFRAS = /(^|_)(id|ids|conversacion_id|partner_id|product_id|template_id)$/i;
@@ -233,7 +238,7 @@ export function procesarResultado(valor: unknown, reg: RegistroDelTurno, sitio: 
       }
       continue;
     }
-    salida[k] = procesarResultado(v, reg, sitio, k, enPrecio || CLAVES_DE_PRECIO.test(k));
+    salida[k] = procesarResultado(v, reg, sitio, k, !CLAVES_CON_ITBMS.test(k) && (enPrecio || CLAVES_DE_PRECIO.test(k)));
   }
   // Si hay varias (existencias y libres), la menor: es la que de verdad se puede vender.
   if (unidades.length > 0) {

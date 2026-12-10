@@ -72,11 +72,22 @@ class BrianHerramientasCombos(models.AbstractModel):
         colchones = variante._dcasa_combo_colchones(todos=bool(todos))
         filas = sorted((self._b_fila_colchon(colchon) for colchon in colchones),
                        key=lambda f: ('ahorro' not in f, f['colchon']))
-        return {'cama': variante.display_name, 'medida': variante.dcasa_medida,
-                'precio_cama': c.moneda(variante.lst_price), 'encontrados': len(filas),
-                'colchones': filas[:c.MAX_FILAS],
-                'nota': 'Precios sin ITBMS. El precio en combo se cobra solo si el colchón va en la misma venta '
-                        'con una cama de su medida.'}
+        respuesta = {'cama': variante.display_name, 'medida': variante.dcasa_medida,
+                     'precio_cama': c.moneda(variante.lst_price), 'encontrados': len(filas),
+                     'colchones': filas[:c.MAX_FILAS],
+                     'nota': 'Precios sin ITBMS. El precio en combo se cobra solo si el colchón va en la misma venta '
+                             'con una cama de su medida.'}
+        campana, nombre, rebaja = self._b_campana(variante.product_tmpl_id)
+        if campana:
+            # El precio que se cobra hoy (antes salía el de lista en plena oferta).
+            respuesta.update({'precio_cama': c.moneda(variante.lst_price + rebaja),
+                              'precio_cama_normal': c.moneda(variante.lst_price), 'campana': nombre})
+        combo_de_campana = self._b_combo_de_campana(variante.product_tmpl_id)
+        if combo_de_campana:
+            respuesta['combo_de_campana'] = combo_de_campana
+            respuesta['nota'] += (' Esta cama tiene combo de la campaña: con un colchón de su lista, cama + colchón '
+                                  'suman el total del combo (lo pone el sistema en la cotización).')
+        return respuesta
 
     # ------------------------------------------------------------------
     # Construcción
@@ -167,3 +178,96 @@ class BrianHerramientasCombos(models.AbstractModel):
         despues = c.moneda(nuevo) if nuevo else 'sin precio en combo'
         return {'mensaje': f'Precio en combo de «{variante.display_name}»: {antes} → {despues}.',
                 **self._b_fila_colchon(variante)}
+
+    @herramienta(
+        nombre='poner_combo_de_campana',
+        descripcion='Pone o quita (precio 0) el combo de la campaña de una cama: total cama + colchón sin ITBMS y '
+                    'los colchones que entran. Mientras rige, la cama va a su precio de campaña y el colchón a la '
+                    'diferencia; web, Juan y cotizaciones lo ponen solos.',
+        parametros={'cama': PARAM_CAMA,
+                    'precio': {'type': 'number',
+                               'description': 'Total del combo sin ITBMS, p. ej. 379.99. 0 lo quita.'},
+                    'colchones': {'type': 'string',
+                                  'description': 'Los colchones que entran (código o nombre con su medida), separados '
+                                                 'por coma, p. ej. «IM-2002, T102». No hace falta para quitarlo.'}},
+        requeridos=['cama', 'precio'],
+        nivel='construccion', categoria='catalogo', grupos=GERENCIA,
+        ejemplos=['la King 6877 en combo con el Dr Dream king a 379.99 → cama=6877KBE, precio=379.99, '
+                  'colchones=DR-1024'],
+    )
+    def _h_poner_combo_de_campana(self, cama, precio, colchones=None):
+        plantilla = self._b_cama_o_colchon(cama, 'cama').product_tmpl_id
+        try:
+            nuevo = float(str(precio).replace('$', '').replace(',', '').strip())
+        except ValueError as error:
+            raise BrianError(f'«{precio}» no es un precio. Escríbelo como 379.99 (0 para quitarlo).') from error
+        if nuevo:
+            if isinstance(colchones, str):
+                colchones = [texto.strip() for texto in colchones.split(',')]
+            colchones = [texto for texto in colchones or () if texto]
+            if not colchones:
+                raise BrianError('Dime qué colchones entran en el combo («colchones», p. ej. «IM-2002, T102»).')
+            variantes = self.env['product.product']
+            for texto in colchones[:c.MAX_FILAS]:
+                variantes |= self._b_cama_o_colchon(texto, 'colchon')
+            plantilla.write({'dcasa_campana_combo_precio': nuevo,
+                             'dcasa_campana_combo_colchon_ids': [(6, 0, variantes.ids)]})
+        else:
+            plantilla.write({'dcasa_campana_combo_precio': 0.0, 'dcasa_campana_combo_colchon_ids': [(5, 0, 0)]})
+        combo = self._b_combo_de_campana(plantilla)
+        respuesta = {'mensaje': (f'Combo de la campaña de «{plantilla.display_name}»: '
+                                 + (f'{c.moneda(nuevo)} sin ITBMS con '
+                                    + ', '.join(plantilla.dcasa_campana_combo_colchon_ids.mapped('display_name'))
+                                    if nuevo else 'quitado') + '.'),
+                     'precio_de_campana_de_la_cama': c.moneda(plantilla.dcasa_campana_precio)}
+        if nuevo:
+            respuesta['rige_ahora'] = bool(combo)
+            if combo:
+                respuesta['combo_de_campana'] = combo
+            avisos = self._b_combos_de_siempre_mas_baratos(plantilla, nuevo)
+            if avisos:
+                respuesta['avisos'] = avisos
+        return respuesta
+
+    @api.model
+    def _b_combos_de_siempre_mas_baratos(self, plantilla, total):
+        """Los colchones de la lista con un precio en combo de siempre que ya deja el par en ``total`` o menos: con
+        ellos la cotización cobra ese combo, no el de la campaña (el combo de la campaña nunca encarece el par)."""
+        sitio = self.env['website'].sudo().get_current_website()
+        campana = self.env['dcasa.campana'].sudo().search([('website_id', '=', sitio.id)], limit=1) if sitio else None
+        cama = plantilla.product_variant_ids[:1]
+        # En el combo de siempre la cama pierde su campaña, salvo con «La campaña también rebaja los combos».
+        precio_cama = plantilla.dcasa_campana_precio if campana and campana.dcasa_rebaja_combos else cama.lst_price
+        avisos = []
+        for colchon in plantilla.dcasa_campana_combo_colchon_ids.filtered(lambda v: v.dcasa_precio_combo > 0):
+            siempre = round(precio_cama + colchon.dcasa_precio_combo, 2)
+            if siempre <= total:
+                avisos.append(
+                    f'Con «{colchon.display_name}» el combo de siempre sale {c.moneda(siempre)} (cama '
+                    f'{c.moneda(precio_cama)} + colchón en combo {c.moneda(colchon.dcasa_precio_combo)}), igual o '
+                    f'menos que {c.moneda(total)}: las cotizaciones cobran ese. Para que cobren {c.moneda(total)}, '
+                    'cambia el precio en combo de ese colchón o pon otro colchón.')
+        return avisos
+
+    @herramienta(
+        nombre='poner_precios_de_hoy',
+        descripcion='Una cotización hecha antes de una oferta conserva sus precios de antes: esto pasa a los de hoy '
+                    'las líneas que hoy salen más baratas (precio de campaña, combo de la campaña). Solo baja '
+                    'precios; no toca un precio puesto a mano ni lo facturado.',
+        parametros={'venta': PARAM_VENTA}, requeridos=['venta'],
+        nivel='construccion', categoria='ventas', grupos=VENDEDOR,
+        ejemplos=['ponle a S02740 los precios de Reyes → venta=S02740'],
+    )
+    def _h_poner_precios_de_hoy(self, venta):
+        orden = self._b_cotizacion_editable(venta)
+        if orden.website_id:
+            raise BrianError(f'{orden.name} es un carrito de la tienda en línea: ahí el precio ya es el de hoy.')
+        total = orden.amount_total
+        lineas = orden._dcasa_lineas_de_antes()
+        if not lineas:
+            return {'mensaje': f'{orden.name} ya tiene los precios de hoy: no hay nada que bajar.',
+                    **self._b_resumen_orden(orden)}
+        orden.action_dcasa_precios_de_hoy()
+        return {'mensaje': f'{orden.name}: precios de hoy puestos. Total {c.moneda(total)} → '
+                           f'{c.moneda(orden.amount_total)}.',
+                **self._b_resumen_orden(orden)}

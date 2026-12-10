@@ -3017,6 +3017,8 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_conocimiento"
    },
+   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada.",
+   "brian": "¿Qué sabe Juan de la garantía?",
    "palabras": [
     "conocimiento",
     "respuestas",
@@ -3293,6 +3295,28 @@
     "cyber monday",
     "combos",
     "combo con campaña"
+   ]
+  },
+  {
+   "id": "combo-de-la-campana",
+   "categoria": "tienda",
+   "grupo": "Tienda en línea",
+   "titulo": "Poner el combo cama + colchón de una oferta (el total del anuncio)",
+   "logras": "En Campaña del sitio › Productos, a cada cama le pones «Colchones del combo» (los colchones de su medida que entran) y «Precio del combo» (el total cama + un colchón que dice el anuncio, sin ITBMS). Mientras rige la campaña, la cama va a su precio de campaña y el colchón a la diferencia: la cotización, Juan, Brian y la página lo ponen solos.",
+   "destino": {
+    "menu": "website_dcasa.menu_dcasa_campana"
+   },
+   "nota": "La cama tiene que tener su precio de campaña, y el total tiene que ser mayor que ese precio y menor que comprar la cama y el colchón por separado. Solo vale con una cama y un colchón de la lista en la misma cotización. «Empezar de cero» también lo borra. Una cotización hecha antes de la oferta avisa arriba «precios de antes»: con «Poner precios de hoy» baja a los de la oferta (nunca sube un precio ni toca uno puesto a mano). Lo ven y lo cambian Gerencia y los administradores.",
+   "brian": "¿Qué colchones le van a la cama King 6877?",
+   "palabras": [
+    "combo de la campaña",
+    "combo de reyes",
+    "precio del combo",
+    "colchones del combo",
+    "cama y colchón",
+    "precios de antes",
+    "poner precios de hoy",
+    "cotizacion vieja"
    ]
   },
   {

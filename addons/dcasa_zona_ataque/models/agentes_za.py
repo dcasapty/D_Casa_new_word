@@ -56,6 +56,8 @@ CERRADAS_PARA_EL_AGENTE_DE_LA_ZONA = frozenset({
     'aplicar_descuento_con_clave', 'pedir_descuento_a_gerencia', 'decidir_descuento', 'poner_precio_en_combo',
     'enviar_cotizacion_por_correo', 'enviar_factura_por_correo', 'enviar_comprobantes_de_pago',
     'preparar_correo_libre', 'preparar_zip_de_comprobantes',
+    # Precios de la campaña y de cotizaciones viejas (diagnóstico de Reyes, 2026-12-09): los hace una persona.
+    'poner_combo_de_campana', 'poner_precios_de_hoy',
 })
 # Herramientas que arman o cambian una cotización: el precio tiene que salir del catálogo.
 HERRAMIENTAS_DE_COTIZACION = frozenset({'crear_cotizacion', 'agregar_linea_cotizacion', 'armar_combo'})

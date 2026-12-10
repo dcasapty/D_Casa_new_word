@@ -338,7 +338,7 @@ class TestAviso(BaseHttp):
     def test_una_orden_de_otro_proveedor_no_se_toca(self):
         pedido = self.pedido()
         transferencia = self.env.ref('payment.payment_provider_transfer')
-        metodo = self.env['payment.method'].search([('code', '=', 'wire_transfer')], limit=1)
+        metodo = self.env.ref('payment_custom.payment_method_wire_transfer')   # apagado: la tienda ya no lo ofrece
         otra = self.env['payment.transaction'].create({
             'provider_id': transferencia.id, 'payment_method_id': metodo.id, 'amount': pedido.amount_total,
             'currency_id': pedido.currency_id.id, 'partner_id': pedido.partner_id.id, 'operation': 'online_direct',

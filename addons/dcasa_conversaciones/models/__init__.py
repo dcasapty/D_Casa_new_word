@@ -27,6 +27,8 @@ from . import sale_origen
 from . import herramientas_conversaciones
 # Brian lee y contesta conversaciones, para Gerencia y los agentes de IA por el MCP (2026-12-06, contrato C3).
 from . import brian_conversaciones
+# Brian/MCP lee y mantiene el Conocimiento del bot, como la pantalla (solo Gerencia; traído de Baby Caleb, 2026-12-08).
+from . import herramientas_conocimiento
 # El horario de la tienda en el sitio (Visítanos y el pie), de estos mismos ajustes (2026-11-13).
 from . import horario_sitio
 # Solo para el entorno de prueba.
