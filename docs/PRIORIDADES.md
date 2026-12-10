@@ -10,6 +10,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-09 (noche): Brian explica Meta en producción
+**En producción desde el 2026-12-09 23:18 UTC: `2ccff80362f9`** (PR #153, Desplegar 48426410838).
+0. **Ventas de tienda que no llegan a Meta:** 14 de 17 en 30 días, por falta de la casilla «Anuncios en Meta» en la ficha. Espera la respuesta del abogado (pregunta 2 de META_EVENTOS.md); si basta preguntar de palabra, la vendedora la marca. Nada se cambia en el código sin el «sí» del dueño.
+1. **QR del motorizado en toda venta con dirección (salvo «Retiro en tienda»):** propuesta hecha, espera el «sí» del dueño.
+2. **Subidas a producción:** cada una deja el sistema caído unos 13 minutos; avisar antes y hacerlas fuera del horario de la tienda.
+
 ## Estado al 2026-12-08 (tarde): conocimiento por MCP en producción y recordatorio del píxel
 **En producción desde el 2026-12-08 19:01 UTC: `31f767f7f5a5`** (PR #152, Desplegar 48133786389).
 0. **Conocimiento de Juan por Brian y el MCP de Gerencia:** listo. Gerencia ve, enseña (crea o actualiza), corrige y apaga entradas; una llamada a `ensenar_a_juan` por tema, hasta 2.000 letras, sin cifras de Socios; un agente de IA solo lee. En el MCP aparece en una sesión nueva o tras reconectar el conector. Lo que el dueño quiera cargar, se carga por ahí.

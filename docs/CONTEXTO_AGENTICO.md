@@ -2384,3 +2384,15 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **El puente del QR existe antes que el enlace de Juan:** después de desplegar `puente-wa`, Juan necesita el
   service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
   `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).
+
+## Lo que enseñó subir «Brian explica Meta» (2026-12-09)
+
+- **La descripción de una herramienta de Brian va bajo 260 letras.** `estado_de_meta` tenía 267 y la prueba guardiana
+  tumbó la integración continua aquí y en la copia de Baby Caleb. Medir con `len()` antes de mandar la CI.
+- **Cada subida a producción deja el sistema caído unos 13 minutos** («Esperar a que el sitio esté sano»: 10 a 14
+  minutos en las últimas subidas). La del 2026-12-09 cayó a las 6 pm, en horario de tienda, y el dueño vio Odoo caído.
+  Regla: avisar la hora del corte antes de lanzar y proponer la subida fuera del horario de la tienda.
+- **Desplegar a mano pide `entorno` e `imagen_digest`.** El digest sale del registro del trabajo «Desplegar a staging»
+  de la CI probada (línea `<sha>: digest: sha256:…`).
+- **Que una venta no llegue a Meta no siempre es una falla.** `estado_de_meta` ya dice el motivo de cada factura; en
+  tienda, casi siempre es la casilla «Anuncios en Meta» sin marcar. Leer ese motivo antes de auditar de punta a punta.
