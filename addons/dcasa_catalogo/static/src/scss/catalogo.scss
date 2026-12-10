@@ -69,3 +69,209 @@
         background: #EAE5DA;
     }
 }
+
+// El combo de la campaña en la ficha de la cama (views/product_templates.xml, combo_web.js): plano, con los colores de
+// la marca. El amarillo solo va dentro de la caja navy («Te ahorras»): el amarillo nunca toca el blanco.
+.o_dcasa_combo_web {
+    padding: 1.25rem;
+    border: 2px solid #1340B1;
+    border-radius: 1rem;
+    background: #FFFFFF;
+    color: #1B2233;
+
+    .o_dcasa_combo_web_titulo {
+        margin: 0 0 .25rem;
+        font-family: 'Anton', 'Oswald', sans-serif;
+        font-size: clamp(1.35rem, 4vw, 1.65rem);
+        font-weight: 400;
+        line-height: 1.1;
+        letter-spacing: .01em;
+        text-transform: uppercase;
+        color: #1340B1;
+    }
+
+    .o_dcasa_combo_web_intro {
+        margin: 0 0 1rem;
+        color: #4A5163;
+    }
+
+    .o_dcasa_combo_web_opciones {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+    }
+
+    .o_dcasa_combo_web_leyenda {
+        float: none;
+        margin-bottom: .5rem;
+        font-family: 'Oswald', sans-serif;
+        font-weight: 500;
+        font-size: .8rem;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        color: #1340B1;
+    }
+
+    .o_dcasa_combo_web_opcion {
+        display: flex;
+        align-items: flex-start;
+        gap: .75rem;
+        margin-bottom: .5rem;
+        padding: .75rem .9rem;
+        border: 1px solid #E3E1DB;
+        border-radius: .75rem;
+        cursor: pointer;
+
+        &:has(input:checked) {
+            border-color: #1340B1;
+            box-shadow: inset 0 0 0 1px #1340B1;
+            background: rgba(19, 64, 177, .05);
+        }
+
+        &:has(input:disabled) {
+            cursor: default;
+            opacity: .75;
+        }
+
+        input {
+            flex: none;
+            margin-top: .2rem;
+        }
+    }
+
+    .o_dcasa_combo_web_opcion_texto {
+        display: flex;
+        flex-direction: column;
+        gap: .15rem;
+        min-width: 0;
+    }
+
+    .o_dcasa_combo_web_nombre {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .o_dcasa_combo_web_precio {
+        color: #0E2A6B;
+
+        strong {
+            font-family: 'Oswald', sans-serif;
+            font-weight: 600;
+        }
+
+        del {
+            margin-left: .35rem;
+            font-size: .9em;
+            color: #4A5163;
+        }
+    }
+
+    .o_dcasa_combo_web_estado {
+        font-family: 'Oswald', sans-serif;
+        font-size: .78rem;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        color: #4A5163;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    .o_dcasa_combo_web_otro_lista {
+        margin: -.15rem 0 .5rem;
+    }
+
+    .o_dcasa_combo_web_cuentas {
+        margin: 1rem 0;
+        padding: 1rem 1.1rem;
+        border-radius: .75rem;
+        background: #0E2A6B;
+        color: #FFFFFF;
+
+        p {
+            margin: 0;
+        }
+
+        .o_dcasa_mas_itbms {
+            color: rgba(255, 255, 255, .85);
+        }
+    }
+
+    .o_dcasa_combo_web_total {
+        font-size: 1rem;
+
+        strong {
+            margin-left: .35rem;
+            font-family: 'Oswald', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+        }
+    }
+
+    .o_dcasa_combo_web_cuentas .o_dcasa_combo_web_separado,
+    .o_dcasa_combo_web_cuentas .o_dcasa_combo_web_aviso {
+        margin: .15rem 0 .6rem;
+        color: rgba(255, 255, 255, .88);
+
+        del {
+            color: inherit;
+        }
+    }
+
+    .o_dcasa_combo_web_ahorro {
+        display: inline-block;
+        padding: .3rem .85rem;
+        border-radius: 999px;
+        font-family: 'Oswald', sans-serif;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        background: #FED00F;
+        color: #0E2A6B;
+    }
+
+    .o_dcasa_combo_web_sin_ahorro {
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, .7);
+        color: #FFFFFF;
+    }
+
+    .o_dcasa_combo_web_acciones {
+        display: grid;
+        gap: .5rem;
+
+        .btn {
+            min-height: 3rem;
+        }
+    }
+
+    .o_dcasa_combo_web_nota {
+        margin: .5rem 0 0;
+        font-size: .85rem;
+        color: #4A5163;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+        outline: 3px solid #1340B1;
+        outline-offset: 3px;
+    }
+}
+
+// El colchón del combo en el carrito y en el resumen del pago: «Combo … · te ahorras $X» (navy sobre blanco).
+.o_dcasa_combo_carrito {
+    font-family: 'Oswald', sans-serif;
+    font-weight: 500;
+    font-size: .9rem;
+    letter-spacing: .02em;
+    color: #0E2A6B;
+}
+
+// La tarjeta de la campaña: «Agregar el combo al carrito», debajo del precio del combo.
+.o_dcasa_bw_combo_form {
+    margin-bottom: .85rem;
+}

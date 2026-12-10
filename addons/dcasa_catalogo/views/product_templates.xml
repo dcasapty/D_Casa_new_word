@@ -28,14 +28,18 @@
          etiqueta y separado del precio para que nadie los confunda. -->
     <template id="producto_medidas_y_combo" inherit_id="website_sale.product" name="D'CASA: medidas y combo">
         <xpath expr="//div[hasclass('o_wsale_product_details_content_section_price')]" position="after">
-            <!-- El combo de la campaña, si rige, va antes que el texto del catálogo (_dcasa_combo_tarjeta). -->
+            <!-- El combo de la campaña, si rige, va antes que el texto del catálogo (_dcasa_combo_tarjeta). Si además se
+                 puede armar en la ficha (models/combo_web.py), va en su propio bloque junto a «Agregar al carrito» y
+                 aquí no se repite. -->
             <t t-set="dcasa_combo_web" t-value="product._dcasa_combo_tarjeta() if product.dcasa_combo or product.dcasa_campana_combo_precio else None"/>
-            <dl t-if="product.dcasa_medidas or product.dcasa_combo or dcasa_combo_web" class="o_dcasa_ficha_datos mb-4">
+            <t t-set="dcasa_combos_web" t-value="product._dcasa_combo_web_variantes(website) if dcasa_combo_web and dcasa_combo_web.get('campana') else []"/>
+            <dl t-if="product.dcasa_medidas or (not dcasa_combos_web and (product.dcasa_combo or dcasa_combo_web))" class="o_dcasa_ficha_datos mb-4">
                 <t t-if="product.dcasa_medidas">
                     <dt>Medidas</dt>
                     <dd t-out="product.dcasa_medidas"/>
                 </t>
-                <t t-if="dcasa_combo_web and dcasa_combo_web.get('campana')">
+                <t t-if="dcasa_combos_web"/>
+                <t t-elif="dcasa_combo_web and dcasa_combo_web.get('campana')">
                     <dt>También en combo</dt>
                     <dd><span t-out="dcasa_combo_web['texto']"/>: <strong t-out="dcasa_combo_web['precio']" t-options="{'widget': 'monetary', 'display_currency': product.currency_id}"/>
                         <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="product"/></t>. Pídelo por WhatsApp.</dd>
@@ -46,5 +50,136 @@
                 </t>
             </dl>
         </xpath>
+        <!-- El combo de la campaña de la medida (o el color) elegida, junto a «Agregar al carrito»: uno por variante con
+             combo; combo_web.js muestra el de la variante elegida y esconde los demás. -->
+        <xpath expr="//div[hasclass('o_wsale_product_details_content_section_cta')]" position="after">
+            <t t-foreach="dcasa_combos_web or []" t-as="combo">
+                <t t-call="dcasa_catalogo.combo_web_bloque"/>
+            </t>
+        </xpath>
+        <!-- Sus formularios van fuera del de Odoo (un formulario no va dentro de otro): los campos del bloque se le
+             asocian con el atributo «form». Solo mandan ids: el precio lo pone el carrito en el servidor. -->
+        <xpath expr="//form[@t-if='is_add_to_cart_possible']" position="after">
+            <t t-foreach="dcasa_combos_web or []" t-as="combo">
+                <form t-if="combo['agregable']" t-att-id="'o_dcasa_combo_form_%s' % combo['cama'].id"
+                      action="/dcasa/carrito/combo" method="post" class="d-none o_dcasa_combo_web_form">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="cama_id" t-att-value="combo['cama'].id"/>
+                </form>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- El bloque del combo de la campaña en la ficha (combo = product.product._dcasa_combo_web(); product_variant, la
+         variante que pinta la página). Todos los montos los escribe el servidor (``*_texto``): el navegador solo
+         muestra el resumen del colchón escogido. «Escríbenos por WhatsApp» es el CTA principal; «Agregar el combo al
+         carrito», el secundario. Con «Otro colchón» se ve que no hay precio de combo y que no ahorra nada. -->
+    <template id="combo_web_bloque" name="D'CASA: el combo de la campaña en la ficha">
+        <t t-set="cama_id" t-value="combo['cama'].id"/>
+        <t t-set="form_id" t-value="('o_dcasa_combo_form_%s' % cama_id) if combo['agregable'] else None"/>
+        <t t-set="escogido" t-value="([c for c in combo['colchones'] if c['agregable']] or combo['colchones'])[0]"/>
+        <t t-set="otros" t-value="[o for o in combo['otros'] if o['agregable']] if form_id else []"/>
+        <section t-attf-class="o_dcasa_combo_web mb-4 #{'' if product_variant and combo['cama'] == product_variant else 'd-none'}"
+                 t-att-data-dcasa-combo-variante="cama_id" t-attf-aria-labelledby="o_dcasa_combo_titulo_#{cama_id}">
+            <h2 t-attf-id="o_dcasa_combo_titulo_#{cama_id}" class="o_dcasa_combo_web_titulo" t-out="combo['nombre']"/>
+            <p class="o_dcasa_combo_web_intro">
+                <t t-if="len(combo['colchones']) == 1">Esta cama con este colchón, a precio de combo.</t>
+                <t t-else="">Esta cama con uno de estos colchones, a precio de combo.</t>
+            </p>
+            <fieldset class="o_dcasa_combo_web_opciones">
+                <legend class="o_dcasa_combo_web_leyenda">Escoge el colchón</legend>
+                <label t-foreach="combo['colchones']" t-as="colchon" class="o_dcasa_combo_web_opcion">
+                    <input type="radio" class="form-check-input" t-att-name="'colchon_id' if form_id else 'o_dcasa_colchon_%s' % cama_id"
+                           t-att-form="form_id" t-att-value="colchon['id']" t-att-checked="colchon is escogido"
+                           t-att-disabled="bool(form_id) and not colchon['agregable']"/>
+                    <span class="o_dcasa_combo_web_opcion_texto">
+                        <span class="o_dcasa_combo_web_nombre" t-out="colchon['nombre']"/>
+                        <span class="o_dcasa_combo_web_precio">En combo <strong t-out="colchon['precio_combo_texto']"/>
+                            <del><span class="visually-hidden">Suelto: </span><t t-out="colchon['precio_texto']"/></del></span>
+                        <span class="o_dcasa_combo_web_estado" t-att-data-estado="colchon['disponibilidad']['estado']"
+                              t-out="colchon['disponibilidad']['texto']"/>
+                        <span t-if="form_id and not colchon['agregable']" class="o_dcasa_combo_web_nota">Este colchón se pide por WhatsApp.</span>
+                    </span>
+                </label>
+                <label t-if="otros" class="o_dcasa_combo_web_opcion o_dcasa_combo_web_otro">
+                    <input type="radio" class="form-check-input" name="colchon_id" t-att-form="form_id" value="otro"/>
+                    <span class="o_dcasa_combo_web_opcion_texto">
+                        <span class="o_dcasa_combo_web_nombre">Otro colchón</span>
+                        <span class="o_dcasa_combo_web_precio">Sin precio de combo: cada pieza a su precio.</span>
+                    </span>
+                </label>
+                <div t-if="otros" class="o_dcasa_combo_web_otro_lista">
+                    <label class="visually-hidden" t-attf-for="o_dcasa_combo_otro_#{cama_id}">Otro colchón de la misma medida</label>
+                    <select t-attf-id="o_dcasa_combo_otro_#{cama_id}" name="otro_id" t-att-form="form_id" class="form-select">
+                        <option t-foreach="otros" t-as="otro" t-att-value="otro['id']" t-att-data-total="otro['total_texto']"
+                                t-out="'%s — %s' % (otro['nombre'], otro['precio_texto'])"/>
+                    </select>
+                </div>
+            </fieldset>
+            <div class="o_dcasa_combo_web_cuentas" aria-live="polite">
+                <div t-foreach="combo['colchones']" t-as="colchon" t-att-data-opcion="colchon['id']"
+                     t-attf-class="o_dcasa_combo_web_resumen #{'' if colchon is escogido else 'd-none'}">
+                    <p class="o_dcasa_combo_web_total">Cama + colchón <strong t-out="colchon['total_texto']"/>
+                        <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="combo['cama']"/></t></p>
+                    <p class="o_dcasa_combo_web_separado">Por separado <del t-out="colchon['separado_texto']"/></p>
+                    <p class="o_dcasa_combo_web_ahorro">Te ahorras <t t-out="colchon['ahorro_texto']"/></p>
+                </div>
+                <div t-if="otros" data-opcion="otro" class="o_dcasa_combo_web_resumen d-none">
+                    <p class="o_dcasa_combo_web_total">Cama + colchón <strong class="o_dcasa_combo_web_otro_total" t-out="otros[0]['total_texto']"/>
+                        <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="combo['cama']"/></t></p>
+                    <p class="o_dcasa_combo_web_aviso">Con otro colchón no aplica el precio del combo: cada pieza va a su precio.</p>
+                    <p class="o_dcasa_combo_web_ahorro o_dcasa_combo_web_sin_ahorro">Te ahorras <t t-out="otros[0]['ahorro_texto']"/></p>
+                </div>
+            </div>
+            <div class="o_dcasa_combo_web_acciones">
+                <a t-att-href="combo['whatsapp']" target="_blank" rel="noopener" class="btn btn-primary w-100">
+                    <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp<span class="visually-hidden"> sobre el combo (se abre en una pestaña nueva)</span>
+                </a>
+                <button t-if="form_id" type="submit" t-att-form="form_id" class="btn o_dcasa_btn_contorno w-100">
+                    <i class="fa fa-shopping-cart me-2" aria-hidden="true"/>Agregar el combo al carrito
+                </button>
+            </div>
+            <p t-if="not form_id" class="o_dcasa_combo_web_nota">Este combo no se puede agregar al carrito desde aquí: pídelo por WhatsApp.</p>
+        </section>
+    </template>
+
+    <!-- El carrito y el resumen del pago: el colchón que va en el combo de la campaña lo dice, con lo que ahorra
+         (``sale.order.line._dcasa_combo_web_texto``: «Combo de la Oferta de Reyes Magos · te ahorras $29.99»). -->
+    <template id="carrito_combo_web" inherit_id="website_sale.cart_lines" name="D'CASA: el combo en el carrito">
+        <xpath expr="//t[@t-call='website_sale.cart_line_description_following_lines']" position="after">
+            <t t-set="dcasa_combo_texto" t-value="line._dcasa_combo_web_texto()"/>
+            <p t-if="dcasa_combo_texto" class="o_dcasa_combo_carrito mb-0 mt-1"><i class="fa fa-tag me-1" aria-hidden="true"/><t t-out="dcasa_combo_texto"/></p>
+        </xpath>
+    </template>
+
+    <template id="resumen_combo_web" inherit_id="website_sale.cart_summary_content" name="D'CASA: el combo en el resumen">
+        <xpath expr="//p[@t-out='line._get_combination_name()']" position="after">
+            <t t-set="dcasa_combo_texto" t-value="line._dcasa_combo_web_texto()"/>
+            <p t-if="dcasa_combo_texto" class="o_dcasa_combo_carrito small mb-0" t-out="dcasa_combo_texto"/>
+        </xpath>
+    </template>
+
+    <!-- La tarjeta de /promociones y de la portada: «Agregar el combo al carrito» en corto (sin «Otro colchón»: eso
+         está en la ficha). Solo si la cama y el colchón se agregan en un clic. -->
+    <template id="tarjeta_combo_web" inherit_id="website_dcasa.tarjeta_black_weekend" name="D'CASA: el combo en la tarjeta de la campaña">
+        <xpath expr="//p[hasclass('o_dcasa_bw_combo')]" position="after">
+            <t t-set="combo_tarjeta" t-value="item['combo'] and item['combo'].get('campana') and variante._dcasa_combo_web(website, otros=False)"/>
+            <t t-set="colchones_tarjeta" t-value="[c for c in combo_tarjeta['colchones'] if c['agregable']] if combo_tarjeta and combo_tarjeta['agregable'] else []"/>
+            <form t-if="colchones_tarjeta" action="/dcasa/carrito/combo" method="post" class="o_dcasa_bw_combo_form">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="cama_id" t-att-value="variante.id"/>
+                <input t-if="len(colchones_tarjeta) == 1" type="hidden" name="colchon_id" t-att-value="colchones_tarjeta[0]['id']"/>
+                <t t-else="">
+                    <label class="visually-hidden" t-attf-for="o_dcasa_bw_colchon_#{variante.id}">Colchón del combo</label>
+                    <select t-attf-id="o_dcasa_bw_colchon_#{variante.id}" name="colchon_id" class="form-select form-select-sm mb-2">
+                        <option t-foreach="colchones_tarjeta" t-as="colchon" t-att-value="colchon['id']"
+                                t-out="'%s — %s' % (colchon['nombre'], colchon['total_texto'])"/>
+                    </select>
+                </t>
+                <button type="submit" class="btn o_dcasa_btn_contorno w-100"
+                        t-attf-aria-label="Agregar el combo al carrito: {{ producto._dcasa_nombre_cliente() }}">Agregar el combo al carrito</button>
+            </form>
+        </xpath>
     </template>
 </odoo>
+
