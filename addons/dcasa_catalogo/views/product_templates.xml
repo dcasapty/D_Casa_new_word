@@ -135,8 +135,10 @@
                 <a t-att-href="combo['whatsapp']" target="_blank" rel="noopener" class="btn btn-primary w-100">
                     <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp<span class="visually-hidden"> sobre el combo (se abre en una pestaña nueva)</span>
                 </a>
+                <!-- Con «Otro colchón» no hay combo: el botón lo dice (combo_web.js cambia el texto con la opción). -->
                 <button t-if="form_id" type="submit" t-att-form="form_id" class="btn o_dcasa_btn_contorno w-100">
-                    <i class="fa fa-shopping-cart me-2" aria-hidden="true"/>Agregar el combo al carrito
+                    <i class="fa fa-shopping-cart me-2" aria-hidden="true"/><span class="o_dcasa_combo_web_boton"
+                        data-combo="Agregar el combo al carrito" data-otro="Agregar la cama y el colchón al carrito">Agregar el combo al carrito</span>
                 </button>
             </div>
             <p t-if="not form_id" class="o_dcasa_combo_web_nota">Este combo no se puede agregar al carrito desde aquí: pídelo por WhatsApp.</p>

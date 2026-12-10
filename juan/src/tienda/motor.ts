@@ -1393,7 +1393,8 @@ function resumenDeLaRespuesta(bloques: readonly Bloque[]): string {
   const partes: string[] = [];
   for (const b of bloques) {
     if (b.tipo === "texto") partes.push(b.texto);
-    else if (b.tipo === "productos") partes.push(`[Tarjetas que mostré: ${b.productos.map((p) => `«${p.nombre}» (id ${p.producto_id ?? "—"}) a ${p.precio_texto || "precio en la ficha"}, ${p.disponibilidad ?? "sin etiqueta"}${p.agregable ? "" : ", se elige en su ficha"}`).join("; ")}]`);
+    // El precio de la tarjeta va sin la nota de la campaña: aquí se le devuelve al modelo («precio de X; el normal es $Y»), como la dio Odoo.
+    else if (b.tipo === "productos") partes.push(`[Tarjetas que mostré: ${b.productos.map((p) => `«${p.nombre}» (id ${p.producto_id ?? "—"}) a ${p.precio_texto || "precio en la ficha"}${p.precio_normal_texto && p.campana ? ` (precio de ${p.campana}; el normal es ${p.precio_normal_texto})` : ""}, ${p.disponibilidad ?? "sin etiqueta"}${p.agregable ? "" : ", se elige en su ficha"}`).join("; ")}]`);
     else if (b.tipo === "proponer_carrito") partes.push(`[Propuse poner en el carrito: ${b.cantidad} × «${b.nombre}»]`);
     else if (b.tipo === "proponer_cambio_carrito") partes.push(`[Propuse cambiar en el carrito: «${b.nombre}» → ${b.cantidad}]`);
     else if (b.tipo === "sumar_envio") partes.push(`[Propuse sumar a la cotización el envío a ${b.lugar}]`);

@@ -34,6 +34,11 @@ export function pintarResumen(bloque) {
     for (const resumen of bloque.querySelectorAll(".o_dcasa_combo_web_resumen")) {
         resumen.classList.toggle("d-none", resumen.dataset.opcion !== opcion);
     }
+    // Con «Otro colchón» no hay combo: el botón no dice «combo».
+    const boton = bloque.querySelector(".o_dcasa_combo_web_boton");
+    if (boton) {
+        boton.textContent = opcion === "otro" ? boton.dataset.otro : boton.dataset.combo;
+    }
     if (opcion === "otro") {
         const lista = bloque.querySelector("select[name='otro_id']");
         const total = lista?.selectedOptions[0]?.dataset.total;

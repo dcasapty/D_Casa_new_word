@@ -73,6 +73,8 @@
 // El combo de la campaña en la ficha de la cama (views/product_templates.xml, combo_web.js): plano, con los colores de
 // la marca. El amarillo solo va dentro de la caja navy («Te ahorras»): el amarillo nunca toca el blanco.
 .o_dcasa_combo_web {
+    // Del ancho de las otras secciones de la ficha (precio, «Agregar al carrito»).
+    max-width: var(--o-wsale-product-details-content-section-max-width, 520px);
     padding: 1.25rem;
     border: 2px solid #1340B1;
     border-radius: 1rem;

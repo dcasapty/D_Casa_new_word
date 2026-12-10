@@ -308,6 +308,8 @@ class TestComboWebTienda(ComboWebCommon, HttpCase):
         self.assertIn('Te ahorras', html)
         self.assertIn(f'{AHORRO:,.2f}', html)
         self.assertIn('Con otro colchón no aplica el precio del combo', html)
+        self.assertIn('data-otro="Agregar la cama y el colchón al carrito"', html,
+                      'con otro colchón el botón no dice combo')
         respuesta = self.agregar(html, cama_id=self.cama_king.id, colchon_id=self.colchon_sin.id)
         self.assertTrue(respuesta.headers['Location'].endswith('/shop/cart'), respuesta.headers.get('Location'))
         orden = self.carrito_del_visitante()

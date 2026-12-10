@@ -33,6 +33,8 @@ class TestPrecioDeCampanaEnLaFicha(TransactionCase):
         ficha = self.herramientas._j_ficha_corta(self.cama, '')
         self.assertEqual(ficha['precio'], 200.0)
         self.assertNotIn('precio de', ficha['precio_texto'])
+        for llave in ('precio_tarjeta_texto', 'precio_normal_texto', 'campana'):
+            self.assertNotIn(llave, ficha, 'sin campaña, la tarjeta usa precio_texto tal cual')
 
     def test_en_campana_el_de_campana_con_el_normal(self):
         hoy = fields.Date.context_today(self.campana)
@@ -43,6 +45,20 @@ class TestPrecioDeCampanaEnLaFicha(TransactionCase):
         self.assertIn('$150.00', ficha['precio_texto'])
         self.assertIn('precio de Black Friday', ficha['precio_texto'])
         self.assertIn('$200.00', ficha['precio_texto'])
+
+    def test_en_campana_la_tarjeta_lleva_el_precio_solo_y_el_normal_aparte(self):
+        """La tarjeta de Andrés mostraba «$150.00 + ITBMS (precio de Black Fr» (2026-12-10): el precio de la tarjeta
+        va sin la nota, el normal y la campaña en sus llaves; ``precio_texto`` sigue igual para Juan."""
+        hoy = fields.Date.context_today(self.campana)
+        self.campana.write({'fecha_inicio': hoy - timedelta(days=1), 'fecha_fin': hoy + timedelta(days=1)})
+        self.cama.write({'dcasa_black_weekend': True, 'dcasa_campana_precio': 150.0})
+        ficha = self.herramientas._j_ficha_corta(self.cama, '')
+        mas = ' + ITBMS' if ficha['mas_itbms'] else ''
+        self.assertEqual(ficha['precio_tarjeta_texto'], f'$150.00{mas}')
+        self.assertEqual(ficha['precio_normal_texto'], '$200.00')
+        self.assertEqual(ficha['campana'], 'Black Friday')
+        self.assertEqual(ficha['precio_texto'],
+                         f"{ficha['precio_tarjeta_texto']} (precio de Black Friday; el normal es $200.00)")
 
     def test_campana_programada_todavia_no(self):
         hoy = fields.Date.context_today(self.campana)
@@ -82,7 +98,7 @@ class TestPrecioDeCampanaEnLaFicha(TransactionCase):
         cama.write({'dcasa_campana_combo_precio': 600.0, 'dcasa_campana_combo_colchon_ids': [Command.set(colchon.ids)]})
         ficha = self.herramientas._j_ficha_corta(cama, '')
         combo = ficha['combo_de_campana']
-        self.assertEqual(combo['nombre'], 'Combo de Black Friday')
+        self.assertEqual(combo['nombre'], 'Combo del Black Friday', 'el mismo nombre que la ficha y el carrito')
         self.assertEqual(combo['precio'], 600.0)
         self.assertIn('$600.00', combo['precio_texto'])
         self.assertEqual(combo['colchones'][0]['producto_id'], colchon.id)
