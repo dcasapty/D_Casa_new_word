@@ -256,13 +256,15 @@ function aBase64(bytes: Uint8Array): string {
  * Antes iba JSON con `image_url` y dos campos que la guía no menciona (`response_format`, `tool_enablement`): en
  * producción Muse contestó 400 (2026-12-10, dos intentos). Si hace falta volver a pedirle a Muse que apague la búsqueda
  * web y la terminal, se agrega solo cuando Meta confirme el campo.
+ * Las fotos van con las llaves `image[0]`, `image[1]`…: con `image[]` Muse contestó 400 («`image[]` is not a valid image key;
+ * use `image[N]` with indices numbered consecutively from 0, in order», 2026-12-10, con los logs de Cloudflare).
  */
 export function cuerpoDeMuse(p: PeticionCuarto): FormData {
   const formulario = new FormData();
   formulario.append("model", MUSE_MODELO);
   formulario.append("prompt", INSTRUCCIONES_MUSE);
-  formulario.append("image[]", new Blob([p.cuarto.bytes], { type: p.cuarto.mime }), "cuarto.jpg");
-  formulario.append("image[]", new Blob([p.producto.bytes], { type: p.producto.mime }), "cama.jpg");
+  formulario.append("image[0]", new Blob([p.cuarto.bytes], { type: p.cuarto.mime }), "cuarto.jpg");
+  formulario.append("image[1]", new Blob([p.producto.bytes], { type: p.producto.mime }), "cama.jpg");
   formulario.append("n", "1");
   return formulario;
 }
