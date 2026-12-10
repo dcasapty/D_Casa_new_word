@@ -2501,3 +2501,23 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   prueba crea antes de medir. El combo de la web le suma 2 consultas por escritura, no una por línea.
 - **`TestCitasEnElNavegador` falla cerca de la medianoche de Panamá** («Got duplicate key in t-foreach: dia-», corrida
   a las 05:01 UTC) y pasa a otra hora: es de la hora del día, no del cambio que se prueba.
+
+## Lo que enseñó trabajar con cuatro agentes a la vez y dejar el relevo (2026-12-10)
+- **El límite de uso corta a todos los agentes a la vez** y la sesión no sigue sola cuando se repone: la dueña tuvo
+  que escribir «te pausaste». Al volver: mirar el estado de cada worktree (`git log`, `git status`) y retomar cada
+  agente con `SendMessage` (conserva su contexto); no lanzar agentes nuevos para lo mismo.
+- **Tras una pausa larga el contenedor puede reiniciarse y PostgreSQL local queda apagado** (`pg_lsclusters` → down,
+  `uptime` de minutos). `pg_ctlcluster 16 main start` y avisar a los agentes que tenían pruebas corriendo. El
+  scratchpad (venv) y `node_modules` sobreviven.
+- **Cada agente en su worktree desde la misma base** hace que cada unión choque en los tres documentos vivos
+  (LEEME, PRIORIDADES, CONTEXTO): resolver conservando las dos entradas, nunca eligiendo un lado. Si dos ramas suben
+  la misma versión de un módulo, subirla una más en la unión.
+- **Un CI de solo pruebas (`desplegar_en=ninguno`) sobre lo ya unido**, mientras siguen los arreglos, adelanta los
+  choques entre módulos sin gastar un despliegue.
+- **El aviso del hook «hay cambios sin guardar» mira la carpeta donde quedó el shell**: si quedó dentro del worktree de
+  un agente que trabaja, no se guarda su trabajo a medias; se vuelve a la carpeta principal (`cd`) y se comprueba que
+  la rama está limpia.
+- **Para un relevo, un documento propio** (`RELEVO_<fecha>.md`) con lo pedido en palabras de la dueña, cada entrega,
+  sus commits, pruebas, las rondas de revisión con hallazgos y arreglos, la receta, qué comprobar y lo que decide la
+  dueña; LEEME y PRIORIDADES apuntan a él.
+

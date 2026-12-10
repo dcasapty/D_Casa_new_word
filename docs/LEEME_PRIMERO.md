@@ -110,6 +110,23 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-10 (tarde): relevo — cuatro entregas listas en la rama para la sesión que despliega
+- **Pedido de la dueña:** «sube esto al repositorio para que Claude en otra sesión continúe y lleve esto al despliegue…
+  que todo esté bien especificado, qué fue lo que se hizo, las auditorías… los problemas que tuvimos, cómo los
+  resolvimos». Todo está en **[RELEVO_2026-12-10.md](RELEVO_2026-12-10.md)**: qué hace cada entrega, commits, pruebas,
+  las cinco rondas de revisión adversarial con sus hallazgos y arreglos, la receta, qué comprobar y lo que decide la
+  dueña. Sin unir a `main` ni desplegar.
+- **Envío no es venta (`09e0cbb`, `b8367c4`, `c13a137`):** con la cuenta de pasivo que escoja la contadora (Envíos ›
+  Ajustes de envíos por pagar; vacía de fábrica = todo como hoy), el envío de la factura va al pasivo y no a ventas;
+  un envío por pagar por venta y «Pagar al chofer» (factura del proveedor y pago, una vez por venta, chofer a escoger).
+  La línea «Productos · Envíos» del Inicio se quitó (la dueña: «preferiblemente no» en el tablero). Revisión 1: un
+  bloqueante (factura de dos ventas = pago doble al chofer) y tres más; revisión 2: la nota de crédito de una factura
+  vieja y «Duplicar». Todo arreglado con pruebas.
+- **CI 48568121391** (solo pruebas, sobre `a85a8f1`): todo verde. Lo posterior (arreglos de las revisiones) espera el
+  CI con staging.
+- **Incidentes:** límite de 5 horas a las ~05:00 UTC (los agentes se retomaron con `SendMessage`); el contenedor se
+  reinició y PostgreSQL quedó apagado (`pg_ctlcluster 16 main start`).
+
 ### 2026-12-10: el combo de la campaña en el carrito web, en la ficha de la cama y en Andrés (rama `worktree-agent-a62b09d70d8bd62db`, sobre `claude/upbeat-knuth-ttio4t`; SIN producción)
 - **Pedido (la dueña, por el coordinador):** que el carrito de la web cobre el combo de la campaña como la cotización (King 2806 + DR-1024: el total del anuncio + ITBMS, no la suma de las piezas); que la ficha de la cama lo ofrezca junto al precio, con «Te ahorras», deje escoger el colchón y diga que con otro colchón no hay descuento («como cuando una vendedora arma la cotización»); que Andrés tenga la regla del combo y que su tarjeta no corte el precio («$99.99 + ITBMS (precio de Oferta de Reye»). La dueña dispensó su «sí» para este trabajo: commit con pruebas verdes y capturas.
 - **Hecho en la rama** (commits `b6b191c` y los de la documentación y Andrés; ver `git log`):

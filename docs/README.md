@@ -28,6 +28,7 @@
 | Anunciar los productos en Facebook e Instagram: el catálogo que lee Meta y las campañas | [META_CATALOGO.md](META_CATALOGO.md) |
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
 | La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña y estado actual del código) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
+| Relevo del 2026-12-10: variantes en la lista, barriada primero, envío no es venta y combo en la web, listos para unir y desplegar | [RELEVO_2026-12-10.md](RELEVO_2026-12-10.md) |
 | Relevo de la Zona de Ataque: qué falta y cómo seguirlo con otro Claude (pausado el 2026-12-07) | [RELEVO_ZONA_DE_ATAQUE.md](RELEVO_ZONA_DE_ATAQUE.md) |
 | Las fotos de los productos en grande y la app Marketing | [MARKETING.md](MARKETING.md) |
 | Oferta de Reyes Magos 2026: precios de camas y combos, instrucción para Claude en Chrome y qué hacer el 7 de enero | [CAMPANA_REYES_2026.md](CAMPANA_REYES_2026.md) |
