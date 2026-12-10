@@ -12,11 +12,15 @@
 //   · de `enlace_de_ubicacion` se toma `boton_whatsapp` (Odoo lo pone en el WhatsApp de la API oficial): con él, la respuesta lleva
 //     al final el botón nativo «Enviar ubicación» (`RegistroDelTurno.pedirUbicacion`). Es una señal para el Worker: el modelo no la ve.
 //     Con `para_otra_casa` (un parámetro del Worker: el pedido va a otra persona u otro lugar) no hay botón.
+//   · `cotizar_envio` sin lugar con un punto guardado de antes devuelve `confirmar_ubicacion` (Odoo, 2026-12-10): si en este turno el
+//     cliente dijo que se mudó o pide «mi ubicación actual», el Worker quita `confirmada` y cambia esa respuesta por la de preguntarle
+//     su barriada de ahora (`diceQueNoEstaAhi`): la de antes nunca se usa.
 
 import { jsonSchema, tool, type ToolSet } from "ai";
 import type { DefHerramienta, OdooApi, ResultadoHerramienta } from "../odoo/cliente";
 import type { MedioSaliente } from "../canales/tipos";
 import { extraerDatos } from "../dcasa/estricto";
+import { diceQueNoEstaAhi } from "../dcasa/intencion";
 import { extraerMontos, parseMonto, type LugarDeEnvio } from "../dcasa/salvaguardas";
 import { sinAcentos } from "../dcasa/texto";
 
@@ -92,19 +96,53 @@ function declara(def: DefHerramienta, parametro: string): boolean {
   return esObjeto(def.parametros) && esObjeto(def.parametros.properties) && parametro in def.parametros.properties;
 }
 
-/** El esquema de `enlace_de_ubicacion` con `para_otra_casa` (si Odoo no lo trae). */
-function esquemaConOtraCasa(def: DefHerramienta): unknown {
-  if (declara(def, PARAMETRO_OTRA_CASA)) return def.parametros;
+/** El esquema de la herramienta con un parámetro del Worker (si Odoo no lo trae ya: entonces vale el de Odoo). */
+function esquemaCon(def: DefHerramienta, parametro: string, definicion: Record<string, unknown>): unknown {
+  if (declara(def, parametro)) return def.parametros;
   const base = esObjeto(def.parametros) ? def.parametros : {};
   const propiedades = esObjeto(base.properties) ? base.properties : {};
-  return {
-    ...base,
-    type: "object",
-    properties: {
-      ...propiedades,
-      [PARAMETRO_OTRA_CASA]: { type: "boolean", description: "true si el pedido va a otra persona u otro lugar (un regalo, la abuela, el trabajo), no a donde está el cliente ahora." },
-    },
-  };
+  return { ...base, type: "object", properties: { ...propiedades, [parametro]: definicion } };
+}
+
+/** El esquema de `enlace_de_ubicacion` con `para_otra_casa` (si Odoo no lo trae). */
+function esquemaConOtraCasa(def: DefHerramienta): unknown {
+  return esquemaCon(def, PARAMETRO_OTRA_CASA, {
+    type: "boolean",
+    description: "true si el pedido va a otra persona u otro lugar (un regalo, la abuela, el trabajo), no a donde está el cliente ahora.",
+  });
+}
+
+/**
+ * `confirmada` de `cotizar_envio` (2026-12-10): sin lugar, true solo después de que el cliente dijo que el envío va a la ubicación que
+ * teníamos guardada (la herramienta devolvió `confirmar_ubicacion`). Odoo lo declara; con un Odoo de antes, el Worker lo pone en el esquema
+ * y lo quita antes de llamar (como `para_otra_casa`).
+ */
+export const PARAMETRO_CONFIRMADA = "confirmada";
+function esquemaConConfirmada(def: DefHerramienta): unknown {
+  return esquemaCon(def, PARAMETRO_CONFIRMADA, {
+    type: "boolean",
+    description: "Sin lugar: true solo después de que el cliente confirmó que el envío va a la ubicación que ya teníamos (estado «confirmar_ubicacion»). Nunca si dijo que se mudó o que está en otro sitio.",
+  });
+}
+
+/** El esquema que ve el modelo: el de Odoo, más los parámetros del Worker. */
+function esquemaDe(def: DefHerramienta): unknown {
+  if (def.nombre === "enlace_de_ubicacion") return esquemaConOtraCasa(def);
+  if (def.nombre === "cotizar_envio") return esquemaConConfirmada(def);
+  return def.parametros;
+}
+
+const INSTRUCCION_NO_ESTA_AHI =
+  "El cliente dijo que ya no está en la ubicación que teníamos guardada (se mudó, está en otro sitio o pide el envío a su ubicación actual): no se la ofrezcas ni des un precio con ella. Pregúntale por texto su barriada o sector de ahora (la pregunta de la barriada del contexto del chat) y cotiza con cotizar_envio con lo que escriba; la ubicación exacta para el chofer (como dice el contexto del chat para este canal), cuando ya diga que sí.";
+
+/**
+ * El cliente dijo en este turno que no está en la ubicación guardada: si Odoo pidió confirmarla (`confirmar_ubicacion`), no se le pregunta
+ * «¿como la vez pasada?»: se le pregunta su barriada de ahora. Cualquier otra respuesta (un punto que compartió hoy, un lugar escrito)
+ * pasa igual.
+ */
+export function sinLaUbicacionDeAntes(resultado: unknown): unknown {
+  if (!esObjeto(resultado) || resultado.estado !== "confirmar_ubicacion") return resultado;
+  return { estado: "sin_ubicacion", motivo: "no_esta_ahi", instruccion: INSTRUCCION_NO_ESTA_AHI };
 }
 
 /**
@@ -335,6 +373,8 @@ export interface OpcionesHerramientas {
   alEmpezar?: () => void;
   /** Lo último que escribió el cliente (texto plano): `crear_oportunidad` solo anota la zona y el «para cuándo» que están ahí. */
   textoDelCliente?: () => string;
+  /** Lo que escribió el cliente en ESTE turno: si dice que se mudó o pide «mi ubicación actual», la guardada no se usa. */
+  textoDeEsteTurno?: () => string;
   /**
    * La respuesta no puede llevar archivos (la respuesta privada a un comentario: Meta deja UN mensaje de texto): no se ofrecen las
    * herramientas que mandan una foto o un PDF (`enviar_foto_producto`, `cotizar`, `agregar_envio`).
@@ -550,12 +590,16 @@ export function construirHerramientas(op: OpcionesHerramientas): ToolSet {
     if (op.sinArchivos && HERRAMIENTAS_CON_ARCHIVO.has(def.nombre)) continue;
     tools[def.nombre] = tool({
       description: def.descripcion,
-      inputSchema: jsonSchema((def.nombre === "enlace_de_ubicacion" ? esquemaConOtraCasa(def) : def.parametros) as never),
+      inputSchema: jsonSchema(esquemaDe(def) as never),
       execute: unaVezPorTurno(def.nombre, async (args: unknown) => {
         const argumentos = esObjeto(args) ? { ...args } : {};
         // El pedido va a otra casa: sin botón «Enviar ubicación». El parámetro es del Worker: a Odoo no le llega si no lo declara.
         const otraCasa = def.nombre === "enlace_de_ubicacion" && (argumentos[PARAMETRO_OTRA_CASA] === true || argumentos[PARAMETRO_OTRA_CASA] === "true");
         if (def.nombre === "enlace_de_ubicacion" && !declara(def, PARAMETRO_OTRA_CASA)) delete argumentos[PARAMETRO_OTRA_CASA];
+        // Sin lugar, la ubicación guardada: si en este turno dijo que se mudó o pide la de ahora, nunca la de antes (ni confirmada).
+        const sinLugar = def.nombre === "cotizar_envio" && !(typeof argumentos.lugar === "string" && argumentos.lugar.trim()) && (argumentos.lugar_id === undefined || argumentos.lugar_id === null);
+        const noEstaAhi = sinLugar && !!op.textoDeEsteTurno && diceQueNoEstaAhi(op.textoDeEsteTurno());
+        if (def.nombre === "cotizar_envio" && (noEstaAhi || !declara(def, PARAMETRO_CONFIRMADA))) delete argumentos[PARAMETRO_CONFIRMADA];
         // Un cliente (o un mensaje manipulado) no puede pedir el saldo de otro número.
         if (def.nombre === "saldo_puntos" && op.celularDeLaConversacion) argumentos.celular = op.celularDeLaConversacion;
         if (def.nombre === "saldo_puntos" && typeof argumentos.pin === "string") registro.pines.push(argumentos.pin);
@@ -614,6 +658,7 @@ export function construirHerramientas(op: OpcionesHerramientas): ToolSet {
         if (HERRAMIENTAS_DE_ENVIO.has(def.nombre)) resultado = tomarRespaldoDeEnvio(resultado, registro);
         if (def.nombre === "agregar_envio") resultado = tomarDocumentoDeLaCotizacion(resultado, registro, true);
         if (def.nombre === "enlace_de_ubicacion") resultado = tomarBotonDeUbicacion(resultado, registro, otraCasa);
+        if (noEstaAhi) resultado = sinLaUbicacionDeAntes(resultado);
         return { ok: true, resultado: acotar(anotarConsulta(def.nombre, resultado, registro, op.sitio)) };
       }),
     });

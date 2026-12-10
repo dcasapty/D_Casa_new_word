@@ -110,6 +110,34 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-10: Juan pregunta primero la barriada y pide la ubicación exacta después del «sí» (traído de Baby Caleb), y el envío con la casa marcada y la promoción ya no falla (rama del agente sobre `claude/upbeat-knuth-ttio4t`, SIN producción)
+- **Pedido:** traer de Baby Caleb que Juan pregunte primero la barriada por texto y dé el costo del envío de una vez
+  (de la calculadora, nunca inventado), y la ubicación exacta solo cuando el cliente ya dijo que sí. La dueña: «Puede
+  preguntar antes el nombre exacto de la barriada, sí. Y me parece bien la ubicación exacta después. Si no se puede la
+  ubicación exacta, dependiendo de por dónde se escribe, el link para que el cliente ponga la ubicación, como ya lo
+  tenemos el día de hoy.» Y revisar si aquí también pasa el «El registro no existe» de la otra tienda al sumar el envío
+  con la casa marcada y la promoción vigente.
+- **El fallo (`1406282`):** sí pasaba en D'CASA (la prueba nueva dio 2 `MissingError` y 1 «Record does not exist» antes
+  del arreglo). Arreglo mínimo: `_dcasa_envio_poner` pone el envío con el marcador de contexto `PONIENDO_ENVIO` y la
+  herencia de `set_delivery_line` de `dcasa_ubicacion` no marca ni suma la promoción por su cuenta; la línea del envío es
+  la de envío que no es la de la promoción. Retiro en tienda y «no recalcular con un pago abierto» siguen igual.
+- **Primero la barriada (`d828774`):** sin punto guardado, `cotizar_envio` devuelve `sin_ubicacion` con la orden
+  de preguntar la barriada por texto («📍 ¿En qué barriada o sector te lo llevamos?») y cotizar con `lugar=`; la
+  ubicación exacta (clip en WhatsApp por QR y Telegram; botón y enlace de un solo uso en la API oficial; enlace en
+  Instagram y Messenger) se pide cuando dijo que sí, y `agregar_envio` lo recuerda en su instrucción. Un punto de hace
+  más de 24 h no se cotiza sin preguntar (`confirmar_ubicacion` → «¿Te lo llevamos a …, como la vez pasada?» →
+  `cotizar_envio(confirmada=true)`); si dice que se mudó, el Worker no deja usar el de antes (`diceQueNoEstaAhi`). La
+  frase del precio nombra la zona del cliente, no el lugar de la tabla. Retiro en tienda: nada de envío ni de ubicación.
+  No se trajo: «Cerrar la venta» con enlace de pago, la línea «recién devuelta» (segunda parte de d0d7eba4) ni el resto
+  de 43921991 (lugar al día, envío al punto, tiempos de Google).
+- **Pruebas locales:** Odoo (`dcasa_base`, `dcasa_ubicacion`, `dcasa_envios`, `dcasa_conversaciones`): 0 fallas y 0 errores de 2522 pruebas (algunas subpruebas de navegador del panel, saltadas). Worker de
+  Juan: 2606 pasan y 40 saltadas (116 archivos), `tsc` limpio; `ruff check addons` limpio. La integración real
+  (`scripts/integracion_juan.sh`, con la prueba de contrato nueva de `confirmada`) no se corrió aquí: la corre el CI.
+- **Sigue:** unir a `claude/upbeat-knuth-ttio4t`, CI a staging, producción con respaldo y Desplegar Juan (Odoo y Worker
+  juntos; el Worker puede ir antes sin riesgo: solo manda `confirmada` si Odoo la declara). Decide la dueña: si el
+  punto exacto cae en otro lugar de la tabla con otro precio que el de la barriada ya sumada, Juan le da el precio de
+  su punto y le pregunta si lo cambia (así quedó).
+
 ### 2026-12-09 (noche) y 2026-12-10: el informe de la empleada, el combo de la campaña por cama y Juan corregido — EN PRODUCCIÓN (`4dd49e5a9373`, PR #154)
 - **Pedido:** verificar el informe de una empleada nueva sobre Reyes ([DIAGNOSTICO_REYES_2026-12-09.md](DIAGNOSTICO_REYES_2026-12-09.md)) y, con el «Sí, haz todas las correcciones y corrige a Juan», arreglarlo todo. Decisiones de la dueña: D1 colchón por combo (King DR-1024; Full UP004/801 First Class Full; Full 6220 IM-2002 o T102; Twin IM-2001 o T101; Queen DSRSOQ, que está en 0 y se vende igual: Caja avisa cuando llegue); D2 los combos se piden por WhatsApp y la web muestra «También en combo»; D3 lo cotizado a precio viejo se cobra al de Reyes (S02746 tiene $5.35 que devuelve o no Caja); D4 la Queen 6220 queda fuera; **transferencia: «Quitarla de todo»**; **abono: también en oferta** (50 % y un mes).
 - **En la rama (pruebas locales verdes, dos revisiones adversariales):** combo de la campaña por cama (`dcasa_catalogo` 19.0.1.13.0: «Colchones del combo» y «Precio del combo» en Campaña del sitio › Productos; la cama se queda con su precio de campaña y el colchón va a la diferencia; nunca encarece contra el combo de siempre); aviso «precios de antes» con el botón **Poner precios de hoy** en la cotización (y `poner_precios_de_hoy` de Brian); `poner_combo_de_campana` de Brian (Gerencia, avisa si el combo de siempre ya sale más barato); la ficha de Juan trae `combo_de_campana`; Brian da el precio de campaña; «También en combo» en la ficha web y /promociones; tienda sin transferencia y FAQ con el interior por encomienda (`website_dcasa` 19.0.1.18.1, migración); hoja de abonos sin «no se abona lo que está en oferta» (`dcasa_abonos` 19.0.1.0.1, migración); Juan busca por color en español y por precio (`dcasa_conversaciones`); Worker de Juan: sin notas internas al cliente (conv. 537), sin bucle de «quedas con» (836), tope diario que pasa a una persona (13508) y el combo de campaña. La Zona de Ataque deja de ofrecer transferencia (sin el botón en «Cerrar venta», sin la cuenta bancaria en Puesta en marcha; `dcasa_zona_ataque` 19.0.1.0.1) y el prompt de la Zona de Juan tampoco la nombra. Capturas: `docs/capturas/combo_campana/` y `docs/capturas/zona_sin_transferencia/`. Pruebas locales: 2958 de catálogo, Brian, conversaciones y web (solo fallan las 9 de módulos que no están en la base local: Guía, abonos, `dcasa_tienda_borde`), 1189 de la Zona y 2577 del Worker.

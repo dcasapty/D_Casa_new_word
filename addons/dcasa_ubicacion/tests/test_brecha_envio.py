@@ -40,6 +40,7 @@ class TestChatDeJuan(UbicacionCase):
         conv = self.conversacion(id_externo='50761230014')
         datos = self.env['brian.herramientas'].with_context(juan_conversacion_id=conv.id)._j_cotizar_envio()
         self.assertEqual(datos['estado'], 'sin_ubicacion')
+        self.assertIn('barriada o sector', datos['instruccion'], 'primero la barriada, por texto')
         self.assertIn('enlace_de_ubicacion', datos['instruccion'])
         self.assertNotIn('ubicacion_guardada', datos)
 

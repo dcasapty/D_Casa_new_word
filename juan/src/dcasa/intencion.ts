@@ -146,3 +146,23 @@ export function esCierreDeJuan(texto: string): boolean {
   const t = sinAcentos(texto);
   return !PIDE_RESPUESTA.test(t) && CIERRA.test(oraciones(t).at(-1) ?? "");
 }
+
+/**
+ * ¿Dice que NO está en la ubicación que teníamos guardada? «me mudé», «ya no vivo ahí», «no estoy allá», «envíenlo a mi ubicación actual»,
+ * «hasta donde estoy». En la otra tienda (2026-12-02), con eso Juan cotizó (y pasó a una vendedora) con la dirección de una compra de
+ * antes. Entonces nunca se usa la guardada: se le pregunta su barriada de ahora (`motor/herramientas.ts`, `sinLaUbicacionDeAntes`).
+ */
+export function diceQueNoEstaAhi(texto: string): boolean {
+  const t = normalizar(texto);
+  if (!t) return false;
+  return [
+    /\b(me|nos) (mude|mudamos|cambie de casa|cambiamos de casa)\b/,
+    /\b(ya )?no (vivo|vivimos|estoy|estamos) (ahi|alli|alla|ahi mismo|en esa (casa|direccion)|en la misma)\b/,
+    /\b(ubicacion|direccion) (actual|de ahora|nueva)\b/,
+    /\b(nueva|otra) (ubicacion|direccion)\b/,
+    /\b(hasta|a|para) donde estoy\b/,
+    /\bdonde estoy (ahora|ahorita|en este momento)\b/,
+    /\bya no es (ahi|alli|alla|esa|la misma)\b/,
+    /\b(moved|i m not there|current location)\b/,
+  ].some((r) => r.test(t));
+}

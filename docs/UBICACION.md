@@ -31,9 +31,11 @@ Mapa: **Google Maps**.
   moviendo el mapa debajo de un pin fijo, con un buscador de barriadas, PH y lugares conocidos) o **«Escribirla»**. Con el punto, la barriada, el
   corregimiento, el distrito y la provincia se llenan solos con la tabla de la calculadora de envíos y el **precio del
   envío sale solo**. Antes de seguir ve **«¿Es aquí?»** con el mapa de cerca.
-- **En el chat**:
+- **En el chat, primero la barriada y la ubicación exacta después** (la dueña, 2026-12-10): para saber cuánto cuesta el
+  envío, Juan le pregunta al cliente por texto su barriada o sector y le da el precio de la calculadora. Cuando dice que
+  sí (lo quiere con ese envío), le pide la ubicación exacta para el chofer, como en cada canal:
   - **WhatsApp y Telegram**: el cliente comparte su ubicación con el clip (📎 › Ubicación). Juan la guarda como su punto
-    de entrega y le dice el precio del envío.
+    de entrega (si el envío de su barriada ya está sumado, no le repite el precio).
   - **Un enlace de Google Maps o de Waze** pegado en cualquier chat también sirve: Juan saca el punto del enlace.
   - **Instagram y Messenger** (no comparten ubicación): Juan manda un **enlace de un solo uso**
     (`https://dcasapty.com/u/…`) amarrado a esa conversación. El cliente marca su punto en el mapa y Juan le escribe
@@ -302,13 +304,29 @@ Con `autor: "bot"` el Worker lo manda **como el asistente**: no da la conversaci
 como cuando escribe una vendedora) y lo guarda en la historia como mensaje del asistente, para que el modelo lo vea en el
 siguiente turno. Cualquier otro valor (o ninguno) es una vendedora, como siempre.
 
-### 3. `cotizar_envio` sin lugar
+### 3. `cotizar_envio` sin lugar (primero la barriada; 2026-12-10)
 
-Si el cliente ya tiene un punto de entrega guardado y confirmado (o, en las últimas 24 horas, el de la otra dirección
-que marcó por un enlace de esta conversación), `cotizar_envio()` sin `lugar` ni `lugar_id` cotiza con ese punto
-(`por_ubicacion: true`, y `ubicacion_guardada` con la zona para ofrecer «¿Se lo llevamos a …, como la vez pasada?»).
-Sin punto devuelve `{"estado": "sin_ubicacion"}` (no es un error: que le pida la ubicación según el canal). Así, cuando contesta «sí, súmelo» al mensaje del enlace, el modelo vuelve a
-cotizar sin pedirle nada y llama a `agregar_envio` con el `lugar_id` que sale.
+Si el cliente ya tiene un punto de entrega guardado (o, en las últimas 24 horas, el de la otra dirección que marcó por
+un enlace de esta conversación), `cotizar_envio()` sin `lugar` ni `lugar_id`:
+
+- **Punto de este chat** (puesto hace menos de 24 h —clip, enlace, la web de hoy— o confirmado en el chat en ese
+  tiempo): cotiza con ese punto (`por_ubicacion: true`, `zona_de_entrega` con su barriada y distrito, `geo.donde`). La
+  frase nombra **su zona**, no el lugar de la tabla que pone el precio (que puede ser un hospital o una iglesia
+  cercanos): `motor_tarjeta.con_destino`; el precio y la promoción no cambian y la guardia del Worker acepta esa zona
+  porque va entre los `nombres` del respaldo.
+- **Punto de antes** (más de 24 h): `{"estado": "confirmar_ubicacion", "ubicacion_guardada": "Barrio Colón, La
+  Chorrera"}`, sin precio ni vendedora. Juan pregunta «¿Te lo llevamos a …, como la vez pasada?» y, con el sí,
+  `cotizar_envio(confirmada=true)` (queda en `dcasa.conversacion.dcasa_ubic_confirmada_el/_para_id` 24 h). Si el cliente
+  dijo en ese turno que se mudó o pide «mi ubicación actual», el Worker quita `confirmada` y cambia la respuesta por
+  `sin_ubicacion` con `motivo: no_esta_ahi` (`sinLaUbicacionDeAntes`).
+- **Sin punto**: `{"estado": "sin_ubicacion"}` (no es un error) con la orden `PRIMERO_LA_BARRIADA`: Juan pregunta por
+  texto «📍 ¿En qué barriada o sector te lo llevamos?», cotiza con `lugar=` lo que escriba y la ubicación exacta (clip,
+  botón o enlace de este canal) se la pide cuando ya dijo que sí. Si lo retira en la tienda, nada de esto.
+
+`agregar_envio` con un precio que salió de la barriada escrita, y sin un punto de este chat, termina su instrucción con
+«ya dijo que sí: pídele la ubicación exacta para el chofer» (`_j_envio_tras_sumar`, `dcasa_ubicacion`). Cuando llega la
+ubicación y ese envío ya estaba sumado (`envio_ya_sumado`), Juan no repite el precio: solo confirma que quedó para el
+chofer. Si el punto cae en otro lugar de la tabla, el precio de su punto es el que vale y Juan pregunta si lo cambia.
 
 ### 4. Enlaces de mapa en el texto (lo resuelve el Worker)
 

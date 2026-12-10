@@ -2429,3 +2429,29 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **El precio que viaja a una tarjeta se corta**: `brian_tienda.js` recorta `precio_texto` a 40 letras y espera que
   termine en «+ ITBMS»; el sufijo «(precio de Oferta de Reyes…; el normal es …)» lo rompía. Lo que se le añade a un
   texto que otro programa lee, se prueba también en ese programa.
+
+## Lo que enseñó «primero la barriada» y el envío con la casa marcada (2026-12-10)
+- **Un fallo de la otra tienda se prueba aquí antes de copiar su arreglo.** «El registro no existe» al sumar el envío
+  con la casa marcada y la promoción vigente (Baby Caleb, 43921991) también pasaba en D'CASA: la prueba nueva
+  (`dcasa_ubicacion/tests/test_envio_con_casa_marcada.py`) dio 2 `MissingError` y 1 «Record does not exist» antes del
+  arreglo. Causa: `_dcasa_envio_poner` llama `set_delivery_line`, la herencia de `dcasa_ubicacion` marcaba la línea con
+  el lugar del punto y sumaba la promoción, y luego `_dcasa_envio_poner` tomaba la ÚLTIMA línea de envío (la de la
+  promoción) y volvía a marcar y sumar: dos líneas «con lugar», la revisión de la promoción borraba una y se leía la
+  borrada. **Regla:** una herencia de `set_delivery_line` que hace algo «por su cuenta» se apaga con un marcador de
+  contexto mientras otro código del mismo flujo hace ese trabajo; y «la línea del envío» nunca es `[-1:]` a secas:
+  es la de envío que no es la de la promoción (`dcasa_promocion_envio_id`).
+- **Marcador de contexto que no se puede falsificar por RPC:** un `object()` del módulo (`PONIENDO = object()`) y la
+  comparación con `is`. Por JSON solo llegan cadenas, números y listas, así que nadie lo manda desde afuera (lo mismo
+  que `INTERNO` y `PRECIO_DE_HOY` de la campaña). Una cadena en el contexto no sirve para esto.
+- **Traer de Baby Caleb un cambio de Juan es traer las dos mitades y la voz.** El diff de Odoo de d0d7eba4 entró con
+  `patch` (los ejemplos con lugares y fechas de la otra tienda se cambiaron por unos de La Chorrera); el prompt del
+  Worker NO se copia: se escribe para D'CASA (tú, sin emojis salvo las frases fijas de `FRASES_FIJAS_CON_ICONO`, y
+  cada frase nueva con ícono va a esa lista o la guardia la borra). Lo que en Baby Caleb vive junto a lo traído pero
+  es otra cosa (la línea «recién devuelta», «Cerrar la venta» con enlace de pago) se deja fuera y se dice en el informe.
+- **Un parámetro nuevo de una herramienta de Odoo que el Worker filtra** (`confirmada`) solo pasa si el esquema que
+  publica Odoo lo declara (`esquemaDe`): así el Worker puede subir antes que Odoo sin mandarle un argumento que no
+  conoce. La prueba de contrato (`juan/test/integracion/contrato.ts`) comprueba que Odoo lo declara y que no es
+  obligatorio.
+- **En un worktree con aislamiento, los comandos con heredoc o con `cd … && …` se rechazan.** Las ediciones largas se
+  escriben como un script de Python en el scratchpad (con la herramienta de escribir archivos) y se corren con
+  `python3 script <raíz>`; los comandos de git y de pruebas, uno por llamada y con rutas absolutas.

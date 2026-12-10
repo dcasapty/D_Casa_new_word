@@ -10,6 +10,7 @@ from datetime import timedelta
 from markupsafe import Markup, escape
 
 from odoo import api, fields, models
+from odoo.addons.dcasa_envios.models.venta import PONIENDO, PONIENDO_ENVIO
 from odoo.addons.dcasa_envios.motor import choferes
 from odoo.addons.dcasa_envios.motor import tarjeta as motor_tarjeta
 
@@ -168,8 +169,10 @@ class SaleOrder(models.Model):
     def set_delivery_line(self, carrier, amount):
         # «Agregar envío» / «Actualizar costo» del panel: con el precio del punto, la línea queda como la del sistema
         # (con su lugar y la promoción de hoy), igual que en la web (auditoría 1: quedaba sin promoción y «de persona»).
+        # Con el envío que pone ``_dcasa_envio_poner`` (Juan, Andrés, la Zona de Ataque) no: lo marca con el lugar que
+        # se pidió y le suma la promoción ese método (``test_envio_con_casa_marcada``).
         resultado = super().set_delivery_line(carrier, amount)
-        if carrier and carrier.dcasa_por_cotizar:
+        if carrier and carrier.dcasa_por_cotizar and self.env.context.get(PONIENDO_ENVIO) is not PONIENDO:
             for orden in self:
                 orden._dcasa_marcar_envio_por_ubicacion()
         return resultado
@@ -185,7 +188,7 @@ class SaleOrder(models.Model):
         """La línea del envío que acaba de poner Odoo (con el precio del punto) queda como la del sistema: con su
         lugar y su nombre, y con la promoción de envío si aplica hoy. Solo en el carrito (borrador o enviada)."""
         self.ensure_one()
-        if self.state not in ('draft', 'sent') or self.locked:
+        if self.state not in ('draft', 'sent') or self.locked or self.env.context.get(PONIENDO_ENVIO) is PONIENDO:
             return
         envio = self._dcasa_envio_por_ubicacion()
         if not envio:
