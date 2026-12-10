@@ -55,7 +55,7 @@ class TestChatInternoBrian(TransactionCase):
         self.assertTrue(leido['ok'], leido)
         fila = leido['datos']['mensajes'][-1]
         self.assertEqual((fila['quien'], fila['es_asistente_de_ia']), (self.gerencia.partner_id.name, False))
-        # La lectura devuelve texto plano (la firma en negrita sale como «*Grok:*»); el HTML del mensaje sale como texto.
+        # La lectura devuelve texto plano (la firma en negrita sale como «*Grok:*»); el HTML escrito sale como texto.
         self.assertIn('Grok:', fila['texto'])
         self.assertIn('Hola Claude.', fila['texto'])
         self.assertIn('<b>no</b>', fila['texto'])
