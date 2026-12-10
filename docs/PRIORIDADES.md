@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-10** (Juan: primero la barriada y la ubicación exacta después; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -9,6 +9,15 @@ Cada cosa nueva pasa por capturas a la dueña, pruebas, staging y, si toca diner
 la producción. Apruébalo y punto.»); la revisión adversarial no se salta (reglas en LEEME_PRIMERO §2).
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
+
+## Estado al 2026-12-10: Juan pregunta primero la barriada (rama del agente, sin producción)
+0. **Primero la barriada, la ubicación exacta después del «sí»** (`d828774`) y **el envío con la casa marcada y
+   la promoción** (`1406282`, «El registro no existe»): pruebas locales verdes. Sigue: unirlo a
+   `claude/upbeat-knuth-ttio4t` junto con lo de Reyes, CI a staging, producción con respaldo y Desplegar Juan. Mirar en
+   las primeras conversaciones que Juan pregunte la barriada, dé el precio de la calculadora y pida la ubicación exacta
+   solo después del sí (y nada de esto si lo retiran en la tienda).
+1. **Decide la dueña:** si el punto exacto cae en otro lugar de la tabla con otro precio que la barriada ya sumada,
+   hoy Juan da el precio del punto y pregunta si lo cambia.
 
 ## Estado al 2026-12-09: Oferta de Reyes Magos (9 dic – 6 ene)
 0. **HECHO 9/12: campaña activa (9 dic – 6 ene) y Juan al día (77 encendida; 69, 72, 73, 74 y 76 apagadas para siempre).**
