@@ -54,6 +54,18 @@ CODIGO = """
         throw new Error('El aviso no dice qué falta: ' + aviso().textContent);
     }
     if (llamadas.length) { throw new Error('Se llamó al servidor sin foto'); }
+    if (!$('.o_dcasa_cuarto_paso_foto').classList.contains('o_dcasa_cuarto_falta')) { throw new Error('El paso 2 no dice que falta'); }
+    if ($('.o_dcasa_cuarto_paso_cama').classList.contains('o_dcasa_cuarto_falta')) { throw new Error('Marca como faltante la cama ya elegida'); }
+    if (document.activeElement !== $('.o_dcasa_cuarto_paso_foto')) { throw new Error('No llevó al primer paso que falta'); }
+
+    // --- 2b. Un archivo que el navegador no puede mostrar no pasa por «tu foto» ------------------------
+    const rota = document.querySelectorAll('.o_dcasa_cuarto_archivo')[1];
+    const dtRota = new DataTransfer();
+    dtRota.items.add(new File([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3, 4, 5])], 'rota.jpg', { type: 'image/jpeg' }));
+    rota.files = dtRota.files;
+    rota.dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(() => visible('.o_dcasa_cuarto_aviso_foto'), 'el aviso de foto que no abre');
+    if (visible('.o_dcasa_cuarto_vista_caja')) { throw new Error('Una foto rota se mostró como «tu foto»'); }
 
     // --- 3. Cambiar cama abre la lista; elegir otra la cierra y muestra su nombre ----------------------
     $('.o_dcasa_cuarto_cambiar').click();
@@ -77,6 +89,7 @@ CODIGO = """
     entrada.files = dt.files;
     entrada.dispatchEvent(new Event('change', { bubbles: true }));
     await esperar(() => visible('.o_dcasa_cuarto_vista_caja') && $('.o_dcasa_cuarto_vista').src.startsWith('data:'), 'la vista de la foto');
+    if ($('.o_dcasa_cuarto_paso_foto').classList.contains('o_dcasa_cuarto_falta')) { throw new Error('Sigue diciendo que falta la foto'); }
     $('input[name="consentimiento"]').click();
 
     // --- 5. Enviar: Turnstile con su acción; el mensaje trae el enlace de WhatsApp --------------------
@@ -90,7 +103,7 @@ CODIGO = """
     if (!generar.campos.foto || generar.campos.producto !== 'OTRA_ID') { throw new Error('Faltan la foto o la cama'); }
     if (!aviso().querySelector('a[href*="whatsapp"]')) { throw new Error('El mensaje no trae el enlace de WhatsApp'); }
     if ($('.o_dcasa_cuarto_cargando')) { throw new Error('La capa de espera se quedó puesta'); }
-    if ($('#wrap').hasAttribute('inert')) { throw new Error('La página quedó bloqueada'); }
+    if ($('#wrapwrap').hasAttribute('inert')) { throw new Error('La página quedó bloqueada'); }
     if (document.activeElement !== aviso()) { throw new Error('El mensaje no recibió el foco'); }
 
     // --- 6. Se corta la red en el segundo intento: el siguiente toque retoma la misma vista ------------
@@ -119,8 +132,8 @@ CODIGO = """
     enviar.click();
     const cancelar = await esperar(() => $('.o_dcasa_cuarto_cancelar'), 'el botón Cancelar');
     if (document.activeElement !== cancelar) { throw new Error('El foco no entró a la espera'); }
-    if (!$('#wrap').hasAttribute('inert')) { throw new Error('Lo de atrás se puede tocar durante la espera'); }
-    cancelar.click();
+    if (!$('#wrapwrap').hasAttribute('inert')) { throw new Error('El encabezado y el pie se pueden tocar durante la espera'); }
+    cancelar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await esperar(() => /Cancelaste/.test(aviso().textContent), 'el aviso de cancelado');
     console.log('test successful');
 })();
@@ -173,6 +186,19 @@ CODIGO_MUCHAS = """
     await esperar(() => vistas() === 8, 'volver a las 8');
     mas.click();
     await esperar(() => vistas() === cartas().length && mas.hidden, 'ver todas');
+    // Con flechas se recorren las camas sin que la lista se cierre; Enter confirma.
+    const grid = document.querySelector('.o_dcasa_cuarto_grid');
+    const radios = cartas().map((c) => c.querySelector('input'));
+    radios[0].focus();
+    radios[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    radios[1].checked = true;
+    radios[1].dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((ok) => setTimeout(ok, 50));
+    if (document.querySelector('.o_dcasa_cuarto_lista').hidden) { throw new Error('Una flecha cerró la lista'); }
+    radios[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await esperar(() => document.querySelector('.o_dcasa_cuarto_lista').hidden, 'que Enter confirme la cama');
+    if (document.querySelector('.o_dcasa_cuarto_elegida_nombre').textContent !== cartas()[1].dataset.nombre) { throw new Error('Enter no eligió la cama marcada'); }
+    if (grid.getAttribute('role') !== 'radiogroup') { throw new Error('La lista no es un grupo de opciones'); }
     console.log('test successful');
 })();
 """

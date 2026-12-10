@@ -63,6 +63,16 @@ export function loQueFalta({ cama, foto, acepta }) {
     return `Te falta ${lista}.`;
 }
 
+/** ¿El navegador puede mostrar esa foto (base64 de JPEG, PNG o WebP)? */
+export function sePuedeVer(base64) {
+    return new Promise((ok) => {
+        const prueba = new Image();
+        prueba.onload = () => ok(prueba.naturalWidth > 0);
+        prueba.onerror = () => ok(false);
+        prueba.src = "data:image/jpeg;base64," + base64; // el navegador reconoce PNG y WebP aunque diga jpeg
+    });
+}
+
 /** Bajar (o subir) la pantalla hasta ese elemento y dejarle el foco, sin saltos si la persona pidió menos movimiento. */
 function llevarA(el, bloque = "center") {
     if (!el) {
@@ -74,6 +84,12 @@ function llevarA(el, bloque = "center") {
 }
 
 let capa = null;
+
+/** Lo que queda detrás de la capa de espera: todo el sitio (en Odoo, #wrapwrap; si no está, #wrap). */
+function fondosDeLaCapa() {
+    const todo = document.getElementById("wrapwrap") || document.getElementById("wrap");
+    return todo ? [todo] : [];
+}
 
 /** La capa de espera: un diálogo que tapa todo, anuncia en qué va y deja cancelar. */
 export function mostrarCargando(alCancelar) {
@@ -104,9 +120,17 @@ export function mostrarCargando(alCancelar) {
     }
     capa.querySelector(".o_dcasa_cuarto_cargando_titulo").textContent = TEXTO_CARGANDO;
     capa.querySelector(".o_dcasa_cuarto_cancelar").onclick = alCancelar || null;
+    capa.onkeydown = (ev) => {
+        if (ev.key === "Escape" && alCancelar) {
+            alCancelar();
+        }
+    };
     document.body.appendChild(capa);
     document.documentElement.classList.add("o_dcasa_cuarto_ocupado");
-    document.getElementById("wrap")?.setAttribute("inert", "");
+    // Todo lo de atrás (encabezado y pie incluidos, no solo el contenido) queda fuera del alcance del teclado.
+    for (const fondo of fondosDeLaCapa()) {
+        fondo.setAttribute("inert", "");
+    }
     capa.querySelector(".o_dcasa_cuarto_cancelar").focus();
 }
 
@@ -120,7 +144,9 @@ export function etapaCargando(texto) {
 export function ocultarCargando() {
     capa?.remove();
     document.documentElement.classList.remove("o_dcasa_cuarto_ocupado");
-    document.getElementById("wrap")?.removeAttribute("inert");
+    for (const fondo of fondosDeLaCapa()) {
+        fondo.removeAttribute("inert");
+    }
 }
 
 async function pedir(ruta, campos, señal) {
@@ -159,7 +185,8 @@ export class DcasaCuarto extends Interaction {
         ".o_dcasa_cuarto_cambiar": { "t-on-click.noUpdate": this.abrirLista },
         ".o_dcasa_cuarto_ver_mas": { "t-on-click.noUpdate": this.verTodas },
         "input[name='producto']": { "t-on-change.noUpdate": this.alElegirCama },
-        "input[name='consentimiento']": { "t-on-change.noUpdate": this.limpiarAvisos },
+        "input[name='consentimiento']": { "t-on-change.noUpdate": this.alAceptar },
+        ".o_dcasa_cuarto_grid": { "t-on-keydown.noUpdate": this.teclaEnLaLista },
         _root: { "t-on-submit.noUpdate": this.alEnviar },
         _window: { "t-on-pageshow.noUpdate": this.alVolver },
     };
@@ -173,6 +200,7 @@ export class DcasaCuarto extends Interaction {
         this.control = null;
         this.cancelado = false;
         this.todas = false; // ¿ya pidió ver todas las camas?
+        this.porFlechas = false; // ¿la cama se marcó recorriendo con flechas? (no cierra la lista)
     }
 
     start() {
@@ -188,7 +216,7 @@ export class DcasaCuarto extends Interaction {
     // ---- Mensajes ----------------------------------------------------------------------------------------------
 
     /** Pone el texto en esa caja; si menciona WhatsApp, con el enlace. Vacío la esconde. */
-    escribir(caja, texto) {
+    escribir(caja, texto, traer = true) {
         if (!caja) {
             return;
         }
@@ -209,11 +237,26 @@ export class DcasaCuarto extends Interaction {
         } else {
             caja.textContent = texto;
         }
-        llevarA(caja);
+        if (traer) {
+            llevarA(caja);
+        }
     }
 
-    aviso(texto) {
-        this.escribir(this.el.querySelector(".o_dcasa_cuarto_aviso_general"), texto);
+    aviso(texto, traer = true) {
+        this.escribir(this.el.querySelector(".o_dcasa_cuarto_aviso_general"), texto, traer);
+    }
+
+    /** «· falta» junto al título de cada paso incompleto (se borra en cuanto se completa). */
+    marcarFaltantes(falta) {
+        const pasos = { cama: ".o_dcasa_cuarto_paso_cama", foto: ".o_dcasa_cuarto_paso_foto", acepta: ".o_dcasa_cuarto_paso_listo" };
+        for (const [que, selector] of Object.entries(pasos)) {
+            this.el.querySelector(selector)?.classList.toggle("o_dcasa_cuarto_falta", !!falta[que]);
+        }
+    }
+
+    quitarFalta(que) {
+        const pasos = { cama: ".o_dcasa_cuarto_paso_cama", foto: ".o_dcasa_cuarto_paso_foto", acepta: ".o_dcasa_cuarto_paso_listo" };
+        this.el.querySelector(pasos[que])?.classList.remove("o_dcasa_cuarto_falta");
     }
 
     avisoFoto(texto) {
@@ -269,12 +312,38 @@ export class DcasaCuarto extends Interaction {
         this.filtrar();
     }
 
+    alAceptar() {
+        this.limpiarAvisos();
+        this.quitarFalta("acepta");
+    }
+
+    /**
+     * Con el teclado, las flechas recorren las camas (y el navegador las va marcando): la lista no se cierra hasta
+     * Enter o Espacio. Antes se cerraba con la primera flecha y no se podían recorrer.
+     */
+    teclaEnLaLista(ev) {
+        if (ev.key.startsWith("Arrow")) {
+            this.porFlechas = true;
+            setTimeout(() => (this.porFlechas = false)); // el «change» de la flecha llega antes que esto
+        } else if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches("input[name='producto']")) {
+            ev.preventDefault(); // Enter no envía el formulario: confirma la cama
+            ev.target.checked = true;
+            this.porFlechas = false;
+            this.alElegirCama({ currentTarget: ev.target });
+        }
+    }
+
     /** Elegir una cama cierra la lista y deja el resumen, con el paso que sigue justo debajo. */
     alElegirCama(ev) {
+        if (this.porFlechas) {
+            this.porFlechas = false;
+            return; // recorriendo con flechas: se confirma con Enter o Espacio
+        }
         const carta = ev.currentTarget.closest(".o_dcasa_cuarto_carta");
         if (!carta || !this.mostrarElegida(carta)) {
             return;
         }
+        this.quitarFalta("cama");
         this.pendiente = "";
         this.limpiarAvisos();
         // Atrás desde el resultado vuelve con esta cama elegida.
@@ -338,6 +407,9 @@ export class DcasaCuarto extends Interaction {
         }
         input.value = ""; // la misma foto se puede volver a elegir
         const caja = this.el.querySelector(".o_dcasa_cuarto_vista_caja");
+        if (foto && !(await sePuedeVer(foto))) {
+            foto = null; // un archivo que el navegador no abre no pasa por «tu foto» (salía una imagen rota)
+        }
         if (!foto) {
             // Si había otra foto (o la de la vista anterior) se queda: solo se avisa.
             this.avisoFoto(TEXTO_NO_ABRE);
@@ -345,6 +417,7 @@ export class DcasaCuarto extends Interaction {
         }
         this.foto = foto;
         this.desde = "";
+        this.quitarFalta("foto");
         if (caja) {
             caja.querySelector(".o_dcasa_cuarto_vista").src = "data:image/jpeg;base64," + foto;
             caja.querySelector(".o_dcasa_cuarto_vista_texto").textContent = "Esta es tu foto. Si quieres, cámbiala.";
@@ -364,9 +437,21 @@ export class DcasaCuarto extends Interaction {
         }
         const producto = this.el.querySelector("input[name='producto']:checked")?.value;
         const consentimiento = this.el.querySelector("input[name='consentimiento']");
-        const faltante = loQueFalta({ cama: !!producto, foto: !!(this.foto || this.desde), acepta: !!consentimiento?.checked });
+        const falta = { cama: !producto, foto: !(this.foto || this.desde), acepta: !consentimiento?.checked };
+        const faltante = loQueFalta({ cama: !falta.cama, foto: !falta.foto, acepta: !falta.acepta });
+        this.marcarFaltantes(falta);
         if (faltante) {
-            this.aviso(faltante);
+            // El mensaje queda junto al botón; la pantalla sube al primer paso que falta (no al mensaje).
+            this.aviso(faltante, false);
+            const primero = falta.cama ? ".o_dcasa_cuarto_paso_cama" : falta.foto ? ".o_dcasa_cuarto_paso_foto" : null;
+            if (primero) {
+                if (falta.cama && this.el.querySelector(".o_dcasa_cuarto_lista")?.hidden) {
+                    this.abrirLista();
+                }
+                llevarA(this.el.querySelector(primero), "start");
+            } else {
+                llevarA(consentimiento, "center");
+            }
             return;
         }
         this.ocupado = true;
@@ -406,6 +491,11 @@ export class DcasaCuarto extends Interaction {
             }
             this.pendiente = "";
             if (resultado.estado === "listo" && resultado.clave) {
+                // Atrás desde el resultado: vuelve con esta cama y la misma foto (solo sirve a esta persona).
+                const aqui = new URL(window.location.href);
+                aqui.searchParams.set("producto", producto);
+                aqui.searchParams.set("desde", resultado.clave);
+                window.history.replaceState(window.history.state, "", aqui);
                 window.location.assign(`${RUTA}/resultado/${encodeURIComponent(resultado.clave)}`);
                 return;
             }

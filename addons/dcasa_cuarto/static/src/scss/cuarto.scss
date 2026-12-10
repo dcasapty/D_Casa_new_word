@@ -17,6 +17,26 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     display: none !important;
 }
 
+// Foco del teclado bien visible en todo (el halo celeste de Bootstrap no llega a 3:1 sobre blanco). Los botones de foto
+// son un <input type=file> transparente dentro del label: el contorno va en el label.
+.o_dcasa_cuarto_pagina :is(button, a, input, .btn):focus-visible,
+.o_dcasa_cuarto_subir:has(input:focus-visible) {
+    outline: 3px solid $dcasa-cuarto-navy;
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.o_dcasa_cuarto_pagina {
+    h1 {
+        margin-bottom: .75rem;
+        line-height: 1.05;
+    }
+
+    .o_dcasa_lead {
+        color: $dcasa-cuarto-navy;
+    }
+}
+
 // Lo que la pantalla trae a la vista queda debajo del encabezado fijo, no detrás.
 .o_dcasa_cuarto_paso,
 .o_dcasa_cuarto_elegida,
@@ -98,12 +118,6 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     // En el teléfono, abajo y a todo lo ancho: el nombre de la cama se lee entero.
     flex: 1 1 100%;
     min-height: 2.75rem;
-    padding: .5rem .75rem;
-    border: 2px solid $dcasa-cuarto-azul;
-    border-radius: .75rem;
-    background: #fff;
-    color: $dcasa-cuarto-azul;
-    font-weight: 700;
 
     @media (min-width: 576px) {
         flex: none;
@@ -117,24 +131,34 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     align-items: center;
     margin-bottom: 1rem;
 
+    // Como en /shop: píldoras color hueso, sin borde.
     input[type="search"] {
         flex: 1 1 14rem;
         min-height: 2.75rem;
-        padding: .5rem .75rem;
-        border: 2px solid $dcasa-cuarto-azul;
-        border-radius: .75rem;
+        padding: .5rem 1.1rem;
+        border: 0;
+        border-radius: 2rem;
+        background: $dcasa-cuarto-hueso;
+        color: $dcasa-cuarto-navy;
         font-size: 1rem;
+
+        @media (max-width: 575.98px) {
+            flex-basis: 100%;   // la búsqueda en su renglón y las medidas debajo, en cualquier teléfono
+        }
     }
 }
 
 .o_dcasa_cuarto_medida {
     min-height: 2.75rem;
-    padding: .5rem 1rem;
-    border: 2px solid $dcasa-cuarto-azul;
-    border-radius: .75rem;
-    background: #fff;
-    color: $dcasa-cuarto-azul;
-    font-weight: 600;
+    padding: .5rem 1.1rem;
+    border: 0;
+    border-radius: 2rem;
+    background: $dcasa-cuarto-hueso;
+    color: $dcasa-cuarto-navy;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 500;
+    letter-spacing: .02em;
+    text-transform: uppercase;
 
     &[aria-pressed="true"] {
         background: $dcasa-cuarto-azul;
@@ -182,7 +206,7 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
         display: block;
         height: 100%;
         padding: .5rem;
-        border: 2px solid #E3E1DB;
+        border: 2px solid transparent;
         border-radius: .75rem;
         background: #fff;
         cursor: pointer;
@@ -223,7 +247,7 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     line-height: 1.25;
     overflow: hidden;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;   // con 2 se perdían la medida y el color, justo lo que distingue una cama de otra
     -webkit-box-orient: vertical;
 }
 
@@ -248,10 +272,21 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
 }
 
 .o_dcasa_cuarto_fotos {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr;
     gap: .75rem;
     margin-bottom: 1rem;
+
+    @media (min-width: 576px) {
+        grid-template-columns: repeat(2, minmax(0, 15rem));
+    }
+
+    // Con mouse (computadora), «Tomar una foto» hace lo mismo que «Subir»: solo queda uno.
+    @media (hover: hover) and (pointer: fine) {
+        .o_dcasa_cuarto_camara {
+            display: none;
+        }
+    }
 }
 
 .o_dcasa_cuarto_subir {
@@ -261,12 +296,6 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     justify-content: center;
     gap: .5rem;
     min-height: 2.75rem;
-    padding: .5rem 1rem;
-    border: 2px solid $dcasa-cuarto-azul;
-    border-radius: .75rem;
-    background: #fff;
-    color: $dcasa-cuarto-azul;
-    font-weight: 700;
     cursor: pointer;
 
     input {
@@ -289,7 +318,7 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
 .o_dcasa_cuarto_vista {
     display: block;
     max-width: 100%;
-    max-height: 50svh;
+    max-height: 30svh;   // una miniatura: los botones de foto y el paso 3 quedan cerca
     border-radius: .75rem;
 }
 
@@ -334,6 +363,26 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     background: $dcasa-cuarto-hueso;
     color: $dcasa-cuarto-navy;
 
+    // Un error (role="alert") no se parece al aviso de IA: fondo blanco, borde navy entero e ícono.
+    &[role="alert"] {
+        display: flex;
+        gap: .6rem;
+        align-items: flex-start;
+        border: 2px solid $dcasa-cuarto-navy;
+        border-radius: .75rem;
+        background: #fff;
+        font-weight: 600;
+
+        &::before {
+            content: "\f06a";   // fa-exclamation-circle
+            flex: none;
+            font-family: 'FontAwesome';
+            font-weight: normal;
+            font-size: 1.25rem;
+            line-height: 1.3;
+        }
+    }
+
     &[hidden] {
         display: none;
     }
@@ -370,7 +419,9 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     img {
         display: block;
         width: 100%;
-        max-height: 70svh;
+        // Que el botón de WhatsApp quepa debajo sin bajar (antes, con foto vertical, quedaba fuera de la pantalla).
+        max-height: min(70svh, calc(100svh - 19rem));
+        min-height: 12rem;
         object-fit: contain;
 
         // Teléfono acostado: la imagen entera cabe debajo del encabezado fijo (antes se veía una franja de 128 px).
@@ -408,6 +459,31 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     border-left: 4px solid $dcasa-cuarto-azul;
     background: $dcasa-cuarto-hueso;
     color: $dcasa-cuarto-navy;
+    font-weight: 600;
+}
+
+// En el formulario, antes de que exista una imagen, el aviso de IA es una nota (no compite con el botón).
+.o_dcasa_cuarto_form .o_dcasa_cuarto_ia {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+    font-weight: 400;
+}
+
+// El paso al que le falta algo, marcado junto a su título.
+.o_dcasa_cuarto_paso.o_dcasa_cuarto_falta::after {
+    content: " · falta";
+    color: $dcasa-cuarto-azul;
+    font-size: .8em;
+}
+
+.o_dcasa_cuarto_resultado_precio {
+    margin: -.5rem 0 .75rem;
+    color: $dcasa-cuarto-azul;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.35rem;
     font-weight: 600;
 }
 

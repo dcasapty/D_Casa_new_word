@@ -163,10 +163,17 @@ class DcasaCuartoTienda(http.Controller):
         listo = bool(uso) and uso.resultado == 'listo' and Cuarto._activa_para(request.env.user) and \
             bool(request.env['dcasa.cuarto.imagen']._dcasa_leer(clave, 'despues'))
         producto = uso.producto_id if listo else None
+        precio = moneda = None
+        if producto and Cuarto._producto_elegible(request.website, producto.id):
+            # El precio de hoy, como en la tienda (con «+ ITBMS» en la plantilla): el momento de más ganas de comprar.
+            precio = producto._get_sales_prices(request.website).get(producto.id, {}).get(
+                'price_reduce', producto.list_price)
+            moneda = request.pricelist.currency_id or request.website.currency_id
         # La foto de «antes» (el cuarto tal cual, sin la cama) solo la ve quien la subió, no quien recibe el enlace.
         propia = listo and Cuarto._es_de(uso, request.env.user, request.session.sid)
         return _sin_cache(request.render('dcasa_cuarto.resultado', {
-            'listo': listo, 'propia': propia, 'nombre': NOMBRE, 'clave': clave, 'producto': producto, 'aviso': AVISO_IA,
+            'listo': listo, 'propia': propia, 'precio': precio, 'moneda': moneda,
+            'nombre': NOMBRE, 'clave': clave, 'producto': producto, 'aviso': AVISO_IA,
             'horas': Cuarto._retencion_horas(), 'mensaje': MENSAJES['no_ahora'],
             'whatsapp_general': request.website._dcasa_whatsapp_url(
                 "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))

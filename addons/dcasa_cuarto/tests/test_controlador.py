@@ -327,3 +327,31 @@ class TestPaginasDelCuarto(HttpCase):
         self.assertIn(gritona._dcasa_nombre_cliente(), html)
         self.assertNotIn('CAMA GRITONA KING', html)
         self.assertIn('+ ITBMS', html)
+
+
+    # --- quinta auditoría: diseño (2026-12-10) ------------------------------------------------------------------
+
+    def test_el_resultado_muestra_el_precio_como_en_la_tienda(self):
+        clave = self._vista_lista()
+        Website = type(self.env['website'])
+        with patch.object(Website, '_dcasa_mas_itbms', lambda self_, producto: True):
+            html = ' '.join(self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text.split())
+        self.assertIn('o_dcasa_cuarto_resultado_precio', html)
+        self.assertRegex(html, r'o_dcasa_cuarto_resultado_precio">.*321\.00.*\+ ITBMS')
+
+    def test_quien_recibe_el_enlace_ve_prueba_con_tu_cuarto(self):
+        clave = self._vista_lista()
+        self.assertIn('Probar otra cama', self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text)
+        self.opener.cookies.clear()
+        ajena = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        self.assertIn('Prueba con tu cuarto', ajena)
+        self.assertNotIn('Probar otra cama', ajena)
+
+    def test_la_pagina_usa_los_botones_del_sitio_y_la_lista_es_un_grupo(self):
+        self._modo('publico')
+        html = self.url_open('/previsualiza-tu-cuarto').text
+        self.assertIn('Nuevo en D\'CASA', html.replace('&#39;', "'"))
+        self.assertNotIn('Catálogo D\'CASA', html.replace('&#39;', "'"))
+        self.assertIn('role="radiogroup"', html)
+        self.assertRegex(html, r'class="btn btn-outline-primary o_dcasa_cuarto_subir o_dcasa_cuarto_camara"')
+        self.assertIn('class="btn btn-outline-primary o_dcasa_cuarto_cambiar"', html)
