@@ -96,7 +96,7 @@ class TestFormularioSinChat(WebCase):
         self.assertTrue(res['enviado'])
         envio = self.envios()[-1]
         self.assertEqual((envio['canal'], envio['id_externo']), ('whatsapp_qr', '50761003001'))
-        self.assertIn('responde BAJA', envio['texto'])
+        self.assertNotIn('BAJA', envio['texto'])
         asiento = self.env['dcasa.primer.contacto'].search([('partner_id', '=', caso.partner_id.id)])
         self.assertIn('sitio web de D\'CASA', asiento.base_legal)
         self.assertEqual(caso.etapa, 'contactado')

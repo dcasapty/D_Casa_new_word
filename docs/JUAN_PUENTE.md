@@ -161,7 +161,8 @@ Lo que más delata a un bot no es lo que dice, sino **cómo** escribe. Ya está 
   y a los 5 días), nunca campañas masivas.
 - **Escribir primero** (el WhatsApp de seguimiento) tiene sus propios frenos en Odoo
   ([SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)): pocos por día, minutos entre uno y otro, un solo intento, en
-  horario, y siempre diciendo quién escribe y cómo dejar de recibir. El puente además comprueba que el número
+  horario, y siempre diciendo quién escribe (sin la frase «responde BAJA» desde el 2026-12-10; quien escriba BAJA queda en
+  «No contactar»). El puente además comprueba que el número
   exista y nunca le muestra «escribiendo…» a quien no ha escrito.
 - **Reconexiones con freno:** esperas que crecen (3 s, 6 s, 12 s… hasta 5 minutos), con azar, y un reinicio
   del contenedor que solo cae tras 10 minutos sin conexión **ni progreso** y que también espera cada vez más

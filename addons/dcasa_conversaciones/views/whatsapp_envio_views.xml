@@ -32,7 +32,7 @@
                     <i class="fa fa-whatsapp me-1" aria-hidden="true"/>
                     <field name="oficial_motivo" class="d-inline"/>
                 </div>
-                <field name="texto" placeholder="Escribe tu mensaje. Si es la primera vez que le escribimos por el número de seguimiento, se agrega cómo dejar de recibir (responder BAJA)."/>
+                <field name="texto" placeholder="Escribe tu mensaje."/>
                 <footer>
                     <button name="action_enviar" type="object" string="Enviar" class="btn-primary"
                             invisible="not qr_ok and not oficial_ok" data-hotkey="q"/>

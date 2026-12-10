@@ -652,9 +652,9 @@ class TestLoteEnElNavegador(FuncionesCase):
             await clic('.o_za_banner_boton');
             await esperar(() => document.querySelectorAll('.o_za_lote_fila').length === 3, 'los tres renglones');
             if (document.querySelector('.o_za_banner_lote')) { throw new Error('Con el panel abierto el banner sobra'); }
-            // El mensaje EXACTO de cada cliente, con la frase de baja, y a qué hora sale
+            // El mensaje EXACTO de cada cliente (sin frase de baja), y a qué hora sale
             const fila = document.querySelector('.o_za_lote_fila');
-            if (!texto(fila.querySelector('.o_za_lote_mensaje')).includes('responde BAJA')) { throw new Error('Falta la frase de baja: ' + texto(fila)); }
+            if (texto(fila.querySelector('.o_za_lote_mensaje')).includes('BAJA')) { throw new Error('Sobra la frase de baja: ' + texto(fila)); }
             if (!texto(fila).includes('Sale')) { throw new Error('Falta cuándo sale: ' + texto(fila)); }
             // Quitar a uno
             await clic('.o_za_lote_quitar');

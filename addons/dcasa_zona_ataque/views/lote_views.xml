@@ -26,7 +26,7 @@
                     <group><field name="texto" nolabel="1" colspan="2"/></group>
                     <div class="text-muted">
                         Usa {nombre}, {firma}, {producto} y, según el mensaje, {cotizacion}, {apartado} y {vence}, tal cual
-                        (en minúsculas y sin tildes). Sin precios ni cifras. Al final siempre sale la frase para darse de baja.
+                        (en minúsculas y sin tildes). Sin precios ni cifras.
                     </div>
                 </sheet>
             </form>

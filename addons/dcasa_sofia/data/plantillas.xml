@@ -30,7 +30,7 @@
 
     <!-- El WhatsApp de seguimiento (2026-12-02): pasadas las 24 horas de Meta, el primer mensaje desde el número del QR,
          que el cliente no conoce. Dice que es D'CASA, quién escribe y por qué desde otro número; amable y sin insistir.
-         Al enviarlo se agrega solo «Si prefieres que no te escribamos por aquí, responde BAJA.». Un registro nuevo de
+         Ya no se le agrega la frase «responde BAJA» (la dueña la quitó el 2026-12-10). Un registro nuevo de
          este archivo se crea también al actualizar el módulo (noupdate solo protege los que ya existen). -->
     <record id="plantilla_seguir_qr_cotizacion" model="dcasa.sofia.plantilla">
         <field name="clave">seguir_qr_cotizacion</field>

@@ -40,7 +40,7 @@ class TestEnviarFacturaPorWhatsapp(SeguirQrCase):
         self.assertEqual((envio['canal'], envio['id_externo']), ('whatsapp_qr', CELULAR))
         self.assertEqual(len(envio['adjuntos']), 1)
         self.assertEqual(envio['adjuntos'][0]['tipo'], 'documento')
-        self.assertIn('BAJA', envio['texto'])   # primer mensaje por ese número
+        self.assertNotIn('BAJA', envio['texto'])   # primer mensaje por ese número
         self.assertEqual(accion['params']['conversacion_id'],
                          self.Conversacion.search([('canal', '=', 'whatsapp_qr')]).id)
         self.assertTrue(self.factura.message_ids.filtered(lambda m: 'WhatsApp de seguimiento' in (m.body or '')))

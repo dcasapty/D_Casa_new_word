@@ -566,7 +566,7 @@ class TestEscribirAlCliente(HerramientasCase):
         envios = self.envios()
         self.assertEqual(len(envios), 1)
         self.assertEqual((envios[0]['canal'], envios[0]['id_externo']), ('whatsapp_qr', '50761009001'))
-        self.assertIn('BAJA', envios[0]['texto'], 'el primer mensaje siempre dice cómo darse de baja')
+        self.assertNotIn('BAJA', envios[0]['texto'], 'el primer mensaje ya no lleva la frase de baja')
         self.assertEqual(datos['texto_enviado'], envios[0]['texto'])
         mensaje = self.env['dcasa.mensaje'].browse(datos['mensaje_id'])
         self.assertTrue(mensaje.dcasa_brian_ia)

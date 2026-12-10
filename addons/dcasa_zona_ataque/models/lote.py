@@ -23,7 +23,6 @@ from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
-from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_sofia.models import redaccion as RR_IA
 from odoo.addons.dcasa_sofia.models import reglas as RS
 
@@ -314,9 +313,9 @@ class ZaLoteLinea(models.Model):
         return salida
 
     def _texto_final(self):
-        """Lo que de verdad lee el cliente: el mensaje con la frase para darse de baja al final."""
+        """Lo que de verdad lee el cliente: el mensaje tal cual (desde 2026-12-10 ya no lleva la frase de baja)."""
         self.ensure_one()
-        return Q.con_frase_de_baja(self.texto)
+        return (self.texto or '').strip()
 
     def _como_dict(self, plan=None, agente=False):
         """La fila de la vista previa. ``plan``: ``(hora, cuándo)`` de este renglón, si se sabe."""

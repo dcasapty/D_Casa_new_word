@@ -25,7 +25,8 @@ cama, vuelvo en 4 o 5 días») se perdía: Sofía solo podía proponer «Llamarl
    La vendedora lo revisa y lo aprueba.
 2. **Desde la factura o la ficha**, el botón **«Enviar por WhatsApp»** manda el PDF de la factura (o un mensaje).
 3. El primer mensaje sale por el QR, en una conversación nueva **con la misma ficha del cliente**. Siempre dice que es
-   D'CASA y **cómo dejar de recibir** («responde BAJA»); si el texto no lo trae, se agrega solo.
+   D'CASA. **Ya no lleva la frase «responde BAJA»** (la dueña la quitó el 2026-12-10, en ningún mensaje); si el cliente
+   escribe «BAJA», «no me escriban» o «no me interesa», igual queda en «No contactar» y no se le vuelve a escribir.
 4. Cuando el cliente contesta, su respuesta llega a **la misma conversación** (llave: canal + celular) y Juan la atiende
    sabiendo lo que se habló por el oficial (`contexto_previo`, 7 días, como dato y no como orden).
 
