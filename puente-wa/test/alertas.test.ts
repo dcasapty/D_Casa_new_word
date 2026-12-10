@@ -27,6 +27,16 @@ describe("evaluarAlerta", () => {
     expect(a?.texto).toContain("teléfono del negocio");
   });
 
+  it("si está ocupado procesando lo atrasado, el aviso lo dice y pide NO reiniciarlo", () => {
+    const a = evaluarAlerta(caido(12), "ocupado", T0, CFG);
+    expect(a?.tipo).toBe("caida");
+    expect(a?.texto).toContain("está trabajando");
+    expect(a?.texto).toContain("NO lo reinicies");
+    expect(a?.texto).toContain("D'CASA");
+    // antes de los minutos, ocupado tampoco avisa (no hace falta alarmar por un rato de trabajo)
+    expect(evaluarAlerta(caido(5), "ocupado", T0, CFG)).toBe(null);
+  });
+
   it("no insiste: un solo aviso, y recién a las 2 h vuelve a avisar", () => {
     let d = caido(10);
     const a = evaluarAlerta(d, "caido", T0, CFG)!;

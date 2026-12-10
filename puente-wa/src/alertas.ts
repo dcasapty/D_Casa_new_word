@@ -85,6 +85,15 @@ export function evaluarAlerta(
         "desde el teléfono del negocio. Mientras tanto el asistente no contesta por WhatsApp. Pasos en docs/JUAN_PUENTE.md.",
     };
   }
+  if (veredicto === "ocupado") {
+    return {
+      tipo: "caida",
+      texto:
+        `${sigue}WhatsApp (el puente de D'CASA) lleva ${min} min sin contestar a los clientes, pero está trabajando: ` +
+        "procesa los mensajes que se acumularon mientras estuvo desconectado. NO lo reinicies (lo cortarías a la mitad); " +
+        "el sistema lo deja terminar. Si pasa una hora así, revisa docs/JUAN_PUENTE.md («Qué hacer si se cae»).",
+    };
+  }
   return {
     tipo: "caida",
     texto:

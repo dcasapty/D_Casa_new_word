@@ -302,19 +302,112 @@ describe("la vigilancia", () => {
     expect(dia).toMatchObject({ latidos: 20, desconectadoSeguidos: 0, sinConexionDesde: null });
   });
 
-  it("caído: primero pide reconectar (barato); a la quinta vigilancia seguida destruye y levanta de cero", async () => {
+  // CAMBIO de sentido (caída de otra instalación de este puente, 24-nov-2026): antes a la QUINTA vigilancia seguida
+  // (≈2,5 min) se destruía el contenedor, aunque estuviera procesando lo atrasado. Ahora: 10 min de gracia tras arrancar, y
+  // el martillo solo tras 10 min sin conexión NI progreso (ver test/vigilancia.test.ts).
+  it("caído desde que arrancó: 10 min de gracia sin tocarlo; si termina la gracia sin conexión ni progreso, el martillo (una vez)", async () => {
     const { d } = await montar();
+    contenedor(d, "cerrada");
+    const reconexiones = () => d.llamadas.filter((l: any) => l.url.endsWith("/reconectar")).length;
+    // Primeros 10 min: el contenedor acaba de arrancar. Ni reconexiones ni martillo.
+    for (let i = 0; i < 20; i++) {
+      await d.vigilar();
+      avanzar(30_000);
+    }
+    expect(reconexiones()).toBe(0);
+    expect(d.paradas).toHaveLength(0);
+    // 10,5 min sin conexión y sin una sola llave de tráfico: ahora sí, el martillo.
+    avanzar(30_000);
+    await d.vigilar();
+    expect(d.paradas).toHaveLength(1);
+    expect(d.arranques).toHaveLength(2);
+    expect((await d.diario()).reiniciosForzados).toBe(1);
+  });
+
+  it("caído tras haber estado conectado (pasada la gracia): primero pide reconectar (lo barato), no destruye", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN); // fuera de la gracia del arranque
     contenedor(d, "cerrada");
     for (let i = 0; i < 4; i++) {
       await d.vigilar();
       avanzar(30_000);
     }
     expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(4);
+    expect(d.paradas).toHaveLength(0); // con la regla vieja, aquí ya lo habría destruido
+  });
+
+  it("si el contenedor tiene un intento de conexión en curso, no le pide otro", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada", { intentoEnCurso: true });
+    await d.vigilar();
+    expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(0);
+  });
+
+  it("caído pasada la gracia: el martillo cae a los 10 min sin progreso y el siguiente espera el doble", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar(); // arranca y conecta
+    avanzar(11 * MIN); // fuera de la gracia
+    contenedor(d, "cerrada");
+    const martillos: number[] = [];
+    const t0 = Date.now();
+    for (let i = 0; i < 2 * 60 * 2; i++) {
+      const antes = d.paradas.length;
+      await d.vigilar();
+      if (d.paradas.length > antes) martillos.push(Math.round((Date.now() - t0) / MIN));
+      avanzar(30_000);
+    }
+    expect(martillos[0]).toBe(10);
+    expect(martillos[1] - martillos[0]).toBe(20);
+    expect(martillos[2] - martillos[1]).toBe(40);
+    expect(martillos).toHaveLength(3); // en 2 horas: 3 martillos (con la regla vieja eran 48)
+  });
+
+  it("ocupado: sin conexión pero con progreso (la sesión escribe tráfico): no se pide reconectar ni se destruye, y el estado lo dice", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada");
+    for (let i = 0; i < 40; i++) {
+      await d.kvLote({ escribir: { [`session-${i}.0`]: "x" } }, "1"); // tráfico real: sesiones de clientes
+      await d.vigilar();
+      avanzar(30_000);
+    }
     expect(d.paradas).toHaveLength(0);
-    await d.vigilar(); // la quinta
-    expect(d.paradas).toHaveLength(1);
-    expect(d.arranques).toHaveLength(2);
-    expect((await d.diario()).reiniciosForzados).toBe(1);
+    expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(0);
+    const e: any = await d.estadoPublico();
+    expect(e.ocupado).toBe(true);
+    expect(e.paciencia).toMatchObject({ reiniciar_sin_progreso_min: 10, reinicios_seguidos: 0, proximo_martillo_tras_min: 10 });
+    expect(e.paciencia.ocupado_desde).toMatch(/^\d{4}-/);
+  });
+
+  it("un contenedor que no contesta a tiempo pero escribe tráfico no se da por muerto", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, null); // no contesta
+    await d.kvLote({ escribir: { "session-1.0": "x" } }, "1");
+    await d.vigilar();
+    expect(d.paradas).toHaveLength(0);
+    expect(((await d.estadoPublico()) as any).ocupado).toBe(true);
+  });
+
+  it("reponer pre-keys NO cuenta como progreso (era justo el bucle)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada");
+    await d.kvLote({ escribir: { "pre-key-1": "x", "pre-key-2": "x", "pre-key-3": "x", "pre-key-4": "x", "pre-key-5": "x" } }, "1");
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).ocupado).toBe(false);
   });
 
   it("el contenedor que ni contesta cuenta como caído", async () => {
@@ -966,24 +1059,23 @@ describe("blindaje: la vigilancia no estorba ni insiste", () => {
     expect(d.paradas).toHaveLength(0);
   });
 
-  it("el martillo espera cada vez más: reiniciar el contenedor a los 2,5 min, luego 5, 10, 20… (nunca un ciclo)", async () => {
+  it("el martillo espera cada vez más: 10, 20, 40 min… (nunca un ciclo); al conectar, vuelve al principio", async () => {
     const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
     contenedor(d, "cerrada");
-    const latidosHasta: number[] = [];
-    let latidos = 0;
-    while (latidosHasta.length < 4) {
+    const martillos: number[] = [];
+    const t0 = Date.now();
+    for (let i = 0; i < 4 * 60 * 2; i++) {
       const antes = d.paradas.length;
       await d.vigilar();
+      if (d.paradas.length > antes) martillos.push(Math.round((Date.now() - t0) / MIN));
       avanzar(30_000);
-      latidos += 1;
-      if (d.paradas.length > antes) {
-        latidosHasta.push(latidos);
-        latidos = 0;
-      }
     }
-    expect(latidosHasta).toEqual([5, 10, 20, 40]);
-    expect((await d.diario()).reiniciosSeguidos).toBe(4);
-    // Al conectar, la cuenta vuelve a cero: la próxima caída vuelve a los 2,5 min.
+    expect(martillos.slice(0, 3)).toEqual([10, 30, 70]);
+    expect((await d.diario()).reiniciosSeguidos).toBeGreaterThanOrEqual(3);
+    // Al conectar, la cuenta vuelve a cero.
     contenedor(d, "conectada");
     await d.vigilar();
     expect((await d.diario()).reiniciosSeguidos).toBe(0);
@@ -992,9 +1084,27 @@ describe("blindaje: la vigilancia no estorba ni insiste", () => {
   it("un «Reiniciar» pedido por una persona también borra esa espera", async () => {
     const { d } = await montar();
     contenedor(d, "cerrada");
-    for (let i = 0; i < 6; i++) await d.vigilar();
+    for (let i = 0; i < 22; i++) {
+      await d.vigilar();
+      avanzar(30_000);
+    }
     expect((await d.diario()).reiniciosSeguidos).toBe(1);
     expect((await d.matar()).reiniciosSeguidos).toBe(0);
+  });
+
+  it("si el arranque del contenedor falla, la vigilancia igual sigue (y cuenta lo que ve): no se queda a medias", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    d.paradas.length = 0;
+    await d.destroy();
+    d.fallarArranque = true;
+    avanzar(11 * MIN);
+    await d.vigilar();
+    const dia = await d.diario();
+    expect(dia.ultimoFalloDelLatido).toContain("puerto");
+    expect(dia.latidos).toBe(2);
+    expect(dia.sinConexionDesde).not.toBe(null); // se anotó que no hay conexión
   });
 });
 

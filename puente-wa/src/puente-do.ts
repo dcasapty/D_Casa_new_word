@@ -39,6 +39,10 @@ import { crearAlmacen, iniciarEsquema, type Almacen, type ApartadoVisible, PRE_K
 import { crearCifrador } from "./cifrado";
 import { revisarConfiguracion } from "./configuracion";
 import {
+  GRACIA_TRAS_ARRANQUE_MS,
+  PROGRESO_VIGENTE_MS,
+  REINICIAR_SIN_PROGRESO_MS,
+  TOPE_ESTADO_VIGILANCIA_MS,
   VIGILANCIA_S,
   derivarTokenContenedor,
   latidoVencido,
@@ -49,7 +53,7 @@ import { entregarAJuan } from "./juan";
 import { armarArchivo, debeCopiar, leerArchivo, subirCopiaR2, type ArchivoDeCopia } from "./respaldo";
 import type { Env, Fallo } from "./tipos";
 import { evaluarSordera, inicioDeLaVentana, leerConfigSordera } from "./sordera";
-import { aplicarVigilancia, normalizarDiario, resumirEstado, type Diario, type UltimasMetricas } from "./vigilancia";
+import { aplicarVigilancia, esperaAntesDeReiniciar, normalizarDiario, resumirEstado, type Diario, type UltimasMetricas } from "./vigilancia";
 import { validarEnviar } from "../contenedor/lib/contrato.mjs";
 import { clasificarLlaves } from "../contenedor/lib/llaves.mjs";
 import { enmascarar } from "../contenedor/lib/numeros.mjs";
@@ -357,23 +361,42 @@ export class PuenteWa extends Container<Env> {
     const ahora = Date.now();
     let falloDelLatido: string | null = null;
     try {
-      // Que el contenedor esté vivo y con el puerto listo. Idempotente: si ya lo está no cuesta.
-      await this.#arrancar();
+      // Que el contenedor esté vivo y con el puerto listo. Idempotente: si ya lo está no cuesta. Si falla (p. ej. un
+      // contenedor tan ocupado que no contesta ni el ping del puerto, o Cloudflare sin instancia libre), se anota y la
+      // vigilancia SIGUE: el progreso y los avisos se miran igual.
+      let falloDelArranque: string | null = null;
+      try {
+        await this.#arrancar();
+      } catch (e) {
+        falloDelArranque = enmascarar(e instanceof Error ? e.message : String(e));
+        console.error("vigilancia: arranque:", falloDelArranque);
+      }
       // La actividad se renueva aunque WhatsApp esté caído: se está diciendo «este contenedor
       // sigue haciendo falta», no «está sano».
       this.renewActivityTimeout();
 
-      const delContenedor = await this.#estadoDelContenedor();
-      // «Vinculando»: sin sesión o con un QR recién mostrado. No se le pide reconectar ni se destruye.
-      const veredicto = veredictoDeSalud(delContenedor?.conexion ?? null, delContenedor?.vinculando === true);
+      const alm = await this.#alm();
+      // El /estado con un tope (que no deja colgada la vigilancia), pero un tope largo: no contestar a tiempo NO es estar
+      // muerto. Lo que decide es si hay PROGRESO, y eso se ve en lo que la sesión escribe aquí, en el Durable Object,
+      // conteste o no el contenedor.
+      const delContenedor = falloDelArranque ? null : await this.#estadoDelContenedor(TOPE_ESTADO_VIGILANCIA_MS);
+      const progresoEn = alm.ultimoProgresoEn(ahora - 2 * HORA_MS);
+      const progresoReciente = progresoEn !== null && ahora - progresoEn < PROGRESO_VIGENTE_MS;
+      // «Vinculando»: lo dice el contenedor (sin sesión vinculada, o con un QR mostrado hace menos de 5 min). No se le pide
+      // reconectar ni se destruye. Uno que NO contesta sigue el camino de siempre (puede estar colgado).
+      const vinculando = delContenedor?.vinculando === true;
+      const veredicto = veredictoDeSalud(delContenedor?.conexion ?? null, { progresoReciente, vinculando });
       const bloqueo =
         delContenedor?.conexion === "bloqueada" ? { codigo: Number(delContenedor.bloqueo?.codigo) || 0 } : null;
 
       // Se lee el diario DESPUÉS de las esperas y se escribe enseguida: otras operaciones
       // (un reinicio pedido, el arranque) también lo tocan.
       const previo = await this.#diario();
-      const { diario: nuevo, accion } = aplicarVigilancia(previo, veredicto, ahora);
-      let diario: Diario = { ...nuevo, latidos: nuevo.latidos + 1, ultimoLatidoEn: ahora, ultimoFalloDelLatido: null };
+      const { diario: nuevo, accion } = aplicarVigilancia(previo, veredicto, ahora, {
+        progresoEn,
+        conectando: delContenedor?.intentoEnCurso === true,
+      });
+      let diario: Diario = { ...nuevo, latidos: nuevo.latidos + 1, ultimoLatidoEn: ahora, ultimoFalloDelLatido: falloDelArranque };
       if (delContenedor?.metricas) diario.ultimasMetricas = resumirMetricas(delContenedor.metricas, ahora);
 
       // Aviso por Telegram. Se anota ANTES de enviar: si el envío falla no se repite cada 30 s.
@@ -382,7 +405,6 @@ export class PuenteWa extends Container<Env> {
 
       // «Conectado pero sordo» (src/sordera.ts): a cualquier hora, mire lo que mire el resto.
       const avisos: string[] = [];
-      const alm = await this.#alm();
       const cfgSordera = leerConfigSordera(this.env as unknown as Record<string, unknown>);
       const desdeSordera = inicioDeLaVentana(diario.sordera, ahora, cfgSordera);
       const sordera = evaluarSordera(
@@ -408,8 +430,9 @@ export class PuenteWa extends Container<Env> {
       for (const aviso of avisos) await this.#avisar(aviso);
 
       if (accion === "reiniciar") {
-        // El martillo. Sale gratis en credenciales —viven en el Durable Object— y cuesta una resincronización.
-        console.log("el canal lleva demasiado sin conexión: se reinicia el contenedor");
+        // El martillo. Sale gratis en credenciales —viven en el Durable Object— y cuesta una resincronización. Solo cae tras
+        // un buen rato sin conexión NI progreso (src/vigilancia.ts), y cada vez espera más.
+        console.log(`el canal lleva demasiado sin conexión ni progreso: se reinicia el contenedor (reinicio seguido n.º ${diario.reiniciosSeguidos})`);
         try {
           await this.destroy();
         } catch {
@@ -567,23 +590,45 @@ export class PuenteWa extends Container<Env> {
 
   // ── Contenedor ───────────────────────────────────────────────────────────
 
-  /** Qué dice el contenedor de sí mismo (`/estado`). `null` si no contesta. */
-  async #estadoDelContenedor(): Promise<Record<string, any> | null> {
+  /**
+   * Qué dice el contenedor de sí mismo. `null` si no contesta (o no contesta antes de `topeMs`). No contestar se cuenta como
+   * «sin conexión», pero NO como muerto si hay progreso (ver `vigilar()`).
+   */
+  async #estadoDelContenedor(topeMs = TOPE_ESTADO_VIGILANCIA_MS): Promise<Record<string, any> | null> {
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const tope = new Promise<null>((r) => {
+      reloj = setTimeout(() => r(null), topeMs);
+    });
+    const pedido = (async () => {
+      try {
+        const r = await this.containerFetch("http://contenedor/estado");
+        if (!r.ok) return null;
+        return (await r.json()) as Record<string, any>;
+      } catch {
+        return null;
+      }
+    })();
     try {
-      const r = await this.containerFetch("http://contenedor/estado");
-      if (!r.ok) return null;
-      return (await r.json()) as Record<string, any>;
-    } catch {
-      // Un contenedor prendido que no contesta ES un contenedor caído, y así se cuenta.
-      return null;
+      return await Promise.race([pedido, tope]);
+    } finally {
+      clearTimeout(reloj);
     }
   }
 
   async #pedirReconexion(): Promise<void> {
+    let reloj: ReturnType<typeof setTimeout> | undefined;
     try {
-      await this.containerFetch("http://contenedor/reconectar", { method: "POST" });
+      // Con tope, como el /estado: un contenedor ocupado no puede dejar colgada la vigilancia.
+      await Promise.race([
+        this.containerFetch("http://contenedor/reconectar", { method: "POST" }),
+        new Promise((r) => {
+          reloj = setTimeout(r, TOPE_ESTADO_VIGILANCIA_MS);
+        }),
+      ]);
     } catch (e) {
       console.error("no se pudo pedir la reconexión:", enmascarar(e instanceof Error ? e.message : String(e)));
+    } finally {
+      clearTimeout(reloj);
     }
   }
 
@@ -905,16 +950,17 @@ export class PuenteWa extends Container<Env> {
     const alm = await this.#alm();
 
     // El estado NO puede depender de que el contenedor conteste: con el contenedor frío el
-    // proxy reintenta hasta 12,5 s y quien consulta se rendiría antes. Tope de 4 s.
-    const delContenedor = activo
-      ? await Promise.race([
-          this.#estadoDelContenedor(),
-          new Promise<null>((r) => setTimeout(() => r(null), 4000)),
-        ])
-      : null;
+    // proxy reintenta hasta 12,5 s y quien consulta se rendiría antes. Tope de 4 s. (Esto es solo
+    // lo que se MUESTRA: que no conteste en 4 s no lo marca como muerto para nadie.)
+    const delContenedor = activo ? await this.#estadoDelContenedor(4000) : null;
     const [sesion, diario] = await Promise.all([alm.estadoSesion(), this.#diario()]);
     const progresoEn = alm.ultimoProgresoEn(ahora - 2 * HORA_MS);
     const ultimoEntrante = alm.ultimoEntranteEn();
+    // Sin conexión (o sin respuesta) PERO trabajando: procesa lo que se acumuló. No reiniciar.
+    const ocupado =
+      activo && delContenedor?.conexion !== "conectada" && progresoEn !== null && ahora - progresoEn < PROGRESO_VIGENTE_MS;
+    const arranque = diario.ultimoArranque ? Date.parse(diario.ultimoArranque) : NaN;
+    const finDeGracia = Number.isFinite(arranque) ? arranque + GRACIA_TRAS_ARRANQUE_MS : null;
 
     const resumen = resumirEstado({
       activo,
@@ -933,6 +979,7 @@ export class PuenteWa extends Container<Env> {
       desconectado_desde: diario.sinConexionDesde ? new Date(diario.sinConexionDesde).toISOString() : null,
       ultima_conexion: diario.ultimaConexionVista,
       activo,
+      ocupado,
       vinculado_como: delContenedor?.vinculadoComo ?? null,
       contenedor: delContenedor
         ? {
@@ -952,6 +999,7 @@ export class PuenteWa extends Container<Env> {
             ultimoCierre: delContenedor.ultimoCierre,
             proximoIntentoEn: delContenedor.proximoIntentoEn,
             vinculando: delContenedor.vinculando,
+            intentoEnCurso: delContenedor.intentoEnCurso,
             qrEnReposo: delContenedor.qrEnReposo,
             bloqueo: delContenedor.bloqueo ?? null,
             credencialesSinGuardar: delContenedor.credencialesSinGuardar,
@@ -996,6 +1044,14 @@ export class PuenteWa extends Container<Env> {
         r2: this.env.COPIA_R2 === "on" ? "encendida" : "apagada",
         ultimaR2: diario.ultimaCopiaR2,
         ultimoFallo: diario.ultimoFalloDeCopia,
+      },
+      // Cómo decide el vigilante (src/vigilancia.ts): cuánta paciencia le queda antes del martillo.
+      paciencia: {
+        gracia_tras_arranque_hasta: finDeGracia && finDeGracia > ahora ? new Date(finDeGracia).toISOString() : null,
+        reiniciar_sin_progreso_min: Math.round(REINICIAR_SIN_PROGRESO_MS / 60_000),
+        reinicios_seguidos: diario.reiniciosSeguidos,
+        proximo_martillo_tras_min: Math.round(esperaAntesDeReiniciar(diario.reiniciosSeguidos) / 60_000),
+        ocupado_desde: diario.ocupadoDesde ? new Date(diario.ocupadoDesde).toISOString() : null,
       },
       // ¿Puede abrir lo que le llega? (src/sordera.ts). Solo cuentas: mensajes que no se pudieron abrir, mensajes abiertos y
       // mensajes entregados a Juan, en la ventana del detector y en la última hora.

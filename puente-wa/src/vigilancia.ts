@@ -2,10 +2,20 @@
 //
 // El Durable Object vigila a su contenedor cada 30 s (y el cron de plataforma cada
 // minuto lo respalda). Aquí está el JUICIO: dado lo que dijo el contenedor, qué anota
-// el diario y qué hay que hacer (nada, pedir que reconecte, o el martillo de
+// el diario y qué hay que hacer (nada, esperar, pedir que reconecte, o el martillo de
 // destruir el contenedor). Aparte y puro para poder probarlo a fondo.
+//
+// PACIENTE desde la caída de otra instalación de este puente (24-nov-2026, ver src/comun.ts): el martillo solo cae si lleva
+// un buen rato sin conexión Y sin progreso, nunca en los minutos de gracia tras un arranque, y cada reinicio seguido espera
+// el doble que el anterior.
 
-import { latidosParaReiniciar, type Veredicto } from "./comun";
+import {
+  GRACIA_TRAS_ARRANQUE_MS,
+  OCUPADO_MAXIMO_MS,
+  REINICIAR_SIN_PROGRESO_MS,
+  REINICIO_ESPERA_MAX_MS,
+  type Veredicto,
+} from "./comun";
 import { normalizarSordera, sorderaNueva, type EstadoSordera } from "./sordera";
 
 /** Lo último que el contenedor dijo de su memoria y su procesador (sobrevive a su muerte: contenedor/lib/metricas.mjs). */
@@ -29,7 +39,7 @@ export interface Diario {
    * llevaba horas mudo y el panel lo mostraba como si nada.
    */
   ultimoLatidoEn: number | null;
-  /** Vigilancias seguidas con el contenedor prendido pero WhatsApp caído. */
+  /** Vigilancias seguidas con el contenedor prendido pero WhatsApp caído (solo para mostrar). */
   desconectadoSeguidos: number;
   /** La última vez que se vio el socket de WhatsApp realmente abierto (ISO). */
   ultimaConexionVista: string | null;
@@ -45,6 +55,10 @@ export interface Diario {
    * (cada vez el doble): vuelve a 0 al conectar o cuando una persona pide «Reiniciar».
    */
   reiniciosSeguidos: number;
+  /** Cuándo fue el último reinicio forzado (ms). */
+  ultimoReinicioForzadoEn: number | null;
+  /** Desde cuándo está «ocupado» (sin conexión pero con progreso), o null. */
+  ocupadoDesde: number | null;
   /** Lo último que impidió vigilar, si algo lo impidió. */
   ultimoFalloDelLatido: string | null;
   /** Por qué murió el contenedor la última vez, según el propio runtime. */
@@ -83,6 +97,8 @@ export function diarioNuevo(ahora = new Date()): Diario {
     sinConexionDesde: null,
     reiniciosForzados: 0,
     reiniciosSeguidos: 0,
+    ultimoReinicioForzadoEn: null,
+    ocupadoDesde: null,
     ultimoFalloDelLatido: null,
     ultimaSalida: null,
     ultimasMetricas: null,
@@ -111,25 +127,41 @@ export function normalizarDiario(guardado: Partial<Diario> | undefined | null, a
   return d;
 }
 
-export type Accion = "nada" | "pedir_reconexion" | "reiniciar";
+export type Accion = "nada" | "esperar" | "pedir_reconexion" | "reiniciar";
+
+export interface ContextoVigilancia {
+  /** El último progreso real visto (ms): tráfico de llaves o un mensaje entregado. */
+  progresoEn?: number | null;
+  /** El contenedor dice que tiene un intento de conexión en curso: no se le pide otro. */
+  conectando?: boolean;
+}
+
+/** Cuánto hay que esperar antes del próximo martillo, según los reinicios seguidos. */
+export function esperaAntesDeReiniciar(reiniciosSeguidos: number): number {
+  const n = Number.isFinite(reiniciosSeguidos) && reiniciosSeguidos > 0 ? Math.floor(reiniciosSeguidos) : 0;
+  return Math.min(REINICIAR_SIN_PROGRESO_MS * 2 ** Math.min(n, 10), REINICIO_ESPERA_MAX_MS);
+}
 
 /**
  * Aplica lo que dijo el contenedor al diario y decide qué hacer.
  *
- *   sano                    → todo al día; nada que hacer.
- *   esperando-a-una-persona → sin vincular o esperando el QR. NO es un fallo y NO se
- *                             reinicia: reiniciar genera un código nuevo y le tumba al
- *                             dueño el que está mirando. Sí cuenta como «sin conexión»
- *                             para el estado y el aviso.
- *   caido                   → prendido pero mudo: primero se le pide que reconecte
- *                             (barato); tras `LATIDOS_ANTES_DE_REINICIAR` seguidas, el
- *                             martillo. Si el martillo no lo arregla, el siguiente espera
- *                             el doble (`latidosParaReiniciar`): nunca un ciclo de reinicios.
+ *   sano                    → todo al día; nada que hacer (y se olvida la racha de reinicios).
+ *   esperando-a-una-persona → sin vincular, esperando el QR o con la cuenta bloqueada. NO es un fallo y NO se
+ *                             reinicia: reiniciar genera un código nuevo y le tumba al dueño el que está mirando
+ *                             (y con un bloqueo, insistir empeora todo). Sí cuenta como «sin conexión» para el
+ *                             estado y el aviso.
+ *   ocupado                 → sin conexión (o sin respuesta) pero con progreso: está procesando lo atrasado. Esperar.
+ *                             Si dura más de `OCUPADO_MAXIMO_MS` sin conectar, se trata como caído.
+ *   caido                   → en los minutos de gracia tras un arranque, esperar. Después, pedirle que reconecte (barato;
+ *                             si el contenedor tiene un intento en curso, ni eso). El martillo solo cuando lleva
+ *                             `esperaAntesDeReiniciar()` sin conexión NI progreso; si no lo arregla, el siguiente espera
+ *                             el doble: nunca un ciclo de reinicios.
  */
 export function aplicarVigilancia(
   diario: Diario,
   veredicto: Veredicto,
   ahora: number,
+  ctx: ContextoVigilancia = {},
 ): { diario: Diario; accion: Accion } {
   const d = { ...diario };
 
@@ -137,6 +169,7 @@ export function aplicarVigilancia(
     d.desconectadoSeguidos = 0;
     d.reiniciosSeguidos = 0;
     d.sinConexionDesde = null;
+    d.ocupadoDesde = null;
     d.ultimaConexionVista = new Date(ahora).toISOString();
     return { diario: d, accion: "nada" };
   }
@@ -145,17 +178,36 @@ export function aplicarVigilancia(
 
   if (veredicto === "esperando-a-una-persona") {
     d.desconectadoSeguidos = 0;
+    d.ocupadoDesde = null;
     return { diario: d, accion: "nada" };
   }
 
   d.desconectadoSeguidos += 1;
-  if (d.desconectadoSeguidos >= latidosParaReiniciar(d.reiniciosSeguidos)) {
+
+  let creerleAlProgreso = true;
+  if (veredicto === "ocupado") {
+    if (d.ocupadoDesde === null) d.ocupadoDesde = ahora;
+    if (ahora - d.ocupadoDesde < OCUPADO_MAXIMO_MS) return { diario: d, accion: "esperar" };
+    // Lleva demasiado «ocupado» sin llegar a conectar: ya no se le cree al progreso (sigue como caído).
+    creerleAlProgreso = false;
+  } else {
+    d.ocupadoDesde = null;
+  }
+
+  const arranque = d.ultimoArranque ? Date.parse(d.ultimoArranque) : NaN;
+  if (Number.isFinite(arranque) && ahora - arranque < GRACIA_TRAS_ARRANQUE_MS) return { diario: d, accion: "esperar" };
+
+  // Desde cuándo está quieto: lo último entre la caída, el último progreso y el último martillo.
+  const quietoDesde = Math.max(d.sinConexionDesde, creerleAlProgreso ? (ctx.progresoEn ?? 0) : 0, d.ultimoReinicioForzadoEn ?? 0);
+  if (ahora - quietoDesde >= esperaAntesDeReiniciar(d.reiniciosSeguidos)) {
     d.reiniciosForzados += 1;
     d.reiniciosSeguidos += 1;
+    d.ultimoReinicioForzadoEn = ahora;
     d.desconectadoSeguidos = 0;
+    d.ocupadoDesde = null;
     return { diario: d, accion: "reiniciar" };
   }
-  return { diario: d, accion: "pedir_reconexion" };
+  return { diario: d, accion: ctx.conectando ? "esperar" : "pedir_reconexion" };
 }
 
 export type EstadoCanal = "apagado" | "iniciando" | "necesita_qr" | "conectado" | "desconectado" | "bloqueado";

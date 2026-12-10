@@ -44,6 +44,18 @@ import { SALIDA_LLAVES, SALIDA_MEMORIA } from "./lib/salida.mjs";
 export const VIGILANTE_MS = 30_000;
 
 /**
+ * Cuánto se le deja a un intento de conexión cuya conexión sigue VIVA (abriendo o abierta) antes de que el vigilante lo dé
+ * por perdido y abra otro.
+ *
+ * Antes eran 30 s (`VIGILANTE_MS`). En el `lite` (1/16 de procesador) el inicio de sesión, reponer pre-keys y empezar a
+ * recibir lo atrasado puede tomar más que eso, y reciclar un intento sano a la mitad es exactamente lo que armó el bucle de
+ * 14 horas de otra instalación de este puente (24-nov-2026). Un intento cuya conexión ya MURIÓ (se cerró sin avisar) sigue
+ * teniendo solo `VIGILANTE_MS`: ahí no hay nada que esperar. Baileys corta por su cuenta un intento colgado (latido de 30 s),
+ * así que esto es solo la red de seguridad.
+ */
+export const GRACIA_INTENTO_MS = 2 * 60_000;
+
+/**
  * Cuánto vive cada QR, que es lo que WhatsApp (Baileys) lo deja vivo: 60 s el primero de una
  * tanda y 20 s los siguientes. Servir uno vencido no da error: el teléfono lo lee, intenta
  * emparejar contra un `ref` que ya no existe y muestra «Revisa tu conexión y vuelve a
@@ -173,6 +185,7 @@ export function conPlazo(promesa, ms, que) {
  *     hostsPermitidos?: string[],
  *     navegador?: [string, string, string],
  *     vigilanteMs?: number,
+ *     graciaIntentoMs?: number,
  *     verificarFrios?: boolean,
  *   },
  *   dormir?: (ms: number) => Promise<void>,
@@ -194,6 +207,7 @@ export function crearNucleo(deps) {
   const hostsPermitidos = deps.config?.hostsPermitidos ?? [];
   const navegador = deps.config?.navegador ?? ["DCASA Panama", "Chrome", "1.0.0"];
   const vigilanteMs = deps.config?.vigilanteMs ?? VIGILANTE_MS;
+  const graciaIntentoMs = deps.config?.graciaIntentoMs ?? GRACIA_INTENTO_MS;
   const dormir = deps.dormir ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)));
   const azar = deps.azar ?? Math.random;
   const log = deps.log ?? console;
@@ -506,6 +520,8 @@ export function crearNucleo(deps) {
   let conectando = false;
   /** Cuándo se abrió el último socket: cada intento nuevo tiene `vigilanteMs` para conectar antes de que el vigilante lo recicle. */
   let intentoDesde = 0;
+  /** El socket vigente ya emitió su `close`: ese intento terminó (aunque el objeto siga ahí). */
+  let intentoCerrado = false;
   /** Desde cuándo está abierta la conexión actual (0 = no lo está). */
   let abiertaDesde = 0;
   /** La versión de WhatsApp Web, consultada UNA vez por proceso (`undefined` = sin consultar; `null` = la de Baileys). */
@@ -641,6 +657,7 @@ export function crearNucleo(deps) {
       });
       socket = s;
       intentoDesde = Date.now();
+      intentoCerrado = false;
       escuchar(s, mia);
     } catch (e) {
       if (mia === generacion) conectando = false;
@@ -729,6 +746,7 @@ export function crearNucleo(deps) {
     const llegoAAbrir = abiertaDesde > 0;
     const duroAbierta = llegoAAbrir ? Date.now() - abiertaDesde : 0;
     const duroElIntento = Date.now() - intentoDesde;
+    intentoCerrado = true;
     const estabaVinculada = sesionVinculada === true || Boolean(credenciales.enMemoria?.me?.id);
     conectando = false;
     abiertaDesde = 0;
@@ -947,6 +965,38 @@ export function crearNucleo(deps) {
   }
 
   /**
+   * ¿La conexión del intento vigente sigue VIVA (abriendo o abierta)? Una que ya se cerró (o que nunca existió) no tiene
+   * nada que esperar.
+   */
+  function intentoVivo() {
+    if (!socket || intentoCerrado) return false;
+    try {
+      const ws = socket.ws;
+      if (!ws) return false;
+      if (ws.isConnecting === true || ws.isOpen === true) return true;
+      if (typeof ws.isOpen === "boolean") return false;
+      const cual = ws.readyState ?? ws.socket?.readyState;
+      if (typeof cual === "number") return cual === 0 || cual === 1; // 0 = CONNECTING, 1 = OPEN
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * ¿Hay un intento de conexión en curso que todavía merece paciencia? Mientras lo haya, ni el vigilante ni un `/reconectar`
+   * lo interrumpen: cortarlo a la mitad es empezar de cero. Un `conectar()` todavía leyendo la sesión (antes de tener socket)
+   * también está en curso: si `/reconectar` abriera otro encima, el segundo cerraría el socket del primero… con el QR que
+   * alguien está escaneando.
+   */
+  function intentoEnCurso() {
+    if (estado.conexion === "conectada") return false;
+    const dentro = Date.now() - intentoDesde < graciaIntentoMs;
+    if (conectando && !socket) return dentro; // leyendo la sesión, todavía sin socket
+    return intentoVivo() && dentro;
+  }
+
+  /**
    * El vigilante: la red de seguridad de última instancia. Cubre los casos en los
    * que el camino normal (`connection.update`) no llega a ejecutarse: una promesa
    * que rechazó, un socket que murió sin emitir `close`, un `setTimeout` perdido.
@@ -982,9 +1032,10 @@ export function crearNucleo(deps) {
 
     // `cerrada` o `arrancando`. Si ya hay algo en camino, no se pisa.
     if (reconexionProgramada || arrancando) return;
-    // Y se le da al camino normal el tiempo de hacer su trabajo antes de meterse: desde que se
-    // cayó, y desde que se abrió el último intento de conexión.
-    if (Date.now() - Math.max(estado.conexionDesde, intentoDesde) < vigilanteMs) return;
+    // Y se le da al camino normal el tiempo de hacer su trabajo antes de meterse: desde que se cayó, y desde que se abrió
+    // el último intento de conexión. Si ese intento sigue vivo, el margen es el largo (ver GRACIA_INTENTO_MS).
+    const margen = intentoVivo() ? graciaIntentoMs : vigilanteMs;
+    if (Date.now() - Math.max(estado.conexionDesde, intentoDesde) < margen) return;
 
     conectando = false;
     // Sin sesión vinculada y sin nadie pidiendo el código no hay nada que rescatar: se queda quieto (QR a
@@ -1487,6 +1538,9 @@ export function crearNucleo(deps) {
           ...estado,
           vinculando: vinculando(),
           credencialesSinGuardar: credenciales.sucias,
+          // Un intento de conexión en curso que todavía merece paciencia (el Durable Object no le pide reconectar ni lo
+          // reinicia por eso).
+          intentoEnCurso: intentoEnCurso(),
           enviosEnCola: colaEnvios.pendientes,
           entrantesEnCola: colaEntrantes.pendientes,
           metricas: metricas(),
@@ -1543,7 +1597,7 @@ export function crearNucleo(deps) {
       // Lo que NO se pisa: un código QR que alguien puede estar escaneando, un emparejamiento a medias y
       // una conexión que todavía está abriendo. Reconectar ahí abría un segundo socket mientras el primero
       // seguía leyendo la sesión: el teléfono quedaba «a medio vincular».
-      const enCurso = conectando && Date.now() - intentoDesde < vigilanteMs;
+      const enCurso = intentoEnCurso();
       const ignorada = estado.conexion === "esperando-qr" || vinculando() ? "vinculando" : enCurso ? "conectando" : estado.conexion === "conectada" && socketAbierto() ? "conectada" : null;
       if (!ignorada) programarReconexion(0);
       return {

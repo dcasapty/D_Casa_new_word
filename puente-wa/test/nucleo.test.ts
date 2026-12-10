@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { crearNucleo, QR_PRIMERO_MS, QR_SIGUIENTES_MS, VIGILANTE_MS } from "../contenedor/nucleo.mjs";
+import { crearNucleo, GRACIA_INTENTO_MS, QR_PRIMERO_MS, QR_SIGUIENTES_MS, VIGILANTE_MS } from "../contenedor/nucleo.mjs";
 import { validarWebhook } from "../contenedor/lib/contrato.mjs";
 import { RITMO_POR_DEFECTO } from "../contenedor/lib/ritmo.mjs";
 import {
@@ -447,7 +447,8 @@ describe("el vigilante", () => {
     vi.useFakeTimers();
     const m = nuevo();
     await conectado(m);
-    // Se pierde el cierre: queda «cerrada» sin ninguna reconexión programada.
+    // Se pierde el cierre: la conexión murió sin emitir `close` y queda «cerrada» sin ninguna reconexión programada.
+    m.sock.ws.isOpen = false;
     m.nucleo.estado.conexion = "cerrada";
     (m.nucleo.estado as any).conexionDesde = Date.now();
     m.nucleo.vigilar();
@@ -458,16 +459,33 @@ describe("el vigilante", () => {
     expect(m.baileys.makeWASocket.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("cada intento nuevo tiene 30 s para conectar antes de que el vigilante lo recicle", async () => {
+  // CAMBIO de sentido (2026-11-24, caída de otra instalación de este puente): antes CUALQUIER intento tenía 30 s. En el
+  // `lite` un inicio de sesión con lo atrasado encima puede tardar más, y reciclarlo a la mitad armó un bucle de 14 h.
+  // Ahora un intento cuya conexión sigue viva tiene GRACIA_INTENTO_MS (2 min); uno cuya conexión murió, 30 s.
+  it("cada intento nuevo con la conexión viva tiene 2 min para conectar antes de que el vigilante lo recicle", async () => {
     vi.useFakeTimers();
     const m = nuevoVinculado();
     await m.nucleo.arrancar(); // t = 0
     m.sock.cierre(428);
-    await vi.advanceTimersByTimeAsync(3001); // t = 3 s: nace el 2.º socket, que no llega a abrir
+    await vi.advanceTimersByTimeAsync(3001); // t = 3 s: nace el 2.º socket, que no llega a abrir (pero su conexión vive)
     expect(m.baileys.makeWASocket).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(27_200); // t = 30,2 s: primera revisión del vigilante (el intento lleva 27 s)
+    expect(GRACIA_INTENTO_MS).toBe(120_000);
+    await vi.advanceTimersByTimeAsync(117_200); // t = 120,2 s: el intento lleva 117 s → todavía se espera
     expect(m.nucleo.estado.rescatesDelVigilante).toBe(0);
-    await vi.advanceTimersByTimeAsync(30_000); // t = 60,2 s: ya pasó de 30 s sin abrir → lo recicla
+    await vi.advanceTimersByTimeAsync(30_000); // t = 150,2 s: ya pasó de 2 min sin abrir → lo recicla
+    expect(m.nucleo.estado.rescatesDelVigilante).toBe(1);
+  });
+
+  it("si la conexión del intento ya murió (sin avisar), solo 30 s: ahí no hay nada que esperar", async () => {
+    vi.useFakeTimers();
+    const m = nuevoVinculado();
+    await m.nucleo.arrancar(); // t = 0
+    m.sock.cierre(428);
+    await vi.advanceTimersByTimeAsync(3001); // t = 3 s: nace el 2.º socket…
+    m.sock.ws.isOpen = false; // …y su conexión se cae sin emitir `close`
+    await vi.advanceTimersByTimeAsync(27_200); // t = 30,2 s: el intento lleva 27 s
+    expect(m.nucleo.estado.rescatesDelVigilante).toBe(0);
+    await vi.advanceTimersByTimeAsync(30_000); // t = 60,2 s: más de 30 s → lo recicla
     expect(m.nucleo.estado.rescatesDelVigilante).toBe(1);
   });
 
