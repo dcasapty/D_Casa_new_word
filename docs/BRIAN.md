@@ -430,6 +430,16 @@ En plena campaña del sitio, `buscar_productos`, `ver_producto` y `colchones_par
 hoy (el de campaña, con el normal aparte y el nombre de la campaña) y, si la cama tiene combo de la campaña, su total y
 sus colchones (`combo_de_campana`). Antes decían el de lista (diagnóstico de Reyes, 2026-12-09).
 
+**Existencias por variante (2026-12-10, `herramientas_catalogo.py`).** Lo mismo que la lista de Productos con el
+interruptor «Existencias: Por variante» ([CATALOGO.md](CATALOGO.md), «Stock ordenable en Productos»):
+
+| Herramienta | Qué hace | Nivel | Quién |
+|---|---|---|---|
+| `ver_existencias_por_variante(producto? / categoria?, limite?)` | Cuánto hay de cada medida o color de un producto (por nombre o por el código de cualquiera de sus variantes), en el orden de la tienda (Twin, Full, Queen, King), con `existencias_total` (la columna Stock) y `sin_existencias`. Sin producto, los que tienen dos variantes o más (de una categoría, si se dice). Un producto de una sola variante o que no controla inventario lo dice en `nota`. Solo unidades, de todas las bodegas: los precios los dan `ver_producto` y `buscar_productos` | lectura | Interno |
+
+Ejemplo: «¿cuánto hay de cada medida de la cama 6220?» → `ver_existencias_por_variante(producto=6220)`. No está abierta
+a los agentes de IA (`agentes` en `False`).
+
 `crear_cotizacion` con una cama y un colchón de la misma medida ya da el precio en combo, y el resumen de cualquier
 cotización (`ver_venta`, `crear_cotizacion`…) marca las líneas que van en combo (`combo`: «Combo · ahorras $40.00»).
 

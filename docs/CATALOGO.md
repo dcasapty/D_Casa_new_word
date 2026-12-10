@@ -155,7 +155,28 @@ ejemplo, «las camas: cuál tiene más stock, cuál menos, de la más barata a l
   publicado. El «A la mano» y el «Previsto» de Odoo siguen en las columnas opcionales (los esconde el selector de
   columnas de la derecha); el costo también.
 - **Qué suma el stock de una ficha con medidas:** la ficha de una cama muestra el total de sus medidas (Twin, Full,
-  Queen, King). Para ver cada medida, Inventario → **Variantes** (si está activado en Ajustes).
+  Queen, King). Para ver cada medida, el interruptor **Existencias: Por variante** (abajo).
+- **Por variante (aprobado por la dueña, traído de la copia de Baby Caleb):** 10 camas pueden ser 9 Queen y 1 King.
+  Arriba de la lista, junto a «Filtrar» y «Ordenar», el interruptor **Existencias: Por variante** (en el celular va
+  solo, en su propia fila encima de los filtros, con botones de 44 px). Encendido, cada producto que controla
+  inventario y tiene dos variantes o más trae un botón con cuántas tiene (▸ 4) y se abre como una categoría: una
+  subfila por variante con su nombre (Queen, «King, Negro»), su código, su precio (con el extra de la medida) y su
+  Stock (rojo si es negativo, naranja si es 0), bajo las mismas columnas. Quien maneja inventario y tiene a la vista
+  «A la mano» y «Previsto» los ve también por variante. Se abren una por una con ese botón o con **Abrir todas /
+  Cerrar todas**. En el celular (tarjetas), la tarjeta se abre en su lista de variantes con «N en stock». Apagado
+  (como nace), la lista y las tarjetas son las de siempre.
+  - Es de **cada persona** (`res.users.settings.dcasa_productos_variantes`: `no`, `abiertas` o `cerradas`) y queda
+    guardado en Odoo, no en el navegador: vale en la computadora y en el celular.
+  - Los números: `product.template.dcasa_existencias_variantes` (dcasa_catalogo), lo mismo que suma `dcasa_stock`
+    (todas las bodegas). La pantalla lo lee con un `read` normal, solo con el interruptor encendido y para toda la
+    página de una vez, antes de dibujarla (prueba: 12 productos cuestan las mismas consultas que 2). Solo lo lee el
+    personal (`groups='base.group_user'`): a un cliente con cuenta nunca le llega el número de existencias.
+  - Brian: `ver_existencias_por_variante` (las mismas cifras, también por MCP; ver [BRIAN.md](BRIAN.md)).
+  - Código: `dcasa_interfaz/static/src/js/variantes_en_lista.js` (lista y tarjetas de Productos de Ventas, Inventario
+    y Compras, por `js_class` en `views/panel_views.xml`; no en las ventanas de «Buscar más» ni en otras listas).
+    Distinto de Baby Caleb: la lista de D'CASA tiene muchas columnas y, a 1366 px, el nombre quedaba en «CAMA ...»
+    junto al botón; encendido (en la computadora), la columna del nombre no baja de 220 px (`ANCHO_NOMBRE_POR_VARIANTE`).
+  - Capturas: [capturas/variantes_en_lista/](capturas/variantes_en_lista/).
 - **Se retiró** la pantalla de solo lectura «Stock y precios» que se había hecho primero (modelo `dcasa.producto.stock`):
   al actualizar el módulo, Odoo borra sus menús, vistas y favoritos solo.
 

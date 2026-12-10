@@ -171,6 +171,54 @@ class BrianHerramientasCatalogo(models.AbstractModel):
         return self._b_ficha_producto(self._b_plantilla(producto))
 
     @herramienta(
+        nombre='ver_existencias_por_variante',
+        descripcion='Cuánto hay de cada medida o color: lo mismo que la lista de Productos con «Por variante». '
+                    'De un producto, o de los que tienen variantes (por categoría).',
+        parametros={'producto': {'type': 'string',
+                                 'description': 'Nombre o código del producto, p. ej. «cama 6220» o «6877KBE». Sin '
+                                                'él, todos los que tienen variantes.'},
+                    'categoria': PARAM_CATEGORIA,
+                    'limite': c.PARAM_LIMITE},
+        nivel='lectura', categoria='catalogo', grupos=INTERNO,
+        ejemplos=['¿cuánto hay de cada medida de la cama 6220? → producto=6220', '¿qué medidas se están acabando?'],
+    )
+    def _h_ver_existencias_por_variante(self, producto=None, categoria=None, limite=10):
+        """Las mismas cifras de la pantalla (``product.template._dcasa_existencias_por_variante``, dcasa_catalogo):
+        todas las bodegas, una lectura para todos los productos. La suma de las variantes es la columna Stock. Solo
+        unidades: los precios los dicen ``ver_producto`` y ``buscar_productos`` (con la campaña del sitio)."""
+        if producto:
+            plantillas = self._b_plantilla(producto)
+            encontrados = 1
+        else:
+            dominio = [('is_storable', '=', True)]
+            if categoria:
+                dominio.append(('categ_id', 'child_of', self._b_categoria(categoria).id))
+            # Las que tienen dos variantes activas o más, contadas de una vez (sin leer producto por producto).
+            grupos = self.env['product.product']._read_group(dominio, ['product_tmpl_id'], having=[('__count', '>', 1)])
+            todas = self.env['product.template'].browse([plantilla.id for (plantilla,) in grupos]).sorted('name')
+            encontrados = len(todas)
+            plantillas = todas[:c.limite(limite)]
+        por_variante = plantillas._dcasa_existencias_por_variante()
+        filas = []
+        for plantilla in plantillas:
+            fila = {'producto': plantilla.display_name, 'codigo': plantilla.default_code or ''}
+            if not plantilla.is_storable:
+                fila['nota'] = 'No controla inventario: no tiene existencias que contar.'
+            elif plantilla.id not in por_variante:
+                fila['existencias'] = c.cantidad(plantilla.dcasa_stock)
+                fila['nota'] = 'Tiene una sola variante: lo que hay es su total.'
+            else:
+                variantes = por_variante[plantilla.id]
+                fila['existencias_total'] = c.cantidad(sum(v['stock'] for v in variantes))
+                fila['variantes'] = [{'variante': v['nombre'], 'codigo': v['codigo'],
+                                      'existencias': c.cantidad(v['stock'])} for v in variantes]
+                fila['sin_existencias'] = [v['nombre'] for v in variantes if v['stock'] <= 0]
+            filas.append(fila)
+        return {'encontrados': encontrados, 'mostrados': len(filas), 'productos': filas,
+                'como_se_cuenta': 'Unidades en todas las bodegas, como la columna Stock de Productos; la suma de las '
+                                  'variantes es el total del producto.'}
+
+    @herramienta(
         nombre='existencias_bajas',
         descripcion='Productos inventariables con pocas unidades (o agotados), para reponer.',
         parametros={'umbral': {'type': 'integer',
