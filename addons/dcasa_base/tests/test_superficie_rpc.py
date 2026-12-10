@@ -1488,6 +1488,10 @@ LISTA_BLANCA = {
     ('dcasa_envios', 'sale.order', 'copy'):
         OVERRIDE + ' Duplicar de Odoo; la copia (creada como el usuario) no trae la línea de la promoción de envío: se '
                    'vuelve a calcular con sudo con la fecha y la compra de la copia, o queda una nota (M4).',
+    ('dcasa_envios', 'account.move.line', 'copy_data'):
+        OVERRIDE + ' Solo devuelve valores (las reglas de acceso de Odoo, sin sudo): «Duplicar» no copia la cuenta de '
+                   'los envíos por pagar de una línea marcada (vuelve a su cuenta normal); «Revertir» lleva la marca '
+                   '(revisión C2).',
     ('dcasa_envios', 'dcasa.envio.lugar', 'action_marcar_revisado'):
         'Exige Gerencia o administrador y check_access("write") en el servidor; solo enciende «Revisado por '
         'Gerencia» con quién y cuándo (I7: hasta entonces Juan no da el precio de un lugar que agregó el equipo).',

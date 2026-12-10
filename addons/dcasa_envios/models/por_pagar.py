@@ -177,11 +177,26 @@ class SaleOrderLineEnviosPorPagar(models.Model):
         """Con la cuenta puesta, el envío de la factura va al pasivo «envíos por pagar», no a ventas, y la línea queda
         marcada. El «Retiro en tienda» ($0) no es un envío que se le pague a nadie: se queda como está."""
         valores = super()._prepare_invoice_line(**optional_values)
-        if not self.display_type and valores.get('display_type', 'product') == 'product':
-            cuenta = self._dcasa_cuenta_de_envio_por_pagar()
-            if cuenta:
-                valores.update(account_id=cuenta.id, dcasa_envio_por_pagar=True)
+        if self.display_type or valores.get('display_type', 'product') != 'product':
+            return valores
+        originales = self._dcasa_envio_ya_facturado() if valores.get('quantity', 0) < 0 else None
+        if originales:
+            # Se devuelve lo ya facturado (nota de crédito desde la venta): el envío vuelve por donde fue, al pasivo
+            # solo si allá fue; lo facturado antes de poner la cuenta vuelve por ventas.
+            marcada = originales.filtered('dcasa_envio_por_pagar')[:1]
+            if marcada or self._dcasa_cuenta_de_envio_por_pagar():
+                valores.update(account_id=(marcada or originales[:1]).account_id.id,
+                               dcasa_envio_por_pagar=bool(marcada))
+            return valores
+        cuenta = self._dcasa_cuenta_de_envio_por_pagar()
+        if cuenta:
+            valores.update(account_id=cuenta.id, dcasa_envio_por_pagar=True)
         return valores
+
+    def _dcasa_envio_ya_facturado(self):
+        """Las líneas de factura de cliente ya publicadas de estos renglones (a las que sigue una devolución)."""
+        return self.invoice_lines.filtered(lambda ln: ln.display_type == 'product' and ln.parent_state == 'posted'
+                                           and ln.move_id.move_type == 'out_invoice')
 
     def _dcasa_cuenta_de_envio_por_pagar(self):
         """La cuenta de los envíos por pagar si esta línea es un envío que se le paga al chofer (vacía si no)."""
@@ -198,7 +213,7 @@ class AccountMoveLineEnviosPorPagar(models.Model):
 
     dcasa_envio_por_pagar = fields.Boolean(
         'Envío por pagar al chofer', compute='_compute_dcasa_envio_por_pagar', store=True, readonly=False,
-        precompute=True, copy=True,
+        precompute=True, copy=False,
         help='La línea es un envío que fue a la cuenta de los envíos por pagar: se le debe al chofer, no es venta.')
 
     def _auto_init(self):
@@ -208,12 +223,45 @@ class AccountMoveLineEnviosPorPagar(models.Model):
             create_column(self.env.cr, 'account_move_line', 'dcasa_envio_por_pagar', 'boolean')
         return super()._auto_init()
 
+    def copy_data(self, default=None):
+        """«Revertir» (y «Revertir y crear otra») copian la venta, la cuenta y la marca: la línea sigue a su factura.
+        «Duplicar» no copia la venta (la copia no es de ninguna entrega despachada): un envío marcado vuelve a su
+        cuenta normal, que Odoo calcula de nuevo, y la copia no queda marcada."""
+        vals_list = super().copy_data(default=default)
+        con_la_venta = self.env.context.get('include_business_fields')
+        for linea, vals in zip(self, vals_list, strict=True):
+            if not linea.dcasa_envio_por_pagar:
+                continue
+            if con_la_venta:
+                vals['dcasa_envio_por_pagar'] = True
+            else:
+                vals.pop('account_id', None)
+        return vals_list
+
+    def _dcasa_lineas_que_devuelve(self):
+        """En una nota de crédito de cliente, las líneas de la factura que devuelve: las de la factura revertida (el
+        mismo renglón de la venta o, sin venta, el mismo producto) o, hecha desde la venta sin enlace, las ya
+        publicadas de los mismos renglones. ``None`` si no hay a qué seguir (entonces manda el ajuste)."""
+        movimiento = self.move_id
+        if movimiento.move_type != 'out_refund':
+            return None
+        revertida = movimiento.reversed_entry_id
+        if revertida:
+            candidatas = revertida.invoice_line_ids.filtered(lambda ln: ln.display_type == 'product')
+            mismas = candidatas.filtered(lambda ln: ln.sale_line_ids & self.sale_line_ids)
+            return mismas or candidatas.filtered(lambda ln: ln.product_id == self.product_id)
+        return self.sale_line_ids._dcasa_envio_ya_facturado() or None
+
     def _dcasa_cuenta_de_envio(self):
         """La cuenta de los envíos por pagar si esta línea de factura de cliente es un envío que se le paga al
-        chofer (vacía si no)."""
+        chofer (vacía si no). Una nota de crédito sigue a la factura que devuelve: al pasivo solo si allá fue el
+        envío (lo facturado antes de poner la cuenta se devuelve por ventas), aunque hoy el ajuste sea otro."""
         self.ensure_one()
         if self.display_type != 'product' or self.move_id.move_type not in FACTURAS_DE_CLIENTE:
             return self.env['account.account']
+        originales = self._dcasa_lineas_que_devuelve()
+        if originales is not None:
+            return originales.filtered('dcasa_envio_por_pagar')[:1].account_id
         if not self.move_id.company_id.sudo().dcasa_envio_cuenta_pasivo_id:
             return self.env['account.account']
         for venta in self.sale_line_ids:
