@@ -40,7 +40,7 @@ envío en la página web.
 
 Ver docs/ENVIOS.md.
 """,
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.4.1',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

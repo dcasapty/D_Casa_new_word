@@ -452,12 +452,13 @@ class SaleOrder(models.Model):
                 orden._dcasa_promocion_nota(texto)
 
     def _dcasa_validar_tope_del_pedido(self, antes=None):
-        # dcasa_base lo llama al crear, cambiar o quitar líneas. Antes de medir: los combos al día (dcasa_catalogo lo
-        # vuelve a hacer, sin cambios) y la promoción del envío revisada con la compra que queda (si se guarda la venta
+        # dcasa_base lo llama al crear, cambiar o quitar líneas. Antes de medir: los combos al día (dcasa_catalogo no
+        # los vuelve a armar) y la promoción del envío revisada con la compra que queda (si se guarda la venta
         # entera, eso corre una vez al final del guardado: ``write``).
         if not self.env.context.get(SINCRONIZANDO) and not self.env['sale.order.line']._dcasa_sincronizacion_diferida():
             self._dcasa_recalcular_combos()
             self._dcasa_promocion_sincronizar()
+            return super(SaleOrder, self._dcasa_combos_ya_al_dia())._dcasa_validar_tope_del_pedido(antes)
         return super()._dcasa_validar_tope_del_pedido(antes)
 
     def write(self, vals):

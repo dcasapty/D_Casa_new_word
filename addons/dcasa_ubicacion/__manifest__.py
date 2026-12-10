@@ -25,7 +25,7 @@ habla D'CASA. Ver docs/UBICACION.md.
 * Claves (opcionales, en Cloudflare): ``GOOGLE_MAPS_CLAVE_NAVEGADOR`` (el mapa) y ``GOOGLE_MAPS_CLAVE_SERVIDOR`` (la
   calle). Sin ellas: GPS, búsqueda en la tabla y dirección escrita siguen funcionando.
 """,
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'category': 'Sales/Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
