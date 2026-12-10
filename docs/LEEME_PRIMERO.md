@@ -110,6 +110,21 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-10 (después): «Previsualiza tu cuarto»: auditorías 4 (seguridad y dinero) y 5 (diseño) (SIN desplegar)
+- **Pedido de la dueña:** «Repite dos auditorías más». Dos revisores en frío, por separado.
+- **Seguridad y dinero (4):** sin píxel de Meta en estas páginas; fotos con un lado absurdo rechazadas antes de abrirlas; EXIF
+  roto es «la foto», no «el producto»; la foto de una vista fallida se borra en el momento; no se llama a la IA si la petición
+  ya lleva más de 30 s; las vistas en curso ya no pueden apagar la herramienta todo el mes (solo el gasto real); costo mínimo
+  por llamada y techo de 24 h; fila antes que el objeto en R2; clics sin inflar; la vista a medias se retoma tras «mucha
+  gente»; la clave no queda en los registros del borde. Todo con prueba que falló antes.
+- **Diseño (5):** precio con «+ ITBMS» en el resultado, foco visible, píldoras, fotos en dos columnas, avisos más claros,
+  «· falta» en los pasos, lista navegable con flechas, Escape cancela. Capturas para la dueña.
+- **Quedan para ella:** la regla de límite de velocidad en Cloudflare para `/previsualiza-tu-cuarto/generar`, el filtro de
+  contenido del resultado (se evalúa con las fotos reales) y las mejoras grandes de diseño de antes.
+- **Regresión atrapada:** un `min(…calc…)` del diseño anterior rompía los estilos de todo el sitio (libsass); arreglado y
+  con prueba que compila los estilos. Nunca salió a producción.
+- **Sigue sin desplegar.** Detalle en docs/PREVISUALIZAR_CUARTO.md › «Auditorías 4 y 5».
+
 ### 2026-12-10: «Previsualiza tu cuarto»: pruebas de carga y de red, y auditoría final (SIN desplegar)
 - **Pedido de la dueña:** «haz lo que tú puedas de tu lado» con las pruebas pendientes y «una última auditoría a todo el
   sistema» de esta herramienta (experiencia, responsive, diseño, estructura, vistosidad).

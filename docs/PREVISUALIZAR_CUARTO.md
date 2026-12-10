@@ -250,6 +250,55 @@ del arranque: tres necesitan `dcasa_tienda_borde`, que no estaba instalado, y la
 **No se pudo probar desde aquí:** Safari/iPhone de verdad (solo hay Chromium; se emuló el iPhone 13) y la IA real (falta la
 llave de Meta).
 
+## Auditorías 4 y 5: seguridad y dinero, y diseño (2026-12-10)
+
+La dueña pidió «repite dos auditorías más». Dos revisores en frío, cada uno por su lado: uno de seguridad, privacidad y
+dinero (4) y otro de experiencia, responsive y diseño (5, con capturas en 390 px, 360 px, teléfono acostado y computadora).
+Lo arreglado lleva una prueba que falló antes.
+
+**Auditoría 4 (seguridad y dinero):**
+
+| Hallazgo | Arreglo |
+|---|---|
+| El píxel de Meta (si se enciende) podía cargar en estas páginas, con la clave de la foto en la dirección | `/previsualiza-tu-cuarto` entra en la lista de páginas sin píxel (`dcasa_meta_eventos`) |
+| Una foto con un lado absurdo (p. ej. 9000 × 400) pasaba y se abría entera en memoria | Tope de 8000 px por lado y 16 MP, mirado en la cabecera ANTES de abrirla; los JPEG se decodifican ya achicados |
+| Un EXIF roto en la foto del cliente decía «esa cama no está disponible» | Es «Esa foto no la pudimos abrir» (es de la foto, no del producto) |
+| La foto del cuarto de una vista fallida (rechazada, no fiel, error) se quedaba 24 h | Se borra en el momento; solo se guarda si queda un segundo intento por hacer |
+| Si la petición ya llevaba mucho (turno, R2 lenta), igual se llamaba a la IA aunque el cliente ya no esperaba | Pasados 30 s no se llama (no se paga lo que nadie vería); un segundo intento tarde queda para el próximo toque |
+| Varias vistas en curso cerca del tope del mes podían **apagar la herramienta todo el mes** | El apagado solo cuenta el gasto real; si lo que falta es por las que están en curso, «Hay mucha gente probando ahora mismo» |
+| El tope del mes se miraba con datos viejos de la petición | Se mira en una transacción propia, con el cerrojo de los topes, justo antes de llamar |
+| El Worker que contesta «costo 0» (no llamó a Muse) igual se cobraba como una llamada | Si el Worker contesta, manda su costo; solo sin respuesta se cuenta una llamada por si acaso |
+| El costo por llamada se podía poner en 0 (el tope del mes dejaba de cuidar) | Mínimo US$0.001 en Ajustes y en el código |
+| El plazo de la foto se podía subir hasta 72 horas | Techo de 24 horas, como dice el consentimiento |
+| Si R2 fallaba a mitad de guardar, podía quedar una foto en R2 sin fila (el cron no la borraba) | Primero la fila, después la subida (fuera de la transacción); si la subida falla, se borra la fila |
+| La página del resultado bajaba la imagen de R2 solo para ver si existía | La comprueba sin bajarla |
+| Repetir el enlace de «Comprar» o «WhatsApp» inflaba «Cómo va»; apagada, igual contaba | Un clic por vista, botón y navegador; apagada no cuenta y lleva a la tienda |
+| Tras «Hay mucha gente», el siguiente toque gastaba una vista nueva | El navegador guarda la vista a medias y la retoma |
+| Los registros del borde guardaban la clave de la vista | Se guardan como `/previsualiza-tu-cuarto/resultado/:token` (prueba en `edge/`) |
+
+**Quedan, documentados (no son código de este módulo):**
+- **Límite de velocidad en el borde:** el Worker del sitio no tiene una regla de Cloudflare (Rate Limiting) para
+  `/previsualiza-tu-cuarto/generar`. Hoy frenan Turnstile, los topes por persona/conexión/día y el del mes. Ponerla es un
+  ajuste del panel de Cloudflare: con el «sí» de la dueña.
+- **Gasto de la revisión con Workers AI:** lo que cueste revisar la foto del cuarto con Workers AI no entra en el tope del
+  mes (es centavos y tiene su propio límite en Cloudflare). Se mira en la fase de fotos reales.
+- **El resultado no se revisa por contenido** (desnudos, texto, logos): Muse tiene sus filtros y la guardia mira que la cama
+  esté y el cuarto siga igual, pero no hay un filtro propio. Se evalúa con las 50 fotos reales antes de abrirlo.
+
+**Auditoría 5 (diseño):** el resultado ahora muestra el **precio con «+ ITBMS»** debajo del nombre; foco visible en todo
+lo que se toca con teclado; buscador y medidas como píldoras; las fotos en dos columnas desde 576 px y «Tomar una foto»
+escondido en computadora (no hay cámara de mano); avisos con borde y su ícono; los pasos que faltan dicen «· falta»;
+«Prueba con tu cuarto» para quien recibe el enlace; la lista es un grupo de opciones para lectores de pantalla (flechas
+para recorrer, Enter para elegir); Escape cancela la espera y lo de atrás no se puede tocar mientras tanto; una foto que el
+navegador no puede mostrar se avisa antes de mandarla; el teléfono acostado ve el resultado entero. Siguen para que la
+dueña decida con capturas: lo listado en la sección anterior, más el encabezado del sitio en el teléfono acostado y el
+modo oscuro.
+
+**Regresión atrapada al tomar las capturas:** el ajuste del teléfono acostado usaba `min(70svh, calc(…))` en el SCSS y
+libsass no lo entiende: **todo el sitio** se quedaba sin estilos nuevos («Error de estilo»). Las pruebas no compilaban los
+estilos; ahora sí (`test_los_estilos_del_sitio_compilan`, como en «Busca con una foto»). Arreglado con `unquote(...)`.
+Nunca llegó a producción.
+
 ## Rutas y piezas
 
 `/previsualiza-tu-cuarto` (GET) · `/generar` (POST, con CSRF y Turnstile) · `/reintentar` (POST, con CSRF; exige ser de la misma persona) · `/resultado/<clave>` ·

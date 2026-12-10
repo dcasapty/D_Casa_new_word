@@ -21,6 +21,7 @@ import base64
 import logging
 import secrets
 import threading
+import time
 from datetime import datetime, timedelta
 
 import pytz
@@ -48,7 +49,11 @@ MAX_TOPE = 100000
 # Lo que Meta publica para Muse Image (2026-08): 0,01 USD por imagen. Se ajusta en Sitio web › Previsualiza tu cuarto.
 COSTO_POR_LLAMADA_DE_FABRICA = 0.01
 RETENCION_HORAS_DE_FABRICA = 24
-MAX_RETENCION_HORAS = 72
+# 24 h como techo: la regla del bucket borra a 1 día y las huellas que reconocen a la persona viven 24 h (con más,
+# «Probar otra cama» y la foto de «antes» dejaban de funcionar y R2 borraba antes de lo que decía la fila).
+MAX_RETENCION_HORAS = 24
+# El costo de cada llamada nunca es 0: con 0 el tope del mes no frenaba nada (auditoría 4).
+MIN_COSTO_POR_LLAMADA = 0.001
 PROVEEDORES = ('muse',)
 PROVEEDOR_DE_FABRICA = 'muse'
 # Odoo espera más que el Worker (juan/src/odoo-panel-cuarto.ts, PLAZO_CUARTO_MS = 45 s; una prueba lo exige).
@@ -62,6 +67,9 @@ MAX_RESPUESTA_CUARTO = 8 * 1024 * 1024
 MAX_A_LA_VEZ = 3
 MAX_EN_ESPERA = 3
 ESPERA_TURNO_S = 15
+# Más que esto desde que llegó la petición (turno + guardar en R2) y no se llama a la IA: el navegador espera 90 s y la
+# IA tarda hasta 55 s; si ya pasó medio minuto, el cliente pudo irse y se pagaría una imagen que nadie ve.
+MAX_ESPERA_ANTES_DE_LLAMAR_S = 30
 _SEMAFORO = threading.BoundedSemaphore(MAX_A_LA_VEZ)
 _EN_ESPERA = threading.BoundedSemaphore(MAX_EN_ESPERA)
 
@@ -136,7 +144,7 @@ class DcasaCuarto(models.AbstractModel):
 
     @api.model
     def _costo_por_llamada(self):
-        return self._numero('costo_por_llamada_usd', COSTO_POR_LLAMADA_DE_FABRICA, float, 0.0, 10.0)
+        return self._numero('costo_por_llamada_usd', COSTO_POR_LLAMADA_DE_FABRICA, float, MIN_COSTO_POR_LLAMADA, 10.0)
 
     @api.model
     def _retencion_horas(self):
@@ -211,18 +219,42 @@ class DcasaCuarto(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def _gasto_mes(self, ahora=None):
-        """Lo gastado en el mes (Panamá) más lo que está en curso (cada vista en curso puede costar una llamada)."""
+    def _gasto_mes(self, ahora=None, en_curso=True, sin=None):
+        """Lo gastado en el mes (Panamá) más, si se pide, lo que está en curso (cada vista en curso puede costar una
+        llamada; ``sin``: una vista que no se cuenta como en curso, la que está por llamar)."""
         Uso = self.env['dcasa.cuarto.uso'].sudo()
         ahora = ahora or fields.Datetime.now()
         filas = Uso._read_group([('fecha', '>=', self._inicio_del_mes(ahora))], [], ['costo_usd:sum'])
         gastado = filas[0][0] if filas and filas[0][0] else 0.0
-        en_curso = Uso.search_count([('resultado', '=', 'reservado'), ('fecha', '>=', ahora - timedelta(minutes=5))])
-        return gastado + en_curso * self._costo_por_llamada()
+        if not en_curso:
+            return gastado
+        dominio = [('resultado', '=', 'reservado'), ('fecha', '>=', ahora - timedelta(minutes=5))]
+        if sin:
+            dominio.append(('id', '!=', sin))
+        return gastado + Uso.search_count(dominio) * self._costo_por_llamada()
 
     @api.model
-    def _hay_presupuesto(self, extra=0.0):
-        return self._gasto_mes() + extra <= self._tope_mes() + 1e-9
+    def _presupuesto_para_llamar(self, uso_id):
+        """¿Alcanza el tope del mes para UNA llamada más de esta vista? ``si`` | ``espera`` | ``mes``.
+
+        En una transacción propia (READ COMMITTED, con el cerrojo de los topes): ve lo que anotaron las demás vistas
+        aunque la petición empezara antes (auditoría 4). ``mes`` (se apaga sola) SOLO con el gasto real; si lo que no
+        alcanza es por las vistas en curso, ``espera``: un poco de tráfico no apaga la función todo el mes."""
+        with self.env.registry.cursor() as cr:
+            if isinstance(cr, Cursor):
+                cr.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')
+            cr.execute('SELECT pg_advisory_xact_lock(%s)', [CERROJO_TOPES])
+            Cuarto = api.Environment(cr, SUPERUSER_ID, {})['dcasa.cuarto']
+            return Cuarto._cabe(Cuarto._costo_por_llamada(), sin=uso_id)
+
+    @api.model
+    def _cabe(self, costo, sin=None):
+        tope = self._tope_mes() + 1e-9
+        if self._gasto_mes(en_curso=False) + costo > tope:
+            return 'mes'
+        if self._gasto_mes(sin=sin) + costo > tope:
+            return 'espera'
+        return 'si'
 
     @api.model
     def _apagar_por_tope(self):
@@ -266,8 +298,9 @@ class DcasaCuarto(models.AbstractModel):
             h_visitante = huella(sal_hoy, 'cv', sesion)
             h_conexion = huella(sal_hoy, 'cc', llave_ip(conexion) if conexion else None)
             h_usuario = huella(sal_hoy, 'cu', str(usuario_id)) if con_cuenta else False
-            if not Cuarto._hay_presupuesto(Cuarto._costo_por_llamada()):
-                return None, None, 'mes'
+            cabe = Cuarto._cabe(Cuarto._costo_por_llamada())
+            if cabe != 'si':
+                return None, None, cabe   # 'mes' (se apaga) o 'espera' (hay vistas en curso: se avisa y se reintenta)
             if Uso.search_count(hoy) >= topes['total_dia']:
                 return None, None, 'dia'
             if con_cuenta:
@@ -320,9 +353,11 @@ class DcasaCuarto(models.AbstractModel):
             costo = cuerpo.get('costo_usd')
             valido = isinstance(costo, (int, float)) and not isinstance(costo, bool) and costo >= 0
             costo = float(costo) if valido else 0.0
-            vacio_con_200 = respuesta.get('estado_http') == 200 and not cuerpo   # no se pudo leer: pudo cobrarse
-            if (causa == 'tardo' or vacio_con_200) and not costo:
-                costo = self._costo_por_llamada()   # no sabemos si Meta alcanzó a cobrarla: se cuenta (más seguro)
+            if not cuerpo and not costo:
+                # Sin respuesta legible del Worker (se acabó el plazo, se cortó la conexión, un 5xx de Cloudflare, un
+                # 200 vacío): no sabemos si Meta alcanzó a cobrar, se cuenta (más seguro). Con respuesta del Worker, su
+                # costo manda: si dice 0 (p. ej. la revisión del cuarto tardó y no llamó a Muse), no se cobró nada.
+                costo = self._costo_por_llamada()
             return {'ok': False, 'causa': causa, 'imagen_base64': None, 'costo_usd': costo}
         imagen, costo = cuerpo.get('imagen_base64'), cuerpo.get('costo_usd')
         if not isinstance(imagen, str) or not imagen:
@@ -340,6 +375,7 @@ class DcasaCuarto(models.AbstractModel):
         """``{estado, token?, tope?, causa?}``. Estados: ``listo`` | ``reintentar`` | ``apagado`` | ``producto`` |
         ``formato`` | ``limite`` | ``no_sirve`` | ``no_fiel`` | ``no_ahora`` |
         ``ocupado`` (los cupos a la vez, llenos). Nunca lanza por culpa del Worker."""
+        inicio = time.monotonic()
         if not self._activa_para(usuario):
             return {'estado': 'apagado'}
         producto = self._producto_elegible(website, producto_id)
@@ -355,9 +391,10 @@ class DcasaCuarto(models.AbstractModel):
         try:
             try:
                 cuarto, _mime = guardia.preparar_cuarto(foto[0])
-                nuestro, _mime = guardia.preparar_producto(base64.b64decode(producto.image_1024 or b''))
-            except guardia.ImagenNoValida:
+            except Exception:  # noqa: BLE001 — cualquier cosa rara de la foto del cliente es «formato», nunca «producto»
                 return {'estado': 'formato'}
+            try:
+                nuestro, _mime = guardia.preparar_producto(base64.b64decode(producto.image_1024 or b''))
             except Exception:  # noqa: BLE001 — la foto del producto falta o no se abre: no es culpa del cliente
                 _logger.warning('Previsualiza tu cuarto: no se pudo abrir la foto del producto %s.', producto.id,
                                 exc_info=True)
@@ -368,6 +405,8 @@ class DcasaCuarto(models.AbstractModel):
                 if tope == 'mes':
                     self._apagar_por_tope()
                     return {'estado': 'apagado'}
+                if tope == 'espera':
+                    return {'estado': 'ocupado'}
                 return {'estado': 'limite', 'tope': tope}
             try:
                 self.env['dcasa.cuarto.imagen']._dcasa_guardar(
@@ -376,7 +415,7 @@ class DcasaCuarto(models.AbstractModel):
                 _logger.warning('Previsualiza tu cuarto: no se pudo guardar la foto del cuarto.', exc_info=True)
                 self._anotar(uso_id, resultado='falla', motivo='sin_almacen')
                 return {'estado': 'no_ahora'}
-            return self._intento(uso_id, token, cuarto, nuestro, 1)
+            return self._intento(uso_id, token, cuarto, nuestro, 1, inicio=inicio)
         finally:
             _SEMAFORO.release()
 
@@ -428,6 +467,7 @@ class DcasaCuarto(models.AbstractModel):
         Auditoría final, 2026-12-10."""
         if not self._activa_para(usuario) or not isinstance(token, str):
             return {'estado': 'apagado'}
+        inicio = time.monotonic()
         uso = self.env['dcasa.cuarto.uso'].sudo().search([('token', '=', token)], limit=1)
         uso.invalidate_recordset()   # el resultado lo anota otra transacción: se lee de la base, no de la memoria
         if not self._es_de(uso, usuario, sesion):
@@ -453,9 +493,16 @@ class DcasaCuarto(models.AbstractModel):
         try:
             if not self._tomar_segundo_intento(uso.id):
                 return {'estado': 'en_curso'}   # el primero todavía no termina, o el segundo ya está corriendo
-            return self._intento(uso.id, token, cuarto[0], nuestro, 2, contar=False)
+            return self._intento(uso.id, token, cuarto[0], nuestro, 2, contar=False, inicio=inicio)
         finally:
             _SEMAFORO.release()
+
+    @api.model
+    def _soltar_segundo_intento(self, uso_id):
+        """Devuelve el segundo intento tomado sin llamar a la IA: el próximo toque lo puede usar."""
+        with self.env.registry.cursor() as cr:
+            cr.execute("UPDATE dcasa_cuarto_uso SET intentos = 1 "
+                       "WHERE id = %s AND resultado = 'reservado' AND intentos = 2", [uso_id])
 
     @api.model
     def _tomar_segundo_intento(self, uso_id):
@@ -467,12 +514,48 @@ class DcasaCuarto(models.AbstractModel):
             return bool(cr.fetchone())
 
     @api.model
-    def _intento(self, uso_id, token, cuarto, nuestro, intento, contar=True):
-        # La vista ya está reservada (``_gasto_mes`` cuenta una llamada por cada vista en curso): no se suma otra.
-        if not self._hay_presupuesto():
+    def _intento(self, uso_id, token, cuarto, nuestro, intento, contar=True, inicio=None):
+        """Un intento con la IA. Si la vista termina sin imagen (rechazada, no fiel, falla), la foto del cuarto se
+        borra ya: no se puede reusar y no tiene por qué quedarse 24 horas (auditoría 4)."""
+        resultado = self._intento_aqui(uso_id, token, cuarto, nuestro, intento, contar, inicio)
+        if resultado['estado'] not in ('listo', 'reintentar', 'ocupado'):
+            try:
+                self.env['dcasa.cuarto.imagen']._dcasa_borrar_de(uso_id, 'antes')
+            except Exception:  # noqa: BLE001 — si R2 falla, la fila queda y el cron la borra a su hora
+                _logger.warning('Previsualiza tu cuarto: no se pudo borrar ya la foto de una vista fallida.',
+                                exc_info=True)
+        return resultado
+
+    @api.model
+    def _antes_de_llamar(self, uso_id, intento, inicio):
+        """``None`` si se puede llamar a la IA; si no, la respuesta para el cliente.
+
+        Si la petición ya lleva mucho (turno, R2 lenta), el navegador o Cloudflare pudieron cortarla: no se llama a la
+        IA, porque nadie vería la imagen y se pagaría igual (auditoría 4)."""
+        if inicio is not None and time.monotonic() - inicio > MAX_ESPERA_ANTES_DE_LLAMAR_S:
+            if intento == 1:
+                self._anotar(uso_id, resultado='falla', motivo='tarde')
+                return {'estado': 'no_ahora'}
+            self._soltar_segundo_intento(uso_id)   # la foto se queda: el próximo toque retoma este intento
+            return {'estado': 'ocupado'}
+        cabe = self._presupuesto_para_llamar(uso_id)
+        if cabe == 'mes':
             self._anotar(uso_id, resultado='falla', motivo='tope_mes')
             self._apagar_por_tope()
             return {'estado': 'apagado'}
+        if cabe == 'espera':
+            if intento == 1:
+                self._anotar(uso_id, resultado='falla', motivo='espera')
+                return {'estado': 'no_ahora'}
+            self._soltar_segundo_intento(uso_id)   # el segundo intento queda para el próximo toque
+            return {'estado': 'ocupado'}
+        return None
+
+    @api.model
+    def _intento_aqui(self, uso_id, token, cuarto, nuestro, intento, contar, inicio):
+        corte = self._antes_de_llamar(uso_id, intento, inicio)
+        if corte:
+            return corte
         respuesta = self._llamar_proveedor(cuarto, nuestro, intento)
         self._anotar(uso_id, costo_usd=respuesta['costo_usd'], intentos=1 if contar else 0)
         if not respuesta['ok']:

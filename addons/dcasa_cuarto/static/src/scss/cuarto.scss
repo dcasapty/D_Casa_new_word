@@ -420,7 +420,7 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
         display: block;
         width: 100%;
         // Que el botón de WhatsApp quepa debajo sin bajar (antes, con foto vertical, quedaba fuera de la pantalla).
-        max-height: min(70svh, calc(100svh - 19rem));
+        max-height: unquote("min(70svh, calc(100svh - 19rem))"); // libsass no entiende min() con calc()
         min-height: 12rem;
         object-fit: contain;
 

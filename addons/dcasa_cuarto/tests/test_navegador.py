@@ -119,6 +119,19 @@ CODIGO = """
         throw new Error('No retomó la misma vista: ' + JSON.stringify(retomada.map((l) => l.ruta)));
     }
 
+    // --- 6a. El segundo intento choca con «mucha gente»: el próximo toque retoma la misma vista, no gasta otra -----
+    guion = [{ estado: 'reintentar', clave: 'clave-ocupada' }, { estado: 'ocupado', mensaje: 'Hay mucha gente probando ahora mismo.' }];
+    enviar.click();
+    await esperar(() => /mucha gente/.test(aviso().textContent), 'el aviso de mucha gente');
+    const antesOcupado = llamadas.length;
+    guion = [{ estado: 'no_fiel', mensaje: 'No logramos una imagen que se vea bien con esta foto.' }];
+    enviar.click();
+    await esperar(() => /No logramos/.test(aviso().textContent), 'el intento retomado tras «mucha gente»');
+    const trasOcupado = llamadas.slice(antesOcupado);
+    if (trasOcupado.length !== 1 || !trasOcupado[0].ruta.endsWith('/reintentar') || trasOcupado[0].campos.clave !== 'clave-ocupada') {
+        throw new Error('Tras «mucha gente» gastó una vista nueva: ' + JSON.stringify(trasOcupado.map((l) => l.ruta)));
+    }
+
     // --- 6b. Llega una página de error (servidor o Cloudflare): la red sí funcionó, no se culpa al internet -----
     guion = ['pagina_de_error'];
     enviar.click();

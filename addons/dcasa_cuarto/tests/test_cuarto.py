@@ -585,3 +585,112 @@ class TestPrevisualizaTuCuarto(TransactionCase):
         self.Param.set_param('cf.turnstile_secret_key', 'clave-secreta')
         self.assertEqual(self.Cuarto._turnstile_clave_publica(), 'clave-publica')
 
+
+    # --- auditoría 4 (seguridad y dinero, 2026-12-10) -------------------------------------------------
+
+    @staticmethod
+    def _reloj_que_salta():
+        """Un reloj que marca 0 la primera vez y, desde la segunda, 31 s después (Odoo también lo lee: no se acaba)."""
+        vueltas = []
+
+        def reloj():
+            vueltas.append(1)
+            return 0.0 if len(vueltas) == 1 else modelo.MAX_ESPERA_ANTES_DE_LLAMAR_S + 1.0
+        return reloj
+
+    def _imagenes_de(self, token):
+        return self.env['dcasa.cuarto.imagen'].sudo().search([('uso_id.token', '=', token)]).mapped('tipo')
+
+    def test_una_foto_con_un_lado_absurdo_se_rechaza_sin_reservar_nada(self):
+        """Una tira de 9000 × 400 no pasa de los píxeles del tope, pero sí del lado máximo."""
+        tira = io.BytesIO()
+        Image.new('RGB', (9000, 400), (200, 200, 200)).save(tira, 'PNG')
+        with self._ia(_resultado_bueno_b64()):
+            self.assertEqual(self._generar(foto=base64.b64encode(tira.getvalue()).decode())['estado'], 'formato')
+        self.assertFalse(self.Uso.search_count([]), 'No se reservó (ni se gastó) nada')
+
+    def test_un_exif_roto_es_un_problema_de_la_foto_no_del_producto(self):
+        with self._ia(_resultado_bueno_b64()), \
+                patch('PIL.ImageOps.exif_transpose', side_effect=ValueError('EXIF corrupto')):
+            self.assertEqual(self._generar()['estado'], 'formato')
+
+    def test_si_la_vista_no_sale_la_foto_del_cuarto_se_borra_ya(self):
+        for ia, sesion in ((self._ia(ok=False, causa=modelo.CAUSAS_DEL_CUARTO[0]), 'rechazada'),
+                           (self._ia(ok=False, causa='error'), 'falla')):
+            with self.subTest(sesion), ia:
+                resultado = self._generar(sesion=sesion, conexion=f'198.51.100.{len(sesion)}')
+                uso = self.Uso.search([('huella_visitante', '!=', False)], order='id desc', limit=1)
+                self.assertNotEqual(resultado['estado'], 'listo')
+                self.assertFalse(self.env['dcasa.cuarto.imagen'].sudo().search_count([('uso_id', '=', uso.id)]))
+
+    def test_si_no_es_fiel_al_final_la_foto_se_borra_y_si_se_reintenta_se_queda(self):
+        with self._ia(_foto_cuarto_b64()):
+            primero = self._generar()
+            self.assertEqual(primero['estado'], 'reintentar')
+            self.assertEqual(self._imagenes_de(primero['token']), ['antes'], 'Para el segundo intento')
+            self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        self.assertFalse(self._imagenes_de(primero['token']))
+
+    def test_las_vistas_en_curso_hacen_esperar_pero_no_apagan_la_funcion(self):
+        self.Param.set_param('dcasa_cuarto.tope_mes_usd', '0.02')
+        self.Param.set_param('dcasa_cuarto.costo_por_llamada_usd', '0.01')
+        for i in range(2):   # dos vistas de otras personas esperando a la IA (todavía no gastaron)
+            self.Uso.create({'token': f'en-curso-{i}', 'resultado': 'reservado', 'fecha': fields.Datetime.now()})
+        llamadas = []
+        with patch.object(DcasaCuarto, '_llamar_proveedor', lambda *a, **k: llamadas.append(1)):
+            self.assertIn(self._generar()['estado'], ('ocupado', 'no_ahora'))
+        self.assertFalse(llamadas)
+        self.assertEqual(self.Cuarto._modo(), 'publico', 'Un rato de tráfico no la apaga todo el mes')
+
+    def test_si_la_peticion_ya_lleva_mucho_no_se_llama_a_la_ia(self):
+        llamadas = []
+        reloj = self._reloj_que_salta()
+        with patch.object(DcasaCuarto, '_llamar_proveedor', lambda *a, **k: llamadas.append(1)), \
+                patch.object(modelo.time, 'monotonic', reloj):
+            self.assertEqual(self._generar()['estado'], 'no_ahora')
+        self.assertFalse(llamadas, 'Nadie vería la imagen y se pagaría igual')
+
+    def test_un_segundo_intento_tarde_se_guarda_para_el_proximo_toque(self):
+        with self._ia(_foto_cuarto_b64()):
+            primero = self._generar()
+        reloj = self._reloj_que_salta()
+        with patch.object(modelo.time, 'monotonic', reloj):
+            tarde = self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        self.assertEqual(tarde['estado'], 'ocupado')
+        self.assertEqual(self._imagenes_de(primero['token']), ['antes'], 'La foto se queda para retomarla')
+        with self._ia(_resultado_bueno_b64()):
+            otra = self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        self.assertEqual(otra['estado'], 'listo')
+
+    def test_un_cuerpo_que_dice_costo_cero_no_se_cobra(self):
+        """El Worker contestó y dice que no llamó a Muse (p. ej. la revisión tardó): no se inventa un gasto."""
+        _vistos, parche = self._worker({'conectado': False, 'estado_http': 504, 'error': 'tardó', 'causa': 'tardo',
+                                        'cuerpo': {'ok': False, 'causa': 'tardo', 'costo_usd': 0}})
+        with parche:
+            self.assertEqual(self.Cuarto._llamar_proveedor(b'a', b'b', 1)['costo_usd'], 0.0)
+
+    def test_el_costo_por_llamada_no_baja_de_un_minimo(self):
+        self.Param.set_param('dcasa_cuarto.costo_por_llamada_usd', '0')
+        self.assertEqual(self.Cuarto._costo_por_llamada(), modelo.MIN_COSTO_POR_LLAMADA)
+
+    def test_si_la_subida_a_r2_falla_no_queda_fila_huerfana(self):
+        Imagen = self.env['dcasa.cuarto.imagen']
+
+        class R2Roto:
+            def put_object(self_, **k):
+                raise OSError('R2 no contesta')
+        uso = self.Uso.create({'token': 'subida-rota', 'resultado': 'reservado'})
+        with patch.object(type(Imagen), '_conf_r2', lambda *a: {'bucket': 'x'}), \
+                patch('odoo.addons.dcasa_adjuntos_r2.r2.cliente', lambda conf: R2Roto()), \
+                patch.object(type(Imagen), '_dcasa_borrar', lambda recs: recs.unlink()), \
+                self.assertRaises(OSError):
+            Imagen._dcasa_guardar(uso.id, uso.token, 'antes', b'x', 'image/jpeg', 24)
+        self.assertFalse(Imagen.sudo().search_count([('uso_id', '=', uso.id)]))
+
+    def test_la_pagina_del_resultado_no_baja_la_imagen(self):
+        with self._ia(_resultado_bueno_b64()):
+            token = self._generar()['token']
+        Imagen = self.env['dcasa.cuarto.imagen']
+        with patch.object(type(Imagen), '_dcasa_leer', side_effect=AssertionError('no debía bajarla')):
+            self.assertTrue(Imagen._dcasa_existe(token, 'despues'))
+            self.assertFalse(Imagen._dcasa_existe('no-existe', 'despues'))

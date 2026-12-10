@@ -161,7 +161,7 @@ class DcasaCuartoTienda(http.Controller):
         Cuarto = request.env['dcasa.cuarto']
         uso = self._vista(clave)
         listo = bool(uso) and uso.resultado == 'listo' and Cuarto._activa_para(request.env.user) and \
-            bool(request.env['dcasa.cuarto.imagen']._dcasa_leer(clave, 'despues'))
+            request.env['dcasa.cuarto.imagen']._dcasa_existe(clave, 'despues')   # sin bajarla de R2
         producto = uso.producto_id if listo else None
         precio = moneda = None
         if producto and Cuarto._producto_elegible(request.website, producto.id):
@@ -203,12 +203,18 @@ class DcasaCuartoTienda(http.Controller):
             raise request.not_found()
         Cuarto = request.env['dcasa.cuarto']
         uso = self._vista(clave)
-        if not uso or not uso.producto_id or not Cuarto._producto_elegible(request.website, uso.producto_id.id):
+        if not uso or not uso.producto_id or not Cuarto._producto_elegible(request.website, uso.producto_id.id) \
+                or not Cuarto._activa_para(request.env.user):
             return _sin_cache(request.redirect('/shop'))
         producto = uso.producto_id
         campo = 'clics_comprar' if donde == 'comprar' else 'clics_whatsapp'
-        request.env.cr.execute(  # noqa: S608 — el nombre de la columna es uno de dos fijos
-            f'UPDATE dcasa_cuarto_uso SET {campo} = COALESCE({campo}, 0) + 1 WHERE id = %s', [uso.id])
+        # Un clic por vista, botón y navegador: repetir el enlace no infla «Cómo va» (auditoría 4).
+        contados = request.session.get('dcasa_cuarto_clics') or []
+        marca = f'{uso.id}:{donde}'
+        if marca not in contados:
+            request.session['dcasa_cuarto_clics'] = (contados + [marca])[-20:]
+            request.env.cr.execute(  # noqa: S608 — el nombre de la columna es uno de dos fijos
+                f'UPDATE dcasa_cuarto_uso SET {campo} = COALESCE({campo}, 0) + 1 WHERE id = %s', [uso.id])
         enlace = producto.website_url
         if donde == 'comprar':
             return _sin_cache(request.redirect(enlace))

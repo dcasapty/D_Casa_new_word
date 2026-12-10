@@ -55,34 +55,53 @@ class DcasaCuartoImagen(models.Model):
 
     @api.model
     def _dcasa_guardar(self, uso_id, token, tipo, datos, mime, horas):
-        """Guarda (o reemplaza) la imagen de esa vista y le pone su plazo, en una transacción PROPIA que se confirma al
-        salir. La vista (``uso_id``) la creó ``_reservar`` en otra transacción, confirmada DESPUÉS de que empezó la de
-        la petición: en REPEATABLE READ (lo normal en Odoo) la petición no la ve y la llave foránea fallaba
-        («uso_id no existe»): cada vista real terminaba en «Ahora no podemos». En las pruebas no se notaba porque todas
-        las transacciones son una sola (``registry_enter_test_mode``); lo encontró la prueba de carga del 2026-12-10.
-        Devuelve el id de la fila."""
+        """Guarda (o reemplaza) la imagen de esa vista con su plazo. Devuelve el id de la fila.
+
+        1. La fila se crea en una transacción PROPIA que se confirma enseguida. La vista (``uso_id``) la creó
+           ``_reservar`` en otra transacción confirmada DESPUÉS de que empezó la de la petición: en REPEATABLE READ la
+           petición no la ve y la llave foránea fallaba (cada vista real terminaba en «Ahora no podemos»; lo encontró
+           la prueba de carga del 2026-12-10).
+        2. La fila va ANTES que el objeto de R2: si la subida o el proceso se caen, el cron igual sabe qué borrar (antes
+           podía quedar un objeto sin fila, auditoría 4). Y la subida va FUERA de la transacción: no tiene una conexión
+           a la base abierta mientras R2 tarda.
+        """
+        conf = self._conf_r2()
+        if not conf and not self._permite_db():
+            raise RuntimeError('Sin R2 no se guardan fotos de clientes (DCASA_CUARTO_PERMITE_DB: solo desarrollo).')
         with self.env.registry.cursor() as cr:
-            return self.with_env(api.Environment(cr, SUPERUSER_ID, {}))._dcasa_guardar_aqui(
-                uso_id, token, tipo, datos, mime, horas)
+            propio = self.with_env(api.Environment(cr, SUPERUSER_ID, {}))
+            existente = propio.search([('uso_id', '=', uso_id), ('tipo', '=', tipo)])
+            if existente:
+                existente._dcasa_borrar()
+            valores = {'uso_id': uso_id, 'tipo': tipo, 'mime': mime,
+                       'vence_en': fields.Datetime.now() + timedelta(hours=horas)}
+            if conf:
+                valores['donde'] = 'r2'
+            else:
+                valores.update(donde='db', datos=datos)
+            fila = propio.create(valores).id
+        if conf:
+            try:
+                r2.cliente(conf).put_object(Bucket=conf['bucket'], Key=self._clave(token, tipo), Body=datos,
+                                            ContentType=mime)
+            except Exception:
+                self._dcasa_borrar_de(uso_id, tipo)
+                raise
+        return fila
 
     @api.model
-    def _dcasa_guardar_aqui(self, uso_id, token, tipo, datos, mime, horas):
-        existente = self.sudo().search([('uso_id', '=', uso_id), ('tipo', '=', tipo)])
-        if existente:
-            existente._dcasa_borrar()
-        conf = self._conf_r2()
-        valores = {'uso_id': uso_id, 'tipo': tipo, 'mime': mime,
-                   'vence_en': fields.Datetime.now() + timedelta(hours=horas)}
-        if conf:
-            cliente = r2.cliente(conf)
-            cliente.put_object(Bucket=conf['bucket'], Key=self._clave(token, tipo), Body=datos,
-                               ContentType=mime)
-            valores['donde'] = 'r2'
-        else:
-            if not self._permite_db():
-                raise RuntimeError('Sin R2 no se guardan fotos de clientes (DCASA_CUARTO_PERMITE_DB: solo desarrollo).')
-            valores.update(donde='db', datos=datos)
-        return self.sudo().create(valores).id
+    def _dcasa_borrar_de(self, uso_id, tipo):
+        """Borra ya la imagen de ese tipo de esa vista (R2 y fila), en una transacción propia: la fila la creó otra."""
+        with self.env.registry.cursor() as cr:
+            self.with_env(api.Environment(cr, SUPERUSER_ID, {})).search(
+                [('uso_id', '=', uso_id), ('tipo', '=', tipo)])._dcasa_borrar()
+
+    @api.model
+    def _dcasa_existe(self, token, tipo):
+        """¿Hay imagen vigente de ese tipo? Sin bajarla de R2 (para pintar una página)."""
+        uso = self.env['dcasa.cuarto.uso'].sudo().search([('token', '=', token)], limit=1) if token else None
+        return bool(uso) and bool(self.sudo().search_count(
+            [('uso_id', '=', uso.id), ('tipo', '=', tipo), ('vence_en', '>', fields.Datetime.now())]))
 
     @api.model
     def _dcasa_leer(self, token, tipo):

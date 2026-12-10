@@ -355,3 +355,23 @@ class TestPaginasDelCuarto(HttpCase):
         self.assertIn('role="radiogroup"', html)
         self.assertRegex(html, r'class="btn btn-outline-primary o_dcasa_cuarto_subir o_dcasa_cuarto_camara"')
         self.assertIn('class="btn btn-outline-primary o_dcasa_cuarto_cambiar"', html)
+
+    def test_repetir_el_enlace_no_infla_los_clics_y_apagada_no_cuenta(self):
+        clave = self._vista_lista()
+        for _ in range(3):
+            self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', allow_redirects=False)
+        Uso = self.env['dcasa.cuarto.uso'].sudo()
+        Uso.invalidate_model()
+        self.assertEqual(Uso.search([('token', '=', clave)]).clics_comprar, 1)
+        self._modo('apagado')
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/whatsapp', allow_redirects=False)
+        self.assertEqual(urlparse(r.headers['Location']).path, '/shop')
+        Uso.invalidate_model()
+        self.assertEqual(Uso.search([('token', '=', clave)]).clics_whatsapp, 0)
+
+    def test_los_estilos_del_sitio_compilan(self):
+        """Un error de SCSS (``min(70svh, calc(…))``, que libsass no entiende) deja TODO el sitio sin estilos:
+        pasó con la auditoría 5 y ninguna otra prueba lo vio."""
+        paquete = self.env['ir.qweb']._get_asset_bundle('web.assets_frontend', css=True, js=False)
+        paquete.preprocess_css()   # compila siempre (``css()`` reusa la copia guardada, aunque sea la del error)
+        self.assertFalse(paquete.css_errors, paquete.css_errors)

@@ -16,6 +16,7 @@ from .cuarto import (
     MAX_RETENCION_HORAS,
     MAX_TOPE,
     MAX_TOPE_MES,
+    MIN_COSTO_POR_LLAMADA,
     MODOS,
     NOMBRE,
     PARAM,
@@ -113,8 +114,9 @@ class DcasaCuartoAjustes(models.TransientModel):
         if not 0 <= self.tope_mes_usd <= MAX_TOPE_MES:
             raise UserError(self.env._('El tope de gasto del mes va de 0 a %s USD (0 = no se gasta nada).',
                                        int(MAX_TOPE_MES)))
-        if not 0 <= self.costo_por_llamada_usd <= 10:
-            raise UserError(self.env._('El costo de cada llamada va de 0 a 10 USD.'))
+        if not MIN_COSTO_POR_LLAMADA <= self.costo_por_llamada_usd <= 10:
+            raise UserError(self.env._('El costo de cada llamada va de %s a 10 USD (con 0, el tope del mes no frena).',
+                                       MIN_COSTO_POR_LLAMADA))
         if not 1 <= self.retencion_horas <= MAX_RETENCION_HORAS:
             raise UserError(self.env._('Las horas que se guarda la foto van de 1 a %s.', MAX_RETENCION_HORAS))
         Cuarto = self.env['dcasa.cuarto']

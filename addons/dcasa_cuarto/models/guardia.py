@@ -34,25 +34,34 @@ class ImagenNoValida(ValueError):
     """Los bytes no son una imagen que se pueda abrir."""
 
 
-# 24 MP (6000 x 4000) todavía pasa (el navegador ya la achica a 1024 px); más es casi seguro un ataque de memoria.
-MAX_PIXELES = 24_000_000
+# El navegador ya manda la foto achicada (1024 px); el servidor no abre nada que en memoria pase de unos cientos de
+# MB. Una imagen chica en bytes y enorme en píxeles (75000×319) llenaba la memoria del Odoo de un solo proceso
+# (auditoría 4).
+MAX_PIXELES = 16_000_000
+MAX_LADO = 8000
 
 
-def _revisar_tamano(imagen):
-    if imagen.width * imagen.height > MAX_PIXELES:
+def _revisar_tamano(imagen, minimo=0):
+    """Con lo que dice la cabecera, ANTES de abrirla: ni gigante ni diminuta (no se gasta memoria en lo rechazado)."""
+    if imagen.width * imagen.height > MAX_PIXELES or max(imagen.size) > MAX_LADO:
         raise ImagenNoValida('muy_grande')
+    if min(imagen.size) < minimo:
+        raise ImagenNoValida('muy_chica')
 
 
-def abrir(datos):
+def abrir(datos, minimo=0, lado_max=None):
+    """La imagen en RGB, girada como se ve. Todo lo raro (también un EXIF corrupto) es ``ImagenNoValida``."""
     try:
         imagen = Image.open(io.BytesIO(datos))
-        _revisar_tamano(imagen)   # antes de cargarla: un PNG liso de 280 KB puede pesar 1 GB abierto
+        _revisar_tamano(imagen, minimo)   # antes de cargarla: un PNG liso de 280 KB puede pesar 1 GB abierto
+        if lado_max and imagen.format == 'JPEG':
+            imagen.draft('RGB', (lado_max * 2, lado_max * 2))   # el JPEG se decodifica ya achicado: menos memoria
         imagen.load()
+        return ImageOps.exif_transpose(imagen).convert('RGB')
     except ImagenNoValida:
         raise
     except Exception as error:  # noqa: BLE001 — cualquier cosa rara de Pillow es «no es una imagen válida»
         raise ImagenNoValida(str(type(error).__name__)) from error
-    return ImageOps.exif_transpose(imagen).convert('RGB')
 
 
 def _lab(rgb):
@@ -179,8 +188,8 @@ def revisar(cuarto_bytes, resultado_bytes, producto_bytes, umbrales=None):
 def preparar_cuarto(datos, lado_max=1280):
     """La foto del cuarto, lista para mandar: sin EXIF (ni ubicación ni cámara), girada como se ve, de a lo más
     ``lado_max`` px y en JPEG. Lanza ``ImagenNoValida`` si no se puede abrir."""
-    imagen = abrir(datos)
-    if min(imagen.size) < 320:
+    imagen = abrir(datos, minimo=320, lado_max=lado_max)
+    if min(imagen.size) < 320:   # tras girarla y con draft, se revisa otra vez
         raise ImagenNoValida('muy_chica')
     imagen.thumbnail((lado_max, lado_max), Image.Resampling.LANCZOS)
     salida = io.BytesIO()
@@ -191,7 +200,7 @@ def preparar_cuarto(datos, lado_max=1280):
 def preparar_resultado(datos, lado_max=1600):
     """El resultado de la IA, listo para guardar y mostrar: JPEG sin metadatos de a lo más ``lado_max`` px.
     Lanza ``ImagenNoValida`` si no se puede abrir."""
-    imagen = abrir(datos)
+    imagen = abrir(datos, lado_max=lado_max)
     imagen.thumbnail((lado_max, lado_max), Image.Resampling.LANCZOS)
     salida = io.BytesIO()
     imagen.save(salida, 'JPEG', quality=90, optimize=True)

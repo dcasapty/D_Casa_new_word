@@ -489,7 +489,11 @@ export class DcasaCuarto extends Interaction {
                 etapaCargando(TEXTO_OTRO_INTENTO);
                 resultado = await pedir("/reintentar", { clave: resultado.clave }, señal);
             }
-            this.pendiente = "";
+            // Si el servidor está ocupado o la misma vista sigue en curso, se guarda la clave: el próximo toque la
+            // retoma con /reintentar en vez de gastar una vista nueva.
+            if (!(this.pendiente && ["ocupado", "en_curso"].includes(resultado.estado))) {
+                this.pendiente = "";
+            }
             if (resultado.estado === "listo" && resultado.clave) {
                 // Atrás desde el resultado: vuelve con esta cama y la misma foto (solo sirve a esta persona).
                 const aqui = new URL(window.location.href);
