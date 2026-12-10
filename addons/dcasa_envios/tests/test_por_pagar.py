@@ -100,10 +100,20 @@ class PorPagarComun(PromocionComun):
     def vincular(self, usuario, chat_id):
         return self.Enlace.create({'user_id': usuario.id, 'chat_id': chat_id})
 
+    def entregar_avisos(self):
+        """Los avisos de Telegram salen DESPUÉS del commit; en una prueba el commit no existe y se corren a mano. Solo
+        los de los envíos por pagar: lo demás que quede en la cola puede ser de otra parte."""
+        cola = self.env.cr.postcommit._funcs
+        for funcion in [f for f in list(cola) if '_mandar_avisos_despues' in getattr(f, '__qualname__', '')]:
+            cola.remove(funcion)
+            funcion()
+
     def avisos_a(self, chat_id):
+        self.entregar_avisos()
         return [c for c in self.enviar.call_args_list if str(c.args[0]) == chat_id]
 
     def pulsar(self, dato, chat_id):
+        self.entregar_avisos()   # la tarjeta llegó (después del commit) antes de que alguien la toque
         return self.Enlace._procesar_update({'update_id': next(_updates), 'callback_query': {
             'id': 'cb-por-pagar', 'data': dato, 'from': {'id': int(chat_id)},
             'message': {'message_id': 77, 'chat': {'id': int(chat_id), 'type': 'private'},
@@ -487,9 +497,9 @@ class TestPagarAlChofer(PorPagarComun):
                 self.assertFalse(respuesta.get('requiere_confirmacion'), respuesta)
                 self.assertIn(error, respuesta['error'])
         self.despachar(orden)
+        # Facturada sin la cuenta: su envío quedó como venta, no hay nada que pagar por aquí (tampoco al ponerla).
         respuesta = Herramientas.ejecutar('pagar_envio_al_chofer', {'entrega': orden.name}, canal='mcp')
-        self.assertIn('Faltan los ajustes de envíos por pagar', respuesta['error'])
-        # Facturada antes de poner la cuenta: su envío quedó como venta, no hay nada que pagar por aquí.
+        self.assertIn('no llevó envío a la cuenta', respuesta['error'])
         self.poner_ajustes()
         respuesta = Herramientas.ejecutar('pagar_envio_al_chofer', {'entrega': orden.name}, canal='mcp')
         self.assertIn('no llevó envío a la cuenta', respuesta['error'])
@@ -672,8 +682,9 @@ class TestAjustesDeEnviosPorPagar(PorPagarComun):
 
 @tagged('post_install', '-at_install')
 class TestProductosYEnviosAparte(PorPagarComun):
-    """El Inicio y Brian (``reporte_del_dia``, también por el MCP) muestran los productos y los envíos por separado, y
-    con la cuenta de los envíos puesta el Inicio sigue cuadrando con Contabilidad."""
+    """Los datos de las ventas y Brian (``reporte_del_dia``, también por el MCP) traen los productos y los envíos por
+    separado (el Inicio no los muestra), y con la cuenta de los envíos puesta el Inicio sigue cuadrando con
+    Contabilidad."""
 
     def tarjeta(self, dia):
         return self.env['dcasa.tablero'].with_user(self.gerencia).ventas_del_periodo('rango', str(dia), str(dia))

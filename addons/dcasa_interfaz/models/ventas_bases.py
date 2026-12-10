@@ -458,22 +458,22 @@ class DcasaTableroBases(models.AbstractModel):
     @api.model
     def _fuera_de_ingresos(self, ids):
         """``{documento_id: monto}``: lo que esas facturas y notas de crédito de cliente no mandaron a ingresos aunque
-        esté en su subtotal (con la cuenta de los envíos por pagar puesta, el envío; ``dcasa_envios``), con su signo.
-        Para cuadrar con Contabilidad. Qué cuentas: ``_cuentas_fuera_de_ingresos``."""
-        cuentas = self._cuentas_fuera_de_ingresos()
-        if not ids or not cuentas:
+        esté en su subtotal (el envío que fue a la cuenta de los envíos por pagar; ``dcasa_envios``), con su signo.
+        Para cuadrar con Contabilidad. Qué líneas: ``_dominio_fuera_de_ingresos``."""
+        dominio = self._dominio_fuera_de_ingresos()
+        if not ids or not dominio:
             return {}
         grupos = self.env['account.move.line'].sudo()._read_group(
             [('move_id', 'in', list(ids)), ('move_id.move_type', 'in', ('out_invoice', 'out_refund')),
-             ('account_id', 'in', cuentas.ids), ('display_type', '=', 'product')],
+             ('display_type', '=', 'product'), *dominio],
             ['move_id'], ['balance:sum'])
         return {asiento.id: -(saldo or 0.0) for asiento, saldo in grupos}
 
     @api.model
-    def _cuentas_fuera_de_ingresos(self):
-        """Las cuentas de una línea de producto de factura que no son venta. Aquí ninguna; ``dcasa_envios`` pone la de
-        los envíos por pagar."""
-        return self.env['account.account']
+    def _dominio_fuera_de_ingresos(self):
+        """Qué líneas de producto de factura no son venta. Aquí ninguna (``None``); ``dcasa_envios`` da las marcadas
+        como envío por pagar (la marca queda en la línea: no depende de la cuenta que diga hoy el ajuste)."""
+        return None
 
     @api.model
     def _falta_por_cobrar(self, facturas, pagos, d1, corte=None):

@@ -531,14 +531,17 @@ además las dos sensibles: un agente nunca paga ni cambia la cuenta.
 | Herramienta | Qué hace | Nivel | Quién |
 |---|---|---|---|
 | `envios_por_pagar(todos?)` | Lo que se le debe a los choferes y su total; con `todos`, también lo pagado y a qué chofer | lectura | Gerencia y contabilidad |
-| `pagar_envio_al_chofer(entrega, chofer?)` | Factura del proveedor al chofer (el de siempre o el que se diga) contra la cuenta de los envíos y el pago por el diario; una sola vez por venta; no paga si la factura cambió después del despacho | sensible | Gerencia y contabilidad |
+| `pagar_envio_al_chofer(entrega, chofer?)` | Factura del proveedor al chofer (el de siempre o el que se diga) contra la cuenta donde quedó el envío y el pago por el diario; una sola vez por venta; no paga si la factura cambió después del despacho; si faltan el diario o el chofer, dice cuál. `entrega`: la entrega, la venta o el número de registro de la venta (`#26`) | sensible | Gerencia y contabilidad |
 | `ver_ajustes_de_envios_por_pagar()` | La cuenta, el chofer de siempre, el diario y si el envío ya va al pasivo | lectura | Gerencia y contabilidad |
 | `cambiar_ajustes_de_envios_por_pagar(cuenta?, chofer?, diario?, vaciar?)` | Cambia o vacía los ajustes | sensible | Gerencia y contabilidad |
 
-Al despachar, el sistema prepara `pagar_envio_al_chofer` **como cada persona que puede pagar** y le manda la tarjeta
-por Telegram con «Permitir» y «Rechazar». Esas acciones van con el canal **`sistema`** («Aviso del sistema», nuevo en
-`brian.accion`): como las del MCP, no nacen en una conversación y se confirman con «Permitir» en Telegram.
-El botón «Pagar al chofer» de la pantalla pasa por la misma herramienta (queda en la bitácora de Brian).
+Al despachar (o al publicar la factura de una venta ya despachada), con el chofer y el diario puestos, el sistema
+prepara `pagar_envio_al_chofer` **como cada persona que puede pagar** y le manda la tarjeta por Telegram con «Permitir»
+y «Rechazar»; el mensaje sale **después del commit**, con su propia conexión. Esas acciones van con el canal
+**`sistema`** («Aviso del sistema», nuevo en `brian.accion`): como las del MCP, no nacen en una conversación y se
+confirman con «Permitir» en Telegram. El aviso y el botón «Pagar al chofer» de la pantalla nombran la venta por su
+número de registro (`#26`: dos empresas pueden tener una entrega con el mismo nombre) y pasan por la misma herramienta
+(queda en la bitácora de Brian). Si dos personas pagan a la vez, a la segunda le dice que ya se pagó.
 
 `reporte_del_dia` trae además `productos_sin_itbms` y `envios_sin_itbms` cuando hubo envíos en el día.
 

@@ -4639,7 +4639,7 @@
    "grupo": "Envíos",
    "titulo": "Pagarle el envío al chofer",
    "logras": "En Envíos › Envíos por pagar ves lo que se le debe al chofer: una fila por cada venta con envío que Bodega ya despachó, con su cliente y su monto. Tocas «Pagar al chofer», confirmas o escoges el chofer que lo llevó (sale el de siempre) y tocas «Pagar»: se hacen su factura de proveedor y su pago, una sola vez por venta. Si tienes Telegram vinculado con Brian, también te llega el aviso al despachar con «Permitir».",
-   "nota": "Solo contabilidad y Gerencia. Funciona cuando están puestos los ajustes de envíos por pagar. Si la factura de la venta cambió después del despacho (por ejemplo, una nota de crédito), no se paga nada: eso lo deciden Gerencia y la contadora.",
+   "nota": "Solo contabilidad y Gerencia. La lista se llena cuando está puesta la cuenta de los envíos por pagar; para pagar hacen falta también el banco o la caja y el chofer (si falta algo, te dice qué). Si la factura de la venta cambió después del despacho (por ejemplo, una nota de crédito), no se paga nada: eso lo deciden Gerencia y la contadora.",
    "destino": {
     "menu": "dcasa_envios.menu_envios_por_pagar"
    },
@@ -4661,7 +4661,7 @@
    "grupo": "Envíos",
    "titulo": "Separar el envío de las ventas en la contabilidad",
    "logras": "En Envíos › Ajustes de envíos por pagar pones la cuenta de pasivo de los envíos por pagar, el chofer de siempre y el banco o la caja con que se le paga. Desde ahí, lo que el cliente paga por el envío ya no cuenta como venta: va a esa cuenta, se ve aparte en el balance general y, cuando Bodega despacha, queda listo para pagárselo al chofer. La factura del cliente sigue llevando el envío.",
-   "nota": "Solo contabilidad y Gerencia. El número de la cuenta lo escoge la contadora. Mientras la cuenta esté vacía, el envío se sigue facturando como venta, como siempre. Lo facturado antes de ponerla no cambia.",
+   "nota": "Solo contabilidad y Gerencia. El número de la cuenta lo escoge la contadora. Mientras la cuenta esté vacía, el envío se sigue facturando como venta, como siempre. Lo facturado antes de ponerla no cambia, y cambiarla o vaciarla después no deja sin pagar lo que ya se facturó. No la pongas durante una promoción de envío gratis hasta que la dueña decida qué se le paga al chofer en ese caso.",
    "destino": {
     "menu": "dcasa_envios.menu_envios_por_pagar_ajustes"
    },
