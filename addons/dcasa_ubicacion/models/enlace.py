@@ -13,6 +13,7 @@ from datetime import timedelta
 from markupsafe import Markup, escape
 
 from odoo import api, fields, models
+from odoo.addons.dcasa_conversaciones.models.herramientas_juan_envios import A_VENDEDORA
 
 from ..motor import geo
 
@@ -141,7 +142,13 @@ class UbicacionEnlace(models.Model):
                 zona=zona['texto'] or self.env._('sin zona en la tabla'), origen=geo.etiqueta(origen))),
             subtype_xmlid='mail.mt_note')
         orden = enlace.orden_id.sudo()
-        if orden and orden.state in ('draft', 'sent') and orden.carrier_id.dcasa_por_cotizar:
+        # El chat de Juan con el envío de la barriada escrita ya sumado: el punto exacto manda (revisión del
+        # 2026-12-10). El enlace lleva esa cotización desde ``enlace_de_ubicacion``; uno viejo, la de la conversación.
+        cambio = None
+        if enlace.conversacion_id:
+            cambio = orden._dcasa_ubic_envio_escrito_al_punto(enlace.partner_id) if orden \
+                else enlace.conversacion_id.sudo()._dcasa_ubic_envio_al_punto_nuevo(enlace.partner_id)
+        if cambio is None and orden and orden.state in ('draft', 'sent') and orden.carrier_id.dcasa_por_cotizar:
             motivo = orden._dcasa_ubic_no_recalcular()
             if motivo:
                 # Auditoría 1: con un pago en curso, cambiar el total hacía que el pago ya no confirmara la venta; y el
@@ -154,35 +161,63 @@ class UbicacionEnlace(models.Model):
                 'El cliente marcó su punto de entrega desde la página del pedido: %s.', zona['texto'] or '—')),
                 subtype_xmlid='mail.mt_note')
         if enlace.conversacion_id:
-            enlace._avisar_por_el_chat(zona)
+            enlace._avisar_por_el_chat(zona, cambio)
             enlace.conversacion_id.sudo()._aviso(enlace.partner_id._dcasa_ubic_aviso_para_el_equipo())
         return zona
 
-    def _avisar_por_el_chat(self, zona):
+    def _avisar_por_el_chat(self, zona, cambio=None):
         """Juan le escribe al cliente con la zona y el precio del envío (como el asistente: no toma la
-        conversación). Un fallo aquí no deshace el punto: queda guardado y Juan cotiza cuando ella escriba."""
+        conversación). Un fallo aquí no deshace el punto: queda guardado y Juan cotiza cuando ella escriba. Si el envío
+        que ya tenía no se pudo poner al día con el punto (``cambio`` ``sin_cambiar``), la conversación pasa a una
+        vendedora."""
         self.ensure_one()
         conv = self.conversacion_id.sudo()
         try:
             with self.env.cr.savepoint():
                 # Queda «por enviar» y sale por la cola del asistente (como los avisos): mandarlo aquí mismo hacía
                 # COMMIT a mitad de la petición de la página (auditoría 1).
-                conv._dcasa_escribir_como_asistente(self._texto_para_la_cliente(zona))
+                conv._dcasa_escribir_como_asistente(self._texto_para_la_cliente(zona, cambio))
+                if cambio and cambio['estado'] == 'sin_cambiar':
+                    conv._pasar_a_vendedora(self.env._(
+                        'El cliente mandó su ubicación exacta (%(punto)s) y el envío de %(n)s es el de %(escrito)s: '
+                        'revisen el costo del envío (nota en la venta).', punto=cambio['punto'] or '—',
+                        n=cambio['orden'], escrito=cambio['escrito']))
         except Exception:   # noqa: BLE001 — el punto ya quedó; el aviso es un extra
             _logger.exception('Ubicación: no se pudo avisar por el chat a la conversación %s', conv.id)
 
-    def _texto_para_la_cliente(self, zona):
+    def _envio_ya_sumado(self, zona):
+        """El número de la cotización (la del enlace o la única abierta de la conversación) que ya tiene el envío al
+        lugar de ``zona``, o ``''``."""
+        orden = self.orden_id.sudo()
+        if not orden and self.conversacion_id:
+            abiertas = self.env['brian.herramientas'].sudo()._j_cotizaciones_de_la_conversacion(
+                self.conversacion_id.sudo(), limite=2)
+            orden = abiertas if len(abiertas) == 1 else orden
+        lugar = zona.get('lugar')
+        if not orden or orden.state not in ('draft', 'sent') or not lugar:
+            return ''
+        ya = orden.order_line.filtered(lambda ln: ln.is_delivery and ln.dcasa_envio_lugar_id == lugar)
+        return orden.name if ya else ''
+
+    def _texto_para_la_cliente(self, zona, cambio=None):
         """«✅ ¡Listo! Recibimos tu ubicación: Brisas del Golf, San Miguelito. 🚚 Envío $5.00. ¿Te lo sumamos a tu
         pedido?» Corto y con íconos (el dueño, 2026-11-25: la gente no lee párrafos), de tú y sin coordenadas. Sin
         precio: se lo confirma la tienda.
 
         Con la venta ya confirmada (el enlace del aviso al comprar o de «🚚 Sale hoy», models/avisos.py), nada de precio
         ni de «¿te lo sumamos?»: lo cobrado no se cambia. «✅ ¡Listo! Ya tenemos tu casa: Villa Lucre, San Miguelito.
-        🏠 Casa 24. Tu pedido S00042 va para allá.» Si el envío de la tabla es otro, el equipo lo ve en la venta."""
+        🏠 Casa 24. Tu pedido S00042 va para allá.» Si el envío de la tabla es otro, el equipo lo ve en la venta.
+
+        Si el envío ya estaba en su cotización (Juan lo sumó con la barriada que escribió; ``cambio``: lo que pasó con
+        él, ``_dcasa_ubic_envio_escrito_al_punto``), nada de «¿te lo sumamos?» (revisión del 2026-12-10): con el
+        mismo precio, que ya quedó para el chofer; si cambió, el precio nuevo; si no se pudo cambiar solo, que se lo
+        confirma una vendedora."""
         donde = geo.donde(zona)
         # La casa que escribió en la página (el paso 3): así Juan no se la vuelve a preguntar.
         casa = geo.texto_corto(self.partner_id.sudo().dcasa_referencia, 80)
         orden = self.orden_id.sudo()
+        estado = (cambio or {}).get('estado')
+        a_vendedora = self.env._('🚚 El costo del envío con tu ubicación exacta te lo confirma una vendedora por aquí.')
         if orden and orden.state not in ('draft', 'sent'):
             listo = (self.env._('✅ ¡Listo! Ya tenemos tu casa: %s.', donde) if donde
                      else self.env._('✅ ¡Listo! Ya tenemos tu casa.'))
@@ -190,11 +225,27 @@ class UbicacionEnlace(models.Model):
                 listo += ' ' + self.env._('🏠 %s.', casa.rstrip('.'))
             if orden.state == 'sale':
                 listo += ' ' + self.env._('Tu pedido %s irá a esa dirección.', orden.name)
+            if estado == 'sin_cambiar':
+                listo += ' ' + a_vendedora
             return listo
         recibido = (self.env._('✅ ¡Listo! Recibimos tu ubicación: %s.', donde) if donde
                     else self.env._('✅ ¡Listo! Recibimos tu ubicación.'))
         if casa:
             recibido += ' ' + self.env._('🏠 %s.', casa.rstrip('.'))
+        if estado == 'sin_cambiar':
+            return recibido + ' ' + a_vendedora
+        if estado == 'corregido':
+            if self._promocion_de_envio(zona.get('lugar')) == 'aplica':
+                return recibido + ' ' + self.env._('🚚 Con tu ubicación exacta el envío cambió y ya está así en tu '
+                                                   'cotización %s. Tiene promoción: ¿te confirmo cuánto te queda?',
+                                                   cambio['orden'])
+            return recibido + ' ' + self.env._('🚚 Con tu ubicación exacta el envío queda en %(precio)s. Ya está así '
+                                               'en tu cotización %(n)s.', precio=cambio['ahora_texto'],
+                                               n=cambio['orden'])
+        numero = cambio['orden'] if estado in ('mismo', 'igual') else self._envio_ya_sumado(zona)
+        if numero:
+            return recibido + ' ' + self.env._('🚚 Ya quedó para el chofer: el envío ya está en tu cotización %s.',
+                                               numero)
         precio = self.env['dcasa.ubicacion']._precio(zona.get('lugar'))
         if not precio['con_precio']:
             return recibido + ' ' + self.env._('🚚 El costo del envío te lo confirmamos en un momento.')
@@ -264,6 +315,51 @@ class Conversacion(models.Model):
         self.ensure_one()
         self.sudo().write({'dcasa_ubic_confirmada_el': fields.Datetime.now(),
                            'dcasa_ubic_confirmada_para_id': destino.id})
+
+    def _dcasa_ubic_envio_al_punto_nuevo(self, ficha):
+        """Llegó por el chat el punto exacto de ``ficha`` (el clip o un enlace de mapa): la venta más reciente de esta
+        conversación (cotización abierta o venta sin entregar) con el envío de un lugar escrito se pone al día con él
+        (``sale.order._dcasa_ubic_envio_escrito_al_punto``). ``None`` si no hay ninguna."""
+        self.ensure_one()
+        orden = self.env['brian.herramientas'].sudo()._j_cotizaciones_de_la_conversacion(
+            self.sudo(), estados=('draft', 'sent', 'sale'), limite=1)
+        return orden._dcasa_ubic_envio_escrito_al_punto(ficha) if orden else None
+
+    def _dcasa_ubic_envio_tras_el_punto(self, envio, cambio):
+        """Lo que ``cotizar_envio`` con el punto que acaba de llegar le devuelve al Worker, según lo que pasó con el
+        envío que ya estaba sumado (``_dcasa_ubic_envio_al_punto_nuevo``): el mismo precio, el precio nuevo ya puesto,
+        o nada de precio y a una vendedora."""
+        if not cambio or not isinstance(envio, dict) or cambio['estado'] == 'mismo':
+            return envio
+        numero = cambio['orden']
+        if cambio['estado'] == 'igual':
+            return dict(envio, cotizacion={'numero': numero, 'envio_ya_sumado': True},
+                        instruccion=f'Con su ubicación exacta el envío cuesta lo mismo que el que ya está en su '
+                                    f'cotización {numero}: no le repitas el precio ni le preguntes si se lo sumas. '
+                                    'Dile que ya quedó su ubicación para el chofer.')
+        if cambio['estado'] == 'corregido':
+            if envio.get('promocion'):
+                frase = (f'Con tu ubicación exacta el envío cambió (ya está así en tu cotización {numero}). '
+                         + (envio.get('frase_para_el_cliente') or ''))
+            else:
+                frase = (f'Con tu ubicación exacta el envío queda en {cambio["ahora_texto"]}. Ya está así en tu '
+                         f'cotización {numero}.')
+            return dict(envio, frase_para_el_cliente=frase.strip(),
+                        cotizacion={'numero': numero, 'envio_ya_sumado': True},
+                        envio_corregido={'cotizacion': numero, 'antes_texto': cambio['antes_texto'],
+                                         'ahora_texto': cambio['ahora_texto']},
+                        instruccion='El envío de su cotización cambió con su ubicación exacta y ya quedó así (no le '
+                                    'preguntes si se lo sumas): dile la frase tal cual, sin cambiar ninguna cifra, y '
+                                    'que su ubicación ya quedó para el chofer.')
+        sin_precio = {'estado': 'envio_sin_cambiar', 'por_ubicacion': True, 'cotizacion': {'numero': numero}}
+        if envio.get('zona_de_entrega'):
+            sin_precio['zona_de_entrega'] = envio['zona_de_entrega']
+        sin_precio['instruccion'] = (
+            f'Su ubicación exacta cae en otro lugar que el envío que ya está en {numero} y ese envío ya no se cambia '
+            'solo (tiene un pago en curso, ya es una venta o lo revisa una persona): no le digas ningún precio del '
+            'envío. Dile que su ubicación ya quedó para el chofer y que el costo del envío se lo confirma una '
+            'vendedora. ' + A_VENDEDORA)
+        return sin_precio
 
     def _dcasa_ubic_destino(self, para_punto=False):
         """La ficha de destino de esta conversación: la del enlace más reciente de las últimas 24 horas si es OTRA

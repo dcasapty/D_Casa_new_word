@@ -295,6 +295,16 @@ Heredado del CRM de Baby Caleb y **ampliado con medios**. Service binding `PUENT
    ubicación actual», el Worker no deja usar la guardada (`diceQueNoEstaAhi`): le pregunta su barriada de ahora. Con su
    ubicación, la frase nombra su zona («Envío a Barrio Colón, La Chorrera: $X»), no el lugar de la tabla que pone el
    precio. «¿Sabes cuál es mi ubicación?» lo contesta Juan con `cotizar_envio`, sin pasar a una vendedora.
+   *Revisión del 2026-12-10:* el **punto exacto manda sobre la barriada escrita**. Si cae en otro lugar con otro precio y
+   la cotización se puede tocar (sin pago en curso, sin confirmar, envío puesto por Juan), se corrige sola y Juan dice
+   «Con tu ubicación exacta el envío queda en $X» (la calculadora; promoción recalculada con el punto); si no se puede
+   tocar, nota en la venta con los dos lugares y precios, ningún precio al cliente y a una vendedora; con el mismo precio,
+   solo «ya quedó para el chofer». El enlace que se manda con el envío ya sumado va amarrado a esa cotización y nunca
+   pregunta «¿Te lo sumamos?». Un punto de hoy en **otro** lugar no evita pedir la ubicación de esta entrega, y se pide
+   aunque el PDF nuevo no salga. Con «me mudé» el Worker tampoco deja pasar un precio ya dado con el punto guardado
+   (`por_ubicacion`), salvo el punto que compartió en ese mismo turno. Para un regalo u otra casa también va primero la
+   barriada por texto y, con el sí, `enlace_de_ubicacion(para_otra_casa=true)`. Pendiente sabido: la cotización
+   corregida no manda un PDF nuevo, y pasar a retiro en tienda con el envío ya sumado no lo quita solo.
 4. Socios: explica con `reglas_socios`; saldo solo con PIN; **nunca** «acredita» ni promete puntos
    de una compra no facturada.
 5. Fotos de comprobantes de pago o de documentos de identidad **no se le envían al modelo**: se

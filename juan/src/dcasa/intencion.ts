@@ -154,15 +154,26 @@ export function esCierreDeJuan(texto: string): boolean {
  */
 export function diceQueNoEstaAhi(texto: string): boolean {
   const t = normalizar(texto);
-  if (!t) return false;
+  if (!t || SIGUE_AHI.test(t)) return false;
   return [
     /\b(me|nos) (mude|mudamos|cambie de casa|cambiamos de casa)\b/,
-    /\b(ya )?no (vivo|vivimos|estoy|estamos) (ahi|alli|alla|ahi mismo|en esa (casa|direccion)|en la misma)\b/,
+    /\b(me|nos) (fui|fuimos) a vivir\b/,
+    // «ahorita no estoy ahí, pero mi mamá lo recibe» no es mudarse: con «estoy», solo «ya no estoy ahí».
+    /\b(ya )?no (vivo|vivimos) (ahi|alli|alla|ahi mismo|en esa (casa|direccion)|en la misma)\b/,
+    /\bya no (estoy|estamos) (ahi|alli|alla|ahi mismo|en esa (casa|direccion)|en la misma)\b/,
+    /\b(vivo|vivimos|estoy viviendo|estamos viviendo) en otr[oa] (lado|sitio|lugar|parte|casa)\b/,
+    /\bahora (vivo|vivimos|estoy viviendo|estamos viviendo|estoy|estamos) en\b/,
+    /\b(vivo|vivimos) ahora en\b/,
+    /\beso era antes\b/,
     /\b(ubicacion|direccion) (actual|de ahora|nueva)\b/,
-    /\b(nueva|otra) (ubicacion|direccion)\b/,
+    // «no tengo otra dirección», «no hay nueva dirección»: es la misma.
+    /(?<!\bno (tengo|hay|es) )\b(nueva|otra) (ubicacion|direccion)\b/,
     /\b(hasta|a|para) donde estoy\b/,
     /\bdonde estoy (ahora|ahorita|en este momento)\b/,
     /\bya no es (ahi|alli|alla|esa|la misma)\b/,
     /\b(moved|i m not there|current location)\b/,
   ].some((r) => r.test(t));
 }
+
+/** «es la misma», «a la misma», «la misma casa de la otra vez» (sin un «no» delante): sigue en la ubicación de antes. */
+const SIGUE_AHI = /(?<!\bno )\b(es|sigue siendo|a|en) la misma\b|(?<!\bno es )\bla misma (casa|direccion|ubicacion)\b/;

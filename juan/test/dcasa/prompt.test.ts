@@ -425,9 +425,17 @@ describe("la ubicación de entrega y las indicaciones para el chofer (el dueño,
     expect(como).toMatch(/su ubicación o a dónde se le entrega sí la resuelves: con cotizar_envio/);
   });
 
-  it("si el pedido va a otra casa, no pide la ubicación actual: el enlace con para_otra_casa (sin botón) y que busque la barriada o mueva el mapa", () => {
-    expect(como).toMatch(/para otra persona o va a otro lugar \(un regalo, la abuela, el trabajo\), no le pidas su ubicación actual: llama a enlace_de_ubicacion con para_otra_casa=true/);
+  it("si el pedido va a otra casa: primero la barriada de esa casa por texto y, con el sí, el enlace con para_otra_casa (sin botón)", () => {
+    expect(como).toMatch(
+      /para otra persona o va a otro lugar \(un regalo, la abuela, el trabajo\), no le pidas su ubicación actual ni uses la guardada: también ahí, primero pregúntale por texto la barriada o sector de esa casa/,
+    );
+    expect(como).toMatch(/cuando ya diga que sí, para la ubicación exacta de esa casa llama a enlace_de_ubicacion con para_otra_casa=true/);
     expect(como).toMatch(/busque la barriada o mueva el mapa hasta esa casa/);
+  });
+
+  it("los envíos: primero la barriada por texto, sin tratar la ubicación compartida como lo de siempre (revisión del 2026-12-10)", () => {
+    expect(como).toMatch(/sigue lo de la ubicación de entrega \(arriba\): primero su barriada o sector, por texto/);
+    expect(como).not.toMatch(/Si prefiere escribirlo/);
   });
 
   it("después de la ubicación, UNA vez el número de casa o las indicaciones, y lo que conteste va a guardar_indicaciones", () => {

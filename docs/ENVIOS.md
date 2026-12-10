@@ -318,7 +318,9 @@ cotización?»). Lo de Juan está en [JUAN.md](JUAN.md) › Reglas (3); aquí, l
   (el mismo error que se vio en la otra tienda el 2026-12-01).
 * **Primero la barriada** (la dueña, 2026-12-10): para dar el costo basta la barriada o el sector escrito; la ubicación
   exacta para el chofer se pide cuando el cliente ya dijo que sí ([UBICACION.md](UBICACION.md) › `cotizar_envio` sin
-  lugar).
+  lugar). Cuando llega, el punto manda: si da otro precio, `_dcasa_ubic_envio_escrito_al_punto` vuelve a poner el
+  envío con `_dcasa_envio_poner` (respeta `_dcasa_ubic_no_recalcular`; con pago en curso o venta confirmada, nota en la
+  venta y a una vendedora).
 * **Frente a los premios de Socios** (la dueña, 2026-11-17): como el premio baja la compra medida (M6), podía
   hacerle perder la promoción y salirle más caro que su descuento. `_dcasa_promocion_si_la_compra_cambia(sin_itbms,
   con_itbms)` contesta «¿cómo quedaría la promoción si la compra fuera otra?» sin tocar nada, y devuelve lo que el

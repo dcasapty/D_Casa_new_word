@@ -16,8 +16,10 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
    `claude/upbeat-knuth-ttio4t` junto con lo de Reyes, CI a staging, producción con respaldo y Desplegar Juan. Mirar en
    las primeras conversaciones que Juan pregunte la barriada, dé el precio de la calculadora y pida la ubicación exacta
    solo después del sí (y nada de esto si lo retiran en la tienda).
-1. **Decide la dueña:** si el punto exacto cae en otro lugar de la tabla con otro precio que la barriada ya sumada,
-   hoy Juan da el precio del punto y pregunta si lo cambia.
+1. **Revisión adversarial, arreglada en la rama:** si el punto exacto cae en otro lugar con otro precio que la
+   barriada ya sumada, la cotización se corrige sola («Con tu ubicación exacta el envío queda en $X»); con pago en
+   curso o venta confirmada, nota en la venta y a una vendedora. Pendiente sabido: no manda PDF nuevo al corregir, y
+   pasar a retiro en tienda con el envío ya sumado no lo quita solo.
 
 ## Estado al 2026-12-09: Oferta de Reyes Magos (9 dic – 6 ene)
 0. **HECHO 9/12: campaña activa (9 dic – 6 ene) y Juan al día (77 encendida; 69, 72, 73, 74 y 76 apagadas para siempre).**

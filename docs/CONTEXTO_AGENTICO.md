@@ -2439,3 +2439,15 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **En un worktree con aislamiento, los comandos con heredoc o con `cd … && …` se rechazan.** Las ediciones largas se
   escriben como un script de Python en el scratchpad (con la herramienta de escribir archivos) y se corren con
   `python3 script <raíz>`; los comandos de git y de pruebas, uno por llamada y con rutas absolutas.
+- **Pedir un dato después del precio obliga a pensar qué pasa cuando el dato contradice al precio** (revisión
+  adversarial del mismo día). «Primero la barriada, la ubicación exacta después» dejaba sumado el envío de lo escrito
+  aunque el punto cayera en otra zona: el punto llegaba, se guardaba y nadie volvía a mirar la línea. Ahora el punto
+  manda (`_dcasa_ubic_envio_escrito_al_punto`): mismo precio, nada; otro precio y la cotización se puede tocar, se
+  vuelve a poner con `_dcasa_envio_poner`; si no (pago en curso, venta confirmada, envío a mano), nota y vendedora.
+  **Regla:** todo camino que guarde un punto (clip, enlace) mira si ya hay un envío de un lugar escrito y lo concilia,
+  y el enlace que se manda con el envío ya sumado lleva `orden_id` para que el enlace también lo haga.
+- **Una guardia del Worker por «estado» se queda corta si Odoo tiene dos formas de dar lo mismo.** «Me mudé» cambiaba
+  `confirmar_ubicacion` pero dejaba pasar un `precio` con `por_ubicacion: true` (el punto de hoy): la guardia mira
+  también `por_ubicacion`, corre ANTES de `tomarRespaldoDeEnvio` (si no, el precio viejo respalda cifras) y respeta el
+  punto compartido en ese mismo turno. Y una regex de intención necesita sus falsos positivos en la prueba
+  («ahorita no estoy ahí pero mi mamá lo recibe», «no tengo otra dirección, es la misma»), no solo los aciertos.

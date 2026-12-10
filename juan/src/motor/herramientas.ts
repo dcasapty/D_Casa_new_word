@@ -137,11 +137,13 @@ const INSTRUCCION_NO_ESTA_AHI =
 
 /**
  * El cliente dijo en este turno que no está en la ubicación guardada: si Odoo pidió confirmarla (`confirmar_ubicacion`), no se le pregunta
- * «¿como la vez pasada?»: se le pregunta su barriada de ahora. Cualquier otra respuesta (un punto que compartió hoy, un lugar escrito)
- * pasa igual.
+ * «¿como la vez pasada?», y si Odoo ya cotizó con ella (`por_ubicacion`: un punto de hoy o ya confirmado), ese precio no se le da
+ * (revisión del 2026-12-10: «me mudé, ¿cuánto hasta donde estoy?» recibía el precio del punto de antes): se le pregunta su barriada de
+ * ahora. Un lugar escrito pasa igual, y el punto que compartió en este mismo turno (`puntoDeEsteTurno`) también: ese es el de ahora.
  */
-export function sinLaUbicacionDeAntes(resultado: unknown): unknown {
-  if (!esObjeto(resultado) || resultado.estado !== "confirmar_ubicacion") return resultado;
+export function sinLaUbicacionDeAntes(resultado: unknown, puntoDeEsteTurno = false): unknown {
+  if (!esObjeto(resultado)) return resultado;
+  if (resultado.estado !== "confirmar_ubicacion" && (resultado.por_ubicacion !== true || puntoDeEsteTurno)) return resultado;
   return { estado: "sin_ubicacion", motivo: "no_esta_ahi", instruccion: INSTRUCCION_NO_ESTA_AHI };
 }
 
@@ -375,6 +377,8 @@ export interface OpcionesHerramientas {
   textoDelCliente?: () => string;
   /** Lo que escribió el cliente en ESTE turno: si dice que se mudó o pide «mi ubicación actual», la guardada no se usa. */
   textoDeEsteTurno?: () => string;
+  /** El cliente compartió su ubicación en ESTE turno: ese punto es el de ahora y su precio vale aunque diga que se mudó. */
+  compartioSuUbicacion?: () => boolean;
   /**
    * La respuesta no puede llevar archivos (la respuesta privada a un comentario: Meta deja UN mensaje de texto): no se ofrecen las
    * herramientas que mandan una foto o un PDF (`enviar_foto_producto`, `cotizar`, `agregar_envio`).
@@ -655,10 +659,11 @@ export function construirHerramientas(op: OpcionesHerramientas): ToolSet {
         if (def.nombre === "registrar_pregunta_sin_respuesta") registro.preguntaRegistrada = true;
         if (clave) op.cache!.guardar(clave, r.resultado);
         let resultado = def.nombre === "cotizar" ? tomarDocumentoDeLaCotizacion(r.resultado, registro) : r.resultado;
+        // Antes del respaldo: el precio de la ubicación de antes no respalda ninguna cifra si el cliente dijo que ya no está ahí.
+        if (noEstaAhi) resultado = sinLaUbicacionDeAntes(resultado, op.compartioSuUbicacion?.() ?? false);
         if (HERRAMIENTAS_DE_ENVIO.has(def.nombre)) resultado = tomarRespaldoDeEnvio(resultado, registro);
         if (def.nombre === "agregar_envio") resultado = tomarDocumentoDeLaCotizacion(resultado, registro, true);
         if (def.nombre === "enlace_de_ubicacion") resultado = tomarBotonDeUbicacion(resultado, registro, otraCasa);
-        if (noEstaAhi) resultado = sinLaUbicacionDeAntes(resultado);
         return { ok: true, resultado: acotar(anotarConsulta(def.nombre, resultado, registro, op.sitio)) };
       }),
     });

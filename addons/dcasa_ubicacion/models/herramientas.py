@@ -93,14 +93,17 @@ class BrianHerramientasUbicacion(models.AbstractModel):
         }
 
     @api.model
-    def _j_envio_tras_sumar(self, conv, previa):
-        """Después de sumar el envío: si el precio salió de la barriada que escribió y todavía no tenemos su ubicación
-        exacta de este chat, que Juan se la pida ya (dijo que sí). Si el precio salió de su punto, o el punto es de
-        este chat (lo compartió o lo confirmó en las últimas 24 horas), nada."""
+    def _j_envio_tras_sumar(self, conv, previa, lugar=None):
+        """Después de sumar el envío a ``lugar``: si el precio salió de la barriada que escribió y todavía no tenemos su
+        ubicación exacta de este chat, que Juan se la pida ya (dijo que sí). Si el precio salió de su punto, o el punto
+        es de este chat (lo compartió o lo confirmó en las últimas 24 horas) y cae en ese mismo lugar de la tabla, nada.
+        Un punto de hoy en otro lugar (el trabajo, la casa de la mamá) no es el de esta entrega: se le pide (revisión
+        del 2026-12-10)."""
         if (previa or {}).get('por_ubicacion'):
             return ''
         ficha = conv._dcasa_ubic_destino()
-        if ficha and ficha._dcasa_ubic_punto() and conv._dcasa_ubic_punto_de_este_chat(ficha):
+        if ficha and ficha._dcasa_ubic_punto() and conv._dcasa_ubic_punto_de_este_chat(ficha) \
+                and (lugar is None or ficha.dcasa_ubic_lugar_id == lugar):
             return ''
         return UBICACION_EXACTA_TRAS_EL_SI
 
@@ -129,8 +132,11 @@ class BrianHerramientasUbicacion(models.AbstractModel):
         otra_casa = para_otra_casa is True or str(para_otra_casa).strip().lower() == 'true'
         # Si hoy se le avisó por el chat que su pedido sale («🚚 Sale hoy», models/avisos.py) y quiere cambiar el
         # lugar, el enlace va ligado a esa venta: el punto queda en su dirección de entrega y el equipo lo ve ahí.
-        orden = None if otra_casa else self._ubic_venta_avisada_hoy(partner)
-        destino = (orden.partner_shipping_id or orden.partner_id).sudo() if orden else partner
+        avisada = None if otra_casa else self._ubic_venta_avisada_hoy(partner)
+        destino = (avisada.partner_shipping_id or avisada.partner_id).sudo() if avisada else partner
+        # Si ya sumó el envío con la barriada que escribió, el enlace lleva esa cotización: al marcar el punto, el
+        # envío se pone al día con él (revisión del 2026-12-10, ``_dcasa_ubic_envio_escrito_al_punto``).
+        orden = avisada or self._ubic_cotizacion_con_envio(conv)
         _enlace, url = self.env['dcasa.ubicacion.enlace']._crear(destino, conversacion=conv, creado_por='juan',
                                                                   orden=orden or None, para_otra_casa=otra_casa)
         # Tres pasos con íconos (el dueño, 2026-11-25): se entiende sin leer, uno por línea (el Worker conserva así sus
@@ -152,6 +158,13 @@ class BrianHerramientasUbicacion(models.AbstractModel):
             # otra casa no: mandaría la ubicación del teléfono.
             datos['boton_whatsapp'] = True
         return datos
+
+    @api.model
+    def _ubic_cotizacion_con_envio(self, conv):
+        """La cotización abierta más reciente de esta conversación que ya tiene el envío a un lugar de la tabla, o un
+        registro vacío."""
+        return self._j_cotizaciones_de_la_conversacion(conv).filtered(
+            lambda o: o.order_line.filtered(lambda ln: ln.is_delivery and ln.dcasa_envio_lugar_id))[:1]
 
     @api.model
     def _ubic_venta_avisada_hoy(self, partner):

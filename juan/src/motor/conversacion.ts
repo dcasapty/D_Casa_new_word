@@ -2197,6 +2197,14 @@ export class MotorConversacion {
     if (bajo) this.log("warn", "tope mensual de IA alcanzado: se usa el modelo económico");
     const plan = planDeIntentos(cfg, nivel, this.deps.proveedoresDisponibles());
 
+    // La ubicación que el cliente compartió en este turno (docs/UBICACION.md): el envío que Odoo ya cotizó con su punto entra como
+    // consulta previa de cotizar_envio, igual que «Usar mi ubicación» de la tienda. La última, si mandó varias.
+    let envioPorUbicacion: unknown;
+    for (const f of pend) {
+      const u = f.id_mensaje ? this.mensajes.ubicacionDe(f.id_mensaje) : null;
+      if (u?.estado === "guardada" && u.envio !== undefined) envioPorUbicacion = u.envio;
+    }
+
     // Modo Zona de Ataque: reglas y prompt propios; sin la llave `zona` de Odoo todo lo de abajo es lo de siempre.
     const zona = this.zonaDeLaConversacion();
     const registro = new RegistroDelTurno({ existenciasReales: !!zona });
@@ -2218,16 +2226,9 @@ export class MotorConversacion {
       fotosYaEnviadas: () => this.fotosEnviadas(),
       textoDelCliente: () => this.mensajes.textosDelCliente(8).join("\n"),
       textoDeEsteTurno: () => textoReciente,
+      compartioSuUbicacion: () => envioPorUbicacion !== undefined,
       sinArchivos: op.sinArchivos,
     });
-
-    // La ubicación que el cliente compartió en este turno (docs/UBICACION.md): el envío que Odoo ya cotizó con su punto entra como
-    // consulta previa de cotizar_envio, igual que «Usar mi ubicación» de la tienda. La última, si mandó varias.
-    let envioPorUbicacion: unknown;
-    for (const f of pend) {
-      const u = f.id_mensaje ? this.mensajes.ubicacionDe(f.id_mensaje) : null;
-      if (u?.estado === "guardada" && u.envio !== undefined) envioPorUbicacion = u.envio;
-    }
     const consultasPrevias: ConsultaDelTurno[] = [];
     if (envioPorUbicacion !== undefined) {
       consultasPrevias.push({ herramienta: "cotizar_envio", resultado: { ok: true, resultado: consultaPrevia("cotizar_envio", envioPorUbicacion, registro, this.deps.urlSitio) } });
