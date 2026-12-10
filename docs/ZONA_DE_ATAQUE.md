@@ -345,6 +345,15 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
   de campaña o de su combo de campaña vigente) o «+ ITBMS» (el mismo precio sin impuesto) — `models/caso_precios.py`.
   Un monto que no nombra el ITBMS, uno que no existe en el catálogo y «remate» siguen frenados. Ejemplo que llega
   completo: «El combo de Reyes te queda en $171.19 con ITBMS 🎁».
+  **Más (2026-12-10):** «¿Te la aparto?» (una oferta preguntada) pasa; «ya te la aparto» y «quedó apartada» siguen frenados
+  (`estricto.ts: ofertaPreguntada`). «Quedan pocas» pasa si Odoo declara `disponibilidad_ok: ["pocas"]`, y Odoo solo lo
+  declara si el texto lo dice y algún producto de la cotización o el apartado del caso tiene esa etiqueta en el
+  inventario real (`caso._hay_pocas_en_su_pedido`). El pie de la foto de un producto en campaña («$99.99 + ITBMS (precio
+  de Oferta de Reyes; el normal es $159.99)») respalda sus dos montos (`precios_texto.py`, forma «el normal es $…»).
+* **La cola separa a los que ya tienen su mensaje (2026-12-10):** filtros nuevos **«Por escribir»** (por omisión para
+  Gerencia: los que nunca recibieron mensaje o ya contestaron) y **«Ya les escribimos»** (lo último del chat del QR lo
+  mandó la Zona, hace menos de 30 días: `R.DIAS_ESPERANDO_RESPUESTA`). En «Todos» siguen, pero al final. Vuelven solos a
+  «Por escribir» cuando el cliente contesta o pasan los 30 días. La Ráfaga conoce los dos filtros.
 * **Origen «Zona de Ataque» (2026-12-10):** la cotización que arma el agente con `cotizar` lleva `dcasa_origen = zona`
   (marca `dcasa_za_armada`, que solo pone `cotizar` al crearla; el caso NO sirve de marca porque también se anota en
   pedidos de la tienda que la Zona solo cerró). Sale en el panel «Cotizaciones del chatbot, la web y la Zona» del
