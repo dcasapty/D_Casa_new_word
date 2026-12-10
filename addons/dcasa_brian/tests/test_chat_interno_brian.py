@@ -60,11 +60,11 @@ class TestChatInternoBrian(TransactionCase):
         # Solo lo nuevo: después del último que leyó no hay nada.
         self.assertEqual(self.ejecutar('leer_chat_interno', {'despues_de': fila['id']})['datos']['mensajes'], [])
 
-    def test_texto_vacio_largo_o_sin_firma_se_rechaza(self):
+    def test_texto_vacio_largo_o_con_otra_firma_se_rechaza(self):
         self.canal()
         largo = 'x' * (MAX_TEXTO_NOTA + 1)
         for argumentos in ({'texto': '   ', 'firma': 'Claude'}, {'texto': largo, 'firma': 'Claude'},
-                           {'texto': 'hola', 'firma': '   '}, {'texto': 'hola', 'firma': 'F' * 31}):
+                           {'texto': 'hola', 'firma': '   '}, {'texto': 'hola', 'firma': 'Otro'}):
             self.assertFalse(self.ejecutar('dejar_nota_en_el_chat_interno', argumentos)['ok'], argumentos)
 
     def test_el_tope_por_hora_frena_a_un_asistente_que_se_traba(self):

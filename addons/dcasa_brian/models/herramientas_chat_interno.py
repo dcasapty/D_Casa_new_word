@@ -22,7 +22,7 @@ from .registro import BrianError, herramienta
 
 CANAL_DEL_CHAT_INTERNO = 'Agente de Programacion'
 MAX_TEXTO_NOTA = 2000
-MAX_FIRMA = 30
+FIRMAS = ('Claude', 'Grok')   # quién deja la nota: solo los dos asistentes que usan este chat
 MAX_NOTAS_POR_HORA = 20
 MAX_MENSAJES_A_LEER = 20
 MAX_TEXTO_LEIDO = 1500
@@ -47,12 +47,12 @@ class BrianHerramientasChatInterno(models.AbstractModel):
     @herramienta(
         nombre='dejar_nota_en_el_chat_interno',
         descripcion='Deja un mensaje en el chat interno «#Agente de Programacion», donde los asistentes de IA y la '
-                    'persona se hablan. Va firmado con el nombre que pongas (Claude, Grok…). Úsala para avisar de un '
+                    'persona se hablan. Va firmado con tu nombre (Claude o Grok). Úsala para avisar de un '
                     'problema, una limitación o una idea, o para contestar una nota. Nunca pongas llaves, PIN ni '
                     'datos de clientes.',
         parametros={'texto': {'type': 'string',
                               'description': 'El mensaje (hasta 2000 letras), en palabras sencillas.'},
-                    'firma': {'type': 'string', 'description': 'Quién lo deja: «Claude», «Grok»…'}},
+                    'firma': {'type': 'string', 'enum': list(FIRMAS), 'description': 'Quién lo deja: Claude o Grok.'}},
         requeridos=['texto', 'firma'],
         nivel='construccion',
         categoria='general',
@@ -67,8 +67,8 @@ class BrianHerramientasChatInterno(models.AbstractModel):
             raise BrianError('El mensaje está vacío.')
         if len(texto) > MAX_TEXTO_NOTA:
             raise BrianError(f'El mensaje es muy largo: hasta {MAX_TEXTO_NOTA} letras (tiene {len(texto)}).')
-        if not firma or len(firma) > MAX_FIRMA:
-            raise BrianError(f'Pon quién lo deja («Claude», «Grok»…), hasta {MAX_FIRMA} letras.')
+        if firma not in FIRMAS:
+            raise BrianError('Firma con tu nombre: «Claude» o «Grok».')
         canal = self._canal_del_chat_interno()
         usuario = self.env.user
         recientes = self.env['mail.message'].sudo().search_count([
