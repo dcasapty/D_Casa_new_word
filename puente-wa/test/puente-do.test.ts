@@ -1262,3 +1262,33 @@ describe("un solo arranque a la vez: la época del contenedor es SIEMPRE la vige
     expect(d.arranques).toHaveLength(1);
   });
 });
+
+describe("actividad de la sesión (lo que escribió, visto desde el Durable Object)", () => {
+  it("cada escritura de llaves se cuenta por clase (nunca el valor) y solo la del contenedor vigente", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(await d.kvLote({ escribir: { "pre-key-1": "S1", "pre-key-2": "S2" } }, "1")).toMatchObject({ ok: true });
+    await d.kvLote({ escribir: { "session-507.0": "SECRETO" }, borrar: ["pre-key-1"] }, "1");
+    await d.kvSet("creds", "{}", "1");
+    await d.kvDel("session-507.0", "1");
+    await d.kvLote({ escribir: { "pre-key-9": "x" } }, "7"); // época vieja: 409, no cuenta
+    const e = (await d.estadoPublico()) as any;
+    expect(e.actividad.ultimos_15_min).toMatchObject({ preKeysNuevas: 2, preKeysUsadas: 1, trafico: 2, creds: 1, lotesSoloPreKeys: 1 });
+    expect(e.actividad.ultimo_progreso).toMatch(/^\d{4}-/);
+    expect(JSON.stringify(e)).not.toContain("SECRETO");
+  });
+
+  it("un mensaje de un cliente cuenta como progreso y marca el último mensaje", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).actividad.ultimo_progreso).toBe(null);
+    await d.marcarEntrante("50760261919");
+    avanzar(7 * MIN);
+    const a = ((await d.estadoPublico()) as any).actividad;
+    expect(a.ultimos_15_min.entrantes).toBe(1);
+    expect(a.ultimo_progreso).toBe(new Date(T0).toISOString());
+    expect(a.minutos_sin_mensajes_de_clientes).toBe(7);
+  });
+});

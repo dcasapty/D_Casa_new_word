@@ -376,3 +376,83 @@ describe("blindaje: borrar la sesión entera", () => {
     expect(almacen.hayCreds()).toBe(true);
   });
 });
+
+describe("actividad de la sesión (solo cuentas, minuto a minuto)", () => {
+  it("suma por clase dentro del minuto y desde cuando se pida; ni una llave ni un valor se guarda", async () => {
+    const { almacen: a, bd, reloj } = await montar();
+    a.anotarActividad({ preKeysNuevas: 5, lotesSoloPreKeys: 1 }, false);
+    a.anotarActividad({ trafico: 3, preKeysUsadas: 1 }, true);
+    reloj.t += 5 * 60_000;
+    a.anotarActividad({ entrantes: 2, creds: 1 }, true);
+    expect(a.actividadDesde(reloj.t - 10 * 60_000)).toEqual({
+      preKeysNuevas: 5,
+      preKeysUsadas: 1,
+      trafico: 3,
+      lotesSoloPreKeys: 1,
+      creds: 1,
+      entrantes: 2,
+      ultimoProgresoEn: reloj.t,
+    });
+    // la ventana más corta solo ve lo último
+    expect(a.actividadDesde(reloj.t - 60_000)).toMatchObject({ preKeysNuevas: 0, trafico: 0, entrantes: 2 });
+    expect(bd.volcado("wa_actividad")).not.toMatch(/pre-key|session-|SECRETO/);
+  });
+
+  it("el progreso es solo lo que se marcó como tal: reponer pre-keys no cuenta", async () => {
+    const { almacen: a, reloj } = await montar();
+    expect(a.ultimoProgresoEn()).toBe(null);
+    a.anotarActividad({ preKeysNuevas: 5, lotesSoloPreKeys: 1 }, false);
+    expect(a.ultimoProgresoEn()).toBe(null);
+    const t1 = reloj.t;
+    a.anotarActividad({ trafico: 1 }, true);
+    reloj.t += 3 * 60_000;
+    a.anotarActividad({ preKeysNuevas: 5, lotesSoloPreKeys: 1 }, false); // otro minuto, sin progreso: no lo borra
+    expect(a.ultimoProgresoEn()).toBe(t1);
+    expect(a.ultimoProgresoEn(reloj.t - 60_000)).toBe(null); // nada reciente
+  });
+
+  it("por hora: la lectura que destapó la caída (una hora solo con pre-keys nuevas es un bucle)", async () => {
+    const { almacen: a, reloj } = await montar();
+    reloj.t = Math.floor(reloj.t / HORA) * HORA; // al inicio de una hora
+    a.anotarActividad({ preKeysNuevas: 5, lotesSoloPreKeys: 1 }, false);
+    reloj.t += HORA;
+    a.anotarActividad({ trafico: 4, preKeysUsadas: 1 }, true);
+    const horas = a.actividadPorHora(reloj.t - 3 * HORA);
+    expect(horas).toHaveLength(2);
+    expect(horas[0]).toMatchObject({ preKeysNuevas: 5, trafico: 0, lotesSoloPreKeys: 1 });
+    expect(horas[1]).toMatchObject({ preKeysNuevas: 0, trafico: 4, preKeysUsadas: 1 });
+    expect(horas[0].hora < horas[1].hora).toBe(true);
+  });
+
+  it("se olvida a las 48 h y la tabla se crea sola en un Durable Object que ya tenía datos", async () => {
+    const { almacen: a, bd, reloj } = await montar();
+    a.anotarActividad({ trafico: 1 }, true);
+    reloj.t += 49 * HORA;
+    a.podarActividad();
+    expect(a.actividadDesde(0)).toMatchObject({ trafico: 0, ultimoProgresoEn: null });
+
+    bd.sql.exec("DROP TABLE wa_actividad");
+    iniciarEsquema(bd.sql);
+    iniciarEsquema(bd.sql); // y dos veces no rompe
+    expect(bd.volcado("wa_actividad")).toBe("[]");
+  });
+
+  it("la sesión guardada no se toca: los mismos datos se leen antes y después de crear las tablas nuevas", async () => {
+    const { almacen: a, bd } = await montar();
+    await a.lote({ escribir: { creds: '{"registrationId":7}', "session-1.0": "x" } });
+    bd.sql.exec("DROP TABLE wa_actividad");
+    iniciarEsquema(bd.sql);
+    expect(await a.get("creds")).toBe('{"registrationId":7}');
+    expect(await a.get("session-1.0")).toBe("x");
+  });
+
+  it("cuándo escribió el último cliente sale de wa_contactos (que no se borra)", async () => {
+    const { almacen: a, reloj } = await montar();
+    expect(a.ultimoEntranteEn()).toBe(null);
+    a.marcarEntrante("50760261919");
+    const t = reloj.t;
+    reloj.t += 60_000;
+    a.marcarEntrante("50760262020");
+    expect(a.ultimoEntranteEn()).toBe(t + 60_000);
+  });
+});

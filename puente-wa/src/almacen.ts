@@ -11,6 +11,8 @@
 //   wa_enviados    ids de lo que mandó el puente (para no confundir su eco con la dueña)
 //   wa_contactos   cuándo escribió cada cliente por última vez (¿es un envío «frío»?)
 //   wa_pendientes  mensajes entrantes que Juan no pudo recibir (se reintentan)
+//   wa_actividad   qué escribió la sesión, minuto a minuto (solo CUENTAS, nunca llaves): la señal de «está trabajando»
+//                  contra «da vueltas reponiendo pre-keys»
 //
 // El acceso al SQL va por una interfaz mínima (`SqlLike`) para poder probarlo con el
 // SQLite de Node sin Cloudflare.
@@ -35,6 +37,8 @@ export interface DepsAlmacen {
 export const COPIAS_A_CONSERVAR = 7;
 /** Cuántas pre-keys se conservan al podar. Ver `/api/podar`. */
 export const PRE_KEYS_A_CONSERVAR = 1000;
+/** Cuánto se guarda la actividad minuto a minuto. */
+export const ACTIVIDAD_MS = 48 * 60 * 60 * 1000;
 /** Filas por consulta al leer/escribir en lote (no pasarse de los límites de SQLite). */
 export const FILAS_POR_IDA = 90;
 
@@ -73,6 +77,21 @@ export interface EstadoSesion {
   instalacionCompleta: boolean | null;
 }
 
+/** Cuentas de lo que escribió la sesión (y de los mensajes de clientes que llegaron) en un rato. */
+export interface ConteoActividad {
+  preKeysNuevas: number;
+  preKeysUsadas: number;
+  trafico: number;
+  lotesSoloPreKeys: number;
+  creds: number;
+  entrantes: number;
+}
+
+export interface ResumenActividad extends ConteoActividad {
+  /** El último momento con trabajo real (tráfico de llaves o un mensaje entregado), o null. */
+  ultimoProgresoEn: number | null;
+}
+
 export function iniciarEsquema(sql: SqlLike): void {
   const sentencias = [
     `CREATE TABLE IF NOT EXISTS wa_auth (
@@ -91,6 +110,13 @@ export function iniciarEsquema(sql: SqlLike): void {
     `CREATE TABLE IF NOT EXISTS wa_pendientes (
        id INTEGER PRIMARY KEY AUTOINCREMENT, creado_en INTEGER NOT NULL,
        intentos INTEGER NOT NULL DEFAULT 0, cuerpo TEXT NOT NULL)`,
+    // Tabla nueva (no columnas nuevas): `CREATE TABLE IF NOT EXISTS` basta en un Durable Object que ya tiene datos.
+    `CREATE TABLE IF NOT EXISTS wa_actividad (
+       minuto INTEGER PRIMARY KEY,
+       prekeys_nuevas INTEGER NOT NULL DEFAULT 0, prekeys_usadas INTEGER NOT NULL DEFAULT 0,
+       trafico INTEGER NOT NULL DEFAULT 0, lotes_solo_prekeys INTEGER NOT NULL DEFAULT 0,
+       creds INTEGER NOT NULL DEFAULT 0, entrantes INTEGER NOT NULL DEFAULT 0,
+       ultimo_progreso_en INTEGER)`,
   ];
   // Una sentencia por llamada: no se depende de que `exec` admita varias.
   for (const s of sentencias) sql.exec(s);
@@ -265,6 +291,99 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     );
     const [despues] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth WHERE clave LIKE 'pre-key-%'");
     return antes.n - despues.n;
+  }
+
+  // ── Actividad de la sesión (solo cuentas) ────────────────────────────────
+
+  /**
+   * Suma a la cuenta del minuto actual. `progreso` = hubo trabajo real (tráfico de llaves, pre-keys usadas o un mensaje
+   * entregado): se anota la hora exacta para saber «desde cuándo no avanza».
+   */
+  function anotarActividad(c: Partial<ConteoActividad>, progreso: boolean): void {
+    const t = ahora();
+    sql.exec(
+      `INSERT INTO wa_actividad (minuto, prekeys_nuevas, prekeys_usadas, trafico, lotes_solo_prekeys, creds, entrantes, ultimo_progreso_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(minuto) DO UPDATE SET
+         prekeys_nuevas = prekeys_nuevas + excluded.prekeys_nuevas,
+         prekeys_usadas = prekeys_usadas + excluded.prekeys_usadas,
+         trafico = trafico + excluded.trafico,
+         lotes_solo_prekeys = lotes_solo_prekeys + excluded.lotes_solo_prekeys,
+         creds = creds + excluded.creds,
+         entrantes = entrantes + excluded.entrantes,
+         ultimo_progreso_en = NULLIF(MAX(COALESCE(ultimo_progreso_en, 0), COALESCE(excluded.ultimo_progreso_en, 0)), 0)`,
+      Math.floor(t / 60_000),
+      c.preKeysNuevas ?? 0,
+      c.preKeysUsadas ?? 0,
+      c.trafico ?? 0,
+      c.lotesSoloPreKeys ?? 0,
+      c.creds ?? 0,
+      c.entrantes ?? 0,
+      progreso ? t : null,
+    );
+  }
+
+  /** Lo que se escribió desde `desde` (ms), sumado. */
+  function actividadDesde(desde: number): ResumenActividad {
+    const [r] = filas<Record<string, number | null>>(
+      `SELECT COALESCE(SUM(prekeys_nuevas), 0) AS preKeysNuevas, COALESCE(SUM(prekeys_usadas), 0) AS preKeysUsadas,
+              COALESCE(SUM(trafico), 0) AS trafico, COALESCE(SUM(lotes_solo_prekeys), 0) AS lotesSoloPreKeys,
+              COALESCE(SUM(creds), 0) AS creds, COALESCE(SUM(entrantes), 0) AS entrantes,
+              MAX(ultimo_progreso_en) AS ultimoProgresoEn
+         FROM wa_actividad WHERE minuto >= ?`,
+      Math.floor(desde / 60_000),
+    );
+    return {
+      preKeysNuevas: Number(r.preKeysNuevas),
+      preKeysUsadas: Number(r.preKeysUsadas),
+      trafico: Number(r.trafico),
+      lotesSoloPreKeys: Number(r.lotesSoloPreKeys),
+      creds: Number(r.creds),
+      entrantes: Number(r.entrantes),
+      ultimoProgresoEn: r.ultimoProgresoEn ?? null,
+    };
+  }
+
+  /**
+   * El último momento con trabajo real desde `desde` (por defecto, todo lo guardado: 48 h), o null. La vigilancia mira solo
+   * las últimas horas: un progreso más viejo ya no cambia ninguna decisión.
+   */
+  function ultimoProgresoEn(desde = 0): number | null {
+    const [r] = filas<{ t: number | null }>("SELECT MAX(ultimo_progreso_en) AS t FROM wa_actividad WHERE minuto >= ?", Math.floor(desde / 60_000));
+    return r?.t ?? null;
+  }
+
+  /**
+   * Hora por hora desde `desde`: la lectura que destapó la caída de otra instalación de este puente (si una hora solo tiene
+   * pre-keys nuevas y nada más, el puente estaba en bucle).
+   */
+  function actividadPorHora(desde: number): (ConteoActividad & { hora: string })[] {
+    return filas<Record<string, number>>(
+      `SELECT minuto / 60 AS h, SUM(prekeys_nuevas) AS preKeysNuevas, SUM(prekeys_usadas) AS preKeysUsadas,
+              SUM(trafico) AS trafico, SUM(lotes_solo_prekeys) AS lotesSoloPreKeys, SUM(creds) AS creds,
+              SUM(entrantes) AS entrantes
+         FROM wa_actividad WHERE minuto >= ? GROUP BY h ORDER BY h`,
+      Math.floor(desde / 60_000),
+    ).map((f) => ({
+      hora: new Date(Number(f.h) * 3_600_000).toISOString(),
+      preKeysNuevas: Number(f.preKeysNuevas),
+      preKeysUsadas: Number(f.preKeysUsadas),
+      trafico: Number(f.trafico),
+      lotesSoloPreKeys: Number(f.lotesSoloPreKeys),
+      creds: Number(f.creds),
+      entrantes: Number(f.entrantes),
+    }));
+  }
+
+  /** Olvida la actividad de hace más de 48 h: nada crece sin límite. */
+  function podarActividad(): void {
+    sql.exec("DELETE FROM wa_actividad WHERE minuto < ?", Math.floor((ahora() - ACTIVIDAD_MS) / 60_000));
+  }
+
+  /** Cuándo escribió el último cliente (de `wa_contactos`, que no se borra), o null. */
+  function ultimoEntranteEn(): number | null {
+    const [r] = filas<{ t: number | null }>("SELECT MAX(ultimo_entrante) AS t FROM wa_contactos");
+    return r?.t ?? null;
   }
 
   /** Vuelve a cifrar con la clave ACTUAL todo lo que esté con la anterior (rotación de clave). */
@@ -478,6 +597,12 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     hayCreds,
     estadoSesion,
     podarPreKeys,
+    anotarActividad,
+    actividadDesde,
+    ultimoProgresoEn,
+    actividadPorHora,
+    podarActividad,
+    ultimoEntranteEn,
     recifrar,
     copiar,
     listarCopias,

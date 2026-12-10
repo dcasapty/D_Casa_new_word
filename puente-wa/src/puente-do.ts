@@ -50,12 +50,18 @@ import { armarArchivo, debeCopiar, leerArchivo, subirCopiaR2, type ArchivoDeCopi
 import type { Env, Fallo } from "./tipos";
 import { aplicarVigilancia, normalizarDiario, resumirEstado, type Diario, type UltimasMetricas } from "./vigilancia";
 import { validarEnviar } from "../contenedor/lib/contrato.mjs";
+import { clasificarLlaves } from "../contenedor/lib/llaves.mjs";
 import { enmascarar } from "../contenedor/lib/numeros.mjs";
 import { evaluarCuotas, leerRitmo } from "../contenedor/lib/ritmo.mjs";
 import { motivoDeSalida } from "../contenedor/lib/salida.mjs";
 import { parsearListaHosts } from "../contenedor/lib/urls.mjs";
 
 const PUERTO_CONTENEDOR = 8080;
+
+const HORA_MS = 60 * 60_000;
+
+/** Cada cuánto se limpia lo viejo (la actividad de más de 48 h). */
+const MANTENIMIENTO_CADA_MS = HORA_MS;
 
 /** Cuántos pendientes se intentan entregar por vigilancia. */
 const PENDIENTES_POR_VIGILANCIA = 10;
@@ -104,6 +110,7 @@ export class PuenteWa extends Container<Env> {
   #drenajeFallos = 0;
   /** El arranque en curso: todos los que piden arrancar a la vez esperan ESE (ver `#arrancar()`). */
   #arranqueEnCurso: Promise<void> | null = null;
+  #ultimoMantenimiento = 0;
 
   constructor(ctx: DurableObject["ctx"], env: Env) {
     super(ctx, env);
@@ -362,6 +369,11 @@ export class PuenteWa extends Container<Env> {
       const alerta = evaluarAlerta(veredicto === "sano" ? previo : diario, veredicto, ahora, leerConfigAlerta(this.env), bloqueo);
       if (alerta) diario = { ...diario, ...despuesDeAvisar(diario, alerta, ahora) };
 
+      if (ahora - this.#ultimoMantenimiento >= MANTENIMIENTO_CADA_MS) {
+        this.#ultimoMantenimiento = ahora;
+        (await this.#alm()).podarActividad();
+      }
+
       if (accion === "reiniciar") diario.ultimaMuerteVista = new Date(ahora).toISOString();
       await this.ctx.storage.put("diario", diario);
 
@@ -549,13 +561,17 @@ export class PuenteWa extends Container<Env> {
 
   async kvSet(clave: string, valor: string, epoca: string | null): Promise<{ ok: true } | Fallo> {
     if (!this.#epocaVigente(epoca)) return obsoleto();
-    await (await this.#alm()).set(clave, valor);
+    const alm = await this.#alm();
+    await alm.set(clave, valor);
+    this.#anotarLlaves(alm, [clave], []);
     return { ok: true };
   }
 
   async kvDel(clave: string, epoca: string | null): Promise<{ ok: true } | Fallo> {
     if (!this.#epocaVigente(epoca)) return obsoleto();
-    await (await this.#alm()).del(clave);
+    const alm = await this.#alm();
+    await alm.del(clave);
+    this.#anotarLlaves(alm, [], [clave]);
     return { ok: true };
   }
 
@@ -566,7 +582,26 @@ export class PuenteWa extends Container<Env> {
     // Leer es inofensivo; escribir o borrar solo lo hace el escritor vigente.
     const escribe = Boolean(cuerpo.escribir && Object.keys(cuerpo.escribir).length) || Boolean(cuerpo.borrar?.length);
     if (escribe && !this.#epocaVigente(epoca)) return obsoleto();
-    return (await this.#alm()).lote(cuerpo);
+    const alm = await this.#alm();
+    const r = await alm.lote(cuerpo);
+    if (escribe) this.#anotarLlaves(alm, Object.keys(cuerpo.escribir ?? {}), cuerpo.borrar ?? []);
+    return r;
+  }
+
+  /**
+   * Cuenta (por clase, nunca valores) lo que la sesión acaba de escribir: es la señal de progreso de la vigilancia y la de
+   * la alarma «solo pre-keys». Contar nunca rompe una escritura.
+   */
+  #anotarLlaves(alm: Almacen, escritas: string[], borradas: string[]): void {
+    try {
+      const c = clasificarLlaves(escritas, borradas);
+      alm.anotarActividad(
+        { preKeysNuevas: c.preKeysNuevas, preKeysUsadas: c.preKeysUsadas, trafico: c.trafico, lotesSoloPreKeys: c.soloPreKeys ? 1 : 0, creds: c.creds },
+        c.progreso,
+      );
+    } catch (e) {
+      console.error("actividad:", enmascarar(e instanceof Error ? e.message : String(e)));
+    }
   }
 
   /**
@@ -586,8 +621,15 @@ export class PuenteWa extends Container<Env> {
     return (await this.#alm()).enviadosRecientes();
   }
 
+  /** Escribió un cliente: ya no es «frío» para los topes, y es progreso (llegó un mensaje de verdad). */
   async marcarEntrante(celular: string): Promise<void> {
-    (await this.#alm()).marcarEntrante(celular);
+    const alm = await this.#alm();
+    alm.marcarEntrante(celular);
+    try {
+      alm.anotarActividad({ entrantes: 1 }, true);
+    } catch (e) {
+      console.error("actividad:", enmascarar(e instanceof Error ? e.message : String(e)));
+    }
   }
 
   async encolarPendiente(cuerpo: string): Promise<number> {
@@ -741,6 +783,8 @@ export class PuenteWa extends Container<Env> {
         ])
       : null;
     const [sesion, diario] = await Promise.all([alm.estadoSesion(), this.#diario()]);
+    const progresoEn = alm.ultimoProgresoEn(ahora - 2 * HORA_MS);
+    const ultimoEntrante = alm.ultimoEntranteEn();
 
     const resumen = resumirEstado({
       activo,
@@ -794,6 +838,14 @@ export class PuenteWa extends Container<Env> {
       // Lo último que el contenedor dijo de su memoria y procesador: sirve aunque ya no conteste (o haya muerto).
       ultimas_metricas: diario.ultimasMetricas,
       sesion,
+      // Lo que escribió la sesión (visto desde aquí, conteste o no el contenedor). Solo cuentas, nunca llaves.
+      actividad: {
+        ultimos_15_min: alm.actividadDesde(ahora - 15 * 60_000),
+        ultimo_progreso: progresoEn ? new Date(progresoEn).toISOString() : null,
+        ultimo_mensaje_de_cliente: ultimoEntrante ? new Date(ultimoEntrante).toISOString() : null,
+        minutos_sin_mensajes_de_clientes: ultimoEntrante ? Math.floor((ahora - ultimoEntrante) / 60_000) : null,
+        por_hora_24h: alm.actividadPorHora(ahora - 24 * HORA_MS),
+      },
       latido: {
         ultimoEn: diario.ultimoLatidoEn ? new Date(diario.ultimoLatidoEn).toISOString() : null,
         vencido: latidoVencido(diario.ultimoLatidoEn, ahora),
