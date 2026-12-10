@@ -468,7 +468,8 @@ describe("el prompt: la regla de envíos", () => {
   const como = prompt.split("<como_trabajas>")[1]!.split("</como_trabajas>")[0]!;
 
   it("pide el lugar sin la dirección exacta, usa cotizar_envio, pregunta cuál y ofrece sumarlo", () => {
-    expect(como).toMatch(/pregúntale el barrio, el PH o un punto de referencia \(nunca la dirección exacta/);
+    // Revisión del 2026-12-10: primero la barriada, por texto (antes: «pregúntale el barrio, el PH o un punto de referencia»).
+    expect(como).toMatch(/primero su barriada o sector, por texto\. Con la barriada, el barrio, el PH o un punto de referencia que escriba \(nunca la dirección exacta/);
     expect(como).toContain("cotizar_envio");
     expect(como).toMatch(/Si devuelve varios lugares, pregúntale cuál es/);
     expect(como).toMatch(/frase_para_el_cliente tal cual/);

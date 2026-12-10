@@ -133,10 +133,15 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Pruebas locales:** Odoo (`dcasa_base`, `dcasa_ubicacion`, `dcasa_envios`, `dcasa_conversaciones`): 0 fallas y 0 errores de 2522 pruebas (algunas subpruebas de navegador del panel, saltadas). Worker de
   Juan: 2606 pasan y 40 saltadas (116 archivos), `tsc` limpio; `ruff check addons` limpio. La integración real
   (`scripts/integracion_juan.sh`, con la prueba de contrato nueva de `confirmada`) no se corrió aquí: la corre el CI.
+- **Revisión adversarial (mismo día):** el punto exacto manda sobre la barriada ya sumada (mismo precio, nada; otro
+  precio, se corrige sola con la promoción del punto y «Con tu ubicación exacta el envío queda en $X»; con pago en
+  curso, venta confirmada o envío puesto a mano, nota en la venta y a una vendedora), el enlace va amarrado a la
+  cotización y no pregunta «¿Te lo sumamos?», un punto de hoy en otro lugar ya no evita pedir la ubicación, «me mudé»
+  también tapa el precio del punto guardado, `diceQueNoEstaAhi` sin los falsos positivos, regalo y envíos primero la
+  barriada en el prompt, y sin PDF igual se pide la ubicación. Sabido y sin tocar: no manda PDF nuevo al corregir, y
+  pasar a retiro en tienda no quita el envío ya sumado ([UBICACION.md](UBICACION.md) › `cotizar_envio` sin lugar).
 - **Sigue:** unir a `claude/upbeat-knuth-ttio4t`, CI a staging, producción con respaldo y Desplegar Juan (Odoo y Worker
-  juntos; el Worker puede ir antes sin riesgo: solo manda `confirmada` si Odoo la declara). Decide la dueña: si el
-  punto exacto cae en otro lugar de la tabla con otro precio que el de la barriada ya sumada, Juan le da el precio de
-  su punto y le pregunta si lo cambia (así quedó).
+  juntos; el Worker puede ir antes sin riesgo: solo manda `confirmada` si Odoo la declara).
 
 ### 2026-12-09 (noche) y 2026-12-10: el informe de la empleada, el combo de la campaña por cama y Juan corregido — EN PRODUCCIÓN (`4dd49e5a9373`, PR #154)
 - **Pedido:** verificar el informe de una empleada nueva sobre Reyes ([DIAGNOSTICO_REYES_2026-12-09.md](DIAGNOSTICO_REYES_2026-12-09.md)) y, con el «Sí, haz todas las correcciones y corrige a Juan», arreglarlo todo. Decisiones de la dueña: D1 colchón por combo (King DR-1024; Full UP004/801 First Class Full; Full 6220 IM-2002 o T102; Twin IM-2001 o T101; Queen DSRSOQ, que está en 0 y se vende igual: Caja avisa cuando llegue); D2 los combos se piden por WhatsApp y la web muestra «También en combo»; D3 lo cotizado a precio viejo se cobra al de Reyes (S02746 tiene $5.35 que devuelve o no Caja); D4 la Queen 6220 queda fuera; **transferencia: «Quitarla de todo»**; **abono: también en oferta** (50 % y un mes).

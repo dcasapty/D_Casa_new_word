@@ -62,11 +62,13 @@ class JuanAPIUbicacion(JuanAPI):
         except UbicacionInvalida as error:
             return _respuesta({'ok': False, 'error': str(error.args[0]), 'motivo': error.motivo}, 422)
         conv._aviso(partner._dcasa_ubic_aviso_para_el_equipo())
+        # Si el envío ya estaba sumado con la barriada que escribió, el punto exacto manda (revisión del 2026-12-10).
+        cambio = conv._dcasa_ubic_envio_al_punto_nuevo(partner)
         # El precio por el mismo camino que una llamada del modelo: auditado (sin coordenadas) en ESTA conversación,
         # así ``agregar_envio`` reconoce el lugar si el cliente dice «sí, súmelo».
         resultado = entorno['brian.herramientas'].with_context(juan_conversacion_id=conv.id).ejecutar(
             PREFIJO_HERRAMIENTA + 'cotizar_envio', {}, canal='juan', auditar=True)
-        envio = resultado.get('datos') if resultado.get('ok') else {
+        envio = conv._dcasa_ubic_envio_tras_el_punto(resultado.get('datos'), cambio) if resultado.get('ok') else {
             'estado': 'error', 'por_ubicacion': True,
             'instruccion': resultado.get('error') or 'No se pudo cotizar el envío ahora: pídele el barrio.'}
         return _respuesta({'ok': True, 'resultado': {

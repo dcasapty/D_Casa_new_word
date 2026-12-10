@@ -602,9 +602,11 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
         if not pdf:
             conv._aviso(self.env._('Juan sumó el envío a la cotización %s pero no pudo generar el PDF. Ábrela en '
                                    'Ventas y mándala a mano.', orden.name))
+            # Sin el PDF, la ubicación exacta para el chofer se le pide igual (revisión del 2026-12-10).
             return dict(respuesta, pdf_adjunto=False,
                         instruccion='Sumé el envío pero no pude preparar el PDF. Dile al cliente la frase y que una '
-                                    'vendedora le manda el documento. ' + A_VENDEDORA)
+                                    'vendedora le manda el documento. ' + A_VENDEDORA
+                                    + self._j_envio_tras_sumar(conv, previa, lugar))
         aviso = self.env._('Juan sumó el envío a %(lugar)s a la cotización %(n)s (total %(total)s) y se la manda al '
                            'cliente en PDF. Está en Ventas sin confirmar.',
                            lugar=tarjeta['nombre'], n=orden.name, total=cotizacion['total_texto'])
@@ -613,12 +615,12 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
             orden.sudo().action_quotation_sent()
         respuesta['instruccion'] = ('Dile al cliente la frase tal cual (puedes acortarla, sin cambiar ninguna cifra) y '
                                     'que el PDF va adjunto. Es una cotización: no es una venta ni reserva nada. '
-                                    + FECHA_DE_ENTREGA + self._j_envio_tras_sumar(conv, previa))
+                                    + FECHA_DE_ENTREGA + self._j_envio_tras_sumar(conv, previa, lugar))
         return respuesta
 
     @api.model
-    def _j_envio_tras_sumar(self, conv, previa):
-        """Lo que Juan hace después de sumar el envío, además de decir la frase (``previa``: lo que devolvió
+    def _j_envio_tras_sumar(self, conv, previa, lugar=None):
+        """Lo que Juan hace después de sumar el envío a ``lugar``, además de decir la frase (``previa``: lo que devolvió
         ``cotizar_envio`` para ese lugar). Aquí nada; ``dcasa_ubicacion`` le pide la ubicación exacta para el chofer si
         el precio salió de la barriada que escribió el cliente."""
         return ''
