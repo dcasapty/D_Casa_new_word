@@ -242,6 +242,11 @@ precio, y si el botón del resultado dice «Pedirla por WhatsApp» o el de la ma
 archivos comunes del sitio (JS 2.5 MB, CSS 1.1 MB, traducciones 0.4 MB), medidos en local **sin compresión**; en
 producción Cloudflare los comprime. Esta herramienta no suma peso propio que se note.
 
+**Regresión de los módulos vecinos** (`website_dcasa`, `dcasa_buscar_foto`, `dcasa_conversaciones`; 2343 pruebas):
+una prueba de `website_dcasa` contaba los menús y fallaba con este módulo instalado, porque «Previsualiza tu cuarto»
+existe aunque esté escondido. Arreglada para contar solo los visibles. Las demás que fallaron en esa corrida parcial son
+del arranque: tres necesitan `dcasa_tienda_borde`, que no estaba instalado, y la del pago en el celular pasa sola.
+
 **No se pudo probar desde aquí:** Safari/iPhone de verdad (solo hay Chromium; se emuló el iPhone 13) y la IA real (falta la
 llave de Meta).
 
