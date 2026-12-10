@@ -237,17 +237,24 @@ class ZaCasoApi(models.Model):
         return casos._estado_de_contacto() if casos else {}
 
     @api.model
-    def _za_ya_escrito_en(self, ahora):
-        """``caso -> bool``: ¿ya se le escribió por el QR y se espera su respuesta? Es cuando lo último del chat del
-        QR lo mandó la Zona (el asistente o una persona), el cliente no ha contestado después y fue hace menos de 30
-        días (la regla de no insistir: pasado ese tiempo vuelve a tocarle un mensaje). Quien contestó NO está aquí:
-        sube solo."""
+    def _za_ya_escrito_en(self, casos, ahora):
+        """``caso -> bool``: ¿ya se le escribió por el QR y se espera su respuesta? Es cuando la Zona mandó algo que
+        SALIÓ (un mensaje «fallido» no cuenta) hace menos de 30 días y el cliente no ha contestado después (la regla
+        de no insistir: pasado ese tiempo vuelve a tocarle un mensaje). Quien contestó NO está aquí: sube solo. Una
+        sola búsqueda para todos los casos."""
         limite = ahora - timedelta(days=R.DIAS_ESPERANDO_RESPUESTA)
+        chats = casos.conversacion_id
+        ultimos = {}
+        if chats:
+            filas = self.env['dcasa.mensaje'].sudo()._read_group(
+                [('conversacion_id', 'in', chats.ids), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente'),
+                 ('estado_envio', '=', 'enviado'), ('ts', '>', limite)], ['conversacion_id'], ['ts:max'])
+            ultimos = {chat.id: momento for chat, momento in filas}
 
         def ya_escrito(caso):
             chat = caso.conversacion_id
-            return bool(chat and chat.ultimo_mensaje_autor in ('bot', 'vendedora') and chat.ultima_actividad
-                        and chat.ultima_actividad > limite)
+            salio = ultimos.get(chat.id) if chat else None
+            return bool(salio and (not chat.ultimo_mensaje_cliente or chat.ultimo_mensaje_cliente < salio))
         return ya_escrito
 
     @api.model
@@ -265,7 +272,7 @@ class ZaCasoApi(models.Model):
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
         puntos = {c.id: c.puntuacion for c in abiertos}
-        ya_escrito = self._za_ya_escrito_en(ahora)
+        ya_escrito = self._za_ya_escrito_en(abiertos, ahora)
         por_filtro = {
             'mios': lambda c: c.persona_id == usuario or (c.reclamado_por == usuario and c.reclamado_hasta
                                                            and c.reclamado_hasta > ahora),

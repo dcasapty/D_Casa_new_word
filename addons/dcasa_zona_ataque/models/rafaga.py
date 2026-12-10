@@ -116,7 +116,7 @@ class ZaCasoRafaga(models.Model):
         ahora = fields.Datetime.now()
         abiertos = self.sudo().search([('abierto', '=', True), ('espera_persona', '=', False)],
                                       limit=MAX_CASOS_EN_LA_COLA) - tanda.sudo().caso_ids
-        ya_escrito = self._za_ya_escrito_en(ahora)
+        ya_escrito = self._za_ya_escrito_en(abiertos, ahora)
         por_filtro = {
             'mios': lambda c: c.persona_id == usuario or (c.reclamado_por == usuario and c.reclamado_hasta
                                                           and c.reclamado_hasta > ahora),

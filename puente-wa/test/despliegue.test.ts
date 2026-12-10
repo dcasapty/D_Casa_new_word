@@ -128,7 +128,7 @@ describe("wrangler.jsonc: producción y staging", () => {
     for (const v of [wrangler.vars, wrangler.env.staging.vars]) {
       expect(Number(v.LIMITE_POR_MINUTO)).toBeLessThanOrEqual(12);
       expect(Number(v.LIMITE_POR_DIA)).toBeLessThanOrEqual(500);
-      expect(Number(v.LIMITE_FRIOS_DIA)).toBeLessThanOrEqual(20);
+      expect(Number(v.LIMITE_FRIOS_DIA)).toBeLessThanOrEqual(40); // 40: decisión de la dueña, 2026-12-10 (era 15)
       expect(v.MEDIOS_HOSTS_PERMITIDOS).toBe("dcasapty.com,dcasapty.workers.dev");
       expect(v.PUENTE_ACTIVO).toBe("on"); // el interruptor de emergencia; sin secretos igual no enciende nada
     }

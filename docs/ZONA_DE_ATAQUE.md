@@ -354,6 +354,14 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
   Gerencia: los que nunca recibieron mensaje o ya contestaron) y **«Ya les escribimos»** (lo último del chat del QR lo
   mandó la Zona, hace menos de 30 días: `R.DIAS_ESPERANDO_RESPUESTA`). En «Todos» siguen, pero al final. Vuelven solos a
   «Por escribir» cuando el cliente contesta o pasan los 30 días. La Ráfaga conoce los dos filtros.
+* **Un primer mensaje «fallido» no cuenta como intento (2026-12-10):** el 10 de diciembre el puente llegó a su tope de
+  personas nuevas del día (`LIMITE_FRIOS_DIA`, 15) y los primeros mensajes salieron «fallidos», pero el caso pasaba a
+  «Contactado» y la Ráfaga, el Lote y la lista creían que ya se le había escrito. Ahora, si el primer mensaje queda
+  «fallido», el caso sigue «Nuevo» (con una nota en su libro) y se puede intentar otra vez
+  (`conversacion._za_el_primero_no_salio`); al actualizar, los que ya habían quedado así vuelven a «Nuevo»
+  (`_za_reabrir_primeros_fallidos`). «Ya les escribimos» solo cuenta lo que SALIÓ. El tope del puente sube a **40**
+  (decisión de la dueña) y debe ser igual a «Primeros mensajes por día» de Odoo; si Odoo deja más, lo que sobra sale
+  «fallido» en vez de programarse para mañana.
 * **Origen «Zona de Ataque» (2026-12-10):** la cotización que arma el agente con `cotizar` lleva `dcasa_origen = zona`
   (marca `dcasa_za_armada`, que solo pone `cotizar` al crearla; el caso NO sirve de marca porque también se anota en
   pedidos de la tienda que la Zona solo cerró). Sale en el panel «Cotizaciones del chatbot, la web y la Zona» del
