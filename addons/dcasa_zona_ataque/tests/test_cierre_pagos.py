@@ -52,7 +52,7 @@ class TestEnviarCotizacion(PagosCase):
         self.assertIn(f'cotización {orden.name}', envio['texto'])
         self.assertIn('Los precios son más ITBMS', envio['texto'])
         self.assertIn("Soy Hillary de D'CASA", envio['texto'], 'el primero se presenta con la vendedora original')
-        self.assertIn('BAJA', envio['texto'], 'el primero lleva la frase para darse de baja')
+        self.assertNotIn('BAJA', envio['texto'], 'el primero ya no lleva la frase de baja')
         self.assertEqual((orden.state, orden.dcasa_za_caso_id), ('sent', caso))
         self.assertEqual(resultado['orden']['numero'], orden.name)
         caso.invalidate_recordset()

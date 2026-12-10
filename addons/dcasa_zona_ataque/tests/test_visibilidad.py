@@ -38,7 +38,7 @@ class TestElChatCongelado(ZaCase):
         return partner, conv, lead, caso, chat
 
     def textos(self, conv, usuario):
-        """Lo que dice cada mensaje que ve ``usuario`` (sin la frase de «BAJA» que el primer mensaje trae al final)."""
+        """Lo que dice cada mensaje que ve ``usuario`` (sin la frase de «BAJA» de los mensajes de antes del 12-10)."""
         return [m.texto.split('\n\nSi prefieres')[0] for m in self.mensajes_de(conv, usuario)]
 
     def test_la_vendedora_ve_su_chat_hasta_el_dia_del_pase_y_nada_de_lo_posterior(self):

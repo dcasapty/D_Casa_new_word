@@ -164,8 +164,8 @@ caminos.
 * **El mensaje.** Tres plantillas nuevas (CRM › Configuración › Sofía › Mensajes de Sofía): tiene una cotización,
   tiene un apartado (con `{apartado}`, el número del pedido, y `{vence}`, hasta cuándo se le guarda) o le interesó
   algo. Dicen que es D'CASA, quién le escribe y por qué desde otro número («por el otro número ya no me deja
-  contestarte»), sin precios ni montos y sin insistir. Al final va siempre «Si prefieres que no te escribamos por
-  aquí, responde BAJA.» (la tarjeta ya lo muestra; si alguien lo borra, el servidor lo vuelve a poner). No pide sus
+  contestarte»), sin precios ni montos y sin insistir. Desde el 2026-12-10 ya no lleva la frase «Si prefieres que
+  no te escribamos por aquí, responde BAJA.» (la dueña la quitó; quien escriba BAJA igual queda en «No contactar»). No pide sus
   datos: es el primer mensaje por un número que no conoce. «BAJA por favor», «Baja gracias», «BAJA 🙏» o «dame de
   baja» valen igual que «BAJA» (ver SEGUIMIENTO_QR.md).
 * **Al aprobar** («Seguir por WhatsApp de seguimiento») se revisa todo otra vez: si volvió a escribir por el oficial
@@ -226,7 +226,7 @@ caminos.
   cliente. La tarjeta dice «Escrito por IA» o «Plantilla», y la vendedora puede editarlo o pedir «Redactar de nuevo»
   (`dcasa.sofia.redactar_propuesta`). Si la IA no está, no contesta, el cliente no tiene mensajes que leer, el texto trae
   un `[CONFIRMAR…]` o una llave sin llenar o la guardia de salida no lo deja pasar, queda la plantilla y se anota por qué
-  (`ia_nota`): es un respaldo, no un error. La posdata de datos y la frase de baja se siguen agregando por código al
+  (`ia_nota`): es un respaldo, no un error. La posdata de datos se sigue agregando por código al
   final; «Pedir sus datos» se queda con su plantilla (pide campos exactos). Lo ya redactado no se vuelve a pedir, y
   nada de esto envía nada: el gasto de IA lo cuenta el Worker de Juan (una llamada por propuesta) y la vuelta se detiene
   si Juan está apagado o falla seguido. El chat de un cliente que ya está en la Zona de Ataque no se le pasa a la IA.

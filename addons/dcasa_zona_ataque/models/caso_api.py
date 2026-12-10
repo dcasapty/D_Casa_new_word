@@ -447,7 +447,7 @@ class ZaCasoApi(models.Model):
         Mensaje = self.env['dcasa.mensaje'].sudo()
         base = [('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('usuario_id', '=', usuario.id),
                 ('ts', '>=', desde), ('estado_envio', '!=', 'fallido')]
-        igual = Mensaje.search(base + [('texto', 'in', [texto, Q.con_frase_de_baja(texto)])], order='id desc', limit=1)
+        igual = Mensaje.search(base + [('texto', 'in', Q.textos_posibles(texto))], order='id desc', limit=1)
         if igual:
             return igual
         recientes = Mensaje.search(base, order='id desc', limit=20)
@@ -456,7 +456,7 @@ class ZaCasoApi(models.Model):
         limpio = self.env['dcasa.conversacion']._za_texto_limpio(chat.sudo().dcasa_za_caso_id, texto, usuario)
         if not limpio:
             return Mensaje.browse()
-        return recientes.filtered(lambda m: m.texto in (limpio, Q.con_frase_de_baja(limpio)))[:1]
+        return recientes.filtered(lambda m: m.texto in Q.textos_posibles(limpio))[:1]
 
     @api.private
     def _za_exigir_que_no_se_insista(self, chat):

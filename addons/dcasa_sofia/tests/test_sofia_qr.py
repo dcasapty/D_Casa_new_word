@@ -15,7 +15,6 @@ from freezegun import freeze_time
 
 from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
-from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.tests.common import JuanCase
 from odoo.exceptions import UserError
 from odoo.tests import tagged
@@ -125,7 +124,7 @@ class TestSofiaQr(SofiaQrCase):
         self.assertTrue(texto.startswith("¡Hola Marta! Soy Vendedora de D'CASA."), texto)
         self.assertIn('por el otro número ya no me deja contestarte', texto)
         self.assertIn('sofá gris', texto)
-        self.assertTrue(texto.endswith(Q.FRASE_DE_BAJA), 'se ve lo que de verdad sale')
+        self.assertNotIn('BAJA', texto, 'se ve lo que de verdad sale: sin frase de baja')
         self.assertNotIn('$', texto)
         self.assertNotIn('{', texto)
         fila = self.fila(propuesta)
@@ -287,7 +286,7 @@ class TestSofiaQr(SofiaQrCase):
         self.assertEqual((qr.dcasa_iniciada_por, qr.dcasa_viene_de_id, qr.oportunidad_id), ('equipo', oficial, lead))
         envio, = self.envios()
         self.assertEqual((envio['canal'], envio['id_externo']), ('whatsapp_qr', '50761004081'))
-        self.assertEqual(envio['texto'].count('BAJA'), 1, 'la frase de baja una sola vez')
+        self.assertEqual(envio['texto'].count('BAJA'), 0, 'ya no lleva la frase de baja')
         libro = self.Libro.search([('partner_id', '=', partner.id)])
         self.assertEqual((len(libro), libro.motivo, libro.usuario_id, libro.origen_id),
                          (1, 'seguir_qr', self.vendedora, oficial))

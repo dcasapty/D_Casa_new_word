@@ -99,7 +99,7 @@ class TestElPrimerMensaje(ZonaEnElQr):
         envio = self.envios()[-1]
         self.assertEqual((envio['canal'], envio['id_externo']), ('whatsapp_qr', '50761007001'))
         self.assertIn('Buenos días, soy Hillary', envio['texto'])
-        self.assertIn('responde BAJA', envio['texto'], 'el primer mensaje siempre dice cómo darse de baja')
+        self.assertNotIn('BAJA', envio['texto'], 'el primer mensaje ya no lleva la frase de baja')
         asiento = self.env['dcasa.primer.contacto'].search([('partner_id', '=', partner.id)])
         self.assertEqual((asiento.motivo, asiento.usuario_id, asiento.origen_id), ('zona', self.persona, conv))
         tipos = self.Evento.search([('caso_id', '=', caso.id)]).mapped('tipo')

@@ -588,7 +588,7 @@
     "whatsapp del cliente",
     "whatsapp de seguimiento"
    ],
-   "nota": "Sale por el WhatsApp de seguimiento (el número del QR) si está encendido y conectado; si no, por el WhatsApp oficial solo si el cliente escribió en las últimas 24 horas. Si no hay por dónde, te lo dice y la mandas por correo. Nunca le llega a quien pidió que no le escribamos. Si es la primera vez que le escribimos por el número de seguimiento, el mensaje dice cómo dejar de recibir (responder BAJA)."
+   "nota": "Sale por el WhatsApp de seguimiento (el número del QR) si está encendido y conectado; si no, por el WhatsApp oficial solo si el cliente escribió en las últimas 24 horas. Si no hay por dónde, te lo dice y la mandas por correo. Nunca le llega a quien pidió que no le escribamos. Si el cliente responde BAJA, «no me escriban» o «no me interesa», queda en «No contactar» y no se le vuelve a escribir."
   },
   {
    "id": "facturado-por-dia",
@@ -4505,7 +4505,7 @@
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
    "titulo": "Ver los envíos masivos y cambiar sus mensajes (Zona de Ataque)",
-   "logras": "En CRM › Configuración › Zona de Ataque › Envíos masivos ves cada lista (quién la aprobó, cuántos salieron, cuántos están programados o se saltaron y por qué) y, por cliente, si contestó, si compró o si pidió que no le escribamos. En «Mensajes del envío masivo» cambias el texto de respaldo (el que sale cuando la IA no pudo escribir el mensaje de un cliente); puedes usar {nombre}, {firma}, {producto}, {cotizacion}, {apartado} y {vence}. Al final siempre sale la frase para darse de baja.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Envíos masivos ves cada lista (quién la aprobó, cuántos salieron, cuántos están programados o se saltaron y por qué) y, por cliente, si contestó, si compró o si pidió que no le escribamos. En «Mensajes del envío masivo» cambias el texto de respaldo (el que sale cuando la IA no pudo escribir el mensaje de un cliente); puedes usar {nombre}, {firma}, {producto}, {cotizacion}, {apartado} y {vence}.",
    "nota": "Solo Gerencia. Los mensajes no llevan precios ni cifras (los montos los confirma la cotización) ni palabras como «remate». El número de clientes por hora de la ráfaga y del envío masivo se pone en Ajustes de la Zona de Ataque.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_lotes"
