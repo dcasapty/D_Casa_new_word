@@ -277,13 +277,24 @@ Heredado del CRM de Baby Caleb y **ampliado con medios**. Service binding `PUENT
    guardia del Worker solo deja pasar una cifra o un «gratis» del envío que respalde `cotizar_envio`/`agregar_envio` **en
    ese turno**, con su papel (normal, final, ahorro, mínimo, compra, total) y su lugar, cláusula por cláusula
    ([ENVIOS.md](ENVIOS.md) › Juan cotiza el envío).
-   **La ubicación exacta (2026-11-25, [UBICACION.md](UBICACION.md))**: `cotizar_envio` sin lugar usa el punto guardado
-   (y ofrece «¿Te lo llevamos a …, como la vez pasada?»); sin punto devuelve `estado: sin_ubicacion` y Juan pide la
-   ubicación según el canal (clip en WhatsApp por QR y Telegram; `enlace_de_ubicacion` en la API oficial —con el botón
-   nativo «Enviar ubicación»—, Instagram y Messenger; `para_otra_casa=true` para un regalo). Después de la ubicación
-   pregunta UNA vez el número de casa (`guardar_indicaciones`); `guardar_quien_recibe` solo si el cliente lo dice. Entiende
-   la respuesta a «🚚 Sale hoy». Las coordenadas nunca llegan al modelo (el Worker tapa enlaces de mapa y coordenadas
-   escritas en cualquier formato).
+   **La ubicación exacta (2026-11-25, [UBICACION.md](UBICACION.md))**: `cotizar_envio` sin lugar usa el punto guardado;
+   sin punto devuelve `estado: sin_ubicacion`. La ubicación exacta se pide según el canal (clip en WhatsApp por QR y
+   Telegram; `enlace_de_ubicacion` en la API oficial —con el botón nativo «Enviar ubicación»—, Instagram y Messenger;
+   `para_otra_casa=true` para un regalo). Después de la ubicación pregunta UNA vez el número de casa
+   (`guardar_indicaciones`); `guardar_quien_recibe` solo si el cliente lo dice. Entiende la respuesta a «🚚 Sale hoy».
+   Las coordenadas nunca llegan al modelo (el Worker tapa enlaces de mapa y coordenadas escritas en cualquier formato).
+   **Primero la barriada, la ubicación exacta después (la dueña, 2026-12-10: «puede preguntar antes el nombre exacto de
+   la barriada, sí. Y me parece bien la ubicación exacta después»):** sin punto guardado, Juan pregunta por texto
+   «📍 ¿En qué barriada o sector te lo llevamos?» y da el costo con `cotizar_envio(lugar=…)` (la calculadora, nunca
+   inventado). Solo cuando el cliente dijo que sí (lo quiere con ese envío o lo compra; con cotización, al sumarlo con
+   `agregar_envio`, que lo recuerda en su instrucción) le pide la ubicación exacta para el chofer como en cada canal (clip;
+   si no puede o el canal no lo permite, el enlace de un solo uso, como hasta hoy). Si lo **retira en la tienda**, nada
+   de barriada, ubicación ni envío. Un **punto de antes** (puesto o confirmado hace más de 24 h) no se cotiza sin
+   preguntar: `cotizar_envio` devuelve `confirmar_ubicacion` (sin precio ni vendedora), Juan pregunta «¿Te lo llevamos a
+   …, como la vez pasada?» y solo con el sí llama `cotizar_envio(confirmada=true)`. Si dice que se mudó o pide «mi
+   ubicación actual», el Worker no deja usar la guardada (`diceQueNoEstaAhi`): le pregunta su barriada de ahora. Con su
+   ubicación, la frase nombra su zona («Envío a Barrio Colón, La Chorrera: $X»), no el lugar de la tabla que pone el
+   precio. «¿Sabes cuál es mi ubicación?» lo contesta Juan con `cotizar_envio`, sin pasar a una vendedora.
 4. Socios: explica con `reglas_socios`; saldo solo con PIN; **nunca** «acredita» ni promete puntos
    de una compra no facturada.
 5. Fotos de comprobantes de pago o de documentos de identidad **no se le envían al modelo**: se

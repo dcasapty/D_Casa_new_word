@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { CONFIG_POR_DEFECTO, normalizarConfig } from "../../src/config";
-import { GRACIAS_DEL_AVISO_DE_ENTREGA, HERRAMIENTAS_DEL_CONTRATO, PREGUNTA_DE_INDICACIONES, PREGUNTA_DE_LA_VEZ_PASADA, PREGUNTA_DEL_CAMBIO_DE_ENTREGA, PREGUNTA_DEL_CLIP, contextoDelChat, promptEstable, promptParaFugas, promptSeguimiento } from "../../src/dcasa/prompt";
+import { FRASES_FIJAS_CON_ICONO, GRACIAS_DEL_AVISO_DE_ENTREGA, HERRAMIENTAS_DEL_CONTRATO, PREGUNTA_DE_INDICACIONES, PREGUNTA_DE_LA_BARRIADA, PREGUNTA_DE_LA_VEZ_PASADA, PREGUNTA_DEL_CAMBIO_DE_ENTREGA, PREGUNTA_DEL_CLIP, contextoDelChat, promptEstable, promptParaFugas, promptSeguimiento } from "../../src/dcasa/prompt";
 import { TODOS_LOS_CANALES, type CanalId } from "../../src/canales/tipos";
 import { analizar, detectarFuga, detectarPromesas } from "../../src/dcasa/salvaguardas";
 import { textoPasoAVendedora } from "../../src/dcasa/textos";
@@ -396,12 +396,33 @@ describe("la ubicación de entrega y las indicaciones para el chofer (el dueño,
     expect(como).toContain("guardar_indicaciones");
   });
 
-  it("antes de pedir una ubicación nueva, ofrece el punto de la vez pasada (cotizar_envio sin lugar con ubicacion_guardada)", () => {
-    expect(como).toMatch(/todavía no te dio su ubicación, primero llama a cotizar_envio sin lugar\. Si trae ubicacion_guardada/);
-    expect(como).toMatch(/ofrécele ese con la pregunta de la vez pasada del contexto del chat; si dice que sí, sigue con ese punto \(cotizar_envio sin lugar/);
-    expect(como).toMatch(/si dice que no, pídele la nueva/);
+  it("con un punto de antes, primero le pregunta si sigue ahí (confirmar_ubicacion) y solo con su sí cotiza con él (confirmada=true)", () => {
+    expect(como).toMatch(/todavía no sabes a dónde va, primero llama a cotizar_envio sin lugar\. Si devuelve confirmar_ubicacion/);
+    expect(como).toMatch(/todavía no le des precio: ofrécele ese con la pregunta de la vez pasada del contexto del chat; si dice que sí, llama a cotizar_envio sin lugar con confirmada=true/);
+    expect(como).toMatch(/si dice que no, pregúntale su barriada o sector/);
+  });
+
+  // La dueña, 2026-12-10: «Puede preguntar antes el nombre exacto de la barriada, sí. Y me parece bien la ubicación exacta después.»
+  it("primero la barriada por texto (con su pregunta) y cotiza con ella; la ubicación exacta, para el chofer, cuando ya dijo que sí", () => {
+    expect(como).toMatch(/primero la barriada, la ubicación exacta después/);
     // Sin punto guardado, Odoo pide a dónde va: no es un error ni motivo para pasar a una vendedora.
-    expect(como).toMatch(/Si no trae ubicacion_guardada \(o te pide a dónde va el envío\), no es un error: pídele su ubicación como dice el contexto del chat/);
+    expect(como).toMatch(/Si devuelve sin_ubicacion \(o te pide a dónde va el envío\), no es un error: pregúntale por texto, en una sola pregunta corta, su barriada o sector \(la pregunta de la barriada del contexto del chat\) y cotiza con cotizar_envio con lo que escriba/);
+    expect(como).toMatch(/La ubicación exacta \(como dice el contexto del chat para este canal\) pídesela solo cuando ya dijo que sí \(que lo quiere con ese envío o que lo compra\): es para el chofer/);
+    expect(bloque("ultimo_recordatorio")).toMatch(/para el envío, primero la barriada y la ubicación exacta cuando ya dijo que sí/);
+  });
+
+  it("si lo retira en la tienda: ni barriada, ni ubicación, ni envío", () => {
+    expect(como).toMatch(/Retiro en tienda: si el cliente dice que lo recoge o lo retira en la tienda, no le preguntes la barriada ni la ubicación ni le cotices el envío/);
+  });
+
+  it("si se mudó o pide «mi ubicación actual», nunca la guardada: su barriada de ahora", () => {
+    expect(como).toMatch(/Si dice que se mudó, que ya no está allá, .*NUNCA uses la ubicación guardada ni llames a cotizar_envio con confirmada=true: pregúntale su barriada o sector de ahora/);
+  });
+
+  it("«¿sabes cuál es mi ubicación?» lo resuelve con cotizar_envio, sin pasar a una vendedora", () => {
+    expect(como).toMatch(/Si pregunta si sabes cuál es su ubicación .*llama a cotizar_envio sin lugar y dile solo la zona que traiga \(ubicacion_guardada o zona_de_entrega/);
+    expect(como).toMatch(/Eso lo resuelves tú: no pases la conversación a una vendedora por eso/);
+    expect(como).toMatch(/su ubicación o a dónde se le entrega sí la resuelves: con cotizar_envio/);
   });
 
   it("si el pedido va a otra casa, no pide la ubicación actual: el enlace con para_otra_casa (sin botón) y que busque la barriada o mueva el mapa", () => {
@@ -426,7 +447,11 @@ describe("la ubicación de entrega y las indicaciones para el chofer (el dueño,
       const c = contexto(canal);
       expect(c, canal).toContain(`«${PREGUNTA_DE_INDICACIONES}»`);
       expect(c, canal).toContain(`«${PREGUNTA_DE_LA_VEZ_PASADA}»`);
+      expect(c, canal).toContain(`la de la barriada, «${PREGUNTA_DE_LA_BARRIADA}»`);
+      expect(c, canal).toContain("Ubicación exacta en este canal (para el chofer, cuando ya dijo que sí):");
     }
+    expect(PREGUNTA_DE_LA_BARRIADA).toBe("📍 ¿En qué barriada o sector te lo llevamos?");
+    expect(FRASES_FIJAS_CON_ICONO, "la guardia de la salida le deja su ícono").toContain(PREGUNTA_DE_LA_BARRIADA);
     expect(PREGUNTA_DE_INDICACIONES).toBe("🏠 ¿Número de casa o indicaciones para el chofer?");
     expect(PREGUNTA_DE_LA_VEZ_PASADA).toBe("📍 ¿Te lo llevamos a [la zona], como la vez pasada?");
     for (const icono of ["🏠", "📍", "📎"]) expect(prompt, icono).not.toContain(icono);
@@ -460,6 +485,7 @@ describe("la ubicación de entrega y las indicaciones para el chofer (el dueño,
   it("lo que Juan le dirá (las preguntas, el precio con la de las indicaciones) no se toma por una copia del prompt", () => {
     const ctxFugas = { preciosProducto: new Set<number>(), cifrasConocidas: new Set<number>(), textoDelPrompt: promptParaFugas(cfg) };
     for (const frase of [
+      PREGUNTA_DE_LA_BARRIADA,
       PREGUNTA_DE_INDICACIONES,
       PREGUNTA_DEL_CLIP,
       "📍 ¿Te lo llevamos a Brisas del Golf, como la vez pasada?",

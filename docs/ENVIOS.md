@@ -311,6 +311,14 @@ cotización?»). Lo de Juan está en [JUAN.md](JUAN.md) › Reglas (3); aquí, l
   impuestos que diga la posición fiscal de la venta) en la cotización abierta de **esa** conversación y manda el PDF nuevo.
   Solo suma un lugar que `cotizar_envio` cotizó en esa misma conversación; con más de una cotización abierta, pregunta a
   cuál. Nunca toca una venta confirmada ni la de otro cliente.
+* **Con la casa ya marcada y la promoción vigente** (2026-12-10, `test_envio_con_casa_marcada`): `_dcasa_envio_poner`
+  (Juan, Andrés y la Zona de Ataque) pone el envío con `set_delivery_line` bajo el marcador de contexto `PONIENDO_ENVIO`,
+  para que la herencia de `dcasa_ubicacion` no marque la línea ni sume la promoción por su cuenta; la línea del envío es
+  la de envío que **no** es la de la promoción. Sin eso quedaban dos líneas «con lugar» y salía «El registro no existe»
+  (el mismo error que se vio en la otra tienda el 2026-12-01).
+* **Primero la barriada** (la dueña, 2026-12-10): para dar el costo basta la barriada o el sector escrito; la ubicación
+  exacta para el chofer se pide cuando el cliente ya dijo que sí ([UBICACION.md](UBICACION.md) › `cotizar_envio` sin
+  lugar).
 * **Frente a los premios de Socios** (la dueña, 2026-11-17): como el premio baja la compra medida (M6), podía
   hacerle perder la promoción y salirle más caro que su descuento. `_dcasa_promocion_si_la_compra_cambia(sin_itbms,
   con_itbms)` contesta «¿cómo quedaría la promoción si la compra fuera otra?» sin tocar nada, y devuelve lo que el

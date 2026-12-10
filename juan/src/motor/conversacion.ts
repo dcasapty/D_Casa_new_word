@@ -2217,6 +2217,7 @@ export class MotorConversacion {
       },
       fotosYaEnviadas: () => this.fotosEnviadas(),
       textoDelCliente: () => this.mensajes.textosDelCliente(8).join("\n"),
+      textoDeEsteTurno: () => textoReciente,
       sinArchivos: op.sinArchivos,
     });
 
