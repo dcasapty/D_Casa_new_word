@@ -249,16 +249,22 @@ function aBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-/** El cuerpo de la edición: SIEMPRE las instrucciones fijas, el cuarto como imagen 1 y el producto como imagen 2. */
-export function cuerpoDeMuse(p: PeticionCuarto): Record<string, unknown> {
-  return {
-    model: MUSE_MODELO,
-    prompt: INSTRUCCIONES_MUSE,
-    image: [{ image_url: aDataUrl(p.cuarto) }, { image_url: aDataUrl(p.producto) }],
-    n: 1,
-    response_format: "b64_json",
-    tool_enablement: TOOL_ENABLEMENT,
-  };
+/**
+ * El cuerpo de la edición, como lo pide la API de Meta («igual que `images.edit` de OpenAI»: se manda como formulario con
+ * las fotos como archivos, no como JSON): SIEMPRE las instrucciones fijas, el cuarto como imagen 1 y el producto como
+ * imagen 2. Solo los campos que la guía de Meta documenta para `POST /v1/images/edits` (model, prompt, image, n).
+ * Antes iba JSON con `image_url` y dos campos que la guía no menciona (`response_format`, `tool_enablement`): en
+ * producción Muse contestó 400 (2026-12-10, dos intentos). Si hace falta volver a pedirle a Muse que apague la búsqueda
+ * web y la terminal, se agrega solo cuando Meta confirme el campo.
+ */
+export function cuerpoDeMuse(p: PeticionCuarto): FormData {
+  const formulario = new FormData();
+  formulario.append("model", MUSE_MODELO);
+  formulario.append("prompt", INSTRUCCIONES_MUSE);
+  formulario.append("image[]", new Blob([p.cuarto.bytes], { type: p.cuarto.mime }), "cuarto.jpg");
+  formulario.append("image[]", new Blob([p.producto.bytes], { type: p.producto.mime }), "cama.jpg");
+  formulario.append("n", "1");
+  return formulario;
 }
 
 export type Pedir = (url: string, init: RequestInit) => Promise<Response>;
@@ -335,13 +341,16 @@ export async function previsualizarCuarto(p: PeticionCuarto, env: Env, d: DepsCu
   try {
     const r = await d.pedir(`${base}/images/edits`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${llave}` },
-      body: JSON.stringify(cuerpoDeMuse(p)),
+      // Sin `content-type`: el formulario lo pone solo, con su frontera.
+      headers: { authorization: `Bearer ${llave}` },
+      body: cuerpoDeMuse(p),
       signal: control.signal,
     });
     if (r.status === 429 || r.status === 402) return noPuede(503, "proveedor_apagado", "Muse Image no puede atender ahora (límite o saldo).");
     if (!r.ok) {
-      console.warn(`[juan] cuarto: Muse Image contestó ${r.status}`);
+      // El motivo que da Meta (texto corto, sin imágenes) para no volver a adivinar: queda en los registros.
+      const motivo = errorSinImagen(await r.text().catch(() => ""));
+      console.warn(`[juan] cuarto: Muse Image contestó ${r.status}${motivo ? `: ${motivo}` : ""}`);
       return noPuede(502, "error", `Muse Image contestó ${r.status}.`);
     }
     cobrada = true;

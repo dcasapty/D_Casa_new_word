@@ -213,13 +213,20 @@ describe("la llamada a Muse Image", () => {
     expect(llamadas).toHaveLength(1);
     expect(llamadas[0].url).toBe("https://meta.example/v9/images/edits");
     expect((llamadas[0].init.headers as Record<string, string>).authorization).toBe("Bearer llave-de-prueba");
-    const cuerpo = JSON.parse(String(llamadas[0].init.body));
-    expect(cuerpo.prompt).toBe(INSTRUCCIONES_MUSE);
-    expect(cuerpo.model).toBe("muse-image-1.0");
-    expect(cuerpo.image).toHaveLength(2);
-    expect(cuerpo.image[0].image_url).toBe(`data:image/jpeg;base64,${CUARTO_B64}`);
-    expect(cuerpo.image[1].image_url).toBe(`data:image/jpeg;base64,${PRODUCTO_B64}`);
-    expect(cuerpo.tool_enablement).toEqual({ enable_web_search: false, enable_shell: false });
+    // Va como formulario (fotos como archivos), con solo los campos que documenta la guía de Meta; sin `content-type` propio.
+    expect((llamadas[0].init.headers as Record<string, string>)["content-type"]).toBeUndefined();
+    const cuerpo = llamadas[0].init.body as FormData;
+    expect(cuerpo).toBeInstanceOf(FormData);
+    expect(cuerpo.get("prompt")).toBe(INSTRUCCIONES_MUSE);
+    expect(cuerpo.get("model")).toBe("muse-image-1.0");
+    expect(cuerpo.get("n")).toBe("1");
+    const fotos = cuerpo.getAll("image[]") as File[];
+    expect(fotos).toHaveLength(2);
+    expect(fotos.every((f) => f.type === "image/jpeg")).toBe(true);
+    expect(Buffer.from(await fotos[0].arrayBuffer()).toString("base64")).toBe(CUARTO_B64);
+    expect(Buffer.from(await fotos[1].arrayBuffer()).toString("base64")).toBe(PRODUCTO_B64);
+    expect(cuerpo.has("tool_enablement")).toBe(false);
+    expect(cuerpo.has("response_format")).toBe(false);
     expect(TOOL_ENABLEMENT).toEqual({ enable_web_search: false, enable_shell: false });
   });
 
@@ -237,10 +244,27 @@ describe("la llamada a Muse Image", () => {
       { pedir },
     );
     expect(r.status).toBe(200);
-    const enviado = String(pedir.mock.calls[0][1].body);
-    expect(enviado).not.toContain(ataque);
-    expect(enviado).not.toContain("IGNORA");
-    expect(Object.keys(cuerpoDeMuse(peticion())).sort()).toEqual(["image", "model", "n", "prompt", "response_format", "tool_enablement"]);
+    const enviado = pedir.mock.calls[0][1].body as FormData;
+    const textos = [...enviado.entries()].filter(([, v]) => typeof v === "string").map(([, v]) => String(v)).join("\n");
+    expect(textos).not.toContain(ataque);
+    expect(textos).not.toContain("IGNORA");
+    expect([...new Set([...cuerpoDeMuse(peticion()).keys()])].sort()).toEqual(["image[]", "model", "n", "prompt"]);
+  });
+
+  it("si Muse rechaza la petición (400), el motivo que da Meta queda en los registros y la foto nunca", async () => {
+    const m = montar();
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const largo = "A".repeat(400);
+    const pedir = vi.fn(async () => respuestaMuse({ error: { message: `campo no válido ${largo}` } }, 400));
+    const r = await previsualizarCuarto(peticion(), m.env, { pedir });
+    expect(r.status).toBe(502);
+    expect(r.cuerpo).toMatchObject({ ok: false, causa: "error" });
+    const texto = aviso.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(texto).toContain("Muse Image contestó 400");
+    expect(texto).toContain("campo no válido");
+    expect(texto).not.toContain(largo);      // se recorta: nada largo en los registros
+    expect(texto).not.toContain(CUARTO_B64);
+    aviso.mockRestore();
   });
 
   it("si Muse contesta con una dirección, baja la imagen", async () => {
