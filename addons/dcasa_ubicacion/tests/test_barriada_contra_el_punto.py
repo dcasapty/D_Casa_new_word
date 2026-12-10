@@ -5,7 +5,11 @@ revisión encontró que (1) cuando llegaba el punto, el envío se quedaba con el
 punto cayera a 45 km (y así también se ganaba la promoción escribiendo una barriada de otra zona); (2) con un punto de
 hoy en otro lugar, después del sí no se pedía la ubicación de ESTA entrega; (3) el mensaje del enlace volvía a
 preguntar «¿Te lo sumamos a tu pedido?» con el envío ya sumado; y (7) sin el PDF se perdía el pedido de la ubicación.
-Las pruebas del revisor están aquí con nombres propios; los lugares y precios son los del fixture de envíos."""
+Las pruebas del revisor están aquí con nombres propios; los lugares y precios son los del fixture de envíos.
+
+Segunda revisión (sobre aa42087): el clip miraba solo la venta más nueva; «igual» no miraba la promoción que el punto
+SÍ gana; con la venta confirmada se le hablaba del costo al cliente y se pasaba a una persona; la nota decía «desde la
+página del pedido» con el enlace de Juan; el precio corregido perdía los cargos aparte y el ITBMS."""
 import json
 from unittest.mock import patch
 
@@ -18,6 +22,8 @@ from .test_ubicacion_actual import CotizarComoJuan
 
 # Junto a «Amelia Ficticia» (San Miguelito, a 45 km): otro lugar de la tabla, mucho más caro que «Barrio Prueba».
 EN_AMELIA = (8.9607, -79.8607)
+EN_BARRIO_PRUEBA = (8.9001, -79.8001)     # Panamá Oeste (la promoción de prueba: gratis)
+EN_LOS_ENSAYOS = (8.9102, -79.8102)       # Panamá Oeste, más lejos (otro precio)
 
 
 def envio_de(orden):
@@ -126,14 +132,81 @@ class TestBarriadaContraElPunto(CotizarComoJuan):
         self.assertIn('pasar_a_vendedora', envio['instruccion'])
         self.assertNotIn('$', json.dumps(envio, ensure_ascii=False), 'sin ningún precio del envío')
 
-    def test_una_venta_confirmada_tampoco_se_toca(self):
+    def test_una_venta_confirmada_no_le_quita_el_precio_a_una_consulta_nueva(self):
+        """Segunda revisión (3): por el clip, una venta confirmada sin entregar no se toca ni tapa el precio del
+        punto."""
         orden, _sumado = self.sumar_la_barriada()
         orden.action_confirm()
         cambio, envio = self.llega_el_punto(EN_AMELIA)
-        self.assertEqual((cambio['estado'], cambio['motivo']), ('sin_cambiar', 'confirmada'))
+        self.assertIsNone(cambio)
+        self.assertEqual(envio_de(orden).dcasa_envio_lugar_id, self.barato, 'lo cobrado no se cambia')
+        self.assertEqual(envio['estado'], 'precio')
+        self.assertIn(self.precio_de(self.caro), envio['frase_para_el_cliente'])
+
+    def test_el_clip_corrige_la_cotizacion_con_envio_aunque_haya_otra_mas_nueva(self):
+        """Segunda revisión (1): con otra cotización más nueva sin envío, el clip miraba solo esa y el envío de lo
+        escrito se quedaba con su precio. Ahora elige la misma que el enlace de Juan."""
+        orden, _sumado = self.sumar_la_barriada()
+        nueva = self.cotizacion_de_la_conversacion()
+        self.assertNotEqual(nueva, orden)
+        self.assertEqual(self.env['brian.herramientas'].sudo()._ubic_cotizacion_con_envio(self.conv), orden)
+        cambio, envio = self.llega_el_punto(EN_AMELIA)
+        self.assertEqual((cambio['estado'], cambio['orden']), ('corregido', orden.name))
+        self.assertEqual(envio_de(orden).dcasa_envio_lugar_id, self.caro)
+        self.assertEqual(envio['cotizacion']['numero'], orden.name)
+
+    def test_el_mismo_precio_con_la_promocion_del_punto_se_corrige(self):
+        """Segunda revisión (2): lo escrito en Panamá (sin promoción) y el punto en Panamá Oeste (gratis hoy) cuestan lo
+        mismo en la tabla, pero el punto gana la promoción: no es «igual»."""
+        promocion_de_hoy(self.env)
+        capital = self.env['dcasa.envio.lugar'].sudo().create({
+            'name': 'Barriada de la Capital', 'tipo': 'barrio', 'dist': 'Panamá', 'prov': 'Panamá',
+            'corr': 'Santa Prueba', 'km': self.barato.km, 'peaje': False, 'estado': 'ok', 'lat': 9.30, 'lon': -79.40})
+        self.env.cr.execute('UPDATE dcasa_envio_lugar SET revisado = true WHERE id = %s', [capital.id])
+        capital.invalidate_recordset()
+        self.assertEqual(self.total(capital), self.total(self.barato), 'mismo precio en la tabla')
+        orden = self.cotizacion_de_la_conversacion()
+        orden.order_line.price_unit = 250
+        self.assertTrue(orden._dcasa_envio_poner(capital, self.total(capital))['puesto'])
+        self.assertFalse(orden.order_line.filtered('dcasa_promocion_envio_id'), 'Panamá: sin promoción')
+        cambio, _envio = self.llega_el_punto(EN_BARRIO_PRUEBA)
+        self.assertEqual(cambio['estado'], 'corregido')
         self.assertEqual(envio_de(orden).dcasa_envio_lugar_id, self.barato)
-        self.assertTrue(orden.message_ids.filtered(lambda m: 'la venta ya está confirmada' in (m.body or '')))
-        self.assertEqual(envio['estado'], 'envio_sin_cambiar')
+        self.assertTrue(orden.order_line.filtered('dcasa_promocion_envio_id'), 'la promoción del punto se aplica')
+
+    def test_corregido_y_luego_agregar_envio_deja_una_sola_promocion(self):
+        """Segunda revisión: corregido con el punto y después «sí, súmalo»: una sola línea de envío y una promoción."""
+        promocion_de_hoy(self.env)
+        ensayos = self.env['dcasa.envio.lugar'].search([('name', '=', 'Los Ensayos'), ('tipo', '=', 'corregimiento')],
+                                                       limit=1)
+        self.assertNotEqual(self.total(self.barato), self.total(ensayos))
+        orden = self.cotizacion_de_la_conversacion()
+        orden.order_line.price_unit = 250
+        self.sumar_la_barriada(orden=orden)
+        cambio, _envio = self.llega_el_punto(EN_LOS_ENSAYOS)
+        self.assertEqual(cambio['estado'], 'corregido')
+        self.herramienta('agregar_envio', lugar_id=ensayos.id)
+        promos = orden.order_line.filtered('dcasa_promocion_envio_id')
+        self.assertEqual(len(envio_de(orden)), 1)
+        self.assertEqual(envio_de(orden).price_unit, self.total(ensayos))
+        self.assertEqual(len(promos), 1)
+        self.assertEqual(promos.price_unit, -self.total(ensayos))
+
+    def test_el_precio_corregido_por_el_clip_dice_el_itbms_como_cotizar_envio(self):
+        """Segunda revisión (5): la frase corregida lleva lo que cotizar_envio dice después del precio."""
+        self.patch(type(self.env['sale.order']), '_dcasa_envio_lleva_itbms', lambda _self: True)
+        self.sumar_la_barriada()
+        _cambio, envio = self.llega_el_punto(EN_AMELIA)
+        self.assertEqual(envio['frase_para_el_cliente'].split(' Ya está así')[0],
+                         f'Con tu ubicación exacta el envío queda en {self.precio_de(self.caro)}. '
+                         'Al envío se le suma el ITBMS.')
+
+    def test_el_precio_corregido_por_el_enlace_dice_el_itbms(self):
+        self.patch(type(self.env['sale.order']), '_dcasa_envio_lleva_itbms', lambda _self: True)
+        self.sumar_la_barriada()
+        self.enlace_de_juan()._confirmar(*EN_AMELIA, 'gps', precision=10)
+        self.assertIn(f'el envío queda en {self.precio_de(self.caro)}. Al envío se le suma el ITBMS. Ya está así',
+                      self.lo_que_escribio_juan())
 
     # --- (1) y (3) el enlace (Instagram, Messenger, la API oficial) -------------------------------------------------
 
@@ -157,6 +230,33 @@ class TestBarriadaContraElPunto(CotizarComoJuan):
         self.assertNotIn('¿Te lo sumamos', texto, 'ese envío ya estaba sumado: no se le vuelve a preguntar')
         self.assertIn('Ya quedó para el chofer', texto)
         self.assertIn('Ya quedó para el chofer', self.lo_que_escribio_juan())
+
+    def test_el_enlace_de_la_venta_confirmada_no_habla_del_costo_ni_pasa_a_una_persona(self):
+        """Segunda revisión (3): el enlace del aviso al confirmar (o de «Sale hoy») con el punto en otro lugar: lo
+        cobrado no se cambia; al equipo, la nota con los dos lugares y precios; al cliente, solo que ya tenemos su
+        casa."""
+        orden, _sumado = self.sumar_la_barriada()
+        orden.action_confirm()
+        enlace, _url = self.env['dcasa.ubicacion.enlace']._crear(self.ficha, conversacion=self.conv,
+                                                                 creado_por='aviso', orden=orden)
+        enlace._confirmar(*EN_AMELIA, 'gps', precision=10)
+        escrito = self.lo_que_escribio_juan()
+        self.assertIn('Ya tenemos tu casa', escrito)
+        self.assertNotIn('costo del envío', escrito)
+        self.assertNotEqual(self.conv.estado, 'humano', 'no se pasa a una persona')
+        self.assertEqual(envio_de(orden).dcasa_envio_lugar_id, self.barato)
+        nota = orden.message_ids.filtered(lambda m: 'la venta ya está confirmada' in (m.body or ''))
+        self.assertTrue(nota)
+        for texto in ('Amelia Ficticia', 'Barrio Prueba', self.precio_de(self.caro)):
+            self.assertIn(texto, nota[0].body)
+
+    def test_la_nota_del_enlace_de_juan_no_dice_pagina_del_pedido(self):
+        """Segunda revisión (4)."""
+        orden, _sumado = self.sumar_la_barriada()
+        self.enlace_de_juan()._confirmar(*EN_AMELIA, 'gps', precision=10)
+        cuerpos = ' '.join(b or '' for b in orden.message_ids.mapped('body'))
+        self.assertNotIn('página del pedido', cuerpos)
+        self.assertIn('con el enlace que le mandamos por el chat', cuerpos)
 
     def test_el_enlace_con_un_pago_en_curso_pasa_a_una_vendedora(self):
         orden, _sumado = self.sumar_la_barriada()

@@ -212,7 +212,7 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
         # El ITBMS del envío: el del producto del transportista con la posición fiscal de la venta (M2).
         lleva_itbms = (orden or self.env['sale.order'])._dcasa_envio_lleva_itbms()
         itbms = ' Al envío se le suma el ITBMS.' if lleva_itbms else ''
-        desglose = (self._j_envio_desglose(tarjeta) + itbms.strip()).strip()
+        desglose = self._j_envio_detalle(tarjeta, lleva_itbms)
         if prometido and resultado['aplica']:
             normal = f'El envío a {self._j_envio_como_lo_ve(tarjeta)} cuesta normalmente {tarjeta["total_txt"]}.'
             frase = ' '.join(p for p in (normal, desglose, recordar(prometido, resultado)) if p)
@@ -252,6 +252,14 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
         lugar = respaldo(resultado, nombres=(tarjeta['nombre'], tarjeta.get('corr'), tarjeta.get('dist'), *de_su_zona),
                          cargos=cargos, lleva_itbms=lleva_itbms)
         return {'lugares': [lugar], 'total': total}
+
+    @classmethod
+    def _j_envio_detalle(cls, tarjeta, lleva_itbms):
+        """«Tarifa $45 + peaje $5. Al envío se le suma el ITBMS.»: lo que la frase del envío dice después del precio
+        (los cargos aparte y el ITBMS), o «». También lo usa ``dcasa_ubicacion`` cuando el punto exacto corrige el
+        envío, para que diga lo mismo."""
+        itbms = 'Al envío se le suma el ITBMS.' if lleva_itbms else ''
+        return (cls._j_envio_desglose(tarjeta) + itbms).strip()
 
     @staticmethod
     def _j_envio_desglose(tarjeta):

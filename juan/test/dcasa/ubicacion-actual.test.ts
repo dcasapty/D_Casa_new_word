@@ -129,6 +129,10 @@ describe("¿dice que no está en la ubicación guardada?", () => {
     "no, eso era antes, ahora estoy en Vacamonte",
     "nos fuimos a vivir a Chorrera",
     "estoy viviendo en otro sitio",
+    // Segunda revisión: decir que se mudó gana a «la misma».
+    "me mudé, pero en la misma barriada, otra casa",
+    "ya no vivo ahí, ahora vivo en la misma calle pero en otra casa",
+    "no es la misma casa, me mudé",
   ])("sí: «%s»", (t) => expect(diceQueNoEstaAhi(t)).toBe(true));
 
   it.each([
@@ -144,6 +148,9 @@ describe("¿dice que no está en la ubicación guardada?", () => {
     "sí, a la misma, mi dirección actual es la misma",
     "a donde estoy siempre, la misma casa de la otra vez",
     "si es la misma ubicación, no hay nueva dirección",
+    // Segunda revisión: estar ahora en otro sitio no es mudarse.
+    "ahora estoy en el trabajo, pero mándalo a mi casa de siempre",
+    "sí, ahora estamos en casa para recibirlo",
   ])("no: «%s»", (t) => expect(diceQueNoEstaAhi(t)).toBe(false));
 });
 

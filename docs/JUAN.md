@@ -298,8 +298,9 @@ Heredado del CRM de Baby Caleb y **ampliado con medios**. Service binding `PUENT
    *Revisión del 2026-12-10:* el **punto exacto manda sobre la barriada escrita**. Si cae en otro lugar con otro precio y
    la cotización se puede tocar (sin pago en curso, sin confirmar, envío puesto por Juan), se corrige sola y Juan dice
    «Con tu ubicación exacta el envío queda en $X» (la calculadora; promoción recalculada con el punto); si no se puede
-   tocar, nota en la venta con los dos lugares y precios, ningún precio al cliente y a una vendedora; con el mismo precio,
-   solo «ya quedó para el chofer». El enlace que se manda con el envío ya sumado va amarrado a esa cotización y nunca
+   tocar, nota en la venta con los dos lugares y precios, ningún precio al cliente y a una vendedora (con la venta ya
+   confirmada, solo la nota: al cliente «ya tenemos tu casa», sin costo ni vendedora); con el mismo precio y la misma
+   promoción, solo «ya quedó para el chofer». El enlace que se manda con el envío ya sumado va amarrado a esa cotización y nunca
    pregunta «¿Te lo sumamos?». Un punto de hoy en **otro** lugar no evita pedir la ubicación de esta entrega, y se pide
    aunque el PDF nuevo no salga. Con «me mudé» el Worker tampoco deja pasar un precio ya dado con el punto guardado
    (`por_ubicacion`), salvo el punto que compartió en ese mismo turno. Para un regalo u otra casa también va primero la

@@ -140,6 +140,10 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   también tapa el precio del punto guardado, `diceQueNoEstaAhi` sin los falsos positivos, regalo y envíos primero la
   barriada en el prompt, y sin PDF igual se pide la ubicación. Sabido y sin tocar: no manda PDF nuevo al corregir, y
   pasar a retiro en tienda no quita el envío ya sumado ([UBICACION.md](UBICACION.md) › `cotizar_envio` sin lugar).
+- **Segunda revisión (mismo día):** el clip elige la misma cotización que el enlace (la abierta con envío, no la más
+  nueva), «igual» exige también la misma promoción de hoy con el punto, la venta confirmada no le habla del costo al
+  cliente ni pasa a una persona (solo la nota), la nota del enlace de Juan ya no dice «página del pedido», la frase
+  corregida lleva los cargos y el ITBMS como `cotizar_envio`, y «me mudé» gana a «la misma».
 - **Sigue:** unir a `claude/upbeat-knuth-ttio4t`, CI a staging, producción con respaldo y Desplegar Juan (Odoo y Worker
   juntos; el Worker puede ir antes sin riesgo: solo manda `confirmada` si Odoo la declara).
 
