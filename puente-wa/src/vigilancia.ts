@@ -6,6 +6,7 @@
 // destruir el contenedor). Aparte y puro para poder probarlo a fondo.
 
 import { latidosParaReiniciar, type Veredicto } from "./comun";
+import { normalizarSordera, sorderaNueva, type EstadoSordera } from "./sordera";
 
 /** Lo último que el contenedor dijo de su memoria y su procesador (sobrevive a su muerte: contenedor/lib/metricas.mjs). */
 export interface UltimasMetricas {
@@ -65,6 +66,8 @@ export interface Diario {
    */
   salidasPropias: number;
   ultimaSalidaPropia: { codigo: number; motivo: string; en: string } | null;
+  /** El detector de «conectado pero sordo» (src/sordera.ts). */
+  sordera: EstadoSordera;
 }
 
 export function diarioNuevo(ahora = new Date()): Diario {
@@ -91,6 +94,7 @@ export function diarioNuevo(ahora = new Date()): Diario {
     ultimoFalloDeCopia: null,
     salidasPropias: 0,
     ultimaSalidaPropia: null,
+    sordera: sorderaNueva(),
   };
 }
 
@@ -102,6 +106,7 @@ export function normalizarDiario(guardado: Partial<Diario> | undefined | null, a
   const base = diarioNuevo(ahora);
   if (!guardado) return base;
   const d = { ...base, ...guardado };
+  d.sordera = normalizarSordera(guardado.sordera);
   if (typeof d.salidasPropias !== "number" || !Number.isFinite(d.salidasPropias)) d.salidasPropias = 0;
   return d;
 }

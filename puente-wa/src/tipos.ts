@@ -40,6 +40,9 @@ export interface Env {
   VERIFICAR_NUMERO_FRIO?: string;
   /** Chat de Telegram de la dueña para los avisos de caída. */
   ALERTA_TELEGRAM_CHAT?: string;
+  /** «Conectado pero sordo» (src/sordera.ts): cuántos mensajes ilegibles, y en cuántos minutos, hacen reiniciar. */
+  SORDERA_ILEGIBLES?: string;
+  SORDERA_MINUTOS?: string;
   ALERTA_MINUTOS?: string;
   ALERTA_REAVISO_MINUTOS?: string;
   /** «on» sube además la copia diaria a R2 (necesita el bucket COPIAS). */
@@ -63,6 +66,10 @@ export interface PuenteStub {
   >;
   /** Borra la sesión entera, guardando antes una copia restaurable. */
   borrarSesion(epoca: string | null): Promise<{ ok: true; borradas: number; copia: string | null } | Fallo>;
+  /** Mensajes que llegaron y no se pudieron abrir (src/sordera.ts). Solo del contenedor vigente. */
+  anotarIlegibles(n: number, epoca: string | null): Promise<{ ok: true } | Fallo>;
+  /** Un mensaje de cliente que Juan sí recibió (solo una cuenta). */
+  anotarEntregado(): Promise<void>;
   enviadosRecientes(): Promise<{ id: string; ts: number }[]>;
   marcarEntrante(celular: string): Promise<void>;
   encolarPendiente(cuerpo: string): Promise<number>;

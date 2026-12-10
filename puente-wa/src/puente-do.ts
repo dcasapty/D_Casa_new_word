@@ -48,6 +48,7 @@ import {
 import { entregarAJuan } from "./juan";
 import { armarArchivo, debeCopiar, leerArchivo, subirCopiaR2, type ArchivoDeCopia } from "./respaldo";
 import type { Env, Fallo } from "./tipos";
+import { evaluarSordera, inicioDeLaVentana, leerConfigSordera } from "./sordera";
 import { aplicarVigilancia, normalizarDiario, resumirEstado, type Diario, type UltimasMetricas } from "./vigilancia";
 import { validarEnviar } from "../contenedor/lib/contrato.mjs";
 import { clasificarLlaves } from "../contenedor/lib/llaves.mjs";
@@ -369,6 +370,22 @@ export class PuenteWa extends Container<Env> {
       const alerta = evaluarAlerta(veredicto === "sano" ? previo : diario, veredicto, ahora, leerConfigAlerta(this.env), bloqueo);
       if (alerta) diario = { ...diario, ...despuesDeAvisar(diario, alerta, ahora) };
 
+      // «Conectado pero sordo» (src/sordera.ts): a cualquier hora, mire lo que mire el resto.
+      const avisos: string[] = [];
+      const alm = await this.#alm();
+      const cfgSordera = leerConfigSordera(this.env as unknown as Record<string, unknown>);
+      const desdeSordera = inicioDeLaVentana(diario.sordera, ahora, cfgSordera);
+      const sordera = evaluarSordera(
+        { ilegibles: alm.lecturaDesde(desdeSordera).ilegibles, legibles: alm.actividadDesde(desdeSordera).entrantes },
+        diario.sordera,
+        ahora,
+        cfgSordera,
+        Boolean(diario.ultimaConexionVista) || alm.hayCreds(),
+      );
+      diario.sordera = sordera.estado;
+      for (const a of sordera.avisos) avisos.push(a.texto);
+      const reiniciarPorSordera = sordera.accion === "reiniciar" && accion !== "reiniciar";
+
       if (ahora - this.#ultimoMantenimiento >= MANTENIMIENTO_CADA_MS) {
         this.#ultimoMantenimiento = ahora;
         (await this.#alm()).podarActividad();
@@ -378,6 +395,7 @@ export class PuenteWa extends Container<Env> {
       await this.ctx.storage.put("diario", diario);
 
       if (alerta) await this.#avisar(alerta.texto);
+      for (const aviso of avisos) await this.#avisar(aviso);
 
       if (accion === "reiniciar") {
         // El martillo. Sale gratis en credenciales —viven en el Durable Object— y cuesta una resincronización.
@@ -386,6 +404,16 @@ export class PuenteWa extends Container<Env> {
           await this.destroy();
         } catch {
           /* destruir algo que ya no existe no es un error que valga propagar */
+        }
+        await this.#arrancar(true);
+      } else if (reiniciarPorSordera) {
+        // Sordo: lo que tiene en memoria ya no coincide con lo guardado. Reiniciar con época nueva lo obliga a releer la
+        // sesión guardada (no hace falta QR). Una sola vez: si después sigue sordo, se avisa (src/sordera.ts).
+        console.log(`conectado pero sin poder abrir los mensajes: se reinicia el contenedor (reinicio por sordera n.º ${diario.sordera.reinicios})`);
+        try {
+          await this.destroy();
+        } catch {
+          /* ya estaba apagado */
         }
         await this.#arrancar(true);
       } else if (accion === "pedir_reconexion") {
@@ -491,6 +519,7 @@ export class PuenteWa extends Container<Env> {
         const r = await entregarAJuan(this.env, p.cuerpo);
         if (r.ok || (r.definitivo && [400, 413, 422].includes(r.status))) {
           alm.borrarPendiente(p.id);
+          if (r.ok) alm.anotarLectura({ entregados: 1 });
           this.#drenajeFallos = 0;
           continue;
         }
@@ -634,6 +663,25 @@ export class PuenteWa extends Container<Env> {
 
   async encolarPendiente(cuerpo: string): Promise<number> {
     return (await this.#alm()).encolarPendiente(cuerpo);
+  }
+
+  /**
+   * El contenedor avisa que llegaron `n` mensajes que no pudo abrir (contenedor/lib/ilegibles.mjs). Solo cuenta el del
+   * contenedor vigente: uno con la época vieja es justo el que ya está saliendo (sus escrituras dan 409).
+   */
+  async anotarIlegibles(n: number, epoca: string | null): Promise<{ ok: true } | Fallo> {
+    if (!this.#epocaVigente(epoca)) return obsoleto();
+    (await this.#alm()).anotarLectura({ ilegibles: n });
+    return { ok: true };
+  }
+
+  /** Un mensaje de cliente que Juan SÍ recibió (lo anota el router tras entregarlo). Solo una cuenta. */
+  async anotarEntregado(): Promise<void> {
+    try {
+      (await this.#alm()).anotarLectura({ entregados: 1 });
+    } catch (e) {
+      console.error("lectura:", enmascarar(e instanceof Error ? e.message : String(e)));
+    }
   }
 
   // ── Envío con ritmo y topes ──────────────────────────────────────────────
@@ -867,12 +915,38 @@ export class PuenteWa extends Container<Env> {
         ultimaR2: diario.ultimaCopiaR2,
         ultimoFallo: diario.ultimoFalloDeCopia,
       },
+      // ¿Puede abrir lo que le llega? (src/sordera.ts). Solo cuentas: mensajes que no se pudieron abrir, mensajes abiertos y
+      // mensajes entregados a Juan, en la ventana del detector y en la última hora.
+      lectura: this.#lectura(alm, diario, ahora),
       pendientes: alm.contarPendientes(),
       cuotas: this.#cuotasEnUso(alm, ahora),
       aviso_telegram: {
         configurado: Boolean(this.env.TELEGRAM_BOT_TOKEN_JUAN && this.env.ALERTA_TELEGRAM_CHAT),
         activo: diario.avisoActivo,
       },
+    };
+  }
+
+  #lectura(alm: Almacen, diario: Diario, ahora: number) {
+    const cfg = leerConfigSordera(this.env as unknown as Record<string, unknown>);
+    const desde = ahora - cfg.minutos * 60_000;
+    const ventana = alm.lecturaDesde(desde);
+    const hora = alm.lecturaDesde(ahora - HORA_MS);
+    const s = diario.sordera;
+    return {
+      ventana_min: cfg.minutos,
+      ilegibles: ventana.ilegibles,
+      legibles: alm.actividadDesde(desde).entrantes,
+      entregados_a_juan: ventana.entregados,
+      ilegibles_ultima_hora: hora.ilegibles,
+      legibles_ultima_hora: alm.actividadDesde(ahora - HORA_MS).entrantes,
+      entregados_ultima_hora: hora.entregados,
+      ultimo_ilegible: hora.ultimoIlegibleEn ? new Date(hora.ultimoIlegibleEn).toISOString() : null,
+      umbral: { ilegibles: cfg.ilegibles, minutos: cfg.minutos },
+      // Qué hizo el detector: reiniciado y en observación, pidiendo QR, y cuántos reinicios por sordera hubo.
+      reinicios_por_sordera: s.reinicios,
+      reiniciado_por_sordera: s.reinicioEn ? new Date(s.reinicioEn).toISOString() : null,
+      pide_qr: s.avisoQrEn !== null,
     };
   }
 

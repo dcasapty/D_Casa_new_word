@@ -21,6 +21,8 @@ function stubFalso(sobre: Partial<Record<keyof PuenteStub, any>> = {}) {
     borrarSesion: f({ ok: true, borradas: 4, copia: "2026-10-09T03-17-00Z" }),
     presencia: f({ status: 200, cuerpo: { ok: true, mostrado: true } }),
     marcarEntrante: f(undefined),
+    anotarIlegibles: f({ ok: true }),
+    anotarEntregado: f(undefined),
     encolarPendiente: f(7),
     estadoPublico: f({ ok: true, estado: "conectado", conectado: true }),
     qr: f({ status: 200, cuerpo: { qr: "data:image/png;base64,QQQ" } }),
@@ -369,6 +371,35 @@ describe("/puente/*: lo que llama el contenedor", () => {
     expect(await cuerpo(await puente(envBase(), stub, "/puente/enviados"))).toEqual({ ids: [{ id: "A", ts: 1 }] });
   });
 
+  describe("ilegibles: el contenedor cuenta lo que no pudo abrir", () => {
+    it("pasa la cuenta y la época al Durable Object", async () => {
+      const stub = stubFalso();
+      const r = await puente(envBase(), stub, "/puente/ilegibles", { method: "POST", body: JSON.stringify({ n: 3 }), epoca: "7" });
+      expect(r.status).toBe(200);
+      expect(stub.anotarIlegibles).toHaveBeenCalledWith(3, "7");
+    });
+    it("una cuenta inválida es 400 (y no se anota)", async () => {
+      const stub = stubFalso();
+      for (const n of [0, -1, 1.5, 1001, "3", null]) {
+        const r = await puente(envBase(), stub, "/puente/ilegibles", { method: "POST", body: JSON.stringify({ n }) });
+        expect(r.status, String(n)).toBe(400);
+      }
+      expect((await puente(envBase(), stub, "/puente/ilegibles", { method: "POST", body: "no es json" })).status).toBe(400);
+      expect(stub.anotarIlegibles).not.toHaveBeenCalled();
+    });
+    it("de un contenedor que ya no es el vigente: 409", async () => {
+      const stub = stubFalso({ anotarIlegibles: vi.fn(async () => ({ ok: false, status: 409, error: "Escritor obsoleto" })) });
+      const r = await puente(envBase(), stub, "/puente/ilegibles", { method: "POST", body: JSON.stringify({ n: 1 }) });
+      expect(r.status).toBe(409);
+    });
+    it("sin el token del contenedor no se acepta", async () => {
+      const stub = stubFalso();
+      const r = await pedir(envBase(), stub, "/puente/ilegibles", { method: "POST", body: JSON.stringify({ n: 1 }), token: null });
+      expect(r.status).toBe(401);
+      expect(stub.anotarIlegibles).not.toHaveBeenCalled();
+    });
+  });
+
   describe("entrante: del contenedor hacia el Worker juan", () => {
     const mensaje = (extra: Record<string, unknown> = {}) =>
       JSON.stringify(construirWebhook({ idMensaje: "A1", de: "50760261919", nombre: "Karen", tipo: "texto", texto: "Hola", ts: Date.UTC(2026, 9, 9), propio: false, ...extra } as any));
@@ -385,12 +416,26 @@ describe("/puente/*: lo que llama el contenedor", () => {
       expect(enviada.headers.get("x-wa-token")).toBe(TOKEN);
       expect(await enviada.text()).toBe(c);
       expect(stub.marcarEntrante).toHaveBeenCalledWith("50760261919");
+      expect(stub.anotarEntregado).toHaveBeenCalledOnce(); // la mitad «sí le llegó» del detector de sordera
     });
 
-    it("lo que escribe la vendedora (propio:true) NO marca al cliente", async () => {
+    it("lo que escribe la vendedora (propio:true) NO marca al cliente ni cuenta como entregado de cliente", async () => {
       const stub = stubFalso();
       await puente(envBase(), stub, "/puente/entrante", { method: "POST", body: mensaje({ propio: true, nombre: null }) });
       expect(stub.marcarEntrante).not.toHaveBeenCalled();
+      expect(stub.anotarEntregado).not.toHaveBeenCalled();
+    });
+
+    it("si contar lo entregado falla, la entrega a Juan sale igual (contar es una ayuda)", async () => {
+      const stub = stubFalso({ anotarEntregado: vi.fn(async () => { throw new Error("sql roto"); }) });
+      const r = await puente(envBase(), stub, "/puente/entrante", { method: "POST", body: mensaje() });
+      expect(r.status).toBe(200);
+    });
+
+    it("si Juan no recibe el mensaje, no cuenta como entregado", async () => {
+      const stub = stubFalso();
+      await puente(envBase({ JUAN: juanQue(500) }), stub, "/puente/entrante", { method: "POST", body: mensaje() });
+      expect(stub.anotarEntregado).not.toHaveBeenCalled();
     });
 
     it("si Juan no está disponible, el mensaje NO se pierde: se guarda y se responde 202", async () => {

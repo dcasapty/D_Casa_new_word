@@ -173,6 +173,21 @@ async function rutasDelContenedor(request: Request, env: Env, s: PuenteStub, rut
     return r.ok ? json(200, r) : json(r.status, { error: r.error });
   }
 
+  // Mensajes que llegaron y no se pudieron abrir (contenedor/lib/ilegibles.mjs): solo una cuenta, para el detector de
+  // «conectado pero sordo» (src/sordera.ts). Nunca trae el mensaje ni quién lo mandó.
+  if (ruta === "/puente/ilegibles" && request.method === "POST") {
+    let cuerpo: any;
+    try {
+      cuerpo = await request.json();
+    } catch {
+      return json(400, { error: "El cuerpo no es JSON." });
+    }
+    const n = cuerpo?.n;
+    if (!Number.isInteger(n) || n < 1 || n > 1000) return json(400, { error: "Se esperaba { n } entre 1 y 1000." });
+    const r = await s.anotarIlegibles(n, epoca);
+    return r.ok ? json(200, { ok: true }) : json(r.status, { error: r.error });
+  }
+
   // Los ids que el puente ya envió: el contenedor los carga al arrancar para no tomar el
   // eco de un mensaje suyo por una respuesta escrita por una persona.
   if (ruta === "/puente/enviados" && request.method === "GET") {
@@ -195,7 +210,17 @@ async function rutasDelContenedor(request: Request, env: Env, s: PuenteStub, rut
     if (payload.propio !== true) await s.marcarEntrante(String(payload.de)).catch(() => {});
 
     const r = await entregarAJuan(env, texto);
-    if (r.ok) return json(200, { ok: true, entregado: true });
+    if (r.ok) {
+      // Lo que sí le llegó a Juan (la otra mitad de la cuenta del detector de sordera). Contar nunca frena la entrega.
+      if (payload.propio !== true) {
+        try {
+          await s.anotarEntregado();
+        } catch {
+          /* contar es una ayuda */
+        }
+      }
+      return json(200, { ok: true, entregado: true });
+    }
     // Un cuerpo que Juan rechaza por malformado no se arregla repitiendo: no se guarda.
     if (r.definitivo && [400, 413, 422].includes(r.status)) {
       return json(422, { ok: false, error: r.motivo, juan_status: r.status });

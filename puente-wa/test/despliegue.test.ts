@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { leerConfigSordera, SORDERA_POR_DEFECTO } from "../src/sordera";
 
 // Guardas de lo que NO se puede probar ejecutándolo (no se despliega nada): la configuración de Cloudflare, el
 // workflow, la imagen del contenedor y la higiene de secretos. Si alguien rompe una de estas reglas, falla aquí.
@@ -103,6 +104,14 @@ describe("wrangler.jsonc: producción y staging", () => {
       for (const secreto of ["WA_TOKEN", "WA_SESION_CLAVE", "WA_SESION_CLAVE_ANTERIOR", "TELEGRAM_BOT_TOKEN_JUAN", "ALERTA_TELEGRAM_CHAT"]) {
         expect(c).not.toHaveProperty(secreto);
       }
+    }
+  });
+
+  it("el detector de «conectado pero sordo» viene encendido en los dos entornos, con los umbrales de siempre", () => {
+    for (const v of [wrangler.vars, wrangler.env.staging.vars]) {
+      expect(leerConfigSordera(v)).toMatchObject({ ilegibles: SORDERA_POR_DEFECTO.ilegibles, minutos: SORDERA_POR_DEFECTO.minutos });
+      expect(v.SORDERA_ILEGIBLES).toBe("5");
+      expect(v.SORDERA_MINUTOS).toBe("10");
     }
   });
 

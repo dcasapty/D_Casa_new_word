@@ -31,10 +31,11 @@ import { ColaLlena, EsperaAgotada, crearCola } from "./lib/cola.mjs";
 import { validarEnviar } from "./lib/contrato.mjs";
 import { armarEntrante, descargarConTope } from "./lib/entrante.mjs";
 import { enviarSecuencia } from "./lib/envio.mjs";
+import { vigilarDescifrado } from "./lib/ilegibles.mjs";
 import { clasificarLlaves } from "./lib/llaves.mjs";
 import { LIMITE_SALIENTE, MIMES_SALIENTES, nombreSeguro } from "./lib/medios.mjs";
 import { VENTANA_MS, crearMedidor, crearSerie } from "./lib/metricas.mjs";
-import { enmascarar, resolverDestino, sinDispositivo } from "./lib/numeros.mjs";
+import { enmascarar, esChatDeUnaPersona, resolverDestino, sinDispositivo } from "./lib/numeros.mjs";
 import { crearRegistroDeEnvios, decidirUpsert } from "./lib/propios.mjs";
 import { RITMO_POR_DEFECTO } from "./lib/ritmo.mjs";
 import { SALIDA_LLAVES, SALIDA_MEMORIA } from "./lib/salida.mjs";
@@ -139,6 +140,8 @@ export const ESPERAS_DE_ENTREGA_MS = Object.freeze([0, 2000, 6000, 20_000, 60_00
 
 /** Cuántos ids de mensajes entrantes se recuerdan para no entregar dos veces el mismo. */
 const VISTOS_MAX = 1000;
+/** Cuántos ids de mensajes ilegibles se recuerdan (para contar cada uno una vez aunque llegue por dos lados). */
+const ILEGIBLES_RECORDADOS = 500;
 
 const HORA_MS = 60 * 60_000;
 
@@ -207,6 +210,7 @@ export function crearNucleo(deps) {
     trafico: crearSerie(),
     lotesSoloPreKeys: crearSerie(),
     mensajes: crearSerie(),
+    ilegibles: crearSerie(),
   };
 
   /**
@@ -224,6 +228,9 @@ export function crearNucleo(deps) {
 
   /** Cuándo se programó cada reconexión de la última hora (ms): muchas seguidas es un bucle. @type {number[]} */
   const reconexionesRecientes = [];
+
+  /** El logger que ve Baileys: igual al de siempre, pero cuenta los «failed to decrypt message» (lib/ilegibles.mjs). */
+  const loggerBaileys = vigilarDescifrado(logger, (llave) => alIlegible(llave));
 
   // ── Estado observable ────────────────────────────────────────────────────
 
@@ -276,6 +283,12 @@ export function crearNucleo(deps) {
     saliendo: /** @type {string | null} */ (null),
     /** Mensajes de clientes que el Worker recibió (entregados de verdad, no solo llegados). */
     mensajesProcesados: 0,
+    /**
+     * Mensajes de clientes que LLEGARON pero no se pudieron abrir (descifrar). Pocos y sueltos es normal (alguien que
+     * reinstaló WhatsApp); muchos seguidos es un puente sordo: el Worker lo vigila (src/sordera.ts).
+     */
+    mensajesIlegibles: 0,
+    ultimoIlegibleEn: /** @type {string | null} */ (null),
     /** Cuándo llegó el último mensaje de un cliente (ISO). */
     ultimoMensajeEn: /** @type {string | null} */ (null),
   };
@@ -297,6 +310,53 @@ export function crearNucleo(deps) {
   /** @param {string} motivo */
   function ignorar(motivo) {
     estado.ignorados[motivo] = (estado.ignorados[motivo] ?? 0) + 1;
+  }
+
+  // ── Mensajes que llegaron y no se pudieron abrir (2026-12-10) ──────────────
+
+  /** Los ids ya contados: el mismo mensaje puede llegar por el logger y por `messages.upsert`. */
+  const ilegiblesVistos = new Set();
+  /** Cuántos faltan por avisarle al Worker, y si hay un aviso viajando (se juntan: nunca uno por mensaje en una avalancha). */
+  let ilegiblesPorAvisar = 0;
+  let avisandoIlegibles = false;
+
+  /**
+   * Un mensaje de un cliente que no se pudo descifrar. Solo chats de una persona y solo lo que escribe otra persona (un
+   * grupo o un estado que no se abre no dice nada de las llaves del negocio).
+   * @param {{ id?: string, remoteJid?: string, fromMe?: boolean } | null | undefined} llave
+   */
+  function alIlegible(llave) {
+    const id = llave?.id;
+    if (!id || llave?.fromMe || !esChatDeUnaPersona(llave?.remoteJid)) return;
+    if (ilegiblesVistos.has(id)) return;
+    ilegiblesVistos.add(id);
+    if (ilegiblesVistos.size > ILEGIBLES_RECORDADOS) ilegiblesVistos.delete(ilegiblesVistos.values().next().value);
+    estado.mensajesIlegibles += 1;
+    estado.ultimoIlegibleEn = new Date().toISOString();
+    series.ilegibles.sumar(1);
+    ilegiblesPorAvisar += 1;
+    if (!avisandoIlegibles) avisarIlegibles().catch(() => {});
+  }
+
+  /**
+   * Le cuenta al Worker cuántos llegaron ilegibles (`POST /puente/ilegibles`). Es el Worker quien guarda la cuenta (la del
+   * contenedor muere con él) y decide si reiniciar o avisar. Un aviso que no llega se pierde: es una cuenta.
+   */
+  async function avisarIlegibles() {
+    avisandoIlegibles = true;
+    try {
+      while (ilegiblesPorAvisar > 0) {
+        const n = ilegiblesPorAvisar;
+        ilegiblesPorAvisar = 0;
+        try {
+          await puente("/puente/ilegibles", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ n }) });
+        } catch {
+          /* la cuenta del contenedor sigue en /estado */
+        }
+      }
+    } finally {
+      avisandoIlegibles = false;
+    }
   }
 
   // ── Un escritor que ya no es el vigente se retira ────────────────────────
@@ -566,9 +626,10 @@ export function crearNucleo(deps) {
         // Las llaves de Signal pasan por la caché en memoria de Baileys (si la librería la trae): sin ella
         // cada mensaje cuesta varios viajes al Worker. Hay un solo escritor, así que no puede quedar atrás.
         auth: baileys.makeCacheableSignalKeyStore
-          ? { creds: state.creds, keys: baileys.makeCacheableSignalKeyStore(state.keys, logger) }
+          ? { creds: state.creds, keys: baileys.makeCacheableSignalKeyStore(state.keys, loggerBaileys) }
           : state,
-        logger,
+        // El de siempre, pero cuenta los mensajes que no se pudieron descifrar (lib/ilegibles.mjs).
+        logger: loggerBaileys,
         browser: navegador,
         syncFullHistory: false,
         // No marcarse «en línea» al conectar: si el puente se anuncia en línea, el
@@ -1052,6 +1113,8 @@ export function crearNucleo(deps) {
       });
       if (decision.accion === "ignorar") {
         ignorar(decision.motivo);
+        // «Conectado pero sordo»: el mensaje llegó y no se pudo abrir (lib/ilegibles.mjs).
+        if (decision.motivo === "ilegible") alIlegible(msg.key);
         continue;
       }
       const id = msg.key.id;
@@ -1096,7 +1159,7 @@ export function crearNucleo(deps) {
       candidatos: await nombresDelChat(s, msg),
       // En tramos y con tope (lib/entrante.mjs): un video de 200 MB ya no se baja entero antes de descartarlo.
       descargarMedio: (m, { maxBytes }) =>
-        descargarConTope(() => baileys.downloadMediaMessage(m, "stream", {}, { logger, reuploadRequest: s.updateMediaMessage }), { maxBytes }),
+        descargarConTope(() => baileys.downloadMediaMessage(m, "stream", {}, { logger: loggerBaileys, reuploadRequest: s.updateMediaMessage }), { maxBytes }),
     });
     if (!armado) {
       ignorar("sin_contenido");
@@ -1378,6 +1441,10 @@ export function crearNucleo(deps) {
         recibidos: estado.mensajesRecibidos,
         procesados: estado.mensajesProcesados,
         enLaVentana: series.mensajes.total(),
+        // Los que llegaron y no se pudieron abrir (lib/ilegibles.mjs): si suben y los de arriba no, está sordo.
+        ilegibles: estado.mensajesIlegibles,
+        ilegiblesEnLaVentana: series.ilegibles.total(),
+        ultimoIlegibleEn: estado.ultimoIlegibleEn,
         minutosDesdeElUltimo: ultimo === null ? null : Math.floor((ahora - ultimo) / 60_000),
       },
       colas: { entrantes: colaEntrantes.pendientes, envios: colaEnvios.pendientes },

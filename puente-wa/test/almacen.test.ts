@@ -377,6 +377,29 @@ describe("blindaje: borrar la sesión entera", () => {
   });
 });
 
+describe("lectura: lo que llegó y no se pudo abrir (solo cuentas)", () => {
+  it("suma ilegibles y entregados por minuto, desde cuando se pida, y se poda a las 48 h", async () => {
+    const { almacen: a, reloj } = await montar();
+    a.anotarLectura({ ilegibles: 2 });
+    a.anotarLectura({ entregados: 1 });
+    reloj.t += 5 * 60_000;
+    a.anotarLectura({ ilegibles: 3, entregados: 4 });
+    expect(a.lecturaDesde(reloj.t - 10 * 60_000)).toEqual({ ilegibles: 5, entregados: 5, ultimoIlegibleEn: Math.floor(reloj.t / 60_000) * 60_000 });
+    expect(a.lecturaDesde(reloj.t - 60_000)).toMatchObject({ ilegibles: 3, entregados: 4 });
+    reloj.t += 49 * HORA;
+    a.podarActividad();
+    expect(a.lecturaDesde(0)).toEqual({ ilegibles: 0, entregados: 0, ultimoIlegibleEn: null });
+  });
+
+  it("un Durable Object con datos de antes recibe la tabla nueva sin migrar (CREATE TABLE IF NOT EXISTS)", async () => {
+    const { bd } = await montar();
+    bd.sql.exec("DROP TABLE wa_lectura");
+    iniciarEsquema(bd.sql);
+    iniciarEsquema(bd.sql);
+    expect(bd.volcado("wa_lectura")).toBe("[]");
+  });
+});
+
 describe("actividad de la sesión (solo cuentas, minuto a minuto)", () => {
   it("suma por clase dentro del minuto y desde cuando se pida; ni una llave ni un valor se guarda", async () => {
     const { almacen: a, bd, reloj } = await montar();

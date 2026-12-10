@@ -13,6 +13,8 @@
 //   wa_pendientes  mensajes entrantes que Juan no pudo recibir (se reintentan)
 //   wa_actividad   qué escribió la sesión, minuto a minuto (solo CUENTAS, nunca llaves): la señal de «está trabajando»
 //                  contra «da vueltas reponiendo pre-keys»
+//   wa_lectura     mensajes que llegaron y NO se pudieron abrir, y los entregados a Juan, minuto a minuto (solo cuentas):
+//                  el detector de «conectado pero sordo» (src/sordera.ts)
 //
 // El acceso al SQL va por una interfaz mínima (`SqlLike`) para poder probarlo con el
 // SQLite de Node sin Cloudflare.
@@ -117,6 +119,8 @@ export function iniciarEsquema(sql: SqlLike): void {
        trafico INTEGER NOT NULL DEFAULT 0, lotes_solo_prekeys INTEGER NOT NULL DEFAULT 0,
        creds INTEGER NOT NULL DEFAULT 0, entrantes INTEGER NOT NULL DEFAULT 0,
        ultimo_progreso_en INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS wa_lectura (
+       minuto INTEGER PRIMARY KEY, ilegibles INTEGER NOT NULL DEFAULT 0, entregados INTEGER NOT NULL DEFAULT 0)`,
   ];
   // Una sentencia por llamada: no se depende de que `exec` admita varias.
   for (const s of sentencias) sql.exec(s);
@@ -375,9 +379,36 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     }));
   }
 
-  /** Olvida la actividad de hace más de 48 h: nada crece sin límite. */
+  /** Olvida la actividad (y la lectura) de hace más de 48 h: nada crece sin límite. */
   function podarActividad(): void {
-    sql.exec("DELETE FROM wa_actividad WHERE minuto < ?", Math.floor((ahora() - ACTIVIDAD_MS) / 60_000));
+    const minuto = Math.floor((ahora() - ACTIVIDAD_MS) / 60_000);
+    sql.exec("DELETE FROM wa_actividad WHERE minuto < ?", minuto);
+    sql.exec("DELETE FROM wa_lectura WHERE minuto < ?", minuto);
+  }
+
+  // ── Lectura: lo que llegó y no se pudo abrir (src/sordera.ts) ────────────
+
+  /** Suma a la cuenta del minuto actual: mensajes ilegibles (los avisa el contenedor) o entregados a Juan. */
+  function anotarLectura(c: { ilegibles?: number; entregados?: number }): void {
+    sql.exec(
+      `INSERT INTO wa_lectura (minuto, ilegibles, entregados) VALUES (?, ?, ?)
+       ON CONFLICT(minuto) DO UPDATE SET
+         ilegibles = ilegibles + excluded.ilegibles, entregados = entregados + excluded.entregados`,
+      Math.floor(ahora() / 60_000),
+      c.ilegibles ?? 0,
+      c.entregados ?? 0,
+    );
+  }
+
+  /** Lo que se contó desde `desde` (ms), sumado, y cuándo llegó el último ilegible (minuto, aproximado). */
+  function lecturaDesde(desde: number): { ilegibles: number; entregados: number; ultimoIlegibleEn: number | null } {
+    const [r] = filas<Record<string, number | null>>(
+      `SELECT COALESCE(SUM(ilegibles), 0) AS ilegibles, COALESCE(SUM(entregados), 0) AS entregados,
+              MAX(CASE WHEN ilegibles > 0 THEN minuto END) AS ultimo
+         FROM wa_lectura WHERE minuto >= ?`,
+      Math.floor(desde / 60_000),
+    );
+    return { ilegibles: Number(r.ilegibles), entregados: Number(r.entregados), ultimoIlegibleEn: r.ultimo === null ? null : Number(r.ultimo) * 60_000 };
   }
 
   /** Cuándo escribió el último cliente (de `wa_contactos`, que no se borra), o null. */
@@ -602,6 +633,8 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     ultimoProgresoEn,
     actividadPorHora,
     podarActividad,
+    anotarLectura,
+    lecturaDesde,
     ultimoEntranteEn,
     recifrar,
     copiar,

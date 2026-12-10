@@ -13,6 +13,7 @@
 // Tiene que ser antes: Baileys emite el eco de lo enviado en el mismo tick en que
 // termina `sendMessage`, y anotar el id que devuelve llegaría tarde a su eco.
 
+import { esIlegible } from "./ilegibles.mjs";
 import { esChatDeUnaPersona, sinDispositivo } from "./numeros.mjs";
 
 /** Cuánto se recuerda un envío del bot. El eco llega en milisegundos; tras un reinicio, en minutos. */
@@ -220,6 +221,8 @@ export function contenidoDe(msg) {
  *     Antes se descartaban como «historial» y el cliente que escribió justo en
  *     esos segundos —o minutos— se quedaba sin respuesta y sin registro. Qué tan
  *     tarde se contesta lo decide Juan (lo «vencido» lo deja para una persona).
+ *   · de otros, que llegó pero no se pudo descifrar (stub CIPHERTEXT) → ignorar como `ilegible`, NO como
+ *     `sin_contenido`: es la señal de un puente sordo (lib/ilegibles.mjs)
  *   · sin contenido que atender, stickers y mensajes de más de 24 h → ignorar
  *
  * @param {any} msg
@@ -245,6 +248,9 @@ export function decidirUpsert(msg, type, ctx) {
 
   // Ni `notify` ni `append`: un tipo que Baileys no usa hoy. No se adivina.
   if (type !== "notify" && type !== "append") return { accion: "ignorar", motivo: "historial" };
+  // Llegó pero no se pudo descifrar (el «stub» CIPHERTEXT): NO es «sin_contenido», es la señal de un puente sordo
+  // (lib/ilegibles.mjs; el Worker lo vigila en src/sordera.ts).
+  if (esIlegible(msg)) return { accion: "ignorar", motivo: "ilegible" };
   const contenido = contenidoDe(msg);
   if (contenido.clase === null) return { accion: "ignorar", motivo: "sin_contenido" };
   if (contenido.clase === "sticker") return { accion: "ignorar", motivo: "sticker" };

@@ -1263,6 +1263,106 @@ describe("un solo arranque a la vez: la época del contenedor es SIEMPRE la vige
   });
 });
 
+describe("detector de «conectado pero sordo» (src/sordera.ts)", () => {
+  const conAvisos = { TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT: "-100777" };
+  const avisos = () =>
+    telegram.mock.calls.filter((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/")).map((c: any[]) => JSON.parse(String(c[1].body)).text as string);
+
+  it("a las 3 de la mañana: reinicia una vez y avisa; si sigue sordo pide el QR (sin reiniciar más); al volver, lo dice", async () => {
+    vi.setSystemTime(Date.UTC(2026, 9, 10, 8, 0, 0)); // 3:00 a. m. en Panamá: fuera de horario
+    const { d, ctx } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar(); // época 1, conectado
+    expect(await d.anotarIlegibles(5, "1")).toEqual({ ok: true });
+    await d.vigilar();
+    expect(d.arranques.map((a: any) => a.envVars.PUENTE_EPOCA)).toEqual(["1", "2"]); // reinicio con época nueva
+    expect(avisos()).toHaveLength(1);
+    expect(avisos()[0]).toContain("NO puede abrir los mensajes");
+    expect(avisos()[0]).toContain("D'CASA");
+    expect((await d.diario()).sordera).toMatchObject({ reinicios: 1 });
+
+    avanzar(2 * MIN);
+    await d.anotarIlegibles(6, String(ctx.storage.kv.get("epoca")));
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(2); // no reinicia otra vez: sería un bucle
+    expect(avisos()).toHaveLength(2);
+    expect(avisos()[1]).toContain("Hace falta vincular con QR de nuevo");
+    expect(avisos()[1]).toContain("Conexiones");
+    const e: any = await d.estadoPublico();
+    // lo que se MUESTRA es la ventana entera (10 min): los 5 de antes del reinicio y los 6 de después
+    expect(e.lectura).toMatchObject({ ilegibles: 11, legibles: 0, reinicios_por_sordera: 1, pide_qr: true, umbral: { ilegibles: 5, minutos: 10 } });
+
+    avanzar(3 * MIN);
+    await d.anotarIlegibles(5, String(ctx.storage.kv.get("epoca")));
+    await d.vigilar();
+    expect(avisos()).toHaveLength(2); // dentro del reaviso: no insiste
+
+    avanzar(15 * MIN); // un rato entero sin ilegibles
+    await d.vigilar();
+    expect(avisos()).toHaveLength(3);
+    expect(avisos()[2]).toContain("volvió a leer");
+    expect((await d.diario()).sordera).toMatchObject({ reinicioEn: null, avisoQrEn: null, reinicios: 1 });
+  });
+
+  it("si llegan más mensajes legibles que ilegibles, no es sordera (un cliente con el teléfono nuevo)", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    for (let i = 0; i < 6; i++) await d.marcarEntrante(`5076026191${i}`);
+    await d.anotarIlegibles(5, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+    expect(avisos()).toHaveLength(0);
+  });
+
+  it("menos del umbral tampoco", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.anotarIlegibles(4, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+  });
+
+  it("la cuenta de un contenedor con la época vieja no se anota (409)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(await d.anotarIlegibles(50, "0")).toMatchObject({ ok: false, status: 409 });
+    expect(((await d.estadoPublico()) as any).lectura.ilegibles).toBe(0);
+  });
+
+  it("SORDERA_ILEGIBLES y SORDERA_MINUTOS se leen de las variables", async () => {
+    const { d } = await montar({ SORDERA_ILEGIBLES: "3", SORDERA_MINUTOS: "20" });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.anotarIlegibles(3, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(2);
+    expect(((await d.estadoPublico()) as any).lectura.umbral).toEqual({ ilegibles: 3, minutos: 20 });
+  });
+
+  it("lo entregado a Juan se cuenta en la lectura: del router y de los pendientes que se reintentan", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.anotarEntregado();
+    await d.encolarPendiente('{"id_mensaje":"P1","de":"50760261919","propio":false}');
+    await d.vigilar(); // la vigilancia reintenta el pendiente y Juan lo recibe
+    expect(((await d.estadoPublico()) as any).lectura.entregados_a_juan).toBe(2);
+  });
+
+  it("nada de esto cuenta al VIGILAR un puente apagado ni sin sesión vinculada (no hay nada que leer)", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "esperando-qr");
+    await d.vigilar();
+    await d.anotarIlegibles(50, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+    expect(avisos().filter((t) => t.includes("NO puede abrir"))).toHaveLength(0);
+  });
+});
+
 describe("actividad de la sesión (lo que escribió, visto desde el Durable Object)", () => {
   it("cada escritura de llaves se cuenta por clase (nunca el valor) y solo la del contenedor vigente", async () => {
     const { d } = await montar();
