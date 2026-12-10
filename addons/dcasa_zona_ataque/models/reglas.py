@@ -42,6 +42,13 @@ INGRESO_POR = [('sofia', 'Sofía'), ('gerencia', 'Gerencia'), ('persona', 'La pe
 ORIGENES = [('sofia', 'Lo pasó Sofía'), ('propio', 'Lo consiguió la Zona por su cuenta')]
 # Quién tiene el chat ahora. «espera» = nadie lo ha tomado o espera a una persona (Juan en modo Zona contesta solo).
 ATIENDE = [('espera', 'Espera'), ('agente', 'Agente de IA'), ('persona', 'Persona'), ('juan', 'El asistente (Juan)')]
+# Los motivos con que un agente de IA descarta a un cliente SIN pedir permiso (la dueña, 2026-12-10: «para descartar
+# me pide el permiso de una persona cada vez y no puedo limpiar la cola»): los que el cliente mismo dice. Hace falta
+# además una nota con lo que dijo, y no más de MAX_DESCARTES_SOLOS_POR_HORA por agente: un cliente que escribe algo
+# raro no puede vaciar la cola. Los demás motivos (duplicado, número equivocado, otro) los sigue confirmando una
+# persona.
+MOTIVOS_CLAROS_PARA_DESCARTAR = ('no_le_interesa', 'compro_en_otro_lado')
+MAX_DESCARTES_SOLOS_POR_HORA = 10
 FILTROS_DE_LA_COLA = ('mios', 'por_escribir', 'todos', 'respondieron', 'ya_escritos', 'cotizacion', 'calientes',
                       'apartados', 'sin_seguimiento', 'esperan_persona', 'libres')
 # Cuántas horas se espera la respuesta de un cliente al que ya se le escribió por el QR antes de poder hacerle el primer

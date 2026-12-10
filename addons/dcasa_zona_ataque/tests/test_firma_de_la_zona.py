@@ -35,6 +35,7 @@ class TestLaFirmaDeLaZona(ZaCase):
         self.za.firma_de_la_zona = 'Marta'
         self.assertEqual(caso.firma, 'Marta')
         self.za.firma_de_la_zona = 'Hillary'
+        self.env.invalidate_all()   # en producción cada llamada trae su propio caché
         self.assertEqual(caso.firma, 'Hillary')
 
     def test_la_migracion_pone_hillary_solo_si_nadie_la_puso(self):

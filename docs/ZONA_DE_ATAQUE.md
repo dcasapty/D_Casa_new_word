@@ -313,7 +313,7 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 | `comprobantes_pendientes()` | lectura | Cliente, pedido, monto esperado, fecha. **Sin imagen.** |
 | `atender(lead o conversacion_id)` | construcción | Toma el turno del caso (candado) y deja a Juan callado. |
 | `pasar_a_persona(conversacion_id, a_quien, nota)` | construcción | `a_quien` = persona de la Zona o Gerencia; «Espera a una persona». |
-| `descartar_lead(lead, motivo)` | construcción | Motivos rápidos; cierra el caso en el libro. |
+| `descartar_lead(lead, motivo, nota)` | construcción | Motivos rápidos; cierra el caso en el libro. **Sin permiso** si el motivo es `no_le_interesa` o `compro_en_otro_lado`, hay una `nota` con lo que dijo el cliente y el agente lleva menos de 10 descartes en la última hora (decisión de la dueña, 2026-12-10: «no puedo limpiar la cola sola»). Cualquier otro motivo, sin nota o pasado el tope, queda «por confirmar». `registrar_resultado(perdida)` sigue pidiendo permiso (no tiene nota). Las constantes viven en `reglas.py` (`MOTIVOS_CLAROS_PARA_DESCARTAR`, `MAX_DESCARTES_SOLOS_POR_HORA`) y el gancho es `brian.politica.sin_permiso_aunque_haya_leido`. |
 | `responder_conversacion(conversacion_id, texto)` | construcción | **Solo QR y solo su cola.** Pasa por los frenos de abajo y por la guardia de Juan; sale directo, sin «por confirmar». |
 | `envio_masivo(leads, plantilla)` | construcción | El mismo camino y los mismos frenos que la pantalla. Primer mensaje por `_dcasa_iniciar_en_qr`. |
 | `crear_tarea_de_llamada(cliente, cuando, guion)` | construcción | Actividad de llamada para la persona (o quien se indique). |
@@ -614,7 +614,7 @@ Socios corregida (la nota «Revisada» de Odoo no cuenta como nota escrita).
 2. Núcleo y permisos (pieza de núcleo): 12 arreglos de la primera revisión + A2 (texto libre por el QR en la rama
    «factura»), M5 (campos `dcasa_za_*` de `crm.lead`/`res.partner`; hay un mixin `protegidos.py` y falta su entrada en la
    lista blanca de `TestSuperficieRpc`), M4 (tope de minutos de `za_tomar` para agentes), B8.
-3. Herramientas de agentes: M7 (`descartar_lead` siempre por confirmar), B2 (llaves globales de agentes, ya existe
+3. Herramientas de agentes: M7 (`descartar_lead` por confirmar salvo motivo claro con nota, desde 2026-12-10), B2 (llaves globales de agentes, ya existe
    `dcasa_brian/models/apikeys.py`), B5 (etiqueta de existencia para el perfil Zona).
 4. Mensajes escritos por la IA (decisión de la dueña, 2026-12-07): el lote de la mañana y las propuestas de Sofía a las
    vendedoras; la plantilla queda solo de respaldo; etiqueta «Escrito por IA» / «Plantilla». Más M4 (cliente propio con

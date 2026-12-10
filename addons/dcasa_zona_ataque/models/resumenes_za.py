@@ -15,7 +15,9 @@ Las demás herramientas de Brian siguen con el texto genérico (``brian.politica
 También aquí, ``exige_persona``: descartar a un cliente (o darlo por perdido con ``registrar_resultado``) lo decide
 SIEMPRE una persona cuando lo pide un agente, no solo si acaba de leer mensajes de clientes.
 """
-from odoo import api, models
+from datetime import timedelta
+
+from odoo import api, fields, models
 from odoo.addons.dcasa_brian.models.politica import PREGUNTA_DE_AGENTE
 
 from . import reglas as R
@@ -115,8 +117,35 @@ class BrianPoliticaZona(models.AbstractModel):
             return True
         if nombre == 'descartar_lead' or (nombre == 'registrar_resultado' and argumentos.get('etapa') == 'perdida'):
             caso = self._za_caso_de_la_llamada(argumentos)
-            return bool(caso and caso.abierto and argumentos.get('motivo') in dict(R.MOTIVOS_DE_PERDIDA))
+            hay_algo_que_decidir = bool(
+                caso and caso.abierto and argumentos.get('motivo') in dict(R.MOTIVOS_DE_PERDIDA))
+            return hay_algo_que_decidir and not self._za_descarte_claro(spec, argumentos)
         return False
+
+    @api.private
+    @api.model
+    def sin_permiso_aunque_haya_leido(self, spec, argumentos):
+        """Descartar con un motivo claro se hace solo, aunque el agente acabe de leer lo que el cliente escribió."""
+        return super().sin_permiso_aunque_haya_leido(spec, argumentos) or self._za_descarte_claro(spec, argumentos)
+
+    @api.private
+    @api.model
+    def _za_descarte_claro(self, spec, argumentos):
+        """``descartar_lead`` de un agente con un motivo de ``MOTIVOS_CLAROS_PARA_DESCARTAR``, una nota (lo que dijo el
+        cliente), un caso abierto y menos de ``MAX_DESCARTES_SOLOS_POR_HORA`` descartes de ese agente en la última
+        hora. Solo ``descartar_lead``: ``registrar_resultado`` no tiene nota y por eso sigue pidiendo permiso."""
+        argumentos = argumentos or {}
+        if spec.get('nombre') != 'descartar_lead' or argumentos.get('motivo') not in R.MOTIVOS_CLAROS_PARA_DESCARTAR:
+            return False
+        if not str(argumentos.get('nota') or '').strip():
+            return False
+        caso = self._za_caso_de_la_llamada(argumentos)
+        if not (caso and caso.abierto):
+            return False
+        hace_una_hora = fields.Datetime.now() - timedelta(hours=1)
+        ya_hechos = self.env['dcasa.za.evento'].sudo().search_count([
+            ('tipo', '=', 'descarte'), ('usuario_id', '=', self.env.user.id), ('cuando', '>=', hace_una_hora)])
+        return ya_hechos < R.MAX_DESCARTES_SOLOS_POR_HORA
 
     # ------------------------------------------------------------------
 
