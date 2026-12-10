@@ -7,7 +7,16 @@ import { CREDS_VINCULADAS, crearBaileysFalso, crearPuenteFalso, type SockFalso }
 
 export const QR_CRUDO = "2@QR-CRUDO-DE-PRUEBA,abc,def";
 
-export function montar(o: { config?: Record<string, unknown>; vinculada?: boolean; azar?: () => number; baileysExtra?: Record<string, unknown> } = {}) {
+export function montar(
+  o: {
+    config?: Record<string, unknown>;
+    vinculada?: boolean;
+    azar?: () => number;
+    baileysExtra?: Record<string, unknown>;
+    /** Dependencias extra del núcleo (`medidor`, `salir`, `ceder`…). */
+    deps?: Record<string, unknown>;
+  } = {},
+) {
   const baileys = crearBaileysFalso();
   Object.assign(baileys, o.baileysExtra ?? {});
   const puente = crearPuenteFalso();
@@ -34,6 +43,7 @@ export function montar(o: { config?: Record<string, unknown>; vinculada?: boolea
     log,
     alObsoleto,
     config: { ritmo: RITMO_POR_DEFECTO, hostsPermitidos: [], ...(o.config ?? {}) },
+    ...(o.deps ?? {}),
   });
   return {
     baileys,

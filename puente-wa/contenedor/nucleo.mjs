@@ -26,7 +26,9 @@ import { ColaLlena, EsperaAgotada, crearCola } from "./lib/cola.mjs";
 import { validarEnviar } from "./lib/contrato.mjs";
 import { armarEntrante } from "./lib/entrante.mjs";
 import { enviarSecuencia } from "./lib/envio.mjs";
+import { clasificarLlaves } from "./lib/llaves.mjs";
 import { LIMITE_SALIENTE, MIMES_SALIENTES, nombreSeguro } from "./lib/medios.mjs";
+import { VENTANA_MS, crearMedidor, crearSerie } from "./lib/metricas.mjs";
 import { enmascarar, resolverDestino, sinDispositivo } from "./lib/numeros.mjs";
 import { crearRegistroDeEnvios, decidirUpsert } from "./lib/propios.mjs";
 import { RITMO_POR_DEFECTO } from "./lib/ritmo.mjs";
@@ -115,6 +117,8 @@ export const ESPERAS_DE_ENTREGA_MS = Object.freeze([0, 2000, 6000, 20_000, 60_00
 /** Cuántos ids de mensajes entrantes se recuerdan para no entregar dos veces el mismo. */
 const VISTOS_MAX = 1000;
 
+const HORA_MS = 60 * 60_000;
+
 /**
  * Una promesa con tope de tiempo: si no termina, rechaza. Lo que se colgaba sin tope (consultar la versión,
  * preguntar si un número existe, cerrar sesión) colgaba TODO lo que venía detrás.
@@ -149,6 +153,7 @@ export function conPlazo(promesa, ms, que) {
  *   azar?: () => number,
  *   log?: { log: (...a: any[]) => void, error: (...a: any[]) => void },
  *   alObsoleto?: () => void,
+ *   medidor?: ReturnType<typeof crearMedidor>,
  * }} Dependencias
  */
 
@@ -164,6 +169,34 @@ export function crearNucleo(deps) {
   const log = deps.log ?? console;
   /** Antes de escribirle primero a alguien, comprobar que su número tenga WhatsApp (se apaga con VERIFICAR_NUMERO_FRIO=off). */
   const verificarFrios = deps.config?.verificarFrios !== false;
+  const medidor = deps.medidor ?? crearMedidor();
+
+  // ── Contadores por ventana (últimos 15 min) para /estado ─────────────────
+  // Solo números: nunca un texto, un número de teléfono ni una llave.
+  const series = {
+    llaves: crearSerie(),
+    preKeysNuevas: crearSerie(),
+    preKeysUsadas: crearSerie(),
+    trafico: crearSerie(),
+    lotesSoloPreKeys: crearSerie(),
+    mensajes: crearSerie(),
+  };
+
+  /**
+   * Cada lote de llaves que la sesión guarda: solo se cuentan CLAVES por clase (nunca valores).
+   * @param {string[]} escritas @param {string[]} borradas
+   */
+  function alEscribirLlaves(escritas, borradas) {
+    const c = clasificarLlaves(escritas, borradas);
+    series.llaves.sumar(escritas.length + borradas.length);
+    series.preKeysNuevas.sumar(c.preKeysNuevas);
+    series.preKeysUsadas.sumar(c.preKeysUsadas);
+    series.trafico.sumar(c.trafico);
+    if (c.soloPreKeys) series.lotesSoloPreKeys.sumar(1);
+  }
+
+  /** Cuándo se programó cada reconexión de la última hora (ms): muchas seguidas es un bucle. @type {number[]} */
+  const reconexionesRecientes = [];
 
   // ── Estado observable ────────────────────────────────────────────────────
 
@@ -212,6 +245,10 @@ export function crearNucleo(deps) {
     atrasadosEntregados: 0,
     /** Primeros mensajes que NO salieron porque el número no tiene WhatsApp. */
     sinWhatsApp: 0,
+    /** Mensajes de clientes que el Worker recibió (entregados de verdad, no solo llegados). */
+    mensajesProcesados: 0,
+    /** Cuándo llegó el último mensaje de un cliente (ISO). */
+    ultimoMensajeEn: /** @type {string | null} */ (null),
   };
 
   /** @param {string} valor */
@@ -410,7 +447,7 @@ export function crearNucleo(deps) {
       }
 
       const previo = { enMemoria: credenciales.enMemoria, sucias: credenciales.sucias };
-      const { state, veniaGuardada, deMemoria, vinculada } = await crearEstadoRemoto(kv, baileys, previo);
+      const { state, veniaGuardada, deMemoria, vinculada } = await crearEstadoRemoto(kv, baileys, { ...previo, alEscribir: alEscribirLlaves });
       estado.credencialesVenianDeAlmacen = veniaGuardada;
       await precargarEnviados();
       const version = await versionDeWhatsApp();
@@ -690,6 +727,9 @@ export function crearNucleo(deps) {
     if (estado.conexion === "desvinculada" || estado.conexion === "bloqueada") return;
     reconexionProgramada = true;
     estado.reconexiones += 1;
+    const ahoraMs = Date.now();
+    reconexionesRecientes.push(ahoraMs);
+    while (reconexionesRecientes.length && ahoraMs - reconexionesRecientes[0] > HORA_MS) reconexionesRecientes.shift();
 
     if (!rapida) intentosReconexion += 1;
     let espera = RECONEXION_RAPIDA_MS;
@@ -754,6 +794,7 @@ export function crearNucleo(deps) {
    */
   function vigilar() {
     estado.ultimaVigilancia = new Date().toISOString();
+    medidor.muestrear();
     estado.vinculando = vinculando();
     estado.credencialesSinGuardar = credenciales.sucias;
     if (obsoleto) return;
@@ -923,6 +964,8 @@ export function crearNucleo(deps) {
       if (propio) estado.respuestasDelTelefono += 1;
       else {
         estado.mensajesRecibidos += 1;
+        estado.ultimoMensajeEn = new Date().toISOString();
+        series.mensajes.sumar(1);
         // Llegó mientras el puente estaba desconectado y WhatsApp lo entrega ahora (`append`): se cuenta aparte.
         if (type !== "notify") estado.atrasadosEntregados += 1;
         recordarEntrante(sinDispositivo(msg.key.remoteJid), msg.key);
@@ -972,7 +1015,10 @@ export function crearNucleo(deps) {
           headers: { "content-type": "application/json" },
           body: cuerpo,
         });
-        if (r.ok) return;
+        if (r.ok) {
+          if (!propio) estado.mensajesProcesados += 1;
+          return;
+        }
         const detalle = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
         ultimo = new Error(`entrante → ${r.status} · ${detalle}`);
         // Un 4xx es definitivo (cuerpo mal formado, token): repetir no lo arregla.
@@ -1193,6 +1239,38 @@ export function crearNucleo(deps) {
     return { status: 200, cuerpo: { ok: true, mime: r.mime, base64: Buffer.from(r.bytes).toString("base64") } };
   }
 
+  // ── Métricas para /estado ────────────────────────────────────────────────
+
+  /**
+   * Lo que hizo falta y no se tenía cuando otra instalación de este puente murió con el código 137: memoria y procesador
+   * por dentro, cuántas llaves escribe y de qué clase, cuántos mensajes procesa, qué hay en cola y desde cuándo no entra
+   * nada. Solo números: nunca un texto, un número de teléfono ni una llave.
+   */
+  function metricas() {
+    const ahora = Date.now();
+    while (reconexionesRecientes.length && ahora - reconexionesRecientes[0] > HORA_MS) reconexionesRecientes.shift();
+    const ultimo = estado.ultimoMensajeEn ? Date.parse(estado.ultimoMensajeEn) : null;
+    return {
+      ...medidor.leer(),
+      ventanaMin: Math.round(VENTANA_MS / 60_000),
+      llaves: {
+        escritas: series.llaves.total(),
+        preKeysNuevas: series.preKeysNuevas.total(),
+        preKeysUsadas: series.preKeysUsadas.total(),
+        trafico: series.trafico.total(),
+        lotesSoloPreKeys: series.lotesSoloPreKeys.total(),
+      },
+      mensajes: {
+        recibidos: estado.mensajesRecibidos,
+        procesados: estado.mensajesProcesados,
+        enLaVentana: series.mensajes.total(),
+        minutosDesdeElUltimo: ultimo === null ? null : Math.floor((ahora - ultimo) / 60_000),
+      },
+      colas: { entrantes: colaEntrantes.pendientes, envios: colaEnvios.pendientes },
+      reconexionesUltimaHora: reconexionesRecientes.length,
+    };
+  }
+
   // ── HTTP interno: lo que el Worker consulta ──────────────────────────────
 
   /**
@@ -1209,6 +1287,7 @@ export function crearNucleo(deps) {
           credencialesSinGuardar: credenciales.sucias,
           enviosEnCola: colaEnvios.pendientes,
           entrantesEnCola: colaEntrantes.pendientes,
+          metricas: metricas(),
         },
       };
     }

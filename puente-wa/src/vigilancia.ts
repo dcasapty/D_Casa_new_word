@@ -7,6 +7,16 @@
 
 import { latidosParaReiniciar, type Veredicto } from "./comun";
 
+/** Lo último que el contenedor dijo de su memoria y su procesador (sobrevive a su muerte: contenedor/lib/metricas.mjs). */
+export interface UltimasMetricas {
+  en: string;
+  rssMB: number | null;
+  rssMaximoMB: number | null;
+  heapUsadoMB: number | null;
+  cpuPorcentaje: number | null;
+  retrasoBucleMs: number | null;
+}
+
 export interface Diario {
   arrancadoEn: string;
   latidos: number;
@@ -38,6 +48,8 @@ export interface Diario {
   ultimoFalloDelLatido: string | null;
   /** Por qué murió el contenedor la última vez, según el propio runtime. */
   ultimaSalida: string | null;
+  /** Lo último que el contenedor dijo de su memoria y procesador (para saber de qué murió: el código 137 no lo dice). */
+  ultimasMetricas: UltimasMetricas | null;
   /** Aviso por Telegram: hay uno enviado y todavía no se avisó la recuperación. */
   avisoActivo: boolean;
   ultimoAvisoEn: number | null;
@@ -64,6 +76,7 @@ export function diarioNuevo(ahora = new Date()): Diario {
     reiniciosSeguidos: 0,
     ultimoFalloDelLatido: null,
     ultimaSalida: null,
+    ultimasMetricas: null,
     avisoActivo: false,
     ultimoAvisoEn: null,
     ultimoAvisoTipo: null,

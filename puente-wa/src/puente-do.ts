@@ -48,7 +48,7 @@ import {
 import { entregarAJuan } from "./juan";
 import { armarArchivo, debeCopiar, leerArchivo, subirCopiaR2, type ArchivoDeCopia } from "./respaldo";
 import type { Env, Fallo } from "./tipos";
-import { aplicarVigilancia, normalizarDiario, resumirEstado, type Diario } from "./vigilancia";
+import { aplicarVigilancia, normalizarDiario, resumirEstado, type Diario, type UltimasMetricas } from "./vigilancia";
 import { validarEnviar } from "../contenedor/lib/contrato.mjs";
 import { enmascarar } from "../contenedor/lib/numeros.mjs";
 import { evaluarCuotas, leerRitmo } from "../contenedor/lib/ritmo.mjs";
@@ -58,6 +58,19 @@ const PUERTO_CONTENEDOR = 8080;
 
 /** Cuántos pendientes se intentan entregar por vigilancia. */
 const PENDIENTES_POR_VIGILANCIA = 10;
+
+/** Lo que importa de las métricas del contenedor, para guardarlo en el diario (sobrevive a su muerte). */
+function resumirMetricas(m: any, ahora: number): UltimasMetricas {
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  return {
+    en: new Date(ahora).toISOString(),
+    rssMB: num(m?.memoria?.rssMB),
+    rssMaximoMB: num(m?.memoria?.rssMaximoMB),
+    heapUsadoMB: num(m?.memoria?.heapUsadoMB),
+    cpuPorcentaje: num(m?.cpu?.porcentaje),
+    retrasoBucleMs: num(m?.bucle?.retrasoP99Ms),
+  };
+}
 
 function obsoleto(): Fallo {
   return {
@@ -232,14 +245,17 @@ export class PuenteWa extends Container<Env> {
 
   /**
    * Por qué murió, en el diario y en el log. Durante dos horas el contenedor del CRM de
-   * origen se apagó 89 veces y NADA decía por qué.
+   * origen se apagó 89 veces y NADA decía por qué. Y otra instalación de este puente murió con 137 sin que se pudiera
+   * saber si fue por memoria: ahora el log lleva también la última memoria que el contenedor reportó.
    */
   override async onStop({ exitCode, reason }: { exitCode: number; reason: string }): Promise<void> {
     const diario = await this.#diario();
     diario.ultimaMuerteVista = new Date().toISOString();
     diario.ultimaSalida = `código ${exitCode} · ${reason}`;
     await this.ctx.storage.put("diario", diario);
-    console.log(`contenedor abajo: código ${exitCode} · ${reason}`);
+    const m = diario.ultimasMetricas;
+    const memoria = m ? ` · última memoria ${m.rssMB ?? "?"} MB (pico ${m.rssMaximoMB ?? "?"} MB) a las ${m.en}` : "";
+    console.log(`contenedor abajo: código ${exitCode} · ${reason}${memoria}`);
   }
 
   override onError(error: unknown): unknown {
@@ -285,6 +301,7 @@ export class PuenteWa extends Container<Env> {
       const previo = await this.#diario();
       const { diario: nuevo, accion } = aplicarVigilancia(previo, veredicto, ahora);
       let diario: Diario = { ...nuevo, latidos: nuevo.latidos + 1, ultimoLatidoEn: ahora, ultimoFalloDelLatido: null };
+      if (delContenedor?.metricas) diario.ultimasMetricas = resumirMetricas(delContenedor.metricas, ahora);
 
       // Aviso por Telegram. Se anota ANTES de enviar: si el envío falla no se repite cada 30 s.
       const alerta = evaluarAlerta(veredicto === "sano" ? previo : diario, veredicto, ahora, leerConfigAlerta(this.env), bloqueo);
@@ -712,8 +729,13 @@ export class PuenteWa extends Container<Env> {
             atrasadosEntregados: delContenedor.atrasadosEntregados,
             sinWhatsApp: delContenedor.sinWhatsApp,
             avisoVersion: delContenedor.avisoVersion,
+            mensajesProcesados: delContenedor.mensajesProcesados,
+            // memoria (rss/heap), procesador, atraso del bucle, llaves y mensajes de los últimos 15 min, colas
+            metricas: delContenedor.metricas,
           }
         : { error: activo ? "el contenedor no respondió en 4 s (puede estar arrancando)" : "apagado" },
+      // Lo último que el contenedor dijo de su memoria y procesador: sirve aunque ya no conteste (o haya muerto).
+      ultimas_metricas: diario.ultimasMetricas,
       sesion,
       latido: {
         ultimoEn: diario.ultimoLatidoEn ? new Date(diario.ultimoLatidoEn).toISOString() : null,

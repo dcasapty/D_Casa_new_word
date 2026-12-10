@@ -1120,3 +1120,37 @@ describe("mantenimiento", () => {
     );
   });
 });
+
+describe("métricas del contenedor (lo que faltó para saber de qué murió un 137)", () => {
+  const metricas = { memoria: { rssMB: 190.5, rssMaximoMB: 205, heapUsadoMB: 88 }, cpu: { porcentaje: 5.1 }, bucle: { retrasoP99Ms: 340 }, reconexionesUltimaHora: 0 };
+
+  it("la vigilancia guarda la última lectura en el diario, y el estado la muestra aunque el contenedor ya no conteste", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada", { metricas });
+    await d.vigilar();
+    expect((await d.diario()).ultimasMetricas).toMatchObject({ rssMB: 190.5, rssMaximoMB: 205, heapUsadoMB: 88, cpuPorcentaje: 5.1, retrasoBucleMs: 340 });
+    const vivo = await d.estadoPublico();
+    expect((vivo.contenedor as any).metricas).toEqual(metricas);
+
+    contenedor(d, null); // ya no contesta
+    const mudo = await d.estadoPublico();
+    expect(mudo.ultimas_metricas).toMatchObject({ rssMB: 190.5, rssMaximoMB: 205 });
+  });
+
+  it("al morir el contenedor, el log dice cuánta memoria llevaba (el 137 no lo dice)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada", { metricas });
+    await d.vigilar();
+    await d.destroy();
+    const lineas = (console.log as any).mock.calls.map((c: unknown[]) => String(c[0]));
+    expect(lineas.some((l: string) => l.startsWith("contenedor abajo: código 137") && l.includes("última memoria 190.5 MB (pico 205 MB)"))).toBe(true);
+  });
+
+  it("sin métricas (un contenedor que no las trae todavía) todo sigue igual", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect((await d.diario()).ultimasMetricas).toBe(null);
+    expect((await d.estadoPublico()).ultimas_metricas).toBe(null);
+  });
+});

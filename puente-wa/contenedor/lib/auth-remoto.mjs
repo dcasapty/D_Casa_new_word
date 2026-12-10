@@ -226,7 +226,9 @@ export function crearGuardadorDeCreds(kv, opciones = {}) {
 /**
  * @param {ReturnType<typeof crearClienteKv>} kv
  * @param {{ BufferJSON: any, initAuthCreds: () => any, proto: any }} baileys
- * @param {{ enMemoria?: any, sucias?: boolean }} [previo]  Las credenciales que este proceso ya tenía en memoria.
+ * @param {{ enMemoria?: any, sucias?: boolean, alEscribir?: (escritas: string[], borradas: string[]) => void }} [previo]
+ *   Las credenciales que este proceso ya tenía en memoria. `alEscribir` se entera de cada lote de llaves guardado (solo las
+ *   CLAVES, nunca los valores): con eso el /estado cuenta cuántas llaves se escriben y de qué clase (lib/llaves.mjs).
  * @returns {Promise<{ state: any, saveCreds: () => Promise<void>, veniaGuardada: boolean, deMemoria: boolean, vinculada: boolean }>}
  */
 export async function crearEstadoRemoto(kv, { BufferJSON, initAuthCreds, proto }, previo = {}) {
@@ -283,6 +285,11 @@ export async function crearEstadoRemoto(kv, { BufferJSON, initAuthCreds, proto }
           }
           if (!Object.keys(escribir).length && !borrar.length) return;
           await kv.lote({ escribir, borrar });
+          try {
+            previo.alEscribir?.(Object.keys(escribir), borrar);
+          } catch {
+            // Contar es una ayuda: nunca puede romper el guardado de la sesión.
+          }
         },
       },
     },
