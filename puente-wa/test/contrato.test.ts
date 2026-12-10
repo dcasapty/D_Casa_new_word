@@ -226,6 +226,21 @@ describe("contrato Juan → puente: POST /api/enviar", () => {
     if (!muchos.ok) expect(muchos.error).toContain(String(MAX_MENSAJES_POR_PETICION));
   });
 
+  it("id_envio (opcional): el nombre que se repite si se pide LO MISMO otra vez; sin él todo sigue igual", () => {
+    const sin = ok({ para: "50760261919", chunks: ["hola"] });
+    expect(sin.ok && sin.plan.idEnvio).toBeNull();
+    const con = ok({ para: "50760261919", chunks: ["hola"], id_envio: "6f1c-2a:0-0_x.y" });
+    expect(con.ok && con.plan.idEnvio).toBe("6f1c-2a:0-0_x.y");
+    // El de Odoo (hasta 120) más lo que Juan le suma («-12-3») cabe.
+    const largo = ok({ para: "50760261919", chunks: ["hola"], id_envio: `${"a".repeat(120)}-12-3` });
+    expect(largo.ok).toBe(true);
+    for (const malo of ["", "con espacio", "x".repeat(161), 12, { a: 1 }, "ñandú"]) {
+      const r = ok({ para: "50760261919", chunks: ["hola"], id_envio: malo });
+      expect(r.ok, JSON.stringify(malo)).toBe(false);
+      if (!r.ok) expect(r.status).toBe(400);
+    }
+  });
+
   it("acepta el jid de persona y el LID como destino", () => {
     expect(ok({ para: "50760261919@s.whatsapp.net", chunks: ["hola"] }).ok).toBe(true);
     const lid = ok({ para: "987654321098765@lid", chunks: ["hola"] });

@@ -276,3 +276,48 @@ describe("archivos entrantes: tope de bytes mientras se bajan", () => {
     expect(m.puente.entrantes[0].medio_omitido).toMatchObject({ motivo: "tamano" });
   });
 });
+
+// ── Envío dudoso ────────────────────────────────────────────────────────────
+
+describe("envío dudoso: salió, pero sus llaves no se guardaron", () => {
+  it("el contenedor contesta 502 con dudoso:true y el id, sin sumarlo a lo que salió con seguridad", async () => {
+    const m = nuevo();
+    const sock = await conectado(m);
+    // Baileys cifra, manda y recién DESPUÉS guarda las llaves: aquí el guardado falla (4 intentos) y sendMessage lanza.
+    const original = sock.sendMessage.bind(sock);
+    sock.sendMessage = async (jid: string, contenido: any, opciones: any) => {
+      if (contenido.text === "dos") {
+        m.puente.fallar(4, 503);
+        await expect(sock.config.auth.keys.set(lote())).rejects.toThrow();
+        throw new Error("kvLote → 503");
+      }
+      return original(jid, contenido, opciones);
+    };
+    const r = await m.post("/enviar", { para: CLIENTE, chunks: ["uno", "dos"] });
+    expect(r.status).toBe(502);
+    expect(r.cuerpo).toMatchObject({ ok: false, dudoso: true, parcial: true, enviados: { chunks: 1, medios: 0 } });
+    expect(r.cuerpo.ids).toHaveLength(1);
+    expect(r.cuerpo.id_dudoso).toEqual(expect.any(String));
+    expect(r.cuerpo.ids).not.toContain(r.cuerpo.id_dudoso);
+    expect(m.nucleo.estado.enviosDudosos).toBe(1);
+    expect((await m.get("/estado")).cuerpo.enviosDudosos).toBe(1);
+  });
+
+  it("un fallo común del socket (sin llaves perdidas) sigue siendo un 502 normal, repetible", async () => {
+    const m = nuevo();
+    const sock = await conectado(m);
+    sock.fallarEnElEnvio = 2;
+    const r = await m.post("/enviar", { para: CLIENTE, chunks: ["uno", "dos"] });
+    expect(r.status).toBe(502);
+    expect(r.cuerpo).not.toHaveProperty("dudoso");
+    expect(m.nucleo.estado.enviosDudosos).toBe(0);
+  });
+
+  it("el id_envio se valida (400) y se acepta sin él (los que llaman hoy no lo mandan)", async () => {
+    const m = nuevo();
+    await conectado(m);
+    expect((await m.post("/enviar", { para: CLIENTE, chunks: ["hola"], id_envio: "con espacios" })).status).toBe(400);
+    expect((await m.post("/enviar", { para: CLIENTE, chunks: ["hola"], id_envio: "turno-1-0-0" })).status).toBe(200);
+    expect((await m.post("/enviar", { para: CLIENTE, chunks: ["hola"] })).status).toBe(200);
+  });
+});

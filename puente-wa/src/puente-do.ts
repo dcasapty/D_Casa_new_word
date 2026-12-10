@@ -112,6 +112,8 @@ export class PuenteWa extends Container<Env> {
   /** El arranque en curso: todos los que piden arrancar a la vez esperan ESE (ver `#arrancar()`). */
   #arranqueEnCurso: Promise<void> | null = null;
   #ultimoMantenimiento = 0;
+  /** Envíos con `id_envio` en curso: el mismo pedido que llega dos veces a la vez espera al primero. */
+  #enviosEnCurso = new Map<string, Promise<{ status: number; cuerpo: unknown }>>();
 
   constructor(ctx: DurableObject["ctx"], env: Env) {
     super(ctx, env);
@@ -699,8 +701,42 @@ export class PuenteWa extends Container<Env> {
     const v = validarEnviar(crudo, { hostsPermitidos: parsearListaHosts(this.env.MEDIOS_HOSTS_PERMITIDOS) });
     if (!v.ok) return { status: v.status, cuerpo: { error: v.error } };
     const plan = v.plan;
-
     const alm = await this.#alm();
+
+    // El mismo pedido otra vez (2026-12-10): con `id_envio`, si ya se hizo (o se está haciendo), se devuelve el primer
+    // resultado SIN reenviar ni gastar cupo. Juan lo usa al reintentar dentro del mismo turno; Odoo, al repetir. Sin
+    // `id_envio` (quien llama todavía no lo manda) todo funciona como siempre.
+    const idEnvio = plan.idEnvio;
+    if (idEnvio) {
+      const hecho = alm.envioHecho(idEnvio);
+      if (hecho) return { status: hecho.status, cuerpo: { ...(hecho.cuerpo as object), repetido: true } };
+      const enCurso = this.#enviosEnCurso.get(idEnvio);
+      if (enCurso) {
+        const r = await enCurso;
+        return { status: r.status, cuerpo: { ...(r.cuerpo as object), repetido: true } };
+      }
+      const turno = this.#enviarConTopes(plan, cuerpoTexto, alm);
+      this.#enviosEnCurso.set(idEnvio, turno);
+      try {
+        const r = await turno;
+        const c = r.cuerpo as { ids?: unknown; dudoso?: unknown };
+        // Se recuerda lo que salió, o pudo salir. Lo que seguro no salió (tope, sin conexión, 503) se puede repetir.
+        if (r.status === 200 || (Array.isArray(c?.ids) && c.ids.length > 0) || c?.dudoso === true) {
+          alm.anotarEnvioHecho(idEnvio, r.status, r.cuerpo);
+        }
+        return r;
+      } finally {
+        this.#enviosEnCurso.delete(idEnvio);
+      }
+    }
+    return this.#enviarConTopes(plan, cuerpoTexto, alm);
+  }
+
+  async #enviarConTopes(
+    plan: Extract<ReturnType<typeof validarEnviar>, { ok: true }>["plan"],
+    cuerpoTexto: string,
+    alm: Almacen,
+  ): Promise<{ status: number; cuerpo: unknown }> {
     const cfg = leerRitmo(this.env as unknown as Record<string, unknown>);
     const destino = plan.para.e164 ?? plan.para.jid;
 
@@ -735,9 +771,19 @@ export class PuenteWa extends Container<Env> {
     // Un primer contacto (esa persona no nos ha escrito): el contenedor comprueba antes que el número tenga
     // WhatsApp. Si no lo tiene no sale nada, y lo reservado se devuelve (no gasta el tope de personas nuevas).
     const verificar = frio && this.env.VERIFICAR_NUMERO_FRIO !== "off";
-    let respuesta: Response;
+    // Primero se arranca (y aparte): `containerFetch` DEVUELVE un 500/503 si el arranque falla en vez de lanzar, así que un
+    // `try/catch` alrededor no lo vería. Si no arrancó, seguro que no salió nada: se puede reintentar.
     try {
       await this.#arrancar();
+    } catch (e) {
+      alm.liberarEnvios(reservados);
+      return {
+        status: 503,
+        cuerpo: { error: `El contenedor no arrancó: ${enmascarar(e instanceof Error ? e.message : String(e))}`, reintentar_en_s: 30 },
+      };
+    }
+    let respuesta: Response;
+    try {
       respuesta = await this.containerFetch("http://contenedor/enviar", {
         method: "POST",
         headers: { "content-type": "application/json", ...(verificar ? { "x-wa-frio": "1" } : {}) },
@@ -745,7 +791,11 @@ export class PuenteWa extends Container<Env> {
       });
     } catch (e) {
       alm.liberarEnvios(reservados);
-      return { status: 502, cuerpo: { error: `El contenedor no contestó: ${enmascarar(e instanceof Error ? e.message : String(e))}` } };
+      // Se cortó a mitad: quizás después de mandarlo. `dudoso`: quien llama sabe que NO debe repetirlo a ciegas.
+      return {
+        status: 502,
+        cuerpo: { error: `El contenedor no contestó: ${enmascarar(e instanceof Error ? e.message : String(e))}`, dudoso: true },
+      };
     }
 
     const texto = await respuesta.text();
@@ -756,8 +806,12 @@ export class PuenteWa extends Container<Env> {
       cuerpo = { error: texto.replace(/\s+/g, " ").slice(0, 300) };
     }
     const ids: string[] = Array.isArray(cuerpo?.ids) ? cuerpo.ids : [];
-    alm.liberarEnvios(reservados.slice(ids.length));
-    if (ids.length) alm.anotarEnviados(ids);
+    // Envío dudoso (el contenedor lo dice: salió, pero sus llaves no se guardaron): ese mensaje cuenta para los topes como
+    // enviado, y su id se anota para reconocer su eco.
+    const dudoso = cuerpo?.dudoso === true && typeof cuerpo?.id_dudoso === "string" ? (cuerpo.id_dudoso as string) : null;
+    alm.liberarEnvios(reservados.slice(ids.length + (dudoso ? 1 : 0)));
+    const anotar = dudoso ? [...ids, dudoso] : ids;
+    if (anotar.length) alm.anotarEnviados(anotar);
     return { status: respuesta.status, cuerpo };
   }
 

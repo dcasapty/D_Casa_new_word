@@ -1392,3 +1392,92 @@ describe("actividad de la sesión (lo que escribió, visto desde el Durable Obje
     expect(a.minutos_sin_mensajes_de_clientes).toBe(7);
   });
 });
+
+describe("enviar: id_envio y envío dudoso", () => {
+  const conId = (id: string, para = "60261919", chunks = ["a", "b"]) => JSON.stringify({ para, chunks, id_envio: id });
+  const aEnviar = (d: Do) => d.llamadas.filter((l: any) => l.url.endsWith("/enviar"));
+  async function listo(env: Record<string, unknown> = {}) {
+    const m = await montar(env);
+    contenedor(m.d, "conectada");
+    await m.d.vigilar();
+    return m;
+  }
+
+  it("el mismo id_envio otra vez devuelve el primer resultado sin reenviar ni gastar cupo", async () => {
+    const { d } = await listo({ LIMITE_POR_DIA: "2", LIMITE_POR_MINUTO: "60" });
+    const a = await d.enviar(conId("turno-1-0-0"));
+    const b = await d.enviar(conId("turno-1-0-0"));
+    expect(a.status).toBe(200);
+    expect(b).toEqual({ status: 200, cuerpo: { ...(a.cuerpo as object), repetido: true } });
+    expect(aEnviar(d)).toHaveLength(1);
+    expect(((await d.estadoPublico()) as any).cuotas.ultimas_24h).toBe(2);
+  });
+
+  it("sin id_envio (como llaman Juan y Odoo hoy) todo funciona igual: cada pedido sale", async () => {
+    const { d } = await listo();
+    const sin = JSON.stringify({ para: "60261919", chunks: ["a"] });
+    await d.enviar(sin);
+    await d.enviar(sin);
+    expect(aEnviar(d)).toHaveLength(2);
+  });
+
+  it("dos a la vez con el mismo id: solo uno llega al contenedor", async () => {
+    const { d } = await listo();
+    d.manejador = async () => {
+      await asentar();
+      return jsonResp({ ok: true, ids: ["A", "B"], enviados: { chunks: 2, medios: 0 } });
+    };
+    const [a, b] = await Promise.all([d.enviar(conId("doble")), d.enviar(conId("doble"))]);
+    expect(aEnviar(d)).toHaveLength(1);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect((b.cuerpo as any).repetido).toBe(true);
+  });
+
+  it("lo que seguro no salió (sin conexión, tope) no se recuerda: el mismo id se puede reintentar", async () => {
+    const { d } = await listo();
+    d.manejador = () => jsonResp({ error: "No hay conexión con WhatsApp.", estado: "cerrada" }, 409);
+    expect((await d.enviar(conId("reintento"))).status).toBe(409);
+    contenedor(d, "conectada");
+    const r = await d.enviar(conId("reintento"));
+    expect(r.status).toBe(200);
+    expect((r.cuerpo as any).repetido).toBeUndefined();
+  });
+
+  it("pasados 15 min, el mismo id es otro pedido", async () => {
+    const { d } = await listo();
+    await d.enviar(conId("viejo"));
+    avanzar(16 * MIN);
+    await d.enviar(conId("viejo"));
+    expect(aEnviar(d)).toHaveLength(2);
+  });
+
+  it("envío dudoso del contenedor: pasa tal cual (Juan no repite), cuenta en los topes, anota su id y se recuerda", async () => {
+    const { d } = await listo({ LIMITE_POR_DIA: "2", LIMITE_POR_MINUTO: "60" });
+    d.manejador = () =>
+      jsonResp({ ok: false, dudoso: true, id_dudoso: "D1", error: "kvLote → 503", ids: [], enviados: { chunks: 0, medios: 0 }, parcial: false }, 502);
+    const r = await d.enviar(conId("dudoso"));
+    expect(r).toMatchObject({ status: 502, cuerpo: { dudoso: true, id_dudoso: "D1" } });
+    expect((await d.enviadosRecientes()).map((e: any) => e.id)).toContain("D1"); // su eco no se toma por la vendedora
+    contenedor(d, "conectada");
+    expect((await d.enviar(conId("dudoso"))).cuerpo).toMatchObject({ dudoso: true, repetido: true });
+    // 1 (el dudoso) + 2 > 2: el dudoso cuenta como enviado
+    expect((await d.enviar(conId("otro", "60262020"))).status).toBe(429);
+  });
+
+  it("si el contenedor se corta a mitad: 502 dudoso; si ni arrancó: 503, que sí se puede reintentar", async () => {
+    const { d, ctx } = await listo();
+    d.manejador = () => {
+      throw new Error("conexión rota");
+    };
+    expect(await d.enviar(conId("corte"))).toMatchObject({ status: 502, cuerpo: { dudoso: true } });
+    ctx.container.running = false;
+    d.fallarArranque = true;
+    expect(await d.enviar(conId("sin-arrancar"))).toMatchObject({ status: 503, cuerpo: { reintentar_en_s: 30 } });
+    expect(aEnviar(d)).toHaveLength(1);
+  });
+
+  it("un id_envio con forma rara es 400", async () => {
+    const { d } = await listo();
+    expect((await d.enviar(conId("con espacios"))).status).toBe(400);
+  });
+});

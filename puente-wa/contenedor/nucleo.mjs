@@ -279,6 +279,8 @@ export function crearNucleo(deps) {
     atrasadosEntregados: 0,
     /** Primeros mensajes que NO salieron porque el número no tiene WhatsApp. */
     sinWhatsApp: 0,
+    /** Envíos que fallaron DESPUÉS de salir (al guardar sus llaves): no se reintentan (lib/envio.mjs). */
+    enviosDudosos: 0,
     /** Por qué se va a reiniciar solo, si ya lo decidió (lib/salida.mjs); null = no. */
     saliendo: /** @type {string | null} */ (null),
     /** Mensajes de clientes que el Worker recibió (entregados de verdad, no solo llegados). */
@@ -1335,6 +1337,7 @@ export function crearNucleo(deps) {
           azar,
           ultimoEntrante: ultimosEntrantes.get(plan.para.jid) ?? null,
           plazos: PLAZOS_DE_ENVIO,
+          fallosDeLlaves: () => kv.fallosDeLlaves,
           alEnviar: (id, contenido) => {
             if (contenido?.text) {
               textosEnviados.set(id, { conversation: contenido.text });
@@ -1359,6 +1362,24 @@ export function crearNucleo(deps) {
       }
       anotarError("enviar", envio.error);
       if (envio.colgado) reciclarSocket("un envío no terminó a tiempo");
+      if (envio.dudoso) {
+        // El mensaje salió y lo que falló fue guardar sus llaves (lib/envio.mjs): reintentarlo lo duplicaría en el teléfono
+        // del cliente. `dudoso` le dice a quien llama que NO repita ese mensaje; `ids` y `enviados` siguen siendo solo lo
+        // que salió con seguridad.
+        estado.enviosDudosos += 1;
+        return {
+          status: 502,
+          cuerpo: {
+            ok: false,
+            dudoso: true,
+            id_dudoso: envio.dudoso,
+            error: envio.error,
+            ids: envio.ids,
+            enviados: envio.enviados,
+            parcial: envio.ids.length > 0,
+          },
+        };
+      }
       return {
         status: 502,
         cuerpo: { ok: false, error: envio.error, ids: envio.ids, enviados: envio.enviados, parcial: envio.ids.length > 0 },

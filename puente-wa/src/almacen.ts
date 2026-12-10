@@ -13,6 +13,7 @@
 //   wa_pendientes  mensajes entrantes que Juan no pudo recibir (se reintentan)
 //   wa_actividad   qué escribió la sesión, minuto a minuto (solo CUENTAS, nunca llaves): la señal de «está trabajando»
 //                  contra «da vueltas reponiendo pre-keys»
+//   wa_envios_hechos  el resultado de cada `id_envio` reciente: el mismo pedido repetido no se reenvía
 //   wa_lectura     mensajes que llegaron y NO se pudieron abrir, y los entregados a Juan, minuto a minuto (solo cuentas):
 //                  el detector de «conectado pero sordo» (src/sordera.ts)
 //
@@ -39,6 +40,13 @@ export interface DepsAlmacen {
 export const COPIAS_A_CONSERVAR = 7;
 /** Cuántas pre-keys se conservan al podar. Ver `/api/podar`. */
 export const PRE_KEYS_A_CONSERVAR = 1000;
+/**
+ * Cuánto se recuerda el resultado de un `id_envio` (2026-12-10). Juan repite un envío fallido enseguida (dentro del mismo
+ * turno) y Odoo, a lo más, al minuto: 15 min cubre los dos con holgura, y pasado eso un pedido igual ya es otro pedido (la
+ * vendedora lo volvió a mandar a propósito).
+ */
+export const ENVIO_HECHO_MS = 15 * 60_000;
+
 /** Cuánto se guarda la actividad minuto a minuto. */
 export const ACTIVIDAD_MS = 48 * 60 * 60 * 1000;
 /** Filas por consulta al leer/escribir en lote (no pasarse de los límites de SQLite). */
@@ -119,6 +127,8 @@ export function iniciarEsquema(sql: SqlLike): void {
        trafico INTEGER NOT NULL DEFAULT 0, lotes_solo_prekeys INTEGER NOT NULL DEFAULT 0,
        creds INTEGER NOT NULL DEFAULT 0, entrantes INTEGER NOT NULL DEFAULT 0,
        ultimo_progreso_en INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS wa_envios_hechos (
+       id_envio TEXT PRIMARY KEY, ts INTEGER NOT NULL, status INTEGER NOT NULL, cuerpo TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS wa_lectura (
        minuto INTEGER PRIMARY KEY, ilegibles INTEGER NOT NULL DEFAULT 0, entregados INTEGER NOT NULL DEFAULT 0)`,
   ];
@@ -619,6 +629,33 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     sql.exec("UPDATE wa_pendientes SET intentos = intentos + 1 WHERE id = ?", id);
   }
 
+  // ── Envíos ya hechos (idempotencia por `id_envio`) ───────────────────────
+
+  /** El resultado guardado de ese `id_envio`, si es de hace menos de `ENVIO_HECHO_MS`. */
+  function envioHecho(idEnvio: string): { status: number; cuerpo: unknown } | null {
+    const [r] = filas<{ status: number; cuerpo: string }>(
+      "SELECT status, cuerpo FROM wa_envios_hechos WHERE id_envio = ? AND ts >= ?",
+      idEnvio,
+      ahora() - ENVIO_HECHO_MS,
+    );
+    return r ? { status: Number(r.status), cuerpo: JSON.parse(r.cuerpo) } : null;
+  }
+
+  function anotarEnvioHecho(idEnvio: string, status: number, cuerpo: unknown): void {
+    const t = ahora();
+    transaccion(() => {
+      sql.exec("DELETE FROM wa_envios_hechos WHERE ts < ?", t - ENVIO_HECHO_MS);
+      sql.exec(
+        `INSERT INTO wa_envios_hechos (id_envio, ts, status, cuerpo) VALUES (?, ?, ?, ?)
+         ON CONFLICT(id_envio) DO UPDATE SET ts = excluded.ts, status = excluded.status, cuerpo = excluded.cuerpo`,
+        idEnvio,
+        t,
+        status,
+        JSON.stringify(cuerpo ?? null),
+      );
+    });
+  }
+
   return {
     get,
     set,
@@ -654,5 +691,7 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     contarPendientes,
     borrarPendiente,
     fallarPendiente,
+    envioHecho,
+    anotarEnvioHecho,
   };
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   COPIAS_A_CONSERVAR,
   CONTACTO_VIGENTE_MS,
+  ENVIO_HECHO_MS,
   PENDIENTES_MAX,
   PENDIENTE_MAX_MS,
   crearAlmacen,
@@ -374,6 +375,30 @@ describe("blindaje: borrar la sesión entera", () => {
     expect(almacen.filasDeCopia(copia)).toHaveLength(6); // la copia sirve para restaurar
     await almacen.restaurar(almacen.filasDeCopia(copia));
     expect(almacen.hayCreds()).toBe(true);
+  });
+});
+
+describe("envíos hechos (idempotencia por id_envio)", () => {
+  it("se recuerdan ENVIO_HECHO_MS y después se olvidan", async () => {
+    const { almacen: a, reloj } = await montar();
+    expect(a.envioHecho("x")).toBeNull();
+    a.anotarEnvioHecho("x", 200, { ok: true, ids: ["A"] });
+    expect(a.envioHecho("x")).toEqual({ status: 200, cuerpo: { ok: true, ids: ["A"] } });
+    reloj.t += ENVIO_HECHO_MS + 1;
+    expect(a.envioHecho("x")).toBeNull();
+    a.anotarEnvioHecho("y", 502, { dudoso: true }); // de paso borra los vencidos
+    expect(a.envioHecho("y")).toEqual({ status: 502, cuerpo: { dudoso: true } });
+  });
+
+  it("anotar otra vez el mismo id lo reemplaza; y la tabla se crea sola en un Durable Object con datos de antes", async () => {
+    const { almacen: a, bd } = await montar();
+    a.anotarEnvioHecho("x", 502, { dudoso: true });
+    a.anotarEnvioHecho("x", 200, { ok: true });
+    expect(a.envioHecho("x")).toEqual({ status: 200, cuerpo: { ok: true } });
+    bd.sql.exec("DROP TABLE wa_envios_hechos");
+    iniciarEsquema(bd.sql);
+    iniciarEsquema(bd.sql);
+    expect(a.envioHecho("x")).toBeNull();
   });
 });
 
