@@ -20,6 +20,8 @@
 //     que las credenciales nuevas estén guardadas (auditoría del 2026-12-02).
 //   · reconectar sin freno es lo que hace que WhatsApp bloquee un número: toda espera
 //     crece, lleva azar, y «desvinculada» o «bloqueada» esperan a una persona.
+//   · memoria (2026-12-10): las descargas entrantes tienen tope de bytes y de tiempo (se miden MIENTRAS se bajan), y si
+//     la memoria pasa el umbral el contenedor se reinicia SOLO (código 76), en un momento sin envíos ni entregas.
 //   · «conectado pero sordo» (2026-12-10): una escritura de llaves que no se guardó deja la memoria y lo guardado
 //     distintos, y a los minutos ningún mensaje se puede abrir. Si un lote de llaves no se guarda (tras reintentar), el
 //     contenedor sale con su propio código (lib/salida.mjs) y el Durable Object lo levanta con la sesión guardada, sin QR.
@@ -27,7 +29,7 @@
 import { EscritorObsoleto, crearClienteKv, crearEstadoRemoto, crearGuardadorDeCreds } from "./lib/auth-remoto.mjs";
 import { ColaLlena, EsperaAgotada, crearCola } from "./lib/cola.mjs";
 import { validarEnviar } from "./lib/contrato.mjs";
-import { armarEntrante } from "./lib/entrante.mjs";
+import { armarEntrante, descargarConTope } from "./lib/entrante.mjs";
 import { enviarSecuencia } from "./lib/envio.mjs";
 import { clasificarLlaves } from "./lib/llaves.mjs";
 import { LIMITE_SALIENTE, MIMES_SALIENTES, nombreSeguro } from "./lib/medios.mjs";
@@ -35,7 +37,7 @@ import { VENTANA_MS, crearMedidor, crearSerie } from "./lib/metricas.mjs";
 import { enmascarar, resolverDestino, sinDispositivo } from "./lib/numeros.mjs";
 import { crearRegistroDeEnvios, decidirUpsert } from "./lib/propios.mjs";
 import { RITMO_POR_DEFECTO } from "./lib/ritmo.mjs";
-import { SALIDA_LLAVES } from "./lib/salida.mjs";
+import { SALIDA_LLAVES, SALIDA_MEMORIA } from "./lib/salida.mjs";
 
 /** Cada cuánto se revisa a sí mismo. Mismo valor que VIGILANTE_MS en src/comun.ts. */
 export const VIGILANTE_MS = 30_000;
@@ -54,6 +56,15 @@ export const QR_PEDIDO_VIGENTE_MS = 5 * 60_000;
 export const TANDA_MINIMA_MS = 30_000;
 /** Con un QR mostrado hace menos de esto, alguien puede estar escaneando: nadie reconecta ni reinicia. */
 export const VINCULANDO_MS = 5 * 60_000;
+
+/**
+ * La autolimpieza de memoria (2026-12-10). El contenedor `lite` tiene 256 MiB y la plataforma lo mata (137) al pasarse: a
+ * mitad de un envío, sin guardar lo último de la sesión. Al 85 % del tope (≈ 218 MB en `lite`) quedan ~38 MB, lo que ocupa
+ * un archivo de 12 MB pasando dos o tres veces por memoria (cifrado, descifrado, base64): se reinicia ANTES, con orden. Dos
+ * muestras seguidas de la vigilancia (cada 30 s): un solo pico de una descarga no basta.
+ */
+export const MEMORIA_UMBRAL_FRACCION = 0.85;
+export const MEMORIA_MUESTRAS_ALTAS = 2;
 
 /**
  * Cuánto se espera, como mucho, un momento sin envíos ni entregas en curso para reiniciarse por una causa que no urge
@@ -353,6 +364,24 @@ export function crearNucleo(deps) {
     estado.saliendo = motivo;
     log.error(`El contenedor se va a reiniciar solo (código ${codigo}): ${motivo}.`);
     intentarSalir();
+  }
+
+  /** Dos muestras seguidas sobre el umbral de memoria (ver `MEMORIA_UMBRAL_FRACCION`). */
+  let muestrasDeMemoriaAlta = 0;
+
+  /**
+   * El tope de memoria es el del contenedor (cgroup) o, si no se puede leer, la memoria de la máquina: en Cloudflare cada
+   * contenedor es su propia máquina. Sin ninguno de los dos no se sabe el tope y no se hace nada.
+   */
+  function revisarMemoria() {
+    const foto = medidor.leer();
+    const m = foto?.memoria;
+    const tope = m?.limiteMB ?? foto?.sistema?.memoriaTotalMB ?? null;
+    if (!m || typeof m.rssMB !== "number" || typeof tope !== "number" || !(tope > 0)) return;
+    muestrasDeMemoriaAlta = m.rssMB >= tope * MEMORIA_UMBRAL_FRACCION ? muestrasDeMemoriaAlta + 1 : 0;
+    if (muestrasDeMemoriaAlta >= MEMORIA_MUESTRAS_ALTAS) {
+      pedirSalida(SALIDA_MEMORIA, `memoria ${m.rssMB} MB de ${tope} MB (umbral ${Math.round(MEMORIA_UMBRAL_FRACCION * 100)} %)`, { esperarTrabajo: true });
+    }
   }
 
   function intentarSalir() {
@@ -866,6 +895,7 @@ export function crearNucleo(deps) {
   function vigilar() {
     estado.ultimaVigilancia = new Date().toISOString();
     medidor.muestrear();
+    revisarMemoria();
     intentarSalir();
     estado.vinculando = vinculando();
     estado.credencialesSinGuardar = credenciales.sucias;
@@ -1064,8 +1094,9 @@ export function crearNucleo(deps) {
     const armado = await armarEntrante(msg, {
       propio,
       candidatos: await nombresDelChat(s, msg),
-      descargarMedio: (m) =>
-        baileys.downloadMediaMessage(m, "buffer", {}, { logger, reuploadRequest: s.updateMediaMessage }),
+      // En tramos y con tope (lib/entrante.mjs): un video de 200 MB ya no se baja entero antes de descartarlo.
+      descargarMedio: (m, { maxBytes }) =>
+        descargarConTope(() => baileys.downloadMediaMessage(m, "stream", {}, { logger, reuploadRequest: s.updateMediaMessage }), { maxBytes }),
     });
     if (!armado) {
       ignorar("sin_contenido");

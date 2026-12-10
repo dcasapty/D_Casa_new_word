@@ -139,3 +139,140 @@ describe("apagar con orden: lo que ya iba camino del Worker se espera", () => {
     expect(m.puente.entrantes).toHaveLength(1);
   });
 });
+
+// ── Memoria (código 76) ─────────────────────────────────────────────────────
+
+describe("reinicio ordenado por memoria (código 76)", () => {
+  /** Un medidor cuyo consumo se puede mover a mano; tope del contenedor de 256 MB (el `lite`). */
+  function medidorConMemoria(inicial: number, limiteMB: number | null = 256, totalMB: number | null = 256) {
+    const v = { rssMB: inicial };
+    return {
+      v,
+      medidor: {
+        muestrear: () => {},
+        leer: () => ({
+          memoria: { rssMB: v.rssMB, rssMaximoMB: v.rssMB, limiteMB },
+          cpu: { porcentaje: null },
+          bucle: {},
+          sistema: totalMB === null ? null : { memoriaTotalMB: totalMB },
+        }),
+      },
+    };
+  }
+
+  it("a una sola muestra alta no hace nada (un pico de una descarga no basta)", async () => {
+    const mem = medidorConMemoria(230);
+    const m = nuevo({ deps: { medidor: mem.medidor } });
+    await conectado(m);
+    m.nucleo.vigilar();
+    expect(m.salir).not.toHaveBeenCalled();
+    mem.v.rssMB = 100; // baja: la cuenta se reinicia
+    m.nucleo.vigilar();
+    mem.v.rssMB = 230;
+    m.nucleo.vigilar();
+    expect(m.salir).not.toHaveBeenCalled();
+  });
+
+  it("dos vigilancias seguidas por encima del 85 % del tope piden salir con el código 76", async () => {
+    const mem = medidorConMemoria(230); // 230/256 = 90 %
+    const m = nuevo({ deps: { medidor: mem.medidor } });
+    await conectado(m);
+    m.nucleo.vigilar();
+    m.nucleo.vigilar();
+    expect(m.salir).toHaveBeenCalledOnce();
+    expect(m.salir.mock.calls[0][0]).toBe(76);
+    expect(m.salir.mock.calls[0][1]).toContain("memoria 230 MB de 256 MB");
+    expect(m.nucleo.estado.saliendo).toContain("memoria");
+  });
+
+  it("justo en el umbral (85 %) cuenta; un poco por debajo, no", async () => {
+    const abajo = medidorConMemoria(217); // 217/256 = 84,8 %
+    const a = nuevo({ deps: { medidor: abajo.medidor } });
+    await conectado(a);
+    a.nucleo.vigilar();
+    a.nucleo.vigilar();
+    expect(a.salir).not.toHaveBeenCalled();
+
+    const justo = medidorConMemoria(217.6);
+    const b = nuevo({ deps: { medidor: justo.medidor } });
+    await conectado(b);
+    b.nucleo.vigilar();
+    b.nucleo.vigilar();
+    expect(b.salir).toHaveBeenCalledOnce();
+  });
+
+  it("sin el tope del contenedor usa la memoria de la máquina; sin ninguno de los dos, no hace nada", async () => {
+    const maquina = medidorConMemoria(230, null, 256);
+    const a = nuevo({ deps: { medidor: maquina.medidor } });
+    await conectado(a);
+    a.nucleo.vigilar();
+    a.nucleo.vigilar();
+    expect(a.salir).toHaveBeenCalledOnce();
+
+    const nada = medidorConMemoria(900, null, null);
+    const b = nuevo({ deps: { medidor: nada.medidor } });
+    await conectado(b);
+    b.nucleo.vigilar();
+    b.nucleo.vigilar();
+    expect(b.salir).not.toHaveBeenCalled();
+  });
+
+  it("espera a que terminen los envíos y entregas en curso, y como mucho 2 minutos", async () => {
+    vi.useFakeTimers();
+    const mem = medidorConMemoria(230);
+    const m = nuevo({ deps: { medidor: mem.medidor } });
+    const sock = await conectado(m);
+    // una entrega a Juan en curso (el Worker contesta lento): hay trabajo y no se sale todavía
+    const soltar = m.puente.demorar("/puente/entrante");
+    sock.upsert([msgTexto("hola", { id: "E1" })]);
+    await vi.advanceTimersByTimeAsync(10);
+    m.nucleo.vigilar();
+    m.nucleo.vigilar();
+    expect(m.nucleo.estado.saliendo).toContain("memoria");
+    expect(m.salir).not.toHaveBeenCalled();
+
+    soltar(); // la entrega termina → se sale
+    await vi.advanceTimersByTimeAsync(10);
+    expect(m.salir).toHaveBeenCalledOnce();
+  });
+
+  it("si el trabajo no termina nunca, a los 2 minutos sale igual (peor es el 137 de la plataforma)", async () => {
+    vi.useFakeTimers();
+    const mem = medidorConMemoria(230);
+    const m = nuevo({ deps: { medidor: mem.medidor } });
+    const sock = await conectado(m);
+    m.puente.demorar("/puente/entrante"); // nunca se suelta
+    sock.upsert([msgTexto("hola", { id: "E2" })]);
+    await vi.advanceTimersByTimeAsync(10);
+    m.nucleo.vigilar();
+    m.nucleo.vigilar();
+    expect(m.salir).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2 * 60_000 + 1000);
+    m.nucleo.vigilar(); // la siguiente vigilancia lo intenta otra vez
+    expect(m.salir).toHaveBeenCalledOnce();
+  });
+});
+
+describe("archivos entrantes: tope de bytes mientras se bajan", () => {
+  it("el núcleo pide el archivo como flujo y con el tope de su clase", async () => {
+    const m = nuevo();
+    const sock = await conectado(m);
+    sock.upsert([{ key: { remoteJid: CLIENTE, fromMe: false, id: "IMG1" }, message: { imageMessage: { mimetype: "image/jpeg", fileLength: 1000 } }, messageTimestamp: Math.floor(Date.now() / 1000) }]);
+    await asentar();
+    expect(m.baileys.downloadMediaMessage).toHaveBeenCalledWith(expect.anything(), "stream", {}, expect.anything());
+    expect(m.puente.entrantes).toHaveLength(1);
+    expect(m.puente.entrantes[0].medio).toBeTruthy();
+  });
+
+  it("un archivo que pasa el tope mientras se baja se omite («tamano») sin tumbar la entrega del mensaje", async () => {
+    const grande = Buffer.alloc(13 * 1024 * 1024); // más que cualquier tope entrante
+    const m = nuevo({ baileysExtra: {} });
+    m.baileys.downloadMediaMessage.mockResolvedValue(grande as never);
+    const sock = await conectado(m);
+    sock.upsert([{ key: { remoteJid: CLIENTE, fromMe: false, id: "IMG2" }, message: { imageMessage: { mimetype: "image/jpeg", fileLength: 1000 } }, messageTimestamp: Math.floor(Date.now() / 1000) }]);
+    await asentar();
+    expect(m.puente.entrantes).toHaveLength(1);
+    expect(m.puente.entrantes[0].medio).toBeUndefined();
+    expect(m.puente.entrantes[0].medio_omitido).toMatchObject({ motivo: "tamano" });
+  });
+});
