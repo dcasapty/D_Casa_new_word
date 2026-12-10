@@ -73,6 +73,9 @@ export interface Diario {
   ultimoAvisoEn: number | null;
   /** De qué fue el último aviso («caida», «necesita_qr», «bloqueo»): un bloqueo se avisa aunque ya se hubiera avisado una caída. */
   ultimoAvisoTipo: string | null;
+  /** Última poda AUTOMÁTICA de pre-keys (ms) y lo que hizo (también las manuales). */
+  ultimaPodaAutomaticaEn: number | null;
+  ultimaPoda: { en: string; borradas: number; motivo: string } | null;
   /** Última copia diaria de la sesión (ms desde epoch) y su resultado. */
   ultimaCopiaEn: number | null;
   ultimaCopiaR2: string | null;
@@ -111,6 +114,8 @@ export function diarioNuevo(ahora = new Date()): Diario {
     avisoActivo: false,
     ultimoAvisoEn: null,
     ultimoAvisoTipo: null,
+    ultimaPodaAutomaticaEn: null,
+    ultimaPoda: null,
     ultimaCopiaEn: null,
     ultimaCopiaR2: null,
     ultimoFalloDeCopia: null,

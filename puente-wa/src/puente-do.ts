@@ -36,7 +36,7 @@ import type { DurableObject } from "cloudflare:workers";
 import { Container } from "@cloudflare/containers";
 import { evaluarAlarmas, leerConfigAlarmas } from "./alarmas";
 import { chatDeAvisos, enviarTelegram, evaluarAlerta, despuesDeAvisar, leerConfigAlerta } from "./alertas";
-import { crearAlmacen, iniciarEsquema, type Almacen, type ApartadoVisible, PRE_KEYS_A_CONSERVAR } from "./almacen";
+import { crearAlmacen, iniciarEsquema, type Almacen, type ApartadoVisible, PRE_KEYS_A_CONSERVAR, RESPALDO_PODA_DIAS } from "./almacen";
 import { crearCifrador } from "./cifrado";
 import { revisarConfiguracion } from "./configuracion";
 import {
@@ -51,6 +51,7 @@ import {
   veredictoDeSalud,
 } from "./comun";
 import { entregarAJuan } from "./juan";
+import { decidirPoda, PODA_AUTOMATICA_DESDE } from "./poda";
 import { armarArchivo, debeCopiar, leerArchivo, subirCopiaR2, type ArchivoDeCopia } from "./respaldo";
 import type { Env, Fallo } from "./tipos";
 import { evaluarSordera, inicioDeLaVentana, leerConfigSordera } from "./sordera";
@@ -442,9 +443,35 @@ export class PuenteWa extends Container<Env> {
       for (const a of sordera.avisos) avisos.push(a.texto);
       const reiniciarPorSordera = sordera.accion === "reiniciar" && accion !== "reiniciar";
 
-      if (ahora - this.#ultimoMantenimiento >= MANTENIMIENTO_CADA_MS) {
+      // La autolimpieza de pre-keys (src/poda.ts): de rutina con el canal sano, o de emergencia si lleva media hora en la
+      // firma del bucle («solo pre-keys»). Siempre con respaldo y sin tocar `creds`.
+      const mantenimiento = ahora - this.#ultimoMantenimiento >= MANTENIMIENTO_CADA_MS;
+      const motivoPoda = decidirPoda({
+        contarPreKeys: () => alm.contarPreKeys(),
+        veredicto,
+        ultimaPodaAutomaticaEn: diario.ultimaPodaAutomaticaEn,
+        soloPreKeys: diario.alarmas.solo_prekeys,
+        ahora,
+        revisarRutina: mantenimiento,
+      });
+      if (motivoPoda) {
+        const borradas = alm.podarPreKeys(PRE_KEYS_A_CONSERVAR);
+        diario.ultimaPodaAutomaticaEn = ahora;
+        diario.ultimaPoda = { en: new Date(ahora).toISOString(), borradas, motivo: motivoPoda };
+        console.log(`poda automática de pre-keys (${motivoPoda}): ${borradas} al respaldo, quedan las ${PRE_KEYS_A_CONSERVAR} más nuevas`);
+        if (motivoPoda === "emergencia") {
+          avisos.push(
+            `Para destrabar WhatsApp (el puente de D'CASA) se limpiaron ${borradas} pre-keys viejas: quedan las ${PRE_KEYS_A_CONSERVAR} ` +
+              "más nuevas y lo borrado quedó respaldado 14 días (se puede deshacer). No hay que escanear el QR. Si en 15 minutos " +
+              "no vuelven a entrar mensajes, revisa docs/JUAN_PUENTE.md («Si WhatsApp se atasca»).",
+          );
+        }
+      }
+      if (mantenimiento) {
         this.#ultimoMantenimiento = ahora;
-        (await this.#alm()).podarActividad();
+        alm.podarActividad();
+        const purgadas = alm.purgarRespaldoDePoda();
+        if (purgadas) console.log(`respaldo de poda: ${purgadas} pre-keys de hace más de ${RESPALDO_PODA_DIAS} días borradas del respaldo`);
       }
 
       if (accion === "reiniciar") diario.ultimaMuerteVista = new Date(ahora).toISOString();
@@ -1071,6 +1098,11 @@ export class PuenteWa extends Container<Env> {
         ultimoFallo: diario.ultimoFalloDeCopia,
       },
       alarmas: diario.alarmas,
+      poda: {
+        respaldo: alm.respaldoDePoda(),
+        ultima: diario.ultimaPoda,
+        automatica: { desde: PODA_AUTOMATICA_DESDE, conserva: PRE_KEYS_A_CONSERVAR },
+      },
       // Cómo decide el vigilante (src/vigilancia.ts): cuánta paciencia le queda antes del martillo.
       paciencia: {
         gracia_tras_arranque_hasta: finDeGracia && finDeGracia > ahora ? new Date(finDeGracia).toISOString() : null,
@@ -1262,9 +1294,25 @@ export class PuenteWa extends Container<Env> {
     }
   }
 
+  /**
+   * La poda a mano (`POST /api/podar`): conserva las 1.000 pre-keys más nuevas y respalda lo demás. Nunca toca `creds`.
+   * Ver src/poda.ts.
+   */
   async podar() {
-    const borradas = (await this.#alm()).podarPreKeys(PRE_KEYS_A_CONSERVAR);
-    return { borradas, conservadas: PRE_KEYS_A_CONSERVAR };
+    const alm = await this.#alm();
+    const borradas = alm.podarPreKeys(PRE_KEYS_A_CONSERVAR);
+    const diario = await this.#diario();
+    diario.ultimaPoda = { en: new Date().toISOString(), borradas, motivo: "manual" };
+    await this.ctx.storage.put("diario", diario);
+    console.log(`poda manual de pre-keys: ${borradas} al respaldo`);
+    return { borradas, conservadas: PRE_KEYS_A_CONSERVAR, respaldo: alm.respaldoDePoda() };
+  }
+
+  /** Devuelve a la sesión las pre-keys de la última poda (`POST /api/podar/deshacer`). */
+  async deshacerPoda() {
+    const r = (await this.#alm()).deshacerUltimaPoda();
+    console.log(`poda deshecha: ${r.restauradas} pre-keys devueltas a la sesión`);
+    return r;
   }
 
   async recifrar() {

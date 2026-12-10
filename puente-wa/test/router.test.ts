@@ -36,7 +36,8 @@ function stubFalso(sobre: Partial<Record<keyof PuenteStub, any>> = {}) {
     listarCopias: f([{ copia: "c1", creada: "x", filas: 3 }]),
     exportarCopia: f({ version: 1, copia: "c1", creada: "x", filas: [] }),
     restaurar: f({ status: 200, cuerpo: { ok: true } }),
-    podar: f({ borradas: 1, conservadas: 1000 }),
+    podar: f({ borradas: 1, conservadas: 1000, respaldo: { llaves: 1, ultimaPodaEn: "2026-12-10T12:00:00.000Z" } }),
+    deshacerPoda: f({ restauradas: 1, podadaEn: "2026-12-10T12:00:00.000Z" }),
     recifrar: f({ revisadas: 2, recifradas: 2 }),
     ...sobre,
   };
@@ -122,6 +123,7 @@ describe("autenticación de /api/* (WA_TOKEN, en tiempo constante)", () => {
     ["GET", "/api/copias/exportar"],
     ["POST", "/api/restaurar"],
     ["POST", "/api/podar"],
+    ["POST", "/api/podar/deshacer"],
     ["POST", "/api/recifrar"],
     ["GET", "/api/apartados"],
     ["POST", "/api/apartados/reintentar"],
@@ -303,8 +305,11 @@ describe("/api/*: lo que ve Juan", () => {
 
   it("podar y recifrar", async () => {
     const stub = stubFalso();
-    expect(await cuerpo(await api(envBase(), stub, "/api/podar", { method: "POST" }))).toMatchObject({ borradas: 1 });
+    expect(await cuerpo(await api(envBase(), stub, "/api/podar", { method: "POST" }))).toMatchObject({ borradas: 1, respaldo: { llaves: 1 } });
+    expect(await cuerpo(await api(envBase(), stub, "/api/podar/deshacer", { method: "POST" }))).toMatchObject({ ok: true, restauradas: 1 });
     expect(await cuerpo(await api(envBase(), stub, "/api/recifrar", { method: "POST" }))).toMatchObject({ recifradas: 2 });
+    // «deshacer» es solo POST
+    expect((await api(envBase(), stub, "/api/podar/deshacer")).status).toBe(404);
   });
 });
 

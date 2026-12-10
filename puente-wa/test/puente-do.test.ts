@@ -1220,7 +1220,8 @@ describe("mantenimiento", () => {
     contenedor(d);
     await d.vigilar();
     await d.kvLote({ escribir: Object.fromEntries(Array.from({ length: 1100 }, (_, i) => [`pre-key-${i}`, "x"])) }, "1");
-    expect(await d.podar()).toEqual({ borradas: 100, conservadas: 1000 });
+    expect(await d.podar()).toEqual({ borradas: 100, conservadas: 1000, respaldo: { llaves: 100, ultimaPodaEn: expect.any(String) } });
+    expect((await d.diario()).ultimaPoda).toMatchObject({ borradas: 100, motivo: "manual" });
     expect(await d.recifrar()).toMatchObject({ recifradas: 0 });
   });
 
@@ -1798,5 +1799,79 @@ describe("alarmas (src/alarmas.ts) desde la vigilancia", () => {
     await d.vigilar(); // sordera: avisa
     const envio = telegram.mock.calls.find((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/"));
     expect(JSON.parse(String((envio as any)[1].body)).chat_id).toBe("-100888");
+  });
+});
+
+describe("poda automática de pre-keys (src/poda.ts) desde la vigilancia", () => {
+  const conAvisos = { TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT: "-100777" };
+  const avisos = () =>
+    telegram.mock.calls.filter((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/")).map((c: any[]) => JSON.parse(String(c[1].body)).text as string);
+  const inflar = async (d: Do, total: number) => {
+    await d.kvLote({ escribir: Object.fromEntries(Array.from({ length: total }, (_, i) => [`pre-key-${i + 1}`, "x"])) }, "1");
+  };
+
+  it("de rutina: con el canal sano y más de 2.000, deja las 1.000 más nuevas con respaldo; con menos, nada", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await inflar(d, 1500);
+    avanzar(2 * HORA);
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).poda.ultima).toBe(null); // 1.500 < 2.000: no toca
+    await inflar(d, 2600);
+    avanzar(2 * HORA);
+    await d.vigilar();
+    const e: any = await d.estadoPublico();
+    expect(e.poda.ultima).toMatchObject({ borradas: 1600, motivo: "semanal" });
+    expect(e.poda.respaldo.llaves).toBe(1600);
+    expect(e.sesion.preKeys).toBe(1000);
+    // y se puede deshacer
+    expect(await d.deshacerPoda()).toMatchObject({ restauradas: 1600 });
+  });
+
+  it("no poda si el canal no está sano (la rutina espera a que conecte)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await inflar(d, 2600);
+    contenedor(d, "cerrada");
+    avanzar(2 * HORA);
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).poda.ultima).toBe(null);
+  });
+
+  it("de emergencia: tras media hora en la firma «solo pre-keys» y con demasiadas, poda y avisa (sin pedir QR)", async () => {
+    const { d, ctx } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await inflar(d, 2600);
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada");
+    // el bucle: ráfagas de 5 pre-keys cada 2 min, ni un mensaje, durante 45 min (el contenedor puede reiniciarse: otra época)
+    for (let i = 0; i < 23; i++) {
+      const epoca = String(ctx.storage.kv.get("epoca"));
+      await d.kvLote({ escribir: Object.fromEntries(Array.from({ length: 5 }, (_, j) => [`pre-key-${3000 + i * 5 + j}`, "x"])) }, epoca);
+      avanzar(2 * MIN);
+      await d.vigilar();
+    }
+    const e: any = await d.estadoPublico();
+    expect(e.poda.ultima).toMatchObject({ motivo: "emergencia" });
+    expect(e.sesion.preKeys).toBeLessThan(1100); // las 1.000 más nuevas + lo que el bucle siguió escribiendo después
+    expect(avisos().some((t) => t.includes("se limpiaron") && t.includes("No hay que escanear el QR"))).toBe(true);
+    expect(e.sesion.vinculado).toBe(false); // nunca tocó creds (aquí ni había)
+  });
+
+  it("la poda no toca creds ni sesiones: la identidad del dispositivo queda intacta", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.kvSet("creds", '{"me":{"id":"x"}}', "1");
+    await d.kvLote({ escribir: { "session-1.0": "S", "lid-mapping-1": "L" } }, "1");
+    await inflar(d, 2600);
+    avanzar(2 * HORA);
+    await d.vigilar();
+    expect(await d.kvGet("creds")).toBe('{"me":{"id":"x"}}');
+    expect(await d.kvGet("session-1.0")).toBe("S");
+    expect(await d.kvGet("lid-mapping-1")).toBe("L");
   });
 });

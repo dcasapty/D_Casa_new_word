@@ -99,7 +99,8 @@ export interface PuenteStub {
   listarCopias(): Promise<{ copia: string; creada: string; filas: number }[]>;
   exportarCopia(copia?: string): Promise<ArchivoDeCopia | null>;
   restaurar(opciones: { copia?: string; archivo?: ArchivoDeCopia }): Promise<{ status: number; cuerpo: unknown }>;
-  podar(): Promise<{ borradas: number; conservadas: number }>;
+  podar(): Promise<{ borradas: number; conservadas: number; respaldo: { llaves: number; ultimaPodaEn: string | null } }>;
+  deshacerPoda(): Promise<{ restauradas: number; podadaEn: string | null }>;
   /** Los mensajes apartados, sin el mensaje ni quién lo mandó. */
   apartados(): Promise<ApartadoVisible[]>;
   /** Devuelve los apartados a la cola de pendientes (a mano). Solo cuentas y una frase. */

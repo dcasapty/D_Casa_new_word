@@ -11,6 +11,7 @@
 //   wa_enviados    ids de lo que mandó el puente (para no confundir su eco con la dueña)
 //   wa_contactos   cuándo escribió cada cliente por última vez (¿es un envío «frío»?)
 //   wa_pendientes  mensajes entrantes que Juan no pudo recibir (se reintentan)
+//   wa_prekeys_podadas  respaldo (cifrado) de las pre-keys que se podaron; se puede deshacer
 //   wa_actividad   qué escribió la sesión, minuto a minuto (solo CUENTAS, nunca llaves): la señal de «está trabajando»
 //                  contra «da vueltas reponiendo pre-keys»
 //   wa_apartados   pendientes que fallaron tantas veces que se apartaron para no tapar la cola (se devuelven a la cola solo
@@ -23,6 +24,7 @@
 // SQLite de Node sin Cloudflare.
 
 import type { Cifrador } from "./cifrado";
+import { PREFIJO_PRE_KEY } from "../contenedor/lib/llaves.mjs";
 import type { Envio } from "../contenedor/lib/ritmo.mjs";
 
 /** Lo mínimo que se usa de `SqlStorage` de Cloudflare. */
@@ -40,8 +42,16 @@ export interface DepsAlmacen {
 
 /** Copias de la sesión que se conservan en el Durable Object. */
 export const COPIAS_A_CONSERVAR = 7;
-/** Cuántas pre-keys se conservan al podar. Ver `/api/podar`. */
+/**
+ * Cuántas pre-keys se conservan al podar (las de número más alto). Ver `/api/podar` y src/poda.ts.
+ *
+ * Mil, como la limpieza que destrabó a otra instalación de este puente el 24-nov-2026 (de 15.934 dejó 1.005): Baileys sube
+ * 812 al vincular y repone de 5 en 5, así que las que todavía pueden estar en los servidores de WhatsApp —o en un mensaje
+ * atrasado— son siempre de las más nuevas.
+ */
 export const PRE_KEYS_A_CONSERVAR = 1000;
+/** Cuántos días se guarda el respaldo de lo podado. */
+export const RESPALDO_PODA_DIAS = 14;
 /**
  * Cuánto se recuerda el resultado de un `id_envio` (2026-12-10). Juan repite un envío fallido enseguida (dentro del mismo
  * turno) y Odoo, a lo más, al minuto: 15 min cubre los dos con holgura, y pasado eso un pedido igual ya es otro pedido (la
@@ -133,6 +143,9 @@ export function iniciarEsquema(sql: SqlLike): void {
        id INTEGER PRIMARY KEY AUTOINCREMENT, creado_en INTEGER NOT NULL,
        intentos INTEGER NOT NULL DEFAULT 0, cuerpo TEXT NOT NULL)`,
     // Tabla nueva (no columnas nuevas): `CREATE TABLE IF NOT EXISTS` basta en un Durable Object que ya tiene datos.
+    `CREATE TABLE IF NOT EXISTS wa_prekeys_podadas (
+       clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en INTEGER NOT NULL, podada_en INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_wa_prekeys_podadas_en ON wa_prekeys_podadas (podada_en)`,
     `CREATE TABLE IF NOT EXISTS wa_actividad (
        minuto INTEGER PRIMARY KEY,
        prekeys_nuevas INTEGER NOT NULL DEFAULT 0, prekeys_usadas INTEGER NOT NULL DEFAULT 0,
@@ -257,7 +270,11 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
    */
   function borrarSesion(): number {
     const [{ n }] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth");
-    sql.exec("DELETE FROM wa_auth");
+    transaccion(() => {
+      sql.exec("DELETE FROM wa_auth");
+      // También el respaldo de la poda: son llaves de la identidad vieja, y «deshacer la poda» las devolvería a la nueva.
+      sql.exec("DELETE FROM wa_prekeys_podadas");
+    });
     return n;
   }
 
@@ -304,22 +321,74 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     };
   }
 
+  /** Cuántas pre-keys hay guardadas. */
+  function contarPreKeys(): number {
+    return filas<{ n: number }>(`SELECT COUNT(*) AS n FROM wa_auth WHERE clave LIKE '${PREFIJO_PRE_KEY}%'`)[0].n;
+  }
+
   /**
-   * Válvula de seguridad, a propósito NO automática: las pre-keys son material
-   * criptográfico y borrar una que todavía haga falta rompe el descifrado de un
-   * mensaje pendiente. Conserva las más recientes.
+   * Poda las pre-keys viejas y conserva las `conservar` de NÚMERO más alto (las más nuevas).
+   *
+   * Por número y no por fecha: Baileys las numera en orden y las 812 del vínculo llevan todas la misma hora, así que la fecha
+   * no dice cuál es más nueva. Las que se borran quedan antes en `wa_prekeys_podadas` (las MISMAS filas cifradas) y se pueden
+   * devolver con `deshacerUltimaPoda()`.
+   *
+   * NUNCA toca `creds` (la identidad del dispositivo: tocarla obligaría a escanear el QR) ni ninguna otra llave: solo filas
+   * `pre-key-*`. Todo en una transacción: o se respalda y se borra, o nada. Devuelve cuántas se borraron.
    */
   function podarPreKeys(conservar = PRE_KEYS_A_CONSERVAR): number {
-    const [antes] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth WHERE clave LIKE 'pre-key-%'");
-    sql.exec(
-      `DELETE FROM wa_auth
-        WHERE clave LIKE 'pre-key-%'
-          AND clave NOT IN (
-            SELECT clave FROM wa_auth WHERE clave LIKE 'pre-key-%' ORDER BY actualizado_en DESC LIMIT ?)`,
-      conservar,
-    );
-    const [despues] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth WHERE clave LIKE 'pre-key-%'");
-    return antes.n - despues.n;
+    const antes = contarPreKeys();
+    if (antes <= conservar) return 0;
+    const t = ahora();
+    // Las que sobran: todas menos las `conservar` de número más alto. «pre-key-» son 8 caracteres.
+    const sobrantes = `SELECT clave FROM wa_auth WHERE clave LIKE '${PREFIJO_PRE_KEY}%'
+                        ORDER BY CAST(SUBSTR(clave, 9) AS INTEGER) DESC LIMIT -1 OFFSET ?`;
+    transaccion(() => {
+      sql.exec(
+        `INSERT INTO wa_prekeys_podadas (clave, valor, actualizado_en, podada_en)
+           SELECT clave, valor, actualizado_en, ? FROM wa_auth WHERE clave IN (${sobrantes})
+           ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado_en = excluded.actualizado_en,
+                                            podada_en = excluded.podada_en`,
+        t,
+        conservar,
+      );
+      sql.exec(`DELETE FROM wa_auth WHERE clave IN (${sobrantes})`, conservar);
+    });
+    return antes - contarPreKeys();
+  }
+
+  /**
+   * Devuelve a la sesión las pre-keys de la ÚLTIMA poda (por si alguna hacía falta). No pisa una llave que exista. Saca esas
+   * filas del respaldo. Devuelve cuántas volvieron.
+   */
+  function deshacerUltimaPoda(): { restauradas: number; podadaEn: string | null } {
+    const [r] = filas<{ t: number | null }>("SELECT MAX(podada_en) AS t FROM wa_prekeys_podadas");
+    if (!r?.t) return { restauradas: 0, podadaEn: null };
+    const antes = contarPreKeys();
+    transaccion(() => {
+      sql.exec(
+        `INSERT INTO wa_auth (clave, valor, actualizado_en)
+           SELECT clave, valor, actualizado_en FROM wa_prekeys_podadas WHERE podada_en = ?
+           ON CONFLICT(clave) DO NOTHING`,
+        r.t,
+      );
+      sql.exec("DELETE FROM wa_prekeys_podadas WHERE podada_en = ?", r.t);
+    });
+    return { restauradas: contarPreKeys() - antes, podadaEn: new Date(r.t).toISOString() };
+  }
+
+  /** Cuántas pre-keys hay en el respaldo de la poda y de cuándo es la última. */
+  function respaldoDePoda(): { llaves: number; ultimaPodaEn: string | null } {
+    const [r] = filas<{ n: number; t: number | null }>("SELECT COUNT(*) AS n, MAX(podada_en) AS t FROM wa_prekeys_podadas");
+    return { llaves: r.n, ultimaPodaEn: r.t ? new Date(r.t).toISOString() : null };
+  }
+
+  /** Borra del respaldo lo podado hace más de `RESPALDO_PODA_DIAS` (para entonces, si algo faltaba, ya se notó). */
+  function purgarRespaldoDePoda(): number {
+    const limite = ahora() - RESPALDO_PODA_DIAS * DIA_MS;
+    const [r] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_prekeys_podadas WHERE podada_en < ?", limite);
+    if (r.n) sql.exec("DELETE FROM wa_prekeys_podadas WHERE podada_en < ?", limite);
+    return r.n;
   }
 
   // ── Actividad de la sesión (solo cuentas) ────────────────────────────────
@@ -529,6 +598,7 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     await cifrador.descifrar("creds", creds.valor); // lanza si es de otra clave o está alterada
     transaccion(() => {
       sql.exec("DELETE FROM wa_auth");
+      sql.exec("DELETE FROM wa_prekeys_podadas"); // lo podado era de la sesión que se reemplaza
       for (const f of entrada) {
         sql.exec(
           "INSERT INTO wa_auth (clave, valor, actualizado_en) VALUES (?, ?, ?)",
@@ -767,6 +837,10 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     hayCreds,
     estadoSesion,
     podarPreKeys,
+    contarPreKeys,
+    deshacerUltimaPoda,
+    respaldoDePoda,
+    purgarRespaldoDePoda,
     anotarActividad,
     actividadDesde,
     ultimoProgresoEn,
