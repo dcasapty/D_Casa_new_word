@@ -2467,3 +2467,37 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   también `por_ubicacion`, corre ANTES de `tomarRespaldoDeEnvio` (si no, el precio viejo respalda cifras) y respeta el
   punto compartido en ese mismo turno. Y una regex de intención necesita sus falsos positivos en la prueba
   («ahorita no estoy ahí pero mi mamá lo recibe», «no tengo otra dirección, es la misma»), no solo los aciertos.
+
+## Lo que enseñó el combo de la campaña en el carrito web y en Andrés (2026-12-10)
+- **`_dcasa_precio_a_mano` lee `price_unit` ANTES que `technical_price_unit`.** Si la cantidad acaba de cambiar, el
+  precio está por recalcularse y su cálculo escribe también `technical_price_unit`; leído al revés, se compara la copia
+  vieja con el precio nuevo y la línea parece «puesta a mano» (el carrito no partía la línea de colchones al agregar el
+  segundo). En Odoo, el orden en que se leen dos campos calculados juntos cambia el resultado.
+- **Una copia de línea hecha por el sistema lleva `CLAVE_PRECIO: PRECIO_DEL_SISTEMA`** en el contexto: sin ella,
+  `dcasa_base` la anota como un precio tecleado por el visitante (`dcasa_tocada_por_id`) y la venta sale «tocada».
+- **El cron de la campaña solo trabaja cuando cambia la firma** (`_dcasa_campana_firma`). Todo lo que deba poner al día
+  los carritos abiertos (aquí, el combo por cama) tiene que entrar en la firma; y en las pruebas se llama al cron una vez
+  ANTES del cambio para fijar la firma vieja, si no la prueba pasa por casualidad.
+- **El carrito de la web tiene muchas puertas**: `_cart_add`, cambiar la cantidad, quitar una línea,
+  `_recompute_prices`, el checkout, `/shop/payment/transaction` (compara el monto con `amount_total`), la ruta exprés y
+  las rutas del chat de Andrés. Una regla de precio del carrito se prueba por cada puerta, no solo por la ficha.
+- **La tarjeta de Andrés cortaba el precio a 40 letras** con la nota de la campaña dentro («$99.99 + ITBMS (precio de
+  Oferta de Reye»). El texto para la persona (Juan) y el de la tarjeta son campos distintos: `precio_texto` completo
+  para Juan, `precio_tarjeta_texto` solo con el precio, y el normal y la campaña aparte. Un cambio en la ficha corta se
+  mira en Juan, en Andrés y en la vitrina (`/dcasa/brian/v1/vitrina`), que la usan los tres.
+- **Las secciones de la ficha de producto de Odoo 19 tienen un ancho máximo**
+  (`--o-wsale-product-details-content-section-max-width`, 520 px): un bloque nuevo debajo de «Agregar al carrito» lo
+  usa también, o sale más ancho que el resto en escritorio.
+- **Las pruebas del navegador (`HttpCase.browser_js`) se omiten en silencio sin `websocket-client`** en el venv. Antes de
+  dar por buena una prueba de Chrome, mirar que no diga «skipped».
+- **Un bloque con controles fuera de su `<form>`** (el combo vive debajo del formulario del producto) usa el atributo
+  HTML `form=` para enlazar sus botones a un formulario propio; y cuando el botón cambia de sentido («Otro colchón»), el
+  texto del botón cambia también: un botón que dice «combo» sin combo es una promesa de precio falsa.
+- **Para saber si una falla es de antes, se corre la clase con el código de antes sobre la misma base**:
+  `git archive <commit> addons | tar -x` en el scratchpad y `odoo-bin --test-enable --test-tags=/modulo:Clase` sin
+  `-i` contra la base ya instalada (minutos, no una instalación). Así salió que `TestCostoDeVigilarLasLineas`
+  (`dcasa_comision_web`) ya fallaba en local con el código de antes (148 consultas contra 50): la medición del pedido de
+  la página paga los cálculos pendientes (`analytic_distribution` y otros) de las líneas de los DOS pedidos que la
+  prueba crea antes de medir. El combo de la web le suma 2 consultas por escritura, no una por línea.
+- **`TestCitasEnElNavegador` falla cerca de la medianoche de Panamá** («Got duplicate key in t-foreach: dia-», corrida
+  a las 05:01 UTC) y pasa a otra hora: es de la hora del día, no del cambio que se prueba.

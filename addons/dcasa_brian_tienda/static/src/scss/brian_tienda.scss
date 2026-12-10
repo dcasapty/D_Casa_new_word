@@ -1239,8 +1239,9 @@ html.o_dcasa_refraccion .o_dcbt_cab::before {
 .o_dcbt_precio {
     margin: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 6px;
+    gap: 2px 6px;
 
     strong {
         font: 600 20px/1 var(--o-dcbt-f-sub);
@@ -1252,6 +1253,30 @@ html.o_dcasa_refraccion .o_dcbt_cab::before {
         font-size: 12px;
         color: var(--o-dcbt-navy);
     }
+}
+
+// En campaña (2026-12-10): el precio normal, tachado y más chico, junto al de la campaña.
+.o_dcbt_precio_normal {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--o-dcbt-gris);
+    text-decoration-thickness: 1px;
+}
+
+// La etiqueta de la campaña: azul con letra blanca (el amarillo nunca toca el blanco de la tarjeta).
+.o_dcbt_campana {
+    align-self: flex-start;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--o-dcbt-azul);
+    color: var(--o-dcbt-blanco);
+    font: 500 11px/1.2 var(--o-dcbt-f-sub);
+    letter-spacing: .02em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
 
 .o_dcbt_dispo {

@@ -41,10 +41,13 @@ las ventas y la tienda web.
   pone Gerencia en Ventas › Productos › Precios en combo, y se cobra solo si en la misma venta va una cama de su
   medida. Reglas en el servidor (models/combo_armable.py); en el papel, «Combo cama + colchón» y el ahorro.
   Ver docs/OPERACION.md.
+* El combo de la campaña en la tienda (2026-12-10): el carrito cobra la cama de la oferta + un colchón de su lista al
+  total del combo (nunca el combo de siempre, nunca más caro que las piezas sueltas); la ficha de la cama lo ofrece
+  con «Te ahorras» y «Agregar el combo al carrito» (models/combo_web.py, controllers/combo.py).
 * Idempotente: volver a correr la carga solo crea lo que falta; no pisa lo que la
   dueña cambió en Odoo (precios, fotos, textos).
 """,
-    'version': '19.0.1.14.0',
+    'version': '19.0.1.15.0',
     'category': 'Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -68,6 +71,7 @@ las ventas y la tienda web.
             'dcasa_catalogo/static/src/scss/catalogo.scss',
             'dcasa_catalogo/static/src/js/disponibilidad.js',
             'dcasa_catalogo/static/src/xml/disponibilidad.xml',
+            'dcasa_catalogo/static/src/js/combo_web.js',
         ],
         'web.assets_backend': [
             'dcasa_catalogo/static/src/combo/armar_combo.js',

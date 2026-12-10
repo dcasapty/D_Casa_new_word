@@ -279,7 +279,8 @@ class BrianHerramientasJuan(models.AbstractModel):
         website = self._j_website()
         campana = website._dcasa_campana_nombre() if website else ''
         return {
-            'nombre': f'Combo de {campana}' if campana else 'Combo de la oferta',
+            # El mismo nombre que dicen la ficha y el carrito de la tienda («Combo de la Oferta de Reyes Magos»).
+            'nombre': website._dcasa_campana_combo_nombre() if campana else 'Combo de la oferta',
             'colchones': colchones,
             'precio': round(oferta['precio'], 2),
             'precio_texto': P.precio_texto(oferta['precio'], self._j_mas_itbms(plantilla)),
@@ -330,10 +331,11 @@ class BrianHerramientasJuan(models.AbstractModel):
         mas_itbms = self._j_mas_itbms(plantilla)
         foto = self._j_foto(plantilla, base)
         precio, normal, campana = self._j_precio(plantilla)
-        precio_texto = P.precio_texto(precio, mas_itbms)
+        precio_corto = P.precio_texto(precio, mas_itbms)
+        precio_texto = precio_corto
         if campana:
             precio_texto += f' (precio de {campana}; el normal es {P.precio_texto(normal, False)})'
-        return self._j_con_unidades_reales({
+        ficha = self._j_con_unidades_reales({
             'nombre': plantilla._dcasa_nombre_cliente(),   # formato título, como lo lee el cliente (F5)
             # El código público (DC-K7M4PX) es el único que ve el cliente: la referencia del proveedor no sale.
             'codigo': plantilla.dcasa_codigo_publico or '',
@@ -355,6 +357,13 @@ class BrianHerramientasJuan(models.AbstractModel):
             'ruta': plantilla.website_url or None,
             'agregable': self._j_agregable(plantilla),
         }, plantilla)
+        if campana:
+            # Para la tarjeta de Andrés (2026-12-10): ``precio_texto`` sigue con su nota para Juan y Andrés, pero en la
+            # tarjeta no cabe («$99.99 + ITBMS (precio de Oferta de Reye»): la tarjeta pinta el precio solo, el normal
+            # tachado y el nombre de la campaña, cada uno en su llave. Mismas cifras, ninguna nueva.
+            ficha.update({'precio_tarjeta_texto': precio_corto, 'precio_normal_texto': P.precio_texto(normal, False),
+                          'campana': campana})
+        return ficha
 
     @api.model
     def _j_candidatos(self, plantillas):
