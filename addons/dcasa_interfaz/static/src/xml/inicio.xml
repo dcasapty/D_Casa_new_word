@@ -148,10 +148,10 @@
                         </button>
                         <button t-if="d.cotizaciones_en_linea" type="button"
                                 class="o_dcasa_salto o_dcasa_salto_cotizaciones_en_linea"
-                                t-att-aria-label="'Cotizaciones del chatbot y la web: ' + d.cotizaciones_en_linea.cantidad + '. Bajar a ese panel'"
+                                t-att-aria-label="'Cotizaciones del chatbot, la web y la Zona: ' + d.cotizaciones_en_linea.cantidad + '. Bajar a ese panel'"
                                 t-on-click="() => this.irAlPanel('cotizaciones_en_linea')">
                             <strong t-out="d.cotizaciones_en_linea.cantidad"/>
-                            <span>Chatbot y web</span>
+                            <span>Chatbot, web y Zona</span>
                         </button>
                         <button t-if="d.entregas" type="button" class="o_dcasa_salto o_dcasa_salto_entregas"
                                 t-att-aria-label="'Entregas pendientes: ' + d.entregas.cantidad + '. Bajar a ese panel'"
@@ -170,9 +170,9 @@
                     <t t-if="d.cotizaciones_en_linea" t-call="dcasa_interfaz.InicioCotizaciones">
                         <t t-set="lista" t-value="d.cotizaciones_en_linea"/>
                         <t t-set="clave" t-value="'cotizaciones_en_linea'"/>
-                        <t t-set="titulo" t-value="'Cotizaciones del chatbot y la web'"/>
+                        <t t-set="titulo" t-value="'Cotizaciones del chatbot, la web y la Zona'"/>
                         <t t-set="icono" t-value="'fa-comments-o'"/>
-                        <t t-set="vacio" t-value="'No hay cotizaciones abiertas del chatbot ni de la web.'"/>
+                        <t t-set="vacio" t-value="'No hay cotizaciones abiertas del chatbot, de la web ni de la Zona.'"/>
                     </t>
                     <section t-if="d.entregas" class="o_dcasa_panel o_dcasa_lista o_dcasa_lista_entregas">
                         <div class="o_dcasa_lista_cabeza">
@@ -630,7 +630,7 @@
         </div>
     </t>
 
-    <!-- Un panel de cotizaciones abiertas del Inicio (el de la tienda o el del chatbot y la web). -->
+    <!-- Un panel de cotizaciones abiertas del Inicio (el de la tienda o el del chatbot, la web y la Zona). -->
     <t t-name="dcasa_interfaz.InicioCotizaciones">
         <section t-attf-class="o_dcasa_panel o_dcasa_lista o_dcasa_lista_{{clave}}">
             <div class="o_dcasa_lista_cabeza">
@@ -649,7 +649,7 @@
                         <span class="o_dcasa_lista_texto">
                             <strong t-out="fila.cliente or fila.nombre"/>
                             <small><t t-out="fila.nombre"/><t t-if="fila.vendedora"> · <t t-out="fila.vendedora"/></t>
-                                <span t-if="fila.origen" t-attf-class="o_dcasa_origen o_dcasa_origen_{{fila.origen.toLowerCase()}}" t-out="fila.origen"/></small>
+                                <span t-if="fila.origen" t-attf-class="o_dcasa_origen o_dcasa_origen_{{fila.origen_clave}}" t-out="fila.origen"/></small>
                         </span>
                         <!-- El monto primero; lo demás, en gris y en un solo renglón. -->
                         <span class="o_dcasa_lista_dato">

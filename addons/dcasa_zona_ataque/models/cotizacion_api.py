@@ -298,7 +298,9 @@ class ZaCasoCotizacion(models.Model):
             persona = caso.persona_id if caso.persona_id.active else env['res.users']
             orden = Orden.with_context(mail_create_nosubscribe=True).create({
                 'partner_id': caso.partner_id.id, 'opportunity_id': caso.lead_id.id or False,
-                'user_id': persona.id or False, 'origin': env._('Zona de Ataque'), 'dcasa_za_caso_id': caso.id})
+                'user_id': persona.id or False, 'origin': env._('Zona de Ataque'), 'dcasa_za_caso_id': caso.id,
+                # Su origen es «Zona de Ataque», no «Vendedora» (``dcasa_interfaz/models/origen.py``).
+                'dcasa_za_armada': True})
         # La lista completa que dijo quien cotiza: lo que había (menos el envío) se rearma con los precios del catálogo.
         orden.order_line.filtered(lambda lin: not lin._dcasa_es_envio()).unlink()
         for pedida in pedidas:

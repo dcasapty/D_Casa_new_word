@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- De dónde salió cada cotización y cada factura (pedido de la dueña, 2026-11-03): «Chatbot» (la armó Juan), «Web»
-         (la tienda en línea) o «Vendedora». Columna en las listas, etiqueta en el formulario y filtros. -->
+         (la tienda en línea), «Zona de Ataque» (la armó el agente de la Zona) o «Vendedora». Columna en las listas, etiqueta en el formulario y filtros. -->
 
     <record id="sale_order_list_dcasa_origen" model="ir.ui.view">
         <field name="name">sale.order.list.dcasa.origen</field>
@@ -9,11 +9,11 @@
         <field name="inherit_id" ref="sale.sale_order_tree"/>
         <field name="arch" type="xml">
             <field name="user_id" position="after">
-                <!-- Ancho fijo: la etiqueta más larga («Vendedora») cabe siempre. Sin él, cuando la tabla va justa la
+                <!-- Ancho fijo: la etiqueta más larga («Zona de Ataque») cabe siempre. Sin él, cuando la tabla va justa la
                      columna se encoge y la etiqueta sale «Vended…» (auditoría visual del 2026-11-11). -->
-                <field name="dcasa_origen" widget="badge" optional="show" width="92px"
+                <field name="dcasa_origen" widget="badge" optional="show" width="112px"
                        decoration-info="dcasa_origen == 'chatbot'" decoration-success="dcasa_origen == 'web'"
-                       decoration-muted="dcasa_origen == 'vendedora'"/>
+                       decoration-primary="dcasa_origen == 'zona'" decoration-muted="dcasa_origen == 'vendedora'"/>
             </field>
             <!-- Igual el estado: «Cotización enviada» entera. En una portátil lo que cede es el nombre largo del
                  cliente, no las etiquetas. -->
@@ -30,7 +30,8 @@
         <field name="arch" type="xml">
             <xpath expr="//group[@name='sale_header']//field[@name='partner_id']" position="after">
                 <field name="dcasa_origen" widget="badge" readonly="1" invisible="dcasa_origen == 'vendedora'"
-                       decoration-info="dcasa_origen == 'chatbot'" decoration-success="dcasa_origen == 'web'"/>
+                       decoration-info="dcasa_origen == 'chatbot'" decoration-success="dcasa_origen == 'web'"
+                       decoration-primary="dcasa_origen == 'zona'"/>
             </xpath>
         </field>
     </record>
@@ -44,6 +45,7 @@
                 <separator/>
                 <filter name="dcasa_origen_chatbot" string="Del chatbot" domain="[('dcasa_origen', '=', 'chatbot')]"/>
                 <filter name="dcasa_origen_web" string="De la web" domain="[('dcasa_origen', '=', 'web')]"/>
+                <filter name="dcasa_origen_zona" string="De la Zona de Ataque" domain="[('dcasa_origen', '=', 'zona')]"/>
                 <filter name="dcasa_origen_vendedora" string="De una vendedora" domain="[('dcasa_origen', '=', 'vendedora')]"/>
             </filter>
             <filter name="salesperson" position="after">
@@ -58,10 +60,10 @@
         <field name="inherit_id" ref="account.view_invoice_tree"/>
         <field name="arch" type="xml">
             <field name="invoice_user_id" position="after">
-                <field name="dcasa_origen" widget="badge" optional="show" string="Origen" width="92px"
+                <field name="dcasa_origen" widget="badge" optional="show" string="Origen" width="112px"
                        column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'out_receipt')"
                        decoration-info="dcasa_origen == 'chatbot'" decoration-success="dcasa_origen == 'web'"
-                       decoration-muted="dcasa_origen == 'vendedora'"/>
+                       decoration-primary="dcasa_origen == 'zona'" decoration-muted="dcasa_origen == 'vendedora'"/>
             </field>
         </field>
     </record>
@@ -74,7 +76,8 @@
             <xpath expr="//field[@name='invoice_user_id']" position="after">
                 <field name="dcasa_origen" widget="badge" readonly="1" string="Origen"
                        invisible="move_type not in ('out_invoice', 'out_refund', 'out_receipt') or dcasa_origen in (False, 'vendedora')"
-                       decoration-info="dcasa_origen == 'chatbot'" decoration-success="dcasa_origen == 'web'"/>
+                       decoration-info="dcasa_origen == 'chatbot'" decoration-success="dcasa_origen == 'web'"
+                       decoration-primary="dcasa_origen == 'zona'"/>
             </xpath>
         </field>
     </record>
@@ -88,6 +91,7 @@
                 <separator/>
                 <filter name="dcasa_origen_chatbot" string="Del chatbot" domain="[('dcasa_origen', '=', 'chatbot')]"/>
                 <filter name="dcasa_origen_web" string="De la web" domain="[('dcasa_origen', '=', 'web')]"/>
+                <filter name="dcasa_origen_zona" string="De la Zona de Ataque" domain="[('dcasa_origen', '=', 'zona')]"/>
             </filter>
             <filter name="salesperson" position="after">
                 <filter name="dcasa_por_origen" string="Origen" context="{'group_by': 'dcasa_origen'}"/>

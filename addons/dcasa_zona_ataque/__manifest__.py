@@ -42,6 +42,8 @@ salida);
         'data/za_plantillas.xml',
         'data/ir_cron_redaccion.xml',
         'views/lote_views.xml',
+        # El origen «Zona de Ataque» de las cotizaciones que arma su agente: arregla las de antes.
+        'data/origen_data.xml',
     ],
     'assets': {
         'web.assets_backend': [

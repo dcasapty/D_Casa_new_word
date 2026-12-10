@@ -3043,7 +3043,7 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
    },
-   "nota": "Viene en 3 días. No se borra: queda cancelada con una nota y se reabre con «Establecer como cotización». Las cotizaciones de las vendedoras no se tocan. 0 = nunca se cancelan.",
+   "nota": "Viene en 3 días. No se borra: queda cancelada con una nota y se reabre con «Establecer como cotización». Las cotizaciones de las vendedoras y las que arma la Zona de Ataque no se tocan. 0 = nunca se cancelan.",
    "brian": "¿Qué cotizaciones de Juan o de la web vencen pronto?",
    "palabras": [
     "cotizacion vencida",

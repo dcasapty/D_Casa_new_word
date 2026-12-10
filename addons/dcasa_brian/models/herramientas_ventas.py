@@ -423,8 +423,9 @@ class BrianHerramientasVentas(models.AbstractModel):
             'estado': {'type': 'string', 'enum': ['cotizacion', 'confirmada', 'cancelada', 'todas'],
                        'description': 'Filtrar por estado. Por defecto «todas».'},
             'periodo': c.PARAM_PERIODO,
-            'origen': {'type': 'string', 'enum': ['chatbot', 'web', 'vendedora'],
-                       'description': 'Opcional: chatbot (la armó Juan), web (tienda en línea) o vendedora.'},
+            'origen': {'type': 'string', 'enum': ['chatbot', 'web', 'zona', 'vendedora'],
+                       'description': 'Opcional: chatbot (la armó Juan), web (tienda en línea), zona (la armó el '
+                                      'agente de la Zona de Ataque) o vendedora.'},
             'limite': c.PARAM_LIMITE,
         },
         nivel='lectura', categoria='ventas', grupos=VENDEDOR,
@@ -438,8 +439,8 @@ class BrianHerramientasVentas(models.AbstractModel):
                 raise BrianError('Estado desconocido. Usa cotizacion, confirmada, cancelada o todas.')
             dominio.append(('state', 'in', ESTADOS[estado]))
         if origen:
-            if origen not in ('chatbot', 'web', 'vendedora'):
-                raise BrianError('Origen desconocido. Usa chatbot, web o vendedora.')
+            if origen not in ('chatbot', 'web', 'zona', 'vendedora'):
+                raise BrianError('Origen desconocido. Usa chatbot, web, zona o vendedora.')
             dominio.append(('dcasa_origen', '=', origen))
         if texto:
             dominio += ['|', ('name', 'ilike', texto), ('partner_id', 'ilike', texto)]

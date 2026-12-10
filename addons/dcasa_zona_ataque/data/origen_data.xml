@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- En cada instalación o actualización: las cotizaciones que el agente de la Zona armó con «cotizar» antes de que
+         existiera el origen «Zona de Ataque» dejan de salir como «Vendedora» (y de caer en el panel de la tienda). -->
+    <function model="sale.order" name="_dcasa_marcar_origen_zona"/>
+</odoo>

@@ -49,3 +49,5 @@ from . import test_medicion_dinero
 from . import test_frenos_envio
 from . import test_permisos_de_envio
 from . import test_visibilidad_rpc
+from . import test_origen_zona
+from . import test_precios_catalogo

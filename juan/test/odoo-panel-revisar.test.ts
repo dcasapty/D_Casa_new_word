@@ -319,3 +319,49 @@ describe("la revisión como función", () => {
     expect(r.texto).toBe("");
   });
 });
+
+describe("lo que escribe la Zona de Ataque: emojis y precios del catálogo (pedido de la dueña, 2026-12-10)", () => {
+  const MENSAJE = "El combo de Reyes te queda en $171.19 con ITBMS 🎁";
+
+  it("con la llave `zona`, el mensaje del combo de Reyes llega completo, con su emoji (Odoo declara el precio del catálogo)", async () => {
+    const r = await montar().revisar({ texto: MENSAJE, zona: ZONA, autor: "persona", precios_ok: ["$171.19"] });
+    expect(r.cuerpo).toEqual({ ok: true, texto: MENSAJE, quitado: [], avisos: [] });
+  });
+
+  it("los emojis pasan en cualquier parte del mensaje de la Zona y los signos dobles se siguen arreglando", async () => {
+    const r = await montar().revisar({ texto: "¡¡Hola Karen!! 😊 Tu cama queen te espera 🛏️ ¿Te armo la cotización?", zona: ZONA });
+    expect(r.cuerpo.texto).toBe("¡Hola Karen! 😊 Tu cama queen te espera 🛏️ ¿Te armo la cotización?");
+    expect(r.cuerpo.quitado).toEqual([]);
+    expect(r.cuerpo.avisos).toEqual(["Arreglé la forma: la marca no usa signos dobles ni formato de documento."]);
+  });
+
+  it("sin la llave `zona` rige la voz de siempre: el emoji se quita", async () => {
+    const r = await montar().revisar({ texto: MENSAJE, precios_ok: ["$171.19"] });
+    expect(r.cuerpo.texto).toBe("El combo de Reyes te queda en $171.19 con ITBMS");
+    expect(r.cuerpo.avisos).toEqual(["Arreglé la forma: la marca no usa emojis, signos dobles ni formato de documento."]);
+  });
+
+  it("el «visto» (✓ ✔ ✅ ☑) se quita también en la Zona", async () => {
+    const r = await montar().revisar({ texto: "Listo, tu cotización va en camino ✅ 🎁", zona: ZONA });
+    expect(r.cuerpo.texto).not.toContain("✅");
+    expect(r.cuerpo.texto).toContain("🎁");
+  });
+
+  it("un precio que Odoo NO respaldó (no está en el catálogo) se sigue quitando aunque lleve emoji y «con ITBMS»", async () => {
+    const r = await montar().revisar({ texto: "Hola Karen. El combo de Reyes te queda en $99.99 con ITBMS. 🎁 ¿Te armo la cotización?", zona: ZONA, precios_ok: ["$171.19"] });
+    expect(r.cuerpo.texto).toBe("Hola Karen. ¿Te armo la cotización?");
+    expect(r.cuerpo.quitado).toEqual(["El combo de Reyes te queda en $99.99 con ITBMS."]);
+    expect(r.cuerpo.avisos).toContain("Quité una cifra de dinero que no salió del catálogo: confírmalo tú antes de escribirlo.");
+  });
+
+  it("«remate» se sigue quitando en la Zona, con emojis o sin ellos", async () => {
+    const r = await montar().revisar({ texto: "Hola Karen. ¡Es un remate! 🎁 ¿Qué cama buscas?", zona: ZONA });
+    expect(r.cuerpo.texto).toBe("Hola Karen. ¿Qué cama buscas?");
+    expect(r.cuerpo.quitado).toEqual(["¡Es un remate!"]);
+  });
+
+  it("los precios sin respaldo de Odoo se quitan (el catálogo lo decide Odoo, no el texto)", async () => {
+    const r = await montar().revisar({ texto: "Hola Karen. La cama te queda en $171.19 con ITBMS. 🎁 ¿Cuándo la quieres?", zona: ZONA });
+    expect(r.cuerpo.texto).toBe("Hola Karen. ¿Cuándo la quieres?");
+  });
+});

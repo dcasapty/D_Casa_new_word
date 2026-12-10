@@ -146,6 +146,8 @@ function contextoDeRevision(p: PeticionRevisar, cfg: Config, urlSitio?: string):
     textoDelPrompt: p.zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg),
     // Una persona puede decir «soy vendedora de D'CASA»; una IA nunca dice que es una persona.
     escribePersona: p.autor === "persona",
+    // Lo que se escribe en la Zona de Ataque (la llave `zona`) conserva sus emojis; sin la llave rige la voz de siempre, sin ellos.
+    emojisOk: p.zona !== null,
     // Lo escrito a mano SIEMPRE pasa por las reglas estrictas de la Zona (A4); sin `zona` el tope de descuento es «ninguno».
     zona: {
       descuentoMaxPct: p.zona?.descuentoMaxPct ?? null,
@@ -219,13 +221,13 @@ export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: 
   }
   const ctx = contextoDeRevision(p, cfg, urlSitio);
   const sinTrucos = sinTrucosDeTexto(p.texto);
-  const forma = limpiarForma(sinTrucos);
+  const forma = limpiarForma(sinTrucos, undefined, ctx.emojisOk);
   const r = revisarEscrito(p.texto, ctx);
   const avisos: string[] = [];
   for (const tipo of r.graves) avisos.push(`Quité ${QUE_SE_QUITO[tipo]}: confírmalo tú antes de escribirlo.`);
   // Lo que se arregló sin quitar nada: se le dice a quien escribió (si no, el texto que sale no es el que escribió y no sabe por qué).
   if (sinTrucos !== p.texto) avisos.push("Quité caracteres ocultos o parecidos a otras letras: el texto se escribe con letras normales.");
-  if (soloEspacios(forma) !== soloEspacios(sinTrucos)) avisos.push("Arreglé la forma: la marca no usa emojis, signos dobles ni formato de documento.");
+  if (soloEspacios(forma) !== soloEspacios(sinTrucos)) avisos.push(ctx.emojisOk ? "Arreglé la forma: la marca no usa signos dobles ni formato de documento." : "Arreglé la forma: la marca no usa emojis, signos dobles ni formato de documento.");
   if (r.texto && r.graves.length === 0 && soloEspacios(asegurarItbms(forma, ctx.preciosProducto)) !== soloEspacios(forma)) avisos.push("Agregué «+ ITBMS» a un precio que no lo tenía.");
   const sinItbms = r.texto ? avisoDePrecioSinItbms(r.texto, p.preciosOk) : null;
   if (sinItbms) avisos.push(sinItbms);

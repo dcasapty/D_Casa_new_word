@@ -147,7 +147,7 @@ class ZaCasoResultadosApi(models.Model):
         for move, dia in cobradas:
             etiquetas = [t for t, activa in (('juan', move.dcasa_origen == 'chatbot'),
                                              ('vendedoras', move.dcasa_origen == 'vendedora'),
-                                             ('zona', move.id in de_la_zona)) if activa]
+                                             ('zona', move.id in de_la_zona or move.dcasa_origen == 'zona')) if activa]
             if filtro != 'todas' and filtro not in etiquetas:
                 continue
             neto = round(abs(move.amount_untaxed_signed) * 100)

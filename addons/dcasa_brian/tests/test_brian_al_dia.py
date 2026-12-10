@@ -299,6 +299,8 @@ class TestBrianAlDia(TransactionCase):
         self.assertEqual([v['numero'] for v in tienda['ventas']], [de_la_tienda.name])
         self.assertEqual(self.datos(self.gerencia, 'ver_venta', {'venta': de_la_web.name})['origen'], 'Web')
         self.assertFalse(self.ejecutar(self.gerencia, 'buscar_ventas', {'origen': 'tiktok'})['ok'])
+        self.assertTrue(self.ejecutar(self.gerencia, 'buscar_ventas', {'origen': 'zona'})['ok'],
+                        'zona (la armó el agente de la Zona de Ataque) también es un origen')
 
     # ------------------------------------------------------------------
     # Meta

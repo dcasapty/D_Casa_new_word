@@ -338,6 +338,19 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 * **La guardia de salida de Juan** (`/odoo/revisar`): sin precios sin «+ ITBMS», sin cifras inventadas (solo montos
   de la cotización de Odoo o del catálogo), sin promesas de entrega o descuento, sin «remate». Si el Worker no
   contesta, **no sale** («no se pudo revisar»): falla cerrado.
+  **2026-12-10 (pedido de la dueña):** un mensaje de la Zona (el que lleva la llave `zona`) **conserva sus emojis**
+  (el «visto» ✓ ✔ ✅ ☑ se quita igual; la voz del bot de Juan sigue sin ellos) y **deja pasar los precios reales del
+  catálogo dichos con su ITBMS**: Odoo mira los montos del texto (`models/precios_texto.py`) y declara en `precios_ok`
+  solo los que el texto dice «con ITBMS» (y existen como precio con impuesto de un producto que se vende, de su precio
+  de campaña o de su combo de campaña vigente) o «+ ITBMS» (el mismo precio sin impuesto) — `models/caso_precios.py`.
+  Un monto que no nombra el ITBMS, uno que no existe en el catálogo y «remate» siguen frenados. Ejemplo que llega
+  completo: «El combo de Reyes te queda en $171.19 con ITBMS 🎁».
+* **Origen «Zona de Ataque» (2026-12-10):** la cotización que arma el agente con `cotizar` lleva `dcasa_origen = zona`
+  (marca `dcasa_za_armada`, que solo pone `cotizar` al crearla; el caso NO sirve de marca porque también se anota en
+  pedidos de la tienda que la Zona solo cerró). Sale en el panel «Cotizaciones del chatbot, la web y la Zona» del
+  Inicio, **nunca** en «Cotizaciones abiertas en tienda»; su vendedora (`user_id`) no cambia. La factura hereda el
+  origen. Las de antes se corrigen solas al actualizar (`_dcasa_marcar_origen_zona`). No vence sola (no es de
+  `ORIGENES_QUE_VENCEN`).
 * **«Sin insistir»** de Sofía (tope de seguimientos, días distintos).
 * **Pausar Zona de Ataque** (Gerencia): corta a los agentes al instante en la política de Brian, también las
   confirmaciones y los programados de la Zona al llegar su hora.
@@ -455,7 +468,8 @@ salida pasa por la guardia de siempre.
 
 * `POST /odoo/revisar` `{ "texto": "...", "canal": "whatsapp_qr", "precios_ok": ["$1,234.00"] }` →
   `{ "ok": true, "texto": "<limpio>", "quitado": ["..."], "avisos": ["..."] }`. Corre `analizar` + `quitarGraves` de
-  `juan/src/dcasa/salvaguardas.ts` sobre un texto que escribió una persona o un agente. Si no se puede revisar, contesta
+  `juan/src/dcasa/salvaguardas.ts` sobre un texto que escribió una persona o un agente (con la llave `zona`, conserva
+  los emojis). Si no se puede revisar, contesta
   `{ "ok": false, "causa": "no_se_pudo_revisar" }` y Odoo **no envía** (falla cerrado).
 * `POST /odoo/sugerir` acepta `"versiones": true` y entonces contesta
   `{ "ok": true, "versiones": [{"tono":"suave","texto":"..."},{"tono":"medio","texto":"..."},{"tono":"directo","texto":"..."}], "avisos": [...], "modelo": "..." }`

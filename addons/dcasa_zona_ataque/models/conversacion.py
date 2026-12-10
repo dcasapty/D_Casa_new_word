@@ -598,7 +598,7 @@ class DcasaConversacion(models.Model):
         revisar = getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None)
         if not revisar:
             return None
-        ok_precios = caso._precios_permitidos() if caso else []
+        ok_precios = caso._precios_permitidos_en(texto) if caso else []
         # (el primer mensaje todavía no tiene chat: la llave sale igual, sin número de seguimiento)
         zona = (caso.conversacion_id.sudo() or self.env['dcasa.conversacion'])._za_llave_zona(caso) if caso else None
         return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona)
