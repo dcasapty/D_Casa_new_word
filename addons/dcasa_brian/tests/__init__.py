@@ -35,3 +35,4 @@ from . import test_agentes_navegador
 from . import test_herramientas_que_confirman
 from . import test_agentes_marca
 from . import test_combo_de_campana_brian
+from . import test_existencias_variante_brian

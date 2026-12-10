@@ -116,6 +116,32 @@ class TestMarcasDeCambio(TransactionCase):
         self.env['stock.quant']._update_available_quantity(self.variante, bodega.lot_stock_id, 5)
         self.assertIn(self.producto.id, self._marcados())
 
+    def test_el_colchon_del_combo_de_la_campana_marca_la_ficha_de_su_cama(self):
+        """La ficha de una cama con combo de la campaña (dcasa_catalogo) pinta el precio, la publicación y la existencia
+        de sus colchones: un cambio del colchón deja también la página de la cama por renovar (revisión del combo en la
+        web, 2026-12-10)."""
+        from odoo.addons.dcasa_tienda_borde.models.marcas import CAMPOS_PLANTILLA
+        self.assertLessEqual({'dcasa_campana_combo_precio', 'dcasa_campana_combo_colchon_ids'}, CAMPOS_PLANTILLA)
+        if 'dcasa_campana_combo_colchon_ids' not in self.env['product.template']._fields:
+            self.skipTest('sin dcasa_catalogo no hay combo de la campaña')
+        cama = self.env['product.template'].create({'name': 'Cama marcas prueba', 'list_price': 400,
+                                                    'is_published': True})
+        # La lista de colchones del combo, directo en su tabla: aquí solo importa la marca, no las reglas del combo.
+        self.env.cr.execute('INSERT INTO dcasa_campana_combo_colchon_rel (cama_tmpl_id, colchon_id) VALUES (%s, %s)',
+                            (cama.id, self.variante.id))
+        self.env.invalidate_all()
+        self._confirmar()
+        self.Pendiente.search([]).unlink()
+        self.producto.list_price = 26
+        self.assertLessEqual({self.producto.id, cama.id}, self._marcados())
+        self.Pendiente.search([]).unlink()
+        bodega = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
+        self.env['stock.quant']._update_available_quantity(self.variante, bodega.lot_stock_id, 5)
+        self.assertLessEqual({self.producto.id, cama.id}, self._marcados())
+        self.Pendiente.search([]).unlink()
+        self.producto.write({'description_purchase': 'nota interna'})
+        self.assertNotIn(cama.id, self._marcados(), 'lo que no se ve no marca la cama')
+
     def test_ajuste_de_inventario_refresca_la_ficha(self):
         """La ficha dice «Disponible», «Quedan pocas» o «Agotado» (dcasa_catalogo): un conteo hecho desde Inventario
         (el camino de la dueña, no el método interno) también deja la ficha guardada en el borde por renovar."""

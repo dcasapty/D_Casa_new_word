@@ -257,6 +257,10 @@ uno antes:
   `workers.dev`) y cuesta 0,6 % del tiempo: no se tocó.
 - **Lección:** antes de subir la capacidad, medir qué se repite. La pista estaba en contar llamadas por ruta en los
   registros, no en la CPU total. Subir de ½ a 1 vCPU (PR #151) alivia, pero sin esto volvería a pasar con más mensajes.
+- **En producción:** 2026-12-08 05:58 UTC, `1413dba87ed5` junto con 1 vCPU (Desplegar 47997906984, ver historial).
+  **Para no volver a caer:** toda pantalla que escuche avisos del bus pide solo lo que cambió (o recarga con un
+  temporizador fijo, nunca por cada aviso), y todo aviso periódico se manda solo si algo cambió. Una prueba que cuente
+  llamadas bajo carga (como la de 40 avisos) acompaña a cada pantalla nueva en vivo.
 
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
@@ -324,6 +328,7 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 14 | 2026-10-16 23:07 | `7b534ad7` | Vendedora sin cifras de dinero y «Ver mis ventas»; Juan: domingo hasta las 5, inglés, crédito/entregas/descuentos (PR #51) | Sí: campo del domingo en Ajustes de Juan | **Sano y confirmado** 23:20. El Worker de Juan se desplegó aparte (Desplegar Juan, `entorno=production`) a las 23:23 desde `3b678a6` | digest `165e71c3…` |
 | Desplegar 15 | 2026-10-17 00:21 | `256d1222` | Inicio de Gerencia contra el mes pasado; precio y cámara en el Escáner (PR #52) | No (métodos, plantillas, estilos) | **Falló sin tocar nada**: el respaldo previo recibió un 429 de R2 («Reduce your concurrent request rate for the same object») en pgBackRest; el volcado lógico sí se hizo. **Segundo intento sano y confirmado** 00:36 | El script de respaldo previo no reintenta un 500; ante un 429 de R2 basta volver a lanzar «Desplegar». digest `37f59b2e…` |
 | Desplegar 47869209658 | 2026-12-07 16:39 | `2a205520` | Zona de Ataque completa (PR #148, squash `18e8cd51`) | Sí: módulo nuevo `dcasa_zona_ataque` y cambios en varios | **Sano** (salud `2a205520c63b`, `base_al_dia`, humo ok) | Digest `b325b400…`; Juan 47872818625 a producción; puente QR no desplegado |
+| Desplegar 47997906984 | 2026-12-08 05:54 | `1413dba8` | Velocidad (incidente 9: filas sueltas, pulso sin avisos repetidos), 1 vCPU, cierre de la Zona con el día de Panamá (PR #151, squash `863fb4d6`) | No (JS, métodos y pruebas; el tamaño del contenedor va en `wrangler.jsonc`) | **Sano** (salud `1413dba87ed5`, `base_al_dia`, humo ok; 600 s estable) | Digest `5dda475b…`; CI 47986171636 con staging; respaldo previo 52 s; `vcpu 0.5 → 1` en el diff de wrangler; Juan sin desplegar (solo pruebas) |
 | Desplegar 48133786389 | 2026-12-08 18:44 | `31f767f7` | Conocimiento de Juan por Brian y el MCP de Gerencia (PR #152, squash `aff3c9ef`) | Sí: `guia.json` (nota de «Enseñarle algo nuevo a Juan») | **Sano** 19:01 (salud `31f767f7f5a5`, `base_al_dia`, humo ok) | Digest `f4f579a4…`; CI 48114440389 con staging; Juan no (no cambió `juan/`) |
 
 **Qué puede no haberse aplicado nunca en producción:**
@@ -814,6 +819,14 @@ provocan a propósito: ruido). El resultado real está en la línea `✖ Fallaro
 ## Trampas de Odoo 19 / Cloudflare / GitHub ya conocidas
 
 ### Esta máquina (sesiones de Claude)
+
+- **`staging.dcasapty.com` no responde desde la sesión en la nube** (2026-12-08: 502 `connect_unreachable` del
+  proxy) y la API de Cloudflare dio «Authentication error» en ambas cuentas. Para ver staging sano, leer el paso
+  `esperar_salud.sh` del registro del job «Desplegar a staging» (trae la salud y los 600 s de vigilancia). Producción
+  (`dcasapty.com`) sí responde.
+- **El aviso «la base pesa … (basic ≈ 1 GB máx.)»** (`_texto_alerta_base`, umbral 0.7 GB) se escribió para el
+  contenedor `basic`; producción tiene hoy 8 GB de disco. No es emergencia si no salta también el aviso de disco; lo
+  que hay que mirar es qué creció (`dcasa.reporte_tamanos`).
 
 - **La línea del premio de Socios no baja la compra por su valor de cara** (2026-11-17): rebaja la BASE sin
   impuesto y el ITBMS va encima (base + ITBMS = el valor del premio). Un premio de $10 baja la compra medida sin
@@ -2389,6 +2402,46 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
   `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).
 
+## Lo que enseñó «Previsualiza tu cuarto» (2026-12-09)
+
+- **Sumar con SQL directo sobre una columna que nace `NULL` deja el total en `NULL`.** `costo_usd = costo_usd + %s` no sumaba
+  nada (el gasto del mes siempre era 0 y el tope del mes jamás se habría activado). Una columna que se suma nace en 0
+  (`default=0.0`) y se suma con `COALESCE(col, 0) + %s`. Se vio al mirar la fila con `SELECT` crudo en la prueba.
+- **El ORM no ve lo que otra transacción escribió con SQL:** tras `_anotar` (UPDATE crudo en otro cursor) la fila ya cargada en
+  la caché de la prueba sigue vieja; releerla con `invalidate_model()` antes de afirmar.
+- **Un cursor aparte (`registry.cursor()`) en una prueba de Odoo necesita `self.registry_enter_test_mode()` en `setUp`**; si no,
+  el cursor nuevo no ve los datos de la prueba y el `INSERT` falla por llave foránea.
+- **Una reserva que ya cuenta como «llamada en curso» no se suma otra vez al revisar el presupuesto** (se cortaba una vista
+  antes del tope).
+- **Una vista que hereda `website_sale.cta_wrapper` ancla en `//div[@id='o_wsale_cta_wrapper']`**; el `id` no existe en
+  `website_sale.product` (ahí solo se hereda `cta_wrapper`, como lo hace `product_cta_dcasa`).
+- **Muse Image (Meta) no tiene máscara ni `input_fidelity`:** la fidelidad se pide en el texto y se revisa después
+  (`models/guardia.py`, solo Pillow). Búsqueda web y terminal vienen ENCENDIDAS de fábrica: se apagan con `tool_enablement`.
+  La misma `META_AI_API_KEY` y `META_AI_BASE_URL` de Juan sirven; el formato exacto de la respuesta se confirma con una llave real.
+- **Las fotos de clientes que deben borrarse a las 24 h no van a `ir.attachment`** (R2 se borra a los 45 días para poder
+  restaurar) ni a la base (cada copia las guardaría 45 días): prefijo propio `visualizador/` + cron cada hora + regla del bucket.
+- **Una ruta con una clave secreta en la dirección va en `NEVER_CACHE_PREFIXES` del borde**, y un POST que gasta dinero nunca
+  es repetible (`esRepetible`).
+
+**Auditoría (2026-12-09):** las pruebas con un `_pedir` falso no vieron que el real descartaba respuestas >256 KB; toda ruta nueva que reciba cuerpos grandes debe pasar su propio tope (`max_respuesta`). Un widget (Turnstile) se prueba también en el cliente, no solo en el servidor. Valida el tamaño en píxeles antes de `Image.load()`. Sin R2, las fotos de clientes nunca caen en la base (`DCASA_CUARTO_PERMITE_DB`).
+
+**Auditoría de diseño móvil (2026-12-09):** las pruebas por HTTP no ven la experiencia. Lo que se ve en el teléfono se prueba con capturas a 390/360/320 px y con una prueba `browser_js` que recorre el camino (`dcasa_cuarto/tests/test_navegador.py`: `fetch` y `window.turnstile` simulados). Trampas: el atributo `height` de un `<img>` gana al `aspect-ratio` (poner `height: auto`); `navigator.share` en Safari exige llamarse enseguida del toque (bajar el archivo antes); un `<form method="post" action="#">` tocado antes de que cargue el JS da 405 (usar GET a la misma página); `scroll-margin-top` para que el encabezado fijo no tape lo que se trae a la vista. Para las capturas, la base de `scripts/test.sh` se arranca con `--db_user=odoo --db_password=odoo` y `-u` del módulo si la reconstruyó otro código; las imágenes de prueba en un campo binario sin adjunto van como bytes, no base64.
+
+**Prueba de carga y auditoría final (2026-12-10):** `registry_enter_test_mode()` hace que todos los cursores de una prueba sean UNA transacción, así que una escritura en un cursor aparte que apunta (llave foránea) a una fila que la petición aún no confirma pasa en las pruebas y **falla siempre en el servidor de verdad** (en «Previsualiza tu cuarto» todas las vistas terminaban en «Ahora no podemos»). Regla: lo que se guarda en otro cursor sólo puede apuntar a filas ya confirmadas; y toda función que use cursores propios se prueba también con cursores reales (`dcasa_cuarto/tests/test_transacciones.py`) y con una prueba de carga contra un Odoo local con la IA simulada. Otras: una llamada repetible a algo que cobra se «toma» en la base de una vez (`UPDATE … WHERE estado RETURNING id`) antes de llamar; `fetch` que recibe una página de error no es «sin internet» (`respuesta.json()` falla: decir «Ahora no podemos»); `Network.emulateNetworkConditions offline` de Chromium NO corta lo que ya va en camino (para simular un corte, `page.route(...).abort()`); una imagen privada detrás de una clave compartible (el «antes») se sirve sólo a quien la subió.
+
+**Auditorías 4 y 5 de «Previsualiza tu cuarto» (2026-12-10):** un tope de gasto que cuenta lo «en curso» como gastado no
+debe disparar un apagado largo: separar «no alcanza con el gasto real» (apagar) de «no alcanza por lo que está en curso»
+(esperar). Revisar el presupuesto en una transacción propia, justo antes de la llamada que cobra, no con la foto de la
+petición. Antes de llamar a algo que cobra, mirar cuánto lleva la petición: si el cliente o Cloudflare ya pudieron cortar,
+no se llama. En R2, la fila va antes que el objeto (el cron borra por filas). Pillow: revisar ancho, alto y su producto en
+la cabecera antes de `load()`, y meter `exif_transpose` dentro del mismo `try`. Una página con un secreto en la dirección va
+en la lista sin píxel y su segmento se tapa en los registros del borde aunque no tenga dígitos. Y otra vez la trampa de libsass: `min()`/`max()` con `calc()` o unidades mezcladas rompe TODO
+`web.assets_frontend`; va en `unquote("…")` y cada módulo con SCSS en el sitio lleva la prueba
+`test_los_estilos_del_sitio_compilan` (`_get_asset_bundle(...).preprocess_css()` sin `css_errors`; `css()` reusa la copia guardada y no ve el error).
+
+**Pruebas heredadas en Odoo (2026-12-10):** una clase de prueba que hereda de otra (p. ej. la misma prueba a otro
+`browser_size`) no corre los métodos heredados: el cargador de Odoo solo mira el `__dict__` de la clase, salvo que tenga
+`allow_inherited_tests_method = True`. Sin eso la corrida dice «OK» con menos pruebas: contar las que arrancan.
 ## Lo que enseñó el combo de la campaña y «precios de hoy» (2026-12-09)
 - **La regla de una campaña empieza a las 00:00 del día de inicio, aunque se encienda a las 2 p. m.** Una cotización
   hecha esa mañana tiene `dcasa_fecha_precio` dentro de la campaña pero su precio viejo: comparar solo la tarifa de su
@@ -2413,3 +2466,134 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   Node (`/opt/node-tools/node_modules/playwright`); el login se envía con Enter (el botón es ambiguo).
 - **Una revisión adversarial se repite sobre los arreglos de la anterior**: la segunda encontró un caso nuevo que causó
   el propio arreglo (la oferta primero le quitaba la cama a un combo de siempre más barato).
+
+## Lo que enseñó subir Reyes a producción (2026-12-10)
+- **Todo método público nuevo va a `LISTA_BLANCA`** de `addons/dcasa_base/tests/test_superficie_rpc.py`, con la razón de
+  por qué es seguro. El primer CI de Reyes (68 minutos) cayó por eso solo: 1 fallo de 9515. Antes de empujar, correr
+  `scripts/test.sh dcasa_base` con `--test-tags /dcasa_base:TestSuperficieRpc` (tarda un minuto).
+- **Las herramientas nuevas del MCP no aparecen en una sesión que ya estaba abierta**: la lista se lee al conectar.
+  `poner_combo_de_campana` y `poner_precios_de_hoy` no se pudieron llamar; las de lectura sí devolvían los campos nuevos.
+  Salida que funcionó: una instrucción para Claude en Chrome con los 24 valores, y comprobar después cada producto por MCP.
+- **El MCP corta a unas 30 acciones por minuto** (también cuentan las que fallan): no lanzar más de 25 llamadas en
+  paralelo; si corta, esperar 80 segundos y seguir.
+- **El carrito de la web quedó fuera de los combos a propósito (D2) y la dueña lo vio enseguida**: si una regla de precio
+  existe en la cotización, preguntar desde el principio si también la quiere en el carrito y en el asistente de la web
+  (Andrés tiene su propio prompt en `juan/src/tienda/prompt.ts`, aparte del de Juan).
+- **El precio que viaja a una tarjeta se corta**: `brian_tienda.js` recorta `precio_texto` a 40 letras y espera que
+  termine en «+ ITBMS»; el sufijo «(precio de Oferta de Reyes…; el normal es …)» lo rompía. Lo que se le añade a un
+  texto que otro programa lee, se prueba también en ese programa.
+
+## Lo que enseñó «primero la barriada» y el envío con la casa marcada (2026-12-10)
+- **Un fallo de la otra tienda se prueba aquí antes de copiar su arreglo.** «El registro no existe» al sumar el envío
+  con la casa marcada y la promoción vigente (Baby Caleb, 43921991) también pasaba en D'CASA: la prueba nueva
+  (`dcasa_ubicacion/tests/test_envio_con_casa_marcada.py`) dio 2 `MissingError` y 1 «Record does not exist» antes del
+  arreglo. Causa: `_dcasa_envio_poner` llama `set_delivery_line`, la herencia de `dcasa_ubicacion` marcaba la línea con
+  el lugar del punto y sumaba la promoción, y luego `_dcasa_envio_poner` tomaba la ÚLTIMA línea de envío (la de la
+  promoción) y volvía a marcar y sumar: dos líneas «con lugar», la revisión de la promoción borraba una y se leía la
+  borrada. **Regla:** una herencia de `set_delivery_line` que hace algo «por su cuenta» se apaga con un marcador de
+  contexto mientras otro código del mismo flujo hace ese trabajo; y «la línea del envío» nunca es `[-1:]` a secas:
+  es la de envío que no es la de la promoción (`dcasa_promocion_envio_id`).
+- **Marcador de contexto que no se puede falsificar por RPC:** un `object()` del módulo (`PONIENDO = object()`) y la
+  comparación con `is`. Por JSON solo llegan cadenas, números y listas, así que nadie lo manda desde afuera (lo mismo
+  que `INTERNO` y `PRECIO_DE_HOY` de la campaña). Una cadena en el contexto no sirve para esto.
+- **Traer de Baby Caleb un cambio de Juan es traer las dos mitades y la voz.** El diff de Odoo de d0d7eba4 entró con
+  `patch` (los ejemplos con lugares y fechas de la otra tienda se cambiaron por unos de La Chorrera); el prompt del
+  Worker NO se copia: se escribe para D'CASA (tú, sin emojis salvo las frases fijas de `FRASES_FIJAS_CON_ICONO`, y
+  cada frase nueva con ícono va a esa lista o la guardia la borra). Lo que en Baby Caleb vive junto a lo traído pero
+  es otra cosa (la línea «recién devuelta», «Cerrar la venta» con enlace de pago) se deja fuera y se dice en el informe.
+- **Un parámetro nuevo de una herramienta de Odoo que el Worker filtra** (`confirmada`) solo pasa si el esquema que
+  publica Odoo lo declara (`esquemaDe`): así el Worker puede subir antes que Odoo sin mandarle un argumento que no
+  conoce. La prueba de contrato (`juan/test/integracion/contrato.ts`) comprueba que Odoo lo declara y que no es
+  obligatorio.
+- **En un worktree con aislamiento, los comandos con heredoc o con `cd … && …` se rechazan.** Las ediciones largas se
+  escriben como un script de Python en el scratchpad (con la herramienta de escribir archivos) y se corren con
+  `python3 script <raíz>`; los comandos de git y de pruebas, uno por llamada y con rutas absolutas.
+- **Pedir un dato después del precio obliga a pensar qué pasa cuando el dato contradice al precio** (revisión
+  adversarial del mismo día). «Primero la barriada, la ubicación exacta después» dejaba sumado el envío de lo escrito
+  aunque el punto cayera en otra zona: el punto llegaba, se guardaba y nadie volvía a mirar la línea. Ahora el punto
+  manda (`_dcasa_ubic_envio_escrito_al_punto`): mismo precio, nada; otro precio y la cotización se puede tocar, se
+  vuelve a poner con `_dcasa_envio_poner`; si no (pago en curso, venta confirmada, envío a mano), nota y vendedora.
+  **Regla:** todo camino que guarde un punto (clip, enlace) mira si ya hay un envío de un lugar escrito y lo concilia,
+  y el enlace que se manda con el envío ya sumado lleva `orden_id` para que el enlace también lo haga.
+- **Una guardia del Worker por «estado» se queda corta si Odoo tiene dos formas de dar lo mismo.** «Me mudé» cambiaba
+  `confirmar_ubicacion` pero dejaba pasar un `precio` con `por_ubicacion: true` (el punto de hoy): la guardia mira
+  también `por_ubicacion`, corre ANTES de `tomarRespaldoDeEnvio` (si no, el precio viejo respalda cifras) y respeta el
+  punto compartido en ese mismo turno. Y una regex de intención necesita sus falsos positivos en la prueba
+  («ahorita no estoy ahí pero mi mamá lo recibe», «no tengo otra dirección, es la misma»), no solo los aciertos.
+
+## Lo que enseñó el combo de la campaña en el carrito web y en Andrés (2026-12-10)
+- **`_dcasa_precio_a_mano` lee `price_unit` ANTES que `technical_price_unit`.** Si la cantidad acaba de cambiar, el
+  precio está por recalcularse y su cálculo escribe también `technical_price_unit`; leído al revés, se compara la copia
+  vieja con el precio nuevo y la línea parece «puesta a mano» (el carrito no partía la línea de colchones al agregar el
+  segundo). En Odoo, el orden en que se leen dos campos calculados juntos cambia el resultado.
+- **Una copia de línea hecha por el sistema lleva `CLAVE_PRECIO: PRECIO_DEL_SISTEMA`** en el contexto: sin ella,
+  `dcasa_base` la anota como un precio tecleado por el visitante (`dcasa_tocada_por_id`) y la venta sale «tocada».
+- **El cron de la campaña solo trabaja cuando cambia la firma** (`_dcasa_campana_firma`). Todo lo que deba poner al día
+  los carritos abiertos (aquí, el combo por cama) tiene que entrar en la firma; y en las pruebas se llama al cron una vez
+  ANTES del cambio para fijar la firma vieja, si no la prueba pasa por casualidad.
+- **El carrito de la web tiene muchas puertas**: `_cart_add`, cambiar la cantidad, quitar una línea,
+  `_recompute_prices`, el checkout, `/shop/payment/transaction` (compara el monto con `amount_total`), la ruta exprés y
+  las rutas del chat de Andrés. Una regla de precio del carrito se prueba por cada puerta, no solo por la ficha.
+- **La tarjeta de Andrés cortaba el precio a 40 letras** con la nota de la campaña dentro («$99.99 + ITBMS (precio de
+  Oferta de Reye»). El texto para la persona (Juan) y el de la tarjeta son campos distintos: `precio_texto` completo
+  para Juan, `precio_tarjeta_texto` solo con el precio, y el normal y la campaña aparte. Un cambio en la ficha corta se
+  mira en Juan, en Andrés y en la vitrina (`/dcasa/brian/v1/vitrina`), que la usan los tres.
+- **Las secciones de la ficha de producto de Odoo 19 tienen un ancho máximo**
+  (`--o-wsale-product-details-content-section-max-width`, 520 px): un bloque nuevo debajo de «Agregar al carrito» lo
+  usa también, o sale más ancho que el resto en escritorio.
+- **Las pruebas del navegador (`HttpCase.browser_js`) se omiten en silencio sin `websocket-client`** en el venv. Antes de
+  dar por buena una prueba de Chrome, mirar que no diga «skipped».
+- **Un bloque con controles fuera de su `<form>`** (el combo vive debajo del formulario del producto) usa el atributo
+  HTML `form=` para enlazar sus botones a un formulario propio; y cuando el botón cambia de sentido («Otro colchón»), el
+  texto del botón cambia también: un botón que dice «combo» sin combo es una promesa de precio falsa.
+- **Para saber si una falla es de antes, se corre la clase con el código de antes sobre la misma base**:
+  `git archive <commit> addons | tar -x` en el scratchpad y `odoo-bin --test-enable --test-tags=/modulo:Clase` sin
+  `-i` contra la base ya instalada (minutos, no una instalación). Así salió que `TestCostoDeVigilarLasLineas`
+  (`dcasa_comision_web`) ya fallaba en local con el código de antes (148 consultas contra 50): la medición del pedido de
+  la página paga los cálculos pendientes (`analytic_distribution` y otros) de las líneas de los DOS pedidos que la
+  prueba crea antes de medir. El combo de la web le suma 2 consultas por escritura, no una por línea.
+- **`TestCitasEnElNavegador` falla cerca de la medianoche de Panamá** («Got duplicate key in t-foreach: dia-», corrida
+  a las 05:01 UTC) y pasa a otra hora: es de la hora del día, no del cambio que se prueba.
+
+## Lo que enseñó trabajar con cuatro agentes a la vez y dejar el relevo (2026-12-10)
+- **El límite de uso corta a todos los agentes a la vez** y la sesión no sigue sola cuando se repone: la dueña tuvo
+  que escribir «te pausaste». Al volver: mirar el estado de cada worktree (`git log`, `git status`) y retomar cada
+  agente con `SendMessage` (conserva su contexto); no lanzar agentes nuevos para lo mismo.
+- **Tras una pausa larga el contenedor puede reiniciarse y PostgreSQL local queda apagado** (`pg_lsclusters` → down,
+  `uptime` de minutos). `pg_ctlcluster 16 main start` y avisar a los agentes que tenían pruebas corriendo. El
+  scratchpad (venv) y `node_modules` sobreviven.
+- **Cada agente en su worktree desde la misma base** hace que cada unión choque en los tres documentos vivos
+  (LEEME, PRIORIDADES, CONTEXTO): resolver conservando las dos entradas, nunca eligiendo un lado. Si dos ramas suben
+  la misma versión de un módulo, subirla una más en la unión.
+- **Un CI de solo pruebas (`desplegar_en=ninguno`) sobre lo ya unido**, mientras siguen los arreglos, adelanta los
+  choques entre módulos sin gastar un despliegue.
+- **El aviso del hook «hay cambios sin guardar» mira la carpeta donde quedó el shell**: si quedó dentro del worktree de
+  un agente que trabaja, no se guarda su trabajo a medias; se vuelve a la carpeta principal (`cd`) y se comprueba que
+  la rama está limpia.
+- **Para un relevo, un documento propio** (`RELEVO_<fecha>.md`) con lo pedido en palabras de la dueña, cada entrega,
+  sus commits, pruebas, las rondas de revisión con hallazgos y arreglos, la receta, qué comprobar y lo que decide la
+  dueña; LEEME y PRIORIDADES apuntan a él.
+
+
+### La revisión adversarial del combo en la web (2026-12-10)
+- **Un recálculo automático nunca toca un carrito con un pago en curso.** El monto de la transacción ya se fijó: si el
+  cron de la campaña reprecia el carrito mientras el cliente está en la página de Tilopay (transacción en borrador) o
+  con un pago pendiente, el pedido y el pago dejan de cuadrar. La regla vive en un solo lugar,
+  `sale.order._dcasa_pago_en_curso()` (`website_dcasa/models/campana.py`: transacción pendiente, autorizada o hecha, o
+  en borrador de menos de 2 horas), y la usan el cron de la campaña y el envío (`dcasa_ubicacion`). El checkout sí
+  reprecia: el pago nuevo se crea con el total nuevo.
+- **«Actualizar precios» en un pedido web ya enviado reprecia pieza por pieza** (`_get_update_prices_lines`): las dos
+  piezas de un combo se congelan juntas o ninguna, o la cama baja y el colchón se queda en su precio de combo.
+- **Un gancho heredado en dos módulos corre dos veces** (`_dcasa_validar_tope_del_pedido` en `dcasa_envios` y en
+  `dcasa_catalogo`): el primero que rearma los combos lo avisa con una bandera interna de contexto (`COMBOS_AL_DIA`, con
+  el centinela `INTERNO`, que no llega por RPC) y el segundo no lo repite.
+- **La caché del borde se marca por la ficha que cambia, no por la que lo muestra.** El combo de la cama muestra el
+  precio y las existencias de sus colchones: un cambio en el colchón marca también las camas que lo tienen en su combo
+  (`_con_camas_del_combo` en `dcasa_tienda_borde/models/marcas.py`). Un campo nuevo que la ficha pinta va a
+  `CAMPOS_PLANTILLA` con su prueba.
+- **En Odoo 19, buscar por un Many2many le suma el `domain` del campo** (`_get_query_for_condition_value`): `search(
+  [('dcasa_campana_combo_colchon_ids', 'in', ids)])` solo encuentra productos que hoy son colchones. Para saber quién
+  está en la lista, se lee la tabla de la relación (con `flush_model` antes).
+- **Lo que ofrecen Andrés y Juan se le pregunta al carrito**, no se calcula aparte: con un color que cuesta más
+  (`price_extra`) el carrito no aplicaba el combo y la ficha corta sí lo ofrecía. `_dcasa_combo_colchones_que_aplican`
+  usa el mismo cálculo que cobra.

@@ -427,11 +427,26 @@ export function urlPropia(valor, origen = window.location.origin) {
     }
 }
 
-/** «$278.00 + ITBMS» → ["$278.00", "+ ITBMS"]. */
+/** «$278.00 + ITBMS» → ["$278.00", "+ ITBMS"]. Lo que venga después del «+ ITBMS» (una nota) no se pinta. */
 export function partirPrecio(texto) {
     const t = String(texto || "").trim();
-    const m = /^(.*?)\s*(\+\s*ITBMS)$/i.exec(t);
+    const m = /^(.*?)\s*(\+\s*ITBMS)\b/i.exec(t);
     return m ? [m[1], "+ ITBMS"] : [t, ""];
+}
+
+/**
+ * El precio de una tarjeta, sin la nota entre paréntesis que lleva para el modelo durante una campaña («$99.99 + ITBMS (precio
+ * de Oferta de Reyes Magos; el normal es …)»: cortada a 40 letras quedaba «… (precio de Oferta de Reye», 2026-12-10). El
+ * normal y la campaña llegan en sus propias llaves.
+ */
+export function precioDeTarjeta(texto) {
+    return String(texto || "").split("(")[0].replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
+/** «$114.99»: el precio normal tachado de una tarjeta en campaña; cualquier otra cosa, nada. */
+export function precioNormal(texto) {
+    const t = typeof texto === "string" ? texto.trim() : "";
+    return /^\$\d{1,3}(,\d{3})*(\.\d{2})?$/.test(t) ? t : null;
 }
 
 /** El título de un grupo de la vitrina (A5): corto, de una línea, con mayúscula inicial. */
@@ -1440,11 +1455,15 @@ export class ChatBrian {
         const [clase, etiqueta] = DISPO[producto.disponibilidad] || DISPO.disponible;
         const url = urlPropia(producto.url) || urlPropia(producto.ruta);
         const [precio, mas] = partirPrecio(producto.precio_texto);
+        // En campaña: el normal, tachado y más chico, y el nombre de la campaña en una etiqueta corta (los dos de Odoo).
+        const normal = precio && producto.precio_normal_texto && producto.precio_normal_texto !== precio ? producto.precio_normal_texto : null;
         const ver = url ? el("a", { class: "o_dcbt_btn o_dcbt_btn_borde o_dcbt_btn_ver", href: url, "aria-label": `Ver ${producto.nombre}`, text: "Ver" }) : null;
         const info = el("div", { class: "o_dcbt_tarjeta_info" },
             DISPO[producto.disponibilidad] ? el("span", { class: `o_dcbt_dispo ${clase}`, text: etiqueta }) : null,
             el("h3", { text: producto.nombre }),
-            precio ? el("p", { class: "o_dcbt_precio" }, el("strong", { text: precio }), mas ? el("small", { text: mas }) : null) : null);
+            precio ? el("p", { class: "o_dcbt_precio" }, el("strong", { text: precio }), mas ? el("small", { text: mas }) : null,
+                normal ? el("s", { class: "o_dcbt_precio_normal" }, el("span", { class: "visually-hidden", text: "Precio normal: " }), normal) : null) : null,
+            normal && producto.campana ? el("span", { class: "o_dcbt_campana", text: producto.campana }) : null);
         if (producto.disponibilidad === "agotado") {
             info.append(el("div", { class: "o_dcbt_tarjeta_fila" },
                 el("a", { class: "o_dcbt_btn o_dcbt_btn_borde o_dcbt_btn_preguntar", href: this.urlWhatsApp(`Quiero preguntar por: ${producto.nombre}.`), target: "_blank", rel: "noopener" }, ico("wa"), el("span", { text: "Preguntar" })),
@@ -1469,7 +1488,9 @@ export class ChatBrian {
             producto_id: entero(p.producto_id) && p.producto_id > 0 ? p.producto_id : null,
             plantilla_id: entero(p.plantilla_id) && p.plantilla_id > 0 ? p.plantilla_id : null,
             nombre: p.nombre.trim().slice(0, 160),
-            precio_texto: typeof p.precio_texto === "string" ? p.precio_texto.slice(0, 40) : "",
+            precio_texto: precioDeTarjeta(p.precio_texto),
+            precio_normal_texto: precioNormal(p.precio_normal_texto),
+            campana: typeof p.campana === "string" && p.campana.trim() ? p.campana.replace(/\s+/g, " ").trim().slice(0, 40) : null,
             disponibilidad: ["disponible", "pocas", "agotado"].includes(p.disponibilidad) ? p.disponibilidad : null,
             imagen: typeof p.imagen === "string" ? p.imagen : null,
             url: typeof p.url === "string" ? p.url : null,

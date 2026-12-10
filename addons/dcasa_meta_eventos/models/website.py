@@ -31,7 +31,7 @@ PLANTILLA_PRIVACIDAD = 'website_dcasa.privacidad_cuerpo'
 # Cuenta del cliente, portal de Odoo, Socios, inicio de sesión y claves, pagos, Brian, el panel y los formularios con
 # correo y celular (dirección del checkout y contacto). Con o sin prefijo de idioma (/en/my…).
 RUTAS_SIN_PIXEL = re.compile(
-    r'^(?:/[a-z]{2}(?:_[a-z]{2})?)?/(?:my|mi-cuenta|socios|web|odoo|payment|brian|contactus|shop/address)(?:/|$)',
+    r'^(?:/[a-z]{2}(?:_[a-z]{2})?)?/(?:my|mi-cuenta|socios|web|odoo|payment|brian|contactus|shop/address|previsualiza-tu-cuarto)(?:/|$)',
     re.IGNORECASE)
 # Los parámetros de campaña (los mismos que el borde ignora) sí sirven para medir: con ellos hay píxel.
 PARAMETROS_DE_CAMPANA = re.compile(r'^(?:utm_[a-z_]+|gclid|fbclid|msclkid|gbraid|wbraid)$')

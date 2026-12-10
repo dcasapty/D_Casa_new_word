@@ -205,6 +205,14 @@ describe("qué se puede repetir", () => {
     expect(rutaParaRegistro(`/es_419/envios/choferes/${secreto}`)).toBe("/envios/choferes/:token");
   });
 
+  it("la clave de una vista de «Previsualiza tu cuarto» nunca va al registro", () => {
+    const clave = "pQrStUvWxYzAbCdEfGhIjK"; // sin dígitos: TRAMO_TOKEN no la tapaba
+    expect(rutaParaRegistro(`/previsualiza-tu-cuarto/resultado/${clave}`)).toBe("/previsualiza-tu-cuarto/resultado/:token");
+    expect(rutaParaRegistro(`/previsualiza-tu-cuarto/imagen/${clave}/antes`)).toBe("/previsualiza-tu-cuarto/imagen/:token");
+    expect(rutaParaRegistro(`/es/previsualiza-tu-cuarto/ir/${clave}/whatsapp`)).toBe("/previsualiza-tu-cuarto/ir/:token");
+    expect(rutaParaRegistro("/previsualiza-tu-cuarto")).toBe("/previsualiza-tu-cuarto");
+  });
+
   it("el secreto de la ubicación de entrega (/u/ y /entrega/) nunca va al registro", () => {
     const secreto = "pQrStUvWxYzAbCdEfGhIjK";
     for (const sufijo of ["", "/zona", "/buscar", "/guardar"]) {

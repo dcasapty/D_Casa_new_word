@@ -45,7 +45,7 @@ class JuanClientePanel(models.AbstractModel):
     _inherit = 'dcasa.juan.cliente'
 
     @api.model
-    def _pedir(self, metodo, ruta, datos=None, timeout=TIMEOUT):
+    def _pedir(self, metodo, ruta, datos=None, timeout=TIMEOUT, max_respuesta=MAX_RESPUESTA_GRANDE):
         """``{conectado, estado_http, cuerpo, error, sin_configurar, causa}``; ``cuerpo`` es siempre un diccionario.
 
         ``causa`` (solo si no hubo respuesta): ``tardo`` si el Worker no contestó dentro del plazo, ``sin_conexion``
@@ -72,7 +72,7 @@ class JuanClientePanel(models.AbstractModel):
             return {**vacio, 'causa': 'tardo' if tardo else 'sin_conexion',
                     'error': 'El Worker de Juan tardó demasiado.' if tardo else 'El Worker de Juan no responde.'}
         try:
-            cuerpo = respuesta.json() if respuesta.content and len(respuesta.content) <= MAX_RESPUESTA_GRANDE else {}
+            cuerpo = respuesta.json() if respuesta.content and len(respuesta.content) <= max_respuesta else {}
         except ValueError:
             cuerpo = {}
         cuerpo = cuerpo if isinstance(cuerpo, dict) else {}

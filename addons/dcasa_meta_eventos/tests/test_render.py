@@ -275,3 +275,22 @@ class TestCheckout(SitioMetaCase):
         self.assertEqual(respuesta, {'ok': True, 'ficha': False})
         self.cliente_partner.invalidate_recordset()
         self.assertFalse(self.cliente_partner.dcasa_meta_consentimiento_fecha)
+
+
+@tagged('post_install', '-at_install')
+class TestPaginasSinPixel(SitioMetaCase):
+
+    def test_previsualiza_tu_cuarto_nunca_lleva_pixel(self):
+        """Las páginas del cuarto llevan en la dirección la clave de la foto del cliente: sin píxel."""
+        from werkzeug.test import EnvironBuilder
+        from werkzeug.wrappers import Request
+
+        from ..models.website import pagina_sin_pixel
+
+        def pide(ruta, **args):
+            return Request(EnvironBuilder(path=ruta, query_string=args or None).get_environ())
+
+        self.assertTrue(pagina_sin_pixel(pide('/previsualiza-tu-cuarto')))
+        self.assertTrue(pagina_sin_pixel(pide('/previsualiza-tu-cuarto/resultado/abc123')))
+        self.assertTrue(pagina_sin_pixel(pide('/es/previsualiza-tu-cuarto', producto='7', desde='abc123')))
+        self.assertFalse(pagina_sin_pixel(pide('/shop')))

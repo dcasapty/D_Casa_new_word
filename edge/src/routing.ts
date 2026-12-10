@@ -105,6 +105,9 @@ export function isBlockedPath(pathname: string): boolean {
  *   jamás se guardan, ni el GET del aviso ni la respuesta del arranque (que trae un token de un solo pago). Son públicas a
  *   propósito (las manda Yappy, sin cookies), no están en las rutas bloqueadas ni en los frenos de ritmo, y Odoo no se fía
  *   del navegador: solo la firma HMAC del aviso marca un pago (docs/YAPPY.md).
+ * - `/previsualiza-tu-cuarto`: «Previsualiza tu cuarto» (addons/dcasa_cuarto). La foto del cuarto del cliente y el
+ *   resultado viven bajo una clave secreta en la ruta (`/imagen/<clave>/…`, `/resultado/<clave>`) y se borran a las 24
+ *   horas; la página cambia con el modo (apagado / solo administradores / público). Jamás se guarda nada de esto.
  */
 const NEVER_CACHE_PREFIXES = [
   "/brian/",
@@ -114,6 +117,7 @@ const NEVER_CACHE_PREFIXES = [
   "/payment/yappy/",
   "/u/",
   "/entrega/",
+  "/previsualiza-tu-cuarto",
 ];
 
 /**
@@ -444,6 +448,8 @@ const ENLACE_CHOFERES = /^\/envios\/choferes\/[^/]+/;
 /** La ubicación de entrega (`/u/<secreto>[/zona|/buscar|/guardar]`, `/entrega/<secreto>`): tampoco. */
 const ENLACE_UBICACION = /^\/u\/[^/]+/;
 const ENLACE_ENTREGA = /^\/entrega\/[^/]+/;
+// La clave de una vista de «Previsualiza tu cuarto» (abre la foto del cuarto de un cliente).
+const ENLACE_CUARTO = /^\/previsualiza-tu-cuarto\/(resultado|imagen|ir)\/[^/]+/;
 
 /** La ruta para el registro: entera si es una llamada a Odoo (modelo/método), si no solo el principio, sin tokens. */
 export function rutaParaRegistro(pathname: string): string {
@@ -452,6 +458,10 @@ export function rutaParaRegistro(pathname: string): string {
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_CHOFERES.test(ruta))) return "/envios/choferes/:token";
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_UBICACION.test(ruta))) return "/u/:token";
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_ENTREGA.test(ruta))) return "/entrega/:token";
+  const cuarto = rutasDeOdoo(pathname)
+    .map((ruta) => ENLACE_CUARTO.exec(ruta))
+    .find((m) => m);
+  if (cuarto) return `/previsualiza-tu-cuarto/${cuarto[1]}/:token`;
   return pathname
     .split("/")
     .slice(0, 4)

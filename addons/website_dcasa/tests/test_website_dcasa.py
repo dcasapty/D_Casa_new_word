@@ -317,7 +317,8 @@ class TestMarcaYMovimiento(HttpCase):
 
     def test_menu_corto_con_catalogo(self):
         website = self.env.ref('website.default_website')
-        nombres = website.menu_id.child_id.sorted('sequence').mapped('name')
+        # Solo lo que se ve: «Previsualiza tu cuarto» (dcasa_cuarto) existe pero está escondido mientras esté apagado.
+        nombres = website.menu_id.child_id.filtered('is_visible').sorted('sequence').mapped('name')
         self.assertEqual(nombres, ['Catálogo', "Socios D'CASA", 'Visítanos'])
         self.assertEqual(website.menu_id.child_id[0].url, '/shop')
         catalogo = website.menu_id.child_id.filtered(lambda m: m.url == '/shop')

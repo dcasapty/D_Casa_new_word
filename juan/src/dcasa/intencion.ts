@@ -146,3 +146,43 @@ export function esCierreDeJuan(texto: string): boolean {
   const t = sinAcentos(texto);
   return !PIDE_RESPUESTA.test(t) && CIERRA.test(oraciones(t).at(-1) ?? "");
 }
+
+/**
+ * ¿Dice que NO está en la ubicación que teníamos guardada? «me mudé», «ya no vivo ahí», «no estoy allá», «envíenlo a mi ubicación actual»,
+ * «hasta donde estoy». En la otra tienda (2026-12-02), con eso Juan cotizó (y pasó a una vendedora) con la dirección de una compra de
+ * antes. Entonces nunca se usa la guardada: se le pregunta su barriada de ahora (`motor/herramientas.ts`, `sinLaUbicacionDeAntes`).
+ */
+export function diceQueNoEstaAhi(texto: string): boolean {
+  const t = normalizar(texto);
+  if (!t) return false;
+  // Decir que se mudó gana a «la misma»: «me mudé, pero en la misma barriada» (segunda revisión, 2026-12-10).
+  if (SE_MUDO.some((r) => r.test(t))) return true;
+  if (SIGUE_AHI.test(t)) return false;
+  return [
+    /\b(vivo|vivimos|estoy viviendo|estamos viviendo) en otr[oa] (lado|sitio|lugar|parte|casa)\b/,
+    // «ahora estoy en el trabajo, pero mándalo a mi casa» no es mudarse: «ahora estoy en…» solo no basta.
+    /\bahora (vivo|vivimos|estoy viviendo|estamos viviendo) en\b/,
+    /\b(vivo|vivimos) ahora en\b/,
+    /\beso era antes\b/,
+    /\b(ubicacion|direccion) (actual|de ahora|nueva)\b/,
+    // «no tengo otra dirección», «no hay nueva dirección»: es la misma.
+    /(?<!\bno (tengo|hay|es) )\b(nueva|otra) (ubicacion|direccion)\b/,
+    /\b(hasta|a|para) donde estoy\b/,
+    /\bdonde estoy (ahora|ahorita|en este momento)\b/,
+    /\b(i m not there|current location)\b/,
+  ].some((r) => r.test(t));
+}
+
+/** Dice que se mudó o que ya no vive ahí, con todas las letras. */
+const SE_MUDO = [
+  /\b(me|nos) (mude|mudamos|cambie de casa|cambiamos de casa)\b/,
+  /\b(me|nos) (fui|fuimos) a vivir\b/,
+  // «ahorita no estoy ahí, pero mi mamá lo recibe» no es mudarse: con «estoy», solo «ya no estoy ahí».
+  /\b(ya )?no (vivo|vivimos) (ahi|alli|alla|ahi mismo|en esa (casa|direccion)|en la misma)\b/,
+  /\bya no (estoy|estamos) (ahi|alli|alla|ahi mismo|en esa (casa|direccion)|en la misma)\b/,
+  /\bya no es (ahi|alli|alla|esa|la misma)\b/,
+  /\bmoved\b/,
+];
+
+/** «es la misma», «a la misma», «la misma casa de la otra vez» (sin un «no» delante): sigue en la ubicación de antes. */
+const SIGUE_AHI = /(?<!\bno )\b(es|sigue siendo|a|en) la misma\b|(?<!\bno es )\bla misma (casa|direccion|ubicacion)\b/;

@@ -53,6 +53,9 @@ ZONA = pytz.timezone('America/Panama')
 PARAM_FIRMA_CARRITOS = 'website_dcasa.campana_firma_carritos'
 # Carritos más viejos que esto (sin tocar) no se recalculan con el cron (al pagar, sí: ``_check_cart``).
 DIAS_DE_CARRITO = 30
+# Un pago que la pasarela todavía tiene en borrador cuenta como «en curso» hasta este tiempo después de abierto (Tilopay
+# no pasa a «pendiente» mientras el cliente está en su página). ``sale.order._dcasa_pago_en_curso``.
+PAGO_EN_BORRADOR_RECIENTE = timedelta(hours=2)
 # Las reglas de campaña se quedan este tiempo después del fin: una cotización o un apartado hecho en la campaña sigue
 # con su precio autorizado (dcasa_base calcula el precio permitido con la fecha del pedido). Para nuevos pedidos no
 # cuentan: sus fechas ya pasaron.
@@ -278,7 +281,10 @@ class DcasaCampana(models.Model):
                    ('write_date', '>=', fields.Datetime.now() - timedelta(days=DIAS_DE_CARRITO))]
         if 'dcasa_apartado_vence' in Pedido._fields:
             dominio.append(('dcasa_apartado_vence', '=', False))
-        carritos = Pedido.search(dominio)
+        # Un carrito con un pago en curso no se toca: si su total cambia, ese pago ya no confirma la venta (revisión del
+        # combo en la web, 2026-12-10). Si el cliente vuelve a pagar, el checkout lo pone al día y el pago nuevo lleva
+        # el total nuevo.
+        carritos = Pedido.search(dominio).filtered(lambda orden: not orden._dcasa_pago_en_curso())
         carritos._dcasa_campana_al_dia(plantillas)
         if carritos:
             _logger.info('Campaña: %s carritos de la tienda al día con los precios que rigen.', len(carritos))
@@ -624,6 +630,16 @@ class SaleOrder(models.Model):
         if self.env['product.pricelist.item'].sudo().search_count([('dcasa_campana', '=', True)], limit=1):
             return True
         return bool(self.env['ir.config_parameter'].sudo().get_param(PARAM_FIRMA_CARRITOS))
+
+    def _dcasa_pago_en_curso(self):
+        """¿Tiene un pago en curso o hecho? Uno pendiente, autorizado o hecho, o uno que la pasarela todavía tiene en
+        borrador y se abrió hace menos de ``PAGO_EN_BORRADOR_RECIENTE``. Con un pago así, cambiar el total hace que ese
+        pago ya no confirme la venta: lo automático (el cron de la campaña, el envío por ubicación) no lo cambia."""
+        self.ensure_one()
+        reciente = fields.Datetime.now() - PAGO_EN_BORRADOR_RECIENTE
+        return bool(self.sudo().transaction_ids.filtered(
+            lambda tx: tx.state in ('pending', 'authorized', 'done')
+            or (tx.state == 'draft' and tx.create_date and tx.create_date > reciente)))
 
     def _check_cart_is_ready_to_be_paid(self):
         # El último paso antes de cobrar: también al día con lo que rige (quien abrió el pago a las 23:59).

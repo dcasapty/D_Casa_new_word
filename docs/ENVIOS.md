@@ -311,6 +311,16 @@ cotización?»). Lo de Juan está en [JUAN.md](JUAN.md) › Reglas (3); aquí, l
   impuestos que diga la posición fiscal de la venta) en la cotización abierta de **esa** conversación y manda el PDF nuevo.
   Solo suma un lugar que `cotizar_envio` cotizó en esa misma conversación; con más de una cotización abierta, pregunta a
   cuál. Nunca toca una venta confirmada ni la de otro cliente.
+* **Con la casa ya marcada y la promoción vigente** (2026-12-10, `test_envio_con_casa_marcada`): `_dcasa_envio_poner`
+  (Juan, Andrés y la Zona de Ataque) pone el envío con `set_delivery_line` bajo el marcador de contexto `PONIENDO_ENVIO`,
+  para que la herencia de `dcasa_ubicacion` no marque la línea ni sume la promoción por su cuenta; la línea del envío es
+  la de envío que **no** es la de la promoción. Sin eso quedaban dos líneas «con lugar» y salía «El registro no existe»
+  (el mismo error que se vio en la otra tienda el 2026-12-01).
+* **Primero la barriada** (la dueña, 2026-12-10): para dar el costo basta la barriada o el sector escrito; la ubicación
+  exacta para el chofer se pide cuando el cliente ya dijo que sí ([UBICACION.md](UBICACION.md) › `cotizar_envio` sin
+  lugar). Cuando llega, el punto manda: si da otro precio, `_dcasa_ubic_envio_escrito_al_punto` vuelve a poner el
+  envío con `_dcasa_envio_poner` (respeta `_dcasa_ubic_no_recalcular`; con pago en curso o venta confirmada, nota en la
+  venta y a una vendedora).
 * **Frente a los premios de Socios** (la dueña, 2026-11-17): como el premio baja la compra medida (M6), podía
   hacerle perder la promoción y salirle más caro que su descuento. `_dcasa_promocion_si_la_compra_cambia(sin_itbms,
   con_itbms)` contesta «¿cómo quedaría la promoción si la compra fuera otra?» sin tocar nada, y devuelve lo que el
@@ -353,6 +363,58 @@ Gerencia toque **«Marcar revisado»** en su ficha (queda quién y cuándo; filt
 kilómetros y la provincia de un lugar solo los cambian Gerencia y los administradores. La migración `19.0.1.2.0` dejó
 «Por revisar» los lugares que ya había agregado el equipo; los de la tabla cargada nacen revisados.
 
+## El envío no es venta: envíos por pagar al chofer (2026-12-10)
+
+La dueña: «los envíos los tienen que descontar a nivel contable… [los llevan] unos empleados que son externos… hay que
+pagarles; si no, se inflaría la contabilidad». Lo que el cliente paga por el envío se le debe al chofer: no es venta.
+El detalle para la contadora (qué asienta cada paso) está en
+[CONTABILIDAD.md](CONTABILIDAD.md#el-envío-no-es-venta-envíos-por-pagar-al-chofer-para-la-contadora).
+
+- **Envíos › Ajustes de envíos por pagar** (Gerencia y contabilidad): la cuenta de pasivo (la escoge la contadora; no
+  sirven la de proveedores, la de un impuesto ni la de anticipos de clientes), el chofer de siempre y el diario con que
+  se le paga. **Vacíos de fábrica: con la cuenta vacía todo sigue como hoy.**
+- Con la cuenta puesta, la factura del cliente sigue igual (productos y envío), pero las líneas de envío (el envío por
+  zona, el de la tienda web, el flete y la línea de la promoción) van a esa cuenta y no a ventas, y **quedan marcadas**
+  en el asiento. Lo que se le debe al chofer sale de las líneas marcadas: cambiar o vaciar la cuenta después no deja
+  nada varado (se paga contra la cuenta donde quedó), la nota de crédito sigue a la factura que devuelve (la de una
+  factura de antes de la cuenta vuelve por ventas), «Duplicar» una factura no copia la deuda con el chofer y una
+  factura de varias ventas deja a cada venta con su envío. El «Retiro en tienda» ($0) no es un envío por pagar.
+- Cuando Bodega valida la entrega (o, si la factura se publica después, al publicarla) queda **un envío por pagar por
+  venta** (aunque salga en dos partes; nunca hace fallar la entrega ni la factura). Aparece aunque falten el chofer o el
+  diario: esos dos solo hacen falta para pagarlo, y pagar dice cuál falta. Con los dos puestos, a quien puede pagar le
+  llega por Telegram (después de guardar la entrega) la tarjeta con «Permitir» al chofer de siempre.
+- **Envíos › Envíos por pagar** (Gerencia y contabilidad): «Pagar al chofer» deja **escoger el chofer que lo llevó**
+  (D'CASA trabaja con varios choferes externos; sale el chofer de siempre de la empresa del envío) y hace la factura del
+  proveedor y el pago. Una sola vez por venta: si dos personas lo pagan a la vez, a la segunda le dice que ya se pagó
+  (también en Telegram). Límites conocidos, sin daño: una tarjeta puede llegar aunque la entrega se haya deshecho
+  (tocarla no paga nada), unas pocas consultas más por línea de factura y el freno de acciones por minuto de Brian
+  (con muchos despachos en un minuto, alguno queda sin tarjeta y se paga desde la lista); ver
+  [CONTABILIDAD.md](CONTABILIDAD.md).
+- Promoción del envío gratis: al chofer se le paga lo que pagó el cliente (con el envío gratis, $0; con una promoción
+  que solo rebaja, el envío menos la rebaja). **No encender la cuenta durante una promoción de envío gratis hasta que la
+  dueña decida** qué se le paga al chofer en ese caso (pregunta abierta, abajo).
+- **El Inicio no cambia** («preferiblemente no en el dashboard», la dueña): no hay línea aparte de productos y envíos;
+  el cuadre con Contabilidad resta las líneas marcadas. Brian (`reporte_del_dia`) sí da los productos y los envíos
+  aparte.
+
+Brian: `envios_por_pagar`, `pagar_envio_al_chofer` (sensible), `ver_ajustes_de_envios_por_pagar` y
+`cambiar_ajustes_de_envios_por_pagar` (sensible), de Gerencia y contabilidad (`account.group_account_user`; [BRIAN.md](BRIAN.md)).
+
+Pruebas: `tests/test_por_pagar.py` (de fábrica vacío y como hoy; con la cuenta, el pasivo y su fila en el balance; el
+ITBMS; el retiro en tienda; la promoción gratis y la que solo rebaja; Telegram con «Permitir» y «Rechazar»; otro chofer
+desde la pantalla; una sola vez; la entrega en dos partes; el abono; Brian y el MCP; las notas de crédito antes y
+después de pagar; permisos, agentes de IA y sin sudo; los ajustes; el cuadre con Contabilidad) y
+`tests/test_revision_envios_por_pagar.py` (lo que encontró la revisión: la factura de dos ventas, cambiar o vaciar la
+cuenta, los ajustes a medias, el anticipo y la factura después del despacho, «Actualizar impuestos y cuentas», la nota
+de crédito con la marca, Telegram después del commit, el Inicio sin la línea, la venta por su número, el chofer de la
+empresa del envío, las cuentas que no sirven y dos personas que pagan a la vez) y
+`tests/test_devoluciones_envios_por_pagar.py` (la segunda revisión: la nota de crédito sigue a su factura, con o sin
+enlace, «Duplicar» no copia la deuda y Telegram dice que otra persona lo está pagando).
+
+```
+PGPASSWORD=odoo TEST_TAGS=/dcasa_envios scripts/test.sh dcasa_envios
+```
+
 ## Decisiones pendientes de la dueña / Gerencia
 
 - **Aprobar la tarifa** (y decidir el redondeo, el viático, los honorarios y el peaje): hasta entonces, «en revisión».
@@ -368,3 +430,9 @@ kilómetros y la provincia de un lugar solo los cambian Gerencia y los administr
   choferes; los precios salen cuando la tarifa esté aprobada.
 - ~~**Juan:** que cotice cuando la tarifa esté aprobada~~: hecho (2026-11-12, arriba). Falta saber de la contadora si el
   envío lleva ITBMS (hoy `DCASA-ENTREGA` no lo lleva).
+- **Envíos por pagar al chofer (2026-12-10):** construido y apagado de fábrica. Falta que la contadora escoja la cuenta
+  de pasivo y que Gerencia ponga el chofer de siempre y el diario (Envíos › Ajustes de envíos por pagar). Preguntas
+  abiertas: con la **promoción del envío gratis**, ¿se le paga algo al chofer? (hoy, lo que pagó el cliente: nada);
+  si una **nota de crédito** toca el envío antes o después de pagarle, ¿cuánto se le paga o se le cobra? (hoy no se
+  paga y lo deciden Gerencia y la contadora); ¿las **comisiones** deben dejar fuera el envío? (hoy lo cuentan; cambiarlo
+  necesita el «sí» de la dueña).

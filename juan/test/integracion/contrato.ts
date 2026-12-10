@@ -90,6 +90,11 @@ export function seccionContrato(e: Escena) {
       }
       const buscar = defs.find((d) => d.nombre === "buscar_productos")!;
       expect(buscar.parametros).toMatchObject({ properties: { consulta: { type: "string" } }, required: ["consulta"] });
+      // cotizar_envio declara «confirmada» (el sí a la ubicación de antes) y la escribe Odoo: el Worker solo la deja
+      // pasar si la herramienta la declara (esquemaDe en motor/herramientas.ts), y nunca es obligatoria.
+      const cotizarEnvio = defs.find((d) => d.nombre === "cotizar_envio")!;
+      expect(cotizarEnvio.parametros).toMatchObject({ properties: { confirmada: { type: "boolean" } } });
+      expect(cotizarEnvio.parametros.required ?? []).not.toContain("confirmada");
 
       // Odoo las publica con claves duales (contrato + formato de Anthropic) bajo «herramientas».
       const crudo = await apiOdoo("GET", "/herramientas");

@@ -1,0 +1,663 @@
+// «Previsualiza tu cuarto» (views/templates.xml). Sistema plano de la marca: azul #1340B1, navy para el texto, el
+// amarillo NUNCA sobre blanco. Botones de 44 px o más (dedo, no cursor); los campos de 16 px (el iPhone no acerca la
+// pantalla). Sin degradados ni sombras.
+
+$dcasa-cuarto-azul: #1340B1;
+$dcasa-cuarto-navy: #0E2A6B;
+$dcasa-cuarto-hueso: #F6F5F2;
+$dcasa-cuarto-gris: #4A5163;
+
+.o_dcasa_cuarto_pagina {
+    padding-block: clamp(2rem, 5vw, 3.5rem) 4rem;
+}
+
+// El botón redondo de WhatsApp que flota en todo el sitio tapaba botones y mensajes de esta herramienta, que ya
+// tiene su propio «WhatsApp» donde toca: aquí no se muestra.
+body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
+    display: none !important;
+}
+
+// Foco del teclado bien visible en todo (el halo celeste de Bootstrap no llega a 3:1 sobre blanco). Los botones de foto
+// son un <input type=file> transparente dentro del label: el contorno va en el label.
+.o_dcasa_cuarto_pagina :is(button, a, input, .btn):focus-visible,
+.o_dcasa_cuarto_subir:has(input:focus-visible) {
+    outline: 3px solid $dcasa-cuarto-navy;
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.o_dcasa_cuarto_pagina {
+    h1 {
+        margin-bottom: .75rem;
+        line-height: 1.05;
+    }
+
+    .o_dcasa_lead {
+        color: $dcasa-cuarto-navy;
+    }
+}
+
+// Lo que la pantalla trae a la vista queda debajo del encabezado fijo, no detrás.
+.o_dcasa_cuarto_paso,
+.o_dcasa_cuarto_elegida,
+.o_dcasa_cuarto_aviso,
+.o_dcasa_cuarto_carta {
+    scroll-margin-top: 6rem;
+}
+
+.o_dcasa_cuarto_paso {
+    margin: 2rem 0 1rem;
+    color: $dcasa-cuarto-navy;
+    // Subtítulos de la marca: Oswald en caja alta (Anton queda para el titular de la página).
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+
+    &:focus {
+        outline: none;
+    }
+}
+
+.o_dcasa_cuarto_nota {
+    margin: .5rem 0 1rem;
+    color: $dcasa-cuarto-gris;
+}
+
+// La cama elegida, en una línea
+.o_dcasa_cuarto_elegida {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: center;
+    padding: .5rem;
+    border: 2px solid $dcasa-cuarto-azul;
+    border-radius: .75rem;
+    background: #fff;
+
+    &[hidden] {
+        display: none;
+    }
+
+    &:focus {
+        outline: 3px solid $dcasa-cuarto-navy;
+        outline-offset: 2px;
+    }
+}
+
+.o_dcasa_cuarto_elegida_img {
+    flex: none;
+    width: 4.5rem;
+    height: 4.5rem;
+    object-fit: contain;
+    border-radius: .5rem;
+    background: $dcasa-cuarto-hueso;
+}
+
+.o_dcasa_cuarto_elegida_texto {
+    display: flex;
+    flex: 1 1 8rem;
+    flex-direction: column;
+    min-width: 0;
+    color: $dcasa-cuarto-navy;
+}
+
+.o_dcasa_cuarto_elegida_titulo {
+    color: $dcasa-cuarto-gris;
+    font-size: .85rem;
+}
+
+.o_dcasa_cuarto_elegida_precio {
+    color: $dcasa-cuarto-azul;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 600;
+}
+
+.o_dcasa_cuarto_cambiar {
+    // En el teléfono, abajo y a todo lo ancho: el nombre de la cama se lee entero.
+    flex: 1 1 100%;
+    min-height: 2.75rem;
+
+    @media (min-width: 576px) {
+        flex: none;
+    }
+}
+
+.o_dcasa_cuarto_filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+
+    // Como en /shop: píldoras color hueso, sin borde.
+    input[type="search"] {
+        flex: 1 1 14rem;
+        min-height: 2.75rem;
+        padding: .5rem 1.1rem;
+        border: 0;
+        border-radius: 2rem;
+        background: $dcasa-cuarto-hueso;
+        color: $dcasa-cuarto-navy;
+        font-size: 1rem;
+
+        @media (max-width: 575.98px) {
+            flex-basis: 100%;   // la búsqueda en su renglón y las medidas debajo, en cualquier teléfono
+        }
+    }
+}
+
+.o_dcasa_cuarto_medida {
+    min-height: 2.75rem;
+    padding: .5rem 1.1rem;
+    border: 0;
+    border-radius: 2rem;
+    background: $dcasa-cuarto-hueso;
+    color: $dcasa-cuarto-navy;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 500;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+
+    &[aria-pressed="true"] {
+        background: $dcasa-cuarto-azul;
+        color: #fff;
+    }
+}
+
+.o_dcasa_cuarto_grid {
+    display: grid;
+    // En el teléfono, dos camas por fila (con una sola, 24 camas eran unas 9 pantallas); en pantallas anchas, las que quepan.
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+
+    @media (min-width: 576px) {
+        grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+        gap: .75rem;
+    }
+    padding: 0;
+    list-style: none;
+}
+
+.o_dcasa_cuarto_ver_mas {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 1rem 0 0;
+
+    &[hidden] {
+        display: none;
+    }
+
+    @media (min-width: 576px) {
+        width: auto;
+        margin-inline: auto;
+        padding-inline: 2rem;
+    }
+}
+
+.o_dcasa_cuarto_carta {
+    &[hidden] {
+        display: none;
+    }
+
+    label {
+        display: block;
+        height: 100%;
+        padding: .5rem;
+        border: 2px solid transparent;
+        border-radius: .75rem;
+        background: #fff;
+        cursor: pointer;
+    }
+
+    img {
+        width: 100%;
+        height: auto;  // el atributo height="256" ganaba al aspect-ratio y cada carta medía casi una pantalla
+        aspect-ratio: 4 / 3;  // más bajita que cuadrada: caben más camas por pantalla en el teléfono
+        object-fit: contain;
+        background: #fff;   // las fotos del catálogo son de fondo blanco: sin franjas grises a los lados
+        border-radius: .5rem;
+    }
+
+    input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    label:has(input:checked) {
+        border-color: $dcasa-cuarto-azul;
+        outline: 3px solid $dcasa-cuarto-azul;
+    }
+
+    label:has(input:focus-visible) {
+        outline: 3px solid $dcasa-cuarto-navy;
+        outline-offset: 2px;
+    }
+}
+
+.o_dcasa_cuarto_nombre {
+    display: block;
+    margin-top: .5rem;
+    color: $dcasa-cuarto-navy;
+    font-weight: 600;
+    font-size: .9rem;
+    line-height: 1.25;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;   // con 2 se perdían la medida y el color, justo lo que distingue una cama de otra
+    -webkit-box-orient: vertical;
+}
+
+.o_dcasa_cuarto_precio {
+    // Como en la tienda (.o_dcasa_pcard_price): Oswald, azul.
+    color: $dcasa-cuarto-azul;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.o_dcasa_cuarto_consejos {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    color: $dcasa-cuarto-gris;
+}
+
+.o_dcasa_cuarto_guardado {
+    margin: 1rem 0 0;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+}
+
+.o_dcasa_cuarto_fotos {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .75rem;
+    margin-bottom: 1rem;
+
+    @media (min-width: 576px) {
+        grid-template-columns: repeat(2, minmax(0, 15rem));
+    }
+
+    // Con mouse (computadora), «Tomar una foto» hace lo mismo que «Subir»: solo queda uno.
+    @media (hover: hover) and (pointer: fine) {
+        .o_dcasa_cuarto_camara {
+            display: none;
+        }
+    }
+}
+
+.o_dcasa_cuarto_subir {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+
+    input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        font-size: 1rem;
+    }
+}
+
+.o_dcasa_cuarto_vista_caja {
+    margin: 0 0 1rem;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+.o_dcasa_cuarto_vista {
+    display: block;
+    max-width: 100%;
+    max-height: 30svh;   // una miniatura: los botones de foto y el paso 3 quedan cerca
+    border-radius: .75rem;
+}
+
+.o_dcasa_cuarto_vista_texto {
+    margin-top: .4rem;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+}
+
+.o_dcasa_cuarto_consentimiento {
+    display: flex;
+    gap: .6rem;
+    align-items: flex-start;
+    margin: 1rem 0 .25rem;
+    min-height: 2.75rem;   // todo el renglón se toca, no solo la cajita
+    color: $dcasa-cuarto-navy;
+    cursor: pointer;
+
+    input {
+        flex: none;
+        width: 1.4rem;
+        height: 1.4rem;
+        margin-top: .15rem;
+    }
+}
+
+.o_dcasa_cuarto_privacidad a {
+    display: inline-block;
+    padding: .6rem 0;  // 44 px para el dedo
+    color: $dcasa-cuarto-azul;
+    text-decoration: underline;
+}
+
+.o_dcasa_cuarto_turnstile_caja[hidden] {
+    display: none;
+}
+
+.o_dcasa_cuarto_aviso {
+    margin: 1rem 0;
+    padding: .75rem 1rem;
+    border-left: 4px solid $dcasa-cuarto-azul;
+    background: $dcasa-cuarto-hueso;
+    color: $dcasa-cuarto-navy;
+
+    // Un error (role="alert") no se parece al aviso de IA: fondo blanco, borde navy entero e ícono.
+    &[role="alert"] {
+        display: flex;
+        gap: .6rem;
+        align-items: flex-start;
+        border: 2px solid $dcasa-cuarto-navy;
+        border-radius: .75rem;
+        background: #fff;
+        font-weight: 600;
+
+        &::before {
+            content: "\f06a";   // fa-exclamation-circle
+            flex: none;
+            font-family: 'FontAwesome';
+            font-weight: normal;
+            font-size: 1.25rem;
+            line-height: 1.3;
+        }
+    }
+
+    &[hidden] {
+        display: none;
+    }
+
+    &:focus {
+        outline: none;
+    }
+
+    a {
+        color: $dcasa-cuarto-azul;
+        font-weight: 700;
+        text-decoration: underline;
+    }
+}
+
+.o_dcasa_cuarto_enviar {
+    width: 100%;
+    max-width: 24rem;
+    min-height: 3rem;
+    padding: .5rem 1.5rem;
+    font-weight: 700;
+}
+
+// El resultado: primero el «después», que cabe entero en la pantalla (también con el teléfono acostado)
+.o_dcasa_cuarto_resultado_cama {
+    margin: 0 0 .75rem;
+    color: $dcasa-cuarto-navy;
+    font-weight: 600;
+}
+
+.o_dcasa_cuarto_despues {
+    margin: 0;
+
+    img {
+        display: block;
+        width: 100%;
+        // Que el botón de WhatsApp quepa debajo sin bajar (antes, con foto vertical, quedaba fuera de la pantalla).
+        max-height: unquote("min(70svh, calc(100svh - 19rem))"); // libsass no entiende min() con calc()
+        min-height: 12rem;
+        object-fit: contain;
+
+        // Teléfono acostado: la imagen entera cabe debajo del encabezado fijo (antes se veía una franja de 128 px).
+        @media (orientation: landscape) and (max-height: 500px) {
+            max-height: calc(100svh - 6.5rem);
+        }
+        border-radius: .75rem;
+        background: $dcasa-cuarto-hueso;
+    }
+}
+
+// Celular: una columna, en este orden: título, cama y precio; la imagen; el aviso, los botones y la foto de antes.
+// (En el HTML el texto va primero y la imagen después: así se lee igual con un lector de pantalla.)
+.o_dcasa_cuarto_resultado {
+    display: flex;
+    flex-direction: column;
+
+    > .o_dcasa_cuarto_resultado_lado {
+        display: contents;
+
+        > * {
+            order: 2;
+        }
+
+        > h1,
+        > .o_dcasa_cuarto_resultado_cama,
+        > .o_dcasa_cuarto_resultado_precio {
+            order: 0;
+        }
+    }
+
+    > .o_dcasa_cuarto_despues {
+        order: 1;
+    }
+
+    > .o_dcasa_cuarto_antes,
+    > .o_dcasa_cuarto_guardado {
+        order: 3;
+    }
+}
+
+// Tablet y computadora: dos columnas. La imagen a la izquierda, entera en la pantalla, y a la derecha el título, la
+// cama, el precio, el aviso de IA, los botones y la foto de antes (antes: la imagen angosta en un recuadro ancho y los
+// botones debajo, fuera de la pantalla).
+@media (min-width: 768px) {
+    .o_dcasa_cuarto_resultado {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr);
+        // La última fila es flexible: el alto de la imagen va ahí y no abre huecos entre lo de la derecha.
+        grid-template-rows: auto auto 1fr;
+        column-gap: clamp(1.5rem, 4vw, 3rem);
+        align-items: start;
+
+        > .o_dcasa_cuarto_antes {
+            grid-column: 2;
+            grid-row: 2;
+        }
+
+        > .o_dcasa_cuarto_guardado {
+            grid-column: 2;
+            grid-row: 3;
+        }
+
+        > .o_dcasa_cuarto_resultado_lado {
+            display: block;
+            grid-column: 2;
+            grid-row: 1;
+        }
+
+        > .o_dcasa_cuarto_despues {
+            grid-column: 1;
+            grid-row: 1 / span 3;
+            position: sticky;
+            top: 6.5rem;
+
+            img {
+                max-height: calc(100svh - 17rem);   // entera al abrir la página, contando el encabezado del sitio
+                min-height: 18rem;
+            }
+        }
+
+        .o_dcasa_cuarto_acciones {
+            max-width: none;
+        }
+    }
+}
+
+.o_dcasa_cuarto_antes {
+    max-width: 14rem;
+    margin: 1.5rem 0 .5rem;
+
+    img {
+        display: block;
+        width: 100%;
+        max-height: 40svh;
+        object-fit: contain;
+        border-radius: .5rem;
+        background: $dcasa-cuarto-hueso;
+    }
+
+    figcaption {
+        margin-top: .4rem;
+        color: $dcasa-cuarto-gris;
+        font-size: .9rem;
+    }
+}
+
+.o_dcasa_cuarto_ia {
+    margin: 1rem 0;
+    padding: .75rem 1rem;
+    border-left: 4px solid $dcasa-cuarto-azul;
+    background: $dcasa-cuarto-hueso;
+    color: $dcasa-cuarto-navy;
+    font-weight: 600;
+}
+
+// En el formulario, antes de que exista una imagen, el aviso de IA es una nota (no compite con el botón).
+.o_dcasa_cuarto_form .o_dcasa_cuarto_ia {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+    font-weight: 400;
+}
+
+// El paso al que le falta algo, marcado junto a su título.
+.o_dcasa_cuarto_paso.o_dcasa_cuarto_falta::after {
+    content: " · falta";
+    color: $dcasa-cuarto-azul;
+    font-size: .8em;
+}
+
+.o_dcasa_cuarto_resultado_precio {
+    margin: -.5rem 0 .75rem;
+    color: $dcasa-cuarto-azul;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.o_dcasa_cuarto_acciones {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    max-width: 32rem;
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+    }
+}
+
+// Un solo botón lleno (WhatsApp, la regla de la marca); lo demás, de a dos por fila.
+.o_dcasa_cuarto_secundarias {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+
+    .btn {
+        padding-inline: .5rem;
+        white-space: normal;
+    }
+}
+
+.o_dcasa_cuarto_boton_ficha {
+    margin-top: .75rem;
+
+    .o_dcasa_cuarto_boton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+    }
+}
+
+// La capa de «espera»
+.o_dcasa_cuarto_cargando {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba($dcasa-cuarto-navy, .88);
+}
+
+.o_dcasa_cuarto_cargando_caja {
+    max-width: 22rem;
+    padding: 1.5rem;
+    border-radius: 1rem;
+    background: #fff;
+    text-align: center;
+    color: $dcasa-cuarto-navy;
+}
+
+.o_dcasa_cuarto_cargando_titulo {
+    margin: .75rem 0 .25rem;
+    font-weight: 700;
+}
+
+.o_dcasa_cuarto_cargando_sub {
+    margin: 0;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
+}
+
+.o_dcasa_cuarto_cancelar {
+    min-height: 2.75rem;
+    margin-top: 1rem;
+    padding-inline: 1.5rem;
+}
+
+.o_dcasa_cuarto_giro {
+    display: inline-block;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 4px solid #d8dbe3;
+    border-top-color: $dcasa-cuarto-azul;
+    border-radius: 50%;
+    animation: o_dcasa_cuarto_gira 1s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;   // sin giro: el texto de la etapa dice en qué va
+    }
+}
+
+@keyframes o_dcasa_cuarto_gira {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+html.o_dcasa_cuarto_ocupado {
+    overflow: hidden;
+}

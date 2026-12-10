@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Previsualiza tu cuarto» nace APAGADO (decisión de la dueña, 2026-12-09: no se abre al público hasta probarlo
+         bien). noupdate: un despliegue nunca cambia el estado que dejó Gerencia en Sitio web › Previsualiza tu cuarto. -->
+    <data noupdate="1">
+        <record id="parametro_modo" model="ir.config_parameter">
+            <field name="key">dcasa_cuarto.modo</field>
+            <field name="value">apagado</field>
+        </record>
+    </data>
+</odoo>

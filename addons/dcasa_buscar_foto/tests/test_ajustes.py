@@ -105,7 +105,7 @@ class TestAjustesBuscarFoto(TransactionCase):
     def test_los_estilos_del_sitio_compilan(self):
         """Un error de SCSS (p. ej. ``min(22rem, 100%)``, que libsass no entiende) deja TODO el sitio sin estilos."""
         paquete = self.env['ir.qweb']._get_asset_bundle('web.assets_frontend', css=True, js=False)
-        paquete.css()
+        paquete.preprocess_css()   # compila siempre (``css()`` reusa la copia guardada, aunque sea la del error)
         self.assertFalse(paquete.css_errors, paquete.css_errors)
 
     def test_la_limpieza_borra_huellas_y_busquedas_viejas(self):

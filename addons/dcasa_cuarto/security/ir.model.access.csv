@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_dcasa_cuarto_ajustes_gerencia,dcasa.cuarto.ajustes gerencia,model_dcasa_cuarto_ajustes,dcasa_base.group_gerencia,1,1,1,0
+access_dcasa_cuarto_ajustes_sistema,dcasa.cuarto.ajustes sistema,model_dcasa_cuarto_ajustes,base.group_system,1,1,1,0
+access_dcasa_cuarto_uso_sistema,dcasa.cuarto.uso sistema,model_dcasa_cuarto_uso,base.group_system,1,0,0,0
+access_dcasa_cuarto_uso_gerencia,dcasa.cuarto.uso gerencia,model_dcasa_cuarto_uso,dcasa_base.group_gerencia,1,0,0,0
+access_dcasa_cuarto_imagen_sistema,dcasa.cuarto.imagen sistema,model_dcasa_cuarto_imagen,base.group_system,1,0,0,0

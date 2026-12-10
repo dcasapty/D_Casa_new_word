@@ -53,7 +53,9 @@ class TestVitrinaSugerida(TiendaCase):
         self.assertLessEqual(len(primero['productos']), 6)
         self.assertEqual(primero['productos'][0]['plantilla_id'], self.colchon.id)
         self.assertEqual(set(primero['productos'][0]), {'producto_id', 'plantilla_id', 'nombre', 'precio_texto',
-                                                        'disponibilidad', 'imagen', 'ruta', 'agregable'})
+                                                        'precio_normal_texto', 'campana', 'disponibilidad', 'imagen',
+                                                        'ruta', 'agregable'})
+        self.assertIsNone(primero['productos'][0]['precio_normal_texto'], 'sin campaña, nada tachado')
         agregado = self.post('carrito/agregar', {'producto_id': self.colchon.product_variant_id.id, 'cantidad': 1})
         self.assertTrue(agregado.json()['ok'], agregado.text)
         despues = self.url_open('/dcasa/brian/v1/vitrina').json()['productos']

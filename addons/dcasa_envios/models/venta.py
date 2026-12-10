@@ -67,6 +67,13 @@ MARCA_DEL_SERVIDOR = 'dcasa_envios_marca_del_servidor'
 SERVIDOR = object()
 SINCRONIZACION = 'dcasa_envios_sincronizacion'
 DIFERIDA = object()
+# Mientras ``_dcasa_envio_poner`` pone el envío: quien hereda ``set_delivery_line`` (dcasa_ubicacion, el precio del
+# punto de entrega) no marca la línea ni suma la promoción por su cuenta, porque aquí ya se marca con el lugar que se
+# pidió y se suma la promoción. Las dos cosas a la vez dejaban dos líneas con lugar, la revisión de la promoción borraba
+# una y luego se leía la borrada: «El registro no existe» (Juan o Andrés sumando el envío con la casa ya marcada y la
+# promoción vigente; visto en la otra tienda el 2026-12-01 y reproducido aquí el 2026-12-10).
+PONIENDO_ENVIO = 'dcasa_envios_poniendo_envio'
+PONIENDO = object()
 
 
 class SaleOrderLine(models.Model):
@@ -136,11 +143,15 @@ class SaleOrderLine(models.Model):
     def _dcasa_pagada_por_el_programa(self):
         return super()._dcasa_pagada_por_el_programa() or self._dcasa_promocion_coherente()
 
-    def _dcasa_es_envio(self):
-        """¿Es una línea de envío o flete (del transportista, el producto de flete, o la promoción del envío)?"""
+    def _dcasa_es_envio(self, de_flete=None):
+        """¿Es una línea de envío o flete (del transportista, el producto de flete, o la promoción del envío)?
+
+        ``de_flete``: los productos de flete ya buscados (``lineas.productos_de_flete``) cuando se revisan muchas líneas
+        a la vez (el Inicio), para no hacer una consulta por línea."""
         self.ensure_one()
-        return bool(self.is_delivery or self.dcasa_envio_lugar_id or self.dcasa_promocion_envio_id
-                    or lineas.es_flete(self.product_id))
+        if self.is_delivery or self.dcasa_envio_lugar_id or self.dcasa_promocion_envio_id:
+            return True
+        return self.product_id in de_flete if de_flete is not None else lineas.es_flete(self.product_id)
 
     def _dcasa_envio_del_sistema(self):
         self.ensure_one()
@@ -441,12 +452,13 @@ class SaleOrder(models.Model):
                 orden._dcasa_promocion_nota(texto)
 
     def _dcasa_validar_tope_del_pedido(self, antes=None):
-        # dcasa_base lo llama al crear, cambiar o quitar líneas. Antes de medir: los combos al día (dcasa_catalogo lo
-        # vuelve a hacer, sin cambios) y la promoción del envío revisada con la compra que queda (si se guarda la venta
+        # dcasa_base lo llama al crear, cambiar o quitar líneas. Antes de medir: los combos al día (dcasa_catalogo no
+        # los vuelve a armar) y la promoción del envío revisada con la compra que queda (si se guarda la venta
         # entera, eso corre una vez al final del guardado: ``write``).
         if not self.env.context.get(SINCRONIZANDO) and not self.env['sale.order.line']._dcasa_sincronizacion_diferida():
             self._dcasa_recalcular_combos()
             self._dcasa_promocion_sincronizar()
+            return super(SaleOrder, self._dcasa_combos_ya_al_dia())._dcasa_validar_tope_del_pedido(antes)
         return super()._dcasa_validar_tope_del_pedido(antes)
 
     def write(self, vals):
@@ -554,9 +566,10 @@ class SaleOrder(models.Model):
             return {'puesto': True, 'ya_estaba': True, 'linea_envio': envio, 'linea_promocion': promocion_actual,
                     'resultado': resultado, 'terminos': terminos}
         # El mismo camino que «Agregar envío»: quita las líneas de envío de antes (las del sistema o la de «Retiro en
-        # tienda») y pone la nueva con el método de entrega del pedido.
-        orden.set_delivery_line(transportista, precio)
-        envio = orden.order_line.filtered('is_delivery')[-1:]
+        # tienda») y pone la nueva con el método de entrega del pedido. La línea del envío es la de envío que NO es la
+        # de la promoción (las dos son ``is_delivery``).
+        orden.with_context(**{PONIENDO_ENVIO: PONIENDO}).set_delivery_line(transportista, precio)
+        envio = orden.order_line.filtered(lambda linea: linea.is_delivery and not linea.dcasa_promocion_envio_id)[-1:]
         envio.write({'name': self.env._('Envío a domicilio: %s', motor_tarjeta.lugar_con_zona(lugar._como_motor())),
                      'dcasa_envio_lugar_id': lugar.id})
         resultado, terminos = orden._dcasa_promocion_calcular(envio)

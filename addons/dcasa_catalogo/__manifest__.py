@@ -30,6 +30,9 @@ las ventas y la tienda web.
   entran como productos (publicados solo con foto); combos con colchón sin publicar.
 * Stock ordenable en Productos (campo dcasa_stock, guardado en cada producto): la lista de Productos ordena, filtra
   y suma por stock, precio y categoría para elegir qué empujar en una campaña; Productos abre en lista.
+* Existencias por variante (dcasa_existencias_variantes): lo que hay de cada medida o color, lo mismo que suma el
+  Stock, para el interruptor «Existencias: Por variante» de la lista de Productos (dcasa_interfaz). Se lee para toda
+  la página de una vez y solo lo lee el personal.
 * Código público (DC-K7M4PX) a la vista en la ficha del producto, columna opcional en la lista y buscable en
   Productos y en las cotizaciones (el campo y el sorteo viven en dcasa_base). Esta versión se lo da a los
   productos que ya existían. Ver docs/CATALOGO.md.
@@ -38,10 +41,13 @@ las ventas y la tienda web.
   pone Gerencia en Ventas › Productos › Precios en combo, y se cobra solo si en la misma venta va una cama de su
   medida. Reglas en el servidor (models/combo_armable.py); en el papel, «Combo cama + colchón» y el ahorro.
   Ver docs/OPERACION.md.
+* El combo de la campaña en la tienda (2026-12-10): el carrito cobra la cama de la oferta + un colchón de su lista al
+  total del combo (nunca el combo de siempre, nunca más caro que las piezas sueltas); la ficha de la cama lo ofrece
+  con «Te ahorras» y «Agregar el combo al carrito» (models/combo_web.py, controllers/combo.py).
 * Idempotente: volver a correr la carga solo crea lo que falta; no pisa lo que la
   dueña cambió en Odoo (precios, fotos, textos).
 """,
-    'version': '19.0.1.13.0',
+    'version': '19.0.1.15.1',
     'category': 'Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -65,6 +71,7 @@ las ventas y la tienda web.
             'dcasa_catalogo/static/src/scss/catalogo.scss',
             'dcasa_catalogo/static/src/js/disponibilidad.js',
             'dcasa_catalogo/static/src/xml/disponibilidad.xml',
+            'dcasa_catalogo/static/src/js/combo_web.js',
         ],
         'web.assets_backend': [
             'dcasa_catalogo/static/src/combo/armar_combo.js',
