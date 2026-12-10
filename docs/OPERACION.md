@@ -1179,7 +1179,8 @@ productos sueltos, por Brian o por Juan), el colchón toma su precio en combo.
   él puede rebajar hasta su tope, como sobre cualquier precio. Escribir a mano el precio en combo en un colchón **sin**
   su cama choca con el tope como cualquier rebaja.
 - **Solo en cotizaciones** (borrador o enviada): el panel no cambia una venta confirmada.
-- **La tienda en línea no arma combos** (su carrito queda como estaba: pendiente de que la dueña lo decida).
+- **La tienda en línea solo arma el combo de la campaña** (2026-12-10, abajo): el combo de siempre no entra al
+  carrito de la web.
 - **Factura directa** (la que hacen quienes cobran, sin cotización): no arma combos; el combo se arma en la cotización
   y la factura que sale de ella lo lleva.
 - **En el papel** (cotización, pedido y factura) cada pieza lleva la marca **«Combo cama + colchón»** (el colchón, con
@@ -1193,7 +1194,7 @@ cotización van esa cama y uno de esos colchones, la cama se queda con su **prec
 diferencia: el par suma justo el total del anuncio. Ese precio lo autorizó Gerencia (no es rebaja de la vendedora) y
 en el papel sale como el combo de siempre («Descuento combo cama + colchón»). Lo ponen solos la cotización (también
 las de Juan y Brian), el panel «Armar combo» (el colchón de la oferta sale primero), la ficha de la página y
-/promociones («También en combo … Pídelo por WhatsApp»; el carrito de la web no arma combos), la ficha de Juan
+/promociones (con «Agregar el combo al carrito», abajo), el carrito de la web, la ficha de Juan y la de Andrés
 (`combo_de_campana`) y Brian. Reglas: la cama necesita su precio de campaña; el total tiene que ser mayor que ese
 precio y menor que la cama y el colchón sueltos; el colchón tiene que caer entero en camas de la oferta (si no, va con
 sus reglas de siempre); funciona con el interruptor «La campaña también rebaja los combos» prendido o apagado. «Empezar
@@ -1209,6 +1210,60 @@ Lo que todavía no hace (revisión adversarial, 2026-12-09; se corrige a mano):
   de un colchón cada una).
 - **Una línea de 2 camas con un solo colchón de la oferta**: si después Gerencia baja el precio de campaña de la cama,
   «Poner precios de hoy» no baja esa línea; se cambia a mano o se vuelve a cotizar.
+
+**El combo de la campaña en la tienda en línea** (la dueña, 2026-12-10). En la ficha de una cama con combo vigente,
+debajo de «Agregar al carrito», sale el bloque **«Combo de la …»** de la variante elegida (si se cambia de medida o de
+color, cambia o se esconde): los colchones de la oferta para escoger (con varios, el cliente escoge uno), el total
+**cama + colchón + ITBMS**, **«Por separado»** tachado y **«Te ahorras $X»** — el mismo cálculo del panel «Armar
+combo» de la cotización, con la tarifa del visitante. **«Otro colchón»** (los de la misma medida publicados) también
+está, con «Con otro colchón no aplica el precio del combo: cada pieza va a su precio.» y «Te ahorras $0.00»; el botón
+dice entonces «Agregar la cama y el colchón al carrito». El CTA principal sigue siendo **Escríbenos por WhatsApp**; el
+botón **«Agregar el combo al carrito»** (secundario, `/dcasa/carrito/combo`) pone las dos piezas de un clic. Solo manda
+ids: el precio lo pone el carrito en el servidor. Si la cama o el colchón no se pueden agregar (agotado sin venta sin
+existencias, sin publicar, con opciones que se eligen), el bloque sale solo con WhatsApp y lo dice. En /promociones,
+la tarjeta de la cama lleva el mismo botón en corto (y un selector si hay varios colchones).
+
+**El carrito de la web** cobra el combo de la campaña, y solo ese: una cama con combo vigente y uno de los colchones de
+su lista van al total del combo (la cama a su precio de campaña, el colchón a la diferencia), como la cotización; la
+línea del colchón dice **«Combo de la … · te ahorras $X»** y el total es el del anuncio (+ ITBMS). Reglas:
+- **Nunca más caro que las piezas sueltas**: si el combo ya no ahorra (bajó el colchón), cada pieza va a su precio.
+- **Una cama, un colchón.** Dos colchones con una cama: uno en combo y el otro a su precio (la línea se parte sola en
+  dos). Dos camas y un colchón: la segunda cama a su precio de campaña.
+- **Un colchón que no está en la lista**, o sin la cama, va a su precio. El combo de siempre no entra a la web.
+- **Se recalcula** al agregar (por la ficha, /shop, el chat de Andrés o el botón del combo), al cambiar cantidades, al
+  quitar la cama, al recalcular la tarifa, en el checkout y al pagar (Tilopay y Yappy cobran el total del pedido). Si
+  la campaña termina o Gerencia cambia o quita el combo, el carrito abierto vuelve a sus precios en el siguiente
+  recálculo (el cron de la campaña también lo hace: la firma de la campaña incluye ahora los combos).
+- **Un pedido de la web que ya no es carrito** (apartado, confirmado) se queda como lo aceptó el cliente; si alguien
+  le da «Actualizar precios», la cama y el colchón del combo se quedan como estaban (el resto sí se actualiza).
+- **Un carrito con un pago en curso** (transacción pendiente, autorizada o hecha, o en borrador de menos de 2 horas,
+  la misma regla del envío) no lo toca el cron de la campaña: el cliente paga lo que vio. Si vuelve a pagar, el
+  checkout lo pone al día y el pago nuevo cobra el total nuevo.
+- **El colchón se arma contra el precio de la cama en el carrito**: si Gerencia cambia el precio de campaña de la cama
+  con el carrito abierto, el par sigue sumando el total del combo hasta que el checkout ponga las dos piezas al día.
+- **Partir la línea** pasa en cualquier carrito de la web (también el de un empleado o el que toca el cron), menos con
+  una línea de precio puesto a mano.
+- **Andrés y Juan** (`combo_de_campana`) solo ofrecen el combo con las medidas, colores y colchones con que el carrito
+  lo cobra: si un color cuesta más y el combo ya no ahorra, lo dicen («Solo con las variantes…»).
+- **La ficha guardada en el borde** (tienda rápida) se renueva al cambiar el combo de la cama (total o colchones) y al
+  cambiar el precio, la publicación o las existencias de uno de sus colchones.
+- Comisión web y puntos de Socios se calculan sobre lo facturado: el combo no se cuenta dos veces.
+
+Lo que todavía no hace (2026-12-10):
+- **Queen y el combo de siempre**: si un colchón tiene un combo de siempre más barato que el de la campaña, la
+  cotización usa el de siempre y la web el de la campaña (más caro que la cotización, nunca más que las piezas).
+- **Abrir /shop/cart** no recalcula: lo hacen el checkout, el pago, cualquier cambio del carrito y el cron.
+- Tras partir, pueden quedar **dos filas del mismo colchón** (una en combo y otra a su precio).
+- Con el sitio en **precios con ITBMS incluido**, el bloque de la ficha no sale.
+- **Un carrito con un pago en curso** se queda con los precios de cuando empezó el pago hasta que el cliente vuelva al
+  checkout (si la campaña terminó en medio, ese pago cobra el precio con el que empezó).
+- **Rapidez del carrito** (pendiente de la revisión, 2026-12-10): los combos se arman una sola vez por cambio de líneas,
+  pero el emparejamiento no se guarda entre cambios y agregar un colchón con la cama en el carrito hace bastantes más
+  consultas que sin ella (la revisión midió 110 contra 35; no se volvió a medir después del arreglo).
+
+Pruebas: `addons/dcasa_catalogo/tests/test_combo_web.py` (carrito, ficha, botón y pago) y
+`addons/dcasa_brian_tienda/tests/test_combo_de_campana.py` (el chat). Capturas:
+[docs/capturas/combo_en_la_web/](capturas/combo_en_la_web/).
 
 **Cotizaciones con precios de antes** (decisión de la dueña, 2026-12-09: se cobran al precio de la oferta). Cada línea
 se calcula con la fecha en que se agregó, así que una cotización hecha antes de una oferta conserva sus precios de

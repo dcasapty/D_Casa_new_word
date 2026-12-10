@@ -24,7 +24,11 @@ export interface TarjetaDeProducto {
   producto_id: number | null;
   plantilla_id: number | null;
   nombre: string;
+  /** El precio de la tarjeta («$99.99 + ITBMS»), sin la nota de la campaña que lleva `precio_texto` para el modelo. */
   precio_texto: string;
+  /** Solo en campaña: el precio normal («$114.99»), que la página pinta tachado, y el nombre de la campaña (de Odoo). */
+  precio_normal_texto?: string;
+  campana?: string;
   disponibilidad: Disponibilidad | null;
   imagen: string | null;
   url: string | null;
@@ -76,7 +80,11 @@ export interface ProductoVisto {
   plantilla_id: number | null;
   codigo: string;
   nombre: string;
+  /** El de la tarjeta (sin la nota de la campaña); el modelo ve el de la herramienta, con su nota. */
   precio_texto: string;
+  /** En campaña (opcionales: una sesión guardada antes de 2026-12-10 no los trae). */
+  precio_normal_texto?: string | null;
+  campana?: string | null;
   disponibilidad: Disponibilidad | null;
   imagen: string | null;
   url: string | null;
@@ -108,6 +116,21 @@ export function rutaDelSitio(v: unknown, hosts: readonly string[]): string | nul
   }
 }
 
+/**
+ * El precio de la tarjeta. En campaña Odoo manda `precio_texto` con su nota para el modelo («$99.99 + ITBMS (precio de Oferta de Reyes
+ * Magos; el normal es $114.99)») y `precio_tarjeta_texto` sin ella: la nota no cabe en la tarjeta (se cortaba en «… (precio de Oferta
+ * de Reye», 2026-12-10). Sin `precio_tarjeta_texto` (un Odoo de antes), `precio_texto` sin lo que va entre paréntesis.
+ */
+export function precioDeTarjeta(c: Record<string, unknown>): string {
+  return texto(c.precio_tarjeta_texto, 40) || texto(c.precio_texto, 120).split("(")[0]!.trim().slice(0, 40);
+}
+
+/** «$114.99»: el normal de una tarjeta en campaña; cualquier otra cosa, null (la tarjeta no pinta nada tachado). */
+function precioNormalDe(v: unknown): string | null {
+  const t = texto(v, 24);
+  return /^\$\d{1,3}(,\d{3})*(\.\d{2})?$/.test(t) ? t : null;
+}
+
 function disponibilidadDe(v: unknown): Disponibilidad | null {
   return v === "disponible" || v === "pocas" || v === "agotado" ? v : null;
 }
@@ -125,13 +148,16 @@ export function productosDelResultado(herramienta: string, resultado: unknown, h
     const codigo = texto(c.codigo, 40);
     const producto_id = entero(c.producto_id);
     if (!nombre || (!codigo && producto_id === null)) continue;
-    const precio_texto = texto(c.precio_texto, 60);
+    const precio_texto = precioDeTarjeta(c);
+    const precio_normal_texto = precioNormalDe(c.precio_normal_texto);
     salida.push({
       producto_id,
       plantilla_id: entero(c.plantilla_id),
       codigo,
       nombre,
       precio_texto,
+      precio_normal_texto,
+      campana: precio_normal_texto ? texto(c.campana, 40) || null : null,
       disponibilidad: disponibilidadDe(c.disponibilidad),
       imagen: rutaDelSitio(c.imagen, hosts) ?? rutaDelSitio(c.foto, hosts),
       url: rutaDelSitio(c.ruta, hosts) ?? rutaDelSitio(c.url, hosts),
@@ -170,6 +196,7 @@ export function tarjetaDe(p: ProductoVisto): TarjetaDeProducto {
     plantilla_id: p.plantilla_id,
     nombre: p.nombre,
     precio_texto: p.precio_texto,
+    ...(p.precio_normal_texto ? { precio_normal_texto: p.precio_normal_texto, ...(p.campana ? { campana: p.campana } : {}) } : {}),
     disponibilidad: p.disponibilidad,
     imagen: p.imagen,
     url: p.url,

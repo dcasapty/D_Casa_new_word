@@ -430,6 +430,16 @@ En plena campaña del sitio, `buscar_productos`, `ver_producto` y `colchones_par
 hoy (el de campaña, con el normal aparte y el nombre de la campaña) y, si la cama tiene combo de la campaña, su total y
 sus colchones (`combo_de_campana`). Antes decían el de lista (diagnóstico de Reyes, 2026-12-09).
 
+**Existencias por variante (2026-12-10, `herramientas_catalogo.py`).** Lo mismo que la lista de Productos con el
+interruptor «Existencias: Por variante» ([CATALOGO.md](CATALOGO.md), «Stock ordenable en Productos»):
+
+| Herramienta | Qué hace | Nivel | Quién |
+|---|---|---|---|
+| `ver_existencias_por_variante(producto? / categoria?, limite?)` | Cuánto hay de cada medida o color de un producto (por nombre o por el código de cualquiera de sus variantes), en el orden de la tienda (Twin, Full, Queen, King), con `existencias_total` (la columna Stock) y `sin_existencias`. Sin producto, los que tienen dos variantes o más (de una categoría, si se dice). Un producto de una sola variante o que no controla inventario lo dice en `nota`. Solo unidades, de todas las bodegas: los precios los dan `ver_producto` y `buscar_productos` | lectura | Interno |
+
+Ejemplo: «¿cuánto hay de cada medida de la cama 6220?» → `ver_existencias_por_variante(producto=6220)`. No está abierta
+a los agentes de IA (`agentes` en `False`).
+
 `crear_cotizacion` con una cama y un colchón de la misma medida ya da el precio en combo, y el resumen de cualquier
 cotización (`ver_venta`, `crear_cotizacion`…) marca las líneas que van en combo (`combo`: «Combo · ahorras $40.00»).
 
@@ -510,6 +520,32 @@ usan con clientes» y Brian tiene que decirlo.
 
 Ejemplos: «¿cuánto cuesta el envío a Villa Lucre?» → `cotizar_envio(lugar=Villa Lucre)`; «¿y a 34 km con peaje?» →
 `cotizar_envio(km=34, peaje=true)`.
+
+### Envíos por pagar al chofer (2026-12-10, `dcasa_envios/models/herramientas_por_pagar.py`)
+
+El envío no es venta: se le debe al chofer externo ([CONTABILIDAD.md](CONTABILIDAD.md#el-envío-no-es-venta-envíos-por-pagar-al-chofer-para-la-contadora)).
+Todas son de la categoría contabilidad y del grupo de contabilidad `account.group_account_user` (o superior): Gerencia y
+contabilidad. Ninguna está abierta a los agentes de IA (`agentes=False`) y `brian.agentes.motivo_bloqueo` les cierra
+además las dos sensibles: un agente nunca paga ni cambia la cuenta.
+
+| Herramienta | Qué hace | Nivel | Quién |
+|---|---|---|---|
+| `envios_por_pagar(todos?)` | Lo que se le debe a los choferes y su total; con `todos`, también lo pagado y a qué chofer | lectura | Gerencia y contabilidad |
+| `pagar_envio_al_chofer(entrega, chofer?)` | Factura del proveedor al chofer (el de siempre o el que se diga) contra la cuenta donde quedó el envío y el pago por el diario; una sola vez por venta; no paga si la factura cambió después del despacho; si faltan el diario o el chofer, dice cuál. `entrega`: la entrega, la venta o el número de registro de la venta (`#26`) | sensible | Gerencia y contabilidad |
+| `ver_ajustes_de_envios_por_pagar()` | La cuenta, el chofer de siempre, el diario y si el envío ya va al pasivo | lectura | Gerencia y contabilidad |
+| `cambiar_ajustes_de_envios_por_pagar(cuenta?, chofer?, diario?, vaciar?)` | Cambia o vacía los ajustes | sensible | Gerencia y contabilidad |
+
+Al despachar (o al publicar la factura de una venta ya despachada), con el chofer y el diario puestos, el sistema
+prepara `pagar_envio_al_chofer` **como cada persona que puede pagar** y le manda la tarjeta por Telegram con «Permitir»
+y «Rechazar»; el mensaje sale **después del commit**, con su propia conexión. Esas acciones van con el canal
+**`sistema`** («Aviso del sistema», nuevo en `brian.accion`): como las del MCP, no nacen en una conversación y se
+confirman con «Permitir» en Telegram. El aviso y el botón «Pagar al chofer» de la pantalla nombran la venta por su
+número de registro (`#26`: dos empresas pueden tener una entrega con el mismo nombre) y pasan por la misma herramienta
+(queda en la bitácora de Brian). Si dos personas pagan a la vez, a la segunda le dice que ya se pagó. En Telegram,
+«Permitir» contesta «Listo, hecho.» solo si se hizo: cuando la herramienta no hizo nada porque ya estaba hecho
+(`repetido` con su `mensaje`), contesta ese mensaje.
+
+`reporte_del_dia` trae además `productos_sin_itbms` y `envios_sin_itbms` cuando hubo envíos en el día.
 
 ### La ubicación exacta de la entrega (2026-11-25, módulo `dcasa_ubicacion`)
 

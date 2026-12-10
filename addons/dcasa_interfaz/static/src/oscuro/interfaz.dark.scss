@@ -57,6 +57,8 @@
     color: var(--dc-en-relleno);
 }
 .o_dcasa_interruptor_opcion { border-color: var(--dc-linea-fuerte); }
+// «Existencias: Por variante» encendido (variantes_en_lista.scss): la bolita, blanca sobre el relleno como de día.
+.o_dcasa_interruptor_variantes.o_activo .o_dcasa_interruptor_bola { background: var(--dc-en-relleno); }
 .o_dcasa_comparar_rango .o_dcasa_libre .form-check-input:checked {
     background-color: var(--dc-relleno);
     border-color: var(--dc-relleno);

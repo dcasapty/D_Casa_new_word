@@ -5,6 +5,7 @@ Las sobrescrituras de ``create``/``write``/``unlink`` no usan ``sudo()`` sobre e
 usuario: la marca se escribe aparte, en la tabla interna, al confirmar la transacción.
 """
 from odoo import api, models
+from odoo.tools import SQL
 
 # Parámetros cuyo cambio se ve en el sitio: la ventana de Black Weekend (website_dcasa).
 PREFIJO_PARAMETROS_SITIO = 'dcasa_black_weekend.'
@@ -24,6 +25,8 @@ CAMPOS_PLANTILLA = frozenset({
     # El código público (dcasa_base) sale en la ficha y en el mensaje de WhatsApp: si un administrador lo regenera,
     # la página guardada en el borde se vuelve a armar.
     'dcasa_codigo_publico',
+    # El combo de la campaña de la cama (dcasa_catalogo): su bloque en la ficha y en /promociones.
+    'dcasa_campana_combo_precio', 'dcasa_campana_combo_colchon_ids',
 })
 CAMPOS_VARIANTE = frozenset({
     'active', 'default_code', 'image_variant_1920', 'product_template_attribute_value_ids', 'lst_price',
@@ -44,6 +47,23 @@ def _marcar(env, plantilla_ids, motivo):
     env['dcasa.tienda.pendiente']._dcasa_marcar(plantilla_ids, motivo)
 
 
+def _con_camas_del_combo(env, plantillas):
+    """Los ids de ``plantillas`` más los de las camas cuyo combo de la campaña (dcasa_catalogo) lleva alguno de sus
+    productos como colchón: la ficha de esa cama muestra el precio, la publicación y la existencia del colchón.
+
+    Se lee la tabla de la lista directo: buscar por el campo le suma su dominio (solo colchones) y dejaría fuera un
+    producto que sigue en la lista, y corre en cada movimiento de existencias (una consulta)."""
+    ids = list(plantillas.ids)
+    campo = env['product.template']._fields.get('dcasa_campana_combo_colchon_ids')
+    variantes = plantillas.sudo().with_context(active_test=False).product_variant_ids if ids and campo else None
+    if not variantes:
+        return ids
+    env['product.template'].flush_model([campo.name])
+    env.cr.execute(SQL('SELECT DISTINCT %s FROM %s WHERE %s = ANY(%s)', SQL.identifier(campo.column1),
+                       SQL.identifier(campo.relation), SQL.identifier(campo.column2), variantes.ids))
+    return list(dict.fromkeys(ids + [fila[0] for fila in env.cr.fetchall()]))
+
+
 class ProductTemplate(models.Model):
     _inherit = 'product.template'
 
@@ -56,7 +76,7 @@ class ProductTemplate(models.Model):
     def write(self, vals):
         resultado = super().write(vals)
         if CAMPOS_PLANTILLA.intersection(vals):
-            _marcar(self.env, self.ids, 'producto')
+            _marcar(self.env, _con_camas_del_combo(self.env, self), 'producto')
         return resultado
 
     def unlink(self):
@@ -72,7 +92,7 @@ class ProductProduct(models.Model):
     def write(self, vals):
         resultado = super().write(vals)
         if CAMPOS_VARIANTE.intersection(vals):
-            _marcar(self.env, self.product_tmpl_id.ids, 'variante')
+            _marcar(self.env, _con_camas_del_combo(self.env, self.product_tmpl_id), 'variante')
         return resultado
 
 
@@ -82,7 +102,7 @@ class ProductTemplateAttributeValue(models.Model):
     def write(self, vals):
         resultado = super().write(vals)
         if {'price_extra', 'ptav_active'}.intersection(vals):
-            _marcar(self.env, self.product_tmpl_id.ids, 'precio de variante')
+            _marcar(self.env, _con_camas_del_combo(self.env, self.product_tmpl_id), 'precio de variante')
         return resultado
 
 
@@ -185,7 +205,7 @@ class StockQuant(models.Model):
     @api.model
     def _update_available_quantity(self, product_id, location_id, *args, **kwargs):
         resultado = super()._update_available_quantity(product_id, location_id, *args, **kwargs)
-        _marcar(self.env, product_id.product_tmpl_id.ids, 'existencias')
+        _marcar(self.env, _con_camas_del_combo(self.env, product_id.product_tmpl_id), 'existencias')
         return resultado
 
     @api.model

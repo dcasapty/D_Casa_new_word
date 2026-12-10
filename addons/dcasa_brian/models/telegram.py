@@ -562,11 +562,11 @@ class BrianTelegramEnlace(models.Model):
             if not enlace._responder(resultado, ignorar_accion=accion_id):
                 enlace._enviar(chat_id, 'Listo.' if confirmar else 'Cancelado.')
             return True
-        # Acción sin conversación (por ejemplo, propuesta desde MCP).
+        # Acción sin conversación (propuesta desde MCP o preparada por el sistema para esta persona).
         Herramientas = yo.env['brian.herramientas']
         if accion.estado != 'por_confirmar':
             return self._enviar(chat_id, 'Esa acción ya no está pendiente de confirmación.')
-        if accion.canal != 'mcp':
+        if accion.canal not in ('mcp', 'sistema'):
             # Nació en una conversación que ya se borró: no se ejecuta, se cierra.
             Herramientas.rechazar(accion_id)
             return self._enviar(chat_id, 'Esa conversación se borró, así que la acción quedó cancelada.')
@@ -575,6 +575,10 @@ class BrianTelegramEnlace(models.Model):
             return self._enviar(chat_id, 'Cancelado: no se hizo nada.')
         resultado = Herramientas.confirmar(accion_id)
         if resultado.get('ok'):
+            datos = resultado.get('datos')
+            if isinstance(datos, dict) and datos.get('repetido') and datos.get('mensaje'):
+                # No hizo nada porque ya estaba hecho (o lo está haciendo otra persona): se dice eso, no «hecho».
+                return self._enviar(chat_id, str(datos['mensaje']))
             return self._enviar(chat_id, 'Listo, hecho.')
         return self._enviar(chat_id, f'No se pudo: {resultado.get("error")}')
 

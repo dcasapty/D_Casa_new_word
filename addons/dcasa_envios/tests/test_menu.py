@@ -24,7 +24,8 @@ class TestMenuEnvios(TransactionCase):
         raiz = self.env.ref('dcasa_contabilidad.menu_envios_root')
         self.assertFalse(self.env.ref('dcasa_contabilidad.menu_envios_en_desarrollo').active)
         hijos = raiz.child_id.sorted('sequence')
-        self.assertEqual(hijos.mapped('name'), ['Calculadora', 'Lugares', 'Tarifa', 'Promoción de envío'])
+        self.assertEqual(hijos.mapped('name'), ['Calculadora', 'Lugares', 'Tarifa', 'Promoción de envío',
+                                                'Envíos por pagar', 'Ajustes de envíos por pagar'])
         calculadora = self.env.ref('dcasa_envios.menu_envios_calculadora')
         self.assertEqual(calculadora.action, self.env.ref('dcasa_envios.accion_calculadora'))
         self.assertEqual(calculadora.action.tag, 'dcasa_envios.calculadora')
@@ -38,11 +39,15 @@ class TestMenuEnvios(TransactionCase):
                 self.assertIn('dcasa_envios.menu_envios_lugares', menus)
                 self.assertNotIn('dcasa_envios.menu_envios_tarifa', menus)
                 self.assertNotIn('dcasa_envios.menu_envios_promocion', menus)
+                self.assertNotIn('dcasa_envios.menu_envios_por_pagar', menus, 'pagarle al chofer es contabilidad')
+                self.assertNotIn('dcasa_envios.menu_envios_por_pagar_ajustes', menus)
                 raiz = menus['dcasa_contabilidad.menu_envios_root']
                 primero = menus['dcasa_envios.menu_envios_calculadora']
                 self.assertEqual(raiz['children'][0], primero['id'], 'Envíos abre la calculadora')
         self.assertIn('dcasa_envios.menu_envios_tarifa', self.menus_de(self.gerencia))
         self.assertIn('dcasa_envios.menu_envios_promocion', self.menus_de(self.gerencia))
+        self.assertIn('dcasa_envios.menu_envios_por_pagar', self.menus_de(self.gerencia))
+        self.assertIn('dcasa_envios.menu_envios_por_pagar_ajustes', self.menus_de(self.gerencia))
 
     def test_la_pantalla_esta_registrada_y_baja_con_scroll(self):
         raiz = Path(__file__).resolve().parents[1] / 'static' / 'src'
@@ -68,3 +73,14 @@ class TestMenuEnvios(TransactionCase):
         self.assertEqual(tareas['envio-promocion']['destino'], {'menu': 'dcasa_envios.menu_envios_promocion'})
         self.assertIn('envio-promocion', {t['id'] for t in Guia.with_user(self.gerencia).buscar('envio gratis')})
         self.assertNotIn('envio-promocion', {t['id'] for t in Guia.with_user(self.vendedora).buscar('envio gratis')})
+        # Pagarle el envío al chofer y sus ajustes (la dueña, 2026-12-10): contabilidad y Gerencia.
+        self.assertEqual(tareas['envio-pagar-al-chofer']['destino'], {'menu': 'dcasa_envios.menu_envios_por_pagar'})
+        self.assertEqual(tareas['envio-ajustes-por-pagar']['destino'],
+                         {'menu': 'dcasa_envios.menu_envios_por_pagar_ajustes'})
+        de_gerencia = {t['id'] for t in Guia.with_user(self.gerencia).buscar('pagar al chofer')}
+        self.assertIn('envio-pagar-al-chofer', de_gerencia)
+        self.assertIn('envio-ajustes-por-pagar',
+                      {t['id'] for t in Guia.with_user(self.gerencia).buscar('envio no es venta')})
+        for usuario in (self.vendedora, self.caja):
+            self.assertNotIn('envio-pagar-al-chofer', {t['id'] for t in Guia.with_user(usuario).buscar(
+                'pagar al chofer')}, usuario.login)

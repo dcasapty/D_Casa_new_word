@@ -26,6 +26,19 @@ class JuanAPIUbicacion(JuanAPI):
     def ubicacion(self, **_kw):
         return self._servir(self._guardar_ubicacion)
 
+    @staticmethod
+    def _ubicacion_a_lugar(entorno, argumentos, contexto):
+        """«Usar mi ubicación» del chat de la tienda: lo de siempre (el lugar de la tabla más cercano pone el precio) y,
+        además, la zona del punto («Barrio Colón, La Chorrera») para nombrar el destino: ese lugar puede ser un sitio
+        conocido cercano. Las coordenadas tampoco siguen de aquí."""
+        punto = geo.punto(argumentos.get('lat'), argumentos.get('lon'))
+        donde = geo.donde(entorno['dcasa.ubicacion'].sudo()._zona(*punto)) if punto else ''
+        del punto
+        argumentos, directo = JuanAPI._ubicacion_a_lugar(entorno, argumentos, contexto)
+        if directo is None and donde and contexto.get('juan_envio_por_ubicacion'):
+            contexto['juan_envio_destino'] = donde
+        return argumentos, directo
+
     def _guardar_ubicacion(self, entorno):
         cuerpo = self._cuerpo(MAX_CUERPO_UBICACION)
         conversacion_id = cuerpo.get('conversacion_id')
@@ -49,11 +62,13 @@ class JuanAPIUbicacion(JuanAPI):
         except UbicacionInvalida as error:
             return _respuesta({'ok': False, 'error': str(error.args[0]), 'motivo': error.motivo}, 422)
         conv._aviso(partner._dcasa_ubic_aviso_para_el_equipo())
+        # Si el envío ya estaba sumado con la barriada que escribió, el punto exacto manda (revisión del 2026-12-10).
+        cambio = conv._dcasa_ubic_envio_al_punto_nuevo(partner)
         # El precio por el mismo camino que una llamada del modelo: auditado (sin coordenadas) en ESTA conversación,
         # así ``agregar_envio`` reconoce el lugar si el cliente dice «sí, súmelo».
         resultado = entorno['brian.herramientas'].with_context(juan_conversacion_id=conv.id).ejecutar(
             PREFIJO_HERRAMIENTA + 'cotizar_envio', {}, canal='juan', auditar=True)
-        envio = resultado.get('datos') if resultado.get('ok') else {
+        envio = conv._dcasa_ubic_envio_tras_el_punto(resultado.get('datos'), cambio) if resultado.get('ok') else {
             'estado': 'error', 'por_ubicacion': True,
             'instruccion': resultado.get('error') or 'No se pudo cotizar el envío ahora: pídele el barrio.'}
         return _respuesta({'ok': True, 'resultado': {

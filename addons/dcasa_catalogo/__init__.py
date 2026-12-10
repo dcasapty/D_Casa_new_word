@@ -1,3 +1,4 @@
+from . import controllers
 from . import models
 from .catalogo import cargar_catalogo, marcar_black_weekend
 from .inventario_anterior import cargar_inventario_anterior, leer_inventario_anterior

@@ -395,6 +395,7 @@ class DcasaTableroBases(models.AbstractModel):
                 'total': sum(pedidos.mapped('amount_total')),
                 'ganancia': self._ganancia_de([('id', 'in', pedidos.ids)]) if con_ganancia else None,
                 'falta_por_cobrar': None, 'cobrado': None,
+                'envios': sum(self._lineas_de_venta_de_envio(pedidos.order_line).mapped('price_subtotal')),
             }
         else:
             filas, pagos = self._filas_y_pagos(d0, d1, base, vendedor, corte)
@@ -410,12 +411,69 @@ class DcasaTableroBases(models.AbstractModel):
                 'ganancia': self._ganancia_de_filas(filas) if con_ganancia else None,
                 'falta_por_cobrar': None, 'cobrado': None,
             }
+            envio = self._envio_por_documento([fila['id'] for fila in filas])
+            medida['envios'] = sum(envio.get(fila['id'], 0.0) for fila in filas)
             if base == BASE_CON_ABONOS:
                 medida['falta_por_cobrar'] = self._falta_por_cobrar(facturas, pagos, d1, corte)
+        # Productos y envíos por separado (la dueña, 2026-12-10): el envío se le cobra al cliente pero se le debe al
+        # chofer, no es venta. ``sin_itbms`` sigue siendo todo (como la factura); ``productos``, lo vendido de verdad.
+        redondear = self.env.company.currency_id.round
+        medida['envios'] = redondear(medida['envios'])
+        medida['productos'] = redondear(medida['sin_itbms'] - medida['envios'])
         medida['ticket'] = self._ticket_promedio(medida['sin_itbms'], medida['cuantas'])
         if con_cobrado and self._puede('account.payment'):
             medida['cobrado'] = self._cobrado(d0, d1, vendedor, corte)
         return medida
+
+    # ------------------------------------------------------------------
+    # El envío aparte (la dueña, 2026-12-10)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _envio_por_documento(self, ids):
+        """``{documento_id: monto}``: lo que suman las líneas de envío de esas facturas y notas de crédito de cliente,
+        sin ITBMS y con su signo (en una nota de crédito, negativo), como ``amount_untaxed_signed``. Un envío gratis por
+        promoción (su línea en negativo) deja el envío en cero. Qué línea es de envío: ``_lineas_de_envio``."""
+        if not ids:
+            return {}
+        lineas = self.env['account.move.line'].sudo().search_fetch(
+            [('move_id', 'in', list(ids)), ('move_id.move_type', 'in', ('out_invoice', 'out_refund')),
+             ('display_type', '=', 'product')], ['move_id', 'product_id', 'balance', 'sale_line_ids'])
+        resultado = {}
+        for linea in self._lineas_de_envio(lineas):
+            resultado[linea.move_id.id] = resultado.get(linea.move_id.id, 0.0) - linea.balance
+        return resultado
+
+    @api.model
+    def _lineas_de_envio(self, lineas):
+        """Las líneas de factura que son de envío: las del método de entrega de la venta (``dcasa_envios`` suma el
+        envío por zona, la promoción del envío y el producto de flete)."""
+        return lineas.filtered(lambda linea: any(linea.sale_line_ids.mapped('is_delivery')))
+
+    @api.model
+    def _lineas_de_venta_de_envio(self, lineas):
+        """Las líneas de pedido que son de envío (el mismo criterio que ``_lineas_de_envio``)."""
+        return lineas.filtered('is_delivery')
+
+    @api.model
+    def _fuera_de_ingresos(self, ids):
+        """``{documento_id: monto}``: lo que esas facturas y notas de crédito de cliente no mandaron a ingresos aunque
+        esté en su subtotal (el envío que fue a la cuenta de los envíos por pagar; ``dcasa_envios``), con su signo.
+        Para cuadrar con Contabilidad. Qué líneas: ``_dominio_fuera_de_ingresos``."""
+        dominio = self._dominio_fuera_de_ingresos()
+        if not ids or not dominio:
+            return {}
+        grupos = self.env['account.move.line'].sudo()._read_group(
+            [('move_id', 'in', list(ids)), ('move_id.move_type', 'in', ('out_invoice', 'out_refund')),
+             ('display_type', '=', 'product'), *dominio],
+            ['move_id'], ['balance:sum'])
+        return {asiento.id: -(saldo or 0.0) for asiento, saldo in grupos}
+
+    @api.model
+    def _dominio_fuera_de_ingresos(self):
+        """Qué líneas de producto de factura no son venta. Aquí ninguna (``None``); ``dcasa_envios`` da las marcadas
+        como envío por pagar (la marca queda en la línea: no depende de la cuenta que diga hoy el ajuste)."""
+        return None
 
     @api.model
     def _falta_por_cobrar(self, facturas, pagos, d1, corte=None):

@@ -179,6 +179,21 @@ PURAS = """(() => {
         urls: [m.urlPropia('/shop/x-1'), m.urlPropia('javascript:alert(1)'), m.urlPropia('https://malo.example.com/x'),
                m.urlPropia('https://dcasapty.com/shop/x-2'), m.urlPropia('//malo.example.com/x')],
         precio: m.partirPrecio('$278.00 + ITBMS'),
+        // En campaña (2026-12-10): la nota para el modelo no entra en la tarjeta; el normal va tachado y la campaña aparte.
+        precioConNota: m.partirPrecio('$90.00 + ITBMS (precio de Oferta de Prueba'),
+        precioDeTarjeta: m.precioDeTarjeta('$90.00 + ITBMS (precio de Oferta de Prueba Larguísima; el normal es $110.00)'),
+        normales: [m.precioNormal('$110.00'), m.precioNormal('$1,110.00'), m.precioNormal('<b>gratis</b>'), m.precioNormal(110)],
+        tarjetaEnCampana: (() => {
+            const p = m.ChatBrian.productoValido({ nombre: 'Cama de prueba', producto_id: 9, precio_texto: '$90.00 + ITBMS (precio de Oferta de Prueba Larguísima; el normal es $110.00)',
+                                                   precio_normal_texto: '$110.00', campana: 'Oferta de Prueba Larguísima', disponibilidad: 'disponible', agregable: false });
+            const yo = Object.create(m.ChatBrian.prototype);
+            yo.estado = { carrito: null };
+            const t = yo.tarjeta(p);
+            const sin = yo.tarjeta(m.ChatBrian.productoValido({ nombre: 'Sin campaña', producto_id: 8, precio_texto: '$110.00 + ITBMS', disponibilidad: 'disponible' }));
+            return { precio: t.querySelector('.o_dcbt_precio strong').textContent, mas: t.querySelector('.o_dcbt_precio small').textContent,
+                     normal: t.querySelector('s.o_dcbt_precio_normal').textContent, campana: t.querySelector('.o_dcbt_campana').textContent,
+                     sinCampana: [sin.querySelector('.o_dcbt_precio strong').textContent, Boolean(sin.querySelector('.o_dcbt_precio_normal, .o_dcbt_campana'))] };
+        })(),
         wa: m.mensajeWhatsApp({ lineas: [{ cantidad: 2, nombre: 'Colchón' }] }),
         // La pose por sección: entre las páginas salen las 15 de día (el Inicio solo, también); dormido, nunca.
         cobertura: {
@@ -442,6 +457,12 @@ class TestChatEnElNavegador(NavegadorCase):
         self.assertEqual(r['noche'], [False, True, True])
         self.assertEqual(r['urls'], ['/shop/x-1', None, None, '/shop/x-2', None])
         self.assertEqual(r['precio'], ['$278.00', '+ ITBMS'])
+        self.assertEqual(r['precioConNota'], ['$90.00', '+ ITBMS'], 'la nota cortada ya no rompe el precio')
+        self.assertEqual(r['precioDeTarjeta'], '$90.00 + ITBMS')
+        self.assertEqual(r['normales'], ['$110.00', '$1,110.00', None, None])
+        self.assertEqual(r['tarjetaEnCampana'], {
+            'precio': '$90.00', 'mas': '+ ITBMS', 'normal': 'Precio normal: $110.00', 'campana': 'Oferta de Prueba Larguísima',
+            'sinCampana': ['$110.00', False]})
         self.assertEqual(r['wa'], "Hola D'CASA, vengo del chat de la web. Tengo en el carrito: 2 × Colchón.")
 
 

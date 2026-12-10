@@ -2466,3 +2466,134 @@ en la lista sin píxel y su segmento se tapa en los registros del borde aunque n
   Node (`/opt/node-tools/node_modules/playwright`); el login se envía con Enter (el botón es ambiguo).
 - **Una revisión adversarial se repite sobre los arreglos de la anterior**: la segunda encontró un caso nuevo que causó
   el propio arreglo (la oferta primero le quitaba la cama a un combo de siempre más barato).
+
+## Lo que enseñó subir Reyes a producción (2026-12-10)
+- **Todo método público nuevo va a `LISTA_BLANCA`** de `addons/dcasa_base/tests/test_superficie_rpc.py`, con la razón de
+  por qué es seguro. El primer CI de Reyes (68 minutos) cayó por eso solo: 1 fallo de 9515. Antes de empujar, correr
+  `scripts/test.sh dcasa_base` con `--test-tags /dcasa_base:TestSuperficieRpc` (tarda un minuto).
+- **Las herramientas nuevas del MCP no aparecen en una sesión que ya estaba abierta**: la lista se lee al conectar.
+  `poner_combo_de_campana` y `poner_precios_de_hoy` no se pudieron llamar; las de lectura sí devolvían los campos nuevos.
+  Salida que funcionó: una instrucción para Claude en Chrome con los 24 valores, y comprobar después cada producto por MCP.
+- **El MCP corta a unas 30 acciones por minuto** (también cuentan las que fallan): no lanzar más de 25 llamadas en
+  paralelo; si corta, esperar 80 segundos y seguir.
+- **El carrito de la web quedó fuera de los combos a propósito (D2) y la dueña lo vio enseguida**: si una regla de precio
+  existe en la cotización, preguntar desde el principio si también la quiere en el carrito y en el asistente de la web
+  (Andrés tiene su propio prompt en `juan/src/tienda/prompt.ts`, aparte del de Juan).
+- **El precio que viaja a una tarjeta se corta**: `brian_tienda.js` recorta `precio_texto` a 40 letras y espera que
+  termine en «+ ITBMS»; el sufijo «(precio de Oferta de Reyes…; el normal es …)» lo rompía. Lo que se le añade a un
+  texto que otro programa lee, se prueba también en ese programa.
+
+## Lo que enseñó «primero la barriada» y el envío con la casa marcada (2026-12-10)
+- **Un fallo de la otra tienda se prueba aquí antes de copiar su arreglo.** «El registro no existe» al sumar el envío
+  con la casa marcada y la promoción vigente (Baby Caleb, 43921991) también pasaba en D'CASA: la prueba nueva
+  (`dcasa_ubicacion/tests/test_envio_con_casa_marcada.py`) dio 2 `MissingError` y 1 «Record does not exist» antes del
+  arreglo. Causa: `_dcasa_envio_poner` llama `set_delivery_line`, la herencia de `dcasa_ubicacion` marcaba la línea con
+  el lugar del punto y sumaba la promoción, y luego `_dcasa_envio_poner` tomaba la ÚLTIMA línea de envío (la de la
+  promoción) y volvía a marcar y sumar: dos líneas «con lugar», la revisión de la promoción borraba una y se leía la
+  borrada. **Regla:** una herencia de `set_delivery_line` que hace algo «por su cuenta» se apaga con un marcador de
+  contexto mientras otro código del mismo flujo hace ese trabajo; y «la línea del envío» nunca es `[-1:]` a secas:
+  es la de envío que no es la de la promoción (`dcasa_promocion_envio_id`).
+- **Marcador de contexto que no se puede falsificar por RPC:** un `object()` del módulo (`PONIENDO = object()`) y la
+  comparación con `is`. Por JSON solo llegan cadenas, números y listas, así que nadie lo manda desde afuera (lo mismo
+  que `INTERNO` y `PRECIO_DE_HOY` de la campaña). Una cadena en el contexto no sirve para esto.
+- **Traer de Baby Caleb un cambio de Juan es traer las dos mitades y la voz.** El diff de Odoo de d0d7eba4 entró con
+  `patch` (los ejemplos con lugares y fechas de la otra tienda se cambiaron por unos de La Chorrera); el prompt del
+  Worker NO se copia: se escribe para D'CASA (tú, sin emojis salvo las frases fijas de `FRASES_FIJAS_CON_ICONO`, y
+  cada frase nueva con ícono va a esa lista o la guardia la borra). Lo que en Baby Caleb vive junto a lo traído pero
+  es otra cosa (la línea «recién devuelta», «Cerrar la venta» con enlace de pago) se deja fuera y se dice en el informe.
+- **Un parámetro nuevo de una herramienta de Odoo que el Worker filtra** (`confirmada`) solo pasa si el esquema que
+  publica Odoo lo declara (`esquemaDe`): así el Worker puede subir antes que Odoo sin mandarle un argumento que no
+  conoce. La prueba de contrato (`juan/test/integracion/contrato.ts`) comprueba que Odoo lo declara y que no es
+  obligatorio.
+- **En un worktree con aislamiento, los comandos con heredoc o con `cd … && …` se rechazan.** Las ediciones largas se
+  escriben como un script de Python en el scratchpad (con la herramienta de escribir archivos) y se corren con
+  `python3 script <raíz>`; los comandos de git y de pruebas, uno por llamada y con rutas absolutas.
+- **Pedir un dato después del precio obliga a pensar qué pasa cuando el dato contradice al precio** (revisión
+  adversarial del mismo día). «Primero la barriada, la ubicación exacta después» dejaba sumado el envío de lo escrito
+  aunque el punto cayera en otra zona: el punto llegaba, se guardaba y nadie volvía a mirar la línea. Ahora el punto
+  manda (`_dcasa_ubic_envio_escrito_al_punto`): mismo precio, nada; otro precio y la cotización se puede tocar, se
+  vuelve a poner con `_dcasa_envio_poner`; si no (pago en curso, venta confirmada, envío a mano), nota y vendedora.
+  **Regla:** todo camino que guarde un punto (clip, enlace) mira si ya hay un envío de un lugar escrito y lo concilia,
+  y el enlace que se manda con el envío ya sumado lleva `orden_id` para que el enlace también lo haga.
+- **Una guardia del Worker por «estado» se queda corta si Odoo tiene dos formas de dar lo mismo.** «Me mudé» cambiaba
+  `confirmar_ubicacion` pero dejaba pasar un `precio` con `por_ubicacion: true` (el punto de hoy): la guardia mira
+  también `por_ubicacion`, corre ANTES de `tomarRespaldoDeEnvio` (si no, el precio viejo respalda cifras) y respeta el
+  punto compartido en ese mismo turno. Y una regex de intención necesita sus falsos positivos en la prueba
+  («ahorita no estoy ahí pero mi mamá lo recibe», «no tengo otra dirección, es la misma»), no solo los aciertos.
+
+## Lo que enseñó el combo de la campaña en el carrito web y en Andrés (2026-12-10)
+- **`_dcasa_precio_a_mano` lee `price_unit` ANTES que `technical_price_unit`.** Si la cantidad acaba de cambiar, el
+  precio está por recalcularse y su cálculo escribe también `technical_price_unit`; leído al revés, se compara la copia
+  vieja con el precio nuevo y la línea parece «puesta a mano» (el carrito no partía la línea de colchones al agregar el
+  segundo). En Odoo, el orden en que se leen dos campos calculados juntos cambia el resultado.
+- **Una copia de línea hecha por el sistema lleva `CLAVE_PRECIO: PRECIO_DEL_SISTEMA`** en el contexto: sin ella,
+  `dcasa_base` la anota como un precio tecleado por el visitante (`dcasa_tocada_por_id`) y la venta sale «tocada».
+- **El cron de la campaña solo trabaja cuando cambia la firma** (`_dcasa_campana_firma`). Todo lo que deba poner al día
+  los carritos abiertos (aquí, el combo por cama) tiene que entrar en la firma; y en las pruebas se llama al cron una vez
+  ANTES del cambio para fijar la firma vieja, si no la prueba pasa por casualidad.
+- **El carrito de la web tiene muchas puertas**: `_cart_add`, cambiar la cantidad, quitar una línea,
+  `_recompute_prices`, el checkout, `/shop/payment/transaction` (compara el monto con `amount_total`), la ruta exprés y
+  las rutas del chat de Andrés. Una regla de precio del carrito se prueba por cada puerta, no solo por la ficha.
+- **La tarjeta de Andrés cortaba el precio a 40 letras** con la nota de la campaña dentro («$99.99 + ITBMS (precio de
+  Oferta de Reye»). El texto para la persona (Juan) y el de la tarjeta son campos distintos: `precio_texto` completo
+  para Juan, `precio_tarjeta_texto` solo con el precio, y el normal y la campaña aparte. Un cambio en la ficha corta se
+  mira en Juan, en Andrés y en la vitrina (`/dcasa/brian/v1/vitrina`), que la usan los tres.
+- **Las secciones de la ficha de producto de Odoo 19 tienen un ancho máximo**
+  (`--o-wsale-product-details-content-section-max-width`, 520 px): un bloque nuevo debajo de «Agregar al carrito» lo
+  usa también, o sale más ancho que el resto en escritorio.
+- **Las pruebas del navegador (`HttpCase.browser_js`) se omiten en silencio sin `websocket-client`** en el venv. Antes de
+  dar por buena una prueba de Chrome, mirar que no diga «skipped».
+- **Un bloque con controles fuera de su `<form>`** (el combo vive debajo del formulario del producto) usa el atributo
+  HTML `form=` para enlazar sus botones a un formulario propio; y cuando el botón cambia de sentido («Otro colchón»), el
+  texto del botón cambia también: un botón que dice «combo» sin combo es una promesa de precio falsa.
+- **Para saber si una falla es de antes, se corre la clase con el código de antes sobre la misma base**:
+  `git archive <commit> addons | tar -x` en el scratchpad y `odoo-bin --test-enable --test-tags=/modulo:Clase` sin
+  `-i` contra la base ya instalada (minutos, no una instalación). Así salió que `TestCostoDeVigilarLasLineas`
+  (`dcasa_comision_web`) ya fallaba en local con el código de antes (148 consultas contra 50): la medición del pedido de
+  la página paga los cálculos pendientes (`analytic_distribution` y otros) de las líneas de los DOS pedidos que la
+  prueba crea antes de medir. El combo de la web le suma 2 consultas por escritura, no una por línea.
+- **`TestCitasEnElNavegador` falla cerca de la medianoche de Panamá** («Got duplicate key in t-foreach: dia-», corrida
+  a las 05:01 UTC) y pasa a otra hora: es de la hora del día, no del cambio que se prueba.
+
+## Lo que enseñó trabajar con cuatro agentes a la vez y dejar el relevo (2026-12-10)
+- **El límite de uso corta a todos los agentes a la vez** y la sesión no sigue sola cuando se repone: la dueña tuvo
+  que escribir «te pausaste». Al volver: mirar el estado de cada worktree (`git log`, `git status`) y retomar cada
+  agente con `SendMessage` (conserva su contexto); no lanzar agentes nuevos para lo mismo.
+- **Tras una pausa larga el contenedor puede reiniciarse y PostgreSQL local queda apagado** (`pg_lsclusters` → down,
+  `uptime` de minutos). `pg_ctlcluster 16 main start` y avisar a los agentes que tenían pruebas corriendo. El
+  scratchpad (venv) y `node_modules` sobreviven.
+- **Cada agente en su worktree desde la misma base** hace que cada unión choque en los tres documentos vivos
+  (LEEME, PRIORIDADES, CONTEXTO): resolver conservando las dos entradas, nunca eligiendo un lado. Si dos ramas suben
+  la misma versión de un módulo, subirla una más en la unión.
+- **Un CI de solo pruebas (`desplegar_en=ninguno`) sobre lo ya unido**, mientras siguen los arreglos, adelanta los
+  choques entre módulos sin gastar un despliegue.
+- **El aviso del hook «hay cambios sin guardar» mira la carpeta donde quedó el shell**: si quedó dentro del worktree de
+  un agente que trabaja, no se guarda su trabajo a medias; se vuelve a la carpeta principal (`cd`) y se comprueba que
+  la rama está limpia.
+- **Para un relevo, un documento propio** (`RELEVO_<fecha>.md`) con lo pedido en palabras de la dueña, cada entrega,
+  sus commits, pruebas, las rondas de revisión con hallazgos y arreglos, la receta, qué comprobar y lo que decide la
+  dueña; LEEME y PRIORIDADES apuntan a él.
+
+
+### La revisión adversarial del combo en la web (2026-12-10)
+- **Un recálculo automático nunca toca un carrito con un pago en curso.** El monto de la transacción ya se fijó: si el
+  cron de la campaña reprecia el carrito mientras el cliente está en la página de Tilopay (transacción en borrador) o
+  con un pago pendiente, el pedido y el pago dejan de cuadrar. La regla vive en un solo lugar,
+  `sale.order._dcasa_pago_en_curso()` (`website_dcasa/models/campana.py`: transacción pendiente, autorizada o hecha, o
+  en borrador de menos de 2 horas), y la usan el cron de la campaña y el envío (`dcasa_ubicacion`). El checkout sí
+  reprecia: el pago nuevo se crea con el total nuevo.
+- **«Actualizar precios» en un pedido web ya enviado reprecia pieza por pieza** (`_get_update_prices_lines`): las dos
+  piezas de un combo se congelan juntas o ninguna, o la cama baja y el colchón se queda en su precio de combo.
+- **Un gancho heredado en dos módulos corre dos veces** (`_dcasa_validar_tope_del_pedido` en `dcasa_envios` y en
+  `dcasa_catalogo`): el primero que rearma los combos lo avisa con una bandera interna de contexto (`COMBOS_AL_DIA`, con
+  el centinela `INTERNO`, que no llega por RPC) y el segundo no lo repite.
+- **La caché del borde se marca por la ficha que cambia, no por la que lo muestra.** El combo de la cama muestra el
+  precio y las existencias de sus colchones: un cambio en el colchón marca también las camas que lo tienen en su combo
+  (`_con_camas_del_combo` en `dcasa_tienda_borde/models/marcas.py`). Un campo nuevo que la ficha pinta va a
+  `CAMPOS_PLANTILLA` con su prueba.
+- **En Odoo 19, buscar por un Many2many le suma el `domain` del campo** (`_get_query_for_condition_value`): `search(
+  [('dcasa_campana_combo_colchon_ids', 'in', ids)])` solo encuentra productos que hoy son colchones. Para saber quién
+  está en la lista, se lee la tabla de la relación (con `flush_model` antes).
+- **Lo que ofrecen Andrés y Juan se le pregunta al carrito**, no se calcula aparte: con un color que cuesta más
+  (`price_extra`) el carrito no aplicaba el combo y la ficha corta sí lo ofrecía. `_dcasa_combo_colchones_que_aplican`
+  usa el mismo cálculo que cobra.
