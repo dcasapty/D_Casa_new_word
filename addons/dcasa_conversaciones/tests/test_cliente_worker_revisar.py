@@ -89,6 +89,16 @@ class TestRevisarTexto(JuanCase):
                                       'datos_ok': self.datos_ok},
                          'lo que no sirve no viaja: la revisión queda en la más estricta')
 
+    def test_la_etiqueta_pocas_viaja_solo_si_odoo_la_respalda(self):
+        """«quedan pocas» (pedido de la dueña, 2026-12-10): Odoo declara ``disponibilidad_ok``; otra no viaja."""
+        self.Cliente.revisar_texto(TEXTO, disponibilidad_ok=['pocas', 'pocas', 'mucho', 7])
+        self.Cliente.revisar_texto(TEXTO, disponibilidad_ok='pocas')
+        self.Cliente.revisar_texto(TEXTO)
+        con, mal, sin = (p.kwargs['json'] for p in self.pedidos())
+        self.assertEqual(con['disponibilidad_ok'], ['pocas'])
+        self.assertNotIn('disponibilidad_ok', mal)
+        self.assertNotIn('disponibilidad_ok', sin)
+
     def test_un_texto_vacio_no_tiene_nada_que_revisar_y_no_llama_al_worker(self):
         for vacio in ('', '   \n', None, 12345):
             with self.subTest(vacio=vacio):

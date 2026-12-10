@@ -42,8 +42,11 @@ INGRESO_POR = [('sofia', 'Sofía'), ('gerencia', 'Gerencia'), ('persona', 'La pe
 ORIGENES = [('sofia', 'Lo pasó Sofía'), ('propio', 'Lo consiguió la Zona por su cuenta')]
 # Quién tiene el chat ahora. «espera» = nadie lo ha tomado o espera a una persona (Juan en modo Zona contesta solo).
 ATIENDE = [('espera', 'Espera'), ('agente', 'Agente de IA'), ('persona', 'Persona'), ('juan', 'El asistente (Juan)')]
-FILTROS_DE_LA_COLA = ('mios', 'todos', 'respondieron', 'cotizacion', 'calientes', 'apartados', 'sin_seguimiento',
-                      'esperan_persona', 'libres')
+FILTROS_DE_LA_COLA = ('mios', 'por_escribir', 'todos', 'respondieron', 'ya_escritos', 'cotizacion', 'calientes',
+                      'apartados', 'sin_seguimiento', 'esperan_persona', 'libres')
+# Cuántos días se espera la respuesta de un cliente al que ya se le escribió por el QR antes de volver a ponerlo entre
+# «Por escribir» (la regla de no insistir: no se le vuelve a escribir primero hasta que pasen 30 días).
+DIAS_ESPERANDO_RESPUESTA = 30
 
 EVENTOS = [
     ('ingreso', 'Entró a la Zona'), ('descarte', 'Se descartó'), ('primer_mensaje', 'Primer mensaje'),

@@ -365,3 +365,34 @@ describe("lo que escribe la Zona de Ataque: emojis y precios del catálogo (pedi
     expect(r.cuerpo.texto).toBe("Hola Karen. ¿Cuándo la quieres?");
   });
 });
+
+describe("la Zona: «¿Te la aparto?» y «quedan pocas» (pedido de la dueña, 2026-12-10)", () => {
+  it("una oferta preguntada pasa: «¿Te la aparto?», «¿Quieres que te la aparte?»", async () => {
+    for (const texto of ["Hola Karen. Quedó disponible. ¿Te la aparto?", "Hola Karen. ¿Te la aparto? Dime y lo vemos.", "Hola Karen. te la aparto? dime"]) {
+      const r = await montar().revisar({ texto, zona: ZONA });
+      expect(r.cuerpo.quitado, texto).toEqual([]);
+      expect(r.cuerpo.texto, texto).toBe(texto);
+    }
+  });
+
+  it("un apartado dicho como hecho o prometido se sigue quitando", async () => {
+    for (const texto of ["Hola Karen. Ya te la aparto.", "Hola Karen. Te la aparto y te la llevo mañana.", "Hola Karen. La cama quedó apartada para ti.", "Hola Karen. Ya te la aparto, ¿cuándo pasas?"]) {
+      const r = await montar().revisar({ texto, zona: ZONA });
+      expect(r.cuerpo.quitado.length, texto).toBeGreaterThan(0);
+    }
+  });
+
+  it("«quedan pocas» pasa solo si Odoo respalda la etiqueta «pocas»; sin ella se quita", async () => {
+    const texto = "Hola Karen. De esa cama quedan pocas. ¿Te la aparto?";
+    const con = await montar().revisar({ texto, zona: ZONA, disponibilidad_ok: ["pocas"] });
+    expect(con.cuerpo).toEqual({ ok: true, texto, quitado: [], avisos: [] });
+    const sin = await montar().revisar({ texto, zona: ZONA });
+    expect(sin.cuerpo.texto).toBe("Hola Karen. ¿Te la aparto?");
+    expect(sin.cuerpo.quitado).toEqual(["De esa cama quedan pocas."]);
+  });
+
+  it("un número de existencias inventado sigue frenado aunque haya «pocas»", async () => {
+    const r = await montar().revisar({ texto: "Hola Karen. Nos quedan 3 de esa cama.", zona: ZONA, disponibilidad_ok: ["pocas"] });
+    expect(r.cuerpo.quitado.length).toBeGreaterThan(0);
+  });
+});

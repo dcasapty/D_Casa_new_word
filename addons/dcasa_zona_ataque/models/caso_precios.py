@@ -12,6 +12,8 @@ Siguen bloqueados: un monto que no nombra el ITBMS («te queda en $171.19»), un
 inventada) y todo lo demás de la guardia («remate», promesas, descuentos fuera del tope). La lista que viaja es corta:
 solo lo que el texto dice, nunca el catálogo entero.
 """
+import re
+
 from odoo import api, models
 
 from . import precios_texto as T
@@ -95,3 +97,23 @@ class CasoPrecios(models.Model):
                 if oferta:
                     anotar(plantilla, oferta['precio'])
         return encontrados
+
+
+# «quedan pocas», «pocas unidades» (la frase que frena la guardia de Juan si Odoo no la respalda).
+_DICE_POCAS = re.compile(r'\bpoc[oa]s?\b|\bquedan?\b', re.IGNORECASE)
+
+
+class CasoPocas(models.Model):
+    _inherit = 'dcasa.za.caso'
+
+    def _hay_pocas_en_su_pedido(self, texto):
+        """¿Dice el texto que quedan pocas y es cierto para algún producto de la cotización o el apartado del caso?
+        Solo entonces se le declara «pocas» a la guardia de salida (la etiqueta que da el inventario real, la misma de
+        la ficha de la tienda): lo que no es verdad sigue frenado."""
+        self.ensure_one()
+        if not _DICE_POCAS.search(texto or ''):
+            return False
+        herramientas = self.env['brian.herramientas']
+        plantillas = (self.cotizacion_id | self.apartado_id).sudo().order_line.filtered(
+            lambda lin: not lin.display_type).product_id.product_tmpl_id
+        return any(herramientas._j_existencias(plantilla) == 'pocas' for plantilla in plantillas)

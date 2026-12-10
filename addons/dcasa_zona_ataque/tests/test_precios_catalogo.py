@@ -122,6 +122,21 @@ class TestPreciosDelCatalogo(CierreCase):
         self.assertIn(total, enviados, 'los de siempre: la cotización del caso')
         self.assertIn(self.con_cama, enviados, 'y el del catálogo que el texto dice con su ITBMS')
 
+    def test_quedan_pocas_se_respalda_solo_si_el_inventario_lo_dice(self):
+        """La guardia quitaba «quedan pocas» siempre: ahora Odoo declara «pocas» si es cierto para un producto de la
+        cotización o el apartado del caso."""
+        self.cotizada(self.caso, (self.cama, 1))
+        herramientas = type(self.env['brian.herramientas'])
+        dicho = 'De esa cama quedan pocas. ¿Te la aparto?'
+        with patch.object(herramientas, '_j_existencias', return_value='pocas'):
+            self.env['dcasa.conversacion']._za_pedir_a_la_guardia(self.caso, dicho, self.persona)
+            self.assertEqual(self.guardia.call_args.kwargs['disponibilidad_ok'], ['pocas'])
+            self.env['dcasa.conversacion']._za_pedir_a_la_guardia(self.caso, 'Hola, ¿qué cama buscas?', self.persona)
+            self.assertNotIn('disponibilidad_ok', self.guardia.call_args.kwargs, 'no habla de existencias')
+        with patch.object(herramientas, '_j_existencias', return_value='disponible'):
+            self.env['dcasa.conversacion']._za_pedir_a_la_guardia(self.caso, dicho, self.persona)
+            self.assertNotIn('disponibilidad_ok', self.guardia.call_args.kwargs, 'hay de sobra: no son pocas')
+
     def test_un_texto_sin_precios_no_agrega_nada(self):
         self.env['dcasa.conversacion']._za_pedir_a_la_guardia(self.caso, 'Hola, ¿qué cama buscas?', self.persona)
         self.assertEqual(self.guardia.call_args.kwargs['precios_ok'], [])

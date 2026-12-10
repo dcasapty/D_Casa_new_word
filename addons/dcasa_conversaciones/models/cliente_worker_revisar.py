@@ -37,6 +37,8 @@ MAX_LARGO_AVISO = 500
 MAX_VERSIONES = 6
 MAX_LARGO_TONO = 20
 MAX_EXISTENCIAS_OK = 200
+# Las etiquetas de existencias que Odoo puede respaldar (el Worker solo lee «pocas»).
+ETIQUETAS_DE_EXISTENCIAS = ('pocas',)
 # Los teléfonos y cuentas de D'CASA que la guardia deja decir (``datos_ok``): pocos y cortos (el Worker los lee con el
 # mismo tope de 60 letras por dato).
 MAX_DATOS_OK = 10
@@ -86,7 +88,7 @@ class JuanClienteRevisar(models.AbstractModel):
     @api.private
     @api.model
     def revisar_texto(self, texto, canal='whatsapp_qr', precios_ok=None, *, autor=None, zona=None,
-                      precios_producto=None, existencias_ok=None):
+                      precios_producto=None, existencias_ok=None, disponibilidad_ok=None):
         """Pasa un texto por la guardia de salida de Juan. Devuelve SIEMPRE
         ``{'ok': bool, 'texto': str, 'quitado': [..], 'avisos': [..], 'causa': str|None}``.
 
@@ -102,10 +104,13 @@ class JuanClienteRevisar(models.AbstractModel):
         revisión más estricta): ``autor`` («persona» puede decir «soy Hillary de D'CASA»; «agente», nunca que es una
         persona), ``zona`` (la llave ``estado['zona']`` del contrato C1: deja pasar un descuento dicho con su porcentaje
         y dentro del tope), ``precios_producto`` (precios de lista: si se dicen sin «+ ITBMS», se les agrega) y
-        ``existencias_ok`` (unidades que dijo la herramienta de existencias; solo valen con ``zona``).
+        ``existencias_ok`` (unidades que dijo la herramienta de existencias; solo valen con ``zona``) y
+        ``disponibilidad_ok`` (etiquetas de existencias que Odoo respalda, como ``['pocas']``: sin ella, «quedan pocas»
+        se quita).
         """
         try:
-            return self._revisar_texto(texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok)
+            return self._revisar_texto(texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok,
+                                       disponibilidad_ok)
         except Exception as error:   # una guardia que se cae no deja pasar nada
             _logger.warning('Juan: la revisión de un texto falló por dentro (%s): no se envía.', type(error).__name__)
             return self._revision_fallida()
@@ -142,7 +147,8 @@ class JuanClienteRevisar(models.AbstractModel):
                 'causa': causa}
 
     @api.model
-    def _revisar_texto(self, texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok):
+    def _revisar_texto(self, texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok,
+                       disponibilidad_ok=None):
         texto = texto if isinstance(texto, str) else ''
         if not texto.strip():
             return {'ok': True, 'texto': '', 'quitado': [], 'avisos': [], 'causa': None}
@@ -160,6 +166,8 @@ class JuanClienteRevisar(models.AbstractModel):
             datos['existencias_ok'] = sorted(
                 {n for n in existencias_ok if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 100_000}
             )[:MAX_EXISTENCIAS_OK]
+        if isinstance(disponibilidad_ok, (list, tuple, set, frozenset)):
+            datos['disponibilidad_ok'] = sorted({e for e in disponibilidad_ok if e in ETIQUETAS_DE_EXISTENCIAS})
         inicio = time.monotonic()
         respuesta = self._pedir('POST', '/odoo/revisar', datos, timeout=TIMEOUT_REVISAR)
         if respuesta['causa'] == 'sin_conexion' and time.monotonic() - inicio < REINTENTAR_SI_FALLO_ANTES_DE:

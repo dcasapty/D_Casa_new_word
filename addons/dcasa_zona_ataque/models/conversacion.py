@@ -601,7 +601,10 @@ class DcasaConversacion(models.Model):
         ok_precios = caso._precios_permitidos_en(texto) if caso else []
         # (el primer mensaje todavía no tiene chat: la llave sale igual, sin número de seguimiento)
         zona = (caso.conversacion_id.sudo() or self.env['dcasa.conversacion'])._za_llave_zona(caso) if caso else None
-        return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona)
+        extras = {}
+        if caso and caso._hay_pocas_en_su_pedido(texto):
+            extras['disponibilidad_ok'] = ['pocas']   # «quedan pocas» con lo que dice el inventario real
+        return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona, **extras)
 
     @api.model
     def _za_texto_limpio(self, caso, texto, usuario):

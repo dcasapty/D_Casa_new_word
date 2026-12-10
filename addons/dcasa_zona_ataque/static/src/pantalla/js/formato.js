@@ -17,9 +17,11 @@ const DESFASE_DE_PANAMA = -5 * HORA;
 /** Los filtros de la cola, en el orden en que se muestran (las claves son las de ``za_cola``). */
 export const FILTROS = [
     { clave: "mios", nombre: "Mis casos", icono: "fa-user", ayuda: "Los que te tocaron a ti" },
-    { clave: "todos", nombre: "Todos", icono: "fa-th-list", ayuda: "Todos los clientes de la Zona" },
+    { clave: "por_escribir", nombre: "Por escribir", icono: "fa-pencil", ayuda: "Los que hay que escribir o que ya contestaron" },
+    { clave: "todos", nombre: "Todos", icono: "fa-th-list", ayuda: "Todos los clientes de la Zona, también a los que ya les escribimos" },
     { clave: "libres", nombre: "Libres", icono: "fa-unlock", ayuda: "Los que todavía no son de nadie" },
     { clave: "respondieron", nombre: "Respondieron", icono: "fa-bell", ayuda: "Los que acaban de contestar" },
+    { clave: "ya_escritos", nombre: "Ya les escribimos", icono: "fa-paper-plane-o", ayuda: "Les escribimos y esperamos su respuesta (hasta 30 días)" },
     { clave: "cotizacion", nombre: "Cotización", icono: "fa-file-text-o", ayuda: "Con una cotización sin pagar" },
     { clave: "calientes", nombre: "Calientes", icono: "fa-fire", ayuda: "Con mucho interés" },
     { clave: "apartados", nombre: "Apartados", icono: "fa-bookmark-o", ayuda: "Con un apartado o carrito sin completar" },

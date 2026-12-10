@@ -237,22 +237,40 @@ class ZaCasoApi(models.Model):
         return casos._estado_de_contacto() if casos else {}
 
     @api.model
+    def _za_ya_escrito_en(self, ahora):
+        """``caso -> bool``: ¿ya se le escribió por el QR y se espera su respuesta? Es cuando lo último del chat del
+        QR lo mandó la Zona (el asistente o una persona), el cliente no ha contestado después y fue hace menos de 30
+        días (la regla de no insistir: pasado ese tiempo vuelve a tocarle un mensaje). Quien contestó NO está aquí:
+        sube solo."""
+        limite = ahora - timedelta(days=R.DIAS_ESPERANDO_RESPUESTA)
+
+        def ya_escrito(caso):
+            chat = caso.conversacion_id
+            return bool(chat and chat.ultimo_mensaje_autor in ('bot', 'vendedora') and chat.ultima_actividad
+                        and chat.ultima_actividad > limite)
+        return ya_escrito
+
+    @api.model
     def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0):
         """La cola priorizada de la Zona (ver el contrato arriba)."""
         usuario = self._za_quien()
         limite = _entero(limite, 'limite', minimo=1, maximo=LIMITE_COLA)
         offset = _entero(offset, 'offset', minimo=0)
         if filtro is None:
-            filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'todos'
+            # Se abre en lo que hay que trabajar; los que ya tienen su mensaje y esperan respuesta van aparte.
+            filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'por_escribir'
         if filtro not in R.FILTROS_DE_LA_COLA:
             raise UserError(self.env._('Ese filtro no existe. Los que hay: %s.', ', '.join(R.FILTROS_DE_LA_COLA)))
         abiertos = self.sudo().search([('abierto', '=', True)], limit=MAX_CASOS_EN_LA_COLA)
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
         puntos = {c.id: c.puntuacion for c in abiertos}
+        ya_escrito = self._za_ya_escrito_en(ahora)
         por_filtro = {
             'mios': lambda c: c.persona_id == usuario or (c.reclamado_por == usuario and c.reclamado_hasta
                                                            and c.reclamado_hasta > ahora),
+            'por_escribir': lambda c: not ya_escrito(c),
+            'ya_escritos': ya_escrito,
             'todos': lambda c: True,
             'libres': lambda c: not c.persona_id,
             'respondieron': lambda c: c.espera_respuesta,
@@ -264,7 +282,7 @@ class ZaCasoApi(models.Model):
         }
         conteos = {nombre: len(abiertos.filtered(funcion)) for nombre, funcion in por_filtro.items()}
         elegidos = abiertos.filtered(por_filtro[filtro]).sorted(
-            key=lambda c: (not c.espera_respuesta, -puntos[c.id], c.pasado_en or ahora, c.id))
+            key=lambda c: (not c.espera_respuesta, ya_escrito(c), -puntos[c.id], c.pasado_en or ahora, c.id))
         pagina = elegidos[offset:offset + limite]
         contacto = self._za_contacto_de(pagina)
         ajustes = self.env['dcasa.za.ajustes'].obtener()
