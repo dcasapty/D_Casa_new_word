@@ -34,6 +34,7 @@ CODIGO = """
         const paso = guion.shift();
         if (!paso) { throw new Error('Llamada inesperada a ' + ruta); }
         if (paso === 'sin_red') { throw new TypeError('Failed to fetch'); }
+        if (paso === 'pagina_de_error') { return new Response('<html>502 Bad Gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }); }
         return new Response(JSON.stringify(paso), { headers: { 'Content-Type': 'application/json' } });
     };
     let accion = null;
@@ -61,6 +62,7 @@ CODIGO = """
     otra.querySelector('label').click();
     await esperar(() => visible('.o_dcasa_cuarto_elegida') && !visible('.o_dcasa_cuarto_lista'), 'que la lista se cierre');
     if ($('.o_dcasa_cuarto_elegida_nombre').textContent !== 'OTRA_CAMA') { throw new Error('No se ve la cama elegida'); }
+    if (!new URL(location.href).searchParams.get('producto')) { throw new Error('Atrás no volvería con la cama elegida'); }
 
     // --- 4. La foto (un JPEG hecho aquí) --------------------------------------------------------------
     const lienzo = document.createElement('canvas');
@@ -104,6 +106,12 @@ CODIGO = """
         throw new Error('No retomó la misma vista: ' + JSON.stringify(retomada.map((l) => l.ruta)));
     }
 
+    // --- 6b. Llega una página de error (servidor o Cloudflare): la red sí funcionó, no se culpa al internet -----
+    guion = ['pagina_de_error'];
+    enviar.click();
+    await esperar(() => /Ahora no podemos/.test(aviso().textContent), 'el aviso de que ahora no se puede');
+    if (/Revisa tu internet/.test(aviso().textContent)) { throw new Error('Culpa al internet de una página de error'); }
+
     // --- 7. «Cancelar» en la espera ---------------------------------------------------------------------
     window.fetch = (url, init) => String(url).includes('/previsualiza-tu-cuarto/')
         ? new Promise((_ok, mal) => init.signal.addEventListener('abort', () => mal(new DOMException('cortado', 'AbortError'))))
@@ -137,5 +145,51 @@ class TestCuartoEnElNavegador(HttpCase):
         Param.set_param('cf.turnstile_secret_key', 'clave-secreta-de-prueba')
 
     def test_el_recorrido_del_cliente_en_el_celular(self):
-        codigo = CODIGO.replace('OTRA_CAMA', self.otra.name).replace('OTRA_ID', str(self.otra.id))
+        codigo = CODIGO.replace('OTRA_CAMA', self.otra._dcasa_nombre_cliente()).replace('OTRA_ID', str(self.otra.id))
         self.browser_js(f'/previsualiza-tu-cuarto?producto={self.cama.id}', codigo, timeout=120)
+
+
+CODIGO_MUCHAS = """
+(async () => {
+    const esperar = async (fn, que) => {
+        for (let i = 0; i < 150; i++) { const r = fn(); if (r) { return r; } await new Promise((ok) => setTimeout(ok, 100)); }
+        throw new Error('No pasó: ' + que);
+    };
+    await esperar(() => document.querySelector('.o_dcasa_cuarto_form[data-listo]'), 'el formulario');
+    const cartas = () => [...document.querySelectorAll('.o_dcasa_cuarto_carta')];
+    const vistas = () => cartas().filter((c) => !c.hidden).length;
+    const mas = document.querySelector('.o_dcasa_cuarto_ver_mas');
+    if (vistas() !== 8) { throw new Error('Sin buscar deben verse 8 camas, se ven ' + vistas()); }
+    if (mas.hidden || !/Ver más camas \\(\\d+\\)/.test(mas.textContent)) { throw new Error('Falta «Ver más camas»: ' + mas.textContent); }
+    const faltan = Number(mas.textContent.match(/\\((\\d+)\\)/)[1]);
+    if (faltan !== cartas().length - 8) { throw new Error('«Ver más» cuenta mal: ' + faltan); }
+    // Buscar mira todas, no solo las 8 de arriba
+    const buscar = document.querySelector('.o_dcasa_cuarto_buscar');
+    buscar.value = 'MUCHAS 11';
+    buscar.dispatchEvent(new Event('input', { bubbles: true }));
+    await esperar(() => vistas() === 1 && mas.hidden, 'que la búsqueda encuentre la cama 11');
+    buscar.value = '';
+    buscar.dispatchEvent(new Event('input', { bubbles: true }));
+    await esperar(() => vistas() === 8, 'volver a las 8');
+    mas.click();
+    await esperar(() => vistas() === cartas().length && mas.hidden, 'ver todas');
+    console.log('test successful');
+})();
+"""
+
+
+@tagged('post_install', '-at_install')
+class TestMuchasCamasEnElNavegador(HttpCase):
+    """Con todo el catálogo, el paso 2 quedaba a decenas de pantallas: se ven 8 y «Ver más camas». Auditoría final."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        categoria = cls.env.ref('website_dcasa.public_category_recamaras')
+        cls.env['product.template'].sudo().create([{
+            'name': f'CAMA MUCHAS {n}', 'list_price': 100.0, 'sale_ok': True, 'is_published': True,
+            'public_categ_ids': [(6, 0, categoria.ids)], 'dcasa_cuarto_apto': True} for n in range(1, 13)])
+        cls.env['ir.config_parameter'].sudo().set_param('dcasa_cuarto.modo', 'publico')
+
+    def test_se_ven_ocho_y_ver_mas_muestra_el_resto(self):
+        self.browser_js('/previsualiza-tu-cuarto', CODIGO_MUCHAS, timeout=60)

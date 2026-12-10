@@ -8,8 +8,13 @@ $dcasa-cuarto-hueso: #F6F5F2;
 $dcasa-cuarto-gris: #4A5163;
 
 .o_dcasa_cuarto_pagina {
-    // Abajo, espacio para el botón redondo de WhatsApp que flota en todo el sitio (no tapa mensajes ni botones).
-    padding-block: clamp(2rem, 5vw, 3.5rem) 6.5rem;
+    padding-block: clamp(2rem, 5vw, 3.5rem) 4rem;
+}
+
+// El botón redondo de WhatsApp que flota en todo el sitio tapaba botones y mensajes de esta herramienta, que ya
+// tiene su propio «WhatsApp» donde toca: aquí no se muestra.
+body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
+    display: none !important;
 }
 
 // Lo que la pantalla trae a la vista queda debajo del encabezado fijo, no detrás.
@@ -23,6 +28,12 @@ $dcasa-cuarto-gris: #4A5163;
 .o_dcasa_cuarto_paso {
     margin: 2rem 0 1rem;
     color: $dcasa-cuarto-navy;
+    // Subtítulos de la marca: Oswald en caja alta (Anton queda para el titular de la página).
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .02em;
 
     &:focus {
         outline: none;
@@ -77,12 +88,10 @@ $dcasa-cuarto-gris: #4A5163;
     font-size: .85rem;
 }
 
-.o_dcasa_cuarto_elegida_nombre {
-}
-
 .o_dcasa_cuarto_elegida_precio {
-    color: $dcasa-cuarto-gris;
-    font-size: .9rem;
+    color: $dcasa-cuarto-azul;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 600;
 }
 
 .o_dcasa_cuarto_cambiar {
@@ -147,6 +156,23 @@ $dcasa-cuarto-gris: #4A5163;
     list-style: none;
 }
 
+.o_dcasa_cuarto_ver_mas {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 1rem 0 0;
+
+    &[hidden] {
+        display: none;
+    }
+
+    @media (min-width: 576px) {
+        width: auto;
+        margin-inline: auto;
+        padding-inline: 2rem;
+    }
+}
+
 .o_dcasa_cuarto_carta {
     &[hidden] {
         display: none;
@@ -156,7 +182,7 @@ $dcasa-cuarto-gris: #4A5163;
         display: block;
         height: 100%;
         padding: .5rem;
-        border: 2px solid #d8dbe3;
+        border: 2px solid #E3E1DB;
         border-radius: .75rem;
         background: #fff;
         cursor: pointer;
@@ -167,7 +193,7 @@ $dcasa-cuarto-gris: #4A5163;
         height: auto;  // el atributo height="256" ganaba al aspect-ratio y cada carta medía casi una pantalla
         aspect-ratio: 4 / 3;  // más bajita que cuadrada: caben más camas por pantalla en el teléfono
         object-fit: contain;
-        background: $dcasa-cuarto-hueso;
+        background: #fff;   // las fotos del catálogo son de fondo blanco: sin franjas grises a los lados
         border-radius: .5rem;
     }
 
@@ -177,13 +203,11 @@ $dcasa-cuarto-gris: #4A5163;
         pointer-events: none;
     }
 
-    input:checked + label,
     label:has(input:checked) {
         border-color: $dcasa-cuarto-azul;
         outline: 3px solid $dcasa-cuarto-azul;
     }
 
-    input:focus-visible + label,
     label:has(input:focus-visible) {
         outline: 3px solid $dcasa-cuarto-navy;
         outline-offset: 2px;
@@ -204,14 +228,23 @@ $dcasa-cuarto-gris: #4A5163;
 }
 
 .o_dcasa_cuarto_precio {
-    color: $dcasa-cuarto-gris;
-    font-size: .9rem;
+    // Como en la tienda (.o_dcasa_pcard_price): Oswald, azul.
+    color: $dcasa-cuarto-azul;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
 }
 
 .o_dcasa_cuarto_consejos {
     margin: 0 0 1rem;
     padding-left: 1.25rem;
     color: $dcasa-cuarto-gris;
+}
+
+.o_dcasa_cuarto_guardado {
+    margin: 1rem 0 0;
+    color: $dcasa-cuarto-gris;
+    font-size: .9rem;
 }
 
 .o_dcasa_cuarto_fotos {
@@ -271,7 +304,9 @@ $dcasa-cuarto-gris: #4A5163;
     gap: .6rem;
     align-items: flex-start;
     margin: 1rem 0 .25rem;
+    min-height: 2.75rem;   // todo el renglón se toca, no solo la cajita
     color: $dcasa-cuarto-navy;
+    cursor: pointer;
 
     input {
         flex: none;
@@ -337,6 +372,11 @@ $dcasa-cuarto-gris: #4A5163;
         width: 100%;
         max-height: 70svh;
         object-fit: contain;
+
+        // Teléfono acostado: la imagen entera cabe debajo del encabezado fijo (antes se veía una franja de 128 px).
+        @media (orientation: landscape) and (max-height: 500px) {
+            max-height: calc(100svh - 6.5rem);
+        }
         border-radius: .75rem;
         background: $dcasa-cuarto-hueso;
     }
@@ -456,7 +496,7 @@ $dcasa-cuarto-gris: #4A5163;
     animation: o_dcasa_cuarto_gira 1s linear infinite;
 
     @media (prefers-reduced-motion: reduce) {
-        animation-duration: 3s;
+        animation: none;   // sin giro: el texto de la etapa dice en qué va
     }
 }
 

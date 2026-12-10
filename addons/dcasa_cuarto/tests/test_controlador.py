@@ -52,15 +52,19 @@ class TestPaginasDelCuarto(HttpCase):
     def _modo(self, modo):
         self.Param.set_param('dcasa_cuarto.modo', modo)
 
-    def _vista_lista(self):
-        """Una vista terminada, como la deja el recorrido completo (con la IA simulada)."""
+    def _vista_lista(self, sesion=None):
+        """Una vista terminada, como la deja el recorrido completo (con la IA simulada). Es de este navegador (su
+        sesión), salvo que se diga otra: la foto de «antes» solo la ve quien la subió."""
         self._modo('publico')
+        if sesion is None:
+            self.url_open('/previsualiza-tu-cuarto')   # crea la sesión de este navegador
+            sesion = self.opener.cookies.get('session_id')
 
         def falso(modelo_, cuarto, producto, intento):
             return {'ok': True, 'causa': None, 'imagen_base64': _resultado_bueno(), 'costo_usd': 0.01}
         with patch.object(DcasaCuarto, '_llamar_proveedor', falso):
             return self.env['dcasa.cuarto']._dcasa_generar(
-                self.website, self.env.ref('base.public_user'), 's-http', '203.0.113.9', self.cama.id,
+                self.website, self.env.ref('base.public_user'), sesion, '203.0.113.9', self.cama.id,
                 _b64(_cuarto()))['token']
 
     def test_apagado_la_pagina_lo_dice_y_lleva_a_whatsapp(self):
@@ -82,12 +86,12 @@ class TestPaginasDelCuarto(HttpCase):
         self._modo('publico')
         r = self.url_open(f'/previsualiza-tu-cuarto?producto={self.cama.id}')
         self.assertEqual(r.status_code, 200)
-        for esperado in ('Previsualiza tu cuarto', self.cama.name, '321', 'Tomar una foto',
+        for esperado in ('Previsualiza tu cuarto', self.cama._dcasa_nombre_cliente(), '321', 'Tomar una foto',
                          'Subir de mi galería', '/privacidad', 'Imagen ilustrativa generada con IA',
                          'Que se vea el piso'):
             self.assertIn(esperado, r.text)
         self.assertRegex(r.text, rf'value="{self.cama.id}"[^>]*checked')
-        self.assertIn('se borra a las 24 horas', ' '.join(r.text.split()))
+        self.assertIn('Se borra a las 24 horas', ' '.join(r.text.split()))
 
     def test_la_ficha_del_producto_lleva_el_boton_solo_en_modo_publico(self):
         self._modo('apagado')
@@ -152,7 +156,7 @@ class TestPaginasDelCuarto(HttpCase):
         destino = urlparse(r.headers['Location'])
         self.assertEqual(destino.netloc, 'api.whatsapp.com')
         texto = parse_qs(destino.query)['text'][0]
-        self.assertIn(self.cama.name, texto)
+        self.assertIn(self.cama._dcasa_nombre_cliente(), texto)
         self.assertIn(self.cama.website_url, texto)
         self.assertIn('Previsualiza tu cuarto', texto)
         self.env['dcasa.cuarto.uso'].invalidate_model()
@@ -267,3 +271,59 @@ class TestPaginasDelCuarto(HttpCase):
         self.assertIn('target="_blank"', enlace.group(2))
         ancla = enlace.group(1).split('#')[1]
         self.assertIn(f'id="{ancla}"', self.url_open('/privacidad').text)
+
+    def test_con_los_cupos_llenos_el_mensaje_dice_que_hay_mucha_gente(self):
+        self._modo('publico')
+        html = self.url_open('/previsualiza-tu-cuarto').text
+        datos = {'csrf_token': self._csrf(html), 'producto': self.cama.id, 'foto': _b64(_cuarto()),
+                 'consentimiento': '1'}
+        with patch.object(DcasaCuarto, '_dcasa_generar', lambda *a, **k: {'estado': 'ocupado'}):
+            r = self.url_open('/previsualiza-tu-cuarto/generar', data=datos).json()
+        self.assertEqual(r['estado'], 'ocupado')
+        self.assertIn('mucha gente', r['mensaje'])
+
+
+    # --- auditoría final (2026-12-10) -------------------------------------------------------------------------
+
+    def test_la_foto_de_antes_solo_la_ve_quien_la_subio(self):
+        """El enlace del resultado se comparte (WhatsApp, familia): viaja la imagen con la cama, nunca el cuarto tal
+        cual. Antes, quien recibía el enlace veía y bajaba la foto original."""
+        clave = self._vista_lista()
+        mia = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        self.assertIn(f'/imagen/{clave}/antes', mia)
+        self.assertIn(f'/previsualiza-tu-cuarto?desde={clave}', mia)
+        self.assertEqual(self.url_open(f'/previsualiza-tu-cuarto/imagen/{clave}/antes').status_code, 200)
+        self.opener.cookies.clear()   # otra persona, con el enlace
+        ajena = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        self.assertIn(f'/imagen/{clave}/despues', ajena)
+        self.assertNotIn(f'/imagen/{clave}/antes', ajena)
+        self.assertNotIn(f'?desde={clave}', ajena)
+        self.assertEqual(self.url_open(f'/previsualiza-tu-cuarto/imagen/{clave}/antes').status_code, 404)
+        self.assertEqual(self.url_open(f'/previsualiza-tu-cuarto/imagen/{clave}/despues').status_code, 200)
+
+    def test_la_clave_no_se_filtra_a_otros_sitios(self):
+        clave = self._vista_lista()
+        for ruta in (f'/resultado/{clave}', f'/imagen/{clave}/despues', ''):
+            r = self.url_open('/previsualiza-tu-cuarto' + ruta)
+            self.assertEqual(r.headers.get('Referrer-Policy'), 'no-referrer', ruta)
+
+    def test_la_lista_trae_ver_mas_y_el_paso_3_dice_que_hacer(self):
+        self._modo('publico')
+        html = self.url_open('/previsualiza-tu-cuarto').text
+        self.assertIn('o_dcasa_cuarto_ver_mas', html)
+        self.assertIn('3. Confirma y mira', html)
+        self.assertIn('acepto que mi foto se use solo para esta previsualización', html)
+
+    def test_las_camas_salen_con_el_nombre_y_el_precio_como_en_la_tienda(self):
+        """Nombre como lo ve el cliente en la tienda (no en mayúsculas de inventario) y «+ ITBMS» si la tienda lo
+        pone (los precios de D'CASA son sin ITBMS)."""
+        self._modo('publico')
+        gritona = self.cama.copy({'name': 'CAMA GRITONA KING', 'is_published': True, 'dcasa_cuarto_apto': True,
+                                  'image_1920': self.cama.image_1920,
+                                  'public_categ_ids': [(6, 0, self.cama.public_categ_ids.ids)]})
+        Website = type(self.env['website'])
+        with patch.object(Website, '_dcasa_mas_itbms', lambda self_, producto: True):
+            html = self.url_open(f'/previsualiza-tu-cuarto?producto={gritona.id}').text
+        self.assertIn(gritona._dcasa_nombre_cliente(), html)
+        self.assertNotIn('CAMA GRITONA KING', html)
+        self.assertIn('+ ITBMS', html)

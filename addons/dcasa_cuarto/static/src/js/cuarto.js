@@ -26,10 +26,14 @@ export const TEXTO_OTRO_INTENTO = "Un intento más para que quede bien…";
 export const TEXTO_ESPERA = "Puede tardar hasta 2 minutos. Deja esta página abierta y la pantalla encendida.";
 export const TEXTO_NO_ABRE = "Esa foto no la pudimos abrir. Tómala de nuevo con «Tomar una foto» o elige otra de tu galería.";
 export const TEXTO_SIN_RED = "No pudimos conectarnos. Revisa tu internet y toca el botón otra vez.";
+export const TEXTO_NO_AHORA = "Ahora no podemos hacerlo. Inténtalo en un momento o escríbenos por WhatsApp.";
+/** Camas a la vista antes de «Ver más camas»: con todo el catálogo, el paso 2 quedaba a decenas de pantallas. */
+export const CAMAS_A_LA_VISTA = 8;
 export const TEXTO_NO_VERIFICA = "No pudimos confirmar que eres tú. Toca el botón otra vez.";
 export const TEXTO_CANCELADO = "Cancelaste la previsualización. Si ya habíamos empezado, cuenta como una de las de hoy.";
-/** Lo más que se espera cada llamada (Odoo corta a los 55 s). */
-export const PLAZO_LLAMADA_MS = 75_000;
+/** Lo más que se espera cada llamada: el turno (hasta 15 s, models/cuarto.py ESPERA_TURNO_S) más el Worker (Odoo
+ * corta a los 55 s) y margen; por debajo de los 100 s con que Cloudflare corta una petición. */
+export const PLAZO_LLAMADA_MS = 90_000;
 /** Lo más que se espera a Turnstile (si pide un toque, la persona necesita tiempo). */
 export const PLAZO_TURNSTILE_MS = 60_000;
 
@@ -133,7 +137,13 @@ async function pedir(ruta, campos, señal) {
         const respuesta = await fetch(RUTA + ruta, {
             method: "POST", body: datos, credentials: "same-origin", cache: "no-store", signal: plazo.signal,
         });
-        return await respuesta.json();
+        try {
+            return await respuesta.json();
+        } catch {
+            // Llegó algo que no es nuestra respuesta (una página de error del servidor o de Cloudflare): la red sí
+            // funcionó, así que no se le pide al cliente que revise su internet.
+            return { estado: "no_ahora", mensaje: TEXTO_NO_AHORA };
+        }
     } finally {
         clearTimeout(reloj);
         señal?.removeEventListener("abort", cortar);
@@ -147,6 +157,7 @@ export class DcasaCuarto extends Interaction {
         ".o_dcasa_cuarto_buscar": { "t-on-input.noUpdate": this.filtrar },
         ".o_dcasa_cuarto_medida": { "t-on-click.noUpdate": this.alElegirMedida },
         ".o_dcasa_cuarto_cambiar": { "t-on-click.noUpdate": this.abrirLista },
+        ".o_dcasa_cuarto_ver_mas": { "t-on-click.noUpdate": this.verTodas },
         "input[name='producto']": { "t-on-change.noUpdate": this.alElegirCama },
         "input[name='consentimiento']": { "t-on-change.noUpdate": this.limpiarAvisos },
         _root: { "t-on-submit.noUpdate": this.alEnviar },
@@ -161,9 +172,16 @@ export class DcasaCuarto extends Interaction {
         this.pendiente = ""; // la clave de una vista que quedó a medias (se cortó la red antes del segundo intento)
         this.control = null;
         this.cancelado = false;
+        this.todas = false; // ¿ya pidió ver todas las camas?
     }
 
     start() {
+        // Volver atrás desde el resultado: el navegador deja marcada la cama; se muestra el resumen, no la lista.
+        const marcada = this.el.querySelector("input[name='producto']:checked");
+        if (marcada && this.el.querySelector(".o_dcasa_cuarto_elegida")?.hidden) {
+            this.mostrarElegida(marcada.closest(".o_dcasa_cuarto_carta"));
+        }
+        this.filtrar();
         this.el.dataset.listo = "1"; // ya responde (antes, el botón solo recarga la página con la cama elegida)
     }
 
@@ -211,17 +229,33 @@ export class DcasaCuarto extends Interaction {
 
     // ---- La cama -----------------------------------------------------------------------------------------------
 
+    /** Muestra las camas que coinciden con lo buscado; sin buscar, solo las primeras hasta «Ver más camas». */
     filtrar() {
         const texto = this.el.querySelector(".o_dcasa_cuarto_buscar")?.value || "";
-        let visibles = 0;
+        const buscando = !!(texto.trim() || this.medida);
+        let coinciden = 0;
         for (const carta of this.el.querySelectorAll(".o_dcasa_cuarto_carta")) {
-            carta.hidden = !coincide(carta.dataset.nombre, texto, this.medida);
-            visibles += carta.hidden ? 0 : 1;
+            const sirve = coincide(carta.dataset.nombre, texto, this.medida);
+            coinciden += sirve ? 1 : 0;
+            carta.hidden = !sirve || (!buscando && !this.todas && coinciden > CAMAS_A_LA_VISTA);
         }
         const nada = this.el.querySelector(".o_dcasa_cuarto_sin_coincidencias");
         if (nada) {
-            nada.hidden = visibles > 0 || !this.el.querySelector(".o_dcasa_cuarto_carta");
+            nada.hidden = coinciden > 0 || !this.el.querySelector(".o_dcasa_cuarto_carta");
         }
+        const mas = this.el.querySelector(".o_dcasa_cuarto_ver_mas");
+        if (mas) {
+            const faltan = buscando || this.todas ? 0 : coinciden - CAMAS_A_LA_VISTA;
+            mas.hidden = faltan <= 0;
+            mas.textContent = `Ver más camas (${Math.max(faltan, 0)})`;
+        }
+    }
+
+    verTodas() {
+        const primera = [...this.el.querySelectorAll(".o_dcasa_cuarto_carta")].find((c) => c.hidden);
+        this.todas = true;
+        this.filtrar();
+        primera?.querySelector("input")?.focus({ preventScroll: true });
     }
 
     alElegirMedida(ev) {
@@ -235,22 +269,37 @@ export class DcasaCuarto extends Interaction {
         this.filtrar();
     }
 
-    /** Elegir una cama cierra la lista y deja el resumen, con el paso 2 justo debajo. */
+    /** Elegir una cama cierra la lista y deja el resumen, con el paso que sigue justo debajo. */
     alElegirCama(ev) {
         const carta = ev.currentTarget.closest(".o_dcasa_cuarto_carta");
-        const resumen = this.el.querySelector(".o_dcasa_cuarto_elegida");
-        if (!carta || !resumen) {
+        if (!carta || !this.mostrarElegida(carta)) {
             return;
         }
         this.pendiente = "";
         this.limpiarAvisos();
+        // Atrás desde el resultado vuelve con esta cama elegida.
+        const direccion = new URL(window.location.href);
+        direccion.searchParams.set("producto", ev.currentTarget.value);
+        window.history.replaceState(window.history.state, "", direccion);
+        // Con la foto ya puesta («Probar otra cama»), lo que sigue es confirmar.
+        const siguiente = this.foto || this.desde ? this.el.querySelector(".o_dcasa_cuarto_paso_listo") : null;
+        llevarA(siguiente || this.el.querySelector(".o_dcasa_cuarto_elegida"), "start");
+    }
+
+    mostrarElegida(carta) {
+        const resumen = this.el.querySelector(".o_dcasa_cuarto_elegida");
+        if (!carta || !resumen) {
+            return false;
+        }
         resumen.querySelector(".o_dcasa_cuarto_elegida_img").src = carta.querySelector("img")?.src || "";
         resumen.querySelector(".o_dcasa_cuarto_elegida_nombre").textContent = carta.dataset.nombre || "";
-        resumen.querySelector(".o_dcasa_cuarto_elegida_precio").textContent =
-            carta.querySelector(".o_dcasa_cuarto_precio")?.textContent.trim() || "";
+        // El precio tal cual sale en la tarjeta (con su «+ ITBMS» cuando lo lleva).
+        const precio = carta.querySelector(".o_dcasa_cuarto_precio");
+        resumen.querySelector(".o_dcasa_cuarto_elegida_precio").replaceChildren(
+            ...(precio ? precio.cloneNode(true).childNodes : []));
         resumen.hidden = false;
         this.el.querySelector(".o_dcasa_cuarto_lista").hidden = true;
-        llevarA(resumen, "start");
+        return true;
     }
 
     abrirLista() {
@@ -259,6 +308,10 @@ export class DcasaCuarto extends Interaction {
         this.el.querySelector(".o_dcasa_cuarto_elegida").hidden = true;
         const elegida = this.el.querySelector("input[name='producto']:checked");
         const carta = elegida?.closest(".o_dcasa_cuarto_carta");
+        if (carta?.hidden && !this.todas) {
+            this.todas = true; // la elegida estaba más abajo de las primeras: se ven todas
+            this.filtrar();
+        }
         if (carta && !carta.hidden) {
             carta.scrollIntoView?.({ block: "center" });
             elegida.focus({ preventScroll: true });
@@ -476,6 +529,39 @@ export class DcasaCuartoCompartir extends Interaction {
     }
 }
 
+/**
+ * El resultado con el teléfono acostado: el encabezado ocupa casi toda la pantalla y la imagen quedaba abajo. Se trae
+ * la imagen a la vista (cabe entera: ver `.o_dcasa_cuarto_despues` en el SCSS).
+ */
+export class DcasaCuartoResultado extends Interaction {
+    static selector = ".o_dcasa_cuarto_despues";
+
+    start() {
+        if (!window.matchMedia?.("(orientation: landscape) and (max-height: 500px)").matches) {
+            return;
+        }
+        // A mano y dos veces: al bajar, el encabezado del sitio pasa a fijo y corre la página (scrollIntoView se
+        // quedaba a medias). Se cuenta lo que tapa el encabezado fijo.
+        const ir = () => {
+            const encabezado = document.querySelector("header");
+            const tapa = encabezado && getComputedStyle(encabezado).position === "fixed"
+                ? Math.max(encabezado.getBoundingClientRect().bottom, 0) : 0;
+            window.scrollTo({ top: this.el.getBoundingClientRect().top + window.scrollY - tapa - 8, behavior: "instant" });
+        };
+        const traer = () => {
+            ir();
+            setTimeout(ir, 250);
+        };
+        const imagen = this.el.querySelector("img");
+        if (imagen && !imagen.complete) {
+            imagen.addEventListener("load", traer, { once: true });
+        } else {
+            traer();
+        }
+    }
+}
+
 const interacciones = registry.category("public.interactions");
 interacciones.add("dcasa_cuarto.formulario", DcasaCuarto);
 interacciones.add("dcasa_cuarto.compartir", DcasaCuartoCompartir);
+interacciones.add("dcasa_cuarto.resultado", DcasaCuartoResultado);

@@ -110,6 +110,19 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-10: «Previsualiza tu cuarto»: pruebas de carga y de red, y auditoría final (SIN desplegar)
+- **Pedido de la dueña:** «haz lo que tú puedas de tu lado» con las pruebas pendientes y «una última auditoría a todo el
+  sistema» de esta herramienta (experiencia, responsive, diseño, estructura, vistosidad).
+- **La prueba de carga atrapó una falla grave:** en un servidor de verdad todas las vistas fallaban («Ahora no podemos») por
+  una llave foránea entre transacciones que las pruebas de Odoo escondían. Arreglada, con prueba de cursores reales. También
+  cupos con espera corta y el aviso «Hay mucha gente probando ahora mismo».
+- **Auditoría final:** «Ver más camas», el «antes» privado para quien lo subió, `/reintentar` sin doble gasto, mensajes
+  correctos ante páginas de error, atrás vuelve con la cama, sin botón flotante, «+ ITBMS» y nombres como en la tienda, y
+  detalles de diseño. Todo con prueba que falló antes. Detalle en docs/PREVISUALIZAR_CUARTO.md › «Pruebas de carga…».
+- **Le toca decidir a la dueña (con capturas):** mejoras grandes de diseño (dos columnas en computadora, deslizador
+  antes/después, franja de 3 pasos, espera con su foto, botón de la ficha bajo el precio, texto del botón de WhatsApp).
+- **Sigue sin desplegar**; lo que falta de ella no cambió (llave de Meta, Turnstile, fotos reales, regla del bucket, privacidad).
+
 ### 2026-12-09: «Previsualiza tu cuarto» construido y APAGADO (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
 
 **Auditoría independiente (misma fecha):** un revisor en frío halló 3 fallos altos que las pruebas esquivaban (respuesta de Muse >256 KB descartada y gasto sin anotar; Turnstile nunca enviado desde la página; bomba de descompresión de imágenes) más fotos a la base sin R2 y `?producto=²` con 500. Arreglados con prueba que falló antes (commit f1f8932). Quedan, aceptados y documentados en docs/PREVISUALIZAR_CUARTO.md: tope por persona saltable con cookies, cupos simultáneos ocupables, doble /reintentar, sal diaria con carrera rara, lectura del token por Gerencia. Falta tope de tamaño en el Worker para la descarga de la imagen de Meta.

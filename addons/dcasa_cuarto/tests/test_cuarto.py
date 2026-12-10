@@ -233,6 +233,55 @@ class TestPrevisualizaTuCuarto(TransactionCase):
         self.assertEqual(segundo['estado'], 'listo')
         self.assertEqual(self._uso(primero['token']).intentos, 2)
 
+    def test_repetir_el_segundo_intento_no_gasta_otra_llamada(self):
+        """El navegador repite /reintentar si se cortó la red o la persona canceló: si ya terminó, contesta lo que
+        salió (lo ya pagado no se pierde) y nunca llama otra vez a la IA. Auditoría final M1."""
+        llamadas = []
+        respuestas = iter([_foto_cuarto_b64(), _resultado_bueno_b64()])
+
+        def falso(modelo_, cuarto, producto, intento):
+            llamadas.append(intento)
+            return {'ok': True, 'causa': None, 'imagen_base64': next(respuestas), 'costo_usd': 0.01}
+        with patch.object(DcasaCuarto, '_llamar_proveedor', falso):
+            primero = self._generar()
+            segundo = self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+            otra_vez = self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        self.assertEqual(segundo, {'estado': 'listo', 'token': primero['token']})
+        self.assertEqual(otra_vez, {'estado': 'listo', 'token': primero['token']})
+        self.assertEqual(llamadas, [1, 2])
+        uso = self._uso(primero['token'])
+        self.assertEqual(uso.intentos, 2)
+        self.assertAlmostEqual(uso.costo_usd, 0.02)
+
+    def test_repetir_un_segundo_intento_que_salio_mal_dice_lo_mismo(self):
+        with self._ia(_foto_cuarto_b64()):
+            primero = self._generar()
+            self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        with patch.object(DcasaCuarto, '_llamar_proveedor', side_effect=AssertionError('no debe llamar')):
+            otra_vez = self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        self.assertEqual(otra_vez['estado'], 'no_fiel')
+
+    def test_dos_segundos_intentos_a_la_vez_llaman_una_sola_vez(self):
+        """El segundo intento se toma en la base antes de llamar: el otro pedido ve que ya está en curso."""
+        with self._ia(_foto_cuarto_b64()):
+            primero = self._generar()
+        uso = self._uso(primero['token'])
+        self.assertTrue(self.Cuarto._tomar_segundo_intento(uso.id))     # el primer pedido lo toma…
+        self.assertFalse(self.Cuarto._tomar_segundo_intento(uso.id))    # …y el que llega a la vez, no
+        with patch.object(DcasaCuarto, '_llamar_proveedor', side_effect=AssertionError('no debe llamar')):
+            mientras = self.Cuarto._dcasa_reintentar(self.website, self.publico, 'sesion-1', primero['token'])
+        self.assertEqual(mientras['estado'], 'en_curso')
+
+    def test_la_pagina_comprueba_la_foto_sin_bajarla(self):
+        with self._ia(_resultado_bueno_b64()):
+            token = self._generar()['token']
+        Imagen = type(self.env['dcasa.cuarto.imagen'])
+        with patch.object(Imagen, '_dcasa_leer', side_effect=AssertionError('no debe bajar la foto')):
+            self.assertTrue(self.Cuarto._puede_reusar(token, self.publico, 'sesion-1'))
+            self.assertFalse(self.Cuarto._puede_reusar(token, self.publico, 'otra-sesion'))
+            self.assertFalse(self.Cuarto._puede_reusar('clave-falsa', self.publico, 'sesion-1'))
+            self.assertFalse(self.Cuarto._puede_reusar(None, self.publico, 'sesion-1'))
+
     def test_el_segundo_intento_despues_de_la_medianoche_sigue_siendo_de_la_misma_persona(self):
         """Una vista de las 11:59 p. m. cuyo segundo intento llega a las 12:00 a. m. no puede decir «esa foto no la
         pudimos abrir»: se reconoce con la sal de ayer."""
@@ -261,6 +310,35 @@ class TestPrevisualizaTuCuarto(TransactionCase):
         with self._ia(_resultado_bueno_b64()):
             r = self._generar(producto=otra, foto=self.Cuarto._foto_de(token, self.publico, 'sesion-1'))
         self.assertEqual(r['estado'], 'listo')
+
+    def test_con_los_cupos_llenos_se_espera_el_turno_y_luego_se_avisa(self):
+        """Prueba de carga del 2026-12-10: con «rechazo al instante», la tercera persona que tocaba ya no podía. Ahora
+        espera un rato corto su turno; si nadie lo suelta, sale «hay mucha gente» (no «ahora no podemos»)."""
+        import threading
+        import time
+        tomados = [modelo._SEMAFORO.acquire(blocking=False) for _ in range(modelo.MAX_A_LA_VEZ)]
+        self.assertTrue(all(tomados))
+        try:
+            with patch.object(modelo, 'ESPERA_TURNO_S', 0.3), self._ia(_resultado_bueno_b64()):
+                self.assertEqual(self._generar()['estado'], 'ocupado')
+                # Si alguien suelta su cupo mientras espera, entra.
+                threading.Timer(0.1, modelo._SEMAFORO.release).start()
+                inicio = time.monotonic()
+                self.assertEqual(self._generar()['estado'], 'listo')
+                self.assertLess(time.monotonic() - inicio, 3)
+                modelo._SEMAFORO.acquire(blocking=False)   # vuelve a quedar lleno
+                # Y no esperan más de MAX_EN_ESPERA: el siguiente se avisa al instante.
+                en_espera = [modelo._EN_ESPERA.acquire(blocking=False) for _ in range(modelo.MAX_EN_ESPERA)]
+                try:
+                    inicio = time.monotonic()
+                    self.assertEqual(self._generar()['estado'], 'ocupado')
+                    self.assertLess(time.monotonic() - inicio, 0.2)
+                finally:
+                    for _ in en_espera:
+                        modelo._EN_ESPERA.release()
+        finally:
+            for _ in range(modelo.MAX_A_LA_VEZ):
+                modelo._SEMAFORO.release()
 
     def test_una_foto_que_no_sirve_se_avisa_sin_mostrar_nada(self):
         for causa in modelo.CAUSAS_DEL_CUARTO:

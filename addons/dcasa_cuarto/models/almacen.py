@@ -15,7 +15,7 @@ import logging
 import os
 from datetime import timedelta
 
-from odoo import api, fields, models, tools
+from odoo import SUPERUSER_ID, api, fields, models, tools
 from odoo.addons.dcasa_adjuntos_r2 import r2
 
 _logger = logging.getLogger(__name__)
@@ -55,7 +55,18 @@ class DcasaCuartoImagen(models.Model):
 
     @api.model
     def _dcasa_guardar(self, uso_id, token, tipo, datos, mime, horas):
-        """Guarda (o reemplaza) la imagen de esa vista y le pone su plazo."""
+        """Guarda (o reemplaza) la imagen de esa vista y le pone su plazo, en una transacción PROPIA que se confirma al
+        salir. La vista (``uso_id``) la creó ``_reservar`` en otra transacción, confirmada DESPUÉS de que empezó la de
+        la petición: en REPEATABLE READ (lo normal en Odoo) la petición no la ve y la llave foránea fallaba
+        («uso_id no existe»): cada vista real terminaba en «Ahora no podemos». En las pruebas no se notaba porque todas
+        las transacciones son una sola (``registry_enter_test_mode``); lo encontró la prueba de carga del 2026-12-10.
+        Devuelve el id de la fila."""
+        with self.env.registry.cursor() as cr:
+            return self.with_env(api.Environment(cr, SUPERUSER_ID, {}))._dcasa_guardar_aqui(
+                uso_id, token, tipo, datos, mime, horas)
+
+    @api.model
+    def _dcasa_guardar_aqui(self, uso_id, token, tipo, datos, mime, horas):
         existente = self.sudo().search([('uso_id', '=', uso_id), ('tipo', '=', tipo)])
         if existente:
             existente._dcasa_borrar()
@@ -71,7 +82,7 @@ class DcasaCuartoImagen(models.Model):
             if not self._permite_db():
                 raise RuntimeError('Sin R2 no se guardan fotos de clientes (DCASA_CUARTO_PERMITE_DB: solo desarrollo).')
             valores.update(donde='db', datos=datos)
-        return self.sudo().create(valores)
+        return self.sudo().create(valores).id
 
     @api.model
     def _dcasa_leer(self, token, tipo):

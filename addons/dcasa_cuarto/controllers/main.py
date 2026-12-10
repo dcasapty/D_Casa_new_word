@@ -32,6 +32,8 @@ MENSAJES = {
     'limite_general': 'Hoy hay mucha gente probando. Inténtalo más tarde o escríbenos por WhatsApp.',
     'no_fiel': 'No logramos una imagen que se vea bien con esta foto. Prueba con otra foto o escríbenos por WhatsApp.',
     'no_ahora': 'Ahora no podemos hacerlo. Inténtalo en un momento o escríbenos por WhatsApp.',
+    'ocupado': 'Hay mucha gente probando ahora mismo. Toca el botón otra vez en un minuto.',
+    'en_curso': 'Todavía estamos terminando tu imagen. Espera unos segundos y toca el botón otra vez.',
     'no_verifica': 'No pudimos confirmar que eres tú. Toca el botón otra vez.',
     'no_interior': 'Esa foto no parece de un cuarto. Prueba con una foto de tu habitación.',
     'hay_gente': 'Prueba con otra foto donde no salgan personas.',
@@ -46,6 +48,7 @@ def _json(datos, estado=200):
     respuesta = request.make_json_response(datos, status=estado)
     respuesta.headers['Cache-Control'] = 'no-store'
     respuesta.headers['X-Robots-Tag'] = 'noindex'
+    respuesta.headers['Referrer-Policy'] = 'no-referrer'   # la clave de la vista va en la dirección
     return respuesta
 
 
@@ -57,6 +60,7 @@ def _entero(texto):
 def _sin_cache(respuesta):
     respuesta.headers['Cache-Control'] = 'no-store'
     respuesta.headers['X-Robots-Tag'] = 'noindex'
+    respuesta.headers['Referrer-Policy'] = 'no-referrer'   # la clave de la vista va en la dirección
     return respuesta
 
 
@@ -102,8 +106,7 @@ class DcasaCuartoTienda(http.Controller):
         elegido = _entero(producto) or 0
         items = self._productos()
         elegida = next((i for i in items if i['producto'].id == elegido), None)
-        desde = desde if isinstance(desde, str) and Cuarto._foto_de(desde, request.env.user, request.session.sid) \
-            else None
+        desde = desde if Cuarto._puede_reusar(desde, request.env.user, request.session.sid) else None
         return _sin_cache(request.render('dcasa_cuarto.pagina', {
             'disponible': True, 'nombre': NOMBRE, 'mensaje': '', 'items': items, 'elegido': elegido,
             'elegida': elegida, 'desde': desde,
@@ -160,8 +163,10 @@ class DcasaCuartoTienda(http.Controller):
         listo = bool(uso) and uso.resultado == 'listo' and Cuarto._activa_para(request.env.user) and \
             bool(request.env['dcasa.cuarto.imagen']._dcasa_leer(clave, 'despues'))
         producto = uso.producto_id if listo else None
+        # La foto de «antes» (el cuarto tal cual, sin la cama) solo la ve quien la subió, no quien recibe el enlace.
+        propia = listo and Cuarto._es_de(uso, request.env.user, request.session.sid)
         return _sin_cache(request.render('dcasa_cuarto.resultado', {
-            'listo': listo, 'nombre': NOMBRE, 'clave': clave, 'producto': producto, 'aviso': AVISO_IA,
+            'listo': listo, 'propia': propia, 'nombre': NOMBRE, 'clave': clave, 'producto': producto, 'aviso': AVISO_IA,
             'horas': Cuarto._retencion_horas(), 'mensaje': MENSAJES['no_ahora'],
             'whatsapp_general': request.website._dcasa_whatsapp_url(
                 "Hola D'CASA, quiero ver cómo quedaría una cama en mi cuarto.")}))
@@ -171,11 +176,15 @@ class DcasaCuartoTienda(http.Controller):
     def imagen(self, clave, tipo, descargar=None, **kwargs):
         if tipo not in ('antes', 'despues') or not request.env['dcasa.cuarto']._activa_para(request.env.user):
             raise request.not_found()
+        if tipo == 'antes' and not request.env['dcasa.cuarto']._es_de(
+                self._vista(clave), request.env.user, request.session.sid):
+            raise request.not_found()   # el cuarto sin la cama es de quien lo subió: no viaja con el enlace
         datos = request.env['dcasa.cuarto.imagen']._dcasa_leer(clave, tipo)
         if not datos:
             raise request.not_found()
         cabeceras = [('Content-Type', datos[1]), ('Content-Length', str(len(datos[0]))), ('Cache-Control', 'no-store'),
-                     ('X-Robots-Tag', 'noindex'), ('X-Content-Type-Options', 'nosniff')]
+                     ('X-Robots-Tag', 'noindex'), ('X-Content-Type-Options', 'nosniff'),
+                     ('Referrer-Policy', 'no-referrer')]
         if descargar:
             cabeceras.append(('Content-Disposition', 'attachment; filename="mi-cuarto-dcasa.jpg"'))
         return request.make_response(datos[0], headers=cabeceras)
@@ -197,7 +206,7 @@ class DcasaCuartoTienda(http.Controller):
         if donde == 'comprar':
             return _sin_cache(request.redirect(enlace))
         absoluto = request.website.get_base_url() + enlace
-        texto = WHATSAPP % (producto.name, NOMBRE, absoluto)
+        texto = WHATSAPP % (producto._dcasa_nombre_cliente(), NOMBRE, absoluto)
         return _sin_cache(request.redirect(request.website._dcasa_whatsapp_url(texto), local=False))
 
 

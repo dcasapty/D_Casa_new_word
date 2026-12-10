@@ -55,8 +55,27 @@ PROVEEDOR_DE_FABRICA = 'muse'
 TIMEOUT_CUARTO = (3.05, 55)
 # La imagen del resultado viaja en base64 dentro de la respuesta (más que los 256 KB de las demás rutas del panel).
 MAX_RESPUESTA_CUARTO = 8 * 1024 * 1024
-MAX_A_LA_VEZ = 2
+# Cuántas vistas a la vez por proceso (en producción hay uno solo: workers = 0). Casi todo el tiempo de una vista es
+# esperar al Worker; lo que cuida es la memoria (cada foto abierta) y las conexiones a la base (el pool es de 16 para
+# toda la tienda). Quien llega con los cupos llenos ESPERA su turno un rato corto, y solo unos pocos a la vez: la prueba
+# de carga del 2026-12-10 mostró que con «rechazo al instante» la tercera persona que tocaba recibía «Ahora no podemos».
+MAX_A_LA_VEZ = 3
+MAX_EN_ESPERA = 3
+ESPERA_TURNO_S = 15
 _SEMAFORO = threading.BoundedSemaphore(MAX_A_LA_VEZ)
+_EN_ESPERA = threading.BoundedSemaphore(MAX_EN_ESPERA)
+
+
+def _tomar_turno():
+    """``True`` si tomó un cupo (al instante o tras esperar hasta ``ESPERA_TURNO_S``); ``False`` si está lleno."""
+    if _SEMAFORO.acquire(blocking=False):
+        return True
+    if not _EN_ESPERA.acquire(blocking=False):
+        return False
+    try:
+        return _SEMAFORO.acquire(timeout=ESPERA_TURNO_S)
+    finally:
+        _EN_ESPERA.release()
 CERROJO_TOPES = 0x0DCA5F071
 INTENTOS_MAXIMOS = 2
 # Lo que el Worker puede contestar cuando no hace la imagen (lista cerrada; lo demás se cuenta como «no_ahora»).
@@ -319,7 +338,8 @@ class DcasaCuarto(models.AbstractModel):
     @api.model
     def _dcasa_generar(self, website, usuario, sesion, conexion, producto_id, foto_base64):
         """``{estado, token?, tope?, causa?}``. Estados: ``listo`` | ``reintentar`` | ``apagado`` | ``producto`` |
-        ``formato`` | ``limite`` | ``no_sirve`` | ``no_fiel`` | ``no_ahora``. Nunca lanza por culpa del Worker."""
+        ``formato`` | ``limite`` | ``no_sirve`` | ``no_fiel`` | ``no_ahora`` |
+        ``ocupado`` (los cupos a la vez, llenos). Nunca lanza por culpa del Worker."""
         if not self._activa_para(usuario):
             return {'estado': 'apagado'}
         producto = self._producto_elegible(website, producto_id)
@@ -329,9 +349,9 @@ class DcasaCuarto(models.AbstractModel):
         if not foto:
             return {'estado': 'formato'}
         # El semáforo cubre también la decodificación de la imagen (es lo que más memoria usa).
-        if not _SEMAFORO.acquire(blocking=False):
+        if not _tomar_turno():
             _logger.info('Previsualiza tu cuarto: ya hay %s vistas a la vez en este proceso.', MAX_A_LA_VEZ)
-            return {'estado': 'no_ahora'}
+            return {'estado': 'ocupado'}
         try:
             try:
                 cuarto, _mime = guardia.preparar_cuarto(foto[0])
@@ -378,6 +398,15 @@ class DcasaCuarto(models.AbstractModel):
         return False
 
     @api.model
+    def _puede_reusar(self, token, usuario, sesion):
+        """¿Hay foto vigente de esa vista y es de esta persona? Sin bajar la foto (para pintar la página)."""
+        if not isinstance(token, str) or not token:
+            return False
+        uso = self.env['dcasa.cuarto.uso'].sudo().search([('token', '=', token)], limit=1)
+        return self._es_de(uso, usuario, sesion) and bool(self.env['dcasa.cuarto.imagen'].sudo().search_count(
+            [('uso_id', '=', uso.id), ('tipo', '=', 'antes'), ('vence_en', '>', fields.Datetime.now())]))
+
+    @api.model
     def _foto_de(self, token, usuario, sesion):
         """La foto del cuarto (base64) de una vista anterior de esta misma persona, para «Probar otra cama» sin
         subirla otra vez; ``None`` si no es suya, ya venció o no existe."""
@@ -391,13 +420,26 @@ class DcasaCuarto(models.AbstractModel):
 
     @api.model
     def _dcasa_reintentar(self, website, usuario, sesion, token):
-        """El segundo intento de una vista que no pasó la revisión: misma persona y misma foto, sin subirla otra vez."""
+        """El segundo intento de una vista que no pasó la revisión: misma persona y misma foto, sin subirla otra vez.
+
+        Se puede pedir más de una vez sin gastar de más (el navegador lo repite si se cortó la red o si la persona
+        canceló): el intento se TOMA en la base antes de llamar a la IA, así que dos pedidos a la vez no llaman dos
+        veces; si el intento ya terminó, contesta lo que salió (si salió bien, el resultado ya pagado no se pierde).
+        Auditoría final, 2026-12-10."""
         if not self._activa_para(usuario) or not isinstance(token, str):
             return {'estado': 'apagado'}
-        Uso = self.env['dcasa.cuarto.uso'].sudo()
-        uso = Uso.search([('token', '=', token), ('resultado', '=', 'reservado'), ('intentos', '=', 1)], limit=1)
+        uso = self.env['dcasa.cuarto.uso'].sudo().search([('token', '=', token)], limit=1)
+        uso.invalidate_recordset()   # el resultado lo anota otra transacción: se lee de la base, no de la memoria
         if not self._es_de(uso, usuario, sesion):
-            return {'estado': 'formato'}   # no es de esta persona, o ya se usó: se empieza de nuevo
+            return {'estado': 'formato'}   # no es de esta persona: se empieza de nuevo
+        if uso.resultado == 'listo':
+            return {'estado': 'listo', 'token': token}
+        if uso.resultado == 'no_fiel':
+            return {'estado': 'no_fiel'}
+        if uso.resultado == 'rechazada':
+            return {'estado': 'no_sirve', 'causa': uso.motivo}
+        if uso.resultado != 'reservado':
+            return {'estado': 'no_ahora'}
         producto = self._producto_elegible(website, uso.producto_id.id)
         cuarto = self.env['dcasa.cuarto.imagen']._dcasa_leer(token, 'antes')
         if not producto or not cuarto:
@@ -406,22 +448,33 @@ class DcasaCuarto(models.AbstractModel):
             nuestro, _mime = guardia.preparar_producto(base64.b64decode(producto.image_1024 or b''))
         except Exception:  # noqa: BLE001
             return {'estado': 'producto'}
-        if not _SEMAFORO.acquire(blocking=False):
-            return {'estado': 'no_ahora'}
+        if not _tomar_turno():
+            return {'estado': 'ocupado'}
         try:
-            return self._intento(uso.id, token, cuarto[0], nuestro, 2)
+            if not self._tomar_segundo_intento(uso.id):
+                return {'estado': 'en_curso'}   # el primero todavía no termina, o el segundo ya está corriendo
+            return self._intento(uso.id, token, cuarto[0], nuestro, 2, contar=False)
         finally:
             _SEMAFORO.release()
 
     @api.model
-    def _intento(self, uso_id, token, cuarto, nuestro, intento):
+    def _tomar_segundo_intento(self, uso_id):
+        """Marca el segundo intento como tomado, en una transacción propia y de una sola vez (``UPDATE … RETURNING``):
+        de dos pedidos a la vez, solo uno lo consigue."""
+        with self.env.registry.cursor() as cr:
+            cr.execute("UPDATE dcasa_cuarto_uso SET intentos = 2 "
+                       "WHERE id = %s AND resultado = 'reservado' AND intentos = 1 RETURNING id", [uso_id])
+            return bool(cr.fetchone())
+
+    @api.model
+    def _intento(self, uso_id, token, cuarto, nuestro, intento, contar=True):
         # La vista ya está reservada (``_gasto_mes`` cuenta una llamada por cada vista en curso): no se suma otra.
         if not self._hay_presupuesto():
             self._anotar(uso_id, resultado='falla', motivo='tope_mes')
             self._apagar_por_tope()
             return {'estado': 'apagado'}
         respuesta = self._llamar_proveedor(cuarto, nuestro, intento)
-        self._anotar(uso_id, costo_usd=respuesta['costo_usd'], intentos=1)
+        self._anotar(uso_id, costo_usd=respuesta['costo_usd'], intentos=1 if contar else 0)
         if not respuesta['ok']:
             causa = respuesta['causa']
             if causa in CAUSAS_DEL_CUARTO:

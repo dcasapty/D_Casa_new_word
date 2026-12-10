@@ -186,6 +186,65 @@ Y de la parte de seguridad que el revisor dejó anotada:
 Capturas (base local de prueba, nada real): el antes en `pagina-*.png` / `resultado-*.png` y el después en `despues-*.png`
 de la carpeta temporal de la sesión; se rehacen con `ux/despues.js`.
 
+## Pruebas de carga, de red y auditoría final (2026-12-10)
+
+La dueña pidió «haz lo que tú puedas de tu lado» con las pruebas que faltaban, y una última auditoría de todo (experiencia,
+responsive, diseño, estructura, vistosidad). Se probó con un Odoo local de un solo proceso (`workers = 0`, como producción)
+y una IA falsa que tarda 3 s y dibuja la cama sobre la foto subida. Nada salió a internet ni se gastó.
+
+**La prueba de carga encontró una falla grave que ninguna prueba veía:** en el servidor de verdad **todas** las vistas
+terminaban en «Ahora no podemos». La foto se guardaba en otra transacción que no veía la fila de la vista (aún sin
+confirmar) y la base la rechazaba por llave foránea. Las pruebas de Odoo corren todo en una sola transacción y lo
+escondían. Arreglo: `_dcasa_guardar` abre su propio cursor y la fila de la vista ya está confirmada cuando llega;
+`tests/test_transacciones.py` lo reproduce con cursores de verdad.
+
+| Prueba | Resultado |
+|---|---|
+| 20 personas a la vez | 6 listas y 14 «Hay mucha gente probando ahora mismo» (antes: «Ahora no podemos»); ninguna espera pasa de ~7 s |
+| Una persona, 7 seguidas | 5 listas y luego el aviso del límite del día |
+| 12 en tandas de 2 | 12 listas |
+| Vista y «Busca con una foto» a la vez, sin sal del día | Sin errores; una sola sal |
+| 10 a la vez con tope del mes de US$0.03 | Exactamente 3 listas, gasto 0.03, y la herramienta se apagó sola |
+| Internet 4G simulado (iPhone 13) | Página lista para usar en ~8.5 s; de tocar el botón al resultado con imágenes, ~5.4 s (IA falsa de 3 s) |
+| Internet 3G simulado | Página lista en ~24 s (ver el dato aparte); de tocar al resultado, ~10.6 s |
+| Foto de 4000×3000 con rotación | Se achica en el teléfono a 768×1024 (~193 KB) en menos de 1 s y llega derecha |
+| Foto HEIC que el teléfono no abre | «Esa foto no la pudimos abrir. Tómala de nuevo con «Tomar una foto»…» |
+| Accesibilidad automática (axe-core) en la página, con un aviso y en el resultado | 0 fallas |
+| Se corta la red a mitad de la espera | «No pudimos conectarnos…», la capa se quita y el siguiente toque termina |
+| Compartir en un navegador que no comparte | Descarga la imagen |
+
+Cupos: 3 vistas a la vez y hasta 3 esperando su turno (máx. 15 s); la espera del navegador es de 90 s (debajo de los 100 s
+en que Cloudflare corta).
+
+**Auditoría final.** Arreglado, cada cosa con una prueba que falló antes:
+
+| Hallazgo | Arreglo |
+|---|---|
+| Con todo el catálogo, el paso 2 quedaba a decenas de pantallas | Se ven 8 camas y «Ver más camas (N)»; buscar mira todas |
+| Quien recibía el enlace del resultado veía y bajaba la foto original del cuarto | El «antes» solo lo ve quien lo subió (404 para los demás); el enlace solo lleva la imagen con la cama |
+| `/reintentar` repetido (corte de red, Cancelar) podía llamar dos veces a la IA o perder un resultado ya pagado | El segundo intento se toma en la base de una vez (`UPDATE … RETURNING`); si ya terminó, contesta lo que salió; si está en curso, «Todavía estamos terminando tu imagen…» |
+| Una página de error del servidor decía «revisa tu internet» | Dice «Ahora no podemos hacerlo…» (la red sí funcionó) |
+| Atrás desde el resultado volvía a la lista entera | La dirección guarda la cama elegida; vuelve con «Elegiste X» |
+| El botón flotante de WhatsApp tapaba botones y mensajes | No se muestra en estas páginas (ya tienen su WhatsApp) |
+| Precios sin «+ ITBMS» y nombres en mayúsculas de inventario | Como en la tienda: nombre del cliente, precio en Oswald azul y «+ ITBMS» |
+| Imágenes de las cartas borrosas en pantallas finas y con franjas | `srcset` con la de 512 px y fondo blanco |
+| Teléfono acostado: del resultado se veía una franja | La imagen cabe entera en la pantalla |
+| Títulos de los pasos en Anton mezclado | Oswald en caja alta; el paso 3 dice «Confirma y mira» |
+| Casilla del consentimiento pequeña; texto confuso | Todo el renglón se toca; «Tengo 18 años o más y acepto que mi foto se use solo para esta previsualización…» |
+| La clave de la vista podía viajar a otros sitios en el `Referer` | `Referrer-Policy: no-referrer` |
+| La página bajaba la foto entera de R2 solo para ver si existía | Lo comprueba sin bajarla (`_puede_reusar`) |
+
+**Quedan para que la dueña decida (diseño, con capturas):** el resultado en computadora a dos columnas, un control
+«antes/después» deslizable, una franja de 3 pasos al inicio, la espera con su propia foto, el botón de la ficha debajo del
+precio, y si el botón del resultado dice «Pedirla por WhatsApp» o el de la marca, «Escríbenos por WhatsApp».
+
+**Dato aparte:** en 3G la página tarda ~24 s en estar lista porque baja ~4.2 MB, igual que `/shop` (4.5 MB): son los
+archivos comunes del sitio (JS 2.5 MB, CSS 1.1 MB, traducciones 0.4 MB), medidos en local **sin compresión**; en
+producción Cloudflare los comprime. Esta herramienta no suma peso propio que se note.
+
+**No se pudo probar desde aquí:** Safari/iPhone de verdad (solo hay Chromium; se emuló el iPhone 13) y la IA real (falta la
+llave de Meta).
+
 ## Rutas y piezas
 
 `/previsualiza-tu-cuarto` (GET) · `/generar` (POST, con CSRF y Turnstile) · `/reintentar` (POST, con CSRF; exige ser de la misma persona) · `/resultado/<clave>` ·
