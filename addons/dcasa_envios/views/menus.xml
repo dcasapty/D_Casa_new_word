@@ -21,4 +21,11 @@
               action="accion_tarifa" sequence="3" groups="dcasa_base.group_gerencia,base.group_system"/>
     <menuitem id="menu_envios_promocion" name="Promoción de envío" parent="dcasa_contabilidad.menu_envios_root"
               action="accion_promocion" sequence="4" groups="dcasa_base.group_gerencia,base.group_system"/>
+    <!-- El envío no es venta: lo que se le debe al chofer y sus ajustes (la dueña, 2026-12-10). Gerencia y
+         contabilidad. -->
+    <menuitem id="menu_envios_por_pagar" name="Envíos por pagar" parent="dcasa_contabilidad.menu_envios_root"
+              action="accion_envios_por_pagar" sequence="5" groups="account.group_account_user"/>
+    <menuitem id="menu_envios_por_pagar_ajustes" name="Ajustes de envíos por pagar"
+              parent="dcasa_contabilidad.menu_envios_root" action="accion_envios_por_pagar_ajustes" sequence="6"
+              groups="account.group_account_user"/>
 </odoo>
