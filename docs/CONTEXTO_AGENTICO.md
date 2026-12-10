@@ -2447,3 +2447,26 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   prueba crea antes de medir. El combo de la web le suma 2 consultas por escritura, no una por línea.
 - **`TestCitasEnElNavegador` falla cerca de la medianoche de Panamá** («Got duplicate key in t-foreach: dia-», corrida
   a las 05:01 UTC) y pasa a otra hora: es de la hora del día, no del cambio que se prueba.
+
+### La revisión adversarial del combo en la web (2026-12-10)
+- **Un recálculo automático nunca toca un carrito con un pago en curso.** El monto de la transacción ya se fijó: si el
+  cron de la campaña reprecia el carrito mientras el cliente está en la página de Tilopay (transacción en borrador) o
+  con un pago pendiente, el pedido y el pago dejan de cuadrar. La regla vive en un solo lugar,
+  `sale.order._dcasa_pago_en_curso()` (`website_dcasa/models/campana.py`: transacción pendiente, autorizada o hecha, o
+  en borrador de menos de 2 horas), y la usan el cron de la campaña y el envío (`dcasa_ubicacion`). El checkout sí
+  reprecia: el pago nuevo se crea con el total nuevo.
+- **«Actualizar precios» en un pedido web ya enviado reprecia pieza por pieza** (`_get_update_prices_lines`): las dos
+  piezas de un combo se congelan juntas o ninguna, o la cama baja y el colchón se queda en su precio de combo.
+- **Un gancho heredado en dos módulos corre dos veces** (`_dcasa_validar_tope_del_pedido` en `dcasa_envios` y en
+  `dcasa_catalogo`): el primero que rearma los combos lo avisa con una bandera interna de contexto (`COMBOS_AL_DIA`, con
+  el centinela `INTERNO`, que no llega por RPC) y el segundo no lo repite.
+- **La caché del borde se marca por la ficha que cambia, no por la que lo muestra.** El combo de la cama muestra el
+  precio y las existencias de sus colchones: un cambio en el colchón marca también las camas que lo tienen en su combo
+  (`_con_camas_del_combo` en `dcasa_tienda_borde/models/marcas.py`). Un campo nuevo que la ficha pinta va a
+  `CAMPOS_PLANTILLA` con su prueba.
+- **En Odoo 19, buscar por un Many2many le suma el `domain` del campo** (`_get_query_for_condition_value`): `search(
+  [('dcasa_campana_combo_colchon_ids', 'in', ids)])` solo encuentra productos que hoy son colchones. Para saber quién
+  está en la lista, se lee la tabla de la relación (con `flush_model` antes).
+- **Lo que ofrecen Andrés y Juan se le pregunta al carrito**, no se calcula aparte: con un color que cuesta más
+  (`price_extra`) el carrito no aplicaba el combo y la ficha corta sí lo ofrecía. `_dcasa_combo_colchones_que_aplican`
+  usa el mismo cálculo que cobra.

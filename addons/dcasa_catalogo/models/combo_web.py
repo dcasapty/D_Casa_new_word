@@ -95,6 +95,23 @@ class ProductProduct(models.Model):
             valores['fiscal_position_id'] = posicion.id
         return self.env['sale.order'].sudo().new(valores)
 
+    def _dcasa_combo_colchones_que_aplican(self, carrito):
+        """Los colchones del combo de la campaña con los que el carrito de la tienda (``carrito``, de
+        ``_dcasa_combo_web_carrito``) cobraría el combo con esta cama (variante): el mismo cálculo del carrito
+        (``_dcasa_combo_precios`` con la cama). Vacío si ninguno: p. ej. un color que cuesta más y deja el precio de
+        campaña de la cama en el total del combo o encima (Juan y Andrés no lo ofrecen ahí; revisión, 2026-12-10)."""
+        self.ensure_one()
+        cama = self.sudo()
+        vigente = cama.product_tmpl_id._dcasa_oferta_de_combo_vigente(carrito.website_id)
+        if not vigente or cama.dcasa_tipo_combo != 'cama' or not cama._dcasa_oferta_de_combo(carrito):
+            return self.browse()
+        aplican = self.browse()
+        for colchon in vigente['colchones'].sudo():
+            fila = carrito._dcasa_combo_precios(colchon, cama=cama)
+            if fila.get('oferta') and fila.get('precio_combo'):
+                aplican |= colchon
+        return aplican
+
     def _dcasa_combo_web_agregable(self, sitio):
         """¿La tienda deja agregar esta variante al carrito en un clic, ahora? Las reglas del «Agregar» de un clic
         (``_dcasa_compra_directa`` o ``_dcasa_variante_directa``: nada más que escoger), las de Odoo (publicada, a la

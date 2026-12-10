@@ -84,6 +84,8 @@ TIPOS = [('cama', 'Cama'), ('colchon', 'Colchón')]
 ATRIBUTOS_DE_MEDIDA = ('tamano', 'medida')
 SIN_RECALCULAR = 'dcasa_combo_sin_recalcular'
 SIN_PRECIO_COMBO = 'dcasa_combo_sin_precio'
+# (INTERNO) quien mide el tope ya dejó los combos al día en este mismo cambio de líneas (dcasa_envios): no se repite.
+COMBOS_AL_DIA = 'dcasa_combo_ya_al_dia'
 QUITANDO = 'dcasa_combo_quitando'   # (INTERNO, ids) de las líneas que se están quitando: ya no cuentan para emparejar
 # Los pone el emparejamiento; escritos desde afuera (pantalla, RPC, Brian) no se guardan.
 CAMPOS_DEL_SISTEMA = frozenset({'dcasa_combo_con_precio', 'dcasa_combo_ahorro_unitario', 'dcasa_combo_sin_campana',
@@ -554,8 +556,11 @@ class SaleOrder(models.Model):
             'dcasa_apartado_vence' in self._fields and self.dcasa_apartado_vence)
 
     def _dcasa_pedido_web_cerrado(self):
-        """Pedido de la tienda que ya no es carrito (apartado, pago pendiente, confirmado o cancelado): sus combos no se
-        vuelven a emparejar ni a recalcular. Lo que se cobra es lo que el cliente vio al pagar."""
+        """Pedido de la tienda que ya no es carrito (apartado, enviado —Odoo lo pasa a «enviado» al procesar un pago
+        pendiente—, confirmado o cancelado): sus combos no se vuelven a emparejar ni a recalcular, y «Actualizar
+        precios» no toca la cama ni el colchón de un combo de la campaña (``_get_update_prices_lines``). Lo que se cobra
+        es lo que el cliente vio al pagar. Un carrito con un pago en curso que Odoo todavía deja en borrador sigue
+        siendo carrito, pero el cron de la campaña no lo toca (website_dcasa, ``_dcasa_pago_en_curso``)."""
         self.ensure_one()
         return bool(self.website_id) and not self._dcasa_carrito_con_combo_de_campana()
 
@@ -662,6 +667,8 @@ class SaleOrder(models.Model):
             # Lo que esa cama PIERDE por unidad al entrar al combo: su precio sin campaña menos el de campaña. En el
             # carrito no hay combo de siempre: la cama nunca sale de su campaña.
             pierde[clave(linea)] = linea._dcasa_pierde_por_la_campana() if hay_campana and not web else 0.0
+            if oferta and web:
+                oferta = linea._dcasa_oferta_con_su_precio(oferta)
             if oferta:
                 ofertas[clave(linea)] = oferta
         return por_clave, camas, pierde, ofertas
@@ -852,11 +859,11 @@ class SaleOrder(models.Model):
         dos, y agregar un segundo colchón le quitaba el combo al primero. Partir nunca sube el total: las mismas
         unidades, unas al precio del combo y las demás al precio que ya tenían.
 
-        Solo en un carrito abierto y cuando lo cambia el propio cliente (un visitante o un cliente con cuenta): el
-        cron de la campaña y el equipo no parten líneas (cambiar una cantidad deja anotado quién tocó el carrito,
-        dcasa_base). Partir lo hace el sistema (``sudo``, sin volver a medir el tope a la mitad). ¿Partió?"""
+        En todo carrito abierto de la tienda, lo cambie quien lo cambie (el cliente, un empleado que compra en la
+        tienda, el cron): una línea con precio a mano no se parte (``_dcasa_se_puede_partir``). Partir lo hace el
+        sistema (``sudo``, con el precio del sistema y sin volver a medir el tope a la mitad). ¿Partió?"""
         self.ensure_one()
-        if not self._dcasa_carrito_con_combo_de_campana() or not self.env.user.share:
+        if not self._dcasa_carrito_con_combo_de_campana():
             return False
         partio = False
         for _vuelta in range(len(lineas) + 1):
@@ -898,6 +905,19 @@ class SaleOrder(models.Model):
             partio = True
         return partio
 
+    def _get_update_prices_lines(self):
+        """«Actualizar precios» (y todo lo que recalcula la tarifa) en un pedido de la tienda que ya no es carrito: la
+        cama y el colchón de un combo de la campaña se quedan como los aceptó el cliente. Solo el colchón congelado y la
+        cama a precio de hoy daban una mezcla que nadie vio (revisión del combo en la web, 2026-12-10)."""
+        lineas = super()._get_update_prices_lines()
+        congeladas = self.env['sale.order.line']
+        for orden in self.filtered(lambda o: o.website_id and o._dcasa_pedido_web_cerrado()):
+            colchones = orden.order_line.filtered(
+                lambda ln: ln.dcasa_combo_cama_id and ln.dcasa_combo_con_precio
+                and float_compare(ln.dcasa_combo_precio_campana, 0.0, precision_digits=4) > 0)
+            congeladas |= colchones | colchones.dcasa_combo_cama_id
+        return lineas - congeladas
+
     def _dcasa_recalcular_combos(self, sin=None):
         """Deja cada colchón con su cama y su precio al día después de un cambio de líneas.
 
@@ -927,10 +947,18 @@ class SaleOrder(models.Model):
                 linea.with_context(**_interno(sin_recalcular=True, quitando=(sin or vacia).ids))._dcasa_combo_al_dia(
                     cama, con_precio, linea in en_combo, precios.get(linea, 0.0))
 
+    def _dcasa_combos_ya_al_dia(self):
+        """La venta con la marca de que sus combos ya se armaron en este cambio de líneas (dcasa_envios los arma antes
+        de revisar la promoción del envío): ``_dcasa_validar_tope_del_pedido`` no los vuelve a armar."""
+        return self.with_context(**{COMBOS_AL_DIA: INTERNO})
+
     def _dcasa_validar_tope_del_pedido(self, antes=None):
         # dcasa_base mide el tope al crear, cambiar o quitar líneas: antes, cada colchón queda con su precio justo
         # (si se quitó la cama, el colchón ya volvió a su precio normal y no se cuenta como rebaja de la vendedora).
-        self._dcasa_recalcular_combos()
+        # Una sola vez por cambio: si dcasa_envios ya los puso al día (antes de revisar la promoción del envío), no se
+        # repite (revisión del combo en la web, 2026-12-10).
+        if not es_interno(self.env, COMBOS_AL_DIA):
+            self._dcasa_recalcular_combos()
         return super()._dcasa_validar_tope_del_pedido(antes)
 
     # --- El carrito de la tienda: el combo de la campaña al día en cada camino que recalcula precios ---------------
@@ -1449,6 +1477,18 @@ class SaleOrderLine(models.Model):
         if not self.product_id or self.product_uom_id != self.product_id.uom_id:
             return None
         return self.product_id._dcasa_oferta_de_combo(self.order_id, self._get_order_date())
+
+    def _dcasa_oferta_con_su_precio(self, oferta):
+        """En el carrito de la tienda, la oferta del combo con el precio que la cama TIENE en su línea (el que ve el
+        cliente), no el de campaña de hoy: si Gerencia cambia el precio de campaña con la cama ya en el carrito, el
+        colchón se calcula contra lo que se cobra y el par suma el total del combo hasta que el cron o el checkout
+        ponen la cama al día (revisión del combo en la web, 2026-12-10). Un precio a mano o con descuento: el de
+        campaña, como siempre."""
+        self.ensure_one()
+        moneda = self.currency_id or self.order_id.currency_id
+        if self.discount or self._dcasa_precio_a_mano() or moneda.compare_amounts(self.price_unit, 0.0) <= 0:
+            return oferta
+        return {**oferta, 'cama': self.price_unit}
 
     def _dcasa_precio_combo(self):
         """El precio en combo que le toca a esta línea (moneda de la venta, sin ITBMS) o ``None``: es un colchón con

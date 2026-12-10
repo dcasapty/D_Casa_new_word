@@ -1234,20 +1234,32 @@ línea del colchón dice **«Combo de la … · te ahorras $X»** y el total es 
   quitar la cama, al recalcular la tarifa, en el checkout y al pagar (Tilopay y Yappy cobran el total del pedido). Si
   la campaña termina o Gerencia cambia o quita el combo, el carrito abierto vuelve a sus precios en el siguiente
   recálculo (el cron de la campaña también lo hace: la firma de la campaña incluye ahora los combos).
-- **Un pedido de la web que ya no es carrito** (apartado, pago en curso, confirmado) se queda como lo aceptó el
-  cliente.
+- **Un pedido de la web que ya no es carrito** (apartado, confirmado) se queda como lo aceptó el cliente; si alguien
+  le da «Actualizar precios», la cama y el colchón del combo se quedan como estaban (el resto sí se actualiza).
+- **Un carrito con un pago en curso** (transacción pendiente, autorizada o hecha, o en borrador de menos de 2 horas,
+  la misma regla del envío) no lo toca el cron de la campaña: el cliente paga lo que vio. Si vuelve a pagar, el
+  checkout lo pone al día y el pago nuevo cobra el total nuevo.
+- **El colchón se arma contra el precio de la cama en el carrito**: si Gerencia cambia el precio de campaña de la cama
+  con el carrito abierto, el par sigue sumando el total del combo hasta que el checkout ponga las dos piezas al día.
+- **Partir la línea** pasa en cualquier carrito de la web (también el de un empleado o el que toca el cron), menos con
+  una línea de precio puesto a mano.
+- **Andrés y Juan** (`combo_de_campana`) solo ofrecen el combo con las medidas, colores y colchones con que el carrito
+  lo cobra: si un color cuesta más y el combo ya no ahorra, lo dicen («Solo con las variantes…»).
+- **La ficha guardada en el borde** (tienda rápida) se renueva al cambiar el combo de la cama (total o colchones) y al
+  cambiar el precio, la publicación o las existencias de uno de sus colchones.
 - Comisión web y puntos de Socios se calculan sobre lo facturado: el combo no se cuenta dos veces.
 
 Lo que todavía no hace (2026-12-10):
 - **Queen y el combo de siempre**: si un colchón tiene un combo de siempre más barato que el de la campaña, la
   cotización usa el de siempre y la web el de la campaña (más caro que la cotización, nunca más que las piezas).
-- **Partir la línea** solo pasa con lo que hace el visitante: si el equipo toca el carrito o lo hace el cron, la línea
-  de colchones no se parte (el combo se aplica si cabe entera).
 - **Abrir /shop/cart** no recalcula: lo hacen el checkout, el pago, cualquier cambio del carrito y el cron.
 - Tras partir, pueden quedar **dos filas del mismo colchón** (una en combo y otra a su precio).
 - Con el sitio en **precios con ITBMS incluido**, el bloque de la ficha no sale.
-- **Caché del borde**: la ficha de un visitante anónimo puede tardar en mostrar un cambio de combo hasta que caduque la
-  caché (`dcasa_tienda_borde` no la purga por los campos del combo).
+- **Un carrito con un pago en curso** se queda con los precios de cuando empezó el pago hasta que el cliente vuelva al
+  checkout (si la campaña terminó en medio, ese pago cobra el precio con el que empezó).
+- **Rapidez del carrito** (pendiente de la revisión, 2026-12-10): los combos se arman una sola vez por cambio de líneas,
+  pero el emparejamiento no se guarda entre cambios y agregar un colchón con la cama en el carrito hace bastantes más
+  consultas que sin ella (la revisión midió 110 contra 35; no se volvió a medir después del arreglo).
 
 Pruebas: `addons/dcasa_catalogo/tests/test_combo_web.py` (carrito, ficha, botón y pago) y
 `addons/dcasa_brian_tienda/tests/test_combo_de_campana.py` (el chat). Capturas:

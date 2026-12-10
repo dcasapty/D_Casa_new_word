@@ -108,3 +108,33 @@ class TestPrecioDeCampanaEnLaFicha(TransactionCase):
         ficha = self.herramientas._j_ficha_corta(cama, '')
         self.assertIsNone(ficha['combo_de_campana'])
         self.assertEqual(ficha['combo']['precio'], 699.99)
+
+    def test_el_combo_de_la_campana_solo_con_las_variantes_en_que_el_carrito_lo_cobra(self):
+        """Revisión del combo en la web (2026-12-10): un color que cuesta más puede dejar el precio de campaña de la
+        cama en el total del combo o encima; ahí el carrito no lo cobra y Juan y Andrés no lo ofrecen."""
+        hoy = fields.Date.context_today(self.campana)
+        self.campana.write({'fecha_inicio': hoy - timedelta(days=1), 'fecha_fin': hoy + timedelta(days=1)})
+        color = self.env['product.attribute'].create({
+            'name': 'Color ficha combo', 'create_variant': 'always',
+            'value_ids': [Command.create({'name': 'Negro'}), Command.create({'name': 'Blanco'})]})
+        cama = self.env['product.template'].create({
+            'name': 'CAMA FICHA COMBO KING COLORES', 'list_price': 400.0, 'is_published': True, 'sale_ok': True,
+            'attribute_line_ids': [Command.create({'attribute_id': color.id,
+                                                   'value_ids': [Command.set(color.value_ids.ids)]})]})
+        colchon = self.env['product.product'].create({
+            'name': 'COLCHON FICHA COMBO KING COLORES', 'list_price': 280.0, 'is_published': True, 'sale_ok': True})
+        valores = cama.attribute_line_ids.product_template_value_ids
+        negro = cama.product_variant_ids.filtered(lambda v: v.product_template_attribute_value_ids.name == 'Negro')
+        cama.write({'dcasa_black_weekend': True, 'dcasa_campana_precio': 385.0})
+        cama.write({'dcasa_campana_combo_precio': 600.0, 'dcasa_campana_combo_colchon_ids': [Command.set(colchon.ids)]})
+        combo = self.herramientas._j_combo_de_campana(cama)
+        self.assertNotIn('variantes', combo, 'con las dos variantes el combo vale para toda la cama')
+        valores.filtered(lambda v: v.name == 'Blanco').price_extra = 300.0   # blanco en campaña: 685, más que 600
+        cama.product_variant_ids.invalidate_recordset()
+        combo = self.herramientas._j_combo_de_campana(cama)
+        self.assertEqual([v['producto_id'] for v in combo['variantes']], negro.ids)
+        self.assertIn('«variantes»', combo['nota'])
+        self.assertEqual([c['producto_id'] for c in combo['colchones']], colchon.ids)
+        valores.filtered(lambda v: v.name == 'Negro').price_extra = 300.0
+        cama.product_variant_ids.invalidate_recordset()
+        self.assertIsNone(self.herramientas._j_combo_de_campana(cama), 'sin variante que lo cobre, no hay combo')
