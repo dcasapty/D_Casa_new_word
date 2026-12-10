@@ -232,3 +232,82 @@ class TestMuchasCamasEnElNavegador(HttpCase):
 
     def test_se_ven_ocho_y_ver_mas_muestra_el_resto(self):
         self.browser_js('/previsualiza-tu-cuarto', CODIGO_MUCHAS, timeout=60)
+
+
+CODIGO_RESULTADO = """
+(async () => {
+    const esperar = async (fn, que) => {
+        for (let i = 0; i < 150; i++) { const r = fn(); if (r) { return r; } await new Promise((ok) => setTimeout(ok, 100)); }
+        throw new Error('No pasó: ' + que);
+    };
+    const imagen = document.querySelector('.o_dcasa_cuarto_despues img');
+    await esperar(() => imagen.complete && imagen.naturalWidth, 'la imagen del resultado');
+    await new Promise((ok) => setTimeout(ok, 300));
+    const caja = (s) => document.querySelector(s).getBoundingClientRect();
+    const img = caja('.o_dcasa_cuarto_despues img');
+    const titulo = caja('.o_dcasa_cuarto_pagina h1');
+    const precio = caja('.o_dcasa_cuarto_resultado_precio');
+    const whatsapp = caja('.o_dcasa_cuarto_principal');
+    const ia = caja('.o_dcasa_cuarto_ia');
+    const alto = window.innerHeight;
+    if (DOS_COLUMNAS) {
+        if (!(img.right <= whatsapp.left && img.right <= titulo.left)) { throw new Error('En pantalla ancha la imagen no queda a la izquierda del texto'); }
+        if (whatsapp.bottom > alto) { throw new Error('En pantalla ancha WhatsApp queda fuera de la pantalla: ' + whatsapp.bottom + ' > ' + alto); }
+        if (img.bottom > alto + 1) { throw new Error('La imagen no cabe entera: ' + img.bottom + ' > ' + alto); }
+        if (precio.top - titulo.bottom > 80) { throw new Error('Hueco entre el título y el precio: ' + (precio.top - titulo.bottom)); }
+    } else {
+        if (!(titulo.bottom <= img.top && precio.bottom <= img.top)) { throw new Error('En el celular el título y el precio no van sobre la imagen'); }
+        if (!(img.bottom <= ia.top && ia.bottom <= whatsapp.top)) { throw new Error('En el celular el orden no es imagen, aviso, WhatsApp'); }
+        if (img.width < window.innerWidth * 0.8) { throw new Error('En el celular la imagen no ocupa el ancho'); }
+    }
+    console.log('test successful');
+})();
+"""
+
+
+@tagged('post_install', '-at_install')
+class TestResultadoEnComputadora(HttpCase):
+    """El resultado a dos columnas desde 768 px (la dueña, 2026-12-10): imagen a la izquierda, entera, y a la derecha el
+    título, el precio y WhatsApp sin bajar. Antes, la imagen quedaba angosta en un recuadro ancho y WhatsApp debajo."""
+    browser_size = '1366x768'
+    dos_columnas = True
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import io
+
+        from PIL import Image, ImageDraw
+        categoria = cls.env.ref('website_dcasa.public_category_recamaras')
+        cls.cama = cls.env['product.template'].sudo().create({
+            'name': 'CAMA RESULTADO', 'list_price': 100.0, 'sale_ok': True, 'is_published': True,
+            'public_categ_ids': [(6, 0, categoria.ids)], 'dcasa_cuarto_apto': True})
+        cls.env['ir.config_parameter'].sudo().set_param('dcasa_cuarto.modo', 'publico')
+        uso = cls.env['dcasa.cuarto.uso'].sudo().create({
+            'token': 'resultado-en-pantalla', 'resultado': 'listo', 'producto_id': cls.cama.id})
+        foto = Image.new('RGB', (900, 1200), (200, 205, 210))   # vertical, como la de un celular
+        ImageDraw.Draw(foto).rectangle([200, 700, 700, 1000], fill=(120, 70, 30))
+        crudo = io.BytesIO()
+        foto.save(crudo, 'JPEG')
+        cls.env['dcasa.cuarto.imagen'].sudo().create({
+            'uso_id': uso.id, 'tipo': 'despues', 'mime': 'image/jpeg', 'donde': 'db', 'datos': crudo.getvalue(),
+            'vence_en': '2099-01-01 00:00:00'})
+
+    def test_el_resultado_se_acomoda_a_la_pantalla(self):
+        codigo = CODIGO_RESULTADO.replace('DOS_COLUMNAS', 'true' if self.dos_columnas else 'false')
+        self.browser_js('/previsualiza-tu-cuarto/resultado/resultado-en-pantalla', codigo, timeout=60)
+
+
+@tagged('post_install', '-at_install')
+class TestResultadoEnTablet(TestResultadoEnComputadora):
+    allow_inherited_tests_method = True   # Odoo solo corre las pruebas heredadas con esto
+    browser_size = '810x1080'
+    dos_columnas = True
+
+
+@tagged('post_install', '-at_install')
+class TestResultadoEnCelular(TestResultadoEnComputadora):
+    allow_inherited_tests_method = True   # Odoo solo corre las pruebas heredadas con esto
+    browser_size = '390x844'
+    touch_enabled = True
+    dos_columnas = False

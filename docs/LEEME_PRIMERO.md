@@ -110,6 +110,13 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (SIN desplegar)
+- La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora
+  y tablet** para el resultado. Hecho, con pruebas en navegador a 1366/810/390 px. Le dijo «no» a poner el límite de
+  velocidad en Cloudflare por ahora: no se toca.
+- Trampa nueva: Odoo NO corre las pruebas heredadas de otra clase salvo con `allow_inherited_tests_method = True`.
+- Falta su «sí» a estas capturas; sigue sin desplegar.
+
 ### 2026-12-10 (después): «Previsualiza tu cuarto»: auditorías 4 (seguridad y dinero) y 5 (diseño) (SIN desplegar)
 - **Pedido de la dueña:** «Repite dos auditorías más». Dos revisores en frío, por separado.
 - **Seguridad y dinero (4):** sin píxel de Meta en estas páginas; fotos con un lado absurdo rechazadas antes de abrirlas; EXIF

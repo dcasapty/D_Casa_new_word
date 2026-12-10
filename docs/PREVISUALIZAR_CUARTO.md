@@ -299,6 +299,15 @@ libsass no lo entiende: **todo el sitio** se quedaba sin estilos nuevos («Error
 estilos; ahora sí (`test_los_estilos_del_sitio_compilan`, como en «Busca con una foto»). Arreglado con `unquote(...)`.
 Nunca llegó a producción.
 
+## Resultado a dos columnas en tablet y computadora (2026-12-10)
+
+La dueña vio las capturas en computadora, tablet y celular y pidió «las dos columnas en computadora y tablet». Desde
+768 px de ancho, el resultado va con la imagen a la izquierda (entera en la pantalla al abrir) y a la derecha el título,
+la cama, el precio con «+ ITBMS», el aviso de IA, «Pedirla por WhatsApp» y los demás botones, sin bajar; la foto de
+«antes» y el aviso de las 24 horas debajo, a la derecha. En el celular no cambió nada. Pruebas en navegador a 1366,
+810 y 390 px (`TestResultadoEn*`); las de computadora y tablet fallaban con el diseño anterior. Las capturas usan el
+catálogo real en una base local y una cama pegada a mano en un cuarto dibujado (la IA real aún no está conectada).
+
 ## Rutas y piezas
 
 `/previsualiza-tu-cuarto` (GET) · `/generar` (POST, con CSRF y Turnstile) · `/reintentar` (POST, con CSRF; exige ser de la misma persona) · `/resultado/<clave>` ·

@@ -433,6 +433,82 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     }
 }
 
+// Celular: una columna, en este orden: título, cama y precio; la imagen; el aviso, los botones y la foto de antes.
+// (En el HTML el texto va primero y la imagen después: así se lee igual con un lector de pantalla.)
+.o_dcasa_cuarto_resultado {
+    display: flex;
+    flex-direction: column;
+
+    > .o_dcasa_cuarto_resultado_lado {
+        display: contents;
+
+        > * {
+            order: 2;
+        }
+
+        > h1,
+        > .o_dcasa_cuarto_resultado_cama,
+        > .o_dcasa_cuarto_resultado_precio {
+            order: 0;
+        }
+    }
+
+    > .o_dcasa_cuarto_despues {
+        order: 1;
+    }
+
+    > .o_dcasa_cuarto_antes,
+    > .o_dcasa_cuarto_guardado {
+        order: 3;
+    }
+}
+
+// Tablet y computadora: dos columnas. La imagen a la izquierda, entera en la pantalla, y a la derecha el título, la
+// cama, el precio, el aviso de IA, los botones y la foto de antes (antes: la imagen angosta en un recuadro ancho y los
+// botones debajo, fuera de la pantalla).
+@media (min-width: 768px) {
+    .o_dcasa_cuarto_resultado {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr);
+        // La última fila es flexible: el alto de la imagen va ahí y no abre huecos entre lo de la derecha.
+        grid-template-rows: auto auto 1fr;
+        column-gap: clamp(1.5rem, 4vw, 3rem);
+        align-items: start;
+
+        > .o_dcasa_cuarto_antes {
+            grid-column: 2;
+            grid-row: 2;
+        }
+
+        > .o_dcasa_cuarto_guardado {
+            grid-column: 2;
+            grid-row: 3;
+        }
+
+        > .o_dcasa_cuarto_resultado_lado {
+            display: block;
+            grid-column: 2;
+            grid-row: 1;
+        }
+
+        > .o_dcasa_cuarto_despues {
+            grid-column: 1;
+            grid-row: 1 / span 3;
+            position: sticky;
+            top: 6.5rem;
+
+            img {
+                max-height: calc(100svh - 17rem);   // entera al abrir la página, contando el encabezado del sitio
+                min-height: 18rem;
+            }
+        }
+
+        .o_dcasa_cuarto_acciones {
+            max-width: none;
+        }
+    }
+}
+
 .o_dcasa_cuarto_antes {
     max-width: 14rem;
     margin: 1.5rem 0 .5rem;

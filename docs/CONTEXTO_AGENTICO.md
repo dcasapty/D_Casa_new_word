@@ -2433,3 +2433,7 @@ la cabecera antes de `load()`, y meter `exif_transpose` dentro del mismo `try`. 
 en la lista sin píxel y su segmento se tapa en los registros del borde aunque no tenga dígitos. Y otra vez la trampa de libsass: `min()`/`max()` con `calc()` o unidades mezcladas rompe TODO
 `web.assets_frontend`; va en `unquote("…")` y cada módulo con SCSS en el sitio lleva la prueba
 `test_los_estilos_del_sitio_compilan` (`_get_asset_bundle(...).preprocess_css()` sin `css_errors`; `css()` reusa la copia guardada y no ve el error).
+
+**Pruebas heredadas en Odoo (2026-12-10):** una clase de prueba que hereda de otra (p. ej. la misma prueba a otro
+`browser_size`) no corre los métodos heredados: el cargador de Odoo solo mira el `__dict__` de la clase, salvo que tenga
+`allow_inherited_tests_method = True`. Sin eso la corrida dice «OK» con menos pruebas: contar las que arrancan.
