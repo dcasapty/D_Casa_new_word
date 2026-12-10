@@ -68,7 +68,7 @@ describe("mensajes ilegibles (lo que llega y no se puede abrir)", () => {
   });
 
   it("una avalancha de ilegibles se avisa en pocos viajes (se juntan), nunca uno por mensaje", async () => {
-    const m = nuevo();
+    const m = nuevo({ deps: { ceder: async () => {} } }); // las tandas de 25 no esperan al bucle de eventos
     const sock = await conectado(m);
     sock.upsert(Array.from({ length: 40 }, (_, i) => ilegible(`AV${i}`)));
     await asentar();

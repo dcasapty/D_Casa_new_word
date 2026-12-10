@@ -31,6 +31,7 @@ import { ColaLlena, EsperaAgotada, crearCola } from "./lib/cola.mjs";
 import { validarEnviar } from "./lib/contrato.mjs";
 import { armarEntrante, descargarConTope } from "./lib/entrante.mjs";
 import { enviarSecuencia } from "./lib/envio.mjs";
+import { crearFiltroDeHistorial } from "./lib/historial.mjs";
 import { vigilarDescifrado } from "./lib/ilegibles.mjs";
 import { clasificarLlaves } from "./lib/llaves.mjs";
 import { LIMITE_SALIENTE, MIMES_SALIENTES, nombreSeguro } from "./lib/medios.mjs";
@@ -42,6 +43,13 @@ import { SALIDA_LLAVES, SALIDA_MEMORIA } from "./lib/salida.mjs";
 
 /** Cada cuánto se revisa a sí mismo. Mismo valor que VIGILANTE_MS en src/comun.ts. */
 export const VIGILANTE_MS = 30_000;
+
+/**
+ * De a cuántos mensajes se atiende un paquete grande. Baileys junta lo que llega al conectar y lo entrega de una sola vez
+ * (cientos de mensajes en un evento); repartirlo en tandas y ceder el turno entre una y otra deja que el proceso conteste su
+ * /estado y siga vivo para el vigilante del Durable Object.
+ */
+export const LOTE_ENTRANTES = 25;
 
 /**
  * Cuánto se le deja a un intento de conexión cuya conexión sigue VIVA (abriendo o abierta) antes de que el vigilante lo dé
@@ -190,6 +198,7 @@ export function conPlazo(promesa, ms, que) {
  *   },
  *   dormir?: (ms: number) => Promise<void>,
  *   azar?: () => number,
+ *   ceder?: () => Promise<void>,
  *   log?: { log: (...a: any[]) => void, error: (...a: any[]) => void },
  *   alObsoleto?: () => void,
  *   medidor?: ReturnType<typeof crearMedidor>,
@@ -210,10 +219,14 @@ export function crearNucleo(deps) {
   const graciaIntentoMs = deps.config?.graciaIntentoMs ?? GRACIA_INTENTO_MS;
   const dormir = deps.dormir ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)));
   const azar = deps.azar ?? Math.random;
+  /** Ceder el turno al bucle de eventos entre tandas (deja contestar /estado en medio de una avalancha). */
+  const ceder = deps.ceder ?? (() => new Promise((r) => setImmediate(r)));
   const log = deps.log ?? console;
   /** Antes de escribirle primero a alguien, comprobar que su número tenga WhatsApp (se apaga con VERIFICAR_NUMERO_FRIO=off). */
   const verificarFrios = deps.config?.verificarFrios !== false;
   const medidor = deps.medidor ?? crearMedidor();
+  /** Qué historial de WhatsApp se baja al conectar: solo lo chico y necesario (ver lib/historial.mjs). */
+  const historialQueSirve = crearFiltroDeHistorial(baileys.proto);
 
   // ── Contadores por ventana (últimos 15 min) para /estado ─────────────────
   // Solo números: nunca un texto, un número de teléfono ni una llave.
@@ -649,7 +662,9 @@ export function crearNucleo(deps) {
         // El de siempre, pero cuenta los mensajes que no se pudieron descifrar (lib/ilegibles.mjs).
         logger: loggerBaileys,
         browser: navegador,
+        // Reconexión LIVIANA: nada de historial viejo (ver lib/historial.mjs).
         syncFullHistory: false,
+        shouldSyncHistoryMessage: historialQueSirve,
         // No marcarse «en línea» al conectar: si el puente se anuncia en línea, el
         // teléfono de la dueña deja de sonar con los mensajes nuevos.
         markOnlineOnConnect: false,
@@ -733,7 +748,7 @@ export function crearNucleo(deps) {
     // contenedor no conoce a Juan: así el token de Juan no viaja hasta aquí.
     s.ev.on("messages.upsert", (/** @type {any} */ u) => {
       if (!vigente()) return;
-      alLlegarMensajes(s, u.messages ?? [], u.type);
+      alLlegarMensajes(s, u.messages ?? [], u.type, vigente);
     });
   }
 
@@ -1154,11 +1169,33 @@ export function crearNucleo(deps) {
   }
 
   /**
+   * Un paquete de mensajes de Baileys. Los paquetes chicos (lo normal: uno o dos mensajes) se atienden enseguida; uno grande
+   * —lo que se acumuló mientras el puente estaba desconectado— se atiende de a `LOTE_ENTRANTES`, cediendo el turno entre
+   * tandas para que el proceso siga contestando su /estado y nadie lo crea muerto.
+   *
+   * @param {any} s
+   * @param {any[]} mensajes
+   * @param {string} type
+   * @param {() => boolean} [vigente]  Si el socket dejó de ser el vigente, las tandas que faltan se descartan.
+   */
+  function alLlegarMensajes(s, mensajes, type, vigente = () => true) {
+    atenderTanda(s, mensajes.slice(0, LOTE_ENTRANTES), type);
+    if (mensajes.length <= LOTE_ENTRANTES) return;
+    (async () => {
+      for (let i = LOTE_ENTRANTES; i < mensajes.length; i += LOTE_ENTRANTES) {
+        await ceder();
+        if (!vigente()) return;
+        atenderTanda(s, mensajes.slice(i, i + LOTE_ENTRANTES), type);
+      }
+    })().catch((e) => anotarError("entrantes en tandas", e));
+  }
+
+  /**
    * @param {any} s
    * @param {any[]} mensajes
    * @param {string} type
    */
-  function alLlegarMensajes(s, mensajes, type) {
+  function atenderTanda(s, mensajes, type) {
     for (const msg of mensajes) {
       const decision = decidirUpsert(msg, type, {
         enviados: enviadosPorElBot,
