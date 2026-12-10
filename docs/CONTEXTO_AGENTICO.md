@@ -2413,3 +2413,19 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   Node (`/opt/node-tools/node_modules/playwright`); el login se envía con Enter (el botón es ambiguo).
 - **Una revisión adversarial se repite sobre los arreglos de la anterior**: la segunda encontró un caso nuevo que causó
   el propio arreglo (la oferta primero le quitaba la cama a un combo de siempre más barato).
+
+## Lo que enseñó subir Reyes a producción (2026-12-10)
+- **Todo método público nuevo va a `LISTA_BLANCA`** de `addons/dcasa_base/tests/test_superficie_rpc.py`, con la razón de
+  por qué es seguro. El primer CI de Reyes (68 minutos) cayó por eso solo: 1 fallo de 9515. Antes de empujar, correr
+  `scripts/test.sh dcasa_base` con `--test-tags /dcasa_base:TestSuperficieRpc` (tarda un minuto).
+- **Las herramientas nuevas del MCP no aparecen en una sesión que ya estaba abierta**: la lista se lee al conectar.
+  `poner_combo_de_campana` y `poner_precios_de_hoy` no se pudieron llamar; las de lectura sí devolvían los campos nuevos.
+  Salida que funcionó: una instrucción para Claude en Chrome con los 24 valores, y comprobar después cada producto por MCP.
+- **El MCP corta a unas 30 acciones por minuto** (también cuentan las que fallan): no lanzar más de 25 llamadas en
+  paralelo; si corta, esperar 80 segundos y seguir.
+- **El carrito de la web quedó fuera de los combos a propósito (D2) y la dueña lo vio enseguida**: si una regla de precio
+  existe en la cotización, preguntar desde el principio si también la quiere en el carrito y en el asistente de la web
+  (Andrés tiene su propio prompt en `juan/src/tienda/prompt.ts`, aparte del de Juan).
+- **El precio que viaja a una tarjeta se corta**: `brian_tienda.js` recorta `precio_texto` a 40 letras y espera que
+  termine en «+ ITBMS»; el sufijo «(precio de Oferta de Reyes…; el normal es …)» lo rompía. Lo que se le añade a un
+  texto que otro programa lee, se prueba también en ese programa.
