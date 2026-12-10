@@ -308,6 +308,9 @@ la cama, el precio con «+ ITBMS», el aviso de IA, «Pedirla por WhatsApp» y l
 810 y 390 px (`TestResultadoEn*`); las de computadora y tablet fallaban con el diseño anterior. Las capturas usan el
 catálogo real en una base local y una cama pegada a mano en un cuarto dibujado (la IA real aún no está conectada).
 
+**Aprobado por la dueña (2026-12-10): «Sí, lo apruebo».** Es el diseño de las páginas en los tres tamaños; no es el
+«sí» a desplegar ni a la calidad de la IA, que se ve en la prueba con fotos reales.
+
 ## Rutas y piezas
 
 `/previsualiza-tu-cuarto` (GET) · `/generar` (POST, con CSRF y Turnstile) · `/reintentar` (POST, con CSRF; exige ser de la misma persona) · `/resultado/<clave>` ·
