@@ -11,6 +11,7 @@ from . import (
     test_revision_avisos_noche_3,
     test_revision_portables,
     test_bandeja,
+    test_buscar_color_y_precio,
     test_celulares,
     test_citas,
     test_cliente_worker_revisar,

@@ -133,6 +133,13 @@ class ProductTemplate(models.Model):
         domain="[('product_tmpl_id', '=', id)]",
         help='Si el producto tiene colores: la variante cuya foto y código se muestran (p. ej. 908K negro).')
 
+    def _dcasa_combo_tarjeta(self):
+        """El combo que muestra la web de este producto: ``{'texto', 'colchon', 'precio'}`` (sin ITBMS) o ``None``.
+        Aquí, el texto del catálogo («Combo con colchón First Class $469.99»); dcasa_catalogo pone antes el combo de
+        la campaña cuando rige."""
+        self.ensure_one()
+        return leer_combo(self.dcasa_combo) if 'dcasa_combo' in self._fields else None
+
 
 class Website(models.Model):
     _inherit = 'website'
@@ -297,7 +304,8 @@ class Website(models.Model):
                 'directo': directo,
                 # El combo sale siempre con su precio de siempre, también con precio de campaña: «los combos son
                 # intocables, es una promoción permanente de la empresa» (la dueña, 2026-11-16).
-                'combo': leer_combo(producto.dcasa_combo) if 'dcasa_combo' in producto._fields else None,
+                # Con oferta de combo de la campaña, la de la campaña (``_dcasa_combo_tarjeta``).
+                'combo': producto._dcasa_combo_tarjeta(),
                 'codigo': codigo,
                 'whatsapp': self._dcasa_bw_whatsapp(producto, codigo),
                 'alt': producto._dcasa_nombre_cliente(),

@@ -50,7 +50,8 @@ desbloquea o conecta otro (**ya tiene un número de respaldo**).
 menos clics posibles**; cotiza envío con el cotizador; combos solo los que ya existen; **descuentos con un tope propio
 de la Zona** (como el de las vendedoras, lo fija gerencia); **ve el stock** y puede crear urgencia **solo con lo
 real**; manda fotos, videos y piezas del Calendario de Marketing (notas de voz con IA, más adelante). Paga por Yappy,
-tarjeta con link, transferencia con comprobante, abonos o apartado, **o por el sitio web**. **Solo Caja confirma el
+tarjeta con link, abonos o apartado, **o por el sitio web** (la **transferencia se quitó el 2026-12-09**: D'CASA ya no
+la recibe; un comprobante viejo de transferencia Caja lo sigue reconociendo). **Solo Caja confirma el
 pago** (el rol Zona **no** lleva Caja). Cuando cierra, **devuelve la venta al panel de ventas**: ahí Sofía o el sistema
 la reparte **equitativamente** entre las vendedoras como hoy, y ellas hacen la **logística**. Hay **modo ráfaga** (20
 clientes seguidos, un toque) **con límite por hora**. Cuando el cliente contesta, sube al tope de la lista **y** avisa

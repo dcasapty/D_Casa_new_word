@@ -158,8 +158,9 @@ abierto; en el celular ocupa toda la pantalla con «Volver al chat»). De arriba
 «+ ITBMS» y las existencias REALES, agregar con cantidad y, **solo si Gerencia puso un tope**, el descuento; «Foto» si está
 publicado) → *Cotización* (la de la Zona viene de la ficha: cambiar cantidad o descuento, quitar, total con ITBMS; la de
 una vendedora se ve pero no se toca) → *Envío* (si el lugar no está claro, el servidor dice qué falta y ofrece opciones) →
-*Mandar al cliente por el QR* (la cotización, y «Cómo pagar»: web, tarjeta, Yappy, transferencia, abonos; una forma que el
-servidor dice que no está habilitada se apaga con su motivo; las facturas publicadas) → *Pago y Caja*.
+*Mandar al cliente por el QR* (la cotización, y «Cómo pagar»: web, tarjeta, Yappy, abonos —transferencia ya no, decisión
+del 2026-12-09—; una forma que el servidor dice que no está habilitada se apaga con su motivo; las facturas publicadas) →
+*Pago y Caja*.
 
 * **La persona NO valida pagos**: **solo Caja** los valida. La pantalla lo dice (arriba y en «Pago y Caja») y no tiene ningún botón de validar.
 * **Comprobante**: el mensaje del cliente con una foto o un archivo trae «Mandar comprobante a Caja» (un recuadro debajo de la

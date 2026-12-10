@@ -450,6 +450,7 @@ const QUE_ESTUVO_MAL: Record<TipoProblema, string> = {
   datos_de_pago: "un dato de pago que no es de D'CASA",
   pide_datos_sensibles: "pedir datos sensibles del cliente",
   competencia: "hablar de la competencia",
+  pase_sin_herramienta: "decir que una persona del equipo atiende o va a escribir sin haber pasado la conversación",
 };
 
 function notaDeCorreccion(graves: readonly TipoProblema[]): string {

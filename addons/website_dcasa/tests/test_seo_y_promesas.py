@@ -297,6 +297,7 @@ class TestRetirarPromesas(TransactionCase):
             arch = vista.with_context(lang=idioma).arch_db
             self.assertNotIn('inanciamiento', arch, idioma)
             self.assertIn('Tienda en La Chorrera', arch, idioma)
-            self.assertIn('Transferencia bancaria, Yappy', arch, idioma)
+            self.assertIn('Yappy o en la tienda (efectivo o Yappy)', arch, idioma)
+            self.assertNotIn('Transferencia', arch, 'la transferencia ya no se ofrece (2026-12-09)')
         self.assertNotIn('tarjeta', str(cod.with_context(lang='es_419').pending_msg))
         self.assertEqual(self.env['website']._dcasa_retirar_promesas(), 0, 'Se puede volver a correr')

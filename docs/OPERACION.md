@@ -1186,6 +1186,37 @@ productos sueltos, por Brian o por Juan), el colchón toma su precio en combo.
   «· ahorras $X») y bajo el subtotal sale **«Ahorro por combo cama + colchón (ya incluido en los precios)»**. La página
   que ve el cliente con el enlace de la cotización también lo dice. Las notas de crédito no lo dicen.
 
+**El combo de la campaña** (Oferta de Reyes Magos, 2026-12-09). Una cama de la campaña puede llevar su propio combo:
+en *Sitio web › Campaña del sitio › Productos*, las columnas **Colchones del combo** (los de su medida que entran) y
+**Precio del combo** (el total cama + un colchón del anuncio, **sin ITBMS**). Mientras rige la campaña, si en la
+cotización van esa cama y uno de esos colchones, la cama se queda con su **precio de campaña** y el colchón va a la
+diferencia: el par suma justo el total del anuncio. Ese precio lo autorizó Gerencia (no es rebaja de la vendedora) y
+en el papel sale como el combo de siempre («Descuento combo cama + colchón»). Lo ponen solos la cotización (también
+las de Juan y Brian), el panel «Armar combo» (el colchón de la oferta sale primero), la ficha de la página y
+/promociones («También en combo … Pídelo por WhatsApp»; el carrito de la web no arma combos), la ficha de Juan
+(`combo_de_campana`) y Brian. Reglas: la cama necesita su precio de campaña; el total tiene que ser mayor que ese
+precio y menor que la cama y el colchón sueltos; el colchón tiene que caer entero en camas de la oferta (si no, va con
+sus reglas de siempre); funciona con el interruptor «La campaña también rebaja los combos» prendido o apagado. «Empezar
+de cero» lo borra. Brian: `poner_combo_de_campana` (Gerencia). Nunca encarece: si el combo de siempre del colchón
+deja el par más barato, se queda ese (Brian lo avisa al ponerlo), y con dos colchones para una sola cama el de la oferta
+no le quita la cama al otro si así la venta sale más cara.
+
+Lo que todavía no hace (revisión adversarial, 2026-12-09; se corrige a mano):
+- **El total se lee en vivo.** Si Gerencia cambia el total o usa «Empezar de cero» mientras rige la campaña, una
+  cotización abierta (o una venta confirmada sin bloquear) que se edite toma el total nuevo. Cambiarlo solo antes de
+  cotizar, o revisar las ventas abiertas de esa cama después.
+- **Una línea de 2 colchones para dos camas de la oferta** no toma el combo de la campaña (sí lo toma con dos líneas
+  de un colchón cada una).
+- **Una línea de 2 camas con un solo colchón de la oferta**: si después Gerencia baja el precio de campaña de la cama,
+  «Poner precios de hoy» no baja esa línea; se cambia a mano o se vuelve a cotizar.
+
+**Cotizaciones con precios de antes** (decisión de la dueña, 2026-12-09: se cobran al precio de la oferta). Cada línea
+se calcula con la fecha en que se agregó, así que una cotización hecha antes de una oferta conserva sus precios de
+antes (y Odoo solo ofrece «Actualizar precios» si cambia la tarifa). La cotización lo avisa arriba («Esta cotización
+tiene precios de antes») con el botón **Poner precios de hoy**: las líneas que hoy salen más baratas pasan a la fecha y
+al precio de hoy (con el combo de la campaña si corresponde). Nunca sube un precio, no toca uno puesto a mano ni lo
+facturado, y deja la nota con el antes y el después. Brian: `poner_precios_de_hoy` (Ventas).
+
 **Brian**: `colchones_para_cama`, `armar_combo`, `cambiar_combo` y `poner_precio_en_combo` (Gerencia) —
 [BRIAN.md](BRIAN.md). **Juan**: si el cliente pide la cama y el colchón de la misma medida, su cotización ya trae el
 precio en combo y la línea lo dice («ahorras $X»); Juan no calcula nada. **Guía**: «Armar un combo cama + colchón en una

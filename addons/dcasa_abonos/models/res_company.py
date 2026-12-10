@@ -39,6 +39,18 @@ class ResCompany(models.Model):
                 empresa.dcasa_abono_condiciones = condiciones.CONDICIONES_INICIALES
         param.set_param(CONDICIONES_PUESTAS, '1')
 
+    @api.model
+    def _dcasa_abonos_quitar_condiciones_retiradas(self):
+        """Quita del texto guardado de cada empresa las condiciones que ya no rigen (``CONDICIONES_RETIRADAS``), solo
+        esa frase: lo demás que se haya escrito se queda igual. Se puede volver a correr; devuelve cuántas cambió."""
+        cambiadas = 0
+        for empresa in self.sudo().with_context(active_test=False).search([('dcasa_abono_condiciones', '!=', False)]):
+            nuevo = condiciones.sin_condiciones_retiradas(empresa.dcasa_abono_condiciones)
+            if nuevo != empresa.dcasa_abono_condiciones:
+                empresa.dcasa_abono_condiciones = nuevo
+                cambiadas += 1
+        return cambiadas
+
     def _dcasa_abono_condiciones_lista(self):
         """Las condiciones que escribió la dueña, una por renglón (vacía: la hoja no se imprime)."""
         self.ensure_one()

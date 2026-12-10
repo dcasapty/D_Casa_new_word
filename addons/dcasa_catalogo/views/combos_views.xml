@@ -227,4 +227,24 @@
     </record>
     <menuitem id="menu_precios_combo" name="Precios en combo" parent="sale.product_menu_catalog"
               action="accion_precios_combo" sequence="15" groups="sales_team.group_sale_manager"/>
+
+    <!-- Lista de productos de la campaña (Sitio web › Campaña del sitio › Productos): el combo de la campaña de cada
+         cama, el total cama + colchón del anuncio (sin ITBMS) y los colchones que entran. -->
+    <record id="view_dcasa_campana_productos_list_combo" model="ir.ui.view">
+        <field name="name">product.template.list.dcasa.campana.combo</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="website_dcasa.view_dcasa_campana_productos_list"/>
+        <field name="arch" type="xml">
+            <field name="dcasa_campana_descuento" position="after">
+                <field name="dcasa_combo_medida" column_invisible="1"/>
+                <field name="dcasa_tipo_combo" column_invisible="1"/>
+                <field name="dcasa_campana_combo_colchon_ids" string="Colchones del combo" widget="many2many_tags"
+                       optional="show" invisible="dcasa_tipo_combo != 'cama'"
+                       domain="[('dcasa_tipo_combo', '=', 'colchon'), ('dcasa_medida', '=', dcasa_combo_medida), ('sale_ok', '=', True)]"
+                       context="{'display_default_code': True}"/>
+                <field name="dcasa_campana_combo_precio" string="Precio del combo" optional="show"
+                       invisible="dcasa_tipo_combo != 'cama'"/>
+            </field>
+        </field>
+    </record>
 </odoo>

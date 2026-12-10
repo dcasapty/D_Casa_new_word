@@ -40,6 +40,10 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
    55 (`TIMEOUT_SUGERIR`); `juan/test/odoo-panel-sugerir.test.ts` lee la línea de Python y exige el margen.
 11. **Un fallo que la persona necesita ver no va en una notificación que se va sola**: queda en la pantalla, dice la
    causa en corto y ofrece «Reintentar». La dueña no pudo decir qué salía en pantalla porque el aviso duraba segundos.
+12. **Antes de dar por «faltante» un dato del calendario, abrir la pieza completa** (`ficha_de_textos`): `ver_calendario`
+   corta las descripciones. El 2026-12-09 una instrucción dejó fuera la Queen 805 de Reyes «porque no tenía precio»,
+   y el precio sí estaba ($114.99, carrusel `p7c4bd99cbba1`). Con la misma idea: un precio de campaña se sigue hasta el
+   campo que lo pinta (el combo de cada cama sale de `dcasa_combo`, que la campaña no toca).
 
 ---
 
@@ -2384,3 +2388,28 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
 - **El puente del QR existe antes que el enlace de Juan:** después de desplegar `puente-wa`, Juan necesita el
   service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
   `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).
+
+## Lo que enseñó el combo de la campaña y «precios de hoy» (2026-12-09)
+- **La regla de una campaña empieza a las 00:00 del día de inicio, aunque se encienda a las 2 p. m.** Una cotización
+  hecha esa mañana tiene `dcasa_fecha_precio` dentro de la campaña pero su precio viejo: comparar solo la tarifa de su
+  fecha con la de hoy no la ve. Lo que sí la ve: `technical_price_unit` (el precio que puso el sistema) mayor que el de
+  hoy con la regla de hoy marcada `dcasa_campana`, y simular el emparejamiento con la fecha de hoy
+  (`PRECIO_DE_HOY` con el centinela `INTERNO`, que no se puede mandar por RPC).
+- **Al «poner el precio de hoy» la línea del envío se iba a 0**: su precio lo pone el transportista, no la tarifa, y la
+  tarifa le daba 0. Toda acción que reponga precios en lote excluye `is_delivery`, `reward_id`, anticipos, secciones,
+  piezas de combos de Odoo, lo facturado, otra unidad y lo puesto a mano (`_dcasa_puede_ir_a_hoy`), y corre en un
+  savepoint que se deshace si el total no baja.
+- **`pricelist_item_id` se guarda en caché**: si el precio depende de una fecha por línea, esa fecha va en el
+  `@api.depends` de `_compute_pricelist_item_id`; si no, la prueba de «fecha vieja» pasa o falla según el orden.
+- **El emparejamiento cama + colchón no puede depender del orden de las líneas** ni de con qué cama estaba antes el
+  colchón. Cada regla nueva que da prioridad (la oferta primero) se prueba con las líneas en los dos órdenes y con un
+  segundo colchón que compite por la misma cama, y se compara el TOTAL de la venta, no el precio de una línea.
+- **Un combo de campaña puede encarecer**: el colchón con su combo de siempre más la cama con «La campaña también rebaja
+  los combos» puede salir por debajo del total del anuncio (las Queen: $243.99 contra $259.99). El código cede ante el
+  más barato y Brian lo avisa al ponerlo; los números del PDF no se dan por buenos sin calcular la otra ruta.
+- **Capturas de antes y después de una vista que el código nuevo agrega**: bajar la base «antes» al código viejo falla
+  porque las vistas nuevas apuntan a campos que ya no existen; se borran esas vistas y sus `ir_model_data` en la base de
+  capturas (nunca en producción) y se vuelve a actualizar. Playwright de Python no está en el contenedor: usar el de
+  Node (`/opt/node-tools/node_modules/playwright`); el login se envía con Enter (el botón es ambiguo).
+- **Una revisión adversarial se repite sobre los arreglos de la anterior**: la segunda encontró un caso nuevo que causó
+  el propio arreglo (la oferta primero le quitaba la cama a un combo de siempre más barato).

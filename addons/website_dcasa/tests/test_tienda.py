@@ -19,13 +19,85 @@ class TestTiendaConfigurada(TransactionCase):
 
     def test_pagos_sin_pasarela(self):
         pagos = self.env['payment.provider'].search([('state', '=', 'enabled'), ('is_published', '=', True)])
-        self.assertEqual(set(pagos.mapped('name')), {'Transferencia bancaria', 'Yappy', 'Pago en la tienda'})
+        self.assertEqual(set(pagos.mapped('name')), {'Yappy', 'Pago en la tienda'})
         for pago in pagos:
             self.assertIn('WhatsApp', str(pago.with_context(lang='es_419').pending_msg))
-        # Cada uno con su propio método: si no, la tienda juntaría Yappy y transferencia en una opción.
-        self.assertEqual(len(pagos.payment_method_ids), 3)
-        self.assertEqual(set(pagos.payment_method_ids.mapped('name')),
-                         {'Transferencia bancaria', 'Yappy', 'Pago en la tienda'})
+        # Cada uno con su propio método: si no, Yappy saldría con el nombre del método de Odoo.
+        self.assertEqual(len(pagos.payment_method_ids), 2)
+        self.assertEqual(set(pagos.payment_method_ids.mapped('name')), {'Yappy', 'Pago en la tienda'})
+
+    def test_la_transferencia_ya_no_se_ofrece(self):
+        """Decisión de la dueña (2026-12-09): ni en una base nueva ni al volver a configurar la tienda (lo que corren la
+        instalación y las migraciones) sale la transferencia bancaria; Yappy y el pago en la tienda siguen igual."""
+        transferencia = self.env.ref('payment.payment_provider_transfer')
+        self.assertEqual(transferencia.state, 'disabled')
+        self.assertFalse(transferencia.is_published)
+        # Si alguien la encendió (o la base viene de antes), configurar la tienda la vuelve a apagar.
+        transferencia.write({'state': 'enabled', 'is_published': True})
+        self.website._dcasa_configurar_tienda()
+        self.assertEqual((transferencia.state, transferencia.is_published), ('disabled', False))
+        self.assertEqual(self.env['website']._dcasa_retirar_pagos(), 0, 'Se puede volver a correr')
+        pagos = self.env['payment.provider'].search([('state', '=', 'enabled'), ('is_published', '=', True)])
+        self.assertEqual(set(pagos.mapped('name')), {'Yappy', 'Pago en la tienda'})
+        self.assertNotIn('transfer', ' '.join(str(p.with_context(lang='es_419').pending_msg) for p in pagos).lower())
+
+    def test_la_migracion_apaga_la_transferencia_y_corrige_la_portada(self):
+        """Lo que hace la migración 19.0.1.18.1 en una base con la transferencia encendida y una copia de la portada
+        con las preguntas de antes; una copia reescrita a mano no se toca."""
+        import importlib.util
+
+        from odoo.tools.misc import file_path
+        spec = importlib.util.spec_from_file_location(
+            'mig_transferencia', file_path('website_dcasa/migrations/19.0.1.18.1/post-migrate.py'))
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        transferencia = self.env.ref('payment.payment_provider_transfer')
+        transferencia.write({'state': 'enabled', 'is_published': True})
+        yappy_y_tienda = self.env['payment.provider'].search([('state', '=', 'enabled'), ('is_published', '=', True)])
+        yappy_y_tienda -= transferencia
+        de_antes = ('<p>Hacemos entregas en La Chorrera, Arraiján, Capira, Panamá y Colón; al interior todavía no. '
+                    'El costo y la fecha dependen de tu zona: te los confirma una vendedora por WhatsApp.</p>'
+                    '<p>Transferencia bancaria, Yappy o en la tienda (efectivo o Yappy). El mueble se entrega cuando '
+                    'está pagado completo. Escríbenos y te explicamos la que mejor te sirve.</p>')
+        copia = self.env['ir.ui.view'].create({
+            'name': 'Copia de la portada', 'type': 'qweb', 'key': 'website_dcasa.prueba_faq_2026_12',
+            'website_id': self.website.id,
+            'arch_db': f'<t t-name="website_dcasa.prueba_faq_2026_12"><div>{de_antes}</div></t>'})
+        a_mano = ('<p>Transferencia bancaria o Yappy, como prefieras: lo escribió la dueña.</p>'
+                  '<p>Al interior todavía no.</p>')
+        reescrita = self.env['ir.ui.view'].create({
+            'name': 'Copia reescrita', 'type': 'qweb', 'key': 'website_dcasa.prueba_faq_a_mano',
+            'website_id': self.website.id,
+            'arch_db': f'<t t-name="website_dcasa.prueba_faq_a_mano"><div>{a_mano}</div></t>'})
+        self.env.flush_all()
+        mig.migrate(self.env.cr, '19.0.1.18.0')
+        self.env.invalidate_all()
+        self.assertEqual((transferencia.state, transferencia.is_published), ('disabled', False))
+        self.assertTrue(all(p.state == 'enabled' and p.is_published for p in yappy_y_tienda),
+                        'Yappy y el pago en la tienda no se tocan')
+        for idioma in ('en_US', 'es_419'):
+            arch = copia.with_context(lang=idioma).arch_db
+            with self.subTest(idioma=idioma):
+                self.assertNotIn('Transferencia', arch)
+                self.assertNotIn('todavía no', arch)
+                self.assertIn('al interior enviamos por encomienda', arch)
+                self.assertIn('Panamá Oeste, Panamá y Colón', arch)
+                self.assertIn('Yappy o en la tienda (efectivo o Yappy)', arch)
+                self.assertIn(a_mano, reescrita.with_context(lang=idioma).arch_db, 'lo escrito a mano se respeta')
+        mig.migrate(self.env.cr, '19.0.1.18.0')
+        self.assertEqual(self.env['website']._dcasa_corregir_textos(), 0, 'Se puede volver a correr')
+
+    def test_la_portada_dice_las_formas_de_pago_y_las_entregas_de_hoy(self):
+        """Las preguntas frecuentes de la plantilla: sin transferencia y con el interior por encomienda (sin precios
+        ni tiempos inventados)."""
+        arco = etree.tostring(self.env.ref('website.homepage').with_context(lang='es_419')._get_combined_arch(),
+                              encoding='unicode')
+        self.assertNotIn('Transferencia', arco)
+        self.assertNotIn('al interior todavía no', arco)
+        self.assertIn('Yappy o en la tienda (efectivo o Yappy). El mueble se entrega cuando está pagado completo.',
+                      arco)
+        self.assertIn('Hacemos entregas en Panamá Oeste, Panamá y Colón, y al interior enviamos por encomienda.',
+                      arco)
 
     def test_no_hay_pago_contra_entrega(self):
         """Decisión de la dueña (2026-10-17): el mueble se entrega pagado completo; se paga en la tienda."""
@@ -57,12 +129,16 @@ class TestTiendaConfigurada(TransactionCase):
         arch = vista.with_context(lang='es_419').arch_db
         self.assertNotIn('todo el país', arch)
         self.assertNotIn('al recibir', arch)
-        self.assertIn('La Chorrera, Arraiján, Capira, Panamá y Colón', arch)
+        # En una sola vuelta llega al texto de hoy (2026-12-09): sin transferencia y con el interior por encomienda.
+        self.assertNotIn('Transferencia', arch)
+        self.assertIn('Panamá Oeste, Panamá y Colón, y al interior enviamos por encomienda', arch)
+        self.assertIn('Yappy o en la tienda (efectivo o Yappy)', arch)
         self.assertEqual(self.env['website']._dcasa_corregir_textos(), 0, 'Se puede volver a correr')
 
     def test_no_promete_entregas_a_todo_panama(self):
-        """Al interior todavía no se entrega (decisión de la dueña, 2026-10-17): ni la barra de arriba, ni la portada,
-        ni el pie, ni las copias viejas de la portada prometen «todo Panamá»."""
+        """Las entregas son por zona (decisión de la dueña, 2026-10-17; al interior va por encomienda desde el
+        2026-12-09): ni la barra de arriba, ni la portada, ni el pie, ni las copias viejas de la portada prometen
+        «todo Panamá»."""
         zonas = 'Entregas en Panamá Oeste, Panamá y Colón'
         for xmlid in ('website.layout', 'website.homepage'):
             arco = etree.tostring(self.env.ref(xmlid).with_context(lang='es_419')._get_combined_arch(),
