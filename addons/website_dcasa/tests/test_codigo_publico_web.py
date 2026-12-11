@@ -55,8 +55,11 @@ class TestCodigoPublicoEnLaWeb(HttpCase):
         self.assertNotIn(REFERENCIA, enlace)
         # También la variante (la ficha puede pasar una u otra).
         self.assertIn(self.codigo, unquote(self.website._dcasa_whatsapp_producto(self.producto.product_variant_id)))
+        # La ficha ya no lleva el botón de WhatsApp (la dueña, 2026-12-11): el mensaje con el código sale de las
+        # tarjetas de la portada y de Andrés, que usan este mismo método.
         html = self.url_open(self.producto.website_url).text
-        self.assertIn(f'c%C3%B3digo%20{self.codigo}', html, 'el botón de la ficha manda el código público')
+        self.assertNotIn(f'c%C3%B3digo%20{self.codigo}', html, 'sin botón de WhatsApp en la ficha')
+        self.assertRegex(html, rf'Código:\s*<strong>{re.escape(self.codigo)}</strong>')
 
     def test_datos_estructurados_para_google(self):
         html = self.url_open(self.producto.website_url).text
