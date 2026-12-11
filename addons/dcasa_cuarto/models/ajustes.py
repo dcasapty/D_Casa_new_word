@@ -69,7 +69,7 @@ class DcasaCuartoAjustes(models.TransientModel):
     rechazadas = fields.Integer('La foto no servía', compute='_compute_uso')
     fallas = fields.Integer('Fallaron', compute='_compute_uso')
     gasto_mes_usd = fields.Float('Gasto del mes (USD)', digits=(12, 2), compute='_compute_uso')
-    clics_comprar = fields.Integer('Tocaron «Comprar ahora»', compute='_compute_uso')
+    clics_comprar = fields.Integer('Tocaron «Agregar al carrito»', compute='_compute_uso')
     clics_whatsapp = fields.Integer('Tocaron «Pedirla por WhatsApp»', compute='_compute_uso')
     por_producto = fields.Text('Productos más vistos', compute='_compute_uso')
 

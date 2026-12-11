@@ -34,6 +34,14 @@
         <field name="value">180</field>
     </record>
 
+    <!-- Firmas del chat interno de los asistentes de IA (models/herramientas_chat_interno.py). De fábrica: Claude, Grok,
+         Claude Duet y Stacy. Aquí se SUMAN más (por ejemplo, si Avalon le cambia el nombre a su bot): los nombres
+         separados por coma, solo letras y espacios, hasta 30 letras cada uno. Vacío = solo las de fábrica. -->
+    <record id="parametro_firmas_chat_interno_extra" model="ir.config_parameter">
+        <field name="key">dcasa_brian.firmas_chat_interno_extra</field>
+        <field name="value"></field>
+    </record>
+
     <record id="ir_cron_brian_retencion" model="ir.cron">
         <field name="name">Brian: borrar conversaciones viejas y adjuntos huérfanos</field>
         <field name="model_id" ref="model_brian_conversacion"/>

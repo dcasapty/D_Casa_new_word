@@ -124,12 +124,25 @@
                                 <t t-out="precio" t-options="{'widget': 'monetary', 'display_currency': moneda}"/>
                                 <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="producto"/></t></p>
                             <p class="o_dcasa_cuarto_ia" t-out="aviso"/>
+                            <!-- El botón principal es comprar (la dueña, 2026-12-11; regla de la marca): «Agregar al carrito»
+                                 y, con la cama ya en el carrito, «Ir a pagar». WhatsApp es secundario. Sin JavaScript también
+                                 funciona: es un formulario (POST con CSRF) que cuenta el toque y agrega la cama. -->
                             <div class="o_dcasa_cuarto_acciones">
-                                <a t-att-href="'/previsualiza-tu-cuarto/ir/%s/whatsapp' % clave" target="_blank" rel="noopener" class="btn btn-primary btn-lg o_dcasa_cuarto_principal">
-                                    <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Pedirla por WhatsApp
-                                    <span class="visually-hidden">(se abre en una pestaña nueva)</span></a>
+                                <t t-if="elegible and en_carrito">
+                                    <p class="o_dcasa_cuarto_agregado" role="status">Listo: esta cama ya está en tu carrito.</p>
+                                    <a href="/shop/cart" class="btn btn-primary btn-lg o_dcasa_cuarto_principal">Ir a pagar</a>
+                                </t>
+                                <t t-elif="elegible">
+                                    <form t-att-action="'/previsualiza-tu-cuarto/ir/%s/comprar' % clave" method="post" class="o_dcasa_cuarto_agregar">
+                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                        <button type="submit" class="btn btn-primary btn-lg o_dcasa_cuarto_principal">Agregar al carrito</button>
+                                    </form>
+                                    <p t-if="not directo" class="o_dcasa_cuarto_nota o_dcasa_cuarto_elige">Esta cama tiene medidas o colores para elegir: te llevamos a su ficha para que los escojas.</p>
+                                </t>
                                 <div class="o_dcasa_cuarto_secundarias">
-                                    <a t-att-href="'/previsualiza-tu-cuarto/ir/%s/comprar' % clave" class="btn btn-outline-primary">Comprar ahora</a>
+                                    <a t-att-href="'/previsualiza-tu-cuarto/ir/%s/whatsapp' % clave" target="_blank" rel="noopener" class="btn btn-outline-primary o_dcasa_cuarto_whatsapp">
+                                        <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Pedirla por WhatsApp
+                                        <span class="visually-hidden">(se abre en una pestaña nueva)</span></a>
                                     <a t-att-href="('/previsualiza-tu-cuarto?desde=%s' % clave) if propia else '/previsualiza-tu-cuarto'" class="btn btn-outline-primary" t-out="'Probar otra cama' if propia else 'Prueba con tu cuarto'"/>
                                     <a t-att-href="'/previsualiza-tu-cuarto/imagen/%s/despues?descargar=1' % clave" class="btn btn-outline-primary">Descargar</a>
                                     <button type="button" class="btn btn-outline-primary o_dcasa_cuarto_compartir" t-att-data-imagen="'/previsualiza-tu-cuarto/imagen/%s/despues' % clave">Compartir</button>

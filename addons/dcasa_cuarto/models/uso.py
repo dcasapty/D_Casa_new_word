@@ -33,7 +33,7 @@ class DcasaCuartoUso(models.Model):
     intentos = fields.Integer('Intentos con la IA', default=0, readonly=True)
     costo_usd = fields.Float('Costo (USD)', digits=(12, 4), default=0.0, readonly=True)
     proveedor = fields.Char('Proveedor de IA', readonly=True)
-    clics_comprar = fields.Integer('Tocó «Comprar»', default=0, readonly=True)
+    clics_comprar = fields.Integer('Tocó «Agregar al carrito»', default=0, readonly=True)
     clics_whatsapp = fields.Integer('Tocó «WhatsApp»', default=0, readonly=True)
     huella_visitante = fields.Char(index=True, readonly=True)
     huella_conexion = fields.Char(index=True, readonly=True)

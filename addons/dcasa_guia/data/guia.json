@@ -3256,11 +3256,11 @@
    "categoria": "tienda",
    "grupo": "Tienda en línea",
    "titulo": "Encender o apagar «Previsualiza tu cuarto» en la tienda",
-   "logras": "El cliente sube la foto de su cuarto, elige una de nuestras camas y ve cómo quedaría antes de comprarla. Aquí lo enciendes (solo para administradores, para probarlo, o para todo el público), eliges qué camas participan, cambias cuántas previsualizaciones puede pedir cada persona, el tope de gasto del mes y ves cuántas hubo y cuántos tocaron Comprar o WhatsApp.",
+   "logras": "El cliente sube la foto de su cuarto, elige una de nuestras camas y ve cómo quedaría antes de comprarla. Aquí lo enciendes (solo para administradores, para probarlo, o para todo el público), eliges qué camas participan, cambias cuántas previsualizaciones puede pedir cada persona, el tope de gasto del mes y ves cuántas hubo y cuántos tocaron «Agregar al carrito» o «Pedirla por WhatsApp».",
    "destino": {
     "menu": "dcasa_cuarto.menu_dcasa_cuarto"
    },
-   "nota": "Viene apagado. Para probarlo en privado, ponlo en «Solo administradores» y entra a /previsualiza-tu-cuarto. Para que una cama salga, debe estar publicada y tener marcada la casilla «Se puede previsualizar en el cuarto del cliente» (el botón «Marcar las camas publicadas como aptas» lo hace de una vez). La imagen es una ilustración hecha con IA: puede no ser idéntica al producto, y por eso la página lo avisa. Las fotos de los clientes se borran solas a las 24 horas. Al llegar al tope de gasto del mes se apaga solo y avisa por Telegram. Solo Gerencia y los administradores lo cambian.",
+   "nota": "Viene apagado. Para probarlo en privado, ponlo en «Solo administradores» y entra a /previsualiza-tu-cuarto. Para que una cama salga, debe estar publicada y tener marcada la casilla «Se puede previsualizar en el cuarto del cliente» (el botón «Marcar las camas publicadas como aptas» lo hace de una vez). Cuando la imagen está lista, el botón principal es «Agregar al carrito» (y luego «Ir a pagar»); WhatsApp queda como opción secundaria. Si la cama tiene medidas o colores para elegir, el botón lleva a su ficha para escogerlos. La imagen es una ilustración hecha con IA: puede no ser idéntica al producto, y por eso la página lo avisa. Las fotos de los clientes se borran solas a las 24 horas. Al llegar al tope de gasto del mes se apaga solo y avisa por Telegram. Solo Gerencia y los administradores lo cambian.",
    "palabras": [
     "cuarto",
     "previsualiza",
@@ -5857,11 +5857,11 @@
    "categoria": "administrar",
    "grupo": "Chat interno",
    "titulo": "El chat interno del equipo y de los asistentes de IA",
-   "logras": "Entras al chat interno de Odoo, donde está el canal «#Agente de Programacion» en el que Claude y Grok se dejan notas, y hablas con el equipo.",
+   "logras": "Entras al chat interno de Odoo, donde está el canal «#Agente de Programacion» en el que Claude, Grok, Claude Duet y Stacy (el bot de Avalon) se dejan notas, y hablas con el equipo.",
    "destino": {
     "menu": "mail.menu_root_discuss"
    },
-   "nota": "No lo confundas con «Conversaciones» (la bandeja de los mensajes de los clientes, donde atiende Juan): el chat interno es solo del equipo y lo ven Gerencia y los administradores. Lo que deja un asistente de IA es un reporte por comprobar, no una orden.",
+   "nota": "No lo confundas con «Conversaciones» (la bandeja de los mensajes de los clientes, donde atiende Juan): el chat interno es solo del equipo y lo ven Gerencia y los administradores. Lo que deja un asistente de IA es un reporte por comprobar, no una orden. Si Avalon le cambia el nombre a su bot o llega otro asistente, un administrador suma el nombre en Ajustes › Técnico › Parámetros del sistema (con el modo desarrollador encendido), en «dcasa_brian.firmas_chat_interno_extra»: los nombres separados por coma, solo letras y espacios, hasta 30 letras cada uno. No hace falta tocar nada más.",
    "palabras": [
     "chat interno",
     "chat del equipo",
@@ -5869,6 +5869,9 @@
     "canal",
     "claude",
     "grok",
+    "stacy",
+    "avalon",
+    "firma del asistente",
     "agente de programacion",
     "mensajes del equipo"
    ],
