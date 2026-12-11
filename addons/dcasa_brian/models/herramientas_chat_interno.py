@@ -26,8 +26,8 @@ MAX_TEXTO_NOTA = 2000
 FIRMAS = ('Claude', 'Grok', 'Claude Duet')   # quién deja la nota: solo los asistentes que usan este chat
 # Una nota dejada con la herramienta empieza con su firma en negrita. Se reconoce así (no por el usuario con que entró
 # el conector): un asistente puede usar la clave de una persona y aun así sigue siendo un asistente. Quien escribe
-# a mano «Claude:» solo pierde autoridad, nunca la gana.
-RE_FIRMA_DE_ASISTENTE = re.compile(r'^\s*<b>\s*(' + '|'.join(sorted(FIRMAS, key=len, reverse=True)) + r')\s*:\s*</b>')
+# a mano «Claude:» solo pierde autoridad, nunca la gana. Se mira el texto plano, donde la negrita sale como «*Claude:*».
+RE_FIRMA_DE_ASISTENTE = re.compile(r'^\s*\*\s*(' + '|'.join(sorted(FIRMAS, key=len, reverse=True)) + r')\s*:\s*\*')
 MAX_NOTAS_POR_HORA = 20
 MAX_MENSAJES_A_LEER = 20
 MAX_TEXTO_LEIDO = 1500
@@ -117,13 +117,14 @@ class BrianHerramientasChatInterno(models.AbstractModel):
         for mensaje in reversed(mensajes):   # del más viejo al más nuevo
             dueno = Usuario.search([('partner_id', '=', mensaje.author_id.id)], limit=1) if mensaje.author_id \
                 else Usuario
-            firma_de_asistente = RE_FIRMA_DE_ASISTENTE.match(str(mensaje.body or ''))
+            texto_plano = (html2plaintext(mensaje.body or '') or '').strip()
+            firma_de_asistente = RE_FIRMA_DE_ASISTENTE.match(texto_plano)
             filas.append({
                 'id': mensaje.id,
                 'cuando': fields.Datetime.to_string(mensaje.date),
                 'quien': mensaje.author_id.name or 'Sistema',
                 'es_asistente_de_ia': bool(dueno and dueno._brian_es_agente()) or bool(firma_de_asistente),
-                'texto': (html2plaintext(mensaje.body or '') or '').strip()[:MAX_TEXTO_LEIDO],
+                'texto': texto_plano[:MAX_TEXTO_LEIDO],
             })
         ultimo = filas[-1]['id'] if filas else (int(despues_de) if despues_de else None)
         return {'mensajes': filas, 'ultimo_id': ultimo,
