@@ -339,7 +339,8 @@ class TestTopeDePedidosALaVez(LotesComun):
         return consultas
 
     def apartan_la_ficha(self, consultas):
-        return [q for q in consultas if 'FOR UPDATE' in q and 'dcasa_chofer ' in q]
+        """Los ``UPDATE`` de la ficha del chofer que no cambian nada (el candado de verdad: ver ``_exigir_cupo``)."""
+        return [q for q in consultas if q.startswith('UPDATE dcasa_chofer SET id = id')]
 
     def test_sin_tope_no_se_aparta_la_ficha_del_chofer(self):
         """Sin tope no hace falta el candado: ni se mira."""
@@ -349,6 +350,15 @@ class TestTopeDePedidosALaVez(LotesComun):
         self.poner_tope(3)
         consultas = self.consultas_al(lambda: self.cerca._tomar(self.luis))
         self.assertTrue(self.apartan_la_ficha(consultas), 'la segunda petición espera a la primera y cuenta bien')
+
+    def test_el_candado_del_tope_es_un_update_no_un_select_for_update(self):
+        """Odoo corre en REPEATABLE READ: con ``SELECT … FOR UPDATE`` la segunda petición despertaba con la «foto» de antes
+        de lo que la primera tomó y las dos pasaban del tope (medido con dos conexiones: 2 pedidos con tope 1). Solo un
+        ``UPDATE`` de la fila le da a la segunda un «could not serialize access» y Odoo la repite con una foto nueva."""
+        self.poner_tope(3)
+        consultas = self.consultas_al(lambda: self.cerca._tomar(self.luis))
+        self.assertFalse([q for q in consultas if 'FOR UPDATE' in q and 'dcasa_chofer ' in q])
+        self.assertTrue(self.apartan_la_ficha(consultas))
 
     def test_al_llegar_al_tope_dice_claro_y_no_toma_el_siguiente(self):
         self.poner_tope(2)
