@@ -4954,6 +4954,29 @@
    ]
   },
   {
+   "id": "mi-cuenta-estado-entrega",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Saber qué ve el cliente de su entrega a domicilio en Mi cuenta",
+   "logras": "Cuando un pedido va a domicilio, el cliente entra a Mi cuenta (dcasapty.com/mi-cuenta) y ve cómo va: «Preparando tu pedido» mientras se alista, «En camino» cuando un chofer lo toma, «Entregada» cuando el chofer lo marca como entregado y «No pudimos entregarla» si el cliente no estuvo en casa o el pedido se devolvió, con una frase amable y el botón para escribirnos por WhatsApp. Se actualiza solo con lo que pasa en Envíos › Entregas de los choferes: no tienes que avisarle tú.",
+   "nota": "El cliente nunca ve el nombre, el teléfono ni la foto del chofer, ni las notas del libro de la entrega, y solo ve sus propios pedidos. Si sale «No pudimos entregarla», Gerencia decide qué sigue y, si hay que intentarlo otra vez, usa «Volver a ofrecer». Todavía no se manda un aviso por WhatsApp de que el pedido va en camino: el cliente lo ve entrando a Mi cuenta.",
+   "destino": null,
+   "palabras": [
+    "mi cuenta",
+    "estado de la entrega",
+    "donde va mi pedido",
+    "en camino",
+    "pedido entregado",
+    "no pudimos entregarla",
+    "que ve el cliente",
+    "seguimiento del pedido",
+    "el cliente pregunta por su pedido"
+   ]
+  },
+  {
    "id": "envio-quien-recibe",
    "categoria": "vender",
    "tambien": [

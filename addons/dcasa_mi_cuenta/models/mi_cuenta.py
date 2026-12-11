@@ -10,8 +10,12 @@ Reglas de esta pantalla (no negociables):
 * Todo se busca con ``sudo()`` y SIEMPRE filtrando por la ficha comercial del cliente (``child_of``): quien llama ya
   comprobó la sesión. Un id de otra persona se trata igual que uno que no existe.
 * La fecha prometida de Odoo (``scheduled_date``) nunca se enseña como promesa: solo lo que ya pasó.
+* La entrega a domicilio con chofer (``dcasa_choferes``, módulo opcional) se lee solo de las entregas de ESTOS pedidos,
+  que ya vienen filtrados por la ficha del cliente: no hay ninguna ruta que reciba el id de una entrega. Del chofer solo
+  se lee el estado, el intento y cuándo se cerró; nunca su nombre, su teléfono, su foto ni las notas del libro.
 * Métodos privados (``_mc_…``): nada de esto se puede llamar por RPC.
 """
+import logging
 from datetime import date, datetime, time
 from urllib.parse import quote
 
@@ -24,6 +28,13 @@ from odoo.addons.dcasa_invoice.models import lineas as L
 from odoo.addons.dcasa_socios.models import reglas as R
 from odoo.addons.dcasa_socios.models.dcasa_canje import ESTADOS_CANJE
 from odoo.addons.website_dcasa.models.resena import LARGO_MAXIMO as LARGO_OPINION
+
+from ..motor import envio as motor_envio
+
+_logger = logging.getLogger(__name__)
+
+# La entrega del chofer (dcasa_choferes): módulo OPCIONAL. Solo se lee, y solo si está instalado.
+MODELO_ENTREGAS = 'dcasa.chofer.entrega'
 
 TZ = pytz.timezone('America/Panama')
 MESES = ('ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic')
@@ -339,7 +350,8 @@ class DcasaMiCuenta(models.AbstractModel):
         ya esté apartado en la bodega no se anuncia como listo."""
         transportista = pedido.carrier_id.name if pedido.carrier_id else ''
         salidas = pedido.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
-        entrega = {'estado': None, 'texto': '', 'como': transportista or TEXTO_COMO, 'transportista': transportista}
+        entrega = {'estado': None, 'texto': '', 'como': transportista or TEXTO_COMO, 'transportista': transportista,
+                   'envio': None, 'con_chofer': False}
         if pedido.state != 'sale' or not salidas:
             return entrega
         if all(p.state == 'done' for p in salidas):
@@ -354,10 +366,82 @@ class DcasaMiCuenta(models.AbstractModel):
             entrega.update(estado='preparando', texto='Lo estamos preparando.')
         return entrega
 
+    # --- Entrega a domicilio con chofer (dcasa_choferes, opcional): solo se LEE ---------------------------------
+
+    def _mc_entregas_de(self, pedidos):
+        """``{id del pedido: [{'estado', 'intento', 'cerrada_el'}, …]}`` de las entregas a domicilio de estos pedidos
+        (las ``cancelada`` y cualquier estado que no cuente no entran). ``pedidos`` ya viene filtrado por la ficha del
+        cliente (``_mc_pedidos`` / ``_mc_pedido``): aquí nunca se busca por un id que mande el cliente.
+
+        Defensiva: sin ``dcasa_choferes`` (o si la lectura falla por lo que sea) devuelve ``{}`` y Mi cuenta se ve como
+        siempre. Del chofer no se lee nada (ni nombre, ni teléfono, ni foto, ni el libro): solo estado, intento y cuándo
+        se cerró."""
+        if not pedidos or MODELO_ENTREGAS not in self.env:
+            return {}
+        por_pedido = {}
+        try:
+            with self.env.cr.savepoint():
+                entregas = self.env[MODELO_ENTREGAS].sudo().search(
+                    [('order_id', 'in', pedidos.ids), ('estado', 'in', list(motor_envio.ESTADOS_QUE_CUENTAN))],
+                    order='id')
+                for entrega in entregas:
+                    por_pedido.setdefault(entrega.order_id.id, []).append({
+                        'estado': entrega.estado, 'intento': entrega.intento, 'cerrada_el': entrega.cerrada_el})
+        except Exception:  # noqa: BLE001 - Mi cuenta se ve igual sin el dato de la entrega
+            _logger.warning('Mi cuenta: no se pudo leer la entrega a domicilio.', exc_info=True)
+            return {}
+        return por_pedido
+
+    def _mc_envio(self, pedido, entrega, por_pagar=False, entregas=None):
+        """Dónde va su pedido a domicilio, en palabras del cliente (``motor/envio.py``), o ``None`` si no hay entrega
+        con chofer que contar. ``entregas``: lo que ya leyó ``_mc_entregas_de`` para varias compras (si no, se lee
+        aquí).
+
+        * Sin salida de bodega que contar (``entrega['estado']`` vacío) no hay nada que decir.
+        * «Preparando tu pedido» no se dice mientras le falte pagar (manda «Cuando termines de pagar…») ni si la salida
+          ya salió de la tienda sin chofer (Bodega la despachó: la sincronía de los choferes la cierra enseguida)."""
+        if entrega['estado'] is None:
+            return None
+        if entregas is None:
+            entregas = self._mc_entregas_de(pedido)
+        envio = motor_envio.resumir(entregas.get(pedido.id) or [], fecha_corta)
+        if not envio:
+            return None
+        if envio['estado'] == motor_envio.PREPARANDO and (por_pagar or entrega['estado'] == 'entregado'):
+            return None
+        return envio
+
+    @staticmethod
+    def _mc_entrega_con_envio(entrega, envio):
+        """La entrega de siempre, contada con lo que dice el chofer: si él la lleva, está en camino aunque Bodega ya
+        haya dado la salida; si la entregó, está entregada; si no pudo, se dice."""
+        estado = {motor_envio.PREPARANDO: 'preparando', motor_envio.EN_CAMINO: 'en_camino',
+                  motor_envio.ENTREGADA: 'entregado', motor_envio.NO_PUDIMOS: 'no_pudimos'}[envio['estado']]
+        entrega.update(
+            estado=estado, envio=envio, con_chofer=True, fecha=envio['fecha'],
+            texto=envio['titulo'] if envio['estado'] == motor_envio.ENTREGADA else envio['texto'])
+        return entrega
+
+    @staticmethod
+    def _mc_grupo_de_entrega(entrega):
+        """``(grupo, etiqueta, tono)`` de una compra según su entrega, o ``None`` si la entrega no dice nada."""
+        estado, envio = entrega['estado'], entrega['envio']
+        if estado == 'entregado':
+            return 'ya', entrega['texto'], 'ok'
+        if estado == 'en_camino':
+            return 'por_entregar', envio['titulo'], 'ok'
+        if estado == 'no_pudimos':
+            return 'por_entregar', envio['titulo'], 'alerta'
+        if estado == 'listo':
+            return 'por_entregar', 'Lista para entregar o retirar', 'ok'
+        if estado == 'preparando':
+            return 'por_entregar', envio['titulo'] if envio else 'La estamos preparando', 'neutro'
+        return None
+
     @staticmethod
     def _mc_pasos(pago, entrega):
-        """Compra hecha · Pagada (o «Pagando: te falta $X») · Lista · Entregada. Cada paso: hecho, actual o
-        pendiente."""
+        """Compra hecha · Pagada (o «Pagando: te falta $X») · Lista (o «En camino» si lo lleva un chofer) · Entregada.
+        Cada paso: hecho, actual o pendiente."""
         pagando = bool(pago and pago['por_pagar'])
         pasos = [
             {'nombre': 'Compra hecha', 'estado': 'hecho'},
@@ -365,13 +449,18 @@ class DcasaMiCuenta(models.AbstractModel):
              'estado': 'hecho' if pago and not pagando else ('actual' if pagando else 'pendiente')},
         ]
         if entrega and entrega['estado']:
-            listo = entrega['estado'] in ('listo', 'entregado')
             entregado = entrega['estado'] == 'entregado'
-            pasos += [
-                {'nombre': 'Lista', 'estado': 'hecho' if listo else 'pendiente'},
-                {'nombre': f"Entregada el {entrega['fecha']}" if entregado and entrega.get('fecha') else 'Entregada',
-                 'estado': 'hecho' if entregado else 'pendiente'},
-            ]
+            if entrega.get('con_chofer'):
+                # Con chofer, el tercer paso es «En camino»: en curso mientras va, hecho si ya llegó o no se pudo.
+                en_camino = entrega['estado'] == 'en_camino'
+                pasos.append({'nombre': 'En camino',
+                              'estado': 'actual' if en_camino else (
+                                  'hecho' if entregado or entrega['estado'] == 'no_pudimos' else 'pendiente')})
+            else:
+                pasos.append({'nombre': 'Lista', 'estado': 'hecho' if entrega['estado'] in ('listo', 'entregado')
+                              else 'pendiente'})
+            pasos.append({'nombre': f"Entregada el {entrega['fecha']}" if entregado and entrega.get('fecha')
+                          else 'Entregada', 'estado': 'hecho' if entregado else 'pendiente'})
         if not any(paso['estado'] == 'actual' for paso in pasos):
             siguiente = next((paso for paso in pasos if paso['estado'] == 'pendiente'), None)
             if siguiente:
@@ -385,14 +474,19 @@ class DcasaMiCuenta(models.AbstractModel):
     def _mc_whatsapp(self, website, texto):
         return website._dcasa_whatsapp_url(texto) if website else '/whatsapp'
 
-    def _mc_resumen_pedido(self, pedido, website, tienda=False):
-        """Todo lo que la pantalla dice de un pedido. ``tienda``: entró con la cuenta de la tienda (puede bajar PDF)."""
+    def _mc_resumen_pedido(self, pedido, website, tienda=False, entregas=None):
+        """Todo lo que la pantalla dice de un pedido. ``tienda``: entró con la cuenta de la tienda (puede bajar PDF).
+        ``entregas``: lo que ya leyó ``_mc_entregas_de`` para varios pedidos (si no, se lee aquí)."""
         hoy = hoy_en_panama()
         items = self._mc_items_pedido(pedido)
         mueble, foto, mas = self._mc_principal(items, website)
         facturas = pedido.invoice_ids.filtered(lambda f: f.move_type == 'out_invoice' and f.state == 'posted')
         pago = self._mc_pago(facturas)
-        entrega = self._mc_entrega(pedido, por_pagar=bool(pago and pago['por_pagar']))
+        por_pagar = bool(pago and pago['por_pagar'])
+        entrega = self._mc_entrega(pedido, por_pagar=por_pagar)
+        envio = self._mc_envio(pedido, entrega, por_pagar, entregas)
+        if envio:
+            entrega = self._mc_entrega_con_envio(entrega, envio)
         apartado = pedido.dcasa_apartado_vence if pedido.state in ('sent', 'sale') and not facturas else False
         mensaje = ''
         tono = 'neutro'
@@ -411,12 +505,8 @@ class DcasaMiCuenta(models.AbstractModel):
             mensaje = 'Es una cotización: todavía no es una compra. Para confirmarla, escríbenos por WhatsApp.'
         elif pago and pago['por_pagar']:
             grupo, etiqueta, tono = 'por_pagar', f"Te falta {pago['saldo_fmt']}", 'alerta'
-        elif entrega['estado'] == 'entregado':
-            grupo, etiqueta, tono = 'ya', entrega['texto'], 'ok'
-        elif entrega['estado'] == 'listo':
-            grupo, etiqueta, tono = 'por_entregar', 'Lista para entregar o retirar', 'ok'
-        elif entrega['estado'] == 'preparando':
-            grupo, etiqueta = 'por_entregar', 'La estamos preparando'
+        elif de_entrega := self._mc_grupo_de_entrega(entrega):
+            grupo, etiqueta, tono = de_entrega
         elif pago:
             grupo, etiqueta, tono = 'ya', 'Pagada', 'ok'
         else:
@@ -454,6 +544,10 @@ class DcasaMiCuenta(models.AbstractModel):
             'whatsapp': self._mc_whatsapp(website, f"Hola D'CASA, tengo una pregunta sobre mi compra {pedido.name}"),
             'whatsapp_factura': self._mc_whatsapp(
                 website, f"Hola D'CASA, necesito la factura de mi compra {pedido.name}"),
+            # Si no se pudo entregar: escribirnos, con el mensaje ya armado (el número de SU compra, nada del chofer).
+            'whatsapp_entrega': self._mc_whatsapp(
+                website, f"Hola D'CASA, no pudieron entregar mi compra {pedido.name}. ¿Cómo la coordinamos?")
+            if envio and envio['hay_que_escribir'] else '',
             'pdf': '',
             'pdf_facturas': [],
         }
@@ -510,6 +604,7 @@ class DcasaMiCuenta(models.AbstractModel):
             'puntos': R.como_puntos(self._mc_puntos_de(factura.partner_id, factura)),
             'whatsapp': self._mc_whatsapp(website, f"Hola D'CASA, tengo una pregunta sobre mi factura {factura.name}"),
             'whatsapp_factura': self._mc_whatsapp(website, f"Hola D'CASA, necesito mi factura {factura.name}"),
+            'whatsapp_entrega': '',
             'pdf': '',
             'pdf_facturas': [{'nombre': factura.name,
                               'url': f'/my/invoices/{factura.id}?report_type=pdf&download=true'}] if tienda else [],
@@ -524,7 +619,9 @@ class DcasaMiCuenta(models.AbstractModel):
 
         Cada compra es un pedido (no borrador) o una factura suelta; las canceladas van al final y solo unas pocas.
         """
-        compras = [self._mc_resumen_pedido(pedido, website, tienda) for pedido in self._mc_pedidos(ficha)]
+        pedidos = self._mc_pedidos(ficha)
+        entregas = self._mc_entregas_de(pedidos)   # una sola lectura para todos los pedidos
+        compras = [self._mc_resumen_pedido(pedido, website, tienda, entregas) for pedido in pedidos]
         compras += [self._mc_resumen_factura(factura, website, tienda) for factura in self._mc_facturas_sueltas(ficha)]
         compras.sort(key=lambda compra: (compra['orden'], compra['id']), reverse=True)
         grupos = []
@@ -539,8 +636,8 @@ class DcasaMiCuenta(models.AbstractModel):
         return {'compras': compras, 'grupos': grupos}
 
     def _mc_pendiente(self, compras, puntos):
-        """Lo primero que ve en el Inicio: la compra con saldo (la que vence antes), un apartado, una entrega lista o
-        los premios por recoger. None si no hay nada pendiente."""
+        """Lo primero que ve en el Inicio: la compra con saldo (la que vence antes), un apartado, una entrega en camino
+        o que no se pudo hacer, una entrega lista o los premios por recoger. None si no hay nada pendiente."""
         con_saldo = sorted((c for c in compras if c['pago'] and c['pago']['por_pagar']),
                            key=lambda c: (not c['pago']['vencido'], c['pago']['vence_orden'], c['orden']))
         if con_saldo:
@@ -548,6 +645,11 @@ class DcasaMiCuenta(models.AbstractModel):
         apartados = sorted((c for c in compras if c['apartado']), key=lambda c: c['apartado'])
         if apartados:
             return {'tipo': 'apartado', 'compra': apartados[0], 'otras': len(apartados) - 1}
+        # Lo que lleva un chofer o no se pudo entregar: primero lo que pide algo al cliente («No pudimos entregarla»).
+        envios = sorted((c for c in compras if c['entrega'] and c['entrega']['estado'] in ('no_pudimos', 'en_camino')),
+                        key=lambda c: c['entrega']['estado'] != 'no_pudimos')
+        if envios:
+            return {'tipo': 'envio', 'compra': envios[0], 'otras': len(envios) - 1}
         listas = [c for c in compras if c['entrega'] and c['entrega']['estado'] == 'listo']
         if listas:
             return {'tipo': 'entrega', 'compra': listas[0], 'otras': len(listas) - 1}
