@@ -36,6 +36,7 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
         'data/choferes_data.xml',
         'views/chofer_views.xml',
         'views/entrega_views.xml',
+        'views/ajustes_views.xml',
         'wizard/asignar_views.xml',
         'views/menus.xml',
         'views/choferes_templates.xml',

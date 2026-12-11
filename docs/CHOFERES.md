@@ -18,7 +18,7 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 | 5 | «Se devolvió»: **solo avisa a Bodega y a Gerencia** (no inventario, no dinero) | `_avisar_devuelta` |
 | 6 | Al entregar: **nota y foto opcionales** | `_marcar` |
 | 7 | Al cliente solo en «Mi cuenta» al inicio | **No se tocó Mi cuenta** en esta fase |
-| 8 | Disponible cuando la **salida de bodega está lista y el pedido pagado completo**; Bodega puede despachar sin chofer | `_salidas_listas` / `_sincronizar` |
+| 8 | Disponible cuando la **salida de bodega está lista y el pedido pagado completo**; Bodega puede despachar sin chofer; si nadie lo toma, **Bodega recibe aviso** | `_salidas_listas` / `_sincronizar`; el aviso: `_avisar_sin_tomar` (ver «Pedido sin tomar») |
 
 ## Cómo funciona
 
@@ -29,7 +29,10 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    de bodega está **lista con todo apartado** y el pedido está **pagado completo** (un abono no basta). Lo calcula
    `dcasa.chofer.entrega._sincronizar` con las mismas funciones del panel de Bodega (`dcasa.bodega`): cada 5 minutos por un
    cron y, además, cuando un chofer abre su lista (a lo más una vez por minuto).
-4. El chofer ve en su lista **ENT-00042 · zona · km · qué lleva** (productos y cantidades). Abre el pedido, toca **«Tomar
+4. El chofer ve en su lista **ENT-00042 · zona · km · qué lleva** (productos y cantidades). La lista va **por cercanía y zona**: lo
+   más cerca de la tienda primero (los km de cada zona, los mismos que ya ve), con los pedidos de la misma zona juntos; los que no
+   tienen km al final, por zona (`motor/reglas.py::clave_de_cercania`). Sirve igual para «Lo que llevas». No agrega ningún dato ni
+   precio: solo ordena lo que ya se muestra. Abre el pedido, toca **«Tomar
    este pedido»**. Solo uno lo gana (ver «El candado»).
 5. Ya tomado ve el **nombre de pila**, la **dirección**, cómo reconocer el sitio, quién recibe, el **teléfono** (con
    «Llamar»), **«Avisar que llegué»** por WhatsApp, el teléfono de respaldo, la foto de la casa y **Waze / Google Maps**. Es
@@ -40,6 +43,25 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    La foto pasa por el mismo limpiador del QR (`casa.procesar_foto`): sin EXIF ni GPS.
 7. Lo que cerró queda en «Lo que cerraste hace poco» (3 días) **sin dirección ni teléfono**: al cerrar, al soltarlo o al
    reasignarlo, el chofer deja de ver esos datos.
+
+### «Pedido sin tomar»: el aviso a Bodega
+
+Si un pedido queda **disponible** y **nadie lo toma en N minutos**, el sistema avisa **una sola vez** a Bodega y a Gerencia. N
+sale de **Envíos › Ajustes de los choferes** (Gerencia y administradores): **20 de fábrica y 0 apaga el aviso** (vive en
+`motor/reglas.py::MINUTOS_SIN_TOMAR_DE_FABRICA`; máximo un día).
+
+- **Cómo**: el cron de cada 5 minutos (`_cron_sincronizar`) pone al día qué está listo y, si pudo, llama a `_avisar_sin_tomar`. El
+  aviso es un **mensaje en la salida de bodega** con su bandeja para Gerencia y la jefatura de Inventario (los mismos que reciben
+  «se devolvió») y una línea en el **libro** de la entrega («Nadie la tomó: se avisó a Bodega»). Dice el número del pedido, la zona
+  y qué hacer; **nunca** dirección, teléfono, nombre ni dinero. No crea tareas (no deja pendientes viejos si luego lo toman).
+- **Sin spam**: una sola vez **por entrega** (`sin_tomar_avisada_el`, que se marca con un `UPDATE … WHERE estado = 'disponible' AND
+  sin_tomar_avisada_el IS NULL`: si un chofer la toma justo en ese instante, o dos cron corren a la vez, solo avisa uno). Soltarla
+  o volverla a ofrecer **no** repite el aviso.
+- **Cuándo cuenta el tiempo**: desde `disponible_desde`, que se pone al quedar disponible y se **reinicia** si la sueltan o si
+  deja de estar lista y vuelve a estarlo (no avisa «de golpe» por el tiempo que estuvo esperando mercancía).
+- **No avisa** si ya la tomaron, se canceló la salida o la venta, Bodega ya la despachó sin chofer, o el aviso está en 0. Un aviso
+  que falla se revierte entero y se reintenta en la siguiente pasada; no frena a los demás ni al cron.
+- **Bodega sigue pudiendo despachar sin chofer**: el aviso solo avisa.
 
 ### Estados
 
@@ -118,8 +140,11 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 
 - **Envíos › Choferes**: lista y ficha con «Dar un PIN nuevo», «Desbloquear», «Suspender», «Reactivar» y el rastro (chatter).
 - **Envíos › Entregas de los choferes**: lista (botón «Actualizar»), ficha con «Asignar a un chofer», «Soltar», «Volver a ofrecer» y
-  el libro. La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN» y «Ver, asignar o soltar los pedidos que llevan los
-  choferes».
+  el libro; filtro «Nadie la tomó (se avisó a Bodega)» y columnas «Disponible desde» y «Se avisó a Bodega el» (opcionales).
+- **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con los minutos del aviso «pedido sin tomar»
+  (20 de fábrica; 0 apaga). Sin botones: es un formulario común y el permiso lo da el ACL; cada cambio queda en el rastro.
+- La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes» y
+  «Elegir cuánto esperar antes de avisar que nadie toma un pedido».
 
 ## Para instalarlo (y para replicarlo)
 
@@ -135,9 +160,9 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
   deja una entrega disponible, y `_soltar` / `_reofrecer`. Web Push necesita registrar dispositivos **sin usuario de Odoo** (el
   emisor de `mail/models/mail_push.py` los liga a un usuario): ruta propia de registro, `sw.js` en `/choferes/` y VAPID. Mientras
   tanto, la lista se **refresca sola cada minuto**; el respaldo es avisar a mano por WhatsApp.
-- **Viajes por lote** y orden sugerido de paradas.
-- **«Si nadie lo toma, Bodega recibe aviso»** (decisión 8): hoy Bodega ve la lista y puede despachar sin chofer; falta el aviso
-  automático «sin tomar hace N minutos» (N configurable por Gerencia, vacío de fábrica).
+- **Viajes por lote** y ruta sugerida de paradas (la lista ya va por cercanía y zona; falta armar el viaje y ordenar las paradas).
+- ~~«Si nadie lo toma, Bodega recibe aviso»~~: hecho (ver «Pedido sin tomar»). Queda por decidir si, tras soltarla o volver a
+  ofrecerla, debe avisar otra vez (hoy: una sola vez por entrega, como se pidió).
 - **Ligar la deuda al chofer** (`dcasa.envio.por.pagar`): hoy Contabilidad escoge el chofer al pagar. La entrega ya sabe quién la
   llevó y cómo salió; proponerlo en «Pagar al chofer» es una fase con revisión de dinero. No se tocó cuándo nace la deuda.
 - **Mi cuenta** con «En camino / Entregada / No pudimos entregarla» y el aviso «va en camino» (decisión 7).
@@ -146,12 +171,44 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - **Una vendedora no asigna.** La dueña dijo que, si el pedido es por la web, lo asigna Gerencia o lo toma el chofer; para los
   demás pedidos hoy asignan Gerencia y la Zona. Falta su palabra de si una vendedora también puede asignar los que no son web.
 - La política de privacidad debe decir que el chofer ve el nombre, la dirección y el teléfono del cliente mientras lleva su pedido
-  (la redacta la asesoría legal).
+  (la redacta la asesoría legal): ver «Texto propuesto para la política de privacidad» abajo.
+
+## Texto propuesto para la política de privacidad
+
+Propuesta para que la revise la asesoría legal. **No se editó** la página pública (`/privacidad`, plantilla `privacidad_cuerpo` de
+`website_dcasa`): hoy dice que el chofer ve el punto de entrega «en una página de solo lectura que se cierra a los pocos días»
+(el QR del comprobante). Con «Mis entregas» hay un segundo camino a los mismos datos, y debe decirse. Lo que dice cada línea es lo
+que hace el código hoy (`_vista_disponible`, `_vista_tomada`, `_vista_historial`, probado con centinelas).
+
+**En «Qué datos guardamos»** (agregar al punto de «Cuando compras» o como punto nuevo):
+
+> **Cuando un chofer lleva tu pedido**: además de lo que ya guardamos de tu entrega, queda anotado quién lo llevó, cuándo lo tomó,
+> cómo salió (entregado, no estuvo en casa o se devolvió) y la nota o la foto que el chofer deje al cerrar el viaje.
+
+**En «Para qué los usamos»** (reemplaza el punto «Llevarte el pedido a la puerta»):
+
+> Llevarte el pedido a la puerta. Cuando un chofer toma tu pedido, **ve tu nombre de pila, la dirección de entrega y las
+> indicaciones para llegar, quién recibe, tu teléfono (y el de respaldo, si nos lo diste) y la foto de la fachada, si la
+> compartiste, solo mientras lleva tu pedido**: los usa únicamente para llegar a tu casa, llamarte si hace falta y avisarte que llegó. Antes de que
+> un chofer tome tu pedido, los choferes solo ven la zona y qué lleva, sin tu nombre, tu dirección ni tu teléfono. Cuando el chofer
+> marca el pedido como entregado, no estuvo en casa o devuelto, o cuando el pedido pasa a otro chofer, deja de ver esos datos. El
+> chofer no ve facturas, precios ni pagos, ni tus conversaciones con nosotros. También puede ver el punto de entrega en la
+> página de solo lectura del comprobante, que se cierra a los pocos días de entregado el pedido (y nunca dura más de 90 días desde la
+> compra).
+
+**En «Con quién los compartimos»** (si la asesoría considera que los choferes son un tercero y no parte del equipo):
+
+> **Choferes que llevan tus pedidos**: ven los datos de entrega descritos arriba, solo del pedido que llevan y solo mientras lo
+> llevan. Entran con su celular y un PIN personal, y cada paso del viaje queda anotado con quién y cuándo.
+
+Para la asesoría: (1) el chofer **no** es usuario del sistema y no puede ver nada más que sus pedidos; (2) lo que ve se recorta
+en el servidor con una lista de campos permitidos; (3) el código dice «nombre de pila» (la primera palabra del nombre), no el
+nombre completo; (4) el número de días de la página del QR es el que ya dice la política hoy, no uno nuevo.
 
 ## Pruebas
 
 `addons/dcasa_choferes/tests/` (todo con datos inventados): reglas y lista blanca (`test_reglas`), ficha, PIN y candado (`test_ficha`),
 cuándo queda disponible, el candado de dos choferes, cómo sale un viaje, «se devolvió», asignar, el libro y las reglas de registro
-(`test_entrega`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome
+(`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome
 (`test_navegador`) y los menús y la Guía (`test_menus_guia`). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
 registro).
