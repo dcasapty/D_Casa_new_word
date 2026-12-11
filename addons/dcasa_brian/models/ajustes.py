@@ -1,7 +1,8 @@
 """Ajustes de Brian (Ajustes › Brian). Lo que se deja vacío toma las variables de entorno."""
 from odoo import api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
+from .politica import LIMITE_POR_MINUTO, LIMITE_POR_MINUTO_MAXIMO
 from .proveedores import PROVEEDORES
 
 
@@ -31,11 +32,26 @@ class ResConfigSettings(models.TransientModel):
         'Tope de gasto de IA del mes (por persona)', config_parameter='dcasa_brian.tope_por_persona_usd', default=0.0,
         help='Lo mismo, pero por persona: una clave o un script descontrolado de una sola persona no se come el '
              'tope de todos. 0 = sin tope.')
+    dcasa_brian_acciones_por_minuto = fields.Integer(
+        'Acciones por minuto (cada persona o agente)', config_parameter='dcasa_brian.acciones_por_minuto',
+        default=LIMITE_POR_MINUTO,
+        help='Freno contra ráfagas: cuántas acciones puede hacer Brian por minuto para cada usuario (también un agente '
+             'de IA por el conector). Cuenta todo lo que se le pide en ese minuto —lecturas y escrituras— y también lo '
+             'que ya se rechazó. De fábrica 30; el máximo es 120 (más allá el conector igual no deja pasar). 0 = '
+             'volver al de fábrica. No cambia ninguna otra protección.')
     dcasa_brian_clave_nueva = fields.Char(
         'Clave de API nueva', store=False,
         help='Se guarda solo si escribes una. Si existe BRIAN_API_KEY en el servidor, esa tiene prioridad.')
     dcasa_brian_clave_actual = fields.Char('Clave de API', compute='_compute_dcasa_brian_estado')
     dcasa_brian_estado = fields.Char('Estado de Brian', compute='_compute_dcasa_brian_estado')
+
+    @api.constrains('dcasa_brian_acciones_por_minuto')
+    def _check_dcasa_brian_acciones_por_minuto(self):
+        for ajustes in self:
+            if not 0 <= ajustes.dcasa_brian_acciones_por_minuto <= LIMITE_POR_MINUTO_MAXIMO:
+                raise ValidationError(self.env._(
+                    'Las acciones por minuto van de 1 a %(maximo)s (0 = las de fábrica, %(fabrica)s).',
+                    maximo=LIMITE_POR_MINUTO_MAXIMO, fabrica=LIMITE_POR_MINUTO))
 
     @api.depends('dcasa_brian_proveedor', 'dcasa_brian_modelo')
     def _compute_dcasa_brian_estado(self):

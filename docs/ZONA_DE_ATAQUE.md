@@ -375,7 +375,8 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 * **«Sin insistir»** de Sofía (tope de seguimientos, días distintos).
 * **Pausar Zona de Ataque** (Gerencia): corta a los agentes al instante en la política de Brian, también las
   confirmaciones y los programados de la Zona al llegar su hora.
-* **Límites del MCP** de siempre (120 por minuto del controlador, 30 acciones por minuto de la política).
+* **Límites del MCP** de siempre (120 por minuto del controlador, 30 acciones por minuto de la política; este último se
+  ajusta en Ajustes › Brian › «Límites de uso», con tope duro de 120: ver `docs/BRIAN.md`).
 * Todo en `brian.accion` + el libro de la Zona; Gerencia lo audita.
 
 ## Cosas que encontré y que cambian el diseño

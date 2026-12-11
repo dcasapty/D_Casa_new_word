@@ -758,7 +758,10 @@ Reglas del canal MCP:
   en `True` aparece la herramienta `confirmar_accion` (marcada `destructiveHint`), pensada para
   clientes que piden aprobación humana en cada llamada. Por defecto está apagado.
 * Límites: 1 MB por mensaje, 120 peticiones por minuto por usuario, 20 intentos fallidos por
-  minuto por IP, más el límite de acciones por minuto de la política.
+  minuto por IP, más el límite de acciones por minuto de la política: **30 de fábrica por usuario** (persona o agente),
+  ajustable en Ajustes › Brian › «Límites de uso» (`dcasa_brian.acciones_por_minuto`) con tope duro de código de **120**.
+  Cuenta TODAS las acciones del usuario en el último minuto (`brian.accion`): lecturas, escrituras y también las ya
+  rechazadas (insistir tras el aviso hace subir el número: «ya van 61»). Juan tiene el suyo aparte (240).
 * Si llega `Origin` (navegador), debe ser el de `web.base.url` o uno de
   `dcasa_brian.mcp_origenes` (separados por coma); si no, 403 (protección DNS rebinding).
 

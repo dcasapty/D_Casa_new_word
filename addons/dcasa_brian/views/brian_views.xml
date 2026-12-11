@@ -290,6 +290,12 @@
                             <field name="dcasa_brian_herramientas_max"/>
                         </setting>
                     </block>
+                    <block title="Límites de uso" name="brian_limites">
+                        <setting id="brian_acciones_por_minuto" string="Acciones por minuto"
+                                 help="Freno contra ráfagas, por usuario (también para un agente de IA por el conector). Cuenta lo que se le pide a Brian en el último minuto, lecturas y escrituras, y también lo que ya se rechazó. De fábrica 30; máximo 120. 0 = el de fábrica.">
+                            <field name="dcasa_brian_acciones_por_minuto"/>
+                        </setting>
+                    </block>
                 </app>
             </xpath>
         </field>

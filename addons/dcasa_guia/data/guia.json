@@ -3711,10 +3711,11 @@
    "categoria": "administrar",
    "grupo": "Brian",
    "titulo": "Configurar a Brian",
-   "logras": "Su clave de IA, su límite de gasto y qué puede hacer.",
+   "logras": "Su clave de IA, su límite de gasto, cuántas acciones por minuto aguanta y qué puede hacer.",
    "destino": {
     "menu": "dcasa_brian.menu_brian_ajustes"
    },
+   "nota": "En «Límites de uso» está «Acciones por minuto»: el freno contra ráfagas, por persona o agente (también para un agente de IA por el conector). Viene en 30 y el máximo es 120; 0 vuelve al de fábrica. Cuenta todo lo que se le pide a Brian en el último minuto, lecturas y escrituras, y también lo que ya se rechazó. Subirlo no le da permisos nuevos a nadie.",
    "palabras": [
     "ia",
     "inteligencia artificial",
