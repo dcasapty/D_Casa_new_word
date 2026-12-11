@@ -185,6 +185,9 @@ class TestFirmaPorUsuario(ZaCase):
         texto = self.Sofia._texto(propuestas, self.gerente)
         self.assertIn(f"Soy {nombre} de D", texto)
         self.assertNotIn('Hillary', texto, 'ni la vendedora original ni la firma fija')
+        otra = self.persona if caso.persona_id == self.persona2 else self.persona2
+        self.assertIn(f"Soy {R.nombre_de_pila(otra.name)} de D", self.Sofia._texto(propuestas, otra),
+                      'si otra persona de la Zona lo aprueba, lo escribe ella y lo firma ella')
 
     def test_la_tarjeta_de_la_pantalla_dice_con_que_nombre_escribes(self):
         caso = self.abrir_caso(persona=self.persona, nombre='Tarjeta Prueba', celular='61009451')

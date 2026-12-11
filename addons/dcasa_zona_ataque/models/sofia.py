@@ -108,7 +108,7 @@ class SofiaZona(models.AbstractModel):
             caso = self.env['dcasa.za.caso'].sudo().search([
                 ('abierto', '=', True), ('partner_id', '=', propuesta.partner_id.id)], limit=1)
             if caso:
-                firma, de_alguien = caso._za_firma_de()
+                firma, de_alguien = caso._za_firma_de(para=quien)   # quien lo aprueba es quien lo escribe
                 if de_alguien:
                     return firma
         return super()._nombre_que_firma(propuesta, quien)

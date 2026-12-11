@@ -392,7 +392,7 @@ class TestEstadoYConfig(ApiCase):
         self.assertEqual(cuerpo['horario'], {'inicio': '08:00', 'fin': '17:00', 'dias': [0, 1, 2, 3, 4, 5, 6],
                                              'zona': 'America/Panama'})
         self.assertEqual(cuerpo['seguimiento'], {'primero_horas': 5, 'segundo_dias': 5,
-                                                 'solo_horario_laboral': True, 'maximo': 2})
+                                                 'solo_horario_laboral': True, 'maximo': 2, 'activo': True})
         self.assertEqual((cuerpo['presupuesto_ia_mensual_usd'], cuerpo['pausa_por_defecto_minutos']), (30, 120))
 
     def test_config_refleja_lo_que_edita_la_duena(self):
