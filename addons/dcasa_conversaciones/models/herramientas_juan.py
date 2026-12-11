@@ -64,6 +64,8 @@ MENSAJES_REVISADOS_PIN = 100
 SEPARADOR_DE_PIN = r'[ \u00a0.\-\u2010-\u2015]?'
 MAX_TEXTO = 1000
 MAX_VARIANTES = 10
+# Lo que Juan lee de cada nota del conocimiento DE FÁBRICA; la dueña lo sube en Ajustes de Juan
+# (``conocimiento_max_letras``, hasta 5000): ``dcasa.juan.ajustes.conocimiento_letras()`` da la cifra de verdad.
 MAX_CONOCIMIENTO = 2000
 MAX_PREGUNTA = 500
 MAX_GALERIA = 6
@@ -842,10 +844,11 @@ class BrianHerramientasJuan(models.AbstractModel):
             return {'encontrados': 0, 'resultados': [],
                     'nota': 'El equipo no ha escrito nada sobre eso. No inventes: si el cliente necesita la '
                             'respuesta, usa registrar_pregunta_sin_respuesta y dile que una vendedora se la confirma.'}
+        letras = self.env['dcasa.juan.ajustes'].sudo().obtener().conocimiento_letras()
         return {
             'encontrados': len(encontrados),
             'resultados': [{
-                'titulo': entrada.titulo, 'contenido': (entrada.contenido_vigente or '')[:MAX_CONOCIMIENTO],
+                'titulo': entrada.titulo, 'contenido': (entrada.contenido_vigente or '')[:letras],
                 'etiquetas': entrada.etiquetas or '',
                 'actualizado': entrada.ultima_revision.isoformat() if entrada.ultima_revision else None,
             } for entrada, _puntos in encontrados],

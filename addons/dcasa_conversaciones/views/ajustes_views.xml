@@ -138,6 +138,7 @@
                             <field name="reparto_max_esperando" invisible="reparto_modo == 'manual'"/>
                             <field name="resumen_ia_activo"/>
                             <field name="busqueda_semantica"/>
+                            <field name="conocimiento_max_letras"/>
                             <field name="usuarios_aviso_ids" widget="many2many_tags" options="{'no_create': True}"/>
                             <field name="avisar_comprobantes"/>
                             <field name="avisar_archivos"/>

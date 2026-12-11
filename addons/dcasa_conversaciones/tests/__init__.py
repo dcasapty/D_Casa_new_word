@@ -75,3 +75,4 @@ from . import test_conocimiento_brian
 from . import test_qr_estado_y_primeros_hoy
 from . import test_resumen_por_rango
 from . import test_resumen_por_rango_navegador
+from . import test_conocimiento_letras

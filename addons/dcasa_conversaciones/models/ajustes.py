@@ -71,6 +71,11 @@ MAX_DOMINIOS_PERMITIDOS = 20
 MAX_LARGO_DOMINIO = 100
 # «Máximo de clientes esperándole a la vez» (reparto): de 0 (sin límite) a esto.
 MAX_ESPERANDO_A_LA_VEZ = 50
+# Las letras de cada nota del conocimiento que Juan lee (y que Brian deja escribir por entrada). De fábrica 2000 (lo de
+# siempre); la dueña puede subirlo en Ajustes de Juan hasta 5000, que es lo que admite una entrada
+# (``dcasa.conocimiento``, MAX_CONTENIDO). Más de eso no: Juan gasta IA por cada letra que lee en cada respuesta.
+CONOCIMIENTO_LETRAS_DE_FABRICA = 2000
+CONOCIMIENTO_LETRAS_MAXIMO = 5000
 
 # Decisión de la dueña (2026-10-09, noche): Juan se presenta como una persona de la tienda, sin anunciarse como
 # asistente.
@@ -373,6 +378,12 @@ class JuanAjustes(models.Model):
              'ejemplo «¿instalan los muebles?» → «armado a domicilio»). Usa Workers AI dentro de la cuenta de '
              'Cloudflare de D\'CASA (cuesta centavos al mes): el Worker de Juan necesita el binding «AI». Si algo '
              'falla, el asistente sigue buscando por palabras. Solo completa lo que las palabras no encontraron.')
+    conocimiento_max_letras = fields.Integer(
+        'Letras de cada nota del conocimiento que Juan lee', default=CONOCIMIENTO_LETRAS_DE_FABRICA, tracking=True,
+        help='Cuánto de CADA entrada de Conocimiento del bot alcanza a leer Juan, y el máximo que Brian deja escribir '
+             'en una nota. De fábrica 2000 letras. Súbelo (hasta 5000) si una nota se corta; mientras más letras, más '
+             'IA gasta Juan cada vez que la consulta. No puede ser menos de 2000 (se cortarían notas que hoy se leen '
+             'enteras). Lo que ya está escrito no cambia.')
     reparto_modo = fields.Selection(
         [('manual', 'Nadie: la toma quien quiera'),
          ('parejo', 'Parejo: a quien lleva menos hoy (recomendado)'),
@@ -532,6 +543,22 @@ class JuanAjustes(models.Model):
             if not 0 <= registro.qr_dias_sin_repetir <= 365:
                 raise ValidationError(self.env._(
                     'Los días sin volver a escribirle primero van de 0 a 365 (0 = sin espera).'))
+
+    @api.constrains('conocimiento_max_letras')
+    def _check_conocimiento_max_letras(self):
+        for registro in self:
+            if not CONOCIMIENTO_LETRAS_DE_FABRICA <= registro.conocimiento_max_letras <= CONOCIMIENTO_LETRAS_MAXIMO:
+                raise ValidationError(self.env._(
+                    'Las letras de cada nota del conocimiento que lee Juan van de %(minimo)s (las de siempre) a '
+                    '%(maximo)s.', minimo=CONOCIMIENTO_LETRAS_DE_FABRICA, maximo=CONOCIMIENTO_LETRAS_MAXIMO))
+
+    @api.private
+    def conocimiento_letras(self):
+        """Las letras de cada nota del conocimiento que lee Juan y que Brian deja escribir: la cifra de los Ajustes,
+        siempre entre las 2000 de fábrica y el máximo duro (aunque alguien haya saltado la validación con SQL)."""
+        self.ensure_one()
+        letras = self.conocimiento_max_letras or CONOCIMIENTO_LETRAS_DE_FABRICA
+        return max(CONOCIMIENTO_LETRAS_DE_FABRICA, min(letras, CONOCIMIENTO_LETRAS_MAXIMO))
 
     @api.constrains('cotizacion_dias_abierta')
     def _check_cotizacion_dias_abierta(self):
