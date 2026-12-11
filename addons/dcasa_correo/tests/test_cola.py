@@ -2,7 +2,7 @@
 import base64
 from unittest.mock import patch
 
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 from ..models.correo_envio import MAX_ARMAR
 from .common import PDF, RUTA_PDF, CorreoCase
@@ -180,3 +180,115 @@ class TestCola(CorreoCase):
         self.assertEqual(self.envios(move_id=mala.id).estado, 'fallido')
         self.assertEqual(self.envios(move_id=buena.id).estado, 'enviado')
         self.assertEqual((mala.state, mala.payment_state), ('posted', 'paid'))
+
+
+@tagged('post_install', '-at_install')
+class TestCobradaSinEnviar(CorreoCase):
+    """Una factura que quedó pagada y cuyo correo NO salió deja un aviso visible (una tarea en la factura para quien la
+    hizo o, si no, para Caja), no silencio (auditoría Baby Caleb, 2026-12-10, punto 1). El sistema NO la manda solo."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.caja = new_test_user(cls.env, login='correo_caja_aviso', name='Caja Aviso', email='caja.aviso@example.com',
+                                 groups='base.group_user,dcasa_base.group_caja')
+
+    def cobrada(self, partner=None, monto=None, **valores):
+        factura = self.factura(partner, **valores)
+        self.pagar(factura, monto)
+        return factura
+
+    @staticmethod
+    def tareas(factura):
+        return factura.activity_ids.filtered(lambda a: 'sin enviar' in (a.summary or ''))
+
+    def test_cobrada_sin_correo_deja_una_tarea_para_la_vendedora_de_la_factura(self):
+        self.encender()
+        factura = self.cobrada(self.sin_correo, invoice_user_id=self.vendedora.id)
+        self.procesar()
+        (envio,) = self.envios(move_id=factura.id, tipo='factura')
+        self.assertEqual((envio.estado, envio.causa), ('omitido', 'sin_correo'))
+        (tarea,) = self.tareas(factura)
+        self.assertEqual(tarea.user_id, self.vendedora)
+        self.assertEqual(tarea.res_model, 'account.move')
+        texto = tarea.note
+        for dato in (factura.name, 'Carla Sin Correo', 'WhatsApp', 'no la manda solo'):
+            self.assertIn(dato, texto)
+        self.assertIn(factura.payment_state, ('paid', 'in_payment'))
+
+    def test_si_la_factura_no_tiene_vendedora_la_tarea_es_para_caja(self):
+        self.encender()
+        factura = self.cobrada(self.sin_correo)      # la hizo el sistema: no es una persona del equipo
+        self.assertFalse(factura.invoice_user_id.filtered(lambda u: u.active and not u._is_superuser()))
+        self.procesar()
+        self.assertIn(self.caja, self.tareas(factura).user_id)
+
+    def test_el_aviso_no_manda_nada_ni_cambia_la_factura(self):
+        self.encender()
+        factura = self.cobrada(self.sin_correo, invoice_user_id=self.vendedora.id)
+        saldo, estado = factura.amount_residual, factura.payment_state
+        self.procesar()
+        self.assertTrue(self.tareas(factura))
+        self.assertFalse(self.correos_de(factura), 'ningún correo salió solo')
+        self.post.assert_not_called()
+        self.assertEqual((factura.amount_residual, factura.payment_state), (saldo, estado))
+
+    def test_con_correo_que_salio_no_hay_aviso(self):
+        self.encender()
+        factura = self.cobrada(self.ana, invoice_user_id=self.vendedora.id)
+        self.procesar()
+        self.assertEqual(self.envios(move_id=factura.id, tipo='factura').estado, 'enviado')
+        self.assertFalse(self.tareas(factura))
+
+    def test_un_abono_sin_correo_todavia_no_es_una_factura_cobrada(self):
+        self.encender()
+        factura = self.cobrada(self.sin_correo, monto=80.0, invoice_user_id=self.vendedora.id)
+        self.procesar()
+        self.assertEqual(self.envios(move_id=factura.id, tipo='abono').causa, 'sin_correo')
+        self.assertFalse(self.tareas(factura), 'sigue debiendo: no es una factura cobrada')
+        self.pagar(factura)
+        self.procesar()
+        self.assertTrue(self.tareas(factura), 'al cobrarla completa sí queda el aviso')
+
+    def test_si_se_apagan_los_correos_antes_de_enviarla_tambien_avisa(self):
+        self.encender()
+        factura = self.cobrada(self.ana, invoice_user_id=self.vendedora.id)
+        self.apagar()
+        self.procesar()
+        self.assertEqual(self.envios(move_id=factura.id, tipo='factura').causa, 'apagado')
+        (tarea,) = self.tareas(factura)
+        self.assertEqual(tarea.user_id, self.vendedora)
+
+    def test_si_el_correo_falla_las_tres_veces_tambien_avisa(self):
+        self.encender()
+        factura = self.cobrada(self.ana, invoice_user_id=self.vendedora.id)
+        with patch(RUTA_PDF, side_effect=ValueError('wkhtmltopdf se cayó')), \
+                self.assertLogs('odoo.addons.dcasa_correo.models.correo_envio', level='WARNING'):
+            for _vuelta in range(MAX_ARMAR):
+                self.env['dcasa.correo.envio'].sudo()._procesar()
+        self.assertEqual(self.envios(move_id=factura.id, tipo='factura').estado, 'fallido')
+        self.assertEqual(self.tareas(factura).user_id, self.vendedora)
+
+    def test_una_sola_tarea_aunque_se_vuelva_a_procesar(self):
+        self.encender()
+        factura = self.cobrada(self.sin_correo, invoice_user_id=self.vendedora.id)
+        self.procesar()
+        (envio,) = self.envios(move_id=factura.id, tipo='factura')
+        envio._avisar_factura_sin_enviar()
+        envio._avisar_factura_sin_enviar()
+        self.assertEqual(len(self.tareas(factura)), 1)
+
+    def test_si_no_se_puede_dejar_la_tarea_queda_una_nota_y_la_cola_sigue(self):
+        self.encender()
+        factura = self.cobrada(self.sin_correo, invoice_user_id=self.vendedora.id)
+        otra = self.cobrada(self.beto)
+        movil = type(self.env['account.move'])
+        with patch.object(movil, 'activity_schedule', side_effect=ValueError('no hay tareas hoy')), \
+                self.assertLogs('odoo.addons.dcasa_correo.models.correo_envio', level='WARNING'):
+            self.procesar()
+        self.assertFalse(self.tareas(factura))
+        self.assertEqual(self.envios(move_id=factura.id, tipo='factura').estado, 'omitido')
+        self.assertEqual(self.envios(move_id=otra.id, tipo='factura').estado, 'enviado', 'la cola no se frenó')
+        notas = factura.message_ids.filtered(lambda m: 'sin enviar' in (m.body or ''))
+        self.assertTrue(notas, 'al menos queda la nota en la factura')
+        self.assertTrue(notas.subtype_id.internal, 'nota interna, no un mensaje al cliente')
