@@ -40,6 +40,12 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
         'wizard/asignar_views.xml',
         'views/menus.xml',
         'views/choferes_templates.xml',
+        # Avisos push y app instalable (docs/CHOFERES.md › «Avisos en el celular»): después de las plantillas que
+        # heredan.
+        'security/push_security.xml',
+        'data/push_data.xml',
+        'views/push_views.xml',
+        'views/push_templates.xml',
     ],
     'installable': True,
 }
