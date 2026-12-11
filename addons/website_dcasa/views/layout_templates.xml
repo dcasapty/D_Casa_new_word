@@ -123,14 +123,12 @@
         </xpath>
     </template>
 
-    <!-- Ficha de producto: WhatsApp con el nombre del mueble y sellos de confianza junto al botón de compra. -->
+    <!-- Ficha de producto: los sellos de confianza van DEBAJO del botón de comprar. WhatsApp ya no es un botón de la
+         ficha (la dueña, 2026-12-11: «ya NO es un botón importante»; queda en el pie, en la franja de avisos y en
+         Andrés): el botón principal es «Agregar…» (relleno) y, si hay otro llamado, «Previsualiza tu cuarto» como
+         contorno discreto (dcasa_cuarto). -->
     <template id="product_cta_dcasa" inherit_id="website_sale.cta_wrapper" name="D'CASA: confianza en la ficha">
-        <!-- WhatsApp es el CTA de la marca: botón principal y antes de «Agregar al carrito». -->
-        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="before">
-            <a t-if="website and product" t-att-href="website._dcasa_whatsapp_producto(product)" target="_blank" rel="noopener"
-               class="btn btn-primary btn-lg w-100 mb-3 o_dcasa_wa_producto">
-                <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Pregunta por este mueble por WhatsApp
-            </a>
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="after">
             <ul class="o_dcasa_sellos" role="list">
                 <li><i class="fa fa-truck" aria-hidden="true"/><span><strong>Entregas en Panamá Oeste, Panamá y Colón.</strong> Costo y fecha por WhatsApp.</span></li>
                 <li><i class="fa fa-cube" aria-hidden="true"/><span><strong>Te lo llevas hoy.</strong> Muchos vienen en caja y caben en tu carro.</span></li>

@@ -404,6 +404,12 @@ class DcasaConversacion(models.Model):
 
     @api.model
     def _dcasa_motivo_para_no_escribir(self, partner, motivo, ajustes=None, ahora=None, origen=None):
+        if partner and motivo == MOTIVO_ZONA and self.env['dcasa.za.ajustes'].obtener().sin_esperas() \
+                and self._za_caso_del_cliente(partner):
+            # «Escribir sin esperas ni topes de insistencia»: lo que escribe una PERSONA a un cliente de la Zona no
+            # espera los «días sin volver a escribirle primero» de los Ajustes de Juan (0 = sin espera); un agente de
+            # IA sí. «No contactar», el celular y lo demás se siguen mirando abajo igual.
+            ajustes = ajustes_con(ajustes or self.env['dcasa.juan.ajustes'].obtener(), {'qr_dias_sin_repetir': 0})
         freno = super()._dcasa_motivo_para_no_escribir(partner, motivo, ajustes, ahora, origen)
         if freno or not partner:
             return freno

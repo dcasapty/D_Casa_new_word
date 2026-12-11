@@ -47,6 +47,7 @@ a acoso. Por eso:
 | Si el número **no tiene WhatsApp** (422 «sin_whatsapp» del puente), el mensaje queda **fallido al momento**, sin los 12 reintentos: «Ese número no tiene WhatsApp. Revisa el celular de la ficha o llámalo.» | — |
 | **Un primer mensaje a la vez**: dos personas aprobando en el mismo segundo no toman el mismo turno (la segunda repite su petición y toma el siguiente) | — |
 | «No insistir» va por la ficha **y por el número**: la misma persona con el chat en una ficha y la oportunidad en otra (el contacto y su empresa) no recibe dos primeros mensajes | — |
+| Si **WhatsApp bloquea o limita el número** (el puente se queda quieto en «bloqueado»), Odoo lo ve en la salud del Worker: ya no dice «no está conectado» sino «WhatsApp bloqueó o limitó el número», y la **Zona de Ataque se pausa sola** (una sola vez, con aviso a Gerencia y a la persona de la Zona; ver `ZONA_DE_ATAQUE.md › Sin tope, contador y pausa automática`) | CRM › Conexiones |
 
 ### Lo que cambió con la auditoría del 2026-12-03
 

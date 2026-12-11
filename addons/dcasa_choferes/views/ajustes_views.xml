@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Envíos › Ajustes de los choferes: una sola ficha (data/choferes_data.xml). Hoy trae el aviso «pedido sin tomar»:
+         cuántos minutos puede estar un pedido disponible sin que un chofer lo tome antes de avisar a Bodega. Sin botones: lo
+         guarda el formulario y el permiso lo da el ACL (Gerencia y administradores). -->
+    <record id="vista_chofer_ajustes_form" model="ir.ui.view">
+        <field name="name">dcasa.chofer.ajustes.form</field>
+        <field name="model">dcasa.chofer.ajustes</field>
+        <field name="arch" type="xml">
+            <form string="Ajustes de los choferes" create="false" delete="false">
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <p>
+                        Cuando un pedido queda listo para salir, los choferes lo ven en su celular y uno lo toma. Si
+                        pasan estos minutos y nadie lo toma, se le avisa <b>una sola vez</b> a Bodega y a Gerencia (un
+                        mensaje en la salida de bodega). Si después lo sueltan o Gerencia lo vuelve a ofrecer, el tiempo
+                        empieza de nuevo y puede avisar otra vez. Bodega siempre puede despachar el pedido sin chofer.
+                    </p>
+                    <group>
+                        <field name="minutos_sin_tomar"/>
+                    </group>
+                    <p class="text-muted">
+                        De fábrica son 20 minutos. Pon 0 para apagar el aviso. El aviso solo dice el número del pedido y
+                        la zona: nunca la dirección, el teléfono ni dinero.
+                    </p>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_choferes_ajustes" model="ir.actions.act_window">
+        <field name="name">Ajustes de los choferes</field>
+        <field name="res_model">dcasa.chofer.ajustes</field>
+        <field name="view_mode">form</field>
+        <field name="res_id" ref="ajustes_choferes"/>
+    </record>
+</odoo>

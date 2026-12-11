@@ -170,6 +170,23 @@ class TestFrenos(SeguirQrCase):
         self.iniciar('Aquí tienes tu factura.', motivo='factura')
         self.assertEqual(len(self.envios()), 2)
 
+    def test_con_cero_dias_sin_repetir_no_hay_espera_y_la_baja_sigue_ganando(self):
+        """«Días sin volver a escribirle primero» = 0 es «sin espera» (pedido de la dueña, 2026-12-11)."""
+        self.ajustes.qr_dias_sin_repetir = 0
+        self.iniciar()
+        self.iniciar('¿Pudiste verlo?')
+        self.iniciar('Te dejo una foto y un enlace: https://dcasapty.com')
+        self.assertEqual(len(self.envios()), 3)
+        self.assertEqual(self.Conv._dcasa_motivo_para_no_escribir(self.cliente, 'seguir_qr', origen=self.oficial), '')
+        self.cliente.dcasa_no_contactar = True
+        with self.assertRaisesRegex(UserError, 'no le escribamos'):
+            self.iniciar('Una más')
+        self.assertEqual(len(self.envios()), 3)
+        self.cliente.dcasa_no_contactar = False
+        self.ajustes.qr_dias_sin_repetir = 1   # con 1 día vuelve la espera
+        with self.assertRaisesRegex(UserError, 'no ha contestado'):
+            self.iniciar('Otra vez')
+
     def test_lo_que_no_cabe_en_el_dia_sale_programado_al_dia_siguiente(self):
         self.ajustes.qr_primeros_por_dia = 1
         self.iniciar()

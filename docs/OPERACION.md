@@ -1211,17 +1211,44 @@ Lo que todavía no hace (revisión adversarial, 2026-12-09; se corrige a mano):
 - **Una línea de 2 camas con un solo colchón de la oferta**: si después Gerencia baja el precio de campaña de la cama,
   «Poner precios de hoy» no baja esa línea; se cambia a mano o se vuelve a cotizar.
 
-**El combo de la campaña en la tienda en línea** (la dueña, 2026-12-10). En la ficha de una cama con combo vigente,
-debajo de «Agregar al carrito», sale el bloque **«Combo de la …»** de la variante elegida (si se cambia de medida o de
-color, cambia o se esconde): los colchones de la oferta para escoger (con varios, el cliente escoge uno), el total
-**cama + colchón + ITBMS**, **«Por separado»** tachado y **«Te ahorras $X»** — el mismo cálculo del panel «Armar
-combo» de la cotización, con la tarifa del visitante. **«Otro colchón»** (los de la misma medida publicados) también
-está, con «Con otro colchón no aplica el precio del combo: cada pieza va a su precio.» y «Te ahorras $0.00»; el botón
-dice entonces «Agregar la cama y el colchón al carrito». El CTA principal sigue siendo **Escríbenos por WhatsApp**; el
-botón **«Agregar el combo al carrito»** (secundario, `/dcasa/carrito/combo`) pone las dos piezas de un clic. Solo manda
-ids: el precio lo pone el carrito en el servidor. Si la cama o el colchón no se pueden agregar (agotado sin venta sin
-existencias, sin publicar, con opciones que se eligen), el bloque sale solo con WhatsApp y lo dice. En /promociones,
-la tarjeta de la cama lleva el mismo botón en corto (y un selector si hay varios colchones).
+**El combo de la campaña en la tienda en línea** (la dueña, 2026-12-10; ficha rehecha el 2026-12-11, «propuesta B» de la
+auditoría de combos). En la ficha de una cama con combo vigente, **arriba del botón de comprar**, sale **«¿Cómo la
+quieres?»** con dos opciones: **«Solo la cama»** (viene marcada: nadie recibe un colchón que no pidió) y **«Cama +
+colchón»**, cada una con su total + ITBMS (el mismo cálculo del panel «Armar combo» de la cotización, con la tarifa del
+visitante) y, en la segunda, la miniatura del colchón. Debajo, **«Llevas:»** con las miniaturas de lo que se agrega,
+**«Por separado»** y **«Te ahorras $X»** (solo si el ahorro es mayor que cero: nunca «Te ahorras $0.00») y, con el combo
+marcado, **«Cambiar colchón»**: los colchones del combo (del más barato al más caro; viene marcado el más barato) y
+**«Otro colchón»** (los de la misma medida publicados, del más barato al más caro, con el precio primero en la lista;
+«Con otro colchón no aplica el precio del combo: cada pieza va a su precio», sin «Te ahorras»).
+
+- **Un solo botón de comprar** (el de Odoo, `#add_to_cart`) que dice qué agrega: «Agregar la cama · $X» o «Agregar cama +
+  colchón · $Y» (los textos con el monto los escribe el servidor; el navegador solo elige uno). Con «Cama + colchón» el
+  mismo botón envía `/dcasa/carrito/combo`, que solo recibe ids: el precio lo pone el carrito en el servidor.
+- **En el teléfono** el selector queda fijo arriba de la barra de comprar (una sola barra de unos 140 px) y se ve sin
+  bajar; la barra agrega exactamente lo que está marcado.
+- **Cantidad**: el combo es siempre 1 cama y 1 colchón. Con «Cama + colchón» la caja de cantidad se esconde y «Llevas:»
+  lo dice («El combo es 1 cama y 1 colchón. ¿Quieres más? Cámbialo en el carrito.»); con «Solo la cama» sigue como
+  siempre (con más de una, el botón dice «Agregar N camas», sin monto). El servidor ignora cualquier cantidad que mande el
+  navegador al combo.
+- **Colchón agotado** (la misma regla con que la tienda vende, `_is_sold_out`: un producto que se puede vender sin
+  existencias nunca sale «agotado»). La lista **solo ofrece colchones con existencias**; si el destacado se agotó pero hay
+  otros del combo, el combo sigue con el más barato disponible y su precio y ahorro reales. Si **ninguno** tiene
+  existencias, no se ofrece «Cama + colchón»: sale «Los colchones de este combo están agotados por ahora.» y queda «Solo
+  la cama». Si el combo no se agrega por otra razón (colchones sin publicar), lo dice sin culpar al inventario.
+- **Sin WhatsApp en la ficha** (la dueña, 2026-12-11: «ya NO es un botón importante»): quedó en el pie, en la franja de
+  avisos y en Andrés. La ficha ya no lleva «Pregunta por este mueble por WhatsApp» ni el WhatsApp del combo; el botón
+  principal es «Agregar…» (relleno azul) y «Previsualiza tu cuarto», si está abierto, es un contorno discreto debajo.
+  Los sellos de confianza pasaron debajo del botón.
+- **Sin JavaScript**: los radios funcionan solos y, con `@media (scripting: none)`, aparece el botón «Agregar cama +
+  colchón al carrito» que envía el mismo formulario (el botón de Odoo ya necesita JavaScript, como antes).
+- Accesibilidad: grupo de radios con nombre y flechas de teclado; borde sin marcar #7B8499 (3,7 a 1 sobre blanco); cada
+  opción, la lista y «Cambiar colchón» miden 44 px o más; foco de teclado de 3 px; el texto nuevo del botón se anuncia
+  por la región `role="status" aria-live="polite"` del sitio.
+- Si el sitio mostrara los precios con ITBMS incluido, no hay selector (sus números no saldrían en la misma base).
+- La ficha guardada en el borde (`dcasa_tienda_borde`) se renueva al desplegar.
+
+Pruebas: `test_combo_web_selector.py` (el HTML de cada estado), `test_combo_web_navegador.py` (Chrome: teléfono 390 y
+360, computadora, teclado y sin JavaScript) y `test_combo_web.py`.
 
 **El carrito de la web** cobra el combo de la campaña, y solo ese: una cama con combo vigente y uno de los colchones de
 su lista van al total del combo (la cama a su precio de campaña, el colchón a la diferencia), como la cotización; la
@@ -1254,7 +1281,7 @@ Lo que todavía no hace (2026-12-10):
   cotización usa el de siempre y la web el de la campaña (más caro que la cotización, nunca más que las piezas).
 - **Abrir /shop/cart** no recalcula: lo hacen el checkout, el pago, cualquier cambio del carrito y el cron.
 - Tras partir, pueden quedar **dos filas del mismo colchón** (una en combo y otra a su precio).
-- Con el sitio en **precios con ITBMS incluido**, el bloque de la ficha no sale.
+- Con el sitio en **precios con ITBMS incluido**, el selector de la ficha no sale.
 - **Un carrito con un pago en curso** se queda con los precios de cuando empezó el pago hasta que el cliente vuelva al
   checkout (si la campaña terminó en medio, ese pago cobra el precio con el que empezó).
 - **Rapidez del carrito** (pendiente de la revisión, 2026-12-10): los combos se arman una sola vez por cambio de líneas,

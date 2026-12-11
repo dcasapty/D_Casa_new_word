@@ -123,3 +123,13 @@
 .o_dcj_capa { background: rgba(0, 0, 0, .6); }
 .o_dcj_capa .o_dcj_hoja .o_dcj_producto .o_dcj_producto_foto { color: var(--dc-tinta-3); }
 // El código QR de WhatsApp tiene que ser blanco para que el teléfono lo lea: se queda blanco (a propósito).
+
+// Resumen por rango y «Día por día» (2026-12-11): los botones elegidos van en el azul de relleno, y el globo del gráfico en
+// el gris más oscuro (como el de Costos). Las barras, las líneas y la tabla ya usan los `--dc-*` de la noche.
+.o_dcj_r_periodo .o_dcj_p_segmento button.o_activa,
+.o_dcj_r_serie .o_dcj_r_metrica.o_activa {
+    background: var(--dc-relleno);
+    border-color: var(--dc-relleno);
+    color: var(--dc-en-relleno);
+}
+.o_dcj_r_area .o_dcj_r_globo { background: #111315; color: var(--dc-tinta); }

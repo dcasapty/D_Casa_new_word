@@ -150,6 +150,7 @@
     .o_za_cifras {
         grid-area: cifras;
         display: flex;
+        flex-wrap: wrap;
         margin-right: 12px;
         gap: 8px;
         font-size: 0.82rem;

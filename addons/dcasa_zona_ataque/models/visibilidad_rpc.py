@@ -321,3 +321,16 @@ class PanelJuanSinLaZona(models.AbstractModel):
     def _mensajes_que_no_cuentan(self, alias=''):
         columna = f'{alias}.dcasa_za_oculto' if alias else 'dcasa_za_oculto'
         return super()._mensajes_que_no_cuentan(alias) + f' AND {columna} IS NOT TRUE'
+
+    @api.model
+    def _facturado_de_la_zona(self, desde, hasta, por_mes):
+        """Lo que la Zona atribuye por día (o mes) para la serie del Resumen: solo para Gerencia y los administradores,
+        como su pantalla de Resultados; para el equipo de ventas, ``None`` (no se les abre lo que el Resumen les
+        esconde). Solo suma montos de la misma definición de ``za_resultados`` (``_res_dominio_de_ventas``,
+        ``neto_final_centavos``: sin ITBMS y con las devoluciones restadas); nunca lee un texto de un cliente."""
+        if not self.env.su and not es_gerencia(self.env.user):
+            return None
+        grupos = self.env['dcasa.za.atribucion'].sudo()._read_group(
+            self.env['dcasa.za.caso']._res_dominio_de_ventas(desde, hasta),
+            ['pagada_el:month' if por_mes else 'pagada_el:day'], ['neto_final_centavos:sum'])
+        return {dia: round((centavos or 0) / 100.0, 2) for dia, centavos in grupos if dia}   # como ``dinero``

@@ -88,6 +88,14 @@ ZONA_API = ('API de la Zona de Ataque: exige la persona de la Zona, un agente o 
             'ANTES de leer o escribir con sudo; valida cada argumento, trabaja solo con casos de la cola y deja todo '
             'en el libro.')
 
+CHOFERES_GERENCIA = ('Ficha del chofer (no es un usuario de Odoo): exige Gerencia o administrador en el servidor '
+                     '(exigir_gerencia) ANTES de cualquier sudo(); el PIN temporal se muestra una sola vez y nunca se '
+                     'guarda en claro (ni en el rastro de la ficha); el sudo solo escribe el PIN, su candado y el '
+                     'estado.')
+CHOFERES_ASIGNA = ('Entrega del chofer: exige Gerencia, administrador o la persona de la Zona de Ataque en el servidor '
+                   '(exigir_asignador) ANTES del sudo; el estado solo cambia por _transicion (un UPDATE que compara el '
+                   'estado de antes, con su fila en el libro que nadie edita); nunca toca inventario ni dinero.')
+
 # (módulo, modelo, método): motivo por el que puede llamarse por RPC.
 LISTA_BLANCA = {
     # --- dcasa_base -------------------------------------------------------------------------
@@ -1048,6 +1056,9 @@ LISTA_BLANCA = {
     ('dcasa_conversaciones', 'dcasa.conversacion', 'subir_adjunto'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'sugerir_respuesta'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'resumen'): PANEL_VENTAS,
+    # El «Día por día» del Resumen (2026-12-11): mismo permiso que ``resumen`` (_exigir_vendedora en el servidor); solo
+    # agrega números (nunca textos de clientes) y la Zona de Ataque solo para Gerencia.
+    ('dcasa_conversaciones', 'dcasa.juan.panel', 'serie_por_dia'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'tasas_de_cierre'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'costos'): PANEL_GERENCIA,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'por_persona'): PANEL_GERENCIA,
@@ -1764,6 +1775,35 @@ LISTA_BLANCA = {
     ('dcasa_ubicacion', 'res.partner', 'action_dcasa_quitar_fachada'):
         'Botón: exige poder escribir en la ficha (check_access) y solo quita, en sudo, la foto de la casa de ESA ficha '
         '(el objeto de R2 lo recoge su limpieza; nunca se borra al momento).',
+    # --- dcasa_choferes («Mis entregas», la pantalla de los choferes, 2026-12-11) -------------------------------
+    ('dcasa_choferes', 'dcasa.chofer', 'create'):
+        OVERRIDE + ' Normaliza el celular y el nombre y NIEGA escribir a mano el PIN, el candado y el estado (solo el '
+                   'sistema, con sudo); el ACL solo deja crear a Gerencia y administradores; sin sudo().',
+    ('dcasa_choferes', 'dcasa.chofer', 'write'):
+        OVERRIDE + ' Normaliza el celular y el nombre y NIEGA escribir a mano el PIN, el candado y el estado (solo el '
+                   'sistema, con sudo); el ACL solo deja escribir a Gerencia y administradores; sin sudo().',
+    ('dcasa_choferes', 'dcasa.chofer', 'action_reiniciar_pin'): CHOFERES_GERENCIA,
+    ('dcasa_choferes', 'dcasa.chofer', 'action_desbloquear'): CHOFERES_GERENCIA,
+    ('dcasa_choferes', 'dcasa.chofer', 'action_suspender'):
+        CHOFERES_GERENCIA + ' Los pedidos que llevaba vuelven a estar disponibles (con su fila en el libro).',
+    ('dcasa_choferes', 'dcasa.chofer', 'action_activar'): CHOFERES_GERENCIA,
+    ('dcasa_choferes', 'dcasa.chofer', 'action_ver_entregas'):
+        'Botón: solo devuelve la acción de ventana de las entregas de ESE chofer; la ficha ya exige su ACL (Gerencia, '
+        'administradores y la persona de la Zona leen) y las entregas, sus reglas de registro; no lee ni escribe.',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_asignar'):
+        CHOFERES_ASIGNA + ' Solo abre la ventana de escoger chofer: no cambia nada.',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_liberar'): CHOFERES_ASIGNA + ' Suelta la entrega.',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_reofrecer'):
+        CHOFERES_ASIGNA + ' Vuelve a ofrecer una entrega que quedó en «no estuvo en casa» (otro intento).',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_actualizar'):
+        'Botón «Actualizar» de la lista: exige poder leer las entregas (check_access) y solo pone al día qué salidas '
+        'están listas y pagadas completas (el mismo cálculo para cualquiera; nunca falla); no devuelve datos.',
+    ('dcasa_choferes', 'dcasa.chofer.evento', 'write'):
+        'Bloquea: el libro de la entrega del chofer no se edita (ni con sudo); el ACL ni siquiera da escritura.',
+    ('dcasa_choferes', 'dcasa.chofer.evento', 'unlink'):
+        'Bloquea: el libro de la entrega del chofer no se borra (ni con sudo); el ACL ni siquiera da borrado.',
+    ('dcasa_choferes', 'dcasa.chofer.asignar', 'action_asignar'):
+        ASISTENTE + ' ' + CHOFERES_ASIGNA + ' Asigna la entrega al chofer escogido (activo).',
 }
 
 # Modelos abstractos sin ACL: por RPC no se puede llamar NINGÚN método suyo (S-09).

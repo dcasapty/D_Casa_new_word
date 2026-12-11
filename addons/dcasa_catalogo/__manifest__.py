@@ -44,10 +44,14 @@ las ventas y la tienda web.
 * El combo de la campaña en la tienda (2026-12-10): el carrito cobra la cama de la oferta + un colchón de su lista al
   total del combo (nunca el combo de siempre, nunca más caro que las piezas sueltas); la ficha de la cama lo ofrece
   con «Te ahorras» y «Agregar el combo al carrito» (models/combo_web.py, controllers/combo.py).
+* La cama sola o con colchón en la ficha (2026-12-11, propuesta B de la auditoría de combos): un selector «Solo la
+  cama» / «Cama + colchón» arriba del botón de comprar, «Llevas:» con miniaturas, «Te ahorras» solo si ahorra, un solo
+  botón que dice qué agrega (en el teléfono, en la barra fija) y los colchones agotados fuera de la lista (si ninguno
+  tiene existencias, no se ofrece el combo). Sin WhatsApp en la ficha. Ver docs/OPERACION.md.
 * Idempotente: volver a correr la carga solo crea lo que falta; no pisa lo que la
   dueña cambió en Odoo (precios, fotos, textos).
 """,
-    'version': '19.0.1.15.1',
+    'version': '19.0.1.16.0',
     'category': 'Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

@@ -299,7 +299,10 @@ class ZaCasoApi(models.Model):
             'total': len(elegidos), 'hay_mas': offset + len(pagina) < len(elegidos), 'filtro': filtro,
             'conteos': conteos,
             'estado': {'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
-                       'pausada_en': _iso(ajustes.pausada_en), 'qr_disponible': disponible, 'qr_por_que_no': por_que},
+                       'pausada_en': _iso(ajustes.pausada_en), 'pausada_motivo': ajustes.pausada_motivo or '',
+                       'whatsapp_bloqueado': bool(ajustes.bloqueo_desde), 'qr_disponible': disponible,
+                       'qr_por_que_no': por_que, 'primeros_hoy': self._za_primeros_hoy(),
+                       'primeros_por_dia': ajustes.primeros_por_dia or None},
             'usuario': self._za_usuario_como_dict(usuario),
         }
 
@@ -439,7 +442,7 @@ class ZaCasoApi(models.Model):
                         'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
         # Lo de quien ya es cliente y lo de insistirle sin respuesta es de lo que la persona escribe, no del material de
         # cierre (la cotización, el pago, la factura), que no pasa por aquí.
-        caso._za_exigir_que_no_se_insista(chat)
+        caso._za_exigir_que_no_se_insista(chat, usuario)
         if caso._ya_compro():
             raise UserError(self.env._(
                 '%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
@@ -490,18 +493,22 @@ class ZaCasoApi(models.Model):
         return recientes.filtered(lambda m: m.texto in Q.textos_posibles(limpio))[:1]
 
     @api.private
-    def _za_exigir_que_no_se_insista(self, chat):
+    def _za_exigir_que_no_se_insista(self, chat, usuario=None):
         """«Se le insiste 2 veces» (decisión de la dueña): el primer mensaje y ``seguimientos`` más. Cuenta los textos
         libres de la Zona (la persona, un agente o Juan) desde que el cliente escribió por última vez o desde el
         último material de cierre; el que pase de ahí no sale. Si Gerencia puso un mínimo de horas entre uno y otro
-        (``horas_seguimiento_*``), también se respeta (vacío = sin mínimo)."""
+        (``horas_seguimiento_*``), también se respeta (vacío = sin mínimo). Con ``escribir_sin_esperas`` (de fábrica,
+        pedido de la dueña, 2026-12-11) una PERSONA no queda sujeta ni a lo uno ni a lo otro (un agente de IA sí): el
+        resto de los frenos (el botón rojo, «No contactar», el turno…) ya se miraron antes y no dependen de esto."""
         self.ensure_one()
         if not chat:
+            return
+        za = self.env['dcasa.za.ajustes'].obtener()
+        if za.sin_esperas(usuario):   # «Escribir sin esperas…» (de fábrica sí) y quien escribe es una PERSONA
             return
         n, humanos, ultimo = chat._za_sin_respuesta()
         if n >= 1 + R.cargar_za()['seguimientos']:
             raise UserError(self.env._('Ya le escribiste %s veces sin respuesta: descártalo o pásalo a llamada.', n))
-        za = self.env['dcasa.za.ajustes'].obtener()
         horas = za.horas_del_seguimiento(humanos)
         if humanos and ultimo and horas:
             hasta = ultimo + timedelta(hours=horas)
@@ -609,12 +616,24 @@ class ZaCasoApi(models.Model):
         return {
             'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
             'pausada_en': _iso(ajustes.pausada_en),
+            # Si se pausó sola (WhatsApp bloqueó o limitó el número) dice por qué; si la pausó una persona, vacío.
+            'pausada_motivo': ajustes.pausada_motivo or '',
+            # El puente sigue diciendo que WhatsApp bloqueó el número (lo último que vio el vigilante).
+            'whatsapp_bloqueado': bool(ajustes.bloqueo_desde),
             'puede_pausar': not self._za_solo_agente(usuario), 'puede_reanudar': es_gerencia(usuario),
             'qr_disponible': disponible, 'qr_por_que_no': por_que,
             'minutos_turno': ajustes.minutos_turno, 'descuento_max_pct': ajustes.descuento_maximo(),
             'rafaga_por_hora': ajustes.rafaga_por_hora or None, 'primeros_por_dia': ajustes.primeros_por_dia or None,
+            # Cuántas personas nuevas recibieron hoy (día de Panamá) su primer mensaje por el QR: solo el número.
+            'primeros_hoy': self._za_primeros_hoy(),
             'usuario': self._za_usuario_como_dict(usuario),
         }
+
+    @api.private
+    @api.model
+    def _za_primeros_hoy(self):
+        """Los primeros mensajes ENVIADOS por el QR hoy (día de Panamá): ni los fallidos ni lo que sigue programado."""
+        return self.env['dcasa.primer.contacto']._enviados_del_dia()
 
     @api.model
     def za_pausar(self):

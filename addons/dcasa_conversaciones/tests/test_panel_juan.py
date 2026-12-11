@@ -179,7 +179,9 @@ class TestResumen(JuanCase):
         self.assertEqual(self.panel.resumen('7_dias')['clientes_unicos'], 2)
         self.assertEqual(self.panel.resumen('30_dias')['clientes_unicos'], 3)
         with self.assertRaises(UserError):
-            self.panel.resumen('ayer')
+            self.panel.resumen('semana')
+        # «Ayer» ya es un periodo del Resumen (2026-12-11); la tasa de cierre sigue con sus cinco periodos de siempre.
+        self.assertEqual(self.panel.resumen('ayer')['periodo_nombre'], 'Ayer')
 
     def test_el_dia_es_el_de_panama_no_el_de_utc(self):
         # 8:30 p. m. del jueves en Panamá = 1:30 a. m. UTC del viernes: es de ayer.

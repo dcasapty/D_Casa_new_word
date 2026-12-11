@@ -17,6 +17,8 @@
 #    si admin sigue con la clave «admin», se cambia antes de abrir el puerto.
 # 4. web.base.url = https://CANONICAL_HOST, congelada.
 # 5. Desinstala los módulos de Odoo que D'CASA no usa (idempotente, una vez por versión).
+# 5c. Calienta los paquetes de recursos (JS y CSS) una vez por versión, antes de abrir el puerto
+#    (dcasa_base/models/calentar.py): la primera persona en entrar tras un despliegue ya no los compila.
 # 6. Arranca Odoo en modo multihilo (un solo puerto: HTTP + websocket). El puerto 8069
 #    solo se abre con la base ya restaurada (edge/CONTRATO_CONTENEDOR.md).
 # 7. SIGTERM: para Odoo → CHECKPOINT → pg_switch_wal() → espera el último WAL en R2
@@ -50,6 +52,9 @@
 #   ODOO_LIMIT_MEMORY_SOFT / ODOO_LIMIT_MEMORY_HARD  bytes de memoria VIRTUAL (ver odoo.conf).
 #   DB_REINTENTOS         intentos de conexión a PostgreSQL al arrancar (por defecto 20, cada 3 s).
 #   ODOO_DESINSTALAR_SOBRANTES  0 para no desinstalar los módulos sobrantes.
+#   DCASA_CALENTAR        0 para no calentar los paquetes de recursos al arrancar (rescate; ver «5c»).
+#   DCASA_CALENTAR_MAX_S  tope de la sesión que los calienta (por defecto 90 s); DCASA_CALENTAR_HASTA_S: si el
+#                         arranque ya lleva más que esto (por defecto 240 s) no se calientan.
 #   DCASA_STOCK_PRUEBA    unidades de prueba por producto sin existencias ni movimientos
 #                         (solo con DCASA_ENTORNO=staging; por defecto 10). En producción
 #                         siempre 0: ver «2c. Existencias de prueba».
@@ -173,7 +178,7 @@ fi
 DB_PORT="${DB_PORT:-5432}"
 DB_SSLMODE="${DB_SSLMODE:-prefer}"
 DB_REINTENTOS="${DB_REINTENTOS:-20}"
-ODOO_MODULES="${ODOO_MODULES:-dcasa_base,dcasa_invoice,dcasa_abonos,dcasa_socios,website_dcasa,dcasa_mi_cuenta,dcasa_catalogo,dcasa_interfaz,dcasa_contabilidad,dcasa_brian,dcasa_sesiones,dcasa_adjuntos_r2,dcasa_tienda_borde,dcasa_seguridad,dcasa_conversaciones,dcasa_nomina,dcasa_contactos,dcasa_consolidacion,dcasa_equipo,dcasa_barras,dcasa_existencias,dcasa_migracion,dcasa_guia,dcasa_correo,dcasa_meta_catalogo,dcasa_meta_eventos,dcasa_marketing,dcasa_sofia,dcasa_envios,dcasa_camila,dcasa_buscar_foto,dcasa_brian_tienda,dcasa_pago_tilopay,dcasa_pago_yappy,dcasa_comision_web,dcasa_ubicacion,dcasa_zona_ataque,dcasa_cuarto}"
+ODOO_MODULES="${ODOO_MODULES:-dcasa_base,dcasa_invoice,dcasa_abonos,dcasa_socios,website_dcasa,dcasa_mi_cuenta,dcasa_catalogo,dcasa_interfaz,dcasa_contabilidad,dcasa_brian,dcasa_sesiones,dcasa_adjuntos_r2,dcasa_tienda_borde,dcasa_seguridad,dcasa_conversaciones,dcasa_nomina,dcasa_contactos,dcasa_consolidacion,dcasa_equipo,dcasa_barras,dcasa_existencias,dcasa_migracion,dcasa_guia,dcasa_correo,dcasa_meta_catalogo,dcasa_meta_eventos,dcasa_marketing,dcasa_sofia,dcasa_envios,dcasa_camila,dcasa_buscar_foto,dcasa_brian_tienda,dcasa_pago_tilopay,dcasa_pago_yappy,dcasa_comision_web,dcasa_ubicacion,dcasa_zona_ataque,dcasa_cuarto,dcasa_choferes}"
 ODOO_LANG="${ODOO_LANG:-es_419}"
 # Versión: manda la de la IMAGEN (/opt/dcasa/COMMIT, del Dockerfile), no la variable. Cloudflare puede
 # arrancar la imagen nueva con las variables del arranque anterior; con APP_VERSION atrasada la base no
@@ -292,7 +297,10 @@ odoo() { python3 "$ODOO_BIN" -c "$CONF" "$@"; }
 # bien: así un fallo (excepción, base caída) nunca pasa por éxito.
 odoo_shell() {
   local salida
-  salida="$(python3 "$ODOO_BIN" shell -c "$CONF" -d "$DB_NAME" --log-level=warn)" || return 1
+  # ODOO_SHELL_TIMEOUT (segundos, opcional): corta la sesión si pasa de ese tiempo (lo usa «5c. Calentar los paquetes»).
+  local -a limite=()
+  [[ -z "${ODOO_SHELL_TIMEOUT:-}" ]] || limite=(timeout "$ODOO_SHELL_TIMEOUT")
+  salida="$("${limite[@]+"${limite[@]}"}" python3 "$ODOO_BIN" shell -c "$CONF" -d "$DB_NAME" --log-level=warn)" || return 1
   printf '%s\n' "$salida" | grep -vx "$1" || true
   grep -qx "$1" <<<"$salida"
 }
@@ -813,6 +821,41 @@ print(",".join(m for m in modulos if isinstance(m, str) and re.fullmatch(r"[a-z0
     fi
   else
     echo "⚠ No pude correr la prueba de humo: el despliegue no lo dará por sano." >&2
+  fi
+fi
+
+# --- 5c. Calentar los paquetes de recursos (JS y CSS) --------------------------------
+# Odoo arma cada paquete (web.assets_web, web.assets_frontend...) la primera vez que un navegador lo pide: compila el
+# SCSS y minifica el JS en Python, ~10 s de CPU con un vCPU, y si entran varias personas a la vez cada pedido compila
+# por su cuenta. Tras un despliegue la huella cambia (otras fechas de archivo), así que la primera persona en entrar
+# esperaba ~9 s al menú (1,7 s con todo caliente) y tres a la vez ~22 s (medido en local, docs/VELOCIDAD.md). Aquí se
+# arman ANTES de abrir el puerto, una sola vez por versión (marcador dcasa.paquetes_version), con los mismos
+# parámetros que usa el navegador (dcasa_base/models/calentar.py). Nunca impide arrancar: con DCASA_CALENTAR=0, con un
+# arranque ya largo (el puerto tiene tope de 7 min en el Worker), con un fallo o al pasarse del tiempo, Odoo los arma
+# cuando alguien los pida, igual que antes. Una imagen más vieja que la base (NO_BAJAR) no toca nada.
+if [[ "${DCASA_CALENTAR:-1}" == "0" ]]; then
+  echo "⚠ DCASA_CALENTAR=0: no caliento los paquetes de recursos en este arranque." >&2
+elif [[ "${NO_BAJAR:-0}" == "1" ]]; then
+  echo "▶ Paquetes de recursos: esta imagen no actualizó la base, no se calientan"
+elif [[ "$(sql "SELECT value FROM ir_config_parameter WHERE key = 'dcasa.paquetes_version'")" == "$APP_VERSION" ]]; then
+  echo "▶ Paquetes de recursos: ya calentados para esta versión"
+elif ((SECONDS - ENTRYPOINT_T0 > ${DCASA_CALENTAR_HASTA_S:-240})); then
+  echo "⚠ El arranque ya lleva $((SECONDS - ENTRYPOINT_T0)) s: no caliento los paquetes (Odoo los arma al primer pedido)." >&2
+else
+  echo "▶ Calentando los paquetes de recursos (JS y CSS)"
+  calentado_t0=$SECONDS
+  if ODOO_SHELL_TIMEOUT="${DCASA_CALENTAR_MAX_S:-90}" odoo_shell DCASA_CALENTAR_OK <<'PY'; then
+informe = env['dcasa.calentar']._calentar(confirmar=True)
+for fila in informe:
+    print('·', fila['paquete'], fila['tipo'], '(sitio %s)' % fila['sitio'], fila['segundos'], 's',
+          'ok' if fila['ok'] else 'FALLÓ: ' + fila['error'])
+if all(fila['ok'] for fila in informe):
+    print('DCASA_CALENTAR_OK')
+PY
+    set_param dcasa.paquetes_version "$APP_VERSION"
+    echo "✔ Paquetes de recursos calentados en $((SECONDS - calentado_t0)) s"
+  else
+    echo "⚠ No se pudieron calentar todos los paquetes (tras $((SECONDS - calentado_t0)) s): Odoo arranca igual y se reintenta." >&2
   fi
 fi
 

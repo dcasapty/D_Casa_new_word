@@ -42,11 +42,6 @@ function leerMensajeDeSofia(conversacionId) {
         return nada;
     }
 }
-const CADA_CUANTO = 30_000;
-/** Cada cuánto esta pantalla dice «sigo aquí, viendo esta conversación». */
-const CADA_CUANTO_PULSO = 20_000;
-/** Al volver a ver la pestaña se pone al día, salvo que se haya sincronizado hace menos de esto. */
-const AL_VOLVER_SIN_PASAR_DE = 20_000;
 
 function leerAbierta() {
     try {
@@ -82,15 +77,6 @@ export class DcasaConversaciones extends Component {
                 notification: useService("notification"),
             })
         );
-        this.alVolverAVer = () => {
-            if (document.visibilityState === "visible") {
-                this.almacen.ahora = Date.now();
-                this.almacen.marcarLeida();
-                this.almacen.latido();
-                // Una pestaña escondida pudo perder avisos (el navegador la duerme): al volver se pone al día.
-                this.almacen.resincronizar(AL_VOLVER_SIN_PASAR_DE);
-            }
-        };
         onMounted(async () => {
             // Se lee ANTES de esperar al servidor: el efecto de abajo borra la marca en cuanto la pantalla se monta, y
             // «Abrir» de la pantalla Reparto (y volver a cargar la página) dependen de que todavía esté.
@@ -99,22 +85,14 @@ export class DcasaConversaciones extends Component {
             // Sofía puede mandar el mensaje que propuso: queda escrito en el borrador de esa conversación. Se usa una
             // sola vez y solo si es de la conversación que se abre (recargar la página no lo vuelve a poner).
             const deSofia = leerMensajeDeSofia(recordada);
-            document.addEventListener("visibilitychange", this.alVolverAVer);
             this.dejarDeEscucharElTamano = escucharCambioDeTamano(() => this.almacen.alCambiarElTamano());
-            this.pulso = setInterval(() => {
-                if (document.visibilityState === "visible") {
-                    this.almacen.latido();
-                }
-            }, CADA_CUANTO_PULSO);
-            this.reloj = setInterval(() => {
-                this.almacen.ahora = Date.now();
-                // Sin conexión en vivo no llegan avisos: la pantalla se revisa sola, para que nadie se quede sin ver un mensaje.
-                if (!this.almacen.enVivo) {
-                    this.almacen.resincronizar(CADA_CUANTO - 1000);
-                }
-            }, CADA_CUANTO);
+            // UN solo temporizador por pantalla (el pulso de «Ana está viendo», el reloj y la vigilancia de la pestaña): corre
+            // solo con la pestaña a la vista y se cancela al cerrar la pantalla. Ver Almacen.iniciarSondeo.
+            this.almacen.iniciarSondeo();
             await this.almacen.iniciar();
-            this.almacen.latido();
+            if (!recordada || this.almacen.errorInicio) {
+                this.almacen.latido();
+            }
             if (recordada && !this.almacen.errorInicio) {
                 if (deSofia.texto) {
                     this.almacen.proponerTexto(recordada, deSofia.texto);
@@ -128,10 +106,8 @@ export class DcasaConversaciones extends Component {
             }
         });
         onWillUnmount(() => {
-            document.removeEventListener("visibilitychange", this.alVolverAVer);
             this.dejarDeEscucharElTamano?.();
-            clearInterval(this.reloj);
-            clearInterval(this.pulso);
+            this.almacen.detenerSondeo();
             this.almacen.salir();
             this.almacen.desuscribir();
         });

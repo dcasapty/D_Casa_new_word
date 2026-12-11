@@ -2,15 +2,21 @@
 ofrezca en combo con ese colchón; que puedan cambiar el colchón pero que vean que ya no tienen ese descuento, igual
 que cuando una vendedora arma la cotización y se ve cuánto ahorra el cliente»).
 
-* **La ficha de la cama**: junto al precio y «Agregar al carrito» sale el combo de la variante elegida (cambia con la
-  medida o el color y se esconde si esa variante no tiene combo): la cama + el colchón del combo, el total como lo
-  muestra la tienda (+ ITBMS) y «Te ahorras $X» contra las dos piezas sueltas. Los números salen del mismo cálculo que
-  el panel «Armar combo» de la cotización (``sale.order._dcasa_combo_precios``) sobre un carrito sin guardar con la
-  tarifa del visitante: no hay un número nuevo. Con varios colchones en la lista, el cliente escoge; con «Otro
-  colchón», ve cada pieza a su precio y que no ahorra nada (no se le esconde la opción).
-* **«Agregar el combo al carrito»** (``/dcasa/carrito/combo``, controllers/combo.py) manda solo ids: el precio lo pone
-  el carrito en el servidor (``combo_armable.py``), nunca el navegador. Lo que la tienda no deja agregar (agotado sin
-  venta sin existencias, sin publicar) sale sin botón y con WhatsApp.
+* **La ficha de la cama** (propuesta B de la auditoría, 2026-12-11): arriba del botón de comprar, un selector de dos
+  opciones, «Solo la cama» y «Cama + colchón», cada una con su total como lo muestra la tienda (+ ITBMS), y una línea
+  «Llevas:» con las miniaturas de lo que se agrega. Viene marcada «Solo la cama»: nadie recibe un colchón que no pidió.
+  El combo es el de la variante elegida (cambia con la medida o el color y se esconde si esa variante no tiene combo).
+  Los números salen del mismo cálculo que el panel «Armar combo» de la cotización
+  (``sale.order._dcasa_combo_precios``) sobre un carrito sin guardar con la tarifa del visitante: no hay un número
+  nuevo. «Te ahorras $X» solo sale si el ahorro es mayor que cero (``hay_ahorro``).
+* **Los colchones que se ofrecen** son solo los que la tienda deja vender (``_dcasa_combo_web_agregable``: publicado,
+  a la venta y con existencias según la regla de la tienda, ``_is_sold_out``): nunca uno agotado. Van del más barato
+  al más caro y viene marcado el más barato. Si ninguno tiene existencias (``estado`` = ``agotado``) no se ofrece
+  «Cama + colchón»: la ficha lo dice y deja la cama sola. Con «Otro colchón», cada pieza va a su precio y no ahorra
+  nada (no se le esconde la opción); esa lista también va del más barato al más caro.
+* **«Agregar» dice qué agrega** (``boton_*``: los textos con el monto los escribe el servidor; el navegador solo elige
+  uno) y, con el combo marcado, manda a ``/dcasa/carrito/combo`` (controllers/combo.py), que recibe solo ids: el
+  precio lo pone el carrito en el servidor (``combo_armable.py``), nunca el navegador.
 * La tarjeta de /promociones lleva lo mismo, en corto (views/product_templates.xml).
 """
 from odoo import api, models
@@ -19,7 +25,7 @@ from odoo.http import request
 from odoo.tools.misc import formatLang
 
 MAX_VARIANTES_COMBO = 12      # colores de una cama en la ficha (la cama del combo es de una sola medida)
-MAX_OTROS_COLCHONES = 30      # «Otro colchón»: los de su medida publicados, por nombre
+MAX_OTROS_COLCHONES = 30      # «Otro colchón»: los de su medida publicados (se muestran del más barato al más caro)
 
 
 class Website(models.Model):
@@ -130,15 +136,22 @@ class ProductProduct(models.Model):
     def _dcasa_combo_web(self, sitio=None, tarifa=None, otros=True, _comun=None):
         """El combo de la campaña de esta cama (variante) como lo pinta la ficha, o ``None`` si no rige ahora.
 
-        ``{'cama', 'nombre', 'moneda', 'cama_precio', 'colchones': [...], 'otros': [...], 'agregable', 'whatsapp'}``.
+        ``{'cama', 'nombre', 'moneda', 'cama_precio', 'estado', 'colchones': [...], 'otros': [...], 'agregable', ...}``.
         Cada colchón del combo: ``precio`` (suelto, ese día), ``precio_combo`` (el que cobra el carrito con esta cama:
         total − precio de campaña de la cama), ``total`` (cama + colchón en combo), ``separado`` (las dos piezas
-        sueltas) y ``ahorro`` (separado − total: el mismo del panel de la cotización). «Otros» son los colchones de su
-        medida que no entran en el combo, cada uno a su precio (ahorro 0; ``otros=False`` no los busca: la tarjeta de
-        /promociones no los ofrece). Todo sin ITBMS, en la moneda del carrito, como los precios de la tienda
-        («+ ITBMS»); cada monto trae también su ``*_texto`` ya escrito por el servidor (el navegador no calcula ni
-        escribe montos). Si el sitio mostrara los precios con ITBMS, no hay bloque: sus números no saldrían en la misma
-        base que los de la tienda."""
+        sueltas) y ``ahorro`` (separado − total: el mismo del panel de la cotización); ``hay_ahorro`` dice si ese ahorro
+        es mayor que cero (solo entonces la ficha escribe «Te ahorras»). «Otros» son los colchones de su medida que no
+        entran en el combo, cada uno a su precio (ahorro 0; ``otros=False`` no los busca: la tarjeta de /promociones
+        no los ofrece). Las dos listas van del más barato al más caro. Todo sin ITBMS, en la moneda del carrito, como
+        los precios de la tienda («+ ITBMS»); cada monto trae también su ``*_texto`` ya escrito por el servidor (el
+        navegador no calcula ni escribe montos) y cada opción el texto de «Agregar» que le toca (``boton_texto``).
+        Si el sitio mostrara los precios con ITBMS, no hay bloque: sus números no saldrían en la misma base que los de
+        la tienda.
+
+        ``estado`` (qué pinta la ficha): ``disponible`` (la cama y al menos un colchón se agregan: el selector),
+        ``agotado`` (la cama se agrega pero los colchones publicados del combo no tienen existencias: solo se dice y
+        queda la cama sola), ``no_agregable`` (la cama se agrega pero el combo no, por otra razón: p. ej. los colchones
+        sin publicar) y ``sin_cama`` (la cama misma no se puede agregar: la ficha no ofrece el combo)."""
         self.ensure_one()
         cama = self
         if cama.dcasa_tipo_combo != 'cama' or not cama.dcasa_medida:
@@ -160,6 +173,9 @@ class ProductProduct(models.Model):
         def texto(monto):
             return formatLang(self.env, monto, currency_obj=moneda)
 
+        def imagen(variante):
+            return sitio.image_url(variante, 'image_128')
+
         fila_cama = carrito._dcasa_combo_precios(cama.sudo())
         cama_precio = moneda.round(fila_cama['precio'])
         publicados = self.env['product.template'].search(Domain.AND([
@@ -170,54 +186,88 @@ class ProductProduct(models.Model):
             if not fila.get('oferta') or not fila.get('precio_combo'):
                 continue   # con esta cama el combo no sale más barato que las piezas sueltas: no se ofrece
             visible = self.browse(colchon.id) if colchon.product_tmpl_id in publicados else None
+            total = cama_precio + moneda.round(fila['precio_combo'])
+            separado = cama_precio + moneda.round(fila['precio'])
+            ahorro = moneda.round(fila['ahorro'])
             colchones.append(self._dcasa_combo_web_textos(texto, {
                 'id': colchon.id,
                 'nombre': colchon._dcasa_nombre_cliente(),
+                'imagen': imagen(colchon),
                 'precio': moneda.round(fila['precio']),
                 'precio_combo': moneda.round(fila['precio_combo']),
-                'total': cama_precio + moneda.round(fila['precio_combo']),
-                'separado': cama_precio + moneda.round(fila['precio']),
-                'ahorro': moneda.round(fila['ahorro']),
+                'total': total,
+                'separado': separado,
+                'ahorro': ahorro,
+                # «Te ahorras» solo si el ahorro es mayor que cero y las dos piezas sueltas cuestan más que el combo.
+                'hay_ahorro': moneda.compare_amounts(ahorro, 0) > 0 and moneda.compare_amounts(separado, total) > 0,
                 'disponibilidad': colchon.product_tmpl_id._dcasa_disponibilidad_ficha(colchon),
+                'publicado': bool(visible),
+                # La regla de la tienda para vender (website_sale_stock): sin existencias y sin permiso de vender así.
+                'agotado': bool(visible) and visible._is_sold_out(),
                 'agregable': bool(visible) and visible._dcasa_combo_web_agregable(sitio),
             }))
         if not colchones:
             return None
+        # Del más barato al más caro (a igual total, el colchón suelto más barato y después el nombre).
+        colchones.sort(key=lambda c: (c['total'], c['precio'], c['nombre']))
         if not otros:
             comun.setdefault('otros', [])
         elif 'otros' not in comun:
-            en_combo = vigente['colchones']
-            sueltos = self.search([('product_tmpl_id', 'in', publicados.ids), ('dcasa_medida', '=', cama.dcasa_medida),
-                                   ('dcasa_tipo_combo', '=', 'colchon'), ('sale_ok', '=', True),
-                                   ('type', '!=', 'combo'), ('id', 'not in', en_combo.ids)],
-                                  order='name, id', limit=MAX_OTROS_COLCHONES)
-            comun['otros'] = [{
-                'id': suelto.id,
-                'nombre': suelto._dcasa_nombre_cliente(),
-                'precio': moneda.round(carrito._dcasa_combo_precios(suelto.sudo())['precio']),
-                'agregable': suelto._dcasa_combo_web_agregable(sitio),
-            } for suelto in sueltos]
+            comun['otros'] = self._dcasa_combo_web_otros(sitio, cama, vigente['colchones'], carrito, publicados, imagen)
         filas_otros = [self._dcasa_combo_web_textos(texto, {
-            **otro, 'total': cama_precio + otro['precio'], 'separado': cama_precio + otro['precio'], 'ahorro': 0.0})
-            for otro in comun['otros']]
+            **otro, 'total': cama_precio + otro['precio'], 'separado': cama_precio + otro['precio'], 'ahorro': 0.0,
+            'hay_ahorro': False}) for otro in comun['otros']]
+        for fila in (*colchones, *filas_otros):
+            fila['boton_texto'] = self.env._('Agregar cama + colchón · %s', fila['total_texto'])
         nombre = sitio._dcasa_campana_combo_nombre()
         cama_agregable = cama._dcasa_combo_web_agregable(sitio)
-        codigo = cama.product_tmpl_id.sudo().dcasa_codigo_publico
-        mensaje = self.env._('Hola, me interesa el %(combo)s: %(cama)s con colchón.', combo=nombre,
-                             cama=cama._dcasa_nombre_cliente())
+        estado = self._dcasa_combo_web_estado(cama_agregable, colchones)
         return {
             'cama': cama,
             'cama_nombre': cama._dcasa_nombre_cliente(),
+            'cama_imagen': imagen(cama),
             'cama_precio': cama_precio,
             'cama_precio_texto': texto(cama_precio),
+            # Lo que dice el botón con «Solo la cama» marcada: con una unidad, el monto; con más, solo cuántas
+            # (el navegador reemplaza ``%s`` por la cantidad: nunca calcula ni escribe un monto).
+            'boton_cama': self.env._('Agregar la cama · %s', texto(cama_precio)),
+            'boton_cama_n': self.env._('Agregar %s camas'),
             'cama_agregable': cama_agregable,
             'nombre': nombre,
             'moneda': moneda,
+            'estado': estado,
             'colchones': colchones,
             'otros': filas_otros,
-            'agregable': cama_agregable and any(c['agregable'] for c in colchones),
-            'whatsapp': sitio._dcasa_whatsapp_url(f'{mensaje} (código {codigo})' if codigo else mensaje),
+            'agregable': estado == 'disponible',
         }
+
+    def _dcasa_combo_web_otros(self, sitio, cama, en_combo, carrito, publicados, imagen):
+        """«Otro colchón»: los publicados de la medida de la cama que no entran en su combo, cada uno a su precio y del
+        más barato al más caro (a igual precio, por nombre). Sin datos: solo se ordena lo que ya se lee."""
+        sueltos = self.search([('product_tmpl_id', 'in', publicados.ids), ('dcasa_medida', '=', cama.dcasa_medida),
+                               ('dcasa_tipo_combo', '=', 'colchon'), ('sale_ok', '=', True),
+                               ('type', '!=', 'combo'), ('id', 'not in', en_combo.ids)],
+                              order='name, id', limit=MAX_OTROS_COLCHONES)
+        moneda = carrito.currency_id
+        return sorted(({
+            'id': suelto.id,
+            'nombre': suelto._dcasa_nombre_cliente(),
+            'imagen': imagen(suelto),
+            'precio': moneda.round(carrito._dcasa_combo_precios(suelto.sudo())['precio']),
+            'agregable': suelto._dcasa_combo_web_agregable(sitio),
+        } for suelto in sueltos), key=lambda o: (o['precio'], o['nombre']))
+
+    @staticmethod
+    def _dcasa_combo_web_estado(cama_agregable, colchones):
+        """Qué pinta la ficha: ``disponible``, ``agotado``, ``no_agregable`` o ``sin_cama``."""
+        if not cama_agregable:
+            return 'sin_cama'
+        if any(c['agregable'] for c in colchones):
+            return 'disponible'
+        publicados = [c for c in colchones if c['publicado']]
+        if publicados and all(c['agotado'] for c in publicados):
+            return 'agotado'
+        return 'no_agregable'
 
     @staticmethod
     def _dcasa_combo_web_textos(texto, fila):

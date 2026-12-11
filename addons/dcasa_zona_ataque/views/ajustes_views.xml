@@ -20,15 +20,23 @@
                     </div>
                     <div class="alert alert-danger" role="alert" invisible="not pausada">
                         La Zona está <strong>pausada</strong> (<field name="pausada_por" readonly="1" nolabel="1"
-                        class="oe_inline"/>): nada de la Zona se envía. Solo Gerencia la reanuda.
+                        class="oe_inline"/> <field name="pausada_motivo" readonly="1" nolabel="1" class="oe_inline"/>): nada
+                        de la Zona se envía. Solo Gerencia la reanuda.
                     </div>
                     <field name="pausada" invisible="1"/>
+                    <field name="bloqueo_desde" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="not bloqueo_desde">
+                        <strong>WhatsApp bloqueó o limitó el número de seguimiento.</strong> El puente no reintenta solo:
+                        revísalo en Conexiones. Lo que dijo el puente: <field name="bloqueo_detalle" readonly="1"
+                        nolabel="1" class="oe_inline"/>
+                    </div>
                     <group>
                         <group string="Escribir por el QR">
                             <field name="descuento_max_pct"/>
                             <field name="primeros_por_dia"/>
                             <field name="minutos_entre_primeros"/>
                             <field name="primeros_solo_horario"/>
+                            <field name="escribir_sin_esperas"/>
                             <field name="rafaga_por_hora"/>
                         </group>
                         <group string="Juan en modo Zona">

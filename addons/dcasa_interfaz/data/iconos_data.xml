@@ -28,4 +28,26 @@
     <record id="base.menu_administration" model="ir.ui.menu">
         <field name="web_icon">dcasa_interfaz,static/src/img/iconos/ajustes.svg</field>
     </record>
+    <!--
+        Las apps estándar de Odoo que NO son del desarrollo de D'CASA (pedido de la dueña, 2026-12-11: «PROHIBIDO que
+        salgan íconos de Odoo»). Cada una se queda solo para quien la necesita (dcasa_base.MENUS_DE_ODOO) y, si alguien
+        la ve, trae un ícono propio. «Tableros» (spreadsheet_dashboard) puede no estar instalado: su ícono se pone en
+        models/tablero.py (ICONOS_DE_APPS_OPCIONALES). Un instalador nuevo de otra app: tests/test_menus_sin_odoo.py
+        falla si una raíz visible usa un ícono que no es de un módulo dcasa_*.
+    -->
+    <record id="mail.menu_root_discuss" model="ir.ui.menu">
+        <field name="web_icon">dcasa_interfaz,static/src/img/iconos/chat_interno.svg</field>
+    </record>
+    <record id="calendar.mail_menu_calendar" model="ir.ui.menu">
+        <field name="web_icon">dcasa_interfaz,static/src/img/iconos/calendario.svg</field>
+    </record>
+    <record id="utm.menu_link_tracker_root" model="ir.ui.menu">
+        <field name="web_icon">dcasa_interfaz,static/src/img/iconos/rastreador_enlaces.svg</field>
+    </record>
+    <record id="base.menu_management" model="ir.ui.menu">
+        <field name="web_icon">dcasa_interfaz,static/src/img/iconos/aplicaciones.svg</field>
+    </record>
+    <record id="base.menu_tests" model="ir.ui.menu">
+        <field name="web_icon">dcasa_interfaz,static/src/img/iconos/pruebas.svg</field>
+    </record>
 </odoo>

@@ -28,6 +28,10 @@ CAUSAS_QUE_SE_REARMAN = ('sin_correo', 'apagado')
 # El correo de un pago que se omitió porque la factura cambió antes de armarlo (se desconcilió, llegó otro pago) vuelve
 # a la cola si un pago deja esa factura otra vez con ese mismo saldo: nunca salió, así que no se duplica.
 CAUSAS_DE_PAGO_QUE_SE_REARMAN = ('cambio', 'reciente')
+# Una factura cobrada por completo cuyo correo no salió por una de estas causas deja una tarea (no silencio). «cambio» y
+# «reciente» no cuentan: la factura cambió o salió otro correo más nuevo.
+CAUSAS_QUE_AVISAN = ('sin_correo', 'apagado', 'error')
+MAX_CAJAS_AVISADAS = 3
 # Veces que el cron intenta armar un correo (PDF, plantilla) antes de darlo por fallido: un tropiezo pasajero de
 # wkhtmltopdf no deja al cliente sin su factura.
 MAX_ARMAR = 3
@@ -211,6 +215,8 @@ class DcasaCorreoEnvio(models.Model):
                     _logger.warning('DCASA_CORREO no se pudo preparar el envío %s (intento %s de %s): se reintenta',
                                     envio.id, intentos, MAX_ARMAR, exc_info=True)
                 envio.write(valores)
+                if valores.get('estado') == 'fallido':
+                    envio._avisar_factura_sin_enviar()
             if not en_prueba:
                 self.env['ir.cron']._commit_progress(1)
         if len(pendientes) == limite:
@@ -219,6 +225,80 @@ class DcasaCorreoEnvio(models.Model):
 
     def _omitir(self, causa, motivo):
         self.write({'estado': 'omitido', 'causa': causa, 'motivo': motivo})
+        self._avisar_factura_sin_enviar()
+
+    # ------------------------------------------------------------------
+    # Cobrada y sin enviar: un aviso visible, no silencio (auditoría Baby Caleb, 2026-12-10, punto 1)
+    # ------------------------------------------------------------------
+
+    def _avisar_factura_sin_enviar(self):
+        """Una factura que ya quedó cobrada por completo y cuyo correo NO salió (el cliente no tiene correo o lo tiene
+        mal escrito, se apagaron los correos antes de armarlo, o falló las tres veces) deja una tarea en la factura para
+        que una persona se la mande por WhatsApp o corrija el correo. NO manda nada: el WhatsApp sigue siendo manual (el
+        cliente puede haber dicho «No contactar» y rigen los topes del QR). Una sola tarea por persona. Nunca
+        falla: un aviso que no se pueda dejar no cambia el estado del envío ni toca la factura ni el pago."""
+        self.ensure_one()
+        try:
+            with self.env.cr.savepoint():
+                return self._dejar_tarea_de_factura_sin_enviar()
+        except Exception:  # noqa: BLE001 - el aviso es un extra: la cola y el pago siguen
+            _logger.warning('DCASA_CORREO no se pudo dejar el aviso de la factura cobrada sin enviar (envío %s)',
+                            self.id, exc_info=True)
+            return False
+
+    def _dejar_tarea_de_factura_sin_enviar(self):
+        move = self.move_id.sudo()
+        if self.tipo != 'factura' or self.causa not in CAUSAS_QUE_AVISAN or not move:
+            return False
+        # Solo la factura publicada y cobrada por completo: un abono todavía no es «cobrada» (la deuda sigue ahí).
+        if move.state != 'posted' or not move.currency_id.is_zero(move.amount_residual):
+            return False
+        cliente = move.partner_id.display_name or move.commercial_partner_id.display_name
+        resumen = self.env._('Factura cobrada sin enviar al cliente')
+        por_que = {
+            'sin_correo': self.env._('el cliente no tiene correo en su ficha o lo tiene mal escrito'),
+            'apagado': self.env._('los correos a clientes estaban apagados cuando le tocaba salir'),
+        }.get(self.causa, self.env._('no se pudo armar el correo'))
+        nota = self.env._(
+            'La factura %(factura)s de %(cliente)s ya está cobrada, pero no le llegó por correo: %(por_que)s. '
+            'Mándasela por WhatsApp (botón «Enviar por WhatsApp» de la factura) o, si le falta el correo, anótalo en '
+            'su ficha y usa «Enviar». El sistema no la manda solo.',
+            factura=move.name, cliente=cliente, por_que=por_que)
+        for destinos in self._quien_recibe_el_aviso(move):
+            hechas = 0
+            for usuario in destinos:
+                if self.env['mail.activity'].sudo().search_count([
+                        ('res_model', '=', 'account.move'), ('res_id', '=', move.id), ('user_id', '=', usuario.id),
+                        ('summary', '=', resumen)], limit=1):
+                    hechas += 1
+                    continue
+                try:
+                    with self.env.cr.savepoint():
+                        # Sin el correo automático «le acaban de asignar una actividad»: la tarea ya se ve en Odoo.
+                        move.with_context(mail_activity_quick_update=True).activity_schedule(
+                            'mail.mail_activity_data_todo', summary=resumen, note=nota, user_id=usuario.id)
+                    hechas += 1
+                except Exception:  # noqa: BLE001 - p. ej. esa persona no puede ver facturas: se prueba con la siguiente
+                    _logger.warning('DCASA_CORREO no se pudo asignar la tarea de la factura %s a %s', move.name,
+                                    usuario.login, exc_info=True)
+            if hechas:
+                return True
+        # Nadie pudo recibir la tarea: al menos queda dicho en la factura (nota interna, no un mensaje al cliente).
+        move.message_post(body=f'{resumen}. {nota}', message_type='comment', subtype_xmlid='mail.mt_note')
+        return True
+
+    def _quien_recibe_el_aviso(self, move):
+        """Los grupos de personas a quienes avisar, en orden: la vendedora de la factura (si es una persona del equipo
+        con la cuenta activa) y, si no se le puede dejar la tarea, Caja (Gerencia si nadie tiene Caja)."""
+        Usuarios = self.env['res.users']
+        vendedora = move.invoice_user_id
+        personas = Usuarios
+        if vendedora and vendedora.active and not vendedora.share and not vendedora._is_superuser() \
+                and not vendedora._brian_es_agente():
+            personas = vendedora
+        cajas = self.env['sale.order']._dcasa_atienden_lo_sin_vendedora().filtered(
+            lambda u: not u._is_superuser() and not u._brian_es_agente())[:MAX_CAJAS_AVISADAS]
+        return [grupo for grupo in (personas, cajas) if grupo]
 
     def _procesar_uno(self):
         self.ensure_one()

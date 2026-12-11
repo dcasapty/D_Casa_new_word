@@ -7,6 +7,7 @@ from odoo.addons.dcasa_base import (
     DCASA_LANG,
     DCASA_TZ,
     DIARIOS_COBRO,
+    MENUS_DE_ODOO,
     MENUS_OCULTOS,
     _configurar_interfaz,
     _configurar_ventas_panama,
@@ -90,10 +91,16 @@ class TestConfiguracionTienda(TransactionCase):
         self.assertTrue(admin.action_id)
         self.assertTrue(admin.has_group('sale.group_discount_per_so_line'))
         self.assertTrue(admin.has_group('product.group_product_variant'))
-        for xmlid in MENUS_OCULTOS:
+        # Los menús de Odoo que la tienda no usa NO quedan en «Características técnicas» (base.group_no_one): todo
+        # usuario interno la tiene y con ?debug=1 los vería. Cada uno queda en sus grupos de verdad.
+        self.assertEqual(list(MENUS_DE_ODOO), MENUS_OCULTOS)
+        for xmlid, grupos in MENUS_DE_ODOO.items():
             menu = self.env.ref(xmlid, raise_if_not_found=False)
             if menu:
-                self.assertEqual(menu.group_ids, self.env.ref('base.group_no_one'), xmlid)
+                self.assertEqual(menu.group_ids, self.env.ref(grupos[0]).union(*[self.env.ref(g) for g in grupos[1:]]),
+                                 xmlid)
+                self.assertNotIn(self.env.ref('base.group_no_one'), menu.group_ids, xmlid)
+        self.assertEqual(self.env.ref('mail.menu_root_discuss').with_context(lang=DCASA_LANG).name, 'Chat interno')
         almacen = self.env['stock.warehouse'].search([('company_id', '=', self.company.id)], limit=1)
         self.assertEqual(almacen.name, "D'CASA La Chorrera")
 

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Ajustes › «Google Analytics» (solo administradores) y Sitio web › Configuración › Google Analytics.
+
+         Va en su propia sección y no dentro de «Sitio web»: esa sección de Ajustes es del grupo «Editor y diseñador»,
+         que en D'CASA nadie tiene (docs/OPERACION.md, «El sitio se edita por código»). El valor se guarda en el
+         campo nativo de Odoo, website.google_analytics_key (models/analitica_ajustes.py). -->
+    <record id="res_config_settings_view_form_dcasa_analitica" model="ir.ui.view">
+        <field name="name">res.config.settings.form.dcasa.analitica</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Google Analytics" string="Google Analytics" name="website_dcasa" groups="base.group_system">
+                    <block title="Google Analytics: medir las visitas y las campañas" name="dcasa_analitica_settings">
+                        <setting id="dcasa_analitica_estado" string="Estado"
+                                 help="La etiqueta de Google solo se descarga cuando la persona acepta las cookies en el aviso del sitio. Paso a paso en docs/ANALITICA.md.">
+                            <field name="website_id" invisible="1"/>
+                            <div class="text-muted"><field name="dcasa_analitica_estado" readonly="1" class="w-100"/></div>
+                        </setting>
+                        <setting id="dcasa_analitica_id" string="ID de medición"
+                                 help="Empieza por G- (por ejemplo G-ABC123XYZ4). Lo ves en Google Analytics › Administrar › Flujos de datos › tu sitio web. Los códigos GTM- o UA- no sirven.">
+                            <field name="dcasa_analitica_id" placeholder="G-XXXXXXXXXX"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_dcasa_analitica_ajustes" model="ir.actions.act_window">
+        <field name="name">Google Analytics</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'website_dcasa', 'bin_size': False}</field>
+    </record>
+
+    <menuitem id="menu_dcasa_analitica_ajustes" name="Google Analytics" parent="website.menu_website_global_configuration"
+              action="action_dcasa_analitica_ajustes" sequence="62" groups="base.group_system"/>
+</odoo>

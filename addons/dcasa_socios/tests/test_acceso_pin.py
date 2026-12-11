@@ -269,7 +269,7 @@ class TestAccesoPin(SociosCommon):
         self.assertIn('ELIGE TU PIN'.lower(), cuerpo.lower())
         self.assertIn('Elegir mi PIN', cuerpo)
         self.assertIn('¡Hola, Lucía!', cuerpo)
-        self.assertIn('/dcasa_base/static/img/logo.png', cuerpo)
+        self.assertIn('/dcasa_base/static/img/logo_correo.png', cuerpo)
         self.assertIn('#1340B1', cuerpo, 'El azul de la marca')
         self.assertNotIn('#FED00F', cuerpo.upper(), 'Sin amarillo: así nunca toca el blanco')
         self.assertNotIn('gradient', cuerpo.lower())
@@ -280,7 +280,7 @@ class TestAccesoPin(SociosCommon):
     def test_el_correo_de_verificar_usa_el_mismo_marco(self):
         self.socia._dcasa_enviar_verificacion_correo('https://dcasapty.com')
         cuerpo = self.correos().body_html
-        for trozo in ('/dcasa_base/static/img/logo.png', '#1340B1', 'Confirmar mi correo', 'Confirma tu correo',
+        for trozo in ('/dcasa_base/static/img/logo_correo.png', '#1340B1', 'Confirmar mi correo', 'Confirma tu correo',
                       'https://dcasapty.com/mi-cuenta/correo/'):
             self.assertIn(trozo, cuerpo)
         self.assertNotIn('#FED00F', cuerpo.upper())
