@@ -69,11 +69,11 @@
     "LIMITE_POR_DIA": "400",
     "LIMITE_POR_DESTINATARIO_HORA": "30",
     // Personas a las que se les escribe sin que ellas hayan escrito antes, por día. «0» = SIN TOPE (no hay 429
-    // «frios»; los demás topes siguen). 40 desde el 2026-12-10 (la dueña lo decidió al llenarse el de 15 con la Zona
-    // de Ataque ya trabajando; sube por etapas si el número se porta bien). Tiene que ser igual a «Primeros mensajes
-    // por día» de Odoo: si Odoo deja más que el puente, lo que sobra sale «fallido» con aviso en vez de programarse
-    // para mañana. Un valor vacío, negativo o raro vuelve a 15, nunca a «sin tope».
-    "LIMITE_FRIOS_DIA": "40",
+    // «frios»; los demás topes siguen: por minuto, por día y por destinatario/hora). SIN TOPE desde el 2026-12-11:
+    // la dueña asume el riesgo de bloqueo y controla el número (era 15, luego 40). El freno real queda en Odoo
+    // («Primeros mensajes por día»: 0 = sin límite, o el número que ella ponga) y en el botón de pausa de la Zona.
+    // Solo vale un «0» escrito: un valor vacío, negativo o raro vuelve a 15, nunca a «sin tope» por accidente.
+    "LIMITE_FRIOS_DIA": "0",
     // Antes de escribirle PRIMERO a alguien, comprobar que su número tenga WhatsApp (si no, no sale nada).
     // «off» solo como salida de emergencia, si WhatsApp cambia esa consulta y empieza a negar números buenos.
     "VERIFICAR_NUMERO_FRIO": "on",
@@ -135,8 +135,8 @@
         "LIMITE_POR_MINUTO": "10",
         "LIMITE_POR_DIA": "400",
         "LIMITE_POR_DESTINATARIO_HORA": "30",
-        // Igual que arriba: «0» = sin tope; 40 desde el 2026-12-10.
-        "LIMITE_FRIOS_DIA": "40",
+        // Igual que arriba: «0» = sin tope (desde el 2026-12-11).
+        "LIMITE_FRIOS_DIA": "0",
         "VERIFICAR_NUMERO_FRIO": "on",
         "ALERTA_MINUTOS": "10",
         "ALERTA_REAVISO_MINUTOS": "120",

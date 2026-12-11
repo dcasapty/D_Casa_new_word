@@ -155,8 +155,9 @@ El estado tiene seis posibilidades:
 Lo que más delata a un bot no es lo que dice, sino **cómo** escribe. Ya está puesto:
 
 - **Topes de envío** (se pueden bajar, no conviene subirlos): 10 mensajes por minuto, 400 por día, 30 por
-  hora a una misma persona, y **40 personas nuevas por día** (eran 15; la dueña lo subió el 2026-12-10 al llenarse con la Zona de Ataque ya trabajando; tiene que ser igual a «Primeros mensajes por día» de Odoo) (gente que nunca te escribió; con `LIMITE_FRIOS_DIA` en
-  0 no hay este tope, como pide la Zona de Ataque: entonces te protegen el botón rojo y el «un solo intento»).
+  hora a una misma persona, y **SIN tope de personas nuevas por día** (`LIMITE_FRIOS_DIA="0"` desde el 2026-12-11: eran 15, luego 40; la dueña asume el riesgo de
+  bloqueo y controla el número). Gente que nunca te escribió: el único freno es «Primeros mensajes por día» de Odoo (0 = sin
+  límite), el botón rojo de la Zona y el «un solo intento». Los topes por minuto, por día y por persona siguen.
 - **El asistente solo contesta** a quien escribe. Los seguimientos son los dos que tú decidiste (a las 5 horas
   y a los 5 días), nunca campañas masivas.
 - **Escribir primero** (el WhatsApp de seguimiento) tiene sus propios frenos en Odoo
