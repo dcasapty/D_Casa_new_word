@@ -420,6 +420,12 @@ class ZaCasoApi(models.Model):
         if env['dcasa.za.ajustes'].obtener().pausada:
             raise UserError(self.env._(
                 'La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la reanude.'))
+        # Lo que PROHÍBE escribirle (el caso cerrado, «No contactar» en cualquiera de sus fichas, alguien del equipo, el
+        # cliente que volvió por el WhatsApp oficial) se dice antes que el turno, la espera mínima y el tope de
+        # insistencias: una baja nunca sale con el motivo de otro freno (la persona creería que basta esperar).
+        freno = caso._motivo_de_freno(con_qr=False)
+        if freno:
+            raise UserError(freno)
         caso._za_exigir_turno(usuario)
         chat = caso.conversacion_id
         Mensaje = env['dcasa.mensaje']

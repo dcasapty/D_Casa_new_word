@@ -5,6 +5,7 @@ Sin reloj propio: cada prueba congela el reloj (``freeze_time``). El puente real
 el Worker falso de ``JuanCase`` y con la salud del QR simulada (``SALUD_QR``).
 """
 import itertools
+from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -12,11 +13,15 @@ from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.addons.dcasa_conversaciones.tests.common import respuesta_http
 from odoo.addons.dcasa_sofia.tests.test_sofia_qr import SALUD_QR, SofiaQrCase
+from odoo.addons.dcasa_zona_ataque.models import reglas as R
 from odoo.addons.dcasa_zona_ataque.models.evento import CLAVE_ACCION_DE_BRIAN
 from odoo.tests import new_test_user
 
 AHORA = '2026-12-07 15:00:00'   # 10:00 a. m. en Panamá (un lunes)
 GRUPOS_VENDEDORA = 'base.group_user,sales_team.group_sale_salesman'
+# Las horas de espera de fábrica entre un seguimiento y el siguiente (48 y 72), tomadas al importar, antes de que
+# ninguna prueba las cambie (ver ``ZaCase.CON_ESPERA_DE_SEGUIMIENTO``).
+ESPERA_DE_FABRICA = (R.HORAS_DEL_PRIMER_SEGUIMIENTO, R.HORAS_DEL_SEGUNDO_SEGUIMIENTO)
 
 
 def guardia_que_deja_pasar(texto, canal='whatsapp_qr', precios_ok=None, *, autor=None, zona=None,
@@ -26,7 +31,16 @@ def guardia_que_deja_pasar(texto, canal='whatsapp_qr', precios_ok=None, *, autor
 
 
 class ZaCase(SofiaQrCase):
-    """Personas de la Zona, un agente, vendedoras, Gerencia y el QR conectado."""
+    """Personas de la Zona, un agente, vendedoras, Gerencia y el QR conectado.
+
+    La espera de 48 y 72 horas entre un seguimiento y el siguiente (pedido de la dueña, 2026-12-10) está APAGADA aquí:
+    casi todas las pruebas mandan dos mensajes seguidos para probar otra cosa (la pausa de Juan, un freno, la firma, el
+    dinero) y no tratan de la espera. La clase que sí trata de ella pone ``CON_ESPERA_DE_SEGUIMIENTO = True``, y una
+    prueba suelta usa ``with self.con_la_espera_de_fabrica():``. Un valor puesto en los Ajustes de la Zona
+    (``horas_seguimiento_1/2``) manda siempre, tampoco aquí se toca.
+    """
+
+    CON_ESPERA_DE_SEGUIMIENTO = False
 
     @classmethod
     def setUpClass(cls):
@@ -62,10 +76,28 @@ class ZaCase(SofiaQrCase):
         reloj = patch('odoo.sql_db.BaseCursor.now', lambda cursor: fields.Datetime.now())
         reloj.start()
         self.addCleanup(reloj.stop)
+        if not self.CON_ESPERA_DE_SEGUIMIENTO:
+            self._apagar_la_espera_de_seguimiento()
         self.salud.return_value = SALUD_QR
         # Cada envío trae su propio id (con el mismo id el Worker falso fusionaría todos los mensajes en uno solo).
         ids = itertools.count(1)
         self.worker.side_effect = lambda *a, **k: respuesta_http({'ok': True, 'id_mensaje': f'wamid.za.{next(ids)}'})
+
+    def _apagar_la_espera_de_seguimiento(self):
+        """Las horas de fábrica de la espera quedan en cero (con los Ajustes de la Zona vacíos): no hay mínimo entre un
+        mensaje y el siguiente. ``HORAS_ESPERANDO_RESPUESTA`` (qué hay en la cola «Ya escritos») no se toca."""
+        for nombre in ('HORAS_DEL_PRIMER_SEGUIMIENTO', 'HORAS_DEL_SEGUNDO_SEGUIMIENTO'):
+            parche = patch.object(R, nombre, 0)
+            parche.start()
+            self.addCleanup(parche.stop)
+
+    @contextmanager
+    def con_la_espera_de_fabrica(self):
+        """Dentro del ``with``, la espera vuelve a ser la de fábrica (48 y 72 horas) para esta prueba."""
+        primera, segunda = ESPERA_DE_FABRICA
+        with patch.object(R, 'HORAS_DEL_PRIMER_SEGUIMIENTO', primera), \
+                patch.object(R, 'HORAS_DEL_SEGUNDO_SEGUIMIENTO', segunda):
+            yield
 
     def por_el_mcp(self, usuario):
         """``dcasa.za.caso`` como lo usa ese usuario. Un agente de IA solo escribe en la Zona por sus herramientas del
