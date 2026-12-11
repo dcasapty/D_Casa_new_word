@@ -4954,6 +4954,57 @@
    ]
   },
   {
+   "id": "choferes-contacto-de-pago",
+   "categoria": "facturar",
+   "tambien": [
+    "vender"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Ligar a cada chofer con el contacto al que se le paga",
+   "logras": "En Envíos › Choferes abres la ficha del chofer y escoges, en «Contacto para pagarle», el contacto (proveedor) al que se le hace la factura y el pago de sus envíos. Se hace una sola vez por chofer. Desde entonces, cuando contabilidad toca «Pagar al chofer» en un envío que ese chofer entregó, la ventana ya trae a esa persona en «Chofer» y le dice quién lo llevó. Se puede cambiar antes de pagar, y nunca se paga solo.",
+   "nota": "Solo Gerencia. Sin contacto ligado, no se propone a nadie: no se adivina por el nombre ni por el celular. Si el viaje va en camino, o salió «No estuvo en casa» o «Se devolvió», tampoco se propone nada: la ventana muestra cómo salió y la nota del chofer, y Gerencia decide caso por caso. El chofer nunca ve lo que se le debe.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "contacto para pagarle",
+    "contacto de pago del chofer",
+    "ligar chofer",
+    "chofer propuesto",
+    "chofer al pagar el envio",
+    "pagar al chofer que entrego",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-cuenta-por-chofer",
+   "categoria": "facturar",
+   "tambien": [
+    "reportes"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Ver la cuenta de cada chofer: lo entregado, lo por pagar y lo pagado",
+   "logras": "En Envíos › Cuenta por chofer ves, chofer por chofer, cuántos envíos entregó, cuánto está por pagarle, cuánto va en camino o está por decidir y cuánto ya se le pagó, con la lista de envíos (pedido, fecha, cómo salió el viaje, monto y si se pagó). Con «Fecha del viaje» o «Fecha del pago» escoges el mes o el período, y con los filtros ves solo lo que falta por pagar o lo ya pagado.",
+   "nota": "Solo contabilidad y Gerencia, los mismos que pagan al chofer; el chofer y las vendedoras no lo ven. Es solo lectura y usa las cifras que ya están en el sistema: el monto de cada envío por pagar y los pagos que hizo «Pagar al chofer». Los envíos sin chofer de la pantalla de los choferes salen aparte, para que el total cuadre con Envíos por pagar. Si un viaje salió «No estuvo en casa» o «Se devolvió», no se cuenta como deuda: Gerencia decide.",
+   "destino": {
+    "menu": "dcasa_choferes_cuentas.menu_envios_cuenta_chofer"
+   },
+   "palabras": [
+    "cuenta por chofer",
+    "cuanto se le debe al chofer",
+    "cuanto se le pago al chofer",
+    "envios entregados por chofer",
+    "reporte de choferes",
+    "estado de cuenta del chofer",
+    "pagos a choferes",
+    "choferes"
+   ]
+  },
+  {
    "id": "mi-cuenta-estado-entrega",
    "categoria": "vender",
    "tambien": [

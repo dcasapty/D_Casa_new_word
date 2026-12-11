@@ -259,6 +259,55 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - Un negocio que no lo quiera no lo agrega a `ODOO_MODULES` (docs/REPLICAR.md §7).
 - Después de desplegar: dar de alta a un chofer de prueba, dictarle el PIN, abrir `/choferes` en un celular y comprobar la lista.
 
+## Ligar la deuda al chofer (`dcasa_choferes_cuentas`)
+
+Pedido de la dueña (2026-12-11): cada envío queda ligado al chofer que lo llevó; el saldo pendiente lo ven Administración, Gerencia
+y contabilidad, **nunca** el chofer. Es un módulo puente (depende de `dcasa_envios` y `dcasa_choferes`) para no mezclar la pantalla
+del chofer con el dinero. **No cambia** cuándo nace la deuda (`dcasa.envio.por.pagar`, al validar la salida), ni su monto, ni
+paga nada solo, ni el aviso de Telegram (que sigue al chofer de siempre).
+
+**El contacto de pago.** El chofer de `/choferes` (`dcasa.chofer`) no es un contacto de Odoo (solo tiene celular y PIN), y la
+factura de proveedor y el pago de «Pagar al chofer» van a un contacto (`res.partner`). Por eso Gerencia liga cada chofer con su
+contacto **una vez**, en su ficha (Envíos › Choferes › «Contacto para pagarle»; queda en el rastro de la ficha). **No se adivina
+por nombre ni por celular**: sin contacto ligado, no se propone a nadie.
+
+**Qué propone «Pagar al chofer».** Al abrir la ventana de una deuda, se mira la entrega del chofer de la **misma salida** que dio
+origen a la deuda (`entrega_id`, única por salida):
+
+| El viaje… | Campo «Chofer» | La ventana dice |
+|---|---|---|
+| salió **Entregado** y el chofer tiene contacto ligado | ese contacto (se puede cambiar) | quién lo llevó y cuándo; «no se paga nada hasta que toques Pagar» |
+| salió **Entregado**, sin contacto ligado | el chofer de siempre (como antes) | quién lo llevó y que falta ligar su contacto |
+| **va en camino** (tomada) | el chofer de siempre | que todavía va en camino |
+| **No estuvo en casa** / **Se devolvió** | el chofer de siempre (como antes): **no se propone nada** | el estado y la **nota del chofer**; «lo decide Gerencia, caso por caso» |
+| no hay viaje de chofer (Bodega despachó sin chofer, o es de antes de la pantalla) | el chofer de siempre | nada: todo como antes |
+
+Si la venta tuvo **otro viaje con otro chofer**, la ventana lo avisa («Ojo: esta venta tuvo otro viaje con …»); la propuesta sigue
+al viaje de la salida que dio la deuda. Quien paga puede cambiar el chofer siempre.
+
+**Cuenta por chofer** (Envíos › Cuenta por chofer; los mismos que pagan al chofer: contabilidad y Gerencia; el chofer, las
+vendedoras, Bodega y la Zona **no** lo ven). Vista de solo lectura (SQL, `dcasa.chofer.cuenta`) con **una fila por envío por
+pagar**, agrupada por chofer. Nada se inventa: el monto es el del envío por pagar y el pago es el que hizo «Pagar al chofer».
+
+| Situación | Cuándo | Qué suma |
+|---|---|---|
+| **Por pagar** | el viaje salió «Entregado», o no hubo viaje de chofer de la pantalla (sale en «Sin chofer de la pantalla», para que el total cuadre con Envíos por pagar) y no se ha pagado | «Por pagarle» |
+| **En camino o por decidir** | hay chofer pero el viaje va en camino, «No estuvo en casa», «Se devolvió» o se canceló, y no se ha pagado | «En camino o por decidir» (no se afirma que se le deba) |
+| **Pagado** | ya se le pagó | «Ya pagado» (las mismas cifras de los pagos) |
+
+Las tres sumas dan el monto de cada envío. También: «Envíos entregados» (viajes marcados «Entregado»), «Se le pagó a» (el contacto) y
+«Pagado a otro contacto» (si contabilidad escogió uno distinto del ligado). Filtros: entregados, por pagarle, en camino o por
+decidir, ya pagados, sin chofer de la pantalla, **fecha del viaje** y **fecha del pago** (mes, trimestre o año; o un filtro
+propio); agrupa por chofer (de entrada), situación o mes. La fecha del viaje es cuando el chofer lo marcó «Entregado» o, si todavía
+no, cuando Bodega lo despachó.
+
+**El chofer nunca lo ve**: no es usuario de Odoo, el ACL de la cuenta y de la deuda es de contabilidad y Gerencia
+(`account.group_account_user`), y las pantallas de `/choferes` no llevan ningún dato nuevo (probado con centinelas: monto, deuda,
+venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
+
+**Para volver atrás**: desinstalar `dcasa_choferes_cuentas` (quita la pantalla, el campo «Contacto para pagarle» y la propuesta;
+`dcasa_envios` y `dcasa_choferes` quedan como estaban) o sacarlo de `ODOO_MODULES`.
+
 ## Lo que falta (anotado, no hecho)
 
 - ~~**Avisos push con app instalable** (decisión 2)~~: hecho (ver «Avisos en el celular»). Falta, anotado: que el aviso lleve a un pedido
@@ -267,8 +316,9 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - **Viajes por lote** y ruta sugerida de paradas (la lista ya va por cercanía y zona; falta armar el viaje y ordenar las paradas).
 - ~~«Si nadie lo toma, Bodega recibe aviso»~~: hecho (ver «Pedido sin tomar»), una vez por oferta. A quién le llega quedó decidido (2026-12-11):
   Gerencia y administradores de Inventario, **sin** un grupo de Bodega aparte.
-- **Ligar la deuda al chofer** (`dcasa.envio.por.pagar`): hoy Contabilidad escoge el chofer al pagar. La entrega ya sabe quién la
-  llevó y cómo salió; proponerlo en «Pagar al chofer» es una fase con revisión de dinero. No se tocó cuándo nace la deuda.
+- ~~**Ligar la deuda al chofer** (`dcasa.envio.por.pagar`)~~: hecho en el módulo `dcasa_choferes_cuentas` (ver «Ligar la deuda al
+  chofer» abajo): «Pagar al chofer» propone al chofer que entregó y hay una «Cuenta por chofer» para Gerencia y contabilidad. No se
+  tocó cuándo nace la deuda ni el monto, y nada se paga solo.
 - ~~**Mi cuenta** con «En camino / Entregada / No pudimos entregarla»~~: hecho (ver «Lo que ve el cliente en Mi cuenta»). Falta el aviso «va en camino» por
   WhatsApp (decisión 7: la dueña lo dejó para después).
 - **Brian de lectura** («¿qué pedidos lleva Luis?»): `docs/BRIAN.md`.
@@ -327,3 +377,9 @@ celular solo con la zona y descifrado como lo haría el celular, 404/410, fallos
 corrido con Node (`test_push_sw`; se salta si no hay Node). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
 registro). Lo que ve el cliente: `addons/dcasa_mi_cuenta/tests/test_envio.py` (las palabras, cada estado, que no sale nada del chofer, que un
 cliente no ve la entrega de otro ni adivinando ids, y que sin `dcasa_choferes` Mi cuenta no se cae).
+
+`addons/dcasa_choferes_cuentas/tests/`: la propuesta (entregado con y sin contacto ligado, en camino, «no estuvo», «se devolvió», sin
+viaje, contacto archivado, cambiar el chofer, que abrir la ventana no paga y que no cambia monto ni nacimiento de la deuda,
+`test_cuentas`); que las sumas de la cuenta coinciden con los pagos, los filtros de fecha y nombre y el agrupar por chofer sin leer la
+ficha (`test_cuentas`); quién ve qué (contabilidad y Gerencia sí; vendedoras, Bodega, Zona, portal y público no), que ligar el contacto
+no abre la ficha, los menús, la Guía y el chofer por HTTP y por RPC (`test_permisos`).

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La ficha del chofer lleva el contacto con que se le paga (Gerencia lo liga una vez). -->
+    <record id="vista_chofer_form_cuentas" model="ir.ui.view">
+        <field name="name">dcasa.chofer.form.cuentas</field>
+        <field name="model">dcasa.chofer</field>
+        <field name="inherit_id" ref="dcasa_choferes.vista_chofer_form"/>
+        <field name="arch" type="xml">
+            <field name="celular" position="after">
+                <field name="contacto_pago_id" options="{'no_create': True}"
+                       context="{'res_partner_search_mode': 'supplier'}"/>
+            </field>
+            <xpath expr="//p[hasclass('text-muted')]" position="after">
+                <p class="text-muted">
+                    «Contacto para pagarle» es a quien se le hace la factura y el pago del envío. Con él ligado, «Pagar
+                    al chofer» propone a este chofer cuando entregó el pedido; sin él, no se propone nada (no se adivina
+                    por nombre ni por celular). El chofer nunca ve lo que se le debe.
+                </p>
+            </xpath>
+        </field>
+    </record>
+</odoo>

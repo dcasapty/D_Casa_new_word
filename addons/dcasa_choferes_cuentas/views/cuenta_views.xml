@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Envíos › Cuenta por chofer: por chofer y por fechas, cuántos envíos entregó, cuánto está por pagarle y cuánto ya
+         se le pagó. Solo lectura; Gerencia y contabilidad (los que pagan al chofer). -->
+
+    <record id="vista_chofer_cuenta_lista" model="ir.ui.view">
+        <field name="name">dcasa.chofer.cuenta.lista</field>
+        <field name="model">dcasa.chofer.cuenta</field>
+        <field name="arch" type="xml">
+            <list string="Cuenta por chofer" create="false" edit="false" delete="false"
+                  decoration-muted="situacion == 'pagado'" decoration-warning="situacion == 'por_decidir'">
+                <field name="chofer_id" options="{'no_open': True}"/>
+                <field name="orden_id" string="Pedido" options="{'no_open': True}"/>
+                <field name="name" optional="hide"/>
+                <field name="fecha"/>
+                <field name="estado_entrega" widget="badge" decoration-success="estado_entrega == 'entregada'"
+                       decoration-warning="estado_entrega in ('tomada', 'no_estuvo')"
+                       decoration-danger="estado_entrega == 'devuelta'"/>
+                <field name="situacion" widget="badge" decoration-warning="situacion == 'pendiente'"
+                       decoration-info="situacion == 'por_decidir'" decoration-success="situacion == 'pagado'"/>
+                <field name="monto" sum="Total" optional="show"/>
+                <field name="entregado" sum="Entregados"/>
+                <field name="monto_pendiente" sum="Por pagarle"/>
+                <field name="monto_por_decidir" sum="En camino o por decidir"/>
+                <field name="monto_pagado" sum="Ya pagado"/>
+                <field name="pagado_a_id" optional="show" options="{'no_open': True}"/>
+                <field name="pagado_el" optional="show"/>
+                <field name="pagado_a_otro" optional="hide"/>
+                <field name="cliente_id" optional="hide" options="{'no_open': True}"/>
+                <field name="currency_id" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_chofer_cuenta_form" model="ir.ui.view">
+        <field name="name">dcasa.chofer.cuenta.form</field>
+        <field name="model">dcasa.chofer.cuenta</field>
+        <field name="arch" type="xml">
+            <form string="Envío de un chofer" create="false" edit="false" delete="false">
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="El viaje">
+                            <field name="chofer_id"/>
+                            <field name="orden_id" string="Pedido"/>
+                            <field name="cliente_id"/>
+                            <field name="entrega_id"/>
+                            <field name="estado_entrega"/>
+                            <field name="fecha"/>
+                        </group>
+                        <group string="El pago">
+                            <field name="situacion"/>
+                            <field name="monto"/>
+                            <field name="currency_id" invisible="True"/>
+                            <field name="pagado_a_id" invisible="situacion != 'pagado'"/>
+                            <field name="pagado_a_otro" invisible="situacion != 'pagado'"/>
+                            <field name="pagado_el" invisible="situacion != 'pagado'"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">
+                        Todo sale de lo que ya está en el sistema: el monto es el del envío por pagar y el pago es el que
+                        hizo «Pagar al chofer». «En camino o por decidir»: el chofer todavía no marca «Entregado»; en un
+                        viaje que salió «No estuvo en casa» o «Se devolvió» decide Gerencia, caso por caso.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="vista_chofer_cuenta_buscar" model="ir.ui.view">
+        <field name="name">dcasa.chofer.cuenta.buscar</field>
+        <field name="model">dcasa.chofer.cuenta</field>
+        <field name="arch" type="xml">
+            <search string="Cuenta por chofer">
+                <field name="chofer_nombre" string="Chofer"/>
+                <field name="orden_id" string="Pedido"/>
+                <field name="cliente_id"/>
+                <filter name="entregados" string="Entregados" domain="[('estado_entrega', '=', 'entregada')]"/>
+                <filter name="por_pagar" string="Por pagarle" domain="[('situacion', '=', 'pendiente')]"/>
+                <filter name="por_decidir" string="En camino o por decidir"
+                        domain="[('situacion', '=', 'por_decidir')]"/>
+                <filter name="pagados" string="Ya pagados" domain="[('situacion', '=', 'pagado')]"/>
+                <filter name="pagado_a_otro" string="Pagados a otro contacto" domain="[('pagado_a_otro', '=', True)]"/>
+                <filter name="sin_chofer" string="Sin chofer de la pantalla" domain="[('chofer_id', '=', False)]"/>
+                <separator/>
+                <filter name="fecha_viaje" string="Fecha del viaje" date="fecha"/>
+                <filter name="fecha_pago" string="Fecha del pago" date="pagado_el"/>
+                <separator/>
+                <filter name="por_chofer" string="Chofer" context="{'group_by': 'chofer_id'}"/>
+                <filter name="por_situacion" string="Situación" context="{'group_by': 'situacion'}"/>
+                <filter name="por_mes" string="Mes del viaje" context="{'group_by': 'fecha:month'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_chofer_cuenta" model="ir.actions.act_window">
+        <field name="name">Cuenta por chofer</field>
+        <field name="res_model">dcasa.chofer.cuenta</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_por_chofer': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay envíos por pagar</p>
+            <p>Cuando Bodega despacha un pedido con envío, aquí queda lo que se le debe al chofer que lo llevó, lo que ya
+                se le pagó y cuántos envíos entregó. Antes hay que poner los ajustes de Envíos › Ajustes de envíos por
+                pagar.</p>
+        </field>
+    </record>
+
+    <!-- Dentro de «Envíos», después de lo de dcasa_envios (1 a 6) y dcasa_choferes (7 a 9). Los mismos que pagan al chofer. -->
+    <menuitem id="menu_envios_cuenta_chofer" name="Cuenta por chofer" parent="dcasa_contabilidad.menu_envios_root"
+              action="accion_chofer_cuenta" sequence="10" groups="account.group_account_user"/>
+</odoo>
