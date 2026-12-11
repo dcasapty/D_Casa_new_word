@@ -22,6 +22,8 @@ cliente.
 import logging
 from datetime import timedelta
 
+from markupsafe import Markup, escape
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
@@ -172,10 +174,18 @@ class DcasaJuanAjustesCaidaQr(models.Model):
                        'de Ataque, ni los programados).', cuanto=cuanto),
             self.env._('Lo que dice el puente: %s.', detalle) if detalle else '',
             pendientes,
-            self.env._('WhatsApp parece haber restringido el número: no lo reinicies ni lo vuelvas a vincular '
-                       'varias veces; primero mira el teléfono de ese número.') if bloqueado else
-            self.env._('Qué hacer: reconecta el número (CRM › Conexiones). Si se cae seguido, avisa a quien lleva el '
-                       'sistema.'))
+            self._que_hacer_con_el_qr(detalle, bloqueado))
+
+    @api.private
+    def _que_hacer_con_el_qr(self, detalle, bloqueado):
+        if bloqueado:
+            return self.env._('WhatsApp parece haber restringido el número: no lo reinicies ni lo vuelvas a vincular '
+                              'varias veces; primero mira el teléfono de ese número.')
+        if 'necesita_qr' in (detalle or '').lower():
+            return self.env._('Qué hacer: hay que escanear el código QR otra vez desde el teléfono del negocio (CRM › '
+                              'Conexiones).')
+        return self.env._('Qué hacer: reconecta el número (CRM › Conexiones). Si se cae seguido, avisa a quien lleva '
+                          'el sistema.')
 
     @api.private
     def _texto_de_la_recuperacion(self, duracion, desde):
@@ -236,12 +246,12 @@ class DcasaJuanAjustesCaidaQr(models.Model):
                                 con_telegram |= enlace.user_id
                     except Exception:   # noqa: BLE001 — si Telegram falla, le toca la tarea
                         _logger.warning('Juan: no se pudo avisar de la conexión del QR por Telegram.', exc_info=True)
-                self.sudo().message_post(body=texto.replace('\n', '<br/>'), subtype_xmlid='mail.mt_note')
+                html = Markup('<br/>').join(escape(linea) for linea in texto.split('\n'))
+                self.sudo().message_post(body=html, subtype_xmlid='mail.mt_note')
                 if tarea:
                     for usuario in destinatarios - con_telegram:
                         self.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
-                            'mail.mail_activity_data_todo', summary=resumen, note=texto.replace('\n', '<br/>'),
-                            user_id=usuario.id)
+                            'mail.mail_activity_data_todo', summary=resumen, note=html, user_id=usuario.id)
                 return len(con_telegram) + (len(destinatarios - con_telegram) if tarea else 0)
         except Exception:   # noqa: BLE001 — el aviso es un extra: nunca tumba al vigilante
             _logger.exception('Juan: no se pudo avisar de la conexión del WhatsApp de seguimiento.')

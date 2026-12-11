@@ -434,6 +434,7 @@ class DcasaMensaje(models.Model):
         Cliente = self.env['dcasa.juan.cliente']
         ahora = fields.Datetime.now()
         codigos_de_cuenta = set()
+        con_duda = False
         por_enviar = self.sudo().filtered(lambda m: m.estado_envio == 'por_enviar')
         if por_enviar:
             # El Worker (y el puente, que baja el adjunto por su URL firmada) llaman de vuelta a Odoo mientras Odoo
@@ -467,20 +468,44 @@ class DcasaMensaje(models.Model):
             sin_whatsapp = por_qr and numero_sin_whatsapp(resultado.get('error'))
             # ¿El Worker dijo con claridad que NO salió? Si no (no contestó, se cayó la red, 5xx), pudo haber salido.
             claro = bool(tope_qr or sin_whatsapp or resultado.get('estado_http') in HTTP_QUE_NO_SALIO)
+            estado = 'fallido' if tope_qr or sin_whatsapp or intentos >= MAX_INTENTOS \
+                or resultado.get('estado_http') in (400, 422) else 'por_enviar'
             sistema.write({
                 'intentos': intentos, 'ultimo_intento': ahora,
                 'error_envio': (TEXTO_TOPE_QR if tope_qr else TEXTO_SIN_WHATSAPP if sin_whatsapp
                                 else (resultado.get('error') or 'Sin respuesta del Worker.'))[:200],
-                'envio_incierto': not claro,
-                'estado_envio': 'fallido' if tope_qr or sin_whatsapp or intentos >= MAX_INTENTOS
-                or resultado.get('estado_http') in (400, 422) else 'por_enviar'})
+                'envio_incierto': not claro, 'estado_envio': estado})
+            con_duda = con_duda or (not claro and estado == 'por_enviar')
             # Meta lo rechazó al momento por un problema de la cuenta (pago, bloqueo, spam): el mismo aviso a Gerencia.
             codigo = codigo_de_cuenta(resultado.get('error'))
             if codigo:
                 codigos_de_cuenta.add(codigo)
         if codigos_de_cuenta:
             self.env['dcasa.mensaje']._avisar_problema_de_cuenta(codigos_de_cuenta, reintentar=False)
+        if con_duda:
+            self._confirmar_pronto()
         return salieron
+
+    @api.model
+    def _confirmar_pronto(self):
+        """Lo que terminó sin una respuesta clara del Worker se vuelve a preguntar (con su misma llave de envío: no se
+        duplica) a los ``EDAD_MINIMA_REINTENTO`` y medio, sin esperar al ciclo de 5 minutos del cron. Así la duda de «no
+        se sabe si salió» dura unos 2 minutos y no hasta 7. Un solo aviso al cron por minuto. Nunca hace fallar al
+        envío."""
+        try:
+            with self.env.cr.savepoint():
+                cron = self.env.ref('dcasa_conversaciones.ir_cron_mantenimiento', raise_if_not_found=False)
+                if not cron:
+                    return
+                ahora = fields.Datetime.now()
+                cuando = ahora + EDAD_MINIMA_REINTENTO + timedelta(seconds=30)
+                ya_hay = self.env['ir.cron.trigger'].sudo().search_count([
+                    ('cron_id', '=', cron.id), ('call_at', '>', ahora),
+                    ('call_at', '<=', cuando + timedelta(minutes=1))], limit=1)
+                if not ya_hay:
+                    cron.sudo()._trigger(at=cuando)
+        except Exception:   # noqa: BLE001 — adelantar la confirmación es un extra
+            _logger.warning('Juan: no se pudo adelantar la confirmación de un envío dudoso.', exc_info=True)
 
     def _marcar_enviado(self, id_externo, partes=None):
         """El Worker confirmó el envío. Si ya había registrado su propio eco con ese id, se fusionan.

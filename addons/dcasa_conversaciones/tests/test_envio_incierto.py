@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from odoo import fields
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from ..models.mensaje import HTTP_QUE_NO_SALIO, MAX_INTENTOS
 from .common import respuesta_http
@@ -276,3 +277,45 @@ class TestPrimerMensajeContestado(EnvioCase):
         self.assertTrue(mensaje.envio_incierto)
         self.responder(conv)
         self.assertEqual((mensaje.estado_envio, mensaje.envio_incierto), ('por_enviar', True))
+
+
+@tagged('post_install', '-at_install')
+class TestConfirmarPronto(EnvioCase):
+    """Un envío dudoso se vuelve a preguntar a los 2 minutos y medio (no hasta 7)."""
+
+    def disparos(self):
+        cron = self.env.ref('dcasa_conversaciones.ir_cron_mantenimiento')
+        return self.env['ir.cron.trigger'].sudo().search([('cron_id', '=', cron.id)])
+
+    def test_un_envio_dudoso_adelanta_el_reintento(self):
+        antes = self.disparos()
+        self.worker_caido()
+        self.escribir('Duda 1')
+        nuevos = self.disparos() - antes
+        self.assertEqual(len(nuevos), 1)
+        espera = nuevos.call_at - fields.Datetime.now()
+        self.assertGreater(espera, timedelta(minutes=2), 'el reintento exige 2 minutos de edad: no antes')
+        self.assertLess(espera, timedelta(minutes=3))
+
+    def test_varios_dudosos_juntos_piden_un_solo_aviso_al_cron(self):
+        antes = self.disparos()
+        self.worker_caido()
+        for n in range(4):
+            self.escribir(f'Duda {n}')
+        self.assertEqual(len(self.disparos() - antes), 1)
+
+    def test_un_envio_que_salio_o_con_fallo_claro_no_pide_nada(self):
+        antes = self.disparos()
+        self.worker_ok()
+        self.escribir('Salió')
+        self.worker.side_effect = None
+        self.worker.return_value = respuesta_http({'ok': False, 'error': 'canal sin sesión'}, 422)
+        self.escribir('Rechazado')
+        self.assertEqual(self.disparos(), antes)
+
+    def test_si_adelantar_el_reintento_falla_el_envio_no_se_entera(self):
+        self.worker_caido()
+        with patch.object(type(self.env['ir.cron']), '_trigger', side_effect=RuntimeError('boom')), \
+                mute_logger('odoo.addons.dcasa_conversaciones.models.mensaje'):
+            self.escribir('Duda y cron roto')
+        self.assertEqual(self.mensaje_de_odoo().estado_envio, 'por_enviar')

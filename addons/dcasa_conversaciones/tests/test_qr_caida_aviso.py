@@ -244,3 +244,15 @@ class TestAvisoDeCaidaDelQr(CaidaDelQrCase):
             self.assertTrue(self.ajustes._fields[campo].readonly, campo)
         vista = self.env.ref('dcasa_conversaciones.dcasa_juan_ajustes_form_qr_caida')
         self.assertIn('qr_aviso_caida_minutos', vista.arch_db)
+
+    def test_si_hace_falta_escanear_el_qr_lo_dice_en_palabras_sencillas(self):
+        self.vigilar({**CAIDO, 'detalle': 'necesita_qr'}, AHORA)
+        self.vigilar({**CAIDO, 'detalle': 'necesita_qr'}, minutos(2))
+        self.assertIn('hay que escanear el código QR otra vez', self.textos()[0])
+
+    def test_lo_que_dice_el_puente_no_se_cuela_como_html_en_la_nota(self):
+        malo = {**CAIDO, 'detalle': '<script>alert(1)</script> hola'}
+        self.vigilar(malo, AHORA)
+        self.vigilar(malo, minutos(2))
+        nota = self.ajustes.message_ids.filtered(lambda m: 'se desconectó' in (m.body or ''))[:1]
+        self.assertNotIn('<script', nota.body)
