@@ -987,6 +987,7 @@ propósito: así un despliegue no las pisa.
 | `WHATSAPP_PHONE_NUMBER_ID` | El identificador del número de WhatsApp de la tienda en la API oficial (no es el celular). |
 | `GRAPH_API_VERSION` | Versión de la API de Meta (por ejemplo `v26.0`). Meta retira versiones viejas cada ~2 años; esto permite cambiarla sin tocar el código. |
 | `META_AI_BASE_URL`, `OPENAI_BASE_URL` | Solo si hay que apuntar a otra dirección de esas APIs. Vacío = la oficial. |
+| `MUSE_EXTRAS` | «Previsualiza tu cuarto»: extras opcionales para pedirle la imagen a Muse (`size`, `reasoning_strength`, `output_format`). **Vacío o sin definir = la petición de siempre.** Si Muse contesta 400 con extras, se repite una vez sin ellos. Cómo se escribe y qué medir: `docs/PREVISUALIZAR_CUARTO.md`. |
 
 Las que sí están en `wrangler.jsonc` (y se cambian con un despliegue): `ENTORNO`, `URL_SITIO`,
 `BUFFER_SEGUNDOS` (15), `TOPE_DIARIO` (50), `TRANSCRIBIR_AUDIO` (1) y `RECONOCER_IMAGENES` (1).

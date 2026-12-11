@@ -51,6 +51,20 @@ class TestGuardia(BaseCase):
         self.assertTrue(ok, (motivo, detalle))
         self.assertIsNone(motivo)
 
+    def test_un_resultado_en_webp_o_png_y_de_otro_tamano_pasa_igual_y_se_guarda_en_jpeg(self):
+        """Con ``MUSE_EXTRAS`` (Worker de Juan, ``output_format`` y ``size``) Muse puede devolver WebP y de un tamaño
+        de su tabla: aquí, 4:3 como el cuarto pero más grande. Odoo lo abre con Pillow y lo guarda en JPEG, y la
+        revisión mide proporciones y manchas, no píxeles: pasa igual que uno del tamaño del cuarto."""
+        grande = con_cama(self.cuarto, [(200, 250, 460, 400)]).resize((1365, 1024), Image.Resampling.LANCZOS)
+        for formato in ('WEBP', 'PNG'):
+            crudo = io.BytesIO()
+            grande.save(crudo, formato)
+            datos, mime = guardia.preparar_resultado(crudo.getvalue())
+            self.assertEqual(mime, 'image/jpeg')
+            self.assertEqual(Image.open(io.BytesIO(datos)).format, 'JPEG', formato)
+            ok, motivo, detalle = guardia.revisar(self.bytes_cuarto, datos, self.bytes_producto)
+            self.assertTrue(ok, (formato, motivo, detalle))
+
     def test_si_no_cambio_nada_la_cama_no_se_ve(self):
         ok, motivo, _ = self._revisar(self.cuarto)
         self.assertFalse(ok)
