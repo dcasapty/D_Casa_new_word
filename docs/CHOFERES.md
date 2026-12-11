@@ -33,7 +33,9 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    más cerca de la tienda primero (los km de cada zona, los mismos que ya ve), con los pedidos de la misma zona juntos; los que no
    tienen km al final, por zona (`motor/reglas.py::clave_de_cercania`). Sirve igual para «Lo que llevas». No agrega ningún dato ni
    precio: solo ordena lo que ya se muestra. Abre el pedido, toca **«Tomar
-   este pedido»**. Solo uno lo gana (ver «El candado»).
+   este pedido»**. Solo uno lo gana (ver «El candado»). Si va a llevar varios en el mismo viaje, los marca y toca **«Tomar los
+   marcados»**, y ve sus paradas en **«Mi ruta»** (ver «Viajes por lote»); si no puede llevar uno que tomó, lo **deja** con un motivo
+   (ver «Dejar un pedido»). Gerencia puede poner un tope de pedidos a la vez (ver «Tope de pedidos a la vez»).
 5. Ya tomado ve el **nombre de pila**, la **dirección**, cómo reconocer el sitio, quién recibe, el **teléfono** (con
    «Llamar»), **«Avisar que llegué»** por WhatsApp, el teléfono de respaldo, la foto de la casa y **Waze / Google Maps**. Es
    la misma ficha del QR del comprobante (`dcasa.ubicacion.entrega._para_el_chofer`): no se duplica nada.
@@ -43,6 +45,69 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    La foto pasa por el mismo limpiador del QR (`casa.procesar_foto`): sin EXIF ni GPS.
 7. Lo que cerró queda en «Lo que cerraste hace poco» (3 días) **sin dirección ni teléfono**: al cerrar, al soltarlo o al
    reasignarlo, el chofer deja de ver esos datos.
+
+### Viajes por lote y «Mi ruta» (tanda 2, 2026-12-11)
+
+Un chofer puede llevar **varios pedidos en un mismo viaje**. No hay un «viaje» aparte en la base: **el viaje es lo que el chofer
+lleva ahora** (sus entregas en estado «tomada»). **Cada pedido sigue con su propio estado y su propio libro**: entregar uno no
+cierra los demás, y «no estuvo» o «se devolvió» se marcan pedido por pedido, con su nota.
+
+- **Tomar varios juntos.** En «Pedidos disponibles» (cuando hay más de uno) cada tarjeta trae una casilla «Marcar para tomarlo en
+  el mismo viaje» y abajo una barra azul con el botón amarillo **«Tomar los marcados»** (`POST /choferes/tomar-varios`; sin
+  JavaScript: es un formulario común con CSRF). Cada pedido pasa por su propia transición `disponible → tomada` con su línea
+  «La tomó un chofer» en su libro (con la nota «Tomó N pedidos a la vez.»). Si otro chofer gana alguno entre tanto, los demás se
+  toman igual y la pantalla lo dice. Si el tope (más abajo) no deja tomarlos todos, **no toma ninguno** y dice cuántos caben.
+  Tomar uno solo con «Tomar este pedido» sigue igual.
+- **Mi ruta** (`GET /choferes/ruta`; el botón «Ver mi ruta (N paradas)» sale en la lista cuando lleva dos o más): sus pedidos
+  tomados en un **orden sugerido de paradas**, con la zona, qué lleva, la dirección y, por cada parada, los enlaces de **Waze y
+  Google Maps que ya existían en la fase 1** (los de `_vista_tomada`; si el pedido no tiene punto en el mapa, el mismo enlace de
+  «Buscar la dirección en Google Maps» y el aviso «Llama antes de salir»). No inventa direcciones y no agrega ningún dato nuevo:
+  solo ordena. Cada parada abre su pedido para marcar cómo salió.
+- **Cómo se ordena** (`motor/ruta.py`, Python puro y probado): sale de la tienda (el mismo punto de Google Maps de la calculadora de
+  envíos, `dcasa_envios.motor.tarjeta.TIENDA`) y va a la parada **más cercana**; de ahí, a la más cercana a donde está
+  (vecino más cercano), y después se afina el recorrido, desde que sale de la tienda hasta la última parada, quitando cruces
+  inútiles (2-opt); **no cuenta el regreso** (lo que importa es llegar a cada cliente cuanto antes). La
+  distancia es **en línea recta** entre los puntos de entrega que el cliente ya marcó (la misma fórmula de «Usar mi ubicación»
+  de la calculadora): sin servicios de pago ni mapas de terceros, y **la pantalla no muestra esa distancia** (no es la de
+  carretera), solo el orden y el texto «es una sugerencia, tú decides». Las paradas **sin punto en el mapa** (casa escrita a mano,
+  sin ubicación) no se pueden medir: van al final, por los km de su zona y su nombre (`clave_de_cercania`, lo mismo que ya ve el
+  chofer). Sin ningún punto, todo va por cercanía y zona. El mismo conjunto da siempre el mismo orden.
+- La lista «Lo que llevas» **no cambia de orden** (sigue por cercanía y zona, los km de cada zona); el orden de paradas está en «Mi ruta».
+
+### «Dejar» un pedido
+
+Un chofer que ya no puede llevar un pedido que tomó lo **deja**: en la página del pedido, **«¿No puedes llevarlo?» → «Dejar este
+pedido»**, con un **motivo corto obligatorio** (3 a 200 letras). El pedido vuelve a «disponible» para que lo tome otro chofer (o
+Gerencia y la Zona se lo asignen) y el chofer deja de ver su dirección, su teléfono y su foto (`dcasa.chofer.entrega._dejar`,
+`POST /choferes/entrega/<código>/dejar`).
+
+- **Pasa por `_soltar`** (el mismo camino del botón «Soltar» del panel, con origen «El chofer»): es una **oferta nueva** como cualquier
+  otra. El libro escribe «La soltaron» · «El chofer» con el nombre del chofer y la nota «El chofer lo dejó. Motivo: …». No cuenta como
+  un intento nuevo (nadie falló) y no toca inventario ni dinero.
+- **Un solo aviso nuevo por oferta**, con las reglas que ya estaban: `_transicion` reinicia `disponible_desde` y vacía
+  `sin_tomar_avisada_el`, así que, pasados los N minutos sin que nadie la tome, **se avisa a Bodega una sola vez en esa oferta**
+  (y, cuando esté el aviso push de `ch-push`, sale una sola vez por la misma puerta: `_soltar` → `_transicion('disponible')`).
+- **Doble toque** (o dejarlo desde dos teléfonos): lo compara y lo cambia un solo `UPDATE` (el candado de siempre); el segundo ve
+  «Ese pedido ya no lo llevas» y no repite nada. Solo lo deja quien lo lleva; lo ya cerrado no se deja; si mientras tanto se canceló la
+  salida o la venta, queda «ya no hace falta» (no resucita como disponible).
+- Un chofer que deja un pedido puede volver a verlo en «disponibles» como cualquiera (no se le oculta).
+
+### Tope de pedidos a la vez
+
+Gerencia (y administradores) ponen en **Envíos › Ajustes de los choferes** cuántos pedidos puede llevar un chofer al mismo tiempo
+(los que ha tomado y todavía no cierra). **0 = sin tope, y es lo de fábrica**: la dueña no ha dado una cifra, así que no hay otra
+(`motor/reglas.py::TOPE_PEDIDOS_DE_FABRICA`; el máximo que acepta el campo es 50, solo para evitar un número absurdo). Cada cambio
+queda en el rastro de la ficha.
+
+- Se exige al **tomar** (`_tomar` y `_tomar_varias` → `_exigir_cupo`), y solo con tope puesto: antes de contar se aparta la ficha del
+  chofer (`SELECT … FOR UPDATE`), así dos toques a la vez o dos teléfonos no pasan el tope. Sin tope no se aparta ni se cuenta nada.
+- **Mensaje claro**: «Ya llevas 3 pedidos y lo más que se puede llevar a la vez son 3. Entrega o deja uno para poder tomar otro.»; si
+  marcó de más, «Marcaste 3 pedidos, pero solo puedes tomar 2 pedidos más: llevas 0 de 2 a la vez. Marca menos pedidos o deja uno de
+  los que llevas.» La lista dice «Llevas 2 de 3 pedidos a la vez» (solo si hay tope), y en el tope ya no ofrece casillas ni el botón
+  «Tomar los marcados», y la vista previa no trae «Tomar este pedido» sino el mensaje.
+- **Lo que no frena**: lo que **Gerencia o la Zona asignan** (es una decisión de una persona del panel; ver «Preguntas abiertas»), lo ya
+  cerrado (entregado, no estuvo, devuelto, cancelado) y lo que lleva otro chofer. Si bajan el tope, al chofer no se le quita nada:
+  solo no puede tomar más hasta bajar del tope. Un ajuste que no sirve cuenta como «sin tope» (nunca frena por error).
 
 ### «Pedido sin tomar»: el aviso a Bodega
 
@@ -246,9 +311,10 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - **Envíos › Entregas de los choferes**: lista (botón «Actualizar»), ficha con «Asignar a un chofer», «Soltar», «Volver a ofrecer» y
   el libro; filtro «Nadie la tomó (se avisó a Bodega)» y columnas «Disponible desde» y «Se avisó a Bodega el» (opcionales).
 - **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con los minutos del aviso «pedido sin tomar»
-  (20 de fábrica; 0 apaga). Sin botones: es un formulario común y el permiso lo da el ACL; cada cambio queda en el rastro.
-- La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes» y
-  «Elegir cuánto esperar antes de avisar que nadie toma un pedido».
+  (20 de fábrica; 0 apaga) y el tope de pedidos a la vez (0 = sin tope, de fábrica). Sin botones: es un formulario común y el
+  permiso lo da el ACL; cada cambio queda en el rastro.
+- La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes»,
+  «Elegir cuánto esperar antes de avisar que nadie toma un pedido» y «Elegir cuántos pedidos puede llevar un chofer a la vez».
 
 ## Para instalarlo (y para replicarlo)
 
@@ -313,7 +379,9 @@ venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
 - ~~**Avisos push con app instalable** (decisión 2)~~: hecho (ver «Avisos en el celular»). Falta, anotado: que el aviso lleve a un pedido
   concreto y que todas las pantallas (no solo Avisos) vuelvan a registrar el celular si el navegador cambia la suscripción (exige
   script en más pantallas).
-- **Viajes por lote** y ruta sugerida de paradas (la lista ya va por cercanía y zona; falta armar el viaje y ordenar las paradas).
+- ~~**Viajes por lote** y ruta sugerida de paradas~~: hecho (ver «Viajes por lote y “Mi ruta”»). Queda por decidir si Gerencia quiere ver en el
+  panel el viaje completo de un chofer (hoy se ve pedido por pedido en «Entregas de los choferes», filtrando por chofer), y si la ruta
+  debe medirse algún día por carretera (hoy es en línea recta, sin servicios de pago).
 - ~~«Si nadie lo toma, Bodega recibe aviso»~~: hecho (ver «Pedido sin tomar»), una vez por oferta. A quién le llega quedó decidido (2026-12-11):
   Gerencia y administradores de Inventario, **sin** un grupo de Bodega aparte.
 - ~~**Ligar la deuda al chofer** (`dcasa.envio.por.pagar`)~~: hecho en el módulo `dcasa_choferes_cuentas` (ver «Ligar la deuda al
@@ -323,11 +391,23 @@ venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
   WhatsApp (decisión 7: la dueña lo dejó para después).
 - ~~**Brian de lectura** («¿qué pedidos lleva Luis?»)~~: hecho, solo lectura: `entregas_de_choferes`, `resumen_de_choferes` y `ver_entrega_de_pedido`
   (ver `docs/BRIAN.md`, «Choferes»). Falta, si ella lo pide, cuánto tarda cada chofer y abrirlo a los asistentes de IA externos.
-- «Dejar» un pedido por el propio chofer y un tope de pedidos a la vez.
+- ~~«Dejar» un pedido por el propio chofer y un tope de pedidos a la vez~~: hecho (ver «Dejar un pedido» y «Tope de pedidos a la vez»).
 - **Una vendedora no asigna.** La dueña dijo que, si el pedido es por la web, lo asigna Gerencia o lo toma el chofer; para los
   demás pedidos hoy asignan Gerencia y la Zona. Falta su palabra de si una vendedora también puede asignar los que no son web.
 - La política de privacidad debe decir que el chofer ve el nombre, la dirección y el teléfono del cliente mientras lleva su pedido
   (la redacta la asesoría legal): ver «Texto propuesto para la política de privacidad» abajo.
+
+## Preguntas abiertas para la dueña (viajes por lote, dejar y tope)
+
+- **¿Cuántos pedidos como tope?** Hoy no hay cifra (0 = sin tope). Cuando la tenga, la pone Gerencia en Envíos › Ajustes de los choferes.
+- **¿El tope también vale cuando Gerencia o la Zona asignan?** Hoy no: asignar es una decisión de una persona del panel y puede pasar
+  del tope (el chofer, en cambio, no puede tomar más hasta bajar del tope). Si ella quiere que también frene al asignar, es un cambio
+  chico (`_asignar` llamaría a `_exigir_cupo`).
+- **¿Se le avisa a Gerencia cuando un chofer deja un pedido?** Hoy solo queda en el libro de la entrega (con su motivo) y el pedido se
+  vuelve a ofrecer con el aviso de siempre (un solo aviso por oferta). No se avisa aparte para no hacer ruido.
+- **¿Se le oculta el pedido al chofer que lo dejó?** Hoy lo ve como cualquier otro disponible (podría arrepentirse y volver a tomarlo).
+- **¿La ruta por carretera?** Hoy el orden es en línea recta con los puntos que ya tenemos (sin servicios de pago). Medirlo por
+  carretera pediría un servicio de mapas aparte.
 
 ## Texto propuesto para la política de privacidad
 
@@ -372,7 +452,8 @@ nombre completo; (4) el número de días de la página del QR es el que ya dice 
 
 `addons/dcasa_choferes/tests/` (todo con datos inventados): reglas y lista blanca (`test_reglas`), ficha, PIN y candado (`test_ficha`),
 cuándo queda disponible, el candado de dos choferes, cómo sale un viaje, «se devolvió», asignar, el libro y las reglas de registro
-(`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome
+(`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), la ruta sugerida, el tope y el motivo de dejar un pedido como reglas puras (`test_ruta`), tomar varios juntos, dejar un pedido, el tope y sus
+ajustes en el modelo (`test_lotes`) y por HTTP (`test_lotes_rutas`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome
 (`test_navegador`) y los menús y la Guía (`test_menus_guia`), los avisos push (`test_push`: claves, direcciones aceptadas, una fila por oferta, un aviso a cada
 celular solo con la zona y descifrado como lo haría el celular, 404/410, fallos que no frenan nada, rutas y manifiesto) y el service worker
 corrido con Node (`test_push_sw`; se salta si no hay Node). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y

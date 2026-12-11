@@ -13,6 +13,7 @@ import json
 from odoo.tests import HttpCase, tagged
 from odoo.tests.common import ChromeBrowser
 
+from ..motor import reglas
 from .common import CELULAR_LUIS, PIN, ChoferesComun
 
 AMARILLO = 'rgb(254, 208, 15)'
@@ -132,6 +133,59 @@ class TestMisEntregasEnElNavegador(ChoferesComun, HttpCase):
             self.assertIn('Barrio Inventado, La Chorrera', medidas['texto'])
             self._marca(browser)
 
+    def test_la_lista_con_varios_pedidos_deja_marcarlos_en_el_celular(self):
+        """Con varios disponibles: una casilla grande por pedido y la barra azul con el botón amarillo (el amarillo
+        solo sobre el azul), sin scroll de lado y con la letra de los campos en 16 px o más."""
+        self.sincronizar()
+        with self._chrome('/choferes/entregas') as browser:
+            medidas = self._js(browser, MEDIR)
+            self._caber_en_el_celular(medidas)
+            self.assertIn('Tomar los marcados', medidas['texto'])
+            casillas = self._js(browser, """[...document.querySelectorAll('input[type=checkbox][name=codigo]')]
+                .map((c) => ({alto: Math.round(c.closest('label').getBoundingClientRect().height),
+                              ancho: Math.round(c.getBoundingClientRect().width)}))""")
+            self.assertEqual(len(casillas), 2, 'una por pedido disponible')
+            for casilla in casillas:
+                self.assertGreaterEqual(casilla['alto'], 44, f'casilla chica: {casillas}')
+                self.assertGreaterEqual(casilla['ancho'], 20)
+            self.assertEqual(self._marca(browser)['amarillos'], 1, 'el botón de la barra azul')
+
+    def test_mi_ruta_en_el_celular(self):
+        self.sincronizar()
+        for entrega in self.entrega_de(self.entrega_envio) | self.entrega_de(self.entrega_flete):
+            entrega._tomar(self.luis)
+        with self._chrome('/choferes/ruta') as browser:
+            medidas = self._js(browser, MEDIR)
+            self._caber_en_el_celular(medidas)
+            self.assertIn('Parada 1', medidas['texto'])
+            self.assertIn('Parada 2', medidas['texto'])
+            self.assertIn('Orden sugerido', medidas['texto'])
+            self.assertIn('Abrir en Waze', medidas['texto'])
+            self.assertIn('Calle de prueba 1', medidas['texto'])
+            marca = self._marca(browser)
+            self.assertEqual(marca['amarillos'], 1, 'solo el título «Orden sugerido», sobre el azul')
+
+    def test_dejar_el_pedido_se_abre_al_tocarlo_y_pide_el_motivo(self):
+        entrega = self.disponible()
+        entrega._tomar(self.luis)
+        with self._chrome(f'/choferes/entrega/{entrega.codigo}') as browser:
+            antes = self._js(browser, MEDIR)
+            self._caber_en_el_celular(antes)
+            self.assertIn('Dejar este pedido', antes['texto'])
+            motivo = self._js(browser, """(() => {
+                const d = [...document.querySelectorAll('details')]
+                    .find((x) => x.textContent.includes('Dejar este pedido'));
+                const abierto = d.open;
+                d.querySelector('summary').click();
+                const t = d.querySelector('textarea[name=motivo]');
+                return {abierto, despues: d.open, requerido: t.required,
+                        letra: parseFloat(getComputedStyle(t).fontSize), largo: t.maxLength};
+            })()""")
+            self.assertEqual((motivo['abierto'], motivo['despues']), (False, True))
+            self.assertTrue(motivo['requerido'])
+            self.assertGreaterEqual(motivo['letra'], 16)
+            self.assertEqual(motivo['largo'], reglas.MAX_MOTIVO)
+
     def test_la_vista_previa_lleva_el_boton_amarillo_sobre_el_azul(self):
         entrega = self.disponible()
         with self._chrome(f'/choferes/entrega/{entrega.codigo}') as browser:
@@ -169,10 +223,12 @@ class TestMisEntregasEnElNavegador(ChoferesComun, HttpCase):
                             .map((i) => i.getAttribute('capture')),
                         requeridas: [...document.querySelectorAll('textarea')].map((t) => t.required)};
             })()""")
-            self.assertEqual(abiertos['antes'], [False, False, False])
-            self.assertEqual(abiertos['despues'], [True, True, True], 'tocar el título abre cada uno')
+            # Los tres «cómo salió» y, al final, «Dejar este pedido» (el motivo es obligatorio).
+            self.assertEqual(abiertos['antes'], [False, False, False, False])
+            self.assertEqual(abiertos['despues'], [True, True, True, True], 'tocar el título abre cada uno')
             self.assertEqual(abiertos['capture'], ['environment'] * 3, 'la cámara de atrás')
-            self.assertEqual(abiertos['requeridas'], [False, True, True], 'la nota es obligatoria si no se entregó')
+            self.assertEqual(abiertos['requeridas'], [False, True, True, True],
+                             'la nota es obligatoria si no se entregó y el motivo siempre')
 
     def test_en_la_computadora_queda_centrado_y_no_se_estira(self):
         with self._chrome('/choferes', ancho=1366, alto=768, tactil=False, con_sesion=False) as browser:

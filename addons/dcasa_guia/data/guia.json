@@ -4954,6 +4954,31 @@
    ]
   },
   {
+   "id": "choferes-tope-de-pedidos",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Elegir cuántos pedidos puede llevar un chofer a la vez",
+   "logras": "En Envíos › Ajustes de los choferes escribes cuántos pedidos puede llevar un chofer al mismo tiempo (los que ha tomado y todavía no cierra). Un chofer puede marcar varios pedidos disponibles y tomarlos juntos en un solo viaje; al llegar al tope, ve un mensaje claro y tiene que entregar o dejar uno para poder tomar otro. De fábrica el tope viene en 0, que quiere decir sin tope.",
+   "nota": "Solo Gerencia. El tope solo frena lo que el chofer toma por su cuenta: Gerencia y la Zona pueden asignarle un pedido aunque ya esté en el tope. Cada cambio queda anotado en la ficha, con quién lo hizo. Si un chofer deja un pedido (con su motivo), vuelve a estar disponible y queda en el libro de la entrega.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "ajustes de los choferes",
+    "tope de pedidos",
+    "pedidos a la vez",
+    "cuántos pedidos lleva un chofer",
+    "viaje por lote",
+    "varios pedidos",
+    "dejar un pedido",
+    "choferes"
+   ]
+  },
+  {
    "id": "choferes-contacto-de-pago",
    "categoria": "facturar",
    "tambien": [
