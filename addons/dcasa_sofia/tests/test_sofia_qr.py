@@ -363,6 +363,19 @@ class TestSofiaQr(SofiaQrCase):
                 self.revisar()
                 self.assertEqual(self.propuestas(partner_id=partner.id).tipo, tipo)
 
+    def test_con_cero_dias_sin_repetir_sofia_sigue_proponiendo_con_su_propio_criterio(self):
+        """«Días sin volver a escribirle primero» = 0 es «sin espera» (2026-12-11): Sofía no se rompe ni se queda sin
+        criterio (usa sus 30 de siempre para no repetir lo que ya salió por el QR) y la aprobación sale."""
+        partner, _conv, _lead = self.cliente('Cero Dias Qr', '61004122')
+        self.ajustes.qr_dias_sin_repetir = 0
+        self.revisar()
+        propuesta = self.propuestas(partner_id=partner.id)
+        self.assertEqual(propuesta.tipo, 'seguir_qr')
+        self.aplicar(propuesta)
+        self.assertEqual(len(self.envios()), 1)
+        self.revisar()
+        self.assertFalse(self.propuestas(partner_id=partner.id), 'ya salió por el QR: no se le propone lo mismo hoy')
+
     # ------------------------------------------------------------------
     # Las plantillas nuevas
     # ------------------------------------------------------------------

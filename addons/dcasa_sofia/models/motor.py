@@ -65,6 +65,7 @@ HORAS_EN_CURSO = 2            # Juan está conversando con el cliente ahora: no 
 JUAN_POR_ESCRIBIR = timedelta(hours=2)   # Juan está por mandarle su seguimiento automático: se le deja
 JUAN_ACABA_DE_ESCRIBIR = timedelta(hours=24)   # …y si se lo mandó hace menos de un día, también: que le conteste a él
 DIAS_DE_INSISTENCIA = 60      # hasta cuándo se cuentan los mensajes del equipo que el cliente no contestó
+DIAS_SOFIA_SIN_REPETIR_QR = 30   # lo que usa Sofía cuando «días sin volver a escribirle primero» está en 0 (sin espera)
 DIAS_DATOS = 30               # mensajes del cliente en los que se buscan sus datos (nombre, correo, cumpleaños)
 MAX_PEDIDOS_DE_DATOS = 1000   # mensajes del equipo o de Juan que le piden sus datos
 MAX_MENSAJES_CON_DATOS = 1000  # mensajes del cliente con algo que se lee siempre (un correo, «me llamo»…)
@@ -266,7 +267,9 @@ class Sofia(models.AbstractModel):
         ajustes, ahora, hoy = ctx['ajustes'], ctx['ahora'], ctx['hoy']
         horario = ajustes.horario()
         dias = ajustes.sofia_dias_sin_repetir or 7
-        dias_qr = ajustes.qr_dias_sin_repetir or 30
+        # Con 0 («sin espera», Ajustes de Juan) Sofía no se queda sin criterio: usa los 30 de siempre para no volver a
+        # proponer seguir por el QR a quien ya se le escribió así (la espera de las personas es otra cosa).
+        dias_qr = ajustes.qr_dias_sin_repetir or DIAS_SOFIA_SIN_REPETIR_QR
         desde = ahora - timedelta(days=dias)
         filas = self.env['dcasa.sofia.propuesta'].sudo().search_read(
             [('estado', 'in', ('aplicada', 'descartada')),

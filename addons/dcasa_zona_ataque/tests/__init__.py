@@ -63,3 +63,4 @@ from . import test_serie_del_resumen
 from . import test_ficha_del_caso
 from . import test_alerta_sin_atender
 from . import test_revisor_precios
+from . import test_escribir_sin_esperas
