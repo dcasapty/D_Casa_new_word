@@ -604,6 +604,21 @@ llega con el texto «no container instance» exacto de `@cloudflare/containers` 
 tarda Baileys en abrir la sesión en un `basic`. Se mide en el ensayo (staging) y en las primeras noches: en los registros de
 `dcasa-puente-wa`, «envío: Cloudflare todavía no le da instancia al contenedor» (cada reintento) y «contenedor arriba».
 
+### ¿La sesión de WhatsApp ya vinculada sigue sirviendo tras un reinicio o un despliegue? (2026-12-11)
+
+**Sí, sin escanear otra vez, y el cambio de `lite` a `basic` no la toca:** la sesión vive **cifrada en el SQLite del Durable Object**
+(`WA_SESION_CLAVE` no se cambia), no en el contenedor (su disco se descarta). Cada arranque del contenedor la relee con la época
+nueva. Lo que **sí** prueban las pruebas: que una sesión guardada «de antes» (812 pre-keys, copia, topes, diario, época 7) se lee
+igual con el código nuevo (`test/compat-sesion.test.ts`); que tras `matar()` el contenedor reconecta con las credenciales guardadas y
+`credencialesVenianDeAlmacen: true` (`test/integracion.test.ts`, «tras un reinicio del contenedor reconecta con la sesión guardada: sin
+QR»); que un contenedor viejo no puede pisarla (época); y el cifrado y el recifrado (`cifrado.test.ts`, `almacen.test.ts`). **Lo que NO
+se puede probar sin un WhatsApp real:** que WhatsApp acepte esa sesión (no la haya cerrado el teléfono, ni pasado días sin abrirse) y
+cuánto tarda en abrir en el `basic`. Si el teléfono la perdió, se ve como «Necesita QR» (sección 7).
+
+**`LIMITE_FRIOS_DIA`** está en **`"0"`** (sin tope de personas nuevas) en producción y en staging, desde el 2026-12-11; una prueba lo
+exige (`despliegue.test.ts`) y otra comprueba que un valor vacío, negativo o raro vuelve a 15 y nunca a «sin tope» (`puente-do.test.ts`).
+Los demás topes siguen: por minuto (10), por día (400) y por destinatario por hora (30).
+
 ### Trampas aprendidas (ya cubiertas con prueba; no «simplificar»)
 
 - `containerFetch` de `@cloudflare/containers` 0.3.7, si el arranque falla, **devuelve** un 500/503 en vez de lanzar: un
