@@ -271,3 +271,90 @@ export function coincideConNombre(nombre, filtro) {
 export function pausaRestante(pausadaHasta, ahora = Date.now()) {
     return pausadaHasta ? enCuanto(pausadaHasta, ahora) : null;
 }
+
+/**
+ * ¿La pestaña se está viendo? Con la pestaña escondida (otra pestaña encima, ventana minimizada) la pantalla no le
+ * pregunta nada al servidor: al volver a verla se pone al día de una vez (ver ``Almacen._alCambiarVisibilidad``). Una
+ * ventana visible pero sin el foco (en otro monitor, mientras se trabaja en otra aplicación) SÍ se ve y sigue en vivo.
+ * Sin ``document`` (las pruebas) se da por vista.
+ */
+export function pestanaVisible() {
+    return typeof document === "undefined" || document.visibilityState !== "hidden";
+}
+
+/**
+ * Llama a `tarea` cada `cada` ms (como un `setInterval`), pero solo mientras la pestaña se ve: escondida no deja ningún
+ * temporizador, y al volver a verla hace UNA llamada enseguida si ya tocaba. Es lo que usan Resumen, Reparto y Conexiones
+ * (la pantalla Conversaciones tiene el suyo, `Almacen.iniciarSondeo`). `detener()` lo cancela al cerrar la pantalla.
+ */
+export class RefrescoPeriodico {
+    constructor(tarea, cada) {
+        this.tarea = tarea;
+        this.cada = cada;
+        this.activo = false;
+        this.temporizador = null;
+        this.ultima = 0;
+        this.alCambiarLaVisibilidad = () => this._alCambiarLaVisibilidad();
+    }
+
+    iniciar() {
+        if (this.activo) {
+            return;
+        }
+        this.activo = true;
+        this.ultima = Date.now();
+        if (typeof document !== "undefined") {
+            document.addEventListener("visibilitychange", this.alCambiarLaVisibilidad);
+        }
+        this._armar();
+    }
+
+    detener() {
+        this.activo = false;
+        clearTimeout(this.temporizador);
+        this.temporizador = null;
+        if (typeof document !== "undefined") {
+            document.removeEventListener("visibilitychange", this.alCambiarLaVisibilidad);
+        }
+    }
+
+    _armar() {
+        clearTimeout(this.temporizador);
+        this.temporizador = null;
+        if (!this.activo || !pestanaVisible()) {
+            return;
+        }
+        const espera = Math.max(1000, this.ultima + this.cada - Date.now());
+        this.temporizador = setTimeout(() => {
+            this.temporizador = null;
+            if (this.activo && pestanaVisible()) {
+                this.ultima = Date.now();
+                this.tarea();
+            }
+            this._armar();
+        }, espera);
+    }
+
+    _alCambiarLaVisibilidad() {
+        if (!pestanaVisible()) {
+            clearTimeout(this.temporizador);
+            this.temporizador = null;
+            return;
+        }
+        if (Date.now() - this.ultima >= this.cada) {
+            this.ultima = Date.now();
+            this.tarea();
+        }
+        this._armar();
+    }
+}
+
+/**
+ * Cuánto esperar antes de volver a preguntar al servidor (retroceso): lo normal (``base``) mientras todo va bien; el doble
+ * de lo que tardó la última respuesta si el servidor está lento; y el doble por cada fallo seguido si responde error.
+ * Nunca pasa de ``tope``. Con respuestas rápidas y sin fallos devuelve ``base``: quien está atendiendo no nota nada.
+ */
+export function esperaConRetroceso(base, { fallos = 0, duracion = 0, tope = base * 6 } = {}) {
+    const porFallos = base * 2 ** Math.min(Math.max(fallos, 0), 10);
+    return Math.min(tope, Math.max(base, 2 * Math.max(duracion, 0), porFallos));
+}

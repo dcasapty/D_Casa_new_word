@@ -110,6 +110,20 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-11: sondeo de Conversaciones: menos llamadas con la pestaña escondida (rama `worktree-agent-aa60f458bc1b7f5a6`, SIN desplegar)
+- **Pedido (medido en Cloudflare):** `refrescar` y `presencia` eran el 59 % de las solicitudes de un día (22 mil), en ráfagas
+  de 3-4 por segundo desde varias pestañas con la misma IP. Cambio de comportamiento solo con la pestaña escondida, rendimiento
+  puro: no toca reglas de negocio, permisos, botón rojo, mensajes ni envíos.
+- **Qué entró:** un solo temporizador por pantalla (`Almacen.iniciarSondeo`/`detenerSondeo`), quieto con la pestaña
+  escondida y con UNA actualización al volver; los avisos del bus que llegan escondida no piden nada; retroceso si el
+  servidor tarda o falla; reconexiones que parpadean juntas; Resumen, Reparto y Conexiones con `RefrescoPeriodico`; y el
+  servidor no escribe un pulso de presencia repetido a menos de 10 s. Detalle y números en CONTEXTO_AGENTICO (incidente 9,
+  «Seguimiento»). A la vista todo sigue igual (misma frecuencia): una ventana visible sin el foco sigue en vivo.
+- **Sigue:** con el «sí» a subirlo, mirar en los registros de un día de tienda cuántas llamadas `refrescar` y `presencia`
+  quedan. Lo que queda a la vista (varias vendedoras con la pantalla abierta) sigue siendo una llamada por aviso por
+  pantalla; si hiciera falta bajarlo más, la idea es una pausa más larga en una ventana sin uso (sin ratón ni teclado por
+  varios minutos), que necesita decisión de la dueña porque cambia la sensación de tiempo real.
+
 ### 2026-12-10 (noche): «Previsualiza tu cuarto» entregado para despliegue (SIN fusionar ni desplegar)
 - La dueña pidió dejarlo subido y que la sesión que junta los trabajos de todas las secciones haga la fusión y el
   despliegue. Rama `claude/merge-rama-to-main-ty3koz`, empujada. Todo lo que esa sesión necesita (qué está aprobado,

@@ -8,7 +8,7 @@ import { Component, onMounted, onWillUnmount, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { EncabezadoJuan, PERIODOS } from "./resumen";
-import { hora, horaDeLista, mensajeDeError, numero } from "./utilidades";
+import { RefrescoPeriodico, hora, horaDeLista, mensajeDeError, numero } from "./utilidades";
 
 const MODELO = "dcasa.juan.panel";
 /** La misma clave con la que Conversaciones recuerda cuál tenía abierta: así «Abrir» deja el hilo a la vista. */
@@ -35,11 +35,13 @@ export class RepartoJuan extends Component {
         this.numero = numero;
         this.estados = ESTADOS_DE_PERSONA;
         this.state = useState({ periodo: "hoy", datos: null, cargando: true, error: null, ocupado: false });
+        // Cada minuto, solo con la pestaña a la vista; al volver a verla, una vez enseguida si ya tocaba.
+        this.refresco = new RefrescoPeriodico(() => this.cargar(true), 60_000);
         onMounted(() => {
             this.cargar();
-            this.reloj = setInterval(() => this.cargar(true), 60_000);
+            this.refresco.iniciar();
         });
-        onWillUnmount(() => clearInterval(this.reloj));
+        onWillUnmount(() => this.refresco.detener());
     }
 
     async cargar(silencioso = false) {

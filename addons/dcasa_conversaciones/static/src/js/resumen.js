@@ -6,7 +6,7 @@
 import { Component, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { dolares, mensajeDeError, numero } from "./utilidades";
+import { RefrescoPeriodico, dolares, mensajeDeError, numero } from "./utilidades";
 
 export const PERIODOS = [
     { id: "hoy", nombre: "Hoy" },
@@ -64,11 +64,13 @@ export class ResumenJuan extends Component {
         this.numero = numero;
         this.dolares = dolares;
         this.state = useState({ periodo: "hoy", datos: null, cargando: true, error: null, personas: null, tasas: null });
+        // Cada minuto, solo con la pestaña a la vista; al volver a verla, una vez enseguida si ya tocaba.
+        this.refresco = new RefrescoPeriodico(() => this.cargar(true), 60_000);
         onMounted(() => {
             this.cargar();
-            this.reloj = setInterval(() => this.cargar(true), 60_000);
+            this.refresco.iniciar();
         });
-        onWillUnmount(() => clearInterval(this.reloj));
+        onWillUnmount(() => this.refresco.detener());
     }
 
     async cargar(silencioso = false) {

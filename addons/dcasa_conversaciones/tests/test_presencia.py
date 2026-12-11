@@ -104,6 +104,43 @@ class TestPresencia(JuanCase):
         self.assertEqual(self.beto_panel.presencia(None)['presencia'],
                          {self.conv.id: [{'usuario_id': self.vendedora.id, 'escribiendo': False}]})
 
+    def test_un_pulso_repetido_al_instante_no_escribe_en_la_base_pero_uno_de_verdad_si(self):
+        """Dos pestañas de la misma persona, o un doble disparo al abrir la pantalla: si nada cambió y el pulso
+        anterior es de hace menos de 10 s, no se escribe (ni se avisa). Uno de hace más sí: mantiene la presencia."""
+        self.ana.presencia(self.conv.id)
+        fila = self.env['dcasa.presencia'].sudo().search([('usuario_id', '=', self.vendedora.id)])
+        primero = fila.visto_en
+
+        def ana_a_los(segundos, *args):
+            with patch.object(fields.Datetime, 'now', return_value=primero + timedelta(seconds=segundos)):
+                respuesta = self.ana.presencia(*args)
+            fila.invalidate_recordset()
+            return respuesta
+
+        ana_a_los(5, self.conv.id)
+        self.assertEqual(fila.visto_en, primero, 'Nada cambió y el pulso anterior es de hace 5 s: no se escribe')
+        ana_a_los(9, self.conv.id)
+        self.assertEqual(fila.visto_en, primero)
+        ana_a_los(15, self.conv.id)
+        self.assertEqual(fila.visto_en, primero + timedelta(seconds=15), 'Uno de hace más de 10 s sí renueva el pulso')
+        # Lo que cambia se escribe aunque sea enseguida: otra conversación, escribir, dejar de escribir, cerrar.
+        ana_a_los(16, self.otra.id)
+        self.assertEqual((fila.conversacion_id, fila.visto_en), (self.otra, primero + timedelta(seconds=16)))
+        ana_a_los(17, self.otra.id, True)
+        self.assertEqual(fila.visto_en, primero + timedelta(seconds=17))
+        self.assertTrue(fila.escribe_hasta)
+        ana_a_los(18, self.otra.id)
+        self.assertEqual(fila.visto_en, primero + timedelta(seconds=18))
+        self.assertFalse(fila.escribe_hasta)
+        ana_a_los(19, None)
+        self.assertEqual((fila.conversacion_id.id, fila.visto_en), (False, primero + timedelta(seconds=19)))
+
+    def test_el_pulso_que_no_se_escribe_igual_devuelve_a_quienes_estan_viendo(self):
+        self.beto_panel.presencia(self.conv.id)
+        self.ana.presencia(self.conv.id)
+        mapa = self.ana.presencia(self.conv.id)['presencia']   # repetido al instante: no escribe, pero responde igual
+        self.assertEqual(mapa, {self.conv.id: [{'usuario_id': self.beto.id, 'escribiendo': False}]})
+
     def test_una_fila_por_persona(self):
         for _ in range(3):
             self.ana.presencia(self.conv.id)
