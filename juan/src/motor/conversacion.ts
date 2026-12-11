@@ -2840,6 +2840,13 @@ export class MotorConversacion {
     // Sin ninguna, el seguimiento es el de siempre.
     const zona = leerZona(s.zona) ?? this.zonaDeLaConversacion();
 
+    // «Seguimientos automáticos de Juan» apagado (Ajustes de Juan): los hace la Zona de Ataque. Se POSPONE (no se descarta: no gasta el cupo del
+    // cliente ni cierra su ciclo, y si la Zona se cae Odoo manda `activo: true` y esto vuelve a salir). El del chat del QR de un caso de la
+    // Zona no es de Juan: sigue el ajuste y la pausa de la Zona. Sin redactar nada: no cuesta IA.
+    if (!cfg.seguimiento.activo && !zona) {
+      return { ok: true, resultado: "pospuesto", motivo: "los seguimientos automáticos de Juan están apagados (los hace la Zona de Ataque)" };
+    }
+
     // ── Redactar (sin herramientas: no puede traer precios ni existencias) ──
     const epoca0 = this.epoca();
     const mes = mesDelNegocio(cfg.horario.zona, ahora);

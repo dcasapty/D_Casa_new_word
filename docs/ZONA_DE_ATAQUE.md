@@ -39,8 +39,9 @@ personas, los clientes se reparten **por turnos, parejo**. Más de 100 clientes 
 **La vendedora.** Ve el chat **congelado** (solo lectura) tal como estaba el día del pase y **nada de lo posterior**
 (ni lo de la Zona ni lo del cliente): para ella el chat parece apagado. **No ve nada de la Zona.**
 
-**El WhatsApp.** El **número QR es exclusivamente de la Zona.** Los mensajes salen **con el nombre de la vendedora
-original**, como los arma Sofía hoy («Buenos días, soy Hillary de D'CASA»). Las vendedoras usan el QR **solo** para
+**El WhatsApp.** El **número QR es exclusivamente de la Zona.** Los mensajes salen **con el nombre del usuario de la
+Zona que atiende el caso** (decisión del 2026-12-11; antes, la vendedora original: ver «Quién firma y quién da el
+seguimiento»), por ejemplo «Buenos días, soy Hillary de D'CASA». Las vendedoras usan el QR **solo** para
 mandar facturas y para coordinar la entrega de una venta que la Zona cerró (por el mismo QR); **Sofía ya no les
 propone escribir por el QR**. Escribir a personas nuevas va **sin tope por hora** (lo acepta; la protege el
 **botón rojo**, que pausan gerencia y la persona de la Zona). Si WhatsApp bloquea el número: se pausa; la dueña lo
@@ -472,7 +473,7 @@ como ya hacen Camila y el seguimiento por QR con `contexto_previo`, `campana_cor
 ```json
 "zona": {
   "activo": true,
-  "firma": "Hillary",                 // primer nombre de la vendedora original; sin ella: «el equipo de D'CASA»
+  "firma": "Hillary",                 // nombre de pila del usuario de la Zona que atiende el caso (ver «Quién firma…»)
   "descuento_max_pct": 5.0,           // null = NO está autorizado a ofrecer descuento (vacío de fábrica)
   "puede_confirmar_pagos": false,     // siempre false: solo Caja confirma pagos
   "seguimiento_n": 1,                 // 1 o 2 cuando se redacta un seguimiento; null en una respuesta normal
@@ -745,9 +746,8 @@ venta, solo lectura. Sin cifras nuevas fuera de los ajustes.
 * **Sin tope de personas nuevas y envío masivo desde el QR** es lo que más delata a un número (la guía del puente lo
   desaconseja). La dueña **aceptó el riesgo** y tiene un número de respaldo; la protección es el botón rojo, el «un solo
   intento» y, si ella los activa, los minutos entre mensajes y el horario. El riesgo de bloqueo es real.
-* **Los mensajes salen con el nombre de la vendedora original** («soy Hillary de D'CASA») aunque los escriba otra persona o
-  un agente: es lo que hace Sofía hoy y lo que pidió; si el cliente llama o va a la tienda preguntando por esa vendedora,
-  ella tiene que poder reconocerlo. Se registra en el libro quién escribió de verdad.
+* **Los mensajes salen con el nombre del usuario de la Zona que atiende el caso** («soy Hillary de D'CASA»; desde el
+  2026-12-11, antes era la vendedora original). Se registra en el libro quién escribió de verdad.
 * **Agentes autónomos y Juan en modo Zona:** «pueden hacer todo» menos lo bloqueado; cada envío pasa por la guardia de
   salida y por el botón rojo, y todo queda en la bitácora de Brian. Juan escribe **él primero** los 2 seguimientos y **sin
   tope** de personas nuevas: es lo que más expone al número; se enciende con el botón rojo a mano y con ejemplos aprobados.
@@ -969,3 +969,45 @@ Busca SOLO entre los casos abiertos (un cliente que Sofía no pasó, uno de Odoo
 
 **Volver atrás:** quitar `from . import herramientas_za_novedades` de `models/__init__.py` (y el archivo): las dos
 herramientas desaparecen del catálogo; no hay datos, campos ni ajustes que deshacer.
+
+## Quién firma y quién da el seguimiento (2026-12-11, tanda 4)
+
+Decisiones de la dueña (11 dic): el seguimiento lo hace la Zona de Ataque, no Juan; la firma ya no es «Hillary» fija sino
+el usuario de la Zona que atiende; con varios usuarios, el reparto es parejo; las ventas de ese seguimiento siguen
+siendo de la Zona (la atribución no se tocó).
+
+**La firma por usuario** (`dcasa.za.caso._za_firma_de`, la que lee `caso.firma`):
+
+1. El usuario de la Zona (persona o agente de IA) que **tiene el turno vivo** del caso (`reclamado_por`, `reclamado_hasta`).
+2. Si nadie lo tiene tomado, la **persona a quien le tocó** (`persona_id`).
+3. Si no hay ninguno: el ajuste «Firma de la Zona (respaldo)» (`firma_de_la_zona`).
+4. Si tampoco: la vendedora original; y sin ella, «el equipo de D'CASA» (el saludo entonces dice «Te escribimos de
+   D'CASA», no «soy el equipo»).
+
+El nombre de pila sale de `reglas.nombre_de_pila`: «Pamela Zona» → «Pamela»; «hillary medina (Avalon)» → «Hillary»; el
+usuario de un agente de IA, «Hillary-Hark» → «Hillary» (lo de antes del guion; una persona con guion, «Ana-María», lo
+conserva). Gerencia, el administrador y el usuario de Juan no firman aunque toquen el caso. Lo usan el saludo del primer
+mensaje, el envío masivo (`{firma}`), `ver_caso`/`ficha_del_caso` (`firma_con_que_se_escribe`), la llave `zona.firma` que
+Odoo le manda a Juan, la tarjeta de la pantalla («Escribes como…») y las propuestas de la cola «ataque» de Sofía
+(`dcasa.sofia._nombre_que_firma`). Interruptor: Ajustes de la Zona › «Firmar con el nombre del usuario que atiende el
+caso» (encendido de fábrica); apagado, vale lo de antes (firma fija o vendedora original).
+
+**El reparto parejo ya existía** (`dcasa.za.caso._persona_por_turno`, al abrir el caso): el menos cargado primero (casos
+abiertos) y, con empate, el que lleva más tiempo sin recibir. Solo entran las **personas** de la Zona: un agente de IA no
+entra al reparto, porque la comisión y la atribución se acreditan a `persona_id`. Con un solo usuario, todo es de él.
+
+**Juan deja los seguimientos automáticos.** Ajustes de Juan › «Seguimientos automáticos de Juan»
+(`seguimiento_juan_activo`). Apagado, Juan no programa ni pide el seguimiento n.º 1 (5 horas) ni el n.º 2 (5 días) de las
+conversaciones que NO son de un caso de la Zona; solo responde. **Nunca deja a un cliente sin seguimiento:** aunque esté
+apagado, Juan sigue como antes mientras la Zona no pueda atender (`dcasa.juan.ajustes._zona_atiende_los_seguimientos`):
+el botón rojo puesto, WhatsApp bloqueó el número (`bloqueo_desde`), el QR sin conexión (`qr_caido_desde`: lo anota el
+vigilante de la conexión), el WhatsApp de seguimiento apagado o ninguna persona ni agente que trabaje la Zona. Odoo le
+manda al Worker el valor efectivo en `GET /config` → `seguimiento.activo`; el Worker, si es `false` y el pedido no es de
+un caso de la Zona, lo **pospone** (no lo descarta: no gasta el cupo del cliente ni cierra su ciclo) sin llamar a la IA.
+Los 2 seguimientos del piloto automático **de un caso de la Zona** (el chat del QR) no los toca este interruptor: siguen
+los Ajustes de la Zona y su pausa. A quien **ya compró** (cualquier factura pagada, de cuando sea) nunca se le da
+seguimiento, esté el interruptor como esté (regla que ya existía, `_dcasa_conv_ya_compro`).
+
+**Volver atrás:** Ajustes de la Zona › apagar «Firmar con el nombre del usuario…» devuelve la firma de antes; Ajustes de
+Juan › encender «Seguimientos automáticos de Juan» devuelve el seguimiento de Juan. No hay datos que deshacer.
+

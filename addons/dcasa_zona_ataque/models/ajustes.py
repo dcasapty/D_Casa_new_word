@@ -120,10 +120,18 @@ class ZaAjustes(models.Model):
              'sigue con sus esperas y topes de siempre. Lo protegen el botón rojo, «No contactar» (que gana siempre), '
              'el equipo, el turno y la guardia de salida. Apágalo si ves que el número se resiente: vuelven las '
              'esperas y los topes de antes también para las personas.')
+    firma_por_usuario = fields.Boolean(
+        'Firmar con el nombre del usuario que atiende el caso', default=True, tracking=True,
+        help='Encendido (decisión de la dueña, 2026-12-11): cada mensaje de la Zona lo firma el nombre de pila del '
+             'usuario de la Zona que atiende el caso (si alguien lo tiene tomado, esa persona o ese agente de IA; si '
+             'no, la persona a quien le tocó por turno). Con varios usuarios los casos se reparten parejo y cada uno '
+             'va firmado con el suyo. Apagado: firma la «Firma de la Zona» de abajo (o, vacía, la vendedora '
+             'original), como antes.')
     firma_de_la_zona = fields.Char(
-        'Firma de la Zona', tracking=True,
-        help='El nombre con el que firman los mensajes de la Zona («Soy Hillary de D\'CASA»), sin importar quién '
-             'era la vendedora del cliente. Vacío = firma la vendedora original del cliente.')
+        'Firma de la Zona (respaldo)', tracking=True,
+        help='El nombre con el que firman los mensajes de la Zona («Soy Hillary de D\'CASA») cuando no hay un usuario '
+             'de la Zona que firme (o con «Firmar con el nombre del usuario» apagado). Vacío = firma la vendedora '
+             'original del cliente.')
     minutos_turno = fields.Integer(
         'Minutos del candado de turno', default=15, tracking=True,
         help='Quien toma un cliente de la Zona lo tiene este tiempo; cada acción suya lo renueva. Un agente que quiere '

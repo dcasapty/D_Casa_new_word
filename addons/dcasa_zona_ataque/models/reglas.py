@@ -147,6 +147,22 @@ def primer_nombre(nombre):
     return palabras[0] if palabras else ''
 
 
+_PARTES_DE_UN_NOMBRE = re.compile(r'[\s(),.;:/\\]+')
+# El usuario de un agente de IA se llama «<Nombre>-<Agente>» («Hillary-Hark»): lo de antes del guion es el nombre de
+# pila.
+_PARTES_DE_UN_AGENTE = re.compile(r'[\s(),.;:/\\_-]+')
+
+
+def nombre_de_pila(nombre, es_agente=False):
+    """El nombre de pila con el que firma un usuario de la Zona: «Pamela Zona» → «Pamela»; «hillary medina (Avalon)» →
+    «Hillary» (si viene todo en minúscula o en mayúscula se escribe bien; uno mixto, como «McDonald», se respeta).
+    ``es_agente``: el usuario de un agente de IA, «Hillary-Hark» → «Hillary». Una persona con nombre compuesto con guion
+    («Ana-María») lo conserva. Vacío si no hay ni una letra."""
+    partes = (_PARTES_DE_UN_AGENTE if es_agente else _PARTES_DE_UN_NOMBRE).split(str(nombre or '').strip())
+    primera = next((parte for parte in partes if any(letra.isalpha() for letra in parte)), '')
+    return primera.capitalize() if primera.islower() or primera.isupper() else primera
+
+
 def firma(nombre_de_la_vendedora, por_defecto):
     """Con quién firma la Zona: el primer nombre de la vendedora original; sin ella, «el equipo de D'CASA»."""
     return primer_nombre(nombre_de_la_vendedora) or por_defecto

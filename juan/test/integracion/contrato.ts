@@ -30,7 +30,7 @@ export function seccionContrato(e: Escena) {
       expect(cfg.proveedor_respaldo_ia).toBeNull();
       expect(cfg.modelo_rapido).toBe("claude-haiku-4-5");
       expect(cfg.modelo_inteligente).toBe("claude-sonnet-5-5");
-      expect(cfg.seguimiento).toEqual({ primero_horas: 5, segundo_dias: 5, solo_horario_laboral: true, maximo: 2 });
+      expect(cfg.seguimiento).toEqual({ primero_horas: 5, segundo_dias: 5, solo_horario_laboral: true, maximo: 2, activo: true });
       expect(cfg.presupuesto_ia_mensual_usd).toBe(30);
       expect(cfg.pausa_por_defecto_minutos).toBe(120);
       expect(cfg.palabras_prohibidas).toEqual(["remate", "corre", "¡¡", "!!"]);

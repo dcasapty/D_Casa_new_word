@@ -48,3 +48,6 @@ from . import herramientas_za_novedades
 from . import herramientas_za_recotizar, cotizacion_juan_enlace
 # Orden de la cola (tanda 4, 2026-12-11): el escalón «la cotización vence hoy o mañana» (su ajuste). Va al final.
 from . import ajustes_cola
+# Quién da el seguimiento (2026-12-11): el interruptor «Seguimientos automáticos de Juan» y cuándo la Zona no puede
+# atender (Juan sigue como antes). Va al final: lee los Ajustes de la Zona.
+from . import ajustes_juan

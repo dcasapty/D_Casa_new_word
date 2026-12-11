@@ -176,6 +176,30 @@ describe("cuándo NO se envía (y qué se le dice a Odoo)", () => {
     expect(await pedir(m, ultimo)).toMatchObject({ resultado: "pospuesto" });
   });
 
+  it("los seguimientos automáticos de Juan apagados (Ajustes de Juan) → se pospone sin redactar, sin gastar IA y sin dar nada por hecho", async () => {
+    const m = crearMundo({ config: { seguimiento: { activo: false } } });
+    const ultimo = await conversacionInteresada(m);
+    await m.pasar(5 * 3600_000);
+    const g = m.guion([{ texto: SEGUIMIENTO_1 }]);
+    const r = await pedir(m, ultimo);
+    expect(r).toMatchObject({ ok: true, resultado: "pospuesto", motivo: expect.stringMatching(/apagados.*Zona/) });
+    expect(g.doGenerateCalls.length).toBe(0);
+    expect(m.odoo.hechos).toHaveLength(0);
+    expect(m.canal.textos.filter((t) => t === SEGUIMIENTO_1)).toHaveLength(0);
+  });
+
+  it("con el interruptor apagado, el mismo pedido sale en cuanto Odoo lo vuelve a encender (la Zona se cayó o se pausó)", async () => {
+    const m = crearMundo({ config: { seguimiento: { activo: false } } });
+    const ultimo = await conversacionInteresada(m);
+    await m.pasar(5 * 3600_000);
+    m.guion([{ texto: SEGUIMIENTO_1 }]);
+    expect(await pedir(m, ultimo)).toMatchObject({ resultado: "pospuesto" });
+    m.odoo.rawConfig = { ...(m.odoo.rawConfig as object), seguimiento: { activo: true } };
+    await m.pasar(10 * 60_000); // la configuración se guarda unos minutos: se vuelve a leer
+    expect(await pedir(m, ultimo)).toEqual({ ok: true, resultado: "enviado" });
+    expect(m.odoo.hechos).toEqual([{ conversacion_id: 12, numero: 1, resultado: "enviado" }]);
+  });
+
   it("Odoo pide el mismo seguimiento dos veces → se envía una sola", async () => {
     const m = crearMundo();
     const ultimo = await conversacionInteresada(m);

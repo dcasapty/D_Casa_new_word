@@ -616,15 +616,26 @@ class DcasaConversacion(models.Model):
         oportunidad = self.oportunidad_id.sudo()
         return bool(oportunidad and oportunidad.active and oportunidad.won_status == 'pending')
 
+    def _motivo_ajustes_sin_seguimiento(self, ajustes):
+        """Lo que los Ajustes de Juan apagan: el canal, el seguimiento entero (máximo 0) o los seguimientos automáticos
+        de Juan (los hace la Zona de Ataque, salvo que la Zona no pueda atender: ver ``_seguimiento_juan_efectivo``)."""
+        self.ensure_one()
+        if not ajustes.canal_activo(self.canal):
+            return 'el asistente está apagado'
+        if ajustes.seguimiento_maximo <= 0:
+            return 'el seguimiento está apagado'
+        if not ajustes._seguimiento_juan_efectivo():
+            return 'Juan ya no hace seguimientos: los hace la Zona de Ataque'
+        return None
+
     def _motivo_sin_seguimiento(self, ahora=None, ajustes=None):
         """Por qué NO toca seguimiento ahora (texto corto), o ``None`` si toca. Es la regla 10 del contrato."""
         self.ensure_one()
         ahora = ahora or fields.Datetime.now()
         ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
-        if not ajustes.canal_activo(self.canal):
-            return 'el asistente está apagado'
-        if ajustes.seguimiento_maximo <= 0:
-            return 'el seguimiento está apagado'
+        apagado = self._motivo_ajustes_sin_seguimiento(ajustes)
+        if apagado:
+            return apagado
         if self.estado == 'cerrada':
             return 'la conversación está cerrada'
         if not self._controla_bot(ahora):
