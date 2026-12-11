@@ -92,7 +92,20 @@ class TestSofiaArmaLaLista(LoteCase):
         (_p, _c, _l, caso), = self.clientes_nuevos(1)
         caso.vendedora_origen_id = False
         self.arma_sofia()
-        self.assertIn("soy del equipo de D'CASA", self.lineas(self.lote_de()).texto)
+        texto = self.lineas(self.lote_de()).texto
+        self.assertIn("soy del equipo de D'CASA", texto)
+        self.assertNotIn("D'CASA de D'CASA", texto)
+
+    def test_con_la_firma_de_la_zona_y_sin_vendedora_de_origen_firma_ella(self):
+        """Con firma fija en los Ajustes, firma ella aunque el cliente no tenga vendedora (sin firma fija y sin
+        vendedora es «del equipo», nunca «soy el equipo de D'CASA de D'CASA»)."""
+        (_p, _c, _l, caso), = self.clientes_nuevos(1)
+        caso.vendedora_origen_id = False
+        self.za.firma_de_la_zona = 'Hillary'
+        self.arma_sofia()
+        texto = self.lineas(self.lote_de()).texto
+        self.assertIn("soy Hillary de D'CASA", texto)
+        self.assertNotIn('equipo', texto)
 
     def test_el_cron_de_la_manana_la_arma_y_la_persona_la_ve_pero_nada_se_aprueba_solo(self):
         self.clientes_nuevos(2)
