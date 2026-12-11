@@ -119,6 +119,11 @@ def _codigo_de_cuenta(evento, desde):
 PREFIJOS_PROPIOS = ('odoo-', 'bot-', 'vendedora-', 'nota-', 'aviso-')
 MAX_INTENTOS = 12                       # con el cron cada 5 min: ~1 hora de reintentos
 EDAD_MINIMA_REINTENTO = timedelta(minutes=2)
+# Con estos códigos el Worker dice, sin duda, que NO salió nada (pedido mal hecho, sin permiso, ruta que no existe o
+# rechazado por validación). Cualquier otra falla (el Worker no contesta a tiempo, se cae la red, 5xx, el puente se
+# cuelga a mitad del envío) deja la duda: el puente pudo haber mandado el mensaje antes de que la respuesta llegara. Esa
+# duda se guarda en ``envio_incierto`` y la pantalla la dice con todas sus letras (2026-12-11, caso 1690/2023/2028).
+HTTP_QUE_NO_SALIO = (400, 401, 403, 404, 422)
 VENTANA_ADOPCION = timedelta(minutes=15)
 CLAVE_SISTEMA = 'dcasa_mensaje_sistema'
 # Índices de una sola columna que ya no se declaran: `conversacion_id` y `id_mensaje` los cubren `_hilo_idx` y la
@@ -176,6 +181,12 @@ class DcasaMensaje(models.Model):
     intentos = fields.Integer(readonly=True)
     ultimo_intento = fields.Datetime(readonly=True)
     error_envio = fields.Char('Por qué no salió', readonly=True)
+    envio_incierto = fields.Boolean(
+        'No se sabe si salió', readonly=True, copy=False,
+        help='El último intento terminó sin una respuesta clara del Worker (no contestó a tiempo, se cayó la red, el '
+             'puente falló a mitad del envío): el mensaje pudo haber salido aunque aquí no lo parezca. Se apaga solo '
+             'cuando el Worker confirma, o cuando el cliente contesta el primer mensaje que le escribimos. Con la '
+             'misma llave de envío, reintentar no lo duplica.')
 
     # --- Citas, reenviados, reacciones y palomitas (pedido de la dueña, 2026-11-07). Solo los escribe el sistema. ---
     cita_id = fields.Many2one(
@@ -454,10 +465,13 @@ class DcasaMensaje(models.Model):
             # Ese número no tiene WhatsApp: tampoco se reintenta (y, fallido, no cuenta en el libro de primeros
             # mensajes: no es «ya le escribimos»).
             sin_whatsapp = por_qr and numero_sin_whatsapp(resultado.get('error'))
+            # ¿El Worker dijo con claridad que NO salió? Si no (no contestó, se cayó la red, 5xx), pudo haber salido.
+            claro = bool(tope_qr or sin_whatsapp or resultado.get('estado_http') in HTTP_QUE_NO_SALIO)
             sistema.write({
                 'intentos': intentos, 'ultimo_intento': ahora,
                 'error_envio': (TEXTO_TOPE_QR if tope_qr else TEXTO_SIN_WHATSAPP if sin_whatsapp
                                 else (resultado.get('error') or 'Sin respuesta del Worker.'))[:200],
+                'envio_incierto': not claro,
                 'estado_envio': 'fallido' if tope_qr or sin_whatsapp or intentos >= MAX_INTENTOS
                 or resultado.get('estado_http') in (400, 422) else 'por_enviar'})
             # Meta lo rechazó al momento por un problema de la cuenta (pago, bloqueo, spam): el mismo aviso a Gerencia.
@@ -486,7 +500,7 @@ class DcasaMensaje(models.Model):
         self.ensure_one()
         sistema = self.with_context(**{CLAVE_SISTEMA: True})
         valores = {'estado_envio': 'enviado', 'intentos': self.intentos + 1,
-                   'ultimo_intento': fields.Datetime.now(), 'error_envio': False}
+                   'ultimo_intento': fields.Datetime.now(), 'error_envio': False, 'envio_incierto': False}
         id_externo = (id_externo or '')[:255] if isinstance(id_externo, str) else ''
         if id_externo and id_externo != self.id_mensaje:
             eco = sistema.search([('conversacion_id', '=', self.conversacion_id.id),
@@ -561,6 +575,8 @@ class DcasaMensaje(models.Model):
             'usuario': {'id': self.usuario_id.id, 'nombre': self.usuario_id.name} if self.usuario_id else None,
             'menciones': [{'id': u.id, 'nombre': u.name} for u in self.mencion_ids.sudo()],
             'estado_envio': self.estado_envio, 'error': self.error_envio or None, 'origen': self.origen,
+            # Solo mientras sigue sin salir: «no se sabe si ya salió» (el Worker no contestó bien; ver ``_enviar``).
+            'envio_incierto': bool(self.envio_incierto) and self.estado_envio in ('por_enviar', 'fallido'),
             'programado_para': H.a_iso(self.programado_para) if self.programado_para else None,
             'adjuntos': [adjunto_como_dict(a) for a in self.adjunto_ids.sudo()],
             'adjuntos_fallidos': self.adjuntos_fallidos,
@@ -961,6 +977,25 @@ class DcasaMensaje(models.Model):
     # Verlo como chat
     # ------------------------------------------------------------------
 
+    def _texto_de_envio(self):
+        """Lo que se dice de un mensaje NUESTRO que todavía no salió (``''`` si salió o si no es de los que salen): la
+        burbuja de la bandeja y las herramientas de los agentes lo leen de aquí. Si el último intento no tuvo una
+        respuesta clara del Worker (``envio_incierto``) lo dice: pudo haber salido, y no hay que repetirlo a ciegas."""
+        self.ensure_one()
+        motivo = self.error_envio or ''
+        if self.estado_envio == 'programado':
+            return self.env._('Programado: todavía no sale')
+        if self.estado_envio == 'por_enviar':
+            if self.envio_incierto:
+                return self.env._('Por enviar: se reintenta solo. No se sabe si ya salió; se confirma al reintentar')
+            return self.env._('Por enviar: se reintenta solo')
+        if self.estado_envio == 'fallido':
+            if self.envio_incierto:
+                return self.env._('No se pudo confirmar si salió: %s. Puede que el cliente ya lo tenga; míralo en el '
+                                  'teléfono antes de repetirlo', motivo)
+            return self.env._('No se pudo enviar: %s', motivo)
+        return ''
+
     def _burbuja_html(self, horario):
         """HTML de una burbuja del chat (todo el contenido de terceros va escapado)."""
         self.ensure_one()
@@ -991,10 +1026,10 @@ class DcasaMensaje(models.Model):
                 self.env._('Programado: sale el %s', hora)))
         elif self.estado_envio == 'por_enviar':
             partes.append(Markup('<div class="o_dcasa_burbuja_estado o_dcasa_por_enviar">%s</div>') % escape(
-                self.env._('Por enviar: se reintenta solo')))
+                self._texto_de_envio()))
         elif self.estado_envio == 'fallido':
             partes.append(Markup('<div class="o_dcasa_burbuja_estado o_dcasa_fallido">%s</div>') % escape(
-                self.env._('No se pudo enviar: %s', self.error_envio or '')))
+                self._texto_de_envio()))
         partes.append(Markup('</div>'))
         return Markup('').join(partes)
 

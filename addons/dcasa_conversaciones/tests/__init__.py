@@ -73,5 +73,6 @@ from . import test_sin_tope_de_personas_nuevas
 from . import test_brian_conversaciones_agentes
 from . import test_conocimiento_brian
 from . import test_qr_estado_y_primeros_hoy
+from . import test_qr_caida_aviso, test_envio_incierto
 from . import test_resumen_por_rango
 from . import test_resumen_por_rango_navegador

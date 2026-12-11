@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El aviso de que el WhatsApp de seguimiento (QR) se cayó (2026-12-11): sus minutos, dentro del grupo del QR. -->
+    <record id="dcasa_juan_ajustes_form_qr_caida" model="ir.ui.view">
+        <field name="name">dcasa.juan.ajustes.form.qr.caida</field>
+        <field name="model">dcasa.juan.ajustes</field>
+        <field name="inherit_id" ref="dcasa_conversaciones.view_dcasa_juan_ajustes_form"/>
+        <field name="arch" type="xml">
+            <field name="qr_dias_sin_repetir" position="after">
+                <field name="qr_aviso_caida_minutos" invisible="not qr_seguimiento_activo"/>
+                <field name="qr_caido_desde" invisible="not qr_seguimiento_activo or not qr_caido_desde"/>
+            </field>
+        </field>
+    </record>
+</odoo>
