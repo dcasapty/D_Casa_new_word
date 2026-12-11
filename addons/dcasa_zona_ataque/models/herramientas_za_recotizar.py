@@ -285,13 +285,12 @@ class BrianHerramientasZonaRecotizar(models.AbstractModel):
     @herramienta(
         nombre='recotizar_a_precios_de_hoy',
         descripcion='Rehace UNA cotización abierta de un cliente de la cola (la del chatbot o la que armó la Zona) '
-                    'con las mismas líneas a los precios de HOY del catálogo (lista, campaña y combo de la campaña), '
-                    'como una cotización nueva de la Zona (origen «Zona de Ataque», con la vendedora del caso). La '
-                    'anterior queda cancelada con una nota que dice cuál la reemplazó. Sin descuentos ni precios a '
-                    'mano: solo precios que el catálogo ya tiene. NO rehace si hoy no sale más barata (mismo precio o '
-                    'más cara), si un producto no tiene precio vigente, si es de una vendedora o de la tienda, o si ya '
-                    'se está cobrando: en esos casos lo dice y no cambia nada. Sin «orden_id» rehace la cotización '
-                    'abierta del caso. No la manda: para eso, enviar_cotizacion_por_qr.',
+                    'con las mismas líneas a los precios de HOY del catálogo (lista, campaña y combo), como '
+                    'cotización nueva de la Zona (con la vendedora del caso). La anterior queda cancelada con una '
+                    'nota. Sin descuentos ni precios a mano. NO rehace si hoy no sale más barata, si un producto no '
+                    'tiene precio vigente, si es de una vendedora o de la tienda, o si ya se está cobrando: lo dice y '
+                    'no cambia nada. Sin «orden_id» rehace la abierta del caso. No la manda: para eso, '
+                    'enviar_cotizacion_por_qr.',
         parametros={'caso_id': PARAM_CASO,
                     'orden_id': {**PARAM_ORDEN, 'description': 'Opcional: la cotización a rehacer (por omisión, la '
                                                               'abierta del caso). El «id» que traen ver_caso y '
