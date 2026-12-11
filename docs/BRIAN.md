@@ -440,6 +440,43 @@ interruptor «Existencias: Por variante» ([CATALOGO.md](CATALOGO.md), «Stock o
 Ejemplo: «¿cuánto hay de cada medida de la cama 6220?» → `ver_existencias_por_variante(producto=6220)`. No está abierta
 a los agentes de IA (`agentes` en `False`).
 
+**Choferes: quién lleva qué y por qué algo no se entregó (2026-12-11, `herramientas_choferes.py`).** Tres herramientas de
+**solo lectura** sobre «Mis entregas» ([CHOFERES.md](CHOFERES.md)): las mismas cuentas de *Envíos › Entregas de los
+choferes*. `dcasa_choferes` no es dependencia de `dcasa_brian`: si el módulo falta, lo dicen.
+
+| Herramienta | Qué hace | Nivel | Quién |
+|---|---|---|---|
+| `entregas_de_choferes(chofer?, estado?, limite?, pagina?)` | Los pedidos a domicilio por estado y por chofer, de a una página (de fábrica 10, máximo 20; `total`, `pagina`, `paginas` y, si hay más, «pide pagina=2»). `estado`: `abiertas` (de fábrica: sin tomar y en camino), `sin_tomar` (con desde cuándo y si ya se avisó a Bodega), `en_camino` (los que lleva un chofer), `con_problema` (no estuvo en casa o se devolvió, con **la nota del chofer**), `entregadas`, `esperando` o `todas`. Cada fila: entrega (ENT-…), pedido, nombre del cliente, zona y km, qué lleva (sin precios), estado y chofer. Trae `por_estado` (cuántas hay en cada estado). `chofer` es el nombre o parte de él; si no existe lista quiénes hay y si son varios pide el completo | lectura (texto del chofer) | Inventario |
+| `resumen_de_choferes(periodo?, desde?, hasta?)` | Por cada chofer dado de alta (con ceros incluidos), en el periodo (de fábrica esta semana): entregadas, no estuvo en casa, devueltas y cuántos lleva ahora; el total y cuántos están sin tomar. Sale del **libro** de las entregas (cada viaje cuenta para el chofer que lo cerró, aunque después otro lo entregue). Sin viajes en el periodo o sin choferes lo dice en `nota` | lectura | Inventario |
+| `ver_entrega_de_pedido(pedido)` | Cómo va o cómo salió el viaje de un pedido: por número de entrega (`ENT-00042`), de pedido (`S00123`) o por cliente (si son varios, los lista y pide el número). Trae `que_paso` (una frase armada con el libro: «Luis marcó que el cliente no estuvo en casa el …. Nota del chofer: «…»»), la última nota del chofer y el **libro** (cuándo, qué, quién y la nota; las últimas 12). Un pedido sin entrega (aún no está listo y pagado completo, es para retirar o no existe) lo dice y manda a `ver_venta` o `entregas_por_despachar`: no inventa | lectura (texto del chofer) | Inventario |
+
+Ejemplos: «¿qué pedidos lleva Luis?» → `entregas_de_choferes(chofer=Luis)`; «¿qué pedidos están sin tomar?» →
+`entregas_de_choferes(estado=sin_tomar)`; «¿cuáles no se pudieron entregar?» → `entregas_de_choferes(estado=con_problema)`;
+«¿cuántos entregó cada chofer esta semana?» → `resumen_de_choferes()`; «¿por qué no se entregó el pedido S00123?» →
+`ver_entrega_de_pedido(pedido=S00123)`.
+
+Reglas de estas tres (probadas en `tests/test_choferes_brian.py`):
+
+* **Solo lectura, de verdad**: no escriben nada ni corren la sincronía de `dcasa_choferes` (que crea filas): la lista de
+  pedidos listos se pone al día cada 5 minutos, y la respuesta lo dice cuando importa (`al_dia`). La prueba apaga
+  `create`, `write`, `unlink` y `_sincronizar` de choferes, entregas y libro mientras las tres corren.
+* **Sin dinero**: ni precios, ni totales, ni facturas, ni **lo que se le debe a un chofer** (el saldo es de Contabilidad,
+  en «Pagar al chofer»; no entra aquí).
+* **Sin teléfonos ni direcciones**: del cliente, solo el nombre (lo mismo que ya ve Bodega en su panel) y la zona
+  («Barrio Colón, La Chorrera»); nunca la dirección exacta, la referencia, quién recibe, el punto del mapa ni el celular. Del
+  chofer, solo el nombre (nunca su celular ni su PIN). Si el chofer escribió en su nota un número largo (siete cifras o más
+  seguidas, con espacios o guiones: parece un teléfono o una cédula), sale como «[número]»: la auditoría de Brian no se
+  borra.
+* **Los mismos permisos de la pantalla**: corre como quien pregunta, con el grupo del menú «Entregas de los choferes»
+  (`stock.group_stock_user`: Bodega, la Zona, Gerencia, la vendedora). Quien no lo tiene ni la ve ni la corre (tampoco por
+  MCP). La vendedora que ve solo lo suyo (`_dcasa_solo_lo_suyo`) recibe solo las entregas de sus ventas, y la respuesta lo dice
+  (`alcance`); una entrega ajena se contesta igual que una que no existe. Los nombres (cliente, pedido, chofer) se leen con
+  `sudo` solo para el nombre, como los muestra la pantalla.
+* **Las notas del chofer son texto de un tercero**: `entregas_de_choferes` y `ver_entrega_de_pedido` van marcadas
+  `texto_externo` (una vez leídas, lo de construcción pide visto bueno en ese turno). No están abiertas a los agentes de IA
+  (`agentes` en `False`).
+* Brian **no asigna, suelta, vuelve a ofrecer ni marca** viajes: eso es de Gerencia y de la Zona en la pantalla.
+
 `crear_cotizacion` con una cama y un colchón de la misma medida ya da el precio en combo, y el resumen de cualquier
 cotización (`ver_venta`, `crear_cotizacion`…) marca las líneas que van en combo (`combo`: «Combo · ahorras $40.00»).
 
