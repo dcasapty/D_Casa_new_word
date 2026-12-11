@@ -100,6 +100,20 @@ class SofiaZona(models.AbstractModel):
         return super()._quien_firma(propuesta, quien)
 
     @api.model
+    def _nombre_que_firma(self, propuesta, quien):
+        """Los mensajes de la cola de la Zona salen con el nombre que firma ese caso (el usuario de la Zona que lo
+        atiende; ver ``dcasa.za.caso._za_firma_de``), no con el de quien aprueba ni el de la vendedora original (salvo
+        que no haya otro: con «Firmar con el nombre del usuario» apagado y sin firma de respaldo, es la de antes)."""
+        if propuesta.cola == 'ataque':
+            caso = self.env['dcasa.za.caso'].sudo().search([
+                ('abierto', '=', True), ('partner_id', '=', propuesta.partner_id.id)], limit=1)
+            if caso:
+                firma, de_alguien = caso._za_firma_de()
+                if de_alguien:
+                    return firma
+        return super()._nombre_que_firma(propuesta, quien)
+
+    @api.model
     def _dominio_cola(self):
         """La persona de la Zona ve su cola (y lo suyo de ventas, si lo tiene); los agentes, la de la Zona; las
         vendedoras y

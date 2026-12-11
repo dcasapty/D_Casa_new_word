@@ -231,6 +231,17 @@ class JuanAjustes(models.Model):
     seguimiento_solo_horario_laboral = fields.Boolean(
         'Solo en horario laboral', default=True,
         help='Si le toca fuera del horario laboral, espera al siguiente horario laboral.')
+    seguimiento_juan_activo = fields.Boolean(
+        'Seguimientos automáticos de Juan', default=True, tracking=True,
+        help='Encendido (como hasta ahora): Juan pide el seguimiento n.º 1 (a las 5 horas) y el n.º 2 (a los 5 días) a '
+             'quien mostró intención de compra y no volvió a escribir. Apagado (decisión de la dueña, 2026-12-11: el '
+             'seguimiento lo hace la Zona de Ataque, no Juan): Juan solo responde, no hace ninguno de los dos y no '
+             'gasta IA en eso. Aun apagado, Juan sigue siguiendo como antes MIENTRAS la Zona no pueda atender: con el '
+             'botón rojo puesto, con el QR sin conexión o bloqueado por WhatsApp, con el WhatsApp de seguimiento '
+             'apagado o si nadie trabaja la Zona; así nadie se queda sin seguimiento. No toca el seguimiento de los '
+             'clientes que ya están en la Zona (ese lo gobiernan los Ajustes de la Zona) y a quien ya compró nunca se '
+             'le hace seguimiento. Al volver a encenderlo vale para las conversaciones nuevas o que reciban un mensaje '
+             'nuevo.')
     seguimiento_maximo = fields.Integer(
         'Máximo de seguimientos', default=2, tracking=True,
         help='Como máximo cuántos mensajes de seguimiento recibe una persona.')
@@ -709,6 +720,21 @@ class JuanAjustes(models.Model):
             fin_domingo=H.float_a_hora(self.horario_fin_domingo) if self.horario_fin_domingo else None)
 
     @api.private
+    def _zona_atiende_los_seguimientos(self):
+        """¿La Zona de Ataque está en condiciones de dar seguimiento ahora? Sin el módulo de la Zona no hay nadie que lo
+        dé: ``False`` (Juan sigue). Lo sobreescribe ``dcasa_zona_ataque``."""
+        self.ensure_one()
+        return False
+
+    @api.private
+    def _seguimiento_juan_efectivo(self):
+        """¿Juan hace los seguimientos automáticos (n.º 1 y n.º 2) de las conversaciones que no son de un caso de la
+        Zona? Sí si el interruptor está encendido o si la Zona no puede atender ahora (así nunca se deja a un cliente
+        sin seguimiento). Es lo que lee ``conversacion._motivo_sin_seguimiento`` y lo que le llega al Worker."""
+        self.ensure_one()
+        return bool(self.seguimiento_juan_activo) or not self._zona_atiende_los_seguimientos()
+
+    @api.private
     def regla_seguimiento(self):
         self.ensure_one()
         return H.ReglaSeguimiento(
@@ -817,6 +843,7 @@ class JuanAjustes(models.Model):
                 'segundo_dias': _entero_si_se_puede(self.seguimiento_segundo_dias),
                 'solo_horario_laboral': bool(self.seguimiento_solo_horario_laboral),
                 'maximo': self.seguimiento_maximo,
+                'activo': bool(self._seguimiento_juan_efectivo()),
             },
             'presupuesto_ia_mensual_usd': _entero_si_se_puede(self.presupuesto_ia_mensual_usd),
             'proveedor_ia': self.proveedor_ia,

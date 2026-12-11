@@ -210,6 +210,80 @@ class TestMotivosParaNoSeguir(SeguimientoCase, SociosCommon):
 
 
 @tagged('post_install', '-at_install')
+class TestSeguimientosAutomaticosDeJuan(SeguimientoCase):
+    """«Seguimientos automáticos de Juan» (2026-12-11): el seguimiento lo hace la Zona de Ataque, no Juan. Apagado, Juan
+    no pide ninguno MIENTRAS la Zona pueda atender; si no puede, Juan sigue como antes (nadie se queda sin seguimiento).
+    Aquí la Zona se simula con el gancho ``_zona_atiende_los_seguimientos`` (su lógica real se prueba en
+    ``dcasa_zona_ataque``)."""
+
+    def zona_atiende(self, atiende):
+        parche = patch.object(type(self.ajustes), '_zona_atiende_los_seguimientos', return_value=atiende)
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def test_viene_encendido_de_fabrica_como_hasta_ahora(self):
+        self.assertTrue(self.env['dcasa.juan.ajustes'].default_get(['seguimiento_juan_activo'])
+                        ['seguimiento_juan_activo'])
+        self.assertTrue(self.ajustes.seguimiento_juan_activo)
+        self.assertTrue(self.ajustes.como_json()['seguimiento']['activo'])
+
+    def test_encendido_se_programa_aunque_la_zona_atienda(self):
+        self.zona_atiende(True)
+        self.assertTrue(self.pregunta_y_bot_contesta().seguimiento_proximo)
+
+    def test_apagado_con_la_zona_atendiendo_juan_no_programa_ni_pide_nada(self):
+        self.zona_atiende(True)
+        self.ajustes.seguimiento_juan_activo = False
+        conv = self.pregunta_y_bot_contesta()
+        self.assertFalse(conv.seguimiento_proximo)
+        self.assertEqual(conv._motivo_sin_seguimiento(panama(2026, 10, 9, 14, 6)),
+                         'Juan ya no hace seguimientos: los hace la Zona de Ataque')
+        self.assertFalse(self.ajustes.como_json()['seguimiento']['activo'], 'el Worker también lo sabe')
+
+    def test_apagado_pero_la_zona_no_puede_atender_juan_sigue_como_antes(self):
+        self.zona_atiende(False)
+        self.ajustes.seguimiento_juan_activo = False
+        conv = self.pregunta_y_bot_contesta()
+        self.assertEqual(conv.seguimiento_proximo, panama(2026, 10, 9, 14, 5))
+        self.assertIsNone(conv._motivo_sin_seguimiento(panama(2026, 10, 9, 14, 6)))
+        self.assertTrue(self.ajustes.como_json()['seguimiento']['activo'],
+                        'el Worker recibe «activo» para que Juan lo envíe')
+
+    def test_la_zona_se_cae_con_un_seguimiento_ya_programado_y_el_cron_lo_pide(self):
+        llamadas = self.configurar_worker()
+        self.zona_atiende(True)
+        conv = self.pregunta_y_bot_contesta()
+        self.assertTrue(conv.seguimiento_proximo)   # se programó con el interruptor encendido
+        self.ajustes.seguimiento_juan_activo = False
+        with patch.object(type(self.ajustes), '_zona_atiende_los_seguimientos', return_value=False):
+            with freeze_time(panama(2026, 10, 9, 14, 10)):
+                self.assertEqual(self.Conversacion._cron_seguimientos(), 1)
+        pedidos = [c for c in llamadas.call_args_list if c.args[1].endswith('/odoo/seguimiento')]
+        self.assertEqual(len(pedidos), 1)
+
+    def test_el_cron_no_pide_nada_si_se_apaga_con_uno_programado_y_la_zona_atiende(self):
+        llamadas = self.configurar_worker()
+        self.zona_atiende(True)
+        conv = self.pregunta_y_bot_contesta()
+        self.assertTrue(conv.seguimiento_proximo)
+        self.ajustes.seguimiento_juan_activo = False
+        with freeze_time(panama(2026, 10, 9, 14, 10)):
+            self.assertEqual(self.Conversacion._cron_seguimientos(), 0)
+        self.assertFalse([c for c in llamadas.call_args_list if c.args[1].endswith('/odoo/seguimiento')])
+        self.assertFalse(conv.seguimiento_proximo, 'queda sin programar: no se repite cada 15 minutos')
+
+    def test_quien_ya_compro_no_recibe_seguimiento_con_el_interruptor_encendido_o_apagado(self):
+        for encendido in (True, False):
+            with self.subTest(encendido=encendido):
+                self.ajustes.seguimiento_juan_activo = encendido
+                self.zona_atiende(False)   # así, apagado, Juan seguiría: lo único que lo frena es la compra
+                conv = self.pregunta_y_bot_contesta(id_externo=f'5076111{int(encendido)}')
+                with patch.object(type(conv.partner_id), '_dcasa_conv_ya_compro', return_value=True):
+                    self.assertEqual(conv._motivo_sin_seguimiento(panama(2026, 10, 9, 14, 6)),
+                                     'ya es cliente: ya compró')
+
+
+@tagged('post_install', '-at_install')
 class TestCronDeSeguimiento(SeguimientoCase):
 
     def setUp(self):

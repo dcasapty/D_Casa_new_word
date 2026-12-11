@@ -224,7 +224,7 @@ class ZaCasoApi(models.Model):
             'contacto': {'se_puede': se_puede, 'por_que_no': por_que,
                          'cuando_si': _iso(cuando) if cuando else None,
                          'cuando_si_texto': H.texto_fecha_hora(cuando, horario) if cuando else ''},
-            'volvio_oficial_en': _iso(caso.volvio_oficial_en), 'firma': caso.firma,
+            'volvio_oficial_en': _iso(caso.volvio_oficial_en), 'firma': caso._za_firma_de(para=usuario)[0],
             'origen': caso.origen, 'ingreso_por': caso.ingreso_por,
             'persona': {'id': caso.persona_id.id, 'nombre': caso.persona_id.name} if caso.persona_id else None,
             'conversacion_id': caso.conversacion_id.id or None,

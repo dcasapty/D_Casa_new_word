@@ -55,6 +55,8 @@ from . import test_precios_catalogo
 from . import test_primer_mensaje_fallido
 from . import test_seguimiento_a_los_dias
 from . import test_firma_de_la_zona
+from . import test_firma_por_usuario
+from . import test_seguimiento_juan_apagado
 from . import test_bloqueo_whatsapp
 from . import test_sin_tope_y_contador
 from . import test_pausa_al_instante

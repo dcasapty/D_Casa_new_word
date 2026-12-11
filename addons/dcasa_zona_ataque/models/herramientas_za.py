@@ -348,7 +348,7 @@ class BrianHerramientasZona(models.AbstractModel):
         if not respuesta['ok']:
             raise BrianError(respuesta['error'])
         return {
-            'caso_id': caso.id, 'firma': caso.firma,
+            'caso_id': caso.id, 'firma': caso._za_firma_de(para=self.env.user)[0],
             'versiones': [{'tono': v['tono'], 'texto': texto_ajeno(v['texto'], 1500)} for v in respuesta['versiones']],
             'avisos': [texto_ajeno(a, 200) for a in respuesta['avisos'][:5]],
             'siguiente': 'Escoge una versión (puedes ajustarla) y mándala con escribir_al_cliente: antes de salir pasa '

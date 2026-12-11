@@ -4188,6 +4188,47 @@
    ]
   },
   {
+   "id": "juan-seguimiento-zona",
+   "categoria": "tienda",
+   "grupo": "Conversaciones",
+   "titulo": "Elegir quién da el seguimiento: Juan o la Zona de Ataque",
+   "logras": "En Ajustes de Juan, «Seguimientos automáticos de Juan» decide si Juan manda solo el primer seguimiento (a las 5 horas) y el segundo (a los 5 días) a quien mostró interés y no volvió a escribir. Apagado, Juan solo responde y el seguimiento lo hace la Zona de Ataque. Si la Zona no puede atender (botón rojo puesto, QR sin conexión o bloqueado, WhatsApp de seguimiento apagado o nadie que la trabaje), Juan sigue dando el seguimiento solo, para que nadie se quede sin él.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
+   },
+   "nota": "Está en el grupo «Seguimiento a quien no volvió a escribir». Viene encendido, como hasta ahora. A quien ya compró nunca se le hace seguimiento, esté como esté el interruptor, y el seguimiento de los clientes que ya están en la Zona lo manejan los Ajustes de la Zona. Al volver a encenderlo, vale para las conversaciones nuevas o que reciban un mensaje nuevo.",
+   "palabras": [
+    "seguimientos automaticos",
+    "seguimiento de juan",
+    "apagar el seguimiento",
+    "quien da el seguimiento",
+    "zona de ataque",
+    "seguimiento a las 5 horas",
+    "seguimiento a los 5 dias",
+    "ya compro"
+   ]
+  },
+  {
+   "id": "zona-ataque-firma",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Cambiar con qué nombre firma la Zona de Ataque",
+   "logras": "Los mensajes de la Zona los firma el nombre de pila del usuario que atiende al cliente (una persona de la Zona o un agente de IA); si hay varias personas, los clientes nuevos se reparten parejo y cada una firma los suyos. La «Firma de la Zona (respaldo)» solo se usa cuando no hay un usuario que firme o con «Firmar con el nombre del usuario que atiende el caso» apagado.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "nota": "En Ajustes de la Zona, grupo «Juan en modo Zona». Gerencia, el administrador y Juan no firman: si uno de ellos toca un caso, sigue firmando la persona a quien le tocó. Con un solo usuario de la Zona todo sale firmado con su nombre.",
+   "palabras": [
+    "firma de la zona",
+    "con que nombre firma",
+    "firma de los mensajes",
+    "firmar los mensajes",
+    "nombre de la persona de la zona",
+    "repartir clientes",
+    "reparto de la zona"
+   ]
+  },
+  {
    "id": "juan-reparto-pasar-a-otra",
    "categoria": "tienda",
    "grupo": "Conversaciones",

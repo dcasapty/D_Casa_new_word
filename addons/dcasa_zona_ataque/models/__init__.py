@@ -46,3 +46,6 @@ from . import herramientas_za_novedades
 # Rehacer una cotización a los precios de hoy (herramienta MCP) y enlazar al caso las cotizaciones que arma Juan
 # (2026-12-11, pedido de Grok). Van al final: leen de todo lo anterior.
 from . import herramientas_za_recotizar, cotizacion_juan_enlace
+# Quién da el seguimiento (2026-12-11): el interruptor «Seguimientos automáticos de Juan» y cuándo la Zona no puede
+# atender (Juan sigue como antes). Va al final: lee los Ajustes de la Zona.
+from . import ajustes_juan
