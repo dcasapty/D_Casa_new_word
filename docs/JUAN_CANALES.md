@@ -134,8 +134,11 @@ esos mismos nombres o se corrigen en Odoo. Vienen en «Pendiente».
    WhatsApp oficial).
 7. Confirmar la **tarifa de Meta** (precio por plantilla, por categoría y país) y poner el precio verdadero en Ajustes de
    Juan (hasta entonces es un estimado).
-8. Encender el interruptor en *Ajustes de Juan › Plantillas del WhatsApp oficial (piloto)* y probar con **una** persona del
-   equipo que le haya escrito al número oficial hace más de 24 horas.
+8. Comprobar que el **Worker de Juan** ya tiene esta versión (se despliega `juan/`; con uno viejo la ruta
+   `/odoo/plantilla` no existe y Odoo marca el envío «No se pudo enviar», sin cobrar nada).
+9. Encender el interruptor en *Ajustes de Juan › Plantillas del WhatsApp oficial (piloto)* y probar con **una** persona del
+   equipo que le haya escrito al número oficial hace más de 24 horas (con la herramienta `enviar_plantilla_oficial` de un caso
+   suyo): debe llegarle la plantilla, verse en su chat de Conversaciones y sumar 1 en «Enviadas este mes».
 
 **Errores de Meta que se ven aquí** (el código va al final del motivo, «(código N)»): 132001 la plantilla no existe en
 ese idioma · 132000 / 132012 las variables no cuadran · 132015 / 132016 pausada o desactivada · 131049 Meta frenó ese
