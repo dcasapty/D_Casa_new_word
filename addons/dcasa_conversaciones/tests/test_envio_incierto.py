@@ -216,6 +216,8 @@ class TestPrimerMensajeContestado(EnvioCase):
                             'horario_fin': 23.99, 'qr_primeros_por_dia': 10,
                             **{c: True for c in ('dia_domingo', 'dia_lunes', 'dia_martes', 'dia_miercoles',
                                                  'dia_jueves', 'dia_viernes', 'dia_sabado')}})
+        if 'horario_fin_domingo' in self.ajustes._fields:
+            self.ajustes.horario_fin_domingo = 0.0   # (como SeguirQrCase: el domingo también sale al momento)
         parche = patch.object(type(self.env['dcasa.juan.cliente']), 'salud', return_value=SALUD_QR)
         parche.start()
         self.addCleanup(parche.stop)
