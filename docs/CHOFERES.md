@@ -33,7 +33,9 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    más cerca de la tienda primero (los km de cada zona, los mismos que ya ve), con los pedidos de la misma zona juntos; los que no
    tienen km al final, por zona (`motor/reglas.py::clave_de_cercania`). Sirve igual para «Lo que llevas». No agrega ningún dato ni
    precio: solo ordena lo que ya se muestra. Abre el pedido, toca **«Tomar
-   este pedido»**. Solo uno lo gana (ver «El candado»).
+   este pedido»**. Solo uno lo gana (ver «El candado»). Si va a llevar varios en el mismo viaje, los marca y toca **«Tomar los
+   marcados»**, y ve sus paradas en **«Mi ruta»** (ver «Viajes por lote»); si no puede llevar uno que tomó, lo **deja** con un motivo
+   (ver «Dejar un pedido»). Gerencia puede poner un tope de pedidos a la vez (ver «Tope de pedidos a la vez»).
 5. Ya tomado ve el **nombre de pila**, la **dirección**, cómo reconocer el sitio, quién recibe, el **teléfono** (con
    «Llamar»), **«Avisar que llegué»** por WhatsApp, el teléfono de respaldo, la foto de la casa y **Waze / Google Maps**. Es
    la misma ficha del QR del comprobante (`dcasa.ubicacion.entrega._para_el_chofer`): no se duplica nada.
