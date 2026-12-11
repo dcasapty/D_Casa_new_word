@@ -293,6 +293,10 @@ class TestResumenPorRango(JuanCase):
         self.assertEqual(serie['filas'][2]['mensajes_recibidos'], 1)
         self.assertEqual(serie['filas'][0]['nombre'], 'sábado 3 de octubre de 2026')
         self.assertEqual((serie['filas'][0]['etiqueta'], serie['filas'][4]['etiqueta']), ('sáb 3', 'mié 7'))
+        self.assertEqual(serie['filas'][0]['etiqueta_tabla'], 'sáb 3 oct', 'el año va solo si el periodo cruza de año')
+        cruza = self.panel.serie_por_dia('rango', '2025-12-30', '2026-01-02')['filas']
+        self.assertEqual([f['etiqueta_tabla'] for f in cruza], ['mar 30 dic 2025', 'mié 31 dic 2025', 'jue 1 ene 2026',
+                                                              'vie 2 ene 2026'])
         # Un periodo entero sin nada también devuelve todos sus días.
         sin_nada = self.panel.serie_por_dia('mes', mes='2026-02')
         self.assertEqual(len(sin_nada['filas']), 28)

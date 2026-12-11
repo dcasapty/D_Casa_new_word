@@ -11,6 +11,8 @@ import { dolares, numero } from "./utilidades";
 
 /** Cuánto ancho necesita cada rótulo del eje de abajo, en píxeles (si no caben todos, se rotula uno de cada tantos). */
 const ANCHO_POR_ETIQUETA = 34;
+/** La mitad del ancho más grande del globo con el valor (en píxeles). */
+const MEDIO_GLOBO = 125;
 
 /**
  * Una escala «redonda» para el eje: el tope y las marcas (de cero al tope). Las cantidades van de uno en uno como mínimo.
@@ -204,13 +206,14 @@ export class SerieDelResumen extends Component {
         return `left:${((indice + 0.5) / this.filas.length) * 100}%;bottom:${Math.min(alto + 3, 70)}%`;
     }
 
+    /** El globo mide hasta ~240 px: si centrado en la barra se saldría por un lado, se pega a ese lado. */
     get ladoDelGlobo() {
         const i = this.state.marcado;
-        const n = this.filas.length;
-        if (i === null || n < 3) {
+        if (i === null) {
             return "";
         }
-        return i < n * 0.18 ? "o_izq" : i > n * 0.82 ? "o_der" : "";
+        const x = ((i + 0.5) / this.filas.length) * this.state.ancho;
+        return x < MEDIO_GLOBO ? "o_izq" : this.state.ancho - x < MEDIO_GLOBO ? "o_der" : "";
     }
 
     elegirMetrica(clave) {

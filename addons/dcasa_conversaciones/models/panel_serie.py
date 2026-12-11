@@ -51,17 +51,20 @@ SUMAN_POR_DIA = ('mensajes_recibidos', 'mensajes_enviados', 'mensajes', 'factura
                  'facturado_total')
 
 
-def _etiquetas(casilla, por_mes):
-    """El texto corto y el largo de un casillero: «vie 9» y «viernes 9 de octubre de 2026» (por mes, «oct 2026»)."""
+def _etiquetas(casilla, por_mes, con_anio):
+    """El texto corto, el largo y el de la tabla de un casillero: «vie 9», «viernes 9 de octubre de 2026» y «vie 9 oct»
+    (con el año si el periodo cruza de año). Por mes: «oct 2026», «octubre de 2026» y el mismo largo."""
     dia = casilla['clave']
     if por_mes:
         corta = f'{H.MESES[dia.month - 1][:3]} {dia.year}'
         larga = f'{H.MESES[dia.month - 1]} de {dia.year}'
         if casilla['desde'] != dia or casilla['hasta'] != dia.replace(day=C.dias_del_mes(dia)):
             larga += f' (del {casilla["desde"].day} al {casilla["hasta"].day})'
-        return corta, larga
-    nombre = H.NOMBRES_DIA[H.dia_js(dia)]
-    return f'{DIAS_CORTOS[H.dia_js(dia)]} {dia.day}', f'{nombre} {dia.day} de {H.MESES[dia.month - 1]} de {dia.year}'
+        return corta, larga, larga
+    nombre, corto = H.NOMBRES_DIA[H.dia_js(dia)], DIAS_CORTOS[H.dia_js(dia)]
+    mes = H.MESES[dia.month - 1]
+    return (f'{corto} {dia.day}', f'{nombre} {dia.day} de {mes} de {dia.year}',
+            f'{corto} {dia.day} {mes[:3]}' + (f' {dia.year}' if con_anio else ''))
 
 
 class DcasaJuanPanelSerie(models.AbstractModel):
@@ -74,8 +77,8 @@ class DcasaJuanPanelSerie(models.AbstractModel):
 
             {periodo, periodo_nombre, desde_dia, hasta_dia, dias, agrupado: 'dia'|'mes', moneda,
              metricas[{clave, nombre, tipo, ayuda}],
-             filas[{fecha, etiqueta, nombre, parcial, mensajes_recibidos, mensajes_enviados, mensajes, clientes_unicos,
-                    resueltas_sin_humano, facturado_asistente, facturado_zona, facturado_total}],
+             filas[{fecha, etiqueta, nombre, etiqueta_tabla, parcial, mensajes_recibidos, mensajes_enviados, mensajes,
+                    clientes_unicos, resueltas_sin_humano, facturado_asistente, facturado_zona, facturado_total}],
              totales{… lo mismo, del periodo entero …}, suman_por_dia[…], zona_visible}
 
         ``facturado_zona`` es ``None`` (y no hay métrica de la Zona) para quien no es de Gerencia."""
@@ -140,10 +143,10 @@ class DcasaJuanPanelSerie(models.AbstractModel):
         filas = []
         for casillero in C.casilleros(d0, d1, por_mes):
             clave = casillero['clave']
-            corta, larga = _etiquetas(casillero, por_mes)
+            corta, larga, de_tabla = _etiquetas(casillero, por_mes, d0.year != d1.year)
             r, e = recibidos.get(clave, 0), enviados.get(clave, 0)
             filas.append({
-                'fecha': clave.isoformat(), 'etiqueta': corta, 'nombre': larga,
+                'fecha': clave.isoformat(), 'etiqueta': corta, 'nombre': larga, 'etiqueta_tabla': de_tabla,
                 'parcial': por_mes and (casillero['desde'] != clave
                                         or casillero['hasta'] != clave.replace(day=C.dias_del_mes(clave))),
                 'mensajes_recibidos': r, 'mensajes_enviados': e, 'mensajes': r + e,

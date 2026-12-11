@@ -57,7 +57,7 @@
                     </thead>
                     <tbody>
                         <tr t-foreach="filas" t-as="f" t-key="f.fecha">
-                            <th scope="row"><t t-out="f.nombre"/><span t-if="f.parcial" class="o_dcj_p_detalle"> (parcial)</span></th>
+                            <th scope="row"><t t-out="f.etiqueta_tabla"/><span t-if="f.parcial" class="o_dcj_p_detalle"> (parcial)</span></th>
                             <td t-foreach="columnas" t-as="c" t-key="c.clave" class="o_dcj_num" t-att-class="{ o_activa: c.clave === metrica.clave, o_cero: !f[c.clave] }"
                                 t-out="celda(c, f[c.clave])"/>
                         </tr>
