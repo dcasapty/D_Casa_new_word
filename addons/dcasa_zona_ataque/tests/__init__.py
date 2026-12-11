@@ -59,3 +59,4 @@ from . import test_bloqueo_whatsapp
 from . import test_sin_tope_y_contador
 from . import test_pausa_al_instante
 from . import test_primeros_hoy_navegador
+from . import test_serie_del_resumen

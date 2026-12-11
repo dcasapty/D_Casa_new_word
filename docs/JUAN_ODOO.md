@@ -21,7 +21,7 @@ Menú **Conversaciones** (el ícono del globo de chat).
 | Opción | Quién | Para qué sirve |
 |---|---|---|
 | **Conversaciones** | Ventas | **La pantalla de trabajo**: lista, chat y ficha del cliente en una sola vista (ver «La pantalla de Conversaciones»). |
-| **Resumen** | Ventas | Los números de hoy, 7, 30 o 90 días o 12 meses, con las ventas atribuidas y la tasa de cierre. |
+| **Resumen** | Ventas | Los números del periodo que elijas (hoy, ayer, 7, 30 o 90 días, 12 meses, este mes, el mes pasado, un mes o «desde / hasta»), comparados con el periodo anterior, con las ventas atribuidas, la tasa de cierre y un gráfico de barras día por día con su tabla. |
 | **Reparto** | Ventas | A quién le tocan los clientes que pasa el asistente: cada vendedora ve lo suyo; Gerencia, a todo el equipo (ver «Trabajo en equipo y reparto»). |
 | **Oportunidades** | Ventas | Las oportunidades que nacen de una conversación, de la más caliente a la más fría (ver «El CRM se ajusta solo»). |
 | **Costos de IA** | Gerencia | Cuánto cuesta que el asistente conteste y cómo va el mes frente al tope. |
@@ -254,6 +254,24 @@ Tres pantallas hermanas, con la misma barra de arriba para pasar de una a otra.
   * **Tasa de cierre** (2026-11-05): ventas atribuidas ÷ conversaciones del periodo × 100, para el asistente con una persona,
     solo el asistente y el total; la tarjeta del periodo elegido y una tabla con hoy, 7, 30 y 90 días y 12 meses.
   * **Por persona** (solo Gerencia): mensajes escritos, conversaciones, cuánto tarda en contestar y cuántas le esperan.
+  * **Elegir el periodo** (2026-12-11): los botones **Hoy**, **Ayer**, **7 días**, **30 días**, **90 días**, **12 meses**, **Este
+    mes** y **Mes pasado**; **Elegir un mes** (los últimos 24) y **Desde / Hasta** (hasta 366 días: un año; más largo dice
+    «El periodo más largo que se puede ver es de 366 días»). Los días son de Panamá (un mensaje de las 11 p. m. cuenta ese día, no
+    el siguiente). Nunca pasa de hoy. Arriba dice qué días se están viendo, y el periodo elegido se recuerda mientras sigues en
+    el sistema. Cada tarjeta dice qué tanto subió o bajó contra los **días justo antes, del mismo largo**: «+12 % que el periodo
+    anterior»; si antes no hubo nada, dice **«sin datos antes»** (nunca un porcentaje inventado).
+  * **Día por día** (2026-12-11): un gráfico de barras (una barra por día; si el periodo pasa de **62 días**, una por mes) y debajo
+    **la misma información en una tabla con totales**. Se elige qué ver: **Mensajes**, **Clientes únicos**, **Resueltas sin una
+    persona**, **Facturado por el asistente**, **Facturado por la Zona** (solo Gerencia) o **Total facturado**. Al pasar el mouse (o
+    tocar, o con las flechas del teclado) sobre una barra sale el día y su valor. Los días sin movimiento salen en cero, no
+    desaparecen. Todo reutiliza lo que ya contaba el Resumen: **mensajes** de verdad (sin notas ni avisos del sistema),
+    **clientes únicos** y **resueltas sin una persona** igual que arriba; **facturado** = facturas **pagadas**, sin ITBMS, el
+    día de la factura (**por el asistente**: las ventas atribuidas de arriba; **total**: todas las facturas pagadas, hable o
+    no el asistente con el cliente; quien ve solo lo suyo ve solo lo suyo); **por la Zona**: lo cobrado de lo que la Zona de Ataque
+    atribuye (sin ITBMS, con las devoluciones restadas, el día en que se terminó de pagar), la misma cuenta de su pantalla de
+    Resultados. **Una misma venta puede ser del asistente y de la Zona: esas columnas no se suman entre sí.** Un cliente que escribe
+    dos días sale en los dos, así que el total de **clientes únicos** y de **resueltas** del periodo (cada uno una sola vez) **no es la
+    suma de los días**: la tabla lo marca con «*». Una sola consulta por cifra, agrupada por día: un año entero responde igual de rápido.
 * **Costos de IA** (**solo Gerencia**). El **gasto del mes** frente al **tope** (30 USD por defecto), con una barra que dice «Vas
   bien», «Vas a pasar el tope» o «Tope alcanzado» (con ícono y palabra). Debajo, la frase **«Si sigues a este ritmo, terminarás el mes
   en…»**, el gasto **por día** (un botón lo pasa a tabla) y **por modelo**. Al llegar al tope, el asistente baja al modelo económico;
@@ -975,10 +993,11 @@ tarda bien por debajo de 1 s (probado en las pruebas del módulo).
 | `buscar_catalogo(consulta, limite)` · `fotos_catalogo(producto_id)` | Productos **publicados** por nombre o código: miniatura WebP, precio «+ ITBMS», `DISPONIBLE`/`POCAS`/`AGOTADO` (nunca la cantidad ni el costo), medidas. |
 | `preparar_foto_catalogo(...)` · `enviar_foto_catalogo(conversacion_id, producto_id, fotos, texto)` | Arma el pie (nombre, precio + ITBMS, medidas, enlace) y manda las fotos como JPEG de 1024 px con URL firmada de 15 minutos. |
 | `cotizaciones_abiertas(conversacion_id)` · `crear_cotizacion(conversacion_id, lineas)` · `enviar_cotizacion(conversacion_id, orden_id, texto)` | La cotización abierta más reciente (con los permisos de Ventas de quien llama); un **borrador** nuevo con líneas del catálogo, sin confirmar; el PDF de `sale.action_report_saleorder` enviado como adjunto (la orden queda «enviada»). |
-| `dcasa.juan.panel.por_persona(periodo)` | **Solo Gerencia.** Por cada persona: mensajes escritos en Odoo, conversaciones en que habló, mediana de cuánto tardó en contestar (desde que el cliente quedó sin respuesta, de quien fuera, hasta su primer mensaje) y cuántas le esperan ahora; más las que esperan y nadie tiene. Lo escrito desde el teléfono no dice quién lo escribió y no cuenta. |
+| `dcasa.juan.panel.por_persona(periodo, desde=None, hasta=None, mes=None)` | **Solo Gerencia.** Por cada persona: mensajes escritos en Odoo, conversaciones en que habló, mediana de cuánto tardó en contestar (desde que el cliente quedó sin respuesta, de quien fuera, hasta su primer mensaje) y cuántas le esperan ahora; más las que esperan y nadie tiene. Lo escrito desde el teléfono no dice quién lo escribió y no cuenta. |
 | `dcasa.juan.panel.reparto(periodo)` | La pantalla «Reparto» (`hoy`, `7_dias`, `30_dias`, hora de Panamá). Cada vendedora recibe **solo lo suyo** (`yo`, `mis_conversaciones`); `equipo`, `sin_dueno`, `diferencia` y `cambios_de_mano` solo viajan si quien llama es de Gerencia. Las cuentas salen del libro `dcasa.reparto`. |
 | `dcasa.juan.panel.fijar_fuera_del_reparto(usuario_id, fuera, vuelve=None)` · `fijar_modo_reparto(modo)` | **Solo Gerencia** (se exige en el servidor). Saca a una persona del reparto (o la vuelve a meter; `vuelve`: «AAAA-MM-DD», opcional, después de hoy) sin tocar sus permisos, y enciende o apaga el reparto (`manual`, `parejo`, `turnos`). El primero deja nota en el historial de los ajustes; el segundo, el seguimiento del campo. |
-| `dcasa.juan.panel.resumen(periodo)` | Los seis números del Resumen (`hoy`, `7_dias`, `30_dias`, en la hora de Panamá). |
+| `dcasa.juan.panel.resumen(periodo, desde=None, hasta=None, mes=None)` | Los números del Resumen en la hora de Panamá. `periodo`: `hoy`, `ayer`, `7_dias`, `30_dias`, `90_dias`, `12_meses`, `este_mes`, `mes_pasado`, `mes` (con `mes='AAAA-MM'`) o `rango` (con `desde` y `hasta` «AAAA-MM-DD»; sin `hasta`, hasta hoy; nunca más de 366 días ni más allá de hoy: `UserError` con el motivo). Trae `desde_dia`, `hasta_dia`, `dias`, `hoy_dia`, `meses_para_elegir` y `comparacion` (las cifras contra los días justo antes, del mismo largo; `cambio_pct` es `null` si antes no había nada). |
+| `dcasa.juan.panel.serie_por_dia(periodo='30_dias', desde=None, hasta=None, mes=None)` | El Resumen día por día (o mes por mes si el periodo pasa de 62 días) para el gráfico y la tabla. Mismos permisos que `resumen` (equipo de ventas); `facturado_zona` solo para Gerencia y administradores (`null` para los demás). Solo números: nunca nombres, textos ni celulares. Devuelve `filas[]` (un casillero por día o mes, también los vacíos, en cero), `totales{}` (lo que se suma es la suma de las filas; `clientes_unicos` y `resueltas_sin_humano` se cuentan una vez en todo el periodo, como en `resumen`) y `metricas[]`. |
 | `dcasa.juan.panel.costos()` · `conexiones()` · `qr()` · `reiniciar_puente()` · `desvincular_puente()` | **Solo Gerencia** (se exige en el servidor). Hablan con el Worker por `GET /odoo/salud`, `GET /odoo/costos`, `GET /odoo/qr`, `POST /odoo/reiniciar` y `POST /odoo/desvincular`. Sin `JUAN_URL`/`JUAN_WORKER_TOKEN` contestan `configurado: false` («Falta conectar el bot») sin salir a ninguna parte. `qr()` solo deja pasar un PNG en base64 de hasta 200 KB, y **ni el QR ni las claves se escriben en ningún registro**. Reiniciar y desvincular dejan una nota en el historial de los ajustes. |
 
 **Rutas nuevas del Worker `juan`** (`juan/src/odoo-panel*.ts`; todas con `Authorization: Bearer <JUAN_WORKER_TOKEN>` comparado en tiempo

@@ -23,14 +23,35 @@
     <t t-name="dcasa_conversaciones.Resumen">
         <div class="o_dcj_p o_action">
             <EncabezadoJuan titulo="'Resumen'" subtitulo="'Qué pasó con los clientes ' + nombreDelPeriodo + '. Todo sale de lo que Odoo ya guarda.'"
-                            actual="'resumen'" esGerencia="state.datos ? state.datos.es_gerencia : false">
-                <div class="o_dcj_p_segmento" role="group" aria-label="Periodo">
-                    <button t-foreach="periodos" t-as="p" t-key="p.id" type="button" t-att-class="{ o_activa: state.periodo === p.id }"
-                            t-att-aria-pressed="state.periodo === p.id ? 'true' : 'false'" t-on-click="() => this.elegir(p.id)" t-out="p.nombre"/>
-                </div>
-            </EncabezadoJuan>
+                            actual="'resumen'" esGerencia="state.datos ? state.datos.es_gerencia : false"/>
 
-            <div class="o_dcj_p_cuerpo">
+            <div class="o_dcj_p_cuerpo" t-att-class="{ o_dcj_r_recargando: state.cargando and state.datos }">
+                <!-- El periodo: atajos, un mes o un «desde / hasta». Cada cambio vuelve a pedir TODO lo de abajo. -->
+                <section class="o_dcj_r_periodo" aria-label="Periodo que se ve">
+                    <div class="o_dcj_p_segmento" role="group" aria-label="Periodo">
+                        <button t-foreach="periodos" t-as="p" t-key="p.id" type="button" t-att-class="{ o_activa: state.periodo === p.id }"
+                                t-att-aria-pressed="state.periodo === p.id ? 'true' : 'false'" t-on-click="() => this.elegir(p.id)" t-out="p.nombre"/>
+                    </div>
+                    <div t-if="state.periodo === 'mes'" class="o_dcj_r_campos">
+                        <label class="o_dcj_r_campo"><span>Mes</span>
+                            <select class="o_input o_dcj_r_mes" t-att-value="state.mes" t-on-change="elegirMes" t-att-disabled="!state.datos">
+                                <option t-foreach="state.datos ? state.datos.meses_para_elegir : []" t-as="m" t-key="m.valor" t-att-value="m.valor" t-att-selected="m.valor === state.mes" t-out="m.nombre"/>
+                            </select>
+                        </label>
+                    </div>
+                    <div t-if="state.periodo === 'rango'" class="o_dcj_r_campos">
+                        <label class="o_dcj_r_campo"><span>Desde</span>
+                            <input type="date" class="o_input o_dcj_r_desde" t-model="state.desde" t-att-max="state.datos ? state.datos.hoy_dia : undefined" t-on-change="cambioElRango"/>
+                        </label>
+                        <label class="o_dcj_r_campo"><span>Hasta</span>
+                            <input type="date" class="o_input o_dcj_r_hasta" t-model="state.hasta" t-att-max="state.datos ? state.datos.hoy_dia : undefined" t-on-change="cambioElRango"/>
+                        </label>
+                        <p class="o_dcj_p_detalle">Hasta un año (366 días). Sin «Hasta», llega hasta hoy.</p>
+                    </div>
+                    <p t-if="state.avisoPeriodo" class="o_dcj_p_aviso o_dcj_p_aviso_alerta o_dcj_r_aviso" role="alert"><i class="fa fa-exclamation-triangle" aria-hidden="true"/><span t-out="state.avisoPeriodo"/></p>
+                    <p t-if="state.datos" class="o_dcj_r_viendo" role="status" aria-live="polite">Viendo: <strong t-out="diasQueSeVen"/> · hora de Panamá</p>
+                </section>
+
                 <p t-if="state.cargando and !state.datos" class="o_dcj_p_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Calculando…</p>
                 <div t-elif="state.error" class="o_dcj_p_aviso o_dcj_p_aviso_alerta" role="alert"><i class="fa fa-exclamation-triangle" aria-hidden="true"/><p t-out="state.error"/></div>
 
@@ -54,16 +75,22 @@
                         <article class="o_dcj_p_dato">
                             <h2>Mensajes</h2>
                             <p class="o_dcj_p_valor" t-out="numero(d.mensajes.total)"/>
+                            <t t-set="cb" t-value="cambio('mensajes')"/>
+                            <p t-if="cb" class="o_dcj_r_cambio" t-att-class="'o_dcj_r_cambio_' + cb.sentido"><i t-if="cb.sentido === 'sube'" class="fa fa-arrow-up" aria-hidden="true"/><i t-elif="cb.sentido === 'baja'" class="fa fa-arrow-down" aria-hidden="true"/> <t t-out="cb.texto"/></p>
                             <p class="o_dcj_p_detalle"><t t-out="numero(d.mensajes.entrantes)"/> de clientes · <t t-out="numero(d.mensajes.del_asistente)"/> del asistente · <t t-out="numero(d.mensajes.de_vendedoras)"/> de vendedoras</p>
                         </article>
                         <article class="o_dcj_p_dato">
                             <h2>Clientes únicos</h2>
                             <p class="o_dcj_p_valor" t-out="numero(d.clientes_unicos)"/>
+                            <t t-set="cb" t-value="cambio('clientes_unicos')"/>
+                            <p t-if="cb" class="o_dcj_r_cambio" t-att-class="'o_dcj_r_cambio_' + cb.sentido"><i t-if="cb.sentido === 'sube'" class="fa fa-arrow-up" aria-hidden="true"/><i t-elif="cb.sentido === 'baja'" class="fa fa-arrow-down" aria-hidden="true"/> <t t-out="cb.texto"/></p>
                             <p class="o_dcj_p_detalle">en <t t-out="numero(d.conversaciones)"/> <t t-out="d.conversaciones === 1 ? 'conversación' : 'conversaciones'"/></p>
                         </article>
                         <article class="o_dcj_p_dato">
                             <h2>Resueltas sin una persona</h2>
                             <p class="o_dcj_p_valor"><t t-out="numero(d.resueltas_sin_humano)"/><span t-if="porcentajeSinHumano !== null" class="o_dcj_p_unidad"> de <t t-out="numero(d.conversaciones)"/></span></p>
+                            <t t-set="cb" t-value="cambio('resueltas_sin_humano')"/>
+                            <p t-if="cb" class="o_dcj_r_cambio" t-att-class="'o_dcj_r_cambio_' + cb.sentido"><i t-if="cb.sentido === 'sube'" class="fa fa-arrow-up" aria-hidden="true"/><i t-elif="cb.sentido === 'baja'" class="fa fa-arrow-down" aria-hidden="true"/> <t t-out="cb.texto"/></p>
                             <p class="o_dcj_p_detalle">
                                 <t t-if="porcentajeSinHumano !== null"><t t-out="porcentajeSinHumano"/> % las resolvió el asistente solo.</t>
                                 <t t-else="">Todavía no hay conversaciones en este periodo.</t>
@@ -72,11 +99,15 @@
                         <article class="o_dcj_p_dato">
                             <h2>Oportunidades creadas</h2>
                             <p class="o_dcj_p_valor" t-out="numero(d.oportunidades_creadas)"/>
+                            <t t-set="cb" t-value="cambio('oportunidades_creadas')"/>
+                            <p t-if="cb" class="o_dcj_r_cambio" t-att-class="'o_dcj_r_cambio_' + cb.sentido"><i t-if="cb.sentido === 'sube'" class="fa fa-arrow-up" aria-hidden="true"/><i t-elif="cb.sentido === 'baja'" class="fa fa-arrow-down" aria-hidden="true"/> <t t-out="cb.texto"/></p>
                             <p class="o_dcj_p_detalle">En CRM, ligadas a una conversación.</p>
                         </article>
                         <article class="o_dcj_p_dato">
                             <h2>Ventas atribuidas</h2>
                             <p class="o_dcj_p_valor" t-out="dolares(d.ventas.monto)"/>
+                            <t t-set="cb" t-value="cambio('ventas_monto')"/>
+                            <p t-if="cb" class="o_dcj_r_cambio" t-att-class="'o_dcj_r_cambio_' + cb.sentido"><i t-if="cb.sentido === 'sube'" class="fa fa-arrow-up" aria-hidden="true"/><i t-elif="cb.sentido === 'baja'" class="fa fa-arrow-down" aria-hidden="true"/> <t t-out="cb.texto"/></p>
                             <p class="o_dcj_p_detalle"><t t-out="numero(d.ventas.facturas)"/> <t t-out="d.ventas.facturas === 1 ? 'factura pagada' : 'facturas pagadas'"/> de clientes que hablaron con el asistente en los <t t-out="d.ventas.ventana_dias"/> días antes de la factura. Sin ITBMS. Es atribución, no prueba de que él vendió.</p>
                             <ul class="o_dcj_p_partes list-unstyled mb-0">
                                 <li class="o_dcj_p_parte_solo_juan"><span>Solo el asistente</span>
@@ -114,6 +145,8 @@
                             </p>
                         </article>
                     </section>
+                    <p class="o_dcj_p_nota o_dcj_r_comparacion" t-out="periodoAnterior"/>
+                    <SerieDelResumen t-if="state.serie" serie="state.serie"/>
                     <section t-if="state.tasas" class="o_dcj_p_tasas" aria-label="Tasa de cierre por periodo">
                         <h2>Tasa de cierre por periodo</h2>
                         <div class="o_dcj_p_tabla_caja">
