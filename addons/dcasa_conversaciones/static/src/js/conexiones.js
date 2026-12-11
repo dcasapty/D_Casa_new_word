@@ -8,7 +8,7 @@ import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_d
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { EncabezadoJuan } from "./resumen";
-import { iconoDeCanal, mensajeDeError } from "./utilidades";
+import { RefrescoPeriodico, iconoDeCanal, mensajeDeError } from "./utilidades";
 
 const CADA_CUANTO_REFRESCA = 30_000;
 const CADA_CUANTO_QR = 4_000;
@@ -45,12 +45,14 @@ export class ConexionesJuan extends Component {
             qr: { visible: false, cargando: false, imagen: null, estado: null, mensaje: null, intentos: 0 },
             trabajando: null, // "reiniciar" | "desvincular"
         });
+        // Cada 30 s, solo con la pestaña a la vista; al volver a verla, una vez enseguida si ya tocaba.
+        this.refresco = new RefrescoPeriodico(() => this.cargar(true), CADA_CUANTO_REFRESCA);
         onMounted(() => {
             this.cargar();
-            this.reloj = setInterval(() => this.cargar(true), CADA_CUANTO_REFRESCA);
+            this.refresco.iniciar();
         });
         onWillUnmount(() => {
-            clearInterval(this.reloj);
+            this.refresco.detener();
             this.detenerQr();
         });
     }

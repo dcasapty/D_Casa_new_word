@@ -261,6 +261,23 @@ uno antes:
   **Para no volver a caer:** toda pantalla que escuche avisos del bus pide solo lo que cambió (o recarga con un
   temporizador fijo, nunca por cada aviso), y todo aviso periódico se manda solo si algo cambió. Una prueba que cuente
   llamadas bajo carga (como la de 40 avisos) acompaña a cada pantalla nueva en vivo.
+- **Seguimiento (2026-12-11, rama `worktree-agent-aa60f458bc1b7f5a6`, SIN desplegar):** ya en producción con lo de arriba,
+  `refrescar` y `presencia` seguían siendo el 59 % de las solicitudes de un día (22 mil), en ráfagas de 3-4 por segundo
+  desde varias pestañas con la misma IP. Causa medida en un Odoo local con 3 pestañas y 1 mensaje de cliente cada 1,2 s durante 30 s:
+  **una pestaña escondida seguía pidiendo `refrescar` por cada aviso del bus** igual que una a la vista (60 llamadas en
+  38 s con las tres pestañas escondidas, 4 por segundo en el pico), y nada frenaba los reintentos si el servidor tardaba
+  o fallaba. Arreglo (`Almacen.iniciarSondeo`, `conversaciones.js`, `utilidades.js`): UN temporizador por pantalla (antes
+  dos `setInterval` y un oyente en el componente), quieto con `visibilityState === "hidden"`; los avisos que llegan con
+  la pestaña escondida no piden nada y al volver a verla UNA llamada trae todo; retroceso (`esperaConRetroceso`: el doble
+  de lo que tardó el servidor, el doble por cada fallo, tope 30 s, 4 reintentos); las reconexiones que «parpadean» se
+  juntan (una cada 5 s); un pulso no se apila si el anterior no contestó; Resumen, Reparto y Conexiones (`setInterval`
+  de 60/60/30 s) pasan a `RefrescoPeriodico` (quieto escondido, una al volver); y en el servidor un pulso repetido a
+  menos de 10 s que no cambia nada ya no escribe (`dcasa.presencia._pulso`). Medido igual antes y después: 1 a la vista
+  + 2 escondidas, 62 → 21 llamadas; 3 escondidas, 60 → 0; 3 a la vista, 66 → 65 (**a la vista no cambia nada**: pulso
+  cada 20 s, aviso a los 0,35 s, pausa de 1,5 s entre tandas; una ventana visible pero sin el foco, en otro monitor,
+  sigue en vivo a propósito). Pruebas: 20 nuevas en `juan/test/panel/almacen.test.ts` (el temporizador con relojes
+  falsos y una «pestaña» de mentira) y 2 en `test_presencia.py`. **Para no volver a caer:** todo temporizador o escucha
+  del bus de una pantalla mira `pestanaVisible()` y se prueba con la pestaña escondida.
 
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 

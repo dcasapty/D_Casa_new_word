@@ -489,3 +489,405 @@ describe("palomitas y reacciones en vivo (2026-11-07)", () => {
     expect(almacen.borrador.cita).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// El sondeo (2026-12-11): UN temporizador por pantalla, quieto con la pestaña escondida, con retroceso si el servidor
+// tarda o falla. Medido en Cloudflare: `refrescar` y `presencia` eran el 59 % de las solicitudes de un día.
+// ---------------------------------------------------------------------------------------------------------------------
+const RUTA_UTILIDADES = new URL("../../../addons/dcasa_conversaciones/static/src/js/utilidades.js", import.meta.url).href;
+
+/** Una pestaña de mentira: `ver("hidden")` la esconde y `ver("visible")` la muestra, avisando como lo hace el navegador. */
+function conPestana() {
+  const doc: any = new EventTarget();
+  doc.visibilityState = "visible";
+  (globalThis as any).document = doc;
+  return {
+    doc,
+    ver: (estado: "visible" | "hidden") => {
+      doc.visibilityState = estado;
+      doc.dispatchEvent(new Event("visibilitychange"));
+    },
+  };
+}
+const veces = (m: ReturnType<typeof mundo>, metodo: string) => m.llamadas.filter((l) => l.metodo === metodo).length;
+const avisoDelBus = (m: ReturnType<typeof mundo>, e: object = {}) =>
+  m.suscritos.get("dcasa_conversaciones/evento")!({ evento: "mensaje", autor: "cliente", conversacion_id: 9, ...e });
+
+describe("el sondeo de la pantalla", () => {
+  afterEach(() => {
+    delete (globalThis as any).document;
+  });
+
+  it("a la vista: un pulso cada 20 s con UN solo temporizador; al cerrar la pantalla se cancela y no queda nada", async () => {
+    conPestana();
+    const { m, almacen } = await crear();
+    almacen.iniciarSondeo();
+    almacen.iniciarSondeo(); // dos veces: sigue habiendo uno solo
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(veces(m, "presencia")).toBe(3); // a los 20, 40 y 60 s: lo mismo de siempre
+    expect(vi.getTimerCount()).toBe(1);
+    almacen.detenerSondeo();
+    expect(vi.getTimerCount()).toBe(0);
+    m.llamadas.length = 0;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(m.llamadas).toEqual([]);
+  });
+
+  it("el reloj de las horas relativas sigue cada 30 s a la vista", async () => {
+    conPestana();
+    const { almacen } = await crear();
+    almacen.iniciarSondeo();
+    const antes = almacen.ahora;
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(almacen.ahora).toBeGreaterThan(antes);
+    almacen.detenerSondeo();
+  });
+
+  it("escondida: sin temporizador, sin pulsos y sin llamadas; al volver a verla, UNA actualización inmediata", async () => {
+    const { ver } = conPestana();
+    const { m, almacen } = await crear();
+    almacen.iniciarSondeo();
+    ver("hidden");
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(m.llamadas).toEqual([]);
+    ver("visible");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(veces(m, "presencia")).toBe(1); // vuelve a aparecer como «viendo»
+    expect(veces(m, "lista")).toBe(1); // se pone al día
+    expect(m.llamadas).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(1); // y el temporizador sigue, uno solo
+    almacen.detenerSondeo();
+  });
+
+  it("cambiar de pestaña a cada rato no multiplica las llamadas (el pulso y la puesta al día no se repiten)", async () => {
+    const { ver } = conPestana();
+    const { m, almacen } = await crear();
+    almacen.iniciarSondeo();
+    await vi.advanceTimersByTimeAsync(25_000);
+    m.llamadas.length = 0;
+    for (let i = 0; i < 10; i++) {
+      ver("hidden");
+      ver("visible");
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(veces(m, "presencia")).toBeLessThanOrEqual(1);
+    expect(veces(m, "lista")).toBeLessThanOrEqual(1);
+    almacen.detenerSondeo();
+  });
+
+  it("escondida con avisos del bus: no pregunta nada; al volver, UNA llamada trae la lista y la conversación abierta", async () => {
+    const { ver } = conPestana();
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    almacen.iniciarSondeo();
+    almacen.seleccionadaId = 7;
+    ver("hidden");
+    m.llamadas.length = 0;
+    for (let i = 0; i < 30; i++) {
+      avisoDelBus(m, { conversacion_id: 7 + (i % 3) }); // hora pico mientras nadie mira
+      await vi.advanceTimersByTimeAsync(400);
+    }
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(m.llamadas).toEqual([]);
+    ver("visible");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(veces(m, "refrescar")).toBe(1);
+    expect(m.llamadas.find((l) => l.metodo === "refrescar")!.args).toEqual([expect.any(Object), 30, 7, 50]); // lista + hilo, sin ids
+    expect(veces(m, "lista")).toBe(0);
+    m.llamadas.length = 0;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(veces(m, "refrescar")).toBe(0); // los avisos juntados no se repiten
+    almacen.detenerSondeo();
+    almacen.desuscribir();
+  });
+
+  it("a la vista el aviso de un mensaje nuevo sigue igual: una llamada con solo esa fila a los 0,35 s y el aviso «escribió»", async () => {
+    conPestana();
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    almacen.iniciarSondeo();
+    m.respuestas.refrescar = () => ({
+      filas: { conversaciones: [{ id: 9, nombre: "Karen", ultima_actividad: "2026-10-10T15:00:00Z", sin_leer: 1 }], fuera: [], total: 1, sin_leer_total: 1 },
+      hilo: null,
+    });
+    m.llamadas.length = 0;
+    avisoDelBus(m, { conversacion_id: 9 });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(m.llamadas.map((l) => l.metodo)).toEqual(["refrescar"]);
+    expect(m.avisos).toEqual(["Karen escribió."]);
+    expect(almacen.sinLeerTotal).toBe(1);
+    almacen.detenerSondeo();
+    almacen.desuscribir();
+  });
+
+  it("una ventana visible pero sin el foco (otro monitor) sigue en vivo: solo la escondida se pausa", async () => {
+    const { doc } = conPestana();
+    doc.hasFocus = () => false;
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    almacen.iniciarSondeo();
+    m.llamadas.length = 0;
+    avisoDelBus(m, { conversacion_id: 9 });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(veces(m, "refrescar")).toBe(1);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(veces(m, "presencia")).toBe(1);
+    almacen.detenerSondeo();
+    almacen.desuscribir();
+  });
+
+  it("palomitas con reacción en una pestaña escondida: no se pide el hilo; al volver se trae", async () => {
+    const { ver } = conPestana();
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    almacen.iniciarSondeo();
+    almacen.seleccionadaId = 7;
+    almacen.mensajes = [{ id: 40, tipo: "mensaje", autor: "bot", estado_canal: "enviado", ts: "2026-10-10T14:59:00Z", adjuntos: [] }];
+    ver("hidden");
+    m.llamadas.length = 0;
+    m.suscritos.get("dcasa_conversaciones/evento")!({ evento: "recibos", cambios: [{ conversacion_id: 7, mensaje_id: 40, estado_canal: "entregado", reaccion: true }] });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(almacen.mensajes[0].estado_canal).toBe("entregado"); // la palomita sí se pone (no cuesta nada)
+    expect(m.llamadas).toEqual([]);
+    ver("visible");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(veces(m, "refrescar")).toBe(1);
+    almacen.detenerSondeo();
+    almacen.desuscribir();
+  });
+
+  it("sin conexión en vivo se revisa sola cada 30 s, y con la pestaña escondida no", async () => {
+    const { ver } = conPestana();
+    const { m, almacen } = await crear();
+    almacen.iniciarSondeo(); // enVivo = false: nunca conectó
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(veces(m, "lista")).toBe(2); // a los 30 y 60 s, como antes
+    ver("hidden");
+    m.llamadas.length = 0;
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(m.llamadas).toEqual([]);
+    almacen.detenerSondeo();
+  });
+
+  it("sin conexión en vivo y con el servidor caído, la revisión se espacia en vez de insistir cada 30 s", async () => {
+    conPestana();
+    const { m, almacen } = await crear();
+    m.respuestas.lista = () => {
+      throw new Error("sin servidor");
+    };
+    almacen.iniciarSondeo();
+    await vi.advanceTimersByTimeAsync(600_000); // 10 minutos
+    expect(veces(m, "lista")).toBeLessThanOrEqual(7); // antes: 20
+    expect(veces(m, "lista")).toBeGreaterThanOrEqual(3);
+    almacen.detenerSondeo();
+  });
+
+  it("si la conexión parpadea (10 reconexiones en 2 s) se pide una vez al instante y UNA más al cumplirse la pausa", async () => {
+    conPestana();
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    m.llamadas.length = 0;
+    for (let i = 0; i < 10; i++) {
+      m.dispara("BUS:DISCONNECT");
+      m.dispara("BUS:RECONNECT");
+      await vi.advanceTimersByTimeAsync(200);
+    }
+    expect(veces(m, "lista")).toBe(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(veces(m, "lista")).toBe(2); // lo perdido durante el parpadeo se trae igual
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(veces(m, "lista")).toBe(2);
+    almacen.desuscribir();
+  });
+
+  it("la red que vuelve con la pestaña escondida no pregunta: espera a que se vea", async () => {
+    const { ver } = conPestana();
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    almacen.iniciarSondeo();
+    ver("hidden");
+    m.llamadas.length = 0;
+    (globalThis as any).window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(m.llamadas).toEqual([]);
+    ver("visible");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(veces(m, "lista")).toBe(1);
+    almacen.detenerSondeo();
+    almacen.desuscribir();
+  });
+});
+
+describe("retroceso cuando el servidor tarda o falla", () => {
+  afterEach(() => {
+    delete (globalThis as any).document;
+  });
+
+  it("si los avisos fallan, se reintenta cada vez más espaciado y pocas veces, y al volver el servidor todo vuelve a la normalidad", async () => {
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    const salidas: number[] = [];
+    let fallar = true;
+    m.respuestas.refrescar = (a) => {
+      salidas.push(Date.now());
+      if (fallar) throw new Error("502");
+      return { filas: { conversaciones: [], fuera: a[4], total: 0, sin_leer_total: 0 }, hilo: null };
+    };
+    const t0 = Date.now();
+    avisoDelBus(m);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(salidas).toHaveLength(5); // 1 intento + 4 reintentos, no uno cada 1,5 s para siempre
+    const huecos = salidas.slice(1).map((t, i) => t - salidas[i]);
+    expect(huecos[0]).toBeGreaterThanOrEqual(3_000);
+    for (let i = 1; i < huecos.length; i++) expect(huecos[i]).toBeGreaterThan(huecos[i - 1]); // crece
+    expect(Math.max(...huecos)).toBeLessThanOrEqual(30_000);
+    expect(salidas[0] - t0).toBeLessThan(1_000); // el primero, sin demora
+    // El servidor se recupera: un aviso nuevo se atiende (tras la pausa que quedó) y la pausa vuelve a ser la de siempre.
+    fallar = false;
+    avisoDelBus(m, { conversacion_id: 11 });
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(salidas).toHaveLength(6);
+    salidas.length = 0;
+    avisoDelBus(m, { conversacion_id: 12 });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(salidas).toHaveLength(1);
+    almacen.desuscribir();
+  });
+
+  it("si el servidor tarda 3 s en contestar, la pausa pasa a ser el doble (6 s); con respuestas rápidas sigue siendo 1,5 s", async () => {
+    const { m, almacen } = await crear();
+    almacen.suscribir();
+    const salidas: number[] = [];
+    let tarda = 3_000;
+    m.respuestas.refrescar = async (a) => {
+      salidas.push(Date.now());
+      await new Promise((r) => setTimeout(r, tarda));
+      return { filas: { conversaciones: [], fuera: a[4], total: 0, sin_leer_total: 0 }, hilo: null };
+    };
+    avisoDelBus(m, { conversacion_id: 1 });
+    await vi.advanceTimersByTimeAsync(500);
+    avisoDelBus(m, { conversacion_id: 2 }); // llega mientras la primera tanda espera al servidor
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(salidas).toHaveLength(2);
+    expect(salidas[1] - salidas[0]).toBeGreaterThanOrEqual(6_000);
+    // El servidor se pone rápido (50 ms): otra vez 1,5 s entre tandas.
+    tarda = 50;
+    salidas.length = 0;
+    avisoDelBus(m, { conversacion_id: 3 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    avisoDelBus(m, { conversacion_id: 4 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    avisoDelBus(m, { conversacion_id: 5 });
+    await vi.advanceTimersByTimeAsync(400);
+    avisoDelBus(m, { conversacion_id: 6 });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(salidas.length).toBe(4);
+    expect(salidas[3] - salidas[2]).toBeLessThanOrEqual(1_600);
+    almacen.desuscribir();
+  });
+
+  it("un pulso que no contesta no se apila: mientras el anterior sigue en camino no sale otro", async () => {
+    conPestana();
+    const { m, almacen } = await crear();
+    m.respuestas.presencia = () => new Promise(() => {}); // nunca contesta
+    almacen.iniciarSondeo();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(veces(m, "presencia")).toBe(1);
+    await vi.advanceTimersByTimeAsync(60_000); // pasado el plazo (45 s) se da por perdido y se manda otro
+    expect(veces(m, "presencia")).toBeGreaterThanOrEqual(2);
+    almacen.detenerSondeo();
+  });
+
+  it("si el pulso falla, el siguiente tarda el doble cada vez (con tope), y al volver el servidor se normaliza", async () => {
+    conPestana();
+    const { m, almacen } = await crear();
+    let falla = true;
+    m.respuestas.presencia = () => {
+      if (falla) throw new Error("502");
+      return { presencia: {} };
+    };
+    almacen.iniciarSondeo();
+    await vi.advanceTimersByTimeAsync(300_000); // 5 minutos con el servidor caído
+    expect(veces(m, "presencia")).toBeLessThanOrEqual(5); // antes: 15
+    falla = false;
+    await vi.advanceTimersByTimeAsync(130_000);
+    m.llamadas.length = 0;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(veces(m, "presencia")).toBe(3); // otra vez cada 20 s
+    almacen.detenerSondeo();
+  });
+
+  it("dos pulsos iguales casi a la vez (un doble disparo) son uno; uno distinto (escribiendo) sí sale", async () => {
+    const { m, almacen } = await crear();
+    m.llamadas.length = 0;
+    almacen.latido();
+    almacen.latido();
+    expect(m.llamadas).toHaveLength(1);
+    almacen.latido(true);
+    expect(m.llamadas).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(0);
+    // Con un pulso reciente que salió bien, el de «volver a la pestaña» no se repite.
+    m.llamadas.length = 0;
+    await almacen.latido(false, { sinPasarDe: 10_000 });
+    expect(m.llamadas).toHaveLength(0);
+    vi.advanceTimersByTime(11_000);
+    await almacen.latido(false, { sinPasarDe: 10_000 });
+    expect(m.llamadas).toHaveLength(1);
+  });
+});
+
+describe("ayudas del sondeo (utilidades.js)", () => {
+  afterEach(() => {
+    delete (globalThis as any).document;
+  });
+
+  it("esperaConRetroceso: la base si todo va bien; el doble de lo que tardó; el doble por cada fallo; nunca más que el tope", async () => {
+    const { esperaConRetroceso } = (await import(/* @vite-ignore */ RUTA_UTILIDADES)) as any;
+    expect(esperaConRetroceso(1500)).toBe(1500);
+    expect(esperaConRetroceso(1500, { duracion: 500 })).toBe(1500); // un servidor sano: sin cambios
+    expect(esperaConRetroceso(1500, { duracion: 3000 })).toBe(6000);
+    expect(esperaConRetroceso(1500, { fallos: 1 })).toBe(3000);
+    expect(esperaConRetroceso(1500, { fallos: 3, tope: 30000 })).toBe(12000);
+    expect(esperaConRetroceso(1500, { fallos: 3 })).toBe(9000); // tope por omisión: 6 veces la base
+    expect(esperaConRetroceso(1500, { fallos: 50, tope: 30000 })).toBe(30000);
+    expect(esperaConRetroceso(20000, { fallos: 2 })).toBe(80000);
+    expect(esperaConRetroceso(20000, { fallos: 9 })).toBe(120000); // tope por omisión: 6 veces la base
+  });
+
+  it("RefrescoPeriodico (Resumen, Reparto y Conexiones): cada tanto con la pestaña a la vista, nada escondida, UNA al volver si ya tocaba", async () => {
+    const { RefrescoPeriodico } = (await import(/* @vite-ignore */ RUTA_UTILIDADES)) as any;
+    const { ver } = conPestana();
+    let llamadas = 0;
+    const refresco = new RefrescoPeriodico(() => llamadas++, 60_000);
+    refresco.iniciar();
+    refresco.iniciar(); // dos veces: un solo temporizador
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(llamadas).toBe(3); // a los 60, 120 y 180 s: como el setInterval de antes
+    ver("hidden");
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(llamadas).toBe(3); // escondida: ninguna
+    ver("visible");
+    expect(llamadas).toBe(4); // al volver, UNA enseguida (ya tocaba)
+    ver("hidden");
+    ver("visible");
+    expect(llamadas).toBe(4); // cambiar de pestaña a cada rato no multiplica
+    expect(vi.getTimerCount()).toBe(1);
+    refresco.detener();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(llamadas).toBe(4);
+  });
+
+  it("pestanaVisible: sin document (pruebas) se da por vista; escondida, no", async () => {
+    const { pestanaVisible } = (await import(/* @vite-ignore */ RUTA_UTILIDADES)) as any;
+    expect(pestanaVisible()).toBe(true);
+    (globalThis as any).document = { visibilityState: "hidden" };
+    expect(pestanaVisible()).toBe(false);
+    (globalThis as any).document = { visibilityState: "visible" };
+    expect(pestanaVisible()).toBe(true);
+  });
+});
