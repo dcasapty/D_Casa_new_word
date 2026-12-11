@@ -4810,6 +4810,59 @@
    ]
   },
   {
+   "id": "choferes-dar-de-alta",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Dar de alta a un chofer y darle su PIN",
+   "logras": "En Envíos › Choferes creas la ficha del chofer con su nombre y su celular y tocas «Dar un PIN nuevo»: sale un PIN de 6 números que se lo dictas. El chofer entra a /choferes en su celular con su número y ese PIN, y ahí escoge el suyo. Si pierde el PIN, tocas otra vez «Dar un PIN nuevo»; si se bloquea por equivocarse varias veces, tocas «Desbloquear»; si deja de trabajar con la tienda, tocas «Suspender» y su acceso se corta al instante.",
+   "nota": "Solo Gerencia. El chofer no es usuario de Odoo: no ve facturas, chats, ventas ni lo que se le debe, solo los pedidos listos para salir (zona y qué lleva) y, cuando toma uno, la dirección y el teléfono de ese pedido. Al suspenderlo, los pedidos que llevaba vuelven a estar disponibles.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "chofer nuevo",
+    "alta de chofer",
+    "pin del chofer",
+    "dar un pin",
+    "suspender chofer",
+    "choferes",
+    "repartidor",
+    "conductor",
+    "mis entregas"
+   ]
+  },
+  {
+   "id": "choferes-asignar-entrega",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Ver, asignar o soltar los pedidos que llevan los choferes",
+   "logras": "En Envíos › Entregas de los choferes ves los pedidos a domicilio que ya están listos para salir (la salida de bodega lista y el pedido pagado completo), quién lleva cada uno y cómo salió: entregado, no estuvo en casa o se devolvió, con su nota y su foto. Los choferes los ven en su celular y toman uno; tú también puedes tocar «Asignar a un chofer» para dárselo a alguien, «Soltar» para que vuelva a estar disponible, o «Volver a ofrecer» cuando el cliente no estuvo en casa.",
+   "nota": "Asignan, sueltan y vuelven a ofrecer Gerencia y la persona de la Zona de Ataque; los demás solo miran. Cada cambio queda en el libro de la entrega (quién, cuándo y su nota) y no se edita. «Se devolvió» solo avisa a Bodega y a Gerencia: no mueve inventario ni dinero, Bodega corrige a mano y Gerencia decide qué pasa con el viaje. Bodega puede despachar un pedido sin chofer.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_entregas_choferes"
+   },
+   "palabras": [
+    "entregas de los choferes",
+    "asignar chofer",
+    "quien lleva el pedido",
+    "pedido disponible",
+    "no estuvo en casa",
+    "se devolvio",
+    "pedido devuelto",
+    "soltar entrega",
+    "volver a ofrecer",
+    "viaje fallido",
+    "chofer"
+   ]
+  },
+  {
    "id": "envio-quien-recibe",
    "categoria": "vender",
    "tambien": [

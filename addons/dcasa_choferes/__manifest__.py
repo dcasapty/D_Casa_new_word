@@ -1,0 +1,44 @@
+{
+    'name': "D'CASA Panamá — Mis entregas (choferes)",
+    'summary': 'Una pantalla móvil solo para choferes: toman un pedido listo, ven adónde llevarlo y marcan cómo '
+               'salió, sin facturas, chats, ventas ni dinero',
+    'description': """
+Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFERES.md.
+
+* **El chofer no es usuario de Odoo.** Entra a ``/choferes`` con su celular y un PIN (el mismo patrón de ``/socios``:
+  PBKDF2 con la pimienta ``DCASA_PIN_PEPPER``, que no se rota nunca; PIN temporal que dicta Gerencia; candado por
+  intentos; el mismo mensaje para «no existe» y «PIN malo»). Suspenderlo corta su sesión al instante.
+* **Pedidos disponibles** (el reparto es mixto): aparece uno cuando la salida de bodega está lista, el pedido está
+  pagado completo y va a domicilio. El chofer ve la zona, los kilómetros (si Gerencia lo deja) y qué lleva (productos y
+  cantidades), **sin dinero**. Al tomarlo (un candado: dos choferes no toman el mismo) ve el nombre de pila, la
+  dirección, el teléfono, el WhatsApp y las rutas de Waze y Google Maps; al soltarlo o cerrarlo deja de verlos.
+* **Cómo salió**: entregado, no estuvo en casa o se devolvió, con nota y foto (sin EXIF). Cada cambio queda en un libro
+  que no se edita ni se borra (quién, cuándo, la nota). «Se devolvió» solo avisa a Bodega y a Gerencia: no mueve
+  inventario ni dinero.
+* **Gerencia y la persona de la Zona de Ataque** asignan, sueltan o vuelven a ofrecer un pedido (Envíos › Entregas de
+  los choferes); Gerencia da de alta a los choferes y les reinicia el PIN (Envíos › Choferes).
+* Lo que el chofer NUNCA ve: facturas, precios, chats, ventas, clientes que no sean de sus entregas tomadas, su saldo.
+* Fuera de esta fase (anotado en docs/CHOFERES.md): avisos push con app instalable y viajes por lote.
+""",
+    'version': '19.0.1.0.0',
+    'category': 'Inventory/Delivery',
+    'author': "D'CASA Panamá",
+    'website': 'https://dcasapty.com',
+    'license': 'LGPL-3',
+    # dcasa_ubicacion: la ficha de la entrega (dirección, referencia, quién recibe, Waze, Google Maps, foto de la
+    # casa); dcasa_barras: «salida lista» y «pagada completa» (el mismo criterio del panel de Bodega); dcasa_socios: el
+    # PIN y su candado; dcasa_zona_ataque: el rol de la persona de la Zona, que también asigna.
+    'depends': ['dcasa_base', 'dcasa_envios', 'dcasa_ubicacion', 'dcasa_barras', 'dcasa_socios', 'dcasa_zona_ataque',
+                'mail', 'sale_stock'],
+    'data': [
+        'security/ir.model.access.csv',
+        'security/choferes_security.xml',
+        'data/choferes_data.xml',
+        'views/chofer_views.xml',
+        'views/entrega_views.xml',
+        'wizard/asignar_views.xml',
+        'views/menus.xml',
+        'views/choferes_templates.xml',
+    ],
+    'installable': True,
+}

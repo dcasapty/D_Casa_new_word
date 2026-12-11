@@ -222,4 +222,13 @@ describe("qué se puede repetir", () => {
     expect(rutaParaRegistro(`/entrega/${secreto}`)).toBe("/entrega/:token");
     expect(rutaParaRegistro(`/es_419/entrega/${secreto}`)).toBe("/entrega/:token");
   });
+
+  it("el código del pedido de un chofer (/choferes/entrega/<código>) nunca va al registro", () => {
+    const codigo = "aBcDeFgHiJkL"; // 12 letras: TRAMO_TOKEN (16 o más) no lo tapaba
+    for (const sufijo of ["", "/tomar", "/marcar", "/fachada"]) {
+      expect(rutaParaRegistro(`/choferes/entrega/${codigo}${sufijo}`)).toBe("/choferes/entrega/:codigo");
+      expect(rutaParaRegistro(`/es/choferes/entrega/${codigo}${sufijo}`)).toBe("/choferes/entrega/:codigo");
+    }
+    expect(rutaParaRegistro("/choferes/entregas")).toBe("/choferes/entregas");
+  });
 });
