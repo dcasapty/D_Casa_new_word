@@ -269,8 +269,10 @@ WhatsApp va por la API oficial ([JUAN_CANALES.md](JUAN_CANALES.md)) y el puente 
 
 ## 10. Cuánto cuesta
 
-El contenedor del puente encendido todo el mes se midió en el CRM de origen en **≈ $1.50 a $2.00 al mes**,
-dentro del plan de Cloudflare que ya pagas. (La alarma que lo vigila cada 30 segundos no se ha medido aún;
+El contenedor del puente encendido todo el mes se midió en el CRM de origen (tamaño `lite`) en **≈ $1.50 a $2.00 al mes**,
+dentro del plan de Cloudflare que ya pagas. **Desde el 2026-12-11 el contenedor es `basic`** (decisión de la dueña, ver
+«El tamaño del contenedor» en el apéndice G): unos **$5 más al mes** (≈ $5.30 según la auditoría; la cifra exacta se ve en la
+factura de Cloudflare, no se midió aquí). (La alarma que lo vigila cada 30 segundos no se ha medido aún;
 se mirará a las 24 horas del primer despliegue.) La copia en R2 está apagada: si la enciendes, es otro recurso
 (centavos).
 
@@ -290,8 +292,8 @@ se mirará a las 24 horas del primer despliegue.) La copia en R2 está apagada: 
 6. **Cuánto dura como máximo el «escribiendo…» de cada burbuja**: hoy **5 segundos**. La otra instalación lo
    bajó a 3. Más corto = respuestas más ágiles y un poco más de aspecto de máquina. Recomendación: dejar 5
    mientras el número sea nuevo.
-7. **El tamaño del contenedor** (`lite`: el más pequeño y barato). Recomendación: seguir en `lite`; subir a
-   `basic` solo si el estado muestra mensajes en fila sin atender o el contenedor se apaga por memoria.
+7. **El tamaño del contenedor.** ~~`lite`, el más pequeño y barato~~ → **decidido el 2026-12-11: `basic`** (1/4 de procesador y
+   1 GiB, unos $5 más al mes). Motivo y cómo volver atrás: apéndice G, «El tamaño del contenedor».
 8. **Apagar la respuesta automática de WhatsApp Business** en el teléfono de ese número. Recomendación: sí,
    apagarla (si no, cada «Gracias por comunicarte…» calla al asistente en esa conversación).
 9. **Mensajes atrasados:** hoy el asistente contesta lo que llegó con hasta **2 horas** de atraso (regla de
@@ -366,6 +368,8 @@ Variables (en `puente-wa/wrangler.jsonc`): `PUENTE_ACTIVO`, `PUENTE_BASE_URL`, `
 valor vacío, negativo o raro vuelve a 15, nunca a «sin tope»; se queda en 15 hasta que la dueña encienda la Zona «sin
 tope»: entonces se pone `"0"` en `puente-wa/wrangler.jsonc` y se despliega el puente), `VERIFICAR_NUMERO_FRIO`
 («on»; «off» solo como salida de emergencia si WhatsApp cambia esa consulta y empieza a negar números buenos),
+`ESPERA_ARRANQUE_ENVIO_S` (desde el 2026-12-11; **15** de fábrica, máximo 20, **«0» = apagada**: cuánto espera un envío a que el
+contenedor termine de arrancar, ver apéndice G, «Qué pasa con un mensaje cuando el contenedor no contesta»),
 `ALERTA_MINUTOS`, `ALERTA_REAVISO_MINUTOS`, `COPIA_R2`, y desde el 2026-12-10 `SORDERA_ILEGIBLES` (5) y `SORDERA_MINUTOS` (10), `ALERTA_SIN_MENSAJES_MINUTOS` (**0 = apagada, y así viene**) con su horario `HORARIO_INICIO`/`HORARIO_FIN`/`HORARIO_DIAS`/`HORARIO_ZONA`. El chat de los avisos puede llamarse `ALERTA_TELEGRAM_CHAT` o `ALERTA_TELEGRAM_CHAT_ID` (como en Juan). El mínimo entre burbujas (1 s) no baja de eso aunque se
 configure menos.
 
@@ -494,7 +498,7 @@ la versión anterior tampoco se estorba con las tablas nuevas (simplemente no la
 | Un solo arranque del contenedor a la vez (la época nunca se desfasa) | Portado | `src/puente-do.ts` (`#arrancar`, `startAndWaitForPorts`) |
 | Escrituras de la sesión con 4 intentos (0, 1, 3, 6 s); un lote de llaves perdido → el contenedor sale con el código **75** y relee lo guardado; apagar espera las llaves en vuelo | Portado | `contenedor/lib/auth-remoto.mjs`, `lib/salida.mjs`, `nucleo.mjs`, `servidor.mjs` |
 | Detector de «conectado pero sordo» (ilegibles contra legibles, reinicia una vez, luego pide QR) | Portado | `contenedor/lib/ilegibles.mjs`, `src/sordera.ts` |
-| Tope del heap (`NODE_OPTIONS=--max-old-space-size=128`), reinicio ordenado por memoria (código **76**), descargas entrantes con tope de bytes y de tiempo | Portado (`instance_type` **sigue en `lite`**) | `contenedor/Dockerfile`, `nucleo.mjs`, `lib/entrante.mjs` |
+| Tope del heap (`NODE_OPTIONS=--max-old-space-size`; era 128 con `lite`, **512 con `basic`** desde el 2026-12-11), reinicio ordenado por memoria (código **76**), descargas entrantes con tope de bytes y de tiempo | Portado (`instance_type` pasó de `lite` a **`basic`** el 2026-12-11) | `contenedor/Dockerfile`, `nucleo.mjs`, `lib/entrante.mjs` |
 | Envío dudoso (`dudoso:true`) e `id_envio` para no repetir | Portado, **compatible hacia atrás** | `lib/envio.mjs`, `lib/contrato.mjs`, `src/puente-do.ts` |
 | Mensajes que Juan rechaza siempre: se apartan y se reintentan a mano | Portado (rutas nuevas) | `src/almacen.ts`, `src/puente-do.ts`, `src/router.ts` |
 | Vigilante paciente (gracia, «ocupado», martillo solo sin conexión ni progreso) | Portado, **conservando** «bloqueada» y «vinculando» de D'CASA | `src/comun.ts`, `src/vigilancia.ts` |
@@ -520,18 +524,100 @@ la versión anterior tampoco se estorba con las tablas nuevas (simplemente no la
 | Código | Cuándo | Qué hace el Durable Object |
 |---|---|---|
 | **75** | Un lote de **llaves** no se pudo guardar tras 4 intentos | Lo anota como «salida propia», lo levanta en ≤ 30 s con época nueva y la sesión guardada (**sin QR**) |
-| **76** | Memoria al 85 % del tope (≈ 217 MB en `lite`) en 2 vigilancias seguidas; espera un momento sin envíos (2 min como mucho) | Igual |
+| **76** | Memoria al 85 % del tope del contenedor (≈ 870 MB en `basic`; eran ≈ 217 MB en `lite`) en 2 vigilancias seguidas; espera un momento sin envíos (2 min como mucho) | Igual |
 | 137 | Lo mató la plataforma (memoria) | Se cuenta como arranque; el aviso «bucle» trae la memoria que llevaba |
 
 Un 409 («ya no soy el escritor») sigue por su camino de siempre: el contenedor se retira y el Worker levanta el vigente.
 
-### Pasar a `basic` (lo decide la dueña; ≈ $5.30 más al mes)
+### El tamaño del contenedor: `basic` desde el 2026-12-11 (antes `lite`)
 
-`estado_del_whatsapp`/`GET /api/estado` dice con datos si hace falta: varias salidas propias **76** en pocos días,
-`metricas.memoria.rssMaximoMB` cerca de 217, o salidas **137** aun con el tope del heap. El cambio son dos líneas en el
-**mismo** commit: `instance_type` en `puente-wa/wrangler.jsonc` (los dos entornos) y `--max-old-space-size` a la mitad de la
-memoria nueva (512 con 1 GiB) en `puente-wa/contenedor/Dockerfile`; la prueba de `test/despliegue.test.ts` que hoy exige 96–128
-se cambia con ellos. El umbral del 85 % se ajusta solo (se calcula sobre el tope que lee).
+**Qué cambió.** `instance_type` de `puente-wa/wrangler.jsonc` pasó de `lite` (1/16 de procesador, 256 MiB, 2 GB) a `basic` (1/4 de
+procesador, 1 GiB, 4 GB), en producción **y** en staging (el ensayo prueba lo que se despliega). En el **mismo** commit,
+`--max-old-space-size` de `puente-wa/contenedor/Dockerfile` pasó de 128 a **512** (la mitad de la memoria nueva), y
+`test/despliegue.test.ts` ahora exige que el tope del heap sea a lo más la mitad de la memoria del `instance_type` (y no menos
+de la cuarta parte), y que producción y staging tengan el mismo tipo: nadie puede cambiar una cosa sin la otra. El umbral del
+reinicio por memoria (85 %) no se tocó: se calcula sobre el tope que lee el contenedor (≈ 870 MB ahora). El aviso de «bucle» de
+Telegram dice «la caja se quedó chica» solo con un 137 y más de 800 MB de pico (`MEMORIA_CERCA_DEL_TOPE_MB` en `src/alarmas.ts`).
+Los topes de archivos entrantes (≤ 12 MB) **no** se subieron: cambiarlos es otra decisión.
+
+**Por qué (la dueña lo aprobó el 2026-12-11).** El 10-dic el panel de Cloudflare mostró «There is no container instance that can
+be provided to this Durable Object» unos 30 s al reiniciarse el contenedor, y 23 salidas del contenedor sin motivo claro, con
+~123 MB en uso de 256. El 11-dic, 4 de 5 primeros mensajes de la Zona de Ataque quedaron «por enviar» («el Worker no respondió»)
+mientras el contenedor arrancaba. Un `lite` carga Baileys y abre la sesión con 1/16 de procesador: tarda más de lo que el Worker
+espera el puerto (20 s) y deja poco margen de memoria. Con 4 veces más procesador y memoria, el arranque en frío es más corto y
+el contenedor no vive rozando su tope. **No se puede probar aquí** (no hay Cloudflare real ni WhatsApp): la mejora se mide
+después de desplegar (ver abajo).
+
+**Qué se ve al desplegar.** Con la política `default`, cambiar `instance_type` es un cambio permitido: `wrangler deploy` sube el
+Worker nuevo (que queda activo primero) y Cloudflare hace un *rollout* que reemplaza el contenedor por uno `basic` (documentación de
+Cloudflare, «Rollouts»: «Rollouts do not change Durable Object storage»). Arranque normal, relee la sesión guardada, **sin QR**: el
+tamaño de la caja no toca la sesión, que vive en el Durable Object. Habrá un corte de ~1 minuto, como en cualquier despliegue del
+puente, y es justo la ventana en la que el envío espera ahora hasta 15 s (siguiente sección). El despliegue dice «listo» cuando el
+rollout *empezó*, no cuando terminó: se confirma en `GET /api/estado` (`limiteVcpu` 0.25). No cambia la política de planificación
+(`default`, inmutable) ni `max_instances` (1).
+
+**Cómo medir que sirvió** (`GET /api/estado`): `contenedor.metricas.cpu.limiteVcpu` debe decir `0.25` y
+`contenedor.metricas.memoria.limiteMB` ≈ 1024; `ultimas_metricas.rssMaximoMB` y `latido.salidasPropias` (códigos 75/76),
+`latido.arranquesContenedor` y `latido.arranquesUltimaHora` muestran si sigue habiendo reinicios, y `latido.ultimaSalida` dice el
+código de la última. En Cloudflare, «no container instance» o «contenedor abajo: código …» en los registros de `dcasa-puente-wa`.
+
+**Cómo volver atrás.** Dos líneas en el **mismo** commit (si no, la prueba falla): `instance_type: "lite"` en los dos entornos de
+`puente-wa/wrangler.jsonc` y `ENV NODE_OPTIONS=--max-old-space-size=128` en `puente-wa/contenedor/Dockerfile`; y revertir
+`MEMORIA_CERCA_DEL_TOPE_MB` (200) en `src/alarmas.ts` con su prueba. Después, `desplegar-puente.yml`. La sesión no se pierde.
+
+### Qué pasa con un mensaje cuando el contenedor no contesta (2026-12-11)
+
+**El camino de un mensaje que sale** (Zona de Ataque, vendedoras, Juan): Odoo → Worker `juan` (`POST /odoo/enviar`; Odoo le da **25 s**,
+`cliente_worker.py`) → Worker del puente (`POST /api/enviar`, por service binding y **sin plazo propio**) → Durable Object (topes:
+reserva el cupo) → arranca el contenedor si hace falta → contenedor (`POST /enviar`) → Baileys. El estado del mensaje en Odoo lo decide la
+respuesta del puente (esta tabla es solo del lado del puente; Odoo ya reintenta solo y no se tocó):
+
+| Qué pasa | Qué contesta el puente | Cupo de los topes | Mensaje en Odoo |
+|---|---|---|---|
+| Todo listo | 200 con los ids | se gasta lo que salió | «enviado» |
+| Cloudflare no le da instancia al contenedor («no container instance»; con `max_instances: 1` pasa mientras suelta el anterior, ~30 s el 10-dic) | **Reintenta cada 3 s dentro de 15 s.** Si no aparece: **503** `reintentar_en_s: 30` | se devuelve (seguro no salió) | «por enviar» |
+| El contenedor arranca en frío y el puerto tarda | Espera hasta 15 s **en total**; pasado eso **503** («sigue arrancando después de 15 s») y **el arranque sigue en segundo plano**: el próximo envío lo encuentra listo | se devuelve | «por enviar» |
+| El contenedor ya está pero WhatsApp todavía abre la sesión (409 `estado: "arrancando"`) | Repite cada 3 s dentro de los mismos 15 s; si abre, sale. Si no, el **409** de siempre | se devuelve | «por enviar» |
+| Conexión «cerrada», «esperando-qr», «desvinculada» o «bloqueada» (409) | **No espera** (no se arregla en 3 s): 409 al momento | se devuelve | «por enviar» (si nunca vuelve, sigue el reloj de Odoo) |
+| El puerto no abre o el contenedor se cae al empezar | 503 al momento (la vigilancia lo levanta en ≤ 30 s) | se devuelve | «por enviar» |
+| Se corta a mitad del envío | 502 `dudoso: true` (puede haber salido) | se devuelve | lo decide Juan/Odoo; **no** se repite a ciegas |
+| Tope de envíos (429) | 429, sin cambios | no se gasta | ver Odoo (tope de personas nuevas = «fallido», sin reintento) |
+
+**Por qué 15 s.** Antes la librería esperaba 8 s a la instancia y hasta 20 s al puerto (≈ 28 s): más de los 25 s de Odoo. Odoo veía «el
+Worker no respondió» sin saber si el mensaje salió (eso fue lo de los 4 de 5 primeros mensajes del 11-dic). Ahora hay **un solo reloj**:
+o el contenedor está listo en 15 s y el mensaje sale, o se contesta un 503/409 claro de «seguro no salió» antes de que Odoo se rinda; lo
+que queda de sus 25 s alcanza para mandar (la comprobación de un primer contacto puede tomar hasta 10 s). Si el contenedor tarda más, el
+mensaje se queda «por enviar» y Odoo lo reintenta solo cada 5 min (no antes de 2 min) hasta 12 veces (~1 hora) antes de ponerlo «fallido»
+y a la vista; con el mismo `id_envio` el Worker `juan` no lo manda dos veces.
+
+**Cómo apagarlo o cambiarlo.** `ESPERA_ARRANQUE_ENVIO_S` en `puente-wa/wrangler.jsonc` (los dos entornos): «0» = como antes del
+2026-12-11 (arrancar y, si falla, 503 al momento); un número entero de segundos hasta 20 (más se recorta a 20: Odoo se rinde a los 25);
+vacío o raro vuelve a 15. Los reintentos solo cubren las fallas pasajeras («no container instance», «too many containers per second»).
+
+**Lo que NO cambió:** el protocolo con Odoo y Juan (mismos códigos y cuerpos; `reintentar_en_s` sigue en 30), las respuestas 429 de
+tope (ni su espera de hasta 20 s por minuto), la vigilancia cada 30 s ni el arranque de la vigilancia (siguen con los tiempos de la
+librería), `fotoPerfil`, `presencia` y `qr`. Pruebas: `puente-wa/test/envio-arranque.test.ts` (13, con reloj falso), el contrato del
+409 «arrancando» entre el núcleo y el Durable Object en `test/integracion.test.ts`, y `test/comun.test.ts`.
+
+**Lo que NO se puede probar aquí** (hace falta Cloudflare y WhatsApp de verdad): cuánto tarda de verdad la instancia nueva, si el error
+llega con el texto «no container instance» exacto de `@cloudflare/containers` 0.3.7 (se imitó con el texto de la librería) y cuánto
+tarda Baileys en abrir la sesión en un `basic`. Se mide en el ensayo (staging) y en las primeras noches: en los registros de
+`dcasa-puente-wa`, «envío: Cloudflare todavía no le da instancia al contenedor» (cada reintento) y «contenedor arriba».
+
+### ¿La sesión de WhatsApp ya vinculada sigue sirviendo tras un reinicio o un despliegue? (2026-12-11)
+
+**Sí, sin escanear otra vez, y el cambio de `lite` a `basic` no la toca:** la sesión vive **cifrada en el SQLite del Durable Object**
+(`WA_SESION_CLAVE` no se cambia), no en el contenedor (su disco se descarta). Cada arranque del contenedor la relee con la época
+nueva. Lo que **sí** prueban las pruebas: que una sesión guardada «de antes» (812 pre-keys, copia, topes, diario, época 7) se lee
+igual con el código nuevo (`test/compat-sesion.test.ts`); que tras `matar()` el contenedor reconecta con las credenciales guardadas y
+`credencialesVenianDeAlmacen: true` (`test/integracion.test.ts`, «tras un reinicio del contenedor reconecta con la sesión guardada: sin
+QR»); que un contenedor viejo no puede pisarla (época); y el cifrado y el recifrado (`cifrado.test.ts`, `almacen.test.ts`). **Lo que NO
+se puede probar sin un WhatsApp real:** que WhatsApp acepte esa sesión (no la haya cerrado el teléfono, ni pasado días sin abrirse) y
+cuánto tarda en abrir en el `basic`. Si el teléfono la perdió, se ve como «Necesita QR» (sección 7).
+
+**`LIMITE_FRIOS_DIA`** está en **`"0"`** (sin tope de personas nuevas) en producción y en staging, desde el 2026-12-11; una prueba lo
+exige (`despliegue.test.ts`) y otra comprueba que un valor vacío, negativo o raro vuelve a 15 y nunca a «sin tope» (`puente-do.test.ts`).
+Los demás topes siguen: por minuto (10), por día (400) y por destinatario por hora (30).
 
 ### Trampas aprendidas (ya cubiertas con prueba; no «simplificar»)
 
@@ -565,10 +651,10 @@ se cambia con ellos. El umbral del 85 % se ajusta solo (se calcula sobre el tope
 - **Odoo (Conversaciones › Conexiones) y Brian/MCP**: aviso «quedaron apartados N mensajes» con el botón «Reintentar los
   mensajes apartados», y que `estado_del_whatsapp` muestre `pendientes_apartados`, `lectura` (sordo), `ocupado`, la memoria
   (`metricas`) y las salidas propias. Hoy todo eso se ve por `GET /api/estado`.
-- **Dueña**: decidir si algún día se enciende «sin mensajes» (hoy apagada) y si se pasa a `basic` (solo con datos).
+- **Dueña**: decidir si algún día se enciende «sin mensajes» (hoy apagada). (Lo de pasar a `basic` ya se decidió: 2026-12-11.)
 
 ### Pendiente de medir con WhatsApp de verdad (en staging, con un número de pruebas)
 
 Que el detector vea los ilegibles reales (en las pruebas se imitan el «stub» y el registro de Baileys), cuánto tarda la sesión
-en recuperarse tras una salida 75, cuánta memoria marca un día real con el tope de 128 MB, y la prueba de carga con una vuelta
+en recuperarse tras una salida 75, cuánta memoria marca un día real con el tope del heap (512 MB desde el paso a `basic`; eran 128), y la prueba de carga con una vuelta
 real de un corte largo (`test/carga.test.ts` es simulada).

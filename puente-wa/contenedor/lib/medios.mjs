@@ -13,9 +13,10 @@ const MB = 1024 * 1024;
 export const LIMITE_SALIENTE = Object.freeze({ imagen: 6 * MB, documento: 12 * MB });
 
 /**
- * Tope por archivo que se RECIBE (cliente → Juan). El contenedor `lite` tiene
- * 256 MiB: un archivo de 12 MB pasa por memoria varias veces (descarga, base64,
- * JSON), así que no se sube de aquí sin subir el tamaño del contenedor.
+ * Tope por archivo que se RECIBE (cliente → Juan). Se fijó con el contenedor
+ * `lite` (256 MiB): un archivo de 12 MB pasa por memoria varias veces (descarga, base64,
+ * JSON). Con `basic` (1 GiB, desde el 2026-12-11) sobra margen, pero NO se subió: eso
+ * cambia lo que Juan recibe y es decisión de la dueña, no del tamaño de la caja.
  */
 export const LIMITE_ENTRANTE = Object.freeze({
   imagen: 10 * MB,

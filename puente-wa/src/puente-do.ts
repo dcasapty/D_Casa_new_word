@@ -44,8 +44,10 @@ import {
   PROGRESO_VIGENTE_MS,
   REINICIAR_SIN_PROGRESO_MS,
   TOPE_ESTADO_VIGILANCIA_MS,
+  PAUSA_ARRANQUE_ENVIO_MS,
   VIGILANCIA_S,
   derivarTokenContenedor,
+  leerEsperaArranqueEnvioMs,
   latidoVencido,
   reinicioPedido,
   veredictoDeSalud,
@@ -72,6 +74,38 @@ const MANTENIMIENTO_CADA_MS = HORA_MS;
 
 /** Cuántos pendientes se intentan entregar por vigilancia. */
 const PENDIENTES_POR_VIGILANCIA = 10;
+
+/**
+ * Fallas de arranque que valen otro intento: Cloudflare todavía no tiene una instancia para este Durable Object (p. ej. mientras
+ * suelta la del contenedor anterior: solo se permite una) o limita los arranques por segundo. Cualquier otra (el puerto no abrió,
+ * el contenedor se cayó al empezar) no se arregla esperando 3 s: se contesta ya y la vigilancia lo levanta.
+ */
+const FALLA_DE_ARRANQUE_PASAJERA = /no container instance|too many containers per second/i;
+
+/**
+ * Espera `promesa`, pero no más de `ms`: pasado ese tiempo rechaza. La promesa SIGUE su camino (el arranque del contenedor lo
+ * comparten la vigilancia y los demás envíos: no se cancela porque uno se cansó de esperar).
+ */
+function conTope<T>(promesa: Promise<T>, ms: number, queEsperaba: string): Promise<T> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const tope = new Promise<never>((_, rechazar) => {
+    reloj = setTimeout(() => rechazar(new Error(queEsperaba)), Math.max(ms, 0));
+  });
+  // Si el tiempo se acabó y más tarde la promesa falla, ya no hay quien la espere: que no quede como rechazo sin atender.
+  promesa.catch(() => {});
+  return Promise.race([promesa, tope]).finally(() => clearTimeout(reloj));
+}
+
+const pausa = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** ¿El 409 del contenedor es «todavía abriendo la sesión» (`estado: "arrancando"`)? */
+function conectandoConWhatsApp(textoDeLaRespuesta: string): boolean {
+  try {
+    return JSON.parse(textoDeLaRespuesta)?.estado === "arrancando";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Cuántas veces puede fallar un mismo pendiente antes de que deje de tapar a los que vienen detrás (2026-12-10). Con la
@@ -896,33 +930,42 @@ export class PuenteWa extends Container<Env> {
     // WhatsApp. Si no lo tiene no sale nada, y lo reservado se devuelve (no gasta el tope de personas nuevas).
     const verificar = frio && this.env.VERIFICAR_NUMERO_FRIO !== "off";
     // Primero se arranca (y aparte): `containerFetch` DEVUELVE un 500/503 si el arranque falla en vez de lanzar, así que un
-    // `try/catch` alrededor no lo vería. Si no arrancó, seguro que no salió nada: se puede reintentar.
-    try {
-      await this.#arrancar();
-    } catch (e) {
+    // `try/catch` alrededor no lo vería. Si no arrancó, seguro que no salió nada: se puede reintentar. Un solo reloj para todo
+    // el arranque (`ESPERA_ARRANQUE_ENVIO_S`), que también cubre «el contenedor ya está pero WhatsApp todavía conecta».
+    const espera = leerEsperaArranqueEnvioMs(this.env);
+    const limite = Date.now() + espera;
+    const arranque = await this.#arrancarParaEnviar(espera, limite);
+    if (!arranque.ok) {
       alm.liberarEnvios(reservados);
-      return {
-        status: 503,
-        cuerpo: { error: `El contenedor no arrancó: ${enmascarar(e instanceof Error ? e.message : String(e))}`, reintentar_en_s: 30 },
-      };
+      return { status: 503, cuerpo: { error: `El contenedor no arrancó: ${arranque.error}`, reintentar_en_s: 30 } };
     }
     let respuesta: Response;
-    try {
-      respuesta = await this.containerFetch("http://contenedor/enviar", {
-        method: "POST",
-        headers: { "content-type": "application/json", ...(verificar ? { "x-wa-frio": "1" } : {}) },
-        body: cuerpoTexto,
-      });
-    } catch (e) {
-      alm.liberarEnvios(reservados);
-      // Se cortó a mitad: quizás después de mandarlo. `dudoso`: quien llama sabe que NO debe repetirlo a ciegas.
-      return {
-        status: 502,
-        cuerpo: { error: `El contenedor no contestó: ${enmascarar(e instanceof Error ? e.message : String(e))}`, dudoso: true },
-      };
+    let texto: string;
+    for (;;) {
+      try {
+        respuesta = await this.containerFetch("http://contenedor/enviar", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(verificar ? { "x-wa-frio": "1" } : {}) },
+          body: cuerpoTexto,
+        });
+      } catch (e) {
+        alm.liberarEnvios(reservados);
+        // Se cortó a mitad: quizás después de mandarlo. `dudoso`: quien llama sabe que NO debe repetirlo a ciegas.
+        return {
+          status: 502,
+          cuerpo: { error: `El contenedor no contestó: ${enmascarar(e instanceof Error ? e.message : String(e))}`, dudoso: true },
+        };
+      }
+      texto = await respuesta.text();
+      // Recién arrancado, el contenedor contesta 409 «No hay conexión con WhatsApp» con `estado: "arrancando"` mientras abre la
+      // sesión guardada (unos segundos). Lo dice ANTES de tocar nada, así que repetir es seguro (no puede salir dos veces). Solo
+      // «arrancando»: una conexión «cerrada» o «esperando-qr» no se arregla esperando 3 s, y esa se contesta como siempre.
+      if (espera > 0 && respuesta.status === 409 && conectandoConWhatsApp(texto) && limite - Date.now() > PAUSA_ARRANQUE_ENVIO_MS) {
+        await pausa(PAUSA_ARRANQUE_ENVIO_MS);
+        continue;
+      }
+      break;
     }
-
-    const texto = await respuesta.text();
     let cuerpo: any;
     try {
       cuerpo = JSON.parse(texto);
@@ -937,6 +980,29 @@ export class PuenteWa extends Container<Env> {
     const anotar = dudoso ? [...ids, dudoso] : ids;
     if (anotar.length) alm.anotarEnviados(anotar);
     return { status: respuesta.status, cuerpo };
+  }
+
+  /**
+   * Arranca el contenedor para un envío, con paciencia pero con tope (`espera` ms, hasta `limite`: un solo reloj para todo el arranque). Una
+   * falla pasajera (sin instancia todavía, ver `FALLA_DE_ARRANQUE_PASAJERA`) se reintenta tras una pausa corta; cualquier otra, o
+   * quedarse sin margen, devuelve `ok: false` sin esperar más. Si el tiempo se acaba con el arranque a medias, el arranque sigue
+   * en segundo plano (el próximo envío o la vigilancia lo encuentran en marcha).
+   */
+  async #arrancarParaEnviar(espera: number, limite: number): Promise<{ ok: true } | { ok: false; error: string }> {
+    for (;;) {
+      let error: string;
+      try {
+        // `espera` 0 = apagada (`ESPERA_ARRANQUE_ENVIO_S`): como antes, sin reloj propio ni reintentos.
+        await (espera > 0 ? conTope(this.#arrancar(), limite - Date.now(), `sigue arrancando después de ${Math.round(espera / 1000)} s (se le sigue esperando en segundo plano)`) : this.#arrancar());
+        return { ok: true };
+      } catch (e) {
+        error = enmascarar(e instanceof Error ? e.message : String(e));
+      }
+      if (espera === 0) return { ok: false, error };
+      if (!FALLA_DE_ARRANQUE_PASAJERA.test(error) || limite - Date.now() <= PAUSA_ARRANQUE_ENVIO_MS) return { ok: false, error };
+      console.log("envío: Cloudflare todavía no le da instancia al contenedor; se reintenta en un momento");
+      await pausa(PAUSA_ARRANQUE_ENVIO_MS);
+    }
   }
 
   /** La foto de perfil de quien escribe (la pide el Worker de Juan). No cuenta para los topes: no escribe nada. */
