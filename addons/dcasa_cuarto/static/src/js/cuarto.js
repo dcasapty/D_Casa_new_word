@@ -13,6 +13,9 @@
  *     vista con /reintentar en vez de gastar otra.
  *   · Turnstile (si el sitio lo tiene) se resuelve antes de la espera, con la acción `previsualiza_cuarto`.
  *
+ *   · En el resultado, el botón principal es «Agregar al carrito» (formulario; ver `DcasaCuartoAgregar`) y WhatsApp es
+ *     secundario (la dueña, 2026-12-11).
+ *
  * Nada de la foto se guarda en el navegador (ni localStorage ni el historial): solo vive en memoria hasta enviarla.
  */
 import { Interaction } from "@web/public/interaction";
@@ -655,7 +658,56 @@ export class DcasaCuartoResultado extends Interaction {
     }
 }
 
+/**
+ * En la página del resultado: «Agregar al carrito» (el botón principal; es un formulario que funciona sin JavaScript).
+ * Con JavaScript, el botón queda deshabilitado y dice «Agregando…» desde el primer toque: un segundo toque no puede
+ * sumar otra unidad al carrito mientras el servidor contesta. Si la persona vuelve atrás (el navegador guarda la página),
+ * el botón regresa a su estado.
+ */
+export const TEXTO_AGREGANDO = "Agregando…";
+
+export class DcasaCuartoAgregar extends Interaction {
+    static selector = ".o_dcasa_cuarto_agregar";
+    dynamicContent = {
+        _root: { "t-on-submit": this.alEnviar },
+        _window: { "t-on-pageshow.noUpdate": this.alVolver },
+    };
+
+    setup() {
+        this.enviado = false;
+        this.boton = this.el.querySelector('button[type="submit"]');
+        this.textoOriginal = this.boton?.textContent;
+    }
+
+    alEnviar(ev) {
+        if (this.enviado) {
+            ev.preventDefault(); // ya se envió: un segundo envío sumaría otra unidad
+            return;
+        }
+        this.enviado = true;
+        // Después del envío (no durante el evento): deshabilitar el botón dentro del propio «submit» podría cancelar el
+        // formulario en algunos navegadores.
+        setTimeout(() => {
+            if (this.boton) {
+                this.boton.disabled = true;
+                this.boton.setAttribute("aria-busy", "true");
+                this.boton.textContent = TEXTO_AGREGANDO;
+            }
+        });
+    }
+
+    alVolver(ev) {
+        if (ev.persisted && this.boton) {
+            this.enviado = false;
+            this.boton.disabled = false;
+            this.boton.removeAttribute("aria-busy");
+            this.boton.textContent = this.textoOriginal;
+        }
+    }
+}
+
 const interacciones = registry.category("public.interactions");
 interacciones.add("dcasa_cuarto.formulario", DcasaCuarto);
 interacciones.add("dcasa_cuarto.compartir", DcasaCuartoCompartir);
 interacciones.add("dcasa_cuarto.resultado", DcasaCuartoResultado);
+interacciones.add("dcasa_cuarto.agregar", DcasaCuartoAgregar);

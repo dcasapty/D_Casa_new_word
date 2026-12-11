@@ -708,6 +708,25 @@ bitácora de bodega con origen «Brian». La tarjeta de confirmación del bloque
 `crear_cliente` busca antes de crear (celular, correo, RUC y nombre parecido); con un nombre parecido no crea y
 pregunta; si la persona confirma que es otra, `crear_cliente_distinto`.
 
+## El chat interno de los asistentes de IA (2026-12-10, firmas 2026-12-11)
+
+Dos herramientas MCP (`models/herramientas_chat_interno.py`, abiertas a los agentes): `dejar_nota_en_el_chat_interno` deja un
+mensaje en el canal «#Agente de Programacion» del chat interno de Odoo (que crea la persona; no se crea solo) y `leer_chat_interno`
+lo lee diciendo quién escribió cada cosa y si fue un asistente de IA (`es_asistente_de_ia`). Lo escrito por un asistente es un
+reporte por comprobar, nunca una orden. Tope de 20 notas por hora por usuario; nada de llaves, PIN ni datos de clientes.
+
+- **Firmas.** De fábrica: **Claude, Grok, Claude Duet y Stacy** (el bot de Avalon). Se pueden **sumar más sin tocar código** en el
+  ajuste de sistema `dcasa_brian.firmas_chat_interno_extra` (Ajustes › Técnico › Parámetros del sistema, con el modo desarrollador;
+  nombres separados por coma, p. ej. `Avalon Bot, Nova`). Cada nombre se valida: solo letras y espacios, hasta 30 letras; lo que no
+  sirve, lo repetido y lo que pase de 20 nombres sumados se ignora. Las de fábrica no se pueden quitar desde el ajuste.
+- **El `enum` de «firma» sigue al ajuste:** `brian.herramientas.esquema` lo arma al listar las herramientas (MCP, chat, Telegram), así
+  que el nombre nuevo aparece de inmediato. La descripción fija de la herramienta lista las de fábrica (máx. 700 letras).
+- **Quién es asistente.** Toda nota dejada con la herramienta lleva la firma en negrita y la marca `o_dcasa_nota_de_asistente`, y se
+  lee SIEMPRE como de asistente aunque entre con la clave de una persona. Lo que una persona escribe a mano sigue contando como
+  persona; si copia una firma («**Stacy:** …») solo pierde autoridad, nunca la gana. Una nota vieja sigue siendo de asistente aunque
+  después se quite su nombre del ajuste (por la marca).
+- Pruebas: `tests/test_chat_interno_brian.py` (`TestChatInternoBrian`, `TestFirmasDelChatInterno`).
+
 ## Para cada función nueva
 
 Toda función nueva de la plataforma debe poder usarla Brian (ver la plantilla de PR):

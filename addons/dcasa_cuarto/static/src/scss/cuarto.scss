@@ -577,7 +577,31 @@ body:has(.o_dcasa_cuarto_pagina) .o_dcasa_wa_float {
     }
 }
 
-// Un solo botón lleno (WhatsApp, la regla de la marca); lo demás, de a dos por fila.
+// Un solo botón lleno, el principal: «Agregar al carrito» y luego «Ir a pagar» (la regla de la marca; WhatsApp ya no es
+// el principal). Lo demás, de contorno y de a dos por fila.
+.o_dcasa_cuarto_agregar {
+    display: flex;
+
+    .btn {
+        flex: 1 1 auto;
+    }
+}
+
+.o_dcasa_cuarto_agregado {
+    margin: 0;
+    padding: .75rem 1rem;
+    border-left: 4px solid $dcasa-cuarto-azul;
+    background: $dcasa-cuarto-hueso;
+    color: $dcasa-cuarto-navy;
+    font-weight: 600;
+}
+
+// El aviso de «elige medida o color» va pegado al botón, sin el aire de una nota suelta.
+.o_dcasa_cuarto_acciones .o_dcasa_cuarto_elige {
+    margin: -.25rem 0 0;
+    font-size: .9rem;
+}
+
 .o_dcasa_cuarto_secundarias {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

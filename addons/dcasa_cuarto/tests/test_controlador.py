@@ -116,7 +116,7 @@ class TestPaginasDelCuarto(HttpCase):
         clave = self._vista_lista()
         r = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}')
         self.assertEqual(r.status_code, 200)
-        for esperado in ('Así quedaría', 'Antes', 'Imagen ilustrativa generada con IA', 'Comprar ahora',
+        for esperado in ('Así quedaría', 'Antes', 'Imagen ilustrativa generada con IA', 'Agregar al carrito',
                          'Pedirla por WhatsApp', 'Probar otra cama', 'Descargar', 'Compartir',
                          f'/imagen/{clave}/despues'):
             self.assertIn(esperado, r.text)
@@ -139,7 +139,7 @@ class TestPaginasDelCuarto(HttpCase):
         r = self.url_open('/previsualiza-tu-cuarto/resultado/clave-inventada')
         self.assertEqual(r.status_code, 200)
         self.assertIn('ya no está disponible', r.text)
-        self.assertNotIn('Comprar ahora', r.text)
+        self.assertNotIn('Agregar al carrito', r.text)
 
     def test_apagado_las_imagenes_tampoco_se_sirven(self):
         clave = self._vista_lista()
@@ -227,14 +227,124 @@ class TestPaginasDelCuarto(HttpCase):
         self.assertRegex(sin, r'class="o_dcasa_cuarto_elegida"[^>]*hidden')
         self.assertRegex(sin, r'class="o_dcasa_cuarto_lista"(?![^>]*hidden)')
 
-    def test_el_resultado_pone_primero_el_despues_y_whatsapp_es_el_unico_boton_lleno(self):
+    def test_el_resultado_pone_primero_el_despues_y_agregar_al_carrito_es_el_unico_boton_lleno(self):
+        """La dueña (2026-12-11): el botón principal es comprar («Agregar al carrito»), no WhatsApp, que pasa a ser
+        un botón de contorno (secundario). El amarillo no aparece: azul sobre fondo claro."""
         clave = self._vista_lista()
         html = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
         self.assertLess(html.index(f'/imagen/{clave}/despues'), html.index(f'/imagen/{clave}/antes'))
         self.assertLess(html.index('Imagen ilustrativa generada con IA'), html.index(f'/imagen/{clave}/antes'))
         llenos = re.findall(r'class="btn btn-primary[^"]*"[^>]*>\s*(?:<i[^>]*>\s*)?(?:</i>)?\s*([^<]+)', html)
-        self.assertEqual([t.strip() for t in llenos], ['Pedirla por WhatsApp'])
+        self.assertEqual([t.strip() for t in llenos], ['Agregar al carrito'])
         self.assertIn(f'/previsualiza-tu-cuarto?desde={clave}', html)
+        # WhatsApp sigue ahí, pero de contorno y después del botón principal; ya no hay «Comprar ahora».
+        self.assertRegex(html, r'class="btn btn-outline-primary o_dcasa_cuarto_whatsapp"')
+        self.assertLess(html.index('Agregar al carrito'), html.index('Pedirla por WhatsApp'))
+        self.assertNotIn('Comprar ahora', html)
+        self.assertNotIn('btn-warning', html)
+        self.assertNotIn('Ir a pagar', html, 'sin nada en el carrito todavía no se ofrece pagar')
+
+    def _token_de_la_pagina(self, clave):
+        html = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        return re.search(r'name="csrf_token" value=[\'"]([^\'"]+)', html).group(1)
+
+    def _lineas_del_carrito(self, producto=None):
+        producto = producto or self.cama
+        return self.env['sale.order.line'].sudo().search([('product_id.product_tmpl_id', '=', producto.id)])
+
+    def test_agregar_al_carrito_cuenta_el_toque_agrega_la_cama_y_ofrece_ir_a_pagar(self):
+        clave = self._vista_lista()
+        token = self._token_de_la_pagina(clave)
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', data={'csrf_token': token},
+                          allow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertEqual(urlparse(r.headers['Location']).path, f'/previsualiza-tu-cuarto/resultado/{clave}')
+        self.assertEqual(r.headers['Cache-Control'], 'no-store')
+        lineas = self._lineas_del_carrito()
+        self.assertEqual(len(lineas), 1)
+        self.assertEqual(lineas.product_uom_qty, 1)
+        self.assertEqual(lineas.order_id.state, 'draft')
+        Uso = self.env['dcasa.cuarto.uso'].sudo()
+        Uso.invalidate_model()
+        uso = Uso.search([('token', '=', clave)])
+        self.assertEqual((uso.clics_comprar, uso.clics_whatsapp), (1, 0))
+        # Al volver a la imagen: el botón lleno pasa a «Ir a pagar» (al carrito) y se avisa que ya está agregada.
+        html = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        llenos = re.findall(r'class="btn btn-primary[^"]*"[^>]*>\s*(?:<i[^>]*>\s*)?(?:</i>)?\s*([^<]+)', html)
+        self.assertEqual([t.strip() for t in llenos], ['Ir a pagar'])
+        self.assertIn('href="/shop/cart"', html)
+        self.assertIn('Listo: esta cama ya está en tu carrito.', html)
+        self.assertNotIn('o_dcasa_cuarto_agregar', html, 'ya agregada: no se ofrece agregarla otra vez')
+        self.assertIn('Pedirla por WhatsApp', html)
+        self.assertEqual(self.url_open('/shop/cart').status_code, 200)
+
+    def test_agregar_sin_csrf_se_rechaza_y_no_cuenta_ni_agrega(self):
+        clave = self._vista_lista()
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', data={'otro': '1'}, allow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(self._lineas_del_carrito())
+        Uso = self.env['dcasa.cuarto.uso'].sudo()
+        Uso.invalidate_model()
+        self.assertEqual(Uso.search([('token', '=', clave)]).clics_comprar, 0)
+
+    def test_el_get_de_comprar_no_toca_el_carrito(self):
+        """El enlace de antes («Comprar ahora») sigue yendo a la ficha; un GET nunca cambia el carrito."""
+        clave = self._vista_lista()
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', allow_redirects=False)
+        self.assertEqual(urlparse(r.headers['Location']).path, self.cama.website_url)
+        self.assertFalse(self._lineas_del_carrito())
+
+    def test_whatsapp_solo_se_abre_con_get(self):
+        clave = self._vista_lista()
+        token = self._token_de_la_pagina(clave)
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/whatsapp', data={'csrf_token': token},
+                          allow_redirects=False)
+        self.assertEqual(r.status_code, 404)
+
+    def test_una_cama_con_medidas_o_colores_lleva_a_la_ficha_a_elegir(self):
+        color = self.env['product.attribute'].create({
+            'name': 'Color prueba cuarto', 'value_ids': [(0, 0, {'name': 'Gris'}), (0, 0, {'name': 'Azul'})]})
+        self.cama.sudo().attribute_line_ids = [(0, 0, {'attribute_id': color.id,
+                                                       'value_ids': [(6, 0, color.value_ids.ids)]})]
+        clave = self._vista_lista()
+        html = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        self.assertIn('Agregar al carrito', html)
+        self.assertIn('medidas o colores para elegir', html)
+        token = self._token_de_la_pagina(clave)
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', data={'csrf_token': token},
+                          allow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertEqual(urlparse(r.headers['Location']).path, self.cama.website_url)
+        self.assertFalse(self._lineas_del_carrito(), 'con algo que elegir no se agrega nada: se elige en la ficha')
+        Uso = self.env['dcasa.cuarto.uso'].sudo()
+        Uso.invalidate_model()
+        self.assertEqual(Uso.search([('token', '=', clave)]).clics_comprar, 1, 'el toque se cuenta igual')
+
+    def test_una_cama_sin_variantes_no_muestra_el_aviso_de_elegir(self):
+        clave = self._vista_lista()
+        html = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        self.assertNotIn('medidas o colores para elegir', html)
+
+    def test_agregar_una_cama_que_ya_no_es_elegible_lleva_a_la_tienda_y_no_agrega(self):
+        clave = self._vista_lista()
+        token = self._token_de_la_pagina(clave)
+        self.cama.sudo().is_published = False
+        r = self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', data={'csrf_token': token},
+                          allow_redirects=False)
+        self.assertEqual(urlparse(r.headers['Location']).path, '/shop')
+        self.assertFalse(self._lineas_del_carrito())
+        html = self.url_open(f'/previsualiza-tu-cuarto/resultado/{clave}').text
+        self.assertNotIn('Agregar al carrito', html, 'si ya no se puede comprar, no se ofrece')
+
+    def test_repetir_agregar_no_infla_los_clics(self):
+        clave = self._vista_lista()
+        token = self._token_de_la_pagina(clave)
+        for _ in range(3):
+            self.url_open(f'/previsualiza-tu-cuarto/ir/{clave}/comprar', data={'csrf_token': token},
+                          allow_redirects=False)
+        Uso = self.env['dcasa.cuarto.uso'].sudo()
+        Uso.invalidate_model()
+        self.assertEqual(Uso.search([('token', '=', clave)]).clics_comprar, 1)
 
     def test_probar_otra_cama_reusa_la_foto_solo_para_la_misma_persona(self):
         self._modo('publico')

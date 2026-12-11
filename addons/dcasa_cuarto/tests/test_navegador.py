@@ -247,17 +247,17 @@ CODIGO_RESULTADO = """
     const img = caja('.o_dcasa_cuarto_despues img');
     const titulo = caja('.o_dcasa_cuarto_pagina h1');
     const precio = caja('.o_dcasa_cuarto_resultado_precio');
-    const whatsapp = caja('.o_dcasa_cuarto_principal');
+    const principal = caja('.o_dcasa_cuarto_principal');   // «Agregar al carrito»: el botón lleno (WhatsApp es secundario)
     const ia = caja('.o_dcasa_cuarto_ia');
     const alto = window.innerHeight;
     if (DOS_COLUMNAS) {
-        if (!(img.right <= whatsapp.left && img.right <= titulo.left)) { throw new Error('En pantalla ancha la imagen no queda a la izquierda del texto'); }
-        if (whatsapp.bottom > alto) { throw new Error('En pantalla ancha WhatsApp queda fuera de la pantalla: ' + whatsapp.bottom + ' > ' + alto); }
+        if (!(img.right <= principal.left && img.right <= titulo.left)) { throw new Error('En pantalla ancha la imagen no queda a la izquierda del texto'); }
+        if (principal.bottom > alto) { throw new Error('En pantalla ancha «Agregar al carrito» queda fuera de la pantalla: ' + principal.bottom + ' > ' + alto); }
         if (img.bottom > alto + 1) { throw new Error('La imagen no cabe entera: ' + img.bottom + ' > ' + alto); }
         if (precio.top - titulo.bottom > 80) { throw new Error('Hueco entre el título y el precio: ' + (precio.top - titulo.bottom)); }
     } else {
         if (!(titulo.bottom <= img.top && precio.bottom <= img.top)) { throw new Error('En el celular el título y el precio no van sobre la imagen'); }
-        if (!(img.bottom <= ia.top && ia.bottom <= whatsapp.top)) { throw new Error('En el celular el orden no es imagen, aviso, WhatsApp'); }
+        if (!(img.bottom <= ia.top && ia.bottom <= principal.top)) { throw new Error('En el celular el orden no es imagen, aviso, Agregar al carrito'); }
         if (img.width < window.innerWidth * 0.8) { throw new Error('En el celular la imagen no ocupa el ancho'); }
     }
     console.log('test successful');
@@ -268,7 +268,7 @@ CODIGO_RESULTADO = """
 @tagged('post_install', '-at_install')
 class TestResultadoEnComputadora(HttpCase):
     """El resultado a dos columnas desde 768 px (la dueña, 2026-12-10): imagen a la izquierda, entera, y a la derecha el
-    título, el precio y WhatsApp sin bajar. Antes, la imagen quedaba angosta en un recuadro ancho y WhatsApp debajo."""
+    título, el precio y el botón principal («Agregar al carrito») sin bajar. Antes, la imagen quedaba angosta en un recuadro ancho y WhatsApp debajo."""
     browser_size = '1366x768'
     dos_columnas = True
 
@@ -311,3 +311,32 @@ class TestResultadoEnCelular(TestResultadoEnComputadora):
     browser_size = '390x844'
     touch_enabled = True
     dos_columnas = False
+
+
+CODIGO_AGREGAR = """
+(async () => {
+    const forma = document.querySelector('.o_dcasa_cuarto_agregar');
+    const boton = forma && forma.querySelector('button[type="submit"]');
+    if (!boton) { throw new Error('No está el botón «Agregar al carrito»'); }
+    if (boton.textContent.trim() !== 'Agregar al carrito') { throw new Error('Texto del botón: ' + boton.textContent); }
+    // No se envía de verdad (la prueba solo mira el botón): se frena el envío y se espera a que la interacción esté lista.
+    forma.addEventListener('submit', (ev) => ev.preventDefault());
+    for (let i = 0; i < 40 && !boton.disabled; i++) {
+        boton.click();
+        await new Promise((ok) => setTimeout(ok, 150));
+    }
+    if (!boton.disabled) { throw new Error('El botón no se bloqueó al tocarlo'); }
+    if (boton.textContent.trim() !== 'Agregando…') { throw new Error('Texto al enviar: ' + boton.textContent); }
+    if (boton.getAttribute('aria-busy') !== 'true') { throw new Error('Falta aria-busy'); }
+    console.log('test successful');
+})();
+"""
+
+
+@tagged('post_install', '-at_install')
+class TestAgregarAlCarritoEnElNavegador(TestResultadoEnComputadora):
+    """«Agregar al carrito» (el botón principal del resultado): al tocarlo se bloquea (un segundo toque no puede sumar otra unidad). Hereda solo
+    la vista de prueba de la clase de arriba (sin la bandera ``allow_inherited_tests_method``, no repite sus pruebas)."""
+
+    def test_el_boton_se_bloquea_al_tocarlo(self):
+        self.browser_js('/previsualiza-tu-cuarto/resultado/resultado-en-pantalla', CODIGO_AGREGAR, timeout=60)
