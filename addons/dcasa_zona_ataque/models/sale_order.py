@@ -1,6 +1,7 @@
-"""La venta atribuida a la Zona de Ataque (la medición, después, lee de aquí) y el origen «Zona de Ataque» de las
-cotizaciones que arma su agente."""
+"""La venta atribuida a la Zona de Ataque (la medición, después, lee de aquí), el origen «Zona de Ataque» de las
+cotizaciones que arma su agente y el freno de cancelar con un comprobante de pago por validar."""
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 from .reglas import GRUPOS_DE_LA_ZONA
 
@@ -45,3 +46,44 @@ class SaleOrder(models.Model):
         if ordenes:
             # El origen y el de sus facturas se recalculan solos al cambiar la marca.
             ordenes.write({'dcasa_za_armada': True})
+
+    # ------------------------------------------------------------------
+    # Un pedido con un comprobante por validar no se cancela (auditoría Baby Caleb, 2026-12-10, punto 2)
+    # ------------------------------------------------------------------
+
+    def _dcasa_comprobantes_por_validar(self):
+        """Los comprobantes de pago que el cliente mandó a Caja y que Caja todavía no valida ni rechaza, de estos
+        pedidos. Con sudo: solo se lee si existen, nada de su contenido."""
+        return self.env['dcasa.za.comprobante'].sudo().search([
+            ('orden_id', 'in', self.ids), ('estado', '=', 'pendiente')])
+
+    def _action_cancel(self):
+        """Cancelar un pedido deja el comprobante pegado a un pedido cancelado: Caja ya no puede validarlo («todavía no
+        tiene factura») y el pago del cliente queda sin dueño. Por eso no se cancela hasta que Caja lo valida o lo
+        rechaza. Es el paso común de todos los caminos (el botón, Brian, el portal y los cron), así que ninguno lo
+        salta; el comprobante nunca se borra."""
+        pendientes = self._dcasa_comprobantes_por_validar()
+        if pendientes:
+            raise UserError(self.env._(
+                'No se puede cancelar %(pedidos)s: el cliente mandó un comprobante de pago y todavía está por validar '
+                'en Caja. Primero que Caja lo valide o lo rechace (Facturación › Clientes › Comprobantes de la '
+                'Zona); el comprobante no se pierde. Después ya se puede cancelar.',
+                pedidos=', '.join(pendientes.orden_id.mapped('name'))))
+        return super()._action_cancel()
+
+    @api.model
+    def _dcasa_dominio_vencidas(self):
+        """Las cotizaciones del chatbot y de la web que vencen solas no incluyen las que tienen un comprobante por
+        validar: ni se intentan (así el registro no se llena de un error cada vez que corre el cron)."""
+        dominio = super()._dcasa_dominio_vencidas()
+        con_comprobante = self.env['dcasa.za.comprobante'].sudo().search([('estado', '=', 'pendiente')]).orden_id
+        if con_comprobante:
+            dominio.append(('id', 'not in', con_comprobante.ids))
+        return dominio
+
+    def _dcasa_apartado_en_pausa(self):
+        """Un comprobante por validar pone el apartado en pausa: el barrido de la noche no lo anula, y conserva su fecha
+        (si Caja lo rechaza, el apartado vuelve a vencer en su día)."""
+        if super()._dcasa_apartado_en_pausa():
+            return True
+        return bool(self._dcasa_comprobantes_por_validar())

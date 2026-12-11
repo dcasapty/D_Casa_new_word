@@ -8,6 +8,7 @@ from . import test_api
 from . import test_cotizacion
 from . import test_cierre_pagos
 from . import test_comprobante
+from . import test_comprobante_cancelar
 from . import test_cierre
 from . import test_cierre_juan_stock
 from . import test_cierre_commit
