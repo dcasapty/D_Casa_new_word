@@ -45,14 +45,6 @@ class ResConfigSettings(models.TransientModel):
     dcasa_brian_clave_actual = fields.Char('Clave de API', compute='_compute_dcasa_brian_estado')
     dcasa_brian_estado = fields.Char('Estado de Brian', compute='_compute_dcasa_brian_estado')
 
-    @api.constrains('dcasa_brian_acciones_por_minuto')
-    def _check_dcasa_brian_acciones_por_minuto(self):
-        for ajustes in self:
-            if not 0 <= ajustes.dcasa_brian_acciones_por_minuto <= LIMITE_POR_MINUTO_MAXIMO:
-                raise ValidationError(self.env._(
-                    'Las acciones por minuto van de 1 a %(maximo)s (0 = las de fábrica, %(fabrica)s).',
-                    maximo=LIMITE_POR_MINUTO_MAXIMO, fabrica=LIMITE_POR_MINUTO))
-
     @api.depends('dcasa_brian_proveedor', 'dcasa_brian_modelo')
     def _compute_dcasa_brian_estado(self):
         estado = self.env['brian.proveedores'].sudo().estado()
@@ -61,7 +53,24 @@ class ResConfigSettings(models.TransientModel):
             ajustes.dcasa_brian_estado = estado['mensaje'] or self.env._(
                 'Listo: %(p)s · %(m)s', p=estado['nombre'], m=estado['modelo'])
 
+    def _dcasa_brian_revisar_acciones_por_minuto(self):
+        """Las acciones por minuto van de 0 (= las de fábrica) a ``LIMITE_POR_MINUTO_MAXIMO``. Se revisa SOLO si la
+        cifra cambió y al guardar (no como restricción del modelo): ``res.config.settings`` es el mismo modelo de TODAS
+        las pantallas de Ajustes de Odoo, y una cifra vieja del parámetro no debe impedir guardar otra pantalla."""
+        parametros = self.env['ir.config_parameter'].sudo()
+        try:
+            actual = int(parametros.get_param('dcasa_brian.acciones_por_minuto', LIMITE_POR_MINUTO))
+        except (TypeError, ValueError):
+            actual = LIMITE_POR_MINUTO
+        for ajustes in self:
+            valor = ajustes.dcasa_brian_acciones_por_minuto
+            if valor != actual and not 0 <= valor <= LIMITE_POR_MINUTO_MAXIMO:
+                raise ValidationError(self.env._(
+                    'Las acciones por minuto van de 1 a %(maximo)s (0 = las de fábrica, %(fabrica)s).',
+                    maximo=LIMITE_POR_MINUTO_MAXIMO, fabrica=LIMITE_POR_MINUTO))
+
     def set_values(self):
+        self._dcasa_brian_revisar_acciones_por_minuto()
         super().set_values()
         for ajustes in self:
             if ajustes.dcasa_brian_clave_nueva:

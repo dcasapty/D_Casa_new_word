@@ -95,6 +95,18 @@ class TestLimiteDeAccionesPorMinuto(BrianCase):
         self.guardar_en_ajustes(LIMITE_POR_MINUTO_MAXIMO)
         self.assertEqual(self.env['brian.politica']._limite(), 120)
 
+    def test_una_cifra_vieja_fuera_de_rango_no_impide_guardar_otras_pantallas_de_ajustes(self):
+        """``res.config.settings`` es el mismo modelo de todas las pantallas de Ajustes: si el parámetro quedó con una
+        cifra vieja fuera de rango, guardar OTRA cosa no debe fallar (solo se revisa cuando la cifra cambia). El tope
+        duro igual manda al contar."""
+        self.parametros.set_param(PARAMETRO, '500')
+        ajustes = self.env['res.config.settings'].with_user(self.jefe).create({})
+        self.assertEqual(ajustes.dcasa_brian_acciones_por_minuto, 500)
+        ajustes.set_values()   # no levanta nada
+        self.assertEqual(self.env['brian.politica']._limite(), LIMITE_POR_MINUTO_MAXIMO)
+        with self.assertRaisesRegex(ValidationError, '1 a 120'):
+            self.guardar_en_ajustes(501)   # una cifra nueva fuera de rango sí se rechaza
+
     def test_solo_un_administrador_abre_la_pantalla_de_ajustes_de_brian(self):
         vista = self.env.ref('dcasa_brian.res_config_settings_view_form_brian')
         self.assertIn('groups="base.group_system"', vista.arch)
