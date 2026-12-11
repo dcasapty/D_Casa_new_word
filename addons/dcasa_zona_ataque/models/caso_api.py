@@ -442,7 +442,7 @@ class ZaCasoApi(models.Model):
                         'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
         # Lo de quien ya es cliente y lo de insistirle sin respuesta es de lo que la persona escribe, no del material de
         # cierre (la cotización, el pago, la factura), que no pasa por aquí.
-        caso._za_exigir_que_no_se_insista(chat)
+        caso._za_exigir_que_no_se_insista(chat, usuario)
         if caso._ya_compro():
             raise UserError(self.env._(
                 '%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
@@ -493,18 +493,18 @@ class ZaCasoApi(models.Model):
         return recientes.filtered(lambda m: m.texto in Q.textos_posibles(limpio))[:1]
 
     @api.private
-    def _za_exigir_que_no_se_insista(self, chat):
+    def _za_exigir_que_no_se_insista(self, chat, usuario=None):
         """«Se le insiste 2 veces» (decisión de la dueña): el primer mensaje y ``seguimientos`` más. Cuenta los textos
         libres de la Zona (la persona, un agente o Juan) desde que el cliente escribió por última vez o desde el
         último material de cierre; el que pase de ahí no sale. Si Gerencia puso un mínimo de horas entre uno y otro
         (``horas_seguimiento_*``), también se respeta (vacío = sin mínimo). Con ``escribir_sin_esperas`` (de fábrica,
-        pedido de la dueña, 2026-12-11) no se exige ni lo uno ni lo otro: el resto de los frenos (el botón rojo, «No
-        contactar», el turno…) ya se miraron antes y no dependen de esto."""
+        pedido de la dueña, 2026-12-11) una PERSONA no queda sujeta ni a lo uno ni a lo otro (un agente de IA sí): el
+        resto de los frenos (el botón rojo, «No contactar», el turno…) ya se miraron antes y no dependen de esto."""
         self.ensure_one()
         if not chat:
             return
         za = self.env['dcasa.za.ajustes'].obtener()
-        if za.sin_esperas():   # «Escribir sin esperas ni topes de insistencia» (Ajustes de la Zona; de fábrica sí)
+        if za.sin_esperas(usuario):   # «Escribir sin esperas…» (de fábrica sí) y quien escribe es una PERSONA
             return
         n, humanos, ultimo = chat._za_sin_respuesta()
         if n >= 1 + R.cargar_za()['seguimientos']:

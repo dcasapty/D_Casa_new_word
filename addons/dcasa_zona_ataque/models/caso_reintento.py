@@ -53,7 +53,7 @@ class CasoReintento(models.Model):
         pasa (la dueña, 2026-12-10: «esperar 30 días es mucho para vender»). Lo mismo que exige el servidor al
         mandar (``_za_exigir_que_no_se_insista``): lo que aquí se dice que se puede, sale."""
         self.ensure_one()
-        if za.sin_esperas():   # «Escribir sin esperas ni topes de insistencia»: ni los 2 días, ni el tope
+        if za.sin_esperas():   # «Escribir sin esperas…»: a quien mira la tarjeta (una persona) ni los 2 días ni el tope
             return (True, '', False)
         n, humanos, ultimo = chat._za_sin_respuesta()
         if n >= 1 + R.cargar_za()['seguimientos']:
