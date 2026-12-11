@@ -505,6 +505,41 @@
    ]
   },
   {
+   "id": "web-pago-por-validar",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver las compras de la web que todavía no tienen pago (Web: pago por validar)",
+   "logras": "Las compras de la tienda en línea que ya están confirmadas pero todavía no tienen dinero recibido, por ejemplo las de «Pago en la tienda». No cuentan como compras pagadas en el Inicio ni en las estadísticas: salen aparte en «Web: pago pendiente». Si Caja ya ve un movimiento del banco con el mismo monto, o la Zona mandó un comprobante, sale como «Posible pago»: abres el pedido y registras el pago con las pantallas de siempre.",
+   "destino": {
+    "menu": "website_dcasa.menu_dcasa_web_pago_pendiente"
+   },
+   "nota": "El sistema no cobra ni concilia nada solo: solo te avisa y te deja la pista. Cuando entra una compra así, Caja, Gerencia y la Zona reciben un aviso por Telegram y una tarea en el pedido.",
+   "palabras": [
+    "pago pendiente",
+    "web sin pago",
+    "pago en la tienda",
+    "compra sin pagar",
+    "posible pago",
+    "pago por validar"
+   ]
+  },
+  {
+   "id": "web-sin-pago-horas",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Cancelar solas las compras de la web que nadie paga (horas de espera)",
+   "logras": "En Ajustes › Sitio web › «Compras web sin pago» pones cuántas horas se espera una compra de la tienda en línea sin pago antes de cancelarla y liberar el inventario. Viene en 0, que significa apagado: no se cancela nada solo. Nunca se cancela una compra con factura, comprobante por validar, un pago en curso o validado, un posible pago o una entrega hecha.",
+   "destino": null,
+   "nota": "Solo Gerencia decide la cifra. Al guardar un número, las compras que ya pasaron esas horas se cancelan en la próxima corrida (cada hora). En el mismo lugar se enciende o apaga el «Separar las compras web sin pago» y sus avisos.",
+   "palabras": [
+    "horas para cancelar",
+    "cancelar compra web",
+    "vencer compra web",
+    "pago en la tienda vence",
+    "web sin pago horas"
+   ]
+  },
+  {
    "id": "por-facturar",
    "categoria": "vender",
    "grupo": "Facturar",

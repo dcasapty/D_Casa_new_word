@@ -302,6 +302,24 @@ class TestBrianAlDia(TransactionCase):
         self.assertTrue(self.ejecutar(self.gerencia, 'buscar_ventas', {'origen': 'zona'})['ok'],
                         'zona (la armó el agente de la Zona de Ataque) también es un origen')
 
+    def test_ver_venta_y_buscar_ventas_dicen_web_pago_pendiente(self):
+        """Una compra de la web confirmada sin pago recibido (caso S02866) lo dice; la pagada y la de mostrador, no."""
+        producto = self.env['product.product'].create({'name': 'Brianzeta Mesa Pago Web', 'list_price': 100.0})
+        cliente = self.env['res.partner'].create({'name': 'Brianzeta Cliente Pago Web'})
+        lineas = [Command.create({'product_id': producto.id, 'product_uom_qty': 1})]
+        sitio = self.env['website'].search([], limit=1)
+        sin_pago = self.env['sale.order'].create({'partner_id': cliente.id, 'order_line': lineas, 'website_id':
+        sitio.id})
+        sin_pago.action_confirm()
+        de_mostrador = self.env['sale.order'].create({'partner_id': cliente.id, 'order_line': lineas})
+        de_mostrador.action_confirm()
+        self.assertIn('Web: pago pendiente', self.datos(self.gerencia, 'ver_venta', {'venta': sin_pago.name})['pago'])
+        self.assertNotIn('pago', self.datos(self.gerencia, 'ver_venta', {'venta': de_mostrador.name}))
+        filas = {v['numero']: v for v in self.datos(
+            self.gerencia, 'buscar_ventas', {'texto': 'Brianzeta Cliente Pago Web', 'estado': 'confirmada'})['ventas']}
+        self.assertIn('Web: pago pendiente', filas[sin_pago.name]['pago'])
+        self.assertNotIn('pago', filas[de_mostrador.name])
+
     # ------------------------------------------------------------------
     # Meta
     # ------------------------------------------------------------------

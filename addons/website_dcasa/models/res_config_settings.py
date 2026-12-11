@@ -10,6 +10,21 @@ class ResConfigSettings(models.TransientModel):
         default=7, help='Pasado ese plazo sin que el cliente lo reclame, el pedido se anula solo y el inventario '
                         'vuelve a quedar libre. 0 = nunca se anula solo.')
 
+    dcasa_web_pago_separar = fields.Selection(
+        [('si', 'Sí: sale aparte como «Web: pago pendiente» y se avisa (recomendado)'),
+         ('no', 'No: como antes, cuenta como compra')],
+        'Separar las compras web sin pago', config_parameter='website_dcasa.web_pago_pendiente', default='si',
+        help='Una compra de la tienda en línea que se confirmó (por ejemplo, con «Pago en la tienda») pero todavía '
+             'no tiene dinero recibido no cuenta como compra pagada: en el Inicio sale aparte, en «Web: pago '
+             'pendiente», y Caja, Gerencia y la Zona reciben un aviso cuando entra una. Con «No», todo queda como '
+             'antes.')
+    dcasa_web_sin_pago_horas = fields.Integer(
+        'Horas para cancelar una compra web sin pago', config_parameter='website_dcasa.web_sin_pago_horas', default=0,
+        help='0 = apagado (así viene). Con horas puestas, una tarea cada hora cancela la compra web que pasó ese '
+             'tiempo sin pago y libera el inventario. Nunca cancela una con factura, con comprobante por validar, con '
+             'un pago en curso o validado, con un posible pago o con la entrega hecha. Al guardar un número, las '
+             'compras que ya pasaron esas horas se cancelan en la próxima corrida.')
+
     def _add_missing_default_values(self, values):
         # «Google Merchant Center» (group_gmc_feed, de website_sale) es campo de grupo, así que default_get le da
         # valor, y a la vez related a website_id.enabled_gmc_src. Ese valor por defecto entra después del filtro de

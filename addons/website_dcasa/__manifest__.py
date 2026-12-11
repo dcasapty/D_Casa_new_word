@@ -54,6 +54,7 @@ Todo el contenido de las páginas es editable con el constructor de Odoo
         'data/product_public_category_data.xml',
         'views/res_config_settings_views.xml',
         'views/apartados_views.xml',
+        'views/pago_web_views.xml',
         'views/resenas_views.xml',
         'views/layout_templates.xml',
         'views/resenas_templates.xml',
