@@ -86,7 +86,7 @@
 .o_dcasa_meta { border-color: var(--dc-linea); }
 .o_dcasa_meta_barra { background: var(--dc-cabeza); }
 .o_dcasa_origen.o_dcasa_origen_web { background: var(--dc-perla); color: var(--dc-tinta-2); }
-.o_dcasa_origen.o_dcasa_origen_zona { background: var(--dc-azul-700, #0F3591); color: #fff; }
+.o_dcasa_origen.o_dcasa_origen_zona { background: var(--dc-relleno); color: var(--dc-en-relleno); }
 
 // === pantallas.scss: Por día, Estadísticas, Movimientos, Cobros por forma de pago =============================================
 .o_dcasa_por_dia .o_dcasa_error,

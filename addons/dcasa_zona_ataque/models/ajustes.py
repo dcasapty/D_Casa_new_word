@@ -144,9 +144,10 @@ class ZaAjustes(models.Model):
         if not (ajustes.firma_de_la_zona or '').strip():
             ajustes.firma_de_la_zona = 'Hillary'
 
+    @api.private
     @api.model
     def obtener(self):
-        """El único registro de ajustes (lo crea vacío si no existe)."""
+        """El único registro de ajustes (lo crea vacío si no existe). Privado: no se llama por RPC."""
         ajustes = self.sudo().search([], limit=1)
         return ajustes or self.sudo().create({})
 
