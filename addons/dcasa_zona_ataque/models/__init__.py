@@ -40,3 +40,6 @@ from . import puesta_en_marcha
 from . import ajustes_alerta, ficha_caso, herramientas_za_ficha, caso_alerta
 # El revisor de precios del borrador (marca el precio que no coincide con la cotización ni con el catálogo de hoy).
 from . import revisor_precios
+# Para el agente de ventas, solo lectura (2026-12-11, tanda 3): quién contestó desde su última ronda y buscar un cliente
+# de la cola por nombre o celular (``novedades_de_la_zona``, ``buscar_en_la_cola``). Van al final: leen de la cola.
+from . import herramientas_za_novedades
