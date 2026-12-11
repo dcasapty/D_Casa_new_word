@@ -195,10 +195,13 @@ class TestPortadaDinamica(HttpCase):
         self.assertTrue(respuesta.headers['Location'].endswith('/shop'))
         self.assertNotIn('MUEBLE SIN PUBLICAR', self.url_open('/shop/cart').text)
 
-    def test_ficha_de_producto_con_whatsapp_y_sellos(self):
+    def test_ficha_de_producto_con_sellos_y_sin_boton_de_whatsapp(self):
+        # La dueña (2026-12-11): WhatsApp ya no es un botón de la ficha (vive en el pie y en Andrés); el botón
+        # principal es «Agregar al carrito». Los sellos de confianza se quedan. Antes este test pedía el enlace
+        # «me interesa: <producto>» en la ficha; el de test_tienda.py ya prueba el resto de la regla.
         html = self.url_open(self.sofa.website_url).text
         self.assertIn('o_dcasa_sellos', html)
-        self.assertIn('me%20interesa%3A%20Sof%C3%A1%20de%20Prueba', html)   # formato título (F5)
+        self.assertNotIn('me%20interesa%3A%20Sof%C3%A1%20de%20Prueba', html)
 
     def test_ficha_sin_promesas_inventadas(self):
         html = self.url_open(self.sofa.website_url).text
