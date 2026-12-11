@@ -66,3 +66,5 @@ from . import test_revisor_precios
 from . import test_escribir_sin_esperas
 from . import test_vigencia_cotizacion
 from . import test_herramientas_za_novedades
+from . import test_recotizar
+from . import test_cotizacion_juan_enlace
