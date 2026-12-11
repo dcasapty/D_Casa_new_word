@@ -215,7 +215,6 @@ html {
 // sobre azul o navy, amarillo (el amarillo nunca toca el blanco).
 .o_dcasa_home,
 .o_dcasa_sellos,
-.o_dcasa_wa_producto,
 .o_dcasa_wa_float {
     a:focus-visible,
     button:focus-visible,
@@ -2004,7 +2003,7 @@ $dcasa-foto-fondo: #EEEDEA;
         }
     }
 
-    // Ficha: «Agregar al carrito» manda (48 px, caja alta), el WhatsApp acompaña.
+    // Ficha: «Agregar…» manda (48 px, caja alta, relleno azul más abajo).
     #add_to_cart {
         min-height: 3rem;
         display: inline-flex;
@@ -2080,11 +2079,6 @@ $dcasa-foto-fondo: #EEEDEA;
     }
 }
 
-.o_dcasa_wa_producto {
-    min-height: 3rem;
-    font-size: .95rem;
-}
-
 // Móvil: el botón de compra queda fijo abajo mientras se ve la ficha.
 @media (max-width: 767.98px) {
     #product_detail #o_wsale_cta_wrapper {
@@ -2123,8 +2117,11 @@ $dcasa-foto-fondo: #EEEDEA;
         margin-bottom: .5rem !important;
     }
 
+    // La barra fija vive dentro de #product_details, que tiene su propio z-index (0): la foto (z-index 1) la tapaba al
+    // pasar por debajo, y con el selector arriba la barra ya es alta. Por encima de la foto la barra siempre se ve entera.
     #product_detail #product_details {
         padding-top: .5rem !important;
+        z-index: 2;
     }
 
     #product_detail .o_wsale_product_details_content_section_title {
@@ -2139,8 +2136,7 @@ $dcasa-foto-fondo: #EEEDEA;
         margin-bottom: .5rem;
     }
 
-    // En la ficha ya hay «Pregunta por este mueble por WhatsApp»: dos botones de WhatsApp
-    // chocarían con la barra fija.
+    // La burbuja de WhatsApp chocaría con la barra fija de comprar (y con el selector de la cama sola o con colchón).
     body:has(#product_detail) .o_dcasa_wa_float {
         display: none;
     }
@@ -2928,14 +2924,20 @@ body.editor_enable .o_dcasa_wa_float {
     }
 }
 
-// Ficha: «Agregar al carrito» es la opción secundaria; WhatsApp va primero y lleno.
+// Ficha: «Agregar…» es el botón principal, relleno de azul con texto blanco (la dueña, 2026-12-11: WhatsApp ya no es un
+// botón de la ficha, queda en el pie y en Andrés). Al pasar el mouse o enfocarlo, navy. El amarillo no entra aquí.
 #product_detail #add_to_cart {
-    background-color: transparent;
-    color: $dcasa-azul;
+    background-color: $dcasa-azul;
+    color: #fff;
     border: 2px solid $dcasa-azul;
     &:hover, &:focus-visible {
-        background-color: $dcasa-azul;
+        background-color: $dcasa-navy;
+        border-color: $dcasa-navy;
         color: #fff;
+    }
+    &:focus-visible {
+        outline: 3px solid $dcasa-azul;
+        outline-offset: 3px;
     }
 }
 

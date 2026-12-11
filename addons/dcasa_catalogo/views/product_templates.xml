@@ -29,10 +29,8 @@
     <template id="producto_medidas_y_combo" inherit_id="website_sale.product" name="D'CASA: medidas y combo">
         <xpath expr="//div[hasclass('o_wsale_product_details_content_section_price')]" position="after">
             <!-- El combo de la campaña, si rige, va antes que el texto del catálogo (_dcasa_combo_tarjeta). Si además se
-                 puede armar en la ficha (models/combo_web.py), va en su propio bloque junto a «Agregar al carrito» y
-                 aquí no se repite. -->
-            <t t-set="dcasa_combo_web" t-value="product._dcasa_combo_tarjeta() if product.dcasa_combo or product.dcasa_campana_combo_precio else None"/>
-            <t t-set="dcasa_combos_web" t-value="product._dcasa_combo_web_variantes(website) if dcasa_combo_web and dcasa_combo_web.get('campana') else []"/>
+                 puede armar en la ficha (models/combo_web.py), va en su propio bloque arriba del botón de comprar y
+                 aquí no se repite. (Las variables se calculan antes del formulario de Odoo, más abajo.) -->
             <dl t-if="product.dcasa_medidas or (not dcasa_combos_web and (product.dcasa_combo or dcasa_combo_web))" class="o_dcasa_ficha_datos mb-4">
                 <t t-if="product.dcasa_medidas">
                     <dt>Medidas</dt>
@@ -50,98 +48,203 @@
                 </t>
             </dl>
         </xpath>
-        <!-- El combo de la campaña de la medida (o el color) elegida, junto a «Agregar al carrito»: uno por variante con
-             combo; combo_web.js muestra el de la variante elegida y esconde los demás. -->
-        <xpath expr="//div[hasclass('o_wsale_product_details_content_section_cta')]" position="after">
+        <!-- La cama sola o con colchón (propuesta B de la auditoría de combos, 2026-12-11): el selector de dos opciones y
+             «Llevas:» van justo ARRIBA de la zona de comprar, uno por variante con combo; combo_web.js muestra el de la
+             variante elegida y esconde los demás. En el teléfono el selector se pega arriba de la barra de comprar
+             (catalogo.scss). -->
+        <xpath expr="//div[hasclass('o_wsale_product_details_content_section_cta')]" position="before">
             <t t-foreach="dcasa_combos_web or []" t-as="combo">
                 <t t-call="dcasa_catalogo.combo_web_bloque"/>
             </t>
         </xpath>
         <!-- Sus formularios van fuera del de Odoo (un formulario no va dentro de otro): los campos del bloque se le
-             asocian con el atributo «form». Solo mandan ids: el precio lo pone el carrito en el servidor. -->
-        <xpath expr="//form[@t-if='is_add_to_cart_possible']" position="after">
-            <t t-foreach="dcasa_combos_web or []" t-as="combo">
-                <form t-if="combo['agregable']" t-att-id="'o_dcasa_combo_form_%s' % combo['cama'].id"
-                      action="/dcasa/carrito/combo" method="post" class="d-none o_dcasa_combo_web_form">
-                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <input type="hidden" name="cama_id" t-att-value="combo['cama'].id"/>
-                </form>
+             asocian con el atributo «form». Solo mandan ids: el precio lo pone el carrito en el servidor. Con
+             JavaScript, el botón de comprar de la ficha lo envía (combo_web.js); sin JavaScript, el botón
+             «o_dcasa_combo_sin_js» del bloque (visible solo entonces, catalogo.scss) hace la misma compra.
+             Van ANTES del formulario de Odoo: el navegador resuelve el atributo «form» de un radio al leerlo, y si el
+             formulario aparece más abajo los radios de las variantes (que se llaman igual) caían en un solo grupo y
+             solo quedaba marcado el colchón de la última variante. -->
+        <xpath expr="//form[@t-if='is_add_to_cart_possible']" position="before">
+            <t t-if="is_add_to_cart_possible">
+                <t t-set="dcasa_combo_web" t-value="product._dcasa_combo_tarjeta() if product.dcasa_combo or product.dcasa_campana_combo_precio else None"/>
+                <t t-set="dcasa_combos_web" t-value="product._dcasa_combo_web_variantes(website) if dcasa_combo_web and dcasa_combo_web.get('campana') else []"/>
+                <t t-foreach="dcasa_combos_web or []" t-as="combo">
+                    <form t-if="combo['agregable']" t-att-id="'o_dcasa_combo_form_%s' % combo['cama'].id"
+                          action="/dcasa/carrito/combo" method="post" class="d-none o_dcasa_combo_web_form">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="cama_id" t-att-value="combo['cama'].id"/>
+                    </form>
+                </t>
             </t>
         </xpath>
     </template>
 
-    <!-- El bloque del combo de la campaña en la ficha (combo = product.product._dcasa_combo_web(); product_variant, la
-         variante que pinta la página). Todos los montos los escribe el servidor (``*_texto``): el navegador solo
-         muestra el resumen del colchón escogido. «Escríbenos por WhatsApp» es el CTA principal; «Agregar el combo al
-         carrito», el secundario. Con «Otro colchón» se ve que no hay precio de combo y que no ahorra nada. -->
-    <template id="combo_web_bloque" name="D'CASA: el combo de la campaña en la ficha">
+    <!-- «Agregar» dice qué agrega (la cama, o «Agregar la cama · $74.99» si esa variante tiene combo): un solo botón de
+         comprar. Es el de Odoo con el mismo id y los mismos atributos (su JavaScript lo engancha por ahí): solo cambia
+         el texto. Con «Cama + colchón» marcado combo_web.js lo cambia y manda al formulario del combo. -->
+    <template id="cta_agregar_dice_que_agrega" inherit_id="website_sale.cta_wrapper" name="D'CASA: «Agregar» dice qué agrega">
+        <xpath expr="//a[@id='add_to_cart']" position="replace">
+            <t t-set="dcasa_boton_combo" t-value="[c for c in (dcasa_combos_web or []) if product_variant and c['cama'] == product_variant]"/>
+            <a id="add_to_cart" role="button" href="#" t-attf-class="btn btn-primary js_check_product a-submit flex-grow-1"
+               t-att-data-show-quantity="is_view_active('website_sale.product_quantity')"
+               data-animation-selector=".o_wsale_product_images" data-dcasa-boton-normal="Agregar al carrito">
+                <i class="fa fa-shopping-cart me-2"/>
+                <span class="o_dcasa_boton_texto"><t t-if="dcasa_boton_combo and dcasa_boton_combo[0]['estado'] != 'sin_cama'" t-out="dcasa_boton_combo[0]['boton_cama']"/><t t-else="">Agregar al carrito</t></span>
+            </a>
+        </xpath>
+    </template>
+
+    <!-- El bloque de la cama sola o con colchón en la ficha (combo = product.product._dcasa_combo_web(); product_variant, la
+         variante que pinta la página). Todos los montos y los textos del botón los escribe el servidor: el navegador solo
+         muestra, esconde y elige entre lo que ya viene escrito. «Solo la cama» viene marcada. «Te ahorras» solo sale si el
+         ahorro es mayor que cero. Sin WhatsApp: la dueña (2026-12-11) lo dejó en el pie y en Andrés. -->
+    <template id="combo_web_bloque" name="D'CASA: la cama sola o con colchón en la ficha">
         <t t-set="cama_id" t-value="combo['cama'].id"/>
-        <t t-set="form_id" t-value="('o_dcasa_combo_form_%s' % cama_id) if combo['agregable'] else None"/>
-        <t t-set="escogido" t-value="([c for c in combo['colchones'] if c['agregable']] or combo['colchones'])[0]"/>
-        <t t-set="otros" t-value="[o for o in combo['otros'] if o['agregable']] if form_id else []"/>
-        <section t-attf-class="o_dcasa_combo_web mb-4 #{'' if product_variant and combo['cama'] == product_variant else 'd-none'}"
-                 t-att-data-dcasa-combo-variante="cama_id" t-attf-aria-labelledby="o_dcasa_combo_titulo_#{cama_id}">
-            <h2 t-attf-id="o_dcasa_combo_titulo_#{cama_id}" class="o_dcasa_combo_web_titulo" t-out="combo['nombre']"/>
-            <p class="o_dcasa_combo_web_intro">
-                <t t-if="len(combo['colchones']) == 1">Esta cama con este colchón, a precio de combo.</t>
-                <t t-else="">Esta cama con uno de estos colchones, a precio de combo.</t>
-            </p>
-            <fieldset class="o_dcasa_combo_web_opciones">
-                <legend class="o_dcasa_combo_web_leyenda">Escoge el colchón</legend>
-                <label t-foreach="combo['colchones']" t-as="colchon" class="o_dcasa_combo_web_opcion">
-                    <input type="radio" class="form-check-input" t-att-name="'colchon_id' if form_id else 'o_dcasa_colchon_%s' % cama_id"
-                           t-att-form="form_id" t-att-value="colchon['id']" t-att-checked="colchon is escogido"
-                           t-att-disabled="bool(form_id) and not colchon['agregable']"/>
-                    <span class="o_dcasa_combo_web_opcion_texto">
-                        <span class="o_dcasa_combo_web_nombre" t-out="colchon['nombre']"/>
-                        <span class="o_dcasa_combo_web_precio">En combo <strong t-out="colchon['precio_combo_texto']"/>
-                            <del><span class="visually-hidden">Suelto: </span><t t-out="colchon['precio_texto']"/></del></span>
-                        <span class="o_dcasa_combo_web_estado" t-att-data-estado="colchon['disponibilidad']['estado']"
-                              t-out="colchon['disponibilidad']['texto']"/>
-                        <span t-if="form_id and not colchon['agregable']" class="o_dcasa_combo_web_nota">Este colchón se pide por WhatsApp.</span>
-                    </span>
-                </label>
-                <label t-if="otros" class="o_dcasa_combo_web_opcion o_dcasa_combo_web_otro">
-                    <input type="radio" class="form-check-input" name="colchon_id" t-att-form="form_id" value="otro"/>
-                    <span class="o_dcasa_combo_web_opcion_texto">
-                        <span class="o_dcasa_combo_web_nombre">Otro colchón</span>
-                        <span class="o_dcasa_combo_web_precio">Sin precio de combo: cada pieza a su precio.</span>
-                    </span>
-                </label>
-                <div t-if="otros" class="o_dcasa_combo_web_otro_lista">
-                    <label class="visually-hidden" t-attf-for="o_dcasa_combo_otro_#{cama_id}">Otro colchón de la misma medida</label>
-                    <select t-attf-id="o_dcasa_combo_otro_#{cama_id}" name="otro_id" t-att-form="form_id" class="form-select">
-                        <option t-foreach="otros" t-as="otro" t-att-value="otro['id']" t-att-data-total="otro['total_texto']"
-                                t-out="'%s — %s' % (otro['nombre'], otro['precio_texto'])"/>
-                    </select>
+        <t t-set="visible" t-value="bool(product_variant and combo['cama'] == product_variant)"/>
+        <t t-set="form_id" t-value="'o_dcasa_combo_form_%s' % cama_id"/>
+        <t t-set="listos" t-value="[c for c in combo['colchones'] if c['agregable']]"/>
+        <t t-set="escogido" t-value="listos[0] if listos else None"/>
+        <t t-set="otros" t-value="[o for o in combo['otros'] if o['agregable']]"/>
+
+        <section t-if="combo['estado'] == 'disponible'"
+                 t-attf-class="o_dcasa_combo_web o_dcasa_combo_web_elegir mb-3 #{'' if visible else 'd-none'}"
+                 t-att-data-dcasa-combo-variante="cama_id" t-att-data-dcasa-form="form_id"
+                 t-att-data-boton-sola="combo['boton_cama']" t-att-data-boton-sola-n="combo['boton_cama_n']">
+            <!-- Hay combo: el selector de dos opciones y «Llevas:». -->
+            <fieldset class="o_dcasa_combo_modos" role="radiogroup">
+                <legend class="o_dcasa_combo_legenda">¿Cómo la quieres?</legend>
+                <div class="o_dcasa_combo_opciones">
+                    <label class="o_dcasa_combo_modo">
+                        <input type="radio" class="o_dcasa_combo_modo_radio" t-att-name="'o_dcasa_modo_%s' % cama_id"
+                               value="sola" checked="checked"/>
+                        <span class="o_dcasa_combo_marca" aria-hidden="true"/>
+                        <span class="o_dcasa_combo_modo_texto">
+                            <b class="o_dcasa_combo_modo_titulo">Solo la cama</b>
+                            <span class="o_dcasa_combo_modo_precio" t-out="combo['cama_precio_texto']"/>
+                            <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="combo['cama']"/></t>
+                        </span>
+                    </label>
+                    <label class="o_dcasa_combo_modo">
+                        <input type="radio" class="o_dcasa_combo_modo_radio" t-att-name="'o_dcasa_modo_%s' % cama_id"
+                               value="combo"/>
+                        <span class="o_dcasa_combo_marca" aria-hidden="true"/>
+                        <span class="o_dcasa_combo_modo_texto">
+                            <b class="o_dcasa_combo_modo_titulo">Cama + colchón</b>
+                            <span class="o_dcasa_combo_modo_precio" t-out="escogido['total_texto']"/>
+                            <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="combo['cama']"/></t>
+                            <span class="visually-hidden">Con <span class="o_dcasa_combo_modo_colchon" t-out="escogido['nombre']"/></span>
+                        </span>
+                        <span class="o_dcasa_combo_modo_foto" aria-hidden="true">
+                            <img t-att-src="escogido['imagen']" alt="" width="40" height="40" loading="lazy"/>
+                        </span>
+                    </label>
                 </div>
             </fieldset>
-            <div class="o_dcasa_combo_web_cuentas" aria-live="polite">
-                <div t-foreach="combo['colchones']" t-as="colchon" t-att-data-opcion="colchon['id']"
-                     t-attf-class="o_dcasa_combo_web_resumen #{'' if colchon is escogido else 'd-none'}">
-                    <p class="o_dcasa_combo_web_total">Cama + colchón <strong t-out="colchon['total_texto']"/>
+
+            <button type="submit" t-att-form="form_id" class="btn btn-primary o_dcasa_combo_sin_js">Agregar cama + colchón al carrito</button>
+
+            <div class="o_dcasa_lleva">
+                <p class="o_dcasa_lleva_titulo">Llevas:</p>
+                <!-- Solo la cama -->
+                <div class="o_dcasa_lleva_sola">
+                    <div class="o_dcasa_lleva_fila">
+                        <span class="o_dcasa_lleva_foto"><img t-att-src="combo['cama_imagen']" alt="" width="58" height="58" loading="lazy"/></span>
+                        <span class="o_dcasa_lleva_texto"><t t-out="combo['cama_nombre']"/>. Sin colchón.</span>
+                    </div>
+                    <p class="o_dcasa_lleva_precio"><strong t-out="combo['cama_precio_texto']"/>
                         <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="combo['cama']"/></t></p>
-                    <p class="o_dcasa_combo_web_separado">Por separado <del t-out="colchon['separado_texto']"/></p>
-                    <p class="o_dcasa_combo_web_ahorro">Te ahorras <t t-out="colchon['ahorro_texto']"/></p>
                 </div>
-                <div t-if="otros" data-opcion="otro" class="o_dcasa_combo_web_resumen d-none">
-                    <p class="o_dcasa_combo_web_total">Cama + colchón <strong class="o_dcasa_combo_web_otro_total" t-out="otros[0]['total_texto']"/>
+                <!-- Cama + el colchón del combo (uno por colchón; se ve el escogido) -->
+                <div t-foreach="listos" t-as="colchon" t-att-data-opcion="colchon['id']"
+                     t-attf-class="o_dcasa_lleva_combo #{'' if colchon is escogido else 'd-none'}">
+                    <div class="o_dcasa_lleva_fila">
+                        <span class="o_dcasa_lleva_foto"><img t-att-src="combo['cama_imagen']" alt="" width="58" height="58" loading="lazy"/></span>
+                        <span class="o_dcasa_lleva_mas" aria-hidden="true">+</span>
+                        <span class="o_dcasa_lleva_foto o_dcasa_lleva_foto_colchon"><img t-att-src="colchon['imagen']" alt="" width="58" height="58" loading="lazy"/></span>
+                        <span class="o_dcasa_lleva_texto"><t t-out="combo['cama_nombre']"/> + <t t-out="colchon['nombre']"/></span>
+                    </div>
+                    <p class="o_dcasa_lleva_precio"><strong t-out="colchon['total_texto']"/>
                         <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="combo['cama']"/></t></p>
-                    <p class="o_dcasa_combo_web_aviso">Con otro colchón no aplica el precio del combo: cada pieza va a su precio.</p>
-                    <p class="o_dcasa_combo_web_ahorro o_dcasa_combo_web_sin_ahorro">Te ahorras <t t-out="otros[0]['ahorro_texto']"/></p>
+                    <div t-if="colchon['hay_ahorro']" class="o_dcasa_lleva_ahorros">
+                        <p class="o_dcasa_lleva_separado">Por separado <del t-out="colchon['separado_texto']"/></p>
+                        <span class="o_dcasa_combo_ahorro">Te ahorras <t t-out="colchon['ahorro_texto']"/></span>
+                    </div>
                 </div>
+                <!-- Cama + otro colchón: cada pieza a su precio, sin ahorro (combo_web.js pone el nombre, la foto y el total
+                     del que se escoja en la lista). -->
+                <div t-if="otros" data-opcion="otro" class="o_dcasa_lleva_combo o_dcasa_lleva_otro d-none">
+                    <div class="o_dcasa_lleva_fila">
+                        <span class="o_dcasa_lleva_foto"><img t-att-src="combo['cama_imagen']" alt="" width="58" height="58" loading="lazy"/></span>
+                        <span class="o_dcasa_lleva_mas" aria-hidden="true">+</span>
+                        <span class="o_dcasa_lleva_foto o_dcasa_lleva_foto_colchon"><img class="o_dcasa_lleva_otro_foto" t-att-src="otros[0]['imagen']" alt="" width="58" height="58" loading="lazy"/></span>
+                        <span class="o_dcasa_lleva_texto"><t t-out="combo['cama_nombre']"/> + <span class="o_dcasa_lleva_otro_nombre" t-out="otros[0]['nombre']"/></span>
+                    </div>
+                    <p class="o_dcasa_lleva_precio"><strong class="o_dcasa_lleva_otro_total" t-out="otros[0]['total_texto']"/>
+                        <t t-call="website_dcasa.mas_itbms"><t t-set="producto_itbms" t-value="combo['cama']"/></t></p>
+                    <p class="o_dcasa_lleva_aviso">Con otro colchón no aplica el precio del combo: cada pieza va a su precio.</p>
+                </div>
+                <p class="o_dcasa_lleva_cantidad">El combo es 1 cama y 1 colchón. ¿Quieres más? Cámbialo en el carrito.</p>
+
+                <!-- Cambiar de colchón: solo con el combo marcado y si hay con qué cambiar. Si no hay, la lista va escondida
+                     igual: el colchón marcado es el que viaja en el formulario del combo. -->
+                <details t-attf-class="o_dcasa_cambiar #{'' if (len(listos) &gt; 1 or otros) else 'd-none'}">
+                    <summary class="o_dcasa_cambiar_resumen">Cambiar colchón</summary>
+                    <fieldset class="o_dcasa_colchones" role="radiogroup">
+                        <legend class="visually-hidden">Colchón</legend>
+                        <label t-foreach="listos" t-as="colchon" class="o_dcasa_colchon">
+                            <input type="radio" class="o_dcasa_colchon_radio" name="colchon_id" t-att-form="form_id"
+                                   t-att-value="colchon['id']" t-att-data-boton="colchon['boton_texto']"
+                                   t-att-data-total="colchon['total_texto']" t-att-data-imagen="colchon['imagen']"
+                                   t-att-data-nombre="colchon['nombre']"
+                                   t-att-checked="'checked' if colchon is escogido else None"/>
+                            <span class="o_dcasa_colchon_marca" aria-hidden="true"/>
+                            <span class="o_dcasa_colchon_foto" aria-hidden="true"><img t-att-src="colchon['imagen']" alt="" width="48" height="48" loading="lazy"/></span>
+                            <span class="o_dcasa_colchon_texto">
+                                <span class="o_dcasa_colchon_nombre" t-out="colchon['nombre']"/>
+                                <span class="o_dcasa_colchon_precio">En combo <strong t-out="colchon['precio_combo_texto']"/>
+                                    <del><span class="visually-hidden">Suelto: </span><t t-out="colchon['precio_texto']"/></del></span>
+                                <span t-if="colchon['disponibilidad']['estado'] != 'disponible'" class="o_dcasa_colchon_estado"
+                                      t-out="colchon['disponibilidad']['texto']"/>
+                            </span>
+                        </label>
+                        <label t-if="otros" class="o_dcasa_colchon o_dcasa_colchon_otro">
+                            <input type="radio" class="o_dcasa_colchon_radio" name="colchon_id" t-att-form="form_id" value="otro"
+                                   t-att-data-boton="otros[0]['boton_texto']" t-att-data-total="otros[0]['total_texto']"
+                                   t-att-data-imagen="otros[0]['imagen']" t-att-data-nombre="otros[0]['nombre']"/>
+                            <span class="o_dcasa_colchon_marca" aria-hidden="true"/>
+                            <span class="o_dcasa_colchon_texto">
+                                <span class="o_dcasa_colchon_nombre">Otro colchón</span>
+                                <span class="o_dcasa_colchon_precio">Sin precio de combo: cada pieza a su precio.</span>
+                            </span>
+                        </label>
+                        <div t-if="otros" class="o_dcasa_colchon_lista">
+                            <label class="visually-hidden" t-attf-for="o_dcasa_combo_otro_#{cama_id}">Otro colchón de la misma medida</label>
+                            <select t-attf-id="o_dcasa_combo_otro_#{cama_id}" name="otro_id" t-att-form="form_id" class="form-select">
+                                <option t-foreach="otros" t-as="otro" t-att-value="otro['id']"
+                                        t-att-data-total="otro['total_texto']" t-att-data-boton="otro['boton_texto']"
+                                        t-att-data-imagen="otro['imagen']" t-att-data-nombre="otro['nombre']"
+                                        t-out="'%s — %s' % (otro['precio_texto'], otro['nombre'])"/>
+                            </select>
+                        </div>
+                    </fieldset>
+                </details>
             </div>
-            <div class="o_dcasa_combo_web_acciones">
-                <a t-att-href="combo['whatsapp']" target="_blank" rel="noopener" class="btn btn-primary w-100">
-                    <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp<span class="visually-hidden"> sobre el combo (se abre en una pestaña nueva)</span>
-                </a>
-                <!-- Con «Otro colchón» no hay combo: el botón lo dice (combo_web.js cambia el texto con la opción). -->
-                <button t-if="form_id" type="submit" t-att-form="form_id" class="btn o_dcasa_btn_contorno w-100">
-                    <i class="fa fa-shopping-cart me-2" aria-hidden="true"/><span class="o_dcasa_combo_web_boton"
-                        data-combo="Agregar el combo al carrito" data-otro="Agregar la cama y el colchón al carrito">Agregar el combo al carrito</span>
-                </button>
-            </div>
-            <p t-if="not form_id" class="o_dcasa_combo_web_nota">Este combo no se puede agregar al carrito desde aquí: pídelo por WhatsApp.</p>
+        </section>
+
+        <section t-elif="combo['estado'] == 'agotado'"
+                 t-attf-class="o_dcasa_combo_web o_dcasa_combo_web_aviso mb-3 #{'' if visible else 'd-none'}"
+                 t-att-data-dcasa-combo-variante="cama_id"
+                 t-att-data-boton-sola="combo['boton_cama']" t-att-data-boton-sola-n="combo['boton_cama_n']">
+            <!-- Los colchones del combo están agotados: no se ofrece «Cama + colchón»; la cama sola sigue disponible. -->
+            <p class="o_dcasa_combo_web_aviso_texto">Los colchones de este combo están agotados por ahora.</p>
+        </section>
+
+        <section t-elif="combo['estado'] == 'no_agregable'"
+                 t-attf-class="o_dcasa_combo_web o_dcasa_combo_web_aviso mb-3 #{'' if visible else 'd-none'}"
+                 t-att-data-dcasa-combo-variante="cama_id"
+                 t-att-data-boton-sola="combo['boton_cama']" t-att-data-boton-sola-n="combo['boton_cama_n']">
+            <!-- El combo no se puede agregar por otra razón (p. ej. sus colchones no están publicados). -->
+            <p class="o_dcasa_combo_web_aviso_texto">Este combo no se puede agregar al carrito desde aquí por ahora.</p>
         </section>
     </template>
 
