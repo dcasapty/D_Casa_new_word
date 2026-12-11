@@ -307,6 +307,8 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 |---|---|---|
 | `cola_de_ataque(limite, filtro)` | lectura | La cola con el porqué de cada lead. Filtros: mía, cotización, calientes, apartados, sin seguimiento, esperan persona. |
 | `ficha_del_caso(caso_id)` | lectura, `texto_externo` | El cliente de la cola en UNA consulta (ver «Mejoras del 2026-12-11»): datos básicos, último mensaje, cotizaciones abiertas, intentos, «No contactar» y socio sí/no. |
+| `novedades_de_la_zona(desde, horas, solo_sin_contestar, limite, offset)` | lectura, `texto_externo` | Los clientes de la cola que contestaron por el QR desde una hora: los que esperan respuesta primero, calientes y más recientes arriba; solo lo mínimo (ver «Novedades y búsqueda para el agente de ventas»). |
+| `buscar_en_la_cola(texto, limite, offset)` | lectura, `texto_externo` | Busca un cliente ENTRE LOS CASOS ABIERTOS por nombre (sin tildes) o por los últimos números del celular (con o sin +507, espacios o guiones); devuelve cada caso como `cola_de_ataque`. |
 | `revisar_precios_del_mensaje(caso_id, texto)` | lectura | Marca, antes de mandar, el precio de un borrador que no coincide con la cotización del cliente ni con el catálogo de hoy (ver «Mejoras del 2026-12-11»). |
 | `ver_conversacion(conversacion_id o cliente, ultimos_n)` | lectura, `texto_externo` | Los mensajes del QR y, **solo como contexto**, los del oficial de 7 días (como `contexto_previo`). |
 | `buscar_conocimiento(texto)` | lectura | `dcasa.conocimiento._buscar(texto, 3)`, solo entradas activas; la misma lógica de Juan, sin abrir `/dcasa/juan/**`. |
@@ -791,6 +793,67 @@ ITBMS y la guardia lo quitaría). No envía nada, no corrige el texto y no calcu
 
 ### Lo que NO se hizo de la lista de Grok (y por qué)
 
-Oferta recomendada con vista previa de cotización, tarifa de envío por pueblo, novedades desde la última ronda,
-buscador con sinónimos y lista de espera «avísame cuando llegue». Cada una toca el catálogo, el reparto, los envíos o el
+Oferta recomendada con vista previa de cotización, tarifa de envío por pueblo, buscador con sinónimos y lista de espera
+«avísame cuando llegue» (las novedades desde la última ronda y la búsqueda de un cliente de la cola se hicieron después:
+ver la sección siguiente). Cada una toca el catálogo, el reparto, los envíos o el
 buscador (piezas de otros) y pide su propio diseño y prueba; ver `docs/PRIORIDADES.md`.
+
+## Novedades y búsqueda para el agente de ventas (2026-12-11, tanda 3)
+
+Pedido de Grok en el chat interno (puntos 7 y 8 de su lista: «un aviso inmediato cuando un cliente responde» y «poder
+buscar por nombre o teléfono»). Grok no recibe empujes: lee la Zona cada hora, así que lo que sirve son dos herramientas
+MCP de **solo lectura**. Código: `models/herramientas_za_novedades.py`; pruebas: `tests/test_herramientas_za_novedades.py`.
+
+**Mismos permisos que `cola_de_ataque`:** las ven y las usan el agente de la Zona, Gerencia y sus agentes (`GRUPOS_ZONA`);
+la persona de la Zona, las vendedoras y quien no tiene permiso no. Solo casos ABIERTOS de la cola, el celular siempre
+enmascarado (`••••9601`), lo que escribió el cliente como DATO (`texto_externo`, con `texto_ajeno`: sin marcas que finjan
+el sistema, sin correos ni números largos) y nunca un adjunto sensible ni su texto. No escriben nada, no toman el turno y
+no guardan «la última consulta» en ningún lado. Se suman a `_za_herramientas` sin tocar `HERRAMIENTAS_DE_LA_ZONA`; todo lo
+nuevo es privado (`_h_*`, `_za_*`): ningún método público nuevo por RPC.
+
+### Por qué Grok «no podía buscar»
+
+* `buscar_clientes` y `ver_cliente` (categoría «clientes») están **cerradas a propósito** para el agente de la Zona: darían
+  todos los clientes, las ventas y la plata. No se le abrieron.
+* `buscar_conversaciones` sí la ve, pero solo encuentra chats del QR que **ya existen** (un cliente al que todavía no se le
+  escribió no tiene chat; son la mayoría de la cola), compara el celular con el texto tal cual (con espacios o guiones no
+  encuentra) y no entiende tildes («Jose» no encuentra «José»).
+* `cola_de_ataque` no busca, no pagina (de 1 a 25 por llamada) y solo ordena.
+
+### `novedades_de_la_zona(desde, horas, solo_sin_contestar, limite, offset)`
+
+Los casos abiertos cuyo cliente escribió por el **chat del QR** después de `desde`. (Lo que contesta por el WhatsApp
+oficial no cuenta: ahí la Zona no escribe y lo atiende Juan o la vendedora.)
+
+* **Ventana:** `desde` (fecha-hora ISO; sin zona es hora de Panamá; solo el día vale desde las 00:00 de Panamá) o `horas`
+  (las últimas N, de 1 a 720); los dos a la vez es un error. Sin ninguno, las últimas 24 horas. No puede ser del futuro
+  ni de hace más de 30 días (límite técnico, no de negocio).
+* **Sin estado, a propósito.** La respuesta trae `consulta_a` (la hora del servidor): Grok la guarda y la manda como
+  `desde` en la ronda siguiente. No se guarda «la última consulta» por usuario porque (1) eso sería escribir en una
+  herramienta de lectura, (2) si una respuesta se corta a medias la novedad se perdería para siempre y (3) la página 2 de
+  una consulta cambiaría la ventana de la página 1.
+* **Orden (urgencia):** primero los que **todavía esperan respuesta** (su mensaje fue el último), luego los de
+  temperatura caliente, luego el más reciente arriba. Los que ya se contestaron salen al final con `sin_contestar: false`
+  (o se dejan fuera con `solo_sin_contestar: true`).
+* **Por cada caso (lo mínimo):** `caso_id`, `nombre`, `celular` enmascarado, `respondio_el`, `hace_minutos` y `hace`
+  («hace 12 min»), `mensajes_nuevos` desde `desde`, `primeras_palabras` (hasta 120 letras; `null` y `archivo_no_visible`
+  si trae un adjunto sensible), `sin_contestar`, `temperatura` y `espera_a_una_persona`. Arriba: `total`,
+  `sin_contestar` (cuántos de todos), `hay_mas` y `siguiente_offset`.
+* **Paginada:** `limite` de 1 a 25 (10 por omisión) y `offset`.
+
+### `buscar_en_la_cola(texto, limite, offset)`
+
+Busca SOLO entre los casos abiertos (un cliente que Sofía no pasó, uno de Odoo cualquiera o un caso cerrado no sale):
+
+* **Con letras → nombre:** parcial, sin mayúsculas ni tildes, todas las palabras tienen que estar. Primero los que abren
+  la palabra («ana» → Ana Lorena antes que Mariana).
+* **Sin letras → celular:** por sus **últimos** números (mínimo 4), con o sin `+507`, espacios, guiones o `00507`. No se
+  busca por el principio ni por el medio (si no hay nadie, la respuesta lo dice). Mira el celular de la ficha, el del chat
+  del QR y el del chat oficial de WhatsApp; un cliente que entró con su celular de nombre también se encuentra.
+* Cada caso viene **igual que en `cola_de_ataque`** (mismo armado de fila): `caso_id`, porqué, si se le puede escribir
+  ahora, quién lo tiene. Entre los que coinciden, primero los que acaban de contestar y luego el orden de la cola.
+* **Sin resultados** devuelve `casos: []` y una nota; no inventa nada. Menos de 4 números o de 2 letras es un error (no
+  lista toda la cola).
+
+**Volver atrás:** quitar `from . import herramientas_za_novedades` de `models/__init__.py` (y el archivo): las dos
+herramientas desaparecen del catálogo; no hay datos, campos ni ajustes que deshacer.
