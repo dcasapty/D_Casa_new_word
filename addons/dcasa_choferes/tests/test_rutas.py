@@ -322,15 +322,15 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.assertEqual(lista.count('Ver este pedido'), 1)
 
     def test_la_lista_va_por_cercania_y_zona_sin_agregar_datos(self):
-        def cliente_en(nombre, zona, km):
+        def cliente_en(nombre, zona, km, telefono):
             lugar = self.env['dcasa.envio.lugar'].create({'name': zona, 'dist': 'La Chorrera', 'km': km})
-            cliente = self.cliente(nombre, telefono='6000-3333', calle='Calle de prueba 9')
+            cliente = self.cliente(nombre, telefono=telefono, calle='Calle de prueba 9')
             cliente.write({'partner_latitude': 8.9, 'partner_longitude': -79.8, 'dcasa_ubic_origen': 'pin',
                            'dcasa_ubic_confirmada': True, 'dcasa_barriada': zona, 'dcasa_distrito': 'La Chorrera',
                            'dcasa_ubic_lugar_id': lugar.id})
             return cliente
-        lejano = cliente_en('CLIENTE DE PRUEBA LEJANO', 'Zona Lejana', 40)
-        cercano = cliente_en('CLIENTE DE PRUEBA CERCANO', 'Barrio Cercano', 3)
+        lejano = cliente_en('CLIENTE DE PRUEBA LEJANO', 'Zona Lejana', 40, '6000-3333')
+        cercano = cliente_en('CLIENTE DE PRUEBA CERCANO', 'Barrio Cercano', 3, '6000-4444')
         # Llegan en este orden: lejano, cercano, el de siempre (12,5 km), otro cercano y uno sin kilómetros (el flete).
         _p1, salida_lejos = self.venta(lejano, [(self.cama, 1)], metodo=self.metodo_envio)
         _p2, salida_cerca = self.venta(cercano, [(self.cama, 1)], metodo=self.metodo_envio)
