@@ -38,6 +38,10 @@ from odoo.exceptions import AccessError, UserError
 
 DIAS_CORTOS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']
 APPS_SIN_PAGO = "[('to_buy', '=', False)]"
+# Ícono propio de una app de Odoo que puede no estar instalada (tests/test_menus_sin_odoo.py vigila los íconos).
+ICONOS_DE_APPS_OPCIONALES = {
+    'spreadsheet_dashboard.spreadsheet_dashboard_menu_root': 'dcasa_interfaz,static/src/img/iconos/tableros.svg',
+}
 PERIODOS = ('hoy', 'semana', 'mes', 'rango')
 MAXIMO_DIAS_DE_RANGO = 366
 PARAM_STOCK_BAJO = 'dcasa.stock_bajo_umbral'
@@ -723,19 +727,21 @@ class DcasaTablero(models.AbstractModel):
 
     @api.model
     def _dcasa_ocultar_lo_que_no_se_usa(self):
-        """Las apps estándar de Odoo que una mueblería no usa (Discuss, Calendario, Tableros, Aplicaciones…) quedan
-        solo en modo desarrollador, y el catálogo de apps sin módulos de pago.
+        """Las apps estándar de Odoo (Discuss, Calendario, Tableros, Rastreador de enlaces, Aplicaciones…) quedan solo
+        para quien las necesita (``MENUS_DE_ODOO``: Gerencia y el administrador técnico, o solo este), con su ícono
+        propio y el nombre de la tienda («Chat interno»); el catálogo de apps sin módulos de pago.
 
         ``dcasa_base`` ya lo hace al instalarse. Aquí se repite en cada actualización de este módulo porque
         ``-u all`` (o actualizar ``mail``, ``calendar``…) vuelve a cargar los menús de Odoo con sus grupos de fábrica y
         la vendedora vería de nuevo esos íconos. El despliegue normal solo actualiza los módulos dcasa_*: no los toca.
         """
-        from odoo.addons.dcasa_base import MENUS_OCULTOS
-        desarrollador = self.env.ref('base.group_no_one')
-        for xmlid in MENUS_OCULTOS:
+        from odoo.addons.dcasa_base import restringir_menus_de_odoo
+        restringir_menus_de_odoo(self.env)
+        # El ícono de la mayoría va en data/iconos_data.xml; los de apps que quizá no estén instaladas, aquí.
+        for xmlid, icono in ICONOS_DE_APPS_OPCIONALES.items():
             menu = self.env.ref(xmlid, raise_if_not_found=False)
-            if menu and menu.group_ids != desarrollador:
-                menu.group_ids = [(6, 0, desarrollador.ids)]
+            if menu and menu.web_icon != icono:
+                menu.web_icon = icono
         apps = self.env.ref('base.open_module_tree', raise_if_not_found=False)
         if apps and apps.domain != APPS_SIN_PAGO:
             apps.domain = APPS_SIN_PAGO

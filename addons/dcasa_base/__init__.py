@@ -1,6 +1,7 @@
 import logging
 
 from . import excel_seguro, models
+from .menus_de_odoo import MENUS_DE_ODOO, MENUS_OCULTOS, MENUS_RENOMBRADOS, restringir_menus_de_odoo  # noqa: F401
 
 _logger = logging.getLogger(__name__)
 
@@ -23,17 +24,6 @@ DIARIOS_FINANCIAMIENTO = [
     ('CRVIV', 'Crediviva (financiamiento)', 'crediviva'),
 ]
 PARAMETRO_FINANCIAMIENTO = 'dcasa_base.diarios_financiamiento_creados'
-
-# Menús raíz que una mueblería no usa en el día a día: quedan solo en modo desarrollador.
-MENUS_OCULTOS = [
-    'mail.menu_root_discuss',
-    'calendar.mail_menu_calendar',
-    'spreadsheet_dashboard.spreadsheet_dashboard_menu_root',
-    'utm.menu_link_tracker_root',
-    'base.menu_tests',
-    'base.menu_management',
-]
-
 
 def _setup_panama_accounting(env):
     """Plan contable e ITBMS de Panamá (``l10n_pa``) en USD.
@@ -177,7 +167,7 @@ def _configurar_interfaz(env):
     - Usuarios internos en español y hora de Panamá, con las traducciones cargadas.
     - Descuentos en la cotización y precios por tamaño (variantes) a la vista.
     - Al entrar se abre Ventas, no el chat.
-    - Menús que no se usan (chat, calendario, tableros…) solo en modo desarrollador.
+    - Menús de Odoo que la tienda no usa (chat, calendario, tableros…) solo para el administrador técnico.
     - El almacén con el nombre de la tienda.
     """
     if env['res.lang']._activate_lang(DCASA_LANG):
@@ -196,11 +186,7 @@ def _configurar_interfaz(env):
         if grupo and grupo not in empleados.implied_ids:
             empleados.implied_ids = [(4, grupo.id)]
 
-    desarrollador = env.ref('base.group_no_one')
-    for xmlid in MENUS_OCULTOS:
-        menu = env.ref(xmlid, raise_if_not_found=False)
-        if menu:
-            menu.group_ids = [(6, 0, desarrollador.ids)]
+    restringir_menus_de_odoo(env)
 
     # Se venden camas, no cuartos de cama: cantidades enteras en ventas, compras e inventario.
     unidades = env.ref('uom.decimal_product_uom', raise_if_not_found=False)
