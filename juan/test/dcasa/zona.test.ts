@@ -541,6 +541,14 @@ describe("el seguimiento en modo Zona", () => {
     expect(visto).not.toContain("Eres Juan");
   });
 
+  it("el interruptor «Seguimientos automáticos de Juan» no toca el seguimiento de un caso de la Zona: ese sigue el ajuste y la pausa de la Zona", async () => {
+    const { m, ultimo } = await conversacionDeZona();
+    m.odoo.rawConfig = { ...(m.odoo.rawConfig as object), seguimiento: { activo: false } };
+    m.guion([{ texto: SEGUIMIENTO }]);
+    expect(await pedir(m, ultimo)).toEqual({ ok: true, resultado: "enviado" });
+    expect(m.canal.textos.at(-1)).toBe(SEGUIMIENTO);
+  });
+
   it("el seguimiento n.º 2 es el último y lo dice; solo ahí puede nombrar el tope de descuento", async () => {
     const { m, ultimo } = await conversacionDeZona();
     await m.pasar(5 * 24 * 3600_000);
