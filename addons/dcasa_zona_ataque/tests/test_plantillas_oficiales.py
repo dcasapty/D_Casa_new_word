@@ -15,6 +15,8 @@ from ..models.herramientas_za_plantillas import HERRAMIENTAS_DE_PLANTILLAS
 from .common import AHORA
 from .common_medicion import MedicionCase, dia
 from .comun_agentes_za import AgenteZaCase
+from .comun_agentes_za_cierre import AgenteCierreCase
+from .test_herramientas_za_commit import sin_savepoints
 
 LISTA = 'plantillas_oficiales'
 ENVIAR = 'enviar_plantilla_oficial'
@@ -283,3 +285,28 @@ class TestLaVentaDeUnaPlantillaEsDeLaZona(MedicionCase):
         self.plantilla_enviada_el('2026-11-20 15:00:00')
         self.factura(self.partner, cobro=dia(45))
         self.assertFalse(self.ventas())
+
+
+@tagged('post_install', '-at_install')
+class TestLaPlantillaConfirmaSinSavepoints(AgenteCierreCase):
+    """Como los envíos por el QR: la herramienta confirma la transacción por dentro (el Worker llama de vuelta a Odoo)
+    y no puede haber un savepoint abierto en ese momento, o el ``RELEASE`` de después revienta en producción."""
+
+    def setUp(self):
+        super().setUp()
+        ajustes = self.env['dcasa.juan.ajustes'].obtener()
+        ajustes.write({'plantillas_oficiales_activas': True, 'canal_whatsapp_cloud': True})
+        self.env.ref('dcasa_conversaciones.plantilla_meta_seguimiento_interes').estado = 'aprobada'
+        self.soltar(self.caso)
+        self.worker.reset_mock()
+
+    def test_sale_confirmando_con_cero_savepoints_y_deja_la_accion_hecha(self):
+        with self.commit_de_verdad() as simulador:
+            datos = self.bien(self.agente_zona, ENVIAR, {
+                'caso_id': self.caso.id, 'plantilla': 'seguimiento_interes', 'producto': 'Cama King Roma'})
+        sin_savepoints(self, simulador, ENVIAR)
+        self.assertTrue(datos['enviado'])
+        accion = self.acciones(ENVIAR, self.agente_zona)[:1]
+        self.assertEqual((accion.estado, accion.canal, accion.agente), ('hecha', 'mcp', True))
+        llamadas = [c for c in self.worker.call_args_list if c.args[1].endswith('/odoo/plantilla')]
+        self.assertEqual(len(llamadas), 1)

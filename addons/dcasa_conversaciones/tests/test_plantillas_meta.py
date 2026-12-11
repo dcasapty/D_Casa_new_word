@@ -378,6 +378,14 @@ class TestQuienPuedeRecibirla(PlantillasCase):
             self.enviar()
         self.assertEqual(len(self.worker.call_args_list), 0)
 
+    def test_quien_ya_compro_no(self):
+        with patch.object(type(self.conv.partner_id), '_dcasa_conv_ya_compro', lambda partner, desde=None: True):
+            self.assertIn('ya es cliente', self.motivo())
+            with self.assertRaises(UserError):
+                self.enviar()
+        self.assertEqual(len(self.worker.call_args_list), 0)
+        self.assertEqual(self.motivo(), '', 'sin la compra, sí')
+
     def test_los_elegibles_son_los_que_cumplen_todo(self):
         Plantilla = self.env['dcasa.plantilla.meta']
         reciente = self.chat('50760005555', horas=2)
@@ -555,9 +563,9 @@ class TestMedicionPorPlantilla(PlantillasCase):
 
     def test_los_campos_de_la_plantilla_y_el_mes(self):
         a = self.chat('50760021111', 'ANA')
-        self.mandada(a, ts=self.ahora - timedelta(hours=2))
+        self.mandada(a, ts=self.ahora - timedelta(minutes=5))
         self.mandada(self.chat('50760022222', 'BETO'), ts=self.ahora - timedelta(days=62))   # de hace dos meses
-        self.escribe(a, self.ahora - timedelta(hours=1))
+        self.escribe(a, self.ahora - timedelta(minutes=1))
         self.plantilla.invalidate_recordset()
         self.assertEqual((self.plantilla.enviadas_total, self.plantilla.respondieron_total), (2, 1))
         self.assertEqual((self.plantilla.enviadas_mes, self.plantilla.respondieron_mes), (1, 1))
@@ -608,7 +616,7 @@ class TestMedicionPorPlantilla(PlantillasCase):
         ahora = fields.Datetime.now()
         convs = [self.chat(f'5076003000{n}', f'CLIENTE {n}') for n in range(5)]
         for conv in convs:
-            self.mandada(conv, ts=ahora - timedelta(hours=2))
+            self.mandada(conv, ts=ahora - timedelta(minutes=5))
         for conv in convs[:2]:
             self.factura(conv, fields.Date.today())
         self.ajustes.invalidate_recordset()

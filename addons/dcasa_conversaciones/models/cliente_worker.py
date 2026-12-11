@@ -113,11 +113,11 @@ class JuanCliente(models.AbstractModel):
     @api.model
     def enviar_plantilla(self, canal, id_externo, nombre, idioma, variables, texto=None, id_envio=None):
         """Una plantilla aprobada de Meta por el WhatsApp oficial (``POST /odoo/plantilla``): ``nombre`` e ``idioma``
-        como
-        están en el Administrador de WhatsApp y ``variables`` (lo que llena {{1}}, {{2}}… en orden). ``texto`` es lo que
-        verá el cliente (el texto de referencia con las variables puestas): el Worker lo anota en la historia de Juan.
-        Con la misma ``id_envio`` un reintento no la manda otra vez (y no se cobra dos veces). Si Meta la rechaza para
-        siempre (no existe, no está aprobada, las variables no cuadran) el Worker contesta 422 y NO se reintenta."""
+        como están en el Administrador de WhatsApp y ``variables`` (lo que llena {{1}}, {{2}}… en orden). ``texto`` es
+        lo que verá el cliente (el texto de referencia con las variables puestas): el Worker lo anota en la historia
+        de Juan. Con la misma ``id_envio`` un reintento no la manda otra vez (y no se cobra dos veces). Si Meta la
+        rechaza para siempre (no existe, no está aprobada, las variables no cuadran) el Worker contesta 422 y NO se
+        reintenta."""
         datos = {'canal': canal, 'id_externo': id_externo,
                  'plantilla': {'nombre': nombre, 'idioma': idioma, 'variables': list(variables or [])}}
         if id_envio:

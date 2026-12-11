@@ -216,9 +216,9 @@ class DcasaPlantillaMeta(models.Model):
     # ------------------------------------------------------------------
 
     def _valores_para(self, datos):
-        """``(valores, texto)``: lo que llena cada hueco, EN ORDEN, y el texto ya armado, a partir de ``datos`` (un dict
-        ``{'nombre': …, 'producto': …, 'firma': …}``). Falla con un mensaje claro si falta alguno, viene vacío o trae un
-        monto."""
+        """``(valores, texto)``: lo que llena cada hueco, EN ORDEN, y el texto ya armado, a partir de ``datos`` (un
+        dict ``{'nombre': …, 'producto': …, 'firma': …}``). Falla con un mensaje claro si falta alguno, viene vacío o
+        trae un monto."""
         self.ensure_one()
         claves = claves_de_variables(self.variables)
         valores = []
@@ -257,6 +257,10 @@ class DcasaPlantillaMeta(models.Model):
         partner = conversacion.partner_id
         if partner and partner.dcasa_no_contactar:
             return self.env._('%s pidió que no le escribamos.', partner.display_name)
+        if conversacion._ya_compro():
+            # La plantilla cuesta y el seguimiento es para quien quiso comprar y nunca compró (decisión de la dueña).
+            return self.env._('%s ya es cliente (ya compró): no se le mandan plantillas, cuestan.',
+                              partner.display_name)
         ya = self.env['dcasa.mensaje'].sudo().search_count([
             ('conversacion_id', '=', conversacion.id), ('plantilla_id', '!=', False), ('ts', '>=', ultimo),
             ('estado_envio', 'in', ('por_enviar', 'enviado'))], limit=1)
@@ -286,19 +290,15 @@ class DcasaPlantillaMeta(models.Model):
     # ------------------------------------------------------------------
 
     def _enviar_a(self, conversacion, datos, usuario=None, ahora=None):
-        """Manda esta plantilla a la conversación y devuelve el mensaje. Todos los frenos de aquí (apagada, no aprobada,
-        quién puede recibirla, tope de dinero, valores de las variables) fallan con un ``UserError`` en palabras
-        sencillas ANTES de crear nada. ``datos``: ``{'nombre', 'producto', 'firma'}``; sin ``firma`` firma el nombre
-        de pila
-        de ``usuario``.
+        """Manda esta plantilla a la conversación y devuelve el mensaje. Todos los frenos de aquí (apagada, no
+        aprobada, quién puede recibirla, tope de dinero, valores de las variables) fallan con un ``UserError`` en
+        palabras sencillas ANTES de crear nada. ``datos``: ``{'nombre', 'producto', 'firma'}``; sin ``firma`` firma el
+        nombre de pila de ``usuario``.
 
         El mensaje es un ``dcasa.mensaje`` de siempre («por enviar», con la plantilla y sus variables): sale por el
-        mismo
-        camino que cualquier otro (reintentos con la misma llave, «no se sabe si salió», palomitas, aviso de los
-        problemas
-        de la cuenta de Meta). A diferencia de lo que escribe una vendedora, NO toma la conversación ni calla a Juan:
-        cuando el
-        cliente contesta, Juan responde."""
+        mismo camino que cualquier otro (reintentos con la misma llave, «no se sabe si salió», palomitas, aviso de
+        los problemas de la cuenta de Meta). A diferencia de lo que escribe una vendedora, NO toma la conversación ni
+        calla a Juan: cuando el cliente contesta, Juan responde."""
         self.ensure_one()
         usuario = usuario or self.env.user
         ahora = ahora or fields.Datetime.now()

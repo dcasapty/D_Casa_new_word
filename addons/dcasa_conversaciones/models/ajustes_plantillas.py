@@ -75,8 +75,7 @@ class JuanAjustesPlantillas(models.Model):
 
     @api.private
     def _plantillas_el_mes(self, ahora=None):
-        """``(inicio, fin, 'AAAA-MM')``: el mes de Panamá que contiene ``ahora`` (UTC ingenuo), con inicio y fin en
-        UTC."""
+        """``(inicio, fin, 'AAAA-MM')``: el mes de Panamá que contiene ``ahora`` (UTC ingenuo); inicio y fin en UTC."""
         horario = self.obtener().horario()
         local = H.a_local(ahora or fields.Datetime.now(), horario)
         primero = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)

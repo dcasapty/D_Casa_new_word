@@ -37,7 +37,8 @@ from .comun_agentes_za_cierre import (
 from .test_herramientas_za_cierre_mcp import McpCierreCase
 
 LAS_QUE_ENVIAN = frozenset({'escribir_al_cliente', 'enviar_cotizacion_por_qr', 'enviar_foto_por_qr',
-                            'enviar_pago_por_qr', 'enviar_factura_por_qr', 'responder_conversacion'})
+                            'enviar_pago_por_qr', 'enviar_factura_por_qr', 'responder_conversacion',
+                            'enviar_plantilla_oficial'})
 # Lo que, llamado desde el método de una herramienta, termina en ``transaccion.confirmar`` (le habla al Worker).
 LO_QUE_ENVIA = ('enviar_respuesta', '_dcasa_iniciar_en_qr', '_za_enviar', '_za_mandar', '_enviar()')
 SIN_PRODUCCION = SimpleNamespace(current_test=None)
