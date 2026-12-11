@@ -4,6 +4,9 @@ Aquí no hay cifras de negocio de fábrica: ni descuento, ni comisión, ni topes
 «usa lo de Juan» según el campo (la ayuda de cada uno lo dice). El botón rojo (``pausada``) lo pausan Gerencia y la
 persona de la Zona y lo reanuda solo Gerencia: con la Zona pausada, nada de la Zona se envía (ni la persona, ni un
 agente, ni Juan en modo Zona, ni lo que estaba programado).
+
+También se pausa SOLA cuando WhatsApp bloquea o limita el número (``_vigilar_bloqueo``, cada pocos minutos): es la misma
+pausa del botón rojo, con el motivo escrito, y avisa una sola vez a Gerencia y a la persona de la Zona.
 """
 import logging
 
@@ -19,6 +22,11 @@ GRUPO_SISTEMA = 'base.group_system'
 GRUPO_PERSONA = 'dcasa_zona_ataque.group_za_persona'
 GRUPO_AGENTE = 'dcasa_zona_ataque.group_za_agente'
 MAX_SENALES_EXTRA = 100
+# Por qué se pausa sola la Zona cuando el puente dice que WhatsApp bloqueó o limitó el número.
+MOTIVO_BLOQUEO = 'WhatsApp bloqueó o limitó el número'
+# Lo único que el botón rojo y el vigilante del bloqueo escriben; nadie más (ni un formulario ni RPC).
+CAMPOS_DEL_BOTON_ROJO = frozenset({'pausada', 'pausada_por', 'pausada_en', 'pausada_motivo', 'bloqueo_desde',
+                                   'bloqueo_detalle'})
 
 
 def es_gerencia(usuario):
@@ -36,7 +44,7 @@ def es_agente(usuario):
 class ZaAjustes(models.Model):
     _name = 'dcasa.za.ajustes'
     _description = 'Ajustes de la Zona de Ataque'
-    _inherit = ['mail.thread']
+    _inherit = ['mail.thread', 'mail.activity.mixin']
 
     name = fields.Char('Nombre', default='Zona de Ataque', readonly=True)
 
@@ -47,6 +55,16 @@ class ZaAjustes(models.Model):
              'programado. La pausan Gerencia y la persona de la Zona; la reanuda solo Gerencia.')
     pausada_por = fields.Many2one('res.users', 'La pausó', readonly=True, ondelete='set null')
     pausada_en = fields.Datetime('Pausada desde', readonly=True)
+    pausada_motivo = fields.Char(
+        'Por qué se pausó', readonly=True,
+        help='Vacío cuando la pausó una persona con el botón. Si se pausó sola dice por qué (WhatsApp bloqueó o limitó '
+             'el número).')
+    bloqueo_desde = fields.Datetime(
+        'WhatsApp bloqueado desde', readonly=True,
+        help='Desde cuándo el puente dice que WhatsApp bloqueó o limitó el número. Mientras esté puesto, la Zona no se '
+             'vuelve a pausar sola ni se vuelve a avisar: un bloqueo es un solo aviso. Se borra cuando el puente deja '
+             'de decirlo.')
+    bloqueo_detalle = fields.Char('Lo que dijo el puente', readonly=True)
 
     # --- Lo que decide la dueña (todo vacío de fábrica) ------------------------------------------------
     descuento_max_pct = fields.Float(
@@ -143,7 +161,7 @@ class ZaAjustes(models.Model):
 
     def write(self, vals):
         # El botón rojo solo cambia por sus botones (quién y cuándo lo pausó queda escrito): ni un formulario ni RPC.
-        if {'pausada', 'pausada_por', 'pausada_en'} & set(vals) and not self.env.su:
+        if CAMPOS_DEL_BOTON_ROJO & set(vals) and not self.env.su:
             raise AccessError(self.env._('El botón rojo se usa con sus botones: «Pausar» o «Reanudar».'))
         return super().write(vals)
 
@@ -222,16 +240,22 @@ class ZaAjustes(models.Model):
     # ------------------------------------------------------------------
 
     @api.private
-    def _pausar(self, usuario, motivo=None, canal='pantalla'):
-        """Pausa la Zona (con sudo: quien llama ya comprobó el permiso). Devuelve si cambió."""
+    def _pausar(self, usuario, motivo=None, canal='pantalla', aviso=True):
+        """Pausa la Zona (con sudo: quien llama ya comprobó el permiso). Devuelve si cambió.
+
+        ``usuario`` vacío: la pausó el sistema (WhatsApp bloqueó el número), con su ``motivo`` escrito. ``aviso=False``:
+        quien llama manda su propio aviso (el del bloqueo dice más que «la pausó fulano»)."""
         self.ensure_one()
         if self.pausada:
             return False
-        self.sudo().write({'pausada': True, 'pausada_por': usuario.id, 'pausada_en': fields.Datetime.now()})
-        self.env['dcasa.za.evento']._anotar(None, 'pausa', canal, motivo or self.env._('Botón rojo.'), usuario)
-        self._avisar_a_gerencia(self.env._(
-            '🛑 %(quien)s pausó la Zona de Ataque. Nada de la Zona se envía hasta que Gerencia la reanude.',
-            quien=usuario.name))
+        quien = usuario or self.env['res.users']
+        self.sudo().write({'pausada': True, 'pausada_por': quien.id or False, 'pausada_en': fields.Datetime.now(),
+                           'pausada_motivo': motivo or False})
+        self.env['dcasa.za.evento']._anotar(None, 'pausa', canal, motivo or self.env._('Botón rojo.'), quien)
+        if aviso:
+            self._avisar_a_gerencia(self.env._(
+                '🛑 %(quien)s pausó la Zona de Ataque. Nada de la Zona se envía hasta que Gerencia la reanude.',
+                quien=quien.name))
         return True
 
     @api.private
@@ -239,9 +263,16 @@ class ZaAjustes(models.Model):
         self.ensure_one()
         if not self.pausada:
             return False
-        self.sudo().write({'pausada': False, 'pausada_por': False, 'pausada_en': False})
+        self.sudo().write({'pausada': False, 'pausada_por': False, 'pausada_en': False, 'pausada_motivo': False})
         self.env['dcasa.za.evento']._anotar(None, 'reanuda', canal, self.env._('Se reanudó la Zona.'), usuario)
-        self._avisar_a_gerencia(self.env._('▶️ %s reanudó la Zona de Ataque.', usuario.name))
+        texto = self.env._('▶️ %s reanudó la Zona de Ataque.', usuario.name)
+        if self._whatsapp_sigue_bloqueado():
+            # Se puede reanudar con el botón de siempre, pero se dice claro que el número sigue bloqueado; y el
+            # vigilante no la vuelve a pausar sola por el mismo bloqueo (la persona ya lo sabe).
+            texto += '\n' + self.env._(
+                '⚠️ Ojo: WhatsApp sigue bloqueando el número. Aunque la Zona esté reanudada, nada sale hasta que el '
+                'puente se reconecte (CRM › Conexiones).')
+        self._avisar_a_gerencia(texto)
         return True
 
     @api.private
@@ -255,6 +286,116 @@ class ZaAjustes(models.Model):
                     Enlace._enviar(enlace.chat_id, texto)
         except Exception:   # noqa: BLE001 — el aviso es un extra
             _logger.warning('Zona de Ataque: no se pudo avisar a Gerencia por Telegram.', exc_info=True)
+
+    # ------------------------------------------------------------------
+    # Si WhatsApp bloquea o limita el número: la Zona se pausa sola
+    # ------------------------------------------------------------------
+
+    @api.private
+    def _estado_del_qr(self):
+        """Lo que dice el puente ahora (``dcasa.conversacion._dcasa_qr_estado``) o ``None`` si no se pudo preguntar."""
+        try:
+            return self.env['dcasa.conversacion']._dcasa_qr_estado()
+        except Exception:   # noqa: BLE001 — sin saber, no se decide nada
+            _logger.warning('Zona de Ataque: no se pudo preguntar por el estado del puente.', exc_info=True)
+            return None
+
+    @api.private
+    def _whatsapp_sigue_bloqueado(self):
+        """¿WhatsApp sigue bloqueando el número? Se le pregunta al puente (por el Worker). Si se reanuda la Zona con el
+        puente todavía bloqueado, el bloqueo queda anotado para que el vigilante no la vuelva a pausar por lo mismo. Si
+        no se puede saber, vale lo último que se vio (``bloqueo_desde``)."""
+        self.ensure_one()
+        estado = self._estado_del_qr()
+        if not estado or not estado['consultado']:
+            return bool(self.bloqueo_desde)
+        if estado['bloqueado'] and not self.bloqueo_desde:
+            self.sudo().write({'bloqueo_desde': fields.Datetime.now(), 'bloqueo_detalle': estado['detalle'] or False})
+        elif not estado['bloqueado'] and self.bloqueo_desde:
+            self.sudo().write({'bloqueo_desde': False, 'bloqueo_detalle': False})
+        return estado['bloqueado']
+
+    @api.private
+    def _vigilar_bloqueo(self):
+        """Mira si WhatsApp bloqueó o limitó el número y, la PRIMERA vez que lo ve, pausa toda la Zona (la misma pausa
+        del botón rojo, con el motivo escrito) y avisa a Gerencia y a la persona de la Zona. Devuelve ``'pausada'``,
+        ``'avisada'`` (ya estaba en pausa: solo se avisa) o ``None`` (nada que hacer).
+
+        Un bloqueo es UN evento: mientras el puente lo siga diciendo (``bloqueo_desde``) no se vuelve a pausar ni a
+        avisar, así que Gerencia puede reanudar con el botón de siempre sin que la Zona se pause otra vez sola (al
+        reanudar se le dice que WhatsApp sigue bloqueado). El evento termina cuando el puente deja de decirlo. Si no se
+        pudo preguntar (el Worker no contesta) no se pausa ni se da nada por terminado.
+        """
+        self.ensure_one()
+        if not self.env['dcasa.juan.ajustes'].obtener().qr_seguimiento_activo:
+            # Apagado: no hay nada que proteger ni se le pregunta a nadie; un bloqueo viejo ya no dice nada (si lo
+            # vuelven a encender y WhatsApp sigue bloqueando, es un aviso nuevo).
+            if self.bloqueo_desde:
+                self.sudo().write({'bloqueo_desde': False, 'bloqueo_detalle': False})
+            return None
+        estado = self._estado_del_qr()
+        if not estado or not estado['consultado']:
+            return None
+        if not estado['bloqueado']:
+            if self.bloqueo_desde:
+                self.sudo().write({'bloqueo_desde': False, 'bloqueo_detalle': False})
+                self.sudo().message_post(
+                    body=self.env._('WhatsApp ya no bloquea el número según el puente. Si la Zona sigue en pausa, '
+                                    'Gerencia la reanuda con el botón.'), subtype_xmlid='mail.mt_note')
+            return None
+        if self.bloqueo_desde:
+            return None
+        self.sudo().write({'bloqueo_desde': fields.Datetime.now(), 'bloqueo_detalle': estado['detalle'] or False})
+        pausada = self._pausar(None, motivo=MOTIVO_BLOQUEO, canal='sistema', aviso=False)
+        self.env['dcasa.za.evento']._anotar(
+            None, 'bloqueo', 'sistema', self.env._('WhatsApp bloqueó o limitó el número: %s', estado['detalle'] or '—'),
+            self.env['res.users'], datos={'puente': estado['detalle'] or None})
+        self._avisar_bloqueo(pausada, estado['detalle'])
+        return 'pausada' if pausada else 'avisada'
+
+    @api.private
+    def _avisar_bloqueo(self, pausada_ahora, detalle):
+        """Avisa del bloqueo a Gerencia y a la persona de la Zona, una sola vez: por Telegram a quien tiene el enlace y
+        con una actividad en Odoo a quien no (y una nota en la ficha de Ajustes para todos). Es un extra: nunca hace
+        fallar al vigilante."""
+        lineas = [
+            self.env._('🛑 WhatsApp bloqueó o limitó el número de seguimiento.'),
+            self.env._('La Zona de Ataque quedó en pausa: nada se envía ni se programa.') if pausada_ahora
+            else self.env._('La Zona ya estaba en pausa y sigue así.'),
+            self.env._('Hace falta una persona: revisa el número en CRM › Conexiones (el puente no reintenta solo). '
+                       'Cuando WhatsApp lo deje entrar otra vez, Gerencia reanuda la Zona con su botón.')]
+        if detalle:
+            lineas.append(self.env._('Lo que dijo el puente: %s', detalle))
+        texto = '\n'.join(lineas)
+        try:
+            with self.env.cr.savepoint():
+                destinatarios = self.env['dcasa.reparto']._gerencia_que_recibe_avisos() \
+                    | self.env['res.users']._za_personas()
+                con_telegram = self.env['res.users']
+                Enlace = self.env['brian.telegram.enlace'].sudo()
+                for enlace in Enlace.search([('activo', '=', True), ('user_id', 'in', destinatarios.ids)], limit=30):
+                    try:
+                        with self.env.cr.savepoint():
+                            if Enlace._enviar(enlace.chat_id, texto):
+                                con_telegram |= enlace.user_id
+                    except Exception:   # noqa: BLE001 — si Telegram falla, le toca la actividad
+                        _logger.warning('Zona de Ataque: no se pudo avisar del bloqueo por Telegram.', exc_info=True)
+                self.sudo().message_post(body=texto.replace('\n', '<br/>'), subtype_xmlid='mail.mt_note')
+                for usuario in destinatarios - con_telegram:
+                    self.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
+                        'mail.mail_activity_data_todo', summary=self.env._('WhatsApp bloqueó o limitó el número'),
+                        note=texto.replace('\n', '<br/>'), user_id=usuario.id)
+        except Exception:   # noqa: BLE001 — el aviso es un extra
+            _logger.warning('Zona de Ataque: no se pudo avisar del bloqueo de WhatsApp.', exc_info=True)
+
+    @api.model
+    def _cron_vigilar_bloqueo(self):
+        """Cada pocos minutos (ver el cron): si WhatsApp bloqueó el número, pausa la Zona. Nunca falla."""
+        try:
+            return self.obtener()._vigilar_bloqueo()
+        except Exception:   # noqa: BLE001 — un fallo aquí no puede dejar al cron en rojo cada 5 minutos
+            _logger.exception('Zona de Ataque: falló la vigilancia del bloqueo de WhatsApp.')
+            return None
 
     def action_pausar(self):
         """Botón rojo del formulario de ajustes: pausa la Zona (Gerencia o la persona)."""

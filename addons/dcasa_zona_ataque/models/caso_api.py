@@ -299,7 +299,10 @@ class ZaCasoApi(models.Model):
             'total': len(elegidos), 'hay_mas': offset + len(pagina) < len(elegidos), 'filtro': filtro,
             'conteos': conteos,
             'estado': {'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
-                       'pausada_en': _iso(ajustes.pausada_en), 'qr_disponible': disponible, 'qr_por_que_no': por_que},
+                       'pausada_en': _iso(ajustes.pausada_en), 'pausada_motivo': ajustes.pausada_motivo or '',
+                       'whatsapp_bloqueado': bool(ajustes.bloqueo_desde), 'qr_disponible': disponible,
+                       'qr_por_que_no': por_que, 'primeros_hoy': self._za_primeros_hoy(),
+                       'primeros_por_dia': ajustes.primeros_por_dia or None},
             'usuario': self._za_usuario_como_dict(usuario),
         }
 
@@ -603,12 +606,24 @@ class ZaCasoApi(models.Model):
         return {
             'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
             'pausada_en': _iso(ajustes.pausada_en),
+            # Si se pausó sola (WhatsApp bloqueó o limitó el número) dice por qué; si la pausó una persona, vacío.
+            'pausada_motivo': ajustes.pausada_motivo or '',
+            # El puente sigue diciendo que WhatsApp bloqueó el número (lo último que vio el vigilante).
+            'whatsapp_bloqueado': bool(ajustes.bloqueo_desde),
             'puede_pausar': not self._za_solo_agente(usuario), 'puede_reanudar': es_gerencia(usuario),
             'qr_disponible': disponible, 'qr_por_que_no': por_que,
             'minutos_turno': ajustes.minutos_turno, 'descuento_max_pct': ajustes.descuento_maximo(),
             'rafaga_por_hora': ajustes.rafaga_por_hora or None, 'primeros_por_dia': ajustes.primeros_por_dia or None,
+            # Cuántas personas nuevas recibieron hoy (día de Panamá) su primer mensaje por el QR: solo el número.
+            'primeros_hoy': self._za_primeros_hoy(),
             'usuario': self._za_usuario_como_dict(usuario),
         }
+
+    @api.private
+    @api.model
+    def _za_primeros_hoy(self):
+        """Los primeros mensajes ENVIADOS por el QR hoy (día de Panamá): ni los fallidos ni lo que sigue programado."""
+        return self.env['dcasa.primer.contacto']._enviados_del_dia()
 
     @api.model
     def za_pausar(self):

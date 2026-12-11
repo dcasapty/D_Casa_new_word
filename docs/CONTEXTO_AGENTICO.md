@@ -2614,3 +2614,23 @@ en la lista sin píxel y su segmento se tapa en los registros del borde aunque n
 - **Lo que ofrecen Andrés y Juan se le pregunta al carrito**, no se calcula aparte: con un color que cuesta más
   (`price_extra`) el carrito no aplicaba el combo y la ficha corta sí lo ofrecía. `_dcasa_combo_colchones_que_aplican`
   usa el mismo cálculo que cobra.
+
+## 2026-12-11 — Zona de Ataque sin tope: lo aprendido (contador y pausa automática)
+
+- **«Sin tope» tiene tres capas distintas y se confunden**: (1) personas nuevas por día (`dcasa.za.ajustes.primeros_por_dia`
+  para la Zona, `qr_primeros_por_dia` de Juan para las vendedoras y Sofía; 0 = sin tope, y el de Juan NO frena a la Zona),
+  (2) «clientes por hora» de la ráfaga y el envío masivo (`rafaga_por_hora`; vacío = **apagados**, no «sin tope»), y (3) el
+  tope duro del puente (`LIMITE_FRIOS_DIA`, 0 = sin tope). Quitar la (1) no enciende la ráfaga ni el masivo.
+- **Cómo se entera Odoo de que WhatsApp bloqueó el número**: no hay aviso del puente a Odoo; Odoo pregunta (`GET /odoo/salud`
+  del Worker → `canales.whatsapp_qr.detalle` empieza con «bloqueado:»). `_dcasa_qr_estado()` lo lee con la caché de un minuto y
+  el vigilante de la Zona (`_vigilar_bloqueo`, cron de 5 minutos) pausa y avisa. Sin respuesta del Worker NO se decide nada (ni
+  pausar ni dar el bloqueo por terminado). Si el texto del detalle cambia en `juan/src/canales/whatsappQr.ts`, hay que cambiar
+  `_BLOQUEADO` en `seguimiento_qr.py` (lo ata `test_qr_estado_y_primeros_hoy.py`).
+- **Un bloqueo es un evento, no un estado que se vuelve a pausar**: `bloqueo_desde` en los Ajustes de la Zona evita que el
+  cron pause otra vez cuando Gerencia reanuda con el puente todavía bloqueado (si no, el botón «Reanudar» no serviría nunca).
+- **El contador cuenta lo que salió, no lo que se pidió**: `dcasa.primer.contacto._enviados_del_dia` mira el estado del
+  mensaje ligado (`enviado`), no el asiento; el tope del día sí cuenta también lo programado y lo que espera en la cola.
+- **En las pruebas del navegador, un `<li>` nuevo dentro de `.o_za_cifras` hereda el contraste y el modo noche**; ponerlo en
+  otra parte del encabezado obliga a revisar el celular de 390 px (el encabezado es una cuadrícula de 3 columnas).
+- **El puerto de pruebas 8214 de las instrucciones puede estar tomado por otro agente** (`ps` con `--http-port`): usar otro.
+

@@ -11,4 +11,17 @@
         <field name="interval_type">minutes</field>
         <field name="active" eval="True"/>
     </record>
+
+    <!-- Cada 5 minutos: si el puente dice que WhatsApp bloqueó o limitó el número, la Zona se pausa sola (la misma pausa
+         del botón rojo) y se avisa UNA vez a Gerencia y a la persona de la Zona. No hace nada con el WhatsApp de
+         seguimiento apagado. Nunca falla. -->
+    <record id="ir_cron_za_vigilar_bloqueo" model="ir.cron">
+        <field name="name">Zona de Ataque: pausar si WhatsApp bloquea el número</field>
+        <field name="model_id" ref="model_dcasa_za_ajustes"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_vigilar_bloqueo()</field>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

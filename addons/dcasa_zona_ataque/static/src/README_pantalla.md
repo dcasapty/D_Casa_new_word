@@ -13,7 +13,7 @@ endpoints propios**: todo es RPC con el servicio `orm`.
 static/src/pantalla/
 ├── js/
 │   ├── pantalla.js      ZaPantalla (la acción), ZaBarra, ZaNavInferior (la barra del celular), ZaBannerLote, ZaPanelDeFuncion, ZaPestana
-│   ├── encabezado.js    ZaEncabezado (marca, cifras del día, sonido), ZaBotonRojo, ZaAvisoDePausa
+│   ├── encabezado.js    ZaEncabezado (marca, cifras del día —con «Primeros mensajes hoy»—, sonido), ZaBotonRojo, ZaAvisoDePausa, ZaAvisoDeBloqueo
 │   ├── cola.js          ZaCola (tablero, filtros, secciones, «Ver más»), ZaTarjeta
 │   ├── detalle.js       ZaDetalle (ficha, chat del QR, contexto del oficial, caja de escribir, tomar/devolver/descartar,
 │   │                    comprobantes), ZaMensaje, ZaFormularioComprobante

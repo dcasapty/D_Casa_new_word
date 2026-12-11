@@ -24,6 +24,7 @@ acoso. Por eso este archivo pone los frenos en el servidor, para todos los camin
 Cuando el cliente contesta, su respuesta entra a la MISMA conversación (llave canal + celular) y Juan la atiende
 sabiendo lo que ya se habló por el oficial (``contexto_previo``, unos días, como dato y no como orden).
 """
+import re
 import time as reloj
 from datetime import datetime, time, timedelta
 
@@ -60,6 +61,8 @@ MOTIVOS = [
 FRASE_DE_BAJA_ANTIGUA = 'Si prefieres que no te escribamos por aquí, responde BAJA.'
 # El asiento del libro cuenta mientras su mensaje salió o va a salir. «Fallido», cancelado o borrado: no cuenta.
 ESTADOS_QUE_CUENTAN = ('enviado', 'por_enviar', 'programado')
+# Para el contador «Primeros mensajes hoy»: solo lo que de verdad salió por el QR (no lo programado ni lo que espera).
+ESTADOS_ENVIADO = ('enviado',)
 # El asiento que ``_dcasa_iniciar_en_qr`` acaba de anotar viaja en el contexto hasta ``_crear_mensaje_de_odoo``, que lo
 # liga a su mensaje en la MISMA confirmación (``enviar_respuesta`` confirma la base antes de llamar al Worker).
 CONTEXTO_PRIMER_CONTACTO = 'dcasa_primer_contacto'
@@ -68,7 +71,10 @@ CONTEXTO_PRIMER_CONTACTO = 'dcasa_primer_contacto'
 SEGUNDOS_DE_SALUD = 60
 # En las pruebas no se guarda (cada una simula su Worker); la que prueba esto lo enciende.
 SALUD_GUARDADA_EN_PRUEBAS = False
-_salud_guardada = {}   # {base: (momento, conectado)}
+_salud_guardada = {}   # {base: (momento, estado del QR)}
+# Cómo dice el Worker (``detalle``) que WhatsApp restringió, limitó o cerró la cuenta: el puente se queda quieto en
+# «bloqueado» (cierres 402, 403 y 406) y no reintenta solo. «Limitado» y «restringido» se aceptan por si cambia.
+_BLOQUEADO = re.compile(r'^\s*(?:bloquead[oa]|limitad[oa]|restringid[oa]|cuenta cerrada)\b', re.IGNORECASE)
 
 
 def ventana_abierta(canal, ultimo_mensaje_cliente, ahora):
@@ -122,17 +128,37 @@ class DcasaPrimerContacto(models.Model):
     def unlink(self):
         raise UserError(self.env._('El libro de primeros mensajes no se borra.'))
 
-    def _vigentes(self):
+    def _vigentes(self, estados=ESTADOS_QUE_CUENTAN):
         """Los asientos cuyo mensaje salió o va a salir (enviado, por enviar o programado). El que falló, se canceló o
         no salió NO cuenta para «ya le escribimos» ni para el tope del día (auditoría de Sofía, 2026-12-03: un envío
         fallido dejaba al cliente 30 días sin seguimiento). El libro no se toca: se mira en qué quedó su mensaje, así
-        que un «Reintentar» que sí sale vuelve a contar solo."""
+        que un «Reintentar» que sí sale vuelve a contar solo. ``estados``: en cuáles tiene que estar el mensaje
+        (``ESTADOS_ENVIADO`` para contar solo lo que de verdad salió)."""
         if not self:
             return self
         con_mensaje = set(self.env['dcasa.mensaje'].sudo().search([
             ('dcasa_primer_contacto_id', 'in', self.ids), ('tipo', '=', 'mensaje'),
-            ('estado_envio', 'in', ESTADOS_QUE_CUENTAN)]).dcasa_primer_contacto_id.ids)
+            ('estado_envio', 'in', list(estados))]).dcasa_primer_contacto_id.ids)
         return self.filtered(lambda asiento: asiento.id in con_mensaje)
+
+    @api.model
+    def _enviados_del_dia(self, ajustes=None, ahora=None):
+        """Cuántos primeros mensajes SALIERON por el QR hoy (día de Panamá, el del horario de los Ajustes de Juan):
+        solo los que están «enviados» (ni los fallidos, ni los programados que todavía no salen, ni los que esperan).
+        El día de un asiento es el mismo con el que se cuenta el tope (``sale_en`` o, si salió al momento, cuándo se
+        anotó), así «N de M» compara lo mismo. Cuenta todos los motivos (Sofía, la factura, la ficha, la Zona): para
+        WhatsApp todos son una persona nueva a la que se le escribe primero."""
+        ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
+        ahora = ahora or fields.Datetime.now()
+        horario = ajustes.horario()
+        hoy = H.a_local(ahora, horario).date()
+        zona = H.cargar_zona(horario.zona)
+        inicio = H.a_utc(datetime.combine(hoy, time(0, 0), tzinfo=zona))
+        fin = H.a_utc(datetime.combine(hoy + timedelta(days=1), time(0, 0), tzinfo=zona))
+        asientos = self.sudo().search([
+            '|', '&', ('sale_en', '>=', inicio), ('sale_en', '<', fin),
+            '&', ('sale_en', '=', False), '&', ('create_date', '>=', inicio), ('create_date', '<', fin)])
+        return len(asientos._vigentes(ESTADOS_ENVIADO))
 
 
 class DcasaMensaje(models.Model):
@@ -187,26 +213,50 @@ class DcasaConversacion(models.Model):
         ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
         if not ajustes.qr_seguimiento_activo:
             return False, self.env._('El WhatsApp de seguimiento está apagado (Ajustes de Juan).')
-        if not self._dcasa_qr_conectado():
+        estado = self._dcasa_qr_estado()
+        if estado['bloqueado']:
+            return False, self.env._(
+                'WhatsApp bloqueó o limitó el número de seguimiento: no sale nada hasta que una persona lo revise '
+                '(Conexiones).')
+        if not estado['conectado']:
             return False, self.env._('El WhatsApp de seguimiento no está conectado ahora.')
         return True, ''
 
     @api.model
     def _dcasa_qr_conectado(self):
-        """¿El puente del QR está conectado? Se le pregunta al Worker como mucho una vez cada ``SEGUNDOS_DE_SALUD``
-        (por proceso): la pantalla de Sofía, la revisión y cada aprobación preguntaban una tras otra. Si en ese minuto
-        el puente se cae, el envío queda «por enviar» o fallido, y un fallido ya no cuenta en el libro."""
+        """¿El puente del QR está conectado? (ver ``_dcasa_qr_estado``)."""
+        return self._dcasa_qr_estado()['conectado']
+
+    @api.model
+    def _dcasa_qr_estado(self):
+        """Lo que se sabe del puente del QR: ``{'consultado', 'conectado', 'bloqueado', 'detalle'}``.
+
+        Se le pregunta al Worker como mucho una vez cada ``SEGUNDOS_DE_SALUD`` (por proceso): la pantalla de Sofía, la
+        revisión y cada aprobación preguntaban una tras otra. Si en ese minuto el puente se cae, el envío queda «por
+        enviar» o fallido, y un fallido ya no cuenta en el libro.
+
+        * ``consultado``: el Worker contestó algo sobre este canal. Si no (Worker caído, canal sin configurar) no se
+          sabe nada: ``conectado`` y ``bloqueado`` quedan en ``False`` y quien decida algo con eso (pausar la Zona, dar
+          por terminado un bloqueo) no debe hacerlo.
+        * ``bloqueado``: WhatsApp restringió, limitó o cerró la cuenta (el puente se queda quieto y no reintenta solo).
+          El Worker lo dice en ``detalle`` («bloqueado: …», ``juan/src/canales/whatsappQr.ts``) o con ``bloqueado``.
+        """
         guardar = SEGUNDOS_DE_SALUD > 0 and (not modulo_odoo.current_test or SALUD_GUARDADA_EN_PRUEBAS)
         base, ahora = self.env.cr.dbname, reloj.monotonic()
         guardado = _salud_guardada.get(base) if guardar else None
         if guardado and ahora - guardado[0] < SEGUNDOS_DE_SALUD:
-            return guardado[1]
+            return dict(guardado[1])
         salud = self.env['dcasa.juan.cliente'].salud()
-        estado = (salud.get('canales') or {}).get(CANAL_QR) if salud.get('ok') else None
-        conectado = isinstance(estado, dict) and bool(estado.get('conectado'))
+        canal = (salud.get('canales') or {}).get(CANAL_QR) if salud.get('ok') else None
+        consultado = isinstance(canal, dict)
+        detalle = str(canal.get('detalle') or '')[:300] if consultado else ''
+        conectado = consultado and bool(canal.get('conectado'))
+        estado = {'consultado': consultado, 'conectado': conectado, 'detalle': detalle,
+                  'bloqueado': consultado and not conectado
+                  and (canal.get('bloqueado') is True or bool(_BLOQUEADO.match(detalle)))}
         if guardar:
-            _salud_guardada[base] = (ahora, conectado)
-        return conectado
+            _salud_guardada[base] = (ahora, estado)
+        return dict(estado)
 
     @api.model
     def _dcasa_celular_de(self, partner, origen=None):
