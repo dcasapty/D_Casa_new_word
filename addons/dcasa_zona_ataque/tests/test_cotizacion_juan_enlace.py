@@ -15,6 +15,7 @@ from freezegun import freeze_time
 from odoo import Command, fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from ..models.cotizacion_juan_enlace import PARAMETRO_ENLACE
 from .common import AHORA
@@ -195,7 +196,9 @@ class TestLoQueNoSeEnlaza(EnlaceCase):
 
     def test_si_enlazar_falla_la_cotizacion_de_juan_sigue_en_pie(self):
         orden = self.de_juan()
-        with patch.object(type(self.caso), '_za_enlazar_cotizaciones_de_juan', side_effect=Exception('se cayó')):
+        # El fallo es el esperado y queda anotado en el registro: se silencia para que el CI no lo cuente como error.
+        with patch.object(type(self.caso), '_za_enlazar_cotizaciones_de_juan', side_effect=Exception('se cayó')), \
+                mute_logger('odoo.addons.dcasa_zona_ataque.models.conversacion'):
             lead = self.juan_ligo(orden)
         self.assertEqual((orden.state, orden.opportunity_id), ('sent', lead or self.lead))
         self.assertFalse(orden.dcasa_za_caso_id)

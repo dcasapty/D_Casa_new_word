@@ -14,6 +14,7 @@ from freezegun import freeze_time
 
 from odoo import Command, fields
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from ..models import agentes_za as AZ
 from ..models.herramientas_za_recotizar import (
@@ -380,7 +381,9 @@ class TestCuandoNoSeRehace(RecotizarCase):
         vieja = self.cotizacion_de_juan((self.cama, 1))
         self.bajar(self.cama, 250.0)
         antes = self.estado_de_las_ordenes()
-        with patch.object(type(self.env['sale.order']), '_action_cancel', side_effect=Exception('se cayó')):
+        # El fallo es el esperado y queda anotado en el registro: se silencia para que el CI no lo cuente como error.
+        with patch.object(type(self.env['sale.order']), '_action_cancel', side_effect=Exception('se cayó')), \
+                mute_logger('odoo.addons.dcasa_brian.models.registro'):
             self.mal(self.agente_zona, HERRAMIENTA, {'caso_id': self.caso.id, 'orden_id': vieja.id})
         self.sin_cambios(antes)
 
