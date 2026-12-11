@@ -64,3 +64,5 @@ from . import test_ficha_del_caso
 from . import test_alerta_sin_atender
 from . import test_revisor_precios
 from . import test_escribir_sin_esperas
+from . import test_recotizar
+from . import test_cotizacion_juan_enlace
