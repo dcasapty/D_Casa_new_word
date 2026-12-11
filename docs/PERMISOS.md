@@ -565,6 +565,27 @@ Resumen de [`CLAUDE.md`](../CLAUDE.md); el detalle está en [SOCIOS.md](SOCIOS.m
 5. Canje de externos y en efectivo apagados hasta el dictamen; el servidor los ignora aunque alguien los mande.
 6. La escalera de comisión solo cambia hacia adelante; lo ya acreditado no se recalcula.
 
+## Menús de Odoo que no son de D'CASA (2026-12-11)
+
+Pedido de la dueña: a una vendedora le salían Conversaciones (Discuss), Calendario, Rastreador de enlaces y Aplicaciones con los
+íconos de Odoo; «están PROHIBIDOS». Qué pasaba y cómo está ahora:
+
+- **La causa:** esos menús se «ocultaban» en `base.group_no_one` (Características técnicas). Odoo se lo da a **todo usuario
+  interno** y solo lo apaga fuera del modo desarrollador: con `?debug=1` (nadie lo impide) salían todos. «Aplicaciones» es de
+  fábrica solo del administrador técnico (`base.group_system`); dejarla en `group_no_one` abrió la lista de módulos a cualquiera
+  (instalar no podía: Odoo lo niega).
+- **Ahora** (`dcasa_base/menus_de_odoo.py`, tabla `MENUS_DE_ODOO`): **Chat interno** (el Discuss de Odoo, renombrado para no
+  confundirlo con «Conversaciones», la de los clientes) lo ven Gerencia y administradores; Calendario, Tableros, Rastreador de
+  enlaces, Pruebas y Aplicaciones, solo el administrador técnico. Nadie más los ve, **ni con modo desarrollador**. Un límite en
+  `ir.ui.menu._visible_menu_ids` lo garantiza aunque una actualización de Odoo deje esos menús sin grupo.
+- **Íconos:** todo menú raíz que alguien pueda ver lleva un ícono de un módulo `dcasa_*` (los de las apps de Odoo, en
+  `dcasa_interfaz/static/src/img/iconos/` y `data/iconos_data.xml`). `dcasa_interfaz/tests/test_menus_sin_odoo.py` recorre cada rol
+  (vendedor, caja, gerencia, contador, administrador, empleado y «todos los grupos»), con y sin modo desarrollador, y falla si una
+  raíz usa un ícono que no sea de la tienda: **al instalar otra app de Odoo, hay que ponerle ícono propio ahí** (o esconderla en
+  `MENUS_DE_ODOO`). La lista de excepciones (`EXCEPCIONES`) está vacía a propósito.
+- Qué NO cambia: nadie pierde funciones. Una vendedora que abra la dirección del chat (`/odoo/discuss`) o toque la campana de
+  mensajes sigue entrando; solo desaparece el ícono del menú.
+
 ## Superficie RPC (lista blanca)
 
 Odoo deja llamar por `/web/dataset/call_kw` (y `/json/2`) a **todo método público** de un modelo, sin mirar el ACL al
