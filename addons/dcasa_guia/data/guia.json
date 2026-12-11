@@ -4954,6 +4954,30 @@
    ]
   },
   {
+   "id": "choferes-avisos-celular",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Que los choferes reciban avisos de pedidos nuevos en su celular",
+   "logras": "Cada vez que un pedido queda listo para salir, a los choferes que activaron los avisos les llega un aviso al celular: «Hay un pedido nuevo en tal zona», sin nombre, dirección, teléfono ni dinero. Al tocarlo se abre «Mis entregas». Cada chofer lo activa una sola vez en su celular, en /choferes, con el enlace «Avisos de pedidos nuevos» del pie de la pantalla; ahí mismo se explica cómo instalar la app en Android y en iPhone, sin tienda de aplicaciones. En Envíos › Choferes, en la ficha de cada chofer, ves en cuántos celulares tiene los avisos.",
+   "nota": "Solo Gerencia. Los avisos se encienden cuando quien administra el sistema pone las claves de avisos en el entorno (docs/CHOFERES.md); mientras no estén puestas, la pantalla del chofer dice que no están encendidos y su lista se actualiza sola cada minuto. En iPhone hace falta instalar la app y tener iOS 16.4 o más nuevo. Un celular que deja de recibir avisos se olvida solo y el chofer lo vuelve a activar desde la misma pantalla. A un chofer suspendido no le llega nada. Bodega puede seguir despachando sin chofer: el aviso solo avisa.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "avisos de pedidos nuevos",
+    "aviso al celular del chofer",
+    "notificaciones de choferes",
+    "instalar la app de choferes",
+    "app para choferes",
+    "pedido nuevo",
+    "choferes"
+   ]
+  },
+  {
    "id": "envio-quien-recibe",
    "categoria": "vender",
    "tambien": [

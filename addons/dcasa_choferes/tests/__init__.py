@@ -1,2 +1,3 @@
 from . import (test_reglas, test_ficha, test_entrega, test_aviso_sin_tomar, test_rutas, test_navegador,  # noqa: F401
                test_menus_guia)
+from . import test_push, test_push_sw, test_push_navegador  # noqa: F401

@@ -12,7 +12,7 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 | # | Decisión | Dónde queda |
 |---|---|---|
 | 1 | Reparto **mixto**: se ofrece a todos los choferes; **Gerencia** y la **persona de la Zona de Ataque** pueden asignar, soltar o volver a ofrecer. Una vendedora no asigna. | `dcasa.chofer.entrega`: `_asignar`, `_soltar`, `_reofrecer` (`exigir_asignador`) y la ventana «Asignar a un chofer» |
-| 2 | Avisos **push** con app instalable | **Fuera de esta entrega** (ver «Lo que falta») |
+| 2 | Avisos **push** con app instalable (sin Play Store ni App Store) | `/choferes/avisos`, `sw.js` y el manifiesto: ver «Avisos en el celular» |
 | 3 | Antes de tomar: **zona, km y qué lleva, sin dinero**; dirección y teléfono solo al tomarlo | `_vista_disponible` y `_vista_tomada` (lista blanca en `motor/reglas.py`) |
 | 4 | Viaje fallido: **Gerencia decide caso por caso** con una nota | «No estuvo en casa» exige nota; «Volver a ofrecer» lo decide Gerencia o la Zona; el pago no se toca |
 | 5 | «Se devolvió»: **solo avisa a Bodega y a Gerencia** (no inventario, no dinero) | `_avisar_devuelta` |
@@ -65,6 +65,74 @@ sale de **Envíos › Ajustes de los choferes** (Gerencia y administradores): **
 - **No avisa** si ya la tomaron, se canceló la salida o la venta, Bodega ya la despachó sin chofer, o el aviso está en 0. Un aviso
   que falla se revierte entero y se reintenta en la siguiente pasada; no frena a los demás ni al cron.
 - **Bodega sigue pudiendo despachar sin chofer**: el aviso solo avisa.
+
+### Avisos en el celular (app instalable y push)
+
+Decisión de la dueña (2026-12-11): **un aviso por cada oferta nueva**, sin grupo de Bodega aparte, y sin pasar por Play Store ni App Store.
+Código: `models/push.py`, `models/push_ganchos.py`, `controllers/push.py`, `motor/push.py`, `static/src/sw.js`, `static/src/avisos.js` y
+los íconos de `static/src/img/`.
+
+- **La app instalable (PWA).** `/choferes` se instala en Android (Chrome: «Instalar aplicación») y en iPhone (Safari: Compartir ›
+  «Agregar a pantalla de inicio») y queda con su ícono (azul de la marca, plano; `scripts/generar_iconos_choferes.py` los vuelve a
+  hacer). Los pasos están en la propia pantalla **Avisos de pedidos nuevos** (`/choferes/avisos`, enlace al pie de cada pantalla del
+  chofer). Manifiesto: `/choferes/manifest.webmanifest` (`start_url` y `scope` `/choferes`).
+- **Quién recibe.** Cada **celular** se registra ligado **a la ficha del chofer** (`dcasa.chofer.push`), no a un usuario de Odoo (el
+  Web Push de Odoo, `mail.push.device`, exige uno y el chofer no lo es). El registro (`POST /choferes/avisos/suscribir`) solo lo abre quien
+  tiene sesión de chofer, con su CSRF, y lo pide el propio chofer al tocar **Activar avisos** (el navegador le pide permiso). Hasta
+  5 celulares por chofer; un teléfono compartido avisa al último que entró. Gerencia ve, en la ficha del chofer, **cuántos** celulares
+  tiene con avisos (`Celulares con avisos`), nada más. Solo un administrador puede leer la tabla.
+- **Cuándo sale.** Cada vez que una entrega **queda disponible**: nace lista (`_crear_de`), vuelve de «esperando»
+  (`_transicion('disponible', …)`), **la sueltan** (`_soltar`) o **la vuelven a ofrecer** (`_reofrecer`). El gancho está en el **libro**
+  (`dcasa.chofer.evento._asentar`, heredado en `models/push_ganchos.py`: todo camino a «disponible» lo escribe), así que **`entrega.py`
+  no tiene ni una línea de push**. La oferta se anota en una **cola** (`dcasa.chofer.push.cola`) en la **misma transacción** del
+  cambio de estado (si se revierte, no hay aviso) y se le toca el despertador al cron; el cron (`cron_choferes_push`, cada 5 minutos
+  de respaldo) la vacía. **Un aviso por oferta** a cada celular de cada chofer activo, **menos el que acaba de soltar el pedido**.
+  Antes de mandar mira que la entrega siga **disponible** (si ya la tomaron no avisa) y descarta lo que esperó más de 15 minutos.
+  El aviso de «pedido sin tomar» (a Bodega) **no** es una oferta y no manda push.
+- **Qué dice.** Título «D'CASA · Pedido nuevo» y «Hay un pedido nuevo en <zona>. Ábrelo y tómalo si puedes llevarlo.» (la misma zona que
+  el chofer ya ve antes de tomar el pedido; sin zona, «Hay un pedido nuevo.»). **Nunca** nombre, dirección, teléfono, número de venta
+  ni dinero (probado con centinelas, descifrando el mensaje como lo haría el celular). Tocar el aviso abre `/choferes`; el
+  service worker ignora cualquier otra dirección que venga en el mensaje.
+- **Un fallo no frena nada.** Encolar va en un *savepoint* con `try`: si la cola o el despertador fallan, la entrega **queda disponible igual**
+  y el libro dice lo mismo. Un celular que falla no frena a los demás. Respuestas del servicio de aviso: 404 o 410 → el celular se
+  **olvida**; 400/401/403 → se cuenta un rechazo y a los 3 seguidos se olvida; el resto (429, 5xx, red caída) no castiga.
+- **Apagado sin claves.** Sin las tres variables de entorno de abajo (o si no son un par) **no se encola ni se manda nada**, la pantalla
+  de Avisos dice que «todavía no están encendidos» y la lista del chofer sigue **refrescándose sola cada minuto**. Nada se rompe.
+- **Sin dependencias nuevas.** El cifrado del mensaje y la firma VAPID son los de Odoo (`mail/tools/web_push.py` y `mail/tools/jwt.py`),
+  que usan `cryptography` (ya está en la imagen: `requirements.txt` de Odoo). No se agregó `pywebpush` ni nada a
+  `docker/requirements-dcasa.txt` ni al `Dockerfile`. Se manda con `Urgency: high` (para que Android no lo retrase) y `TTL` de 10 minutos.
+- **Seguridad.** El servidor hace un POST a la dirección que entregó el celular, así que **solo acepta las de los servicios de aviso
+  conocidos** (Google FCM, Mozilla, Apple, Windows; https, puerto 443, sin usuario; `motor/push.py::endpoint_valido`) y no sigue
+  redirecciones: un chofer no puede apuntar al servidor a una dirección interna. La llave del celular se valida como punto de la curva
+  P-256. Tope de registros por minuto. La pantalla de Avisos es la **única** con script (`/choferes/avisos.js`, del mismo sitio,
+  `script-src 'self'`; sin script dentro de la página); las demás siguen sin script y con la misma CSP. Una prueba **no puede** mandar
+  un push real: `models/push._post` es lo único que toca la red y falla a propósito dentro de una prueba si no se reemplaza.
+
+#### Las claves VAPID: cómo generarlas y dónde ponerlas (sin valores aquí)
+
+Son la identidad con la que D'CASA le habla a los servicios de aviso. **No van en el repositorio ni en la base**: se leen del entorno.
+
+1. **Generarlas** (una sola vez; con el Python donde está Odoo, que ya trae `cryptography`):
+   `python3 scripts/generar_claves_push.py`. Imprime `DCASA_VAPID_PUBLIC` y `DCASA_VAPID_PRIVATE`; **no escribe ningún archivo**. Cópialas directo
+   a donde van y limpia la pantalla. Nunca por chat, correo ni commit.
+2. **Las tres variables**: `DCASA_VAPID_PUBLIC` (la clave pública), `DCASA_VAPID_PRIVATE` (la privada) y `DCASA_VAPID_SUBJECT` (un
+   `mailto:` con un correo de la tienda, o una dirección `https://` de la tienda: Apple rechaza cualquier otra cosa).
+3. **Dónde (producción y staging)**: como **secretos del Worker** en Cloudflare (panel › Workers & Pages › el Worker › Settings › Variables
+   and Secrets, o `npx wrangler secret put DCASA_VAPID_PRIVATE`, y lo mismo con las otras dos), igual que `RESEND_CAMPANAS_API_KEY`
+   (no pasan por GitHub). Para que lleguen al contenedor, las tres tienen que estar en la lista `VARIABLES_DEL_CONTENEDOR` de
+   `edge/src/handler.ts` (y en `Env` de `edge/src/index.ts` y la tabla de `edge/CONTRATO_CONTENEDOR.md`): es un cambio del borde, no de
+   este módulo. **En local**: variables de entorno del contenedor (`docker-compose.yml`) o `export` antes de `make run`.
+4. **Comprobar**: tras desplegar, un chofer abre `/choferes/avisos` en su celular: si dice «Activar avisos», están encendidos; si dice
+   «todavía no están encendidos», faltan variables (el registro de Odoo explica cuál: `los avisos push están apagados (…)`). Al activarlos,
+   el celular muestra un aviso local «Avisos activados» (no pasa por el servidor).
+5. **No las cambies sin motivo**: con otras claves, los celulares ya registrados dejan de servir. No se pierde nada (el chofer abre
+   Avisos y la pantalla los vuelve a registrar sola con la clave nueva), pero hasta que lo haga no le llegan avisos. Cámbialas solo si
+   se filtró la privada.
+
+**Límites conocidos (anotados):** en iPhone los avisos solo funcionan con la app instalada y con iOS 16.4 o más nuevo; si el navegador
+cambia la suscripción de un celular, el chofer tiene que abrir **Avisos** una vez para que el servidor se entere (las otras pantallas no
+llevan script); «Salir» no quita los avisos del celular (los quita «Quitar los avisos de este celular»); el aviso abre la lista, no un pedido
+concreto.
 
 ### Estados
 
@@ -135,6 +203,7 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
 | Asignar, soltar, volver a ofrecer | sí | sí | no | no | no |
 | Escribir estado o chofer por RPC | nadie | nadie | nadie | nadie | nadie |
 
+Los celulares con avisos (`dcasa.chofer.push`) y la cola de avisos solo los lee un administrador; Gerencia ve cuántos tiene cada chofer.
 Las reglas de registro (`security/choferes_security.xml`) replican «solo lo suyo» de las vendedoras. El hash del PIN solo lo
 lee un administrador (`groups='base.group_system'`). Los métodos públicos nuevos están en la `LISTA_BLANCA` de
 `TestSuperficieRpc` con su motivo.
@@ -153,16 +222,16 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 
 - Módulo `dcasa_choferes` (depende de `dcasa_envios`, `dcasa_ubicacion`, `dcasa_barras`, `dcasa_socios` y `dcasa_zona_ataque`). Está
   en `ODOO_MODULES` de `docker/entrypoint.sh` y en `MODULES` del `Makefile`.
-- Hace falta `DCASA_PIN_PEPPER` (ya existe para los socios). **No hay cifras de D'CASA en el código**.
+- Hace falta `DCASA_PIN_PEPPER` (ya existe para los socios). Los avisos push piden además `DCASA_VAPID_PUBLIC`, `DCASA_VAPID_PRIVATE` y `DCASA_VAPID_SUBJECT`
+  (opcionales: sin ellas quedan apagados; ver «Las claves VAPID»). **No hay cifras de D'CASA en el código**.
 - Un negocio que no lo quiera no lo agrega a `ODOO_MODULES` (docs/REPLICAR.md §7).
 - Después de desplegar: dar de alta a un chofer de prueba, dictarle el PIN, abrir `/choferes` en un celular y comprobar la lista.
 
 ## Lo que falta (anotado, no hecho)
 
-- **Avisos push con app instalable** (decisión 2): el gancho es el momento en que `_crear_de` / `_transicion('disponible', …)`
-  deja una entrega disponible, y `_soltar` / `_reofrecer`. Web Push necesita registrar dispositivos **sin usuario de Odoo** (el
-  emisor de `mail/models/mail_push.py` los liga a un usuario): ruta propia de registro, `sw.js` en `/choferes/` y VAPID. Mientras
-  tanto, la lista se **refresca sola cada minuto**; el respaldo es avisar a mano por WhatsApp.
+- ~~**Avisos push con app instalable** (decisión 2)~~: hecho (ver «Avisos en el celular»). Falta, anotado: que el aviso lleve a un pedido
+  concreto y que todas las pantallas (no solo Avisos) vuelvan a registrar el celular si el navegador cambia la suscripción (exige
+  script en más pantallas).
 - **Viajes por lote** y ruta sugerida de paradas (la lista ya va por cercanía y zona; falta armar el viaje y ordenar las paradas).
 - ~~«Si nadie lo toma, Bodega recibe aviso»~~: hecho (ver «Pedido sin tomar»), una vez por oferta. A quién le llega quedó decidido (2026-12-11):
   Gerencia y administradores de Inventario, **sin** un grupo de Bodega aparte.
@@ -204,6 +273,13 @@ que hace el código hoy (`_vista_disponible`, `_vista_tomada`, `_vista_historial
 > **Choferes que llevan tus pedidos**: ven los datos de entrega descritos arriba, solo del pedido que llevan y solo mientras lo
 > llevan. Entran con su celular y un PIN personal, y cada paso del viaje queda anotado con quién y cuándo.
 
+**Si se encienden los avisos al celular** (agregar a «Con quién los compartimos» o a «Qué datos guardamos»):
+
+> **Avisos en el celular de los choferes**: si un chofer activa los avisos, guardamos la dirección técnica de su celular que le da el
+> servicio de avisos de su navegador (Google, Apple o Mozilla) para mandarle un aviso cuando hay un pedido nuevo. El aviso solo dice la
+> zona («Hay un pedido nuevo en…») y viaja cifrado: no lleva el nombre, la dirección ni el teléfono del cliente, ni dinero. El chofer
+> puede quitar los avisos de su celular cuando quiera.
+
 Para la asesoría: (1) el chofer **no** es usuario del sistema y no puede ver nada más que sus pedidos; (2) lo que ve se recorta
 en el servidor con una lista de campos permitidos; (3) el código dice «nombre de pila» (la primera palabra del nombre), no el
 nombre completo; (4) el número de días de la página del QR es el que ya dice la política hoy, no uno nuevo.
@@ -213,5 +289,7 @@ nombre completo; (4) el número de días de la página del QR es el que ya dice 
 `addons/dcasa_choferes/tests/` (todo con datos inventados): reglas y lista blanca (`test_reglas`), ficha, PIN y candado (`test_ficha`),
 cuándo queda disponible, el candado de dos choferes, cómo sale un viaje, «se devolvió», asignar, el libro y las reglas de registro
 (`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome
-(`test_navegador`) y los menús y la Guía (`test_menus_guia`). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
+(`test_navegador`) y los menús y la Guía (`test_menus_guia`), los avisos push (`test_push`: claves, direcciones aceptadas, una fila por oferta, un aviso a cada
+celular solo con la zona y descifrado como lo haría el celular, 404/410, fallos que no frenan nada, rutas y manifiesto) y el service worker
+corrido con Node (`test_push_sw`; se salta si no hay Node). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
 registro).
