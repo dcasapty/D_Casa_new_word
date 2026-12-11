@@ -16,19 +16,19 @@
     <meta name="supported-color-schemes" content="light"/>
 </head>
 <body style="margin:0;padding:0;background-color:#F4F1EA;">
-<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#F4F1EA;opacity:0;" t-out="asunto"/>
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#F4F1EA;opacity:0;"><t t-out="asunto"/>&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#F4F1EA;">
     <tr>
         <td align="center" style="padding:24px 12px;">
             <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:separate;background-color:#FFFFFF;border-radius:12px;">
                 <tr>
                     <td align="center" style="padding:28px 24px 4px 24px;">
-                        <a t-att-href="marca['base'] or None" style="text-decoration:none;"><img t-att-src="marca['logo']" width="150" alt="D'CASA" style="display:block;width:150px;max-width:150px;height:auto;border:0;"/></a>
+                        <a t-att-href="marca['base'] or None" style="text-decoration:none;"><img t-att-src="marca['logo']" width="150" height="68" alt="D'CASA Panamá" class="o_dcasa_logo" style="display:block;width:150px;max-width:150px;height:auto;border:0;font-family:Inter, Arial, Helvetica, sans-serif;font-size:22px;line-height:1.2;font-weight:bold;color:#1340B1;text-align:center;"/></a>
                     </td>
                 </tr>
                 <tr>
                     <td align="center" style="padding:18px 28px 0 28px;">
-                        <h1 style="margin:0;font-family:Anton, Impact, 'Arial Narrow Bold', Arial, sans-serif;font-size:26px;line-height:1.2;font-weight:normal;letter-spacing:0.5px;text-transform:uppercase;color:#1340B1;" t-out="titular"/>
+                        <h1 style="margin:0;font-family:Anton, Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif;font-size:26px;line-height:1.2;font-weight:bold;letter-spacing:0.5px;text-transform:uppercase;color:#1340B1;" t-out="titular"/>
                     </td>
                 </tr>
                 <tr>

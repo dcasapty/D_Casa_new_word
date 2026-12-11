@@ -47,7 +47,7 @@ class ResPartner(models.Model):
             digitos = f'507{digitos}'
         return {
             'base': base,
-            'logo': f'{base}/dcasa_base/static/img/logo.png',
+            'logo': f'{base}/dcasa_base/static/img/logo_correo.png',   # el chico (300 px) para correos
             'whatsapp': whatsapp.enlace(digitos, TEXTO_WHATSAPP) if digitos else '',
             'pie': {'nombre': compania.name or "D'CASA Panamá", 'direccion': compania._dcasa_direccion_corta(),
                     'whatsapp': numero},
