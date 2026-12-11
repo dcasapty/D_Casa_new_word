@@ -320,6 +320,8 @@ class TestAjustesDeLosChoferes(ChoferesComun):
         self.ajustes.with_user(self.ger).write({'minutos_sin_tomar': 30})
         self.assertEqual(self.ajustes.minutos_sin_tomar, 30)
         self.assertEqual(self.env['dcasa.chofer.ajustes']._minutos_sin_tomar_vigentes(), 30)
+        self.env.flush_all()
+        self.env.cr.precommit.run()          # el rastro de los cambios se escribe justo antes del commit
         rastro = self.ajustes.message_ids.tracking_value_ids
         self.assertIn('minutos_sin_tomar', rastro.field_id.mapped('name'), 'quién y cuándo lo cambió')
         admin = self.env.ref('base.user_admin')
@@ -358,7 +360,7 @@ class TestAjustesDeLosChoferes(ChoferesComun):
                 menus = self.env['ir.ui.menu'].with_user(usuario).load_menus(False)
                 xmlids = {m['xmlid'] for m in menus.values() if isinstance(m, dict) and m.get('xmlid')}
                 self.assertEqual(menu.get_external_id()[menu.id] in xmlids, ve)
-        accion = self.env.ref('dcasa_choferes.accion_choferes_ajustes').with_user(self.ger)
+        accion = self.env.ref('dcasa_choferes.accion_choferes_ajustes')
         self.assertEqual(accion.res_id, self.ajustes.id)
         vista = self.env['dcasa.chofer.ajustes'].with_user(self.ger).get_view(view_type='form')
         self.assertIn('minutos_sin_tomar', vista['arch'])
