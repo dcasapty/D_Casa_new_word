@@ -23,11 +23,11 @@ from .registro import BrianError, herramienta
 
 CANAL_DEL_CHAT_INTERNO = 'Agente de Programacion'
 MAX_TEXTO_NOTA = 2000
-FIRMAS = ('Claude', 'Grok', 'Duet')   # quién deja la nota: solo los asistentes que usan este chat
+FIRMAS = ('Claude', 'Grok', 'Claude Duet')   # quién deja la nota: solo los asistentes que usan este chat
 # Una nota dejada con la herramienta empieza con su firma en negrita. Se reconoce así (no por el usuario con que entró
 # el conector): un asistente puede usar la clave de una persona y aun así sigue siendo un asistente. Quien escribe
 # a mano «Claude:» solo pierde autoridad, nunca la gana.
-RE_FIRMA_DE_ASISTENTE = re.compile(r'^\s*<b>\s*(' + '|'.join(FIRMAS) + r')\s*:\s*</b>')
+RE_FIRMA_DE_ASISTENTE = re.compile(r'^\s*<b>\s*(' + '|'.join(sorted(FIRMAS, key=len, reverse=True)) + r')\s*:\s*</b>')
 MAX_NOTAS_POR_HORA = 20
 MAX_MENSAJES_A_LEER = 20
 MAX_TEXTO_LEIDO = 1500
@@ -52,13 +52,13 @@ class BrianHerramientasChatInterno(models.AbstractModel):
     @herramienta(
         nombre='dejar_nota_en_el_chat_interno',
         descripcion='Deja un mensaje en el chat interno «#Agente de Programacion», donde los asistentes de IA y la '
-                    'persona se hablan. Va firmado con tu nombre (Claude, Grok o Duet). Úsala para avisar de un '
+                    'persona se hablan. Va firmado con tu nombre (Claude, Grok o Claude Duet). Úsala para avisar de un '
                     'problema, una limitación o una idea, o para contestar una nota. Nunca pongas llaves, PIN ni '
                     'datos de clientes.',
         parametros={'texto': {'type': 'string',
                               'description': 'El mensaje (hasta 2000 letras), en palabras sencillas.'},
                     'firma': {'type': 'string', 'enum': list(FIRMAS),
-                              'description': 'Quién lo deja: Claude, Grok o Duet.'}},
+                              'description': 'Quién lo deja: Claude, Grok o Claude Duet.'}},
         requeridos=['texto', 'firma'],
         nivel='construccion',
         categoria='general',
@@ -74,7 +74,7 @@ class BrianHerramientasChatInterno(models.AbstractModel):
         if len(texto) > MAX_TEXTO_NOTA:
             raise BrianError(f'El mensaje es muy largo: hasta {MAX_TEXTO_NOTA} letras (tiene {len(texto)}).')
         if firma not in FIRMAS:
-            raise BrianError('Firma con tu nombre: «Claude», «Grok» o «Duet».')
+            raise BrianError('Firma con tu nombre: «Claude», «Grok» o «Claude Duet».')
         canal = self._canal_del_chat_interno()
         usuario = self.env.user
         recientes = self.env['mail.message'].sudo().search_count([

@@ -80,13 +80,13 @@ class TestChatInternoBrian(TransactionCase):
         self.assertFalse(frenada['ok'])
         self.assertIn('el tope es', frenada['error'])
 
-    def test_la_firma_duet_vale_y_se_lee_como_asistente_aunque_entre_con_la_clave_de_una_persona(self):
+    def test_la_firma_claude_duet_vale_y_se_lee_como_asistente_aunque_entre_con_la_clave_de_una_persona(self):
         canal = self.canal()
-        hecho = self.ejecutar('dejar_nota_en_el_chat_interno', {'texto': 'Soy Duet.', 'firma': 'Duet'})
+        hecho = self.ejecutar('dejar_nota_en_el_chat_interno', {'texto': 'Soy Claude Duet.', 'firma': 'Claude Duet'})
         self.assertTrue(hecho['ok'], hecho)
         fila = self.ejecutar('leer_chat_interno')['datos']['mensajes'][-1]
         self.assertTrue(fila['es_asistente_de_ia'])
-        self.assertIn('Duet:', fila['texto'])
+        self.assertIn('Claude Duet:', fila['texto'])
         self.assertTrue(canal)
 
     def test_lo_que_escribe_una_persona_a_mano_sigue_contando_como_persona(self):
