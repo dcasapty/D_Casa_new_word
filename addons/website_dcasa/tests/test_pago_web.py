@@ -393,6 +393,18 @@ class TestWebPagoPendiente(TransactionCase):
         self.movimiento(pagada.amount_total)
         self.assertFalse(pagada.with_user(self.caja).dcasa_web_posible_pago, 'ya tiene su pago')
 
+    def test_las_pantallas_cargan_para_caja_y_para_la_vendedora(self):
+        """El campo del posible pago es solo de Caja: la vendedora abre el pedido y la lista sin error y sin verlo."""
+        lista = self.env.ref('website_dcasa.view_web_pago_pendiente_list')
+        orden = self.pedido()
+        for usuario, ve_el_campo in ((self.caja, True), (self.vendedora, False)):
+            vistas = self.Orden.with_user(usuario).get_views([(lista.id, 'list'), (False, 'form')])
+            campos = vistas['models']['sale.order']['fields']
+            self.assertEqual('dcasa_web_posible_pago' in campos, ve_el_campo, usuario.login)
+            self.assertIn('dcasa_web_pago_pendiente', campos)
+            encontradas = self.Orden.with_user(usuario).search([('dcasa_web_pago_pendiente', '=', True)])
+            self.assertIn(orden, encontradas)
+
     def test_un_error_al_calcular_el_posible_pago_no_rompe_la_lectura(self):
         """El campo se lee sin ``try``: si el banco no tiene movimientos no hay nada y el pedido se abre igual."""
         orden = self.pedido()

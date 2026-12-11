@@ -66,16 +66,14 @@ class SaleOrderPagoWeb(models.Model):
     dcasa_web_confirmada_sola = fields.Boolean(
         'La confirmó la tienda sola', readonly=True, copy=False, index='btree_not_null',
         help='La compra de la tienda en línea la confirmó el sistema solo (el cliente volvió de la página de pago, por '
-             'ejemplo con «Pago en la tienda»), no una persona del equipo. Solo esas compras pueden vencer '
-             'solas por falta '
-             'de pago: lo que confirmó una persona es decisión suya y no se cancela solo. Lo marca el sistema; las '
-             'compras de antes de este ajuste no lo llevan.')
+             'ejemplo con «Pago en la tienda»), no una persona del equipo. Solo esas compras pueden vencer solas '
+             'por falta de pago: lo que confirmó una persona es decisión suya y no se cancela solo. Lo marca el '
+             'sistema; las compras de antes de este ajuste no lo llevan.')
     dcasa_web_posible_pago = fields.Char(
         'Posible pago', compute='_compute_dcasa_web_posible_pago', groups=GRUPOS_DE_CAJA,
         help='Una pista para Caja, no un pago: un movimiento del banco sin conciliar con el mismo monto de esta '
-        'compra y '
-             'una fecha no anterior a ella, o un comprobante que la Zona de Ataque ya mandó a Caja. Nadie lo '
-             'concilia ni lo cobra solo: Caja mira y aprueba con las pantallas de siempre.')
+             'compra y una fecha no anterior a ella, o un comprobante que la Zona de Ataque ya mandó a Caja. '
+             'Nadie lo concilia ni lo cobra solo: Caja mira y aprueba con las pantallas de siempre.')
 
     # ------------------------------------------------------------------
     # Los interruptores
@@ -83,9 +81,8 @@ class SaleOrderPagoWeb(models.Model):
 
     @api.model
     def _dcasa_separar_web_sin_pago(self):
-        """¿Están encendidos el tablero aparte y el aviso? Sí de fábrica (sin parámetro); ``no`` (o ``0``) en
-        el parámetro los
-        apaga: todo queda como antes."""
+        """¿Están encendidos el tablero aparte y el aviso? Sí de fábrica (sin parámetro); ``no`` (o ``0``) en el
+        parámetro los apaga: todo queda como antes."""
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAMETRO_SEPARAR)
         if valor in (None, False, ''):
             return True
@@ -106,10 +103,10 @@ class SaleOrderPagoWeb(models.Model):
 
     @api.model
     def _dcasa_dominio_con_pago(self):
-        """Los pedidos con pago recibido: la transacción cobrada o autorizada, o la factura publicada con
-        cobro. ``any!``
-        lee sin las reglas de acceso de quien mira: la respuesta es la misma para todos (la vendedora, que no ve
-        transacciones, también la obtiene; por eso el campo se busca con una consulta hecha como superusuario)."""
+        """Los pedidos con pago recibido: la transacción cobrada o autorizada, o la factura publicada con cobro.
+        ``any!`` lee sin las reglas de acceso de quien mira: la respuesta es la misma para todos (la vendedora, que
+        no ve transacciones, también la obtiene; por eso el campo se busca con una consulta hecha como
+        superusuario)."""
         return (
             Domain('transaction_ids', 'any!', [('state', 'in', ('authorized', 'done'))])
             | Domain('order_line', 'any!', [('invoice_lines', 'any', [('move_id', 'any', [
@@ -232,12 +229,10 @@ class SaleOrderPagoWeb(models.Model):
                                        ('summary', '=', RESUMEN_DEL_AVISO)], limit=1):
                 continue
             texto = self.env._(
-                '%(etiqueta)s: %(cliente)s compró %(pedido)s por $%(monto)s y todavía no hay pago. Mira si '
-                'llegó su pago '
-                '(banco, Yappy o comprobante) o escríbele; no se entrega hasta que esté pagado. Lo ves en '
-                'Ventas › Hoy › '
-                'Web: pago por validar.', etiqueta=ETIQUETA, cliente=orden.partner_id.display_name or '-',
-                pedido=orden.name, monto=f'{orden.amount_total:,.2f}')
+                '%(etiqueta)s: %(cliente)s compró %(pedido)s por $%(monto)s y todavía no hay pago. Mira si llegó su '
+                'pago (banco, Yappy o comprobante) o escríbele; no se entrega hasta que esté pagado. Lo ves en '
+                'Ventas › Hoy › Web: pago por validar.', etiqueta=ETIQUETA,
+                cliente=orden.partner_id.display_name or '-', pedido=orden.name, monto=f'{orden.amount_total:,.2f}')
             orden.message_post(body=texto, author_id=robot.id, subtype_xmlid='mail.mt_note')
             for usuario in destinos:
                 orden.with_context(mail_activity_quick_update=True).activity_schedule(

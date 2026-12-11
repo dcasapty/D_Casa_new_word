@@ -45,8 +45,7 @@
         <field name="model">sale.order</field>
         <field name="priority">20</field>
         <field name="arch" type="xml">
-            <list string="Web: pago por validar" default_order="date_order, id" create="0"
-                  decoration-warning="dcasa_web_posible_pago">
+            <list string="Web: pago por validar" default_order="date_order, id" create="0">
                 <field name="date_order" string="Compra" widget="date"/>
                 <field name="name" string="Pedido"/>
                 <field name="partner_id" string="Cliente"/>
