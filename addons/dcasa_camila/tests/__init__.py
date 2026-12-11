@@ -13,3 +13,4 @@ from . import test_remitente
 from . import test_texto_libre
 from . import test_libre
 from . import test_libre_navegador
+from . import test_rapido
