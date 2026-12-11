@@ -37,3 +37,4 @@ from . import test_agentes_marca
 from . import test_combo_de_campana_brian
 from . import test_existencias_variante_brian
 from . import test_chat_interno_brian
+from . import test_choferes_brian
