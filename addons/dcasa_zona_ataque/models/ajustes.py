@@ -101,12 +101,13 @@ class ZaAjustes(models.Model):
         help='Cuántas horas después del primero se puede hacer el segundo. Vacío (0) = 72 horas (3 días).')
     escribir_sin_esperas = fields.Boolean(
         'Escribir sin esperas ni topes de insistencia', default=True, tracking=True,
-        help='Encendido (de fábrica, pedido de la dueña): a alguien al que ya le escribiste y no ha contestado le '
-             'puedes volver a escribir cuando quieras, las veces que quieras y lo que quieras (texto, foto, enlace, '
+        help='Encendido (de fábrica, pedido de la dueña): la PERSONA que escribe puede volverle a escribir a alguien '
+             'que no ha contestado cuando quiera, las veces que quiera y lo que quiera (texto, foto, enlace, '
              'cotización, pago o factura), sin esperar las 48 o 72 horas, sin el tope de «ya le escribiste 3 veces» '
-             'y sin los «días sin volver a escribirle primero» de los Ajustes de Juan. Lo protegen el botón rojo, '
-             '«No contactar» (que gana siempre), el equipo, el turno y la guardia de salida. Apágalo si ves que el '
-             'número se resiente: vuelven las esperas y los topes de antes.')
+             'y sin los «días sin volver a escribirle primero» de los Ajustes de Juan. Un agente de IA NO queda libre: '
+             'sigue con sus esperas y topes de siempre. Lo protegen el botón rojo, «No contactar» (que gana siempre), '
+             'el equipo, el turno y la guardia de salida. Apágalo si ves que el número se resiente: vuelven las '
+             'esperas y los topes de antes también para las personas.')
     firma_de_la_zona = fields.Char(
         'Firma de la Zona', tracking=True,
         help='El nombre con el que firman los mensajes de la Zona («Soy Hillary de D\'CASA»), sin importar quién '
@@ -136,13 +137,18 @@ class ZaAjustes(models.Model):
     # ------------------------------------------------------------------
 
     @api.private
-    def sin_esperas(self):
-        """¿Está encendido «escribir sin esperas ni topes de insistencia»? Quita la espera de 48/72 horas, el tope de
-        insistencias sin respuesta y los «días sin volver a escribirle primero» del QR para lo que sale por la Zona.
-        Nunca toca los frenos duros: el botón rojo, «No contactar», el equipo, «volvió por el oficial», el turno, el
-        doble clic, la guardia de salida ni el bloqueo del número."""
+    def sin_esperas(self, usuario=None):
+        """¿Quien escribe va libre de la espera de 48/72 horas, del tope de insistencias sin respuesta y de los «días
+        sin volver a escribirle primero» del QR? Solo con «escribir sin esperas ni topes de insistencia» encendido Y si
+        quien escribe es una PERSONA (decisión del orquestador, 2026-12-11: la dueña pidió libertad para las personas,
+        no para un agente de IA que podría entrar en un bucle): un agente de IA sigue con sus esperas y topes. Quien
+        escribe es ``usuario`` o, si no se dice, el del entorno; es la misma pregunta que le hace a la guardia de
+        salida (``_za_autor_de``: «agente» o «persona»). Nunca toca los frenos duros: el botón rojo, «No contactar», el
+        equipo, «volvió por el oficial», el turno, el doble clic, la guardia de salida ni el bloqueo del número."""
         self.ensure_one()
-        return bool(self.escribir_sin_esperas)
+        if not self.escribir_sin_esperas:
+            return False
+        return self.env['dcasa.conversacion']._za_autor_de(usuario or self.env.user) == 'persona'
 
     @api.private
     def horas_del_seguimiento(self, humanos):

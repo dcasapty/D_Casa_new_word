@@ -62,14 +62,17 @@ class TestElInterruptor(SinEsperasCase):
     def test_de_fabrica_viene_encendido(self):
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         self.assertTrue(ajustes.escribir_sin_esperas, 'la dueña lo pidió: viene encendido')
-        self.assertTrue(ajustes.sin_esperas())
+        self.assertTrue(ajustes.sin_esperas(self.persona))
+        self.assertTrue(ajustes.sin_esperas(self.admin), 'Gerencia es una persona')
+        self.assertFalse(ajustes.sin_esperas(self.agente), 'un agente de IA no queda libre')
+        self.assertIn('agente de IA', ajustes._fields['escribir_sin_esperas'].help)
 
     def test_se_apaga_y_se_enciende_desde_los_ajustes_y_queda_en_el_historial(self):
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         ajustes.escribir_sin_esperas = False
-        self.assertFalse(ajustes.sin_esperas())
+        self.assertFalse(ajustes.sin_esperas(self.persona))
         ajustes.escribir_sin_esperas = True
-        self.assertTrue(ajustes.sin_esperas())
+        self.assertTrue(ajustes.sin_esperas(self.persona))
         self.assertIn('escribir_sin_esperas', ajustes._fields)
         self.assertTrue(ajustes._fields['escribir_sin_esperas'].tracking)
 
@@ -109,12 +112,45 @@ class TestEncendidoSeEscribeLibre(SinEsperasCase):
         for n in (2, 3, 4, 5):
             self.assertTrue(self.programar(caso, texto_n(n))['programado'])
 
-    def test_un_agente_de_la_zona_tambien_queda_libre_de_la_espera_y_el_tope(self):
-        """Es el mismo interruptor de la Zona: lo que escribe un agente de IA por el MCP pasa por la misma puerta."""
-        _p, _c, _l, caso, _chat = self.contactado()
+    def test_la_persona_va_libre_y_un_agente_de_ia_sigue_con_su_espera_y_su_tope(self):
+        """La dueña pidió libertad para las PERSONAS que escriben, no para un agente de IA que podría entrar en un
+        bucle (orquestador, 2026-12-11): con el interruptor encendido la persona sigue y el agente se topa con lo de
+        siempre."""
+        _p, _c, _l, caso, chat = self.contactado()
+        self.saliente(chat, autor='bot', minutos=2)
+        self.saliente(chat, autor='bot', minutos=3)   # ya van tres sin respuesta
+        # la persona, libre (en el mismo caso y con el mismo interruptor)
+        self.assertTrue(self.escribe(caso, texto_n(4))['enviado'])
         self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)   # suelta el turno
-        for n in (2, 3, 4, 5):
-            self.assertTrue(self.Caso._za_enviar(caso.id, texto_n(n), None, self.agente)['enviado'])
+        antes = len(self.envios())
+        with self.assertRaisesRegex(UserError, r'Ya le escribiste \d+ veces sin respuesta'):
+            self.Caso._za_enviar(caso.id, texto_n(5), None, self.agente)
+        self.assertEqual(len(self.envios()), antes, 'el agente no mandó nada')
+
+    def test_un_agente_de_ia_con_el_interruptor_encendido_sigue_con_la_espera_de_horas(self):
+        _p, _c, _l, caso, _chat = self.contactado()   # la persona ya escribió: hay que esperar 48 horas
+        self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)
+        with self.assertRaisesRegex(UserError, 'Espera hasta'):
+            self.Caso._za_enviar(caso.id, texto_n(2), None, self.agente)
+        with freeze_time(fields.Datetime.now() + timedelta(hours=49)):   # pasadas las 48 horas, sí
+            self.assertTrue(self.Caso._za_enviar(caso.id, texto_n(2), None, self.agente)['enviado'])
+
+    def test_la_tarjeta_le_dice_a_cada_quien_lo_suyo(self):
+        _p, _c, _l, caso, chat = self.contactado()
+        se_puede, _por_que, _cuando = caso.with_user(self.persona).sudo()._estado_de_contacto()[caso.id]
+        self.assertTrue(se_puede, 'la persona, libre')
+        se_puede, por_que, cuando = caso.with_user(self.agente).sudo()._estado_de_contacto()[caso.id]
+        self.assertFalse(se_puede, 'el agente, con la espera de siempre')
+        self.assertIn('Se le puede escribir otra vez', por_que)
+        self.assertEqual(cuando, fields.Datetime.now() + timedelta(hours=48))
+
+    def test_el_caso_de_la_captura_para_un_agente_sigue_frenado_por_los_dias(self):
+        partner, _c, _l, caso, _chat = self.contactado('Kerube Agente', '61013004')
+        self.fuera_de_la_zona(caso)
+        con_agente = self.Conversacion.with_user(self.agente)
+        self.assertIn('Ya le escribimos', con_agente._dcasa_motivo_para_no_escribir(partner, 'zona'))
+        con_persona = self.Conversacion.with_user(self.persona)
+        self.assertEqual(con_persona._dcasa_motivo_para_no_escribir(partner, 'zona'), '')
 
     def test_si_el_cliente_contesta_sigue_igual_de_libre(self):
         _p, _c, _l, caso, chat = self.contactado()

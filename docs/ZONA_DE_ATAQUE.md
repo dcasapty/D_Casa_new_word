@@ -640,8 +640,13 @@ asumimos los riesgos cuando es por QR.»
 (`dcasa.za.ajustes.escribir_sin_esperas`, `tracking`, **de fábrica ENCENDIDO**; un registro que ya existía lo recibe encendido
 porque es un campo nuevo con valor por omisión). Lo lee `dcasa.za.ajustes.sin_esperas()` (privado).
 
-**Encendido, la Zona ignora tres reglas** (a quien ya se le escribió y no contestó; texto, foto, enlace, cotización, pago o
-factura):
+**Encendido, la Zona ignora tres reglas cuando quien escribe es una PERSONA** (a quien ya se le escribió y no contestó; texto,
+foto, enlace, cotización, pago o factura). **Un agente de IA no queda libre** (decisión del orquestador, 2026-12-11: la dueña
+pidió libertad para las personas, no para un agente que podría entrar en un bucle): sigue con la espera de 48/72 h, el tope de
+tres y los días de Juan. «Persona» es lo que ya decide la guardia de salida (`conversacion._za_autor_de`: «agente» si escribe
+un agente de IA, por el MCP o con su usuario; «persona» en cualquier otro caso, Gerencia incluida); la pregunta es
+`dcasa.za.ajustes.sin_esperas(usuario=None)` (el interruptor encendido **y** una persona). La tarjeta le dice a cada quien lo
+suyo (a quien la mira como persona, «se puede»; a un agente, con su espera).
 
 | Regla de antes | Dónde estaba | Qué pasa encendido |
 |---|---|---|
@@ -668,8 +673,7 @@ QR a quien ya se le escribió así, y no se rompe.
 
 **Riesgo asumido por la dueña**: encendido, el número recibe más mensajes seguidos a quien no contesta, y eso es lo que más
 delata a un número ante WhatsApp. Lo protegen el botón rojo, la pausa automática si WhatsApp bloquea o limita el número y
-«No contactar». Aplica también a lo que escribe un agente de IA de la Zona por el MCP (es la misma puerta, `_za_enviar`): si se
-quiere frenar solo a los agentes, hay que apagar el interruptor o pedir un cambio aparte.
+«No contactar». Los agentes de IA de la Zona (por el MCP) no entran en la libertad: siguen con sus esperas y topes.
 
 **Cómo volver atrás**: apagar el interruptor en Ajustes de la Zona (no hace falta desplegar); la regla de Juan, subir
 «Días sin volver a escribirle primero» de nuevo.
