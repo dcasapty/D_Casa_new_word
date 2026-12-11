@@ -72,6 +72,7 @@ class TestAvisoSinTomar(ChoferesComun):
     # -- cuándo avisa -----------------------------------------------------------------------------------------------
 
     def test_avisa_una_vez_a_gerencia_y_a_la_jefatura_de_bodega_y_no_la_repite(self):
+        """Una sola vez en cada oferta: las pasadas del cron que siguen no repiten nada."""
         entrega = self.disponible()
         self.hace(entrega, 30)
         avisadas = self.Entrega._avisar_sin_tomar()
@@ -94,7 +95,7 @@ class TestAvisoSinTomar(ChoferesComun):
         for _vez in range(3):
             self.assertFalse(self.Entrega._avisar_sin_tomar())
             self.Entrega._cron_sincronizar()
-        self.assertEqual(len(self.avisos(self.entrega_envio)), 1, 'una sola vez por entrega')
+        self.assertEqual(len(self.avisos(self.entrega_envio)), 1, 'una sola vez por oferta')
         self.assertEqual(len(self.en_el_libro(entrega)), 1)
 
     def test_antes_de_tiempo_no_avisa_y_a_los_minutos_si(self):
@@ -190,15 +191,79 @@ class TestAvisoSinTomar(ChoferesComun):
         self.hace(entrega, 30)
         self.assertEqual(self.Entrega._avisar_sin_tomar(), entrega)
 
-    def test_una_ya_avisada_no_vuelve_a_avisar_aunque_la_suelten(self):
+    def test_si_la_suelta_alguien_cuenta_de_nuevo_y_avisa_otra_vez_una_sola_vez(self):
+        """Un aviso por CADA oferta (decisión de la dueña): soltarla vuelve a «disponible» y cuenta de cero."""
+        entrega = self.disponible()
+        self.hace(entrega, 60)
+        self.assertEqual(self.Entrega._avisar_sin_tomar(), entrega, 'primera oferta')
+        self.assertEqual(len(self.avisos(self.entrega_envio)), 1)
+        entrega._tomar(self.luis)
+        entrega._soltar('Se bajó del viaje', origen='sistema')         # segunda oferta
+        self.assertEqual(entrega.estado, 'disponible')
+        self.assertFalse(entrega.sin_tomar_avisada_el, 'la oferta nueva empieza sin aviso')
+        self.assertFalse(self.Entrega._avisar_sin_tomar(), 'acaba de volver a quedar disponible')
+        self.hace(entrega, 60)
+        self.assertEqual(self.Entrega._avisar_sin_tomar(), entrega, 'pasados los minutos, avisa otra vez')
+        self.assertEqual(len(self.avisos(self.entrega_envio)), 2)
+        self.assertTrue(entrega.sin_tomar_avisada_el)
+        # Pero una sola vez por oferta, pase el tiempo que pase y corra el cron cuantas veces corra.
+        self.hace(entrega, 600)
+        for _vez in range(3):
+            self.assertFalse(self.Entrega._avisar_sin_tomar())
+            self.Entrega._cron_sincronizar()
+        self.assertEqual(len(self.avisos(self.entrega_envio)), 2)
+        self.assertEqual(len(self.en_el_libro(entrega)), 2, 'cada aviso deja su línea en el libro')
+
+    def test_si_gerencia_la_vuelve_a_ofrecer_tras_un_no_estuvo_avisa_otra_vez_una_sola_vez(self):
+        entrega = self.disponible()
+        self.hace(entrega, 60)
+        self.assertEqual(self.Entrega._avisar_sin_tomar(), entrega)
+        entrega._tomar(self.luis)
+        entrega._marcar(self.luis, 'no_estuvo', nota='Nadie abrió')
+        self.assertFalse(self.Entrega._avisar_sin_tomar(), 'cerrada como «no estuvo»: nadie la ofrece todavía')
+        entrega.with_user(self.ger)._reofrecer('Gerencia la volvió a ofrecer')
+        self.env.invalidate_all()
+        self.assertEqual((entrega.estado, entrega.intento), ('disponible', 2))
+        self.assertFalse(entrega.sin_tomar_avisada_el)
+        self.assertFalse(self.Entrega._avisar_sin_tomar(), 'recién la volvieron a ofrecer')
+        self.hace(entrega, 25)
+        self.assertEqual(self.Entrega._avisar_sin_tomar(), entrega)
+        self.assertEqual(len(self.avisos(self.entrega_envio)), 2)
+        self.assertFalse(self.Entrega._avisar_sin_tomar(), 'una sola vez por oferta')
+        self.assertEqual(len(self.avisos(self.entrega_envio)), 2)
+
+    def test_si_vuelve_a_quedar_lista_tras_esperar_mercancia_es_otra_oferta(self):
         entrega = self.disponible()
         self.hace(entrega, 60)
         self.Entrega._avisar_sin_tomar()
-        entrega._tomar(self.luis)
-        entrega._soltar('Se bajó del viaje', origen='sistema')
-        self.hace(entrega, 60)
-        self.assertFalse(self.Entrega._avisar_sin_tomar(), 'una sola vez por entrega')
+        self.entrega_envio.do_unreserve()
+        self.sincronizar()
+        self.assertEqual(entrega.estado, 'pendiente')
+        self.entrega_envio.action_assign()
+        self.sincronizar()
+        self.assertEqual(entrega.estado, 'disponible')
+        self.assertFalse(entrega.sin_tomar_avisada_el, 'oferta nueva')
+        self.hace(entrega, 25)
+        self.assertEqual(self.Entrega._avisar_sin_tomar(), entrega)
+        self.assertEqual(len(self.avisos(self.entrega_envio)), 2)
+
+    def test_en_la_segunda_oferta_tomada_cancelada_o_despachada_tampoco_avisa(self):
+        tomada = self.disponible()
+        cancelada = self.disponible(self.entrega_flete)
+        for entrega in (tomada, cancelada):
+            self.hace(entrega, 60)
+        self.Entrega._avisar_sin_tomar()
+        self.assertEqual(len(self.avisos(self.entrega_envio)) + len(self.avisos(self.entrega_flete)), 2)
+        for entrega in (tomada, cancelada):
+            entrega._tomar(self.luis)
+            entrega._soltar('Segunda oferta', origen='sistema')
+            self.hace(entrega, 60)
+        tomada._tomar(self.mario)                    # la segunda oferta sí se toma
+        self.entrega_flete.action_cancel()           # y a la otra se le cancela la salida
+        self.assertFalse(self.Entrega._avisar_sin_tomar())
         self.assertEqual(len(self.avisos(self.entrega_envio)), 1)
+        self.assertEqual(len(self.avisos(self.entrega_flete)), 1)
+        self.assertEqual(cancelada.estado, 'cancelada')
 
     def test_si_la_toman_justo_entre_mirar_y_avisar_no_avisa(self):
         """El aviso se «reclama» con un UPDATE que compara el estado: quien llega tarde no avisa."""

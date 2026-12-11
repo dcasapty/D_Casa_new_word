@@ -18,7 +18,7 @@
     </data>
 
     <!-- Cada 5 minutos: mira qué salidas ya están listas y pagadas completas (para que Gerencia y la Zona las vean
-         disponibles sin esperar a que un chofer abra su lista) y, con eso al día, avisa UNA vez a Bodega de cada pedido
+         disponibles sin esperar a que un chofer abra su lista) y, con eso al día, avisa UNA vez por oferta a Bodega de cada pedido
          que nadie toma en el tiempo de los ajustes (_cron_sincronizar → _avisar_sin_tomar). -->
     <record id="cron_choferes_sincronizar" model="ir.cron">
         <field name="name">Choferes: poner al día qué pedidos están listos y avisar los que nadie toma</field>

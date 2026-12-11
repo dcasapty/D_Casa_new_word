@@ -15,7 +15,8 @@
                     <p>
                         Cuando un pedido queda listo para salir, los choferes lo ven en su celular y uno lo toma. Si
                         pasan estos minutos y nadie lo toma, se le avisa <b>una sola vez</b> a Bodega y a Gerencia (un
-                        mensaje en la salida de bodega). Bodega siempre puede despachar el pedido sin chofer.
+                        mensaje en la salida de bodega). Si después lo sueltan o Gerencia lo vuelve a ofrecer, el tiempo
+                        empieza de nuevo y puede avisar otra vez. Bodega siempre puede despachar el pedido sin chofer.
                     </p>
                     <group>
                         <field name="minutos_sin_tomar"/>

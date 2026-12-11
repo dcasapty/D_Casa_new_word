@@ -4868,7 +4868,7 @@
    "grupo": "Envíos",
    "titulo": "Elegir cuánto esperar antes de avisar que nadie toma un pedido",
    "logras": "En Envíos › Ajustes de los choferes escribes cuántos minutos puede estar un pedido listo para salir sin que ningún chofer lo tome. Pasado ese tiempo, el sistema le avisa una sola vez a Bodega y a Gerencia con un mensaje en la salida de bodega: dice el número del pedido y la zona, para que Bodega lo despache sin chofer o Gerencia lo asigne. De fábrica son 20 minutos; si pones 0, el aviso se apaga.",
-   "nota": "Solo Gerencia. El aviso sale una sola vez por pedido y no sale si el pedido ya lo tomó un chofer, se canceló o Bodega ya lo despachó. No lleva dirección, teléfono ni dinero. Cada cambio de este número queda anotado en la ficha, con quién lo hizo.",
+   "nota": "Solo Gerencia. El aviso sale una sola vez cada vez que el pedido queda disponible: si lo sueltan o Gerencia lo vuelve a ofrecer, el tiempo empieza de nuevo y puede avisar otra vez. No sale si el pedido ya lo tomó un chofer, se canceló o Bodega ya lo despachó. No lleva dirección, teléfono ni dinero. Cada cambio de este número queda anotado en la ficha, con quién lo hizo.",
    "destino": {
     "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
    },
