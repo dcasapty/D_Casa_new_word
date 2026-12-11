@@ -17,7 +17,7 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 | 4 | Viaje fallido: **Gerencia decide caso por caso** con una nota | «No estuvo en casa» exige nota; «Volver a ofrecer» lo decide Gerencia o la Zona; el pago no se toca |
 | 5 | «Se devolvió»: **solo avisa a Bodega y a Gerencia** (no inventario, no dinero) | `_avisar_devuelta` |
 | 6 | Al entregar: **nota y foto opcionales** | `_marcar` |
-| 7 | Al cliente solo en «Mi cuenta» al inicio | **No se tocó Mi cuenta** en esta fase |
+| 7 | Al cliente solo en «Mi cuenta» al inicio (sin aviso por WhatsApp todavía) | `dcasa_mi_cuenta` lo **lee** de `dcasa.chofer.entrega`: ver «Lo que ve el cliente en Mi cuenta» |
 | 8 | Disponible cuando la **salida de bodega está lista y el pedido pagado completo**; Bodega puede despachar sin chofer; si nadie lo toma, **Bodega recibe aviso** | `_salidas_listas` / `_sincronizar`; el aviso: `_avisar_sin_tomar` (ver «Pedido sin tomar») |
 
 ## Cómo funciona
@@ -97,6 +97,38 @@ devolución de Odoo, **no** toca la factura ni el pago (la prueba compara movimi
 la factura antes y después). Bodega recibe la mercancía y corrige a mano; Gerencia decide qué pasa con el viaje y con el
 pedido. El borrador de devolución y la nota de crédito quedan para una fase posterior **con revisión de dinero**.
 
+## Lo que ve el cliente en Mi cuenta
+
+El cliente ve cómo va su pedido a domicilio en **Mi cuenta** (`/mi-cuenta`: el inicio, «Compras» y el detalle de la compra). Es el
+módulo `dcasa_mi_cuenta` el que lo **lee** de `dcasa.chofer.entrega` (solo lectura: este módulo no cambió). Las palabras están en
+`dcasa_mi_cuenta/motor/envio.py` (Python puro, con pruebas):
+
+| Estado del chofer | Lo que dice Mi cuenta | Qué hace el cliente |
+|---|---|---|
+| `pendiente`, `disponible` | **Preparando tu pedido** | nada (si le falta pagar, sigue mandando «Cuando termines de pagar…») |
+| `tomada` | **En camino** | nada |
+| `entregada` | **Entregada** (con el día) | nada |
+| `no_estuvo`, `devuelta` | **No pudimos entregarla**, con una frase amable | escribirnos por WhatsApp (botón con el mensaje ya armado) |
+| `cancelada` («ya no hace falta») | no cuenta: la compra se ve como siempre (por la salida de bodega) | |
+
+Reglas:
+
+- **«En camino» manda sobre la salida de bodega.** Bodega valida la salida al darle el pedido al chofer; antes eso hacía decir
+  «Entregado». Con una entrega con chofer, solo dice «Entregada» cuando el chofer la marcó.
+- **Una venta con dos salidas** (dos entregas) sale con un solo estado (si alguna no se pudo, eso; si no, si alguna va en camino, eso; «Entregada» solo
+  cuando llegaron todas) y debajo «Entrega 1 de 2 · …». Si una entrega se volvió a ofrecer tras un «no estuvo» (`intento` mayor que 1), dice «Vamos a
+  intentar llevarte tu pedido otra vez», sin fecha.
+- **Nunca** el nombre, el teléfono ni la foto del chofer, ni las notas del libro, ni el número o el código de la entrega: del chofer solo se
+  lee el estado, el intento y cuándo se cerró, y la plantilla recibe una lista blanca de claves (`CLAVES_ENVIO`). Solo se leen las entregas de
+  los pedidos que ya salieron filtrados por la ficha del cliente: **no hay ninguna ruta que reciba el id de una entrega**; el pedido de otro
+  cliente responde 404 como uno que no existe (probado, incluso adivinando ids).
+- **`dcasa_choferes` es opcional para Mi cuenta**: si el módulo no está instalado, o la lectura falla, Mi cuenta se ve como antes (la lectura va en
+  un savepoint y deja una advertencia en el registro).
+- Si alguien agrega un estado a `dcasa.chofer.entrega`, una prueba de `dcasa_mi_cuenta` falla hasta que se decida qué le dice al cliente
+  (`DEL_CHOFER` en `motor/envio.py`).
+- Lo que **no** se hizo (decisión de la dueña): el aviso «va en camino» por WhatsApp. Mi cuenta no tiene modo noche propio (el sitio público
+  no lo tiene; el modo noche es del panel): usa los mismos estilos planos de siempre.
+
 ## Lo que el chofer nunca ve
 
 Precios, totales, facturas, pagos, **el número de la venta**, la vendedora, conversaciones, correo, cédula, otras direcciones
@@ -168,7 +200,8 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
   Gerencia y administradores de Inventario, **sin** un grupo de Bodega aparte.
 - **Ligar la deuda al chofer** (`dcasa.envio.por.pagar`): hoy Contabilidad escoge el chofer al pagar. La entrega ya sabe quién la
   llevó y cómo salió; proponerlo en «Pagar al chofer» es una fase con revisión de dinero. No se tocó cuándo nace la deuda.
-- **Mi cuenta** con «En camino / Entregada / No pudimos entregarla» y el aviso «va en camino» (decisión 7).
+- ~~**Mi cuenta** con «En camino / Entregada / No pudimos entregarla»~~: hecho (ver «Lo que ve el cliente en Mi cuenta»). Falta el aviso «va en camino» por
+  WhatsApp (decisión 7: la dueña lo dejó para después).
 - **Brian de lectura** («¿qué pedidos lleva Luis?»): `docs/BRIAN.md`.
 - «Dejar» un pedido por el propio chofer y un tope de pedidos a la vez.
 - **Una vendedora no asigna.** La dueña dijo que, si el pedido es por la web, lo asigna Gerencia o lo toma el chofer; para los
@@ -214,4 +247,5 @@ nombre completo; (4) el número de días de la página del QR es el que ya dice 
 cuándo queda disponible, el candado de dos choferes, cómo sale un viaje, «se devolvió», asignar, el libro y las reglas de registro
 (`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome
 (`test_navegador`) y los menús y la Guía (`test_menus_guia`). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
-registro).
+registro). Lo que ve el cliente: `addons/dcasa_mi_cuenta/tests/test_envio.py` (las palabras, cada estado, que no sale nada del chofer, que un
+cliente no ve la entrega de otro ni adivinando ids, y que sin `dcasa_choferes` Mi cuenta no se cae).
