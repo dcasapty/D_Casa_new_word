@@ -44,6 +44,9 @@ salida);
         'views/lote_views.xml',
         # El origen «Zona de Ataque» de las cotizaciones que arma su agente: arregla las de antes.
         'data/origen_data.xml',
+        # La alerta de «caso sin atender»: su ajuste (en el formulario de ajustes) y su cron.
+        'views/ajustes_alerta_views.xml',
+        'data/ir_cron_alerta.xml',
     ],
     'assets': {
         'web.assets_backend': [
