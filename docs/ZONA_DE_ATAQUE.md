@@ -313,7 +313,7 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 | `comprobantes_pendientes()` | lectura | Cliente, pedido, monto esperado, fecha. **Sin imagen.** |
 | `atender(lead o conversacion_id)` | construcción | Toma el turno del caso (candado) y deja a Juan callado. |
 | `pasar_a_persona(conversacion_id, a_quien, nota)` | construcción | `a_quien` = persona de la Zona o Gerencia; «Espera a una persona». |
-| `descartar_lead(lead, motivo)` | construcción | Motivos rápidos; cierra el caso en el libro. |
+| `descartar_lead(lead, motivo, nota)` | construcción | Motivos rápidos; cierra el caso en el libro. **Sin permiso** si el motivo es `no_le_interesa` o `compro_en_otro_lado`, hay una `nota` con lo que dijo el cliente y el agente lleva menos de 10 descartes en la última hora (decisión de la dueña, 2026-12-10: «no puedo limpiar la cola sola»). Cualquier otro motivo, sin nota o pasado el tope, queda «por confirmar». `registrar_resultado(perdida)` sigue pidiendo permiso (no tiene nota). Las constantes viven en `reglas.py` (`MOTIVOS_CLAROS_PARA_DESCARTAR`, `MAX_DESCARTES_SOLOS_POR_HORA`) y el gancho es `brian.politica.sin_permiso_aunque_haya_leido`. |
 | `responder_conversacion(conversacion_id, texto)` | construcción | **Solo QR y solo su cola.** Pasa por los frenos de abajo y por la guardia de Juan; sale directo, sin «por confirmar». |
 | `envio_masivo(leads, plantilla)` | construcción | El mismo camino y los mismos frenos que la pantalla. Primer mensaje por `_dcasa_iniciar_en_qr`. |
 | `crear_tarea_de_llamada(cliente, cuando, guion)` | construcción | Actividad de llamada para la persona (o quien se indique). |
@@ -338,6 +338,36 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 * **La guardia de salida de Juan** (`/odoo/revisar`): sin precios sin «+ ITBMS», sin cifras inventadas (solo montos
   de la cotización de Odoo o del catálogo), sin promesas de entrega o descuento, sin «remate». Si el Worker no
   contesta, **no sale** («no se pudo revisar»): falla cerrado.
+  **2026-12-10 (pedido de la dueña):** un mensaje de la Zona (el que lleva la llave `zona`) **conserva sus emojis**
+  (el «visto» ✓ ✔ ✅ ☑ se quita igual; la voz del bot de Juan sigue sin ellos) y **deja pasar los precios reales del
+  catálogo dichos con su ITBMS**: Odoo mira los montos del texto (`models/precios_texto.py`) y declara en `precios_ok`
+  solo los que el texto dice «con ITBMS» (y existen como precio con impuesto de un producto que se vende, de su precio
+  de campaña o de su combo de campaña vigente) o «+ ITBMS» (el mismo precio sin impuesto) — `models/caso_precios.py`.
+  Un monto que no nombra el ITBMS, uno que no existe en el catálogo y «remate» siguen frenados. Ejemplo que llega
+  completo: «El combo de Reyes te queda en $171.19 con ITBMS 🎁».
+  **Más (2026-12-10):** «¿Te la aparto?» (una oferta preguntada) pasa; «ya te la aparto» y «quedó apartada» siguen frenados
+  (`estricto.ts: ofertaPreguntada`). «Quedan pocas» pasa si Odoo declara `disponibilidad_ok: ["pocas"]`, y Odoo solo lo
+  declara si el texto lo dice y algún producto de la cotización o el apartado del caso tiene esa etiqueta en el
+  inventario real (`caso._hay_pocas_en_su_pedido`). El pie de la foto de un producto en campaña («$99.99 + ITBMS (precio
+  de Oferta de Reyes; el normal es $159.99)») respalda sus dos montos (`precios_texto.py`, forma «el normal es $…»).
+* **La cola separa a los que ya tienen su mensaje (2026-12-10):** filtros nuevos **«Por escribir»** (por omisión para
+  Gerencia: los que nunca recibieron mensaje o ya contestaron) y **«Ya les escribimos»** (lo último del chat del QR lo
+  mandó la Zona, hace menos de 30 días: `R.DIAS_ESPERANDO_RESPUESTA`). En «Todos» siguen, pero al final. Vuelven solos a
+  «Por escribir» cuando el cliente contesta o pasan los 30 días. La Ráfaga conoce los dos filtros.
+* **Un primer mensaje «fallido» no cuenta como intento (2026-12-10):** el 10 de diciembre el puente llegó a su tope de
+  personas nuevas del día (`LIMITE_FRIOS_DIA`, 15) y los primeros mensajes salieron «fallidos», pero el caso pasaba a
+  «Contactado» y la Ráfaga, el Lote y la lista creían que ya se le había escrito. Ahora, si el primer mensaje queda
+  «fallido», el caso sigue «Nuevo» (con una nota en su libro) y se puede intentar otra vez
+  (`conversacion._za_el_primero_no_salio`); al actualizar, los que ya habían quedado así vuelven a «Nuevo»
+  (`_za_reabrir_primeros_fallidos`). «Ya les escribimos» solo cuenta lo que SALIÓ. El tope del puente sube a **40**
+  (decisión de la dueña) y debe ser igual a «Primeros mensajes por día» de Odoo; si Odoo deja más, lo que sobra sale
+  «fallido» en vez de programarse para mañana.
+* **Origen «Zona de Ataque» (2026-12-10):** la cotización que arma el agente con `cotizar` lleva `dcasa_origen = zona`
+  (marca `dcasa_za_armada`, que solo pone `cotizar` al crearla; el caso NO sirve de marca porque también se anota en
+  pedidos de la tienda que la Zona solo cerró). Sale en el panel «Cotizaciones del chatbot, la web y la Zona» del
+  Inicio, **nunca** en «Cotizaciones abiertas en tienda»; su vendedora (`user_id`) no cambia. La factura hereda el
+  origen. Las de antes se corrigen solas al actualizar (`_dcasa_marcar_origen_zona`). No vence sola (no es de
+  `ORIGENES_QUE_VENCEN`).
 * **«Sin insistir»** de Sofía (tope de seguimientos, días distintos).
 * **Pausar Zona de Ataque** (Gerencia): corta a los agentes al instante en la política de Brian, también las
   confirmaciones y los programados de la Zona al llegar su hora.
@@ -455,7 +485,8 @@ salida pasa por la guardia de siempre.
 
 * `POST /odoo/revisar` `{ "texto": "...", "canal": "whatsapp_qr", "precios_ok": ["$1,234.00"] }` →
   `{ "ok": true, "texto": "<limpio>", "quitado": ["..."], "avisos": ["..."] }`. Corre `analizar` + `quitarGraves` de
-  `juan/src/dcasa/salvaguardas.ts` sobre un texto que escribió una persona o un agente. Si no se puede revisar, contesta
+  `juan/src/dcasa/salvaguardas.ts` sobre un texto que escribió una persona o un agente (con la llave `zona`, conserva
+  los emojis). Si no se puede revisar, contesta
   `{ "ok": false, "causa": "no_se_pudo_revisar" }` y Odoo **no envía** (falla cerrado).
 * `POST /odoo/sugerir` acepta `"versiones": true` y entonces contesta
   `{ "ok": true, "versiones": [{"tono":"suave","texto":"..."},{"tono":"medio","texto":"..."},{"tono":"directo","texto":"..."}], "avisos": [...], "modelo": "..." }`
@@ -583,7 +614,7 @@ Socios corregida (la nota «Revisada» de Odoo no cuenta como nota escrita).
 2. Núcleo y permisos (pieza de núcleo): 12 arreglos de la primera revisión + A2 (texto libre por el QR en la rama
    «factura»), M5 (campos `dcasa_za_*` de `crm.lead`/`res.partner`; hay un mixin `protegidos.py` y falta su entrada en la
    lista blanca de `TestSuperficieRpc`), M4 (tope de minutos de `za_tomar` para agentes), B8.
-3. Herramientas de agentes: M7 (`descartar_lead` siempre por confirmar), B2 (llaves globales de agentes, ya existe
+3. Herramientas de agentes: M7 (`descartar_lead` por confirmar salvo motivo claro con nota, desde 2026-12-10), B2 (llaves globales de agentes, ya existe
    `dcasa_brian/models/apikeys.py`), B5 (etiqueta de existencia para el perfil Zona).
 4. Mensajes escritos por la IA (decisión de la dueña, 2026-12-07): el lote de la mañana y las propuestas de Sofía a las
    vendedoras; la plantilla queda solo de respaldo; etiqueta «Escrito por IA» / «Plantilla». Más M4 (cliente propio con

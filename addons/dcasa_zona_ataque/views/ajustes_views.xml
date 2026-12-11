@@ -35,6 +35,7 @@
                             <field name="minutos_vuelta_juan"/>
                             <field name="horas_seguimiento_1"/>
                             <field name="horas_seguimiento_2"/>
+                            <field name="firma_de_la_zona"/>
                             <field name="minutos_turno"/>
                         </group>
                     </group>

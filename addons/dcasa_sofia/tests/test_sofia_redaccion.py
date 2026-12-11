@@ -146,9 +146,9 @@ class TestLaIaRedactaLasPropuestas(RedaccionCase):
         seguir = self.propuesta_de(partner2, conv2, lead2, tipo='seguir_qr', plantilla='seguir_qr_interes')
         self.cron()
         texto = self.fila(seguir)['mensaje']
-        self.assertTrue(texto.endswith(Q.FRASE_DE_BAJA), 'lo que de verdad sale lleva la frase de baja')
+        self.assertNotIn('BAJA', texto, 'lo que de verdad sale ya no lleva la frase de baja')
         self.assertIn(TEXTO_IA, texto)
-        self.assertEqual(texto.count(Q.FRASE_DE_BAJA), 1)
+        self.assertEqual(texto.count(Q.FRASE_DE_BAJA_ANTIGUA), 0)
 
     def test_pedir_datos_se_queda_con_su_plantilla_porque_pide_campos_exactos(self):
         partner, conv, lead = self.cliente('Marta Pérez', '61007007', horas=5)

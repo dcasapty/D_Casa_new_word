@@ -53,24 +53,68 @@ export class EscritorObsoleto extends Error {
 export const ESPERAS_KV_MS = [300, 1200];
 
 /**
+ * Las esperas entre intentos de una ESCRITURA de la sesión (credenciales o llaves): 0, 1, 3 y 6 s. Diez segundos en total,
+ * lo que tarda en pasar un tropiezo de red o un despliegue del Worker. Si después de eso no se guardó, no se sigue como si
+ * nada: la memoria y lo guardado ya no coinciden (ver `alFallarEscritura`). Las lecturas usan las `ESPERAS_KV_MS` de arriba.
+ */
+export const ESPERAS_ESCRITURA_MS = [0, 1000, 3000, 6000];
+
+/** @typedef {"llaves" | "creds" | "sesion"} TipoEscritura */
+
+/**
  * Cliente del almacén remoto de claves.
  * @param {Puente} puente
  * @param {{ reviver: any, replacer: any }} BufferJSON
- * @param {{ dormir?: (ms: number) => Promise<void>, alObsoleto?: (e: EscritorObsoleto) => void }} [opciones]
+ * @param {{
+ *   dormir?: (ms: number) => Promise<void>,
+ *   alObsoleto?: (e: EscritorObsoleto) => void,
+ *   esperas?: number[],
+ *   alFallarEscritura?: (e: Error, detalle: { obsoleto: boolean, tipo: TipoEscritura }) => void,
+ * }} [opciones]
+ *
+ * Las ESCRITURAS se reintentan y, si al final no se guardaron, avisan por `alFallarEscritura` («conectado pero sordo»):
+ * Baileys ya avanzó en memoria lo que no quedó guardado, y un contenedor que sigue así descifra con unas llaves y guarda
+ * otras (a los 5 min, cuando vence la caché de llaves de Baileys, relee las viejas y deja de poder abrir mensajes). El núcleo
+ * decide qué hacer según `tipo`:
+ *   · `llaves`: un lote de llaves de Signal. Es un CAMBIO: si se pierde, se perdió (el siguiente no lo repite).
+ *   · `creds`: las credenciales. Se guardan ENTERAS cada vez: la próxima escritura que llegue lo arregla sola.
+ *   · `sesion`: borrar la sesión al desvincular (lo de memoria se descarta igual).
  */
 export function crearClienteKv(puente, BufferJSON, opciones = {}) {
   const dormir = opciones.dormir ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)));
+  const esperasEscritura = opciones.esperas ?? ESPERAS_ESCRITURA_MS;
+  /**
+   * Lotes de llaves que no se pudieron guardar (tras reintentar) desde que arrancó. El envío los mira (lib/envio.mjs):
+   * Baileys guarda las llaves de un mensaje DESPUÉS de mandarlo, así que si esto sube mientras un envío falla, el mensaje
+   * probablemente salió.
+   */
+  let fallosDeLlaves = 0;
 
   /**
    * Una llamada con reintentos: se repite ante un fallo de red o un 5xx (pasajeros). Un 4xx es definitivo,
    * y un 409 al escribir es «escritor obsoleto».
-   * @param {string} nombre @param {string} ruta @param {any} [init] @param {{ escribe?: boolean, admite404?: boolean }} [o]
+   * Las ESCRITURAS (`tipo`) usan `ESPERAS_ESCRITURA_MS` y también reintentan un 408 o un 429; las lecturas, `ESPERAS_KV_MS`.
+   * @param {string} nombre @param {string} ruta @param {any} [init] @param {{ escribe?: boolean, admite404?: boolean, tipo?: TipoEscritura }} [o]
    */
   async function llamar(nombre, ruta, init, o = {}) {
+    const esperas = o.escribe ? esperasEscritura : ESPERAS_KV_MS;
+    /** @param {Error} e @param {boolean} obsoleto */
+    const fallo = (e, obsoleto) => {
+      if (o.escribe && o.tipo) {
+        if (o.tipo === "llaves") fallosDeLlaves += 1;
+        try {
+          opciones.alFallarEscritura?.(e, { obsoleto, tipo: o.tipo });
+        } catch {
+          /* avisar nunca rompe al que escribe */
+        }
+      }
+      return e;
+    };
     /** @type {unknown} */
     let ultimo = null;
-    for (let intento = 0; intento <= ESPERAS_KV_MS.length; intento++) {
-      if (intento > 0) await dormir(ESPERAS_KV_MS[intento - 1]);
+    for (let intento = 0; intento < (o.escribe ? esperas.length : esperas.length + 1); intento++) {
+      const espera = o.escribe ? esperas[intento] : intento > 0 ? esperas[intento - 1] : 0;
+      if (espera) await dormir(espera);
       /** @type {Awaited<ReturnType<Puente>>} */
       let r;
       try {
@@ -84,15 +128,20 @@ export function crearClienteKv(puente, BufferJSON, opciones = {}) {
       if (r.status === 409 && o.escribe) {
         const obsoleto = new EscritorObsoleto(detalle);
         opciones.alObsoleto?.(obsoleto);
-        throw obsoleto;
+        throw fallo(obsoleto, true);
       }
       ultimo = new Error(detalle);
-      if (r.status < 500) break;
+      // Un 4xx es definitivo (cuerpo o token: repetir no lo arregla), salvo «tiempo agotado» (408) y «demasiadas» (429) al escribir.
+      if (r.status < 500 && !(o.escribe && (r.status === 408 || r.status === 429))) break;
     }
-    throw ultimo instanceof Error ? ultimo : new Error(`${nombre}: sin respuesta del Worker`);
+    throw fallo(ultimo instanceof Error ? ultimo : new Error(`${nombre}: sin respuesta del Worker`), false);
   }
 
   return {
+    /** Cuántos lotes de llaves no se pudieron guardar desde que arrancó el contenedor. */
+    get fallosDeLlaves() {
+      return fallosDeLlaves;
+    },
     async get(/** @type {string} */ clave) {
       const r = await llamar(`kvGet(${clave})`, `/puente/kv?clave=${encodeURIComponent(clave)}`, undefined, { admite404: true });
       if (r.status === 404) return null;
@@ -103,11 +152,11 @@ export function crearClienteKv(puente, BufferJSON, opciones = {}) {
         `kvSet(${clave})`,
         `/puente/kv?clave=${encodeURIComponent(clave)}`,
         { method: "PUT", body: JSON.stringify(valor, BufferJSON.replacer) },
-        { escribe: true },
+        { escribe: true, tipo: clave === "creds" ? "creds" : "llaves" },
       );
     },
     async del(/** @type {string} */ clave) {
-      await llamar(`kvDel(${clave})`, `/puente/kv?clave=${encodeURIComponent(clave)}`, { method: "DELETE" }, { escribe: true, admite404: true });
+      await llamar(`kvDel(${clave})`, `/puente/kv?clave=${encodeURIComponent(clave)}`, { method: "DELETE" }, { escribe: true, admite404: true, tipo: clave === "creds" ? "creds" : "llaves" });
     },
     async lote(/** @type {{ leer?: string[], escribir?: Record<string, string>, borrar?: string[] }} */ cuerpo) {
       const escribe = Boolean(cuerpo.escribir && Object.keys(cuerpo.escribir).length) || Boolean(cuerpo.borrar?.length);
@@ -115,7 +164,7 @@ export function crearClienteKv(puente, BufferJSON, opciones = {}) {
         "kvLote",
         "/puente/kv-lote",
         { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) },
-        { escribe },
+        { escribe, tipo: "llaves" },
       );
       return r.json();
     },
@@ -124,7 +173,7 @@ export function crearClienteKv(puente, BufferJSON, opciones = {}) {
      * restaurable. Borrar solo `creds` dejaba llaves viejas que el siguiente emparejamiento heredaba.
      */
     async borrarSesion() {
-      const r = await llamar("borrarSesion", "/puente/sesion", { method: "DELETE" }, { escribe: true });
+      const r = await llamar("borrarSesion", "/puente/sesion", { method: "DELETE" }, { escribe: true, tipo: "sesion" });
       return r.json().catch(() => ({}));
     },
   };
@@ -226,8 +275,10 @@ export function crearGuardadorDeCreds(kv, opciones = {}) {
 /**
  * @param {ReturnType<typeof crearClienteKv>} kv
  * @param {{ BufferJSON: any, initAuthCreds: () => any, proto: any }} baileys
- * @param {{ enMemoria?: any, sucias?: boolean }} [previo]  Las credenciales que este proceso ya tenía en memoria.
- * @returns {Promise<{ state: any, saveCreds: () => Promise<void>, veniaGuardada: boolean, deMemoria: boolean, vinculada: boolean }>}
+ * @param {{ enMemoria?: any, sucias?: boolean, alEscribir?: (escritas: string[], borradas: string[]) => void }} [previo]
+ *   Las credenciales que este proceso ya tenía en memoria. `alEscribir` se entera de cada lote de llaves guardado (solo las
+ *   CLAVES, nunca los valores): con eso el /estado cuenta cuántas llaves se escriben y de qué clase (lib/llaves.mjs).
+ * @returns {Promise<{ state: any, saveCreds: () => Promise<void>, veniaGuardada: boolean, deMemoria: boolean, vinculada: boolean, esperarEscrituras: (maxMs: number) => Promise<boolean> }>}
  */
 export async function crearEstadoRemoto(kv, { BufferJSON, initAuthCreds, proto }, previo = {}) {
   const guardadas = await kv.get("creds");
@@ -236,9 +287,46 @@ export async function crearEstadoRemoto(kv, { BufferJSON, initAuthCreds, proto }
   const deMemoria = credsVinculadas(previo.enMemoria) && (!credsVinculadas(guardadas) || previo.sucias === true);
   const creds = deMemoria ? previo.enMemoria : guardadas || initAuthCreds();
 
+  /**
+   * Las escrituras de LLAVES en vuelo. Quien apaga el proceso las espera: salir mientras todavía viaja un lote es dejar
+   * lo guardado detrás de lo que Baileys ya tiene en memoria (justo lo que deja al puente «conectado pero sordo»).
+   * @type {Set<Promise<unknown>>}
+   */
+  const enVuelo = new Set();
+  /** @template T @param {Promise<T>} p @returns {Promise<T>} */
+  const seguir = (p) => {
+    enVuelo.add(p);
+    p.then(
+      () => enVuelo.delete(p),
+      () => enVuelo.delete(p),
+    );
+    return p;
+  };
+
+  /**
+   * Espera a que terminen las escrituras de llaves en vuelo, como mucho `maxMs`. `true` = ya no viaja nada (se guardaron o
+   * fallaron); `false` = se acabó el tiempo con algo todavía en camino.
+   * @param {number} maxMs
+   */
+  async function esperarEscrituras(maxMs) {
+    const pendientes = [...enVuelo];
+    if (pendientes.length === 0) return true;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let reloj;
+    const tope = new Promise((r) => {
+      reloj = setTimeout(() => r(false), maxMs);
+    });
+    try {
+      return /** @type {boolean} */ (await Promise.race([Promise.allSettled(pendientes).then(() => true), tope]));
+    } finally {
+      clearTimeout(reloj);
+    }
+  }
+
   return {
     veniaGuardada: Boolean(guardadas),
     deMemoria,
+    esperarEscrituras,
     vinculada: credsVinculadas(creds),
     state: {
       creds,
@@ -268,22 +356,30 @@ export async function crearEstadoRemoto(kv, { BufferJSON, initAuthCreds, proto }
           return salida;
         },
         // El lote entero en una petición: es el camino de las 812 llaves del emparejamiento.
-        set: async (/** @type {Record<string, Record<string, any>>} */ datos) => {
-          /** @type {Record<string, string>} */
-          const escribir = {};
-          /** @type {string[]} */
-          const borrar = [];
-          for (const tipo in datos) {
-            for (const id in datos[tipo]) {
-              const valor = datos[tipo][id];
-              const clave = `${tipo}-${id}`;
-              if (valor) escribir[clave] = JSON.stringify(valor, BufferJSON.replacer);
-              else borrar.push(clave);
-            }
-          }
-          if (!Object.keys(escribir).length && !borrar.length) return;
-          await kv.lote({ escribir, borrar });
-        },
+        set: (/** @type {Record<string, Record<string, any>>} */ datos) =>
+          seguir(
+            (async () => {
+              /** @type {Record<string, string>} */
+              const escribir = {};
+              /** @type {string[]} */
+              const borrar = [];
+              for (const tipo in datos) {
+                for (const id in datos[tipo]) {
+                  const valor = datos[tipo][id];
+                  const clave = `${tipo}-${id}`;
+                  if (valor) escribir[clave] = JSON.stringify(valor, BufferJSON.replacer);
+                  else borrar.push(clave);
+                }
+              }
+              if (!Object.keys(escribir).length && !borrar.length) return;
+              await kv.lote({ escribir, borrar });
+              try {
+                previo.alEscribir?.(Object.keys(escribir), borrar);
+              } catch {
+                // Contar es una ayuda: nunca puede romper el guardado de la sesión.
+              }
+            })(),
+          ),
       },
     },
     saveCreds: () => kv.set("creds", creds),

@@ -10,6 +10,7 @@ from odoo import fields
 from odoo.addons.dcasa_conversaciones.models.mensaje import CLAVE_SISTEMA
 from odoo.tests import tagged
 
+from ..models import reglas as R
 from ..models.mcp_za import JuanClienteMcpZa
 from .comun_agentes_za import TEXTO, AgenteZaCase
 
@@ -314,7 +315,7 @@ class TestAtenderYDevolver(HerramientasCase):
 class TestDescartar(HerramientasCase):
 
     def test_descarta_con_su_motivo_y_queda_en_el_libro(self):
-        datos = self.bien_con_permiso(self.agente_zona, 'descartar_lead', {
+        datos = self.bien(self.agente_zona, 'descartar_lead', {   # motivo claro + nota: sin permiso (2026-12-10)
             'caso_id': self.caso.id, 'motivo': 'compro_en_otro_lado', 'nota': 'Dijo que ya compró'})
         self.assertEqual((datos['etapa'], datos['motivo']), ('perdido', 'compro_en_otro_lado'))
         self.assertEqual((self.caso.etapa, self.caso.motivo_perdida), ('perdido', 'compro_en_otro_lado'))
@@ -334,9 +335,39 @@ class TestDescartar(HerramientasCase):
         hora = (fields.Datetime.now() + timedelta(hours=5)).isoformat() + 'Z'
         self.Caso.with_user(self.persona).za_enviar(caso.id, 'Te escribo más tarde.', hora)
         self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)
-        self.bien_con_permiso(self.agente_zona, 'descartar_lead', {'caso_id': caso.id, 'motivo': 'no_le_interesa'})
+        self.bien(self.agente_zona, 'descartar_lead', {'caso_id': caso.id, 'motivo': 'no_le_interesa',
+                                                      'nota': 'Dijo que no le interesa'})
         self.assertFalse(self.env['dcasa.mensaje'].sudo().search([('conversacion_id', '=', chat.id),
                                                                   ('estado_envio', '=', 'programado')]))
+
+    def test_un_motivo_claro_con_nota_se_descarta_solo_aunque_haya_leido(self):
+        self.bien(self.agente_zona, 'ver_caso', {'caso_id': self.caso.id})   # leyó lo que escribió el cliente
+        datos = self.bien(self.agente_zona, 'descartar_lead', {
+            'caso_id': self.caso.id, 'motivo': 'no_le_interesa', 'nota': 'Dijo: ya no me interesa, gracias'})
+        self.assertEqual((datos['etapa'], datos['motivo']), ('perdido', 'no_le_interesa'))
+        self.assertFalse(self.caso.abierto)
+
+    def test_sin_nota_o_con_otro_motivo_lo_confirma_una_persona(self):
+        for argumentos in ({'motivo': 'no_le_interesa'}, {'motivo': 'otro', 'nota': 'x'},
+                           {'motivo': 'duplicado', 'nota': 'x'}, {'motivo': 'numero_equivocado', 'nota': 'x'},
+                           {'motivo': 'compro_en_otro_lado', 'nota': '   '}):
+            resultado = self.correr(self.agente_zona, 'descartar_lead', {'caso_id': self.caso.id, **argumentos})
+            self.assertTrue(resultado.get('requiere_confirmacion'), (argumentos, resultado))
+            self.assertTrue(self.caso.abierto, argumentos)
+
+    def test_pasado_el_tope_por_hora_el_descarte_claro_vuelve_a_pedir_permiso(self):
+        Partner = self.env['res.partner']
+        for numero in range(R.MAX_DESCARTES_SOLOS_POR_HORA):
+            otro = Partner.create({'name': f'Descartado {numero}', 'phone': f'+507 6100-91{numero:02d}'})
+            caso = self.Caso._abrir(otro, 'intencion', texto='x', persona=self.persona)
+            self.bien(self.agente_zona, 'descartar_lead', {'caso_id': caso.id, 'motivo': 'no_le_interesa',
+                                                          'nota': 'No le interesa'})
+        ultimo = self.Caso._abrir(Partner.create({'name': 'Uno de más', 'phone': '+507 6100-9199'}), 'intencion',
+                                  texto='x', persona=self.persona)
+        resultado = self.correr(self.agente_zona, 'descartar_lead', {
+            'caso_id': ultimo.id, 'motivo': 'no_le_interesa', 'nota': 'No le interesa'})
+        self.assertTrue(resultado.get('requiere_confirmacion'), resultado)
+        self.assertTrue(ultimo.abierto)
 
     def test_despues_de_leer_mensajes_de_clientes_lo_confirma_una_persona(self):
         self.bien(self.agente_zona, 'ver_caso', {'caso_id': self.caso.id})
@@ -566,7 +597,7 @@ class TestEscribirAlCliente(HerramientasCase):
         envios = self.envios()
         self.assertEqual(len(envios), 1)
         self.assertEqual((envios[0]['canal'], envios[0]['id_externo']), ('whatsapp_qr', '50761009001'))
-        self.assertIn('BAJA', envios[0]['texto'], 'el primer mensaje siempre dice cómo darse de baja')
+        self.assertNotIn('BAJA', envios[0]['texto'], 'el primer mensaje ya no lleva la frase de baja')
         self.assertEqual(datos['texto_enviado'], envios[0]['texto'])
         mensaje = self.env['dcasa.mensaje'].browse(datos['mensaje_id'])
         self.assertTrue(mensaje.dcasa_brian_ia)

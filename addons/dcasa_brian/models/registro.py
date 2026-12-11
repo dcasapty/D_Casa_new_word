@@ -441,6 +441,9 @@ class BrianHerramientas(models.AbstractModel):
             return False
         if self.env.user._brian_es_agente() and self.env['brian.politica'].exige_persona(spec, argumentos):
             return True
+        politica = self.env['brian.politica']
+        if self.env.user._brian_es_agente() and politica.sin_permiso_aunque_haya_leido(spec, argumentos):
+            return False
         if spec.get('segura_con_adjuntos'):
             return False
         contexto = self.env.context

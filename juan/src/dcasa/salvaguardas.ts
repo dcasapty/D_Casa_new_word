@@ -60,6 +60,12 @@ export interface ContextoRevision {
   textoDelPrompt?: string;
   /** Datos que el cliente dio y no deben repetirse en la respuesta (p. ej. el PIN de Socios). */
   secretos?: readonly string[];
+  /**
+   * El texto lo escribió una persona o un agente de la Zona de Ataque (`/odoo/revisar` con la llave `zona`): conserva sus emojis. La voz del bot
+   * de D'CASA sigue sin ellos; esto solo aplica a lo que se escribe a mano o con un agente (pedido de la dueña, 2026-12-10). El «visto» (✓ ✔ ✅ ☑)
+   * se quita igual.
+   */
+  emojisOk?: boolean;
   /** El texto lo escribe (o lo edita y envía) una persona de verdad, como el borrador de una vendedora: ahí «soy vendedora» es cierto. */
   escribePersona?: boolean;
   /** Lo que la herramienta de envíos (cotizar_envio / agregar_envio) devolvió EN ESTE TURNO: solo eso respalda decir el costo del envío o «gratis». */
@@ -948,9 +954,11 @@ const lineaComparable = (l: string) => l.replace(/\s+/g, " ").trim();
  * este turno (`frasesDeLaTienda`: los pasos «1️⃣ 2️⃣ 3️⃣» del enlace de ubicación, el 📍 de la pregunta). Esas las escribió la tienda,
  * no el modelo; todo lo demás sigue sin íconos (voz de D'CASA).
  */
-function sinEmojis(texto: string, frasesDeLaTienda: readonly string[] = []): string {
+function sinEmojis(texto: string, frasesDeLaTienda: readonly string[] = [], emojisOk = false): string {
   // El «visto» (✓ ✔ ✅ ☑) se quita siempre, también de una frase de Odoo.
   const sinVisto = texto.replace(VISTO, "");
+  // Lo que escribe la Zona de Ataque conserva sus emojis (los demás signos de forma se siguen arreglando).
+  if (emojisOk) return sinVisto;
   const deLaTienda = new Set(
     frasesDeLaTienda
       .flatMap((f) => f.replace(VISTO, "").split("\n"))
@@ -982,8 +990,8 @@ function sinEmojis(texto: string, frasesDeLaTienda: readonly string[] = []): str
  * Forma: sin emojis, sin signos dobles, sin markdown de documento. WhatsApp usa *un* asterisco.
  * `frasesDeLaTienda`: las líneas que el modelo copia tal cual de una frase de Odoo conservan sus íconos (ver `ContextoRevision`).
  */
-export function limpiarForma(texto: string, frasesDeLaTienda?: readonly string[]): string {
-  return sinEmojis(texto, frasesDeLaTienda)
+export function limpiarForma(texto: string, frasesDeLaTienda?: readonly string[], emojisOk = false): string {
+  return sinEmojis(texto, frasesDeLaTienda, emojisOk)
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/\*\*([^*\n]+)\*\*/g, "*$1*")
     .replace(/__([^_\n]+)__/g, "_$1_")
@@ -1278,7 +1286,7 @@ export function analizar(borradorOriginal: string, ctx: ContextoRevision): Anali
   // Lo primero: una nota para sí mismo o una marca de quién habla nunca llegan al cliente (conversación 537).
   const sinNotas = separarNotasInternas(borrador);
   const notas = sinNotas.notas.length > 0 ? { notasInternas: sinNotas.notas } : {};
-  let limpio = limpiarForma(sinNotas.texto, ctx.frasesDeLaTienda);
+  let limpio = limpiarForma(sinNotas.texto, ctx.frasesDeLaTienda, ctx.emojisOk);
 
   const f = fuga(limpio, ctx);
   if (f) {
@@ -1322,9 +1330,16 @@ export function separarGraves(limpio: string, ctx: ContextoRevision): { texto: s
   const delEnvio = revisarEnvioPorOracion(limpio, ctx.envio, ctx.preciosProducto);
   const buenas: string[] = [];
   const quitado: string[] = [];
+  // Con emojis permitidos (la Zona), el emoji que cierra una oración se parte como el principio de la siguiente («¡Es un remate!» · «🎁 ¿Qué
+  // cama buscas?»): si la oración de antes se quitó, su emoji suelto se va con ella (no se avisa: no es algo que alguien escribió).
+  const emojiSuelto = new RegExp(`^(?:${EMOJI.source}|\\s)+(?=[\\p{L}\\p{N}¿¡])`, "u");
+  let anteriorQuitada = false;
   oraciones(limpio).forEach((o, i) => {
     const { graves } = analizarOracion(o, ctx);
-    (graves.length === 0 && (delEnvio[i] ?? []).length === 0 ? buenas : quitado).push(o);
+    const buena = graves.length === 0 && (delEnvio[i] ?? []).length === 0;
+    const dejar = anteriorQuitada && ctx.emojisOk === true && buena ? o.replace(emojiSuelto, "") : o;
+    (buena ? buenas : quitado).push(dejar);
+    anteriorQuitada = !buena;
   });
   return { texto: buenas.join(" ").trim(), quitado };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ALERTA_POR_DEFECTO, despuesDeAvisar, enviarTelegram, evaluarAlerta, leerConfigAlerta } from "../src/alertas";
+import { ALERTA_POR_DEFECTO, chatDeAvisos, despuesDeAvisar, enviarTelegram, evaluarAlerta, leerConfigAlerta } from "../src/alertas";
 import { aplicarVigilancia, diarioNuevo, type Diario } from "../src/vigilancia";
 
 const T0 = 1_800_000_000_000;
@@ -25,6 +25,16 @@ describe("evaluarAlerta", () => {
     expect(a?.tipo).toBe("necesita_qr");
     expect(a?.texto).toContain("QR");
     expect(a?.texto).toContain("teléfono del negocio");
+  });
+
+  it("si está ocupado procesando lo atrasado, el aviso lo dice y pide NO reiniciarlo", () => {
+    const a = evaluarAlerta(caido(12), "ocupado", T0, CFG);
+    expect(a?.tipo).toBe("caida");
+    expect(a?.texto).toContain("está trabajando");
+    expect(a?.texto).toContain("NO lo reinicies");
+    expect(a?.texto).toContain("D'CASA");
+    // antes de los minutos, ocupado tampoco avisa (no hace falta alarmar por un rato de trabajo)
+    expect(evaluarAlerta(caido(5), "ocupado", T0, CFG)).toBe(null);
   });
 
   it("no insiste: un solo aviso, y recién a las 2 h vuelve a avisar", () => {
@@ -98,6 +108,15 @@ describe("leerConfigAlerta", () => {
     expect(leerConfigAlerta({ ALERTA_MINUTOS: "5", ALERTA_REAVISO_MINUTOS: "60" })).toEqual({ minutos: 5, reavisoMinutos: 60 });
     expect(leerConfigAlerta({ ALERTA_MINUTOS: "0" }).minutos).toBe(1);
     expect(leerConfigAlerta({ ALERTA_MINUTOS: "mucho" }).minutos).toBe(10);
+  });
+});
+
+describe("chatDeAvisos", () => {
+  it("el chat de avisos: el del puente, o el que usa el Worker `juan` (ALERTA_TELEGRAM_CHAT_ID)", () => {
+    expect(chatDeAvisos({ ALERTA_TELEGRAM_CHAT: " -100 ", ALERTA_TELEGRAM_CHAT_ID: "-200" })).toBe("-100");
+    expect(chatDeAvisos({ ALERTA_TELEGRAM_CHAT_ID: "-200" })).toBe("-200");
+    expect(chatDeAvisos({ ALERTA_TELEGRAM_CHAT: "  ", ALERTA_TELEGRAM_CHAT_ID: " " })).toBe(null);
+    expect(chatDeAvisos({})).toBe(null);
   });
 });
 

@@ -440,7 +440,7 @@ class TestResponderConversacion(AgentesCase):
         self.assertFalse(conv.ultimo_mensaje_cliente)
         datos = self.ok(conv, 'Hola María, soy Ana de D\'CASA. ¿Seguimos con tu cama?')
         self.assertTrue(datos['enviado'])
-        self.assertIn('BAJA', self.salidas()[-1]['texto'], 'el primer mensaje siempre dice cómo darse de baja')
+        self.assertNotIn('BAJA', self.salidas()[-1]['texto'], 'el primer mensaje ya no lleva la frase de baja')
         libro = self.env['dcasa.primer.contacto'].search([('partner_id', '=', self.cliente.id)])
         self.assertEqual((len(libro), libro.usuario_id, libro.motivo), (1, self.agente, 'manual'))
         # Un solo intento: no se le vuelve a escribir primero mientras no conteste.

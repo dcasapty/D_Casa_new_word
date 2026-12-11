@@ -23,7 +23,6 @@ from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
-from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_sofia.models import redaccion as RR_IA
 from odoo.addons.dcasa_sofia.models import reglas as RS
 
@@ -188,9 +187,13 @@ class ZaLote(models.Model):
         if not nombres and oficial:
             respaldo = self.env['dcasa.sofia']._valores(partner, oficial, caso.lead_id.sudo() or None).get(
                 'interes', '')
+        # Firma una persona (la fija de los Ajustes o la vendedora original) o, sin ninguna de las dos, «el equipo»: sin
+        # esto salía «soy el equipo de D'CASA de D'CASA» (``caso.firma`` ya vale «el equipo de D'CASA» sin vendedora).
+        firma_es_de_persona = bool(caso.vendedora_origen_id or (self.env['dcasa.za.ajustes'].obtener()
+                                                                .firma_de_la_zona or '').strip())
         return {
             'nombre': RS.primer_nombre(partner.name),
-            'firma': P.firma_para_el_texto(caso.vendedora_origen_id.sudo().name, caso.firma),
+            'firma': P.firma_para_el_texto(caso.firma if firma_es_de_persona else '', caso.firma),
             'producto': P.producto_de(nombres, respaldo),
             'cotizacion': orden.name if orden else '',
             'apartado': apartado.name if apartado else '',
@@ -314,9 +317,9 @@ class ZaLoteLinea(models.Model):
         return salida
 
     def _texto_final(self):
-        """Lo que de verdad lee el cliente: el mensaje con la frase para darse de baja al final."""
+        """Lo que de verdad lee el cliente: el mensaje tal cual (desde 2026-12-10 ya no lleva la frase de baja)."""
         self.ensure_one()
-        return Q.con_frase_de_baja(self.texto)
+        return (self.texto or '').strip()
 
     def _como_dict(self, plan=None, agente=False):
         """La fila de la vista previa. ``plan``: ``(hora, cuándo)`` de este renglón, si se sabe."""

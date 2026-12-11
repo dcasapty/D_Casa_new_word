@@ -4,9 +4,9 @@
 // de QR, el reloj, el azar), así que se prueba entero con un doble de Baileys sin
 // tocar WhatsApp. `servidor.mjs` es solo el cableado real (HTTP + Baileys de verdad).
 //
-// Cada `try` de este archivo tiene un incidente detrás. Ver la bitácora del CRM de
-// origen (docs/bitacora-whatsapp-qr.md de crm-baby-caleb) y docs/JUAN_PUENTE.md
-// antes de «simplificar» alguno. Los más caros:
+// Cada `try` de este archivo tiene un incidente detrás (los del CRM de origen y los de
+// otra instalación de este mismo puente). Ver docs/JUAN_PUENTE.md (apéndice F y
+// «Arranque, memoria y conectado pero sordo») antes de «simplificar» alguno. Los más caros:
 //
 //   · programarReconexion() encadena SIEMPRE el siguiente intento. Sin eso, un
 //     fallo al leer las credenciales dejaba el canal mudo para siempre (16-sep).
@@ -20,19 +20,48 @@
 //     que las credenciales nuevas estén guardadas (auditoría del 2026-12-02).
 //   · reconectar sin freno es lo que hace que WhatsApp bloquee un número: toda espera
 //     crece, lleva azar, y «desvinculada» o «bloqueada» esperan a una persona.
+//   · memoria (2026-12-10): las descargas entrantes tienen tope de bytes y de tiempo (se miden MIENTRAS se bajan), y si
+//     la memoria pasa el umbral el contenedor se reinicia SOLO (código 76), en un momento sin envíos ni entregas.
+//   · «conectado pero sordo» (2026-12-10): una escritura de llaves que no se guardó deja la memoria y lo guardado
+//     distintos, y a los minutos ningún mensaje se puede abrir. Si un lote de llaves no se guarda (tras reintentar), el
+//     contenedor sale con su propio código (lib/salida.mjs) y el Durable Object lo levanta con la sesión guardada, sin QR.
 
 import { EscritorObsoleto, crearClienteKv, crearEstadoRemoto, crearGuardadorDeCreds } from "./lib/auth-remoto.mjs";
 import { ColaLlena, EsperaAgotada, crearCola } from "./lib/cola.mjs";
 import { validarEnviar } from "./lib/contrato.mjs";
-import { armarEntrante } from "./lib/entrante.mjs";
+import { armarEntrante, descargarConTope } from "./lib/entrante.mjs";
 import { enviarSecuencia } from "./lib/envio.mjs";
+import { crearFiltroDeHistorial } from "./lib/historial.mjs";
+import { vigilarDescifrado } from "./lib/ilegibles.mjs";
+import { clasificarLlaves } from "./lib/llaves.mjs";
 import { LIMITE_SALIENTE, MIMES_SALIENTES, nombreSeguro } from "./lib/medios.mjs";
-import { enmascarar, resolverDestino, sinDispositivo } from "./lib/numeros.mjs";
+import { VENTANA_MS, crearMedidor, crearSerie } from "./lib/metricas.mjs";
+import { enmascarar, esChatDeUnaPersona, resolverDestino, sinDispositivo } from "./lib/numeros.mjs";
 import { crearRegistroDeEnvios, decidirUpsert } from "./lib/propios.mjs";
 import { RITMO_POR_DEFECTO } from "./lib/ritmo.mjs";
+import { SALIDA_LLAVES, SALIDA_MEMORIA } from "./lib/salida.mjs";
 
 /** Cada cuánto se revisa a sí mismo. Mismo valor que VIGILANTE_MS en src/comun.ts. */
 export const VIGILANTE_MS = 30_000;
+
+/**
+ * De a cuántos mensajes se atiende un paquete grande. Baileys junta lo que llega al conectar y lo entrega de una sola vez
+ * (cientos de mensajes en un evento); repartirlo en tandas y ceder el turno entre una y otra deja que el proceso conteste su
+ * /estado y siga vivo para el vigilante del Durable Object.
+ */
+export const LOTE_ENTRANTES = 25;
+
+/**
+ * Cuánto se le deja a un intento de conexión cuya conexión sigue VIVA (abriendo o abierta) antes de que el vigilante lo dé
+ * por perdido y abra otro.
+ *
+ * Antes eran 30 s (`VIGILANTE_MS`). En el `lite` (1/16 de procesador) el inicio de sesión, reponer pre-keys y empezar a
+ * recibir lo atrasado puede tomar más que eso, y reciclar un intento sano a la mitad es exactamente lo que armó el bucle de
+ * 14 horas de otra instalación de este puente (24-nov-2026). Un intento cuya conexión ya MURIÓ (se cerró sin avisar) sigue
+ * teniendo solo `VIGILANTE_MS`: ahí no hay nada que esperar. Baileys corta por su cuenta un intento colgado (latido de 30 s),
+ * así que esto es solo la red de seguridad.
+ */
+export const GRACIA_INTENTO_MS = 2 * 60_000;
 
 /**
  * Cuánto vive cada QR, que es lo que WhatsApp (Baileys) lo deja vivo: 60 s el primero de una
@@ -48,6 +77,23 @@ export const QR_PEDIDO_VIGENTE_MS = 5 * 60_000;
 export const TANDA_MINIMA_MS = 30_000;
 /** Con un QR mostrado hace menos de esto, alguien puede estar escaneando: nadie reconecta ni reinicia. */
 export const VINCULANDO_MS = 5 * 60_000;
+
+/**
+ * La autolimpieza de memoria (2026-12-10). El contenedor `lite` tiene 256 MiB y la plataforma lo mata (137) al pasarse: a
+ * mitad de un envío, sin guardar lo último de la sesión. Al 85 % del tope (≈ 218 MB en `lite`) quedan ~38 MB, lo que ocupa
+ * un archivo de 12 MB pasando dos o tres veces por memoria (cifrado, descifrado, base64): se reinicia ANTES, con orden. Dos
+ * muestras seguidas de la vigilancia (cada 30 s): un solo pico de una descarga no basta.
+ */
+export const MEMORIA_UMBRAL_FRACCION = 0.85;
+export const MEMORIA_MUESTRAS_ALTAS = 2;
+
+/**
+ * Cuánto se espera, como mucho, un momento sin envíos ni entregas en curso para reiniciarse por una causa que no urge
+ * (la memoria). Pasado eso se sale igual: si no, lo que llega es el 137 de la plataforma, que es peor.
+ */
+export const SALIDA_ESPERA_MAX_MS = 2 * 60_000;
+/** Lo que se espera a que terminen de guardarse las llaves antes de salir por una salida propia. */
+export const CIERRE_ESPERA_ESCRITURAS_MS = 8_000;
 
 /** Una conexión que duró abierta al menos esto fue buena: la próxima caída vuelve a esperar poco. */
 export const ESTABLE_MS = 60_000;
@@ -114,6 +160,10 @@ export const ESPERAS_DE_ENTREGA_MS = Object.freeze([0, 2000, 6000, 20_000, 60_00
 
 /** Cuántos ids de mensajes entrantes se recuerdan para no entregar dos veces el mismo. */
 const VISTOS_MAX = 1000;
+/** Cuántos ids de mensajes ilegibles se recuerdan (para contar cada uno una vez aunque llegue por dos lados). */
+const ILEGIBLES_RECORDADOS = 500;
+
+const HORA_MS = 60 * 60_000;
 
 /**
  * Una promesa con tope de tiempo: si no termina, rechaza. Lo que se colgaba sin tope (consultar la versión,
@@ -143,13 +193,20 @@ export function conPlazo(promesa, ms, que) {
  *     hostsPermitidos?: string[],
  *     navegador?: [string, string, string],
  *     vigilanteMs?: number,
+ *     graciaIntentoMs?: number,
  *     verificarFrios?: boolean,
  *   },
  *   dormir?: (ms: number) => Promise<void>,
  *   azar?: () => number,
+ *   ceder?: () => Promise<void>,
  *   log?: { log: (...a: any[]) => void, error: (...a: any[]) => void },
  *   alObsoleto?: () => void,
+ *   medidor?: ReturnType<typeof crearMedidor>,
+ *   salir?: (codigo: number, motivo: string) => void,
  * }} Dependencias
+ *
+ * `salir`: apagar el proceso con ese código (servidor.mjs: guarda lo pendiente y llama a `process.exit`). El núcleo nunca
+ * sale por su cuenta: lo pide, y en las pruebas es un doble.
  */
 
 /** @param {Dependencias} deps */
@@ -159,11 +216,48 @@ export function crearNucleo(deps) {
   const hostsPermitidos = deps.config?.hostsPermitidos ?? [];
   const navegador = deps.config?.navegador ?? ["DCASA Panama", "Chrome", "1.0.0"];
   const vigilanteMs = deps.config?.vigilanteMs ?? VIGILANTE_MS;
+  const graciaIntentoMs = deps.config?.graciaIntentoMs ?? GRACIA_INTENTO_MS;
   const dormir = deps.dormir ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)));
   const azar = deps.azar ?? Math.random;
+  /** Ceder el turno al bucle de eventos entre tandas (deja contestar /estado en medio de una avalancha). */
+  const ceder = deps.ceder ?? (() => new Promise((r) => setImmediate(r)));
   const log = deps.log ?? console;
   /** Antes de escribirle primero a alguien, comprobar que su número tenga WhatsApp (se apaga con VERIFICAR_NUMERO_FRIO=off). */
   const verificarFrios = deps.config?.verificarFrios !== false;
+  const medidor = deps.medidor ?? crearMedidor();
+  /** Qué historial de WhatsApp se baja al conectar: solo lo chico y necesario (ver lib/historial.mjs). */
+  const historialQueSirve = crearFiltroDeHistorial(baileys.proto);
+
+  // ── Contadores por ventana (últimos 15 min) para /estado ─────────────────
+  // Solo números: nunca un texto, un número de teléfono ni una llave.
+  const series = {
+    llaves: crearSerie(),
+    preKeysNuevas: crearSerie(),
+    preKeysUsadas: crearSerie(),
+    trafico: crearSerie(),
+    lotesSoloPreKeys: crearSerie(),
+    mensajes: crearSerie(),
+    ilegibles: crearSerie(),
+  };
+
+  /**
+   * Cada lote de llaves que la sesión guarda: solo se cuentan CLAVES por clase (nunca valores).
+   * @param {string[]} escritas @param {string[]} borradas
+   */
+  function alEscribirLlaves(escritas, borradas) {
+    const c = clasificarLlaves(escritas, borradas);
+    series.llaves.sumar(escritas.length + borradas.length);
+    series.preKeysNuevas.sumar(c.preKeysNuevas);
+    series.preKeysUsadas.sumar(c.preKeysUsadas);
+    series.trafico.sumar(c.trafico);
+    if (c.soloPreKeys) series.lotesSoloPreKeys.sumar(1);
+  }
+
+  /** Cuándo se programó cada reconexión de la última hora (ms): muchas seguidas es un bucle. @type {number[]} */
+  const reconexionesRecientes = [];
+
+  /** El logger que ve Baileys: igual al de siempre, pero cuenta los «failed to decrypt message» (lib/ilegibles.mjs). */
+  const loggerBaileys = vigilarDescifrado(logger, (llave) => alIlegible(llave));
 
   // ── Estado observable ────────────────────────────────────────────────────
 
@@ -212,6 +306,20 @@ export function crearNucleo(deps) {
     atrasadosEntregados: 0,
     /** Primeros mensajes que NO salieron porque el número no tiene WhatsApp. */
     sinWhatsApp: 0,
+    /** Envíos que fallaron DESPUÉS de salir (al guardar sus llaves): no se reintentan (lib/envio.mjs). */
+    enviosDudosos: 0,
+    /** Por qué se va a reiniciar solo, si ya lo decidió (lib/salida.mjs); null = no. */
+    saliendo: /** @type {string | null} */ (null),
+    /** Mensajes de clientes que el Worker recibió (entregados de verdad, no solo llegados). */
+    mensajesProcesados: 0,
+    /**
+     * Mensajes de clientes que LLEGARON pero no se pudieron abrir (descifrar). Pocos y sueltos es normal (alguien que
+     * reinstaló WhatsApp); muchos seguidos es un puente sordo: el Worker lo vigila (src/sordera.ts).
+     */
+    mensajesIlegibles: 0,
+    ultimoIlegibleEn: /** @type {string | null} */ (null),
+    /** Cuándo llegó el último mensaje de un cliente (ISO). */
+    ultimoMensajeEn: /** @type {string | null} */ (null),
   };
 
   /** @param {string} valor */
@@ -231,6 +339,53 @@ export function crearNucleo(deps) {
   /** @param {string} motivo */
   function ignorar(motivo) {
     estado.ignorados[motivo] = (estado.ignorados[motivo] ?? 0) + 1;
+  }
+
+  // ── Mensajes que llegaron y no se pudieron abrir (2026-12-10) ──────────────
+
+  /** Los ids ya contados: el mismo mensaje puede llegar por el logger y por `messages.upsert`. */
+  const ilegiblesVistos = new Set();
+  /** Cuántos faltan por avisarle al Worker, y si hay un aviso viajando (se juntan: nunca uno por mensaje en una avalancha). */
+  let ilegiblesPorAvisar = 0;
+  let avisandoIlegibles = false;
+
+  /**
+   * Un mensaje de un cliente que no se pudo descifrar. Solo chats de una persona y solo lo que escribe otra persona (un
+   * grupo o un estado que no se abre no dice nada de las llaves del negocio).
+   * @param {{ id?: string, remoteJid?: string, fromMe?: boolean } | null | undefined} llave
+   */
+  function alIlegible(llave) {
+    const id = llave?.id;
+    if (!id || llave?.fromMe || !esChatDeUnaPersona(llave?.remoteJid)) return;
+    if (ilegiblesVistos.has(id)) return;
+    ilegiblesVistos.add(id);
+    if (ilegiblesVistos.size > ILEGIBLES_RECORDADOS) ilegiblesVistos.delete(ilegiblesVistos.values().next().value);
+    estado.mensajesIlegibles += 1;
+    estado.ultimoIlegibleEn = new Date().toISOString();
+    series.ilegibles.sumar(1);
+    ilegiblesPorAvisar += 1;
+    if (!avisandoIlegibles) avisarIlegibles().catch(() => {});
+  }
+
+  /**
+   * Le cuenta al Worker cuántos llegaron ilegibles (`POST /puente/ilegibles`). Es el Worker quien guarda la cuenta (la del
+   * contenedor muere con él) y decide si reiniciar o avisar. Un aviso que no llega se pierde: es una cuenta.
+   */
+  async function avisarIlegibles() {
+    avisandoIlegibles = true;
+    try {
+      while (ilegiblesPorAvisar > 0) {
+        const n = ilegiblesPorAvisar;
+        ilegiblesPorAvisar = 0;
+        try {
+          await puente("/puente/ilegibles", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ n }) });
+        } catch {
+          /* la cuenta del contenedor sigue en /estado */
+        }
+      }
+    } finally {
+      avisandoIlegibles = false;
+    }
   }
 
   // ── Un escritor que ya no es el vigente se retira ────────────────────────
@@ -257,7 +412,77 @@ export function crearNucleo(deps) {
     }
   }
 
-  const kv = crearClienteKv(puente, baileys.BufferJSON, { dormir, alObsoleto: retirarse });
+  const kv = crearClienteKv(puente, baileys.BufferJSON, {
+    dormir,
+    alObsoleto: retirarse,
+    // 2026-12-10: una escritura de la sesión que no se guardó tras reintentar (ver lib/auth-remoto.mjs).
+    alFallarEscritura: (e, { obsoleto, tipo }) => {
+      // Un 409 ya lo atiende `retirarse` (este contenedor se retira y el Worker levanta el vigente).
+      if (obsoleto) return;
+      // Las credenciales se guardan ENTERAS cada vez (la próxima escritura lo arregla) y borrar la sesión al desvincular
+      // descarta lo de memoria igual: solo un lote de LLAVES perdido deja memoria y guardado distintos para siempre.
+      if (tipo === "llaves") {
+        anotarError("sesión (llaves sin guardar)", e);
+        pedirSalida(SALIDA_LLAVES, "un lote de llaves no se pudo guardar tras reintentar");
+      }
+    },
+  });
+  /** Espera las escrituras de llaves en vuelo del socket actual (se renueva en cada `conectar()`). @type {((maxMs: number) => Promise<boolean>) | null} */
+  let esperarLlaves = null;
+
+  // ── Salir a propósito (lib/salida.mjs) ───────────────────────────────────
+
+  /** @type {null | { codigo: number, motivo: string, desde: number, esperarTrabajo: boolean }} */
+  let salida = null;
+  let salidaPedida = false;
+
+  /** Envíos o entregas a Juan en curso (o esperando turno): cortarlos a la mitad es peor que esperar un poco. */
+  function hayTrabajoEnCurso() {
+    return colaEnvios.pendientes > 0 || colaEntrantes.pendientes > 0;
+  }
+
+  /**
+   * Decide salir. Por llaves sin guardar se sale ya (cada minuto así es un minuto sordo); si `esperarTrabajo`, se espera un
+   * momento sin envíos ni entregas, como mucho `SALIDA_ESPERA_MAX_MS`. Desde ahí no se aceptan envíos nuevos (503: Juan lo
+   * reintenta después, cuando ya volvió).
+   * @param {number} codigo @param {string} motivo @param {{ esperarTrabajo?: boolean }} [o]
+   */
+  function pedirSalida(codigo, motivo, { esperarTrabajo = false } = {}) {
+    if (salida || detenido) return;
+    salida = { codigo, motivo, desde: Date.now(), esperarTrabajo };
+    estado.saliendo = motivo;
+    log.error(`El contenedor se va a reiniciar solo (código ${codigo}): ${motivo}.`);
+    intentarSalir();
+  }
+
+  /** Dos muestras seguidas sobre el umbral de memoria (ver `MEMORIA_UMBRAL_FRACCION`). */
+  let muestrasDeMemoriaAlta = 0;
+
+  /**
+   * El tope de memoria es el del contenedor (cgroup) o, si no se puede leer, la memoria de la máquina: en Cloudflare cada
+   * contenedor es su propia máquina. Sin ninguno de los dos no se sabe el tope y no se hace nada.
+   */
+  function revisarMemoria() {
+    const foto = medidor.leer();
+    const m = foto?.memoria;
+    const tope = m?.limiteMB ?? foto?.sistema?.memoriaTotalMB ?? null;
+    if (!m || typeof m.rssMB !== "number" || typeof tope !== "number" || !(tope > 0)) return;
+    muestrasDeMemoriaAlta = m.rssMB >= tope * MEMORIA_UMBRAL_FRACCION ? muestrasDeMemoriaAlta + 1 : 0;
+    if (muestrasDeMemoriaAlta >= MEMORIA_MUESTRAS_ALTAS) {
+      pedirSalida(SALIDA_MEMORIA, `memoria ${m.rssMB} MB de ${tope} MB (umbral ${Math.round(MEMORIA_UMBRAL_FRACCION * 100)} %)`, { esperarTrabajo: true });
+    }
+  }
+
+  function intentarSalir() {
+    if (!salida || salidaPedida) return;
+    if (salida.esperarTrabajo && hayTrabajoEnCurso() && Date.now() - salida.desde < SALIDA_ESPERA_MAX_MS) return;
+    salidaPedida = true;
+    try {
+      deps.salir?.(salida.codigo, salida.motivo);
+    } catch (e) {
+      anotarError("salir", e);
+    }
+  }
   const credenciales = crearGuardadorDeCreds(kv, { alFallar: (e) => anotarError("saveCreds", e) });
 
   // ── QR ───────────────────────────────────────────────────────────────────
@@ -308,6 +533,8 @@ export function crearNucleo(deps) {
   let conectando = false;
   /** Cuándo se abrió el último socket: cada intento nuevo tiene `vigilanteMs` para conectar antes de que el vigilante lo recicle. */
   let intentoDesde = 0;
+  /** El socket vigente ya emitió su `close`: ese intento terminó (aunque el objeto siga ahí). */
+  let intentoCerrado = false;
   /** Desde cuándo está abierta la conexión actual (0 = no lo está). */
   let abiertaDesde = 0;
   /** La versión de WhatsApp Web, consultada UNA vez por proceso (`undefined` = sin consultar; `null` = la de Baileys). */
@@ -410,7 +637,8 @@ export function crearNucleo(deps) {
       }
 
       const previo = { enMemoria: credenciales.enMemoria, sucias: credenciales.sucias };
-      const { state, veniaGuardada, deMemoria, vinculada } = await crearEstadoRemoto(kv, baileys, previo);
+      const { state, veniaGuardada, deMemoria, vinculada, esperarEscrituras } = await crearEstadoRemoto(kv, baileys, { ...previo, alEscribir: alEscribirLlaves });
+      esperarLlaves = esperarEscrituras;
       estado.credencialesVenianDeAlmacen = veniaGuardada;
       await precargarEnviados();
       const version = await versionDeWhatsApp();
@@ -429,11 +657,14 @@ export function crearNucleo(deps) {
         // Las llaves de Signal pasan por la caché en memoria de Baileys (si la librería la trae): sin ella
         // cada mensaje cuesta varios viajes al Worker. Hay un solo escritor, así que no puede quedar atrás.
         auth: baileys.makeCacheableSignalKeyStore
-          ? { creds: state.creds, keys: baileys.makeCacheableSignalKeyStore(state.keys, logger) }
+          ? { creds: state.creds, keys: baileys.makeCacheableSignalKeyStore(state.keys, loggerBaileys) }
           : state,
-        logger,
+        // El de siempre, pero cuenta los mensajes que no se pudieron descifrar (lib/ilegibles.mjs).
+        logger: loggerBaileys,
         browser: navegador,
+        // Reconexión LIVIANA: nada de historial viejo (ver lib/historial.mjs).
         syncFullHistory: false,
+        shouldSyncHistoryMessage: historialQueSirve,
         // No marcarse «en línea» al conectar: si el puente se anuncia en línea, el
         // teléfono de la dueña deja de sonar con los mensajes nuevos.
         markOnlineOnConnect: false,
@@ -441,6 +672,7 @@ export function crearNucleo(deps) {
       });
       socket = s;
       intentoDesde = Date.now();
+      intentoCerrado = false;
       escuchar(s, mia);
     } catch (e) {
       if (mia === generacion) conectando = false;
@@ -516,7 +748,7 @@ export function crearNucleo(deps) {
     // contenedor no conoce a Juan: así el token de Juan no viaja hasta aquí.
     s.ev.on("messages.upsert", (/** @type {any} */ u) => {
       if (!vigente()) return;
-      alLlegarMensajes(s, u.messages ?? [], u.type);
+      alLlegarMensajes(s, u.messages ?? [], u.type, vigente);
     });
   }
 
@@ -529,6 +761,7 @@ export function crearNucleo(deps) {
     const llegoAAbrir = abiertaDesde > 0;
     const duroAbierta = llegoAAbrir ? Date.now() - abiertaDesde : 0;
     const duroElIntento = Date.now() - intentoDesde;
+    intentoCerrado = true;
     const estabaVinculada = sesionVinculada === true || Boolean(credenciales.enMemoria?.me?.id);
     conectando = false;
     abiertaDesde = 0;
@@ -690,6 +923,9 @@ export function crearNucleo(deps) {
     if (estado.conexion === "desvinculada" || estado.conexion === "bloqueada") return;
     reconexionProgramada = true;
     estado.reconexiones += 1;
+    const ahoraMs = Date.now();
+    reconexionesRecientes.push(ahoraMs);
+    while (reconexionesRecientes.length && ahoraMs - reconexionesRecientes[0] > HORA_MS) reconexionesRecientes.shift();
 
     if (!rapida) intentosReconexion += 1;
     let espera = RECONEXION_RAPIDA_MS;
@@ -744,6 +980,38 @@ export function crearNucleo(deps) {
   }
 
   /**
+   * ¿La conexión del intento vigente sigue VIVA (abriendo o abierta)? Una que ya se cerró (o que nunca existió) no tiene
+   * nada que esperar.
+   */
+  function intentoVivo() {
+    if (!socket || intentoCerrado) return false;
+    try {
+      const ws = socket.ws;
+      if (!ws) return false;
+      if (ws.isConnecting === true || ws.isOpen === true) return true;
+      if (typeof ws.isOpen === "boolean") return false;
+      const cual = ws.readyState ?? ws.socket?.readyState;
+      if (typeof cual === "number") return cual === 0 || cual === 1; // 0 = CONNECTING, 1 = OPEN
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * ¿Hay un intento de conexión en curso que todavía merece paciencia? Mientras lo haya, ni el vigilante ni un `/reconectar`
+   * lo interrumpen: cortarlo a la mitad es empezar de cero. Un `conectar()` todavía leyendo la sesión (antes de tener socket)
+   * también está en curso: si `/reconectar` abriera otro encima, el segundo cerraría el socket del primero… con el QR que
+   * alguien está escaneando.
+   */
+  function intentoEnCurso() {
+    if (estado.conexion === "conectada") return false;
+    const dentro = Date.now() - intentoDesde < graciaIntentoMs;
+    if (conectando && !socket) return dentro; // leyendo la sesión, todavía sin socket
+    return intentoVivo() && dentro;
+  }
+
+  /**
    * El vigilante: la red de seguridad de última instancia. Cubre los casos en los
    * que el camino normal (`connection.update`) no llega a ejecutarse: una promesa
    * que rechazó, un socket que murió sin emitir `close`, un `setTimeout` perdido.
@@ -754,6 +1022,9 @@ export function crearNucleo(deps) {
    */
   function vigilar() {
     estado.ultimaVigilancia = new Date().toISOString();
+    medidor.muestrear();
+    revisarMemoria();
+    intentarSalir();
     estado.vinculando = vinculando();
     estado.credencialesSinGuardar = credenciales.sucias;
     if (obsoleto) return;
@@ -776,9 +1047,10 @@ export function crearNucleo(deps) {
 
     // `cerrada` o `arrancando`. Si ya hay algo en camino, no se pisa.
     if (reconexionProgramada || arrancando) return;
-    // Y se le da al camino normal el tiempo de hacer su trabajo antes de meterse: desde que se
-    // cayó, y desde que se abrió el último intento de conexión.
-    if (Date.now() - Math.max(estado.conexionDesde, intentoDesde) < vigilanteMs) return;
+    // Y se le da al camino normal el tiempo de hacer su trabajo antes de meterse: desde que se cayó, y desde que se abrió
+    // el último intento de conexión. Si ese intento sigue vivo, el margen es el largo (ver GRACIA_INTENTO_MS).
+    const margen = intentoVivo() ? graciaIntentoMs : vigilanteMs;
+    if (Date.now() - Math.max(estado.conexionDesde, intentoDesde) < margen) return;
 
     conectando = false;
     // Sin sesión vinculada y sin nadie pidiendo el código no hay nada que rescatar: se queda quieto (QR a
@@ -897,11 +1169,33 @@ export function crearNucleo(deps) {
   }
 
   /**
+   * Un paquete de mensajes de Baileys. Los paquetes chicos (lo normal: uno o dos mensajes) se atienden enseguida; uno grande
+   * —lo que se acumuló mientras el puente estaba desconectado— se atiende de a `LOTE_ENTRANTES`, cediendo el turno entre
+   * tandas para que el proceso siga contestando su /estado y nadie lo crea muerto.
+   *
+   * @param {any} s
+   * @param {any[]} mensajes
+   * @param {string} type
+   * @param {() => boolean} [vigente]  Si el socket dejó de ser el vigente, las tandas que faltan se descartan.
+   */
+  function alLlegarMensajes(s, mensajes, type, vigente = () => true) {
+    atenderTanda(s, mensajes.slice(0, LOTE_ENTRANTES), type);
+    if (mensajes.length <= LOTE_ENTRANTES) return;
+    (async () => {
+      for (let i = LOTE_ENTRANTES; i < mensajes.length; i += LOTE_ENTRANTES) {
+        await ceder();
+        if (!vigente()) return;
+        atenderTanda(s, mensajes.slice(i, i + LOTE_ENTRANTES), type);
+      }
+    })().catch((e) => anotarError("entrantes en tandas", e));
+  }
+
+  /**
    * @param {any} s
    * @param {any[]} mensajes
    * @param {string} type
    */
-  function alLlegarMensajes(s, mensajes, type) {
+  function atenderTanda(s, mensajes, type) {
     for (const msg of mensajes) {
       const decision = decidirUpsert(msg, type, {
         enviados: enviadosPorElBot,
@@ -909,6 +1203,8 @@ export function crearNucleo(deps) {
       });
       if (decision.accion === "ignorar") {
         ignorar(decision.motivo);
+        // «Conectado pero sordo»: el mensaje llegó y no se pudo abrir (lib/ilegibles.mjs).
+        if (decision.motivo === "ilegible") alIlegible(msg.key);
         continue;
       }
       const id = msg.key.id;
@@ -923,16 +1219,22 @@ export function crearNucleo(deps) {
       if (propio) estado.respuestasDelTelefono += 1;
       else {
         estado.mensajesRecibidos += 1;
+        estado.ultimoMensajeEn = new Date().toISOString();
+        series.mensajes.sumar(1);
         // Llegó mientras el puente estaba desconectado y WhatsApp lo entrega ahora (`append`): se cuenta aparte.
         if (type !== "notify") estado.atrasadosEntregados += 1;
         recordarEntrante(sinDispositivo(msg.key.remoteJid), msg.key);
       }
 
-      colaEntrantes.ejecutar(() => entregar(s, msg, propio)).catch((e) => {
-        // Si no llegó a Juan, que una re-entrega de WhatsApp pueda volver a intentarlo.
-        vistos.delete(id);
-        anotarError("entregar", e);
-      });
+      colaEntrantes
+        .ejecutar(() => entregar(s, msg, propio))
+        .catch((e) => {
+          // Si no llegó a Juan, que una re-entrega de WhatsApp pueda volver a intentarlo.
+          vistos.delete(id);
+          anotarError("entregar", e);
+        })
+        // Una salida que espera trabajo en curso se reintenta al terminar cada entrega.
+        .finally(intentarSalir);
     }
   }
 
@@ -945,8 +1247,9 @@ export function crearNucleo(deps) {
     const armado = await armarEntrante(msg, {
       propio,
       candidatos: await nombresDelChat(s, msg),
-      descargarMedio: (m) =>
-        baileys.downloadMediaMessage(m, "buffer", {}, { logger, reuploadRequest: s.updateMediaMessage }),
+      // En tramos y con tope (lib/entrante.mjs): un video de 200 MB ya no se baja entero antes de descartarlo.
+      descargarMedio: (m, { maxBytes }) =>
+        descargarConTope(() => baileys.downloadMediaMessage(m, "stream", {}, { logger: loggerBaileys, reuploadRequest: s.updateMediaMessage }), { maxBytes }),
     });
     if (!armado) {
       ignorar("sin_contenido");
@@ -972,7 +1275,10 @@ export function crearNucleo(deps) {
           headers: { "content-type": "application/json" },
           body: cuerpo,
         });
-        if (r.ok) return;
+        if (r.ok) {
+          if (!propio) estado.mensajesProcesados += 1;
+          return;
+        }
         const detalle = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
         ultimo = new Error(`entrante → ${r.status} · ${detalle}`);
         // Un 4xx es definitivo (cuerpo mal formado, token): repetir no lo arregla.
@@ -1057,6 +1363,10 @@ export function crearNucleo(deps) {
     if (estado.conexion !== "conectada" || !socket) {
       return { status: 409, cuerpo: { error: "No hay conexión con WhatsApp.", estado: estado.conexion } };
     }
+    // El contenedor se va a reiniciar: lo que entre ahora quedaría cortado a la mitad. Juan reintenta después.
+    if (salida) {
+      return { status: 503, cuerpo: { error: "El puente se está reiniciando; reintentar en un momento.", reintentar_en_s: 30 } };
+    }
 
     try {
       const res = await colaEnvios.ejecutar(async () => {
@@ -1115,6 +1425,7 @@ export function crearNucleo(deps) {
           azar,
           ultimoEntrante: ultimosEntrantes.get(plan.para.jid) ?? null,
           plazos: PLAZOS_DE_ENVIO,
+          fallosDeLlaves: () => kv.fallosDeLlaves,
           alEnviar: (id, contenido) => {
             if (contenido?.text) {
               textosEnviados.set(id, { conversation: contenido.text });
@@ -1124,6 +1435,9 @@ export function crearNucleo(deps) {
         });
         estado.mensajesEnviados += envio.ids.length;
         return { envio };
+      }).finally(() => {
+        // Una salida que espera trabajo en curso se reintenta al terminar cada envío.
+        queueMicrotask(intentarSalir);
       });
 
       if ("fallo" in res && res.fallo) return res.fallo;
@@ -1136,6 +1450,24 @@ export function crearNucleo(deps) {
       }
       anotarError("enviar", envio.error);
       if (envio.colgado) reciclarSocket("un envío no terminó a tiempo");
+      if (envio.dudoso) {
+        // El mensaje salió y lo que falló fue guardar sus llaves (lib/envio.mjs): reintentarlo lo duplicaría en el teléfono
+        // del cliente. `dudoso` le dice a quien llama que NO repita ese mensaje; `ids` y `enviados` siguen siendo solo lo
+        // que salió con seguridad.
+        estado.enviosDudosos += 1;
+        return {
+          status: 502,
+          cuerpo: {
+            ok: false,
+            dudoso: true,
+            id_dudoso: envio.dudoso,
+            error: envio.error,
+            ids: envio.ids,
+            enviados: envio.enviados,
+            parcial: envio.ids.length > 0,
+          },
+        };
+      }
       return {
         status: 502,
         cuerpo: { ok: false, error: envio.error, ids: envio.ids, enviados: envio.enviados, parcial: envio.ids.length > 0 },
@@ -1193,6 +1525,42 @@ export function crearNucleo(deps) {
     return { status: 200, cuerpo: { ok: true, mime: r.mime, base64: Buffer.from(r.bytes).toString("base64") } };
   }
 
+  // ── Métricas para /estado ────────────────────────────────────────────────
+
+  /**
+   * Lo que hizo falta y no se tenía cuando otra instalación de este puente murió con el código 137: memoria y procesador
+   * por dentro, cuántas llaves escribe y de qué clase, cuántos mensajes procesa, qué hay en cola y desde cuándo no entra
+   * nada. Solo números: nunca un texto, un número de teléfono ni una llave.
+   */
+  function metricas() {
+    const ahora = Date.now();
+    while (reconexionesRecientes.length && ahora - reconexionesRecientes[0] > HORA_MS) reconexionesRecientes.shift();
+    const ultimo = estado.ultimoMensajeEn ? Date.parse(estado.ultimoMensajeEn) : null;
+    return {
+      ...medidor.leer(),
+      ventanaMin: Math.round(VENTANA_MS / 60_000),
+      llaves: {
+        escritas: series.llaves.total(),
+        preKeysNuevas: series.preKeysNuevas.total(),
+        preKeysUsadas: series.preKeysUsadas.total(),
+        trafico: series.trafico.total(),
+        lotesSoloPreKeys: series.lotesSoloPreKeys.total(),
+      },
+      mensajes: {
+        recibidos: estado.mensajesRecibidos,
+        procesados: estado.mensajesProcesados,
+        enLaVentana: series.mensajes.total(),
+        // Los que llegaron y no se pudieron abrir (lib/ilegibles.mjs): si suben y los de arriba no, está sordo.
+        ilegibles: estado.mensajesIlegibles,
+        ilegiblesEnLaVentana: series.ilegibles.total(),
+        ultimoIlegibleEn: estado.ultimoIlegibleEn,
+        minutosDesdeElUltimo: ultimo === null ? null : Math.floor((ahora - ultimo) / 60_000),
+      },
+      colas: { entrantes: colaEntrantes.pendientes, envios: colaEnvios.pendientes },
+      reconexionesUltimaHora: reconexionesRecientes.length,
+    };
+  }
+
   // ── HTTP interno: lo que el Worker consulta ──────────────────────────────
 
   /**
@@ -1207,8 +1575,12 @@ export function crearNucleo(deps) {
           ...estado,
           vinculando: vinculando(),
           credencialesSinGuardar: credenciales.sucias,
+          // Un intento de conexión en curso que todavía merece paciencia (el Durable Object no le pide reconectar ni lo
+          // reinicia por eso).
+          intentoEnCurso: intentoEnCurso(),
           enviosEnCola: colaEnvios.pendientes,
           entrantesEnCola: colaEntrantes.pendientes,
+          metricas: metricas(),
         },
       };
     }
@@ -1262,7 +1634,7 @@ export function crearNucleo(deps) {
       // Lo que NO se pisa: un código QR que alguien puede estar escaneando, un emparejamiento a medias y
       // una conexión que todavía está abriendo. Reconectar ahí abría un segundo socket mientras el primero
       // seguía leyendo la sesión: el teléfono quedaba «a medio vincular».
-      const enCurso = conectando && Date.now() - intentoDesde < vigilanteMs;
+      const enCurso = intentoEnCurso();
       const ignorada = estado.conexion === "esperando-qr" || vinculando() ? "vinculando" : enCurso ? "conectando" : estado.conexion === "conectada" && socketAbierto() ? "conectada" : null;
       if (!ignorada) programarReconexion(0);
       return {
@@ -1348,7 +1720,9 @@ export function crearNucleo(deps) {
    * las credenciales pendientes queden guardadas y a que lo ya recibido termine de llegarle a Juan. Antes el
    * proceso salía a los 500 ms: un mensaje que WhatsApp ya había dado por entregado y seguía en la fila se
    * perdía para siempre en cada despliegue.
+   * Devuelve `true` si todo lo que iba camino del Worker (credenciales y llaves) quedó guardado.
    * @param {{ drenarMs?: number }} [opciones]
+   * @returns {Promise<boolean>}
    */
   async function detener({ drenarMs = 0 } = {}) {
     detenido = true;
@@ -1359,13 +1733,16 @@ export function crearNucleo(deps) {
     reconexionProgramada = false;
     generacion += 1; // un conectar() en marcha ya no abre nada
     cerrarAnterior();
-    if (drenarMs <= 0) return;
+    if (drenarMs <= 0) return true;
     const hasta = Date.now() + drenarMs;
     await credenciales.reintentar();
-    await credenciales.esperar(Math.min(5000, drenarMs));
+    const credsGuardadas = await credenciales.esperar(Math.min(5000, drenarMs));
+    // Las llaves en vuelo también: salir con un lote todavía viajando deja lo guardado detrás de lo que Baileys tiene en memoria.
+    const llavesGuardadas = esperarLlaves ? await esperarLlaves(Math.min(CIERRE_ESPERA_ESCRITURAS_MS, drenarMs)) : true;
     while (colaEntrantes.pendientes > 0 && Date.now() < hasta) {
       await new Promise((r) => setTimeout(r, 100));
     }
+    return credsGuardadas && llavesGuardadas;
   }
 
   return {

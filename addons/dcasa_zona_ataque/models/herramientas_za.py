@@ -410,8 +410,9 @@ class BrianHerramientasZona(models.AbstractModel):
         nombre='descartar_lead',
         descripcion='Descarta un cliente de la cola con un motivo rápido (no le interesa, compró en otro lado, número '
                     'equivocado, duplicado u otro): cierra el caso, cancela lo que estaba programado y Juan deja de '
-                    'seguirlo. Siempre lo confirma una persona antes de hacerse: queda «por confirmar», no se hace '
-                    'solo.',
+                    'seguirlo. Si el motivo es claro (no_le_interesa o compro_en_otro_lado) y pones en la nota lo '
+                    'que el cliente dijo, se hace al instante (hasta 10 por hora). Con cualquier otro motivo, sin '
+                    'nota o pasado el tope, queda «por confirmar»: una persona lo permite.',
         parametros={'caso_id': PARAM_CASO, 'motivo': {'type': 'string', 'enum': MOTIVOS, 'description': 'Por qué.'},
                     'nota': PARAM_NOTA},
         requeridos=['caso_id', 'motivo'],

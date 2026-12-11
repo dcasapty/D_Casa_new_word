@@ -76,17 +76,17 @@ describe("vincular: la carrera del cierre 515 tras escanear", () => {
     const m = nuevo({ vinculada: true });
     await conectado(m);
     m.puente.llamadas.length = 0;
-    m.puente.fallar(3, 503); // el Worker contesta 503 a la escritura y a sus dos reintentos
+    m.puente.fallar(4, 503); // el Worker contesta 503 a la escritura y a sus tres reintentos (0, 1, 3 y 6 s)
     m.sock.ev.emit("creds.update", {});
     await asentar();
-    expect(m.puente.llamadas.filter((l) => l.metodo === "PUT")).toHaveLength(3);
+    expect(m.puente.llamadas.filter((l) => l.metodo === "PUT")).toHaveLength(4);
     expect((await m.get("/estado")).cuerpo.credencialesSinGuardar).toBe(true);
     expect(m.nucleo.estado.ultimoError).toContain("saveCreds");
 
     m.nucleo.vigilar(); // el vigilante lo vuelve a intentar: ya no se pierde
     await asentar();
     expect((await m.get("/estado")).cuerpo.credencialesSinGuardar).toBe(false);
-    expect(m.puente.llamadas.filter((l) => l.metodo === "PUT")).toHaveLength(4);
+    expect(m.puente.llamadas.filter((l) => l.metodo === "PUT")).toHaveLength(5);
   });
 });
 

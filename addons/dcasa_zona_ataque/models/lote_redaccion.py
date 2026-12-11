@@ -32,8 +32,8 @@ from .caso_api import _entero
 
 _logger = logging.getLogger(__name__)
 
-# Lo que cabe del mensaje de la IA: el primer mensaje por el QR lleva siempre la frase de baja al final.
-LARGO_MAXIMO_DE_LA_IA = Q.MAX_PRIMER_MENSAJE - len(Q.FRASE_DE_BAJA) - 2
+# Lo que cabe del mensaje de la IA: todo el primer mensaje (ya no lleva frase de baja al final).
+LARGO_MAXIMO_DE_LA_IA = Q.MAX_PRIMER_MENSAJE
 MAX_TEXTO_EDITADO = 900
 
 
@@ -87,7 +87,8 @@ class ZaLoteLineaRedaccion(models.Model):
             largo_maximo=LARGO_MAXIMO_DE_LA_IA)
         if not resultado['ok']:
             return resultado
-        guardia = Red._ia_guardia(resultado['texto'], Q.CANAL_QR, precios_ok=caso._precios_permitidos(), zona=zona)
+        guardia = Red._ia_guardia(
+            resultado['texto'], Q.CANAL_QR, precios_ok=caso._precios_permitidos_en(resultado['texto']), zona=zona)
         if guardia['causa']:
             return {**resultado, 'ok': False, 'texto': '', 'causa': guardia['causa']}
         return {**resultado, 'texto': guardia['texto']}
@@ -221,12 +222,12 @@ class ZaCasoLoteTexto(models.Model):
         linea, lote = self._za_linea_del_borrador(linea_id, usuario, bloquear=True)
         caso = linea.caso_id.sudo()
         guardia = self.env['dcasa.sofia.redaccion']._ia_guardia(
-            limpio, Q.CANAL_QR, precios_ok=caso._precios_permitidos(), permitir_quitado=True,
+            limpio, Q.CANAL_QR, precios_ok=caso._precios_permitidos_en(limpio), permitir_quitado=True,
             zona=(caso.conversacion_id.sudo() or self.env['dcasa.conversacion'])._za_llave_zona(caso))
         if guardia['causa']:
             raise UserError(self.env._('La guardia de salida no dejó pasar el mensaje o no contestó. No se guardó: '
                                        'inténtalo en unos minutos.'))
-        if len(Q.con_frase_de_baja(guardia['texto'])) > Q.MAX_PRIMER_MENSAJE:
+        if len(guardia['texto']) > Q.MAX_PRIMER_MENSAJE:
             raise UserError(self.env._('El mensaje es muy largo (máximo %s letras).', MAX_TEXTO_EDITADO))
         linea.write({'texto': guardia['texto'], 'texto_de': 'persona', 'ia_pendiente': False, 'ia_nota': False})
         self.env['dcasa.za.evento']._anotar(

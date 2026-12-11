@@ -5,7 +5,6 @@ from unittest.mock import patch
 from freezegun import freeze_time
 
 from odoo import fields
-from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
@@ -93,7 +92,20 @@ class TestSofiaArmaLaLista(LoteCase):
         (_p, _c, _l, caso), = self.clientes_nuevos(1)
         caso.vendedora_origen_id = False
         self.arma_sofia()
-        self.assertIn("soy del equipo de D'CASA", self.lineas(self.lote_de()).texto)
+        texto = self.lineas(self.lote_de()).texto
+        self.assertIn("soy del equipo de D'CASA", texto)
+        self.assertNotIn("D'CASA de D'CASA", texto)
+
+    def test_con_la_firma_de_la_zona_y_sin_vendedora_de_origen_firma_ella(self):
+        """Con firma fija en los Ajustes, firma ella aunque el cliente no tenga vendedora (sin firma fija y sin
+        vendedora es «del equipo», nunca «soy el equipo de D'CASA de D'CASA»)."""
+        (_p, _c, _l, caso), = self.clientes_nuevos(1)
+        caso.vendedora_origen_id = False
+        self.za.firma_de_la_zona = 'Hillary'
+        self.arma_sofia()
+        texto = self.lineas(self.lote_de()).texto
+        self.assertIn("soy Hillary de D'CASA", texto)
+        self.assertNotIn('equipo', texto)
 
     def test_el_cron_de_la_manana_la_arma_y_la_persona_la_ve_pero_nada_se_aprueba_solo(self):
         self.clientes_nuevos(2)
@@ -197,7 +209,7 @@ class TestVistaPreviaYQuitar(LoteCase):
         self.assertEqual((res['total'], res['hay_mas'], len(res['lineas'])), (7, False, 7))
         for fila, linea in zip(res['lineas'], self.lineas(lote), strict=True):
             self.assertEqual(fila['cliente']['nombre'], linea.partner_id.display_name)
-            self.assertEqual(fila['texto'], linea.texto + '\n\n' + Q.FRASE_DE_BAJA, 'lo que de verdad sale')
+            self.assertEqual(fila['texto'], linea.texto, 'lo que de verdad sale: tal cual, sin frase de baja')
             self.assertIn(f'Hola {linea.partner_id.name.split()[0]}', fila['texto'])
         self.assertEqual([f['sale_texto'] for f in res['lineas']][0], 'Sale ahora, al aprobar.')
         self.assertEqual([f['sale_en'] for f in res['lineas']][:3],
@@ -319,7 +331,7 @@ class TestAprobarElLote(LoteCase):
         self.assertEqual((lote.estado, lote.aprobado_por), ('aprobado', self.persona))
         self.assertEqual(len(self.envios()), 1, 'solo el primero le habló al Worker')
         self.assertTrue(self.textos_enviados()[0].startswith("Hola Ana, soy Hillary de D'CASA."))
-        self.assertTrue(self.textos_enviados()[0].endswith(Q.FRASE_DE_BAJA))
+        self.assertNotIn('BAJA', self.textos_enviados()[0])
         programados = self.Mensaje.sudo().search([('estado_envio', '=', 'programado')], order='programado_para')
         self.assertEqual([m.programado_para.isoformat(sep=' ') for m in programados],
                          ['2026-12-07 15:20:00', '2026-12-07 15:40:00', '2026-12-07 16:00:00', '2026-12-07 16:20:00'])

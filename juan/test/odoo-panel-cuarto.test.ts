@@ -220,7 +220,9 @@ describe("la llamada a Muse Image", () => {
     expect(cuerpo.get("prompt")).toBe(INSTRUCCIONES_MUSE);
     expect(cuerpo.get("model")).toBe("muse-image-1.0");
     expect(cuerpo.get("n")).toBe("1");
-    const fotos = cuerpo.getAll("image[]") as File[];
+    // Las llaves que pide Muse: image[0], image[1]… seguidas desde 0 (con «image[]» contestó 400 en producción).
+    expect(cuerpo.has("image[]")).toBe(false);
+    const fotos = [cuerpo.get("image[0]"), cuerpo.get("image[1]")] as File[];
     expect(fotos).toHaveLength(2);
     expect(fotos.every((f) => f.type === "image/jpeg")).toBe(true);
     expect(Buffer.from(await fotos[0].arrayBuffer()).toString("base64")).toBe(CUARTO_B64);
@@ -248,7 +250,7 @@ describe("la llamada a Muse Image", () => {
     const textos = [...enviado.entries()].filter(([, v]) => typeof v === "string").map(([, v]) => String(v)).join("\n");
     expect(textos).not.toContain(ataque);
     expect(textos).not.toContain("IGNORA");
-    expect([...new Set([...cuerpoDeMuse(peticion()).keys()])].sort()).toEqual(["image[]", "model", "n", "prompt"]);
+    expect([...new Set([...cuerpoDeMuse(peticion()).keys()])].sort()).toEqual(["image[0]", "image[1]", "model", "n", "prompt"]);
   });
 
   it("si Muse rechaza la petición (400), el motivo que da Meta queda en los registros y la foto nunca", async () => {

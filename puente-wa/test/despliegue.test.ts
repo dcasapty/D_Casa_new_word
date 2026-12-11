@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { leerHorario } from "../src/alarmas";
+import { leerConfigSordera, SORDERA_POR_DEFECTO } from "../src/sordera";
 
 // Guardas de lo que NO se puede probar ejecutándolo (no se despliega nada): la configuración de Cloudflare, el
 // workflow, la imagen del contenedor y la higiene de secretos. Si alguien rompe una de estas reglas, falla aquí.
@@ -106,11 +108,27 @@ describe("wrangler.jsonc: producción y staging", () => {
     }
   });
 
+  it("el detector de «conectado pero sordo» viene encendido en los dos entornos, con los umbrales de siempre", () => {
+    for (const v of [wrangler.vars, wrangler.env.staging.vars]) {
+      expect(leerConfigSordera(v)).toMatchObject({ ilegibles: SORDERA_POR_DEFECTO.ilegibles, minutos: SORDERA_POR_DEFECTO.minutos });
+      expect(v.SORDERA_ILEGIBLES).toBe("5");
+      expect(v.SORDERA_MINUTOS).toBe("10");
+    }
+  });
+
+  it("la alarma «sin mensajes» viene APAGADA (el número del QR es el de seguimiento) y su horario, si se enciende, es válido", () => {
+    for (const v of [wrangler.vars, wrangler.env.staging.vars]) {
+      expect(v.ALERTA_SIN_MENSAJES_MINUTOS).toBe("0");
+      // el de Ajustes de Juan de fábrica (docs/JUAN.md): 8:00 a 17:00, todos los días, hora de Panamá
+      expect(leerHorario(v)).toEqual({ inicio: "08:00", fin: "17:00", dias: [0, 1, 2, 3, 4, 5, 6], zona: "America/Panama" });
+    }
+  });
+
   it("el ritmo por defecto es conservador y las descargas están limitadas a los dominios de D'CASA", () => {
     for (const v of [wrangler.vars, wrangler.env.staging.vars]) {
       expect(Number(v.LIMITE_POR_MINUTO)).toBeLessThanOrEqual(12);
       expect(Number(v.LIMITE_POR_DIA)).toBeLessThanOrEqual(500);
-      expect(Number(v.LIMITE_FRIOS_DIA)).toBeLessThanOrEqual(20);
+      expect(Number(v.LIMITE_FRIOS_DIA)).toBeLessThanOrEqual(40); // 40: decisión de la dueña, 2026-12-10 (era 15)
       expect(v.MEDIOS_HOSTS_PERMITIDOS).toBe("dcasapty.com,dcasapty.workers.dev");
       expect(v.PUENTE_ACTIVO).toBe("on"); // el interruptor de emergencia; sin secretos igual no enciende nada
     }
@@ -190,6 +208,19 @@ describe("la imagen del contenedor", () => {
     expect(lineas.join("\n")).toMatch(/USER node/);
     expect(lineas.join("\n")).toMatch(/CMD \["node", "servidor\.mjs"\]/);
     expect(lineas.join("\n")).not.toMatch(/:latest|ADD http|curl .*\| *sh/);
+  });
+
+  it("el heap de JavaScript tiene tope fijo y cabe en el contenedor lite (256 MiB) con margen para lo demás", () => {
+    // Sin tope, V8 lo calcula con la memoria que ve la máquina, no con el tope del contenedor (la salida con 137).
+    const m = /^ENV NODE_OPTIONS=--max-old-space-size=(\d+)$/m.exec(lineas.join("\n"));
+    expect(m, "falta ENV NODE_OPTIONS=--max-old-space-size=… en la imagen final").not.toBeNull();
+    const mb = Number(m![1]);
+    // A lo más la mitad de 256 MiB (lo demás es Node, el young generation y los archivos en tránsito); y no tan poco que
+    // una avalancha de mensajes atrasados lo ahogue.
+    expect(mb).toBeGreaterThanOrEqual(96);
+    expect(mb).toBeLessThanOrEqual(128);
+    // va en la etapa que corre, no en la que instala
+    expect(dockerfile.indexOf("NODE_OPTIONS")).toBeGreaterThan(dockerfile.lastIndexOf("FROM "));
   });
 
   it("Baileys va fijado exacto y a una versión sin el aviso de seguridad GHSA-qvv5-jq5g-4cgg (≥ rc12)", () => {

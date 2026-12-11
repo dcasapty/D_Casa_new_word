@@ -11,11 +11,20 @@
 //   wa_enviados    ids de lo que mandó el puente (para no confundir su eco con la dueña)
 //   wa_contactos   cuándo escribió cada cliente por última vez (¿es un envío «frío»?)
 //   wa_pendientes  mensajes entrantes que Juan no pudo recibir (se reintentan)
+//   wa_prekeys_podadas  respaldo (cifrado) de las pre-keys que se podaron; se puede deshacer
+//   wa_actividad   qué escribió la sesión, minuto a minuto (solo CUENTAS, nunca llaves): la señal de «está trabajando»
+//                  contra «da vueltas reponiendo pre-keys»
+//   wa_apartados   pendientes que fallaron tantas veces que se apartaron para no tapar la cola (se devuelven a la cola solo
+//                  a mano: `POST /api/apartados/reintentar`)
+//   wa_envios_hechos  el resultado de cada `id_envio` reciente: el mismo pedido repetido no se reenvía
+//   wa_lectura     mensajes que llegaron y NO se pudieron abrir, y los entregados a Juan, minuto a minuto (solo cuentas):
+//                  el detector de «conectado pero sordo» (src/sordera.ts)
 //
 // El acceso al SQL va por una interfaz mínima (`SqlLike`) para poder probarlo con el
 // SQLite de Node sin Cloudflare.
 
 import type { Cifrador } from "./cifrado";
+import { PREFIJO_PRE_KEY } from "../contenedor/lib/llaves.mjs";
 import type { Envio } from "../contenedor/lib/ritmo.mjs";
 
 /** Lo mínimo que se usa de `SqlStorage` de Cloudflare. */
@@ -33,8 +42,35 @@ export interface DepsAlmacen {
 
 /** Copias de la sesión que se conservan en el Durable Object. */
 export const COPIAS_A_CONSERVAR = 7;
-/** Cuántas pre-keys se conservan al podar. Ver `/api/podar`. */
+/**
+ * Cuántas pre-keys se conservan al podar (las de número más alto). Ver `/api/podar` y src/poda.ts.
+ *
+ * Mil, como la limpieza que destrabó a otra instalación de este puente el 24-nov-2026 (de 15.934 dejó 1.005): Baileys sube
+ * 812 al vincular y repone de 5 en 5, así que las que todavía pueden estar en los servidores de WhatsApp —o en un mensaje
+ * atrasado— son siempre de las más nuevas.
+ */
 export const PRE_KEYS_A_CONSERVAR = 1000;
+/** Cuántos días se guarda el respaldo de lo podado. */
+export const RESPALDO_PODA_DIAS = 14;
+/**
+ * Cuánto se recuerda el resultado de un `id_envio` (2026-12-10). Juan repite un envío fallido enseguida (dentro del mismo
+ * turno) y Odoo, a lo más, al minuto: 15 min cubre los dos con holgura, y pasado eso un pedido igual ya es otro pedido (la
+ * vendedora lo volvió a mandar a propósito).
+ */
+export const ENVIO_HECHO_MS = 15 * 60_000;
+
+/** Un mensaje apartado tal como se puede mostrar: sin el mensaje ni quién lo mandó (ver `listarApartados`). */
+export interface ApartadoVisible {
+  id: number;
+  llego_hace_min: number;
+  apartado_hace_min: number;
+  intentos: number;
+  /** Llegó hace más de 48 h: ya no vuelve a la cola (y la poda lo borra). */
+  vencido: boolean;
+}
+
+/** Cuánto se guarda la actividad minuto a minuto. */
+export const ACTIVIDAD_MS = 48 * 60 * 60 * 1000;
 /** Filas por consulta al leer/escribir en lote (no pasarse de los límites de SQLite). */
 export const FILAS_POR_IDA = 90;
 
@@ -73,6 +109,21 @@ export interface EstadoSesion {
   instalacionCompleta: boolean | null;
 }
 
+/** Cuentas de lo que escribió la sesión (y de los mensajes de clientes que llegaron) en un rato. */
+export interface ConteoActividad {
+  preKeysNuevas: number;
+  preKeysUsadas: number;
+  trafico: number;
+  lotesSoloPreKeys: number;
+  creds: number;
+  entrantes: number;
+}
+
+export interface ResumenActividad extends ConteoActividad {
+  /** El último momento con trabajo real (tráfico de llaves o un mensaje entregado), o null. */
+  ultimoProgresoEn: number | null;
+}
+
 export function iniciarEsquema(sql: SqlLike): void {
   const sentencias = [
     `CREATE TABLE IF NOT EXISTS wa_auth (
@@ -91,6 +142,23 @@ export function iniciarEsquema(sql: SqlLike): void {
     `CREATE TABLE IF NOT EXISTS wa_pendientes (
        id INTEGER PRIMARY KEY AUTOINCREMENT, creado_en INTEGER NOT NULL,
        intentos INTEGER NOT NULL DEFAULT 0, cuerpo TEXT NOT NULL)`,
+    // Tabla nueva (no columnas nuevas): `CREATE TABLE IF NOT EXISTS` basta en un Durable Object que ya tiene datos.
+    `CREATE TABLE IF NOT EXISTS wa_prekeys_podadas (
+       clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en INTEGER NOT NULL, podada_en INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_wa_prekeys_podadas_en ON wa_prekeys_podadas (podada_en)`,
+    `CREATE TABLE IF NOT EXISTS wa_actividad (
+       minuto INTEGER PRIMARY KEY,
+       prekeys_nuevas INTEGER NOT NULL DEFAULT 0, prekeys_usadas INTEGER NOT NULL DEFAULT 0,
+       trafico INTEGER NOT NULL DEFAULT 0, lotes_solo_prekeys INTEGER NOT NULL DEFAULT 0,
+       creds INTEGER NOT NULL DEFAULT 0, entrantes INTEGER NOT NULL DEFAULT 0,
+       ultimo_progreso_en INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS wa_apartados (
+       id INTEGER PRIMARY KEY, creado_en INTEGER NOT NULL, intentos INTEGER NOT NULL,
+       cuerpo TEXT NOT NULL, apartado_en INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS wa_envios_hechos (
+       id_envio TEXT PRIMARY KEY, ts INTEGER NOT NULL, status INTEGER NOT NULL, cuerpo TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS wa_lectura (
+       minuto INTEGER PRIMARY KEY, ilegibles INTEGER NOT NULL DEFAULT 0, entregados INTEGER NOT NULL DEFAULT 0)`,
   ];
   // Una sentencia por llamada: no se depende de que `exec` admita varias.
   for (const s of sentencias) sql.exec(s);
@@ -202,7 +270,11 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
    */
   function borrarSesion(): number {
     const [{ n }] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth");
-    sql.exec("DELETE FROM wa_auth");
+    transaccion(() => {
+      sql.exec("DELETE FROM wa_auth");
+      // También el respaldo de la poda: son llaves de la identidad vieja, y «deshacer la poda» las devolvería a la nueva.
+      sql.exec("DELETE FROM wa_prekeys_podadas");
+    });
     return n;
   }
 
@@ -249,22 +321,195 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     };
   }
 
+  /** Cuántas pre-keys hay guardadas. */
+  function contarPreKeys(): number {
+    return filas<{ n: number }>(`SELECT COUNT(*) AS n FROM wa_auth WHERE clave LIKE '${PREFIJO_PRE_KEY}%'`)[0].n;
+  }
+
   /**
-   * Válvula de seguridad, a propósito NO automática: las pre-keys son material
-   * criptográfico y borrar una que todavía haga falta rompe el descifrado de un
-   * mensaje pendiente. Conserva las más recientes.
+   * Poda las pre-keys viejas y conserva las `conservar` de NÚMERO más alto (las más nuevas).
+   *
+   * Por número y no por fecha: Baileys las numera en orden y las 812 del vínculo llevan todas la misma hora, así que la fecha
+   * no dice cuál es más nueva. Las que se borran quedan antes en `wa_prekeys_podadas` (las MISMAS filas cifradas) y se pueden
+   * devolver con `deshacerUltimaPoda()`.
+   *
+   * NUNCA toca `creds` (la identidad del dispositivo: tocarla obligaría a escanear el QR) ni ninguna otra llave: solo filas
+   * `pre-key-*`. Todo en una transacción: o se respalda y se borra, o nada. Devuelve cuántas se borraron.
    */
   function podarPreKeys(conservar = PRE_KEYS_A_CONSERVAR): number {
-    const [antes] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth WHERE clave LIKE 'pre-key-%'");
+    const antes = contarPreKeys();
+    if (antes <= conservar) return 0;
+    const t = ahora();
+    // Las que sobran: todas menos las `conservar` de número más alto. «pre-key-» son 8 caracteres.
+    const sobrantes = `SELECT clave FROM wa_auth WHERE clave LIKE '${PREFIJO_PRE_KEY}%'
+                        ORDER BY CAST(SUBSTR(clave, 9) AS INTEGER) DESC LIMIT -1 OFFSET ?`;
+    transaccion(() => {
+      sql.exec(
+        `INSERT INTO wa_prekeys_podadas (clave, valor, actualizado_en, podada_en)
+           SELECT clave, valor, actualizado_en, ? FROM wa_auth WHERE clave IN (${sobrantes})
+           ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado_en = excluded.actualizado_en,
+                                            podada_en = excluded.podada_en`,
+        t,
+        conservar,
+      );
+      sql.exec(`DELETE FROM wa_auth WHERE clave IN (${sobrantes})`, conservar);
+    });
+    return antes - contarPreKeys();
+  }
+
+  /**
+   * Devuelve a la sesión las pre-keys de la ÚLTIMA poda (por si alguna hacía falta). No pisa una llave que exista. Saca esas
+   * filas del respaldo. Devuelve cuántas volvieron.
+   */
+  function deshacerUltimaPoda(): { restauradas: number; podadaEn: string | null } {
+    const [r] = filas<{ t: number | null }>("SELECT MAX(podada_en) AS t FROM wa_prekeys_podadas");
+    if (!r?.t) return { restauradas: 0, podadaEn: null };
+    const antes = contarPreKeys();
+    transaccion(() => {
+      sql.exec(
+        `INSERT INTO wa_auth (clave, valor, actualizado_en)
+           SELECT clave, valor, actualizado_en FROM wa_prekeys_podadas WHERE podada_en = ?
+           ON CONFLICT(clave) DO NOTHING`,
+        r.t,
+      );
+      sql.exec("DELETE FROM wa_prekeys_podadas WHERE podada_en = ?", r.t);
+    });
+    return { restauradas: contarPreKeys() - antes, podadaEn: new Date(r.t).toISOString() };
+  }
+
+  /** Cuántas pre-keys hay en el respaldo de la poda y de cuándo es la última. */
+  function respaldoDePoda(): { llaves: number; ultimaPodaEn: string | null } {
+    const [r] = filas<{ n: number; t: number | null }>("SELECT COUNT(*) AS n, MAX(podada_en) AS t FROM wa_prekeys_podadas");
+    return { llaves: r.n, ultimaPodaEn: r.t ? new Date(r.t).toISOString() : null };
+  }
+
+  /** Borra del respaldo lo podado hace más de `RESPALDO_PODA_DIAS` (para entonces, si algo faltaba, ya se notó). */
+  function purgarRespaldoDePoda(): number {
+    const limite = ahora() - RESPALDO_PODA_DIAS * DIA_MS;
+    const [r] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_prekeys_podadas WHERE podada_en < ?", limite);
+    if (r.n) sql.exec("DELETE FROM wa_prekeys_podadas WHERE podada_en < ?", limite);
+    return r.n;
+  }
+
+  // ── Actividad de la sesión (solo cuentas) ────────────────────────────────
+
+  /**
+   * Suma a la cuenta del minuto actual. `progreso` = hubo trabajo real (tráfico de llaves, pre-keys usadas o un mensaje
+   * entregado): se anota la hora exacta para saber «desde cuándo no avanza».
+   */
+  function anotarActividad(c: Partial<ConteoActividad>, progreso: boolean): void {
+    const t = ahora();
     sql.exec(
-      `DELETE FROM wa_auth
-        WHERE clave LIKE 'pre-key-%'
-          AND clave NOT IN (
-            SELECT clave FROM wa_auth WHERE clave LIKE 'pre-key-%' ORDER BY actualizado_en DESC LIMIT ?)`,
-      conservar,
+      `INSERT INTO wa_actividad (minuto, prekeys_nuevas, prekeys_usadas, trafico, lotes_solo_prekeys, creds, entrantes, ultimo_progreso_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(minuto) DO UPDATE SET
+         prekeys_nuevas = prekeys_nuevas + excluded.prekeys_nuevas,
+         prekeys_usadas = prekeys_usadas + excluded.prekeys_usadas,
+         trafico = trafico + excluded.trafico,
+         lotes_solo_prekeys = lotes_solo_prekeys + excluded.lotes_solo_prekeys,
+         creds = creds + excluded.creds,
+         entrantes = entrantes + excluded.entrantes,
+         ultimo_progreso_en = NULLIF(MAX(COALESCE(ultimo_progreso_en, 0), COALESCE(excluded.ultimo_progreso_en, 0)), 0)`,
+      Math.floor(t / 60_000),
+      c.preKeysNuevas ?? 0,
+      c.preKeysUsadas ?? 0,
+      c.trafico ?? 0,
+      c.lotesSoloPreKeys ?? 0,
+      c.creds ?? 0,
+      c.entrantes ?? 0,
+      progreso ? t : null,
     );
-    const [despues] = filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_auth WHERE clave LIKE 'pre-key-%'");
-    return antes.n - despues.n;
+  }
+
+  /** Lo que se escribió desde `desde` (ms), sumado. */
+  function actividadDesde(desde: number): ResumenActividad {
+    const [r] = filas<Record<string, number | null>>(
+      `SELECT COALESCE(SUM(prekeys_nuevas), 0) AS preKeysNuevas, COALESCE(SUM(prekeys_usadas), 0) AS preKeysUsadas,
+              COALESCE(SUM(trafico), 0) AS trafico, COALESCE(SUM(lotes_solo_prekeys), 0) AS lotesSoloPreKeys,
+              COALESCE(SUM(creds), 0) AS creds, COALESCE(SUM(entrantes), 0) AS entrantes,
+              MAX(ultimo_progreso_en) AS ultimoProgresoEn
+         FROM wa_actividad WHERE minuto >= ?`,
+      Math.floor(desde / 60_000),
+    );
+    return {
+      preKeysNuevas: Number(r.preKeysNuevas),
+      preKeysUsadas: Number(r.preKeysUsadas),
+      trafico: Number(r.trafico),
+      lotesSoloPreKeys: Number(r.lotesSoloPreKeys),
+      creds: Number(r.creds),
+      entrantes: Number(r.entrantes),
+      ultimoProgresoEn: r.ultimoProgresoEn ?? null,
+    };
+  }
+
+  /**
+   * El último momento con trabajo real desde `desde` (por defecto, todo lo guardado: 48 h), o null. La vigilancia mira solo
+   * las últimas horas: un progreso más viejo ya no cambia ninguna decisión.
+   */
+  function ultimoProgresoEn(desde = 0): number | null {
+    const [r] = filas<{ t: number | null }>("SELECT MAX(ultimo_progreso_en) AS t FROM wa_actividad WHERE minuto >= ?", Math.floor(desde / 60_000));
+    return r?.t ?? null;
+  }
+
+  /**
+   * Hora por hora desde `desde`: la lectura que destapó la caída de otra instalación de este puente (si una hora solo tiene
+   * pre-keys nuevas y nada más, el puente estaba en bucle).
+   */
+  function actividadPorHora(desde: number): (ConteoActividad & { hora: string })[] {
+    return filas<Record<string, number>>(
+      `SELECT minuto / 60 AS h, SUM(prekeys_nuevas) AS preKeysNuevas, SUM(prekeys_usadas) AS preKeysUsadas,
+              SUM(trafico) AS trafico, SUM(lotes_solo_prekeys) AS lotesSoloPreKeys, SUM(creds) AS creds,
+              SUM(entrantes) AS entrantes
+         FROM wa_actividad WHERE minuto >= ? GROUP BY h ORDER BY h`,
+      Math.floor(desde / 60_000),
+    ).map((f) => ({
+      hora: new Date(Number(f.h) * 3_600_000).toISOString(),
+      preKeysNuevas: Number(f.preKeysNuevas),
+      preKeysUsadas: Number(f.preKeysUsadas),
+      trafico: Number(f.trafico),
+      lotesSoloPreKeys: Number(f.lotesSoloPreKeys),
+      creds: Number(f.creds),
+      entrantes: Number(f.entrantes),
+    }));
+  }
+
+  /** Olvida la actividad (y la lectura) de hace más de 48 h: nada crece sin límite. */
+  function podarActividad(): void {
+    const minuto = Math.floor((ahora() - ACTIVIDAD_MS) / 60_000);
+    sql.exec("DELETE FROM wa_actividad WHERE minuto < ?", minuto);
+    sql.exec("DELETE FROM wa_lectura WHERE minuto < ?", minuto);
+    sql.exec("DELETE FROM wa_apartados WHERE apartado_en < ?", ahora() - PENDIENTE_MAX_MS);
+  }
+
+  // ── Lectura: lo que llegó y no se pudo abrir (src/sordera.ts) ────────────
+
+  /** Suma a la cuenta del minuto actual: mensajes ilegibles (los avisa el contenedor) o entregados a Juan. */
+  function anotarLectura(c: { ilegibles?: number; entregados?: number }): void {
+    sql.exec(
+      `INSERT INTO wa_lectura (minuto, ilegibles, entregados) VALUES (?, ?, ?)
+       ON CONFLICT(minuto) DO UPDATE SET
+         ilegibles = ilegibles + excluded.ilegibles, entregados = entregados + excluded.entregados`,
+      Math.floor(ahora() / 60_000),
+      c.ilegibles ?? 0,
+      c.entregados ?? 0,
+    );
+  }
+
+  /** Lo que se contó desde `desde` (ms), sumado, y cuándo llegó el último ilegible (minuto, aproximado). */
+  function lecturaDesde(desde: number): { ilegibles: number; entregados: number; ultimoIlegibleEn: number | null } {
+    const [r] = filas<Record<string, number | null>>(
+      `SELECT COALESCE(SUM(ilegibles), 0) AS ilegibles, COALESCE(SUM(entregados), 0) AS entregados,
+              MAX(CASE WHEN ilegibles > 0 THEN minuto END) AS ultimo
+         FROM wa_lectura WHERE minuto >= ?`,
+      Math.floor(desde / 60_000),
+    );
+    return { ilegibles: Number(r.ilegibles), entregados: Number(r.entregados), ultimoIlegibleEn: r.ultimo === null ? null : Number(r.ultimo) * 60_000 };
+  }
+
+  /** Cuándo escribió el último cliente (de `wa_contactos`, que no se borra), o null. */
+  function ultimoEntranteEn(): number | null {
+    const [r] = filas<{ t: number | null }>("SELECT MAX(ultimo_entrante) AS t FROM wa_contactos");
+    return r?.t ?? null;
   }
 
   /** Vuelve a cifrar con la clave ACTUAL todo lo que esté con la anterior (rotación de clave). */
@@ -353,6 +598,7 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     await cifrador.descifrar("creds", creds.valor); // lanza si es de otra clave o está alterada
     transaccion(() => {
       sql.exec("DELETE FROM wa_auth");
+      sql.exec("DELETE FROM wa_prekeys_podadas"); // lo podado era de la sesión que se reemplaza
       for (const f of entrada) {
         sql.exec(
           "INSERT INTO wa_auth (clave, valor, actualizado_en) VALUES (?, ?, ?)",
@@ -469,6 +715,119 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     sql.exec("UPDATE wa_pendientes SET intentos = intentos + 1 WHERE id = ?", id);
   }
 
+  /**
+   * Aparta pendientes que ya fallaron muchas veces mientras otros SÍ entraban (2026-12-10): no tapan la cola. Siguen cifrados,
+   * se guardan 48 h como los pendientes, y NO se reintentan solos (ver docs/JUAN_PUENTE.md).
+   */
+  function apartarPendientes(ids: number[]): number {
+    if (!ids.length) return 0;
+    const t = ahora();
+    let movidos = 0;
+    transaccion(() => {
+      for (const id of ids) {
+        const [p] = filas<{ id: number }>("SELECT id FROM wa_pendientes WHERE id = ?", id);
+        if (!p) continue;
+        sql.exec(
+          `INSERT OR REPLACE INTO wa_apartados (id, creado_en, intentos, cuerpo, apartado_en)
+             SELECT id, creado_en, intentos, cuerpo, ? FROM wa_pendientes WHERE id = ?`,
+          t,
+          id,
+        );
+        sql.exec("DELETE FROM wa_pendientes WHERE id = ?", id);
+        movidos += 1;
+      }
+    });
+    return movidos;
+  }
+
+  function contarApartados(): number {
+    return filas<{ n: number }>("SELECT COUNT(*) AS n FROM wa_apartados")[0].n;
+  }
+
+  /**
+   * Los apartados como se pueden mostrar (`GET /api/apartados`): solo el id, cuánto hace que llegaron y que se apartaron,
+   * cuántas veces fallaron y si ya pasaron las 48 h de la cola. NUNCA el mensaje (sigue cifrado) ni quién lo mandó.
+   */
+  function listarApartados(): ApartadoVisible[] {
+    const t = ahora();
+    const minutos = (desde: number) => Math.max(0, Math.floor((t - desde) / 60_000));
+    return filas<{ id: number; creado_en: number; intentos: number; apartado_en: number }>(
+      "SELECT id, creado_en, intentos, apartado_en FROM wa_apartados ORDER BY id",
+    ).map((f) => ({
+      id: Number(f.id),
+      llego_hace_min: minutos(Number(f.creado_en)),
+      apartado_hace_min: minutos(Number(f.apartado_en)),
+      intentos: Number(f.intentos),
+      vencido: Number(f.creado_en) < t - PENDIENTE_MAX_MS,
+    }));
+  }
+
+  /**
+   * Reintentar a mano (2026-12-10, `POST /api/apartados/reintentar`): los apartados vuelven a la cola de pendientes con su
+   * MISMO id —así van primero, en el orden en que llegaron— y con los intentos en cero; la vigilancia se los entrega a Juan
+   * como a cualquier pendiente. Siguen cifrados: aquí no se abre nada. Los que llegaron hace más de 48 h no vuelven (la cola
+   * tampoco los guardaría) y se quedan hasta la poda; si la cola está llena, los que no caben se quedan apartados.
+   * Idempotente: otra llamada ya no encuentra nada que devolver.
+   */
+  function devolverApartados(): { devueltos: number; vencidos: number; sinLugar: number } {
+    const t = ahora();
+    let devueltos = 0;
+    let vencidos = 0;
+    let sinLugar = 0;
+    transaccion(() => {
+      let lugar = Math.max(0, PENDIENTES_MAX - contarPendientes());
+      for (const a of filas<{ id: number; creado_en: number }>("SELECT id, creado_en FROM wa_apartados ORDER BY id")) {
+        if (Number(a.creado_en) < t - PENDIENTE_MAX_MS) {
+          vencidos += 1;
+          continue;
+        }
+        if (lugar <= 0) {
+          sinLugar += 1;
+          continue;
+        }
+        // Los ids de wa_pendientes no se reusan (AUTOINCREMENT): uno igual en la cola sería este mismo mensaje.
+        if (!filas("SELECT id FROM wa_pendientes WHERE id = ?", a.id).length) {
+          sql.exec(
+            `INSERT INTO wa_pendientes (id, creado_en, intentos, cuerpo)
+               SELECT id, creado_en, 0, cuerpo FROM wa_apartados WHERE id = ?`,
+            a.id,
+          );
+          lugar -= 1;
+        }
+        sql.exec("DELETE FROM wa_apartados WHERE id = ?", a.id);
+        devueltos += 1;
+      }
+    });
+    return { devueltos, vencidos, sinLugar };
+  }
+
+  // ── Envíos ya hechos (idempotencia por `id_envio`) ───────────────────────
+
+  /** El resultado guardado de ese `id_envio`, si es de hace menos de `ENVIO_HECHO_MS`. */
+  function envioHecho(idEnvio: string): { status: number; cuerpo: unknown } | null {
+    const [r] = filas<{ status: number; cuerpo: string }>(
+      "SELECT status, cuerpo FROM wa_envios_hechos WHERE id_envio = ? AND ts >= ?",
+      idEnvio,
+      ahora() - ENVIO_HECHO_MS,
+    );
+    return r ? { status: Number(r.status), cuerpo: JSON.parse(r.cuerpo) } : null;
+  }
+
+  function anotarEnvioHecho(idEnvio: string, status: number, cuerpo: unknown): void {
+    const t = ahora();
+    transaccion(() => {
+      sql.exec("DELETE FROM wa_envios_hechos WHERE ts < ?", t - ENVIO_HECHO_MS);
+      sql.exec(
+        `INSERT INTO wa_envios_hechos (id_envio, ts, status, cuerpo) VALUES (?, ?, ?, ?)
+         ON CONFLICT(id_envio) DO UPDATE SET ts = excluded.ts, status = excluded.status, cuerpo = excluded.cuerpo`,
+        idEnvio,
+        t,
+        status,
+        JSON.stringify(cuerpo ?? null),
+      );
+    });
+  }
+
   return {
     get,
     set,
@@ -478,6 +837,18 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     hayCreds,
     estadoSesion,
     podarPreKeys,
+    contarPreKeys,
+    deshacerUltimaPoda,
+    respaldoDePoda,
+    purgarRespaldoDePoda,
+    anotarActividad,
+    actividadDesde,
+    ultimoProgresoEn,
+    actividadPorHora,
+    podarActividad,
+    anotarLectura,
+    lecturaDesde,
+    ultimoEntranteEn,
     recifrar,
     copiar,
     listarCopias,
@@ -496,5 +867,11 @@ export function crearAlmacen({ sql, transaccion, cifrador, ahora }: DepsAlmacen)
     contarPendientes,
     borrarPendiente,
     fallarPendiente,
+    apartarPendientes,
+    contarApartados,
+    listarApartados,
+    devolverApartados,
+    envioHecho,
+    anotarEnvioHecho,
   };
 }

@@ -303,10 +303,11 @@ class JuanClienteMcpZa(models.AbstractModel):
     @api.private
     @api.model
     def revisar_texto(self, texto, canal=Q.CANAL_QR, precios_ok=None, *, autor=None, zona=None,
-                      precios_producto=None, existencias_ok=None):
+                      precios_producto=None, existencias_ok=None, disponibilidad_ok=None):
         """La guardia de salida de siempre; lo que escribe un agente de IA por el MCP va con ``autor='agente'``
         (nunca se presenta como una persona) aunque su usuario también sea persona de la Zona o de Gerencia."""
         if self.env.context.get(CLAVE_COMO_AGENTE):
             autor = 'agente'
         return super().revisar_texto(texto, canal, precios_ok, autor=autor, zona=zona,
-                                     precios_producto=precios_producto, existencias_ok=existencias_ok)
+                                     precios_producto=precios_producto, existencias_ok=existencias_ok,
+                                     disponibilidad_ok=disponibilidad_ok)

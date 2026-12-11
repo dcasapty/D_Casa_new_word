@@ -36,10 +36,10 @@ class TestFuncionesPuras(JuanCase):
         self.assertEqual(Q.celular_e164('13055551234'), '13055551234')
         self.assertEqual(Q.celular_e164('abc', ''), '')
 
-    def test_el_primer_mensaje_siempre_dice_como_dejar_de_recibir(self):
-        self.assertTrue(Q.con_frase_de_baja('Hola, soy Ana de D\'CASA.').endswith(Q.FRASE_DE_BAJA))
-        propio = 'Hola. Si no quieres más mensajes, responde baja.'
-        self.assertEqual(Q.con_frase_de_baja(propio), propio)
+    def test_ningun_mensaje_lleva_ya_la_frase_de_baja_y_la_antigua_se_reconoce(self):
+        self.assertFalse(hasattr(Q, 'con_frase_de_baja'), 'la frase ya no se agrega a ningún mensaje (2026-12-10)')
+        self.assertEqual(Q.textos_posibles('  Hola, soy Ana de D\'CASA. '),
+                         ['Hola, soy Ana de D\'CASA.', 'Hola, soy Ana de D\'CASA.\n\n' + Q.FRASE_DE_BAJA_ANTIGUA])
 
     def test_tope_de_personas_nuevas_del_puente(self):
         self.assertTrue(tope_de_personas_nuevas(
@@ -90,7 +90,7 @@ class TestEscribirPrimero(SeguirQrCase):
         self.assertTrue(r['enviado'])
         envio = self.envios()[-1]
         self.assertEqual((envio['canal'], envio['id_externo']), ('whatsapp_qr', CELULAR))
-        self.assertIn('BAJA', envio['texto'])
+        self.assertNotIn('BAJA', envio['texto'], 'el primer mensaje ya no lleva la frase de baja')
         libro = self.env['dcasa.primer.contacto'].search([('partner_id', '=', self.cliente.id)])
         self.assertEqual(len(libro), 1)
         self.assertEqual((libro.motivo, libro.usuario_id, libro.celular), ('seguir_qr', self.vendedora, CELULAR))
@@ -228,13 +228,10 @@ class TestFrenos(SeguirQrCase):
 class TestRevisionDelSeguimiento(SeguirQrCase):
     """Lo que encontró la auditoría del 2026-12-03."""
 
-    def test_una_palabra_con_baja_dentro_no_quita_la_frase_de_baja(self):
-        for texto in ('Hola Ana, trabajamos de lunes a sábado.', 'Tenemos la cama baja que te gustó.',
-                      'Bajamos el precio de tu sofá.'):
-            with self.subTest(texto=texto):
-                self.assertTrue(Q.con_frase_de_baja(texto).endswith(Q.FRASE_DE_BAJA))
-        self.assertEqual(Q.con_frase_de_baja('Hola. Respóndenos BAJA si no quieres más.'),
-                         'Hola. Respóndenos BAJA si no quieres más.')
+    def test_el_primer_mensaje_sale_tal_cual_aunque_hable_de_baja(self):
+        texto = 'Hola María, la cama baja que te gustó sigue disponible. Respóndenos BAJA si no quieres más.'
+        self.iniciar(texto)
+        self.assertEqual(self.envios()[-1]['texto'], texto, 'sale tal cual: sin la frase «responde BAJA» agregada')
 
     def test_la_hora_programada_siempre_queda_al_menos_dos_minutos_adelante_y_en_minuto_exacto(self):
         self.ajustes.qr_minutos_entre_primeros = 10

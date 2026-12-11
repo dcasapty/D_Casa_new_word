@@ -237,22 +237,47 @@ class ZaCasoApi(models.Model):
         return casos._estado_de_contacto() if casos else {}
 
     @api.model
+    def _za_ya_escrito_en(self, casos, ahora):
+        """``caso -> bool``: ¿ya se le escribió por el QR y se espera su respuesta? Es cuando la Zona mandó algo que
+        SALIÓ (un mensaje «fallido» no cuenta) hace menos de 2 días y el cliente no ha contestado después (pasado ese
+        tiempo se le puede hacer el primer seguimiento). Quien contestó NO está aquí: sube solo. Una
+        sola búsqueda para todos los casos."""
+        limite = ahora - timedelta(hours=R.HORAS_ESPERANDO_RESPUESTA)
+        chats = casos.conversacion_id
+        ultimos = {}
+        if chats:
+            filas = self.env['dcasa.mensaje'].sudo()._read_group(
+                [('conversacion_id', 'in', chats.ids), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente'),
+                 ('estado_envio', '=', 'enviado'), ('ts', '>', limite)], ['conversacion_id'], ['ts:max'])
+            ultimos = {chat.id: momento for chat, momento in filas}
+
+        def ya_escrito(caso):
+            chat = caso.conversacion_id
+            salio = ultimos.get(chat.id) if chat else None
+            return bool(salio and (not chat.ultimo_mensaje_cliente or chat.ultimo_mensaje_cliente < salio))
+        return ya_escrito
+
+    @api.model
     def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0):
         """La cola priorizada de la Zona (ver el contrato arriba)."""
         usuario = self._za_quien()
         limite = _entero(limite, 'limite', minimo=1, maximo=LIMITE_COLA)
         offset = _entero(offset, 'offset', minimo=0)
         if filtro is None:
-            filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'todos'
+            # Se abre en lo que hay que trabajar; los que ya tienen su mensaje y esperan respuesta van aparte.
+            filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'por_escribir'
         if filtro not in R.FILTROS_DE_LA_COLA:
             raise UserError(self.env._('Ese filtro no existe. Los que hay: %s.', ', '.join(R.FILTROS_DE_LA_COLA)))
         abiertos = self.sudo().search([('abierto', '=', True)], limit=MAX_CASOS_EN_LA_COLA)
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
         puntos = {c.id: c.puntuacion for c in abiertos}
+        ya_escrito = self._za_ya_escrito_en(abiertos, ahora)
         por_filtro = {
             'mios': lambda c: c.persona_id == usuario or (c.reclamado_por == usuario and c.reclamado_hasta
                                                            and c.reclamado_hasta > ahora),
+            'por_escribir': lambda c: not ya_escrito(c),
+            'ya_escritos': ya_escrito,
             'todos': lambda c: True,
             'libres': lambda c: not c.persona_id,
             'respondieron': lambda c: c.espera_respuesta,
@@ -264,7 +289,7 @@ class ZaCasoApi(models.Model):
         }
         conteos = {nombre: len(abiertos.filtered(funcion)) for nombre, funcion in por_filtro.items()}
         elegidos = abiertos.filtered(por_filtro[filtro]).sorted(
-            key=lambda c: (not c.espera_respuesta, -puntos[c.id], c.pasado_en or ahora, c.id))
+            key=lambda c: (not c.espera_respuesta, ya_escrito(c), -puntos[c.id], c.pasado_en or ahora, c.id))
         pagina = elegidos[offset:offset + limite]
         contacto = self._za_contacto_de(pagina)
         ajustes = self.env['dcasa.za.ajustes'].obtener()
@@ -392,6 +417,12 @@ class ZaCasoApi(models.Model):
         if env['dcasa.za.ajustes'].obtener().pausada:
             raise UserError(self.env._(
                 'La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la reanude.'))
+        # Lo que PROHÍBE escribirle (el caso cerrado, «No contactar» en cualquiera de sus fichas, alguien del equipo, el
+        # cliente que volvió por el WhatsApp oficial) se dice antes que el turno, la espera mínima y el tope de
+        # insistencias: una baja nunca sale con el motivo de otro freno (la persona creería que basta esperar).
+        freno = caso._motivo_de_freno(con_qr=False)
+        if freno:
+            raise UserError(freno)
         caso._za_exigir_turno(usuario)
         chat = caso.conversacion_id
         Mensaje = env['dcasa.mensaje']
@@ -447,7 +478,7 @@ class ZaCasoApi(models.Model):
         Mensaje = self.env['dcasa.mensaje'].sudo()
         base = [('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('usuario_id', '=', usuario.id),
                 ('ts', '>=', desde), ('estado_envio', '!=', 'fallido')]
-        igual = Mensaje.search(base + [('texto', 'in', [texto, Q.con_frase_de_baja(texto)])], order='id desc', limit=1)
+        igual = Mensaje.search(base + [('texto', 'in', Q.textos_posibles(texto))], order='id desc', limit=1)
         if igual:
             return igual
         recientes = Mensaje.search(base, order='id desc', limit=20)
@@ -456,7 +487,7 @@ class ZaCasoApi(models.Model):
         limpio = self.env['dcasa.conversacion']._za_texto_limpio(chat.sudo().dcasa_za_caso_id, texto, usuario)
         if not limpio:
             return Mensaje.browse()
-        return recientes.filtered(lambda m: m.texto in (limpio, Q.con_frase_de_baja(limpio)))[:1]
+        return recientes.filtered(lambda m: m.texto in Q.textos_posibles(limpio))[:1]
 
     @api.private
     def _za_exigir_que_no_se_insista(self, chat):
@@ -471,7 +502,7 @@ class ZaCasoApi(models.Model):
         if n >= 1 + R.cargar_za()['seguimientos']:
             raise UserError(self.env._('Ya le escribiste %s veces sin respuesta: descártalo o pásalo a llamada.', n))
         za = self.env['dcasa.za.ajustes'].obtener()
-        horas = za.horas_seguimiento_1 if humanos == 1 else za.horas_seguimiento_2
+        horas = za.horas_del_seguimiento(humanos)
         if humanos and ultimo and horas:
             hasta = ultimo + timedelta(hours=horas)
             if fields.Datetime.now() < hasta:

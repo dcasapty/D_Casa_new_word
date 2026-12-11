@@ -69,7 +69,7 @@ class TestLaIaRedactaElLote(LoteIaCase):
             self.assertEqual((linea.texto_de, linea.texto, linea.ia_pendiente, linea.ia_nota),
                              ('ia', TEXTO_IA, False, False))
             self.assertEqual(linea.ia_modelo, 'claude-sonnet-5-5')
-            self.assertEqual(linea._como_dict()['texto'], Q.con_frase_de_baja(TEXTO_IA), 'se ve lo que sale')
+            self.assertEqual(linea._como_dict()['texto'], TEXTO_IA, 'se ve lo que sale, sin frase de baja')
         self.assertEqual(self.estados(lote), ['borrador', 'borrador'], 'redactar no aprueba ni envía nada')
         self.assertEqual((self.envios(), self.mensajes_de_la_zona().ids), ([], []))
 
@@ -314,7 +314,7 @@ class TestLaPersonaRedactaYEdita(LoteIaCase):
         self.assertEqual((linea.texto, linea.texto_de, linea.ia_pendiente),
                          ('Hola, soy Hillary.\n\n¿Seguimos con tu cama?', 'persona', False))
         self.assertEqual((res['linea']['texto_de_nombre'], res['avisos']), ('Lo editaste tú', []))
-        self.assertTrue(res['linea']['texto'].endswith(Q.FRASE_DE_BAJA), 'la frase de baja se agrega siempre')
+        self.assertNotIn('BAJA', res['linea']['texto'], 'ya no se agrega la frase de baja')
         self.cron()
         self.assertEqual((linea.texto_de, self.sugerencias_pedidas()), ('persona', []))
         evento = self.Evento.search([('caso_id', '=', linea.caso_id.id), ('tipo', '=', 'masivo')], order='id desc',
@@ -400,9 +400,9 @@ class TestAprobarConMezclaDeIaYPlantilla(LoteIaCase):
         self.assertEqual((self.envios(), self.mensajes_de_la_zona().ids), ([], []), 'nada sale antes de aprobar')
         res = self.aprobar(lote)
         self.assertEqual((res['enviadas'] + res['programadas'], res['saltadas'], res['faltan']), (3, 0, 0))
-        self.assertEqual(ana.primer_contacto_id.texto, Q.con_frase_de_baja(TEXTO_IA))
-        self.assertEqual(beto.primer_contacto_id.texto, Q.con_frase_de_baja('Hola, este lo escribí yo.'))
-        self.assertEqual(carla.primer_contacto_id.texto, Q.con_frase_de_baja(carla.texto))
+        self.assertEqual(ana.primer_contacto_id.texto, TEXTO_IA)
+        self.assertEqual(beto.primer_contacto_id.texto, 'Hola, este lo escribí yo.')
+        self.assertEqual(carla.primer_contacto_id.texto, carla.texto)
         self.assertIn('soy Hillary de D\'CASA', carla.texto, 'la de respaldo es la plantilla de siempre')
         self.assertEqual(self.textos_de(lote), ['ia', 'persona', 'plantilla'])
         self.assertFalse(any(lin.ia_pendiente for lin in lote.linea_ids), 'al aprobar la IA deja de redactar')

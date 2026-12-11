@@ -1,5 +1,6 @@
 // Tipos compartidos entre el Worker (router) y el Durable Object.
 
+import type { ApartadoVisible } from "./almacen";
 import type { ArchivoDeCopia } from "./respaldo";
 import type { Diario } from "./vigilancia";
 
@@ -40,6 +41,18 @@ export interface Env {
   VERIFICAR_NUMERO_FRIO?: string;
   /** Chat de Telegram de la dueña para los avisos de caída. */
   ALERTA_TELEGRAM_CHAT?: string;
+  /** El mismo chat con el nombre que usa el Worker `juan`; se acepta si falta el de arriba. */
+  ALERTA_TELEGRAM_CHAT_ID?: string;
+  /** «Conectado pero sordo» (src/sordera.ts): cuántos mensajes ilegibles, y en cuántos minutos, hacen reiniciar. */
+  SORDERA_ILEGIBLES?: string;
+  SORDERA_MINUTOS?: string;
+  /** Minutos sin mensajes de clientes, en horario de atención, para avisar (0 = apagada, de fábrica en D'CASA). */
+  ALERTA_SIN_MENSAJES_MINUTOS?: string;
+  /** Horario de atención (para la alarma «sin mensajes»): «HH:MM», días 0-6 (0 = domingo) y zona IANA. */
+  HORARIO_INICIO?: string;
+  HORARIO_FIN?: string;
+  HORARIO_DIAS?: string;
+  HORARIO_ZONA?: string;
   ALERTA_MINUTOS?: string;
   ALERTA_REAVISO_MINUTOS?: string;
   /** «on» sube además la copia diaria a R2 (necesita el bucket COPIAS). */
@@ -63,6 +76,10 @@ export interface PuenteStub {
   >;
   /** Borra la sesión entera, guardando antes una copia restaurable. */
   borrarSesion(epoca: string | null): Promise<{ ok: true; borradas: number; copia: string | null } | Fallo>;
+  /** Mensajes que llegaron y no se pudieron abrir (src/sordera.ts). Solo del contenedor vigente. */
+  anotarIlegibles(n: number, epoca: string | null): Promise<{ ok: true } | Fallo>;
+  /** Un mensaje de cliente que Juan sí recibió (solo una cuenta). */
+  anotarEntregado(): Promise<void>;
   enviadosRecientes(): Promise<{ id: string; ts: number }[]>;
   marcarEntrante(celular: string): Promise<void>;
   encolarPendiente(cuerpo: string): Promise<number>;
@@ -82,6 +99,18 @@ export interface PuenteStub {
   listarCopias(): Promise<{ copia: string; creada: string; filas: number }[]>;
   exportarCopia(copia?: string): Promise<ArchivoDeCopia | null>;
   restaurar(opciones: { copia?: string; archivo?: ArchivoDeCopia }): Promise<{ status: number; cuerpo: unknown }>;
-  podar(): Promise<{ borradas: number; conservadas: number }>;
+  podar(): Promise<{ borradas: number; conservadas: number; respaldo: { llaves: number; ultimaPodaEn: string | null } }>;
+  deshacerPoda(): Promise<{ restauradas: number; podadaEn: string | null }>;
+  /** Los mensajes apartados, sin el mensaje ni quién lo mandó. */
+  apartados(): Promise<ApartadoVisible[]>;
+  /** Devuelve los apartados a la cola de pendientes (a mano). Solo cuentas y una frase. */
+  reintentarApartados(): Promise<{
+    devueltos: number;
+    vencidos: number;
+    sin_lugar: number;
+    quedan_apartados: number;
+    pendientes: number;
+    mensaje: string;
+  }>;
   recifrar(): Promise<{ revisadas: number; recifradas: number }>;
 }

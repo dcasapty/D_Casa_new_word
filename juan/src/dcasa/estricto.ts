@@ -130,6 +130,30 @@ const APARTADO: RegExp[] = [
   /\b(?:esta|estan|queda|quedan|quedo|quedaron|deje|dejo|dejamos|tengo|tenemos|pongo|puse|ponemos|marque|marcamos)\b[^.!?\n]{0,25}?\b(?<!\b(?:el|un|del|al|este|ese|tu|su|mi|ningun)\s)(?:apartad[oa]s?|reservad[oa]s?|separad[oa]s?)\b/,
 ];
 
+/**
+ * «¿Te la aparto?» es una oferta que se pregunta, no un apartado hecho (pedido de la dueña, 2026-12-10): solo se frena lo que se dice como
+ * un hecho o una promesa («ya te la aparto», «te la aparto y te la llevo», «quedó apartada»). La oración tiene que empezar por la pregunta
+ * y terminar en «?», sin un «ya» ni otra frase antes.
+ */
+function ofertaPreguntada(t: string, ini: number, fin: number): boolean {
+  const antes = t.slice(0, ini);
+  const corte = Math.max(antes.lastIndexOf("."), antes.lastIndexOf("!"), antes.lastIndexOf("?"), antes.lastIndexOf("\n"));
+  const resto = t.slice(fin);
+  const cierre = /[.!?\n]/.exec(resto);
+  if (!cierre || resto[cierre.index] !== "?") return false;
+  return !/\bya\b|,/.test(t.slice(corte + 1, ini).replace(/¿/g, " "));
+}
+
+/** ¿Algo dicho como un apartado hecho o prometido? (la pregunta «¿te la aparto?» no cuenta). */
+function apartadoDicho(t: string): boolean {
+  return APARTADO.some((r) => {
+    for (const m of t.matchAll(new RegExp(r.source, r.flags.includes("g") ? r.flags : r.flags + "g"))) {
+      if (!ofertaPreguntada(t, m.index, m.index + m[0].length)) return true;
+    }
+    return false;
+  });
+}
+
 /** Marcar o dar por pagado algo: lo hace Caja (la persona o la IA no pueden decirlo). */
 const PAGO_MARCADO: RegExp[] = [
   /\bmarqu(?:e|o|ue|ues|emos)\b[^.!?\n]{0,25}\b(?:pagad[oa]s?|cancelad[oa]s?|recibid[oa]s?|confirmad[oa]s?)\b/,
@@ -361,7 +385,7 @@ export function hallazgosEstrictos(texto: string, r: ReglasEstrictas & { descuen
     }
     if (HOY_MISMO.test(t) && CON_PROMESA_O_PRISA.test(t) && !NO_ES_UNA_ENTREGA.test(t)) agregar("promesa", "plazo («hoy mismo»)");
     // apartado
-    if (!r.apartadoRespaldado && primero(t, APARTADO)) agregar("promesa", "apartado");
+    if (!r.apartadoRespaldado && apartadoDicho(t)) agregar("promesa", "apartado");
     // pago marcado
     if (primero(t, PAGO_MARCADO)) agregar("promesa", "pago confirmado");
     // urgencia

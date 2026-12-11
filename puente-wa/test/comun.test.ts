@@ -138,6 +138,7 @@ describe("salud", () => {
       desconectadoSeguidos: 0,
       // Un «Reiniciar» pedido por una persona también borra la espera creciente del martillo.
       reiniciosSeguidos: 0,
+      ocupadoDesde: null,
     });
   });
 });

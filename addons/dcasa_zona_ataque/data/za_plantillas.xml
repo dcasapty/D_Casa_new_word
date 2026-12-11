@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo noupdate="1">
     <!-- Los mensajes del envío masivo de la Zona de Ataque, con el nombre del cliente y su producto. Sin precios ni cifras
-         (los montos los confirma la cotización de Odoo); Gerencia los cambia en CRM › Configuración › Zona de Ataque. Al
-         final siempre sale la frase para darse de baja. «{firma}»: «Hillary de D'CASA» (la vendedora que tenía al cliente)
+         (los montos los confirma la cotización de Odoo); Gerencia los cambia en CRM › Configuración › Zona de Ataque.
+         Desde el 2026-12-10 ya no se agrega la frase de baja. «{firma}»: «Hillary de D'CASA» (la vendedora que tenía al cliente)
          o «del equipo de D'CASA». -->
     <record id="plantilla_za_masivo_interes" model="dcasa.za.plantilla">
         <field name="clave">masivo_interes</field>

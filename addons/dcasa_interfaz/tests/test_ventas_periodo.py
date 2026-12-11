@@ -260,7 +260,7 @@ class TestVentasPorPeriodo(VentasCommon):
         self.assertIn(web, en_linea)
         self.assertNotIn(tienda, en_linea)
         self.assertFalse((vacio | publico) & (de_tienda | en_linea), 'Ni el carrito vacío ni el del visitante')
-        self.assertEqual(datos['cotizaciones_en_linea']['accion']['name'], 'Cotizaciones del chatbot y la web')
+        self.assertEqual(datos['cotizaciones_en_linea']['accion']['name'], 'Cotizaciones del chatbot, la web y la Zona')
         self.assertEqual(datos['cotizaciones']['accion']['name'], 'Cotizaciones abiertas en tienda')
         fila = next((f for f in datos['cotizaciones_en_linea']['filas'] if f['id'] == web.id), None)
         if fila:   # con muchas cotizaciones viejas en la base puede no estar entre las 5 primeras

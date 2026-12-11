@@ -1066,8 +1066,8 @@ class Sofia(models.AbstractModel):
         else:
             texto = R.rellenar(textos.get(propuesta.plantilla, ''), valores)
         if propuesta.tipo == 'seguir_qr':
-            # Lo que de verdad sale: el primer mensaje por el otro número siempre dice cómo dejar de recibir.
-            return Q.con_frase_de_baja(texto)
+            # Lo que de verdad sale: el primer mensaje por el otro número, tal cual (sin frase de baja desde 12-10).
+            return (texto or '').strip()
         if propuesta.pide_datos and propuesta.tipo != 'pedir_datos' and textos.get('posdata_datos'):
             texto = f"{texto}\n\n{R.rellenar(textos['posdata_datos'], valores)}"
         return texto

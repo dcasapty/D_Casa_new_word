@@ -42,8 +42,22 @@ INGRESO_POR = [('sofia', 'Sofía'), ('gerencia', 'Gerencia'), ('persona', 'La pe
 ORIGENES = [('sofia', 'Lo pasó Sofía'), ('propio', 'Lo consiguió la Zona por su cuenta')]
 # Quién tiene el chat ahora. «espera» = nadie lo ha tomado o espera a una persona (Juan en modo Zona contesta solo).
 ATIENDE = [('espera', 'Espera'), ('agente', 'Agente de IA'), ('persona', 'Persona'), ('juan', 'El asistente (Juan)')]
-FILTROS_DE_LA_COLA = ('mios', 'todos', 'respondieron', 'cotizacion', 'calientes', 'apartados', 'sin_seguimiento',
-                      'esperan_persona', 'libres')
+# Los motivos con que un agente de IA descarta a un cliente SIN pedir permiso (la dueña, 2026-12-10: «para descartar
+# me pide el permiso de una persona cada vez y no puedo limpiar la cola»): los que el cliente mismo dice. Hace falta
+# además una nota con lo que dijo, y no más de MAX_DESCARTES_SOLOS_POR_HORA por agente: un cliente que escribe algo
+# raro no puede vaciar la cola. Los demás motivos (duplicado, número equivocado, otro) los sigue confirmando una
+# persona.
+MOTIVOS_CLAROS_PARA_DESCARTAR = ('no_le_interesa', 'compro_en_otro_lado')
+MAX_DESCARTES_SOLOS_POR_HORA = 10
+FILTROS_DE_LA_COLA = ('mios', 'por_escribir', 'todos', 'respondieron', 'ya_escritos', 'cotizacion', 'calientes',
+                      'apartados', 'sin_seguimiento', 'esperan_persona', 'libres')
+# Cuántas horas se espera la respuesta de un cliente al que ya se le escribió por el QR antes de poder hacerle el primer
+# seguimiento (y de volver a ponerlo entre «Por escribir»). La dueña (2026-12-10): «esperar 30 días es mucho para
+# vender»; el primer seguimiento a los 2 días y el segundo a los 3 días del primero. Los Ajustes de la Zona (horas de
+# los seguimientos) mandan si tienen un número.
+HORAS_DEL_PRIMER_SEGUIMIENTO = 48
+HORAS_DEL_SEGUNDO_SEGUIMIENTO = 72
+HORAS_ESPERANDO_RESPUESTA = HORAS_DEL_PRIMER_SEGUIMIENTO
 
 EVENTOS = [
     ('ingreso', 'Entró a la Zona'), ('descarte', 'Se descartó'), ('primer_mensaje', 'Primer mensaje'),
@@ -221,8 +235,10 @@ def pesos_validos(peso_valor, peso_interes):
 
 
 # Los marcadores que el modo Zona de ``/odoo/sugerir`` deja donde Juan no sabe un dato («[CONFIRMAR: precio]»): un texto
-# que todavía los trae NO es un mensaje, es un borrador a medias.
-_MARCADOR_SIN_COMPLETAR = re.compile(r'\[\s*confirmar[^\]\n]{0,80}\]?', re.IGNORECASE)
+# que todavía los trae NO es un mensaje, es un borrador a medias. Igual «[número]» y «[correo]»: son los datos que se le
+# tapan al agente cuando LEE un chat; si los copia en lo que escribe, el cliente recibiría un enlace o un dato roto
+# («cama-full-beige-[número]», 2026-12-10).
+_MARCADOR_SIN_COMPLETAR = re.compile(r'\[\s*confirmar[^\]\n]{0,80}\]?|\[\s*(?:n[úu]mero|correo)\s*\]', re.IGNORECASE)
 
 
 def marcadores_sin_completar(texto):

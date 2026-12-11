@@ -450,6 +450,15 @@ class DcasaConversacion(models.Model):
             partner, texto, motivo, origen=origen or caso.conversacion_oficial_id.sudo() or None, adjuntos=adjuntos,
             resumen=resumen, tomar_de=tomar_de, base_legal=base_legal)
         programado = resultado.get('programado_para')
+        if self._za_el_primero_no_salio(resultado):
+            # Un «fallido» (el tope de personas nuevas del puente, un número sin WhatsApp…) NO cuenta como que ya se le
+            # escribió: el caso sigue «Nuevo» y se puede intentar otra vez (pedido de la dueña, 2026-12-10).
+            self.env['dcasa.za.evento']._anotar(
+                caso, 'nota', self._za_canal_de(self.env.user),
+                self.env._('El primer mensaje por el QR no salió (%s). No cuenta como intento: se puede volver a '
+                           'escribir.', self._za_por_que_no_salio(resultado)),
+                self.env.user, datos={'conversacion_id': resultado.get('conversacion_id')})
+            return resultado
         caso._subir_a('contactado', canal=self._za_canal_de(self.env.user), usuario=self.env.user)
         self.env['dcasa.za.evento']._anotar(
             caso, 'primer_mensaje', self._za_canal_de(self.env.user),
@@ -458,6 +467,28 @@ class DcasaConversacion(models.Model):
         self.env['dcasa.za.ruta']._anotar(
             partner.sudo(), 'zona_escribio', H.de_iso(programado) if programado else None, caso, self.env.user)
         return resultado
+
+    @api.model
+    def _za_el_primero_no_salio(self, resultado):
+        """¿El mensaje que se acaba de mandar quedó «fallido»? Uno que sigue «por enviar» (el puente tardó, se
+        reintenta solo) o «programado» sí cuenta: va a salir."""
+        if resultado.get('enviado') or resultado.get('programado_para'):
+            return False
+        ultimo = self._za_ultimo_saliente(resultado.get('conversacion_id'))
+        return bool(ultimo) and ultimo.estado_envio == 'fallido'
+
+    @api.model
+    def _za_por_que_no_salio(self, resultado):
+        ultimo = self._za_ultimo_saliente(resultado.get('conversacion_id'))
+        return ((ultimo.error_envio or '') if ultimo else '') or self.env._('sin motivo')
+
+    @api.model
+    def _za_ultimo_saliente(self, chat_id):
+        if not isinstance(chat_id, int):
+            return self.env['dcasa.mensaje']
+        return self.env['dcasa.mensaje'].sudo().search([
+            ('conversacion_id', '=', chat_id), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente')],
+            order='id desc', limit=1)
 
     def _za_factura_por_el_qr(self, caso, partner, texto, origen, adjuntos, resumen, tomar_de, base_legal):
         """La factura de un cliente de la Zona por el QR (es la puerta de siempre: el asistente de WhatsApp de la
@@ -598,10 +629,13 @@ class DcasaConversacion(models.Model):
         revisar = getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None)
         if not revisar:
             return None
-        ok_precios = caso._precios_permitidos() if caso else []
+        ok_precios = caso._precios_permitidos_en(texto) if caso else []
         # (el primer mensaje todavía no tiene chat: la llave sale igual, sin número de seguimiento)
         zona = (caso.conversacion_id.sudo() or self.env['dcasa.conversacion'])._za_llave_zona(caso) if caso else None
-        return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona)
+        extras = {}
+        if caso and caso._hay_pocas_en_su_pedido(texto):
+            extras['disponibilidad_ok'] = ['pocas']   # «quedan pocas» con lo que dice el inventario real
+        return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona, **extras)
 
     @api.model
     def _za_texto_limpio(self, caso, texto, usuario):

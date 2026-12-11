@@ -25,7 +25,8 @@ cama, vuelvo en 4 o 5 días») se perdía: Sofía solo podía proponer «Llamarl
    La vendedora lo revisa y lo aprueba.
 2. **Desde la factura o la ficha**, el botón **«Enviar por WhatsApp»** manda el PDF de la factura (o un mensaje).
 3. El primer mensaje sale por el QR, en una conversación nueva **con la misma ficha del cliente**. Siempre dice que es
-   D'CASA y **cómo dejar de recibir** («responde BAJA»); si el texto no lo trae, se agrega solo.
+   D'CASA. **Ya no lleva la frase «responde BAJA»** (la dueña la quitó el 2026-12-10, en ningún mensaje); si el cliente
+   escribe «BAJA», «no me escriban» o «no me interesa», igual queda en «No contactar» y no se le vuelve a escribir.
 4. Cuando el cliente contesta, su respuesta llega a **la misma conversación** (llave: canal + celular) y Juan la atiende
    sabiendo lo que se habló por el oficial (`contexto_previo`, 7 días, como dato y no como orden).
 
@@ -88,7 +89,10 @@ canal y el id (`juan/src/rutas.ts`, `enviarVendedora`). Prueba: `juan/test/dcasa
 ## Lo que falta para usarlo (fase B)
 
 1. El número nuevo (lo está consiguiendo el jefe de la dueña).
-2. Los arreglos de la auditoría del puente QR (repositorio de Baby Caleb: falta el permiso para leerlo).
+2. ~~Los arreglos de la auditoría del puente QR~~ Hechos (2026-12-03 y 2026-12-10): el puente ya trae lo de la otra instalación del
+   mismo código —vincular sin tropiezos, «conectado pero sordo», memoria, envíos dudosos, vigilante paciente—; qué se portó, qué
+   no y lo que falta del lado de Juan y Odoo está en [JUAN_PUENTE.md](JUAN_PUENTE.md), apéndice G. Falta probarlo con WhatsApp
+   de verdad en staging.
 3. Resolver el despliegue con el repositorio privado (GitHub gratis no pasa los secretos de los «environments»).
 4. Desplegar Juan y el puente, poner `WA_TOKEN` y `WA_SESION_CLAVE` en Cloudflare (nunca por el chat), vincular el
    teléfono fuera de horario y encender «WhatsApp de seguimiento». La primera semana, pocos por día.

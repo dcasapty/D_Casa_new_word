@@ -11,7 +11,10 @@
 // Las credenciales de la sesión NO tocan el disco —el disco del contenedor es
 // descartable—: van al Worker, que las guarda cifradas en el Durable Object.
 
+import { readFileSync } from "node:fs";
 import http from "node:http";
+import os from "node:os";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import makeWASocket, {
   DisconnectReason,
   BufferJSON,
@@ -26,7 +29,9 @@ import pino from "pino";
 import QRCode from "qrcode";
 import { DRENAJE_AL_APAGAR_MS, crearNucleo } from "./nucleo.mjs";
 import { descargarSeguro } from "./lib/descarga.mjs";
+import { crearMedidor } from "./lib/metricas.mjs";
 import { leerRitmo } from "./lib/ritmo.mjs";
+import { motivoDeSalida } from "./lib/salida.mjs";
 import { parsearListaHosts } from "./lib/urls.mjs";
 
 const PUERTO = Number(process.env.PORT || 8080);
@@ -61,6 +66,20 @@ function puente(ruta, init = {}) {
   });
 }
 
+// El atraso del bucle de eventos (cuánto tarda en atender algo que ya está listo): la medida de «ocupado descifrando»
+// contra «muerto». Resolución de 20 ms: barato y suficiente.
+const retraso = monitorEventLoopDelay({ resolution: 20 });
+retraso.enable();
+
+// Memoria, procesador y carga para /estado (lib/metricas.mjs). Los archivos de cgroup dicen lo que gasta el contenedor
+// entero y su tope; si no se pueden leer, quedan en null.
+const medidor = crearMedidor({
+  proceso: process,
+  so: os,
+  leerArchivo: (ruta) => readFileSync(ruta, "utf8"),
+  retraso,
+});
+
 const nucleo = crearNucleo({
   baileys: {
     makeWASocket,
@@ -74,6 +93,11 @@ const nucleo = crearNucleo({
     proto,
   },
   puente,
+  medidor,
+  // El propio núcleo decidió reiniciarse (lib/salida.mjs): se cierra con orden y se sale con ese código.
+  salir: (codigo, motivo) => {
+    cerrarYSalir(codigo, motivo);
+  },
   qr: QRCode,
   logger,
   descargar: descargarSeguro,
@@ -139,23 +163,43 @@ const servidor = http.createServer(async (req, res) => {
 
 servidor.listen(PUERTO, () => console.log(`Servidor interno en :${PUERTO}`));
 
-// Cloudflare para el contenedor con SIGTERM (y da varios minutos antes de matarlo): se cierra el socket con
-// orden y se espera, con tope, a que las credenciales pendientes queden guardadas y a que lo ya recibido de
-// los clientes termine de entregarse. Salir a los 500 ms perdía esos mensajes en cada despliegue: WhatsApp
-// ya los había dado por entregados y no los vuelve a mandar.
-let apagando = false;
-process.on("SIGTERM", () => {
-  if (apagando) return;
-  apagando = true;
-  console.log("SIGTERM: cerrando el socket y entregando lo pendiente.");
-  servidor.close();
-  const salir = () => process.exit(0);
+// ── Salir con orden ────────────────────────────────────────────────────────
+//
+// Dos caminos llegan aquí: Cloudflare para el contenedor (SIGTERM, y da varios minutos antes de matarlo), o el núcleo
+// decide reiniciarse solo (lib/salida.mjs: llaves sin guardar, memoria alta). En los dos se cierra el socket y se espera,
+// con tope, a que lo que ya iba camino del Worker se guarde (credenciales y llaves) y a que lo ya recibido de los clientes
+// termine de entregarse. Salir a los 500 ms perdía esos mensajes en cada despliegue: WhatsApp ya los había dado por
+// entregados y no los vuelve a mandar, y salir con un lote de llaves todavía viajando es justo la diferencia entre memoria y
+// guardado que deja al puente «conectado pero sordo». Un reloj duro garantiza que el proceso sale aunque el Worker no conteste.
+
+/** Lo que se espera a entregar lo pendiente en una salida propia (la llave ya no se guarda: no hay por qué demorar más). */
+const DRENAJE_SALIDA_PROPIA_MS = 8_000;
+
+let saliendoYa = false;
+
+/**
+ * @param {number} codigo @param {string} motivo @param {{ drenarMs?: number, cerrarPuerto?: boolean }} [o]
+ */
+async function cerrarYSalir(codigo, motivo, { drenarMs = DRENAJE_SALIDA_PROPIA_MS, cerrarPuerto = false } = {}) {
+  if (saliendoYa) return;
+  saliendoYa = true;
+  console.log(`Saliendo (código ${codigo}): ${motivoDeSalida(codigo) ?? motivo}`);
   // Cinturón: pase lo que pase con el drenaje, el proceso termina.
-  setTimeout(salir, DRENAJE_AL_APAGAR_MS + 5000).unref();
-  nucleo
-    .detener({ drenarMs: DRENAJE_AL_APAGAR_MS })
-    .catch((e) => nucleo.anotarError("apagado", e))
-    .finally(() => setTimeout(salir, 200).unref());
+  setTimeout(() => process.exit(codigo), drenarMs + 5000).unref();
+  if (cerrarPuerto) servidor.close();
+  try {
+    const guardado = await nucleo.detener({ drenarMs });
+    if (!guardado) console.error("Se sale con escrituras de la sesión todavía en camino.");
+  } catch (e) {
+    nucleo.anotarError("apagado", e);
+  }
+  setTimeout(() => process.exit(codigo), 200).unref();
+}
+
+process.on("SIGTERM", () => {
+  if (saliendoYa) return;
+  console.log("SIGTERM: cerrando el socket y entregando lo pendiente.");
+  cerrarYSalir(0, "SIGTERM: Cloudflare para el contenedor", { drenarMs: DRENAJE_AL_APAGAR_MS, cerrarPuerto: true });
 });
 
 nucleo.arrancar();

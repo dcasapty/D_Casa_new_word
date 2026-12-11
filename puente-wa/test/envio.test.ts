@@ -180,6 +180,53 @@ describe("enviarSecuencia: cuando algo falla a mitad", () => {
   });
 });
 
+describe("enviarSecuencia: envío dudoso (2026-12-10)", () => {
+  // Baileys guarda las llaves de un mensaje DESPUÉS de mandarlo: si lo que falló fue ese guardado, el mensaje salió.
+  it("si mientras viajaba un mensaje falló el guardado de sus llaves, lo marca como dudoso (con su id)", async () => {
+    let fallos = 0;
+    const { sock, correr } = montar({ burbujas: ["uno", "dos"], fallosDeLlaves: () => fallos });
+    const original = sock.sendMessage.bind(sock);
+    sock.sendMessage = async (jid: string, contenido: any, opciones: any) => {
+      if (contenido.text === "dos") {
+        fallos += 1; // el lote de llaves de este mensaje no se guardó…
+        throw new Error("kvLote → 503"); // …y Baileys lanza DESPUÉS de haberlo mandado
+      }
+      return original(jid, contenido, opciones);
+    };
+    const r = await correr();
+    expect(r).toMatchObject({ ok: false, ids: ["ID1"], dudoso: "ID2", enviados: { chunks: 1, medios: 0 } });
+  });
+
+  it("un fallo del socket sin llaves perdidas NO es dudoso (no salió: se puede repetir)", async () => {
+    const { sock, correr } = montar({ burbujas: ["uno", "dos"], fallosDeLlaves: () => 3 });
+    sock.fallarEnElEnvio = 2;
+    const r = await correr();
+    expect(r.ok).toBe(false);
+    expect(r).not.toHaveProperty("dudoso");
+  });
+
+  it("sin la cuenta de fallos (quien llama no la da) todo se comporta como siempre", async () => {
+    const { sock, correr } = montar({ burbujas: ["uno", "dos"] });
+    sock.fallarEnElEnvio = 2;
+    const r = await correr();
+    expect(r).toMatchObject({ ok: false, ids: ["ID1"], enviados: { chunks: 1, medios: 0 } });
+    expect(r).not.toHaveProperty("dudoso");
+  });
+
+  it("un envío colgado no es dudoso por sí solo (y conserva su marca de colgado)", async () => {
+    vi.useFakeTimers();
+    try {
+      const m = montar({ burbujas: ["uno"], plazos: { textoMs: 1000, medioMs: 1000 }, fallosDeLlaves: () => 0 });
+      m.sock.colgarEnElEnvio = 1;
+      const p = m.correr();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await p).toMatchObject({ ok: false, colgado: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("blindaje: un envío que no termina", () => {
   afterEach(() => vi.useRealTimers());
 

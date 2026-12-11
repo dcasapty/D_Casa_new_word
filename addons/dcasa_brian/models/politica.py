@@ -121,6 +121,15 @@ class BrianPolitica(models.AbstractModel):
 
     @api.private
     @api.model
+    def sin_permiso_aunque_haya_leido(self, spec, argumentos):
+        """PUNTO DE EXTENSIÓN. ¿Esta llamada de un AGENTE de IA se hace SOLA aunque en este turno haya leído texto de un
+        cliente (que de otro modo pide el visto bueno de una persona)? De fábrica ninguna. La Zona de Ataque dice que sí
+        para descartar a un cliente con un motivo claro (decisión de la dueña, 2026-12-10); ``exige_persona`` manda
+        sobre esto: si una llamada exige persona, pide el permiso aunque aquí diga que sí."""
+        return False
+
+    @api.private
+    @api.model
     def armar_pregunta(self, spec, argumentos, resumen, por_adjuntos=False):
         """Lo que se muestra cuando una acción de construcción espera el visto bueno de una persona: el ``resumen`` de
         la acción y el porqué de la pregunta. Con un archivo en el mensaje, o texto de clientes leído hace un momento.

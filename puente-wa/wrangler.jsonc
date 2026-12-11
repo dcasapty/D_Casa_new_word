@@ -51,7 +51,8 @@
   // Cloudflare (Workers → este Worker → Settings → Variables and Secrets). Los despliegues nunca los borran.
   //   obligatorios:  WA_TOKEN (el mismo valor que en el Worker `juan`), WA_SESION_CLAVE (cifra la sesión;
   //                  se genera UNA vez y NO se cambia: docs/JUAN_PUENTE.md)
-  //   opcionales:    TELEGRAM_BOT_TOKEN_JUAN y ALERTA_TELEGRAM_CHAT (aviso si WhatsApp se desconecta),
+  //   opcionales:    TELEGRAM_BOT_TOKEN_JUAN y ALERTA_TELEGRAM_CHAT (avisos: caída, bucle, «solo pre-keys», «conectado pero
+  //                  sordo»; también sirve ALERTA_TELEGRAM_CHAT_ID, el nombre que usa el Worker `juan`),
   //                  WA_SESION_CLAVE_ANTERIOR (solo durante una rotación de clave)
   // Sin los obligatorios el puente arranca «sin configurar»: no enciende el contenedor, no conecta WhatsApp y
   // GET /api/estado dice qué nombres faltan.
@@ -68,17 +69,32 @@
     "LIMITE_POR_DIA": "400",
     "LIMITE_POR_DESTINATARIO_HORA": "30",
     // Personas a las que se les escribe sin que ellas hayan escrito antes, por día. «0» = SIN TOPE (no hay 429
-    // «frios»; los demás topes siguen). AQUÍ SE QUEDA EN 15 a propósito: la dueña lo cambia a "0" y despliega el
-    // puente SOLO el día que encienda la Zona de Ataque «sin tope» (docs/ZONA_DE_ATAQUE.md, contrato C4), a la vez que
-    // pone «Primeros mensajes por día» en 0 en Odoo. Mientras tanto Odoo con 0 y el puente en 15 sigue frenando en el
-    // puente (el mensaje queda «fallido» con aviso). Un valor vacío, negativo o raro vuelve a 15, nunca a «sin tope».
-    "LIMITE_FRIOS_DIA": "15",
+    // «frios»; los demás topes siguen). 40 desde el 2026-12-10 (la dueña lo decidió al llenarse el de 15 con la Zona
+    // de Ataque ya trabajando; sube por etapas si el número se porta bien). Tiene que ser igual a «Primeros mensajes
+    // por día» de Odoo: si Odoo deja más que el puente, lo que sobra sale «fallido» con aviso en vez de programarse
+    // para mañana. Un valor vacío, negativo o raro vuelve a 15, nunca a «sin tope».
+    "LIMITE_FRIOS_DIA": "40",
     // Antes de escribirle PRIMERO a alguien, comprobar que su número tenga WhatsApp (si no, no sale nada).
     // «off» solo como salida de emergencia, si WhatsApp cambia esa consulta y empieza a negar números buenos.
     "VERIFICAR_NUMERO_FRIO": "on",
     // Aviso por Telegram: minutos sin conexión antes del primer aviso, y cada cuántos se repite.
     "ALERTA_MINUTOS": "10",
     "ALERTA_REAVISO_MINUTOS": "120",
+    // Aviso «no entra ningún mensaje de clientes desde hace N min» (solo en horario de atención; 0 = APAGADO, y así viene).
+    // Apagado a propósito: el número del QR es el de SEGUIMIENTO (docs/SEGUIMIENTO_QR.md) y solo le escriben quienes contestan
+    // un primer mensaje, así que horas sin mensajes son lo normal y avisaría todos los días. Se enciende (p. ej. "120") si
+    // este número pasa a ser un canal de entrada. El horario es el mismo de Ajustes de Juan (de fábrica 8:00 a 17:00, todos
+    // los días, hora de Panamá): si lo cambias allá, cámbialo aquí. Días: 0 = domingo … 6 = sábado.
+    "ALERTA_SIN_MENSAJES_MINUTOS": "0",
+    "HORARIO_INICIO": "08:00",
+    "HORARIO_FIN": "17:00",
+    "HORARIO_DIAS": "0,1,2,3,4,5,6",
+    "HORARIO_ZONA": "America/Panama",
+    // «Conectado pero sordo» (src/sordera.ts): si en SORDERA_MINUTOS llegan al menos SORDERA_ILEGIBLES mensajes que no se
+    // pueden abrir (y más que los que sí), se reinicia el contenedor y se avisa; si después sigue igual, se avisa que hace
+    // falta el QR. A cualquier hora. Uno suelto es normal (un cliente que cambió de teléfono); cinco en diez minutos ya no.
+    "SORDERA_ILEGIBLES": "5",
+    "SORDERA_MINUTOS": "10",
     // Copia diaria de la sesión en R2 (además de la que siempre se guarda dentro del Durable Object).
     // APAGADA: encenderla exige crear el bucket y descomentar r2_buckets (lo decide la dueña).
     "COPIA_R2": "off"
@@ -119,11 +135,18 @@
         "LIMITE_POR_MINUTO": "10",
         "LIMITE_POR_DIA": "400",
         "LIMITE_POR_DESTINATARIO_HORA": "30",
-        // Igual que arriba: «0» = sin tope; se queda en 15 hasta que la dueña encienda la Zona «sin tope».
-        "LIMITE_FRIOS_DIA": "15",
+        // Igual que arriba: «0» = sin tope; 40 desde el 2026-12-10.
+        "LIMITE_FRIOS_DIA": "40",
         "VERIFICAR_NUMERO_FRIO": "on",
         "ALERTA_MINUTOS": "10",
         "ALERTA_REAVISO_MINUTOS": "120",
+        "ALERTA_SIN_MENSAJES_MINUTOS": "0",
+        "HORARIO_INICIO": "08:00",
+        "HORARIO_FIN": "17:00",
+        "HORARIO_DIAS": "0,1,2,3,4,5,6",
+        "HORARIO_ZONA": "America/Panama",
+        "SORDERA_ILEGIBLES": "5",
+        "SORDERA_MINUTOS": "10",
         "COPIA_R2": "off"
       }
     }

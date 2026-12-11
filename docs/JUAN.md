@@ -240,7 +240,9 @@ Heredado del CRM de Baby Caleb y **ampliado con medios**. Service binding `PUENT
   y el punto aparte en `ubicacion?:{lat,lon,nombre?,direccion?}`; la cola de pendientes del puente la cambia por
   `ubicacion_omitida:true` (ahí nunca se guarda un punto). La que comparte la tienda desde el teléfono no viaja.
 - Worker → Puente: `POST /api/enviar` con `{para, chunks:[texto...], medios?:[{tipo:"imagen|documento",url,nombre?,mime?,pie?}]}`;
-  1 s entre burbujas; imágenes con `sendMessage(jid,{image:{url},caption})`.
+  1 s entre burbujas; imágenes con `sendMessage(jid,{image:{url},caption})`. Opcional (2026-12-10): `id_envio` (hasta 160
+  caracteres, letras, números y `. _ : -`): el puente no manda dos veces el mismo `id_envio` en 15 min. Un 502 con `dudoso:true`
+  (salió, pero no se guardaron sus llaves) **no se reintenta** (docs/JUAN_PUENTE.md, apéndice G; el lado de Juan está pendiente).
 - `GET /api/estado` (conectado / necesita QR), `GET /api/qr` (solo con token; la dueña lo escanea
   desde Odoo, **sin imprimir el QR en logs**).
 - La sesión (credenciales de Baileys) vive cifrada; copia diaria; **nunca** en Git ni en logs.

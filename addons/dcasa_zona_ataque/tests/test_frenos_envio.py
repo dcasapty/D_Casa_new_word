@@ -178,6 +178,38 @@ class TestNoContactarEnCualquierFicha(FrenosCase):
             self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))
         self.assertEqual(len(self.envios()), antes)
 
+    def test_la_baja_gana_a_la_espera_y_al_tope_con_la_espera_de_fabrica_encendida(self):
+        """El orden de los frenos: «No contactar» se dice SIEMPRE, antes que «Espera hasta…» y que «ya le escribiste 3
+        veces». Si saliera el de la espera, la persona creería que basta esperar a que pasen las horas."""
+        _partner, contacto, _conv, _lead, caso = self.con_contacto_distinto('Empresa Siete', '61012107')
+        self.Caso.with_user(self.persona).za_enviar(caso.id, SALUDO)
+        contacto.dcasa_no_contactar = True
+        antes = len(self.envios())
+        with self.con_la_espera_de_fabrica():
+            with self.assertRaisesRegex(UserError, 'no le escribamos') as error:
+                self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))
+            self.assertNotIn('Espera', str(error.exception))
+            for n in (2, 3):   # y con el tope de tres ya lleno, igual
+                self.saliente(caso.conversacion_id, autor='bot', minutos=n)
+            with self.assertRaisesRegex(UserError, 'no le escribamos'):
+                self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(3))
+        self.assertEqual(len(self.envios()), antes)
+
+    def test_volver_por_el_oficial_o_ser_del_equipo_tambien_ganan_a_la_espera(self):
+        _p, conv, _l, caso, chat = self.contactado('Marta Oficial', '61012108')
+        self.del_cliente(conv, 'Hola, ¿siguen ahí?', minutos=10)
+        antes = len(self.envios())
+        with self.con_la_espera_de_fabrica():
+            with self.assertRaisesRegex(UserError, 'oficial'):
+                self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))
+        _p, _c, _l, otro, _chat = self.contactado('Marta Equipo', '61012109')
+        otro.sudo().write({'partner_id': self.vendedora2.partner_id.id})
+        antes += 1   # el saludo de esta segunda clienta
+        with self.con_la_espera_de_fabrica():
+            with self.assertRaisesRegex(UserError, 'equipo'):
+                self.Caso.with_user(self.persona).za_enviar(otro.id, texto_n(2))
+        self.assertEqual(len(self.envios()), antes)
+
     def test_marcar_la_baja_cierra_los_casos_ligados_a_esa_conversacion(self):
         _partner, contacto, conv, _lead, caso = self.con_contacto_distinto('Empresa Cinco', '61012105')
         conv._marcar_no_contactar('Pidió la baja')
@@ -263,10 +295,15 @@ class TestTopeDeInsistencias(FrenosCase):
         with freeze_time('2026-12-08 16:00:00'):   # pasaron más de 24 horas
             self.assertTrue(self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))['enviado'])
 
-    def test_sin_minimo_de_horas_no_hay_espera(self):
+    def test_con_el_ajuste_vacio_la_espera_es_la_de_fabrica_y_no_hay_mas_que_esa(self):
+        """Vacío ya no es «sin mínimo» (pedido de la dueña, 2026-12-10): son las 48 horas de fábrica. Aquí las pruebas
+        la apagan para probar el tope; esta la enciende para ver que el servidor sí la exige."""
         _p, _c, _l, caso, chat = self.contactado()
         self.assertFalse(self.za.horas_seguimiento_1)
-        self.assertTrue(self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))['enviado'])
+        with self.con_la_espera_de_fabrica(), self.assertRaisesRegex(UserError, 'Espera hasta'):
+            self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))
+        self.assertTrue(self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))['enviado'],
+                        'y con la espera apagada (lo normal en estas pruebas) no hay mínimo')
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -416,6 +453,16 @@ class TestOtrosFrenosAlEnviar(FrenosCase):
             self.Caso.with_user(self.persona).za_enviar(caso.id, 'Te queda en [CONFIRMAR: precio] con envío')
         with self.assertRaisesRegex(UserError, 'Falta completar'):
             self.Caso.with_user(self.persona).za_enviar(caso.id, 'Hola [confirmar] ¿sí?')
+        self.assertEqual(len(self.envios()), antes)
+
+    def test_un_enlace_con_un_dato_tapado_no_sale(self):
+        """«[número]» y «[correo]» son lo que se le tapa al agente al LEER un chat: copiados en un mensaje romperían el
+        enlace del cliente (2026-12-10)."""
+        _p, _c, _l, caso, chat = self.conversando()
+        antes = len(self.envios())
+        for roto in ('Mira https://dcasapty.com/shop/cama-full-beige-[número]', 'Escríbeme a [correo] por favor'):
+            with self.assertRaisesRegex(UserError, 'Falta completar'):
+                self.Caso.with_user(self.persona).za_enviar(caso.id, roto)
         self.assertEqual(len(self.envios()), antes)
 
     def test_la_guardia_sabe_que_escribe_un_agente_aunque_sea_de_gerencia(self):

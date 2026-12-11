@@ -144,7 +144,7 @@ class TestElAgenteDeLaZonaTrabajaUnCaso(McpDeLaZonaCase):
         self.assertTrue(enviado['enviado'])
         envios = self.envios()
         self.assertEqual([(e['canal'], e['id_externo']) for e in envios], [('whatsapp_qr', '50761009501')])
-        self.assertIn('BAJA', envios[0]['texto'])
+        self.assertNotIn('BAJA', envios[0]['texto'])
         # El cliente contesta: sube al tope y el agente lo ve y le responde por el chat.
         chat = self.caso.conversacion_id
         self.del_cliente(chat, 'Sí, me interesa. ¿Cuánto sale la cama queen?', minutos=3)

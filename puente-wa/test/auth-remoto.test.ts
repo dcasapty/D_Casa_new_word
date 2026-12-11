@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ESPERAS_KV_MS, EscritorObsoleto, crearClienteKv, crearEstadoRemoto, crearGuardadorDeCreds, credsVinculadas } from "../contenedor/lib/auth-remoto.mjs";
+import { ESPERAS_ESCRITURA_MS, ESPERAS_KV_MS, EscritorObsoleto, crearClienteKv, crearEstadoRemoto, crearGuardadorDeCreds, credsVinculadas } from "../contenedor/lib/auth-remoto.mjs";
 import { CREDS_VINCULADAS, NEGOCIO, crearBaileysFalso, crearPuenteFalso } from "./ayuda/baileys";
 
 // El almacén remoto de la sesión: reintentos, escritor obsoleto y credenciales guardadas en orden.
@@ -14,11 +14,11 @@ function montar() {
 }
 
 describe("cliente del almacén: fallos pasajeros", () => {
-  it("una escritura que falla por red o 5xx se reintenta (300 ms, 1,2 s) y termina guardada UNA vez", async () => {
+  it("una escritura que falla por red o 5xx se reintenta (1, 3 y 6 s) y termina guardada UNA vez", async () => {
     const { puente, kv, dormido } = montar();
     puente.fallar(2, 503); // el Worker se está desplegando
     await kv.set("creds", { a: 1 });
-    expect(dormido).toEqual(ESPERAS_KV_MS);
+    expect(dormido).toEqual(ESPERAS_ESCRITURA_MS.filter((ms) => ms > 0).slice(0, 2));
     expect(puente.kv.get("creds")).toBe('{"a":1}');
 
     puente.fallar(1); // error de red
@@ -28,7 +28,7 @@ describe("cliente del almacén: fallos pasajeros", () => {
 
   it("si sigue caído tras los reintentos, lanza con el motivo (y quien llama decide)", async () => {
     const { puente, kv } = montar();
-    puente.fallar(3, 500);
+    puente.fallar(4, 500);
     await expect(kv.set("creds", {})).rejects.toThrow(/kvSet\(creds\) → 500/);
     puente.fallar(3);
     await expect(kv.get("creds")).rejects.toThrow(/fetch failed/);
@@ -173,5 +173,114 @@ describe("crearEstadoRemoto: qué credenciales usar al reconectar", () => {
     expect(credsVinculadas(r.state.creds)).toBe(false);
     // Unas de memoria SIN vincular no se reutilizan a ciegas.
     expect((await crearEstadoRemoto(kv, baileys, { enMemoria: { registrationId: 5 } })).deMemoria).toBe(false);
+  });
+});
+
+// Las escrituras de la sesión (2026-12-10, «conectado pero sordo»): se reintentan 4 veces, un 409 es definitivo y lo que no
+// se guarda se avisa. Antes, una escritura de llaves que se perdía no la sabía nadie y el puente seguía «conectado» con
+// llaves distintas a las guardadas.
+describe("escrituras de la sesión: reintentos y aviso de lo que no se guardó", () => {
+  function conAviso() {
+    const puente = crearPuenteFalso();
+    const dormido: number[] = [];
+    const fallos: { e: Error; obsoleto: boolean; tipo: string }[] = [];
+    const kv = crearClienteKv(puente as any, BufferJSON, {
+      dormir: async (ms: number) => void dormido.push(ms),
+      alFallarEscritura: (e, d) => fallos.push({ e, ...d }),
+    });
+    return { puente, kv, dormido, fallos };
+  }
+
+  it("un tropiezo de red o un 5xx se reintenta con las esperas de ESPERAS_ESCRITURA_MS y al final se guarda", async () => {
+    const m = conAviso();
+    m.puente.fallar(ESPERAS_ESCRITURA_MS.length - 1, 503);
+    await m.kv.lote({ escribir: { "session-1": "{}" } });
+    expect(m.puente.kv.get("session-1")).toBe("{}");
+    expect(m.dormido).toEqual(ESPERAS_ESCRITURA_MS.filter(Boolean));
+    expect(m.fallos).toEqual([]);
+    expect(m.kv.fallosDeLlaves).toBe(0);
+  });
+
+  it("un 408 o un 429 también se reintentan al escribir", async () => {
+    const m = conAviso();
+    m.puente.fallar(1, 429);
+    await m.kv.lote({ escribir: { "session-1": "{}" } });
+    m.puente.fallar(1, 408);
+    await m.kv.set("creds", { a: 1 });
+    expect(m.puente.kv.get("session-1")).toBe("{}");
+    expect(m.puente.kv.get("creds")).toBe('{"a":1}');
+  });
+
+  it("si no se guarda tras todos los intentos: lanza, avisa con tipo «llaves» y lo cuenta", async () => {
+    const m = conAviso();
+    m.puente.fallar(ESPERAS_ESCRITURA_MS.length); // error de red las cuatro veces
+    await expect(m.kv.lote({ escribir: { "session-1": "{}" } })).rejects.toThrow("fetch failed");
+    expect(m.fallos).toHaveLength(1);
+    expect(m.fallos[0]).toMatchObject({ obsoleto: false, tipo: "llaves" });
+    expect(m.kv.fallosDeLlaves).toBe(1);
+  });
+
+  it("un 409 no se reintenta: EscritorObsoleto al primer intento, y avisa como obsoleto", async () => {
+    const m = conAviso();
+    m.puente.fallar(1, 409);
+    await expect(m.kv.lote({ borrar: ["pre-key-1"] })).rejects.toBeInstanceOf(EscritorObsoleto);
+    expect(m.dormido).toEqual([]);
+    expect(m.fallos).toEqual([expect.objectContaining({ obsoleto: true, tipo: "llaves" })]);
+  });
+
+  it("un 4xx que no es 408/429 tampoco se reintenta, y una credencial perdida NO cuenta como llaves", async () => {
+    const m = conAviso();
+    m.puente.fallar(1, 400);
+    await expect(m.kv.set("creds", { a: 1 })).rejects.toThrow("400");
+    expect(m.dormido).toEqual([]);
+    expect(m.fallos[0]).toMatchObject({ obsoleto: false, tipo: "creds" });
+    expect(m.kv.fallosDeLlaves).toBe(0);
+  });
+
+  it("borrar la sesión entera falla con tipo «sesion» (el núcleo no se reinicia por eso)", async () => {
+    const m = conAviso();
+    m.puente.fallar(ESPERAS_ESCRITURA_MS.length, 500);
+    await expect(m.kv.borrarSesion()).rejects.toThrow("500");
+    expect(m.fallos[0]).toMatchObject({ tipo: "sesion" });
+  });
+
+  it("una lectura sigue con sus dos reintentos cortos y NUNCA avisa de «escritura»", async () => {
+    const m = conAviso();
+    m.puente.fallar(2, 503);
+    expect(await m.kv.lote({ leer: ["session-1"] })).toMatchObject({ valores: { "session-1": null } });
+    expect(m.dormido).toEqual(ESPERAS_KV_MS);
+    m.puente.fallar(3, 503);
+    await expect(m.kv.lote({ leer: ["session-1"] })).rejects.toThrow("503");
+    expect(m.fallos).toEqual([]);
+  });
+
+  it("si quien escucha el aviso lanza, la escritura igual informa su propio error", async () => {
+    const puente = crearPuenteFalso();
+    const kv = crearClienteKv(puente as any, BufferJSON, {
+      dormir: async () => {},
+      alFallarEscritura: () => {
+        throw new Error("el que escucha se rompió");
+      },
+    });
+    puente.fallar(1, 409);
+    await expect(kv.set("session-1", {})).rejects.toBeInstanceOf(EscritorObsoleto);
+  });
+
+  it("las escrituras de llaves en vuelo se pueden esperar (con tope), y un contenedor nuevo relee lo guardado sin QR", async () => {
+    const puente = crearPuenteFalso();
+    const baileys = { BufferJSON, initAuthCreds: vi.fn(() => ({ registrationId: 1 })), proto: { Message: { AppStateSyncKeyData: { fromObject: (x: unknown) => x } } } };
+    const kv = crearClienteKv(puente as any, BufferJSON, { dormir: async () => {} });
+    const uno = await crearEstadoRemoto(kv, baileys);
+    expect(await uno.esperarEscrituras(10)).toBe(true); // nada en vuelo
+
+    const soltar = puente.demorar("/puente/kv-lote");
+    const guardando = uno.state.keys.set({ session: { "507602619.0": { abierta: true } } });
+    expect(await uno.esperarEscrituras(20)).toBe(false); // sigue viajando: se acabó el tiempo
+    soltar();
+    await guardando;
+    expect(await uno.esperarEscrituras(1000)).toBe(true);
+
+    const dos = await crearEstadoRemoto(crearClienteKv(puente as any, BufferJSON), baileys);
+    expect(await dos.state.keys.get("session", ["507602619.0"])).toEqual({ "507602619.0": { abierta: true } });
   });
 });

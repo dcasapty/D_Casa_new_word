@@ -79,7 +79,7 @@ class ZaCasoCierre(models.Model):
         self.ensure_one()
         nombre = (self.partner_id.sudo().name or '').strip().split(' ')[0].title()
         hola = self.env._('¡Hola %s!', nombre) if nombre else self.env._('¡Hola!')
-        if self.vendedora_origen_id:
+        if self.vendedora_origen_id or self.env['dcasa.za.ajustes'].obtener().firma_de_la_zona:
             return f"{hola} {self.env._('Soy %s de D\'CASA.', self.firma)}"
         return f"{hola} {self.env._('Te escribimos de D\'CASA.')}"
 
@@ -99,7 +99,7 @@ class ZaCasoCierre(models.Model):
     def _za_mandar(self, caso_id, texto, usuario, preparar=None, brian_accion=None, esencial=(), motivo=MOTIVO_ZONA):
         """Manda ``texto`` (y los adjuntos que arme ``preparar(caso, chat)``) por el QR, con todos los frenos: botón
         rojo, candado de turno, «No contactar», «volvió por el oficial», guardia de salida (si falla, no sale), un
-        solo intento y la frase de «BAJA» en el primero. ``texto`` puede ser una función ``(caso, sigue) -> texto``
+        solo intento. ``texto`` puede ser una función ``(caso, sigue) -> texto``
         (el saludo del primer mensaje depende de eso). Corre con ``sudo``; quien llama ya comprobó el rol."""
         caso = self._za_caso_para(caso_id, bloquear=True)
         caso = self._za_como(caso, usuario, brian_accion)

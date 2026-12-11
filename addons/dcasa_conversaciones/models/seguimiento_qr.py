@@ -24,7 +24,6 @@ acoso. Por eso este archivo pone los frenos en el servidor, para todos los camin
 Cuando el cliente contesta, su respuesta entra a la MISMA conversación (llave canal + celular) y Juan la atiende
 sabiendo lo que ya se habló por el oficial (``contexto_previo``, unos días, como dato y no como orden).
 """
-import re
 import time as reloj
 from datetime import datetime, time, timedelta
 
@@ -54,8 +53,11 @@ MOTIVOS = [
     ('factura', 'Envío de una factura'),
     ('manual', 'Escrito desde la ficha del cliente'),
 ]
-# Lo que siempre lleva un primer mensaje: quién escribe y cómo dejar de recibir. Si el texto no lo trae, se agrega.
-FRASE_DE_BAJA = 'Si prefieres que no te escribamos por aquí, responde BAJA.'
+# La frase que llevaba al final el primer mensaje por el QR hasta el 2026-12-10 (la dueña pidió quitarla). YA NO se
+# agrega a ningún mensaje. Se conserva solo para reconocer los mensajes viejos que quedaron en el libro
+# (``textos_posibles``). La protección sigue intacta: si el cliente escribe «BAJA», «no me escriban» o «no me interesa»
+# queda en «No contactar» (``horario.pide_no_contactar``) y no se le vuelve a escribir.
+FRASE_DE_BAJA_ANTIGUA = 'Si prefieres que no te escribamos por aquí, responde BAJA.'
 # El asiento del libro cuenta mientras su mensaje salió o va a salir. «Fallido», cancelado o borrado: no cuenta.
 ESTADOS_QUE_CUENTAN = ('enviado', 'por_enviar', 'programado')
 # El asiento que ``_dcasa_iniciar_en_qr`` acaba de anotar viaja en el contexto hasta ``_crear_mensaje_de_odoo``, que lo
@@ -87,17 +89,11 @@ def celular_e164(*candidatos):
     return ''
 
 
-# «responde BAJA», «respóndenos baja», «contesta «BAJA»»: así se ve que el texto ya dice cómo dejar de recibir. Una
-# palabra suelta no basta («trabajamos», «la cama baja», «bajamos el precio» no son una forma de darse de baja).
-_YA_DICE_COMO_DARSE_DE_BAJA = re.compile(r'\b(?:respond|respónd|contest|escrib)\w*\s+[«"\']?baja\b', re.IGNORECASE)
-
-
-def con_frase_de_baja(texto):
-    """El primer mensaje siempre dice cómo dejar de recibir (si la vendedora ya lo escribió, no se repite)."""
+def textos_posibles(texto):
+    """El texto tal cual y como salía con la frase de baja (los mensajes de antes del 2026-12-10): para reconocer un
+    envío reciente igual y no repetirlo. Lo que sale ahora es siempre el texto sin la frase."""
     texto = (texto or '').strip()
-    if _YA_DICE_COMO_DARSE_DE_BAJA.search(texto):
-        return texto
-    return f'{texto}\n\n{FRASE_DE_BAJA}' if texto else FRASE_DE_BAJA
+    return [texto, f'{texto}\n\n{FRASE_DE_BAJA_ANTIGUA}' if texto else FRASE_DE_BAJA_ANTIGUA]
 
 
 class DcasaPrimerContacto(models.Model):
@@ -378,7 +374,6 @@ class DcasaConversacion(models.Model):
             conv.with_context(**{'tracking_disable': True}).sudo().write(valores)
         cuando, asiento = None, self.env['dcasa.primer.contacto']
         if primer_mensaje:
-            texto = con_frase_de_baja(texto)
             self._dcasa_tomar_turno(ajustes)
             cuando = self._dcasa_cuando_sale(ajustes)
             asiento = self.env['dcasa.primer.contacto'].sudo().create({

@@ -34,11 +34,16 @@
 
 import type { DurableObject } from "cloudflare:workers";
 import { Container } from "@cloudflare/containers";
-import { enviarTelegram, evaluarAlerta, despuesDeAvisar, leerConfigAlerta } from "./alertas";
-import { crearAlmacen, iniciarEsquema, type Almacen, PRE_KEYS_A_CONSERVAR } from "./almacen";
+import { evaluarAlarmas, leerConfigAlarmas } from "./alarmas";
+import { chatDeAvisos, enviarTelegram, evaluarAlerta, despuesDeAvisar, leerConfigAlerta } from "./alertas";
+import { crearAlmacen, iniciarEsquema, type Almacen, type ApartadoVisible, PRE_KEYS_A_CONSERVAR, RESPALDO_PODA_DIAS } from "./almacen";
 import { crearCifrador } from "./cifrado";
 import { revisarConfiguracion } from "./configuracion";
 import {
+  GRACIA_TRAS_ARRANQUE_MS,
+  PROGRESO_VIGENTE_MS,
+  REINICIAR_SIN_PROGRESO_MS,
+  TOPE_ESTADO_VIGILANCIA_MS,
   VIGILANCIA_S,
   derivarTokenContenedor,
   latidoVencido,
@@ -46,18 +51,48 @@ import {
   veredictoDeSalud,
 } from "./comun";
 import { entregarAJuan } from "./juan";
+import { decidirPoda, PODA_AUTOMATICA_DESDE } from "./poda";
 import { armarArchivo, debeCopiar, leerArchivo, subirCopiaR2, type ArchivoDeCopia } from "./respaldo";
 import type { Env, Fallo } from "./tipos";
-import { aplicarVigilancia, normalizarDiario, resumirEstado, type Diario } from "./vigilancia";
+import { evaluarSordera, inicioDeLaVentana, leerConfigSordera } from "./sordera";
+import { aplicarVigilancia, esperaAntesDeReiniciar, normalizarDiario, resumirEstado, type Diario, type UltimasMetricas } from "./vigilancia";
 import { validarEnviar } from "../contenedor/lib/contrato.mjs";
+import { clasificarLlaves } from "../contenedor/lib/llaves.mjs";
 import { enmascarar } from "../contenedor/lib/numeros.mjs";
 import { evaluarCuotas, leerRitmo } from "../contenedor/lib/ritmo.mjs";
+import { motivoDeSalida } from "../contenedor/lib/salida.mjs";
 import { parsearListaHosts } from "../contenedor/lib/urls.mjs";
 
 const PUERTO_CONTENEDOR = 8080;
 
+const HORA_MS = 60 * 60_000;
+
+/** Cada cuánto se limpia lo viejo (la actividad de más de 48 h). */
+const MANTENIMIENTO_CADA_MS = HORA_MS;
+
 /** Cuántos pendientes se intentan entregar por vigilancia. */
 const PENDIENTES_POR_VIGILANCIA = 10;
+
+/**
+ * Cuántas veces puede fallar un mismo pendiente antes de que deje de tapar a los que vienen detrás (2026-12-10). Con la
+ * espera creciente (30 s, 1, 2, 4, 8 min…) son unos 15 minutos de reintentos: más que un despliegue de Juan. Y solo se
+ * aparta si mientras tanto OTRO sí entró (ver `#drenarPendientes`): con Juan caído no se aparta nada. Lo apartado no se
+ * reintenta solo: a mano, con `reintentarApartados()` (`POST /api/apartados/reintentar`).
+ */
+export const PENDIENTE_INTENTOS_MAX = 5;
+
+/** Lo que importa de las métricas del contenedor, para guardarlo en el diario (sobrevive a su muerte). */
+function resumirMetricas(m: any, ahora: number): UltimasMetricas {
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  return {
+    en: new Date(ahora).toISOString(),
+    rssMB: num(m?.memoria?.rssMB),
+    rssMaximoMB: num(m?.memoria?.rssMaximoMB),
+    heapUsadoMB: num(m?.memoria?.heapUsadoMB),
+    cpuPorcentaje: num(m?.cpu?.porcentaje),
+    retrasoBucleMs: num(m?.bucle?.retrasoP99Ms),
+  };
+}
 
 function obsoleto(): Fallo {
   return {
@@ -88,6 +123,11 @@ export class PuenteWa extends Container<Env> {
   #drenando = false;
   #drenajeProximo = 0;
   #drenajeFallos = 0;
+  /** El arranque en curso: todos los que piden arrancar a la vez esperan ESE (ver `#arrancar()`). */
+  #arranqueEnCurso: Promise<void> | null = null;
+  #ultimoMantenimiento = 0;
+  /** Envíos con `id_envio` en curso: el mismo pedido que llega dos veces a la vez espera al primero. */
+  #enviosEnCurso = new Map<string, Promise<{ status: number; cuerpo: unknown }>>();
 
   constructor(ctx: DurableObject["ctx"], env: Env) {
     super(ctx, env);
@@ -188,8 +228,51 @@ export class PuenteWa extends Container<Env> {
    * un contenedor que no se cayó ni una vez. Y la cuenta de arranques contra la de latidos
    * es LA señal con la que se encontró el fallo del 17-sep: una señal que sube sola no sirve.
    */
-  async #arrancar(forzarEpocaNueva = false): Promise<void> {
+  #arrancar(forzarEpocaNueva = false): Promise<void> {
+    // Un solo arranque a la vez (2026-12-10, «conectado pero sordo»). Antes, dos pedidos casi juntos (la vigilancia y un
+    // envío, o un envío y el QR) veían los dos el contenedor apagado, subían los dos la época y el contenedor arrancaba
+    // con la PRIMERA: el Durable Object quedaba en N+1, el contenedor en N, y desde ahí TODAS sus escrituras de la sesión
+    // eran 409 mientras las lecturas pasaban. Conectado, pero guardando nada. Ahora el segundo espera al primero; y uno
+    // que pide época nueva (un reinicio a propósito) espera a que termine el que está en curso y hace el suyo.
+    const enCurso = this.#arranqueEnCurso;
+    if (enCurso && !forzarEpocaNueva) return enCurso;
+    const turno = (async () => {
+      if (enCurso) await enCurso.catch(() => {});
+      await this.#arrancarSolo(forzarEpocaNueva);
+    })();
+    this.#arranqueEnCurso = turno;
+    const soltar = () => {
+      if (this.#arranqueEnCurso === turno) this.#arranqueEnCurso = null;
+    };
+    turno.then(soltar, soltar);
+    return turno;
+  }
+
+  /**
+   * Los arranques que dispara la librería sola (`containerFetch` con el contenedor caído, también desde el /estado o el
+   * QR) pasan por el MISMO camino: época nueva y un solo arranque a la vez. Antes iban directo y podían arrancar el
+   * contenedor con la época vieja justo mientras `#arrancar()` subía la nueva. OJO, comprobado en la librería
+   * (@cloudflare/containers 0.3.7): si ese arranque falla, `containerFetch` DEVUELVE un 500/503 en vez de lanzar; un
+   * `try/catch` alrededor no lo ve, por eso quien necesita saberlo arranca antes y aparte (`#arrancar()`).
+   */
+  override async startAndWaitForPorts(..._args: unknown[]): Promise<void> {
+    if (!this.#activo()) throw new Error("El puente está apagado (PUENTE_ACTIVO o secretos): no se arranca el contenedor.");
+    await this.#arrancar();
+  }
+
+  async #arrancarSolo(forzarEpocaNueva: boolean): Promise<void> {
     let corriendo = this.ctx.container?.running === true;
+
+    // Forzado = un contenedor NUEVO con época nueva. Quien lo pide ya lo destruyó; pero si otro arranque lo volvió a
+    // encender mientras esperaba su turno, seguiría vivo con la época vieja (y sordo para escribir). Se apaga primero.
+    if (forzarEpocaNueva && corriendo) {
+      try {
+        await this.destroy();
+      } catch {
+        /* ya estaba apagado */
+      }
+      corriendo = this.ctx.container?.running === true;
+    }
 
     // Si la dueña cambió WA_TOKEN en el panel, el contenedor vivo conserva el token viejo y todas
     // sus llamadas darían 401 (no podría ni leer su sesión). Se reconoce por la huella del token
@@ -215,7 +298,8 @@ export class PuenteWa extends Container<Env> {
     }
     this.#yaEstabaPrendido = corriendo && !forzarEpocaNueva;
     try {
-      await this.startAndWaitForPorts({ ports: PUERTO_CONTENEDOR });
+      // `super`: el de la librería (el de esta clase vuelve a pasar por `#arrancar()`).
+      await super.startAndWaitForPorts({ ports: PUERTO_CONTENEDOR });
     } finally {
       this.#yaEstabaPrendido = false;
     }
@@ -224,22 +308,36 @@ export class PuenteWa extends Container<Env> {
   override async onStart(): Promise<void> {
     if (this.#yaEstabaPrendido) return; // no fue un arranque, fue una comprobación
     const diario = await this.#diario();
+    const ahora = Date.now();
     diario.arranquesContenedor += 1;
-    diario.ultimoArranque = new Date().toISOString();
+    diario.ultimoArranque = new Date(ahora).toISOString();
+    // Los arranques de la última hora: muchos seguidos son un bucle (alarma «bucle», src/alarmas.ts).
+    diario.arranquesRecientes = [...diario.arranquesRecientes.filter((t) => ahora - t < HORA_MS), ahora].slice(-50);
     await this.ctx.storage.put("diario", diario);
     console.log(`contenedor arriba (época ${this.#epoca})`);
   }
 
   /**
    * Por qué murió, en el diario y en el log. Durante dos horas el contenedor del CRM de
-   * origen se apagó 89 veces y NADA decía por qué.
+   * origen se apagó 89 veces y NADA decía por qué. Y otra instalación de este puente murió con 137 sin que se pudiera
+   * saber si fue por memoria: ahora el log lleva también la última memoria que el contenedor reportó.
    */
   override async onStop({ exitCode, reason }: { exitCode: number; reason: string }): Promise<void> {
     const diario = await this.#diario();
-    diario.ultimaMuerteVista = new Date().toISOString();
-    diario.ultimaSalida = `código ${exitCode} · ${reason}`;
+    const ahora = new Date().toISOString();
+    diario.ultimaMuerteVista = ahora;
+    // 75 y 76: el contenedor se apagó A PROPÓSITO (contenedor/lib/salida.mjs). Se dice con palabras y se cuenta aparte;
+    // la vigilancia lo vuelve a levantar en ≤ 30 s con época nueva y la sesión guardada (sin QR).
+    const propia = motivoDeSalida(exitCode);
+    diario.ultimaSalida = propia ? `código ${exitCode} · ${propia}` : `código ${exitCode} · ${reason}`;
+    if (propia) {
+      diario.salidasPropias += 1;
+      diario.ultimaSalidaPropia = { codigo: exitCode, motivo: propia, en: ahora };
+    }
     await this.ctx.storage.put("diario", diario);
-    console.log(`contenedor abajo: código ${exitCode} · ${reason}`);
+    const m = diario.ultimasMetricas;
+    const memoria = m ? ` · última memoria ${m.rssMB ?? "?"} MB (pico ${m.rssMaximoMB ?? "?"} MB) a las ${m.en}` : "";
+    console.log(`contenedor abajo: ${diario.ultimaSalida}${memoria}`);
   }
 
   override onError(error: unknown): unknown {
@@ -268,40 +366,138 @@ export class PuenteWa extends Container<Env> {
     const ahora = Date.now();
     let falloDelLatido: string | null = null;
     try {
-      // Que el contenedor esté vivo y con el puerto listo. Idempotente: si ya lo está no cuesta.
-      await this.#arrancar();
+      // Que el contenedor esté vivo y con el puerto listo. Idempotente: si ya lo está no cuesta. Si falla (p. ej. un
+      // contenedor tan ocupado que no contesta ni el ping del puerto, o Cloudflare sin instancia libre), se anota y la
+      // vigilancia SIGUE: el progreso y los avisos se miran igual.
+      let falloDelArranque: string | null = null;
+      try {
+        await this.#arrancar();
+      } catch (e) {
+        falloDelArranque = enmascarar(e instanceof Error ? e.message : String(e));
+        console.error("vigilancia: arranque:", falloDelArranque);
+      }
       // La actividad se renueva aunque WhatsApp esté caído: se está diciendo «este contenedor
       // sigue haciendo falta», no «está sano».
       this.renewActivityTimeout();
 
-      const delContenedor = await this.#estadoDelContenedor();
-      // «Vinculando»: sin sesión o con un QR recién mostrado. No se le pide reconectar ni se destruye.
-      const veredicto = veredictoDeSalud(delContenedor?.conexion ?? null, delContenedor?.vinculando === true);
+      const alm = await this.#alm();
+      // El /estado con un tope (que no deja colgada la vigilancia), pero un tope largo: no contestar a tiempo NO es estar
+      // muerto. Lo que decide es si hay PROGRESO, y eso se ve en lo que la sesión escribe aquí, en el Durable Object,
+      // conteste o no el contenedor.
+      const delContenedor = falloDelArranque ? null : await this.#estadoDelContenedor(TOPE_ESTADO_VIGILANCIA_MS);
+      const progresoEn = alm.ultimoProgresoEn(ahora - 2 * HORA_MS);
+      const progresoReciente = progresoEn !== null && ahora - progresoEn < PROGRESO_VIGENTE_MS;
+      // «Vinculando»: lo dice el contenedor (sin sesión vinculada, o con un QR mostrado hace menos de 5 min). No se le pide
+      // reconectar ni se destruye. Uno que NO contesta sigue el camino de siempre (puede estar colgado).
+      const vinculando = delContenedor?.vinculando === true;
+      const veredicto = veredictoDeSalud(delContenedor?.conexion ?? null, { progresoReciente, vinculando });
       const bloqueo =
         delContenedor?.conexion === "bloqueada" ? { codigo: Number(delContenedor.bloqueo?.codigo) || 0 } : null;
 
       // Se lee el diario DESPUÉS de las esperas y se escribe enseguida: otras operaciones
       // (un reinicio pedido, el arranque) también lo tocan.
       const previo = await this.#diario();
-      const { diario: nuevo, accion } = aplicarVigilancia(previo, veredicto, ahora);
-      let diario: Diario = { ...nuevo, latidos: nuevo.latidos + 1, ultimoLatidoEn: ahora, ultimoFalloDelLatido: null };
+      const { diario: nuevo, accion } = aplicarVigilancia(previo, veredicto, ahora, {
+        progresoEn,
+        conectando: delContenedor?.intentoEnCurso === true,
+      });
+      let diario: Diario = { ...nuevo, latidos: nuevo.latidos + 1, ultimoLatidoEn: ahora, ultimoFalloDelLatido: falloDelArranque };
+      if (delContenedor?.metricas) diario.ultimasMetricas = resumirMetricas(delContenedor.metricas, ahora);
 
       // Aviso por Telegram. Se anota ANTES de enviar: si el envío falla no se repite cada 30 s.
       const alerta = evaluarAlerta(veredicto === "sano" ? previo : diario, veredicto, ahora, leerConfigAlerta(this.env), bloqueo);
       if (alerta) diario = { ...diario, ...despuesDeAvisar(diario, alerta, ahora) };
 
+      // Las alarmas que avisan antes de que alguien note el silencio (src/alarmas.ts).
+      const avisos: string[] = [];
+      const cfgAlarmas = leerConfigAlarmas(this.env as unknown as Record<string, unknown>);
+      const reconexiones = Number(delContenedor?.metricas?.reconexionesUltimaHora);
+      const alarmas = evaluarAlarmas(
+        {
+          vinculado: Boolean(diario.ultimaConexionVista),
+          caidaAvisada: diario.avisoActivo,
+          ventana: alm.actividadDesde(ahora - cfgAlarmas.soloPreKeysMinutos * 60_000),
+          ultimoEntranteEn: alm.ultimoEntranteEn(),
+          arranquesUltimaHora: diario.arranquesRecientes.filter((t) => ahora - t < HORA_MS).length,
+          reconexionesUltimaHora: Number.isFinite(reconexiones) ? reconexiones : null,
+          ultimaSalida: diario.ultimaSalida,
+          rssMaximoMB: diario.ultimasMetricas?.rssMaximoMB ?? null,
+        },
+        diario.alarmas,
+        ahora,
+        cfgAlarmas,
+      );
+      diario.alarmas = alarmas.estado;
+      for (const a of alarmas.avisos) avisos.push(a.texto);
+      // «Conectado pero sordo» (src/sordera.ts): a cualquier hora, mire lo que mire el resto.
+      const cfgSordera = leerConfigSordera(this.env as unknown as Record<string, unknown>);
+      const desdeSordera = inicioDeLaVentana(diario.sordera, ahora, cfgSordera);
+      const sordera = evaluarSordera(
+        { ilegibles: alm.lecturaDesde(desdeSordera).ilegibles, legibles: alm.actividadDesde(desdeSordera).entrantes },
+        diario.sordera,
+        ahora,
+        cfgSordera,
+        Boolean(diario.ultimaConexionVista) || alm.hayCreds(),
+      );
+      diario.sordera = sordera.estado;
+      for (const a of sordera.avisos) avisos.push(a.texto);
+      const reiniciarPorSordera = sordera.accion === "reiniciar" && accion !== "reiniciar";
+
+      // La autolimpieza de pre-keys (src/poda.ts): de rutina con el canal sano, o de emergencia si lleva media hora en la
+      // firma del bucle («solo pre-keys»). Siempre con respaldo y sin tocar `creds`.
+      const mantenimiento = ahora - this.#ultimoMantenimiento >= MANTENIMIENTO_CADA_MS;
+      const motivoPoda = decidirPoda({
+        contarPreKeys: () => alm.contarPreKeys(),
+        veredicto,
+        ultimaPodaAutomaticaEn: diario.ultimaPodaAutomaticaEn,
+        soloPreKeys: diario.alarmas.solo_prekeys,
+        ahora,
+        revisarRutina: mantenimiento,
+      });
+      if (motivoPoda) {
+        const borradas = alm.podarPreKeys(PRE_KEYS_A_CONSERVAR);
+        diario.ultimaPodaAutomaticaEn = ahora;
+        diario.ultimaPoda = { en: new Date(ahora).toISOString(), borradas, motivo: motivoPoda };
+        console.log(`poda automática de pre-keys (${motivoPoda}): ${borradas} al respaldo, quedan las ${PRE_KEYS_A_CONSERVAR} más nuevas`);
+        if (motivoPoda === "emergencia") {
+          avisos.push(
+            `Para destrabar WhatsApp (el puente de D'CASA) se limpiaron ${borradas} pre-keys viejas: quedan las ${PRE_KEYS_A_CONSERVAR} ` +
+              "más nuevas y lo borrado quedó respaldado 14 días (se puede deshacer). No hay que escanear el QR. Si en 15 minutos " +
+              "no vuelven a entrar mensajes, revisa docs/JUAN_PUENTE.md («Si WhatsApp se atasca»).",
+          );
+        }
+      }
+      if (mantenimiento) {
+        this.#ultimoMantenimiento = ahora;
+        alm.podarActividad();
+        const purgadas = alm.purgarRespaldoDePoda();
+        if (purgadas) console.log(`respaldo de poda: ${purgadas} pre-keys de hace más de ${RESPALDO_PODA_DIAS} días borradas del respaldo`);
+      }
+
       if (accion === "reiniciar") diario.ultimaMuerteVista = new Date(ahora).toISOString();
       await this.ctx.storage.put("diario", diario);
 
       if (alerta) await this.#avisar(alerta.texto);
+      for (const aviso of avisos) await this.#avisar(aviso);
 
       if (accion === "reiniciar") {
-        // El martillo. Sale gratis en credenciales —viven en el Durable Object— y cuesta una resincronización.
-        console.log("el canal lleva demasiado sin conexión: se reinicia el contenedor");
+        // El martillo. Sale gratis en credenciales —viven en el Durable Object— y cuesta una resincronización. Solo cae tras
+        // un buen rato sin conexión NI progreso (src/vigilancia.ts), y cada vez espera más.
+        console.log(`el canal lleva demasiado sin conexión ni progreso: se reinicia el contenedor (reinicio seguido n.º ${diario.reiniciosSeguidos})`);
         try {
           await this.destroy();
         } catch {
           /* destruir algo que ya no existe no es un error que valga propagar */
+        }
+        await this.#arrancar(true);
+      } else if (reiniciarPorSordera) {
+        // Sordo: lo que tiene en memoria ya no coincide con lo guardado. Reiniciar con época nueva lo obliga a releer la
+        // sesión guardada (no hace falta QR). Una sola vez: si después sigue sordo, se avisa (src/sordera.ts).
+        console.log(`conectado pero sin poder abrir los mensajes: se reinicia el contenedor (reinicio por sordera n.º ${diario.sordera.reinicios})`);
+        try {
+          await this.destroy();
+        } catch {
+          /* ya estaba apagado */
         }
         await this.#arrancar(true);
       } else if (accion === "pedir_reconexion") {
@@ -362,9 +558,9 @@ export class PuenteWa extends Container<Env> {
 
   async #avisar(texto: string): Promise<void> {
     const token = this.env.TELEGRAM_BOT_TOKEN_JUAN;
-    const chat = this.env.ALERTA_TELEGRAM_CHAT;
+    const chat = chatDeAvisos(this.env);
     if (!token || !chat) {
-      console.log("aviso de caída sin enviar: faltan TELEGRAM_BOT_TOKEN_JUAN o ALERTA_TELEGRAM_CHAT");
+      console.log("aviso sin enviar: faltan TELEGRAM_BOT_TOKEN_JUAN o ALERTA_TELEGRAM_CHAT");
       return;
     }
     const r = await enviarTelegram(fetch, token, chat, texto);
@@ -403,17 +599,38 @@ export class PuenteWa extends Container<Env> {
         this.#drenajeFallos = 0;
         return;
       }
+      // Uno que ya falló `PENDIENTE_INTENTOS_MAX` veces se salta (no tapa a los de detrás). Si en esta misma vuelta OTRO
+      // entró, Juan está bien y el problema es ese mensaje: se aparta (wa_apartados). Si no entró ninguno, Juan sigue
+      // caído: no se aparta nada y se espera, como siempre.
+      const saltados: number[] = [];
+      let entroAlguno = false;
+      let fallo = false;
       for (const p of await alm.pendientes(PENDIENTES_POR_VIGILANCIA)) {
         const r = await entregarAJuan(this.env, p.cuerpo);
         if (r.ok || (r.definitivo && [400, 413, 422].includes(r.status))) {
           alm.borrarPendiente(p.id);
+          if (r.ok) {
+            entroAlguno = true;
+            alm.anotarLectura({ entregados: 1 });
+          }
           this.#drenajeFallos = 0;
           continue;
         }
         alm.fallarPendiente(p.id);
+        fallo = true;
+        if (p.intentos + 1 >= PENDIENTE_INTENTOS_MAX) {
+          saltados.push(p.id);
+          continue;
+        }
+        break; // en orden: si el más viejo no entra (y no es uno de los atascados), los demás tampoco
+      }
+      if (entroAlguno && saltados.length) {
+        const n = alm.apartarPendientes(saltados);
+        console.log(`pendientes: ${n} mensaje(s) que fallaron ${PENDIENTE_INTENTOS_MAX} veces o más se apartaron (otros sí entraban)`);
+      }
+      if (fallo && !entroAlguno) {
         this.#drenajeFallos += 1;
         this.#drenajeProximo = Date.now() + Math.min(30_000 * 2 ** this.#drenajeFallos, 10 * 60_000);
-        break; // en orden: si el más viejo no entra, los demás tampoco
       }
     } catch (e) {
       console.error("pendientes:", enmascarar(e instanceof Error ? e.message : String(e)));
@@ -424,23 +641,45 @@ export class PuenteWa extends Container<Env> {
 
   // ── Contenedor ───────────────────────────────────────────────────────────
 
-  /** Qué dice el contenedor de sí mismo (`/estado`). `null` si no contesta. */
-  async #estadoDelContenedor(): Promise<Record<string, any> | null> {
+  /**
+   * Qué dice el contenedor de sí mismo. `null` si no contesta (o no contesta antes de `topeMs`). No contestar se cuenta como
+   * «sin conexión», pero NO como muerto si hay progreso (ver `vigilar()`).
+   */
+  async #estadoDelContenedor(topeMs = TOPE_ESTADO_VIGILANCIA_MS): Promise<Record<string, any> | null> {
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const tope = new Promise<null>((r) => {
+      reloj = setTimeout(() => r(null), topeMs);
+    });
+    const pedido = (async () => {
+      try {
+        const r = await this.containerFetch("http://contenedor/estado");
+        if (!r.ok) return null;
+        return (await r.json()) as Record<string, any>;
+      } catch {
+        return null;
+      }
+    })();
     try {
-      const r = await this.containerFetch("http://contenedor/estado");
-      if (!r.ok) return null;
-      return (await r.json()) as Record<string, any>;
-    } catch {
-      // Un contenedor prendido que no contesta ES un contenedor caído, y así se cuenta.
-      return null;
+      return await Promise.race([pedido, tope]);
+    } finally {
+      clearTimeout(reloj);
     }
   }
 
   async #pedirReconexion(): Promise<void> {
+    let reloj: ReturnType<typeof setTimeout> | undefined;
     try {
-      await this.containerFetch("http://contenedor/reconectar", { method: "POST" });
+      // Con tope, como el /estado: un contenedor ocupado no puede dejar colgada la vigilancia.
+      await Promise.race([
+        this.containerFetch("http://contenedor/reconectar", { method: "POST" }),
+        new Promise((r) => {
+          reloj = setTimeout(r, TOPE_ESTADO_VIGILANCIA_MS);
+        }),
+      ]);
     } catch (e) {
       console.error("no se pudo pedir la reconexión:", enmascarar(e instanceof Error ? e.message : String(e)));
+    } finally {
+      clearTimeout(reloj);
     }
   }
 
@@ -477,13 +716,17 @@ export class PuenteWa extends Container<Env> {
 
   async kvSet(clave: string, valor: string, epoca: string | null): Promise<{ ok: true } | Fallo> {
     if (!this.#epocaVigente(epoca)) return obsoleto();
-    await (await this.#alm()).set(clave, valor);
+    const alm = await this.#alm();
+    await alm.set(clave, valor);
+    this.#anotarLlaves(alm, [clave], []);
     return { ok: true };
   }
 
   async kvDel(clave: string, epoca: string | null): Promise<{ ok: true } | Fallo> {
     if (!this.#epocaVigente(epoca)) return obsoleto();
-    await (await this.#alm()).del(clave);
+    const alm = await this.#alm();
+    await alm.del(clave);
+    this.#anotarLlaves(alm, [], [clave]);
     return { ok: true };
   }
 
@@ -494,7 +737,26 @@ export class PuenteWa extends Container<Env> {
     // Leer es inofensivo; escribir o borrar solo lo hace el escritor vigente.
     const escribe = Boolean(cuerpo.escribir && Object.keys(cuerpo.escribir).length) || Boolean(cuerpo.borrar?.length);
     if (escribe && !this.#epocaVigente(epoca)) return obsoleto();
-    return (await this.#alm()).lote(cuerpo);
+    const alm = await this.#alm();
+    const r = await alm.lote(cuerpo);
+    if (escribe) this.#anotarLlaves(alm, Object.keys(cuerpo.escribir ?? {}), cuerpo.borrar ?? []);
+    return r;
+  }
+
+  /**
+   * Cuenta (por clase, nunca valores) lo que la sesión acaba de escribir: es la señal de progreso de la vigilancia y la de
+   * la alarma «solo pre-keys». Contar nunca rompe una escritura.
+   */
+  #anotarLlaves(alm: Almacen, escritas: string[], borradas: string[]): void {
+    try {
+      const c = clasificarLlaves(escritas, borradas);
+      alm.anotarActividad(
+        { preKeysNuevas: c.preKeysNuevas, preKeysUsadas: c.preKeysUsadas, trafico: c.trafico, lotesSoloPreKeys: c.soloPreKeys ? 1 : 0, creds: c.creds },
+        c.progreso,
+      );
+    } catch (e) {
+      console.error("actividad:", enmascarar(e instanceof Error ? e.message : String(e)));
+    }
   }
 
   /**
@@ -514,12 +776,38 @@ export class PuenteWa extends Container<Env> {
     return (await this.#alm()).enviadosRecientes();
   }
 
+  /** Escribió un cliente: ya no es «frío» para los topes, y es progreso (llegó un mensaje de verdad). */
   async marcarEntrante(celular: string): Promise<void> {
-    (await this.#alm()).marcarEntrante(celular);
+    const alm = await this.#alm();
+    alm.marcarEntrante(celular);
+    try {
+      alm.anotarActividad({ entrantes: 1 }, true);
+    } catch (e) {
+      console.error("actividad:", enmascarar(e instanceof Error ? e.message : String(e)));
+    }
   }
 
   async encolarPendiente(cuerpo: string): Promise<number> {
     return (await this.#alm()).encolarPendiente(cuerpo);
+  }
+
+  /**
+   * El contenedor avisa que llegaron `n` mensajes que no pudo abrir (contenedor/lib/ilegibles.mjs). Solo cuenta el del
+   * contenedor vigente: uno con la época vieja es justo el que ya está saliendo (sus escrituras dan 409).
+   */
+  async anotarIlegibles(n: number, epoca: string | null): Promise<{ ok: true } | Fallo> {
+    if (!this.#epocaVigente(epoca)) return obsoleto();
+    (await this.#alm()).anotarLectura({ ilegibles: n });
+    return { ok: true };
+  }
+
+  /** Un mensaje de cliente que Juan SÍ recibió (lo anota el router tras entregarlo). Solo una cuenta. */
+  async anotarEntregado(): Promise<void> {
+    try {
+      (await this.#alm()).anotarLectura({ entregados: 1 });
+    } catch (e) {
+      console.error("lectura:", enmascarar(e instanceof Error ? e.message : String(e)));
+    }
   }
 
   // ── Envío con ritmo y topes ──────────────────────────────────────────────
@@ -537,8 +825,42 @@ export class PuenteWa extends Container<Env> {
     const v = validarEnviar(crudo, { hostsPermitidos: parsearListaHosts(this.env.MEDIOS_HOSTS_PERMITIDOS) });
     if (!v.ok) return { status: v.status, cuerpo: { error: v.error } };
     const plan = v.plan;
-
     const alm = await this.#alm();
+
+    // El mismo pedido otra vez (2026-12-10): con `id_envio`, si ya se hizo (o se está haciendo), se devuelve el primer
+    // resultado SIN reenviar ni gastar cupo. Juan lo usa al reintentar dentro del mismo turno; Odoo, al repetir. Sin
+    // `id_envio` (quien llama todavía no lo manda) todo funciona como siempre.
+    const idEnvio = plan.idEnvio;
+    if (idEnvio) {
+      const hecho = alm.envioHecho(idEnvio);
+      if (hecho) return { status: hecho.status, cuerpo: { ...(hecho.cuerpo as object), repetido: true } };
+      const enCurso = this.#enviosEnCurso.get(idEnvio);
+      if (enCurso) {
+        const r = await enCurso;
+        return { status: r.status, cuerpo: { ...(r.cuerpo as object), repetido: true } };
+      }
+      const turno = this.#enviarConTopes(plan, cuerpoTexto, alm);
+      this.#enviosEnCurso.set(idEnvio, turno);
+      try {
+        const r = await turno;
+        const c = r.cuerpo as { ids?: unknown; dudoso?: unknown };
+        // Se recuerda lo que salió, o pudo salir. Lo que seguro no salió (tope, sin conexión, 503) se puede repetir.
+        if (r.status === 200 || (Array.isArray(c?.ids) && c.ids.length > 0) || c?.dudoso === true) {
+          alm.anotarEnvioHecho(idEnvio, r.status, r.cuerpo);
+        }
+        return r;
+      } finally {
+        this.#enviosEnCurso.delete(idEnvio);
+      }
+    }
+    return this.#enviarConTopes(plan, cuerpoTexto, alm);
+  }
+
+  async #enviarConTopes(
+    plan: Extract<ReturnType<typeof validarEnviar>, { ok: true }>["plan"],
+    cuerpoTexto: string,
+    alm: Almacen,
+  ): Promise<{ status: number; cuerpo: unknown }> {
     const cfg = leerRitmo(this.env as unknown as Record<string, unknown>);
     const destino = plan.para.e164 ?? plan.para.jid;
 
@@ -573,9 +895,19 @@ export class PuenteWa extends Container<Env> {
     // Un primer contacto (esa persona no nos ha escrito): el contenedor comprueba antes que el número tenga
     // WhatsApp. Si no lo tiene no sale nada, y lo reservado se devuelve (no gasta el tope de personas nuevas).
     const verificar = frio && this.env.VERIFICAR_NUMERO_FRIO !== "off";
-    let respuesta: Response;
+    // Primero se arranca (y aparte): `containerFetch` DEVUELVE un 500/503 si el arranque falla en vez de lanzar, así que un
+    // `try/catch` alrededor no lo vería. Si no arrancó, seguro que no salió nada: se puede reintentar.
     try {
       await this.#arrancar();
+    } catch (e) {
+      alm.liberarEnvios(reservados);
+      return {
+        status: 503,
+        cuerpo: { error: `El contenedor no arrancó: ${enmascarar(e instanceof Error ? e.message : String(e))}`, reintentar_en_s: 30 },
+      };
+    }
+    let respuesta: Response;
+    try {
       respuesta = await this.containerFetch("http://contenedor/enviar", {
         method: "POST",
         headers: { "content-type": "application/json", ...(verificar ? { "x-wa-frio": "1" } : {}) },
@@ -583,7 +915,11 @@ export class PuenteWa extends Container<Env> {
       });
     } catch (e) {
       alm.liberarEnvios(reservados);
-      return { status: 502, cuerpo: { error: `El contenedor no contestó: ${enmascarar(e instanceof Error ? e.message : String(e))}` } };
+      // Se cortó a mitad: quizás después de mandarlo. `dudoso`: quien llama sabe que NO debe repetirlo a ciegas.
+      return {
+        status: 502,
+        cuerpo: { error: `El contenedor no contestó: ${enmascarar(e instanceof Error ? e.message : String(e))}`, dudoso: true },
+      };
     }
 
     const texto = await respuesta.text();
@@ -594,8 +930,12 @@ export class PuenteWa extends Container<Env> {
       cuerpo = { error: texto.replace(/\s+/g, " ").slice(0, 300) };
     }
     const ids: string[] = Array.isArray(cuerpo?.ids) ? cuerpo.ids : [];
-    alm.liberarEnvios(reservados.slice(ids.length));
-    if (ids.length) alm.anotarEnviados(ids);
+    // Envío dudoso (el contenedor lo dice: salió, pero sus llaves no se guardaron): ese mensaje cuenta para los topes como
+    // enviado, y su id se anota para reconocer su eco.
+    const dudoso = cuerpo?.dudoso === true && typeof cuerpo?.id_dudoso === "string" ? (cuerpo.id_dudoso as string) : null;
+    alm.liberarEnvios(reservados.slice(ids.length + (dudoso ? 1 : 0)));
+    const anotar = dudoso ? [...ids, dudoso] : ids;
+    if (anotar.length) alm.anotarEnviados(anotar);
     return { status: respuesta.status, cuerpo };
   }
 
@@ -661,14 +1001,17 @@ export class PuenteWa extends Container<Env> {
     const alm = await this.#alm();
 
     // El estado NO puede depender de que el contenedor conteste: con el contenedor frío el
-    // proxy reintenta hasta 12,5 s y quien consulta se rendiría antes. Tope de 4 s.
-    const delContenedor = activo
-      ? await Promise.race([
-          this.#estadoDelContenedor(),
-          new Promise<null>((r) => setTimeout(() => r(null), 4000)),
-        ])
-      : null;
+    // proxy reintenta hasta 12,5 s y quien consulta se rendiría antes. Tope de 4 s. (Esto es solo
+    // lo que se MUESTRA: que no conteste en 4 s no lo marca como muerto para nadie.)
+    const delContenedor = activo ? await this.#estadoDelContenedor(4000) : null;
     const [sesion, diario] = await Promise.all([alm.estadoSesion(), this.#diario()]);
+    const progresoEn = alm.ultimoProgresoEn(ahora - 2 * HORA_MS);
+    const ultimoEntrante = alm.ultimoEntranteEn();
+    // Sin conexión (o sin respuesta) PERO trabajando: procesa lo que se acumuló. No reiniciar.
+    const ocupado =
+      activo && delContenedor?.conexion !== "conectada" && progresoEn !== null && ahora - progresoEn < PROGRESO_VIGENTE_MS;
+    const arranque = diario.ultimoArranque ? Date.parse(diario.ultimoArranque) : NaN;
+    const finDeGracia = Number.isFinite(arranque) ? arranque + GRACIA_TRAS_ARRANQUE_MS : null;
 
     const resumen = resumirEstado({
       activo,
@@ -687,6 +1030,7 @@ export class PuenteWa extends Container<Env> {
       desconectado_desde: diario.sinConexionDesde ? new Date(diario.sinConexionDesde).toISOString() : null,
       ultima_conexion: diario.ultimaConexionVista,
       activo,
+      ocupado,
       vinculado_como: delContenedor?.vinculadoComo ?? null,
       contenedor: delContenedor
         ? {
@@ -706,15 +1050,31 @@ export class PuenteWa extends Container<Env> {
             ultimoCierre: delContenedor.ultimoCierre,
             proximoIntentoEn: delContenedor.proximoIntentoEn,
             vinculando: delContenedor.vinculando,
+            intentoEnCurso: delContenedor.intentoEnCurso,
             qrEnReposo: delContenedor.qrEnReposo,
             bloqueo: delContenedor.bloqueo ?? null,
             credencialesSinGuardar: delContenedor.credencialesSinGuardar,
             atrasadosEntregados: delContenedor.atrasadosEntregados,
             sinWhatsApp: delContenedor.sinWhatsApp,
             avisoVersion: delContenedor.avisoVersion,
+            mensajesProcesados: delContenedor.mensajesProcesados,
+            // Por qué se va a reiniciar solo, si ya lo decidió (llaves sin guardar, memoria alta).
+            saliendo: delContenedor.saliendo ?? null,
+            // memoria (rss/heap), procesador, atraso del bucle, llaves y mensajes de los últimos 15 min, colas
+            metricas: delContenedor.metricas,
           }
         : { error: activo ? "el contenedor no respondió en 4 s (puede estar arrancando)" : "apagado" },
+      // Lo último que el contenedor dijo de su memoria y procesador: sirve aunque ya no conteste (o haya muerto).
+      ultimas_metricas: diario.ultimasMetricas,
       sesion,
+      // Lo que escribió la sesión (visto desde aquí, conteste o no el contenedor). Solo cuentas, nunca llaves.
+      actividad: {
+        ultimos_15_min: alm.actividadDesde(ahora - 15 * 60_000),
+        ultimo_progreso: progresoEn ? new Date(progresoEn).toISOString() : null,
+        ultimo_mensaje_de_cliente: ultimoEntrante ? new Date(ultimoEntrante).toISOString() : null,
+        minutos_sin_mensajes_de_clientes: ultimoEntrante ? Math.floor((ahora - ultimoEntrante) / 60_000) : null,
+        por_hora_24h: alm.actividadPorHora(ahora - 24 * HORA_MS),
+      },
       latido: {
         ultimoEn: diario.ultimoLatidoEn ? new Date(diario.ultimoLatidoEn).toISOString() : null,
         vencido: latidoVencido(diario.ultimoLatidoEn, ahora),
@@ -724,7 +1084,11 @@ export class PuenteWa extends Container<Env> {
         ultimoFallo: diario.ultimoFalloDelLatido,
         epoca: this.#epoca,
         arranquesContenedor: diario.arranquesContenedor,
+        arranquesUltimaHora: diario.arranquesRecientes.filter((t) => ahora - t < HORA_MS).length,
         ultimaSalida: diario.ultimaSalida,
+        // Las veces que el contenedor se reinició a propósito (llaves sin guardar, memoria alta): ver lib/salida.mjs.
+        salidasPropias: diario.salidasPropias,
+        ultimaSalidaPropia: diario.ultimaSalidaPropia,
       },
       copias: {
         ultima: alm.ultimaCopiaEn() ? new Date(alm.ultimaCopiaEn()!).toISOString() : null,
@@ -733,12 +1097,54 @@ export class PuenteWa extends Container<Env> {
         ultimaR2: diario.ultimaCopiaR2,
         ultimoFallo: diario.ultimoFalloDeCopia,
       },
+      alarmas: diario.alarmas,
+      poda: {
+        respaldo: alm.respaldoDePoda(),
+        ultima: diario.ultimaPoda,
+        automatica: { desde: PODA_AUTOMATICA_DESDE, conserva: PRE_KEYS_A_CONSERVAR },
+      },
+      // Cómo decide el vigilante (src/vigilancia.ts): cuánta paciencia le queda antes del martillo.
+      paciencia: {
+        gracia_tras_arranque_hasta: finDeGracia && finDeGracia > ahora ? new Date(finDeGracia).toISOString() : null,
+        reiniciar_sin_progreso_min: Math.round(REINICIAR_SIN_PROGRESO_MS / 60_000),
+        reinicios_seguidos: diario.reiniciosSeguidos,
+        proximo_martillo_tras_min: Math.round(esperaAntesDeReiniciar(diario.reiniciosSeguidos) / 60_000),
+        ocupado_desde: diario.ocupadoDesde ? new Date(diario.ocupadoDesde).toISOString() : null,
+      },
+      // ¿Puede abrir lo que le llega? (src/sordera.ts). Solo cuentas: mensajes que no se pudieron abrir, mensajes abiertos y
+      // mensajes entregados a Juan, en la ventana del detector y en la última hora.
+      lectura: this.#lectura(alm, diario, ahora),
       pendientes: alm.contarPendientes(),
+      // Los que fallaron muchas veces mientras otros sí entraban: apartados, no se reintentan solos (48 h).
+      pendientes_apartados: alm.contarApartados(),
       cuotas: this.#cuotasEnUso(alm, ahora),
       aviso_telegram: {
-        configurado: Boolean(this.env.TELEGRAM_BOT_TOKEN_JUAN && this.env.ALERTA_TELEGRAM_CHAT),
+        configurado: Boolean(this.env.TELEGRAM_BOT_TOKEN_JUAN && chatDeAvisos(this.env)),
         activo: diario.avisoActivo,
       },
+    };
+  }
+
+  #lectura(alm: Almacen, diario: Diario, ahora: number) {
+    const cfg = leerConfigSordera(this.env as unknown as Record<string, unknown>);
+    const desde = ahora - cfg.minutos * 60_000;
+    const ventana = alm.lecturaDesde(desde);
+    const hora = alm.lecturaDesde(ahora - HORA_MS);
+    const s = diario.sordera;
+    return {
+      ventana_min: cfg.minutos,
+      ilegibles: ventana.ilegibles,
+      legibles: alm.actividadDesde(desde).entrantes,
+      entregados_a_juan: ventana.entregados,
+      ilegibles_ultima_hora: hora.ilegibles,
+      legibles_ultima_hora: alm.actividadDesde(ahora - HORA_MS).entrantes,
+      entregados_ultima_hora: hora.entregados,
+      ultimo_ilegible: hora.ultimoIlegibleEn ? new Date(hora.ultimoIlegibleEn).toISOString() : null,
+      umbral: { ilegibles: cfg.ilegibles, minutos: cfg.minutos },
+      // Qué hizo el detector: reiniciado y en observación, pidiendo QR, y cuántos reinicios por sordera hubo.
+      reinicios_por_sordera: s.reinicios,
+      reiniciado_por_sordera: s.reinicioEn ? new Date(s.reinicioEn).toISOString() : null,
+      pide_qr: s.avisoQrEn !== null,
     };
   }
 
@@ -768,10 +1174,24 @@ export class PuenteWa extends Container<Env> {
         this.containerFetch("http://contenedor/qr"),
         new Promise<null>((res) => setTimeout(() => res(null), 4000)),
       ]);
-      if (!r) return { status: 202, cuerpo: { qr: null, estado: "arrancando" } };
+      if (!r) return { status: 202, cuerpo: { qr: null, estado: "arrancando", ...(await this.#instalando()) } };
       return { status: r.status, cuerpo: await r.json() };
     } catch {
-      return { status: 202, cuerpo: { qr: null, estado: "arrancando" } };
+      return { status: 202, cuerpo: { qr: null, estado: "arrancando", ...(await this.#instalando()) } };
+    }
+  }
+
+  /**
+   * El contenedor no contestó el QR a tiempo. Con sesión guardada eso es lo normal justo después de escanear: el contenedor
+   * está OCUPADO instalándola (sube sus llaves, recibe lo inicial), no «arrancando». Quien acababa de escanear creía que había
+   * fallado y volvía a empezar, cortando la instalación. El `estado` sigue diciendo «arrancando» (el panel de Odoo no conoce
+   * otra palabra); `ocupado: true` es el dato nuevo, solo para quien lo sepa leer.
+   */
+  async #instalando(): Promise<{ ocupado?: true }> {
+    try {
+      return (await this.#alm()).hayCreds() ? { ocupado: true } : {};
+    } catch {
+      return {};
     }
   }
 
@@ -888,12 +1308,66 @@ export class PuenteWa extends Container<Env> {
     }
   }
 
+  /**
+   * La poda a mano (`POST /api/podar`): conserva las 1.000 pre-keys más nuevas y respalda lo demás. Nunca toca `creds`.
+   * Ver src/poda.ts.
+   */
   async podar() {
-    const borradas = (await this.#alm()).podarPreKeys(PRE_KEYS_A_CONSERVAR);
-    return { borradas, conservadas: PRE_KEYS_A_CONSERVAR };
+    const alm = await this.#alm();
+    const borradas = alm.podarPreKeys(PRE_KEYS_A_CONSERVAR);
+    const diario = await this.#diario();
+    diario.ultimaPoda = { en: new Date().toISOString(), borradas, motivo: "manual" };
+    await this.ctx.storage.put("diario", diario);
+    console.log(`poda manual de pre-keys: ${borradas} al respaldo`);
+    return { borradas, conservadas: PRE_KEYS_A_CONSERVAR, respaldo: alm.respaldoDePoda() };
+  }
+
+  /** Devuelve a la sesión las pre-keys de la última poda (`POST /api/podar/deshacer`). */
+  async deshacerPoda() {
+    const r = (await this.#alm()).deshacerUltimaPoda();
+    console.log(`poda deshecha: ${r.restauradas} pre-keys devueltas a la sesión`);
+    return r;
   }
 
   async recifrar() {
     return (await this.#alm()).recifrar();
+  }
+
+  /** Los mensajes apartados (`GET /api/apartados`): id, cuánto hace, intentos. Nunca el mensaje ni quién lo mandó. */
+  async apartados(): Promise<ApartadoVisible[]> {
+    return (await this.#alm()).listarApartados();
+  }
+
+  /**
+   * Reintentar a mano los apartados (`POST /api/apartados/reintentar`, 2026-12-10): vuelven a la cola de pendientes, primero
+   * y en orden, con los intentos en cero, y la próxima vigilancia (≤ 30 s) se los entrega a Juan como a cualquier pendiente
+   * (sin la espera creciente que traía de antes). Si vuelve a fallar 5 veces mientras otros sí entran, se aparta otra vez.
+   * Idempotente: otra llamada ya no encuentra nada que devolver. Solo cuentas: ni el mensaje ni quién lo mandó.
+   */
+  async reintentarApartados() {
+    const alm = await this.#alm();
+    const r = alm.devolverApartados();
+    if (r.devueltos) {
+      this.#drenajeProximo = 0;
+      this.#drenajeFallos = 0;
+    }
+    console.log(`apartados: ${r.devueltos} devuelto(s) a la cola a mano · ${r.vencidos} de más de 48 h · ${r.sinLugar} sin lugar en la cola`);
+    const activo = this.#activo();
+    // Corto a propósito (el Worker `juan` no pasa textos de más de 200 caracteres).
+    const partes = [
+      r.devueltos
+        ? `${r.devueltos} mensaje(s) volvieron a la fila: Juan los recibe ${activo ? "en menos de un minuto." : "cuando el puente vuelva a prender."}`
+        : "No había mensajes apartados que reintentar.",
+      r.vencidos ? `${r.vencidos} ya tenían más de 48 h y no se entregan.` : "",
+      r.sinLugar ? `${r.sinLugar} no cupieron: inténtalo cuando la fila se vacíe.` : "",
+    ];
+    return {
+      devueltos: r.devueltos,
+      vencidos: r.vencidos,
+      sin_lugar: r.sinLugar,
+      quedan_apartados: alm.contarApartados(),
+      pendientes: alm.contarPendientes(),
+      mensaje: partes.filter(Boolean).join(" "),
+    };
   }
 }

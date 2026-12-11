@@ -134,6 +134,12 @@ export class ZaCola extends Component {
         if (clave === "respondieron") {
             return { titulo: "Aún nadie contesta", texto: "Cuando un cliente conteste, sube aquí solo y te avisamos. Mientras, escríbele a alguien de la lista." };
         }
+        if (clave === "por_escribir") {
+            return { titulo: "Todo escrito por ahora", texto: "A todos les escribimos y esperan su respuesta. Cuando alguien conteste, sube solo. Mira «Ya les escribimos» para ver quiénes esperan." };
+        }
+        if (clave === "ya_escritos") {
+            return { titulo: "Nadie esperando", texto: "No hay clientes a los que ya les escribimos y estén esperando su respuesta." };
+        }
         if (clave && clave !== "todos") {
             return { titulo: "Nada por aquí", texto: "No hay clientes en «" + this.nombreDelFiltro(clave) + "» por ahora. Prueba con «Todos»." };
         }

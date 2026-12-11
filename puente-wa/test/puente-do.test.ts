@@ -9,7 +9,7 @@ vi.mock("@cloudflare/containers", async () => {
   return { Container: m.ContenedorBase };
 });
 
-import { PuenteWa } from "../src/puente-do";
+import { PENDIENTE_INTENTOS_MAX, PuenteWa } from "../src/puente-do";
 import { derivarTokenContenedor } from "../src/comun";
 import { diarioNuevo } from "../src/vigilancia";
 
@@ -302,19 +302,112 @@ describe("la vigilancia", () => {
     expect(dia).toMatchObject({ latidos: 20, desconectadoSeguidos: 0, sinConexionDesde: null });
   });
 
-  it("caído: primero pide reconectar (barato); a la quinta vigilancia seguida destruye y levanta de cero", async () => {
+  // CAMBIO de sentido (caída de otra instalación de este puente, 24-nov-2026): antes a la QUINTA vigilancia seguida
+  // (≈2,5 min) se destruía el contenedor, aunque estuviera procesando lo atrasado. Ahora: 10 min de gracia tras arrancar, y
+  // el martillo solo tras 10 min sin conexión NI progreso (ver test/vigilancia.test.ts).
+  it("caído desde que arrancó: 10 min de gracia sin tocarlo; si termina la gracia sin conexión ni progreso, el martillo (una vez)", async () => {
     const { d } = await montar();
+    contenedor(d, "cerrada");
+    const reconexiones = () => d.llamadas.filter((l: any) => l.url.endsWith("/reconectar")).length;
+    // Primeros 10 min: el contenedor acaba de arrancar. Ni reconexiones ni martillo.
+    for (let i = 0; i < 20; i++) {
+      await d.vigilar();
+      avanzar(30_000);
+    }
+    expect(reconexiones()).toBe(0);
+    expect(d.paradas).toHaveLength(0);
+    // 10,5 min sin conexión y sin una sola llave de tráfico: ahora sí, el martillo.
+    avanzar(30_000);
+    await d.vigilar();
+    expect(d.paradas).toHaveLength(1);
+    expect(d.arranques).toHaveLength(2);
+    expect((await d.diario()).reiniciosForzados).toBe(1);
+  });
+
+  it("caído tras haber estado conectado (pasada la gracia): primero pide reconectar (lo barato), no destruye", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN); // fuera de la gracia del arranque
     contenedor(d, "cerrada");
     for (let i = 0; i < 4; i++) {
       await d.vigilar();
       avanzar(30_000);
     }
     expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(4);
+    expect(d.paradas).toHaveLength(0); // con la regla vieja, aquí ya lo habría destruido
+  });
+
+  it("si el contenedor tiene un intento de conexión en curso, no le pide otro", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada", { intentoEnCurso: true });
+    await d.vigilar();
+    expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(0);
+  });
+
+  it("caído pasada la gracia: el martillo cae a los 10 min sin progreso y el siguiente espera el doble", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar(); // arranca y conecta
+    avanzar(11 * MIN); // fuera de la gracia
+    contenedor(d, "cerrada");
+    const martillos: number[] = [];
+    const t0 = Date.now();
+    for (let i = 0; i < 2 * 60 * 2; i++) {
+      const antes = d.paradas.length;
+      await d.vigilar();
+      if (d.paradas.length > antes) martillos.push(Math.round((Date.now() - t0) / MIN));
+      avanzar(30_000);
+    }
+    expect(martillos[0]).toBe(10);
+    expect(martillos[1] - martillos[0]).toBe(20);
+    expect(martillos[2] - martillos[1]).toBe(40);
+    expect(martillos).toHaveLength(3); // en 2 horas: 3 martillos (con la regla vieja eran 48)
+  });
+
+  it("ocupado: sin conexión pero con progreso (la sesión escribe tráfico): no se pide reconectar ni se destruye, y el estado lo dice", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada");
+    for (let i = 0; i < 40; i++) {
+      await d.kvLote({ escribir: { [`session-${i}.0`]: "x" } }, "1"); // tráfico real: sesiones de clientes
+      await d.vigilar();
+      avanzar(30_000);
+    }
     expect(d.paradas).toHaveLength(0);
-    await d.vigilar(); // la quinta
-    expect(d.paradas).toHaveLength(1);
-    expect(d.arranques).toHaveLength(2);
-    expect((await d.diario()).reiniciosForzados).toBe(1);
+    expect(d.llamadas.filter((l: any) => l.url.endsWith("/reconectar"))).toHaveLength(0);
+    const e: any = await d.estadoPublico();
+    expect(e.ocupado).toBe(true);
+    expect(e.paciencia).toMatchObject({ reiniciar_sin_progreso_min: 10, reinicios_seguidos: 0, proximo_martillo_tras_min: 10 });
+    expect(e.paciencia.ocupado_desde).toMatch(/^\d{4}-/);
+  });
+
+  it("un contenedor que no contesta a tiempo pero escribe tráfico no se da por muerto", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, null); // no contesta
+    await d.kvLote({ escribir: { "session-1.0": "x" } }, "1");
+    await d.vigilar();
+    expect(d.paradas).toHaveLength(0);
+    expect(((await d.estadoPublico()) as any).ocupado).toBe(true);
+  });
+
+  it("reponer pre-keys NO cuenta como progreso (era justo el bucle)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada");
+    await d.kvLote({ escribir: { "pre-key-1": "x", "pre-key-2": "x", "pre-key-3": "x", "pre-key-4": "x", "pre-key-5": "x" } }, "1");
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).ocupado).toBe(false);
   });
 
   it("el contenedor que ni contesta cuenta como caído", async () => {
@@ -966,24 +1059,23 @@ describe("blindaje: la vigilancia no estorba ni insiste", () => {
     expect(d.paradas).toHaveLength(0);
   });
 
-  it("el martillo espera cada vez más: reiniciar el contenedor a los 2,5 min, luego 5, 10, 20… (nunca un ciclo)", async () => {
+  it("el martillo espera cada vez más: 10, 20, 40 min… (nunca un ciclo); al conectar, vuelve al principio", async () => {
     const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(11 * MIN);
     contenedor(d, "cerrada");
-    const latidosHasta: number[] = [];
-    let latidos = 0;
-    while (latidosHasta.length < 4) {
+    const martillos: number[] = [];
+    const t0 = Date.now();
+    for (let i = 0; i < 4 * 60 * 2; i++) {
       const antes = d.paradas.length;
       await d.vigilar();
+      if (d.paradas.length > antes) martillos.push(Math.round((Date.now() - t0) / MIN));
       avanzar(30_000);
-      latidos += 1;
-      if (d.paradas.length > antes) {
-        latidosHasta.push(latidos);
-        latidos = 0;
-      }
     }
-    expect(latidosHasta).toEqual([5, 10, 20, 40]);
-    expect((await d.diario()).reiniciosSeguidos).toBe(4);
-    // Al conectar, la cuenta vuelve a cero: la próxima caída vuelve a los 2,5 min.
+    expect(martillos.slice(0, 3)).toEqual([10, 30, 70]);
+    expect((await d.diario()).reiniciosSeguidos).toBeGreaterThanOrEqual(3);
+    // Al conectar, la cuenta vuelve a cero.
     contenedor(d, "conectada");
     await d.vigilar();
     expect((await d.diario()).reiniciosSeguidos).toBe(0);
@@ -992,9 +1084,27 @@ describe("blindaje: la vigilancia no estorba ni insiste", () => {
   it("un «Reiniciar» pedido por una persona también borra esa espera", async () => {
     const { d } = await montar();
     contenedor(d, "cerrada");
-    for (let i = 0; i < 6; i++) await d.vigilar();
+    for (let i = 0; i < 22; i++) {
+      await d.vigilar();
+      avanzar(30_000);
+    }
     expect((await d.diario()).reiniciosSeguidos).toBe(1);
     expect((await d.matar()).reiniciosSeguidos).toBe(0);
+  });
+
+  it("si el arranque del contenedor falla, la vigilancia igual sigue (y cuenta lo que ve): no se queda a medias", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    d.paradas.length = 0;
+    await d.destroy();
+    d.fallarArranque = true;
+    avanzar(11 * MIN);
+    await d.vigilar();
+    const dia = await d.diario();
+    expect(dia.ultimoFalloDelLatido).toContain("puerto");
+    expect(dia.latidos).toBe(2);
+    expect(dia.sinConexionDesde).not.toBe(null); // se anotó que no hay conexión
   });
 });
 
@@ -1110,7 +1220,8 @@ describe("mantenimiento", () => {
     contenedor(d);
     await d.vigilar();
     await d.kvLote({ escribir: Object.fromEntries(Array.from({ length: 1100 }, (_, i) => [`pre-key-${i}`, "x"])) }, "1");
-    expect(await d.podar()).toEqual({ borradas: 100, conservadas: 1000 });
+    expect(await d.podar()).toEqual({ borradas: 100, conservadas: 1000, respaldo: { llaves: 100, ultimaPodaEn: expect.any(String) } });
+    expect((await d.diario()).ultimaPoda).toMatchObject({ borradas: 100, motivo: "manual" });
     expect(await d.recifrar()).toMatchObject({ recifradas: 0 });
   });
 
@@ -1118,5 +1229,678 @@ describe("mantenimiento", () => {
     expect(Object.keys(diarioNuevo()).sort()).toEqual(
       expect.arrayContaining(["avisoActivo", "desconectadoSeguidos", "sinConexionDesde", "ultimaConexionVista", "ultimoLatidoEn"]),
     );
+  });
+});
+
+describe("métricas del contenedor (lo que faltó para saber de qué murió un 137)", () => {
+  const metricas = { memoria: { rssMB: 190.5, rssMaximoMB: 205, heapUsadoMB: 88 }, cpu: { porcentaje: 5.1 }, bucle: { retrasoP99Ms: 340 }, reconexionesUltimaHora: 0 };
+
+  it("la vigilancia guarda la última lectura en el diario, y el estado la muestra aunque el contenedor ya no conteste", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada", { metricas });
+    await d.vigilar();
+    expect((await d.diario()).ultimasMetricas).toMatchObject({ rssMB: 190.5, rssMaximoMB: 205, heapUsadoMB: 88, cpuPorcentaje: 5.1, retrasoBucleMs: 340 });
+    const vivo = await d.estadoPublico();
+    expect((vivo.contenedor as any).metricas).toEqual(metricas);
+
+    contenedor(d, null); // ya no contesta
+    const mudo = await d.estadoPublico();
+    expect(mudo.ultimas_metricas).toMatchObject({ rssMB: 190.5, rssMaximoMB: 205 });
+  });
+
+  it("al morir el contenedor, el log dice cuánta memoria llevaba (el 137 no lo dice)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada", { metricas });
+    await d.vigilar();
+    await d.destroy();
+    const lineas = (console.log as any).mock.calls.map((c: unknown[]) => String(c[0]));
+    expect(lineas.some((l: string) => l.startsWith("contenedor abajo: código 137") && l.includes("última memoria 190.5 MB (pico 205 MB)"))).toBe(true);
+  });
+
+  it("sin métricas (un contenedor que no las trae todavía) todo sigue igual", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect((await d.diario()).ultimasMetricas).toBe(null);
+    expect((await d.estadoPublico()).ultimas_metricas).toBe(null);
+  });
+});
+
+describe("salidas propias del contenedor (códigos 75 y 76)", () => {
+  it("las dice con palabras, las cuenta aparte y la vigilancia lo vuelve a levantar con época nueva (sin QR)", async () => {
+    const { d, ctx } = await montar();
+    contenedor(d);
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+
+    await d.morir(75, "exit");
+    const diario = await d.diario();
+    expect(diario.ultimaSalida).toContain("código 75");
+    expect(diario.ultimaSalida).toContain("la sesión no se pudo guardar");
+    expect(diario.salidasPropias).toBe(1);
+    expect(diario.ultimaSalidaPropia).toMatchObject({ codigo: 75, motivo: expect.stringContaining("salida propia") });
+    expect(ctx.container.running).toBe(false);
+
+    avanzar(30_000);
+    await d.vigilar(); // ≤ 30 s después
+    expect(ctx.container.running).toBe(true);
+    expect(d.arranques).toHaveLength(2);
+    expect(d.arranques[1].envVars.PUENTE_EPOCA).toBe("2");
+    expect(ctx.storage.kv.get("epoca")).toBe(2);
+
+    await d.morir(76, "exit");
+    expect((await d.diario()).salidasPropias).toBe(2);
+    expect((await d.diario()).ultimaSalidaPropia?.codigo).toBe(76);
+    const e = await d.estadoPublico();
+    expect((e.latido as any).salidasPropias).toBe(2);
+    expect((e.latido as any).ultimaSalidaPropia).toMatchObject({ codigo: 76 });
+  });
+
+  it("una muerte común (137, SIGTERM) NO cuenta como salida propia", async () => {
+    const { d } = await montar();
+    contenedor(d);
+    await d.vigilar();
+    await d.morir(137, "runtime_signal");
+    await d.morir(0, "exit");
+    const diario = await d.diario();
+    expect(diario.salidasPropias).toBe(0);
+    expect(diario.ultimaSalidaPropia).toBe(null);
+    expect(diario.ultimaSalida).toBe("código 137 · runtime_signal");
+  });
+
+  it("un diario guardado por una versión anterior (sin esos campos) se lee sin NaN", async () => {
+    const { d, ctx } = await montar();
+    await ctx.storage.put("diario", { latidos: 4 });
+    contenedor(d);
+    await d.vigilar();
+    await d.morir(75, "exit");
+    expect((await d.diario()).salidasPropias).toBe(1);
+  });
+});
+
+describe("un solo arranque a la vez: la época del contenedor es SIEMPRE la vigente", () => {
+  it("dos pedidos casi juntos con el contenedor apagado (uno arranca por la librería): UN arranque, y sus escrituras pasan", async () => {
+    const { d, ctx } = await montar();
+    d.imitarLibreria = true; // containerFetch arranca solo, como la librería real
+    contenedor(d, "conectada");
+    // El QR va directo a containerFetch (lo arranca la librería); la foto pasa por #arrancar (sube la época).
+    const [foto, qr] = await Promise.all([d.fotoPerfil(JSON.stringify({ para: "60261919" })), d.qr()]);
+    expect(foto.status).toBe(200);
+    expect(qr.status).toBe(200);
+    expect(d.arranques).toHaveLength(1);
+    const delContenedor = d.arranques[0].envVars.PUENTE_EPOCA;
+    expect(Number(delContenedor)).toBeGreaterThanOrEqual(1); // hubo época nueva
+    expect(delContenedor).toBe(String(ctx.storage.kv.get("epoca"))); // y es la que el Durable Object reconoce
+    expect(await d.kvSet("creds", "{}", delContenedor)).toEqual({ ok: true });
+  });
+
+  it("dos arranques pedidos por el Durable Object a la vez (vigilancia y envío): uno solo, con una sola época nueva", async () => {
+    const { d, ctx } = await montar();
+    d.imitarLibreria = true;
+    contenedor(d, "conectada");
+    await Promise.all([d.vigilar(), d.fotoPerfil(JSON.stringify({ para: "60261919" })), d.fotoPerfil(JSON.stringify({ para: "60262020" }))]);
+    expect(d.arranques.map((a: any) => a.envVars.PUENTE_EPOCA)).toEqual(["1"]);
+    expect(ctx.storage.kv.get("epoca")).toBe(1);
+    expect((await d.diario()).arranquesContenedor).toBe(1);
+  });
+
+  it("un reinicio a propósito espera al arranque en curso y hace el suyo: el último contenedor tiene la última época", async () => {
+    const { d, ctx } = await montar();
+    d.imitarLibreria = true;
+    contenedor(d, "conectada");
+    await Promise.all([d.fotoPerfil(JSON.stringify({ para: "60261919" })), d.matar()]);
+    const epocas = d.arranques.map((a: any) => a.envVars.PUENTE_EPOCA);
+    expect(ctx.container.running).toBe(true);
+    expect(epocas.at(-1)).toBe(String(ctx.storage.kv.get("epoca")));
+    expect(await d.kvSet("creds", "{}", epocas.at(-1))).toEqual({ ok: true });
+  });
+
+  it("apagado: la librería no puede arrancarlo por su cuenta (containerFetch contesta 500, no enciende nada)", async () => {
+    const { d } = await montar({ PUENTE_ACTIVO: "off" });
+    d.imitarLibreria = true;
+    const r = await d.containerFetch("http://contenedor/estado");
+    expect(r.status).toBe(500);
+    expect(d.arranques).toHaveLength(0);
+  });
+
+  it("un arranque que falla no deja el candado puesto: el siguiente pedido lo intenta de nuevo", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    d.fallarArranque = true;
+    await expect(d.fotoPerfil(JSON.stringify({ para: "60261919" }))).resolves.toMatchObject({ status: 502 });
+    d.fallarArranque = false;
+    expect((await d.fotoPerfil(JSON.stringify({ para: "60261919" }))).status).toBe(200);
+    expect(d.arranques).toHaveLength(1);
+  });
+});
+
+describe("detector de «conectado pero sordo» (src/sordera.ts)", () => {
+  const conAvisos = { TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT: "-100777" };
+  const avisos = () =>
+    telegram.mock.calls.filter((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/")).map((c: any[]) => JSON.parse(String(c[1].body)).text as string);
+
+  it("a las 3 de la mañana: reinicia una vez y avisa; si sigue sordo pide el QR (sin reiniciar más); al volver, lo dice", async () => {
+    vi.setSystemTime(Date.UTC(2026, 9, 10, 8, 0, 0)); // 3:00 a. m. en Panamá: fuera de horario
+    const { d, ctx } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar(); // época 1, conectado
+    expect(await d.anotarIlegibles(5, "1")).toEqual({ ok: true });
+    await d.vigilar();
+    expect(d.arranques.map((a: any) => a.envVars.PUENTE_EPOCA)).toEqual(["1", "2"]); // reinicio con época nueva
+    expect(avisos()).toHaveLength(1);
+    expect(avisos()[0]).toContain("NO puede abrir los mensajes");
+    expect(avisos()[0]).toContain("D'CASA");
+    expect((await d.diario()).sordera).toMatchObject({ reinicios: 1 });
+
+    avanzar(2 * MIN);
+    await d.anotarIlegibles(6, String(ctx.storage.kv.get("epoca")));
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(2); // no reinicia otra vez: sería un bucle
+    expect(avisos()).toHaveLength(2);
+    expect(avisos()[1]).toContain("Hace falta vincular con QR de nuevo");
+    expect(avisos()[1]).toContain("Conexiones");
+    const e: any = await d.estadoPublico();
+    // lo que se MUESTRA es la ventana entera (10 min): los 5 de antes del reinicio y los 6 de después
+    expect(e.lectura).toMatchObject({ ilegibles: 11, legibles: 0, reinicios_por_sordera: 1, pide_qr: true, umbral: { ilegibles: 5, minutos: 10 } });
+
+    avanzar(3 * MIN);
+    await d.anotarIlegibles(5, String(ctx.storage.kv.get("epoca")));
+    await d.vigilar();
+    expect(avisos()).toHaveLength(2); // dentro del reaviso: no insiste
+
+    avanzar(15 * MIN); // un rato entero sin ilegibles
+    await d.vigilar();
+    expect(avisos()).toHaveLength(3);
+    expect(avisos()[2]).toContain("volvió a leer");
+    expect((await d.diario()).sordera).toMatchObject({ reinicioEn: null, avisoQrEn: null, reinicios: 1 });
+  });
+
+  it("si llegan más mensajes legibles que ilegibles, no es sordera (un cliente con el teléfono nuevo)", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    for (let i = 0; i < 6; i++) await d.marcarEntrante(`5076026191${i}`);
+    await d.anotarIlegibles(5, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+    expect(avisos()).toHaveLength(0);
+  });
+
+  it("menos del umbral tampoco", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.anotarIlegibles(4, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+  });
+
+  it("la cuenta de un contenedor con la época vieja no se anota (409)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(await d.anotarIlegibles(50, "0")).toMatchObject({ ok: false, status: 409 });
+    expect(((await d.estadoPublico()) as any).lectura.ilegibles).toBe(0);
+  });
+
+  it("SORDERA_ILEGIBLES y SORDERA_MINUTOS se leen de las variables", async () => {
+    const { d } = await montar({ SORDERA_ILEGIBLES: "3", SORDERA_MINUTOS: "20" });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.anotarIlegibles(3, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(2);
+    expect(((await d.estadoPublico()) as any).lectura.umbral).toEqual({ ilegibles: 3, minutos: 20 });
+  });
+
+  it("lo entregado a Juan se cuenta en la lectura: del router y de los pendientes que se reintentan", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.anotarEntregado();
+    await d.encolarPendiente('{"id_mensaje":"P1","de":"50760261919","propio":false}');
+    await d.vigilar(); // la vigilancia reintenta el pendiente y Juan lo recibe
+    expect(((await d.estadoPublico()) as any).lectura.entregados_a_juan).toBe(2);
+  });
+
+  it("nada de esto cuenta al VIGILAR un puente apagado ni sin sesión vinculada (no hay nada que leer)", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "esperando-qr");
+    await d.vigilar();
+    await d.anotarIlegibles(50, "1");
+    await d.vigilar();
+    expect(d.arranques).toHaveLength(1);
+    expect(avisos().filter((t) => t.includes("NO puede abrir"))).toHaveLength(0);
+  });
+});
+
+describe("actividad de la sesión (lo que escribió, visto desde el Durable Object)", () => {
+  it("cada escritura de llaves se cuenta por clase (nunca el valor) y solo la del contenedor vigente", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(await d.kvLote({ escribir: { "pre-key-1": "S1", "pre-key-2": "S2" } }, "1")).toMatchObject({ ok: true });
+    await d.kvLote({ escribir: { "session-507.0": "SECRETO" }, borrar: ["pre-key-1"] }, "1");
+    await d.kvSet("creds", "{}", "1");
+    await d.kvDel("session-507.0", "1");
+    await d.kvLote({ escribir: { "pre-key-9": "x" } }, "7"); // época vieja: 409, no cuenta
+    const e = (await d.estadoPublico()) as any;
+    expect(e.actividad.ultimos_15_min).toMatchObject({ preKeysNuevas: 2, preKeysUsadas: 1, trafico: 2, creds: 1, lotesSoloPreKeys: 1 });
+    expect(e.actividad.ultimo_progreso).toMatch(/^\d{4}-/);
+    expect(JSON.stringify(e)).not.toContain("SECRETO");
+  });
+
+  it("un mensaje de un cliente cuenta como progreso y marca el último mensaje", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).actividad.ultimo_progreso).toBe(null);
+    await d.marcarEntrante("50760261919");
+    avanzar(7 * MIN);
+    const a = ((await d.estadoPublico()) as any).actividad;
+    expect(a.ultimos_15_min.entrantes).toBe(1);
+    expect(a.ultimo_progreso).toBe(new Date(T0).toISOString());
+    expect(a.minutos_sin_mensajes_de_clientes).toBe(7);
+  });
+});
+
+describe("enviar: id_envio y envío dudoso", () => {
+  const conId = (id: string, para = "60261919", chunks = ["a", "b"]) => JSON.stringify({ para, chunks, id_envio: id });
+  const aEnviar = (d: Do) => d.llamadas.filter((l: any) => l.url.endsWith("/enviar"));
+  async function listo(env: Record<string, unknown> = {}) {
+    const m = await montar(env);
+    contenedor(m.d, "conectada");
+    await m.d.vigilar();
+    return m;
+  }
+
+  it("el mismo id_envio otra vez devuelve el primer resultado sin reenviar ni gastar cupo", async () => {
+    const { d } = await listo({ LIMITE_POR_DIA: "2", LIMITE_POR_MINUTO: "60" });
+    const a = await d.enviar(conId("turno-1-0-0"));
+    const b = await d.enviar(conId("turno-1-0-0"));
+    expect(a.status).toBe(200);
+    expect(b).toEqual({ status: 200, cuerpo: { ...(a.cuerpo as object), repetido: true } });
+    expect(aEnviar(d)).toHaveLength(1);
+    expect(((await d.estadoPublico()) as any).cuotas.ultimas_24h).toBe(2);
+  });
+
+  it("sin id_envio (como llaman Juan y Odoo hoy) todo funciona igual: cada pedido sale", async () => {
+    const { d } = await listo();
+    const sin = JSON.stringify({ para: "60261919", chunks: ["a"] });
+    await d.enviar(sin);
+    await d.enviar(sin);
+    expect(aEnviar(d)).toHaveLength(2);
+  });
+
+  it("dos a la vez con el mismo id: solo uno llega al contenedor", async () => {
+    const { d } = await listo();
+    d.manejador = async () => {
+      await asentar();
+      return jsonResp({ ok: true, ids: ["A", "B"], enviados: { chunks: 2, medios: 0 } });
+    };
+    const [a, b] = await Promise.all([d.enviar(conId("doble")), d.enviar(conId("doble"))]);
+    expect(aEnviar(d)).toHaveLength(1);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect((b.cuerpo as any).repetido).toBe(true);
+  });
+
+  it("lo que seguro no salió (sin conexión, tope) no se recuerda: el mismo id se puede reintentar", async () => {
+    const { d } = await listo();
+    d.manejador = () => jsonResp({ error: "No hay conexión con WhatsApp.", estado: "cerrada" }, 409);
+    expect((await d.enviar(conId("reintento"))).status).toBe(409);
+    contenedor(d, "conectada");
+    const r = await d.enviar(conId("reintento"));
+    expect(r.status).toBe(200);
+    expect((r.cuerpo as any).repetido).toBeUndefined();
+  });
+
+  it("pasados 15 min, el mismo id es otro pedido", async () => {
+    const { d } = await listo();
+    await d.enviar(conId("viejo"));
+    avanzar(16 * MIN);
+    await d.enviar(conId("viejo"));
+    expect(aEnviar(d)).toHaveLength(2);
+  });
+
+  it("envío dudoso del contenedor: pasa tal cual (Juan no repite), cuenta en los topes, anota su id y se recuerda", async () => {
+    const { d } = await listo({ LIMITE_POR_DIA: "2", LIMITE_POR_MINUTO: "60" });
+    d.manejador = () =>
+      jsonResp({ ok: false, dudoso: true, id_dudoso: "D1", error: "kvLote → 503", ids: [], enviados: { chunks: 0, medios: 0 }, parcial: false }, 502);
+    const r = await d.enviar(conId("dudoso"));
+    expect(r).toMatchObject({ status: 502, cuerpo: { dudoso: true, id_dudoso: "D1" } });
+    expect((await d.enviadosRecientes()).map((e: any) => e.id)).toContain("D1"); // su eco no se toma por la vendedora
+    contenedor(d, "conectada");
+    expect((await d.enviar(conId("dudoso"))).cuerpo).toMatchObject({ dudoso: true, repetido: true });
+    // 1 (el dudoso) + 2 > 2: el dudoso cuenta como enviado
+    expect((await d.enviar(conId("otro", "60262020"))).status).toBe(429);
+  });
+
+  it("si el contenedor se corta a mitad: 502 dudoso; si ni arrancó: 503, que sí se puede reintentar", async () => {
+    const { d, ctx } = await listo();
+    d.manejador = () => {
+      throw new Error("conexión rota");
+    };
+    expect(await d.enviar(conId("corte"))).toMatchObject({ status: 502, cuerpo: { dudoso: true } });
+    ctx.container.running = false;
+    d.fallarArranque = true;
+    expect(await d.enviar(conId("sin-arrancar"))).toMatchObject({ status: 503, cuerpo: { reintentar_en_s: 30 } });
+    expect(aEnviar(d)).toHaveLength(1);
+  });
+
+  it("un id_envio con forma rara es 400", async () => {
+    const { d } = await listo();
+    expect((await d.enviar(conId("con espacios"))).status).toBe(400);
+  });
+});
+
+describe("pendientes que no entran nunca se apartan (no tapan la cola)", () => {
+  function juanQueRechaza(malo: string) {
+    const recibidos: string[] = [];
+    return {
+      recibidos,
+      fetch: vi.fn(async (r: Request) => {
+        const t = await r.text();
+        recibidos.push(t);
+        return new Response("{}", { status: t.includes(malo) ? 500 : 200 });
+      }),
+    };
+  }
+
+  it(`uno que falla ${PENDIENTE_INTENTOS_MAX} veces mientras otro sí entra se aparta; el de detrás llega`, async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN); // más que la espera más larga entre intentos
+    }
+    expect(juan.recibidos).toContain('{"id_mensaje":"B"}');
+    const e: any = await d.estadoPublico();
+    expect(e.pendientes).toBe(0);
+    expect(e.pendientes_apartados).toBe(1);
+  });
+
+  it("con Juan caído no se aparta nada (no es culpa del mensaje)", async () => {
+    const juan = juanFalso(503);
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX + 2; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN);
+    }
+    const e: any = await d.estadoPublico();
+    expect(e.pendientes).toBe(2);
+    expect(e.pendientes_apartados).toBe(0);
+  });
+
+  it("un pendiente que falla pero no llega al máximo sigue tapando a los de detrás (en orden), como siempre", async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    await vigilarAvanzando(d);
+    expect(juan.recibidos.length).toBeGreaterThan(0);
+    expect(juan.recibidos.every((t) => t === '{"id_mensaje":"A"}')).toBe(true); // B espera su turno (solo se intentó A)
+    expect(((await d.estadoPublico()) as any).pendientes).toBe(2);
+  });
+
+  it("reintentar a mano: el apartado vuelve a la cola, la próxima vigilancia se lo entrega a Juan y repetirlo no hace nada", async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A","de":"50760001111","texto":"dato de cliente"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN);
+    }
+    expect(((await d.estadoPublico()) as any).pendientes_apartados).toBe(1);
+
+    // Lo que se puede ver: id, cuánto hace e intentos. Nada del mensaje ni del número.
+    const lista = await d.apartados();
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({ intentos: PENDIENTE_INTENTOS_MAX, vencido: false });
+    expect(JSON.stringify(lista)).not.toMatch(/dato de cliente|50760001111|id_mensaje/);
+
+    // Juan ya lo acepta (se arregló lo que fallaba): a mano vuelve a la cola…
+    juan.fetch.mockImplementation(async (r: Request) => {
+      juan.recibidos.push(await r.text());
+      return new Response("{}", { status: 200 });
+    });
+    const r = await d.reintentarApartados();
+    expect(r).toMatchObject({ devueltos: 1, vencidos: 0, sin_lugar: 0, quedan_apartados: 0, pendientes: 1 });
+    expect(r.mensaje).toContain("menos de un minuto");
+    expect(JSON.stringify(r)).not.toMatch(/dato de cliente|50760001111/);
+    // …y la próxima vigilancia se lo entrega, sin esperar la espera creciente que traía.
+    juan.recibidos.length = 0;
+    await vigilarAvanzando(d);
+    expect(juan.recibidos).toEqual(['{"id_mensaje":"A","de":"50760001111","texto":"dato de cliente"}']);
+    const e: any = await d.estadoPublico();
+    expect([e.pendientes, e.pendientes_apartados]).toEqual([0, 0]);
+
+    // Idempotente.
+    expect(await d.reintentarApartados()).toMatchObject({ devueltos: 0, quedan_apartados: 0, mensaje: "No había mensajes apartados que reintentar." });
+  });
+
+  it("reintentar a mano nunca escribe el mensaje ni el número en los registros", async () => {
+    const juan = juanQueRechaza('"A"');
+    const { d } = await montar({ JUAN: juan });
+    contenedor(d);
+    await d.encolarPendiente('{"id_mensaje":"A","de":"50760001111","texto":"dato de cliente"}');
+    await d.encolarPendiente('{"id_mensaje":"B"}');
+    for (let i = 0; i < PENDIENTE_INTENTOS_MAX; i++) {
+      await vigilarAvanzando(d);
+      avanzar(11 * MIN);
+    }
+    await d.reintentarApartados();
+    const registros = [...(console.log as any).mock.calls, ...(console.error as any).mock.calls].flat().map(String).join("\n");
+    expect(registros).toContain("devuelto(s) a la cola a mano");
+    expect(registros).not.toMatch(/dato de cliente|50760001111/);
+  });
+});
+
+describe("alarmas (src/alarmas.ts) desde la vigilancia", () => {
+  const conAvisos = { TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT: "-100777" };
+  const avisos = () =>
+    telegram.mock.calls.filter((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/")).map((c: any[]) => JSON.parse(String(c[1].body)).text as string);
+
+  it("«solo pre-keys»: tres ráfagas de pre-keys en 15 min y ni un mensaje → avisa; al volver el tráfico, avisa que se recuperó", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    for (let i = 0; i < 3; i++) {
+      await d.kvLote({ escribir: { [`pre-key-${100 + i}`]: "x" } }, "1");
+      avanzar(2 * MIN);
+    }
+    await d.vigilar();
+    expect(avisos().some((t) => t.includes("solo reponiendo llaves"))).toBe(true);
+    expect(((await d.estadoPublico()) as any).alarmas.solo_prekeys.activo).toBe(true);
+    await d.kvLote({ escribir: { "session-1.0": "x" } }, "1");
+    avanzar(30_000);
+    await d.vigilar();
+    expect(avisos().some((t) => t.includes("volvió a procesar mensajes"))).toBe(true);
+  });
+
+  it("«bucle»: 4 arranques en una hora avisan, con la salida y la memoria; con 3 no", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada", { metricas: { memoria: { rssMB: 240, rssMaximoMB: 248 }, cpu: {}, bucle: {}, reconexionesUltimaHora: 0 } });
+    await d.vigilar();
+    for (let i = 0; i < 2; i++) {
+      await d.morir(137, "runtime_signal");
+      avanzar(30_000);
+      await d.vigilar();
+    }
+    expect(((await d.estadoPublico()) as any).latido.arranquesUltimaHora).toBe(3);
+    expect(avisos().filter((t) => t.includes("se reinició"))).toHaveLength(0);
+    await d.morir(137, "runtime_signal");
+    avanzar(30_000);
+    await d.vigilar();
+    const aviso = avisos().find((t) => t.includes("se reinició 4 veces"));
+    expect(aviso).toBeDefined();
+    expect(aviso).toContain("137");
+    expect(aviso).toContain("248 MB");
+    expect(aviso).toContain("D'CASA");
+  });
+
+  it("los arranques de más de una hora ya no cuentan", async () => {
+    const { d } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    for (let i = 0; i < 3; i++) {
+      await d.morir(137, "x");
+      await d.vigilar();
+    }
+    avanzar(61 * MIN);
+    expect(((await d.estadoPublico()) as any).latido.arranquesUltimaHora).toBe(0);
+  });
+
+  it("«sin mensajes» viene apagada: horas sin que escriba nadie no avisan nada", async () => {
+    vi.setSystemTime(Date.UTC(2026, 9, 12, 15, 0, 0)); // lunes 10:00 en Panamá
+    const { d } = await montar({ ...conAvisos, HORARIO_INICIO: "08:00", HORARIO_FIN: "17:00", HORARIO_DIAS: "0,1,2,3,4,5,6" });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(5 * HORA);
+    await d.vigilar();
+    expect(avisos().filter((t) => t.includes("No entra ningún mensaje"))).toHaveLength(0);
+  });
+
+  it("encendida (ALERTA_SIN_MENSAJES_MINUTOS) y en horario, avisa a la hora sin mensajes de clientes", async () => {
+    vi.setSystemTime(Date.UTC(2026, 9, 12, 13, 0, 0)); // lunes 08:00 en Panamá: acaba de abrir
+    const { d } = await montar({
+      ...conAvisos,
+      ALERTA_SIN_MENSAJES_MINUTOS: "60",
+      HORARIO_INICIO: "08:00",
+      HORARIO_FIN: "17:00",
+      HORARIO_DIAS: "0,1,2,3,4,5,6",
+    });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    avanzar(61 * MIN);
+    await d.vigilar();
+    expect(avisos().filter((t) => t.includes("No entra ningún mensaje de clientes"))).toHaveLength(1);
+    avanzar(MIN);
+    await d.marcarEntrante("50760261919");
+    avanzar(30_000);
+    await d.vigilar();
+    expect(avisos().some((t) => t.includes("Volvieron a entrar mensajes de clientes"))).toBe(true);
+  });
+
+  it("el chat de los avisos también puede llamarse ALERTA_TELEGRAM_CHAT_ID (como en el Worker de Juan)", async () => {
+    const { d } = await montar({ TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT_ID: "-100888" });
+    contenedor(d, "conectada");
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).aviso_telegram).toMatchObject({ configurado: true });
+    await d.anotarIlegibles(5, "1");
+    await d.vigilar(); // sordera: avisa
+    const envio = telegram.mock.calls.find((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/"));
+    expect(JSON.parse(String((envio as any)[1].body)).chat_id).toBe("-100888");
+  });
+});
+
+describe("poda automática de pre-keys (src/poda.ts) desde la vigilancia", () => {
+  const conAvisos = { TELEGRAM_BOT_TOKEN_JUAN: "123456:token-falso-de-prueba", ALERTA_TELEGRAM_CHAT: "-100777" };
+  const avisos = () =>
+    telegram.mock.calls.filter((c: any[]) => String(c[0]).startsWith("https://api.telegram.org/")).map((c: any[]) => JSON.parse(String(c[1].body)).text as string);
+  const inflar = async (d: Do, total: number) => {
+    await d.kvLote({ escribir: Object.fromEntries(Array.from({ length: total }, (_, i) => [`pre-key-${i + 1}`, "x"])) }, "1");
+  };
+
+  it("de rutina: con el canal sano y más de 2.000, deja las 1.000 más nuevas con respaldo; con menos, nada", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await inflar(d, 1500);
+    avanzar(2 * HORA);
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).poda.ultima).toBe(null); // 1.500 < 2.000: no toca
+    await inflar(d, 2600);
+    avanzar(2 * HORA);
+    await d.vigilar();
+    const e: any = await d.estadoPublico();
+    expect(e.poda.ultima).toMatchObject({ borradas: 1600, motivo: "semanal" });
+    expect(e.poda.respaldo.llaves).toBe(1600);
+    expect(e.sesion.preKeys).toBe(1000);
+    // y se puede deshacer
+    expect(await d.deshacerPoda()).toMatchObject({ restauradas: 1600 });
+  });
+
+  it("no poda si el canal no está sano (la rutina espera a que conecte)", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await inflar(d, 2600);
+    contenedor(d, "cerrada");
+    avanzar(2 * HORA);
+    await d.vigilar();
+    expect(((await d.estadoPublico()) as any).poda.ultima).toBe(null);
+  });
+
+  it("de emergencia: tras media hora en la firma «solo pre-keys» y con demasiadas, poda y avisa (sin pedir QR)", async () => {
+    const { d, ctx } = await montar(conAvisos);
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await inflar(d, 2600);
+    avanzar(11 * MIN);
+    contenedor(d, "cerrada");
+    // el bucle: ráfagas de 5 pre-keys cada 2 min, ni un mensaje, durante 45 min (el contenedor puede reiniciarse: otra época)
+    for (let i = 0; i < 23; i++) {
+      const epoca = String(ctx.storage.kv.get("epoca"));
+      await d.kvLote({ escribir: Object.fromEntries(Array.from({ length: 5 }, (_, j) => [`pre-key-${3000 + i * 5 + j}`, "x"])) }, epoca);
+      avanzar(2 * MIN);
+      await d.vigilar();
+    }
+    const e: any = await d.estadoPublico();
+    expect(e.poda.ultima).toMatchObject({ motivo: "emergencia" });
+    expect(e.sesion.preKeys).toBeLessThan(1100); // las 1.000 más nuevas + lo que el bucle siguió escribiendo después
+    expect(avisos().some((t) => t.includes("se limpiaron") && t.includes("No hay que escanear el QR"))).toBe(true);
+    expect(e.sesion.vinculado).toBe(false); // nunca tocó creds (aquí ni había)
+  });
+
+  it("la poda no toca creds ni sesiones: la identidad del dispositivo queda intacta", async () => {
+    const { d } = await montar();
+    contenedor(d, "conectada");
+    await d.vigilar();
+    await d.kvSet("creds", '{"me":{"id":"x"}}', "1");
+    await d.kvLote({ escribir: { "session-1.0": "S", "lid-mapping-1": "L" } }, "1");
+    await inflar(d, 2600);
+    avanzar(2 * HORA);
+    await d.vigilar();
+    expect(await d.kvGet("creds")).toBe('{"me":{"id":"x"}}');
+    expect(await d.kvGet("session-1.0")).toBe("S");
+    expect(await d.kvGet("lid-mapping-1")).toBe("L");
+  });
+});
+
+describe("el QR cuando el contenedor tarda en contestar (justo después de escanear)", () => {
+  async function conQrMudo() {
+    const m = await montar();
+    m.d.manejador = (u: URL) => (u.pathname === "/qr" ? new Promise<Response>(() => {}) : jsonResp({ conexion: "conectada" }));
+    return m;
+  }
+  const esperar = async (p: Promise<{ status: number; cuerpo: unknown }>) => {
+    await vi.advanceTimersByTimeAsync(4100);
+    return p;
+  };
+
+  it("sin sesión guardada: «arrancando» a secas", async () => {
+    const { d } = await conQrMudo();
+    expect(await esperar(d.qr())).toEqual({ status: 202, cuerpo: { qr: null, estado: "arrancando" } });
+  });
+
+  it("con sesión guardada (se está instalando): sigue diciendo «arrancando» (el panel no conoce otra palabra) y suma ocupado:true", async () => {
+    const { d } = await conQrMudo();
+    await d.kvSet("creds", '{"me":{"id":"x"}}', "0");
+    expect(await esperar(d.qr())).toEqual({ status: 202, cuerpo: { qr: null, estado: "arrancando", ocupado: true } });
+  });
+
+  it("si el contenedor contesta, el QR sale tal cual y sin el dato nuevo", async () => {
+    const { d } = await montar();
+    contenedor(d, "esperando-qr");
+    expect(await d.qr()).toMatchObject({ status: 200, cuerpo: { qr: "data:image/png;base64,QQQ" } });
   });
 });

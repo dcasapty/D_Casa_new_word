@@ -162,7 +162,7 @@ class TestRafagaEnviar(RafagaCase):
         self.assertTrue(res['enviado'] and not res['ya_estaba'])
         envio = self.envios()[0]
         self.assertEqual((envio['canal'], envio['texto'].startswith(TEXTO)), ('whatsapp_qr', True))
-        self.assertIn('responde BAJA', envio['texto'])
+        self.assertNotIn('BAJA', envio['texto'])
         self.assertEqual((caso.etapa, res['tanda']['enviados'], res['tanda']['quedan']), ('contactado', 1, 19))
         self.assertEqual((res['hora']['enviados'], res['hora']['quedan'], res['hora']['tope']), (1, 4, 5))
         evento = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'rafaga')])
