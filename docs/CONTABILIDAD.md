@@ -191,6 +191,12 @@ Lo que hay que saber:
 
 - **Envíos › Envíos por pagar** (Gerencia y contabilidad): la lista con «Por pagar» y «Pagados», agrupable por chofer.
   «Pagar al chofer» abre una ventana para **escoger o confirmar el chofer** (de fábrica, el de siempre) y paga.
+  Con el módulo `dcasa_choferes_cuentas`, si el pedido lo entregó un chofer de la pantalla `/choferes` que tiene su
+  «Contacto para pagarle» ligado, la ventana **propone** a ese contacto (se puede cambiar; nunca paga solo). Si el viaje
+  va en camino, salió «No estuvo en casa» o «Se devolvió», o no hubo viaje de chofer, no propone nada y sale el de
+  siempre; en un viaje fallido la ventana muestra el estado y la nota del chofer y **decide Gerencia**. **Envíos ›
+  Cuenta por chofer** (los mismos permisos) suma, por chofer y fechas, lo entregado, lo por pagar y lo ya pagado. Ver
+  [CHOFERES.md](CHOFERES.md#ligar-la-deuda-al-chofer-dcasa_choferes_cuentas).
 - **Telegram**: al despachar le llega a quien puede pagar (y tiene su Telegram vinculado a Brian) la tarjeta con
   «Permitir» y «Rechazar», al chofer de siempre. Sale **después** de guardar la entrega (Telegram no la retiene). Si lo
   llevó otro chofer: «Rechazar» y pagarlo desde la pantalla.

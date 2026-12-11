@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La cuenta por chofer la ven Gerencia y contabilidad (los mismos que pagan el envío al chofer): cada quien, la de
+         las empresas del usuario. El chofer (que no es usuario de Odoo) y las vendedoras no tienen acceso. -->
+    <record id="regla_chofer_cuenta_empresa" model="ir.rule">
+        <field name="name">Cuenta por chofer: de las empresas del usuario</field>
+        <field name="model_id" ref="model_dcasa_chofer_cuenta"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>
