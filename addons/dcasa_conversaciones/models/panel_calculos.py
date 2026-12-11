@@ -9,6 +9,8 @@ import re
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
 
+from .horario import MESES
+
 # Dominios desde los que el puente de WhatsApp descarga las fotos y documentos (MEDIOS_HOSTS_PERMITIDOS del puente).
 DOMINIOS_DEL_PUENTE = ('dcasapty.com', 'dcasapty.workers.dev')
 # 90 días y 12 meses: para medir en más tiempo (pedido de la dueña, 2026-11-03).
@@ -19,6 +21,19 @@ DIAS_DEL_PERIODO = {'hoy': 1, '7_dias': 7, '30_dias': 30, '90_dias': 90, '12_mes
 # Una venta se le atribuye al asistente si habló con el cliente en los 30 días antes de la factura (decisión de la
 # dueña, 2026-11-03).
 VENTANA_DE_ATRIBUCION_DIAS = 30
+
+# El Resumen por rango (pedido de la dueña, 2026-12-11): además de los periodos de arriba, ayer, este mes, el mes
+# pasado, un mes cualquiera y un «desde / hasta». ``PERIODOS`` no cambia: lo usan la tabla de la tasa de cierre y el
+# Reparto, que comparan siempre los mismos periodos.
+PERIODOS_EXTRA = ('ayer', 'este_mes', 'mes_pasado', 'mes', 'rango')
+PERIODOS_DEL_RESUMEN = PERIODOS + PERIODOS_EXTRA
+# Lo que Brian puede pedir con un nombre (los dos últimos necesitan fechas: ``mes`` o ``desde``/``hasta``).
+PERIODOS_CON_NOMBRE = ('hoy', 'ayer', '7_dias', '30_dias', '90_dias', '12_meses', 'este_mes', 'mes_pasado')
+NOMBRES_PERIODO_EXTRA = {'ayer': 'Ayer', 'este_mes': 'Este mes', 'mes_pasado': 'Mes pasado'}
+# El rango más largo que se puede mirar (un año y un día: cabe «los últimos 12 meses» y un año bisiesto).
+MAX_DIAS_DEL_RANGO = 366
+# Hasta aquí, una barra por día; más largo, una por mes.
+DIAS_EN_BARRAS = 62
 
 
 def url_descargable_por_el_puente(url):
@@ -326,3 +341,130 @@ def fecha_de_iso(texto):
 
 def mes_de(fecha):
     return fecha.strftime('%Y-%m') if isinstance(fecha, (date, datetime)) else None
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# El rango del Resumen (hoy, ayer, un mes, «desde / hasta»…) y la serie por día o por mes
+# ----------------------------------------------------------------------------------------------------------------
+
+class RangoInvalido(ValueError):
+    """El periodo pedido no se puede mirar. El texto ya está escrito para una persona (en español sencillo)."""
+
+
+def _texto_de_fecha(dia):
+    return f'{dia.day} de {MESES[dia.month - 1]} de {dia.year}'
+
+
+def _dia_pedido(valor, nombre):
+    """Un día «AAAA-MM-DD» (o ``date``). Cualquier otra cosa es ``RangoInvalido``."""
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    dia = fecha_de_iso(valor.strip() if isinstance(valor, str) else valor)
+    if dia is None:
+        raise RangoInvalido(f'La fecha «{nombre}» no se entiende: tiene que ser un día completo, como 2026-10-09.')
+    return dia
+
+
+def primer_dia_del_mes(mes):
+    """«2026-10» → ``date(2026, 10, 1)``; ``None`` si no es un mes de verdad."""
+    return date(int(mes[:4]), int(mes[5:]), 1) if mes_valido(mes) else None
+
+
+def _extremos_de_un_mes(mes, hoy):
+    d0 = primer_dia_del_mes(mes)
+    if d0 is None:
+        raise RangoInvalido('Elige un mes de la lista.')
+    if d0 > hoy:
+        raise RangoInvalido('Ese mes todavía no llega: elige este mes o uno anterior.')
+    return d0, min(d0.replace(day=dias_del_mes(d0)), hoy), f'{MESES[d0.month - 1].capitalize()} de {d0.year}'
+
+
+def _extremos_de_un_rango(desde, hasta, hoy):
+    if desde in (None, False, ''):
+        raise RangoInvalido('Falta el día de inicio («Desde»).')
+    d0 = _dia_pedido(desde, 'desde')
+    d1 = hoy if hasta in (None, False, '') else _dia_pedido(hasta, 'hasta')
+    if d0 > hoy:
+        raise RangoInvalido('Ese rango todavía no llega: elige fechas de hoy hacia atrás.')
+    d1 = min(d1, hoy)
+    if d0 > d1:
+        raise RangoInvalido('«Desde» no puede ser después de «Hasta».')
+    return d0, d1, (f'El {_texto_de_fecha(d0)}' if d0 == d1 else f'Del {_texto_de_fecha(d0)} al {_texto_de_fecha(d1)}')
+
+
+def rango_del_periodo(periodo, hoy, desde=None, hasta=None, mes=None):
+    """Los días de un periodo del Resumen, en la hora de Panamá: ``{'periodo', 'desde', 'hasta', 'dias', 'nombre'}``.
+
+    ``hoy`` es el día de hoy en Panamá (``date``). Los dos extremos entran. Nunca pasa de hoy: ``hasta`` en el futuro
+    se recorta a hoy, y un ``desde`` o un mes que todavía no llegan son un error. El rango más largo es de
+    ``MAX_DIAS_DEL_RANGO`` días (``RangoInvalido`` con el motivo).
+
+    * ``hoy``, ``ayer``, ``7_dias``, ``30_dias``, ``90_dias``, ``12_meses``: los últimos días hasta hoy;
+    * ``este_mes``: del 1 a hoy · ``mes_pasado``: el mes anterior completo;
+    * ``mes`` (con ``mes='AAAA-MM'``): ese mes completo (el de hoy, hasta hoy);
+    * ``rango`` (con ``desde`` y ``hasta``): lo que se pida; sin ``hasta``, hasta hoy.
+    """
+    if periodo not in PERIODOS_DEL_RESUMEN:
+        raise RangoInvalido(f'Periodo desconocido: {periodo}.')
+    if periodo in DIAS_DEL_PERIODO:
+        d0, d1, nombre = hoy - timedelta(days=DIAS_DEL_PERIODO[periodo] - 1), hoy, NOMBRES_PERIODO[periodo]
+    elif periodo == 'mes':
+        d0, d1, nombre = _extremos_de_un_mes(mes, hoy)
+    elif periodo == 'rango':
+        d0, d1, nombre = _extremos_de_un_rango(desde, hasta, hoy)
+    else:
+        d1 = {'ayer': hoy - timedelta(days=1), 'este_mes': hoy,
+              'mes_pasado': hoy.replace(day=1) - timedelta(days=1)}[periodo]
+        d0 = d1 if periodo == 'ayer' else d1.replace(day=1) if periodo == 'mes_pasado' else hoy.replace(day=1)
+        nombre = NOMBRES_PERIODO_EXTRA[periodo]
+    dias = (d1 - d0).days + 1
+    if dias > MAX_DIAS_DEL_RANGO:
+        raise RangoInvalido(f'El periodo más largo que se puede ver es de {MAX_DIAS_DEL_RANGO} días (un año). '
+                            f'Pediste {dias}: acórtalo.')
+    return {'periodo': periodo, 'desde': d0, 'hasta': d1, 'dias': dias, 'nombre': nombre}
+
+
+def meses_para_elegir(hoy, cuantos=24):
+    """Este mes y los anteriores, del más reciente al más viejo (``valor`` «2026-10», ``nombre`` «Octubre de 2026»)."""
+    meses, primero = [], hoy.replace(day=1)
+    for _ in range(cuantos):
+        nombre = f'{MESES[primero.month - 1].capitalize()} de {primero.year}'
+        meses.append({'valor': primero.strftime('%Y-%m'), 'nombre': nombre})
+        primero = (primero - timedelta(days=1)).replace(day=1)
+    return meses
+
+
+def periodo_anterior(desde, hasta):
+    """Los días justo antes de ``desde`` y del mismo largo (para comparar): ``(desde, hasta)``."""
+    dias = (hasta - desde).days + 1
+    return desde - timedelta(days=dias), desde - timedelta(days=1)
+
+
+def cambio_porcentual(actual, anterior):
+    """Cuánto subió o bajó, en %, con un decimal. ``None`` si antes no había nada (cero o sin dato): no se inventa un
+    porcentaje que no se puede calcular."""
+    if not anterior or anterior < 0 or actual is None:
+        return None
+    return round((actual - anterior) / anterior * 100.0, 1)
+
+
+def casilleros(desde, hasta, por_mes):
+    """Los casilleros de la serie: un día cada uno, o un mes cada uno cuando el rango es largo. Los días sin nada
+    también salen (en cero). ``[{'clave': date, 'desde': date, 'hasta': date}]``: ``clave`` es el día o el primero del
+    mes; ``desde``/``hasta`` son los días del rango que caen en el casillero (en un mes de los extremos, solo una
+    parte)."""
+    casillas = []
+    if not por_mes:
+        dia = desde
+        while dia <= hasta:
+            casillas.append({'clave': dia, 'desde': dia, 'hasta': dia})
+            dia += timedelta(days=1)
+        return casillas
+    primero = desde.replace(day=1)
+    while primero <= hasta:
+        ultimo = primero.replace(day=dias_del_mes(primero))
+        casillas.append({'clave': primero, 'desde': max(primero, desde), 'hasta': min(ultimo, hasta)})
+        primero = ultimo + timedelta(days=1)
+    return casillas

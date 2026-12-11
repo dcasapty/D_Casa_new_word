@@ -14,7 +14,6 @@ from odoo.addons.dcasa_brian.models import herramientas_comun as c
 from odoo.addons.dcasa_brian.models.registro import BrianError, herramienta
 from odoo.exceptions import AccessError
 
-from . import horario as H
 from . import panel_calculos as C
 from .sale_origen import ORIGENES_QUE_VENCEN, PAGOS_EN_CURSO, hoy_en_panama
 
@@ -30,6 +29,16 @@ DONDE_SE_PAGA = ('Brian no marca pagos: después de pagarle a Meta, en Conversac
                  'el saldo vuelve a $0 (con «Deshacer» si fue sin querer).')
 PARAM_PERIODO_JUAN = {'type': 'string', 'enum': list(C.PERIODOS),
                       'description': 'hoy, 7_dias, 30_dias, 90_dias o 12_meses (hora de Panamá). Por defecto, hoy.'}
+# El Resumen entiende más periodos y un «desde / hasta» (hasta 366 días): ver ``panel_serie.py``.
+PARAM_PERIODO_RESUMEN = {
+    'type': 'string', 'enum': list(C.PERIODOS_CON_NOMBRE),
+    'description': 'hoy, ayer, 7_dias, 30_dias, 90_dias, 12_meses, este_mes o mes_pasado (hora de Panamá). Por '
+                   'defecto, hoy. Si das «desde»/«hasta», se ignora.'}
+PARAM_DESDE_RESUMEN = {'type': 'string', 'description': 'Primer día dd/mm/aaaa, p. ej. «01/10/2026». Sirve para un '
+                                                        'mes u otro rango de hasta 366 días.'}
+PARAM_HASTA_RESUMEN = {'type': 'string', 'description': 'Último día dd/mm/aaaa. Sin él, hasta hoy.'}
+PARAM_POR_DIA = {'type': 'boolean', 'description': 'true para ver también día por día (o mes por mes si son más de 62 '
+                                                   'días): mensajes, clientes, resueltas y lo facturado.'}
 ESTADOS_DEL_REPARTO = {
     'disponible': 'disponible: recibe',
     'no_disponible': 'se marcó «No disponible»: no recibe',
@@ -55,18 +64,31 @@ class BrianHerramientasConversaciones(models.AbstractModel):
         nombre='resumen_de_conversaciones',
         descripcion='El Resumen de Juan (Conversaciones › Resumen): mensajes, clientes, lo que Juan resolvió solo, '
                     'oportunidades, ventas atribuidas, tasa de cierre, cuánto se tarda en contestar y los comentarios '
-                    'de Instagram y Facebook (preguntas respondidas y quejas).',
-        parametros={'periodo': PARAM_PERIODO_JUAN},
+                    'de Instagram y Facebook (preguntas respondidas y quejas). De hoy, ayer, los últimos días, este '
+                    'mes, el mes pasado o cualquier rango «desde/hasta» de hasta 366 días, con la comparación contra '
+                    'el periodo anterior; con «por_dia» también día por día.',
+        parametros={'periodo': PARAM_PERIODO_RESUMEN, 'desde': PARAM_DESDE_RESUMEN, 'hasta': PARAM_HASTA_RESUMEN,
+                    'por_dia': PARAM_POR_DIA},
         nivel='lectura', categoria='ventas', grupos=VENTAS,
         ejemplos=['¿cuál es la tasa de cierre de Juan?', '¿cuántas conversaciones hubo esta semana? → 7_dias',
-                  '¿cuánto vendió Juan este mes? → 30_dias',
+                  '¿cuánto vendió Juan este mes? → este_mes', '¿y ayer? → ayer',
+                  '¿cuántos mensajes entraron cada día de octubre? → desde 01/10/2026, hasta 31/10/2026, por_dia',
                   '¿cuántos comentarios de Instagram respondió Juan esta semana? → 7_dias'],
     )
-    def _h_resumen_de_conversaciones(self, periodo='hoy'):
-        if periodo not in C.PERIODOS:
-            raise BrianError(f'Periodo desconocido. Usa {", ".join(C.PERIODOS)}.')
+    def _h_resumen_de_conversaciones(self, periodo='hoy', desde=None, hasta=None, por_dia=False):
         panel = self.env['dcasa.juan.panel']
-        r = panel.resumen(periodo)
+        if desde or hasta:
+            # «desde/hasta» mandan sobre «periodo» (como en el resto de Brian); sin «desde», empieza hoy.
+            hoy = self._b_hoy()
+            primero = c.leer_fecha(desde, 'fecha inicial', hoy) or hoy
+            ultimo = c.leer_fecha(hasta, 'fecha final', hoy) or hoy
+            argumentos = ('rango', primero.isoformat(), ultimo.isoformat())
+        elif periodo in C.PERIODOS_CON_NOMBRE:
+            argumentos = (periodo,)
+        else:
+            raise BrianError(f'Periodo desconocido. Usa {", ".join(C.PERIODOS_CON_NOMBRE)}, o «desde» y «hasta».')
+        rango = panel._rango_pedido(*argumentos)
+        r = panel.resumen(*argumentos)
         ventas, tasa, primera = r['ventas'], r['tasa_de_cierre'], r['primera_respuesta']
         datos = {
             'periodo': r['periodo_nombre'],
@@ -97,20 +119,59 @@ class BrianHerramientasConversaciones(models.AbstractModel):
                               'atribución por conversación, no causalidad. «Solo personas» es de referencia: no se '
                               'le atribuye a Juan.',
         }
-        datos['comentarios'] = self._comentarios_del_periodo(periodo)
+        datos['comparado_con_el_periodo_anterior'] = self._comparacion_en_palabras(r['comparacion'])
+        datos['comentarios'] = self._comentarios_del_periodo(rango['inicio'], rango['fin'])
+        if por_dia:
+            datos['por_dia'] = self._serie_en_palabras(panel.serie_por_dia(*argumentos))
         alcance = c.alcance(self.env)
         if alcance:
             datos['alcance'] = alcance
         return datos
 
-    def _comentarios_del_periodo(self, periodo):
-        """Los comentarios de Instagram y Facebook que atendió Juan en el periodo (por la hora del comentario): cuántas
-        preguntas respondió por privado, cuántas no pudo y cuántas quejas pasaron a Gerencia. Solo cifras, sin nombres
-        ni lo que escribió nadie."""
-        inicio_local, fin_local = C.limites_del_periodo(periodo, self.env['dcasa.juan.panel']._ahora_local())
+    @staticmethod
+    def _comparacion_en_palabras(comparacion):
+        """«+12 %» o «sin datos antes» (si antes no hubo nada, no hay porcentaje que calcular)."""
+        def cambio(clave):
+            valor = comparacion[clave]['cambio_pct']
+            return 'sin datos antes' if valor is None else f'{valor:+g} %'
+        return {
+            'periodo_anterior': f'del {c.fecha(comparacion["desde_dia"])} al {c.fecha(comparacion["hasta_dia"])} '
+                                f'({c.plural(comparacion["dias"], "día")})',
+            'mensajes': cambio('mensajes'), 'clientes_que_escribieron': cambio('clientes_unicos'),
+            'resueltas_por_juan_sin_una_persona': cambio('resueltas_sin_humano'),
+            'oportunidades_creadas': cambio('oportunidades_creadas'), 'ventas_atribuidas': cambio('ventas_monto'),
+        }
+
+    @staticmethod
+    def _serie_en_palabras(serie):
+        """La serie día por día (o mes por mes) en renglones cortos, con el dinero ya escrito. La Zona solo sale si
+        quien pregunta es de Gerencia. Los totales de clientes y resueltas no son la suma de los días."""
+        def renglon(f):
+            fila = {'dia': f['nombre'], 'mensajes_recibidos': f['mensajes_recibidos'],
+                    'mensajes_enviados': f['mensajes_enviados'], 'clientes_unicos': f['clientes_unicos'],
+                    'resueltas_sin_una_persona': f['resueltas_sin_humano'],
+                    'facturado_por_el_asistente': c.moneda(f['facturado_asistente']),
+                    'total_facturado': c.moneda(f['facturado_total'])}
+            if f['facturado_zona'] is not None:
+                fila['facturado_por_la_zona'] = c.moneda(f['facturado_zona'])
+            return fila
+        total = serie['totales']
+        return {
+            'agrupado_por': serie['agrupado'], 'filas': [renglon(f) for f in serie['filas']],
+            'nota': 'Facturado = facturas pagadas, sin ITBMS, el día de la factura (la Zona: el día que se terminó de '
+                    'pagar, con devoluciones restadas). Una venta puede ser del asistente y de la Zona a la vez: no '
+                    'se suman. Un cliente que escribe dos días sale en los dos: el total de clientes y de resueltas '
+                    f'no es la suma de los días (clientes en el periodo: {total["clientes_unicos"]}, resueltas sin '
+                    f'una persona: {total["resueltas_sin_humano"]}).',
+        }
+
+    def _comentarios_del_periodo(self, inicio, fin):
+        """Los comentarios de Instagram y Facebook que atendió Juan en el periodo (por la hora del comentario;
+        ``inicio`` y ``fin`` en UTC): cuántas preguntas respondió por privado, cuántas no pudo y cuántas quejas pasaron
+        a Gerencia. Solo cifras, sin nombres ni lo que escribió nadie."""
         self.env.cr.execute("""
             SELECT clase, privada, COUNT(*) FROM dcasa_comentario
-             WHERE ts >= %s AND ts < %s GROUP BY clase, privada""", [H.a_utc(inicio_local), H.a_utc(fin_local)])
+             WHERE ts >= %s AND ts < %s GROUP BY clase, privada""", [inicio, fin])
         cuentas = {(clase, privada): n for clase, privada, n in self.env.cr.fetchall()}
         preguntas = {privada: n for (clase, privada), n in cuentas.items() if clase == 'pregunta'}
         en_curso = ('pendiente', 'reintento')

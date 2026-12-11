@@ -2,7 +2,9 @@
 
 * **Resumen** (ventas): mensajes, clientes únicos, resueltas sin una persona, oportunidades creadas, ventas atribuidas,
   tasa de cierre (en el periodo y comparada en todos los periodos) y tiempo de primera respuesta. Todo sale de lo que
-  Odoo ya guarda; no se inventa ninguna cifra.
+  Odoo ya guarda; no se inventa ninguna cifra. El periodo puede ser hoy, ayer, los últimos 7, 30 o 90 días o 12 meses,
+  este mes, el mes pasado, un mes cualquiera o un «desde / hasta» (hasta 366 días), y trae la comparación con el periodo
+  anterior de igual largo (``panel_serie.py``: la serie día por día o mes por mes para el gráfico).
 * **Costos de IA** (gerencia): gasto del mes, tope, proyección «terminarás el mes en…», por modelo y por día. Lo que
   gastó el Worker se lee de ``GET /odoo/salud`` y ``GET /odoo/costos``. El Worker solo guarda el acumulado del mes por
   modelo, así que el gasto POR DÍA lo arma Odoo con una foto diaria del acumulado (``dcasa.juan.costo.dia``).
@@ -12,6 +14,7 @@
 Si el Worker no está configurado, cada pantalla lo dice con claridad («Falta conectar el bot») en vez de fallar.
 """
 import logging
+from datetime import datetime, time, timedelta
 
 import psycopg2.errors
 from markupsafe import escape
@@ -167,62 +170,54 @@ class DcasaJuanPanel(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def resumen(self, periodo='hoy'):
-        """Los números del periodo (``hoy``, ``7_dias``, ``30_dias``, ``90_dias`` o ``12_meses``; hora de Panamá)."""
+    def _rango_pedido(self, periodo='hoy', desde=None, hasta=None, mes=None):
+        """El periodo pedido como días de Panamá (``C.rango_del_periodo``) y sus límites a la medianoche de Panamá, en
+        hora local (``inicio_local``, ``fin_local``: el fin es exclusivo) y en UTC (``inicio``, ``fin``). Un periodo
+        que no se puede mirar es un ``UserError`` con el motivo en español sencillo."""
+        try:
+            rango = C.rango_del_periodo(periodo, self._ahora_local().date(), desde, hasta, mes)
+        except C.RangoInvalido as error:
+            raise UserError(str(error)) from None
+        return self._con_limites(rango)
+
+    @api.model
+    def _con_limites(self, rango):
+        """Le agrega a un rango (``desde`` y ``hasta`` son días) sus límites a la medianoche de Panamá."""
+        zona = H.cargar_zona(self._horario().zona)
+        rango = dict(rango)
+        rango['inicio_local'] = datetime.combine(rango['desde'], time.min, tzinfo=zona)
+        rango['fin_local'] = datetime.combine(rango['hasta'] + timedelta(days=1), time.min, tzinfo=zona)
+        rango['inicio'], rango['fin'] = H.a_utc(rango['inicio_local']), H.a_utc(rango['fin_local'])
+        return rango
+
+    @api.model
+    def resumen(self, periodo='hoy', desde=None, hasta=None, mes=None):
+        """Los números del periodo (hora de Panamá): ``hoy``, ``ayer``, ``7_dias``, ``30_dias``, ``90_dias``,
+        ``12_meses``, ``este_mes``, ``mes_pasado``, ``mes`` (con ``mes='AAAA-MM'``) o ``rango`` (con ``desde`` y
+        ``hasta`` como «AAAA-MM-DD»; hasta 366 días). ``comparacion``: lo mismo contra los días justo antes, del mismo
+        largo, con el cambio en % (``None`` si antes no había nada: no se inventa un porcentaje)."""
         self.env['dcasa.conversacion']._exigir_vendedora()
-        if periodo not in C.PERIODOS:
-            raise UserError(self.env._('Periodo desconocido: %s.', periodo))
+        rango = self._rango_pedido(periodo, desde, hasta, mes)
         horario = self._horario()
-        ahora_local = self._ahora_local()
-        inicio_local, fin_local = C.limites_del_periodo(periodo, ahora_local)
-        inicio, fin = H.a_utc(inicio_local), H.a_utc(fin_local)
-        cr = self.env.cr
-
-        extra, extra_m = self._mensajes_que_no_cuentan(), self._mensajes_que_no_cuentan('m')
-        cr.execute(f"""
-            SELECT direccion, autor, COUNT(*), COUNT(DISTINCT conversacion_id)
-              FROM dcasa_mensaje
-             WHERE tipo = 'mensaje' AND ts >= %s AND ts < %s{extra}
-          GROUP BY direccion, autor""", [inicio, fin])
-        por_autor = {(direccion, autor): n for direccion, autor, n, _c in cr.fetchall()}
-        entrantes = por_autor.get(('entrante', 'cliente'), 0)
-        del_asistente = por_autor.get(('saliente', 'bot'), 0)
-        de_vendedoras = por_autor.get(('saliente', 'vendedora'), 0)
-
-        clientes_unicos, conversaciones = self._clientes_y_conversaciones(inicio, fin)
-
-        # «Resuelta sin humano»: el cliente escribió, contestó el asistente y ninguna persona escribió ni la tomó.
-        cr.execute(f"""
-            SELECT COUNT(*)
-              FROM dcasa_conversacion c
-             WHERE c.estado <> 'humano'
-               AND EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
-                              AND m.autor = 'cliente' AND m.ts >= %(i)s AND m.ts < %(f)s{extra_m})
-               AND EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
-                              AND m.autor = 'bot' AND m.ts >= %(i)s AND m.ts < %(f)s{extra_m})
-               AND NOT EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
-                              AND m.autor = 'vendedora' AND m.ts >= %(i)s AND m.ts < %(f)s)""",
-                   {'i': inicio, 'f': fin})
-        resueltas_sin_humano = cr.fetchone()[0]
-
-        cr.execute("""
-            SELECT COUNT(DISTINCT l.id)
-              FROM crm_lead l JOIN dcasa_conversacion c ON c.oportunidad_id = l.id
-             WHERE l.create_date >= %s AND l.create_date < %s""", [inicio, fin])
-        oportunidades = cr.fetchone()[0]
-
-        ventas = self._ventas_atribuidas(inicio_local.date(), fin_local.date())
+        inicio, fin = rango['inicio'], rango['fin']
+        cifras = self._cifras_del_rango(rango)
+        entrantes, del_asistente, de_vendedoras = cifras['entrantes'], cifras['del_asistente'], cifras['de_vendedoras']
+        conversaciones, ventas = cifras['conversaciones'], cifras['ventas']
         return {
-            'periodo': periodo, 'periodo_nombre': C.NOMBRES_PERIODO[periodo],
+            'periodo': periodo, 'periodo_nombre': rango['nombre'],
             'desde': H.a_iso(inicio), 'hasta': H.a_iso(fin),
+            'desde_dia': rango['desde'].isoformat(), 'hasta_dia': rango['hasta'].isoformat(), 'dias': rango['dias'],
+            'hoy_dia': self._ahora_local().date().isoformat(),
+            'meses_para_elegir': C.meses_para_elegir(self._ahora_local().date()),
             'mensajes': {'total': entrantes + del_asistente + de_vendedoras, 'entrantes': entrantes,
                          'del_asistente': del_asistente, 'de_vendedoras': de_vendedoras},
-            'clientes_unicos': clientes_unicos, 'conversaciones': conversaciones,
-            'resueltas_sin_humano': resueltas_sin_humano,
-            'oportunidades_creadas': oportunidades,
+            'clientes_unicos': cifras['clientes_unicos'], 'conversaciones': conversaciones,
+            'resueltas_sin_humano': cifras['resueltas_sin_humano'],
+            'oportunidades_creadas': cifras['oportunidades_creadas'],
             'ventas': ventas,
             'tasa_de_cierre': C.tasas_de_cierre(conversaciones, ventas),
             'primera_respuesta': self._primera_respuesta(inicio, fin),
+            'comparacion': self._comparacion_con_el_anterior(rango, cifras),
             'necesitan_atencion': self.env['dcasa.conversacion'].search_count(
                 [('estado', '=', 'humano'), ('ultimo_mensaje_autor', '=', 'cliente')]),
             'sin_leer_total': self.env['dcasa.conversacion']._contar_sin_leer(),
@@ -230,6 +225,75 @@ class DcasaJuanPanel(models.AbstractModel):
             'bot_conectado': bool(self.env['dcasa.juan.cliente'].configurado()),
             'bot_encendido': bool(self.env['dcasa.juan.ajustes'].obtener().bot_activo_global),
             'zona': horario.zona,
+        }
+
+    @api.model
+    def _cifras_del_rango(self, rango):
+        """Las cifras de un rango (de ``_rango_pedido``): las del Resumen, para el periodo elegido y para el anterior
+        (la comparación). Mismas cuentas de siempre, sin cambiar cómo se cuenta nada."""
+        inicio, fin = rango['inicio'], rango['fin']
+        cr = self.env.cr
+        extra = self._mensajes_que_no_cuentan()
+        cr.execute(f"""
+            SELECT direccion, autor, COUNT(*), COUNT(DISTINCT conversacion_id)
+              FROM dcasa_mensaje
+             WHERE tipo = 'mensaje' AND ts >= %s AND ts < %s{extra}
+          GROUP BY direccion, autor""", [inicio, fin])
+        por_autor = {(direccion, autor): n for direccion, autor, n, _c in cr.fetchall()}
+        clientes_unicos, conversaciones = self._clientes_y_conversaciones(inicio, fin)
+        cr.execute("""
+            SELECT COUNT(DISTINCT l.id)
+              FROM crm_lead l JOIN dcasa_conversacion c ON c.oportunidad_id = l.id
+             WHERE l.create_date >= %s AND l.create_date < %s""", [inicio, fin])
+        oportunidades = cr.fetchone()[0]
+        return {
+            'entrantes': por_autor.get(('entrante', 'cliente'), 0),
+            'del_asistente': por_autor.get(('saliente', 'bot'), 0),
+            'de_vendedoras': por_autor.get(('saliente', 'vendedora'), 0),
+            'clientes_unicos': clientes_unicos, 'conversaciones': conversaciones,
+            'resueltas_sin_humano': self._resueltas_sin_humano(inicio, fin),
+            'oportunidades_creadas': oportunidades,
+            'ventas': self._ventas_atribuidas(rango['inicio_local'].date(), rango['fin_local'].date()),
+        }
+
+    @api.model
+    def _resueltas_sin_humano(self, inicio, fin):
+        """«Resuelta sin humano»: el cliente escribió, contestó el asistente y ninguna persona escribió ni la tomó."""
+        no_cuenta = self._mensajes_que_no_cuentan('m')
+        self.env.cr.execute(f"""
+            SELECT COUNT(*)
+              FROM dcasa_conversacion c
+             WHERE c.estado <> 'humano'
+               AND EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
+                              AND m.autor = 'cliente' AND m.ts >= %(i)s AND m.ts < %(f)s{no_cuenta})
+               AND EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
+                              AND m.autor = 'bot' AND m.ts >= %(i)s AND m.ts < %(f)s{no_cuenta})
+               AND NOT EXISTS (SELECT 1 FROM dcasa_mensaje m WHERE m.conversacion_id = c.id AND m.tipo = 'mensaje'
+                              AND m.autor = 'vendedora' AND m.ts >= %(i)s AND m.ts < %(f)s)""",
+                            {'i': inicio, 'f': fin})
+        return self.env.cr.fetchone()[0]
+
+    @api.model
+    def _comparacion_con_el_anterior(self, rango, cifras):
+        """Las cifras principales contra los días justo antes (mismo largo). ``cambio_pct`` es ``None`` si antes no hubo
+        nada (cero): la pantalla dice «sin datos antes», nunca un porcentaje inventado."""
+        d0, d1 = C.periodo_anterior(rango['desde'], rango['hasta'])
+        antes = self._cifras_del_rango(self._con_limites({'desde': d0, 'hasta': d1}))
+
+        def mensajes(c):
+            return c['entrantes'] + c['del_asistente'] + c['de_vendedoras']
+
+        pares = {
+            'mensajes': (mensajes(cifras), mensajes(antes)),
+            'clientes_unicos': (cifras['clientes_unicos'], antes['clientes_unicos']),
+            'resueltas_sin_humano': (cifras['resueltas_sin_humano'], antes['resueltas_sin_humano']),
+            'oportunidades_creadas': (cifras['oportunidades_creadas'], antes['oportunidades_creadas']),
+            'ventas_monto': (cifras['ventas']['monto'], antes['ventas']['monto']),
+        }
+        return {
+            'desde_dia': d0.isoformat(), 'hasta_dia': d1.isoformat(), 'dias': rango['dias'],
+            **{clave: {'antes': antes_valor, 'cambio_pct': C.cambio_porcentual(actual, antes_valor)}
+               for clave, (actual, antes_valor) in pares.items()},
         }
 
     @api.model
@@ -266,7 +330,7 @@ class DcasaJuanPanel(models.AbstractModel):
         return filas
 
     @api.model
-    def por_persona(self, periodo='hoy'):
+    def por_persona(self, periodo='hoy', desde=None, hasta=None, mes=None):
         """Cómo le fue a cada persona del equipo en el periodo: mensajes que escribió en Odoo, conversaciones en las que
         habló, cuánto tardó en contestar y a quién le debe respuesta un cliente ahora. Solo Gerencia.
 
@@ -275,10 +339,8 @@ class DcasaJuanPanel(models.AbstractModel):
         Odoo (los que escribió desde su teléfono no dicen quién los escribió).
         """
         self._exigir_gerencia()
-        if periodo not in C.PERIODOS:
-            raise UserError(self.env._('Periodo desconocido: %s.', periodo))
-        inicio_local, fin_local = C.limites_del_periodo(periodo, self._ahora_local())
-        inicio, fin = H.a_utc(inicio_local), H.a_utc(fin_local)
+        rango = self._rango_pedido(periodo, desde, hasta, mes)
+        inicio, fin = rango['inicio'], rango['fin']
         cr = self.env.cr
         cr.execute("""
             SELECT usuario_id, COUNT(*), COUNT(DISTINCT conversacion_id)
@@ -304,9 +366,9 @@ class DcasaJuanPanel(models.AbstractModel):
                                                AND o.direccion = 'saliente' AND o.ts < pr.p), '1970-01-01'))
               FROM primero pr""", [inicio, fin])
         esperas = {}
-        for uid, p, desde in cr.fetchall():
-            if desde:
-                esperas.setdefault(uid, []).append((p - desde).total_seconds())
+        for uid, p, espera_desde in cr.fetchall():
+            if espera_desde:
+                esperas.setdefault(uid, []).append((p - espera_desde).total_seconds())
 
         ahora = fields.Datetime.now()
         debiendo = {}   # usuario → (cuántas conversaciones le esperan, desde cuándo la que más)
@@ -354,44 +416,22 @@ class DcasaJuanPanel(models.AbstractModel):
         ``facturas`` y ``monto`` son las dos primeras juntas (donde participó el asistente). ``de_cotizacion_de_juan``:
         cuántas de esas salieron de una cotización que armó él (origen «Chatbot»), la prueba más fuerte: esas cuentan
         como del asistente aunque la conversación sea de antes de la ventana o el cliente de la factura sea otro
-        contacto (revisión adversarial, 2026-11-03). «Y una persona» no mira quién habló primero.
+        contacto (revisión adversarial, 2026-11-03). «Y una persona» no mira quién habló primero. ``todas``: todas las
+        facturas pagadas del periodo, hablara o no el asistente con el cliente (el «Total facturado» de la serie por
+        día).
 
         Es atribución por conversación, no causalidad. El monto va sin ITBMS. Quien ve solo lo suyo («Cada vendedora ve
         solo sus documentos», ``res.users._dcasa_solo_lo_suyo``) cuenta solo sus facturas y las que no tienen vendedora,
         como en el resto del sistema (la consulta va por SQL y no pasa por las reglas de registro). Los días son de
         Panamá (UTC−5, sin horario de verano).
         """
-        solo_lo_suyo = self.env.user._dcasa_solo_lo_suyo()
-        self.env.cr.execute("""
-            WITH f AS (
-                SELECT m.id, m.amount_untaxed_signed AS monto, m.commercial_partner_id AS cliente,
-                       COALESCE(m.dcasa_origen = 'chatbot', FALSE) AS de_juan,
-                       (m.invoice_date - %(ventana)s)::timestamp + interval '5 hours' AS desde,
-                       (m.invoice_date + 1)::timestamp + interval '5 hours' AS hasta
-                  FROM account_move m
-                 WHERE m.move_type = 'out_invoice' AND m.state = 'posted' AND m.payment_state IN ('paid', 'in_payment')
-                   AND m.invoice_date >= %(d)s AND m.invoice_date < %(h)s AND m.company_id = %(compania)s
-                   AND (NOT %(solo_lo_suyo)s OR m.invoice_user_id = %(uid)s OR m.invoice_user_id IS NULL)
-            ), x AS (
-                -- Una pasada por factura: los mensajes del asistente y de las personas con ese cliente (cualquier
-                -- contacto de la misma empresa) en la ventana. Juntas, no un EXISTS por factura.
-                SELECT f.monto, f.de_juan,
-                       COALESCE(BOOL_OR(b.autor = 'bot'), FALSE) OR f.de_juan AS juan,
-                       COALESCE(BOOL_OR(b.autor = 'vendedora'), FALSE) AS persona
-                  FROM f
-             LEFT JOIN res_partner p ON p.commercial_partner_id = f.cliente
-             LEFT JOIN dcasa_conversacion c ON c.partner_id = p.id
-             LEFT JOIN dcasa_mensaje b ON b.conversacion_id = c.id AND b.tipo = 'mensaje'
-                                      AND b.autor IN ('bot', 'vendedora') AND b.ts >= f.desde AND b.ts < f.hasta
-              GROUP BY f.id, f.monto, f.de_juan)
-            SELECT juan, persona, de_juan, COUNT(*), COALESCE(SUM(monto), 0)
-              FROM x WHERE juan OR persona
-          GROUP BY juan, persona, de_juan""",
-                            {'d': desde, 'h': hasta, 'compania': self.env.company.id, 'solo_lo_suyo': solo_lo_suyo,
-                             'uid': self.env.uid, 'ventana': C.VENTANA_DE_ATRIBUCION_DIAS})
         partes = {clave: {'facturas': 0, 'monto': 0.0}
-                  for clave in ('solo_juan', 'juan_y_vendedora', 'solo_vendedora', 'de_cotizacion_de_juan')}
-        for juan, persona, de_juan, facturas, monto in self.env.cr.fetchall():
+                  for clave in ('solo_juan', 'juan_y_vendedora', 'solo_vendedora', 'de_cotizacion_de_juan', 'todas')}
+        for _casilla, juan, persona, de_juan, facturas, monto in self._facturas_pagadas(desde, hasta):
+            partes['todas']['facturas'] += facturas
+            partes['todas']['monto'] += float(monto)
+            if not (juan or persona):
+                continue   # nunca habló con el asistente ni con una persona: solo cuenta en «todas»
             clave = ('juan_y_vendedora' if persona else 'solo_juan') if juan else 'solo_vendedora'
             for destino in (clave, 'de_cotizacion_de_juan') if (juan and de_juan) else (clave,):
                 partes[destino]['facturas'] += facturas
@@ -405,6 +445,44 @@ class DcasaJuanPanel(models.AbstractModel):
             'ventana_dias': C.VENTANA_DE_ATRIBUCION_DIAS,
             **partes,
         }
+
+    @api.model
+    def _facturas_pagadas(self, desde, hasta, por=None):
+        """Las facturas pagadas de ``_ventas_atribuidas`` en filas ``(casilla, juan, persona, de_juan, facturas,
+        monto)``: UNA consulta para el total y para la serie. ``hasta`` no entra. ``por``: ``None`` (una sola fila por
+        combinación; ``casilla`` es ``None``), ``'dia'`` o ``'mes'`` (``casilla`` es el día de la factura o el primero
+        de su mes). Es la cuenta de siempre: quien la usa solo suma."""
+        solo_lo_suyo = self.env.user._dcasa_solo_lo_suyo()
+        casilla = {'dia': 'm.invoice_date', 'mes': "date_trunc('month', m.invoice_date)::date"}.get(por, 'NULL::date')
+        self.env.cr.execute(f"""
+            WITH f AS (
+                SELECT m.id, m.amount_untaxed_signed AS monto, m.commercial_partner_id AS cliente,
+                       {casilla} AS casilla,
+                       COALESCE(m.dcasa_origen = 'chatbot', FALSE) AS de_juan,
+                       (m.invoice_date - %(ventana)s)::timestamp + interval '5 hours' AS desde,
+                       (m.invoice_date + 1)::timestamp + interval '5 hours' AS hasta
+                  FROM account_move m
+                 WHERE m.move_type = 'out_invoice' AND m.state = 'posted' AND m.payment_state IN ('paid', 'in_payment')
+                   AND m.invoice_date >= %(d)s AND m.invoice_date < %(h)s AND m.company_id = %(compania)s
+                   AND (NOT %(solo_lo_suyo)s OR m.invoice_user_id = %(uid)s OR m.invoice_user_id IS NULL)
+            ), x AS (
+                -- Una pasada por factura: los mensajes del asistente y de las personas con ese cliente (cualquier
+                -- contacto de la misma empresa) en la ventana. Juntas, no un EXISTS por factura.
+                SELECT f.casilla, f.monto, f.de_juan,
+                       COALESCE(BOOL_OR(b.autor = 'bot'), FALSE) OR f.de_juan AS juan,
+                       COALESCE(BOOL_OR(b.autor = 'vendedora'), FALSE) AS persona
+                  FROM f
+             LEFT JOIN res_partner p ON p.commercial_partner_id = f.cliente
+             LEFT JOIN dcasa_conversacion c ON c.partner_id = p.id
+             LEFT JOIN dcasa_mensaje b ON b.conversacion_id = c.id AND b.tipo = 'mensaje'
+                                      AND b.autor IN ('bot', 'vendedora') AND b.ts >= f.desde AND b.ts < f.hasta
+              GROUP BY f.id, f.casilla, f.monto, f.de_juan)
+            SELECT casilla, juan, persona, de_juan, COUNT(*), COALESCE(SUM(monto), 0)
+              FROM x
+          GROUP BY casilla, juan, persona, de_juan""",
+                            {'d': desde, 'h': hasta, 'compania': self.env.company.id, 'solo_lo_suyo': solo_lo_suyo,
+                             'uid': self.env.uid, 'ventana': C.VENTANA_DE_ATRIBUCION_DIAS})
+        return self.env.cr.fetchall()
 
     @api.model
     def _primera_respuesta(self, inicio, fin):

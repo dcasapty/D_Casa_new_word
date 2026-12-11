@@ -4077,6 +4077,36 @@
    ]
   },
   {
+   "id": "juan-resumen-por-dia",
+   "categoria": "tienda",
+   "grupo": "Conversaciones",
+   "titulo": "Ver cuántos mensajes y cuánto se facturó cada día, y elegir el periodo",
+   "logras": "En Resumen eliges el periodo: hoy, ayer, los últimos 7, 30 o 90 días, 12 meses, este mes, el mes pasado, un mes cualquiera o un «Desde / Hasta» de hasta un año. Ves los totales con lo que subió o bajó frente al periodo anterior y, abajo, un gráfico de barras día por día (mes por mes si el periodo es largo) con su tabla. En el gráfico escoges qué mirar: mensajes, clientes únicos, resueltas sin una persona, lo facturado por el asistente, lo facturado por la Zona de Ataque (solo Gerencia) o el total facturado.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_panel_resumen"
+   },
+   "nota": "Los días son de Panamá y los días sin movimiento salen en cero. Facturado es lo de las facturas pagadas, sin ITBMS. Una misma venta puede ser del asistente y de la Zona, así que esas dos cifras no se suman. El total de clientes y de resueltas cuenta cada una una sola vez en el periodo, por eso no es la suma de los días. Si dice «sin datos antes», el periodo anterior estaba en cero y no hay con qué comparar.",
+   "brian": "¿Cuántos mensajes entraron cada día de la semana pasada?",
+   "palabras": [
+    "resumen",
+    "por dia",
+    "dia por dia",
+    "grafico",
+    "barras",
+    "mensajes por dia",
+    "ayer",
+    "mes pasado",
+    "facturado",
+    "periodo",
+    "rango",
+    "fechas",
+    "estadisticas",
+    "resultados del bot",
+    "juan",
+    "zona de ataque"
+   ]
+  },
+  {
    "id": "juan-reparto",
    "categoria": "tienda",
    "grupo": "Conversaciones",

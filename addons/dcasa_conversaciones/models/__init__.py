@@ -12,6 +12,8 @@ from . import conversacion_panel, conversacion_panel_extra, conversacion_panel_c
 # El WhatsApp de seguimiento: escribir primero por el QR (2026-12-02, docs/SEGUIMIENTO_QR.md).
 from . import seguimiento_qr
 from . import cliente_worker_panel, panel_juan, panel_reparto, telegram_consola
+# La serie día por día (o mes por mes) del Resumen, para el gráfico de barras (2026-12-11).
+from . import panel_serie
 # La guardia de salida y las tres versiones (Zona de Ataque, contrato C2 de docs/ZONA_DE_ATAQUE.md).
 from . import cliente_worker_revisar
 # Comentarios de Instagram y Facebook que atendió Juan (2026-11-12).

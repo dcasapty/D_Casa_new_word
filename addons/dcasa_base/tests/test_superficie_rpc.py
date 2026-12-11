@@ -1048,6 +1048,9 @@ LISTA_BLANCA = {
     ('dcasa_conversaciones', 'dcasa.conversacion', 'subir_adjunto'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'sugerir_respuesta'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'resumen'): PANEL_VENTAS,
+    # El «Día por día» del Resumen (2026-12-11): mismo permiso que ``resumen`` (_exigir_vendedora en el servidor); solo
+    # agrega números (nunca textos de clientes) y la Zona de Ataque solo para Gerencia.
+    ('dcasa_conversaciones', 'dcasa.juan.panel', 'serie_por_dia'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'tasas_de_cierre'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'costos'): PANEL_GERENCIA,
     ('dcasa_conversaciones', 'dcasa.juan.panel', 'por_persona'): PANEL_GERENCIA,

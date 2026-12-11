@@ -383,3 +383,138 @@ $dcj-marino: #0B1F52;
 @media (max-width: 767.98px) {
     .o_dcj_p_dialogo .modal-footer .btn, .o_dcj_p_dialogo .modal-header .btn { min-height: 44px; min-width: 44px; }
 }
+
+// Resumen por rango y «Día por día» (2026-12-11): el selector de periodo, lo que subió o bajó contra el periodo anterior, el
+// gráfico de barras (una sola métrica, un solo eje y el azul de la marca) y su tabla. Plano: sin degradados ni sombras.
+.o_dcj_r_periodo {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    .o_dcj_p_segmento {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        border: 0;
+        border-radius: 0;
+        overflow: visible;
+        button { border: 1px solid var(--dc-linea-fuerte, #CBD3E1); border-radius: var(--dc-r-sm, 8px); &.o_activa { border-color: var(--dc-azul-600, #1340B1); } }
+    }
+    .o_dcj_r_campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+    .o_dcj_r_campo { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; font-weight: 600; color: var(--dc-tinta-2, #44506A); .o_input { min-height: 40px; min-width: 190px; padding: 0 8px; font-weight: 400; color: var(--dc-tinta, #0E1A33); } }
+    .o_dcj_r_aviso { margin: 0; }
+    .o_dcj_r_viendo { color: var(--dc-tinta-2, #44506A); font-size: .86rem; strong { color: var(--dc-tinta, #0E1A33); } }
+}
+// Mientras llega otro periodo, lo de abajo se queda donde estaba, apenas más tenue (sin saltos).
+.o_dcj_r_recargando > :not(.o_dcj_r_periodo) { opacity: .55; transition: opacity 120ms; }
+.o_dcj_r_cambio {
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--dc-tinta-2, #44506A);
+    &.o_dcj_r_cambio_nada { font-weight: 400; color: var(--dc-tinta-3, #6B7690); }
+}
+.o_dcj_r_comparacion { margin-top: -4px; }
+
+.o_dcj_r_serie {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--dc-linea, #E2E7F0);
+    border-radius: var(--dc-r-md, 12px);
+    background: var(--dc-blanco, #FFFFFF);
+    h2 { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dc-tinta-3, #6B7690); }
+    .o_dcj_r_serie_cabecera { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+    .o_dcj_r_metricas { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_dcj_r_metrica {
+        min-height: 40px;
+        padding: 4px 14px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: var(--dc-r-sm, 8px);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-tinta-2, #44506A);
+        font-weight: 600;
+        cursor: pointer;
+        &.o_activa { background: var(--dc-azul-600, #1340B1); border-color: var(--dc-azul-600, #1340B1); color: #FFFFFF; }
+    }
+    .o_dcj_r_ayuda { color: var(--dc-tinta-3, #6B7690); font-size: .8rem; }
+    .o_dcj_r_grafico_titulo { font-size: 1.05rem; font-weight: 700; color: var(--dc-tinta, #0E1A33); }
+}
+.o_dcj_r_grafico { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.o_dcj_r_ejes { display: grid; grid-template-columns: 48px minmax(0, 1fr); margin-top: 14px; padding-bottom: 30px; min-width: 0; }
+.o_dcj_r_y, .o_dcj_r_area { position: relative; height: 220px; }
+.o_dcj_r_y > span {
+    position: absolute;
+    right: 8px;
+    transform: translateY(50%);
+    font-size: .7rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--dc-tinta-3, #6B7690);
+    white-space: nowrap;
+}
+.o_dcj_r_area {
+    touch-action: pan-y;
+    cursor: crosshair;
+    border-bottom: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+    .o_dcj_r_guia { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--dc-linea, #E2E7F0); pointer-events: none; }
+    .o_dcj_r_barras { position: absolute; inset: 0; display: flex; align-items: flex-end; }
+    .o_dcj_r_banda {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 0 1px;   // la separación de 2 px entre barras vecinas
+        .o_dcj_r_barra { display: block; width: 100%; max-width: 24px; min-width: 1px; border-radius: 4px 4px 0 0; background: var(--dc-azul-600, #1340B1); }
+        // Un día en cero existe: una rayita gris sobre la línea de abajo, no un hueco.
+        .o_dcj_r_barra.o_cero { height: 2px; border-radius: 0; background: var(--dc-linea-fuerte, #CBD3E1); }
+        &.o_marcada .o_dcj_r_barra:not(.o_cero) { background: var(--dc-azul-800, #0E2A6B); }
+        .o_dcj_r_eje_x { position: absolute; top: 100%; margin-top: 8px; left: 50%; transform: translateX(-50%); font-size: .68rem; white-space: nowrap; color: var(--dc-tinta-3, #6B7690); pointer-events: none; }
+    }
+    .o_dcj_r_globo {
+        position: absolute;
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 130px;
+        max-width: 230px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: var(--dc-tinta, #0E1A33);
+        color: #FFFFFF;
+        transform: translateX(-50%);
+        pointer-events: none;
+        &.o_izq { transform: none; margin-left: -8px; }
+        &.o_der { transform: translateX(-100%); margin-left: 8px; }
+        .o_dcj_r_globo_valor { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .o_dcj_r_globo_dia { font-size: .74rem; opacity: .86; }
+    }
+}
+.o_dcj_r_tabla_caja {
+    max-width: 100%;
+    overflow-x: auto;   // la tabla se desliza dentro de su caja; la página nunca se desliza de lado
+    border: 1px solid var(--dc-linea, #E2E7F0);
+    border-radius: var(--dc-r-sm, 8px);
+    .o_dcj_r_tabla {
+        min-width: 820px;
+        th, td { padding: 6px 10px; white-space: nowrap; }
+        thead th { background: var(--dc-nieve, #FAFBFD); }
+        tbody th, tfoot th { position: sticky; left: 0; background: var(--dc-blanco, #FFFFFF); font-weight: 600; color: var(--dc-tinta, #0E1A33); border-right: 1px solid var(--dc-linea, #E2E7F0); }
+        thead th:first-child { position: sticky; left: 0; z-index: 1; border-right: 1px solid var(--dc-linea, #E2E7F0); }
+        .o_activa { background: var(--dc-azul-50, #F2F6FE); }
+        tbody th.o_activa { background: var(--dc-blanco, #FFFFFF); }
+        td.o_cero { color: var(--dc-tinta-3, #6B7690); }
+        tfoot th, tfoot td { border-top: 2px solid var(--dc-linea-fuerte, #CBD3E1); border-bottom: 0; font-weight: 700; }
+    }
+}
+
+@media (max-width: 767.98px) {
+    .o_dcj_r_periodo .o_dcj_p_segmento button, .o_dcj_r_serie .o_dcj_r_metrica { min-height: 44px; min-width: 44px; }
+    .o_dcj_r_periodo .o_dcj_r_campo { flex: 1 1 100%; .o_input { min-height: 44px; width: 100%; min-width: 0; } }
+    .o_dcj_r_ejes { grid-template-columns: 40px minmax(0, 1fr); }
+    .o_dcj_r_y, .o_dcj_r_area { height: 180px; }
+    .o_dcj_r_serie { padding: 12px; }
+}

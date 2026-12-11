@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- «Día por día» del Resumen: gráfico de barras y, debajo, la misma información en una tabla con totales -->
+    <t t-name="dcasa_conversaciones.SerieDelResumen">
+        <section class="o_dcj_r_serie" aria-labelledby="o_dcj_r_serie_titulo">
+            <header class="o_dcj_r_serie_cabecera">
+                <h2 id="o_dcj_r_serie_titulo" t-out="serie.agrupado === 'mes' ? 'Mes por mes' : 'Día por día'"/>
+                <span class="o_dcj_p_detalle" t-out="serie.periodo_nombre + ' · ' + numero(serie.dias) + (serie.dias === 1 ? ' día' : ' días')"/>
+            </header>
+
+            <div class="o_dcj_r_metricas" role="group" aria-label="Qué ver en el gráfico">
+                <button t-foreach="metricas" t-as="m" t-key="m.clave" type="button" class="o_dcj_r_metrica"
+                        t-att-class="{ o_activa: m.clave === metrica.clave }"
+                        t-att-aria-pressed="m.clave === metrica.clave ? 'true' : 'false'"
+                        t-on-click="() => this.elegirMetrica(m.clave)" t-out="m.nombre"/>
+            </div>
+            <p class="o_dcj_r_ayuda" t-out="metrica.ayuda"/>
+
+            <div class="o_dcj_r_grafico">
+                <h3 class="o_dcj_r_grafico_titulo" t-out="titulo"/>
+                <p t-if="masAlto" class="o_dcj_p_detalle">Lo más alto: <strong t-out="masAlto.valor"/> · <t t-out="masAlto.nombre"/></p>
+                <p t-else="" class="o_dcj_p_detalle">En todo el periodo, cero.</p>
+                <div class="o_dcj_r_ejes">
+                    <div class="o_dcj_r_y" aria-hidden="true">
+                        <span t-foreach="marcas" t-as="marca" t-key="marca_index" t-att-style="'bottom:' + marca.abajo + '%'" t-out="marca.texto"/>
+                    </div>
+                    <div class="o_dcj_r_area" t-ref="area" tabindex="0" role="group" t-att-aria-label="resumenParaLectores"
+                         t-on-pointerdown="marcarEn" t-on-pointermove="marcarEn" t-on-pointerleave="soltar" t-on-keydown="teclas">
+                        <div t-foreach="marcas" t-as="marca" t-key="marca_index" class="o_dcj_r_guia" t-att-style="'bottom:' + marca.abajo + '%'" aria-hidden="true"/>
+                        <div class="o_dcj_r_barras" aria-hidden="true">
+                            <div t-foreach="filas" t-as="f" t-key="f.fecha" class="o_dcj_r_banda" t-att-class="{ o_marcada: state.marcado === f_index }">
+                                <span t-if="alturaDe(f) !== null" class="o_dcj_r_barra" t-att-style="'height:' + alturaDe(f) + '%'"/>
+                                <span t-else="" class="o_dcj_r_barra o_cero"/>
+                                <span class="o_dcj_r_eje_x" t-out="textoDelEje(f_index)"/>
+                            </div>
+                        </div>
+                        <div t-if="fila" class="o_dcj_r_globo" t-att-class="ladoDelGlobo" t-att-style="estiloDelGlobo" aria-hidden="true">
+                            <span class="o_dcj_r_globo_valor" t-out="formato(valorDe(fila))"/>
+                            <span class="o_dcj_r_globo_dia" t-out="fila.nombre"/>
+                            <span t-if="detalleDelMarcado" class="o_dcj_r_globo_dia" t-out="detalleDelMarcado"/>
+                        </div>
+                    </div>
+                </div>
+                <p class="o_dcj_solo_lector" aria-live="polite" t-out="textoMarcado"/>
+            </div>
+
+            <div class="o_dcj_r_tabla_caja" tabindex="0" role="region" aria-label="Tabla con los mismos datos del gráfico">
+                <table class="o_dcj_p_tabla o_dcj_r_tabla">
+                    <caption class="o_dcj_solo_lector" t-out="'Datos ' + (serie.agrupado === 'mes' ? 'mes por mes' : 'día por día') + ' de ' + serie.periodo_nombre"/>
+                    <thead>
+                        <tr>
+                            <th scope="col" t-out="serie.agrupado === 'mes' ? 'Mes' : 'Día'"/>
+                            <th t-foreach="columnas" t-as="c" t-key="c.clave" scope="col" class="o_dcj_num" t-att-class="{ o_activa: c.clave === metrica.clave }">
+                                <t t-out="c.nombre"/><t t-if="c.una_vez"> *</t>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="filas" t-as="f" t-key="f.fecha">
+                            <th scope="row"><t t-out="f.nombre"/><span t-if="f.parcial" class="o_dcj_p_detalle"> (parcial)</span></th>
+                            <td t-foreach="columnas" t-as="c" t-key="c.clave" class="o_dcj_num" t-att-class="{ o_activa: c.clave === metrica.clave, o_cero: !f[c.clave] }"
+                                t-out="celda(c, f[c.clave])"/>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Total del periodo</th>
+                            <td t-foreach="columnas" t-as="c" t-key="c.clave" class="o_dcj_num" t-att-class="{ o_activa: c.clave === metrica.clave }">
+                                <strong t-out="celda(c, serie.totales[c.clave])"/>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <p class="o_dcj_p_nota">* Cada cliente y cada conversación cuenta una sola vez en el periodo, aunque haya escrito varios días: el total no es la suma de los días.</p>
+            <p class="o_dcj_p_nota">Lo facturado son facturas pagadas, sin ITBMS, por el día de la factura (el asistente: clientes que hablaron con él en los <t t-out="serie.ventana_dias"/> días antes de la factura, o una cotización que armó él).<t t-if="serie.zona_visible"> La Zona de Ataque cuenta lo cobrado de sus ventas, con las devoluciones restadas, el día en que se terminó de pagar. Una misma venta puede ser del asistente y de la Zona a la vez: esas dos columnas no se suman.</t> Los días son de Panamá y los días sin movimiento se ven en cero.<t t-if="serie.agrupado === 'mes'"> Como el periodo pasa de <t t-out="serie.dias_en_barras"/> días, cada barra es un mes.</t></p>
+        </section>
+    </t>
+</templates>

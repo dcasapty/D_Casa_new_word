@@ -93,10 +93,17 @@ class ZaCasoResultados(models.Model):
     @api.model
     def _res_ventas(self, desde, hasta, personas=None):
         """Las ventas atribuidas a la Zona (activas) cobradas en el periodo; de ``personas`` si se dan."""
+        return self.env['dcasa.za.atribucion'].sudo().search(self._res_dominio_de_ventas(desde, hasta, personas),
+                                                             order='pagada_el desc, id desc')
+
+    @api.model
+    def _res_dominio_de_ventas(self, desde, hasta, personas=None):
+        """Qué es una venta de la Zona en el periodo: la atribución activa cobrada entre esos días (ambos entran). Lo
+        usan los resultados y la serie por día del Resumen de Juan, para que digan lo mismo."""
         dominio = [('estado', '=', 'activa'), ('pagada_el', '>=', desde), ('pagada_el', '<=', hasta)]
         if personas is not None:
             dominio.append(('persona_id', 'in', personas.ids))
-        return self.env['dcasa.za.atribucion'].sudo().search(dominio, order='pagada_el desc, id desc')
+        return dominio
 
     @api.model
     def _res_rutas(self, casos):
