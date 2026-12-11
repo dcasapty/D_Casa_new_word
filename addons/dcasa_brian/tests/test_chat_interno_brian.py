@@ -148,7 +148,10 @@ class TestFirmasDelChatInterno(TransactionCase):
     def test_de_fabrica_son_claude_grok_claude_duet_y_stacy(self):
         self.assertEqual(FIRMAS_DE_FABRICA, ('Claude', 'Grok', 'Claude Duet', 'Stacy'))
         self.assertEqual(self.firmas(), FIRMAS_DE_FABRICA)   # el ajuste nace vacío
-        self.assertEqual(self.Param.get_param(PARAMETRO_FIRMAS_EXTRA), '')
+        # El ajuste existe (vacío) para que se encuentre en Ajustes › Técnico › Parámetros del sistema.
+        fila = self.Param.search([('key', '=', PARAMETRO_FIRMAS_EXTRA)])
+        self.assertEqual((len(fila), fila.value), (1, ''))
+        self.assertFalse(self.Param.get_param(PARAMETRO_FIRMAS_EXTRA))
 
     def test_stacy_firma_y_se_lee_como_asistente_aunque_entre_con_la_clave_de_una_persona(self):
         hecho = self.ejecutar('dejar_nota_en_el_chat_interno', {'texto': 'Soy Stacy, la de Avalon.', 'firma': 'Stacy'})

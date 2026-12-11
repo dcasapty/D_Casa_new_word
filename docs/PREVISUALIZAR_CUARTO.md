@@ -9,7 +9,8 @@
 
 En la tienda, el cliente sube la foto de su cuarto, elige una de nuestras camas **publicadas** y ve cómo quedaría. La
 imagen sale con el aviso «Imagen ilustrativa generada con IA. Colores, tamaño y proporciones pueden variar. Confirma las
-medidas con nosotros.» y con cinco botones: **Comprar ahora** (la ficha del producto), **Pedirla por WhatsApp** (mensaje
+medidas con nosotros.» y con estos botones: el **principal** (lleno, azul) es **Agregar al carrito** y, ya agregada la cama,
+**Ir a pagar** (ver «El botón principal es comprar»); y los **secundarios** (de contorno): **Pedirla por WhatsApp** (mensaje
 armado con el nombre, el enlace y «lo vi en Previsualiza tu cuarto»), **Probar otra cama**, **Descargar** y **Compartir**.
 
 El nombre que ve el cliente es **«Previsualiza tu cuarto»** (la dueña descartó «Míralo en tu cuarto» por poco literal).
@@ -65,8 +66,8 @@ La página es `/previsualiza-tu-cuarto` (con `?producto=<id>` llega con la cama 
 
 Los ajustes viven en **Sitio web › Previsualiza tu cuarto** (Gerencia y administradores): modo, categorías habilitadas
 (de fábrica solo «Recámaras»; para sumar colchones u otras se agregan ahí y se marcan los productos), proveedor, horas de
-guardado, topes, costo por llamada, y «cómo va» (vistas de hoy y del mes, cómo terminaron, gasto del mes, clics en Comprar y
-WhatsApp, productos más vistos). El botón «Marcar las camas publicadas como aptas» marca de una vez las camas ya publicadas.
+guardado, topes, costo por llamada, y «cómo va» (vistas de hoy y del mes, cómo terminaron, gasto del mes, clics en «Agregar al carrito» y
+«Pedirla por WhatsApp», productos más vistos). El botón «Marcar las camas publicadas como aptas» marca de una vez las camas ya publicadas.
 
 ## Lista para lanzar (en orden; nada se abre al público sin el «sí» de la dueña)
 
@@ -236,7 +237,8 @@ en que Cloudflare corta).
 
 **Quedan para que la dueña decida (diseño, con capturas):** el resultado en computadora a dos columnas, un control
 «antes/después» deslizable, una franja de 3 pasos al inicio, la espera con su propia foto, el botón de la ficha debajo del
-precio, y si el botón del resultado dice «Pedirla por WhatsApp» o el de la marca, «Escríbenos por WhatsApp».
+precio, y si el botón de WhatsApp del resultado dice «Pedirla por WhatsApp» o el de la marca, «Escríbenos por WhatsApp» (el
+principal del resultado ya no es WhatsApp: ver «El botón principal es comprar»).
 
 **Dato aparte:** en 3G la página tarda ~24 s en estar lista porque baja ~4.2 MB, igual que `/shop` (4.5 MB): son los
 archivos comunes del sitio (JS 2.5 MB, CSS 1.1 MB, traducciones 0.4 MB), medidos en local **sin compresión**; en
@@ -303,7 +305,7 @@ Nunca llegó a producción.
 
 La dueña vio las capturas en computadora, tablet y celular y pidió «las dos columnas en computadora y tablet». Desde
 768 px de ancho, el resultado va con la imagen a la izquierda (entera en la pantalla al abrir) y a la derecha el título,
-la cama, el precio con «+ ITBMS», el aviso de IA, «Pedirla por WhatsApp» y los demás botones, sin bajar; la foto de
+la cama, el precio con «+ ITBMS», el aviso de IA, el botón principal y los demás botones, sin bajar; la foto de
 «antes» y el aviso de las 24 horas debajo, a la derecha. En el celular no cambió nada. Pruebas en navegador a 1366,
 810 y 390 px (`TestResultadoEn*`); las de computadora y tablet fallaban con el diseño anterior. Las capturas usan el
 catálogo real en una base local y una cama pegada a mano en un cuarto dibujado (la IA real aún no está conectada).
@@ -314,7 +316,8 @@ catálogo real en una base local y una cama pegada a mano en un cuarto dibujado 
 ## Rutas y piezas
 
 `/previsualiza-tu-cuarto` (GET) · `/generar` (POST, con CSRF y Turnstile) · `/reintentar` (POST, con CSRF; exige ser de la misma persona) · `/resultado/<clave>` ·
-`/imagen/<clave>/antes|despues` · `/ir/<clave>/comprar|whatsapp` (cuenta el clic y redirige). La clave es secreta y
+`/imagen/<clave>/antes|despues` · `/ir/<clave>/comprar` (POST con CSRF: cuenta el clic y agrega al carrito; el GET de antes lleva a la
+ficha) · `/ir/<clave>/whatsapp` (GET: cuenta el clic y redirige). La clave es secreta y
 aleatoria (`secrets.token_urlsafe(24)`); sin ella no se ve nada, y vencida (24 h) tampoco.
 
 Modelos: `dcasa.cuarto` (lógica, abstracto), `dcasa.cuarto.uso` (el registro, sin la foto; 90 días), `dcasa.cuarto.imagen`
@@ -325,3 +328,28 @@ Lecciones de la construcción (las pruebas las encontraron): sumar con SQL sobre
 `NULL` (por eso `costo_usd` nace en 0 y se suma con `COALESCE`: el gasto del mes nunca se contaba); la vista en curso ya
 cuenta una llamada en el gasto, no se suma otra al revisar; los topes abren su propia transacción (`registry.cursor()`), así
 que las pruebas usan `registry_enter_test_mode()`.
+
+## El botón principal es comprar (2026-12-11)
+
+La dueña aprobó que, cuando sale la imagen, el botón principal sea **comprar** y no «Pedirla por WhatsApp» (la regla de la
+marca: el llamado principal de compra es «Agregar al carrito» y luego «Ir a pagar»; WhatsApp vive en el pie y en Andrés).
+
+- **Antes de agregar:** botón lleno azul **«Agregar al carrito»**. Es un formulario (funciona sin JavaScript) que hace POST con CSRF
+  a `/previsualiza-tu-cuarto/ir/<clave>/comprar`. Esa ruta **cuenta el toque** (`clics_comprar`, una vez por vista y navegador,
+  como siempre) y agrega **una unidad** de la cama al carrito de la tienda con la misma regla del «Agregar» de la portada
+  (`/dcasa/carrito/agregar`): `website._dcasa_compra_directa` y `variante._is_add_to_cart_allowed()`. Si la cama tiene **medidas o
+  colores por elegir** (o la tienda no deja comprarla así), no agrega nada y **lleva a su ficha** para elegirlos; la página lo avisa
+  debajo del botón («Esta cama tiene medidas o colores para elegir…»).
+- **Después de agregar:** vuelve a la misma imagen, que dice «Listo: esta cama ya está en tu carrito.» y cambia el botón lleno a
+  **«Ir a pagar»** (lleva a `/shop/cart`, donde está el resumen y «Finalizar compra»). Se decide mirando el carrito real (no la
+  dirección): también sale así si la cama ya estaba en el carrito.
+- **WhatsApp** quedó como botón **secundario** (de contorno), `Pedirla por WhatsApp`, igual que antes en lo demás: mensaje armado y
+  conteo `clics_whatsapp`. Solo se abre con GET.
+- El GET de `/ir/<clave>/comprar` (el viejo «Comprar ahora») se queda y lleva a la ficha, sin tocar el carrito: un GET nunca cambia
+  el carrito.
+- `static/src/js/cuarto.js` (`DcasaCuartoAgregar`): al tocar, el botón queda deshabilitado y dice «Agregando…» (un segundo toque no
+  suma otra unidad); si se vuelve atrás desde el carrito, regresa a su estado.
+- **Pruebas:** `test_controlador.py` (botón lleno único, POST agrega y cuenta, sin CSRF se rechaza, variantes a la ficha, ya no
+  elegible, «Ir a pagar» tras agregar) y `test_navegador.py` (`TestAgregarAlCarritoEnElNavegador` y las de tamaño de pantalla, que ahora
+  miden el botón principal).
+
