@@ -66,9 +66,7 @@
                 </li>
                 <!-- Los primeros mensajes que ya salieron hoy por el QR (personas nuevas): «N» o, con tope, «N de M». -->
                 <li class="o_za_cifra o_za_cifra_primeros" title="Personas nuevas a las que ya les escribió el QR hoy (día de Panamá). No cuenta lo que falló ni lo que sigue programado.">
-                    <span>Primeros mensajes hoy:</span>
-                    <strong t-esc="primerosHoy"/>
-                    <t t-if="primerosTope"><span>de</span> <strong t-esc="primerosTope"/></t>
+                    <span>Primeros mensajes hoy:</span> <strong t-esc="primerosHoy"/> <t t-if="primerosTope"><span>de</span> <strong t-esc="primerosTope"/></t>
                 </li>
             </ul>
             <div class="o_za_acciones">

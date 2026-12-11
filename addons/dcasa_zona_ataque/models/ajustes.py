@@ -307,7 +307,11 @@ class ZaAjustes(models.Model):
         """
         self.ensure_one()
         if not self.env['dcasa.juan.ajustes'].obtener().qr_seguimiento_activo:
-            return None   # apagado: no hay nada que proteger (ni se le pregunta a nadie)
+            # Apagado: no hay nada que proteger ni se le pregunta a nadie; un bloqueo viejo ya no dice nada (si lo
+            # vuelven a encender y WhatsApp sigue bloqueando, es un aviso nuevo).
+            if self.bloqueo_desde:
+                self.sudo().write({'bloqueo_desde': False, 'bloqueo_detalle': False})
+            return None
         estado = self._estado_del_qr()
         if not estado or not estado['consultado']:
             return None
@@ -321,7 +325,7 @@ class ZaAjustes(models.Model):
         if self.bloqueo_desde:
             return None
         self.sudo().write({'bloqueo_desde': fields.Datetime.now(), 'bloqueo_detalle': estado['detalle'] or False})
-        pausada = self._pausar(None, motivo=self.env._(MOTIVO_BLOQUEO), canal='sistema', aviso=False)
+        pausada = self._pausar(None, motivo=MOTIVO_BLOQUEO, canal='sistema', aviso=False)
         self.env['dcasa.za.evento']._anotar(
             None, 'bloqueo', 'sistema', self.env._('WhatsApp bloqueó o limitó el número: %s', estado['detalle'] or '—'),
             self.env['res.users'], datos={'puente': estado['detalle'] or None})

@@ -176,6 +176,16 @@ class TestLaZonaSePausaSola(BloqueoCase):
         self.assertFalse(self.za.pausada)
         self.salud.assert_not_called()
 
+    def test_si_apagan_el_whatsapp_de_seguimiento_el_bloqueo_viejo_se_borra_y_uno_nuevo_avisa_otra_vez(self):
+        self.bloquear()
+        self.assertEqual(self.za._vigilar_bloqueo(), 'pausada')
+        self.ajustes.qr_seguimiento_activo = False
+        self.assertIsNone(self.za._vigilar_bloqueo())
+        self.assertFalse(self.za.bloqueo_desde, 'ya no hay nada que avisar mientras esté apagado')
+        self.assertFalse(self.Caso.with_user(self.persona).za_estado()['whatsapp_bloqueado'])
+        self.ajustes.qr_seguimiento_activo = True
+        self.assertEqual(self.za._vigilar_bloqueo(), 'avisada', 'sigue bloqueado: aviso nuevo (ya estaba en pausa)')
+
     def test_el_cron_esta_puesto_cada_cinco_minutos(self):
         cron = self.env.ref('dcasa_zona_ataque.ir_cron_za_vigilar_bloqueo')
         self.assertTrue(cron.active)
