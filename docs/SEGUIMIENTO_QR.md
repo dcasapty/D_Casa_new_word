@@ -74,6 +74,35 @@ a acoso. Por eso:
 Los valores de fábrica (10 por día, 10 minutos, 30 días) son una propuesta prudente, no una cifra de negocio: la dueña los
 ajusta en la pantalla.
 
+## Si el QR se cae, y «no se sabe si salió» (2026-12-11)
+
+**Aviso de caída.** Un vigilante (cron de 1 minuto, `dcasa_conversaciones/models/seguimiento_qr_caida.py`) mira lo que
+dice el puente (la misma lectura de salud de todo el sistema). Si el QR lleva desconectado **más de 2 minutos** (Ajustes
+de Juan › WhatsApp de seguimiento › «Avisar si el WhatsApp de seguimiento se cae»; 0 = no avisar) manda **un solo aviso por
+caída** a Gerencia y a las personas de la Zona, por los mismos canales que el aviso de bloqueo: Telegram a quien lo tiene
+vinculado con Brian, una tarea en Odoo a quien no, y una nota en los Ajustes de Juan. Dice cuántos mensajes están por
+enviar y qué les pasa si la caída se alarga. Al volver manda **otro** (y cierra las tareas). Una caída más corta que el
+umbral no avisa nada. Un Worker que no contesta cuenta igual que un QR caído (tampoco salen mensajes). No manda nada a
+ningún cliente. (El puente y el Worker de Juan ya avisaban a la dueña por su Telegram a los 10 minutos y cada hora; esto
+es lo que faltaba dentro de Odoo, para el equipo.)
+
+**Qué pasa con los mensajes mientras está caído.** La Zona **no se pausa sola** por una caída simple: solo se pausa
+cuando WhatsApp **bloquea o limita** el número (`ZONA_DE_ATAQUE.md › pausa automática`). Un primer mensaje nuevo se rechaza
+en la puerta («no está conectado»). Lo que ya estaba escrito (un seguimiento en un chat vivo, lo programado que llega a su
+hora, lo que se escribió en el último minuto) queda **«por enviar»** y el cron lo reintenta cada 5 minutos, con la misma
+llave de envío (no se duplica); a los 12 intentos (~1 hora) queda **«No se pudo enviar»** y hay que tocar «Reintentar».
+Propuesta aún sin hacer: pausar la Zona con la lista de pendientes y reanudarla (con esa lista) al volver el QR.
+
+**«No se sabe si salió».** El puente puede mandar el mensaje y que la respuesta no llegue a Odoo (el puente hace fila y
+espera turno hasta 90 s para no escribir como robot; Odoo espera 25 s). Cuando el Worker no contesta con claridad (tiempo
+agotado, red, 5xx), el mensaje queda con la marca `envio_incierto` y la bandeja lo dice: «Por enviar: se reintenta solo. No
+se sabe si ya salió; se confirma al reintentar» o, agotados los intentos, «No se pudo confirmar si salió… míralo en el
+teléfono antes de repetirlo». Con un rechazo claro del Worker (400, 401, 403, 404, 422), el tope de personas nuevas o un
+número sin WhatsApp no hay duda: «No se pudo enviar». La marca se apaga sola cuando el reintento (misma llave) lo confirma,
+o cuando el cliente contesta **por primera vez** el primer mensaje que le escribimos (ahí el primero sí llegó). Las
+herramientas `ver_conversacion` y `ver_caso` ahora traen por cada mensaje nuestro `envio` (`enviado`, `por_enviar`,
+`programado`, `fallido`) y, si no salió o no se sabe, `envio_nota` y `envio_incierto`.
+
 ## Ley 81 (datos personales)
 
 Cada primer mensaje queda en un libro que no se edita ni se borra (`dcasa.primer.contacto`): quién lo mandó, cuándo,

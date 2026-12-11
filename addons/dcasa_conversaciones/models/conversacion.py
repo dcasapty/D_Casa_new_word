@@ -510,7 +510,8 @@ class DcasaConversacion(models.Model):
             ('create_date', '>=', fields.Datetime.now() - VENTANA_ADOPCION),
         ], order='id desc', limit=1)
         if propio:
-            propio.write({'id_mensaje': datos['id_mensaje'], 'estado_envio': 'enviado', 'error_envio': False})
+            propio.write({'id_mensaje': datos['id_mensaje'], 'estado_envio': 'enviado', 'error_envio': False,
+                          'envio_incierto': False})
         return propio
 
     def _despues_de_mensaje(self, mensaje):
