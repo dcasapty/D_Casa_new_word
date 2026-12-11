@@ -649,8 +649,9 @@ class TestElCelularEnElNavegador(PantallaCase):
         self.navegador("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
             const chips = document.querySelector('.o_za_chips');
-            // La tira de filtros baja por dentro (no mueve la página) y tiene los nueve
-            if (document.querySelectorAll('.o_za_chip').length !== 9) { throw new Error('Debían estar los nueve filtros'); }
+            // La tira de filtros baja por dentro (no mueve la página) y tiene los once (formato.js › FILTROS; eran nueve
+            // antes de «Por escribir» y «Ya les escribimos»)
+            if (document.querySelectorAll('.o_za_chip').length !== 11) { throw new Error('Debían estar los once filtros'); }
             if (getComputedStyle(chips).overflowX !== 'auto') { throw new Error('La tira de filtros debía bajar por dentro'); }
             sinScrollDeLado('la tira de filtros');
             for (const rotulo of document.querySelectorAll('.o_za_ficha_tablero .o_za_rotulo')) {
