@@ -9,8 +9,10 @@ También se pausa SOLA cuando WhatsApp bloquea o limita el número (``_vigilar_b
 pausa del botón rojo, con el motivo escrito, y avisa una sola vez a Gerencia y a la persona de la Zona.
 """
 import logging
+from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.addons.dcasa_conversaciones.models.sale_origen import hoy_en_panama
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import reglas as R
@@ -22,6 +24,9 @@ GRUPO_SISTEMA = 'base.group_system'
 GRUPO_PERSONA = 'dcasa_zona_ataque.group_za_persona'
 GRUPO_AGENTE = 'dcasa_zona_ataque.group_za_agente'
 MAX_SENALES_EXTRA = 100
+# Tope duro (en código) de los días de vigencia de las cotizaciones que arma el agente de la Zona: el mismo máximo que
+# ya tiene el de Juan (``dcasa.juan.ajustes.cotizacion_dias_abierta``, de 0 a 60).
+MAX_DIAS_VIGENCIA_COTIZACION = 60
 # Por qué se pausa sola la Zona cuando el puente dice que WhatsApp bloqueó o limitó el número.
 MOTIVO_BLOQUEO = 'WhatsApp bloqueó o limitó el número'
 # Lo único que el botón rojo y el vigilante del bloqueo escriben; nadie más (ni un formulario ni RPC).
@@ -99,6 +104,13 @@ class ZaAjustes(models.Model):
     horas_seguimiento_2 = fields.Float(
         'Segundo seguimiento (horas después del primero)', tracking=True,
         help='Cuántas horas después del primero se puede hacer el segundo. Vacío (0) = 72 horas (3 días).')
+    dias_vigencia_cotizacion = fields.Integer(
+        'Días de vigencia de las cotizaciones de la Zona', tracking=True,
+        help='Cuántos días queda válida una cotización NUEVA que arma el agente de la Zona de Ataque con «cotizar» '
+             '(«Válida hasta» = hoy, hora de Panamá, más estos días). Vacío (0) = como hasta ahora: los días que '
+             'traiga la empresa (Ventas › Ajustes › «Validez de la cotización»). Máximo 60. Solo cuenta para las que '
+             'arma «cotizar»: no cambia las de la tienda, las de las vendedoras, las de Juan ni las de la web, y las '
+             'que ya existen conservan su fecha.')
     escribir_sin_esperas = fields.Boolean(
         'Escribir sin esperas ni topes de insistencia', default=True, tracking=True,
         help='Encendido (de fábrica, pedido de la dueña): la PERSONA que escribe puede volverle a escribir a alguien '
@@ -216,6 +228,14 @@ class ZaAjustes(models.Model):
             if ajustes.minutos_entre_primeros > 240:
                 raise ValidationError(self.env._('Los minutos entre un primer mensaje y otro van de 0 a 240.'))
 
+    @api.constrains('dias_vigencia_cotizacion')
+    def _check_dias_vigencia_cotizacion(self):
+        for ajustes in self:
+            if not 0 <= ajustes.dias_vigencia_cotizacion <= MAX_DIAS_VIGENCIA_COTIZACION:
+                raise ValidationError(self.env._(
+                    'Los días de vigencia de las cotizaciones de la Zona van de 0 a %s (0 = los de la empresa).',
+                    MAX_DIAS_VIGENCIA_COTIZACION))
+
     @api.constrains('minutos_turno')
     def _check_minutos_turno(self):
         for ajustes in self:
@@ -246,6 +266,17 @@ class ZaAjustes(models.Model):
         """El descuento máximo de la Zona, o ``None`` si no está autorizada a ofrecer descuento (vacío)."""
         self.ensure_one()
         return self.descuento_max_pct if self.descuento_max_pct else None
+
+    @api.private
+    def vigencia_de_la_cotizacion(self):
+        """La fecha «válida hasta» de una cotización NUEVA que arma el agente de la Zona: hoy (de Panamá) más los días
+        de este ajuste. ``None`` si está vacío (0): entonces no se toca y vale lo de siempre (los días de la empresa).
+        El máximo se vuelve a poner aquí aunque alguien lo haya saltado con SQL."""
+        self.ensure_one()
+        dias = self.dias_vigencia_cotizacion
+        if not dias or dias < 0:
+            return None
+        return hoy_en_panama() + timedelta(days=min(dias, MAX_DIAS_VIGENCIA_COTIZACION))
 
     @api.private
     @api.model
