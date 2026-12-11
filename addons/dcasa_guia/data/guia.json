@@ -3475,6 +3475,32 @@
    ]
   },
   {
+   "id": "google-analytics",
+   "categoria": "tienda",
+   "grupo": "Medir las visitas",
+   "titulo": "Pegar el ID de Google Analytics para medir tus campañas",
+   "logras": "Pegas el ID de medición que te da Google Analytics (empieza por G-), ves si quedó encendido y, desde ese momento, el sitio mide las visitas y de qué anuncio llegan, solo de quien acepta las cookies.",
+   "destino": {
+    "menu": "website_dcasa.menu_dcasa_analitica_ajustes"
+   },
+   "nota": "Primero creas la cuenta, la propiedad y el flujo de datos web en analytics.google.com (te da el ID); sin ID no se mide nada. Al guardar se enciende el aviso de cookies del sitio. Antes de pegarlo, pídele al abogado que apruebe el texto de «Medición de visitas con Google Analytics» que saldrá en la política de privacidad. Esta pantalla es del administrador.",
+   "palabras": [
+    "google analytics",
+    "analytics",
+    "ga4",
+    "id de medicion",
+    "etiqueta de google",
+    "medir visitas",
+    "estadisticas del sitio",
+    "medir campañas",
+    "campañas",
+    "anuncios de google",
+    "visitas",
+    "cookies",
+    "search console"
+   ]
+  },
+  {
    "id": "tilopay-pagos",
    "categoria": "tienda",
    "grupo": "Tienda en línea",
