@@ -24,6 +24,8 @@
                 <field name="chofer_id"/>
                 <field name="fecha_prometida" optional="show"/>
                 <field name="intento" optional="hide"/>
+                <field name="disponible_desde" optional="hide"/>
+                <field name="sin_tomar_avisada_el" optional="hide"/>
                 <field name="tomada_el" optional="hide"/>
                 <field name="cerrada_el" optional="hide"/>
                 <field name="ultima_nota" optional="show"/>
@@ -65,13 +67,15 @@
                             <field name="order_id"/>
                             <field name="picking_id"/>
                             <field name="cliente_id"/>
+                            <field name="disponible_desde"/>
+                            <field name="sin_tomar_avisada_el" invisible="not sin_tomar_avisada_el"/>
                             <field name="tomada_el"/>
                             <field name="cerrada_el"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
                     <group string="Qué lleva">
-                        <field name="productos" nolabel="1"/>
+                        <field name="productos" nolabel="1" colspan="2"/>
                     </group>
                     <notebook>
                         <page string="Libro de la entrega" name="libro">
@@ -111,6 +115,8 @@
                         domain="[('estado', 'in', ('no_estuvo', 'devuelta'))]"/>
                 <filter name="entregadas" string="Entregadas" domain="[('estado', '=', 'entregada')]"/>
                 <filter name="esperando" string="Esperando (aún no están listas)" domain="[('estado', '=', 'pendiente')]"/>
+                <filter name="sin_tomar" string="Nadie la tomó (se avisó a Bodega)"
+                        domain="[('sin_tomar_avisada_el', '!=', False)]"/>
                 <separator/>
                 <filter name="por_estado" string="Estado" context="{'group_by': 'estado'}"/>
                 <filter name="por_chofer" string="Chofer" context="{'group_by': 'chofer_id'}"/>
@@ -153,7 +159,8 @@
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No hay entregas de choferes por ahora</p>
             <p>Un pedido a domicilio aparece aquí cuando su salida de bodega está lista y el pedido está pagado completo.
-                Los choferes lo ven en /choferes y lo toman; tú también puedes asignarlo.</p>
+                Los choferes lo ven en /choferes y lo toman; tú también puedes asignarlo. Si nadie lo toma en unos minutos
+                (Envíos › Ajustes de los choferes), se avisa a Bodega una vez; Bodega puede despacharlo sin chofer.</p>
         </field>
     </record>
 </odoo>

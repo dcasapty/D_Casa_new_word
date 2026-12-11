@@ -1,1 +1,1 @@
-from . import chofer, evento, entrega  # noqa: F401
+from . import chofer, evento, entrega, ajustes  # noqa: F401

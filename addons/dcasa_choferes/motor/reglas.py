@@ -11,6 +11,8 @@
 """
 import math
 import re
+import unicodedata
+from datetime import timedelta
 
 # --- Estados ------------------------------------------------------------------------------------------------------
 ESTADOS = [
@@ -51,6 +53,13 @@ MENSAJE_NOTA = 'Cuéntanos en una frase qué pasó (por ejemplo: «no contestaro
 # Lo que el chofer cerró se le ve (sin dirección ni teléfono) unos días, para que lo recuerde.
 DIAS_HISTORIAL = 3
 
+# --- El aviso a Bodega «pedido sin tomar» ----------------------------------------------------------------------------
+# Cuántos minutos puede estar un pedido disponible sin que nadie lo tome antes de avisar a Bodega (una sola vez por
+# entrega). De fábrica 20; Gerencia lo cambia en Envíos › Ajustes de los choferes y **0 lo apaga**. Bodega siempre
+# puede despachar sin chofer.
+MINUTOS_SIN_TOMAR_DE_FABRICA = 20
+MAX_MINUTOS_SIN_TOMAR = 24 * 60
+
 # --- Lo que ve el chofer ---------------------------------------------------------------------------------------------
 CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha')
 CLAVES_TOMADA = CLAVES_DISPONIBLE + (
@@ -69,6 +78,23 @@ def puede_pasar(de, a):
     return (de, a) in TRANSICIONES
 
 
+# --- El aviso a Bodega ----------------------------------------------------------------------------
+def minutos_sin_tomar_validos(minutos):
+    """¿Sirve ese número de minutos como ajuste? Un entero de 0 (apagado) a un día (``MAX_MINUTOS_SIN_TOMAR``)."""
+    return (isinstance(minutos, int) and not isinstance(minutos, bool)
+            and 0 <= minutos <= MAX_MINUTOS_SIN_TOMAR)
+
+
+def toca_avisar_sin_tomar(minutos, disponible_desde, ahora, ya_avisada=False):
+    """¿Ya toca avisar a Bodega que nadie toma este pedido? Solo si el aviso está encendido (``minutos`` mayor que
+    0), no se avisó antes (una sola vez por entrega), se sabe desde cuándo está disponible y ya pasaron ``minutos``
+    (justo a los ``minutos`` ya toca). Un ajuste que no sirve (texto, negativo…) cuenta como apagado: nunca avisa por
+    error."""
+    if ya_avisada or not disponible_desde or not minutos_sin_tomar_validos(minutos) or minutos <= 0:
+        return False
+    return ahora - disponible_desde >= timedelta(minutes=minutos)
+
+
 # --- La nota --------------------------------------------------------------------------------------
 def nota_limpia(texto):
     """La nota en una sola línea y de a lo sumo ``MAX_NOTA`` letras («» si no es un texto)."""
@@ -85,6 +111,22 @@ def problema_de_nota(resultado, nota):
     if RESULTADOS[resultado]['nota_obligatoria'] and len(nota_limpia(nota)) < MIN_NOTA:
         return MENSAJE_NOTA
     return None
+
+
+# --- El orden de la lista -------------------------------------------------------------------------
+def _sin_acentos(texto):
+    return ''.join(c for c in unicodedata.normalize('NFD', texto) if not unicodedata.combining(c))
+
+
+def clave_de_cercania(km, zona, desempate=0):
+    """La llave para ordenar los pedidos de la lista del chofer **por cercanía y zona**: primero los más cerca de la
+    tienda (los kilómetros que ya trae cada zona), con los de la misma zona juntos (los kilómetros son los de la zona;
+    si dos zonas empatan, por su nombre sin acentos ni mayúsculas) y, al final, los que no tienen kilómetros (por zona
+    y luego por ``desempate``, el orden de llegada). No agrega ningún dato: usa solo la zona y los km que ya ve el
+    chofer."""
+    con_km = (isinstance(km, (int, float)) and not isinstance(km, bool) and math.isfinite(km) and km > 0)
+    nombre = _sin_acentos(zona).casefold().strip() if isinstance(zona, str) else ''
+    return (0 if con_km else 1, round(float(km), 1) if con_km else 0.0, nombre, desempate)
 
 
 # --- Textos ---------------------------------------------------------------------------------------

@@ -66,8 +66,10 @@
                  text-decoration: none; font: 600 1.05rem/1.2 Oswald, 'Arial Narrow', sans-serif;
                  text-transform: uppercase; letter-spacing: .03em; }
         .boton:hover { background: var(--navy); }
-        .boton:focus-visible, .campo:focus-visible, summary:focus-visible, .salir button:focus-visible {
-            outline: 3px solid var(--amarillo); outline-offset: 2px; }
+        /* El anillo de foco sobre fondo blanco es azul oscuro (el amarillo nunca toca el blanco); sobre el azul, blanco. */
+        .boton:focus-visible, .campo:focus-visible, summary:focus-visible, .atras:focus-visible {
+            outline: 3px solid var(--navy); outline-offset: 2px; }
+        .salir button:focus-visible, .hero .campo:focus-visible { outline-color: #fff; }
         .boton.contorno { background: #fff; color: var(--azul); border: 2px solid var(--azul); }
         .boton.contorno:hover { background: var(--claro); }
         .boton.aviso-wa { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
@@ -110,7 +112,7 @@
         .historial li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0;
                         border-top: 1px solid var(--borde); }
         .historial .res { color: var(--navy); font-weight: 600; text-align: right; }
-        .pie { padding-bottom: 24px; color: var(--gris); font-size: .8rem; }
+        .pie { padding-top: 16px; padding-bottom: 24px; color: var(--gris); font-size: .8rem; }
         @media (min-width: 720px) { h1 { font-size: 2.4rem; } }
     ]]></style>
 </head>

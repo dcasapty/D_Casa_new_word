@@ -321,6 +321,38 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.assertIn('Abrir: adónde llevarlo', lista)
         self.assertEqual(lista.count('Ver este pedido'), 1)
 
+    def test_la_lista_va_por_cercania_y_zona_sin_agregar_datos(self):
+        def cliente_en(nombre, zona, km):
+            lugar = self.env['dcasa.envio.lugar'].create({'name': zona, 'dist': 'La Chorrera', 'km': km})
+            cliente = self.cliente(nombre, telefono='6000-3333', calle='Calle de prueba 9')
+            cliente.write({'partner_latitude': 8.9, 'partner_longitude': -79.8, 'dcasa_ubic_origen': 'pin',
+                           'dcasa_ubic_confirmada': True, 'dcasa_barriada': zona, 'dcasa_distrito': 'La Chorrera',
+                           'dcasa_ubic_lugar_id': lugar.id})
+            return cliente
+        lejano = cliente_en('CLIENTE DE PRUEBA LEJANO', 'Zona Lejana', 40)
+        cercano = cliente_en('CLIENTE DE PRUEBA CERCANO', 'Barrio Cercano', 3)
+        # Llegan en este orden: lejano, cercano, el de siempre (12,5 km), otro cercano y uno sin kilómetros (el flete).
+        _p1, salida_lejos = self.venta(lejano, [(self.cama, 1)], metodo=self.metodo_envio)
+        _p2, salida_cerca = self.venta(cercano, [(self.cama, 1)], metodo=self.metodo_envio)
+        _p3, salida_cerca_2 = self.venta(cercano, [(self.cama, 1)], metodo=self.metodo_envio)
+        self.sincronizar()
+        esperado = [self.entrega_de(s).name for s in (salida_cerca, salida_cerca_2, self.entrega_envio, salida_lejos,
+                                                       self.entrega_flete)]
+        self.entrar()
+        disponibles = self.url_open(LISTA).text.split('Pedidos disponibles')[1]
+        self.assertEqual(re.findall(r'class="num">(ENT-\d+)<', disponibles), esperado)
+        # Lo que lleva también sale por cercanía, sin importar cuál tomó primero.
+        self.entrega_de(salida_lejos)._tomar(self.luis)
+        self.entrega_de(salida_cerca)._tomar(self.luis)
+        llevo = self.url_open(LISTA).text.split('Lo que llevas')[1].split('Pedidos disponibles')[0]
+        self.assertEqual(re.findall(r'class="num">(ENT-\d+)<', llevo),
+                         [self.entrega_de(salida_cerca).name, self.entrega_de(salida_lejos).name])
+        # El orden no agregó nada a lo que ve el chofer: ni dinero ni la clave de orden.
+        texto = self.url_open(LISTA).text
+        for que, centinela in self.sentinelas_de_dinero_y_venta().items():
+            self.assertNotIn(centinela, texto, que)
+        self.assertNotIn('cercania', texto)
+
     def test_dos_choferes_a_la_vez_solo_uno_la_toma(self):
         self.entrar('luis', CELULAR_LUIS)
         self.entrar('mario', CELULAR_MARIO)

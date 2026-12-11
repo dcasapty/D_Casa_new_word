@@ -19,6 +19,7 @@ ACL de este modelo es solo de lectura.
 import logging
 import secrets
 import time
+from datetime import timedelta
 
 import psycopg2
 from markupsafe import Markup, escape
@@ -35,6 +36,8 @@ from ..motor import reglas
 _logger = logging.getLogger(__name__)
 
 GRUPO_ZONA = 'dcasa_zona_ataque.group_za_persona'
+# Los avisos de «pedido sin tomar» que una sola pasada del cron manda a lo más (el resto sale en la siguiente).
+MAX_AVISOS_SIN_TOMAR = 50
 # Cada cuánto, a lo más, una petición de un chofer vuelve a mirar qué pedidos están listos (el cron lo hace cada 5 min).
 SEGUNDOS_ENTRE_SINCRONIAS = 60
 _ULTIMA_SINCRONIA = {}      # base de datos → instante (time.monotonic) de la última vez
@@ -80,6 +83,13 @@ class DcasaChoferEntrega(models.Model):
     chofer_id = fields.Many2one('dcasa.chofer', 'Chofer', readonly=True, copy=False, ondelete='restrict',
                                 index='btree_not_null')
     tomada_el = fields.Datetime('Tomada el', readonly=True, copy=False)
+    disponible_desde = fields.Datetime(
+        'Disponible desde', readonly=True, copy=False, index='btree_not_null',
+        help='Desde cuándo está disponible (se reinicia si la sueltan o vuelve a quedar lista): con esto se sabe '
+             'cuánto lleva sin que nadie la tome.')
+    sin_tomar_avisada_el = fields.Datetime(
+        'Se avisó a Bodega el', readonly=True, copy=False, index='btree_not_null',
+        help='Nadie la tomó a tiempo y se avisó a Bodega y a Gerencia. Se avisa una sola vez por entrega.')
     cerrada_el = fields.Datetime('Cerrada el', readonly=True, copy=False, index='btree_not_null')
     intento = fields.Integer('Intento', default=1, readonly=True, copy=False,
                              help='Cuántas veces se ha ofrecido esta entrega (sube al volver a ofrecerla tras un «no '
@@ -114,6 +124,13 @@ class DcasaChoferEntrega(models.Model):
 
     def _km_valor(self):
         return self._destino().dcasa_ubic_lugar_id.km or 0.0
+
+    def _clave_de_cercania(self):
+        """Con qué se ordena en la lista del chofer: lo más cerca de la tienda primero y la misma zona junta (la misma
+        zona y los mismos km que ya ve el chofer; ``motor/reglas.py::clave_de_cercania``). El empate lo desempata el
+        orden de llegada."""
+        self.ensure_one()
+        return reglas.clave_de_cercania(self._km_valor(), self._zona_txt(), self.id)
 
     def _lineas_de_productos(self):
         """``[{'nombre', 'cantidad'}]`` de lo que lleva la salida (sin precios): lo mismo que la tarjeta de Bodega."""
@@ -264,8 +281,10 @@ class DcasaChoferEntrega(models.Model):
             marcas['tomada_el'] = ahora
         elif a in reglas.FINALES:
             marcas['cerrada_el'] = ahora
-        elif a == 'disponible' and de == 'tomada':
-            marcas['tomada_el'] = False
+        elif a == 'disponible':
+            marcas['disponible_desde'] = ahora          # desde aquí se cuenta cuánto lleva sin que nadie la tome
+            if de == 'tomada':
+                marcas['tomada_el'] = False
         if marcas:
             self.sudo().write(marcas)
         self.env['dcasa.chofer.evento']._asentar(
@@ -452,6 +471,73 @@ class DcasaChoferEntrega(models.Model):
             _logger.exception('Choferes: no se pudo avisar la devolución de %s a Bodega y Gerencia.', self.name)
 
     # ------------------------------------------------------------------------
+    # «Pedido sin tomar»: el aviso a Bodega
+    # ------------------------------------------------------------------------
+
+    def _reclamar_aviso_sin_tomar(self):
+        """Marca, en un solo ``UPDATE``, que a esta entrega ya se le avisó a Bodega: solo gana quien la encuentra
+        todavía disponible y sin aviso (si un chofer la acaba de tomar, o dos cron corren a la vez, el segundo no
+        avisa). Devuelve si ganó."""
+        self.ensure_one()
+        self.flush_recordset(['estado', 'sin_tomar_avisada_el'])
+        self.env.cr.execute(
+            """UPDATE dcasa_chofer_entrega
+                  SET sin_tomar_avisada_el = (NOW() AT TIME ZONE 'UTC')
+                WHERE id = %s AND estado = 'disponible' AND sin_tomar_avisada_el IS NULL""", [self.id])
+        self.invalidate_recordset(['sin_tomar_avisada_el'])
+        return self.env.cr.rowcount == 1
+
+    def _avisar_sin_tomar_a_bodega(self, minutos):
+        """El mensaje en la salida de bodega, con su bandeja para Gerencia y la jefatura de Inventario (los mismos que
+        reciben «se devolvió»), y la línea en el libro. Sin dinero, sin dirección exacta y sin teléfono: solo el
+        número, la zona y qué hacer. No mueve nada."""
+        self.ensure_one()
+        picking = self.picking_id.sudo()
+        zona = self._zona_txt()
+        resumen = self.env._('Nadie ha tomado el pedido %(entrega)s%(zona)s en %(minutos)s minutos.',
+                             entrega=self.name, zona=f' ({zona})' if zona else '', minutos=minutos)
+        consejo = self.env._('Sigue disponible para los choferes. Bodega puede despacharlo sin chofer, o Gerencia y la '
+                             'Zona pueden asignarlo en Envíos › Entregas de los choferes.')
+        destinatarios = self._quienes_reciben_la_devolucion()
+        picking.message_post(
+            body=Markup('<p>⏱ <b>%s</b><br/>%s</p>') % (escape(resumen), escape(consejo)),
+            partner_ids=destinatarios.partner_id.ids, subtype_xmlid='mail.mt_note', message_type='comment',
+            author_id=self.env.ref('base.partner_root').id)
+        self.env['dcasa.chofer.evento']._asentar(
+            self, 'sin_tomar', de='disponible', a='disponible', origen='sistema',
+            nota=self.env._('Se avisó a Bodega y a Gerencia: nadie la tomó en %s minutos.', minutos))
+
+    @api.model
+    def _avisar_sin_tomar(self):
+        """Avisa a Bodega **una sola vez** de cada entrega que lleva más de N minutos disponible sin que nadie la
+        tome (N sale de ``dcasa.chofer.ajustes``: 20 de fábrica y 0 lo apaga). No avisa lo que ya tomaron, cancelaron
+        o despacharon sin chofer, ni lo que ya avisó. Un fallo de un aviso no deja a los demás sin su turno ni hace
+        fallar nada: se revierte ese solo aviso y se reintenta en la siguiente pasada. Devuelve las entregas
+        avisadas."""
+        Entrega = self.sudo()
+        avisadas = Entrega.browse()
+        minutos = self.env['dcasa.chofer.ajustes']._minutos_sin_tomar_vigentes()
+        if not reglas.minutos_sin_tomar_validos(minutos) or minutos <= 0:
+            return avisadas
+        limite = fields.Datetime.now() - timedelta(minutes=minutos)
+        candidatas = Entrega.search([
+            ('estado', '=', 'disponible'), ('sin_tomar_avisada_el', '=', False),
+            ('disponible_desde', '!=', False), ('disponible_desde', '<=', limite)], order='disponible_desde, id',
+            limit=MAX_AVISOS_SIN_TOMAR)
+        for entrega in candidatas:
+            try:
+                with self.env.cr.savepoint():
+                    if entrega._ya_no_hace_falta() or entrega.picking_id.state in ('done', 'cancel'):
+                        continue                        # ya no hay a quién avisar (la sincronía la cierra)
+                    if not entrega._reclamar_aviso_sin_tomar():
+                        continue                        # la acaban de tomar, o ya se avisó
+                    entrega._avisar_sin_tomar_a_bodega(minutos)
+                avisadas |= entrega
+            except Exception:  # noqa: BLE001 - un aviso que falla no frena a los demás ni al cron
+                _logger.exception('Choferes: no se pudo avisar a Bodega que nadie toma %s.', entrega.name)
+        return avisadas
+
+    # ------------------------------------------------------------------------
     # Qué pedidos están listos (la sincronía)
     # ------------------------------------------------------------------------
 
@@ -483,7 +569,7 @@ class DcasaChoferEntrega(models.Model):
             with self.env.cr.savepoint():
                 entrega = self.sudo().create({
                     'picking_id': salida.id, 'order_id': salida.sale_id.id, 'company_id': salida.company_id.id,
-                    'estado': 'disponible'})
+                    'estado': 'disponible', 'disponible_desde': fields.Datetime.now()})
         except psycopg2.IntegrityError:
             return self.sudo().search([('picking_id', '=', salida.id)], limit=1)
         self.env['dcasa.chofer.evento']._asentar(entrega, 'ofrece', de=False, a='disponible', origen='sistema')
@@ -542,5 +628,9 @@ class DcasaChoferEntrega(models.Model):
 
     @api.model
     def _cron_sincronizar(self):
-        self._sincronizar()
+        """El cron (cada 5 minutos): pone al día qué está listo y, con eso al día, avisa a Bodega de lo que nadie toma.
+        Si la sincronía no pudo, no avisa (podría avisar de algo que Bodega ya despachó)."""
+        listo = self._sincronizar()
         _ULTIMA_SINCRONIA[self.env.cr.dbname] = time.monotonic()
+        if listo:
+            self._avisar_sin_tomar()

@@ -23,6 +23,7 @@ TIPOS = [
     ('devuelve', 'Se devolvió'),
     ('reofrece', 'Se volvió a ofrecer'),
     ('cancela', 'Ya no hace falta'),
+    ('sin_tomar', 'Nadie la tomó: se avisó a Bodega'),
 ]
 ORIGENES = [('chofer', 'El chofer'), ('gerencia', 'Gerencia'), ('zona', 'La Zona de Ataque'), ('sistema', 'El sistema')]
 

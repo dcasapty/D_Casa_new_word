@@ -55,6 +55,22 @@ class TestReglasDeLosChoferes(BaseCase):
         for nada in (0, -3, None, True, 'doce', 0.0, float('nan'), float('inf')):
             self.assertEqual(reglas.km_txt(nada), '', nada)
 
+    def test_el_orden_de_la_lista_es_por_cercania_y_zona(self):
+        llave = reglas.clave_de_cercania
+        pedidos = [(40, 'Zona Lejana', 1), (3, 'Barrio Cercano', 2), (12.5, 'Barrio Medio', 3),
+                   (3, 'Barrio Cercano', 4), (None, 'Sin Kilómetros', 5), (0, 'Árbol Sin Km', 6), (3, 'Atrás', 7)]
+        orden = [n for _km, _zona, n in sorted(pedidos, key=lambda p: llave(*p))]
+        # Primero lo más cerca de la tienda; con los mismos km, por nombre de zona (sin acentos) y, ya en la misma zona,
+        # por orden de llegada; al final lo que no trae km (por zona).
+        self.assertEqual(orden, [7, 2, 4, 3, 1, 6, 5])
+        # La misma zona queda junta aunque llegaran mezcladas.
+        mezcladas = [(3, 'B', 1), (12, 'A', 2), (3, 'B', 3), (12, 'A', 4)]
+        self.assertEqual([n for _k, _z, n in sorted(mezcladas, key=lambda p: llave(*p))], [1, 3, 2, 4])
+        # Sin zona ni km no revienta (cosas raras que no son número ni texto).
+        for km, zona in ((None, None), (float('nan'), 5), (True, ''), ('12', b'x'), (-1, [])):
+            self.assertEqual(llave(km, zona)[0], 1, 'sin km usable va al final')
+        self.assertLess(llave(0.5, 'a'), llave(1, 'a'))
+
     def test_la_lista_blanca_no_deja_pasar_dinero_ni_ventas(self):
         permitidas = set(reglas.CLAVES_DISPONIBLE) | set(reglas.CLAVES_TOMADA) | set(reglas.CLAVES_HISTORIAL)
         for prohibida in ('precio', 'total', 'monto', 'saldo', 'factura', 'venta', 'pedido', 'order_id', 'vendedora',
