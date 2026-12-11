@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { Env } from "../../src/env";
 import { CONFIG_POR_DEFECTO, normalizarConfig } from "../../src/config";
 import { EnvioRechazadoError, type AdaptadorCanal, type CanalId } from "../../src/canales/tipos";
+import { Conversacion } from "../../src/motor/do";
 import { manejar, type ConversacionApi, type DepsRutas } from "../../src/rutas";
 import { CanalFalso } from "../helpers/canalFalso";
 import { crearMundo } from "../helpers/mundo";
@@ -27,9 +28,7 @@ describe("enviarPlantilla (el Durable Object)", () => {
     const m = mundoOficial();
     const r = await m.motor.enviarPlantilla({ id_envio: "odoo-p1", ...SOLICITUD });
     expect(m.canal.plantillas).toEqual([{ para: "50760261919", ...SOLICITUD.plantilla }]);
-    expect(r.ok).toBe(true);
-    expect(r.id_mensaje).toBe("m1");
-    expect(r.partes).toEqual([{ id_canal: "m1", tipo: "texto", texto: SOLICITUD.texto }]);
+    expect(r).toEqual({ ok: true, id_mensaje: "m1", partes: [{ id_canal: "m1", tipo: "texto", texto: SOLICITUD.texto }] });
     // No salió ningún texto libre: una plantilla no es una burbuja.
     expect(m.canal.textos).toEqual([]);
   });
@@ -52,7 +51,8 @@ describe("enviarPlantilla (el Durable Object)", () => {
     const a = await m.motor.enviarPlantilla({ id_envio: "odoo-p1", ...SOLICITUD });
     const b = await m.motor.enviarPlantilla({ id_envio: "odoo-p1", ...SOLICITUD });
     expect(m.canal.plantillas).toHaveLength(1);
-    expect(b).toMatchObject({ ok: true, id_mensaje: a.id_mensaje, repetido: true });
+    expect(a.ok).toBe(true);
+    expect(b).toMatchObject({ ok: true, id_mensaje: "m1", repetido: true });
     expect(m.motor.mensajes.ultimos(5)).toHaveLength(1);
   });
 
@@ -95,11 +95,18 @@ describe("enviarPlantilla (el Durable Object)", () => {
     expect(m.canal.plantillas).toHaveLength(1);
   });
 
-  it("un rechazo definitivo de Meta sube tal cual (la ruta lo contesta 422) y tampoco deja rastro", async () => {
+  it("un rechazo definitivo de Meta vuelve como resultado (no se lanza: el RPC del Durable Object le quita la clase a un error) y no deja rastro", async () => {
     const m = mundoOficial();
     m.canal.fallaPlantilla = new EnvioRechazadoError("whatsapp cloud 400: template does not exist (código 132001)", 132001);
-    await expect(m.motor.enviarPlantilla({ id_envio: "odoo-rechazo", ...SOLICITUD })).rejects.toBeInstanceOf(EnvioRechazadoError);
+    const r = await m.motor.enviarPlantilla({ id_envio: "odoo-rechazo", ...SOLICITUD });
+    expect(r).toEqual({ ok: false, rechazada: true, error: "whatsapp cloud 400: template does not exist (código 132001)", codigo: 132001 });
     expect(m.motor.mensajes.ultimos(5)).toEqual([]);
+    expect(m.motor.kv.texto("ide:odoo-rechazo")).toBeNull();
+  });
+
+  it("el Durable Object de verdad expone enviarPlantilla por RPC (sin este método la ruta contestaría 501 en producción)", () => {
+    expect(typeof Conversacion.prototype.enviarPlantilla).toBe("function");
+    expect(typeof Conversacion.prototype.enviarVendedora).toBe("function");
   });
 
   it("un canal que no manda plantillas (Telegram, WhatsApp por QR) no manda nada", async () => {
@@ -135,9 +142,13 @@ const post = (cuerpo: unknown, cab: Record<string, string> = deOdoo) =>
 
 class ConversacionDoble {
   plantillas: unknown[] = [];
+  /** Un fallo del momento: la conversación lanza. */
   falla: Error | null = null;
+  /** Un rechazo definitivo de Meta: la conversación lo devuelve como resultado. */
+  rechazo: { ok: false; rechazada: true; error: string; codigo?: number } | null = null;
   async enviarPlantilla(s: unknown) {
     if (this.falla) throw this.falla;
+    if (this.rechazo) return this.rechazo;
     this.plantillas.push(s);
     return { ok: true as const, id_mensaje: "wamid.1" };
   }
@@ -214,7 +225,7 @@ describe("POST /odoo/plantilla", () => {
 
   it("un rechazo definitivo de Meta sale 422 con el motivo: Odoo lo marca «No se pudo enviar» y no lo reintenta", async () => {
     const m = montar(canalConPlantillas());
-    m.conv.falla = new EnvioRechazadoError("whatsapp cloud 400: Template name does not exist (código 132001)", 132001);
+    m.conv.rechazo = { ok: false, rechazada: true, error: "whatsapp cloud 400: Template name does not exist (código 132001)", codigo: 132001 };
     const res = await m.pedir(post(cuerpo));
     expect(res.status).toBe(422);
     expect((await res.json<any>()).error).toMatch(/132001/);

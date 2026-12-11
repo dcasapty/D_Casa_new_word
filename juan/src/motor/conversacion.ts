@@ -15,7 +15,7 @@ import type { ModelMessage } from "ai";
 import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, dentroDeHorario, diaDelNegocio, mesDelNegocio, porQueNoContesta, type Config } from "../config";
 import type { AdaptadorCanal, CanalId, CitaEntrante, ComentarioEntrante, Entrante, MedioSaliente, Saliente } from "../canales/tipos";
 import { VIDA_DE_UN_COMENTARIO_MS } from "../canales/metaComentarios";
-import { EnvioParcialError, enlaceDeMedio, partirPorLargo, sinNegritas } from "../canales/tipos";
+import { EnvioParcialError, EnvioRechazadoError, enlaceDeMedio, partirPorLargo, sinNegritas } from "../canales/tipos";
 import { crudoDe, entranteDeCrudo, prepararEntrante } from "../canales/preparar";
 import { textoVisible } from "../canales/plantillas";
 import { esAcuseSuelto, esCierreDeJuan, noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
@@ -350,6 +350,12 @@ export interface SolicitudPlantilla {
   /** Lo que verá el cliente (el texto de referencia con las variables puestas): queda en la historia para que Juan sepa qué se le dijo. */
   texto?: string;
 }
+
+/**
+ * Lo que contesta `enviarPlantilla`. Un rechazo definitivo de Meta NO se lanza: viaja como resultado (`rechazada`), porque entre el
+ * Durable Object y la ruta (RPC de Cloudflare) una excepción pierde su clase y la ruta no sabría que reintentar no lo arregla.
+ */
+export type ResultadoPlantilla = { ok: true; id_mensaje: string; repetido?: true; partes?: ParteOdoo[] } | { ok: false; rechazada: true; error: string; codigo?: number };
 
 export interface SolicitudSeguimiento {
   conversacion_id: number;
@@ -2754,9 +2760,10 @@ export class MotorConversacion {
    * `POST /odoo/plantilla`: una plantilla aprobada de Meta (la única forma de escribirle a quien lleva más de 24 h sin escribir). A
    * diferencia de `enviarVendedora` NO calla al bot (la plantilla la manda la Zona de Ataque; cuando el cliente contesta, Juan responde) y
    * no recorta nada. Idempotente por `id_envio`, igual que `enviarVendedora`: si Odoo no oyó la respuesta y reintenta, no se cobra ni se
-   * manda otra vez. Un rechazo de Meta que reintentar no arregla sale como `EnvioRechazadoError` (la ruta lo contesta 422).
+   * manda otra vez. Un rechazo de Meta que reintentar no arregla vuelve como `{ ok: false, rechazada: true }` (la ruta lo contesta 422);
+   * cualquier otro fallo (del momento) se lanza y la ruta contesta 502: Odoo reintenta con la misma llave.
    */
-  async enviarPlantilla(s: SolicitudPlantilla): Promise<{ ok: true; id_mensaje: string; repetido?: true; partes?: ParteOdoo[] }> {
+  async enviarPlantilla(s: SolicitudPlantilla): Promise<ResultadoPlantilla> {
     const idEnvio = s.id_envio || null;
     const previo = idEnvio ? this.envioRecordado(idEnvio) : null;
     if (previo?.e === "listo") return { ok: true, id_mensaje: previo.id ?? `vendedora-${idEnvio}`, repetido: true, ...(previo.ids.length ? { partes: previo.ids.map((id) => ({ id_canal: id, tipo: "texto" as const })) } : {}) };
@@ -2778,6 +2785,7 @@ export class MotorConversacion {
     } catch (err) {
       if (idEnvio) this.kv.poner(`${PREFIJO_ID_ENVIO}${idEnvio}`, null);
       this.log("warn", "no se pudo enviar la plantilla", motivoDeEnvio(err));
+      if (err instanceof EnvioRechazadoError) return { ok: false, rechazada: true, error: err.message.slice(0, 300), ...(err.codigo !== undefined ? { codigo: err.codigo } : {}) };
       throw err;
     }
     const ahora = this.deps.ahora();

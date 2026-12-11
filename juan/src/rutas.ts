@@ -23,7 +23,7 @@ import { EnvioRechazadoError, TODOS_LOS_CANALES, type AdaptadorCanal, type Canal
 import type { Env } from "./env";
 import { entregarEventos } from "./eventos";
 import type { RespuestaEventos } from "./odoo/cliente";
-import type { ResultadoIngest, ResultadoSeguimiento, SolicitudEnviar, SolicitudPlantilla, SolicitudSeguimiento } from "./motor/conversacion";
+import type { ResultadoIngest, ResultadoPlantilla, ResultadoSeguimiento, SolicitudEnviar, SolicitudPlantilla, SolicitudSeguimiento } from "./motor/conversacion";
 import { nombreDeConversacion, verificarUrlMedio } from "./motor/mediosUrl";
 import { rutasDelPanel } from "./odoo-panel";
 import { informeDeSalud, informePublico, secretosGeneralesFaltantes } from "./salud";
@@ -40,7 +40,7 @@ export interface ConversacionApi {
   guardarRecibido(e: Entrante): Promise<{ nuevo: boolean; pendiente: boolean }>;
   enviarVendedora(s: SolicitudEnviar): Promise<{ ok: true; id_mensaje: string }>;
   /** Opcional: un doble de pruebas viejo no lo tiene (la ruta contesta 501). */
-  enviarPlantilla?(s: SolicitudPlantilla): Promise<{ ok: true; id_mensaje: string }>;
+  enviarPlantilla?(s: SolicitudPlantilla): Promise<ResultadoPlantilla>;
   fijarEstado(s: { estado: "humano" | "bot"; pausada_hasta?: string | number | null; nota_para_el_bot?: string | null }): Promise<{ ok: true }>;
   seguimiento(s: SolicitudSeguimiento): Promise<ResultadoSeguimiento>;
   leerMedio(id: string): Promise<{ bytes: Uint8Array; mime: string; nombre: string | null } | null>;
@@ -380,23 +380,19 @@ async function odoo(ruta: string, req: Request, env: Env, d: DepsRutas): Promise
       if (!adaptador || !adaptador.configurado(env, canal)) return error(`el canal ${canal} no está configurado en el Worker`, 502);
       if (!adaptador.enviarPlantilla || !adaptador.capacidades(canal, env).plantillas) return error(`el canal ${canal} no manda plantillas`, 400);
       if (!conv.enviarPlantilla) return error("este Worker no manda plantillas", 501);
-      try {
-        return json(
-          await conv.enviarPlantilla({
-            id_envio: idEnvio,
-            canal,
-            id_externo: idExterno,
-            plantilla: { nombre: validada.nombre, idioma: validada.idioma, variables: validada.variables },
-            texto: typeof cuerpo.texto === "string" ? cuerpo.texto : undefined,
-          }),
-        );
-      } catch (e) {
-        if (e instanceof EnvioRechazadoError) {
-          console.warn(`[juan] ${ruta}: Meta rechazó la plantilla y no se reintenta:`, e.message.slice(0, 200));
-          return error(e.message.slice(0, 300), 422);
-        }
-        throw e;
+      // Un rechazo definitivo de Meta vuelve como resultado (no como excepción: el RPC del Durable Object le quita la clase al error).
+      const r = await conv.enviarPlantilla({
+        id_envio: idEnvio,
+        canal,
+        id_externo: idExterno,
+        plantilla: { nombre: validada.nombre, idioma: validada.idioma, variables: validada.variables },
+        texto: typeof cuerpo.texto === "string" ? cuerpo.texto : undefined,
+      });
+      if (!r.ok) {
+        console.warn(`[juan] ${ruta}: Meta rechazó la plantilla y no se reintenta:`, r.error.slice(0, 200));
+        return error(r.error.slice(0, 300), 422);
       }
+      return json(r);
     }
 
     if (ruta === "/odoo/estado") {
