@@ -15,3 +15,5 @@ from . import buscador
 from . import horario_tienda
 from . import resena
 from . import portada
+from . import analitica
+from . import analitica_ajustes

@@ -118,6 +118,10 @@
                 o a Socios), el carrito y el idioma. Cloudflare puede poner cookies de seguridad. Solo si las aceptas
                 en el aviso de cookies, usamos también las de Meta para medir y mostrar anuncios (ver «Anuncios y
                 medición con Meta», más abajo). Sin tu aceptación no se usan.</p>
+            <!-- Google Analytics (docs/ANALITICA.md): estas dos piezas solo salen cuando la dueña ya pegó el ID de medición
+                 (``website`` no existe cuando la compuerta de Meta dibuja este cuerpo sola: de ahí el «website and»). -->
+            <p t-if="website and website._dcasa_analitica_clave()">También usamos las de Google Analytics para contar las
+                visitas, solo si las aceptas (ver «Medición de visitas con Google Analytics», más abajo).</p>
 
             <!-- Sección de Meta (píxel y ventas): la compuerta de dcasa_meta_eventos exige este id="privacidad-meta" en
                  la política publicada antes de dejar encender el píxel o las ventas (docs/META_EVENTOS.md). El texto
@@ -138,6 +142,29 @@
                     derechos de acceso, rectificación, cancelación, oposición y portabilidad.</p>
                 <p><strong>Conservación.</strong> Los datos técnicos se guardan en nuestro sistema solo hasta enviarlos, y
                     como máximo 30 días.</p>
+            </div>
+
+            <!-- Sección de Google Analytics: solo cuando hay un ID de medición puesto (así la política nunca dice que
+                 usamos algo que no usamos). Texto base para que lo apruebe el abogado antes de pegar el ID
+                 (docs/ANALITICA.md); la dueña es quien decide cuándo se enciende. -->
+            <div id="privacidad-analitica" t-if="website and website._dcasa_analitica_clave()">
+                <h2>Medición de visitas con Google Analytics</h2>
+                <p><strong>Qué usamos.</strong> Google Analytics, de Google, para contar cuántas personas visitan el sitio,
+                    qué páginas y productos miran, de dónde llegan (por ejemplo, desde un anuncio) y si tocan el botón
+                    de WhatsApp, y así saber qué campañas funcionan.</p>
+                <p><strong>Qué datos, solo si aceptas.</strong> Un identificador de cookie de Google (<code>_ga</code>),
+                    las páginas y productos que viste, la dirección de la que llegaste, el tipo de dispositivo y de
+                    navegador y tu ubicación aproximada. Como en cualquier servicio de Google, tu navegador se conecta
+                    a los servidores de Google, que reciben tu dirección IP. <strong>Nunca le mandamos a Google tu
+                    nombre, tu correo ni tu celular</strong>, ni medimos las páginas de tu cuenta, de Socios ni las
+                    que llevan tus datos en la dirección.</p>
+                <p><strong>A quién y dónde.</strong> A Google, fuera de Panamá (Estados Unidos y otros países donde
+                    Google tiene servidores).</p>
+                <p><strong>Base.</strong> Tu consentimiento: sin aceptar el aviso de cookies, la etiqueta de Google ni
+                    se descarga.</p>
+                <p><strong>Cómo retirarlo.</strong> En «Preferencias de cookies», en el pie de página, o escribiendo a
+                    <a href="mailto:info@dcasapty.com">info@dcasapty.com</a>. Ahí mismo ejerces tus derechos de
+                    acceso, rectificación, cancelación, oposición y portabilidad.</p>
             </div>
 
             <h2>Cambios</h2>
