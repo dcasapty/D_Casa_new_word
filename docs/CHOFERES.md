@@ -46,7 +46,7 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 
 ### «Pedido sin tomar»: el aviso a Bodega
 
-Si un pedido queda **disponible** y **nadie lo toma en N minutos**, el sistema avisa **una sola vez** a Bodega y a Gerencia. N
+Si un pedido queda **disponible** y **nadie lo toma en N minutos**, el sistema avisa **una sola vez por oferta** a Bodega y a Gerencia. N
 sale de **Envíos › Ajustes de los choferes** (Gerencia y administradores): **20 de fábrica y 0 apaga el aviso** (vive en
 `motor/reglas.py::MINUTOS_SIN_TOMAR_DE_FABRICA`; máximo un día).
 
@@ -54,11 +54,14 @@ sale de **Envíos › Ajustes de los choferes** (Gerencia y administradores): **
   aviso es un **mensaje en la salida de bodega** con su bandeja para Gerencia y la jefatura de Inventario (los mismos que reciben
   «se devolvió») y una línea en el **libro** de la entrega («Nadie la tomó: se avisó a Bodega»). Dice el número del pedido, la zona
   y qué hacer; **nunca** dirección, teléfono, nombre ni dinero. No crea tareas (no deja pendientes viejos si luego lo toman).
-- **Sin spam**: una sola vez **por entrega** (`sin_tomar_avisada_el`, que se marca con un `UPDATE … WHERE estado = 'disponible' AND
-  sin_tomar_avisada_el IS NULL`: si un chofer la toma justo en ese instante, o dos cron corren a la vez, solo avisa uno). Soltarla
-  o volverla a ofrecer **no** repite el aviso.
-- **Cuándo cuenta el tiempo**: desde `disponible_desde`, que se pone al quedar disponible y se **reinicia** si la sueltan o si
-  deja de estar lista y vuelve a estarlo (no avisa «de golpe» por el tiempo que estuvo esperando mercancía).
+- **Sin spam: una vez por OFERTA** (decisión de la dueña, 2026-12-11: «un aviso por cada nueva oferta»). Cada vez que la entrega vuelve a
+  «disponible» (quedó lista, **la sueltan**, Gerencia o la Zona **la vuelven a ofrecer** tras un «no estuvo» o deja de estar lista y
+  vuelve a estarlo) el contador empieza de cero: `disponible_desde` = ahora y `sin_tomar_avisada_el` queda vacío (lo hace `_transicion`,
+  el único camino de cambio de estado). Pasados los N minutos sin que nadie la tome, se avisa otra vez, **una sola vez en esa oferta**.
+  El aviso se marca con un `UPDATE … WHERE estado = 'disponible' AND sin_tomar_avisada_el IS NULL`: si un chofer la toma justo en ese
+  instante, o dos cron corren a la vez, solo avisa uno. Cada aviso deja su línea en el libro (el historial no se borra).
+- **Cuándo cuenta el tiempo**: desde `disponible_desde`, que se pone al quedar disponible y se **reinicia** en cada oferta nueva (no avisa
+  «de golpe» por el tiempo que estuvo tomada o esperando mercancía).
 - **No avisa** si ya la tomaron, se canceló la salida o la venta, Bodega ya la despachó sin chofer, o el aviso está en 0. Un aviso
   que falla se revierte entero y se reintenta en la siguiente pasada; no frena a los demás ni al cron.
 - **Bodega sigue pudiendo despachar sin chofer**: el aviso solo avisa.
@@ -161,8 +164,8 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
   emisor de `mail/models/mail_push.py` los liga a un usuario): ruta propia de registro, `sw.js` en `/choferes/` y VAPID. Mientras
   tanto, la lista se **refresca sola cada minuto**; el respaldo es avisar a mano por WhatsApp.
 - **Viajes por lote** y ruta sugerida de paradas (la lista ya va por cercanía y zona; falta armar el viaje y ordenar las paradas).
-- ~~«Si nadie lo toma, Bodega recibe aviso»~~: hecho (ver «Pedido sin tomar»). Queda por decidir si, tras soltarla o volver a
-  ofrecerla, debe avisar otra vez (hoy: una sola vez por entrega, como se pidió).
+- ~~«Si nadie lo toma, Bodega recibe aviso»~~: hecho (ver «Pedido sin tomar»), una vez por oferta. A quién le llega quedó decidido (2026-12-11):
+  Gerencia y administradores de Inventario, **sin** un grupo de Bodega aparte.
 - **Ligar la deuda al chofer** (`dcasa.envio.por.pagar`): hoy Contabilidad escoge el chofer al pagar. La entrega ya sabe quién la
   llevó y cómo salió; proponerlo en «Pagar al chofer» es una fase con revisión de dinero. No se tocó cuándo nace la deuda.
 - **Mi cuenta** con «En camino / Entregada / No pudimos entregarla» y el aviso «va en camino» (decisión 7).

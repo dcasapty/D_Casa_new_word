@@ -11,9 +11,9 @@ from odoo import api, fields, models
 
 from ..motor import reglas
 
-AYUDA_MINUTOS = ('Si un pedido está disponible y ningún chofer lo toma en estos minutos, se le avisa UNA vez a Bodega '
-                 'y a Gerencia (un mensaje en la salida de bodega). 0 apaga el aviso. Bodega siempre puede despachar '
-                 'sin chofer.')
+AYUDA_MINUTOS = ('Si un pedido está disponible y ningún chofer lo toma en estos minutos, se le avisa UNA vez (por '
+                 'oferta) a Bodega y a Gerencia (un mensaje en la salida de bodega). 0 apaga el aviso. Bodega '
+                 'siempre puede despachar sin chofer.')
 
 
 class DcasaChoferAjustes(models.Model):

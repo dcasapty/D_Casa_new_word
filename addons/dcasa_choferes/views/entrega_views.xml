@@ -160,7 +160,7 @@
             <p class="o_view_nocontent_smiling_face">No hay entregas de choferes por ahora</p>
             <p>Un pedido a domicilio aparece aquí cuando su salida de bodega está lista y el pedido está pagado completo.
                 Los choferes lo ven en /choferes y lo toman; tú también puedes asignarlo. Si nadie lo toma en unos minutos
-                (Envíos › Ajustes de los choferes), se avisa a Bodega una vez; Bodega puede despacharlo sin chofer.</p>
+                (Envíos › Ajustes de los choferes), se avisa a Bodega una vez por oferta; Bodega puede despacharlo sin chofer.</p>
         </field>
     </record>
 </odoo>

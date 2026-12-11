@@ -89,7 +89,8 @@ class DcasaChoferEntrega(models.Model):
              'cuánto lleva sin que nadie la tome.')
     sin_tomar_avisada_el = fields.Datetime(
         'Se avisó a Bodega el', readonly=True, copy=False, index='btree_not_null',
-        help='Nadie la tomó a tiempo y se avisó a Bodega y a Gerencia. Se avisa una sola vez por entrega.')
+        help='Nadie la tomó a tiempo y se avisó a Bodega y a Gerencia. Se avisa una sola vez por oferta: si la '
+             'sueltan o la vuelven a ofrecer, el contador empieza de nuevo.')
     cerrada_el = fields.Datetime('Cerrada el', readonly=True, copy=False, index='btree_not_null')
     intento = fields.Integer('Intento', default=1, readonly=True, copy=False,
                              help='Cuántas veces se ha ofrecido esta entrega (sube al volver a ofrecerla tras un «no '
@@ -282,7 +283,10 @@ class DcasaChoferEntrega(models.Model):
         elif a in reglas.FINALES:
             marcas['cerrada_el'] = ahora
         elif a == 'disponible':
-            marcas['disponible_desde'] = ahora          # desde aquí se cuenta cuánto lleva sin que nadie la tome
+            # Cada oferta nueva (quedó lista, la soltaron o Gerencia la volvió a ofrecer) cuenta de cero: el reloj de
+            # «sin tomar» arranca ahora y el aviso de la oferta anterior ya no vale (se avisa una vez por oferta).
+            marcas['disponible_desde'] = ahora
+            marcas['sin_tomar_avisada_el'] = False
             if de == 'tomada':
                 marcas['tomada_el'] = False
         if marcas:
@@ -509,11 +513,12 @@ class DcasaChoferEntrega(models.Model):
 
     @api.model
     def _avisar_sin_tomar(self):
-        """Avisa a Bodega **una sola vez** de cada entrega que lleva más de N minutos disponible sin que nadie la
-        tome (N sale de ``dcasa.chofer.ajustes``: 20 de fábrica y 0 lo apaga). No avisa lo que ya tomaron, cancelaron
-        o despacharon sin chofer, ni lo que ya avisó. Un fallo de un aviso no deja a los demás sin su turno ni hace
-        fallar nada: se revierte ese solo aviso y se reintenta en la siguiente pasada. Devuelve las entregas
-        avisadas."""
+        """Avisa a Bodega **una sola vez por oferta** de cada entrega que lleva más de N minutos disponible sin que
+        nadie la tome (N sale de ``dcasa.chofer.ajustes``: 20 de fábrica y 0 lo apaga). Una oferta nueva (la suelta
+        alguien o Gerencia la vuelve a ofrecer) empieza de cero y puede avisar otra vez. No avisa lo que ya tomaron,
+        cancelaron o despacharon sin chofer, ni lo que ya avisó en esta oferta. Un fallo de un aviso no deja a los
+        demás sin su turno ni hace fallar nada: se revierte ese solo aviso y se reintenta en la siguiente pasada.
+        Devuelve las entregas avisadas."""
         Entrega = self.sudo()
         avisadas = Entrega.browse()
         minutos = self.env['dcasa.chofer.ajustes']._minutos_sin_tomar_vigentes()

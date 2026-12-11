@@ -55,8 +55,8 @@ DIAS_HISTORIAL = 3
 
 # --- El aviso a Bodega «pedido sin tomar» ----------------------------------------------------------------------------
 # Cuántos minutos puede estar un pedido disponible sin que nadie lo tome antes de avisar a Bodega (una sola vez por
-# entrega). De fábrica 20; Gerencia lo cambia en Envíos › Ajustes de los choferes y **0 lo apaga**. Bodega siempre
-# puede despachar sin chofer.
+# oferta: al soltarla o volverla a ofrecer, el contador empieza de nuevo). De fábrica 20; Gerencia lo cambia en
+# Envíos › Ajustes de los choferes y **0 lo apaga**. Bodega siempre puede despachar sin chofer.
 MINUTOS_SIN_TOMAR_DE_FABRICA = 20
 MAX_MINUTOS_SIN_TOMAR = 24 * 60
 
@@ -87,7 +87,7 @@ def minutos_sin_tomar_validos(minutos):
 
 def toca_avisar_sin_tomar(minutos, disponible_desde, ahora, ya_avisada=False):
     """¿Ya toca avisar a Bodega que nadie toma este pedido? Solo si el aviso está encendido (``minutos`` mayor que
-    0), no se avisó antes (una sola vez por entrega), se sabe desde cuándo está disponible y ya pasaron ``minutos``
+    0), no se avisó antes en esta oferta (``ya_avisada``), se sabe desde cuándo está disponible y ya pasaron ``minutos``
     (justo a los ``minutos`` ya toca). Un ajuste que no sirve (texto, negativo…) cuenta como apagado: nunca avisa por
     error."""
     if ya_avisada or not disponible_desde or not minutos_sin_tomar_validos(minutos) or minutos <= 0:
