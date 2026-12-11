@@ -60,7 +60,8 @@ export class ZaStore {
         this.usuario = null;
         // El botón rojo y lo que el servidor trae (``za_estado``)
         this.estado = {
-            pausada: false, pausada_por: "", pausada_en: null, puede_pausar: false, puede_reanudar: false,
+            pausada: false, pausada_por: "", pausada_en: null, pausada_motivo: "", whatsapp_bloqueado: false,
+            primeros_hoy: 0, primeros_por_dia: null, puede_pausar: false, puede_reanudar: false,
             qr_disponible: true, qr_por_que_no: "", funciones: [], programar_sugerido: null, horario_texto: "",
         };
         this.pausando = false;
@@ -436,7 +437,13 @@ export class ZaStore {
         this.pausando = true;
         try {
             this.estado = { ...this.estado, ...(await this.orm.call(MODELO, "za_reanudar", [])) };
-            this.notification.add("La Zona volvió a trabajar.", { type: "success", title: "Reanudada" });
+            if (this.estado.whatsapp_bloqueado) {
+                // Se reanuda con el botón de siempre, pero se dice claro que el número sigue bloqueado.
+                this.notification.add("La Zona se reanudó, pero WhatsApp sigue bloqueando el número: nada sale hasta que el puente se reconecte (CRM › Conexiones).",
+                    { type: "warning", title: "WhatsApp sigue bloqueado", sticky: true });
+            } else {
+                this.notification.add("La Zona volvió a trabajar.", { type: "success", title: "Reanudada" });
+            }
         } catch (error) {
             this.notification.add(mensajeDeError(error), { type: "danger", title: "No se pudo reanudar" });
         } finally {
@@ -471,6 +478,17 @@ export class ZaStore {
             this.esfuerzo = { mensajes: mia?.mensajes || 0, horas: mia?.horas_conectada || 0 };
         } catch {
             /* las cifras no son esenciales: la pantalla sigue sin ellas */
+        }
+        this.cargarPrimeros();
+    }
+
+    /** «Primeros mensajes hoy» (y su tope): el número lo cuenta el servidor; aquí solo se lee, después de cada envío. */
+    async cargarPrimeros() {
+        try {
+            const estado = await this.orm.silent.call(MODELO, "za_estado", []);
+            this.estado = { ...this.estado, primeros_hoy: estado.primeros_hoy || 0, primeros_por_dia: estado.primeros_por_dia || null };
+        } catch {
+            /* el contador no es esencial: se queda el número que había */
         }
     }
 

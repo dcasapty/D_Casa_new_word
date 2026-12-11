@@ -110,6 +110,18 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-11: Zona de Ataque sin tope de personas nuevas, contador y pausa automática (rama local, SIN desplegar)
+- La dueña quitó el tope diario de personas nuevas del QR («asumimos el riesgo de bloqueo y nosotros controlamos el número»;
+  «Primeros mensajes por día» = 300 y «Minutos entre un primer mensaje y otro» = 0 en producción; el puente con
+  `LIMITE_FRIOS_DIA=0` lo hizo otra pieza). Parte de Odoo: **0 = sin tope de punta a punta** (prueba de 45 primeros mensajes sin
+  uno fallido ni programado), contador **«Primeros mensajes hoy: N»** (o «N de M») junto al botón rojo (`primeros_hoy` en
+  `za_estado`/`za_cola`), y **la Zona se pausa sola si WhatsApp bloquea o limita el número** (cron cada 5 min: lee el estado del
+  puente por la salud del Worker; avisa una sola vez a Gerencia y a la persona; reanudar sigue siendo el botón, con el aviso de que
+  WhatsApp sigue bloqueado). Detalle y topes que NO son de «personas nuevas» (`rafaga_por_hora`, minutos entre mensajes, horario):
+  `docs/ZONA_DE_ATAQUE.md › Sin tope, contador y pausa automática`.
+- Al desplegar: hace falta `-u dcasa_zona_ataque` (campos nuevos en los Ajustes de la Zona y un cron nuevo) y `-u dcasa_guia`
+  (textos de la Guía). Sin cambios en Juan ni en el puente.
+
 ### 2026-12-10 (noche): «Previsualiza tu cuarto» entregado para despliegue (SIN fusionar ni desplegar)
 - La dueña pidió dejarlo subido y que la sesión que junta los trabajos de todas las secciones haga la fusión y el
   despliegue. Rama `claude/merge-rama-to-main-ty3koz`, empujada. Todo lo que esa sesión necesita (qué está aprobado,

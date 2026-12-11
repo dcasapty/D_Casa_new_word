@@ -4352,7 +4352,7 @@
    "grupo": "Hoy",
    "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
    "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros (Mis casos, Todos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Esperan persona) te dejan ver una parte de la lista. Cada tarjeta dice por qué cayó ahí, cuánto lleva sin respuesta, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» te deja elegir el motivo y listo. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites, «Ráfaga» te lleva de a un cliente con un toque cada uno, «Lote de hoy» es la lista que armó Sofía: la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
-   "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy y las horas que llevas conectada. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
+   "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy, las horas que llevas conectada y «Primeros mensajes hoy»: cuántas personas nuevas ya recibieron su primer mensaje por el QR hoy (si Gerencia puso un tope por día, dice «N de M»; no cuenta lo que falló ni lo que sigue programado). Si WhatsApp bloquea o limita el número, la Zona se pausa sola: arriba dice «WhatsApp bloqueó o limitó el número» y no sale nada hasta que una persona lo revise y Gerencia la reanude. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
    },
@@ -4381,7 +4381,9 @@
     "devolver al asistente",
     "descartar cliente",
     "clientes que contestaron",
-    "tablero de la zona"
+    "tablero de la zona",
+    "primeros mensajes hoy",
+    "personas nuevas hoy"
    ]
   },
   {
@@ -4390,7 +4392,7 @@
    "grupo": "Hoy",
    "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
    "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente y las palabras que cuentan como intención de compra. Todo viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
-   "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados.",
+   "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados. Si WhatsApp bloquea o limita el número, la Zona se pausa sola (el puente no reintenta solo): Gerencia y la persona de la Zona reciben un aviso, una sola vez, por Telegram o con una actividad en Odoo. Gerencia la reanuda con el mismo botón, pero si WhatsApp sigue bloqueando el número se lo dice claro y no sale nada hasta que el puente se reconecte (se revisa en Conexiones).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
    },
@@ -4403,7 +4405,10 @@
     "personas nuevas por dia",
     "senales de compra",
     "intencion de compra",
-    "orden de la cola"
+    "orden de la cola",
+    "whatsapp bloqueado",
+    "bloqueo de whatsapp",
+    "se pauso sola"
    ]
   },
   {

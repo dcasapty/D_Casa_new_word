@@ -189,6 +189,7 @@ class TestEstadoDeContactoYPausa(HerramientasCase):
         self.assertTrue(estado['zona_pausada'])
         self.assertEqual(estado['pausada_por'], 'Pamela Zona')
         self.assertIn('solo se consulta', estado['nota'])
+        self.assertIsNone(estado['pausada_motivo'], 'la pausó una persona con el botón: sin motivo escrito')
 
     def test_la_pausa_de_la_zona_dice_el_tope_de_descuento_y_el_estado_del_qr(self):
         estado = self.bien(self.agente_zona, 'pausa_de_la_zona')

@@ -473,9 +473,10 @@ crea el estado del turno para que `texto_externo` (la defensa contra instruccion
 `dcasa_zona_ataque.group_za_persona` o Gerencia) y queda `confirmado_por` en `brian.accion`. Hay un interruptor global
 «pausar agentes» (parámetro del sistema `dcasa_brian.agentes_pausados`) que corta todo lo que escribe un agente.
 
-**C4. Ajuste del tope de personas nuevas.** `qr_primeros_por_dia`: **0 = sin tope** (hoy 1–15). El puente
+**C4. Ajuste del tope de personas nuevas.** `qr_primeros_por_dia`: **0 = sin tope** (hoy 1–1000). El puente
 (`LIMITE_FRIOS_DIA`): **0 = sin tope**; `wrangler.jsonc` **sigue en 15** hasta que la dueña encienda la Zona «sin tope» (entonces
-se cambia a 0 y se despliega el puente).
+se cambia a 0 y se despliega el puente). **Hecho el 2026-12-11:** la dueña quitó el tope («asumimos el riesgo de bloqueo y
+nosotros controlamos el número»); ver «Sin tope, contador y pausa automática» más abajo.
 
 **C5. Modelos del núcleo que otras piezas usan** (los crea el núcleo; las partes de pantalla, medición y MCP de la Zona
 se escriben **después** de que existan): `dcasa.za.caso` (+ `lead_id`, `partner_id`, `conversacion_id`, `etapa`,
@@ -545,6 +546,54 @@ la venta se divide: de su bono por meta de la nómina o de sus puntos del progra
 venta cerrada por la Zona y entregada por una vendedora se **divide** (decidido en «El pago a la Zona»; hay un interruptor por si
 se prefiere que sea toda de la Zona); (3) ¿la «cotización muerta» es la que ya estaba abierta o vencida cuando la Zona la tomó
 (así está medida)?
+
+## Sin tope, contador y pausa automática (2026-12-11)
+
+La dueña quitó el tope diario de personas nuevas del WhatsApp de seguimiento. Lo que pasa en Odoo, de punta a punta:
+
+**Sin tope de verdad.** Para la Zona manda `dcasa.za.ajustes.primeros_por_dia` («Personas nuevas por día»); **vacío (0) =
+sin tope** (el tope de «Primeros mensajes por día» de Ajustes de Juan es de las vendedoras y de Sofía, no frena a la
+Zona; la dueña lo tiene en 300). Con los dos en 0, o con el de Juan en 300 y el de la Zona vacío, 45 primeros mensajes en un
+día salen **todos enseguida**: ninguno queda «fallido» por tope ni se programa para mañana (prueba
+`test_sin_tope_y_contador.py › TestSinTopeDePuntaAPunta`, y la de Juan en `test_sin_tope_de_personas_nuevas.py`). Lo que
+sigue frenando, a propósito: el botón rojo, el **un solo intento** por cliente (30 días), **«No contactar»** (BAJA, «no me
+escriban», «no me interesa»), «un primer mensaje a la vez», los **minutos entre uno y otro** (`minutos_entre_primeros`,
+vacío = sin espera) y, **solo si Gerencia lo enciende**, el horario laboral. Ojo con dos topes que NO son de «personas
+nuevas» y que siguen apagados hasta que Gerencia ponga el número: **«Clientes por hora»** (`rafaga_por_hora`) para la
+**ráfaga y el envío masivo** (vacío = ráfaga y masivo apagados: `za_rafaga_enviar` y `za_lote_aprobar` no se encienden sin él) y
+el tope duro del puente (`LIMITE_FRIOS_DIA`, ya en 0).
+
+**Contador «Primeros mensajes hoy».** En la pantalla de la Zona, en la fila de cifras de arriba, junto al botón rojo (en el
+celular, justo debajo del encabezado). Dice «Primeros mensajes hoy: N» o, si hay tope de la Zona, «N de M». Cuenta los
+primeros mensajes **enviados** hoy (día de Panamá, el de los horarios de Ajustes de Juan): el asiento del libro
+`dcasa.primer.contacto` cuyo mensaje quedó «enviado» (`_enviados_del_dia`); no cuenta lo fallido, lo que espera en la cola
+de reintentos ni lo programado que todavía no sale. El día de un asiento es el mismo con el que se cuenta el tope
+(`sale_en` o, si salió al momento, cuándo se anotó). Cuenta todos los motivos (Zona, Sofía, factura, ficha): para WhatsApp
+todos son una persona nueva. Viaja en `za_estado()` y en `za_cola()['estado']` como `primeros_hoy` (solo el número) junto a
+`primeros_por_dia` (el tope, o `null`).
+
+**Pausa automática si WhatsApp bloquea o limita el número.** El puente, cuando WhatsApp cierra con 402 (restringida), 403 o
+cuenta cerrada, se queda quieto en «bloqueado» y no reintenta solo. Odoo se entera por lo mismo que ya miraba para saber si
+el QR está conectado: `dcasa.juan.cliente.salud()` (`GET /odoo/salud` del Worker), que trae `canales.whatsapp_qr.detalle` =
+«bloqueado: WhatsApp restringió o cerró la sesión…» (`juan/src/canales/whatsappQr.ts`). No hizo falta tocar el Worker ni el
+puente: `dcasa.conversacion._dcasa_qr_estado()` ahora devuelve `{consultado, conectado, bloqueado, detalle}` (con su caché de
+un minuto) y, con el puente bloqueado, `_dcasa_qr_disponible()` dice «WhatsApp bloqueó o limitó el número…» en vez de «no está
+conectado».
+
+* **El vigilante** (`dcasa.za.ajustes._vigilar_bloqueo`, cron «Zona de Ataque: pausar si WhatsApp bloquea el número», cada 5
+  minutos; no hace nada con el WhatsApp de seguimiento apagado). La primera vez que ve el bloqueo pausa **toda** la Zona con la
+  misma pausa del botón rojo (`pausada`), con el motivo «WhatsApp bloqueó o limitó el número» (`pausada_motivo`, sin persona
+  en `pausada_por`; en el libro de la Zona: «pausa» y «bloqueo», canal «sistema»). Con la Zona pausada nada programado ni en
+  cola sale y lo nuevo se rechaza con el mensaje de la pausa (prueba `test_pausa_al_instante.py`).
+* **El aviso**, **una sola vez por bloqueo**, a Gerencia y a la persona de la Zona: por Telegram a quien tiene el enlace; a
+  quien no (o si Telegram falla), una **actividad** en Odoo sobre los Ajustes de la Zona; y una nota en esos Ajustes. Mientras
+  el puente siga diciendo «bloqueado» (`bloqueo_desde`) no se vuelve a pausar ni a avisar. Si ya estaba pausada a mano, solo
+  avisa. Si no se puede preguntar al Worker, no se decide nada.
+* **Reanudar** es el botón de siempre (solo Gerencia). Si el puente **sigue bloqueado**, la Zona se reanuda pero el aviso lo dice
+  claro («WhatsApp sigue bloqueando el número… nada sale hasta que el puente se reconecte»), la pantalla lo repite en un aviso
+  mientras dure y el vigilante **no la vuelve a pausar** por el mismo bloqueo. Cuando el puente deja de decirlo, el bloqueo se da
+  por terminado y un bloqueo nuevo pausa otra vez.
+* **Quién reconecta**: una persona, en CRM › Conexiones (el puente no reintenta solo; ver `docs/JUAN_PUENTE.md`).
 
 ## Riesgos
 

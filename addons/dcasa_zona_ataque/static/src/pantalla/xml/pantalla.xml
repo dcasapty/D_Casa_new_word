@@ -8,6 +8,7 @@
         <div class="o_action o_za" t-attf-class="{{ clases }}">
             <ZaEncabezado/>
             <ZaAvisoDePausa t-if="za.pausada"/>
+            <ZaAvisoDeBloqueo t-if="za.estado.whatsapp_bloqueado and !za.pausada"/>
             <ZaAvisoPuesta t-if="za.avisoPuesta and !za.panel and !hayDetalle"/>
             <ZaBarra/>
             <ZaBannerLote t-if="za.bannerLote and !za.panel and !hayDetalle"/>
@@ -63,6 +64,12 @@
                 <li class="o_za_cifra o_za_cifra_horas">
                     <strong t-esc="horas"/> <span>horas conectada</span>
                 </li>
+                <!-- Los primeros mensajes que ya salieron hoy por el QR (personas nuevas): «N» o, con tope, «N de M». -->
+                <li class="o_za_cifra o_za_cifra_primeros" title="Personas nuevas a las que ya les escribió el QR hoy (día de Panamá). No cuenta lo que falló ni lo que sigue programado.">
+                    <span>Primeros mensajes hoy:</span>
+                    <strong t-esc="primerosHoy"/>
+                    <t t-if="primerosTope"><span>de</span> <strong t-esc="primerosTope"/></t>
+                </li>
             </ul>
             <div class="o_za_acciones">
                 <button t-if="haySonido" type="button" class="o_za_sonido" t-on-click="() => this.za.alternarSonido()"
@@ -98,8 +105,10 @@
             <i class="fa fa-pause-circle o_za_pausa_icono" aria-hidden="true"/>
             <p class="o_za_pausa_texto">
                 <strong>La Zona está en pausa.</strong>
-                <t t-if="za.estado.pausada_por"> La pausó <t t-esc="za.estado.pausada_por"/><t t-if="desde"> (<t t-esc="desde"/>)</t>.</t>
+                <t t-if="za.estado.pausada_motivo"> <t t-esc="za.estado.pausada_motivo"/><t t-if="desde"> (<t t-esc="desde"/>)</t>.</t>
+                <t t-elif="za.estado.pausada_por"> La pausó <t t-esc="za.estado.pausada_por"/><t t-if="desde"> (<t t-esc="desde"/>)</t>.</t>
                 Nada se envía ni se programa hasta que se reanude.
+                <t t-if="za.estado.whatsapp_bloqueado"> WhatsApp sigue bloqueando el número: revísalo en CRM › Conexiones, el puente no reintenta solo.</t>
                 <t t-if="!za.estado.puede_reanudar"> La reanuda Gerencia.</t>
             </p>
             <button t-if="za.estado.puede_reanudar" type="button" class="o_za_boton_reanudar" t-on-click="() => this.za.reanudar()"
@@ -107,6 +116,17 @@
                 <i class="fa fa-play-circle" aria-hidden="true"/>
                 <span>Reanudar la Zona</span>
             </button>
+        </div>
+    </t>
+
+    <!-- Gerencia reanudó la Zona pero el puente sigue diciendo que WhatsApp bloqueó el número: no sale nada, y se dice claro. -->
+    <t t-name="dcasa_zona_ataque.AvisoDeBloqueo">
+        <div class="o_za_pausa o_za_whatsapp_bloqueado" role="alert">
+            <i class="fa fa-exclamation-triangle o_za_pausa_icono" aria-hidden="true"/>
+            <p class="o_za_pausa_texto">
+                <strong>WhatsApp sigue bloqueando el número.</strong>
+                Aunque la Zona esté reanudada, nada sale hasta que el puente se reconecte. Revísalo en CRM › Conexiones: el puente no reintenta solo.
+            </p>
         </div>
     </t>
 

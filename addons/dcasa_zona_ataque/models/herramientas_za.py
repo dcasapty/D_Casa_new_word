@@ -198,7 +198,8 @@ class BrianHerramientasZona(models.AbstractModel):
         estado = self.env['dcasa.za.caso'].za_estado()
         return {
             'zona_pausada': estado['pausada'], 'pausada_por': estado['pausada_por'] or None,
-            'pausada_desde': estado['pausada_en'], 'agentes_pausados': self.env['brian.agentes'].pausados(),
+            'pausada_desde': estado['pausada_en'], 'pausada_motivo': estado['pausada_motivo'] or None,
+            'agentes_pausados': self.env['brian.agentes'].pausados(),
             'qr_disponible': estado['qr_disponible'], 'qr_por_que_no': estado['qr_por_que_no'] or None,
             'descuento_maximo_pct': estado['descuento_max_pct'], 'minutos_del_turno': estado['minutos_turno'],
         }

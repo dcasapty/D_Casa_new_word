@@ -49,3 +49,7 @@ from . import test_medicion_dinero
 from . import test_frenos_envio
 from . import test_permisos_de_envio
 from . import test_visibilidad_rpc
+from . import test_bloqueo_whatsapp
+from . import test_sin_tope_y_contador
+from . import test_pausa_al_instante
+from . import test_primeros_hoy_navegador

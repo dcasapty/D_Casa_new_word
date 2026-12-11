@@ -14,7 +14,7 @@ import { useService } from "@web/core/utils/hooks";
 import { usarAtrasDelTelefono } from "@dcasa_conversaciones/js/atras";
 import { ZaCola } from "./cola";
 import { ZaDetalle } from "./detalle";
-import { ZaAvisoDePausa, ZaEncabezado } from "./encabezado";
+import { ZaAvisoDeBloqueo, ZaAvisoDePausa, ZaEncabezado } from "./encabezado";
 import { ZaAvisoPuesta } from "./puesta_en_marcha";
 import { ZaStore } from "./store";
 
@@ -167,7 +167,7 @@ export class ZaPestana extends Component {
 export class ZaPantalla extends Component {
     static template = "dcasa_zona_ataque.Pantalla";
     static components = {
-        ZaEncabezado, ZaAvisoDePausa, ZaAvisoPuesta, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaNavInferior,
+        ZaEncabezado, ZaAvisoDePausa, ZaAvisoDeBloqueo, ZaAvisoPuesta, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaNavInferior,
         ZaPanelDeFuncion, ZaPestana,
     };
     static props = ["*"];
