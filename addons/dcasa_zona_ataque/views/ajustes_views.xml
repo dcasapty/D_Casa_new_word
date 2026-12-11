@@ -48,6 +48,11 @@
                         </group>
                     </group>
                     <group>
+                        <group string="Cotizaciones que arma el agente">
+                            <field name="dias_vigencia_cotizacion"/>
+                        </group>
+                    </group>
+                    <group>
                         <group string="A quién pasa Sofía">
                             <field name="dias_sin_escribir_vendedora"/>
                             <field name="dias_atras_maximo"/>

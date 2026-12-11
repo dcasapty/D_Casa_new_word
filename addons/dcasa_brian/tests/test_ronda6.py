@@ -20,7 +20,7 @@ from odoo.addons.dcasa_brian.models.uso import costo_estimado
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
-from .common import BrianCase
+from .common import BrianCase, reloj_fijo
 
 
 def _png():
@@ -493,6 +493,7 @@ class TestHerramientasRonda6(TransactionCase):
 
     # -- Consumo de Brian ----------------------------------------------------------
 
+    @reloj_fijo()   # «hoy»: las filas llevan la hora de la base de datos; no puede depender de la medianoche de Panamá
     def test_consumo_de_brian(self):
         sonnet = SimpleNamespace(modelo='claude-sonnet-5-5', config={'proveedor': 'anthropic'})
         Uso = self.env['brian.uso'].with_user(self.vendedor)

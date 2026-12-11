@@ -199,7 +199,9 @@ pierde el lead, y hoy las vendedoras dan poco seguimiento.
   (aparte del de las vendedoras), **% de la comisión de tienda que va a la Zona** y comisión/bono de la Zona (**vacíos
   de fábrica**; con versión y vigencia hacia adelante, igual que el programa de vendedores), señales de intención de
   compra, pesos del orden de la cola, tope de personas nuevas (puede quedar sin tope), tope de la ráfaga por hora,
-  minutos del candado de turno (15), horario sugerido para programar, plantillas y objeciones.
+  minutos del candado de turno (15), horario sugerido para programar, plantillas y objeciones, y **días de vigencia de las
+  cotizaciones que arma el agente con `cotizar`** (`dias_vigencia_cotizacion`; vacío = los de la empresa, máx. 60; solo al
+  CREAR la cotización: las que ya existen y las de la tienda, Juan o la web no cambian; pedido de Grok, 2026-12-11).
 * **Libro de la ruta del cliente** (para medir): por cada ficha, los hitos «llegó por Juan», «pasó a una vendedora»,
   «venció la ventana», «entró a la Zona», «la Zona le escribió», «compró (chat, tienda física o web)», con quién y cuándo.
   De ahí salen la atribución (30 días, doble atribución en tienda, web por celular o enlace con código), el filtro
@@ -373,7 +375,8 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 * **«Sin insistir»** de Sofía (tope de seguimientos, días distintos).
 * **Pausar Zona de Ataque** (Gerencia): corta a los agentes al instante en la política de Brian, también las
   confirmaciones y los programados de la Zona al llegar su hora.
-* **Límites del MCP** de siempre (120 por minuto del controlador, 30 acciones por minuto de la política).
+* **Límites del MCP** de siempre (120 por minuto del controlador, 30 acciones por minuto de la política; este último se
+  ajusta en Ajustes › Brian › «Límites de uso», con tope duro de 120: ver `docs/BRIAN.md`).
 * Todo en `brian.accion` + el libro de la Zona; Gerencia lo audita.
 
 ## Cosas que encontré y que cambian el diseño

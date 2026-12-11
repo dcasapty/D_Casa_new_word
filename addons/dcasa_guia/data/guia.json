@@ -3063,7 +3063,7 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_conocimiento"
    },
-   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada.",
+   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada. Juan lee de cada entrada las primeras 2000 letras (lo mismo que deja escribir Brian); si una nota se corta, súbelo en Ajustes de Juan, «Letras de cada nota del conocimiento que Juan lee» (hasta 5000; más letras, más IA gasta Juan cada vez que la consulta).",
    "brian": "¿Qué sabe Juan de la garantía?",
    "palabras": [
     "conocimiento",
@@ -3711,10 +3711,11 @@
    "categoria": "administrar",
    "grupo": "Brian",
    "titulo": "Configurar a Brian",
-   "logras": "Su clave de IA, su límite de gasto y qué puede hacer.",
+   "logras": "Su clave de IA, su límite de gasto, cuántas acciones por minuto aguanta y qué puede hacer.",
    "destino": {
     "menu": "dcasa_brian.menu_brian_ajustes"
    },
+   "nota": "En «Límites de uso» está «Acciones por minuto»: el freno contra ráfagas, por persona o agente (también para un agente de IA por el conector). Viene en 30 y el máximo es 120; 0 vuelve al de fábrica. Cuenta todo lo que se le pide a Brian en el último minuto, lecturas y escrituras, y también lo que ya se rechazó. Subirlo no le da permisos nuevos a nadie.",
    "palabras": [
     "ia",
     "inteligencia artificial",
@@ -4447,7 +4448,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
-   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente y las palabras que cuentan como intención de compra. También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (vacío es los días de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
    "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados. Si WhatsApp bloquea o limita el número, la Zona se pausa sola (el puente no reintenta solo): Gerencia y la persona de la Zona reciben un aviso, una sola vez, por Telegram o con una actividad en Odoo. Gerencia la reanuda con el mismo botón, pero si WhatsApp sigue bloqueando el número se lo dice claro y no sale nada hasta que el puente se reconecte (se revisa en Conexiones).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
