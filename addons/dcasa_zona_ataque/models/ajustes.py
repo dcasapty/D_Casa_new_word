@@ -126,7 +126,8 @@ class ZaAjustes(models.Model):
              'usuario de la Zona que atiende el caso (si alguien lo tiene tomado, esa persona o ese agente de IA; si '
              'no, la persona a quien le tocó por turno). Con varios usuarios los casos se reparten parejo y cada uno '
              'va firmado con el suyo. Apagado: firma la «Firma de la Zona» de abajo (o, vacía, la vendedora '
-             'original), como antes.')
+             'original), como antes. Los asistentes de IA (Claude, Grok, Claude Duet, Stacy…) firman solo el chat '
+             'interno: si el nombre sale igual a la firma de uno de ellos, no se usa y firma la «Firma de la Zona».')
     firma_de_la_zona = fields.Char(
         'Firma de la Zona (respaldo)', tracking=True,
         help='El nombre con el que firman los mensajes de la Zona («Soy Hillary de D\'CASA») cuando no hay un usuario '

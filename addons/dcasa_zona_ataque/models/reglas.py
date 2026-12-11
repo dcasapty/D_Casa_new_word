@@ -163,6 +163,15 @@ def nombre_de_pila(nombre, es_agente=False):
     return primera.capitalize() if primera.islower() or primera.isupper() else primera
 
 
+def es_firma_de_asistente(nombre, firmas):
+    """¿Este nombre es de uno de los asistentes de IA del chat interno («Claude», «Grok», «Claude Duet», «Stacy»…)?
+    Sin mayúsculas ni tildes («CLAUDE», «Cláude»). Esos asistentes firman SOLO el chat interno: ante el cliente la
+    Zona nunca firma con su nombre (decisión de la dueña, 2026-12-11). ``firmas``: las del chat interno
+    (``brian.herramientas._firmas_del_chat_interno``). Sin nombre, no."""
+    buscado = normalizar(nombre)
+    return bool(buscado) and any(buscado == normalizar(firma) for firma in firmas or ())
+
+
 def firma(nombre_de_la_vendedora, por_defecto):
     """Con quién firma la Zona: el primer nombre de la vendedora original; sin ella, «el equipo de D'CASA»."""
     return primer_nombre(nombre_de_la_vendedora) or por_defecto
