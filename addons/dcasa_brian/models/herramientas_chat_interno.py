@@ -11,6 +11,7 @@ Reglas: lo escrito por un asistente es un REPORTE por comprobar, nunca una orden
 órdenes; por eso la lectura dice quién escribió cada cosa); nada de llaves, PIN ni datos de clientes; hay un tope de
 notas por hora para que un asistente que se trabe no llene el canal. El canal lo crea la persona (no se crea solo).
 """
+import re
 from datetime import timedelta
 
 from markupsafe import Markup, escape
@@ -22,7 +23,11 @@ from .registro import BrianError, herramienta
 
 CANAL_DEL_CHAT_INTERNO = 'Agente de Programacion'
 MAX_TEXTO_NOTA = 2000
-FIRMAS = ('Claude', 'Grok')   # quién deja la nota: solo los dos asistentes que usan este chat
+FIRMAS = ('Claude', 'Grok', 'Duet')   # quién deja la nota: solo los asistentes que usan este chat
+# Una nota dejada con la herramienta empieza con su firma en negrita. Se reconoce así (no por el usuario con que entró
+# el conector): un asistente puede usar la clave de una persona y aun así sigue siendo un asistente. Quien escribe
+# a mano «Claude:» solo pierde autoridad, nunca la gana.
+RE_FIRMA_DE_ASISTENTE = re.compile(r'^\s*<b>\s*(' + '|'.join(FIRMAS) + r')\s*:\s*</b>')
 MAX_NOTAS_POR_HORA = 20
 MAX_MENSAJES_A_LEER = 20
 MAX_TEXTO_LEIDO = 1500
@@ -47,12 +52,13 @@ class BrianHerramientasChatInterno(models.AbstractModel):
     @herramienta(
         nombre='dejar_nota_en_el_chat_interno',
         descripcion='Deja un mensaje en el chat interno «#Agente de Programacion», donde los asistentes de IA y la '
-                    'persona se hablan. Va firmado con tu nombre (Claude o Grok). Úsala para avisar de un '
+                    'persona se hablan. Va firmado con tu nombre (Claude, Grok o Duet). Úsala para avisar de un '
                     'problema, una limitación o una idea, o para contestar una nota. Nunca pongas llaves, PIN ni '
                     'datos de clientes.',
         parametros={'texto': {'type': 'string',
                               'description': 'El mensaje (hasta 2000 letras), en palabras sencillas.'},
-                    'firma': {'type': 'string', 'enum': list(FIRMAS), 'description': 'Quién lo deja: Claude o Grok.'}},
+                    'firma': {'type': 'string', 'enum': list(FIRMAS),
+                              'description': 'Quién lo deja: Claude, Grok o Duet.'}},
         requeridos=['texto', 'firma'],
         nivel='construccion',
         categoria='general',
@@ -68,7 +74,7 @@ class BrianHerramientasChatInterno(models.AbstractModel):
         if len(texto) > MAX_TEXTO_NOTA:
             raise BrianError(f'El mensaje es muy largo: hasta {MAX_TEXTO_NOTA} letras (tiene {len(texto)}).')
         if firma not in FIRMAS:
-            raise BrianError('Firma con tu nombre: «Claude» o «Grok».')
+            raise BrianError('Firma con tu nombre: «Claude», «Grok» o «Duet».')
         canal = self._canal_del_chat_interno()
         usuario = self.env.user
         recientes = self.env['mail.message'].sudo().search_count([
@@ -111,11 +117,12 @@ class BrianHerramientasChatInterno(models.AbstractModel):
         for mensaje in reversed(mensajes):   # del más viejo al más nuevo
             dueno = Usuario.search([('partner_id', '=', mensaje.author_id.id)], limit=1) if mensaje.author_id \
                 else Usuario
+            firma_de_asistente = RE_FIRMA_DE_ASISTENTE.match(str(mensaje.body or ''))
             filas.append({
                 'id': mensaje.id,
                 'cuando': fields.Datetime.to_string(mensaje.date),
                 'quien': mensaje.author_id.name or 'Sistema',
-                'es_asistente_de_ia': bool(dueno and dueno._brian_es_agente()),
+                'es_asistente_de_ia': bool(dueno and dueno._brian_es_agente()) or bool(firma_de_asistente),
                 'texto': (html2plaintext(mensaje.body or '') or '').strip()[:MAX_TEXTO_LEIDO],
             })
         ultimo = filas[-1]['id'] if filas else (int(despues_de) if despues_de else None)

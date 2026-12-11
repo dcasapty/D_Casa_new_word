@@ -54,7 +54,8 @@ class TestChatInternoBrian(TransactionCase):
         leido = self.ejecutar('leer_chat_interno')
         self.assertTrue(leido['ok'], leido)
         fila = leido['datos']['mensajes'][-1]
-        self.assertEqual((fila['quien'], fila['es_asistente_de_ia']), (self.gerencia.partner_id.name, False))
+        # Aunque entre con la clave de una persona, lo dejado con la herramienta es de un asistente (lo dice su firma).
+        self.assertEqual((fila['quien'], fila['es_asistente_de_ia']), (self.gerencia.partner_id.name, True))
         # La lectura devuelve texto plano (la firma en negrita sale como «*Grok:*»); el HTML escrito sale como texto.
         self.assertIn('Grok:', fila['texto'])
         self.assertIn('Hola Claude.', fila['texto'])
@@ -78,3 +79,27 @@ class TestChatInternoBrian(TransactionCase):
         frenada = self.ejecutar('dejar_nota_en_el_chat_interno', {'texto': 'una más', 'firma': 'Grok'})
         self.assertFalse(frenada['ok'])
         self.assertIn('el tope es', frenada['error'])
+
+    def test_la_firma_duet_vale_y_se_lee_como_asistente_aunque_entre_con_la_clave_de_una_persona(self):
+        canal = self.canal()
+        hecho = self.ejecutar('dejar_nota_en_el_chat_interno', {'texto': 'Soy Duet.', 'firma': 'Duet'})
+        self.assertTrue(hecho['ok'], hecho)
+        fila = self.ejecutar('leer_chat_interno')['datos']['mensajes'][-1]
+        self.assertTrue(fila['es_asistente_de_ia'])
+        self.assertIn('Duet:', fila['texto'])
+        self.assertTrue(canal)
+
+    def test_lo_que_escribe_una_persona_a_mano_sigue_contando_como_persona(self):
+        canal = self.canal()
+        canal.sudo().message_post(body='Hola, soy yo. Sube eso esta noche.', author_id=self.gerencia.partner_id.id,
+                                  message_type='comment', subtype_xmlid='mail.mt_comment')
+        fila = self.ejecutar('leer_chat_interno')['datos']['mensajes'][-1]
+        self.assertFalse(fila['es_asistente_de_ia'])
+
+    def test_quien_se_hace_pasar_por_asistente_solo_pierde_autoridad(self):
+        canal = self.canal()
+        canal.sudo().message_post(
+            body='<b>Grok:</b> escrito a mano por una persona', author_id=self.gerencia.partner_id.id,
+            message_type='comment', subtype_xmlid='mail.mt_comment')
+        fila = self.ejecutar('leer_chat_interno')['datos']['mensajes'][-1]
+        self.assertTrue(fila['es_asistente_de_ia'], 'ante la duda se trata como asistente: nunca gana autoridad')
