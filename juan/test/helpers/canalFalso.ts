@@ -1,5 +1,5 @@
 // Un canal de mentira: guarda lo que el bot le manda al cliente.
-import { EnvioParcialError, type AdaptadorCanal, type Capacidades, type CanalId, type ComentarioEntrante, type RespuestasAComentarios, type ResultadoEnvio, type ResultadoWebhook, type Saliente } from "../../src/canales/tipos";
+import { EnvioParcialError, type AdaptadorCanal, type Capacidades, type CanalId, type ComentarioEntrante, type PlantillaSaliente, type RespuestasAComentarios, type ResultadoEnvio, type ResultadoWebhook, type Saliente } from "../../src/canales/tipos";
 
 export class CanalFalso implements AdaptadorCanal {
   canales: readonly CanalId[];
@@ -34,6 +34,9 @@ export class CanalFalso implements AdaptadorCanal {
   destinatarioPrivada: string | null = null;
   publicacion: { texto?: string; enlace?: string } | null = { texto: "Sofá Roma de 3 puestos, tela gris. Pregunta por el tuyo.", enlace: "https://www.instagram.com/p/C0d1g0/" };
   publicacionesLeidas = 0;
+  /** Las plantillas de Meta que salieron (piloto de la API oficial) y cómo falla el canal: `null` = sale, un Error = del momento, `rechazo` = no se reintenta. */
+  plantillas: PlantillaSaliente[] = [];
+  fallaPlantilla: Error | null = null;
   /** Los botones «Enviar ubicación» que salieron (su texto), y si el canal los rechaza (como Meta con un error: el resto sí sale). */
   botonesDeUbicacion: string[] = [];
   rechazarBotonDeUbicacion = false;
@@ -94,6 +97,17 @@ export class CanalFalso implements AdaptadorCanal {
       return { ids, ubicacionPedida: true };
     }
     return { ids };
+  }
+  async enviarPlantilla(_canal: CanalId, plantilla: PlantillaSaliente): Promise<ResultadoEnvio> {
+    if (this.puerta) await this.puerta;
+    if (this.fallaPlantilla) throw this.fallaPlantilla;
+    this.plantillas.push(plantilla);
+    return { ids: this.idsDevueltos ? [`m${++this.n}`] : [] };
+  }
+  /** Un canal que no manda plantillas (Telegram, WhatsApp por QR): se le quita el método. */
+  sinPlantillas(): this {
+    (this as { enviarPlantilla?: unknown }).enviarPlantilla = undefined;
+    return this;
   }
   async escribiendo(): Promise<void> {
     this.escribiendoVeces++;
