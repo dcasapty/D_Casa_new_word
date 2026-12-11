@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Envíos › Ajustes de los choferes: una sola ficha (data/choferes_data.xml). Hoy trae el aviso «pedido sin tomar»:
-         cuántos minutos puede estar un pedido disponible sin que un chofer lo tome antes de avisar a Bodega. Sin botones: lo
-         guarda el formulario y el permiso lo da el ACL (Gerencia y administradores). -->
+    <!-- Envíos › Ajustes de los choferes: una sola ficha (data/choferes_data.xml). Trae el aviso «pedido sin tomar» (cuántos
+         minutos puede estar un pedido disponible sin que un chofer lo tome antes de avisar a Bodega) y el tope de pedidos que
+         un chofer puede llevar a la vez (0 = sin tope). Sin botones: lo guarda el formulario y el permiso lo da el ACL
+         (Gerencia y administradores). -->
     <record id="vista_chofer_ajustes_form" model="ir.ui.view">
         <field name="name">dcasa.chofer.ajustes.form</field>
         <field name="model">dcasa.chofer.ajustes</field>
@@ -24,6 +25,18 @@
                     <p class="text-muted">
                         De fábrica son 20 minutos. Pon 0 para apagar el aviso. El aviso solo dice el número del pedido y
                         la zona: nunca la dirección, el teléfono ni dinero.
+                    </p>
+                    <p>
+                        Un chofer puede tomar varios pedidos a la vez y llevarlos en un mismo viaje. Aquí pones cuántos
+                        puede llevar al mismo tiempo (los que ha tomado y todavía no cierra). Al llegar al tope, el chofer
+                        ve un mensaje claro y tiene que entregar o dejar uno para poder tomar otro.
+                    </p>
+                    <group>
+                        <field name="max_pedidos_a_la_vez"/>
+                    </group>
+                    <p class="text-muted">
+                        0 quiere decir sin tope, y es lo de fábrica. El tope solo frena lo que el chofer toma por su cuenta:
+                        Gerencia y la Zona pueden asignarle un pedido aunque ya esté en el tope.
                     </p>
                 </sheet>
                 <chatter/>

@@ -92,6 +92,21 @@
         .barra .boton { margin: 0; background: var(--amarillo); color: var(--navy); }
         .barra .boton:hover { background: #fff; }
         .barra .boton:focus-visible { outline-color: #fff; }
+        /* Viaje por lote: marcar varios pedidos y tomarlos juntos (la barra azul con el botón amarillo, que sube con la lista). */
+        .elegir { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 12px 0 0; padding: 8px 12px;
+                  border: 1px solid var(--borde); border-radius: 4px; background: var(--claro); color: var(--navy);
+                  font: 600 1rem/1.3 Inter, sans-serif; cursor: pointer; }
+        .elegir input { flex: none; width: 24px; height: 24px; margin: 0; font: inherit; accent-color: var(--azul); }
+        .elegir:focus-within { outline: 3px solid var(--navy); outline-offset: 2px; }
+        .barra-lote { position: sticky; bottom: 0; margin: 16px -16px 0; padding: 12px 16px; background: var(--azul); color: #fff; }
+        .barra-lote p { margin: 0 0 8px; font-size: .9rem; }
+        .barra-lote .boton { margin: 0; background: var(--amarillo); color: var(--navy); }
+        .barra-lote .boton:hover { background: #fff; }
+        .barra-lote .boton:focus-visible { outline-color: #fff; }
+        .tope { margin: 0 0 14px; padding: 10px 14px; border-left: 4px solid var(--azul); background: var(--claro); color: var(--navy);
+                font-weight: 600; }
+        .parada { margin: 0 0 4px; font-family: Anton, Impact, 'Arial Narrow', sans-serif; font-size: 1.6rem; line-height: 1.1;
+                  color: var(--azul); }
         .corredores { margin: 0 0 14px; padding: 10px 14px; background: var(--azul); color: #fff; }
         .corredores b { display: block; color: var(--amarillo); font: 600 1.05rem/1.2 Oswald, Inter, sans-serif; }
         .ojo { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid var(--rojo); background: var(--rojo-claro);
@@ -199,6 +214,8 @@
                 <li t-foreach="p['productos'][:3]" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
                 <li t-if="len(p['productos']) > 3">y <t t-out="len(p['productos']) - 3"/> más</li>
             </ul>
+            <label class="elegir" t-if="elegir"><input type="checkbox" name="codigo" t-att-value="p['codigo']"/>
+                Marcar para tomarlo en el mismo viaje</label>
             <a class="boton" t-att-href="'/choferes/entrega/' + p['codigo']"><t t-out="boton"/></a>
         </article>
     </template>
@@ -208,20 +225,33 @@
         <t t-call="dcasa_choferes.chofer_base">
             <t t-set="titulo">Mis entregas</t>
             <h2 class="seccion" t-if="mias">Lo que llevas</h2>
+            <p class="tope" t-if="cupo['tope'] and mias">Llevas <t t-out="cupo['lleva']"/> de <t t-out="cupo['tope']"/> pedidos a la vez.<t t-if="cupo['lleno']"> Es lo más que puedes llevar: entrega o deja uno para tomar otro.</t></p>
             <t t-foreach="mias" t-as="p">
                 <t t-call="dcasa_choferes.chofer_tarjeta">
                     <t t-set="mia" t-value="True"/>
+                    <t t-set="elegir" t-value="False"/>
                     <t t-set="boton">Abrir: adónde llevarlo</t>
                 </t>
             </t>
+            <a t-if="len(mias) &gt; 1" class="boton" href="/choferes/ruta">Ver mi ruta (<t t-out="len(mias)"/> paradas)</a>
             <h2 class="seccion">Pedidos disponibles</h2>
             <p class="vacio" t-if="not disponibles">Por ahora no hay pedidos listos para salir. Esta pantalla se actualiza sola.</p>
-            <t t-foreach="disponibles" t-as="p">
-                <t t-call="dcasa_choferes.chofer_tarjeta">
-                    <t t-set="mia" t-value="False"/>
-                    <t t-set="boton">Ver este pedido</t>
+            <t t-set="elegir_varios" t-value="not cupo['lleno'] and len(disponibles) &gt; 1"/>
+            <form method="post" action="/choferes/tomar-varios" t-if="disponibles">
+                <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                <p class="vacio" t-if="elegir_varios">¿Vas a llevar varios en el mismo viaje? Marca los que quieras y toca «Tomar los marcados».</p>
+                <t t-foreach="disponibles" t-as="p">
+                    <t t-call="dcasa_choferes.chofer_tarjeta">
+                        <t t-set="mia" t-value="False"/>
+                        <t t-set="elegir" t-value="elegir_varios"/>
+                        <t t-set="boton">Ver este pedido</t>
+                    </t>
                 </t>
-            </t>
+                <div class="barra-lote" t-if="elegir_varios">
+                    <p>Cada pedido sigue siendo aparte: lo marcas tú como entregado, no estuvo o devuelto.</p>
+                    <button class="boton" type="submit">Tomar los marcados</button>
+                </div>
+            </form>
             <t t-if="cerradas">
                 <h2 class="seccion">Lo que cerraste hace poco</h2>
                 <ul class="historial">
@@ -251,7 +281,8 @@
                     <li t-foreach="pedido['productos']" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
                 </ul>
             </article>
-            <div class="barra">
+            <p class="ojo" t-if="cupo['lleno']" role="alert"><t t-out="cupo['texto']"/></p>
+            <div class="barra" t-if="not cupo['lleno']">
                 <form method="post" t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/tomar'">
                     <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
                     <p>La dirección y el teléfono del cliente los ves cuando tomas el pedido.</p>
@@ -325,6 +356,55 @@
                         <button class="boton" type="submit">Marcar: <t t-out="r[1]['texto']"/></button>
                     </form>
                 </details>
+            </t>
+
+            <h2 class="seccion">¿No puedes llevarlo?</h2>
+            <details t-att-open="'open' if abierto == 'dejar' else None">
+                <summary>Dejar este pedido</summary>
+                <form method="post" t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/dejar'">
+                    <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                    <p class="ayuda">Vuelve a estar disponible para que lo tome otro chofer, y tú dejas de ver su dirección y su teléfono. Avísanos por qué.</p>
+                    <label for="motivo_dejar">Por qué lo dejas</label>
+                    <textarea class="campo" id="motivo_dejar" name="motivo" maxlength="200" required="required"><t t-if="abierto == 'dejar'" t-out="nota"/></textarea>
+                    <button class="boton contorno" type="submit">Dejar este pedido</button>
+                </form>
+            </details>
+        </t>
+    </template>
+
+    <!-- Mi ruta: lo que llevo, en el orden sugerido de paradas (solo sugiere), con los enlaces de cada una. -->
+    <template id="chofer_ruta" name="Mis entregas: mi ruta">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo">Mi ruta</t>
+            <a class="atras" href="/choferes/entregas">← Mis entregas</a>
+            <h2>Mi ruta</h2>
+            <p class="vacio" t-if="not paradas">No llevas ningún pedido ahora. Toma uno de los disponibles.</p>
+            <p class="corredores" role="note" t-if="len(paradas) &gt; 1"><b>Orden sugerido</b>Saliendo de la tienda: primero lo que queda más cerca y, de ahí, la siguiente más cercana. Se mide en línea recta, no por carretera: es una sugerencia, tú decides.</p>
+            <t t-foreach="paradas" t-as="p">
+                <article class="tarjeta mia">
+                    <p class="parada">Parada <t t-out="p_index + 1"/></p>
+                    <p class="num"><t t-out="p['numero']"/></p>
+                    <p class="zona"><t t-out="p['zona'] or 'Zona por confirmar'"/></p>
+                    <p class="dato" t-if="p.get('km')"><t t-out="p['km']"/> desde la tienda</p>
+                    <p class="dato" t-if="p.get('fecha')">Prometido para el <t t-out="p['fecha']"/></p>
+                    <p class="ojo" t-if="not p.get('tiene_punto')">⚠ Sin punto en el mapa: va al final de la ruta. Llama antes de salir.</p>
+                    <ul class="prod" aria-label="Qué lleva">
+                        <li t-foreach="p['productos']" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
+                    </ul>
+                    <dl class="fila-datos">
+                        <dt t-if="p.get('cliente')">Cliente</dt>
+                        <dd t-if="p.get('cliente')"><t t-out="p['cliente']"/></dd>
+                        <dt t-if="p.get('direccion')">Dirección</dt>
+                        <dd t-if="p.get('direccion')"><t t-out="p['direccion']"/></dd>
+                        <dt t-if="p.get('referencia')">Cómo reconocer el sitio</dt>
+                        <dd t-if="p.get('referencia')"><t t-out="p['referencia']"/></dd>
+                    </dl>
+                    <a t-if="p.get('waze')" class="boton" t-att-href="p['waze']" rel="noopener noreferrer">Abrir en Waze</a>
+                    <a t-if="p.get('google')" class="boton contorno" t-att-href="p['google']" rel="noopener noreferrer">Abrir en Google Maps</a>
+                    <a t-if="p.get('sin_punto')" class="boton contorno" t-att-href="p['sin_punto']" rel="noopener noreferrer">Buscar la dirección en Google Maps</a>
+                    <a t-if="p.get('telefono_tel')" class="boton contorno" t-att-href="'tel:' + p['telefono_tel']">Llamar<t t-if="p.get('cliente')"> a <t t-out="p['cliente']"/></t></a>
+                    <a class="boton contorno" t-att-href="'/choferes/entrega/' + p['codigo']">Abrir el pedido: cómo salió</a>
+                </article>
             </t>
         </t>
     </template>

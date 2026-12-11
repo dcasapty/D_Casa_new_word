@@ -60,6 +60,19 @@ DIAS_HISTORIAL = 3
 MINUTOS_SIN_TOMAR_DE_FABRICA = 20
 MAX_MINUTOS_SIN_TOMAR = 24 * 60
 
+# --- Cuántos pedidos a la vez ---------------------------------------------------------------------------------------
+# El tope de pedidos que un chofer puede llevar a la vez (los que tiene «tomados»). Lo pone Gerencia en Envíos ›
+# Ajustes de los choferes. **0 = sin tope** y es lo de fábrica: la dueña no ha dado una cifra, así que no hay una de
+# fábrica. El máximo solo es una guarda para que no se escriba un número absurdo.
+TOPE_PEDIDOS_DE_FABRICA = 0
+MAX_TOPE_PEDIDOS = 50
+
+# --- «Dejar» un pedido ----------------------------------------------------------------------------------------------
+# El chofer devuelve a «disponible» un pedido que había tomado, con un motivo corto (queda en el libro de la entrega).
+MIN_MOTIVO = 3
+MAX_MOTIVO = 200
+MENSAJE_MOTIVO = 'Cuéntanos en pocas palabras por qué lo dejas (por ejemplo: «se me dañó el carro»).'
+
 # --- Lo que ve el chofer ---------------------------------------------------------------------------------------------
 CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha')
 CLAVES_TOMADA = CLAVES_DISPONIBLE + (
@@ -111,6 +124,48 @@ def problema_de_nota(resultado, nota):
     if RESULTADOS[resultado]['nota_obligatoria'] and len(nota_limpia(nota)) < MIN_NOTA:
         return MENSAJE_NOTA
     return None
+
+
+def motivo_limpio(texto):
+    """El motivo de dejar un pedido en una sola línea y de a lo sumo ``MAX_MOTIVO`` letras («» si no es un texto)."""
+    return nota_limpia(texto)[:MAX_MOTIVO].strip()
+
+
+def problema_de_motivo(texto):
+    """Por qué ese motivo no sirve para dejar un pedido (``None`` si sirve): hace falta decir por qué."""
+    if len(motivo_limpio(texto)) < MIN_MOTIVO:
+        return MENSAJE_MOTIVO
+    return None
+
+
+# --- El tope de pedidos a la vez ------------------------------------------------------------------
+def tope_valido(tope):
+    """¿Sirve ese número como tope? Un entero de 0 (sin tope) a ``MAX_TOPE_PEDIDOS``."""
+    return isinstance(tope, int) and not isinstance(tope, bool) and 0 <= tope <= MAX_TOPE_PEDIDOS
+
+
+def hay_tope(tope):
+    """¿Hay un tope puesto? Un ajuste que no sirve (texto, negativo…) cuenta como «sin tope»: nunca frena por error."""
+    return tope_valido(tope) and tope > 0
+
+
+def cabe(tope, lleva, quiere=1):
+    """¿Puede un chofer que ya lleva ``lleva`` pedidos tomar ``quiere`` más? Sin tope (0) siempre."""
+    return not hay_tope(tope) or lleva + quiere <= tope
+
+
+def _pedidos(cuantos):
+    return f'{cuantos} pedido' if cuantos == 1 else f'{cuantos} pedidos'
+
+
+def mensaje_tope(tope, lleva, quiere=1):
+    """Lo que se le dice al chofer cuando tomar ``quiere`` pedidos más pasa del tope (en palabras sencillas)."""
+    if lleva >= tope:
+        return (f'Ya llevas {_pedidos(lleva)} y lo más que se puede llevar a la vez son {tope}. '
+                'Entrega o deja uno para poder tomar otro.')
+    libres = tope - lleva
+    return (f'Marcaste {_pedidos(quiere)}, pero solo puedes tomar {_pedidos(libres)} más: llevas {lleva} de '
+            f'{tope} a la vez. Marca menos pedidos o deja uno de los que llevas.')
 
 
 # --- El orden de la lista -------------------------------------------------------------------------
