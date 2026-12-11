@@ -321,7 +321,8 @@ venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
   tocó cuándo nace la deuda ni el monto, y nada se paga solo.
 - ~~**Mi cuenta** con «En camino / Entregada / No pudimos entregarla»~~: hecho (ver «Lo que ve el cliente en Mi cuenta»). Falta el aviso «va en camino» por
   WhatsApp (decisión 7: la dueña lo dejó para después).
-- **Brian de lectura** («¿qué pedidos lleva Luis?»): `docs/BRIAN.md`.
+- ~~**Brian de lectura** («¿qué pedidos lleva Luis?»)~~: hecho, solo lectura: `entregas_de_choferes`, `resumen_de_choferes` y `ver_entrega_de_pedido`
+  (ver `docs/BRIAN.md`, «Choferes»). Falta, si ella lo pide, cuánto tarda cada chofer y abrirlo a los asistentes de IA externos.
 - «Dejar» un pedido por el propio chofer y un tope de pedidos a la vez.
 - **Una vendedora no asigna.** La dueña dijo que, si el pedido es por la web, lo asigna Gerencia o lo toma el chofer; para los
   demás pedidos hoy asignan Gerencia y la Zona. Falta su palabra de si una vendedora también puede asignar los que no son web.
