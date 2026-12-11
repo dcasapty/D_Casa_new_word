@@ -8,6 +8,7 @@ de ``ir.config_parameter``, de un campo ni de un log. Sin clave, Odoo se comport
 import logging
 import os
 from email.utils import formataddr
+from functools import lru_cache
 
 from markupsafe import Markup
 
@@ -41,15 +42,23 @@ TEXTO_WHATSAPP = "Hola D'CASA, te escribo por el correo que me mandaron."
 AZUL = '#1340B1'
 
 
-def correo_valido(texto):
-    """El correo normalizado si está bien escrito (una sola @, formato estricto); si no, ``None``."""
-    texto = (texto or '').strip()
+@lru_cache(maxsize=20_000)
+def _correo_valido(texto):
     if texto.count('@') != 1:
         return None
     normal = email_normalize(texto, strict=True)
     if not normal or not single_email_re.match(normal):
         return None
     return normal
+
+
+def correo_valido(texto):
+    """El correo normalizado si está bien escrito (una sola @, formato estricto); si no, ``None``.
+
+    Función pura del texto: se guarda lo ya calculado (medido 2026-12-11: la pantalla de Camila la llamaba ~13,000
+    veces por clic con 3,500 clientes y leer cada correo con el analizador de Python era lo más caro del cálculo
+    de a quién va una campaña)."""
+    return _correo_valido((texto or '').strip())
 
 
 def motivo_legible(error, clave=''):

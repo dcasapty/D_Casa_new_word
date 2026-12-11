@@ -46,36 +46,50 @@ class DcasaCamila(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def panel(self, campana_id=False):
+    def panel(self, campana_id=False, modo=False):
         """Las campañas abiertas, la elegida (con su público, su vista previa y sus productos), la última que salió,
-        el historial y los ajustes. Sin ``campana_id`` (o si ya no está abierta), la más reciente."""
+        el historial y los ajustes. Sin ``campana_id`` (o si ya no está abierta), la más reciente.
+
+        ``modo`` (2026-12-11, para que cada clic responda rápido; la pantalla pide el resto aparte):
+
+        * ``'ligero'``: solo la campaña elegida, su fila de las pestañas y lo que le impide salir sin contar a quién
+          va (no lee a los clientes);
+        * ``'publico'``: solo a quién va esa campaña (lo único caro: lee a todos los clientes con permiso), cuántos
+          tienen permiso, por dónde llegaron y lo que impide enviar por el público.
+
+        Sin ``modo``, todo, como siempre."""
         self._exigir()
         if campana_id not in (False, None) and not _id_valido(campana_id):
             raise UserError(self.env._('Esa campaña no es válida.'))
+        if modo not in (False, None, 'ligero', 'publico'):
+            raise UserError(self.env._('No entendí qué parte de la pantalla traer.'))
         abiertas = self._abiertas()
         campana = abiertas.filtered(lambda c: c.id == campana_id)[:1] if campana_id else abiertas[:1]
         if not campana:
             campana = abiertas[:1]
+        if modo == 'ligero':
+            return self._panel_ligero(campana)
         permitidos = self.env['res.partner'].sudo()._dcasa_promos_con_permiso()
+        if modo == 'publico':
+            return self._panel_publico(campana, permitidos)
         con_permiso = len(permitidos)
-        publico = self._publico_para_pantalla(campana) if campana else None
+        publico = self._publico_para_pantalla(campana, permitidos) if campana else None
         ultima = self._ultima_enviada()
         enviadas = self.env['dcasa.camila.campana'].sudo().search([('estado', '=', 'enviada')],
                                                                  order='enviada_en desc, id desc', limit=MAX_HISTORIAL)
         dia_ultima = self._dia_panama(ultima.enviada_en) if ultima else None
+        bloqueos = self._bloqueos(campana or None, con_permiso=con_permiso, publico=publico)
         return {
             've_dinero': self._ve_dinero(),
             'hay_clave': bool(self._clave()),
             'entorno': self._entorno() or '',
             'con_permiso': con_permiso,
             'por_camino': self._permisos_por_camino(permitidos),
-            'bloqueos': self._bloqueos(campana or None, con_permiso=con_permiso, publico=publico),
+            'bloqueos': bloqueos,
+            'bloqueos_del_publico': [b for b in bloqueos if b not in self._bloqueos(campana or None)],
             'ultima': {'nombre': ultima.name, 'asunto': ultima.asunto, 'fecha': self._fecha_texto(dia_ultima),
                        'hace': self._hace(dia_ultima)} if ultima else None,
-            'abiertas': [{'id': c.id, 'nombre': c.name, 'asunto': c.asunto or '', 'estado': c.estado,
-                          'estado_nombre': dict(c._fields['estado'].selection).get(c.estado),
-                          'tipo': c.tipo, 'tipo_nombre': dict(TIPOS).get(c.tipo, ''),
-                          'productos': len(c.linea_ids)} for c in abiertas],
+            'abiertas': [self._fila_abierta(c) for c in abiertas],
             'campana': dict(self._campana_para_pantalla(campana), publico=publico) if campana else None,
             'historial': [dict(self._resultados(c), id=c.id, nombre=c.name, asunto=c.asunto,
                                fecha=self._fecha_texto(self._dia_panama(c.enviada_en)))
@@ -88,6 +102,43 @@ class DcasaCamila(models.AbstractModel):
             # De qué correo salen las campañas y lo último que dijo Resend de su dominio (solo lo guardado:
             # la pantalla nunca llama a Resend; ``remitente.py``).
             'remitente': self._remitente_para_pantalla(),
+        }
+
+    @api.model
+    def _fila_abierta(self, c):
+        """Lo que dice la pestaña de una campaña abierta."""
+        return {'id': c.id, 'nombre': c.name, 'asunto': c.asunto or '', 'estado': c.estado,
+                'estado_nombre': dict(c._fields['estado'].selection).get(c.estado),
+                'tipo': c.tipo, 'tipo_nombre': dict(TIPOS).get(c.tipo, ''), 'productos': len(c.linea_ids)}
+
+    @api.model
+    def _panel_ligero(self, campana):
+        """Lo que cambia con un clic en UNA campaña (guardar, crear, descartar, cambiar de pestaña): la campaña, su
+        fila y lo que impide enviarla sin mirar a los clientes. A quién va llega aparte (``modo='publico'``): es lo
+        caro y no cambia con un asunto, un producto o un botón."""
+        return {
+            'ligero': True,
+            'campana': self._campana_para_pantalla(campana) if campana else None,
+            'fila': self._fila_abierta(campana) if campana else None,
+            'bloqueos': self._bloqueos(campana or None),
+        }
+
+    @api.model
+    def _panel_publico(self, campana, permitidos):
+        """A quién va la campaña, con los números de arriba (cuántos dijeron que sí y por dónde) y lo que impide
+        enviarla por el público. ``bloqueos_del_publico`` es solo lo que se suma a los de ``_panel_ligero``."""
+        con_permiso = len(permitidos)
+        publico = self._publico_para_pantalla(campana, permitidos) if campana else None
+        completos = self._bloqueos(campana or None, con_permiso=con_permiso, publico=publico)
+        sin_publico = self._bloqueos(campana or None)
+        return {
+            'solo_publico': True,
+            'campana_id': campana.id if campana else False,
+            'publico': publico,
+            'con_permiso': con_permiso,
+            'por_camino': self._permisos_por_camino(permitidos),
+            'bloqueos': completos,
+            'bloqueos_del_publico': [b for b in completos if b not in sin_publico],
         }
 
     @api.model
@@ -110,6 +161,8 @@ class DcasaCamila(models.AbstractModel):
             'tema_nombre': dict(R.TEMAS).get(campana.tema or 'mezcla', ''),
             'fuente': dict(campana._fields['fuente'].selection).get(campana.fuente, ''),
             'nota': campana.nota or '',
+            # La IA todavía no escribió su texto (se pidió después de crear el borrador): la pantalla se lo pide.
+            'ia_pendiente': bool(campana.ia_pendiente),
             'error': campana.error or '',
             'html': campana.html or '',
             'huella': campana.huella or '',
@@ -181,14 +234,21 @@ class DcasaCamila(models.AbstractModel):
         * ``productos``: una lista de ids (el tablero de Marketing): solo van los que se pueden ofrecer.
         * ``tipo``: ``libre`` (un correo con una imagen y el texto que escribe la persona) o ``puntos`` (el
           recordatorio de «tus puntos»): nace el borrador sin productos y sin IA (``libre.py``); lo demás no aplica.
+        * ``ligero`` (2026-12-11): devuelve solo la campaña nueva (``panel(modo='ligero')``); a quién va se pide aparte.
+        * ``ia_despues``: el borrador nace al instante con los productos de siempre y el texto fijo, SIN esperar a la
+          IA (tarda segundos, a veces minutos); la pantalla le pide después su texto con ``escribir(id, 'pendiente')``.
+          Con una idea, es entonces cuando la IA sugiere los productos. Lo que queda es lo mismo que antes, sin
+          bloquear el clic.
         Nunca envía: deja un borrador nuevo y devuelve la pantalla con él."""
         self._exigir()
         opciones = opciones if isinstance(opciones, dict) else {}
+        modo = 'ligero' if opciones.get('ligero') is True else False
+        despues = opciones.get('ia_despues') is True
         tipo = opciones.get('tipo') or 'productos'
         if tipo not in dict(TIPOS):
             raise UserError(self.env._('No entendí qué tipo de correo armar.'))
         if tipo in LIBRES:
-            return self.panel(self._nueva_libre(tipo).id)
+            return self.panel(self._nueva_libre(tipo).id, modo)
         tema = opciones.get('tema') or 'mezcla'
         if tema not in dict(R.TEMAS):
             raise UserError(self.env._('No entendí de dónde armar la campaña.'))
@@ -200,47 +260,82 @@ class DcasaCamila(models.AbstractModel):
         if tema == 'idea':
             if not idea:
                 raise UserError(self.env._('Escribe la idea de la campaña.'))
-            if productos is None:
+            if productos is None and not despues:
                 try:
                     productos = [dato['plantilla'].id for dato in self._sugerir(idea)]
                 except ErrorIA as error:
                     aviso = self.env._('%s Quedaron lo nuevo, lo más vendido y lo quieto: cámbialos si quieres.',
                                        str(error))
-        campana = self._armar(tema=tema, productos=productos, idea=idea)
+        campana = self._armar(tema=tema, productos=productos, idea=idea, sin_ia=despues)
+        if despues:
+            campana.sudo().write({'ia_pendiente': True})
         if aviso:
             campana.sudo().write({'nota': ' '.join(filter(None, [aviso, campana.nota or '']))[:250]})
-        return self.panel(campana.id)
+        return self.panel(campana.id, modo)
 
     @api.model
-    def armar(self, campana_id=False):
+    def armar(self, campana_id=False, ia_despues=False, ligero=False):
         """«Volver a armar» una campaña (sus productos según su tema y el texto con su idea) o, sin ``campana_id``,
-        armar una nueva con lo nuevo, lo más vendido y lo quieto. Nunca envía."""
+        armar una nueva con lo nuevo, lo más vendido y lo quieto. Nunca envía. ``ia_despues`` y ``ligero``: como en
+        ``nueva``."""
         self._exigir()
+        modo = 'ligero' if ligero is True else False
+        despues = ia_despues is True
         if not campana_id:
-            return self.panel(self._armar().id)
+            campana = self._armar(sin_ia=despues)
+            if despues:
+                campana.sudo().write({'ia_pendiente': True})
+            return self.panel(campana.id, modo)
         campana = self._editable(campana_id)
         if campana.tipo in LIBRES:
             raise UserError(self.env._('Un correo libre no se vuelve a armar: el texto y la imagen los pones tú.'))
-        self._armar(campana=campana, tema='mezcla' if campana.tema == 'blanco' else campana.tema)
-        return self.panel(campana.id)
+        self._armar(campana=campana, tema='mezcla' if campana.tema == 'blanco' else campana.tema, sin_ia=despues)
+        if despues:
+            campana.sudo().write({'ia_pendiente': True})
+        return self.panel(campana.id, modo)
+
+    @api.model
+    def _completar_ia(self, campana):
+        """Lo que la IA tenía que hacer al armar la campaña y que se dejó para después (``ia_pendiente``): con una idea,
+        sugerir los productos; y escribir el texto con los datos reales. Es lo mismo que antes hacía ``nueva`` antes de
+        contestar, con el mismo plan B (si la IA falla, queda el texto fijo y la pantalla lo dice). Si la persona ya
+        cambió algo a mano, ``guardar`` apagó la marca y aquí no se toca nada. Devuelve si hizo algo."""
+        campana = campana.sudo()
+        if not campana.ia_pendiente:
+            return False
+        idea = campana.idea or ''
+        productos, aviso = None, ''
+        if campana.tema == 'idea' and idea:
+            try:
+                productos = [dato['plantilla'].id for dato in self._sugerir(idea)]
+            except ErrorIA as error:
+                aviso = self.env._('%s Quedaron lo nuevo, lo más vendido y lo quieto: cámbialos si quieres.',
+                                   str(error))
+        self._armar(campana=campana, tema=campana.tema or 'mezcla', productos=productos, idea=idea)
+        campana.write({'ia_pendiente': False})
+        if aviso:
+            campana.write({'nota': ' '.join(filter(None, [aviso, campana.nota or '']))[:250]})
+        return True
 
     # ------------------------------------------------------------------
     # Editar
     # ------------------------------------------------------------------
 
     @api.model
-    def guardar(self, campana_id, cambios):
+    def guardar(self, campana_id, cambios, ligero=False):
         """Guarda lo que editó la persona: el asunto, la entrada, los productos (en orden, con su línea), la idea, el
         público y los botones del correo. Los precios y las fotos los pone Odoo; el texto pasa por la misma revisión de
-        marca que el de la IA."""
+        marca que el de la IA. ``ligero`` (2026-12-11): contesta solo con la campaña (``panel(modo='ligero')``): a
+        quién va se pide aparte, y solo si lo que cambió puede cambiarlo."""
         self._exigir()
         if not isinstance(cambios, dict):
             raise UserError(self.env._('No entendí los cambios.'))
+        modo = 'ligero' if ligero is True else False
         campana = self._editable(campana_id)
         if campana.tipo in LIBRES:
             # El correo libre: su texto, su imagen, su botón, el público y las redes (``libre.py``).
             self._guardar_libre(campana, cambios)
-            return self.panel(campana.id)
+            return self.panel(campana.id, modo)
         errores = []
         valores = {}
         for campo, maximo, nombre in (('asunto', R.MAX_ASUNTO, self.env._('El asunto')),
@@ -257,10 +352,11 @@ class DcasaCamila(models.AbstractModel):
         if valores:
             valores['editada_por'] = self.env.uid
             if any(campo in cambios for campo in ('asunto', 'entrada', 'lineas')):
-                valores.update(fuente='persona', nota=False)   # ya lo revisó y lo cambió una persona
+                # Ya lo revisó y lo cambió una persona (y la IA, si estaba por escribirlo, ya no lo pisa).
+                valores.update(fuente='persona', nota=False, ia_pendiente=False)
             campana.write(valores)
             self._guardar_html(campana)
-        return self.panel(campana.id)
+        return self.panel(campana.id, modo)
 
     @api.model
     def _ajustes_editados(self, campana, cambios, errores):
@@ -350,12 +446,16 @@ class DcasaCamila(models.AbstractModel):
         ``todo`` (con la idea y los productos elegidos). Lo deja en la campaña. Si la IA falla o lo que escribe no
         pasa la revisión de marca, ``{ok: False, mensaje}`` para que la pantalla lo diga y ofrezca «Reintentar»."""
         self._exigir()
-        if que not in ('linea', 'asunto', 'entrada', 'todo'):
+        if que not in ('linea', 'asunto', 'entrada', 'todo', 'pendiente'):
             raise UserError(self.env._('No entendí qué escribir.'))
         if que == 'linea' and not _id_valido(producto_id):
             raise UserError(self.env._('Ese producto no es válido.'))
         campana = self._editable(campana_id)
         self._solo_con_productos(campana)
+        if que == 'pendiente':
+            # Lo que ``nueva(ia_despues)`` dejó para después. Siempre contesta ligero: la pantalla ya tiene el resto.
+            self._completar_ia(campana)
+            return {'ok': True, 'escrito': {}, 'panel': self.panel(campana.id, 'ligero')}
         try:
             escrito = self._escribir(campana, que, producto_id if que == 'linea' else None)
         except ErrorIA as error:
@@ -456,11 +556,15 @@ class DcasaCamila(models.AbstractModel):
         return dict(resultado, panel=self.panel(campana_id))
 
     @api.model
-    def descartar(self, campana_id):
+    def descartar(self, campana_id, ligero=False):
         """Descarta el borrador (queda en el historial como cancelado). Una aprobada que quedó trabada solo la
-        descartan Gerencia o un administrador, y solo si en Resend no salió ni va a salir (ver ``_descartar``)."""
+        descartan Gerencia o un administrador, y solo si en Resend no salió ni va a salir (ver ``_descartar``).
+        ``ligero`` (2026-12-11): contesta solo cuál se quitó; la pantalla quita esa pestaña y pide la siguiente."""
         self._exigir()
-        self._descartar(self._bloquear(campana_id))
+        campana = self._bloquear(campana_id)
+        self._descartar(campana)
+        if ligero is True:
+            return {'ligero': True, 'quitada': campana.id}
         return self.panel()
 
     @api.model

@@ -291,7 +291,14 @@ export class CamilaPanel extends Component {
             ia: { escribiendo: "", error: "", reintentar: null, producto: false },
             // El campo «Remitente de las campañas» (Gerencia y administradores).
             remitente: "",
+            // A quién va se calcula aparte (es lo caro: lee a todos los clientes) y no hace esperar el clic.
+            calculando: false,
+            bloqueosDelPublico: [],
+            // La IA está escribiendo el texto de un borrador recién creado (``ia_pendiente``).
+            completando: false,
         });
+        this.pedidoPublico = 0;
+        this.iaFallo = new Set();
         this.inicial = this.props.action?.params?.campana_id || false;
         onMounted(() => this.cargar(this.inicial));
     }
@@ -303,6 +310,126 @@ export class CamilaPanel extends Component {
         this.state.sucio = false;
         this.state.error = "";
         this.state.remitente = (d.remitente && d.remitente.propio) || "";
+        this.state.bloqueosDelPublico = d.bloqueos_del_publico || [];
+        this.pedidoPublico += 1;   // lo que venía en camino de antes ya no vale
+        this.state.calculando = false;
+        this.siLaIAFaltaEscribir();
+    }
+
+    /**
+     * La respuesta ligera de un clic (``panel(modo='ligero')``): la campaña, su fila de las pestañas y lo que impide
+     * enviarla sin contar a quién va. Cambia solo lo que cambió: la fila, la campaña y los avisos; «a quién va» se
+     * queda como estaba (misma campaña) y se pide aparte si lo cambiado puede moverlo.
+     */
+    ponerLigero(d) {
+        const anterior = this.state.d.campana;
+        const igual = Boolean(d.campana && anterior && anterior.id === d.campana.id);
+        this.state.d.campana = d.campana ? { ...d.campana, publico: igual ? anterior.publico : null } : null;
+        this.state.borrador = borradorEditable(d.campana);
+        this.state.sucio = false;
+        this.state.error = "";
+        if (!igual) {
+            this.state.bloqueosDelPublico = [];
+            this.pedidoPublico += 1;
+            this.state.calculando = false;
+        }
+        if (d.fila) {
+            this.ponerFila(d.fila);
+        }
+        this.state.d.bloqueos = [...d.bloqueos, ...this.state.bloqueosDelPublico];
+        this.siLaIAFaltaEscribir();
+    }
+
+    /** Cambia (o agrega arriba, si es nueva) solo la pestaña de esa campaña. */
+    ponerFila(fila) {
+        const filas = this.state.d.abiertas;
+        const i = filas.findIndex((f) => f.id === fila.id);
+        if (i >= 0) {
+            Object.assign(filas[i], fila);
+        } else {
+            filas.unshift(fila);
+        }
+    }
+
+    async cargarLigero(campanaId = false) {
+        const d = await this.llamar("cargar", "panel", [campanaId || false, "ligero"]);
+        if (d) {
+            this.ponerLigero(d);
+        }
+        return d;
+    }
+
+    /** ¿Lo que se guardó puede cambiar a quién le llega? (los chips, o el texto de un correo con datos de cada quien). */
+    cambiosMuevenAlPublico(cambios) {
+        if ("publico" in cambios) {
+            return true;
+        }
+        const libre = this.campana && this.campana.libre;
+        return Boolean(libre && (("texto" in cambios && cambios.texto !== libre.texto)
+            || ("nombre_si_falta" in cambios && cambios.nombre_si_falta !== libre.nombre_si_falta)));
+    }
+
+    /**
+     * A quién va la campaña (y cuántos dijeron que sí): lo caro de la pantalla, aparte del clic. Si llega otra
+     * petición después, la vieja no pisa a la nueva.
+     */
+    async refrescarPublico(campanaId = this.campana && this.campana.id) {
+        if (!campanaId) {
+            return;
+        }
+        const pedido = ++this.pedidoPublico;
+        this.state.calculando = true;
+        try {
+            const r = await this.orm.call(MODELO, "panel", [campanaId, "publico"]);
+            if (pedido !== this.pedidoPublico || !this.campana || this.campana.id !== r.campana_id) {
+                return;
+            }
+            this.state.d.campana.publico = r.publico;
+            this.state.d.con_permiso = r.con_permiso;
+            this.state.d.por_camino = r.por_camino;
+            this.state.bloqueosDelPublico = r.bloqueos_del_publico;
+            this.state.d.bloqueos = r.bloqueos;
+        } catch (error) {
+            if (pedido === this.pedidoPublico) {
+                this.state.error = mensajeDeError(error);
+            }
+        } finally {
+            if (pedido === this.pedidoPublico) {
+                this.state.calculando = false;
+            }
+        }
+    }
+
+    /**
+     * Un borrador nacido con ``ia_despues`` ya está a la vista con el texto fijo: ahora la IA escribe el suyo (y, con
+     * una idea, escoge los productos) sin que nadie haya esperado el clic. Si falla, queda el texto fijo y el aviso;
+     * no se vuelve a intentar sola (la persona puede usar «Escribir con IA»).
+     */
+    siLaIAFaltaEscribir() {
+        const c = this.campana;
+        if (c && c.ia_pendiente && !this.state.completando && !this.iaFallo.has(c.id)) {
+            this.completarIA();
+        }
+    }
+
+    async completarIA() {
+        const c = this.campana;
+        if (!c) {
+            return;
+        }
+        this.state.completando = true;
+        Object.assign(this.state.ia, { escribiendo: "el texto con la IA", error: "", reintentar: null, producto: false });
+        const r = await this.llamar("ia-pendiente", "escribir", [c.id, "pendiente"]);
+        this.state.ia.escribiendo = "";
+        this.state.completando = false;
+        if (!r) {
+            this.iaFallo.add(c.id);
+            return;
+        }
+        if (this.campana && this.campana.id === c.id) {
+            this.ponerLigero(r.panel);
+            this.notification.add("Camila escribió el texto: revísalo y cámbialo si quieres.", { type: "success" });
+        }
     }
 
     async cargar(campanaId = false) {
@@ -334,7 +461,8 @@ export class CamilaPanel extends Component {
     }
 
     get editable() {
-        return Boolean(this.campana && this.campana.editable);
+        // Mientras la IA escribe el texto de un borrador nuevo, nada se edita (no se pisan).
+        return Boolean(this.campana && this.campana.editable && !this.campana.ia_pendiente);
     }
 
     get publico() {
@@ -359,7 +487,8 @@ export class CamilaPanel extends Component {
     get puedeEnviar() {
         const d = this.state.d;
         return Boolean(d && this.campana && !d.bloqueos.length && (this.esLibre || this.campana.lineas.length)
-            && this.publico.total && !this.state.ocupado);
+            && this.campana.publico && this.publico.total && !this.state.ocupado && !this.state.calculando
+            && !this.campana.ia_pendiente);
     }
 
     get textoEnviar() {
@@ -375,7 +504,10 @@ export class CamilaPanel extends Component {
         if (this.state.sucio && !(await this.guardar({ aviso: false }))) {
             return;
         }
-        await this.cargar(id);
+        const d = await this.cargarLigero(id);
+        if (d && d.campana) {
+            this.refrescarPublico(d.campana.id);
+        }
     }
 
     nuevaCampana() {
@@ -385,11 +517,16 @@ export class CamilaPanel extends Component {
                 if (this.state.sucio && !(await this.guardar({ aviso: false }))) {
                     return false;
                 }
-                const d = await this.llamar("nueva", "nueva", [opciones]);
+                // Al instante: el borrador sale con el texto fijo y la IA escribe después (``ia_despues``); a quién
+                // va se calcula aparte.
+                const d = await this.llamar("nueva", "nueva", [{ ...opciones, ligero: true, ia_despues: !opciones.tipo }]);
                 if (!d) {
                     return false;
                 }
-                this.ponerPanel(d);
+                this.ponerLigero(d);
+                if (d.campana) {
+                    this.refrescarPublico(d.campana.id);
+                }
                 this.notification.add(
                     opciones.tipo
                         ? "Quedó el borrador: escribe el texto y, si quieres, súbele una imagen. Nada sale sin que lo apruebes."
@@ -402,9 +539,9 @@ export class CamilaPanel extends Component {
     }
 
     async armar() {
-        const d = await this.llamar("armar", "armar", [this.campana ? this.campana.id : false]);
+        const d = await this.llamar("armar", "armar", [this.campana ? this.campana.id : false, true, true]);
         if (d) {
-            this.ponerPanel(d);
+            this.ponerLigero(d);
             this.notification.add("Camila armó la campaña otra vez con lo que hay hoy en la tienda.", { type: "success" });
         }
     }
@@ -432,11 +569,19 @@ export class CamilaPanel extends Component {
         // Tocar un chip o un botón sin haber cambiado el texto manda solo eso (el texto sigue siendo de quien lo escribió).
         const soloExtra = !this.state.sucio && Object.keys(extra).length;
         const cambios = soloExtra ? extra : { ...cambiosParaGuardar(this.state.borrador), ...extra };
-        const d = await this.llamar(clave, "guardar", [this.campana.id, cambios]);
+        const muevePublico = this.cambiosMuevenAlPublico(cambios);
+        // Ligero: contesta solo con la campaña; a quién va se pide aparte, y solo si lo guardado puede moverlo.
+        const d = await this.llamar(clave, "guardar", [this.campana.id, cambios, true]);
         if (!d) {
+            if (muevePublico) {
+                this.refrescarPublico();   // un chip tocado y rechazado: los números vuelven a ser los de verdad
+            }
             return false;
         }
-        this.ponerPanel(d);
+        this.ponerLigero(d);
+        if (muevePublico) {
+            this.refrescarPublico();
+        }
         if (aviso) {
             this.notification.add("Guardado. La vista previa ya tiene los cambios.", { type: "success" });
         }
@@ -485,7 +630,15 @@ export class CamilaPanel extends Component {
         if (!this.editable || this.state.ocupado) {
             return;
         }
-        await this.guardar({ aviso: false, extra: { publico: chipsTrasTocar(this.publico.elegidos, clave) } });
+        const elegidos = chipsTrasTocar(this.publico.elegidos, clave);
+        // El chip se ve elegido al instante; los números llegan enseguida (``refrescarPublico``).
+        if (this.campana.publico) {
+            this.campana.publico.elegidos = elegidos;
+            for (const chip of this.campana.publico.chips) {
+                chip.activo = elegidos.includes(chip.clave);
+            }
+        }
+        await this.guardar({ aviso: false, extra: { publico: elegidos } });
     }
 
     /** Prende o apaga un botón o enlace del correo (el servidor no deja apagar los dos botones). */
@@ -647,7 +800,7 @@ export class CamilaPanel extends Component {
         const r = await this.llamar("prueba", "enviar_prueba", [this.campana.id]);
         if (r) {
             this.notification.add(r.mensaje, { type: "success" });
-            await this.cargar(this.campana.id);
+            await this.cargarLigero(this.campana.id);
         }
     }
 
@@ -707,9 +860,21 @@ export class CamilaPanel extends Component {
             confirmLabel: "Descartar",
             cancelLabel: "Cancelar",
             confirm: async () => {
-                const d = await this.llamar("descartar", "descartar", [this.campana.id]);
-                if (d) {
-                    this.ponerPanel(d);
+                const id = this.campana.id;
+                const r = await this.llamar("descartar", "descartar", [id, true]);
+                if (!r) {
+                    return;
+                }
+                // Solo se quita esa pestaña; la que sigue se pide ligera y su público, aparte.
+                const filas = this.state.d.abiertas;
+                const i = filas.findIndex((f) => f.id === id);
+                if (i >= 0) {
+                    filas.splice(i, 1);
+                }
+                const siguiente = filas[i] || filas[i - 1] || filas[0];
+                const d = await this.cargarLigero(siguiente ? siguiente.id : false);
+                if (d && d.campana) {
+                    this.refrescarPublico(d.campana.id);
                 }
             },
             cancel: () => {},
