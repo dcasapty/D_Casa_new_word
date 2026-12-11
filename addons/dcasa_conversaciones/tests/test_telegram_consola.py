@@ -172,6 +172,69 @@ class TestConsolaDeTelegram(JuanCase):
         self.assertFalse(self.Borrador.search_count([]))
         self.assertEqual(len(self.textos()), 1, 'Al chat desconocido solo se le dan las instrucciones de vincular')
 
+    # -- una orden para Brian o una nota del equipo NO se vuelve un mensaje para el cliente (BC, 2026-12-10) ---------
+
+    ORDENES_PARA_BRIAN = (
+        'crea la factura', 'Crea la factura de la cotización S00065 a nombre de Karen', 'valida el pago',
+        'registra como pagada la S00065', 'regístrala como pagada', 'Brian, confirma el pago de Karen',
+        'confirma el pedido y factúralo', 'Genera la factura de Karen', 'Odoo ya la registró como pagada',
+        'Brian, manda la factura a Karen', 'El sistema ya la registró, Brian la marcó como pagada',
+        'Nota interna: el cliente es difícil, no le des descuento',
+        '[No responder: el cliente ya pagó]',
+    )
+
+    def test_una_orden_para_brian_no_se_vuelve_borrador_ni_sale_hacia_el_cliente(self):
+        """Quien responde a un aviso escribe PARA EL CLIENTE. Si lo que escribe es una orden para Brian o una nota del
+        equipo (le pasó a Baby Caleb: «crea la factura» le llegó a la clienta), no se prepara ningún borrador, no hay
+        botón «Enviar» y no sale nada: se le explica cómo darle órdenes a Brian."""
+        worker = self.configurar_worker()
+        for orden in self.ORDENES_PARA_BRIAN:
+            self.enviar.reset_mock()
+            self.Enlace._procesar_update(self.respuesta(orden))
+            self.assertFalse(self.Borrador.search_count([]), orden)
+            (llamada,) = self.enviar.call_args_list
+            self.assertNotIn('botones', llamada.kwargs, orden)
+            self.assertIn('no se lo mandé', llamada.args[1], orden)
+            self.assertIn('Brian', llamada.args[1], orden)
+        self.assertEqual(self.n_mensajes(), 0, 'Nada salió hacia el cliente')
+        self.assertEqual([c for c in worker.call_args_list if c.args[1].endswith('/odoo/enviar')], [])
+
+    def test_lo_que_si_es_para_el_cliente_sigue_pasando_al_borrador(self):
+        legitimos = (
+            'Sí, hacemos entrega en La Chorrera.', 'Hola Karen, confirma tu pedido cuando quieras',
+            'Mándame tu comprobante de pago, por favor', 'Tu factura ya está lista, te la mando por aquí',
+            'Gracias por tu pago, ya queda registrado', 'Confirmo tu pedido y lo preparamos para mañana',
+            'Cancela el saldo en la tienda cuando vengas', 'Factura adjunta, cualquier cosa me avisas',
+            'Te creo la factura ahora mismo y te la mando', 'Hablo con el equipo y te confirmamos hoy',
+        )
+        for texto in legitimos:
+            self.enviar.reset_mock()
+            self.Borrador.search([]).unlink()
+            self.Enlace._procesar_update(self.respuesta(texto))
+            borrador = self.Borrador.search([])
+            self.assertEqual(borrador.texto, texto, texto)
+            self.assertIn('Le voy a escribir a Karen', self.textos()[0], texto)
+
+    def test_hablarle_a_un_cliente_que_se_llama_brian_es_un_mensaje_normal(self):
+        brian = self.conversacion('Hola', nombre='Brian Pérez', id_externo='50761230044')
+        brian._poner_en_humano()
+        aviso = self.aviso_del_bot(brian)
+        self.Enlace._procesar_update(self.respuesta('Brian, ya está listo tu pedido', aviso=aviso))
+        self.assertEqual(self.Borrador.search([]).conversacion_id, brian)
+
+    def test_un_borrador_que_ya_estaba_pendiente_tampoco_sale_si_es_una_orden(self):
+        """Defensa en profundidad: aunque un borrador quedara guardado (p. ej. de antes de esta regla), «Enviar» lo
+        vuelve a revisar y no manda una orden para Brian."""
+        worker = self.configurar_worker()
+        borrador = self.preparar_borrador()
+        borrador.write({'texto': 'crea la factura'})
+        self.enviar.reset_mock()
+        self.Enlace._procesar_update(self.pulsar(f'juan:e:{borrador.id}'))
+        self.assertIn('no se lo mandé', self.textos()[0])
+        self.assertEqual(self.n_mensajes(), 0)
+        self.assertEqual([c for c in worker.call_args_list if c.args[1].endswith('/odoo/enviar')], [])
+        self.assertFalse(self.Borrador.search_count([]), 'y el borrador no se queda esperando')
+
     # -- Enviar / Cancelar ------------------------------------------------------------------------------------------
 
     def test_enviar_manda_el_texto_por_el_canal_como_esa_persona(self):

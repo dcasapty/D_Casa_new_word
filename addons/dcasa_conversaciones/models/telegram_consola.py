@@ -18,6 +18,9 @@ Seguridad (la misma que Brian, que ya filtra estas cosas antes de llegar aquí):
 * Nada sale sin el segundo paso. El borrador se guarda ligado a la persona y a la conversación, sirve una sola vez y
   vence a los 15 minutos; otro usuario (aunque tenga el botón a la vista) no puede confirmarlo.
 * Solo texto: una foto o un archivo se rechazan con una explicación (para archivos está la pantalla de Conversaciones).
+* Nada que parezca una orden para Brian o una nota del equipo (``ordenes_internas.py``): quien responde a un aviso
+  escribe PARA EL CLIENTE, y «crea la factura…» no es para él (le pasó a Baby Caleb). No se prepara el borrador, ni
+  siquiera se ofrece «Enviar»; se le explica cómo darle órdenes a Brian. «Enviar» lo vuelve a revisar.
 * No se toca Brian ni su webhook: esta clase solo se engancha a dos puntos de ``brian.telegram.enlace``.
 """
 import logging
@@ -29,11 +32,15 @@ from odoo.exceptions import AccessError, UserError
 
 from .conversacion import FRASE_DE_LA_LISTA, PIE_DE_AVISO, REFERENCIA_DE_AVISO
 from .conversacion_panel import MAX_RESPUESTA
+from .ordenes_internas import parece_orden_interna
 
 _logger = logging.getLogger(__name__)
 
 VIGENCIA_BORRADOR = timedelta(minutes=15)
 _CALLBACK = re.compile(r'juan:([tex]):(\d+)')
+ES_UNA_ORDEN = ('Eso parece una orden o una nota para el equipo, no un mensaje para el cliente, y no se lo mandé. '
+                'Para darle órdenes a Brian, escríbele sin responder a un aviso. Si de verdad es para el cliente, '
+                'escríbelo de otra forma (por ejemplo, «tu pedido», no «el pedido») y responde al aviso otra vez.')
 
 
 class DcasaTelegramBorrador(models.Model):
@@ -89,6 +96,13 @@ class BrianTelegramEnlace(models.Model):
         previo = mensaje.get('reply_to_message') or {}
         return bool((previo.get('from') or {}).get('is_bot')) and FRASE_DE_LA_LISTA in (previo.get('text') or '')
 
+    @staticmethod
+    def _nombres_del_cliente(conv):
+        """Cómo se llama el cliente (el de la conversación y el de su ficha), para no confundir a un cliente que se
+        llama Brian con hablarle a Brian."""
+        conv = conv.sudo()
+        return f'{conv.name or ""} {conv.partner_id.name or ""}'
+
     def _conversar(self, texto, mensaje):
         """Brian llama aquí con cada mensaje de texto de un chat vinculado (ya filtrado y con límite de velocidad).
         Si es la respuesta a un aviso de Juan, se prepara el borrador; si no, sigue Brian como siempre."""
@@ -120,6 +134,8 @@ class BrianTelegramEnlace(models.Model):
                 conv._exigir_confirmacion_para_tomar(yo.env.user)
         except (UserError, AccessError) as error:
             return self._enviar(self.chat_id, str(error))
+        if parece_orden_interna(texto, self._nombres_del_cliente(conv)):
+            return self._enviar(self.chat_id, ES_UNA_ORDEN)
         borrador = self.env['dcasa.telegram_borrador']._crear(self.user_id, conv, texto)
         canal = dict(conv._fields['canal'].selection).get(conv.canal, conv.canal)
         return self._enviar(
@@ -182,9 +198,12 @@ class BrianTelegramEnlace(models.Model):
             return self._enviar(self.chat_id, 'Ese mensaje ya no está pendiente (vence a los 15 minutos o ya se '
                                               'resolvió). Responde otra vez al aviso para escribirlo de nuevo.')
         texto, conversacion_id = borrador.texto, borrador.conversacion_id.id
+        nombres = self._nombres_del_cliente(borrador.conversacion_id)
         borrador.unlink()      # una sola vez: un segundo toque ya no encuentra nada
         if not enviar:
             return self._enviar(self.chat_id, 'Cancelado: no se mandó nada.')
+        if parece_orden_interna(texto, nombres):
+            return self._enviar(self.chat_id, ES_UNA_ORDEN)     # defensa en profundidad: nunca sale una orden
         yo = self._como_usuario()
         try:
             # Sin savepoint: enviar confirma la transacción (COMMIT) y un COMMIT destruye los savepoints abiertos.
