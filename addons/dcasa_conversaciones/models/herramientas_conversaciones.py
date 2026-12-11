@@ -62,11 +62,9 @@ class BrianHerramientasConversaciones(models.AbstractModel):
 
     @herramienta(
         nombre='resumen_de_conversaciones',
-        descripcion='El Resumen de Juan (Conversaciones › Resumen): mensajes, clientes, lo que Juan resolvió solo, '
-                    'oportunidades, ventas atribuidas, tasa de cierre, cuánto se tarda en contestar y los comentarios '
-                    'de Instagram y Facebook (preguntas respondidas y quejas). De hoy, ayer, los últimos días, este '
-                    'mes, el mes pasado o cualquier rango «desde/hasta» de hasta 366 días, con la comparación contra '
-                    'el periodo anterior; con «por_dia» también día por día.',
+        descripcion='El Resumen de Juan: mensajes, clientes, lo que Juan resolvió solo, oportunidades, ventas, tasa de '
+                    'cierre, tiempos y comentarios de Instagram y Facebook. De hoy, ayer, este mes o un '
+                    '«desde/hasta» de hasta 366 días; con «por_dia», día por día.',
         parametros={'periodo': PARAM_PERIODO_RESUMEN, 'desde': PARAM_DESDE_RESUMEN, 'hasta': PARAM_HASTA_RESUMEN,
                     'por_dia': PARAM_POR_DIA},
         nivel='lectura', categoria='ventas', grupos=VENTAS,
