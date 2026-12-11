@@ -6,6 +6,10 @@ contenedor (§6) y que alguien de Marketing o Gerencia la apruebe.
 **2026-11-07: el remitente propio de las campañas y el aviso cuando Resend no cuenta aperturas ni clics (§1d, §3.12,
 §6b), hechos en su rama, sin desplegar.**
 
+**2026-12-11: Camila más rápida (el clic ya no recalcula toda la pantalla ni espera a la IA) y los correos con mejor
+diseño y logo (§3.14), hecho en el árbol de trabajo, sin subir ni desplegar.** Cambia cómo se ven los correos: va con
+capturas antes/después a la dueña antes de subir.
+
 **2026-12-03: el correo libre y el recordatorio de «tus puntos» (§1e, §2b, §3.13), hechos en el árbol de trabajo, sin
 subir ni desplegar.** Cambian cómo se ve la pantalla de Camila y traen dos correos nuevos: van con capturas a la dueña
 antes de subir.
@@ -636,6 +640,77 @@ En el tablero no hay sección de «lo nuevo»: esa campaña se arma desde «Nuev
   documentación el 2026-12-03, §8): que `{{{contact.dcasa_puntos}}}` llegue cambiado por el dato. Por eso: la primera
   vez, enviarla a un público de pocos y mirar el correo que llega antes de mandarla a todos.
 
+### 3.14 Camila rápida y correos con mejor diseño (pedido de la dueña, 2026-12-11)
+
+> «Hay que mejorar el diseño de los correos electrónicos, y optimizar que esa parte no sea tan lenta a la hora de crear
+> los borradores, a la hora de eliminarlos, cambiarles el nombre a las campañas.» · «Los correos de D'CASA van sin logo.»
+
+**Qué estaba lento y por qué** (medido en una copia local con 4,000 fichas —3,463 con permiso—, 320 productos, 300
+campañas y 39,100 destinatarios; HTTP de verdad contra el servidor, mediana de 5; la máquina estaba compartida y en
+producción, con 1 vCPU, cada cifra será mayor):
+
+| Clic | Antes | Después |
+|---|---|---|
+| Cambiar el asunto («renombrar») | 328 ms, 94 consultas, 37 KB | **59 ms**, 23 KB (la campaña y su pestaña) |
+| Tocar un chip del público | 309 ms | 59 ms el guardado; los números de «a quién va» llegan aparte (~180 ms, sin bloquear) |
+| Descartar un borrador | 309 ms, 41 KB | **4 ms**, 0.1 KB |
+| Nueva campaña: correo libre / tus puntos | 309-331 ms | **51 ms** |
+| Nueva campaña con productos (sin contar la IA) | 1,215 ms, ~1,300 consultas | 837 ms y **la IA ya no está dentro del clic** |
+| Abrir la pantalla | 299 ms, 84 consultas | 191 ms |
+
+Las causas: (1) **cada clic terminaba recalculando toda la pantalla** (`panel()`): leer a todos los clientes con permiso
+dos veces, contar cada chip, el historial de ocho campañas y los 25-45 KB de respuesta, y el JS rehacía todo con
+`ponerPanel`; (2) **la IA dentro del clic**: «Nueva campaña» con productos o «desde una idea» esperaba a la IA (una o dos
+llamadas de varios segundos; el proveedor de Brian tiene tope de 120 s por llamada con 2 reintentos y espera de 1.5 y 3 s:
+en el peor caso, minutos con el clic colgado); (3) **la dirección pública del sitio se pedía una vez por producto del
+catálogo** (`_imagen`, ~3 consultas por producto: más de mil consultas al armar); (4) **`correo_valido` se calculaba ~13,000
+veces por clic** (el analizador de correos de Python, lo más caro de «a quién va»). La IA y Resend son llamadas externas:
+no se pudo medir su tiempo desde aquí (sin claves); lo medido es todo lo de Odoo.
+
+**Qué cambió** (sin tocar reglas de negocio: el público, los topes, el «no», la baja y los permisos son los mismos):
+
+- `panel(campana_id, modo)`: `modo='ligero'` trae solo la campaña, su pestaña y lo que impide enviarla; `modo='publico'`
+  trae solo «a quién va» (lo único caro), cuántos dijeron que sí, por dónde llegaron y los avisos que dependen del
+  público (`bloqueos_del_publico`). Sin `modo`, todo, como antes (Brian lo sigue usando así). Es un parámetro nuevo de un
+  método que ya existía: no hay métodos públicos nuevos.
+- `guardar(id, cambios, ligero)`, `descartar(id, ligero)`, `nueva({ligero})`, `armar(id, ia_despues, ligero)`: con
+  `ligero` contestan solo lo que cambió (`descartar`, solo cuál se quitó). La pantalla cambia **solo la pestaña** de esa
+  campaña (o la quita, o agrega la nueva arriba) y pide aparte «a quién va» **solo si lo guardado puede moverlo** (un
+  chip, o el texto de un correo con datos de cada persona); mientras llega se lee «calculando…», «Enviar» queda
+  apagado y el chip tocado se ve elegido al instante. Una respuesta de público vieja no pisa a una nueva.
+- **La IA, después del clic** (`ia_despues`, campo `ia_pendiente`): el borrador nace al instante con los productos de
+  siempre y el texto fijo; la pantalla le pide en seguida a la IA (`escribir(id, 'pendiente')`) su texto y, con una
+  idea, los productos. Es exactamente lo que antes hacía `nueva` antes de contestar, con el mismo plan B (si la IA
+  falla, queda el texto fijo y la pantalla lo dice). Mientras escribe, la campaña no se edita; si la persona cambia algo
+  antes (otra pestaña, RPC), `guardar` apaga la marca y la IA no pisa lo suyo. Si cierran la pantalla a la mitad, al
+  volver a abrirla la pantalla termina el trabajo.
+- «Crear campaña con estos» del tablero de Marketing y de «Movimiento» también usan `ia_despues`: abren Camila al instante y ella le pide el texto a la IA al abrirse.
+- `panel()` lee a los clientes con permiso **una sola vez** (`_publico(..., permitidos)`); `correo_valido` guarda lo ya
+  calculado (`lru_cache`, función pura de un texto); `_elegibles` pide la dirección del sitio una vez.
+
+**El diseño de los correos** (los tres marcos: campaña de Camila, facturas/bienvenida/cotización de `dcasa_correo` y los
+de Socios; capturas antes/después a 600 y 400 px en `scratchpad/camila/antes_*.png` y `despues_*.png`):
+
+- **Titular**: pila `Anton, Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif` **en negrita**: no depende de
+  fuentes web; donde no hay Anton ni Impact (Android, Outlook web) el respaldo se veía flaco y ahora se ve firme.
+- **Logo**: ver abajo. **Vista previa** (lo que se lee junto al asunto): con relleno detrás, para que no se cuele el
+  principio del cuerpo.
+- **Campaña**: cada producto con enlace lleva «**Ver este producto**» (azul, subrayado, con la marca de la campaña) además
+  de la foto y el nombre. Los botones, el pie, la baja y los permisos no cambian.
+- Se mantiene: tablas de 600 px con estilos en línea que se leen a 400 px sin scroll de lado, sin `<style>`, degradados
+  ni sombras; el amarillo solo sobre azul; texto sobre blanco en azul o navy.
+
+**El logo, qué pasaba.** Los correos de Odoo y las campañas ya llevaban el logo como imagen enlazada
+(`https://dcasapty.com/dcasa_base/static/img/logo.png`). **Se comprobó que esa dirección responde 200 `image/png`, pública y
+guardada en el borde, también con los agentes de usuario de Gmail, Outlook y Yahoo**, y el borde no limita ni bloquea
+esa ruta: el servidor no era el problema. Lo que sí podía fallar: (1) los programas de correo **no cargan las imágenes
+enlazadas por defecto** (Outlook, Apple Mail con privacidad, Gmail con remitentes nuevos) y se veía un hueco o un «D'CASA»
+diminuto; (2) pesaba 56 KB (892 px) para mostrarse a 150 px. Ahora: un logo propio de correo
+(`dcasa_base/static/img/logo_correo.png`, 300 px, ~4 KB), con ancho y alto, y texto alterno de marca grande y azul
+(«D'CASA Panamá»), así que sin imágenes se lee el nombre y no un hueco. El logo grande sigue donde estaba (papeles y web).
+**Los correos que se escriben a mano en Gmail (info@, ventas@) no pasan por Odoo: su logo va en la firma de Gmail**, y no
+se puede arreglar desde aquí.
+
 ## 4. Pruebas
 
 `addons/dcasa_camila/tests/`: reglas puras (`test_reglas.py`), el cliente de Resend (`test_resend.py`), el permiso, la
@@ -709,6 +784,14 @@ ejemplo, la baja y el tope); Brian (el contrato, el borrador y nada enviado, lo 
 persona, quién la ve, el visto bueno con un archivo); y en el navegador, el formulario (escribir, el chip del dato,
 subir la imagen, el botón, «Previsualizar», el scroll en computadora y celular) y «Nueva campaña» de «tus puntos».
 
+`test_rapido.py` y `test_diseno_correos.py` (2026-12-11): el clic ligero no lee a los clientes (se prueba con un parche que
+falla si lo hace) y dice lo mismo que la pantalla entera; «a quién va» aparte con sus avisos; guardar, crear y descartar
+ligero con la marca de la persona y el permiso del equipo; la IA después (no se llama al crear, escribe lo mismo
+que antes, con idea sugiere productos, plan B, no pisa lo editado a mano, «volver a armar»); la dirección del sitio se
+pide una vez; `correo_valido` guardado; menos de la mitad de consultas; y los tres marcos de correo (logo, ancho y alto,
+texto alterno, titular con su pila y en negrita, vista previa con relleno, «Ver este producto», amarillo solo en el
+botón, sin `<style>`).
+
 ## 5. Lo que queda para después
 
 **Pendiente de la revisión 2026-12-04 (no se hizo, a propósito):**
@@ -735,6 +818,17 @@ subir la imagen, el botón, «Previsualizar», el scroll en computadora y celula
 5. **A quien no tiene nombre en su ficha** no le llega un correo que saluda por el nombre, salvo que se escriba qué
    decirle. Recomendado: dejarlo vacío y arreglar los nombres en las fichas.
 
+
+**Preguntas para la dueña (2026-12-11, correos y velocidad):**
+
+1. **El botón principal del correo de campaña.** El sitio ya no tiene WhatsApp como llamado principal (ahora es «Agregar al
+   carrito» / «Ir a pagar»), pero el correo sigue con «Escríbenos por WhatsApp» amarillo y «Visita nuestra tienda en
+   línea» blanco (decisión del 2026-11-06). No se cambió. ¿Quieres que el principal pase a ser la tienda y WhatsApp quede
+   solo en el pie?
+2. **Firmas de Gmail (info@ y ventas@).** Los correos escritos a mano no salen de Odoo: ¿les ponemos el mismo logo en la
+   firma? Se puede dejar un logo de firma listo.
+3. **El remitente.** Los correos automáticos salen como «D'CASA Panamá <ventas@dcasapty.com>» y responden a info@; no se
+   tocó. ¿Se quiere ver el nombre completo con «Panamá» en todos?
 
 - Volver a darse de alta después de una baja (lo hace el cliente; hoy la baja es final). El «sí» en la web (checkout y
   Mi cuenta: origen `web`; hoy la web pública y el portal no activan solas las novedades, §1c).
