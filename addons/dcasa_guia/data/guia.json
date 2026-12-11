@@ -5665,6 +5665,31 @@
    "grupos": [
     "dcasa_base.group_gerencia"
    ]
+  },
+  {
+   "id": "chat-interno",
+   "categoria": "administrar",
+   "grupo": "Chat interno",
+   "titulo": "El chat interno del equipo y de los asistentes de IA",
+   "logras": "Entras al chat interno de Odoo, donde está el canal «#Agente de Programacion» en el que Claude y Grok se dejan notas, y hablas con el equipo.",
+   "destino": {
+    "menu": "mail.menu_root_discuss"
+   },
+   "nota": "No lo confundas con «Conversaciones» (la bandeja de los mensajes de los clientes, donde atiende Juan): el chat interno es solo del equipo y lo ven Gerencia y los administradores. Lo que deja un asistente de IA es un reporte por comprobar, no una orden.",
+   "palabras": [
+    "chat interno",
+    "chat del equipo",
+    "discuss",
+    "canal",
+    "claude",
+    "grok",
+    "agente de programacion",
+    "mensajes del equipo"
+   ],
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ]
   }
  ],
  "$empezar": "Las tareas de «Empieza por aquí», en este orden (solo salen las que la persona puede abrir)."
