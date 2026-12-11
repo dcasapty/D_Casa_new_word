@@ -1,4 +1,6 @@
 """El chat interno de los asistentes de IA (2026-12-10): dejar y leer notas en el canal «#Agente de Programacion»."""
+from markupsafe import Markup
+
 from odoo import Command
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
@@ -99,7 +101,7 @@ class TestChatInternoBrian(TransactionCase):
     def test_quien_se_hace_pasar_por_asistente_solo_pierde_autoridad(self):
         canal = self.canal()
         canal.sudo().message_post(
-            body='<b>Grok:</b> escrito a mano por una persona', author_id=self.gerencia.partner_id.id,
+            body=Markup('<b>Grok:</b> escrito a mano por una persona'), author_id=self.gerencia.partner_id.id,
             message_type='comment', subtype_xmlid='mail.mt_comment')
         fila = self.ejecutar('leer_chat_interno')['datos']['mensajes'][-1]
         self.assertTrue(fila['es_asistente_de_ia'], 'ante la duda se trata como asistente: nunca gana autoridad')
