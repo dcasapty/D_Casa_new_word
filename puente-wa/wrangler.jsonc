@@ -79,6 +79,10 @@
     // («Primeros mensajes por día»: 0 = sin límite, o el número que ella ponga) y en el botón de pausa de la Zona.
     // Solo vale un «0» escrito: un valor vacío, negativo o raro vuelve a 15, nunca a «sin tope» por accidente.
     "LIMITE_FRIOS_DIA": "0",
+    // Cuánto espera un envío (segundos) a que el contenedor termine de arrancar (Cloudflare tarda en darle instancia, o está
+    // abriendo la sesión de WhatsApp) antes de contestar un 503. Siempre menos de los 25 s que Odoo le da al Worker de Juan (el
+    // máximo es 20). «0» = APAGADO: como antes de 2026-12-11 (arrancar y, si falla, 503 al momento). Ver docs/JUAN_PUENTE.md.
+    "ESPERA_ARRANQUE_ENVIO_S": "15",
     // Antes de escribirle PRIMERO a alguien, comprobar que su número tenga WhatsApp (si no, no sale nada).
     // «off» solo como salida de emergencia, si WhatsApp cambia esa consulta y empieza a negar números buenos.
     "VERIFICAR_NUMERO_FRIO": "on",
@@ -143,6 +147,7 @@
         "LIMITE_POR_DESTINATARIO_HORA": "30",
         // Igual que arriba: «0» = sin tope (desde el 2026-12-11).
         "LIMITE_FRIOS_DIA": "0",
+        "ESPERA_ARRANQUE_ENVIO_S": "15",
         "VERIFICAR_NUMERO_FRIO": "on",
         "ALERTA_MINUTOS": "10",
         "ALERTA_REAVISO_MINUTOS": "120",

@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { leerHorario } from "../src/alarmas";
+import { leerEsperaArranqueEnvioMs } from "../src/comun";
 import { leerConfigSordera, SORDERA_POR_DEFECTO } from "../src/sordera";
 
 // Guardas de lo que NO se puede probar ejecutándolo (no se despliega nada): la configuración de Cloudflare, el
@@ -79,6 +80,14 @@ describe("wrangler.jsonc: producción y staging", () => {
     // «off» es la salida de emergencia; desplegado así, se le escribiría a números sin WhatsApp sin saberlo.
     expect(wrangler.vars.VERIFICAR_NUMERO_FRIO).toBe("on");
     expect(wrangler.env.staging.vars.VERIFICAR_NUMERO_FRIO).toBe("on");
+  });
+
+  it("la espera de un envío al contenedor que arranca (ESPERA_ARRANQUE_ENVIO_S) viene en 15 s en los dos entornos, bajo los 25 s de Odoo", () => {
+    for (const v of [wrangler.vars, wrangler.env.staging.vars]) {
+      expect(v.ESPERA_ARRANQUE_ENVIO_S).toBe("15");
+      expect(leerEsperaArranqueEnvioMs(v)).toBe(15_000); // y es un valor que el código acepta tal cual, sin recorte
+      expect(Number(v.ESPERA_ARRANQUE_ENVIO_S)).toBeLessThan(25);
+    }
   });
 
   it("staging repite TODAS las variables de producción (los entornos no heredan `vars`)", () => {
