@@ -1,5 +1,7 @@
 # Relevo: cómo otro Claude continúa la Zona de Ataque
 
+> **Archivado el 2026-12-11.** Relevo escrito el 2026-12-07 para que otra sesión siguiera la Zona de Ataque. Ese trabajo se hizo: la Zona está en producción desde el 2026-12-07 y sigue creciendo. Lo vigente: [ZONA_DE_ATAQUE.md](../ZONA_DE_ATAQUE.md) y [PRIORIDADES.md](../PRIORIDADES.md). Se conserva tal cual, como registro; no se edita.
+
 Escrito el 2026-12-07 porque a la dueña se le acaba el límite de uso. Sirve para que **otra sesión de Claude** (otra
 cuenta, otro día) siga el trabajo **sin preguntarle nada de lo ya decidido**, y para que quien retome después sepa qué
 hizo esa sesión.

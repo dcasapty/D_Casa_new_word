@@ -1,5 +1,7 @@
 # Relevo: «Previsualiza tu cuarto» listo para que lo despliegue otra sesión
 
+> **Archivado el 2026-12-11.** Relevo del 2026-12-10 para que otra sesión desplegara «Previsualiza tu cuarto». Ya está en producción (con el arreglo del formulario de Muse del mismo día). Lo vigente: [PREVISUALIZAR_CUARTO.md](../PREVISUALIZAR_CUARTO.md). Se conserva tal cual, como registro; no se edita.
+
 Escrito el 2026-12-10. La herramienta está **terminada, auditada cinco veces y con el diseño aprobado por la dueña**. La
 dueña pidió dejarla subida y que **la sesión que junta los trabajos y los lleva a producción** haga la fusión y el
 despliegue (hay otras sesiones trabajando otras secciones al mismo tiempo). Esta sesión NO fusionó, NO abrió PR y NO

@@ -1,5 +1,7 @@
 # Resumen de la noche (16 de noviembre)
 
+> **Archivado el 2026-12-11.** Resumen que se le dejó a la dueña la noche del 2026-11-16 (Black Friday en producción y cómo crear la campaña). Estaba en la raíz del repositorio como `RESUMEN_PARA_LA_DUENA.md`; la campaña ya se creó y hoy la guía está en [CAMPANA_REYES_2026.md](../CAMPANA_REYES_2026.md) y en [OPERACION.md](../OPERACION.md). Se conserva tal cual, como registro; no se edita.
+
 ## 1. El Black Friday ya está en producción ✅
 
 Subido y comprobado: el sitio responde, el chat abre diciendo **«Hola, soy Andrés»**, y **«Promociones» no aparece**

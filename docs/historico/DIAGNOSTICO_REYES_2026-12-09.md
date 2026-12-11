@@ -1,5 +1,7 @@
 # Diagnóstico del informe «Campaña Reyes Magos: precios y combos no cuadran» (9 de diciembre de 2026)
 
+> **Archivado el 2026-12-11.** Respuesta del 2026-12-09 al informe «Campaña Reyes Magos: precios y combos no cuadran». Es un registro de ese día (no se cambió nada entonces). Lo vigente de la campaña: [CAMPANA_REYES_2026.md](../CAMPANA_REYES_2026.md). Se conserva tal cual, como registro; no se edita.
+
 Es la respuesta al informe que preparó una compañera nueva para Abrinay. Revisé cada punto en el sistema (solo lectura:
 fichas, colchones, cotizaciones, conversaciones, la web pública y el código). **No se cambió nada.** Las cotizaciones y
 conversaciones van por número; los nombres de clientes quedan en Odoo. Precios sin ITBMS salvo que diga otra cosa.
