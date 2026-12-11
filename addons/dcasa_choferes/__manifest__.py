@@ -46,6 +46,8 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
         'data/push_data.xml',
         'views/push_views.xml',
         'views/push_templates.xml',
+        # Cómo va la entrega del último pedido, solo lectura, en la venta (y, para la Zona, en su caso).
+        'views/entrega_visible_views.xml',
     ],
     'installable': True,
 }

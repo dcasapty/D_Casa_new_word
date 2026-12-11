@@ -209,12 +209,40 @@ def interes_de(temperatura):
     return INTERES_POR_TEMPERATURA.get(temperatura or '1', INTERES_POR_TEMPERATURA['1'])
 
 
-def puntuaciones(filas, peso_valor=1.0, peso_interes=1.0):
-    """La puntuación de cada caso: ``{id: puntos}``. Mezcla (1) cuánto vale lo cotizado o el carrito y cuántas piezas
-    son y (2) el interés. Lo cotizado y lo pedido se miden contra lo más alto de la misma lista (0 a 1), así que los
-    pesos son relativos y la puntuación no depende de cifras de negocio.
+# La cotización que vence hoy o mañana es una señal explícita de orden (pedido de la dueña, 2026-12-11): quien la
+# tiene no puede esperar a que se le acabe el tiempo. Un día y no más: «hoy» y «mañana».
+DIAS_POR_VENCER = 1
+VENCE_HOY, VENCE_MANANA = 'hoy', 'manana'
+# De cuánto es el escalón de fábrica (Ajustes de la Zona › peso_vence_pronto): la misma escala de los otros dos pesos
+# (1.0). Es un peso relativo del algoritmo, no una cifra de negocio; la dueña lo cambia (0 = apagado).
+PESO_VENCE_PRONTO_DE_FABRICA = 1.0
+MAX_PESO_VENCE_PRONTO = 10.0
 
-    ``filas``: ``[{'id', 'valor', 'cantidad', 'temperatura'}]`` (``valor`` en dólares, ``cantidad`` en piezas)."""
+
+def vence_pronto(validez, hoy):
+    """``'hoy'``, ``'manana'`` o ``''``: cuándo vence una cotización con fecha ``validez`` (``date``) mirada el día
+    ``hoy`` (``date``, de Panamá). Sin fecha de validez, o ya vencida, o que vence más tarde que mañana: ``''``."""
+    if not validez or not hoy:
+        return ''
+    dias = (validez - hoy).days
+    if dias == 0:
+        return VENCE_HOY
+    if 0 < dias <= DIAS_POR_VENCER:
+        return VENCE_MANANA
+    return ''
+
+
+def puntuaciones(filas, peso_valor=1.0, peso_interes=1.0, peso_vence_pronto=0.0):
+    """La puntuación de cada caso: ``{id: puntos}``. Mezcla (1) cuánto vale lo cotizado o el carrito y cuántas piezas
+    son, (2) el interés y (3) si la cotización vence hoy o mañana. Lo cotizado y lo pedido se miden contra lo más
+    alto de la misma lista (0 a 1), así que los pesos son relativos y la puntuación no depende de cifras de negocio.
+
+    ``filas``: ``[{'id', 'valor', 'cantidad', 'temperatura', 'vence_pronto'}]`` (``valor`` en dólares, ``cantidad`` en
+    piezas, ``vence_pronto`` verdadero si la cotización vence hoy o mañana: ver :func:`vence_pronto`). Con
+    ``peso_vence_pronto`` en cero (el valor por omisión de esta función) esa señal no cuenta.
+
+    El escalón de «vence pronto» solo reordena DENTRO de lo que ya manda la cola: quien acaba de contestar va primero y
+    a quien ya se le escribió y espera, al final, pase lo que pase con la puntuación (``caso_api.za_cola``)."""
     valor_max = max((f.get('valor') or 0.0 for f in filas), default=0.0)
     cantidad_max = max((f.get('cantidad') or 0.0 for f in filas), default=0.0)
     salida = {}
@@ -225,7 +253,8 @@ def puntuaciones(filas, peso_valor=1.0, peso_interes=1.0):
         if cantidad_max > 0:
             partes.append((fila.get('cantidad') or 0.0) / cantidad_max)
         valor = sum(partes) / len(partes) if partes else 0.0
-        salida[fila['id']] = round(peso_valor * valor + peso_interes * interes_de(fila.get('temperatura')), 4)
+        escalon = peso_vence_pronto if fila.get('vence_pronto') else 0.0
+        salida[fila['id']] = round(peso_valor * valor + peso_interes * interes_de(fila.get('temperatura')) + escalon, 4)
     return salida
 
 

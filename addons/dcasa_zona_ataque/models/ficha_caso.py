@@ -82,3 +82,11 @@ class ZaCasoFicha(models.Model):
             return None
         ahora = ahora or fields.Datetime.now()
         return round(max((ahora - momento) / timedelta(hours=1), 0.0), 1)
+
+    @api.private
+    def _za_entrega_visible(self):
+        """PUNTO DE EXTENSIÓN. Cómo va la entrega a domicilio del último pedido del cliente (preparando, en camino,
+        entregada o no pudimos entregarla), con las palabras de Mi cuenta y sin nada del chofer, o ``None``. Solo
+        lectura. De fábrica nada: ``dcasa_choferes`` (que depende de este módulo) lo llena; sin él, el caso se ve
+        igual."""
+        self.ensure_one()

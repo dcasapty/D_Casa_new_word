@@ -262,6 +262,27 @@ Reglas:
 - Lo que **no** se hizo (decisión de la dueña): el aviso «va en camino» por WhatsApp. Mi cuenta no tiene modo noche propio (el sitio público
   no lo tiene; el modo noche es del panel): usa los mismos estilos planos de siempre.
 
+## Lo que ve la gente del panel: la entrega del último pedido (tanda 4, 2026-12-11)
+
+Pedido de la dueña: «mostrar la entrega del chofer (preparando / en camino / entregada / no estuvo) en el caso de la Zona y en
+la venta». **Solo lectura**, con las mismas palabras de Mi cuenta (la tabla de arriba), y **nunca** el nombre, el teléfono ni la
+foto del chofer, ni las notas del libro, ni el número o el código de la entrega.
+
+* **`motor/entrega_visible.py`** (Python puro): copia las palabras y las reglas de `dcasa_mi_cuenta/motor/envio.py` (este módulo no
+  puede depender de Mi cuenta, que es del sitio web) y deja pasar solo una lista blanca de claves (`CLAVES`). Agrega una sola
+  cosa a lo que ve el cliente: `como_salio`, el NOMBRE del estado («No estuvo en casa» / «Se devolvió»), para quien atiende al
+  cliente. Una prueba (`tests/test_entrega_visible.py`) carga el motor de Mi cuenta y falla si las palabras o la forma de juntar
+  varias entregas dejan de coincidir: si cambias una, cambia la otra.
+* **`models/entrega_visible.py`**: `dcasa.chofer.entrega._visible_de_ordenes(ventas)` (una búsqueda para todas), los campos
+  calculados `sale.order.dcasa_entrega_estado` y `dcasa_entrega_titulo` (no se guardan, solo lectura; los lee con `sudo` quien ve
+  la venta, aunque no tenga acceso a las entregas) y `dcasa.za.caso._za_entrega_visible()` (el gancho que la Zona trae vacío).
+* **En la venta:** una línea «Entrega a domicilio» en el formulario (`views/entrega_visible_views.xml`, dentro del grupo de
+  detalles de la venta), solo cuando hay entrega con chofer. «No pudimos entregarla» lleva entre paréntesis cómo salió.
+* **En la Zona:** el detalle del caso (fila «Su última entrega»), `ver_caso` y `ficha_del_caso`. Detalle y decisiones en
+  `docs/ZONA_DE_ATAQUE.md` › «La cotización que vence y la entrega visible».
+* Un error al leerla (savepoint) deja una advertencia en el registro y el caso o la venta se ven como antes.
+* **Volver atrás:** quitar `views/entrega_visible_views.xml` del manifiesto y `from . import entrega_visible` de `models/__init__.py`.
+
 ## Lo que el chofer nunca ve
 
 Precios, totales, facturas, pagos, **el número de la venta**, la vendedora, conversaciones, correo, cédula, otras direcciones

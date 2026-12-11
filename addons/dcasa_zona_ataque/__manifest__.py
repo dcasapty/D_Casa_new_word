@@ -47,6 +47,8 @@ salida);
         # La alerta de «caso sin atender»: su ajuste (en el formulario de ajustes) y su cron.
         'views/ajustes_alerta_views.xml',
         'data/ir_cron_alerta.xml',
+        # El escalón «la cotización vence hoy o mañana» del orden de la cola.
+        'views/ajustes_cola_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

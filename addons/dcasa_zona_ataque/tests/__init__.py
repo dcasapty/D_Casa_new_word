@@ -68,3 +68,5 @@ from . import test_vigencia_cotizacion
 from . import test_herramientas_za_novedades
 from . import test_recotizar
 from . import test_cotizacion_juan_enlace
+from . import test_cola_vence_pronto
+from . import test_vence_y_entrega_navegador
