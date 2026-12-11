@@ -306,6 +306,8 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 | Herramienta | Nivel | Qué hace · qué reusa |
 |---|---|---|
 | `cola_de_ataque(limite, filtro)` | lectura | La cola con el porqué de cada lead. Filtros: mía, cotización, calientes, apartados, sin seguimiento, esperan persona. |
+| `ficha_del_caso(caso_id)` | lectura, `texto_externo` | El cliente de la cola en UNA consulta (ver «Mejoras del 2026-12-11»): datos básicos, último mensaje, cotizaciones abiertas, intentos, «No contactar» y socio sí/no. |
+| `revisar_precios_del_mensaje(caso_id, texto)` | lectura | Marca, antes de mandar, el precio de un borrador que no coincide con la cotización del cliente ni con el catálogo de hoy (ver «Mejoras del 2026-12-11»). |
 | `ver_conversacion(conversacion_id o cliente, ultimos_n)` | lectura, `texto_externo` | Los mensajes del QR y, **solo como contexto**, los del oficial de 7 días (como `contexto_previo`). |
 | `buscar_conocimiento(texto)` | lectura | `dcasa.conocimiento._buscar(texto, 3)`, solo entradas activas; la misma lógica de Juan, sin abrir `/dcasa/juan/**`. |
 | `estado_de_contacto(cliente)` | lectura | Une `_dcasa_qr_disponible` + `_dcasa_motivo_para_no_escribir` + `_dcasa_cuando_sale` + `ventana_abierta`: «se puede ahora / por qué no / cuándo sí». |
@@ -681,3 +683,64 @@ antes y después para la dueña, PR en borrador. Producción solo con su «sí»
 **Pregunta abierta para la dueña:** los 30 días de atribución. Hoy renueva el último mensaje de la Zona, lo conteste o no el
 cliente (como ella decidió). La regla alternativa (solo renuevan los mensajes que el cliente contestó) está programada y
 apagada: `SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA` en `atribucion_reglas.py`.
+
+## Mejoras del 2026-12-11 (ficha en una consulta, alerta de caso sin atender y revisor de precios)
+
+Salen de las ideas de Grok para gastar menos IA por venta (`optimizacion-zona-de-ataque`): se tomaron las tres que cuadran
+con lo que el sistema ya tiene (la ficha, la alarma de casos sin atender y el auditor de precios); el resto quedó fuera
+(ver abajo).
+
+### `ficha_del_caso(caso_id)` (herramienta MCP, solo lectura)
+
+Lo que antes tomaba cola + `ver_caso` + estado de contacto + cotización, en una sola llamada y sin abrir el chat entero.
+Código: `models/ficha_caso.py` (los métodos privados que juntan los datos) y `models/herramientas_za_ficha.py` (la
+herramienta). La ven y la usan los mismos que `ver_caso` (agente de la Zona, Gerencia y sus agentes): caso ABIERTO para
+un agente, celular enmascarado, el texto del cliente como DATO (`texto_externo`), y nunca un adjunto sensible ni su
+texto. No toma el turno, no escribe, no cotiza y no calcula ningún precio.
+
+Devuelve, bajo `ficha`: `cliente` (nombre, celular enmascarado, `es_socio_del_programa`, `ya_compro`), `caso` (etapa, por
+qué cayó aquí, temperatura, quién lo atiende, firma, próximo paso), `ultimo_mensaje` y `ultimo_mensaje_del_cliente`
+(del QR o del oficial, este último solo como contexto), `cotizaciones_abiertas` (hasta 3, con las líneas y los precios
+que ya tiene Odoo: la línea sin ITBMS y el total con ITBMS), `apartado`, `intentos` (cuántos textos libres de la Zona van
+sin respuesta, cuántos caben todavía y hace cuántas horas fue el último), `se_puede_escribir_por_el_qr` con su
+`por_que_no` y `cuando_si`, y `no_contactar`. «Socio» es el mismo criterio de la ficha del panel de Conversaciones: ya
+entró con su PIN y su cuenta está activa.
+
+### Alerta de caso sin atender
+
+Un caso asignado a una persona de la Zona que lleva más de N horas sin que ella (o su agente de IA) haga nada le avisa a
+esa persona UNA sola vez por caso: una tarea en «Mis actividades» de Odoo y, si tiene su Telegram vinculado, un mensaje.
+
+* **Ajuste:** CRM › Configuración › Zona de Ataque › Ajustes, «Avisos a la persona de la Zona» (`horas_alerta_sin_atender`).
+  24 horas de fábrica (la única cifra de la Zona que no viene vacía); 0 = apagado. Entre 0 y 720.
+* **Qué cuenta como «hacer algo»:** un asiento del libro que salga de la pantalla o del MCP (tomar, escribir, programar,
+  pasar, descartar, anotar un resultado…) y un mensaje de una persona (o del equipo desde el teléfono) por el chat del
+  QR. NO cuentan: lo que hace Juan solo, lo que anota el sistema (entró, asignación, el cliente contestó) ni lo que dice
+  el cliente. El reloj arranca cuando el caso le tocó a la persona o en lo último que ella hizo.
+* **Sin ruido:** una sola vez por caso (`dcasa.za.caso.alerta_sin_atender_en`, que no se limpia); no avisa lo que ya
+  estaba atrasado cuando se encendió (la primera corrida guarda la fecha en el parámetro
+  `dcasa_zona_ataque.alerta_sin_atender_desde` y solo avisan los casos que cumplen las N horas DESPUÉS) ni lo que lleva
+  más de 48 horas de pasado sus N (si el cron estuvo parado); solo en el horario laboral de Juan y con la Zona sin
+  pausar; hasta 15 casos por corrida y UN solo Telegram por persona y por corrida (con los nombres); si falla el aviso
+  de un caso queda marcado igual (no se reintenta cada media hora).
+* **Cron:** «Zona de Ataque: avisar de los casos sin atender», cada 30 minutos (`_cron_alerta_sin_atender`). Nunca le
+  escribe a un cliente y nunca hace fallar el cron.
+* **Volver atrás:** poner 0 en el ajuste apaga todo; desactivar el cron lo detiene; las tareas ya creadas se cierran
+  como cualquier tarea de Odoo.
+
+### `revisar_precios_del_mensaje(caso_id, texto)` (herramienta MCP, solo lectura)
+
+El «revisor de precios» de la lista de Grok: marca, ANTES de mandar, el precio de un borrador que no coincide con lo que
+dice el sistema. Código: `models/revisor_precios.py` (método privado `_za_revisar_precios` y la herramienta). Compara
+cada monto en dólares del borrador con la cotización o el apartado del caso (los de Odoo) y con el catálogo vigente de
+hoy (precio de lista, de campaña y combo de campaña, con o sin ITBMS: la misma consulta que la guardia de salida,
+`caso_precios.py`). Marca tres cosas: `no_existe` (ni en la cotización ni en el catálogo), `itbms_cruzado` (existe, pero
+como precio sin ITBMS y el mensaje lo dice «con ITBMS», o al revés) y `sin_itbms` (existe, pero el mensaje no dice su
+ITBMS y la guardia lo quitaría). No envía nada, no corrige el texto y no calcula ni inventa precios. Mismos permisos que
+`ver_caso`. Falta el aviso en la caja de escribir de la pantalla de la persona (hoy solo lo usa un agente).
+
+### Lo que NO se hizo de la lista de Grok (y por qué)
+
+Oferta recomendada con vista previa de cotización, tarifa de envío por pueblo, novedades desde la última ronda,
+buscador con sinónimos y lista de espera «avísame cuando llegue». Cada una toca el catálogo, el reparto, los envíos o el
+buscador (piezas de otros) y pide su propio diseño y prueba; ver `docs/PRIORIDADES.md`.
