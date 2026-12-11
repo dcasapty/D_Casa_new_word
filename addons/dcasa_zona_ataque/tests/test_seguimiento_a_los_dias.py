@@ -17,6 +17,8 @@ from .test_api import TEXTO
 @freeze_time(AHORA)
 class TestElSeguimientoALosDias(ZaCase):
 
+    CON_ESPERA_DE_SEGUIMIENTO = True   # de esta clase ES la espera: aquí corre con las 48 y 72 horas de fábrica
+
     def setUp(self):
         super().setUp()
         p, c, le = self.cliente('Sigue Dias', '61009301', temperatura=CRM.CALIENTE, horas=30)
