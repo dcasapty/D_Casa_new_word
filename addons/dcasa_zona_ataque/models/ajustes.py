@@ -99,6 +99,14 @@ class ZaAjustes(models.Model):
     horas_seguimiento_2 = fields.Float(
         'Segundo seguimiento (horas después del primero)', tracking=True,
         help='Cuántas horas después del primero se puede hacer el segundo. Vacío (0) = 72 horas (3 días).')
+    escribir_sin_esperas = fields.Boolean(
+        'Escribir sin esperas ni topes de insistencia', default=True, tracking=True,
+        help='Encendido (de fábrica, pedido de la dueña): a alguien al que ya le escribiste y no ha contestado le '
+             'puedes volver a escribir cuando quieras, las veces que quieras y lo que quieras (texto, foto, enlace, '
+             'cotización, pago o factura), sin esperar las 48 o 72 horas, sin el tope de «ya le escribiste 3 veces» '
+             'y sin los «días sin volver a escribirle primero» de los Ajustes de Juan. Lo protegen el botón rojo, '
+             '«No contactar» (que gana siempre), el equipo, el turno y la guardia de salida. Apágalo si ves que el '
+             'número se resiente: vuelven las esperas y los topes de antes.')
     firma_de_la_zona = fields.Char(
         'Firma de la Zona', tracking=True,
         help='El nombre con el que firman los mensajes de la Zona («Soy Hillary de D\'CASA»), sin importar quién '
@@ -126,6 +134,15 @@ class ZaAjustes(models.Model):
     # ------------------------------------------------------------------
     # Singleton
     # ------------------------------------------------------------------
+
+    @api.private
+    def sin_esperas(self):
+        """¿Está encendido «escribir sin esperas ni topes de insistencia»? Quita la espera de 48/72 horas, el tope de
+        insistencias sin respuesta y los «días sin volver a escribirle primero» del QR para lo que sale por la Zona.
+        Nunca toca los frenos duros: el botón rojo, «No contactar», el equipo, «volvió por el oficial», el turno, el
+        doble clic, la guardia de salida ni el bloqueo del número."""
+        self.ensure_one()
+        return bool(self.escribir_sin_esperas)
 
     @api.private
     def horas_del_seguimiento(self, humanos):

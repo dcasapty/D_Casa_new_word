@@ -324,8 +324,8 @@ class DcasaConversacion(models.Model):
         conv = self._dcasa_conversacion_qr(partner, celular)
         if conv and conv.ultimo_mensaje_cliente:
             return ''   # ya nos escribió a este número: no es un primer mensaje
-        if motivo != 'factura':
-            dias = ajustes.qr_dias_sin_repetir
+        dias = ajustes.qr_dias_sin_repetir
+        if motivo != 'factura' and dias > 0:   # 0 = sin espera (pedido de la dueña, 2026-12-11)
             ultimo = self._dcasa_ultimo_primer_contacto(partner, celular, ahora - timedelta(days=dias))
             if ultimo:
                 return self.env._(

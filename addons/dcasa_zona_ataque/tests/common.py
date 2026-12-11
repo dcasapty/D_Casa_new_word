@@ -41,6 +41,12 @@ class ZaCase(SofiaQrCase):
     """
 
     CON_ESPERA_DE_SEGUIMIENTO = False
+    # «Escribir sin esperas ni topes de insistencia» (Ajustes de la Zona, 2026-12-11) viene ENCENDIDO de fábrica, y
+    # encendido quita justo las reglas que muchas pruebas de aquí ejercitan (el tope de tres, la espera, el «un solo
+    # intento»): por eso se APAGA en la preparación de cada prueba (las reglas de antes, intactas). Las clases de
+    # ``test_escribir_sin_esperas`` ponen ``True`` para probarlo encendido, o ``None`` para dejar el valor tal como lo
+    # instala el módulo.
+    ESCRIBIR_SIN_ESPERAS = False
 
     @classmethod
     def setUpClass(cls):
@@ -78,6 +84,9 @@ class ZaCase(SofiaQrCase):
         self.addCleanup(reloj.stop)
         if not self.CON_ESPERA_DE_SEGUIMIENTO:
             self._apagar_la_espera_de_seguimiento()
+        if self.ESCRIBIR_SIN_ESPERAS is not None:
+            self.env['dcasa.za.ajustes'].obtener().with_context(tracking_disable=True).write(
+                {'escribir_sin_esperas': bool(self.ESCRIBIR_SIN_ESPERAS)})
         self.salud.return_value = SALUD_QR
         # Cada envío trae su propio id (con el mismo id el Worker falso fusionaría todos los mensajes en uno solo).
         ids = itertools.count(1)

@@ -497,14 +497,18 @@ class ZaCasoApi(models.Model):
         """«Se le insiste 2 veces» (decisión de la dueña): el primer mensaje y ``seguimientos`` más. Cuenta los textos
         libres de la Zona (la persona, un agente o Juan) desde que el cliente escribió por última vez o desde el
         último material de cierre; el que pase de ahí no sale. Si Gerencia puso un mínimo de horas entre uno y otro
-        (``horas_seguimiento_*``), también se respeta (vacío = sin mínimo)."""
+        (``horas_seguimiento_*``), también se respeta (vacío = sin mínimo). Con ``escribir_sin_esperas`` (de fábrica,
+        pedido de la dueña, 2026-12-11) no se exige ni lo uno ni lo otro: el resto de los frenos (el botón rojo, «No
+        contactar», el turno…) ya se miraron antes y no dependen de esto."""
         self.ensure_one()
         if not chat:
+            return
+        za = self.env['dcasa.za.ajustes'].obtener()
+        if za.sin_esperas():   # «Escribir sin esperas ni topes de insistencia» (Ajustes de la Zona; de fábrica sí)
             return
         n, humanos, ultimo = chat._za_sin_respuesta()
         if n >= 1 + R.cargar_za()['seguimientos']:
             raise UserError(self.env._('Ya le escribiste %s veces sin respuesta: descártalo o pásalo a llamada.', n))
-        za = self.env['dcasa.za.ajustes'].obtener()
         horas = za.horas_del_seguimiento(humanos)
         if humanos and ultimo and horas:
             hasta = ultimo + timedelta(hours=horas)

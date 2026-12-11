@@ -626,6 +626,52 @@ conectado».
   por terminado y un bloqueo nuevo pausa otra vez.
 * **Quién reconecta**: una persona, en CRM › Conexiones (el puente no reintenta solo; ver `docs/JUAN_PUENTE.md`).
 
+## Escribir sin esperas ni topes de insistencia (2026-12-11)
+
+La dueña, con la captura del caso «Kerube» (el panel decía «Ahora no se puede escribir por el QR: Ya le escribimos por el
+WhatsApp de seguimiento… no se le vuelve a escribir primero hasta que pasen 1 días»): «Eso me parece absurdo… Esa regla tonta
+que pusimos nosotros hasta que no nos conteste… debería yo poder con libertad enviarle eso y después poderle enviar una foto o
+un link. No debería haber límite. O de un día, eso es una limitación. Nosotros sabemos los riesgos de tener WhatsApp conectado…
+asumimos los riesgos cuando es por QR.»
+
+**Un solo interruptor**, en Ajustes de la Zona › «Escribir por el QR»: **«Escribir sin esperas ni topes de insistencia»**
+(`dcasa.za.ajustes.escribir_sin_esperas`, `tracking`, **de fábrica ENCENDIDO**; un registro que ya existía lo recibe encendido
+porque es un campo nuevo con valor por omisión). Lo lee `dcasa.za.ajustes.sin_esperas()` (privado).
+
+**Encendido, la Zona ignora tres reglas** (a quien ya se le escribió y no contestó; texto, foto, enlace, cotización, pago o
+factura):
+
+| Regla de antes | Dónde estaba | Qué pasa encendido |
+|---|---|---|
+| Espera de 48 h (primer seguimiento) y 72 h (segundo), o `horas_seguimiento_1/2` de los Ajustes | `caso_api._za_exigir_que_no_se_insista` (al enviar) y `caso_reintento._estado_de_seguimiento` (lo que dice la tarjeta) | no se exige; la tarjeta dice «Se puede escribir por el QR» |
+| Tope de insistencias: «Ya le escribiste N veces sin respuesta: descártalo o pásalo a llamada» (`seguimientos` + 1 = 3) | los mismos dos | no se exige; se le puede escribir las veces que se quiera |
+| «Días sin volver a escribirle primero» de Ajustes de Juan (`qr_dias_sin_repetir`): el aviso «Ya le escribimos por el WhatsApp de seguimiento el … Para no insistir…» | `dcasa_conversaciones.seguimiento_qr._dcasa_motivo_para_no_escribir`; la Zona lo anula en su override (`conversacion._dcasa_motivo_para_no_escribir`: para un cliente con caso abierto y el motivo `zona` mira los frenos con `qr_dias_sin_repetir = 0`) | no se exige; vale también cuando al cliente se le escribió por el QR **fuera** de la Zona (el caso no está «Contactado») |
+
+**Apagado**, todo vuelve a ser como antes (las pruebas de siempre corren con el interruptor apagado:
+`ZaCase.ESCRIBIR_SIN_ESPERAS = False`).
+
+**Lo que el interruptor NO toca, con cualquier valor** (cada uno con sus pruebas, ver `test_escribir_sin_esperas.py › TestLoDuroGanaConElInterruptorEncendido`):
+el botón rojo y la pausa automática por bloqueo, «No contactar»/BAJA en cualquier ficha (se dice **antes** que cualquier otro
+freno), el equipo, «volvió por el oficial», el turno (quién tiene la conversación), el doble clic (`ya_estaba`), la guardia de
+salida (precios con «+ ITBMS», sin promesas…), el WhatsApp de seguimiento apagado o desconectado, el caso cerrado, los minutos
+entre un primer mensaje y otro y el tope de personas nuevas de la Zona (siguen siendo los de «Personas nuevas por día» y «Minutos
+entre un primer mensaje y otro»), el tope del puente (ya en 0) y el `Reintentar`. Tampoco toca lo que Juan escribe solo:
+sus 2 seguimientos automáticos siguen con su tope (`seguimientos`) y sus horas.
+
+**Ajustes de Juan › «Días sin volver a escribirle primero»** ahora acepta **0 = sin espera** (de 0 a 365). La dueña lo tiene en 1
+y no se le cambió: para las demás puertas (la factura, la ficha, Sofía fuera de la Zona) sigue valiendo lo que ella tenga. Con 0
+no hay espera en ninguna puerta, y «No contactar» sigue ganando. **Sofía** (`dcasa_sofia.models.motor._claves_suprimidas`) usa
+`DIAS_SOFIA_SIN_REPETIR_QR = 30` cuando el ajuste está en 0: conserva su propio criterio para no volver a proponer seguir por el
+QR a quien ya se le escribió así, y no se rompe.
+
+**Riesgo asumido por la dueña**: encendido, el número recibe más mensajes seguidos a quien no contesta, y eso es lo que más
+delata a un número ante WhatsApp. Lo protegen el botón rojo, la pausa automática si WhatsApp bloquea o limita el número y
+«No contactar». Aplica también a lo que escribe un agente de IA de la Zona por el MCP (es la misma puerta, `_za_enviar`): si se
+quiere frenar solo a los agentes, hay que apagar el interruptor o pedir un cambio aparte.
+
+**Cómo volver atrás**: apagar el interruptor en Ajustes de la Zona (no hace falta desplegar); la regla de Juan, subir
+«Días sin volver a escribirle primero» de nuevo.
+
 ## Riesgos
 
 * **Sin tope de personas nuevas y envío masivo desde el QR** es lo que más delata a un número (la guía del puente lo

@@ -36,6 +36,7 @@
                             <field name="primeros_por_dia"/>
                             <field name="minutos_entre_primeros"/>
                             <field name="primeros_solo_horario"/>
+                            <field name="escribir_sin_esperas"/>
                             <field name="rafaga_por_hora"/>
                         </group>
                         <group string="Juan en modo Zona">
