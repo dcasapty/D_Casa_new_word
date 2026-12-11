@@ -273,7 +273,12 @@ viejos que la base puede romper vistas y datos.
    siguiente arranque. Se repite en cada versión porque instalar un módulo nuevo puede volver
    a instalar los `auto_install` (p. ej. `account_edi_ubl_cii`). Para desactivarlo:
    `ODOO_DESINSTALAR_SOBRANTES=0`.
-5. Arranca Odoo.
+5. **Calienta los paquetes de recursos** (JS y CSS del equipo y del sitio) una vez por versión, antes de abrir el puerto
+   (`dcasa_base/models/calentar.py`, marcador `dcasa.paquetes_version`): sin esto, la primera persona en entrar tras un
+   despliegue compilaba el paquete del backend (~9 s al menú contra ~1,7 s con todo caliente, medido en local con 1 núcleo).
+   Tope de 90 s (`DCASA_CALENTAR_MAX_S`), no corre si el arranque ya lleva más de 240 s (`DCASA_CALENTAR_HASTA_S`; el Worker
+   espera el puerto 420 s) y un fallo solo avisa. `DCASA_CALENTAR=0` lo apaga sin tocar código.
+6. Arranca Odoo.
 
 La **contraseña maestra** (`admin_passwd`) es distinta de la de `admin`: viene de
 `ODOO_MASTER_PASSWORD` o, si falta (o es igual a la de `admin`), se genera aleatoria y no se
