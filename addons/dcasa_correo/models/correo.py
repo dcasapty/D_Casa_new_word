@@ -210,7 +210,9 @@ class DcasaCorreo(models.AbstractModel):
             'base': base,
             'registro': f'{base}/socios/registro',
             'premios': f'{base}/socios/premios',
-            'logo': f'{base}/dcasa_base/static/img/logo.png',
+            # Un logo para el correo (300 px, ~4 KB: nítido a 150 px en pantallas de doble resolución); el de
+            # 892 px y 56 KB es el de la empresa en papel y en la web.
+            'logo': f'{base}/dcasa_base/static/img/logo_correo.png',
         })
         return enlaces
 

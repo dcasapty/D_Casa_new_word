@@ -18,7 +18,7 @@
     <title t-out="asunto"/>
 </head>
 <body style="margin:0;padding:0;background-color:#F4F1EA;">
-<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#F4F1EA;opacity:0;" t-out="entrada"/>
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#F4F1EA;opacity:0;"><t t-out="entrada"/>&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#F4F1EA;">
     <tr>
         <td align="center" style="padding:20px 10px;">
@@ -30,12 +30,12 @@
                 </tr>
                 <tr>
                     <td align="center" style="padding:24px 24px 18px 24px;">
-                        <a t-att-href="base or None" style="text-decoration:none;"><img t-att-src="logo" width="150" alt="D'CASA" style="display:block;width:150px;max-width:150px;height:auto;border:0;"/></a>
+                        <a t-att-href="base or None" style="text-decoration:none;"><img t-att-src="logo" width="150" height="68" alt="D'CASA Panamá" class="o_dcasa_logo" style="display:block;width:150px;max-width:150px;height:auto;border:0;font-family:Inter, Arial, Helvetica, sans-serif;font-size:22px;line-height:1.2;font-weight:bold;color:#1340B1;text-align:center;"/></a>
                     </td>
                 </tr>
                 <tr>
                     <td align="center" bgcolor="#1340B1" style="background-color:#1340B1;padding:22px 24px;">
-                        <h1 style="margin:0;font-family:Anton, Impact, 'Arial Narrow Bold', Arial, sans-serif;font-size:27px;line-height:1.18;font-weight:normal;letter-spacing:0.5px;text-transform:uppercase;color:#FFFFFF;" t-out="asunto"/>
+                        <h1 style="margin:0;font-family:Anton, Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif;font-size:27px;line-height:1.18;font-weight:bold;letter-spacing:0.5px;text-transform:uppercase;color:#FFFFFF;" t-out="asunto"/>
                     </td>
                 </tr>
                 <tr>
@@ -61,7 +61,12 @@
                                     <td style="padding:2px 16px 4px 16px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#1B2233;" t-out="producto['texto']"/>
                                 </tr>
                                 <tr>
-                                    <td class="o_camila_precio" style="padding:4px 16px 16px 16px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:21px;line-height:1.3;font-weight:bold;color:#1340B1;"><t t-out="producto['precio']"/><span t-if="producto['mas_itbms']" style="font-size:13px;font-weight:normal;color:#1B2233;"> + ITBMS</span></td>
+                                    <td class="o_camila_precio" t-attf-style="padding:4px 16px {{ '6px' if producto['url'] else '16px' }} 16px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:21px;line-height:1.3;font-weight:bold;color:#1340B1;"><t t-out="producto['precio']"/><span t-if="producto['mas_itbms']" style="font-size:13px;font-weight:normal;color:#1B2233;"> + ITBMS</span></td>
+                                </tr>
+                                <tr t-if="producto['url']">
+                                    <td style="padding:0 16px 16px 16px;font-family:Inter, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.4;">
+                                        <a t-att-href="producto['url']" target="_blank" class="o_camila_ver_producto" style="color:#1340B1;font-weight:bold;text-decoration:underline;">Ver este producto</a>
+                                    </td>
                                 </tr>
                             </table>
                         </td>
@@ -146,7 +151,7 @@
     <title t-out="asunto"/>
 </head>
 <body style="margin:0;padding:0;background-color:#F4F1EA;">
-<div t-if="preencabezado" style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#F4F1EA;opacity:0;" t-out="preencabezado"/>
+<div t-if="preencabezado" style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#F4F1EA;opacity:0;"><t t-out="preencabezado"/>&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;&#847;&#8204;&#160;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#F4F1EA;">
     <tr>
         <td align="center" style="padding:20px 10px;">
@@ -158,12 +163,12 @@
                 </tr>
                 <tr>
                     <td align="center" style="padding:24px 24px 18px 24px;">
-                        <a t-att-href="base or None" style="text-decoration:none;"><img t-att-src="logo" width="150" alt="D'CASA" style="display:block;width:150px;max-width:150px;height:auto;border:0;"/></a>
+                        <a t-att-href="base or None" style="text-decoration:none;"><img t-att-src="logo" width="150" height="68" alt="D'CASA Panamá" class="o_dcasa_logo" style="display:block;width:150px;max-width:150px;height:auto;border:0;font-family:Inter, Arial, Helvetica, sans-serif;font-size:22px;line-height:1.2;font-weight:bold;color:#1340B1;text-align:center;"/></a>
                     </td>
                 </tr>
                 <tr t-if="titulo">
                     <td align="center" bgcolor="#1340B1" class="o_camila_titulo_libre" style="background-color:#1340B1;padding:22px 24px;">
-                        <h1 style="margin:0;font-family:Anton, Impact, 'Arial Narrow Bold', Arial, sans-serif;font-size:27px;line-height:1.18;font-weight:normal;letter-spacing:0.5px;text-transform:uppercase;color:#FFFFFF;" t-out="titulo"/>
+                        <h1 style="margin:0;font-family:Anton, Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif;font-size:27px;line-height:1.18;font-weight:bold;letter-spacing:0.5px;text-transform:uppercase;color:#FFFFFF;" t-out="titulo"/>
                     </td>
                 </tr>
                 <tr t-if="imagen">
@@ -177,7 +182,7 @@
                             <tr>
                                 <td align="center" bgcolor="#1340B1" style="background-color:#1340B1;border-radius:10px;padding:20px 16px 20px 16px;">
                                     <p style="margin:0;font-family:Oswald, 'Arial Narrow', Arial, sans-serif;font-size:14px;line-height:1.3;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#FFFFFF;">Socios D'CASA</p>
-                                    <p class="o_camila_placa_puntos" style="margin:6px 0 0 0;font-family:Anton, Impact, 'Arial Narrow Bold', Arial, sans-serif;font-size:48px;line-height:1.1;font-weight:normal;letter-spacing:1px;color:#FED00F;" t-out="placa['puntos']"/>
+                                    <p class="o_camila_placa_puntos" style="margin:6px 0 0 0;font-family:Anton, Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif;font-size:48px;line-height:1.1;font-weight:bold;letter-spacing:1px;color:#FED00F;" t-out="placa['puntos']"/>
                                     <p style="margin:2px 0 0 0;font-family:Oswald, 'Arial Narrow', Arial, sans-serif;font-size:14px;line-height:1.3;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#FFFFFF;">puntos</p>
                                     <p t-if="placa['equivale']" class="o_camila_placa_equivale" style="margin:8px 0 0 0;font-family:Inter, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#FFFFFF;">equivalen a <strong t-out="placa['equivale']"/> en premios</p>
                                 </td>
