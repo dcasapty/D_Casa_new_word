@@ -136,9 +136,8 @@ class DcasaChofer(models.Model):
 
     @api.model
     def _pin_de_mentira(self):
-        """Gasta lo mismo que comprobar un PIN de verdad (el celular no existe, no tiene PIN o está bloqueado): así
-        no se
-        sabe quién es chofer midiendo cuánto tarda la respuesta."""
+        """Gasta lo mismo que comprobar un PIN de verdad (el celular no existe, no tiene PIN o está bloqueado): así no
+        se sabe quién es chofer midiendo cuánto tarda la respuesta."""
         PIN_CRYPT.dummy_verify()
 
     def _bloqueado(self):
@@ -164,8 +163,8 @@ class DcasaChofer(models.Model):
 
     def _huella(self):
         """Lo que guarda la sesión: si el PIN cambia, las sesiones viejas dejan de valer. Sale del hash guardado (que
-        trae su sal y cambia con cada PIN nuevo, aunque dos cambios caigan en el mismo segundo); la sesión no guarda el
-        hash, solo un resumen corto."""
+        trae su sal y cambia con cada PIN nuevo, aunque dos cambios caigan en el mismo segundo); la sesión no guarda
+        el hash, solo un resumen corto."""
         self.ensure_one()
         return hashlib.sha256((self.sudo().pin_hash or '').encode()).hexdigest()[:20]
 
@@ -187,8 +186,7 @@ class DcasaChofer(models.Model):
 
     def action_reiniciar_pin(self):
         """Gerencia le dicta un PIN temporal; el chofer elige uno nuevo al entrar. Solo Gerencia: con el PIN y el
-        celular
-        cualquiera entra a ``/choferes`` como ese chofer."""
+        celular cualquiera entra a ``/choferes`` como ese chofer."""
         exigir_gerencia(self.env)
         self.ensure_one()
         while True:
@@ -212,8 +210,7 @@ class DcasaChofer(models.Model):
 
     def action_suspender(self):
         """Suspende al chofer: su sesión deja de valer en la siguiente petición y los pedidos que llevaba vuelven a
-        estar
-        disponibles (con su nota en el libro de cada uno)."""
+        estar disponibles (con su nota en el libro de cada uno)."""
         exigir_gerencia(self.env)
         for chofer in self:
             chofer.sudo().write({'estado': 'suspendido'})

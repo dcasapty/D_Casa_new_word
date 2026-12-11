@@ -5,20 +5,16 @@ Una fila por **salida de bodega a domicilio** (una venta con dos salidas tiene d
 * ``pendiente``: va a domicilio, pero la salida todavía no está lista o el pedido no está pagado completo. No se ve.
 * ``disponible``: **la salida de bodega está lista y el pedido pagado completo** (decisión de la dueña, 2026-12-10; el
   mismo criterio del panel de Bodega: ``dcasa.bodega``). Los choferes la ven (zona, kilómetros y qué lleva, sin
-  dinero) y
-  uno la toma; Gerencia o la persona de la Zona de Ataque también pueden asignarla. Bodega puede despachar sin chofer:
-  entonces queda ``cancelada`` («ya no hace falta»).
+  dinero) y uno la toma; Gerencia o la persona de la Zona de Ataque también pueden asignarla. Bodega puede despachar
+  sin chofer: entonces queda ``cancelada`` («ya no hace falta»).
 * ``tomada``: un chofer la tiene; solo él ve la dirección, el teléfono y las rutas.
 * ``entregada``, ``no_estuvo``, ``devuelta``: cómo salió el viaje, con nota y foto. «Se devolvió» avisa a Bodega y a
   Gerencia y **no toca inventario ni dinero**: Bodega corrige a mano lo que haga falta.
 
-**Todo cambio de estado pasa por** :meth:`_transicion`: un ``UPDATE … WHERE estado = <el de antes>`` (compara y
-cambia en
-un solo paso: dos choferes no toman la misma entrega aunque pidan a la vez, ni dos personas la cambian a la vez) y
-su fila
-en el libro (``dcasa.chofer.evento``, que nadie edita). Nadie escribe ``estado`` ni ``chofer_id`` por RPC: el ACL
-de este
-modelo es solo de lectura.
+**Todo cambio de estado pasa por** :meth:`_transicion`: un ``UPDATE … WHERE estado = <el de antes>`` (compara y cambia
+en un solo paso: dos choferes no toman la misma entrega aunque pidan a la vez, ni dos personas la cambian a la vez) y
+su fila en el libro (``dcasa.chofer.evento``, que nadie edita). Nadie escribe ``estado`` ni ``chofer_id`` por RPC: el
+ACL de este modelo es solo de lectura.
 """
 import logging
 import secrets
@@ -246,9 +242,8 @@ class DcasaChoferEntrega(models.Model):
     def _transicion(self, a, de, *, tipo, origen, chofer_de=None, chofer_a=None, usuario=None, nota='', foto=None,
                     aviso=''):
         """Pasa de ``de`` a ``a`` (con ``chofer_de`` como chofer de antes y ``chofer_a`` como el de después) y lo
-        anota en
-        el libro. Compara y cambia en un solo ``UPDATE``: si la entrega ya no está como se creía (otro chofer la tomó,
-        Gerencia la soltó…) no cambia nada y dice ``EntregaNoDisponible`` con ``aviso``."""
+        anota en el libro. Compara y cambia en un solo ``UPDATE``: si la entrega ya no está como se creía (otro chofer
+        la tomó, Gerencia la soltó…) no cambia nada y dice ``EntregaNoDisponible`` con ``aviso``."""
         self.ensure_one()
         if not reglas.puede_pasar(de, a):
             raise UserError(self.env._('Una entrega no puede pasar de «%(de)s» a «%(a)s».',
@@ -397,9 +392,8 @@ class DcasaChoferEntrega(models.Model):
         return True
 
     def action_actualizar(self):
-        """Botón «Actualizar» de la lista: mira qué pedidos ya están listos. Corre con los permisos del servidor,
-        pero solo
-        si quien lo toca puede ver estas entregas."""
+        """Botón «Actualizar» de la lista: mira qué pedidos ya están listos. Corre con los permisos del servidor, pero
+        solo si quien lo toca puede ver estas entregas."""
         self.check_access('read')
         self.env['dcasa.chofer.entrega']._sincronizar()
         return {'type': 'ir.actions.client', 'tag': 'reload'}
@@ -498,9 +492,9 @@ class DcasaChoferEntrega(models.Model):
     @api.model
     def _sincronizar(self):
         """Pone al día los estados con lo que pasa en bodega y en caja: lo que ya está listo y pagado queda
-        ``disponible``; lo que dejó de estarlo vuelve a ``pendiente``; y lo que Bodega despachó sin chofer o se canceló
-        queda ``cancelada`` («ya no hace falta»). Una entrega ``tomada`` no se toca salvo que se cancele. Nunca
-        falla."""
+        ``disponible``; lo que dejó de estarlo vuelve a ``pendiente``; y lo que Bodega despachó sin chofer o se
+        canceló queda ``cancelada`` («ya no hace falta»). Una entrega ``tomada`` no se toca salvo que se cancele.
+        Nunca falla."""
         try:
             with self.env.cr.savepoint():
                 self._sincronizar_en_serio()

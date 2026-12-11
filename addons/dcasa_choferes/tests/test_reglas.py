@@ -1,6 +1,5 @@
-"""Las reglas de «Mis entregas» sin base de datos: los estados y sus pasos, la nota de cada resultado, la lista
-blanca de lo
-que ve el chofer y el texto de los kilómetros."""
+"""Las reglas de «Mis entregas» sin base de datos: los estados y sus pasos, la nota de cada resultado, la lista blanca
+de lo que ve el chofer y el texto de los kilómetros."""
 from odoo.tests import BaseCase, tagged
 
 from ..motor import reglas

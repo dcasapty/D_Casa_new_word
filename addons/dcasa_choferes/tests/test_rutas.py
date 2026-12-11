@@ -1,6 +1,6 @@
-"""«Mis entregas» como la abre un chofer en su celular: entrar con celular y PIN, la lista, tomar un pedido (dos a
-la vez),
-marcar cómo salió, la sesión que se corta al suspender o cambiar el PIN y que de ahí no se llega a nada de Odoo."""
+"""«Mis entregas» como la abre un chofer en su celular: entrar con celular y PIN, la lista, tomar un pedido (dos a la
+vez), marcar cómo salió, la sesión que se corta al suspender o cambiar el PIN y que de ahí no se llega a nada de
+Odoo."""
 import io
 import re
 from unittest.mock import patch

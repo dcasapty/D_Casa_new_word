@@ -1,6 +1,6 @@
-"""Las entregas de los choferes: cuándo un pedido queda disponible, que dos choferes no tomen el mismo, cómo sale
-un viaje,
-el libro que nadie edita, «se devolvió» (avisa y no mueve nada), quién asigna y qué ve cada quien en el panel."""
+"""Las entregas de los choferes: cuándo un pedido queda disponible, que dos choferes no tomen el mismo, cómo sale un
+viaje, el libro que nadie edita, «se devolvió» (avisa y no mueve nada), quién asigna y qué ve cada quien en el
+panel."""
 import base64
 import io
 

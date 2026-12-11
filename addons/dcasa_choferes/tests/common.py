@@ -1,6 +1,6 @@
 """Lo común de las pruebas de «Mis entregas»: pedidos a domicilio pagados completos y listos (los de Bodega), un
-cliente con
-su casa marcada en el mapa y choferes, personas del panel y un portal, todo inventado (CLIENTE DE PRUEBA…)."""
+cliente con su casa marcada en el mapa y choferes, personas del panel y un portal, todo inventado (CLIENTE DE
+PRUEBA…)."""
 import os
 import re
 from unittest.mock import patch
@@ -18,10 +18,8 @@ CELULAR_MARIO = '6000-2222'
 
 class ChoferesComun(BodegaCommon):
     """Hereda los pedidos de Bodega: ``entrega_envio`` (a domicilio, método de envío, pagada completa, con la casa
-    marcada
-    aquí), ``entrega_flete`` (envío por la línea de flete, pagada completa, sin dirección), ``entrega_retiro``
-    (retiro en
-    tienda) y ``entrega_sin`` (ni una cosa ni la otra)."""
+    marcada aquí), ``entrega_flete`` (envío por la línea de flete, pagada completa, sin dirección), ``entrega_retiro``
+    (retiro en tienda) y ``entrega_sin`` (ni una cosa ni la otra)."""
 
     @classmethod
     def setUpClass(cls):

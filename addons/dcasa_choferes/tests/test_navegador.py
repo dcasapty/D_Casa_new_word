@@ -3,8 +3,8 @@ computadora.
 
 * Sin scroll de lado, 16 px de margen, botones de al menos 44 px de alto y letra de 16 px o más en los campos (para que
   el iPhone no haga zoom al escribir).
-* La página baja con el dedo (eventos táctiles por el protocolo de Chrome, no ``scrollTop``) y los tres «cómo salió» se
-  abren al tocarlos.
+* La página baja con el dedo (eventos táctiles por el protocolo de Chrome, no ``scrollTop``) y los tres «cómo salió»
+  se abren al tocarlos.
 * Marca: cada elemento amarillo está sobre un fondo azul (el amarillo nunca toca el blanco) y sin sombras ni degradados.
 """
 import contextlib

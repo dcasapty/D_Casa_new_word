@@ -25,8 +25,7 @@ ESTADOS = [
 NOMBRES = dict(ESTADOS)
 FINALES = ('entregada', 'no_estuvo', 'devuelta', 'cancelada')
 # Los que cuentan como «lo que el chofer ya cerró» (su historial corto); «ya no hace falta» también, para que sepa
-# por qué
-# se le fue un pedido que llevaba.
+# por qué se le fue un pedido que llevaba.
 CERRADOS_POR_EL_CHOFER = ('entregada', 'no_estuvo', 'devuelta', 'cancelada')
 # De cuál a cuál se puede pasar (nada más). ``tomada → tomada`` es cambiar de chofer (Gerencia o la Zona).
 TRANSICIONES = frozenset({

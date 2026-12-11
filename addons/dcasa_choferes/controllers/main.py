@@ -13,10 +13,9 @@
   ``motor/reglas.py``. El código del pedido es al azar; uno que no existe y uno ajeno dan la MISMA respuesta (404).
   Todo se lee con ``sudo()`` DESPUÉS de saber quién es el chofer: el chofer no tiene permisos de Odoo.
 * Formularios con CSRF; sin ``<script>``; ``Cache-Control: no-store``, ``noindex``, ``Referrer-Policy:
-no-referrer`` y una
-  CSP con nonce. Topes por IP (la red /64 en IPv6): 10 intentos de entrada por minuto, 120 peticiones por minuto.
-  La foto
-  pasa por ``casa.procesar_foto`` (sin EXIF), de a dos a la vez, y se guarda en el libro de la entrega.
+no-referrer`` y una CSP con nonce. Topes por IP (la red /64 en IPv6): 10 intentos de entrada por minuto, 120
+peticiones por minuto. La foto pasa por ``casa.procesar_foto`` (sin EXIF), de a dos a la vez, y se guarda en el libro
+de la entrega.
 """
 import logging
 import secrets
@@ -67,8 +66,8 @@ def _cabeceras(**extra):
 
 
 def chofer_en_sesion():
-    """El chofer de la sesión (con ``sudo``) o vacío: la ficha tiene que seguir activa, no suspendida, y su PIN no haber
-    cambiado desde que entró."""
+    """El chofer de la sesión (con ``sudo``) o vacío: la ficha tiene que seguir activa, no suspendida, y su PIN no
+    haber cambiado desde que entró."""
     Chofer = request.env['dcasa.chofer'].sudo()
     datos = request.session.get(SESSION_CHOFER)
     identificador = datos.get('id') if isinstance(datos, dict) else None
@@ -130,8 +129,8 @@ class MisEntregas(http.Controller):
             request.session.should_rotate = True
 
     def _con_sesion(self):
-        """``(chofer, None)`` si hay sesión válida y no falta elegir el PIN; si no, ``(None, respuesta)`` (a entrar, o a
-        elegir el PIN)."""
+        """``(chofer, None)`` si hay sesión válida y no falta elegir el PIN; si no, ``(None, respuesta)`` (a entrar, o
+        a elegir el PIN)."""
         chofer = chofer_en_sesion()
         if not chofer:
             return None, _a(RAIZ)
@@ -142,8 +141,7 @@ class MisEntregas(http.Controller):
 
     def _pedido(self, codigo, chofer, *, mio=False):
         """El pedido de ese código si el chofer puede verlo: uno disponible (la vista previa) o uno que es suyo.
-        ``mio``:
-        solo los suyos. Si no, vacío (da el mismo 404 que uno inexistente)."""
+        ``mio``: solo los suyos. Si no, vacío (da el mismo 404 que uno inexistente)."""
         Entrega = request.env['dcasa.chofer.entrega'].sudo()
         if not isinstance(codigo, str) or not 8 <= len(codigo) <= 40:
             return Entrega
