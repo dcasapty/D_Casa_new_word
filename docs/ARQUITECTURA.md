@@ -147,7 +147,7 @@ Worker a Worker **siempre por service binding**: Cloudflare rechaza la URL públ
 |---|---|---|---|---|---|---|
 | Odoo, producción | `OdooContainer` | `docker/Dockerfile`; al desplegar, la imagen ya probada del registro de Cloudflare (`dcasa-odoo:<SHA>`) | a la medida: 1 vCPU, 4 GiB, 8 GB (desde 2026-12-08; antes `standard-1`, ½ vCPU) | 1 | `ENAM` | `default` |
 | Odoo, staging | `OdooContainer` | ídem | `basic` | 1 | `ENAM` | `default` |
-| Puente (los dos entornos) | `PuenteWa` | `puente-wa/contenedor/Dockerfile` (wrangler la construye al desplegar) | `lite` | 1 | — | `default` |
+| Puente (los dos entornos) | `PuenteWa` | `puente-wa/contenedor/Dockerfile` (wrangler la construye al desplegar) | `basic` (desde 2026-12-11; antes `lite`) | 1 | — | `default` |
 
 - **Una sola instancia** a propósito: dos PostgreSQL escribiendo al mismo repositorio de R2 serían dos contabilidades;
   dos conexiones de WhatsApp al mismo número se expulsan entre sí.

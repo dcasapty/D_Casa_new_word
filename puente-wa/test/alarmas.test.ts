@@ -140,11 +140,16 @@ describe("alarma «sin mensajes» en horario de atención", () => {
 
 describe("alarma «bucle»", () => {
   it("4 arranques o 6 reconexiones en una hora; el texto da la pista del 137 y la memoria", () => {
-    const r = evaluarAlarmas(senales({ arranquesUltimaHora: 4, ultimaSalida: "código 137 · runtime_signal", rssMaximoMB: 248 }), alarmasNuevas(), PANAMA("10:00"), CFG);
+    const r = evaluarAlarmas(senales({ arranquesUltimaHora: 4, ultimaSalida: "código 137 · runtime_signal", rssMaximoMB: 930 }), alarmasNuevas(), PANAMA("10:00"), CFG);
     expect(r.avisos[0].tipo).toBe("bucle");
     expect(r.avisos[0].texto).toContain("137");
-    expect(r.avisos[0].texto).toContain("248 MB");
+    expect(r.avisos[0].texto).toContain("930 MB");
     expect(r.avisos[0].texto).toContain("se está quedando chico");
+    expect(r.avisos[0].texto).toContain("1 GB, `basic`");
+    // Con la caja de 1 GiB (2026-12-11), ~250 MB ya NO es «cerca del tope»: un 137 con tanta memoria libre es otra cosa.
+    const holgado = evaluarAlarmas(senales({ arranquesUltimaHora: 4, ultimaSalida: "código 137 · runtime_signal", rssMaximoMB: 248 }), alarmasNuevas(), PANAMA("10:00"), CFG);
+    expect(holgado.avisos[0].texto).toContain("248 MB");
+    expect(holgado.avisos[0].texto).not.toContain("se está quedando chico");
     expect(evaluarAlarmas(senales({ reconexionesUltimaHora: 6 }), alarmasNuevas(), PANAMA("10:00"), CFG).avisos[0].tipo).toBe("bucle");
     expect(evaluarAlarmas(senales({ arranquesUltimaHora: 3, reconexionesUltimaHora: 5 }), alarmasNuevas(), PANAMA("10:00"), CFG).avisos).toEqual([]);
   });

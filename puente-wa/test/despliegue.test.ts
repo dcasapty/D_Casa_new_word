@@ -53,13 +53,15 @@ describe("wrangler.jsonc: producción y staging", () => {
   it.each([
     ["producción", () => wrangler],
     ["staging", () => wrangler.env.staging],
-  ])("%s: un solo contenedor `lite`, un solo Durable Object con SQLite, cron cada minuto", (_n, cual) => {
+  ])("%s: un solo contenedor `basic` (1 GiB), un solo Durable Object con SQLite, cron cada minuto", (_n, cual) => {
     const c = cual();
     expect(c.containers).toHaveLength(1);
     expect(c.containers[0]).toMatchObject({
       class_name: "PuenteWa",
       image: "./contenedor/Dockerfile",
-      instance_type: "lite",
+      // `basic` desde el 2026-12-11 (decisión de la dueña; antes `lite`, 256 MiB): el 10-dic hubo «no container instance» y 23
+      // salidas sin motivo claro con ~123 MB en uso. Si se cambia, cambia también el tope del heap (prueba de abajo).
+      instance_type: "basic",
       max_instances: 1, // dos sockets sobre el mismo número se expulsan en bucle
       scheduling_policy: "default",
     });
@@ -210,15 +212,21 @@ describe("la imagen del contenedor", () => {
     expect(lineas.join("\n")).not.toMatch(/:latest|ADD http|curl .*\| *sh/);
   });
 
-  it("el heap de JavaScript tiene tope fijo y cabe en el contenedor lite (256 MiB) con margen para lo demás", () => {
+  it("el heap de JavaScript tiene tope fijo, a lo más la mitad de la memoria del contenedor (`instance_type`), y los dos entornos coinciden", () => {
     // Sin tope, V8 lo calcula con la memoria que ve la máquina, no con el tope del contenedor (la salida con 137).
     const m = /^ENV NODE_OPTIONS=--max-old-space-size=(\d+)$/m.exec(lineas.join("\n"));
     expect(m, "falta ENV NODE_OPTIONS=--max-old-space-size=… en la imagen final").not.toBeNull();
     const mb = Number(m![1]);
-    // A lo más la mitad de 256 MiB (lo demás es Node, el young generation y los archivos en tránsito); y no tan poco que
-    // una avalancha de mensajes atrasados lo ahogue.
-    expect(mb).toBeGreaterThanOrEqual(96);
-    expect(mb).toBeLessThanOrEqual(128);
+    // Memoria de cada tipo de instancia de Cloudflare Containers (docs/auditoria/ronda3/cf-plataforma.md).
+    const MEMORIA_MB: Record<string, number> = { lite: 256, basic: 1024 };
+    const tipo = wrangler.containers[0].instance_type as string;
+    expect(wrangler.env.staging.containers[0].instance_type, "producción y staging van con el mismo tipo").toBe(tipo);
+    const memoria = MEMORIA_MB[tipo];
+    expect(memoria, `tipo de instancia sin memoria conocida en esta prueba: ${tipo}`).toBeGreaterThan(0);
+    // A lo más la mitad (lo demás es Node, el young generation y los archivos en tránsito); y no tan poco que una avalancha de
+    // mensajes atrasados lo ahogue: de `lite` (128) a `basic` (512), sin quedarse en el tope viejo con la caja nueva.
+    expect(mb).toBeLessThanOrEqual(memoria / 2);
+    expect(mb).toBeGreaterThanOrEqual(memoria / 4);
     // va en la etapa que corre, no en la que instala
     expect(dockerfile.indexOf("NODE_OPTIONS")).toBeGreaterThan(dockerfile.lastIndexOf("FROM "));
   });

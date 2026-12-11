@@ -22,9 +22,14 @@
       "image_build_context": "./contenedor",
       // Política "default", como el borde (edge/wrangler.jsonc): es INMUTABLE, cambiarla después exige otra app.
       "scheduling_policy": "default",
-      // `lite` = 1/16 vCPU, 256 MiB, 2 GB de disco: el tamaño cuyo costo se midió en el CRM de origen
-      // (≈ $1.50–2.00/mes encendido 24/7). Por eso los archivos entrantes tienen tope (≤ 12 MB).
-      "instance_type": "lite",
+      // `basic` = 1/4 vCPU, 1 GiB, 4 GB de disco (≈ $5 más al mes que `lite`; decisión de la dueña, 2026-12-11). Era `lite`
+      // (1/16 vCPU, 256 MiB, 2 GB): el 10-dic el panel mostró «There is no container instance that can be provided to this
+      // Durable Object» ~30 s al reiniciarse y 23 salidas sin motivo claro con ~123 MB en uso, y el 11-dic 4 de 5 primeros
+      // mensajes de la Zona quedaron «por enviar» mientras el contenedor arrancaba en frío. Con 4 veces más procesador el
+      // arranque (cargar Baileys, abrir la sesión) es más corto y con 4 veces más memoria no hay tope de 256 MiB que rozar.
+      // Va CON el tope del heap de la imagen (`--max-old-space-size`, contenedor/Dockerfile): una prueba exige que sean
+      // coherentes (docs/JUAN_PUENTE.md, «Pasar a basic»). Los archivos entrantes siguen con su tope (≤ 12 MB).
+      "instance_type": "basic",
       // UNO. WhatsApp admite una sola conexión por dispositivo vinculado: dos contenedores sobre el mismo
       // número se expulsan entre sí en bucle. (Además: un único Durable Object y la «época» de la sesión.)
       "max_instances": 1
@@ -118,7 +123,8 @@
           "image": "./contenedor/Dockerfile",
           "image_build_context": "./contenedor",
           "scheduling_policy": "default",
-          "instance_type": "lite",
+          // Igual que producción (el ensayo prueba lo que se va a desplegar).
+          "instance_type": "basic",
           "max_instances": 1
         }
       ],

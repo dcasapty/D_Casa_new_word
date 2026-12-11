@@ -21,7 +21,7 @@ export const VIGILANTE_MS = 30_000;
 /**
  * Gracia después de cada arranque del contenedor (incluido un reinicio forzado): ni se le pide reconectar ni se le
  * destruye. Arrancar Node, leer la sesión, iniciar sesión en WhatsApp, reponer pre-keys y empezar a recibir lo atrasado toma
- * minutos en un `lite` (1/16 de CPU).
+ * minutos en un `lite` (1/16 de CPU; con `basic`, 1/4, desde el 2026-12-11, menos, pero la gracia se queda igual: es la red de seguridad).
  */
 export const GRACIA_TRAS_ARRANQUE_MS = 10 * 60_000;
 

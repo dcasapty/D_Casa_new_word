@@ -48,7 +48,7 @@ export class DescargaLenta extends Error {
 }
 
 /**
- * Baja un archivo de WhatsApp sin pasarse de `maxBytes` ni de `tiempoMaxMs` (2026-12-10, memoria del contenedor `lite`).
+ * Baja un archivo de WhatsApp sin pasarse de `maxBytes` ni de `tiempoMaxMs` (2026-12-10, memoria del contenedor `lite`; hoy `basic`).
  * Antes se pedía el archivo ENTERO a memoria y recién después se medía: un archivo que mentía su tamaño, o una descarga
  * que no terminaba nunca, se comía la memoria o la cola. Ahora se lee por trozos (el flujo de Baileys,
  * `downloadMediaMessage(…, "stream")`) y se corta en cuanto pasa el tope o el tiempo.

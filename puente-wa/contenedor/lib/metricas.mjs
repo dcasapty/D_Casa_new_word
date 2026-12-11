@@ -93,7 +93,7 @@ function estadisticaDeCpu(leer) {
 }
 
 /**
- * El tope de procesador del contenedor (`cpu.max` = «6250 100000» → 0.0625 vCPU, el `lite`).
+ * El tope de procesador del contenedor (`cpu.max` = «6250 100000» → 0.0625 vCPU, el `lite`; «25000 100000» → 0.25, el `basic`).
  * @param {((ruta: string) => string) | null | undefined} leer
  */
 function limiteDeCpu(leer) {
@@ -171,8 +171,8 @@ export function crearMedidor(deps = {}) {
           ? (cgroup.throttled_usec - anteriorCgroup.throttled_usec) / 1000
           : null;
       cpu = {
-        // Porcentaje de UN núcleo. En `lite` el techo es ~6 % (1/16 de procesador): cerca de ese
-        // número es que está trabajando al máximo.
+        // Porcentaje de UN núcleo. El techo es `limiteVcpu` × 100: ~6 % en `lite` (1/16 de procesador),
+        // ~25 % en `basic` (1/4, desde el 2026-12-11). Cerca de ese número es que está trabajando al máximo.
         porcentaje: Math.round((usadoMs / ms) * 1000) / 10,
         // Cuánto del tiempo estuvo frenado por el tope de procesador (si cgroup lo dice).
         limitadoPorcentaje: limitadoMs === null ? null : Math.round((limitadoMs / ms) * 1000) / 10,

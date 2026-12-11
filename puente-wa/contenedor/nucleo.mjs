@@ -55,7 +55,7 @@ export const LOTE_ENTRANTES = 25;
  * Cuánto se le deja a un intento de conexión cuya conexión sigue VIVA (abriendo o abierta) antes de que el vigilante lo dé
  * por perdido y abra otro.
  *
- * Antes eran 30 s (`VIGILANTE_MS`). En el `lite` (1/16 de procesador) el inicio de sesión, reponer pre-keys y empezar a
+ * Antes eran 30 s (`VIGILANTE_MS`). En el `lite` (1/16 de procesador; hoy `basic`, 1/4, y se deja igual) el inicio de sesión, reponer pre-keys y empezar a
  * recibir lo atrasado puede tomar más que eso, y reciclar un intento sano a la mitad es exactamente lo que armó el bucle de
  * 14 horas de otra instalación de este puente (24-nov-2026). Un intento cuya conexión ya MURIÓ (se cerró sin avisar) sigue
  * teniendo solo `VIGILANTE_MS`: ahí no hay nada que esperar. Baileys corta por su cuenta un intento colgado (latido de 30 s),
@@ -79,9 +79,11 @@ export const TANDA_MINIMA_MS = 30_000;
 export const VINCULANDO_MS = 5 * 60_000;
 
 /**
- * La autolimpieza de memoria (2026-12-10). El contenedor `lite` tiene 256 MiB y la plataforma lo mata (137) al pasarse: a
- * mitad de un envío, sin guardar lo último de la sesión. Al 85 % del tope (≈ 218 MB en `lite`) quedan ~38 MB, lo que ocupa
- * un archivo de 12 MB pasando dos o tres veces por memoria (cifrado, descifrado, base64): se reinicia ANTES, con orden. Dos
+ * La autolimpieza de memoria (2026-12-10). La plataforma mata el contenedor (137) al pasarse de su memoria: a mitad de un
+ * envío, sin guardar lo último de la sesión. El tope se lee del contenedor (cgroup), así que sirve para cualquier tamaño: en
+ * `lite` (256 MiB, hasta el 2026-12-10) el 85 % eran ≈ 218 MB y quedaban ~38 MB, lo que ocupa un archivo de 12 MB pasando dos o
+ * tres veces por memoria (cifrado, descifrado, base64); en `basic` (1 GiB, desde el 2026-12-11) son ≈ 870 MB. Se reinicia
+ * ANTES, con orden. Dos
  * muestras seguidas de la vigilancia (cada 30 s): un solo pico de una descarga no basta.
  */
 export const MEMORIA_UMBRAL_FRACCION = 0.85;
@@ -1145,7 +1147,7 @@ export function crearNucleo(deps) {
 
   // ── Lo que llega ─────────────────────────────────────────────────────────
 
-  /** Una a la vez: el contenedor `lite` tiene 256 MiB y un archivo de 12 MB pasa varias veces por memoria. */
+  /** Una a la vez: un archivo de 12 MB pasa varias veces por memoria (se pensó para `lite`, 256 MiB; con `basic` sobra, y se deja así). */
   const colaEntrantes = crearCola({ maxPendientes: 500, esperaMaxMs: 10 * 60_000 });
 
   /**
