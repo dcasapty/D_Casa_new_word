@@ -79,15 +79,17 @@ class TestLaFichaEnUnaConsulta(FichaCase):
                           ficha['intentos']['primer_mensaje_enviado']), (0, 3, False))
 
     def test_cuenta_los_intentos_sin_respuesta_y_cuantos_caben_todavia(self):
-        self.Caso.with_user(self.persona).za_enviar(self.caso.id, TEXTO)
-        ficha = self.ficha()
-        self.assertEqual((ficha['intentos']['sin_respuesta'], ficha['intentos']['de_personas_o_agentes'],
-                          ficha['intentos']['caben_mas']), (1, 1, 2))
-        self.assertIsNotNone(ficha['intentos']['ultimo_intento_de_persona_o_agente_hace_horas'])
-        self.assertTrue(ficha['intentos']['primer_mensaje_enviado'])
-        # Con 48 horas de espera ya no se puede (sale en la ficha, con su porqué y cuándo sí).
-        self.assertFalse(ficha['se_puede_escribir_por_el_qr'])
-        self.assertIn('Se le puede escribir otra vez', ficha['por_que_no'])
+        # La clase base de la Zona apaga la espera de 48/72 h (fix-entrega-1): esta prueba SÍ trata de ella.
+        with self.con_la_espera_de_fabrica():
+            self.Caso.with_user(self.persona).za_enviar(self.caso.id, TEXTO)
+            ficha = self.ficha()
+            self.assertEqual((ficha['intentos']['sin_respuesta'], ficha['intentos']['de_personas_o_agentes'],
+                              ficha['intentos']['caben_mas']), (1, 1, 2))
+            self.assertIsNotNone(ficha['intentos']['ultimo_intento_de_persona_o_agente_hace_horas'])
+            self.assertTrue(ficha['intentos']['primer_mensaje_enviado'])
+            # Con 48 horas de espera ya no se puede (sale en la ficha, con su porqué y cuándo sí).
+            self.assertFalse(ficha['se_puede_escribir_por_el_qr'])
+            self.assertIn('Se le puede escribir otra vez', ficha['por_que_no'])
 
     def test_solo_cuenta_las_cotizaciones_abiertas(self):
         abierta = self.cotizacion(self.partner, self.lead)
