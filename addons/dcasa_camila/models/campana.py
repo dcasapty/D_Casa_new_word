@@ -49,6 +49,10 @@ class CamilaCampana(models.Model):
     linea_ids = fields.One2many('dcasa.camila.linea', 'campana_id', 'Productos', readonly=True)
     fuente = fields.Selection(FUENTES, 'Quién escribió el texto', readonly=True)
     nota = fields.Char('Qué pasó al armarla', readonly=True)
+    ia_pendiente = fields.Boolean(
+        'La IA todavía tiene que escribir el texto', readonly=True, copy=False,
+        help='El borrador nació al instante con el texto fijo y la pantalla le pide a la IA su texto (y, con una idea, '
+             'los productos) sin hacer esperar el clic. Si la persona cambia algo antes, se apaga y la IA no lo pisa.')
     html = fields.Text('Vista previa (HTML)', readonly=True)
     huella = fields.Char(readonly=True,
                          help='Huella del HTML que vio quien aprueba: si cambia, se le vuelve a mostrar.')

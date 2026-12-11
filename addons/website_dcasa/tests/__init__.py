@@ -32,3 +32,5 @@ from . import test_pago_visual
 from . import test_pago_celular
 from . import test_pago_contraste
 from . import test_legibilidad
+from . import test_analitica
+from . import test_analitica_navegador

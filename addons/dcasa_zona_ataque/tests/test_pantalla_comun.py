@@ -13,6 +13,7 @@ from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.addons.dcasa_conversaciones.tests.common import TOKEN_ODOO, TOKEN_WORKER, URL_WORKER, respuesta_http
 from odoo.addons.dcasa_sofia.tests.test_sofia_qr import DIAS, SALUD_QR
+from odoo.addons.dcasa_zona_ataque.models import reglas as R
 from odoo.tests import HttpCase, new_test_user
 
 _ids = itertools.count(1)
@@ -151,6 +152,12 @@ class PantallaCase(HttpCase):
         parche = patch('requests.request', side_effect=self._worker)
         parche.start()
         self.addCleanup(parche.stop)
+        # La espera de 48 y 72 horas entre un seguimiento y el siguiente queda apagada, como en ``ZaCase``: estas
+        # pruebas de pantalla mandan varios mensajes seguidos a un mismo cliente y no tratan de la espera.
+        for nombre in ('HORAS_DEL_PRIMER_SEGUIMIENTO', 'HORAS_DEL_SEGUNDO_SEGUIMIENTO'):
+            espera = patch.object(R, nombre, 0)
+            espera.start()
+            self.addCleanup(espera.stop)
 
     def _worker(self, metodo, url, **kw):
         """El Worker de Juan de mentira: el QR conectado, la guardia de salida que deja pasar y envíos que salen bien."""

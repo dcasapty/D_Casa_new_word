@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ===================================================================
+         Google Analytics tras el aviso de cookies (docs/ANALITICA.md).
+
+         Odoo, con ``website.google_analytics_key`` puesta, mete en el <head> de todas las páginas el <script
+         src="googletagmanager.com/gtag/js"> y su gtag('config'): se descarga ANTES de que la persona acepte las
+         cookies. Aquí se quitan esas dos etiquetas y el layout solo lleva data-dcasa-ga="<ID>" en #wrapwrap
+         (website._dcasa_analitica_html: ID de medición válido, aviso de cookies encendido, producción, visita que no
+         es del personal y página sin datos de la persona). static/src/js/analitica.js carga gtag.js, una sola vez,
+         cuando la persona acepta. Con el ID vacío no se dibuja nada.
+         =================================================================== -->
+
+    <template id="layout_analitica" inherit_id="website.layout" name="D'CASA: Google Analytics (atributo del layout)">
+        <!-- Lo nativo de Odoo: la etiqueta que se descarga sin permiso y su configuración. -->
+        <xpath expr="//script[@id='tracking_code']" position="replace"/>
+        <xpath expr="//script[@id='tracking_code_config']" position="replace"/>
+        <xpath expr="//div[@id='wrapwrap']" position="attributes">
+            <attribute name="t-att-data-dcasa-ga">website._dcasa_analitica_html() if website else None</attribute>
+        </xpath>
+        <!-- Páginas con datos de la persona en la dirección o a la vista: sin medición y, con la medición encendida,
+             la página siguiente solo recibe «vino de dcasapty.com», nunca esa dirección. -->
+        <xpath expr="//head/*[1]" position="before">
+            <meta t-if="website and website._dcasa_analitica_referer_corto()" name="referrer" content="origin"/>
+        </xpath>
+    </template>
+
+    <!-- El aviso de cookies dice, aparte de lo de Meta, que se mide con Google Analytics (solo con el ID puesto). -->
+    <template id="aviso_cookies_analitica" inherit_id="website.cookies_bar" name="D'CASA: aviso de cookies, Google Analytics">
+        <xpath expr="//span[hasclass('pe-1')]" position="after">
+            <span t-if="website._dcasa_analitica_clave()" class="o_dcasa_aviso_analitica">Si aceptas, también medimos
+                las visitas con Google Analytics, sin tu nombre, correo ni celular.</span>
+        </xpath>
+    </template>
+</odoo>

@@ -55,7 +55,9 @@ se pierde cuando el contexto se reinicia.
 2. Anton (titulares, caja alta) · Oswald (subtítulos) · Inter (cuerpo).
 3. Sistema plano: sin degradados ni sombras dramáticas.
 4. **No inventar contenido**: ni precios, ni cifras, ni testimonios.
-5. CTA único: **Escríbenos por WhatsApp** (+507 6026-1919, configurable en el sitio).
+5. CTA principal de compra: **«Agregar al carrito»** y luego **«Ir a pagar»**. WhatsApp (+507 6026-1919,
+   configurable en el sitio) vive en el pie de página y en Andrés, no en cada pantalla (decisión de la dueña,
+   2026-12-10: «WhatsApp ya no es el botón principal»).
 6. Voz: el pana que sabe de casas; tuteo; nada de "remate" ni "¡¡CORRE!!".
 
 ## Programa Socios D'CASA (`dcasa_socios`)

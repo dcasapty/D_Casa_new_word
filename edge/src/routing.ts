@@ -108,6 +108,9 @@ export function isBlockedPath(pathname: string): boolean {
  * - `/previsualiza-tu-cuarto`: «Previsualiza tu cuarto» (addons/dcasa_cuarto). La foto del cuarto del cliente y el
  *   resultado viven bajo una clave secreta en la ruta (`/imagen/<clave>/…`, `/resultado/<clave>`) y se borran a las 24
  *   horas; la página cambia con el modo (apagado / solo administradores / público). Jamás se guarda nada de esto.
+ * - `/choferes`: «Mis entregas», la pantalla de los choferes (addons/dcasa_choferes, docs/CHOFERES.md). Entra con celular y
+ *   PIN y cada página lleva la dirección y el teléfono de un cliente solo para el chofer que tomó ese pedido; el código del
+ *   pedido va en la ruta. Jamás se guarda nada de esto. Odoo además responde `no-store`.
  */
 const NEVER_CACHE_PREFIXES = [
   "/brian/",
@@ -118,6 +121,7 @@ const NEVER_CACHE_PREFIXES = [
   "/u/",
   "/entrega/",
   "/previsualiza-tu-cuarto",
+  "/choferes",
 ];
 
 /**
@@ -448,6 +452,8 @@ const ENLACE_CHOFERES = /^\/envios\/choferes\/[^/]+/;
 /** La ubicación de entrega (`/u/<secreto>[/zona|/buscar|/guardar]`, `/entrega/<secreto>`): tampoco. */
 const ENLACE_UBICACION = /^\/u\/[^/]+/;
 const ENLACE_ENTREGA = /^\/entrega\/[^/]+/;
+/** El pedido de un chofer (`/choferes/entrega/<código>[/tomar|/marcar|/fachada]`): el código no va al registro. */
+const ENLACE_PEDIDO_CHOFER = /^\/choferes\/entrega\/[^/]+/;
 // La clave de una vista de «Previsualiza tu cuarto» (abre la foto del cuarto de un cliente).
 const ENLACE_CUARTO = /^\/previsualiza-tu-cuarto\/(resultado|imagen|ir)\/[^/]+/;
 
@@ -458,6 +464,7 @@ export function rutaParaRegistro(pathname: string): string {
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_CHOFERES.test(ruta))) return "/envios/choferes/:token";
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_UBICACION.test(ruta))) return "/u/:token";
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_ENTREGA.test(ruta))) return "/entrega/:token";
+  if (rutasDeOdoo(pathname).some((ruta) => ENLACE_PEDIDO_CHOFER.test(ruta))) return "/choferes/entrega/:codigo";
   const cuarto = rutasDeOdoo(pathname)
     .map((ruta) => ENLACE_CUARTO.exec(ruta))
     .find((m) => m);

@@ -8,6 +8,7 @@ from . import test_api
 from . import test_cotizacion
 from . import test_cierre_pagos
 from . import test_comprobante
+from . import test_comprobante_cancelar
 from . import test_cierre
 from . import test_cierre_juan_stock
 from . import test_cierre_commit
@@ -54,3 +55,12 @@ from . import test_precios_catalogo
 from . import test_primer_mensaje_fallido
 from . import test_seguimiento_a_los_dias
 from . import test_firma_de_la_zona
+from . import test_bloqueo_whatsapp
+from . import test_sin_tope_y_contador
+from . import test_pausa_al_instante
+from . import test_primeros_hoy_navegador
+from . import test_serie_del_resumen
+from . import test_ficha_del_caso
+from . import test_alerta_sin_atender
+from . import test_revisor_precios
+from . import test_escribir_sin_esperas

@@ -42,6 +42,73 @@ class TestBrianConversaciones(CotizarCase):
         self.assertFalse(respuesta['ok'])
         self.assertIn('Periodo desconocido', respuesta['error'])
 
+    def test_el_resumen_acepta_ayer_este_mes_y_un_desde_hasta(self):
+        """2026-12-11: Brian ya no mira solo una ventana fija: también ayer, este mes, el mes pasado y cualquier
+        «desde / hasta» de hasta 366 días, con las mismas cifras de la pantalla."""
+        hoy = hoy_en_panama()
+        self.conversacion('Hola, ¿tienen camas queen?', ts=hoy_en_panama_utc())
+        self.conversacion('Hola, ayer escribí', id_externo='50760000009', ts=hoy_en_panama_utc() - timedelta(days=1))
+        panel = self.env['dcasa.juan.panel'].with_user(self.vendedora)
+        ayer, dd_mm_aaaa = hoy - timedelta(days=1), '%d/%m/%Y'
+        for periodo in ('ayer', 'este_mes', 'mes_pasado'):
+            with self.subTest(periodo=periodo):
+                datos = self.brian(self.vendedora, 'resumen_de_conversaciones', {'periodo': periodo})
+                pantalla = panel.resumen(periodo)
+                self.assertEqual(datos['periodo'], pantalla['periodo_nombre'])
+                self.assertEqual(datos['clientes_que_escribieron'], pantalla['clientes_unicos'])
+                self.assertEqual(datos['mensajes']['de_clientes'], pantalla['mensajes']['entrantes'])
+        datos = self.brian(self.vendedora, 'resumen_de_conversaciones',
+                           {'desde': ayer.strftime(dd_mm_aaaa), 'hasta': hoy.strftime(dd_mm_aaaa)})
+        pantalla = panel.resumen('rango', ayer.isoformat(), hoy.isoformat())
+        self.assertEqual(datos['clientes_que_escribieron'], pantalla['clientes_unicos'])
+        self.assertEqual(datos['clientes_que_escribieron'], 2)
+        self.assertEqual(datos['periodo'], pantalla['periodo_nombre'])
+        # «desde/hasta» mandan sobre «periodo»; sin «hasta» llega hasta hoy; sin «desde» empieza hoy.
+        mandan = self.brian(self.vendedora, 'resumen_de_conversaciones',
+                            {'periodo': 'hoy', 'desde': ayer.strftime(dd_mm_aaaa)})
+        self.assertEqual(mandan['clientes_que_escribieron'], 2)
+        solo_hoy = self.brian(self.vendedora, 'resumen_de_conversaciones', {'hasta': hoy.strftime(dd_mm_aaaa)})
+        self.assertEqual(solo_hoy['clientes_que_escribieron'], panel.resumen('hoy')['clientes_unicos'])
+        self.assertEqual(set(datos['comparado_con_el_periodo_anterior']), {
+            'periodo_anterior', 'mensajes', 'clientes_que_escribieron', 'resueltas_por_juan_sin_una_persona',
+            'oportunidades_creadas', 'ventas_atribuidas'})
+        self.assertEqual(datos['comparado_con_el_periodo_anterior']['mensajes'], 'sin datos antes')
+        self.assertNotIn('por_dia', datos, 'solo se pide con «por_dia»')
+
+    def test_el_resumen_dia_por_dia(self):
+        hoy = hoy_en_panama()
+        self.conversacion('Hola, ¿tienen camas queen?', ts=hoy_en_panama_utc())
+        datos = self.brian(self.vendedora, 'resumen_de_conversaciones', {'periodo': '7_dias', 'por_dia': True})
+        por_dia = datos['por_dia']
+        self.assertEqual((por_dia['agrupado_por'], len(por_dia['filas'])), ('dia', 7))
+        ultimo = por_dia['filas'][-1]
+        self.assertIn(f'{hoy.day} de', ultimo['dia'])
+        self.assertEqual((ultimo['mensajes_recibidos'], ultimo['clientes_unicos'], ultimo['total_facturado']),
+                         (1, 1, '$0.00'))
+        self.assertNotIn('facturado_por_la_zona', ultimo, 'la Zona solo la ve Gerencia')
+        self.assertIn('no es la suma de los días', por_dia['nota'])
+        meses = self.brian(self.vendedora, 'resumen_de_conversaciones', {'periodo': '12_meses', 'por_dia': True})
+        self.assertEqual((meses['por_dia']['agrupado_por'], len(meses['por_dia']['filas'])), ('mes', 13))
+
+    def test_el_resumen_con_un_periodo_que_no_se_puede_mirar_lo_explica(self):
+        for argumentos, texto in (({'desde': '01/01/2020'}, '366 días'),
+                                  ({'desde': '09/10/2026', 'hasta': '01/10/2026'}, 'no puede ser después'),
+                                  ({'desde': '01/01/2999'}, 'todavía no llega'),
+                                  ({'desde': 'cualquier cosa'}, 'No entendí'),
+                                  ({'periodo': 'semana'}, 'Periodo desconocido')):
+            with self.subTest(argumentos=argumentos):
+                respuesta = self.env['brian.herramientas'].with_user(self.vendedora).ejecutar(
+                    'resumen_de_conversaciones', argumentos)
+                self.assertFalse(respuesta['ok'])
+                self.assertIn(texto, respuesta['error'])
+
+    def test_el_resumen_de_brian_sigue_con_sus_cuatro_parametros_opcionales(self):
+        catalogo = {e['name']: e for e in self.env['brian.herramientas'].with_user(self.vendedora).catalogo()}
+        esquema = catalogo['resumen_de_conversaciones']['input_schema']
+        self.assertEqual(sorted(esquema['properties']), ['desde', 'hasta', 'periodo', 'por_dia'])
+        self.assertFalse(esquema.get('required'), 'todos son opcionales: sin nada, el resumen de hoy')
+        self.assertEqual(self.brian(self.vendedora, 'resumen_de_conversaciones')['periodo'], 'Hoy')
+
     def test_el_reparto_la_vendedora_ve_lo_suyo_y_gerencia_el_equipo(self):
         suyo = self.brian(self.vendedora, 'reparto_de_conversaciones')
         self.assertEqual(suyo['tu']['nombre'], 'Vendedora Prueba')

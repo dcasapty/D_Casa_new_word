@@ -1,7 +1,9 @@
 /**
  * Lo de arriba de la pantalla: la marca de D'CASA, las cifras de hoy (mensajes y horas conectada), el sonido y el BOTÓN
  * ROJO («Pausar la Zona»), que se ve siempre. Con la Zona pausada sale un aviso: la persona no puede reanudar (solo
- * Gerencia), y el aviso se lo dice.
+ * Gerencia), y el aviso se lo dice. Si la pausó sola WhatsApp (bloqueó o limitó el número) el aviso dice por qué, y si
+ * Gerencia reanuda con el número todavía bloqueado sale otro aviso que lo dice claro (nada sale hasta que el puente
+ * se reconecte).
  */
 import { Component, useEnv, useState } from "@odoo/owl";
 import { haySonido } from "./sonido";
@@ -37,6 +39,15 @@ export class ZaAvisoDePausa extends Component {
     }
 }
 
+export class ZaAvisoDeBloqueo extends Component {
+    static template = "dcasa_zona_ataque.AvisoDeBloqueo";
+    static props = ["*"];
+
+    setup() {
+        this.za = useState(useEnv().za);
+    }
+}
+
 export class ZaEncabezado extends Component {
     static template = "dcasa_zona_ataque.Encabezado";
     static components = { ZaBotonRojo };
@@ -51,6 +62,16 @@ export class ZaEncabezado extends Component {
     get saludo() {
         const nombre = String(this.za.usuario?.nombre || "").trim().split(/\s+/)[0];
         return (nombre ? "Hola, " + nombre + ". " : "") + "Esto es lo que más urge.";
+    }
+
+    /** Los primeros mensajes que ya salieron hoy por el QR (día de Panamá): solo el número que da el servidor. */
+    get primerosHoy() {
+        return this.za.estado.primeros_hoy || 0;
+    }
+
+    /** El tope de personas nuevas por día de la Zona, o ``null`` si no hay tope (entonces solo se muestra «N»). */
+    get primerosTope() {
+        return this.za.estado.primeros_por_dia || null;
     }
 
     /** «2.4» (horas con un decimal; «0» si todavía no hay). */

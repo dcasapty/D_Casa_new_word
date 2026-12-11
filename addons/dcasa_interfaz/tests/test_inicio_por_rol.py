@@ -354,22 +354,30 @@ class TestInicioPorRol(VentasCommon):
         self.assertTrue((mia.invoice_ids | ajena.invoice_ids) <= lista)
 
     def test_las_apps_que_no_se_usan_se_vuelven_a_ocultar_en_cada_actualizacion(self):
-        """``-u all`` recarga los menús de Odoo con sus grupos de fábrica; el panel los oculta de nuevo."""
-        from odoo.addons.dcasa_base import MENUS_OCULTOS
-        desarrollador = self.env.ref('base.group_no_one')
-        menus = [self.env.ref(x) for x in MENUS_OCULTOS if self.env.ref(x, raise_if_not_found=False)]
+        """``-u all`` recarga los menús de Odoo con sus grupos de fábrica; el panel los deja otra vez solo para quien
+        los necesita (sin ``base.group_no_one``: todo usuario interno lo tiene y con ``?debug=1`` los vería)."""
+        from odoo.addons.dcasa_base import MENUS_DE_ODOO
+        menus = {self.env.ref(x): grupos for x, grupos in MENUS_DE_ODOO.items()
+                 if self.env.ref(x, raise_if_not_found=False)}
         self.assertTrue(menus)
         for menu in menus:
             menu.group_ids = False                      # como los deja una actualización completa de Odoo
+        self.env.ref('mail.menu_root_discuss').with_context(lang='es_419').name = 'Conversaciones'
         self.env.ref('base.open_module_tree').domain = '[]'
         self.env['dcasa.tablero']._dcasa_configurar_panel()   # lo que corre en cada actualización de dcasa_interfaz
-        for menu in menus:
-            self.assertEqual(menu.group_ids, desarrollador, menu.complete_name)
+        for menu, grupos in menus.items():
+            esperados = self.env['res.groups']
+            for g in grupos:
+                esperados |= self.env.ref(g)
+            self.assertEqual(menu.group_ids, esperados, menu.complete_name)
+            self.assertNotIn(self.env.ref('base.group_no_one'), menu.group_ids, menu.complete_name)
+        self.assertEqual(self.env.ref('mail.menu_root_discuss').with_context(lang='es_419').name, 'Chat interno')
         self.assertIn('to_buy', self.env.ref('base.open_module_tree').domain)
-        # y la vendedora no ve Discuss, Calendario, Tableros ni Aplicaciones
-        visibles = self.env['ir.ui.menu'].with_user(self.vendedora)._visible_menu_ids()
-        for menu in menus:
-            self.assertNotIn(menu.id, visibles, menu.complete_name)
+        # y la vendedora no ve Discuss, Calendario, Tableros ni Aplicaciones, ni en modo desarrollador
+        for debug in (False, True):
+            visibles = self.env['ir.ui.menu'].with_user(self.vendedora)._visible_menu_ids(debug)
+            for menu in menus:
+                self.assertNotIn(menu.id, visibles, f'{menu.complete_name} (debug={debug})')
 
     def test_atajos_de_la_vendedora(self):
         atajos = self.env['dcasa.tablero'].with_user(self.vendedora).obtener_datos()['atajos']

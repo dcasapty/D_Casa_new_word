@@ -304,7 +304,10 @@ class JuanAjustes(models.Model):
         help='Para que no salgan todos juntos, como lo haría un robot.')
     qr_dias_sin_repetir = fields.Integer(
         'Días sin volver a escribirle primero', default=30, tracking=True,
-        help='Si no contestó, no se le vuelve a escribir primero hasta que pasen estos días (las facturas no cuentan).')
+        help='Si no contestó, no se le vuelve a escribir primero hasta que pasen estos días (las facturas no '
+             'cuentan). 0 = sin espera: se le puede volver a escribir cuando quieras. Lo que escribe la Zona de '
+             'Ataque se rige por «Escribir sin esperas ni topes de insistencia» de sus Ajustes (encendido de '
+             'fábrica: no espera estos días).')
 
     # --- Avisos -------------------------------------------------------------------------------------
     responsable_id = fields.Many2one(
@@ -526,8 +529,9 @@ class JuanAjustes(models.Model):
                     'Los primeros mensajes por día van de 1 a %s (0 = sin tope).', MAX_PRIMEROS_POR_DIA))
             if not 0 <= registro.qr_minutos_entre_primeros <= 240:
                 raise ValidationError(self.env._('Los minutos entre un primer mensaje y otro van de 0 a 240.'))
-            if not 1 <= registro.qr_dias_sin_repetir <= 365:
-                raise ValidationError(self.env._('Los días sin volver a escribirle primero van de 1 a 365.'))
+            if not 0 <= registro.qr_dias_sin_repetir <= 365:
+                raise ValidationError(self.env._(
+                    'Los días sin volver a escribirle primero van de 0 a 365 (0 = sin espera).'))
 
     @api.constrains('cotizacion_dias_abierta')
     def _check_cotizacion_dias_abierta(self):

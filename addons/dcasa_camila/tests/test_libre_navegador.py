@@ -133,7 +133,9 @@ EDITAR = """
     previa.querySelector('.o_camila_ver_celular').click();
     await esperar(() => previa.querySelector('.o_camila_marco_celular'), 'la vista de celular');
     await cerrarDialogo();
-    // A cuántos les llega, antes de aprobar.
+    // A cuántos les llega, antes de aprobar (a quién va se calcula aparte: no hace esperar el clic, 2026-12-11).
+    await esperar(() => document.querySelector('.o_camila_publico_n')
+                        && !document.querySelector('.o_camila_calculando'), 'que termine de contar a quién va');
     if (document.querySelector('.o_camila_publico_n').textContent.trim() !== '2') {
         throw new Error('No dice a cuántos les llegaría');
     }
@@ -164,6 +166,9 @@ NUEVA_DE_PUNTOS = """
     if (!document.querySelector('.o_camila_detalle').textContent.includes('Tus puntos')) {
         throw new Error('No dice que es «tus puntos»');
     }
+    // El borrador aparece al instante; a quién va llega enseguida, aparte (2026-12-11).
+    await esperar(() => document.querySelector('.o_camila_publico_n')
+                        && !document.querySelector('.o_camila_calculando'), 'que termine de contar a quién va');
     const elegido = document.querySelector('.o_camila_chip.o_activa[data-chip]');
     if (!elegido || elegido.dataset.chip !== 'para_premio') {
         throw new Error('No va a los socios que pueden usar sus puntos');

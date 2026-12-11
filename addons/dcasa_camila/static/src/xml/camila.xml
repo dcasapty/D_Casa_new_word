@@ -258,7 +258,8 @@
 
                         <!-- A quién va -->
                         <div class="o_camila_bloque o_camila_publico">
-                            <h3 class="o_camila_subtitulo">¿A quién va? <small>(se suman; siempre solo a quien dijo que sí)</small></h3>
+                            <h3 class="o_camila_subtitulo">¿A quién va? <small>(se suman; siempre solo a quien dijo que sí)</small>
+                                <small t-if="state.calculando" class="o_camila_calculando" role="status"> · calculando…</small></h3>
                             <div class="o_camila_chips" role="group" aria-label="Público">
                                 <button t-foreach="publico.chips" t-as="chip" t-key="chip.clave" type="button"
                                         class="o_camila_chip" t-att-class="{ o_activa: chip.activo }"
@@ -268,7 +269,7 @@
                                     <span class="o_camila_chip_n" t-esc="chip.n"/>
                                 </button>
                             </div>
-                            <p class="o_camila_publico_total">
+                            <p t-if="campana.publico" class="o_camila_publico_total">
                                 Le llegaría a <strong class="o_camila_publico_n" t-esc="publico.total"/><t
                                     t-esc="publico.total === 1 ? ' cliente.' : ' clientes.'"/>
                             </p>

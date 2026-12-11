@@ -192,10 +192,17 @@ class TestTiendaConfigurada(TransactionCase):
 @tagged('post_install', '-at_install')
 class TestCheckoutEnLaWeb(HttpCase):
 
-    def test_ficha_con_whatsapp_primero(self):
+    def test_ficha_con_agregar_como_boton_principal_y_sin_boton_de_whatsapp(self):
+        """La dueña (2026-12-11): WhatsApp ya no es un botón de la ficha (queda en el pie, en la franja de avisos y en
+        Andrés). El botón principal es «Agregar…» y los sellos de confianza van debajo de él."""
         producto = self.env['product.template'].create({'name': 'Mesa prueba', 'list_price': 50, 'is_published': True})
         html = self.url_open(producto.website_url).text
-        self.assertLess(html.index('o_dcasa_wa_producto'), html.index('id="add_to_cart"'))
+        self.assertNotIn('o_dcasa_wa_producto', html)
+        self.assertNotIn('Pregunta por este mueble por WhatsApp', html)
+        self.assertEqual(html.count('id="add_to_cart"'), 1)
+        self.assertIn('Agregar al carrito', html)
+        self.assertLess(html.index('id="add_to_cart"'), html.index('o_dcasa_sellos'),
+                        'los sellos de confianza van debajo del botón de comprar')
         self.assertIn('lang="es', html)
 
     def test_sin_boton_flotante_en_el_carrito(self):

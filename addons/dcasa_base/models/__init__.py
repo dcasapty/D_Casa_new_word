@@ -12,6 +12,7 @@ from . import campos_contables
 from . import stock_quant
 from . import utilidad
 from . import humo
+from . import calentar
 from . import cobros
 from . import aviso_vendedora
 from . import costos_cerrados
@@ -20,3 +21,4 @@ from . import nombres_cliente
 from . import venta_online
 from . import exportar
 from . import enlace_factura
+from . import ir_ui_menu

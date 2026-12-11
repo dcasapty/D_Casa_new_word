@@ -9,6 +9,8 @@ from . import herramientas_generales, herramientas_ventas, herramientas_catalogo
     herramientas_decisiones
 # Brian al día (2026-11-06): las pantallas propias, Sofía y Meta (módulos que dcasa_brian no exige).
 from . import herramientas_pantallas, herramientas_asistentes, herramientas_meta
+# Chat interno entre los asistentes de IA y la persona (2026-12-10): el canal «#Agente de Programacion».
+from . import herramientas_chat_interno
 # Agentes de IA por el MCP: pausar y reanudar (2026-12-06, contrato C3 de docs/ZONA_DE_ATAQUE.md).
 from . import herramientas_agentes
 # Pantalla «Agentes de IA»: crear, ver y quitar agentes y sus llaves (2026-12-06).

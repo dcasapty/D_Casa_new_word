@@ -22,7 +22,8 @@ patch(DcasaMarketing.prototype, {
             return;
         }
         try {
-            const panel = await this.orm.call("dcasa.camila", "nueva", [{ tema, productos }]);
+            // Sin esperar a la IA: el borrador nace al instante y Camila le pide su texto al abrirse (ia_despues).
+            const panel = await this.orm.call("dcasa.camila", "nueva", [{ tema, productos, ia_despues: true, ligero: true }]);
             await this.action.doAction({
                 type: "ir.actions.client",
                 tag: "dcasa_camila.panel",
@@ -49,7 +50,8 @@ patch(DcasaMovimiento.prototype, {
             return;
         }
         try {
-            const panel = await this.orm.call("dcasa.camila", "nueva", [{ tema, productos }]);
+            // Sin esperar a la IA: el borrador nace al instante y Camila le pide su texto al abrirse (ia_despues).
+            const panel = await this.orm.call("dcasa.camila", "nueva", [{ tema, productos, ia_despues: true, ligero: true }]);
             await this.action.doAction({
                 type: "ir.actions.client",
                 tag: "dcasa_camila.panel",

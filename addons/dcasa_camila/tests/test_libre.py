@@ -86,7 +86,7 @@ class TestCorreoLibre(LibreComun):
         arbol = lxml_html.fromstring(cuerpo)
         # El marco de la marca: el logo, la banda azul con el título, el pie con los datos de la empresa y la baja.
         (logo, foto) = list(arbol.iter('img'))
-        self.assertEqual(logo.get('src'), 'https://tienda.example.com/dcasa_base/static/img/logo.png')
+        self.assertEqual(logo.get('src'), 'https://tienda.example.com/dcasa_base/static/img/logo_correo.png')
         (titulo,) = arbol.iter('h1')
         self.assertEqual(titulo.text_content().strip(), 'Renueva tu sala')
         self.assertTrue(any('#1340b1' in estilo(td) for td in titulo.iterancestors('td')))

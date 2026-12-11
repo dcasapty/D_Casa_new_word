@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El ajuste de la alerta de «caso sin atender»: va en su propia vista para no tocar la de los demás ajustes. -->
+    <record id="vista_za_ajustes_form_alerta" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.alerta</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='senales_extra']/.." position="before">
+                <group string="Avisos a la persona de la Zona">
+                    <field name="horas_alerta_sin_atender"/>
+                    <div class="text-muted" colspan="2">Si un caso que le tocó a una persona lleva más de estas horas sin
+                        que ella (o su agente de IA) haga nada con él, le llega un aviso una sola vez por caso: una tarea
+                        en Odoo y, si tiene su Telegram vinculado, un mensaje. 24 horas de fábrica; 0 = no avisa.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

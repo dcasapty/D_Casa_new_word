@@ -35,3 +35,8 @@ from . import cliente_propio, lote_sofia, web_reglas, web_sofia
 from . import comprobante_pantalla
 # La puesta en marcha: qué falta llenar o encender para que cada cosa funcione (solo lectura; va al final: lee de todo).
 from . import puesta_en_marcha
+# Mejoras de la Zona (2026-12-11): la ficha del caso en una consulta (herramienta MCP ``ficha_del_caso``) y la alerta de
+# «caso sin atender» (ajuste, marca por caso y cron). Van al final: leen de todo lo anterior.
+from . import ajustes_alerta, ficha_caso, herramientas_za_ficha, caso_alerta
+# El revisor de precios del borrador (marca el precio que no coincide con la cotización ni con el catálogo de hoy).
+from . import revisor_precios

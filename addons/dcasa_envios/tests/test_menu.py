@@ -24,8 +24,10 @@ class TestMenuEnvios(TransactionCase):
         raiz = self.env.ref('dcasa_contabilidad.menu_envios_root')
         self.assertFalse(self.env.ref('dcasa_contabilidad.menu_envios_en_desarrollo').active)
         hijos = raiz.child_id.sorted('sequence')
-        self.assertEqual(hijos.mapped('name'), ['Calculadora', 'Lugares', 'Tarifa', 'Promoción de envío',
-                                                'Envíos por pagar', 'Ajustes de envíos por pagar'])
+        # Los seis de este módulo van primero; otros módulos (dcasa_choferes: «Entregas de los choferes» y «Choferes»)
+        # cuelgan sus menús después.
+        self.assertEqual(hijos.mapped('name')[:6], ['Calculadora', 'Lugares', 'Tarifa', 'Promoción de envío',
+                                                    'Envíos por pagar', 'Ajustes de envíos por pagar'])
         calculadora = self.env.ref('dcasa_envios.menu_envios_calculadora')
         self.assertEqual(calculadora.action, self.env.ref('dcasa_envios.accion_calculadora'))
         self.assertEqual(calculadora.action.tag, 'dcasa_envios.calculadora')

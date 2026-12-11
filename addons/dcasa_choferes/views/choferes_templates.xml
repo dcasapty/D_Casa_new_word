@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Mis entregas» (controllers/main.py): la pantalla móvil de los choferes. Una página por pantalla, sin script (los
+         formularios son formularios), sin el sitio ni el panel de Odoo. Marca: azul #1340B1 y amarillo #FED00F (el amarillo
+         solo sobre el azul), Anton / Oswald / Inter, plano (sin degradados ni sombras). Estilos con el nonce de la CSP.
+         De ningún dato de la lista blanca (motor/reglas.py) sale dinero, factura, chat ni el número de la venta. -->
+
+    <template id="chofer_base" name="Mis entregas: la página">&lt;!DOCTYPE html&gt;
+<html lang="es">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="robots" content="noindex, nofollow"/>
+    <meta name="referrer" content="no-referrer"/>
+    <meta name="theme-color" content="#1340B1"/>
+    <meta t-if="refrescar" http-equiv="refresh" t-att-content="refrescar"/>
+    <title><t t-out="titulo"/> · Mis entregas</title>
+    <style t-att-nonce="nonce"><![CDATA[
+        @font-face { font-family: 'Anton'; font-weight: 400; font-display: swap;
+                     src: url('/dcasa_interfaz/static/src/fonts/Anton-Regular.ttf') format('truetype'); }
+        @font-face { font-family: 'Oswald'; font-weight: 400; font-display: swap;
+                     src: url('/web/static/fonts/google/Oswald/Oswald-Regular.ttf') format('truetype'); }
+        @font-face { font-family: 'Oswald'; font-weight: 600; font-display: swap;
+                     src: url('/web/static/fonts/google/Oswald/Oswald-SemiBold.ttf') format('truetype'); }
+        @font-face { font-family: 'Inter'; font-weight: 400 700; font-display: swap;
+                     src: url('/website_dcasa/static/src/fonts/inter-latin-var.woff2') format('woff2'); }
+        :root { --azul: #1340B1; --amarillo: #FED00F; --navy: #0B2160; --tinta: #1B2540; --gris: #55607A;
+                --borde: #D6DEF3; --claro: #EEF2FC; --rojo: #A3201A; --rojo-claro: #FBEAE9; }
+        *, *::before, *::after { box-sizing: border-box; }
+        html { -webkit-text-size-adjust: 100%; }
+        body { margin: 0; background: #fff; color: var(--tinta); overflow-wrap: anywhere;
+               font: 16px/1.45 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+        .caja { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+        .cab { background: var(--azul); color: #fff; padding: 16px 0 18px; }
+        .cab .fila { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .marca { margin: 0 0 4px; font-family: Oswald, 'Arial Narrow', sans-serif; font-size: .85rem;
+                 text-transform: uppercase; letter-spacing: .05em; }
+        h1 { margin: 0; font-family: Anton, Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 2rem;
+             line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
+        h2 { margin: 0 0 8px; font-family: Oswald, 'Arial Narrow', sans-serif; font-weight: 600; font-size: 1.25rem;
+             line-height: 1.2; color: var(--navy); }
+        .hola { margin: 6px 0 0; font-size: .95rem; }
+        .salir { margin: 0; }
+        .salir button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #fff; cursor: pointer;
+                        font: 600 .95rem Inter, sans-serif; text-decoration: underline; }
+        main.caja { padding-top: 16px; padding-bottom: 32px; }
+        .aviso { margin: 0 0 14px; padding: 12px 14px; border-left: 4px solid var(--azul); background: var(--claro);
+                 color: var(--navy); font-weight: 600; }
+        .aviso.error { border-left-color: var(--rojo); background: var(--rojo-claro); color: var(--rojo); }
+        .vacio { margin: 0 0 16px; color: var(--gris); }
+        .seccion { margin: 24px 0 10px; font-family: Oswald, 'Arial Narrow', sans-serif; font-weight: 600;
+                   font-size: 1.1rem; text-transform: uppercase; letter-spacing: .04em; color: var(--azul); }
+        .tarjeta { margin: 0 0 12px; padding: 14px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; }
+        .tarjeta.mia { border: 2px solid var(--azul); }
+        .num { margin: 0 0 2px; color: var(--gris); font-size: .85rem; font-weight: 600; letter-spacing: .04em; }
+        .zona { margin: 0; color: var(--navy); font-family: Oswald, 'Arial Narrow', sans-serif; font-weight: 600;
+                font-size: 1.35rem; line-height: 1.2; }
+        .dato { margin: 4px 0 0; color: var(--azul); font-weight: 600; }
+        .tit-prod { margin-top: 14px; }
+        .prod { margin: 10px 0 0; padding: 0; list-style: none; }
+        .prod li { padding: 4px 0; border-top: 1px solid var(--borde); }
+        .prod li:first-child { border-top: 0; }
+        .prod b { color: var(--navy); }
+        .boton { display: block; width: 100%; min-height: 48px; margin: 12px 0 0; padding: 12px 16px; border: 0;
+                 border-radius: 4px; background: var(--azul); color: #fff; cursor: pointer; text-align: center;
+                 text-decoration: none; font: 600 1.05rem/1.2 Oswald, 'Arial Narrow', sans-serif;
+                 text-transform: uppercase; letter-spacing: .03em; }
+        .boton:hover { background: var(--navy); }
+        /* El anillo de foco sobre fondo blanco es azul oscuro (el amarillo nunca toca el blanco); sobre el azul, blanco. */
+        .boton:focus-visible, .campo:focus-visible, summary:focus-visible, .atras:focus-visible {
+            outline: 3px solid var(--navy); outline-offset: 2px; }
+        .salir button:focus-visible, .hero .campo:focus-visible { outline-color: #fff; }
+        .boton.contorno { background: #fff; color: var(--azul); border: 2px solid var(--azul); }
+        .boton.contorno:hover { background: var(--claro); }
+        .boton.aviso-wa { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
+        .campo { display: block; width: 100%; min-height: 48px; padding: 12px; border: 1px solid var(--borde);
+                 border-radius: 4px; background: #fff; color: var(--navy); font: inherit; font-size: 1.1rem; }
+        textarea.campo { min-height: 84px; resize: vertical; }
+        label { display: block; margin: 12px 0 6px; font-family: Oswald, 'Arial Narrow', sans-serif; font-weight: 600;
+                font-size: 1.05rem; }
+        /* Entrar: un bloque azul; ahí sí va el botón amarillo (el amarillo solo sobre el azul). */
+        .hero { background: var(--azul); color: #fff; padding: 20px 16px 24px; border-radius: 6px; }
+        .hero label { margin-top: 0; }
+        .hero label + .campo { margin-bottom: 14px; }
+        .hero .boton { background: var(--amarillo); color: var(--navy); }
+        .hero .boton:hover { background: #fff; }
+        .hero .boton:focus-visible { outline-color: #fff; }
+        .hero .ayuda { margin: 12px 0 0; font-size: .9rem; }
+        /* La barra azul de abajo con el botón amarillo (tomar el pedido). */
+        .barra { position: sticky; bottom: 0; margin: 20px -16px -32px; padding: 12px 16px; background: var(--azul); color: #fff; }
+        .barra p { margin: 0 0 8px; font-size: .9rem; }
+        .barra .boton { margin: 0; background: var(--amarillo); color: var(--navy); }
+        .barra .boton:hover { background: #fff; }
+        .barra .boton:focus-visible { outline-color: #fff; }
+        .corredores { margin: 0 0 14px; padding: 10px 14px; background: var(--azul); color: #fff; }
+        .corredores b { display: block; color: var(--amarillo); font: 600 1.05rem/1.2 Oswald, Inter, sans-serif; }
+        .ojo { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid var(--rojo); background: var(--rojo-claro);
+               color: var(--rojo); font-weight: 600; }
+        .fila-datos { margin: 8px 0 0; }
+        .fila-datos dt { color: var(--gris); font-size: .85rem; font-weight: 600; }
+        .fila-datos dd { margin: 0 0 6px; color: var(--navy); font-weight: 600; font-size: 1.05rem; }
+        .casa { display: block; width: 100%; max-height: 260px; margin: 10px 0 0; border-radius: 4px; object-fit: cover; }
+        details { margin: 0 0 10px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; }
+        summary { min-height: 52px; padding: 14px; cursor: pointer; font: 600 1.1rem/1.2 Oswald, 'Arial Narrow', sans-serif;
+                  color: var(--navy); text-transform: uppercase; letter-spacing: .03em; list-style-position: inside; }
+        details[open] summary { border-bottom: 1px solid var(--borde); }
+        details form { padding: 0 14px 14px; }
+        details p.ayuda { margin: 12px 0 0; color: var(--gris); font-size: .92rem; }
+        .atras { display: inline-block; min-height: 44px; margin: 0 0 8px; padding: 10px 0; color: var(--azul);
+                 font-weight: 600; text-decoration: none; }
+        .historial { margin: 0; padding: 0; list-style: none; }
+        .historial li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0;
+                        border-top: 1px solid var(--borde); }
+        .historial .res { color: var(--navy); font-weight: 600; text-align: right; }
+        .pie { padding-top: 16px; padding-bottom: 24px; color: var(--gris); font-size: .8rem; }
+        @media (min-width: 720px) { h1 { font-size: 2.4rem; } }
+    ]]></style>
+</head>
+<body>
+    <header class="cab">
+        <div class="caja">
+            <div class="fila">
+                <div>
+                    <p class="marca">D'CASA Panamá · choferes</p>
+                    <h1>Mis entregas</h1>
+                    <p class="hola" t-if="chofer">Hola, <t t-out="chofer.name"/></p>
+                </div>
+                <form class="salir" t-if="chofer" method="post" action="/choferes/salir">
+                    <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                    <button type="submit">Salir</button>
+                </form>
+            </div>
+        </div>
+    </header>
+    <main class="caja">
+        <p t-if="aviso" t-att-class="'aviso error' if aviso.get('tipo') == 'error' else 'aviso'" role="status">
+            <t t-out="aviso.get('texto')"/></p>
+        <t t-out="0"/>
+    </main>
+    <footer class="caja pie">Solo para choferes de D'CASA. Si algo no funciona, habla con la tienda.</footer>
+</body>
+</html>
+    </template>
+
+    <!-- Entrar con celular y PIN. -->
+    <template id="chofer_entrar" name="Mis entregas: entrar">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo">Entrar</t>
+            <form class="hero" method="post" action="/choferes/entrar" novalidate="novalidate">
+                <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                <p t-if="error" class="aviso error" role="alert"><t t-out="error"/></p>
+                <label for="celular">Tu celular</label>
+                <input id="celular" class="campo" type="tel" name="celular" inputmode="numeric" autocomplete="tel"
+                       maxlength="20" placeholder="6123-4567" t-att-value="celular"/>
+                <label for="pin">Tu PIN</label>
+                <input id="pin" class="campo" type="password" name="pin" inputmode="numeric" autocomplete="current-password"
+                       maxlength="6" placeholder="6 números"/>
+                <button class="boton" type="submit">Entrar</button>
+                <p class="ayuda">¿No tienes PIN o lo olvidaste? Pídele uno nuevo a la tienda.</p>
+            </form>
+        </t>
+    </template>
+
+    <!-- Elegir el PIN (obligatorio con uno temporal). -->
+    <template id="chofer_pin" name="Mis entregas: elegir el PIN">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo">Tu PIN</t>
+            <h2 t-if="temporal">Elige tu PIN</h2>
+            <h2 t-else="">Cambiar tu PIN</h2>
+            <p t-if="temporal">El que te dieron en la tienda era temporal. Escoge uno de 6 números que solo tú sepas.</p>
+            <form method="post" action="/choferes/pin" novalidate="novalidate">
+                <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                <p t-if="error" class="aviso error" role="alert"><t t-out="error"/></p>
+                <t t-if="not temporal">
+                    <label for="pin_actual">Tu PIN de ahora</label>
+                    <input id="pin_actual" class="campo" type="password" name="pin_actual" inputmode="numeric"
+                           autocomplete="current-password" maxlength="6"/>
+                </t>
+                <label for="pin_nuevo">PIN nuevo</label>
+                <input id="pin_nuevo" class="campo" type="password" name="pin" inputmode="numeric"
+                       autocomplete="new-password" maxlength="6" placeholder="6 números"/>
+                <label for="pin_nuevo2">Repite el PIN nuevo</label>
+                <input id="pin_nuevo2" class="campo" type="password" name="pin2" inputmode="numeric"
+                       autocomplete="new-password" maxlength="6"/>
+                <button class="boton" type="submit">Guardar mi PIN</button>
+            </form>
+            <a t-if="not temporal" class="atras" href="/choferes/entregas">← Volver</a>
+        </t>
+    </template>
+
+    <!-- Lo que se ve de un pedido antes de tomarlo (y en la lista): sin dirección, teléfono, nombre ni dinero. -->
+    <template id="chofer_tarjeta" name="Mis entregas: tarjeta de un pedido">
+        <article t-att-class="'tarjeta mia' if mia else 'tarjeta'">
+            <p class="num"><t t-out="p['numero']"/></p>
+            <p class="zona"><t t-out="p['zona'] or 'Zona por confirmar'"/></p>
+            <p class="dato" t-if="p.get('km')"><t t-out="p['km']"/> desde la tienda</p>
+            <p class="dato" t-if="p.get('fecha')">Prometido para el <t t-out="p['fecha']"/></p>
+            <ul class="prod" aria-label="Qué lleva">
+                <li t-foreach="p['productos'][:3]" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
+                <li t-if="len(p['productos']) > 3">y <t t-out="len(p['productos']) - 3"/> más</li>
+            </ul>
+            <a class="boton" t-att-href="'/choferes/entrega/' + p['codigo']"><t t-out="boton"/></a>
+        </article>
+    </template>
+
+    <!-- La lista: lo que llevo, lo disponible y lo que cerré hace poco. Se refresca sola cada minuto. -->
+    <template id="chofer_lista" name="Mis entregas: la lista">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo">Mis entregas</t>
+            <h2 class="seccion" t-if="mias">Lo que llevas</h2>
+            <t t-foreach="mias" t-as="p">
+                <t t-call="dcasa_choferes.chofer_tarjeta">
+                    <t t-set="mia" t-value="True"/>
+                    <t t-set="boton">Abrir: adónde llevarlo</t>
+                </t>
+            </t>
+            <h2 class="seccion">Pedidos disponibles</h2>
+            <p class="vacio" t-if="not disponibles">Por ahora no hay pedidos listos para salir. Esta pantalla se actualiza sola.</p>
+            <t t-foreach="disponibles" t-as="p">
+                <t t-call="dcasa_choferes.chofer_tarjeta">
+                    <t t-set="mia" t-value="False"/>
+                    <t t-set="boton">Ver este pedido</t>
+                </t>
+            </t>
+            <t t-if="cerradas">
+                <h2 class="seccion">Lo que cerraste hace poco</h2>
+                <ul class="historial">
+                    <li t-foreach="cerradas" t-as="p">
+                        <span><b t-out="p['numero']"/><br/><t t-out="p['zona'] or 'Zona por confirmar'"/></span>
+                        <span class="res"><t t-out="p['estado_texto']"/></span>
+                    </li>
+                </ul>
+            </t>
+            <form method="get" action="/choferes/entregas"><button class="boton contorno" type="submit">Actualizar ahora</button></form>
+            <a class="atras" href="/choferes/pin">Cambiar mi PIN</a>
+        </t>
+    </template>
+
+    <!-- Un pedido disponible: lo que lleva y adónde (la zona); para ver la dirección y el teléfono hay que tomarlo. -->
+    <template id="chofer_previa" name="Mis entregas: un pedido disponible">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo" t-value="pedido['numero']"/>
+            <a class="atras" href="/choferes/entregas">← Mis entregas</a>
+            <article class="tarjeta">
+                <p class="num"><t t-out="pedido['numero']"/></p>
+                <p class="zona"><t t-out="pedido['zona'] or 'Zona por confirmar'"/></p>
+                <p class="dato" t-if="pedido.get('km')"><t t-out="pedido['km']"/> desde la tienda</p>
+                <p class="dato" t-if="pedido.get('fecha')">Prometido para el <t t-out="pedido['fecha']"/></p>
+                <h2 class="tit-prod">Qué lleva</h2>
+                <ul class="prod">
+                    <li t-foreach="pedido['productos']" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
+                </ul>
+            </article>
+            <div class="barra">
+                <form method="post" t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/tomar'">
+                    <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                    <p>La dirección y el teléfono del cliente los ves cuando tomas el pedido.</p>
+                    <button class="boton" type="submit">Tomar este pedido</button>
+                </form>
+            </div>
+        </t>
+    </template>
+
+    <!-- Un pedido que llevo: adónde ir, a quién avisar y cómo salió. -->
+    <template id="chofer_pedido" name="Mis entregas: un pedido que llevo">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo" t-value="pedido['numero']"/>
+            <a class="atras" href="/choferes/entregas">← Mis entregas</a>
+            <p t-if="error" class="aviso error" role="alert"><t t-out="error"/></p>
+            <article class="tarjeta mia">
+                <p class="num"><t t-out="pedido['numero']"/></p>
+                <p class="zona"><t t-out="pedido['zona'] or 'Zona por confirmar'"/></p>
+                <p class="dato" t-if="pedido.get('km')"><t t-out="pedido['km']"/> desde la tienda</p>
+                <p class="dato" t-if="pedido.get('fecha')">Prometido para el <t t-out="pedido['fecha']"/></p>
+                <ul class="prod" aria-label="Qué lleva">
+                    <li t-foreach="pedido['productos']" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
+                </ul>
+            </article>
+
+            <h2 class="seccion">Adónde</h2>
+            <p class="corredores" role="note"><b>Ruta sin corredores</b>Activa «Evitar peajes» en tu teléfono antes de salir.</p>
+            <p class="ojo" t-if="not pedido.get('tiene_punto')">⚠ Sin punto en el mapa: llama antes de salir.</p>
+            <p class="ojo" t-elif="not pedido.get('confiable')">⚠ Punto aproximado<t t-if="pedido.get('origen_punto')"> (<t t-out="pedido['origen_punto']"/>)</t>: llama para confirmarlo.</p>
+            <article class="tarjeta">
+                <dl class="fila-datos">
+                    <dt t-if="pedido.get('cliente')">Cliente</dt>
+                    <dd t-if="pedido.get('cliente')"><t t-out="pedido['cliente']"/></dd>
+                    <dt t-if="pedido.get('direccion')">Dirección</dt>
+                    <dd t-if="pedido.get('direccion')"><t t-out="pedido['direccion']"/></dd>
+                    <dt t-if="pedido.get('referencia')">Cómo reconocer el sitio</dt>
+                    <dd t-if="pedido.get('referencia')"><t t-out="pedido['referencia']"/></dd>
+                    <dt t-if="pedido.get('recibe')">Quién recibe</dt>
+                    <dd t-if="pedido.get('recibe')"><t t-out="pedido['recibe']"/></dd>
+                    <dt t-if="pedido.get('nota_venta')">Nota del pedido</dt>
+                    <dd t-if="pedido.get('nota_venta')"><t t-out="pedido['nota_venta']"/></dd>
+                    <dt t-if="pedido.get('telefono')">Teléfono</dt>
+                    <dd t-if="pedido.get('telefono')"><t t-out="pedido['telefono']"/></dd>
+                    <dt t-if="pedido.get('respaldo')">Otro teléfono</dt>
+                    <dd t-if="pedido.get('respaldo')"><t t-out="pedido['respaldo']"/></dd>
+                </dl>
+                <a t-if="pedido.get('waze')" class="boton" t-att-href="pedido['waze']" rel="noopener noreferrer">Abrir en Waze</a>
+                <a t-if="pedido.get('google')" class="boton contorno" t-att-href="pedido['google']" rel="noopener noreferrer">Abrir en Google Maps</a>
+                <a t-if="pedido.get('sin_punto')" class="boton contorno" t-att-href="pedido['sin_punto']" rel="noopener noreferrer">Buscar la dirección en Google Maps</a>
+                <a t-if="pedido.get('telefono_tel')" class="boton contorno" t-att-href="'tel:' + pedido['telefono_tel']">Llamar<t t-if="pedido.get('cliente')"> a <t t-out="pedido['cliente']"/></t></a>
+                <a t-if="pedido.get('avisar_llegue')" class="boton aviso-wa" t-att-href="pedido['avisar_llegue']" rel="noopener noreferrer">Avisar que llegué (WhatsApp)</a>
+                <a t-if="pedido.get('respaldo_tel')" class="boton contorno" t-att-href="'tel:' + pedido['respaldo_tel']">Llamar al otro teléfono</a>
+                <a t-if="pedido.get('respaldo_whatsapp')" class="boton aviso-wa" t-att-href="pedido['respaldo_whatsapp']" rel="noopener noreferrer">Avisar al otro teléfono (WhatsApp)</a>
+                <img t-if="pedido.get('foto_casa')" class="casa" alt="Foto de la casa"
+                     t-att-src="'/choferes/entrega/' + pedido['codigo'] + '/fachada'"/>
+            </article>
+
+            <h2 class="seccion">¿Cómo salió?</h2>
+            <t t-foreach="resultados.items()" t-as="r">
+                <details t-att-open="'open' if abierto == r[0] else None">
+                    <summary><t t-out="r[1]['texto']"/></summary>
+                    <form method="post" enctype="multipart/form-data" t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/marcar'">
+                        <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                        <input type="hidden" name="resultado" t-att-value="r[0]"/>
+                        <p class="ayuda"><t t-out="r[1]['ayuda']"/></p>
+                        <label t-att-for="'nota_' + r[0]"><t t-if="r[1]['nota_obligatoria']">Qué pasó</t><t t-else="">Nota (si quieres)</t></label>
+                        <textarea class="campo" t-att-id="'nota_' + r[0]" name="nota" maxlength="500"
+                                  t-att-required="'required' if r[1]['nota_obligatoria'] else None"><t t-if="abierto == r[0]" t-out="nota"/></textarea>
+                        <label t-att-for="'foto_' + r[0]">Foto (si quieres)</label>
+                        <input class="campo" type="file" name="foto" accept="image/*" t-att-id="'foto_' + r[0]" capture="environment"/>
+                        <button class="boton" type="submit">Marcar: <t t-out="r[1]['texto']"/></button>
+                    </form>
+                </details>
+            </t>
+        </t>
+    </template>
+
+    <!-- Un pedido que ya cerré (sin dirección ni teléfono). -->
+    <template id="chofer_cerrada" name="Mis entregas: un viaje cerrado">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo" t-value="pedido['numero']"/>
+            <a class="atras" href="/choferes/entregas">← Mis entregas</a>
+            <article class="tarjeta">
+                <p class="num"><t t-out="pedido['numero']"/></p>
+                <p class="zona"><t t-out="pedido['zona'] or 'Zona por confirmar'"/></p>
+                <p class="dato"><t t-out="pedido['estado_texto']"/></p>
+                <p class="vacio">Por tu seguridad y la del cliente, la dirección y el teléfono ya no se ven.</p>
+            </article>
+        </t>
+    </template>
+
+    <template id="chofer_no_hay" name="Mis entregas: no está">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo">No está</t>
+            <h2>Ese pedido ya no está</h2>
+            <p>Puede que otro chofer lo tomara o que ya no haga falta. Mira la lista.</p>
+            <a class="boton" href="/choferes/entregas">Ir a mis entregas</a>
+        </t>
+    </template>
+
+    <template id="chofer_tope" name="Mis entregas: muchos intentos">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo">Un momento</t>
+            <h2>Un momento</h2>
+            <p>Hiciste muchos intentos seguidos. Espera un minuto y vuelve a intentar.</p>
+            <a class="boton" href="/choferes">Reintentar</a>
+        </t>
+    </template>
+</odoo>

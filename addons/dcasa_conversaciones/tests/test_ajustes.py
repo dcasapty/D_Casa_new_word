@@ -195,6 +195,14 @@ class TestAjustesEditables(JuanCase):
             with self.subTest(valores=valores), self.assertRaises(ValidationError):
                 self.ajustes.write(valores)
 
+    def test_los_dias_sin_repetir_del_qr_aceptan_cero_que_es_sin_espera(self):
+        self.ajustes.qr_dias_sin_repetir = 0
+        self.ajustes.qr_dias_sin_repetir = 365
+        for malo in (-1, 366):
+            with self.subTest(dias=malo), self.assertRaises(ValidationError):
+                self.ajustes.qr_dias_sin_repetir = malo
+        self.assertIn('0 = sin espera', self.ajustes._fields['qr_dias_sin_repetir'].help)
+
     def test_el_seguimiento_nunca_pasa_de_dos(self):
         self.ajustes.seguimiento_maximo = 1
         self.ajustes.seguimiento_maximo = 0

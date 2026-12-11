@@ -17,6 +17,10 @@ _logger = logging.getLogger(__name__)
 VIVA_SEGUNDOS = 50
 # «Escribiendo» dura lo que se tarda en pedir el siguiente aviso al teclear (la pantalla avisa cada 4 s).
 ESCRIBIENDO_SEGUNDOS = 8
+# Un pulso que no cambia nada y llega a menos de esto del anterior (dos pestañas de la misma persona, un doble disparo
+# al abrir la pantalla) no vuelve a escribir en la base: con 20 s entre pulsos de cada pantalla, nunca recorta un pulso
+# de verdad, y 10 s son mucho menos que los 50 de ``VIVA_SEGUNDOS``.
+ESCRITURA_MINIMA_SEGUNDOS = 10
 CANAL_BUS = 'dcasa_conversaciones/evento'
 
 
@@ -47,9 +51,14 @@ class DcasaPresencia(models.Model):
         # de ventas aunque nada cambiara (incidente 9, 2026-12-08: era lo que más servidor gastaba de la pantalla).
         ya_sabian = bool(fila) and fila.visto_en >= ahora - timedelta(seconds=VIVA_SEGUNDOS)
         escribia = bool(fila.escribe_hasta) if fila else False
+        escribe = bool(escribiendo and conversacion)
+        sin_cambios = ya_sabian and anterior == (conversacion.id or None) and not escribe and not escribia
+        if sin_cambios and fila.visto_en >= ahora - timedelta(seconds=ESCRITURA_MINIMA_SEGUNDOS):
+            # Nada cambió y el pulso anterior es de hace nada: ni se escribe ni se avisa (solo se devuelve el mapa).
+            return self._mapa(excepto=usuario, para=usuario)
         valores = {
             'conversacion_id': conversacion.id or False, 'visto_en': ahora,
-            'escribe_hasta': ahora + timedelta(seconds=ESCRIBIENDO_SEGUNDOS) if escribiendo and conversacion else False,
+            'escribe_hasta': ahora + timedelta(seconds=ESCRIBIENDO_SEGUNDOS) if escribe else False,
         }
         if fila:
             fila.write(valores)
@@ -59,8 +68,7 @@ class DcasaPresencia(models.Model):
                     self.sudo().create({'usuario_id': usuario.id, **valores})
             except IntegrityError:   # otra pestaña de la misma persona se adelantó
                 self.sudo().search([('usuario_id', '=', usuario.id)], limit=1).write(valores)
-        escribe = bool(valores['escribe_hasta'])
-        if not (ya_sabian and anterior == (conversacion.id or None) and not escribe and not escribia):
+        if not sin_cambios:
             self._avisar(usuario, conversacion.id or None, anterior, escribe)
         return self._mapa(excepto=usuario, para=usuario)
 

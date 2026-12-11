@@ -1,5 +1,6 @@
 """El combo de la campaña en la tienda en línea (la dueña, 2026-12-10): el carrito lo cobra y la ficha de la cama lo
-ofrece con «Te ahorras», como la cotización de una vendedora.
+ofrece con «Te ahorras», como la cotización de una vendedora. (La ficha con el selector «Solo la cama» / «Cama +
+colchón» y sus estados están en test_combo_web_selector.py.)
 
 Datos inventados (los de test_combo_de_campana): cama king 400 → 385 en campaña; su combo de la campaña con el colchón
 king SIN precio en combo (280 suelto) es de 600, así que el colchón va a 215 y el cliente ahorra 65.
@@ -7,7 +8,6 @@ king SIN precio en combo (280 suelto) es de 600, así que el colchón va a 215 y
 import re
 from datetime import timedelta
 from unittest.mock import patch
-from urllib.parse import unquote
 
 from odoo import Command, fields
 from odoo.tests import HttpCase, tagged
@@ -255,13 +255,19 @@ class TestComboWebFicha(ComboWebCommon):
                          (TOTAL, CAMPANA_CAMA + SUELTO, AHORRO))
         self.assertTrue(colchon['agregable'])
         self.assertTrue(combo['agregable'])
+        self.assertEqual(combo['estado'], 'disponible')
+        self.assertTrue(colchon['hay_ahorro'], 'el ahorro es mayor que cero y las piezas sueltas cuestan más')
+        # Los textos del botón los escribe el servidor, con el monto de cada opción.
+        self.assertIn(combo['cama_precio_texto'], combo['boton_cama'])
+        self.assertIn(colchon['total_texto'], colchon['boton_texto'])
+        self.assertNotIn('whatsapp', combo, 'la ficha ya no lleva el enlace de WhatsApp del combo')
         # «Otro colchón»: los de su medida que no entran, a su precio y sin ahorro.
         otro = next(o for o in combo['otros'] if o['id'] == self.colchon_king.id)
         self.assertEqual((otro['precio'], otro['total'], otro['ahorro']),
                          (NORMAL_KING, CAMPANA_CAMA + NORMAL_KING, 0.0))
+        self.assertFalse(otro['hay_ahorro'], 'con otro colchón no hay ahorro que decir')
         self.assertNotIn(self.colchon_sin.id, [o['id'] for o in combo['otros']])
         self.assertNotIn(self.colchon_queen.id, [o['id'] for o in combo['otros']], 'solo los de su medida')
-        self.assertIn(f'{combo["nombre"]}: ', unquote(combo['whatsapp']), 'WhatsApp con el nombre del combo')
         # El ahorro de la ficha es el del carrito.
         orden = self.carrito(self.cama_king, self.colchon_sin)
         self.assertEqual(self.linea(orden, self.colchon_sin).dcasa_combo_ahorro, colchon['ahorro'])
@@ -277,8 +283,9 @@ class TestComboWebFicha(ComboWebCommon):
     def test_lo_que_no_se_puede_agregar_sale_sin_boton(self):
         self.colchon_sin.product_tmpl_id.website_published = False
         combo = self.cama_king._dcasa_combo_web(self.sitio, self.tarifa)
-        self.assertFalse(combo['colchones'][0]['agregable'], 'sin publicar: solo por WhatsApp')
+        self.assertFalse(combo['colchones'][0]['agregable'], 'sin publicar: no se agrega desde la ficha')
         self.assertFalse(combo['agregable'])
+        self.assertEqual(combo['estado'], 'no_agregable', 'no es que se haya agotado: solo no se agrega desde aquí')
 
 
 @tagged('post_install', '-at_install', 'combo_web')
@@ -303,13 +310,15 @@ class TestComboWebTienda(ComboWebCommon, HttpCase):
     def test_la_ficha_ofrece_el_combo_y_el_boton_agrega_las_dos_piezas(self):
         html = self.ficha()
         self.assertIn('o_dcasa_combo_web', html)
-        self.assertIn('Agregar el combo al carrito', html)
-        self.assertIn('Escríbenos por WhatsApp', html)
+        self.assertIn('Solo la cama', html)
+        self.assertIn('Cama + colchón', html)
+        self.assertIn('Llevas:', html)
         self.assertIn('Te ahorras', html)
         self.assertIn(f'{AHORRO:,.2f}', html)
         self.assertIn('Con otro colchón no aplica el precio del combo', html)
-        self.assertIn('data-otro="Agregar la cama y el colchón al carrito"', html,
-                      'con otro colchón el botón no dice combo')
+        self.assertNotIn('Escríbenos por WhatsApp', html.split('id="product_details"')[1].split('o_dcasa_sellos')[0],
+                         'la zona de comprar ya no lleva WhatsApp')
+        self.assertIn('Agregar cama + colchón al carrito', html, 'sin JavaScript, el formulario del combo se envía así')
         respuesta = self.agregar(html, cama_id=self.cama_king.id, colchon_id=self.colchon_sin.id)
         self.assertTrue(respuesta.headers['Location'].endswith('/shop/cart'), respuesta.headers.get('Location'))
         orden = self.carrito_del_visitante()
@@ -317,6 +326,16 @@ class TestComboWebTienda(ComboWebCommon, HttpCase):
                                                self.colchon_sin: [(1, COLCHON_EN_OFERTA)]})
         carrito = self.url_open('/shop/cart').text
         self.assertIn(f'te ahorras ${AHORRO:,.2f}', carrito, 'el carrito dice el combo y lo que ahorra')
+
+    def test_el_combo_agrega_una_cama_y_un_colchon_aunque_el_navegador_pida_mas(self):
+        """El combo es 1 y 1 (controllers/combo.py): la caja de cantidad no cuenta y la ficha la esconde con el combo
+        marcado. Si alguien manda otra cantidad, el servidor la ignora."""
+        html = self.ficha()
+        self.agregar(html, cama_id=self.cama_king.id, colchon_id=self.colchon_sin.id,
+                     add_qty='5', quantity='5', product_uom_qty='5')
+        orden = self.carrito_del_visitante()
+        self.assertEqual(self.precios(orden), {self.cama_king: [(1, CAMPANA_CAMA)],
+                                               self.colchon_sin: [(1, COLCHON_EN_OFERTA)]})
 
     def test_con_otro_colchon_cada_pieza_va_a_su_precio(self):
         html = self.ficha()

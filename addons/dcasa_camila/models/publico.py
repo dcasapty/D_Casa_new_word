@@ -171,17 +171,21 @@ class DcasaCamila(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def _publico(self, chips, campana=None):
+    def _publico(self, chips, campana=None, permitidos=None):
         """``{incluidos: {correo: ficha}, total, chips: [{clave, nombre, n, activo}], fuera: [{motivo, texto, n}],
         datos: {correo: {dato: texto}}, puntos: {minimo, maximo} | None}``.
 
         ``campana``: la que se va a enviar (lo que ella misma ya registró no cuenta para su propio tope). Si su texto
         lleva datos de cada persona (un correo libre con ``{nombre}`` o ``{puntos}``), a quien le falta un dato no le
         llega: queda en ``fuera`` con el motivo. ``datos`` trae lo de cada incluido y ``puntos``, entre cuánto y
-        cuánto van (sin nombres)."""
+        cuánto van (sin nombres).
+
+        ``permitidos``: ``_dcasa_promos_con_permiso()`` ya calculado por quien llama en esta misma petición (la
+        pantalla lo necesita para otras cuentas y no hay por qué leer a todos los clientes dos veces)."""
         chips = R.leer_chips(chips)
         Partner = self.env['res.partner'].sudo()
-        permitidos = Partner._dcasa_promos_con_permiso()
+        if permitidos is None:
+            permitidos = Partner._dcasa_promos_con_permiso()
         recientes = self._correos_recientes(excepto=campana)
         if self._enviadas_sin_registro(excepto=campana):
             recientes = _TodosLosCorreos()   # salió una sin registro hace menos de 15 días: a nadie todavía
@@ -256,8 +260,8 @@ class DcasaCamila(models.AbstractModel):
         }
 
     @api.model
-    def _publico_para_pantalla(self, campana):
+    def _publico_para_pantalla(self, campana, permitidos=None):
         """El público sin los correos (la pantalla solo ve cuántos)."""
-        datos = self._publico(campana.publico, campana=campana)
+        datos = self._publico(campana.publico, campana=campana, permitidos=permitidos)
         return {'chips': datos['chips'], 'total': datos['total'], 'fuera': datos['fuera'],
                 'elegidos': R.leer_chips(campana.publico), 'puntos': datos['puntos']}
