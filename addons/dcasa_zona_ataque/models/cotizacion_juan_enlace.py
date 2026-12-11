@@ -3,8 +3,8 @@
 
 Cómo se relacionaba antes. El caso busca las cotizaciones del cliente por su ficha (o la de su empresa) y por su
 oportunidad (``dcasa.za.caso._cotizaciones_abiertas``), nunca por ``sale.order.dcasa_za_caso_id``: esa marca solo la
-ponía la Zona al mandar, cobrar o cerrar una venta. Una cotización de Juan para un cliente de la cola se veía en su fila
-si la ficha o la oportunidad coincidían, pero:
+ponía la Zona al mandar, cobrar o cerrar una venta. Una cotización de Juan para un cliente de la cola se veía en su
+fila si la ficha o la oportunidad coincidían, pero:
 
 * sin la marca no figuraba como «de la Zona» (``ver_caso › ventas › es_de_la_zona``), y
 * si Juan la armó con OTRA ficha del mismo cliente (un duplicado: la del chat oficial contra la del caso) y otra
@@ -13,21 +13,21 @@ si la ficha o la oportunidad coincidían, pero:
 Qué se hace ahora. En el momento en que Juan arma (o reutiliza) la cotización, y de nuevo cada 30 minutos en el
 mantenimiento de los casos (para las que ya estaban), se le pone la marca del caso abierto de ese cliente cuando:
 
-* es del chatbot (``dcasa_origen = 'chatbot'``): una de la tienda en línea o de una vendedora no se toca; su origen y su
-  vendedora no cambian;
+* es del chatbot (``dcasa_origen = 'chatbot'``): una de la tienda en línea o de una vendedora no se toca; su origen y
+  su vendedora no cambian;
 * está abierta (borrador o enviada, sin bloquear) y todavía sin caso;
 * es del cliente (su ficha, la de su empresa, las de sus chats o su oportunidad); y
-* se armó DESPUÉS de que el cliente entró a la Zona (como ``_sincronizar``): lo que ya estaba abierto cuando Sofía
-  lo pasó
-  es la «cotización muerta» que lo trajo, no una venta de la Zona.
+* se armó DESPUÉS de que el cliente entró a la Zona (como ``_sincronizar``): lo que ya estaba abierto cuando Sofía lo
+  pasó es la «cotización muerta» que lo trajo, no una venta de la Zona.
 
-Y el caso cuenta las cotizaciones enlazadas aunque la ficha o la oportunidad no coincidan (su fila, su valor y la ficha
-del caso).
+Y el caso cuenta las cotizaciones enlazadas aunque la ficha o la oportunidad no coincidan (su fila, su valor y la
+ficha del caso).
 
 OJO, lo que la marca implica (sin cambiar ninguna regla): igual que cuando la Zona manda o cobra una venta, si esa
-cotización se paga el caso se cierra como venta cerrada por el chat (la medición, la comisión de la Zona y la entrega a
-una vendedora) y ``cotizar`` (sin ``orden_id``) actualiza la última cotización abierta del caso, que ahora puede ser la
-de Juan. Para apagarlo sin desplegar: parámetro del sistema ``dcasa_zona_ataque.enlazar_cotizaciones_de_juan`` = ``0``.
+cotización se paga el caso se cierra como venta cerrada por el chat (la medición, la comisión de la Zona y la entrega
+a una vendedora) y ``cotizar`` (sin ``orden_id``) actualiza la última cotización abierta del caso, que ahora puede ser
+la de Juan. Para apagarlo sin desplegar: parámetro del sistema ``dcasa_zona_ataque.enlazar_cotizaciones_de_juan`` =
+``0``.
 """
 import logging
 
@@ -135,9 +135,8 @@ class ConversacionCotizacionDeJuan(models.Model):
     _inherit = 'dcasa.conversacion'
 
     def _ligar_cotizacion(self, orden):
-        """Juan acaba de armar (o reutilizó) esta cotización en esta conversación: si el cliente tiene un caso
-        abierto en
-        la Zona, queda enlazada. Nunca tumba la cotización ya hecha (``_za_seguro``)."""
+        """Juan acaba de armar (o reutilizó) esta cotización en esta conversación: si el cliente tiene un caso abierto
+        en la Zona, queda enlazada. Nunca tumba la cotización ya hecha (``_za_seguro``)."""
         lead = super()._ligar_cotizacion(orden)
         self._za_seguro('enlazar la cotización de Juan al caso', lambda: self._za_enlazar_cotizacion_de_juan(orden))
         return lead

@@ -2,10 +2,8 @@
 2026-12-11, del reporte de Grok: «si el cliente vuelve por el oficial, la Zona no ve la cotización de Juan»).
 
 Se enlaza (``dcasa_za_caso_id``) la cotización ABIERTA del CHATBOT que se armó DESPUÉS de que el cliente entró a la
-Zona:
-su origen y su vendedora no cambian, las de la tienda y las de las vendedoras no se tocan, y el caso la cuenta
-aunque Juan
-la haya armado con otra ficha del mismo cliente.
+Zona: su origen y su vendedora no cambian, las de la tienda y las de las vendedoras no se tocan, y el caso la cuenta
+aunque Juan la haya armado con otra ficha del mismo cliente.
 
 El Worker de Juan, la guardia de salida y la salud del QR van simulados: nada sale a internet.
 """

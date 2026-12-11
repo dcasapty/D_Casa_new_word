@@ -41,6 +41,5 @@ from . import ajustes_alerta, ficha_caso, herramientas_za_ficha, caso_alerta
 # El revisor de precios del borrador (marca el precio que no coincide con la cotización ni con el catálogo de hoy).
 from . import revisor_precios
 # Rehacer una cotización a los precios de hoy (herramienta MCP) y enlazar al caso las cotizaciones que arma Juan
-# (2026-12-11,
-# pedido de Grok). Van al final: leen de todo lo anterior.
+# (2026-12-11, pedido de Grok). Van al final: leen de todo lo anterior.
 from . import herramientas_za_recotizar, cotizacion_juan_enlace

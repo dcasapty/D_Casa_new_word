@@ -1,33 +1,25 @@
-"""La herramienta MCP ``recotizar_a_precios_de_hoy``: rehacer UNA cotización abierta del cliente con las mismas
-líneas a los
-precios de HOY (pedido de la dueña, 2026-12-11, del reporte de Grok: «hay cotizaciones con precio viejo o sin combo que
-la Zona no puede rehacer»).
+"""La herramienta MCP ``recotizar_a_precios_de_hoy``: rehacer UNA cotización abierta del cliente con las mismas líneas a
+los precios de HOY (pedido de la dueña, 2026-12-11, del reporte de Grok: «hay cotizaciones con precio viejo o sin
+combo que la Zona no puede rehacer»).
 
 El caso típico: Juan cotizó antes de la oferta de Reyes (cama a su precio de lista y el colchón sin el precio de
-combo) y
-hoy el catálogo vende ese par más barato. Antes, la Zona solo podía armar una cotización nueva desde cero con
-``cotizar``
-(la anterior seguía abierta y duplicada) y no podía tocar la de Juan (``cotizar(orden_id=…)`` exige que la haya
-armado la
-Zona). Ahora:
+combo) y hoy el catálogo vende ese par más barato. Antes, la Zona solo podía armar una cotización nueva desde cero con
+``cotizar`` (la anterior seguía abierta y duplicada) y no podía tocar la de Juan (``cotizar(orden_id=…)`` exige que la
+haya armado la Zona). Ahora:
 
-* La cotización nueva sale con ``cotizar`` (``_za_cotizar``: el turno, el candado, el libro, el caso sube a «Cotizado»):
-  los PRECIOS salen del catálogo de hoy (lista, campaña y combo de la campaña), igual que si se armara de cero.
-  Sale con el
-  origen «Zona de Ataque» (``dcasa_za_armada``, así que NO cae en «Cotizaciones abiertas en tienda») y con la vendedora
-  del caso (Hillary) como vendedora.
-* Nada de dinero nuevo: sin descuentos (la anterior pudo tenerlos; la nueva va a precio de catálogo y se avisa),
-  sin precios
-  a mano. Si un producto ya no tiene precio vigente (no se vende o cuesta 0), no se cotiza nada y se dice cuál. Si a
-  precios de hoy NO sale más barata que la anterior (el mismo precio, o la campaña ya terminó y sube), tampoco se
-  rehace:
-  «solo baja precios», igual que «Poner precios de hoy» de las vendedoras. La decisión de subirle el precio a un
-  cliente no
-  es de un agente.
-* La anterior queda CANCELADA (nunca borrada) con una nota que dice cuál la reemplazó, y la nueva lleva la nota de cuál
-  rehízo. Solo se rehacen las del chatbot (Juan) y las que armó la Zona; la de una vendedora o la del carrito de la
-  tienda
-  no se toca. Una con pago en curso, factura, apartado o comprobante por validar tampoco: ya se está cobrando.
+* La cotización nueva sale con ``cotizar`` (``_za_cotizar``: el turno, el candado, el libro, el caso sube a
+  «Cotizado»): los PRECIOS salen del catálogo de hoy (lista, campaña y combo de la campaña), igual que si se armara de
+  cero. Sale con el origen «Zona de Ataque» (``dcasa_za_armada``, así que NO cae en «Cotizaciones abiertas en tienda»)
+  y con la vendedora del caso (Hillary) como vendedora.
+* Nada de dinero nuevo: sin descuentos (la anterior pudo tenerlos; la nueva va a precio de catálogo y se avisa), sin
+  precios a mano. Si un producto ya no tiene precio vigente (no se vende o cuesta 0), no se cotiza nada y se dice
+  cuál. Si a precios de hoy NO sale más barata que la anterior (el mismo precio, o la campaña ya terminó y sube),
+  tampoco se rehace: «solo baja precios», igual que «Poner precios de hoy» de las vendedoras. La decisión de subirle
+  el precio a un cliente no es de un agente.
+* La anterior queda CANCELADA (nunca borrada) con una nota que dice cuál la reemplazó, y la nueva lleva la nota de
+  cuál rehízo. Solo se rehacen las del chatbot (Juan) y las que armó la Zona; la de una vendedora o la del carrito de
+  la tienda no se toca. Una con pago en curso, factura, apartado o comprobante por validar tampoco: ya se está
+  cobrando.
 * Todo o nada: si algo falla o no corresponde, no queda ni la cotización nueva ni la anterior cancelada.
 
 No manda nada al cliente: para eso, ``enviar_cotizacion_por_qr`` (manda la abierta del caso, que ahora es la nueva).
@@ -114,10 +106,9 @@ class ZaCasoRecotizar(models.Model):
 
     @api.model
     def _za_lineas_para_rehacer(self, orden):
-        """``(lineas, avisos)``: las líneas de ``orden`` como las pide ``cotizar`` (el producto y la cantidad; un
-        combo con
-        sus elecciones) y lo que no se copia. El envío y las piezas de un combo no son líneas aparte; el descuento y el
-        precio puesto a mano no se copian: la nueva va a precio de catálogo."""
+        """``(lineas, avisos)``: las líneas de ``orden`` como las pide ``cotizar`` (el producto y la cantidad; un combo
+        con sus elecciones) y lo que no se copia. El envío y las piezas de un combo no son líneas aparte; el descuento
+        y el precio puesto a mano no se copian: la nueva va a precio de catálogo."""
         env = self.env
         lineas, avisos = [], []
         con_descuento = []
@@ -131,7 +122,7 @@ class ZaCasoRecotizar(models.Model):
             cantidad = linea.product_uom_qty
             if not float(cantidad).is_integer() or not 1 <= cantidad <= MAX_CANTIDAD:
                 raise UserError(env._('La cotización %(numero)s tiene una cantidad que «cotizar» no maneja (%(c)s de '
-                                      '«%(producto)s»): armala a mano con «cotizar».', numero=orden.name,
+                                      '«%(producto)s»): ármala a mano con «cotizar».', numero=orden.name,
                                       c=f'{cantidad:g}', producto=producto.display_name))
             fila = {'producto_id': producto.id, 'cantidad': int(cantidad)}
             if linea.product_type == 'combo':
@@ -242,8 +233,7 @@ class ZaCasoRecotizar(models.Model):
 
     def _za_exigir_que_tenga_precio(self, nueva, vieja):
         """Todo producto de la cotización nueva tiene que salir con precio de catálogo (más de cero): si no, no hay
-        precio
-        vigente y no se cotiza."""
+        precio vigente y no se cotiza."""
         sin_precio = []
         for linea in nueva.order_line.filtered(
                 lambda lin: not lin.display_type and not lin.combo_item_id and not lin._dcasa_es_envio()):

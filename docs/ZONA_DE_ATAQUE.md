@@ -308,6 +308,7 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 | `cola_de_ataque(limite, filtro)` | lectura | La cola con el porqué de cada lead. Filtros: mía, cotización, calientes, apartados, sin seguimiento, esperan persona. |
 | `ficha_del_caso(caso_id)` | lectura, `texto_externo` | El cliente de la cola en UNA consulta (ver «Mejoras del 2026-12-11»): datos básicos, último mensaje, cotizaciones abiertas, intentos, «No contactar» y socio sí/no. |
 | `revisar_precios_del_mensaje(caso_id, texto)` | lectura | Marca, antes de mandar, el precio de un borrador que no coincide con la cotización del cliente ni con el catálogo de hoy (ver «Mejoras del 2026-12-11»). |
+| `recotizar_a_precios_de_hoy(caso_id, orden_id)` | construcción | Rehace UNA cotización abierta del cliente (la de Juan o la de la Zona) a los precios de hoy del catálogo, como una cotización nueva de la Zona; la anterior queda cancelada con nota (ver «Rehacer una cotización a los precios de hoy»). Sin descuentos ni precios a mano; no la manda. |
 | `ver_conversacion(conversacion_id o cliente, ultimos_n)` | lectura, `texto_externo` | Los mensajes del QR y, **solo como contexto**, los del oficial de 7 días (como `contexto_previo`). |
 | `buscar_conocimiento(texto)` | lectura | `dcasa.conocimiento._buscar(texto, 3)`, solo entradas activas; la misma lógica de Juan, sin abrir `/dcasa/juan/**`. |
 | `estado_de_contacto(cliente)` | lectura | Une `_dcasa_qr_disponible` + `_dcasa_motivo_para_no_escribir` + `_dcasa_cuando_sale` + `ventana_abierta`: «se puede ahora / por qué no / cuándo sí». |
@@ -788,6 +789,57 @@ hoy (precio de lista, de campaña y combo de campaña, con o sin ITBMS: la misma
 como precio sin ITBMS y el mensaje lo dice «con ITBMS», o al revés) y `sin_itbms` (existe, pero el mensaje no dice su
 ITBMS y la guardia lo quitaría). No envía nada, no corrige el texto y no calcula ni inventa precios. Mismos permisos que
 `ver_caso`. Falta el aviso en la caja de escribir de la pantalla de la persona (hoy solo lo usa un agente).
+
+### Rehacer una cotización a los precios de hoy (`recotizar_a_precios_de_hoy`, 2026-12-11)
+
+Pedido de Grok (agente de ventas de la Zona): había cotizaciones de la campaña de Reyes con el precio de antes (por ejemplo la
+de Juan, cama y colchón a su precio de lista y sin el precio de combo, cuando hoy el catálogo vende ese par más barato) y la
+Zona no podía rehacerlas: `cotizar(orden_id=…)` solo toca lo que armó la Zona, y armar de cero dejaba la de Juan abierta y
+duplicada. Código: `models/herramientas_za_recotizar.py` (la herramienta y su lógica, privada) y `tests/test_recotizar.py`.
+
+* **Qué hace.** Con `caso_id` (y `orden_id` si no es la cotización abierta del caso) arma una cotización NUEVA de la Zona con
+  las mismas líneas (un combo de Odoo con sus elecciones) y deja la anterior **cancelada** (nunca borrada), cada una con una
+  nota que dice cuál reemplazó a cuál, y el libro del caso lo anota. La nueva sale por `_za_cotizar` (el turno, el candado, el
+  botón rojo, el libro): origen «Zona de Ataque» (`dcasa_za_armada`, nunca cae en «Cotizaciones abiertas en tienda»), la
+  vendedora del caso (Hillary) como vendedora (y, cuando exista, la vigencia del ajuste «Días de vigencia de las cotizaciones
+  de la Zona»: se toma sola si el método `vigencia_de_la_cotizacion` está). No la manda: para eso,
+  `enviar_cotizacion_por_qr` (manda la abierta del caso, que ahora es la nueva).
+* **Los precios** salen del catálogo de hoy (lista, campaña y combo de la campaña), igual que `cotizar`: nada a mano, nada de
+  descuentos (si la anterior los tenía, la nueva va sin ellos y la herramienta avisa) y ninguna cifra inventada.
+* **Cuándo NO rehace** (lo dice con `rehecha: false`, un `motivo` y un `por_que`, y no cambia nada): si un producto no tiene
+  precio vigente hoy (no se vende o cuesta 0; dice cuál); si a los precios de hoy no sale más barata (mismo precio, o la
+  campaña ya terminó y subiría: subirle el precio a un cliente lo decide una persona); si la cotización es de una vendedora o
+  de la tienda en línea; si ya se está cobrando (pago en curso, factura, apartado o comprobante por validar); si no está
+  abierta (confirmada, cancelada, bloqueada) o es de otro cliente u otro caso. Es todo o nada (un savepoint): nunca queda la
+  nueva sin cancelar la anterior ni al revés.
+* **Quién la usa:** los mismos que `cotizar` (agente de la Zona, Gerencia y sus agentes), solo con un caso ABIERTO; el agente no
+  recibe las existencias en número. No es una herramienta de dinero: no confirma, no cobra, no descuenta.
+* **Volver atrás:** una cotización rehecha por error se reabre con «Establecer como cotización» (Ventas) desde su ficha; la nueva
+  se cancela igual. Nada se borra.
+
+### Las cotizaciones de Juan quedan enlazadas al caso (2026-12-11)
+
+Pedido de Grok: «si el cliente vuelve por el WhatsApp oficial y Juan arma una cotización, la Zona no la ve (1680: S02921 sin
+enlazar, valor $0)». Código: `models/cotizacion_juan_enlace.py` y `tests/test_cotizacion_juan_enlace.py`.
+
+* **Cómo se relacionaba.** El caso busca las cotizaciones del cliente por su ficha (o la de su empresa) y por su oportunidad
+  (`_cotizaciones_abiertas`), no por `sale.order.dcasa_za_caso_id`: esa marca solo la ponía la Zona al mandar, cobrar o cerrar
+  una venta. La de Juan se veía en la fila del caso si la ficha o la oportunidad coincidían, pero no figuraba «de la Zona»
+  (`es_de_la_zona` en `ver_caso`), y con otra ficha del mismo cliente el caso ni la contaba (valor en cero). El «valor $0» del
+  1680 que se ve hoy es otra cosa: S02921 (con dos líneas, $171.18) está **cancelada**, y una cotización cancelada no cuenta.
+* **Qué se hace ahora.** Al armar (o reutilizar) Juan la cotización en una conversación (`dcasa.conversacion._ligar_cotizacion`)
+  y cada 30 minutos en el mantenimiento de los casos (`_sincronizar`), se le pone la marca del caso abierto de ese cliente
+  cuando: es del chatbot (`dcasa_origen = chatbot`), está abierta (borrador o enviada, sin bloquear), todavía no tiene caso, es
+  del cliente (su ficha, la de su empresa, la de sus chats o su oportunidad) y se armó DESPUÉS de que el cliente entró a la Zona
+  (lo que ya estaba abierto cuando Sofía lo pasó es la «cotización muerta» que lo trajo). Su origen («Chatbot») y su
+  vendedora NO cambian; las de la tienda en línea y las de vendedoras no se tocan. El caso cuenta las enlazadas aunque la ficha
+  o la oportunidad no coincidan.
+* **Lo que implica la marca** (sin cambiar ninguna regla, igual que cuando la Zona manda o cobra una venta): si esa cotización
+  se paga, el caso se cierra como venta cerrada por el chat (la medición, la comisión de la Zona y la entrega a una vendedora);
+  y `cotizar` sin `orden_id` actualiza la última cotización abierta del caso, que ahora puede ser la de Juan (conserva su origen
+  «Chatbot»). **Esperan el visto bueno de la dueña** (ver las preguntas del informe).
+* **Apagarlo sin desplegar:** parámetro del sistema `dcasa_zona_ataque.enlazar_cotizaciones_de_juan` = `0`; las ya enlazadas
+  se quedan enlazadas (nadie las desmarca solo).
 
 ### Lo que NO se hizo de la lista de Grok (y por qué)
 

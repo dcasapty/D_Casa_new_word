@@ -1,10 +1,9 @@
 """«Rehacer una cotización a los precios de hoy» (pedido de la dueña, 2026-12-11, del reporte de Grok: cotizaciones con
 precio de antes de la oferta que la Zona no podía rehacer): la herramienta MCP ``recotizar_a_precios_de_hoy``.
 
-Rehace UNA cotización abierta del cliente (la de Juan o la que armó la Zona) como una cotización nueva de la Zona,
-con las
-mismas líneas a los precios del catálogo de hoy; la anterior queda cancelada con nota. Nada de descuentos ni precios a
-mano, y si hoy no sale más barata (o un producto no tiene precio) no se cambia nada.
+Rehace UNA cotización abierta del cliente (la de Juan o la que armó la Zona) como una cotización nueva de la Zona, con
+las mismas líneas a los precios del catálogo de hoy; la anterior queda cancelada con nota. Nada de descuentos ni
+precios a mano, y si hoy no sale más barata (o un producto no tiene precio) no se cambia nada.
 
 El Worker de Juan, la guardia de salida, el PDF y la salud del QR van simulados: nada sale a internet.
 """
@@ -223,6 +222,17 @@ class TestRehacerALosPreciosDeHoy(RecotizarCase):
         self.assertTrue(datos['rehecha'])
         self.assertEqual(self.env['sale.order'].browse(datos['cotizacion_nueva']['id']).user_id, self.persona)
 
+    def test_hacerlo_dos_veces_la_segunda_no_hace_nada(self):
+        vieja = self.cotizacion_de_juan((self.cama, 1))
+        self.bajar(self.cama, 250.0)
+        nueva = self.env['sale.order'].browse(self.rehacer(vieja)['cotizacion_nueva']['id'])
+        antes = self.estado_de_las_ordenes()
+        datos = self.rehacer()   # sin orden_id: la abierta del caso, que ya es la nueva
+        self.assertEqual((datos['rehecha'], datos['motivo']), (False, YA_TIENE_LOS_DE_HOY))
+        self.assertEqual(datos['cotizacion_anterior']['numero'], nueva.name)
+        self.sin_cambios(antes)
+        self.assertEqual(nueva.state, 'draft')
+
     def test_la_nueva_sale_igual_que_la_que_arma_cotizar(self):
         """Paridad: lo que ``cotizar`` le pone a una cotización nueva (origen, vendedora, oportunidad, vigencia…) la
         nueva lo lleva igual. Si ``cotizar`` cambia lo que pone al crearla, esta prueba lo avisa."""
@@ -425,3 +435,40 @@ class TestRehacerConLaCampanaYElCombo(RecotizarCase):
         self.assertEqual((nueva.dcasa_origen, nueva.user_id, vieja.state), ('zona', self.persona, 'cancel'))
         self.assertEqual((datos['total_anterior_sin_itbms'], datos['total_hoy_sin_itbms']), (680.0, 600.0))
         self.assertEqual(sorted(nueva.order_line.product_id.ids), sorted((self.cama | self.colchon).ids))
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestRehacerUnComboDeOdoo(RecotizarCase):
+    """Un combo de Odoo (la cabeza y sus piezas): se rehace con la misma elección de pieza."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.otro_colchon = cls.env['product.product'].create({
+            'name': 'COLCHON OTRO DE PRUEBA', 'type': 'consu', 'list_price': 230.0, 'sale_ok': True,
+            'taxes_id': [(6, 0, cls.itbms.ids)]})
+        cls.grupo = cls.env['product.combo'].create([{'name': 'Colchón a elegir', 'combo_item_ids': [
+            (0, 0, {'product_id': cls.colchon.id}), (0, 0, {'product_id': cls.otro_colchon.id})]}])
+        cls.combo = cls.env['product.template'].create({
+            'name': 'COMBO A ELEGIR DE PRUEBA', 'type': 'combo', 'list_price': 500.0, 'sale_ok': True,
+            'taxes_id': [(6, 0, cls.itbms.ids)], 'combo_ids': [(6, 0, cls.grupo.ids)]})
+
+    def test_el_combo_se_rehace_con_la_pieza_que_se_habia_escogido(self):
+        vieja = self.env['sale.order'].with_user(self.juan).sudo().create({
+            'partner_id': self.partner.id, 'opportunity_id': self.lead.id, 'user_id': False})
+        vieja._dcasa_agregar_producto(
+            self.combo.product_variant_id, 1, elecciones={self.grupo.id: self.otro_colchon.id})
+        vieja.sudo().write({'state': 'sent'})
+        self.assertEqual((vieja.dcasa_origen, len(vieja.order_line)), ('chatbot', 2))
+        total_antes = vieja.amount_untaxed
+        self.combo.sudo().list_price = 400.0
+        datos = self.rehacer(vieja)
+        self.assertTrue(datos['rehecha'], datos)
+        nueva = self.env['sale.order'].browse(datos['cotizacion_nueva']['id'])
+        self.assertEqual(vieja.state, 'cancel')
+        self.assertEqual(nueva.order_line.mapped('product_id'),
+                         self.combo.product_variant_id | self.otro_colchon, 'la cabeza y la pieza que escogió')
+        self.assertEqual(len(nueva.order_line), 2)
+        self.assertEqual((datos['total_anterior_sin_itbms'], datos['total_hoy_sin_itbms']), (total_antes, 400.0))
+        self.assertEqual(sum(1 for fila in datos['cotizacion_nueva']['lineas'] if fila['es_pieza']), 1)
