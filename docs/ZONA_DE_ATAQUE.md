@@ -843,7 +843,8 @@ enlazar, valor $0)». Código: `models/cotizacion_juan_enlace.py` y `tests/test_
   se paga, el caso se cierra como venta cerrada por el chat (la medición, la comisión de la Zona y la entrega a una vendedora);
   y `cotizar` sin `orden_id` actualiza la última cotización abierta del caso, que ahora puede ser la de Juan (conserva su origen
   «Chatbot»). **Esperan el visto bueno de la dueña** (ver las preguntas del informe).
-* **Apagarlo sin desplegar:** parámetro del sistema `dcasa_zona_ataque.enlazar_cotizaciones_de_juan` = `0`; las ya enlazadas
+* **De fábrica está APAGADO** (decisión del orquestador mientras la dueña decide, 2026-12-11). Encenderlo sin desplegar:
+  parámetro del sistema `dcasa_zona_ataque.enlazar_cotizaciones_de_juan` = `1`; apagarlo otra vez, `0`; las ya enlazadas
   se quedan enlazadas (nadie las desmarca solo).
 
 ### Lo que NO se hizo de la lista de Grok (y por qué)

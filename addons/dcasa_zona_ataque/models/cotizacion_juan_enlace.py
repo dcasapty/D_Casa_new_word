@@ -26,7 +26,8 @@ ficha del caso).
 OJO, lo que la marca implica (sin cambiar ninguna regla): igual que cuando la Zona manda o cobra una venta, si esa
 cotización se paga el caso se cierra como venta cerrada por el chat (la medición, la comisión de la Zona y la entrega
 a una vendedora) y ``cotizar`` (sin ``orden_id``) actualiza la última cotización abierta del caso, que ahora puede ser
-la de Juan. Para apagarlo sin desplegar: parámetro del sistema ``dcasa_zona_ataque.enlazar_cotizaciones_de_juan`` =
+la de Juan. Para encenderlo sin desplegar (de fábrica está apagado): parámetro del sistema
+``dcasa_zona_ataque.enlazar_cotizaciones_de_juan`` =
 ``0``.
 """
 import logging
@@ -45,8 +46,10 @@ class ZaCasoCotizacionesDeJuan(models.Model):
 
     @api.model
     def _za_enlace_de_juan_encendido(self):
-        """El enlace está encendido de fábrica; ``0`` en el parámetro del sistema lo apaga."""
-        return self.env['ir.config_parameter'].sudo().get_param(PARAMETRO_ENLACE, '1').strip() != '0'
+        """El enlace está APAGADO de fábrica: enlazar una cotización de Juan al caso hace que, si el cliente la paga,
+        la venta cuente como cerrada por la Zona (comisión y entrega a una vendedora), y eso lo decide la dueña.
+        ``1`` en el parámetro del sistema (``dcasa_zona_ataque.enlazar_cotizaciones_de_juan``) lo enciende."""
+        return self.env['ir.config_parameter'].sudo().get_param(PARAMETRO_ENLACE, '0').strip() == '1'
 
     def _za_es_de_juan_para_enlazar(self, orden, fichas=None):
         """¿Esta cotización de Juan se puede enlazar a este caso? (ver el encabezado)."""

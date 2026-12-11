@@ -24,6 +24,8 @@ from .test_cierre_comun import CierreCase
 class EnlaceCase(CierreCase):
 
     def setUp(self):
+        # De fábrica está apagado (lo decide la dueña): aquí se prueba encendido.
+        self.env['ir.config_parameter'].sudo().set_param(PARAMETRO_ENLACE, '1')
         super().setUp()
         self.partner, self.oficial, self.lead, self.caso = self.caso_de_persona('Clienta Enlace', '61011001')
         self.Orden = self.env['sale.order']
@@ -176,8 +178,9 @@ class TestLoQueNoSeEnlaza(EnlaceCase):
         self.juan_ligo(orden)
         self.assertEqual(orden.dcasa_za_caso_id, otro)
 
-    def test_se_apaga_con_el_parametro_del_sistema(self):
-        self.env['ir.config_parameter'].sudo().set_param(PARAMETRO_ENLACE, '0')
+    def test_de_fabrica_esta_apagado_y_se_enciende_con_el_parametro_del_sistema(self):
+        self.env['ir.config_parameter'].sudo().search([('key', '=', PARAMETRO_ENLACE)]).unlink()
+        self.assertFalse(self.caso._za_enlace_de_juan_encendido(), 'sin parámetro, apagado: lo decide la dueña')
         orden = self.de_juan()
         self.juan_ligo(orden)
         self.caso._sincronizar()
@@ -185,6 +188,10 @@ class TestLoQueNoSeEnlaza(EnlaceCase):
         self.env['ir.config_parameter'].sudo().set_param(PARAMETRO_ENLACE, '1')
         self.caso._sincronizar()
         self.assertEqual(orden.dcasa_za_caso_id, self.caso)
+        self.env['ir.config_parameter'].sudo().set_param(PARAMETRO_ENLACE, '0')
+        orden2 = self.de_juan()
+        self.juan_ligo(orden2)
+        self.assertFalse(orden2.dcasa_za_caso_id)
 
     def test_si_enlazar_falla_la_cotizacion_de_juan_sigue_en_pie(self):
         orden = self.de_juan()
