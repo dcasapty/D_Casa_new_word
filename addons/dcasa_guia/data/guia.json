@@ -4588,6 +4588,32 @@
    ]
   },
   {
+   "id": "zona-ataque-vence-y-entrega",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Subir en la cola al cliente cuya cotización vence y ver cómo va su entrega",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes, en «El orden de la cola», decides cuánto sube en la cola un cliente cuya cotización vence hoy o mañana (viene en 1.0, igual que los otros dos pesos; con 0 no cuenta). Nunca pasa por encima de quien acaba de contestar, y a quien ya le escribiste y espera su respuesta sigue al final de la lista. Al abrir un cliente en la Zona ves «Su cotización: vence hoy» o «vence mañana» y «Su última entrega»: preparando, en camino, entregada o no pudimos entregarla, con las mismas palabras que ve el cliente en Mi cuenta. La misma línea, «Entrega a domicilio», sale en la venta.",
+   "nota": "La entrega es solo para mirar: la marca el chofer desde «Mis entregas» y aquí no se puede cambiar. Nunca se muestra el nombre ni el teléfono del chofer ni lo que anotó. Si la venta no tiene entrega a domicilio con chofer, la fila no sale.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "palabras": [
+    "cotizacion que vence",
+    "cotizacion por vencer",
+    "vence hoy",
+    "vence manana",
+    "orden de la cola",
+    "subir en la cola",
+    "peso de la cola",
+    "entrega del cliente",
+    "donde va el pedido",
+    "estado de la entrega",
+    "en camino",
+    "entregada",
+    "no pudimos entregarla"
+   ]
+  },
+  {
    "id": "zona-ataque-libro",
    "categoria": "reportes",
    "grupo": "Zona de Ataque",

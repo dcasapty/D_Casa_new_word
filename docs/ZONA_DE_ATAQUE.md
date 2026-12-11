@@ -684,6 +684,62 @@ delata a un número ante WhatsApp. Lo protegen el botón rojo, la pausa automát
 **Cómo volver atrás**: apagar el interruptor en Ajustes de la Zona (no hace falta desplegar); la regla de Juan, subir
 «Días sin volver a escribirle primero» de nuevo.
 
+## La cotización que vence y la entrega visible (2026-12-11, tanda 4, agente «cola-entrega»)
+
+Pedido de la dueña (11 dic): (5) que en la cola de la Zona «cotización que vence hoy o mañana» sea una señal explícita de
+orden; (6) mostrar la entrega del chofer (preparando / en camino / entregada / no estuvo) en el caso de la Zona y en la
+venta, solo lectura. Sin cifras nuevas fuera de los ajustes.
+
+### «Cotización que vence hoy o mañana» sube en la cola
+
+* **Qué cuenta:** la cotización ABIERTA del caso (la misma que ya mide el valor: `caso.cotizacion_id`, la más reciente sin
+  confirmar, con monto y sin vencer) cuyo «Válida hasta» cae **hoy o mañana, día de Panamá** (`reglas.vence_pronto`; el día se
+  saca de `dcasa.reparto._hoy()`, no de UTC). Una ya vencida no cuenta como abierta (ya salía de la cola de cotizaciones);
+  pasado mañana o sin fecha, tampoco sube. No se mira el apartado ni el carrito: solo la cotización (lo que pidió la dueña).
+* **Cuánto sube:** `Puntuación = peso_valor·valor + peso_interes·interés + peso_vence_pronto·(vence pronto ? 1 : 0)`. El peso
+  nuevo vive en Ajustes de la Zona › «El orden de la cola» › «Peso de “la cotización vence hoy o mañana”»
+  (`peso_vence_pronto`, archivo propio `models/ajustes_cola.py`). **1.0 de fábrica**, la misma escala de los otros dos pesos
+  (que valen 1.0 y 1.0): es un peso relativo del algoritmo, no una cifra de negocio. **0 lo apaga** (la cola vuelve a ser la de
+  antes). Se valida de 0 a 10.
+* **Un escalón claro, no una pared:** con 1.0, un cliente frío cuya cotización vence mañana le gana a uno caliente de la misma
+  cotización que no vence (frío 1/3 + 1.0 contra caliente 1.0); pero uno caliente que cotizó mucho más todavía gana si la
+  diferencia de valor pasa de un tercio. La dueña lo sube o lo baja con el ajuste.
+* **No pasa por encima de nadie que ya manda la cola.** La cola ordena con la llave `(no contestó ahora, ya escrito, −puntuación,
+  …)` (`caso_api.za_cola`): primero los que ACABAN DE CONTESTAR, al final los que ya tienen su mensaje y esperan. La puntuación solo
+  reordena dentro de cada grupo; ni siquiera con el peso en 10 pasa a uno que acaba de contestar (prueba). Lo mismo para la
+  ráfaga (`rafaga.py`, que ordena igual) y `buscar_en_la_cola`; el lote de hoy ordena solo por puntuación, así que ahí el que
+  vence pronto sube entre los clientes nuevos, que es lo que se quiere.
+* **Se ve:** la fila y la tarjeta traen `cotizacion_vence` (`hoy` | `manana` | `null`); la pantalla lo dice en «Su cotización:
+  Vence hoy / Vence mañana» (una fila más de la lista de datos del detalle, sin estilos nuevos); `ver_caso`, `ficha_del_caso` y
+  `cola_de_ataque` traen `la_cotizacion_vence` (`hoy` | `mañana` | `null`).
+* **«Por prioridad» y los que ya tienen su mensaje (verificado):** el servidor los manda al final de «todos» y de «mios»
+  (`ya_escrito` es la segunda llave) y no están en «Por escribir»; la pantalla no reordena (`cola.js`). Con el escalón puesto y
+  con el peso en 10, el «ya escrito» con la cotización que vence hoy y la puntuación más alta sigue al final (prueba
+  `test_a_quien_ya_se_le_escribio_y_espera_siempre_va_al_final…`). Hallazgo: nada falla; el mensaje «por enviar» (en reintento) y el
+  «programado» no cuentan como ya escritos, a propósito (no salió o todavía no sale).
+
+### La entrega del último pedido, en el caso y en la venta
+
+* La Zona **no depende** de los choferes (al revés: `dcasa_choferes` depende de la Zona). Por eso la Zona trae solo el gancho
+  `dcasa.za.caso._za_entrega_visible()` (vacío: `None`) y `dcasa_choferes` lo llena (`models/entrega_visible.py`, lógica pura
+  en `motor/entrega_visible.py`). Sin ese módulo, el caso se ve exactamente igual.
+* **Dónde sale:** el detalle del caso en la pantalla (`za_tarjeta` → `entrega`, fila «Su última entrega»), `ver_caso`
+  (`caso.entrega_del_ultimo_pedido`) y `ficha_del_caso` (`ficha.entrega_del_ultimo_pedido`). **No** viaja en cada fila de la cola
+  ni en `cola_de_ataque` (la lista se pide seguido; el detalle, una vez). En la venta: la línea «Entrega a domicilio» del
+  formulario (`sale.order.dcasa_entrega_titulo`, calculado y solo lectura; detalle en `docs/CHOFERES.md`).
+* **Qué dice:** las palabras de Mi cuenta, sin cambiarlas: «Preparando tu pedido», «En camino», «Entregada el 10 dic 2026»,
+  «No pudimos entregarla» (más `como_salio`: «No estuvo en casa» o «Se devolvió», que es el nombre del estado, nunca la nota del
+  chofer), con el número de la venta (`pedido`). Varias entregas de una venta se juntan con las reglas de Mi cuenta.
+* **El «último pedido»:** de las ventas confirmadas del cliente (o de su oportunidad) que tienen una entrega con chofer que
+  cuente, la más reciente. Si la última compra fue retiro en tienda, sale la última con chofer y el `pedido` lo dice.
+* **Nada del chofer:** ni nombre, ni teléfono, ni foto, ni notas del libro, ni código o número de la entrega (lista blanca en el
+  motor y prueba con centinelas). Solo lectura (una prueba compara estado, chofer y libro antes y después). Un error al leerla
+  no tumba el caso (savepoint y advertencia en el registro).
+* **Al desplegar:** `-u dcasa_zona_ataque,dcasa_choferes,dcasa_guia` (campo nuevo en Ajustes con su valor 1.0, una vista, un
+  campo calculado en la venta y su línea en el formulario).
+* **Volver atrás:** poner `peso_vence_pronto` en 0 apaga el escalón sin tocar código; quitar `views/entrega_visible_views.xml` y
+  `models/entrega_visible.py` de `dcasa_choferes` quita la entrega visible (el gancho de la Zona queda vacío).
+
 ## Riesgos
 
 * **Sin tope de personas nuevas y envío masivo desde el QR** es lo que más delata a un número (la guía del puente lo

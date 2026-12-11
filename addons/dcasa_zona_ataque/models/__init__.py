@@ -46,3 +46,5 @@ from . import herramientas_za_novedades
 # Rehacer una cotización a los precios de hoy (herramienta MCP) y enlazar al caso las cotizaciones que arma Juan
 # (2026-12-11, pedido de Grok). Van al final: leen de todo lo anterior.
 from . import herramientas_za_recotizar, cotizacion_juan_enlace
+# Orden de la cola (tanda 4, 2026-12-11): el escalón «la cotización vence hoy o mañana» (su ajuste). Va al final.
+from . import ajustes_cola

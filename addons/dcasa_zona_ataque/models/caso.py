@@ -102,6 +102,11 @@ class ZaCaso(models.Model):
     cotizacion_id = fields.Many2one('sale.order', 'Cotización abierta', compute='_compute_valor')
     cotizacion_total = fields.Float('Valor cotizado', compute='_compute_valor', digits=(12, 2))
     cotizacion_cantidad = fields.Float('Piezas cotizadas', compute='_compute_valor')
+    cotizacion_vence = fields.Selection(
+        [(R.VENCE_HOY, 'Vence hoy'), (R.VENCE_MANANA, 'Vence mañana')], 'La cotización vence', compute='_compute_valor',
+        help='Si la cotización abierta vence hoy o mañana (hora de Panamá): sube en el orden de la cola '
+             '(Ajustes de la Zona › peso de «la cotización vence hoy o mañana»). Vacío si vence después o no tiene '
+             'fecha.')
     apartado_id = fields.Many2one('sale.order', 'Apartado', compute='_compute_valor')
     ultima_interaccion = fields.Datetime('Última interacción', compute='_compute_interaccion')
     espera_respuesta = fields.Boolean('El cliente contestó y espera', compute='_compute_interaccion')
@@ -196,11 +201,13 @@ class ZaCaso(models.Model):
     def _compute_valor(self):
         cotizaciones = self._cotizaciones_abiertas()
         apartados = self._apartados()
+        hoy = self.env['dcasa.reparto']._hoy()
         for caso in self:
             orden = cotizaciones.get(caso.id)
             apartado = apartados.get(caso.id)
             caso.cotizacion_id = orden
             caso.apartado_id = apartado
+            caso.cotizacion_vence = (R.vence_pronto(orden.validity_date, hoy) or False) if orden else False
             # Lo que vale lo que tiene en juego: la cotización o el apartado, el que sea más grande.
             base = max((o for o in (orden, apartado) if o), key=lambda o: o.amount_total, default=None)
             caso.cotizacion_total = base.amount_total if base else 0.0
@@ -220,12 +227,16 @@ class ZaCaso(models.Model):
     def _compute_puntuacion(self):
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         cotizaciones = self._cotizaciones_abiertas()
+        hoy = self.env['dcasa.reparto']._hoy()
         filas = [{'id': caso.id, 'temperatura': caso.lead_id.sudo().dcasa_temperatura,
                   'valor': cotizaciones[caso.id].amount_total if caso.id in cotizaciones else 0.0,
                   'cantidad': sum(lin.product_uom_qty for lin in cotizaciones[caso.id].order_line
-                                  if not lin.display_type) if caso.id in cotizaciones else 0.0}
+                                  if not lin.display_type) if caso.id in cotizaciones else 0.0,
+                  # la cotización que vence hoy o mañana sube (el peso es un ajuste; 0 = no cuenta)
+                  'vence_pronto': bool(caso.id in cotizaciones
+                                       and R.vence_pronto(cotizaciones[caso.id].validity_date, hoy))}
                  for caso in self]
-        puntos = R.puntuaciones(filas, ajustes.peso_valor, ajustes.peso_interes)
+        puntos = R.puntuaciones(filas, ajustes.peso_valor, ajustes.peso_interes, ajustes.peso_vence_pronto)
         for caso in self:
             caso.puntuacion = puntos.get(caso.id, 0.0)
 

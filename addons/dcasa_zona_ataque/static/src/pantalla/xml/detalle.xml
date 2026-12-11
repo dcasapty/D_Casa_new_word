@@ -215,6 +215,14 @@
                                         </dd>
                                         <dt>Puntuación en la cola</dt>
                                         <dd t-esc="(tarjeta.puntuacion || 0).toFixed(2)"/>
+                                        <dt t-if="tarjeta.cotizacion_vence">Su cotización</dt>
+                                        <dd t-if="tarjeta.cotizacion_vence" t-esc="tarjeta.cotizacion_vence === 'hoy' ? 'Vence hoy' : 'Vence mañana'"/>
+                                        <dt t-if="tarjeta.entrega">Su última entrega</dt>
+                                        <dd t-if="tarjeta.entrega">
+                                            <t t-esc="tarjeta.entrega.titulo"/><t t-if="tarjeta.entrega.como_salio"> (<t t-esc="tarjeta.entrega.como_salio"/>)</t>
+                                            <span class="o_za_cuando">pedido <t t-esc="tarjeta.entrega.pedido"/></span>
+                                            <t t-foreach="tarjeta.entrega.partes" t-as="parte" t-key="parte_index"><br/><t t-esc="parte.nombre"/>: <t t-esc="parte.titulo"/></t>
+                                        </dd>
                                         <dt>Descuento que puedes ofrecer</dt>
                                         <dd t-if="tarjeta.descuento_max_pct" t-esc="'Hasta ' + tarjeta.descuento_max_pct + ' %'"/>
                                         <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>
