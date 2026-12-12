@@ -8,8 +8,8 @@
 * Una devolución o una venta que se deshace resta con ASIENTOS CONTRARIOS por la diferencia (idempotente: correrlo dos
   veces no asienta nada nuevo).
 * La comisión de la Zona es ADITIVA (decisión del dueño, 2026-12-12): no se le quita nada a la vendedora. Este módulo NO
-  toca ``dcasa.vend.movimiento`` (sus puntos), su bono por meta ni la comisión del sitio web, y ya no calcula «lo que le
-  queda a la vendedora» (``vendedora_parte_centavos`` queda en cero)."""
+  toca ``dcasa.vend.movimiento`` (sus puntos), su bono por meta ni la comisión del sitio web, y ya no calcula «lo que
+  le queda a la vendedora» (``vendedora_parte_centavos`` queda en cero)."""
 import logging
 from datetime import timedelta
 

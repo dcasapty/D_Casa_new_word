@@ -1,23 +1,21 @@
 """El cálculo de los resultados de la Zona de Ataque (lo que muestran la pantalla de gerencia y la pestaña de la
 persona).
 
-Todo sale de lo que Odoo ya sabe (las ventas atribuidas, los casos, el libro de la comisión y el esfuerzo); no hay nada
-guardado aparte ni cifras de negocio inventadas. Los días son de Panamá y los periodos incluyen los dos extremos.
+Todo sale de lo que Odoo ya sabe (las ventas atribuidas, los casos, el libro de la comisión y el esfuerzo); no hay
+nada guardado aparte ni cifras de negocio inventadas. Los días son de Panamá y los periodos incluyen los dos
+extremos.
 
 * Los TRES NÚMEROS ESTRELLA: dólares vendidos (lo cobrado, sin ITBMS, menos devoluciones), tasa de cierre (de las DOS
   formas: sobre los que le pasaron y sobre los que contactó) y dólares recuperados de cotizaciones muertas.
 * La tasa y el embudo miran a los clientes que ENTRARON a la Zona en el periodo (y si ya compraron); los dólares, a lo
   cobrado EN el periodo. Son dos preguntas distintas y la pantalla lo dice.
 * ANTES de la Zona contra CON la Zona: dos periodos del mismo largo y de SEMANAS COMPLETAS (2026-12-12: antes se
-comparaba
-  miércoles-domingo contra lunes-viernes y el fin de semana, que vende más, torcía todo), uno justo antes de que
-  empezara la
-  Zona y otro desde que empezó. Sin grupo de control: la Zona actúa sobre todos desde el inicio. Lo que se compara es la
-  tienda entera.
+comparaba miércoles-domingo contra lunes-viernes y el fin de semana, que vende más, torcía todo), uno justo antes de
+que empezara la Zona y otro desde que empezó. Sin grupo de control: la Zona actúa sobre todos desde el inicio. Lo que
+se compara es la tienda entera.
 * «Compraron sin que la Zona les escribiera»: un número INFORMATIVO aparte (solo Gerencia): los clientes del embudo que
   pagaron sin que la Zona les hubiera escrito antes. No suma a nada (ni a Dólares vendidos, ni a «Compró», ni a la
-  tasa, ni
-  a la comisión): solo dice qué dejó de atribuirse."""
+  tasa, ni a la comisión): solo dice qué dejó de atribuirse."""
 import logging
 from datetime import date, datetime, time, timedelta
 
@@ -234,15 +232,15 @@ class ZaCasoResultados(models.Model):
     @api.model
     def _res_sin_mensaje(self, cohorte):
         """El número INFORMATIVO «Compraron sin que la Zona les escribiera» (solo Gerencia): de los clientes que
-        entraron en
-        el periodo, los que pagaron sin que la Zona les hubiera escrito antes del pago (cayeron a la zona roja y
-        compraron solos). Son las compras que la regla vieja habría atribuido a la Zona y la nueva no. NO suma a
-        nada."""
+        entraron en el periodo, los que pagaron sin que la Zona les hubiera escrito antes del pago (cayeron a la zona
+        roja y compraron solos). Son las compras que la regla vieja habría atribuido a la Zona y la nueva no. NO suma
+        a nada."""
         filas = self.env['dcasa.za.atribucion'].sudo().search([
-            ('caso_id', 'in', cohorte['casos'].ids), ('estado', '=', 'sin_mensaje')]).filtered('neto_final_centavos')
+            ('caso_id', 'in', cohorte['casos'].ids), ('estado', '=', 'sin_mensaje')]).filtered(
+            lambda f: f.neto_centavos > f.devuelto_centavos)   # con las devoluciones restadas
         return {
             'clientes': len(filas.partner_id), 'ventas': len(filas),
-            'monto': dinero(sum(filas.mapped('neto_final_centavos'))),
+            'monto': dinero(sum(f.neto_centavos - f.devuelto_centavos for f in filas)),
             'texto': 'De los clientes que entraron a la Zona en el periodo: los que pagaron sin que la Zona les '
                      'hubiera escrito antes (por ejemplo, cayeron a la zona roja y compraron solos). No cuentan como '
                      'ventas de la Zona: no están en Dólares vendidos, ni en «Compró», ni en la tasa de cierre, ni en '
@@ -298,15 +296,12 @@ class ZaCasoResultados(models.Model):
     @api.model
     def _res_antes_vs_con(self, desde, hasta, ventas_zona):
         """La tienda entera ANTES de la Zona contra CON la Zona: dos periodos del MISMO LARGO y de SEMANAS COMPLETAS
-        (el mismo
-        número de semanas de cada lado, así cada día de la semana pesa igual: el sábado y el domingo venden más y
-        comparar
-        miércoles-domingo contra lunes-viernes, como se hacía antes del 2026-12-12, no dice nada). «Con» empieza el
-        día en
-        que empezó la Zona (o el ``desde`` pedido, si es posterior) y se recorta a semanas completas ya terminadas
-        (el día
-        de hoy, que no ha terminado, no entra); «antes» es otro periodo igual de largo que termina el día anterior al
-        inicio de la Zona. Sin una semana completa con la Zona todavía no se puede comparar. Sin grupo de control."""
+        (el mismo número de semanas de cada lado, así cada día de la semana pesa igual: el sábado y el domingo venden
+        más y comparar miércoles-domingo contra lunes-viernes, como se hacía antes del 2026-12-12, no dice nada).
+        «Con» empieza el día en que empezó la Zona (o el ``desde`` pedido, si es posterior) y se recorta a semanas
+        completas ya terminadas (el día de hoy, que no ha terminado, no entra); «antes» es otro periodo igual de
+        largo que termina el día anterior al inicio de la Zona. Sin una semana completa con la Zona todavía no se
+        puede comparar. Sin grupo de control."""
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         inicio = ajustes._inicio_efectivo()
         if not inicio:

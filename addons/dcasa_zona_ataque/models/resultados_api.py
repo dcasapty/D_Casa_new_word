@@ -21,8 +21,7 @@ Zona: nada)::
     sin una semana completa terminada, ``disponible: false`` y el ``motivo``
     embudo{pasos[{clave, nombre, cuantos, pct_del_total, pct_del_anterior}],   # llegaron
     → escribió → respondió → compró perdidos{total, por_motivo[]}, abiertos},
-    compraron_sin_mensaje{clientes, ventas, monto, texto},   # INFORMATIVO: pagaron sin que la Zona les escribiera;
-    no suma
+    compraron_sin_mensaje{clientes, ventas, monto, texto},   # INFORMATIVO: pagaron sin que la Zona les escribiera
     ventas{filas[], total, hay_mas, monto,
     filtro}, esfuerzo{por_persona[{usuario, mensajes, horas_conectada, dias_activos, mensajes_por_dia}], por_dia[],
     mensajes, horas_conectada, mensajes_por_dia, detalle[]},     # el mismo detalle de ``za_esfuerzo``

@@ -148,6 +148,37 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
         with con_pantalla('resultados2_escritorio', 1440, 3100):
             self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
 
+    def test_gerencia_ve_aparte_lo_que_se_compro_sin_que_la_zona_les_escribiera(self):
+        """Regla del 2026-12-12: un cliente que cayó a la zona roja y compró solo NO suma a lo vendido; sale aparte,
+        como un número informativo, y el antes y con la Zona dice que compara semanas completas."""
+        solo, _c, _l, caso = self.caso_nuevo('Compro Solo', '69900020')
+        caso.sudo().pasado_en = fields.Datetime.now() - timedelta(days=6)
+        self.factura(solo, 55.0, cobro=self.hoy - timedelta(days=1), escribio=False)
+        codigo = '(async () => {' + COMUN + """
+            await esperar(() => document.querySelector('.o_zr_estrella'), 'los números estrella');
+            const caja = await esperar(() => document.querySelector('[data-seccion="sin_mensaje"]'),
+                                       'el número aparte de los que compraron sin que la Zona les escribiera');
+            if (!caja.textContent.includes('Compraron sin que la Zona les escribiera')) {
+                throw new Error('Falta el título: ' + caja.textContent);
+            }
+            const clientes = caja.querySelector('.o_zr_sin_mensaje_clientes').textContent.trim();
+            const monto = caja.querySelector('.o_zr_sin_mensaje_monto').textContent.trim();
+            if (clientes !== '1' || monto !== '$55.00') { throw new Error('Cifras: ' + clientes + ' / ' + monto); }
+            const vendido = document.querySelector('.o_zr_estrella[data-estrella="vendido"] .o_zr_cifra');
+            if (vendido.textContent.trim() !== '$300.00') {
+                throw new Error('No suma a lo vendido: ' + vendido.textContent);
+            }
+            const antes = document.querySelector('[data-seccion="antes_vs_con"]').textContent;
+            if (!antes.includes('semanas completas') && !antes.includes('semana completa')) {
+                throw new Error('El antes y con la Zona no dice que compara semanas completas: ' + antes);
+            }
+            sinErrores();
+            sinScrollDeLado();
+            console.log('test successful');
+        })();"""
+        with con_pantalla('resultados_sin_mensaje', 1440, 3300):
+            self.navegar(RUTA, codigo, login='za_res_jefa', timeout=120)
+
     def test_el_periodo_y_el_filtro_cambian_lo_que_se_ve_y_la_ruta_se_abre(self):
         codigo = '(async () => {' + COMUN +"""
             await esperar(() => document.querySelector('.o_zr_estrella'), 'los números estrella');

@@ -85,7 +85,7 @@ class TestSinMensajeNoHayVenta(ReglaCase):
         factura = self.factura(partner, 100.0, cobro=dia(2), escribio=False)
         fila = sin_mensaje_de(caso)
         self.assertEqual((len(fila), fila.estado, fila.comision_estado, fila.neto_centavos, fila.neto_final_centavos),
-                         (1, 'sin_mensaje', 'sin-mensaje', 10000, 10000))
+                         (1, 'sin_mensaje', 'sin-mensaje', 10000, 0), 'vale cero en toda suma de dinero')
         self.assertEqual((fila.move_id, fila.persona_id, fila.pagada_el), (factura, self.env['res.users'], dia(2)))
         self.assertFalse(fila.ultimo_mensaje_en)
         resultado = self.Caso.with_user(self.gerente).za_resultados('2026-12-01', '2026-12-31')

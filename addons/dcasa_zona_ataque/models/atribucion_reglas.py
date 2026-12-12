@@ -3,11 +3,11 @@
 Lo que decidió la dueña (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»): una venta es de la Zona si se PAGÓ (completa: los
 abonos cuentan al completar el pago) hasta 30 DÍAS después del último mensaje de la Zona.
 
-REGLA DEL DUEÑO (2026-12-12): **la Zona tiene que haberle escrito al cliente ANTES del pago.** Sin un mensaje de la Zona
-antes del pago no hay venta de la Zona: el pase a la zona roja y el cierre ya NO son ancla de nada (antes bastaba con
-que
-el cliente cayera en la zona roja para que sus compras se le atribuyeran a la Zona aunque nadie le hubiera escrito: «es
-inflar ventas que no se hicieron»). Las devoluciones y cancelaciones se restan siempre. Los días son de Panamá.
+REGLA DEL DUEÑO (2026-12-12): **la Zona tiene que haberle escrito al cliente ANTES del pago.** Sin un mensaje de la
+Zona antes del pago no hay venta de la Zona: el pase a la zona roja y el cierre ya NO son ancla de nada (antes
+bastaba con que el cliente cayera en la zona roja para que sus compras se le atribuyeran a la Zona aunque nadie le
+hubiera escrito: «es inflar ventas que no se hicieron»). Las devoluciones y cancelaciones se restan siempre. Los días
+son de Panamá.
 
 Aquí solo viven las cuentas de fechas, el canal de compra y la forma de llegar; quien las usa (``atribucion.py``)
 busca los datos en Odoo y las trae como fechas."""
@@ -66,9 +66,9 @@ SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA = False
 
 def evento_que_renueva(eventos, solo_con_respuesta=None):
     """El EVENTO completo del último mensaje de la Zona que RENUEVA los 30 días (la misma regla de
-    ``ultimo_que_renueva``, que devuelve solo el momento). ``eventos``: ``[(momento, quien, ...)]`` en orden (``quien``:
-    ``'cliente'`` o ``'zona'``; lo que venga después, por ejemplo quién lo escribió, se devuelve tal cual). ``None`` si
-    ninguno cuenta."""
+    ``ultimo_que_renueva``, que devuelve solo el momento). ``eventos``: ``[(momento, quien, ...)]`` en orden
+    (``quien``: ``'cliente'`` o ``'zona'``; lo que venga después, por ejemplo quién lo escribió, se devuelve tal
+    cual). ``None`` si ninguno cuenta."""
     if solo_con_respuesta is None:
         solo_con_respuesta = SOLO_RENUEVA_LO_QUE_TUVO_RESPUESTA
     ultimo = None
@@ -87,10 +87,11 @@ def evento_que_renueva(eventos, solo_con_respuesta=None):
 
 def ultimo_que_renueva(eventos, solo_con_respuesta=None):
     """El momento del último mensaje de la Zona que RENUEVA los 30 días. ``eventos``: ``[(momento, quien)]`` en orden
-    (``quien``: ``'cliente'`` o ``'zona'``). Un mensaje de la Zona cuenta si DEPENDIÓ de una respuesta del cliente: él
-    escribió justo antes (la Zona le contestó) o él contestó justo después (el mensaje obtuvo respuesta). Los mensajes
-    seguidos que nadie contestó (los envíos masivos, los recordatorios sin respuesta) no renuevan nada: si no, bastaría
-    escribirle a todos cada 29 días para quedarse con sus ventas para siempre. ``None`` si ninguno cuenta."""
+    (``quien``: ``'cliente'`` o ``'zona'``). Un mensaje de la Zona cuenta si DEPENDIÓ de una respuesta del cliente:
+    él escribió justo antes (la Zona le contestó) o él contestó justo después (el mensaje obtuvo respuesta). Los
+    mensajes seguidos que nadie contestó (los envíos masivos, los recordatorios sin respuesta) no renuevan nada: si
+    no, bastaría escribirle a todos cada 29 días para quedarse con sus ventas para siempre. ``None`` si ninguno
+    cuenta."""
     evento = evento_que_renueva(eventos, solo_con_respuesta)
     return evento[0] if evento else None
 
@@ -98,18 +99,17 @@ def ultimo_que_renueva(eventos, solo_con_respuesta=None):
 def ancla(dia_del_pase, dia_ultimo_mensaje=None, dia_del_cierre=None):
     """El día desde el que se cuentan los 30 de la REGLA VIEJA (hasta el 2026-12-11): el más reciente entre el pase a la
     zona roja, el último mensaje de la Zona y el cierre de la venta. Ya NO decide ninguna venta; solo sirve para
-    saber qué
-    habría atribuido esa regla (``ventana_sin_mensaje``: el número informativo «compraron sin que la Zona les
-    escribiera»)."""
+    saber qué habría atribuido esa regla (``ventana_sin_mensaje``: el número informativo «compraron sin que la Zona
+    les escribiera»)."""
     return max(d for d in (dia_del_pase, dia_ultimo_mensaje, dia_del_cierre) if d)
 
 
 def ventana(dia_de_pago, dia_del_pase, dia_ultimo_mensaje=None, dias=DIAS_DE_VENTANA):
     """``(vale, ancla, hasta)``: ¿la venta pagada ``dia_de_pago`` es de este caso? **Solo si la Zona le escribió
-    antes del
-    pago** (``dia_ultimo_mensaje``: el día del último mensaje que renueva; ``None`` = nunca le escribió = no vale). Vale
-    desde el día del pase y hasta ``dias`` días después de ESE mensaje, ese último día INCLUIDO (30 días exactos todavía
-    cuentan; 31, no). ``hasta`` es el último día que vale; sin mensaje no hay ancla ni «hasta»."""
+    antes del pago** (``dia_ultimo_mensaje``: el día del último mensaje que renueva; ``None`` = nunca le escribió =
+    no vale). Vale desde el día del pase y hasta ``dias`` días después de ESE mensaje, ese último día INCLUIDO (30
+    días exactos todavía cuentan; 31, no). ``hasta`` es el último día que vale; sin mensaje no hay ancla ni
+    «hasta»."""
     if dia_ultimo_mensaje is None:
         return False, None, None
     hasta = dia_ultimo_mensaje + timedelta(days=dias)
@@ -118,10 +118,9 @@ def ventana(dia_de_pago, dia_del_pase, dia_ultimo_mensaje=None, dias=DIAS_DE_VEN
 
 def ventana_sin_mensaje(dia_de_pago, dia_del_pase, dia_del_cierre=None, dias=DIAS_DE_VENTANA):
     """``(vale, ancla, hasta)`` de la REGLA VIEJA para un cliente al que la Zona NO le había escrito: los 30 días
-    desde el
-    pase (o desde el cierre de la venta, el que fuera más reciente). Ya no atribuye nada: solo dice si esta compra, sin
-    mensaje de la Zona, habría caído en la regla vieja (para el número informativo «compraron sin que la Zona les
-    escribiera»)."""
+    desde el pase (o desde el cierre de la venta, el que fuera más reciente). Ya no atribuye nada: solo dice si esta
+    compra, sin mensaje de la Zona, habría caído en la regla vieja (para el número informativo «compraron sin que la
+    Zona les escribiera»)."""
     punto = ancla(dia_del_pase, None, dia_del_cierre)
     hasta = punto + timedelta(days=dias)
     return dia_del_pase <= dia_de_pago <= hasta, punto, hasta
