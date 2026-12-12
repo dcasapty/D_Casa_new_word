@@ -20,7 +20,9 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
 * Lo que el chofer NUNCA ve: facturas, precios, chats, ventas, clientes que no sean de sus entregas tomadas, su saldo.
 * Fuera de esta fase (anotado en docs/CHOFERES.md): avisos push con app instalable y viajes por lote.
 """,
-    'version': '19.0.1.0.0',
+    # 19.0.1.1.0 (2026-12-12): el orden de la lista del chofer de fábrica pasa a «por zona, el más antiguo primero»
+    # (migrations/19.0.1.1.0) y el aviso por correo «tu pedido va en camino» (depende de dcasa_correo).
+    'version': '19.0.1.1.0',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -28,8 +30,10 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
     # dcasa_ubicacion: la ficha de la entrega (dirección, referencia, quién recibe, Waze, Google Maps, foto de la
     # casa); dcasa_barras: «salida lista» y «pagada completa» (el mismo criterio del panel de Bodega); dcasa_socios: el
     # PIN y su candado; dcasa_zona_ataque: el rol de la persona de la Zona, que también asigna.
+    # dcasa_correo: el aviso «tu pedido va en camino» al cliente sale por la misma capa de correo (marco con el logo,
+    # cola, política de Resend) que la factura y la cotización; no hay otra.
     'depends': ['dcasa_base', 'dcasa_envios', 'dcasa_ubicacion', 'dcasa_barras', 'dcasa_socios', 'dcasa_zona_ataque',
-                'mail', 'sale_stock'],
+                'dcasa_correo', 'mail', 'sale_stock'],
     'data': [
         'security/ir.model.access.csv',
         'security/choferes_security.xml',
@@ -50,6 +54,9 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
         'views/entrega_visible_views.xml',
         # «Mandar al chofer»: el botón de la venta (el de la Zona de Ataque es una función de su pantalla: assets).
         'views/mandar_views.xml',
+        # El aviso por correo «tu pedido va en camino»: la plantilla y el filtro en «Correos a clientes».
+        'data/correo_data.xml',
+        'views/correo_en_camino_views.xml',
     ],
     'assets': {
         # La función «Mandar al chofer» del detalle del cliente en la Zona de Ataque (se enchufa en

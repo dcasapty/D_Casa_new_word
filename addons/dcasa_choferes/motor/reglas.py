@@ -93,17 +93,30 @@ def modo_ofrecer_vigente(modo):
 
 
 # --- El orden de la lista del chofer ------------------------------------------------------------------------------
+# De fábrica (decisión del dueño, 2026-12-12): «Por zona; dentro de cada zona, el más antiguo primero». Agrupa los
+# pedidos por zona (el chofer los lleva por lote) y, en cada zona, sale primero el que lleva más tiempo esperando; los
+# que no tienen zona van al final. Las zonas van por orden alfabético (sin acentos ni mayúsculas). Hasta el 2026-12-11
+# la fábrica era «Por cercanía»: la migración 19.0.1.1.0 de este módulo la cambia SOLO si nadie la había tocado.
+ORDEN_ZONA_ANTIGUO = 'zona_antiguo'
 ORDEN_CERCANIA = 'cercania'
 ORDEN_ANTIGUO = 'antiguo'
 ORDEN_LEJOS = 'lejos'
-ORDENES_LISTA = [(ORDEN_CERCANIA, 'Por cercanía (como hoy)'), (ORDEN_ANTIGUO, 'Más antiguo primero'),
-                 (ORDEN_LEJOS, 'Más lejos primero')]
-ORDEN_LISTA_DE_FABRICA = ORDEN_CERCANIA
+ORDENES_LISTA = [
+    (ORDEN_ZONA_ANTIGUO, 'Por zona; dentro de cada zona, el más antiguo primero'),
+    (ORDEN_CERCANIA, 'Por cercanía a la tienda'),
+    (ORDEN_ANTIGUO, 'Más antiguo primero'),
+    (ORDEN_LEJOS, 'Más lejos primero'),
+]
+ORDENES_VALIDOS = tuple(clave for clave, _ in ORDENES_LISTA)
+ORDEN_LISTA_DE_FABRICA = ORDEN_ZONA_ANTIGUO
+# La fábrica de antes del 2026-12-12: la migración solo pasa a la de ahora a quien todavía la tiene.
+ORDEN_LISTA_DE_FABRICA_ANTERIOR = ORDEN_CERCANIA
 
 
 def orden_lista_vigente(orden):
-    """El orden que vale: el del ajuste o, si no sirve, el de siempre (por cercanía)."""
-    return orden if orden in (ORDEN_CERCANIA, ORDEN_ANTIGUO, ORDEN_LEJOS) else ORDEN_LISTA_DE_FABRICA
+    """El orden que vale: el del ajuste o, si no sirve, el de fábrica (por zona y, dentro de la zona, el más
+    antiguo)."""
+    return orden if orden in ORDENES_VALIDOS else ORDEN_LISTA_DE_FABRICA
 
 
 # --- Lo que ve el chofer ---------------------------------------------------------------------------------------------
@@ -206,6 +219,12 @@ def _sin_acentos(texto):
     return ''.join(c for c in unicodedata.normalize('NFD', texto) if not unicodedata.combining(c))
 
 
+def _zona_normal(zona):
+    """El nombre de la zona para comparar y ordenar: sin acentos, sin mayúsculas y sin espacios de más en las puntas
+    (vacío si no hay zona)."""
+    return _sin_acentos(zona).casefold().strip() if isinstance(zona, str) else ''
+
+
 def clave_de_cercania(km, zona, desempate=0):
     """La llave para ordenar los pedidos de la lista del chofer **por cercanía y zona**: primero los más cerca de la
     tienda (los kilómetros que ya trae cada zona), con los de la misma zona juntos (los kilómetros son los de la zona;
@@ -213,8 +232,7 @@ def clave_de_cercania(km, zona, desempate=0):
     y luego por ``desempate``, el orden de llegada). No agrega ningún dato: usa solo la zona y los km que ya ve el
     chofer."""
     con_km = (isinstance(km, (int, float)) and not isinstance(km, bool) and math.isfinite(km) and km > 0)
-    nombre = _sin_acentos(zona).casefold().strip() if isinstance(zona, str) else ''
-    return (0 if con_km else 1, round(float(km), 1) if con_km else 0.0, nombre, desempate)
+    return (0 if con_km else 1, round(float(km), 1) if con_km else 0.0, _zona_normal(zona), desempate)
 
 
 def _km_usable(km):
@@ -234,20 +252,26 @@ def _momento(valor):
 def clave_de_orden(orden, km, zona, llegada, desempate=0):
     """La llave con que se ordena la lista del chofer según el ajuste «Orden de la lista».
 
-    * ``cercania`` (de fábrica, como hoy): :func:`clave_de_cercania`.
-    * ``antiguo``: lo que llegó primero (``llegada``, un ``datetime``) va primero; lo que no trae fecha, al final por el
-      orden de llegada (``desempate``).
+    * ``zona_antiguo`` (de fábrica): los pedidos de la misma zona juntos (las zonas, por orden alfabético sin acentos ni
+      mayúsculas) y, dentro de cada zona, el que lleva más tiempo esperando (``llegada``, un ``datetime``) primero; el
+      que no trae fecha, al final de su zona, por el orden de llegada (``desempate``). Los pedidos **sin zona** van al
+      final de la lista, también del más antiguo al más nuevo.
+    * ``cercania`` (como era de fábrica): :func:`clave_de_cercania`.
+    * ``antiguo``: lo que llegó primero va primero; lo que no trae fecha, al final por el orden de llegada.
     * ``lejos``: lo más lejos de la tienda primero (los kilómetros que ya ve el chofer), la misma zona junta; lo que no
       trae kilómetros, al final.
-    Un orden que no existe cuenta como el de siempre. No agrega ningún dato: usa solo lo que ya ve el chofer."""
+    Un orden que no existe cuenta como el de fábrica. No agrega ningún dato: usa solo lo que ya ve el chofer."""
     orden = orden_lista_vigente(orden)
+    if orden == ORDEN_ZONA_ANTIGUO:
+        nombre, momento = _zona_normal(zona), _momento(llegada)
+        return (0 if nombre else 1, nombre, 0 if momento is not None else 1,
+                momento if momento is not None else 0.0, desempate)
     if orden == ORDEN_ANTIGUO:
         momento = _momento(llegada)
         return (0 if momento is not None else 1, momento if momento is not None else 0.0, desempate)
     if orden == ORDEN_LEJOS:
-        nombre = _sin_acentos(zona).casefold().strip() if isinstance(zona, str) else ''
         con_km = _km_usable(km)
-        return (0 if con_km else 1, -round(float(km), 1) if con_km else 0.0, nombre, desempate)
+        return (0 if con_km else 1, -round(float(km), 1) if con_km else 0.0, _zona_normal(zona), desempate)
     return clave_de_cercania(km, zona, desempate)
 
 

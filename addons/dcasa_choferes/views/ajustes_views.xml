@@ -26,7 +26,10 @@
                     </group>
                     <p class="text-muted">
                         Lo que ya estaba disponible cuando cambias el modo no se retira: sigue en la lista hasta que lo tomen.
-                        «Orden de la lista» solo cambia cómo se ordena lo que ve el chofer; no cambia qué ve.
+                        «Orden de la lista» solo cambia cómo se ordena lo que ve el chofer; no cambia qué ve. De fábrica es
+                        «Por zona; dentro de cada zona, el más antiguo primero»: junta los pedidos de la misma zona para llevarlos
+                        en un solo viaje, y en cada zona sale arriba el que lleva más tiempo esperando (los que no tienen zona van
+                        al final).
                     </p>
                     <p>
                         Cuando un pedido queda disponible para los choferes, lo ven en su celular y uno lo toma. Si
@@ -52,6 +55,19 @@
                     <p class="text-muted">
                         0 quiere decir sin tope, y es lo de fábrica. El tope solo frena lo que el chofer toma por su cuenta:
                         Gerencia y la Zona pueden asignarle un pedido aunque ya esté en el tope.
+                    </p>
+                    <p>
+                        Cuando el pedido pasa a «En camino» (el chofer lo toma, o Gerencia o la Zona se lo asignan), el cliente que
+                        tiene correo en su ficha recibe un correo corto que dice que su pedido va en camino. Sale una sola vez por
+                        entrega y no lleva el nombre ni el teléfono del chofer ni dinero.
+                    </p>
+                    <group>
+                        <field name="avisar_correo_en_camino"/>
+                    </group>
+                    <p class="text-muted">
+                        Encendido de fábrica. Si falla el envío, el chofer ni se entera: su pedido sigue igual. El correo solo
+                        sale si los correos a clientes están encendidos (Ventas › Configuración › Correo a clientes) y nunca
+                        sale de staging. No se manda nada por WhatsApp.
                     </p>
                 </sheet>
                 <chatter/>
