@@ -138,6 +138,30 @@ class DcasaChoferEntrega(models.Model):
         self.ensure_one()
         return reglas.clave_de_cercania(self._km_valor(), self._zona_txt(), self.id)
 
+    def _llegada(self):
+        """Desde cuándo está el pedido en la lista (cuando quedó disponible; si no se sabe, cuando se creó)."""
+        self.ensure_one()
+        return self.disponible_desde or self.create_date
+
+    def _clave_de_orden(self, orden):
+        """La llave de la lista del chofer según el ajuste «Orden de la lista» (``motor/reglas.py::clave_de_orden``):
+        por cercanía (de fábrica), el más antiguo primero o el más lejos primero. Usa solo lo que el chofer ya ve."""
+        self.ensure_one()
+        return reglas.clave_de_orden(orden, self._km_valor(), self._zona_txt(), self._llegada(), self.id)
+
+    def _llego_txt(self):
+        """«llegó hace 5 min»: cuánto lleva el pedido en la lista (vacío si no se sabe)."""
+        self.ensure_one()
+        llegada = self._llegada()
+        return reglas.llego_hace((fields.Datetime.now() - llegada).total_seconds()) if llegada else ''
+
+    def _piezas_txt(self):
+        """«3 piezas»: cuántas piezas lleva la salida (las mismas líneas que ve el chofer; sin precios)."""
+        self.ensure_one()
+        picking = self.picking_id.sudo()
+        return reglas.piezas_txt([m.product_uom_qty for m in picking.move_ids
+                                  if m.state != 'cancel' and m.product_uom_qty > 0])
+
     def _lineas_de_productos(self):
         """``[{'nombre', 'cantidad'}]`` de lo que lleva la salida (sin precios): lo mismo que la tarjeta de Bodega."""
         self.ensure_one()
@@ -183,7 +207,7 @@ class DcasaChoferEntrega(models.Model):
         datos = {
             'codigo': self.codigo, 'numero': self.name, 'zona': self._zona_txt(),
             'km': reglas.km_txt(self._km_valor()), 'productos': self._lineas_de_productos(),
-            'fecha': self._fecha_prometida_txt(),
+            'fecha': self._fecha_prometida_txt(), 'llego': self._llego_txt(), 'piezas': self._piezas_txt(),
         }
         return reglas.recortar(datos, reglas.CLAVES_DISPONIBLE)
 
@@ -690,14 +714,18 @@ class DcasaChoferEntrega(models.Model):
     @api.model
     def _sincronizar_en_serio(self):
         Entrega = self.sudo()
+        # «Solo los que manda la Zona o Gerencia» (de fábrica): lo listo NO se ofrece solo; solo lo que ya se mandó
+        # (``mandada_el``) vuelve a ofrecerse por sí mismo si dejó de estar listo y volvió a estarlo.
+        solo_lo_que_se_manda = self.env['dcasa.chofer.ajustes']._modo_ofrecer_vigente() == reglas.MODO_ZONA
         listas = self._salidas_listas()
         existentes = Entrega.search([('picking_id', 'in', listas.ids)])
         por_salida = {entrega.picking_id.id: entrega for entrega in existentes}
         for salida in listas:
             entrega = por_salida.get(salida.id)
             if not entrega:
-                Entrega._crear_de(salida)
-            elif entrega.estado == 'pendiente':
+                if not solo_lo_que_se_manda:
+                    Entrega._crear_de(salida)
+            elif entrega.estado == 'pendiente' and (not solo_lo_que_se_manda or entrega.mandada_el):
                 entrega._transicion('disponible', 'pendiente', tipo='ofrece', origen='sistema')
         # Lo que ya no está listo.
         abiertas = Entrega.search([('estado', 'in', ('pendiente', 'disponible', 'tomada')),

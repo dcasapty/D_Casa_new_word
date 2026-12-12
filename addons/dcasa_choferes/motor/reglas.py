@@ -73,8 +73,41 @@ MIN_MOTIVO = 3
 MAX_MOTIVO = 200
 MENSAJE_MOTIVO = 'Cuéntanos en pocas palabras por qué lo dejas (por ejemplo: «se me dañó el carro»).'
 
+# --- Qué pedidos ven los choferes (decisión de la dueña, 2026-12-11) ------------------------------------------------
+# «zona»: un pedido NO aparece solo en la lista del chofer: aparece cuando la Zona de Ataque o Gerencia lo MANDA (y de
+# fábrica es lo que decidió la dueña). «todos»: como hasta ahora, todo lo que está listo y pagado completo.
+MODO_ZONA = 'zona'
+MODO_TODOS = 'todos'
+MODOS_OFRECER = [(MODO_ZONA, 'Solo los que manda la Zona o Gerencia'), (MODO_TODOS, 'Todos los listos y pagados')]
+MODO_OFRECER_DE_FABRICA = MODO_ZONA
+
+
+def modo_ofrecer_valido(modo):
+    return modo in (MODO_ZONA, MODO_TODOS)
+
+
+def modo_ofrecer_vigente(modo):
+    """El modo que vale: el del ajuste o, si no sirve (no está o trae algo raro), el de fábrica (solo los que manda la
+    Zona)."""
+    return modo if modo_ofrecer_valido(modo) else MODO_OFRECER_DE_FABRICA
+
+
+# --- El orden de la lista del chofer ------------------------------------------------------------------------------
+ORDEN_CERCANIA = 'cercania'
+ORDEN_ANTIGUO = 'antiguo'
+ORDEN_LEJOS = 'lejos'
+ORDENES_LISTA = [(ORDEN_CERCANIA, 'Por cercanía (como hoy)'), (ORDEN_ANTIGUO, 'Más antiguo primero'),
+                 (ORDEN_LEJOS, 'Más lejos primero')]
+ORDEN_LISTA_DE_FABRICA = ORDEN_CERCANIA
+
+
+def orden_lista_vigente(orden):
+    """El orden que vale: el del ajuste o, si no sirve, el de siempre (por cercanía)."""
+    return orden if orden in (ORDEN_CERCANIA, ORDEN_ANTIGUO, ORDEN_LEJOS) else ORDEN_LISTA_DE_FABRICA
+
+
 # --- Lo que ve el chofer ---------------------------------------------------------------------------------------------
-CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha')
+CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha', 'llego', 'piezas')
 CLAVES_TOMADA = CLAVES_DISPONIBLE + (
     'cliente', 'direccion', 'referencia', 'recibe', 'nota_venta', 'telefono', 'telefono_tel', 'avisar_llegue',
     'respaldo', 'respaldo_tel', 'respaldo_whatsapp', 'waze', 'google', 'tiene_punto', 'confiable', 'origen_punto',
@@ -182,6 +215,89 @@ def clave_de_cercania(km, zona, desempate=0):
     con_km = (isinstance(km, (int, float)) and not isinstance(km, bool) and math.isfinite(km) and km > 0)
     nombre = _sin_acentos(zona).casefold().strip() if isinstance(zona, str) else ''
     return (0 if con_km else 1, round(float(km), 1) if con_km else 0.0, nombre, desempate)
+
+
+def _km_usable(km):
+    return isinstance(km, (int, float)) and not isinstance(km, bool) and math.isfinite(km) and km > 0
+
+
+def _momento(valor):
+    """Un instante como número para ordenar (los segundos de un ``datetime``) o ``None`` si no hay."""
+    if valor is None or isinstance(valor, bool):
+        return None
+    try:
+        return valor.timestamp()
+    except (AttributeError, OverflowError, OSError, ValueError):
+        return None
+
+
+def clave_de_orden(orden, km, zona, llegada, desempate=0):
+    """La llave con que se ordena la lista del chofer según el ajuste «Orden de la lista».
+
+    * ``cercania`` (de fábrica, como hoy): :func:`clave_de_cercania`.
+    * ``antiguo``: lo que llegó primero (``llegada``, un ``datetime``) va primero; lo que no trae fecha, al final por el
+      orden de llegada (``desempate``).
+    * ``lejos``: lo más lejos de la tienda primero (los kilómetros que ya ve el chofer), la misma zona junta; lo que no
+      trae kilómetros, al final.
+    Un orden que no existe cuenta como el de siempre. No agrega ningún dato: usa solo lo que ya ve el chofer."""
+    orden = orden_lista_vigente(orden)
+    if orden == ORDEN_ANTIGUO:
+        momento = _momento(llegada)
+        return (0 if momento is not None else 1, momento if momento is not None else 0.0, desempate)
+    if orden == ORDEN_LEJOS:
+        nombre = _sin_acentos(zona).casefold().strip() if isinstance(zona, str) else ''
+        con_km = _km_usable(km)
+        return (0 if con_km else 1, -round(float(km), 1) if con_km else 0.0, nombre, desempate)
+    return clave_de_cercania(km, zona, desempate)
+
+
+def llego_hace(segundos):
+    """«llegó hace 5 min», «llegó hace 2 h», «llegó hace 3 días» (vacío si no se sabe). Menos de un minuto: «llegó
+    ahora»."""
+    if isinstance(segundos, bool) or not isinstance(segundos, (int, float)) or not math.isfinite(segundos):
+        return ''
+    segundos = max(0, int(segundos))
+    minutos = segundos // 60
+    if minutos < 1:
+        return 'llegó ahora'
+    if minutos < 60:
+        return f'llegó hace {minutos} min'
+    horas = minutos // 60
+    if horas < 24:
+        return f'llegó hace {horas} h'
+    dias = horas // 24
+    return f'llegó hace {dias} día' if dias == 1 else f'llegó hace {dias} días'
+
+
+def piezas_txt(cantidades):
+    """«3 piezas» (o «1 pieza») a partir de las cantidades de cada línea (vacío si no hay piezas). Una cantidad con
+    decimales (2,5 metros) suma como viene y se escribe sin ceros de más."""
+    total = 0.0
+    for cantidad in cantidades or ():
+        if isinstance(cantidad, bool) or not isinstance(cantidad, (int, float)) or not math.isfinite(cantidad):
+            continue
+        total += max(0.0, float(cantidad))
+    if total <= 0:
+        return ''
+    texto = str(int(total)) if total == int(total) else f'{total:g}'.replace('.', ',')
+    return f'{texto} pieza' if total == 1 else f'{texto} piezas'
+
+
+# --- Mandar al chofer ---------------------------------------------------------------------------
+def texto_aviso_chofer(nombre, numeros, zona):
+    """El texto FIJO del aviso por WhatsApp al chofer: «Hola Alejandro, hay un pedido nuevo en el sistema: ENT-00012,
+    zona Barrio Colón, La Chorrera.». Solo el nombre de pila del chofer, el número de la entrega y la zona: nunca el
+    cliente, su teléfono, la dirección ni dinero."""
+    pila = (nombre or '').split()[0] if isinstance(nombre, str) and nombre.split() else ''
+    saludo = f'Hola {pila}' if pila else 'Hola'
+    numeros = [n for n in (numeros or ()) if isinstance(n, str) and n.strip()]
+    if len(numeros) > 1:
+        lista = ', '.join(numeros[:-1]) + ' y ' + numeros[-1]
+        cuerpo = f'hay pedidos nuevos en el sistema: {lista}'
+    else:
+        cuerpo = f'hay un pedido nuevo en el sistema: {numeros[0] if numeros else ""}'.rstrip(': ')
+    zona = (zona or '').strip() if isinstance(zona, str) else ''
+    return f'{saludo}, {cuerpo}' + (f', zona {zona}.' if zona else '.')
 
 
 # --- Textos ---------------------------------------------------------------------------------------

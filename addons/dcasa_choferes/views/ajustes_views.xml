@@ -14,7 +14,22 @@
                         <h1><field name="name"/></h1>
                     </div>
                     <p>
-                        Cuando un pedido queda listo para salir, los choferes lo ven en su celular y uno lo toma. Si
+                        <b>Qué pedidos ven los choferes.</b> De fábrica, un pedido listo y pagado NO aparece solo en la lista
+                        de los choferes: aparece cuando la persona de la Zona o Gerencia lo manda con el botón «Mandar al
+                        chofer» (en el caso del cliente en la Zona de Ataque, o en la venta). Si prefieres que se ofrezca todo
+                        lo listo y pagado, escoge «Todos los listos y pagados».
+                    </p>
+                    <group>
+                        <field name="modo_ofrecer"/>
+                        <field name="mandar_asigna_si_hay_uno"/>
+                        <field name="orden_lista"/>
+                    </group>
+                    <p class="text-muted">
+                        Lo que ya estaba disponible cuando cambias el modo no se retira: sigue en la lista hasta que lo tomen.
+                        «Orden de la lista» solo cambia cómo se ordena lo que ve el chofer; no cambia qué ve.
+                    </p>
+                    <p>
+                        Cuando un pedido queda disponible para los choferes, lo ven en su celular y uno lo toma. Si
                         pasan estos minutos y nadie lo toma, se le avisa <b>una sola vez</b> a Bodega y a Gerencia (un
                         mensaje en la salida de bodega). Si después lo sueltan o Gerencia lo vuelve a ofrecer, el tiempo
                         empieza de nuevo y puede avisar otra vez. Bodega siempre puede despachar el pedido sin chofer.

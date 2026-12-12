@@ -19,6 +19,7 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 | 6 | Al entregar: **nota y foto opcionales** | `_marcar` |
 | 7 | Al cliente solo en «Mi cuenta» al inicio (sin aviso por WhatsApp todavía) | `dcasa_mi_cuenta` lo **lee** de `dcasa.chofer.entrega`: ver «Lo que ve el cliente en Mi cuenta» |
 | 8 | Disponible cuando la **salida de bodega está lista y el pedido pagado completo**; Bodega puede despachar sin chofer; si nadie lo toma, **Bodega recibe aviso** | `_salidas_listas` / `_sincronizar`; el aviso: `_avisar_sin_tomar` (ver «Pedido sin tomar») |
+| 9 | (11 dic, tanda 5) Solo hay 3 choferes y se prueba con uno. **Los pedidos los manda la Zona** (hoy Hillary): cierra la venta, valida el pago, **manda el pedido al chofer y le avisa por WhatsApp**. El chofer ve en su panel los pedidos pendientes. Más adelante se repartirá solo; hoy todo cae en el único chofer | ajuste «Qué pedidos ven los choferes» (de fábrica: solo los que manda la Zona o Gerencia), botón «Mandar al chofer» y el aviso por WhatsApp: ver «Mandar al chofer» |
 
 ## Cómo funciona
 
@@ -201,6 +202,60 @@ cambia la suscripción de un celular, el chofer tiene que abrir **Avisos** una v
 llevan script); «Salir» no quita los avisos del celular (los quita «Quitar los avisos de este celular»); el aviso abre la lista, no un pedido
 concreto.
 
+### Mandar al chofer (tanda 5, 2026-12-11)
+
+Decisión de la dueña: hoy solo hay tres choferes (Alejandro Flores, Carlos Pinzón —taxi, de vez en cuando— y el papá de
+Alejandro, que no usa tecnología); Alejandro no entrega los domingos y se prueba solo con él. Las vendedoras siguen coordinando
+con el chofer por llamada. Las ventas de la Zona de Ataque las manda al sistema de choferes la persona de la Zona. Lo de la
+«capacidad del transporte» se deja fuera.
+
+**Ajustes** (Envíos › Ajustes de los choferes; solo Gerencia y administradores; cada cambio queda en el rastro de la ficha):
+
+| Ajuste | Valores | De fábrica |
+|---|---|---|
+| **Qué pedidos ven los choferes** (`modo_ofrecer`) | «Solo los que manda la Zona o Gerencia» · «Todos los listos y pagados» | **Solo los que manda la Zona o Gerencia** (decisión de la dueña) |
+| **Con un solo chofer, asignárselo directo** (`mandar_asigna_si_hay_uno`) | sí / no | sí |
+| **Orden de la lista del chofer** (`orden_lista`) | «Por cercanía (como hoy)» · «Más antiguo primero» · «Más lejos primero» | por cercanía |
+
+**El modo «Solo los que manda…».** Un pedido listo y pagado completo **no aparece solo** en la lista del chofer: ni el cron de cada
+5 minutos ni la sincronía que corre cuando un chofer abre su lista lo ofrecen (`_sincronizar_en_serio`). Aparece cuando alguien toca
+**«Mandar al chofer»**. Lo que ya estaba «disponible» cuando se cambia el modo **no se retira** (sigue en la lista hasta que lo
+tomen), y una entrega que ya se había mandado y vuelve a estar lista se vuelve a ofrecer sola (`mandada_el`). Con «Todos los
+listos y pagados» todo funciona como hasta ahora.
+
+**El botón «Mandar al chofer»** está en dos lugares y los dos llaman a lo mismo (`dcasa.chofer.entrega._mandar_orden`, en
+`models/mandar.py`; no se duplicó nada de lo que ya existía: la ventana «Asignar a un chofer» sigue igual):
+
+- En la **Zona de Ataque**, dentro del caso del cliente: una función más de la pantalla (`dcasa_za_funciones`, lugar `caso`,
+  `static/src/zona/`), registrada **desde `dcasa_choferes`** (el módulo de la Zona no cambia). Lista las ventas confirmadas del
+  cliente con su estado (lista para mandar / ya está en la lista de los choferes / ya la lleva un chofer / todavía no se puede
+  mandar y por qué) y, si ya se mandó, el enlace de WhatsApp. Los métodos del servidor son `za_chofer_estado` y
+  `za_mandar_al_chofer` (solo la persona de la Zona y Gerencia; **un agente de IA no manda pedidos**).
+- En la **venta** (botón «Mandar al chofer» en el encabezado, para Gerencia y la persona de la Zona).
+
+**Qué exige** (si falta algo, dice qué con palabras sencillas, sin tecnicismos): la venta confirmada · a domicilio (no retiro en
+tienda ni «sin método de entrega») · **pago completo validado** (un abono no basta; el mismo criterio de Bodega, `_pagos_de_pedidos`)
+· **salida de bodega lista** con todo apartado · y **al menos un chofer con ficha activa y PIN puesto** (Carlos y el papá todavía
+no tienen PIN: no cuentan hasta que Gerencia se lo dé). Nada de esto lo salta el botón: nunca toca pagos, facturas ni inventario.
+
+**Qué hace.** Crea la entrega (o la pasa de «esperando» a «disponible») con su fila en el libro (`ofrece` y `manda`, con quién la
+mandó) y una nota interna en la venta. Si hay **un solo chofer** con ficha activa y PIN (y el ajuste lo deja), la asigna a él
+(`_asignar`: origen «La Zona de Ataque» o «Gerencia» en el libro); con varios, queda ofrecida a todos y uno la toma (o se la
+asigna Gerencia o la Zona con el botón de siempre). **Mandar dos veces no repite nada** (ni filas ni libro). Todo corre en un
+savepoint: si algo falla a medias, no queda nada a medias y quien lo toca ve «No pude mandar el pedido… No se cambió nada»,
+nunca un error técnico; un error aquí no toca la venta, el pago ni la entrega de nadie.
+
+**El aviso por WhatsApp** es **solo un enlace**: «Avisar a <nombre> por WhatsApp» abre WhatsApp con el celular de la ficha del
+chofer y el texto fijo «Hola <nombre>, hay un pedido nuevo en el sistema: <ENT-…>, zona <zona>.» (`reglas.texto_aviso_chofer`).
+**No envía nada por sí solo**, y el texto no lleva el cliente, su teléfono, su dirección, el número de la venta ni dinero. El enlace
+usa el mismo armador del resto del sistema (`https://api.whatsapp.com/send?phone=…&text=…`, la dirección a la que redirige
+`wa.me`; ver `dcasa_base/whatsapp.py`). También hay un botón «Avisar al chofer por WhatsApp» en la ficha de la entrega (si ya la lleva
+alguien).
+
+**La lista del chofer** muestra además **«llegó hace…»** (desde que quedó disponible) y las **piezas** («3 piezas»), sin dinero, y
+se ordena según «Orden de la lista». **Lo que el chofer ve sigue igual de acotado**: la lista blanca de `motor/reglas.py` solo
+agregó `llego` y `piezas`; sigue sin ver facturas, chats, ventas, vendedoras ni saldos (hay una prueba de fugas por HTTP).
+
 ### Estados
 
 `pendiente` (a domicilio, aún no listo) → `disponible` → `tomada` → `entregada` / `no_estuvo` / `devuelta`. Además
@@ -321,6 +376,8 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
 | Envíos › **Choferes** (celular, PIN, suspender) | todo (admin borra) | solo mira | no | no | no |
 | Envíos › **Entregas de los choferes** | ve todas | ve todas | ve todas | mira (la vendedora con «solo lo suyo» ve las de sus ventas) | no |
 | Asignar, soltar, volver a ofrecer | sí | sí | no | no | no |
+| **Mandar al chofer** y el aviso por WhatsApp | sí | sí | no | no | no |
+| Ajustes de los choferes (qué pedidos ven, orden de la lista, tope, aviso) | sí | no | no | no | no |
 | Escribir estado o chofer por RPC | nadie | nadie | nadie | nadie | nadie |
 
 Los celulares con avisos (`dcasa.chofer.push`) y la cola de avisos solo los lee un administrador; Gerencia ve cuántos tiene cada chofer.
@@ -333,10 +390,12 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - **Envíos › Choferes**: lista y ficha con «Dar un PIN nuevo», «Desbloquear», «Suspender», «Reactivar» y el rastro (chatter).
 - **Envíos › Entregas de los choferes**: lista (botón «Actualizar»), ficha con «Asignar a un chofer», «Soltar», «Volver a ofrecer» y
   el libro; filtro «Nadie la tomó (se avisó a Bodega)» y columnas «Disponible desde» y «Se avisó a Bodega el» (opcionales).
-- **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con los minutos del aviso «pedido sin tomar»
-  (20 de fábrica; 0 apaga) y el tope de pedidos a la vez (0 = sin tope, de fábrica). Sin botones: es un formulario común y el
+- **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con **qué pedidos ven los choferes** (solo los que
+  manda la Zona o Gerencia, de fábrica, o todos los listos y pagados), si con un solo chofer se le asigna directo, el **orden de la
+  lista** del chofer, los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga) y el tope de pedidos a la vez (0 = sin tope, de fábrica). Sin botones: es un formulario común y el
   permiso lo da el ACL; cada cambio queda en el rastro.
 - La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes»,
+  «Mandar un pedido al chofer y avisarle por WhatsApp», «Elegir qué pedidos ven los choferes y en qué orden»,
   «Elegir cuánto esperar antes de avisar que nadie toma un pedido» y «Elegir cuántos pedidos puede llevar un chofer a la vez».
 
 ## Para instalarlo (y para replicarlo)
@@ -415,6 +474,10 @@ venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
 - ~~**Brian de lectura** («¿qué pedidos lleva Luis?»)~~: hecho, solo lectura: `entregas_de_choferes`, `resumen_de_choferes` y `ver_entrega_de_pedido`
   (ver `docs/BRIAN.md`, «Choferes»). Falta, si ella lo pide, cuánto tarda cada chofer y abrirlo a los asistentes de IA externos.
 - ~~«Dejar» un pedido por el propio chofer y un tope de pedidos a la vez~~: hecho (ver «Dejar un pedido» y «Tope de pedidos a la vez»).
+- **Más adelante, reparto automático** (decisión 9): por zona, distancia o chofer libre. Hoy todo cae en el único chofer con PIN; el reparto
+  no está hecho y la «capacidad del transporte» se dejó fuera a propósito.
+- **Aviso por WhatsApp desde el sistema**: hoy es un enlace que toca la persona. Que el sistema le escriba solo al chofer (por el QR o por la
+  API oficial) queda para cuando la dueña lo pida.
 - **Una vendedora no asigna.** La dueña dijo que, si el pedido es por la web, lo asigna Gerencia o lo toma el chofer; para los
   demás pedidos hoy asignan Gerencia y la Zona. Falta su palabra de si una vendedora también puede asignar los que no son web.
 - La política de privacidad debe decir que el chofer ve el nombre, la dirección y el teléfono del cliente mientras lleva su pedido
@@ -477,7 +540,8 @@ nombre completo; (4) el número de días de la página del QR es el que ya dice 
 cuándo queda disponible, el candado de dos choferes, cómo sale un viaje, «se devolvió», asignar, el libro y las reglas de registro
 (`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), la ruta sugerida, el tope y el motivo de dejar un pedido como reglas puras (`test_ruta`), tomar varios juntos, dejar un pedido, el tope y sus
 ajustes en el modelo (`test_lotes`) y por HTTP (`test_lotes_rutas`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome
-(`test_navegador`) y los menús y la Guía (`test_menus_guia`), los avisos push (`test_push`: claves, direcciones aceptadas, una fila por oferta, un aviso a cada
+(`test_navegador`), los menús y la Guía (`test_menus_guia`), «Mandar al chofer» (`test_mandar`: el modo de fábrica, que la sincronía no ofrece sola, mandar con uno o dos choferes,
+las faltas en palabras sencillas, idempotencia, savepoint, permisos, el aviso por WhatsApp sin datos del cliente, la API de la Zona y la lista del chofer por HTTP con su orden y sin fugas), los avisos push (`test_push`: claves, direcciones aceptadas, una fila por oferta, un aviso a cada
 celular solo con la zona y descifrado como lo haría el celular, 404/410, fallos que no frenan nada, rutas y manifiesto) y el service worker
 corrido con Node (`test_push_sw`; se salta si no hay Node). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
 registro). Lo que ve el cliente: `addons/dcasa_mi_cuenta/tests/test_envio.py` (las palabras, cada estado, que no sale nada del chofer, que un

@@ -143,7 +143,7 @@ class TestLoQueVeElChofer(ChoferesComun):
 
     def test_antes_de_tomarla_solo_zona_kilometros_y_que_lleva(self):
         vista = self.disponible()._vista_disponible()
-        self.assertEqual(set(vista), {'codigo', 'numero', 'zona', 'km', 'productos', 'fecha'})
+        self.assertEqual(set(vista), {'codigo', 'numero', 'zona', 'km', 'productos', 'fecha', 'llego', 'piezas'})
         self.assertEqual(vista['zona'], 'Barrio Inventado, La Chorrera')
         self.assertEqual(vista['km'], '12,5 km')
         self.assertRegex(vista['numero'], r'^ENT-\d{5}$')

@@ -210,6 +210,7 @@
             <p class="zona"><t t-out="p['zona'] or 'Zona por confirmar'"/></p>
             <p class="dato" t-if="p.get('km')"><t t-out="p['km']"/> desde la tienda</p>
             <p class="dato" t-if="p.get('fecha')">Prometido para el <t t-out="p['fecha']"/></p>
+            <p class="dato" t-if="p.get('llego') or p.get('piezas')"><t t-out="p.get('llego')"/><t t-if="p.get('llego') and p.get('piezas')"> · </t><t t-out="p.get('piezas')"/></p>
             <ul class="prod" aria-label="Qué lleva">
                 <li t-foreach="p['productos'][:3]" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
                 <li t-if="len(p['productos']) > 3">y <t t-out="len(p['productos']) - 3"/> más</li>
@@ -276,6 +277,7 @@
                 <p class="zona"><t t-out="pedido['zona'] or 'Zona por confirmar'"/></p>
                 <p class="dato" t-if="pedido.get('km')"><t t-out="pedido['km']"/> desde la tienda</p>
                 <p class="dato" t-if="pedido.get('fecha')">Prometido para el <t t-out="pedido['fecha']"/></p>
+                <p class="dato" t-if="pedido.get('llego') or pedido.get('piezas')"><t t-out="pedido.get('llego')"/><t t-if="pedido.get('llego') and pedido.get('piezas')"> · </t><t t-out="pedido.get('piezas')"/></p>
                 <h2 class="tit-prod">Qué lleva</h2>
                 <ul class="prod">
                     <li t-foreach="pedido['productos']" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
@@ -303,6 +305,7 @@
                 <p class="zona"><t t-out="pedido['zona'] or 'Zona por confirmar'"/></p>
                 <p class="dato" t-if="pedido.get('km')"><t t-out="pedido['km']"/> desde la tienda</p>
                 <p class="dato" t-if="pedido.get('fecha')">Prometido para el <t t-out="pedido['fecha']"/></p>
+                <p class="dato" t-if="pedido.get('llego') or pedido.get('piezas')"><t t-out="pedido.get('llego')"/><t t-if="pedido.get('llego') and pedido.get('piezas')"> · </t><t t-out="pedido.get('piezas')"/></p>
                 <ul class="prod" aria-label="Qué lleva">
                     <li t-foreach="pedido['productos']" t-as="linea"><b><t t-out="linea['cantidad']"/></b> × <t t-out="linea['nombre']"/></li>
                 </ul>

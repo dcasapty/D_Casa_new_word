@@ -1804,6 +1804,20 @@ LISTA_BLANCA = {
         'Bloquea: el libro de la entrega del chofer no se borra (ni con sudo); el ACL ni siquiera da borrado.',
     ('dcasa_choferes', 'dcasa.chofer.asignar', 'action_asignar'):
         ASISTENTE + ' ' + CHOFERES_ASIGNA + ' Asigna la entrega al chofer escogido (activo).',
+    # --- «Mandar al chofer» (la Zona o Gerencia manda el pedido listo y pagado; 2026-12-11) ---------------------------
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_avisar_whatsapp'):
+        CHOFERES_ASIGNA + ' Solo devuelve el enlace de WhatsApp con un texto fijo (número de la entrega y zona): no '
+                          'envía ni escribe nada.',
+    ('dcasa_choferes', 'sale.order', 'action_dcasa_mandar_al_chofer'):
+        CHOFERES_ASIGNA + ' Manda al chofer lo que está listo y pagado completo de ESA venta (idempotente, en un '
+                          'savepoint); nunca toca pagos, facturas ni inventario.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_chofer_estado'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente: _za_quien(permitir_agente=False)); solo '
+                   'lee: qué ventas del cliente se pueden mandar al chofer, qué falta y los enlaces de WhatsApp.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_mandar_al_chofer'):
+        ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente); la venta tiene que ser del cliente del '
+                   'caso; exige asignar (exigir_asignador) ANTES del sudo y manda al chofer lo listo y pagado completo '
+                   '(idempotente); nunca toca pagos, facturas ni inventario.',
 }
 
 # Modelos abstractos sin ACL: por RPC no se puede llamar NINGÚN método suyo (S-09).

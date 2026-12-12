@@ -260,11 +260,13 @@ class MisEntregas(http.Controller):
             return _tope(chofer)
         Entrega = request.env['dcasa.chofer.entrega'].sudo()
         Entrega._sincronizar_si_hace_falta()
-        # Lo más cerca de la tienda primero y la misma zona junta (la misma zona y los mismos km que ya ve el chofer).
+        # El orden lo decide el ajuste «Orden de la lista» (de fábrica: lo más cerca de la tienda primero y la misma
+        # zona junta, con la misma zona y los mismos km que ya ve el chofer).
+        orden = request.env['dcasa.chofer.ajustes']._orden_lista_vigente()
         disponibles = sorted(Entrega.search([('estado', '=', 'disponible')], order='id', limit=MAX_DISPONIBLES),
-                             key=lambda e: e._clave_de_cercania())
+                             key=lambda e: e._clave_de_orden(orden))
         mias = sorted(Entrega.search([('chofer_id', '=', chofer.id), ('estado', '=', 'tomada')], order='id'),
-                      key=lambda e: e._clave_de_cercania())
+                      key=lambda e: e._clave_de_orden(orden))
         desde = fields.Datetime.now() - timedelta(days=reglas.DIAS_HISTORIAL)
         cerradas = Entrega.search([('chofer_id', '=', chofer.id), ('estado', 'in', reglas.CERRADOS_POR_EL_CHOFER),
                                    ('cerrada_el', '>=', desde)], order='cerrada_el desc, id desc', limit=MAX_CERRADAS)
