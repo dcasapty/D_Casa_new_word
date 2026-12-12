@@ -65,3 +65,29 @@ class TestMenusYGuiaDeChoferes(ChoferesComun):
             textos[clave] = ' '.join((tarea['titulo'], tarea['logras'], tarea.get('nota', '')))
             self.assertNotIn('$', textos[clave])
         self.assertIn('no mueve inventario ni dinero', textos['choferes-asignar-entrega'])
+
+    def test_la_guia_explica_mandar_al_chofer_y_el_ajuste_de_que_pedidos_ven(self):
+        tareas = {t['id']: t for t in G.cargar_catalogo()['tareas']}
+        self.assertEqual(tareas['choferes-mandar-al-chofer']['destino'], {'menu': 'dcasa_zona_ataque.menu_za'})
+        self.assertEqual(tareas['choferes-que-pedidos-ven']['destino'],
+                         {'menu': 'dcasa_choferes.menu_envios_choferes_ajustes'})
+        for clave in ('choferes-mandar-al-chofer', 'choferes-que-pedidos-ven'):
+            tarea = tareas[clave]
+            texto = ' '.join((tarea['titulo'], tarea['logras'], tarea.get('nota', '')))
+            self.assertNotIn('$', texto)
+            self.assertNotRegex(texto, r'\d{4}', 'sin fechas ni cifras inventadas')
+        self.assertIn('no mueve inventario ni dinero', tareas['choferes-mandar-al-chofer']['nota'])
+        if 'dcasa.guia' not in self.env:
+            self.skipTest('dcasa_guia no está instalado en esta base')
+        Guia = self.env['dcasa.guia']
+        self.assertIn('choferes-mandar-al-chofer',
+                      {t['id'] for t in Guia.with_user(self.zona).buscar('mandar al chofer')})
+        self.assertIn('choferes-mandar-al-chofer',
+                      {t['id'] for t in Guia.with_user(self.ger).buscar('mandar al chofer')})
+        self.assertNotIn('choferes-mandar-al-chofer',
+                         {t['id'] for t in Guia.with_user(self.vend).buscar('mandar al chofer')},
+                         'mandar es de la Zona y de Gerencia')
+        self.assertIn('choferes-que-pedidos-ven',
+                      {t['id'] for t in Guia.with_user(self.ger).buscar('que pedidos ven los choferes')})
+        self.assertNotIn('choferes-que-pedidos-ven',
+                         {t['id'] for t in Guia.with_user(self.zona).buscar('que pedidos ven los choferes')})

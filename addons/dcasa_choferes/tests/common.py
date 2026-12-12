@@ -36,6 +36,11 @@ class ChoferesComun(BodegaCommon):
                                            groups='base.group_user,sales_team.group_sale_salesman,stock.group_stock_user')
         cls.portal = new_test_user(cls.env, login='portal_choferes', name='Portal Choferes', groups='base.group_portal')
         cls.sin_rol = new_test_user(cls.env, login='nada_choferes', name='Sin Rol', groups='base.group_user')
+        # De fábrica solo se ofrece lo que manda la Zona o Gerencia (decisión de la dueña, 2026-12-11); casi todas las
+        # pruebas de aquí son de lo que pasa DESPUÉS de ofrecer, así que parten del modo «todos» (como era). Las de
+        # «Mandar al chofer» (test_mandar.py) vuelven al modo de fábrica.
+        cls.ajustes = cls.env['dcasa.chofer.ajustes'].sudo().search([], limit=1)
+        cls.ajustes.modo_ofrecer = 'todos'
         Chofer = cls.env['dcasa.chofer']
         cls.luis = Chofer.create({'name': 'Luis Inventado', 'celular': CELULAR_LUIS})
         cls.luis._guardar_pin(PIN)

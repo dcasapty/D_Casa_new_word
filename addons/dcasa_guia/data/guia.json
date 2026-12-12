@@ -4978,7 +4978,7 @@
    ],
    "grupo": "Envíos",
    "titulo": "Ver, asignar o soltar los pedidos que llevan los choferes",
-   "logras": "En Envíos › Entregas de los choferes ves los pedidos a domicilio que ya están listos para salir (la salida de bodega lista y el pedido pagado completo), quién lleva cada uno y cómo salió: entregado, no estuvo en casa o se devolvió, con su nota y su foto. Los choferes los ven en su celular y toman uno; tú también puedes tocar «Asignar a un chofer» para dárselo a alguien, «Soltar» para que vuelva a estar disponible, o «Volver a ofrecer» cuando el cliente no estuvo en casa.",
+   "logras": "En Envíos › Entregas de los choferes ves los pedidos a domicilio que ya están con los choferes (la salida de bodega lista y el pedido pagado completo), quién lleva cada uno y cómo salió: entregado, no estuvo en casa o se devolvió, con su nota y su foto. Los choferes ven en su celular los pedidos que la Zona o Gerencia les mandó (con «Mandar al chofer») y toman uno; tú también puedes tocar «Asignar a un chofer» para dárselo a alguien, «Soltar» para que vuelva a estar disponible, «Avisar al chofer por WhatsApp» para abrir el mensaje ya escrito, o «Volver a ofrecer» cuando el cliente no estuvo en casa.",
    "nota": "Asignan, sueltan y vuelven a ofrecer Gerencia y la persona de la Zona de Ataque; los demás solo miran. Cada cambio queda en el libro de la entrega (quién, cuándo y su nota) y no se edita. «Se devolvió» solo avisa a Bodega y a Gerencia: no mueve inventario ni dinero, Bodega corrige a mano y Gerencia decide qué pasa con el viaje. Bodega puede despachar un pedido sin chofer.",
    "destino": {
     "menu": "dcasa_choferes.menu_envios_entregas_choferes"
@@ -4995,6 +4995,61 @@
     "volver a ofrecer",
     "viaje fallido",
     "chofer"
+   ]
+  },
+  {
+   "id": "choferes-mandar-al-chofer",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Mandar un pedido al chofer y avisarle por WhatsApp",
+   "logras": "Cuando la venta ya está cerrada, con el pago validado por Caja y la salida de bodega lista, abres al cliente en CRM › Zona de Ataque y tocas «Mandar al chofer» (o abres la venta y tocas el mismo botón). Si hay un solo chofer con PIN, el pedido queda asignado a él; si hay varios, se les ofrece a todos y uno lo toma. Si falta algo (el pago no está completo, la salida de bodega no está lista, no hay un chofer con PIN), la pantalla te dice qué falta con palabras sencillas. Después tocas «Avisar a <nombre> por WhatsApp»: se abre WhatsApp con el mensaje ya escrito (el número del pedido y la zona) y tú lo mandas.",
+   "nota": "Lo hacen la persona de la Zona y Gerencia. El sistema no manda nada solo: ni el aviso por WhatsApp ni ningún mensaje al cliente. El mensaje no lleva el nombre del cliente, su teléfono, la dirección ni dinero. Solo cuentan los choferes con ficha activa y PIN puesto. Mandar dos veces no repite nada. No mueve inventario ni dinero.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "grupos": [
+    "dcasa_zona_ataque.group_za_persona",
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "mandar al chofer",
+    "mandar el pedido al chofer",
+    "avisar al chofer",
+    "avisar por whatsapp al chofer",
+    "pedido para el chofer",
+    "despachar con chofer",
+    "chofer",
+    "repartidor",
+    "conductor"
+   ]
+  },
+  {
+   "id": "choferes-que-pedidos-ven",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Elegir qué pedidos ven los choferes y en qué orden",
+   "logras": "En Envíos › Ajustes de los choferes escoges «Qué pedidos ven los choferes»: «Solo los que manda la Zona o Gerencia» (lo de fábrica: un pedido listo y pagado no aparece solo en la lista del chofer hasta que alguien toca «Mandar al chofer») o «Todos los listos y pagados» (como antes). También escoges si, con un solo chofer con PIN, el pedido se le asigna directo, y el «Orden de la lista» que ve el chofer: por cercanía (como antes), el más antiguo primero o el más lejos primero. En su lista el chofer ve la zona, los kilómetros, las piezas, qué lleva y hace cuánto llegó el pedido.",
+   "nota": "Solo Gerencia. Lo que ya estaba disponible cuando cambias el modo no se retira. El orden solo cambia cómo se ordena la lista: no cambia qué ve el chofer, y nunca ve dinero, facturas, chats, ventas ni saldos. Cada cambio queda anotado en la ficha, con quién lo hizo.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "ajustes de los choferes",
+    "que pedidos ven los choferes",
+    "solo los que manda la zona",
+    "orden de la lista",
+    "mas antiguo primero",
+    "mas lejos primero",
+    "asignar al unico chofer",
+    "choferes"
    ]
   },
   {

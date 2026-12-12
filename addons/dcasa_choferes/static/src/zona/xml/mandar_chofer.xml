@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Mandar al chofer»: el panel al lado del cliente. Usa las clases de la pantalla de la Zona (nada de estilos nuevos). -->
+    <t t-name="dcasa_choferes.MandarChofer">
+        <div class="o_za_mc" data-funcion="mandar_chofer">
+            <header class="o_za_funcion_cabeza">
+                <button type="button" class="o_za_btn o_za_mc_volver" t-on-click="props.cerrar">
+                    <i class="fa fa-arrow-left" aria-hidden="true"/> Volver al chat
+                </button>
+                <h3><i class="fa fa-truck" aria-hidden="true"/> Mandar al chofer</h3>
+                <button type="button" class="o_za_icono_boton o_za_mc_x" aria-label="Cerrar el panel de mandar al chofer" t-on-click="props.cerrar">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </header>
+
+            <p class="o_za_ayuda o_za_mc_regla">
+                Aquí mandas al chofer el pedido ya cerrado y con el pago validado por Caja. Después le avisas tú por WhatsApp con el enlace:
+                el sistema no le escribe solo, y el chofer nunca ve datos del cliente hasta tomar el pedido.
+            </p>
+
+            <p t-if="state.cargando" class="o_za_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Mirando las ventas de este cliente…</p>
+            <p t-if="state.error" class="o_za_error o_za_mc_error" role="alert" t-esc="state.error"/>
+
+            <div t-if="state.resultado" class="o_za_mc_resultado" role="status">
+                <p class="o_za_exito o_za_mc_exito"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.resultado.mensaje"/></p>
+            </div>
+
+            <t t-if="state.datos">
+                <p t-if="state.datos.modo === 'todos'" class="o_za_ayuda o_za_mc_modo">
+                    Ahora los choferes ven todo lo listo y pagado (así está en Envíos › Ajustes de los choferes). Este botón asigna el pedido y deja el aviso listo.
+                </p>
+                <p t-if="!ordenes.length and !state.cargando" class="o_za_ayuda o_za_mc_vacio">
+                    Este cliente no tiene ventas confirmadas a domicilio que se puedan mandar. Cuando cierres una venta y Caja valide el pago, aparece aquí.
+                </p>
+
+                <section t-foreach="ordenes" t-as="o" t-key="o.id" class="o_za_orden o_za_mc_orden" t-att-data-orden="o.id" t-att-data-estado="o.estado">
+                    <h3><t t-esc="o.numero"/> <span class="o_za_orden_vence" t-esc="textoDelEstado(o.estado)"/></h3>
+
+                    <ul t-if="o.entregas.length" class="o_za_lineas o_za_mc_entregas" aria-label="Entregas de esta venta">
+                        <li t-foreach="o.entregas" t-as="e" t-key="e.numero">
+                            <span class="o_za_linea_producto"><t t-esc="e.numero"/>: <t t-esc="e.estado_texto"/><t t-if="e.chofer"> · <t t-esc="nombreDePila(e.chofer)"/></t></span>
+                        </li>
+                    </ul>
+
+                    <ul t-if="o.faltas.length and !o.puede" class="o_za_mc_faltas" aria-label="Qué falta">
+                        <li t-foreach="o.faltas" t-as="f" t-key="f_index" t-esc="f"/>
+                    </ul>
+
+                    <div class="o_za_form_botones">
+                        <button t-if="o.puede" type="button" class="o_za_btn o_za_primario o_za_mc_mandar" t-att-disabled="!!state.ocupado" t-on-click="() => this.mandar(o)">
+                            <i t-att-class="state.ocupado === o.id ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-truck'" aria-hidden="true"/> Mandar al chofer
+                        </button>
+                        <a t-foreach="o.avisos" t-as="a" t-key="a_index" class="o_za_btn o_za_primario o_za_mc_avisar" t-att-href="a.enlace" target="_blank" rel="noopener noreferrer">
+                            <i class="fa fa-whatsapp" aria-hidden="true"/> Avisar a <t t-esc="nombreDePila(a.chofer)"/> por WhatsApp
+                        </a>
+                    </div>
+                </section>
+            </t>
+        </div>
+    </t>
+</templates>

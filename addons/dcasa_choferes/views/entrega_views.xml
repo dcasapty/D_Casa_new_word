@@ -27,6 +27,7 @@
                 <field name="disponible_desde" optional="hide"/>
                 <field name="sin_tomar_avisada_el" optional="hide"/>
                 <field name="tomada_el" optional="hide"/>
+                <field name="mandada_el" optional="hide"/>
                 <field name="cerrada_el" optional="hide"/>
                 <field name="ultima_nota" optional="show"/>
             </list>
@@ -41,6 +42,9 @@
                 <header>
                     <button name="action_asignar" type="object" string="Asignar a un chofer" class="btn-primary"
                             invisible="estado not in ('disponible', 'tomada')"
+                            groups="dcasa_base.group_gerencia,base.group_system,dcasa_zona_ataque.group_za_persona"/>
+                    <button name="action_avisar_whatsapp" type="object" string="Avisar al chofer por WhatsApp"
+                            invisible="estado != 'tomada'"
                             groups="dcasa_base.group_gerencia,base.group_system,dcasa_zona_ataque.group_za_persona"/>
                     <button name="action_liberar" type="object" string="Soltar" invisible="estado != 'tomada'"
                             confirm="El chofer deja de ver este pedido y vuelve a estar disponible para todos. ¿Seguimos?"
@@ -71,6 +75,8 @@
                             <field name="sin_tomar_avisada_el" invisible="not sin_tomar_avisada_el"/>
                             <field name="tomada_el"/>
                             <field name="cerrada_el"/>
+                            <field name="mandada_el" invisible="not mandada_el"/>
+                            <field name="mandada_por_id" invisible="not mandada_por_id"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
@@ -115,6 +121,7 @@
                         domain="[('estado', 'in', ('no_estuvo', 'devuelta'))]"/>
                 <filter name="entregadas" string="Entregadas" domain="[('estado', '=', 'entregada')]"/>
                 <filter name="esperando" string="Esperando (aún no están listas)" domain="[('estado', '=', 'pendiente')]"/>
+                <filter name="mandadas" string="Mandadas por la Zona o Gerencia" domain="[('mandada_el', '!=', False)]"/>
                 <filter name="sin_tomar" string="Nadie la tomó (se avisó a Bodega)"
                         domain="[('sin_tomar_avisada_el', '!=', False)]"/>
                 <separator/>
