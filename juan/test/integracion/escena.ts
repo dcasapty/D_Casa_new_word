@@ -22,7 +22,7 @@ export class Escena {
     // La prueba corre a cualquier hora: el horario laboral abarca todo el día, todos los días (salvo que un caso diga otra cosa).
     await this.ajustes({
       horario_inicio: 0.0,
-      horario_fin: 23.9999,   // Odoo exige < 24; con 23.98 (23:58:48) la prueba fallaba si el CI corría a las 23:59 (12 dic 2026)
+      horario_fin: 23.99,   // Odoo exige < 24 y float_a_hora redondea al minuto: 23.9999 se vuelve 24:00 y rompe GET /config con un 500; 23.99 = 23:59
       dia_domingo: true,
       dia_lunes: true,
       dia_martes: true,
