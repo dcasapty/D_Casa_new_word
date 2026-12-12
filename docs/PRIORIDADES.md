@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-11, noche** (la entrega completa se audita y hoy no se despliega; en producción sigue la entrega grande `8a191d62d7ea`; ver «Estado al 2026-12-11 (noche)»). Antes, el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -10,22 +10,64 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Estado al 2026-12-11: sondeo de Conversaciones más liviano (en la rama `worktree-agent-aa60f458bc1b7f5a6`, sin desplegar)
+## Estado al 2026-12-11 (noche): la entrega completa en auditoría; hoy NO se despliega — este es el orden vigente
+**En producción hoy: `8a191d62d7ea`** (la entrega grande: PR #158, Desplegar 48734166634, 2026-12-11 07:15 UTC; Juan 48735662383). El puente de WhatsApp sigue
+con el despliegue del 2026-12-07 (caja `lite`): el de la noche del 10 al 11 falló y el de ahora no se sube (número bloqueado, según la sesión que sube).
+**La candidata:** `0850797` (rama local `cand-t4`; GitHub `claude/merge-rama-to-main-ty3koz`), 51 commits y 183 archivos sobre producción, con **CI/CD 48883377772
+verde y staging** (Tests de Odoo 1 h 19 min). Trae choferes completos (viajes por lote, avisos push, cuentas por chofer, Brian, estado en Mi cuenta), los pedidos de
+Grok (tanda 3) y la tanda 4 (firma por usuario, seguimiento de Juan con interruptor, cola «vence hoy/mañana», entrega visible, firma «Stacy», «Agregar al carrito»
+en Previsualiza tu cuarto). Detalle: LEEME_PRIMERO › bitácora del 2026-12-11.
+
+1. **Auditar la candidata (en curso, informes a las 04:30 UTC del 12 dic):** correctitud y seguridad, rendimiento y memoria, calidad de código, repo y docs, y las
+   lecciones del repositorio «agents-office» de la dueña. Lo claro se arregla con prueba en ramas `au-*`; lo grande queda como hallazgo con `archivo:línea`. Quien une
+   las ramas corre la suite completa de lo tocado y un CI nuevo sobre el commit final.
+2. **Subir la entrega completa (decisión de la dueña, 2026-12-11): sábado 12 de diciembre de noche, con la tienda cerrada, si la auditoría la deja lista.** Receta de
+   LEEME_PRIMERO §3 y [DESPLIEGUE.md](DESPLIEGUE.md); avisarle la hora antes de lanzar *Desplegar*. **Desplegar Juan después de Odoo** (el Worker cambia: interruptor de
+   seguimiento). `-u` de los módulos tocados (la imagen lo hace sola). Después: `/dcasa/salud`, abrir el Inicio, `merge -s ours` a la rama y cancelar el CI que abre el PR.
+3. **Justo después de subir (lo decide la dueña, sin código):** (a) **«Seguimientos automáticos de Juan»** viene ENCENDIDO (= como hoy); para que el seguimiento sea solo
+   de la Zona, quitarle la marca en Ajustes de Juan; (b) «Firmar con el nombre del usuario que atiende el caso» viene encendido: antes, mirar en Ajustes › Usuarios
+   quién tiene el rol de persona de la Zona (su primer nombre es lo que verá el cliente); (c) el peso de «cotización que vence hoy o mañana» (1.0, 0 lo apaga);
+   (d) los PIN de los choferes (hay dos fichas hechas) y, si quiere los avisos, las tres claves VAPID del Worker `dcasa` (CHOFERES.md).
+4. **Siguiente entrega (otro CI):** la **tanda 5** (ramas locales `t5-muse-firmas`, `t5-compras-web`, `t5-web-plazo`, `t5-choferes-zona`; ver bitácora) y las **plantillas
+   de la API oficial** (`t4-plantillas-api`; solo cuando Meta apruebe las dos plantillas; Juan se despliega ANTES de encender el interruptor). Pendientes conocidos
+   de pruebas (si la auditoría de calidad ya los arregló, quitar esta línea): la prueba de navegador `TestInicioTableroEnElNavegador` (espera «Chatbot y web» y la plantilla `inicio.xml` dice «Chatbot, web y Zona»; en el CI no corre,
+   con Chrome local sí falla) y la prueba `test_puesta_en_marcha_navegador::test_si_la_puesta_falla_la_pantalla_de_trabajo_sigue_sin_aviso` (deja una línea `ERROR`
+   en el registro: envolver `self.puesta(...)` en `mute_logger('odoo.http')`).
+5. **Antes del 1 de enero de 2027 (05:00 UTC es la medianoche de Panamá):** dos pruebas que solo fallan al cruzar el MES, sin reloj fijo: `test_ronda8` (`TestTopesDeGasto`,
+   gasto del mes) y `test_brian_ux::test_pastillas_de_la_administradora` («IA este mes»). Fijarles el reloj con `reloj_fijo()` (`dcasa_brian/tests/common.py`) antes de esa fecha.
+6. **Después de subir, limpiar:** las ramas de la lista de abajo (con su «sí»), los *worktrees* de agentes (`.claude/worktrees/`) y las bases `agente_*` locales: el disco
+   de la sesión se llenó el 2026-12-11 (545 MB libres con 38 *worktrees*).
+7. **Lo que sigue de la lista de la dueña (orden anotado el 2026-12-10, sin cambios):** velocidad tras el login (la imagen ya calienta los paquetes; falta medirla en producción
+   y evaluar quitar la hoja de impresión y pasar las fuentes a `woff2`); el aviso de la base de 1.08 GB (pedir las 10 tablas más grandes); los +10,000 contactos (duplicados →
+   segmentar → invitar por olas pequeñas → medir; nada de spam por el QR); versión estable nueva ([VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md); la Estable 5 es del 2026-11-29);
+   el ID de Google Analytics y Search Console; «Mi cuenta» del socio (decisión del 2026-12-11: entrar con Google; el prototipo está sin probar, sin incluir en el repositorio);
+   staging que se duerma (`ODOO_DORMIR_TRAS`, hoy vacío: ahorro estimado de unos US$5 al mes, con el riesgo de las páginas sin estilos que motivó dejarlo 24/7).
+8. **Siguen esperando a la dueña** (detalle en «Lo que falta de la dueña»): la cuenta contable de «envíos por pagar» (la contadora) y si el envío cuenta o no como venta (ella
+   contestó «No entendí»: hay que explicárselo con números), la regla de los 30 días de la atribución, los combos Queen en la web, la respuesta de Servientrega (se le escribió
+   el 2026-12-10), el token de página de Meta (`/webhooks/meta` dice «no dijo cuál es la página», HTTP 400), vincular el Telegram de cada vendedora, y el modo de «Previsualiza tu
+   cuarto» en producción (quedó «público»; se le recomendó «Solo administradores» hasta probarla).
+
+## Estado al 2026-12-11: sondeo de Conversaciones más liviano (ya en producción con la entrega grande)
+> **Superado:** subió con la entrega grande (`8a191d62d7ea`). Falta lo de medir en los registros de un día de tienda.
 0. **Sube con la próxima actualización (es rendimiento, no cambia cómo se ve ni qué se puede hacer):** con la pestaña escondida, Conversaciones ya no pide nada al servidor por cada aviso (3 pestañas escondidas: 60 llamadas en 38 s → 0); al volver a verla se pone al día de una vez. Después de subir, contar `refrescar` y `presencia` en los registros de un día de tienda y compararlo con las 22 mil solicitudes (59 %) que motivaron esto. Detalle: CONTEXTO_AGENTICO, incidente 9, «Seguimiento».
 
-## Estado al 2026-12-11: Zona de Ataque sin tope de personas nuevas (Odoo), con contador y pausa automática (sin desplegar)
+## Estado al 2026-12-11: Zona de Ataque sin tope de personas nuevas (Odoo), con contador y pausa automática (ya en producción con la entrega grande)
+> **Superado:** la parte de Odoo subió con la entrega grande y el repositorio ya dice `LIMITE_FRIOS_DIA=0` (la dueña lo puso a mano en el panel del puente). El puente NO se ha vuelto a desplegar.
 0. **Desplegar la parte de Odoo** (`-u dcasa_zona_ataque,dcasa_conversaciones,dcasa_guia`) junto con el puente en `LIMITE_FRIOS_DIA=0`: contador «Primeros mensajes hoy», pausa sola si WhatsApp bloquea o limita el número, y el aviso de «sigue bloqueado» al reanudar. Con la Zona sin tope, lo que protege el número es el botón rojo, el «un solo intento», «No contactar» y esta pausa automática. Ver [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) › «Sin tope, contador y pausa automática».
 1. Lo de abajo sigue vigente.
 
-## Estado al 2026-12-10: «Previsualiza tu cuarto» construido, probado en carga y apagado (sin desplegar)
-0. **Probar «Previsualiza tu cuarto» con fotos reales antes de abrirlo** (la dueña: «no tirarlo a producción hasta que lo testeemos bien»). Orden en [PREVISUALIZAR_CUARTO.md](PREVISUALIZAR_CUARTO.md) › «Lista para lanzar»: llave de Meta (`META_AI_API_KEY`, con Muse Image habilitado), claves de Turnstile, regla de 1 día del bucket para `visualizador/`; desplegar Juan y Odoo (apagado); **10 fotos de cuartos × 5 camas** en modo «Solo administradores» y entregarle las imágenes; afinar instrucciones y umbrales; su «sí» al texto de privacidad (con el abogado) y a las capturas; recién entonces «Público». Nada de esto se hace sin su «sí». Ya pasó cinco auditorías (seguridad, diseño en el celular, la final, y de nuevo seguridad y dinero, y diseño) y pruebas de carga y de red (2026-12-10), con todo lo hallado arreglado; el diseño (computadora, tablet y celular, con el resultado a dos columnas) está APROBADO por la dueña (2026-12-10); la regla de límite de velocidad en Cloudflare quedó en «no» por ahora; quedan mejoras de diseño grandes para que ella elija con capturas. **La fusión y el despliegue los hace la sesión que junta los trabajos: todo lo que necesita está en [RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md).**
+## Estado al 2026-12-10: «Previsualiza tu cuarto» construido, probado en carga y apagado en el código (ya en producción desde `a31effb`)
+> **Superado:** subió el 2026-12-10 (PR #155) y, tras dos 400 de Muse, con las llaves `image[0]` e `image[1]` (entrega 1). En producción su modo quedó «público»; se le recomendó a la dueña «Solo administradores» hasta probarla. El punto 0 de abajo (probar con fotos reales) sigue vigente.
+0. **Probar «Previsualiza tu cuarto» con fotos reales antes de abrirlo** (la dueña: «no tirarlo a producción hasta que lo testeemos bien»). Orden en [PREVISUALIZAR_CUARTO.md](PREVISUALIZAR_CUARTO.md) › «Lista para lanzar»: llave de Meta (`META_AI_API_KEY`, con Muse Image habilitado), claves de Turnstile, regla de 1 día del bucket para `visualizador/`; desplegar Juan y Odoo (apagado); **10 fotos de cuartos × 5 camas** en modo «Solo administradores» y entregarle las imágenes; afinar instrucciones y umbrales; su «sí» al texto de privacidad (con el abogado) y a las capturas; recién entonces «Público». Nada de esto se hace sin su «sí». Ya pasó cinco auditorías (seguridad, diseño en el celular, la final, y de nuevo seguridad y dinero, y diseño) y pruebas de carga y de red (2026-12-10), con todo lo hallado arreglado; el diseño (computadora, tablet y celular, con el resultado a dos columnas) está APROBADO por la dueña (2026-12-10); la regla de límite de velocidad en Cloudflare quedó en «no» por ahora; quedan mejoras de diseño grandes para que ella elija con capturas. **(La fusión y el despliegue ya se hicieron; el relevo quedó archivado en [historico/RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md).)**
 1. Lo de abajo (velocidad, aviso de 1.03 GB, QR, Zona) sigue vigente.
 
 ## Estado al 2026-12-08: velocidad y 1 vCPU en producción (`1413dba87ed5`)
 0. **Comprobar la velocidad con datos reales:** en los registros de un día de tienda, que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas; darle a la dueña el antes y el después.
 1. **Aviso «la base pesa 1.03 GB»:** ver en `dcasa.reporte_tamanos` qué creció (tablas y adjuntos); sacar a R2 los adjuntos que estén en la base; poner el texto y el umbral (`DCASA_ALERTA_BASE_GB`) de acuerdo con el contenedor actual, con su prueba.
 ## Estado al 2026-12-10: Reyes en producción y lo que se trae de Baby Caleb
-**→ Para unir y desplegar: [RELEVO_2026-12-10.md](historico/RELEVO_2026-12-10.md).** Las cuatro entregas (variantes en la lista, barriada primero, envío no es venta y el combo en la web con Andrés) están terminadas, probadas, con sus revisiones adversariales arregladas y empujadas en `claude/upbeat-knuth-ttio4t`; la dueña pidió dejar la unión y el despliegue a la sesión que sube todos los trabajos, y dispensó su «sí» a las capturas («sin espera alguna, pásalo a producción»). Falta: CI completo con staging sobre la punta, producción con respaldo y Desplegar Juan. Después, la contadora escoge la cuenta de envíos por pagar (sin ella, nada cambia).
+> **Superado:** las cuatro entregas subieron con `a31effb` (PR #155, 2026-12-10); el relevo está archivado en [historico/RELEVO_2026-12-10.md](historico/RELEVO_2026-12-10.md).
+
+Las cuatro entregas (variantes en la lista, barriada primero, envío no es venta y el combo en la web con Andrés) están terminadas, probadas, con sus revisiones adversariales arregladas y empujadas en `claude/upbeat-knuth-ttio4t`; la dueña pidió dejar la unión y el despliegue a la sesión que sube todos los trabajos, y dispensó su «sí» a las capturas («sin espera alguna, pásalo a producción»). Falta: CI completo con staging sobre la punta, producción con respaldo y Desplegar Juan. Después, la contadora escoge la cuenta de envíos por pagar (sin ella, nada cambia).
 **En producción desde el 2026-12-10: `4dd49e5a9373`** (PR #154, Desplegar 48458164530, Juan 48460247894). Los 24 combos de las camas están cargados y comprobados contra los PDF; el interruptor «La campaña también rebaja los combos» está apagado. Las cotizaciones viejas se quedan con su precio (decisión de la dueña).
 0. **El combo de la campaña en la web (pedido de la dueña, 10/12):** que el carrito cobre el combo de la cama con su colchón, un botón «Agregar el combo al carrito» en la ficha y que Andrés lo ofrezca (y que la tarjeta no corte el precio). Toca lo que se cobra: pruebas, revisión adversarial y capturas con su «sí» antes de subir.
 1. **Lo de Baby Caleb que pidió la dueña (solo estos tres; «el resto de cosas no me parecen importantes»):** (a) variantes y cantidades en la lista de Productos; (b) Juan pregunta primero el nombre exacto de la barriada y después la ubicación exacta (si no se puede, el enlace para que el cliente la ponga, como hoy); (c) el envío separado de la venta en la contabilidad (lo cobrado por envío se le paga a motorizados externos: que no infle las ventas y se vea aparte en los balances, no en el tablero). Cada uno con capturas y su «sí»; el (c) además con revisión adversarial y las preguntas de la dueña y la contadora (tarifa al motorizado, envío gratis, comisiones sin el envío, ITBMS del envío, cuenta del pasivo).
@@ -42,11 +84,24 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 2. **Juan, al activar la campaña (lo avisa el dueño; por MCP):** encender la 77 sin precios y apagar para siempre la 69, 72, 73, 74 y 76 (precios a mano que chocan con Reyes y los combos del Día de las Madres, que terminaron el 9/12 y Chrome archiva en el PASO 6B). Regla: Juan saca precio y existencia de la ficha y de la campaña, nunca del conocimiento.
 3. **7 de enero de 2027:** devolver el texto del combo de las 24 camas, archivar los 12 combos y apagar la 77. Las camas vuelven solas.
 
+## Estado al 2026-12-09 (noche): Brian explica Meta en producción
+**En producción desde el 2026-12-09 23:18 UTC: `2ccff80362f9`** (PR #153, Desplegar 48426410838).
+0. **Ventas de tienda que no llegan a Meta:** 14 de 17 en 30 días, por falta de la casilla «Anuncios en Meta» en la ficha. Espera la respuesta del abogado (pregunta 2 de META_EVENTOS.md); si basta preguntar de palabra, la vendedora la marca. Nada se cambia en el código sin el «sí» del dueño.
+1. **QR del motorizado en toda venta con dirección (salvo «Retiro en tienda»):** propuesta hecha, espera el «sí» del dueño.
+2. **Subidas a producción:** cada una deja el sistema caído unos 13 minutos; avisar antes y hacerlas fuera del horario de la tienda.
+
 ## Estado al 2026-12-08 (tarde): conocimiento por MCP en producción y recordatorio del píxel
 **En producción desde el 2026-12-08 19:01 UTC: `31f767f7f5a5`** (PR #152, Desplegar 48133786389).
 0. **Conocimiento de Juan por Brian y el MCP de Gerencia:** listo. Gerencia ve, enseña (crea o actualiza), corrige y apaga entradas; una llamada a `ensenar_a_juan` por tema, hasta 2.000 letras, sin cifras de Socios; un agente de IA solo lee. En el MCP aparece en una sesión nueva o tras reconectar el conector. Lo que el dueño quiera cargar, se carga por ahí.
 1. **Píxel de Meta:** el recordatorio está arriba de [META_EVENTOS.md](META_EVENTOS.md): lo que se enciende a mano («Ventas de la web» primero, tras «Probar eventos») y lo que hay que programar (cada punto con el «sí» del dueño, en D'CASA y en la copia de Baby Caleb a la vez). La coincidencia avanzada y la puerta de enlace se quedan encendidas por decisión del dueño.
 2. **Tres cambios viejos apartados** (menús ocultos, envío en la pasarela, prueba del código público): esperan el «sí» de la dueña; se recuperan revirtiendo sus «Revert» (ver bitácora).
+
+## Estado al 2026-12-08 (noche): campaña de Reyes Magos en el calendario (borradores; el ERP no se tocó)
+Lo técnico de abajo («velocidad y WhatsApp de seguimiento») sigue igual. De la campaña «Oferta de Reyes Magos» (9 dic – 6 ene; detalle en la bitácora):
+0. **La dueña revisa y programa las 12 publicaciones** (4 reels, 4 carruseles, 4 posts; proyecto «Reyes Magos 2026»). Están en su fecha y hora sugeridas, **sin programar**: programar y publicar es decisión suya; ninguna sesión llama `programar_publicacion` ni `programar_lo_aprobado` para estas piezas.
+1. **Precios de Reyes en el ERP antes del 9 dic:** las piezas dicen «costaba» (precio de hoy en el sistema) y «con la oferta de Reyes Magos te queda en» (precio del PDF). Si el ERP, el sitio, Juan y la caja siguen con el precio de siempre, el cliente que escriba verá otro número. Cargarlos es un cambio de precios: con el «sí» de la dueña.
+2. **Publicaciones ya programadas con precios de antes** dentro de la campaña: 14 dic `pe74e33969189`, 23 dic `p1f589fd4d178`, 29 dic `pf59929a502ca`, 31 dic `85c5383201ee` y `pfd39c381d432`. Decide ella si se quedan, se mueven o se cambian.
+3. **Datos que faltan:** horario de la tienda después del 23 dic (las piezas de cierre no lo dicen); precio «antes» de los combos (hoy van sin tachado).
 
 ## Estado al 2026-12-08: velocidad y WhatsApp de seguimiento
 0. **Lentitud arreglada en la rama (incidente 9):** CI a staging, enseñarle a la dueña el antes y el después y producción con su «sí». Después de subir, mirar en los registros que `lista` ya no salga cientos de veces y que `refrescar` traiga filas sueltas.
@@ -228,6 +283,8 @@ Producción: `56e4a0b1a0b0` (ubicación exacta incluida; Juan desplegado). **Pen
   («Es esta persona»); tasa de cierre en el Resumen de Juan; Sofía. Detalle en la bitácora.
 
 ## Lo que sigue, en orden
+
+> **El orden de hoy está arriba** («Estado al 2026-12-11 (noche)»). Lo que sigue es el orden del 2026-11-20 y puede estar atrasado: antes de actuar sobre un punto, confirmar su estado en la bitácora de LEEME_PRIMERO y en el documento de su tema.
 
 **0. SUBIR LA RAMA UNIDA (2026-11-20).** Facturas con «Forma de pago» y Exportar, ventas por día, carrusel y Andrés ampliado, Tilopay y
 la comisión web están en `claude/merge-rama-to-main-ty3koz` con sus revisiones independientes hechas (la de la comisión, segunda
@@ -519,8 +576,7 @@ Lo que no es programación. Absorbe lo que seguía vigente de la lista vieja
 - **`app.dcasapty.com`** (el sistema anterior) sigue vivo hasta que la dueña diga.
 - **El repositorio es público** desde el 2026-10-13: volverlo privado al terminar el lanzamiento, o borrar del historial
   de Git la factura de un cliente que se quitó ese día. Y no subir a `up media/` nada con datos de personas.
-- **Limpieza que necesita su visto bueno:** las ramas `respaldo/…` y `claude/bold-volta-fsqq4c` (copias de trabajos que
-  ya están en `main`; `claude/bold-volta-fsqq4c` se borra en GitHub › Branches, porque desde la sesión no se puede).
+- **Limpieza de ramas (necesita su visto bueno; inventario del 2026-12-12, no se borró ninguna):** las ramas `respaldo/…` y `claude/bold-volta-fsqq4c` que estaban aquí ya no existen en GitHub. La lista de lo que hay hoy y qué se propone borrar está en «Limpieza de ramas» más abajo.
 - **Buscar en el conocimiento por significado** (opcional, apagado): probarlo en staging antes de encenderlo
   ([JUAN_ODOO.md](JUAN_ODOO.md) › El asistente aprende).
 - **Datos del inventario anterior** (lista del 2026-10-12): 23 precios que cambia el inventario, el código XXI070507
@@ -529,6 +585,24 @@ Lo que no es programación. Absorbe lo que seguía vigente de la lista vieja
 - **Con el abogado:** los textos de la factura (garantía, cambios, términos; se editan en Ajustes › Empresas ›
   Documentos D'CASA), la ficha «Apartados» del conocimiento de Juan (inactiva hasta su revisión) y el canje de negocios
   externos del programa de vendedores (apagado, `CLAUDE.md`).
+
+- **Preguntas abiertas de las tandas 2 a 5 (2026-12-11).** Cada una tiene su detalle en el documento del tema (ZONA_DE_ATAQUE.md, CHOFERES.md, JUAN_CANALES.md, PREVISUALIZAR_CUARTO.md):
+  - *Seguimiento de Juan y la Zona:* ¿«Seguimientos automáticos de Juan» viene apagado de fábrica? (hoy viene encendido, como antes); ¿el apagado también quita los dos seguimientos del piloto
+    de Juan dentro de un caso de la Zona?; entre las 5 y las 24 horas nadie da el seguimiento a quien aún no pasa a la Zona; cuando un agente de IA toma el caso de una persona firma el
+    agente («Hillary»), no la persona: ¿está bien?; «ya compró» vale cualquier factura pagada de cuando sea: ¿se limita a 30 días?; ¿los agentes de IA entran al reparto parejo (hoy solo las personas)?
+  - *Cifras a medias (todas son ajustes editables, ninguna se inventó):* días de vigencia de las cotizaciones de la Zona (vacío = como hoy; hasta 60) y si se alargan las de Juan (3 días; también
+    afecta a la web); acciones por minuto de Brian (30 hoy, tope 120; se recomendó 60) y si las lecturas cuentan aparte; letras de cada nota de Juan (2000 hoy, hasta 5000; se recomendó 3000);
+    si «recotizar a precios de hoy» puede subir un precio (hoy solo baja); el enlace de las cotizaciones de Juan al caso (apagado: si se paga, la venta cuenta como de la Zona, con su comisión).
+  - *QR:* si el aviso de caída llega a cualquier hora (hoy sí, a los 2 minutos); si la Zona se pausa sola al caerse (hoy no); si un primer mensaje dudoso cuenta como «ya le escribimos»;
+    si el aviso llega también a Grok en el chat interno.
+  - *Choferes:* tope de pedidos por chofer (hoy sin tope) y si frena a Gerencia y a la Zona; avisar a Gerencia cuando un chofer deja un pedido; ocultar ese pedido a quien lo dejó; ruta por carretera
+    (pediría un servicio de mapas); si «En camino» sale desde que el chofer toma el pedido (hoy sí); si el cliente ve «Gerencia lo está revisando» cuando no se pudo entregar; modo noche en Mi cuenta;
+    si Brian dice cuánto tarda cada chofer y si se abre la lectura de choferes a los agentes de IA.
+  - *Plantillas de la API oficial:* los nombres en Meta (`seguimiento_interes`, `cotizacion_vigente`) y la firma como variable; si Meta las clasifica «Marketing» o «Utilidad»; quién confirma los
+    US$0.085 en la tarifa de Meta; si al llegar al tope solo se frena (hoy) o también se apaga el interruptor; una sola plantilla por cliente hasta que conteste.
+  - *Previsualiza tu cuarto y las firmas:* «Ir a pagar» va a `/shop/cart` (¿directo a `/shop/checkout`?); contar aparte cuando de verdad se agregó la cama; probar `MUSE_EXTRAS` con la llave real
+    antes de encenderlo; si se bloquea también «Duet» suelto o el nombre de la vendedora original cuando coincide con una firma de asistente.
+  - *Puente de WhatsApp:* si siguen las salidas del contenedor en `basic`, el siguiente escalón es `standard-1` (4 GiB, mucho más caro); staging en `basic` cuesta unos US$5 más al mes solo si se deja encendido.
 
 ### Trámites
 
@@ -545,6 +619,31 @@ Lo que no es programación. Absorbe lo que seguía vigente de la lista vieja
 - **Equipo:** la jerarquía (departamentos con su gerente) y el rol de cada quien ([EQUIPO.md](EQUIPO.md)); viene de la
   lista del 2026-10-12, confirmar si ya se hizo.
 - **Contactos repetidos viejos:** fusionarlos en Socios › Configuración › Posibles duplicados ([CONTACTOS.md](CONTACTOS.md)).
+
+### Limpieza de ramas (inventario del 2026-12-12; ninguna se borró, todo es propuesta)
+
+Cómo se comprobó: `git merge-base --is-ancestor <rama> 0850797` (si es ancestro de la candidata, todo lo suyo viaja con ella), `git cherry` (parches que la candidata no tiene) y
+`git merge-tree` contra `origin/main`. Antes de borrar una rama remota, la dueña dice que sí; luego `gh api -X DELETE repos/dcasapty/D_Casa_new_word/git/refs/heads/<rama>`.
+
+**GitHub (12 ramas):**
+
+| Rama | Estado | Propuesta |
+|---|---|---|
+| `main` | producción (`f5f98dc`) | se queda |
+| `claude/merge-rama-to-main-ty3koz` | la candidata (`0850797`); `main` se une por *squash*, por eso siempre va «355 commits adelante» | se queda: es la rama de los CI de entrega |
+| `claude/choferes-tanda-2` | ancestro de la candidata; CI 48870210445 verde (respaldo de la candidata) | borrar DESPUÉS de subir la entrega completa |
+| `claude/chat-interno-notas` | ancestro de la candidata; su contenido ya está en producción | borrar |
+| `claude/sin-tope-qr` | todos sus parches ya están en la candidata y en `main` (`LIMITE_FRIOS_DIA=0`); su despliegue del puente falló | borrar |
+| `claude/upbeat-knuth-ttio4t` | ancestro de la candidata; en producción desde `4dd49e5a9373` y `a31effb` | borrar |
+| `claude/nifty-keller-k8rcmz`, `claude/sleepy-wozniak-4mv2ao`, `claude/zealous-volta-prem3x` | solo documentos y una línea de `.gitignore`, que nunca llegaron a `main`; ya se trajeron en la rama `au-docs` | borrar cuando `au-docs` esté unida |
+| `estable-2026-10-16`, `estable-2026-10-16-2`, `estable-2026-11-29` | versiones estables ([VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md)) | **NO borrar** |
+
+**Locales (67 al escribir esto):** se quedan `main` (la local está atrasada: `87a4a36`, la de GitHub está en `f5f98dc`; avanzarla), `cand-t4`, `claude/merge-rama-to-main-ty3koz` (la local está en `fae3783`, la de GitHub en
+`0850797`), `claude/choferes-tanda-2`, las cuatro `au-*` de la auditoría (temporales), y las que **no** están en la candidata: `t4-plantillas-api` (plantillas de la API oficial) y las cuatro `t5-*`
+(tanda 5). Se pueden borrar (todo su contenido ya está en la candidata o en producción): `analytics`, `choferes-2`, `menu-iconos`, `velocidad`, `zona-libre`, `zona-mejoras`, `fix-entrega-1`, `entrega-3`,
+`entrega-3-sin-zona-mejoras`, `socio-mi-cuenta` (sin commits propios), `claude/chat-interno-notas`, `claude/sin-tope-qr`, `t4-chicos`, `t4-cola-entrega`, `t4-seguimiento-zona` y las 39 `worktree-agent-*`
+(una de ellas, `worktree-agent-a11f82b3e245a15c0`, trae los tres arreglos de la auditoría de Baby Caleb con otro hash: se comprobó que se deshace limpio sobre la candidata, o sea que ya están). Además,
+quitar los *worktrees* que quedan fuera de `.claude/worktrees/` (`/tmp/wt_sintope`, `/tmp/wt_zona` y el de `acceso_antes`) con `git worktree remove`.
 
 ### Para la contadora (y la gerencia)
 
