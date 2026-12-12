@@ -5946,19 +5946,46 @@
    "id": "modo-oscuro",
    "categoria": "administrar",
    "grupo": "Tu pantalla",
-   "titulo": "Poner el sistema en modo oscuro (o volver al claro)",
-   "logras": "La pantalla pasa a un fondo gris oscuro con letras claras, que cansa menos la vista de noche. Lo elige cada persona y vale solo para ese teléfono o esa computadora.",
+   "titulo": "Elegir el tema de la pantalla: automático, claro u oscuro",
+   "logras": "El sistema se ve oscuro de noche y claro de día, solo. Si prefieres que se vea siempre igual, lo dejas fijo en claro o en oscuro. Lo que eliges vale en todos tus equipos.",
    "destino": null,
-   "nota": "Toca tu foto o tu inicial, arriba a la derecha, y enciende «Modo oscuro»: la pantalla se recarga sola. Para volver al claro, apágalo en el mismo lugar.",
+   "nota": "Toca tu foto o tu inicial, arriba a la derecha (en el celular, el menú de arriba a la izquierda), y escoge «Tema automático», «Tema claro» o «Tema oscuro»: la pantalla se recarga sola con el que elegiste. De fábrica está en automático: oscuro desde las 6:00 p. m. hasta las 6:00 a. m., hora de Panamá, y claro el resto del día; Gerencia puede cambiar esas horas. El cambio nunca te interrumpe: al llegar la hora te sale un aviso con el botón «Cambiar ahora», y si no lo tocas, el tema nuevo llega la próxima vez que abras o recargues la pantalla. El sitio de la tienda, Mi cuenta y los correos se ven siempre claros.",
    "palabras": [
     "modo oscuro",
     "oscuro",
     "tema oscuro",
+    "tema claro",
+    "tema automatico",
+    "tema",
     "noche",
     "fondo negro",
     "modo claro",
     "brillo",
     "colores de la pantalla"
+   ]
+  },
+  {
+   "id": "tema-horas",
+   "categoria": "administrar",
+   "grupo": "Tu pantalla",
+   "titulo": "Cambiar las horas en que el sistema se pone oscuro",
+   "logras": "Decides a qué hora el sistema pasa a oscuro y a qué hora vuelve a claro para todo el equipo, o apagas el cambio por horario. Solo Gerencia y los administradores.",
+   "destino": {
+    "menu": "dcasa_interfaz.menu_dcasa_tema_ajuste"
+   },
+   "nota": "Las horas son de Panamá para todos, sin importar dónde esté cada quien. De fábrica va de las 6:00 p. m. a las 6:00 a. m. Con el cambio por horario apagado, quien está en «Automático» ve la pantalla clara a toda hora; quien escogió «Claro» u «Oscuro» en su menú lo conserva. El sitio de la tienda, Mi cuenta y los correos no cambian nunca.",
+   "palabras": [
+    "horas del tema",
+    "horario oscuro",
+    "modo oscuro",
+    "tema oscuro",
+    "apagar modo oscuro",
+    "cuando se pone oscuro",
+    "noche"
+   ],
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
    ]
   },
   {
