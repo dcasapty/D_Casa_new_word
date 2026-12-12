@@ -228,7 +228,9 @@ class BrianHerramientasZona(models.AbstractModel):
             'limite': {'type': 'integer', 'description': f'Cuántos, de 1 a {MAX_COLA}. Por defecto 10.'},
             'filtro': {'type': 'string', 'enum': list(R.FILTROS_DE_LA_COLA),
                        'description': 'todos (por defecto), mios, libres, respondieron (acaban de contestar), '
-                                      'cotizacion, calientes, apartados, sin_seguimiento o esperan_persona.'},
+                                      'cotizacion, calientes, apartados, sin_seguimiento, esperan_persona, '
+                                      'ventana_abierta (su ventana de 24 horas del WhatsApp oficial está abierta: '
+                                      'contesta Juan o una vendedora) o ventana_cerrada.'},
         },
         nivel='lectura', categoria='ventas', grupos=GRUPOS_ZONA, texto_externo=True, agentes=True,
         ejemplos=['¿a quién le escribo ahora? → filtro=respondieron', 'los clientes con cotización sin pagar → '

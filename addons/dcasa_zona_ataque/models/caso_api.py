@@ -314,6 +314,9 @@ class ZaCasoApi(models.Model):
             'apartados': lambda c: c.motivo_ingreso == 'apartado' or bool(c.apartado_id),
             'sin_seguimiento': lambda c: c.motivo_ingreso == 'sin_seguimiento',
             'esperan_persona': lambda c: c.espera_persona,
+            # La ventana de 24 horas del WhatsApp oficial (calculada sobre el chat oficial: sin consulta por fila).
+            'ventana_abierta': lambda c: c.ventana_estado == 'abierta',
+            'ventana_cerrada': lambda c: c.ventana_estado == 'cerrada',
         }
         conteos = {nombre: len(abiertos.filtered(funcion)) for nombre, funcion in por_filtro.items()}
         elegidos = abiertos.filtered(por_filtro[filtro]).sorted(

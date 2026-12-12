@@ -50,7 +50,7 @@ ATIENDE = [('espera', 'Espera'), ('agente', 'Agente de IA'), ('persona', 'Person
 MOTIVOS_CLAROS_PARA_DESCARTAR = ('no_le_interesa', 'compro_en_otro_lado')
 MAX_DESCARTES_SOLOS_POR_HORA = 10
 FILTROS_DE_LA_COLA = ('mios', 'por_escribir', 'todos', 'respondieron', 'ya_escritos', 'cotizacion', 'calientes',
-                      'apartados', 'sin_seguimiento', 'esperan_persona', 'libres')
+                      'apartados', 'sin_seguimiento', 'esperan_persona', 'libres', 'ventana_abierta', 'ventana_cerrada')
 # Cuántas horas se espera la respuesta de un cliente al que ya se le escribió por el QR antes de poder hacerle el primer
 # seguimiento (y de volver a ponerlo entre «Por escribir»). La dueña (2026-12-10): «esperar 30 días es mucho para
 # vender»; el primer seguimiento a los 2 días y el segundo a los 3 días del primero. Los Ajustes de la Zona (horas de
