@@ -3559,6 +3559,49 @@
    ]
   },
   {
+   "id": "google-search-console",
+   "categoria": "tienda",
+   "grupo": "Medir las visitas",
+   "titulo": "Verificar el sitio en Search Console para ver con qué búsquedas llega la gente",
+   "logras": "Pegas el nombre del archivo de verificación que te da Google Search Console, tocas «Verificar» allá y, desde ese momento, Google te dice con qué búsquedas aparece el sitio, cuántas personas entran desde Google y si alguna página tiene problemas.",
+   "destino": {
+    "menu": "website_dcasa.menu_dcasa_analitica_ajustes"
+   },
+   "nota": "Es gratis y se hace una sola vez. La forma más firme es verificar con el registro del dominio (DNS) en Cloudflare y no hace falta pegar nada en el sitio; el archivo es la otra opción. Después envía el mapa del sitio (sitemap.xml) en Search Console. Esta pantalla es del administrador y el paso a paso está en docs/SEO.md.",
+   "palabras": [
+    "search console",
+    "google search console",
+    "verificar el sitio",
+    "verificacion de google",
+    "archivo de verificacion",
+    "aparecer en google",
+    "posicionamiento",
+    "seo",
+    "busquedas de google",
+    "sitemap",
+    "mapa del sitio"
+   ]
+  },
+  {
+   "id": "google-existencias",
+   "categoria": "tienda",
+   "grupo": "Medir las visitas",
+   "titulo": "Decirle a Google si cada mueble está disponible, con pocas unidades o agotado",
+   "logras": "Enciendes o apagas que la ficha de cada mueble le diga a Google lo mismo que ya le dice al cliente («Disponible», «Quedan pocas» o «Agotado»), sin el número de unidades, para que Google lo pueda mostrar junto al precio.",
+   "destino": {
+    "menu": "website_dcasa.menu_dcasa_analitica_ajustes"
+   },
+   "nota": "Viene apagado: Google no recibe nada de existencias. Enciéndelo solo cuando el inventario esté al día, porque Google puede mostrar «Agotado» junto al mueble. Esta pantalla es del administrador.",
+   "palabras": [
+    "existencias en google",
+    "disponible en google",
+    "agotado en google",
+    "datos estructurados",
+    "seo",
+    "resultados de google"
+   ]
+  },
+  {
    "id": "plazo-entrega-web",
    "categoria": "tienda",
    "grupo": "Tienda en línea",

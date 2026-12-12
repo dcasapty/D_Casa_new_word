@@ -4,6 +4,14 @@ from odoo.fields import Domain
 
 # Lo que lee el cliente en la ficha de la tienda (nunca el número de existencias).
 TEXTOS_DISPONIBILIDAD = {DISPONIBLE: 'Disponible', POCAS: 'Quedan pocas', AGOTADO: 'Agotado'}
+# Lo mismo para Google (datos estructurados de la ficha, website_dcasa/models/producto.py): la página y el JSON-LD
+# tienen que decir lo mismo. «Quedan pocas» es LimitedAvailability; «Agotado», OutOfStock (como dice la ficha, aunque
+# se pueda pedir y confirmar por WhatsApp).
+DISPONIBILIDAD_SCHEMA = {
+    DISPONIBLE: 'https://schema.org/InStock',
+    POCAS: 'https://schema.org/LimitedAvailability',
+    AGOTADO: 'https://schema.org/OutOfStock',
+}
 
 
 def orden_de_variante(variante):
@@ -151,6 +159,12 @@ class ProductTemplate(models.Model):
 
 class ProductProduct(models.Model):
     _inherit = 'product.product'
+
+    def _dcasa_disponibilidad_schema(self):
+        """La disponibilidad de esta variante para Google: la misma regla y las mismas unidades libres que la ficha
+        (``_dcasa_disponibilidad``). Solo se publica con el ajuste «Decirle a Google si hay existencias»."""
+        self.ensure_one()
+        return DISPONIBILIDAD_SCHEMA[self.product_tmpl_id._dcasa_disponibilidad(self)]
 
     @api.model
     def _search_display_name(self, operator, value):

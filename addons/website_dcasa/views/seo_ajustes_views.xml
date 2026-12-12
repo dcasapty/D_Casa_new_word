@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Ajustes › «Google Analytics» (la pantalla de analitica_ajustes_views.xml) con dos bloques más, ambos solo para
+         administradores: Search Console y las existencias para Google (docs/SEO.md). Se guardan en campos nativos del
+         sitio (website.google_search_console) y en uno propio (website.dcasa_seo_disponibilidad) con sudo:
+         models/seo_ajustes.py. -->
+    <record id="res_config_settings_view_form_dcasa_seo" model="ir.ui.view">
+        <field name="name">res.config.settings.form.dcasa.seo</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="website_dcasa.res_config_settings_view_form_dcasa_analitica"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='dcasa_analitica_settings']" position="after">
+                <block title="Search Console: que Google encuentre el sitio" name="dcasa_search_console_settings">
+                    <setting id="dcasa_search_console_estado" string="Estado"
+                             help="Search Console es gratis: te dice con qué búsquedas llega la gente y si Google tiene problemas con alguna página. Paso a paso en docs/SEO.md.">
+                        <div class="text-muted"><field name="dcasa_search_console_estado" readonly="1" class="w-100"/></div>
+                    </setting>
+                    <setting id="dcasa_search_console" string="Archivo de verificación"
+                             help="Solo si verificas con «Archivo HTML» (Search Console te deja descargar un archivo llamado, por ejemplo, google1234567890abcdef.html): pega aquí su nombre y guarda; el sitio ya responde en esa dirección. Si verificas con el registro del dominio (DNS), déjalo vacío.">
+                        <field name="dcasa_search_console" placeholder="google1234567890abcdef.html"/>
+                    </setting>
+                </block>
+                <block title="Existencias en Google" name="dcasa_seo_existencias_settings">
+                    <setting id="dcasa_seo_disponibilidad" string="Decirle a Google si hay existencias"
+                             help="Encendido: la ficha de cada mueble le dice a Google lo mismo que le dice al cliente («Disponible», «Quedan pocas» o «Agotado»), nunca el número; Google puede mostrarlo junto al precio. Apagado: Google no recibe nada de existencias. Enciéndelo solo cuando el inventario esté al día.">
+                        <field name="dcasa_seo_disponibilidad"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

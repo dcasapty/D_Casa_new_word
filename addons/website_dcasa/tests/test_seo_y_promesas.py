@@ -7,7 +7,6 @@ import re
 from markupsafe import Markup
 from PIL import Image
 
-from odoo.addons.website_dcasa.controllers.main import _sin_disponibilidad
 from odoo.addons.website_dcasa.models.website import SEO_PORTADA
 from odoo.tests import HttpCase, TransactionCase, tagged
 
@@ -208,15 +207,6 @@ class TestSitioFase0(HttpCase):
                      if b.get('@type') == 'BreadcrumbList')
         self.assertEqual(migas['itemListElement'][0]['name'], 'Todos los productos')
         self.assertNotIn('All Products', html)
-
-    def test_sin_disponibilidad_quita_todas_las_ofertas(self):
-        datos = [{'@type': 'ProductGroup', 'hasVariant': [
-            {'offers': {'price': 1, 'availability': 'https://schema.org/InStock'}},
-            {'offers': {'price': 2, 'availability': 'https://schema.org/OutOfStock'}},
-        ]}]
-        limpio = _sin_disponibilidad(datos)
-        self.assertNotIn('availability', json.dumps(limpio))
-        self.assertEqual(limpio[0]['hasVariant'][1]['offers']['price'], 2)
 
     # -- Textos en español ----------------------------------------------------------------------
 

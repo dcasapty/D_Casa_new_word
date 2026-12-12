@@ -27,12 +27,21 @@ _ENTRAR = re.compile(rf'^{_IDIOMA}/web/(?:login|signup|reset_password)(?:/.*)?$'
 _BUSQUEDA_GENERAL = re.compile(rf'^{_IDIOMA}/website/search(?:/.*)?$')
 # La lista del catálogo (no la ficha, ni el carrito): /shop, /shop/page/2, /shop/category/salas-3[/page/2].
 _LISTA_TIENDA = re.compile(rf'^{_IDIOMA}/shop(?:/category/[^/]+)?(?:/page/\d+)?/?$')
+# El recorrido de compra, el portal y el registro de socios (docs/SEO.md): son de una persona y de su carrito, no de
+# Google. Antes solo las páginas de «entrar» tenían ``noindex``; el carrito (``/shop/cart``), el estado de un pago
+# (``/payment/status``) y el formulario de registro de /socios salían como páginas normales. Se deja rastrear a
+# propósito (sin ``Disallow`` en robots.txt): Google tiene que poder leer el ``noindex`` para no mostrarlas.
+# ``/socios``, ``/socios/premios`` y ``/socios/terminos`` sí se indexan.
+_COMPRA = re.compile(
+    rf'^{_IDIOMA}/(?:shop/(?:cart|checkout|address|payment|confirmation|extra_info|reorder|wishlist)|payment|my'
+    r'|socios/(?:registro|cuenta|canjes|pin))(?:/.*)?$')
 
 
 def robots_de(ruta, parametros):
-    """``noindex`` para entrar, ``noindex, follow`` para resultados de búsqueda, ``None`` para lo demás."""
+    """``noindex`` para entrar y para el recorrido de compra, ``noindex, follow`` para resultados de búsqueda,
+    ``None`` para lo demás."""
     ruta = ruta or ''
-    if _ENTRAR.match(ruta):
+    if _ENTRAR.match(ruta) or _COMPRA.match(ruta):
         return SIN_INDICE
     if _BUSQUEDA_GENERAL.match(ruta):
         return BUSQUEDA

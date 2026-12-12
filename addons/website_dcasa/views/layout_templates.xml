@@ -109,7 +109,10 @@
     <!-- Descripción para Google de la tienda (las categorías pueden tener la suya propia). -->
     <template id="products_meta_dcasa" inherit_id="website_sale.products" name="D'CASA: descripción de la tienda">
         <xpath expr="//t[@t-call='website.layout']" position="inside">
-            <t t-set="website_meta_description">Tienda en línea de D'CASA Panamá: salas, recámaras, colchones, zapateras, estantes y escritorios con precios claros. Entregas en Panamá Oeste, Panamá y Colón desde La Chorrera.</t>
+            <!-- Una categoría dice la suya (con su nombre real), no la de toda la tienda: ocho páginas con la misma
+                 descripción son «descripciones duplicadas» para Google. La que se escriba en el editor manda. -->
+            <t t-if="category" t-set="website_meta_description" t-value="website._dcasa_descripcion_categoria(category)"/>
+            <t t-else="" t-set="website_meta_description">Tienda en línea de D'CASA Panamá: salas, recámaras, colchones, zapateras, estantes y escritorios con precios claros. Entregas en Panamá Oeste, Panamá y Colón desde La Chorrera.</t>
             <!-- Sin categoría, Odoo titula la pestaña con el nombre de la vista («Products»). -->
             <t t-if="not category" t-set="additional_title">Catálogo</t>
         </xpath>
