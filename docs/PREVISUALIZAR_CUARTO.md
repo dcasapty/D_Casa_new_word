@@ -46,6 +46,54 @@ La página es `/previsualiza-tu-cuarto` (con `?producto=<id>` llega con la cama 
   fotos de producto en fondo blanco, de otro color o ambientadas). La página lo dice siempre.
 - **No toca** el carrito, el pago (Yappy/tarjeta), Mi cuenta, el chat de Andrés, precios, inventario ni lo publicado.
 
+## Extras opcionales para pedirle la imagen a Muse (`MUSE_EXTRAS`, 2026-12-11, apagados de fábrica)
+
+La app de la dueña (Agents-Office, `media/motores-core.mjs`, función `meta`) le pide a Muse tres cosas que nosotros no mandamos:
+el tamaño según la proporción de la foto, la fuerza del razonamiento y el formato de salida. Nosotros mandamos un formulario con
+**solo** `model`, `prompt`, `n` e `image[0]`, `image[1]` (lo que documenta la guía de Meta) porque un intento con campos de más dio
+**400 en producción el 10 dic** sin que se sepa cuál campo fue. Por eso los tres extras son **opcionales, de uno en uno y vienen
+apagados**: sin la variable, la petición es idéntica a la de siempre (una prueba lo exige).
+
+**Cómo se prenden.** Variable del Worker de Juan `MUSE_EXTRAS` (tipo *Text*, o JSON si se prefiere, en el panel de Cloudflare como las demás de
+`docs/JUAN.md` §5; **no** está en `wrangler.jsonc`, así que un despliegue no la pisa). Acepta una lista
+(`size, reasoning_strength=low, output_format`), un arreglo JSON (`["size","output_format"]`) o un objeto JSON
+(`{"size": true, "reasoning_strength": "high"}`). Lo que no se entiende (un nombre que no existe, un valor fuera de la lista, un JSON
+roto) se **ignora** y deja un aviso en el registro. Para apagarlos: borrar la variable.
+
+| Extra | Qué manda | Detalle |
+|---|---|---|
+| `size` | `"1365x1024"` etc. | Se lee el ancho y el alto de la foto del cuarto (de su cabecera: JPEG, PNG o WebP; Odoo ya la giró y le quitó el EXIF) y se busca la proporción más cercana de una **tabla fija** (la `SIZE` de Agents-Office: 1:1, 4:5, 3:4, 9:16, 16:9, 4:3, 3:2, 2:3, 21:9). Solo se manda si la foto está a **6 % o menos** de esa proporción; si no se puede leer o no se parece a ninguna, no se manda y sale como hoy. El 6 % es menos de la mitad del 12 % que admite la revisión de Odoo (`guardia.UMBRALES['encuadre']`: una prueba lee ese número), para que la imagen que vuelva no sea rechazada por «cambió el encuadre». |
+| `reasoning_strength` | `high` (o `low`) | Con `high` Muse refina en varias pasadas: puede tardar más (ver «Plazo»). Nombrado sin valor vale `high`, como en Agents-Office. |
+| `output_format` | `webp` (o `png`, `jpeg`) | Nombrado sin valor vale `webp`. Odoo abre el resultado con Pillow (`guardia.preparar_resultado`) y lo guarda siempre como JPEG, así que el formato que devuelva Muse no cambia lo que ve el cliente. |
+
+**Red de seguridad contra el 400.** Si Muse contesta **400** y se habían mandado extras, el Worker repite **una sola vez sin extras**
+(exactamente la petición de siempre). Un 400 no se cobra y es rápido, pero el reloj es el mismo: la repetición usa lo que queda de
+`PLAZO_CUARTO_MS` (misma señal de corte; nunca se estira) y se cuenta **una sola llamada cobrada** (la del segundo intento, si sale
+bien). Solo el 400 repite: un 429/402 (límite o saldo), un 5xx o una red caída no. Nunca más de una repetición. En el registro del
+Worker (sin nada del cliente: ni foto, ni medidas, ni texto) queda:
+
+- `Muse Image contestó 400 con extras (size(4:3), reasoning_strength=high, output_format=webp); se repite una vez sin extras: <lo que dijo Meta>`
+  → de aquí sale **cuál campo molesta**: se quita de `MUSE_EXTRAS`.
+- `Muse Image contestó 200 en N ms SIN extras (se cayó a lo básico)` o `… con extras (…)`: cuánto tardó (la medición de abajo).
+- `no se manda size (…)` / `MUSE_EXTRAS no tiene ningún extra que se entienda …`: lo que no se pudo cumplir.
+
+**Plazo.** El Worker contesta antes de `PLAZO_CUARTO_MS` = 45 s (la revisión del cuarto se come hasta 10 s; Muse tiene el resto, ≈ 35-44 s) y Odoo espera
+55 s (`TIMEOUT_CUARTO`). **No se estiró** nada: Odoo, el navegador y el borde no esperan más. Con `reasoning_strength=high` Muse puede
+tardar más; si no alcanza, el cliente recibe «ahora no podemos» (la llamada se cuenta como posiblemente cobrada) y hay que apagar ese
+extra. Agents-Office le da 300 s a Muse porque su cola es de segundo plano: **aquí no se puede**.
+
+**Qué hay que medir con la llave real en la tienda de prueba** (no se pudo: no hay llave en estas pruebas, y nunca se llama a Meta
+desde ellas). Modo «Solo administradores», 10 fotos × 5 camas como en la fase 1, una configuración a la vez:
+1. **Vacía** (la de hoy): cuánto tarda Muse (`contestó 200 en N ms` solo sale con extras; sin extras, ver la duración de la petición en el
+   registro de Cloudflare), la proporción y el peso de la imagen que devuelve.
+2. **`size`**: ¿Muse contesta 400? ¿devuelve la proporción pedida? ¿la imagen sale sin recortar el cuarto y pasa más veces la revisión de Odoo?
+3. **`output_format`**: ¿acepta el campo en un formulario `multipart`? (Agents-Office lo manda en JSON.) ¿Pesa menos?
+4. **`reasoning_strength=high`**: el `N ms` de cada llamada (mediana y el peor caso); si el peor pasa de unos 30 s, **no se enciende**
+   (o se usa `low`). ¿Cambia lo que cobra Meta por imagen? (si cambia, se ajusta «Costo por llamada» en Ajustes antes de abrir.) ¿Mejora
+   cuántas pasan la revisión?
+5. Cualquier **400**: leer la línea del registro de arriba y quitar solo el extra culpable.
+Todo lo que sobreviva se pone en `MUSE_EXTRAS`; lo demás se queda apagado.
+
 ## Reglas de seguridad (y quién las cumple)
 
 | Regla | Dónde se cumple | Prueba |
@@ -88,7 +136,8 @@ guardado, topes, costo por llamada, y «cómo va» (vistas de hoy y del mes, có
    (`INSTRUCCIONES_MUSE`) y los umbrales de `guardia.UMBRALES`, y se compara contra otro proveedor si Muse no alcanza
    (`PROVEEDORES` es una lista de un solo elemento a propósito: sumar otro es un cambio chico y probado).
    *Todavía por confirmar con una llave real:* el formato exacto de la respuesta de Muse (el Worker acepta
-   `data[0].b64_json` o una dirección) y que `tool_enablement` se respete.
+   `data[0].b64_json` o una dirección) y que `tool_enablement` se respete. Aquí mismo se mide qué extras de `MUSE_EXTRAS` (tamaño,
+   razonamiento, formato) conviene prender: ver «Extras opcionales para pedirle la imagen a Muse».
 4. **Texto de privacidad**: la dueña (y el abogado) aprueban la sección de abajo; recién ahí se publica en `/privacidad` con
    el ancla `id="previsualiza-tu-cuarto"` (la casilla de la página ya apunta a `/privacidad#previsualiza-tu-cuarto`).
 5. **Abrir al público**: Sitio web › Previsualiza tu cuarto › Modo «Público». El menú y los botones aparecen solos.

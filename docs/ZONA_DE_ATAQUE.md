@@ -992,6 +992,16 @@ Odoo le manda a Juan, la tarjeta de la pantalla («Escribes como…») y las pro
 (`dcasa.sofia._nombre_que_firma`). Interruptor: Ajustes de la Zona › «Firmar con el nombre del usuario que atiende el
 caso» (encendido de fábrica); apagado, vale lo de antes (firma fija o vendedora original).
 
+**La firma de un asistente de IA nunca llega al cliente** (decisión de la dueña, 2026-12-11, tanda 5). «Stacy» (el bot de
+Avalon), «Claude», «Grok» y «Claude Duet» firman SOLO el chat interno; ante el cliente firma siempre Hillary. Si el nombre
+de pila que saldría (o el nombre entero del usuario) coincide, sin mayúsculas ni tildes, con una firma del chat interno
+(`dcasa_brian`: las de fábrica más el ajuste de sistema `dcasa_brian.firmas_chat_interno_extra`), **no se usa** y se cae
+al respaldo de la lista de arriba («Firma de la Zona», de fábrica «Hillary»). El mismo filtro vale para el respaldo (si
+alguien pusiera «Claude» en «Firma de la Zona», tampoco sale). Vive en `dcasa.za.caso._za_firma_de`, así que lo cubre todo
+lo que dice la lista de arriba (saludo, envío masivo, `ver_caso`, tarjeta, llave `zona.firma`, propuestas de Sofía). No se
+filtra el nombre de la vendedora original: es una persona real. Sumar un asistente nuevo es solo agregar su firma al
+ajuste del chat interno.
+
 **El reparto parejo ya existía** (`dcasa.za.caso._persona_por_turno`, al abrir el caso): el menos cargado primero (casos
 abiertos) y, con empate, el que lleva más tiempo sin recibir. Solo entran las **personas** de la Zona: un agente de IA no
 entra al reparto, porque la comisión y la atribución se acreditan a `persona_id`. Con un solo usuario, todo es de él.

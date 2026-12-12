@@ -145,8 +145,9 @@ class ZaCaso(models.Model):
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         publico = self.env['dcasa.juan.ajustes'].obtener().nombre_publico
         zona = self._za_usuarios_que_firman(ajustes)
+        firmas = self._za_firmas_de_asistentes()
         for caso in self:
-            caso.firma = caso._za_firma_de(ajustes, publico, zona)[0]
+            caso.firma = caso._za_firma_de(ajustes, publico, zona, firmas=firmas)[0]
 
     @api.private
     @api.model
@@ -157,6 +158,14 @@ class ZaCaso(models.Model):
         if not ajustes.firma_por_usuario:
             return self.env['res.users']
         return self.env['res.users']._za_personas() | self.env['res.users']._za_agentes()
+
+    @api.private
+    @api.model
+    def _za_firmas_de_asistentes(self):
+        """Las firmas del chat interno (Claude, Grok, Claude Duet, Stacy y las que se sumen en el ajuste
+        ``dcasa_brian.firmas_chat_interno_extra``): nombres de asistentes de IA que firman SOLO el chat interno y que
+        jamás le llegan a un cliente (ver ``_za_firma_de``)."""
+        return self.env['brian.herramientas']._firmas_del_chat_interno()
 
     @api.private
     def _za_firmante(self, zona=None, para=None):
@@ -181,20 +190,30 @@ class ZaCaso(models.Model):
         return caso.persona_id if caso.persona_id in zona else self.env['res.users']
 
     @api.private
-    def _za_firma_de(self, ajustes=None, publico=None, zona=None, para=None):
+    def _za_firma_de(self, ajustes=None, publico=None, zona=None, para=None, firmas=None):
         """``(firma, es_de_alguien)``: el nombre con el que se escribe este caso y si es el de una persona (de la Zona,
         la firma de respaldo o la vendedora original) o, sin ninguna, el equipo (entonces el saludo no dice «soy …»).
         Orden: el usuario que atiende (ver ``_za_firmante``), la «Firma de la Zona» de los Ajustes, la vendedora
-        original, el equipo."""
+        original, el equipo.
+
+        La firma de un asistente de IA NUNCA llega al cliente (la dueña, 2026-12-11: «Stacy» —el bot de Avalon—,
+        «Claude», «Grok» y «Claude Duet» firman solo el chat interno; ante el cliente firma Hillary): si el nombre de
+        pila del usuario (o su nombre entero) es una firma del chat interno (sin mayúsculas ni tildes; ver
+        ``_za_firmas_de_asistentes``), no se usa y se cae al respaldo; tampoco se usa un respaldo que sea una de ellas.
+        ``firmas``: esa lista, para pedirla una sola vez con muchos casos."""
         self.ensure_one()
         ajustes = ajustes or self.env['dcasa.za.ajustes'].obtener()
+        firmas = self._za_firmas_de_asistentes() if firmas is None else firmas
         usuario = self._za_firmante(zona, para)
         if usuario:
-            nombre = R.nombre_de_pila(usuario.sudo().name, es_agente=es_agente(usuario) and not es_persona(usuario))
-            if nombre:
+            completo = usuario.sudo().name
+            nombre = R.nombre_de_pila(completo, es_agente=es_agente(usuario) and not es_persona(usuario))
+            if nombre and not R.es_firma_de_asistente(nombre, firmas) \
+                    and not R.es_firma_de_asistente(completo, firmas):
                 return nombre, True
         fija = R.primer_nombre(ajustes.firma_de_la_zona)
-        if fija:
+        if fija and not R.es_firma_de_asistente(fija, firmas) \
+                and not R.es_firma_de_asistente(ajustes.firma_de_la_zona, firmas):
             return fija, True
         vendedora = R.primer_nombre(self.vendedora_origen_id.sudo().name)
         if vendedora:
