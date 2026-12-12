@@ -3,7 +3,7 @@
  * cliente (primero los que acaban de contestar, luego por puntuación: el orden lo da el servidor y aquí no se cambia).
  */
 import { Component, useEnv, useState } from "@odoo/owl";
-import { FILTROS, FILTROS_DEL_TABLERO, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso } from "./formato";
+import { FILTROS, FILTROS_DEL_TABLERO, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso, ventanaDe } from "./formato";
 
 const FILTRO = Object.fromEntries(FILTROS.map((f) => [f.clave, f]));
 
@@ -66,6 +66,11 @@ export class ZaTarjeta extends Component {
         const sin = { espera: "Nadie lo ha tomado", juan: "Lo atiende el asistente (Juan)", agente: "Lo atiende un agente de IA",
             persona: "Su turno venció" };
         return { texto: sin[caso.atiende] || caso.atiende_nombre, icono: "fa-user-o", mio: false };
+    }
+
+    /** La ventana de 24 horas del WhatsApp oficial (abierta o cerrada); ``null`` si no tiene chat por el oficial. */
+    get ventana() {
+        return ventanaDe(this.caso);
     }
 
     get contacto() {
