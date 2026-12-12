@@ -29,6 +29,8 @@
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
 | La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña y estado actual del código) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
 | Los choferes: «Mis entregas» (`/choferes`), viajes por lote, avisos en el celular, cuentas por chofer y qué ve el cliente en Mi cuenta | [CHOFERES.md](CHOFERES.md) |
+| «Web: pago pendiente»: las compras de la tienda en línea sin dinero recibido (tarjeta en Inicio, aviso y vencimiento por horas) | [WEB_PAGO_PENDIENTE.md](WEB_PAGO_PENDIENTE.md) |
+| El plazo de entrega a domicilio que ve el cliente en la compra web («máximo 1 o 2 días») y cómo se cambia el texto | [PLAZO_ENTREGA_WEB.md](PLAZO_ENTREGA_WEB.md) |
 | El WhatsApp de seguimiento por QR: cómo se conecta, cómo se cae y qué pasa con lo que no salió | [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) · [JUAN_PUENTE.md](JUAN_PUENTE.md) |
 | Google Analytics tras el aviso de cookies (apagado de fábrica) | [ANALITICA.md](ANALITICA.md) |
 | Lo que ya se decidió y se archivó: los relevos de la Zona de Ataque, de las cuatro entregas del 2026-12-10 y de «Previsualiza tu cuarto», el diagnóstico de Reyes y el resumen del 2026-11-16 | [historico/](historico/README.md) |
