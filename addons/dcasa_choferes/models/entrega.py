@@ -326,11 +326,11 @@ class DcasaChoferEntrega(models.Model):
         tope = self.env['dcasa.chofer.ajustes']._tope_pedidos_vigente()
         if not reglas.hay_tope(tope):
             return
-        # UPDATE y no «SELECT … FOR UPDATE»: Odoo corre en REPEATABLE READ y la «foto» de la petición se toma en su primera
-        # consulta, antes de esperar este candado. Con «FOR UPDATE» la segunda petición esperaba, pero al despertar contaba con
-        # la foto vieja (sin lo que la primera acababa de tomar) y las dos pasaban del tope (medido: 2 pedidos con tope 1).
-        # Con un UPDATE de la fila (sin cambiar nada) Postgres le contesta a la segunda «could not serialize access» y Odoo
-        # repite la petición entera con una foto nueva, que sí cuenta bien.
+        # UPDATE y no «SELECT … FOR UPDATE»: Odoo corre en REPEATABLE READ y la «foto» de la petición se toma en su
+        # primera consulta, antes de esperar este candado. Con «FOR UPDATE» la segunda petición esperaba, pero al
+        # despertar contaba con la foto vieja (sin lo que la primera acababa de tomar) y las dos pasaban del tope
+        # (medido: 2 pedidos con tope 1). Con un UPDATE de la fila (sin cambiar nada) Postgres le contesta a la segunda
+        # «could not serialize access» y Odoo repite la petición entera con una foto nueva, que sí cuenta bien.
         self.env.cr.execute('UPDATE dcasa_chofer SET id = id WHERE id = %s', [chofer.id])
         lleva = self._lleva_ahora(chofer)
         if not reglas.cabe(tope, lleva, cuantas):
