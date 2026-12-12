@@ -127,8 +127,19 @@ Nada de esto envía. Para invitar de verdad falta que el dueño decida **por qu�
 Los grupos se calculan con **cuatro sentencias SQL de conjunto** (no un bucle por contacto) y solo se tocan las filas que
 cambiaron; la ola se marca con **una sola sentencia** con candado de filas; el tablero y los repetidos son vistas de SQL.
 La prueba `test_contactos_rendimiento.py` crea **12,000 fichas sintéticas** (más compras, cotizaciones, conversaciones y
-oportunidades) y falla si las consultas crecen. Números medidos en la máquina de pruebas (no son una promesa para
-producción): ver la tabla del informe de la tarea y el registro `RENDIMIENTO` de esa prueba.
+oportunidades) y falla si las consultas crecen. Medido el 12 dic con 12,000 fichas (máquina de pruebas compartida y
+cargada; no es una promesa para producción):
+
+| Qué | Consultas | Tiempo |
+|---|---|---|
+| Recalcular los grupos de las 12,000 fichas (primera vez) | 6 | 2.2 s |
+| Recalcular sin cambios | 6 | 0.6 s |
+| Tablero de grupos | 1 | 0.01 s |
+| Filtrar o agrupar Contactos por grupo | 1 | 0.01 s |
+| Lista de posibles repetidos | 1 | 0.13 s |
+| Preparar una ola de 50 (incluye recalcular) | 14 | 0.6 s |
+| Preparar una ola de 1,000 | 13 | 0.6 s |
+| Deshacer la ola | 2 | 0.04 s |
 
 ## Permisos y privacidad
 

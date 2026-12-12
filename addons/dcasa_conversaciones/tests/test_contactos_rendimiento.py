@@ -40,13 +40,13 @@ class TestContactosConDoceMil(ContactosCase):
             INSERT INTO res_partner (name, complete_name, active, is_company, type, phone,
                                      dcasa_telefono_llave, email, email_normalized, dcasa_nombre_llave,
                                      autopost_bills, group_rfq, group_on, create_date, write_date)
-            SELECT n, n, true, (i % 50 = 0), 'contact', t, 'pa:' || t,
-                   CASE WHEN i % 7 = 0 THEN 'sintetico' || i || '@ejemplo.com' END,
-                   CASE WHEN i % 7 = 0 THEN 'sintetico' || i || '@ejemplo.com' END,
-                   'sintetico ' || (CASE WHEN i % 100 = 2 THEN i - 1 ELSE i END)::text,
+            SELECT n, n, true, (i %% 50 = 0), 'contact', t, 'pa:' || t,
+                   CASE WHEN i %% 7 = 0 THEN 'sintetico' || i || '@ejemplo.com' END,
+                   CASE WHEN i %% 7 = 0 THEN 'sintetico' || i || '@ejemplo.com' END,
+                   'sintetico ' || (CASE WHEN i %% 100 = 2 THEN i - 1 ELSE i END)::text,
                    'ask', 'default', 'default', now(), now()
-              FROM (SELECT i, 'Sintético ' || (CASE WHEN i % 100 = 2 THEN i - 1 ELSE i END)::text AS n,
-                           '7' || lpad((CASE WHEN i % 500 = 0 THEN i - 1 ELSE i END)::text, 7, '0') AS t
+              FROM (SELECT i, 'Sintético ' || (CASE WHEN i %% 100 = 2 THEN i - 1 ELSE i END)::text AS n,
+                           '7' || lpad((CASE WHEN i %% 500 = 0 THEN i - 1 ELSE i END)::text, 7, '0') AS t
                       FROM generate_series(1, %s) i) s
             RETURNING id
         """, [SINTETICAS])

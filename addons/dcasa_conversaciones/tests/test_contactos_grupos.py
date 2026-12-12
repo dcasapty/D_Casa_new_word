@@ -189,6 +189,7 @@ class TestTableroDeContactos(ContactosCase):
 
     def fila(self, grupo):
         self.env['res.partner'].flush_model()
+        self.env['dcasa.contacto.tablero'].invalidate_model()  # su id sale del grupo: sin esto se lee lo viejo
         return self.env['dcasa.contacto.tablero'].search([('grupo', '=', grupo)])
 
     def test_cuenta_por_grupo_y_el_total(self):

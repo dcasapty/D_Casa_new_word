@@ -45,6 +45,7 @@ class RepetidosCase(TransactionCase):
 
     def fila(self, tipo, valor):
         self.env['res.partner'].flush_model()
+        self.Duplicado.invalidate_model()  # el id de la fila sale del dato: sin esto se lee lo viejo de la memoria
         return self.Duplicado.search([('tipo', '=', tipo), ('valor', '=', valor)])
 
 
