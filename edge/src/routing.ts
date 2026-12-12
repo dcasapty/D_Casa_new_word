@@ -111,6 +111,9 @@ export function isBlockedPath(pathname: string): boolean {
  * - `/choferes`: «Mis entregas», la pantalla de los choferes (addons/dcasa_choferes, docs/CHOFERES.md). Entra con celular y
  *   PIN y cada página lleva la dirección y el teléfono de un cliente solo para el chofer que tomó ese pedido; el código del
  *   pedido va en la ruta. Jamás se guarda nada de esto. Odoo además responde `no-store`.
+ * - `/mi-cuenta/google`: «Entrar con Google» a Mi cuenta (addons/dcasa_google, docs/MI_CUENTA_GOOGLE.md). El regreso de Google
+ *   trae el `code` y el `state` en la dirección y cada paso lleva el correo de Google o el celular de una persona. Jamás se
+ *   guarda nada de esto. Odoo además responde `no-store`.
  */
 const NEVER_CACHE_PREFIXES = [
   "/brian/",
@@ -122,6 +125,7 @@ const NEVER_CACHE_PREFIXES = [
   "/entrega/",
   "/previsualiza-tu-cuarto",
   "/choferes",
+  "/mi-cuenta/google",
 ];
 
 /**
@@ -396,9 +400,9 @@ const LECTURAS_DCASA = new Set([
 /** Rutas POST de Odoo que solo leen. */
 const RUTAS_DE_LECTURA = new Set(["/web/action/load"]);
 
-/** GET de Odoo que cambian algo: un código de un solo uso (correo de Google o Microsoft, entrar con OAuth) o la respuesta
- * a una invitación del calendario (escribe en el historial). */
-const GET_QUE_CAMBIAN = /^\/(?:google_gmail\/confirm|microsoft_outlook\/confirm|auth_oauth\/|calendar\/meeting\/)/;
+/** GET de Odoo que cambian algo: un código de un solo uso (correo de Google o Microsoft, entrar con OAuth o con Google a Mi
+ * cuenta: el regreso de Google gasta su `state`) o la respuesta a una invitación del calendario (escribe en el historial). */
+const GET_QUE_CAMBIAN = /^\/(?:google_gmail\/confirm|microsoft_outlook\/confirm|auth_oauth\/|mi-cuenta\/google\/|calendar\/meeting\/)/;
 
 /**
  * ¿Se puede repetir esta petición si el enlace con el contenedor se cae a mitad («Network connection lost.»)?

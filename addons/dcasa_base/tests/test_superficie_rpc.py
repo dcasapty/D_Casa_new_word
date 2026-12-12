@@ -694,6 +694,21 @@ LISTA_BLANCA = {
     ('dcasa_socios', 'res.partner', 'action_dcasa_crear_ficha'): 'Botón: exige sales_team.group_sale_salesman (S-01).',
     ('dcasa_socios', 'res.partner', 'action_dcasa_ver_movimientos'): ACCION_VENTANA,
     ('dcasa_socios', 'res.partner', 'action_dcasa_ajustar'): 'Botón: exige sales_team.group_sale_manager (S-01).',
+    ('dcasa_google', 'res.partner', 'action_dcasa_google_codigo'):
+        'Botón «Vincular Google» de la ficha: exige Ventas (o Gerencia con «Solo Gerencia da acceso») en el servidor, '
+        'antes de cualquier sudo(); el código sale una sola vez y queda la nota con quién lo generó.',
+    ('dcasa_google', 'res.partner', 'action_dcasa_google_quitar'):
+        'Botón «Quitar Google» de la ficha: exige sales_team.group_sale_manager y deja registro y nota.',
+    ('dcasa_google', 'dcasa.google.vinculo', 'write'):
+        'Solo BLOQUEA: el registro de Google de una ficha no se edita, con ningún usuario ni con sudo().',
+    ('dcasa_google', 'dcasa.google.vinculo', 'unlink'):
+        'Solo BLOQUEA: el registro de Google de una ficha no se borra, con ningún usuario ni con sudo().',
+    ('dcasa_google', 'res.config.settings', 'get_values'):
+        OVERRIDE + ' Solo agrega si ya hay un secreto de Google guardado (nunca el secreto) y la dirección de regreso; '
+                   'res.config.settings es solo de administradores.',
+    ('dcasa_google', 'res.config.settings', 'set_values'):
+        OVERRIDE + ' Guarda el secreto del cliente de Google en el proveedor (campo solo de administradores); '
+                   'res.config.settings es solo de administradores.',
     ('dcasa_socios', 'res.partner', 'action_dcasa_reiniciar_pin'):
         'Botón: exige sales_team.group_sale_manager y deja nota en el chatter (S-01).',
     ('dcasa_socios', 'res.partner', 'action_dcasa_desbloquear'):
