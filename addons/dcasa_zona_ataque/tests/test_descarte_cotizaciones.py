@@ -116,7 +116,7 @@ class TestSeAnulanLasCotizacionesAbiertas(DescarteCase):
         motivos = ('no_le_interesa', 'compro_en_otro_lado', 'numero_equivocado', 'duplicado', 'otro')
         for numero, motivo in enumerate(motivos):
             with self.subTest(motivo):
-                _partner, _conv, _lead, caso = self.caso_de_persona(f'Motivo {numero}', f'6101{numero:04d}')
+                _partner, _conv, _lead, caso = self.caso_de_persona(f'Motivo {numero}', f'6102{numero:04d}')
                 orden = self.de_la_zona(caso)
                 self.Caso.with_user(self.persona).za_descartar(caso.id, motivo)
                 self.assertEqual((orden.state, caso.etapa), ('cancel', 'perdido'))
@@ -135,12 +135,12 @@ class TestLoQueNoSeToca(DescarteCase):
         self.assertTrue(self.caso2.abierto)
 
     def test_la_cotizacion_de_una_vendedora_de_tienda_no_se_toca_ni_ligada_al_caso(self):
+        zona = self.cotizada(self.caso)   # primero: «cotizar» rearma la última abierta ligada al caso
         vendedora = self.de_una_vendedora()
         ligada = self.de_una_vendedora()
         # La Zona la mandó o la cobró: queda ligada al caso, pero sigue siendo de la tienda.
         ligada.sudo().write({'dcasa_za_caso_id': self.caso.id})
         self.assertEqual((vendedora.dcasa_origen, ligada.dcasa_origen), ('vendedora', 'vendedora'))
-        zona = self.cotizada(self.caso)
         self.za.za_descartar(self.caso.id, 'otro')
         self.assertEqual(zona.state, 'cancel')
         self.assertEqual(self.estados(vendedora, ligada), ['draft', 'draft'])

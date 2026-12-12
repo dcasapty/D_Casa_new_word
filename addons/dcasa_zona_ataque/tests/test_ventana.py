@@ -121,7 +121,10 @@ class TestLaVentanaEnLaFilaDeLaCola(VentanaCase):
             self.assertLess(len(self.ventana(caso)['texto']), 260)
 
     def test_no_se_agregaron_metodos_publicos(self):
-        publicos = [n for n in dir(type(self.env['dcasa.za.caso'])) if 'ventana' in n and not n.startswith('_')]
+        modelo = self.env['dcasa.za.caso']
+        # Métodos: ningún nombre público con «ventana» (los campos, como ``ventana_estado``, no cuentan).
+        publicos = [n for n in dir(type(modelo))
+                    if 'ventana' in n and not n.startswith('_') and n not in modelo._fields]
         self.assertEqual(publicos, [])
 
 
