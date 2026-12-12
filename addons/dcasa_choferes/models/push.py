@@ -86,7 +86,8 @@ class DcasaChoferPush(models.Model):
     _order = 'id'
 
     chofer_id = fields.Many2one('dcasa.chofer', 'Chofer', required=True, readonly=True, ondelete='cascade', index=True)
-    endpoint = fields.Char('Dirección del servicio de aviso', required=True, readonly=True, index=True)
+    # Sin index=True: UNIQUE(endpoint) (abajo) ya crea el índice con el que se busca; otro igual solo cuesta escritura.
+    endpoint = fields.Char('Dirección del servicio de aviso', required=True, readonly=True)
     p256dh = fields.Char('Llave pública del celular', required=True, readonly=True, groups='base.group_system')
     auth = fields.Char('Secreto del celular', required=True, readonly=True, groups='base.group_system')
     ultimo_aviso_el = fields.Datetime('Último aviso recibido', readonly=True, copy=False)
