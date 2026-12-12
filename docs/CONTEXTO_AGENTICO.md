@@ -45,10 +45,10 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
    y el precio sí estaba ($114.99, carrusel `p7c4bd99cbba1`). Con la misma idea: un precio de campaña se sigue hasta el
    campo que lo pinta (el combo de cada cama sale de `dcasa_combo`, que la campaña no toca).
 13. **Lo que se hizo para producción lo dice la base, no el código.** «Previsualiza tu cuarto» «nacía apagada» en el código y estaba «pública» en producción
-   (alguien guardó el modo). Antes de decirle a la dueña que algo está apagado o encendido, leerlo en producción (solo lectura).
+   (alguien guardó el modo). Antes de decirle al dueño que algo está apagado o encendido, leerlo en producción (solo lectura).
 14. **Un valor puesto a mano en el panel de Cloudflare o de Odoo (`LIMITE_FRIOS_DIA`, «Personas nuevas por día») es deriva respecto al repositorio:** se anota en la bitácora el mismo día y el repositorio se pone igual,
    o el siguiente despliegue lo pisa.
-15. **Al quitar o cambiar algo visible, `grep` de su texto en TODAS las pruebas del módulo y suite completa del módulo antes del informe** (la entrega grande falló por una prueba vieja que pedía lo que la dueña había quitado),
+15. **Al quitar o cambiar algo visible, `grep` de su texto en TODAS las pruebas del módulo y suite completa del módulo antes del informe** (la entrega grande falló por una prueba vieja que pedía lo que el dueño había quitado),
    y las pruebas de navegador, que el CI omite, se corren en local con Chrome. Los detalles, en «Lo que enseñaron las entregas del 10 y 11 de diciembre» (al final).
 16. **Los *worktrees* de los agentes pesan lo que pesa el repositorio (unos 1.1 GB cada uno): se borran al terminar cada tanda.** El 2026-12-11 el disco de la sesión se quedó con 545 MB libres por 38 copias.
 
@@ -2706,7 +2706,7 @@ Lo que costó tiempo y no estaba escrito:
 - **Qué pasó (2026-12-11):** quedaron **545 MB libres** con **38 *worktrees*** de agentes. Cada *worktree* es una copia completa del repositorio (**unos 1.1 GB**, de los cuales **994 MB** son
   `fuentes/`, los originales del catálogo): 38 copias son unos 40 GB. Se borraron los limpios (se quedaron `cand` y `tanda2`) y volvieron a haber unos 34 GB.
 - **Regla:** pocos *worktrees* a la vez y **borrarlos al terminar cada tanda** (`git worktree remove`, luego `git branch -D` de su rama con permiso); las bases `agente_*` y los `node_modules`
-  que cada agente deja también pesan. Cuando la dueña no ha dicho «borra», el clasificador de la sesión pide visto bueno para borrar *worktrees* o bases locales. Una salida que **no se probó**: un
+  que cada agente deja también pesan. Cuando el dueño no ha dicho «borra», el clasificador de la sesión pide visto bueno para borrar *worktrees* o bases locales. Una salida que **no se probó**: un
   *sparse checkout* sin `fuentes/` para los agentes que no tocan el catálogo; la salida definitiva es subir los originales a R2 con `scripts/archivar_fuentes.sh` (necesita las credenciales de R2 y su «sí»).
 - **La máquina de la sesión se reinicia sola** (2026-12-11, a las 05:15 y a las 06:03 UTC): mueren los procesos, el disco y las ramas sobreviven, PostgreSQL hay que arrancarlo
   (`service postgresql start`). Por eso: commits seguidos, y las corridas largas se dejan al CI de GitHub (`desplegar_en = ninguno` valida sin desplegar), no a la máquina.
@@ -2717,7 +2717,7 @@ Lo que costó tiempo y no estaba escrito:
   de 48/72 h; (4) dos fallos **reales**: el orden de los frenos dejaba pasar una «baja» con el mensaje de espera, y el envío masivo firmaba «soy el equipo de D'CASA de D'CASA». Regla: al insertar un método,
   mirar que no se lleve los decoradores del de abajo; una regla nueva de espera se apaga en la clase base de pruebas (`ZaCase`: `CON_ESPERA_DE_SEGUIMIENTO`, `ESCRIBIR_SIN_ESPERAS`, `FIRMA_POR_USUARIO`) y
   solo las pruebas que tratan de ella la encienden.
-- **La grande falló 1 de 10262** (run 48702007581): una prueba **vieja** pedía el enlace «me interesa» que la dueña acababa de quitar. Un agente cambió el comportamiento y su prueba nueva, pero no buscó las pruebas
+- **La grande falló 1 de 10262** (run 48702007581): una prueba **vieja** pedía el enlace «me interesa» que el dueño acababa de quitar. Un agente cambió el comportamiento y su prueba nueva, pero no buscó las pruebas
   viejas que decían lo contrario. Regla: al quitar o mover algo visible, `grep` de su texto o clase en TODAS las pruebas del módulo y suite completa del módulo antes del informe.
 - **`tests/__init__.py` de cada módulo importa los archivos de prueba a mano:** si falta la línea, Odoo corre 0 pruebas de ese archivo y no avisa. Mirar el conteo.
 - **`scripts/test.sh` también falla por una línea `ERROR`/`CRITICAL` en el registro aunque Odoo diga `0 failed`** (ya estaba en «Fallas de CI»; esta noche volvió tres veces). Una prueba que rompe algo a propósito
@@ -2743,18 +2743,18 @@ Lo que costó tiempo y no estaba escrito:
   con `image_url` (más `response_format` y `tool_enablement`, que la guía no documenta) a formulario con archivos (`75ab516`). Seguía el 400, y esta vez el cuerpo de Meta decía el motivo: «**image[] is not a valid image key;
   use image[N] with indices numbered consecutively from 0, in order**». Las llaves son `image[0]`, `image[1]` (`c0e4f0e`): con corchetes, índice desde 0 y en orden; no `image[]`.
 - **Lo que ayudó:** que el Worker registre el motivo recortado de Meta (sin imágenes ni datos del cliente) en el aviso del registro; sin eso solo se veía «contestó 400». Los campos de más (`size`,
-  `reasoning_strength`, `output_format`, que usa la app «agents-office» de la dueña en JSON) **no se han probado con la llave real en formulario**: van opcionales detrás de `MUSE_EXTRAS` (vacío de fábrica) con una
+  `reasoning_strength`, `output_format`, que usa la app «agents-office» del dueño en JSON) **no se han probado con la llave real en formulario**: van opcionales detrás de `MUSE_EXTRAS` (vacío de fábrica) con una
   repetición sin extras si Muse contesta 400 (rama `t5-muse-firmas`; ver PREVISUALIZAR_CUARTO.md para qué medir).
 - **Previsualiza tu cuarto no estaba apagada en producción:** el código y `parametros.xml` la crean «apagado» (`noupdate`), pero alguien guardó el modo en «público». «Nace apagada» es lo que dice el código, no lo que
   tiene la base: antes de afirmarlo, leer el parámetro en producción.
 
 ### Las firmas del chat interno y el marcado de asistentes
-- **El chat interno** («#Agente de Programacion», módulo `dcasa_brian`, `herramientas_chat_interno.py`): lo escribe con la clave de la dueña más de un asistente de IA, así que la **firma** distingue quién habla. De fábrica:
-  Claude, Grok, Claude Duet (el asistente directo de la dueña) y Stacy; más las que se sumen en el parámetro `dcasa_brian.firmas_chat_interno_extra` (separadas por coma; solo letras y espacios, máximo 30; las inválidas
+- **El chat interno** («#Agente de Programacion», módulo `dcasa_brian`, `herramientas_chat_interno.py`): lo escribe con la clave del dueño más de un asistente de IA, así que la **firma** distingue quién habla. De fábrica:
+  Claude, Grok, Claude Duet (el asistente directo del dueño) y Stacy; más las que se sumen en el parámetro `dcasa_brian.firmas_chat_interno_extra` (separadas por coma; solo letras y espacios, máximo 30; las inválidas
   o repetidas se ignoran en silencio). El `enum` de «firma» se arma al listar, sin reiniciar.
 - **El marcado:** lo dejado con la herramienta lleva `class="o_dcasa_nota_de_asistente"` en la negrita de la firma, y la lectura lo reconoce además por la firma en texto plano (`*Claude:*`; los mensajes de Claude Duet
   salían como si fueran de una persona). Una nota escrita a mano con una firma falsa solo **pierde** autoridad: nunca la gana. Si una firma se quita del ajuste, sus notas viejas siguen contando como de asistente.
-- **Ante el cliente nunca firma un asistente** (decisión de la dueña, 11 dic: «Stacy», «Claude», «Grok» y «Claude Duet» firman SOLO el chat interno; ante el cliente firma «Hillary»). Hoy lo cubre la **firma por usuario**
+- **Ante el cliente nunca firma un asistente** (decisión del dueño, 11 dic: «Stacy», «Claude», «Grok» y «Claude Duet» firman SOLO el chat interno; ante el cliente firma «Hillary»). Hoy lo cubre la **firma por usuario**
   de la Zona (el nombre de pila de quien atiende el caso, `_za_firma_de`) y, en la rama `t5-muse-firmas`, un filtro: si ese nombre de pila coincide, sin mayúsculas ni tildes, con una firma del chat interno, se cae al respaldo
   («Firma de la Zona» → vendedora original → «el equipo»). Todo lo que llega al cliente o a Juan pasa por `_za_firma_de` (saludo, envío masivo, `ver_caso`, tarjeta, la llave `zona.firma` y las propuestas de Sofía).
 
@@ -2778,13 +2778,13 @@ Una venta, un pago o un chat **nunca** se frenan por un error de estas reglas (v
 - **Plantillas de la API oficial (rama `t4-plantillas-api`, apagadas):** interruptor apagado de fábrica, solo a quien ya escribió y pasaron 24 h, no a «No contactar», una plantilla por ventana, y un tope mensual de gasto
   (US$75, calculado del libro de mensajes, no una columna de saldo).
 
-### Las decisiones de la dueña sobre los choferes (para no volver a preguntarlas)
+### Las decisiones del dueño sobre los choferes (para no volver a preguntarlas)
 Detalle y dónde vive cada una en el código: [CHOFERES.md](CHOFERES.md).
 - **Quiénes son hoy:** solo hay tres personas (el chofer principal, que no entrega los domingos; otro, de taxi, de vez en cuando; y un tercero que no usa tecnología). Se prueba **solo con el principal**. Las vendedoras
   siguen coordinando con el chofer **por llamada**, como siempre. Los nombres y celulares viven en Odoo, no aquí.
 - **Cómo llega un pedido al chofer:** asignación **mixta** (se ofrece a todos y toman uno; Gerencia y la persona de la Zona asignan o quitan; en pedidos de la web nadie de ventas asigna); **un aviso por oferta nueva**, sin grupo
   de Bodega aparte; push con **app instalable** (Android y iPhone, sin tiendas), con el botón de WhatsApp a mano como respaldo. Disponible = salida de bodega lista **y** pedido pagado completo; Bodega puede despachar sin chofer.
-  Las ventas de la Zona las manda al sistema de choferes la persona de la Zona (cierra la venta, valida el pago, manda el pedido y avisa al chofer por WhatsApp); más adelante el reparto será solo (por zona, distancia o
+  Las ventas de la Zona las manda al sistema de choferes la persona de la Zona, **que es la única que manda pedidos** (cierra la venta, valida el pago, manda el pedido y avisa al chofer por WhatsApp con un enlace; las vendedoras siguen coordinando por llamada); más adelante el reparto será solo (por zona, distancia o
   chofer libre): **hoy todo cae en el único chofer**. «Capacidad del transporte» se dejó fuera. *(Cómo lo implementa la tarea H de la tanda 5, rama `t5-choferes-zona`: sin integrar y sin commits al escribir esto.)*
 - **Lo que ve y lo que no:** antes de tomar, la zona, los km y qué lleva (**sin dinero**); dirección y teléfono solo al tomar. El chofer **nunca** ve facturas, chats, ventas ni su saldo. Al entregar, nota y foto
   **opcionales**; «no estuvo» y «se devolvió» con nota; viaje fallido: **Gerencia decide caso por caso**; «se devolvió» solo **avisa** a Bodega y Gerencia (no mueve inventario ni dinero).
@@ -2801,11 +2801,11 @@ Detalle y dónde vive cada una en el código: [CHOFERES.md](CHOFERES.md).
 - **El CI ya no tarda 45 minutos sino unos 100 a 105** (10262 pruebas de Odoo en la grande; la candidata, 1 h 41 min en total): lo que no entra al CI de la rama probada no entra esa noche, y un fallo cuesta casi dos horas.
 - **Las herramientas `mcp__github__*` están retiradas y GraphQL está bloqueado:** `gh api` REST para todo (leer runs, abrir el PR, unirlo con `sha=`, lanzar flujos). `gh pr`, `gh repo view` y `gh search` fallan.
 - **Caída real de Odoo en una subida:** 5 a 6 minutos medidos el 2026-12-11 (02:50 a 02:55 UTC) y 13 el 2026-12-09 a las 6 p. m., en horario de tienda (el dueño vio Odoo caído). Cada subida **reemplaza la máquina y
-  restaura la base desde R2**, así que crece con el tamaño de la base (hipótesis: reducirla acorta las subidas; sin medir). Regla de la dueña: **producción nunca se toca de día**.
+  restaura la base desde R2**, así que crece con el tamaño de la base (hipótesis: reducirla acorta las subidas; sin medir). Regla del dueño: **producción nunca se toca de día**.
 - **Un despliegue del puente puede fallar sin que nadie se entere:** el real de las 00:21 UTC del 11 de dic (run 48680852933) falló en «Desplegar a production» con el ensayo en verde; producción siguió con el puente anterior
-  y la dueña cambió `LIMITE_FRIOS_DIA` a mano en el panel. Un valor puesto a mano **no** queda en el repositorio y un despliegue desde `main` lo pisa: antes de desplegar el puente, `puente-wa/wrangler.jsonc` debe decir lo
+  y el dueño cambió `LIMITE_FRIOS_DIA` a mano en el panel. Un valor puesto a mano **no** queda en el repositorio y un despliegue desde `main` lo pisa: antes de desplegar el puente, `puente-wa/wrangler.jsonc` debe decir lo
   mismo que el panel (hoy «0», ya está).
-- **Hoy no se despliega (2026-12-11):** la dueña decidió **juntar todo en un solo paquete, auditarlo y subirlo de noche**, en vez de las subidas por partes de las noches anteriores. La auditoría tiene cinco tareas (correctitud y seguridad,
+- **Hoy no se despliega (2026-12-11):** el dueño decidió **juntar todo en una sola «entrega completa» (la candidata, la tanda 5, las plantillas y los arreglos de la auditoría), auditarla y subirla el sábado de noche**, en vez de las subidas por partes de las noches anteriores; se canceló la alarma de las 7 p. m. que iba a decidir cuál de los dos paquetes subía. La auditoría tiene cinco tareas (correctitud y seguridad,
   rendimiento y memoria, calidad de código, repo y docs, lecciones de otro repositorio) y deja los hallazgos con `archivo:línea` y gravedad.
 
 ### De trabajar con muchos agentes

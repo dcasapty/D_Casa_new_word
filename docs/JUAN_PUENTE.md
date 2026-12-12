@@ -5,7 +5,7 @@ al final, en el apéndice.
 
 > **Estado (2026-12-12):** el puente está **desplegado en producción desde el 2026-12-07** (caja `lite`) y es el **WhatsApp de
 > seguimiento**: un **segundo número** para seguir a los clientes pasadas las 24 horas ([SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)).
-> La dueña vinculó el teléfono el 2026-12-10 y la Zona de Ataque escribe por él. El WhatsApp de la tienda lo atiende Juan por la
+> El dueño vinculó el teléfono el 2026-12-10 y la Zona de Ataque escribe por él. El WhatsApp de la tienda lo atiende Juan por la
 > **API oficial de Meta** ([JUAN_CANALES.md](JUAN_CANALES.md)). **Lo que sigue sin desplegar:** el despliegue del 2026-12-11 (sin tope y
 > los arreglos portados de otra instalación) falló en «Desplegar a production» y no se repitió, y la caja `basic` con la espera al
 > contenedor (apéndice G) está solo en el código. Además, la sesión que sube anotó el 2026-12-11 que el número está bloqueado

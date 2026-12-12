@@ -41,7 +41,7 @@ Puesta al día el 2026-11-06 y ajustada el 2026-12-12 con lo que enseñaron las 
    `imagen_digest` del paso 3, `app_version` = **el commit probado** (40 caracteres; nunca el SHA del *squash*: esa
    etiqueta no existe en el registro; falló así otra vez el 2026-12-11, run 48700662930) y `respaldo_previo = true`. El run tarda unos **15 minutos**, contando los 600 s de
    vigilancia del final (`.github/scripts/esperar_salud.sh`); **la caída real de Odoo** fue de 5 a 6 minutos el 2026-12-11 y de 13 el 2026-12-09. **Solo de noche, con la tienda
-   cerrada, y avisando la hora a la dueña antes de lanzarlo** (regla de la dueña, 2026-12-11).
+   cerrada, y avisando la hora al dueño antes de lanzarlo** (regla del dueño, 2026-12-11).
    - Un 429 de R2 en el respaldo previo frena sin tocar producción: volver a lanzarlo. Un 503 «Odoo apagado»: esperar al
      minuto 7 de la hora siguiente (el cron lo despierta) y volver a lanzarlo. Sin respaldo, solo con el «sí» de la dueña.
 7. **Mirar la salud:** `https://dcasapty.com/dcasa/salud` con `version` = los 12 primeros del `app_version`,

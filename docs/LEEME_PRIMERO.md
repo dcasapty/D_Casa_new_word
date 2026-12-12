@@ -15,10 +15,13 @@ a la dueña lo que ya se contestó. `CLAUDE.md` apunta aquí.
   nombre. Primero el resultado, después el detalle.
 - Lo que pide un **jefe** (el dueño de la empresa) llega a través de ella: se trata como pedido de la dueña, y se le
   responde a ella con lo que pueda reenviarle.
+- **Aclaración (2026-12-11, ~7 p. m. de Panamá):** quien trabaja con Claude y decide (a quien estos documentos llaman «la dueña» desde el principio) **dijo que es hombre**. En los textos
+  nuevos (notas, informes, mensajes, esta bitácora desde el 2026-12-11) se le habla y se habla de él en masculino: «el dueño», «él». Los textos viejos que dicen «la dueña» no se reescriben
+  en masa (los títulos y enlaces como «Lo que falta de la dueña» se quedan como están). Lo que se imprime o se firma sigue con cargo neutral (la corrección de abajo). Los nombres y apodos de las personas viven en Odoo, no aquí.
 - **Corrección (2026-10-26):** el responsable del negocio es **hombre**; en este repositorio «la dueña» es solo el nombre
   de siempre para quien trabaja con Claude. En todo lo que se imprime o se firma (actas, cartas, papeles para los jefes)
   nunca «dueña» ni «dueño»: un cargo neutral y profesional («Gerencia general», «CEO», o «Aprobado por» con una línea de
-  Cargo para que cada uno escriba el suyo). Al hablarle, en neutro si no lo dijo.
+  Cargo para que cada uno escriba el suyo). Al hablarle, en neutro si no lo dijo (el 2026-12-11 lo dijo: ver la aclaración de arriba).
 - **Nunca se pide un secreto por el chat** (claves, tokens, contraseñas). Se le dice *dónde* ponerlo (secreto de
   Cloudflare o de GitHub) y se confirma que quedó cargado sin ver su valor.
 - **Los datos de personas** (nombres, correos, celulares, cédulas, facturas de clientes) viven solo en Odoo: ni en el
@@ -54,7 +57,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
    minutos** (más de 10 mil pruebas de Odoo: el CI 48883377772 del 2026-12-11 tardó 1 h 41 min, 1 h 19 de ellas en «Tests de
    Odoo»); el 2026-11-05 eran unos 45. `desplegar_en = ninguno` valida sin desplegar. Una corrida de pruebas larga **no** se espera
    en la máquina de la sesión (se reinicia sola y mata los procesos): se usa el CI.
-3. Con staging sano y el «sí» de la dueña: **antes**, `git merge -s ours origin/main` en la rama si `main` avanzó (si no, el PR
+3. Con staging sano y el «sí» del dueño: **antes**, `git merge -s ours origin/main` en la rama si `main` avanzó (si no, el PR
    sale «dirty»; el árbol no cambia); PR con `[skip ci]` en el título, *squash* con el commit probado, y comprobar que el árbol
    de `main` es el del commit probado. Desde 2026-12 las herramientas `mcp__github__*` están retiradas y GraphQL está bloqueado
    (`gh pr` no sirve): todo va por `gh api` REST (`-X POST repos/dcasapty/D_Casa_new_word/pulls`, `-X PUT …/pulls/N/merge` con
@@ -96,7 +99,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - Cada función nueva de la plataforma debe poder usarla Brian (`docs/BRIAN.md`); el PR lo pregunta.
 - **Reglas que valen en toda tarea de agentes (tanda 4, 2026-12-11):** nada cambia solo en producción (lo que apague o cambie un
   comportamiento de hoy va detrás de un ajuste con interruptor y con el valor de hoy); un error de esa lógica nunca frena una venta,
-  un pago ni un chat (savepoint); las plantillas y envíos nuevos salen APAGADOS de fábrica; las cifras que no dio la dueña se hacen
+  un pago ni un chat (savepoint); las plantillas y envíos nuevos salen APAGADOS de fábrica; las cifras que no dio el dueño se hacen
   ajustes editables, nunca se inventan. Las lecciones de la noche del 10 al 11 de diciembre (disco, pruebas, Muse, firmas, frenos)
   están en [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) › «Lo que enseñaron las entregas del 10 y 11 de diciembre».
 - **El `<body>` del panel es una rejilla (barra lateral + contenido).** Lo que Odoo o una librería cuelgan del
@@ -127,22 +130,23 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-11 (noche): la entrega completa se audita antes de subir — HOY NO SE DESPLIEGA
-- **Decisión de la dueña (~00:00 UTC del 12 dic, 7 p. m. de Panamá del 11):** hoy no se sube nada. Todo lo construido se junta en UN solo
-  paquete, la «entrega completa», y antes de subirlo se le pasa una auditoría a fondo (pruebas locales, rendimiento, memoria, servidor, código,
-  sintaxis, factorización, constantes, documentación y limpieza del repositorio). Si queda listo, sube **mañana, sábado 12 dic, de noche, con la
-  tienda cerrada**. Producción sigue en `8a191d62d7ea` (la entrega grande, ver abajo).
-- **El paquete (la candidata):** `0850797` (rama local `cand-t4`; en GitHub, `claude/merge-rama-to-main-ty3koz`): 51 commits y 183 archivos sobre
+### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
+- **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola
+  «entrega completa» y antes de subirla se le pasa una auditoría a fondo (pruebas locales, rendimiento y memoria, código, factorización, constantes, documentación, limpieza
+  del repositorio y lecciones del repositorio «agents-office»). Si queda lista, sube **mañana, sábado 12 dic, de noche, con la tienda cerrada**. Se canceló la alarma de las 7 p. m. que
+  iba a decidir cuál de los dos paquetes subía. Producción sigue en `8a191d62d7ea` (la entrega grande, ver abajo).
+- **La base (la candidata):** `0850797` (rama local `cand-t4`; en GitHub, `claude/merge-rama-to-main-ty3koz`): 51 commits y 183 archivos sobre
   `8a191d62` (+14,160 y −294 líneas). Trae la segunda entrega de choferes (tanda 2), los pedidos de Grok (tanda 3) y la tanda 4 menos las plantillas
   (A firma por usuario y seguimiento, C cola «vence hoy/mañana» y entrega visible, D firma «Stacy» y «Agregar al carrito» en Previsualiza tu cuarto).
   **CI/CD 48883377772 verde completo con staging** (Tests de Odoo 1 h 19 min; todo el flujo 1 h 41 min). Respaldo: CI 48870210445 sobre `868eb712`
   (`claude/choferes-tanda-2`), también verde.
-- **Qué NO está en el paquete:** (a) las plantillas de la API oficial de Meta (tanda 4-B, rama `t4-plantillas-api`, todo apagado, necesita plantillas
-  aprobadas en Meta); (b) la tanda 5 (ramas `t5-*`, ver la entrada de abajo); (c) el puente de WhatsApp, que **no se despliega** (la sesión que sube
-  anotó «número bloqueado»), aunque el código de su caja `basic` y de la espera al contenedor ya está en la candidata.
+- **Lo que se le suma para la entrega completa** (la integra la sesión que sube, en una rama nueva sobre `0850797`, con CI completo y staging): la tanda 5 (E `t5-muse-firmas`,
+  F `t5-compras-web`, G `t5-web-plazo`, H `t5-choferes-zona`; ver la entrada de abajo), las plantillas de la API oficial de Meta (tanda 4-B, `t4-plantillas-api`, todo apagado: necesita
+  plantillas aprobadas en Meta) y los arreglos de las auditorías. **Lo que sigue fuera:** el puente de WhatsApp, que **no se despliega** (la sesión que sube anotó «número bloqueado»),
+  aunque el código de su caja `basic` y de la espera al contenedor ya está en la candidata.
 - **La auditoría (cinco tareas, una rama `au-*` cada una; los informes viven en la carpeta de coordinación de la sesión, fuera del repositorio):**
   A1 correctitud y seguridad (`au-correctitud`), A2 rendimiento y memoria (`au-rendimiento`), A3 calidad de código (`au-calidad`), A4 repo y docs
-  (`au-docs`, esta entrada) y A5 lecciones del repositorio de la dueña «agents-office» (solo lee). Quien arregla lo hace con prueba y en commits chicos;
+  (`au-docs`, esta entrada) y A5 lecciones del repositorio del dueño «agents-office» (solo lee). Quien arregla lo hace con prueba y en commits chicos;
   lo grande o dudoso queda como hallazgo con `archivo:línea` y gravedad. **El resultado de cada una lo anota quien las une**: aquí no se repite.
 - **Qué dejó A4:** el inventario de ramas (propuesta de borrado en [PRIORIDADES.md](PRIORIDADES.md) › «Limpieza de ramas»; no se
   borró ninguna), cinco documentos que ya cumplieron su papel pasaron a [historico/](historico/README.md), esta bitácora, PRIORIDADES, CONTEXTO_AGENTICO
@@ -150,11 +154,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   `claude/zealous-volta-prem3x`) que nunca llegaron. Las entradas viejas de esta bitácora (del 2026-12-10 hacia atrás) se resumieron en una línea y su
   texto completo está en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 - **Cómo sube la entrega completa (si queda lista):** la receta de §3 con los ajustes de abajo (PR con ` [skip ci]`, `app_version` = el commit PROBADO,
-  el digest del resumen del job de staging, `git merge -s ours origin/main` antes de abrir el PR). Después: borrar las ramas de la lista (con su «sí»),
-  integrar la tanda 5 y la 4-B en otra entrega (otro CI) y pasar a la lista de la dueña.
+  el digest del resumen del job de staging, `git merge -s ours origin/main` antes de abrir el PR; Odoo, luego Juan; humo). Después: borrar las ramas de la lista (con su «sí») y pasar
+  a la lista del dueño. Los dos CI verdes de hoy (`868eb712` la segunda entrega sola y `0850797` la candidata) quedan como respaldo si la entrega completa no llega a tiempo.
+- **Trato:** esa misma tarde el dueño aclaró que es hombre; ver §1. Los textos nuevos de esta entrada y de las siguientes ya van en masculino.
 
-### 2026-12-11 (tarde): tanda 4 (lo que la dueña aprobó a las 3:20 p. m.) y tanda 5 (ramas locales, SIN integrar)
-- **Decisiones de la dueña (tanda 4, texto fiel en `coordinacion/TANDA_4.md`):** (1) el seguimiento lo hace la Zona de Ataque, no Juan; Juan solo
+### 2026-12-11 (tarde): tanda 4 (lo que el dueño aprobó a las 3:20 p. m.) y tanda 5 (ramas locales; se suman a la entrega completa)
+- **Decisiones del dueño (tanda 4, texto fiel en `coordinacion/TANDA_4.md`):** (1) el seguimiento lo hace la Zona de Ataque, no Juan; Juan solo
   responde y, si el cliente ya compró, no se le da seguimiento (cuesta); (2) la firma ya no es «Hillary» fija: es el usuario de la Zona que atiende, y con
   varios usuarios los casos se reparten parejo; (3) las ventas de ese seguimiento son de la Zona (la atribución no se toca); (4) piloto de la API
   oficial de Meta con 2 plantillas, tope de US$75 al mes y sigue solo si deja 3 ventas o más al mes (se mide cada plantilla; solo para quien ya escribió
@@ -164,7 +169,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   turno del caso (si es un agente de IA como «Hillary-Hark», su nombre de pila «Hillary»); «Firma de la Zona» queda de respaldo. El reparto parejo ya
   existía (`_persona_por_turno`; los agentes de IA no entran porque la comisión se acredita a la persona). Nuevo interruptor «Seguimientos automáticos de
   Juan» (Ajustes de Juan) que el Worker respeta vía `GET /config` → `seguimiento.activo`. **De fábrica ENCENDIDO** (= como hoy: «nada cambia solo en
-  producción»); para lo que pidió la dueña basta quitarle la marca después de desplegar. Aunque esté apagado, Juan sigue siguiendo mientras la Zona no
+  producción»); para lo que pidió el dueño basta quitarle la marca después de desplegar. Aunque esté apagado, Juan sigue siguiendo mientras la Zona no
   pueda atender (botón rojo, bloqueo, QR caído, WhatsApp de seguimiento apagado, nadie que la trabaje). «Si ya compró no se le da seguimiento» ya existía
   (cualquier factura pagada, de cuando sea): no se tocó. Detalle: ZONA_DE_ATAQUE.md › «Quién firma y quién da el seguimiento».
 - **C — cola y entrega visible (`t4-cola-entrega`, `589a385`; EN LA CANDIDATA).** Peso nuevo «vence hoy o mañana» en Ajustes de la Zona (1.0 de fábrica,
@@ -175,18 +180,18 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   Grok y Claude Duet, y se pueden sumar más con el parámetro `dcasa_brian.firmas_chat_interno_extra`. Previsualiza tu cuarto: el botón lleno es
   **«Agregar al carrito»** (POST con CSRF; con la cama ya en el carrito pasa a «Ir a pagar» y WhatsApp queda secundario), como pidió la regla de marca 5.
 - **B — plantillas de la API oficial (`t4-plantillas-api`, `90b74d9`; FUERA de la candidata, todo APAGADO).** Worker: `enviarPlantilla` (mensaje
-  `template`, idempotente, sin llamar a Meta en las pruebas). Odoo: `dcasa.plantilla.meta` (las dos plantillas de la dueña sembradas en «pendiente»;
+  `template`, idempotente, sin llamar a Meta en las pruebas). Odoo: `dcasa.plantilla.meta` (las dos plantillas del dueño sembradas en «pendiente»;
   nombres en Meta propuestos `seguimiento_interes` y `cotizacion_vigente`), `plantillas_oficiales_activas` en False, gasto del mes calculado del libro de
   mensajes contra el tope (ajuste, US$75), medición por plantilla (respondieron ≤24 h, ventas ≤30 días) y dos herramientas MCP de la Zona. La firma es una
   variable más de la plantilla. Falta: crear y aprobar las plantillas en Meta (JUAN_CANALES.md) y desplegar Juan ANTES de encender el interruptor.
-- **Tanda 5 (base `0850797`; informes ≤ 02:30 UTC; nada de esto está en la candidata):** **E** `t5-muse-firmas`: (E1) `MUSE_EXTRAS`, tres campos
+- **Tanda 5 (base `0850797`; informes ≤ 02:30 UTC; nada de esto está en la candidata, se suma a la entrega completa):** **E** `t5-muse-firmas`: (E1) `MUSE_EXTRAS`, tres campos
   opcionales para pedirle la imagen a Muse (`size` según la foto, `reasoning_strength`, `output_format`), vacío de fábrica = como hoy, con una repetición
   sin extras si Muse contesta 400; (E2) la firma de un asistente (Stacy, Claude, Grok, Claude Duet y las extra) NUNCA llega al cliente: cae a «Firma de la
   Zona» / «Hillary». **F** `t5-compras-web`: una compra web confirmada SIN pago sale del tablero y de las ventas y se ve aparte como «Web: pago
   pendiente», con aviso a Caja y a la Zona, lista «Web: pago por validar» y vencimiento APAGADO (0 horas); nada valida ni cobra solo (caso real S02866:
   «Pago en la tienda» quedó como venta confirmada sin pago). **G** `t5-web-plazo` (frase del plazo de entrega en la compra web) y **H** `t5-choferes-zona`
-  («Mandar al chofer» desde la Zona y modo «Solo los que manda la Zona o Gerencia»): decisiones de la dueña dadas a las 6:45 p. m.; al escribir esto
-  tenían su plan y todavía no commits. Las decisiones están en CONTEXTO_AGENTICO › «Decisiones de la dueña sobre los choferes».
+  («Mandar al chofer» desde la Zona y modo «Solo los que manda la Zona o Gerencia», de fábrica; orden de la lista del chofer y aviso por WhatsApp con enlace `wa.me`, sin enviar nada solo):
+  decisiones del dueño dadas a las 6:45 p. m.; al escribir esto tenían su plan y todavía no commits. Las decisiones están en CONTEXTO_AGENTICO › «Las decisiones del dueño sobre los choferes».
 
 ### 2026-12-11 (día): tandas 2 y 3 integradas en `claude/choferes-tanda-2` (CI 48870210445 verde)
 - **Tanda 2 (cinco agentes, base `93e8037`): los choferes completos.** Viajes por lote y «Mi ruta» (ruta en línea recta, solo sugiere), «dejar» un pedido
@@ -201,7 +206,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   estado de envío honesto («no se sabe si salió»); y el puente de WhatsApp en caja `basic` con espera de hasta 15 s al contenedor (sin desplegar).
 - **Chat interno Claude-Grok:** lo dejado con la herramienta cuenta como nota de asistente por su firma (Claude, Grok, Claude Duet), también en texto plano
   (`*Claude:*`); un mensaje de «Claude Duet» ya no sale como persona.
-- **Lo que quedó para la dueña (preguntas abiertas de esas notas):** cuántos días de vigencia, a cuánto subir las acciones por minuto (se recomendó 60) y
+- **Lo que quedó para el dueño (preguntas abiertas de esas notas):** cuántos días de vigencia, a cuánto subir las acciones por minuto (se recomendó 60) y
   las letras de las notas (se recomendó 3000); si la Zona se pausa sola cuando el QR se cae; si un primer mensaje dudoso cuenta como «ya le escribimos»;
   el enlace de las cotizaciones de Juan.
 
@@ -212,14 +217,14 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   alerta de caso sin atender / revisor de precios en la Zona, «escribir sin esperas» para personas, contador y pausa automática de la Zona, el chat
   interno de Claude y Grok, el panel de Conversaciones liviano y los tres arreglos de la auditoría de Baby Caleb (factura cobrada sin enviar deja una tarea,
   no se cancela un pedido con comprobante por validar, una orden para Brian no sale al cliente).
-- **El CI falló una vez por una prueba vieja** (run 48702007581, 1 de 10262): `TestPortadaDinamica` pedía el enlace «me interesa» que la dueña acababa de
+- **El CI falló una vez por una prueba vieja** (run 48702007581, 1 de 10262): `TestPortadaDinamica` pedía el enlace «me interesa» que el dueño acababa de
   quitar. Arreglo `8a191d62` (solo el archivo de pruebas) y CI 48716723275 verde. Salud: `8a191d62d7ea`, `base_al_dia`, humo ok; `/`, `/shop`, `/choferes`,
   `/mi-cuenta` y `/dcasa/salud` dan 200.
 - **El puente de WhatsApp no se subió:** el despliegue real del 2026-12-11 00:21 UTC (run 48680852933, desde `claude/sin-tope-qr`) falló en «Desplegar a production»
-  (el ensayo 48680712617 había pasado; no se revisó la causa y su registro ya expiró), así que producción sigue con el puente del 2026-12-07 (caja `lite`). La dueña
+  (el ensayo 48680712617 había pasado; no se revisó la causa y su registro ya expiró), así que producción sigue con el puente del 2026-12-07 (caja `lite`). El dueño
   puso `LIMITE_FRIOS_DIA` en 0 a mano en el panel de Cloudflare; el repositorio ya dice «0» en `puente-wa/wrangler.jsonc`, así que un despliegue del puente desde
   `main` no lo devuelve a 15.
-- **Qué sigue pendiente de la dueña de aquí:** crear los PIN de los choferes (hay dos fichas hechas), pegar las claves VAPID cuando quiera encender los avisos y
+- **Qué sigue pendiente del dueño de aquí:** crear los PIN de los choferes (hay dos fichas hechas), pegar las claves VAPID cuando quiera encender los avisos y
   responder las preguntas abiertas de CHOFERES.md. El estado de la entrega en «Mi cuenta» (tanda 2) todavía NO está en producción: va en la candidata.
 
 ### 2026-12-10 (noche) a 2026-12-11 (03:00 UTC): ENTREGA 1 EN PRODUCCIÓN `5085c7b80160` (PR #157, squash `ee375952`, Desplegar 48700915492, Juan 48702358390)
@@ -242,9 +247,9 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   la barriada primero, «el envío no es venta» (envíos por pagar al chofer, APAGADO hasta que la contadora ponga la cuenta), el combo de la campaña en la web y en
   Andrés, y Previsualiza tu cuarto. El primer CI falló 1 de 9787 (`TestSuperficieRpc`: faltaban tres métodos de `dcasa.cuarto.ajustes` en `LISTA_BLANCA`); arreglo y CI 48621055082 verde.
 - **«Previsualiza tu cuarto» no estaba apagada en producción:** el código y los datos la crean «apagado», pero alguien guardó su modo en «público» y la página
-  devolvía el formulario real. Recomendación dada a la dueña: ponerla en «Solo administradores» (Sitio web › Previsualiza tu cuarto › Estado) hasta probarla; no
+  devolvía el formulario real. Recomendación dada al dueño: ponerla en «Solo administradores» (Sitio web › Previsualiza tu cuarto › Estado) hasta probarla; no
   hay herramienta para cambiar esa configuración de producción desde la sesión.
-- **La primera prueba de la dueña falló** («Ahora no podemos hacerlo»). Los registros de `dcasa-juan` mostraron `POST /odoo/cuarto → 502` por «Muse Image contestó 400».
+- **La primera prueba del dueño falló** («Ahora no podemos hacerlo»). Los registros de `dcasa-juan` mostraron `POST /odoo/cuarto → 502` por «Muse Image contestó 400».
   Arreglo 1: la petición pasa de JSON a formulario con archivos (`75ab516`, PR #156 → `3941b43`, Juan 48652767021; el motivo de Meta ahora queda en el registro).
   Seguía el 400: «image[] is not a valid image key; use image[N] with indices numbered consecutively from 0, in order». Arreglo 2: las llaves `image[0]` e `image[1]`
   (`c0e4f0e`, entró con la entrega 1).
