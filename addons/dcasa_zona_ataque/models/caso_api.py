@@ -19,6 +19,9 @@ usuario{}}``. Los
 * ``za_tarjeta(caso_id)`` → la fila de la cola con todo: eventos, ruta del cliente, cotización con sus líneas, la
 ventana del
   WhatsApp oficial y por qué se puede o no escribir.
+* Cada fila (y la tarjeta) trae ``ventana_24h``: ``{estado: abierta|cerrada|sin_chat_oficial, cierra_a_las,
+  cierra_en_minutos, etiqueta, nota, texto}``, la ventana de 24 horas del WhatsApp oficial con la hora de Panamá
+  (``ventana.py``). Solo informa.
 * ``za_mensajes(caso_id, antes_de_id=None, limite=50)`` → ``{qr{conversacion_id, mensajes[], hay_mas, primer_id},
 oficial{…solo
   contexto…}, programados[]}``. Un agente nunca recibe un adjunto sensible (comprobante, cédula) ni su texto.
@@ -187,23 +190,28 @@ class ZaCasoApi(models.Model):
         return datos
 
     @api.model
-    def _za_lote_de_fila(self):
+    def _za_lote_de_fila(self, casos=None, memoria=None):
         """Lo que ``_za_fila`` necesita y no cambia de un caso a otro: los Ajustes de la Zona y de Juan, el horario y
         quiénes firman. Con una lista de casos se busca UNA vez y se pasa a cada fila (``lote=``): antes cada fila lo
-        buscaba otra vez (una página de 100 casos hacía unas 600 consultas de más)."""
+        buscaba otra vez (una página de 100 casos hacía unas 600 consultas de más). ``casos``: los de la página, para
+        saber de una vez a cuáles se les puede mandar una plantilla oficial (``ventana.py``; apagado de fábrica: nada);
+        ``memoria``: la de ``_estado_de_contacto``, para no repetir sus preguntas."""
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         juan = self.env['dcasa.juan.ajustes'].obtener()
         Usuarios = self.env['res.users']
         personas = Usuarios._za_personas() if ajustes.firma_por_usuario else Usuarios
         zona = personas | Usuarios._za_agentes() if ajustes.firma_por_usuario else Usuarios
+        ahora = fields.Datetime.now()
+        casos = self.browse() if casos is None else casos
         return {'ajustes': ajustes, 'publico': juan.nombre_publico, 'horario': juan.horario(), 'zona': zona,
-                'personas': personas, 'firmas': self._za_firmas_de_asistentes()}
+                'personas': personas, 'firmas': self._za_firmas_de_asistentes(), 'ahora': ahora,
+                'plantillas_posibles': set(casos._za_plantillas_posibles(memoria, ahora, juan).ids)}
 
     def _za_fila(self, contacto, usuario, ordenes=None, lote=None):
         """Un caso como lo pinta la cola. ``contacto``: ``{caso.id: (se_puede, por_qué_no, cuándo)}``. ``lote``: lo de
         ``_za_lote_de_fila`` ya buscado (con muchos casos, para no repetirlo en cada fila)."""
         self.ensure_one()
-        lote = lote or self._za_lote_de_fila()
+        lote = lote or self._za_lote_de_fila(self)
         caso = self.sudo()
         partner = caso.partner_id
         oficial = caso.conversacion_oficial_id
@@ -241,6 +249,8 @@ class ZaCasoApi(models.Model):
                          'cuando_si': _iso(cuando) if cuando else None,
                          'cuando_si_texto': H.texto_fecha_hora(cuando, horario) if cuando else ''},
             'volvio_oficial_en': _iso(caso.volvio_oficial_en),
+            # La ventana de 24 horas del WhatsApp oficial (ventana.py): estado, hora de cierre y las palabras.
+            'ventana_24h': caso._za_ventana_24h(lote, se_puede if caso.id in contacto else None),
             'firma': caso._za_firma_de(lote['ajustes'], lote['publico'], lote['zona'], usuario, lote['personas'],
                                        lote['firmas'])[0],
             'origen': caso.origen, 'ingreso_por': caso.ingreso_por,
@@ -250,9 +260,9 @@ class ZaCasoApi(models.Model):
         }
 
     @api.model
-    def _za_contacto_de(self, casos):
+    def _za_contacto_de(self, casos, memoria=None):
         """Si se puede escribir por el QR, por qué no y cuándo sí, de cada caso (con una sola pregunta al Worker)."""
-        return casos._estado_de_contacto() if casos else {}
+        return casos._estado_de_contacto(memoria=memoria) if casos else {}
 
     @api.model
     def _za_ya_escrito_en(self, casos, ahora):
@@ -309,8 +319,9 @@ class ZaCasoApi(models.Model):
         elegidos = abiertos.filtered(por_filtro[filtro]).sorted(
             key=lambda c: (not c.espera_respuesta, ya_escrito(c), -puntos[c.id], c.pasado_en or ahora, c.id))
         pagina = elegidos[offset:offset + limite]
-        contacto = self._za_contacto_de(pagina)
-        lote = self._za_lote_de_fila()
+        memoria = {}   # lo que se pregunta del cliente (equipo, ya compró) se pregunta una vez para la página
+        contacto = self._za_contacto_de(pagina, memoria)
+        lote = self._za_lote_de_fila(pagina, memoria)
         ajustes = lote['ajustes']
         disponible, por_que = self.env['dcasa.conversacion']._dcasa_qr_disponible()
         return {

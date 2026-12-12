@@ -234,9 +234,11 @@ class TestNovedadesDeLaZona(NovedadesCase):
                           datos['siguiente_offset']), (1, 1, 1, False, None))
         self.assertEqual((datos['desde'], datos['consulta_a']), ('2026-12-06T15:00:00Z', '2026-12-07T15:00:00Z'))
         fila = datos['novedades'][0]
+        # (``ventana_24h`` se sumó el 2026-12-12, tanda 6: la ventana de 24 horas del WhatsApp oficial; ver test_ventana)
         self.assertEqual(set(fila), {
             'caso_id', 'nombre', 'celular', 'respondio_el', 'hace_minutos', 'hace', 'mensajes_nuevos',
-            'primeras_palabras', 'archivo_no_visible', 'sin_contestar', 'temperatura', 'espera_a_una_persona'})
+            'primeras_palabras', 'archivo_no_visible', 'sin_contestar', 'temperatura', 'espera_a_una_persona',
+            'ventana_24h'})
         self.assertEqual((fila['caso_id'], fila['nombre'], fila['celular']), (caso.id, 'Marta Zona', '••••9601'))
         self.assertEqual((fila['respondio_el'], fila['hace_minutos'], fila['hace']),
                          ('2026-12-07T14:48:00Z', 12, 'hace 12 min'))

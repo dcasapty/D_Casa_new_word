@@ -69,6 +69,14 @@ PARAM_NOTA = {'type': 'string', 'description': 'Una nota corta (hasta 300 letras
 MOTIVOS = [clave for clave, _nombre in R.MOTIVOS_DE_PERDIDA]
 
 
+def ventana_para_agente(ventana):
+    """La ventana de 24 horas del WhatsApp oficial como la ve un agente (``ventana.py``): el estado, cuándo cierra, en
+    cuántos minutos y UNA frase que lo dice todo (quién contesta, si por el QR se le puede escribir y, con las
+    plantillas encendidas, que se puede mandar una). Sin nada más: no suma peso a las respuestas."""
+    return {'estado': ventana['estado'], 'cierra_a_las': ventana['cierra_a_las'],
+            'cierra_en_minutos': ventana['cierra_en_minutos'], 'texto': ventana['texto']}
+
+
 class BrianHerramientasZona(models.AbstractModel):
     _inherit = 'brian.herramientas'
 
@@ -182,6 +190,7 @@ class BrianHerramientasZona(models.AbstractModel):
             'se_puede_escribir_por_el_qr': contacto['se_puede'],
             'por_que_no': contacto['por_que_no'] or None, 'cuando_si': contacto['cuando_si_texto'] or None,
             'volvio_por_el_oficial': bool(fila['volvio_oficial_en']),
+            'ventana_24h': ventana_para_agente(fila['ventana_24h']),
             'firma_con_que_se_escribe': fila['firma'],
             'conversacion_id': fila['conversacion_id'],
         }
@@ -330,6 +339,7 @@ class BrianHerramientasZona(models.AbstractModel):
             'agentes_pausados': zona['agentes_pausados'], 'qr_disponible': zona['qr_disponible'],
             'volvio_por_el_oficial': bool(tarjeta['volvio_oficial_en']),
             'ventana_del_oficial_abierta': (tarjeta['oficial'] or {}).get('ventana_abierta'),
+            'ventana_24h': ventana_para_agente(tarjeta['ventana_24h']),
             'lo_atiende': tarjeta['atiende_nombre'],
             'lo_tiene': tarjeta['reclamado_por']['nombre'] if tarjeta['reclamado_por'] else None,
             'espera_a_una_persona': tarjeta['espera_persona'], 'siguiente': siguiente,
