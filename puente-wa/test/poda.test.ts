@@ -52,7 +52,8 @@ describe("podarPreKeys: conserva las 1.000 más nuevas, respalda lo demás y NUN
       "identity-key-x": "I",
     });
     expect(a.almacen.respaldoDePoda().llaves).toBe(borradas);
-  });
+    // Cifra y guarda ~16 mil filas: con la máquina cargada pasaba de los 5 s de fábrica de vitest (no depende del reloj).
+  }, 60_000);
 
   it("el respaldo guarda las MISMAS filas cifradas (nada en claro)", async () => {
     const a = await montar();
