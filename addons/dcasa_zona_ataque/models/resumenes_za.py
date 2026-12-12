@@ -6,8 +6,9 @@ Cada herramienta de la Zona entrega su RESUMEN PROPIO (``_resumir_<herramienta>`
 arma una sola pregunta, en una sola voz (la del agente)::
 
     🤖 El agente «Hark Zona» te pide permiso para descartar a Tomás Arosemena de la cola (motivo: otro). Si lo
-    permites, se cierra su caso, se cancela lo que estaba programado y Juan deja de seguirlo. Te lo pregunto porque el
-    agente acaba de leer mensajes de clientes y, después de eso, nada se hace sin tu visto bueno.
+    permites, se cierra su caso, se cancela lo que estaba programado, se anulan sus cotizaciones abiertas sin pagar y
+    Juan deja de seguirlo. Te lo pregunto porque el agente acaba de leer mensajes de clientes y, después de eso, nada
+    se hace sin tu visto bueno.
 
 con los mismos botones Permitir / Rechazar (Telegram manda este texto tal cual: ``notificar_confirmacion_de_agente``).
 Las demás herramientas de Brian siguen con el texto genérico (``brian.politica.armar_pregunta``).
@@ -23,8 +24,8 @@ from odoo.addons.dcasa_brian.models.politica import PREGUNTA_DE_AGENTE
 from . import reglas as R
 from .mcp_za import nombre_sin_celular
 
-CONSECUENCIA_DE_DESCARTAR = ('Si lo permites, se cierra su caso, se cancela lo que estaba programado y Juan deja de '
-                             'seguirlo.')
+CONSECUENCIA_DE_DESCARTAR = ('Si lo permites, se cierra su caso, se cancela lo que estaba programado, se anulan sus '
+                             'cotizaciones abiertas sin pagar y Juan deja de seguirlo.')
 PORQUE_LEYO = 'el agente acaba de leer mensajes de clientes y, después de eso, nada se hace sin tu visto bueno.'
 PORQUE_SIEMPRE = 'descartar a un cliente lo decide siempre una persona, nunca un agente.'
 ETAPAS = {'contactado': 'contactado', 'respondio': 'respondió', 'cotizado': 'cotizado', 'ganada': 'ganada',

@@ -36,3 +36,4 @@ from . import test_analitica
 from . import test_analitica_navegador
 from . import test_pago_web
 from . import test_plazo_entrega
+from . import test_migracion_cifras

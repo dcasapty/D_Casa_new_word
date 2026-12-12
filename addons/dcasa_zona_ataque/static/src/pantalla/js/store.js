@@ -75,6 +75,8 @@ export class ZaStore {
         this.esfuerzo = { mensajes: 0, horas: 0 };
         // Qué se ve
         this.seleccionadoId = null;
+        // El caso cuya ficha debe abrirse con «Descartar» ya desplegado (el botón de la tarjeta de la lista).
+        this.descartarAlAbrir = null;
         this.pestana = "clientes";
         this.panel = null;
         this.tick = 0;
@@ -360,6 +362,9 @@ export class ZaStore {
         if (this.seleccionadoId === id) {
             this.seleccionadoId = null;
         }
+        if (this.descartarAlAbrir === id) {
+            this.descartarAlAbrir = null;
+        }
         this.refrescar();
     }
 
@@ -367,8 +372,10 @@ export class ZaStore {
     // Qué se ve
     // ------------------------------------------------------------------
 
-    abrir(id) {
+    /** Abre la ficha de un cliente; con ``descartar`` la abre con los motivos de «Descartar» ya a la vista. */
+    abrir(id, { descartar = false } = {}) {
         this.seleccionadoId = id;
+        this.descartarAlAbrir = descartar ? id : null;
         this.panel = null;
         this.pestana = "clientes";
         if (this.nuevos[id]) {

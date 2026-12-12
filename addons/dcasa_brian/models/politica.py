@@ -24,7 +24,10 @@ from odoo import api, fields, models
 from .agentes import MENSAJE_PAUSA
 from .registro import BrianError, normalizar
 
-LIMITE_POR_MINUTO = 30
+# Cuántas acciones por minuto puede hacer cada usuario (persona o agente de IA): de fábrica 60 (decisión del dueño,
+# 2026-12-12; antes 30). Una base que ya existía la recibe con la migración 19.0.1.2.0, solo si todavía estaba en los 30
+# de antes. Cada usuario cuenta aparte.
+LIMITE_POR_MINUTO = 60
 # Tope duro (en código) de «acciones por minuto» aunque Ajustes › Brian (o el parámetro del sistema) diga más: lo
 # mismo que deja pasar el controlador del MCP por usuario (``controllers/mcp.py``, MAX_PETICIONES_MINUTO): más de eso
 # no se alcanzaría.
@@ -255,7 +258,7 @@ class BrianPolitica(models.AbstractModel):
     @api.model
     def limite_por_minuto(self):
         """Frena ráfagas: máximo N acciones por minuto por usuario. N es ``dcasa_brian.acciones_por_minuto`` (Ajustes ›
-        Brian; de fábrica 30, nunca más de ``LIMITE_POR_MINUTO_MAXIMO``).
+        Brian; de fábrica 60, nunca más de ``LIMITE_POR_MINUTO_MAXIMO``).
 
         Cuenta TODAS las acciones de ese usuario en el último minuto (``brian.accion``): lecturas, escrituras y también
         las que ya se rechazaron (por eso, si alguien insiste después del aviso, el número sigue subiendo)."""

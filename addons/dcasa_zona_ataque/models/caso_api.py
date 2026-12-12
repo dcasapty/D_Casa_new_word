@@ -314,6 +314,9 @@ class ZaCasoApi(models.Model):
             'apartados': lambda c: c.motivo_ingreso == 'apartado' or bool(c.apartado_id),
             'sin_seguimiento': lambda c: c.motivo_ingreso == 'sin_seguimiento',
             'esperan_persona': lambda c: c.espera_persona,
+            # La ventana de 24 horas del WhatsApp oficial (calculada sobre el chat oficial: sin consulta por fila).
+            'ventana_abierta': lambda c: c.ventana_estado == 'abierta',
+            'ventana_cerrada': lambda c: c.ventana_estado == 'cerrada',
         }
         conteos = {nombre: len(abiertos.filtered(funcion)) for nombre, funcion in por_filtro.items()}
         elegidos = abiertos.filtered(por_filtro[filtro]).sorted(
@@ -614,9 +617,9 @@ class ZaCasoApi(models.Model):
 
     @api.model
     def za_descartar(self, caso_id, motivo, nota=None):
-        """Descarta el caso con un motivo rápido (un toque, sin pregunta). Cancela lo que estaba programado y Juan deja
-        de
-        seguirlo por el QR."""
+        """Descarta el caso con un motivo rápido (un toque, sin pregunta). Cancela lo que estaba programado, Juan deja
+        de seguirlo por el QR y se anulan sus cotizaciones abiertas sin pagar (las de la Zona y las de Juan; nunca se
+        borran: ver ``descarte_cotizaciones``)."""
         usuario = self._za_quien(escribe=True)
         if motivo not in dict(R.MOTIVOS_DE_PERDIDA):
             raise UserError(self.env._('Ese motivo no existe. Los que hay: %s.', ', '.join(dict(R.MOTIVOS_DE_PERDIDA))))
@@ -630,10 +633,21 @@ class ZaCasoApi(models.Model):
         chat = caso.conversacion_id.sudo()
         if chat:   # (lo programado lo cancela ``_terminar``)
             chat.write({'seguimiento_proximo': False})
+        # Sus cotizaciones abiertas sin pagar (las de la Zona y las de Juan) se anulan ANTES de cerrar el caso: así lo
+        # que el caso calcula al cerrarse (el valor en juego) ya no las cuenta. Nunca impide descartar.
+        cotizaciones = caso._za_anular_cotizaciones(usuario, motivo)
         caso._terminar('perdido', self.env['dcasa.conversacion']._za_canal_de(usuario), usuario, motivo=motivo,
                        nota=(nota or '')[:MAX_NOTA], tipo='descarte',
                        detalle=self.env._('Descartado: %s.', dict(R.MOTIVOS_DE_PERDIDA)[motivo]))
-        return {'caso_id': caso.id, 'etapa': 'perdido', 'motivo': motivo, 'resultado': self.env._('Descartado.')}
+        resultado = self.env._('Descartado.')
+        if cotizaciones['anuladas']:
+            resultado = self.env._('Descartado. Se anuló %(que)s sin pagar: %(numeros)s.',
+                                   que=self.env._('la cotización') if len(cotizaciones['anuladas']) == 1
+                                   else self.env._('las %s cotizaciones', len(cotizaciones['anuladas'])),
+                                   numeros=', '.join(cotizaciones['anuladas']))
+        return {'caso_id': caso.id, 'etapa': 'perdido', 'motivo': motivo, 'resultado': resultado,
+                'cotizaciones_anuladas': cotizaciones['anuladas'],
+                'cotizaciones_sin_anular': cotizaciones['no_anuladas']}
 
     # ------------------------------------------------------------------
     # El botón rojo

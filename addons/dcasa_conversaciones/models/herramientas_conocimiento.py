@@ -23,7 +23,7 @@ acciones de Brian; las validaciones del modelo (contenido obligatorio, ``MAX_CON
 Tres cuidados de la revisión del 2026-12-08:
 
 * Juan lee de cada entrada solo las primeras letras que dicen los Ajustes de Juan (``conocimiento_max_letras``: de
-  fábrica ``MAX_CONOCIMIENTO`` = 2000, hasta 5000; ver ``herramientas_juan``): lo que se escribe por aquí no pasa de
+  fábrica ``MAX_CONOCIMIENTO`` = 3000, de 2000 a 5000; ver ``herramientas_juan``): lo que se escribe por aquí no pasa de
   ahí (la pantalla admite más, y ``ver_conocimiento`` avisa cuando una entrada se pasa).
 * Las cifras del programa Socios viven solo en ``puntos.json`` y las dice la entrada automática «socios» (regla 1 de
   Socios): un contenido que habla de puntos, canjes o referidos con un número al lado se rechaza.
@@ -52,7 +52,7 @@ AUTOMATICAS = {
     'tienda': 'los datos de la tienda (empresa y Ajustes de Juan)',
 }
 _ID = re.compile(r'#?\s*(\d{1,9})')
-# Lo que se escribe por Brian no pasa de lo que Juan alcanza a leer de cada entrada. Esta es la cifra DE FÁBRICA (2000);
+# Lo que se escribe por Brian no pasa de lo que Juan alcanza a leer de cada entrada. Esta es la cifra DE FÁBRICA (3000);
 # la de verdad la dan los Ajustes de Juan (``conocimiento_letras()``, hasta 5000 = ``MAX_CONTENIDO``).
 MAX_RESPUESTA = min(MAX_CONTENIDO, MAX_CONOCIMIENTO)
 # Las palabras del programa Socios y una cifra cerca (a ``CERCA_DE_SOCIOS`` letras): «10 puntos», «canje desde 500».
@@ -108,7 +108,7 @@ def cifra_de_socios(texto):
 
 
 def leer_contenido(valor, titulo, maximo=MAX_RESPUESTA):
-    """El contenido de una nota. ``maximo`` son las letras que dicen los Ajustes de Juan (de fábrica 2000)."""
+    """El contenido de una nota. ``maximo`` son las letras que dicen los Ajustes de Juan (de fábrica 3000)."""
     contenido = str(valor or '').strip()
     if not contenido:
         raise BrianError(f'Falta el contenido (la respuesta): qué debe decir el asistente sobre «{titulo}».')
@@ -141,7 +141,7 @@ class BrianHerramientasConocimiento(models.AbstractModel):
 
     @api.model
     def _conocimiento_max_letras(self):
-        """Las letras que admite una nota por Brian: las de Ajustes de Juan (de fábrica 2000, nunca más de 5000)."""
+        """Las letras que admite una nota por Brian: las de Ajustes de Juan (de fábrica 3000, de 2000 a 5000)."""
         return self.env['dcasa.juan.ajustes'].sudo().obtener().conocimiento_letras()
 
     @api.model

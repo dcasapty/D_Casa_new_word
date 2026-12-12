@@ -1,5 +1,7 @@
 from odoo import fields, models
 
+from .pago_web_cifras import HORAS_SIN_PAGO_DE_FABRICA, PARAMETRO_HORAS
+
 
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
@@ -20,11 +22,22 @@ class ResConfigSettings(models.TransientModel):
              'pendiente», y Caja, Gerencia y la Zona reciben un aviso cuando entra una. Con «No», todo queda como '
              'antes.')
     dcasa_web_sin_pago_horas = fields.Integer(
-        'Horas para cancelar una compra web sin pago', config_parameter='website_dcasa.web_sin_pago_horas', default=0,
-        help='0 = apagado (así viene). Con horas puestas, una tarea cada hora cancela la compra web que pasó ese '
-             'tiempo sin pago y libera el inventario. Nunca cancela una con factura, con comprobante por validar, con '
+        'Horas para cancelar una compra web sin pago', config_parameter='website_dcasa.web_sin_pago_horas',
+        default=HORAS_SIN_PAGO_DE_FABRICA,
+        help='Viene en 72 horas (decisión del dueño, 2026-12-12). 0 = apagado: no se cancela nada solo. Con horas, '
+             'una tarea cada hora cancela la compra web que pasó ese tiempo sin pago y libera el inventario. Nunca '
+             'cancela una con factura, con comprobante por validar, con '
              'un pago en curso o validado, con un posible pago o con la entrega hecha. Al guardar un número, las '
              'compras que ya pasaron esas horas se cancelan en la próxima corrida.')
+
+    def set_values(self):
+        """Odoo guarda un entero en cero BORRANDO el parámetro, y sin parámetro valen las 72 horas de fábrica: un «0»
+        puesto a propósito (apagado) se guarda como ``'0'`` para que no se encienda solo."""
+        super().set_values()
+        parametros = self.env['ir.config_parameter'].sudo()
+        for ajustes in self:
+            if not ajustes.dcasa_web_sin_pago_horas:
+                parametros.set_param(PARAMETRO_HORAS, '0')
 
     def _add_missing_default_values(self, values):
         # «Google Merchant Center» (group_gmc_feed, de website_sale) es campo de grupo, así que default_get le da

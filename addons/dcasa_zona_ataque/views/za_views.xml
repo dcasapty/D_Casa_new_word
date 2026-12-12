@@ -17,6 +17,8 @@
                 <field name="atiende" optional="show"/>
                 <field name="persona_id" optional="show"/>
                 <field name="espera_respuesta" optional="show"/>
+                <field name="ventana_estado" optional="show" widget="badge" decoration-info="ventana_estado == 'abierta'"
+                       decoration-muted="ventana_estado != 'abierta'"/>
                 <field name="ultima_interaccion" optional="show"/>
                 <field name="pasado_en" optional="hide"/>
                 <field name="vendedora_origen_id" optional="hide"/>
@@ -116,6 +118,10 @@
                 <filter name="perdidos" string="Perdidos" domain="[('etapa', '=', 'perdido')]"/>
                 <separator/>
                 <filter name="espera_persona" string="Esperan a una persona" domain="[('espera_persona', '=', True)]"/>
+                <separator/>
+                <!-- Ventana de 24 horas del WhatsApp oficial: abierta (contesta Juan o una vendedora) / cerrada (se le puede escribir por el QR). Los dos juntos suman. -->
+                <filter name="ventana_abierta" string="Ventana de 24 h abierta" domain="[('ventana_estado', '=', 'abierta')]"/>
+                <filter name="ventana_cerrada" string="Ventana de 24 h cerrada" domain="[('ventana_estado', '=', 'cerrada')]"/>
                 <group>
                     <filter name="por_etapa" string="Etapa" context="{'group_by': 'etapa'}"/>
                     <filter name="por_persona" string="Persona" context="{'group_by': 'persona_id'}"/>

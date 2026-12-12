@@ -20,11 +20,11 @@ Lo que hay aquí NO cobra, NO valida y NO registra ningún pago, ni toca la lóg
 2. **Aviso** cuando la tienda confirma SOLA una compra y no hay dinero: nota en el pedido, tarea de Odoo y Telegram
    (los avisos que ya existen) a Caja y Gerencia; la Zona suma a su gente (``dcasa_zona_ataque``). Si la confirma una
    persona del equipo es decisión suya y no se avisa.
-3. **Vencimiento** (``Horas para cancelar una compra web sin pago``; 0 = apagado y 0 de fábrica): con horas puestas,
-   una tarea cada hora cancela el pedido y libera la reserva si pasaron las horas y sigue sin pago, SIN factura, SIN
-   comprobante por validar, SIN posible pago, SIN intento de pago vigente y SIN entrega hecha. Deja nota en el pedido.
-   Solo vence lo que la TIENDA confirmó sola (``dcasa_web_confirmada_sola``, marca hacia adelante): lo que confirmó una
-   persona es decisión suya y nunca se cancela solo.
+3. **Vencimiento** (``Horas para cancelar una compra web sin pago``; 72 de fábrica desde el 2026-12-12, 0 = apagado):
+   con horas, una tarea cada hora cancela el pedido y libera la reserva si pasaron las horas y sigue sin pago, SIN
+   factura, SIN comprobante por validar, SIN posible pago, SIN intento de pago vigente y SIN entrega hecha. Deja nota
+   en el pedido. Solo vence lo que la TIENDA confirmó sola (``dcasa_web_confirmada_sola``, marca hacia adelante): lo
+   que confirmó una persona es decisión suya y nunca se cancela solo.
 4. **Posible pago** (``dcasa_web_posible_pago``, solo Caja): un movimiento del banco sin conciliar con el MISMO monto y
    una fecha no anterior a la compra, o un comprobante que la Zona mandó a Caja. Es una pista de lectura para que Caja
    mire y apruebe con las pantallas de siempre; el sistema no concilia ni cobra solo.
@@ -40,10 +40,11 @@ import pytz
 from odoo import SUPERUSER_ID, api, fields, models
 from odoo.fields import Domain
 
+from .pago_web_cifras import HORAS_SIN_PAGO_DE_FABRICA, PARAMETRO_HORAS
+
 _logger = logging.getLogger(__name__)
 
 PARAMETRO_SEPARAR = 'website_dcasa.web_pago_pendiente'
-PARAMETRO_HORAS = 'website_dcasa.web_sin_pago_horas'
 ETIQUETA = 'Web: pago pendiente'
 RESUMEN_DEL_AVISO = 'Compra web sin pago: revisa el pago'
 ZONA = pytz.timezone('America/Panama')
@@ -90,10 +91,13 @@ class SaleOrderPagoWeb(models.Model):
 
     @api.model
     def _dcasa_horas_web_sin_pago(self):
-        """Horas para cancelar una compra web sin pago. 0 (o algo que no se entienda) = apagado."""
+        """Horas para cancelar una compra web sin pago. Sin parámetro valen las de fábrica (72); un ``0`` guardado (o
+        algo que no se entienda) = apagado."""
         valor = self.env['ir.config_parameter'].sudo().get_param(PARAMETRO_HORAS)
+        if valor in (None, False):
+            return HORAS_SIN_PAGO_DE_FABRICA
         try:
-            return max(int(valor), 0) if valor not in (None, False, '') else 0
+            return max(int(valor), 0) if valor != '' else 0
         except (TypeError, ValueError):
             return 0
 

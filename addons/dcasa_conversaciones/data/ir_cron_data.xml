@@ -31,7 +31,7 @@
         <field name="interval_type">minutes</field>
         <field name="active" eval="True"/>
     </record>
-    <!-- Las cotizaciones del chatbot y de la web que nadie confirmó se cancelan solas (Ajustes de Juan, 3 días). -->
+    <!-- Las cotizaciones del chatbot y de la web que nadie confirmó se cancelan solas (Ajustes de Juan, 15 días). -->
     <record id="ir_cron_cotizaciones_vencidas" model="ir.cron">
         <field name="name">Juan: cancelar las cotizaciones del chatbot y de la web que vencieron</field>
         <field name="model_id" ref="sale.model_sale_order"/>

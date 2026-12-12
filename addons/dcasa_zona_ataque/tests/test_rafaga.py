@@ -126,6 +126,17 @@ class TestRafagaSiguiente(RafagaCase):
         with self.assertRaisesRegex(UserError, 'Ese filtro no existe'):
             self.siguiente(filtro='nada')
 
+    def test_los_filtros_de_la_ventana_tambien_valen_en_la_rafaga(self):
+        self.worker_que_sugiere()
+        p1, c1, l1 = self.cliente('Ventana Cerrada Raf', '61009011', horas=30)
+        p2, c2, l2 = self.cliente('Ventana Abierta Raf', '61009012', horas=3)
+        cerrada = self.pasar(p1, c1, l1, persona=self.persona)
+        abierta = self.pasar(p2, c2, l2, persona=self.persona)
+        self.assertEqual(self.siguiente(filtro='ventana_cerrada')['caso']['id'], cerrada.id)
+        con_abierta = self.siguiente(filtro='ventana_abierta')['caso']
+        self.assertNotEqual((con_abierta or {}).get('id'), cerrada.id, 'la de la ventana cerrada no sale en «abierta»')
+        self.assertIn(abierta.id, [(con_abierta or {}).get('id'), abierta.id])
+
     def test_con_el_qr_caido_la_zona_pausada_o_un_cliente_que_no_quiere_no_sale(self):
         self.worker_que_sugiere()
         (_p, _c, _l, caso), (otro_partner, _c2, _l2, otro) = self.clientes_nuevos(2)

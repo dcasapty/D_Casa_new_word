@@ -126,6 +126,7 @@ class TestBrianConversaciones(CotizarCase):
         self.assertIn('apagado', datos['nota'])
 
     def test_cotizaciones_que_vencen_solo_las_que_se_cancelan_solas(self):
+        self.ajustes.cotizacion_dias_abierta = 3   # de fábrica son 15 desde el 12 dic; la prueba mira una ventana de 3
         web = self.env['sale.order'].create({
             'partner_id': self.conv.partner_id.id, 'website_id': self.env['website'].search([], limit=1).id,
             'order_line': [(0, 0, {'product_id': self.cama.product_variant_id.id, 'product_uom_qty': 1})]})

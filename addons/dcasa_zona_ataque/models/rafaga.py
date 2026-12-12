@@ -128,6 +128,8 @@ class ZaCasoRafaga(models.Model):
             'apartados': lambda c: c.motivo_ingreso == 'apartado' or bool(c.apartado_id),
             'sin_seguimiento': lambda c: c.motivo_ingreso == 'sin_seguimiento',
             'esperan_persona': lambda c: c.espera_persona,
+            'ventana_abierta': lambda c: c.ventana_estado == 'abierta',
+            'ventana_cerrada': lambda c: c.ventana_estado == 'cerrada',
         }
         solo_agente = self._za_solo_agente(usuario)
 

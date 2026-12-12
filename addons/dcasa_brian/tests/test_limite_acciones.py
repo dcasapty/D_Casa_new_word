@@ -1,5 +1,6 @@
 """El freno de «acciones por minuto» de Brian (pedido de Grok, 2026-12-11: «Vamos muy rápido: ya van 61 acciones en el
-último minuto»): de fábrica 30 por usuario (lo de siempre), ahora ajustable en Ajustes › Brian con un tope duro de 120.
+último minuto»): de fábrica 60 por usuario (decisión del dueño, 2026-12-12; antes 30), ajustable en Ajustes › Brian con
+un tope duro de 120.
 Cuenta todo lo que se le pide en el último minuto (lecturas y escrituras, también lo rechazado). Nada de esto toca las
 demás protecciones: un agente de IA sigue sin ganar ninguna herramienta ni permiso."""
 from odoo.addons.dcasa_brian.controllers import mcp
@@ -35,20 +36,20 @@ class TestLimiteDeAccionesPorMinuto(BrianCase):
     # De fábrica todo sigue igual
     # ------------------------------------------------------------------
 
-    def test_de_fabrica_son_30_por_minuto_como_siempre(self):
-        self.assertEqual(LIMITE_POR_MINUTO, 30)
-        self.assertEqual(self.parametros.get_param(PARAMETRO), '30', 'el parámetro de fábrica no cambió')
-        self.assertEqual(self.env['brian.politica']._limite(), 30)
-        respuestas = self.pedir(31)
-        self.assertTrue(all(r['ok'] for r in respuestas[:30]), 'las primeras 30 pasan')
-        self.assertFalse(respuestas[30]['ok'])
-        self.assertIn('Vamos muy rápido: ya van 31 acciones en el último minuto', respuestas[30]['error'])
+    def test_de_fabrica_son_60_por_minuto(self):
+        self.assertEqual(LIMITE_POR_MINUTO, 60)
+        self.assertEqual(self.parametros.get_param(PARAMETRO), '60', 'el parámetro de fábrica de una base nueva')
+        self.assertEqual(self.env['brian.politica']._limite(), 60)
+        respuestas = self.pedir(61)
+        self.assertTrue(all(r['ok'] for r in respuestas[:60]), 'las primeras 60 pasan')
+        self.assertFalse(respuestas[60]['ok'])
+        self.assertIn('Vamos muy rápido: ya van 61 acciones en el último minuto', respuestas[60]['error'])
 
-    def test_sin_el_parametro_tambien_son_30(self):
+    def test_sin_el_parametro_tambien_son_60(self):
         self.parametros.search([('key', '=', PARAMETRO)]).unlink()
-        self.assertEqual(self.env['brian.politica']._limite(), 30)
+        self.assertEqual(self.env['brian.politica']._limite(), 60)
         self.parametros.set_param(PARAMETRO, 'no es un número')
-        self.assertEqual(self.env['brian.politica']._limite(), 30)
+        self.assertEqual(self.env['brian.politica']._limite(), 60)
 
     def test_las_lecturas_y_lo_rechazado_cuentan_como_hasta_hoy(self):
         """Hoy cuenta TODO lo que se pide, también lo que ya se rechazó: insistir después del aviso hace subir el número
@@ -67,31 +68,31 @@ class TestLimiteDeAccionesPorMinuto(BrianCase):
     # Ajustes › Brian
     # ------------------------------------------------------------------
 
-    def test_la_pantalla_muestra_30_y_guardar_otro_valor_lo_cambia(self):
+    def test_la_pantalla_muestra_60_y_guardar_otro_valor_lo_cambia(self):
         ajustes = self.env['res.config.settings'].with_user(self.jefe).create({})
-        self.assertEqual(ajustes.dcasa_brian_acciones_por_minuto, 30)
+        self.assertEqual(ajustes.dcasa_brian_acciones_por_minuto, 60)
         vista = self.env.ref('dcasa_brian.res_config_settings_view_form_brian')
         self.assertIn('dcasa_brian_acciones_por_minuto', vista.arch)
-        self.guardar_en_ajustes(60)
-        self.assertEqual(self.parametros.get_param(PARAMETRO), '60')
-        self.assertEqual(self.env['brian.politica']._limite(), 60)
-        respuestas = self.pedir(61)
-        self.assertTrue(all(r['ok'] for r in respuestas[:60]))
-        self.assertFalse(respuestas[60]['ok'])
-        self.assertIn('ya van 61 acciones', respuestas[60]['error'])
+        self.guardar_en_ajustes(80)
+        self.assertEqual(self.parametros.get_param(PARAMETRO), '80')
+        self.assertEqual(self.env['brian.politica']._limite(), 80)
+        respuestas = self.pedir(81)
+        self.assertTrue(all(r['ok'] for r in respuestas[:80]))
+        self.assertFalse(respuestas[80]['ok'])
+        self.assertIn('ya van 81 acciones', respuestas[80]['error'])
 
     def test_dejarlo_en_cero_vuelve_al_de_fabrica(self):
         self.guardar_en_ajustes(90)
         self.assertEqual(self.env['brian.politica']._limite(), 90)
         self.guardar_en_ajustes(0)
-        self.assertEqual(self.env['brian.politica']._limite(), 30)
+        self.assertEqual(self.env['brian.politica']._limite(), 60)
 
     def test_la_pantalla_no_deja_guardar_fuera_de_rango(self):
         for malo in (121, 500, -1):
             with self.subTest(malo), self.assertRaisesRegex(ValidationError, '1 a 120'):
                 with self.env.cr.savepoint():
                     self.guardar_en_ajustes(malo)
-        self.assertEqual(self.env['brian.politica']._limite(), 30, 'no se guardó nada')
+        self.assertEqual(self.env['brian.politica']._limite(), 60, 'no se guardó nada')
         self.guardar_en_ajustes(LIMITE_POR_MINUTO_MAXIMO)
         self.assertEqual(self.env['brian.politica']._limite(), 120)
 

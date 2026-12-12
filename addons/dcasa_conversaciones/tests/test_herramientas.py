@@ -827,10 +827,10 @@ class TestUsuarioTecnicoYAuditoria(HerramientasCase):
         self.assertEqual(accion.canal, 'juan')
 
     def test_juan_es_un_solo_usuario_para_todos_y_no_choca_con_el_limite_de_brian(self):
-        # El límite de Brian es de 30 acciones por minuto POR USUARIO; Juan atiende a todos los clientes.
-        for _ in range(40):
+        # El límite de Brian es de 60 acciones por minuto POR USUARIO; Juan atiende a todos los clientes.
+        for _ in range(70):
             self.assertTrue(self.llamar('horario_y_tienda')['ok'])
-        self.assertEqual(self.env['brian.accion'].search_count([('herramienta', '=', 'juan_horario_y_tienda')]), 40)
+        self.assertEqual(self.env['brian.accion'].search_count([('herramienta', '=', 'juan_horario_y_tienda')]), 70)
 
     def test_ni_una_sola_herramienta_cambia_precios_stock_ni_contabilidad(self):
         Producto, Quant, Factura = self.env['product.template'], self.env['stock.quant'], self.env['account.move']
