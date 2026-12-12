@@ -265,9 +265,8 @@ class TestLaColaNoHaceConsultasDeMas(CasosDeLaCola):
     def test_la_pagina_no_pregunta_por_facturas_fila_por_fila(self):
         """Antes cada fila de la página hacía su consulta de «ya compró» (100 filas = 100 consultas)."""
         self.abrir(0, 12)
-        original = type(self.env['res.partner'])._dcasa_conv_ya_compro
-        with patch.object(type(self.env['res.partner']), '_dcasa_conv_ya_compro', autospec=True,
-                          side_effect=original) as pregunta:
+        original = type(self.Caso)._ya_compro
+        with patch.object(type(self.Caso), '_ya_compro', autospec=True, side_effect=original) as pregunta:
             filas = self.gerencia_za.za_cola('todos', limite=12)['casos']
         self.assertEqual(len(filas), 12)
         self.assertEqual(pregunta.call_count, 0, 'la página trae quién ya compró de golpe')
@@ -339,10 +338,15 @@ class TestLoQueSePreguntaDeGolpeEsLoMismo(CasosDeLaCola):
             self.assertEqual(filas[caso.id]['contacto']['se_puede'], esperado[0], caso.partner_id.name)
             self.assertEqual(filas[caso.id]['contacto']['por_que_no'], esperado[1], caso.partner_id.name)
 
-    def test_con_la_regla_de_quien_ya_compro_cambiada_un_caso_solo_sigue_la_regla(self):
-        """Un caso suelto sigue preguntando por ``_dcasa_conv_ya_compro`` (así lo parchean las demás pruebas)."""
+    def test_con_la_regla_de_quien_ya_compro_cambiada_se_pregunta_caso_por_caso(self):
+        """Si alguien reemplaza ``_dcasa_conv_ya_compro`` (otro módulo, una prueba), ni un caso suelto ni la página se
+        saltan su regla."""
         solo = self.caso('Parchado', CRM.CALIENTE)
         with patch.object(type(solo.partner_id), '_dcasa_conv_ya_compro', return_value=True):
             se_puede, por_que, __ = solo._estado_de_contacto()[solo.id]
         self.assertFalse(se_puede)
         self.assertIn('compr', por_que)
+        otro = self.caso('Parchado Dos', CRM.CALIENTE)
+        with patch.object(type(solo.partner_id), '_dcasa_conv_ya_compro', return_value=True):
+            juntos = (solo | otro)._estado_de_contacto()
+        self.assertEqual([juntos[solo.id][0], juntos[otro.id][0]], [False, False], 'también con varios casos')

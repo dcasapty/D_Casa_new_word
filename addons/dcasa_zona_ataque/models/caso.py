@@ -19,6 +19,7 @@ from psycopg2.errors import UniqueViolation
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
+from odoo.addons.dcasa_conversaciones.models.res_partner import ResPartner
 from odoo.exceptions import UserError
 from odoo.fields import Domain
 
@@ -30,6 +31,8 @@ _logger = logging.getLogger(__name__)
 CANAL_QR = Q.CANAL_QR
 MOTIVO_EN_EL_LIBRO = 'zona'   # el motivo del libro de primeros mensajes (dcasa.primer.contacto)
 # Lo que la cola lee de cada cotización o apartado: solo estas columnas se traen de la base al buscarlas.
+# La regla de «ya compró» que ``_za_precargar_la_pagina`` repite de golpe; si alguien la reemplaza, no se usa el atajo.
+REGLA_DE_YA_COMPRO = ResPartner._dcasa_conv_ya_compro
 CAMPOS_DE_LA_COTIZACION = ('name', 'state', 'amount_total', 'validity_date', 'opportunity_id', 'partner_id')
 
 
@@ -449,6 +452,8 @@ class ZaCaso(models.Model):
         fichas = (self.partner_id | self.lead_id.partner_id | self.conversacion_oficial_id.partner_id
                   | self.conversacion_id.partner_id).sudo()
         (fichas | fichas.commercial_partner_id).fetch()
+        if type(self.env['res.partner'])._dcasa_conv_ya_compro is not REGLA_DE_YA_COMPRO:
+            return   # otro módulo (o una prueba) cambió la regla: se pregunta caso por caso, como siempre
         propias = self.partner_id.sudo().filtered(lambda ficha: ('compro', ficha.id) not in memoria)
         if not propias:
             return

@@ -317,8 +317,8 @@ class TestVigilanciaRecursos(_Comun):
     def test_el_aviso_de_la_base_pide_atenderlo_pronto_si_el_disco_ya_va_justo(self):
         self.disco = Uso(8 * GB, 7 * GB, 1 * GB)   # 87.5 %: sobre el aviso de disco (80 %)
         self._con_base_de(4.1)
-        self.mant._cron_vigilar_recursos()
-        texto = self.avisos[0]
+        self.mant._cron_vigilar_recursos()   # avisa del disco (sobre su umbral) y de la base
+        texto = next(aviso for aviso in self.avisos if 'la base de datos' in aviso)
         self.assertIn('Conviene atenderlo pronto', texto)
         self.assertIn('quedan 1.00 GB libres', texto)
         self.assertNotIn('No es una emergencia', texto)
