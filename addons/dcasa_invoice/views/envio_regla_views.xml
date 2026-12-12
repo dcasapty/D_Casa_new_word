@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Ventas › Configuración › Envío y comisión (decisión del dueño, 2026-12-12). Solo Gerencia y administradores
+         guardan una fecha nueva; la lista es el historial (no se edita ni se borra). -->
+    <record id="vista_envio_regla_lista" model="ir.ui.view">
+        <field name="name">dcasa.envio.regla.list</field>
+        <field name="model">dcasa.envio.regla</field>
+        <field name="arch" type="xml">
+            <list string="El envío en la comisión y en la meta" create="1" edit="0" delete="0">
+                <field name="resumen"/>
+                <field name="fecha_desde" optional="show"/>
+                <field name="rige_desde"/>
+                <field name="creado_por_id"/>
+                <field name="create_date" string="Guardado el"/>
+                <field name="motivo"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_envio_regla_form" model="ir.ui.view">
+        <field name="name">dcasa.envio.regla.form</field>
+        <field name="model">dcasa.envio.regla</field>
+        <field name="arch" type="xml">
+            <form string="El envío en la comisión y en la meta" edit="0" delete="0">
+                <sheet>
+                    <div class="alert alert-info" role="alert">
+                        <p class="mb-1">
+                            Desde la fecha que pongas aquí, el envío <strong>no cuenta</strong> para la comisión ni para
+                            la meta: una cama de 400 con 20 de envío cuenta 400, no 420. Se mira el día del pago que
+                            completa la venta. Antes de esa fecha todo se calcula como siempre.
+                        </p>
+                        <p class="mb-0">
+                            Deja la fecha vacía para que el envío siga contando como siempre. El cambio rige desde
+                            <strong>mañana</strong>: lo de hoy y de antes ya se contó y no se recalcula. Quedan escritos
+                            quién lo guardó y por qué; no se edita, se guarda una nueva.
+                        </p>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="company_id" invisible="True"/>
+                            <field name="fecha_desde"/>
+                            <field name="motivo" placeholder="Por qué cambias la fecha"/>
+                        </group>
+                        <group>
+                            <field name="rige_desde"/>
+                            <field name="creado_por_id"/>
+                            <field name="create_date" string="Guardado el" invisible="not id"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_envio_regla" model="ir.actions.act_window">
+        <field name="name">Envío y comisión</field>
+        <field name="res_model">dcasa.envio.regla</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay ninguna decisión guardada</p>
+            <p>Aquí se guarda desde qué día el envío no cuenta para la comisión ni para la meta.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_envio_regla" name="Envío y comisión" parent="sale.menu_sale_config"
+              action="accion_envio_regla" sequence="14"
+              groups="dcasa_base.group_gerencia,base.group_system,account.group_account_user"/>
+</odoo>

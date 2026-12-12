@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La fecha de fábrica de «el envío no cuenta para la comisión ni para la meta» (decisión del dueño, 2026-12-12).
+         noupdate: una vez creada, la historia solo crece (cada cambio es una fila nueva en Ventas › Configuración ›
+         Envío y comisión). Antes de esa fecha todo se calcula exactamente como siempre. -->
+    <data noupdate="1">
+        <record id="envio_regla_de_fabrica" model="dcasa.envio.regla">
+            <field name="company_id" ref="base.main_company"/>
+            <field name="rige_desde">2000-01-01</field>
+            <field name="fecha_desde">2027-01-01</field>
+            <field name="motivo">De fábrica: decisión del dueño del 12 de diciembre de 2026 (el envío no cuenta para la comisión ni para la meta, hacia adelante).</field>
+        </record>
+    </data>
+</odoo>

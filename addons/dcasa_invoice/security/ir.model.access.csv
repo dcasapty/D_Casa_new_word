@@ -1,3 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_impresion_paquete_facturacion,impresion paquete facturacion,model_dcasa_impresion_paquete,account.group_account_invoice,1,1,1,1
 access_impresion_paquete_lector,impresion paquete lector contable,model_dcasa_impresion_paquete,account.group_account_readonly,1,1,1,1
+access_envio_regla_gerencia,dcasa.envio.regla gerencia,model_dcasa_envio_regla,dcasa_base.group_gerencia,1,0,1,0
+access_envio_regla_admin,dcasa.envio.regla administrador,model_dcasa_envio_regla,base.group_system,1,0,1,0
+access_envio_regla_contabilidad,dcasa.envio.regla contabilidad,model_dcasa_envio_regla,account.group_account_user,1,0,0,0
