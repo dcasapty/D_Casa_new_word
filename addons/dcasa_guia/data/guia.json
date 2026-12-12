@@ -528,7 +528,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cancelar solas las compras de la web que nadie paga (horas de espera)",
-   "logras": "En Ajustes › Sitio web › «Compras web sin pago» pones cuántas horas se espera una compra de la tienda en línea sin pago antes de cancelarla y liberar el inventario. Viene en 0, que significa apagado: no se cancela nada solo. Nunca se cancela una compra con factura, comprobante por validar, un pago en curso o validado, un posible pago o una entrega hecha.",
+   "logras": "En Ajustes › Sitio web › «Compras web sin pago» pones cuántas horas se espera una compra de la tienda en línea sin pago antes de cancelarla y liberar el inventario. Viene en 72 horas (decisión del dueño); con 0 queda apagado y no se cancela nada solo. Nunca se cancela una compra con factura, comprobante por validar, un pago en curso o validado, un posible pago o una entrega hecha.",
    "destino": null,
    "nota": "Solo Gerencia decide la cifra. Al guardar un número, las compras que ya pasaron esas horas se cancelan en la próxima corrida (cada hora). En el mismo lugar se enciende o apaga el «Separar las compras web sin pago» y sus avisos.",
    "palabras": [
@@ -3101,7 +3101,7 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
    },
-   "nota": "Viene en 3 días. No se borra: queda cancelada con una nota y se reabre con «Establecer como cotización». Las cotizaciones de las vendedoras y las que arma la Zona de Ataque no se tocan. 0 = nunca se cancelan.",
+   "nota": "Viene en 15 días (antes eran 3). No se borra: queda cancelada con una nota y se reabre con «Establecer como cotización». Las cotizaciones de las vendedoras y las que arma la Zona de Ataque no se tocan. 0 = nunca se cancelan.",
    "brian": "¿Qué cotizaciones de Juan o de la web vencen pronto?",
    "palabras": [
     "cotizacion vencida",
@@ -3121,7 +3121,7 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_conocimiento"
    },
-   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada. Juan lee de cada entrada las primeras 2000 letras (lo mismo que deja escribir Brian); si una nota se corta, súbelo en Ajustes de Juan, «Letras de cada nota del conocimiento que Juan lee» (hasta 5000; más letras, más IA gasta Juan cada vez que la consulta).",
+   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada. Juan lee de cada entrada las primeras 3000 letras (lo mismo que deja escribir Brian; antes eran 2000); si una nota se corta, súbelo en Ajustes de Juan, «Letras de cada nota del conocimiento que Juan lee» (hasta 5000; más letras, más IA gasta Juan cada vez que la consulta; menos de 2000 no se puede).",
    "brian": "¿Qué sabe Juan de la garantía?",
    "palabras": [
     "conocimiento",
@@ -3796,7 +3796,7 @@
    "destino": {
     "menu": "dcasa_brian.menu_brian_ajustes"
    },
-   "nota": "En «Límites de uso» está «Acciones por minuto»: el freno contra ráfagas, por persona o agente (también para un agente de IA por el conector). Viene en 30 y el máximo es 120; 0 vuelve al de fábrica. Cuenta todo lo que se le pide a Brian en el último minuto, lecturas y escrituras, y también lo que ya se rechazó. Subirlo no le da permisos nuevos a nadie.",
+   "nota": "En «Límites de uso» está «Acciones por minuto»: el freno contra ráfagas, por persona o agente (también para un agente de IA por el conector). Viene en 60 (antes 30) y el máximo es 120; 0 vuelve al de fábrica. Cuenta todo lo que se le pide a Brian en el último minuto, lecturas y escrituras, y también lo que ya se rechazó. Subirlo no le da permisos nuevos a nadie.",
    "palabras": [
     "ia",
     "inteligencia artificial",
@@ -4530,7 +4530,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
-   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros (Mis casos, Todos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Esperan persona) te dejan ver una parte de la lista. Cada tarjeta dice por qué cayó ahí, cuánto lleva sin respuesta, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» te deja elegir el motivo y listo. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites, «Ráfaga» te lleva de a un cliente con un toque cada uno, «Lote de hoy» es la lista que armó Sofía: la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
+   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros (Mis casos, Todos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Esperan persona, Ventana abierta y Ventana cerrada) te dejan ver una parte de la lista. Cada tarjeta dice por qué cayó ahí, cuánto lleva sin respuesta, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también sale en cada tarjeta de la lista) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites, «Ráfaga» te lleva de a un cliente con un toque cada uno, «Lote de hoy» es la lista que armó Sofía: la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
    "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy, las horas que llevas conectada y «Primeros mensajes hoy»: cuántas personas nuevas ya recibieron su primer mensaje por el QR hoy (si Gerencia puso un tope por día, dice «N de M»; no cuenta lo que falló ni lo que sigue programado). Si WhatsApp bloquea o limita el número, la Zona se pausa sola: arriba dice «WhatsApp bloqueó o limitó el número» y no sale nada hasta que una persona lo revise y Gerencia la reanude. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
@@ -4570,7 +4570,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
-   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (vacío es los días de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (viene en 15; con 0 vale lo de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas (la única que viene puesta es esa vigencia de 15 días). También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
    "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados. Si WhatsApp bloquea o limita el número, la Zona se pausa sola (el puente no reintenta solo): Gerencia y la persona de la Zona reciben un aviso, una sola vez, por Telegram o con una actividad en Odoo. Gerencia la reanuda con el mismo botón, pero si WhatsApp sigue bloqueando el número se lo dice claro y no sale nada hasta que el puente se reconecte (se revisa en Conexiones).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
@@ -4740,7 +4740,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Elegir cuántos días dura una cotización que arma la Zona de Ataque",
-   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes, en «Cotizaciones que arma el agente», pones los «Días de vigencia de las cotizaciones de la Zona»: cuántos días queda válida cada cotización NUEVA que arma el agente de la Zona. El «Válida hasta» sale de hoy más esos días. Si lo dejas en 0, vale lo de siempre: los días que tenga la empresa en Ventas › Ajustes › «Validez de la cotización».",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes, en «Cotizaciones que arma el agente», pones los «Días de vigencia de las cotizaciones de la Zona»: cuántos días queda válida cada cotización NUEVA que arma el agente de la Zona. El «Válida hasta» sale de hoy más esos días. Viene en 15. Si lo dejas en 0, vale lo de siempre: los días que tenga la empresa en Ventas › Ajustes › «Validez de la cotización».",
    "nota": "Solo cuenta para las cotizaciones que arma el agente de la Zona con «cotizar»: no cambia las de la tienda, las de las vendedoras, las de Juan ni las de la web, y las que ya existen conservan su fecha. El máximo es 60 días. Cuando una cotización está por vencer, el cliente sube en la cola de la Zona (ver «Subir en la cola al cliente cuya cotización vence»).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
@@ -4775,6 +4775,54 @@
     "zona de ataque",
     "quien contesta",
     "juan o la vendedora"
+   ]
+  },
+  {
+   "id": "zona-ataque-filtro-ventana",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Filtrar la lista de la Zona de Ataque por ventana abierta o cerrada",
+   "logras": "En CRM › Zona de Ataque, entre los filtros de arriba están «Ventana abierta» y «Ventana cerrada», cada uno con cuántos clientes tiene. «Ventana abierta» muestra a los clientes que escribieron por el WhatsApp oficial hace menos de 24 horas: ahí contesta Juan o una vendedora y la Zona espera. «Ventana cerrada» muestra a los que ya pasaron las 24 horas (o que nunca escribieron por ahí): a ellos se les puede escribir por el QR, si no hay otro motivo que lo impida. Un cliente que nunca tuvo chat por el WhatsApp oficial no sale en ninguno de los dos; míralo en «Todos». El orden de la lista no cambia: solo ves una parte. Gerencia tiene los mismos filtros en CRM › Configuración › Zona de Ataque › Casos (lista), donde además sale una columna con el estado de la ventana.",
+   "nota": "Solo informa: no manda nada ni cambia el orden de la cola. La hora es la de Panamá y a las 24 horas en punto la ventana ya está cerrada. Los agentes de IA usan lo mismo en «cola_de_ataque» con el filtro ventana_abierta o ventana_cerrada.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "filtrar por ventana",
+    "filtro ventana abierta",
+    "filtro ventana cerrada",
+    "clientes con ventana abierta",
+    "clientes con ventana cerrada",
+    "a quien le puedo escribir",
+    "ventana de 24 horas",
+    "filtro de la zona",
+    "zona de ataque",
+    "lista de la zona"
+   ]
+  },
+  {
+   "id": "zona-ataque-descartar",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Descartar a un cliente de la Zona de Ataque (y anular su cotización)",
+   "logras": "En CRM › Zona de Ataque cada cliente de la lista trae su botón «Descartar»; en la ficha también está (en el celular, dentro de «Más»). Lo tocas, eliges el motivo (no le interesa, compró en otro lado, número equivocado, duplicado u otro) y listo: el caso se cierra, lo que estaba programado no sale y Juan deja de seguirlo. Además se anulan sus cotizaciones abiertas sin pagar, las que armó la Zona y las que armó Juan: quedan canceladas con una nota que dice quién y por qué, no se borran, y dejan de contar en las cotizaciones abiertas del Inicio y en la lista. No se toca la cotización de una vendedora, la compra de la página web, un pedido confirmado, una factura ni una cotización que ya se esté pagando o tenga un comprobante en Caja (la pantalla te las nombra).",
+   "nota": "Si te equivocas con una cotización, se reabre con «Establecer como cotización» desde su ficha en Ventas. Los agentes de IA hacen lo mismo con «descartar_lead»: con un motivo claro (no le interesa o compró en otro lado) y una nota con lo que dijo el cliente se descarta al momento; con cualquier otro motivo, una persona tiene que permitirlo.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿Cómo descarto a un cliente de la Zona de Ataque?",
+   "palabras": [
+    "descartar cliente",
+    "descartar",
+    "anular cotizacion",
+    "cancelar cotizacion",
+    "no le interesa",
+    "compro en otro lado",
+    "numero equivocado",
+    "duplicado",
+    "zona de ataque",
+    "cotizacion abierta",
+    "quitar de la lista"
    ]
   },
   {
