@@ -114,6 +114,18 @@ RECORRIDO = r"""
 })()
 """
 
+# Las flechas se prueban cuando el JavaScript de la ficha ya arrancó: ``DcasaComboWeb.start()`` termina creando la
+# región de avisos (``o_dcasa_estado_carrito``). ``_wait_ready`` solo espera a que cargue el documento: con las flechas
+# apretadas antes de eso el radio cambia solo (lo hace el navegador) pero el botón no, porque la escucha aún no existía.
+LISTO = r"""
+(async () => {
+    for (let i = 0; i < 200 && !document.getElementById('o_dcasa_estado_carrito'); i++) {
+        await new Promise((ok) => setTimeout(ok, 50));
+    }
+    return !!document.getElementById('o_dcasa_estado_carrito');
+})()
+"""
+
 TECLADO = r"""
 (() => {
     const q = (s) => document.querySelector(s);
@@ -280,7 +292,11 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
             self.assertLessEqual(r['barra']['alto'], 0.30 * r['ventana'][1], 'la barra de abajo no se come la pantalla')
             self.assertLessEqual(r['boton']['abajo'], r['ventana'][1])
         else:
-            self.assertEqual(r['selector']['posicion'], 'static')
+            # En la computadora el selector va en el flujo de la página, sin pegarse a la pantalla. Su posición
+            # calculada es «relative» y no «static»: el bloque es una <section> y el CSS del sitio de Odoo (website)
+            # le pone ``position: relative`` a todo hijo directo de una <section>. Sin desplazamientos es igual que
+            # «static» (no cambia lo que se ve); lo que esta prueba cuida es que NO quede fixed, sticky ni absolute.
+            self.assertIn(r['selector']['posicion'], ('static', 'relative'))
             self.assertLessEqual(r['selector']['abajo'], 0.75 * r['ventana'][1])
 
     def test_en_el_telefono_390(self):
@@ -321,6 +337,7 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
         with self._chrome_escritorio(1366, 900) as browser:
             browser.navigate_to(self.base_url() + self.plantilla_cama.website_url, wait_stop=True)
             self.assertTrue(browser._wait_ready(), 'la ficha no terminó de cargar')
+            self.assertTrue(self._evaluar(browser, LISTO), 'el JavaScript de la ficha arrancó')
             self.assertTrue(self._evaluar(browser, TECLADO)['enfocado'])
             for tipo in ('rawKeyDown', 'keyUp'):
                 browser._websocket_request('Input.dispatchKeyEvent', params={

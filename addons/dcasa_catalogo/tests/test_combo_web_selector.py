@@ -5,7 +5,10 @@ Se prueba el HTML que escribe el servidor en cada estado:
 * **Solo la cama** (viene marcada) y **Cama + colchón** (el total, «Llevas:» y «Te ahorras» solo si ahorra);
 * **el colchón destacado agotado con otro disponible**: la lista ofrece solo colchones con existencias y viene
   marcado el más barato disponible;
-* **todos los colchones agotados**: no se ofrece «Cama + colchón», se dice y queda la cama sola;
+* **todos los colchones agotados**: no se ofrece «Cama + colchón», se dice y queda la cama sola. «Agotado» se prueba
+  con las dos políticas de la tienda: el catálogo real se carga con «Vender sin existencias» encendido
+  (``catalogo.py``; es la forma de producción, y ahí la regla de Odoo ``_is_sold_out`` nunca da agotado: un colchón
+  con cero unidades se ofrecía igual, 2026-12-12) y el producto que sí tiene ese permiso apagado;
 * **sin ahorro**: nunca «Te ahorras $0.00» (ni con «Otro colchón»);
 * **sin WhatsApp** en la zona de comprar, y las dos listas del más barato al más caro.
 
@@ -26,6 +29,10 @@ from .test_combos_armables import NORMAL_KING
 
 class ComboWebSelectorCommon(ComboWebCommon, HttpCase):
 
+    # «Vender sin existencias» (``allow_out_of_stock_order``) de las piezas de la prueba. Encendido es la forma del
+    # catálogo real y de producción (catalogo.py: «existencias sin confirmar»); es también lo que trae Odoo de fábrica.
+    VENDE_SIN_EXISTENCIAS = True
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -34,14 +41,19 @@ class ComboWebSelectorCommon(ComboWebCommon, HttpCase):
         propios = (cls.colchon_sin | cls.colchon_king | cls.colchon_queen).product_tmpl_id
         cls.env['product.template'].search([('dcasa_tipo_combo', '=', 'colchon'), ('id', 'not in', propios.ids)]
                                            ).write({'website_published': False})
+        (propios | cls.cama_king.product_tmpl_id).write({'allow_out_of_stock_order': cls.VENDE_SIN_EXISTENCIAS})
 
-    def agotar(self, variante):
-        """Deja la variante sin existencias (la regla de la tienda: ``_is_sold_out``)."""
+    def agotar(self, variante, cantidad=0):
+        """Deja la variante sin una sola unidad libre (``cantidad`` ≤ 0; producción tiene un colchón en −1)."""
         for quant in self.env['stock.quant'].search([('product_id', '=', variante.id),
                                                      ('location_id', 'child_of', self.ubicacion.id)]):
-            quant.with_context(inventory_mode=True).inventory_quantity = 0
+            quant.with_context(inventory_mode=True).inventory_quantity = cantidad
             quant.action_apply_inventory()
-        self.assertTrue(variante._is_sold_out())
+        self.assertLessEqual(variante.free_qty, 0, 'sin unidades libres')
+        if not self.VENDE_SIN_EXISTENCIAS:
+            self.assertTrue(variante._is_sold_out(), 'sin permiso de vender sin existencias, la tienda lo agota')
+        else:
+            self.assertFalse(variante._is_sold_out(), 'con el permiso encendido la regla de Odoo nunca da agotado')
 
     def dos_colchones(self):
         """La lista del combo con los dos colchones king: el sin precio (280) y el de siempre (300)."""
@@ -188,10 +200,10 @@ class TestComboWebSelector(ComboWebSelectorCommon):
         self.assertNotIn('checked', radios[1])
 
 
-@tagged('post_install', '-at_install', 'combo_web')
-class TestComboWebColchonAgotado(ComboWebSelectorCommon):
-    """La regla de la dueña (2026-12-11) para los colchones sin existencias, con la regla que ya usa la tienda para
-    vender (``_is_sold_out``): nunca se ofrece uno agotado."""
+class ColchonAgotadoPruebas:
+    """La regla de la dueña (2026-12-11) para los colchones sin existencias: nunca se ofrece uno agotado. Las mismas
+    pruebas corren con las dos políticas de la tienda (``VENDE_SIN_EXISTENCIAS``): con «Vender sin existencias»
+    encendido (el catálogo real y producción) y apagado (la regla ``_is_sold_out`` de Odoo)."""
 
     def test_el_destacado_agotado_con_otro_disponible_el_combo_sigue_con_el_mas_barato_disponible(self):
         self.dos_colchones()
@@ -241,9 +253,18 @@ class TestComboWebColchonAgotado(ComboWebSelectorCommon):
 
     def test_todos_disponibles_es_el_caso_normal(self):
         self.dos_colchones()
+        # «Otro colchón» solo se ofrece si hay otro colchón de la medida (publicado y que se pueda agregar) fuera del
+        # combo; con los dos king dentro del combo y ninguno más publicado (setUpClass los despublica), no sale.
+        self.assertEqual(len(self.radios(self.bloque(self.ficha()), 'colchon_id')), 2, 'los dos colchones del combo')
+        otro = self.env['product.template'].create({
+            'name': 'COLCHON DE PRUEBA KING OTRO', 'list_price': 350.0, 'type': 'consu', 'is_storable': True,
+            'taxes_id': [Command.set(self.itbms.ids)], 'website_published': True, 'sale_ok': True,
+            'allow_out_of_stock_order': self.VENDE_SIN_EXISTENCIAS}).product_variant_id
+        self._stock(otro, 3)
         combo = self.cama_king._dcasa_combo_web(self.sitio, self.tarifa)
         self.assertEqual(combo['estado'], 'disponible')
         self.assertFalse(any(c['agotado'] for c in combo['colchones']))
+        self.assertEqual([o['id'] for o in combo['otros']], [otro.id])
         self.assertEqual(len(self.radios(self.bloque(self.ficha()), 'colchon_id')), 3, 'dos colchones y «Otro colchón»')
 
     def test_un_colchon_sin_publicar_no_se_dice_agotado(self):
@@ -254,6 +275,77 @@ class TestComboWebColchonAgotado(ComboWebSelectorCommon):
         self.assertIn('Este combo no se puede agregar al carrito desde aquí por ahora.', bloque)
         self.assertNotIn('agotados', bloque)
         self.assertNotIn('Cama + colchón', bloque)
+
+    def test_un_colchon_con_existencias_negativas_tambien_esta_agotado(self):
+        """En producción hay un colchón en −1 (movimientos por registrar): cuenta como agotado, no como «hay»."""
+        self.agotar(self.colchon_sin, cantidad=-1)
+        combo = self.cama_king._dcasa_combo_web(self.sitio, self.tarifa)
+        self.assertEqual(combo['estado'], 'agotado')
+        self.assertNotIn('o_dcasa_combo_modo_radio', self.ficha())
+
+    def test_el_otro_colchon_agotado_tampoco_se_ofrece(self):
+        """«Otro colchón» sigue la misma regla: el que no tiene unidades no está en la lista, y si ninguno tiene, la
+        opción «Otro colchón» no sale."""
+        self.agotar(self.colchon_king)
+        combo = self.cama_king._dcasa_combo_web(self.sitio, self.tarifa)
+        self.assertEqual(combo['estado'], 'disponible', 'el colchón del combo sí hay')
+        self.assertEqual([o['agregable'] for o in combo['otros']], [False])
+        bloque = self.bloque(self.ficha())
+        self.assertEqual(len(self.radios(bloque, 'colchon_id')), 1, 'solo el colchón del combo, sin «Otro colchón»')
+        self.assertNotIn('<select', bloque)
+        self.assertNotIn('Con otro colchón no aplica', bloque)
+
+    def test_el_servidor_no_agrega_un_colchon_agotado_ni_deja_una_combinacion_imposible(self):
+        """Aunque alguien mande el formulario a mano: ni el colchón agotado del combo ni «otro» agotado entran al
+        carrito (la ficha lo vuelve a la cama)."""
+        self.agotar(self.colchon_sin)
+        self.agotar(self.colchon_king)
+        self.authenticate(None, None)
+        html = self.url_open(self.plantilla_cama.website_url).text
+        token = re.search(r'name="csrf_token" value=[\'"]([^\'"]+)', html)
+        token = token.group(1) if token else self.url_open('/shop').text.split('csrf_token" value="')[1].split('"')[0]
+        for datos in ({'colchon_id': self.colchon_sin.id}, {'colchon_id': 'otro', 'otro_id': self.colchon_king.id}):
+            respuesta = self.url_open('/dcasa/carrito/combo', allow_redirects=False, data={
+                'csrf_token': token, 'cama_id': self.cama_king.id, **datos})
+            self.assertNotIn('/shop/cart', respuesta.headers['Location'], datos)
+        carrito = self.env['sale.order'].sudo().search([('website_id', '=', self.sitio.id), ('state', '=', 'draft'),
+                                                        ('partner_id', '=', self.sitio.user_id.partner_id.id)])
+        self.assertFalse(carrito.order_line, 'no se agregó ni la cama sola')
+
+    def test_la_tarjeta_de_promociones_no_ofrece_el_combo_con_el_colchon_agotado(self):
+        """La tarjeta de /promociones («Agregar el combo al carrito») sigue la misma regla."""
+        self.authenticate(None, None)
+        antes = self.url_open('/promociones').text
+        self.assertIn('Agregar el combo al carrito', antes, 'con colchón disponible la tarjeta lo ofrece')
+        self.agotar(self.colchon_sin)
+        despues = self.url_open('/promociones').text
+        self.assertNotIn('Agregar el combo al carrito', despues)
+
+
+@tagged('post_install', '-at_install', 'combo_web')
+class TestComboWebColchonAgotado(ColchonAgotadoPruebas, ComboWebSelectorCommon):
+    """Como producción: «Vender sin existencias» encendido (el catálogo se carga así). Aquí la regla de Odoo
+    (``_is_sold_out``) nunca da agotado; el colchón sin unidades se esconde por sus unidades libres."""
+
+    VENDE_SIN_EXISTENCIAS = True
+    allow_inherited_tests_method = True    # Odoo solo corre los test_* definidos en la propia clase, no los del mixin
+
+    def test_la_cama_sin_unidades_sigue_con_su_combo_como_el_sitio_la_vende_hoy(self):
+        """La regla de las unidades es de los colchones: una cama con el permiso encendido se sigue agregando (se
+        confirma por WhatsApp, como hoy) y su combo con un colchón que sí hay no se esconde."""
+        self.agotar(self.cama_king)
+        combo = self.cama_king._dcasa_combo_web(self.sitio, self.tarifa)
+        self.assertEqual(combo['estado'], 'disponible')
+        self.assertTrue(combo['cama_agregable'])
+        self.assertIn('o_dcasa_combo_modo_radio', self.ficha())
+
+
+@tagged('post_install', '-at_install', 'combo_web')
+class TestComboWebColchonAgotadoSinPermiso(ColchonAgotadoPruebas, ComboWebSelectorCommon):
+    """Con «Vender sin existencias» apagado: la regla de la tienda (``_is_sold_out``) también lo da por agotado."""
+
+    VENDE_SIN_EXISTENCIAS = False
+    allow_inherited_tests_method = True    # Odoo solo corre los test_* definidos en la propia clase, no los del mixin
 
     def test_la_cama_agotada_no_ofrece_el_combo(self):
         self.agotar(self.cama_king)
@@ -270,7 +362,11 @@ class TestComboWebSinAhorro(ComboWebSelectorCommon):
 
     def test_con_otro_colchon_no_hay_te_ahorras(self):
         bloque = self.bloque(self.ficha())
-        otro = bloque.split('o_dcasa_lleva_otro')[1].split('o_dcasa_cambiar')[0]
+        # El resumen de «Otro colchón» es el bloque con data-opcion="otro" (hasta «Cambiar colchón»). Antes se partía
+        # por «o_dcasa_lleva_otro», un prefijo que comparten sus clases internas (_foto, _nombre, _total): se cortaba
+        # antes del aviso y la prueba fallaba aunque la ficha lo decía.
+        self.assertIn('data-opcion="otro"', bloque, 'hay otro colchón de la medida: la opción existe')
+        otro = bloque.split('data-opcion="otro"')[1].split('o_dcasa_cambiar')[0]
         self.assertIn('Con otro colchón no aplica el precio del combo', otro)
         self.assertNotIn('Te ahorras', otro)
         self.assertNotIn('Por separado', otro)
