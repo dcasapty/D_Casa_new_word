@@ -259,9 +259,11 @@ Lo que **no** se pudo cerrar del todo está en «Riesgos pendientes».
 
 ## Pruebas
 
-`addons/dcasa_google/tests/` (módulo completo): lo puro (PKCE con el vector del RFC 7636, `id_token` con cada ataque: emisor, `aud`, vencido,
-`nonce`, `email_verified`), el código (un solo uso, vencido, 5 intentos, otra cuenta de Google, espera creciente por celular, conexión y
-cuenta de Google, topes por hora), la enumeración (mismas páginas), el usuario del equipo (no entra, no se liga, no recibe código), un Google
-ya ligado a otra ficha, cambiar con paso explícito, crear cuenta (portal, correo repetido), redirecciones (solo rutas de la tienda),
-`state` inventado/repetido/sin viaje/vencido, las rutas de OAuth de Odoo cerradas, los permisos de lo que se guarda y que no haya ningún
-ID ni secreto real en el código. Más `edge/` (frenos y no repetir el regreso) y `dcasa_base:TestSuperficieRpc`.
+`addons/dcasa_google/tests/` (**124 pruebas, 0 fallas**): lo puro (PKCE con el vector del RFC 7636, `id_token` con cada ataque: emisor, `aud`, vencido,
+`nonce`, `email_verified`; las dos llamadas a Google con `requests` reemplazado), el código (un solo uso, vencido, 5 intentos, otra cuenta de Google,
+espera creciente por celular, conexión y cuenta de Google, topes por hora y del sitio), la enumeración (mismas páginas), el usuario del equipo (no
+entra, no se liga, no recibe código), un Google ya ligado a otra ficha, cambiar con paso explícito, crear cuenta (portal, correo repetido),
+redirecciones (solo rutas de la tienda), `state` inventado/repetido/sin viaje/vencido, las rutas de OAuth de Odoo cerradas, los permisos de lo que se
+guarda y que no haya ningún ID ni secreto real en el código. Corridas del 12 dic: las completas de `dcasa_mi_cuenta` y `dcasa_socios` (770, 0
+fallas) con este módulo instalado, `dcasa_guia` y `dcasa_base:TestSuperficieRpc` (0 fallas), `edge/` (332 + typecheck), `scripts/tests` (28) y
+`ruff check addons`. Falta la suite completa de `dcasa_base` y de los demás módulos: la corre el CI.
