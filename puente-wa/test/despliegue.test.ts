@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { leerHorario } from "../src/alarmas";
+import { leerHorario, MEMORIA_CERCA_DEL_TOPE_MB } from "../src/alarmas";
 import { leerEsperaArranqueEnvioMs } from "../src/comun";
 import { leerConfigSordera, SORDERA_POR_DEFECTO } from "../src/sordera";
 
@@ -236,6 +236,11 @@ describe("la imagen del contenedor", () => {
     // mensajes atrasados lo ahogue: de `lite` (128) a `basic` (512), sin quedarse en el tope viejo con la caja nueva.
     expect(mb).toBeLessThanOrEqual(memoria / 2);
     expect(mb).toBeGreaterThanOrEqual(memoria / 4);
+    // El aviso de «bucle» lee un 137 con la memoria «cerca del tope» como «la caja se quedó chica» (src/alarmas.ts): ese umbral
+    // se escribió a mano para `basic` y tiene que seguir entre el heap y el tope del contenedor si cambia el tipo de instancia.
+    expect(MEMORIA_CERCA_DEL_TOPE_MB, "MEMORIA_CERCA_DEL_TOPE_MB no va con el instance_type: cámbialo en src/alarmas.ts")
+      .toBeGreaterThan(memoria * 0.7);
+    expect(MEMORIA_CERCA_DEL_TOPE_MB).toBeLessThan(memoria);
     // va en la etapa que corre, no en la que instala
     expect(dockerfile.indexOf("NODE_OPTIONS")).toBeGreaterThan(dockerfile.lastIndexOf("FROM "));
   });
