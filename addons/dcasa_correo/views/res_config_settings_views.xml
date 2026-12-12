@@ -36,6 +36,10 @@
                                 Cuentan como nuevos los clientes creados desde el <field name="dcasa_correo_bienvenida_desde" class="oe_inline" readonly="1"/>.
                             </div>
                         </setting>
+                        <setting id="dcasa_correo_logo_incrustado"
+                                 help="Si en tu programa de correo el logo sale como un hueco o solo se lee «D'CASA Panamá» en azul, enciéndelo y pulsa «Enviar correo de prueba»: el logo viaja dentro del correo y se ve siempre. Apagado (así viene), el logo es una imagen que el programa de correo baja de dcasapty.com. Las campañas de Camila no lo usan.">
+                            <field name="dcasa_correo_logo_incrustado"/>
+                        </setting>
                         <setting id="dcasa_correo_remitente" string="Remitente"
                                  help="Desde dónde salen los correos. Tiene que ser del dominio verificado en Resend (no necesita buzón).">
                             <div class="content-group">
