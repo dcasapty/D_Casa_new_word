@@ -1010,4 +1010,3 @@ seguimiento, esté el interruptor como esté (regla que ya existía, `_dcasa_con
 
 **Volver atrás:** Ajustes de la Zona › apagar «Firmar con el nombre del usuario…» devuelve la firma de antes; Ajustes de
 Juan › encender «Seguimientos automáticos de Juan» devuelve el seguimiento de Juan. No hay datos que deshacer.
-

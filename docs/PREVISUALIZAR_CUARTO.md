@@ -352,4 +352,3 @@ marca: el llamado principal de compra es «Agregar al carrito» y luego «Ir a p
 - **Pruebas:** `test_controlador.py` (botón lleno único, POST agrega y cuenta, sin CSRF se rechaza, variantes a la ficha, ya no
   elegible, «Ir a pagar» tras agregar) y `test_navegador.py` (`TestAgregarAlCarritoEnElNavegador` y las de tamaño de pantalla, que ahora
   miden el botón principal).
-
