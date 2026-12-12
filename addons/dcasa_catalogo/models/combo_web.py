@@ -10,10 +10,15 @@ que cuando una vendedora arma la cotización y se ve cuánto ahorra el cliente»
   (``sale.order._dcasa_combo_precios``) sobre un carrito sin guardar con la tarifa del visitante: no hay un número
   nuevo. «Te ahorras $X» solo sale si el ahorro es mayor que cero (``hay_ahorro``).
 * **Los colchones que se ofrecen** son solo los que la tienda deja vender (``_dcasa_combo_web_agregable``: publicado,
-  a la venta y con existencias según la regla de la tienda, ``_is_sold_out``): nunca uno agotado. Van del más barato
-  al más caro y viene marcado el más barato. Si ninguno tiene existencias (``estado`` = ``agotado``) no se ofrece
-  «Cama + colchón»: la ficha lo dice y deja la cama sola. Con «Otro colchón», cada pieza va a su precio y no ahorra
-  nada (no se le esconde la opción); esa lista también va del más barato al más caro.
+  a la venta y con unidades libres): nunca uno agotado. «Agotado» es lo que dice la regla de la tienda
+  (``_is_sold_out``) **o** que no quede una sola unidad libre (``free_qty`` ≤ 0, lo mismo que dice la etiqueta
+  «Agotado» de la ficha y que el panel «Armar combo» de la cotización), aunque el producto esté en «Vender sin
+  existencias»: el catálogo se cargó así (``catalogo.py``: «existencias sin confirmar») y con solo la regla de la
+  tienda un colchón con cero unidades se ofrecía igual (la cama Queen cuyo único colchón del combo estaba en cero,
+  2026-12-12). Van del más barato al más caro y viene marcado el más barato. Si ninguno tiene existencias
+  (``estado`` = ``agotado``) no se ofrece «Cama + colchón»: la ficha lo dice y deja la cama sola. Con «Otro colchón»,
+  cada pieza va a su precio y no ahorra nada (la opción sale solo si hay otro colchón de la medida que se pueda
+  agregar); esa lista también va del más barato al más caro.
 * **«Agregar» dice qué agrega** (``boton_*``: los textos con el monto los escribe el servidor; el navegador solo elige
   uno) y, con el combo marcado, manda a ``/dcasa/carrito/combo`` (controllers/combo.py), que recibe solo ids: el
   precio lo pone el carrito en el servidor (``combo_armable.py``), nunca el navegador.
@@ -118,11 +123,26 @@ class ProductProduct(models.Model):
                 aplican |= colchon
         return aplican
 
+    def _dcasa_combo_web_agotado(self):
+        """¿Esta pieza del combo se agotó? La regla de la tienda para vender (``_is_sold_out`` de website_sale_stock:
+        sin existencias y sin permiso de vender así) **o**, en un colchón, que no quede una sola unidad libre
+        (``free_qty`` ≤ 0: las existencias menos lo reservado, de todos los almacenes; la misma cuenta de la etiqueta
+        «Agotado» de la ficha y del panel «Armar combo»), aunque el producto esté en «Vender sin existencias».
+
+        La cama no pasa por la segunda: «Solo la cama» se sigue vendiendo como el sitio vende hoy (una cama sin
+        unidades con permiso de vender así se agrega y se confirma por WhatsApp); lo que no se ofrece es el colchón del
+        combo que no se puede entregar."""
+        self.ensure_one()
+        if self._is_sold_out():
+            return True
+        pieza = self.sudo()
+        return pieza.dcasa_tipo_combo == 'colchon' and bool(pieza.is_storable) and pieza.free_qty <= 0
+
     def _dcasa_combo_web_agregable(self, sitio):
         """¿La tienda deja agregar esta variante al carrito en un clic, ahora? Las reglas del «Agregar» de un clic
         (``_dcasa_compra_directa`` o ``_dcasa_variante_directa``: nada más que escoger), las de Odoo (publicada, a la
-        venta, con precio si el sitio lo exige) y las existencias como las trata la tienda: lo agotado se vende si el
-        producto lo permite (D'CASA lo permite: se confirma por WhatsApp)."""
+        venta, con precio si el sitio lo exige) y que no esté agotada (``_dcasa_combo_web_agotado``: un colchón sin
+        unidades libres no se ofrece aunque la tienda deje vender sin existencias)."""
         self.ensure_one()
         plantilla = self.product_tmpl_id
         if not (sitio._dcasa_compra_directa(plantilla) or sitio._dcasa_variante_directa(plantilla, self)):
@@ -131,7 +151,7 @@ class ProductProduct(models.Model):
             permitido = self._is_add_to_cart_allowed()
         else:
             permitido = self.active and self.sale_ok and self.website_published
-        return bool(permitido) and not self._is_sold_out()
+        return bool(permitido) and not self._dcasa_combo_web_agotado()
 
     def _dcasa_combo_web(self, sitio=None, tarifa=None, otros=True, _comun=None):
         """El combo de la campaña de esta cama (variante) como lo pinta la ficha, o ``None`` si no rige ahora.
@@ -202,8 +222,8 @@ class ProductProduct(models.Model):
                 'hay_ahorro': moneda.compare_amounts(ahorro, 0) > 0 and moneda.compare_amounts(separado, total) > 0,
                 'disponibilidad': colchon.product_tmpl_id._dcasa_disponibilidad_ficha(colchon),
                 'publicado': bool(visible),
-                # La regla de la tienda para vender (website_sale_stock): sin existencias y sin permiso de vender así.
-                'agotado': bool(visible) and visible._is_sold_out(),
+                # Agotado: la regla de la tienda (sin existencias y sin permiso de vender así) o ninguna unidad libre.
+                'agotado': bool(visible) and visible._dcasa_combo_web_agotado(),
                 'agregable': bool(visible) and visible._dcasa_combo_web_agregable(sitio),
             }))
         if not colchones:
