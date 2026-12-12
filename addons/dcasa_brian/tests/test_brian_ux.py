@@ -14,7 +14,7 @@ from odoo.exceptions import AccessError
 from odoo.tests import new_test_user, tagged
 from odoo.tests.common import TransactionCase
 
-from .common import BrianCase
+from .common import BrianCase, reloj_fijo
 
 PASOS = 'dcasa_brian/pasos'
 
@@ -254,6 +254,7 @@ class TestBrianEnVivo(BrianCase):
     def pastillas(self, usuario):
         return {p['clave']: p for p in self.env['brian.conversacion'].with_user(usuario).estado_panel()['pastillas']}
 
+    @reloj_fijo()   # «hoy», «este mes» y la caducidad de la clave se miden con Python; create_date, con la base
     def test_pastillas_de_una_vendedora(self):
         pastillas = self.pastillas(self.usuario)
         self.assertEqual(list(pastillas), ['telegram', 'mcp', 'actividad'],
@@ -287,6 +288,7 @@ class TestBrianEnVivo(BrianCase):
                             (fields.Datetime.now() - timedelta(minutes=1), self.usuario.id))
         self.assertEqual(self.pastillas(self.usuario)['mcp']['texto'], 'MCP sin clave')
 
+    @reloj_fijo()   # «IA este mes» usa el mes de Panamá de Python; el consumo lleva create_date de la base
     def test_pastillas_de_la_administradora(self):
         pastillas = self.pastillas(self.jefe)
         self.assertIn('consumo', pastillas)
