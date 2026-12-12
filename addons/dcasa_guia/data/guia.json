@@ -4655,6 +4655,25 @@
    ]
   },
   {
+   "id": "zona-ataque-vigencia-cotizacion",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Elegir cuántos días dura una cotización que arma la Zona de Ataque",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes, en «Cotizaciones que arma el agente», pones los «Días de vigencia de las cotizaciones de la Zona»: cuántos días queda válida cada cotización NUEVA que arma el agente de la Zona. El «Válida hasta» sale de hoy más esos días. Si lo dejas en 0, vale lo de siempre: los días que tenga la empresa en Ventas › Ajustes › «Validez de la cotización».",
+   "nota": "Solo cuenta para las cotizaciones que arma el agente de la Zona con «cotizar»: no cambia las de la tienda, las de las vendedoras, las de Juan ni las de la web, y las que ya existen conservan su fecha. El máximo es 60 días. Cuando una cotización está por vencer, el cliente sube en la cola de la Zona (ver «Subir en la cola al cliente cuya cotización vence»).",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "palabras": [
+    "vigencia de la cotizacion",
+    "dias de vigencia",
+    "validez de la cotizacion",
+    "valida hasta",
+    "cuanto dura una cotizacion",
+    "cotizaciones de la zona"
+   ]
+  },
+  {
    "id": "zona-ataque-libro",
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
