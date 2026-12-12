@@ -3501,6 +3501,29 @@
    ]
   },
   {
+   "id": "plazo-entrega-web",
+   "categoria": "tienda",
+   "grupo": "Tienda en línea",
+   "titulo": "Cambiar la frase del plazo de entrega a domicilio de la tienda",
+   "logras": "En Ajustes del sitio web, en «Plazo de entrega a domicilio», lees y cambias la frase que ve el cliente que pide entrega a domicilio: al elegir la entrega, al pagar, en la página «Gracias por tu compra», en el correo de confirmación y en Mi cuenta. De fábrica dice que su pedido sale en máximo 1 o 2 días, según la demanda, y que el equipo de ventas lo contactará para coordinar la entrega.",
+   "destino": {
+    "menu": "website.menu_website_website_settings"
+   },
+   "nota": "Si la dejas vacía, no se muestra en ninguna parte. Con «Retiro en tienda» nunca sale. El correo de confirmación es de los correos automáticos de Odoo: hoy no sale a los clientes mientras no se autorice (docs/CORREO.md). Esta pantalla es del administrador.",
+   "palabras": [
+    "plazo de entrega",
+    "cuando llega mi pedido",
+    "cuanto tarda la entrega",
+    "dias de entrega",
+    "entrega a domicilio",
+    "frase de la entrega",
+    "tienda en linea",
+    "compra web",
+    "mensaje de entrega",
+    "coordinar la entrega"
+   ]
+  },
+  {
    "id": "tilopay-pagos",
    "categoria": "tienda",
    "grupo": "Tienda en línea",
