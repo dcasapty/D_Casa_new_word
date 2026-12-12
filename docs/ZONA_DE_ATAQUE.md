@@ -466,7 +466,7 @@ Queda por cuidar, durante la construcción:
 2. **Qué agentes y cómo se conectan** (Muse, Grok Bot, Hark): el MCP de Brian sirve a cualquier cliente MCP; la dueña
    quiere que vean y contesten conversaciones. La primera prueba real la hace ella con el agente que escoja.
 3. **Actualizar** `docs/SEGUIMIENTO_QR.md` («en ese número contestan Juan y las vendedoras») y la Guía cuando salga.
-4. **Cifras de la dueña** (comisión de la Zona, % que se divide, bono, descuento máximo, tiempo de vuelta a Juan, tope de la
+4. **Cifras de la dueña** (comisión de la Zona por chat y por tienda, bono, descuento máximo, tiempo de vuelta a Juan, tope de la
    ráfaga): vacías de fábrica; no se enciende nada que dependa de una cifra hasta que ella la ponga.
 
 ## Contratos entre piezas (para quien programa; 2026-12-06)
@@ -537,7 +537,7 @@ de fábrica), campo `dcasa_za_caso_id` en `sale.order` y `crm.lead`.
 
 Código en `addons/dcasa_zona_ataque/models/{atribucion*,comision*,resultados*,telegram_zona,sale_order_medicion}.py`, la pantalla
 en `static/src/resultados/` y las pruebas en `tests/test_{atribucion,comision,resultados,telegram_zona,permisos_medicion,
-resultados_navegador}.py`.
+resultados_navegador,regla_del_mensaje}.py`.
 
 * **Venta atribuida** (`dcasa.za.atribucion`, una por factura): se decide cuando la factura de cliente queda **pagada completa**
   (`account.move._invoice_paid_hook`, dentro de un savepoint: nunca frena un cobro) y vale si **la Zona le había escrito al

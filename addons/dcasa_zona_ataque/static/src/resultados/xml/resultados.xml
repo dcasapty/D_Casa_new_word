@@ -159,8 +159,7 @@
                         <div class="o_zr_sin_mensaje" data-seccion="sin_mensaje" t-if="d.compraron_sin_mensaje">
                             <h3 class="o_zr_sin_mensaje_titulo">Compraron sin que la Zona les escribiera</h3>
                             <p class="o_zr_detalle">
-                                <strong class="o_zr_sin_mensaje_clientes" t-esc="d.compraron_sin_mensaje.clientes"/>
-                                <t t-esc="d.compraron_sin_mensaje.clientes === 1 ? 'cliente' : 'clientes'"/> ·
+                                <strong class="o_zr_sin_mensaje_clientes" t-esc="d.compraron_sin_mensaje.clientes"/>&#160;<t t-esc="d.compraron_sin_mensaje.clientes === 1 ? 'cliente' : 'clientes'"/> ·
                                 <strong class="o_zr_sin_mensaje_monto" t-esc="dinero(d.compraron_sin_mensaje.monto)"/>
                             </p>
                             <p class="o_zr_ayuda" t-esc="d.compraron_sin_mensaje.texto"/>
