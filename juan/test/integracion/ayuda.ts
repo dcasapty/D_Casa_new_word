@@ -54,6 +54,38 @@ export async function esperarHasta<T>(que: string, condicion: () => Promise<T | 
   throw new Error(`Se agotó la espera (${ms} ms): ${que}${ultimo ? ` · último error: ${String(ultimo)}` : ""}`);
 }
 
+// ── El último minuto del día ────────────────────────────────────────────────
+
+/**
+ * La escena abre el horario laboral «todo el día» (0:00 a 23:59), pero Odoo exige `horario_fin` menor que 24 y `float_a_hora`
+ * lo redondea al minuto: lo más tarde que se puede abrir es 23:59, y el fin NO cuenta como horario. Así el último minuto del
+ * día en Panamá (23:59:00 a 23:59:59) queda FUERA del horario aunque la prueba lo abra entero, y una prueba que cae ahí y
+ * espera «dentro de horario» falla (ya pasó en el CI). En vez de contar con la suerte, la prueba espera a que pase la
+ * medianoche si le faltan menos de `MARGEN_FIN_DE_DIA_MIN` minutos: más que lo que dura la prueba más larga de la sección.
+ */
+export const MARGEN_FIN_DE_DIA_MIN = 4;
+
+/** Segundos que han pasado del día en Panamá (0 a 86 399), con la zona de la tienda y no la del servidor. */
+export function segundosDelDiaEnPanama(ahora: Date): number {
+  const partes = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Panama", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+    .formatToParts(ahora);
+  const de = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value ?? 0);
+  return de("hour") * 3600 + de("minute") * 60 + de("second");
+}
+
+/** Milisegundos que hay que esperar para pasar la medianoche de Panamá (con 5 s de holgura), o 0 si todavía queda margen. */
+export function msParaPasarElFinDelDia(ahora: Date, margenMin = MARGEN_FIN_DE_DIA_MIN): number {
+  const faltan = 86_400 - segundosDelDiaEnPanama(ahora);
+  return faltan <= margenMin * 60 ? (faltan + 5) * 1000 : 0;
+}
+
+/** Si estamos a minutos de la medianoche de Panamá, espera a que pase (la prueba ve a una hora en que el horario abierto «todo el día» sí cubre). */
+export async function esperarQueNoSeaElFinDelDia(ahora: () => Date = () => new Date(), esperar: (ms: number) => Promise<void> = dormir): Promise<number> {
+  const ms = msParaPasarElFinDelDia(ahora());
+  if (ms > 0) await esperar(ms);
+  return ms;
+}
+
 /** Un celular de Panamá de mentira y único por escenario: 507 6xxx-xxxx. */
 export function celularNuevo(): string {
   const n = randomBytes(4).readUInt32BE(0) % 10_000_000;

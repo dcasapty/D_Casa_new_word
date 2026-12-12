@@ -7,8 +7,8 @@
  *   seguimiento 1 vencido → Odoo lo pide a /odoo/seguimiento → el Worker redacta → seguimiento/hecho → seguimiento 2.
  * Y los adjuntos en los dos sentidos, la idempotencia, la pausa y los errores.
  */
-import { afterAll, beforeAll, describe } from "vitest";
-import { hayOdoo } from "./ayuda";
+import { afterAll, beforeAll, beforeEach, describe } from "vitest";
+import { esperarQueNoSeaElFinDelDia, hayOdoo } from "./ayuda";
 import { seccionAdjuntos } from "./adjuntos";
 import { seccionContrato } from "./contrato";
 import { Escena } from "./escena";
@@ -20,6 +20,8 @@ describe.skipIf(!hayOdoo)("Juan: Odoo real + Worker real", { timeout: 90_000 }, 
   const escena = new Escena();
   beforeAll(() => escena.iniciar(), 60_000);
   afterAll(() => escena.cerrar());
+  // El horario abierto «todo el día» deja fuera el último minuto (23:59 en Panamá): ver `esperarQueNoSeaElFinDelDia`.
+  beforeEach(() => esperarQueNoSeaElFinDelDia(), 300_000);
 
   seccionContrato(escena);
   seccionHistoria(escena);
