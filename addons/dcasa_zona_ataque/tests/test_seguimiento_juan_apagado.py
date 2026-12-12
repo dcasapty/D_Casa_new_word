@@ -75,6 +75,17 @@ class TestSeguimientoDeJuanYLaZona(ZonaEnElQr):
         self.assertIsNone(self.motivo())
         self.assertTrue(self.activo_para_el_worker())
 
+    def test_con_el_aviso_de_caida_en_cero_juan_igual_retoma_el_seguimiento_si_el_qr_se_cae(self):
+        """«Avisar si se cae: 0 minutos» no avisa, pero el vigilante sigue anotando la caída: sin esa marca la Zona
+        parecía atender con el QR caído y nadie hacía el seguimiento."""
+        self.ajustes.qr_aviso_caida_minutos = 0
+        estado = {'consultado': True, 'conectado': False, 'bloqueado': False, 'detalle': 'necesita_qr'}
+        self.ajustes._vigilar_conexion_qr(estado=estado, ahora=fields.Datetime.now())
+        self.assertIsNone(self.motivo())
+        self.assertTrue(self.activo_para_el_worker())
+        self.ajustes._vigilar_conexion_qr(estado=dict(estado, conectado=True), ahora=fields.Datetime.now())
+        self.assertEqual(self.motivo(), APAGADO)
+
     def test_si_whatsapp_bloqueo_el_numero_juan_sigue_siguiendo(self):
         self.za.sudo().write({'bloqueo_desde': fields.Datetime.now(), 'bloqueo_detalle': 'limitado'})
         self.assertIsNone(self.motivo())

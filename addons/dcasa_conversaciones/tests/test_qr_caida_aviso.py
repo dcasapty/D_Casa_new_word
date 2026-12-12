@@ -130,12 +130,18 @@ class TestAvisoDeCaidaDelQr(CaidaDelQrCase):
         self.assertEqual(self.vigilar(CAIDO, minutos(5)), 'avisada')
         self.assertIn('Lleva 5 minutos', self.textos()[0])
 
-    def test_con_cero_minutos_no_avisa_nunca(self):
+    def test_con_cero_minutos_no_avisa_nunca_pero_si_anota_la_caida(self):
+        """«0 = no avisar» apaga el aviso, no la marca de la caída: con los seguimientos de Juan apagados, Juan
+        retoma el seguimiento mientras el QR está caído y solo lo sabe por ``qr_caido_desde``."""
         self.ajustes.qr_aviso_caida_minutos = 0
         self.vigilar(CAIDO, AHORA)
         self.assertIsNone(self.vigilar(CAIDO, minutos(60)))
         self.assertFalse(self.enviar.called)
-        self.assertFalse(self.ajustes.qr_caido_desde)
+        self.assertEqual(self.ajustes.qr_caido_desde, AHORA)
+        self.assertFalse(self.ajustes.qr_caida_avisada_en)
+        self.assertEqual(self.vigilar(CONECTADO, minutos(61)), 'breve', 'al volver no hay nada que avisar')
+        self.assertFalse(self.enviar.called)
+        self.assertFalse(self.ajustes.qr_caido_desde, 'y la marca se limpia')
 
     def test_con_el_whatsapp_de_seguimiento_apagado_no_hay_nada_que_vigilar(self):
         self.vigilar(CAIDO, AHORA)
