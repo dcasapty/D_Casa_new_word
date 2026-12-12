@@ -76,7 +76,7 @@ class TestMenusYGuiaDeChoferes(ChoferesComun):
             texto = ' '.join((tarea['titulo'], tarea['logras'], tarea.get('nota', '')))
             self.assertNotIn('$', texto)
             self.assertNotRegex(texto, r'\d{4}', 'sin fechas ni cifras inventadas')
-        self.assertIn('no mueve inventario ni dinero', tareas['choferes-mandar-al-chofer']['nota'])
+        self.assertIn('No mueve inventario ni dinero', tareas['choferes-mandar-al-chofer']['nota'])
         if 'dcasa.guia' not in self.env:
             self.skipTest('dcasa_guia no está instalado en esta base')
         Guia = self.env['dcasa.guia']

@@ -131,9 +131,9 @@ class TestAvisoSinTomar(ChoferesComun):
 
     def test_sin_la_ficha_de_ajustes_valen_los_veinte_de_fabrica(self):
         self.assertEqual(self.env['dcasa.chofer.ajustes']._minutos_sin_tomar_vigentes(), 20)
+        entrega = self.disponible()         # va antes: sin ficha el modo vale el de fábrica (solo lo que manda la Zona)
         self.ajustes.sudo().unlink()
         self.assertEqual(self.env['dcasa.chofer.ajustes']._minutos_sin_tomar_vigentes(), 20)
-        entrega = self.disponible()
         self.hace(entrega, 30)
         self.assertEqual(self.Entrega._avisar_sin_tomar(), entrega)
 
