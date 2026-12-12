@@ -54,7 +54,7 @@ class ZaCasoDescarteDeCotizaciones(models.Model):
         ordenes = Orden.search(dominio & suyas, order='id')
         cobrandose, motivos = Orden, {}
         for orden in ordenes:
-            motivo = self.env['brian.herramientas']._za_cobro_encima(orden)
+            motivo = self._za_cobro_encima(orden)
             if motivo:
                 cobrandose |= orden
                 motivos[orden.id] = motivo

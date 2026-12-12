@@ -47,7 +47,8 @@ class TestLaCola(ZaCase):
         za = self.Caso.with_user(self.gerente)
         self.assertEqual({k: v for k, v in za.za_cola()['conteos'].items()},
                          {'mios': 0, 'por_escribir': 3, 'ya_escritos': 0, 'todos': 3, 'libres': 1, 'respondieron': 0,
-                          'cotizacion': 1, 'calientes': 1, 'apartados': 0, 'sin_seguimiento': 1, 'esperan_persona': 1})
+                          'cotizacion': 1, 'calientes': 1, 'apartados': 0, 'sin_seguimiento': 1, 'esperan_persona': 1,
+                          'ventana_abierta': 0, 'ventana_cerrada': 3})
         self.assertEqual({x['id'] for x in za.za_cola('cotizacion')['casos']}, {b.id})
         self.assertEqual({x['id'] for x in za.za_cola('calientes')['casos']}, {a.id})
         self.assertEqual({x['id'] for x in za.za_cola('libres')['casos']}, {c.id})
