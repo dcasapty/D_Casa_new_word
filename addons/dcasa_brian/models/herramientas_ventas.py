@@ -39,6 +39,8 @@ PARAM_CANTIDAD = {'type': 'number', 'description': 'Cantidad. Por defecto 1.'}
 PARAM_PRECIO = {'type': 'number',
                 'description': 'Precio unitario sin ITBMS (se suma el 7 %). Si no lo das, se usa el precio de lista.'}
 ESTADOS = {'cotizacion': ['draft', 'sent'], 'confirmada': ['sale'], 'cancelada': ['cancel']}
+PAGO_WEB_PENDIENTE = ('Web: pago pendiente (confirmada en la tienda en línea, sin pago recibido todavía; '
+                      'no cuenta como compra pagada)')
 
 
 class BrianHerramientasVentas(models.AbstractModel):
@@ -451,7 +453,11 @@ class BrianHerramientasVentas(models.AbstractModel):
         Order = self.env['sale.order']
         total = Order.search_count(dominio)
         ordenes = Order.search(dominio, limit=c.limite(limite), order='date_order desc, id desc')
-        return {'encontradas': total, 'mostradas': len(ordenes), 'ventas': [self._b_fila_venta(o) for o in ordenes]}
+        # «Web: pago pendiente» (website_dcasa): una compra de la web confirmada sin pago recibido no es una compra.
+        hay_campo = 'dcasa_web_pago_pendiente' in Order._fields
+        sin_pago = ordenes.filtered('dcasa_web_pago_pendiente') if hay_campo else Order
+        return {'encontradas': total, 'mostradas': len(ordenes), 'ventas': [
+            {**self._b_fila_venta(o), **({'pago': PAGO_WEB_PENDIENTE} if o in sin_pago else {})} for o in ordenes]}
 
     @herramienta(
         nombre='ver_venta',
@@ -475,6 +481,8 @@ class BrianHerramientasVentas(models.AbstractModel):
         if orden.state == 'sale' and 'delivery_status' in orden._fields:
             resumen['entrega'] = {'pending': 'por entregar', 'started': 'entregada en parte', 'partial':
                                   'entregada en parte', 'full': 'entregada'}.get(orden.delivery_status, 'sin entregas')
+        if 'dcasa_web_pago_pendiente' in orden._fields and orden.dcasa_web_pago_pendiente:
+            resumen['pago'] = PAGO_WEB_PENDIENTE
         return resumen
 
     # ------------------------------------------------------------------

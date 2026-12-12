@@ -9,6 +9,7 @@ from . import imagen
 from . import black_weekend
 from . import campana
 from . import sale_order
+from . import pago_web
 from . import pedido_web
 from . import nombres_cliente
 from . import buscador

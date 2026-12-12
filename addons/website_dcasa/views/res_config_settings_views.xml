@@ -14,6 +14,13 @@
                          help="Días que se guarda un pedido de la tienda sin cobrar. Pasado ese plazo sin que el cliente lo reclame, el pedido se anula solo y el inventario vuelve a quedar libre. 0 = nunca se anula solo.">
                     <field name="dcasa_apartado_dias"/>
                 </setting>
+                <setting id="dcasa_web_sin_pago" string="Compras web sin pago"
+                         help="Una compra de la tienda en línea confirmada sin dinero recibido (por ejemplo, «Pago en la tienda») no cuenta como compra pagada: sale aparte como «Web: pago pendiente» y Caja, Gerencia y la Zona reciben un aviso.">
+                    <field name="dcasa_web_pago_separar"/>
+                    <div class="mt-2">
+                        <field name="dcasa_web_sin_pago_horas"/>
+                    </div>
+                </setting>
             </xpath>
         </field>
     </record>

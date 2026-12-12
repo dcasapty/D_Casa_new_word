@@ -547,11 +547,27 @@ class DcasaTablero(models.AbstractModel):
             datos['cifras'].append(self._cifra_mis_cotizaciones(abiertas, mias))
         # Decisión 10 de la dueña (2026-10-16): el título dice qué es, sin jerga («por atender»).
         web = [('website_id', '!=', False), ('state', '=', 'sale'), ('delivery_status', '!=', 'full')]
+        # Pedido de la dueña (2026-12-11, caso S02866): una compra de la web confirmada SIN pago recibido («Pago en la
+        # tienda» que nadie ha pagado) no es una compra: sale aparte, en «Web: pago pendiente». Con el interruptor
+        # apagado (Ajustes › Sitio web › «Compras web sin pago») todo queda como antes. La definición de «pago
+        # recibido» es una sola y vive en ``website_dcasa`` (``dcasa_web_pago_pendiente``).
+        separar = Order._dcasa_separar_web_sin_pago()
+        if separar:
+            sin_pago = web + [('dcasa_web_pago_pendiente', '=', True)]
+            web = web + [('dcasa_web_pago_pendiente', '=', False)]
         datos['cifras'].append({
             'clave': 'web', 'titulo': 'Compraron en la web y aún no se entregan', 'valor': Order.search_count(web),
-            'formato': 'numero', 'detalle': 'Pedidos confirmados de la tienda en línea',
+            'formato': 'numero',
+            'detalle': 'Pedidos de la tienda en línea con el pago recibido' if separar
+            else 'Pedidos confirmados de la tienda en línea',
             'accion': _accion('Compraron en la web y aún no se entregan', 'sale.order', web),
         })
+        if separar:
+            datos['cifras'].append({
+                'clave': 'web_pago_pendiente', 'titulo': 'Web: pago pendiente', 'valor': Order.search_count(sin_pago),
+                'formato': 'numero', 'detalle': 'Confirmados en la tienda en línea, sin pago recibido',
+                'accion': _accion('Web: pago pendiente', 'sale.order', sin_pago),
+            })
         datos['semana'], datos['top'] = self._semana_y_top(hoy, filas)
 
     def _cifra_mis_cotizaciones(self, abiertas, mias):
