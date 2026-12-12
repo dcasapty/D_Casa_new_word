@@ -320,13 +320,18 @@ class DcasaChoferEntrega(models.Model):
     def _exigir_cupo(self, chofer, cuantas=1):
         """Corta con ``TopeDePedidos`` si tomar ``cuantas`` más le pasa del tope de pedidos a la vez (Envíos › Ajustes
         de los choferes; 0 = sin tope: no pasa nada, ni se bloquea nada). Con tope, antes de contar se «apuesta» la
-        ficha del chofer (``FOR UPDATE``): si toca dos veces a la vez o entra desde dos teléfonos, la segunda espera a
-        la primera y cuenta bien, así nadie se pasa del tope por apurado. Solo vale para lo que el chofer toma por su
-        cuenta: Gerencia y la Zona, al asignar, deciden con su cabeza."""
+        ficha del chofer (un ``UPDATE`` sin cambios): si toca dos veces a la vez o entra desde dos teléfonos, la segunda
+        se repite entera cuando la primera termina y cuenta bien, así nadie se pasa del tope por apurado. Solo vale
+        para lo que el chofer toma por su cuenta: Gerencia y la Zona, al asignar, deciden con su cabeza."""
         tope = self.env['dcasa.chofer.ajustes']._tope_pedidos_vigente()
         if not reglas.hay_tope(tope):
             return
-        self.env.cr.execute('SELECT id FROM dcasa_chofer WHERE id = %s FOR UPDATE', [chofer.id])
+        # UPDATE y no «SELECT … FOR UPDATE»: Odoo corre en REPEATABLE READ y la «foto» de la petición se toma en su
+        # primera consulta, antes de esperar este candado. Con «FOR UPDATE» la segunda petición esperaba, pero al
+        # despertar contaba con la foto vieja (sin lo que la primera acababa de tomar) y las dos pasaban del tope
+        # (medido: 2 pedidos con tope 1). Con un UPDATE de la fila (sin cambiar nada) Postgres le contesta a la segunda
+        # «could not serialize access» y Odoo repite la petición entera con una foto nueva, que sí cuenta bien.
+        self.env.cr.execute('UPDATE dcasa_chofer SET id = id WHERE id = %s', [chofer.id])
         lleva = self._lleva_ahora(chofer)
         if not reglas.cabe(tope, lleva, cuantas):
             raise TopeDePedidos(reglas.mensaje_tope(tope, lleva, cuantas))

@@ -83,7 +83,8 @@ caída** a Gerencia y a las personas de la Zona, por los mismos canales que el a
 vinculado con Brian, una tarea en Odoo a quien no, y una nota en los Ajustes de Juan. Dice cuántos mensajes están por
 enviar y qué les pasa si la caída se alarga. Al volver manda **otro** (y cierra las tareas). Una caída más corta que el
 umbral no avisa nada. Un Worker que no contesta cuenta igual que un QR caído (tampoco salen mensajes). No manda nada a
-ningún cliente. (El puente y el Worker de Juan ya avisaban a la dueña por su Telegram a los 10 minutos y cada hora; esto
+ningún cliente. Con 0 minutos no avisa, pero **sigue anotando la caída** (`qr_caido_desde`): con «Seguimientos
+automáticos de Juan» apagado, Juan retoma el seguimiento mientras el QR esté caído y solo lo sabe por esa marca. (El puente y el Worker de Juan ya avisaban a la dueña por su Telegram a los 10 minutos y cada hora; esto
 es lo que faltaba dentro de Odoo, para el equipo.)
 
 **Qué pasa con los mensajes mientras está caído.** La Zona **no se pausa sola** por una caída simple: solo se pausa

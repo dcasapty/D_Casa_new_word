@@ -94,10 +94,14 @@ class DcasaJuanAjustesCaidaQr(models.Model):
         los cambian las pruebas (reloj falso: nada de esperar de verdad)."""
         self.ensure_one()
         ahora = ahora or fields.Datetime.now()
-        if not self.qr_seguimiento_activo or self.qr_aviso_caida_minutos <= 0:
+        if not self.qr_seguimiento_activo:
             # Apagado: no hay nada que vigilar; una caída vieja no dice nada (si lo encienden y sigue caído, es nueva).
             self._olvidar_la_caida()
             return None
+        # Con ``qr_aviso_caida_minutos`` en 0 («no avisar») se sigue ANOTANDO la caída (``qr_caido_desde``) aunque no
+        # se avise: con los seguimientos de Juan apagados, Juan retoma el seguimiento mientras el QR esté caído y eso
+        # solo lo sabe por esa marca (``dcasa.juan.ajustes._zona_atiende_los_seguimientos``). Apagar el aviso no puede
+        # dejar sin seguimiento a nadie.
         estado = estado if estado is not None else self._estado_del_qr_para_vigilar()
         if estado is None:
             return None
@@ -114,8 +118,8 @@ class DcasaJuanAjustesCaidaQr(models.Model):
             self._guardar_la_caida({'qr_caido_desde': ahora, 'qr_caida_avisada_en': False,
                                     'qr_caida_detalle': detalle[:200] or False})
             return None
-        if self.qr_caida_avisada_en:
-            return None   # UN aviso por caída: no se repite cada minuto
+        if self.qr_caida_avisada_en or self.qr_aviso_caida_minutos <= 0:
+            return None   # UN aviso por caída: no se repite cada minuto (y con 0 minutos no se avisa nunca)
         if ahora - self.qr_caido_desde < timedelta(minutes=self.qr_aviso_caida_minutos):
             return None
         if self._avisar_la_caida(ahora - self.qr_caido_desde, detalle, estado) is not None:

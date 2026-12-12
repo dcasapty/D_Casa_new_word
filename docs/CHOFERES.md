@@ -100,7 +100,9 @@ Gerencia (y administradores) ponen en **Envíos › Ajustes de los choferes** cu
 queda en el rastro de la ficha.
 
 - Se exige al **tomar** (`_tomar` y `_tomar_varias` → `_exigir_cupo`), y solo con tope puesto: antes de contar se aparta la ficha del
-  chofer (`SELECT … FOR UPDATE`), así dos toques a la vez o dos teléfonos no pasan el tope. Sin tope no se aparta ni se cuenta nada.
+  chofer con un `UPDATE` que no cambia nada (no con `SELECT … FOR UPDATE`: Odoo corre en REPEATABLE READ y la segunda petición
+  contaría con la «foto» de antes; con el `UPDATE`, Postgres le da un «could not serialize access» y Odoo la repite entera), así dos
+  toques a la vez o dos teléfonos no pasan el tope. Sin tope no se aparta ni se cuenta nada.
 - **Mensaje claro**: «Ya llevas 3 pedidos y lo más que se puede llevar a la vez son 3. Entrega o deja uno para poder tomar otro.»; si
   marcó de más, «Marcaste 3 pedidos, pero solo puedes tomar 2 pedidos más: llevas 0 de 2 a la vez. Marca menos pedidos o deja uno de
   los que llevas.» La lista dice «Llevas 2 de 3 pedidos a la vez» (solo si hay tope), y en el tope ya no ofrece casillas ni el botón
