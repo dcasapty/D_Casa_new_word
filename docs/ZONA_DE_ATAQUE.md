@@ -741,6 +741,51 @@ venta, solo lectura. Sin cifras nuevas fuera de los ajustes.
 * **Volver atrás:** poner `peso_vence_pronto` en 0 apaga el escalón sin tocar código; quitar `views/entrega_visible_views.xml` y
   `models/entrega_visible.py` de `dcasa_choferes` quita la entrega visible (el gancho de la Zona queda vacío).
 
+## La ventana de 24 horas a la vista (2026-12-12, tanda 6, agente «ventana-24h»)
+
+Pedido del dueño (12 dic): «la zona debería saber cuando está dentro de la ventana de las 24 horas». La ventana es la del
+WhatsApp oficial (API de Meta): solo se contesta con texto libre dentro de las 24 horas de lo último que escribió el
+cliente. La Zona **no** escribe por el oficial (solo por el QR) y no le escribe a un cliente con la ventana abierta (ahí
+contesta Juan o la vendedora: `por_que_no`, «volvió por el oficial»). Lo que faltaba era **verlo**, en cada fila de la
+cola, en la ficha y en las herramientas MCP, sin abrir el chat. **Solo informa: no cambia ningún freno ni manda nada.**
+
+* **Una sola etiqueta** (`models/ventana.py`; la parte pura se prueba sin base de datos). Sale de
+  `oficial.ultimo_mensaje_cliente + VENTANA_24H` con la misma cuenta de `seguimiento_qr.ventana_abierta` (la de Sofía y
+  los frenos: menos de 24 horas = abierta; a las 24 en punto ya está cerrada), y se dice en hora de Panamá:
+
+| Estado (`estado`) | Etiqueta (insignia) | Nota (línea de abajo) |
+|---|---|---|
+| `abierta` | «Ventana abierta · cierra a las 3:40 p. m. (en 2 h 10 min)» (si cierra al día siguiente: «cierra mañana a las…») | «Contesta Juan; la Zona espera.» o «Contesta una vendedora; la Zona espera.» (la misma cuenta de `_controla_bot`: pausa de la vendedora vencida = Juan). Si el cliente escribió **también** por el QR después: «También escribió por el QR: por ahí se le puede contestar.» |
+| `cerrada` | «Ventana cerrada desde hace 5 h» (minutos, horas redondas, o días desde las 48 h) | vacía; con el ajuste de plantillas encendido y todos sus frenos limpios: «Se puede mandar una plantilla oficial.» |
+| `sin_chat_oficial` | ninguna (la pantalla no pinta nada) | — |
+
+  Si el chat oficial existe pero el cliente nunca le escribió: «Ventana cerrada: nunca le escribió al WhatsApp oficial».
+* **Dónde se ve.** La fila de la cola y la ficha traen `ventana_24h = {estado, cierra_a_las, cierra_en_minutos, etiqueta, nota,
+  texto}` (`dcasa.za.caso._za_fila`, de ahí `za_cola`, `za_tarjeta`, el cierre y la ráfaga). La pantalla pinta la insignia en
+  cada tarjeta (entre los datos y la línea del QR) y en la ficha (entre «lo esencial» y el turno); azul claro si está abierta,
+  gris neutro si está cerrada; sin amarillo y con noche (variables `--za-*`). Se refresca con la cola, cada 20 segundos.
+* **Plantillas: solo con el ajuste encendido.** Ajustes de Juan › «Plantillas del WhatsApp oficial» (`plantillas_oficiales_activas`,
+  **apagado de fábrica**: ni una palabra ni una consulta). Encendido, «se puede mandar una plantilla oficial» sale solo si se
+  cumplen los frenos del envío (`enviar_plantilla_oficial`), mirados **en lote para la página**: WhatsApp oficial encendido y
+  Worker configurado, que quepa una más en el tope del mes, que haya una plantilla aprobada, el caso abierto, la Zona sin
+  pausar, ninguna ficha del cliente con «No contactar», del equipo o que ya compró, un chat oficial de WhatsApp con mensajes
+  suyos y la ventana cerrada, y ninguna plantilla mandada desde su último mensaje. **No hay botón ni envío**: el envío sigue
+  siendo de la herramienta de la tanda 4 (que a su vez sigue apagada de fábrica).
+* **Herramientas MCP** (campo `ventana_24h = {estado, cierra_a_las, cierra_en_minutos, texto}`; el `texto` es una frase con la
+  etiqueta, quién contesta y si por el QR se le puede escribir, siempre de menos de 260 letras): `cola_de_ataque`, `ver_caso`,
+  `ficha_del_caso`, `estado_de_contacto`, `buscar_en_la_cola`, `novedades_de_la_zona` (esta no le pregunta al Worker, así que no
+  dice si por el QR se puede) y las que devuelven la fila del caso (`atender`, `devolver_al_asistente`). **Ninguna descripción
+  de herramienta cambió**: el catálogo pesa lo mismo; el campo se explica solo.
+* **Sin consultas de más por fila.** El lote de la página (`_za_lote_de_fila(casos, memoria)`) trae la hora, el horario y el
+  conjunto de casos con plantilla posible (una sola búsqueda de mensajes, y solo con el ajuste encendido); lo demás sale de los
+  dos chats que `_estado_de_contacto` ya leyó. `tests/test_ventana.py::TestLaVentanaNoSumaConsultasPorFila` mide que lo que la
+  etiqueta suma a la cola no crece con los casos (apagada y con las plantillas encendidas).
+* **Filtro «Ventana abierta / cerrada»: no se hizo (propuesta).** `FILTROS_DE_LA_COLA` lo comparten la cola, la ráfaga y el
+  enum de `cola_de_ataque` (catálogo de Brian) y una prueba de Chromium cuenta los once botones; sumarlo toca todo eso. Si el
+  dueño lo quiere, es un filtro más en `reglas.py`, `caso_api.py` y `formato.js`.
+* **Al desplegar:** nada de base de datos (ningún campo nuevo): basta actualizar el código y `-u dcasa_zona_ataque,dcasa_guia`
+  (la entrada nueva de la Guía). **Volver atrás:** `git revert` del commit; no queda ningún dato que deshacer.
+
 ## Riesgos
 
 * **Sin tope de personas nuevas y envío masivo desde el QR** es lo que más delata a un número (la guía del puente lo
