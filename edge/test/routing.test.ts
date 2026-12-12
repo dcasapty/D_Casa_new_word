@@ -173,6 +173,18 @@ describe("route", () => {
     }
   });
 
+  it("lleva «Entrar con Google» a Mi cuenta (/mi-cuenta/google) a Odoo, sin caché ni bloqueo", () => {
+    const rutas = ["/mi-cuenta/google/entrar", "/mi-cuenta/google/vuelta", "/mi-cuenta/google/vincular",
+      "/mi-cuenta/google/codigo", "/mi-cuenta/google/confirmar", "/mi-cuenta/google/cambiar", "/es/mi-cuenta/google/vuelta"];
+    for (const path of rutas) {
+      expect(isBlockedPath(path), path).toBe(false);
+      for (const method of ["GET", "HEAD", "POST"]) {
+        expect(route(u(path), method), `${method} ${path}`).toEqual({ kind: "origin", cacheable: false });
+        expect(rutaEstatica(u(path), method), `${method} ${path}`).toBeNull();
+      }
+    }
+  });
+
   it("no redirige otros hosts (p. ej. *.workers.dev)", () => {
     expect(route(u("/", "dcasa.cuenta.workers.dev"), "GET", "dcasapty.com").kind).toBe("origin");
   });
