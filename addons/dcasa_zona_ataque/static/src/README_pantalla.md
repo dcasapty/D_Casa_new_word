@@ -108,6 +108,16 @@ tarjeta (`o_za_ventana`, entre los datos y la línea del QR) y en la ficha (`o_z
 con las variables `--za-*` (ya tienen noche; sin amarillo). En el celular la de la ficha se esconde mientras está abierto «Descartar» o «Devolver al asistente» (esos paneles ya llenan la pantalla y la caja de escribir tiene que seguir a la vista: lo vigila `TestElCelularEnElNavegador`). Se refresca con la cola, cada 20 s. Pruebas:
 `tests/test_ventana_navegador.py`.
 
+### Filtros de la ventana y «Descartar» en la tarjeta (2026-12-12)
+
+* Los filtros `ventana_abierta` y `ventana_cerrada` (`FILTROS` en `formato.js`, mismas claves que `FILTROS_DE_LA_COLA` del
+  servidor) los resuelve el servidor con `ventana_estado` (`models/ventana_filtro.py`); la pantalla solo pinta las dos fichas
+  con su conteo. El orden de la cola no cambia.
+* Cada tarjeta de la lista trae a su lado un botón «Descartar» (`.o_za_tarjeta_descartar`, hermano de la tarjeta: no puede ir
+  dentro porque la tarjeta ya es un botón). Llama a `pantalla.descartarCaso(id)` → `za.abrir(id, { descartar: true })`: abre la
+  ficha y `ZaDetalle` despliega los motivos (`state.descartando`) al ver `za.descartarAlAbrir`. El descarte anula las
+  cotizaciones abiertas sin pagar del cliente (lo hace el servidor, `za_descartar`).
+
 ## Cómo se enchufa una función nueva
 
 Cada función (Resultados, Cerrar venta, Nuevo cliente, Ráfaga, Lote de hoy, Tres versiones…) vive en **su** componente

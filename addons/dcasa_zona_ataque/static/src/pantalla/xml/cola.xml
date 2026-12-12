@@ -73,7 +73,7 @@
                         <ul class="o_za_lista" role="list">
                             <t t-foreach="seccion.casos" t-as="caso" t-key="caso.id">
                                 <ZaTarjeta caso="caso" abierta="estaAbierta(caso)" nuevo="esNuevo(caso)"
-                                           maxPuntuacion="maxPuntuacion" alAbrir="props.alAbrir"/>
+                                           maxPuntuacion="maxPuntuacion" alAbrir="props.alAbrir" alDescartar="props.alDescartar"/>
                             </t>
                         </ul>
                     </section>
@@ -139,6 +139,12 @@
                     <span class="o_za_barra_llena" t-att-style="'width:' + anchoDeLaBarra + '%'"/>
                 </span>
                 <span class="visually-hidden" t-esc="puntuacionTexto"/>
+            </button>
+            <!-- «Descartar» a la vista en cada cliente (no hay que abrir el chat para encontrarlo): abre su ficha con los motivos desplegados; un toque en el motivo y queda. -->
+            <button type="button" class="o_za_tarjeta_descartar" t-att-data-caso="caso.id" t-on-click="descartar"
+                    t-att-aria-label="'Descartar a ' + caso.cliente.nombre" title="Descartar: no le interesa, compró en otro lado, número equivocado…">
+                <i class="fa fa-times-circle-o" aria-hidden="true"/>
+                <span>Descartar</span>
             </button>
         </li>
     </t>

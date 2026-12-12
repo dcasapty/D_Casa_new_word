@@ -425,10 +425,11 @@ class BrianHerramientasZona(models.AbstractModel):
     @herramienta(
         nombre='descartar_lead',
         descripcion='Descarta un cliente de la cola con un motivo rápido (no le interesa, compró en otro lado, número '
-                    'equivocado, duplicado u otro): cierra el caso, cancela lo que estaba programado y Juan deja de '
-                    'seguirlo. Si el motivo es claro (no_le_interesa o compro_en_otro_lado) y pones en la nota lo '
-                    'que el cliente dijo, se hace al instante (hasta 10 por hora). Con cualquier otro motivo, sin '
-                    'nota o pasado el tope, queda «por confirmar»: una persona lo permite.',
+                    'equivocado, duplicado u otro): cierra el caso, cancela lo que estaba programado, anula sus '
+                    'cotizaciones abiertas sin pagar (las de la Zona y las de Juan; quedan canceladas, no se borran) '
+                    'y Juan deja de seguirlo. Si el motivo es claro (no_le_interesa o compro_en_otro_lado) y pones en '
+                    'la nota lo que el cliente dijo, se hace al instante (hasta 10 por hora). Con cualquier otro '
+                    'motivo, sin nota o pasado el tope, queda «por confirmar»: una persona lo permite.',
         parametros={'caso_id': PARAM_CASO, 'motivo': {'type': 'string', 'enum': MOTIVOS, 'description': 'Por qué.'},
                     'nota': PARAM_NOTA},
         requeridos=['caso_id', 'motivo'],
@@ -438,7 +439,14 @@ class BrianHerramientasZona(models.AbstractModel):
     def _h_descartar_lead(self, caso_id, motivo, nota=None):
         caso = self._za_caso_para_herramienta(caso_id, abierto=True)
         resultado = self.env['dcasa.za.caso'].za_descartar(caso.id, motivo, nota)
-        return {'mensaje': 'Descartado: el caso se cerró y quedó en el libro.', **resultado}
+        mensaje = 'Descartado: el caso se cerró y quedó en el libro.'
+        if resultado['cotizaciones_anuladas']:
+            mensaje += (' Sus cotizaciones abiertas sin pagar quedaron anuladas (canceladas, no borradas): '
+                        + ', '.join(resultado['cotizaciones_anuladas']) + '.')
+        if resultado['cotizaciones_sin_anular']:
+            mensaje += (' No se anularon porque ya se estaban cobrando: '
+                        + ', '.join(f['numero'] for f in resultado['cotizaciones_sin_anular']) + '.')
+        return {'mensaje': mensaje, **resultado}
 
     @herramienta(
         nombre='pasar_a_persona',

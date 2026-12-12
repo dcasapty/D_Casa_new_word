@@ -60,3 +60,5 @@ from . import herramientas_za_plantillas
 from . import ventana
 # El filtro «Ventana de 24 horas: abierta / cerrada» (2026-12-12). Va después de la etiqueta de la ventana.
 from . import ventana_filtro
+# Descartar a un cliente anula sus cotizaciones abiertas sin pagar (2026-12-12). Va al final: usa el cobro de recotizar.
+from . import descarte_cotizaciones

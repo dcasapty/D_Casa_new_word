@@ -32,7 +32,7 @@
                 </t>
                 <t t-else="">
                     <section class="o_za_col_cola" aria-label="Clientes por seguir">
-                        <ZaCola alAbrir.bind="abrirCaso"/>
+                        <ZaCola alAbrir.bind="abrirCaso" alDescartar.bind="descartarCaso"/>
                     </section>
                     <section class="o_za_col_detalle" aria-label="El cliente">
                         <ZaDetalle t-if="hayDetalle" t-key="za.seleccionadoId" casoId="za.seleccionadoId"

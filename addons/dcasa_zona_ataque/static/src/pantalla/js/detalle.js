@@ -199,6 +199,16 @@ export class ZaDetalle extends Component {
                 clearTimeout(reloj);
             }
         });
+        // «Descartar» desde la tarjeta de la lista: la ficha se abre con los motivos a la vista (un toque y queda).
+        useEffect(() => {
+            if (this.za.descartarAlAbrir === this.props.casoId) {
+                this.za.descartarAlAbrir = null;
+                this.state.mas = false;
+                this.state.devolviendo = false;
+                this.state.descartando = true;
+                this.state.errorAccion = null;
+            }
+        }, () => [this.za.descartarAlAbrir]);
         // Cada vez que la cola se refresca, el chat y la ficha también (sin spinner, sin saltos).
         useEffect(() => {
             if (this.state.tarjeta) {

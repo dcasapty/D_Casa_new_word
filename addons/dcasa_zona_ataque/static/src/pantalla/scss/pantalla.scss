@@ -485,6 +485,31 @@
 
     .o_za_lista { display: flex; flex-direction: column; gap: 10px; }
 
+    // Cada cliente de la lista: la tarjeta (entera tocable) y, a su lado, «Descartar» siempre a la vista.
+    .o_za_item { display: flex; align-items: stretch; gap: 8px; }
+    .o_za_item > .o_za_tarjeta { flex: 1 1 0; width: auto; }
+    .o_za_tarjeta_descartar {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        width: 66px;
+        min-height: 44px;
+        border: 1px solid var(--za-mal-linea);
+        border-radius: var(--za-radio);
+        padding: 6px 4px;
+        background: var(--za-superficie);
+        color: var(--za-mal);
+        font-size: 0.72rem;
+        font-weight: 600;
+        line-height: 1.2;
+        transition: background-color var(--za-trans);
+        .fa { font-size: 1.15rem; }
+        &:hover { background: var(--za-mal-fondo); }
+    }
+
     // La tarjeta: blanca, con borde fino y esquinas generosas; entera tocable. La que acaba de contestar lleva un acento
     // azul de 4 px a la izquierda.
     .o_za_tarjeta {
