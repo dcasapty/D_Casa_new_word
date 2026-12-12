@@ -128,6 +128,8 @@ class TestEventosGA4Navegador(HttpCase):
             r = self._en_pagina(browser, """
                 const boton = document.querySelector(
                     '#add_to_cart, a#add_to_cart, .js_add_cart a.a-submit, #product_detail .a-submit');
+                // view_item sale cuando Odoo termina de pedir la información de la ficha (un poco después de cargar).
+                for (let i = 0; i < 60 && !eventos().some((e) => e[0] === 'view_item'); i++) { await esperar(100); }
                 const vista = eventos().filter((e) => e[0] === 'view_item');
                 if (boton) { boton.click(); await esperar(1500); }
                 return { hayBoton: !!boton, vista, eventos: eventos() };

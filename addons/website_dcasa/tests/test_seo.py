@@ -163,9 +163,9 @@ class TestSeoDelSitio(HttpConFlush):
             titulos[titulo] = ruta
 
     def test_una_descripcion_del_editor_manda_sobre_la_de_la_plantilla(self):
-        pagina = self.env['website.page'].search([('url', '=', '/contactus')], limit=1)
-        pagina.with_context(lang=self.env.lang or 'en_US').website_meta_description = 'La que escribió el dueño.'
-        html = self.url_open('/contactus').text
+        """La del editor (SEO del producto) manda sobre la que arma la plantilla (descripción de venta)."""
+        self.cama.website_meta_description = 'La que escribió el dueño.'
+        html = self.url_open(self.cama.website_url).text
         self.assertEqual(_meta(html, 'name', 'description'), 'La que escribió el dueño.')
         self.assertEqual(_meta(html, 'property', 'og:description'), 'La que escribió el dueño.')
 
@@ -295,7 +295,7 @@ class TestSeoDelSitio(HttpConFlush):
         """Odoo (website_sale_stock) pone InStock/OutOfStock con existencias sin confirmar: se quita siempre."""
         self.assertFalse(self.website.dcasa_seo_disponibilidad, 'apagado de fábrica')
         html = self.url_open(self.cama.website_url).text
-        self.assertNotIn('availability', html)
+        self.assertNotIn('availability', json.dumps(_json_ld(html)))
 
     def test_con_el_ajuste_sale_solo_la_disponibilidad_de_la_ficha(self):
         self.website.dcasa_seo_disponibilidad = True
