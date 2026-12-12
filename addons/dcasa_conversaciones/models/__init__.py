@@ -39,5 +39,8 @@ from . import horario_sitio
 # sale con
 # una y sus ajustes con el freno de dinero. Apagado de fábrica.
 from . import plantilla_meta, mensaje_plantilla, ajustes_plantillas
+# Grupos de contactos (compró / cotizó / solo escribió / sin contacto real), olas de invitación a Socios y el tablero
+# de solo lectura para Gerencia (2026-12-12, docs/CONTACTOS_LIMPIEZA.md). No envía nada.
+from . import contacto_grupos, contacto_ola, contacto_tablero, herramientas_contactos
 # Solo para el entorno de prueba.
 from . import ejemplos

@@ -2602,7 +2602,7 @@
    "categoria": "clientes",
    "grupo": "Clientes",
    "titulo": "Unir clientes que están repetidos",
-   "logras": "Ves los que parecen el mismo y los fusionas sin perder sus ventas.",
+   "logras": "Ves los que parecen el mismo (mismo celular, correo o cédula, o un nombre parecido), revisas qué tiene cada ficha y solo entonces los unes, sin perder sus ventas.",
    "destino": {
     "menu": "dcasa_contactos.menu_duplicados"
    },
@@ -2610,7 +2610,57 @@
    "palabras": [
     "repetidos",
     "fusionar",
-    "duplicado"
+    "duplicado",
+    "revisar y unir",
+    "nombre parecido",
+    "limpiar contactos"
+   ],
+   "nota": "Nada se une solo: «Revisar y unir» te muestra antes qué pasa con cada ficha, y lo que decidas queda en el Historial de limpieza de contactos. Si no son la misma persona, lo dices y no vuelven a salir."
+  },
+  {
+   "id": "grupos-contactos",
+   "categoria": "clientes",
+   "grupo": "Clientes",
+   "titulo": "Ver cuántos contactos compraron, cotizaron o solo escribieron",
+   "logras": "Ves, de solo lectura, cuántas fichas hay en cada grupo (compró, cotizó, solo escribió, sin contacto real), cuántas ya son socias y cuántas pidieron que no se les contacte.",
+   "nota": "Se pone al día cada noche; «Recalcular ahora» lo actualiza al momento. En la lista de Contactos también filtras y agrupas por estos grupos. No envía ningún mensaje.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_contactos_tablero"
+   },
+   "brian": "¿Cuántos contactos compraron y cuántos solo escribieron?",
+   "palabras": [
+    "grupos",
+    "contactos",
+    "compraron",
+    "cotizaron",
+    "solo escribieron",
+    "sin contacto",
+    "no contactar",
+    "socios",
+    "limpiar contactos",
+    "tablero"
+   ]
+  },
+  {
+   "id": "olas-invitacion",
+   "categoria": "clientes",
+   "grupo": "Clientes",
+   "titulo": "Preparar una ola para invitar a hacerse socios",
+   "logras": "Marcas, en tandas pequeñas, a quiénes se invitará a Socios: primero los que compraron, luego los que cotizaron y al final los que solo escribieron.",
+   "nota": "Solo marca, no envía nada: enviar la invitación (por qué canal y con qué texto) es otra decisión del dueño. Nunca entran quienes pidieron «No contactar», los que ya son socios ni los que ya están en otra ola, y una ola se puede deshacer.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_olas_invitacion"
+   },
+   "brian": "¿Qué olas de invitación a Socios hay preparadas?",
+   "palabras": [
+    "ola",
+    "olas",
+    "invitar",
+    "invitacion",
+    "socios",
+    "tanda",
+    "marcar contactos",
+    "preparar ola"
    ]
   },
   {
