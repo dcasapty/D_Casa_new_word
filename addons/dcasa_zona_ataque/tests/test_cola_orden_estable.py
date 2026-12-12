@@ -223,7 +223,7 @@ class TestElOrdenDeLaColaNoCambia(CasosDeLaCola):
         self.A, self.B = (self.caso('Grande', CRM.TIBIO, precio=1000.0, cantidad=4),
                           self.caso('Mediana', CRM.TIBIO, precio=2000.0))
         juntos = self.Caso.sudo().browse((self.A | self.B).ids)
-        self.assertAlmostEqual(juntos[1].puntuacion, 0.667 + 0.375, places=3)
+        self.assertAlmostEqual({c.id: c.puntuacion for c in juntos}[self.B.id], 0.667 + 0.375, places=3)
         self.env.invalidate_all()
         sola = self.Caso.sudo().browse(self.B.id)
         self.assertAlmostEqual(sola.puntuacion, 0.667 + 1.0, places=3)
@@ -253,17 +253,24 @@ class TestLaColaNoHaceConsultasDeMas(CasosDeLaCola):
             self.caso(f'Cliente {n:02d}', (CRM.FRIO, CRM.TIBIO, CRM.CALIENTE)[n % 3],
                       precio=100.0 * (n + 1) if n % 2 else None, cantidad=1 + n % 3, vence_en=n % 4 if n % 2 else None)
 
-    def test_las_consultas_no_crecen_con_los_casos_ni_con_las_filas_de_la_pagina(self):
+    def test_las_consultas_no_crecen_con_los_casos_abiertos(self):
         self.abrir(0, 6)
         self.consultas(3)   # las cachés de permisos y de vistas se llenan una vez
         con_pocos = self.consultas(3)
         self.abrir(6, 24)
         con_muchos = self.consultas(3)
-        pagina_grande = self.consultas(24)
         self.assertLessEqual(con_muchos - con_pocos, 2,
                              f'con 6 casos {con_pocos} consultas y con 24, {con_muchos}: crecen con los casos')
-        self.assertLessEqual(pagina_grande - con_muchos, 4,
-                             f'una página de 3 filas cuesta {con_muchos} consultas y una de 24, {pagina_grande}')
+
+    def test_la_pagina_no_pregunta_por_facturas_fila_por_fila(self):
+        """Antes cada fila de la página hacía su consulta de «ya compró» (100 filas = 100 consultas)."""
+        self.abrir(0, 12)
+        original = type(self.env['res.partner'])._dcasa_conv_ya_compro
+        with patch.object(type(self.env['res.partner']), '_dcasa_conv_ya_compro', autospec=True,
+                          side_effect=original) as pregunta:
+            filas = self.gerencia_za.za_cola('todos', limite=12)['casos']
+        self.assertEqual(len(filas), 12)
+        self.assertEqual(pregunta.call_count, 0, 'la página trae quién ya compró de golpe')
 
 
 @tagged('post_install', '-at_install')
