@@ -114,7 +114,7 @@ por las ventas en que intervenga**.
 > **Decisión del dueño, 2026-12-12 (reemplaza el reparto de la dueña del 2026-12-06):** la comisión de la Zona es
 > **ADITIVA**: la paga la empresa y **no se le quita nada a la vendedora** (su comisión, su bono por meta y sus puntos no
 > cambian). Ya no se divide ni existe «lo que le queda a la vendedora». Son **dos porcentajes directos de la venta neta** (sin
-> ITBMS, con el flete, con las devoluciones restadas): `comision_pct` = venta que la Zona **cerró por el chat** (y cuyo pago se
+> ITBMS, con el flete —hasta la fecha de [ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md), desde la cual el envío no cuenta—, con las devoluciones restadas): `comision_pct` = venta que la Zona **cerró por el chat** (y cuyo pago se
 > validó en la Zona) y `tienda_pct` = venta **en tienda de un cliente al que la Zona le escribió antes de pagar** («si pasó por
 > la Zona y luego pasó en la tienda, es porcentaje para la de la tienda y para la de la Zona, ya que ambos trabajaron ese
 > cliente»). El **bono por meta** de la Zona no tiene techo ni umbral (no tiene salario) y se mantiene. **Ventas web:** la
@@ -564,7 +564,7 @@ resultados_navegador,regla_del_mensaje}.py`.
   nunca antes; no se edita ni se borra): `comision_pct` (venta que la Zona cerró por el chat), `tienda_pct` (venta en tienda de
   un cliente al que la Zona le escribió antes de pagar; rótulo en Ajustes: «% para la Zona por ventas en tienda de clientes a
   quienes escribió (se suma; no se le quita a la vendedora)») y `bono_pct` (bono por meta, sin techo ni umbral). Los tres son
-  % DIRECTOS de la venta neta (sin ITBMS, con flete, devoluciones restadas); `reparto_pct` y `dividir_entrega` ya no se leen.
+  % DIRECTOS de la venta neta (sin ITBMS, con flete hasta la fecha de ENVIO_Y_COMISION.md y sin él desde ella, devoluciones restadas); `reparto_pct` y `dividir_entrega` ya no se leen.
   Cada venta calcula con las cifras de **cuando se registró su cobro** y las congela: una devolución usa esas mismas. Sin cifras
   (o sin el % de ese canal) no se calcula nada y nada falla. Lo que se debe es la **suma** del libro
   (`dcasa.za.comision.movimiento`, inmutable, en centavos; devoluciones y anulaciones restan con un asiento contrario con
@@ -596,7 +596,7 @@ resultados_navegador,regla_del_mensaje}.py`.
   justo después; `AR.ultimo_que_renueva`). Los recordatorios y envíos masivos que nadie contestó no renuevan nada: si no,
   bastaría escribirle a todos cada 29 días para quedarse con sus ventas. **Cambia la regla de «el último mensaje de la Zona»:
   pendiente del visto bueno de la dueña** (se revierte en una línea).
-* La base de la comisión **incluye el flete** (decidido por la dueña).
+* La base de la comisión **incluye el flete** (decidido por la dueña) **hasta la fecha de [ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md): desde ella (de fábrica, 2027-01-01) el envío no cuenta** (decisión del dueño, 2026-12-12; por la fecha del pago; lo ya acreditado no se recalcula).
 
 Preguntas que quedaron abiertas el 2026-12-07 y cómo las cerró el dueño el 2026-12-12: (1) y (2) ya no hay reparto con la vendedora
 (la comisión de la Zona se suma y no se le quita nada: «El pago a la Zona»); (3) la «cotización muerta» es la que ya estaba

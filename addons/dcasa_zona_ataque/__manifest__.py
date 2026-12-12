@@ -21,8 +21,8 @@ salida);
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
     'license': 'LGPL-3',
-    'depends': ['dcasa_base', 'dcasa_conversaciones', 'dcasa_sofia', 'dcasa_brian', 'dcasa_socios', 'dcasa_contactos',
-                'crm', 'sale_crm'],
+    'depends': ['dcasa_base', 'dcasa_invoice', 'dcasa_conversaciones', 'dcasa_sofia', 'dcasa_brian', 'dcasa_socios',
+                'dcasa_contactos', 'crm', 'sale_crm'],
     'data': [
         'security/za_security.xml',
         'security/ir.model.access.csv',

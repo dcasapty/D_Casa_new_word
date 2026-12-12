@@ -5056,6 +5056,30 @@
    ]
   },
   {
+   "id": "envio-no-cuenta-comision",
+   "categoria": "personal",
+   "grupo": "Bono por meta",
+   "titulo": "Decidir desde cuándo el envío no cuenta para la comisión ni la meta",
+   "logras": "En Ventas › Configuración › Envío y comisión ves la fecha desde la que el envío deja de contar para la comisión y para la meta, y la cambias. Una cama de 400 con 20 de envío cuenta 420 antes de esa fecha y 400 desde ella, para el bono por meta de las vendedoras, la Zona de Ataque, el programa de vendedores y la comisión del sitio web. De fábrica la fecha es el primero de enero de 2027. Se mira el día en que se completa el pago de la venta; una devolución sigue la regla de la venta que corrige.",
+   "nota": "Solo Gerencia y administradores la cambian; contabilidad la ve. Dejarla vacía apaga la regla: el envío vuelve a contar como siempre. Cada cambio rige desde mañana, queda escrito con quién y por qué, y no se edita: lo que ya se contó o se acreditó no se recalcula. La contadora debe revisar esta decisión.",
+   "destino": {
+    "menu": "dcasa_invoice.menu_envio_regla"
+   },
+   "palabras": [
+    "envio no cuenta",
+    "envio en la comision",
+    "envio en la meta",
+    "fecha del envio",
+    "comision sin envio",
+    "bono sin envio",
+    "interruptor del envio",
+    "420 o 400"
+   ],
+   "tambien": [
+    "vender"
+   ]
+  },
+  {
    "id": "envio-lugares-por-revisar",
    "categoria": "vender",
    "grupo": "Envíos",

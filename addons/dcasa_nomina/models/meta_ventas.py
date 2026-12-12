@@ -23,6 +23,13 @@ La regla, en palabras del jefe:
   vigencia la primera versión de las reglas de la comisión web (``_dcasa_online_desde``); lo cobrado antes de ese día
   cuenta como siempre, y también sus devoluciones. Sin esas reglas, nada cambia.
 
+* **El envío no cuenta** (decisión del dueño, 2026-12-12; ``dcasa_invoice.models.envio_comision`` y
+  docs/ENVIO_Y_COMISION.md): desde la fecha que fija Gerencia en Ventas › Configuración › Envío y comisión (de
+  fábrica 2027-01-01; vacía = el envío cuenta como siempre), lo cobrado cuenta SIN el envío: una cama de 400 con 20
+  de envío cuenta 400, no 420. Se mira el día del pago que completó la venta (el mismo que ya decide el mes en que
+  cuenta); la nota de crédito sigue la regla de la venta que corrige. Rige hacia adelante: un bono que ya entró en
+  una planilla no se recalcula.
+
 Las cifras (meta, porcentaje y el ritmo diario de guía) viven en «Meta de ventas» (Nómina › Configuración), con
 vigencia por mes: se cambian desde un mes en adelante, y un mes ya pagado no cambia.
 """
@@ -45,13 +52,27 @@ def fin_de_mes(mes):
     return mes + relativedelta(day=31)
 
 
-def total_sin_itbms(*grupos, factores=None):
+def total_sin_itbms(*grupos, factores=None, envios=None):
     """Lo cobrado sin ITBMS de unas facturas y notas (las notas restan: su monto ya viene en negativo).
 
     ``factores`` ({id: fracción}) deja pasar solo la parte que sí es de la vendedora: la de una factura que junta un
-    pedido online con otro de la tienda cuenta solo por lo de la tienda (``_lo_que_cuenta``)."""
+    pedido online con otro de la tienda cuenta solo por lo de la tienda (``_lo_que_cuenta``).
+
+    ``envios`` ({id: centavos}) es el envío que NO cuenta de cada documento (con su signo): se quita antes de aplicar
+    el factor. Vacío o sin el documento, cuenta todo, como siempre."""
     factores = factores or {}
-    return calculo.r2(sum(movimiento.amount_untaxed_signed * factores.get(movimiento.id, 1.0)
+    envios = envios or {}
+    return calculo.r2(sum((movimiento.amount_untaxed_signed - envios.get(movimiento.id, 0) / 100.0)
+                          * factores.get(movimiento.id, 1.0)
+                          for grupo in grupos for movimiento in grupo))
+
+
+def envio_que_no_cuenta(*grupos, factores=None, envios=None):
+    """Cuánto envío (sin ITBMS) se quitó de lo cobrado de esos documentos (lo que ``total_sin_itbms`` descuenta por
+    ``envios``): sale en el bono para que Gerencia y la contadora vean la cuenta."""
+    factores = factores or {}
+    envios = envios or {}
+    return calculo.r2(sum(envios.get(movimiento.id, 0) / 100.0 * factores.get(movimiento.id, 1.0)
                           for grupo in grupos for movimiento in grupo))
 
 
@@ -153,6 +174,11 @@ class DcasaNominaMetaBono(models.Model):
     meta = fields.Monetary('Meta', readonly=True)
     porcentaje = fields.Float('Bono (%)', readonly=True, digits=(5, 2))
     cobrado = fields.Monetary('Cobrado en el mes (sin ITBMS)', readonly=True)
+    envio_fuera = fields.Monetary(
+        'Envío que no cuenta', readonly=True,
+        help='Lo que se quitó de lo cobrado porque el envío no cuenta para la meta desde la fecha que fijó Gerencia '
+             '(Ventas › Configuración › Envío y comisión). Ya viene restado de «Cobrado en el mes». Cero: ese mes el '
+             'envío todavía contaba.')
     cumplio = fields.Boolean('Llegó a la meta', readonly=True)
     monto = fields.Monetary('Bono', readonly=True)
     factura_ids = fields.Many2many('account.move', 'dcasa_meta_bono_factura_rel', 'bono_id', 'move_id',
@@ -215,7 +241,7 @@ class DcasaNominaMetaBono(models.Model):
 
     @api.model
     def _lo_que_cuenta(self, user, company, hasta):
-        """Lo de ``user`` que ya cuenta hasta ``hasta`` (incluido): ``({factura: día}, {nota: día}, factores)``.
+        """Lo de ``user`` que ya cuenta hasta ``hasta`` (incluido): ``({factura: día}, {nota: día}, factores, envios)``.
 
         * Factura: suya (el «Vendedor»), publicada, no histórica y pagada completa desde que rige la primera meta; su
           día es el del pago completo. Se mira hasta MESES_ATRAS atrás (un apartado puede tardar).
@@ -223,10 +249,13 @@ class DcasaNominaMetaBono(models.Model):
           antes de completarse el pago, el del pago completo. La de una venta que nunca contó no resta.
         * Una venta online (``dcasa_base.models.venta_online``) cobrada desde que rige la regla no cuenta, ni la nota de
           crédito de esa venta. Si la factura junta un pedido online con otro de la tienda, cuenta solo la parte de la
-          tienda: ``factores`` ({id: fracción}) dice qué fracción de cada documento es de la vendedora."""
+          tienda: ``factores`` ({id: fracción}) dice qué fracción de cada documento es de la vendedora.
+        * El envío no cuenta desde la fecha que fija Gerencia (``dcasa.envio.regla``): ``envios`` ({id: centavos}) dice
+          cuánto envío (sin ITBMS, con su signo) se quita de cada documento. Se mira el día del pago que completó la
+          venta; una nota de crédito sigue la regla de la venta que corrige (el día de ESA venta, no el de la nota)."""
         inicio = self.env['dcasa.nomina.meta.regla']._inicio(company)
         if not inicio or hasta < inicio:
-            return {}, {}, {}
+            return {}, {}, {}, {}
         Move = self.env['account.move'].sudo()
         tope = hasta.replace(day=1) - relativedelta(months=MESES_ATRAS)
         comun = [('state', '=', 'posted'), ('company_id', '=', company.id)]
@@ -265,6 +294,8 @@ class DcasaNominaMetaBono(models.Model):
                 if parte_online(factura):
                     factores[factura.id] = 1.0 - parte_online(factura)
         notas = {}
+        dia_de_regla = {}       # el día con que una nota mira la regla del envío: el de la venta que corrige
+        venta_de = {}
         for nota in directas | Move.browse(list(aplicadas)):
             if nota.state != 'posted' or nota.company_id != company or nota.date > hasta:
                 continue
@@ -275,14 +306,30 @@ class DcasaNominaMetaBono(models.Model):
             dia = max(nota.date, *[contada(v) for v in propias])
             if dia <= hasta:
                 notas[nota] = dia
+                dia_de_regla[nota.id], venta_de[nota.id] = contada(propias[0]), propias[0]
                 if parte_online(propias[0]):
                     factores[nota.id] = 1.0 - parte_online(propias[0])
-        return cuentan, notas, factores
+        return cuentan, notas, factores, self._envio_que_no_cuenta(company, cuentan, notas, dia_de_regla, venta_de)
+
+    @api.model
+    def _envio_que_no_cuenta(self, company, cuentan, notas, dia_de_regla, venta_de):
+        """``{id: centavos}``: el envío (sin ITBMS, con el signo del documento) que NO cuenta de cada factura y nota que
+        cuenta, según la regla de la empresa en el día del pago que completó la venta. Una nota mira el día de la venta
+        que corrige. Sin documentos con envío (o con la regla apagada ese día), vacío: todo cuenta como siempre."""
+        regla = self.env['dcasa.envio.regla']._regla(company)
+        facturas = self.env['account.move'].sudo().browse([f.id for f, dia in cuentan.items() if regla.fuera(dia)])
+        envios = {mid: centavos for mid, centavos in facturas._dcasa_envio_centavos().items() if centavos}
+        for nota in notas:
+            if regla.fuera(dia_de_regla.get(nota.id)):
+                centavos = nota.sudo()._dcasa_envio_de_nota(venta_de[nota.id])
+                if centavos:
+                    envios[nota.id] = centavos
+        return envios
 
     @api.model
     def _del_mes(self, empleado, user, mes, company, hasta=None):
         """Lo que cuenta para el bono de ``empleado`` en ``mes`` (hasta ``hasta``): ``({factura: día}, {nota: día},
-        factores)`` (``factores``: ver ``_lo_que_cuenta``).
+        factores, envios)`` (``factores`` y ``envios``: ver ``_lo_que_cuenta``).
 
         Cada venta y cada nota cuenta una sola vez: en el mes de su día o, si ese mes ya está cerrado para esta persona
         (su bono ya entró en una planilla), en el primer mes abierto después. Lo que ya está en un bono cerrado no
@@ -300,9 +347,9 @@ class DcasaNominaMetaBono(models.Model):
                 cuenta_en += relativedelta(months=1)
             return cuenta_en == mes
 
-        cuentan, notas, factores = self._lo_que_cuenta(user, company, hasta)
+        cuentan, notas, factores, envios = self._lo_que_cuenta(user, company, hasta)
         return ({f: d for f, d in cuentan.items() if f not in ya_contado and de_este_mes(d)},
-                {n: d for n, d in notas.items() if n not in ya_contado and de_este_mes(d)}, factores)
+                {n: d for n, d in notas.items() if n not in ya_contado and de_este_mes(d)}, factores, envios)
 
     # ------------------------------------------------------------------
     # El bono de un mes
@@ -320,12 +367,13 @@ class DcasaNominaMetaBono(models.Model):
         user = empleado.user_id or bono.user_id
         if not regla or not user:
             return bono
-        facturas, notas, factores = self._del_mes(empleado, user, mes, company)
-        total = total_sin_itbms(facturas, notas, factores=factores)
+        facturas, notas, factores, envios = self._del_mes(empleado, user, mes, company)
+        total = total_sin_itbms(facturas, notas, factores=factores, envios=envios)
         cumplio = total >= regla.meta_mensual
         valores = {
             'user_id': user.id, 'regla_id': regla.id, 'meta': regla.meta_mensual,
             'porcentaje': regla.porcentaje, 'cobrado': total, 'cumplio': cumplio,
+            'envio_fuera': envio_que_no_cuenta(facturas, notas, factores=factores, envios=envios),
             'monto': calculo.porcentaje(total, regla.porcentaje) if cumplio else 0.0,
             'factura_ids': [fields.Command.set([f.id for f in facturas])],
             'nota_ids': [fields.Command.set([n.id for n in notas])],
@@ -380,8 +428,8 @@ class DcasaNominaMetaBono(models.Model):
         regla = self.env['dcasa.nomina.meta.regla']._vigente(mes, company)
         if not regla:
             return None
-        facturas, notas, factores = self._del_mes(empleado, user, mes, company, hasta=hoy)
-        cobrado = max(total_sin_itbms(facturas, notas, factores=factores), 0.0)
+        facturas, notas, factores, envios = self._del_mes(empleado, user, mes, company, hasta=hoy)
+        cobrado = max(total_sin_itbms(facturas, notas, factores=factores, envios=envios), 0.0)
         cumplio = cobrado >= regla.meta_mensual
         avance_real = int(round(cobrado / regla.meta_mensual * 100.0))
         nombre_mes = format_date(mes, 'MMMM', locale='es')

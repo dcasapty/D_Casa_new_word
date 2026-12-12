@@ -22,12 +22,20 @@ pago); si lo escribió un agente de IA o Juan en modo Zona, a la persona del cas
 * ``origen`` y ``forma``: si la Zona lo consiguió por su cuenta o si hizo todo el recorrido (Juan → vendedora → ventana
   perdida → zona roja → compró); el recorrido viene de ``dcasa.za.ruta``.
 * La atribución NUNCA hace fallar un cobro: quien la llama la envuelve en un savepoint (ver ``atribucion_move.py``).
+* **El envío no cuenta para la comisión ni para el bono** desde la fecha que fija Gerencia (decisión del dueño,
+  2026-12-12; ``dcasa.envio.regla`` en ``dcasa_invoice``, docs/ENVIO_Y_COMISION.md): al atribuir la venta se mira la
+  regla con el día del pago (``pagada_el``) y, si el envío ya no cuenta, se guarda cuánto envío trae la factura
+  (``envio_centavos``) y cuánto de lo devuelto era envío (``devuelto_envio_centavos``). ``_comision_base_centavos``
+  es lo que cuenta para la comisión. Lo atribuido antes de la fecha queda como estaba (envío en cero). «Dólares
+  vendidos» y los demás números de Resultados siguen siendo la venta completa, con el flete: cambian solo la
+  comisión y el bono.
 """
 import logging
 from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
+from odoo.addons.dcasa_invoice.models.envio_comision import repartir_sin_envio
 from odoo.exceptions import UserError
 
 from . import atribucion_reglas as AR
@@ -85,6 +93,15 @@ class ZaAtribucion(models.Model):
     ventana_hasta = fields.Date('Valía hasta', readonly=True)
     neto_centavos = fields.Integer('Venta neta (centavos)', readonly=True, help='Sin ITBMS.')
     devuelto_centavos = fields.Integer('Devuelto (centavos)', readonly=True)
+    envio_centavos = fields.Integer(
+        'Envío que no cuenta para la comisión (centavos)', readonly=True,
+        help='Cuánto envío (sin ITBMS) trae la factura cuando, el día del pago, el envío ya no contaba para la '
+             'comisión (Ventas › Configuración › Envío y comisión). Cero: el envío contó como siempre (venta '
+             'pagada antes de esa fecha) o la factura no lleva envío. Se guarda al atribuir y no se recalcula.')
+    devuelto_envio_centavos = fields.Integer(
+        'Envío devuelto (centavos)', readonly=True,
+        help='La parte de lo devuelto (notas de crédito) que era envío. Solo se anota si el envío no contaba para '
+             'la comisión de esta venta: devolver el envío no le resta nada a la comisión.')
     neto_final_centavos = fields.Integer('Neta menos devoluciones (centavos)', compute='_compute_neto_final',
                                          store=True, index=True)
     neto = fields.Float('Venta neta', compute='_compute_montos', digits=(12, 2))
@@ -147,6 +164,16 @@ class ZaAtribucion(models.Model):
             # para que ninguna suma de esta columna pueda contarlas por descuido.
             venta.neto_final_centavos = max(0, venta.neto_centavos - venta.devuelto_centavos) \
                 if venta.estado == 'activa' else 0
+
+    def _comision_base_centavos(self):
+        """Sobre qué se calcula la comisión y el bono: la venta neta SIN ITBMS, sin el envío cuando ya no cuenta, y con
+        lo devuelto restado (de lo devuelto, el envío que nunca contó no resta). Sin envío fuera de la base es
+        exactamente ``neto_final_centavos`` (como siempre). Solo la venta ACTIVA vale dinero."""
+        self.ensure_one()
+        if self.estado != 'activa':
+            return 0
+        return max(0, (self.neto_centavos - self.envio_centavos)
+                   - (self.devuelto_centavos - self.devuelto_envio_centavos))
 
     @api.depends('neto_centavos', 'devuelto_centavos', 'neto_final_centavos')
     def _compute_montos(self):
@@ -488,6 +515,7 @@ class ZaAtribucion(models.Model):
             return self.browse()
         ordenes = self._ordenes_de(move)
         dia_de_pago = self._dia_de_cobro(move)
+        envio = self._envio_que_no_cuenta(move, dia_de_pago, neto)
         cobrada_en = fields.Datetime.now() if en_vivo else self._momento_del_cobro(move)
         limite = self._limite_del_pago(dia_de_pago, cobrada_en)
         validos, sin_mensaje = [], []
@@ -531,7 +559,9 @@ class ZaAtribucion(models.Model):
             'partner_id': move.commercial_partner_id.id, 'persona_id': persona.id or False,
             'vendedora_id': vendedora.id or False, 'origen': caso.origen, 'canal_de_compra': canal, 'via': via,
             'pagada_el': dia_de_pago, 'neto_centavos': neto, 'recupera_cotizacion': recupera, 'regla_mensaje': True,
-            'cobrada_en': cobrada_en, 'devuelto_centavos': self._devuelto_de(move, neto), **datos})
+            'cobrada_en': cobrada_en, 'envio_centavos': envio, **dict(zip(
+                ('devuelto_centavos', 'devuelto_envio_centavos'), self._devuelto_y_envio_de(move, neto, envio),
+                strict=True)), **datos})
         atribucion._anotar_la_venta(ordenes, move)
         atribucion._calcular_comision_segura()
         atribucion._pedir_el_aviso()
@@ -566,6 +596,14 @@ class ZaAtribucion(models.Model):
         """Lo que las notas de crédito publicadas de la factura ya devolvieron (sin ITBMS), sin pasar de lo vendido.
         Cuentan las notas hechas desde la factura («Revertir») por completo y las notas SUELTAS (sin
         ``reversed_entry_id``) en la proporción en que se conciliaron contra esta factura."""
+        return self._devuelto_y_envio_de(move, neto)[0]
+
+    @api.model
+    def _devuelto_y_envio_de(self, move, neto, envio=0):
+        """``(devuelto, devuelto_envio)`` en centavos: lo devuelto de ``_devuelto_de`` y, si el envío de esta venta no
+        cuenta para la comisión (``envio`` > 0), cuánto de eso era envío. Una nota que se aplicó solo en parte devuelve
+        también solo esa parte de su envío (``repartir_sin_envio``: la parte sin envío y la del envío suman SIEMPRE lo
+        devuelto de esa nota). Nunca pasa de lo devuelto ni del envío de la venta."""
         move = move.sudo()
         notas = {}
         for nota in move.reversal_move_ids.filtered(lambda n: n.state == 'posted' and n.move_type == 'out_refund'):
@@ -581,7 +619,23 @@ class ZaAtribucion(models.Model):
             total = abs(nota.amount_total_signed)
             notas[nota.id] = (nota, min(1.0, monto / total) if total else 0.0)
         devuelto = sum(a_centavos(nota.amount_untaxed_signed * parte) for nota, parte in notas.values())
-        return min(neto, devuelto)
+        devuelto_envio = 0
+        if envio:
+            for nota, parte in notas.values():
+                total_nota = a_centavos(nota.amount_untaxed_signed)
+                de_la_nota = a_centavos(nota.amount_untaxed_signed * parte)
+                devuelto_envio += repartir_sin_envio(
+                    de_la_nota, total_nota, abs(nota._dcasa_envio_de_nota(move)))[1]
+        return min(neto, devuelto), min(devuelto_envio, devuelto, envio)
+
+    @api.model
+    def _envio_que_no_cuenta(self, move, dia_de_pago, neto):
+        """Cuánto envío (centavos, sin ITBMS) de ``move`` no cuenta para la comisión según la regla de la empresa el día
+        del pago (``dcasa.envio.regla``): cero si ese día el envío todavía contaba, si la factura no lleva envío o si la
+        regla está apagada. Nunca pasa de lo vendido."""
+        if not self.env['dcasa.envio.regla']._regla(move.company_id).fuera(dia_de_pago):
+            return 0
+        return min(neto, abs(move.sudo()._dcasa_envio_centavos()[move.id]))
 
     def _seguro(self, que, hacer):
         """Cada cosa que se anota de una venta va aparte: si una falla (una orden bloqueada, un caso raro), las demás y
@@ -637,11 +691,12 @@ class ZaAtribucion(models.Model):
         cuántas cambió."""
         cambiadas = 0
         for venta in self.sudo().filtered(lambda v: v.estado in ('activa', 'sin_mensaje') and v.move_id):
-            devuelto = self._devuelto_de(venta.move_id, venta.neto_centavos)
-            if devuelto == venta.devuelto_centavos:
+            devuelto, devuelto_envio = self._devuelto_y_envio_de(
+                venta.move_id, venta.neto_centavos, venta.envio_centavos)
+            if (devuelto, devuelto_envio) == (venta.devuelto_centavos, venta.devuelto_envio_centavos):
                 continue
             cambiadas += 1
-            venta.write({'devuelto_centavos': devuelto})
+            venta.write({'devuelto_centavos': devuelto, 'devuelto_envio_centavos': devuelto_envio})
             if venta.estado == 'sin_mensaje':
                 continue
             if devuelto >= venta.neto_centavos:
