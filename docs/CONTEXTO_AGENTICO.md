@@ -2820,3 +2820,28 @@ Detalle y dónde vive cada una en el código: [CHOFERES.md](CHOFERES.md).
 El correo «robots 41 %» **no era un ataque:** ese día fue el de menos tráfico (por eso subió el porcentaje); una sola ubicación de Panamá hacía el 59 % de las solicitudes porque el panel de Conversaciones estaba abierto en varias
 pantallas de la tienda (de ahí el arreglo del sondeo con la pestaña escondida). El plan de Cloudflare es gratis (el correo decía «Pro»), el 87 % de las solicitudes no se guarda en caché (las atiende el Worker) y Cloudflare **ya
 comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF (unos 230 KB).
+
+## Lo que enseñaron la auditoría a fondo y la tanda 6 (2026-12-12)
+
+- **Una prueba que no está importada nunca corre.** Odoo solo corre los `test_*` de los archivos que `tests/__init__.py` importa, y solo los definidos en la propia clase (una clase que los hereda
+  necesita `allow_inherited_tests_method = True`, o corre cero sin avisar). Dos casos reales: `test_cola_ya_escritos.py` (6 pruebas, del arreglo «Por prioridad no muestra arriba a los ya escritos»)
+  y las 22 de «Cama + colchón» (`test_combo_web_selector.py` y `test_combo_web_navegador.py`), que escondían una **regresión pública en producción**. Desde ahora `scripts/tests/test_todas_las_pruebas_se_cargan.py`
+  (corre en el job de lint, sin Odoo) falla si un `test_*.py` con pruebas no lo importa ningún `tests/__init__.py`; la lista `PENDIENTES` quedó vacía. Todo archivo de pruebas nuevo se importa en el mismo commit.
+- **«Vender sin existencias» está encendido en los 621 productos del catálogo** (a propósito: `catalogo.py`, «existencias sin confirmar»). Entonces `_is_sold_out()` de la tienda es siempre falso y la regla
+  «un colchón agotado no se ofrece» de la propuesta B no se activaba: la ficha ofrecía «Cama + colchón» con el colchón en cero (las Queen 070QBK, 805QBE y 805QBK de Reyes). El arreglo
+  (`_dcasa_combo_web_agotado`: `_is_sold_out()` **o** `free_qty <= 0` en un colchón) usa la misma cuenta que la etiqueta «Agotado» de la ficha y el panel «Armar combo». Moraleja: «agotado» en D'CASA es `free_qty`, nunca solo la regla de la tienda.
+- **Medir lo que la Zona provocó, no lo que le cae encima.** La primera regla de atribución anclaba la ventana en el pase a la zona roja: la pantalla Resultados mostró 4 ventas ($566.95, todas en tienda) de las 2,033 que
+  «le pasaron», y **0 de esas 4 estaban entre los 52 clientes a quienes la Zona sí escribió**: eran clientes que compraron solos. Una comisión sobre eso paga por ventas que nadie provocó. Regla vigente (decisión del dueño, 2026-12-12):
+  solo cuenta lo pagado **después de un mensaje de la Zona** (antes del fin del día de pago), con web sin comisión, comisión aditiva (nada se le quita a la vendedora: su bono por meta y sus puntos siguen igual) y lo no atribuido a la vista
+  en «Compraron sin que la Zona les escribiera». La comparación «antes y con la Zona» tiene que ser por **semanas completas** (el 2–6 dic incluía sábado y domingo y el 7–11 solo lunes a viernes: −10.8 % que no probaba nada).
+- **Una prueba con reloj falla a cierta hora.** La integración Odoo + Juan abría el horario laboral hasta las 23:58:48 (`escena.ts`, `horario_fin: 23.98`) y el CI de la noche del 11 dic corrió a las 23:59:24: cuatro pruebas rojas sin
+  que el código tuviera nada. Odoo exige `horario_fin < 24`, así que no se puede abrir «las 24 horas»: se usa 23.9999. Las pruebas que dependen de la hora actual se escriben para correr a cualquier hora (o con la hora inyectada).
+  Antes de repetir un trabajo rojo de CI hay que leer el registro y poder decir **por qué** (aquí, la hora en el registro); un rojo sin causa comprobada nunca es «un flake».
+- **Dos ramas que tocan la misma función chocan donde menos se espera.** La firma sin asistentes (`firmas`) y el arreglo de rendimiento (`personas`, buscar una vez por página) editaban `_za_firma_de`: se unieron aceptando los dos parámetros
+  y buscando ambos en `_za_lote_de_fila`. Al unir ramas de agentes, correr una prueba dirigida de lo que las dos tocan antes de lanzar el CI de 2 horas.
+- **Peso del repositorio y de los agentes.** `fuentes/` (992 MB de fotos originales ya subidas a R2 y al panel) hacía que cada copia de trabajo de un agente pesara 1.1 GB: con unas 38 copias se llenó el disco del contenedor.
+  Salió del repositorio con su índice (`fuentes/ARCHIVADO.tsv`) y notas por carpeta; la historia de git no se reescribió. Los agentes borran sus worktrees y bases `agente_*` al terminar.
+- **Autorización escrita con hora de corte.** El dueño dejó dicho «si todo está listo, tíralo esta noche; si a las 3 de la mañana sigue fallando, déjalo para la siguiente noche». Se anota la regla en el estado de la sesión, se arma un recordatorio
+  a la hora de corte y se prepara en paralelo la segunda entrega sobre una rama aparte, para que **el commit probado sea idéntico al que se despliega** (nada nuevo se une a la rama candidata mientras se prueba).
+- **Los agentes reportan; la decisión es de quien la tomó.** Las preguntas que dejaron los agentes (filtro «Ventana abierta/cerrada», si «Contesta Juan» avisa cuando Juan está apagado, quién cobra si dos personas escribieron, si un «cerrado» sin mensaje cobra)
+  quedan como preguntas para el dueño en PRIORIDADES; no se contestan por él.
