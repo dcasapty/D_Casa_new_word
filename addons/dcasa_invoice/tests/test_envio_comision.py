@@ -156,13 +156,13 @@ class TestEnvioComision(TransactionCase):
     def test_lo_guardado_no_se_edita_ni_se_borra(self):
         gerente = new_test_user(self.env, login='envio_regla_gerente2', groups=GERENCIA)
         regla = self.Regla.with_user(gerente).create({'fecha_desde': date(2028, 1, 1), 'motivo': 'prueba'})
-        with self.assertRaises(AccessError):
+        with self.assertRaises(UserError):          # el código lo frena antes que el permiso: dice por qué
             regla.with_user(gerente).write({'fecha_desde': date(2029, 1, 1)})
-        with self.assertRaises(AccessError):
-            regla.with_user(gerente).unlink()
-        with self.assertRaises(AccessError):        # tampoco un administrador: ni editar ni borrar
+        with self.assertRaises(UserError):          # tampoco un administrador
             regla.with_user(new_test_user(self.env, login='envio_regla_admin3', groups=ADMIN)).write(
                 {'fecha_desde': date(2029, 1, 1)})
+        with self.assertRaises(AccessError):        # nadie tiene permiso de borrar
+            regla.with_user(gerente).unlink()
         self.assertEqual(regla.fecha_desde, date(2028, 1, 1))
 
     def test_solo_gerencia_y_administradores_la_guardan_y_contabilidad_la_ve(self):
