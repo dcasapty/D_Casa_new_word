@@ -117,7 +117,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 | Qué ve cada rol | [PERMISOS.md](PERMISOS.md) |
 | La Zona de Ataque (seguimiento, firma, frenos, cola) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) · [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) · [JUAN_PUENTE.md](JUAN_PUENTE.md) |
 | Los choferes («Mis entregas», avisos, cuentas) | [CHOFERES.md](CHOFERES.md) |
-| Qué ramas hay y cuáles se pueden borrar | [PRIORIDADES.md](PRIORIDADES.md) › «Limpieza que necesita su visto bueno» |
+| Qué ramas hay y cuáles se pueden borrar | [PRIORIDADES.md](PRIORIDADES.md) › «Limpieza de ramas» (en «Lo que falta de la dueña») |
 | Cómo hablar con Brian y qué puede hacer | [BRIAN.md](BRIAN.md) |
 | Todo lo demás | [README.md](README.md) (índice de `docs/`) |
 
@@ -144,11 +144,11 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   A1 correctitud y seguridad (`au-correctitud`), A2 rendimiento y memoria (`au-rendimiento`), A3 calidad de código (`au-calidad`), A4 repo y docs
   (`au-docs`, esta entrada) y A5 lecciones del repositorio de la dueña «agents-office» (solo lee). Quien arregla lo hace con prueba y en commits chicos;
   lo grande o dudoso queda como hallazgo con `archivo:línea` y gravedad. **El resultado de cada una lo anota quien las une**: aquí no se repite.
-- **Qué dejó A4:** el inventario de ramas (propuesta de borrado en [PRIORIDADES.md](PRIORIDADES.md) › «Limpieza que necesita su visto bueno»; no se
+- **Qué dejó A4:** el inventario de ramas (propuesta de borrado en [PRIORIDADES.md](PRIORIDADES.md) › «Limpieza de ramas»; no se
   borró ninguna), cinco documentos que ya cumplieron su papel pasaron a [historico/](historico/README.md), esta bitácora, PRIORIDADES, CONTEXTO_AGENTICO
-  y el índice al día, y se trajeron a `main` los documentos de tres ramas viejas (`claude/nifty-keller-k8rcmz`, `claude/sleepy-wozniak-4mv2ao` y
-  `claude/zealous-volta-prem3x`) que nunca llegaron. Las entradas viejas de esta bitácora (hasta el 2026-12-06) se resumieron en una línea y su texto
-  completo está en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
+  y el índice al día, y se trajeron los documentos de tres ramas viejas (`claude/nifty-keller-k8rcmz`, `claude/sleepy-wozniak-4mv2ao` y
+  `claude/zealous-volta-prem3x`) que nunca llegaron. Las entradas viejas de esta bitácora (del 2026-12-10 hacia atrás) se resumieron en una línea y su
+  texto completo está en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 - **Cómo sube la entrega completa (si queda lista):** la receta de §3 con los ajustes de abajo (PR con ` [skip ci]`, `app_version` = el commit PROBADO,
   el digest del resumen del job de staging, `git merge -s ours origin/main` antes de abrir el PR). Después: borrar las ramas de la lista (con su «sí»),
   integrar la tanda 5 y la 4-B en otra entrega (otro CI) y pasar a la lista de la dueña.
