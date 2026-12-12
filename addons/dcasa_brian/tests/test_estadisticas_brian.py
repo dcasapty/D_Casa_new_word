@@ -2,11 +2,17 @@
 forma de pago), Valor del inventario y Movimientos (2026-10-22 y 2026-11-02)."""
 from datetime import date
 
+from freezegun import freeze_time
+
 from odoo import Command
 from odoo.tests import TransactionCase, tagged
 
+from .common import MEDIODIA_EN_PANAMA
+
 
 @tagged('post_install', '-at_install')
+# «Hoy» de la preparación y «hoy» de cada prueba son el mismo día aunque corran cerca de la medianoche de Panamá.
+@freeze_time(MEDIODIA_EN_PANAMA)
 class TestEstadisticasBrian(TransactionCase):
 
     @classmethod

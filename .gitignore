@@ -27,3 +27,4 @@ node_modules
 .claude/worktrees/
 capturas_portada/
 capturas_hero/
+.claude/odoo-timesheet/

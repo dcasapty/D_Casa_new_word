@@ -1,7 +1,11 @@
 """Base común de los tests del núcleo de Brian: usuarios, herramientas de prueba y proveedor 'prueba'."""
 import os
+from contextlib import contextmanager
 from unittest.mock import patch
 
+from freezegun import freeze_time
+
+from odoo import fields
 from odoo.addons.dcasa_brian.models import proveedores
 from odoo.addons.dcasa_brian.models.registro import BrianError, herramienta
 from odoo.tests.common import TransactionCase
@@ -68,6 +72,22 @@ def _h_eliminar_prueba(self, modelo=None, campos=None):
 HERRAMIENTAS_PRUEBA = {f.__name__: f for f in (
     _h_prueba_leer, _h_prueba_crear_contacto, _h_prueba_sensible, _h_prueba_abrir, _h_prueba_admin, _h_prueba_falla,
     _h_prueba_texto_externo, _h_eliminar_prueba)}
+
+
+# El mediodía de un miércoles en Panamá (17:00 UTC): lejos de la medianoche de Panamá (05:00 UTC).
+MEDIODIA_EN_PANAMA = '2026-12-09 17:00:00'
+
+
+@contextmanager
+def reloj_fijo(instante=MEDIODIA_EN_PANAMA):
+    """Fija el reloj de la prueba: Python (``freeze_time``) y también la hora de la BASE DE DATOS que se pone en
+    ``create_date`` (``cr.now()``, que ``freeze_time`` no congela: es la hora de inicio de la transacción).
+
+    Sin esto, una prueba que cuenta «lo de hoy» (acciones de hoy, consumo de hoy…) mezcla dos relojes: las filas salen
+    con la hora de la base de datos y «hoy» con la de Python. Si la medianoche de Panamá (05:00 UTC) cae entre una y
+    otra, la prueba falla sin que nada esté roto. Aquí los dos relojes son uno solo. Sirve también de decorador."""
+    with freeze_time(instante), patch('odoo.sql_db.BaseCursor.now', lambda cursor: fields.Datetime.now()):
+        yield
 
 
 class BrianCase(TransactionCase):

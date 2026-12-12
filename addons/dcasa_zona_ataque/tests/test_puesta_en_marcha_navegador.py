@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from odoo import api
 from odoo.tests import new_test_user, tagged
+from odoo.tools import mute_logger
 
 from .test_pantalla_comun import GERENTE, PERSONA, URL, VENDEDORA, PantallaCase
 from .test_resultados_navegador import con_pantalla
@@ -359,7 +360,8 @@ class TestElAvisoEnLaPantallaDeTrabajo(PuestaCase):
         self.cliente('Cliente sin puesta', persona=self.persona)
         def rota(_self):
             raise RuntimeError('se rompió')
-        with patch.object(type(self.Caso), 'za_puesta_en_marcha', api.model(rota)):
+        # La falla es a propósito: el servidor deja una línea ERROR en «odoo.http» y scripts/test.sh la contaría como un fallo.
+        with patch.object(type(self.Caso), 'za_puesta_en_marcha', api.model(rota)), mute_logger('odoo.http'):
             self.puesta("""
                 await esperar(() => tarjetas().length === 1, 'la tarjeta');
                 await pausa(800);

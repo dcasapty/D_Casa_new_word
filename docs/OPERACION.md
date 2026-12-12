@@ -1230,11 +1230,18 @@ marcado, **«Cambiar colchón»**: los colchones del combo (del más barato al m
   lo dice («El combo es 1 cama y 1 colchón. ¿Quieres más? Cámbialo en el carrito.»); con «Solo la cama» sigue como
   siempre (con más de una, el botón dice «Agregar N camas», sin monto). El servidor ignora cualquier cantidad que mande el
   navegador al combo.
-- **Colchón agotado** (la misma regla con que la tienda vende, `_is_sold_out`: un producto que se puede vender sin
-  existencias nunca sale «agotado»). La lista **solo ofrece colchones con existencias**; si el destacado se agotó pero hay
-  otros del combo, el combo sigue con el más barato disponible y su precio y ahorro reales. Si **ninguno** tiene
-  existencias, no se ofrece «Cama + colchón»: sale «Los colchones de este combo están agotados por ahora.» y queda «Solo
-  la cama». Si el combo no se agrega por otra razón (colchones sin publicar), lo dice sin culpar al inventario.
+- **Colchón agotado** (corregido el 2026-12-12). Un colchón está agotado si **no queda una sola unidad libre** (existencias
+  menos lo reservado; es la cuenta de la etiqueta «Agotado» de la ficha y del panel «Armar combo») **o** si la regla de
+  la tienda para vender (`_is_sold_out`) lo da por agotado. Antes solo valía la segunda, y como el catálogo se cargó con
+  «Vender sin existencias» encendido (existencias sin confirmar), un colchón con cero unidades se ofrecía igual en
+  «Cama + colchón» (se vio con la cama Queen cuyo único colchón de combo estaba en cero). La lista **solo ofrece colchones
+  con unidades**; si el destacado se agotó pero hay otros del combo, el combo sigue con el más barato disponible y su
+  precio y ahorro reales. «Otro colchón» sigue la misma regla (sale solo si hay otro de la medida con unidades). Si
+  **ninguno** del combo tiene unidades, no se ofrece «Cama + colchón»: sale «Los colchones de este combo están agotados
+  por ahora.» y queda «Solo la cama». El servidor (`/dcasa/carrito/combo`) y la tarjeta de /promociones usan la misma
+  regla. La **cama** sola no cambia: con el permiso de vender sin existencias se sigue agregando como hoy. Si el combo no
+  se agrega por otra razón (colchones sin publicar), lo dice sin culpar al inventario. Para volver al comportamiento
+  anterior: `git revert` del commit «Combo de la ficha: un colchón sin unidades libres no se ofrece».
 - **Sin WhatsApp en la ficha** (la dueña, 2026-12-11: «ya NO es un botón importante»): quedó en el pie, en la franja de
   avisos y en Andrés. La ficha ya no lleva «Pregunta por este mueble por WhatsApp» ni el WhatsApp del combo; el botón
   principal es «Agregar…» (relleno azul) y «Previsualiza tu cuarto», si está abierto, es un contorno discreto debajo.

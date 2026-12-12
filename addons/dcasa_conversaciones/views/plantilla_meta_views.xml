@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Plantillas del WhatsApp oficial (piloto de la API oficial, 2026-12-11). Solo Gerencia. -->
+    <record id="view_dcasa_plantilla_meta_list" model="ir.ui.view">
+        <field name="name">dcasa.plantilla.meta.list</field>
+        <field name="model">dcasa.plantilla.meta</field>
+        <field name="arch" type="xml">
+            <list string="Plantillas del WhatsApp oficial" decoration-muted="estado != 'aprobada'">
+                <field name="name"/>
+                <field name="descripcion"/>
+                <field name="categoria"/>
+                <field name="idioma"/>
+                <field name="estado" widget="badge" decoration-success="estado == 'aprobada'"
+                       decoration-warning="estado == 'pendiente'" decoration-danger="estado == 'pausada'"/>
+                <field name="enviadas_mes" string="Enviadas (mes)"/>
+                <field name="respondieron_mes" string="Respondieron (mes)"/>
+                <field name="ventas_mes" string="Ventas (mes)"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_dcasa_plantilla_meta_form" model="ir.ui.view">
+        <field name="name">dcasa.plantilla.meta.form</field>
+        <field name="model">dcasa.plantilla.meta</field>
+        <field name="arch" type="xml">
+            <form string="Plantilla del WhatsApp oficial">
+                <header>
+                    <field name="estado" widget="statusbar" options="{'clickable': '1'}"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivada" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="seguimiento_interes"/></h1>
+                    </div>
+                    <group>
+                        <group string="Como está en Meta">
+                            <field name="descripcion"/>
+                            <field name="categoria"/>
+                            <field name="idioma"/>
+                            <field name="creada_por_id"/>
+                        </group>
+                        <group string="Variables">
+                            <field name="n_variables"/>
+                            <field name="variables" placeholder="nombre, firma, producto"/>
+                        </group>
+                    </group>
+                    <group string="Texto">
+                        <field name="texto" nolabel="1" colspan="2"
+                               placeholder="Hola {{1}}, soy {{2}} de D'CASA. …"/>
+                        <field name="ejemplos" placeholder="Karen&#10;Hillary&#10;Cama King Roma"/>
+                        <field name="texto_de_muestra"/>
+                    </group>
+                    <group string="Cómo le va (este mes y en total)">
+                        <group>
+                            <field name="enviadas_mes"/>
+                            <field name="respondieron_mes"/>
+                            <field name="ventas_mes"/>
+                        </group>
+                        <group>
+                            <field name="enviadas_total"/>
+                            <field name="respondieron_total"/>
+                            <field name="ventas_total"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        <p><strong>Qué hacer en Meta:</strong> crea la plantilla en el Administrador de WhatsApp con el
+                            mismo nombre, idioma, categoría y texto, y espera a que Meta la apruebe. Solo entonces cámbiala
+                            a «Aprobada» aquí. Mientras esté «Pendiente» o «Pausada» no sale.</p>
+                        <p><strong>Cómo se mide:</strong> «Respondieron» = el cliente escribió hasta 24 horas después.
+                            «Ventas» = facturas pagadas completas hasta 30 días después del envío (la misma regla de la Zona
+                            de Ataque). Las ventas se van sumando con los días.</p>
+                    </div>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_dcasa_plantilla_meta_search" model="ir.ui.view">
+        <field name="name">dcasa.plantilla.meta.search</field>
+        <field name="model">dcasa.plantilla.meta</field>
+        <field name="arch" type="xml">
+            <search string="Plantillas">
+                <field name="name"/>
+                <field name="descripcion"/>
+                <filter name="aprobadas" string="Aprobadas" domain="[('estado', '=', 'aprobada')]"/>
+                <filter name="pendientes" string="Pendientes" domain="[('estado', '=', 'pendiente')]"/>
+                <filter name="archivadas" string="Archivadas" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_dcasa_plantillas_meta" model="ir.actions.act_window">
+        <field name="name">Plantillas del WhatsApp oficial</field>
+        <field name="res_model">dcasa.plantilla.meta</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay plantillas</p>
+            <p>Pasadas 24 horas del último mensaje de un cliente, WhatsApp solo deja escribirle con una plantilla que Meta
+                aprobó (y la cobra). Aquí se anotan las que ya existen en el Administrador de WhatsApp.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_dcasa_plantillas_meta" name="Plantillas del WhatsApp oficial"
+              parent="menu_dcasa_conversaciones_config" sequence="40" action="action_dcasa_plantillas_meta"
+              groups="sales_team.group_sale_manager"/>
+
+    <!-- Los ajustes del piloto, en los Ajustes de Juan, debajo del WhatsApp de seguimiento. -->
+    <record id="dcasa_juan_ajustes_form_plantillas" model="ir.ui.view">
+        <field name="name">dcasa.juan.ajustes.form.plantillas</field>
+        <field name="model">dcasa.juan.ajustes</field>
+        <field name="inherit_id" ref="dcasa_conversaciones.view_dcasa_juan_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='qr_seguimiento']" position="after">
+                <group string="Plantillas del WhatsApp oficial (piloto)" name="plantillas_oficiales">
+                    <field name="plantillas_oficiales_activas"/>
+                    <field name="plantillas_precio_usd" invisible="not plantillas_oficiales_activas"/>
+                    <field name="plantillas_tope_mensual_usd" invisible="not plantillas_oficiales_activas"/>
+                    <field name="plantillas_ventas_minimas" invisible="not plantillas_oficiales_activas"/>
+                    <field name="plantillas_enviadas_mes" invisible="not plantillas_oficiales_activas"/>
+                    <field name="plantillas_gasto_mes_usd" invisible="not plantillas_oficiales_activas"/>
+                    <field name="plantillas_pausadas_por_tope" invisible="1"/>
+                    <field name="plantillas_resultado" invisible="not plantillas_oficiales_activas"/>
+                    <div class="alert alert-warning" colspan="2" role="alert" invisible="not plantillas_pausadas_por_tope">
+                        Se llegó al tope de este mes: no sale ninguna plantilla más hasta el mes siguiente.
+                    </div>
+                    <div class="text-muted" colspan="2">
+                        Apagado de fábrica. Pasadas 24 horas del último mensaje del cliente, WhatsApp solo deja escribirle
+                        con una plantilla que Meta aprobó, y la cobra. Encendido, la Zona de Ataque puede mandar las
+                        plantillas aprobadas (Conversaciones › Configuración › Plantillas del WhatsApp oficial) solo a quien
+                        ya le escribió al WhatsApp oficial, ya pasaron 24 horas y no pidió que no le escribamos. El precio
+                        es un estimado: confírmalo en la tarifa de Meta. El gasto del mes se calcula de lo enviado.
+                    </div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

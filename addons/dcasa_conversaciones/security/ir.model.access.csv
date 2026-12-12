@@ -26,3 +26,4 @@ access_dcasa_comentario_vendedora,dcasa.comentario vendedora,model_dcasa_comenta
 access_dcasa_primer_contacto_vendedora,dcasa.primer.contacto vendedora,model_dcasa_primer_contacto,sales_team.group_sale_salesman,1,0,0,0
 access_dcasa_primer_contacto_gerente,dcasa.primer.contacto gerente,model_dcasa_primer_contacto,sales_team.group_sale_manager,1,0,0,0
 access_dcasa_whatsapp_envio_vendedora,dcasa.whatsapp.envio vendedora,model_dcasa_whatsapp_envio,sales_team.group_sale_salesman,1,1,1,0
+access_dcasa_plantilla_meta_gerente,dcasa.plantilla.meta gerente,model_dcasa_plantilla_meta,sales_team.group_sale_manager,1,1,1,0

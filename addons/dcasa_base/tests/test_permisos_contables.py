@@ -448,7 +448,8 @@ class TestVendedoraNoVeLoContable(PermisosContablesCommon):
 
         Un ``sudo()`` salta las reglas: si una pantalla devolviera lo que encuentra con él, la vendedora vería
         facturas de proveedor aunque las reglas estén bien. Hoy todos filtran ``out_invoice``/``out_refund``; si
-        agregas uno nuevo, filtra por tipo (o no devuelvas el resultado a quien vende).
+        agregas uno nuevo, filtra por tipo (o no devuelvas el resultado a quien vende). Lo que no son facturas
+        (movimientos del banco, solo para Caja) lleva al lado ``# sudo-contable-ok: <motivo>`` con el motivo escrito.
         """
         raiz = Path(__file__).resolve().parents[2]
         patron = re.compile(
@@ -463,7 +464,7 @@ class TestVendedoraNoVeLoContable(PermisosContablesCommon):
                     encontrados += 1
                     contexto = '\n'.join(lineas[max(0, numero - 12):numero + 8])
                     self.assertRegex(
-                        contexto, r'out_invoice|out_refund',
+                        contexto, r'out_invoice|out_refund|sudo-contable-ok: \S{10}',
                         f'{archivo.relative_to(raiz)}:{numero + 1} usa sudo() sobre asientos sin filtrar a clientes')
         self.assertGreater(encontrados, 0, 'el patrón del test ya no encuentra nada: revísalo')
 

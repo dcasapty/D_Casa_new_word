@@ -8,7 +8,7 @@ import type { Entrante } from "../canales/tipos";
 import type { Env } from "../env";
 import { mesDelNegocio } from "../config";
 import { obtenerConfig, obtenerHerramientas, odooDe } from "../odoo/fabrica";
-import { MotorConversacion, type DepsMotor, type GlobalApi, type NotaDeRespuestaAComentario, type SolicitudEnviar, type SolicitudSeguimiento } from "./conversacion";
+import { MotorConversacion, type DepsMotor, type GlobalApi, type NotaDeRespuestaAComentario, type SolicitudEnviar, type SolicitudPlantilla, type SolicitudSeguimiento } from "./conversacion";
 import { fabricaDeProduccion, proveedoresConClave } from "./proveedores";
 import { USO_VACIO } from "./precios";
 import { sqlDeDurableObject } from "./sql";
@@ -90,6 +90,11 @@ export class Conversacion extends DurableObject<Env> {
 
   enviarVendedora(s: SolicitudEnviar) {
     return this.motor.enviarVendedora(s);
+  }
+
+  /** Una plantilla aprobada de Meta (piloto de la API oficial, 2026-12-11): ver `MotorConversacion.enviarPlantilla`. */
+  enviarPlantilla(s: SolicitudPlantilla) {
+    return this.motor.enviarPlantilla(s);
   }
 
   fijarEstado(s: { estado: "humano" | "bot"; pausada_hasta?: string | number | null; nota_para_el_bot?: string | null }) {

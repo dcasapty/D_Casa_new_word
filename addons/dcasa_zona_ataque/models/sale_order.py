@@ -87,3 +87,20 @@ class SaleOrder(models.Model):
         if super()._dcasa_apartado_en_pausa():
             return True
         return bool(self._dcasa_comprobantes_por_validar())
+
+    # ------------------------------------------------------------------
+    # «Web: pago pendiente»: la Zona también se entera (pedido de la dueña, 2026-12-11)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _dcasa_destinatarios_pago_web(self):
+        """Cuando la tienda confirma sola una compra web sin pago (``website_dcasa``), el aviso va a Caja y Gerencia y
+        también a las personas de la Zona de Ataque (no a los agentes de IA): ellas son quienes le escriben al cliente
+        para que pague. Solo se suma gente al aviso; no se cobra ni se valida nada."""
+        personas = super()._dcasa_destinatarios_pago_web()
+        grupo = self.env.ref('dcasa_zona_ataque.group_za_persona', raise_if_not_found=False)
+        if grupo:
+            zona = self.env['res.users'].sudo().search([
+                ('share', '=', False), ('active', '=', True), ('all_group_ids', 'in', grupo.ids)])
+            personas |= zona.filtered(lambda u: not u._is_superuser() and not u._brian_es_agente())
+        return personas

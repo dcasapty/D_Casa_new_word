@@ -5,3 +5,5 @@ from . import test_opiniones
 from . import test_misiones
 from . import test_olvide_pin
 from . import test_premios_mi_cuenta
+from . import test_envio
+from . import test_plazo_entrega

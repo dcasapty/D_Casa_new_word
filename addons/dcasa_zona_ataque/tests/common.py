@@ -47,6 +47,11 @@ class ZaCase(SofiaQrCase):
     # ``test_escribir_sin_esperas`` ponen ``True`` para probarlo encendido, o ``None`` para dejar el valor tal como lo
     # instala el módulo.
     ESCRIBIR_SIN_ESPERAS = False
+    # «Firmar con el nombre del usuario que atiende el caso» (Ajustes de la Zona, 2026-12-11) viene ENCENDIDO de
+    # fábrica; casi todas las pruebas de aquí fijan la firma de antes (la vendedora original: «Hillary Gómez» → «soy
+    # Hillary»), así que se APAGA en la preparación de cada prueba. ``test_firma_por_usuario`` pone ``True`` para
+    # probar la regla nueva (o ``None`` para dejar el valor tal como lo instala el módulo).
+    FIRMA_POR_USUARIO = False
 
     @classmethod
     def setUpClass(cls):
@@ -87,6 +92,9 @@ class ZaCase(SofiaQrCase):
         if self.ESCRIBIR_SIN_ESPERAS is not None:
             self.env['dcasa.za.ajustes'].obtener().with_context(tracking_disable=True).write(
                 {'escribir_sin_esperas': bool(self.ESCRIBIR_SIN_ESPERAS)})
+        if self.FIRMA_POR_USUARIO is not None:
+            self.env['dcasa.za.ajustes'].obtener().with_context(tracking_disable=True).write(
+                {'firma_por_usuario': bool(self.FIRMA_POR_USUARIO)})
         self.salud.return_value = SALUD_QR
         # Cada envío trae su propio id (con el mismo id el Worker falso fusionaría todos los mensajes en uno solo).
         ids = itertools.count(1)

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- EL PLAZO DE LA ENTREGA A DOMICILIO (tanda 5, decisión de la dueña 2026-12-11): «máximo 1 o 2 días, según la
+         demanda» y «nuestro equipo de ventas te contactará para coordinar la entrega». El texto es un ajuste del sitio
+         (``website.dcasa_plazo_entrega``; vacío = no se muestra) y NUNCA sale con «Retiro en tienda»
+         (models/plazo_entrega.py). Solo suma elementos con clases propias (o_dcasa_plazo*): no quita nada de Odoo. -->
+
+    <!-- 1. El paso de entrega (/shop/checkout y la lista que se vuelve a pedir al cambiar la dirección): una línea bajo
+         la opción «Entrega a domicilio». Cada opción decide por sí misma (``dm``), así que «Retiro en tienda» no la
+         lleva. ``website`` o, si la lista se pide por RPC, ``request.website``. -->
+    <template id="plazo_en_la_entrega" inherit_id="website_sale.delivery_method" name="D'CASA: plazo en la opción de entrega a domicilio">
+        <xpath expr="//div[@t-if='dm.website_description']" position="after">
+            <t t-set="dcasa_plazo_dm" t-value="dm._dcasa_es_domicilio() and (website or request.website)._dcasa_plazo_texto()"/>
+            <p t-if="dcasa_plazo_dm" class="o_dcasa_plazo_linea">
+                <i class="fa fa-truck" aria-hidden="true"/><span t-out="dcasa_plazo_dm"/>
+            </p>
+        </xpath>
+    </template>
+
+    <!-- 2. El pago (/shop/payment) y la confirmación (/shop/confirmation): las dos páginas llaman a la tarjeta de la
+         dirección (``address_on_checkout``) con su ``order``; el recuadro va justo debajo, con entrega a domicilio. -->
+    <template id="plazo_bajo_la_direccion" inherit_id="website_sale.address_on_checkout" name="D'CASA: plazo de la entrega bajo la dirección">
+        <xpath expr="//div[hasclass('card')]" position="after">
+            <t t-set="dcasa_plazo_orden" t-value="order and order._dcasa_plazo_entrega_texto()"/>
+            <div t-if="dcasa_plazo_orden" class="o_dcasa_plazo" role="note" aria-label="Plazo de la entrega a domicilio">
+                <i class="fa fa-truck" aria-hidden="true"/>
+                <div>
+                    <p class="o_dcasa_plazo_titulo">Entrega a domicilio</p>
+                    <p class="o_dcasa_plazo_texto" t-out="dcasa_plazo_orden"/>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>

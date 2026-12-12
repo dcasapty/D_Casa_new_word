@@ -7,9 +7,9 @@
   ``calculo`` y una devolución las usa tal cual (lo ya acreditado no se recalcula con cifras nuevas).
 * Una devolución o una venta que se deshace resta con ASIENTOS CONTRARIOS por la diferencia (idempotente: correrlo dos
   veces no asienta nada nuevo).
-* La parte de la VENDEDORA en una venta dividida es un CÁLCULO REGISTRADO (``vendedora_parte_centavos``): este módulo
-  NO toca ``dcasa.vend.movimiento`` ni la comisión del sitio web. Cómo se le descuenta a ella (su bono por meta de la
-  nómina o los puntos del programa de vendedores) es una decisión de la dueña: ver el informe de esta pieza."""
+* La comisión de la Zona es ADITIVA (decisión del dueño, 2026-12-12): no se le quita nada a la vendedora. Este módulo NO
+  toca ``dcasa.vend.movimiento`` (sus puntos), su bono por meta ni la comisión del sitio web, y ya no calcula «lo que
+  le queda a la vendedora» (``vendedora_parte_centavos`` queda en cero)."""
 import logging
 from datetime import timedelta
 
@@ -55,43 +55,18 @@ class ZaAtribucionComision(models.Model):
             # Gerencia la ve marcada (y recibe el aviso de la venta) por si hay que reabrir el caso.
             venta.write({'comision_estado': 'descartado'})
             return True
-        if venta._espera_la_entrega():
-            return False   # la entrega todavía no tiene vendedora: se calcula cuando exista (o pasado un día)
         reglas = self.env['dcasa.za.comision.reglas']._reglas_de(self._cuando_rige(venta))
-        hay_vendedora = bool(venta.vendedora_id)
-        resultado = CR.calcular(venta.neto_final_centavos, venta.canal_de_compra, hay_vendedora, reglas)
+        resultado = CR.calcular(venta.neto_final_centavos, venta.canal_de_compra, reglas)
         estado = resultado['resultado']
         if estado == 'calculada' and not venta.persona_id:
             estado = 'sin-persona'
         venta.write({
             'comision_estado': estado,
             'calculo': {'version': reglas['numero'], 'version_id': reglas['id'], 'reglas': {
-                k: reglas[k] for k in CR.LLAVES_DE_REGLAS}, 'canal': venta.canal_de_compra,
-                'hay_vendedora': hay_vendedora, 'resultado': resultado},
-            'vendedora_parte_centavos': resultado['vendedora']})
-        if estado in ('calculada', 'sin-reparto'):
+                k: reglas[k] for k in CR.LLAVES_DE_REGLAS}, 'canal': venta.canal_de_compra, 'resultado': resultado}})
+        if estado == 'calculada':
             venta._asentar_diferencias(self.env._('Venta %s', venta.name))
         return True
-
-    def _espera_la_entrega(self):
-        """Una venta que la Zona cerró por el chat se divide con la vendedora que la entrega. El cierre le da la
-        entrega al pagarse, y a veces (un solo pago) el cobro llega aquí ANTES de que se la den: sin esperar, la Zona
-        se llevaría toda la comisión. Mientras no haya vendedora y el cierre todavía no haya corrido, la comisión
-        espera (la calcula el gancho del cierre o el cron). Pasado un día se calcula con lo que haya. Si la entrega ya
-        existe, la toma."""
-        self.ensure_one()
-        venta = self.sudo()
-        if venta.canal_de_compra != 'chat' or venta.vendedora_id:
-            return False
-        ordenes = self._ordenes_de(venta.move_id) if venta.move_id else self.env['sale.order']
-        vendedora = self._vendedora_de(venta.caso_id, venta.move_id, ordenes, 'chat', venta.persona_id)
-        if vendedora:
-            venta.write({'vendedora_id': vendedora.id})
-            return False
-        sin_cerrar = ordenes.sudo().filtered(
-            lambda o: o.dcasa_za_caso_id == venta.caso_id and not o.dcasa_za_cerrada_en)
-        reciente = venta.atribuida_en and venta.atribuida_en > fields.Datetime.now() - timedelta(days=1)
-        return bool(sin_cerrar and reciente)
 
     def _ajustar_comision(self, motivo, anulada=False):
         """Pone el libro al día con lo que la venta vale ahora (una devolución parcial o una anulación) con asientos
@@ -99,13 +74,20 @@ class ZaAtribucionComision(models.Model):
         self.ensure_one()
         venta = self.sudo()
         calculo = venta.calculo or {}
-        if venta.comision_estado in ('pendiente', 'web', 'sin-reglas', 'descartado') or not calculo:
+        if venta.comision_estado in ('pendiente', 'web', 'sin-reglas', 'descartado', 'sin-mensaje') or not calculo:
             return
-        neto = 0 if anulada else venta.neto_final_centavos
-        resultado = CR.calcular(neto, calculo.get('canal') or venta.canal_de_compra, bool(calculo.get('hay_vendedora')),
-                                calculo.get('reglas') or {})
-        venta.write({'vendedora_parte_centavos': resultado['vendedora'] if not anulada else 0})
-        venta._asentar_diferencias(motivo, objetivo=resultado)
+        reglas = calculo.get('reglas') or {}
+        if anulada:
+            objetivo = {'zona': 0, 'bono': 0}   # anular = devolver todo lo acreditado, con cualquier cifra
+        elif 'tienda_pct' in reglas:
+            objetivo = CR.calcular(venta.neto_final_centavos, calculo.get('canal') or venta.canal_de_compra, reglas)
+        else:
+            # Una venta calculada con el reparto de antes del 2026-12-12 (no hay ninguna en producción: nadie puso
+            # cifras): no se recalcula con la fórmula nueva; se avisa para que Gerencia la ajuste a mano.
+            _logger.warning('Zona de Ataque: la venta %s se calculó con el reparto anterior; ajústala a mano.',
+                            venta.id)
+            return
+        venta._asentar_diferencias(motivo, objetivo=objetivo)
 
     def _asentar_diferencias(self, motivo, objetivo=None):
         """Compara lo que el libro lleva de esta venta, por parte (comisión y bono), con lo que debería llevar y
@@ -121,7 +103,7 @@ class ZaAtribucionComision(models.Model):
         if not persona:
             return []
         deberia = {'comision': objetivo.get('zona', 0), 'bono': objetivo.get('bono', 0)}
-        dividida = bool(objetivo.get('dividida'))
+        canal = calculo.get('canal') or venta.canal_de_compra
         anotados = []
         for componente in COMPONENTES:
             propios = Libro.search([('atribucion_id', '=', venta.id), ('componente', '=', componente)])
@@ -136,7 +118,7 @@ class ZaAtribucionComision(models.Model):
                     # Sube después de bajar: se deshizo una devolución. Se anota como ajuste, con su motivo.
                     anotados.append(Libro._asentar(persona, 'ajuste', diferencia, 'sistema', motivo=motivo, **comun))
                     continue
-                tipo = 'bono' if componente == 'bono' else ('reparto' if dividida else 'comision')
+                tipo = 'bono' if componente == 'bono' else ('tienda' if canal == 'tienda' else 'comision')
                 texto = self.env._('Bono por meta de la venta %s', venta.name) if componente == 'bono' else motivo
                 anotados.append(Libro._asentar(persona, tipo, diferencia, 'sistema', motivo=texto, **comun))
             else:

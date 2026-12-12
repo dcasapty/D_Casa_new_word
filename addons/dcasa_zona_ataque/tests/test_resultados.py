@@ -1,6 +1,7 @@
 """Los resultados de la Zona (``za_resultados`` y ``za_mis_resultados``): cifras exactas con datos de prueba, antes
 contra con la Zona, las dos tasas de cierre, el filtro de ventas, el esfuerzo, la comisión y quién ve qué."""
 import json
+from datetime import timedelta
 
 from freezegun import freeze_time
 
@@ -133,37 +134,80 @@ class TestAntesContraConLaZona(MedicionCase):
         self.caso_nuevo('Segundo', '61400011')
         self.assertEqual(self.ajustes.inicio_en, fields.Datetime.now(), 'no se mueve con los demás')
 
-    def test_antes_y_con_son_periodos_del_mismo_largo_con_la_tienda_entera(self):
+    def resultados_el(self, hoy, desde, hasta):
+        """Los resultados de Gerencia vistos en el día ``hoy`` (el reloj de la prueba es el lunes 7)."""
+        with freeze_time(f'{hoy} 15:00:00'):
+            return self.Caso.with_user(self.gerente).za_resultados(str(desde), str(hasta))['antes_vs_con']
+
+    def test_antes_y_con_son_semanas_completas_del_mismo_largo_con_la_tienda_entera(self):
+        """Desde el 2026-12-12 se comparan SEMANAS COMPLETAS: miércoles-domingo contra lunes-viernes torcía todo."""
         self.factura(self.otro, 100.0, cobro=dia(-3))   # antes de la Zona
         self.factura(self.otro, 50.0, cobro=dia(-1))
         otro2 = self.Partner.create({'name': 'Cliente Con', 'phone': '+507 6140-0002', 'email': 'b@example.com'})
         self.factura(otro2, 400.0, cobro=dia(1))   # con la Zona, sin caso: igual cuenta para la tienda
         partner, _c, _l, caso = self.caso_nuevo('Con Caso', '61400012')
         self.factura(partner, 100.0, cobro=dia(2))
-        resultado = self.Caso.with_user(self.gerente).za_resultados(str(dia(0)), str(dia(4)))
-        cambio = resultado['antes_vs_con']
+        cambio = self.resultados_el('2026-12-15', dia(0), dia(6))
         self.assertTrue(cambio['disponible'])
         self.assertTrue(cambio['sin_grupo_de_control'])
-        self.assertEqual((cambio['inicio'], cambio['dias']), (str(dia(0)), 5))
-        self.assertEqual((cambio['antes']['desde'], cambio['antes']['hasta']), (str(dia(-5)), str(dia(-1))))
+        self.assertEqual((cambio['inicio'], cambio['dias'], cambio['semanas'], cambio['recortado']),
+                         (str(dia(0)), 7, 1, False))
+        self.assertEqual((cambio['antes']['desde'], cambio['antes']['hasta']), (str(dia(-7)), str(dia(-1))))
+        self.assertEqual((cambio['con']['desde'], cambio['con']['hasta']), (str(dia(0)), str(dia(6))))
         self.assertEqual((cambio['antes']['ventas'], cambio['antes']['facturas']), (150.0, 2))
         self.assertEqual((cambio['con']['ventas'], cambio['con']['facturas']), (500.0, 2))
         self.assertEqual(cambio['con']['atribuido_a_la_zona'], 100.0)
-        self.assertEqual(cambio['antes']['ventas_por_dia'], 30.0)
-        self.assertEqual(cambio['con']['ventas_por_dia'], 100.0)
+        self.assertEqual(cambio['antes']['ventas_por_dia'], 21.43)
+        self.assertEqual(cambio['con']['ventas_por_dia'], 71.43)
         self.assertEqual(cambio['cambio']['ventas_por_dia_pct'], 233.3)
+        self.assertIn('semanas completas', cambio['nota'])
+
+    def test_los_dos_periodos_tienen_los_mismos_dias_de_la_semana(self):
+        for hoy, hasta, semanas in (('2026-12-15', dia(6), 1), ('2026-12-23', dia(14), 2), ('2027-01-01', dia(29), 3)):
+            cambio = self.resultados_el(hoy, dia(0), hasta)
+            self.assertEqual(cambio['semanas'], semanas)
+            conteos = []
+            for lado in ('antes', 'con'):
+                desde = fields.Date.from_string(cambio[lado]['desde'])
+                dias = [(desde + timedelta(days=n)).weekday() for n in range(cambio['dias'])]
+                conteos.append({d: dias.count(d) for d in range(7)})
+            self.assertEqual(conteos[0], conteos[1], 'cada día de la semana pesa igual antes y con la Zona')
+            self.assertEqual(set(conteos[0].values()), {semanas})
+
+    def test_un_periodo_que_no_es_multiplo_de_7_se_recorta_y_lo_dice(self):
+        cambio = self.resultados_el('2026-12-30', dia(0), dia(16))   # 17 días: dos semanas y tres días de sobra
+        self.assertEqual((cambio['semanas'], cambio['dias'], cambio['recortado']), (2, 14, True))
+        self.assertEqual((cambio['con']['desde'], cambio['con']['hasta']), (str(dia(0)), str(dia(13))))
+        self.assertEqual((cambio['antes']['desde'], cambio['antes']['hasta']), (str(dia(-14)), str(dia(-1))))
+        self.assertIn('Se compara por semanas completas', cambio['nota'])
+        self.assertIn('Quedan fuera 3 días', cambio['nota'])
+
+    def test_el_dia_de_hoy_que_no_ha_terminado_no_cuenta_para_la_semana(self):
+        # Domingo 13: la primera semana (lunes 7 a domingo 13) todavía no termina.
+        sin = self.resultados_el('2026-12-13', dia(0), dia(6))
+        self.assertFalse(sin['disponible'])
+        self.assertIn('Todavía no hay una semana completa', sin['motivo'])
+        self.assertIn('aún no se puede comparar', sin['motivo'])
+        # El lunes 14 ya terminó la semana.
+        self.assertTrue(self.resultados_el('2026-12-14', dia(0), dia(6))['disponible'])
+
+    def test_sin_una_semana_completa_dice_que_todavia_no_se_puede_comparar(self):
+        cambio = self.Caso.with_user(self.gerente).za_resultados(str(dia(0)), str(dia(4)))['antes_vs_con']
+        self.assertFalse(cambio['disponible'])
+        self.assertIn('Todavía no hay una semana completa', cambio['motivo'])
+        self.assertNotIn('antes', cambio)
 
     def test_la_devolucion_resta_de_la_tienda_en_su_dia(self):
         factura = self.factura(self.otro, 100.0, cobro=dia(-3))
         self.nota_de_credito(factura, precio=40.0, fecha=dia(-2))
-        antes = self.Caso.with_user(self.gerente).za_resultados(str(dia(0)), str(dia(2)))['antes_vs_con']['antes']
+        antes = self.resultados_el('2026-12-15', dia(0), dia(6))['antes']
         self.assertEqual(antes['ventas'], 60.0)
         self.assertEqual(antes['devuelto'], 40.0)
 
     def test_un_periodo_que_empieza_antes_de_la_zona_cuenta_solo_desde_el_inicio(self):
-        cambio = self.Caso.with_user(self.gerente).za_resultados(str(dia(-4)), str(dia(2)))['antes_vs_con']
-        self.assertEqual((cambio['con']['desde'], cambio['dias']), (str(dia(0)), 3))
-        self.assertEqual((cambio['antes']['desde'], cambio['antes']['hasta']), (str(dia(-3)), str(dia(-1))))
+        cambio = self.resultados_el('2026-12-15', dia(-4), dia(9))
+        self.assertEqual((cambio['con']['desde'], cambio['dias']), (str(dia(0)), 7))
+        self.assertEqual((cambio['antes']['desde'], cambio['antes']['hasta']), (str(dia(-7)), str(dia(-1))))
 
     def test_un_periodo_anterior_a_la_zona_dice_por_que_no_se_compara(self):
         cambio = self.Caso.with_user(self.gerente).za_resultados(str(dia(-9)), str(dia(-2)))['antes_vs_con']
@@ -186,7 +230,7 @@ class TestAntesContraConLaZona(MedicionCase):
         self.env.cr.execute("UPDATE sale_order SET create_date = %s WHERE id IN %s",
                             ['2026-12-05 15:00:00', (orden.id, otra.id)])
         self.env.invalidate_all()
-        cambio = self.Caso.with_user(self.gerente).za_resultados(str(dia(0)), str(dia(2)))['antes_vs_con']['antes']
+        cambio = self.resultados_el('2026-12-15', dia(0), dia(6))['antes']
         self.assertEqual((cambio['cotizaciones'], cambio['cotizaciones_pagadas'], cambio['tasa_cotizaciones']),
                          (2, 1, 50.0))
         self.assertTrue(cambio['madura'] is False or cambio['madura'] is True)
@@ -267,7 +311,7 @@ class TestElEsfuerzoYLaComision(MedicionCase):
             self.assertNotIn(prohibido, texto)
 
     def test_la_comision_devengada_pagada_y_pendiente(self):
-        self.cifras(comision=5.0)
+        self.cifras(tienda=5.0)
         partner, _c, _l, caso = self.caso_nuevo('Comision', '61600001')
         self.factura(partner, 200.0, cobro=dia(1))
         za = self.Caso.with_user(self.gerente)
@@ -276,7 +320,9 @@ class TestElEsfuerzoYLaComision(MedicionCase):
         fila = next(f for f in comision['personas'] if f['usuario']['id'] == self.persona.id)
         self.assertEqual((fila['devengado'], fila['pagado'], fila['pendiente']), (10.0, 4.0, 6.0))
         self.assertEqual((comision['devengado'], comision['pagado'], comision['pendiente']), (10.0, 4.0, 6.0))
-        self.assertEqual((comision['reglas']['configurada'], comision['reglas']['comision_pct']), (True, 5.0))
+        self.assertEqual((comision['reglas']['configurada'], comision['reglas']['tienda_pct'],
+                          comision['reglas']['comision_pct']), (True, 5.0, None))
+        self.assertNotIn('reparto_pct', comision['reglas'])
 
     def test_sin_cifras_la_pantalla_avisa_y_no_inventa(self):
         resultado = self.Caso.with_user(self.gerente).za_resultados()
@@ -291,7 +337,7 @@ class TestQuienVeQueResultados(MedicionCase):
 
     def setUp(self):
         super().setUp()
-        self.cifras(comision=5.0, reparto=50.0)
+        self.cifras(tienda=5.0)
         self.a, _c, _l, self.caso_a = self.caso_nuevo('Clienta de Pamela', '61700001', persona=self.persona)
         self.c, _c, _l, self.caso_c = self.caso_nuevo('Clienta de Pilar', '61700002', persona=self.persona2)
         self.factura(self.a, 100.0, cobro=dia(0), vendedora=self.vendedora2)
@@ -317,7 +363,7 @@ class TestQuienVeQueResultados(MedicionCase):
         self.assertEqual(mios['estrellas']['vendido']['monto'], 100.0, 'solo la venta de su cliente')
         self.assertEqual([f['cliente']['nombre'] for f in mios['ventas']], ['Clienta de Pamela'])
         self.assertEqual(mios['estrellas']['tasa_cierre']['pasados'], 1)
-        self.assertEqual(mios['comision']['pendiente'], 2.5, '50 % de 5 % de $100')
+        self.assertEqual(mios['comision']['pendiente'], 5.0, '5 % de $100: se suma, no se le quita a la vendedora')
         self.assertTrue(mios['es_persona'])
         texto = json.dumps(mios)
         for secreto in ('Cliente Secreta', 'Clienta de Pilar', self.vendedora.name, self.vendedora2.name, 'Pilar'):
@@ -337,7 +383,7 @@ class TestQuienVeQueResultados(MedicionCase):
         self.assertEqual(set(mios['estrellas']), {'vendido', 'tasa_cierre', 'recuperado'})
         self.assertEqual(set(mios['comision']), {'devengado', 'pagado', 'pendiente', 'hoy', 'mes', 'reglas'})
         self.assertEqual(mios['periodo']['dias'], 7)
-        self.assertEqual((mios['comision']['hoy'], mios['comision']['mes']), (2.5, 2.5))
+        self.assertEqual((mios['comision']['hoy'], mios['comision']['mes']), (5.0, 5.0))
 
     def test_un_agente_no_ve_resultados(self):
         with self.assertRaises(AccessError):
@@ -367,7 +413,7 @@ class TestQuienVeQueResultados(MedicionCase):
             self.assertEqual(mios['estrellas']['vendido']['monto'], 0.0)
             largo = self.Caso.with_user(self.persona).za_mis_resultados(90)
             self.assertEqual(largo['estrellas']['vendido']['monto'], 100.0)
-            self.assertEqual(largo['comision']['pendiente'], 2.5, 'lo pendiente es de siempre, no del periodo')
+            self.assertEqual(largo['comision']['pendiente'], 5.0, 'lo pendiente es de siempre, no del periodo')
 
     def test_la_persona_que_se_fue_conserva_su_historia(self):
         self.persona.sudo().active = False

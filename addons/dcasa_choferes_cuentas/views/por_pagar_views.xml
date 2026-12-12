@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Pagar al chofer»: quién lo llevó y de dónde sale el chofer que aparece. Solo informa: pagar es el botón de
+         siempre, y el chofer se puede cambiar. -->
+    <record id="vista_envio_por_pagar_pago_form_cuentas" model="ir.ui.view">
+        <field name="name">dcasa.envio.por.pagar.pago.form.cuentas</field>
+        <field name="model">dcasa.envio.por.pagar.pago</field>
+        <field name="inherit_id" ref="dcasa_envios.vista_envio_por_pagar_pago_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group" position="before">
+                <field name="chofer_aviso_tipo" invisible="True"/>
+                <div class="alert alert-info" role="status"
+                     invisible="chofer_aviso_tipo not in ('propuesto', 'en_camino', 'sin_contacto')">
+                    <field name="chofer_aviso" readonly="1" nolabel="1"/>
+                </div>
+                <div class="alert alert-warning" role="alert" invisible="chofer_aviso_tipo != 'fallida'">
+                    <field name="chofer_aviso" readonly="1" nolabel="1"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

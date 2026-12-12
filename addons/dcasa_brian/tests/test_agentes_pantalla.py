@@ -20,6 +20,8 @@ from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools import SQL
 from odoo.tools.misc import file_path
 
+from .common import reloj_fijo
+
 GRUPO_ZONA = 'dcasa_zona_ataque.group_za_agente'
 TABLAS_A_REVISAR = ('brian\\_%', 'mail\\_%', 'res\\_users%', 'res\\_partner%', 'ir\\_logging', 'ir\\_attachment',
                     'ir\\_config\\_parameter', 'bus\\_bus')
@@ -549,7 +551,11 @@ class TestLaPantalla(_Base, TransactionCase):
         with self.assertRaises(AccessError):
             self.env.ref('dcasa_brian.accion_agentes_ia').with_user(self.vendedora).run()
 
+    @reloj_fijo()
     def test_la_pantalla_lista_los_agentes_con_lo_que_han_hecho(self):
+        # El reloj fijo (mediodía de Panamá): «acciones de hoy» no puede depender de la hora a la que corre la prueba.
+        # Antes fallaba (esperaba 2 y salía 0) si la medianoche de Panamá, 05:00 UTC, caía entre el arranque de la
+        # prueba y su comprobación: las filas llevan la hora de la base de datos y «hoy» la de Python.
         _a, _l, zona = self.crear_agente(nombre='Con Actividad')
         _a, _l, vacio = self.crear_agente(nombre='Sin Actividad', tipo='gerencia')
         spec = self.env['brian.herramientas']._todas()['estado_de_agentes']
@@ -576,6 +582,26 @@ class TestLaPantalla(_Base, TransactionCase):
         self.assertTrue(con.user_activo)
         self.assertTrue(con.login.endswith('@agentes.invalid'))
         self.assertEqual(con.estado_llave, 'vigente')
+
+    def test_las_acciones_de_hoy_cambian_de_dia_a_la_medianoche_de_panama(self):
+        """El día de «acciones de hoy» es el de Panamá: a las 11:59 p. m. (04:59 UTC) cuentan las de ese día y un minuto
+        después, pasada la medianoche (05:00 UTC), ya son de ayer. La prueba de arriba no puede fallar a esa hora porque
+        aquí se fija el reloj justo en ese cruce."""
+        with reloj_fijo('2026-12-10 04:59:00'):       # 11:59 p. m. del 9 de diciembre en Panamá
+            _a, _l, zona = self.crear_agente(nombre='De Medianoche')
+            spec = self.env['brian.herramientas']._todas()['estado_de_agentes']
+            Accion = self.env['brian.accion'].with_user(zona.user_id)
+            Accion.registrar(spec, {}, canal='mcp').marcar('hecha')
+            Accion.registrar(spec, {}, canal='mcp').marcar('hecha')
+            ficha = self.panel(self.gerente).agente_ids.filtered(lambda f: f == zona)
+            self.assertEqual(ficha.acciones_hoy, 2, 'a las 11:59 p. m. siguen siendo de hoy')
+        with reloj_fijo('2026-12-10 05:01:00'):       # 12:01 a. m. del 10 de diciembre en Panamá
+            self.env.invalidate_all()
+            ficha = self.panel(self.gerente).agente_ids.filtered(lambda f: f == zona)
+            self.assertEqual(ficha.acciones_hoy, 0, 'pasada la medianoche de Panamá son de ayer')
+            self.env['brian.accion'].with_user(zona.user_id).registrar(spec, {}, canal='mcp').marcar('hecha')
+            self.env.invalidate_all()
+            self.assertEqual(self.panel(self.gerente).agente_ids.filtered(lambda f: f == zona).acciones_hoy, 1)
 
     def test_un_usuario_con_el_grupo_de_agente_puesto_a_mano_tambien_aparece(self):
         manual = usuario_de(self.env, 'pa_manual', 'dcasa_brian.group_agente_ia')

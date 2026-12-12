@@ -22,8 +22,9 @@ acciones de Brian; las validaciones del modelo (contenido obligatorio, ``MAX_CON
 
 Tres cuidados de la revisión del 2026-12-08:
 
-* Juan lee de cada entrada solo las primeras ``MAX_CONOCIMIENTO`` letras (``herramientas_juan``): lo que se escribe
-  por aquí no pasa de ahí (la pantalla admite más, y ``ver_conocimiento`` avisa cuando una entrada se pasa).
+* Juan lee de cada entrada solo las primeras letras que dicen los Ajustes de Juan (``conocimiento_max_letras``: de
+  fábrica ``MAX_CONOCIMIENTO`` = 2000, hasta 5000; ver ``herramientas_juan``): lo que se escribe por aquí no pasa de
+  ahí (la pantalla admite más, y ``ver_conocimiento`` avisa cuando una entrada se pasa).
 * Las cifras del programa Socios viven solo en ``puntos.json`` y las dice la entrada automática «socios» (regla 1 de
   Socios): un contenido que habla de puntos, canjes o referidos con un número al lado se rechaza.
 * Un agente de IA no cambia lo que sabe Juan aunque se le abra la herramienta (``brian.agentes.motivo_bloqueo``).
@@ -51,7 +52,8 @@ AUTOMATICAS = {
     'tienda': 'los datos de la tienda (empresa y Ajustes de Juan)',
 }
 _ID = re.compile(r'#?\s*(\d{1,9})')
-# Lo que se escribe por Brian no pasa de lo que Juan alcanza a leer de cada entrada.
+# Lo que se escribe por Brian no pasa de lo que Juan alcanza a leer de cada entrada. Esta es la cifra DE FÁBRICA (2000);
+# la de verdad la dan los Ajustes de Juan (``conocimiento_letras()``, hasta 5000 = ``MAX_CONTENIDO``).
 MAX_RESPUESTA = min(MAX_CONTENIDO, MAX_CONOCIMIENTO)
 # Las palabras del programa Socios y una cifra cerca (a ``CERCA_DE_SOCIOS`` letras): «10 puntos», «canje desde 500».
 # No cuentan los teléfonos (6026-1919, 60261919) ni «punto de venta/entrega»: no son cifras del programa.
@@ -105,12 +107,13 @@ def cifra_de_socios(texto):
     return None
 
 
-def leer_contenido(valor, titulo):
+def leer_contenido(valor, titulo, maximo=MAX_RESPUESTA):
+    """El contenido de una nota. ``maximo`` son las letras que dicen los Ajustes de Juan (de fábrica 2000)."""
     contenido = str(valor or '').strip()
     if not contenido:
         raise BrianError(f'Falta el contenido (la respuesta): qué debe decir el asistente sobre «{titulo}».')
-    if len(contenido) > MAX_RESPUESTA:
-        raise BrianError(f'El contenido admite hasta {MAX_RESPUESTA} letras (trae {len(contenido)}): Juan no lee más '
+    if len(contenido) > maximo:
+        raise BrianError(f'El contenido admite hasta {maximo} letras (trae {len(contenido)}): Juan no lee más '
                          'de eso por entrada. Parte el tema en dos entradas.')
     palabra = cifra_de_socios(contenido)
     if palabra:
@@ -137,6 +140,11 @@ class BrianHerramientasConocimiento(models.AbstractModel):
         return Conocimiento
 
     @api.model
+    def _conocimiento_max_letras(self):
+        """Las letras que admite una nota por Brian: las de Ajustes de Juan (de fábrica 2000, nunca más de 5000)."""
+        return self.env['dcasa.juan.ajustes'].sudo().obtener().conocimiento_letras()
+
+    @api.model
     def _conocimiento_fila(self, entrada, completo=False):
         contenido = entrada.contenido_vigente or ''
         limite = MAX_CONTENIDO if completo else MAX_LETRAS_LISTA
@@ -153,9 +161,10 @@ class BrianHerramientasConocimiento(models.AbstractModel):
             fila['contenido_recortado'] = True
         if entrada.fuente in AUTOMATICAS:
             fila['se_arma_sola'] = f'Con {AUTOMATICAS[entrada.fuente]}: su contenido no se escribe a mano.'
-        if len(contenido) > MAX_CONOCIMIENTO:
+        letras = self._conocimiento_max_letras()
+        if len(contenido) > letras:
             fila['juan_no_lee_todo'] = (f'Tiene {len(contenido)} letras y Juan lee solo las primeras '
-                                        f'{MAX_CONOCIMIENTO}: lo de después no lo usa. Conviene partirla.')
+                                        f'{letras}: lo de después no lo usa. Conviene partirla.')
         if completo and entrada.nota:
             fila['nota_interna'] = entrada.nota
         return fila
@@ -231,7 +240,8 @@ class BrianHerramientasConocimiento(models.AbstractModel):
                 valores['titulo'] = titulo
                 cambios.append(self.env._('el título'))
         if contenido is not None:
-            contenido = leer_contenido(contenido, valores.get('titulo', registro.titulo))
+            contenido = leer_contenido(
+                contenido, valores.get('titulo', registro.titulo), self._conocimiento_max_letras())
             if contenido != (registro.contenido or ''):
                 valores['contenido'] = contenido
                 cambios.append(self.env._('el contenido'))
@@ -347,8 +357,10 @@ class BrianHerramientasConocimiento(models.AbstractModel):
             'como_preguntan': {'type': 'string', 'description': 'Cómo lo preguntan los clientes, separado por comas '
                                                                 '(se suma a lo que ya tenía): «envío hoy, delivery».'},
             'respuesta': {'type': 'string', 'description': f'Lo que Juan debe contestar, tal cual lo dio Gerencia '
-                                                           f'(hasta {MAX_RESPUESTA} letras; sin cifras de puntos ni '
-                                                           'de Socios). Reemplaza la de antes.'},
+                                                           f'(de fábrica hasta {MAX_RESPUESTA} letras: el máximo '
+                                                           'de verdad está en Ajustes de Juan y, si te pasas, el '
+                                                           'error dice cuánto es; sin cifras de puntos ni de '
+                                                           'Socios). Reemplaza la de antes.'},
         },
         requeridos=['tema', 'respuesta'],
         nivel='construccion', categoria='ventas', grupos=GERENCIA,
@@ -359,7 +371,7 @@ class BrianHerramientasConocimiento(models.AbstractModel):
         Conocimiento = self._conocimiento_modelo('write')
         Conocimiento.check_access('create')
         tema = leer_titulo(tema)
-        respuesta = leer_contenido(respuesta, tema)
+        respuesta = leer_contenido(respuesta, tema, self._conocimiento_max_letras())
         nuevas = leer_etiquetas(como_preguntan) if como_preguntan is not None else ''
         asistente = self._conocimiento_asistente()
         entrada = self._conocimiento_del_tema(Conocimiento, tema)
@@ -466,8 +478,10 @@ class BrianHerramientasConocimiento(models.AbstractModel):
             'entrada': {'type': 'string', 'description': 'El id de la entrada (p. ej. 12) o su título exacto.'},
             'titulo': {'type': 'string', 'description': 'El título nuevo.'},
             'contenido': {'type': 'string', 'description': f'El contenido nuevo completo (reemplaza al de ahora; '
-                                                           f'hasta {MAX_RESPUESTA} letras; sin cifras de puntos ni '
-                                                           'de Socios).'},
+                                                           f'de fábrica hasta {MAX_RESPUESTA} letras: el máximo '
+                                                           'de verdad está en Ajustes de Juan y, si te pasas, el '
+                                                           'error dice cuánto es; sin cifras de puntos ni de '
+                                                           'Socios).'},
             'etiquetas': {'type': 'string', 'description': 'Las etiquetas nuevas, separadas por comas (reemplazan a '
                                                            'las de ahora; vacío las quita).'},
             'activo': {'type': 'boolean', 'description': 'false la apaga (el asistente deja de usarla); true la '

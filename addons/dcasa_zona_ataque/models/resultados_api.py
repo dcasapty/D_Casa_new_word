@@ -17,18 +17,22 @@ Zona: nada)::
     recuperado{monto, ventas, texto}}, antes_vs_con{disponible, motivo?, inicio, dias, sin_grupo_de_control, nota,
     antes{desde, hasta, dias, ventas, facturas, devuelto, ventas_por_dia, ticket, cotizaciones, cotizaciones_pagadas,
     tasa_cotizaciones, madura}, con{… lo mismo …, atribuido_a_la_zona}, cambio{ventas_por_dia_pct,
-    tasa_cotizaciones_puntos}}, embudo{pasos[{clave, nombre, cuantos, pct_del_total, pct_del_anterior}],   # llegaron
-    → escribió → respondió → compró perdidos{total, por_motivo[]}, abiertos}, ventas{filas[], total, hay_mas, monto,
+    tasa_cotizaciones_puntos}, semanas, recortado},   # SEMANAS COMPLETAS del mismo largo de cada lado (2026-12-12):
+    sin una semana completa terminada, ``disponible: false`` y el ``motivo``
+    embudo{pasos[{clave, nombre, cuantos, pct_del_total, pct_del_anterior}],   # llegaron
+    → escribió → respondió → compró perdidos{total, por_motivo[]}, abiertos},
+    compraron_sin_mensaje{clientes, ventas, monto, texto},   # INFORMATIVO: pagaron sin que la Zona les escribiera
+    ventas{filas[], total, hay_mas, monto,
     filtro}, esfuerzo{por_persona[{usuario, mensajes, horas_conectada, dias_activos, mensajes_por_dia}], por_dia[],
     mensajes, horas_conectada, mensajes_por_dia, detalle[]},     # el mismo detalle de ``za_esfuerzo``
     comision{personas[{usuario, devengado, pagado, pendiente}], devengado, pagado, pendiente, reglas{numero,
-    configurada, desde, comision_pct, reparto_pct, bono_pct, dividir_entrega}, sin_cifras, sin_reparto, web},
+    configurada, desde, comision_pct, tienda_pct, bono_pct}, sin_cifras, web},
     avisos[]}
 
   Cada fila de ``ventas.filas`` (la Zona): ``{id, caso_id, factura, cliente{id, nombre}, fecha, canal, canal_nombre,
-  via, via_nombre, origen, forma, forma_nombre, neto, devuelto, neto_final, recupera_cotizacion, dividida,
+  via, via_nombre, origen, forma, forma_nombre, neto, devuelto, neto_final, recupera_cotizacion,
   comision_zona, bono_zona, comision_estado, comision_estado_nombre, ruta[{hito, nombre, cuando, texto_cuando}],
-  persona, vendedora, vendedora_parte, atribuida_a[]}``. La ruta termina con «Compró» (y su canal). ``forma`` =
+  persona, vendedora, atribuida_a[]}``. La ruta termina con «Compró» (y su canal). ``forma`` =
   ``por_su_cuenta`` (la Zona lo consiguió sola) o ``recorrido`` (hizo todo el camino). Con los filtros ``juan``,
   ``vendedoras`` o ``todas`` las filas son facturas cobradas de la tienda: ``{factura, cliente, fecha, neto,
   neto_final, origen, origen_nombre, vendedora, atribuida_a[], ruta[]}`` (la ruta solo la trae la que también es de la
@@ -94,10 +98,6 @@ class ZaCasoResultadosApi(models.Model):
         comision = self._res_comision(desde, hasta)
         cobradas = self._res_cobradas_de_la_tienda(desde, hasta)
         avisos = []
-        if comision.get('sin_reparto'):
-            avisos.append(self.env._(
-                '%s venta(s) se dividen con una vendedora y falta el %% de reparto: ponlo en las cifras de la comisión '
-                '(solo rige hacia adelante).', comision['sin_reparto']))
         if not comision['reglas']['configurada']:
             avisos.append(self.env._(
                 'Todavía no hay cifras de comisión de la Zona: no se calcula ninguna. Ponlas en CRM › Configuración › '
@@ -110,6 +110,7 @@ class ZaCasoResultadosApi(models.Model):
             'estrellas': self._res_estrellas(ventas, cohorte),
             'antes_vs_con': self._res_antes_vs_con(desde, hasta, ventas),
             'embudo': self._res_embudo(cohorte),
+            'compraron_sin_mensaje': self._res_sin_mensaje(cohorte),
             'ventas': self._res_filas(cobradas, ventas, filtro),
             'esfuerzo': self._res_esfuerzo(desde, hasta),
             'comision': comision,

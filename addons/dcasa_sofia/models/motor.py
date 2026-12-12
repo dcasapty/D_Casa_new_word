@@ -201,6 +201,12 @@ class Sofia(models.AbstractModel):
         return quien
 
     @api.model
+    def _nombre_que_firma(self, propuesta, quien):
+        """El nombre de pila con el que sale el mensaje de una propuesta (por defecto, el de ``_quien_firma``). La Zona
+        de Ataque lo cambia: firma el usuario de la Zona que atiende el caso."""
+        return nombre_de_pila(self._quien_firma(propuesta, quien))
+
+    @api.model
     def _oportunidades(self, ctx):
         """Pendientes, abiertas y de una conversación: las que Sofía mira (las más recientes, con tope)."""
         Lead = self.env['crm.lead'].sudo()
@@ -1061,7 +1067,7 @@ class Sofia(models.AbstractModel):
             return ''
         textos = textos if textos is not None else self.env['dcasa.sofia.plantilla']._textos()
         valores = dict((propuesta.datos or {}).get('valores') or {})
-        valores['vendedora'] = nombre_de_pila(self._quien_firma(propuesta, quien))
+        valores['vendedora'] = self._nombre_que_firma(propuesta, quien)
         if propuesta._texto_es_de_ia():
             # El que redactó la IA (ya pasó la guardia), firmado por quien lo envía. Lo que sigue (la posdata de datos y
             # la frase de baja) lo pone el código, igual que con la plantilla: no lo inventa la IA.

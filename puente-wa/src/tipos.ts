@@ -35,6 +35,11 @@ export interface Env {
   LIMITE_FRIOS_DIA?: string;
   ENTRE_BURBUJAS_MS?: string;
   /**
+   * Segundos que un envío le espera al contenedor que está arrancando (sin instancia, en frío o conectando con WhatsApp) antes de
+   * contestar un 503. Vacía o rara = 15; «0» = apagada (como antes de 2026-12-11); máximo 20. Ver `leerEsperaArranqueEnvioMs`.
+   */
+  ESPERA_ARRANQUE_ENVIO_S?: string;
+  /**
    * Antes de escribirle PRIMERO a alguien, comprobar que su número tenga WhatsApp. Encendido salvo que valga
    * «off» (la salida de emergencia si WhatsApp cambia esa consulta y empieza a dar falsos «no tiene»).
    */

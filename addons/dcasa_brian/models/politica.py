@@ -25,6 +25,10 @@ from .agentes import MENSAJE_PAUSA
 from .registro import BrianError, normalizar
 
 LIMITE_POR_MINUTO = 30
+# Tope duro (en código) de «acciones por minuto» aunque Ajustes › Brian (o el parámetro del sistema) diga más: lo
+# mismo que deja pasar el controlador del MCP por usuario (``controllers/mcp.py``, MAX_PETICIONES_MINUTO): más de eso
+# no se alcanzaría.
+LIMITE_POR_MINUTO_MAXIMO = 120
 # Cómo empieza la pregunta que una herramienta arma COMPLETA en voz del agente («🤖 El agente «Hark» te pide permiso
 # para…»): Telegram la manda tal cual, sin el encabezado de siempre ni el «Detalle exacto» con los datos crudos.
 PREGUNTA_DE_AGENTE = '🤖 El agente «'
@@ -250,7 +254,11 @@ class BrianPolitica(models.AbstractModel):
     @api.private
     @api.model
     def limite_por_minuto(self):
-        """Frena ráfagas: máximo N acciones por minuto por usuario (parámetro configurable)."""
+        """Frena ráfagas: máximo N acciones por minuto por usuario. N es ``dcasa_brian.acciones_por_minuto`` (Ajustes ›
+        Brian; de fábrica 30, nunca más de ``LIMITE_POR_MINUTO_MAXIMO``).
+
+        Cuenta TODAS las acciones de ese usuario en el último minuto (``brian.accion``): lecturas, escrituras y también
+        las que ya se rechazaron (por eso, si alguien insiste después del aviso, el número sigue subiendo)."""
         limite = self._limite()
         desde = fields.Datetime.now() - timedelta(minutes=1)
         cuantas = self.env['brian.accion'].sudo().search_count([
@@ -272,7 +280,7 @@ class BrianPolitica(models.AbstractModel):
                 'dcasa_brian.acciones_por_minuto', LIMITE_POR_MINUTO))
         except (TypeError, ValueError):
             valor = LIMITE_POR_MINUTO
-        return max(valor, 1)
+        return min(max(valor, 1), LIMITE_POR_MINUTO_MAXIMO)
 
     @api.model
     def _es_secreto(self, nombre):

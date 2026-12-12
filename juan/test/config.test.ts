@@ -56,7 +56,7 @@ describe("normalizarConfig: nunca lanza y siempre devuelve algo usable", () => {
     const d = CONFIG_POR_DEFECTO;
     expect(d.bot_activo_global).toBe(true);
     expect(d.horario).toEqual({ inicio: "08:00", fin: "17:00", dias: [0, 1, 2, 3, 4, 5, 6], zona: "America/Panama" });
-    expect(d.seguimiento).toEqual({ primero_horas: 5, segundo_dias: 5, solo_horario_laboral: true, maximo: 2 });
+    expect(d.seguimiento).toEqual({ primero_horas: 5, segundo_dias: 5, solo_horario_laboral: true, maximo: 2, activo: true });
     expect(d.proveedor_ia).toBe("anthropic");
     expect(d.proveedor_respaldo_ia).toBeNull();
     expect(d.pausa_por_defecto_minutos).toBe(120);
@@ -83,11 +83,21 @@ describe("normalizarConfig: nunca lanza y siempre devuelve algo usable", () => {
     expect(c.nombre_publico).toBe("D'CASA Panamá");
     expect(c.bot_activo_global).toBe(false);
     expect(c.horario).toEqual({ inicio: "9:00", fin: "18:30", dias: [0, 1, 2, 3, 4, 5], zona: "America/Panama" });
-    expect(c.seguimiento).toEqual({ primero_horas: 3, segundo_dias: 4, solo_horario_laboral: false, maximo: 1 });
+    expect(c.seguimiento).toEqual({ primero_horas: 3, segundo_dias: 4, solo_horario_laboral: false, maximo: 1, activo: true });
     expect(c.presupuesto_ia_mensual_usd).toBe(12.5);
     expect(c.palabras_prohibidas).toEqual(["remate", "gratis"]);
     expect(c.pausa_por_defecto_minutos).toBe(45);
     expect(c.mensaje_bienvenida).toBe("Hola, soy Juan, el asistente automático.");
+  });
+
+  it("seguimiento.activo (los seguimientos automáticos de Juan): solo un booleano lo cambia; sin dato queda encendido como hasta ahora", () => {
+    expect(normalizarConfig({ seguimiento: { activo: false } }).seguimiento.activo).toBe(false);
+    expect(normalizarConfig({ seguimiento: { activo: true } }).seguimiento.activo).toBe(true);
+    for (const raro of [undefined, null, "false", 0, "no"]) {
+      expect(normalizarConfig({ seguimiento: { activo: raro } }).seguimiento.activo, String(raro)).toBe(true);
+    }
+    expect(normalizarConfig({}).seguimiento.activo).toBe(true);
+    expect(normalizarConfig("basura").seguimiento.activo).toBe(true);
   });
 
   it("números fuera de rango se recortan; el máximo de seguimientos nunca pasa de 2", () => {

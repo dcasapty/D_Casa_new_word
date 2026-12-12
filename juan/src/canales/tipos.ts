@@ -165,6 +165,36 @@ export interface Saliente {
   pedirUbicacion?: string;
 }
 
+/**
+ * Una PLANTILLA aprobada por Meta (WhatsApp Cloud): el único mensaje que se le puede mandar a quien lleva más de 24 horas sin
+ * escribir (piloto de la API oficial, 2026-12-11). Se llama por su nombre y su idioma tal como están en el Administrador de WhatsApp;
+ * las variables llenan {{1}}, {{2}}… en orden. El texto de la plantilla NO viaja: lo tiene Meta.
+ */
+export interface PlantillaSaliente {
+  /** `id_externo` del cliente. */
+  para: string;
+  /** El nombre en Meta: solo minúsculas, números y guion bajo. */
+  nombre: string;
+  /** El código de idioma de Meta (`es`, `es_PA`…). */
+  idioma: string;
+  /** Lo que llena {{1}}, {{2}}… en orden. Texto corto, sin saltos de línea. */
+  variables: string[];
+}
+
+/**
+ * El canal (o la plantilla) rechazó el envío y reintentarlo igual NO lo arregla (la plantilla no existe, no está aprobada, las
+ * variables no cuadran, el cliente no puede recibir mensajes de marketing…). Nada salió. La ruta lo contesta 422: Odoo no lo reintenta.
+ */
+export class EnvioRechazadoError extends Error {
+  constructor(
+    mensaje: string,
+    readonly codigo?: number,
+  ) {
+    super(mensaje);
+    this.name = "EnvioRechazadoError";
+  }
+}
+
 export interface ResultadoEnvio {
   /**
    * Ids que el canal dio a lo enviado, si los da, EN EL ORDEN de `Saliente` (burbujas, después archivos y al final el botón de
@@ -221,6 +251,8 @@ export interface Capacidades {
   pie?: boolean;
   /** El canal tiene un botón nativo para que el cliente comparta su ubicación con un toque (`Saliente.pedirUbicacion`). */
   pedirUbicacion?: boolean;
+  /** El canal manda PLANTILLAS aprobadas (`AdaptadorCanal.enviarPlantilla`): la única forma de escribir fuera de la ventana de 24 h. */
+  plantillas?: boolean;
 }
 
 /** Una foto de perfil de más de esto no se guarda (las de los canales pesan ~10-60 KB). */
@@ -297,6 +329,12 @@ export interface AdaptadorCanal {
   /** Vuelve a pedir un archivo entrante por su `ref` (el Durable Object, al rescatar un mensaje guardado con `guardarAntes`). */
   descargar?(ref: string, env: Env): Promise<{ bytes: Uint8Array; mime?: string } | null>;
   enviar(canal: CanalId, salida: Saliente, env: Env): Promise<ResultadoEnvio>;
+  /**
+   * Manda una plantilla aprobada (solo los canales con `Capacidades.plantillas`: WhatsApp Cloud). Fuera de la ventana de 24 h es lo
+   * único que Meta deja mandar, y lo cobra. Si el rechazo es de los que reintentar no arregla, lanza `EnvioRechazadoError`; cualquier
+   * otro error es del momento (Odoo reintenta con la misma llave). Nunca la llama una prueba con Meta de verdad: se inyecta el `fetch`.
+   */
+  enviarPlantilla?(canal: CanalId, plantilla: PlantillaSaliente, env: Env): Promise<ResultadoEnvio>;
   /**
    * La foto de perfil de quien escribe, pequeña, si el canal la da y la persona la tiene (y deja verla). `null` = no hay.
    * Mejor esfuerzo: puede lanzar; el motor lo registra y sigue. Los bytes solo van a Odoo, nunca a la IA.

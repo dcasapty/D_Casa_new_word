@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  ESPERA_ARRANQUE_ENVIO_MAX_MS,
+  ESPERA_ARRANQUE_ENVIO_MS,
   LATIDO_VENCIDO_MS,
   autorizado,
   derivarTokenContenedor,
   latidoVencido,
+  leerEsperaArranqueEnvioMs,
   reinicioPedido,
   tokenEsApto,
   tokenPresentado,
@@ -140,5 +143,37 @@ describe("salud", () => {
       reiniciosSeguidos: 0,
       ocupadoDesde: null,
     });
+  });
+});
+
+describe("leerEsperaArranqueEnvioMs: cuánto espera un envío al contenedor que arranca (ESPERA_ARRANQUE_ENVIO_S)", () => {
+  const leer = (v: unknown) => leerEsperaArranqueEnvioMs({ ESPERA_ARRANQUE_ENVIO_S: v });
+
+  it("de fábrica son 15 s, y siempre menos de los 25 s que Odoo le da al Worker de Juan", () => {
+    expect(ESPERA_ARRANQUE_ENVIO_MS).toBe(15_000);
+    expect(leerEsperaArranqueEnvioMs({})).toBe(15_000);
+    expect(ESPERA_ARRANQUE_ENVIO_MAX_MS).toBeLessThan(25_000);
+  });
+
+  it("un número entero de segundos", () => {
+    expect(leer("15")).toBe(15_000);
+    expect(leer(" 8 ")).toBe(8_000);
+    expect(leer("1")).toBe(1_000);
+  });
+
+  it("«0» la APAGA a propósito (solo un 0 escrito)", () => {
+    expect(leer("0")).toBe(0);
+  });
+
+  it("más del máximo se recorta (nunca pasa de lo que aguanta Odoo)", () => {
+    expect(leer("20")).toBe(20_000);
+    expect(leer("60")).toBe(20_000);
+    expect(leer("999")).toBe(20_000);
+  });
+
+  it("vacía, rara, negativa o decimal vuelve a la de fábrica: nunca «sin espera» ni «para siempre» por accidente", () => {
+    for (const raro of ["", "   ", "abc", "-1", "1.5", "1e3", "15s", "NaN", "Infinity", "9999", undefined, null, 15, {}]) {
+      expect(leer(raro), String(raro)).toBe(15_000);
+    }
   });
 });

@@ -1,7 +1,8 @@
 """Ajustes de Brian (Ajustes › Brian). Lo que se deja vacío toma las variables de entorno."""
 from odoo import api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
+from .politica import LIMITE_POR_MINUTO, LIMITE_POR_MINUTO_MAXIMO
 from .proveedores import PROVEEDORES
 
 
@@ -31,6 +32,13 @@ class ResConfigSettings(models.TransientModel):
         'Tope de gasto de IA del mes (por persona)', config_parameter='dcasa_brian.tope_por_persona_usd', default=0.0,
         help='Lo mismo, pero por persona: una clave o un script descontrolado de una sola persona no se come el '
              'tope de todos. 0 = sin tope.')
+    dcasa_brian_acciones_por_minuto = fields.Integer(
+        'Acciones por minuto (cada persona o agente)', config_parameter='dcasa_brian.acciones_por_minuto',
+        default=LIMITE_POR_MINUTO,
+        help='Freno contra ráfagas: cuántas acciones puede hacer Brian por minuto para cada usuario (también un agente '
+             'de IA por el conector). Cuenta todo lo que se le pide en ese minuto —lecturas y escrituras— y también lo '
+             'que ya se rechazó. De fábrica 30; el máximo es 120 (más allá el conector igual no deja pasar). 0 = '
+             'volver al de fábrica. No cambia ninguna otra protección.')
     dcasa_brian_clave_nueva = fields.Char(
         'Clave de API nueva', store=False,
         help='Se guarda solo si escribes una. Si existe BRIAN_API_KEY en el servidor, esa tiene prioridad.')
@@ -45,7 +53,24 @@ class ResConfigSettings(models.TransientModel):
             ajustes.dcasa_brian_estado = estado['mensaje'] or self.env._(
                 'Listo: %(p)s · %(m)s', p=estado['nombre'], m=estado['modelo'])
 
+    def _dcasa_brian_revisar_acciones_por_minuto(self):
+        """Las acciones por minuto van de 0 (= las de fábrica) a ``LIMITE_POR_MINUTO_MAXIMO``. Se revisa SOLO si la
+        cifra cambió y al guardar (no como restricción del modelo): ``res.config.settings`` es el mismo modelo de TODAS
+        las pantallas de Ajustes de Odoo, y una cifra vieja del parámetro no debe impedir guardar otra pantalla."""
+        parametros = self.env['ir.config_parameter'].sudo()
+        try:
+            actual = int(parametros.get_param('dcasa_brian.acciones_por_minuto', LIMITE_POR_MINUTO))
+        except (TypeError, ValueError):
+            actual = LIMITE_POR_MINUTO
+        for ajustes in self:
+            valor = ajustes.dcasa_brian_acciones_por_minuto
+            if valor != actual and not 0 <= valor <= LIMITE_POR_MINUTO_MAXIMO:
+                raise ValidationError(self.env._(
+                    'Las acciones por minuto van de 1 a %(maximo)s (0 = las de fábrica, %(fabrica)s).',
+                    maximo=LIMITE_POR_MINUTO_MAXIMO, fabrica=LIMITE_POR_MINUTO))
+
     def set_values(self):
+        self._dcasa_brian_revisar_acciones_por_minuto()
         super().set_values()
         for ajustes in self:
             if ajustes.dcasa_brian_clave_nueva:

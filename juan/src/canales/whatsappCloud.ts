@@ -6,6 +6,10 @@
 //   · POST /webhooks/whatsapp-cloud → firma X-Hub-Signature-256 con META_APP_SECRET; el 200 sale cuando el mensaje ya está
 //     guardado (`guardarAntes`, rutas.ts): Meta solo reintenta lo que no recibió 200.
 //   · Texto libre solo dentro de las 24 h del último mensaje del cliente (después hace falta una plantilla aprobada).
+//   · Plantillas (piloto del 2026-12-11, `enviarPlantilla`; docs/JUAN_CANALES.md → «Plantillas»): fuera de la ventana de 24 h es lo único
+//     que Meta deja mandar, y lo cobra. Se llama por nombre, idioma y variables; el texto lo tiene Meta. Odoo es quien decide si toca
+//     mandarla (apagado de fábrica, tope de dinero, quién es elegible); aquí solo se envía. Un rechazo que reintentar no arregla (la
+//     plantilla no existe, no está aprobada, las variables no cuadran) sale como `EnvioRechazadoError`.
 //   · Con «coexistencia» (la app WhatsApp Business sigue en el teléfono) lo que la vendedora escribe llega como eco
 //     (`smb_message_echoes`) y se trata como `propio:true`. NO VERIFICADO contra la documentación de Meta: el proxy de
 //     la ronda 7 bloqueó developers.facebook.com. Revisar la forma exacta del eco antes de activar.
@@ -33,6 +37,7 @@
 import type { Env } from "../env";
 import { firmaMetaValida, tokensIguales } from "../seguridad";
 import { urlGraph } from "./graph";
+import { cuerpoDePlantilla, rechazoPermanente, validarPlantilla } from "./plantillas";
 import {
   aMilisegundos,
   faltantesDe,
@@ -45,11 +50,13 @@ import {
   type Entrante,
   type EstadoDeEntrega,
   type EventoCanal,
+  type PlantillaSaliente,
   type ResultadoEnvio,
   type ResultadoWebhook,
   type Saliente,
   type SaludCanal,
   EnvioParcialError,
+  EnvioRechazadoError,
 } from "./tipos";
 import { crearUbicacion, TEXTO_UBICACION_COMPARTIDA, TEXTO_UBICACION_ILEGIBLE, TEXTO_UBICACION_PROPIA, type UbicacionEntrante } from "./ubicacion";
 
@@ -231,7 +238,7 @@ export interface OpcionesWhatsappCloud {
   ahora?: () => number;
 }
 
-const CAPACIDADES: Capacidades = { imagenes: true, documentos: true, ventana24h: true, maxTexto: 3500, pie: true, pedirUbicacion: true };
+const CAPACIDADES: Capacidades = { imagenes: true, documentos: true, ventana24h: true, maxTexto: 3500, pie: true, pedirUbicacion: true, plantillas: true };
 
 /** El texto de encima del botón «Enviar ubicación»: Meta deja hasta 1024 letras; este va siempre corto. */
 const MAX_TEXTO_PEDIR_UBICACION = 1024;
@@ -531,6 +538,22 @@ export function crearWhatsappCloud(op: OpcionesWhatsappCloud = {}): AdaptadorCan
 
     descargar(ref: string, env: Env) {
       return descargar(env, ref);
+    },
+
+    /**
+     * Una plantilla aprobada (la única forma de escribirle a quien lleva más de 24 h sin escribir). Sin cita ni botones: un solo mensaje.
+     * Pasa por `enviarConControl` como cualquier envío (si otra app controla el chat, Juan pide el control una vez). Lo que Meta
+     * rechaza y reintentar no arregla (`rechazoPermanente`) sale como `EnvioRechazadoError`; lo demás, el error de siempre.
+     */
+    async enviarPlantilla(_canal: CanalId, plantilla: PlantillaSaliente, env: Env): Promise<ResultadoEnvio> {
+      const p = validarPlantilla(plantilla);
+      try {
+        const id = await enviarConControl(env, cuerpoDePlantilla(p));
+        return { ids: id ? [id] : [] };
+      } catch (e) {
+        if (e instanceof ErrorDeEnvio && rechazoPermanente(e.estado, e.codigo)) throw new EnvioRechazadoError(e.message, e.codigo);
+        throw e;
+      }
     },
 
     async enviar(_canal: CanalId, salida: Saliente, env: Env): Promise<ResultadoEnvio> {

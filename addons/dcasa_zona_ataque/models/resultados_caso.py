@@ -117,9 +117,9 @@ class ZaCasoMedicion(models.Model):
         return resultado
 
     def _za_calcular_lo_que_esperaba_la_entrega(self):
-        """Con un solo pago, el cobro puede llegar a la medición antes de que el cierre dé la entrega: esa comisión
-        esperó. Ya con la entrega dada (o sin vendedora disponible), se calcula ahora, con la misma regla que si el pago
-        hubiera sido en dos. Nunca frena el cierre."""
+        """Antes del 2026-12-12 la comisión de una venta cerrada por el chat esperaba a que el cierre diera la entrega
+        para dividirse con la vendedora. Ya no hay división ni espera (la comisión de la Zona se suma): esto solo
+        vuelve a intentar la que haya quedado «por calcular» porque algo falló al cobrar. Nunca frena el cierre."""
         try:
             with self.env.cr.savepoint():
                 ventas = self.env['dcasa.za.atribucion'].sudo().search([

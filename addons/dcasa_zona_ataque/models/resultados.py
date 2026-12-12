@@ -1,16 +1,21 @@
 """El cálculo de los resultados de la Zona de Ataque (lo que muestran la pantalla de gerencia y la pestaña de la
 persona).
 
-Todo sale de lo que Odoo ya sabe (las ventas atribuidas, los casos, el libro de la comisión y el esfuerzo); no hay nada
-guardado aparte ni cifras de negocio inventadas. Los días son de Panamá y los periodos incluyen los dos extremos.
+Todo sale de lo que Odoo ya sabe (las ventas atribuidas, los casos, el libro de la comisión y el esfuerzo); no hay
+nada guardado aparte ni cifras de negocio inventadas. Los días son de Panamá y los periodos incluyen los dos
+extremos.
 
 * Los TRES NÚMEROS ESTRELLA: dólares vendidos (lo cobrado, sin ITBMS, menos devoluciones), tasa de cierre (de las DOS
   formas: sobre los que le pasaron y sobre los que contactó) y dólares recuperados de cotizaciones muertas.
 * La tasa y el embudo miran a los clientes que ENTRARON a la Zona en el periodo (y si ya compraron); los dólares, a lo
   cobrado EN el periodo. Son dos preguntas distintas y la pantalla lo dice.
-* ANTES de la Zona contra CON la Zona: dos periodos del mismo largo, uno justo antes de que empezara la Zona y otro
-  desde que empezó. Sin grupo de control: la Zona actúa sobre todos desde el inicio. Lo que se compara es la tienda
-  entera."""
+* ANTES de la Zona contra CON la Zona: dos periodos del mismo largo y de SEMANAS COMPLETAS (2026-12-12: antes se
+comparaba miércoles-domingo contra lunes-viernes y el fin de semana, que vende más, torcía todo), uno justo antes de
+que empezara la Zona y otro desde que empezó. Sin grupo de control: la Zona actúa sobre todos desde el inicio. Lo que
+se compara es la tienda entera.
+* «Compraron sin que la Zona les escribiera»: un número INFORMATIVO aparte (solo Gerencia): los clientes del embudo que
+  pagaron sin que la Zona les hubiera escrito antes. No suma a nada (ni a Dólares vendidos, ni a «Compró», ni a la
+  tasa, ni a la comisión): solo dice qué dejó de atribuirse."""
 import logging
 from datetime import date, datetime, time, timedelta
 
@@ -126,7 +131,6 @@ class ZaCasoResultados(models.Model):
         compro = {'hito': 'compro', 'nombre': dict(R.HITOS)['compro'], 'cuando': fields.Date.to_string(venta.pagada_el),
                   'texto_cuando': venta.pagada_el.strftime('%d/%m/%Y'), 'canal': venta.canal_de_compra,
                   'canal_nombre': AR.NOMBRE_DEL_CANAL[venta.canal_de_compra]}
-        calculo = venta.calculo or {}
         fila = {
             'id': venta.id, 'caso_id': venta.caso_id.id, 'factura': venta.name or '',
             'cliente': {'id': venta.partner_id.id, 'nombre': venta.partner_id.display_name},
@@ -137,7 +141,6 @@ class ZaCasoResultados(models.Model):
             'neto': dinero(venta.neto_centavos), 'devuelto': dinero(venta.devuelto_centavos),
             'neto_final': dinero(venta.neto_final_centavos),
             'recupera_cotizacion': venta.recupera_cotizacion,
-            'dividida': bool((calculo.get('resultado') or {}).get('dividida')),
             'comision_zona': dinero(venta.zona_comision_centavos), 'bono_zona': dinero(venta.zona_bono_centavos),
             'comision_estado': venta.comision_estado,
             'comision_estado_nombre': dict(AR.ESTADOS_DE_COMISION)[venta.comision_estado],
@@ -147,7 +150,6 @@ class ZaCasoResultados(models.Model):
         if gerencia:
             fila['vendedora'] = ({'id': venta.vendedora_id.id, 'nombre': venta.vendedora_id.name}
                                  if venta.vendedora_id else None)
-            fila['vendedora_parte'] = dinero(venta.vendedora_parte_centavos)
             fila['atribuida_a'] = ['zona']
         return fila
 
@@ -173,6 +175,7 @@ class ZaCasoResultados(models.Model):
                     compradores.add(caso.id)
         escribio = casos.filtered('contactado_en')
         return {
+            'casos': casos,
             'llegaron': len(casos), 'escribio': len(escribio),
             'respondio': len(casos.filtered(lambda c: c.respondio_en and c.contactado_en)),
             'compro': len(casos.filtered(lambda c: c.id in compradores)),
@@ -226,6 +229,23 @@ class ZaCasoResultados(models.Model):
                                     'vencida).'},
         }
 
+    @api.model
+    def _res_sin_mensaje(self, cohorte):
+        """El número INFORMATIVO «Compraron sin que la Zona les escribiera» (solo Gerencia): de los clientes que
+        entraron en el periodo, los que pagaron sin que la Zona les hubiera escrito antes del pago (cayeron a la zona
+        roja y compraron solos). Son las compras que la regla vieja habría atribuido a la Zona y la nueva no. NO suma
+        a nada."""
+        filas = self.env['dcasa.za.atribucion'].sudo().search([
+            ('caso_id', 'in', cohorte['casos'].ids), ('estado', '=', 'sin_mensaje')]).filtered(
+            lambda f: f.neto_centavos > f.devuelto_centavos)   # con las devoluciones restadas
+        return {
+            'clientes': len(filas.partner_id), 'ventas': len(filas),
+            'monto': dinero(sum(f.neto_centavos - f.devuelto_centavos for f in filas)),
+            'texto': 'De los clientes que entraron a la Zona en el periodo: los que pagaron sin que la Zona les '
+                     'hubiera escrito antes (por ejemplo, cayeron a la zona roja y compraron solos). No cuentan como '
+                     'ventas de la Zona: no están en Dólares vendidos, ni en «Compró», ni en la tasa de cierre, ni en '
+                     'la comisión. Es solo para que veas qué no se le atribuye.'}
+
     # ------------------------------------------------------------------
     # La tienda entera: lo que se compara «antes» y «con» la Zona
     # ------------------------------------------------------------------
@@ -275,9 +295,13 @@ class ZaCasoResultados(models.Model):
 
     @api.model
     def _res_antes_vs_con(self, desde, hasta, ventas_zona):
-        """La tienda entera ANTES de la Zona contra CON la Zona: dos periodos del mismo largo. «Con» es el periodo
-        pedido (desde que empezó la Zona); «antes» es otro igual de largo que termina el día anterior al inicio. Sin
-        grupo de control."""
+        """La tienda entera ANTES de la Zona contra CON la Zona: dos periodos del MISMO LARGO y de SEMANAS COMPLETAS
+        (el mismo número de semanas de cada lado, así cada día de la semana pesa igual: el sábado y el domingo venden
+        más y comparar miércoles-domingo contra lunes-viernes, como se hacía antes del 2026-12-12, no dice nada).
+        «Con» empieza el día en que empezó la Zona (o el ``desde`` pedido, si es posterior) y se recorta a semanas
+        completas ya terminadas (el día de hoy, que no ha terminado, no entra); «antes» es otro periodo igual de
+        largo que termina el día anterior al inicio de la Zona. Sin una semana completa con la Zona todavía no se
+        puede comparar. Sin grupo de control."""
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         inicio = ajustes._inicio_efectivo()
         if not inicio:
@@ -288,14 +312,33 @@ class ZaCasoResultados(models.Model):
             return {'disponible': False, 'inicio': fields.Date.to_string(dia_inicio),
                     'motivo': 'Este periodo es anterior al día en que empezó la Zona '
                               f'({dia_inicio.strftime("%d/%m/%Y")}). Elige uno desde ese día.'}
-        largo = (hasta - con_desde).days + 1
+        # Solo cuentan los días ya terminados: una semana con el día de hoy a medias no es una semana completa.
+        ultimo_dia = min(hasta, self._res_hoy() - timedelta(days=1))
+        dias_disponibles = max(0, (ultimo_dia - con_desde).days + 1)
+        semanas = dias_disponibles // 7
+        if semanas < 1:
+            return {'disponible': False, 'inicio': fields.Date.to_string(dia_inicio),
+                    'motivo': 'Todavía no hay una semana completa con la Zona: aún no se puede comparar. Se '
+                              'compara por semanas completas (de 7 días terminados) para que los fines de semana '
+                              'pesen igual antes y ahora.'}
+        largo = semanas * 7
+        con_hasta = con_desde + timedelta(days=largo - 1)
         antes_hasta = dia_inicio - timedelta(days=1)
         antes_desde = antes_hasta - timedelta(days=largo - 1)
-        antes, con = self._res_tienda(antes_desde, antes_hasta), self._res_tienda(con_desde, hasta)
+        antes, con = self._res_tienda(antes_desde, antes_hasta), self._res_tienda(con_desde, con_hasta)
         con['atribuido_a_la_zona'] = dinero(sum(ventas_zona.filtered(
-            lambda v: con_desde <= v.pagada_el <= hasta).mapped('neto_final_centavos')))
+            lambda v: con_desde <= v.pagada_el <= con_hasta).mapped('neto_final_centavos')))
+        fuera = (hasta - con_hasta).days
+        nota = (f'Se compara por semanas completas: {semanas} {"semana" if semanas == 1 else "semanas"} ({largo} días) '
+                'de cada lado, para que los fines de semana pesen igual. ')
+        if fuera > 0:
+            nota += (f'{"Queda fuera 1 día" if fuera == 1 else f"Quedan fuera {fuera} días"} del final del periodo '
+                     '(no completan otra semana o no han terminado). ')
+        nota += ('Se compara la tienda entera, no solo lo que atribuye la Zona: la Zona actúa sobre todos desde el '
+                 'inicio y no hay un grupo aparte con que medirla.')
         return {
-            'disponible': True, 'inicio': fields.Date.to_string(dia_inicio), 'dias': largo, 'antes': antes, 'con': con,
+            'disponible': True, 'inicio': fields.Date.to_string(dia_inicio), 'dias': largo, 'semanas': semanas,
+            'recortado': fuera > 0, 'antes': antes, 'con': con,
             'cambio': {
                 'ventas_por_dia_pct': (round(100.0 * (con['ventas_por_dia'] / antes['ventas_por_dia'] - 1), 1)
                                        if antes['ventas_por_dia'] else None),
@@ -304,8 +347,7 @@ class ZaCasoResultados(models.Model):
                                              and antes['tasa_cotizaciones'] is not None
                                              and con['madura'] and antes['madura'] else None)},
             'sin_grupo_de_control': True,
-            'nota': 'Se compara la tienda entera, no solo lo que atribuye la Zona: la Zona actúa sobre todos desde el '
-                    'inicio y no hay un grupo aparte con que medirla.',
+            'nota': nota,
         }
 
     # ------------------------------------------------------------------
@@ -356,8 +398,8 @@ class ZaCasoResultados(models.Model):
         reglas = self.env['dcasa.za.comision.reglas']._reglas_de()
         return {'numero': reglas['numero'], 'configurada': reglas['hay_cifras'],
                 'desde': H.a_iso(reglas['vigente_desde']) if reglas['vigente_desde'] else None,
-                'comision_pct': reglas['comision_pct'] or None, 'reparto_pct': reglas['reparto_pct'] or None,
-                'bono_pct': reglas['bono_pct'] or None, 'dividir_entrega': reglas['dividir_entrega']}
+                'comision_pct': reglas['comision_pct'] or None, 'tienda_pct': reglas['tienda_pct'] or None,
+                'bono_pct': reglas['bono_pct'] or None}
 
     @api.model
     def _res_comision(self, desde, hasta, personas=None, gerencia=True):
@@ -378,6 +420,5 @@ class ZaCasoResultados(models.Model):
         if gerencia:
             ventas = self._res_ventas(desde, hasta)
             resultado['sin_cifras'] = len(ventas.filtered(lambda v: v.comision_estado == 'sin-reglas'))
-            resultado['sin_reparto'] = len(ventas.filtered(lambda v: v.comision_estado == 'sin-reparto'))
             resultado['web'] = len(ventas.filtered(lambda v: v.comision_estado == 'web'))
         return resultado

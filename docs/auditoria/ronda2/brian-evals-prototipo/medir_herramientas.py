@@ -15,19 +15,55 @@ import types
 from collections import defaultdict
 from pathlib import Path
 
-MODELOS = Path(__file__).resolve().parents[4] / 'addons' / 'dcasa_brian' / 'models'
+ADDONS = Path(__file__).resolve().parents[4] / 'addons'
+MODELOS = ADDONS / 'dcasa_brian' / 'models'
 FACTORES = {'repo (caracteres/4)': 4.0, 'español+JSON (3.3)': 3.3, 'tokenizador nuevo, +30% (2.5)': 2.5}
 
 
-def ns_de(arbol, base=None):
+def _constantes_de(archivo, _cache={}):  # noqa: B006 - caché a propósito (una sola lectura por archivo)
+    """Las constantes simples de un archivo del repositorio (las que se calculan sin Odoo)."""
+    if archivo not in _cache:
+        _cache[archivo] = {}   # corta ciclos de importación
+        arbol = ast.parse(archivo.read_text(encoding='utf-8')) if archivo.exists() else None
+        _cache[archivo] = ns_de(arbol, aqui=archivo.parent) if arbol else {}
+    return _cache[archivo]
+
+
+def _archivo_de(importacion, aqui):
+    """El archivo de ``from .hermano import X`` (en ``aqui``) o de ``from odoo.addons.<m>.<ruta> import X``."""
+    if importacion.level == 1 and importacion.module:
+        return aqui / f'{importacion.module}.py'
+    partes = (importacion.module or '').split('.')
+    if importacion.level == 0 and partes[:2] == ['odoo', 'addons'] and len(partes) > 3:
+        return ADDONS.joinpath(*partes[2:]).with_suffix('.py')
+    return None
+
+
+def ns_de(arbol, base=None, aqui=MODELOS):
     ns = dict(base or {})
     for n in arbol.body:
-        if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name):
+        if isinstance(n, ast.ImportFrom) and _archivo_de(n, aqui):
+            # «from .agentes import GERENCIA_O_ADMIN»: el nombre se lee del archivo de donde viene
+            # (herramientas_agentes.py lo usa para armar GERENCIA_O_ADMINISTRACION, que va en ``grupos=``).
+            origen = _constantes_de(_archivo_de(n, aqui))
+            for alias in n.names:
+                if alias.name in origen:
+                    ns[alias.asname or alias.name] = origen[alias.name]
+        elif isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name):
             try:
                 ns[n.targets[0].id] = eval(ast.unparse(n.value), ns)
             except Exception:  # noqa: BLE001 — constante que depende de Odoo: se ignora
                 pass
     return ns
+
+
+def planos(grupos):
+    """Los grupos de una herramienta en una lista de textos: ``grupos=`` admite ``('a', ('b', 'c'))`` (a, o b o c)."""
+    for grupo in grupos:
+        if isinstance(grupo, str):
+            yield grupo
+        else:
+            yield from planos(grupo)
 
 
 def cargar():
@@ -44,6 +80,7 @@ def cargar():
             for d in n.decorator_list:
                 if isinstance(d, ast.Call) and getattr(d.func, 'id', '') == 'herramienta':
                     kw = {k.arg: eval(ast.unparse(k.value), ns) for k in d.keywords}
+                    kw['grupos'] = tuple(planos(kw.get('grupos', ())))
                     kw['_ruta'] = f'{f.name}:{n.lineno}'
                     herramientas.append(kw)
     return herramientas

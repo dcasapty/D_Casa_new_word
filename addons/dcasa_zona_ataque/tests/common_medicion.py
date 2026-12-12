@@ -1,8 +1,17 @@
 """Lo común de las pruebas de la medición de la Zona de Ataque: facturas pagadas en el día que se quiera, cifras de la
 comisión, notas de crédito, pedidos con su factura y mensajes de la Zona en una fecha.
 
+REGLA DEL 2026-12-12: una venta solo es de la Zona si la Zona le escribió al cliente ANTES del pago. Por eso
+``factura()``
+deja, por omisión, que la Zona le haya escrito (un mensaje directo en el chat, sin tocar el estado del caso) justo
+antes de
+pagar: las pruebas que tratan de la comisión, los resultados o las devoluciones parten de una venta que SÍ es de la
+Zona.
+Las pruebas de la regla misma pasan ``escribio=False``.
+
 Todo con el reloj congelado (``AHORA``: lunes 7 de diciembre de 2026, 10:00 a. m. en Panamá). Los cobros llevan su
 propia fecha (``payment_date``), así que se puede probar «a los 30 días justos» sin mover el reloj."""
+import itertools
 from datetime import date, timedelta
 
 from odoo import fields
@@ -37,10 +46,10 @@ class MedicionCase(ZaCase):
     # Las cifras de la comisión
     # ------------------------------------------------------------------
 
-    def cifras(self, comision=None, reparto=None, bono=None, dividir_entrega=True, desde=None):
-        """Gerencia guarda una versión de las cifras (vacío = no se puso)."""
-        valores = {'comision_pct': comision or 0.0, 'reparto_pct': reparto or 0.0, 'bono_pct': bono or 0.0,
-                   'dividir_entrega': dividir_entrega}
+    def cifras(self, comision=None, tienda=None, bono=None, desde=None):
+        """Gerencia guarda una versión de las cifras (vacío = no se puso): ``comision`` = venta cerrada por el chat,
+        ``tienda`` = venta en tienda de un cliente al que la Zona le escribió, ``bono`` = bono por meta."""
+        valores = {'comision_pct': comision or 0.0, 'tienda_pct': tienda or 0.0, 'bono_pct': bono or 0.0}
         if desde:
             valores['vigente_desde'] = desde
         return self.Reglas.with_user(self.gerente).create(valores)
@@ -55,10 +64,16 @@ class MedicionCase(ZaCase):
             'partner_id': partner.id, 'user_id': (usuario or self.vendedora).id,
             'order_line': [(0, 0, {'product_id': self.cama.id, 'product_uom_qty': 1, 'price_unit': precio})], **extra})
 
-    def factura(self, partner, precio=100.0, cobro=None, pagar=True, vendedora=None, orden=None, monto=None):
+    def factura(self, partner, precio=100.0, cobro=None, pagar=True, vendedora=None, orden=None, monto=None,
+                escribio=True):
         """Una factura de cliente publicada. Con ``orden``, ligada a sus líneas (así la venta sabe de qué pedido viene).
-        Pagada el día ``cobro`` (por defecto el del pase); con ``monto`` el pago es parcial (un abono)."""
+        Pagada el día ``cobro`` (por defecto el del pase); con ``monto`` el pago es parcial (un abono). Con ``escribio``
+        (por omisión) la Zona ya le escribió al cliente antes de pagar, como exige la regla; ``False`` = no le
+        escribió."""
         cobro = cobro or DIA_DEL_PASE
+        if escribio:
+            for caso in self.Caso.sudo().search([('partner_id', '=', partner.id)]):
+                self.la_zona_ya_le_escribio(caso)
         linea = {'product_id': self.cama.id, 'quantity': 1, 'price_unit': precio}
         if orden:
             linea['sale_line_ids'] = [(6, 0, orden.order_line.ids)]
@@ -103,6 +118,39 @@ class MedicionCase(ZaCase):
             if responde:
                 self.cliente_escribe_el(caso, momento, minutos=1)
             return enviado
+
+    _numeros_de_mensaje = itertools.count(1)
+
+    def la_zona_le_escribio(self, caso, momento=None, usuario=None, autor='vendedora'):
+        """Un mensaje de la Zona YA enviado, escrito directo en el chat del QR (a diferencia de ``zona_escribe_el``, no
+        pasa por los frenos ni cambia el estado del caso: sirve para probar la atribución sin mover el embudo).
+        ``autor='bot'`` es Juan en modo Zona; ``'vendedora'``, una persona o un agente de la Zona (``usuario``, por
+        omisión
+        la persona del caso). ``momento``: UTC, por omisión ahora."""
+        caso = caso.sudo()
+        chat = caso.conversacion_id
+        if not chat:
+            chat = self.Conversacion._dcasa_conversacion_qr(caso.partner_id, crear=True)
+            caso.invalidate_recordset()
+            if not caso.conversacion_id:   # un caso ya cerrado no engancha solo el chat que se crea
+                caso._ligar_chat_qr(chat)
+        usuario = usuario or caso.persona_id or self.persona
+        return self.Mensaje.create({
+            'conversacion_id': chat.id, 'id_mensaje': f'za.med.{next(self._numeros_de_mensaje)}',
+            'direccion': 'saliente', 'autor': autor, 'tipo': 'mensaje', 'texto': 'Hola, ¿seguimos con tu cama?',
+            'estado_envio': 'enviado', 'ts': momento or fields.Datetime.now(),
+            'usuario_id': usuario.id if autor == 'vendedora' else False})
+
+    def la_zona_ya_le_escribio(self, caso):
+        """Deja escrito UN mensaje de la Zona si el caso todavía no tiene ninguno (ver ``factura``)."""
+        chat = caso.sudo().conversacion_id
+        usuarios = self.persona | self.persona2 | self.agente | caso.sudo().persona_id
+        if chat and self.Mensaje.sudo().search_count([
+                ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('direccion', '=', 'saliente'),
+                ('estado_envio', '=', 'enviado'), '|', ('autor', '=', 'bot'), ('usuario_id', 'in', usuarios.ids)],
+                limit=1):
+            return
+        self.la_zona_le_escribio(caso)
 
     def cliente_escribe_el(self, caso, momento, texto='Sí, cuéntame más', minutos=0):
         """El cliente le escribe a la Zona por el QR (``minutos`` después de ``momento``, UTC)."""

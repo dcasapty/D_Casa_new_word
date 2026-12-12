@@ -26,12 +26,13 @@ from markupsafe import Markup, escape
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_barras.models.bodega import LIMITE_BUSQUEDA, dominio_pendientes
+from odoo.addons.dcasa_envios.motor.tarjeta import TIENDA
 from odoo.addons.dcasa_invoice.models.entrega_facil import texto_cantidad
 from odoo.addons.dcasa_ubicacion.controllers.publico import buscar_en_google_maps
 from odoo.addons.dcasa_ubicacion.motor import casa
 from odoo.exceptions import AccessError, UserError
 
-from ..motor import reglas
+from ..motor import reglas, ruta
 
 _logger = logging.getLogger(__name__)
 
@@ -45,6 +46,10 @@ _ULTIMA_SINCRONIA = {}      # base de datos → instante (time.monotonic) de la 
 
 class EntregaNoDisponible(UserError):
     """La entrega ya no está como la persona la vio (otro chofer la tomó, Gerencia la soltó…)."""
+
+
+class TopeDePedidos(UserError):
+    """El chofer ya lleva todos los pedidos que puede llevar a la vez (el tope de Envíos › Ajustes de los choferes)."""
 
 
 def puede_asignar(env):
@@ -133,6 +138,30 @@ class DcasaChoferEntrega(models.Model):
         self.ensure_one()
         return reglas.clave_de_cercania(self._km_valor(), self._zona_txt(), self.id)
 
+    def _llegada(self):
+        """Desde cuándo está el pedido en la lista (cuando quedó disponible; si no se sabe, cuando se creó)."""
+        self.ensure_one()
+        return self.disponible_desde or self.create_date
+
+    def _clave_de_orden(self, orden):
+        """La llave de la lista del chofer según el ajuste «Orden de la lista» (``motor/reglas.py::clave_de_orden``):
+        por cercanía (de fábrica), el más antiguo primero o el más lejos primero. Usa solo lo que el chofer ya ve."""
+        self.ensure_one()
+        return reglas.clave_de_orden(orden, self._km_valor(), self._zona_txt(), self._llegada(), self.id)
+
+    def _llego_txt(self):
+        """«llegó hace 5 min»: cuánto lleva el pedido en la lista (vacío si no se sabe)."""
+        self.ensure_one()
+        llegada = self._llegada()
+        return reglas.llego_hace((fields.Datetime.now() - llegada).total_seconds()) if llegada else ''
+
+    def _piezas_txt(self):
+        """«3 piezas»: cuántas piezas lleva la salida (las mismas líneas que ve el chofer; sin precios)."""
+        self.ensure_one()
+        picking = self.picking_id.sudo()
+        return reglas.piezas_txt([m.product_uom_qty for m in picking.move_ids
+                                  if m.state != 'cancel' and m.product_uom_qty > 0])
+
     def _lineas_de_productos(self):
         """``[{'nombre', 'cantidad'}]`` de lo que lleva la salida (sin precios): lo mismo que la tarjeta de Bodega."""
         self.ensure_one()
@@ -178,7 +207,7 @@ class DcasaChoferEntrega(models.Model):
         datos = {
             'codigo': self.codigo, 'numero': self.name, 'zona': self._zona_txt(),
             'km': reglas.km_txt(self._km_valor()), 'productos': self._lineas_de_productos(),
-            'fecha': self._fecha_prometida_txt(),
+            'fecha': self._fecha_prometida_txt(), 'llego': self._llego_txt(), 'piezas': self._piezas_txt(),
         }
         return reglas.recortar(datos, reglas.CLAVES_DISPONIBLE)
 
@@ -299,18 +328,106 @@ class DcasaChoferEntrega(models.Model):
     # Lo que hace el chofer (las llama el controlador, ya sabiendo quién es)
     # ------------------------------------------------------------------------
 
-    def _tomar(self, chofer):
-        """El chofer toma la entrega. Una sola persona la gana: la segunda ve «Ya la tomó otro chofer»."""
-        self.ensure_one()
-        entrega, chofer = self.sudo(), chofer.sudo()
+    def _chofer_activo(self, chofer):
+        """El chofer (con ``sudo``) si su cuenta sirve; si no, corta con el mismo aviso de siempre."""
+        chofer = chofer.sudo()
         if not chofer or not chofer.active or chofer.estado != 'activo':
             raise AccessError(self.env._('Tu cuenta no está activa. Habla con la tienda.'))
+        return chofer
+
+    @api.model
+    def _lleva_ahora(self, chofer):
+        """Cuántos pedidos tiene tomados el chofer (los que lleva y todavía no cierra)."""
+        return self.sudo().search_count([('chofer_id', '=', chofer.id), ('estado', '=', 'tomada')])
+
+    @api.model
+    def _exigir_cupo(self, chofer, cuantas=1):
+        """Corta con ``TopeDePedidos`` si tomar ``cuantas`` más le pasa del tope de pedidos a la vez (Envíos › Ajustes
+        de los choferes; 0 = sin tope: no pasa nada, ni se bloquea nada). Con tope, antes de contar se «apuesta» la
+        ficha del chofer (un ``UPDATE`` sin cambios): si toca dos veces a la vez o entra desde dos teléfonos, la segunda
+        se repite entera cuando la primera termina y cuenta bien, así nadie se pasa del tope por apurado. Solo vale
+        para lo que el chofer toma por su cuenta: Gerencia y la Zona, al asignar, deciden con su cabeza."""
+        tope = self.env['dcasa.chofer.ajustes']._tope_pedidos_vigente()
+        if not reglas.hay_tope(tope):
+            return
+        # UPDATE y no «SELECT … FOR UPDATE»: Odoo corre en REPEATABLE READ y la «foto» de la petición se toma en su
+        # primera consulta, antes de esperar este candado. Con «FOR UPDATE» la segunda petición esperaba, pero al
+        # despertar contaba con la foto vieja (sin lo que la primera acababa de tomar) y las dos pasaban del tope
+        # (medido: 2 pedidos con tope 1). Con un UPDATE de la fila (sin cambiar nada) Postgres le contesta a la segunda
+        # «could not serialize access» y Odoo repite la petición entera con una foto nueva, que sí cuenta bien.
+        self.env.cr.execute('UPDATE dcasa_chofer SET id = id WHERE id = %s', [chofer.id])
+        lleva = self._lleva_ahora(chofer)
+        if not reglas.cabe(tope, lleva, cuantas):
+            raise TopeDePedidos(reglas.mensaje_tope(tope, lleva, cuantas))
+
+    def _tomar(self, chofer, nota=''):
+        """El chofer toma la entrega. Una sola persona la gana: la segunda ve «Ya la tomó otro chofer». Si ya llevaba
+        todo lo que puede llevar a la vez, no la toma (``TopeDePedidos``)."""
+        self.ensure_one()
+        entrega, chofer = self.sudo(), self._chofer_activo(chofer)
         if entrega._ya_no_hace_falta():
             raise EntregaNoDisponible(self.env._('Ese pedido ya no está disponible.'))
+        self._exigir_cupo(chofer)
         entrega._transicion(
-            'tomada', 'disponible', tipo='toma', origen='chofer', chofer_a=chofer,
+            'tomada', 'disponible', tipo='toma', origen='chofer', chofer_a=chofer, nota=nota,
             aviso=self.env._('Ya la tomó otro chofer. Mira la lista: puede haber más pedidos.'))
         return True
+
+    def _tomar_varias(self, chofer):
+        """El chofer toma **varias entregas juntas** (``self``): un viaje por lote. Cada una pasa por su propia
+        transición y deja su propia línea en el libro (cada pedido sigue con su estado y su libro). Si el tope no deja
+        tomar todas, no toma ninguna y dice cuántas caben. Las que otro chofer ganó mientras tanto no frenan a las
+        demás. Devuelve ``(tomadas, perdidas)``; si no tomó ninguna, ``EntregaNoDisponible``."""
+        entregas, chofer = self.sudo(), self._chofer_activo(chofer)
+        vivas = entregas.browse()
+        for entrega in entregas:
+            if not entrega._ya_no_hace_falta():
+                vivas |= entrega
+        if not vivas:
+            raise EntregaNoDisponible(self.env._('Esos pedidos ya no están disponibles. Mira la lista.'))
+        self._exigir_cupo(chofer, len(vivas))
+        nota = self.env._('Tomó %s pedidos a la vez.', len(entregas)) if len(entregas) > 1 else ''
+        tomadas = entregas.browse()
+        for entrega in vivas:
+            try:
+                with self.env.cr.savepoint():
+                    entrega._transicion('tomada', 'disponible', tipo='toma', origen='chofer', chofer_a=chofer,
+                                        nota=nota, aviso=self.env._('Ya la tomó otro chofer.'))
+                tomadas |= entrega
+            except EntregaNoDisponible:
+                continue
+        if not tomadas:
+            raise EntregaNoDisponible(self.env._('Ya los tomó otro chofer. Mira la lista: puede haber más pedidos.'))
+        return tomadas, entregas - tomadas
+
+    def _dejar(self, chofer, motivo=''):
+        """El chofer **deja** un pedido que había tomado: vuelve a «disponible» para que lo tome otro (o Gerencia y la
+        Zona se lo asignen). Pide un motivo corto y queda en el libro con su nombre. Pasa por ``_soltar`` (el mismo
+        camino que el botón «Soltar» del panel), así que es una oferta nueva como cualquier otra: el reloj de «pedido
+        sin tomar» empieza de cero y se avisa una sola vez en esa oferta. Dejarlo dos veces (doble toque) no repite
+        nada: la segunda ve que ya no lo lleva."""
+        self.ensure_one()
+        entrega, chofer = self.sudo(), self._chofer_activo(chofer)
+        problema = reglas.problema_de_motivo(motivo)
+        if problema:
+            raise UserError(problema)
+        entrega.invalidate_recordset(['estado', 'chofer_id'])
+        if entrega.estado != 'tomada' or entrega.chofer_id != chofer:
+            raise EntregaNoDisponible(self.env._('Este pedido ya no lo llevas tú o ya lo dejaste. Mira tu lista.'))
+        if entrega._ya_no_hace_falta():
+            raise EntregaNoDisponible(self.env._('Ese pedido ya no hace falta (se canceló).'))
+        entrega._soltar(self.env._('El chofer lo dejó. Motivo: %s', reglas.motivo_limpio(motivo)), origen='chofer')
+        return True
+
+    def _ruta_sugerida(self):
+        """Las entregas de ``self`` (las que lleva un chofer) en el orden sugerido de paradas: ver ``motor/ruta.py``.
+        Solo sugiere, con los puntos que ya tenemos y la distancia en línea recta; las que no tienen punto en el mapa
+        van al final. Devuelve un recordset en ese orden. No agrega ningún dato al chofer: solo ordena."""
+        origen = ruta.punto_de_texto(TIENDA)
+        paradas = [{'id': entrega.id, 'punto': entrega._destino()._dcasa_ubic_punto(), 'km': entrega._km_valor(),
+                    'zona': entrega._zona_txt(), 'desempate': entrega.id} for entrega in self.sudo()]
+        por_id = {entrega.id: entrega for entrega in self.sudo()}
+        return self.sudo().browse([por_id[i].id for i in ruta.ordenar_paradas(paradas, origen)])
 
     def _ya_no_hace_falta(self):
         """¿La salida o la venta se cancelaron? (Si es así se cierra la entrega y no se toma.)"""
@@ -597,14 +714,18 @@ class DcasaChoferEntrega(models.Model):
     @api.model
     def _sincronizar_en_serio(self):
         Entrega = self.sudo()
+        # «Solo los que manda la Zona o Gerencia» (de fábrica): lo listo NO se ofrece solo; solo lo que ya se mandó
+        # (``mandada_el``) vuelve a ofrecerse por sí mismo si dejó de estar listo y volvió a estarlo.
+        solo_lo_que_se_manda = self.env['dcasa.chofer.ajustes']._modo_ofrecer_vigente() == reglas.MODO_ZONA
         listas = self._salidas_listas()
         existentes = Entrega.search([('picking_id', 'in', listas.ids)])
         por_salida = {entrega.picking_id.id: entrega for entrega in existentes}
         for salida in listas:
             entrega = por_salida.get(salida.id)
             if not entrega:
-                Entrega._crear_de(salida)
-            elif entrega.estado == 'pendiente':
+                if not solo_lo_que_se_manda:
+                    Entrega._crear_de(salida)
+            elif entrega.estado == 'pendiente' and (not solo_lo_que_se_manda or entrega.mandada_el):
                 entrega._transicion('disponible', 'pendiente', tipo='ofrece', origen='sistema')
         # Lo que ya no está listo.
         abiertas = Entrega.search([('estado', 'in', ('pendiente', 'disponible', 'tomada')),

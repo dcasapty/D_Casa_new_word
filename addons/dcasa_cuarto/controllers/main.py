@@ -9,7 +9,12 @@
   El cliente solo manda el producto (un número) y su foto; las instrucciones a la IA no salen de este servidor.
 * ``GET /previsualiza-tu-cuarto/resultado/<clave>``: el antes y el después, con el aviso de IA y los botones.
 * ``GET /previsualiza-tu-cuarto/imagen/<clave>/<antes|despues>``: la imagen, mientras no venza su plazo.
-* ``GET /previsualiza-tu-cuarto/ir/<clave>/<comprar|whatsapp>``: cuenta el toque y lleva a la ficha o a WhatsApp.
+* ``POST /previsualiza-tu-cuarto/ir/<clave>/comprar`` (con CSRF): «Agregar al carrito», el botón principal del
+  resultado (decisión de la dueña, 2026-12-11: el principal es comprar, no WhatsApp). Cuenta el toque, agrega la cama al
+  carrito de la tienda (la misma regla de «Agregar» de la portada: si hay medidas o colores que elegir, lleva a la
+  ficha) y vuelve al resultado, que entonces ofrece «Ir a pagar». El GET de esa ruta (el «Comprar ahora» de antes) se
+  queda y lleva a la ficha.
+* ``GET /previsualiza-tu-cuarto/ir/<clave>/whatsapp``: cuenta el toque y lleva a WhatsApp (botón secundario).
 
 Todo responde ``Cache-Control: no-store`` y ``X-Robots-Tag: noindex``.
 """
@@ -164,15 +169,23 @@ class DcasaCuartoTienda(http.Controller):
             request.env['dcasa.cuarto.imagen']._dcasa_existe(clave, 'despues')   # sin bajarla de R2
         producto = uso.producto_id if listo else None
         precio = moneda = None
+        elegible = en_carrito = directo = False
         if producto and Cuarto._producto_elegible(request.website, producto.id):
+            elegible = True
             # El precio de hoy, como en la tienda (con «+ ITBMS» en la plantilla): el momento de más ganas de comprar.
             precio = producto._get_sales_prices(request.website).get(producto.id, {}).get(
                 'price_reduce', producto.list_price)
             moneda = request.pricelist.currency_id or request.website.currency_id
+            # El botón principal es comprar: «Agregar al carrito» y, con la cama ya en el carrito, «Ir a pagar». Se mira
+            # el carrito de verdad (no un dato de la dirección): también vale si la agregó antes desde la tienda.
+            carrito = request.cart
+            en_carrito = bool(carrito) and producto in carrito.order_line.product_id.product_tmpl_id
+            directo = request.website._dcasa_compra_directa(producto)
         # La foto de «antes» (el cuarto tal cual, sin la cama) solo la ve quien la subió, no quien recibe el enlace.
         propia = listo and Cuarto._es_de(uso, request.env.user, request.session.sid)
         return _sin_cache(request.render('dcasa_cuarto.resultado', {
             'listo': listo, 'propia': propia, 'precio': precio, 'moneda': moneda,
+            'elegible': elegible, 'en_carrito': en_carrito, 'directo': directo,
             'nombre': NOMBRE, 'clave': clave, 'producto': producto, 'aviso': AVISO_IA,
             'horas': Cuarto._retencion_horas(), 'mensaje': MENSAJES['no_ahora'],
             'whatsapp_general': request.website._dcasa_whatsapp_url(
@@ -196,10 +209,24 @@ class DcasaCuartoTienda(http.Controller):
             cabeceras.append(('Content-Disposition', 'attachment; filename="mi-cuarto-dcasa.jpg"'))
         return request.make_response(datos[0], headers=cabeceras)
 
-    @http.route(RUTA + '/ir/<string:clave>/<string:donde>', type='http', auth='public', website=True, methods=['GET'],
-                sitemap=False)
+    def _agregar_al_carrito(self, producto):
+        """Una unidad de la cama al carrito, igual que «Agregar» de la portada (``/dcasa/carrito/agregar``). Verdadero
+        si quedó en el carrito; falso si hay que elegir algo (medida, color, combo, opcionales) o la tienda no deja
+        comprarla así (precio cero, sin acceso): quien llama la lleva entonces a la ficha."""
+        website = request.website
+        producto = producto.with_env(request.env)   # con los permisos de quien compra, no con sudo
+        variante = producto.product_variant_id
+        if not (variante and website._dcasa_compra_directa(producto) and variante._is_add_to_cart_allowed()):
+            return False
+        carrito = request.cart or website._create_cart()
+        carrito._cart_add(product_id=variante.id, quantity=1)
+        return True
+
+    @http.route(RUTA + '/ir/<string:clave>/<string:donde>', type='http', auth='public', website=True,
+                methods=['GET', 'POST'], sitemap=False)
     def ir(self, clave, donde, **kwargs):
-        if donde not in ('comprar', 'whatsapp'):
+        # El POST (con CSRF: Odoo lo exige a todo lo que no sea GET) solo vale para «comprar»: cambia el carrito.
+        if donde not in ('comprar', 'whatsapp') or (donde == 'whatsapp' and request.httprequest.method != 'GET'):
             raise request.not_found()
         Cuarto = request.env['dcasa.cuarto']
         uso = self._vista(clave)
@@ -217,7 +244,10 @@ class DcasaCuartoTienda(http.Controller):
                 f'UPDATE dcasa_cuarto_uso SET {campo} = COALESCE({campo}, 0) + 1 WHERE id = %s', [uso.id])
         enlace = producto.website_url
         if donde == 'comprar':
-            return _sin_cache(request.redirect(enlace))
+            if request.httprequest.method == 'POST' and self._agregar_al_carrito(producto):
+                # De vuelta a la imagen, que ahora dice que está en el carrito y ofrece «Ir a pagar».
+                return _sin_cache(request.redirect(f'{RUTA}/resultado/{uso.token}'))
+            return _sin_cache(request.redirect(enlace))   # sin agregar: a la ficha, a elegir medida o color
         absoluto = request.website.get_base_url() + enlace
         texto = WHATSAPP % (producto._dcasa_nombre_cliente(), NOMBRE, absoluto)
         return _sin_cache(request.redirect(request.website._dcasa_whatsapp_url(texto), local=False))

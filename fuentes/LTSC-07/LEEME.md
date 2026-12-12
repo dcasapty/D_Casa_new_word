@@ -45,3 +45,48 @@ Los movió `scripts/procesar_up_media.py` desde «up media/». No se editan ni s
 - `Y0400300-Q  Queen tela negra 205×151×110 cm.jpg` → Y0400300-Q (`Y0400300-Q_1.jpg`) — por código — código Y0400300-Q.
 - `Y0400301 Cama tapizada Full – tela negra 193 × 135 × 110 cm.jpg` → Y0400301 (`Y0400301_1.jpg`) — por código — código Y0400301.
 - `image_20261001_183440-ahora-esta-cama-tapizada-queen-en-color-beige-213.jpg` → 809Q (`809Q_1.jpg`) — decisión revisada a mano — el nombre dice «queen … beige 213» (809Q u 811Q); cabecero curvo con alas, como la foto del Excel de 809Q.
+
+## Archivados en R2 el 2026-12-12
+
+Ya no están en el repositorio: el dueño los subió a R2 (`<ruta>` igual que aquí; índice `fuentes/ARCHIVADO.tsv`). Siguen en la historia de git si hiciera falta recuperarlos (`git log -- <ruta>`).
+
+- `6220Q Cama tapizada Queen – rosado 205 × 151 × 110 cm.jpg` (146246 bytes, sha256 `21565e9c8a6c…`).
+- `803K - Cama tapizada King – gris - 213 × 163 × 125 cm.jpg` (96078 bytes, sha256 `bdb4b212e772…`).
+- `823Q Cama tapizada Queen – marrón 215 × 152 × 120 cm.jpg` (102876 bytes, sha256 `68af3dbf490b…`).
+- `888k.png` (432848 bytes, sha256 `8fed284c6cd5…`).
+- `903F Cama tapizada Full – gris 193 × 135 × 120 cm.jpg` (98421 bytes, sha256 `a8f95e79a546…`).
+- `908K - Cama tapizada King – beige - 203 × 193 × 123 cm con colchon.jpg` (50516 bytes, sha256 `ef5d445131b1…`).
+- `908K - Cama tapizada King – beige - 203 × 193 × 123 cm.jpg` (51093 bytes, sha256 `71b3ba2d52b6…`).
+- `908K - Cama tapizada King – negro 203 × 193 × 123 cm.webp` (144468 bytes, sha256 `9f9f7ee5bcc3…`).
+- `908K Cama tapizada King – Gris 203 × 193 × 123 cm.jpg` (89008 bytes, sha256 `bcf7daffdfa9…`).
+- `908K Cama tapizada King – beige 203 × 193 × 123 cm.png` (440546 bytes, sha256 `eb2d4e56a857…`).
+- `908K Cama tapizada King – negro 203 × 193 × 123 cm.jpg` (52302 bytes, sha256 `9a26e213918f…`).
+- `908Q - Cama tapizada Queen – beige 203 × 152 × 123 cm.jpg` (97224 bytes, sha256 `baaaf24fea99…`).
+- `908Q Cama tapizada Queen – negro 203 × 152 × 123 cm.jpg` (90411 bytes, sha256 `a58e43d083a4…`).
+- `Cama tapizada Full – beige 193 × 135 × 110 cm.jpg` (106914 bytes, sha256 `eb68f162e791…`).
+- `Cama tapizada Full – blanco 193 × 135 × 110 cm.jpg` (73546 bytes, sha256 `2c2b32d38d51…`).
+- `Cama tapizada Full – gris 193 × 135 × 120 cm.jpg` (108794 bytes, sha256 `a35653135f03…`).
+- `Cama tapizada King – rosado 205 × 193 × 110 cm.jpg` (143424 bytes, sha256 `14aa82546d37…`).
+- `Cama tapizada Queen – beige 213 × 158 × 120 cm.jpg` (94900 bytes, sha256 `939346d33df7…`).
+- `Cama tapizada Queen – beige 213 × 199 × 125 cm.jpg` (97407 bytes, sha256 `85d192407df6…`).
+- `Cama tapizada Queen – crema 205 × 151 × 110 cm.jpg` (126139 bytes, sha256 `01a7214e9e21…`).
+- `HK-BF-022-N-F-1-W.jpg` (118948 bytes, sha256 `d37d60a7d4f5…`).
+- `HK-BF-022-N-K-1-W.jpg` (122535 bytes, sha256 `e6390a9e746f…`).
+- `N-F10018-Q-BK.jpg` (119025 bytes, sha256 `65abef778229…`).
+- `Y0200100 Cama tapizada Queen – cuero marrón  205 × 151 × 110 cm.jpg` (106204 bytes, sha256 `8adc341d55f6…`).
+- `Y0200101 Cama tapizada Full – cuero marrón 193 × 135 × 110 cm.webp` (250014 bytes, sha256 `ab7446b8502b…`).
+- `Y0200200-Q Cama tapizada Queen – cuero negro.jpg` (106928 bytes, sha256 `af30dbad78b1…`).
+- `Y0200201 -Full cuero negro 193×135×110 cm.jpg` (111447 bytes, sha256 `79b64b20017f…`).
+- `Y0200300 Cama tapizada Queen – cuero gris.jpg` (114103 bytes, sha256 `00c182f51daa…`).
+- `Y0200301 -Full cuero gris 193×135×110 cm.jpg` (117940 bytes, sha256 `f34b75d7aa7f…`).
+- `Y0300200  Cama tapizada Queen – lino gris claro 205 × 151 × 110 cm.jpg` (107907 bytes, sha256 `7dcf2a6a1e10…`).
+- `Y0300300  Cama tapizada Queen – lino negro 205 × 151 × 110 cm.jpg` (105283 bytes, sha256 `97b241e11d38…`).
+- `Y0300400  Cama tapizada Queen – lino marron 205 × 151 × 110 cm.jpg` (115486 bytes, sha256 `cab863f7ddcf…`).
+- `Y0400100-Q Cama tapizada Queen – lino gris oscuro 205 × 151 × 110 cm.jpg` (124252 bytes, sha256 `061d0b75c003…`).
+- `Y0400101-F Cama tapizada Full – lino gris oscuro 193 × 135 × 110 cm.jpg` (124515 bytes, sha256 `7c75d97ed2b1…`).
+- `Y0400200-Q Cama tapizada Queen – lino gris oscuro 205 × 151 × 110 cm.jpg` (115158 bytes, sha256 `271648a21339…`).
+- `Y0400201-F Cama tapizada Full – lino gris claro 193 × 135 × 110 cm.jpg` (131708 bytes, sha256 `27113f585d25…`).
+- `Y0400300-Q  Queen tela marron205×151×110 cm.jpg` (109145 bytes, sha256 `8f11e0838da3…`).
+- `Y0400300-Q  Queen tela negra 205×151×110 cm.jpg` (111816 bytes, sha256 `a44f4515d7da…`).
+- `Y0400301 Cama tapizada Full – tela negra 193 × 135 × 110 cm.jpg` (116162 bytes, sha256 `ce076720308a…`).
+- `image_20261001_183440-ahora-esta-cama-tapizada-queen-en-color-beige-213.jpg` (82586 bytes, sha256 `618b6856e2ef…`).

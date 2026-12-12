@@ -5,8 +5,12 @@ Mismas reglas que el libro de vendedores (``dcasa.vend.movimiento``) y el de Soc
 vive en ningún otro lado (no hay columna de saldo); un asiento no se edita ni se borra; una corrección es OTRO asiento
 con la cifra contraria y su motivo. Una devolución resta con un asiento contrario. En CENTAVOS (enteros).
 
-* ``comision``: la comisión de una venta que la Zona cerró directo (la misma de una vendedora).
-* ``reparto``: la parte de la Zona en una venta que se dividió con una vendedora.
+* ``comision``: la comisión de una venta que la Zona cerró por el chat.
+* ``tienda``: la comisión de la Zona por una venta en tienda de un cliente a quien le escribió antes de pagar (se suma:
+  no se le quita a la vendedora; decisión del dueño, 2026-12-12).
+* ``reparto``: YA NO SE ASIENTA (era la parte de la Zona al dividir con una vendedora, antes del 2026-12-12); sigue
+en la
+  lista para que lo ya escrito se lea.
 * ``bono``: el bono por meta de la Zona (sin techo ni umbral).
 * ``reverso``: el asiento contrario de una devolución o de una venta que se deshizo (con motivo).
 * ``ajuste``: lo que Gerencia corrige a mano (con signo y motivo).
@@ -18,7 +22,8 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 TIPOS = [
-    ('comision', 'Comisión'), ('reparto', 'Parte de la Zona al dividir'), ('bono', 'Bono por meta'),
+    ('comision', 'Comisión'), ('tienda', 'Comisión por venta en tienda'),
+    ('reparto', 'Parte de la Zona al dividir (ya no)'), ('bono', 'Bono por meta'),
     ('reverso', 'Reverso'), ('ajuste', 'Ajuste'), ('pago', 'Pago'),
 ]
 COMPONENTES = [('comision', 'Comisión'), ('bono', 'Bono')]
@@ -65,7 +70,7 @@ class ZaComisionMovimiento(models.Model):
                 raise ValidationError(self.env._('Un reverso, un ajuste o un pago lleva motivo.'))
             if asiento.tipo == 'pago' and asiento.centavos > 0:
                 raise ValidationError(self.env._('Un pago resta lo que se le debe a la persona.'))
-            if asiento.tipo in ('comision', 'reparto', 'bono') and asiento.centavos < 0:
+            if asiento.tipo in ('comision', 'tienda', 'reparto', 'bono') and asiento.centavos < 0:
                 raise ValidationError(self.env._('Una comisión suma; lo que resta es un reverso.'))
 
     def write(self, vals):

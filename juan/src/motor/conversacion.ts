@@ -15,8 +15,9 @@ import type { ModelMessage } from "ai";
 import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, dentroDeHorario, diaDelNegocio, mesDelNegocio, porQueNoContesta, type Config } from "../config";
 import type { AdaptadorCanal, CanalId, CitaEntrante, ComentarioEntrante, Entrante, MedioSaliente, Saliente } from "../canales/tipos";
 import { VIDA_DE_UN_COMENTARIO_MS } from "../canales/metaComentarios";
-import { EnvioParcialError, enlaceDeMedio, partirPorLargo, sinNegritas } from "../canales/tipos";
+import { EnvioParcialError, EnvioRechazadoError, enlaceDeMedio, partirPorLargo, sinNegritas } from "../canales/tipos";
 import { crudoDe, entranteDeCrudo, prepararEntrante } from "../canales/preparar";
+import { textoVisible } from "../canales/plantillas";
 import { esAcuseSuelto, esCierreDeJuan, noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
 import { FRASES_FIJAS_CON_ICONO, contextoDelChat, marcaDeVendedora, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
 import { promptEstableZona, promptParaFugasZona, promptSeguimientoZona } from "../dcasa/prompt-zona";
@@ -335,6 +336,26 @@ export interface SolicitudEnviar {
    */
   autor?: "bot";
 }
+
+/**
+ * `POST /odoo/plantilla` (piloto de la API oficial, 2026-12-11): una plantilla aprobada de Meta fuera de la ventana de 24 h. Odoo decide
+ * TODO (encendido, tope de dinero, quién es elegible); el Worker solo la manda, una sola vez por `id_envio`, y la anota en la historia.
+ */
+export interface SolicitudPlantilla {
+  /** Llave de idempotencia (el `id_mensaje` del mensaje en Odoo): el mismo `id_envio` nunca sale dos veces. */
+  id_envio?: string;
+  canal?: CanalId;
+  id_externo?: string;
+  plantilla: { nombre: string; idioma: string; variables: string[] };
+  /** Lo que verá el cliente (el texto de referencia con las variables puestas): queda en la historia para que Juan sepa qué se le dijo. */
+  texto?: string;
+}
+
+/**
+ * Lo que contesta `enviarPlantilla`. Un rechazo definitivo de Meta NO se lanza: viaja como resultado (`rechazada`), porque entre el
+ * Durable Object y la ruta (RPC de Cloudflare) una excepción pierde su clase y la ruta no sabría que reintentar no lo arregla.
+ */
+export type ResultadoPlantilla = { ok: true; id_mensaje: string; repetido?: true; partes?: ParteOdoo[] } | { ok: false; rechazada: true; error: string; codigo?: number };
 
 export interface SolicitudSeguimiento {
   conversacion_id: number;
@@ -2735,6 +2756,49 @@ export class MotorConversacion {
     return { ok: true, id_mensaje: idMensaje, ...(partes.length ? { partes } : {}) };
   }
 
+  /**
+   * `POST /odoo/plantilla`: una plantilla aprobada de Meta (la única forma de escribirle a quien lleva más de 24 h sin escribir). A
+   * diferencia de `enviarVendedora` NO calla al bot (la plantilla la manda la Zona de Ataque; cuando el cliente contesta, Juan responde) y
+   * no recorta nada. Idempotente por `id_envio`, igual que `enviarVendedora`: si Odoo no oyó la respuesta y reintenta, no se cobra ni se
+   * manda otra vez. Un rechazo de Meta que reintentar no arregla vuelve como `{ ok: false, rechazada: true }` (la ruta lo contesta 422);
+   * cualquier otro fallo (del momento) se lanza y la ruta contesta 502: Odoo reintenta con la misma llave.
+   */
+  async enviarPlantilla(s: SolicitudPlantilla): Promise<ResultadoPlantilla> {
+    const idEnvio = s.id_envio || null;
+    const previo = idEnvio ? this.envioRecordado(idEnvio) : null;
+    if (previo?.e === "listo") return { ok: true, id_mensaje: previo.id ?? `vendedora-${idEnvio}`, repetido: true, ...(previo.ids.length ? { partes: previo.ids.map((id) => ({ id_canal: id, tipo: "texto" as const })) } : {}) };
+    if (previo?.e === "curso" && this.deps.ahora() - previo.ts < ENVIO_EN_CURSO_MS) {
+      throw new Error("Esa plantilla ya se está enviando: se reintenta en un momento.");
+    }
+    const recordar = (e: EnvioRecordado["e"], ids: string[], id?: string) => {
+      if (idEnvio) this.kv.poner(`${PREFIJO_ID_ENVIO}${idEnvio}`, JSON.stringify({ e, ts: this.deps.ahora(), b: 0, m: 0, ids, ...(id ? { id } : {}) } satisfies EnvioRecordado));
+    };
+    recordar("curso", []);
+    if (!this.kv.texto("canal") && s.canal && s.id_externo?.trim()) this.fijarIdentidad({ canal: s.canal, id_externo: s.id_externo.trim() });
+    let ids: string[];
+    try {
+      const canalId = this.canalId();
+      const adaptador = canalId ? this.deps.canal(canalId) : undefined;
+      if (!canalId || !adaptador) throw new Error(`no hay adaptador para el canal ${canalId}`);
+      if (!adaptador.enviarPlantilla || !adaptador.capacidades(canalId, this.deps.env).plantillas) throw new Error(`el canal ${canalId} no manda plantillas`);
+      ids = (await adaptador.enviarPlantilla(canalId, { para: this.idExterno(), ...s.plantilla }, this.deps.env)).ids;
+    } catch (err) {
+      if (idEnvio) this.kv.poner(`${PREFIJO_ID_ENVIO}${idEnvio}`, null);
+      this.log("warn", "no se pudo enviar la plantilla", motivoDeEnvio(err));
+      if (err instanceof EnvioRechazadoError) return { ok: false, rechazada: true, error: err.message.slice(0, 300), ...(err.codigo !== undefined ? { codigo: err.codigo } : {}) };
+      throw err;
+    }
+    const ahora = this.deps.ahora();
+    for (const id of ids) this.kv.poner(`env:${id}`, ahora);
+    // Lo que el cliente ve, a la historia: cuando conteste («sí, dime»), Juan sabe de qué le hablaron.
+    const texto = textoVisible(s.texto) || `[Plantilla enviada: ${s.plantilla.nombre}]`;
+    this.mensajes.insertar({ id_mensaje: ids[0] && !this.mensajes.existe(ids[0]) ? ids[0] : null, rol: "vendedora", texto, ts: ahora });
+    const idMensaje = ids[0] ?? `vendedora-${this.deps.uuid()}`;
+    recordar("listo", ids, idMensaje);
+    await this.programar();
+    return { ok: true, id_mensaje: idMensaje, ...(ids.length ? { partes: ids.map((id_canal) => ({ id_canal, tipo: "texto" as const, texto: textoDeCita(texto) })) } : {}) };
+  }
+
   /** Lo que se recuerda de un envío de Odoo con ese `id_envio`, o null. */
   private envioRecordado(idEnvio: string): EnvioRecordado | null {
     const crudo = this.kv.texto(`${PREFIJO_ID_ENVIO}${idEnvio}`);
@@ -2839,6 +2903,13 @@ export class MotorConversacion {
     // Modo Zona de Ataque (docs/ZONA_DE_ATAQUE.md, C1): la llave `zona` que Odoo mande en este pedido, o la de su `/estado` de hace un momento.
     // Sin ninguna, el seguimiento es el de siempre.
     const zona = leerZona(s.zona) ?? this.zonaDeLaConversacion();
+
+    // «Seguimientos automáticos de Juan» apagado (Ajustes de Juan): los hace la Zona de Ataque. Se POSPONE (no se descarta: no gasta el cupo del
+    // cliente ni cierra su ciclo, y si la Zona se cae Odoo manda `activo: true` y esto vuelve a salir). El del chat del QR de un caso de la
+    // Zona no es de Juan: sigue el ajuste y la pausa de la Zona. Sin redactar nada: no cuesta IA.
+    if (!cfg.seguimiento.activo && !zona) {
+      return { ok: true, resultado: "pospuesto", motivo: "los seguimientos automáticos de Juan están apagados (los hace la Zona de Ataque)" };
+    }
 
     // ── Redactar (sin herramientas: no puede traer precios ni existencias) ──
     const epoca0 = this.epoca();

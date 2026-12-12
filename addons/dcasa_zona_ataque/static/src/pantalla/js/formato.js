@@ -124,6 +124,35 @@ export const ETAPAS = {
 };
 export const ETAPAS_ABIERTAS = ["nuevo", "contactado", "respondio", "cotizado"];
 
+/**
+ * La ventana de 24 horas del WhatsApp oficial (``ventana_24h`` de la fila, que arma el servidor con la hora de Panamá):
+ * la insignia de la tarjeta y de la ficha. ``null`` si el cliente no tiene chat por el WhatsApp oficial (sin insignia).
+ * Abierta: contesta Juan o la vendedora y la Zona espera. Cerrada: se le puede escribir por el QR. Las palabras vienen
+ * hechas del servidor (la pantalla y los agentes de IA leen las mismas).
+ */
+export function ventanaDe(caso) {
+    const v = caso?.ventana_24h;
+    if (!v || !v.etiqueta) {
+        return null;
+    }
+    const abierta = v.estado === "abierta";
+    return {
+        estado: v.estado, clase: abierta ? "o_abierta" : "o_cerrada", icono: abierta ? "fa-hourglass-half" : "fa-hourglass-end",
+        etiqueta: sinCortes(v.etiqueta), nota: v.nota || "",
+    };
+}
+
+/**
+ * Espacios que no se parten, para que la insignia no se corte por la mitad de «3:40 p. m.» ni de «(en 2 h 10 min)»: la
+ * hora y la cuenta de lo que falta (o de lo que pasó) quedan como un solo bloque. El texto es el mismo del servidor.
+ */
+export function sinCortes(texto) {
+    return String(texto || "")
+        .replace(/(a las )(\d{1,2}:\d{2}) ([ap])\. m\./, (_, a, hora, ap) => "a\u00a0las\u00a0" + hora + "\u00a0" + ap + ".\u00a0m.")
+        .replace(/\(en ([^)]+)\)$/, (_, resto) => "(en\u00a0" + resto.replace(/ /g, "\u00a0") + ")")
+        .replace(/desde hace (.+)$/, (_, resto) => "desde hace\u00a0" + resto.replace(/ /g, "\u00a0"));
+}
+
 /** Los datos del cliente que el servidor devolvió, en un texto corto para la lectura con lector de pantalla. */
 export function resumenDeCaso(caso) {
     const partes = [caso.cliente?.nombre || "Cliente"];

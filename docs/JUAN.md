@@ -83,10 +83,14 @@ Meta). El par es único.
 3. `GET /dcasa/juan/v1/config` — configuración editable por la dueña en Odoo:
    (La forma exacta y verificada está en «Contrato verificado», al final; `dias`: 0 = domingo.)
    `{nombre_publico, bot_activo_global, canales_activos:{...}, horario:{inicio:"08:00",fin:"17:00",dias:[0..6],zona:"America/Panama",fin_domingo?:"17:00"},
-    seguimiento:{primero_horas:5,segundo_dias:5,solo_horario_laboral:true,maximo:2},
+    seguimiento:{primero_horas:5,segundo_dias:5,solo_horario_laboral:true,maximo:2,activo:true},
     presupuesto_ia_mensual_usd:30, modelo_rapido:"claude-haiku-4-5", modelo_inteligente:"claude-sonnet-5-5",
     mensaje_bienvenida, texto_privacidad_corto, palabras_prohibidas:[...], pausa_por_defecto_minutos:120}`.
    El Worker lo guarda en caché 60 s.
+   `seguimiento.activo` (2026-12-11): `false` = Juan ya no hace el seguimiento n.º 1 ni el n.º 2 de las conversaciones que no son
+   de un caso de la Zona (los hace la Zona; el Worker pospone el pedido sin redactar). Odoo manda el valor EFECTIVO: apagado
+   en Ajustes de Juan pero con la Zona fuera de servicio (botón rojo, QR caído o bloqueado…) llega `true` (ver
+   `docs/ZONA_DE_ATAQUE.md`, «Quién firma y quién da el seguimiento»). Sin el dato, `true`.
 4. `GET /dcasa/juan/v1/herramientas` — **definición de las herramientas** (nombre, descripción,
    esquema JSON de parámetros). Fuente única en Odoo; el Worker las pasa al modelo tal cual.
 5. `POST /dcasa/juan/v1/herramienta` — **ejecutar una herramienta**:
@@ -665,7 +669,7 @@ Entrada: `env.DCASA.fetch("https://dcasa/dcasa/juan/v1/…")` por **service bind
 {"ok": true, "nombre_publico": "el equipo de D'CASA", "bot_activo_global": true,
  "canales_activos": {"whatsapp_qr": true, "whatsapp_cloud": false, "telegram": true, "messenger": false, "instagram": false},
  "horario": {"inicio": "08:00", "fin": "17:00", "dias": [0,1,2,3,4,5,6], "zona": "America/Panama"},
- "seguimiento": {"primero_horas": 5, "segundo_dias": 5, "solo_horario_laboral": true, "maximo": 2},
+ "seguimiento": {"primero_horas": 5, "segundo_dias": 5, "solo_horario_laboral": true, "maximo": 2, "activo": true},
  "presupuesto_ia_mensual_usd": 30, "pausa_por_defecto_minutos": 120,
  "proveedor_ia": "anthropic", "proveedor_respaldo_ia": null,
  "modelo_rapido": "claude-haiku-4-5", "modelo_inteligente": "claude-sonnet-5-5",
@@ -692,6 +696,7 @@ Base: ajuste `dcasa_conversaciones.juan_url` o variable `JUAN_URL` (https; `http
 | Ruta | Cuerpo | Respuesta |
 |---|---|---|
 | `POST /odoo/enviar` | `{canal, id_externo, autor:"vendedora"\|"bot", texto?, adjuntos?[{tipo, url, nombre, mime}], id_envio?, responde_a?}` (`"bot"`: Odoo a nombre del asistente, no lo calla) | `200 {ok, id_mensaje, repetido?:true, partes?:[{id_canal, tipo, texto?}]}` |
+| `POST /odoo/plantilla` | `{canal:"whatsapp_cloud", id_externo, plantilla:{nombre, idioma, variables[]}, texto?, id_envio?}` (una plantilla aprobada de Meta fuera de la ventana de 24 h; piloto 2026-12-11, apagado: Odoo decide todo, ver [JUAN_CANALES.md](JUAN_CANALES.md#plantillas-de-la-api-oficial-piloto-2026-12-11)) | `200 {ok, id_mensaje, repetido?:true, partes?}` · `422` si Meta la rechaza para siempre (Odoo no reintenta) · `502` si es del momento |
 | `POST /odoo/estado` | `{canal, id_externo, estado:"humano"\|"bot", pausada_hasta?, nota_para_el_bot?}` | `200 {ok}` |
 | `POST /odoo/seguimiento` | `{conversacion_id, canal, id_externo, numero:1\|2, contexto:{interes, ultimo_mensaje_ts}}` | `200 {ok:true, resultado:"enviado"\|"descartado"\|"pospuesto", motivo?}` · `502 {ok:false, error}` |
 | `GET /odoo/salud` | | `200 {ok, mensaje, version, entorno, secretos_faltantes, ia, canales:{<canal>:{activo, configurado, faltan, conectado, detalle?}}, gasto_ia_mes_usd, mes, tope_usd, tope_alcanzado, problemas, avisos}`. `mes` = «AAAA-MM» (hora de Panamá) del acumulado; `gasto_ia_mes_usd` es `null` (con un aviso) si el Worker no pudo leer su contador, nunca un 0 inventado (2026-11-12) |
@@ -983,6 +988,7 @@ propósito: así un despliegue no las pisa.
 | `WHATSAPP_PHONE_NUMBER_ID` | El identificador del número de WhatsApp de la tienda en la API oficial (no es el celular). |
 | `GRAPH_API_VERSION` | Versión de la API de Meta (por ejemplo `v26.0`). Meta retira versiones viejas cada ~2 años; esto permite cambiarla sin tocar el código. |
 | `META_AI_BASE_URL`, `OPENAI_BASE_URL` | Solo si hay que apuntar a otra dirección de esas APIs. Vacío = la oficial. |
+| `MUSE_EXTRAS` | «Previsualiza tu cuarto»: extras opcionales para pedirle la imagen a Muse (`size`, `reasoning_strength`, `output_format`). **Vacío o sin definir = la petición de siempre.** Si Muse contesta 400 con extras, se repite una vez sin ellos. Cómo se escribe y qué medir: `docs/PREVISUALIZAR_CUARTO.md`. |
 
 Las que sí están en `wrangler.jsonc` (y se cambian con un despliegue): `ENTORNO`, `URL_SITIO`,
 `BUFFER_SEGUNDOS` (15), `TOPE_DIARIO` (50), `TRANSCRIBIR_AUDIO` (1) y `RECONOCER_IMAGENES` (1).
@@ -993,8 +999,8 @@ Los pasos están en [JUAN_CANALES.md › Telegram](JUAN_CANALES.md#2-telegram-pr
 
 ## 7. Conectar el puente de WhatsApp (QR)
 
-No se usa en producción. Si un día hace falta: [JUAN_CANALES.md › El puente de WhatsApp por
-QR](JUAN_CANALES.md#4-el-puente-de-whatsapp-por-qr-no-se-usa-en-producción) y [JUAN_PUENTE.md](JUAN_PUENTE.md).
+Está en producción desde el 2026-12-07 (es el WhatsApp de seguimiento de la Zona de Ataque; el de la tienda sigue por la API oficial). Cómo se conecta y se opera: [JUAN_CANALES.md › El puente de WhatsApp por
+QR](JUAN_CANALES.md#4-el-puente-de-whatsapp-por-qr-el-whatsapp-de-seguimiento) y [JUAN_PUENTE.md](JUAN_PUENTE.md).
 
 ## 8. Cambiar de IA desde Odoo (sin tocar código)
 

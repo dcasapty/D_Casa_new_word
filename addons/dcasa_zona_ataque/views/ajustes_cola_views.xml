@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El escalón «la cotización vence hoy o mañana» del orden de la cola: va en su propia vista para no tocar la de los
+         demás ajustes. -->
+    <record id="vista_za_ajustes_form_cola" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.cola</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='peso_interes']" position="after">
+                <field name="peso_vence_pronto"/>
+                <div class="text-muted" colspan="2">Sube en la cola al cliente cuya cotización vence hoy o mañana. 1.0 de
+                    fábrica, igual que los otros dos pesos; 0 lo apaga. Nunca pasa por encima de quien acaba de contestar,
+                    y a quien ya se le escribió y espera, sigue al final.</div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

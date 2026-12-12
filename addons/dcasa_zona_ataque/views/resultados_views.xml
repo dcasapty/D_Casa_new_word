@@ -22,7 +22,7 @@
         <field name="model">dcasa.za.atribucion</field>
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0" default_order="pagada_el desc, id desc"
-                  decoration-muted="estado == 'anulada'">
+                  decoration-muted="estado in ('anulada', 'sin_mensaje')">
                 <field name="pagada_el"/>
                 <field name="name"/>
                 <field name="partner_id"/>
@@ -62,7 +62,7 @@
                             <field name="neto_final"/>
                             <field name="recupera_cotizacion"/>
                             <field name="estado"/>
-                            <field name="anulada_motivo" invisible="estado != 'anulada'"/>
+                            <field name="anulada_motivo" invisible="estado == 'activa'"/>
                         </group>
                         <group string="De quién es">
                             <field name="caso_id"/>
@@ -82,7 +82,6 @@
                             <field name="zona_bono"/>
                         </group>
                         <group>
-                            <field name="vendedora_parte_centavos" string="Parte de la vendedora (centavos, solo informa)"/>
                             <field name="avisada_en"/>
                         </group>
                     </group>
@@ -99,6 +98,8 @@
                 <field name="partner_id"/>
                 <field name="persona_id"/>
                 <filter name="activas" string="Activas" domain="[('estado', '=', 'activa')]"/>
+                <filter name="sin_mensaje" string="Compraron sin que la Zona les escribiera (no cuentan)"
+                        domain="[('estado', '=', 'sin_mensaje')]"/>
                 <filter name="web" string="Sitio web" domain="[('canal_de_compra', '=', 'web')]"/>
                 <filter name="tienda" string="En la tienda" domain="[('canal_de_compra', '=', 'tienda')]"/>
                 <filter name="chat" string="Por el chat" domain="[('canal_de_compra', '=', 'chat')]"/>
@@ -188,9 +189,8 @@
                     <group>
                         <group string="Qué gana la Zona">
                             <field name="comision_pct" readonly="id"/>
-                            <field name="reparto_pct" readonly="id"/>
+                            <field name="tienda_pct" readonly="id"/>
                             <field name="bono_pct" readonly="id"/>
-                            <field name="dividir_entrega" readonly="id"/>
                         </group>
                         <group string="Cuándo rige">
                             <field name="numero" invisible="not id"/>
@@ -201,13 +201,15 @@
                         </group>
                     </group>
                     <div class="text-muted">
-                        <p><strong>Comisión:</strong> la misma que gana una vendedora por una venta que la Zona cierra directo.
-                            <strong>Parte de la Zona al dividir:</strong> cuando el cliente compra en tienda tras pasar por la
-                            Zona, o la Zona cierra y una vendedora entrega, se divide esa comisión: este % es de la Zona y el
-                            resto, de la vendedora (solo se registra el cálculo; no se le mueve nada a la vendedora).
+                        <p><strong>Comisión de lo que cierra por el chat:</strong> % de la venta (sin ITBMS, con el flete y con
+                            las devoluciones restadas) que la Zona cerró por el chat y cuyo pago se validó en la Zona.
+                            <strong>Ventas en tienda de clientes a quienes escribió:</strong> % de la venta en tienda de un
+                            cliente al que la Zona le escribió ANTES de pagar. Se suma: la paga la empresa y no se le quita a
+                            la vendedora (su comisión, su bono por meta y sus puntos no cambian).
                             <strong>Bono:</strong> sin techo ni umbral, porque la Zona no tiene salario.</p>
-                        <p>Las ventas del sitio web no se dividen ni cambian: su comisión es la de siempre y la Zona queda solo
-                            como un dato.</p>
+                        <p>Si la Zona no le escribió al cliente antes de que pagara, no hay comisión. Las ventas del sitio web
+                            no pagan a la Zona aunque haya enlace o mensaje: su comisión es la de siempre y la Zona queda
+                            solo como un dato.</p>
                     </div>
                 </sheet>
             </form>

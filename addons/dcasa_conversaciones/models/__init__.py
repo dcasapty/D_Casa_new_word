@@ -11,6 +11,8 @@ from . import conversacion_avisos, conversacion_noche, conversacion_archivos
 from . import conversacion_panel, conversacion_panel_extra, conversacion_panel_catalogo
 # El WhatsApp de seguimiento: escribir primero por el QR (2026-12-02, docs/SEGUIMIENTO_QR.md).
 from . import seguimiento_qr
+# Avisar al equipo cuando el QR se cae o vuelve; poner al día un primer mensaje que «no se sabe si salió» (2026-12-11).
+from . import seguimiento_qr_caida, envio_conciliar
 from . import cliente_worker_panel, panel_juan, panel_reparto, telegram_consola
 # La serie día por día (o mes por mes) del Resumen, para el gráfico de barras (2026-12-11).
 from . import panel_serie
@@ -33,5 +35,9 @@ from . import brian_conversaciones
 from . import herramientas_conocimiento
 # El horario de la tienda en el sitio (Visítanos y el pie), de estos mismos ajustes (2026-11-13).
 from . import horario_sitio
+# Plantillas de la API oficial de WhatsApp (piloto, 2026-12-11): el catálogo de plantillas de Meta, el mensaje que
+# sale con
+# una y sus ajustes con el freno de dinero. Apagado de fábrica.
+from . import plantilla_meta, mensaje_plantilla, ajustes_plantillas
 # Solo para el entorno de prueba.
 from . import ejemplos

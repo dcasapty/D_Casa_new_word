@@ -124,6 +124,13 @@
                     </li>
                 </ul>
 
+                <!-- La ventana de 24 horas del WhatsApp oficial: abierta (contesta Juan o la vendedora y la Zona espera) o cerrada (se le puede escribir por el QR). Sin chat oficial, nada. -->
+                <!-- En el celular se esconde mientras se abre «Descartar» o «Devolver al asistente»: esos paneles ya llenan la pantalla y la caja de escribir tiene que quedar a la vista. -->
+                <p t-if="tarjeta and ventana and !(props.estrecha and (state.descartando or state.devolviendo))" class="o_za_ventana o_za_ventana_ficha" t-att-class="ventana.clase" t-att-data-ventana="ventana.estado">
+                    <span class="o_za_ventana_etiqueta"><i t-att-class="'fa ' + ventana.icono" aria-hidden="true"/> <t t-esc="ventana.etiqueta"/></span>
+                    <span t-if="ventana.nota" class="o_za_ventana_nota" t-esc="ventana.nota"/>
+                </p>
+
                 <!-- De quién es el turno (el candado) y lo que se puede hacer con el caso. -->
                 <section t-if="tarjeta" class="o_za_turno" t-att-class="turno.clase" aria-label="Turno y acciones">
                     <p class="o_za_turno_texto" role="status">
@@ -215,6 +222,14 @@
                                         </dd>
                                         <dt>Puntuación en la cola</dt>
                                         <dd t-esc="(tarjeta.puntuacion || 0).toFixed(2)"/>
+                                        <dt t-if="tarjeta.cotizacion_vence">Su cotización</dt>
+                                        <dd t-if="tarjeta.cotizacion_vence" t-esc="tarjeta.cotizacion_vence === 'hoy' ? 'Vence hoy' : 'Vence mañana'"/>
+                                        <dt t-if="tarjeta.entrega">Su última entrega</dt>
+                                        <dd t-if="tarjeta.entrega">
+                                            <t t-esc="tarjeta.entrega.titulo"/><t t-if="tarjeta.entrega.como_salio"> (<t t-esc="tarjeta.entrega.como_salio"/>)</t>
+                                            <span class="o_za_cuando">pedido <t t-esc="tarjeta.entrega.pedido"/></span>
+                                            <t t-foreach="tarjeta.entrega.partes" t-as="parte" t-key="parte_index"><br/><t t-esc="parte.nombre"/>: <t t-esc="parte.titulo"/></t>
+                                        </dd>
                                         <dt>Descuento que puedes ofrecer</dt>
                                         <dd t-if="tarjeta.descuento_max_pct" t-esc="'Hasta ' + tarjeta.descuento_max_pct + ' %'"/>
                                         <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>

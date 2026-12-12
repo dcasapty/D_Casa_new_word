@@ -2,8 +2,8 @@
 
 * En el celular, los accesos directos tienen tres tamaños («Compactos», «Detalle», «Grandes») que cada quien elige con
   un selector chico justo encima; se recuerdan en ese aparato y, si no se puede guardar, la pantalla funciona igual.
-* Tres contadores («En tienda», «Chatbot y web», «Entregas») llevan a cada panel cuando los paneles quedan uno debajo
-  del otro (celular y tableta parada).
+* Tres contadores («En tienda», «Chatbot, web y Zona», «Entregas») llevan a cada panel cuando los paneles quedan uno
+  debajo del otro (celular y tableta parada).
 * Los botones del saludo van enteros dentro de la pantalla en el celular, de a dos por fila.
 * Nada se sale de costado en ningún ancho y el Inicio sigue bajando con scroll.
 * Las cifras principales «suben» hasta su valor, pero el texto de la etiqueta es el valor final desde el primer momento.
@@ -308,7 +308,9 @@ class TestInicioTableroEnElNavegador(VentasMixin, HttpCase):
                 .find((c) => /^o_dcasa_lista_(cotizaciones|entregas)/.test(c)).replace('o_dcasa_lista_', ''));
             igual(todos('.o_dcasa_salto').map((s) => [...s.classList].find((c) => c.startsWith('o_dcasa_salto_'))
                 .replace('o_dcasa_salto_', '')), claves, 'un contador por panel, en su orden');
-            const nombres = { cotizaciones: 'En tienda', cotizaciones_en_linea: 'Chatbot y web', entregas: 'Entregas' };
+            const nombres = {
+                cotizaciones: 'En tienda', cotizaciones_en_linea: 'Chatbot, web y Zona', entregas: 'Entregas',
+            };
             for (const clave of claves) {
                 const salto = en('.o_dcasa_salto_' + clave);
                 igual(salto.querySelector('span').textContent.trim(), nombres[clave], 'el nombre del contador');

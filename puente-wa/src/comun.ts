@@ -21,7 +21,7 @@ export const VIGILANTE_MS = 30_000;
 /**
  * Gracia después de cada arranque del contenedor (incluido un reinicio forzado): ni se le pide reconectar ni se le
  * destruye. Arrancar Node, leer la sesión, iniciar sesión en WhatsApp, reponer pre-keys y empezar a recibir lo atrasado toma
- * minutos en un `lite` (1/16 de CPU).
+ * minutos en un `lite` (1/16 de CPU; con `basic`, 1/4, desde el 2026-12-11, menos, pero la gracia se queda igual: es la red de seguridad).
  */
 export const GRACIA_TRAS_ARRANQUE_MS = 10 * 60_000;
 
@@ -72,6 +72,34 @@ export const VIGILANCIA_S = 30;
  * que la alarma dejó de existir).
  */
 export const LATIDO_VENCIDO_MS = LATIDO_MS * 3;
+
+/**
+ * Cuánto se le espera, como máximo, al contenedor antes de contestarle un 5xx a quien envía (2026-12-11): que Cloudflare le dé una
+ * instancia, que abra el puerto y que termine de conectar con WhatsApp. El contenedor se reinicia con cada despliegue y con cada
+ * salida propia (75/76), y mientras tanto Cloudflare puede tardar ~30 s en darle instancia («There is no container instance that
+ * can be provided to this Durable Object», el 10-dic). Antes se esperaba 8 s a la instancia y se devolvía 503, o hasta ~28 s si
+ * el puerto tardaba (más de lo que Odoo le da al Worker de Juan: 25 s, `cliente_worker.py`), y Odoo veía «el Worker no
+ * respondió» sin saber si el mensaje salió. Ahora hay un solo reloj para todo el arranque: o el contenedor está listo dentro de
+ * este margen, o se contesta ya con un 503 claro («seguro no salió»: Odoo lo deja «por enviar» y lo reintenta solo cada 5 min,
+ * hasta ~1 hora). Quince segundos dejan lo que queda de los 25 para mandar el mensaje (la comprobación de un primer contacto
+ * puede tomar hasta 10 s). Se cambia con la variable `ESPERA_ARRANQUE_ENVIO_S` (ver `leerEsperaArranqueEnvioMs`).
+ */
+export const ESPERA_ARRANQUE_ENVIO_MS = 15_000;
+/** Lo máximo que se acepta de `ESPERA_ARRANQUE_ENVIO_S`: por debajo de los 25 s que Odoo le da al Worker de Juan. */
+export const ESPERA_ARRANQUE_ENVIO_MAX_MS = 20_000;
+/** Pausa entre un intento y otro dentro de ese margen (sin instancia, o WhatsApp todavía conectando). */
+export const PAUSA_ARRANQUE_ENVIO_MS = 3_000;
+
+/**
+ * `ESPERA_ARRANQUE_ENVIO_S` (segundos, entero): el margen de arriba. Vacía o rara (texto, decimal, negativa) = el de fábrica, nunca
+ * «sin espera» por accidente; `0` = APAGADA, a propósito: el envío vuelve a como era antes (arrancar, y si falla, 503 al momento,
+ * sin reintentos ni esperar a que WhatsApp termine de conectar). Más de 20 se recorta a 20.
+ */
+export function leerEsperaArranqueEnvioMs(env: { ESPERA_ARRANQUE_ENVIO_S?: unknown }): number {
+  const crudo = typeof env.ESPERA_ARRANQUE_ENVIO_S === "string" ? env.ESPERA_ARRANQUE_ENVIO_S.trim() : "";
+  if (!/^\d{1,3}$/.test(crudo)) return ESPERA_ARRANQUE_ENVIO_MS;
+  return Math.min(Number(crudo) * 1000, ESPERA_ARRANQUE_ENVIO_MAX_MS);
+}
 
 // ── Tokens ─────────────────────────────────────────────────────────────────
 

@@ -162,10 +162,14 @@ class DcasaTableroPorDia(models.AbstractModel):
     def _pedidos_confirmados(self, d0, d1, vendedor=None, corte=None):
         """Los pedidos confirmados (``state = 'sale'``) de las empresas de quien mira, confirmados entre las 00:00 de
         ``d0`` y el fin de ``d1`` en hora de Panamá. ``corte`` (UTC sin zona): el último día solo hasta esa hora.
-        Corre como quien mira (Gerencia y administradores ven todos los pedidos)."""
+        Corre como quien mira (Gerencia y administradores ven todos los pedidos). Sin las compras web que siguen «Web:
+        pago pendiente» (sin pago recibido), mientras el interruptor de Ajustes › Sitio web esté encendido."""
         hasta = ('date_order', '<=', corte) if corte else ('date_order', '<', _inicio_en_utc(d1 + timedelta(days=1)))
         dominio = [('state', '=', 'sale'), ('company_id', 'in', self.env.companies.ids),
                    ('date_order', '>=', _inicio_en_utc(d0)), hasta] + self._clausula_vendedor(vendedor)
+        if self.env['sale.order']._dcasa_separar_web_sin_pago():
+            # Una compra de la web confirmada sin pago recibido no es una venta (2026-12-11; ``website_dcasa``).
+            dominio.append(('dcasa_web_pago_pendiente', '=', False))
         return self.env['sale.order'].search_fetch(dominio, CAMPOS_DEL_PEDIDO, order='date_order, id')
 
     @api.model

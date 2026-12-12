@@ -68,7 +68,7 @@
                         </setting>
                         <setting id="dcasa_cuarto_clics" string="Después de ver la imagen (este mes)">
                             <div class="d-flex flex-column">
-                                <div>Tocaron «Comprar ahora»: <field name="clics_comprar" class="oe_inline" readonly="1"/></div>
+                                <div>Tocaron «Agregar al carrito»: <field name="clics_comprar" class="oe_inline" readonly="1"/></div>
                                 <div>Tocaron «Pedirla por WhatsApp»: <field name="clics_whatsapp" class="oe_inline" readonly="1"/></div>
                             </div>
                         </setting>

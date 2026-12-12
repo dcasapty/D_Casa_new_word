@@ -59,6 +59,14 @@ export interface Env {
   META_AI_BASE_URL?: string;
   /** Dirección de la API de OpenAI (o una compatible). Vacío = https://api.openai.com/v1. */
   OPENAI_BASE_URL?: string;
+  /**
+   * «Previsualiza tu cuarto» (odoo-panel-cuarto.ts): extras OPCIONALES para pedirle la imagen a Muse Image. Una lista («size,
+   * reasoning_strength=low,output_format»), un arreglo JSON o un objeto JSON con los nombres `size` (tamaño según la proporción de la
+   * foto del cuarto), `reasoning_strength` (`high`/`low`) y `output_format` (`webp`/`png`/`jpeg`). Vacío o sin definir (de fábrica) =
+   * exactamente la petición de siempre. Si Muse contesta 400 con extras, se repite una vez sin ellos. NO se declara en wrangler.jsonc: la
+   * dueña lo pone en el panel de Cloudflare (el despliegue respeta lo que ya está, `--keep-vars`).
+   */
+  MUSE_EXTRAS?: string;
 
   // ── Secretos (solo nombres) ───────────────────────────────────────────────
   JUAN_ODOO_TOKEN?: string;

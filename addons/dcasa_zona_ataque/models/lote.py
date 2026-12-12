@@ -187,13 +187,13 @@ class ZaLote(models.Model):
         if not nombres and oficial:
             respaldo = self.env['dcasa.sofia']._valores(partner, oficial, caso.lead_id.sudo() or None).get(
                 'interes', '')
-        # Firma una persona (la fija de los Ajustes o la vendedora original) o, sin ninguna de las dos, «el equipo»: sin
-        # esto salía «soy el equipo de D'CASA de D'CASA» (``caso.firma`` ya vale «el equipo de D'CASA» sin vendedora).
-        firma_es_de_persona = bool(caso.vendedora_origen_id or (self.env['dcasa.za.ajustes'].obtener()
-                                                                .firma_de_la_zona or '').strip())
+        # Firma una persona (el usuario de la Zona que atiende el caso, la firma de respaldo de los Ajustes o la
+        # vendedora original) o, sin ninguna, «el equipo»: sin esto salía «soy el equipo de D'CASA de D'CASA»
+        # (``caso.firma`` ya vale «el equipo de D'CASA» sin nadie).
+        firma, firma_es_de_persona = caso._za_firma_de()
         return {
             'nombre': RS.primer_nombre(partner.name),
-            'firma': P.firma_para_el_texto(caso.firma if firma_es_de_persona else '', caso.firma),
+            'firma': P.firma_para_el_texto(firma if firma_es_de_persona else '', firma),
             'producto': P.producto_de(nombres, respaldo),
             'cotizacion': orden.name if orden else '',
             'apartado': apartado.name if apartado else '',

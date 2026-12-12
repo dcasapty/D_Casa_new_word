@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Las dos plantillas del piloto de la API oficial (texto de Grok aprobado por la dueña, 2026-12-11). Salen PENDIENTES: no se manda
+         ninguna hasta que Meta las apruebe y Gerencia las cambie a «Aprobada». El precio NO va en la plantilla: va en la respuesta
+         de Juan cuando el cliente contesta. Quien firma es una variable (la Zona escribe con su propio usuario, no con un nombre fijo).
+         Los NOMBRES en Meta son una propuesta: se crean en el Administrador de WhatsApp con esos mismos nombres, o se corrigen aquí. -->
+    <record id="plantilla_meta_seguimiento_interes" model="dcasa.plantilla.meta">
+        <field name="name">seguimiento_interes</field>
+        <field name="descripcion">Le interesó un producto: ¿sigue buscándolo?</field>
+        <field name="categoria">marketing</field>
+        <field name="idioma">es</field>
+        <field name="texto">Hola {{1}}, soy {{2}} de D'CASA. Vi que te interesó {{3}}. ¿Sigues buscándolo? Tengo una oferta vigente para ti.</field>
+        <field name="variables">nombre, firma, producto</field>
+        <field name="ejemplos">Karen
+Hillary
+Cama King Roma</field>
+        <field name="estado">pendiente</field>
+    </record>
+    <record id="plantilla_meta_cotizacion_vigente" model="dcasa.plantilla.meta">
+        <field name="name">cotizacion_vigente</field>
+        <field name="descripcion">Su cotización sigue disponible: ¿la cerramos hoy?</field>
+        <field name="categoria">marketing</field>
+        <field name="idioma">es</field>
+        <field name="texto">Hola {{1}}, tu cotización de {{2}} sigue disponible. ¿Te ayudo a cerrarla hoy?</field>
+        <field name="variables">nombre, producto</field>
+        <field name="ejemplos">Karen
+Cama King Roma</field>
+        <field name="estado">pendiente</field>
+    </record>
+</odoo>

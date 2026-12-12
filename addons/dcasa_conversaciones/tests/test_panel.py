@@ -302,6 +302,8 @@ class TestHilo(PanelCase):
         self.assertEqual(set(primero), {'id', 'tipo', 'autor', 'direccion', 'texto', 'ts', 'usuario', 'estado_envio',
                                         'error', 'origen', 'adjuntos', 'adjuntos_fallidos', 'menciones',
                                         'programado_para',
+                                        # 2026-12-11: «no se sabe si salió» (el Worker no contestó bien).
+                                        'envio_incierto',
                                         # 2026-11-07: citas, reenviados, reacciones y palomitas (test_citas.py).
                                         'cita', 'reenviado', 'reaccion', 'estado_canal', 'canal_entregado_en',
                                         'canal_leido_en', 'se_puede_citar',

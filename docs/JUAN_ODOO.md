@@ -502,6 +502,14 @@ A quien tiene esa oportunidad y **no volvió a escribir**, el asistente le escri
 Si el cliente vuelve a escribir, el conteo empieza de nuevo. En cada conversación, la pestaña **Seguimiento** muestra
 cuántos se enviaron y cuándo toca el próximo. **Odoo decide quién y cuándo; el Worker redacta y envía.**
 
+**¿Quién da el seguimiento: Juan o la Zona de Ataque? (decisión de la dueña, 2026-12-11).** En **Ajustes de Juan › Seguimiento
+a quien no volvió a escribir** está el interruptor **«Seguimientos automáticos de Juan»** (viene encendido, como hasta ahora).
+Apagado, Juan solo responde: no manda el seguimiento de las 5 horas ni el de los 5 días a las conversaciones que no son de un
+caso de la Zona, y el seguimiento lo hace la Zona de Ataque. **Si la Zona no puede atender** (el botón rojo está puesto,
+WhatsApp bloqueó el número, el QR está sin conexión, el WhatsApp de seguimiento está apagado o nadie trabaja la Zona), Juan
+**sigue dando el seguimiento solo**, aunque el interruptor esté apagado: nadie se queda sin seguimiento. Al volver a
+encenderlo, vale para las conversaciones nuevas o que reciban un mensaje nuevo. A quien ya compró nunca se le hace seguimiento.
+
 Además (issue #25, aprobado por la dueña el 2026-11-07):
 
 * **Es por persona, no por conversación.** Quien escribe por WhatsApp y por Telegram (la misma ficha) recibe como máximo dos

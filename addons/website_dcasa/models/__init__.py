@@ -3,12 +3,14 @@ from . import res_config_settings
 from . import website_page
 from . import website_menu
 from . import tienda
+from . import plazo_entrega
 from . import ir_qweb
 from . import producto
 from . import imagen
 from . import black_weekend
 from . import campana
 from . import sale_order
+from . import pago_web
 from . import pedido_web
 from . import nombres_cliente
 from . import buscador

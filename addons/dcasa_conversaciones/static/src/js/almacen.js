@@ -66,6 +66,13 @@ const CADA_CUANTO_AVISA_QUE_ESCRIBE_MS = 4_000;
 // Lo mismo que acepta el servidor (models/conversacion_panel_extra.py): fotos, PDF, Word, Excel y texto.
 const TIPOS_QUE_SE_SUBEN = /\.(jpe?g|png|webp|gif|pdf|docx?|xlsx?|txt|csv)$/i;
 
+/** Lo que se le dice a quien acaba de enviar y el mensaje no salió todavía. Si el Worker no contestó con claridad
+ * (`envio_incierto`), pudo haber salido: se dice y se pide no repetirlo a ciegas. */
+function textoDeEnvioPendiente(r) {
+    const base = "Quedó por enviar: el Worker no respondió y se reintenta solo.";
+    return r?.mensaje?.envio_incierto ? `${base} No se sabe si ya salió: no lo mandes otra vez.` : base;
+}
+
 export const FILTROS_VACIOS = () => ({
     canal: "",
     estado: "",
@@ -1413,7 +1420,7 @@ export class Almacen {
             if (r.programado) {
                 this.notification.add(`Programado: se envía ${cuando(r.mensaje.programado_para, this.ahora)}. El asistente sigue atendiendo hasta entonces.`, { type: "success" });
             } else if (!r.enviado) {
-                this.notification.add("Quedó por enviar: el Worker no respondió y se reintenta solo.", { type: "warning" });
+                this.notification.add(textoDeEnvioPendiente(r), { type: "warning" });
             }
         }
         return r;
@@ -1651,7 +1658,7 @@ export class Almacen {
         this.actualizarFila(r.conversacion);
         await this.refrescarAbierta();
         if (!r.enviado) {
-            this.notification.add("Quedó por enviar: el Worker no respondió y se reintenta solo.", { type: "warning" });
+            this.notification.add(textoDeEnvioPendiente(r), { type: "warning" });
         }
         return r;
     }
@@ -1698,7 +1705,7 @@ export class Almacen {
         this.actualizarFila(r.conversacion);
         await this.refrescarAbierta();
         if (!r.enviado) {
-            this.notification.add("Quedó por enviar: el Worker no respondió y se reintenta solo.", { type: "warning" });
+            this.notification.add(textoDeEnvioPendiente(r), { type: "warning" });
         }
         return r;
     }

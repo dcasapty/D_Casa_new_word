@@ -57,6 +57,13 @@ export interface Config {
     segundo_dias: number;
     solo_horario_laboral: boolean;
     maximo: number;
+    /**
+     * «Seguimientos automáticos de Juan» (Ajustes de Juan, 2026-12-11). false = Juan ya no pide ni envía el seguimiento n.º 1 ni el n.º 2
+     * de las conversaciones que no son de un caso de la Zona de Ataque: los hace la Zona. Odoo manda el valor EFECTIVO: con el interruptor
+     * apagado pero la Zona fuera de servicio (botón rojo, QR caído o bloqueado, nadie que la trabaje) llega `true` y Juan sigue como antes.
+     * Si Odoo no lo manda, `true` (como hasta ahora).
+     */
+    activo: boolean;
   };
   presupuesto_ia_mensual_usd: number;
   proveedor_ia: ProveedorIa;
@@ -191,7 +198,7 @@ export const CONFIG_POR_DEFECTO: Config = {
   bot_activo_global: true,
   canales_activos: {},
   horario: { inicio: "08:00", fin: "17:00", dias: [0, 1, 2, 3, 4, 5, 6], zona: "America/Panama" },
-  seguimiento: { primero_horas: 5, segundo_dias: 5, solo_horario_laboral: true, maximo: 2 },
+  seguimiento: { primero_horas: 5, segundo_dias: 5, solo_horario_laboral: true, maximo: 2, activo: true },
   presupuesto_ia_mensual_usd: 30,
   proveedor_ia: "anthropic",
   proveedor_respaldo_ia: null,
@@ -399,6 +406,7 @@ export function normalizarConfig(crudo: unknown): Config {
       solo_horario_laboral:
         typeof s.solo_horario_laboral === "boolean" ? s.solo_horario_laboral : d.seguimiento.solo_horario_laboral,
       maximo: numero(s.maximo, d.seguimiento.maximo, 0, 2),
+      activo: typeof s.activo === "boolean" ? s.activo : d.seguimiento.activo,
     },
     presupuesto_ia_mensual_usd: numero(c.presupuesto_ia_mensual_usd, d.presupuesto_ia_mensual_usd, 0, 100000),
     proveedor_ia: principal,

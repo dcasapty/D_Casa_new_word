@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Al instalar: el bloque del plazo de entrega en el correo de confirmación del pedido (models/plazo_entrega.py). En
+         bases ya instaladas lo aplica la migración 19.0.1.19.0. -->
+    <data noupdate="1">
+        <function model="website" name="_dcasa_plazo_en_correo"/>
+    </data>
+</odoo>

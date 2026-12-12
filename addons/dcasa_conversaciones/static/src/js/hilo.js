@@ -160,11 +160,25 @@ export class Burbuja extends Component {
 
     get estadoDeEnvio() {
         const m = this.props.m;
+        // `envio_incierto`: el Worker no contestó bien y el mensaje pudo haber salido (no se repite a ciegas).
         if (m.estado_envio === "por_enviar") {
-            return { clase: "pendiente", texto: "Por enviar: se reintenta solo", reintentar: true };
+            return {
+                clase: "pendiente",
+                texto: m.envio_incierto
+                    ? "Por enviar: se reintenta solo. No se sabe si ya salió; se confirma al reintentar"
+                    : "Por enviar: se reintenta solo",
+                reintentar: true,
+            };
         }
         if (m.estado_envio === "fallido") {
-            return { clase: "fallido", texto: `No se pudo enviar${m.error ? `: ${m.error}` : ""}`, reintentar: true };
+            const motivo = m.error ? `: ${m.error}` : "";
+            return {
+                clase: "fallido",
+                texto: m.envio_incierto
+                    ? `No se pudo confirmar si salió${motivo}. Puede que el cliente ya lo tenga; míralo en el teléfono antes de repetirlo`
+                    : `No se pudo enviar${motivo}`,
+                reintentar: true,
+            };
         }
         return null;
     }

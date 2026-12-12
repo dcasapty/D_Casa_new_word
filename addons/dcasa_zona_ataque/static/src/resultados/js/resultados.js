@@ -175,7 +175,7 @@ export class ZaResultados extends Component {
         return this.d?.comision?.reglas;
     }
 
-    /** «Rige la versión 2 desde el 8 dic: comisión 5 %, a la Zona 30 % al dividir, bono 1 %.» */
+    /** «Rige la versión 2: chat 5 %, tienda 3 %, bono por meta 1 %.» */
     get resumenDeLasCifras() {
         const r = this.reglas;
         if (!r || !r.configurada) {
@@ -183,10 +183,10 @@ export class ZaResultados extends Component {
         }
         const partes = [];
         if (r.comision_pct) {
-            partes.push(`comisión ${porcentaje(r.comision_pct)}`);
+            partes.push(`ventas cerradas por el chat ${porcentaje(r.comision_pct)}`);
         }
-        if (r.reparto_pct) {
-            partes.push(`a la Zona ${porcentaje(r.reparto_pct)} cuando se divide con una vendedora`);
+        if (r.tienda_pct) {
+            partes.push(`ventas en tienda de clientes a quienes escribió ${porcentaje(r.tienda_pct)} (se suma, no se le quita a la vendedora)`);
         }
         if (r.bono_pct) {
             partes.push(`bono por meta ${porcentaje(r.bono_pct)}`);

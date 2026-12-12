@@ -16,7 +16,7 @@ from . import test_comprobante_navegador
 from . import test_comprobante_vistas
 from . import test_comprobante_marca
 from . import test_dinero_cierre
-from . import test_atribucion
+from . import test_atribucion, test_regla_del_mensaje
 from . import test_agentes_za
 from . import test_agentes_za_conversaciones
 from . import test_comision
@@ -55,6 +55,8 @@ from . import test_precios_catalogo
 from . import test_primer_mensaje_fallido
 from . import test_seguimiento_a_los_dias
 from . import test_firma_de_la_zona
+from . import test_firma_por_usuario
+from . import test_seguimiento_juan_apagado
 from . import test_bloqueo_whatsapp
 from . import test_sin_tope_y_contador
 from . import test_pausa_al_instante
@@ -64,3 +66,17 @@ from . import test_ficha_del_caso
 from . import test_alerta_sin_atender
 from . import test_revisor_precios
 from . import test_escribir_sin_esperas
+from . import test_vigencia_cotizacion
+from . import test_herramientas_za_novedades
+from . import test_recotizar
+from . import test_cotizacion_juan_enlace
+from . import test_cola_vence_pronto
+from . import test_vence_y_entrega_navegador
+from . import test_firma_sin_asistentes
+from . import test_plantillas_oficiales
+from . import test_web_pago_aviso
+from . import test_cola_rendimiento
+from . import test_cola_ya_escritos
+from . import test_ventana_reglas
+from . import test_ventana
+from . import test_ventana_navegador

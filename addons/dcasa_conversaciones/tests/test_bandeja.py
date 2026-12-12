@@ -319,7 +319,9 @@ class TestEscribirDesdeOdoo(BandejaCase):
         self.Mensaje._cron_reintentar_envios()
         self.assertEqual(mensaje.estado_envio, 'fallido')
         self.assertEqual(self.conv.por_enviar_count, 1, 'Un fallido sigue contando: nunca desaparece')
-        self.assertIn('No se pudo enviar', self.conv.chat_html)
+        # El Worker nunca contestó con claridad: pudo haber salido (2026-12-11), y la pantalla lo dice.
+        self.assertIn('No se pudo confirmar si salió', self.conv.chat_html)
+        self.assertTrue(mensaje.envio_incierto)
         self.assertEqual(self.Mensaje._cron_reintentar_envios(), 0, 'El cron ya no insiste')
         self.worker_ok('wamid.worker.7')
         mensaje.with_user(self.vendedora).action_reintentar()

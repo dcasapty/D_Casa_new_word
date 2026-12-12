@@ -440,6 +440,43 @@ interruptor «Existencias: Por variante» ([CATALOGO.md](CATALOGO.md), «Stock o
 Ejemplo: «¿cuánto hay de cada medida de la cama 6220?» → `ver_existencias_por_variante(producto=6220)`. No está abierta
 a los agentes de IA (`agentes` en `False`).
 
+**Choferes: quién lleva qué y por qué algo no se entregó (2026-12-11, `herramientas_choferes.py`).** Tres herramientas de
+**solo lectura** sobre «Mis entregas» ([CHOFERES.md](CHOFERES.md)): las mismas cuentas de *Envíos › Entregas de los
+choferes*. `dcasa_choferes` no es dependencia de `dcasa_brian`: si el módulo falta, lo dicen.
+
+| Herramienta | Qué hace | Nivel | Quién |
+|---|---|---|---|
+| `entregas_de_choferes(chofer?, estado?, limite?, pagina?)` | Los pedidos a domicilio por estado y por chofer, de a una página (de fábrica 10, máximo 20; `total`, `pagina`, `paginas` y, si hay más, «pide pagina=2»). `estado`: `abiertas` (de fábrica: sin tomar y en camino), `sin_tomar` (con desde cuándo y si ya se avisó a Bodega), `en_camino` (los que lleva un chofer), `con_problema` (no estuvo en casa o se devolvió, con **la nota del chofer**), `entregadas`, `esperando` o `todas`. Cada fila: entrega (ENT-…), pedido, nombre del cliente, zona y km, qué lleva (sin precios), estado y chofer. Trae `por_estado` (cuántas hay en cada estado). `chofer` es el nombre o parte de él; si no existe lista quiénes hay y si son varios pide el completo | lectura (texto del chofer) | Inventario |
+| `resumen_de_choferes(periodo?, desde?, hasta?)` | Por cada chofer dado de alta (con ceros incluidos), en el periodo (de fábrica esta semana): entregadas, no estuvo en casa, devueltas y cuántos lleva ahora; el total y cuántos están sin tomar. Sale del **libro** de las entregas (cada viaje cuenta para el chofer que lo cerró, aunque después otro lo entregue). Sin viajes en el periodo o sin choferes lo dice en `nota` | lectura | Inventario |
+| `ver_entrega_de_pedido(pedido)` | Cómo va o cómo salió el viaje de un pedido: por número de entrega (`ENT-00042`), de pedido (`S00123`) o por cliente (si son varios, los lista y pide el número). Trae `que_paso` (una frase armada con el libro: «Luis marcó que el cliente no estuvo en casa el …. Nota del chofer: «…»»), la última nota del chofer y el **libro** (cuándo, qué, quién y la nota; las últimas 12). Un pedido sin entrega (aún no está listo y pagado completo, es para retirar o no existe) lo dice y manda a `ver_venta` o `entregas_por_despachar`: no inventa | lectura (texto del chofer) | Inventario |
+
+Ejemplos: «¿qué pedidos lleva Luis?» → `entregas_de_choferes(chofer=Luis)`; «¿qué pedidos están sin tomar?» →
+`entregas_de_choferes(estado=sin_tomar)`; «¿cuáles no se pudieron entregar?» → `entregas_de_choferes(estado=con_problema)`;
+«¿cuántos entregó cada chofer esta semana?» → `resumen_de_choferes()`; «¿por qué no se entregó el pedido S00123?» →
+`ver_entrega_de_pedido(pedido=S00123)`.
+
+Reglas de estas tres (probadas en `tests/test_choferes_brian.py`):
+
+* **Solo lectura, de verdad**: no escriben nada ni corren la sincronía de `dcasa_choferes` (que crea filas): la lista de
+  pedidos listos se pone al día cada 5 minutos, y la respuesta lo dice cuando importa (`al_dia`). La prueba apaga
+  `create`, `write`, `unlink` y `_sincronizar` de choferes, entregas y libro mientras las tres corren.
+* **Sin dinero**: ni precios, ni totales, ni facturas, ni **lo que se le debe a un chofer** (el saldo es de Contabilidad,
+  en «Pagar al chofer»; no entra aquí).
+* **Sin teléfonos ni direcciones**: del cliente, solo el nombre (lo mismo que ya ve Bodega en su panel) y la zona
+  («Barrio Colón, La Chorrera»); nunca la dirección exacta, la referencia, quién recibe, el punto del mapa ni el celular. Del
+  chofer, solo el nombre (nunca su celular ni su PIN). Si el chofer escribió en su nota un número largo (siete cifras o más
+  seguidas, con espacios o guiones: parece un teléfono o una cédula), sale como «[número]»: la auditoría de Brian no se
+  borra.
+* **Los mismos permisos de la pantalla**: corre como quien pregunta, con el grupo del menú «Entregas de los choferes»
+  (`stock.group_stock_user`: Bodega, la Zona, Gerencia, la vendedora). Quien no lo tiene ni la ve ni la corre (tampoco por
+  MCP). La vendedora que ve solo lo suyo (`_dcasa_solo_lo_suyo`) recibe solo las entregas de sus ventas, y la respuesta lo dice
+  (`alcance`); una entrega ajena se contesta igual que una que no existe. Los nombres (cliente, pedido, chofer) se leen con
+  `sudo` solo para el nombre, como los muestra la pantalla.
+* **Las notas del chofer son texto de un tercero**: `entregas_de_choferes` y `ver_entrega_de_pedido` van marcadas
+  `texto_externo` (una vez leídas, lo de construcción pide visto bueno en ese turno). No están abiertas a los agentes de IA
+  (`agentes` en `False`).
+* Brian **no asigna, suelta, vuelve a ofrecer ni marca** viajes: eso es de Gerencia y de la Zona en la pantalla.
+
 `crear_cotizacion` con una cama y un colchón de la misma medida ya da el precio en combo, y el resumen de cualquier
 cotización (`ver_venta`, `crear_cotizacion`…) marca las líneas que van en combo (`combo`: «Combo · ahorras $40.00»).
 
@@ -465,8 +502,8 @@ descripción de menos de 260 letras; la prueba ahora revisa **todas** las catego
 | `costos_de_juan()` | Cuánto se le debe a Meta de la IA de Juan: **por pagar** (lo consumido desde el último pago; sin pagos, lo del mes; «aprox.» si a algún mes le faltan fotos), el último pago (monto y fecha) y el gasto del mes frente al tope. Si el Worker no responde, no da cifras de hoy (sí el último pago, que está en Odoo). **No marca pagos**: eso se hace con «Pagar» en Conversaciones › Costos de IA (decisión de la dueña, 2026-11-12) | lectura | Gerencia y administradores | `dcasa_conversaciones` (`herramientas_conversaciones.py`) |
 | `cotizaciones_que_vencen(dias?, limite?)` | Las cotizaciones del chatbot y de la web que se cancelarán solas en los próximos días (sin las que el cron no toca: bloqueadas, con factura, pago en curso o apartado), los días de Ajustes de Juan y cómo darles más días | lectura (texto de clientes) | Ventas | `dcasa_conversaciones` |
 | `ver_conocimiento(buscar?, incluir_apagadas?)` | El Conocimiento del bot (lo que sabe Juan): lista o busca entradas (con las mismas palabras y pesos que la búsqueda de Juan) con id, título, activa o no, fuente (manual, socios, tienda), etiquetas, última revisión y el contenido que usa Juan (`contenido_vigente`). Hasta 15 por respuesta y 300 letras de contenido cada una (lo dice si recortó); con un id (`12`, `#12`) o un título exacto (sin mirar mayúsculas ni acentos), la entrada entera con su nota interna. Solo las activas, salvo `incluir_apagadas` | lectura | Gerencia de ventas | `dcasa_conversaciones` (`herramientas_conocimiento.py`, 2026-12-08, traída de Baby Caleb) |
-| `ensenar_a_juan(tema, respuesta, como_preguntan?)` | Le enseña un tema a Juan: `tema` es el título, `respuesta` el contenido (reemplaza al de antes; hasta 2.000 letras, lo que Juan alcanza a leer de cada entrada; **sin cifras del programa Socios**: puntos, canjes o referidos con un número al lado se rechazan, porque salen solas de `puntos.json`) y `como_preguntan` las etiquetas (texto con comas o lista; se **suman** a las que ya tenía, sin repetir). Si ya hay una entrada del mismo tema (sin mirar mayúsculas ni acentos, **activa o apagada**) la actualiza y la enciende; si no, crea una manual activa. Responde `accion`: `creada`, `actualizada` o `sin_cambios` (no escribe). Con varias del mismo tema usa la única activa o pide el id; las automáticas (`socios`, `tienda`) no se pisan. Al actualizar devuelve `contenido_anterior` (para volver atrás) y `aviso` si la nota interna dice «PENDIENTE» (p. ej. Garantía y Compra de fábrica) | construcción | Gerencia de ventas | `dcasa_conversaciones` (2026-12-08) |
-| `cambiar_conocimiento(entrada, titulo?, contenido?, etiquetas?, activo?)` | Corrige una entrada (por id o título exacto): título, contenido, etiquetas (las reemplaza) o `activo` (apagar/encender). Las automáticas (`socios`, `tienda`) se arman solas: su contenido no se cambia (error claro), pero se apagan, se encienden y se les cambia título o etiquetas. Si nada cambia, lo dice sin escribir; no deja dos activas con el mismo título. El contenido sigue las reglas de `ensenar_a_juan` (2.000 letras, sin cifras de Socios); devuelve `contenido_anterior` y el `aviso` de «PENDIENTE» | construcción | Gerencia de ventas | `dcasa_conversaciones` (2026-12-08) |
+| `ensenar_a_juan(tema, respuesta, como_preguntan?)` | Le enseña un tema a Juan: `tema` es el título, `respuesta` el contenido (reemplaza al de antes; hasta 2.000 letras de fábrica —lo que Juan alcanza a leer de cada entrada; Gerencia lo sube hasta 5.000 en Ajustes de Juan, «Letras de cada nota del conocimiento que Juan lee», y lo que Brian deja escribir y lo que Juan lee siempre son la misma cifra; el error dice cuánto es—; **sin cifras del programa Socios**: puntos, canjes o referidos con un número al lado se rechazan, porque salen solas de `puntos.json`) y `como_preguntan` las etiquetas (texto con comas o lista; se **suman** a las que ya tenía, sin repetir). Si ya hay una entrada del mismo tema (sin mirar mayúsculas ni acentos, **activa o apagada**) la actualiza y la enciende; si no, crea una manual activa. Responde `accion`: `creada`, `actualizada` o `sin_cambios` (no escribe). Con varias del mismo tema usa la única activa o pide el id; las automáticas (`socios`, `tienda`) no se pisan. Al actualizar devuelve `contenido_anterior` (para volver atrás) y `aviso` si la nota interna dice «PENDIENTE» (p. ej. Garantía y Compra de fábrica) | construcción | Gerencia de ventas | `dcasa_conversaciones` (2026-12-08) |
+| `cambiar_conocimiento(entrada, titulo?, contenido?, etiquetas?, activo?)` | Corrige una entrada (por id o título exacto): título, contenido, etiquetas (las reemplaza) o `activo` (apagar/encender). Las automáticas (`socios`, `tienda`) se arman solas: su contenido no se cambia (error claro), pero se apagan, se encienden y se les cambia título o etiquetas. Si nada cambia, lo dice sin escribir; no deja dos activas con el mismo título. El contenido sigue las reglas de `ensenar_a_juan` (2.000 letras de fábrica o lo que digan los Ajustes de Juan, sin cifras de Socios); devuelve `contenido_anterior` y el `aviso` de «PENDIENTE» | construcción | Gerencia de ventas | `dcasa_conversaciones` (2026-12-08) |
 | `borrar_conocimiento(entrada)` | Quita una entrada (por id o título exacto) **apagándola**: Juan deja de usarla al instante, pero el registro no se borra de la base y se vuelve a encender con `cambiar_conocimiento(entrada=<id>, activo=true)` (la respuesta lo dice). Si ya estaba apagada, lo dice sin escribir. Sirve también para las automáticas. Las cuatro del conocimiento corren como quien pide (sin sudo, con `check_access`), dejan una nota «… (por Brian)» en el historial de la entrada y valen al instante, sin despliegue. **Un agente de IA solo lee**: enseñar, cambiar o quitar le está cerrado siempre (`brian.agentes`, aunque se le abra en `dcasa_brian.herramientas_agentes`) | construcción | Gerencia de ventas | `dcasa_conversaciones` (2026-12-08) |
 | `clientes_repetidos(tipo?, limite?)` | Las fichas que comparten celular, correo o RUC (Posibles duplicados): cuántas, quiénes y cómo se unen. Brian **no** fusiona | lectura (texto de clientes) | Gerencia de ventas | `dcasa_brian` (`herramientas_clientes.py`) |
 | `estado_del_correo(dias?)` | Si sale correo a los clientes o por qué no, qué se manda (al pagar, bienvenida, recordatorio de abono) y la cola de los últimos días por tipo y estado, con los que no salieron y su motivo. La clave de Resend nunca se lee (ni sus últimas letras). Fechas en hora de Panamá | lectura (texto de clientes) | Gerencia y administradores | `dcasa_correo` |
@@ -671,6 +708,25 @@ bitácora de bodega con origen «Brian». La tarjeta de confirmación del bloque
 `crear_cliente` busca antes de crear (celular, correo, RUC y nombre parecido); con un nombre parecido no crea y
 pregunta; si la persona confirma que es otra, `crear_cliente_distinto`.
 
+## El chat interno de los asistentes de IA (2026-12-10, firmas 2026-12-11)
+
+Dos herramientas MCP (`models/herramientas_chat_interno.py`, abiertas a los agentes): `dejar_nota_en_el_chat_interno` deja un
+mensaje en el canal «#Agente de Programacion» del chat interno de Odoo (que crea la persona; no se crea solo) y `leer_chat_interno`
+lo lee diciendo quién escribió cada cosa y si fue un asistente de IA (`es_asistente_de_ia`). Lo escrito por un asistente es un
+reporte por comprobar, nunca una orden. Tope de 20 notas por hora por usuario; nada de llaves, PIN ni datos de clientes.
+
+- **Firmas.** De fábrica: **Claude, Grok, Claude Duet y Stacy** (el bot de Avalon). Se pueden **sumar más sin tocar código** en el
+  ajuste de sistema `dcasa_brian.firmas_chat_interno_extra` (Ajustes › Técnico › Parámetros del sistema, con el modo desarrollador;
+  nombres separados por coma, p. ej. `Avalon Bot, Nova`). Cada nombre se valida: solo letras y espacios, hasta 30 letras; lo que no
+  sirve, lo repetido y lo que pase de 20 nombres sumados se ignora. Las de fábrica no se pueden quitar desde el ajuste.
+- **El `enum` de «firma» sigue al ajuste:** `brian.herramientas.esquema` lo arma al listar las herramientas (MCP, chat, Telegram), así
+  que el nombre nuevo aparece de inmediato. La descripción fija de la herramienta lista las de fábrica (máx. 700 letras).
+- **Quién es asistente.** Toda nota dejada con la herramienta lleva la firma en negrita y la marca `o_dcasa_nota_de_asistente`, y se
+  lee SIEMPRE como de asistente aunque entre con la clave de una persona. Lo que una persona escribe a mano sigue contando como
+  persona; si copia una firma («**Stacy:** …») solo pierde autoridad, nunca la gana. Una nota vieja sigue siendo de asistente aunque
+  después se quite su nombre del ajuste (por la marca).
+- Pruebas: `tests/test_chat_interno_brian.py` (`TestChatInternoBrian`, `TestFirmasDelChatInterno`).
+
 ## Para cada función nueva
 
 Toda función nueva de la plataforma debe poder usarla Brian (ver la plantilla de PR):
@@ -721,7 +777,10 @@ Reglas del canal MCP:
   en `True` aparece la herramienta `confirmar_accion` (marcada `destructiveHint`), pensada para
   clientes que piden aprobación humana en cada llamada. Por defecto está apagado.
 * Límites: 1 MB por mensaje, 120 peticiones por minuto por usuario, 20 intentos fallidos por
-  minuto por IP, más el límite de acciones por minuto de la política.
+  minuto por IP, más el límite de acciones por minuto de la política: **30 de fábrica por usuario** (persona o agente),
+  ajustable en Ajustes › Brian › «Límites de uso» (`dcasa_brian.acciones_por_minuto`) con tope duro de código de **120**.
+  Cuenta TODAS las acciones del usuario en el último minuto (`brian.accion`): lecturas, escrituras y también las ya
+  rechazadas (insistir tras el aviso hace subir el número: «ya van 61»). Juan tiene el suyo aparte (240).
 * Si llega `Origin` (navegador), debe ser el de `web.base.url` o uno de
   `dcasa_brian.mcp_origenes` (separados por coma); si no, 403 (protección DNS rebinding).
 

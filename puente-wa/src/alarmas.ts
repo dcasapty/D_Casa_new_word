@@ -189,6 +189,13 @@ export interface Aviso {
 
 const CANAL = "WhatsApp por QR (el puente de D'CASA)";
 
+/**
+ * A partir de cuánta memoria (MB, el pico del contenedor) un 137 en el aviso de «bucle» se lee como «la caja se quedó chica»: ~78 %
+ * de la memoria del contenedor, que desde el 2026-12-11 es `basic` (1 GiB; antes `lite`, 256 MiB, y eran 200 MB). Si se cambia el
+ * `instance_type` (puente-wa/wrangler.jsonc), cambia este número.
+ */
+export const MEMORIA_CERCA_DEL_TOPE_MB = 800;
+
 function condiciones(s: Senales, ahora: number, cfg: ConfigAlarmas): Record<TipoAlarma, { se_cumple: boolean; minutos?: number }> {
   const v = s.ventana;
   const soloPreKeys =
@@ -233,8 +240,8 @@ function textoDeAviso(tipo: TipoAlarma, s: Senales, cfg: ConfigAlarmas, extra: {
   const salida = s.ultimaSalida ? ` La última vez terminó con «${s.ultimaSalida}».` : "";
   const memoria = s.rssMaximoMB !== null ? ` Llegó a usar ${s.rssMaximoMB} MB de memoria.` : "";
   const pista =
-    s.ultimaSalida?.includes("137") && s.rssMaximoMB !== null && s.rssMaximoMB > 200
-      ? " Con un 137 y la memoria cerca de 256 MB, el contenedor `lite` se está quedando chico (ver docs/JUAN_PUENTE.md, «Decisiones de infraestructura»)."
+    s.ultimaSalida?.includes("137") && s.rssMaximoMB !== null && s.rssMaximoMB > MEMORIA_CERCA_DEL_TOPE_MB
+      ? " Con un 137 y la memoria cerca del tope del contenedor (1 GB, `basic`), se está quedando chico (ver docs/JUAN_PUENTE.md, «Decisiones de infraestructura»)."
       : "";
   return (
     `${prefijo}${CANAL} se reinició ${s.arranquesUltimaHora} veces o reconectó ${s.reconexionesUltimaHora ?? "?"} veces ` +

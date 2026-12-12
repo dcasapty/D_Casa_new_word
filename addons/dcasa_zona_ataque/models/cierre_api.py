@@ -74,13 +74,14 @@ class ZaCasoCierre(models.Model):
     # ------------------------------------------------------------------
 
     def _za_saludo(self, usuario=None):
-        """«¡Hola Marta! Soy Hillary de D'CASA.» (el primer mensaje por el QR): con el nombre de la vendedora original,
-        como firma la Zona; sin ella, «Te escribimos de D'CASA»."""
+        """«¡Hola Marta! Soy Hillary de D'CASA.» (el primer mensaje por el QR): con el nombre de quien atiende el caso
+        (el usuario de la Zona; ver ``_za_firma_de``); sin nadie que firme, «Te escribimos de D'CASA»."""
         self.ensure_one()
         nombre = (self.partner_id.sudo().name or '').strip().split(' ')[0].title()
         hola = self.env._('¡Hola %s!', nombre) if nombre else self.env._('¡Hola!')
-        if self.vendedora_origen_id or self.env['dcasa.za.ajustes'].obtener().firma_de_la_zona:
-            return f"{hola} {self.env._('Soy %s de D\'CASA.', self.firma)}"
+        firma, de_alguien = self._za_firma_de(para=usuario)
+        if de_alguien:
+            return f"{hola} {self.env._('Soy %s de D\'CASA.', firma)}"
         return f"{hola} {self.env._('Te escribimos de D\'CASA.')}"
 
     @api.private

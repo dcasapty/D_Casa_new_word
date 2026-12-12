@@ -18,6 +18,7 @@ const ICONOS = {
     cotizaciones: "fa-file-text-o",
     mis_cotizaciones: "fa-user-o",
     web: "fa-globe",
+    web_pago_pendiente: "fa-hourglass-half",
     por_cobrar: "fa-clock-o",
     entregas: "fa-truck",
     socios: "fa-star",

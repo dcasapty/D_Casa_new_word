@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cada minuto: si el WhatsApp de seguimiento (el QR) lleva desconectado más de los minutos de los Ajustes de Juan
+         (2 de fábrica), avisa UNA vez a Gerencia y a la persona de la Zona (Telegram o una tarea), y otra vez cuando
+         vuelve. No hace nada con el WhatsApp de seguimiento apagado. Nunca falla ni envía nada a un cliente. -->
+    <record id="ir_cron_vigilar_conexion_qr" model="ir.cron">
+        <field name="name">Juan: avisar si el WhatsApp de seguimiento (QR) se cae o vuelve</field>
+        <field name="model_id" ref="model_dcasa_juan_ajustes"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_vigilar_conexion_qr()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>
