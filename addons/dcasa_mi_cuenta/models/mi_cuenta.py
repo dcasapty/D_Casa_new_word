@@ -474,6 +474,16 @@ class DcasaMiCuenta(models.AbstractModel):
     def _mc_whatsapp(self, website, texto):
         return website._dcasa_whatsapp_url(texto) if website else '/whatsapp'
 
+    @staticmethod
+    def _mc_plazo_entrega(pedido, entrega, por_pagar=False):
+        """El plazo de entrega a domicilio de una compra de la tienda web (website_dcasa: el ajuste «Plazo de entrega a
+        domicilio», que la dueña puede vaciar), o ``''``. Solo mientras la entrega no ha salido: nunca con «En camino»,
+        «Entregada» o «No pudimos entregarla», ni mientras le falte pagar (ahí manda «Cuando termines de pagar…»).
+        Nunca falla: si no se puede leer, no se dice nada."""
+        if pedido.state != 'sale' or por_pagar or entrega['estado'] not in (None, 'preparando', 'listo'):
+            return ''
+        return pedido._dcasa_plazo_entrega_texto()
+
     def _mc_resumen_pedido(self, pedido, website, tienda=False, entregas=None):
         """Todo lo que la pantalla dice de un pedido. ``tienda``: entró con la cuenta de la tienda (puede bajar PDF).
         ``entregas``: lo que ya leyó ``_mc_entregas_de`` para varios pedidos (si no, se lee aquí)."""
@@ -534,6 +544,7 @@ class DcasaMiCuenta(models.AbstractModel):
             'parcial': bool(pago) and pedido.state == 'sale'
                        and pedido.currency_id.compare_amounts(pedido.amount_total, facturado) > 0,
             'entrega': entrega,
+            'plazo_entrega': self._mc_plazo_entrega(pedido, entrega, por_pagar),
             'pasos': pasos,
             'grupo': grupo,
             'etiqueta': etiqueta,
@@ -595,6 +606,7 @@ class DcasaMiCuenta(models.AbstractModel):
             'texto_sin_factura': TEXTO_SIN_FACTURA,
             'parcial': False,
             'entrega': None,
+            'plazo_entrega': '',
             'pasos': self._mc_pasos(pago, None),
             'grupo': grupo,
             'etiqueta': etiqueta,

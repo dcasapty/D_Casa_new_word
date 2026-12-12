@@ -359,6 +359,8 @@
             <!-- Entrega: solo lo que ya pasó, nunca la fecha prevista como promesa -->
             <section t-if="compra['entrega'] and compra['estado'] == 'sale'" class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta" aria-labelledby="mc_entrega">
                 <h2 id="mc_entrega" class="o_dcasa_mc_h2">Entrega</h2>
+                <!-- El plazo de la entrega a domicilio de una compra de la web (website_dcasa; vacío = no se muestra). -->
+                <p t-if="compra['plazo_entrega']" class="o_dcasa_mc_mensaje o_dcasa_mc_plazo"><i class="fa fa-truck me-2" aria-hidden="true"/><t t-out="compra['plazo_entrega']"/></p>
                 <!-- A domicilio con chofer (dcasa_choferes, si está instalado): solo el estado, sin nombre, teléfono ni
                      foto del chofer y sin sus notas. Si no se pudo, se le dice qué hacer: escribirnos. -->
                 <t t-if="compra['entrega']['envio']">
