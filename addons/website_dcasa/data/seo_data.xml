@@ -6,5 +6,7 @@
          vacíos, de ejemplo o anteriores de D'CASA (lo que la dueña escriba se respeta). -->
     <data noupdate="0">
         <function model="website" name="_dcasa_seo_portada"/>
+        <!-- Lo mismo para las páginas que traían el texto de ejemplo de Odoo (/contactus): models/seo.py. -->
+        <function model="website" name="_dcasa_seo_paginas"/>
     </data>
 </odoo>

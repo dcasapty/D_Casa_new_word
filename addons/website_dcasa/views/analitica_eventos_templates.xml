@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Eventos de compra de Google Analytics 4 (docs/SEO.md › Qué se mide; models/analitica_eventos.py,
+         controllers/analitica.py, static/src/js/analitica.js). Todo esto solo se escribe cuando la medición está
+         encendida para la visita (website._dcasa_analitica_html: ID, aviso de cookies, producción, visita que no es del
+         personal y página sin datos de la persona); sin ID, estas plantillas no agregan nada. -->
+
+    <!-- «Agregar» de un clic de la portada y de la campaña: un formulario normal, sin JavaScript de Odoo; el producto va
+         en el formulario para que analitica.js mande add_to_cart al enviarlo. -->
+    <template id="tarjeta_analitica" inherit_id="website_dcasa.tarjeta_producto" name="D'CASA GA4: producto en la tarjeta">
+        <xpath expr="//form[@action='/dcasa/carrito/agregar']" position="attributes">
+            <attribute name="t-att-data-dcasa-ga-item">producto._dcasa_item_analitica(item['precio'], item['moneda']) if website._dcasa_analitica_html() else None</attribute>
+        </xpath>
+    </template>
+
+    <template id="tarjeta_bw_analitica" inherit_id="website_dcasa.tarjeta_black_weekend" name="D'CASA GA4: producto en Black Weekend">
+        <xpath expr="//form[@action='/dcasa/carrito/agregar']" position="attributes">
+            <attribute name="t-att-data-dcasa-ga-item">producto._dcasa_item_analitica(item['precio'], item['moneda']) if website._dcasa_analitica_html() else None</attribute>
+        </xpath>
+    </template>
+
+    <!-- «Ir a pagar»: la página del pago lleva los productos del carrito para begin_checkout. -->
+    <template id="checkout_analitica" inherit_id="website_sale.checkout" name="D'CASA GA4: begin_checkout">
+        <xpath expr="//div[@id='shop_checkout']" position="inside">
+            <script t-if="dcasa_ga_datos" type="application/json" id="dcasa-ga-datos" t-out="dcasa_ga_datos"/>
+        </xpath>
+    </template>
+</odoo>

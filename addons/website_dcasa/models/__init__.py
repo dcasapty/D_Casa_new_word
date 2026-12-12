@@ -19,3 +19,6 @@ from . import resena
 from . import portada
 from . import analitica
 from . import analitica_ajustes
+from . import seo
+from . import seo_ajustes
+from . import analitica_eventos
