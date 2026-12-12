@@ -234,6 +234,8 @@ LISTA_BLANCA = {
                     'vigente y la huella de la clave de Gerencia ANTES de aplicar con sudo; los intentos se cuentan.',
     ('dcasa_base', 'sale.order', 'action_dcasa_pedir_descuento'): ACCION_VENTANA,
     ('website_dcasa', 'sale.order', 'action_dcasa_apartar'): SIN_SUDO,
+    ('website_dcasa', 'res.config.settings', 'set_values'):
+        OVERRIDE + ' res.config.settings es solo de administradores.',
     ('website_dcasa', 'dcasa.resena', 'create'):
         'Bloquea: sin sudo lanza AccessError (las opiniones las crea solo Mi cuenta, ya comprobada la compra pagada).',
     ('website_dcasa', 'dcasa.resena', 'write'):
