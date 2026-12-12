@@ -317,6 +317,7 @@ class DcasaNominaMetaBono(models.Model):
         cuenta, según la regla de la empresa en el día del pago que completó la venta. Una nota mira el día de la venta
         que corrige. Sin documentos con envío (o con la regla apagada ese día), vacío: todo cuenta como siempre."""
         regla = self.env['dcasa.envio.regla']._regla(company)
+        # Solo facturas de cliente (out_invoice) que ya cuentan para la meta: el sudo() únicamente lee su envío.
         facturas = self.env['account.move'].sudo().browse([f.id for f, dia in cuentan.items() if regla.fuera(dia)])
         envios = {mid: centavos for mid, centavos in facturas._dcasa_envio_centavos().items() if centavos}
         for nota in notas:

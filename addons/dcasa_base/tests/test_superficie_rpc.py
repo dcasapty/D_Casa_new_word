@@ -679,6 +679,12 @@ LISTA_BLANCA = {
         'quien lo crea; sin sudo().',
     # --- dcasa_invoice -------------------------------------------------------------------
     ('dcasa_invoice', 'ir.qweb.field.monetary', 'value_to_html'): OVERRIDE + ' Solo formatea un valor.',
+    # Regla «el envío no cuenta para comisión ni meta» (desde 2027-01-01): cada decisión queda en el historial.
+    ('dcasa_invoice', 'dcasa.envio.regla', 'create'):
+        OVERRIDE + ' Solo Gerencia y administradores guardan una decisión nueva (la fecha de vigencia la pone el '
+        'servidor, hacia adelante); sin sudo().',
+    ('dcasa_invoice', 'dcasa.envio.regla', 'write'):
+        OVERRIDE + ' Una decisión guardada no se edita: solo el sistema corrige su propio rastro; sin sudo().',
     ('dcasa_invoice', 'account.move.line', 'get_section_subtotal'):
         OVERRIDE + ' Solo suma los importes de las piezas del título de un combo; lectura, sin sudo().',
     ('dcasa_invoice', 'account.move.line', 'get_section_total'):

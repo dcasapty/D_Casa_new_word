@@ -108,6 +108,11 @@ class TestCalentarCoincideConElNavegador(HttpCase):
         claro = self._urls_de('/odoo')
         self.assertTrue(any('web.assets_web.min.js' in url for url in claro), claro)
         self._sin_faltantes(claro, '/odoo (claro)')
+        # El panel ya deja en el navegador su propia galleta de tema («color_scheme» y su espejo) tras el primer pedido:
+        # se borran para que la única que llegue sea el «modo oscuro» puesto a mano, como lo haría una persona.
+        for galleta in list(self.opener.cookies):
+            if galleta.name in ('color_scheme', 'dcasa_tema_espejo'):
+                self.opener.cookies.clear(galleta.domain, galleta.path, galleta.name)
         self.opener.cookies.set('color_scheme', 'dark')
         oscuro = self._urls_de('/odoo')
         self.assertTrue(any('web.assets_web_dark.min.css' in url for url in oscuro), oscuro)
