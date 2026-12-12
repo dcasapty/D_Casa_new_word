@@ -1,6 +1,6 @@
 """Los ajustes de las entregas de los choferes: una sola ficha (Envíos › Ajustes de los choferes).
 
-Trae dos:
+Trae:
 
 * **Cuántos minutos puede estar un pedido disponible sin que ningún chofer lo tome** antes de avisar a Bodega
   (``dcasa.chofer.entrega._avisar_sin_tomar``). De fábrica son 20; **0 apaga el aviso**. Bodega sigue pudiendo despachar
@@ -13,8 +13,13 @@ Trae dos:
   en la lista del chofer: aparece cuando la Zona de Ataque o Gerencia lo manda (botón «Mandar al chofer»).
 * **Con un solo chofer, asignárselo directo** (``mandar_asigna_si_hay_uno``): al mandar un pedido, si hay un único
   chofer con ficha activa y PIN, queda asignado a él (y no solo ofrecido).
-* **Orden de la lista del chofer** (``orden_lista``): por cercanía (de fábrica, como hoy), más antiguo primero o más
-  lejos primero.
+* **Orden de la lista del chofer** (``orden_lista``): «Por zona; dentro de cada zona, el más antiguo primero» (de
+  fábrica desde el 2026-12-12), por cercanía a la tienda (la fábrica de antes), más antiguo primero o más lejos
+  primero.
+* **Avisar por correo cuando el pedido va en camino** (``avisar_correo_en_camino``): encendido de fábrica. Cuando el
+  pedido pasa a lo que el cliente ve como «En camino» y el cliente tiene correo, le llega un correo corto (una sola vez
+  por entrega). No manda nada por WhatsApp. Sale por la capa de ``dcasa_correo``: sigue apagado mientras los correos a
+  clientes estén apagados y nunca sale de staging.
 
 Los cambian Gerencia y los administradores (nadie más tiene permiso de escribirlos) y cada cambio queda en el rastro
 de la ficha.
@@ -38,8 +43,15 @@ AYUDA_MODO = ('«Solo los que manda la Zona o Gerencia»: un pedido listo y paga
 AYUDA_ASIGNA = ('Al mandar un pedido, si hay UN solo chofer con ficha activa y PIN puesto, el pedido queda asignado a '
                 'él (lo ve en «Lo que llevas»). Apagado: solo se le ofrece y él lo toma. Con varios choferes '
                 'siempre se ofrece a todos.')
-AYUDA_ORDEN = ('Cómo salen ordenados los pedidos que ve el chofer: por cercanía a la tienda (como hoy), el que llegó '
-               'primero arriba, o el más lejos arriba.')
+AYUDA_ORDEN = ('Cómo salen ordenados los pedidos que ve el chofer. «Por zona; dentro de cada zona, el más antiguo '
+               'primero» junta los pedidos de la misma zona (para llevarlos en un solo viaje) y en cada zona pone '
+               'arriba el que lleva más tiempo esperando; los que no tienen zona van al final. Las otras: por '
+               'cercanía a la tienda, el que llegó primero arriba, o el más lejos arriba.')
+AYUDA_CORREO_EN_CAMINO = (
+    'Cuando el pedido pasa a «En camino» (el chofer lo toma o Gerencia o la Zona se lo asignan), el cliente que tiene '
+    'correo en su ficha recibe un correo corto que dice que su pedido va en camino. Una sola vez por entrega. No lleva '
+    'el nombre ni el teléfono del chofer ni dinero. Si falla el envío, el chofer no se entera: su pedido sigue igual. '
+    'No sale si los correos a clientes están apagados (Ventas › Configuración › Correo a clientes).')
 
 
 class DcasaChoferAjustes(models.Model):
@@ -64,6 +76,8 @@ class DcasaChoferAjustes(models.Model):
     orden_lista = fields.Selection(
         reglas.ORDENES_LISTA, 'Orden de la lista del chofer', required=True, tracking=True,
         default=reglas.ORDEN_LISTA_DE_FABRICA, help=AYUDA_ORDEN)
+    avisar_correo_en_camino = fields.Boolean(
+        'Avisar por correo cuando el pedido va en camino', default=True, tracking=True, help=AYUDA_CORREO_EN_CAMINO)
 
     _tope_valido = models.Constraint(
         f'CHECK(max_pedidos_a_la_vez >= 0 AND max_pedidos_a_la_vez <= {reglas.MAX_TOPE_PEDIDOS})',
@@ -101,6 +115,47 @@ class DcasaChoferAjustes(models.Model):
         return reglas.orden_lista_vigente(ficha.orden_lista if ficha else None)
 
     @api.model
+    def _avisar_correo_en_camino_vigente(self):
+        """¿Se le avisa por correo al cliente cuando su pedido va en camino? Sí de fábrica y si la ficha no está. Con
+        ``sudo``: lo lee el sistema, no quien llama."""
+        ficha = self.sudo().search([], order='id', limit=1)
+        return bool(ficha.avisar_correo_en_camino) if ficha else True
+
+    @api.model
     def _asigna_si_hay_uno_vigente(self):
         ficha = self.sudo().search([], order='id', limit=1)
         return bool(ficha.mandar_asigna_si_hay_uno) if ficha else True
+
+    # ------------------------------------------------------------------------
+    # Migración 19.0.1.1.0: la fábrica del orden de la lista cambió (2026-12-12)
+    # ------------------------------------------------------------------------
+
+    def _orden_lo_cambio_una_persona(self):
+        """¿Alguien cambió alguna vez «Orden de la lista» desde la ficha? Cada cambio deja su rastro en el chatter
+        (``tracking=True``): si hay uno, el valor que tiene la ficha es una decisión de una persona (aunque hoy valga
+        lo mismo que la fábrica de antes) y no se toca."""
+        self.ensure_one()
+        return bool(self.env['mail.tracking.value'].sudo().search_count([
+            ('field_id.model', '=', self._name), ('field_id.name', '=', 'orden_lista'),
+            ('mail_message_id.model', '=', self._name), ('mail_message_id.res_id', '=', self.id)], limit=1))
+
+    @api.model
+    def _pasar_el_orden_a_la_fabrica_nueva(self):
+        """La fábrica del «Orden de la lista» pasó de «Por cercanía» a «Por zona; dentro de cada zona, el más antiguo
+        primero» (decisión del dueño, 2026-12-12). A una base que ya estaba instalada se le cambia SOLO si todavía
+        vale la fábrica de antes **y nadie la había cambiado** (sin rastro de cambio en la ficha). Quien ya escogió
+        otra, o escogió «Por cercanía» a propósito, se queda como está. Deja una nota en la ficha. Idempotente:
+        devuelve cuántas fichas cambió (0 si ya no queda nada por cambiar)."""
+        cambiadas = 0
+        for ficha in self.sudo().search([('orden_lista', '=', reglas.ORDEN_LISTA_DE_FABRICA_ANTERIOR)]):
+            if ficha._orden_lo_cambio_una_persona():
+                continue
+            ficha.with_context(tracking_disable=True).write({'orden_lista': reglas.ORDEN_LISTA_DE_FABRICA})
+            ficha.message_post(
+                body=self.env._(
+                    'Cambio de fábrica (12 dic 2026, decisión del dueño): la lista del chofer ahora va «Por zona; '
+                    'dentro de cada zona, el más antiguo primero» (antes: «Por cercanía a la tienda»). Si prefieres '
+                    'la de antes, cámbiala aquí en «Orden de la lista del chofer».'),
+                message_type='comment', subtype_xmlid='mail.mt_note')
+            cambiadas += 1
+        return cambiadas

@@ -45,11 +45,12 @@ class TestMandarAlChofer(ChoferesComun):
     def test_de_fabrica_solo_se_ofrece_lo_que_manda_la_zona(self):
         valores = self.env['dcasa.chofer.ajustes'].default_get(['modo_ofrecer', 'orden_lista',
                                                                 'mandar_asigna_si_hay_uno'])
-        self.assertEqual(valores, {'modo_ofrecer': 'zona', 'orden_lista': 'cercania', 'mandar_asigna_si_hay_uno': True})
+        self.assertEqual(valores, {'modo_ofrecer': 'zona', 'orden_lista': 'zona_antiguo',
+                                   'mandar_asigna_si_hay_uno': True})
         self.ajustes.unlink()
         self.assertEqual(self.env['dcasa.chofer.ajustes']._modo_ofrecer_vigente(), 'zona',
                          'sin ficha vale el de fábrica')
-        self.assertEqual(self.env['dcasa.chofer.ajustes']._orden_lista_vigente(), 'cercania')
+        self.assertEqual(self.env['dcasa.chofer.ajustes']._orden_lista_vigente(), 'zona_antiguo')
 
     def test_en_modo_zona_la_sincronia_no_ofrece_nada_por_su_cuenta(self):
         self.sincronizar()
@@ -384,18 +385,22 @@ class TestLaListaDelChoferConElModo(ChoferesComun, HttpCase):
     def test_el_orden_de_la_lista_sigue_el_ajuste(self):
         self.ajustes.modo_ofrecer = 'todos'
         envio, flete = self.disponible(), self.disponible(self.entrega_flete)
-        self.assertEqual(self.ajustes.orden_lista, 'cercania')
-        pagina = self.lista()
-        self.assertLess(pagina.index(envio.name), pagina.index(flete.name), 'por cercanía: el que tiene km va primero')
+        self.assertEqual(self.ajustes.orden_lista, 'zona_antiguo', 'de fábrica: por zona, el más antiguo primero')
         envio.sudo().disponible_desde = '2026-12-11 10:00:00'
         flete.sudo().disponible_desde = '2026-12-11 08:00:00'
+        pagina = self.lista()
+        self.assertLess(pagina.index(envio.name), pagina.index(flete.name),
+                        'por zona: el que tiene zona va primero, aunque el que no la tiene sea más antiguo')
+        self.assertIn('llegó hace', pagina)
+        self.ajustes.orden_lista = 'cercania'
+        pagina = self.lista()
+        self.assertLess(pagina.index(envio.name), pagina.index(flete.name), 'por cercanía: el que tiene km va primero')
         self.ajustes.orden_lista = 'antiguo'
         pagina = self.lista()
         self.assertLess(pagina.index(flete.name), pagina.index(envio.name), 'el más antiguo primero')
-        self.assertIn('llegó hace', pagina)
         self.ajustes.orden_lista = 'lejos'
         pagina = self.lista()
         self.assertLess(pagina.index(envio.name), pagina.index(flete.name), 'el más lejos primero (sin km al final)')
-        self.ajustes.orden_lista = 'cercania'
+        self.ajustes.orden_lista = 'zona_antiguo'
         pagina = self.lista()
         self.assertLess(pagina.index(envio.name), pagina.index(flete.name))

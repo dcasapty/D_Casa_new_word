@@ -20,7 +20,9 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
 * Lo que el chofer NUNCA ve: facturas, precios, chats, ventas, clientes que no sean de sus entregas tomadas, su saldo.
 * Fuera de esta fase (anotado en docs/CHOFERES.md): avisos push con app instalable y viajes por lote.
 """,
-    'version': '19.0.1.0.0',
+    # 19.0.1.1.0 (2026-12-12): el orden de la lista del chofer de fábrica pasa a «por zona, el más antiguo primero»
+    # (migrations/19.0.1.1.0).
+    'version': '19.0.1.1.0',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
