@@ -24,6 +24,23 @@ def modulos_del_arranque():
     return [m for m in hallado.group(1).split(',') if m]
 
 
+# Fuera de `make init` a propósito: dependen del contenedor de producción (sesiones en la base, adjuntos en R2 y la
+# puerta del equipo). `scripts/test.sh` sin argumentos sí los prueba. Agregar aquí solo con su motivo.
+SOLO_EN_PRODUCCION = {
+    'dcasa_sesiones': 'sesiones HTTP en PostgreSQL y /dcasa/salud (el contenedor no tiene disco permanente)',
+    'dcasa_adjuntos_r2': 'adjuntos en R2 (sin credenciales vuelve a la base)',
+    'dcasa_seguridad': 'doble factor, puerta del equipo y avisos de inicio de sesión',
+}
+
+
+def modulos_del_makefile():
+    texto = (RAIZ / 'Makefile').read_text(encoding='utf-8')
+    hallado = re.search(r'^MODULES \?= (\S+)', texto, re.MULTILINE)
+    if not hallado:
+        raise AssertionError('No encontré MODULES en el Makefile')
+    return [m for m in hallado.group(1).split(',') if m]
+
+
 def manifiestos():
     datos = {}
     for archivo in sorted((RAIZ / 'addons').glob('*/__manifest__.py')):
@@ -48,6 +65,27 @@ class TestModulosDelArranque(unittest.TestCase):
         faltan = sorted(set(datos) - instalados - set(APARTADOS))
         self.assertEqual(faltan, [], 'Estos módulos no se instalan al arrancar; agrégalos a ODOO_MODULES en '
                                      'docker/entrypoint.sh (o a APARTADOS con su motivo): ' + ', '.join(faltan))
+
+    def test_make_init_instala_lo_mismo_que_el_arranque_salvo_lo_de_produccion(self):
+        """Un módulo nuevo que se olvida en el Makefile no existe en el desarrollo local (`make init`/`make update`):
+        el 2026-12-12 faltaba `dcasa_cuarto`, que llegó a producción el 2026-12-10."""
+        datos = manifiestos()
+        instalados = set(modulos_del_makefile())
+        pendientes = list(instalados)
+        while pendientes:   # lo que entra como dependencia también se instala
+            for dependencia in datos.get(pendientes.pop(), {}).get('depends', []):
+                if dependencia in datos and dependencia not in instalados:
+                    instalados.add(dependencia)
+                    pendientes.append(dependencia)
+        faltan = sorted(set(modulos_del_arranque()) - instalados - set(SOLO_EN_PRODUCCION) - set(APARTADOS))
+        self.assertEqual(faltan, [], 'Estos módulos están en ODOO_MODULES (docker/entrypoint.sh) pero `make init` no '
+                                     'los instala; agrégalos a MODULES en el Makefile (o a SOLO_EN_PRODUCCION con su '
+                                     'motivo): ' + ', '.join(faltan))
+
+    def test_el_makefile_no_nombra_modulos_que_no_existen(self):
+        datos = manifiestos()
+        desconocidos = [m for m in modulos_del_makefile() if m not in datos and m.startswith('dcasa_')]
+        self.assertEqual(desconocidos, [])
 
     def test_la_lista_no_nombra_modulos_que_no_existen(self):
         datos = manifiestos()
