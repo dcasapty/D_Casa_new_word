@@ -14,15 +14,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 
 # Archivos que hoy NO se cargan y se sabe por qué. Agregar aquí solo con una decisión escrita; lo arreglado, se saca.
-# Al importarlos (2026-12-12) fallan 7 de sus 22 pruebas: 4 de ``TestComboWebColchonAgotado`` (``agotar()`` espera que
-# ``_is_sold_out()`` sea verdadero y no lo es; otra espera 3 radios de colchón y salen 2), ``TestComboWebSinAhorro`` (el
-# texto «Con otro colchón no aplica el precio del combo» ya no sale) y 2 de navegador (el selector es ``relative`` y
-# no ``static`` a 1366 px; las flechas del teclado no cambian a «Cama + colchón»). Hay que decidir con quien lleva la
-# ficha de la cama si son pruebas viejas o si la ficha cambió; mientras tanto no pueden entrar al CI (lo pondrían rojo).
-PENDIENTES = {
-    'addons/dcasa_catalogo/tests/test_combo_web_selector.py': '7 de las 22 pruebas de «Cama + colchón» fallan',
-    'addons/dcasa_catalogo/tests/test_combo_web_navegador.py': 'ídem (las de navegador)',
-}
+# (Vacía desde 2026-12-12: las 22 pruebas de «Cama + colchón» de dcasa_catalogo, test_combo_web_selector.py y
+# test_combo_web_navegador.py, ya se cargan; ver la bitácora de esa fecha.)
+PENDIENTES = {}
 
 
 def importados_por(archivo):
