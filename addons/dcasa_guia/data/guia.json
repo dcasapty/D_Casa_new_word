@@ -3035,6 +3035,29 @@
    "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (de fábrica 10; con 0 no hay tope, pero el puente de WhatsApp tiene su propio tope de 15 que hay que cambiar también allá), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Si el QR se desconecta más de 2 minutos (los minutos se ajustan ahí mismo; 0 = no avisar) le llega un aviso a Gerencia y a la persona de la Zona, por Telegram o como tarea en Odoo, y otro cuando vuelve. Un mensaje que quedó «por enviar» sin saberse si salió lo dice y no se repite a ciegas. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
   },
   {
+   "id": "juan-plantillas-oficiales",
+   "categoria": "tienda",
+   "grupo": "Juan (el asistente de los clientes)",
+   "titulo": "Anotar las plantillas del WhatsApp oficial y ver cómo les va",
+   "logras": "Pasadas 24 horas del último mensaje de un cliente, WhatsApp solo deja escribirle con una plantilla que Meta aprobó (y la cobra). Aquí anotas las plantillas que ya existen en el Administrador de WhatsApp, marcas cuándo Meta las aprobó y ves cuántas se mandaron este mes, cuántos clientes contestaron y cuántas ventas dejaron.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_plantillas_meta"
+   },
+   "palabras": [
+    "plantilla",
+    "plantillas",
+    "whatsapp oficial",
+    "meta",
+    "24 horas",
+    "ventana de 24 horas",
+    "aprobada",
+    "seguimiento",
+    "api oficial"
+   ],
+   "nota": "Viene apagado: se enciende en Ajustes de Juan › «Plantillas del WhatsApp oficial (piloto)» cuando Meta ya aprobó las plantillas y tú decides empezar. Ahí también ves el precio estimado por plantilla (es un estimado, confírmalo en la tarifa de Meta), el tope del mes, cuánto va gastado y si el piloto sigue. Al llegar al tope no sale ninguna más hasta el mes siguiente y le avisa a Gerencia y a la Zona de Ataque. Solo se manda a quien ya le escribió al WhatsApp oficial, lleva más de 24 horas sin escribir y no pidió que no le escribamos; las manda la Zona de Ataque, firmadas con el nombre de quien escribe, y si el cliente contesta lo atiende Juan. El precio nunca va dentro de la plantilla. La plantilla se crea primero en el Administrador de WhatsApp de Meta con el mismo nombre, idioma y texto: aquí solo se anota. Solo Gerencia y los administradores.",
+   "brian": "¿Qué plantillas del WhatsApp oficial tengo aprobadas?"
+  },
+  {
    "id": "juan-cotizaciones-vencen",
    "categoria": "tienda",
    "grupo": "Conversaciones",

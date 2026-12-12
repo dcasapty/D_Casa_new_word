@@ -428,6 +428,19 @@ class DcasaMensaje(models.Model):
             'url': base + F.ruta_firmada(secreto, adjunto.id, adjunto.checksum, adjunto.name, vida),
         } for adjunto in self.adjunto_ids.sudo()]
 
+    def _llamar_al_worker(self, Cliente):
+        """Le pide al Worker que mande ESTE mensaje por su canal (``POST /odoo/enviar``) y devuelve lo que contestó.
+        Punto de extensión: una plantilla de Meta sale por otra ruta (``mensaje_plantilla.py``)."""
+        self.ensure_one()
+        conversacion = self.conversacion_id
+        # El id del mensaje es la llave de idempotencia: un reintento (sin oír la respuesta) no duplica lo enviado.
+        # «Responder» a un mensaje: el canal lo muestra citado si se sabe su id en el canal (si no, sale sin cita).
+        return Cliente.enviar(
+            conversacion.canal, conversacion.id_externo, texto=self.texto or None,
+            adjuntos=self._datos_adjuntos_para_worker() or None, id_envio=self.id_mensaje,
+            responde_a=self.cita_id._id_canal_para_citar() if self.cita_id else None,
+            autor='bot' if self.autor == 'bot' else 'vendedora')
+
     def _enviar(self):
         """Intenta mandar cada mensaje «por enviar» por el Worker. Devuelve cuántos salieron."""
         salieron = 0
@@ -442,13 +455,7 @@ class DcasaMensaje(models.Model):
             transaccion.confirmar(self.env)
         for mensaje in por_enviar:
             conversacion = mensaje.conversacion_id
-            # El id del mensaje es la llave de idempotencia: un reintento (sin oír la respuesta) no duplica lo enviado.
-            # «Responder» a un mensaje: el canal lo muestra citado si se sabe su id en el canal (si no, sale sin cita).
-            resultado = Cliente.enviar(
-                conversacion.canal, conversacion.id_externo, texto=mensaje.texto or None,
-                adjuntos=mensaje._datos_adjuntos_para_worker() or None, id_envio=mensaje.id_mensaje,
-                responde_a=mensaje.cita_id._id_canal_para_citar() if mensaje.cita_id else None,
-                autor='bot' if mensaje.autor == 'bot' else 'vendedora')
+            resultado = mensaje._llamar_al_worker(Cliente)
             intentos = mensaje.intentos + 1
             sistema = mensaje.with_context(**{CLAVE_SISTEMA: True})
             if resultado.get('ok'):

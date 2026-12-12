@@ -1,6 +1,6 @@
 # Los canales de Juan: WhatsApp, Telegram, Messenger e Instagram
 
-Puesto al día el 2026-11-06. Por dónde le escriben los clientes a Juan y cómo se conecta cada canal. Cómo funciona Juan por
+Puesto al día el 2026-11-06 (plantillas de la API oficial: 2026-12-11). Por dónde le escriben los clientes a Juan y cómo se conecta cada canal. Cómo funciona Juan por
 dentro: [JUAN.md](JUAN.md). Lo que ve el equipo en Odoo: [JUAN_ODOO.md](JUAN_ODOO.md).
 
 Cada canal es un adaptador del Worker `dcasa-juan` (`juan/src/canales/`) y se enciende o se apaga en Odoo, en
@@ -41,14 +41,119 @@ Meta, guiada paso a paso:
   mensaje del cliente. Pasado eso, Meta solo deja escribir con una **plantilla aprobada** (y cobra por ella; ver los
   precios vigentes en Meta). El adaptador lo sabe y no manda nada fuera de la ventana. Sofía, pasadas las 24 horas,
   propone llamar al cliente ([SOFIA.md](SOFIA.md)).
-- **Falta (código):** los seguimientos automáticos de Juan (n.º 1 a las 5 horas, n.º 2 a los 5 días) salen como texto
-  libre; fuera de la ventana tendrían que salir como **plantilla**. Se hace cuando existan las plantillas aprobadas
-  (están en [PRIORIDADES.md](PRIORIDADES.md)).
+- **Plantillas (2026-12-11):** el envío de una plantilla aprobada ya existe, **apagado de fábrica** (piloto de la API
+  oficial: ver [Plantillas de la API oficial](#plantillas-de-la-api-oficial-piloto-2026-12-11)). Los seguimientos
+  automáticos de Juan (n.º 1 a las 5 horas, n.º 2 a los 5 días) siguen saliendo como texto libre y solo dentro de la
+  ventana de 24 horas: pasadas esas 24 horas el seguimiento lo hace la Zona de Ataque (decisión de la dueña), y con
+  plantilla solo si se enciende el piloto.
 - **Escribirle primero** a un cliente que nunca escribió: solo con plantilla. Por eso el recordatorio del abono por
   WhatsApp sigue siendo un botón que abre WhatsApp con el mensaje listo ([CORREO.md](CORREO.md)).
 - **Sin confirmar con un mensaje real:** si lo que el equipo escribe desde la app de WhatsApp del teléfono llega a Odoo
   como «escrito por una vendedora» (los «ecos» de la coexistencia). El adaptador ya los trata así, pero la forma exacta del
   aviso no se verificó contra la documentación de Meta.
+
+### Plantillas de la API oficial (piloto, 2026-12-11)
+
+**Estado: construido y probado, APAGADO de fábrica.** Hasta que Meta apruebe las plantillas y la dueña las encienda, el
+código no manda nada. Ninguna prueba le habla a Meta (el `fetch` se inyecta).
+
+**Qué decidió la dueña (2026-12-11).** Piloto de la API oficial con **2 plantillas**, tope de **US$75 al mes**; sigue si
+deja **3 ventas o más al mes**, si no se apaga. Se mide cada plantilla (respuesta y venta). Solo para quienes ya
+escribieron al WhatsApp oficial (+507 6026-1919) y pasaron 24 horas. El precio de una oferta va en la respuesta de Juan,
+nunca en la plantilla. El seguimiento lo hace la Zona de Ataque, no Juan.
+
+**Cómo funciona.**
+
+1. En Odoo, *Conversaciones › Configuración › Plantillas del WhatsApp oficial* es el catálogo (`dcasa.plantilla.meta`): el
+   nombre tal cual está en Meta, el idioma, la categoría (marketing o utilidad), el texto con sus `{{1}}`, `{{2}}`…, qué
+   lleva cada variable (`nombre`, `producto` o `firma`), ejemplos para Meta y su estado: **Pendiente** (de fábrica),
+   **Aprobada** o **Pausada**. Solo sale una **Aprobada** y activa.
+2. En *Ajustes de Juan › Plantillas del WhatsApp oficial (piloto)* están el interruptor (`plantillas_oficiales_activas`,
+   apagado), el precio estimado por plantilla, el tope del mes y las ventas mínimas del piloto.
+3. La Zona de Ataque la manda con la herramienta MCP `enviar_plantilla_oficial(caso_id, plantilla, producto, nombre)`
+   (y ve lo que hay con `plantillas_oficiales`). Pasa por los frenos de siempre de la Zona (botón rojo, caso cerrado,
+   «No contactar», turno de otra persona, «ya compró») y por los de abajo. Firma con el nombre de pila de quien escribe
+   (una variable, `firma`; no un nombre fijo).
+4. Odoo crea un mensaje normal (`dcasa.mensaje` con `plantilla_id`) «por enviar» y lo manda al Worker por
+   `POST /odoo/plantilla` (con la llave `id_envio`: un reintento no la manda ni la cobra dos veces). El Worker la envía
+   por la Graph API como mensaje `template` (`juan/src/canales/whatsappCloud.ts`, `enviarPlantilla`) y la anota en la
+   historia de Juan con el texto que leyó el cliente. **No calla a Juan:** si el cliente contesta, Juan responde.
+5. Un envío rechazado para siempre por Meta (la plantilla no existe, no está aprobada, las variables no cuadran, el
+   cliente no puede recibirla) queda «No se pudo enviar» con el motivo y **no se reintenta**; un fallo del momento
+   (Meta caído, sin red) se reintenta con la misma llave. Un problema de la cuenta (pago, bloqueo, spam) avisa a
+   Gerencia como siempre.
+
+**Quién puede recibirla** (todo junto): su conversación es del WhatsApp oficial; el cliente **escribió alguna vez**;
+**pasaron 24 horas** de su último mensaje; no está en «No contactar»; no es cliente (ya compró); y no se le mandó ya otra
+plantilla desde su último mensaje (una sola hasta que conteste).
+
+**El freno de dinero.** El gasto del mes **no es una columna**: se calcula cada vez de los mensajes de plantilla que
+salieron este mes (hora de Panamá) por el precio estimado. Al llegar al tope no sale ninguna más hasta el mes siguiente
+y se avisa **una vez al mes** a Gerencia y a la Zona (Telegram, o una tarea en Odoo a quien no lo tiene). Un envío
+fallido o que Meta dijo que no llegó no cuenta. **El precio es un estimado**: los US$0.085 por plantilla de marketing
+son de tablas de terceros, **a confirmar en la tarifa de Meta**; Meta cobra distinto cada categoría y aquí se usa el mismo
+precio para todas. Cuando se sepa el precio de verdad, se corrige en Ajustes de Juan.
+
+**Cómo se mide** (campos calculados, nada guardado; en la plantilla y en los Ajustes):
+
+| Dato | Cómo se cuenta |
+|---|---|
+| Enviadas | Mensajes de esa plantilla que salieron y que Meta no dijo que no llegaron. |
+| Respondieron | El cliente escribió hasta **24 horas** después de la plantilla. |
+| Ventas | Facturas de cliente **pagadas por completo** cuyo cobro cae hasta **30 días** después de la plantilla (la misma regla de la atribución de la Zona). Una venta es de la plantilla más reciente antes del cobro; lo devuelto se resta. |
+
+Las ventas se van sumando con los días: la cuenta «del mes» es la de lo **enviado** ese mes. El piloto «sigue» si ese
+número llega a las ventas mínimas (3); es solo un letrero, no apaga nada solo. Una venta pagada hasta 30 días después de
+una plantilla cuenta también como venta de la Zona de Ataque (la plantilla renueva sus 30 días).
+
+**Las dos plantillas del piloto** (texto de Grok, aprobado por la dueña; el precio no va):
+
+| Nombre en Meta (propuesto) | Texto | Variables |
+|---|---|---|
+| `seguimiento_interes` | «Hola {{1}}, soy {{2}} de D'CASA. Vi que te interesó {{3}}. ¿Sigues buscándolo? Tengo una oferta vigente para ti.» | 1 nombre · 2 firma (quien escribe) · 3 producto |
+| `cotizacion_vigente` | «Hola {{1}}, tu cotización de {{2}} sigue disponible. ¿Te ayudo a cerrarla hoy?» | 1 nombre · 2 producto |
+
+El texto original traía «Hillary» fijo y las variables 1 y 2; la firma pasó a ser una variable y, para que los números
+vayan en el orden en que aparecen en el texto, quedó como la {{2}}. Los **nombres** son una propuesta: se crean en Meta con
+esos mismos nombres o se corrigen en Odoo. Vienen en «Pendiente».
+
+**Qué hace falta en Meta** (lo hace una persona administradora de la cuenta de WhatsApp, **desde el portafolio DCasa Pty**).
+⚠ Las pantallas de Meta cambian seguido: confirmar cada paso ahí.
+
+1. En el **Administrador de WhatsApp** (WhatsApp Manager) de la cuenta de la tienda, ir a las **plantillas de mensajes** y
+   crear una nueva por cada fila de la tabla de arriba.
+2. **Categoría:** la que corresponda (estas dos son promocionales: *Marketing*). Meta puede cambiarla al revisarla; si la
+   cambia, se corrige en Odoo (cada categoría se cobra distinto: ver la tarifa vigente en Meta).
+3. **Nombre:** el mismo de Odoo (solo minúsculas, números y guion bajo). **Idioma:** español (`es`, o `es_PA` si se
+   escoge ese): el mismo código en Odoo.
+4. **Cuerpo:** el texto de la tabla, con sus variables `{{1}}`, `{{2}}`… en orden. Meta pide **un ejemplo por cada variable**
+   (por ejemplo «Karen», «Hillary», «Cama King Roma»): están en Odoo, campo «Ejemplos para Meta».
+5. Enviarla a revisión y **esperar a que Meta la apruebe** (sin plazo fijo: Meta lo dice en la propia plantilla; no se
+   inventa uno aquí). Si la rechaza, Meta dice por qué: se corrige el texto y se vuelve a enviar.
+6. Cuando diga **Aprobada**, en Odoo se cambia su estado a «Aprobada» (Conversaciones › Configuración › Plantillas del
+   WhatsApp oficial).
+7. Confirmar la **tarifa de Meta** (precio por plantilla, por categoría y país) y poner el precio verdadero en Ajustes de
+   Juan (hasta entonces es un estimado).
+8. Comprobar que el **Worker de Juan** ya tiene esta versión (se despliega `juan/`; con uno viejo la ruta
+   `/odoo/plantilla` no existe y Odoo marca el envío «No se pudo enviar», sin cobrar nada).
+9. Encender el interruptor en *Ajustes de Juan › Plantillas del WhatsApp oficial (piloto)* y probar con **una** persona del
+   equipo que le haya escrito al número oficial hace más de 24 horas (con la herramienta `enviar_plantilla_oficial` de un caso
+   suyo): debe llegarle la plantilla, verse en su chat de Conversaciones y sumar 1 en «Enviadas este mes».
+
+**Errores de Meta que se ven aquí** (el código va al final del motivo, «(código N)»): 132001 la plantilla no existe en
+ese idioma · 132000 / 132012 las variables no cuadran · 132015 / 132016 pausada o desactivada · 131049 Meta frenó ese
+mensaje de marketing para ese cliente («ecosistema sano») · 131026 el cliente no puede recibirlo. Estos **no se
+reintentan**. 131042 (pago), 131031 (bloqueo) y 131048 (spam) son de la **cuenta**: avisan a Gerencia (como los demás).
+131047 («más de 24 horas») ya no debería verse con plantillas. ⚠ Lista tomada de las tablas de códigos de la Cloud API;
+no se pudo confirmar contra developers.facebook.com (el proxy de la sesión lo bloquea).
+
+**Cómo volver atrás / apagar.** Apagar «Plantillas del WhatsApp oficial encendidas» en Ajustes de Juan: no sale nada
+más, aunque haya plantillas aprobadas. Lo ya enviado queda en el chat. Para quitar todo el código: revertir el commit
+(el campo `plantilla_id` de los mensajes y el catálogo quedan inertes).
+
+**Qué NO hace (a propósito).** No manda plantillas a quien nunca escribió; no las usa Juan solo; no calla a Juan; no pone
+precios; no cambia el seguimiento automático de Juan (n.º 1 y 2); no tiene pantalla propia para elegir a quién: la Zona
+de Ataque la manda caso por caso.
 
 ### Citas, reenviados, reacciones y palomitas (2026-11-07)
 

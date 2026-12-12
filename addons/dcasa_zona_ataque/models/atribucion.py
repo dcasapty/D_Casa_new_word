@@ -296,17 +296,41 @@ class ZaAtribucion(models.Model):
         una respuesta del cliente (ver ``AR.ultimo_que_renueva``). Lo que escriben las vendedoras (la factura, la
         entrega) no cuenta."""
         chat = caso.conversacion_id.sudo()
-        if not chat:
+        eventos = []
+        if chat:
+            zona = self._usuarios_de_la_zona() | caso.persona_id
+            mensajes = self.env['dcasa.mensaje'].sudo().search([
+                ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('ts', '>=', caso.pasado_en),
+                ('ts', '<', antes_de), '|',
+                '&', ('direccion', '=', 'entrante'), ('autor', '=', 'cliente'),
+                '&', '&', ('direccion', '=', 'saliente'), ('estado_envio', '=', 'enviado'),
+                '|', ('autor', '=', 'bot'), ('usuario_id', 'in', zona.ids)], order='ts, id')
+            eventos = [(m.ts, 'cliente' if m.autor == 'cliente' else 'zona') for m in mensajes]
+        # Un caso al que solo se le mandaron plantillas (por el oficial) no tiene chat del QR: igual cuentan.
+        eventos += self._plantillas_de_la_zona(caso, antes_de)
+        if not eventos:
             return False
-        zona = self._usuarios_de_la_zona() | caso.persona_id
-        mensajes = self.env['dcasa.mensaje'].sudo().search([
-            ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('ts', '>=', caso.pasado_en),
-            ('ts', '<', antes_de), '|',
-            '&', ('direccion', '=', 'entrante'), ('autor', '=', 'cliente'),
-            '&', '&', ('direccion', '=', 'saliente'), ('estado_envio', '=', 'enviado'),
-            '|', ('autor', '=', 'bot'), ('usuario_id', 'in', zona.ids)], order='ts, id')
-        eventos = [(m.ts, 'cliente' if m.autor == 'cliente' else 'zona') for m in mensajes]
+        eventos.sort(key=lambda evento: evento[0])
         return AR.ultimo_que_renueva(eventos) or False
+
+    @api.model
+    def _plantillas_de_la_zona(self, caso, antes_de):
+        """``[(momento, 'zona')]``: las plantillas del WhatsApp oficial que salieron (piloto de la API oficial,
+        2026-12-11) desde el pase y antes de ``antes_de``. Van por el chat OFICIAL del caso, no por el del QR, y son
+        un mensaje de la Zona como cualquier otro: una venta pagada hasta 30 días después de una plantilla es de la
+        Zona (decisión de la dueña, 2026-12-11)."""
+        oficial = caso.conversacion_oficial_id.sudo()
+        if not oficial:
+            return []
+        try:
+            with self.env.cr.savepoint():
+                plantillas = self.env['dcasa.mensaje'].sudo().search([
+                    ('conversacion_id', '=', oficial.id), ('plantilla_id', '!=', False),
+                    ('estado_envio', '=', 'enviado'), ('ts', '>=', caso.pasado_en), ('ts', '<', antes_de)])
+                return [(mensaje.ts, 'zona') for mensaje in plantillas]
+        except Exception:   # noqa: BLE001 — un extra: sin él la atribución sigue como antes
+            _logger.exception('Zona de Ataque: no se pudieron leer las plantillas del caso %s.', caso.id)
+            return []
 
     @api.model
     def _ventana_de(self, caso, dia_de_pago, ordenes):

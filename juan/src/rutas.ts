@@ -5,6 +5,7 @@
 //   *    /webhooks/<canal>            → cada adaptador de canales/ verifica su origen y traduce
 //   GET  /media/<conv>/<id>?exp&sig   → archivo temporal del cliente, firmado, para que Odoo lo descargue
 //   POST /odoo/enviar                 → una vendedora escribe desde Odoo (o Odoo, a nombre del asistente: `autor: "bot"`)
+//   POST /odoo/plantilla              → una plantilla aprobada de Meta fuera de la ventana de 24 h (piloto de la API oficial; Odoo decide todo)
 //   POST /odoo/estado                 → tomar o devolver la conversación
 //   POST /odoo/seguimiento            → redactar y enviar el seguimiento n.º 1 o 2 (con `zona`, en modo Zona de Ataque)
 //   POST /odoo/olvidar                → borrar la copia de trabajo de una conversación (cuando Odoo la elimina)
@@ -17,11 +18,12 @@
 import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, type Config } from "./config";
 import { adaptadorPorRuta } from "./canales";
 import { crudoDe, prepararEntrante } from "./canales/preparar";
-import { TODOS_LOS_CANALES, type AdaptadorCanal, type CanalId, type Entrante, type EventoCanal, json } from "./canales/tipos";
+import { validarPlantilla } from "./canales/plantillas";
+import { EnvioRechazadoError, TODOS_LOS_CANALES, type AdaptadorCanal, type CanalId, type Entrante, type EventoCanal, json } from "./canales/tipos";
 import type { Env } from "./env";
 import { entregarEventos } from "./eventos";
 import type { RespuestaEventos } from "./odoo/cliente";
-import type { ResultadoIngest, ResultadoSeguimiento, SolicitudEnviar, SolicitudSeguimiento } from "./motor/conversacion";
+import type { ResultadoIngest, ResultadoPlantilla, ResultadoSeguimiento, SolicitudEnviar, SolicitudPlantilla, SolicitudSeguimiento } from "./motor/conversacion";
 import { nombreDeConversacion, verificarUrlMedio } from "./motor/mediosUrl";
 import { rutasDelPanel } from "./odoo-panel";
 import { informeDeSalud, informePublico, secretosGeneralesFaltantes } from "./salud";
@@ -37,6 +39,8 @@ export interface ConversacionApi {
    */
   guardarRecibido(e: Entrante): Promise<{ nuevo: boolean; pendiente: boolean }>;
   enviarVendedora(s: SolicitudEnviar): Promise<{ ok: true; id_mensaje: string }>;
+  /** Opcional: un doble de pruebas viejo no lo tiene (la ruta contesta 501). */
+  enviarPlantilla?(s: SolicitudPlantilla): Promise<ResultadoPlantilla>;
   fijarEstado(s: { estado: "humano" | "bot"; pausada_hasta?: string | number | null; nota_para_el_bot?: string | null }): Promise<{ ok: true }>;
   seguimiento(s: SolicitudSeguimiento): Promise<ResultadoSeguimiento>;
   leerMedio(id: string): Promise<{ bytes: Uint8Array; mime: string; nombre: string | null } | null>;
@@ -354,6 +358,41 @@ async function odoo(ruta: string, req: Request, env: Env, d: DepsRutas): Promise
           })),
         }),
       );
+    }
+
+    if (ruta === "/odoo/plantilla") {
+      // Piloto de la API oficial (2026-12-11): Odoo decidió que SÍ toca mandarla (apagado de fábrica, tope de dinero, elegibles); aquí
+      // solo se valida el pedido y se manda, una sola vez por `id_envio`. Un rechazo de Meta que reintentar no arregla sale 422: Odoo
+      // no lo reintenta (lo marca «No se pudo enviar» con el motivo).
+      const p = esObjeto(cuerpo.plantilla) ? cuerpo.plantilla : null;
+      if (!p) return error("falta plantilla (nombre, idioma y variables)", 400);
+      const idEnvio = cuerpo.id_envio;
+      if (idEnvio !== undefined && (typeof idEnvio !== "string" || !/^[\w.:-]{1,120}$/.test(idEnvio))) return error("id_envio inválido", 400);
+      if (p.variables !== undefined && !Array.isArray(p.variables)) return error("plantilla: las variables son una lista de textos", 400);
+      let validada;
+      try {
+        validada = validarPlantilla({ para: idExterno, nombre: String(p.nombre ?? ""), idioma: String(p.idioma ?? ""), variables: (Array.isArray(p.variables) ? p.variables : []).map((v) => (typeof v === "string" ? v : "")) });
+      } catch (e) {
+        if (e instanceof EnvioRechazadoError) return error(e.message, 400);
+        throw e;
+      }
+      const adaptador = d.adaptadores.find((a) => a.canales.includes(canal));
+      if (!adaptador || !adaptador.configurado(env, canal)) return error(`el canal ${canal} no está configurado en el Worker`, 502);
+      if (!adaptador.enviarPlantilla || !adaptador.capacidades(canal, env).plantillas) return error(`el canal ${canal} no manda plantillas`, 400);
+      if (!conv.enviarPlantilla) return error("este Worker no manda plantillas", 501);
+      // Un rechazo definitivo de Meta vuelve como resultado (no como excepción: el RPC del Durable Object le quita la clase al error).
+      const r = await conv.enviarPlantilla({
+        id_envio: idEnvio,
+        canal,
+        id_externo: idExterno,
+        plantilla: { nombre: validada.nombre, idioma: validada.idioma, variables: validada.variables },
+        texto: typeof cuerpo.texto === "string" ? cuerpo.texto : undefined,
+      });
+      if (!r.ok) {
+        console.warn(`[juan] ${ruta}: Meta rechazó la plantilla y no se reintenta:`, r.error.slice(0, 200));
+        return error(r.error.slice(0, 300), 422);
+      }
+      return json(r);
     }
 
     if (ruta === "/odoo/estado") {

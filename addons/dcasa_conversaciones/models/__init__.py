@@ -35,5 +35,9 @@ from . import brian_conversaciones
 from . import herramientas_conocimiento
 # El horario de la tienda en el sitio (Visítanos y el pie), de estos mismos ajustes (2026-11-13).
 from . import horario_sitio
+# Plantillas de la API oficial de WhatsApp (piloto, 2026-12-11): el catálogo de plantillas de Meta, el mensaje que
+# sale con
+# una y sus ajustes con el freno de dinero. Apagado de fábrica.
+from . import plantilla_meta, mensaje_plantilla, ajustes_plantillas
 # Solo para el entorno de prueba.
 from . import ejemplos

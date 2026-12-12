@@ -51,3 +51,7 @@ from . import ajustes_cola
 # Quién da el seguimiento (2026-12-11): el interruptor «Seguimientos automáticos de Juan» y cuándo la Zona no puede
 # atender (Juan sigue como antes). Va al final: lee los Ajustes de la Zona.
 from . import ajustes_juan
+# Las plantillas del WhatsApp oficial (piloto de la API oficial, 2026-12-11): ver qué hay y mandar una a un cliente de
+# la cola (herramientas MCP ``plantillas_oficiales`` y ``enviar_plantilla_oficial``). Van al final: leen de la ficha
+# del caso.
+from . import herramientas_za_plantillas
