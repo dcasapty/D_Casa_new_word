@@ -128,7 +128,7 @@ describe("route", () => {
   });
 
   it("lleva el enlace de los choferes a Odoo, sin caché ni bloqueo", () => {
-    const secreto = "7ZgTRgBMdl9zjefGCr3boBMzAipMZhnv";
+    const secreto = "enlace-de-choferes-de-prueba-0123456789"; // inventado: el real lo genera Odoo y no se escribe aquí
     for (const path of [`/envios/choferes/${secreto}`, `/envios/choferes/${secreto}/buscar`, `/envios/choferes/${secreto}/cerca`]) {
       expect(isBlockedPath(path), path).toBe(false);
       for (const method of ["GET", "HEAD", "POST"]) {
