@@ -186,16 +186,31 @@ class ZaCasoApi(models.Model):
                                for lin in orden.order_line if not lin.display_type][:30]
         return datos
 
-    def _za_fila(self, contacto, usuario, ordenes=None):
-        """Un caso como lo pinta la cola. ``contacto``: ``{caso.id: (se_puede, por_qué_no, cuándo)}``."""
+    @api.model
+    def _za_lote_de_fila(self):
+        """Lo que ``_za_fila`` necesita y no cambia de un caso a otro: los Ajustes de la Zona y de Juan, el horario y
+        quiénes firman. Con una lista de casos se busca UNA vez y se pasa a cada fila (``lote=``): antes cada fila lo
+        buscaba otra vez (una página de 100 casos hacía unas 600 consultas de más)."""
+        ajustes = self.env['dcasa.za.ajustes'].obtener()
+        juan = self.env['dcasa.juan.ajustes'].obtener()
+        Usuarios = self.env['res.users']
+        personas = Usuarios._za_personas() if ajustes.firma_por_usuario else Usuarios
+        zona = personas | Usuarios._za_agentes() if ajustes.firma_por_usuario else Usuarios
+        return {'ajustes': ajustes, 'publico': juan.nombre_publico, 'horario': juan.horario(), 'zona': zona,
+                'personas': personas}
+
+    def _za_fila(self, contacto, usuario, ordenes=None, lote=None):
+        """Un caso como lo pinta la cola. ``contacto``: ``{caso.id: (se_puede, por_qué_no, cuándo)}``. ``lote``: lo de
+        ``_za_lote_de_fila`` ya buscado (con muchos casos, para no repetirlo en cada fila)."""
         self.ensure_one()
+        lote = lote or self._za_lote_de_fila()
         caso = self.sudo()
         partner = caso.partner_id
         oficial = caso.conversacion_oficial_id
         agente = self._za_solo_agente(usuario)
         celular = self.env['dcasa.conversacion']._dcasa_celular_de(partner, oficial or None)
         se_puede, por_que, cuando = contacto.get(caso.id, (False, '', False))
-        horario = self.env['dcasa.juan.ajustes'].obtener().horario()
+        horario = lote['horario']
         return {
             'id': caso.id, 'cliente': {
                 'id': partner.id, 'nombre': partner.display_name,
@@ -225,7 +240,8 @@ class ZaCasoApi(models.Model):
             'contacto': {'se_puede': se_puede, 'por_que_no': por_que,
                          'cuando_si': _iso(cuando) if cuando else None,
                          'cuando_si_texto': H.texto_fecha_hora(cuando, horario) if cuando else ''},
-            'volvio_oficial_en': _iso(caso.volvio_oficial_en), 'firma': caso._za_firma_de(para=usuario)[0],
+            'volvio_oficial_en': _iso(caso.volvio_oficial_en),
+            'firma': caso._za_firma_de(lote['ajustes'], lote['publico'], lote['zona'], usuario, lote['personas'])[0],
             'origen': caso.origen, 'ingreso_por': caso.ingreso_por,
             'persona': {'id': caso.persona_id.id, 'nombre': caso.persona_id.name} if caso.persona_id else None,
             'conversacion_id': caso.conversacion_id.id or None,
@@ -293,10 +309,11 @@ class ZaCasoApi(models.Model):
             key=lambda c: (not c.espera_respuesta, ya_escrito(c), -puntos[c.id], c.pasado_en or ahora, c.id))
         pagina = elegidos[offset:offset + limite]
         contacto = self._za_contacto_de(pagina)
-        ajustes = self.env['dcasa.za.ajustes'].obtener()
+        lote = self._za_lote_de_fila()
+        ajustes = lote['ajustes']
         disponible, por_que = self.env['dcasa.conversacion']._dcasa_qr_disponible()
         return {
-            'casos': [caso._za_fila(contacto, usuario) for caso in pagina],
+            'casos': [caso._za_fila(contacto, usuario, lote=lote) for caso in pagina],
             'total': len(elegidos), 'hay_mas': offset + len(pagina) < len(elegidos), 'filtro': filtro,
             'conteos': conteos,
             'estado': {'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',

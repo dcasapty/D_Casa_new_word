@@ -342,6 +342,7 @@ class BrianHerramientasZonaNovedades(models.AbstractModel):
             rangos[c.id], not c.espera_respuesta, ya_escrito(c), -puntos[c.id], c.pasado_en or ahora, c.id))
         pagina = ordenados[offset:offset + limite]
         contacto = Caso._za_contacto_de(pagina)
+        lote = Caso._za_lote_de_fila()
         hay_mas = offset + len(pagina) < len(ordenados)
         nota = None
         if not ordenados:
@@ -352,7 +353,7 @@ class BrianHerramientasZonaNovedades(models.AbstractModel):
         return {
             'busqueda': buscado[0], 'total': len(ordenados), 'mostrados': len(pagina), 'hay_mas': hay_mas,
             'siguiente_offset': offset + len(pagina) if hay_mas else None,
-            'casos': [self._za_fila_para_agente(caso._za_fila(contacto, usuario)) for caso in pagina],
+            'casos': [self._za_fila_para_agente(caso._za_fila(contacto, usuario, lote=lote)) for caso in pagina],
             'nota': nota,
             'aviso': AVISO_DATOS,
             'siguiente': 'Para ver uno: ver_caso o ficha_del_caso con su «caso_id». Para tomarlo: atender. Para '
