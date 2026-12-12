@@ -27,8 +27,7 @@ OJO, lo que la marca implica (sin cambiar ninguna regla): igual que cuando la Zo
 cotización se paga el caso se cierra como venta cerrada por el chat (la medición, la comisión de la Zona y la entrega
 a una vendedora) y ``cotizar`` (sin ``orden_id``) actualiza la última cotización abierta del caso, que ahora puede ser
 la de Juan. Para encenderlo sin desplegar (de fábrica está apagado): parámetro del sistema
-``dcasa_zona_ataque.enlazar_cotizaciones_de_juan`` =
-``0``.
+``dcasa_zona_ataque.enlazar_cotizaciones_de_juan`` = ``1`` (con ``0`` o sin el parámetro queda apagado).
 """
 import logging
 
