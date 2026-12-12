@@ -66,6 +66,12 @@ class DcasaVendComision(models.Model):
                                   default=lambda self: self.env.company.currency_id)
     neto_centavos = fields.Integer(string='Venta neta (centavos)', readonly=True, required=True,
                                    help='Sin ITBMS y ya con los descuentos: lo que de verdad entró.')
+    envio_fuera_centavos = fields.Integer(
+        string='Envío que no contó (centavos)', readonly=True, default=0,
+        help='Cuánto envío (sin ITBMS) trae la factura cuando, el día del pago, el envío ya no contaba para la '
+             'comisión (decisión del dueño, 2026-12-12; Ventas › Configuración › Envío y comisión). Ya viene quitado '
+             'de «Venta neta». Cero: el envío contó como siempre (pago anterior a esa fecha) o la factura no lleva '
+             'envío. No se recalcula.')
     neto = fields.Monetary(string='Venta neta', compute='_compute_neto', store=True)
     puntos_calculados = fields.Integer(readonly=True, help='Lo que daba la regla antes de los topes.')
     puntos = fields.Integer(readonly=True, required=True)
@@ -219,6 +225,21 @@ class DcasaVendComision(models.Model):
         return not (move and move.sudo().reversal_move_ids.filtered(lambda nota: nota.state == 'posted'))
 
     @api.model
+    def _dia_de_cobro(self, move):
+        """El día (el que tecleó Caja) en que la factura quedó pagada por completo: el que decide el corte de las
+        ventas online, el bono por meta y, desde el 2026-12-12, si el envío cuenta (``dcasa.envio.regla``)."""
+        return self.env['account.move']._dcasa_dias_de_cobro_de(move)[0].get(move.id) or fields.Date.context_today(self)
+
+    @api.model
+    def _envio_que_no_cuenta(self, move, dia):
+        """Cuánto envío (centavos, sin ITBMS) de ``move`` no cuenta para la comisión según la regla de la empresa el día
+        del pago ``dia``: cero si ese día todavía contaba, si la factura no lleva envío o si la regla está apagada.
+        Nunca pasa de lo vendido."""
+        if not self.env['dcasa.envio.regla']._regla(move.company_id).fuera(dia):
+            return 0
+        return min(R.a_centavos(move.amount_untaxed_signed), abs(move.sudo()._dcasa_envio_centavos()[move.id]))
+
+    @api.model
     def _parte_de_la_tienda(self, move):
         """Qué fracción (de 0 a 1) de la factura puede dar comisión de vendedor. Una venta online sin código de vendedor
         no la da (decisión de Gerencia, 2026-11-19; ``dcasa_base.models.venta_online``): **la compra por un enlace
@@ -231,7 +252,7 @@ class DcasaVendComision(models.Model):
             return 1.0
         # El corte lo decide el DÍA DE COBRO (hora de Panamá), no el de hoy: el mismo del bono por meta y de la comisión
         # web. Un pago con fecha anterior que se registra después sigue siendo de antes (decisión del 2026-11-19).
-        dia = self.env['account.move']._dcasa_dias_de_cobro_de(move)[0].get(move.id) or fields.Date.context_today(self)
+        dia = self._dia_de_cobro(move)
         if dia < desde:
             return 1.0
         return 1.0 - move._dcasa_factor_online().get(move.id, 0.0)
@@ -252,9 +273,16 @@ class DcasaVendComision(models.Model):
         neto = R.a_centavos(move.amount_untaxed_signed)
         if neto <= 0:
             return self.browse()
+        # El envío no cuenta desde la fecha que fija Gerencia (se mira el día del pago que completó la venta). Lo que ya
+        # se acreditó antes de esa fecha no se toca: aquí solo se calcula una comisión nueva.
+        envio = self._envio_que_no_cuenta(move, self._dia_de_cobro(move))
+        if envio:
+            neto -= envio
+            if neto <= 0:
+                return self.browse()      # una factura que solo cobra envío no da comisión
         cliente = move.commercial_partner_id
         base = {'name': move.name, 'factura_normal': factura, 'move_id': move.id, 'cliente_id': cliente.id,
-                'via': via, 'neto_centavos': neto, 'reglas_version': reglas['version'],
+                'via': via, 'neto_centavos': neto, 'envio_fuera_centavos': envio, 'reglas_version': reglas['version'],
                 'reglas_ajuste': RV.ajuste_aplicado(reglas), 'currency_id': move.company_id.currency_id.id}
         autor = (move.invoice_user_id or self.env.user).login
         en_la_tienda = self._parte_de_la_tienda(move)
@@ -444,10 +472,21 @@ class DcasaVendComision(models.Model):
         return True
 
     def _devolucion_parcial(self, nota_credito, neto_factura_centavos, autor):
-        """Una nota de crédito parcial descuenta la parte proporcional de los puntos de cada comisión."""
+        """Una nota de crédito parcial descuenta la parte proporcional de los puntos de cada comisión.
+
+        Una comisión que se pagó SIN el envío (``envio_fuera_centavos``) se compara contra lo vendido sin el envío: de
+        lo devuelto no cuenta el envío (devolver solo el envío no baja nada) y la venta es la neta sin envío. Una
+        comisión de antes de la fecha (sin envío fuera) se calcula como siempre."""
         devuelto = R.a_centavos(abs(nota_credito.amount_untaxed_signed))
+        envio_de_la_nota = None
         for comision in self.sudo().filtered(lambda c: not c.anulada_en and c.puntos):
-            puntos = -(comision.puntos * devuelto // max(neto_factura_centavos, 1))
+            neto_factura, devuelto_base = neto_factura_centavos, devuelto
+            if comision.envio_fuera_centavos:
+                if envio_de_la_nota is None:
+                    envio_de_la_nota = abs(nota_credito._dcasa_envio_de_nota(comision.move_id))
+                neto_factura = max(neto_factura_centavos - comision.envio_fuera_centavos, 1)
+                devuelto_base = max(devuelto - min(envio_de_la_nota, comision.envio_fuera_centavos), 0)
+            puntos = -(comision.puntos * devuelto_base // max(neto_factura, 1))
             if puntos:
                 self.env['dcasa.vend.movimiento']._asentar(
                     comision.partner_id, 'ajuste', puntos, autor, comision_id=comision.id,
