@@ -76,4 +76,3 @@ class TestAvisosEnElNavegador(PushComun, HttpCase):
                 return sw ? {alcance: new URL(r.scope).pathname, script: new URL(sw.scriptURL).pathname} : null;
             })""")
             self.assertEqual(registro, {'alcance': '/choferes', 'script': '/choferes/sw.js'})
-

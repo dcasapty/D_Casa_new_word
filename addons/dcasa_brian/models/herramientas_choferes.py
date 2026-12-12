@@ -34,6 +34,7 @@ import re
 from odoo import api, fields, models
 
 from . import herramientas_comun as c
+from .conversacion import _neutralizar
 from .registro import BrianError, herramienta
 
 INVENTARIO = ('stock.group_stock_user',)     # el mismo grupo del menú «Entregas de los choferes»
@@ -80,8 +81,9 @@ def sin_numeros_largos(texto):
 
 
 def nota_para_decir(texto, maximo):
-    """Una nota en una sola línea, sin números largos y de a lo sumo ``maximo`` letras."""
-    texto = ' '.join(sin_numeros_largos(texto).split())
+    """Una nota en una sola línea, sin números largos, sin marcas que finjan al sistema («</system>», «<<FIN DE LOS
+    DATOS>>»: la nota la escribe el chofer, un tercero) y de a lo sumo ``maximo`` letras."""
+    texto = ' '.join(sin_numeros_largos(_neutralizar(texto)).split())
     return texto if len(texto) <= maximo else texto[:maximo - 1].rstrip() + '…'
 
 
