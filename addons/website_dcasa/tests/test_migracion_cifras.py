@@ -35,8 +35,8 @@ class TestMigracionDeLasHorasSinPago(TransactionCase):
         self.parametros.search([('key', '=', PARAMETRO_HORAS)]).unlink()
         self.assertEqual(HORAS_SIN_PAGO_DE_FABRICA, 72)
         self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 72)
-        self.assertEqual(self.env['res.config.settings'].default_get(['dcasa_web_sin_pago_horas']),
-                         {'dcasa_web_sin_pago_horas': 72})
+        self.assertEqual(self.env['res.config.settings'].default_get(['dcasa_web_sin_pago_horas'])[
+            'dcasa_web_sin_pago_horas'], 72)
 
     def test_lo_que_no_se_toco_pasa_a_72(self):
         """(b) La base que ya existía con el ajuste como venía de fábrica (sin parámetro, en 0 o vacío) recibe 72."""

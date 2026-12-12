@@ -221,9 +221,17 @@ class TestWebPagoPendiente(TransactionCase):
         self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 72)
 
     def test_horas_rotas_o_negativas_son_cero(self):
-        for valor in ('-5', 'mucho', '', 'False'):
+        for valor in ('-5', 'mucho', 'False'):
             self.parametros.set_param(PARAMETRO_HORAS, valor)
             self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 0, valor)
+
+    def test_un_parametro_vacio_es_como_si_no_existiera_y_valen_las_horas_de_fabrica(self):
+        """Odoo entrega un valor vacío como «sin parámetro» (``get_param`` devuelve el valor por omisión): vale lo de
+        fábrica. El «apagado» que se guarda a propósito es ``'0'``."""
+        self.parametros.set_param(PARAMETRO_HORAS, '')
+        self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 72)
+        self.parametros.set_param(PARAMETRO_HORAS, '0')
+        self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 0)
 
     # -- el aviso ---------------------------------------------------------------------------------------------
 
