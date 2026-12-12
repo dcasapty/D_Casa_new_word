@@ -1,6 +1,6 @@
 # Documentación de D'CASA
 
-Índice de todo lo que está en `docs/`. Puesto al día el 2026-11-06.
+Índice de todo lo que está en `docs/`. Puesto al día el 2026-12-12 (la última revisión completa había sido la del 2026-11-06).
 
 > **¿Vas a instalar este sistema para otro negocio?** [REPLICAR.md](REPLICAR.md): cómo instalar este sistema para otra
 > empresa, con sus dos anexos: [replicar/VALORES_DE_LA_EMPRESA.md](replicar/VALORES_DE_LA_EMPRESA.md) y
@@ -28,9 +28,10 @@
 | Anunciar los productos en Facebook e Instagram: el catálogo que lee Meta y las campañas | [META_CATALOGO.md](META_CATALOGO.md) |
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
 | La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña y estado actual del código) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
-| Relevo del 2026-12-10: variantes en la lista, barriada primero, envío no es venta y combo en la web, listos para unir y desplegar | [RELEVO_2026-12-10.md](historico/RELEVO_2026-12-10.md) |
-| Relevo de la Zona de Ataque: qué falta y cómo seguirlo con otro Claude (pausado el 2026-12-07) | [RELEVO_ZONA_DE_ATAQUE.md](historico/RELEVO_ZONA_DE_ATAQUE.md) |
-| Relevo de «Previsualiza tu cuarto»: terminado, auditado y con el diseño aprobado; qué desplegar y cómo (para la sesión que lleva los trabajos a producción) | [RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md) |
+| Los choferes: «Mis entregas» (`/choferes`), viajes por lote, avisos en el celular, cuentas por chofer y qué ve el cliente en Mi cuenta | [CHOFERES.md](CHOFERES.md) |
+| El WhatsApp de seguimiento por QR: cómo se conecta, cómo se cae y qué pasa con lo que no salió | [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) · [JUAN_PUENTE.md](JUAN_PUENTE.md) |
+| Google Analytics tras el aviso de cookies (apagado de fábrica) | [ANALITICA.md](ANALITICA.md) |
+| Lo que ya se decidió y se archivó: los relevos de la Zona de Ataque, de las cuatro entregas del 2026-12-10 y de «Previsualiza tu cuarto», el diagnóstico de Reyes y el resumen del 2026-11-16 | [historico/](historico/README.md) |
 | Las fotos de los productos en grande y la app Marketing | [MARKETING.md](MARKETING.md) |
 | Oferta de Reyes Magos 2026: precios de camas y combos, instrucción para Claude en Chrome y qué hacer el 7 de enero | [CAMPANA_REYES_2026.md](CAMPANA_REYES_2026.md) |
 | Hacer los videos animados (reels con la voz de Emma) como los de la 6220 y la King 6877: voz sin cortes, la cama primero, zona segura, sin formas, «costaba / te queda» | [la skill `videos-dcasa`](../.claude/skills/videos-dcasa/SKILL.md) |
@@ -45,6 +46,8 @@
 | Brian, el chat de ventas de la tienda web: qué hace, cómo se enciende, su presupuesto y qué no guarda | [BRIAN_TIENDA.md](BRIAN_TIENDA.md) |
 | Saber qué ve un cliente en «Mi cuenta» (sus compras, cuánto le falta de un abono, sus puntos) | [SOCIOS.md › Mi cuenta](SOCIOS.md#mi-cuenta) |
 | Crear o ubicar al equipo en Odoo (sin invitaciones por error) | [EQUIPO.md](EQUIPO.md) |
+| El color de la cantidad del carrito (investigación y decisión del 2026-11-15) | [COLOR_CANTIDAD_CARRITO.md](COLOR_CANTIDAD_CARRITO.md) |
+| El plan de Andrés vendedor, las notas de voz y la portada nueva (escrito el 2026-11-16; ya hecho, se cita desde el código) | [PLAN_ANDRES_VOZ_PORTADA.md](PLAN_ANDRES_VOZ_PORTADA.md) |
 | Saber qué ve y qué no ve cada rol (vendedora, Caja, Gerencia, Marketing, contador), los interruptores y dónde viven las políticas del sitio | [PERMISOS.md](PERMISOS.md) |
 | Las reglas contables que decidió la gerencia | [DECISIONES_CONTABLES.md](DECISIONES_CONTABLES.md) |
 | Copiar el sistema para otra empresa | [REPLICAR.md](REPLICAR.md) |
@@ -52,7 +55,7 @@
 
 ## Por módulo (`addons/`)
 
-`addons/` tiene **38 módulos**; el contenedor instala 37 (todos menos `dcasa_fe_pa`, a propósito). Resumen de cada uno
+`addons/` tiene **41 módulos**; el contenedor instala 40 (todos menos `dcasa_fe_pa`, a propósito). Resumen de cada uno
 (para qué, dependencias, modelos, menús, herramientas de Brian, qué viene apagado): [MODULOS.md](MODULOS.md).
 
 | Módulo | Documento |
@@ -86,10 +89,11 @@
 | `dcasa_sofia` (Sofía, la asistente del CRM) | [SOFIA.md](SOFIA.md) |
 | `dcasa_envios` (calculadora de envíos; los datos los carga Gerencia, no están en el repositorio) | [ENVIOS.md](ENVIOS.md) |
 | `dcasa_ubicacion` (punto de entrega, QR del chofer, avisos) | [UBICACION.md](UBICACION.md) |
-| `dcasa_choferes` («Mis entregas»: la pantalla móvil de los choferes, sin usuario de Odoo, con celular y PIN) | [CHOFERES.md](CHOFERES.md) |
+| `dcasa_choferes` («Mis entregas»: la pantalla móvil de los choferes, sin usuario de Odoo, con celular y PIN; viajes por lote y avisos push) · `dcasa_choferes_cuentas` (la deuda del envío ligada al chofer) | [CHOFERES.md](CHOFERES.md) |
+| `dcasa_zona_ataque` (la Zona de Ataque: seguimiento y cierre de ventas por el WhatsApp de seguimiento) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) · [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) |
 | `dcasa_camila` (Camila, la asistente del mail marketing; las campañas salen por Resend con su propia clave) | [CAMILA.md](CAMILA.md) |
 | `dcasa_comision_web` (comisión por las ventas del sitio web: mide el sitio como una sucursal, libro, liquidaciones; sin cifras de fábrica) | [COMISION_WEB.md](COMISION_WEB.md) · el diseño y las decisiones de Gerencia: [PLAN_COMISION_WEB.md](PLAN_COMISION_WEB.md) |
-| `puente-wa/` (WhatsApp por QR, nunca desplegado) | [JUAN_PUENTE.md](JUAN_PUENTE.md) · [JUAN_CANALES.md](JUAN_CANALES.md#4-el-puente-de-whatsapp-por-qr-no-se-usa-en-producción) |
+| `puente-wa/` (WhatsApp por QR; en producción desde el 2026-12-07 en caja `lite`; la caja `basic` y la espera al contenedor están en el código y sin desplegar) | [JUAN_PUENTE.md](JUAN_PUENTE.md) · [JUAN_CANALES.md](JUAN_CANALES.md#4-el-puente-de-whatsapp-por-qr-el-whatsapp-de-seguimiento) |
 | `dcasa_seguridad`, `dcasa_sesiones` | [SEGURIDAD_ACCESO.md](SEGURIDAD_ACCESO.md) · [PUERTA_MASTER.md](PUERTA_MASTER.md) |
 | `dcasa_adjuntos_r2`, `dcasa_tienda_borde`, `edge/`, `docker/` | [ARQUITECTURA.md](ARQUITECTURA.md) · [DESPLIEGUE.md](DESPLIEGUE.md) · [`edge/CONTRATO_CONTENEDOR.md`](../edge/CONTRATO_CONTENEDOR.md) |
 | `website_dcasa`, `dcasa_interfaz` | [OPERACION.md › El sitio se edita por código](OPERACION.md#el-sitio-se-edita-por-código) · [auditoria/ronda6/panel.md](auditoria/ronda6/panel.md) · diseño del sitio (registro): [historico/REDISENO.md](historico/REDISENO.md) |

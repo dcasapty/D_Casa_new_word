@@ -997,8 +997,8 @@ Los pasos están en [JUAN_CANALES.md › Telegram](JUAN_CANALES.md#2-telegram-pr
 
 ## 7. Conectar el puente de WhatsApp (QR)
 
-No se usa en producción. Si un día hace falta: [JUAN_CANALES.md › El puente de WhatsApp por
-QR](JUAN_CANALES.md#4-el-puente-de-whatsapp-por-qr-no-se-usa-en-producción) y [JUAN_PUENTE.md](JUAN_PUENTE.md).
+Está en producción desde el 2026-12-07 (es el WhatsApp de seguimiento de la Zona de Ataque; el de la tienda sigue por la API oficial). Cómo se conecta y se opera: [JUAN_CANALES.md › El puente de WhatsApp por
+QR](JUAN_CANALES.md#4-el-puente-de-whatsapp-por-qr-el-whatsapp-de-seguimiento) y [JUAN_PUENTE.md](JUAN_PUENTE.md).
 
 ## 8. Cambiar de IA desde Odoo (sin tocar código)
 

@@ -13,30 +13,35 @@ la receta de producción** (LEEME_PRIMERO, OPERACION y el README remiten aquí).
 
 ## La receta de producción
 
-Puesta al día el 2026-11-06. Es el camino que se usó en los despliegues a producción 31 a 47 (del 2026-10-27 al
-2026-11-05). Producción sirve `https://dcasapty.com` desde el 2026-10-27. Antes de empezar, leer
+Puesta al día el 2026-11-06 y ajustada el 2026-12-12 con lo que enseñaron las subidas del 9 al 11 de diciembre (tiempos y `gh api`). Es el camino que se usó en los despliegues a producción 31 a 47 (del 2026-10-27 al
+2026-11-05) y en los de diciembre. Producción sirve `https://dcasapty.com` desde el 2026-10-27. Antes de empezar, leer
 [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) (cada falla ya pagada) y tener el «sí» de la dueña (LEEME_PRIMERO §2).
 
 1. **En la rama de trabajo**, el cambio con su prueba. En local: `scripts/test.sh <módulos>`, `ruff check addons` y, si
    tocó un Worker, `npm test && npm run typecheck` en su carpeta.
 2. **CI/CD a mano en la rama** (*Actions › CI/CD › Run workflow*, la rama de trabajo, `desplegar_en = staging`). Corre
    todas las pruebas, construye la imagen una vez, la despliega a staging y después despliega Juan a staging. Tarda unos
-   **45 minutos** (CI #260 del 2026-11-05: ~25 min de pruebas de Odoo, ~20 min del despliegue a staging, ~1 min de Juan).
+   **100 a 105 minutos** desde diciembre (CI 48883377772 del 2026-12-11: 1 h 41 min, 1 h 19 min de «Tests de Odoo» con más de 10 mil pruebas, ~19 min del despliegue a staging
+   y ~2 min de Juan); el 2026-11-05 eran unos 45 (CI #260). `desplegar_en = ninguno` valida sin desplegar. El «Esperar a que el sitio esté sano» de staging puede pasar de 17 minutos y es normal.
    - Si el despliegue a staging se frena en el **respaldo previo** (staging apagado, HTTP 000 o 503, o un 429 de R2), la
      imagen ya está construida y probada: lanzar *Desplegar* a `staging` con su `imagen_digest` en vez de repetir el CI
      (así salieron Desplegar 34, 38, 40 y 44).
 3. **Anotar los dos datos de esa ejecución:** el `imagen_digest` (`sha256:…`) que deja el registro o el resumen del job
-   de staging, y el commit probado (el SHA de 40 caracteres de la punta de la rama sobre la que corrió el CI). Nunca
+   de staging (la línea `DIGEST:` del **resumen del job «Desplegar a staging»**; el job de la imagen no la trae), y el commit probado (el SHA de 40 caracteres de la punta de la rama sobre la que corrió el CI). Nunca
    inventar ni «completar» un SHA.
-4. **PR a `main`** con ` [skip ci]` al final del título (plantilla `.github/pull_request_template.md`). Unir con
-   *squash* y `expectedHeadSha` = el commit probado (herramienta `mcp__github__merge_pull_request`). Entre el CI y el
+4. **PR a `main`** con ` [skip ci]` al final del título (plantilla `.github/pull_request_template.md`). **Antes**, si `main` avanzó por un
+   *squash* anterior, `git merge -s ours origin/main` en la rama (si no, el PR sale «dirty»; el árbol no cambia). Unir con
+   *squash* y `sha` = el commit probado. Desde diciembre las herramientas `mcp__github__*` están retiradas y GraphQL está bloqueado
+   (`gh pr` no sirve): se hace con `gh api` REST: `gh api -X POST repos/dcasapty/D_Casa_new_word/pulls` para abrirlo y
+   `gh api -X PUT repos/dcasapty/D_Casa_new_word/pulls/<N>/merge -f merge_method=squash -f sha=<commit probado>` para unirlo. Entre el CI y el
    *squash* **no se sube nada** a la rama: lo nuevo, sin probar, se colaría a `main`.
 5. **Comprobar el árbol:** `git fetch origin` y `git rev-parse origin/main^{tree}` tiene que ser igual a
    `git rev-parse <commit probado>^{tree}`. Si no, parar.
 6. **Desplegar desde `main`** (*Actions › Desplegar › Run workflow*, rama `main`): `entorno = production`, el
    `imagen_digest` del paso 3, `app_version` = **el commit probado** (40 caracteres; nunca el SHA del *squash*: esa
-   etiqueta no existe en el registro) y `respaldo_previo = true`. Tarda unos **15 minutos**, contando los 600 s de
-   vigilancia del final (`.github/scripts/esperar_salud.sh`).
+   etiqueta no existe en el registro; falló así otra vez el 2026-12-11, run 48700662930) y `respaldo_previo = true`. El run tarda unos **15 minutos**, contando los 600 s de
+   vigilancia del final (`.github/scripts/esperar_salud.sh`); **la caída real de Odoo** fue de 5 a 6 minutos el 2026-12-11 y de 13 el 2026-12-09. **Solo de noche, con la tienda
+   cerrada, y avisando la hora a la dueña antes de lanzarlo** (regla de la dueña, 2026-12-11).
    - Un 429 de R2 en el respaldo previo frena sin tocar producción: volver a lanzarlo. Un 503 «Odoo apagado»: esperar al
      minuto 7 de la hora siguiente (el cron lo despierta) y volver a lanzarlo. Sin respaldo, solo con el «sí» de la dueña.
 7. **Mirar la salud:** `https://dcasapty.com/dcasa/salud` con `version` = los 12 primeros del `app_version`,

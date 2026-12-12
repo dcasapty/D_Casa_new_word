@@ -523,17 +523,18 @@ Pedido de la dueña: «También me interesa el tema de los comentarios por Insta
 - **Por comprobar en la primera prueba real:** que el `recipient_id` de la privada sea el mismo que el `from.id` del
   comentario (`/salud` avisa si no) y que Meta acepte una segunda privada a la misma persona en otro comentario.
 
-## 4. El puente de WhatsApp por QR (no se usa en producción)
+## 4. El puente de WhatsApp por QR (el WhatsApp de seguimiento)
 
 `puente-wa/` es un Worker con su contenedor (Baileys) que mantiene una sesión de WhatsApp por QR, como un WhatsApp Web
-en un servidor. Funciona y tiene sus pruebas, pero **no es una conexión oficial** (WhatsApp podría bloquear el número) y
-**nunca se desplegó** en producción: desde el 2026-11-02 WhatsApp va por la API oficial. Queda como alternativa para otra
-instalación o como plan de emergencia.
+en un servidor. Tiene sus pruebas, pero **no es una conexión oficial** (WhatsApp podría bloquear el número). **Se desplegó en
+producción el 2026-12-07** y es el **WhatsApp de seguimiento** (un segundo número) con el que trabaja la Zona de Ataque
+([SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md)); el WhatsApp de la tienda sigue por la API oficial desde el 2026-11-02. En la
+cuenta de producción existe `dcasa-puente-wa` (caja `lite`) y Juan lo llama por el binding `PUENTE`; staging no tiene el suyo.
 
 - Guía completa, seguridad de la sesión, copias y rotación de claves: [JUAN_PUENTE.md](JUAN_PUENTE.md) (se queda aparte
   porque el código y los flujos del puente la citan).
 - Contrato con Juan (rutas y campos): [JUAN.md › Contrato Worker `juan` ↔ puente QR](JUAN.md#contrato-worker-juan--puente-qr-puente-wa).
-- **Conectarlo a Juan**, si un día se usa:
+- **Conectarlo a Juan** (en producción ya está hecho; son los pasos para otra instalación o para staging):
   1. Publicar primero el puente (*Actions › Desplegar puente de WhatsApp*): Cloudflare rechaza un binding a un Worker que
      no existe.
   2. En `juan/wrangler.jsonc`, quitar el `//` de `{ "binding": "PUENTE", "service": "dcasa-puente-wa" }` (y de la línea
@@ -543,5 +544,5 @@ instalación o como plan de emergencia.
      teléfono.
 - Mientras el puente no exista, `/salud` muestra el canal QR como «le falta PUENTE» y el resto de Juan funciona igual.
 - **Citas, reacciones y palomitas: no** (2026-11-07). El puente no pasa hoy esos datos (su contrato `construirWebhook` no
-  tiene cita, reacción ni recibos) y agregarlos es trabajo en el contenedor de Baileys, que no está en producción. Si un día
-  se usa, se agregan al contrato del puente y Juan los traduce a `cita`, `reenviado` y `eventos` como en WhatsApp oficial.
+  tiene cita, reacción ni recibos) y agregarlos es trabajo en el contenedor de Baileys. Si un día
+  se necesitan, se agregan al contrato del puente y Juan los traduce a `cita`, `reenviado` y `eventos` como en WhatsApp oficial.
