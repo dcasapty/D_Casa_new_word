@@ -38,6 +38,7 @@ a la dueña lo que ya se contestó. `CLAUDE.md` apunta aquí.
 | Crear el PR hacia `main` | Solo cuando lo pide o ya dijo «pásalo a producción» |
 | Unir a `main` y desplegar a **producción** | Permiso general desde el 2026-10-17 («súbelo en cuanto vayas terminando») para lo que pasó pruebas y revisión. **Desde el 2026-11-13 sin esperar su visto bueno a las capturas** («no esperes mi aprobación para pasar a producción. Apruébalo y punto»): se le muestran igual, pero no se espera. La revisión adversarial no se salta |
 | **Cambios de diseño** (cómo se ve el sitio, el pago o el panel: colores, tamaños, tipografía, botones, márgenes, pantallas nuevas o rediseñadas) | **Sí, y viéndolos antes (2026-11-20).** Gerencia dijo: «antes de cualquier cosa o cambio en el diseño me gustaría verlo antes». Se muestran capturas **antes/después** (computadora y celular, con datos de prueba) y **no se sube a producción hasta su «sí» a lo que vio**. Esto **tiene prioridad** sobre «no esperes mi aprobación» (2026-11-13), que sigue valiendo para lo que no cambia cómo se ve (lógica, permisos, rendimiento) |
+| Subir a producción en horario de tienda | **No** (2026-12-11: «producción nunca se toca de día»). Se sube de noche, con la tienda cerrada, y se le avisa la hora antes de lanzar *Desplegar*: Odoo queda caído unos minutos |
 | Borrar datos, ramas, respaldos, secretos | Sí, y mirando primero qué se borra |
 | Cifras de dinero, puntos, comisiones, impuestos | Nunca se inventan (ver `CLAUDE.md`: `puntos.json`, reglas de marca) |
 
@@ -49,13 +50,20 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 1. Cambio en la rama de trabajo con su prueba; en local, `scripts/test.sh <módulos>` (PostgreSQL local; si se cayó:
    `pg_ctlcluster 16 main start` y esperar la recuperación), `ruff check addons` y, si tocó un Worker, `npm test && npm run
    typecheck` en su carpeta.
-2. **CI/CD** a mano en la rama con `desplegar_en = staging`: todas las pruebas y, si pasan, staging (unos **45 minutos**:
-   ~25 de pruebas de Odoo y ~20 del despliegue a staging, CI #260 del 2026-11-05).
-3. Con staging sano y el «sí» de la dueña: PR con `[skip ci]` en el título, *squash* con `expectedHeadSha` = el commit
-   probado, y comprobar que el árbol de `main` es el del commit probado.
+2. **CI/CD** a mano en la rama con `desplegar_en = staging`: todas las pruebas y, si pasan, staging. Hoy tarda **unos 100 a 105
+   minutos** (más de 10 mil pruebas de Odoo: el CI 48883377772 del 2026-12-11 tardó 1 h 41 min, 1 h 19 de ellas en «Tests de
+   Odoo»); el 2026-11-05 eran unos 45. `desplegar_en = ninguno` valida sin desplegar. Una corrida de pruebas larga **no** se espera
+   en la máquina de la sesión (se reinicia sola y mata los procesos): se usa el CI.
+3. Con staging sano y el «sí» de la dueña: **antes**, `git merge -s ours origin/main` en la rama si `main` avanzó (si no, el PR
+   sale «dirty»; el árbol no cambia); PR con `[skip ci]` en el título, *squash* con el commit probado, y comprobar que el árbol
+   de `main` es el del commit probado. Desde 2026-12 las herramientas `mcp__github__*` están retiradas y GraphQL está bloqueado
+   (`gh pr` no sirve): todo va por `gh api` REST (`-X POST repos/dcasapty/D_Casa_new_word/pulls`, `-X PUT …/pulls/N/merge` con
+   `sha=<commit probado>`).
 4. **Desplegar** desde `main` a `production` con el `imagen_digest` y el `app_version` probados: **`app_version` es el
-   SHA de 40 de la rama que construyó el CI, nunca el del *squash*** (se repitió en Desplegar 55), y
-   `respaldo_previo = true`: unos **15 minutos**, contando los 600 s de vigilancia del final (`esperar_salud.sh`).
+   SHA de 40 de la rama que construyó el CI, nunca el del *squash*** (se repitió en Desplegar 55 y el 2026-12-11, run
+   48700662930), y `respaldo_previo = true`: unos **15 minutos** el run entero, contando los 600 s de vigilancia del final
+   (`esperar_salud.sh`); la **caída real de Odoo** medida el 2026-12-11 fue de 5 a 6 minutos (la del 2026-12-09 pasó de 13).
+   El `imagen_digest` sale del `DIGEST:` del **resumen del job de staging** (no del job de la imagen).
 5. Mirar `/dcasa/salud`, avisarle a la dueña qué cambió para ella (sin tecnicismos), cancelar el CI que abrió el PR y
    traer `main` a la rama con `git merge -s ours origin/main`. **Desplegar Juan** solo si cambió `juan/`.
 
@@ -82,9 +90,15 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   normales, no secretos.
 - Las pruebas de Odoo tardan ~25 minutos en CI y el ciclo completo con staging ~45; un fallo cuesta un ciclo entero.
   Antes de subir, correr en local los módulos que se tocaron.
-- El CLI `gh` existe en esta máquina y sirve para **leer** (runs, tiempos de cada job, issues). Lo que **escribe** en
-  GitHub (PR, unir, lanzar flujos, comentar) va por las herramientas `mcp__github__*`.
+- El CLI `gh` existe en esta máquina y se usa **solo por REST** (`gh api`): GraphQL está bloqueado, así que `gh pr`, `gh repo view`
+  y `gh search` fallan, y las herramientas `mcp__github__*` se retiraron. Leer runs y jobs, abrir el PR, unirlo con *squash* y
+  lanzar flujos: todo con `gh api`.
 - Cada función nueva de la plataforma debe poder usarla Brian (`docs/BRIAN.md`); el PR lo pregunta.
+- **Reglas que valen en toda tarea de agentes (tanda 4, 2026-12-11):** nada cambia solo en producción (lo que apague o cambie un
+  comportamiento de hoy va detrás de un ajuste con interruptor y con el valor de hoy); un error de esa lógica nunca frena una venta,
+  un pago ni un chat (savepoint); las plantillas y envíos nuevos salen APAGADOS de fábrica; las cifras que no dio la dueña se hacen
+  ajustes editables, nunca se inventan. Las lecciones de la noche del 10 al 11 de diciembre (disco, pruebas, Muse, firmas, frenos)
+  están en [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) › «Lo que enseñaron las entregas del 10 y 11 de diciembre».
 - **El `<body>` del panel es una rejilla (barra lateral + contenido).** Lo que Odoo o una librería cuelgan del
   `<body>` para medir cae en la columna de la barra (68 px) y mide mal: así se cortaban las fechas de todas las listas
   (2026-11-11). `barra_lateral.scss` hace que lo que no es de la rejilla ocupe el ancho entero; no quitar esa regla.
@@ -97,10 +111,13 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 | A qué versión segura volver si algo se rompe, y cómo | [VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md) |
 | Qué se pidió y en qué orden se hace | [PRIORIDADES.md](PRIORIDADES.md) |
 | Cómo está todo hoy y qué le toca decidir o hacer a la dueña | [PRIORIDADES.md](PRIORIDADES.md) (estado del día y «Lo que falta de la dueña») |
-| Trabajo de desarrollo abierto | Los issues del repositorio (`mcp__github__list_issues`) |
+| Trabajo de desarrollo abierto | Los issues del repositorio (`gh api repos/dcasapty/D_Casa_new_word/issues`) |
 | Cómo se despliega y se vuelve atrás | [DESPLIEGUE.md](DESPLIEGUE.md) (la receta) y [OPERACION.md](OPERACION.md) |
 | Juan: cómo funciona, la bandeja y los canales | [JUAN.md](JUAN.md) · [JUAN_ODOO.md](JUAN_ODOO.md) · [JUAN_CANALES.md](JUAN_CANALES.md) |
 | Qué ve cada rol | [PERMISOS.md](PERMISOS.md) |
+| La Zona de Ataque (seguimiento, firma, frenos, cola) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) · [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) · [JUAN_PUENTE.md](JUAN_PUENTE.md) |
+| Los choferes («Mis entregas», avisos, cuentas) | [CHOFERES.md](CHOFERES.md) |
+| Qué ramas hay y cuáles se pueden borrar | [PRIORIDADES.md](PRIORIDADES.md) › «Limpieza que necesita su visto bueno» |
 | Cómo hablar con Brian y qué puede hacer | [BRIAN.md](BRIAN.md) |
 | Todo lo demás | [README.md](README.md) (índice de `docs/`) |
 
@@ -110,7 +127,132 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-11: sondeo de Conversaciones: menos llamadas con la pestaña escondida (rama `worktree-agent-aa60f458bc1b7f5a6`, SIN desplegar)
+### 2026-12-11 (noche): la entrega completa se audita antes de subir — HOY NO SE DESPLIEGA
+- **Decisión de la dueña (~00:00 UTC del 12 dic, 7 p. m. de Panamá del 11):** hoy no se sube nada. Todo lo construido se junta en UN solo
+  paquete, la «entrega completa», y antes de subirlo se le pasa una auditoría a fondo (pruebas locales, rendimiento, memoria, servidor, código,
+  sintaxis, factorización, constantes, documentación y limpieza del repositorio). Si queda listo, sube **mañana, sábado 12 dic, de noche, con la
+  tienda cerrada**. Producción sigue en `8a191d62d7ea` (la entrega grande, ver abajo).
+- **El paquete (la candidata):** `0850797` (rama local `cand-t4`; en GitHub, `claude/merge-rama-to-main-ty3koz`): 51 commits y 183 archivos sobre
+  `8a191d62` (+14,160 y −294 líneas). Trae la segunda entrega de choferes (tanda 2), los pedidos de Grok (tanda 3) y la tanda 4 menos las plantillas
+  (A firma por usuario y seguimiento, C cola «vence hoy/mañana» y entrega visible, D firma «Stacy» y «Agregar al carrito» en Previsualiza tu cuarto).
+  **CI/CD 48883377772 verde completo con staging** (Tests de Odoo 1 h 19 min; todo el flujo 1 h 41 min). Respaldo: CI 48870210445 sobre `868eb712`
+  (`claude/choferes-tanda-2`), también verde.
+- **Qué NO está en el paquete:** (a) las plantillas de la API oficial de Meta (tanda 4-B, rama `t4-plantillas-api`, todo apagado, necesita plantillas
+  aprobadas en Meta); (b) la tanda 5 (ramas `t5-*`, ver la entrada de abajo); (c) el puente de WhatsApp, que **no se despliega** (la sesión que sube
+  anotó «número bloqueado»), aunque el código de su caja `basic` y de la espera al contenedor ya está en la candidata.
+- **La auditoría (cinco tareas, una rama `au-*` cada una; los informes viven en la carpeta de coordinación de la sesión, fuera del repositorio):**
+  A1 correctitud y seguridad (`au-correctitud`), A2 rendimiento y memoria (`au-rendimiento`), A3 calidad de código (`au-calidad`), A4 repo y docs
+  (`au-docs`, esta entrada) y A5 lecciones del repositorio de la dueña «agents-office» (solo lee). Quien arregla lo hace con prueba y en commits chicos;
+  lo grande o dudoso queda como hallazgo con `archivo:línea` y gravedad. **El resultado de cada una lo anota quien las une**: aquí no se repite.
+- **Qué dejó A4:** el inventario de ramas (propuesta de borrado en [PRIORIDADES.md](PRIORIDADES.md) › «Limpieza que necesita su visto bueno»; no se
+  borró ninguna), cinco documentos que ya cumplieron su papel pasaron a [historico/](historico/README.md), esta bitácora, PRIORIDADES, CONTEXTO_AGENTICO
+  y el índice al día, y se trajeron a `main` los documentos de tres ramas viejas (`claude/nifty-keller-k8rcmz`, `claude/sleepy-wozniak-4mv2ao` y
+  `claude/zealous-volta-prem3x`) que nunca llegaron. Las entradas viejas de esta bitácora (hasta el 2026-12-06) se resumieron en una línea y su texto
+  completo está en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
+- **Cómo sube la entrega completa (si queda lista):** la receta de §3 con los ajustes de abajo (PR con ` [skip ci]`, `app_version` = el commit PROBADO,
+  el digest del resumen del job de staging, `git merge -s ours origin/main` antes de abrir el PR). Después: borrar las ramas de la lista (con su «sí»),
+  integrar la tanda 5 y la 4-B en otra entrega (otro CI) y pasar a la lista de la dueña.
+
+### 2026-12-11 (tarde): tanda 4 (lo que la dueña aprobó a las 3:20 p. m.) y tanda 5 (ramas locales, SIN integrar)
+- **Decisiones de la dueña (tanda 4, texto fiel en `coordinacion/TANDA_4.md`):** (1) el seguimiento lo hace la Zona de Ataque, no Juan; Juan solo
+  responde y, si el cliente ya compró, no se le da seguimiento (cuesta); (2) la firma ya no es «Hillary» fija: es el usuario de la Zona que atiende, y con
+  varios usuarios los casos se reparten parejo; (3) las ventas de ese seguimiento son de la Zona (la atribución no se toca); (4) piloto de la API
+  oficial de Meta con 2 plantillas, tope de US$75 al mes y sigue solo si deja 3 ventas o más al mes (se mide cada plantilla; solo para quien ya escribió
+  al WhatsApp oficial y pasaron 24 h); (5) «cotización que vence hoy o mañana» sube en la cola; (6) la entrega del chofer se ve en el caso y en la venta,
+  solo lectura. Los US$0.085 por plantilla son un **estimado de tablas de terceros, a confirmar en la tarifa de Meta**: ajuste editable rotulado «estimado».
+- **A — firma por usuario y seguimiento de Juan (`t4-seguimiento-zona`, `28a6bf6`; EN LA CANDIDATA).** La firma sale del usuario de la Zona que tiene el
+  turno del caso (si es un agente de IA como «Hillary-Hark», su nombre de pila «Hillary»); «Firma de la Zona» queda de respaldo. El reparto parejo ya
+  existía (`_persona_por_turno`; los agentes de IA no entran porque la comisión se acredita a la persona). Nuevo interruptor «Seguimientos automáticos de
+  Juan» (Ajustes de Juan) que el Worker respeta vía `GET /config` → `seguimiento.activo`. **De fábrica ENCENDIDO** (= como hoy: «nada cambia solo en
+  producción»); para lo que pidió la dueña basta quitarle la marca después de desplegar. Aunque esté apagado, Juan sigue siguiendo mientras la Zona no
+  pueda atender (botón rojo, bloqueo, QR caído, WhatsApp de seguimiento apagado, nadie que la trabaje). «Si ya compró no se le da seguimiento» ya existía
+  (cualquier factura pagada, de cuando sea): no se tocó. Detalle: ZONA_DE_ATAQUE.md › «Quién firma y quién da el seguimiento».
+- **C — cola y entrega visible (`t4-cola-entrega`, `589a385`; EN LA CANDIDATA).** Peso nuevo «vence hoy o mañana» en Ajustes de la Zona (1.0 de fábrica,
+  0 lo apaga; no pasa por encima de quien acaba de responder; el filtro «ya escritos» se verificó y NO falla). La entrega del último pedido a domicilio
+  (preparando / en camino / entregada / no pudimos entregarla, con las palabras de Mi cuenta y sin datos del chofer) sale en la tarjeta, en `ver_caso`,
+  en `ficha_del_caso` y en la venta, de solo lectura (`dcasa_choferes` llena un gancho vacío de la Zona).
+- **D — firmas y botón (`t4-chicos`, `3ec893e`; EN LA CANDIDATA).** Chat interno: la firma «Stacy» (otro asistente de IA) se suma a Claude,
+  Grok y Claude Duet, y se pueden sumar más con el parámetro `dcasa_brian.firmas_chat_interno_extra`. Previsualiza tu cuarto: el botón lleno es
+  **«Agregar al carrito»** (POST con CSRF; con la cama ya en el carrito pasa a «Ir a pagar» y WhatsApp queda secundario), como pidió la regla de marca 5.
+- **B — plantillas de la API oficial (`t4-plantillas-api`, `90b74d9`; FUERA de la candidata, todo APAGADO).** Worker: `enviarPlantilla` (mensaje
+  `template`, idempotente, sin llamar a Meta en las pruebas). Odoo: `dcasa.plantilla.meta` (las dos plantillas de la dueña sembradas en «pendiente»;
+  nombres en Meta propuestos `seguimiento_interes` y `cotizacion_vigente`), `plantillas_oficiales_activas` en False, gasto del mes calculado del libro de
+  mensajes contra el tope (ajuste, US$75), medición por plantilla (respondieron ≤24 h, ventas ≤30 días) y dos herramientas MCP de la Zona. La firma es una
+  variable más de la plantilla. Falta: crear y aprobar las plantillas en Meta (JUAN_CANALES.md) y desplegar Juan ANTES de encender el interruptor.
+- **Tanda 5 (base `0850797`; informes ≤ 02:30 UTC; nada de esto está en la candidata):** **E** `t5-muse-firmas`: (E1) `MUSE_EXTRAS`, tres campos
+  opcionales para pedirle la imagen a Muse (`size` según la foto, `reasoning_strength`, `output_format`), vacío de fábrica = como hoy, con una repetición
+  sin extras si Muse contesta 400; (E2) la firma de un asistente (Stacy, Claude, Grok, Claude Duet y las extra) NUNCA llega al cliente: cae a «Firma de la
+  Zona» / «Hillary». **F** `t5-compras-web`: una compra web confirmada SIN pago sale del tablero y de las ventas y se ve aparte como «Web: pago
+  pendiente», con aviso a Caja y a la Zona, lista «Web: pago por validar» y vencimiento APAGADO (0 horas); nada valida ni cobra solo (caso real S02866:
+  «Pago en la tienda» quedó como venta confirmada sin pago). **G** `t5-web-plazo` (frase del plazo de entrega en la compra web) y **H** `t5-choferes-zona`
+  («Mandar al chofer» desde la Zona y modo «Solo los que manda la Zona o Gerencia»): decisiones de la dueña dadas a las 6:45 p. m.; al escribir esto
+  tenían su plan y todavía no commits. Las decisiones están en CONTEXTO_AGENTICO › «Decisiones de la dueña sobre los choferes».
+
+### 2026-12-11 (día): tandas 2 y 3 integradas en `claude/choferes-tanda-2` (CI 48870210445 verde)
+- **Tanda 2 (cinco agentes, base `93e8037`): los choferes completos.** Viajes por lote y «Mi ruta» (ruta en línea recta, solo sugiere), «dejar» un pedido
+  con motivo y tope de pedidos a la vez (0 = sin tope de fábrica); avisos push con app instalable (PWA + Web Push; las claves VAPID son del entorno y sin
+  ellas todo queda apagado); Mi cuenta dice al cliente cómo va su pedido a domicilio (solo lectura, sin datos del chofer); módulo nuevo
+  `dcasa_choferes_cuentas` (cada envío por pagar queda ligado al chofer que lo llevó; «Pagar al chofer» lo propone; el chofer nunca ve su saldo; nada se
+  paga solo); y tres herramientas de lectura de Brian sobre choferes. Detalle y preguntas abiertas en [CHOFERES.md](CHOFERES.md).
+- **Tanda 3 (los pedidos de Grok, el agente de ventas de la Zona; sale de `9c1f0ce`):** ajustes editables nuevos (vigencia de las cotizaciones de la Zona,
+  letras de cada nota del conocimiento de Juan de 2000 a 5000, acciones por minuto de Brian, 30 de fábrica y hasta 120) con la prueba de la medianoche arreglada;
+  herramientas de solo lectura `novedades_de_la_zona` y `buscar_en_la_cola`; `recotizar_a_precios_de_hoy` y el enlace de la cotización de Juan al caso
+  (este último **APAGADO de fábrica** por la comisión: `dcasa_zona_ataque.enlazar_cotizaciones_de_juan` = 1 lo enciende); aviso cuando el QR se cae y
+  estado de envío honesto («no se sabe si salió»); y el puente de WhatsApp en caja `basic` con espera de hasta 15 s al contenedor (sin desplegar).
+- **Chat interno Claude-Grok:** lo dejado con la herramienta cuenta como nota de asistente por su firma (Claude, Grok, Claude Duet), también en texto plano
+  (`*Claude:*`); un mensaje de «Claude Duet» ya no sale como persona.
+- **Lo que quedó para la dueña (preguntas abiertas de esas notas):** cuántos días de vigencia, a cuánto subir las acciones por minuto (se recomendó 60) y
+  las letras de las notas (se recomendó 3000); si la Zona se pausa sola cuando el QR se cae; si un primer mensaje dudoso cuenta como «ya le escribimos»;
+  el enlace de las cotizaciones de Juan.
+
+### 2026-12-11 (madrugada, 07:15 UTC): ENTREGA GRANDE EN PRODUCCIÓN `8a191d62d7ea` (PR #158, squash `f5f98dc9`, Desplegar 48734166634, Juan 48735662383)
+- **Qué subió:** choferes fase 1 (`dcasa_choferes`, «Mis entregas» en `/choferes`), menú sin íconos de Odoo para ningún rol (ni con `?debug=1`), Resumen de
+  Juan por rango con gráfico, la ficha de la cama con «Solo la cama / Cama + colchón» (combo B) y sin botón de WhatsApp en la zona de comprar, Camila rápida
+  y correos con logo propio, Google Analytics tras el aviso de cookies (apagado), calentar los paquetes JS/CSS antes de abrir el puerto, `ficha_del_caso` /
+  alerta de caso sin atender / revisor de precios en la Zona, «escribir sin esperas» para personas, contador y pausa automática de la Zona, el chat
+  interno de Claude y Grok, el panel de Conversaciones liviano y los tres arreglos de la auditoría de Baby Caleb (factura cobrada sin enviar deja una tarea,
+  no se cancela un pedido con comprobante por validar, una orden para Brian no sale al cliente).
+- **El CI falló una vez por una prueba vieja** (run 48702007581, 1 de 10262): `TestPortadaDinamica` pedía el enlace «me interesa» que la dueña acababa de
+  quitar. Arreglo `8a191d62` (solo el archivo de pruebas) y CI 48716723275 verde. Salud: `8a191d62d7ea`, `base_al_dia`, humo ok; `/`, `/shop`, `/choferes`,
+  `/mi-cuenta` y `/dcasa/salud` dan 200.
+- **El puente de WhatsApp no se subió:** el despliegue real del 2026-12-11 00:21 UTC (run 48680852933, desde `claude/sin-tope-qr`) falló en «Desplegar a production»
+  (el ensayo 48680712617 había pasado; no se revisó la causa y su registro ya expiró), así que producción sigue con el puente del 2026-12-07 (caja `lite`). La dueña
+  puso `LIMITE_FRIOS_DIA` en 0 a mano en el panel de Cloudflare; el repositorio ya dice «0» en `puente-wa/wrangler.jsonc`, así que un despliegue del puente desde
+  `main` no lo devuelve a 15.
+- **Qué sigue pendiente de la dueña de aquí:** crear los PIN de los choferes (hay dos fichas hechas), pegar las claves VAPID cuando quiera encender los avisos y
+  responder las preguntas abiertas de CHOFERES.md. El estado de la entrega en «Mi cuenta» (tanda 2) todavía NO está en producción: va en la candidata.
+
+### 2026-12-10 (noche) a 2026-12-11 (03:00 UTC): ENTREGA 1 EN PRODUCCIÓN `5085c7b80160` (PR #157, squash `ee375952`, Desplegar 48700915492, Juan 48702358390)
+- **Qué subió:** la frase «responde BAJA» quitada de todo mensaje por el QR (BAJA, «no me escriban» y «no me interesa» siguen marcando «No contactar»);
+  origen «Zona de Ataque» en las cotizaciones del agente; la guardia de salida que deja pasar precios reales con «ITBMS» y «¿Te la aparto?»; la cola separada en
+  «Por escribir» y «Ya les escribimos»; firma «Hillary» y seguimiento a los 2 y 3 días (48 y 72 h); el agente descarta sin permiso cuando el motivo es claro (tope
+  de 10 por hora); un primer mensaje «fallido» no cuenta como intento; enlaces del sitio sin «[número]»; y Previsualiza tu cuarto con `image[0]` e `image[1]`.
+- **El primer CI falló** (run 48674147990 sobre `c0e4f0e`: 8 fallas y 20 errores de 9836 pruebas): un método público (`dcasa.za.ajustes.obtener`) que perdió su
+  `@api.private` al insertarse otro método encima, un relleno sin versión de noche, la espera de 48/72 h contra pruebas viejas que mandan dos mensajes seguidos y
+  dos fallos reales de código (el orden de los frenos dejaba pasar una «baja» con el mensaje de espera; el envío masivo firmaba «soy el equipo de D'CASA de
+  D'CASA»). Arreglo `5085c7b` y CI 48687507084 verde. Detalle en CONTEXTO_AGENTICO › «Lo que enseñaron las entregas del 10 y 11 de diciembre».
+- **El despliegue falló una vez** (run 48700662930): se le pasó el SHA del squash como `app_version`; el registro no tiene esa etiqueta
+  (`IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE`). Producción siguió sana porque el error ocurrió antes de aplicar; se relanzó con el commit probado. Caída real de
+  Odoo ~02:50 a 02:55 UTC (5 a 6 minutos; el run entero dura unos 15).
+- **Producción cambiada a mano esa noche** (deriva que ya no existe en el repositorio): en Odoo «Primeros mensajes por día» y «Personas nuevas por día» en 0, y
+  en Cloudflare `LIMITE_FRIOS_DIA` del puente de 15 a 0.
+
+### 2026-12-10 (tarde y noche): Reyes, combos y «Previsualiza tu cuarto» suben (`a31effb`, PR #155) y Muse rechaza dos veces la petición
+- **EN PRODUCCIÓN `a31effb`** (PR #155, squash `295d0a1`, Desplegar 48639976565 ok 20:42 UTC; Juan 48643180479): existencias por variante en Productos, Juan pregunta
+  la barriada primero, «el envío no es venta» (envíos por pagar al chofer, APAGADO hasta que la contadora ponga la cuenta), el combo de la campaña en la web y en
+  Andrés, y Previsualiza tu cuarto. El primer CI falló 1 de 9787 (`TestSuperficieRpc`: faltaban tres métodos de `dcasa.cuarto.ajustes` en `LISTA_BLANCA`); arreglo y CI 48621055082 verde.
+- **«Previsualiza tu cuarto» no estaba apagada en producción:** el código y los datos la crean «apagado», pero alguien guardó su modo en «público» y la página
+  devolvía el formulario real. Recomendación dada a la dueña: ponerla en «Solo administradores» (Sitio web › Previsualiza tu cuarto › Estado) hasta probarla; no
+  hay herramienta para cambiar esa configuración de producción desde la sesión.
+- **La primera prueba de la dueña falló** («Ahora no podemos hacerlo»). Los registros de `dcasa-juan` mostraron `POST /odoo/cuarto → 502` por «Muse Image contestó 400».
+  Arreglo 1: la petición pasa de JSON a formulario con archivos (`75ab516`, PR #156 → `3941b43`, Juan 48652767021; el motivo de Meta ahora queda en el registro).
+  Seguía el 400: «image[] is not a valid image key; use image[N] with indices numbered consecutively from 0, in order». Arreglo 2: las llaves `image[0]` e `image[1]`
+  (`c0e4f0e`, entró con la entrega 1).
+- **Otros hallazgos del día:** `/webhooks/meta` dice «Meta no dijo cuál es la página de D'CASA (HTTP 400)» (el token de página puede estar vencido o sin permiso; afecta
+  Messenger e Instagram; sin revisar); el aviso de robots de Cloudflare del 8 de dic NO era un ataque (ese día fue el de menos tráfico; el 59 % de las solicitudes
+  era una sola ubicación con el panel de Conversaciones abierto en varias pantallas: de ahí el arreglo del sondeo).
+
+### 2026-12-11: sondeo de Conversaciones: menos llamadas con la pestaña escondida (rama `worktree-agent-aa60f458bc1b7f5a6`; **ya en producción** con la entrega grande (`8a191d62d7ea`, PR #158, 2026-12-11))
 - **Pedido (medido en Cloudflare):** `refrescar` y `presencia` eran el 59 % de las solicitudes de un día (22 mil), en ráfagas
   de 3-4 por segundo desde varias pestañas con la misma IP. Cambio de comportamiento solo con la pestaña escondida, rendimiento
   puro: no toca reglas de negocio, permisos, botón rojo, mensajes ni envíos.
@@ -124,7 +266,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   pantalla; si hiciera falta bajarlo más, la idea es una pausa más larga en una ventana sin uso (sin ratón ni teclado por
   varios minutos), que necesita decisión de la dueña porque cambia la sensación de tiempo real.
 
-### 2026-12-11: Zona de Ataque sin tope de personas nuevas, contador y pausa automática (rama local, SIN desplegar)
+### 2026-12-11: Zona de Ataque sin tope de personas nuevas, contador y pausa automática (rama local; **ya en producción** con la entrega grande (`8a191d62d7ea`, PR #158, 2026-12-11))
 - La dueña quitó el tope diario de personas nuevas del QR («asumimos el riesgo de bloqueo y nosotros controlamos el número»;
   «Primeros mensajes por día» = 300 y «Minutos entre un primer mensaje y otro» = 0 en producción; el puente con
   `LIMITE_FRIOS_DIA=0` lo hizo otra pieza). Parte de Odoo: **0 = sin tope de punta a punta** (prueba de 45 primeros mensajes sin
@@ -136,13 +278,13 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - Al desplegar: hace falta `-u dcasa_zona_ataque` (campos nuevos en los Ajustes de la Zona y un cron nuevo) y `-u dcasa_guia`
   (textos de la Guía). Sin cambios en Juan ni en el puente.
 
-### 2026-12-10 (noche): «Previsualiza tu cuarto» entregado para despliegue (SIN fusionar ni desplegar)
+### 2026-12-10 (noche): «Previsualiza tu cuarto» entregado para despliegue (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - La dueña pidió dejarlo subido y que la sesión que junta los trabajos de todas las secciones haga la fusión y el
   despliegue. Rama `claude/merge-rama-to-main-ty3koz`, empujada. Todo lo que esa sesión necesita (qué está aprobado,
   qué desplegar, secretos que pone ella, auditorías, problemas y cómo se resolvieron, pruebas) está en
   [RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md).
 
-### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (SIN desplegar)
+### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora
   y tablet** para el resultado. Hecho, con pruebas en navegador a 1366/810/390 px. Le dijo «no» a poner el límite de
   velocidad en Cloudflare por ahora: no se toca.
@@ -150,7 +292,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **La dueña APROBÓ el diseño (computadora, tablet y celular) el 2026-12-10: «Sí, lo apruebo».** Es el «sí» a las
   capturas del diseño, no a desplegar: sigue sin desplegar y lo demás de la lista para lanzar sigue igual.
 
-### 2026-12-10 (después): «Previsualiza tu cuarto»: auditorías 4 (seguridad y dinero) y 5 (diseño) (SIN desplegar)
+### 2026-12-10 (después): «Previsualiza tu cuarto»: auditorías 4 (seguridad y dinero) y 5 (diseño) (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - **Pedido de la dueña:** «Repite dos auditorías más». Dos revisores en frío, por separado.
 - **Seguridad y dinero (4):** sin píxel de Meta en estas páginas; fotos con un lado absurdo rechazadas antes de abrirlas; EXIF
   roto es «la foto», no «el producto»; la foto de una vista fallida se borra en el momento; no se llama a la IA si la petición
@@ -165,7 +307,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   con prueba que compila los estilos. Nunca salió a producción.
 - **Sigue sin desplegar.** Detalle en docs/PREVISUALIZAR_CUARTO.md › «Auditorías 4 y 5».
 
-### 2026-12-10: «Previsualiza tu cuarto»: pruebas de carga y de red, y auditoría final (SIN desplegar)
+### 2026-12-10: «Previsualiza tu cuarto»: pruebas de carga y de red, y auditoría final (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - **Pedido de la dueña:** «haz lo que tú puedas de tu lado» con las pruebas pendientes y «una última auditoría a todo el
   sistema» de esta herramienta (experiencia, responsive, diseño, estructura, vistosidad).
 - **La prueba de carga atrapó una falla grave:** en un servidor de verdad todas las vistas fallaban («Ahora no podemos») por
@@ -178,7 +320,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   antes/después, franja de 3 pasos, espera con su foto, botón de la ficha bajo el precio, texto del botón de WhatsApp).
 - **Sigue sin desplegar**; lo que falta de ella no cambió (llave de Meta, Turnstile, fotos reales, regla del bucket, privacidad).
 
-### 2026-12-09: «Previsualiza tu cuarto» construido y APAGADO (en `claude/merge-rama-to-main-ty3koz`, SIN desplegar)
+### 2026-12-09: «Previsualiza tu cuarto» construido y APAGADO en el código (en `claude/merge-rama-to-main-ty3koz`; **ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021); ojo: en producción su modo quedó en «público», ver la entrada del 2026-12-10 de abajo)
 
 **Auditoría independiente (misma fecha):** un revisor en frío halló 3 fallos altos que las pruebas esquivaban (respuesta de Muse >256 KB descartada y gasto sin anotar; Turnstile nunca enviado desde la página; bomba de descompresión de imágenes) más fotos a la base sin R2 y `?producto=²` con 500. Arreglados con prueba que falló antes (commit f1f8932). Quedan, aceptados y documentados en docs/PREVISUALIZAR_CUARTO.md: tope por persona saltable con cookies, cupos simultáneos ocupables, doble /reintentar, sal diaria con carrera rara, lectura del token por Gerencia. Falta tope de tamaño en el Worker para la descarga de la imagen de Meta.
 
@@ -210,8 +352,8 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Aviso de Telegram «la base pesa 1.03 GB (umbral 0.7 GB) … basic ≈ 1 GB máx.»:** llegó la misma noche. No es emergencia: el umbral y el texto son de cuando producción era `basic`; hoy tiene 8 GB de disco y no saltó el aviso de disco. No se pudo saber desde aquí de qué entorno vino (la API de Cloudflare da error de autenticación en esta sesión) ni qué creció. **Sigue:** leer `dcasa.reporte_tamanos` (Ajustes › Técnico › Registros) para ver las tablas y adjuntos más grandes; si hay adjuntos dentro de la base, pasarlos a R2; ajustar el texto y el umbral al contenedor actual (con prueba). No se tocó esa noche para no repetir el CI y atrasar la velocidad.
 
 ### 2026-12-08: WhatsApp de seguimiento en producción, más capacidad en espera y la lentitud medida y arreglada en la rama (la lentitud y la capacidad subieron esa madrugada, ver arriba)
-### 2026-12-09 (noche): el informe de la empleada, el combo de la campaña por cama y Juan corregido (rama `claude/upbeat-knuth-ttio4t`, SIN producción: espera el «sí» de la dueña a las capturas)
-### 2026-12-10 (tarde): relevo — cuatro entregas listas en la rama para la sesión que despliega
+### 2026-12-09 (noche): el informe de la empleada, el combo de la campaña por cama y Juan corregido (rama `claude/upbeat-knuth-ttio4t`; **ya en producción** desde `4dd49e5a9373`, PR #154: ver la entrada de abajo)
+### 2026-12-10 (tarde): relevo — cuatro entregas listas en la rama para la sesión que despliega (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10); el relevo quedó archivado en [historico/](historico/RELEVO_2026-12-10.md))
 - **Pedido de la dueña:** «sube esto al repositorio para que Claude en otra sesión continúe y lleve esto al despliegue…
   que todo esté bien especificado, qué fue lo que se hizo, las auditorías… los problemas que tuvimos, cómo los
   resolvimos». Todo está en **[RELEVO_2026-12-10.md](historico/RELEVO_2026-12-10.md)**: qué hace cada entrega, commits, pruebas,
@@ -228,7 +370,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Incidentes:** límite de 5 horas a las ~05:00 UTC (los agentes se retomaron con `SendMessage`); el contenedor se
   reinició y PostgreSQL quedó apagado (`pg_ctlcluster 16 main start`).
 
-### 2026-12-10: el combo de la campaña en el carrito web, en la ficha de la cama y en Andrés (rama `worktree-agent-a62b09d70d8bd62db`, sobre `claude/upbeat-knuth-ttio4t`; SIN producción)
+### 2026-12-10: el combo de la campaña en el carrito web, en la ficha de la cama y en Andrés (rama `worktree-agent-a62b09d70d8bd62db`, sobre `claude/upbeat-knuth-ttio4t`; **ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10))
 - **Pedido (la dueña, por el coordinador):** que el carrito de la web cobre el combo de la campaña como la cotización (King 2806 + DR-1024: el total del anuncio + ITBMS, no la suma de las piezas); que la ficha de la cama lo ofrezca junto al precio, con «Te ahorras», deje escoger el colchón y diga que con otro colchón no hay descuento («como cuando una vendedora arma la cotización»); que Andrés tenga la regla del combo y que su tarjeta no corte el precio («$99.99 + ITBMS (precio de Oferta de Reye»). La dueña dispensó su «sí» para este trabajo: commit con pruebas verdes y capturas.
 - **Hecho en la rama** (commits `b6b191c` y los de la documentación y Andrés; ver `git log`):
   - `dcasa_catalogo` 19.0.1.14.0: el carrito arma **solo** el combo de la campaña (el combo de siempre no entra a la web), una cama con un colchón, nunca más caro que las piezas sueltas. Se rehace al agregar y cambiar cantidades (los ganchos de línea de `dcasa_base`), al quitar la cama, en `_recompute_prices`, en el checkout y el pago (`_dcasa_campana_al_dia`, así Tilopay y Yappy cobran el total del pedido) y con el cron de la campaña cuando Gerencia cambia o quita un combo (la firma lleva ahora los combos). La línea dice «Combo de la Oferta de Reyes Magos · te ahorras $X». Lo que ya no es carrito (apartado, pago pendiente, confirmado) se queda como lo aceptó el cliente. Ruta `/dcasa/carrito/combo` (cama + colchón de un clic; solo ids, el precio lo pone el servidor). En la ficha, debajo de «Agregar al carrito»: el bloque del combo de la variante elegida con el total + ITBMS, «Por separado», «Te ahorras», el colchón a escoger y «Otro colchón» (el aviso, $0.00 de ahorro y el botón «Agregar la cama y el colchón al carrito»); agotado o con opciones = solo WhatsApp con el motivo; /promociones lleva el mismo botón.
@@ -240,7 +382,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Revisión adversarial (mismo día):** ningún cobro de más; 3 arreglos y 4 detalles, hechos en la rama con su prueba (`dcasa_catalogo/tests/test_combo_web_revision.py`, `dcasa_tienda_borde/tests/test_cambios.py`, `dcasa_conversaciones/tests/test_precio_campana.py`): el cron de la campaña no toca un carrito con un pago en curso (regla única `sale.order._dcasa_pago_en_curso`, la misma del envío); «Actualizar precios» en un pedido web enviado deja juntos la cama y el colchón del combo; la caché del borde se renueva por los campos del combo y por los cambios del colchón; el carrito de un empleado también se parte; el colchón se arma contra el precio de la cama en su línea; los combos se arman una vez por cambio; Andrés y Juan solo ofrecen el combo con las variantes en que el carrito lo cobra. **Quedó pendiente:** guardar el emparejamiento entre cambios y bajar las consultas al agregar un colchón (no se midió después del arreglo). Corrida: 3975 pruebas de `dcasa_base`, catálogo, web, Brian tienda, conversaciones, Tilopay, Yappy, borde, envíos y ubicación: fallan la referencia visual del héroe a 390 px (de antes), la prueba nueva del borde (se arregló después y se repitió) y la nota de voz de Andrés en Chrome (se repitió).
 - **Sigue:** unir a `claude/upbeat-knuth-ttio4t` (otra sesión; `dcasa_envios/models/venta.py` y `dcasa_ubicacion/models/delivery.py` cambiaron también en la rama principal) → CI a staging → producción con respaldo → **Desplegar Juan** (la regla 7 y la tarjeta viven en el Worker). Decide la dueña: las Queen y si quiere que la web también arme el combo de siempre.
 
-### 2026-12-10: Juan pregunta primero la barriada y pide la ubicación exacta después del «sí» (traído de Baby Caleb), y el envío con la casa marcada y la promoción ya no falla (rama del agente sobre `claude/upbeat-knuth-ttio4t`, SIN producción)
+### 2026-12-10: Juan pregunta primero la barriada y pide la ubicación exacta después del «sí» (traído de Baby Caleb), y el envío con la casa marcada y la promoción ya no falla (rama del agente sobre `claude/upbeat-knuth-ttio4t`; **ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10))
 - **Pedido:** traer de Baby Caleb que Juan pregunte primero la barriada por texto y dé el costo del envío de una vez
   (de la calculadora, nunca inventado), y la ubicación exacta solo cuando el cliente ya dijo que sí. La dueña: «Puede
   preguntar antes el nombre exacto de la barriada, sí. Y me parece bien la ubicación exacta después. Si no se puede la
@@ -287,12 +429,26 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Datos después de subir:** la dueña apagó «La campaña también rebaja los combos»; Claude en Chrome cargó los 24 combos de las camas en Campaña del sitio › Productos y se comprobaron uno por uno por MCP (`ver_producto` trae `combo_de_campana`): King 6877 $379.99, N-F12002 $389.99 y 2806 $409.99 con DR-1024; Queen UP004 $259.99, Y0300300 $279.99 y 805 $289.99 con DSRSOQ; Full 6220 $159.99 con IM-2002 o T102; Full UP004 $229.99 y 801 $269.99 con First Class Full; Twin 2201 $139.99, 801 $154.99 y ML-1505 $199.99 con IM-2001 o T101 (sin ITBMS, igual que los dos PDF del jefe). Ningún combo de siempre sale más barato (comprobado con `colchones_para_cama`). La 77 dice ya cómo ofrecer el combo de la campaña. **Las cotizaciones viejas NO se tocan** («se cotizaron en su momento con el precio y se van a mantener así»): la D3 queda sin efecto y no se corre `poner_precios_de_hoy` sobre ellas.
 - **Visto después:** el carrito de la web no toma el combo (cobra cama + colchón sueltos) y Andrés decía «combos como tal no los manejamos», con el precio de la tarjeta cortado («$99.99 + ITBMS (precio de Oferta de Reye»). Pedido de la dueña: que el carrito aplique el combo, que la ficha lo sugiera y que Andrés lo sepa. En construcción (ver la entrada siguiente cuando exista).
 
+### 2026-12-09 (noche): Brian dice por qué cada venta no llega a Meta — EN PRODUCCIÓN (`2ccff80362f9`, PR #153)
+- **Pedido:** el dueño esperaba ver la compra (Purchase) en Meta a las 4:10 pm; si no aparecía, «auditoría de punta a punta». Dio el «sí» para subir a producción («suelo cuando puedas, a producción»).
+- **Hecho:** `estado_de_meta` (lectura, Gerencia o administradores) ahora dice, por cada factura reciente, si se envió y **por qué no** (sin consentimiento, sin productos, etc.), y avisa las facturas web sin pagar. Su descripción quedó bajo 260 letras: con 267 tumbó la integración continua (CI 48400563458, cancelada y relanzada).
+- **Producción (receta completa):** CI 48407426548 con staging sobre `2ccff803` (verde) → PR #153 `[skip ci]` → squash `ecdb0e54` con el SHA probado → árbol igual → Desplegar 48426410838 con `imagen_digest` `sha256:a83f900e…` y respaldo previo → CI del PR cancelada → `merge -s ours`. `/dcasa/salud` → `2ccff80362f9`, base al día y humo ok.
+- **Lo que mostró en vivo:** en 30 días, 1 venta enviada y 16 no: **14 «sin consentimiento de la persona»** (ventas de tienda de ese día sin la casilla «Anuncios en Meta» de la ficha) y 2 sin productos. No es una falla: es la regla de privacidad. Para que lleguen, la vendedora marca la casilla cuando el cliente dice que sí (pregunta 2 al abogado en META_EVENTOS.md). Con la causa encontrada, la auditoría de punta a punta no se hizo; el dueño avisó después que el evento ya apareció en Meta.
+- **Corte:** el sistema estuvo caído de 6:04 a 6:18 pm (hora de Panamá) mientras arrancaba la imagen nueva, en horario de tienda. Las próximas subidas se avisan antes y se proponen fuera del horario de la tienda.
+
 ### 2026-12-09: Oferta de Reyes Magos — lista de precios e instrucción para Claude en Chrome (solo documentos; el ERP no se tocó)
 - **Pedido:** que la web y el sistema muestren los mismos precios de Reyes (camas y combos con colchón), con una instrucción para que Claude en Chrome prepare la campaña desde la herramienta «Campaña del sitio»; y comparar con la instrucción de una compañera en aprendizaje.
 - **Hecho:** [CAMPANA_REYES_2026.md](CAMPANA_REYES_2026.md). Tiene los 24 productos (12 modelos) y los 12 combos del PDF del jefe, que coinciden con el calendario. La instrucción tiene 8 pasos: mirar, Empezar de cero, precios de campaña, fechas, 12 productos Combo de precio fijo, el texto «Combo con colchón $…» de cada cama, comprobar y publicar solo con «publica los combos». También están la tarea del 7 de enero y el espejo con la otra instrucción.
 - **Lo que se aprendió:** (1) `ver_calendario` corta los textos: la Queen 805 ($114.99) solo se ve con `ficha_de_textos`. (2) La campaña no puede rebajar un producto de tipo Combo, y en una cotización el combo cama + colchón va con la cama a precio normal (interruptor apagado). Por eso un combo con precio de publicidad solo se logra con un producto Combo de precio fijo. (3) El texto del combo de cada cama (`dcasa_combo`) no lo toca la campaña: hay que cambiarlo a mano y devolverlo. (4) Con los colchones elegidos, 5 combos (King ×3, Full UP004 y Full 801) salen más caros que comprar suelto: es aviso para Abrinay, no frena.
 - **Sigue:** pegar la instrucción en Chrome con un usuario de Gerencia. Abrinay decide los 5 combos, publicar o no los combos y las almohadas del 15 al 17. El 7 de enero: devolver los textos y archivar los combos.
 - **Juan y el conocimiento (decisión de Gerencia, 9/12):** la fecha de fin es interna; Juan dice «por tiempo limitado, hasta agotar existencias». Los precios y la existencia los saca siempre de la ficha y de la campaña, nunca del conocimiento. La entrada 77 (Reyes) se creó apagada y sin precios. Al activar la campaña se enciende y se apagan para siempre la 72, 74 y 76 (Full 6220 del Día de las Madres) y la **73** («la King de $109.99 del anuncio», que con Reyes chocaría con los $99.99). Los dos combos del Día de las Madres terminaron el 9/12 (dueño): Chrome los archiva (PASO 6B) y se apaga también la 69. PASO 1 de Chrome: campaña anterior «Día de las madres» (27–30/11) terminada y sin productos marcados; los 24 precios normales cuadran; CSOK-10 y DSRSOQ en 0 y sin publicar, IM-2002 con 2 e IM-2001 con 12; el formulario de un producto Combo no muestra impuestos (normal: el ITBMS lo lleva cada pieza). **Cambio de plan (tarde):** sin productos combo (el error del Día de las Madres: amarran cama y colchón y hay que archivarlos). Chrome borró los 7 «COMBO REYES» y las 9 opciones «Reyes ·» que alcanzó a crear, no hizo el PASO 6 y archivó los dos combos del Día de las Madres; las 24 camas quedaron en la campaña con su precio (descuentos de 6,3 % a 36,4 %), nombre y frase puestos, sin fechas: «lista para activar». Comprobado por MCP: no queda ningún «COMBO REYES» ni «DÍA DE LAS MADRES». Propuesto (espera el «sí»): «colchón del combo» y «precio del combo» por cama en la campaña; y para 5 combos del PDF más caros que las piezas sueltas, cambiar el colchón (DR-1024 en King, First Class Full en Full UP004 y 801) o dejarlos al precio de las piezas. **Activada (2:08 p. m., por la persona que lleva el sistema):** Desde 9/12 Hasta 6/1/2027, «Activa ahora»; /promociones ya muestra las 24 camas con su precio de Reyes y el normal tachado (comprobado con curl). Juan: la 77 se encendió sin precios ni colchón por combo (el combo lo cotiza una vendedora hasta que la campaña sepa ponerle precio) y se apagaron para siempre la 69, 72, 73, 74 y 76. Visto de paso: /promociones muestra los 3 textos viejos «Combo con colchón $339.99 / $349.99 / $339.99» de tres King (no cuadran ni con el PDF ni con lo que cobra el sistema), y Brian por MCP (`ver_producto`, `buscar_productos`) da el precio de lista, no el de campaña (Juan y la cotización sí dan el de Reyes). **Combos sin productos (misma tarde):** encendido «La campaña también rebaja los combos» (cama de Reyes + colchón a su precio en combo) y mensaje a las vendedoras con la tabla del precio del colchón para que el combo quede en el precio de Reyes (CAMPANA_REYES_2026 §7, colchones de la opción B). Nada que desplegar para vender. Sigue: construir «colchón del combo» y «precio del combo» por cama en la campaña (rama, pruebas, revisión aparte, capturas y «sí»). **Conocimiento limpio de precios a mano:** la 33 (camarote triple) y la 39 (825Q) quedaron sin precio (la herramienta lo da); revisadas sin choque con Reyes la 10, 19, 20 (servidor público 20 %, no se acumula), 63 (envío gratis) y 71 (bolitas). Almohadas del 15 al 17: punto 8 del mensaje a las vendedoras (ALMOHADA-001, 96 en existencia, a precio 0 con clave de Gerencia). Abierto para el jefe: si un servidor público puede escoger su 20 % sobre el precio normal en vez del de Reyes (la Queen Y0300300 negra le quedaría en $103.99 contra $109.99 de Reyes), y las piezas del calendario con precios de antes (§3.4). Chrome vació el «Combo (texto del Excel)» de 6877KBE, N-F12002-K-BR y LTSC-01-2806-K-BK (comprobado en la web: ninguna cama de Reyes muestra combo). Ojo: un agente de Chrome puede repetir de memoria un estado viejo (dijo «Terminada» con la campaña activa); se comprueba en la web pública, no se le cree. Lección: antes de encender una oferta, buscar en el conocimiento (`ver_conocimiento` con «$») las notas con precio escrito a mano de los productos de la oferta.
+
+### 2026-12-08 (noche): campaña «Oferta de Reyes Magos» en el Calendario de Marketing (12 piezas en borrador; el ERP no se tocó)
+- **Qué pidió la dueña:** diseñar la campaña «¡Los Reyes Magos y el Niño Jesús se acercan ya!» (9 dic – 6 ene) de los PDF de los jefes, con buenos ganchos, «que genere ruido, bulla y se convierta en ventas»; mínimo 2 reels, 2 carruseles y 2 posts, fotos reales del sistema, camas variadas, fondos desenfocados, animación y zona segura. Aprobó guiones, voces y costos. **Todo queda como borrador sin programar: «Yo lo programo y yo lo publico… es mi decisión publicar».** No se llamó `programar_publicacion` ni `programar_lo_aprobado`; `ver_cola` confirma que ninguna de las 12 está en la cola.
+- **Las 12 publicaciones (proyecto «Reyes Magos 2026» en la galería), con la fecha y hora sugeridas:** C1 lanzamiento, los 4 reyes y sus camas (`p6cadafcae98d`, 9 dic 12:30) · R1 «Llegan los Reyes» King/Queen/Full/Twin (`pe4ac41b4aa94`, 9 dic 19:30) · P1 King por menos de $100 (`pd8cb81ae3c67`, 10 dic 10:00) · C2 King y Queen (`p7c4bd99cbba1`, 12 dic 10:30) · P2 «Tu décimo rinde como oro», aviso de los combos (`p86f7c56ef137`, 14 dic 18:30) · R2 combos + 2 almohadas (`p6ce1e4db837b`, 15 dic 18:00) · C3 combos de Reyes (`p40bb0f4d3f03`, 16 dic 12:30) · P3 hoy cierra la oferta relámpago (`pea733573e667`, 17 dic 10:00) · C4 Full y Twin (`p4517bc15ca97`, 18 dic 18:30) · R3 «El Niño Jesús», Twin (`p451164b0c262`, 22 dic 18:00) · P4 los Reyes se despiden (`pf0defe8e7a1f`, 2 ene 10:00) · R4 «Mañana es Día de Reyes» (`pdb30e5e4ed67`, 5 ene 18:00). Cada una con texto, gancho (`forma_gancho`), hashtags, guion en el formato de la agencia y `nota_interna`; los reels con su portada.
+- **Dos correcciones de la dueña, aplicadas en pantalla, voz y textos:** (1) todo precio dice **«costaba $X → te queda en $Y»** («la gente tiene que entender que te costaba tanto y ahora te queda en tanto»); (2) **«precio de Reyes» no se entiende**: se dice **«Oferta de Reyes Magos»** y el gancho nombra a los Reyes Magos («tiene que quedar muy claro que es con este propósito»).
+- **Reels:** voz de Emma, música de la biblioteca, efectos colocados a mano. Los cuatro medidos con `medir_voz.py`: voz entera (en el R4 el script marcó un «corte» en «La Queen:» que era un falso parecido con «La Full:»; correlación 0,91 en su sitio). **Costo:** voces ≈ $1,33 en tres rondas (la última, con «Oferta de Reyes Magos», ≈ $0,56) + música $0,06; diseños, renders y portadas, gratis.
+- **Esperan a la dueña:** revisar y programar las 12; **cargar los precios de Reyes en el ERP antes del 9 dic** (hoy el ERP tiene los de siempre: el «costaba» de las piezas es el precio actual del sistema y el «te queda» sale del PDF); decidir qué hace con las publicaciones ya programadas que dicen precios de antes (14 dic `pe74e33969189`, 23 dic `p1f589fd4d178`, 29 dic `pf59929a502ca`, 31 dic `85c5383201ee` y `pfd39c381d432`); el horario de la tienda del cierre solo llega al 23 dic; los combos no tienen precio «antes» (se anuncian sin tachado); la Full 6220 cuesta $79,99 en beige y gris oscuro y $99,99 en gris claro y rosada (en el C4 el «costaba» va como rango, $79,99–$99,99); las fotos de la Twin salen del sitio web. El calendario avisa que esos precios no están en su catálogo: es esperado (vienen del PDF).
 
 ### 2026-12-08 (tarde): el conocimiento de Juan por Brian y el MCP — EN PRODUCCIÓN (`31f767f7f5a5`, PR #152)
 - **Pedido:** «que la herramienta MCP de gerencia o administración pueda añadir y actualizar conocimiento; todo lo del conocimiento vía MCP, así como en Baby Caleb, o a través de Brian».
