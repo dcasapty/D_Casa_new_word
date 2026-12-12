@@ -30,3 +30,4 @@ from . import test_revision5_enlace
 from . import test_revision5_carrito
 from . import test_revision5_cobro
 from . import test_revision5_fuzz
+from . import test_sin_envio
