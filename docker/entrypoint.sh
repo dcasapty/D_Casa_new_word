@@ -75,7 +75,7 @@
 #   DCASA_ALERTA_TELEGRAM 0 apaga el aviso por Telegram de disco/memoria/base (queda en el log).
 #   DCASA_ALERTA_DISCO_PCT / DCASA_ALERTA_MEMORIA_PCT  % de disco y de memoria real del contenedor
 #                         a partir del cual se avisa (sin variable: 80 y 90, en el módulo).
-#   DCASA_ALERTA_BASE_GB  GB de base a partir de los cuales se avisa (sin variable: 0.7).
+#   DCASA_ALERTA_BASE_GB  GB de base a partir de los cuales se avisa (sin variable: 4).
 #   DCASA_ALERTA_SILENCIO_H  horas sin repetir el mismo aviso por Telegram (sin variable: 24).
 #   ODOO_LOG_LEVEL        nivel de log de Odoo; sin variable: «warn» en producción, «info» en staging.
 #   ODOO_LOG_HANDLER      «logger:NIVEL,…»; por defecto werkzeug a WARNING y las métricas de

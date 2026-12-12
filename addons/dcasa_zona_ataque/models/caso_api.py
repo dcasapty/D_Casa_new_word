@@ -67,6 +67,11 @@ _logger = logging.getLogger(__name__)
 LIMITE_COLA = 200
 LIMITE_COLA_POR_DEFECTO = 100
 MAX_CASOS_EN_LA_COLA = 3000
+# Lo que ``za_cola`` lee de cada caso abierto para filtrar y ordenar (y lo que usan sus cálculos): el resto de las
+# columnas del caso solo se trae para las filas de la página.
+CAMPOS_DE_LA_COLA = ('abierto', 'etapa', 'motivo_ingreso', 'persona_id', 'reclamado_por', 'reclamado_hasta',
+                     'espera_persona', 'pasado_en', 'partner_id', 'lead_id', 'conversacion_id',
+                     'conversacion_oficial_id')
 LIMITE_HILO = 100
 LIMITE_HILO_POR_DEFECTO = 50
 MAX_NOTA = 300
@@ -296,11 +301,18 @@ class ZaCasoApi(models.Model):
             filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'por_escribir'
         if filtro not in R.FILTROS_DE_LA_COLA:
             raise UserError(self.env._('Ese filtro no existe. Los que hay: %s.', ', '.join(R.FILTROS_DE_LA_COLA)))
-        abiertos = self.sudo().search([('abierto', '=', True)], limit=MAX_CASOS_EN_LA_COLA)
+        # Solo las columnas con que se filtra y se ordena: el resto (que solo pinta la página) se trae para las filas de
+        # la página, no para los miles de casos.
+        abiertos = self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA, limit=MAX_CASOS_EN_LA_COLA)
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
         puntos = {c.id: c.puntuacion for c in abiertos}
-        ya_escrito = self._za_ya_escrito_en(abiertos, ahora)
+        ya_escrito_de = self._za_ya_escrito_en(abiertos, ahora)
+        # Cada caso se pregunta UNA vez (antes tres: «por escribir», «ya escritos» y el orden).
+        escritos = {c.id: ya_escrito_de(c) for c in abiertos}
+
+        def ya_escrito(caso):
+            return escritos[caso.id]
         por_filtro = {
             'mios': lambda c: c.persona_id == usuario or (c.reclamado_por == usuario and c.reclamado_hasta
                                                            and c.reclamado_hasta > ahora),

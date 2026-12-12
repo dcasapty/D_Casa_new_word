@@ -19,6 +19,7 @@ from psycopg2.errors import UniqueViolation
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
+from odoo.addons.dcasa_conversaciones.models.res_partner import ResPartner
 from odoo.exceptions import UserError
 from odoo.fields import Domain
 
@@ -29,6 +30,10 @@ _logger = logging.getLogger(__name__)
 
 CANAL_QR = Q.CANAL_QR
 MOTIVO_EN_EL_LIBRO = 'zona'   # el motivo del libro de primeros mensajes (dcasa.primer.contacto)
+# Lo que la cola lee de cada cotización o apartado: solo estas columnas se traen de la base al buscarlas.
+# La regla de «ya compró» que ``_za_precargar_la_pagina`` repite de golpe; si alguien la reemplaza, no se usa el atajo.
+REGLA_DE_YA_COMPRO = ResPartner._dcasa_conv_ya_compro
+CAMPOS_DE_LA_COTIZACION = ('name', 'state', 'amount_total', 'validity_date', 'opportunity_id', 'partner_id')
 
 
 class ZaCaso(models.Model):
@@ -100,7 +105,9 @@ class ZaCaso(models.Model):
 
     # --- Calculados -----------------------------------------------------------------------------------
     temperatura = fields.Selection(related='lead_id.dcasa_temperatura', string='Temperatura')
-    cotizacion_id = fields.Many2one('sale.order', 'Cotización abierta', compute='_compute_valor')
+    # (Lo que la cola mira en TODOS los casos abiertos se calcula aparte de lo que solo pinta la página: ver
+    # ``_compute_cotizacion_y_puntos`` y ``_compute_valor``.)
+    cotizacion_id = fields.Many2one('sale.order', 'Cotización abierta', compute='_compute_cotizacion_y_puntos')
     cotizacion_total = fields.Float('Valor cotizado', compute='_compute_valor', digits=(12, 2))
     cotizacion_cantidad = fields.Float('Piezas cotizadas', compute='_compute_valor')
     cotizacion_vence = fields.Selection(
@@ -108,11 +115,11 @@ class ZaCaso(models.Model):
         help='Si la cotización abierta vence hoy o mañana (hora de Panamá): sube en el orden de la cola '
              '(Ajustes de la Zona › peso de «la cotización vence hoy o mañana»). Vacío si vence después o no tiene '
              'fecha.')
-    apartado_id = fields.Many2one('sale.order', 'Apartado', compute='_compute_valor')
-    ultima_interaccion = fields.Datetime('Última interacción', compute='_compute_interaccion')
-    espera_respuesta = fields.Boolean('El cliente contestó y espera', compute='_compute_interaccion')
+    apartado_id = fields.Many2one('sale.order', 'Apartado', compute='_compute_cotizacion_y_puntos')
+    ultima_interaccion = fields.Datetime('Última interacción', compute='_compute_ultima_interaccion')
+    espera_respuesta = fields.Boolean('El cliente contestó y espera', compute='_compute_espera_respuesta')
     puntuacion = fields.Float(
-        'Puntuación de la cola', compute='_compute_puntuacion', digits=(8, 3),
+        'Puntuación de la cola', compute='_compute_cotizacion_y_puntos', digits=(8, 3),
         help='Mezcla lo cotizado (o el carrito) y el interés, contra lo más alto de los casos que se miran juntos.')
     se_puede_escribir = fields.Boolean('Se puede escribir por el QR', compute='_compute_contacto')
     por_que_no_escribir = fields.Char('Por qué no', compute='_compute_contacto')
@@ -239,14 +246,19 @@ class ZaCaso(models.Model):
             return {}
         Orden = self.env['sale.order'].sudo()
         hoy = self.env['dcasa.reparto']._hoy()
-        leads, partners = self.lead_id.ids, self.partner_id.commercial_partner_id.ids
+        fichas = self.partner_id
+        fichas.fetch(['commercial_partner_id'])   # solo esa columna de las fichas, no las cien de ``res.partner``
+        leads, partners = self.lead_id.ids, fichas.commercial_partner_id.ids
         dominio = Domain('state', 'in', ('draft', 'sent')) & Domain('locked', '=', False) \
             & Domain('amount_total', '>', 0) \
             & (Domain('validity_date', '=', False) | Domain('validity_date', '>=', hoy))
         suyas = Domain('partner_id', 'child_of', partners)
         if leads:
             suyas |= Domain('opportunity_id', 'in', leads)
-        ordenes = Orden.search(dominio & suyas, order='id desc', limit=max(len(self) * 5, 50))
+        # Solo se traen las columnas que la cola mira: sin decirlo, el primer ``orden.amount_total`` leía TODAS las de
+        # ``sale.order`` (más de cien) de hasta mil cotizaciones.
+        ordenes = Orden.search_fetch(dominio & suyas, CAMPOS_DE_LA_COTIZACION, order='id desc',
+                                     limit=max(len(self) * 5, 50))
         return self._primera_orden_de_cada_caso(ordenes)
 
     def _primera_orden_de_cada_caso(self, ordenes):
@@ -254,20 +266,31 @@ class ZaCaso(models.Model):
         la de su oportunidad o la de su cliente (la ficha comercial). Es lo mismo que recorrer las órdenes por cada
         caso, pero con un solo recorrido de las órdenes y uno de los casos: con miles de casos y cientos de
         cotizaciones, lo de antes (casos × órdenes, cuatro veces por cada vez que se abre la cola) tardaba segundos de
-        procesador con la pantalla de la Zona pidiéndolo cada 20 segundos."""
+        procesador con la pantalla de la Zona pidiéndolo cada 20 segundos. Los datos de casos y órdenes se leen de
+        golpe (``read``) en vez de caso por caso."""
+        if not self or not ordenes:
+            return {}
+        de_orden = {fila['id']: fila for fila in ordenes.read(['opportunity_id', 'partner_id'], load=None)}
+        de_caso = {fila['id']: fila for fila in self.read(['lead_id', 'partner_id'], load=None)}
+        fichas = {fila['partner_id'] for fila in de_orden.values()} | {fila['partner_id'] for fila in de_caso.values()}
+        comercial = {fila['id']: fila['commercial_partner_id'] for fila in
+                     self.env['res.partner'].sudo().browse(sorted(f for f in fichas if f)).read(
+                         ['commercial_partner_id'], load=None)}
         por_oportunidad, por_cliente = {}, {}
         for posicion, orden in enumerate(ordenes):
-            if orden.opportunity_id:
-                por_oportunidad.setdefault(orden.opportunity_id.id, (posicion, orden))
-            por_cliente.setdefault(orden.partner_id.commercial_partner_id.id, (posicion, orden))
+            fila = de_orden[orden.id]
+            if fila['opportunity_id']:
+                por_oportunidad.setdefault(fila['opportunity_id'], (posicion, orden))
+            por_cliente.setdefault(comercial.get(fila['partner_id'], False), (posicion, orden))
         salida = {}
-        for caso in self:
-            candidatas = [por_cliente.get(caso.partner_id.commercial_partner_id.id)]
-            if caso.lead_id:
-                candidatas.append(por_oportunidad.get(caso.lead_id.id))
+        for caso_id in self._ids:
+            fila = de_caso[caso_id]
+            candidatas = [por_cliente.get(comercial.get(fila['partner_id'], False))]
+            if fila['lead_id']:
+                candidatas.append(por_oportunidad.get(fila['lead_id']))
             candidatas = [candidata for candidata in candidatas if candidata]
             if candidatas:
-                salida[caso.id] = min(candidatas, key=lambda candidata: candidata[0])[1]
+                salida[caso_id] = min(candidatas, key=lambda candidata: candidata[0])[1]
         return salida
 
     def _apartados(self):
@@ -282,20 +305,85 @@ class ZaCaso(models.Model):
         if self.lead_id:
             suyas |= Domain('opportunity_id', 'in', self.lead_id.ids)
         dominio = Domain('state', 'in', ('sent', 'sale')) & Domain('dcasa_apartado_vence', '>=', hoy) & suyas
-        ordenes = Orden.search(dominio, order='dcasa_apartado_vence, id', limit=max(len(self) * 5, 50)).filtered(
-            lambda orden: not orden._dcasa_apartado_reclamado())
+        ordenes = Orden.search_fetch(
+            dominio, CAMPOS_DE_LA_COTIZACION + ('dcasa_apartado_vence',), order='dcasa_apartado_vence, id',
+            limit=max(len(self) * 5, 50)).filtered(lambda orden: not orden._dcasa_apartado_reclamado())
         return self._primera_orden_de_cada_caso(ordenes)
 
-    @api.depends('lead_id', 'partner_id', 'etapa')
-    def _compute_valor(self):
+    @api.private
+    def _za_asignar_por_valor(self, campo, valores):
+        """Pone ``campo`` a los casos de ``self`` de un golpe por cada valor DISTINTO (``valores``: ``{caso.id:
+        valor}``; en un Many2one, el id o ``False``) y no caso por caso: en una página de la cola casi todos los casos
+        valen lo mismo (sin cotización, sin apartado, la misma temperatura) y cada ``caso.campo = valor`` suelto
+        cuesta unos 50 microsegundos, que con 2,000 casos y varios campos eran 200 milisegundos de cada vuelta."""
+        por_valor = {}
+        for caso_id in self._ids:
+            por_valor.setdefault(valores[caso_id], []).append(caso_id)
+        for valor, ids in por_valor.items():
+            self.browse(ids)[campo] = valor
+
+    @api.private
+    def _za_piezas_por_orden(self, orden_ids):
+        """``{orden.id: piezas}``: la suma de las cantidades de las líneas de producto (sin secciones ni notas) de cada
+        orden, en una sola búsqueda y sumadas en el mismo orden que ``orden.order_line`` (el decimal de siempre)."""
+        piezas = dict.fromkeys(orden_ids, 0.0)
+        if not piezas:
+            return piezas
+        lineas = self.env['sale.order.line'].sudo().search_fetch(
+            [('order_id', 'in', list(piezas))], ['order_id', 'product_uom_qty', 'display_type'],
+            order='order_id, sequence, id')
+        for linea in lineas:
+            if not linea.display_type:
+                piezas[linea.order_id.id] += linea.product_uom_qty
+        return piezas
+
+    @api.private
+    def _za_temperaturas(self):
+        """``{caso.id: temperatura del CRM de su oportunidad}`` (``False`` si no tiene oportunidad o temperatura)."""
+        leads = {fila['id']: fila['dcasa_temperatura'] for fila in
+                 self.lead_id.sudo().read(['dcasa_temperatura'], load=None)}
+        return {fila['id']: leads.get(fila['lead_id'], False) for fila in self.read(['lead_id'], load=None)}
+
+    @api.depends('lead_id', 'partner_id', 'etapa', 'lead_id.dcasa_temperatura')
+    def _compute_cotizacion_y_puntos(self):
+        """La cotización abierta, el apartado y la puntuación de cada caso. Es lo que la cola mira en TODOS los casos
+        abiertos (los filtros y el orden), así que va aparte de lo que solo pinta la página (``_compute_valor``) y se
+        calcula con una búsqueda de cotizaciones, una de apartados, una de líneas y una de temperaturas para todo el
+        grupo, sin pasar por el ORM caso por caso: con 2,000 casos abiertos, esto y ``espera_respuesta`` eran casi
+        todo el medio segundo que costaba cada vuelta de la cola. La puntuación sigue midiéndose contra lo más alto
+        del grupo que se calcula junto (``reglas.puntuaciones``)."""
+        ajustes = self.env['dcasa.za.ajustes'].obtener()
         cotizaciones = self._cotizaciones_abiertas()
         apartados = self._apartados()
         hoy = self.env['dcasa.reparto']._hoy()
+        piezas = self._za_piezas_por_orden({orden.id for orden in cotizaciones.values()})
+        temperaturas = self._za_temperaturas()
+        filas = []
+        for caso_id in self._ids:
+            orden = cotizaciones.get(caso_id)
+            filas.append({
+                'id': caso_id, 'temperatura': temperaturas[caso_id],
+                'valor': orden.amount_total if orden else 0.0,
+                'cantidad': piezas[orden.id] if orden else 0.0,
+                # la cotización que vence hoy o mañana sube (el peso es un ajuste; 0 = no cuenta)
+                'vence_pronto': bool(orden and R.vence_pronto(orden.validity_date, hoy))})
+        puntos = R.puntuaciones(filas, ajustes.peso_valor, ajustes.peso_interes, ajustes.peso_vence_pronto)
+        self._za_asignar_por_valor('puntuacion', {caso_id: puntos.get(caso_id, 0.0) for caso_id in self._ids})
+        self._za_asignar_por_valor(
+            'cotizacion_id', {caso_id: cotizaciones[caso_id].id if caso_id in cotizaciones else False
+                              for caso_id in self._ids})
+        self._za_asignar_por_valor(
+            'apartado_id', {caso_id: apartados[caso_id].id if caso_id in apartados else False
+                            for caso_id in self._ids})
+
+    @api.depends('cotizacion_id', 'apartado_id')
+    def _compute_valor(self):
+        """Lo que vale lo que el caso tiene en juego, de la cotización abierta o del apartado (ya calculados juntos
+        en ``_compute_cotizacion_y_puntos``). Solo lo pide la página de la cola."""
+        hoy = self.env['dcasa.reparto']._hoy()
         for caso in self:
-            orden = cotizaciones.get(caso.id)
-            apartado = apartados.get(caso.id)
-            caso.cotizacion_id = orden
-            caso.apartado_id = apartado
+            orden = caso.cotizacion_id
+            apartado = caso.apartado_id
             caso.cotizacion_vence = (R.vence_pronto(orden.validity_date, hoy) or False) if orden else False
             # Lo que vale lo que tiene en juego: la cotización o el apartado, el que sea más grande.
             base = max((o for o in (orden, apartado) if o), key=lambda o: o.amount_total, default=None)
@@ -305,29 +393,24 @@ class ZaCaso(models.Model):
 
     @api.depends('conversacion_id.ultimo_mensaje_autor', 'conversacion_id.ultima_actividad',
                  'conversacion_oficial_id.ultimo_mensaje_cliente', 'pasado_en')
-    def _compute_interaccion(self):
+    def _compute_ultima_interaccion(self):
         for caso in self:
             qr, oficial = caso.conversacion_id.sudo(), caso.conversacion_oficial_id.sudo()
             momentos = [m for m in (qr.ultima_actividad, oficial.ultimo_mensaje_cliente, caso.pasado_en) if m]
             caso.ultima_interaccion = max(momentos) if momentos else False
-            caso.espera_respuesta = bool(caso.abierto and qr and qr.ultimo_mensaje_autor == 'cliente')
 
-    @api.depends('lead_id.dcasa_temperatura')
-    def _compute_puntuacion(self):
-        ajustes = self.env['dcasa.za.ajustes'].obtener()
-        cotizaciones = self._cotizaciones_abiertas()
-        hoy = self.env['dcasa.reparto']._hoy()
-        filas = [{'id': caso.id, 'temperatura': caso.lead_id.sudo().dcasa_temperatura,
-                  'valor': cotizaciones[caso.id].amount_total if caso.id in cotizaciones else 0.0,
-                  'cantidad': sum(lin.product_uom_qty for lin in cotizaciones[caso.id].order_line
-                                  if not lin.display_type) if caso.id in cotizaciones else 0.0,
-                  # la cotización que vence hoy o mañana sube (el peso es un ajuste; 0 = no cuenta)
-                  'vence_pronto': bool(caso.id in cotizaciones
-                                       and R.vence_pronto(cotizaciones[caso.id].validity_date, hoy))}
-                 for caso in self]
-        puntos = R.puntuaciones(filas, ajustes.peso_valor, ajustes.peso_interes, ajustes.peso_vence_pronto)
-        for caso in self:
-            caso.puntuacion = puntos.get(caso.id, 0.0)
+    @api.depends('conversacion_id.ultimo_mensaje_autor', 'conversacion_id.ultima_actividad',
+                 'conversacion_oficial_id.ultimo_mensaje_cliente', 'pasado_en')
+    def _compute_espera_respuesta(self):
+        """Si el cliente contestó y espera. La cola lo mira en todos los casos abiertos: se lee de golpe y se asigna por
+        grupos (sí / no), no caso por caso."""
+        autores = {fila['id']: fila['ultimo_mensaje_autor'] for fila in
+                   self.conversacion_id.sudo().read(['ultimo_mensaje_autor'], load=None)}
+        casos = {fila['id']: fila for fila in self.read(['abierto', 'conversacion_id'], load=None)}
+        self._za_asignar_por_valor('espera_respuesta', {
+            caso_id: bool(fila['abierto'] and fila['conversacion_id']
+                          and autores.get(fila['conversacion_id']) == 'cliente')
+            for caso_id, fila in casos.items()})
 
     @api.depends('etapa', 'conversacion_id.ultimo_mensaje_cliente', 'conversacion_oficial_id.ultimo_mensaje_cliente',
                  'volvio_oficial_en')
@@ -356,6 +439,33 @@ class ZaCaso(models.Model):
         es para quien quiso comprar y nunca compró."""
         self.ensure_one()
         return bool(self.partner_id) and self.partner_id.sudo()._dcasa_conv_ya_compro()
+
+    @api.private
+    def _za_precargar_la_pagina(self, memoria):
+        """Trae de UNA vez lo que ``_freno_de_la_ficha`` pregunta de cada caso de ``self`` (una página de la cola): las
+        fichas de cada cliente (la del caso, la de su oportunidad, la de cada chat y sus fichas comerciales) y quiénes
+        ya compraron (en ``memoria``, la de ``_freno_de_la_ficha``). Sin esto cada fila hacía su consulta de fichas y su
+        consulta de facturas (100 filas = 200 consultas). Lo de las facturas es la misma regla de
+        ``res.partner._dcasa_conv_ya_compro`` (factura de cliente publicada y pagada de la ficha comercial), de golpe;
+        una prueba vigila que den lo mismo (si esa regla cambia, cambia aquí también). Solo con varios casos: uno solo
+        sigue preguntando por ``_ya_compro``."""
+        fichas = (self.partner_id | self.lead_id.partner_id | self.conversacion_oficial_id.partner_id
+                  | self.conversacion_id.partner_id).sudo()
+        (fichas | fichas.commercial_partner_id).fetch()
+        if type(self.env['res.partner'])._dcasa_conv_ya_compro is not REGLA_DE_YA_COMPRO:
+            return   # otro módulo (o una prueba) cambió la regla: se pregunta caso por caso, como siempre
+        propias = self.partner_id.sudo().filtered(lambda ficha: ('compro', ficha.id) not in memoria)
+        if not propias:
+            return
+        comerciales = {ficha.id: ficha.commercial_partner_id.id for ficha in propias}
+        filas = self.env['account.move'].sudo()._read_group(
+            [('move_type', '=', 'out_invoice'), ('state', '=', 'posted'),
+             ('payment_state', 'in', ('paid', 'in_payment')),
+             ('commercial_partner_id', 'in', sorted(set(comerciales.values())))],
+            ['commercial_partner_id'])
+        pagaron = {comercial.id for (comercial,) in filas}
+        for ficha_id, comercial_id in comerciales.items():
+            memoria[('compro', ficha_id)] = comercial_id in pagaron
 
     def _es_del_equipo(self, equipo=None):
         """¿El cliente del caso es del equipo (usuario, empleado o empresa propia)? A ellos no se les escribe."""
@@ -403,6 +513,8 @@ class ZaCaso(models.Model):
         # (lo del equipo y lo de quién ya compró se pregunta una vez, no por caso)
         memoria = {} if memoria is None else memoria
         salida = {}
+        if len(self) > 1 and not za.pausada:   # con un solo caso no hay nada que ahorrar
+            self._za_precargar_la_pagina(memoria)   # las fichas y quién ya compró, de todos a la vez
         for caso in self:
             if caso.etapa not in R.ETAPAS_ABIERTAS:
                 salida[caso.id] = (False, self.env._('El caso ya está cerrado.'), False)

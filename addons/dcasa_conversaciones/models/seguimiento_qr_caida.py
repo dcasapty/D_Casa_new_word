@@ -28,6 +28,7 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 from .avisos_texto import armar
+from .cliente_worker import TIMEOUT_VIGILANTE
 from .mensaje import MAX_INTENTOS
 from .seguimiento_qr import CANAL_QR
 
@@ -72,9 +73,12 @@ class DcasaJuanAjustesCaidaQr(models.Model):
 
     @api.model
     def _cron_vigilar_conexion_qr(self):
-        """Cada minuto (ver el cron). Nunca falla: un error aquí no puede dejar al cron en rojo cada minuto."""
+        """Cada minuto (ver el cron). Nunca falla: un error aquí no puede dejar al cron en rojo cada minuto ni dejar la
+        transacción rota para los demás crons (por eso va en su propio punto de guardado). El Worker se le pregunta
+        con un tiempo máximo corto (``TIMEOUT_VIGILANTE``): este cron corre en el único hilo de crons."""
         try:
-            return self.obtener()._vigilar_conexion_qr()
+            with self.env.cr.savepoint():
+                return self.obtener()._vigilar_conexion_qr()
         except Exception:   # noqa: BLE001
             _logger.exception('Juan: falló la vigilancia de la conexión del WhatsApp de seguimiento.')
             return None
@@ -85,7 +89,7 @@ class DcasaJuanAjustesCaidaQr(models.Model):
         Si el Worker no contesta, ``consultado`` queda en falso: para el aviso eso es «no salen mensajes»."""
         if not self.env['dcasa.juan.cliente'].configurado():
             return None
-        return self.env['dcasa.conversacion']._dcasa_qr_estado()
+        return self.env['dcasa.conversacion']._dcasa_qr_estado(timeout=TIMEOUT_VIGILANTE)
 
     @api.private
     def _vigilar_conexion_qr(self, estado=None, ahora=None):
