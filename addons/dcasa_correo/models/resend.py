@@ -11,6 +11,11 @@ Reglas que no se rompen:
   un ``RuntimeError`` cuyo texto empieza con ``DCASA_REINTENTAR:`` (temporal: 429, 5xx, sin red) o
   ``DCASA_NO_ENVIADO:`` (la política no lo dejó salir; no se llama a Resend).
 * Las direcciones de las personas no van al log: solo el Message-Id y el id que devuelve Resend.
+* El logo normalmente viaja como imagen enlazada (``<img src="https://dcasapty.com/…/logo_correo.png">``). Con el
+  ajuste «Logo dentro del correo» (apagado de fábrica) viaja ADEMÁS dentro del correo (``incrustar_logo``): los
+  programas de correo que no cargan imágenes de afuera (Outlook, Gmail con «preguntar antes de mostrar imágenes»,
+  Apple Mail con privacidad) igual lo muestran, porque ya no es una imagen de afuera. Si Resend rechazara el correo
+  así, se manda una vez más con el logo enlazado: el logo nunca deja sin factura a un cliente.
 """
 import base64
 import hashlib
@@ -32,6 +37,7 @@ PREFIJO_NO_ENVIADO = 'DCASA_NO_ENVIADO:'
 CABECERAS_QUE_VIAJAN = ('References', 'In-Reply-To')
 _CORREO_EN_TEXTO = re.compile(r'[^\s<>"\'@,;:]+@[^\s<>"\'@,;:]+')
 MAX_DETALLE = 300
+NOMBRE_LOGO = 'logo-dcasa.png'
 
 
 def _normal(direccion):
@@ -92,6 +98,20 @@ def mensaje_a_resend(message, smtp_to_list, remitente, nombre, responder_a):
     if cabeceras:
         datos['headers'] = cabeceras
     return datos
+
+
+def incrustar_logo(datos, url, contenido, cid):
+    """El mismo JSON, con el logo DENTRO del correo: cada ``<img src="url">`` pasa a ``src="cid:…"`` y la imagen
+    viaja como adjunto en línea (``content_id``). ``datos`` no se toca; si el HTML no trae ese logo, se devuelve igual
+    (sin adjunto)."""
+    html = datos.get('html') or ''
+    nuevo = html.replace(f'src="{url}"', f'src="cid:{cid}"') if url else html
+    if nuevo == html:
+        return datos
+    adjuntos = list(datos.get('attachments') or [])
+    adjuntos.append({'filename': NOMBRE_LOGO, 'content': base64.b64encode(contenido).decode('ascii'),
+                     'content_type': 'image/png', 'content_id': cid})
+    return {**datos, 'html': nuevo, 'attachments': adjuntos}
 
 
 def _cuerpos(message):
@@ -165,8 +185,10 @@ class SesionResend:
     from_filter = None
     mail_server_name = 'Resend'
 
-    def __init__(self, clave, config, correos_internos=()):
+    def __init__(self, clave, config, correos_internos=(), logo=None):
         self.__clave = clave
+        # ``(url, bytes, cid)`` del logo a incrustar, o None (de fábrica: el logo solo va enlazado).
+        self.logo = logo
         self.remitente = config['remitente']
         self.nombre = config['nombre']
         self.responder_a = config['responder_a']
@@ -194,13 +216,16 @@ class SesionResend:
             'Idempotency-Key': idempotencia(message['Message-Id'], smtp_to_list),
             'User-Agent': 'dcasa-odoo',
         }
-        try:
-            respuesta = requests.post(URL_RESEND, json=datos, timeout=TIEMPO, headers=cabeceras)
-        except (requests.Timeout, requests.ConnectionError) as error:
-            raise RuntimeError(f'{PREFIJO_REINTENTAR} Resend no respondió ({type(error).__name__}).') from None
-        except requests.RequestException as error:
-            raise RuntimeError(f'No se pudo llamar a Resend ({type(error).__name__}).') from None
+        con_logo = incrustar_logo(datos, *self.logo) if self.logo else datos
+        respuesta = self._publicar(con_logo, cabeceras)
         estado = getattr(respuesta, 'status_code', 0) or 0
+        if con_logo is not datos and 400 <= estado < 500 and estado != 429:
+            # Resend no aceptó el correo con el logo dentro: se manda otra vez, con el logo enlazado como siempre.
+            # Otra clave de idempotencia: con la misma y otro cuerpo, Resend contestaría 409.
+            _logger.warning('DCASA_CORREO Resend rechazó el logo incrustado (%s): sale con el logo enlazado', estado)
+            otras = {**cabeceras, 'Idempotency-Key': cabeceras['Idempotency-Key'] + '-sin-logo-incrustado'}
+            respuesta = self._publicar(datos, otras)
+            estado = getattr(respuesta, 'status_code', 0) or 0
         if 200 <= estado < 300:
             try:
                 resend_id = (respuesta.json() or {}).get('id')
@@ -213,3 +238,12 @@ class SesionResend:
         if clasificar_error(estado) == 'temporal':
             raise RuntimeError(f'{PREFIJO_REINTENTAR} Resend respondió {estado}: {detalle}')
         raise RuntimeError(f'Resend no aceptó el correo ({estado}): {detalle}')
+
+    @staticmethod
+    def _publicar(datos, cabeceras):
+        try:
+            return requests.post(URL_RESEND, json=datos, timeout=TIEMPO, headers=cabeceras)
+        except (requests.Timeout, requests.ConnectionError) as error:
+            raise RuntimeError(f'{PREFIJO_REINTENTAR} Resend no respondió ({type(error).__name__}).') from None
+        except requests.RequestException as error:
+            raise RuntimeError(f'No se pudo llamar a Resend ({type(error).__name__}).') from None

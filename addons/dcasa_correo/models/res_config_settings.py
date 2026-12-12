@@ -7,6 +7,7 @@ from .correo import (
     P_A_CLIENTES,
     P_AL_PAGAR,
     P_BIENVENIDA,
+    P_LOGO_INCRUSTADO,
     P_NOMBRE,
     P_RECORDATORIO,
     P_REMITENTE,
@@ -43,6 +44,12 @@ class ResConfigSettings(models.TransientModel):
         'Recordar el abono antes de que venza', config_parameter=P_RECORDATORIO,
         help='Unos días antes de que venza un abono (5 de fábrica), al cliente le llega un correo con lo que le '
              'falta y la fecha. Una sola vez por abono y vencimiento.')
+    dcasa_correo_logo_incrustado = fields.Boolean(
+        'Logo dentro del correo', config_parameter=P_LOGO_INCRUSTADO,
+        help='Apagado (así viene): el logo es una imagen que el programa de correo baja de dcasapty.com, y algunos '
+             '(Outlook, Gmail con «preguntar antes de mostrar imágenes», Apple Mail con privacidad) no la bajan solos. '
+             'Encendido: el logo también viaja dentro del correo (4 KB) y se ve siempre. No cambia nada más. Las '
+             'campañas de Camila no lo usan: las manda Resend de otra forma.')
     dcasa_correo_estado = fields.Char('Estado del correo', compute='_compute_dcasa_correo_estado')
     dcasa_correo_bienvenida_desde = fields.Char('Clientes nuevos desde', compute='_compute_dcasa_correo_estado')
 

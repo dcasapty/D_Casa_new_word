@@ -38,6 +38,8 @@ class DisenoComun(CamilaComun):
         self.assertEqual((logo.get('width'), logo.get('height')), ('150', '68'), 'Con su ancho y su alto')
         self.assertEqual(logo.get('alt'), "D'CASA Panamá")
         self.assertIn('color:#1340B1', logo.get('style'), 'Sin imágenes, el texto alterno se lee en azul')
+        self.assertIn('height:68px', logo.get('style'), 'Sin imágenes el hueco mide lo mismo que el logo (no 150 px)')
+        self.assertNotIn('height:auto', logo.get('style'))
         titulares = arbol.xpath('//h1')
         self.assertTrue(titulares)
         for titular in titulares:
@@ -151,3 +153,43 @@ class TestDisenoDeLosAutomaticos(DisenoComun):
                 url='https://tienda.example.com/socios/enlace/x'), minimal_qcontext=True))
             self.revisar_marco(html)
             self.revisar_vista_previa(html, 'Un correo de socios')
+
+
+@tagged('post_install', '-at_install')
+class TestElMismoLogoEnTodosLosCorreos(DisenoComun):
+    """Pedido del dueño (2026-12-12): «los correos llegan sin el logo». Las cuatro familias de correo (la campaña y el
+    correo libre de Camila, el marco de facturas y cotizaciones, y los de Socios) llevan LA MISMA imagen, con dirección
+    absoluta, pública y con https. (Que el borde sirve esa ruta lo prueba ``edge/test/correo-logo.test.ts``.)"""
+
+    def logo_de(self, html):
+        (logo,) = self.arbol(html).xpath("//img[contains(@class, 'o_dcasa_logo')]")
+        return logo.get('src')
+
+    def test_las_cuatro_familias_apuntan_al_mismo_logo_publico(self):
+        esperado = self.env['dcasa.correo']._url_logo()
+        self.assertEqual(esperado, 'https://tienda.example.com/dcasa_base/static/img/logo_correo.png')
+        self.permiso(self.ana)
+        camila = self.Camila.with_user(self.marketing)
+        campana = camila.armar()['campana']
+        camila.guardar(campana['id'], {'botones': {'productos': True}})
+        libre = self.libre(asunto='Algo nuevo', texto='Pasa a vernos.')
+        mensaje = self.env['mail.message'].sudo().create({
+            'body': Markup('<p>Gracias por tu compra.</p>'), 'subject': 'Tu factura', 'model': 'res.partner',
+            'res_id': self.ana.id})
+        encontrados = {
+            'campaña': self.logo_de(camila.panel(campana['id'])['campana']['html']),
+            'campaña (como va a Resend)': self.logo_de(self.Camila._html(
+                self.env['dcasa.camila.campana'].browse(campana['id']), para_resend=True)),
+            'correo libre': self.logo_de(self.Camila._html(self.env['dcasa.camila.campana'].browse(libre['id']))),
+            'factura, cotización y bienvenida': self.logo_de(str(self.env['ir.qweb'].sudo()._render(
+                'dcasa_correo.layout_correo',
+                {'message': mensaje, 'record': self.ana, 'company': self.env.company}, minimal_qcontext=True))),
+            'socios': self.logo_de(str(self.env['ir.qweb']._render(
+                'dcasa_socios.correo_pin', dict(
+                    nombre='Ana', asunto='PIN', marca=self.ana._dcasa_correo_marca(), minutos=30, de_la_tienda=False,
+                    url='https://tienda.example.com/socios/enlace/x'), minimal_qcontext=True))),
+        }
+        for familia, logo in encontrados.items():
+            with self.subTest(familia=familia):
+                self.assertEqual(logo, esperado)
+                self.assertTrue(logo.startswith('https://'), 'Nunca una ruta relativa ni http')

@@ -90,7 +90,8 @@ correo dueño de la cuenta. Para probar:
 2. Odoo › Ventas › Configuración › **Correo a clientes**. En **Remitente** pon por ahora `onboarding@resend.dev` y
    guarda.
 3. Toca **«Enviar correo de prueba»**. Te tiene que llegar «Correo de prueba de D'CASA». Ábrelo **en el celular**: tiene
-   que verse el logo, el azul y el botón amarillo de WhatsApp. Si no llega, mira también en spam.
+   que verse el logo, el azul y el botón azul de WhatsApp. Si no llega, mira también en spam. **Si el logo no sale**, mira
+   el §7b.
 4. Si sale un error, la pantalla lo dice con las palabras de Resend (por ejemplo, que el dominio no está verificado).
 5. **El interruptor «Enviar correos a clientes» se queda apagado.** Sin dominio, a los clientes no les llegaría.
 
@@ -181,6 +182,79 @@ La gerencia pidió el recordatorio por correo **y, si se puede, por WhatsApp**. 
   desde la factura con «Enviar».
 - **En staging** nunca le llega nada a un cliente: es a propósito.
 
+## 7b. Si en el correo no se ve el logo (2026-12-12)
+
+El dueño avisó que los correos de D'CASA «llegan sin el logo». Esto es lo que se revisó, con la evidencia, y lo que quedó:
+
+**Lo que está bien (comprobado el 2026-12-12 contra producción, solo lectura):**
+
+- El logo de todos los correos (facturas, abonos, cotizaciones, bienvenida, prueba, Camila y Socios) es **una sola
+  imagen con dirección completa**: `https://dcasapty.com/dcasa_base/static/img/logo_correo.png`, un **PNG de 300 px y
+  3.6 KB** (no un SVG: Gmail no muestra SVG), con ancho y alto y con el texto «D'CASA Panamá» en azul por si el
+  programa de correo no baja imágenes. Nunca una ruta relativa, ni `localhost`, ni `http`.
+- **El servidor la entrega bien a quien la pide un programa de correo.** Gmail no la baja la persona: la baja su
+  servidor de imágenes (sin cookies, sin sesión, con otro User-Agent). Se pidió con el User-Agent de Gmail, Yahoo, Outlook
+  y Thunderbird: `200 image/png`, `Cache-Control: public, max-age=604800`, sin `Set-Cookie`, y el borde la guarda en su
+  caché (se sirve aunque Odoo se esté reiniciando). `edge/test/correo-logo.test.ts` lo vigila.
+- La autenticación del correo está bien: los reportes DMARC que Google y Microsoft le mandan a info@ muestran
+  **SPF y DKIM en «pass»** para lo que sale de Resend (`dcasapty.com` y `novedades.dcasapty.com`). No es un correo
+  «dudoso» al que Gmail le esconda las imágenes.
+- Los correos que ya salieron sí llevaban la imagen en el HTML (en las respuestas citadas aparece como «[image: D'CASA]»).
+
+**Lo que SÍ estaba mal, pero solo en staging:** staging no tiene dominio propio. `staging.dcasapty.com` (su
+`web.base.url`) **no existe en DNS** (verificado el 2026-12-12) y no apunta al Worker; el Worker de staging responde en
+`https://dcasa-staging.dcasapty.workers.dev`. Un correo que sale de staging (el de prueba, el de prueba de Camila) traía
+el logo y todos sus enlaces de ese sitio que no abre: **sin logo** y con el botón roto. Quien prueba los correos en
+staging antes de subir los veía así aunque en producción estén bien. Ahora, **solo en staging**, el correo usa la
+dirección `workers.dev` que el entorno ya da como suya en `TIENDA_AVISO_URL` (la misma idea que `YAPPY_URL_BASE`); en
+producción esa variable se ignora siempre, y cuando staging tenga su dominio y se borre esa variable, todo vuelve solo a
+`web.base.url`.
+
+**Qué puede hacer que no se vea (en producción):** la imagen no viaja dentro del correo, el programa de correo la baja de internet, y
+varios **no la bajan solos**: Outlook de escritorio, Gmail si la persona tiene «Preguntar antes de mostrar imágenes
+externas», Apple Mail con la privacidad activada. Entonces se ve un hueco o solo «D'CASA Panamá» en azul. Eso no se arregla
+con una dirección mejor: se arregla poniendo el logo **dentro** del correo.
+
+**Lo que se hizo:**
+
+1. **Ajustes › Correo a clientes › «Logo dentro del correo»** (apagado de fábrica, como todo lo que cambia un comportamiento
+   de hoy). Encendido, el logo viaja también dentro del correo (4 KB, como imagen en línea `cid:`) y se ve siempre, aunque
+   el programa de correo bloquee imágenes de internet. Si Resend no aceptara el correo así, sale otra vez con el logo
+   enlazado: nunca deja a un cliente sin su factura. **Las campañas de Camila no pueden usarlo**: Resend las manda por
+   su servicio de campañas (*Broadcasts*), que según su documentación no lleva adjuntos ni imágenes en línea; ahí el
+   logo seguirá enlazado. Los campos (`attachments[].content_id`, `filename`, `content`, `content_type`) son los de la
+   documentación de Resend (*Embed inline images*, leída el 2026-12-12); **no se probó contra Resend de verdad** (no hay
+   clave aquí): por eso viene apagado y con la vuelta atrás automática.
+   *Cómo probarlo:* enciéndelo, toca **«Enviar correo de prueba»**, ábrelo en el programa de correo donde antes no se veía.
+   Si ahora sale, déjalo encendido; si no, apágalo (todo vuelve a ser como antes).
+2. **En staging**, el logo y los enlaces del correo usan la dirección `workers.dev` de staging (ver arriba).
+3. Una dirección pública **siempre con `https`**: si alguien guardara `http://dcasapty.com` como dirección del sitio, el
+   logo y los enlaces ya no saldrían inseguros.
+4. El logo con **alto fijo** (`height:68px` en vez de `auto`): si el programa de correo no baja la imagen, el hueco mide
+   150×68 con «D'CASA Panamá» en azul (antes salía un cuadro de 150×150 en Chrome) y el correo no se descuadra.
+5. Pruebas: el HTML real de la factura, la cotización, la bienvenida, Camila y Socios trae la misma dirección absoluta
+   (`dcasa_correo:TestLogoEnLosCorreosDeVerdad`, `dcasa_camila:TestElMismoLogoEnTodosLosCorreos`), lo de staging
+   (`TestLogoEnStaging`), el transporte incrusta y vuelve atrás si hace falta (`TestLogoDentroDelCorreo`), y el borde deja
+   pasar y guarda la ruta (`edge/test/correo-logo.test.ts`).
+
+**Lo que NO se arregla desde el código (y qué hacer):**
+
+- **Los correos que se escriben a mano en Gmail (info@, ventas@) no pasan por Odoo**: su logo va en la **firma de Gmail**.
+  Gmail › Configuración (rueda) › **Ver toda la configuración** › General › **Firma** › Crear nueva (o editar la de
+  info@ y la de ventas@) › en la barra de la firma, el icono de imagen › **Subir** el archivo `logo_correo.png`
+  (descárgalo de `https://dcasapty.com/dcasa_base/static/img/logo_correo.png`, clic derecho › Guardar imagen como) en vez
+  de pegar la dirección: subida, la imagen la guarda Gmail y no depende de que el sitio responda (el programa de correo de
+  quien recibe igual puede pedir permiso para mostrar imágenes). Ponle 150 px de ancho (Tamaño: «Pequeño») y, debajo,
+  nombre, RUC, dirección y WhatsApp como en el pie de los correos de D'CASA. Cuando escribes un correo nuevo, la firma
+  se pone sola; en «Enviar como» cada dirección puede tener la suya.
+- **El logo junto al nombre en la bandeja de entrada (el circulito que Gmail muestra al lado de quien manda)**: no es
+  una imagen del correo, es un sello de marca llamado **BIMI**. Hoy `dcasapty.com` **no lo tiene** (no existe el registro
+  `default._bimi.dcasapty.com`), por eso Gmail muestra solo la inicial. Para tenerlo hace falta: (1) la política DMARC en
+  `quarantine` o `reject` (**ya está en `quarantine`**), (2) el logo en formato SVG Tiny-PS, cuadrado, (3) un
+  registro DNS `default._bimi.dcasapty.com` y (4) un **certificado de marca (VMC o CMC) que se compra a una entidad
+  certificadora** y que exige que la marca esté registrada o en uso comprobado. Es una decisión y un gasto del dueño:
+  no se hizo nada de esto.
+
 ## 8. Para quien programa
 
 - **La clave** viene solo de la variable `RESEND_API_KEY`: secreto de GitHub › `.github/scripts/secretos_despliegue.sh`
@@ -188,7 +262,10 @@ La gerencia pidió el recordatorio por correo **y, si se puede, por WhatsApp**. 
   una respuesta (hay pruebas que lo revisan en la base y en los logs). Sin ella, `ir.mail_server._connect__` se comporta
   exactamente como Odoo.
 - **Transporte** (`models/resend.py`, puro): `SesionResend` hace de conexión SMTP y manda `POST
-  https://api.resend.com/emails` con `Idempotency-Key`. 429, 5xx y sin red → `DCASA_REINTENTAR:` (cron cada 15 min);
+  https://api.resend.com/emails` con `Idempotency-Key`. Con el ajuste «Logo dentro del correo» (`dcasa_correo.logo_incrustado`,
+  apagado de fábrica) `incrustar_logo` cambia el `<img src="…logo_correo.png">` por `cid:dcasa-logo` y agrega el PNG como
+  adjunto en línea (`content_id`); un 4xx (menos 429) de Resend con eso puesto se reintenta una vez sin el logo incrustado,
+  con otra clave de idempotencia. `RUTA_LOGO` (`models/correo.py`) es la única fuente de la ruta del logo para el borde. 429, 5xx y sin red → `DCASA_REINTENTAR:` (cron cada 15 min);
   la política → `DCASA_NO_ENVIADO:`. Nunca lanza `SMTPServerDisconnected`.
 - **Política** (`models/politica.py`): cada `mail.mail` lleva `X-Dcasa-Clase` (factura, abono, bienvenida, cotizacion,
   documento, acceso, prueba u odoo). El contexto `dcasa_correo_tipo` solo lo respeta si quien publica es del equipo

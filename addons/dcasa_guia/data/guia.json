@@ -3888,7 +3888,7 @@
    "categoria": "administrar",
    "grupo": "Correo a clientes",
    "titulo": "Encender o apagar los correos a clientes",
-   "logras": "Ves si el correo está listo, mandas un correo de prueba a tu propio correo y enciendes o apagas lo que les llega a los clientes: la factura al registrar un pago, el recordatorio de un abono antes de que venza y la bienvenida a los clientes nuevos.",
+   "logras": "Ves si el correo está listo, mandas un correo de prueba a tu propio correo y enciendes o apagas lo que les llega a los clientes: la factura al registrar un pago, el recordatorio de un abono antes de que venza y la bienvenida a los clientes nuevos. Si el logo no se ve en tu programa de correo, enciendes «Logo dentro del correo» y mandas la prueba.",
    "nota": "Viene apagado. La clave de Resend no se pega aquí: el paso a paso está en la guía del correo (docs/CORREO.md).",
    "destino": {
     "menu": "dcasa_correo.menu_dcasa_correo_ajustes"
@@ -3897,8 +3897,11 @@
     "bienvenida",
     "correo",
     "correo de prueba",
+    "correo sin logo",
     "email",
     "factura por correo",
+    "logo del correo",
+    "no sale el logo",
     "recordatorio de abono",
     "resend"
    ]
