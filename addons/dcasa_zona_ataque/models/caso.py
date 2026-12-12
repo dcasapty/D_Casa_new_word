@@ -190,24 +190,33 @@ class ZaCaso(models.Model):
         return caso.persona_id if caso.persona_id in zona else self.env['res.users']
 
     @api.private
-    def _za_firma_de(self, ajustes=None, publico=None, zona=None, para=None, firmas=None):
+    def _za_firma_de(self, ajustes=None, publico=None, zona=None, para=None, personas=None, firmas=None):
         """``(firma, es_de_alguien)``: el nombre con el que se escribe este caso y si es el de una persona (de la Zona,
         la firma de respaldo o la vendedora original) o, sin ninguna, el equipo (entonces el saludo no dice «soy …»).
         Orden: el usuario que atiende (ver ``_za_firmante``), la «Firma de la Zona» de los Ajustes, la vendedora
         original, el equipo.
 
+        ``ajustes``, ``publico``, ``zona``, ``personas`` (las personas de la Zona, de las que sale ``zona``) y
+        ``firmas``: lo que no cambia de un caso a otro, para buscarlo UNA vez con muchos casos
+        (``_za_lote_de_fila``) y no una vez por caso. Quien firma está en ``zona``, así que, dadas ``personas``, es un
+        agente de IA si no es una de ellas.
+
         La firma de un asistente de IA NUNCA llega al cliente (la dueña, 2026-12-11: «Stacy» —el bot de Avalon—,
         «Claude», «Grok» y «Claude Duet» firman solo el chat interno; ante el cliente firma Hillary): si el nombre de
         pila del usuario (o su nombre entero) es una firma del chat interno (sin mayúsculas ni tildes; ver
         ``_za_firmas_de_asistentes``), no se usa y se cae al respaldo; tampoco se usa un respaldo que sea una de ellas.
-        ``firmas``: esa lista, para pedirla una sola vez con muchos casos."""
+        ``firmas``: esa lista."""
         self.ensure_one()
         ajustes = ajustes or self.env['dcasa.za.ajustes'].obtener()
         firmas = self._za_firmas_de_asistentes() if firmas is None else firmas
         usuario = self._za_firmante(zona, para)
         if usuario:
             completo = usuario.sudo().name
-            nombre = R.nombre_de_pila(completo, es_agente=es_agente(usuario) and not es_persona(usuario))
+            if personas is not None:
+                de_agente = usuario not in personas
+            else:
+                de_agente = es_agente(usuario) and not es_persona(usuario)
+            nombre = R.nombre_de_pila(completo, es_agente=de_agente)
             if nombre and not R.es_firma_de_asistente(nombre, firmas) \
                     and not R.es_firma_de_asistente(completo, firmas):
                 return nombre, True
@@ -238,14 +247,27 @@ class ZaCaso(models.Model):
         if leads:
             suyas |= Domain('opportunity_id', 'in', leads)
         ordenes = Orden.search(dominio & suyas, order='id desc', limit=max(len(self) * 5, 50))
+        return self._primera_orden_de_cada_caso(ordenes)
+
+    def _primera_orden_de_cada_caso(self, ordenes):
+        """``{caso.id: orden}``: de ``ordenes`` (ya en el orden en que se prefieren), la PRIMERA que es de cada caso:
+        la de su oportunidad o la de su cliente (la ficha comercial). Es lo mismo que recorrer las órdenes por cada
+        caso, pero con un solo recorrido de las órdenes y uno de los casos: con miles de casos y cientos de
+        cotizaciones, lo de antes (casos × órdenes, cuatro veces por cada vez que se abre la cola) tardaba segundos de
+        procesador con la pantalla de la Zona pidiéndolo cada 20 segundos."""
+        por_oportunidad, por_cliente = {}, {}
+        for posicion, orden in enumerate(ordenes):
+            if orden.opportunity_id:
+                por_oportunidad.setdefault(orden.opportunity_id.id, (posicion, orden))
+            por_cliente.setdefault(orden.partner_id.commercial_partner_id.id, (posicion, orden))
         salida = {}
         for caso in self:
-            partner = caso.partner_id.commercial_partner_id
-            for orden in ordenes:
-                if (caso.lead_id and orden.opportunity_id == caso.lead_id) \
-                        or orden.partner_id.commercial_partner_id == partner:
-                    salida[caso.id] = orden
-                    break
+            candidatas = [por_cliente.get(caso.partner_id.commercial_partner_id.id)]
+            if caso.lead_id:
+                candidatas.append(por_oportunidad.get(caso.lead_id.id))
+            candidatas = [candidata for candidata in candidatas if candidata]
+            if candidatas:
+                salida[caso.id] = min(candidatas, key=lambda candidata: candidata[0])[1]
         return salida
 
     def _apartados(self):
@@ -262,15 +284,7 @@ class ZaCaso(models.Model):
         dominio = Domain('state', 'in', ('sent', 'sale')) & Domain('dcasa_apartado_vence', '>=', hoy) & suyas
         ordenes = Orden.search(dominio, order='dcasa_apartado_vence, id', limit=max(len(self) * 5, 50)).filtered(
             lambda orden: not orden._dcasa_apartado_reclamado())
-        salida = {}
-        for caso in self:
-            partner = caso.partner_id.commercial_partner_id
-            for orden in ordenes:
-                if (caso.lead_id and orden.opportunity_id == caso.lead_id) \
-                        or orden.partner_id.commercial_partner_id == partner:
-                    salida[caso.id] = orden
-                    break
-        return salida
+        return self._primera_orden_de_cada_caso(ordenes)
 
     @api.depends('lead_id', 'partner_id', 'etapa')
     def _compute_valor(self):
