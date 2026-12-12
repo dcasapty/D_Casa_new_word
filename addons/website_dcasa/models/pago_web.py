@@ -161,6 +161,8 @@ class SaleOrderPagoWeb(models.Model):
         pistas = {}
         if not pedidos:
             return pistas
+        # sudo-contable-ok: solo para Caja y Gerencia: el resultado va a un campo con groups=GRUPOS_DE_CAJA (nadie que
+        # venda lo lee) y es una pista, no un pago. No son facturas: no hay out_invoice que filtrar.
         Linea = self.env['account.bank.statement.line'].sudo()
         montos = sorted({round(orden.amount_total, 2) for orden in pedidos})
         lineas = Linea.search([('is_reconciled', '=', False), ('amount', 'in', montos)],
@@ -197,8 +199,12 @@ class SaleOrderPagoWeb(models.Model):
 
     def _action_confirm(self):
         resultado = super()._action_confirm()
+        # Lo pendiente de quien llama (escrituras y precommits) es de quien llama: un savepoint con flush=True correría
+        # aquí sus precommits y este «except» se tragaría un error que no es del aviso, dejando la transacción rota
+        # (InFailedSqlTransaction). Camila lo vigila: dcasa_camila test_etapa1b TestSegundaRevision (CI del 12 dic).
+        self.env.flush_all()
         try:
-            with self.env.cr.savepoint():
+            with self.env.cr.savepoint(flush=False):
                 if self._dcasa_la_confirmo_la_tienda():
                     self.sudo().filtered(lambda o: o.website_id and not o.dcasa_web_confirmada_sola).write(
                         {'dcasa_web_confirmada_sola': True})

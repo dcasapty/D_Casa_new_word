@@ -397,7 +397,6 @@ class DcasaPlantillaMeta(models.Model):
 
     @api.model
     def _medir_ventas(self, enviados, resultado):
-        Move = self.env['account.move'].sudo()
         # Los clientes de esas conversaciones (la ficha comercial: una empresa con varios contactos es un cliente).
         por_cliente = {}
         for mensaje in enviados:
@@ -406,6 +405,7 @@ class DcasaPlantillaMeta(models.Model):
                 por_cliente.setdefault(cliente.id, []).append(mensaje)
         if not por_cliente:
             return
+        Move = self.env['account.move'].sudo()   # solo facturas de cliente (out_invoice): ver el dominio de abajo
         dominio = [('move_type', '=', 'out_invoice'), ('state', '=', 'posted'),
                    ('payment_state', 'in', ('paid', 'in_payment')), ('commercial_partner_id', 'in', list(por_cliente))]
         if 'dcasa_historica' in Move._fields:
