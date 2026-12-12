@@ -30,7 +30,7 @@ Según `docs/auditoria/ronda3/cf-plataforma.md` (precios oficiales de Cloudflare
 |---|---|
 | Producción: plan Workers Paid ($5) + contenedor **a la medida: 1 vCPU, 4 GiB, 8 GB** (desde 2026-12-08; antes `standard-1`, ½ vCPU, con la misma memoria y disco, así que el costo fijo no cambió) encendido 24/7 | **≈ $31** el contenedor, según ese comentario (la memoria se cobra reservada; la CPU, por uso). Odoo y PostgreSQL en `basic` (1 GiB) iban justos y el panel lento |
 | Respaldos y adjuntos en R2 | $0 mientras todo quepa en los 10 GB gratis (hoy la base pesa unos cientos de MB; las fotos y PDF van aparte, en `adjuntos/`, sin copias repetidas en cada respaldo) |
-| Staging (entorno de prueba) | contenedor `basic` (1 GiB). Hoy está configurado **24/7** como producción (`ODOO_DORMIR_TRAS` vacío en `edge/wrangler.jsonc`); con `"1h"` se dormiría tras una hora sin visitas y costaría menos |
+| Staging (entorno de prueba) | contenedor `basic` (1 GiB). Desde 2026-12-12 **duerme tras 30 minutos sin visitas** (`ODOO_DORMIR_TRAS` = `"30m"` en `env.staging` de `edge/wrangler.jsonc`) y cuesta menos; producción sigue 24/7 |
 | Brian (inteligencia artificial) | aparte: lo que consuma el proveedor de IA |
 
 Revisar la factura real el primer mes (panel de Cloudflare → *Billing*) y compararla con esta tabla.
@@ -127,11 +127,10 @@ tocar nada y dice qué falta.
    de staging.
 5. Comprobar: portada, `/shop`, `/socios`, entrar al backend.
 
-Hoy staging está configurado **24/7**, igual que producción (`ODOO_DORMIR_TRAS` vacío en los dos entornos de
-`edge/wrangler.jsonc`). Si se pone `"1h"`, se duerme tras una hora sin visitas; la siguiente visita lo despierta
-(muestra «estamos arrancando» unos segundos) y **restaura la base desde R2**: cada despertar es un pequeño simulacro, y
-mientras duerme no corre nada. Aun con 24/7, el despliegue a staging del CI lo ha encontrado apagado varias veces
-(CONTEXTO_AGENTICO › Despliegue).
+Desde 2026-12-12 staging **duerme tras 30 minutos sin visitas** (`ODOO_DORMIR_TRAS` = `"30m"` en `env.staging` de
+`edge/wrangler.jsonc`); producción sigue 24/7. La siguiente visita lo despierta (muestra «estamos arrancando» unos
+segundos) y **restaura la base desde R2**: cada despertar es un pequeño simulacro, y mientras duerme no corre nada. El
+despliegue a staging del CI lo despierta y espera a que el sitio esté sano (CONTEXTO_AGENTICO › Despliegue).
 
 ## Desplegar a producción
 

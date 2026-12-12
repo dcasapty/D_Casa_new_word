@@ -377,9 +377,8 @@ Regla: `db_maxconn` + conexiones de mantenimiento (respaldos, `psql`, el arranqu
   confirmado ya está en el WAL de R2.
 
 Producción queda **encendida 24/7** (`ODOO_DORMIR_TRAS` vacío): dormir implica restaurar la base desde
-R2 al despertar. En `edge/wrangler.jsonc` staging también tiene `ODOO_DORMIR_TRAS` vacío (24/7); con `"1h"` se
-dormiría tras una hora sin visitas. Aun así, el despliegue a staging del CI lo ha encontrado apagado varias veces
-(CONTEXTO_AGENTICO › Despliegue).
+R2 al despertar. En `edge/wrangler.jsonc` staging tiene `ODOO_DORMIR_TRAS` en `"30m"` (desde 2026-12-12, decisión del
+dueño): duerme tras 30 minutos sin visitas y el despliegue del CI lo despierta. Para volver a 24/7, dejarlo vacío.
 
 ## Operación
 
