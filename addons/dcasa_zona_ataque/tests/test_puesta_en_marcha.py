@@ -270,7 +270,7 @@ class TestPuestaEnMarcha(MedicionCase):
     def test_comision_sin_cifras_ni_ventas_es_opcional_y_con_ventas_sin_cifras_pide_cuidado(self):
         self.assertEqual(self.item('comision')['estado'], 'opcional')
         partner, _conv, _lead, caso = self.caso_nuevo('Nora Comisión', '61100777')
-        self.zona_escribe_el(caso, '2026-12-07 14:30:00')
+        self.zona_escribe_el(caso, '2026-12-07 15:00:00')   # a la hora del pase: un mensaje anterior no cuenta
         self.factura(partner, 100.0, vendedora=self.vendedora)
         venta = self.Atribucion.search([('caso_id', '=', caso.id)])
         self.assertTrue(venta, 'la venta quedó atribuida a la Zona')

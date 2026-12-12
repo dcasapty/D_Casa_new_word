@@ -5,16 +5,17 @@ fecha-hora de vigencia; desde entonces, y solo desde entonces, se calcula con es
 borra (un error se corrige guardando otra versión) y lo ya acreditado NO se recalcula jamás: cada venta guarda la
 versión con que se calculó. Sin ninguna versión no se calcula nada y nada falla.
 
-Las cifras (todas opcionales; vacío o 0 = «todavía no»):
+Las cifras (todas opcionales; vacío o 0 = «todavía no»), decisión del dueño del 2026-12-12: la comisión de la Zona es
+ADITIVA (la paga la empresa; no se le quita nada a la vendedora):
 
-* ``comision_pct``: la comisión de una venta cerrada DIRECTO por la Zona, la misma que gana una vendedora (% de la venta
-  sin ITBMS, ya con las devoluciones restadas);
-* ``reparto_pct``: cuando la venta se divide con una vendedora (compra en tienda, o cerrada por la Zona y entregada por
-  una vendedora), el % de esa comisión que va a la Zona; el resto es de la vendedora;
+* ``comision_pct``: % de la venta (sin ITBMS, con el flete, ya con las devoluciones restadas) que la Zona CERRÓ por el
+  chat;
+* ``tienda_pct``: % de la venta en TIENDA de un cliente al que la Zona le escribió antes de pagar (se suma: no se le
+  quita a la vendedora);
 * ``bono_pct``: el bono por meta de la Zona, sin techo ni umbral (no tiene salario): % de lo que vende, desde el primer
   dólar;
-* ``dividir_entrega``: si la venta que la Zona cierra y entrega una vendedora se divide (encendido de fábrica, como
-  dijo la dueña); apagado, esa venta es toda de la Zona."""
+* ``reparto_pct`` y ``dividir_entrega``: YA NO SE USAN (eran el reparto con la vendedora). Siguen en la tabla para no
+  perder el historial; el cálculo no los lee y la pantalla no los muestra."""
 import logging
 from datetime import timedelta
 
@@ -46,20 +47,28 @@ class ZaComisionReglas(models.Model):
     autor = fields.Char('Quién lo guardó', readonly=True)
     motivo = fields.Char('Por qué lo cambias', help='Opcional: queda en el historial.')
     comision_pct = fields.Float(
-        'Comisión de la venta que cierra la Zona (%)', digits=(6, 2),
-        help='La misma comisión que gana una vendedora, sobre la venta sin ITBMS. Vacío (0) = todavía no se calcula.')
+        'Comisión de la venta que cierra la Zona por el chat (%)', digits=(6, 2),
+        help='Sobre la venta sin ITBMS (con el flete y las devoluciones restadas) que la Zona cerró por el chat y cuyo '
+             'pago se validó en la Zona. Vacío (0) = todavía no se calcula.')
+    tienda_pct = fields.Float(
+        '% para la Zona por ventas en tienda de clientes a quienes escribió (se suma; no se le quita a la vendedora)',
+        digits=(6, 2),
+        help='Sobre la venta sin ITBMS (con el flete y las devoluciones restadas) de un cliente al que la Zona le '
+             'escribió ANTES de pagar y que pagó en la tienda. La paga la empresa: la comisión, el '
+             'bono y los puntos de '
+             'la vendedora que lo atendió no cambian. Vacío (0) = todavía no se calcula.')
     reparto_pct = fields.Float(
-        'Parte de la Zona cuando se divide con una vendedora (%)', digits=(6, 2),
-        help='Cuando la venta se divide (el cliente compra en tienda tras pasar por la Zona, o la Zona cierra y una '
-             'vendedora entrega), este % de la comisión es de la Zona y el resto de la vendedora. Vacío (0) = no se '
-             'calcula la parte de la Zona de esas ventas.')
+        'Ya no se usa: parte de la Zona al dividir (%)', digits=(6, 2),
+        help='YA NO SE USA desde el 2026-12-12 (el dueño decidió que la comisión de la Zona se suma '
+             'y no se le quita a la '
+             'vendedora). Se conserva solo por el historial; el cálculo no lo lee.')
     bono_pct = fields.Float(
         'Bono por meta de la Zona (%)', digits=(6, 2),
         help='Sin techo ni umbral: la Zona no tiene salario. % de lo que vende, desde el primer dólar. Vacío (0) = '
              'sin bono.')
     dividir_entrega = fields.Boolean(
-        'Dividir lo que la Zona cierra y entrega una vendedora', default=True,
-        help='Encendido: esa venta se divide con la vendedora que entrega. Apagado: es toda de la Zona.')
+        'Ya no se usa: dividir lo que la Zona cierra y entrega una vendedora', default=True,
+        help='YA NO SE USA desde el 2026-12-12. Se conserva solo por el historial; el cálculo no lo lee.')
     resumen = fields.Char('Qué rige', compute='_compute_resumen')
 
     # ------------------------------------------------------------------
@@ -76,14 +85,14 @@ class ZaComisionReglas(models.Model):
         for version in self:
             version.rige_ahora = bool(vigente) and version.id == vigente.id
 
-    @api.depends('comision_pct', 'reparto_pct', 'bono_pct', 'dividir_entrega')
+    @api.depends('comision_pct', 'tienda_pct', 'bono_pct')
     def _compute_resumen(self):
         for version in self:
             partes = []
             if version.comision_pct:
-                partes.append(self.env._('comisión %s %%', f'{version.comision_pct:g}'))
-            if version.reparto_pct:
-                partes.append(self.env._('a la Zona %s %% al dividir', f'{version.reparto_pct:g}'))
+                partes.append(self.env._('chat %s %%', f'{version.comision_pct:g}'))
+            if version.tienda_pct:
+                partes.append(self.env._('tienda %s %%', f'{version.tienda_pct:g}'))
             if version.bono_pct:
                 partes.append(self.env._('bono %s %%', f'{version.bono_pct:g}'))
             version.resumen = ', '.join(partes) or self.env._('sin cifras')
@@ -124,10 +133,10 @@ class ZaComisionReglas(models.Model):
             ultima_vigencia = desde
         return super().create(vals_list)
 
-    @api.constrains('comision_pct', 'reparto_pct', 'bono_pct')
+    @api.constrains('comision_pct', 'tienda_pct', 'bono_pct')
     def _check_porcentajes(self):
         for version in self:
-            for campo in ('comision_pct', 'reparto_pct', 'bono_pct'):
+            for campo in ('comision_pct', 'tienda_pct', 'bono_pct'):
                 if not 0 <= version[campo] <= 100:
                     raise ValidationError(self.env._('Los porcentajes de la comisión van de 0 a 100.'))
 
@@ -143,16 +152,16 @@ class ZaComisionReglas(models.Model):
 
     @api.model
     def _reglas_de(self, ahora=None):
-        """``{numero, comision_pct, reparto_pct, bono_pct, dividir_entrega}`` de lo que rige (sin versión: ``numero`` 0
-        y todo vacío). NUNCA falla: ante cualquier problema, no hay cifras (nada se calcula; la venta sigue)."""
+        """``{numero, comision_pct, tienda_pct, bono_pct, vigente_desde, id, hay_cifras}`` de lo que rige (sin versión:
+        ``numero`` 0 y todo vacío). NUNCA falla: ante cualquier problema, no hay cifras (nada se calcula; la venta
+        sigue)."""
         try:
             version = self._vigentes(ahora)
         except Exception:   # noqa: BLE001 — una venta no se frena por no poder leer una cifra
             _logger.exception('Zona de Ataque: no se pudieron leer las cifras de la comisión.')
             version = self.browse()
         return {'numero': version.numero or 0, 'comision_pct': version.comision_pct or 0.0,
-                'reparto_pct': version.reparto_pct or 0.0, 'bono_pct': version.bono_pct or 0.0,
-                'dividir_entrega': bool(version.dividir_entrega) if version else True,
+                'tienda_pct': version.tienda_pct or 0.0, 'bono_pct': version.bono_pct or 0.0,
                 'vigente_desde': version.vigente_desde or False, 'id': version.id or False,
-                'hay_cifras': CR.hay_cifras({'comision_pct': version.comision_pct, 'reparto_pct': version.reparto_pct,
+                'hay_cifras': CR.hay_cifras({'comision_pct': version.comision_pct, 'tienda_pct': version.tienda_pct,
                                              'bono_pct': version.bono_pct})}

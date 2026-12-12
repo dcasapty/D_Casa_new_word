@@ -4801,8 +4801,8 @@
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
    "titulo": "Ver cuánto vende la Zona de Ataque y si se nota (Resultados)",
-   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona, el camino de los clientes (le pasaron, le escribió, respondió, compró), las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
-   "nota": "Solo Gerencia y administración. Una venta es de la Zona si se pagó completa hasta treinta días después del último mensaje que la Zona le mandó al cliente (o desde que cayó en la zona roja); un abono cuenta cuando se completa el pago y las devoluciones se restan. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram.",
+   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona (por semanas completas, para que los fines de semana pesen igual), el camino de los clientes (le pasaron, le escribió, respondió, compró) con el número aparte de los que compraron sin que la Zona les escribiera, las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
+   "nota": "Solo Gerencia y administración. Una venta es de la Zona solo si la Zona le escribió al cliente antes de que pagara y el pago llegó hasta treinta días después de ese último mensaje: que el cliente caiga a la zona roja y compre solo no cuenta. Esas compras salen aparte, como «Compraron sin que la Zona les escribiera», solo para que las veas: no suman a los dólares vendidos, ni a «Compró», ni a la comisión. Un abono cuenta cuando se completa el pago y las devoluciones se restan. La comparación de antes y con la Zona usa semanas completas del mismo largo; si todavía no hay una semana completa con la Zona, te lo dice. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_resultados"
    },
@@ -4825,8 +4825,8 @@
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
    "titulo": "Poner la comisión de la Zona de Ataque y anotar lo que se le paga",
-   "logras": "En CRM › Configuración › Zona de Ataque › Cifras de la comisión pones lo que gana la Zona: la comisión de una venta que cierra directo (la misma de una vendedora), qué parte es de la Zona cuando la venta se divide con una vendedora y el bono por meta (sin techo ni umbral, porque no tiene salario). Todo viene vacío: mientras no pongas una cifra, no se calcula nada. Cada cambio guardado es una versión nueva que rige desde ese momento hacia adelante; lo ya acreditado no se recalcula. En Resultados, en la sección Comisión, ves lo ganado, lo pagado y lo que se le debe a cada persona, y con Anotar pago dejas escrito lo que ya le pagaste.",
-   "nota": "Solo Gerencia. El libro de la comisión no se edita ni se borra: un error se corrige con otro asiento, y una devolución resta con un asiento contrario. La parte de la vendedora en una venta dividida solo queda calculada y escrita; no se le mueve nada en su cuenta. La comisión del sitio web no se toca.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Cifras de la comisión pones lo que gana la Zona: el porcentaje de la venta que cierra por el chat, el porcentaje de la venta en tienda de un cliente al que la Zona le escribió antes de que pagara, y el bono por meta (sin techo ni umbral, porque no tiene salario). La comisión de la Zona se suma: no se le quita nada a la vendedora que atendió en la tienda. Todo viene vacío: mientras no pongas una cifra, no se calcula nada. Cada cambio guardado es una versión nueva que rige desde ese momento hacia adelante; lo ya acreditado no se recalcula. En Resultados, en la sección Comisión, ves lo ganado, lo pagado y lo que se le debe a cada persona, y con Anotar pago dejas escrito lo que ya le pagaste.",
+   "nota": "Solo Gerencia. El libro de la comisión no se edita ni se borra: un error se corrige con otro asiento, y una devolución resta con un asiento contrario. Cobra la persona de la Zona cuyo mensaje cuenta (si lo escribió un agente de IA o Juan, la persona del caso). La comisión y el bono de la vendedora y sus puntos no cambian. Las ventas del sitio web no pagan comisión a la Zona, aunque haya enlace o mensaje: la comisión web no se toca.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_comision_reglas"
    },
@@ -4834,7 +4834,7 @@
     "comision de la zona",
     "cifras de la comision",
     "bono por meta de la zona",
-    "dividir la comision",
+    "comision de tienda de la zona",
     "pagar a la zona",
     "libro de la comision",
     "anotar pago"

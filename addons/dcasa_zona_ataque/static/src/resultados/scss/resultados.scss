@@ -241,6 +241,17 @@
     .o_zr_detalle { color: var(--zr-tinta-2); }
     .o_zr_ayuda { font-size: 0.8rem; color: var(--zr-tinta-3); }
 
+    // Lo que la Zona NO se atribuye (informativo): solo una raya a la izquierda, sin relleno (plano, y no pide versión de noche).
+    .o_zr_sin_mensaje {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding-left: 12px;
+        border-left: 3px solid var(--zr-linea);
+        .o_zr_sin_mensaje_titulo { margin: 0; font-size: 0.95rem; }
+        p { margin: 0; }
+    }
+
     // --- Secciones: tarjeta blanca de borde fino ---------------------------------------------------------------------
     .o_zr_seccion {
         display: flex;

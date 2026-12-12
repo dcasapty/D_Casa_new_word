@@ -65,13 +65,9 @@ class ZaAtribucionTelegram(models.Model):
         if venta.canal_de_compra == 'web':
             lineas.append(self.env._(
                 'Fue por el sitio web: la comisión web no cambia; la Zona queda solo como un dato.'))
-        elif venta.comision_estado in ('calculada', 'sin-reparto') and (venta.zona_comision_centavos
-                                                                          or venta.zona_bono_centavos):
+        elif venta.comision_estado == 'calculada' and (venta.zona_comision_centavos or venta.zona_bono_centavos):
             lineas.append(self.env._('Comisión de la Zona: %(com)s · bono: %(bono)s.',
                                      com=monto(venta.zona_comision), bono=monto(venta.zona_bono)))
-        elif venta.comision_estado == 'sin-reparto':
-            lineas.append(self.env._('Se divide con una vendedora y falta el % de reparto: ponlo en las cifras de la '
-                                     'comisión.'))
         elif venta.comision_estado == 'sin-reglas':
             lineas.append(self.env._('Todavía no hay cifras de comisión: no se calculó.'))
         return '\n'.join(lineas)

@@ -16,7 +16,7 @@ from . import test_comprobante_navegador
 from . import test_comprobante_vistas
 from . import test_comprobante_marca
 from . import test_dinero_cierre
-from . import test_atribucion
+from . import test_atribucion, test_regla_del_mensaje
 from . import test_agentes_za
 from . import test_agentes_za_conversaciones
 from . import test_comision

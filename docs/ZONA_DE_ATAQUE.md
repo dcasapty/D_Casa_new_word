@@ -84,8 +84,10 @@ Dos perfiles: el **agente de la Zona** (solo la cola de la Zona, solo el QR) y e
 24 h, «No contactar», guardia de salida, bloqueos del agente).
 
 **Cómo se mide** (lo más importante para gerencia):
-* **Venta atribuida** = pagada hasta **30 días** después del último mensaje de la Zona (o de caer en la zona roja);
-  los **abonos cuentan al completar el pago**; las **devoluciones y cancelaciones se restan siempre**.
+* **Venta atribuida** = pagada hasta **30 días** después del último mensaje de la Zona, **y la Zona tiene que haberle escrito
+  al cliente ANTES del pago** (regla del dueño, 2026-12-12: caer a la zona roja ya no basta; ver «La Zona tiene que
+  haberle escrito antes del pago» más abajo); los **abonos cuentan al completar el pago**; las **devoluciones y
+  cancelaciones se restan siempre**.
 * Se ve la **ruta completa** del cliente (llegó por Juan → pasó a una vendedora → se perdió la ventana de 24 h →
   zona roja → compró) y se distingue si la Zona lo consiguió **por su cuenta** (le escribió directo, sin pasar por Juan ni
   las vendedoras; **la persona registra al cliente con su celular**, ficha marcada «cliente de la Zona») o si hizo todo el
@@ -107,12 +109,18 @@ Dos perfiles: el **agente de la Zona** (solo la cola de la Zona, solo el QR) y e
 
 **El pago a la Zona (configurable, sin cifras de fábrica).** Se deja listo **comisión y bono por meta**, con las cifras
 que la dueña pone en Ajustes (versión y vigencia hacia adelante). La Zona probablemente no tenga salario pero sí **comisión
-por las ventas en que intervenga**. Venta cerrada **directo por la Zona**: la misma comisión que una vendedora. Cliente
-que **pasó por la Zona y compra en tienda**, o venta **cerrada por la Zona y entregada por una vendedora**: **se divide la
-comisión** entre la vendedora y la Zona con un **porcentaje que fija gerencia** (30 %, 50 %…; **sin número de fábrica**). El
-**bono por meta de la Zona no tiene techo ni umbral** (no tiene salario). Se paga **igual que a las vendedoras**. **Ventas
-web:** la comisión web **no se divide ni se toca** (es solo de la gente de la web); la intervención de la Zona queda **como un
-dato** más (en la orden o factura), **no como comisión**.
+por las ventas en que intervenga**.
+
+> **Decisión del dueño, 2026-12-12 (reemplaza el reparto de la dueña del 2026-12-06):** la comisión de la Zona es
+> **ADITIVA**: la paga la empresa y **no se le quita nada a la vendedora** (su comisión, su bono por meta y sus puntos no
+> cambian). Ya no se divide ni existe «lo que le queda a la vendedora». Son **dos porcentajes directos de la venta neta** (sin
+> ITBMS, con el flete, con las devoluciones restadas): `comision_pct` = venta que la Zona **cerró por el chat** (y cuyo pago se
+> validó en la Zona) y `tienda_pct` = venta **en tienda de un cliente al que la Zona le escribió antes de pagar** («si pasó por
+> la Zona y luego pasó en la tienda, es porcentaje para la de la tienda y para la de la Zona, ya que ambos trabajaron ese
+> cliente»). El **bono por meta** de la Zona no tiene techo ni umbral (no tiene salario) y se mantiene. **Ventas web:** la
+> Zona **no cobra comisión aunque haya enlace `/z/` o mensaje**; la intervención queda **como un dato** (en la orden o factura),
+> y la comisión web de siempre no se toca. Todas las cifras siguen **vacías de fábrica**: sin cifra no se calcula nada y nada
+> falla. `reparto_pct` y `dividir_entrega` quedan en la base sin leerse (no se borra nada ni se migra).
 
 **Plan.** Lo antes posible y **completo**; primero ir a la acción (lista, mensajes, cerrar), después los resultados
 generales. **Todos los clientes desde el inicio** (sin prueba chica). **Capturas o video antes de cada producción.**
@@ -197,8 +205,9 @@ pierde el lead, y hoy las vendedoras dan poco seguimiento.
   `dcasa_za_lote_linea_id`), `crm.lead` y `sale.order` (`dcasa_za_caso_id`: **la venta atribuida a la Zona**) y
   `brian.accion` (`confirmado_por`).
 * **Ajustes de la Zona de Ataque** (CRM › Configuración, Gerencia): interruptor de pausa, **descuento máximo de la Zona**
-  (aparte del de las vendedoras), **% de la comisión de tienda que va a la Zona** y comisión/bono de la Zona (**vacíos
-  de fábrica**; con versión y vigencia hacia adelante, igual que el programa de vendedores), señales de intención de
+  (aparte del de las vendedoras), comisión del chat, **% para la Zona por ventas en tienda de clientes a quienes escribió**
+  (se suma; no se le quita a la vendedora) y bono de la Zona (**vacíos de fábrica**; con versión y vigencia hacia
+  adelante, igual que el programa de vendedores), señales de intención de
   compra, pesos del orden de la cola, tope de personas nuevas (puede quedar sin tope), tope de la ráfaga por hora,
   minutos del candado de turno (15), horario sugerido para programar, plantillas y objeciones, y **días de vigencia de las
   cotizaciones que arma el agente con `cotizar`** (`dias_vigencia_cotizacion`; vacío = los de la empresa, máx. 60; solo al
@@ -438,9 +447,10 @@ real **no está conectado**: todo se prueba con el doble (`SALUD_QR`, `JuanCase`
    descartan.
 3. **Compartido:** **no existe.** Ni a mano ni por Sofía: el pase es automático por días y la vendedora no se entera.
 4. **Chats de la Zona:** la vendedora **no los ve ni los toma** (vista congelada hasta el pase); Gerencia sí.
-5. **Comisión:** se **divide** la de tienda con un % que fija gerencia (sin número de fábrica); venta directa de la Zona =
-   la misma comisión que una vendedora; el bono por meta de la Zona sin techo ni umbral. **Quién cobra la venta cerrada
-   por la Zona y entregada por una vendedora: sin decidir.**
+5. **Comisión:** *(2026-12-06, reemplazada el 2026-12-12: ver «El pago a la Zona»)* se dividía la de tienda con un % que fija
+   gerencia; **hoy** la comisión de la Zona es aditiva (`comision_pct` del chat y `tienda_pct` de la tienda, directos de la venta
+   neta; no se le quita a la vendedora); el bono por meta de la Zona sin techo ni umbral. **Quién cobra: la persona de la Zona
+   cuyo mensaje cuenta** (ver «La Zona tiene que haberle escrito antes del pago»).
 6. **Topes de fábrica:** para personas nuevas **sin tope** (lo acepta); el resto son ajustes de gerencia, sin cifra de
    negocio de fábrica.
 
@@ -456,7 +466,7 @@ Queda por cuidar, durante la construcción:
 2. **Qué agentes y cómo se conectan** (Muse, Grok Bot, Hark): el MCP de Brian sirve a cualquier cliente MCP; la dueña
    quiere que vean y contesten conversaciones. La primera prueba real la hace ella con el agente que escoja.
 3. **Actualizar** `docs/SEGUIMIENTO_QR.md` («en ese número contestan Juan y las vendedoras») y la Guía cuando salga.
-4. **Cifras de la dueña** (comisión de la Zona, % que se divide, bono, descuento máximo, tiempo de vuelta a Juan, tope de la
+4. **Cifras de la dueña** (comisión de la Zona por chat y por tienda, bono, descuento máximo, tiempo de vuelta a Juan, tope de la
    ráfaga): vacías de fábrica; no se enciende nada que dependa de una cifra hasta que ella la ponga.
 
 ## Contratos entre piezas (para quien programa; 2026-12-06)
@@ -527,12 +537,13 @@ de fábrica), campo `dcasa_za_caso_id` en `sale.order` y `crm.lead`.
 
 Código en `addons/dcasa_zona_ataque/models/{atribucion*,comision*,resultados*,telegram_zona,sale_order_medicion}.py`, la pantalla
 en `static/src/resultados/` y las pruebas en `tests/test_{atribucion,comision,resultados,telegram_zona,permisos_medicion,
-resultados_navegador}.py`.
+resultados_navegador,regla_del_mensaje}.py`.
 
 * **Venta atribuida** (`dcasa.za.atribucion`, una por factura): se decide cuando la factura de cliente queda **pagada completa**
-  (`account.move._invoice_paid_hook`, dentro de un savepoint: nunca frena un cobro) y vale si se pagó **desde el día del pase** y
-  **hasta 30 días después** (ese día incluido) del último mensaje de la Zona (una persona, un agente o Juan en modo Zona; lo que
-  escribe una vendedora para la entrega no cuenta), del pase a la zona roja o del cierre de la venta, el que sea más reciente.
+  (`account.move._invoice_paid_hook`, dentro de un savepoint: nunca frena un cobro) y vale si **la Zona le había escrito al
+  cliente ANTES del pago** y se pagó **hasta 30 días después** (ese día incluido) de ese último mensaje de la Zona (una persona,
+  un agente o Juan en modo Zona; lo que escribe una vendedora para la entrega no cuenta). Desde el 2026-12-12 el pase a la zona
+  roja y el cierre de la venta **ya no son ancla** de nada (ver la sección «La Zona tiene que haberle escrito antes del pago»).
   Un abono cuenta cuando se completa el pago. Las devoluciones (notas de crédito) se restan siempre (una total la anula) y la
   atribución se pone al día sola (`_post` de la nota, `button_draft`, `button_cancel` y el cron de cada 30 minutos). Un cliente
   con dos casos va al de la vía más fuerte (la cerró la Zona › el código del enlace › la misma ficha › el mismo celular) y, a
@@ -546,14 +557,17 @@ resultados_navegador}.py`.
   código vive en el caso (`za_enlace(caso_id)`), se guarda en la sesión y se anota en el carrito (`dcasa_za_codigo`) **solo si
   existe**; un código inventado no atribuye nada. La comisión web y el bono por meta de las vendedoras no cambian; la Zona
   queda como dato, sin comisión ni bono.
-* **Comisión** (todo configurable y **vacío de fábrica**): `dcasa.za.comision.reglas` guarda una versión por cada cambio (rige
-  desde que se guarda o desde la fecha que se ponga, nunca antes; no se edita ni se borra): comisión de la venta que la Zona cierra
-  directo (%), parte de la Zona cuando se divide con una vendedora (%), bono por meta (% sin techo ni umbral) y «dividir lo que
-  la Zona cierra y entrega una vendedora» (encendido). Cada venta calcula con las cifras de **cuando se registró su cobro** y las
-  congela: una devolución usa esas mismas. Sin cifras no se calcula nada y nada falla. Lo que se debe es la **suma** del libro
+* **Comisión** (todo configurable y **vacío de fábrica**; **desde el 2026-12-12 es aditiva y directa**, ver «El pago a la
+  Zona»): `dcasa.za.comision.reglas` guarda una versión por cada cambio (rige desde que se guarda o desde la fecha que se ponga,
+  nunca antes; no se edita ni se borra): `comision_pct` (venta que la Zona cerró por el chat), `tienda_pct` (venta en tienda de
+  un cliente al que la Zona le escribió antes de pagar; rótulo en Ajustes: «% para la Zona por ventas en tienda de clientes a
+  quienes escribió (se suma; no se le quita a la vendedora)») y `bono_pct` (bono por meta, sin techo ni umbral). Los tres son
+  % DIRECTOS de la venta neta (sin ITBMS, con flete, devoluciones restadas); `reparto_pct` y `dividir_entrega` ya no se leen.
+  Cada venta calcula con las cifras de **cuando se registró su cobro** y las congela: una devolución usa esas mismas. Sin cifras
+  (o sin el % de ese canal) no se calcula nada y nada falla. Lo que se debe es la **suma** del libro
   (`dcasa.za.comision.movimiento`, inmutable, en centavos; devoluciones y anulaciones restan con un asiento contrario con
-  motivo; pagos y ajustes de Gerencia con `za_registrar_pago` y `za_ajustar_comision`). La parte de la vendedora en una venta
-  dividida es un **cálculo registrado** (`vendedora_parte_centavos`): no mueve su libro de vendedores.
+  motivo; pagos y ajustes de Gerencia con `za_registrar_pago` y `za_ajustar_comision`). La Zona ya no calcula «lo que le queda
+  a la vendedora» (`vendedora_parte_centavos` queda en cero) y nunca mueve el libro, el bono ni los puntos de las vendedoras.
 * **Resultados**: `za_resultados(desde, hasta, filtro)` (solo Gerencia y administración) y `za_mis_resultados(dias)` (la persona:
   solo lo suyo; un agente, no); la forma exacta está en el docstring de `models/resultados_api.py`. Tres números estrella,
   la tienda **antes de la Zona contra con la Zona** (dos periodos del mismo largo; sin grupo de control; el inicio sale de
@@ -569,8 +583,9 @@ resultados_navegador}.py`.
   extracto, **no** una nota de crédito), que lo conciliado (pagos + notas + descuadres) cubra el total y que el saldo esté por
   debajo del total. `_revisar_pagos` (cron) anula la venta cuyo pago ya no es real y le quita la comisión con asientos contrarios.
 * **«La cerró la Zona» solo vale si el caso es del mismo cliente** de la venta (`_casos_candidatos`).
-* **Pago único = dos pagos:** la comisión de una venta cerrada por el chat espera a que el cierre dé la entrega (si el cobro
-  llega a la medición antes) y se calcula en cuanto existe (`_al_cerrarse_la_venta` la dispara) o pasado un día con lo que haya.
+* **Pago único = dos pagos:** un pago y dos pagos dan la misma comisión. *(Hasta el 2026-12-11 la comisión de una venta cerrada
+  por el chat esperaba a que el cierre diera la entrega para dividirse con la vendedora; con la comisión aditiva ya no hay nada
+  que esperar y se calcula al cobrar.)*
 * **Caso descartado que paga:** la venta se atribuye como dato (`comision_estado = descartado`), sin comisión ni bono; Gerencia
   recibe el aviso «Venta pagada de un caso descartado».
 * **Cliente propio:** `recupera_cotizacion` es siempre falso (lo cotizado antes con una vendedora no es de la Zona).
@@ -581,11 +596,60 @@ resultados_navegador}.py`.
   pendiente del visto bueno de la dueña** (se revierte en una línea).
 * La base de la comisión **incluye el flete** (decidido por la dueña).
 
-Preguntas abiertas para la dueña (no se inventó ninguna cifra ni regla): (1) ¿cómo se le descuenta a la vendedora su parte cuando
-la venta se divide: de su bono por meta de la nómina o de sus puntos del programa de vendedores? Hoy solo queda calculado; (2) la
-venta cerrada por la Zona y entregada por una vendedora se **divide** (decidido en «El pago a la Zona»; hay un interruptor por si
-se prefiere que sea toda de la Zona); (3) ¿la «cotización muerta» es la que ya estaba abierta o vencida cuando la Zona la tomó
-(así está medida)?
+Preguntas que quedaron abiertas el 2026-12-07 y cómo las cerró el dueño el 2026-12-12: (1) y (2) ya no hay reparto con la vendedora
+(la comisión de la Zona se suma y no se le quita nada: «El pago a la Zona»); (3) la «cotización muerta» es la que ya estaba
+abierta o vencida cuando la Zona tomó el caso («entró un cliente, las vendedoras no lograron vender, quedó la cotización ahí,
+llegó la Zona, la recuperó y el cliente volvió a la tienda: eso es una venta atribuida a la Zona y por supuesto a la vendedora»).
+Ese número es solo informativo (no cambia ninguna comisión) y solo cuenta dentro de lo que la Zona atribuye.
+
+### La Zona tiene que haberle escrito antes del pago (2026-12-12, regla del dueño)
+
+**Qué pasó.** En la pantalla Resultados (30 días) le pasaron 2,033 clientes a la Zona, la Zona le escribió a 52, respondieron 3 y
+«compraron» 4 ($566.95, las 4 en tienda): **ninguno de los 4 estaba entre los 52 contactados**; eran clientes que cayeron a la zona
+roja y compraron solos. La regla de antes (30 días desde el último mensaje **o desde el pase / zona roja / cierre**) se las atribuía.
+El dueño: «se le van a atribuir ventas a la Zona… clientes que caen a la Zona pero que no se les escribió: es inflar ventas que no
+se hicieron. A todo aquel que la Zona le escribió y que cayó en tienda es porcentaje para esa persona».
+
+**Regla nueva** (`atribucion.py`, `atribucion_reglas.py`). Una venta se atribuye a la Zona —y entra en «Dólares vendidos», en el paso
+«Compró» del embudo, en la tasa de cierre, en lo recuperado de cotizaciones muertas, en la comisión y en el aviso de Telegram
+«venta atribuida»— **solo si la Zona le escribió al cliente ANTES del pago**: un mensaje saliente de una persona de la Zona, de un
+agente de IA de la Zona, de Juan en modo Zona o una plantilla oficial de la Zona (lo que escribe una vendedora para la factura o
+la entrega no cuenta). Se mantienen los 30 días (contados desde el último mensaje que renueva), el pago real, las devoluciones, el
+canal (tienda · web · chat) y la doble atribución de tienda (la factura sigue siendo de la vendedora). Cambia: el pase, la zona roja
+y el cierre **ya no son ancla**; sin mensaje de la Zona antes del pago, no hay venta de la Zona (tampoco la que la Zona «cerró»
+sin haberle escrito).
+
+**Qué es «antes del pago».** El mensaje tiene que haber salido antes del final del día de pago (hora de Panamá) y, si el sistema
+registró el cobro ese mismo día, antes de ese momento (un «gracias por tu compra» a las 6:00 p. m. de quien pagó a las 10:00 a. m. no
+provocó la venta). Si Caja anotó el pago con la fecha de otro día solo se sabe el día: cuenta hasta el final de ese día
+(`Atribucion._limite_del_pago`). Decisión de menor riesgo: ante la duda, la venta no se atribuye.
+
+**Lo que se ve: «Compraron sin que la Zona les escribiera».** En Resultados (solo Gerencia y administración), debajo del embudo:
+cuántos clientes de los que entraron en el periodo pagaron sin que la Zona les hubiera escrito, y cuánto fue (las devoluciones se
+restan). Es **solo informativo**: no suma a Dólares vendidos, ni a «Compró», ni a la tasa de cierre, ni a la comisión, ni avisa por
+Telegram. Sale de una fila `dcasa.za.atribucion` con `estado = sin_mensaje` (compras que la regla vieja habría atribuido por el
+pase y que no tienen mensaje de la Zona antes del pago; una por factura). La persona de la Zona no lo ve. Si la compra fue de un
+cliente al que la Zona SÍ le escribió pero hace más de 30 días, no es «sin mensaje»: simplemente no se atribuye.
+
+**Ponerse al día (idempotente, el libro nunca se borra).** Las ventas que ya estaban atribuidas con la regla vieja (en producción
+eran 4) llevan `regla_mensaje = False` y las revisa el mantenimiento: un paso nuevo de `_cron_medicion` (antes de calcular comisiones
+y de mandar avisos) y la migración 19.0.1.0.3 (al actualizar el módulo, para no esperar la media hora). Con mensaje antes del pago
+siguen y quedan marcadas; sin mensaje pasan a `sin_mensaje` con motivo, y si ya tenían comisión se le quita con **asientos
+contrarios** con motivo (como `_revisar_pagos`). Correrlo otra vez no hace nada. No se manda el aviso de Telegram de las que ya
+no cuentan; los que ya salieron no se «des-mandan».
+
+**Quién cobra.** La **persona de la Zona cuyo mensaje cuenta** (el último mensaje de la Zona que renueva los 30 días, antes del
+pago). Si lo escribió un agente de IA, Juan en modo Zona o una plantilla, la persona del caso (`persona_id`, a quien le tocó por
+turno); si el caso no tiene persona, la última que le escribió; si no hay ninguna, la venta queda atribuida y la comisión «sin
+persona». *Pregunta abierta para el dueño:* **si dos personas de la Zona le escribieron al mismo cliente, ¿quién cobra?** Hoy cobra
+la del último mensaje que cuenta (no se reparte).
+
+**Comparación «Antes y con la Zona» por semanas completas.** Antes se comparaba, por ejemplo, el 2–6 de diciembre (miércoles a
+domingo, con sábado y domingo fuertes) contra el 7–11 (lunes a viernes): sesgado. Ahora «con la Zona» es un número entero de
+semanas completas **terminadas** desde el inicio de la Zona (el día de hoy, que no ha terminado, no entra) y «antes» son las mismas
+semanas justo antes del inicio: cada día de la semana pesa igual de cada lado. Si el periodo pedido no es múltiplo de 7 se recorta
+(la pantalla lo dice: «Se compara por semanas completas…») y, sin una semana completa, dice «todavía no hay una semana completa:
+aún no se puede comparar».
 
 ## Sin tope, contador y pausa automática (2026-12-11)
 
