@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Grupos de contactos y olas de invitación (2026-12-12, docs/CONTACTOS_LIMPIEZA.md). Todo es de Gerencia y NADA
+         envía mensajes ni correos: solo ordena, cuenta y marca. -->
+
+    <!-- La lista de Contactos: filtros y agrupar por grupo, por socio y por ola. -->
+    <record id="view_partner_filter_dcasa_grupos" model="ir.ui.view">
+        <field name="name">res.partner.select.dcasa.grupos</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='inactive']" position="after">
+                <separator/>
+                <filter name="dcasa_compro" string="Compró" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_grupo_contacto', '=', 'compro')]"/>
+                <filter name="dcasa_cotizo" string="Cotizó" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_grupo_contacto', '=', 'cotizo')]"/>
+                <filter name="dcasa_escribio" string="Solo escribió" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_grupo_contacto', '=', 'escribio')]"/>
+                <filter name="dcasa_sin_contacto" string="Sin contacto real" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_grupo_contacto', '=', 'sin_contacto')]"/>
+                <separator/>
+                <filter name="dcasa_socio" string="Socio" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_es_socio', '=', True)]"/>
+                <filter name="dcasa_no_socio" string="No socio" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_es_socio', '=', False)]"/>
+                <filter name="dcasa_no_contactar" string="No contactar" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_no_contactar', '=', True)]"/>
+                <separator/>
+                <filter name="dcasa_en_ola" string="Ya en una ola" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_ola_invitacion', '!=', False)]"/>
+                <filter name="dcasa_sin_ola" string="Sin ola" groups="sales_team.group_sale_manager"
+                        domain="[('dcasa_ola_invitacion', '=', False)]"/>
+            </xpath>
+            <xpath expr="//group[@name='group_by']" position="inside">
+                <filter name="dcasa_por_grupo" string="Grupo (compró, cotizó…)" groups="sales_team.group_sale_manager"
+                        context="{'group_by': 'dcasa_grupo_contacto'}"/>
+                <filter name="dcasa_por_socio" string="Socio / No socio" groups="sales_team.group_sale_manager"
+                        context="{'group_by': 'dcasa_es_socio'}"/>
+                <filter name="dcasa_por_ola" string="Ola de invitación" groups="sales_team.group_sale_manager"
+                        context="{'group_by': 'dcasa_ola_invitacion'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_partner_list_dcasa_grupos" model="ir.ui.view">
+        <field name="name">res.partner.list.dcasa.grupos</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_tree"/>
+        <field name="arch" type="xml">
+            <field name="phone" position="after">
+                <field name="dcasa_grupo_contacto" optional="hide" groups="sales_team.group_sale_manager"/>
+                <field name="dcasa_es_socio" optional="hide" groups="sales_team.group_sale_manager"/>
+                <field name="dcasa_ola_invitacion" optional="hide" groups="sales_team.group_sale_manager"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_partner_form_dcasa_grupos" model="ir.ui.view">
+        <field name="name">res.partner.form.dcasa.grupos</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="Grupo y olas" name="dcasa_grupo_olas" groups="sales_team.group_sale_manager"
+                      invisible="parent_id or not dcasa_grupo_contacto">
+                    <group>
+                        <group>
+                            <field name="dcasa_grupo_contacto"/>
+                            <field name="dcasa_ultima_actividad"/>
+                        </group>
+                        <group>
+                            <field name="dcasa_es_socio"/>
+                            <field name="dcasa_ola_invitacion"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        El grupo se pone al día cada noche. Estar en una ola solo es una marca: no se le ha enviado nada.
+                    </div>
+                </page>
+            </notebook>
+        </field>
+    </record>
+
+    <!-- El tablero: conteos por grupo, de solo lectura. -->
+    <record id="tablero_list" model="ir.ui.view">
+        <field name="name">dcasa.contacto.tablero.list</field>
+        <field name="model">dcasa.contacto.tablero</field>
+        <field name="arch" type="xml">
+            <list string="Grupos de contactos" create="0" delete="0" edit="0" export_xlsx="0"
+                  decoration-bf="grupo == 'total'">
+                <header>
+                    <button name="action_recalcular" type="object" string="Recalcular ahora" display="always"/>
+                </header>
+                <field name="grupo"/>
+                <field name="total" sum="Fichas"/>
+                <field name="socios"/>
+                <field name="no_socios"/>
+                <field name="sin_reclamar" optional="show"/>
+                <field name="no_contactar"/>
+                <field name="con_celular"/>
+                <field name="con_correo"/>
+                <field name="invitados"/>
+                <field name="disponibles"/>
+                <field name="calculado_en" optional="show"/>
+                <button name="action_ver_fichas" type="object" string="Ver las fichas" icon="fa-eye"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="accion_contactos_tablero" model="ir.actions.act_window">
+        <field name="name">Grupos de contactos</field>
+        <field name="res_model">dcasa.contacto.tablero</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay grupos calculados</p>
+            <p>Toca «Recalcular ahora» para separar a quien compró, cotizó o solo escribió. No se envía nada.</p>
+        </field>
+    </record>
+
+    <!-- El asistente que prepara una ola. -->
+    <record id="ola_asistente_form" model="ir.ui.view">
+        <field name="name">dcasa.invitacion.ola.asistente.form</field>
+        <field name="model">dcasa.invitacion.ola.asistente</field>
+        <field name="arch" type="xml">
+            <form string="Preparar una ola de invitación">
+                <div class="alert alert-info" role="alert">
+                    Esto solo MARCA fichas. No se envía ningún mensaje ni correo. Primero entran los que compraron, luego
+                    los que cotizaron y al final los que solo escribieron (los más recientes de cada grupo primero). Nunca
+                    entran quienes pidieron «No contactar», los que ya son socios ni los que ya están en otra ola.
+                </div>
+                <group>
+                    <group string="Cuántos">
+                        <field name="tamano"/>
+                        <field name="guardar_tamano"/>
+                        <field name="nota"/>
+                    </group>
+                    <group string="A quiénes">
+                        <field name="con_compro"/>
+                        <field name="con_cotizo"/>
+                        <field name="con_escribio"/>
+                        <field name="con_empresas"/>
+                        <field name="sin_deuda"/>
+                    </group>
+                </group>
+                <field name="entrarian" nolabel="1"/>
+                <footer>
+                    <button name="action_preparar" type="object" string="Preparar la ola" class="btn-primary"
+                            confirm="¿Marcar esta ola? No se envía nada; se puede deshacer."/>
+                    <button string="Cancelar" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_preparar_ola" model="ir.actions.act_window">
+        <field name="name">Preparar una ola</field>
+        <field name="res_model">dcasa.invitacion.ola.asistente</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- Las olas. -->
+    <record id="ola_list" model="ir.ui.view">
+        <field name="name">dcasa.invitacion.ola.list</field>
+        <field name="model">dcasa.invitacion.ola</field>
+        <field name="arch" type="xml">
+            <list string="Olas de invitación" create="0" delete="0" export_xlsx="0"
+                  decoration-muted="estado == 'deshecha'">
+                <header>
+                    <button name="%(accion_preparar_ola)d" type="action" string="Preparar una ola" display="always"
+                            class="btn-primary"/>
+                </header>
+                <field name="name"/>
+                <field name="create_date" string="Preparada el"/>
+                <field name="estado" widget="badge"/>
+                <field name="cantidad"/>
+                <field name="cantidad_compro"/>
+                <field name="cantidad_cotizo"/>
+                <field name="cantidad_escribio"/>
+                <field name="invitables"/>
+                <field name="nota"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ola_form" model="ir.ui.view">
+        <field name="name">dcasa.invitacion.ola.form</field>
+        <field name="model">dcasa.invitacion.ola</field>
+        <field name="arch" type="xml">
+            <form string="Ola de invitación" create="0" delete="0">
+                <header>
+                    <button name="action_deshacer" type="object" string="Deshacer esta ola" invisible="estado != 'preparada'"
+                            confirm="¿Deshacer la ola? Sus fichas quedan libres para otra. No había nada enviado."/>
+                    <field name="estado" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="alert">
+                        Una ola solo marca a quién se le invitará más adelante. No se ha enviado ningún mensaje ni correo:
+                        enviar la invitación es otra decisión del dueño (por qué canal y con qué texto).
+                    </div>
+                    <h1><field name="name"/></h1>
+                    <group>
+                        <group>
+                            <field name="tamano"/>
+                            <field name="cantidad"/>
+                            <field name="invitables"/>
+                            <field name="nota"/>
+                        </group>
+                        <group>
+                            <field name="cantidad_compro"/>
+                            <field name="cantidad_cotizo"/>
+                            <field name="cantidad_escribio"/>
+                            <field name="con_empresas"/>
+                            <field name="sin_deuda"/>
+                        </group>
+                    </group>
+                    <group invisible="estado == 'preparada'">
+                        <field name="deshecha_por_id"/>
+                        <field name="deshecha_en"/>
+                    </group>
+                    <group>
+                        <field name="motivo_deshacer" placeholder="Escríbelo antes de deshacer la ola"
+                               readonly="estado != 'preparada'"/>
+                    </group>
+                    <field name="partner_ids" nolabel="1" readonly="1">
+                        <list export_xlsx="0" create="0" delete="0">
+                            <field name="display_name"/>
+                            <field name="dcasa_grupo_contacto"/>
+                            <field name="dcasa_ultima_actividad"/>
+                            <field name="dcasa_no_contactar"/>
+                            <field name="dcasa_es_socio"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_olas" model="ir.actions.act_window">
+        <field name="name">Olas de invitación</field>
+        <field name="res_model">dcasa.invitacion.ola</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay olas</p>
+            <p>Una ola marca, en tandas pequeñas, a quién se invitará a hacerse socio. No envía nada.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_contactos_tablero" name="Grupos de contactos" parent="dcasa_socios.menu_dcasa_config"
+              action="accion_contactos_tablero" sequence="33" groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_olas_invitacion" name="Olas de invitación" parent="dcasa_socios.menu_dcasa_config"
+              action="accion_olas" sequence="34" groups="sales_team.group_sale_manager"/>
+</odoo>

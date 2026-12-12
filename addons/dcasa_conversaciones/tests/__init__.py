@@ -79,3 +79,4 @@ from . import test_resumen_por_rango_navegador
 from . import test_conocimiento_letras
 from . import test_plantillas_meta
 from . import test_migracion_cifras
+from . import test_contactos_grupos, test_contactos_rendimiento

@@ -9,7 +9,9 @@ Una persona, una ficha:
   confunde con uno de Panamá).
 * Las direcciones de entrega de un mismo cliente, los usuarios, los empleados y las empresas propias no cuentan.
 * Lo que ya estaba guardado no se toca: solo se revisan las fichas nuevas y los datos que se cambian.
-* Socios › Posibles duplicados lista lo viejo para limpiarlo, con el botón de fusionar de Odoo.
+* Socios › Posibles duplicados lista lo viejo para limpiarlo (mismo celular, correo o cédula, o un nombre parecido) y
+  «Revisar y unir» muestra qué se va a unir antes de usar el fusionador de Odoo. Nada se une ni se borra solo, y cada
+  decisión queda en el Historial de limpieza.
 * En el sitio y en el chat, quien compra o escribe de nuevo con el mismo celular o correo cae en su misma ficha.
 * Celular y correo bien escritos y obligatorios: la vendedora no confirma una venta ni publica una factura si al
   cliente le falta alguno o están mal escritos («¿Quisiste decir ana@gmail.com?»). Si de verdad no tiene correo, se
@@ -20,7 +22,7 @@ Una persona, una ficha:
   los datos del cliente se corrigen dentro de la cotización y la factura; al crear un cliente que ya existe, sale su
   ficha con el botón «Es esta persona», que la abre con lo escrito encima.
 """,
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -29,6 +31,7 @@ Una persona, una ficha:
     'data': [
         'security/ir.model.access.csv',
         'views/duplicado_views.xml',
+        'views/revision_views.xml',
         'views/sale_order_views.xml',
         'views/res_partner_views.xml',
         'views/account_move_views.xml',

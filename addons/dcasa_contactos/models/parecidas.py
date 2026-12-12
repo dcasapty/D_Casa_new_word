@@ -21,6 +21,7 @@ from odoo import api, fields, models
 
 MINIMO_LETRAS = 4
 MAXIMO = 5
+MINIMO_LLAVE = 6  # letras que hacen falta para que un nombre sirva de llave («Al Li» no identifica a nadie)
 
 
 def palabras(nombre):
@@ -28,6 +29,17 @@ def palabras(nombre):
     texto = unicodedata.normalize('NFKD', (nombre or '').lower())
     texto = ''.join(c for c in texto if not unicodedata.combining(c))
     return [p for p in re.split(r'[^0-9a-zñ]+', texto) if len(p) > 1]
+
+
+def llave_nombre(nombre):
+    """El nombre como llave para encontrar fichas repetidas: sus palabras sin tildes, mayúsculas ni signos, sin
+    repetir y en orden alfabético («María  GÓMEZ» y «gomez, maria» dan lo mismo: ``'gomez maria'``).
+
+    ``None`` si trae una sola palabra o muy pocas letras: «Ana» no identifica a nadie."""
+    lista = sorted(set(palabras(nombre)))
+    if len(lista) < 2 or len(''.join(lista)) < MINIMO_LLAVE:
+        return None
+    return ' '.join(lista)
 
 
 def parecidos(uno, otro):
@@ -47,6 +59,16 @@ class ResPartner(models.Model):
     dcasa_parecidas_aviso = fields.Char(
         'Fichas parecidas', compute='_compute_dcasa_parecidas_aviso',
         help='Al crear una ficha: otras con un nombre parecido, para no repetir a la misma persona.')
+    dcasa_nombre_llave = fields.Char(
+        'Nombre (llave)', compute='_compute_dcasa_nombre_llave', store=True, index='btree_not_null',
+        help='Las palabras del nombre sin tildes ni mayúsculas y en orden alfabético: dos fichas con la misma llave '
+             'pueden ser la misma persona (Socios › Configuración › Posibles duplicados). Vacía si el nombre trae una '
+             'sola palabra.')
+
+    @api.depends('name')
+    def _compute_dcasa_nombre_llave(self):
+        for partner in self:
+            partner.dcasa_nombre_llave = llave_nombre(partner.name)
 
     @api.model
     def _dcasa_fichas_parecidas(self, nombre, excepto=None, limite=MAXIMO):

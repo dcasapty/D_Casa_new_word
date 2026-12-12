@@ -4,13 +4,16 @@
         <field name="name">dcasa.contacto.duplicado.list</field>
         <field name="model">dcasa.contacto.duplicado</field>
         <field name="arch" type="xml">
-            <list string="Posibles duplicados" create="0" delete="0" edit="0">
+            <list string="Posibles duplicados" create="0" delete="0" edit="0" export_xlsx="0"
+                  decoration-success="confianza == 'alta'" decoration-warning="confianza == 'media'"
+                  decoration-muted="confianza == 'baja'">
+                <field name="confianza" widget="badge"/>
                 <field name="tipo"/>
                 <field name="valor"/>
                 <field name="cantidad"/>
                 <field name="nombres"/>
                 <button name="action_ver" type="object" string="Ver las fichas" icon="fa-eye"/>
-                <button name="action_fusionar" type="object" string="Fusionar" icon="fa-compress"/>
+                <button name="action_fusionar" type="object" string="Revisar y unir" icon="fa-compress"/>
             </list>
         </field>
     </record>
@@ -22,9 +25,17 @@
             <search>
                 <field name="valor"/>
                 <field name="nombres"/>
+                <filter name="casi_seguro" string="Casi seguros" domain="[('confianza', '=', 'alta')]"/>
+                <filter name="probable" string="Probables" domain="[('confianza', '=', 'media')]"/>
+                <separator/>
                 <filter name="celular" string="Celular" domain="[('tipo', '=', 'celular')]"/>
                 <filter name="correo" string="Correo" domain="[('tipo', '=', 'correo')]"/>
                 <filter name="ruc" string="RUC o cédula" domain="[('tipo', '=', 'ruc')]"/>
+                <filter name="nombre" string="Nombre parecido" domain="[('tipo', '=', 'nombre')]"/>
+                <group>
+                    <filter name="por_confianza" string="Qué tan probable es" context="{'group_by': 'confianza'}"/>
+                    <filter name="por_tipo" string="Por qué salió" context="{'group_by': 'tipo'}"/>
+                </group>
             </search>
         </field>
     </record>
@@ -35,7 +46,7 @@
         <field name="view_mode">list</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No hay fichas repetidas</p>
-            <p>Cada celular, correo o RUC/cédula tiene una sola ficha.</p>
+            <p>Cada celular, correo y RUC/cédula tiene una sola ficha, y no hay nombres parecidos por revisar.</p>
         </field>
     </record>
 
