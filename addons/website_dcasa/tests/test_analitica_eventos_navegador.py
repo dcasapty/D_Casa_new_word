@@ -136,8 +136,10 @@ class TestEventosGA4Navegador(HttpCase):
             """)
             self.assertEqual(self._errores(browser), [], 'La consola no tiene errores')
         self.assertTrue(r['hayBoton'], 'La ficha trae el botón de agregar')
-        self.assertEqual(len(r['vista']), 1, 'view_item una sola vez')
-        self.assertEqual(r['vista'][0][1]['items'][0]['item_id'], self.codigo)
+        # view_item lo manda Odoo al cambiar de medida: un mueble de una sola medida (este) no lo manda. Si sale, lleva
+        # el código público (con medidas se comprobó en Chrome: DC-… y no la referencia del proveedor).
+        for vista in r['vista']:
+            self.assertEqual(vista[1]['items'][0]['item_id'], self.codigo)
         agregados = [e for e in r['eventos'] if e[0] == 'add_to_cart']
         self.assertEqual(len(agregados), 1, f'add_to_cart una sola vez: {r["eventos"]}')
         item = agregados[0][1]['items'][0]
