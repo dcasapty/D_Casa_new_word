@@ -32,7 +32,7 @@ en Previsualiza tu cuarto). Detalle: LEEME_PRIMERO › bitácora del 2026-12-11.
    (d) los PIN de los choferes (hay dos fichas hechas) y, si quiere los avisos, las tres claves VAPID del Worker `dcasa` (CHOFERES.md); (e) si entra la tanda 5: «Qué pedidos ven los choferes» (de fábrica, «Solo los
    que manda la Zona o Gerencia»: la lista del chofer deja de ofrecer sola lo pagado y listo), «Orden de la lista» (se recomendó «más antiguo primero»; de fábrica, como hoy), «Horas para cancelar una compra web sin pago»
    (0 = apagado) y el texto del plazo de entrega («máximo 1 o 2 días»).
-4. **Lo que se suma a la candidata en la entrega completa:** la **tanda 5** (ramas locales `t5-muse-firmas`, `t5-compras-web`, `t5-web-plazo`, `t5-choferes-zona`; ver bitácora; G y H todavía sin commits al escribir esto) y las **plantillas
+4. **Lo que se suma a la candidata en la entrega completa:** la **tanda 5** (ramas locales `t5-muse-firmas`, `t5-compras-web`, `t5-web-plazo`, `t5-choferes-zona`; ver bitácora; a las 00:18 UTC del 12 dic E y F tenían sus commits y G y H estaban en curso, con 3 y 1) y las **plantillas
    de la API oficial** (`t4-plantillas-api`; apagadas: solo se encienden cuando Meta apruebe las dos plantillas, y Juan se despliega ANTES de encender el interruptor). Pendientes conocidos
    de pruebas (si la auditoría de calidad ya los arregló, quitar esta línea): la prueba de navegador `TestInicioTableroEnElNavegador` (espera «Chatbot y web» y la plantilla `inicio.xml` dice «Chatbot, web y Zona»; en el CI no corre,
    con Chrome local sí falla) y la prueba `test_puesta_en_marcha_navegador::test_si_la_puesta_falla_la_pantalla_de_trabajo_sigue_sin_aviso` (deja una línea `ERROR`

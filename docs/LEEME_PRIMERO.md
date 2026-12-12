@@ -191,7 +191,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   pendiente», con aviso a Caja y a la Zona, lista «Web: pago por validar» y vencimiento APAGADO (0 horas); nada valida ni cobra solo (caso real S02866:
   «Pago en la tienda» quedó como venta confirmada sin pago). **G** `t5-web-plazo` (frase del plazo de entrega en la compra web) y **H** `t5-choferes-zona`
   («Mandar al chofer» desde la Zona y modo «Solo los que manda la Zona o Gerencia», de fábrica; orden de la lista del chofer y aviso por WhatsApp con enlace `wa.me`, sin enviar nada solo):
-  decisiones del dueño dadas a las 6:45 p. m.; al escribir esto tenían su plan y todavía no commits. Las decisiones están en CONTEXTO_AGENTICO › «Las decisiones del dueño sobre los choferes».
+  decisiones del dueño dadas a las 6:45 p. m.; a las 00:18 UTC del 12 dic estaban en curso (`t5-web-plazo` con 3 commits, `t5-choferes-zona` con 1; E y F ya con sus commits). Las decisiones están en CONTEXTO_AGENTICO › «Las decisiones del dueño sobre los choferes».
 
 ### 2026-12-11 (día): tandas 2 y 3 integradas en `claude/choferes-tanda-2` (CI 48870210445 verde)
 - **Tanda 2 (cinco agentes, base `93e8037`): los choferes completos.** Viajes por lote y «Mi ruta» (ruta en línea recta, solo sugiere), «dejar» un pedido
