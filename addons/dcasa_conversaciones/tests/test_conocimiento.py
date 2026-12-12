@@ -500,6 +500,16 @@ class TestRespuestasDeLasVendedoras(BaseCase):
         self.assertIn('160 x 200', limpio)
         self.assertIn('349.99', limpio)
 
+    def test_tapar_correos_y_numeros_largos_es_una_sola_regla_para_vendedoras_y_agentes(self):
+        """``brian_conversaciones.texto_ajeno`` (lo que ve un agente) y ``limpiar_respuesta`` (lo que se aprende de una
+        vendedora) tapan igual: antes cada uno tenía su copia de las dos expresiones."""
+        from ..models import brian_conversaciones as B  # noqa: PLC0415
+        self.assertIs(B.NUMERO_LARGO, C.NUMERO_LARGO)
+        self.assertIs(B.CORREO, C.CORREO)
+        texto = 'Escríbeme a ana@dcasapty.com o al +507 6026-1919'
+        self.assertEqual(B.texto_ajeno(texto), 'Escríbeme a [correo] o al [número]')
+        self.assertEqual(C.limpiar_respuesta(texto), 'Escríbeme a [correo] o al [número]')
+
     def test_recorta_en_una_oracion_y_arregla_espacios(self):
         largo = ' '.join(f'Oración número {i} con algo de texto.' for i in range(60))
         limpio = C.limpiar_respuesta('Hola   mundo.\n\n\n\n' + largo, largo=300)
