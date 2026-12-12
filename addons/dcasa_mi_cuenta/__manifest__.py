@@ -29,6 +29,10 @@ escribe nada; los abonos se siguen registrando con «Pagar» en la factura, como
 de la entrega del chofer (motor/envio.py). Nunca el nombre, el teléfono ni la foto del chofer ni las notas del libro, y
 solo las entregas de las compras de quien entró. Sin ``dcasa_choferes``, Mi cuenta se ve como siempre.
 
+**Plazo de entrega** (tanda 5): en la sección «Entrega» de una compra de la tienda web con entrega a domicilio, la frase
+del ajuste «Plazo de entrega a domicilio» de website_dcasa (de fábrica, máximo 1 o 2 días según la demanda), mientras la
+entrega no haya salido y no falte pagar. Vacío = no se muestra (docs/PLAZO_ENTREGA_WEB.md).
+
 Se entra con la sesión de socio (celular + PIN, ``dcasa_socios``) o con la cuenta de la tienda (portal). Todo se
 lee filtrando por la ficha comercial del cliente: un pedido o una factura de otra persona responde 404. A quien entra
 con PIN no se le enseñan cédula, dirección, teléfonos ni PDF.
