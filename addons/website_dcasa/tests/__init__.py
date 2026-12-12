@@ -34,3 +34,4 @@ from . import test_pago_contraste
 from . import test_legibilidad
 from . import test_analitica
 from . import test_analitica_navegador
+from . import test_plazo_entrega

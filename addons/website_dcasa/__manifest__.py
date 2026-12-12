@@ -38,10 +38,14 @@ Sitio web de D'CASA sobre el constructor de sitios y el eCommerce de Odoo:
   Sitio web › Carrusel de la portada (vacío = el hero de siempre) y una sección «de cine» con dos
   cintas de fotos del catálogo publicado que corren solas y un botón al catálogo (models/portada.py).
 
+* Plazo de entrega a domicilio (tanda 5, 2026-12-11): la frase «máximo 1 o 2 días, según la demanda… nuestro equipo de
+  ventas te contactará» en el paso de entrega, el pago, la confirmación, el correo de confirmación y Mi cuenta; solo con
+  entrega a domicilio. Un ajuste del sitio, vacío = no se muestra (models/plazo_entrega.py).
+
 Todo el contenido de las páginas es editable con el constructor de Odoo
 (Sitio web > Editar), sin programador.
 """,
-    'version': '19.0.1.18.2',
+    'version': '19.0.1.19.0',
     'category': 'Website/Website',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -67,7 +71,9 @@ Todo el contenido de las páginas es editable con el constructor de Odoo
         'views/analitica_ajustes_views.xml',
         'data/website_menu_data.xml',
         'data/tienda_data.xml',
+        'data/plazo_entrega_data.xml',
         'views/tienda_templates.xml',
+        'views/plazo_entrega_templates.xml',
         'views/opiniones_templates.xml',
         'views/buscador_templates.xml',
         'views/nombres_cliente_templates.xml',
@@ -85,6 +91,7 @@ Todo el contenido de las páginas es editable con el constructor de Odoo
             'website_dcasa/static/src/scss/fuentes.scss',
             'website_dcasa/static/src/scss/dcasa.scss',
             'website_dcasa/static/src/scss/pago.scss',
+            'website_dcasa/static/src/scss/plazo_entrega.scss',
             'website_dcasa/static/src/js/animaciones.js',
             'website_dcasa/static/src/js/carrito.js',
             'website_dcasa/static/src/js/carril.js',

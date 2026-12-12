@@ -1,0 +1,41 @@
+// D'CASA — el plazo de la entrega a domicilio (tanda 5, 2026-12-11). Reusa los tonos y esquinas del pago (pago.scss, que
+// se carga antes en el mismo paquete): borde de 1 px y fondo suave, sin sombras ni degradados; el amarillo no se usa (nunca
+// toca el blanco). Texto tinta/navy sobre blanco o sobre el azul al 4 % (≥ 4.5:1: lo mide test_plazo_entrega.py).
+
+// En el paso de entrega (/shop/checkout): una línea bajo «Entrega a domicilio».
+.o_dcasa_plazo_linea {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: .5rem 0 0;
+    font-family: 'Inter', sans-serif;
+    font-size: .875rem;
+    line-height: 1.45;
+    color: $pago-tinta;
+    white-space: pre-line;
+    .fa { flex: 0 0 auto; margin-top: .125rem; font-size: 1rem; color: $pago-azul; }
+}
+
+// En el pago y la confirmación: un recuadro bajo la tarjeta de la dirección.
+.o_dcasa_plazo {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    margin-top: 1rem;
+    padding: .875rem 1rem;
+    border: 1px solid $pago-borde;
+    border-radius: $pago-radio;
+    background: $pago-suave;
+    font-family: 'Inter', sans-serif;
+    color: $pago-tinta;
+    > .fa { flex: 0 0 auto; margin-top: .125rem; font-size: 1.25rem; line-height: 1.4; color: $pago-azul; }
+    p { margin: 0; }
+    .o_dcasa_plazo_titulo {
+        font-family: 'Oswald', sans-serif;
+        font-weight: 600;
+        font-size: 1.0625rem;
+        line-height: 1.3;
+        color: $pago-navy;
+    }
+    .o_dcasa_plazo_texto { margin-top: .125rem; font-size: .9375rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+}
