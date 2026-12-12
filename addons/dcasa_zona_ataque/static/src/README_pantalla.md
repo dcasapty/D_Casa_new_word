@@ -98,6 +98,16 @@ comprobante (`za_comprobantes`) trae `mensaje_id`. Todo en `models/caso_pantalla
 Y `CRM › Zona de Ataque` (`menu_za`) apunta a `accion_za_pantalla`; la lista de casos de siempre quedó en
 CRM › Configuración › Zona de Ataque › Casos (lista), con su propia dirección (`zona-de-ataque-casos`).
 
+### La ventana de 24 horas del WhatsApp oficial (tanda 6)
+
+Cada fila de la cola y la ficha traen `ventana_24h` (`{estado, cierra_a_las, cierra_en_minutos, etiqueta, nota, texto}`), que arma
+el servidor (`models/ventana.py`, con la hora de Panamá). La pantalla **no calcula nada**: `ventanaDe(caso)` (`formato.js`) solo
+escoge la clase (`o_abierta` / `o_cerrada`) y el ícono, y pone espacios que no se parten (`sinCortes`) para que «3:40 p. m.» y
+«(en 2 h 10 min)» no se corten por la mitad. `estado === "sin_chat_oficial"` (o sin etiqueta) = ninguna insignia. Se pinta en la
+tarjeta (`o_za_ventana`, entre los datos y la línea del QR) y en la ficha (`o_za_ventana_ficha`, entre «lo esencial» y el turno),
+con las variables `--za-*` (ya tienen noche; sin amarillo). En el celular la de la ficha se esconde mientras está abierto «Descartar» o «Devolver al asistente» (esos paneles ya llenan la pantalla y la caja de escribir tiene que seguir a la vista: lo vigila `TestElCelularEnElNavegador`). Se refresca con la cola, cada 20 s. Pruebas:
+`tests/test_ventana_navegador.py`.
+
 ## Cómo se enchufa una función nueva
 
 Cada función (Resultados, Cerrar venta, Nuevo cliente, Ráfaga, Lote de hoy, Tres versiones…) vive en **su** componente

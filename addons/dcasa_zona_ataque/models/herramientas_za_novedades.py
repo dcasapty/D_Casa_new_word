@@ -31,7 +31,7 @@ from odoo.addons.dcasa_conversaciones.models.brian_conversaciones import AVISO_D
 
 from . import reglas as R
 from .caso_api import MAX_CASOS_EN_LA_COLA
-from .herramientas_za import GRUPOS_ZONA
+from .herramientas_za import GRUPOS_ZONA, ventana_para_agente
 from .mcp_za import ZONA_PANAMA, nombre_sin_celular
 
 HERRAMIENTAS_DE_NOVEDADES = frozenset({'novedades_de_la_zona', 'buscar_en_la_cola'})
@@ -234,6 +234,7 @@ class BrianHerramientasZonaNovedades(models.AbstractModel):
             [('conversacion_id', 'in', chats.ids), ('tipo', '=', 'mensaje'), ('direccion', '=', 'entrante'),
              ('ts', '>=', inicio)], ['conversacion_id'], ['__count'])}
         Conversacion = self.env['dcasa.conversacion']
+        ventanas = Caso._za_ventanas_de(pagina)
         filas = []
         for caso in pagina:
             chat, partner = caso.conversacion_id, caso.partner_id
@@ -250,6 +251,7 @@ class BrianHerramientasZonaNovedades(models.AbstractModel):
                 'sin_contestar': sin_contestar(caso),
                 'temperatura': CRM.NOMBRE_TEMPERATURA.get(caso.temperatura) or None,
                 'espera_a_una_persona': caso.espera_persona,
+                'ventana_24h': ventana_para_agente(ventanas[caso.id]),
             })
         hay_mas = offset + len(pagina) < len(ordenados)
         return {
@@ -341,8 +343,9 @@ class BrianHerramientasZonaNovedades(models.AbstractModel):
         ordenados = encontrados.sorted(key=lambda c: (
             rangos[c.id], not c.espera_respuesta, ya_escrito(c), -puntos[c.id], c.pasado_en or ahora, c.id))
         pagina = ordenados[offset:offset + limite]
-        contacto = Caso._za_contacto_de(pagina)
-        lote = Caso._za_lote_de_fila()
+        memoria = {}
+        contacto = Caso._za_contacto_de(pagina, memoria)
+        lote = Caso._za_lote_de_fila(pagina, memoria)
         hay_mas = offset + len(pagina) < len(ordenados)
         nota = None
         if not ordenados:

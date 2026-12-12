@@ -18,7 +18,7 @@ import { elementosDelHilo, fusionarMensajes, mensajeDeError, tamano } from "@dca
 import { MODELO } from "./store";
 import {
     ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaDeDia, fechaYHora, filasDeLaCaja,
-    haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar,
+    haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar, ventanaDe,
 } from "./formato";
 
 const MAX_TEXTO = 4000;
@@ -322,6 +322,11 @@ export class ZaDetalle extends Component {
     get puedeDevolver() {
         const t = this.tarjeta;
         return !!t && !this.cerrado && (t.reclamado_por_mi || !t.reclamado_por || this.za.esGerencia);
+    }
+
+    /** La ventana de 24 horas del WhatsApp oficial (abierta o cerrada); ``null`` si no tiene chat por el oficial. */
+    get ventana() {
+        return ventanaDe(this.fila);
     }
 
     get contacto() {

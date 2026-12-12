@@ -124,6 +124,13 @@
                     </li>
                 </ul>
 
+                <!-- La ventana de 24 horas del WhatsApp oficial: abierta (contesta Juan o la vendedora y la Zona espera) o cerrada (se le puede escribir por el QR). Sin chat oficial, nada. -->
+                <!-- En el celular se esconde mientras se abre «Descartar» o «Devolver al asistente»: esos paneles ya llenan la pantalla y la caja de escribir tiene que quedar a la vista. -->
+                <p t-if="tarjeta and ventana and !(props.estrecha and (state.descartando or state.devolviendo))" class="o_za_ventana o_za_ventana_ficha" t-att-class="ventana.clase" t-att-data-ventana="ventana.estado">
+                    <span class="o_za_ventana_etiqueta"><i t-att-class="'fa ' + ventana.icono" aria-hidden="true"/> <t t-esc="ventana.etiqueta"/></span>
+                    <span t-if="ventana.nota" class="o_za_ventana_nota" t-esc="ventana.nota"/>
+                </p>
+
                 <!-- De quién es el turno (el candado) y lo que se puede hacer con el caso. -->
                 <section t-if="tarjeta" class="o_za_turno" t-att-class="turno.clase" aria-label="Turno y acciones">
                     <p class="o_za_turno_texto" role="status">

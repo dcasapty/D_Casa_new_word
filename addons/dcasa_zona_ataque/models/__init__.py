@@ -55,3 +55,6 @@ from . import ajustes_juan
 # la cola (herramientas MCP ``plantillas_oficiales`` y ``enviar_plantilla_oficial``). Van al final: leen de la ficha
 # del caso.
 from . import herramientas_za_plantillas
+# La ventana de 24 horas del WhatsApp oficial, a la vista de la persona y de los agentes (tanda 6, 2026-12-12): la
+# etiqueta de la cola, de la ficha y de las herramientas MCP. Va al final: lee la fila de la cola y los Ajustes de Juan.
+from . import ventana

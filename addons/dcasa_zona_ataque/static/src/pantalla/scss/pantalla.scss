@@ -605,6 +605,36 @@
         &.o_no { color: var(--za-falta); }
     }
 
+    // La ventana de 24 horas del WhatsApp oficial (tanda 6): una insignia con su nota. Abierta = tinte azul claro (contesta
+    // Juan o la vendedora y la Zona espera); cerrada = gris neutro (se le puede escribir por el QR). Plano: sin sombras ni
+    // degradados, y sin amarillo.
+    .o_za_ventana {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        min-width: 0;
+        max-width: 100%;
+        .o_za_ventana_etiqueta {
+            display: inline-flex;
+            align-items: flex-start;
+            gap: 6px;
+            max-width: 100%;
+            border-radius: var(--za-radio-chico);
+            padding: 3px 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+            .fa { flex: 0 0 auto; margin-top: 2px; }
+        }
+        .o_za_ventana_nota { padding-left: 12px; font-size: 0.78rem; color: var(--za-tinta-2); overflow-wrap: anywhere; }
+        &.o_abierta .o_za_ventana_etiqueta { background: var(--za-azul-100); color: var(--za-marino); .fa { color: var(--za-azul); } }
+        &.o_cerrada .o_za_ventana_etiqueta { background: var(--za-perla); color: var(--za-tinta-2); .fa { color: var(--za-tinta-2); } }
+    }
+    // En la ficha va entre «lo esencial» y el turno: a todo el ancho, con el mismo fondo.
+    .o_za_ventana_ficha { margin: 0; padding: 8px 14px 0; background: var(--za-fondo); }
+
     .o_za_barra_prioridad {
         display: block;
         height: 4px;

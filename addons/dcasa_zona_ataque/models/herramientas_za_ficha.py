@@ -101,6 +101,7 @@ class BrianHerramientasZonaFicha(models.AbstractModel):
             'se_puede_escribir_por_el_qr': basicos['se_puede_escribir_por_el_qr'],
             'por_que_no': basicos['por_que_no'], 'cuando_si': basicos['cuando_si'],
             'volvio_por_el_oficial': basicos['volvio_por_el_oficial'],
+            'ventana_24h': basicos['ventana_24h'],
             'no_contactar': bool(quien_pidio_no_contactar),
         }
         return {

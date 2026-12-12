@@ -385,12 +385,14 @@ class ZaCaso(models.Model):
         return ''
 
     @api.private
-    def _estado_de_contacto(self, ajustes=None, ahora=None):
+    def _estado_de_contacto(self, ajustes=None, ahora=None, memoria=None):
         """``{caso.id: (se_puede, por_qué_no, cuándo_sí)}``: si se le puede escribir por el QR ahora, y si no, por qué y
         cuándo sí. Une los frenos de siempre del QR (``_dcasa_qr_disponible`` y ``_dcasa_motivo_para_no_escribir``), el
         botón
         rojo y «volvió por el oficial». Una sola pregunta al Worker (la salud del puente) para todos los casos. Si se
-        puede pero no sale enseguida (los minutos entre mensajes, el horario), ``cuándo_sí`` es cuándo sale."""
+        puede pero no sale enseguida (los minutos entre mensajes, el horario), ``cuándo_sí`` es cuándo sale.
+        ``memoria``: el diccionario donde se guarda lo del equipo y quién ya compró; la página de la cola lo comparte
+        con la etiqueta de la ventana de 24 horas (``ventana.py``) para no preguntar dos veces lo mismo."""
         Conversacion = self.env['dcasa.conversacion']
         ajustes_juan = ajustes or self.env['dcasa.juan.ajustes'].obtener()
         za = self.env['dcasa.za.ajustes'].obtener()
@@ -398,7 +400,8 @@ class ZaCaso(models.Model):
         horario = ajustes_juan.horario()
         qr = None
         cuando_sale = False
-        memoria = {}   # (lo del equipo y lo de quién ya compró se pregunta una vez, no por caso)
+        # (lo del equipo y lo de quién ya compró se pregunta una vez, no por caso)
+        memoria = {} if memoria is None else memoria
         salida = {}
         for caso in self:
             if caso.etapa not in R.ETAPAS_ABIERTAS:

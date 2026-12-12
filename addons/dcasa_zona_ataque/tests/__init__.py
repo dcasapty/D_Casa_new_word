@@ -77,3 +77,6 @@ from . import test_plantillas_oficiales
 from . import test_web_pago_aviso
 from . import test_cola_rendimiento
 from . import test_cola_ya_escritos
+from . import test_ventana_reglas
+from . import test_ventana
+from . import test_ventana_navegador

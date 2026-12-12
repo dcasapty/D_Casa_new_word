@@ -4755,6 +4755,29 @@
    ]
   },
   {
+   "id": "zona-ataque-ventana",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver si el cliente está dentro de la ventana de 24 horas del WhatsApp oficial",
+   "logras": "En CRM › Zona de Ataque, cada cliente que escribió por el WhatsApp oficial trae una etiqueta con su ventana de 24 horas. «Ventana abierta · cierra a las 3:40 p. m. (en 2 h 10 min)» quiere decir que ahora lo contesta Juan o la vendedora y la Zona espera. «Ventana cerrada desde hace 5 h» quiere decir que ya se le puede escribir por el QR, si no hay otro motivo que lo impida (míralo en la línea de abajo). Si el cliente nunca escribió por el WhatsApp oficial, no sale etiqueta. La misma información la ven los agentes de IA en la cola y en la ficha del caso, y la hora es la de Panamá.",
+   "nota": "Solo informa: no manda nada. Si en Ajustes de Juan está encendido «Plantillas del WhatsApp oficial» (viene apagado), con la ventana cerrada la etiqueta suma «Se puede mandar una plantilla oficial» cuando el cliente cumple las condiciones; apagado, ni se menciona.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "ventana de 24 horas",
+    "ventana abierta",
+    "ventana cerrada",
+    "cuando cierra la ventana",
+    "24 horas del whatsapp oficial",
+    "whatsapp oficial",
+    "plantilla oficial",
+    "zona de ataque",
+    "quien contesta",
+    "juan o la vendedora"
+   ]
+  },
+  {
    "id": "zona-ataque-libro",
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
