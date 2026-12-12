@@ -152,9 +152,10 @@ Worker a Worker **siempre por service binding**: Cloudflare rechaza la URL públ
 - **Una sola instancia** a propósito: dos PostgreSQL escribiendo al mismo repositorio de R2 serían dos contabilidades;
   dos conexiones de WhatsApp al mismo número se expulsan entre sí.
 - La política `default` es **inmutable**: cambiarla exige otra app y otra clase ([CONTRATO §4](../edge/CONTRATO_CONTENEDOR.md)).
-- **Producción y staging 24/7:** `ODOO_DORMIR_TRAS` está vacío en los dos entornos de `edge/wrangler.jsonc` (líneas 70 y
-  157). Con una duración (`"1h"`) el contenedor duerme sin visitas y restaura desde R2 al despertar. Aun así, el
-  despliegue a staging del CI lo ha encontrado apagado varias veces (CONTEXTO_AGENTICO › Despliegue).
+- **Producción 24/7; staging duerme a los 30 minutos sin visitas (desde 2026-12-12):** `ODOO_DORMIR_TRAS` está vacío en
+  producción y vale `"30m"` en `env.staging` de `edge/wrangler.jsonc`. Con una duración el contenedor duerme sin visitas y
+  restaura desde R2 al despertar (la primera visita tarda ~1 min). El despliegue a staging del CI ya espera a que el sitio
+  esté sano (CONTEXTO_AGENTICO › Despliegue).
 
 ### 2.3 Durable Objects
 
@@ -341,7 +342,7 @@ Secretos **del repositorio** (no de un environment), opcionales: `PREVIEW_ADMIN_
 | `DCASA_STOCK_PRUEBA` | `0` | `10` | Unidades de prueba por producto sin existencias (producción siempre 0) |
 | `DCASA_BLACK_WEEKEND`, `_INICIO`, `_FIN` | `0` + fechas | `1` + fechas | Campaña Black Weekend |
 | `R2_BUCKET` | `dcasa-respaldos` | `dcasa-respaldos-staging` | Bucket del entorno (obligatoria para arrancar) |
-| `ODOO_DORMIR_TRAS` | vacío (24/7) | vacío (24/7) | Duración sin visitas para dormir |
+| `ODOO_DORMIR_TRAS` | vacío (24/7) | `30m` (duerme sin visitas) | Duración sin visitas para dormir |
 | `TIENDA_ESTATICA` | `off` | `on` | Caché de páginas anónimas |
 | `TIENDA_AVISO_URL` | — | dirección `workers.dev` de staging | A dónde avisa Odoo los cambios |
 | `DCASA_2FA_OBLIGATORIO` / `DCASA_2FA_ALCANCE` | `1` / `admins` | `1` / `admins` | Doble factor obligatorio |
