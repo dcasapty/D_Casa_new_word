@@ -44,6 +44,13 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
    corta las descripciones. El 2026-12-09 una instrucción dejó fuera la Queen 805 de Reyes «porque no tenía precio»,
    y el precio sí estaba ($114.99, carrusel `p7c4bd99cbba1`). Con la misma idea: un precio de campaña se sigue hasta el
    campo que lo pinta (el combo de cada cama sale de `dcasa_combo`, que la campaña no toca).
+13. **Lo que se hizo para producción lo dice la base, no el código.** «Previsualiza tu cuarto» «nacía apagada» en el código y estaba «pública» en producción
+   (alguien guardó el modo). Antes de decirle a la dueña que algo está apagado o encendido, leerlo en producción (solo lectura).
+14. **Un valor puesto a mano en el panel de Cloudflare o de Odoo (`LIMITE_FRIOS_DIA`, «Personas nuevas por día») es deriva respecto al repositorio:** se anota en la bitácora el mismo día y el repositorio se pone igual,
+   o el siguiente despliegue lo pisa.
+15. **Al quitar o cambiar algo visible, `grep` de su texto en TODAS las pruebas del módulo y suite completa del módulo antes del informe** (la entrega grande falló por una prueba vieja que pedía lo que la dueña había quitado),
+   y las pruebas de navegador, que el CI omite, se corren en local con Chrome. Los detalles, en «Lo que enseñaron las entregas del 10 y 11 de diciembre» (al final).
+16. **Los *worktrees* de los agentes pesan lo que pesa el repositorio (unos 1.1 GB cada uno): se borran al terminar cada tanda.** El 2026-12-11 el disco de la sesión se quedó con 545 MB libres por 38 copias.
 
 ---
 
@@ -261,7 +268,7 @@ uno antes:
   **Para no volver a caer:** toda pantalla que escuche avisos del bus pide solo lo que cambió (o recarga con un
   temporizador fijo, nunca por cada aviso), y todo aviso periódico se manda solo si algo cambió. Una prueba que cuente
   llamadas bajo carga (como la de 40 avisos) acompaña a cada pantalla nueva en vivo.
-- **Seguimiento (2026-12-11, rama `worktree-agent-aa60f458bc1b7f5a6`, SIN desplegar):** ya en producción con lo de arriba,
+- **Seguimiento (2026-12-11, rama `worktree-agent-aa60f458bc1b7f5a6`; ya en producción con la entrega grande `8a191d62d7ea`):** ya en producción con lo de arriba,
   `refrescar` y `presencia` seguían siendo el 59 % de las solicitudes de un día (22 mil), en ráfagas de 3-4 por segundo
   desde varias pestañas con la misma IP. Causa medida en un Odoo local con 3 pestañas y 1 mensaje de cliente cada 1,2 s durante 30 s:
   **una pestaña escondida seguía pidiendo `refrescar` por cada aviso del bus** igual que una a la vista (60 llamadas en
@@ -347,6 +354,14 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 47869209658 | 2026-12-07 16:39 | `2a205520` | Zona de Ataque completa (PR #148, squash `18e8cd51`) | Sí: módulo nuevo `dcasa_zona_ataque` y cambios en varios | **Sano** (salud `2a205520c63b`, `base_al_dia`, humo ok) | Digest `b325b400…`; Juan 47872818625 a producción; puente QR no desplegado |
 | Desplegar 47997906984 | 2026-12-08 05:54 | `1413dba8` | Velocidad (incidente 9: filas sueltas, pulso sin avisos repetidos), 1 vCPU, cierre de la Zona con el día de Panamá (PR #151, squash `863fb4d6`) | No (JS, métodos y pruebas; el tamaño del contenedor va en `wrangler.jsonc`) | **Sano** (salud `1413dba87ed5`, `base_al_dia`, humo ok; 600 s estable) | Digest `5dda475b…`; CI 47986171636 con staging; respaldo previo 52 s; `vcpu 0.5 → 1` en el diff de wrangler; Juan sin desplegar (solo pruebas) |
 | Desplegar 48133786389 | 2026-12-08 18:44 | `31f767f7` | Conocimiento de Juan por Brian y el MCP de Gerencia (PR #152, squash `aff3c9ef`) | Sí: `guia.json` (nota de «Enseñarle algo nuevo a Juan») | **Sano** 19:01 (salud `31f767f7f5a5`, `base_al_dia`, humo ok) | Digest `f4f579a4…`; CI 48114440389 con staging; Juan no (no cambió `juan/`) |
+| Desplegar 48426410838 | 2026-12-09 23:02 | `2ccff803` | «Brian explica Meta» (PR #153, squash `ecdb0e54`) | No (solo métodos de Brian) | **Sano** 23:18 (salud `2ccff80362f9`, `base_al_dia`, humo ok) | Cayó en horario de tienda: Odoo caído de 6:04 a 6:18 p. m. de Panamá. Digest `a83f900e…`; CI con staging 48407426548 |
+| Desplegar 48458164530 | 2026-12-10 02:38 | `4dd49e5a` | Informe de la empleada, combo de la campaña por cama y Juan corregido (PR #154) | Lo decide la huella del arranque | **Sano** 02:54 | Digest `618d7e05…`; Juan 48460247894. Los 24 combos de las camas, cargados y comprobados |
+| Desplegar 48639976565 | 2026-12-10 20:26 | `a31effbd` | Existencias por variante, barriada primero, «el envío no es venta» (apagado), el combo en la web y Previsualiza tu cuarto (PR #155, squash `295d0a1`) | Sí: módulo nuevo `dcasa_cuarto` | **Sano** 20:42 | Digest `cc97a0cd…`; Juan 48643180479. Su primer CI falló 1 de 9787 (`TestSuperficieRpc`: tres métodos sin lista blanca) |
+| Desplegar Juan 48652767021 | 2026-12-10 21:33 | `3941b43` (PR #156) | Previsualiza tu cuarto: la petición a Muse va como formulario | — (solo Worker) | Ok 21:35 | Sin caída de Odoo; el 400 de Muse siguió hasta `image[0]`/`image[1]` (entrega 1) |
+| Desplegar puente 48680852933 | 2026-12-11 00:21 | `90dff23f` (`claude/sin-tope-qr`) | Puente de WhatsApp sin tope y con los arreglos portados de otra instalación | — | **Falló** en «Desplegar a production» (el ensayo 48680712617 pasó) | Causa sin revisar (el registro expiró). Producción sigue con el puente del 2026-12-07 |
+| Desplegar 48700662930 | 2026-12-11 02:45 | `ee375952` (squash) | Entrega 1 | — | **Falló** a los 2 min: `IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE` | `app_version` era el SHA del squash, no el probado. Producción siguió sana (el error fue antes de aplicar) |
+| Desplegar 48700915492 | 2026-12-11 02:47 | `5085c7b8` | Entrega 1: BAJA quitada, origen «Zona de Ataque», guardia de precios, firma «Hillary», seguimiento a 48/72 h, descarte sin permiso, `image[0]`/`image[1]` (PR #157) | Lo decide la huella del arranque | **Sano** 03:02 (salud `5085c7b80160`) | Caída real de Odoo ~02:50 a 02:55 UTC. Digest `9dcf0e1c…`; Juan 48702358390 |
+| Desplegar 48734166634 | 2026-12-11 07:10 | `8a191d62` | **Entrega grande**: choferes fase 1, menú sin íconos de Odoo, métricas del bot, combos B, Camila, Analytics (apagado), velocidad, mejoras de la Zona (PR #158, squash `f5f98dc9`) | Sí: módulo nuevo `dcasa_choferes` | **Sano** 07:25 (salud `8a191d62d7ea`) | Digest `142bb964…`; Juan 48735662383. Su primer CI falló 1 de 10262 (una prueba vieja del botón de WhatsApp) |
 
 **Qué puede no haberse aplicado nunca en producción:**
 
@@ -2419,6 +2434,54 @@ Un revisor sin mi contexto (con acceso de lectura y bases de prueba) encontró c
   service binding `PUENTE` en `juan/wrangler.jsonc` (producción) y el MISMO `WA_TOKEN` como secreto en `dcasa-juan`;
   `/salud` de Juan dice `canales.whatsapp_qr.faltan` mientras falte algo (2026-12-07, PR #150).
 
+## Lo que enseñó la campaña de Reyes Magos en el calendario (2026-12-08)
+- **El precio se dice entero y con su motivo:** «Costaba $99.99, con la oferta de Reyes Magos te queda en $89.99», en
+  pantalla y en la voz. La dueña corrigió dos veces: primero faltaba el «costaba / te queda» («la gente tiene que
+  entender que te costaba tanto y ahora te queda en tanto»); luego «precio de Reyes» no se entendía («nadie entendería
+  esa analogía»). En una campaña de temporada **el gancho nombra la ocasión** (Reyes Magos) y todo dice «Oferta de
+  Reyes Magos». Cambiarlo obligó a pagar otra voz para los 4 reels (≈ $0,56): la frase de precio se decide antes de la
+  primera voz.
+- **«Costaba» = precio de hoy en el ERP; «te queda» = el del PDF de los jefes.** Los precios de oferta no estaban en el
+  ERP ni en el catálogo del calendario, y el calendario avisa en cada publicación que «el precio no está en su
+  catálogo». Es esperado: se explica en la `nota_interna` y se le dice a la dueña que cargue los precios en el ERP
+  antes de que salga la campaña (si no, Juan, el sitio y la caja dicen otro número).
+- **Borrador quiere decir sin programar.** Con «yo lo programo y yo lo publico» no se llama `programar_publicacion` ni
+  `programar_lo_aprobado`; al final, `ver_cola` del cliente comprueba que ninguna pieza nueva quedó en la cola. Esa
+  misma cola enseña lo que **ya** estaba programado en las fechas de la campaña (aquí, cinco piezas con precios de
+  antes): se le avisa a la dueña; no se toca.
+- **Subir lo hecho fuera del calendario:** `subir_a_galeria` (con `titulo`, `proyecto` y, si es portada, `portada_de`
+  = id del mp4 en la galería) → `curl -sS -T archivo "<enlace>"` (vale 15 min, una vez) → `confirmar_subida` con
+  `publicacion_id` y `como:"portada"` para la portada de un reel. Las láminas de carruseles y posts se suben
+  sueltas y se ponen de una vez con `poner_en_publicacion` (`post_id` y `archivo_ids` en el orden de las láminas). La portada de un reel: un cuadro del mp4 cuando ya
+  está todo el gancho en pantalla (`ffmpeg -ss <t> -frames:v 1 -q:v 2`), mirado antes de subirlo.
+- **Textos de cada publicación:** `ficha_de_textos` por publicación da los ids de `forma_gancho` y lo que el código ya
+  decidió; se guardan con `editar_publicacion` (texto, hashtags, guion en el formato de la agencia, `nota_interna`) y
+  se corrigen los avisos que devuelve.
+- **El golpe automático de efectos puede tapar la voz.** En dos reels `escuchar_video` marcó un impacto encima de una
+  palabra: con `sonido_video` `colocados` (la lista reemplaza los automáticos) y el impacto a −1 dB en vez de +5 se
+  quitó el aviso. Siempre `escuchar_video` antes de renderizar. La música de la biblioteca tiene que durar al menos
+  lo que el video.
+- **`medir_voz.py` puede dar un falso «corte» con frases cortas parecidas:** en el R4 emparejó «La Queen:» (0,6 s) con
+  «La Full:» cinco segundos después y marcó dos «silencios metidos», aunque el trozo siguiente estaba en +0,00 s.
+  Se comprueba correlacionando ese trozo de la locución con el audio del mp4 cerca de su sitio (salió 0,91 a 0,005 s):
+  si está en su lugar, la voz está entera; si no, es un corte de verdad y se vuelve a renderizar con `pausa: 0`.
+- **La transición `cortina` en una paleta sin azul** (acento nogal) salió tinta y crema, no azul de marca: el paño
+  sale de la paleta. Igual se mira el cuadro del mp4 en ese corte.
+- **Las piezas del video se generan en `$DCASA_VIDEO_TRABAJO`** (exportarla al scratchpad), nunca dentro de la skill;
+  a la skill no se le agregó nada (la dueña no lo pidió).
+
+## Lo que enseñó subir «Brian explica Meta» (2026-12-09)
+
+- **La descripción de una herramienta de Brian va bajo 260 letras.** `estado_de_meta` tenía 267 y la prueba guardiana
+  tumbó la integración continua aquí y en la copia de Baby Caleb. Medir con `len()` antes de mandar la CI.
+- **Cada subida a producción deja el sistema caído unos 13 minutos** («Esperar a que el sitio esté sano»: 10 a 14
+  minutos en las últimas subidas). La del 2026-12-09 cayó a las 6 pm, en horario de tienda, y el dueño vio Odoo caído.
+  Regla: avisar la hora del corte antes de lanzar y proponer la subida fuera del horario de la tienda.
+- **Desplegar a mano pide `entorno` e `imagen_digest`.** El digest sale del registro del trabajo «Desplegar a staging»
+  de la CI probada (línea `<sha>: digest: sha256:…`).
+- **Que una venta no llegue a Meta no siempre es una falla.** `estado_de_meta` ya dice el motivo de cada factura; en
+  tienda, casi siempre es la casilla «Anuncios en Meta» sin marcar. Leer ese motivo antes de auditar de punta a punta.
+
 ## Lo que enseñó «Previsualiza tu cuarto» (2026-12-09)
 
 - **Sumar con SQL directo sobre una columna que nace `NULL` deja el total en `NULL`.** `costo_usd = costo_usd + %s` no sumaba
@@ -2634,3 +2697,126 @@ en la lista sin píxel y su segmento se tapa en los registros del borde aunque n
   otra parte del encabezado obliga a revisar el celular de 390 px (el encabezado es una cuadrícula de 3 columnas).
 - **El puerto de pruebas 8214 de las instrucciones puede estar tomado por otro agente** (`ps` con `--http-port`): usar otro.
 
+## Lo que enseñaron las entregas del 10 y 11 de diciembre (escrito el 2026-12-12)
+
+Cinco subidas a producción en tres días (`4dd49e5a9373`, `a31effb`, el arreglo de Muse `3941b43`, la entrega 1 `5085c7b` y la grande `8a191d62d7ea`) y una candidata (`0850797`) que todavía no sube, con hasta diez agentes a la vez.
+Lo que costó tiempo y no estaba escrito:
+
+### El disco de la sesión se llenó por los *worktrees* de los agentes
+- **Qué pasó (2026-12-11):** quedaron **545 MB libres** con **38 *worktrees*** de agentes. Cada *worktree* es una copia completa del repositorio (**unos 1.1 GB**, de los cuales **994 MB** son
+  `fuentes/`, los originales del catálogo): 38 copias son unos 40 GB. Se borraron los limpios (se quedaron `cand` y `tanda2`) y volvieron a haber unos 34 GB.
+- **Regla:** pocos *worktrees* a la vez y **borrarlos al terminar cada tanda** (`git worktree remove`, luego `git branch -D` de su rama con permiso); las bases `agente_*` y los `node_modules`
+  que cada agente deja también pesan. Cuando la dueña no ha dicho «borra», el clasificador de la sesión pide visto bueno para borrar *worktrees* o bases locales. Una salida que **no se probó**: un
+  *sparse checkout* sin `fuentes/` para los agentes que no tocan el catálogo; la salida definitiva es subir los originales a R2 con `scripts/archivar_fuentes.sh` (necesita las credenciales de R2 y su «sí»).
+- **La máquina de la sesión se reinicia sola** (2026-12-11, a las 05:15 y a las 06:03 UTC): mueren los procesos, el disco y las ramas sobreviven, PostgreSQL hay que arrancarlo
+  (`service postgresql start`). Por eso: commits seguidos, y las corridas largas se dejan al CI de GitHub (`desplegar_en = ninguno` valida sin desplegar), no a la máquina.
+
+### Pruebas: lo que el CI de la entrega 1 y de la grande nos enseñó
+- **La entrega 1 falló 28 de 9836** (8 fallas y 20 errores, run 48674147990): (1) un método que quedó **público** porque se insertó otro encima de su `@api.private` (`dcasa.za.ajustes.obtener`: el
+  decorador se fue al método nuevo); (2) un relleno de color con su versión de noche ilegible (`TestModoOscuroServidor`); (3) unas 24 pruebas viejas de la Zona que mandan dos mensajes seguidos contra la espera
+  de 48/72 h; (4) dos fallos **reales**: el orden de los frenos dejaba pasar una «baja» con el mensaje de espera, y el envío masivo firmaba «soy el equipo de D'CASA de D'CASA». Regla: al insertar un método,
+  mirar que no se lleve los decoradores del de abajo; una regla nueva de espera se apaga en la clase base de pruebas (`ZaCase`: `CON_ESPERA_DE_SEGUIMIENTO`, `ESCRIBIR_SIN_ESPERAS`, `FIRMA_POR_USUARIO`) y
+  solo las pruebas que tratan de ella la encienden.
+- **La grande falló 1 de 10262** (run 48702007581): una prueba **vieja** pedía el enlace «me interesa» que la dueña acababa de quitar. Un agente cambió el comportamiento y su prueba nueva, pero no buscó las pruebas
+  viejas que decían lo contrario. Regla: al quitar o mover algo visible, `grep` de su texto o clase en TODAS las pruebas del módulo y suite completa del módulo antes del informe.
+- **`tests/__init__.py` de cada módulo importa los archivos de prueba a mano:** si falta la línea, Odoo corre 0 pruebas de ese archivo y no avisa. Mirar el conteo.
+- **`scripts/test.sh` también falla por una línea `ERROR`/`CRITICAL` en el registro aunque Odoo diga `0 failed`** (ya estaba en «Fallas de CI»; esta noche volvió tres veces). Una prueba que rompe algo a propósito
+  y deja `_logger.exception` se envuelve en `mute_logger('<logger>')` (o `assertLogs`). Ejemplos de esos días: `test_si_enlazar_falla_la_cotizacion_de_juan_sigue_en_pie` y
+  `test_puesta_en_marcha_navegador::test_si_la_puesta_falla_la_pantalla_de_trabajo_sigue_sin_aviso` (esta solo aparece con Chrome instalado: sin él la prueba se omite).
+- **Las pruebas de navegador (`HttpCase.browser_js`) las OMITE el CI** (no trae `websocket-client`) **pero corren en local con Chrome y fallan**: `TestInicioTableroEnElNavegador` espera «Chatbot y web» y la plantilla
+  `inicio.xml` ya dice «Chatbot, web y Zona». Nadie lo ve en el CI: antes de una entrega que toque pantallas, correr la suite del módulo en local con `websocket-client` instalado. Decisión abierta: instalarlo en el CI.
+- **El reloj:** `freeze_time` no congela `create_date` de la base ni `cr.now()` (hora de inicio de la transacción). Una prueba que compara «hoy» falla si el cruce de las 05:00 UTC (medianoche de Panamá) cae
+  entre el `setUp` y la aserción (le pasó a `TestLaPantalla` y a `test_consumo_de_brian`). `reloj_fijo()` (`addons/dcasa_brian/tests/common.py`) congela el reloj y parcha `BaseCursor.now`.
+  **Sigue sin arreglar el cruce de MES** (`test_ronda8.TestTopesDeGasto` y `test_brian_ux.test_pastillas_de_la_administradora`): fallarán el 2027-01-01 a las 05:00 UTC si nadie las arregla antes.
+- **Odoo 19, de las tandas 2 a 5:** una vista SQL (`_auto = False`) no se refresca en el caché dentro de una prueba (`env.invalidate_all()` antes de releer); `web_read_group(domain, groupby, aggregates)`; en un
+  dominio un `any!` no puede ir DENTRO de un `any` (sí al revés); `sale.order.transaction_ids` tiene `groups='account.group_account_invoice'`, así que buscar por él con la vendedora da `AccessError`
+  (se busca con una subconsulta como superusuario); `ir.config_parameter.set_param(clave, False)` **borra** el parámetro, por eso un `Boolean` con `config_parameter` no sirve de interruptor encendido de fábrica
+  (se usa un `Selection` sí/no); y antes de nombrar un método privado nuevo, `grep` (`_dcasa_pago_en_curso` ya existía con otro sentido).
+- **Los menús de Odoo no se esconden con `group_no_one`:** todo usuario interno lo tiene y `?debug=1` los muestra (así la vendedora vio Discuss, Calendario y compañía); además «Aplicaciones» pasó de `group_system` a
+  `group_no_one` y dejó ver su lista de módulos a quien no debía (instalar o desinstalar no podía). Ahora se esconden por código (`ir.ui.menu._visible_menu_ids`) y una prueba guardiana exige ícono propio en toda raíz visible, para cada rol, con y sin modo desarrollador.
+- **Google Analytics:** con `website.google_analytics_key`, Odoo 19 mete SIEMPRE el script de `googletagmanager.com` en el `<head>` antes de que el visitante acepte las cookies (solo marca el consentimiento como
+  «denied»). Se quitó esa plantilla y se carga desde `analitica.js` solo al aceptar. Y el campo nativo de Ajustes no lo alcanza nadie en D'CASA (es del grupo «Editor y diseñador», que `dcasa_interfaz` quita), por eso
+  hay pantalla propia (Sitio web › Configuración › Google Analytics).
+
+### Muse Image (Meta): `image[N]` y el formulario
+- La petición de «Previsualiza tu cuarto» a `POST /v1/images/edits` falló dos veces en producción con **400**. La guía de Meta dice «igual que `images.edit` de OpenAI», que es **multipart**, no JSON: se pasó de JSON
+  con `image_url` (más `response_format` y `tool_enablement`, que la guía no documenta) a formulario con archivos (`75ab516`). Seguía el 400, y esta vez el cuerpo de Meta decía el motivo: «**image[] is not a valid image key;
+  use image[N] with indices numbered consecutively from 0, in order**». Las llaves son `image[0]`, `image[1]` (`c0e4f0e`): con corchetes, índice desde 0 y en orden; no `image[]`.
+- **Lo que ayudó:** que el Worker registre el motivo recortado de Meta (sin imágenes ni datos del cliente) en el aviso del registro; sin eso solo se veía «contestó 400». Los campos de más (`size`,
+  `reasoning_strength`, `output_format`, que usa la app «agents-office» de la dueña en JSON) **no se han probado con la llave real en formulario**: van opcionales detrás de `MUSE_EXTRAS` (vacío de fábrica) con una
+  repetición sin extras si Muse contesta 400 (rama `t5-muse-firmas`; ver PREVISUALIZAR_CUARTO.md para qué medir).
+- **Previsualiza tu cuarto no estaba apagada en producción:** el código y `parametros.xml` la crean «apagado» (`noupdate`), pero alguien guardó el modo en «público». «Nace apagada» es lo que dice el código, no lo que
+  tiene la base: antes de afirmarlo, leer el parámetro en producción.
+
+### Las firmas del chat interno y el marcado de asistentes
+- **El chat interno** («#Agente de Programacion», módulo `dcasa_brian`, `herramientas_chat_interno.py`): lo escribe con la clave de la dueña más de un asistente de IA, así que la **firma** distingue quién habla. De fábrica:
+  Claude, Grok, Claude Duet (el asistente directo de la dueña) y Stacy; más las que se sumen en el parámetro `dcasa_brian.firmas_chat_interno_extra` (separadas por coma; solo letras y espacios, máximo 30; las inválidas
+  o repetidas se ignoran en silencio). El `enum` de «firma» se arma al listar, sin reiniciar.
+- **El marcado:** lo dejado con la herramienta lleva `class="o_dcasa_nota_de_asistente"` en la negrita de la firma, y la lectura lo reconoce además por la firma en texto plano (`*Claude:*`; los mensajes de Claude Duet
+  salían como si fueran de una persona). Una nota escrita a mano con una firma falsa solo **pierde** autoridad: nunca la gana. Si una firma se quita del ajuste, sus notas viejas siguen contando como de asistente.
+- **Ante el cliente nunca firma un asistente** (decisión de la dueña, 11 dic: «Stacy», «Claude», «Grok» y «Claude Duet» firman SOLO el chat interno; ante el cliente firma «Hillary»). Hoy lo cubre la **firma por usuario**
+  de la Zona (el nombre de pila de quien atiende el caso, `_za_firma_de`) y, en la rama `t5-muse-firmas`, un filtro: si ese nombre de pila coincide, sin mayúsculas ni tildes, con una firma del chat interno, se cae al respaldo
+  («Firma de la Zona» → vendedora original → «el equipo»). Todo lo que llega al cliente o a Juan pasa por `_za_firma_de` (saludo, envío masivo, `ver_caso`, tarjeta, la llave `zona.firma` y las propuestas de Sofía).
+
+### Los frenos de Juan, de la Zona y del puente (mapa del 2026-12-11)
+Una venta, un pago o un chat **nunca** se frenan por un error de estas reglas (van en *savepoint*). Orden en que la Zona decide si un mensaje sale (`dcasa.za.caso._za_enviar`, `caso_api.py`):
+
+1. **Botón rojo / pausa** (`pausada`). La Zona también se pausa **sola** si el puente dice que WhatsApp bloqueó o limitó el número (cron de 5 minutos, `_vigilar_bloqueo`; reanudar es el botón, solo Gerencia).
+2. **Frenos duros**: caso cerrado, **«No contactar»** (BAJA, «no me escriban», «no me interesa», en cualquier ficha del cliente), el equipo, «volvió por el oficial». Van **antes** de la espera: en el CI de la entrega 1 una
+   baja salía con el mensaje «Espera hasta…» (nunca llegó a producción).
+3. **El turno vivo** del caso (quien lo atiende) y el anti doble clic.
+4. **Espera de 48 h y 72 h** entre seguimientos y **tope de tres insistencias** sin respuesta. Con «Escribir sin esperas» (encendido de fábrica) **no valen para PERSONAS**; un agente de IA conserva la espera y el tope.
+5. **«Ya compró»** (cualquier factura pagada, de cuando sea): no se le da seguimiento.
+6. **Frenos del QR y guardia de salida:** un solo intento por cliente (30 días), «Personas nuevas por día» (**0 = sin tope**, hoy 0 en producción), «Minutos entre primeros», «Clientes por hora» (la ráfaga y el masivo no se
+   encienden sin él), el horario si Gerencia lo enciende; la guardia de salida revisa precios (con «ITBMS»), emojis y enlaces sin «[número]». Ya no se agrega la frase «responde BAJA».
+- **Alrededor de la Zona:** descartar sin permiso (solo con motivo claro, nota y tope de 10 por hora), acciones por minuto del conector (30 de fábrica, hasta 120; cuentan las lecturas y también lo rechazado), alerta de
+  caso sin atender (24 h de fábrica), aviso de caída del QR (2 minutos de fábrica) y estado de envío «no se sabe si salió» (`envio_incierto`: no se repite a ciegas).
+- **Juan:** «Seguimientos automáticos de Juan» (interruptor) con red de seguridad (sigue si la Zona no puede atender), «Días sin volver a escribirle primero» (`qr_dias_sin_repetir`, 0 = sin espera), «ya compró», horario, cotización
+  que se cancela sola a los 3 días (`cotizacion_dias_abierta`) y un límite aparte de 240 acciones por minuto.
+- **El puente de WhatsApp (QR):** `LIMITE_FRIOS_DIA` (0 = sin tope, hoy así en producción por el panel y en el repositorio), ritmo humano (pensar entre 0.8 y 2.2 segundos, escribir proporcional, no más de 10 burbujas por
+  minuto, 400 al día y 30 por hora por persona) y, si WhatsApp cierra la sesión (402, 403, cuenta cerrada), se queda «bloqueado» y **no reintenta solo**: lo reconecta una persona (CRM › Conexiones).
+- **Plantillas de la API oficial (rama `t4-plantillas-api`, apagadas):** interruptor apagado de fábrica, solo a quien ya escribió y pasaron 24 h, no a «No contactar», una plantilla por ventana, y un tope mensual de gasto
+  (US$75, calculado del libro de mensajes, no una columna de saldo).
+
+### Las decisiones de la dueña sobre los choferes (para no volver a preguntarlas)
+Detalle y dónde vive cada una en el código: [CHOFERES.md](CHOFERES.md).
+- **Quiénes son hoy:** solo hay tres personas (el chofer principal, que no entrega los domingos; otro, de taxi, de vez en cuando; y un tercero que no usa tecnología). Se prueba **solo con el principal**. Las vendedoras
+  siguen coordinando con el chofer **por llamada**, como siempre. Los nombres y celulares viven en Odoo, no aquí.
+- **Cómo llega un pedido al chofer:** asignación **mixta** (se ofrece a todos y toman uno; Gerencia y la persona de la Zona asignan o quitan; en pedidos de la web nadie de ventas asigna); **un aviso por oferta nueva**, sin grupo
+  de Bodega aparte; push con **app instalable** (Android y iPhone, sin tiendas), con el botón de WhatsApp a mano como respaldo. Disponible = salida de bodega lista **y** pedido pagado completo; Bodega puede despachar sin chofer.
+  Las ventas de la Zona las manda al sistema de choferes la persona de la Zona (cierra la venta, valida el pago, manda el pedido y avisa al chofer por WhatsApp); más adelante el reparto será solo (por zona, distancia o
+  chofer libre): **hoy todo cae en el único chofer**. «Capacidad del transporte» se dejó fuera. *(Cómo lo implementa la tarea H de la tanda 5, rama `t5-choferes-zona`: sin integrar y sin commits al escribir esto.)*
+- **Lo que ve y lo que no:** antes de tomar, la zona, los km y qué lleva (**sin dinero**); dirección y teléfono solo al tomar. El chofer **nunca** ve facturas, chats, ventas ni su saldo. Al entregar, nota y foto
+  **opcionales**; «no estuvo» y «se devolvió» con nota; viaje fallido: **Gerencia decide caso por caso**; «se devolvió» solo **avisa** a Bodega y Gerencia (no mueve inventario ni dinero).
+- **El cliente:** al inicio solo en **«Mi cuenta»** (preparando / en camino / entregada / no pudimos entregarla), sin nombre ni teléfono del chofer y sin aviso por WhatsApp todavía. El cliente debe saber **siempre** que el pedido
+  a domicilio sale en máximo 1 o 2 días y que ventas lo contactará (frase en la rama `t5-web-plazo`).
+- **El dinero:** cada envío por pagar queda ligado al chofer que lo llevó (`dcasa_choferes_cuentas`); el saldo lo ven Administración, Gerencia y Contabilidad, **nunca el chofer**; no cambia cuándo nace la deuda ni se paga
+  solo (solo se **propone** el chofer en «Pagar al chofer»). La cuenta contable de los envíos por pagar sigue esperando a la contadora, así que esa parte está apagada.
+
+### Del despliegue
+- **`app_version` = el commit PROBADO, no el del squash (otra vez):** el 2026-12-11 el run 48700662930 falló en `wrangler deploy` con `IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE` por pasar el SHA del squash. Producción
+  siguió sana porque el error ocurrió antes de aplicar; se relanzó bien (48700915492). El `imagen_digest` sale del `DIGEST:` del **resumen del job de staging**, no del job de la imagen; el job «Esperar a que el
+  sitio esté sano» de staging puede pasar de 17 minutos y es normal.
+- **Un PR desde la rama sale «dirty» después de un squash anterior:** `git merge -s ours origin/main` en la rama, comprobar que el árbol de `HEAD` es el probado y recién entonces abrir el PR; y cancelar el CI que el PR abre.
+- **El CI ya no tarda 45 minutos sino unos 100 a 105** (10262 pruebas de Odoo en la grande; la candidata, 1 h 41 min en total): lo que no entra al CI de la rama probada no entra esa noche, y un fallo cuesta casi dos horas.
+- **Las herramientas `mcp__github__*` están retiradas y GraphQL está bloqueado:** `gh api` REST para todo (leer runs, abrir el PR, unirlo con `sha=`, lanzar flujos). `gh pr`, `gh repo view` y `gh search` fallan.
+- **Caída real de Odoo en una subida:** 5 a 6 minutos medidos el 2026-12-11 (02:50 a 02:55 UTC) y 13 el 2026-12-09 a las 6 p. m., en horario de tienda (el dueño vio Odoo caído). Cada subida **reemplaza la máquina y
+  restaura la base desde R2**, así que crece con el tamaño de la base (hipótesis: reducirla acorta las subidas; sin medir). Regla de la dueña: **producción nunca se toca de día**.
+- **Un despliegue del puente puede fallar sin que nadie se entere:** el real de las 00:21 UTC del 11 de dic (run 48680852933) falló en «Desplegar a production» con el ensayo en verde; producción siguió con el puente anterior
+  y la dueña cambió `LIMITE_FRIOS_DIA` a mano en el panel. Un valor puesto a mano **no** queda en el repositorio y un despliegue desde `main` lo pisa: antes de desplegar el puente, `puente-wa/wrangler.jsonc` debe decir lo
+  mismo que el panel (hoy «0», ya está).
+- **Hoy no se despliega (2026-12-11):** la dueña decidió **juntar todo en un solo paquete, auditarlo y subirlo de noche**, en vez de las subidas por partes de las noches anteriores. La auditoría tiene cinco tareas (correctitud y seguridad,
+  rendimiento y memoria, calidad de código, repo y docs, lecciones de otro repositorio) y deja los hallazgos con `archivo:línea` y gravedad.
+
+### De trabajar con muchos agentes
+- Lo que funcionó: agentes de **solo lectura** en paralelo (planes, mediciones, auditorías); agentes pequeños para trabajo mecánico; **un envoltorio** (`correr_pruebas.sh`) que limita a tres suites de Odoo a la vez en una máquina
+  de 4 núcleos; una carpeta de coordinación con reglas comunes, un tablero de quién es dueño de qué archivo y **una nota por tarea** (qué cambió, por qué, riesgos, cómo volver atrás); cada agente escribe un plan de diez líneas
+  ANTES de programar; commits seguidos; y **el que integra** es uno solo.
+- Lo que no funcionó: lanzar 8 a 10 agentes que editan código a la vez cuando hay límite de uso de 5 horas (todos se cortan): máximo 3 a 4 que escriben. Los agentes **no editan los documentos compartidos** (se pisarían): dejan su
+  nota y una sola sesión los une.
+- **Cifras de terceros:** los US$0.085 por plantilla de Meta son un estimado de tablas de terceros y se rotulan «estimado» en el ajuste; nunca se presentan como dato de Meta.
+
+### Lo que dijo Cloudflare del 8 de diciembre
+El correo «robots 41 %» **no era un ataque:** ese día fue el de menos tráfico (por eso subió el porcentaje); una sola ubicación de Panamá hacía el 59 % de las solicitudes porque el panel de Conversaciones estaba abierto en varias
+pantallas de la tienda (de ahí el arreglo del sondeo con la pestaña escondida). El plan de Cloudflare es gratis (el correo decía «Pro»), el 87 % de las solicitudes no se guarda en caché (las atiende el Worker) y Cloudflare **ya
+comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF (unos 230 KB).
