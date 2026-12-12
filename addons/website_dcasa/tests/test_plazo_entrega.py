@@ -518,6 +518,22 @@ class TestEnElCelular(PlazoEnLaTienda, ChromeMovilCase):
 
 
 VAR_CAPTURAS = 'DCASA_CAPTURAS_PLAZO'
+PAGAR_CON_YAPPY = """
+    (async () => {
+        const r = await fetch('/shop/payment/transaction/%(orden)d', {method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({jsonrpc: '2.0', method: 'call', id: 1, params: {
+                access_token: '%(token)s', provider_id: %(proveedor)d, payment_method_id: %(metodo)d, token_id: null,
+                flow: 'redirect', tokenization_requested: false, landing_route: '/shop/payment/validate',
+                is_validation: false}})});
+        const j = await r.json();
+        if (j.error || !j.result) { return 'error: ' + JSON.stringify(j.error || j); }
+        await fetch('/payment/custom/process', {method: 'POST', redirect: 'manual',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: new URLSearchParams({reference: j.result.reference})});
+        return 'ok';
+    })()
+"""
 
 
 @tagged('post_install', '-at_install')
@@ -547,28 +563,38 @@ class TestCapturasDelPlazo(PlazoEnLaTienda, ChromeMovilCase):
             self.skipTest(f'Sin {VAR_CAPTURAS}: las capturas son solo para la dueña')
         destino = Path(carpeta)
         destino.mkdir(parents=True, exist_ok=True)
-        for ancho, equipo in ((390, 'celular'), (1366, 'computadora')):
-            with self._chrome_movil(ancho) as browser:
-                if equipo == 'computadora':
-                    browser._websocket_request('Emulation.setDeviceMetricsOverride', params={
-                        'width': ancho, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
-                    browser._websocket_request('Emulation.setTouchEmulationEnabled', params={'enabled': False})
-                self.authenticate(CORREO, CLAVE, browser=browser)
-                orden = self.llenar_el_carrito(entrar=False)
-                self.elegir_entrega(self.domicilio)
-                for momento, texto in (('antes', ''), ('despues', PLAZO_DE_FABRICA)):
-                    self.poner_plazo(texto)
-                    self.env.flush_all()
+        proveedor = self.env['payment.provider'].search([('name', '=', 'Yappy'), ('code', '=', 'custom')], limit=1)
+        self.assertTrue(proveedor, 'Yappy lo deja la configuración de la tienda')
+        # Todo lo del servidor se hace por el navegador (con fetch) o con el ORM fuera de él: dentro del navegador las
+        # peticiones de Python chocan con el candado de la prueba.
+        for momento, texto in (('antes', ''), ('despues', PLAZO_DE_FABRICA)):
+            self.poner_plazo(texto)
+            self.env.flush_all()
+            for ancho, equipo in ((390, 'celular'), (1366, 'computadora')):
+                with self._chrome_movil(ancho) as browser:
+                    if equipo == 'computadora':
+                        browser._websocket_request('Emulation.setDeviceMetricsOverride', params={
+                            'width': ancho, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+                        browser._websocket_request('Emulation.setTouchEmulationEnabled', params={'enabled': False})
+                    self.authenticate(CORREO, CLAVE, browser=browser)
+                    browser.navigate_to(self.base_url() + '/shop', wait_stop=True)
+                    self.assertTrue(browser._wait_ready(), '/shop no terminó de cargar')
+                    self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % {
+                        'plantilla': self.mueble.product_tmpl_id.id, 'producto': self.mueble.id}), 'ok')
+                    self.assertEqual(self._evaluar(browser, PONER_ENTREGA % self.domicilio.id), 'ok')
                     for pantalla, ruta in (('entrega', '/shop/checkout'), ('pago', '/shop/payment')):
-                        browser.navigate_to(self.base_url() + ruta, wait_stop=True)
-                        self.assertTrue(browser._wait_ready(), f'{ruta} no terminó de cargar')
-                        self._evaluar(browser, 'new Promise((ok) => setTimeout(ok, 800))')
-                        self._foto(browser, destino, f'{pantalla}-{equipo}-{momento}')
-                self.pagar_con_yappy_sin_mirar(orden)
-                for momento, texto in (('antes', ''), ('despues', PLAZO_DE_FABRICA)):
-                    self.poner_plazo(texto)
-                    self.env.flush_all()
-                    browser.navigate_to(self.base_url() + '/shop/confirmation', wait_stop=True)
-                    self.assertTrue(browser._wait_ready(), '/shop/confirmation no terminó de cargar')
-                    self._evaluar(browser, 'new Promise((ok) => setTimeout(ok, 800))')
-                    self._foto(browser, destino, f'confirmacion-{equipo}-{momento}')
+                        self._ir_y_fotografiar(browser, destino, ruta, f'{pantalla}-{equipo}-{momento}')
+                    orden = self.env['sale.order'].search(
+                        [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)],
+                        order='id desc', limit=1)
+                    self.assertEqual(self._evaluar(browser, PAGAR_CON_YAPPY % {
+                        'orden': orden.id, 'token': orden._portal_ensure_token(), 'proveedor': proveedor.id,
+                        'metodo': proveedor.payment_method_ids[:1].id}), 'ok')
+                    self._ir_y_fotografiar(browser, destino, '/shop/payment/validate',
+                                           f'confirmacion-{equipo}-{momento}')
+
+    def _ir_y_fotografiar(self, browser, destino, ruta, nombre):
+        browser.navigate_to(self.base_url() + ruta, wait_stop=True)
+        self.assertTrue(browser._wait_ready(), f'{ruta} no terminó de cargar')
+        self._evaluar(browser, 'new Promise((ok) => setTimeout(ok, 800))')
+        self._foto(browser, destino, nombre)
