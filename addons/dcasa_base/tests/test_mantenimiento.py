@@ -131,7 +131,7 @@ class TestReporteTamanos(_Comun):
     def test_reporte_sin_alerta(self):
         datos = self.env['dcasa.mantenimiento']._cron_reporte_tamanos()
         self.assertGreater(datos['base_bytes'], 0)
-        self.assertLess(datos['base_bytes'], 0.7 * GB)
+        self.assertLess(datos['base_bytes'], PARAMETROS['dcasa.reporte.alerta_gb'] * GB)
         self.assertLessEqual(len(datos['tablas_top10']), 10)
         self.assertIn('ir_attachment', datos['tablas_top10'])
         self.assertTrue(datos['adjuntos_por_modelo'])
@@ -222,7 +222,7 @@ class TestVigilanciaRecursos(_Comun):
         self.ICP.set_param('dcasa.reporte.alerta_gb', '0.000001')
         datos = self.mant._cron_vigilar_recursos()
         self.assertEqual(datos['alertas'], {'base': True})
-        self.assertIn('la base pesa', self.avisos[0])
+        self.assertIn('la base de datos', self.avisos[0])
 
     def test_oom_solo_los_nuevos(self):
         self.cgroup['eventos'] = dict(self.cgroup['eventos'], oom_kill=2)
@@ -277,8 +277,70 @@ class TestVigilanciaRecursos(_Comun):
     def test_reporte_mensual_usa_el_mismo_canal(self):
         self.ICP.set_param('dcasa.reporte.alerta_gb', '0.000001')
         datos = self.mant._cron_reporte_tamanos()
-        self.assertIn('DCASA_ALERTA la base pesa', datos['alerta'])
+        self.assertIn('DCASA_ALERTA la base de datos', datos['alerta'])
         self.assertEqual(len(self.avisos), 1)
+
+    # --- el aviso de que la base creció, en palabras sencillas (2026-12-12) -------------------------------------
+
+    def _con_base_de(self, gb):
+        """Las mediciones de siempre, pero con la base pesando ``gb`` GB (no se necesita una base enorme)."""
+        original = DcasaMantenimiento._medir_recursos
+        self.patch(DcasaMantenimiento, '_medir_recursos',
+                   lambda mant: dict(original(mant), base_bytes=int(gb * GB)))
+
+    def test_el_umbral_de_fabrica_es_de_4_gb_y_se_cambia_donde_ya_se_cambiaba(self):
+        self.assertEqual(self.mant._parametro('dcasa.reporte.alerta_gb', float), 4.0)
+        self._con_base_de(3.9)
+        self.assertEqual(self.mant._cron_vigilar_recursos()['alertas'], {}, 'bajo los 4 GB no avisa')
+        self._con_base_de(4.1)
+        self.assertEqual(self.mant._cron_vigilar_recursos()['alertas'], {'base': True})
+        self.assertIn('ya pesa 4.10 GB y pasó el aviso de 4 GB', self.avisos[0])
+        # el parámetro (el que fija DCASA_ALERTA_BASE_GB) sigue mandando
+        self.ICP.set_param('dcasa.reporte.alerta_gb', '5')
+        self.assertEqual(self.mant._cron_vigilar_recursos()['alertas'], {}, 'con 5 GB, 4.1 GB ya no avisa')
+        self.ICP.set_param('dcasa.reporte.alerta_gb', '2')
+        self.ICP.set_param('dcasa.alerta.silencio_h', '0')
+        self.mant._cron_vigilar_recursos()
+        self.assertIn('pasó el aviso de 2 GB', self.avisos[-1])
+
+    def test_el_aviso_de_la_base_dice_que_no_es_urgente_y_cuanto_margen_queda(self):
+        self.disco = Uso(8 * GB, 3 * GB, 5 * GB)   # 37.5 %: bajo el aviso de disco
+        self._con_base_de(4.1)
+        self.assertEqual(self.mant._cron_vigilar_recursos()['alertas'], {'base': True})
+        texto = self.avisos[0]
+        self.assertIn('ya pesa 4.10 GB y pasó el aviso de 4 GB', texto)
+        self.assertIn('No es una emergencia', texto)
+        self.assertIn('quedan 5.00 GB libres', texto)
+        self.assertIn('R2', texto)   # qué hacer
+        self.assertNotIn('Conviene atenderlo pronto', texto)
+
+    def test_el_aviso_de_la_base_pide_atenderlo_pronto_si_el_disco_ya_va_justo(self):
+        self.disco = Uso(8 * GB, 7 * GB, 1 * GB)   # 87.5 %: sobre el aviso de disco (80 %)
+        self._con_base_de(4.1)
+        self.mant._cron_vigilar_recursos()
+        texto = self.avisos[0]
+        self.assertIn('Conviene atenderlo pronto', texto)
+        self.assertIn('quedan 1.00 GB libres', texto)
+        self.assertNotIn('No es una emergencia', texto)
+
+    def test_el_aviso_de_la_base_sin_poder_medir_el_disco_no_inventa_el_margen(self):
+        self.patch(shutil, 'disk_usage', lambda ruta: (_ for _ in ()).throw(OSError('no hay disco')))
+        self._con_base_de(4.1)
+        self.mant._cron_vigilar_recursos()
+        texto = self.avisos[0]
+        self.assertIn('No pude medir cuánto espacio libre queda', texto)
+        self.assertNotIn('libres', texto)
+
+    def test_el_aviso_de_la_base_va_en_palabras_sencillas(self):
+        """Sin la jerga del aviso de antes («umbral», «basic ≈ 1 GB máx.», «adjuntos»)."""
+        self.disco = Uso(8 * GB, 3 * GB, 5 * GB)
+        texto = self.mant._texto_alerta_base(int(4.1 * GB), 4.0)
+        for jerga in ('umbral', 'basic', 'adjuntos', 'tipo de contenedor'):
+            self.assertNotIn(jerga, texto)
+        # el mensaje del reporte mensual es el mismo
+        self._con_base_de(4.1)
+        self.patch(DcasaMantenimiento, '_medir_tamanos', lambda mant: {'base_bytes': int(4.1 * GB)})
+        self.assertIn('ya pesa 4.10 GB', self.mant._cron_reporte_tamanos()['alerta'])
 
     def test_cron_horario_y_privado(self):
         cron = self.env.ref('dcasa_base.ir_cron_dcasa_vigilar_recursos')
@@ -287,6 +349,7 @@ class TestVigilanciaRecursos(_Comun):
         self.assertIn('_cron_vigilar_recursos', cron.code)
 
     def test_defectos_documentados(self):
+        self.assertEqual(PARAMETROS['dcasa.reporte.alerta_gb'], 4)   # la mitad del disco de 8 GB (decisión del dueño)
         self.assertEqual(PARAMETROS['dcasa.alerta.disco_pct'], 80)
         self.assertEqual(PARAMETROS['dcasa.alerta.memoria_pct'], 90)
         self.assertEqual(PARAMETROS['dcasa.alerta.silencio_h'], 24)
