@@ -291,7 +291,8 @@ pedido. El borrador de devolución y la nota de crédito quedan para una fase po
 
 El cliente ve cómo va su pedido a domicilio en **Mi cuenta** (`/mi-cuenta`: el inicio, «Compras» y el detalle de la compra). Es el
 módulo `dcasa_mi_cuenta` el que lo **lee** de `dcasa.chofer.entrega` (solo lectura: este módulo no cambió). Las palabras están en
-`dcasa_mi_cuenta/motor/envio.py` (Python puro, con pruebas):
+`dcasa_base/entrega_palabras.py` (Python puro, con pruebas; una sola copia desde el 2026-12-12) y `dcasa_mi_cuenta/motor/envio.py`
+solo decide qué claves salen hacia el cliente:
 
 | Estado del chofer | Lo que dice Mi cuenta | Qué hace el cliente |
 |---|---|---|
@@ -325,11 +326,12 @@ Pedido de la dueña: «mostrar la entrega del chofer (preparando / en camino / e
 la venta». **Solo lectura**, con las mismas palabras de Mi cuenta (la tabla de arriba), y **nunca** el nombre, el teléfono ni la
 foto del chofer, ni las notas del libro, ni el número o el código de la entrega.
 
-* **`motor/entrega_visible.py`** (Python puro): copia las palabras y las reglas de `dcasa_mi_cuenta/motor/envio.py` (este módulo no
-  puede depender de Mi cuenta, que es del sitio web) y deja pasar solo una lista blanca de claves (`CLAVES`). Agrega una sola
-  cosa a lo que ve el cliente: `como_salio`, el NOMBRE del estado («No estuvo en casa» / «Se devolvió»), para quien atiende al
-  cliente. Una prueba (`tests/test_entrega_visible.py`) carga el motor de Mi cuenta y falla si las palabras o la forma de juntar
-  varias entregas dejan de coincidir: si cambias una, cambia la otra.
+* **`motor/entrega_visible.py`** (Python puro): usa las mismas palabras y reglas que Mi cuenta, que viven UNA sola vez en
+  `dcasa_base/entrega_palabras.py` (este módulo no puede depender de Mi cuenta, que es del sitio web; los dos dependen de
+  `dcasa_base`), y deja pasar solo una lista blanca de claves (`CLAVES`). Agrega una sola cosa a lo que ve el cliente:
+  `como_salio`, el NOMBRE del estado («No estuvo en casa» / «Se devolvió»), para quien atiende al cliente. Una prueba
+  (`tests/test_entrega_visible.py`) sigue comparando las dos caras y `dcasa_base/tests/test_entrega_palabras.py` cuida que
+  compartan los mismos textos y que al cliente nunca le salga `como_salio`.
 * **`models/entrega_visible.py`**: `dcasa.chofer.entrega._visible_de_ordenes(ventas)` (una búsqueda para todas), los campos
   calculados `sale.order.dcasa_entrega_estado` y `dcasa_entrega_titulo` (no se guardan, solo lectura; los lee con `sudo` quien ve
   la venta, aunque no tenga acceso a las entregas) y `dcasa.za.caso._za_entrega_visible()` (el gancho que la Zona trae vacío).

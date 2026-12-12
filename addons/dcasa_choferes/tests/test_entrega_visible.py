@@ -21,7 +21,8 @@ def parte(estado, intento=1, cerrada_el=None):
 
 @tagged('post_install', '-at_install')
 class TestLasPalabrasSonLasDeMiCuenta(BaseCase):
-    """Se copiaron (este módulo no puede depender de Mi cuenta): si alguien cambia una sola copia, esta prueba falla."""
+    """Mi cuenta y el panel dicen lo mismo: ambos usan ``dcasa_base/entrega_palabras.py`` (antes eran dos copias). Si
+    alguien vuelve a separarlos o cambia a uno solo sus palabras o su forma de juntar entregas, esta prueba falla."""
 
     @classmethod
     def setUpClass(cls):
