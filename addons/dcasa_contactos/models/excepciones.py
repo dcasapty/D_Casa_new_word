@@ -95,7 +95,7 @@ class BasePartnerMergeAutomaticWizard(models.TransientModel):
                 if not valor or (destino[nombre] and nombre != 'dcasa_socio_estado'):
                     continue
                 if campo.type == 'many2one':
-                    if valor.id in ids_fusion:
+                    if campo.comodel_name == 'res.partner' and valor.id in ids_fusion:
                         continue  # nadie es su propio padrino ni patrocinador
                     valor = valor.id
                 self.env.cr.execute(SQL('UPDATE res_partner SET %s = NULL WHERE id = %s',

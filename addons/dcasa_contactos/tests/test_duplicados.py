@@ -49,17 +49,20 @@ class TestDuplicados(TransactionCase):
         self.a3.with_context(**SIN).write({'vat': False})  # se arregla el RUC repetido: esa fila desaparece
         self.assertEqual((self._fila('celular', 'pa:64440001').id, self._fila('correo', 'rosa@x.com').id), ids)
 
-    def test_ver_las_fichas_y_fusionarlas(self):
+    def test_ver_las_fichas_y_revisarlas_para_unirlas(self):
         fila = self._fila('celular', 'pa:64440001')
         accion = fila.action_ver()
         self.assertEqual(accion['res_model'], 'res.partner')
         self.assertEqual(set(self.env['res.partner'].with_context(active_test=False).search(accion['domain'])),
                          set(self.a1 + self.a2))
-        fusion = fila.action_fusionar()
-        self.assertEqual(fusion['res_model'], 'base.partner.merge.automatic.wizard')
-        self.assertEqual(set(fusion['context']['active_ids']), set((self.a1 + self.a2).ids))
+        # «Revisar y unir» (2026-12-12) abre primero el asistente que muestra qué se va a unir; no une nada solo.
+        revision = fila.with_user(self.gerencia).action_fusionar()
+        self.assertEqual(revision['res_model'], 'dcasa.contacto.revision')
+        asistente = self.env['dcasa.contacto.revision'].browse(revision['res_id'])
+        self.assertEqual(set(asistente.partner_ids), set(self.a1 + self.a2))
+        self.assertEqual((self.a1 + self.a2).exists(), self.a1 + self.a2)
 
-    def test_no_se_fusiona_si_ya_no_hay_dos_o_si_son_demasiadas(self):
+    def test_no_se_revisa_si_ya_no_hay_dos_y_con_muchas_se_preparan_tres(self):
         fila = self._fila('celular', 'pa:64440001')
         self.a2.with_context(**SIN).write({'phone': '6444-0002'})
         fila.invalidate_recordset()
@@ -69,8 +72,9 @@ class TestDuplicados(TransactionCase):
         for i in range(3):
             Partner.create({'name': f'Muchas {i}', 'email': 'muchas@x.com'})
         Partner.create({'name': 'Muchas 4', 'email': 'MUCHAS@x.com'})
-        with self.assertRaisesRegex(UserError, 'hasta 3'):
-            self._fila('correo', 'muchas@x.com').action_fusionar()
+        accion = self._fila('correo', 'muchas@x.com').with_user(self.gerencia).action_fusionar()
+        self.assertEqual(len(self.env['dcasa.contacto.revision'].browse(accion['res_id']).partner_ids), 3,
+                         'Odoo une hasta 3 a la vez: se preparan 3 y se repite con el resto')
 
     def test_solo_gerencia_la_ve(self):
         self.assertTrue(self.Duplicado.with_user(self.gerencia).search([('tipo', '=', 'ruc')]))

@@ -456,7 +456,20 @@ LISTA_BLANCA = {
     ('dcasa_contactos', 'dcasa.contacto.duplicado', 'action_ver'):
         ACCION_VENTANA + ' Solo lee las fichas de la fila (ACL: Gerencia).',
     ('dcasa_contactos', 'dcasa.contacto.duplicado', 'action_fusionar'):
-        ACCION_VENTANA + ' El asistente de fusión de Odoo exige ser administrador de contactos; no escribe aquí.',
+        ACCION_VENTANA + ' Solo abre «Revisar y unir» (exige Gerencia en el servidor); no une ni escribe nada aquí.',
+    # Repetidos (2026-12-12): cada botón de «Revisar y unir» exige Gerencia o administrador en el servidor ANTES de
+    # tocar
+    # nada y es de una persona a la vez; unir usa el fusionador de Odoo con todas sus reglas; el historial es un libro.
+    ('dcasa_contactos', 'dcasa.contacto.revision', 'action_unir'):
+        ASISTENTE + ' Exige Gerencia en el servidor (exigir_gerencia, AccessError) ANTES de cualquier cosa; une con el '
+                    'fusionador de Odoo como el usuario (sus reglas y permisos); el único sudo() escribe el historial.',
+    ('dcasa_contactos', 'dcasa.contacto.revision', 'action_archivar'):
+        ASISTENTE + ' Exige Gerencia y un motivo en el servidor ANTES de tocar nada; solo archiva fichas vacías (sin '
+                    'historia ni programa) y nunca borra; el sudo() solo archiva, anota y escribe el historial.',
+    ('dcasa_contactos', 'dcasa.contacto.revision', 'action_no_son_iguales'):
+        ASISTENTE + ' Exige Gerencia y un motivo en el servidor; solo escribe una fila del historial (sudo()).',
+    ('dcasa_contactos', 'dcasa.contacto.limpieza', 'write'): 'Bloquea: el historial de limpieza no se edita.',
+    ('dcasa_contactos', 'dcasa.contacto.limpieza', 'unlink'): 'Bloquea: el historial de limpieza no se borra.',
     ('dcasa_contactos', 'res.partner', 'create'):
         OVERRIDE + ' Solo agrega el candado de duplicados (sudo para buscar, nunca para escribir).',
     ('dcasa_contactos', 'res.partner', 'write'):
@@ -993,6 +1006,23 @@ LISTA_BLANCA = {
     ('dcasa_brian', 'brian.agente.ia.renovar', 'action_renovar'):
         ASISTENTE + ' ' + AGENTES_IA + ' Crea la llave nueva y quita las anteriores.',
     # --- dcasa_conversaciones (Juan, el asistente de clientes) ---------------------------------
+    # Grupos de contactos, tablero y olas de invitación (2026-12-12, docs/CONTACTOS_LIMPIEZA.md): todo exige Gerencia o
+    # administrador en el servidor (exigir_gerencia, AccessError) ANTES de leer o escribir con sudo(), y NADA envía
+    # mensajes.
+    ('dcasa_conversaciones', 'dcasa.contacto.tablero', 'action_recalcular'):
+        'Botón del tablero: exige Gerencia en el servidor ANTES de recalcular los grupos (SQL de conjunto); no envía '
+        'nada.',
+    ('dcasa_conversaciones', 'dcasa.contacto.tablero', 'action_ver_fichas'):
+        ACCION_VENTANA + ' Exige Gerencia en el servidor; solo devuelve el dominio de las fichas del grupo.',
+    ('dcasa_conversaciones', 'dcasa.invitacion.ola.asistente', 'action_preparar'):
+        ASISTENTE + ' Exige Gerencia en el servidor ANTES de recalcular y marcar; solo marca fichas (nunca envía '
+                    'nada); el sudo() solo crea la ola y marca la ficha con candado de filas.',
+    ('dcasa_conversaciones', 'dcasa.invitacion.ola', 'action_deshacer'):
+        'Botón de la ola: exige Gerencia en el servidor y un motivo; solo libera las fichas de esa ola y deja la ola '
+        'como deshecha (no se borra).',
+    ('dcasa_conversaciones', 'dcasa.invitacion.ola', 'write'):
+        OVERRIDE + ' Solo deja editar la nota y el motivo de deshacer; todo lo demás solo con sudo() de la propia ola.',
+    ('dcasa_conversaciones', 'dcasa.invitacion.ola', 'unlink'): 'Bloquea: una ola no se borra, se deshace.',
     # Todo lo que escribe con sudo() (registrar mensajes, estado, seguimiento, tokens) es privado (_ o @api.private)
     # y solo lo llama la API /dcasa/juan/v1 (con token) o el propio módulo. Lo público de abajo:
     # Cotizaciones del chatbot y de la web que vencen (sale_origen.py, 2026-11-03): después de que Odoo creó o reabrió

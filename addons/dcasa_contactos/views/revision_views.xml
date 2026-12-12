@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Revisar y unir» (2026-12-12): enseña qué se va a unir ANTES de tocar nada. Cada botón es una decisión de Gerencia. -->
+    <record id="revision_form" model="ir.ui.view">
+        <field name="name">dcasa.contacto.revision.form</field>
+        <field name="model">dcasa.contacto.revision</field>
+        <field name="arch" type="xml">
+            <form string="Revisar y unir" create="0" delete="0">
+                <field name="hay_problema" invisible="1"/>
+                <field name="ids_fichas" invisible="1"/>
+                <p class="text-muted">
+                    Mira primero qué tiene cada ficha. Nada se une, se archiva ni se borra hasta que toques uno de los
+                    botones de abajo.
+                </p>
+                <group>
+                    <group>
+                        <field name="tipo"/>
+                        <field name="valor"/>
+                    </group>
+                    <group>
+                        <field name="dst_partner_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="motivo" placeholder="Para archivar o para decir que no son la misma persona"/>
+                    </group>
+                </group>
+                <field name="partner_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                <field name="resumen_html" nolabel="1"/>
+                <footer>
+                    <button name="action_unir" type="object" string="Unir estas fichas" class="btn-primary"
+                            invisible="hay_problema" confirm="¿Unir estas fichas? Pasa todo a la que queda y Odoo quita las otras. No se puede deshacer."/>
+                    <button name="action_archivar" type="object" string="Archivar las otras (sin unir)"
+                            confirm="¿Archivar las fichas que no quedan? Solo se puede si están vacías; no se borran."/>
+                    <button name="action_no_son_iguales" type="object" string="No son la misma persona"/>
+                    <button string="Cerrar" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- El historial de limpieza: solo lectura, para Gerencia. -->
+    <record id="limpieza_list" model="ir.ui.view">
+        <field name="name">dcasa.contacto.limpieza.list</field>
+        <field name="model">dcasa.contacto.limpieza</field>
+        <field name="arch" type="xml">
+            <list string="Historial de limpieza" create="0" delete="0" edit="0" export_xlsx="0">
+                <field name="create_date" string="Cuándo"/>
+                <field name="create_uid" string="Quién"/>
+                <field name="decision"/>
+                <field name="tipo"/>
+                <field name="ficha_id"/>
+                <field name="motivo"/>
+                <field name="detalle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="limpieza_search" model="ir.ui.view">
+        <field name="name">dcasa.contacto.limpieza.search</field>
+        <field name="model">dcasa.contacto.limpieza</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="motivo"/>
+                <field name="detalle"/>
+                <filter name="unidas" string="Unidas" domain="[('decision', '=', 'fusionada')]"/>
+                <filter name="archivadas" string="Archivadas" domain="[('decision', '=', 'archivada')]"/>
+                <filter name="no_iguales" string="No son la misma persona" domain="[('decision', '=', 'no_es_repetido')]"/>
+                <group>
+                    <filter name="por_decision" string="Qué se decidió" context="{'group_by': 'decision'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_limpieza" model="ir.actions.act_window">
+        <field name="name">Historial de limpieza</field>
+        <field name="res_model">dcasa.contacto.limpieza</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no se ha limpiado nada</p>
+            <p>Aquí queda cada vez que Gerencia une, archiva o revisa fichas repetidas.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_limpieza" name="Historial de limpieza de contactos" parent="dcasa_socios.menu_dcasa_config"
+              action="accion_limpieza" sequence="32" groups="sales_team.group_sale_manager"/>
+</odoo>
