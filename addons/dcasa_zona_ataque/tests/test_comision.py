@@ -1,5 +1,7 @@
-"""La comisión de la Zona: vacía de fábrica, versiones hacia adelante, división con la vendedora, bono sin techo,
-asiento contrario por devolución y un error del cálculo que NUNCA rompe el pago."""
+"""La comisión de la Zona: vacía de fábrica, versiones hacia adelante, dos porcentajes directos (chat y tienda) que se
+suman sin quitarle nada a la vendedora (decisión del dueño, 2026-12-12), la web en cero, bono sin techo, asiento
+contrario
+por devolución y un error del cálculo que NUNCA rompe el pago."""
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -37,34 +39,39 @@ class TestLasCuentas(TransactionCase):
         self.assertEqual(CR.parte(10000, 0.01), 1)
 
     def test_sin_cifras_nada_se_calcula(self):
-        cero = {'comision_pct': 0, 'reparto_pct': 0, 'bono_pct': 0, 'dividir_entrega': True}
+        cero = {'comision_pct': 0, 'tienda_pct': 0, 'bono_pct': 0}
         for canal in ('chat', 'tienda'):
-            self.assertEqual(CR.calcular(10000, canal, True, cero)['resultado'], 'sin-reglas')
-            self.assertEqual(CR.calcular(10000, canal, True, {})['resultado'], 'sin-reglas')
+            self.assertEqual(CR.calcular(10000, canal, cero)['resultado'], 'sin-reglas')
+            self.assertEqual(CR.calcular(10000, canal, {})['resultado'], 'sin-reglas')
 
-    def test_directa_dividida_y_web(self):
-        reglas = {'comision_pct': 5.0, 'reparto_pct': 30.0, 'bono_pct': 1.0, 'dividir_entrega': True}
-        directa = CR.calcular(20000, 'chat', False, reglas)
-        self.assertEqual((directa['zona'], directa['vendedora'], directa['bono'], directa['dividida']),
-                         (1000, 0, 200, False), 'sin vendedora: toda la comisión es de la Zona')
-        tienda = CR.calcular(20000, 'tienda', True, reglas)
-        self.assertEqual((tienda['comision_total'], tienda['zona'], tienda['vendedora'], tienda['dividida']),
-                         (1000, 300, 700, True))
-        entregada = CR.calcular(20000, 'chat', True, reglas)
-        self.assertEqual((entregada['zona'], entregada['vendedora']), (300, 700))
-        sin_dividir = CR.calcular(20000, 'chat', True, {**reglas, 'dividir_entrega': False})
-        self.assertEqual((sin_dividir['zona'], sin_dividir['vendedora']), (1000, 0))
-        web = CR.calcular(20000, 'web', True, reglas)
-        self.assertEqual((web['resultado'], web['zona'], web['bono'], web['vendedora']), ('web', 0, 0, 0))
+    def test_chat_tienda_y_web(self):
+        """Dos porcentajes DIRECTOS de la venta neta (decisión del dueño, 2026-12-12): chat y tienda; la web nunca."""
+        reglas = {'comision_pct': 5.0, 'tienda_pct': 3.0, 'bono_pct': 1.0}
+        chat = CR.calcular(20000, 'chat', reglas)
+        self.assertEqual((chat['resultado'], chat['zona'], chat['bono']), ('calculada', 1000, 200), '5 % de $200')
+        tienda = CR.calcular(20000, 'tienda', reglas)
+        self.assertEqual((tienda['resultado'], tienda['zona'], tienda['bono']), ('calculada', 600, 200), '3 % de $200')
+        web = CR.calcular(20000, 'web', reglas)
+        self.assertEqual((web['resultado'], web['zona'], web['bono']), ('web', 0, 0),
+                         'la web no paga a la Zona aunque haya cifras')
 
-    def test_sin_el_porcentaje_de_reparto_no_se_inventa_la_parte_de_la_zona(self):
-        reglas = {'comision_pct': 5.0, 'reparto_pct': 0, 'bono_pct': 1.0}
-        tienda = CR.calcular(20000, 'tienda', True, reglas)
-        self.assertEqual((tienda['resultado'], tienda['zona'], tienda['vendedora'], tienda['bono']),
-                         ('sin-reparto', 0, 0, 200))
+    def test_la_comision_no_le_quita_nada_a_la_vendedora(self):
+        """Es aditiva: ya no existe «lo que le queda a la vendedora» ni la división."""
+        reglas = {'comision_pct': 5.0, 'tienda_pct': 3.0, 'bono_pct': 1.0, 'reparto_pct': 50.0}
+        for canal in ('chat', 'tienda'):
+            resultado = CR.calcular(20000, canal, reglas)
+            self.assertNotIn('vendedora', resultado)
+            self.assertNotIn('dividida', resultado)
+        self.assertEqual(CR.calcular(20000, 'tienda', reglas)['zona'], 600, 'reparto_pct ya no se lee')
 
-    def test_solo_bono_no_necesita_reparto(self):
-        tienda = CR.calcular(20000, 'tienda', True, {'bono_pct': 2.0})
+    def test_sin_el_porcentaje_del_canal_no_se_inventa_la_comision(self):
+        solo_chat = {'comision_pct': 5.0, 'bono_pct': 1.0}
+        tienda = CR.calcular(20000, 'tienda', solo_chat)
+        self.assertEqual((tienda['resultado'], tienda['zona'], tienda['bono']), ('calculada', 0, 200))
+        self.assertEqual(CR.calcular(20000, 'chat', {'tienda_pct': 3.0})['zona'], 0)
+
+    def test_solo_bono(self):
+        tienda = CR.calcular(20000, 'tienda', {'bono_pct': 2.0})
         self.assertEqual((tienda['resultado'], tienda['zona'], tienda['bono']), ('calculada', 0, 400))
 
 
@@ -119,11 +126,11 @@ class TestLasVersiones(MedicionCase):
                 self.Reglas.with_user(self.gerente).create({'comision_pct': malo})
 
     def test_la_venta_usa_las_cifras_de_cuando_se_pago_y_no_las_de_despues(self):
-        self.cifras(comision=5.0)
+        self.cifras(tienda=5.0)
         partner, _c, _l, caso = self.caso_nuevo('Cifras Viejas', '61200002')
         self.factura(partner, 100.0, cobro=dia(1))
         venta = la_venta(caso)
-        self.cifras(comision=50.0, desde=fields.Datetime.now() + timedelta(minutes=5))
+        self.cifras(tienda=50.0, desde=fields.Datetime.now() + timedelta(minutes=5))
         with freeze_time('2026-12-08 15:00:00'):
             self.nota_de_credito(venta.move_id, precio=40.0, fecha=dia(2))
         self.assertEqual(venta.calculo['version'], 1)
@@ -133,14 +140,14 @@ class TestLasVersiones(MedicionCase):
 
 
     def test_lo_que_atribuye_el_cron_despues_usa_las_cifras_de_cuando_se_cobro(self):
-        self.cifras(comision=5.0)
+        self.cifras(tienda=5.0)
         partner, _c, _l, caso = self.caso_nuevo('Cron Cifras', '61200003')
         with patch.object(type(self.Atribucion), '_atribuir_factura', side_effect=RuntimeError('falla de prueba')), \
                 self.assertLogs('odoo.addons.dcasa_zona_ataque', 'ERROR'):
             self.factura(partner, 100.0, cobro=dia(1))
         cobro = fields.Datetime.now()
         with freeze_time('2026-12-07 17:00:00'):
-            self.cifras(comision=50.0)   # Gerencia sube la cifra DESPUÉS del cobro
+            self.cifras(tienda=50.0)   # Gerencia sube la cifra DESPUÉS del cobro
             with patch.object(type(self.Atribucion), '_momento_del_cobro', return_value=cobro):
                 self.Atribucion._cron_medicion()
         self.assertEqual(self.Libro._saldos(self.persona)[self.persona.id]['pendiente'], 500,
@@ -151,33 +158,34 @@ class TestLasVersiones(MedicionCase):
 @freeze_time(AHORA)
 class TestLaComisionDeUnaVenta(MedicionCase):
 
-    def test_venta_cerrada_directo_por_la_zona_es_toda_la_comision_de_una_vendedora(self):
-        """Sin dividir la entrega (Gerencia lo apagó) la Zona se queda con toda la comisión, aunque una vendedora la
-        entregue. Con el interruptor encendido se divide: eso lo prueba ``TestPagoUnicoIgualADosPagos``."""
-        self.cifras(comision=5.0, reparto=30.0, dividir_entrega=False)
+    def test_la_venta_cerrada_por_el_chat_paga_el_porcentaje_del_chat(self):
+        self.cifras(comision=5.0, tienda=3.0)
         partner, _c, _l, caso = self.caso_nuevo('Directa', '61200010')
         orden = self.pedido(partner, 200.0)
         orden.sudo().write({'dcasa_za_caso_id': caso.id})
         self.factura(partner, 200.0, cobro=dia(1), orden=orden)
         venta = la_venta(caso)
         self.assertEqual((venta.canal_de_compra, venta.comision_estado), ('chat', 'calculada'))
-        self.assertFalse(venta.calculo['resultado']['dividida'])
         asientos = self.Libro.search([('atribucion_id', '=', venta.id)])
         self.assertEqual([(a.tipo, a.centavos, a.usuario_id) for a in asientos], [('comision', 1000, self.persona)])
         self.assertEqual(self.Libro._saldos(self.persona)[self.persona.id]['pendiente'], 1000)
 
-    def test_el_cliente_que_compra_en_tienda_divide_la_comision_con_la_vendedora(self):
-        self.cifras(comision=5.0, reparto=30.0)
-        partner, _c, _l, caso = self.caso_nuevo('Dividida', '61200011')
-        self.factura(partner, 200.0, cobro=dia(1), vendedora=self.vendedora2)
+    def test_el_cliente_que_compra_en_tienda_paga_el_porcentaje_de_tienda_y_no_se_le_quita_a_la_vendedora(self):
+        """Decisión del dueño (2026-12-12): «si pasó por la Zona y luego pasó en la tienda, es porcentaje para la de la
+        tienda y para la de la Zona»: la comisión de la Zona se SUMA, la paga la empresa."""
+        self.cifras(comision=5.0, tienda=3.0)
+        partner, _c, _l, caso = self.caso_nuevo('Tienda Suma', '61200011')
+        factura = self.factura(partner, 200.0, cobro=dia(1), vendedora=self.vendedora2)
         venta = la_venta(caso)
         asientos = self.Libro.search([('atribucion_id', '=', venta.id)])
-        self.assertEqual([(a.tipo, a.centavos) for a in asientos], [('reparto', 300)], '30 % de $10 = $3.00')
-        self.assertEqual(venta.vendedora_parte_centavos, 700, 'lo que se queda ella: cálculo registrado')
-        self.assertEqual(venta.calculo['resultado']['dividida'], True)
+        self.assertEqual([(a.tipo, a.centavos) for a in asientos], [('tienda', 600)], '3 % de $200, no el 5 % del chat')
+        self.assertEqual(venta.vendedora_parte_centavos, 0, 'ya no se calcula «lo que le queda a la vendedora»')
+        self.assertNotIn('dividida', venta.calculo['resultado'])
+        self.assertEqual((venta.vendedora_id, factura.invoice_user_id), (self.vendedora2, self.vendedora2),
+                         'la factura sigue siendo de la vendedora: su comisión y su bono no cambian')
 
-    def test_la_parte_de_la_vendedora_no_mueve_ningun_libro_de_vendedores(self):
-        self.cifras(comision=5.0, reparto=30.0)
+    def test_la_comision_de_la_zona_no_mueve_ningun_libro_de_vendedores(self):
+        self.cifras(comision=5.0, tienda=3.0)
         partner, _c, _l, caso = self.caso_nuevo('Sin Doble Pago', '61200012')
         antes = (self.env['dcasa.vend.movimiento'].sudo().search_count([]),
                  self.env['dcasa.vend.comision'].sudo().search_count([]))
@@ -185,8 +193,8 @@ class TestLaComisionDeUnaVenta(MedicionCase):
         self.assertEqual((self.env['dcasa.vend.movimiento'].sudo().search_count([]),
                           self.env['dcasa.vend.comision'].sudo().search_count([])), antes)
 
-    def test_la_venta_cerrada_por_la_zona_y_entregada_por_una_vendedora_tambien_se_divide(self):
-        self.cifras(comision=5.0, reparto=40.0)
+    def test_la_venta_cerrada_por_la_zona_y_entregada_por_una_vendedora_ya_no_se_divide(self):
+        self.cifras(comision=5.0, tienda=3.0)
         partner, _c, _l, caso = self.caso_nuevo('Entregada', '61200013')
         caso.sudo().write({'entrega_id': self.vendedora2.id})
         orden = self.pedido(partner, 100.0)
@@ -194,25 +202,28 @@ class TestLaComisionDeUnaVenta(MedicionCase):
         self.factura(partner, 100.0, cobro=dia(1), orden=orden)
         venta = la_venta(caso)
         self.assertEqual((venta.canal_de_compra, venta.vendedora_id), ('chat', self.vendedora2))
-        self.assertEqual(self.Libro.search([('atribucion_id', '=', venta.id)]).mapped('centavos'), [200],
-                         '40 % de $5.00')
+        self.assertEqual(self.Libro.search([('atribucion_id', '=', venta.id)]).mapped('centavos'), [500],
+                         'el 5 % de $100 entero: la entrega de la vendedora no le quita nada a la Zona ni al revés')
 
-    def test_gerencia_puede_apagar_la_division_de_lo_que_se_entrega(self):
-        self.cifras(comision=5.0, reparto=40.0, dividir_entrega=False)
-        partner, _c, _l, caso = self.caso_nuevo('Sin Dividir', '61200014')
-        caso.sudo().write({'entrega_id': self.vendedora2.id})
+    def test_la_web_no_paga_comision_a_la_zona_aunque_haya_cifras_y_mensaje(self):
+        self.cifras(comision=5.0, tienda=3.0, bono=1.0)
+        partner, _c, _l, caso = self.caso_nuevo('Web Cero', '61200014')
         orden = self.pedido(partner, 100.0)
-        orden.sudo().write({'dcasa_za_caso_id': caso.id})
+        orden._dcasa_escribir_marca(dcasa_nacio_en_web=True)   # como lo marca el carrito real
         self.factura(partner, 100.0, cobro=dia(1), orden=orden)
-        self.assertEqual(self.Libro.search([('atribucion_id', '=', la_venta(caso).id)]).mapped('centavos'), [500])
+        venta = la_venta(caso)
+        self.assertEqual((venta.canal_de_compra, venta.comision_estado), ('web', 'web'))
+        self.assertFalse(self.Libro.search([('atribucion_id', '=', venta.id)]), 'ni comisión ni bono')
+        self.assertEqual((venta.zona_comision_centavos, venta.zona_bono_centavos), (0, 0))
 
-    def test_sin_el_porcentaje_de_reparto_la_venta_dividida_queda_marcada_y_no_se_inventa(self):
+    def test_sin_el_porcentaje_de_tienda_no_se_inventa_la_comision(self):
         self.cifras(comision=5.0, bono=1.0)
-        partner, _c, _l, caso = self.caso_nuevo('Sin Reparto', '61200015')
+        partner, _c, _l, caso = self.caso_nuevo('Sin Tienda', '61200015')
         self.factura(partner, 200.0, cobro=dia(1), vendedora=self.vendedora2)
         venta = la_venta(caso)
-        self.assertEqual(venta.comision_estado, 'sin-reparto')
-        self.assertEqual(self.Libro.search([('atribucion_id', '=', venta.id)]).mapped('tipo'), ['bono'])
+        self.assertEqual(venta.comision_estado, 'calculada')
+        self.assertEqual(self.Libro.search([('atribucion_id', '=', venta.id)]).mapped('tipo'), ['bono'],
+                         'solo el bono: la comisión de tienda no tiene cifra')
 
     def test_el_bono_no_tiene_techo_ni_umbral(self):
         self.cifras(bono=1.0)
@@ -226,7 +237,7 @@ class TestLaComisionDeUnaVenta(MedicionCase):
                          [250000], 'sin techo: 1 % de $250,000')
 
     def test_una_devolucion_parcial_resta_con_un_asiento_contrario(self):
-        self.cifras(comision=5.0, bono=1.0)
+        self.cifras(tienda=5.0, bono=1.0)
         partner, _c, _l, caso = self.caso_nuevo('Parcial', '61200018')
         factura = self.factura(partner, 200.0, cobro=dia(1))
         venta = la_venta(caso)
@@ -234,7 +245,7 @@ class TestLaComisionDeUnaVenta(MedicionCase):
         self.nota_de_credito(factura, precio=50.0, fecha=dia(3))   # devolvió $50 de $200
         asientos = self.Libro.search([('atribucion_id', '=', venta.id)], order='id')
         self.assertEqual([(a.tipo, a.componente, a.centavos) for a in asientos],
-                         [('comision', 'comision', 1000), ('bono', 'bono', 200), ('reverso', 'comision', -250),
+                         [('tienda', 'comision', 1000), ('bono', 'bono', 200), ('reverso', 'comision', -250),
                           ('reverso', 'bono', -50)])
         self.assertTrue(all(a.motivo for a in asientos.filtered(lambda a: a.tipo == 'reverso')))
         self.assertEqual(self.Libro._saldos(self.persona)[self.persona.id]['pendiente'], 900,
@@ -244,7 +255,7 @@ class TestLaComisionDeUnaVenta(MedicionCase):
         self.assertEqual(self.Libro.search_count([('atribucion_id', '=', venta.id)]), 4)
 
     def test_una_devolucion_total_deja_el_saldo_en_cero_sin_borrar_nada(self):
-        self.cifras(comision=5.0, bono=1.0)
+        self.cifras(tienda=5.0, bono=1.0)
         partner, _c, _l, caso = self.caso_nuevo('Total', '61200019')
         factura = self.factura(partner, 100.0, cobro=dia(1))
         venta = la_venta(caso)
@@ -255,16 +266,17 @@ class TestLaComisionDeUnaVenta(MedicionCase):
                          'dos asientos y sus dos reversos')
 
     def test_sin_persona_a_quien_acreditar_la_venta_queda_atribuida_y_la_comision_marcada(self):
-        self.cifras(comision=5.0)
+        self.cifras(tienda=5.0)
         partner, _c, _l, caso = self.caso_nuevo('Sin Persona', '61200020')
         caso.sudo().write({'persona_id': False})
-        self.factura(partner, 100.0, cobro=dia(1))
+        self.la_zona_le_escribio(caso, autor='bot')   # lo escribió Juan en modo Zona: nadie a quien acreditarla
+        self.factura(partner, 100.0, cobro=dia(1), escribio=False)
         venta = la_venta(caso)
         self.assertEqual((venta.comision_estado, len(venta)), ('sin-persona', 1))
         self.assertFalse(self.Libro.search([('atribucion_id', '=', venta.id)]))
 
     def test_un_error_del_calculo_no_rompe_el_pago_y_el_cron_lo_reintenta(self):
-        self.cifras(comision=5.0)
+        self.cifras(tienda=5.0)
         partner, _c, _l, caso = self.caso_nuevo('Falla', '61200021')
         with patch.object(type(self.Atribucion), '_calcular_comision', side_effect=RuntimeError('falla de prueba')), \
                 self.assertLogs('odoo.addons.dcasa_zona_ataque', 'ERROR'):
@@ -283,7 +295,7 @@ class TestElLibroDeLaComision(MedicionCase):
 
     def setUp(self):
         super().setUp()
-        self.cifras(comision=5.0)
+        self.cifras(tienda=5.0)
         self.partner, _c, _l, self.caso = self.caso_nuevo('Libro', '61200030')
         self.factura(self.partner, 200.0, cobro=dia(1))
         self.asiento = self.Libro.search([('usuario_id', '=', self.persona.id)])

@@ -36,7 +36,7 @@ class TestElAvisoDeCadaVenta(TelegramFalso):
 
     def test_cada_venta_de_la_zona_avisa_a_gerencia_una_sola_vez(self):
         enviados = self.telegram(self.gerente)
-        self.cifras(comision=5.0, reparto=50.0)
+        self.cifras(comision=5.0, tienda=3.0)
         partner, _c, _l, caso = self.caso_nuevo('Marta Aviso', '61800001')
         self.zona_escribe_el(caso, '2026-12-07 15:00:00')
         self.factura(partner, 200.0, cobro=dia(2), vendedora=self.vendedora2)

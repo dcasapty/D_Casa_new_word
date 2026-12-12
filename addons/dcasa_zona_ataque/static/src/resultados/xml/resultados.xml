@@ -155,6 +155,16 @@
                                 <t t-foreach="d.embudo.perdidos.por_motivo" t-as="m" t-key="m.motivo"><t t-esc="m.nombre.toLowerCase()"/> (<t t-esc="m.cuantos"/>)<t t-if="!m_last">, </t></t>.
                             </t>
                         </p>
+                        <!-- Informativo (2026-12-12): lo que la Zona NO se atribuye. No suma a ninguna cifra de arriba. -->
+                        <div class="o_zr_sin_mensaje" data-seccion="sin_mensaje" t-if="d.compraron_sin_mensaje">
+                            <h3 class="o_zr_sin_mensaje_titulo">Compraron sin que la Zona les escribiera</h3>
+                            <p class="o_zr_detalle">
+                                <strong class="o_zr_sin_mensaje_clientes" t-esc="d.compraron_sin_mensaje.clientes"/>
+                                <t t-esc="d.compraron_sin_mensaje.clientes === 1 ? 'cliente' : 'clientes'"/> ·
+                                <strong class="o_zr_sin_mensaje_monto" t-esc="dinero(d.compraron_sin_mensaje.monto)"/>
+                            </p>
+                            <p class="o_zr_ayuda" t-esc="d.compraron_sin_mensaje.texto"/>
+                        </div>
                     </section>
 
                     <!-- Las ventas con su ruta -->
@@ -214,7 +224,6 @@
                                                 <t t-if="v.comision_estado_nombre">
                                                     <strong t-esc="dinero((v.comision_zona || 0) + (v.bono_zona || 0))"/>
                                                     <span class="o_zr_menos" t-if="v.comision_estado !== 'calculada'" t-esc="v.comision_estado_nombre"/>
-                                                    <span class="o_zr_menos" t-if="v.dividida">dividida</span>
                                                 </t>
                                                 <span t-else="" class="o_zr_menos">—</span>
                                             </td>

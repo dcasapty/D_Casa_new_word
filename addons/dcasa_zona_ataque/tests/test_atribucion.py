@@ -1,5 +1,8 @@
 """La atribución de ventas a la Zona (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»): 30 días, borde exacto, abonos,
-devoluciones, doble atribución en tienda, web por celular y por código, cliente propio contra recorrido completo."""
+devoluciones, doble atribución en tienda, web por celular y por código, cliente propio contra recorrido completo.
+
+Desde el 2026-12-12 la Zona tiene que haberle escrito al cliente ANTES del pago (``test_regla_del_mensaje.py`` prueba la
+regla misma): ``factura()`` deja por omisión ese mensaje; aquí se prueban los 30 días, los abonos, los canales..."""
 from unittest.mock import patch
 
 from freezegun import freeze_time
@@ -43,14 +46,20 @@ class TestLosTreintaDias(MedicionCase):
         self.assertEqual(len(ventas_de(caso30)), 1, 'el día 30 todavía cuenta')
         self.assertFalse(ventas_de(caso31), 'el día 31 ya no')
 
-    def test_sin_mensajes_los_30_dias_se_cuentan_desde_la_zona_roja(self):
-        p30, _c, _l, caso30 = self.caso_nuevo('Roja Treinta', '61100012')
-        p31, _c2, _l2, caso31 = self.caso_nuevo('Roja Treinta y uno', '61100013')
-        self.factura(p30, cobro=dia(30))
-        self.factura(p31, cobro=dia(31))
+    def test_los_30_dias_se_cuentan_desde_el_mensaje_y_no_desde_la_zona_roja(self):
+        """Hasta el 2026-12-11 sin mensajes los 30 días corrían desde el pase a la zona roja (y se le atribuía a la
+        Zona lo
+        que un cliente compraba solo). Ahora corren desde el último mensaje de la Zona, que hay que haber mandado antes
+        del pago: el pase ya no es ancla. (Sin mensaje: ver ``test_regla_del_mensaje.py``.)"""
+        p30, _c, _l, caso30 = self.caso_nuevo('Mensaje Treinta', '61100012')
+        p31, _c2, _l2, caso31 = self.caso_nuevo('Mensaje Treinta y uno', '61100013')
+        self.zona_escribe_el(caso30, '2026-12-09 15:00:00')
+        self.zona_escribe_el(caso31, '2026-12-09 15:00:00')
+        self.factura(p30, cobro=dia(32), escribio=False)   # 30 días después del mensaje del día 2
+        self.factura(p31, cobro=dia(33), escribio=False)
         self.assertEqual(len(ventas_de(caso30)), 1)
         self.assertFalse(ventas_de(caso31))
-        self.assertFalse(ventas_de(caso30).ultimo_mensaje_en)
+        self.assertEqual(ventas_de(caso30).ancla_el, dia(2), 'el ancla es el día del mensaje, no el del pase')
 
     def test_de_fabrica_renueva_el_ultimo_mensaje_aunque_nadie_lo_conteste(self):
         """La regla que decidió la dueña: el último mensaje de la Zona renueva los 30 días, lo haya contestado o no."""
@@ -256,7 +265,7 @@ class TestElCanalDeCompra(MedicionCase):
         self.factura(partner, 100.0, cobro=dia(2), vendedora=self.persona)
         self.assertFalse(ventas_de(caso).vendedora_id)
 
-    def test_lo_que_la_zona_cerro_es_del_chat_y_el_cierre_estira_los_30_dias(self):
+    def test_lo_que_la_zona_cerro_es_del_chat(self):
         partner, _c, _l, caso = self.caso_nuevo('Cierre', '61100042')
         orden = self.pedido(partner, 100.0, date_order='2026-12-07 15:00:00')
         orden.sudo().write({'dcasa_za_caso_id': caso.id})   # como lo marca la cotización de la Zona
@@ -287,6 +296,7 @@ class TestElCanalDeCompra(MedicionCase):
             {'name': 'M. Web', 'phone': '6110-0044', 'email': 'web44@example.com'})
         orden = self._pedido_web(comprador)
         self.assertTrue(orden.dcasa_venta_online)
+        self.la_zona_le_escribio(caso)   # a la ficha del caso le escribió la Zona; compró otra ficha con su celular
         self.factura(comprador, 100.0, cobro=dia(2), orden=orden)
         venta = ventas_de(caso)
         self.assertEqual((venta.canal_de_compra, venta.via), ('web', 'celular'))
@@ -299,6 +309,7 @@ class TestElCanalDeCompra(MedicionCase):
         comprador = self.Partner.create({'name': 'Otro Nombre', 'phone': '6199-9999', 'email': 'w45@example.com'})
         orden = self._pedido_web(comprador)
         orden._za_escribir_medicion(dcasa_za_codigo=codigo)
+        self.la_zona_le_escribio(caso)   # la Zona le mandó el enlace con código: un mensaje suyo
         self.factura(comprador, 100.0, cobro=dia(2), orden=orden)
         venta = ventas_de(caso)
         self.assertEqual((venta.canal_de_compra, venta.via, venta.partner_id), ('web', 'codigo', comprador))
@@ -338,7 +349,7 @@ class TestElCanalDeCompra(MedicionCase):
 
     def test_la_comision_web_no_se_toca(self):
         """La venta web queda como un dato: ni comisión de la Zona, ni bono, ni libro; y la de vendedores no cambia."""
-        self.cifras(comision=5.0, reparto=50.0, bono=1.0)
+        self.cifras(comision=5.0, tienda=3.0, bono=1.0)
         partner, _c, _l, caso = self.caso_nuevo('Web Intacta', '61100050')
         orden = self._pedido_web(partner)
         antes = self.env['dcasa.vend.comision'].sudo().search_count([])

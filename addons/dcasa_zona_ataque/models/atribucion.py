@@ -1,17 +1,30 @@
 """La venta atribuida a la Zona de Ataque: ``dcasa.za.atribucion`` (docs/ZONA_DE_ATAQUE.md, «Cómo se mide»).
 
-REGLA DE LA DUEÑA (2026-12-06): una venta es de la Zona si se pagó (completa: los abonos cuentan al completar el pago)
-hasta 30 DÍAS después del último mensaje de la Zona o, si nunca le escribió, desde que el cliente cayó en la zona
-roja. Las devoluciones y cancelaciones se restan siempre. ``Atribucion._atribuir_factura(factura)`` lo decide cuando
-una factura de cliente queda pagada (``account.move._invoice_paid_hook``) y deja la venta con su ruta, su canal y su
+REGLA DE LA DUEÑA (2026-12-06) CORREGIDA POR EL DUEÑO (2026-12-12): una venta es de la Zona si se pagó (completa: los
+abonos cuentan al completar el pago) hasta 30 DÍAS después del último mensaje de la Zona **y la Zona le había escrito al
+cliente ANTES del pago**. Antes, un cliente que solo caía a la zona roja y compraba solo también se atribuía (4
+«compraron»
+y ninguno de los 52 contactados: «es inflar ventas que no se hicieron»); ya no: sin mensaje de la Zona antes del pago
+no hay
+venta de la Zona. Las devoluciones y cancelaciones se restan siempre. ``Atribucion._atribuir_factura(factura)`` lo
+decide
+cuando una factura de cliente queda pagada (``account.move._invoice_paid_hook``) y deja la venta con su ruta, su
+canal y su
 comisión.
 
 * UNA fila por factura pagada (la factura es lo que tiene el monto, la fecha de cobro y las devoluciones).
+* ``estado``: ``activa`` (cuenta en todo), ``anulada`` (se deshizo) o ``sin_mensaje`` (el cliente del embudo pagó sin
+que la
+  Zona le hubiera escrito: NO cuenta en Dólares vendidos, ni en «Compró», ni en la comisión, ni avisa por Telegram; solo
+  informa en Resultados «Compraron sin que la Zona les escribiera»).
 * Canal de compra: ``chat`` (la cerró la Zona), ``tienda`` (la atendió una vendedora: doble atribución, a la vendedora y
   también a la Zona) o ``web`` (la comisión web de siempre NO se toca ni se divide; la Zona queda como un DATO en la
   orden).
 * Cómo se sabe que es de este cliente: lo cerró la Zona, el enlace con código de la Zona (solo si el código existe), la
   misma ficha del cliente o el mismo celular.
+* A quién se le acredita: a la PERSONA de la Zona cuyo mensaje cuenta (el último que renueva los 30 días, antes del
+pago);
+  si lo escribió un agente de IA o Juan en modo Zona, a la persona del caso.
 * ``origen`` y ``forma``: si la Zona lo consiguió por su cuenta o si hizo todo el recorrido (Juan → vendedora → ventana
   perdida → zona roja → compró); el recorrido viene de ``dcasa.za.ruta``.
 * La atribución NUNCA hace fallar un cobro: quien la llama la envuelve en un savepoint (ver ``atribucion_move.py``).
@@ -31,6 +44,9 @@ _logger = logging.getLogger(__name__)
 
 MAX_POR_CORRIDA = 300
 DIAS_DE_REVISION = 120
+# Por qué una compra no es de la Zona (queda escrito en la fila y en la nota del caso).
+MOTIVO_SIN_MENSAJE = 'La Zona no le había escrito al cliente antes del pago: no es una venta de la Zona.'
+MOTIVO_MUY_VIEJO = 'El pago llegó más de 30 días después del último mensaje de la Zona.'
 
 
 def a_centavos(valor):
@@ -57,16 +73,21 @@ class ZaAtribucion(models.Model):
                                                            'para la persona a quien le tocó el cliente).')
     vendedora_id = fields.Many2one(
         'res.users', 'Vendedora', readonly=True, ondelete='set null',
-        help='La vendedora que atendió la venta (en tienda) o que la entregó (si la Zona la cerró): con ella se divide '
-             'la '
-             'comisión. Vacía si nadie más intervino.')
+        help='La vendedora que atendió la venta (en tienda) o que la entregó (si la Zona la cerró). '
+             'Es solo un dato: su '
+             'comisión, su bono y sus puntos no cambian. Vacía si nadie más intervino.')
     origen = fields.Selection(R.ORIGENES, 'Cómo llegó el cliente', readonly=True)
     forma = fields.Selection(AR.FORMAS, 'Recorrido', compute='_compute_forma', store=True)
     canal_de_compra = fields.Selection(AR.CANALES_DE_COMPRA, 'Dónde compró', required=True, readonly=True, index=True)
     via = fields.Selection(AR.VIAS, 'Cómo supimos que es suya', readonly=True)
     pagada_el = fields.Date('Pagada el (hora de Panamá)', required=True, readonly=True, index=True)
-    ultimo_mensaje_en = fields.Datetime('Último mensaje de la Zona', readonly=True)
-    ancla_el = fields.Date('Desde cuándo se cuentan los 30 días', readonly=True)
+    ultimo_mensaje_en = fields.Datetime(
+        'Último mensaje de la Zona', readonly=True,
+        help='El último mensaje de la Zona que renueva los 30 días y que salió ANTES del pago. Vacío '
+             '= la Zona no le había '
+             'escrito (la venta no cuenta).')
+    ancla_el = fields.Date('Desde cuándo se cuentan los 30 días', readonly=True,
+                           help='El día de ese último mensaje de la Zona.')
     ventana_hasta = fields.Date('Valía hasta', readonly=True)
     neto_centavos = fields.Integer('Venta neta (centavos)', readonly=True, help='Sin ITBMS.')
     devuelto_centavos = fields.Integer('Devuelto (centavos)', readonly=True)
@@ -80,8 +101,13 @@ class ZaAtribucion(models.Model):
         help='El cliente entró a la Zona con una cotización sin pagar (abierta o vencida) y terminó pagando, o el '
              'pedido '
              'pagado ya existía como cotización antes de que la Zona lo tomara.')
-    estado = fields.Selection([('activa', 'Activa'), ('anulada', 'Anulada')], default='activa', required=True,
-                              readonly=True, index=True)
+    estado = fields.Selection(AR.ESTADOS, default='activa', required=True, readonly=True, index=True)
+    regla_mensaje = fields.Boolean(
+        'Revisada con la regla del mensaje', readonly=True, default=False,
+        help='Desde el 2026-12-12 una venta solo es de la Zona si la Zona le escribió al cliente antes del pago. Las '
+             'ventas que se atribuyeron antes de esa regla quedan sin marcar hasta que el '
+             'mantenimiento las revisa (con '
+             'mensaje, siguen; sin mensaje, dejan de contar).')
     anulada_en = fields.Datetime(readonly=True)
     anulada_motivo = fields.Char(readonly=True)
     comision_estado = fields.Selection(AR.ESTADOS_DE_COMISION, 'Comisión', default='pendiente', readonly=True,
@@ -91,7 +117,9 @@ class ZaAtribucion(models.Model):
                                'usa tal cual: lo ya acreditado no se recalcula con cifras nuevas.')
     vendedora_parte_centavos = fields.Integer(
         'Parte de la vendedora (cálculo registrado)', readonly=True,
-        help='Solo informa lo que le quedaría a la vendedora al dividir: NO mueve ningún libro de la vendedora.')
+        help='YA NO SE CALCULA (desde el 2026-12-12 la comisión de la Zona se suma y no se le quita '
+             'a la vendedora): queda '
+             'en cero. Se conserva por lo ya escrito.')
     zona_comision_centavos = fields.Integer('Comisión de la Zona (centavos)', compute='_compute_libro')
     zona_bono_centavos = fields.Integer('Bono de la Zona (centavos)', compute='_compute_libro')
     zona_comision = fields.Float('Comisión de la Zona', compute='_compute_libro', digits=(12, 2))
@@ -290,12 +318,14 @@ class ZaAtribucion(models.Model):
         return Usuario.search([('all_group_ids', 'in', grupos.ids)])
 
     @api.model
-    def _ultimo_mensaje_de_la_zona(self, caso, antes_de):
-        """El último mensaje de la Zona que RENUEVA los 30 días: el que le mandó al cliente por el QR (una persona, un
-        agente o Juan en modo Zona) desde el pase y antes de ``antes_de`` (UTC), con la condición de que dependiera de
-        una respuesta del cliente (ver ``AR.ultimo_que_renueva``). Lo que escriben las vendedoras (la factura, la
-        entrega) no cuenta."""
+    def _eventos_de_la_zona(self, caso, antes_de):
+        """``[(momento, quien, usuario)]`` en orden: lo que el cliente y la Zona se escribieron por el QR desde el
+        pase y
+        antes de ``antes_de`` (UTC), más las plantillas del WhatsApp oficial. ``quien``: ``'cliente'`` o ``'zona'`` (una
+        persona, un agente o Juan en modo Zona, siempre enviado de verdad; lo que escribe una vendedora para la
+        factura o la entrega NO es de la Zona). ``usuario``: quien lo escribió si fue una persona o un agente."""
         chat = caso.conversacion_id.sudo()
+        sin_usuario = self.env['res.users']
         eventos = []
         if chat:
             zona = self._usuarios_de_la_zona() | caso.persona_id
@@ -305,13 +335,29 @@ class ZaAtribucion(models.Model):
                 '&', ('direccion', '=', 'entrante'), ('autor', '=', 'cliente'),
                 '&', '&', ('direccion', '=', 'saliente'), ('estado_envio', '=', 'enviado'),
                 '|', ('autor', '=', 'bot'), ('usuario_id', 'in', zona.ids)], order='ts, id')
-            eventos = [(m.ts, 'cliente' if m.autor == 'cliente' else 'zona') for m in mensajes]
+            eventos = [(m.ts, 'cliente' if m.autor == 'cliente' else 'zona',
+                        m.usuario_id if m.autor == 'vendedora' else sin_usuario) for m in mensajes]
         # Un caso al que solo se le mandaron plantillas (por el oficial) no tiene chat del QR: igual cuentan.
-        eventos += self._plantillas_de_la_zona(caso, antes_de)
-        if not eventos:
-            return False
+        eventos += [(momento, quien, sin_usuario) for momento, quien in self._plantillas_de_la_zona(caso, antes_de)]
         eventos.sort(key=lambda evento: evento[0])
-        return AR.ultimo_que_renueva(eventos) or False
+        return eventos
+
+    @api.model
+    def _mensaje_de_la_zona(self, caso, antes_de):
+        """``(momento, usuario)`` del último mensaje de la Zona que RENUEVA los 30 días (ver ``AR.ultimo_que_renueva``:
+        el que dependió de una respuesta del cliente, si esa regla está encendida) enviado antes de ``antes_de`` (UTC).
+        ``usuario`` es quien lo escribió si fue una persona o un agente de la Zona; vacío si fue Juan en modo Zona o una
+        plantilla del WhatsApp oficial. ``None`` si la Zona NO le escribió: sin mensaje antes del pago no hay venta
+        de la
+        Zona (regla del dueño, 2026-12-12)."""
+        evento = AR.evento_que_renueva(self._eventos_de_la_zona(caso, antes_de))
+        return (evento[0], evento[2]) if evento else None
+
+    @api.model
+    def _ultimo_mensaje_de_la_zona(self, caso, antes_de):
+        """Solo el momento de ``_mensaje_de_la_zona`` (``False`` si la Zona no le escribió)."""
+        mensaje = self._mensaje_de_la_zona(caso, antes_de)
+        return mensaje[0] if mensaje else False
 
     @api.model
     def _plantillas_de_la_zona(self, caso, antes_de):
@@ -333,24 +379,67 @@ class ZaAtribucion(models.Model):
             return []
 
     @api.model
-    def _ventana_de(self, caso, dia_de_pago, ordenes):
-        """``(vale, datos)``: ¿esta venta pagada ``dia_de_pago`` cae dentro de los 30 días del caso? ``datos``: el
-        último mensaje, el ancla y hasta cuándo valía."""
-        caso = caso.sudo()
-        dia_pase = self._dia_local(caso.pasado_en)
-        ultimo = self._ultimo_mensaje_de_la_zona(caso, self._fin_del_dia(dia_de_pago))
-        cerradas = ordenes.sudo().filtered(lambda o: o.dcasa_za_caso_id == caso and o.date_order)
-        dia_cierre = max((self._dia_local(o.date_order) for o in cerradas), default=False)
-        if dia_cierre and dia_cierre > dia_de_pago:
-            dia_cierre = False   # el cierre que viene después del cobro no extiende nada
-        vale, ancla, hasta = AR.ventana(dia_de_pago, dia_pase, self._dia_local(ultimo) if ultimo else None, dia_cierre)
-        return vale, {'ultimo_mensaje_en': ultimo or False, 'ancla_el': ancla, 'ventana_hasta': hasta}
+    def _limite_del_pago(self, dia_de_pago, cobrada_en=None):
+        """El momento (UTC) antes del cual tiene que estar el mensaje de la Zona para ser «antes del pago». Un
+        mensaje de
+        otro día de Panamá posterior al día de pago nunca cuenta (el fin de ese día). Y si el sistema registró el
+        cobro ESE
+        MISMO día, tampoco cuenta lo que la Zona escribió DESPUÉS de registrarse (un «gracias por tu compra» a las 5
+        p. m.
+        de quien pagó a las 11 a. m. no es lo que provocó la venta); se le da un segundo de margen al mismo instante.
+        Con
+        un pago anotado con fecha de otro día (Caja lo registró después) solo se sabe el día: cuenta hasta el final
+        de ese
+        día."""
+        fin = self._fin_del_dia(dia_de_pago)
+        if cobrada_en and self._dia_local(cobrada_en) == dia_de_pago:
+            return min(fin, cobrada_en + timedelta(seconds=1))
+        return fin
 
     @api.model
-    def _persona_de(self, caso):
-        """A quién se le acredita: a quien le tocó el cliente por turno; si ya no está, a quien le escribió; si no, a
-        ninguna (la venta queda atribuida y la comisión, «sin persona»)."""
+    def _dia_del_cierre(self, caso, dia_de_pago, ordenes):
+        """El día en que la Zona cerró una venta de este caso (si el cierre vino después del cobro no cuenta)."""
+        cerradas = ordenes.sudo().filtered(lambda o: o.dcasa_za_caso_id == caso and o.date_order)
+        dia_cierre = max((self._dia_local(o.date_order) for o in cerradas), default=False)
+        return dia_cierre if dia_cierre and dia_cierre <= dia_de_pago else False
+
+    @api.model
+    def _ventana_de(self, caso, dia_de_pago, ordenes, limite=None):
+        """``(vale, datos, usuario)``: ¿esta venta pagada ``dia_de_pago`` cae dentro de los 30 días del último
+        mensaje de la
+        Zona, enviado ANTES del pago (hasta ``limite``, ver ``_limite_del_pago``)? Sin mensaje no vale. ``datos``: el
+        último mensaje, el ancla y hasta cuándo valía; ``usuario``: quien escribió ese mensaje (ver
+        ``_mensaje_de_la_zona``)."""
         caso = caso.sudo()
+        dia_pase = self._dia_local(caso.pasado_en)
+        mensaje = self._mensaje_de_la_zona(caso, limite or self._fin_del_dia(dia_de_pago))
+        ultimo, usuario = mensaje if mensaje else (False, self.env['res.users'])
+        vale, ancla, hasta = AR.ventana(dia_de_pago, dia_pase, self._dia_local(ultimo) if ultimo else None)
+        return vale, {'ultimo_mensaje_en': ultimo or False, 'ancla_el': ancla, 'ventana_hasta': hasta}, usuario
+
+    @api.model
+    def _habria_sido_de_la_zona(self, caso, dia_de_pago, ordenes):
+        """``(vale, datos)`` de la REGLA VIEJA para un cliente al que la Zona no le había escrito antes del pago: ¿esta
+        compra habría caído en los 30 días desde el pase (o el cierre)? No atribuye nada: es solo para el número
+        informativo «compraron sin que la Zona les escribiera»."""
+        caso = caso.sudo()
+        vale, ancla, hasta = AR.ventana_sin_mensaje(
+            dia_de_pago, self._dia_local(caso.pasado_en), self._dia_del_cierre(caso, dia_de_pago, ordenes))
+        return vale, {'ultimo_mensaje_en': False, 'ancla_el': ancla, 'ventana_hasta': hasta}
+
+    @api.model
+    def _persona_de(self, caso, quien=None):
+        """A quién se le acredita («a todo aquel que la Zona le escribió y que cayó en tienda es porcentaje para esa
+        persona», el dueño, 2026-12-12): la PERSONA de la Zona cuyo mensaje cuenta (``quien``: el que escribió el último
+        mensaje de la Zona que renueva los 30 días, antes del pago). Si lo escribió un agente de IA, Juan en modo Zona o
+        una plantilla, la persona del caso (a quien le tocó el cliente por turno); si el caso ya no la tiene, a quien le
+        escribió por última vez; si no, a ninguna (la venta queda atribuida y la comisión, «sin persona»).
+
+        Pregunta abierta para el dueño: si dos personas le escribieron al mismo cliente, hoy se le acredita a la que
+        escribió el ÚLTIMO mensaje que cuenta (no se reparte)."""
+        caso = caso.sudo()
+        if quien and quien.sudo().has_group(GRUPO_PERSONA):
+            return quien.sudo()
         if caso.persona_id:
             return caso.persona_id
         evento = self.env['dcasa.za.evento'].sudo().search([
@@ -360,8 +449,9 @@ class ZaAtribucion(models.Model):
 
     @api.model
     def _vendedora_de(self, caso, move, ordenes, canal, persona):
-        """La vendedora con quien se divide: en tienda, la que atendió; en el chat, la que entregó. Nunca la propia
-        persona de la Zona (si ella misma facturó, no hay con quién dividir), ni Juan, ni un agente."""
+        """La vendedora que trabajó la venta (un dato; ya no se divide nada con ella): en tienda, la que atendió; en el
+        chat, la que entregó. Nunca la propia persona de la Zona (si ella misma facturó, no hay vendedora aparte), ni
+        Juan, ni un agente."""
         if canal == 'web':
             return self.env['res.users']
         juan = self.env.ref('dcasa_conversaciones.user_juan', raise_if_not_found=False)
@@ -389,9 +479,14 @@ class ZaAtribucion(models.Model):
 
     @api.model
     def _atribuir_factura(self, move, en_vivo=True):
-        """Atribuye la factura pagada a la Zona si cae dentro de la regla de los 30 días de algún caso. Idempotente.
-        Devuelve la atribución (vacía si no es de la Zona). Corre con sudo: quien llama ya la envolvió en un savepoint.
-        ``en_vivo``: se atribuye en el momento del cobro (el cron, que llega tarde, lo pone en falso)."""
+        """Atribuye la factura pagada a la Zona si la Zona le escribió al cliente ANTES del pago y cae dentro de los 30
+        días del último mensaje de algún caso. Idempotente. Devuelve la atribución (vacía si no es de la Zona). Corre
+        con
+        sudo: quien llama ya la envolvió en un savepoint. ``en_vivo``: se atribuye en el momento del cobro (el cron, que
+        llega tarde, lo pone en falso).
+
+        Si el cliente estaba en la Zona y la regla vieja (30 días desde el pase) la habría atribuido pero la Zona no le
+        había escrito, NO se atribuye: queda una fila ``sin_mensaje`` que solo informa (ver ``_anotar_sin_mensaje``)."""
         move = move.sudo()
         if not self._factura_pagada(move):
             return self.browse()
@@ -403,38 +498,80 @@ class ZaAtribucion(models.Model):
             return self.browse()
         ordenes = self._ordenes_de(move)
         dia_de_pago = self._dia_de_cobro(move)
-        validos = []
+        cobrada_en = fields.Datetime.now() if en_vivo else self._momento_del_cobro(move)
+        limite = self._limite_del_pago(dia_de_pago, cobrada_en)
+        validos, sin_mensaje = [], []
         for caso, via in self._casos_candidatos(move, ordenes):
-            vale, datos = self._ventana_de(caso, dia_de_pago, ordenes)
+            vale, datos, usuario = self._ventana_de(caso, dia_de_pago, ordenes, limite)
             if vale:
-                validos.append((caso.id, via, caso.pasado_en, datos))
+                validos.append((caso.id, via, caso.pasado_en, datos, usuario))
+            elif not datos['ultimo_mensaje_en']:
+                habria, viejos = self._habria_sido_de_la_zona(caso, dia_de_pago, ordenes)
+                if habria:
+                    sin_mensaje.append((caso.id, via, caso.pasado_en, viejos))
         elegido = AR.elegir([(c[0], c[1], c[2]) for c in validos])
         if not elegido:
+            self._anotar_sin_mensaje(move, ordenes, dia_de_pago, cobrada_en, neto, sin_mensaje)
             return self.browse()
         caso = self.env['dcasa.za.caso'].sudo().browse(elegido[0])
         via = elegido[1]
-        datos = next(c[3] for c in validos if c[0] == caso.id)
+        _caso_id, _via, _pase, datos, usuario = next(c for c in validos if c[0] == caso.id)
         es_web = self._es_web(move)
         cerrada = bool(ordenes.filtered(lambda o: o.dcasa_za_canal_de_compra == 'chat'
                                         or (o.dcasa_za_caso_id and not o.dcasa_za_canal_de_compra)))
         canal = AR.canal_de_compra(es_web=es_web, cerrada_por_la_zona=cerrada)
-        persona = self._persona_de(caso)
+        persona = self._persona_de(caso, usuario)
         vendedora = self._vendedora_de(caso, move, ordenes, canal, persona)
-        # Un cliente propio de la Zona no «recupera» nada: lo que ya estaba cotizado con una vendedora no es una
-        # cotización muerta de la Zona.
+        # «Recuperó una cotización muerta» (el dueño, 2026-12-12: «las vendedoras no lograron vender, quedó la
+        # cotización
+        # ahí, llegó la Zona, la recuperó y el cliente volvió a la tienda»): el cliente entró con una cotización sin
+        # pagar
+        # (abierta o vencida) o el pedido ya existía antes del pase. Solo cuenta dentro de lo que la Zona atribuye (con
+        # mensaje antes del pago); no cambia ninguna comisión. Un cliente propio de la Zona no «recupera» nada: lo
+        # que ya
+        # estaba cotizado con una vendedora no es una cotización muerta de la Zona.
         recupera = caso.origen != 'propio' and (caso.motivo_ingreso == 'cotizacion' or any(
             o.create_date and o.create_date < caso.pasado_en for o in ordenes))
+        # Si antes había quedado como «sin mensaje» (el pago se rehízo y ahora la Zona sí le había escrito), esa nota ya
+        # no dice la verdad: pasa a anulada para que no cuente dos veces.
+        self.sudo().search([('move_id', '=', move.id), ('estado', '=', 'sin_mensaje')])._cerrar_sin_mensaje(
+            self.env._('La factura %s ahora sí cuenta como venta de la Zona.', move.name))
         atribucion = self.sudo().create({
             'name': move.name, 'move_id': move.id, 'orden_id': ordenes[:1].id or False, 'caso_id': caso.id,
             'partner_id': move.commercial_partner_id.id, 'persona_id': persona.id or False,
             'vendedora_id': vendedora.id or False, 'origen': caso.origen, 'canal_de_compra': canal, 'via': via,
-            'pagada_el': dia_de_pago, 'neto_centavos': neto, 'recupera_cotizacion': recupera,
-            'cobrada_en': fields.Datetime.now() if en_vivo else self._momento_del_cobro(move),
-            'devuelto_centavos': self._devuelto_de(move, neto), **datos})
+            'pagada_el': dia_de_pago, 'neto_centavos': neto, 'recupera_cotizacion': recupera, 'regla_mensaje': True,
+            'cobrada_en': cobrada_en, 'devuelto_centavos': self._devuelto_de(move, neto), **datos})
         atribucion._anotar_la_venta(ordenes, move)
         atribucion._calcular_comision_segura()
         atribucion._pedir_el_aviso()
         return atribucion
+
+    @api.model
+    def _anotar_sin_mensaje(self, move, ordenes, dia_de_pago, cobrada_en, neto, candidatos):
+        """Deja la fila ``sin_mensaje`` de una compra de un cliente de la Zona al que la Zona NO le había escrito
+        antes del
+        pago (el cliente cayó a la zona roja y compró solo). No cuenta en nada: ni en Dólares vendidos, ni en
+        «Compró», ni
+        en la tasa, ni en la comisión, ni avisa por Telegram, ni deja nada en la ruta, el libro o la orden. Solo informa
+        (Resultados: «Compraron sin que la Zona les escribiera»). ``candidatos``: ``[(caso_id, vía, pase, datos)]``
+        de los
+        casos que la regla vieja habría atribuido; una sola fila por factura, del caso de la vía más fuerte."""
+        elegido = AR.elegir([(c[0], c[1], c[2]) for c in candidatos])
+        ya = self.sudo().search_count([('move_id', '=', move.id), ('estado', '=', 'sin_mensaje')], limit=1)
+        if not elegido or ya:
+            return self.browse()
+        caso = self.env['dcasa.za.caso'].sudo().browse(elegido[0])
+        datos = next(c[3] for c in candidatos if c[0] == caso.id)
+        canal = AR.canal_de_compra(es_web=self._es_web(move), cerrada_por_la_zona=bool(ordenes.filtered(
+            lambda o: o.dcasa_za_canal_de_compra == 'chat' or (o.dcasa_za_caso_id and not o.dcasa_za_canal_de_compra))))
+        return self.sudo().create({
+            'name': move.name, 'move_id': move.id, 'orden_id': ordenes[:1].id or False, 'caso_id': caso.id,
+            'partner_id': move.commercial_partner_id.id, 'origen': caso.origen, 'canal_de_compra': canal,
+            'via': elegido[1], 'pagada_el': dia_de_pago, 'neto_centavos': neto, 'regla_mensaje': True,
+            'cobrada_en': cobrada_en, 'devuelto_centavos': self._devuelto_de(move, neto), 'estado': 'sin_mensaje',
+            'comision_estado': 'sin-mensaje', 'anulada_en': fields.Datetime.now(), 'anulada_motivo': MOTIVO_SIN_MENSAJE,
+            **datos})
 
     @api.model
     def _devuelto_de(self, move, neto):
@@ -507,53 +644,116 @@ class ZaAtribucion(models.Model):
 
     def _sincronizar_devoluciones(self):
         """Pone al día lo devuelto de cada atribución activa con las notas de crédito publicadas (idempotente). Una
-        devolución total la anula; una parcial baja lo vendido y lo que se le acreditó a la Zona. Devuelve cuántas
-        cambió."""
+        devolución total la anula; una parcial baja lo vendido y lo que se le acreditó a la Zona. De una compra «sin
+        mensaje» (que no cuenta) solo se anota lo devuelto, para que el número informativo sea el de verdad. Devuelve
+        cuántas cambió."""
         cambiadas = 0
-        for venta in self.sudo().filtered(lambda v: v.estado == 'activa' and v.move_id):
+        for venta in self.sudo().filtered(lambda v: v.estado in ('activa', 'sin_mensaje') and v.move_id):
             devuelto = self._devuelto_de(venta.move_id, venta.neto_centavos)
             if devuelto == venta.devuelto_centavos:
                 continue
             cambiadas += 1
+            venta.write({'devuelto_centavos': devuelto})
+            if venta.estado == 'sin_mensaje':
+                continue
             if devuelto >= venta.neto_centavos:
-                venta.write({'devuelto_centavos': devuelto})
                 venta._anular(self.env._('Devolución total de la factura %s.', venta.name))
                 continue
-            venta.write({'devuelto_centavos': devuelto})
             venta._ajustar_comision(self.env._('Devolución parcial de la factura %s.', venta.name))
         return cambiadas
 
-    def _anular(self, motivo):
-        """La venta se deshizo (devolución total, factura a borrador o cancelada, pago revertido): deja de contar y se
-        le quita a la Zona lo acreditado con asientos contrarios. No se borra nada."""
+    def _anular(self, motivo, estado='anulada'):
+        """La venta se deshizo (devolución total, factura a borrador o cancelada, pago revertido) o resultó no ser de la
+        Zona (``estado='sin_mensaje'``: la Zona no le había escrito antes del pago): deja de contar y se le quita a la
+        Zona lo acreditado con asientos contrarios y su motivo. No se borra nada (ni el libro)."""
         for venta in self.sudo().filtered(lambda v: v.estado == 'activa'):
-            venta.write({'estado': 'anulada', 'anulada_en': fields.Datetime.now(), 'anulada_motivo': motivo[:200]})
+            venta.write({'estado': estado, 'anulada_en': fields.Datetime.now(), 'anulada_motivo': motivo[:200]})
             venta._ajustar_comision(motivo, anulada=True)
-            venta.write({'comision_estado': 'anulada'})
+            venta.write({'comision_estado': 'sin-mensaje' if estado == 'sin_mensaje' else 'anulada'})
             self.env['dcasa.za.evento']._anotar(venta.caso_id, 'nota', 'sistema', self.env._(
                 'La venta %(factura)s dejó de contar: %(motivo)s', factura=venta.name, motivo=motivo), None,
                 datos={'atribucion_id': venta.id})
 
+    def _cerrar_sin_mensaje(self, motivo):
+        """Una fila «sin mensaje» que ya no dice la verdad (la factura ahora sí es de la Zona, o ya no está pagada)
+        pasa a
+        anulada: deja de salir en el número informativo."""
+        for venta in self.sudo().filtered(lambda v: v.estado == 'sin_mensaje'):
+            venta.write({'estado': 'anulada', 'anulada_en': fields.Datetime.now(), 'anulada_motivo': motivo[:200],
+                         'comision_estado': 'anulada'})
+
     @api.model
     def _revisar_pagos(self):
         """Una venta cuya factura dejó de estar pagada (un pago revertido o desconciliado) sin nota de crédito, o que
-        ya no existe, se anula. Es la red que atrapa lo que ningún evento avisó."""
+        ya no existe, se anula. Es la red que atrapa lo que ningún evento avisó. También limpia las compras «sin
+        mensaje»
+        cuya factura ya no está pagada (no deben seguir saliendo en el número informativo)."""
         desde = fields.Datetime.now() - timedelta(days=DIAS_DE_REVISION)
-        ventas = self.sudo().search([('estado', '=', 'activa'), ('atribuida_en', '>=', desde)])
+        ventas = self.sudo().search([('estado', 'in', ('activa', 'sin_mensaje')), ('atribuida_en', '>=', desde)])
         anuladas = 0
         for venta in ventas:
             try:
                 with self.env.cr.savepoint():
                     if not venta.move_id:
-                        venta._anular(self.env._('La factura ya no existe.'))
+                        motivo = self.env._('La factura ya no existe.')
                     elif not self._factura_pagada(venta.move_id):
-                        venta._anular(self.env._('La factura %s ya no está pagada.', venta.name))
+                        motivo = self.env._('La factura %s ya no está pagada.', venta.name)
                     else:
                         continue
+                    if venta.estado == 'sin_mensaje':
+                        venta._cerrar_sin_mensaje(motivo)
+                    else:
+                        venta._anular(motivo)
                     anuladas += 1
             except Exception:   # noqa: BLE001 — una venta rara no frena a las demás
                 _logger.exception('Zona de Ataque: no pude revisar la venta atribuida %s', venta.id)
         return anuladas
+
+    # ------------------------------------------------------------------
+    # Ponerse al día con la regla del mensaje (2026-12-12)
+    # ------------------------------------------------------------------
+
+    def _revisar_regla_del_mensaje(self):
+        """Una venta atribuida ANTES de la regla («la Zona le tiene que haber escrito antes del pago»): ¿la cumple? Con
+        mensaje antes del pago y dentro de los 30 días, sigue y queda marcada; si no, deja de contar (con asientos
+        contrarios con motivo si ya tenía comisión; el libro nunca se borra). Idempotente: una venta ya revisada no se
+        toca. Devuelve si dejó de contar."""
+        self.ensure_one()
+        venta = self.sudo()
+        if venta.estado != 'activa' or venta.regla_mensaje or not venta.move_id:
+            return False
+        ordenes = self._ordenes_de(venta.move_id)
+        limite = self._limite_del_pago(venta.pagada_el, venta.cobrada_en)
+        vale, datos, _usuario = self._ventana_de(venta.caso_id, venta.pagada_el, ordenes, limite)
+        if vale:
+            # Con mensaje antes del pago: sigue. El ancla pasa a ser el día de ese mensaje (antes podía ser el pase).
+            venta.write({'regla_mensaje': True, **datos})
+            return False
+        if datos['ultimo_mensaje_en']:
+            venta._anular(self.env._(MOTIVO_MUY_VIEJO))
+            venta.write({'regla_mensaje': True})
+        else:
+            venta._anular(self.env._(MOTIVO_SIN_MENSAJE), estado='sin_mensaje')
+            venta.write({'regla_mensaje': True})
+        return True
+
+    @api.model
+    def _poner_al_dia_la_regla_del_mensaje(self):
+        """El paso del mantenimiento (y de la actualización del módulo) que revisa las ventas atribuidas antes de la
+        regla
+        del mensaje. Corre ANTES de calcular comisiones y de mandar avisos: lo que ya no cuenta no se calcula ni se
+        avisa
+        (los avisos que ya salieron no se «des-mandan»). Devuelve cuántas dejó de contar."""
+        pendientes = self.sudo().search([('estado', '=', 'activa'), ('regla_mensaje', '=', False)], order='id',
+                                        limit=MAX_POR_CORRIDA)
+        dejaron = 0
+        for venta in pendientes:
+            try:
+                with self.env.cr.savepoint():
+                    dejaron += 1 if venta._revisar_regla_del_mensaje() else 0
+            except Exception:   # noqa: BLE001 — una venta rara no frena a las demás
+                _logger.exception('Zona de Ataque: no pude revisar la regla del mensaje de la venta %s', venta.id)
+        return dejaron
 
     # ------------------------------------------------------------------
     # El mantenimiento (cron): lo que ningún evento alcanzó a atribuir
@@ -593,7 +793,9 @@ class ZaAtribucion(models.Model):
         calcular y manda los avisos de Telegram que faltan. Cada paso por separado: uno que falle no frena a los
         demás."""
         resumen = {}
-        pasos = (('atribuidas', self._atribuir_pendientes), ('devoluciones', self._devoluciones_del_periodo),
+        pasos = (('atribuidas', self._atribuir_pendientes),
+                 ('sin_mensaje', self._poner_al_dia_la_regla_del_mensaje),
+                 ('devoluciones', self._devoluciones_del_periodo),
                  ('anuladas', self._revisar_pagos), ('calculadas', self._calcular_pendientes),
                  ('avisos', self._enviar_avisos_pendientes))
         for nombre, paso in pasos:
@@ -608,5 +810,5 @@ class ZaAtribucion(models.Model):
     @api.model
     def _devoluciones_del_periodo(self):
         desde = fields.Datetime.now() - timedelta(days=DIAS_DE_REVISION)
-        ventas = self.sudo().search([('estado', '=', 'activa'), ('atribuida_en', '>=', desde)])
+        ventas = self.sudo().search([('estado', 'in', ('activa', 'sin_mensaje')), ('atribuida_en', '>=', desde)])
         return ventas._sincronizar_devoluciones()

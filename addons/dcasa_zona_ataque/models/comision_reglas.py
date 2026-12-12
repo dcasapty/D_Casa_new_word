@@ -2,21 +2,25 @@
 
 Todo en CENTAVOS enteros, redondeando siempre igual (mitad hacia arriba). Las cifras NO están aquí ni en ningún archivo
 de fábrica: las pone Gerencia en Ajustes (``dcasa.za.comision.reglas``, versión y vigencia hacia adelante) y vienen
-VACÍAS. Lo que decidió la dueña (docs/ZONA_DE_ATAQUE.md, «El pago a la Zona»):
+VACÍAS.
 
-* venta cerrada DIRECTO por la Zona = la misma comisión que una vendedora (``comision_pct``);
-* cliente que pasó por la Zona y compra en tienda, o venta cerrada por la Zona y entregada por una vendedora = SE DIVIDE
-  esa comisión entre la vendedora y la Zona con un % que fija Gerencia (``reparto_pct``, el que va a la Zona);
-* bono por meta de la Zona (``bono_pct``): sin techo y sin umbral (no tiene salario);
-* ventas del sitio web: la comisión web NO se toca ni se divide; la Zona queda solo como un dato, sin comisión ni bono.
+DECISIÓN DEL DUEÑO (2026-12-12; reemplaza el reparto de la dueña del 2026-12-06): la comisión de la Zona es ADITIVA y la
+paga la empresa; NO se le quita a ninguna vendedora (su comisión, su bono por meta y sus puntos no cambian). Dos
+porcentajes DIRECTOS de la venta neta (sin ITBMS, con el flete, con las devoluciones ya restadas):
 
-La parte de la vendedora en una venta dividida es un CÁLCULO REGISTRADO: no mueve ningún libro de la vendedora (ver
-``comision_calculo.py``)."""
+* ``comision_pct``: la venta que la Zona CERRÓ por el chat y cuyo pago se validó en la Zona (canal ``chat``);
+* ``tienda_pct``: la venta en TIENDA de un cliente al que la Zona le escribió ANTES de pagar (canal ``tienda``; la
+  vendedora que la atendió gana lo suyo como siempre: «ambos trabajaron ese cliente»);
+* ``bono_pct``: el bono por meta de la Zona (sin techo ni umbral: no tiene salario), en ambos canales;
+* ventas del sitio web: NUNCA pagan a la Zona (la comisión web de siempre no se toca); la Zona queda solo como un dato.
+
+``reparto_pct`` y ``dividir_entrega`` (el reparto con la vendedora) ya NO se usan: quedan en la base sin leerse."""
 from decimal import ROUND_HALF_UP, Decimal
 
 # Un % se guarda con dos decimales como mucho: 2.5 % = 250 centésimas de punto (puntos base).
 PUNTOS_BASE = Decimal(10000)
-LLAVES_DE_REGLAS = ('comision_pct', 'reparto_pct', 'bono_pct', 'dividir_entrega')
+LLAVES_DE_REGLAS = ('comision_pct', 'tienda_pct', 'bono_pct')
+CIFRAS = ('comision_pct', 'tienda_pct', 'bono_pct')
 
 
 def a_puntos_base(pct):
@@ -38,49 +42,24 @@ def parte(centavos, pct):
 
 def hay_cifras(reglas):
     """¿Gerencia puso algo? Con todo vacío no se calcula nada (y nada falla)."""
-    return bool(reglas) and any(a_puntos_base(reglas.get(k)) for k in ('comision_pct', 'reparto_pct', 'bono_pct'))
+    return bool(reglas) and any(a_puntos_base(reglas.get(k)) for k in CIFRAS)
 
 
-def se_divide(canal, hay_vendedora, reglas):
-    """¿Esta venta se divide con una vendedora? En tienda, si una vendedora atendió; en el chat, si una vendedora la
-    entregó (y Gerencia no apagó «dividir la entrega»). La web nunca."""
-    if canal == 'web' or not hay_vendedora:
-        return False
-    if canal == 'chat':
-        return bool(reglas.get('dividir_entrega', True))
-    return True
-
-
-def calcular(neto_centavos, canal, hay_vendedora, reglas):
+def calcular(neto_centavos, canal, reglas):
     """Lo que le toca a la Zona de una venta pagada (``neto_centavos``: sin ITBMS y con las devoluciones ya restadas).
 
-    Devuelve ``{resultado, dividida, comision_total, zona, vendedora, bono}`` (centavos):
+    Devuelve ``{resultado, comision_total, zona, bono}`` (centavos):
 
-    * ``web``: la Zona queda como dato; todo en cero.
+    * ``web``: la Zona queda como dato; todo en cero (aunque haya cifras, aunque el cliente haya llegado por el enlace).
     * ``sin-reglas``: Gerencia no puso ninguna cifra todavía; todo en cero y nada falla.
-    * ``sin-reparto``: la venta se divide pero falta el % de reparto: no se calcula la parte de la Zona (el bono, si
-      hay, sí).
-    * ``calculada``: ``comision_total`` es lo que ganaría una vendedora por esa venta; ``zona`` es lo que se anota a la
-      Zona (todo si es directa; su % si se divide); ``vendedora`` es lo que se queda la vendedora (cálculo registrado).
+    * ``calculada``: ``zona`` es la comisión de la Zona (``comision_pct`` si la cerró por el chat, ``tienda_pct`` si el
+      cliente compró en tienda) y ``bono`` el bono por meta. Si el % de ese canal está vacío, ``zona`` es 0 (no se
+      inventa). ``comision_total`` es lo mismo que ``zona`` (queda por compatibilidad con lo ya guardado).
     """
-    cero = {'resultado': 'calculada', 'dividida': False, 'comision_total': 0, 'zona': 0, 'vendedora': 0, 'bono': 0}
+    cero = {'resultado': 'calculada', 'comision_total': 0, 'zona': 0, 'bono': 0}
     if canal == 'web':
         return {**cero, 'resultado': 'web'}
     if not hay_cifras(reglas):
         return {**cero, 'resultado': 'sin-reglas'}
-    total = parte(neto_centavos, reglas.get('comision_pct'))
-    bono = parte(neto_centavos, reglas.get('bono_pct'))
-    dividida = se_divide(canal, hay_vendedora, reglas)
-    resultado = {**cero, 'bono': bono, 'comision_total': total, 'dividida': dividida}
-    if not dividida:
-        resultado['zona'] = total
-        return resultado
-    reparto = a_puntos_base(reglas.get('reparto_pct'))
-    if total <= 0:   # no hay comisión que dividir (solo bono, o una venta muy chica)
-        return resultado
-    if not reparto:
-        # Sin el % de reparto no se sabe cuánto le toca a cada una: no se inventa. (La comisión de la vendedora sigue
-        # siendo suya como siempre; Gerencia ve la venta marcada para ponerlo.)
-        return {**resultado, 'resultado': 'sin-reparto', 'zona': 0, 'vendedora': 0}
-    zona = parte(total, reglas.get('reparto_pct'))
-    return {**resultado, 'zona': zona, 'vendedora': total - zona}
+    zona = parte(neto_centavos, reglas.get('comision_pct' if canal == 'chat' else 'tienda_pct'))
+    return {**cero, 'comision_total': zona, 'zona': zona, 'bono': parte(neto_centavos, reglas.get('bono_pct'))}

@@ -5,7 +5,8 @@ Cada prueba fue escrita primero contra el código anterior (falla) y pasa con el
 * C1: la persona de la Zona puede escribir ``payment_state`` en su propia factura: sin un pago REAL conciliado no hay
   atribución, ni comisión, y una atribución cuyo pago ya no es real se anula.
 * A1: «la cerró la Zona» solo vale si el caso es del mismo cliente de la venta.
-* A2: pago único = pago en dos (la comisión espera a que el cierre dé la entrega y se divide igual).
+* A2: pago único = pago en dos (la misma comisión). Desde el 2026-12-12 la comisión de la Zona se suma y ya no se divide
+  con la vendedora que entrega: la comisión ya no espera a que el cierre dé la entrega.
 * M1: un caso descartado que paga queda como dato, sin comisión y con aviso a Gerencia.
 * M4: un cliente propio no «recupera» cotizaciones de una vendedora.
 * B3: una nota de crédito suelta, conciliada contra la factura, resta.
@@ -30,9 +31,9 @@ class DineroCase(CierreCase):
         self.Atribucion = self.env['dcasa.za.atribucion']
         self.Libro = self.env['dcasa.za.comision.movimiento']
 
-    def cifras(self, comision=0.0, reparto=0.0, bono=0.0, dividir_entrega=True):
+    def cifras(self, comision=0.0, tienda=0.0, bono=0.0):
         return self.env['dcasa.za.comision.reglas'].with_user(self.gerente).create({
-            'comision_pct': comision, 'reparto_pct': reparto, 'bono_pct': bono, 'dividir_entrega': dividir_entrega})
+            'comision_pct': comision, 'tienda_pct': tienda, 'bono_pct': bono})
 
     def telegram(self, *usuarios):
         enviados = []
@@ -122,7 +123,7 @@ class TestElPagoTieneQueSerReal(DineroCase):
         self.assertEqual((len(venta), venta.neto_centavos), (1, 30000))
 
     def test_si_el_pago_deja_de_ser_real_la_venta_se_anula(self):
-        self.cifras(comision=5.0, dividir_entrega=False)
+        self.cifras(comision=5.0)
         _p, caso, _orden, factura = self.vender('Marta Revertida', '61040005')
         self.cobra_caja(factura)
         venta = self.la_venta(factura)
@@ -168,7 +169,9 @@ class TestElCasoTieneQueSerDelCliente(DineroCase):
 @tagged('post_install', '-at_install')
 @freeze_time(AHORA)
 class TestPagoUnicoIgualADosPagos(DineroCase):
-    """A2: $300 sin ITBMS, comisión 5 %, reparto 50 %: la Zona gana $7.50 y la vendedora $7.50, sea cual sea el pago."""
+    """A2: $300 sin ITBMS, comisión del chat 5 %: la Zona gana $15.00 sea cual sea el pago, y la entrega de la
+    vendedora ya
+    no divide nada (decisión del dueño, 2026-12-12: la comisión de la Zona es aditiva)."""
 
     def pagar(self, factura, en_dos):
         if en_dos:
@@ -185,55 +188,41 @@ class TestPagoUnicoIgualADosPagos(DineroCase):
         return caso, venta, sum(libro.mapped('centavos'))
 
     def test_un_pago_y_dos_pagos_dan_lo_mismo(self):
-        self.cifras(comision=5.0, reparto=50.0)
+        self.cifras(comision=5.0, tienda=3.0)
         caso1, unico, libro1 = self.mirar('Pago Unico', '61040020', en_dos=False)
         caso2, doble, libro2 = self.mirar('Pago Doble', '61040021', en_dos=True)
         for caso, venta, libro in ((caso1, unico, libro1), (caso2, doble, libro2)):
             self.assertEqual(venta.neto_centavos, 30000)
             self.assertTrue(caso.entrega_id, 'el cierre le dio la entrega a una vendedora')
-            self.assertEqual(venta.vendedora_id, caso.entrega_id)
-            self.assertEqual(venta.calculo['resultado']['dividida'], True)
-            self.assertEqual((libro, venta.vendedora_parte_centavos), (750, 750))
+            self.assertEqual(venta.vendedora_id, caso.entrega_id, 'la vendedora queda como dato')
+            self.assertNotIn('dividida', venta.calculo['resultado'])
+            self.assertEqual((libro, venta.vendedora_parte_centavos), (1500, 0), 'el 5 % entero: no se divide')
             self.assertEqual(venta.comision_estado, 'calculada')
 
-    def test_la_comision_espera_a_que_el_cierre_de_la_entrega_y_se_calcula_sola_al_darla(self):
-        self.cifras(comision=5.0, reparto=50.0)
-        _p, caso, _orden, factura = self.vender('Espera Entrega', '61040022')
-        # Sin el cierre (se simula que no ha corrido): la venta se atribuye pero la comisión espera.
+    def test_la_comision_ya_no_espera_a_que_el_cierre_de_la_entrega(self):
+        self.cifras(comision=5.0)
+        _p, caso, _orden, factura = self.vender('Sin Espera', '61040022')
+        # Sin el cierre (se simula que no ha corrido): la comisión se calcula igual, al cobrar.
         with patch.object(type(caso), '_al_cerrarse_la_venta', lambda self, orden: None):
             self.cobra_caja(factura)
         venta = self.la_venta(factura)
-        self.assertEqual((venta.comision_estado, venta.vendedora_id), ('pendiente', self.env['res.users']))
-        self.assertFalse(self.Libro.sudo().search([('atribucion_id', '=', venta.id)]), 'nada asentado todavía')
-        # Ahora corre el cierre: da la entrega y la comisión se calcula con la vendedora
+        self.assertEqual(venta.comision_estado, 'calculada')
+        self.assertEqual(sum(self.Libro.sudo().search([('atribucion_id', '=', venta.id)]).mapped('centavos')), 1500)
+        # Ahora corre el cierre: da la entrega y no cambia ni un centavo (idempotente)
         orden = factura.invoice_line_ids.sale_line_ids.order_id
         caso._al_cerrarse_la_venta(orden)
-        self.assertEqual(venta.comision_estado, 'calculada')
-        self.assertEqual(venta.vendedora_id, caso.entrega_id)
-        self.assertEqual(sum(self.Libro.sudo().search([('atribucion_id', '=', venta.id)]).mapped('centavos')), 750)
-
-    def test_si_el_cierre_nunca_corre_a_las_24_horas_se_calcula_con_lo_que_haya(self):
-        self.cifras(comision=5.0, reparto=50.0)
-        _p, caso, _orden, factura = self.vender('Nunca Cierra', '61040023')
-        with patch.object(type(caso), '_al_cerrarse_la_venta', lambda self, orden: None):
-            self.cobra_caja(factura)
-        venta = self.la_venta(factura)
-        self.assertEqual(venta.comision_estado, 'pendiente')
-        self.assertEqual(self.Atribucion._calcular_pendientes(), 0, 'dentro del día todavía espera')
-        with freeze_time('2026-12-08 16:00:00'):
-            self.assertEqual(self.Atribucion._calcular_pendientes(), 1)
-        self.assertEqual(venta.comision_estado, 'calculada')
-        self.assertFalse(venta.calculo['resultado']['dividida'], 'sin vendedora no hay con quién dividir')
+        self.assertEqual(sum(self.Libro.sudo().search([('atribucion_id', '=', venta.id)]).mapped('centavos')), 1500)
+        self.assertEqual(self.Atribucion._calcular_pendientes(), 0)
 
     def test_el_aviso_de_la_venta_sale_con_la_comision_ya_calculada(self):
         enviados = self.telegram(self.gerente)
-        self.cifras(comision=5.0, reparto=50.0)
+        self.cifras(comision=5.0)
         _p, _caso, _orden, factura = self.vender('Aviso Calculado', '61040024')
         self.cobra_caja(factura)
         self.Atribucion._cron_medicion()
         textos = [texto for _chat, texto in enviados if 'Venta de la Zona de Ataque' in texto]
         self.assertEqual(len(textos), 1)
-        self.assertIn('Comisión de la Zona: $7.50', textos[0])
+        self.assertIn('Comisión de la Zona: $15.00', textos[0])
 
 
 @tagged('post_install', '-at_install')
@@ -243,7 +232,7 @@ class TestElCasoDescartadoQuePaga(DineroCase):
 
     def test_una_venta_de_un_caso_descartado_no_da_comision_y_avisa_a_gerencia(self):
         enviados = self.telegram(self.gerente)
-        self.cifras(comision=5.0, reparto=50.0, bono=1.0)
+        self.cifras(comision=5.0, tienda=3.0, bono=1.0)
         _p, caso, _orden, factura = self.vender('Marta Descartada', '61040030')
         caso.sudo()._terminar('perdido', 'pantalla', self.persona, motivo='otro')
         with patch.object(type(caso), '_al_cerrarse_la_venta', lambda self, orden: None):
@@ -286,6 +275,8 @@ class TestElClientePropioNoRecupera(DineroCase):
         vieja.sudo().action_confirm()
         factura = vieja.sudo()._create_invoices()
         factura.action_post()
+        # La regla del 2026-12-12: la Zona le escribió al cliente antes de que pagara.
+        self.Caso.with_user(self.persona).za_enviar(caso.id, 'Buenos días, ¿pudiste ver la cama?')
         self.cobra_caja(factura)
         return self.la_venta(factura)
 
@@ -310,7 +301,7 @@ class TestLasNotasDeCreditoSueltas(DineroCase):
     """B3: una nota de crédito suelta, conciliada contra la factura de la venta, resta."""
 
     def test_la_nota_suelta_conciliada_resta_de_lo_vendido_y_de_la_comision(self):
-        self.cifras(comision=5.0, dividir_entrega=False)
+        self.cifras(comision=5.0)
         partner, caso, _orden, factura = self.vender('Marta Nota Suelta', '61040050')
         nota = self.nota_suelta(partner, 50.0)   # $50 sin ITBMS: $53.50 con ITBMS
         self.assertFalse(nota.reversed_entry_id, 'es una nota suelta')

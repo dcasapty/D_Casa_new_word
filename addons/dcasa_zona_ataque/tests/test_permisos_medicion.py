@@ -16,7 +16,7 @@ class TestPermisosDeLaMedicion(MedicionCase):
 
     def setUp(self):
         super().setUp()
-        self.cifras(comision=5.0, reparto=50.0)
+        self.cifras(comision=5.0, tienda=3.0)
         self.partner, _c, _l, self.caso = self.caso_nuevo('Permisos', '61000001')
         self.orden = self.pedido(self.partner, 100.0)
         self.factura(self.partner, 100.0, cobro=dia(1), orden=self.orden, vendedora=self.vendedora2)

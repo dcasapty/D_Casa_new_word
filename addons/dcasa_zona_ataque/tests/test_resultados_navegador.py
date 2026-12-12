@@ -65,7 +65,7 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
         self.hoy = H.a_local(fields.Datetime.now(), horario).date()
         hoy = self.hoy
         self.env['dcasa.za.ajustes'].obtener().sudo().inicio_en = fields.Datetime.now() - timedelta(days=7)
-        self.cifras(comision=5.0, reparto=30.0, bono=1.0)
+        self.cifras(comision=5.0, tienda=3.0, bono=1.0)
         # La tienda antes de la Zona (días 8 a 15 antes de hoy)
         antes = self.Partner.create({'name': 'Cliente de Antes', 'phone': '+507 6990-0001',
                                      'email': 'antes@example.com'})
@@ -137,7 +137,7 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
             if (!antes.textContent.includes('Antes de la Zona') || !antes.textContent.includes('Con la Zona')) {
                 throw new Error('Falta antes contra con');
             }
-            if (!document.querySelector('[data-seccion="comision"]').textContent.includes('comisión 5 %')) {
+            if (!document.querySelector('[data-seccion="comision"]').textContent.includes('cerradas por el chat 5 %')) {
                 throw new Error('Falta lo que rige de la comisión');
             }
             const mala = document.body.textContent.match(/remate|CORRE|undefined|NaN/);
