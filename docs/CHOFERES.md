@@ -17,7 +17,7 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 | 4 | Viaje fallido: **Gerencia decide caso por caso** con una nota | «No estuvo en casa» exige nota; «Volver a ofrecer» lo decide Gerencia o la Zona; el pago no se toca |
 | 5 | «Se devolvió»: **solo avisa a Bodega y a Gerencia** (no inventario, no dinero) | `_avisar_devuelta` |
 | 6 | Al entregar: **nota y foto opcionales** | `_marcar` |
-| 7 | Al cliente solo en «Mi cuenta» al inicio (sin aviso por WhatsApp todavía) | `dcasa_mi_cuenta` lo **lee** de `dcasa.chofer.entrega`: ver «Lo que ve el cliente en Mi cuenta» |
+| 7 | Al cliente solo en «Mi cuenta» al inicio (sin aviso por WhatsApp todavía). **12 dic 2026 (el dueño): además, un correo corto cuando el pedido va «En camino»**; WhatsApp sigue sin avisarle | `dcasa_mi_cuenta` lo **lee** de `dcasa.chofer.entrega`: ver «Lo que ve el cliente en Mi cuenta»; el correo: ver «Aviso por correo "va en camino"» |
 | 8 | Disponible cuando la **salida de bodega está lista y el pedido pagado completo**; Bodega puede despachar sin chofer; si nadie lo toma, **Bodega recibe aviso** | `_salidas_listas` / `_sincronizar`; el aviso: `_avisar_sin_tomar` (ver «Pedido sin tomar») |
 | 9 | (11 dic, tanda 5) Solo hay 3 choferes y se prueba con uno. **Los pedidos los manda la Zona** (hoy Hillary): cierra la venta, valida el pago, **manda el pedido al chofer y le avisa por WhatsApp**. El chofer ve en su panel los pedidos pendientes. Más adelante se repartirá solo; hoy todo cae en el único chofer | ajuste «Qué pedidos ven los choferes» (de fábrica: solo los que manda la Zona o Gerencia), botón «Mandar al chofer» y el aviso por WhatsApp: ver «Mandar al chofer» |
 
@@ -30,10 +30,11 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    de bodega está **lista con todo apartado** y el pedido está **pagado completo** (un abono no basta). Lo calcula
    `dcasa.chofer.entrega._sincronizar` con las mismas funciones del panel de Bodega (`dcasa.bodega`): cada 5 minutos por un
    cron y, además, cuando un chofer abre su lista (a lo más una vez por minuto).
-4. El chofer ve en su lista **ENT-00042 · zona · km · qué lleva** (productos y cantidades). La lista va **por cercanía y zona**: lo
-   más cerca de la tienda primero (los km de cada zona, los mismos que ya ve), con los pedidos de la misma zona juntos; los que no
-   tienen km al final, por zona (`motor/reglas.py::clave_de_cercania`). Sirve igual para «Lo que llevas». No agrega ningún dato ni
-   precio: solo ordena lo que ya se muestra. Abre el pedido, toca **«Tomar
+4. El chofer ve en su lista **ENT-00042 · zona · km · qué lleva** (productos y cantidades). La lista va, **de fábrica desde el 12 dic
+   2026 (decisión del dueño), «Por zona; dentro de cada zona, el más antiguo primero»**: los pedidos de la misma zona juntos (así
+   puede llevarlos por lote), en cada zona sale arriba el que lleva más tiempo esperando y los que no tienen zona van al final
+   (ver «Orden de la lista del chofer»). Sirve igual para «Lo que llevas». No agrega ningún dato ni precio: solo ordena lo que ya
+   se muestra. Abre el pedido, toca **«Tomar
    este pedido»**. Solo uno lo gana (ver «El candado»). Si va a llevar varios en el mismo viaje, los marca y toca **«Tomar los
    marcados»**, y ve sus paradas en **«Mi ruta»** (ver «Viajes por lote»); si no puede llevar uno que tomó, lo **deja** con un motivo
    (ver «Dejar un pedido»). Gerencia puede poner un tope de pedidos a la vez (ver «Tope de pedidos a la vez»).
@@ -215,7 +216,8 @@ con el chofer por llamada. Las ventas de la Zona de Ataque las manda al sistema 
 |---|---|---|
 | **Qué pedidos ven los choferes** (`modo_ofrecer`) | «Solo los que manda la Zona o Gerencia» · «Todos los listos y pagados» | **Solo los que manda la Zona o Gerencia** (decisión de la dueña) |
 | **Con un solo chofer, asignárselo directo** (`mandar_asigna_si_hay_uno`) | sí / no | sí |
-| **Orden de la lista del chofer** (`orden_lista`) | «Por cercanía (como hoy)» · «Más antiguo primero» · «Más lejos primero» | por cercanía |
+| **Orden de la lista del chofer** (`orden_lista`) | «Por zona; dentro de cada zona, el más antiguo primero» · «Por cercanía a la tienda» · «Más antiguo primero» · «Más lejos primero» | **«Por zona; dentro de cada zona, el más antiguo primero»** (desde el 12 dic 2026; antes era por cercanía) |
+| **Avisar por correo cuando el pedido va en camino** (`avisar_correo_en_camino`) | sí / no | sí |
 
 **El modo «Solo los que manda…».** Un pedido listo y pagado completo **no aparece solo** en la lista del chofer: ni el cron de cada
 5 minutos ni la sincronía que corre cuando un chofer abre su lista lo ofrecen (`_sincronizar_en_serio`). Aparece cuando alguien toca
@@ -255,6 +257,63 @@ alguien).
 **La lista del chofer** muestra además **«llegó hace…»** (desde que quedó disponible) y las **piezas** («3 piezas»), sin dinero, y
 se ordena según «Orden de la lista». **Lo que el chofer ve sigue igual de acotado**: la lista blanca de `motor/reglas.py` solo
 agregó `llego` y `piezas`; sigue sin ver facturas, chats, ventas, vendedoras ni saldos (hay una prueba de fugas por HTTP).
+
+### Orden de la lista del chofer (12 dic 2026)
+
+Decisión del dueño: la lista del chofer va **«Por zona; dentro de cada zona, el más antiguo primero»** y ese es ahora el valor de
+**fábrica** (antes era «Por cercanía»). Agrupa los pedidos por zona para que el chofer haga viajes por lote; en cada zona sale
+arriba el pedido que lleva más tiempo esperando (`disponible_desde`, el mismo «llegó hace…» que ya ve) y los pedidos **sin zona van
+al final** (también del más antiguo al más nuevo). Las zonas van por **orden alfabético** (sin acentos ni mayúsculas: el dueño no
+dijo en qué orden van las zonas entre sí; ver «Preguntas abiertas»). Los empates se desempatan por el orden de llegada. Solo
+cambia el orden: no agrega ningún dato (`motor/reglas.py::clave_de_orden`, Python puro y probado).
+
+* **Las otras opciones siguen existiendo**: «Por cercanía a la tienda», «Más antiguo primero» y «Más lejos primero».
+* **Migración `19.0.1.1.0`** (`migrations/19.0.1.1.0/post-migrate.py` → `dcasa.chofer.ajustes._pasar_el_orden_a_la_fabrica_nueva`):
+  en la base que ya estaba instalada cambia el orden a la fábrica nueva **solo si todavía vale la de antes («Por cercanía») y nadie
+  la había cambiado** (sin rastro de cambio de ese campo en la ficha: quien la cambió y volvió a «Por cercanía» lo hizo a
+  propósito y se queda como está). Deja una nota en la ficha que explica el cambio y cómo volver al de antes. Se puede volver a
+  correr sin repetir nada y nunca hace fallar la actualización.
+* **Volver atrás**: en Envíos › Ajustes de los choferes, «Orden de la lista del chofer» → «Por cercanía a la tienda» (sin
+  desplegar nada).
+
+### Aviso por correo «va en camino» (12 dic 2026)
+
+Decisión del dueño: además de «Mi cuenta», cuando el pedido pasa al estado que el cliente ve como **«En camino»** (`tomada`) se le
+manda un **correo corto** si tiene correo en su ficha. **No se manda nada por WhatsApp.**
+
+* **Cuándo**: cuando la entrega pasa a `tomada`, por cualquier camino: la toma el chofer, la toma en un lote o Gerencia o la Zona se
+  la asignan (incluido el «Mandar al chofer» con un solo chofer, que la deja asignada). Cambiar de chofer (`tomada → tomada`) no
+  avisa otra vez. El gancho está en el libro (`models/correo_ganchos.py`, igual que el aviso push): `entrega.py` no cambió.
+* **Qué dice** (`motor/correo_en_camino.py`, Python puro y probado; las palabras son las de Mi cuenta): asunto «Tu pedido S00042 va
+  en camino»; titular «TU PEDIDO VA EN CAMINO»; «Hola Ana: tu pedido S00042 va en camino.»; el estado («En camino»); «Tu pedido ya va
+  hacia tu casa. Deja tu celular a la mano por si hace falta ubicarte.» y un consejo («Ve despejando el paso para recibirlo.»); si la
+  compra sale en más de una entrega, cuál es («Entrega 1 de 2»). Un solo botón azul, **«Ver mi pedido»** (el pedido en Mi cuenta;
+  sin Mi cuenta, la cuenta de socio) y, debajo, «¿Dudas? Escríbenos por WhatsApp» como enlace de texto, como en los otros correos.
+  **Nunca** el nombre, el teléfono ni la foto del chofer, ni el código o el número de la entrega, ni dinero (lista blanca `CLAVES`,
+  probada con centinelas). La referencia es la de la venta (la misma que el cliente ve en Mi cuenta).
+* **Cómo sale (la capa de correo que ya existe, `dcasa_correo`; no hay otra)**: el correo usa el mismo marco que la factura y la
+  cotización (`dcasa_correo.layout_correo`: logo, titular, botón y pie; el arreglo del logo de `r2-correos` le llega solo) y la misma
+  cola (`dcasa.correo.envio`, tipo «Pedido en camino», clase de política `camino` en `dcasa_correo/models/politica.py`) que se ve en
+  Ventas › Configuración › Correos a clientes (enviados). Por eso `dcasa_choferes` ahora **depende de `dcasa_correo`**. El gancho solo
+  ESCRIBE una fila (en la misma transacción y en un savepoint); el cron de la cola arma el correo y la cola de Odoo lo manda por
+  Resend.
+* **Un solo correo por entrega**: la llave de la cola es única (`camino:<entrega>`); el doble toque ni llega al libro (el candado de
+  `_transicion`) y, aunque llegara, no duplica. Una vez enviado no se repite aunque la suelten y otro chofer la tome. Si el aviso
+  nunca salió (se omitió porque el pedido cambió, o se apagó el interruptor, o faltaba el correo) y la entrega se vuelve a tomar,
+  se vuelve a armar. **Tampoco sale un aviso viejo**: si cuando corre la cola la entrega ya no está «tomada» (la entregaron, la
+  soltaron, se canceló), queda «No se envió: el pedido cambió».
+* **Si el envío falla, la acción del chofer NUNCA falla**: encolar va en un savepoint con `try` (si algo se rompe queda una advertencia
+  en el registro y el pedido sigue su curso, con su libro igual); armar el correo se reintenta (hasta 3 veces) y queda «Falló» con su
+  motivo; si Resend no responde, lo reintenta la cola de Odoo. Nada de eso toca la entrega, el pago ni el inventario.
+* **Interruptores**: el de Envíos › Ajustes de los choferes («Avisar por correo cuando el pedido va en camino», **encendido de
+  fábrica**, con rastro) y los de siempre de `dcasa_correo`: sin la clave de Resend, con «Enviar correos a clientes» apagado
+  (estado de fábrica) o fuera de producción (**staging nunca le escribe a un cliente**) no se encola ni sale nada. Si se apagan
+  después de encolar, el correo no sale («Se apagó…»). Un cliente sin correo bien escrito no recibe nada y no deja ruido.
+* **Para ver el correo antes de producción**: en staging este correo no sale a nadie (a propósito). Se puede mirar armado en la venta
+  (el mensaje queda en su chatter en producción) o pedir que se agregue un botón «Mandarme un correo de muestra» (ver «Preguntas
+  abiertas»).
+* **Volver atrás**: apagar la casilla (sin desplegar) o, para quitarlo del todo, revertir el commit (`dcasa_choferes` vuelve a no
+  depender de `dcasa_correo`).
 
 ### Estados
 
@@ -316,7 +375,8 @@ Reglas:
   un savepoint y deja una advertencia en el registro).
 - Si alguien agrega un estado a `dcasa.chofer.entrega`, una prueba de `dcasa_mi_cuenta` falla hasta que se decida qué le dice al cliente
   (`DEL_CHOFER` en `motor/envio.py`).
-- Lo que **no** se hizo (decisión de la dueña): el aviso «va en camino» por WhatsApp. Mi cuenta no tiene modo noche propio (el sitio público
+- Lo que **no** se hizo (decisión de la dueña): el aviso «va en camino» por WhatsApp. (Desde el 12 dic 2026 el cliente también recibe un
+  **correo** cuando el pedido va en camino: ver «Aviso por correo "va en camino"».) Mi cuenta no tiene modo noche propio (el sitio público
   no lo tiene; el modo noche es del panel): usa los mismos estilos planos de siempre.
 
 ## Lo que ve la gente del panel: la entrega del último pedido (tanda 4, 2026-12-11)
@@ -377,7 +437,7 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
 | Envíos › **Entregas de los choferes** | ve todas | ve todas | ve todas | mira (la vendedora con «solo lo suyo» ve las de sus ventas) | no |
 | Asignar, soltar, volver a ofrecer | sí | sí | no | no | no |
 | **Mandar al chofer** y el aviso por WhatsApp | sí | sí | no | no | no |
-| Ajustes de los choferes (qué pedidos ven, orden de la lista, tope, aviso) | sí | no | no | no | no |
+| Ajustes de los choferes (qué pedidos ven, orden de la lista, tope, aviso a Bodega, correo «va en camino») | sí | no | no | no | no |
 | Escribir estado o chofer por RPC | nadie | nadie | nadie | nadie | nadie |
 
 Los celulares con avisos (`dcasa.chofer.push`) y la cola de avisos solo los lee un administrador; Gerencia ve cuántos tiene cada chofer.
@@ -392,15 +452,17 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
   el libro; filtro «Nadie la tomó (se avisó a Bodega)» y columnas «Disponible desde» y «Se avisó a Bodega el» (opcionales).
 - **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con **qué pedidos ven los choferes** (solo los que
   manda la Zona o Gerencia, de fábrica, o todos los listos y pagados), si con un solo chofer se le asigna directo, el **orden de la
-  lista** del chofer, los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga) y el tope de pedidos a la vez (0 = sin tope, de fábrica). Sin botones: es un formulario común y el
+  lista** del chofer («Por zona; dentro de cada zona, el más antiguo primero», de fábrica), los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga), el tope de pedidos a la vez (0 = sin tope, de fábrica) y si se avisa por correo al cliente cuando su pedido va en camino (encendido de fábrica). Sin botones: es un formulario común y el
   permiso lo da el ACL; cada cambio queda en el rastro.
 - La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes»,
   «Mandar un pedido al chofer y avisarle por WhatsApp», «Elegir qué pedidos ven los choferes y en qué orden»,
-  «Elegir cuánto esperar antes de avisar que nadie toma un pedido» y «Elegir cuántos pedidos puede llevar un chofer a la vez».
+  «Elegir cuánto esperar antes de avisar que nadie toma un pedido», «Elegir cuántos pedidos puede llevar un chofer a la vez» y
+  «Avisar por correo al cliente cuando su pedido va en camino».
 
 ## Para instalarlo (y para replicarlo)
 
-- Módulo `dcasa_choferes` (depende de `dcasa_envios`, `dcasa_ubicacion`, `dcasa_barras`, `dcasa_socios` y `dcasa_zona_ataque`). Está
+- Módulo `dcasa_choferes` (depende de `dcasa_envios`, `dcasa_ubicacion`, `dcasa_barras`, `dcasa_socios`, `dcasa_zona_ataque` y, desde
+  la versión `19.0.1.1.0` (12 dic 2026), `dcasa_correo`: el aviso «va en camino» sale por su capa de correo). Está
   en `ODOO_MODULES` de `docker/entrypoint.sh` y en `MODULES` del `Makefile`.
 - Hace falta `DCASA_PIN_PEPPER` (ya existe para los socios). Los avisos push piden además `DCASA_VAPID_PUBLIC`, `DCASA_VAPID_PRIVATE` y `DCASA_VAPID_SUBJECT`
   (opcionales: sin ellas quedan apagados; ver «Las claves VAPID»). **No hay cifras de D'CASA en el código**.
@@ -469,8 +531,9 @@ venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
 - ~~**Ligar la deuda al chofer** (`dcasa.envio.por.pagar`)~~: hecho en el módulo `dcasa_choferes_cuentas` (ver «Ligar la deuda al
   chofer» abajo): «Pagar al chofer» propone al chofer que entregó y hay una «Cuenta por chofer» para Gerencia y contabilidad. No se
   tocó cuándo nace la deuda ni el monto, y nada se paga solo.
-- ~~**Mi cuenta** con «En camino / Entregada / No pudimos entregarla»~~: hecho (ver «Lo que ve el cliente en Mi cuenta»). Falta el aviso «va en camino» por
-  WhatsApp (decisión 7: la dueña lo dejó para después).
+- ~~**Mi cuenta** con «En camino / Entregada / No pudimos entregarla»~~: hecho (ver «Lo que ve el cliente en Mi cuenta»). El aviso «va en camino»
+  por **correo** también está hecho (12 dic 2026: ver «Aviso por correo "va en camino"»); por WhatsApp no (decisión 7: la dueña lo dejó
+  para después).
 - ~~**Brian de lectura** («¿qué pedidos lleva Luis?»)~~: hecho, solo lectura: `entregas_de_choferes`, `resumen_de_choferes` y `ver_entrega_de_pedido`
   (ver `docs/BRIAN.md`, «Choferes»). Falta, si ella lo pide, cuánto tarda cada chofer y abrirlo a los asistentes de IA externos.
 - ~~«Dejar» un pedido por el propio chofer y un tope de pedidos a la vez~~: hecho (ver «Dejar un pedido» y «Tope de pedidos a la vez»).
@@ -494,6 +557,21 @@ venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
 - **¿Se le oculta el pedido al chofer que lo dejó?** Hoy lo ve como cualquier otro disponible (podría arrepentirse y volver a tomarlo).
 - **¿La ruta por carretera?** Hoy el orden es en línea recta con los puntos que ya tenemos (sin servicios de pago). Medirlo por
   carretera pediría un servicio de mapas aparte.
+
+## Preguntas abiertas para el dueño (12 dic 2026: orden por zona y correo «va en camino»)
+
+- **¿En qué orden van las zonas entre sí?** Hoy, por orden alfabético (sin acentos). El dueño dijo «por zona; dentro de cada zona, el
+  más antiguo primero» y no dijo el orden de las zonas. Alternativa si lo prefiere: que vaya primero la zona del pedido que más lleva
+  esperando (es un cambio chico en `clave_de_orden`).
+- **¿«En camino» desde que la Zona manda el pedido?** Con un solo chofer, «Mandar al chofer» deja la entrega asignada (`tomada`) y Mi
+  cuenta ya dice «En camino»; el correo sale en ese mismo momento, aunque el chofer todavía no haya salido de la tienda. Así lo pidió
+  el dueño («cuando el pedido pasa al estado que el cliente ve como En camino»). Si prefiere que el correo salga solo cuando el chofer
+  de verdad toma el pedido, hay que separar «asignada» de «en camino» (cambia también Mi cuenta).
+- **¿Otro correo si el cliente no estuvo y se vuelve a intentar?** Hoy es **un solo correo por entrega**, aunque se vuelva a ofrecer y
+  se tome otra vez después de «No estuvo en casa». Mi cuenta sí dice «Vamos a intentar llevarte tu pedido otra vez».
+- **¿Un correo de muestra?** En staging el correo no sale a nadie (a propósito). Un botón «Mandarme un correo de muestra» en Ajustes de los
+  choferes (como el «Enviar correo de prueba» de Ajustes › Correo a clientes) dejaría ver cómo queda sin tocar a un cliente. No está
+  hecho.
 
 ## Texto propuesto para la política de privacidad
 
@@ -543,7 +621,10 @@ ajustes en el modelo (`test_lotes`) y por HTTP (`test_lotes_rutas`), las rutas p
 (`test_navegador`), los menús y la Guía (`test_menus_guia`), «Mandar al chofer» (`test_mandar`: el modo de fábrica, que la sincronía no ofrece sola, mandar con uno o dos choferes,
 las faltas en palabras sencillas, idempotencia, savepoint, permisos, el aviso por WhatsApp sin datos del cliente, la API de la Zona y la lista del chofer por HTTP con su orden y sin fugas), los avisos push (`test_push`: claves, direcciones aceptadas, una fila por oferta, un aviso a cada
 celular solo con la zona y descifrado como lo haría el celular, 404/410, fallos que no frenan nada, rutas y manifiesto) y el service worker
-corrido con Node (`test_push_sw`; se salta si no hay Node). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
+corrido con Node (`test_push_sw`; se salta si no hay Node). El orden por zona y la migración de la fábrica: `test_orden_zona` (zonas y antigüedades mezcladas por HTTP,
+las otras opciones, la migración solo si nadie tocó el orden y que nunca falla) y `test_reglas` (la llave, con datos raros). El correo «va en camino»:
+`test_correo_en_camino` (con correo, sin correo, doble toque, que falla al encolar, al armar y en Resend, interruptores, un aviso viejo, lo que dice y lo que no
+dice, el botón y la política). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
 registro). Lo que ve el cliente: `addons/dcasa_mi_cuenta/tests/test_envio.py` (las palabras, cada estado, que no sale nada del chofer, que un
 cliente no ve la entrega de otro ni adivinando ids, y que sin `dcasa_choferes` Mi cuenta no se cae).
 

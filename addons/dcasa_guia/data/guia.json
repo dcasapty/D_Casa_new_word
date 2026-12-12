@@ -5155,7 +5155,7 @@
    "categoria": "vender",
    "grupo": "Envíos",
    "titulo": "Elegir qué pedidos ven los choferes y en qué orden",
-   "logras": "En Envíos › Ajustes de los choferes escoges «Qué pedidos ven los choferes»: «Solo los que manda la Zona o Gerencia» (lo de fábrica: un pedido listo y pagado no aparece solo en la lista del chofer hasta que alguien toca «Mandar al chofer») o «Todos los listos y pagados» (como antes). También escoges si, con un solo chofer con PIN, el pedido se le asigna directo, y el «Orden de la lista» que ve el chofer: por cercanía (como antes), el más antiguo primero o el más lejos primero. En su lista el chofer ve la zona, los kilómetros, las piezas, qué lleva y hace cuánto llegó el pedido.",
+   "logras": "En Envíos › Ajustes de los choferes escoges «Qué pedidos ven los choferes»: «Solo los que manda la Zona o Gerencia» (lo de fábrica: un pedido listo y pagado no aparece solo en la lista del chofer hasta que alguien toca «Mandar al chofer») o «Todos los listos y pagados» (como antes). También escoges si, con un solo chofer con PIN, el pedido se le asigna directo, y el «Orden de la lista» que ve el chofer: «Por zona; dentro de cada zona, el más antiguo primero» (lo de fábrica: junta los pedidos de la misma zona para llevarlos en un solo viaje, arriba va el que lleva más tiempo esperando y los que no tienen zona van al final), por cercanía a la tienda, el más antiguo primero o el más lejos primero. En su lista el chofer ve la zona, los kilómetros, las piezas, qué lleva y hace cuánto llegó el pedido.",
    "nota": "Solo Gerencia. Lo que ya estaba disponible cuando cambias el modo no se retira. El orden solo cambia cómo se ordena la lista: no cambia qué ve el chofer, y nunca ve dinero, facturas, chats, ventas ni saldos. Cada cambio queda anotado en la ficha, con quién lo hizo.",
    "destino": {
     "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
@@ -5171,6 +5171,8 @@
     "orden de la lista",
     "mas antiguo primero",
     "mas lejos primero",
+    "por zona",
+    "agrupar por zona",
     "asignar al unico chofer",
     "choferes"
    ]
@@ -5221,6 +5223,34 @@
     "viaje por lote",
     "varios pedidos",
     "dejar un pedido",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-aviso-correo-en-camino",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Avisar por correo al cliente cuando su pedido va en camino",
+   "logras": "En Envíos › Ajustes de los choferes, la casilla «Avisar por correo cuando el pedido va en camino» viene encendida. Cuando el pedido pasa a «En camino» (el chofer lo toma, o Gerencia o la Zona se lo asignan), el cliente que tiene correo en su ficha recibe un correo corto con la marca de D'CASA que dice «tu pedido va en camino», con su referencia y el botón «Ver mi pedido» para seguirlo en Mi cuenta. Llega una sola vez por entrega, aunque el chofer toque el botón dos veces. Si quieres dejar de mandarlo, apagas la casilla.",
+   "nota": "Solo Gerencia. El correo no lleva el nombre ni el teléfono del chofer ni dinero, y no se manda nada por WhatsApp. Si el cliente no tiene correo, no pasa nada. Solo sale si los correos a clientes están encendidos (Ventas › Configuración › Correo a clientes) y nunca sale de la tienda de prueba. Si el correo falla, el chofer ni se entera: su pedido sigue igual; lo que salió o no salió lo ves en Ventas › Configuración › Correos a clientes (enviados), con el tipo «Pedido en camino».",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "ajustes de los choferes",
+    "correo pedido en camino",
+    "aviso de pedido en camino",
+    "tu pedido va en camino",
+    "avisar al cliente por correo",
+    "correo al cliente",
+    "va en camino",
     "choferes"
    ]
   },
