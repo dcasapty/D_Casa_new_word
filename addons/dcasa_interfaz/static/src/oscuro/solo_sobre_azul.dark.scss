@@ -1,0 +1,55 @@
+// MODO OSCURO — el amarillo solo va sobre azul o azul marino (regla de marca: «el amarillo nunca toca el blanco» y, de
+// noche, tampoco el gris). Decisión del dueño (2026-12-12): el panel sigue las reglas de marca también en oscuro.
+//
+// Las insignias de número y las fichas que en claro eran amarillas sobre una cabeza azul, de noche quedaban amarillas sobre
+// la cabeza gris. Aquí pasan al mismo marino con borde fino que ya usa «Necesita atención» de Conversaciones
+// (conversaciones.dark.scss): el amarillo sigue siendo la letra, pero sobre marino. Va DESPUÉS de los archivos de cada
+// pantalla (el nombre de este archivo cae tras `sofia.dark.scss` en el orden alfabético de la carpeta) para ganarles con el
+// mismo selector.
+//
+// Quedan en amarillo, a propósito, los que ya están sobre azul (las fichas elegidas, los botones y las cabezas azules de
+// Camila, Marketing y los resúmenes) y el anillo de foco del teclado (no es un relleno).
+$-marino: #1A2440;
+$-marino-linea: #33426B;
+
+@mixin amarillo-sobre-marino {
+    background: $-marino;
+    border-color: $-marino-linea;
+    box-shadow: inset 0 0 0 1px $-marino-linea;
+    color: var(--dc-amarillo);
+}
+
+// Inicio: el número de «3 esperan respuesta» de los accesos y el de las tres listas.
+.o_dcasa_atajo_cuenta,
+.o_dcasa_lista_numero { @include amarillo-sobre-marino; }
+
+// El ícono de cada lista del Inicio y el de «Socios»: celeste sobre la cabeza gris; el de Socios, amarillo sobre marino.
+.o_dcasa_inicio .o_dcasa_lista_cabeza h2 .fa,
+.o_dcasa_inicio .o_dcasa_lista_cabeza .h2 .fa { color: var(--dc-azul-600); }
+.o_dcasa_cifra_socios .o_dcasa_cifra_icono { background: $-marino; box-shadow: inset 0 0 0 1px $-marino-linea; }
+
+// Calculadora de envíos y tarifa: las fichas y los avisos de la cabecera gris.
+.o_dcasa_envios .o_de_ficha,
+.o_dcasa_envios .o_de_aviso_chip,
+.o_dcasa_envios_tarifa .o_dcasa_envios_aviso_chip { @include amarillo-sobre-marino; }
+
+// Sofía: la cara de la cabecera, la palomita de «Todo al día», el «3» del resumen y el contador de la sección de arriba.
+.o_sofia {
+    .o_sofia_avatar,
+    .o_sofia_al_dia_icono { @include amarillo-sobre-marino; }
+    .o_sofia_resumen .o_sofia_r3 strong { @include amarillo-sobre-marino; }
+    .o_sofia_s3 .o_sofia_seccion_titulo .o_sofia_seccion_cuenta { @include amarillo-sobre-marino; }
+}
+
+// Atender a un socio: el aviso de repetidas y el botón de buscar (el botón principal azul, como los demás amarillos).
+.o_dcasa_atender .o_da_repetidas_chip { @include amarillo-sobre-marino; }
+.o_dcasa_atender .o_da_boton_buscar {
+    background: var(--dc-relleno);
+    border-color: var(--dc-relleno);
+    color: var(--dc-en-relleno);
+
+    &:hover, &:focus-visible { background: var(--dc-relleno-2); border-color: var(--dc-relleno-2); color: var(--dc-en-relleno); }
+}
+
+// Las fotos del producto: la miniatura elegida, con un aro celeste.
+.o_dcasa_fotos_tira .o_dcasa_fotos_mini[aria-current="true"] { border-color: var(--dc-azul-600); }

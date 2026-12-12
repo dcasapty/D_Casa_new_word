@@ -1,2 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 "access_website_page_dcasa_gerencia","website.page: Gerencia ve y publica (el contenido se mantiene desde el código)","website.model_website_page","dcasa_base.group_gerencia",1,1,0,0
+"access_dcasa_tema_ajuste_usuario","dcasa.tema.ajuste: el equipo lo lee","model_dcasa_tema_ajuste","base.group_user",1,0,0,0
+"access_dcasa_tema_ajuste_gerencia","dcasa.tema.ajuste: Gerencia pone las horas","model_dcasa_tema_ajuste","dcasa_base.group_gerencia",1,1,0,0
+"access_dcasa_tema_ajuste_admin","dcasa.tema.ajuste: los administradores","model_dcasa_tema_ajuste","base.group_system",1,1,1,1

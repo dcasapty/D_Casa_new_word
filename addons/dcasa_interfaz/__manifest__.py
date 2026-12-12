@@ -28,13 +28,16 @@ La interfaz de trabajo de D'CASA, hecha a medida:
 * Compras › Reponer (Gerencia y administradores): ritmo de venta de los últimos
   meses, para cuánto alcanza lo que hay, el tiempo de llegada del proveedor,
   cuánto pedir y «Pedir ya»; buscador de proveedores y Excel hecho en el servidor.
+* Tema del panel: oscuro de 6 p. m. a 6 a. m. (hora de Panamá) y claro de día, solo («Automático»); cada persona
+  puede dejarlo fijo en Claro u Oscuro desde el menú de su usuario, y Gerencia cambia las horas o apaga el cambio
+  (Ventas › Configuración › Tema del panel). El sitio, Mi cuenta, /choferes y los correos son siempre claros.
 * El sitio se edita por código: nadie tiene el constructor de páginas de Odoo
   (grupos de editor/diseñador retirados en cada actualización), las plantillas de
   D'CASA no admiten copias por sitio ni ediciones desde el panel, y «Sitio web»
   queda con lo que sí se usa más una «Vista previa móvil» (390×844, tableta,
   escritorio) del sitio público.
 """,
-    'version': '19.0.1.3.0',
+    'version': '19.0.1.4.0',
     'category': 'Hidden',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -55,6 +58,8 @@ La interfaz de trabajo de D'CASA, hecha a medida:
         'views/origen_views.xml',
         'views/forma_pago_views.xml',
         'views/reponer_views.xml',
+        'data/tema_data.xml',
+        'views/tema_views.xml',
         'views/login_templates.xml',
         'views/layout_templates.xml',
         'data/iconos_data.xml',
@@ -67,7 +72,8 @@ La interfaz de trabajo de D'CASA, hecha a medida:
             'dcasa_interfaz/static/src/js/*.js',
             'dcasa_interfaz/static/src/xml/*.xml',
         ],
-        # Modo oscuro (lo enciende cada persona; `ir.http.color_scheme` lee la cookie). Todo lo oscuro vive en
+        # Modo oscuro (lo decide el servidor al armar la pantalla: `ir.http.color_scheme`, según la elección de la
+        # persona, la hora de Panamá o la cookie puesta a mano; ver docs/TEMA_POR_HORARIO.md). Todo lo oscuro vive en
         # `static/src/oscuro/`, carpeta que los comodines de arriba no alcanzan: la hoja clara no cambia ni un byte.
         # La paleta va después de la de dcasa_base (para pisarla) y antes de la de Odoo (que es `!default`).
         'web.assets_web_dark': [
