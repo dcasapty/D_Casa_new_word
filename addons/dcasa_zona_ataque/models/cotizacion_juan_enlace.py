@@ -34,6 +34,8 @@ import logging
 from odoo import api, models
 from odoo.fields import Domain
 
+from .caso import CAMPOS_DE_LA_COTIZACION
+
 _logger = logging.getLogger(__name__)
 
 PARAMETRO_ENLACE = 'dcasa_zona_ataque.enlazar_cotizaciones_de_juan'
@@ -101,10 +103,11 @@ class ZaCasoCotizacionesDeJuan(models.Model):
         if not self:
             return salida
         hoy = self.env['dcasa.reparto']._hoy()
-        enlazadas = self.env['sale.order'].sudo().search(
+        enlazadas = self.env['sale.order'].sudo().search_fetch(
             Domain('dcasa_za_caso_id', 'in', self.ids) & Domain('state', 'in', ESTADOS_ABIERTOS)
             & Domain('locked', '=', False) & Domain('amount_total', '>', 0)
-            & (Domain('validity_date', '=', False) | Domain('validity_date', '>=', hoy)), order='id desc')
+            & (Domain('validity_date', '=', False) | Domain('validity_date', '>=', hoy)),
+            CAMPOS_DE_LA_COTIZACION + ('dcasa_za_caso_id',), order='id desc')
         for orden in enlazadas:
             actual = salida.get(orden.dcasa_za_caso_id.id)
             if not actual or orden.id > actual.id:
