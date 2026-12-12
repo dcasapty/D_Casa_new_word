@@ -6,6 +6,14 @@
 // sobre gris (el contador sigue rojo con el número blanco).
 .o_main_navbar button:has(.o-mail-MessagingMenu-counter) .fa-comments { color: #FF7A6E; }
 
+// El número de «actividades» de la barra de arriba (sale en todas las pantallas): el globo es de relleno azul y la letra
+// heredaba el gris de la barra (2,9:1). Blanco sobre el relleno, como los demás. (Solo de noche: el claro no se toca.)
+.o_main_navbar .o-mail-ActivityMenu-counter.badge { color: var(--dc-en-relleno); }
+
+// El rótulo del día en el chatter («Hoy», «Ayer»): Odoo lo pinta gris con la mitad de opacidad (2,5:1 sobre el gris de la
+// pantalla). Un poco más firme para que se lea sin dejar de ser un separador discreto.
+.o-mail-DateSection span.opacity-50 { opacity: .8 !important; }
+
 // Odoo usa el azul de los botones también como TINTA en unos pocos sitios (los números y los íconos de los botones
 // inteligentes de arriba de los formularios, el botón de copiar, las propiedades): sobre gris no se lee, van en celeste.
 :root {

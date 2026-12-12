@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Tema del panel» (decisión del dueño, 2026-12-12): el panel del equipo se ve oscuro de noche y claro de día. Aquí
+         Gerencia y los administradores ponen las horas (de fábrica, 6:00 p. m. a 6:00 a. m., hora de Panamá) y pueden
+         apagar el cambio por horario para toda la tienda. Cada persona escoge el suyo en el menú de su usuario
+         (Automático, Claro u Oscuro). El sitio, Mi cuenta, /choferes y los correos son siempre claros. -->
+    <record id="view_dcasa_tema_ajuste_form" model="ir.ui.view">
+        <field name="name">dcasa.tema.ajuste.form</field>
+        <field name="model">dcasa.tema.ajuste</field>
+        <field name="arch" type="xml">
+            <form string="Tema del panel" create="0" delete="0">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>Tema del panel</h1>
+                    </div>
+                    <p class="text-muted">
+                        El panel del equipo (Ventas, Inventario, Facturación, la Zona de Ataque, Conversaciones y las
+                        demás pantallas internas) se ve <b>oscuro de noche</b> y <b>claro de día</b>. Cada persona lo
+                        puede dejar fijo en claro o en oscuro desde el menú de su usuario (arriba a la derecha). El sitio
+                        de la tienda, Mi cuenta y los correos son siempre claros.
+                    </p>
+                    <group>
+                        <group string="Horario (hora de Panamá)">
+                            <field name="horario_activo"/>
+                            <field name="desde" widget="float_time" invisible="not horario_activo"/>
+                            <field name="hasta" widget="float_time" invisible="not horario_activo"/>
+                        </group>
+                    </group>
+                    <p class="text-muted" invisible="not horario_activo">
+                        El cambio se nota al abrir o recargar la pantalla, nunca en medio de lo que alguien está
+                        escribiendo: pasada la hora, a quien tiene el panel abierto le aparece un aviso discreto con el
+                        botón «Cambiar ahora».
+                    </p>
+                    <p class="text-muted" invisible="horario_activo">
+                        Apagado: quien tiene su tema en «Automático» ve el panel claro a toda hora.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_dcasa_tema_ajuste" model="ir.actions.act_window">
+        <field name="name">Tema del panel</field>
+        <field name="res_model">dcasa.tema.ajuste</field>
+        <field name="view_mode">form</field>
+        <field name="res_id" ref="tema_ajuste_principal"/>
+        <field name="view_id" ref="view_dcasa_tema_ajuste_form"/>
+    </record>
+
+    <menuitem id="menu_dcasa_tema_ajuste" name="Tema del panel" parent="sale.menu_sale_config"
+              action="action_dcasa_tema_ajuste" sequence="14"
+              groups="dcasa_base.group_gerencia,base.group_system"/>
+</odoo>

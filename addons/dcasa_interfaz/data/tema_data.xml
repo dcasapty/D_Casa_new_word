@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La única fila del tema del panel. Nace con las horas de fábrica (6:00 p. m. a 6:00 a. m., Panamá) y el cambio por
+         horario APAGADO: así una base nueva (y las pruebas de todos los módulos) no cambia de tema según la hora de la
+         máquina. La migración 19.0.1.4.0 lo enciende en la tienda que ya existe, que es la decisión del dueño
+         (automático de fábrica). noupdate: lo que Gerencia cambie no se pisa al actualizar. -->
+    <data noupdate="1">
+        <record id="tema_ajuste_principal" model="dcasa.tema.ajuste">
+            <field name="name">Tema del panel</field>
+            <field name="horario_activo" eval="False"/>
+            <field name="desde">18.0</field>
+            <field name="hasta">6.0</field>
+        </record>
+    </data>
+</odoo>
