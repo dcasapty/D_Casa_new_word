@@ -565,6 +565,10 @@ class TestCapturasDelPlazo(PlazoEnLaTienda, ChromeMovilCase):
         destino.mkdir(parents=True, exist_ok=True)
         proveedor = self.env['payment.provider'].search([('name', '=', 'Yappy'), ('code', '=', 'custom')], limit=1)
         self.assertTrue(proveedor, 'Yappy lo deja la configuración de la tienda')
+        # Los ids se leen ahora: después de ``authenticate`` el entorno de la prueba es el de la clienta del portal.
+        ids = {'plantilla': self.mueble.product_tmpl_id.id, 'producto': self.mueble.id,
+               'proveedor': proveedor.id, 'metodo': proveedor.payment_method_ids[:1].id}
+        entrega_id = self.domicilio.id
         # Todo lo del servidor se hace por el navegador (con fetch) o con el ORM fuera de él: dentro del navegador las
         # peticiones de Python chocan con el candado de la prueba.
         for momento, texto in (('antes', ''), ('despues', PLAZO_DE_FABRICA)):
@@ -580,16 +584,15 @@ class TestCapturasDelPlazo(PlazoEnLaTienda, ChromeMovilCase):
                     browser.navigate_to(self.base_url() + '/shop', wait_stop=True)
                     self.assertTrue(browser._wait_ready(), '/shop no terminó de cargar')
                     self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % {
-                        'plantilla': self.mueble.product_tmpl_id.id, 'producto': self.mueble.id}), 'ok')
-                    self.assertEqual(self._evaluar(browser, PONER_ENTREGA % self.domicilio.id), 'ok')
+                        'plantilla': ids['plantilla'], 'producto': ids['producto']}), 'ok')
+                    self.assertEqual(self._evaluar(browser, PONER_ENTREGA % entrega_id), 'ok')
                     for pantalla, ruta in (('entrega', '/shop/checkout'), ('pago', '/shop/payment')):
                         self._ir_y_fotografiar(browser, destino, ruta, f'{pantalla}-{equipo}-{momento}')
-                    orden = self.env['sale.order'].search(
+                    orden = self.env['sale.order'].sudo().search(
                         [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)],
                         order='id desc', limit=1)
-                    self.assertEqual(self._evaluar(browser, PAGAR_CON_YAPPY % {
-                        'orden': orden.id, 'token': orden._portal_ensure_token(), 'proveedor': proveedor.id,
-                        'metodo': proveedor.payment_method_ids[:1].id}), 'ok')
+                    self.assertEqual(self._evaluar(browser, PAGAR_CON_YAPPY % dict(
+                        ids, orden=orden.id, token=orden._portal_ensure_token())), 'ok')
                     self._ir_y_fotografiar(browser, destino, '/shop/payment/validate',
                                            f'confirmacion-{equipo}-{momento}')
 
