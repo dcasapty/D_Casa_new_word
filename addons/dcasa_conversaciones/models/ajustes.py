@@ -71,11 +71,17 @@ MAX_DOMINIOS_PERMITIDOS = 20
 MAX_LARGO_DOMINIO = 100
 # «Máximo de clientes esperándole a la vez» (reparto): de 0 (sin límite) a esto.
 MAX_ESPERANDO_A_LA_VEZ = 50
-# Las letras de cada nota del conocimiento que Juan lee (y que Brian deja escribir por entrada). De fábrica 2000 (lo de
-# siempre); la dueña puede subirlo en Ajustes de Juan hasta 5000, que es lo que admite una entrada
-# (``dcasa.conocimiento``, MAX_CONTENIDO). Más de eso no: Juan gasta IA por cada letra que lee en cada respuesta.
-CONOCIMIENTO_LETRAS_DE_FABRICA = 2000
+# Las letras de cada nota del conocimiento que Juan lee (y que Brian deja escribir por entrada). De fábrica 3000
+# (decisión del dueño, 2026-12-12; antes 2000); se puede subir en Ajustes de Juan hasta 5000, que es lo que admite una
+# entrada (``dcasa.conocimiento``, MAX_CONTENIDO), y no bajar de 2000 (las de siempre: con menos se cortarían notas que
+# hoy se leen enteras). Más de 5000 no: Juan gasta IA por cada letra que lee en cada respuesta. Una base que ya existía
+# la recibe con la migración 19.0.1.9.0, solo si todavía estaba en las 2000 de antes.
+CONOCIMIENTO_LETRAS_MINIMO = 2000
+CONOCIMIENTO_LETRAS_DE_FABRICA = 3000
 CONOCIMIENTO_LETRAS_MAXIMO = 5000
+# Los días que queda abierta una cotización del chatbot o de la web: de fábrica 15 (decisión del dueño, 2026-12-12;
+# antes 3). Una base que ya existía la recibe con la migración 19.0.1.9.0, solo si todavía estaba en los 3 de antes.
+COTIZACION_DIAS_ABIERTA_DE_FABRICA = 15
 
 # Decisión de la dueña (2026-10-09, noche): Juan se presenta como una persona de la tienda, sin anunciarse como
 # asistente.
@@ -361,11 +367,12 @@ class JuanAjustes(models.Model):
              'una vendedora. Si lo apagas, Juan pasa a una vendedora cada vez que le pregunten por el costo del envío. '
              '(La dueña dio su «sí», 2026-11-12.)')
     cotizacion_dias_abierta = fields.Integer(
-        'Días que queda abierta una cotización del chatbot o de la web', default=3, tracking=True,
+        'Días que queda abierta una cotización del chatbot o de la web', default=COTIZACION_DIAS_ABIERTA_DE_FABRICA,
+        tracking=True,
         help='Las cotizaciones que arma Juan y las de la página web que nadie confirmó se cancelan solas pasados '
-             'estos días (decisión de la dueña, 2026-11-03: por defecto 3). No se borran: quedan canceladas, con una '
-             'nota, y se pueden reabrir con «Establecer como cotización». La cotización dice «válida hasta» esa '
-             'fecha. Las de las vendedoras no se tocan, ni una que tenga un pago en curso. 0 = nunca; máximo 60.')
+             'estos días (por defecto 15: decisión del dueño, 2026-12-12; antes 3). No se borran: quedan canceladas, '
+             'con una nota, y se pueden reabrir con «Establecer como cotización». La cotización dice «válida hasta» '
+             'esa fecha. Las de las vendedoras no se tocan, ni una que tenga un pago en curso. 0 = nunca; máximo 60.')
     crm_automatico = fields.Boolean(
         'El CRM se ajusta solo', default=True, tracking=True,
         help='Las oportunidades que nacen de una conversación se mueven solas con hechos que Odoo ya sabe: pasan a '
@@ -392,9 +399,9 @@ class JuanAjustes(models.Model):
     conocimiento_max_letras = fields.Integer(
         'Letras de cada nota del conocimiento que Juan lee', default=CONOCIMIENTO_LETRAS_DE_FABRICA, tracking=True,
         help='Cuánto de CADA entrada de Conocimiento del bot alcanza a leer Juan, y el máximo que Brian deja escribir '
-             'en una nota. De fábrica 2000 letras. Súbelo (hasta 5000) si una nota se corta; mientras más letras, más '
-             'IA gasta Juan cada vez que la consulta. No puede ser menos de 2000 (se cortarían notas que hoy se leen '
-             'enteras). Lo que ya está escrito no cambia.')
+             'en una nota. De fábrica 3000 letras (decisión del dueño, 2026-12-12; antes 2000). Súbelo (hasta 5000) si '
+             'una nota se corta; mientras más letras, más IA gasta Juan cada vez que la consulta. No puede ser menos '
+             'de 2000 (se cortarían notas que hoy se leen enteras). Lo que ya está escrito no cambia.')
     reparto_modo = fields.Selection(
         [('manual', 'Nadie: la toma quien quiera'),
          ('parejo', 'Parejo: a quien lleva menos hoy (recomendado)'),
@@ -558,18 +565,19 @@ class JuanAjustes(models.Model):
     @api.constrains('conocimiento_max_letras')
     def _check_conocimiento_max_letras(self):
         for registro in self:
-            if not CONOCIMIENTO_LETRAS_DE_FABRICA <= registro.conocimiento_max_letras <= CONOCIMIENTO_LETRAS_MAXIMO:
+            if not CONOCIMIENTO_LETRAS_MINIMO <= registro.conocimiento_max_letras <= CONOCIMIENTO_LETRAS_MAXIMO:
                 raise ValidationError(self.env._(
                     'Las letras de cada nota del conocimiento que lee Juan van de %(minimo)s (las de siempre) a '
-                    '%(maximo)s.', minimo=CONOCIMIENTO_LETRAS_DE_FABRICA, maximo=CONOCIMIENTO_LETRAS_MAXIMO))
+                    '%(maximo)s.', minimo=CONOCIMIENTO_LETRAS_MINIMO, maximo=CONOCIMIENTO_LETRAS_MAXIMO))
 
     @api.private
     def conocimiento_letras(self):
-        """Las letras de cada nota del conocimiento que lee Juan y que Brian deja escribir: la cifra de los Ajustes,
-        siempre entre las 2000 de fábrica y el máximo duro (aunque alguien haya saltado la validación con SQL)."""
+        """Las letras de cada nota del conocimiento que lee Juan y que Brian deja escribir: la cifra de los Ajustes
+        (vacía = las de fábrica, 3000), siempre entre el mínimo de 2000 y el máximo duro de 5000 (aunque alguien haya
+        saltado la validación con SQL)."""
         self.ensure_one()
         letras = self.conocimiento_max_letras or CONOCIMIENTO_LETRAS_DE_FABRICA
-        return max(CONOCIMIENTO_LETRAS_DE_FABRICA, min(letras, CONOCIMIENTO_LETRAS_MAXIMO))
+        return max(CONOCIMIENTO_LETRAS_MINIMO, min(letras, CONOCIMIENTO_LETRAS_MAXIMO))
 
     @api.constrains('cotizacion_dias_abierta')
     def _check_cotizacion_dias_abierta(self):

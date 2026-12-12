@@ -1,7 +1,7 @@
 """«Días de vigencia de las cotizaciones de la Zona» (pedido de Grok, 2026-12-11, para la campaña de Reyes): hasta hoy
 las cotizaciones que arma el agente con «cotizar» salían con la vigencia de la empresa; ahora la dueña puede poner
-cuántos días en los Ajustes de la Zona. De fábrica vacío (0) = igual que siempre, y solo cuenta para las que arma
-«cotizar»."""
+cuántos días en los Ajustes de la Zona. De fábrica son 15 (decisión del dueño, 2026-12-12; antes vacío = los de la
+empresa); 0 = como siempre, y solo cuenta para las que arma «cotizar»."""
 from datetime import date, timedelta
 
 from freezegun import freeze_time
@@ -30,12 +30,22 @@ class TestVigenciaDeLaCotizacionDeLaZona(CierreCase):
         orden = self.env['sale.order'].with_user(self.vendedora).sudo().create({'partner_id': partner.id})
         return orden.validity_date
 
-    def test_de_fabrica_esta_vacio_y_la_vigencia_es_la_de_siempre(self):
-        self.assertEqual(self.ajustes.dias_vigencia_cotizacion, 0, 'sin cifra inventada: vacío')
+    def test_de_fabrica_son_15_dias(self):
+        """Decisión del dueño (2026-12-12): una cotización nueva de la Zona dura 15 días sin tocar ningún ajuste."""
+        self.assertEqual(self.ajustes.dias_vigencia_cotizacion, 15)
+        self.assertEqual(self.ajustes.vigencia_de_la_cotizacion(), HOY + timedelta(days=15))
+        self.assertEqual(self.ajustes.vigencia_de_la_cotizacion(), hoy_en_panama() + timedelta(days=15))
+        partner, _conv, _lead, caso = self.caso_de_persona()
+        orden = self.cotizada(caso, (self.cama, 1))
+        self.assertEqual(orden.validity_date, HOY + timedelta(days=15))
+        self.assertNotEqual(orden.validity_date, self.la_de_siempre(partner), 'ya no es la de la empresa')
+
+    def test_en_cero_la_vigencia_es_la_de_siempre(self):
+        self.ajustes.dias_vigencia_cotizacion = 0
         self.assertIsNone(self.ajustes.vigencia_de_la_cotizacion())
         partner, _conv, _lead, caso = self.caso_de_persona()
         orden = self.cotizada(caso, (self.cama, 1))
-        self.assertEqual(orden.validity_date, self.la_de_siempre(partner), 'la vigencia de la empresa, como hoy')
+        self.assertEqual(orden.validity_date, self.la_de_siempre(partner), 'la vigencia de la empresa, como antes')
 
     def test_con_la_cifra_puesta_la_cotizacion_nueva_dura_esos_dias(self):
         self.ajustes.dias_vigencia_cotizacion = 25
@@ -81,7 +91,7 @@ class TestVigenciaDeLaCotizacionDeLaZona(CierreCase):
 
     def test_quitar_la_cifra_vuelve_a_la_vigencia_de_siempre(self):
         self.ajustes.dias_vigencia_cotizacion = 25
-        self.ajustes.dias_vigencia_cotizacion = 0
+        self.ajustes.dias_vigencia_cotizacion = 0   # «0 = los días de la empresa»
         partner, _conv, _lead, caso = self.caso_de_persona()
         self.assertEqual(self.cotizada(caso, (self.cama, 1)).validity_date, self.la_de_siempre(partner))
 
@@ -114,7 +124,13 @@ class TestVigenciaComoAgente(AgenteCierreCase):
             self.ajustes.with_user(self.agente_zona).write({'dias_vigencia_cotizacion': 1})
         self.assertEqual(self.ajustes.dias_vigencia_cotizacion, 25)
 
-    def test_sin_la_cifra_el_agente_cotiza_como_siempre(self):
+    def test_de_fabrica_el_agente_cotiza_a_15_dias(self):
+        orden = self.env['sale.order'].browse(
+            self.bien(self.agente_zona, 'cotizar', {'caso_id': self.caso.id, 'lineas': self.lineas(self.cama)})['id'])
+        self.assertEqual(orden.validity_date, HOY + timedelta(days=15))
+
+    def test_en_cero_el_agente_cotiza_como_siempre(self):
+        self.ajustes.dias_vigencia_cotizacion = 0
         orden = self.env['sale.order'].browse(
             self.bien(self.agente_zona, 'cotizar', {'caso_id': self.caso.id, 'lineas': self.lineas(self.cama)})['id'])
         otra = self.env['sale.order'].with_user(self.vendedora).sudo().create({'partner_id': self.partner.id})

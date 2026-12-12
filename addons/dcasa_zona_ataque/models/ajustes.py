@@ -1,6 +1,7 @@
 """Los ajustes de la Zona de Ataque: un solo registro, TODO vacío de fábrica (decisión de la dueña, 2026-12-06).
 
-Aquí no hay cifras de negocio de fábrica: ni descuento, ni comisión, ni topes. Vacío (o 0) quiere decir «sin tope» o
+Aquí no hay cifras de negocio de fábrica: ni descuento, ni comisión, ni topes (la única es la vigencia de las
+cotizaciones que arma el agente: 15 días, decisión del dueño del 2026-12-12). Vacío (o 0) quiere decir «sin tope» o
 «usa lo de Juan» según el campo (la ayuda de cada uno lo dice). El botón rojo (``pausada``) lo pausan Gerencia y la
 persona de la Zona y lo reanuda solo Gerencia: con la Zona pausada, nada de la Zona se envía (ni la persona, ni un
 agente, ni Juan en modo Zona, ni lo que estaba programado).
@@ -27,6 +28,9 @@ MAX_SENALES_EXTRA = 100
 # Tope duro (en código) de los días de vigencia de las cotizaciones que arma el agente de la Zona: el mismo máximo que
 # ya tiene el de Juan (``dcasa.juan.ajustes.cotizacion_dias_abierta``, de 0 a 60).
 MAX_DIAS_VIGENCIA_COTIZACION = 60
+# La cifra de fábrica de esos días (decisión del dueño, 2026-12-12: 15; antes vacío = los días de la empresa). Una base
+# que ya existía la recibe con la migración 19.0.1.0.4, solo si todavía estaba vacía.
+DIAS_VIGENCIA_COTIZACION_DE_FABRICA = 15
 # Por qué se pausa sola la Zona cuando el puente dice que WhatsApp bloqueó o limitó el número.
 MOTIVO_BLOQUEO = 'WhatsApp bloqueó o limitó el número'
 # Lo único que el botón rojo y el vigilante del bloqueo escriben; nadie más (ni un formulario ni RPC).
@@ -105,10 +109,11 @@ class ZaAjustes(models.Model):
         'Segundo seguimiento (horas después del primero)', tracking=True,
         help='Cuántas horas después del primero se puede hacer el segundo. Vacío (0) = 72 horas (3 días).')
     dias_vigencia_cotizacion = fields.Integer(
-        'Días de vigencia de las cotizaciones de la Zona', tracking=True,
+        'Días de vigencia de las cotizaciones de la Zona', default=DIAS_VIGENCIA_COTIZACION_DE_FABRICA, tracking=True,
         help='Cuántos días queda válida una cotización NUEVA que arma el agente de la Zona de Ataque con «cotizar» '
-             '(«Válida hasta» = hoy, hora de Panamá, más estos días). Vacío (0) = como hasta ahora: los días que '
-             'traiga la empresa (Ventas › Ajustes › «Validez de la cotización»). Máximo 60. Solo cuenta para las que '
+             '(«Válida hasta» = hoy, hora de Panamá, más estos días). Viene en 15 (decisión del dueño, 2026-12-12). '
+             '0 = los días que traiga la empresa (Ventas › Ajustes › «Validez de la cotización»). Máximo 60. Solo '
+             'cuenta para las que '
              'arma «cotizar»: no cambia las de la tienda, las de las vendedoras, las de Juan ni las de la web, y las '
              'que ya existen conservan su fecha.')
     escribir_sin_esperas = fields.Boolean(

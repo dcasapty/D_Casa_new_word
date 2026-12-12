@@ -1,12 +1,13 @@
 """«Web: pago pendiente» (caso real S02866, 2026-12-10): una compra de la tienda en línea confirmada SIN pago
-recibido no cuenta como compra pagada; avisa a Caja; vence solo si la dueña pone horas (0 de fábrica); y deja a Caja
-una pista de «posible pago» sin cobrar ni conciliar nada."""
+recibido no cuenta como compra pagada; avisa a Caja; vence solo a las 72 horas de fábrica (decisión del dueño,
+2026-12-12; con 0 horas no vence nunca); y deja a Caja una pista de «posible pago» sin cobrar ni conciliar nada."""
 import itertools
 from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.addons.website_dcasa.models.pago_web import (
+    HORAS_SIN_PAGO_DE_FABRICA,
     PARAMETRO_HORAS,
     PARAMETRO_SEPARAR,
     RESUMEN_DEL_AVISO,
@@ -179,11 +180,13 @@ class TestWebPagoPendiente(TransactionCase):
             self.assertTrue(self.Orden._dcasa_separar_web_sin_pago(), encendido)
 
     def test_los_ajustes_guardan_el_interruptor_y_las_horas(self):
+        self.parametros.search([('key', '=', PARAMETRO_HORAS)]).unlink()   # como una base nueva: nadie lo ha tocado
         horas = self.Orden._dcasa_horas_web_sin_pago()
-        self.assertEqual(horas, 0, 'de fábrica el vencimiento está apagado')
+        self.assertEqual(horas, 72, 'de fábrica vence a las 72 horas (decisión del dueño, 2026-12-12)')
+        self.assertEqual(HORAS_SIN_PAGO_DE_FABRICA, 72)
         ajustes = self.env['res.config.settings'].create({})
         self.assertEqual(ajustes.dcasa_web_pago_separar, 'si')
-        self.assertEqual(ajustes.dcasa_web_sin_pago_horas, 0)
+        self.assertEqual(ajustes.dcasa_web_sin_pago_horas, 72)
         ajustes.write({'dcasa_web_pago_separar': 'no', 'dcasa_web_sin_pago_horas': 48})
         ajustes.execute()
         self.assertFalse(self.Orden._dcasa_separar_web_sin_pago())
@@ -191,6 +194,31 @@ class TestWebPagoPendiente(TransactionCase):
         siguiente = self.env['res.config.settings'].create({})
         self.assertEqual(siguiente.dcasa_web_pago_separar, 'no', 'lo guardado se lee igual')
         self.assertEqual(siguiente.dcasa_web_sin_pago_horas, 48)
+
+    def test_un_cero_guardado_en_ajustes_es_apagado_y_no_se_vuelve_a_encender_solo(self):
+        """Odoo guarda un entero en cero BORRANDO el parámetro, y sin parámetro valen las 72 horas: el «0» puesto a
+        propósito se guarda como '0'."""
+        self.parametros.set_param(PARAMETRO_HORAS, '48')
+        ajustes = self.env['res.config.settings'].create({})
+        ajustes.write({'dcasa_web_sin_pago_horas': 0})
+        ajustes.execute()
+        self.assertEqual(self.parametros.get_param(PARAMETRO_HORAS), '0')
+        self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 0)
+        self.assertEqual(self.env['res.config.settings'].create({}).dcasa_web_sin_pago_horas, 0, 'se lee igual')
+        orden = self.pedido()
+        self.vieja(orden, 24 * 30)
+        self.assertEqual(self.Orden._dcasa_cron_cancelar_web_sin_pago(), 0)
+        self.assertEqual(orden.state, 'sale')
+        # Volver a guardar la pantalla sin tocar nada no lo enciende.
+        self.env['res.config.settings'].create({}).execute()
+        self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 0)
+
+    def test_guardar_otra_cosa_en_ajustes_no_cambia_las_horas_de_fabrica(self):
+        self.parametros.search([('key', '=', PARAMETRO_HORAS)]).unlink()
+        ajustes = self.env['res.config.settings'].create({})
+        self.assertEqual(ajustes.dcasa_web_sin_pago_horas, 72)
+        ajustes.execute()
+        self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 72)
 
     def test_horas_rotas_o_negativas_son_cero(self):
         for valor in ('-5', 'mucho', '', 'False'):
@@ -248,9 +276,18 @@ class TestWebPagoPendiente(TransactionCase):
             self.assertEqual(self.Orden._dcasa_telegram_despues(self.caja, 'hola'), 1)
         self.assertTrue(agregar.called, 'queda para después del commit')
 
-    # -- el vencimiento (apagado de fábrica) ------------------------------------------------------------------
+    # -- el vencimiento (72 horas de fábrica) -----------------------------------------------------------------
 
-    def test_apagado_de_fabrica_no_cancela_nada(self):
+    def test_de_fabrica_cancela_a_las_72_horas_y_no_antes(self):
+        self.parametros.search([('key', '=', PARAMETRO_HORAS)]).unlink()   # nadie lo ha tocado
+        pasada, dentro_del_plazo = self.pedido(), self.pedido()
+        self.vieja(pasada, 73)
+        self.vieja(dentro_del_plazo, 71)
+        self.assertEqual(self.Orden._dcasa_cron_cancelar_web_sin_pago(), 1)
+        self.assertEqual((pasada.state, dentro_del_plazo.state), ('cancel', 'sale'))
+
+    def test_con_cero_horas_no_cancela_nada(self):
+        self.parametros.set_param(PARAMETRO_HORAS, '0')
         orden = self.pedido()
         self.vieja(orden, 24 * 30)
         self.assertEqual(self.Orden._dcasa_cron_cancelar_web_sin_pago(), 0)
@@ -357,11 +394,12 @@ class TestWebPagoPendiente(TransactionCase):
         self.assertEqual(malo.state, 'sale')
         self.assertEqual(bueno.state, 'cancel')
 
-    def test_hay_una_tarea_cada_hora_y_no_cancela_sin_horas(self):
+    def test_hay_una_tarea_cada_hora_y_de_fabrica_son_72_horas(self):
         cron = self.env.ref('website_dcasa.ir_cron_dcasa_cancelar_web_sin_pago')
         self.assertTrue(cron.active)
         self.assertEqual((cron.interval_number, cron.interval_type), (1, 'hours'))
-        self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 0)
+        self.parametros.search([('key', '=', PARAMETRO_HORAS)]).unlink()
+        self.assertEqual(self.Orden._dcasa_horas_web_sin_pago(), 72)
 
     # -- el posible pago --------------------------------------------------------------------------------------
 

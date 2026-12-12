@@ -64,9 +64,10 @@ MENSAJES_REVISADOS_PIN = 100
 SEPARADOR_DE_PIN = r'[ \u00a0.\-\u2010-\u2015]?'
 MAX_TEXTO = 1000
 MAX_VARIANTES = 10
-# Lo que Juan lee de cada nota del conocimiento DE FÁBRICA; la dueña lo sube en Ajustes de Juan
-# (``conocimiento_max_letras``, hasta 5000): ``dcasa.juan.ajustes.conocimiento_letras()`` da la cifra de verdad.
-MAX_CONOCIMIENTO = 2000
+# Lo que Juan lee de cada nota del conocimiento DE FÁBRICA (3000 desde el 2026-12-12; antes 2000); el dueño lo cambia en
+# Ajustes de Juan (``conocimiento_max_letras``, de 2000 a 5000): ``dcasa.juan.ajustes.conocimiento_letras()`` da la
+# cifra de verdad. La misma de ``ajustes.CONOCIMIENTO_LETRAS_DE_FABRICA`` (una prueba lo comprueba).
+MAX_CONOCIMIENTO = 3000
 MAX_PREGUNTA = 500
 MAX_GALERIA = 6
 MAX_ETIQUETA = 40

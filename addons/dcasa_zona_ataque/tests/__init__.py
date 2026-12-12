@@ -80,3 +80,4 @@ from . import test_cola_ya_escritos
 from . import test_ventana_reglas
 from . import test_ventana
 from . import test_ventana_navegador
+from . import test_migracion_vigencia

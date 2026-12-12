@@ -3,7 +3,7 @@
     <!-- Límites por usuario (ajustables en Ajustes › Técnico › Parámetros del sistema). -->
     <record id="parametro_acciones_por_minuto" model="ir.config_parameter">
         <field name="key">dcasa_brian.acciones_por_minuto</field>
-        <field name="value">30</field>
+        <field name="value">60</field>
     </record>
     <record id="parametro_mensajes_por_minuto" model="ir.config_parameter">
         <field name="key">dcasa_brian.mensajes_por_minuto</field>
