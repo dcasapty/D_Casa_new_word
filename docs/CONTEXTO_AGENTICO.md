@@ -362,6 +362,8 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 48700662930 | 2026-12-11 02:45 | `ee375952` (squash) | Entrega 1 | — | **Falló** a los 2 min: `IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE` | `app_version` era el SHA del squash, no el probado. Producción siguió sana (el error fue antes de aplicar) |
 | Desplegar 48700915492 | 2026-12-11 02:47 | `5085c7b8` | Entrega 1: BAJA quitada, origen «Zona de Ataque», guardia de precios, firma «Hillary», seguimiento a 48/72 h, descarte sin permiso, `image[0]`/`image[1]` (PR #157) | Lo decide la huella del arranque | **Sano** 03:02 (salud `5085c7b80160`) | Caída real de Odoo ~02:50 a 02:55 UTC. Digest `9dcf0e1c…`; Juan 48702358390 |
 | Desplegar 48734166634 | 2026-12-11 07:10 | `8a191d62` | **Entrega grande**: choferes fase 1, menú sin íconos de Odoo, métricas del bot, combos B, Camila, Analytics (apagado), velocidad, mejoras de la Zona (PR #158, squash `f5f98dc9`) | Sí: módulo nuevo `dcasa_choferes` | **Sano** 07:25 (salud `8a191d62d7ea`) | Digest `142bb964…`; Juan 48735662383. Su primer CI falló 1 de 10262 (una prueba vieja del botón de WhatsApp) |
+| Desplegar 49014296651 | 2026-12-12 19:08 | `32076c0b` | Entrega completa (PR #159, main `eb381469`) | Lo decide la huella del arranque | **Sano** (salud `32076c0b57c2`) | Fila agregada después por el relevo de la ronda 2; detalle en la bitácora del 2026-12-12 |
+| Desplegar 49080649417 | 2026-12-13 07:13 | `2aba0cc5` | **Ronda 2** (PR #160, squash `095ed255`): choferes por zona y aviso «va en camino», Zona (cotizaciones a 15 días, ventana de 24 h, descartar anula), envío fuera de comisión desde 2027, `dcasa_google` (apagado), tema oscuro por horario, SEO, grupos y olas de contactos | Sí: módulo nuevo `dcasa_google` y 7 migraciones | **Sano** 07:28 (salud `2aba0cc569cb`) | Digest `1db19476…`; Juan 49081979604. CI 49068914495 (Tests de Odoo 1 h 58 min). Antes: dos corridas canceladas por un falso cuelgue y una con 3 fallas de olas que solo pasaban de día (ver Flakes y «Fallas de CI») |
 
 **Qué puede no haberse aplicado nunca en producción:**
 
@@ -390,6 +392,17 @@ provocan a propósito: ruido). El resultado real está en la línea `✖ Fallaro
 `FAIL:`/`ERROR:` que la siguen.
 
 ### Tests de Odoo
+
+- **CI 49060108620** (`3c766413`, 2026-12-13, ronda 2) · 3 fallas en 11 688, todas de `dcasa_conversaciones`
+  `test_contactos_grupos` (olas de invitación: «7 != 8», falta la ficha con factura sin pagar). Habían pasado a las 23:46
+  UTC y fallaron a las 01:08 y a las 04:03 UTC. **Causa (bug real, no solo de la prueba):** los usuarios tienen zona
+  `America/Panama` (`dcasa_base`), así que Odoo pone el vencimiento de una factura sin plazo en la fecha **de Panamá**
+  (`context_today`), y el SQL de «debe una factura vencida» comparaba con `CURRENT_DATE`, que es la fecha **UTC** del
+  servidor. De 7 p. m. a medianoche de Panamá, la factura del día contaba como vencida. Arreglo: `2aba0cc5`
+  (`HOY_EN_PANAMA` en `contacto_grupos.py` y una prueba). **Regla:** en SQL nunca `CURRENT_DATE` ni `now()::date` para
+  «hoy» del negocio: `(CURRENT_TIMESTAMP AT TIME ZONE 'America/Panama')::date`, o pasar la fecha de Panamá como parámetro.
+  Una prueba que pasa de día y falla de noche (o al revés) es casi siempre UTC contra Panamá: mirar la hora UTC de la corrida.
+  Revisado el 2026-12-13: no queda otro `CURRENT_DATE` ni `now()::date` en el código de `addons/`.
 
 - **CI #271** (`98f6c51`, 2026-11-06) · La calculadora de envíos: 1 falla en 4674,
   `TestHerramientas.test_contrato_para_modelos_pequenos` («269 not less than 260 : cotizar_envio»). La descripción de

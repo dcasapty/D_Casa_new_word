@@ -1,5 +1,9 @@
 # Relevo: subir la ronda 2 a producción (noche del sábado 12 al domingo 13 de diciembre de 2026)
 
+> **Cerrado (13 dic 2026, 07:28 UTC):** la ronda 2 está en producción, versión `2aba0cc569cb` (PR #160). El commit probado
+> terminó siendo `2aba0cc5` (no `b982da0d`): hizo falta un arreglo de UTC contra Panamá. Historia en la bitácora de
+> LEEME_PRIMERO del 2026-12-13. Lo que sigue (§6) pasó a PRIORIDADES.md.
+
 > Escrito el 13 dic 2026 a las 02:15 UTC (9:15 p. m. en Panamá) por la sesión de Claude que venía orquestando esto,
 > porque el crédito semanal del dueño se está agotando. **Quien lo lea es el relevo: aquí está todo lo que hace falta
 > para terminar la subida sin preguntarle de nuevo lo ya decidido.** Léelo completo, luego `LEEME_PRIMERO.md` (cómo se

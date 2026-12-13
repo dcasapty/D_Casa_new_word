@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-11, noche** (la entrega completa se audita y hoy no se despliega; en producción sigue la entrega grande `8a191d62d7ea`; ver «Estado al 2026-12-11 (noche)»). Antes, el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-13, madrugada** (la ronda 2 está en producción, `2aba0cc569cb`; ver «Estado al 2026-12-13»). Antes, el **2026-12-11, noche** (la entrega completa se audita y hoy no se despliega; en producción sigue la entrega grande `8a191d62d7ea`; ver «Estado al 2026-12-11 (noche)»). Antes, el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -10,14 +10,26 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Urgente (2026-12-14): el flete de la tienda web
-Rama `mida/flete-web` (sobre `claude/wonderful-noether-37qcpa`): la compra web a domicilio sin precio de la tabla paga el
-flete hasta la empresa de transporte ($5.00 de fábrica), con el flete en 0 o a Darién no se puede pagar a domicilio, y el
-texto de despacho por la hora de Panamá. Falta: capturas al dueño (cambio de diseño del checkout), CI con staging y subir
-de noche. **Del dueño:** confirmar los $5.00 (Ajustes › Sitio web) y **aprobar la tarifa de envíos**: mientras siga «en
-revisión», toda compra web a domicilio paga el flete y no el envío calculado. Detalle en [ENVIOS.md](ENVIOS.md).
+## Estado al 2026-12-13: la ronda 2 ya está en producción — este es el orden vigente
+**En producción hoy: `2aba0cc569cb`** (PR #160, Desplegar 49080649417, 13 dic 07:28 UTC; Juan 49081979604). Ya no queda nada esperando en la rama
+`claude/merge-rama-to-main-ty3koz` (cerrada con `merge -s ours`). El puente de WhatsApp sigue sin desplegar (número bloqueado). Detalle: LEEME_PRIMERO › bitácora del 2026-12-13.
 
-## Estado al 2026-12-11 (noche): una sola «entrega completa» en auditoría; hoy NO se despliega — este es el orden vigente
+1. **Mirar el panel por dentro** (alguien del equipo, con su usuario): Inicio, tema oscuro de 6 p. m. a 6 a. m., la Zona, Choferes. El relevo solo pudo revisar las páginas públicas.
+2. **Plantillas de la API oficial de Meta** (el seguimiento que no se bloquea como el QR): construirlo en el sistema, todo APAGADO hasta que Meta apruebe las
+   plantillas. Requisitos y topes: [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) §6.2.
+3. **Pendientes del dueño** (no los hace Claude): precios de `muse-ember-1.1` en Ajustes de Juan (**Meta apaga el modelo anterior el 16/12 a las 11 a. m.**) y
+   proveedor de respaldo; credenciales de Google Cloud (para encender `dcasa_google`); ID de GA4; crear las plantillas en el WhatsApp Manager; PIN de los
+   choferes con ficha ya hecha.
+4. **Pendientes de programación:** choferes Parte 2 («Contacto para pagarle»); lo que dejó Grok (compra web sin pago hacia la Zona, marcar «ya pagó», aviso
+   de ubicación de entrega faltante, prueba de Yappy/tarjeta, mismo conteo en Bodega y «Pendientes de hoy»); consultas de más en las filas sin mensajes;
+   BIMI (opcional); limpiar ramas viejas y dejar una versión estable nueva (con el sí del dueño).
+5. **Antes del 1 de enero de 2027:** fijar el reloj de `test_ronda8` (`TestTopesDeGasto`) y `test_brian_ux::test_pastillas_de_la_administradora` (fallan al
+   cruzar el mes). Ese día empieza también la regla del envío fuera de la comisión ([ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md)).
+6. **Preguntas abiertas al dueño:** ¿otros cierres (Sofía pierde, «No contactar», oportunidad perdida) también anulan cotizaciones?; ¿empresas y deudores
+   fuera de las olas?; ¿autoriza el arreglo de rendimiento de las filas sin mensajes?; comprobar que `DCASA_ALERTA_BASE_GB` de producción no pise el aviso de 4 GB.
+
+## Estado al 2026-12-11 (noche): una sola «entrega completa» en auditoría; hoy NO se despliega
+> **Superado:** la entrega completa subió el 12 dic (`32076c0b57c2`, PR #159) y la ronda 2 el 13 dic (`2aba0cc569cb`, PR #160).
 **En producción hoy: `8a191d62d7ea`** (la entrega grande: PR #158, Desplegar 48734166634, 2026-12-11 07:15 UTC; Juan 48735662383). El puente de WhatsApp sigue
 con el despliegue del 2026-12-07 (caja `lite`): el de la noche del 10 al 11 falló y el de ahora no se sube (número bloqueado, según la sesión que sube).
 **La candidata:** `0850797` (rama local `cand-t4`; GitHub `claude/merge-rama-to-main-ty3koz`), 51 commits y 183 archivos sobre producción, con **CI/CD 48883377772
