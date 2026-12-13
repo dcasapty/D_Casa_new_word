@@ -30,6 +30,7 @@
 | La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña y estado actual del código) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
 | Los choferes: «Mis entregas» (`/choferes`), viajes por lote, avisos en el celular, cuentas por chofer y qué ve el cliente en Mi cuenta | [CHOFERES.md](CHOFERES.md) |
 | «Web: pago pendiente»: las compras de la tienda en línea sin dinero recibido (tarjeta en Inicio, aviso y vencimiento por horas) | [WEB_PAGO_PENDIENTE.md](WEB_PAGO_PENDIENTE.md) |
+| **Relevo vigente:** cómo terminar de subir la ronda 2 a producción (estado, receta, qué hacer si el CI falla y qué sigue) | [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) |
 | El plazo de entrega a domicilio que ve el cliente en la compra web («máximo 1 o 2 días») y cómo se cambia el texto | [PLAZO_ENTREGA_WEB.md](PLAZO_ENTREGA_WEB.md) |
 | El WhatsApp de seguimiento por QR: cómo se conecta, cómo se cae y qué pasa con lo que no salió | [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) · [JUAN_PUENTE.md](JUAN_PUENTE.md) |
 | Google Analytics tras el aviso de cookies (apagado de fábrica) | [ANALITICA.md](ANALITICA.md) |
