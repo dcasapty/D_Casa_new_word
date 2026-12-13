@@ -77,6 +77,9 @@ trabajos: `…/runs/49054708715/jobs --jq '.jobs[] | "\(.conclusion // .status) 
   `service postgresql start`; usa `PYTHON=/home/user/D_Casa_new_word/.venv/bin/python
   ODOO_DIR=/home/user/D_Casa_new_word/vendor/odoo` si existen en tu copia) y relanza el CI. Cada corrida completa tarda
   ~1 h 35 min.
+- **Ojo (corregido por el relevo, 13 dic 03:40 UTC):** el conteo de líneas del registro de un trabajo en curso NO sirve para
+  ver un cuelgue (GitHub lo publica a saltos de ~10 mil líneas, con huecos de hasta 32 min). Las dos cancelaciones de esa
+  noche fueron por error; ver CONTEXTO_AGENTICO › Flakes. Lo de abajo queda solo como historia.
 - **El registro deja de avanzar** (pasó el 13 dic a las 01:34 UTC, justo tras «campaña 73 enviada a 2 contactos» de
   `dcasa_camila`; el trabajo «Tests de Odoo» no tiene tope de tiempo y podría quedarse horas): compara
   `…/jobs/<id>/logs | wc -l` dos veces con un minuto de diferencia. Si no se mueve en 10 min o pasa de 100 min,
