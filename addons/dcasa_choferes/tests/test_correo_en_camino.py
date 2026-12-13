@@ -413,7 +413,7 @@ class TestCorreoEnCamino(CorreoEnCaminoComun):
 
         def mala_consulta(*_args, **_kwargs):
             self.env.cr.execute('SELECT 1 / 0')
-        with self.patch_encolar(side_effect=mala_consulta), \
+        with self.patch_encolar(side_effect=mala_consulta), mute_logger('odoo.sql_db'), \
                 self.assertLogs('odoo.addons.dcasa_choferes.models.correo_en_camino', level='WARNING'):
             entrega._tomar(self.luis)
         self.assertEqual(entrega.estado, 'tomada')
