@@ -274,6 +274,22 @@ class TestOlasDeInvitacion(ContactosCase):
         self.assertNotIn(self.no_contactar, ola.partner_ids, 'No contactar no se salta nunca')
         self.assertNotIn(self.socia, ola.partner_ids)
 
+    def test_la_factura_de_hoy_en_panama_no_es_deuda_vencida_aunque_en_utc_ya_sea_manana(self):
+        """De 7 p. m. a medianoche de Panamá ya es mañana en UTC: manda la fecha de Panamá (con la de UTC, a esas horas,
+        quien acababa de comprar a crédito quedaba fuera como si debiera)."""
+        hoy = fields.Date.context_today(self.env['res.partner'].with_context(tz='America/Panama'))
+        de_hoy = self.ficha('Hilda Hoy', '6888-0021')
+        de_ayer = self.ficha('Yago Ayer', '6888-0022')
+        for ficha, vence in ((de_hoy, hoy), (de_ayer, hoy - timedelta(days=1))):
+            self.env['account.move'].create({
+                'move_type': 'out_invoice', 'partner_id': ficha.id, 'invoice_date': vence, 'invoice_date_due': vence,
+                'invoice_line_ids': [(0, 0, {'product_id': self.producto.id, 'quantity': 1, 'price_unit': 50.0})],
+            }).action_post()
+        self.calcular()
+        ola = self.preparar(tamano=1000)
+        self.assertIn(de_hoy, ola.partner_ids, 'vence hoy en Panamá: todavía no está vencida')
+        self.assertNotIn(de_ayer, ola.partner_ids, 'venció ayer en Panamá: sí debe')
+
     def test_no_se_repite_a_los_ya_invitados(self):
         primera = self.preparar(tamano=3)
         segunda = self.preparar(tamano=3)

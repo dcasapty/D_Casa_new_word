@@ -44,6 +44,11 @@ FICHA = """
 """
 
 
+# «Hoy» es el día de Panamá, no el del servidor (UTC): de 7 p. m. a medianoche ya es mañana en UTC, y una factura de hoy
+# sin pagar (vence hoy en la fecha de Panamá con que la hace Odoo) contaba como vencida (CI del 13 dic 2026, 04:03 UTC).
+HOY_EN_PANAMA = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Panama')::date"
+
+
 def exigir_gerencia(env, mensaje=None):
     if not env.su and not env.user.has_group(GRUPO_GERENCIA) and not env.user.has_group('base.group_system'):
         raise AccessError(mensaje or env._('Solo Gerencia ve los grupos de contactos y las olas de invitación.'))
@@ -73,7 +78,7 @@ def sql_elegible(alias='p', con_empresas=False, sin_deuda=True):
         condiciones.append(
             f"NOT EXISTS (SELECT 1 FROM account_move d WHERE d.commercial_partner_id = {alias}.id "
             f"AND d.move_type = 'out_invoice' AND d.state = 'posted' AND d.payment_state IN ('not_paid', 'partial') "
-            f"AND d.amount_residual > 0 AND d.invoice_date_due < CURRENT_DATE)")
+            f"AND d.amount_residual > 0 AND d.invoice_date_due < {HOY_EN_PANAMA})")
     return ' AND '.join(condiciones)
 
 
