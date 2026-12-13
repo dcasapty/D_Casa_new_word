@@ -38,8 +38,12 @@ pie de página que no se corta y tipografía de marca alojada en el módulo.
   como siempre). El equipo lo escanea y se abre ese documento en el sistema, si tiene permiso para verlo.
 * «Mostrar el código público de los productos…» (apagado de fábrica): la columna «Código» de la factura, la cotización
   y la nota de entrega muestra DC-K7M4PX en lugar de la referencia del proveedor.
+* El envío no cuenta para la comisión ni para la meta (decisión del dueño, 2026-12-12; docs/ENVIO_Y_COMISION.md): la
+  fecha desde la que rige vive en Ventas › Configuración › Envío y comisión (solo Gerencia y administradores, con su
+  historial; de fábrica 2027-01-01, vacía = el envío cuenta como siempre) y la definición de qué línea es envío la leen
+  el bono por meta, la Zona de Ataque, el programa de vendedores y la comisión del sitio web.
 """,
-    'version': '19.0.2.5.0',
+    'version': '19.0.2.6.0',
     'category': 'Accounting/Accounting',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -56,10 +60,12 @@ pie de página que no se corta y tipografía de marca alojada en el módulo.
         'views/res_company_views.xml',
         'views/paquete_views.xml',
         'views/abono_views.xml',
+        'views/envio_regla_views.xml',
         'data/report_layout_data.xml',
         'data/paperformat_data.xml',
         'data/product_data.xml',
         'data/textos_data.xml',
+        'data/envio_regla_data.xml',
     ],
     'assets': {
         'web.report_assets_common': [

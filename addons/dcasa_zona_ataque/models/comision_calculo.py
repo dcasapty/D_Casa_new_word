@@ -7,6 +7,9 @@
   ``calculo`` y una devolución las usa tal cual (lo ya acreditado no se recalcula con cifras nuevas).
 * Una devolución o una venta que se deshace resta con ASIENTOS CONTRARIOS por la diferencia (idempotente: correrlo dos
   veces no asienta nada nuevo).
+* La base es ``_comision_base_centavos``: la venta neta sin ITBMS, sin el envío cuando ya no cuenta (decisión del
+  dueño, 2026-12-12; ``dcasa.envio.regla``) y con las devoluciones restadas. Antes de esa fecha, y sin regla, es
+  exactamente lo que era: ``neto_final_centavos``.
 * La comisión de la Zona es ADITIVA (decisión del dueño, 2026-12-12): no se le quita nada a la vendedora. Este módulo NO
   toca ``dcasa.vend.movimiento`` (sus puntos), su bono por meta ni la comisión del sitio web, y ya no calcula «lo que
   le queda a la vendedora» (``vendedora_parte_centavos`` queda en cero)."""
@@ -56,14 +59,19 @@ class ZaAtribucionComision(models.Model):
             venta.write({'comision_estado': 'descartado'})
             return True
         reglas = self.env['dcasa.za.comision.reglas']._reglas_de(self._cuando_rige(venta))
-        resultado = CR.calcular(venta.neto_final_centavos, venta.canal_de_compra, reglas)
+        base = venta._comision_base_centavos()
+        resultado = CR.calcular(base, venta.canal_de_compra, reglas)
         estado = resultado['resultado']
         if estado == 'calculada' and not venta.persona_id:
             estado = 'sin-persona'
         venta.write({
             'comision_estado': estado,
             'calculo': {'version': reglas['numero'], 'version_id': reglas['id'], 'reglas': {
-                k: reglas[k] for k in CR.LLAVES_DE_REGLAS}, 'canal': venta.canal_de_compra, 'resultado': resultado}})
+                k: reglas[k] for k in CR.LLAVES_DE_REGLAS}, 'canal': venta.canal_de_compra, 'resultado': resultado,
+                # Cómo se armó la base (para la contadora): el envío que no contó ya viene restado de ``base``.
+                'base': {'neto': venta.neto_centavos, 'envio_fuera': venta.envio_centavos,
+                         'devuelto': venta.devuelto_centavos, 'devuelto_envio': venta.devuelto_envio_centavos,
+                         'comision': base}}})
         if estado == 'calculada':
             venta._asentar_diferencias(self.env._('Venta %s', venta.name))
         return True
@@ -80,7 +88,8 @@ class ZaAtribucionComision(models.Model):
         if anulada:
             objetivo = {'zona': 0, 'bono': 0}   # anular = devolver todo lo acreditado, con cualquier cifra
         elif 'tienda_pct' in reglas:
-            objetivo = CR.calcular(venta.neto_final_centavos, calculo.get('canal') or venta.canal_de_compra, reglas)
+            objetivo = CR.calcular(venta._comision_base_centavos(), calculo.get('canal') or venta.canal_de_compra,
+                                   reglas)
         else:
             # Una venta calculada con el reparto de antes del 2026-12-12 (no hay ninguna en producción: nadie puso
             # cifras): no se recalcula con la fórmula nueva; se avisa para que Gerencia la ajuste a mano.

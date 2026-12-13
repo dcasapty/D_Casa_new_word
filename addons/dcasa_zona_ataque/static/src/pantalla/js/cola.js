@@ -9,7 +9,7 @@ const FILTRO = Object.fromEntries(FILTROS.map((f) => [f.clave, f]));
 
 export class ZaTarjeta extends Component {
     static template = "dcasa_zona_ataque.Tarjeta";
-    static props = ["caso", "abierta", "nuevo", "maxPuntuacion", "alAbrir"];
+    static props = ["caso", "abierta", "nuevo", "maxPuntuacion", "alAbrir", "alDescartar"];
 
     setup() {
         this.za = useState(useEnv().za);
@@ -85,12 +85,17 @@ export class ZaTarjeta extends Component {
     abrir() {
         this.props.alAbrir(this.caso.id);
     }
+
+    /** «Descartar» sin abrir primero el chat: abre la ficha con los motivos a la vista. */
+    descartar() {
+        this.props.alDescartar(this.caso.id);
+    }
 }
 
 export class ZaCola extends Component {
     static template = "dcasa_zona_ataque.Cola";
     static components = { ZaTarjeta };
-    static props = { alAbrir: Function };
+    static props = { alAbrir: Function, alDescartar: Function };
 
     setup() {
         this.za = useState(useEnv().za);

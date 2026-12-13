@@ -37,8 +37,8 @@ Nada de esto lo puede hacer el sistema por ella: son sus cuentas de Google.
 6. **Vincular Search Console** (para ver con qué búsquedas de Google llegan): en Analytics › Administrar › Vinculaciones de
    productos › **Vinculación de Search Console**. Pide que dcasapty.com esté verificado en
    <https://search.google.com/search-console> con la misma cuenta de Google (si aún no está, se verifica con un registro
-   TXT en el DNS de Cloudflare; avísanos y lo hacemos juntos). La verificación de Search Console por etiqueta que trae
-   Odoo (Ajustes › Sitio web) tampoco se ve en D'CASA: no se usa.
+   TXT en el DNS de Cloudflare, o pegando el nombre del archivo de verificación en la misma pantalla de Google Analytics del
+   sitio: paso a paso en [SEO.md](SEO.md) › «Cómo verificar el sitio en Search Console»).
 7. Cuando ya salgan datos: en Administrar › Eventos, marcar como **evento clave** `whatsapp_click` (el toque al botón
    «Escríbenos por WhatsApp») y `purchase` (compra en la tienda).
 8. **Antes de pegar el ID**: que el abogado vea el texto de abajo («Qué dirá la política de privacidad»), porque aparece
@@ -85,7 +85,8 @@ mensaje claro: un contenedor de Tag Manager puede cargar cualquier etiqueta de t
 |---|---|---|
 | `page_view` | `gtag('config')` al cargar cada página | lo normal de Google (dirección de la página y de dónde llegó) |
 | `whatsapp_click` | `analitica.js`, al tocar un botón de WhatsApp (`wa.me`, `api.whatsapp.com/send`, `/whatsapp`) | nada (solo `transport_type: beacon`) |
-| `view_item`, `add_to_cart`, `purchase` y páginas virtuales `/stats/ecom/…` | **Odoo** (módulo `website_sale`, `static/src/interactions/tracking.js`), solo cuando `gtag` existe, o sea con las cookies aceptadas | producto, categoría, precio sin ITBMS, moneda y cantidad; la compra: número interno del pedido, total, ITBMS, moneda y productos. Nunca nombre, correo ni celular |
+| `view_item`, `add_to_cart` (ficha y catálogo), `purchase` y páginas virtuales `/stats/ecom/…` | **Odoo** (módulo `website_sale`, `static/src/interactions/tracking.js`), solo cuando `gtag` existe, o sea con las cookies aceptadas | producto (**código público**, nombre en formato título, categoría), precio sin ITBMS, moneda y cantidad; la compra: **número del pedido**, ventas sin ITBMS ni envío (con `tax` y `shipping` aparte), moneda y productos. Nunca nombre, correo ni celular. Ajustes de D'CASA: [SEO.md](SEO.md) › «Qué se mide» |
+| `add_to_cart` (un clic de la portada y de la campaña) y `begin_checkout` («Ir a pagar») | `analitica.js` (desde 2026-12-12) | los productos del formulario o del carrito, con los mismos códigos; si la persona aún no eligió cookies, esperan y salen al aceptar |
 | Medición mejorada (clics de salida, búsqueda, formularios, descargas) | Google, si la dueña la deja encendida | no lee lo que escribes en los formularios |
 
 **Ojo con `purchase`:** Odoo lo manda al llegar a la página de confirmación del pedido, no cuando la factura queda pagada.

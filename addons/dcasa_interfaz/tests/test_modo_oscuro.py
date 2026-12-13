@@ -1,13 +1,13 @@
-"""El modo oscuro del panel: lo enciende cada persona (cookie ``color_scheme``) y el claro no cambia.
+"""El modo oscuro del panel: lo pide la cookie ``color_scheme=dark`` (o, desde 2026-12-12, la elección y la hora de cada
+persona: ver ``test_tema_horario.py``) y el claro no cambia.
 
-Tres cosas se cuidan aquí:
+Estas pruebas cuidan tres cosas y NO dependen de la hora ni del tema por horario (lo apagan en ``setUp``):
 
-* **El servidor** entrega la hoja oscura solo con la cookie exacta ``dark``; sin cookie o con cualquier otro valor,
-  la clara.
+* **El servidor** entrega la hoja oscura con la cookie exacta ``dark``; sin cookie o con cualquier otro valor, la clara.
 * **Las hojas compilan** (un error de SCSS deja todo el panel sin estilos) y **nada oscuro entra en la hoja clara**:
   todo lo oscuro vive en ``static/src/oscuro/`` y solo se nombra en los paquetes ``*_dark`` del manifest.
 * **En el navegador**: con la cookie, fondo oscuro y letra clara en el Inicio, una lista y un formulario; sin ella, como
-  siempre; y el interruptor del menú de usuario guarda la cookie y recarga.
+  siempre. (El menú «Tema» y el aviso del cambio de hora viven en ``test_tema_horario.py``.)
 """
 import glob
 import os
@@ -212,6 +212,11 @@ class TestModoOscuroPaquetes(TransactionCase):
 class TestModoOscuroServidor(HttpCase):
     """Qué hoja enlaza el panel según la cookie, y que las dos compilan."""
 
+    def setUp(self):
+        super().setUp()
+        # El tema por horario (models/tema.py) ya tiene sus pruebas; aquí manda la cookie y nada más.
+        self.env['dcasa.tema.ajuste'].sudo().search([]).write({'horario_activo': False})
+
     def hojas(self, cookies=None):
         self.authenticate('admin', 'admin')
         html = self.url_open('/odoo', cookies=cookies).text
@@ -262,6 +267,29 @@ class TestModoOscuroServidor(HttpCase):
                          'dcasa_interfaz/static/src/oscuro/ (relleno: var(--dc-relleno) con var(--dc-en-relleno)):\n'
                          + '\n'.join(malos[:40]))
 
+    def test_de_noche_el_amarillo_va_sobre_marino_no_sobre_gris(self):
+        """Regla de marca: el amarillo solo va sobre azul o azul marino (de día, el blanco no lo toca; de noche, tampoco
+        el gris). Las insignias que de día eran amarillas sobre una cabeza azul pasan, de noche, a letra amarilla sobre
+        marino (``oscuro/solo_sobre_azul.dark.scss``). Se mira el CSS ya compilado: la última regla de cada selector."""
+        de_noche = self.hojas({'color_scheme': 'dark'})
+        css = re.sub(r'/\*.*?\*/', '', self.url_open(next(e for e in de_noche if 'assets_web_dark' in e)).text,
+                     flags=re.S)
+        ultima = {}
+        for selectores, cuerpo in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+            for selector in (trozo.strip() for trozo in selectores.split(',')):
+                ultima[selector] = cuerpo
+        insignias = (
+            '.o_dcasa_atajo_cuenta', '.o_dcasa_lista_numero', '.o_dcasa_envios .o_de_ficha',
+            '.o_dcasa_envios .o_de_aviso_chip', '.o_dcasa_envios_tarifa .o_dcasa_envios_aviso_chip',
+            '.o_sofia .o_sofia_avatar', '.o_sofia .o_sofia_al_dia_icono',
+            '.o_sofia .o_sofia_resumen .o_sofia_r3 strong',
+            '.o_dcasa_atender .o_da_repetidas_chip')
+        for selector in insignias:
+            self.assertIn(selector, ultima, f'{selector}: ya no tiene regla en la hoja oscura')
+            cuerpo = re.sub(r'\s+', ' ', ultima[selector])
+            self.assertRegex(cuerpo, r'background: #1A2440', f'{selector}: de noche va sobre marino, no sobre amarillo')
+            self.assertIn('color: var(--dc-amarillo)', cuerpo, selector)
+
     def test_la_red_de_los_pares_atrapa_un_relleno_sin_version_de_noche(self):
         """La red de arriba, probada con dos reglas de mentira sobre los colores de noche de verdad."""
         with open(file_path(f'{CARPETA_OSCURA}/tokens.dark.scss'), encoding='utf-8') as archivo:
@@ -285,6 +313,8 @@ class TestModoOscuroEnElNavegador(HttpCase):
                                       groups='base.group_user,sales_team.group_sale_salesman')
         cls.cliente = cls.env['res.partner'].create({'name': 'Cliente de noche'})
         cls.cotizacion = cls.env['sale.order'].create({'partner_id': cls.cliente.id, 'user_id': cls.vendedora.id})
+        # El tema por horario (models/tema.py) ya tiene sus pruebas; aquí manda la cookie y nada más.
+        cls.env['dcasa.tema.ajuste'].sudo().search([]).write({'horario_activo': False})
 
     def probar(self, ruta, cuerpo, oscuro):
         if os.environ.get('DCASA_SIN_NAVEGADOR'):
@@ -347,53 +377,3 @@ class TestModoOscuroEnElNavegador(HttpCase):
     def test_sin_cookie_el_formulario_sale_claro_como_siempre(self):
         self.probar(f'/odoo/action-sale.action_quotations_with_onboarding/{self.cotizacion.id}', self.FORMULARIO,
                     oscuro=False)
-
-    def test_el_interruptor_guarda_la_cookie_y_recarga(self):
-        """Menú de usuario › «Modo oscuro»: apagado al entrar; al tocarlo guarda ``color_scheme=dark`` para todo el
-        sitio y recarga; al tocarlo otra vez, ``light``. (La recarga se cambia por una marca para que la prueba no se
-        pierda.)"""
-        if os.environ.get('DCASA_SIN_NAVEGADOR'):
-            self.skipTest('sin navegador')
-        codigo = '(async () => {' + ESPERAR_JS + r"""
-            const galleta = () => (document.cookie.split('; ').find((c) => c.startsWith('color_scheme=')) || '')
-                .split('=')[1] || '';
-            const { modoOscuro } = odoo.loader.modules.get('@dcasa_interfaz/js/modo_oscuro');
-            const FILA = '.dropdown-item[data-menu="dcasa_modo_oscuro"]';
-            let recargas = 0;
-            modoOscuro.recargar = () => { recargas += 1; };
-            const abrir = async () => {
-                (await esperar(() => document.querySelector('.o_user_menu button'), 'el menú de usuario')).click();
-                return esperar(() => document.querySelector(FILA), 'el interruptor');
-            };
-            let fila = await abrir();
-            igual(fila.textContent.trim(), 'Modo oscuro', 'el nombre del interruptor');
-            const casilla = () => document.querySelector(FILA + ' input[type="checkbox"]');
-            if (!casilla() || casilla().checked) { throw new Error('el interruptor debe verse apagado en claro'); }
-            igual(galleta(), '', 'sin tocar nada no hay cookie');
-            fila.click();
-            await esperar(() => recargas >= 1, 'la recarga tras encender');
-            igual(galleta(), 'dark', 'la cookie tras encender');
-            recargas = 0;
-            // Ya «encendido» (la cookie manda): el menú lo muestra prendido y al tocarlo vuelve a claro.
-            if (document.querySelector(FILA)) { document.body.click(); }
-            await esperar(() => !document.querySelector(FILA), 'que cierre el menú');
-            fila = await abrir();
-            if (!casilla().checked) { throw new Error('con la cookie en dark debe verse encendido'); }
-            fila.click();
-            await esperar(() => recargas >= 1, 'la recarga tras apagar');
-            igual(galleta(), 'light', 'la cookie tras apagar');
-            console.log('test successful');
-        })();"""
-        self.browser_js('/odoo/action-dcasa_interfaz.action_dcasa_inicio', codigo, login='vendedora_noche')
-
-    def test_el_codigo_del_interruptor(self):
-        """Sin navegador: lo que dice el código (un año, para todo el sitio, y en el menú de la persona)."""
-        with open(file_path('dcasa_interfaz/static/src/js/modo_oscuro.js'), encoding='utf-8') as archivo:
-            js = archivo.read()
-        self.assertIn('registry.category("user_menuitems").add("dcasa_modo_oscuro"', js)
-        self.assertIn('type: "switch"', js)
-        self.assertIn('cookie.set(COOKIE, oscuro ? "dark" : "light")', js)   # cookie.set: path=/ y un año por defecto
-        with open(file_path('web/static/src/core/browser/cookie.js'), encoding='utf-8') as archivo:
-            galletas = archivo.read()
-        self.assertIn('const COOKIE_TTL = 24 * 60 * 60 * 365;', galletas)
-        self.assertIn('"path=/"', galletas)

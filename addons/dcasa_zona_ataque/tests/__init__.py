@@ -76,7 +76,12 @@ from . import test_firma_sin_asistentes
 from . import test_plantillas_oficiales
 from . import test_web_pago_aviso
 from . import test_cola_rendimiento
+from . import test_cola_orden_estable
 from . import test_cola_ya_escritos
 from . import test_ventana_reglas
 from . import test_ventana
 from . import test_ventana_navegador
+from . import test_migracion_vigencia
+from . import test_ventana_filtro
+from . import test_descarte_cotizaciones
+from . import test_comision_sin_envio

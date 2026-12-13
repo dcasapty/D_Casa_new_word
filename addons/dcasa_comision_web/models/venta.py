@@ -463,7 +463,13 @@ class DcasaWebVenta(models.Model):
             reglas = venta.reglas_id
             if not reglas:
                 continue
-            base = calculo.base_de_la_venta(c, reglas._opciones())
+            opciones = reglas._opciones()
+            if self.env['dcasa.envio.regla']._envio_fuera(venta.company_id, venta.fecha_cobro):
+                # Decisión del dueño (2026-12-12): desde la fecha de Ventas › Configuración › Envío y comisión el envío
+                # no cuenta para ninguna comisión, diga lo que diga la casilla de la versión. Se mira el día del cobro
+                # de esta venta (fijo): una nota de crédito sigue la misma regla que la venta que corrige.
+                opciones = {**opciones, 'base_envio': 'sin'}
+            base = calculo.base_de_la_venta(c, opciones)
             self._escribir_si_cambio(venta, {'base_centavos': base})
             debe = calculo.porcentaje_de(base, reglas.porcentaje) if pagada else 0
             partes = calculo.repartir(debe, [(r.empleado_id.id, r.porcentaje) for r in reglas.reparto_ids])

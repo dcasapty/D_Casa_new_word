@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ===================================================================
+         SEO técnico (docs/SEO.md). Nada de esto se ve en pantalla: es lo que Google y WhatsApp leen del <head>.
+
+         website.layout arma, para cada página:
+           · meta_description: de la propia página (SEO del editor) o de la variable «website_meta_description»; la
+             variable «meta_description» que ponen las plantillas hijas (Visítanos, privacidad, buscar con foto…) la
+             PISA y no sale: esas páginas se quedaban sin descripción.
+           · og:title / twitter:title con el NOMBRE DE LA VISTA («D'CASA: página Visítanos», «Products») y ningún
+             og:description.
+         Aquí se rescata lo que la página ya dice (models/seo.py, website._dcasa_meta_social).
+         =================================================================== -->
+    <template id="layout_seo_descripcion" inherit_id="website.layout" name="D'CASA: descripción que dice cada página">
+        <!-- Antes de que Odoo la recalcule, se guarda la que puso la plantilla hija. -->
+        <xpath expr="//t[@t-set='meta_description']" position="before">
+            <t t-set="dcasa_descripcion_hija" t-value="meta_description"/>
+        </xpath>
+        <!-- Si ni el editor ni «website_meta_description» dijeron nada, vale la de la plantilla. -->
+        <xpath expr="//t[@t-set='meta_description']" position="after">
+            <t t-if="not meta_description and dcasa_descripcion_hija" t-set="meta_description"
+               t-value="dcasa_descripcion_hija"/>
+        </xpath>
+        <!-- Título y descripción al compartir (WhatsApp, Facebook, X). -->
+        <xpath expr="//t[@t-set='opengraph_meta']" position="after">
+            <t t-if="opengraph_meta" t-set="opengraph_meta"
+               t-value="website._dcasa_meta_social(opengraph_meta, seo_object, title, meta_description or website_meta_description)"/>
+        </xpath>
+        <xpath expr="//t[@t-set='twitter_meta']" position="after">
+            <t t-if="twitter_meta" t-set="twitter_meta"
+               t-value="website._dcasa_meta_social(twitter_meta, seo_object, title, meta_description or website_meta_description)"/>
+        </xpath>
+    </template>
+
+    <!-- «WebSite» en la portada: el nombre del sitio como Google lo muestra en los resultados (junto al ícono). Solo
+         el nombre y la dirección reales (website._dcasa_json_ld_sitio); sin dirección pública, nada. -->
+    <template id="layout_json_ld_sitio" inherit_id="website.layout" name="D'CASA: nombre del sitio para Google">
+        <xpath expr="//head" position="inside">
+            <script t-if="website and request and request.httprequest.path in ('/', website.homepage_url or '/') and website._dcasa_json_ld_sitio()"
+                    type="application/ld+json" t-out="website._dcasa_json_ld_sitio()"/>
+        </xpath>
+    </template>
+</odoo>

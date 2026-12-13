@@ -44,6 +44,22 @@ class TestAjustes(CorreoCase):
         with patch.dict(os.environ, {'DCASA_ENTORNO': 'staging'}):
             self.assertIn('Staging: nunca se envía a clientes', self.ajustes().dcasa_correo_estado)
 
+    def test_el_logo_dentro_del_correo_viene_apagado_y_se_enciende_desde_ajustes(self):
+        ajustes = self.ajustes()
+        self.assertFalse(ajustes.dcasa_correo_logo_incrustado, 'De fábrica el logo solo va enlazado, como siempre')
+        self.assertFalse(self.env['dcasa.correo']._config()['logo_incrustado'])
+        ajustes.dcasa_correo_logo_incrustado = True
+        ajustes.execute()
+        self.assertTrue(self.env['dcasa.correo']._config()['logo_incrustado'])
+        self.assertTrue(self.ajustes().dcasa_correo_logo_incrustado)
+        self.con_clave()
+        self.assertTrue(self.env['dcasa.correo']._sesion().logo, 'Con el ajuste, la sesión de Resend lleva el logo')
+        ajustes = self.ajustes()
+        ajustes.dcasa_correo_logo_incrustado = False
+        ajustes.execute()
+        self.assertFalse(self.env['dcasa.correo']._config()['logo_incrustado'])
+        self.assertIsNone(self.env['dcasa.correo']._sesion().logo)
+
     def test_vienen_apagados_con_la_factura_y_la_bienvenida_listas(self):
         ajustes = self.ajustes()
         self.assertFalse(ajustes.dcasa_correo_a_clientes)

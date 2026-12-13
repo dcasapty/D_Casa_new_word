@@ -39,3 +39,4 @@ from . import test_existencias_variante_brian
 from . import test_chat_interno_brian
 from . import test_choferes_brian
 from . import test_limite_acciones
+from . import test_migracion_cifras

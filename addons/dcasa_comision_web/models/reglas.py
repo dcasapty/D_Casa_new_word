@@ -101,7 +101,12 @@ class DcasaWebReglas(models.Model):
                                       help='Cada cuánto se anota la tarifa fija: el primer día de cada mes, de cada '
                                            'quincena (días 1 y 16) o de cada semana (lunes).')
     base_itbms = fields.Selection(ITBMS, 'ITBMS', required=True, default='sin')
-    base_envio = fields.Selection(ENVIO, 'Envío', required=True, default='sin')
+    base_envio = fields.Selection(
+        ENVIO, 'Envío', required=True, default='sin',
+        help='Si el cobro de envío entra en la base de la comisión. OJO: desde la fecha que fija Gerencia en Ventas › '
+             'Configuración › Envío y comisión (decisión del dueño, 2026-12-12) el envío NO cuenta para ninguna '
+             'comisión, y esa decisión manda sobre esta casilla (por el día del cobro de cada venta). Antes de esa '
+             'fecha, y si Gerencia la deja vacía, vale lo que diga esta casilla.')
     base_descuentos = fields.Selection(DESCUENTOS, 'Descuentos', required=True, default='despues')
     base_devoluciones = fields.Selection(DEVOLUCIONES, 'Devoluciones', required=True, default='resta')
     base_pasarela = fields.Selection(PASARELA, 'Comisión de la pasarela', required=True, default='no_resta')

@@ -88,7 +88,13 @@ class TestBrianConversaciones(CotizarCase):
         self.assertNotIn('facturado_por_la_zona', ultimo, 'la Zona solo la ve Gerencia')
         self.assertIn('no es la suma de los días', por_dia['nota'])
         meses = self.brian(self.vendedora, 'resumen_de_conversaciones', {'periodo': '12_meses', 'por_dia': True})
-        self.assertEqual((meses['por_dia']['agrupado_por'], len(meses['por_dia']['filas'])), ('mes', 13))
+        # «12 meses» = los últimos 365 días: toca 13 meses del calendario, salvo cuando el primer día cae en el día 1
+        # de un mes (el 31 de dic., por ejemplo, empieza el 1 de ene. del año anterior y toca solo 12). La cuenta sale
+        # de la fecha de hoy, no de un 13 fijo: así la prueba no falla esos días del año.
+        desde = hoy - timedelta(days=364)
+        esperados = (hoy.year - desde.year) * 12 + hoy.month - desde.month + 1
+        self.assertIn(esperados, (12, 13))
+        self.assertEqual((meses['por_dia']['agrupado_por'], len(meses['por_dia']['filas'])), ('mes', esperados))
 
     def test_el_resumen_con_un_periodo_que_no_se_puede_mirar_lo_explica(self):
         for argumentos, texto in (({'desde': '01/01/2020'}, '366 días'),
@@ -126,6 +132,7 @@ class TestBrianConversaciones(CotizarCase):
         self.assertIn('apagado', datos['nota'])
 
     def test_cotizaciones_que_vencen_solo_las_que_se_cancelan_solas(self):
+        self.ajustes.cotizacion_dias_abierta = 3   # de fábrica son 15 desde el 12 dic; la prueba mira una ventana de 3
         web = self.env['sale.order'].create({
             'partner_id': self.conv.partner_id.id, 'website_id': self.env['website'].search([], limit=1).id,
             'order_line': [(0, 0, {'product_id': self.cama.product_variant_id.id, 'product_uom_qty': 1})]})

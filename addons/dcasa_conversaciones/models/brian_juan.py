@@ -5,8 +5,8 @@ solo las ve y las ejecuta el usuario técnico ``juan`` (sin los grupos internos)
 auditada en ``brian.accion`` (herramienta, canal ``juan``, argumentos, resultado, conversación).
 
 * **El PIN nunca se guarda**: ``registrar`` reemplaza los argumentos secretos por ``***`` en la auditoría.
-* **Límite por minuto**: el de Brian (30) es por usuario, y ``juan`` es UN usuario para todos los clientes;
-  tendría 30 acciones por minuto entre todos. Para él se usa un tope propio (parámetro
+* **Límite por minuto**: el de Brian (60) es por usuario, y ``juan`` es UN usuario para todos los clientes;
+  tendría 60 acciones por minuto entre todos. Para él se usa un tope propio (parámetro
   ``dcasa_conversaciones.herramientas_por_minuto``, 240 por defecto).
 """
 from odoo import api, fields, models

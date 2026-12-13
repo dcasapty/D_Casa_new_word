@@ -42,10 +42,16 @@ Sitio web de D'CASA sobre el constructor de sitios y el eCommerce de Odoo:
   ventas te contactará» en el paso de entrega, el pago, la confirmación, el correo de confirmación y Mi cuenta; solo con
   entrega a domicilio. Un ajuste del sitio, vacío = no se muestra (models/plazo_entrega.py).
 
+* SEO técnico y medición (auditoría 2026-12-12, docs/SEO.md): título y descripción propios en cada página y al
+  compartir, ``noindex`` del carrito y el pago, sitemap con fecha, datos estructurados (Organización, tienda, sitio,
+  producto; la disponibilidad solo con su ajuste), ``/website/info`` solo para el personal, Search Console y los
+  eventos de compra de Google Analytics 4 (``begin_checkout``, ``add_to_cart`` de un clic, ``purchase`` sin ITBMS),
+  en Ajustes › Google Analytics.
+
 Todo el contenido de las páginas es editable con el constructor de Odoo
 (Sitio web > Editar), sin programador.
 """,
-    'version': '19.0.1.19.0',
+    'version': '19.0.1.20.0',
     'category': 'Website/Website',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -70,6 +76,9 @@ Todo el contenido de las páginas es editable con el constructor de Odoo
         'views/legal_templates.xml',
         'views/analitica_templates.xml',
         'views/analitica_ajustes_views.xml',
+        'views/analitica_eventos_templates.xml',
+        'views/seo_ajustes_views.xml',
+        'views/seo_templates.xml',
         'data/website_menu_data.xml',
         'data/tienda_data.xml',
         'data/plazo_entrega_data.xml',

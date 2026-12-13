@@ -90,15 +90,18 @@ def mejor_respuesta(pregunta, candidatos, largo_minimo=25):
     return mejor
 
 
-_CORREO = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
-_NUMERO_LARGO = re.compile(r'(?<!\d)\+?\d(?:[\s().-]?\d){6,}(?!\d)')
+# La regla de «qué es un correo y qué es un número largo (celular, cédula, cuenta)» vive solo aquí: también la usa
+# ``brian_conversaciones.texto_ajeno`` (lo que se le muestra a un agente). Siete dígitos o más, con un separador a lo
+# sumo entre cada par.
+CORREO = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
+NUMERO_LARGO = re.compile(r'(?<!\d)\+?\d(?:[\s().-]?\d){6,}(?!\d)')
 
 
 def limpiar_respuesta(texto, largo=800):
     """Lo que una vendedora le escribió a un cliente, listo para volverse una entrada de conocimiento: sin correos ni
     números largos (celulares, cédulas, cuentas), con los espacios arreglados y recortado en una oración si es largo."""
-    limpio = _CORREO.sub('[correo]', texto or '')
-    limpio = _NUMERO_LARGO.sub('[número]', limpio)
+    limpio = CORREO.sub('[correo]', texto or '')
+    limpio = NUMERO_LARGO.sub('[número]', limpio)
     limpio = re.sub(r'[ \t]+', ' ', limpio)
     limpio = re.sub(r'\n{3,}', '\n\n', limpio).strip()
     if len(limpio) > largo:

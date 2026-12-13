@@ -187,9 +187,9 @@ class TestElResumenDeLoQueEsperaPermiso(AgenteZaCase):
         resultado = self.correr(self.agente_zona, 'descartar_lead', {'caso_id': self.caso.id, 'motivo': 'otro'})
         self.assertEqual(resultado['resumen'], (
             '🤖 El agente «Hark Zona» te pide permiso para descartar a Tomás Arosemena de la cola (motivo: otro). Si '
-            'lo permites, se cierra su caso, se cancela lo que estaba programado y Juan deja de seguirlo. Te lo '
-            'pregunto porque el agente acaba de leer mensajes de clientes y, después de eso, nada se hace sin tu '
-            'visto bueno.'))
+            'lo permites, se cierra su caso, se cancela lo que estaba programado, se anulan sus cotizaciones abiertas '
+            'sin pagar y Juan deja de seguirlo. Te lo pregunto porque el agente acaba de leer mensajes de clientes y, '
+            'después de eso, nada se hace sin tu visto bueno.'))
         texto = resultado['resumen']
         for sobra in ('Caso id', 'Motivo:', '•', 'Brian', 'acabo de'):
             self.assertNotIn(sobra, texto)

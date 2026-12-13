@@ -6,7 +6,9 @@ vienen VACÍAS.
 
 DECISIÓN DEL DUEÑO (2026-12-12; reemplaza el reparto de la dueña del 2026-12-06): la comisión de la Zona es ADITIVA y
 la paga la empresa; NO se le quita a ninguna vendedora (su comisión, su bono por meta y sus puntos no cambian). Dos
-porcentajes DIRECTOS de la venta neta (sin ITBMS, con el flete, con las devoluciones ya restadas):
+porcentajes DIRECTOS de la venta neta (sin ITBMS, con las devoluciones ya restadas y, hasta la fecha que fija
+Gerencia, con el flete: el dueño decidió el 2026-12-12 que desde esa fecha el envío NO cuenta, ver
+``dcasa_invoice.models.envio_comision``; este módulo recibe la base ya armada):
 
 * ``comision_pct``: la venta que la Zona CERRÓ por el chat y cuyo pago se validó en la Zona (canal ``chat``);
 * ``tienda_pct``: la venta en TIENDA de un cliente al que la Zona le escribió ANTES de pagar (canal ``tienda``; la

@@ -30,7 +30,7 @@ Según `docs/auditoria/ronda3/cf-plataforma.md` (precios oficiales de Cloudflare
 |---|---|
 | Producción: plan Workers Paid ($5) + contenedor **a la medida: 1 vCPU, 4 GiB, 8 GB** (desde 2026-12-08; antes `standard-1`, ½ vCPU, con la misma memoria y disco, así que el costo fijo no cambió) encendido 24/7 | **≈ $31** el contenedor, según ese comentario (la memoria se cobra reservada; la CPU, por uso). Odoo y PostgreSQL en `basic` (1 GiB) iban justos y el panel lento |
 | Respaldos y adjuntos en R2 | $0 mientras todo quepa en los 10 GB gratis (hoy la base pesa unos cientos de MB; las fotos y PDF van aparte, en `adjuntos/`, sin copias repetidas en cada respaldo) |
-| Staging (entorno de prueba) | contenedor `basic` (1 GiB). Hoy está configurado **24/7** como producción (`ODOO_DORMIR_TRAS` vacío en `edge/wrangler.jsonc`); con `"1h"` se dormiría tras una hora sin visitas y costaría menos |
+| Staging (entorno de prueba) | contenedor `basic` (1 GiB). Desde 2026-12-12 **duerme tras 30 minutos sin visitas** (`ODOO_DORMIR_TRAS` = `"30m"` en `env.staging` de `edge/wrangler.jsonc`) y cuesta menos; producción sigue 24/7 |
 | Brian (inteligencia artificial) | aparte: lo que consuma el proveedor de IA |
 
 Revisar la factura real el primer mes (panel de Cloudflare → *Billing*) y compararla con esta tabla.
@@ -127,11 +127,10 @@ tocar nada y dice qué falta.
    de staging.
 5. Comprobar: portada, `/shop`, `/socios`, entrar al backend.
 
-Hoy staging está configurado **24/7**, igual que producción (`ODOO_DORMIR_TRAS` vacío en los dos entornos de
-`edge/wrangler.jsonc`). Si se pone `"1h"`, se duerme tras una hora sin visitas; la siguiente visita lo despierta
-(muestra «estamos arrancando» unos segundos) y **restaura la base desde R2**: cada despertar es un pequeño simulacro, y
-mientras duerme no corre nada. Aun con 24/7, el despliegue a staging del CI lo ha encontrado apagado varias veces
-(CONTEXTO_AGENTICO › Despliegue).
+Desde 2026-12-12 staging **duerme tras 30 minutos sin visitas** (`ODOO_DORMIR_TRAS` = `"30m"` en `env.staging` de
+`edge/wrangler.jsonc`); producción sigue 24/7. La siguiente visita lo despierta (muestra «estamos arrancando» unos
+segundos) y **restaura la base desde R2**: cada despertar es un pequeño simulacro, y mientras duerme no corre nada. El
+despliegue a staging del CI lo despierta y espera a que el sitio esté sano (CONTEXTO_AGENTICO › Despliegue).
 
 ## Desplegar a producción
 
@@ -432,14 +431,15 @@ Dos acciones planificadas de Odoo (Ajustes → Técnico → Acciones planificada
   `DCASA_LIMPIEZA adjuntos_huerfanos=… bytes_liberados=… correos_fallidos=…`.
 - **Reporte de tamaños** (03:45 Panamá): tamaño de la base, las 10 tablas más grandes, bytes de
   adjuntos por tipo de registro y memoria real del contenedor, en una línea `DCASA_METRICA {…}`.
-  Si la base pasa de **0,7 GB** (o hubo un corte por falta de memoria) deja `DCASA_ALERTA`: es la señal
-  para sacar los archivos a R2 o subir el contenedor de tamaño **antes** de llegar a ~1 GB.
+  Si la base pasa de **4 GB** (la mitad del disco de 8 GB; antes 0,7 GB, de cuando producción era `basic`) o hubo
+  un corte por falta de memoria, deja `DCASA_ALERTA`: es la señal para sacar los archivos a R2 o subir el
+  contenedor de tamaño **antes** de que el disco se llene.
 
 Las dos quedan también en Odoo: Ajustes → Técnico → **Registros** (`dcasa.limpieza`,
 `dcasa.reporte_tamanos`). Umbrales (Ajustes → Técnico → Parámetros del sistema):
 `dcasa.limpieza.adjuntos_dias` (7), `dcasa.limpieza.correos_fallidos_dias` (90),
 `dcasa.limpieza.modelos_protegidos` (vacío: modelos extra que no se tocan, separados por coma),
-`dcasa.reporte.alerta_gb` (0.7). Lo que Odoo ya limpia solo (visitantes del sitio a los 60 días,
+`dcasa.reporte.alerta_gb` (4: la mitad del disco de 8 GB; antes 0.7). Lo que Odoo ya limpia solo (visitantes del sitio a los 60 días,
 sesiones a los 7, notificaciones, bus) no se repite.
 
 ### Alertas por Telegram (disco, memoria, base y caídas del contenedor)
@@ -452,7 +452,7 @@ inicios de sesión de administrador). Nada nuevo que crear.
 |---|---|---|---|
 | Disco del contenedor lleno | Odoo, acción planificada «D'CASA: vigilancia de disco, memoria y tamaño de la base» (cada hora) | uso ≥ **80 %** del disco donde viven PostgreSQL y los archivos de Odoo | `DCASA_ALERTA_DISCO_PCT` (parámetro `dcasa.alerta.disco_pct`) |
 | Memoria cerca del límite | ídem | memoria **en uso real** (sin contar la caché de disco, que el kernel libera sola) ≥ **90 %** del límite del contenedor | `DCASA_ALERTA_MEMORIA_PCT` (`dcasa.alerta.memoria_pct`) |
-| La base pesa demasiado | ídem (y el reporte mensual del día 1) | base > **0,7 GB** | `DCASA_ALERTA_BASE_GB` (`dcasa.reporte.alerta_gb`) |
+| La base pesa demasiado | ídem (y el reporte mensual del día 1) | base > **4 GB** (la mitad del disco de 8 GB; decisión del dueño, 2026-12-12) | `DCASA_ALERTA_BASE_GB` (`dcasa.reporte.alerta_gb`) |
 | El kernel mató un proceso por falta de memoria | ídem | cada vez que `oom_kill` sube desde la revisión anterior | — |
 | El contenedor se cayó | El Worker (`contenedor_detenido` con código ≠ 0), porque en ese momento Odoo no está para avisar | cualquier parada con código distinto de 0 (una parada limpia por despliegue no avisa) | `DCASA_ALERTA_TELEGRAM_CHAT`: el **chat_id** de la dueña (lo muestra Brian al vincular). Sin él, queda solo en los logs del Worker |
 | El contenedor no arrancó | El Worker (`arranque_fallido`: no abrió el puerto en 7 min) | cada arranque fallido | ídem |
@@ -463,7 +463,8 @@ Registros queda cada vez), y el Worker manda como mucho un aviso cada 10 min. `D
 apaga los avisos de Odoo (siguen saliendo en el log como `DCASA_ALERTA`). Los umbrales se pueden
 cambiar también en Ajustes → Técnico → Parámetros del sistema, sin desplegar.
 
-Qué hacer al recibir uno: disco o base → sacar adjuntos a R2 (`DCASA_ADJUNTOS=r2`, ya es lo normal) y
+El aviso de la base va en palabras sencillas: qué significa, si es una emergencia o no (según cuánto disco libre queda) y qué
+hacer. Qué hacer al recibir uno: disco o base → sacar adjuntos a R2 (`DCASA_ADJUNTOS=r2`, ya es lo normal) y
 revisar «Depuración y reporte mensual»; memoria u `oom_kill` → mirar `"evento": "memoria"` en los logs del
 contenedor y, si se repite, subir el tipo de instancia (`edge/wrangler.jsonc`); caída → «Si el sitio se
 cae» y revisar la última factura o pedido.

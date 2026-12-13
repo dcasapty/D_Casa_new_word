@@ -549,7 +549,7 @@ Además (issue #25, aprobado por la dueña el 2026-11-07):
   línea) o **Vendedora**. Hay columna, filtros y agrupar en Ventas y Facturación, y el Inicio lo separa (tienda, chatbot y web,
   entregas). Lo que una vendedora le cambie después a una cotización del chatbot no le quita el origen.
 * **Las cotizaciones del chatbot y de la web vencen solas** (decisión de la dueña, 2026-11-03): *Ajustes de Juan › Días que
-  queda abierta una cotización del chatbot o de la web* (**3** por defecto; 0 = nunca; máximo 60). Al crearse quedan «válidas
+  queda abierta una cotización del chatbot o de la web* (**15** por defecto desde el 2026-12-12, eran 3; 0 = nunca; máximo 60). Al crearse quedan «válidas
   hasta» esa fecha (lo dice el PDF) y una acción planificada de cada hora **cancela** (nunca borra) las que pasaron la fecha,
   con una nota. No toca las de las vendedoras, las bloqueadas, las que tienen factura o un pago en curso, los apartados de la
   web (tienen su propio vencimiento) ni las que alguien tocó en las últimas 12 horas. Si una vendedora mueve la fecha, manda la
@@ -735,7 +735,7 @@ Las de ejemplo no llevan cifras ni políticas.
 | Palabras prohibidas | remate, corre, ¡¡, !! |
 | Responsable por defecto / avisos por Telegram | Administrador / todas las vendedoras con Telegram vinculado |
 | Guardar la foto de perfil del cliente | **Encendido** (decisión de la dueña, 2026-10-09). Se apaga en *Privacidad de los clientes* |
-| Días que queda abierta una cotización del chatbot o de la web | 3 (0 = nunca; máximo 60). Ver «Origen y cotizaciones que vencen solas» |
+| Días que queda abierta una cotización del chatbot o de la web | 15 desde el 2026-12-12 (antes 3; 0 = nunca; máximo 60). Ver «Origen y cotizaciones que vencen solas» |
 | Reparto de conversaciones | Nadie (apagado). Días que un cliente sigue con su vendedora: 14 · Recibe solo quien usó el sistema hace poco: 30 min · Pasar a otra si no contesta: 15 min · Máximo de clientes esperándole a la vez: 3. Ver «Trabajo en equipo y reparto» |
 | Comentarios de Instagram y Facebook | **Apagado** (decisión de la dueña, 2026-11-12: «Apagado hasta que lo pruebes»). Al encenderlo: Facebook e Instagram marcados · frase pública «¡Hola! Te escribimos por mensaje directo con los detalles.» · 30 públicas por hora · por persona en 24 h: 1 pública y 3 privadas. Ver «Comentarios de Instagram y Facebook» |
 | Avisar si un cliente espera | 10 minutos |

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cada noche pone al día el grupo de cada ficha (compró, cotizó, solo escribió, sin contacto real). Solo calcula y
+         guarda: no envía nada (2026-12-12, docs/CONTACTOS_LIMPIEZA.md). 08:20 UTC = 3:20 a. m. en Panamá. -->
+    <record id="ir_cron_grupos_contactos" model="ir.cron">
+        <field name="name">Contactos: poner al día los grupos (compró, cotizó, solo escribió)</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_recalcular_grupos()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="(DateTime.now().replace(hour=8, minute=20, second=0) + relativedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="active" eval="True"/>
+    </record>
+
+    <!-- Al instalar o actualizar, calcula una vez (SQL de conjunto, un segundo) para que el tablero no salga en ceros
+         hasta la noche. Solo calcula y guarda: no envía nada. -->
+    <function model="res.partner" name="_cron_recalcular_grupos"/>
+</odoo>

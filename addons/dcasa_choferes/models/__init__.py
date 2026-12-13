@@ -5,3 +5,5 @@ from . import entrega_visible  # noqa: F401
 # «Mandar al chofer» (la Zona o Gerencia manda el pedido listo y pagado; aviso por WhatsApp con un enlace) y su API para
 # la pantalla de la Zona.
 from . import mandar, mandar_zona  # noqa: F401
+# El aviso por correo «tu pedido va en camino» al cliente (por la capa de ``dcasa_correo``) y su gancho en el libro.
+from . import correo_en_camino, correo_ganchos  # noqa: F401

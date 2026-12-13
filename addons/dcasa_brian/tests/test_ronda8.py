@@ -8,7 +8,7 @@ from odoo.addons.dcasa_brian.models import proveedores
 from odoo.addons.dcasa_brian.models.registro import MAX_ARGUMENTOS, MAX_TEXTO_ARGUMENTO, BrianError
 from odoo.tests import tagged
 
-from .common import BrianCase
+from .common import BrianCase, reloj_fijo
 
 
 @tagged('post_install', '-at_install')
@@ -97,6 +97,12 @@ class TestTopesDeGasto(BrianCase):
 
     def setUp(self):
         super().setUp()
+        # «Este mes» se cuenta con el reloj de Python (hora de Panamá) y el gasto lleva ``create_date`` = hora de inicio
+        # de la transacción de la base: con la medianoche del fin de mes entre una y otra la prueba fallaba sin que nada
+        # estuviera roto. Un solo reloj para las dos (``reloj_fijo``).
+        reloj = reloj_fijo()
+        reloj.__enter__()
+        self.addCleanup(reloj.__exit__, None, None, None)
         self.Uso = self.env['brian.uso'].sudo()
         self.parametros = self.env['ir.config_parameter'].sudo()
         # Cuenta limpia: lo que haya gastado la base de pruebas no cuenta.

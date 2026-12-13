@@ -75,7 +75,7 @@
 #   DCASA_ALERTA_TELEGRAM 0 apaga el aviso por Telegram de disco/memoria/base (queda en el log).
 #   DCASA_ALERTA_DISCO_PCT / DCASA_ALERTA_MEMORIA_PCT  % de disco y de memoria real del contenedor
 #                         a partir del cual se avisa (sin variable: 80 y 90, en el módulo).
-#   DCASA_ALERTA_BASE_GB  GB de base a partir de los cuales se avisa (sin variable: 0.7).
+#   DCASA_ALERTA_BASE_GB  GB de base a partir de los cuales se avisa (sin variable: 4).
 #   DCASA_ALERTA_SILENCIO_H  horas sin repetir el mismo aviso por Telegram (sin variable: 24).
 #   ODOO_LOG_LEVEL        nivel de log de Odoo; sin variable: «warn» en producción, «info» en staging.
 #   ODOO_LOG_HANDLER      «logger:NIVEL,…»; por defecto werkzeug a WARNING y las métricas de
@@ -178,7 +178,7 @@ fi
 DB_PORT="${DB_PORT:-5432}"
 DB_SSLMODE="${DB_SSLMODE:-prefer}"
 DB_REINTENTOS="${DB_REINTENTOS:-20}"
-ODOO_MODULES="${ODOO_MODULES:-dcasa_base,dcasa_invoice,dcasa_abonos,dcasa_socios,website_dcasa,dcasa_mi_cuenta,dcasa_catalogo,dcasa_interfaz,dcasa_contabilidad,dcasa_brian,dcasa_sesiones,dcasa_adjuntos_r2,dcasa_tienda_borde,dcasa_seguridad,dcasa_conversaciones,dcasa_nomina,dcasa_contactos,dcasa_consolidacion,dcasa_equipo,dcasa_barras,dcasa_existencias,dcasa_migracion,dcasa_guia,dcasa_correo,dcasa_meta_catalogo,dcasa_meta_eventos,dcasa_marketing,dcasa_sofia,dcasa_envios,dcasa_camila,dcasa_buscar_foto,dcasa_brian_tienda,dcasa_pago_tilopay,dcasa_pago_yappy,dcasa_comision_web,dcasa_ubicacion,dcasa_zona_ataque,dcasa_cuarto,dcasa_choferes,dcasa_choferes_cuentas}"
+ODOO_MODULES="${ODOO_MODULES:-dcasa_base,dcasa_invoice,dcasa_abonos,dcasa_socios,website_dcasa,dcasa_mi_cuenta,dcasa_catalogo,dcasa_interfaz,dcasa_contabilidad,dcasa_brian,dcasa_sesiones,dcasa_adjuntos_r2,dcasa_tienda_borde,dcasa_seguridad,dcasa_conversaciones,dcasa_nomina,dcasa_contactos,dcasa_consolidacion,dcasa_equipo,dcasa_barras,dcasa_existencias,dcasa_migracion,dcasa_guia,dcasa_correo,dcasa_meta_catalogo,dcasa_meta_eventos,dcasa_marketing,dcasa_sofia,dcasa_envios,dcasa_camila,dcasa_buscar_foto,dcasa_brian_tienda,dcasa_pago_tilopay,dcasa_pago_yappy,dcasa_comision_web,dcasa_ubicacion,dcasa_zona_ataque,dcasa_cuarto,dcasa_choferes,dcasa_choferes_cuentas,dcasa_google}"
 ODOO_LANG="${ODOO_LANG:-es_419}"
 # Versión: manda la de la IMAGEN (/opt/dcasa/COMMIT, del Dockerfile), no la variable. Cloudflare puede
 # arrancar la imagen nueva con las variables del arranque anterior; con APP_VERSION atrasada la base no

@@ -27,6 +27,8 @@ export const FILTROS = [
     { clave: "apartados", nombre: "Apartados", icono: "fa-bookmark-o", ayuda: "Con un apartado o carrito sin completar" },
     { clave: "sin_seguimiento", nombre: "Sin seguimiento", icono: "fa-clock-o", ayuda: "Nadie les dio seguimiento" },
     { clave: "esperan_persona", nombre: "Esperan persona", icono: "fa-hand-paper-o", ayuda: "Esperan a una persona" },
+    { clave: "ventana_abierta", nombre: "Ventana abierta", icono: "fa-hourglass-half", ayuda: "La ventana de 24 horas del WhatsApp oficial está abierta: ahí contesta Juan o una vendedora y la Zona espera" },
+    { clave: "ventana_cerrada", nombre: "Ventana cerrada", icono: "fa-hourglass-end", ayuda: "La ventana de 24 horas del WhatsApp oficial ya se cerró: por el QR se le puede escribir" },
 ];
 export const CLAVES_DE_FILTRO = FILTROS.map((f) => f.clave);
 

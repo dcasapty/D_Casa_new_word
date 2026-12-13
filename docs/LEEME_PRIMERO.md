@@ -1,5 +1,9 @@
 # Léeme primero (para quien retome el trabajo)
 
+> **Relevo vigente (13 dic 2026):** la ronda 2 está probada pero **todavía no está en producción**. Antes de hacer nada
+> más lee [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md): dice en qué punto está la subida, cómo terminarla y qué hacer si el CI falla.
+> Cuando la ronda 2 ya esté arriba, borra este aviso.
+
 Este archivo existe para que, cuando una sesión de trabajo se reinicie y el contexto se pierda, quien siga (una persona o
 Claude) entienda **en cinco minutos** cómo se trabaja aquí, qué está hecho y qué sigue, sin empezar de cero ni preguntarle
 a la dueña lo que ya se contestó. `CLAUDE.md` apunta aquí.

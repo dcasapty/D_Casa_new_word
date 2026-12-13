@@ -27,6 +27,12 @@ TIMEOUT = (3.05, 25)
 # de 12: el Worker le da 4 s a cada canal y 3 s a su puerta (juan/src/salud.ts), uno tras otro; con un canal colgado
 # contesta en unos 7 s.
 TIMEOUT_SALUD = (3.05, 12)
+# El vigilante del QR (el cron de cada minuto) corre en el ÚNICO hilo de crons de Odoo (``max_cron_threads = 1``):
+# con el Worker colgado (acepta la conexión y no contesta) esperaba los 12 s de arriba CADA minuto, un quinto del
+# hilo, y los demás crons esperaban detrás. Aquí no hay una persona esperando una pantalla: 8 s alcanzan para el
+# Worker sano, que con un canal colgado contesta en unos 7 s (``juan/src/salud.ts``); si tarda más, el vigilante lo
+# anota como «no contesta» (que solo avisa tras los minutos de los Ajustes de Juan, 2 de fábrica) y sigue.
+TIMEOUT_VIGILANTE = (3.05, 8)
 HOSTS_LOCALES = {'localhost', '127.0.0.1', '::1'}
 MAX_RESPUESTA = 64 * 1024
 
@@ -147,10 +153,12 @@ class JuanCliente(models.AbstractModel):
 
     @api.private
     @api.model
-    def salud(self):
+    def salud(self, timeout=None):
         """Salud del Worker. Un Worker con problemas (faltan secretos, un canal sin conectar) contesta 200 con
-        ``ok: false``: respondió, así que se devuelve lo que dijo (``mensaje``, ``canales``…) con ``con_problemas``."""
-        resultado = self._llamar('GET', '/odoo/salud', timeout=TIMEOUT_SALUD)
+        ``ok: false``: respondió, así que se devuelve lo que dijo (``mensaje``, ``canales``…) con ``con_problemas``.
+        ``timeout``: otro tiempo máximo (el del vigilante de los crons, ``TIMEOUT_VIGILANTE``); sin él, el de las
+        pantallas."""
+        resultado = self._llamar('GET', '/odoo/salud', timeout=timeout or TIMEOUT_SALUD)
         if resultado.get('estado_http') == 200 and resultado.get('cuerpo'):
             return {**resultado['cuerpo'], 'ok': True, 'con_problemas': True}
         return resultado

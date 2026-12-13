@@ -252,6 +252,12 @@ export class ZaPantalla extends Component {
         this.za.abrir(id);
     }
 
+    /** «Descartar» desde la tarjeta: abre la ficha del cliente con los motivos a la vista. */
+    descartarCaso(id) {
+        this.guardarAltura();
+        this.za.abrir(id, { descartar: true });
+    }
+
     cerrarDetalle() {
         const id = this.za.seleccionadoId;
         this.za.cerrarDetalle();

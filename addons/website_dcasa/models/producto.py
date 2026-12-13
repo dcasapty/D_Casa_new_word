@@ -30,7 +30,12 @@ class ProductProduct(models.Model):
     _inherit = 'product.product'
 
     def _to_markup_data(self, website):
-        """Datos estructurados para Google: el ``sku`` es el código público, no la referencia del proveedor."""
+        """Datos estructurados para Google: el ``sku`` es el código público, no la referencia del proveedor.
+
+        La disponibilidad (``offers.availability``): la que arma Odoo (``website_sale_stock``) cuenta existencias que
+        aquí no están confirmadas y se quita siempre. Solo si el sitio tiene encendido «Decirle a Google si hay
+        existencias» (``website.dcasa_seo_disponibilidad``, apagado de fábrica) se publica la que la ficha le dice al
+        cliente (``_dcasa_disponibilidad_schema``): «Disponible», «Quedan pocas» o «Agotado», nunca un número."""
         datos = super()._to_markup_data(website)
         datos.pop('aggregateRating', None)   # las de Odoo no: solo las opiniones publicadas (ProductTemplate)
         datos.pop('sku', None)
@@ -38,7 +43,17 @@ class ProductProduct(models.Model):
             datos['sku'] = self.dcasa_codigo_publico
         if isinstance(datos.get('name'), str):
             datos['name'] = nombre_para_cliente(datos['name'])   # el nombre que Google enseña: formato título (F5)
+        if isinstance(datos.get('offers'), dict):
+            datos['offers'].pop('availability', None)
+            if website.dcasa_seo_disponibilidad and (disponibilidad := self._dcasa_disponibilidad_schema()):
+                datos['offers']['availability'] = disponibilidad
         return datos
+
+    def _dcasa_disponibilidad_schema(self):
+        """La disponibilidad de esta variante como la entiende Google (``https://schema.org/InStock``…), o ``None`` si
+        no se sabe. Aquí no hay inventario: ``dcasa_catalogo`` lo llena con la misma regla de la ficha."""
+        self.ensure_one()
+        return None  # noqa: PLR1711 (el gancho devuelve «no sé»; dcasa_catalogo lo sobrescribe)
 
 
 class ProductTemplate(models.Model):
@@ -62,9 +77,19 @@ class ProductTemplate(models.Model):
 
     def _to_markup_data(self, website):
         """Datos para Google: las estrellas (``aggregateRating``) solo con las opiniones PUBLICADAS de quienes compraron
-        (models/resena.py). Sin ninguna, no van: nunca las calificaciones de Odoo ni un número inventado."""
+        (models/resena.py). Sin ninguna, no van: nunca las calificaciones de Odoo ni un número inventado.
+
+        Un producto de una sola medida dice como ``url`` la dirección de su ficha (la misma de ``rel="canonical"``), no
+        la de su variante con ``?attribute_values=…``; el grupo (varias medidas) lleva su nombre en formato título."""
         datos = super()._to_markup_data(website)
         datos.pop('aggregateRating', None)
+        if self.product_variant_count == 1 and datos.get('url'):
+            datos['url'] = f'{website.get_base_url()}{self.website_url}'
+        if datos.get('@type') == 'ProductGroup':
+            if isinstance(datos.get('name'), str):
+                datos['name'] = nombre_para_cliente(datos['name'])
+            if self.dcasa_codigo_publico:
+                datos['productGroupID'] = self.dcasa_codigo_publico   # el código del mueble (cada medida, su oferta)
         for variante in datos.get('hasVariant') or ():
             variante.pop('aggregateRating', None)
         if valoracion := self.env['dcasa.resena']._dcasa_valoracion_google(self):

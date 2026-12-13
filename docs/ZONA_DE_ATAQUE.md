@@ -114,7 +114,7 @@ por las ventas en que intervenga**.
 > **Decisión del dueño, 2026-12-12 (reemplaza el reparto de la dueña del 2026-12-06):** la comisión de la Zona es
 > **ADITIVA**: la paga la empresa y **no se le quita nada a la vendedora** (su comisión, su bono por meta y sus puntos no
 > cambian). Ya no se divide ni existe «lo que le queda a la vendedora». Son **dos porcentajes directos de la venta neta** (sin
-> ITBMS, con el flete, con las devoluciones restadas): `comision_pct` = venta que la Zona **cerró por el chat** (y cuyo pago se
+> ITBMS, con el flete —hasta la fecha de [ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md), desde la cual el envío no cuenta—, con las devoluciones restadas): `comision_pct` = venta que la Zona **cerró por el chat** (y cuyo pago se
 > validó en la Zona) y `tienda_pct` = venta **en tienda de un cliente al que la Zona le escribió antes de pagar** («si pasó por
 > la Zona y luego pasó en la tienda, es porcentaje para la de la tienda y para la de la Zona, ya que ambos trabajaron ese
 > cliente»). El **bono por meta** de la Zona no tiene techo ni umbral (no tiene salario) y se mantiene. **Ventas web:** la
@@ -210,8 +210,9 @@ pierde el lead, y hoy las vendedoras dan poco seguimiento.
   adelante, igual que el programa de vendedores), señales de intención de
   compra, pesos del orden de la cola, tope de personas nuevas (puede quedar sin tope), tope de la ráfaga por hora,
   minutos del candado de turno (15), horario sugerido para programar, plantillas y objeciones, y **días de vigencia de las
-  cotizaciones que arma el agente con `cotizar`** (`dias_vigencia_cotizacion`; vacío = los de la empresa, máx. 60; solo al
-  CREAR la cotización: las que ya existen y las de la tienda, Juan o la web no cambian; pedido de Grok, 2026-12-11).
+  cotizaciones que arma el agente con `cotizar`** (`dias_vigencia_cotizacion`; **15 de fábrica desde el 2026-12-12**, 0 = los
+  de la empresa, máx. 60; solo al CREAR la cotización: las que ya existen y las de la tienda, Juan o la web no cambian;
+  pedido de Grok, 2026-12-11).
 * **Libro de la ruta del cliente** (para medir): por cada ficha, los hitos «llegó por Juan», «pasó a una vendedora»,
   «venció la ventana», «entró a la Zona», «la Zona le escribió», «compró (chat, tienda física o web)», con quién y cuándo.
   De ahí salen la atribución (30 días, doble atribución en tienda, web por celular o enlace con código), el filtro
@@ -278,7 +279,8 @@ versión de noche y entrada en la Guía. Para trabajar rápido, en computadora y
 * **Tarjeta por lead:** por qué cayó aquí, desde cuándo pasó la ventana, **si se puede escribir por el QR y por qué no**,
   temperatura, cotización o apartado, última interacción y próximo paso.
 * **Descartar de un toque** con motivo rápido (no le interesa · compró en otro lado · número equivocado · duplicado), sin
-  pregunta, como en Sofía.
+  pregunta, como en Sofía. Desde el 2026-12-12 el botón también está **en cada tarjeta de la lista** y anula las
+  cotizaciones abiertas sin pagar del cliente (ver «Descartar anula las cotizaciones abiertas»).
 * **Conversaciones abiertas a la vez** (pestañas, hasta 6), con el hilo y la caja; «Tomar» / «Devolver al agente».
 * **Envío masivo:** elegir leads, plantilla con sus datos, **vista previa de cada uno**, y la pantalla dice cuántos
   salen hoy y **cuándo sale el resto** (los frenos de abajo).
@@ -330,7 +332,7 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 | `comprobantes_pendientes()` | lectura | Cliente, pedido, monto esperado, fecha. **Sin imagen.** |
 | `atender(lead o conversacion_id)` | construcción | Toma el turno del caso (candado) y deja a Juan callado. |
 | `pasar_a_persona(conversacion_id, a_quien, nota)` | construcción | `a_quien` = persona de la Zona o Gerencia; «Espera a una persona». |
-| `descartar_lead(lead, motivo, nota)` | construcción | Motivos rápidos; cierra el caso en el libro. **Sin permiso** si el motivo es `no_le_interesa` o `compro_en_otro_lado`, hay una `nota` con lo que dijo el cliente y el agente lleva menos de 10 descartes en la última hora (decisión de la dueña, 2026-12-10: «no puedo limpiar la cola sola»). Cualquier otro motivo, sin nota o pasado el tope, queda «por confirmar». `registrar_resultado(perdida)` sigue pidiendo permiso (no tiene nota). Las constantes viven en `reglas.py` (`MOTIVOS_CLAROS_PARA_DESCARTAR`, `MAX_DESCARTES_SOLOS_POR_HORA`) y el gancho es `brian.politica.sin_permiso_aunque_haya_leido`. |
+| `descartar_lead(lead, motivo, nota)` | construcción | Motivos rápidos; cierra el caso en el libro y **anula sus cotizaciones abiertas sin pagar** (las de la Zona y las de Juan; desde el 2026-12-12). **Sin permiso** si el motivo es `no_le_interesa` o `compro_en_otro_lado`, hay una `nota` con lo que dijo el cliente y el agente lleva menos de 10 descartes en la última hora (decisión de la dueña, 2026-12-10: «no puedo limpiar la cola sola»). Cualquier otro motivo, sin nota o pasado el tope, queda «por confirmar». `registrar_resultado(perdida)` sigue pidiendo permiso (no tiene nota). Las constantes viven en `reglas.py` (`MOTIVOS_CLAROS_PARA_DESCARTAR`, `MAX_DESCARTES_SOLOS_POR_HORA`) y el gancho es `brian.politica.sin_permiso_aunque_haya_leido`. |
 | `responder_conversacion(conversacion_id, texto)` | construcción | **Solo QR y solo su cola.** Pasa por los frenos de abajo y por la guardia de Juan; sale directo, sin «por confirmar». |
 | `envio_masivo(leads, plantilla)` | construcción | El mismo camino y los mismos frenos que la pantalla. Primer mensaje por `_dcasa_iniciar_en_qr`. |
 | `crear_tarea_de_llamada(cliente, cuando, guion)` | construcción | Actividad de llamada para la persona (o quien se indique). |
@@ -388,8 +390,8 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
 * **«Sin insistir»** de Sofía (tope de seguimientos, días distintos).
 * **Pausar Zona de Ataque** (Gerencia): corta a los agentes al instante en la política de Brian, también las
   confirmaciones y los programados de la Zona al llegar su hora.
-* **Límites del MCP** de siempre (120 por minuto del controlador, 30 acciones por minuto de la política; este último se
-  ajusta en Ajustes › Brian › «Límites de uso», con tope duro de 120: ver `docs/BRIAN.md`).
+* **Límites del MCP** de siempre (120 por minuto del controlador, 60 acciones por minuto de la política desde el 2026-12-12,
+  eran 30; este último se ajusta en Ajustes › Brian › «Límites de uso», con tope duro de 120: ver `docs/BRIAN.md`).
 * Todo en `brian.accion` + el libro de la Zona; Gerencia lo audita.
 
 ## Cosas que encontré y que cambian el diseño
@@ -562,7 +564,7 @@ resultados_navegador,regla_del_mensaje}.py`.
   nunca antes; no se edita ni se borra): `comision_pct` (venta que la Zona cerró por el chat), `tienda_pct` (venta en tienda de
   un cliente al que la Zona le escribió antes de pagar; rótulo en Ajustes: «% para la Zona por ventas en tienda de clientes a
   quienes escribió (se suma; no se le quita a la vendedora)») y `bono_pct` (bono por meta, sin techo ni umbral). Los tres son
-  % DIRECTOS de la venta neta (sin ITBMS, con flete, devoluciones restadas); `reparto_pct` y `dividir_entrega` ya no se leen.
+  % DIRECTOS de la venta neta (sin ITBMS, con flete hasta la fecha de ENVIO_Y_COMISION.md y sin él desde ella, devoluciones restadas); `reparto_pct` y `dividir_entrega` ya no se leen.
   Cada venta calcula con las cifras de **cuando se registró su cobro** y las congela: una devolución usa esas mismas. Sin cifras
   (o sin el % de ese canal) no se calcula nada y nada falla. Lo que se debe es la **suma** del libro
   (`dcasa.za.comision.movimiento`, inmutable, en centavos; devoluciones y anulaciones restan con un asiento contrario con
@@ -594,7 +596,7 @@ resultados_navegador,regla_del_mensaje}.py`.
   justo después; `AR.ultimo_que_renueva`). Los recordatorios y envíos masivos que nadie contestó no renuevan nada: si no,
   bastaría escribirle a todos cada 29 días para quedarse con sus ventas. **Cambia la regla de «el último mensaje de la Zona»:
   pendiente del visto bueno de la dueña** (se revierte en una línea).
-* La base de la comisión **incluye el flete** (decidido por la dueña).
+* La base de la comisión **incluye el flete** (decidido por la dueña) **hasta la fecha de [ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md): desde ella (de fábrica, 2027-01-01) el envío no cuenta** (decisión del dueño, 2026-12-12; por la fecha del pago; lo ya acreditado no se recalcula).
 
 Preguntas que quedaron abiertas el 2026-12-07 y cómo las cerró el dueño el 2026-12-12: (1) y (2) ya no hay reparto con la vendedora
 (la comisión de la Zona se suma y no se le quita nada: «El pago a la Zona»); (3) la «cotización muerta» es la que ya estaba
@@ -844,11 +846,83 @@ cola, en la ficha y en las herramientas MCP, sin abrir el chat. **Solo informa: 
   conjunto de casos con plantilla posible (una sola búsqueda de mensajes, y solo con el ajuste encendido); lo demás sale de los
   dos chats que `_estado_de_contacto` ya leyó. `tests/test_ventana.py::TestLaVentanaNoSumaConsultasPorFila` mide que lo que la
   etiqueta suma a la cola no crece con los casos (apagada y con las plantillas encendidas).
-* **Filtro «Ventana abierta / cerrada»: no se hizo (propuesta).** `FILTROS_DE_LA_COLA` lo comparten la cola, la ráfaga y el
-  enum de `cola_de_ataque` (catálogo de Brian) y una prueba de Chromium cuenta los once botones; sumarlo toca todo eso. Si el
-  dueño lo quiere, es un filtro más en `reglas.py`, `caso_api.py` y `formato.js`.
+* **Filtro «Ventana abierta / cerrada»: hecho el 2026-12-12** (ver «Filtro de la ventana de 24 horas»).
 * **Al desplegar:** nada de base de datos (ningún campo nuevo): basta actualizar el código y `-u dcasa_zona_ataque,dcasa_guia`
   (la entrada nueva de la Guía). **Volver atrás:** `git revert` del commit; no queda ningún dato que deshacer.
+
+## Cifras de fábrica, filtro de la ventana y «descartar anula las cotizaciones» (2026-12-12, ronda 2, agente «r2-zona»)
+
+Decisiones del dueño del 12 dic. Todo es configuración o comportamiento ya acordado; ninguna otra cifra cambió.
+
+### Cifras de fábrica nuevas (una migración por módulo; cada una solo si todavía vale la de antes)
+
+| Cifra | Antes | Ahora | Dónde (valor de fábrica) | Migración |
+|---|---|---|---|---|
+| Vigencia de las cotizaciones que arma la Zona (`dcasa.za.ajustes.dias_vigencia_cotizacion`) | 0 (= los días de la empresa) | **15** (máx. 60) | campo con `default=15` | `dcasa_zona_ataque` `19.0.1.0.4`: de 0 a 15 |
+| Días que queda abierta una cotización de Juan o de la web (`dcasa.juan.ajustes.cotizacion_dias_abierta`) | 3 | **15** (máx. 60) | campo con `default=15` | `dcasa_conversaciones` `19.0.1.9.0`: de 3 a 15 |
+| Letras de cada nota que Juan lee (`conocimiento_max_letras`) | 2000 | **3000** (de 2000 a 5000) | `CONOCIMIENTO_LETRAS_DE_FABRICA = 3000`; el piso (`CONOCIMIENTO_LETRAS_MINIMO`) sigue en 2000 | `dcasa_conversaciones` `19.0.1.9.0`: de 2000 a 3000 |
+| Acciones por minuto de cada usuario de Brian, también el agente de la Zona (`dcasa_brian.acciones_por_minuto`) | 30 | **60** (tope duro 120) | `LIMITE_POR_MINUTO = 60` y el dato de `brian_data.xml` | `dcasa_brian` `19.0.1.2.0`: de 30 a 60 |
+| Horas para cancelar una compra web sin pago (`website_dcasa.web_sin_pago_horas`) | 0 (apagado) | **72** | `HORAS_SIN_PAGO_DE_FABRICA = 72` | `website_dcasa` `19.0.1.20.0`: sin parámetro, vacío o `0` pasa a 72 |
+
+* **Una base nueva** nace con la cifra nueva (sin pasar por la migración). **Una base que ya existía** la recibe solo si el
+  ajuste todavía valía la de antes; si alguien puso otro número a mano, se respeta. Las migraciones son idempotentes, no
+  hacen fallar la actualización y dejan una nota en el historial de los ajustes (Zona y Juan). No tocan las cotizaciones que
+  ya existen (cada una conserva su «válida hasta»). Pruebas: `test_migracion_vigencia.py` (Zona), `test_migracion_cifras.py`
+  (Juan, Brian y la web).
+* **El «0» de la web.** Odoo guarda un entero en cero borrando el parámetro, y sin parámetro ahora valen las 72 horas: por eso
+  Ajustes guarda el «0» puesto a propósito como `'0'` (apagado de verdad). Ver `docs/WEB_PAGO_PENDIENTE.md`.
+* **Acciones por minuto: es la cifra de TODOS.** Brian no tiene un límite aparte para el agente de la Zona: es el mismo ajuste
+  para cada persona y cada agente, y cada usuario cuenta aparte. El de Juan (240) y el tope duro (120) no cambian.
+* **El enlace de las cotizaciones de Juan al caso sigue APAGADO** (`dcasa_zona_ataque.enlazar_cotizaciones_de_juan`).
+* **Volver atrás:** cada cifra se cambia sola en su ajuste (Ajustes de la Zona, Ajustes de Juan, Ajustes › Brian › «Límites
+  de uso», Ajustes › Sitio web › «Compras web sin pago»).
+
+### Filtro de la ventana de 24 horas: abierta / cerrada
+
+* **Qué es.** Un campo calculado y buscable, `dcasa.za.caso.ventana_estado` (`models/ventana_filtro.py`): `abierta` ·
+  `cerrada` · `sin_chat_oficial`, con la misma cuenta que la etiqueta de cada fila (`ventana_24h`: menos de 24 horas de lo
+  último que escribió el cliente por el WhatsApp oficial = abierta; a las 24 en punto ya está cerrada). **Cerrada** = tiene
+  chat por un canal con ventana y ya pasaron las 24 horas (o el cliente nunca le escribió ahí). Un cliente **sin chat oficial**
+  (el que consiguió la Zona por su cuenta) no sale en ninguno de los dos: la etiqueta de su fila tampoco pinta nada.
+* **Dónde.** (1) Lista de casos de Odoo (CRM › Configuración › Zona de Ataque › Casos (lista)): los filtros «Ventana de 24 h
+  abierta» y «Ventana de 24 h cerrada» de la vista de búsqueda (juntos suman) y una columna. (2) La pantalla de la Zona: dos
+  fichas más en los filtros de la cola, «Ventana abierta» y «Ventana cerrada», con su conteo. (3) El MCP: `cola_de_ataque`
+  acepta `filtro=ventana_abierta` y `filtro=ventana_cerrada`.
+* **Sin consultas por fila y sin tocar el orden.** En la base se resuelve con una sola consulta sobre el chat oficial; en la
+  cola se calcula sobre el chat oficial que ya se leyó para toda la página. El orden de la cola (puntuación, «acaba de
+  contestar», «ya escrito») no se tocó: filtrar es quedarse con los de ese estado en el mismo orden. Pruebas:
+  `test_ventana_filtro.py`.
+
+### Descartar anula las cotizaciones abiertas
+
+* **Qué pasa.** Al descartar a un cliente (el botón de la pantalla, `descartar_lead` y `registrar_resultado` en «perdida» del
+  MCP: todos pasan por `za_descartar`) se **anulan** (`_action_cancel`, estado «cancelado», nunca se borran) las
+  cotizaciones del cliente que armó la **Zona** o **Juan** (origen «Zona de Ataque» o «Chatbot»), ligadas al caso, a su ficha (o
+  la de su empresa o sus chats) o a su oportunidad, en **borrador o enviadas** (`models/descarte_cotizaciones.py`). Se hace
+  ANTES de cerrar el caso, para que lo que el caso calcula al cerrarse ya no las cuente.
+* **Qué NO se toca:** cotizaciones de otros clientes; las de una vendedora de tienda (aunque estén ligadas al caso porque la
+  Zona la mandó o la cobró); la compra de la tienda en línea; un pedido confirmado o pagado; una factura (ni de anticipo); y
+  cualquier cotización que **ya se esté cobrando**: pago en curso, factura que no esté cancelada, apartado, comprobante por
+  validar en Caja (`_za_cobro_encima`, el mismo chequeo de «rehacer a los precios de hoy») o bloqueada. Esas se dicen en la
+  respuesta (`cotizaciones_sin_anular` con el número y el porqué) y el cliente se descarta igual.
+* **Cómo queda escrito.** Cada cotización lleva una nota (quién descartó y el motivo, y que se reabre con «Establecer como
+  cotización»); el libro del caso lleva un asiento «Al descartarlo (motivo: …) anuló N cotización(es)…» con los números y
+  quién (pantalla o MCP). La respuesta de `za_descartar` suma `cotizaciones_anuladas` y `cotizaciones_sin_anular`; el mensaje de
+  `descartar_lead` también las dice.
+* **Un problema nunca impide descartar:** cada cotización va en su savepoint; si una falla se dice y se registra, y el caso se
+  cierra igual. Si lo que falla es la búsqueda de sus cotizaciones, tampoco.
+* **Qué baja:** «Cotizaciones del chatbot, la web y la Zona» del Inicio, «Cotizaciones que vencen» de Brian y de Juan, el
+  valor cotizado del caso y los conteos de la cola. «Resultados» no necesitó cambio: «recuperado» cuenta dinero cobrado, no
+  cotizaciones abiertas. Ojo, **la tasa de cotizaciones pagadas de «Antes vs. con la Zona»** (`_res_tienda`) cuenta TODAS las
+  cotizaciones creadas en el periodo, también las canceladas: no se cambió porque movería la comparación con «antes de la Zona».
+* **Lo que NO anula (a propósito):** los otros cierres del caso (Sofía que lo pierde, una baja «No contactar», la oportunidad
+  que se pierde en el CRM) no pasan por el botón de descartar y no anulan cotizaciones. Si el dueño lo quiere, es una línea
+  más en `dcasa.za.caso._terminar`.
+* **El botón.** En la pantalla de la Zona ya estaba «Descartar» en la ficha (en el celular dentro de «Más»); ahora cada
+  tarjeta de la lista trae su botón «Descartar», que abre la ficha con los motivos desplegados (un toque en el motivo y
+  queda). Pruebas: `test_descarte_cotizaciones.py` y las de la pantalla.
+* **Volver atrás:** una cotización anulada por error se reabre con «Establecer como cotización» desde su ficha; quitar la
+  llamada a `_za_anular_cotizaciones` en `za_descartar` devuelve el descarte de antes.
 
 ## Riesgos
 

@@ -26,8 +26,9 @@ from .test_herramientas_za_mcp import McpDeLaZonaCase
 CT_JSON = {'Content-Type': 'application/json; charset=utf-8'}
 PERMISO_ESPERADO = (
     '🤖 El agente «Hark Zona» te pide permiso para descartar a Marta Zona de la cola (motivo: otro). Si lo permites, '
-    'se cierra su caso, se cancela lo que estaba programado y Juan deja de seguirlo. Te lo pregunto porque el agente '
-    'acaba de leer mensajes de clientes y, después de eso, nada se hace sin tu visto bueno.')
+    'se cierra su caso, se cancela lo que estaba programado, se anulan sus cotizaciones abiertas sin pagar y Juan deja '
+    'de seguirlo. Te lo pregunto porque el agente acaba de leer mensajes de clientes y, después de eso, nada se hace '
+    'sin tu visto bueno.')
 
 
 @tagged('post_install', '-at_install')

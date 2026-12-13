@@ -528,7 +528,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cancelar solas las compras de la web que nadie paga (horas de espera)",
-   "logras": "En Ajustes › Sitio web › «Compras web sin pago» pones cuántas horas se espera una compra de la tienda en línea sin pago antes de cancelarla y liberar el inventario. Viene en 0, que significa apagado: no se cancela nada solo. Nunca se cancela una compra con factura, comprobante por validar, un pago en curso o validado, un posible pago o una entrega hecha.",
+   "logras": "En Ajustes › Sitio web › «Compras web sin pago» pones cuántas horas se espera una compra de la tienda en línea sin pago antes de cancelarla y liberar el inventario. Viene en 72 horas (decisión del dueño); con 0 queda apagado y no se cancela nada solo. Nunca se cancela una compra con factura, comprobante por validar, un pago en curso o validado, un posible pago o una entrega hecha.",
    "destino": null,
    "nota": "Solo Gerencia decide la cifra. Al guardar un número, las compras que ya pasaron esas horas se cancelan en la próxima corrida (cada hora). En el mismo lugar se enciende o apaga el «Separar las compras web sin pago» y sus avisos.",
    "palabras": [
@@ -2602,7 +2602,7 @@
    "categoria": "clientes",
    "grupo": "Clientes",
    "titulo": "Unir clientes que están repetidos",
-   "logras": "Ves los que parecen el mismo y los fusionas sin perder sus ventas.",
+   "logras": "Ves los que parecen el mismo (mismo celular, correo o cédula, o un nombre parecido), revisas qué tiene cada ficha y solo entonces los unes, sin perder sus ventas.",
    "destino": {
     "menu": "dcasa_contactos.menu_duplicados"
    },
@@ -2610,7 +2610,57 @@
    "palabras": [
     "repetidos",
     "fusionar",
-    "duplicado"
+    "duplicado",
+    "revisar y unir",
+    "nombre parecido",
+    "limpiar contactos"
+   ],
+   "nota": "Nada se une solo: «Revisar y unir» te muestra antes qué pasa con cada ficha, y lo que decidas queda en el Historial de limpieza de contactos. Si no son la misma persona, lo dices y no vuelven a salir."
+  },
+  {
+   "id": "grupos-contactos",
+   "categoria": "clientes",
+   "grupo": "Clientes",
+   "titulo": "Ver cuántos contactos compraron, cotizaron o solo escribieron",
+   "logras": "Ves, de solo lectura, cuántas fichas hay en cada grupo (compró, cotizó, solo escribió, sin contacto real), cuántas ya son socias y cuántas pidieron que no se les contacte.",
+   "nota": "Se pone al día cada noche; «Recalcular ahora» lo actualiza al momento. En la lista de Contactos también filtras y agrupas por estos grupos. No envía ningún mensaje.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_contactos_tablero"
+   },
+   "brian": "¿Cuántos contactos compraron y cuántos solo escribieron?",
+   "palabras": [
+    "grupos",
+    "contactos",
+    "compraron",
+    "cotizaron",
+    "solo escribieron",
+    "sin contacto",
+    "no contactar",
+    "socios",
+    "limpiar contactos",
+    "tablero"
+   ]
+  },
+  {
+   "id": "olas-invitacion",
+   "categoria": "clientes",
+   "grupo": "Clientes",
+   "titulo": "Preparar una ola para invitar a hacerse socios",
+   "logras": "Marcas, en tandas pequeñas, a quiénes se invitará a Socios: primero los que compraron, luego los que cotizaron y al final los que solo escribieron.",
+   "nota": "Solo marca, no envía nada: enviar la invitación (por qué canal y con qué texto) es otra decisión del dueño. Nunca entran quienes pidieron «No contactar», los que ya son socios ni los que ya están en otra ola, y una ola se puede deshacer.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_olas_invitacion"
+   },
+   "brian": "¿Qué olas de invitación a Socios hay preparadas?",
+   "palabras": [
+    "ola",
+    "olas",
+    "invitar",
+    "invitacion",
+    "socios",
+    "tanda",
+    "marcar contactos",
+    "preparar ola"
    ]
   },
   {
@@ -3101,7 +3151,7 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
    },
-   "nota": "Viene en 3 días. No se borra: queda cancelada con una nota y se reabre con «Establecer como cotización». Las cotizaciones de las vendedoras y las que arma la Zona de Ataque no se tocan. 0 = nunca se cancelan.",
+   "nota": "Viene en 15 días (antes eran 3). No se borra: queda cancelada con una nota y se reabre con «Establecer como cotización». Las cotizaciones de las vendedoras y las que arma la Zona de Ataque no se tocan. 0 = nunca se cancelan.",
    "brian": "¿Qué cotizaciones de Juan o de la web vencen pronto?",
    "palabras": [
     "cotizacion vencida",
@@ -3121,7 +3171,7 @@
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_conocimiento"
    },
-   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada. Juan lee de cada entrada las primeras 2000 letras (lo mismo que deja escribir Brian); si una nota se corta, súbelo en Ajustes de Juan, «Letras de cada nota del conocimiento que Juan lee» (hasta 5000; más letras, más IA gasta Juan cada vez que la consulta).",
+   "nota": "También se puede con Brian o por MCP (solo Gerencia): ver lo que sabe Juan, enseñarle un tema (si ya existe, se actualiza), corregir una entrada o quitarla (queda apagada y se puede volver a encender). Cada cambio queda en el historial de la entrada. Juan lee de cada entrada las primeras 3000 letras (lo mismo que deja escribir Brian; antes eran 2000); si una nota se corta, súbelo en Ajustes de Juan, «Letras de cada nota del conocimiento que Juan lee» (hasta 5000; más letras, más IA gasta Juan cada vez que la consulta; menos de 2000 no se puede).",
    "brian": "¿Qué sabe Juan de la garantía?",
    "palabras": [
     "conocimiento",
@@ -3559,6 +3609,49 @@
    ]
   },
   {
+   "id": "google-search-console",
+   "categoria": "tienda",
+   "grupo": "Medir las visitas",
+   "titulo": "Verificar el sitio en Search Console para ver con qué búsquedas llega la gente",
+   "logras": "Pegas el nombre del archivo de verificación que te da Google Search Console, tocas «Verificar» allá y, desde ese momento, Google te dice con qué búsquedas aparece el sitio, cuántas personas entran desde Google y si alguna página tiene problemas.",
+   "destino": {
+    "menu": "website_dcasa.menu_dcasa_analitica_ajustes"
+   },
+   "nota": "Es gratis y se hace una sola vez. La forma más firme es verificar con el registro del dominio (DNS) en Cloudflare y no hace falta pegar nada en el sitio; el archivo es la otra opción. Después envía el mapa del sitio (sitemap.xml) en Search Console. Esta pantalla es del administrador y el paso a paso está en docs/SEO.md.",
+   "palabras": [
+    "search console",
+    "google search console",
+    "verificar el sitio",
+    "verificacion de google",
+    "archivo de verificacion",
+    "aparecer en google",
+    "posicionamiento",
+    "seo",
+    "busquedas de google",
+    "sitemap",
+    "mapa del sitio"
+   ]
+  },
+  {
+   "id": "google-existencias",
+   "categoria": "tienda",
+   "grupo": "Medir las visitas",
+   "titulo": "Decirle a Google si cada mueble está disponible, con pocas unidades o agotado",
+   "logras": "Enciendes o apagas que la ficha de cada mueble le diga a Google lo mismo que ya le dice al cliente («Disponible», «Quedan pocas» o «Agotado»), sin el número de unidades, para que Google lo pueda mostrar junto al precio.",
+   "destino": {
+    "menu": "website_dcasa.menu_dcasa_analitica_ajustes"
+   },
+   "nota": "Viene apagado: Google no recibe nada de existencias. Enciéndelo solo cuando el inventario esté al día, porque Google puede mostrar «Agotado» junto al mueble. Esta pantalla es del administrador.",
+   "palabras": [
+    "existencias en google",
+    "disponible en google",
+    "agotado en google",
+    "datos estructurados",
+    "seo",
+    "resultados de google"
+   ]
+  },
+  {
    "id": "plazo-entrega-web",
    "categoria": "tienda",
    "grupo": "Tienda en línea",
@@ -3796,7 +3889,7 @@
    "destino": {
     "menu": "dcasa_brian.menu_brian_ajustes"
    },
-   "nota": "En «Límites de uso» está «Acciones por minuto»: el freno contra ráfagas, por persona o agente (también para un agente de IA por el conector). Viene en 30 y el máximo es 120; 0 vuelve al de fábrica. Cuenta todo lo que se le pide a Brian en el último minuto, lecturas y escrituras, y también lo que ya se rechazó. Subirlo no le da permisos nuevos a nadie.",
+   "nota": "En «Límites de uso» está «Acciones por minuto»: el freno contra ráfagas, por persona o agente (también para un agente de IA por el conector). Viene en 60 (antes 30) y el máximo es 120; 0 vuelve al de fábrica. Cuenta todo lo que se le pide a Brian en el último minuto, lecturas y escrituras, y también lo que ya se rechazó. Subirlo no le da permisos nuevos a nadie.",
    "palabras": [
     "ia",
     "inteligencia artificial",
@@ -3888,7 +3981,7 @@
    "categoria": "administrar",
    "grupo": "Correo a clientes",
    "titulo": "Encender o apagar los correos a clientes",
-   "logras": "Ves si el correo está listo, mandas un correo de prueba a tu propio correo y enciendes o apagas lo que les llega a los clientes: la factura al registrar un pago, el recordatorio de un abono antes de que venza y la bienvenida a los clientes nuevos.",
+   "logras": "Ves si el correo está listo, mandas un correo de prueba a tu propio correo y enciendes o apagas lo que les llega a los clientes: la factura al registrar un pago, el recordatorio de un abono antes de que venza y la bienvenida a los clientes nuevos. Si el logo no se ve en tu programa de correo, enciendes «Logo dentro del correo» y mandas la prueba.",
    "nota": "Viene apagado. La clave de Resend no se pega aquí: el paso a paso está en la guía del correo (docs/CORREO.md).",
    "destino": {
     "menu": "dcasa_correo.menu_dcasa_correo_ajustes"
@@ -3897,8 +3990,11 @@
     "bienvenida",
     "correo",
     "correo de prueba",
+    "correo sin logo",
     "email",
     "factura por correo",
+    "logo del correo",
+    "no sale el logo",
     "recordatorio de abono",
     "resend"
    ]
@@ -4530,7 +4626,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
-   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros (Mis casos, Todos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Esperan persona) te dejan ver una parte de la lista. Cada tarjeta dice por qué cayó ahí, cuánto lleva sin respuesta, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» te deja elegir el motivo y listo. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites, «Ráfaga» te lleva de a un cliente con un toque cada uno, «Lote de hoy» es la lista que armó Sofía: la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
+   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros (Mis casos, Todos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Esperan persona, Ventana abierta y Ventana cerrada) te dejan ver una parte de la lista. Cada tarjeta dice por qué cayó ahí, cuánto lleva sin respuesta, si se le puede escribir por el WhatsApp de seguimiento (el número del QR) y, si no, por qué y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también sale en cada tarjeta de la lista) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites, «Ráfaga» te lleva de a un cliente con un toque cada uno, «Lote de hoy» es la lista que armó Sofía: la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
    "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy, las horas que llevas conectada y «Primeros mensajes hoy»: cuántas personas nuevas ya recibieron su primer mensaje por el QR hoy (si Gerencia puso un tope por día, dice «N de M»; no cuenta lo que falló ni lo que sigue programado). Si WhatsApp bloquea o limita el número, la Zona se pausa sola: arriba dice «WhatsApp bloqueó o limitó el número» y no sale nada hasta que una persona lo revise y Gerencia la reanude. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
@@ -4570,7 +4666,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
-   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (vacío es los días de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas. También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (viene en 15; con 0 vale lo de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas (la única que viene puesta es esa vigencia de 15 días). También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
    "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados. Si WhatsApp bloquea o limita el número, la Zona se pausa sola (el puente no reintenta solo): Gerencia y la persona de la Zona reciben un aviso, una sola vez, por Telegram o con una actividad en Odoo. Gerencia la reanuda con el mismo botón, pero si WhatsApp sigue bloqueando el número se lo dice claro y no sale nada hasta que el puente se reconecte (se revisa en Conexiones).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
@@ -4740,7 +4836,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Elegir cuántos días dura una cotización que arma la Zona de Ataque",
-   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes, en «Cotizaciones que arma el agente», pones los «Días de vigencia de las cotizaciones de la Zona»: cuántos días queda válida cada cotización NUEVA que arma el agente de la Zona. El «Válida hasta» sale de hoy más esos días. Si lo dejas en 0, vale lo de siempre: los días que tenga la empresa en Ventas › Ajustes › «Validez de la cotización».",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes, en «Cotizaciones que arma el agente», pones los «Días de vigencia de las cotizaciones de la Zona»: cuántos días queda válida cada cotización NUEVA que arma el agente de la Zona. El «Válida hasta» sale de hoy más esos días. Viene en 15. Si lo dejas en 0, vale lo de siempre: los días que tenga la empresa en Ventas › Ajustes › «Validez de la cotización».",
    "nota": "Solo cuenta para las cotizaciones que arma el agente de la Zona con «cotizar»: no cambia las de la tienda, las de las vendedoras, las de Juan ni las de la web, y las que ya existen conservan su fecha. El máximo es 60 días. Cuando una cotización está por vencer, el cliente sube en la cola de la Zona (ver «Subir en la cola al cliente cuya cotización vence»).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
@@ -4775,6 +4871,54 @@
     "zona de ataque",
     "quien contesta",
     "juan o la vendedora"
+   ]
+  },
+  {
+   "id": "zona-ataque-filtro-ventana",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Filtrar la lista de la Zona de Ataque por ventana abierta o cerrada",
+   "logras": "En CRM › Zona de Ataque, entre los filtros de arriba están «Ventana abierta» y «Ventana cerrada», cada uno con cuántos clientes tiene. «Ventana abierta» muestra a los clientes que escribieron por el WhatsApp oficial hace menos de 24 horas: ahí contesta Juan o una vendedora y la Zona espera. «Ventana cerrada» muestra a los que ya pasaron las 24 horas (o que nunca escribieron por ahí): a ellos se les puede escribir por el QR, si no hay otro motivo que lo impida. Un cliente que nunca tuvo chat por el WhatsApp oficial no sale en ninguno de los dos; míralo en «Todos». El orden de la lista no cambia: solo ves una parte. Gerencia tiene los mismos filtros en CRM › Configuración › Zona de Ataque › Casos (lista), donde además sale una columna con el estado de la ventana.",
+   "nota": "Solo informa: no manda nada ni cambia el orden de la cola. La hora es la de Panamá y a las 24 horas en punto la ventana ya está cerrada. Los agentes de IA usan lo mismo en «cola_de_ataque» con el filtro ventana_abierta o ventana_cerrada.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "filtrar por ventana",
+    "filtro ventana abierta",
+    "filtro ventana cerrada",
+    "clientes con ventana abierta",
+    "clientes con ventana cerrada",
+    "a quien le puedo escribir",
+    "ventana de 24 horas",
+    "filtro de la zona",
+    "zona de ataque",
+    "lista de la zona"
+   ]
+  },
+  {
+   "id": "zona-ataque-descartar",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Descartar a un cliente de la Zona de Ataque (y anular su cotización)",
+   "logras": "En CRM › Zona de Ataque cada cliente de la lista trae su botón «Descartar»; en la ficha también está (en el celular, dentro de «Más»). Lo tocas, eliges el motivo (no le interesa, compró en otro lado, número equivocado, duplicado u otro) y listo: el caso se cierra, lo que estaba programado no sale y Juan deja de seguirlo. Además se anulan sus cotizaciones abiertas sin pagar, las que armó la Zona y las que armó Juan: quedan canceladas con una nota que dice quién y por qué, no se borran, y dejan de contar en las cotizaciones abiertas del Inicio y en la lista. No se toca la cotización de una vendedora, la compra de la página web, un pedido confirmado, una factura ni una cotización que ya se esté pagando o tenga un comprobante en Caja (la pantalla te las nombra).",
+   "nota": "Si te equivocas con una cotización, se reabre con «Establecer como cotización» desde su ficha en Ventas. Los agentes de IA hacen lo mismo con «descartar_lead»: con un motivo claro (no le interesa o compró en otro lado) y una nota con lo que dijo el cliente se descarta al momento; con cualquier otro motivo, una persona tiene que permitirlo.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿Cómo descarto a un cliente de la Zona de Ataque?",
+   "palabras": [
+    "descartar cliente",
+    "descartar",
+    "anular cotizacion",
+    "cancelar cotizacion",
+    "no le interesa",
+    "compro en otro lado",
+    "numero equivocado",
+    "duplicado",
+    "zona de ataque",
+    "cotizacion abierta",
+    "quitar de la lista"
    ]
   },
   {
@@ -4952,6 +5096,30 @@
     "ajustes del chofer",
     "chofer de siempre",
     "fletes por pagar"
+   ]
+  },
+  {
+   "id": "envio-no-cuenta-comision",
+   "categoria": "personal",
+   "grupo": "Bono por meta",
+   "titulo": "Decidir desde cuándo el envío no cuenta para la comisión ni la meta",
+   "logras": "En Ventas › Configuración › Envío y comisión ves la fecha desde la que el envío deja de contar para la comisión y para la meta, y la cambias. Una cama de 400 con 20 de envío cuenta 420 antes de esa fecha y 400 desde ella, para el bono por meta de las vendedoras, la Zona de Ataque, el programa de vendedores y la comisión del sitio web. De fábrica la fecha es el primero de enero de 2027. Se mira el día en que se completa el pago de la venta; una devolución sigue la regla de la venta que corrige.",
+   "nota": "Solo Gerencia y administradores la cambian; contabilidad la ve. Dejarla vacía apaga la regla: el envío vuelve a contar como siempre. Cada cambio rige desde mañana, queda escrito con quién y por qué, y no se edita: lo que ya se contó o se acreditó no se recalcula. La contadora debe revisar esta decisión.",
+   "destino": {
+    "menu": "dcasa_invoice.menu_envio_regla"
+   },
+   "palabras": [
+    "envio no cuenta",
+    "envio en la comision",
+    "envio en la meta",
+    "fecha del envio",
+    "comision sin envio",
+    "bono sin envio",
+    "interruptor del envio",
+    "420 o 400"
+   ],
+   "tambien": [
+    "vender"
    ]
   },
   {
@@ -5155,7 +5323,7 @@
    "categoria": "vender",
    "grupo": "Envíos",
    "titulo": "Elegir qué pedidos ven los choferes y en qué orden",
-   "logras": "En Envíos › Ajustes de los choferes escoges «Qué pedidos ven los choferes»: «Solo los que manda la Zona o Gerencia» (lo de fábrica: un pedido listo y pagado no aparece solo en la lista del chofer hasta que alguien toca «Mandar al chofer») o «Todos los listos y pagados» (como antes). También escoges si, con un solo chofer con PIN, el pedido se le asigna directo, y el «Orden de la lista» que ve el chofer: por cercanía (como antes), el más antiguo primero o el más lejos primero. En su lista el chofer ve la zona, los kilómetros, las piezas, qué lleva y hace cuánto llegó el pedido.",
+   "logras": "En Envíos › Ajustes de los choferes escoges «Qué pedidos ven los choferes»: «Solo los que manda la Zona o Gerencia» (lo de fábrica: un pedido listo y pagado no aparece solo en la lista del chofer hasta que alguien toca «Mandar al chofer») o «Todos los listos y pagados» (como antes). También escoges si, con un solo chofer con PIN, el pedido se le asigna directo, y el «Orden de la lista» que ve el chofer: «Por zona; dentro de cada zona, el más antiguo primero» (lo de fábrica: junta los pedidos de la misma zona para llevarlos en un solo viaje, arriba va el que lleva más tiempo esperando y los que no tienen zona van al final), por cercanía a la tienda, el más antiguo primero o el más lejos primero. En su lista el chofer ve la zona, los kilómetros, las piezas, qué lleva y hace cuánto llegó el pedido.",
    "nota": "Solo Gerencia. Lo que ya estaba disponible cuando cambias el modo no se retira. El orden solo cambia cómo se ordena la lista: no cambia qué ve el chofer, y nunca ve dinero, facturas, chats, ventas ni saldos. Cada cambio queda anotado en la ficha, con quién lo hizo.",
    "destino": {
     "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
@@ -5171,6 +5339,8 @@
     "orden de la lista",
     "mas antiguo primero",
     "mas lejos primero",
+    "por zona",
+    "agrupar por zona",
     "asignar al unico chofer",
     "choferes"
    ]
@@ -5221,6 +5391,34 @@
     "viaje por lote",
     "varios pedidos",
     "dejar un pedido",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-aviso-correo-en-camino",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Avisar por correo al cliente cuando su pedido va en camino",
+   "logras": "En Envíos › Ajustes de los choferes, la casilla «Avisar por correo cuando el pedido va en camino» viene encendida. Cuando el pedido pasa a «En camino» (el chofer lo toma, o Gerencia o la Zona se lo asignan), el cliente que tiene correo en su ficha recibe un correo corto con la marca de D'CASA que dice «tu pedido va en camino», con su referencia y el botón «Ver mi pedido» para seguirlo en Mi cuenta. Llega una sola vez por entrega, aunque el chofer toque el botón dos veces. Si quieres dejar de mandarlo, apagas la casilla.",
+   "nota": "Solo Gerencia. El correo no lleva el nombre ni el teléfono del chofer ni dinero, y no se manda nada por WhatsApp. Si el cliente no tiene correo, no pasa nada. Solo sale si los correos a clientes están encendidos (Ventas › Configuración › Correo a clientes) y nunca sale de la tienda de prueba. Si el correo falla, el chofer ni se entera: su pedido sigue igual; lo que salió o no salió lo ves en Ventas › Configuración › Correos a clientes (enviados), con el tipo «Pedido en camino».",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "ajustes de los choferes",
+    "correo pedido en camino",
+    "aviso de pedido en camino",
+    "tu pedido va en camino",
+    "avisar al cliente por correo",
+    "correo al cliente",
+    "va en camino",
     "choferes"
    ]
   },
@@ -5946,19 +6144,46 @@
    "id": "modo-oscuro",
    "categoria": "administrar",
    "grupo": "Tu pantalla",
-   "titulo": "Poner el sistema en modo oscuro (o volver al claro)",
-   "logras": "La pantalla pasa a un fondo gris oscuro con letras claras, que cansa menos la vista de noche. Lo elige cada persona y vale solo para ese teléfono o esa computadora.",
+   "titulo": "Elegir el tema de la pantalla: automático, claro u oscuro",
+   "logras": "El sistema se ve oscuro de noche y claro de día, solo. Si prefieres que se vea siempre igual, lo dejas fijo en claro o en oscuro. Lo que eliges vale en todos tus equipos.",
    "destino": null,
-   "nota": "Toca tu foto o tu inicial, arriba a la derecha, y enciende «Modo oscuro»: la pantalla se recarga sola. Para volver al claro, apágalo en el mismo lugar.",
+   "nota": "Toca tu foto o tu inicial, arriba a la derecha (en el celular, el menú de arriba a la izquierda), y escoge «Tema automático», «Tema claro» o «Tema oscuro»: la pantalla se recarga sola con el que elegiste. De fábrica está en automático: oscuro desde las 6:00 p. m. hasta las 6:00 a. m., hora de Panamá, y claro el resto del día; Gerencia puede cambiar esas horas. El cambio nunca te interrumpe: al llegar la hora te sale un aviso con el botón «Cambiar ahora», y si no lo tocas, el tema nuevo llega la próxima vez que abras o recargues la pantalla. El sitio de la tienda, Mi cuenta y los correos se ven siempre claros.",
    "palabras": [
     "modo oscuro",
     "oscuro",
     "tema oscuro",
+    "tema claro",
+    "tema automatico",
+    "tema",
     "noche",
     "fondo negro",
     "modo claro",
     "brillo",
     "colores de la pantalla"
+   ]
+  },
+  {
+   "id": "tema-horas",
+   "categoria": "administrar",
+   "grupo": "Tu pantalla",
+   "titulo": "Cambiar las horas en que el sistema se pone oscuro",
+   "logras": "Decides a qué hora el sistema pasa a oscuro y a qué hora vuelve a claro para todo el equipo, o apagas el cambio por horario. Solo Gerencia y los administradores.",
+   "destino": {
+    "menu": "dcasa_interfaz.menu_dcasa_tema_ajuste"
+   },
+   "nota": "Las horas son de Panamá para todos, sin importar dónde esté cada quien. De fábrica va de las 6:00 p. m. a las 6:00 a. m. Con el cambio por horario apagado, quien está en «Automático» ve la pantalla clara a toda hora; quien escogió «Claro» u «Oscuro» en su menú lo conserva. El sitio de la tienda, Mi cuenta y los correos no cambian nunca.",
+   "palabras": [
+    "horas del tema",
+    "horario oscuro",
+    "modo oscuro",
+    "tema oscuro",
+    "apagar modo oscuro",
+    "cuando se pone oscuro",
+    "noche"
+   ],
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
    ]
   },
   {
@@ -6124,6 +6349,82 @@
     "dcasa_base.group_gerencia",
     "base.group_system"
    ]
+  },
+  {
+   "id": "socio-google-vincular",
+   "categoria": "clientes",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Socios",
+   "titulo": "Ligar el Google de un cliente que no tiene correo (código en persona)",
+   "logras": "El cliente entra a Mi cuenta con su cuenta de Google y ve sus compras, sus facturas, sus direcciones, la entrega y sus puntos. Para ligar su Google a su ficha escribe su celular y le llega un código de 6 números al correo de su ficha. Si su ficha no tiene correo, abres su ficha, pestaña «Google», tocas «Vincular Google» y le das el código EN PERSONA: sale una sola vez en pantalla, vale 10 minutos y sirve una vez.",
+   "nota": "Antes de dárselo, mira que sea esa persona: con el código y su celular, quien tenga una cuenta de Google entra a esa ficha. Queda anotado en la ficha quién generó el código y, cuando el cliente liga su Google, cuándo y desde qué conexión. Si la ficha ya tenía otro Google, el código sirve para CAMBIARLO y el cliente confirma ese cambio en su pantalla. Gerencia puede «Quitar Google» desde la misma pestaña si el cliente perdió esa cuenta. Si está encendido «Solo Gerencia da acceso a la cuenta de un socio», solo Gerencia genera el código. Nunca se une una ficha con otra por este camino.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_socios"
+   },
+   "palabras": [
+    "google",
+    "gmail",
+    "entrar con google",
+    "vincular google",
+    "ligar google",
+    "cuenta de google",
+    "cliente sin correo",
+    "codigo en persona",
+    "mi cuenta",
+    "no puede entrar a mi cuenta",
+    "quitar google"
+   ],
+   "pasos": [
+    {
+     "destino": {
+      "menu": "dcasa_socios.menu_dcasa_socios"
+     },
+     "texto": "Busca la ficha del cliente por su celular o su nombre y ábrela."
+    },
+    {
+     "destino": null,
+     "texto": "Mira que sea esa persona. Abre la pestaña «Google» y toca «Vincular Google»."
+    },
+    {
+     "destino": null,
+     "texto": "Díctale los 6 números que salen en pantalla: no vuelven a salir. El cliente entra a dcasapty.com/mi-cuenta, toca «Entrar con Google», elige «Ya soy cliente», escribe su celular y el código."
+    },
+    {
+     "destino": null,
+     "texto": "En la pestaña «Google» de la ficha queda anotado cuándo se ligó y desde dónde."
+    }
+   ]
+  },
+  {
+   "id": "mi-cuenta-google-encender",
+   "categoria": "administrar",
+   "tambien": [
+    "clientes"
+   ],
+   "grupo": "Mi cuenta",
+   "titulo": "Encender «Entrar con Google» en Mi cuenta (pegar el ID y el secreto de Google)",
+   "logras": "Los clientes ven el botón «Entrar con Google» en dcasapty.com/mi-cuenta. Mientras no pongas el ID de cliente y el secreto que da Google Cloud, y no lo enciendas, el botón no aparece y todo sigue como siempre: celular y PIN, o el correo de la tienda.",
+   "nota": "Se hace una sola vez en Ajustes › Ajustes generales › «Google Authentication»: enciende «Allow users to sign in with Google», pega el ID y el secreto, y copia la «Dirección de regreso» que sale ahí en Google Cloud (URI de redireccionamiento autorizados). El secreto no se vuelve a mostrar. Los pasos exactos, con Google Cloud, están en docs/MI_CUENTA_GOOGLE.md. Por seguridad, la puerta de OAuth de Odoo queda cerrada: solo se entra por Mi cuenta, y un usuario del equipo nunca entra por Google.",
+   "destino": null,
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "google",
+    "entrar con google",
+    "client id",
+    "id de cliente",
+    "secreto de google",
+    "google cloud",
+    "oauth",
+    "encender google",
+    "boton de google",
+    "credenciales de google"
+   ],
+   "brian": "¿Cómo enciendo «Entrar con Google» en Mi cuenta?"
   }
  ],
  "$empezar": "Las tareas de «Empieza por aquí», en este orden (solo salen las que la persona puede abrir)."

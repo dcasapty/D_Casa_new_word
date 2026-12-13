@@ -32,6 +32,7 @@ from . import test_cotizacion_celular
 from . import test_celular_arranque_y_menu
 from . import test_mas_datos
 from . import test_modo_oscuro
+from . import test_tema_horario
 from . import test_forma_pago
 from . import test_cobros_navegador_segunda_vuelta
 from . import test_revision_forma_pago

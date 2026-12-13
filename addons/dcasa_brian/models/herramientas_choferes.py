@@ -69,6 +69,10 @@ CERRADAS = ('entregada', 'no_estuvo', 'devuelta', 'cancelada')
 
 # Un número largo escrito a mano en una nota («llamé al 6026-1919»): se tapa. Siete números o más seguidos (con
 # espacios, guiones o paréntesis entre grupos) parecen un teléfono o una cédula.
+# NO es la misma regla que ``dcasa_conversaciones.models.conocimiento_texto.NUMERO_LARGO`` (la de los mensajes de los
+# clientes, un separador a lo sumo entre cada par de cifras): esta admite varios separadores seguidos y un «(» al
+# comienzo («(507) 6026 1919» sale entero) y cuenta las cifras. Quien la una con la otra cambia lo que se tapa en las
+# notas de los choferes: ``test_choferes_brian.test_sin_numeros_largos`` fija los casos.
 _NUMERO_LARGO = re.compile(r'[+(]?\d[\d\s().-]{5,}\d')
 
 

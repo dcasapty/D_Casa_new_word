@@ -7,6 +7,7 @@ from . import test_seguridad
 from . import test_vistas
 from . import test_meta_ventas
 from . import test_meta_inicio
+from . import test_meta_sin_envio
 from . import test_prestamos
 from . import test_comprobante
 from . import test_pantallas_nomina

@@ -16,13 +16,13 @@ dedican a CERRAR las ventas que se quedaron sin seguimiento. Este módulo es el 
 salida);
 * la API de servidor para la pantalla y las herramientas del MCP (``za_*``).
 """,
-    'version': '19.0.1.0.3',
+    'version': '19.0.1.0.4',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
     'license': 'LGPL-3',
-    'depends': ['dcasa_base', 'dcasa_conversaciones', 'dcasa_sofia', 'dcasa_brian', 'dcasa_socios', 'dcasa_contactos',
-                'crm', 'sale_crm'],
+    'depends': ['dcasa_base', 'dcasa_invoice', 'dcasa_conversaciones', 'dcasa_sofia', 'dcasa_brian', 'dcasa_socios',
+                'dcasa_contactos', 'crm', 'sale_crm'],
     'data': [
         'security/za_security.xml',
         'security/ir.model.access.csv',

@@ -82,6 +82,15 @@ class TestModulosDelArranque(unittest.TestCase):
                                      'los instala; agrégalos a MODULES en el Makefile (o a SOLO_EN_PRODUCCION con su '
                                      'motivo): ' + ', '.join(faltan))
 
+    def test_make_init_nombra_cada_modulo_del_arranque_sin_depender_de_las_dependencias(self):
+        """La prueba de arriba cuenta los módulos que entran solo como dependencia (``dcasa_ubicacion`` y
+        ``dcasa_zona_ataque`` entran por ``dcasa_choferes``). Aquí se exige además que el Makefile los NOMBRE: si mañana
+        alguien le quita una dependencia a ``dcasa_choferes``, ``make init`` no pierde un módulo en silencio."""
+        nombrados = set(modulos_del_makefile())
+        faltan = sorted(set(modulos_del_arranque()) - nombrados - set(SOLO_EN_PRODUCCION) - set(APARTADOS))
+        self.assertEqual(faltan, [], 'Estos módulos del arranque no están nombrados en MODULES del Makefile: '
+                                     + ', '.join(faltan))
+
     def test_el_makefile_no_nombra_modulos_que_no_existen(self):
         datos = manifiestos()
         desconocidos = [m for m in modulos_del_makefile() if m not in datos and m.startswith('dcasa_')]

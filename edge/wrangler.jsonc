@@ -94,7 +94,7 @@
     // Alertas del Worker por Telegram (docs/OPERACION.md «Alertas por Telegram»): el chat_id de la
     // dueña, "DCASA_ALERTA_TELEGRAM_CHAT": "<chat_id>", con el bot de Brian (TELEGRAM_BOT_TOKEN).
     // Sin él, las caídas del contenedor quedan solo en los logs. Umbrales de Odoo (opcionales):
-    // DCASA_ALERTA_DISCO_PCT (80), DCASA_ALERTA_MEMORIA_PCT (90), DCASA_ALERTA_BASE_GB (0.7).
+    // DCASA_ALERTA_DISCO_PCT (80), DCASA_ALERTA_MEMORIA_PCT (90), DCASA_ALERTA_BASE_GB (4).
   },
 
   // Límite de intentos por IP en los POST sensibles (edge/src/bots.ts). Rate Limiting de Workers:
@@ -168,10 +168,11 @@
         "DCASA_BLACK_WEEKEND_INICIO": "2026-10-02",
         "DCASA_BLACK_WEEKEND_FIN": "2026-10-11",
         "R2_BUCKET": "dcasa-respaldos-staging",
-        // 24/7 como producción (decisión de la dueña, 2026-10-02): dormido, la página cacheada
-        // en el borde salía sin estilos (los assets los sirve Odoo) y /socios tardaba ~1 min en
-        // despertar y restaurar desde R2. Para abaratar una pausa larga, poner "1h".
-        "ODOO_DORMIR_TRAS": "",
+        // Staging DUERME tras 30 minutos sin visitas (decisión del dueño, 2026-12-12; antes 24/7 desde
+        // 2026-10-02 porque dormido la página cacheada salía sin estilos y /socios tardaba ~1 min en
+        // despertar y restaurar desde R2). Ahorra unos US$5 al mes. Despierta con la primera visita o con
+        // el despliegue del CI (que ya espera a que el sitio esté sano). Para volver a 24/7: "".
+        "ODOO_DORMIR_TRAS": "30m",
         // Caché de páginas encendida: el borde sirve a los anónimos el MISMO HTML que dibuja Odoo
         // (navbar píldora, héroe, footer; probado idéntico byte a byte salvo el token CSRF, que el
         // JS refresca). La plantilla propia de antes (apagada el 2026-10-02) ya no existe.

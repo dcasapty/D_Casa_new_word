@@ -228,7 +228,7 @@ class DcasaConversacion(models.Model):
         return self._dcasa_qr_estado()['conectado']
 
     @api.model
-    def _dcasa_qr_estado(self):
+    def _dcasa_qr_estado(self, timeout=None):
         """Lo que se sabe del puente del QR: ``{'consultado', 'conectado', 'bloqueado', 'detalle'}``.
 
         Se le pregunta al Worker como mucho una vez cada ``SEGUNDOS_DE_SALUD`` (por proceso): la pantalla de Sofía, la
@@ -240,13 +240,18 @@ class DcasaConversacion(models.Model):
           por terminado un bloqueo) no debe hacerlo.
         * ``bloqueado``: WhatsApp restringió, limitó o cerró la cuenta (el puente se queda quieto y no reintenta solo).
           El Worker lo dice en ``detalle`` («bloqueado: …», ``juan/src/canales/whatsappQr.ts``) o con ``bloqueado``.
+
+        ``timeout``: un tiempo máximo más corto para quien no es una pantalla (el vigilante del QR de los crons). Un
+        «no contestó» obtenido con él NO se guarda: una pantalla que espera 12 s sí habría tenido su respuesta, y no se
+        le puede dar por caído un puente que solo tardó más que el vigilante.
         """
         guardar = SEGUNDOS_DE_SALUD > 0 and (not modulo_odoo.current_test or SALUD_GUARDADA_EN_PRUEBAS)
         base, ahora = self.env.cr.dbname, reloj.monotonic()
         guardado = _salud_guardada.get(base) if guardar else None
         if guardado and ahora - guardado[0] < SEGUNDOS_DE_SALUD:
             return dict(guardado[1])
-        salud = self.env['dcasa.juan.cliente'].salud()
+        Cliente = self.env['dcasa.juan.cliente']
+        salud = Cliente.salud(timeout=timeout) if timeout else Cliente.salud()
         canal = (salud.get('canales') or {}).get(CANAL_QR) if salud.get('ok') else None
         consultado = isinstance(canal, dict)
         detalle = str(canal.get('detalle') or '')[:300] if consultado else ''
@@ -254,7 +259,7 @@ class DcasaConversacion(models.Model):
         estado = {'consultado': consultado, 'conectado': conectado, 'detalle': detalle,
                   'bloqueado': consultado and not conectado
                   and (canal.get('bloqueado') is True or bool(_BLOQUEADO.match(detalle)))}
-        if guardar:
+        if guardar and (consultado or not timeout):
             _salud_guardada[base] = (ahora, estado)
         return dict(estado)
 

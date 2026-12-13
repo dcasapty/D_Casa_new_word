@@ -22,8 +22,9 @@ Dos acciones planificadas (``data/ir_cron_data.xml``), ambas el día 1 de madrug
 * ``_cron_reporte_tamanos``: tamaño de la base, las 10 tablas más grandes, los bytes de
   adjuntos por modelo y la memoria real del contenedor (``dcasa_base/memoria.py``). Lo
   escribe en el log (``DCASA_METRICA``) y en ``ir.logging``
-  (Ajustes → Técnico → Registros), y avisa (``DCASA_ALERTA``) si la base pasa del umbral:
-  con ~1 GB el disco de 4 GB de ``basic`` ya no alcanza.
+  (Ajustes → Técnico → Registros), y avisa (``DCASA_ALERTA``) si la base pasa del umbral
+  (4 GB de fábrica: la mitad del disco de 8 GB del contenedor; el dueño lo decidió el 2026-12-12 y se cambia con
+  ``DCASA_ALERTA_BASE_GB``). El aviso va en palabras sencillas: qué significa, si hay prisa y cuánto disco libre queda.
 
 * ``_cron_vigilar_recursos`` (cada hora): disco del contenedor, memoria real (cgroup) y
   tamaño de la base contra sus umbrales, y si el kernel mató algún proceso (``oom_kill``)
@@ -61,8 +62,10 @@ PARAMETROS = {
     'dcasa.limpieza.correos_fallidos_dias': 90,
     # Modelos extra que la depuración no toca nunca (separados por coma).
     'dcasa.limpieza.modelos_protegidos': '',
-    # Aviso cuando la base pasa de esto (GB). El límite práctico de basic es ~1 GB.
-    'dcasa.reporte.alerta_gb': 0.7,
+    # Aviso cuando la base pasa de esto (GB): la mitad del disco de 8 GB del contenedor (decisión del dueño,
+    # 2026-12-12). Antes eran 0.7, del tiempo en que producción era ``basic`` (disco de 4 GB). Se cambia con
+    # ``DCASA_ALERTA_BASE_GB`` (ver ``docker/entrypoint.sh``) o en los parámetros del sistema.
+    'dcasa.reporte.alerta_gb': 4,
     # Aviso cuando el disco del contenedor (data_dir de Odoo; PostgreSQL vive al lado) pasa de este %.
     'dcasa.alerta.disco_pct': 80,
     # Aviso cuando la memoria en uso real (cgroup: current menos caché de archivos) pasa de este %
@@ -263,9 +266,29 @@ class DcasaMantenimiento(models.AbstractModel):
         return datos
 
     @api.model
-    def _texto_alerta_base(self, base_bytes, umbral):
-        return (f'la base pesa {base_bytes / GB:.2f} GB (umbral {umbral:g} GB): '
-                'sacar adjuntos a R2 o subir de tipo de contenedor (basic ≈ 1 GB máx.)')
+    def _texto_alerta_base(self, base_bytes, umbral, disco=None):
+        """El aviso de que la base de datos creció, para una persona que no es técnica: qué significa, si hay prisa y
+        qué hacer. Dice cuánto disco libre queda (el margen). ``disco``: lo que mide ``_medir_disco`` (si no viene, se
+        mide aquí). Con el disco ya pasado de ``dcasa.alerta.disco_pct`` sí pide atenderlo pronto; si no, dice que no es
+        una emergencia. Las cifras salen de la medición y de los umbrales; ninguna se inventa."""
+        disco = self._medir_disco() if disco is None else disco
+        libre, pct = disco.get('libre'), disco.get('pct')
+        partes = [
+            f'la base de datos (donde el sistema guarda clientes, ventas, chats y todo lo demás) ya pesa '
+            f'{base_bytes / GB:.2f} GB y pasó el aviso de {umbral:g} GB.']
+        if libre is None or pct is None:
+            partes.append('No pude medir cuánto espacio libre queda en el disco; pídele a quien lleva el sistema que '
+                          'lo revise.')
+        elif pct >= self._parametro('dcasa.alerta.disco_pct', float):
+            partes.append(f'Conviene atenderlo pronto: el disco ya va al {pct:.0f} % y quedan {libre / GB:.2f} GB '
+                          'libres; si se llena, el sistema se detiene.')
+        else:
+            partes.append(f'No es una emergencia: el sistema sigue funcionando normal y en el disco todavía quedan '
+                          f'{libre / GB:.2f} GB libres (va al {pct:.0f} %).')
+        partes.append('Qué hacer: pídele a quien lleva el sistema que mire qué la hace crecer y pase las fotos y los '
+                      'archivos grandes a R2 (la bodega de archivos aparte, en Cloudflare). Si eso no alcanza, habrá '
+                      'que contratar un contenedor con más disco.')
+        return ' '.join(partes)
 
     # ------------------------------------------------------------------ alertas
 
@@ -307,14 +330,19 @@ class DcasaMantenimiento(models.AbstractModel):
         return tools.config['data_dir']
 
     @api.model
-    def _medir_recursos(self):
-        datos = {'memoria': memoria.medir()}
+    def _medir_disco(self):
+        """El disco del contenedor: ``{'total', 'usado', 'libre', 'pct'}`` en bytes y %, o ``{'pct': None}`` si no se
+        pudo medir."""
         try:
             uso = shutil.disk_usage(self._ruta_disco())
-            datos['disco'] = {'total': uso.total, 'usado': uso.used, 'libre': uso.free,
-                              'pct': round(100 * uso.used / uso.total, 1) if uso.total else None}
         except OSError:
-            datos['disco'] = {'pct': None}
+            return {'pct': None}
+        return {'total': uso.total, 'usado': uso.used, 'libre': uso.free,
+                'pct': round(100 * uso.used / uso.total, 1) if uso.total else None}
+
+    @api.model
+    def _medir_recursos(self):
+        datos = {'memoria': memoria.medir(), 'disco': self._medir_disco()}
         cg = datos['memoria']['cgroup']
         en_uso = pct = None
         if cg.get('current') is not None:
@@ -346,7 +374,7 @@ class DcasaMantenimiento(models.AbstractModel):
                                        f"{cg['max'] / GB:.2f} GB"))
         umbral_gb = self._parametro('dcasa.reporte.alerta_gb', float)
         if datos['base_bytes'] > umbral_gb * GB:
-            alertas.append(('base', self._texto_alerta_base(datos['base_bytes'], umbral_gb)))
+            alertas.append(('base', self._texto_alerta_base(datos['base_bytes'], umbral_gb, datos['disco'])))
         oom = (datos['memoria']['cgroup'].get('eventos') or {}).get('oom_kill') or 0
         icp = self.env['ir.config_parameter'].sudo()
         visto = int(icp.get_param('dcasa.alerta.oom_visto') or 0)

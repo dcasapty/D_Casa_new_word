@@ -817,6 +817,17 @@ provocan a propósito: ruido). El resultado real está en la línea `✖ Fallaro
 
 ### Flakes (fallas que no eran del código)
 
+- **2026-12-13 · «Tests de Odoo se colgó» y no se había colgado (dos corridas canceladas por error).** Para un trabajo
+  **en curso**, `gh api …/actions/jobs/<id>/logs` no da el registro vivo: da el último bloque publicado, que crece a
+  saltos de unas 10 mil líneas (53 690 → 63 885 → …) con huecos de **hasta 32 minutos** entre bloque y bloque. La corrida
+  49043340888 se canceló a las 02:07 UTC creyéndola parada desde las 01:34 («campaña 73 enviada a 2 contactos»), y su
+  registro final muestra pruebas corriendo sin pausa hasta el segundo de la cancelación (iba ya por `dcasa_choferes`). El
+  relevo repitió el error con la 49054708715 (parada «desde las 02:57» en `dcasa_envios.test_choferes`; el número de líneas
+  era otra vez un borde de bloque). Regla: **el conteo de líneas del registro no sirve para detectar un cuelgue.** Se
+  vigila el estado del trabajo (`conclusion`) y el tiempo total; solo con más de ~45 min sin bloque nuevo o con el trabajo
+  pasando de 3 h se sospecha de verdad. «Tests de Odoo» de la ronda 2 tarda **más de 2 h** (la 49043340888 seguía
+  corriendo a las 2 h 06 min).
+
 - **Respaldo previo de staging con staging dormido** (otra vez el 2026-11-12, CI 340): antes de «rerun_failed_jobs»,
   despertar staging (`curl https://dcasa-staging.dcasapty.workers.dev/web/login` hasta que conteste 200). El digest de
   la imagen no cambia al repetir: sale igual en el paso «Resumen».

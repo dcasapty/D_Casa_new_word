@@ -37,8 +37,8 @@ class ResConfigSettings(models.TransientModel):
         default=LIMITE_POR_MINUTO,
         help='Freno contra ráfagas: cuántas acciones puede hacer Brian por minuto para cada usuario (también un agente '
              'de IA por el conector). Cuenta todo lo que se le pide en ese minuto —lecturas y escrituras— y también lo '
-             'que ya se rechazó. De fábrica 30; el máximo es 120 (más allá el conector igual no deja pasar). 0 = '
-             'volver al de fábrica. No cambia ninguna otra protección.')
+             'que ya se rechazó. De fábrica 60 (antes 30); el máximo es 120 (más allá el conector igual no deja '
+             'pasar). 0 = volver al de fábrica. No cambia ninguna otra protección.')
     dcasa_brian_clave_nueva = fields.Char(
         'Clave de API nueva', store=False,
         help='Se guarda solo si escribes una. Si existe BRIAN_API_KEY en el servidor, esa tiene prioridad.')

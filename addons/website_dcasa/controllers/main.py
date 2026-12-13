@@ -1,9 +1,9 @@
-import json
 from urllib.parse import urlencode
 
 from odoo import http
 from odoo.addons.account.controllers.terms import TermsController
 from odoo.addons.dcasa_base.models.codigo_publico import normalizar_codigo_publico
+from odoo.addons.dcasa_base.nombres import nombre_para_cliente
 from odoo.addons.website.controllers.main import Website
 from odoo.addons.website_dcasa.models.black_weekend import RUTA as RUTA_BLACK_WEEKEND
 from odoo.addons.website_dcasa.models.black_weekend import RUTA_PROMOCIONES
@@ -11,16 +11,10 @@ from odoo.addons.website_dcasa.models.website import LATITUD, LONGITUD
 from odoo.addons.website_sale.controllers.main import WebsiteSale
 from odoo.fields import Domain
 from odoo.http import request
-from odoo.tools.json import scriptsafe as json_scriptsafe
 
 # Nombre de la tienda en las migas de los datos estructurados (Odoo escribe «All Products»
 # en duro, sin traducir). Igual que la miga visible de la ficha.
 MIGA_TIENDA = 'Todos los productos'
-
-# Las existencias arrancan «sin confirmar» (dcasa_catalogo vende sin stock y confirma por
-# WhatsApp): decirle a Google «InStock» u «OutOfStock» sería inventarlo. Cuando haya conteo
-# real de inventario, poner True y la ficha vuelve a publicar la disponibilidad de Odoo.
-PUBLICAR_DISPONIBILIDAD = False
 
 # Páginas legales: el cuerpo es una plantilla propia (views/legal_templates.xml); título y
 # descripción, aquí.
@@ -41,15 +35,6 @@ PAGINAS_LEGALES = {
 }
 
 
-def _sin_disponibilidad(datos):
-    """Quita ``availability`` de cualquier oferta del JSON-LD (también en ``hasVariant``)."""
-    if isinstance(datos, list):
-        return [_sin_disponibilidad(d) for d in datos]
-    if isinstance(datos, dict):
-        return {k: _sin_disponibilidad(v) for k, v in datos.items() if k != 'availability'}
-    return datos
-
-
 class DcasaCheckout(WebsiteSale):
     """Tienda para un cliente de Panamá.
 
@@ -65,18 +50,17 @@ class DcasaCheckout(WebsiteSale):
             order_sudo._dcasa_campana_al_dia_si_hay()
         return super()._check_cart(order_sudo)
 
-    def _prepare_product_values(self, product, category, **kwargs):
-        valores = super()._prepare_product_values(product, category, **kwargs)
-        if not PUBLICAR_DISPONIBILIDAD and valores.get('product_markup_data'):
-            datos = json.loads(valores['product_markup_data'])
-            valores['product_markup_data'] = json_scriptsafe.dumps(_sin_disponibilidad(datos), indent=2)
-        return valores
+    # La disponibilidad del JSON-LD de la ficha ya no se quita aquí: ``ProductProduct._to_markup_data``
+    # (models/producto.py) saca la de Odoo (existencias sin confirmar) y solo publica la que la ficha le dice al
+    # cliente, y solo si el ajuste «Decirle a Google si hay existencias» está encendido (docs/SEO.md).
 
     def _prepare_breadcrumb_markup_data(self, base_url, category, product_name):
         datos = super()._prepare_breadcrumb_markup_data(base_url, category, product_name)
         for miga in datos.get('itemListElement', []):
             if miga.get('position') == 1:
                 miga['name'] = MIGA_TIENDA
+            elif miga.get('item') is None and isinstance(miga.get('name'), str):
+                miga['name'] = nombre_para_cliente(miga['name'])   # el producto: igual que su título, no en MAYÚSCULAS
         return datos
 
     def _prepare_address_form_values(self, *args, **kwargs):

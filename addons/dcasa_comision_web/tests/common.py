@@ -3,7 +3,7 @@
 Todas las cifras son de PRUEBA y las crean las propias pruebas: el módulo no trae ninguna (ni porcentaje, ni tarifa, ni
 reparto). Los pedidos «de la web» llevan ``website_id`` (nacen como venta online); los de la tienda no.
 """
-from datetime import timedelta
+from datetime import date, timedelta
 
 from odoo import Command, fields
 from odoo.addons.dcasa_nomina.tests.common import NominaCommon
@@ -46,6 +46,12 @@ class ComisionCommon(NominaCommon):
                                   groups='base.group_user,dcasa_nomina.group_nomina')
         cls.ana.user_id = cls.u_ana
         cls.empleado_nomina = cls._empleado('Quien aprueba', 1200, '2029-01-01', user_id=cls.u_nomina.id)
+        # Decisión del dueño (2026-12-12): desde 2027-01-01 el envío no cuenta para ninguna comisión y manda sobre la
+        # casilla «Envío» de cada versión. Estas pruebas miden esa casilla con fechas de 2030: la regla de la empresa se
+        # apaga aquí. La regla misma se prueba en ``test_sin_envio.py``.
+        cls.env['dcasa.envio.regla'].create({
+            'company_id': cls.company.id, 'rige_desde': date(2001, 1, 1), 'fecha_desde': False,
+            'motivo': 'prueba: que se pueda medir la casilla «Envío» de la versión'})
 
     def rechaza(self, funcion):
         """La operación la rechaza Odoo (``UserError`` o ``AccessError``), sin dejar nada a medias."""

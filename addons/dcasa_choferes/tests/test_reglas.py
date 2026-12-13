@@ -103,14 +103,69 @@ class TestReglasDeLosChoferes(BaseCase):
             self.assertEqual(reglas.modo_ofrecer_vigente(raro), 'zona', 'lo que no sirve vale como el de fábrica')
             self.assertFalse(reglas.modo_ofrecer_valido(raro))
 
-    def test_el_orden_de_fabrica_es_por_cercania_y_un_orden_raro_cuenta_como_de_fabrica(self):
-        self.assertEqual(reglas.ORDEN_LISTA_DE_FABRICA, 'cercania')
-        self.assertEqual({clave for clave, _ in reglas.ORDENES_LISTA}, {'cercania', 'antiguo', 'lejos'})
-        pedidos = [(40, 'Lejana', 1), (3, 'Cercana', 2), (12.5, 'Media', 3)]
-        for orden in ('cercania', None, 'rarisimo', 7):
-            llaves = [reglas.clave_de_orden(orden, km, zona, None, n) for km, zona, n in pedidos]
-            esperado = [reglas.clave_de_cercania(km, zona, n) for km, zona, n in pedidos]
-            self.assertEqual(llaves, esperado, f'{orden!r} es el orden de siempre')
+    def test_el_orden_de_fabrica_es_por_zona_y_antiguedad_y_un_orden_raro_cuenta_como_de_fabrica(self):
+        self.assertEqual(reglas.ORDEN_LISTA_DE_FABRICA, 'zona_antiguo')
+        self.assertEqual({clave for clave, _ in reglas.ORDENES_LISTA},
+                         {'zona_antiguo', 'cercania', 'antiguo', 'lejos'}, 'las otras opciones siguen existiendo')
+        self.assertEqual(dict(reglas.ORDENES_LISTA)['zona_antiguo'],
+                         'Por zona; dentro de cada zona, el más antiguo primero')
+        self.assertEqual(reglas.ORDEN_LISTA_DE_FABRICA_ANTERIOR, 'cercania', 'la fábrica de antes, para la migración')
+        for valido in reglas.ORDENES_VALIDOS:
+            self.assertEqual(reglas.orden_lista_vigente(valido), valido)
+        pedidos = [(40, 'Lejana', datetime(2026, 12, 11, 9, 0), 1), (3, 'Cercana', datetime(2026, 12, 11, 8, 0), 2),
+                   (12.5, 'Media', datetime(2026, 12, 11, 7, 0), 3)]
+        for orden in (None, 'rarisimo', 7, ['cercania'], True, ''):
+            self.assertEqual(reglas.orden_lista_vigente(orden), 'zona_antiguo', f'{orden!r} vale como la de fábrica')
+            llaves = [reglas.clave_de_orden(orden, km, zona, cuando, n) for km, zona, cuando, n in pedidos]
+            esperado = [reglas.clave_de_orden('zona_antiguo', km, zona, cuando, n) for km, zona, cuando, n in pedidos]
+            self.assertEqual(llaves, esperado)
+        # «Por cercanía» sigue siendo escogible y ordena como siempre.
+        llaves = [reglas.clave_de_orden('cercania', km, zona, cuando, n) for km, zona, cuando, n in pedidos]
+        esperado = [reglas.clave_de_cercania(km, zona, n) for km, zona, cuando, n in pedidos]
+        self.assertEqual(llaves, esperado)
+
+    def test_por_zona_y_el_mas_antiguo_primero_dentro_de_cada_zona(self):
+        def cuando(hora):
+            return datetime(2026, 12, 11, hora, 0) if hora is not None else None
+        # (km, zona, cuándo llegó, n): zonas y antigüedades mezcladas; ninguna zona está junta en la lista de entrada.
+        pedidos = [
+            (12.5, 'Barrio Colón, La Chorrera', cuando(15), 1),
+            (40, 'Arraiján', cuando(14), 2),
+            (12.5, 'Barrio Colón, La Chorrera', cuando(9), 3),      # el que más espera de Barrio Colón
+            (None, '', cuando(8), 4),                                # sin zona, el más antiguo: va al final igual
+            (3, 'Árbol Chico', cuando(16), 5),
+            (40, 'Arraiján', cuando(10), 6),
+            (12.5, 'Barrio Colón, La Chorrera', cuando(12), 7),
+            (None, None, cuando(11), 8),                             # otro sin zona (nada)
+            (3, 'Árbol Chico', cuando(13), 9),
+            (40, 'Arraiján', None, 10),                              # sin fecha: al final de su zona
+        ]
+        orden = [p[3] for p in sorted(pedidos, key=lambda p: reglas.clave_de_orden('zona_antiguo', *p))]
+        # Zonas por orden alfabético sin acentos («Arraiján», «Árbol Chico»: «arbol» antes que «arraijan»; luego «Barrio
+        # Colón»); dentro de cada una, el que más tiempo lleva primero; los sin zona al final, también del más
+        # antiguo al más nuevo.
+        self.assertEqual(orden, [9, 5, 6, 2, 10, 3, 7, 1, 4, 8])
+        # La misma zona queda junta, con cualquier mezcla de entrada.
+        zonas = [(p[1] or '') for p in sorted(pedidos, key=lambda p: reglas.clave_de_orden('zona_antiguo', *p))]
+        self.assertEqual(zonas, ['Árbol Chico', 'Árbol Chico', 'Arraiján', 'Arraiján', 'Arraiján',
+                                 'Barrio Colón, La Chorrera', 'Barrio Colón, La Chorrera', 'Barrio Colón, La Chorrera',
+                                 '', ''])
+
+    def test_por_zona_lo_raro_no_revienta_y_el_empate_va_por_orden_de_llegada(self):
+        llave = lambda zona, cuando, n: reglas.clave_de_orden('zona_antiguo', 1, zona, cuando, n)  # noqa: E731
+        base = datetime(2026, 12, 11, 12, 0)
+        # Mayúsculas, acentos y espacios en las puntas no separan una zona de otra.
+        self.assertEqual(llave('  BARRIO COLON  ', base, 1)[:2], llave('Barrio Colón', base, 1)[:2])
+        # Misma zona y mismo instante: por el orden de llegada (el desempate).
+        self.assertLess(llave('A', base, 3), llave('A', base, 9))
+        # Una zona o una fecha que no son lo que deben no revientan: la zona rara cuenta como «sin zona»; la fecha rara,
+        # como «sin fecha».
+        for rara in (None, 5, b'x', ['a'], True):
+            self.assertEqual(llave(rara, base, 1)[0], 1, 'una zona rara va con los que no tienen zona')
+        for rara in (True, 'ayer', 5, object()):
+            self.assertEqual(llave('A', rara, 1)[2], 1, 'una fecha rara va al final de su zona')
+        self.assertLess(llave('A', base, 1), llave('A', None, 1))
+        self.assertLess(llave('A', None, 1), llave('', base, 1), 'sin fecha, pero con zona, va antes que sin zona')
 
     def test_mas_antiguo_primero_y_mas_lejos_primero(self):
         base = datetime(2026, 12, 11, 12, 0)

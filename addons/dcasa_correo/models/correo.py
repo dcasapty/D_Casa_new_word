@@ -9,12 +9,14 @@ import logging
 import os
 from email.utils import formataddr
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 from markupsafe import Markup
 
 from odoo import api, fields, models
+from odoo.addons.dcasa_invoice.models.formato import url_es_local
 from odoo.exceptions import UserError
-from odoo.tools import email_normalize, format_amount, format_date, str2bool
+from odoo.tools import email_normalize, file_open, format_amount, format_date, str2bool
 from odoo.tools.mail import single_email_re
 
 from . import politica, resend
@@ -32,6 +34,16 @@ P_AL_PAGAR = 'dcasa_correo.al_pagar'
 P_BIENVENIDA = 'dcasa_correo.bienvenida'
 P_BIENVENIDA_DESDE = 'dcasa_correo.bienvenida_desde'
 P_RECORDATORIO = 'dcasa_correo.recordatorio_abono'
+P_LOGO_INCRUSTADO = 'dcasa_correo.logo_incrustado'
+
+# El logo de los correos: un PNG chico (300 px, ~4 KB) de ``dcasa_base``. Su ruta es de un estático de módulo
+# (``/<módulo>/static/…``): el borde (``edge/src/routing.ts``, ``CACHEABLE_PATTERNS``) la guarda en su caché y la sirve
+# sin cookies ni sesión, también con Odoo reiniciando; ``edge/test/correo-logo.test.ts`` lee esta línea y vigila que
+# siga siendo así. Los marcos de Camila y de Socios (``dcasa_socios``, que no puede importar este módulo) usan la
+# misma ruta.
+RUTA_LOGO = '/dcasa_base/static/img/logo_correo.png'
+# El identificador con que viaja el logo cuando se incrusta dentro del correo (ver ``resend.incrustar_logo``).
+CID_LOGO = 'dcasa-logo'
 
 # Decisión de la dueña (17/10/2026): sale como «D'CASA Panamá <ventas@dcasapty.com>» y se responde a info@.
 REMITENTE = 'ventas@dcasapty.com'
@@ -59,6 +71,32 @@ def correo_valido(texto):
     veces por clic con 3,500 clientes y leer cada correo con el analizador de Python era lo más caro del cálculo
     de a quién va una campaña)."""
     return _correo_valido((texto or '').strip())
+
+
+def https_si_es_publica(url):
+    """Una dirección pública siempre con ``https``: un ``http://`` guardado en el sitio saldría en el logo y en los
+    enlaces del correo, y Gmail y Outlook no cargan (o marcan) una imagen que no es segura. Una local (``localhost``,
+    una IP privada) queda tal cual: no sirve fuera del servidor y las pruebas la usan."""
+    if url.startswith('http://') and not url_es_local(url):
+        return 'https://' + url[len('http://'):]
+    return url
+
+
+def origen_publico_de_staging(url):
+    """``https://anfitrion[:puerto]`` de la dirección que el entorno de staging da como suya (``TIENDA_AVISO_URL``, la
+    dirección ``workers.dev`` del Worker), o ``''`` si no es una dirección https pública y limpia (sin usuario, sin IP
+    ni nombre local, sin puerto ilegible)."""
+    try:
+        partes = urlsplit((url or '').strip())
+        puerto = partes.port
+    except ValueError:
+        return ''
+    anfitrion = (partes.hostname or '').lower()
+    if partes.scheme != 'https' or not anfitrion or partes.username or partes.password:
+        return ''
+    if url_es_local(f'https://{anfitrion}'):
+        return ''
+    return f'https://{anfitrion}' + (f':{puerto}' if puerto not in (None, 443) else '')
 
 
 def motivo_legible(error, clave=''):
@@ -114,6 +152,8 @@ class DcasaCorreo(models.AbstractModel):
             'bienvenida': str2bool(ICP.get_param(P_BIENVENIDA) or 'False', False),
             # D3: el recordatorio del abono unos días antes de que venza (se enciende al instalar, como los otros).
             'recordatorio': str2bool(ICP.get_param(P_RECORDATORIO) or 'False', False),
+            # El logo también DENTRO del correo (apagado de fábrica: de fábrica va solo enlazado, como siempre).
+            'logo_incrustado': str2bool(ICP.get_param(P_LOGO_INCRUSTADO) or 'False', False),
             'entorno': self._entorno(),
         }
 
@@ -156,7 +196,19 @@ class DcasaCorreo(models.AbstractModel):
         return resend.SesionResend(self._clave(), {
             'remitente': config['remitente'], 'nombre': config['nombre'], 'responder_a': config['responder_a'],
             'a_clientes': self._activo_para_clientes(), 'entorno': config['entorno'],
-        }, self._correos_internos())
+        }, self._correos_internos(), logo=self._logo_para_incrustar() if config['logo_incrustado'] else None)
+
+    @api.model
+    def _logo_para_incrustar(self):
+        """``(url, bytes, cid)`` del logo para ir dentro del correo, o ``None`` si el archivo no se puede leer
+        (entonces el correo sale con el logo enlazado, como siempre)."""
+        try:
+            with file_open(RUTA_LOGO.lstrip('/'), 'rb') as archivo:
+                contenido = archivo.read()
+        except OSError:
+            _logger.warning('DCASA_CORREO no se pudo leer el logo para incrustarlo: sale enlazado')
+            return None
+        return self._url_logo(), contenido, CID_LOGO
 
     # ------------------------------------------------------------------
     # A quién y con qué enlaces
@@ -188,9 +240,24 @@ class DcasaCorreo(models.AbstractModel):
         """La dirección pública del sitio para los enlaces y el logo: el dominio del sitio web, ``web.base.url`` (en
         producción, https://CANONICAL_HOST, congelada por el arranque) o la web de la empresa, nunca una local
         (``res.company._dcasa_url_publica`` de dcasa_invoice). Sin ninguna pública (una prueba, una copia en una
-        máquina), ``web.base.url`` tal cual."""
+        máquina), ``web.base.url`` tal cual.
+
+        **Solo en staging**: su dominio propio (``staging.dcasapty.com``) todavía no existe en DNS ni apunta al
+        Worker, así que un correo que sale de staging (la prueba, la de Camila) traería el logo y los enlaces de un
+        sitio que no abre: sin logo. Allí se usa la dirección ``workers.dev`` del Worker de staging, la misma que el
+        entorno ya da como suya en ``TIENDA_AVISO_URL`` (y que usa Yappy: ``YAPPY_URL_BASE``). En producción esa
+        variable se ignora siempre."""
         publica = self.env.company.sudo()._dcasa_url_publica()
-        return (publica or self.env['ir.config_parameter'].sudo().get_param('web.base.url') or '').rstrip('/')
+        base = https_si_es_publica(
+            (publica or self.env['ir.config_parameter'].sudo().get_param('web.base.url') or '').rstrip('/'))
+        if self._entorno() == 'staging':
+            return origen_publico_de_staging(os.environ.get('TIENDA_AVISO_URL')) or base
+        return base
+
+    @api.model
+    def _url_logo(self):
+        """La dirección completa del logo de los correos: absoluta, pública y con https."""
+        return f'{self._base()}{RUTA_LOGO}'
 
     @api.model
     def _mi_cuenta_instalado(self):
@@ -212,7 +279,7 @@ class DcasaCorreo(models.AbstractModel):
             'premios': f'{base}/socios/premios',
             # Un logo para el correo (300 px, ~4 KB: nítido a 150 px en pantallas de doble resolución); el de
             # 892 px y 56 KB es el de la empresa en papel y en la web.
-            'logo': f'{base}/dcasa_base/static/img/logo_correo.png',
+            'logo': f'{base}{RUTA_LOGO}',
         })
         return enlaces
 
