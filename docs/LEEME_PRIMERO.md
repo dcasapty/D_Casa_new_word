@@ -1,9 +1,5 @@
 # Léeme primero (para quien retome el trabajo)
 
-> **Relevo vigente (13 dic 2026):** la ronda 2 está probada pero **todavía no está en producción**. Antes de hacer nada
-> más lee [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md): dice en qué punto está la subida, cómo terminarla y qué hacer si el CI falla.
-> Cuando la ronda 2 ya esté arriba, borra este aviso.
-
 Este archivo existe para que, cuando una sesión de trabajo se reinicie y el contexto se pierda, quien siga (una persona o
 Claude) entienda **en cinco minutos** cómo se trabaja aquí, qué está hecho y qué sigue, sin empezar de cero ni preguntarle
 a la dueña lo que ya se contestó. `CLAUDE.md` apunta aquí.
@@ -133,6 +129,23 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > Más reciente arriba. Cada entrada: fecha, qué quedó en producción (con el commit), qué quedó solo en staging, qué
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
+
+### 2026-12-13 (madrugada): la ronda 2 ya está en producción — relevo
+- **En producción: `2aba0cc569cb`** (PR #160, squash `095ed255`; Desplegar 49080649417 lanzado a las 07:13 UTC = 2:13 a. m. de Panamá, sano a las
+  07:28; Juan 49081979604). Imagen `sha256:1db19476…` del CI 49068914495 (todo verde y staging sano; «Tests de Odoo» tardó 1 h 58 min). El
+  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) §2.
+- **Cómo se llegó:** la sesión original se quedó sin crédito y dejó el relevo. El relevo canceló la corrida 49054708715 creyendo que «Tests
+  de Odoo» estaba colgado, y no lo estaba: el registro de un trabajo en curso llega a saltos (CONTEXTO_AGENTICO › Flakes). A la sesión
+  original le había pasado igual con la 49043340888. La corrida siguiente (49060108620) falló en 3 pruebas de olas de contactos que solo
+  fallan de noche: era un **error real** (UTC contra Panamá en «debe una factura vencida»). Se arregló en `2aba0cc5`, con prueba
+  (CONTEXTO_AGENTICO › Fallas de CI › Tests de Odoo).
+- **Humo de producción:** `/`, `/shop`, `/choferes`, `/mi-cuenta`, `/web/login`, `/sitemap.xml` y `/robots.txt` responden 200; `/website/info`
+  da 404 (a propósito); `/odoo` lleva al login. **No se entró al panel con un usuario** (el relevo no tiene acceso): falta que alguien del
+  equipo lo abra y mire el Inicio, el tema oscuro y la Zona.
+- **El dueño autorizó** (13 dic, madrugada) que, si el CI fallaba de nuevo, se hiciera una auditoría con multiagentes antes de subir, y
+  subir a cualquier hora con todo en verde. No hizo falta: pasó a la primera tras el arreglo.
+- El relevo no tenía las herramientas del chat interno (MCP `D_CASA`): no se dejaron notas allí.
+- **Sigue:** RELEVO_RONDA_2.md §6 (plantillas de la API oficial de Meta, pendientes del dueño y de programación) y PRIORIDADES.md.
 
 ### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
 - **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola
