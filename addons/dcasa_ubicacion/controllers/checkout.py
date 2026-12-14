@@ -198,6 +198,17 @@ def _el_punto_del_mapa(ubicacion, formulario):
 
 class UbicacionCheckout(DcasaCheckout):
 
+    def _get_shop_payment_errors(self, order):
+        # /shop/payment: si la entrega a domicilio no se puede pagar (Darién, o sin precio de la tabla y el flete en 0;
+        # models/flete.py), la página lo dice y no enseña las formas de pago. El servidor además lo frena al abrir el
+        # pago (``_check_cart_is_ready_to_be_paid`` y ``payment.transaction.create``).
+        errores = super()._get_shop_payment_errors(order)
+        motivo = order._dcasa_flete_bloqueo() if order else ''
+        if motivo:
+            errores.append((request.env._('Todavía no se puede pagar esta entrega'),
+                            order._dcasa_flete_mensaje(motivo)))
+        return errores
+
     @route()
     def shop_address(self, partner_id=None, address_type='billing', use_delivery_as_billing=None, **query_params):
         # La invitada que vuelve atrás desde el paso siguiente llega a «/shop/address» sin nada: Odoo le abría una

@@ -170,6 +170,8 @@
         <xpath expr="//div[hasclass('d-flex')]" position="before">
             <t t-set="dcasa_orden" t-value="website_sale_order or request.cart"/>
             <t t-set="dcasa_envio_ubic" t-value="dm.dcasa_por_cotizar and dcasa_orden and dcasa_orden._dcasa_envio_por_ubicacion()"/>
+            <!-- Sin precio de la tabla, la compra web paga el flete hasta la empresa de transporte (models/flete.py). -->
+            <t t-set="dcasa_flete" t-value="dm.dcasa_por_cotizar and not dcasa_envio_ubic and dcasa_orden and dcasa_orden._dcasa_flete_estado(dm) == 'flete' and dcasa_orden._dcasa_flete_textos()"/>
         </xpath>
         <xpath expr="//span[@name='o_delivery_method_name']" position="replace">
             <t t-if="dcasa_envio_ubic">
@@ -177,10 +179,21 @@
                 <small class="d-block text-muted o_dcasa_entrega_destino"
                        t-esc="'Hasta ' + dcasa_envio_ubic['lugar'].name + (', ' + dcasa_envio_ubic['lugar'].dist if dcasa_envio_ubic['lugar'].dist else '')"/>
             </t>
+            <t t-elif="dcasa_flete">
+                <span name="o_delivery_method_name">Entrega a domicilio: flete hasta la empresa de transporte</span>
+                <small class="d-block text-muted o_dcasa_entrega_destino">Ferguson u otra empresa de transporte</small>
+            </t>
             <span t-else="" name="o_delivery_method_name" t-field="dm.name"/>
         </xpath>
         <xpath expr="//span[hasclass('o_wsale_delivery_price_badge')]" position="attributes">
-            <attribute name="t-attf-class">o_wsale_delivery_price_badge text-muted fw-bold text-end {{'o_dcasa_por_cotizar' if dm.dcasa_por_cotizar and not dcasa_envio_ubic else ''}}</attribute>
+            <attribute name="t-attf-class">o_wsale_delivery_price_badge text-muted fw-bold text-end {{'o_dcasa_por_cotizar' if dm.dcasa_por_cotizar and not dcasa_envio_ubic and not dcasa_flete else ''}}</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('d-flex')]" position="after">
+            <div t-if="dcasa_flete" class="o_dcasa_flete" role="note">
+                <p class="o_dcasa_plazo_linea o_dcasa_flete_que"><i class="fa fa-info-circle" aria-hidden="true"/><span t-esc="dcasa_flete['flete']"/></p>
+                <p t-if="dcasa_flete['transporte']" class="o_dcasa_plazo_linea o_dcasa_flete_transporte"><i class="fa fa-road" aria-hidden="true"/><span t-esc="dcasa_flete['transporte']"/></p>
+                <p t-if="dcasa_flete['despacho']" class="o_dcasa_plazo_linea o_dcasa_flete_despacho"><i class="fa fa-clock-o" aria-hidden="true"/><span t-esc="dcasa_flete['despacho']"/></p>
+            </div>
         </xpath>
     </template>
 
@@ -200,7 +213,19 @@
     <template id="resumen_con_precio_del_punto" inherit_id="website_dcasa.resumen_entrega_por_cotizar" priority="60"
               name="Ubicación: resumen sin «por cotizar» cuando el precio sale del punto">
         <xpath expr="//small[hasclass('text-muted')]" position="attributes">
-            <attribute name="t-if">website_sale_order.carrier_id.dcasa_por_cotizar and not website_sale_order._dcasa_envio_por_ubicacion()</attribute>
+            <attribute name="t-if">website_sale_order.carrier_id.dcasa_por_cotizar and not website_sale_order._dcasa_envio_por_ubicacion() and not website_sale_order._dcasa_flete_linea()</attribute>
+        </xpath>
+    </template>
+
+    <!-- El paso de entrega: si la entrega a domicilio no se puede (Darién, o sin precio de la tabla y el flete en 0), no
+         sale en la lista (delivery.carrier._is_available_for_order) y aquí se dice por qué, con salida. -->
+    <template id="entrega_no_disponible" inherit_id="website_sale.delivery_form" name="Ubicación: por qué no sale la entrega a domicilio">
+        <xpath expr="//form[@id='o_delivery_form']/h4" position="after">
+            <t t-set="dcasa_orden_aviso" t-value="order or website_sale_order or request.cart"/>
+            <t t-set="dcasa_motivo_aviso" t-value="dcasa_orden_aviso and dcasa_orden_aviso._dcasa_flete_bloqueo_de_la_tienda()"/>
+            <div t-if="dcasa_motivo_aviso" class="alert alert-info o_dcasa_flete_aviso" role="status">
+                <t t-esc="dcasa_orden_aviso._dcasa_flete_mensaje(dcasa_motivo_aviso)"/>
+            </div>
         </xpath>
     </template>
 </odoo>

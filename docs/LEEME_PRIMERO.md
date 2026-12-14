@@ -134,6 +134,19 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-14: flete hasta la empresa de transporte en la tienda web (rama `mida/flete-web`, sin desplegar)
+- **Por qué:** una compra web lejos de las zonas que calcula la tabla se pagó por Tilopay con la entrega a domicilio en $0
+  «por cotizar». Regla del dueño (textual en [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14)):
+  sin precio de la tabla se cobra el flete hasta Ferguson u otra empresa de transporte; con «Retiro en tienda», nada; a
+  Darién no se envía. Cifra del dueño: **$5.00** (de fábrica en Ajustes › Sitio web); lo que cobra la empresa de transporte
+  hasta el destino, «entre $5 y $15 aproximadamente», aparte.
+- **Qué quedó:** `dcasa_ubicacion/models/flete.py` (+ plantillas del checkout, ajuste y Guía `flete-empresa-transporte`);
+  con el flete en 0 o a Darién no se puede pagar a domicilio y el servidor lo frena en `/shop/payment`, al abrir el pago
+  (Tilopay incluido) y en cualquier transacción nueva de una venta web (portal, enlace de pago). Texto de despacho por la
+  hora de Panamá (antes/después de las 12) en checkout, pago, confirmación, correo y Mi cuenta.
+- **Sigue:** capturas antes/después al dueño (cambia cómo se ve el checkout: §2), CI y staging, y de noche a producción.
+  Pendiente conocido: el envío que Andrés sumó con la barriada escrita se cambia por el flete al pagar (antes, por $0).
+
 ### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
 - **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola
   «entrega completa» y antes de subirla se le pasa una auditoría a fondo (pruebas locales, rendimiento y memoria, código, factorización, constantes, documentación, limpieza

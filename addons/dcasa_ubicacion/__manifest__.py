@@ -22,10 +22,12 @@ habla D'CASA. Ver docs/UBICACION.md.
 * **Avisos** (models/avisos.py): al confirmar una venta a domicilio sin la casa en el mapa, el asistente le pide el
   punto por el chat (o queda un pendiente y «📲 Pedir ubicación por WhatsApp»); el día de la entrega, «🚚 Sale hoy:
   avisarle» (venta, entrega, lista y Brian: ``pedir_ubicacion_al_cliente`` y ``avisar_que_sale_hoy``).
+* **Flete** (models/flete.py, 2026-12-14): la compra web a domicilio sin precio de la tabla paga el flete hasta la
+  empresa de transporte (Ajustes › Sitio web; de fábrica $5.00); en 0, o a Darién, no se puede pagar a domicilio.
 * Claves (opcionales, en Cloudflare): ``GOOGLE_MAPS_CLAVE_NAVEGADOR`` (el mapa) y ``GOOGLE_MAPS_CLAVE_SERVIDOR`` (la
   calle). Sin ellas: GPS, búsqueda en la tabla y dirección escrita siguen funcionando.
 """,
-    'version': '19.0.1.0.1',
+    'version': '19.0.1.1.0',
     'category': 'Sales/Sales',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -44,6 +46,7 @@ habla D'CASA. Ver docs/UBICACION.md.
         'views/casa_views.xml',
         'data/avisos_data.xml',
         'views/avisos_views.xml',
+        'views/flete_views.xml',
     ],
     'assets': {
         'web.assets_frontend': [

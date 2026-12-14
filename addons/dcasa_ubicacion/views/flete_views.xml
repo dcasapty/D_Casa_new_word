@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El flete hasta la empresa de transporte (el dueño, 2026-12-14; models/flete.py): junto al plazo de la entrega a
+         domicilio, en Ajustes › Sitio web. De fábrica $5.00 y la frase de lo que cobra la empresa de transporte. -->
+    <record id="res_config_settings_view_form_flete" model="ir.ui.view">
+        <field name="name">res.config.settings.form.dcasa.flete</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="website_dcasa.res_config_settings_view_form_dcasa"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='dcasa_plazo_entrega']" position="after">
+                <setting id="dcasa_flete_transporte" string="Flete hasta la empresa de transporte"
+                         help="Lo que paga en la tienda web quien pide entrega a domicilio a un lugar que la tabla de envíos no calcula: llevar su pedido desde la tienda hasta Ferguson u otra empresa de transporte. En 0 no se puede pagar esa entrega (solo «Retiro en tienda» o escribirnos). Con «Retiro en tienda» nunca se cobra.">
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span>USD</span><field name="dcasa_flete_transporte" class="o_dcasa_flete_monto"/>
+                    </div>
+                    <div class="mt-2 text-muted">Lo que cobra la empresa de transporte hasta el destino (vacío = no se muestra):</div>
+                    <field name="dcasa_flete_texto_transporte" placeholder="El envío desde la empresa de transporte hasta tu destino lo cobra esa empresa aparte…"/>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>

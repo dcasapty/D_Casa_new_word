@@ -415,6 +415,69 @@ enlace, «Duplicar» no copia la deuda y Telegram dice que otra persona lo está
 PGPASSWORD=odoo TEST_TAGS=/dcasa_envios scripts/test.sh dcasa_envios
 ```
 
+## El flete hasta la empresa de transporte en la tienda web (2026-12-14)
+
+**Lo que pasó:** una compra web de un cliente lejos (fuera de lo que calcula la tabla) se pagó por Tilopay con la
+«Entrega a domicilio» en $0 «por cotizar». Con 50 camas habría sido una pérdida grande.
+
+**La regla del dueño (textual):** «Todo pago web que no sea parte de lo que se calcula debe sumarse un flete. El flete no
+es lo mismo que el envío: es el envío de la tienda a Ferguson o a la empresa de transporte escogida. Debe incluirse sí o
+sí si no es una zona que se calcula (hoy se calcula Chorrera, Arraiján, Ciudad de Panamá; más allá, tipo Colón o más de
+100 km, sale "cotizar").» «Nadie puede comprar en Chitré si no paga el flete. Salvo que la persona diga que va a retirar
+en la tienda: ahí no se le cobra.» «Si la compra es después de las 12, muy probablemente su envío sea despachado al día
+siguiente; si es antes de las 12, muy probablemente se despache el mismo día a provincias cercanas.» Y, el mismo día:
+**el flete es $5.00**, lo que cobra la empresa de transporte hasta el destino «suele estar entre $5 y $15
+aproximadamente» y **a Darién no se envía**.
+
+Cómo quedó (`dcasa_ubicacion/models/flete.py`, pruebas en `dcasa_ubicacion/tests/test_flete.py`):
+
+- **Cuándo se cobra:** compra de la tienda web (`website_id`), con algo que entregar, con la «Entrega a domicilio»
+  (`dcasa_por_cotizar`) y **sin precio de la tabla** para su punto (sin punto confirmado, escrita a mano, lugar «cotizar
+  aparte» de más de 100 km como Colón o Chitré, lugar sin revisar o tarifa en revisión). Con precio de la tabla, todo igual
+  que antes. Con «Retiro en tienda», nada. Si una persona ya puso un envío o un flete con precio, se respeta. Las
+  cotizaciones del panel (Juan, la Zona, una vendedora) no cambian: allí el flete lo cotiza la persona, como hoy.
+  **Ojo:** mientras la tarifa siga «en revisión», ninguna dirección tiene precio de la tabla, así que **toda** compra web
+  a domicilio paga el flete hasta que Gerencia apruebe la tarifa.
+- **Cuánto:** Ajustes › Sitio web › **«Flete hasta la empresa de transporte»** (`website.dcasa_flete_transporte`). De
+  fábrica **$5.00** (decisión del dueño, 2026-12-14). En el mismo lugar, la frase de lo que cobra la empresa de transporte
+  (de fábrica: «El envío desde la empresa de transporte hasta tu destino lo cobra esa empresa aparte; suele estar entre $5
+  y $15 aproximadamente.»; vacía = no se muestra). Se dice «aparte» y no «al recibir» porque no hay certeza de cómo cobra.
+  Esa pantalla la abren los administradores (la dueña); la ficha de la Guía es `flete-empresa-transporte`.
+- **En el checkout:** la opción se llama «Entrega a domicilio: flete hasta la empresa de transporte» (Ferguson u otra),
+  con el precio (no «Por cotizar») y debajo: qué cubre el flete, lo que cobra aparte la empresa de transporte y cuándo
+  saldría (ver abajo). El resumen ya no dice «por cotizar».
+- **Flete en 0** (o dirección en **Darién**, también la comarca Emberá-Wounaan; Guna Yala no, el dueño solo dijo Darién):
+  la «Entrega a domicilio» no sale en la lista (`delivery.carrier._is_available_for_order`) y el paso de entrega dice por
+  qué, con salida: «Retiro en tienda» o escribirnos por WhatsApp. Marcar la casa en el mapa no la pasa sola a domicilio.
+- **El servidor lo cierra de verdad** (no solo el botón): `/shop/payment` enseña el aviso sin formas de pago
+  (`controllers/checkout.py`, `_get_shop_payment_errors`); `sale.order._check_cart_is_ready_to_be_paid` frena
+  `/shop/payment/transaction` (Tilopay, Yappy y «Pago en la tienda») y la compra en $0; y **cualquier transacción de pago
+  nueva** de una venta web abierta (`payment.transaction.create`: el enlace de pago del portal, «Pagar» de Mi cuenta,
+  los enlaces que manda la Zona o Juan cuando la venta es de la web) no se abre si es a Darién, si el flete está en 0 o si
+  le toca el flete y la venta no lo tiene (un carrito o un enlace de antes de hoy: «Vuelve al paso de entrega»). **Nunca se
+  toca un pago que ya existe**: solo se impide abrir uno nuevo, y con un pago en curso el total no cambia
+  (`_dcasa_ubic_no_recalcular`, igual que antes).
+- **La línea** es la misma de la entrega de la tienda (`is_delivery`, producto `DCASA-ENTREGA`) con el nombre «Flete hasta
+  la empresa de transporte (Ferguson u otra)» y la marca `dcasa_flete_web` (la escribe solo el servidor; si una persona le
+  cambia el precio, pasa a ser «de una persona», como las del envío del sistema). **Decisión:** no se usa otro producto
+  (`DCASA-FLETE`) porque `DCASA-ENTREGA` ya es «flete y envío» para todo el sistema (`dcasa_invoice.lineas.productos_de_flete`):
+  la factura lo imprime en el bloque «Flete y envío», las comisiones y la meta lo tratan como envío y no como venta
+  ([ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md); `dcasa_comision_web` lo cuenta en «envío») y, con la cuenta de envíos por
+  pagar puesta, va al pasivo y se le paga al chofer que lo lleva a la empresa de transporte ([CONTABILIDAD.md](CONTABILIDAD.md)).
+- **Cambio de punto:** si el cliente marca su casa y la tabla sí da precio, el flete se cambia solo por el envío calculado
+  (con su lugar y la promoción de hoy); si vuelve a quedar sin precio, vuelve el flete. Juan y Andrés pueden sumar su envío
+  calculado sobre el flete (`_dcasa_envio_poner` no lo trata como «de una persona»).
+- **Cuándo sale hacia la empresa de transporte** (hora de **Panamá**, nunca UTC): en el checkout y el pago, en condicional
+  («Si compras antes de las 12 del mediodía, lo más probable es que tu pedido salga hoy mismo hacia la empresa de
+  transporte.» / «Como ya pasaron las 12 del mediodía, si compras ahora lo más probable es que tu pedido salga mañana…»);
+  en la confirmación, el correo de confirmación y Mi cuenta, con la hora de la compra («Compraste antes de las 12 del
+  mediodía: lo más probable es que tu pedido salga hoy mismo hacia la empresa de transporte.» / «…después de las 12…
+  mañana…»; leído otro día, «el mismo día de tu compra» / «al día siguiente de tu compra»). Va junto al plazo de
+  entrega (`_dcasa_plazo_entrega_texto`) y **nunca lanza un error**.
+- **Lo que no se cerró:** el envío que Andrés sumó con la barriada **escrita** (sin punto) se cambia al llegar a
+  `/shop/payment`, como ya pasaba (antes por $0, ahora por el flete): si ese lugar es de la zona calculada, el cliente paga
+  el flete y no el envío de la tabla. Arreglo propuesto: que el carrito conserve el lugar escrito al rehacer la entrega.
+
 ## Decisiones pendientes de la dueña / Gerencia
 
 - **Aprobar la tarifa** (y decidir el redondeo, el viático, los honorarios y el peaje): hasta entonces, «en revisión».
@@ -426,6 +489,8 @@ PGPASSWORD=odoo TEST_TAGS=/dcasa_envios scripts/test.sh dcasa_envios
   de Odoo queda solo para los administradores (Gerencia lo trae desde el 2026-11-19, pero limitado a facturas y ventas:
   esta lista no) y no se agrega un botón propio.
 - **La web:** encenderla cuando haya flota propia (pasos de arriba), con su «sí».
+- **El flete hasta la empresa de transporte (2026-12-14):** hecho, en $5.00 (Ajustes › Sitio web). Falta que Gerencia
+  apruebe la tarifa: mientras esté «en revisión», toda compra web a domicilio paga el flete y no el envío de la tabla.
 - **Enlace para choferes:** hecho (2026-11-09), apagado de fábrica. Falta que Gerencia lo encienda y lo mande a los
   choferes; los precios salen cuando la tarifa esté aprobada.
 - ~~**Juan:** que cotice cuando la tarifa esté aprobada~~: hecho (2026-11-12, arriba). Falta saber de la contadora si el
