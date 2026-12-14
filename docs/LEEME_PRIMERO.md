@@ -160,6 +160,25 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - El relevo no tenía las herramientas del chat interno (MCP `D_CASA`): no se dejaron notas allí.
 - **Sigue:** RELEVO_RONDA_2.md §6 (plantillas de la API oficial de Meta, pendientes del dueño y de programación) y PRIORIDADES.md.
 
+### 2026-12-14: campaña web en el calendario de marketing (7 videos + 14 carruseles) y video «Previsualiza tu cuarto» — sin tocar código ni producción
+- **Qué pidió la dueña:** campaña de la tienda en línea del 14 al 21 de diciembre: 1 video y 2 carruseles por día (70 % producto, 30 % cómo
+  comprar en dcasapty.com), productos ordenados por existencias del ERP, sin los 20 códigos de fotos dudosas. Aprobó de antemano la música y los
+  diálogos. **Ella programa todo: nada se programó ni se publicó.**
+- **Quedó en el calendario (Juancito Ads, cliente D'CASA Panamá), sin programar, con su texto y hashtags:**
+  - 7 videos (V1 mesas de noche · V2 escritorios de esquina · V3 escritorios madera clara/color madera · V4 aparadores · V5 gamer · V6 cocina ·
+    V7 bibliotecas; V7 va el 21 dic). Todos con «VOZ ENTERA» medida. De la V2 dijo «quedó brutal… 10 de 10».
+  - 14 carruseles crema/dorado, 11:00 y 15:00 del 14 al 21 dic (el 20, Día de Duelo Nacional, sin nada), cada uno con la lámina final «Cómpralo sin
+    salir de casa». Precios del ERP del 14 dic, «+ ITBMS».
+  - «Previsualiza tu cuarto · antes y después» (38,4 s, 4 cuartos generados con el estudio del calendario y la página real grabada en un celular),
+    el 14 dic a las 19:00 (publicación p9e0aa83e4853), sin programar.
+- **Correcciones de la dueña que ya son regla** (en la skill `videos-dcasa`, `references/carruseles-y-antes-despues.md`): foto original entera y
+  bien encuadrada, sin recortes; productos lado a lado, nunca encimados; colores en palabras sencillas («color madera», «madera clara», «madera
+  oscura»; nunca «sándalo»).
+- **Gasto:** voces ≈ $1.48 en total; imágenes del estudio ≈ $0.08.
+- **Herramientas nuevas en la skill:** `scripts/carruseles/` (generador de láminas y subida en tanda), `scripts/enlaces_de_log.py`, ejemplos del
+  video «antes y después» y `ejemplos/grabar_cuarto.js` (grabar la página real por bucle de capturas).
+- **Sigue:** la dueña revisa y programa. Nada pendiente en el código.
+
 ### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
 - **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola
   «entrega completa» y antes de subirla se le pasa una auditoría a fondo (pruebas locales, rendimiento y memoria, código, factorización, constantes, documentación, limpieza
@@ -319,16 +338,9 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   qué desplegar, secretos que pone ella, auditorías, problemas y cómo se resolvieron, pruebas) está en
   [RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md).
 
-### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
-- La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora
-  y tablet** para el resultado. Hecho, con pruebas en navegador a 1366/810/390 px. Le dijo «no» a poner el límite de
-  velocidad en Cloudflare por ahora: no se toca.
-- Trampa nueva: Odoo NO corre las pruebas heredadas de otra clase salvo con `allow_inherited_tests_method = True`.
-- **La dueña APROBÓ el diseño (computadora, tablet y celular) el 2026-12-10: «Sí, lo apruebo».** Es el «sí» a las
-  capturas del diseño, no a desplegar: sigue sin desplegar y lo demás de la lista para lanzar sigue igual.
-
 ### Entradas anteriores (una línea cada una; el texto completo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md))
 
+- **2026-12-10 (tarde):** «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas; la dueña aprobó el diseño (**ya en producción** desde `a31effb`, PR #155)
 - **2026-12-10 (después):** «Previsualiza tu cuarto»: auditorías 4 (seguridad y dinero) y 5 (diseño) (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - **2026-12-10:** «Previsualiza tu cuarto»: pruebas de carga y de red, y auditoría final (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - **2026-12-09:** «Previsualiza tu cuarto» construido y APAGADO en el código (en `claude/merge-rama-to-main-ty3koz`; **ya en producción** desde `a31effb`, PR #155; en producción su modo quedó «público»)
