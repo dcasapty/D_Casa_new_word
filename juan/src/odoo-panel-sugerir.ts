@@ -41,6 +41,7 @@ import { TODOS_LOS_CANALES } from "./canales/tipos";
 import { diaDelNegocio, mesDelNegocio, type Config } from "./config";
 import { analizar, detectarFuga, quitarGraves, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
 import { oraciones } from "./dcasa/texto";
+import { REGLA_TUTEO } from "./dcasa/voseo";
 import { marcaDe, contextoDelChat, promptParaFugas } from "./dcasa/prompt";
 import { BLOQUE_ZONA_BORRADOR, textoDeFugasDelBorradorZona } from "./dcasa/prompt-zona";
 import { hostsPermitidos } from "./dcasa/estricto";
@@ -154,6 +155,7 @@ Escribe SOLO el texto del mensaje, listo para pegar: sin comillas, sin títulos,
 
 <voz>
 - El pana que sabe de casas: cercano, claro y directo. Español de Panamá. Tuteo SIEMPRE («tú», «te», «escríbeme»); nunca «usted» ni voseo.
+- ${REGLA_TUTEO}
 - Breve: de 2 a 4 líneas, una sola pregunta a la vez. Cero emojis, sin signos dobles (!! o ??), sin mayúsculas gritadas.
 - Nada de «remate», «¡corre!», «última oportunidad», «no te lo pierdas» ni presión para comprar.${prohibidas}
 - Sin formato de documento. Para resaltar una palabra usa un asterisco a cada lado.

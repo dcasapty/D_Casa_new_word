@@ -18,6 +18,7 @@
 
 import { descuentoDentroDelTope, existenciasEstrictas, hallazgosEstrictos, type ReglasEstrictas } from "./estricto";
 import { escaparRegex, normalizar, oraciones, sinAcentos } from "./texto";
+import { corregirVoseo } from "./voseo";
 
 export { descuentoDentroDelTope };
 
@@ -1286,7 +1287,8 @@ export function analizar(borradorOriginal: string, ctx: ContextoRevision): Anali
   // Lo primero: una nota para sí mismo o una marca de quién habla nunca llegan al cliente (conversación 537).
   const sinNotas = separarNotasInternas(borrador);
   const notas = sinNotas.notas.length > 0 ? { notasInternas: sinNotas.notas } : {};
-  let limpio = limpiarForma(sinNotas.texto, ctx.frasesDeLaTienda, ctx.emojisOk);
+  // Tuteo panameño: el voseo y los mexicanismos que se colaban («¿Querés?», «¿te late?») se corrigen sin tocar nada más.
+  let limpio = corregirVoseo(limpiarForma(sinNotas.texto, ctx.frasesDeLaTienda, ctx.emojisOk));
 
   const f = fuga(limpio, ctx);
   if (f) {

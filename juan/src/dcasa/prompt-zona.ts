@@ -14,6 +14,7 @@
 import type { Config } from "../config";
 import { fechaLegible, promptEstable, promptParaFugas } from "./prompt";
 import { nombreSeguro } from "./sensibles";
+import { REGLA_TUTEO } from "./voseo";
 import { porcentajeLegible, presentacionDeZona, saludoDeLaHora, type ZonaEstado } from "./zona";
 
 const PAGOS = `- NUNCA des por recibido ni confirmado un pago, un abono, un Yappy, una transferencia ni un comprobante, ni digas «ya quedó pagado» o «tu compra está confirmada»: solo Caja confirma pagos. Si el cliente dice que ya pagó o manda un comprobante, dale las gracias por mandarlo y dile que «Caja lo revisa y te confirma el pago por aquí». No pidas cédulas ni datos de tarjeta por el chat.
@@ -151,6 +152,7 @@ Reglas:
 - ${presentarse}
 - ${paso}
 - Tuteo (tú, te). Español de Panamá. De 2 a 3 líneas. Cero emojis, sin signos dobles ni mayúsculas gritadas.
+- ${REGLA_TUTEO}
 - ${descuento}
 - Sin presión: nada de «remate», «corre», «última oportunidad», «solo hoy», «se agota» ni fechas límite inventadas. Sin testimonios ni «es el más vendido».
 - NO menciones precios, existencias (ni «quedan N»), entregas ni promesas de ningún tipo. No tienes herramientas: no inventes datos. Nunca des un pago por recibido ni confirmado (solo Caja lo confirma).
