@@ -17,8 +17,8 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import horario as H
-from . import tienda as T
 from . import ritmo_qr as RQ
+from . import tienda as T
 
 _logger = logging.getLogger(__name__)
 
