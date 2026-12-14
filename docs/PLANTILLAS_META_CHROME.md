@@ -137,3 +137,69 @@ Mándame esa tabla para pasársela al equipo de programación.
   sigue el estimado de US$0.085.
 - **Sigue (programación):** registrar las 6 en Odoo (1-3 «Aprobada», 4-6 y las 2 del piloto «Pausada»), tope diario y
   chequeo de stock; todo apagado hasta las decisiones del dueño (tope de gasto y quién contesta).
+
+## Instrucción para Claude en Chrome: dejar las plantillas listas en Odoo (2026-12-14)
+
+En Meta, «Activa» = **aprobada**: las 6 ya se pueden usar. Esto se hace en Odoo (https://dcasapty.com/odoo) con un
+usuario de **Gerencia** o administrador. No hace falta programar nada para las plantillas 1 a 4.
+
+```text
+Eres mi ayudante en el Odoo de D'CASA (https://dcasapty.com/odoo). Vamos a registrar 6 plantillas del WhatsApp oficial
+que Meta ya aprobó. Ve paso a paso. Antes de cada «Guardar», muéstrame lo que pusiste y espera mi «sí».
+
+REGLAS:
+- No borres nada, no cambies otros ajustes, no toques clientes, ventas ni facturas.
+- Copia nombres y textos EXACTAMENTE como están aquí (mismas letras, comas, tildes y signos).
+- Si te pide iniciar sesión o un código, detente y pídemelo.
+- Si Odoo muestra un error al guardar, no lo "arregles" cambiando el texto: cópiame el error tal cual.
+
+PASO 1. Menú Conversaciones › Configuración › Plantillas del WhatsApp oficial.
+Dime qué plantillas ya hay y en qué estado. Deberían estar «seguimiento_interes» y «cotizacion_vigente» en «Pendiente».
+Ábrelas una por una y pon su estado (barra de arriba) en «Pausada». Guarda.
+
+PASO 2. Crea 6 plantillas nuevas con «Nuevo». En todas:
+- Categoría: Marketing
+- Idioma: es
+- Qué lleva cada variable: firma, producto
+- Ejemplos para Meta (dos líneas): Hillary  (enter)  Cama King Roma
+Y en cada una, el nombre (arriba, en grande), «Para qué sirve», el «Texto en Meta» y el estado:
+
+1) Nombre: retomar_atencion
+   Para qué sirve: Lo pasaron a una vendedora y nadie le escribió
+   Texto: Hola, soy {{1}} de D'CASA. Disculpa la demora con tu consulta sobre {{2}}. ¿Sigues buscándolo? Hoy te atiendo yo.
+   Estado: Aprobada
+2) Nombre: listo_para_pagar
+   Para qué sirve: Quería pagar y nadie le contestó
+   Texto: Hola, soy {{1}} de D'CASA. Vi que querías pagar {{2}}. ¿Te mando el enlace de pago o prefieres Yappy?
+   Ejemplos (en esta): Hillary  (enter)  la Cama King Roma
+   Estado: Aprobada
+3) Nombre: precio_y_opciones
+   Para qué sirve: Preguntó el precio y no siguió
+   Texto: Hola, soy {{1}} de D'CASA. Te escribo por tu consulta sobre {{2}}. ¿Quieres que te pase el precio y las opciones que tenemos?
+   Estado: Aprobada
+4) Nombre: retiro_en_tienda
+   Para qué sirve: El envío le quedó caro: ofrecer retiro en tienda
+   Texto: Hola, soy {{1}} de D'CASA. Sobre {{2}}: si el envío te quedó alto, también puedes retirarlo en nuestra tienda en La Chorrera. ¿Te lo dejo listo?
+   Estado: pregúntame. «Aprobada» solo si te confirmo que ofrecemos retiro en tienda; si no, «Pausada».
+5) Nombre: si_lo_tenemos
+   Para qué sirve: Juan dijo «no lo manejamos» y sí hay
+   Texto: Hola, soy {{1}} de D'CASA. Te escribo para aclararte que sí tenemos {{2}}. ¿Te mando fotos y opciones?
+   Estado: Pausada (se enciende cuando el sistema revise el stock antes de mandarla)
+6) Nombre: ya_llego
+   Para qué sirve: Pidió algo agotado y ya volvió
+   Texto: Hola, soy {{1}} de D'CASA. Ya nos llegó {{2}}, que estabas buscando. ¿Te mando fotos?
+   Estado: Pausada (igual que la 5)
+Después de guardar cada una, léeme el campo «Cómo se vería» para comprobar que se arma bien.
+
+PASO 3. Menú Conversaciones › Configuración › Ajustes de Juan, sección «Plantillas del WhatsApp oficial (piloto)».
+- Marca «Plantillas del WhatsApp oficial encendidas».
+- «Precio estimado por plantilla (USD)»: déjalo como está (0.085) salvo que yo te dé el precio real.
+- «Tope de plantillas al mes (USD)»: pregúntame la cifra antes de escribirla. No inventes una.
+- No cambies nada más de esa pantalla. Muéstrame cómo quedó y guarda con mi «sí».
+
+AL FINAL, dame una tabla: nombre, estado, «Cómo se vería», y cómo quedaron el interruptor y el tope.
+```
+
+**Cómo se usan después:** hoy las mandan los agentes de la Zona (Grok, Stacy) con la herramienta
+`enviar_plantilla_oficial`, caso por caso, solo a quien escribió al número oficial y lleva más de 24 horas sin escribir.
+El botón para mandarlas desde la pantalla de la Zona todavía no existe (va en el plan de implementación).
