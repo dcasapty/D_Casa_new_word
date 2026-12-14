@@ -190,9 +190,9 @@
         </xpath>
         <xpath expr="//div[hasclass('d-flex')]" position="after">
             <div t-if="dcasa_flete" class="o_dcasa_flete" role="note">
-                <p class="o_dcasa_plazo_linea o_dcasa_flete_que"><i class="fa fa-info-circle" aria-hidden="true"/><span t-esc="dcasa_flete['flete']"/></p>
-                <p t-if="dcasa_flete['transporte']" class="o_dcasa_plazo_linea o_dcasa_flete_transporte"><i class="fa fa-road" aria-hidden="true"/><span t-esc="dcasa_flete['transporte']"/></p>
-                <p t-if="dcasa_flete['despacho']" class="o_dcasa_plazo_linea o_dcasa_flete_despacho"><i class="fa fa-clock-o" aria-hidden="true"/><span t-esc="dcasa_flete['despacho']"/></p>
+                <p class="o_dcasa_flete_linea o_dcasa_flete_que"><i class="fa fa-info-circle" aria-hidden="true"/><span t-esc="dcasa_flete['flete']"/></p>
+                <p t-if="dcasa_flete['transporte']" class="o_dcasa_flete_linea o_dcasa_flete_transporte"><i class="fa fa-road" aria-hidden="true"/><span t-esc="dcasa_flete['transporte']"/></p>
+                <p t-if="dcasa_flete['despacho']" class="o_dcasa_flete_linea o_dcasa_flete_despacho"><i class="fa fa-clock-o" aria-hidden="true"/><span t-esc="dcasa_flete['despacho']"/></p>
             </div>
         </xpath>
     </template>
@@ -223,7 +223,7 @@
         <xpath expr="//form[@id='o_delivery_form']/h4" position="after">
             <t t-set="dcasa_orden_aviso" t-value="order or website_sale_order or request.cart"/>
             <t t-set="dcasa_motivo_aviso" t-value="dcasa_orden_aviso and dcasa_orden_aviso._dcasa_flete_bloqueo_de_la_tienda()"/>
-            <div t-if="dcasa_motivo_aviso" class="alert alert-info o_dcasa_flete_aviso" role="status">
+            <div t-if="dcasa_motivo_aviso" class="o_dcasa_flete_aviso" role="status">
                 <t t-esc="dcasa_orden_aviso._dcasa_flete_mensaje(dcasa_motivo_aviso)"/>
             </div>
         </xpath>

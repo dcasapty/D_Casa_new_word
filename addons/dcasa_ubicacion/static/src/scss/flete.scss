@@ -1,0 +1,59 @@
+// D'CASA — el flete hasta la empresa de transporte (2026-12-14, models/flete.py). Los mismos tonos y esquinas que el plazo
+// de la entrega (website_dcasa/plazo_entrega.scss), con clases propias para no mezclarse con él: borde de 1 px y fondo
+// suave, sin sombras ni degradados; el amarillo no se usa (nunca toca el blanco). Texto tinta/navy sobre blanco o azul al 4 %.
+$flete-azul: #1340B1;
+$flete-navy: #0E2A6B;
+$flete-tinta: #1B2233;
+$flete-borde: #D9DDE6;
+$flete-suave: #F2F5FC;
+
+// En el paso de entrega: los renglones bajo «Entrega a domicilio: flete hasta la empresa de transporte».
+.o_dcasa_flete_linea {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: .5rem 0 0;
+    font-family: 'Inter', sans-serif;
+    font-size: .875rem;
+    line-height: 1.45;
+    color: $flete-tinta;
+    .fa { flex: 0 0 1.125rem; margin-top: .125rem; font-size: 1rem; text-align: center; color: $flete-azul; }
+}
+
+// En el paso de entrega, cuando la entrega a domicilio no se puede (flete en 0 o Darién).
+.o_dcasa_flete_aviso {
+    margin: 0 0 1rem;
+    padding: .875rem 1rem;
+    border: 1px solid $flete-borde;
+    border-left: 4px solid $flete-azul;
+    border-radius: 12px;
+    background: $flete-suave;
+    font-family: 'Inter', sans-serif;
+    font-size: .9375rem;
+    line-height: 1.5;
+    color: $flete-navy;
+}
+
+// En el pago y la confirmación: un recuadro bajo la tarjeta de la dirección.
+.o_dcasa_flete_caja {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    margin-top: 1rem;
+    padding: .875rem 1rem;
+    border: 1px solid $flete-borde;
+    border-radius: 12px;
+    background: $flete-suave;
+    font-family: 'Inter', sans-serif;
+    color: $flete-tinta;
+    > .fa { flex: 0 0 auto; margin-top: .125rem; font-size: 1.25rem; line-height: 1.4; color: $flete-azul; }
+    p { margin: 0; }
+    .o_dcasa_flete_titulo {
+        font-family: 'Oswald', sans-serif;
+        font-weight: 600;
+        font-size: 1.0625rem;
+        line-height: 1.3;
+        color: $flete-navy;
+    }
+    .o_dcasa_flete_texto { margin-top: .125rem; font-size: .9375rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+}

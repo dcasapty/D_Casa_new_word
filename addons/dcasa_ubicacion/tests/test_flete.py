@@ -37,7 +37,9 @@ class TestFleteWeb(UbicacionCase):
 
     # ------------------------------------------------------------------ ayudas
     def _cliente(self, **valores):
-        return self.env['res.partner'].create(dict({'name': 'Cliente flete', 'phone': '+507 6555-0101'}, **valores))
+        self.__class__._numero = getattr(self.__class__, '_numero', 100) + 1
+        telefono = f'+507 6555-{self._numero:04d}'
+        return self.env['res.partner'].create(dict({'name': 'Cliente flete', 'phone': telefono}, **valores))
 
     def _carrito(self, carrier=None, cliente=None, web=True):
         orden = self.env['sale.order'].create({
@@ -234,10 +236,25 @@ class TestFleteWeb(UbicacionCase):
                          'hacia la empresa de transporte.')
         self.assertIn('al día siguiente de tu compra',
                       orden._dcasa_flete_despacho_texto(datetime(2026, 12, 17, 20, 0)), 'leído días después')
-        # Pago, confirmación, correo y Mi cuenta: junto al plazo.
-        plazo = orden._dcasa_plazo_entrega_texto()
-        self.assertIn('empresa de transporte', plazo)
-        self.assertIn('entre $5 y $15 aproximadamente', plazo)
+        # Pago, confirmación y correo: su propio bloque (el plazo de website_dcasa no cambia).
+        compra = orden._dcasa_flete_texto_compra()
+        self.assertIn('empresa de transporte', compra)
+        self.assertIn('entre $5 y $15 aproximadamente', compra)
+        self.assertNotIn('empresa de transporte', orden._dcasa_plazo_entrega_texto())
+
+    def test_el_correo_de_confirmacion_lleva_el_flete(self):
+        plantilla = self.env.ref('sale.mail_template_sale_confirmation')
+        self.assertIn('_dcasa_flete_texto_compra', plantilla.body_html)
+        self.assertFalse(flete.flete_en_correo(self.env), 'repetirlo no cambia nada')
+        orden = self._carrito()
+        orden.action_confirm()
+        cuerpo = plantilla._render_field('body_html', orden.ids)[orden.id]
+        self.assertIn('Flete hasta la empresa de transporte', cuerpo)
+        self.assertIn('lo más probable', cuerpo)
+        retiro = self._carrito(self.retiro)
+        retiro.action_confirm()
+        self.assertNotIn('Flete hasta la empresa de transporte',
+                         plantilla._render_field('body_html', retiro.ids)[retiro.id])
 
     def test_el_texto_nunca_lanza_un_error(self):
         orden = self._carrito()

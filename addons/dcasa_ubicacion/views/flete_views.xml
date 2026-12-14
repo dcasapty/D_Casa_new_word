@@ -19,4 +19,19 @@
             </xpath>
         </field>
     </record>
+
+    <!-- El pago (/shop/payment) y la confirmación (/shop/confirmation): bajo la tarjeta de la dirección, como el plazo
+         de website_dcasa, lo que cubre el flete, lo que cobra aparte la empresa de transporte y cuándo sale (models/flete.py). -->
+    <template id="flete_bajo_la_direccion" inherit_id="website_sale.address_on_checkout" name="Flete: bajo la dirección en el pago y la confirmación">
+        <xpath expr="//div[hasclass('card')]" position="after">
+            <t t-set="dcasa_flete_orden" t-value="order and order._dcasa_flete_texto_compra()"/>
+            <div t-if="dcasa_flete_orden" class="o_dcasa_flete_caja" role="note" aria-label="Flete hasta la empresa de transporte">
+                <i class="fa fa-road" aria-hidden="true"/>
+                <div>
+                    <p class="o_dcasa_flete_titulo">Flete hasta la empresa de transporte</p>
+                    <p class="o_dcasa_flete_texto" t-out="dcasa_flete_orden"/>
+                </div>
+            </div>
+        </xpath>
+    </template>
 </odoo>

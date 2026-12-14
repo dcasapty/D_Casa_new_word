@@ -47,12 +47,14 @@ habla D'CASA. Ver docs/UBICACION.md.
         'data/avisos_data.xml',
         'views/avisos_views.xml',
         'views/flete_views.xml',
+        'data/flete_data.xml',
     ],
     'assets': {
         'web.assets_frontend': [
             'dcasa_ubicacion/static/src/lib/mapa_entrega.js',
             'dcasa_ubicacion/static/src/interactions/checkout_ubicacion.js',
             'dcasa_ubicacion/static/src/scss/ubicacion.scss',
+            'dcasa_ubicacion/static/src/scss/flete.scss',
         ],
     },
     'installable': True,

@@ -470,10 +470,12 @@ Cómo quedó (`dcasa_ubicacion/models/flete.py`, pruebas en `dcasa_ubicacion/tes
 - **Cuándo sale hacia la empresa de transporte** (hora de **Panamá**, nunca UTC): en el checkout y el pago, en condicional
   («Si compras antes de las 12 del mediodía, lo más probable es que tu pedido salga hoy mismo hacia la empresa de
   transporte.» / «Como ya pasaron las 12 del mediodía, si compras ahora lo más probable es que tu pedido salga mañana…»);
-  en la confirmación, el correo de confirmación y Mi cuenta, con la hora de la compra («Compraste antes de las 12 del
+  en la confirmación y el correo de confirmación, con la hora de la compra («Compraste antes de las 12 del
   mediodía: lo más probable es que tu pedido salga hoy mismo hacia la empresa de transporte.» / «…después de las 12…
-  mañana…»; leído otro día, «el mismo día de tu compra» / «al día siguiente de tu compra»). Va junto al plazo de
-  entrega (`_dcasa_plazo_entrega_texto`) y **nunca lanza un error**.
+  mañana…»; leído otro día, «el mismo día de tu compra» / «al día siguiente de tu compra»). Va en su propio recuadro
+  bajo la dirección y en su propio bloque del correo (`_dcasa_flete_texto_compra`, `flete_en_correo`, que se pone al
+  instalar o actualizar `dcasa_ubicacion`), sin mezclarse con el plazo de website_dcasa, y **nunca lanza un error**.
+  Mi cuenta todavía no lo muestra.
 - **Lo que no se cerró:** el envío que Andrés sumó con la barriada **escrita** (sin punto) se cambia al llegar a
   `/shop/payment`, como ya pasaba (antes por $0, ahora por el flete): si ese lugar es de la zona calculada, el cliente paga
   el flete y no el envío de la tabla. Arreglo propuesto: que el carrito conserve el lugar escrito al rehacer la entrega.

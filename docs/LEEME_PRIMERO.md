@@ -143,7 +143,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Qué quedó:** `dcasa_ubicacion/models/flete.py` (+ plantillas del checkout, ajuste y Guía `flete-empresa-transporte`);
   con el flete en 0 o a Darién no se puede pagar a domicilio y el servidor lo frena en `/shop/payment`, al abrir el pago
   (Tilopay incluido) y en cualquier transacción nueva de una venta web (portal, enlace de pago). Texto de despacho por la
-  hora de Panamá (antes/después de las 12) en checkout, pago, confirmación, correo y Mi cuenta.
+  hora de Panamá (antes/después de las 12) en checkout, pago, confirmación y correo de confirmación.
 - **Sigue:** capturas antes/después al dueño (cambia cómo se ve el checkout: §2), CI y staging, y de noche a producción.
   Pendiente conocido: el envío que Andrés sumó con la barriada escrita se cambia por el flete al pagar (antes, por $0).
 

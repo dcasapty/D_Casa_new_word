@@ -27,15 +27,18 @@ en la tienda: ahí no se le cobra.» Y: «NO se envía a Darién».
   portal). Nunca toca un pago que ya existe: solo impide abrir uno nuevo.
 * **El texto de despacho** (hora de Panamá, nunca UTC): «antes de las 12 del mediodía, lo más probable es que salga hoy
   mismo hacia la empresa de transporte; después, mañana». En el checkout y el pago, en condicional (todavía no compró);
-  en la confirmación, el correo y Mi cuenta, con la hora de la compra. Nunca lanza un error (sale en el correo).
+  en la confirmación y el correo de confirmación (su bloque, ``flete_en_correo``), con la hora de la compra. No se
+  mezcla con el plazo de website_dcasa (su ajuste vacío sigue sin decir nada). Nunca lanza un error.
 """
 import logging
 import unicodedata
 
 import pytz
+from psycopg2.extras import Json
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_envios.models.venta import CAMPOS_DE_LA_PERSONA
+from odoo.addons.website_dcasa.models.plazo_entrega import ANCLA_EN_CORREO, PLANTILLA_CONFIRMACION
 from odoo.exceptions import ValidationError
 
 _logger = logging.getLogger(__name__)
@@ -56,6 +59,15 @@ PALABRAS_DARIEN = ('darien', 'embera', 'wounaan', 'chepigana', 'pinogana', 'cema
 
 ESTADOS_ABIERTOS = ('draft', 'sent')
 
+# El bloque del flete en el correo de confirmación del pedido (como el del plazo de website_dcasa, con su propia marca).
+BLOQUE_FLETE_EN_CORREO = (
+    '<t t-set="dcasa_flete" t-value="object._dcasa_flete_texto_compra()"/>'
+    '<t t-if="dcasa_flete"><br/>'
+    '<span style="font-weight:bold;color:#1340B1;">Flete hasta la empresa de transporte</span><br/>'
+    '<span style="white-space:pre-line;" t-out="dcasa_flete"/>'
+    '<br/></t>\n        ')
+MARCA_FLETE_EN_CORREO = '_dcasa_flete_texto_compra'
+
 
 def _sin_acentos(texto):
     texto = unicodedata.normalize('NFKD', texto or '')
@@ -71,6 +83,32 @@ def es_darien(*textos):
     return False
 
 
+def flete_en_correo(env):
+    """Agrega al correo «Pedido: confirmación» de Odoo, en todos los idiomas, el bloque del flete
+    (``_dcasa_flete_texto_compra``), justo antes de los documentos del producto (después del plazo de website_dcasa).
+    Solo si la plantilla conserva su ancla y todavía no lo tiene: se puede repetir sin cambiar nada; lo que alguien
+    reescribió a mano se respeta. Devuelve la plantilla si la cambió (si no, un registro vacío)."""
+    vacia = env['mail.template']
+    plantilla = env.ref(PLANTILLA_CONFIRMACION, raise_if_not_found=False)
+    if not plantilla:
+        return vacia
+    plantilla.flush_recordset(['body_html'])
+    env.cr.execute('SELECT body_html FROM mail_template WHERE id = %s', [plantilla.id])
+    cuerpos = env.cr.fetchone()[0] or {}
+    nuevos = {}
+    for idioma, cuerpo in cuerpos.items():
+        texto = cuerpo or ''
+        ancla = ANCLA_EN_CORREO.search(texto)
+        if ancla and MARCA_FLETE_EN_CORREO not in texto:
+            texto = texto[:ancla.start()] + BLOQUE_FLETE_EN_CORREO + texto[ancla.start():]
+        nuevos[idioma] = texto
+    if nuevos == cuerpos:
+        return vacia
+    env.cr.execute('UPDATE mail_template SET body_html = %s WHERE id = %s', [Json(nuevos), plantilla.id])
+    plantilla.invalidate_recordset(['body_html'])
+    return plantilla
+
+
 def hora_panama(ahora=None):
     """``ahora`` (UTC sin zona, como lo guarda Odoo; por defecto, este momento) en la hora de Panamá."""
     ahora = ahora or fields.Datetime.now()
@@ -79,6 +117,11 @@ def hora_panama(ahora=None):
 
 class Website(models.Model):
     _inherit = 'website'
+
+    @api.model
+    def _dcasa_flete_en_correo(self):
+        """Al instalar o actualizar (data/flete_data.xml): el bloque del flete en el correo de confirmación."""
+        return flete_en_correo(self.env)
 
     dcasa_flete_transporte = fields.Float(
         'Flete hasta la empresa de transporte (USD)', digits=(10, 2), default=FLETE_DE_FABRICA,
@@ -330,19 +373,18 @@ class SaleOrder(models.Model):
             _logger.warning('Flete: no se pudieron armar los textos del checkout.', exc_info=True)
             return {}
 
-    def _dcasa_plazo_entrega_texto(self):
-        """El plazo de la entrega a domicilio (website_dcasa) y, si lleva flete, lo que cobra la empresa de transporte
-        y cuándo sale hacia ella: en el pago, la confirmación, el correo y Mi cuenta. Nunca lanza un error."""
-        texto = super()._dcasa_plazo_entrega_texto()
+    def _dcasa_flete_texto_compra(self):
+        """Lo que se dice del flete en el pago, la confirmación y el correo de confirmación: qué cubre, lo que cobra
+        aparte la empresa de transporte y cuándo sale hacia ella (un renglón cada cosa), o ``''`` si la compra no lleva
+        flete. Nunca lanza un error (sale en el correo, que Odoo arma al confirmar un pago)."""
         try:
             textos = self._dcasa_flete_textos()
             if not textos:
-                return texto
-            partes = [texto, textos['flete'], textos['transporte'], textos['despacho']]
-            return '\n'.join(p for p in partes if p)
+                return ''
+            return '\n'.join(p for p in (textos['flete'], textos['transporte'], textos['despacho']) if p)
         except Exception:  # noqa: BLE001
-            _logger.warning('Flete: no se pudo sumar el flete al plazo de entrega.', exc_info=True)
-            return texto
+            _logger.warning('Flete: no se pudo armar el texto de la compra.', exc_info=True)
+            return ''
 
 
 class PaymentTransaction(models.Model):
