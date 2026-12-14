@@ -2856,3 +2856,22 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   a la hora de corte y se prepara en paralelo la segunda entrega sobre una rama aparte, para que **el commit probado sea idéntico al que se despliega** (nada nuevo se une a la rama candidata mientras se prueba).
 - **Los agentes reportan; la decisión es de quien la tomó.** Las preguntas que dejaron los agentes (filtro «Ventana abierta/cerrada», si «Contesta Juan» avisa cuando Juan está apagado, quién cobra si dos personas escribieron, si un «cerrado» sin mensaje cobra)
   quedan como preguntas para el dueño en PRIORIDADES; no se contestan por él.
+
+## Lo que enseñó la campaña web en el calendario de marketing (2026-12-14)
+
+- **Subir muchas piezas a la galería:** `subir_a_galeria` da un enlace de un solo uso que caduca en 15 min. El id de la galería
+  es el `subida_id` (no hace falta `confirmar_subida`). Para no copiar enlaces a mano, un script los saca de los registros de la
+  sesión (`~/.claude/projects/<proyecto>/*.jsonl`) por el título de la pieza y hace `curl -T`. Se piden en tandas de 10–12 para
+  que no caduquen: 59 láminas subidas sin un solo fallo así (`.claude/skills/videos-dcasa/scripts/carruseles/subir_laminas.py`).
+- **`poner_en_publicacion`** pone en una publicación imágenes que ya están en la galería (hasta 10, en orden; dos o más la vuelven carrusel).
+  Una lámina común (la de «cómo comprar») se sube una vez y se repite en todos.
+- **Falso positivo del calendario:** «lleva $X, que no está en el catálogo» sale para todo lo que no es cama, porque su catálogo solo
+  tiene camas. Si el precio salió ese día del ERP, se deja.
+- **Imágenes «después» en espejo:** al editar un cuarto con `crear_en_estudio` y una cama de referencia, la imagen puede salir
+  volteada y el antes/después no casa. Se pide de nuevo diciendo dónde queda cada cosa («NO es espejo: la ventana a la DERECHA…»).
+- **Grabar una página en un celular de prueba:** la grabación de video de Playwright y el screencast por CDP salieron borrosos o a
+  saltos. Lo que sirvió fue un bucle de `page.screenshot` con la hora de cada captura y armar el mp4 con ffmpeg
+  (`.claude/skills/videos-dcasa/scripts/ejemplos/grabar_cuarto.js`).
+- **Texto que se encima en las láminas:** `render()` deja un relleno arriba y abajo de cada texto. Si se apila con esa altura, los
+  espacios mienten y las líneas se tocan; hay que recortar el texto a su tinta (`getbbox` del canal alfa) antes de apilar.
+

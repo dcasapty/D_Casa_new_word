@@ -4,6 +4,14 @@
 > [LEEME_PRIMERO.md](../LEEME_PRIMERO.md) del 2026-10-16 al 2026-12-10, la más nueva arriba. Allí quedan resumidas en una línea
 > cada una. Se conservan tal cual (con los nombres de personas quitados), como registro.
 
+### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
+- La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora
+  y tablet** para el resultado. Hecho, con pruebas en navegador a 1366/810/390 px. Le dijo «no» a poner el límite de
+  velocidad en Cloudflare por ahora: no se toca.
+- Trampa nueva: Odoo NO corre las pruebas heredadas de otra clase salvo con `allow_inherited_tests_method = True`.
+- **La dueña APROBÓ el diseño (computadora, tablet y celular) el 2026-12-10: «Sí, lo apruebo».** Es el «sí» a las
+  capturas del diseño, no a desplegar: sigue sin desplegar y lo demás de la lista para lanzar sigue igual.
+
 ### 2026-12-10 (después): «Previsualiza tu cuarto»: auditorías 4 (seguridad y dinero) y 5 (diseño) (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - **Pedido de la dueña:** «Repite dos auditorías más». Dos revisores en frío, por separado.
 - **Seguridad y dinero (4):** sin píxel de Meta en estas páginas; fotos con un lado absurdo rechazadas antes de abrirlas; EXIF

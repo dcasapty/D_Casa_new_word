@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-11, noche** (la entrega completa se audita y hoy no se despliega; en producción sigue la entrega grande `8a191d62d7ea`; ver «Estado al 2026-12-11 (noche)»). Antes, el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-14** (solo marketing: campaña web en el calendario, sin programar; el orden del código no cambió; ver «Estado al 2026-12-14»). Antes, el **2026-12-11, noche** (la entrega completa se audita y hoy no se despliega; en producción sigue la entrega grande `8a191d62d7ea`; ver «Estado al 2026-12-11 (noche)»). Antes, el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -9,6 +9,11 @@ Cada cosa nueva pasa por capturas a la dueña, pruebas, staging y, si toca diner
 la producción. Apruébalo y punto.»); la revisión adversarial no se salta (reglas en LEEME_PRIMERO §2).
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
+
+## Estado al 2026-12-14: campaña web lista en el calendario (no toca el código)
+- En el calendario de marketing, **sin programar**: 7 videos, 14 carruseles (14–21 dic, nada el 20 por el Día de Duelo Nacional) y el video
+  «Previsualiza tu cuarto» (14 dic, 19:00). **La dueña los revisa y programa ella**; nadie programa ni publica por ella.
+- El orden del código y de producción sigue siendo el de abajo (2026-12-11, noche).
 
 ## Estado al 2026-12-11 (noche): una sola «entrega completa» en auditoría; hoy NO se despliega — este es el orden vigente
 **En producción hoy: `8a191d62d7ea`** (la entrega grande: PR #158, Desplegar 48734166634, 2026-12-11 07:15 UTC; Juan 48735662383). El puente de WhatsApp sigue
