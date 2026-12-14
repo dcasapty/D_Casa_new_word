@@ -26,8 +26,15 @@ class DeliveryCarrier(models.Model):
         resultado = super().fixed_rate_shipment(order)
         if resultado.get('success') and self.dcasa_por_cotizar:
             envio = order._dcasa_envio_por_ubicacion()
+            calculado = order._dcasa_flete_envio_calculado() if not envio else None
             if envio:
                 resultado = dict(resultado, price=envio['total'])
+            elif calculado and order._dcasa_flete_conservar_envio(self):
+                # El envío que Juan/Andrés/la Zona ya calcularon con la tabla se respeta (models/flete.py).
+                resultado = dict(resultado, price=calculado.price_unit)
+            elif order._dcasa_flete_estado(self) == 'flete':
+                # Sin precio de la tabla, la compra web paga el flete hasta la empresa de transporte (models/flete.py).
+                resultado = dict(resultado, price=order._dcasa_flete_monto())
         return resultado
 
 
@@ -240,6 +247,8 @@ class SaleOrder(models.Model):
             return False
         if orden.carrier_id.dcasa_por_cotizar or orden._dcasa_ubic_no_recalcular() == 'pago':
             return False
+        if orden._dcasa_destino_darien():
+            return False        # no se envía a Darién (el dueño, 2026-12-14): se queda en «Retiro en tienda»
         domicilio = self.env['delivery.carrier'].sudo().search(
             [('dcasa_por_cotizar', '=', True), ('is_published', '=', True)], order='sequence, id', limit=1)
         if not domicilio:
@@ -259,6 +268,10 @@ class SaleOrder(models.Model):
         return resultado
 
     def _set_delivery_method(self, delivery_method, rate=None):
+        if len(self) == 1 and self._dcasa_flete_conservar_envio(delivery_method):
+            # El envío ya calculado con la tabla (Juan, Andrés, la Zona) no se cambia por el flete ni por el «por
+            # cotizar»: el total no cambia (models/flete.py, «flete solo si no se calcula el envío»).
+            return None
         resultado = super()._set_delivery_method(delivery_method, rate=rate)
         if delivery_method and delivery_method.dcasa_por_cotizar:
             for orden in self:
@@ -273,6 +286,7 @@ class SaleOrder(models.Model):
             return
         envio = self._dcasa_envio_por_ubicacion()
         if not envio:
+            self._dcasa_flete_marcar()      # sin precio de la tabla: el flete de la tienda web (models/flete.py)
             return
         orden = self.sudo()
         linea = orden.order_line.filtered(lambda ln: ln.is_delivery and not ln.dcasa_promocion_envio_id)[-1:]

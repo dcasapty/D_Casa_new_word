@@ -22,3 +22,4 @@ from . import analitica_ajustes
 from . import seo
 from . import seo_ajustes
 from . import analitica_eventos
+from . import coordinar_entrega

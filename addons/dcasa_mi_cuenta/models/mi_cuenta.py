@@ -559,6 +559,9 @@ class DcasaMiCuenta(models.AbstractModel):
             'whatsapp_entrega': self._mc_whatsapp(
                 website, f"Hola D'CASA, no pudieron entregar mi compra {pedido.name}. ¿Cómo la coordinamos?")
             if envio and envio['hay_que_escribir'] else '',
+            # Compra web ya pagada: «Coordinar mi entrega (o retiro) por WhatsApp» (website_dcasa), hasta entregarla.
+            'coordinar': pedido._dcasa_coordinar_entrega()
+            if entrega['estado'] != 'entregado' and not (envio and envio['hay_que_escribir']) else {},
             'pdf': '',
             'pdf_facturas': [],
         }
@@ -617,6 +620,7 @@ class DcasaMiCuenta(models.AbstractModel):
             'whatsapp': self._mc_whatsapp(website, f"Hola D'CASA, tengo una pregunta sobre mi factura {factura.name}"),
             'whatsapp_factura': self._mc_whatsapp(website, f"Hola D'CASA, necesito mi factura {factura.name}"),
             'whatsapp_entrega': '',
+            'coordinar': {},
             'pdf': '',
             'pdf_facturas': [{'nombre': factura.name,
                               'url': f'/my/invoices/{factura.id}?report_type=pdf&download=true'}] if tienda else [],

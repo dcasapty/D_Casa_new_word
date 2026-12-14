@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Al instalar y en cada actualización: el bloque del flete en el correo de confirmación del pedido
+         (models/flete.py, ``flete_en_correo``; si ya está, no cambia nada). -->
+    <function model="website" name="_dcasa_flete_en_correo"/>
+</odoo>

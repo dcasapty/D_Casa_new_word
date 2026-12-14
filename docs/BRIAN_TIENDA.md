@@ -117,7 +117,13 @@ navegador ──(3) /dcasa/brian/v1/carrito/* (sesión, CSRF) ──────
     - Si el visitante vuelve al chat, la línea de «te cotizamos» en $0 que puso la tienda se cambia por el envío al
       volver a sumarlo (como la de «Retiro en tienda»); un envío con precio que puso una persona no se toca (`ajeno`,
       y Andrés dice que una vendedora se lo confirma por WhatsApp).
-    - **Pregunta abierta a la dueña:** ¿quiere que el pago respete el envío sumado? No se cambió sin su «sí».
+    - **Desde el 2026-12-14** (flete de la tienda web, [ENVIOS.md](ENVIOS.md)): sin punto con precio de la tabla, «la
+      entrega del transportista» ya no es $0 sino el **flete hasta la empresa de transporte** ($5.00 de fábrica), y
+      como ese monto ya no es el del envío gratis, `/shop/checkout` también rehace el envío gratis de la promoción. El
+      flete no es «de una persona»: Andrés puede volver a sumar el envío encima.
+    - **Resuelto el 2026-12-14** («flete solo si no se calcula el envío», el dueño): el envío que sumó Andrés con la
+      barriada escrita YA es un envío calculado; `/shop/checkout` y `/shop/payment` lo respetan mientras valgan las
+      reglas con que se sumó (`_dcasa_envio_sumado_vale`), sin flete. Si dejan de valer, vuelve el flete.
   - **Los premios de Socios no cuentan el envío** (`dcasa_socios`, `_dcasa_total_sin_premios`): un premio de puntos
     solo cabe en lo que valen los productos, como antes de que el chat sumara envíos; y si al elegir la entrega el
     total quedara negativo, el premio sale y los puntos vuelven.
