@@ -63,7 +63,7 @@ export function crearMundo(op: OpcionesMundo = {}) {
     proveedores: (op.proveedores ?? ["anthropic"]) as ProveedorIa[],
     /** El modelo que usarán TODOS los turnos (se cambia con `guion`). */
     modelo: modeloGuionado([{ texto: "(sin guion)" }]) as ModeloGuionado,
-    registros: [] as { nivel: string; mensaje: string }[],
+    registros: [] as { nivel: string; mensaje: string; extra?: unknown }[],
     fallosDeGlobal: false,
     ahora: () => t,
     alarmaProgramada: () => alarma,
@@ -142,8 +142,8 @@ export function crearMundo(op: OpcionesMundo = {}) {
     secretoDeMedios: "secreto-de-prueba",
     transcribir: op.transcribir,
     mirarImagen: op.mirarImagen,
-    log: (nivel, mensaje) => {
-      mundo.registros.push({ nivel, mensaje });
+    log: (nivel, mensaje, extra) => {
+      mundo.registros.push({ nivel, mensaje, ...(extra !== undefined ? { extra } : {}) });
     },
     ...(op.vecinos
       ? {

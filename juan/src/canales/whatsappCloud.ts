@@ -45,6 +45,7 @@ import {
   ok200,
   type AdaptadorCanal,
   type AdjuntoEntrante,
+  type AnuncioEntrante,
   type Capacidades,
   type CanalId,
   type Entrante,
@@ -79,6 +80,8 @@ interface WaMensaje {
   /** El mensaje citado (`id`) y si es reenviado. */
   context?: { from?: string; id?: string; forwarded?: boolean; frequently_forwarded?: boolean };
   reaction?: { message_id?: string; emoji?: string };
+  /** El anuncio de «clic a WhatsApp» por el que llegó (solo en su primer mensaje): título, texto, tipo e id del anuncio. */
+  referral?: { source_id?: unknown; source_type?: unknown; source_url?: unknown; headline?: unknown; body?: unknown };
 }
 
 /** Un recibo de entrega o lectura de un mensaje que mandamos. */
@@ -321,6 +324,7 @@ export function crearWhatsappCloud(op: OpcionesWhatsappCloud = {}): AdaptadorCan
     texto = texto?.trim() || undefined;
     if (!texto && adjuntos.length === 0) return null;
     const ctx = m.context;
+    const anuncio = propio ? null : anuncioDe(m.referral);
     const citado = typeof ctx?.id === "string" && ctx.id ? ctx.id.slice(0, 255) : undefined;
     const reenviado = ctx?.frequently_forwarded ? "muchas" : ctx?.forwarded ? "una" : undefined;
     return {
@@ -337,7 +341,23 @@ export function crearWhatsappCloud(op: OpcionesWhatsappCloud = {}): AdaptadorCan
       ...(citado && !propio ? { cita: { id: citado, ...(ctx?.from ? { deLaTienda: ctx.from !== cliente } : {}) } } : {}),
       ...(reenviado && !propio ? { reenviado } : {}),
       ...(ubicacion ? { ubicacion } : {}),
+      ...(anuncio ? { anuncio } : {}),
     };
+  }
+
+  /**
+   * El anuncio de Meta por el que llegó el cliente (`referral`, 2026-12-14). Solo lo que Meta manda, recortado y en texto plano; sin título ni
+   * texto no hay nada que decirle al modelo (el id solo no dice de qué producto era).
+   */
+  function anuncioDe(r: WaMensaje["referral"]): AnuncioEntrante | null {
+    if (!r || typeof r !== "object") return null;
+    const corto = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
+    const titulo = corto(r.headline, 200);
+    const texto = corto(r.body, 500);
+    if (!titulo && !texto) return null;
+    const tipo = corto(r.source_type, 20);
+    const id = corto(r.source_id, 64);
+    return { ...(titulo ? { titulo } : {}), ...(texto ? { texto } : {}), ...(tipo ? { tipo } : {}), ...(id ? { id } : {}) };
   }
 
   /** Una reacción del cliente a un mensaje (suyo o nuestro). Sin emoji = la quitó. No es un mensaje: es un evento. */
