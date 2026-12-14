@@ -70,7 +70,8 @@ class TestAjustesPorDefecto(JuanCase):
         self.assertIsInstance(datos['telefono'], str)
 
     def test_si_falla_leer_la_tienda_la_configuracion_sale_igual(self):
-        with patch('odoo.addons.dcasa_conversaciones.models.tienda.datos_tienda', side_effect=RuntimeError('x')):
+        with patch('odoo.addons.dcasa_conversaciones.models.tienda.datos_tienda', side_effect=RuntimeError('x')), \
+                self.assertLogs('odoo.addons.dcasa_conversaciones.models.ajustes', 'WARNING'):
             self.assertEqual(self.ajustes.como_json()['tienda_datos'], {'direccion': '', 'telefono': ''})
 
     def test_textos_en_la_voz_de_la_marca(self):
