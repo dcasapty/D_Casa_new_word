@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- La cola: lo que más urge arriba (tablero), los filtros con sus conteos y las tarjetas livianas. -->
+    <!-- La cola: lo que más urge arriba (cuatro números chicos), una fila de filtros con sus conteos y las tarjetas de tres líneas. -->
     <t t-name="dcasa_zona_ataque.Cola">
         <div class="o_za_cola">
             <section class="o_za_tablero" aria-label="Lo que más urge">
@@ -14,17 +14,26 @@
                 </button>
             </section>
 
-            <div class="o_za_filtros" role="group" aria-label="Filtrar los clientes">
+            <!-- Una fila de filtros: los que más se usan a la vista y el resto en «Más ▾» (rediseño del 2026-12-14). -->
+            <div class="o_za_filtros" role="group" aria-label="Filtrar los clientes" t-on-keydown="alTeclear">
                 <div class="o_za_chips">
-                    <button t-foreach="filtros" t-as="f" t-key="f.clave" type="button" class="o_za_chip"
-                            t-att-class="{ o_activa: esDelFiltro(f.clave), o_en_tablero: f.enTablero, o_con_urgencia: f.clave === 'respondieron' and cuenta(f.clave) > 0 }"
-                            t-att-data-filtro="f.clave" t-att-aria-pressed="esDelFiltro(f.clave) ? 'true' : 'false'"
-                            t-att-title="f.ayuda" t-on-click="() => this.elegir(f.clave)">
-                        <i t-att-class="'fa ' + f.icono" aria-hidden="true"/>
-                        <span class="o_za_chip_nombre" t-esc="f.nombre"/>
-                        <span class="o_za_cuenta" t-esc="cuenta(f.clave)"/>
-                    </button>
+                    <t t-foreach="filtrosALaVista" t-as="f" t-key="f.clave">
+                        <t t-call="dcasa_zona_ataque.Chip"/>
+                    </t>
                 </div>
+                <button type="button" class="o_za_chip_mas" t-att-class="{ o_activa: activoEnMas }" aria-haspopup="true"
+                        t-att-aria-expanded="state.mas ? 'true' : 'false'" t-on-click="alternarMas"
+                        t-att-title="activoEnMas ? 'Filtro elegido: ' + nombreDelFiltro(za.filtro) : 'Más filtros'">
+                    <span t-esc="activoEnMas ? nombreDelFiltro(za.filtro) : 'Más'"/> <i class="fa fa-caret-down" aria-hidden="true"/>
+                </button>
+                <t t-if="state.mas">
+                    <div class="o_za_menu_velo" t-on-click="cerrarMas"/>
+                    <div class="o_za_menu o_za_menu_filtros" role="group" aria-label="Más filtros">
+                        <t t-foreach="filtrosEnMas" t-as="f" t-key="f.clave">
+                            <t t-call="dcasa_zona_ataque.Chip"/>
+                        </t>
+                    </div>
+                </t>
             </div>
 
             <div class="o_za_lista_zona" role="region" aria-label="Clientes" t-att-aria-busy="za.cargandoCola ? 'true' : 'false'"
@@ -94,7 +103,20 @@
         </div>
     </t>
 
-    <!-- Un cliente en la lista: liviana, con lo que hace falta para decidir a quién escribir primero. -->
+    <!-- Un filtro (en la fila o dentro de «Más ▾»): su nombre y cuántos hay. -->
+    <t t-name="dcasa_zona_ataque.Chip">
+        <button type="button" class="o_za_chip"
+                t-att-class="{ o_activa: esDelFiltro(f.clave), o_con_urgencia: f.clave === 'respondieron' and cuenta(f.clave) > 0 }"
+                t-att-data-filtro="f.clave" t-att-aria-pressed="esDelFiltro(f.clave) ? 'true' : 'false'"
+                t-att-title="f.ayuda" t-on-click="() => this.elegir(f.clave)">
+            <span class="o_za_chip_nombre" t-esc="f.nombre"/>
+            <span class="o_za_cuenta" t-esc="cuenta(f.clave)"/>
+        </button>
+    </t>
+
+    <!-- Un cliente en la lista, en tres líneas: el nombre con su temperatura; por qué cayó aquí y cuánto vale; la ventana
+         del oficial y si se le puede escribir por el QR. Lo demás (celular, turno, cuánto lleva, la puntuación) va dicho
+         para el lector de pantalla y en la ficha. La × chica descarta (abre la ficha con los motivos a la vista). -->
     <t t-name="dcasa_zona_ataque.Tarjeta">
         <li class="o_za_item">
             <button type="button" class="o_za_tarjeta" t-on-click="abrir" t-att-data-caso="caso.id"
@@ -103,48 +125,43 @@
                 <span class="o_za_tarjeta_cabeza">
                     <span class="o_za_cliente" t-esc="caso.cliente.nombre"/>
                     <span t-if="caso.temperatura" class="o_za_temp" t-attf-class="o_za_t{{ caso.temperatura }}" t-esc="caso.temperatura_nombre"/>
-                </span>
-                <span class="o_za_celular">
-                    <t t-if="caso.cliente.celular"><i class="fa fa-whatsapp" aria-hidden="true"/> <t t-esc="caso.cliente.celular"/></t>
-                    <t t-if="enLaZona"> · <t t-esc="enLaZona"/></t>
-                </span>
-
-                <span t-if="caso.espera_respuesta" class="o_za_contesto">
-                    <i class="fa fa-bell" aria-hidden="true"/>
-                    <t t-esc="actividad"/>
+                    <span t-if="caso.espera_respuesta" class="o_za_contesto">
+                        <i class="fa fa-bell" aria-hidden="true"/> <t t-esc="actividad"/>
+                    </span>
                     <span t-if="props.nuevo" class="o_za_nuevo">Nuevo</span>
+                    <i t-if="caso.reclamado_por_mi or caso.reclamado_por" class="fa fa-lock o_za_candado" t-att-class="{ o_mio: turno.mio }"
+                       t-att-title="turno.texto" aria-hidden="true"/>
                 </span>
 
                 <span class="o_za_porque">
-                    <strong t-esc="caso.motivo_ingreso_nombre"/><t t-if="caso.motivo_texto and caso.motivo_texto !== caso.motivo_ingreso_nombre"> · <t t-esc="caso.motivo_texto"/></t>
+                    <strong t-esc="caso.motivo_ingreso_nombre"/><t t-if="valor"> · <span class="o_za_valor" t-esc="valor"/></t>
                 </span>
 
-                <span class="o_za_fila_datos">
-                    <span t-if="valor" class="o_za_dato o_za_valor"><i class="fa fa-usd" aria-hidden="true"/> <t t-esc="valor"/> cotizado</span>
-                    <span class="o_za_dato o_za_turno_dato" t-att-class="{ o_mio: turno.mio }"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <t t-esc="turno.texto"/></span>
-                    <span t-if="!caso.espera_respuesta and actividad" class="o_za_dato"><i class="fa fa-clock-o" aria-hidden="true"/> <t t-esc="actividad"/></span>
+                <span class="o_za_linea_tres">
+                    <!-- La ventana de 24 horas del WhatsApp oficial: abierta (contesta Juan o la vendedora) o cerrada (se le puede escribir por el QR). Sin chat oficial, nada. -->
+                    <span t-if="ventana" class="o_za_ventana" t-att-class="ventana.clase" t-att-data-ventana="ventana.estado" t-att-title="ventana.nota or null">
+                        <span class="o_za_ventana_etiqueta" t-esc="ventana.etiqueta"/>
+                        <span t-if="ventana.nota" class="o_za_ventana_nota visually-hidden" t-esc="ventana.nota"/>
+                    </span>
+                    <span class="o_za_contacto" t-att-class="contacto.clase" t-att-title="contacto.texto">
+                        <i t-att-class="'fa ' + contacto.icono" aria-hidden="true"/> <t t-esc="contacto.corto"/>
+                    </span>
                 </span>
 
-                <!-- La ventana de 24 horas del WhatsApp oficial: abierta (contesta Juan o la vendedora) o cerrada (se le puede escribir por el QR). Sin chat oficial, nada. -->
-                <span t-if="ventana" class="o_za_ventana" t-att-class="ventana.clase" t-att-data-ventana="ventana.estado">
-                    <span class="o_za_ventana_etiqueta"><i t-att-class="'fa ' + ventana.icono" aria-hidden="true"/> <t t-esc="ventana.etiqueta"/></span>
-                    <span t-if="ventana.nota" class="o_za_ventana_nota" t-esc="ventana.nota"/>
+                <!-- Lo que no cabe en tres líneas, dicho para el lector de pantalla (también lo trae la ficha). -->
+                <span class="visually-hidden o_za_tarjeta_mas">
+                    <t t-if="caso.cliente.celular"><span class="o_za_celular" t-esc="caso.cliente.celular"/>. </t>
+                    <t t-if="enLaZona"><t t-esc="enLaZona"/>. </t>
+                    <t t-if="valor"><t t-esc="valor"/> cotizado. </t>
+                    <t t-if="caso.motivo_texto and caso.motivo_texto !== caso.motivo_ingreso_nombre"><t t-esc="caso.motivo_texto"/> </t>
+                    <t t-esc="turno.texto"/>. <t t-if="!caso.espera_respuesta and actividad"><t t-esc="actividad"/>. </t>
+                    <t t-esc="contacto.texto"/>. <t t-esc="puntuacionTexto"/>.
                 </span>
-
-                <span class="o_za_contacto" t-att-class="contacto.clase">
-                    <i t-att-class="'fa ' + contacto.icono" aria-hidden="true"/> <t t-esc="contacto.texto"/>
-                </span>
-
-                <span class="o_za_barra_prioridad" aria-hidden="true" t-att-title="puntuacionTexto">
-                    <span class="o_za_barra_llena" t-att-style="'width:' + anchoDeLaBarra + '%'"/>
-                </span>
-                <span class="visually-hidden" t-esc="puntuacionTexto"/>
             </button>
-            <!-- «Descartar» a la vista en cada cliente (no hay que abrir el chat para encontrarlo): abre su ficha con los motivos desplegados; un toque en el motivo y queda. -->
+            <!-- «Descartar» a la vista en cada cliente (una × chica): abre su ficha con los motivos desplegados; un toque en el motivo y queda. -->
             <button type="button" class="o_za_tarjeta_descartar" t-att-data-caso="caso.id" t-on-click="descartar"
                     t-att-aria-label="'Descartar a ' + caso.cliente.nombre" title="Descartar: no le interesa, compró en otro lado, número equivocado…">
-                <i class="fa fa-times-circle-o" aria-hidden="true"/>
-                <span>Descartar</span>
+                <i class="fa fa-times" aria-hidden="true"/>
             </button>
         </li>
     </t>

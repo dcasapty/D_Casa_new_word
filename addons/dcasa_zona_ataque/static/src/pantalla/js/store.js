@@ -118,7 +118,11 @@ export class ZaStore {
         return !!this.estado.pausada;
     }
 
-    /** El aviso de arriba sobre la lista de hoy («Sofía armó el lote de hoy: 12 clientes»), o ``null`` si no hay. */
+    /**
+     * El aviso sobre la lista de hoy, o ``null`` si no hay. Desde el rediseño del 2026-12-14 es una etiqueta chica a la
+     * derecha de la barra (``corto``: «Lote: 12 (por aprobar)», «Lote: 12 (pendiente de tope)» si todavía no hay tope por
+     * hora, o «Lote: faltan 3»); ``titulo`` y ``detalle`` son la frase entera (el lector de pantalla y el globo de ayuda).
+     */
     get bannerLote() {
         const conteos = this.lote?.conteos;
         if (!conteos || !this.funciones.some((f) => f.id === "lote")) {
@@ -126,11 +130,22 @@ export class ZaStore {
         }
         if (this.lote.estado === "borrador" && conteos.borrador > 0) {
             const n = conteos.borrador;
-            return { titulo: "Sofía armó el lote de hoy: " + n + (n === 1 ? " cliente" : " clientes"), detalle: "Míralo y apruébalo para que salga." };
+            const sinTope = !this.lote.limite_por_hora;
+            return {
+                titulo: "Sofía armó el lote de hoy: " + n + (n === 1 ? " cliente" : " clientes"),
+                detalle: sinTope ? "Falta poner el tope por hora en Ajustes para poder aprobarlo." : "Míralo y apruébalo para que salga.",
+                corto: "Lote: " + n + (sinTope ? " (pendiente de tope)" : " (por aprobar)"),
+                aviso: true,
+            };
         }
         if (this.lote.estado === "aprobado" && conteos.pendiente > 0) {
             const n = conteos.pendiente;
-            return { titulo: "Del lote de hoy " + (n === 1 ? "falta 1 cliente" : "faltan " + n + " clientes") + " por enviar", detalle: "Ábrelo para seguir." };
+            return {
+                titulo: "Del lote de hoy " + (n === 1 ? "falta 1 cliente" : "faltan " + n + " clientes") + " por enviar",
+                detalle: "Ábrelo para seguir.",
+                corto: "Lote: " + (n === 1 ? "falta 1" : "faltan " + n),
+                aviso: false,
+            };
         }
         return null;
     }

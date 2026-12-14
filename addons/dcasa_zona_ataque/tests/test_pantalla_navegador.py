@@ -58,19 +58,25 @@ class TestLaColaEnElNavegador(PantallaCase):
             // Los de la fila de arriba (tablero) y los filtros dicen lo mismo que el servidor
             const numero = (filtro) => Number(texto(document.querySelector('.o_za_ficha_tablero[data-filtro=' + filtro + '] .o_za_numero')));
             if (numero('respondieron') !== 1 || numero('mios') !== 4 || numero('calientes') < 1 || numero('cotizacion') !== 2) { throw new Error('Los números del tablero no cuadran'); }
-            const cuenta = (filtro) => Number(texto(document.querySelector('.o_za_chip[data-filtro=' + filtro + '] .o_za_cuenta')));
+            // La fila trae «Todos», «Ya les escribimos», «Ventana abierta» y «Esperan persona»; el resto está en «Más ▾»
+            const fila = [...document.querySelectorAll('.o_za_chips .o_za_chip')].map((c) => c.dataset.filtro).join();
+            if (fila !== 'todos,ya_escritos,ventana_abierta,esperan_persona') { throw new Error('La fila de filtros: ' + fila); }
+            if (document.querySelector('.o_za_tarjeta_descartar') && texto(document.querySelector('.o_za_tarjeta_descartar'))) { throw new Error('La × de descartar no lleva texto'); }
+            await abrirMasFiltros();
+            const cuenta = (f) => Number(texto(document.querySelector('.o_za_chip[data-filtro=' + f + '] .o_za_cuenta')));
             if (cuenta('todos') !== 6 || cuenta('libres') !== 1 || cuenta('apartados') !== 1 || cuenta('sin_seguimiento') !== 1) { throw new Error('Los conteos de los filtros no cuadran'); }
             // Filtros: cada uno cambia la lista y deja marcado el elegido
             document.querySelector('.o_za_chip[data-filtro=todos]').click();
             await esperar(() => tarjetas().length === 6, 'los seis de «Todos»');
             if (document.querySelector('.o_za_chip[data-filtro=todos]').getAttribute('aria-pressed') !== 'true') { throw new Error('«Todos» no queda marcado'); }
-            document.querySelector('.o_za_chip[data-filtro=libres]').click();
+            (await filtro('libres')).click();
             await esperar(() => tarjetas().length === 1 && de('Hugo Libre'), 'el libre');
             document.querySelector('.o_za_ficha_tablero[data-filtro=respondieron]').click();
             await esperar(() => tarjetas().length === 1 && de('Carla Contestó'), 'el que contestó');
-            document.querySelector('.o_za_chip[data-filtro=apartados]').click();
+            (await filtro('apartados')).click();
             await esperar(() => tarjetas().length === 1 && de('Hugo Libre'), 'el apartado');
-            document.querySelector('.o_za_chip[data-filtro=sin_seguimiento]').click();
+            (await filtro('sin_seguimiento')).click();
+            await esperar(() => texto(document.querySelector('.o_za_chip_mas')).includes('Sin seguimiento'), '«Más» con el nombre del filtro elegido');
             await esperar(() => tarjetas().length === 1 && de('Elena Fría'), 'el sin seguimiento');
             document.querySelector('.o_za_ficha_tablero[data-filtro=mios]').click();
             await esperar(() => tarjetas().length === 4, 'otra vez los de Pamela');
@@ -469,9 +475,10 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
             await esperar(() => !document.querySelector('.o_za_barra') && !document.querySelector('.o_za_nav_inferior [data-nav=rafaga]'), 'que se vaya la barra');
             // Si le faltara un solo método de una función, esa función no se ve y las demás sí
             za().estado = { ...za().estado, funciones: original.filter((m) => m !== 'za_rafaga_saltar') };
+            await atajo('lote');
             await esperar(() => document.querySelector('.o_za_atajo[data-funcion=lote]') && !document.querySelector('.o_za_atajo[data-funcion=rafaga]'), 'que falte solo la ráfaga');
             za().estado = { ...za().estado, funciones: original };
-            await esperar(() => document.querySelector('.o_za_atajo[data-funcion=rafaga]'), 'que vuelva la ráfaga');
+            await atajo('rafaga');
             // Una nueva del todo (barra y caja), con un método que sí existe, y una con un método que NO existe
             const hecha = (clase, texto) => class extends Component { static template = xml({ raw: ['<div class="' + clase + '">' + texto + '</div>'] }); static props = ['*']; };
             categoria.add('prueba_barra', { Componente: hecha('prueba_panel', 'Panel de prueba'), etiqueta: 'Prueba de barra', lugar: 'barra', metodos: ['za_estado'] });
@@ -650,9 +657,13 @@ class TestElCelularEnElNavegador(PantallaCase):
         self.navegador("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
             const chips = document.querySelector('.o_za_chips');
-            // La tira de filtros baja por dentro (no mueve la página) y tiene los trece (formato.js › FILTROS; eran nueve
-            // antes de «Por escribir» y «Ya les escribimos», y once antes de «Ventana abierta» y «Ventana cerrada»)
+            // La tira de filtros baja por dentro (no mueve la página): cuatro a la vista y «Más ▾» con el resto, los trece
+            // (formato.js › FILTROS; desde el rediseño del 2026-12-14 la fila lleva cuatro)
+            if (document.querySelectorAll('.o_za_chip').length !== 4) { throw new Error('Debían verse cuatro filtros en la fila'); }
+            await abrirMasFiltros();
             if (document.querySelectorAll('.o_za_chip').length !== 13) { throw new Error('Debían estar los trece filtros'); }
+            const menu = document.querySelector('.o_za_menu_filtros').getBoundingClientRect();
+            if (menu.left < -1 || menu.right > window.innerWidth + 1) { throw new Error('El menú de filtros se sale: ' + JSON.stringify(menu)); }
             if (getComputedStyle(chips).overflowX !== 'auto') { throw new Error('La tira de filtros debía bajar por dentro'); }
             sinScrollDeLado('la tira de filtros');
             for (const rotulo of document.querySelectorAll('.o_za_ficha_tablero .o_za_rotulo')) {

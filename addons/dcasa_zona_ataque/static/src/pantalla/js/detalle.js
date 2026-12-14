@@ -17,6 +17,7 @@ import { useService } from "@web/core/utils/hooks";
 import { elementosDelHilo, fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
 import { MODELO } from "./store";
 import { ZaPlantillaOficial } from "./plantilla_oficial";
+import { TONOS } from "./tres_versiones";
 import {
     ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaDeDia, fechaYHora, filasDeLaCaja,
     haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar, ventanaDe,
@@ -180,6 +181,10 @@ export class ZaDetalle extends Component {
             comprobando: null,
             mas: false,
             plantilla: false,
+            // La fila «Sugerencias: Suave · Medio · Directo»: el tono pedido (``null``: «Sugerir» con las tres a la vista)
+            // y cuántas veces se pidió (para que tocar el mismo tono otra vez lo vuelva a poner en la caja).
+            tono: null,
+            pedidoTono: 0,
             ahora: Date.now(),
         });
         onMounted(() => {
@@ -365,6 +370,15 @@ export class ZaDetalle extends Component {
 
     get funcionesDeLaCaja() {
         return this.za.funcionesEn("caja");
+    }
+
+    /** ¿Está «Sugerir» (``tres_versiones``)? Entonces va también la fila de tonos sobre la caja. */
+    get haySugerir() {
+        return this.funcionesDeLaCaja.some((f) => f.id === "tres_versiones");
+    }
+
+    get tonos() {
+        return TONOS;
     }
 
     get funcionAbierta() {
@@ -804,12 +818,32 @@ export class ZaDetalle extends Component {
     // ------------------------------------------------------------------
 
     abrirFuncion(id) {
-        this.state.mas = false;
-        this.state.funcion = this.state.funcion === id ? null : id;
+        const s = this.state;
+        s.mas = false;
+        if (id === "tres_versiones" && s.funcion === id && s.tono) {
+            // Venía de un tono (vista compacta): «Sugerir» muestra las tres sin volver a pedirlas.
+            s.tono = null;
+            return;
+        }
+        s.tono = null;
+        s.funcion = s.funcion === id ? null : id;
+    }
+
+    /** Un tono de la fila «Sugerencias»: abre «Sugerir» en compacto y pone en la caja la versión de ese tono. */
+    pedirTono(tono) {
+        const s = this.state;
+        if (!this.puedeEscribir) {
+            return;
+        }
+        s.mas = false;
+        s.tono = tono;
+        s.pedidoTono++;
+        s.funcion = "tres_versiones";
     }
 
     cerrarFuncion() {
         this.state.funcion = null;
+        this.state.tono = null;
     }
 
     /** Lo que una función del caso cambió: se vuelve a pedir todo (tarjeta y chat). */

@@ -12,7 +12,7 @@ endpoints propios**: todo es RPC con el servicio `orm`.
 ```
 static/src/pantalla/
 ├── js/
-│   ├── pantalla.js      ZaPantalla (la acción), ZaBarra, ZaNavInferior (la barra del celular), ZaBannerLote, ZaPanelDeFuncion, ZaPestana
+│   ├── pantalla.js      ZaPantalla (la acción), ZaBarra, ZaNavInferior (la barra del celular), ZaChipLote (la etiqueta chica del lote), ZaPanelDeFuncion, ZaPestana
 │   ├── encabezado.js    ZaEncabezado (marca, cifras del día —con «Primeros mensajes hoy»—, sonido), ZaBotonRojo, ZaAvisoDePausa, ZaAvisoDeBloqueo
 │   ├── cola.js          ZaCola (tablero, filtros, secciones, «Ver más»), ZaTarjeta
 │   ├── detalle.js       ZaDetalle (ficha, chat del QR, contexto del oficial, caja de escribir, tomar/devolver/descartar,
@@ -145,8 +145,8 @@ campo, p. ej. `metodos: ["za_mi_metodo"]`, o ser una función nueva del todo). `
 | `resultados` | Resultados | `pestana` | `za_mis_resultados` |
 | `cerrar_venta` | Cerrar venta | `caso` | `za_buscar_productos`, `za_cotizar`, `za_quitar_linea`, `za_enviar_cotizacion`, `za_enviar_foto_catalogo`, `za_enviar_pago`, `za_enviar_factura`, `za_enviar_comprobante_a_caja`, `za_comprobantes`, `za_cerrar_venta` |
 | `nuevo_cliente` | Nuevo cliente | `barra` (modal) | `za_registrar_cliente` |
-| `rafaga` | Ráfaga | `barra` (ancho) | `za_rafaga_siguiente`, `za_rafaga_enviar`, `za_rafaga_saltar`, `za_rafaga_terminar` |
-| `lote` | Lote de hoy | `barra` (ancho) | `za_lote_actual`, `za_lote_armar`, `za_lote_vista_previa`, `za_lote_quitar`, `za_lote_descartar`, `za_lote_aprobar`, `za_lote_resultados` |
+| `rafaga` | Ráfaga | `barra` (ancho, dentro de «Más ▾») | `za_rafaga_siguiente`, `za_rafaga_enviar`, `za_rafaga_saltar`, `za_rafaga_terminar` |
+| `lote` | Lote de hoy | `barra` (ancho, dentro de «Más ▾») | `za_lote_actual`, `za_lote_armar`, `za_lote_vista_previa`, `za_lote_quitar`, `za_lote_descartar`, `za_lote_aprobar`, `za_lote_resultados` |
 | `tres_versiones` | Sugerir | `caja` | `za_sugerencias` |
 
 > Los métodos son los que las otras piezas publicaron (`cotizacion_api.py`, `cierre_api.py`, `cliente_propio.py`,
@@ -159,9 +159,9 @@ campo, p. ej. `metodos: ["za_mi_metodo"]`, o ser una función nueva del todo). `
 | `lugar` | Dónde sale | Props del componente |
 |---|---|---|
 | `pestana` | una pestaña al lado de «Clientes»; ocupa el cuerpo | `volver()` |
-| `barra` | un botón en la barra; se abre en un panel (en el celular, a pantalla completa) | `cerrar()`, `alCambiarLaCola()` |
-| `caso` | un botón en el detalle de un cliente; se abre **al lado** del cliente | `caso` (la ficha de `za_tarjeta`), `comprobantes` (los de este cliente, sin imagen), `cerrar()`, `alCambiar()` (vuelve a pedir ficha y chat) |
-| `caja` | un botón al lado de «Enviar»; se abre sobre la caja | `caso`, `texto`, `ponerTexto(texto, { cerrar })` (con `cerrar: false` se queda abierta), `cerrar()` |
+| `barra` | un botón en la barra (con `mas: true`, dentro de «Más ▾»); se abre en un panel (en el celular, a pantalla completa) | `cerrar()`, `alCambiarLaCola()` |
+| `caso` | un botón redondo en la cabecera del cliente (en el celular, en «Más»); se abre **al lado** del cliente | `caso` (la ficha de `za_tarjeta`), `comprobantes` (los de este cliente, sin imagen), `cerrar()`, `alCambiar()` (vuelve a pedir ficha y chat) |
+| `caja` | un botón al lado de «Enviar»; se abre sobre la caja | `caso`, `texto`, `ponerTexto(texto, { cerrar })` (con `cerrar: false` se queda abierta), `cerrar()`, y para «Sugerir» `tono` y `pedidoTono` (la fila «Sugerencias: Suave · Medio · Directo»: pide ese tono y lo pone en la caja, en versión compacta) |
 
 Todos pueden leer el estado con `useState(useEnv().za)` (cola, usuario, `estado`, `esfuerzo`…) y llamar a la API con
 `useService("orm")`. Para que la cola se ponga al día después de algo, llamar `za.refrescar()` o `za.cargarCola()`.
