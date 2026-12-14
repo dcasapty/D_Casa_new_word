@@ -180,10 +180,14 @@ class SaleOrderLine(models.Model):
 
     def write(self, vals):
         if not self._dcasa_es_el_servidor():
-            if 'dcasa_flete_web' in vals:
-                vals = dict(vals, dcasa_flete_web=False)
-            if CAMPOS_DE_LA_PERSONA & set(vals):
-                vals = dict(vals, dcasa_flete_web=False)
+            if vals.get('dcasa_flete_web'):
+                vals = {campo: valor for campo, valor in vals.items() if campo != 'dcasa_flete_web'}
+            # La marca se quita en una escritura APARTE y solo donde está: sumarla a ``vals`` rompía la vigilancia del
+            # carrito de dcasa_base, que solo deja pasar sin huella el precio que repone el servidor si ``vals`` trae
+            # nada más que precios (``PRECIO_SOLO``).
+            con_flete = self.filtered('dcasa_flete_web') if CAMPOS_DE_LA_PERSONA & set(vals) else self.browse()
+            if con_flete:
+                super(SaleOrderLine, con_flete).write({'dcasa_flete_web': False})
         return super().write(vals)
 
     def _dcasa_envio_ajeno(self):
