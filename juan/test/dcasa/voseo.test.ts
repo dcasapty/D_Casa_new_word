@@ -1,7 +1,8 @@
 // Tuteo panameño (2026-12-14): desde el 13 de diciembre se colaban «¿Querés?» y «¿te late?». La regla va en las instrucciones del
 // sistema y una guardia liviana corrige esas formas en el texto final, sin tocar nada más.
 import { describe, expect, it } from "vitest";
-import { normalizarConfig } from "../../src/config";
+import { CONFIG_POR_DEFECTO, normalizarConfig } from "../../src/config";
+import { revisarTextoEscrito, type PeticionRevisar } from "../../src/odoo-panel-revisar";
 import { promptEstable, promptSeguimiento } from "../../src/dcasa/prompt";
 import { promptEstableZona } from "../../src/dcasa/prompt-zona";
 import { analizar, type ContextoRevision } from "../../src/dcasa/salvaguardas";
@@ -52,5 +53,15 @@ describe("la regla en las instrucciones del sistema", () => {
     expect(promptEstableZona(cfg)).toContain(REGLA_TUTEO);
     expect(promptTienda(cfg)).toContain(REGLA_TUTEO);
     expect(promptSeguimiento(cfg, { numero: 1, interes: "camas", nombreCliente: "Ana", ahora: Date.UTC(2026, 11, 14, 15) } as Parameters<typeof promptSeguimiento>[1])).toContain(REGLA_TUTEO);
+  });
+});
+
+describe("la revisión del panel (lo que escribe una persona o un agente)", () => {
+  it("corrige el voseo y lo dice en los avisos", () => {
+    const base: PeticionRevisar = { texto: "", canal: null, preciosOk: [], preciosProducto: [], existenciasOk: [], datosOk: [], disponibilidadOk: [], apartadoOk: false, gratisOk: false, autor: "agente", zona: null };
+    const r = revisarTextoEscrito({ ...base, texto: "Hola, ¿querés que te mande las medidas?" }, CONFIG_POR_DEFECTO);
+    expect(r.texto).toBe("Hola, ¿quieres que te mande las medidas?");
+    expect(r.avisos.some((a) => a.includes("voseo"))).toBe(true);
+    expect(revisarTextoEscrito({ ...base, texto: "Hola, ¿quieres verla?" }, CONFIG_POR_DEFECTO).avisos.some((a) => a.includes("voseo"))).toBe(false);
   });
 });
