@@ -513,6 +513,14 @@ salida pasa por la guardia de siempre.
   `{ "ok": true, "versiones": [{"tono":"suave","texto":"..."},{"tono":"medio","texto":"..."},{"tono":"directo","texto":"..."}], "avisos": [...], "modelo": "..." }`
   (y `texto` = la versión «medio», para no romper a quien ya lo usa). Si `estado.zona` viene en la conversación, las tres
   versiones siguen las reglas del modo Zona.
+  **`"primer_mensaje": true` (2026-12-14):** lo manda el envío masivo (`lote_redaccion.py` → `_ia_pedir(primer_mensaje=True)`
+  → `sugerir_versiones`), porque es el primer mensaje que recibe ese cliente por el QR. El Worker agrega el bloque
+  `<primer_mensaje>` (`BLOQUE_PRIMER_MENSAJE` en `juan/src/odoo-panel-sugerir.ts`): saludo cálido con su nombre de pila si
+  parece un nombre de verdad, quién escribe, lo que preguntó o le interesó dicho en concreto (nunca «tu consulta» a
+  secas), una sola pregunta al final, tuteo panameño (`REGLA_TUTEO`), sin «sin compromiso», sin presión, sin «remate» y
+  sin precios ni ofertas que no traiga una herramienta. Los pedidos del equipo de ponerle precio, oferta vigente y emojis
+  **no** se hicieron: la marca no deja cifras sin herramienta ni emojis en los borradores. Las plantillas de respaldo
+  (`za_plantillas.xml`, editables por Gerencia) no se tocaron.
 * `POST /odoo/seguimiento` en modo Zona redacta el seguimiento n.º 1 o 2 con las reglas del modo Zona (firma, tono, sin
   descuento sobre el tope).
 

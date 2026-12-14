@@ -266,6 +266,28 @@ Heredado del CRM de Baby Caleb y **ampliado con medios**. Service binding `PUENT
    vendedora; la herramienta no le da nombres, precios ni existencias de lo no publicado, y la guardia (`niega_producto`)
    quita un «no lo manejamos» en ese turno. Si no está claro, «te lo confirma una vendedora».
    Precios con «+ ITBMS». Existencias solo como etiqueta.
+   **Afirmar o negar un producto (pedido del equipo, 2026-12-14; rondas de Grok del 12 al 14 dic):** Juan no dice «sí lo
+   tenemos» / «sí hay» / «está disponible» si en **ese turno** el catálogo no trajo un producto con la etiqueta
+   `disponible` o `pocas` (agotado: lo dice honesto y ofrece una alternativa o que una persona le avise), y no niega un
+   producto («no lo tenemos», «no lo manejamos») sin buscarlo a fondo: con `no_lo_manejamos` o `busca_de_nuevo` busca otra
+   vez con un sinónimo o una palabra más general («juego de comedor» → «comedor») o mira las categorías
+   (`listar_categorias`); si así tampoco sale, «no lo encontré en el catálogo» y le ofrece una persona del equipo. La nota
+   `no_lo_manejamos` de Odoo ya lo dice así. La guardia de salida lo revisa por código (`afirma_sin_consultar` y
+   `niega_sin_buscar` en `juan/src/dcasa/salvaguardas.ts`, llave `catalogo` que arma `respaldoDelCatalogo` en
+   `motor/herramientas.ts`): primero le pide al modelo que lo rehaga (con la nota de qué buscar) y, si insiste, quita la
+   oración (si no queda nada, «te lo confirma una vendedora»). Cada vez deja en el registro `guardia del catálogo: …`. No
+   cuenta lo que no es un producto («no tenemos sucursal en Colón», «sí hay envío») ni la etiqueta de agotado. Aplica al
+   chat de Juan (también en la Zona) y al seguimiento; no a Andrés, a «Sugerir» ni a lo que escribe una persona.
+   **Base de conocimiento auditable (2026-12-14):** cada `buscar_conocimiento` devuelve el `id` de cada nota; Odoo deja
+   `Juan leyó del conocimiento: conversación N, notas a, b` en su registro y el Worker `conocimiento usado en este turno`
+   con los ids y títulos de las notas y cuántas búsquedas salieron flojas. Nunca lo que preguntó el cliente. Así se puede
+   ver, en una respuesta mala, si la nota correcta no llegó (falla la búsqueda) o llegó y no la siguió (el modelo).
+   **Cliente que llega por un anuncio (2026-12-14):** en el WhatsApp de la API oficial, Meta manda el anuncio de «clic a
+   WhatsApp» con el primer mensaje (`messages[].referral`: título, texto, tipo e id). El Worker lo guarda con ese mensaje
+   y el modelo lo lee como dato («[El cliente llegó por un anuncio de D'CASA … que dice «…»]») con la orden de buscar ESE
+   producto en el catálogo y usar su precio y disponibilidad; en el registro queda `el cliente llegó por un anuncio de
+   Meta` con el id del anuncio. **No existe todavía** para el QR (el puente no lo pasa), Messenger ni Instagram, ni hay
+   una lista de los anuncios que están en pauta: ver «Qué falta».
    **Combo de la campaña (2026-12-09):** si la ficha de una cama trae `combo_de_campana` (lo pone Gerencia con
    `poner_combo_de_campana`), Juan lo ofrece con su nombre, el precio + ITBMS y el precio con ITBMS tal como vienen, la
    cama con uno de los colchones de la lista, sin decir hasta cuándo dura; se pide por WhatsApp. La salvaguarda no toma
@@ -1276,6 +1298,12 @@ con Odoo y WhatsApp por la API oficial (desde el 2026-11-02).
 3. Confirmar con un mensaje real los «ecos» de lo que el equipo escribe desde la app del teléfono
    ([JUAN_CANALES.md](JUAN_CANALES.md)).
 4. Messenger e Instagram.
+5. **Anuncios (2026-12-14, pedido del equipo):** Juan ya sabe el anuncio de «clic a WhatsApp» del WhatsApp de la API
+   oficial. Falta: (a) el QR — el puente (`puente-wa/`) no le pasa al Worker el anuncio del mensaje (en Baileys vendría en
+   `contextInfo.externalAdReply`); hay que programarlo allí; (b) Messenger e Instagram (`referral` con `ads_context_data`);
+   (c) guardar el anuncio en Odoo (hoy solo queda en el Durable Object y en el registro); (d) que Juan sepa qué anuncios
+   están en pauta y con qué precio (el calendario de Juancito Ads no está conectado a Juan). Nada de esto se inventa: si
+   el anuncio no viene en el mensaje, Juan no lo sabe.
 
 **Ampliaciones al contrato de la Parte 1** (pedidas después; no rompen nada si Odoo no las manda, Juan usa
 valores por defecto):
