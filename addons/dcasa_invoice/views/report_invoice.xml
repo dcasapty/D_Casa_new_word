@@ -81,17 +81,24 @@
              pide más alto en la hoja y no manda un cuadro suelto a una página nueva. Variable: qr_registro (el
              documento). Sin QR, no se imprime nada y el bloque queda como siempre. -->
         <t t-set="dcasa_qr_src" t-value="qr_registro._dcasa_qr_src() if qr_registro else ''"/>
+        <!-- La invitación a opinar en Google (variable con_resena: solo la factura de venta) también va en esta franja,
+             a la izquierda del QR de uso interno: como fila aparte pedía unos 3 cm más de alto y, con el QR del chofer,
+             mandaba la invitación SOLA a una hoja nueva casi en blanco (el dueño, 2026-12-14). -->
+        <t t-set="dcasa_google_franja" t-value="empresa._dcasa_resena_google() if dcasa_legales and con_resena else {}"/>
         <div t-if="dcasa_legales" class="o_dcasa_legales avoid-page-break-inside" name="dcasa_legales">
             <div t-if="dcasa_qr_src" class="o_dcasa_qr o_dcasa_qr_flotante" name="dcasa_qr">
                 <img class="o_dcasa_qr_img" t-att-src="dcasa_qr_src" alt="Código QR de uso interno"
                      style="width: 22mm; height: 22mm;"/>
                 <div class="o_dcasa_qr_texto">Uso interno</div>
             </div>
+            <div t-if="dcasa_google_franja" class="o_dcasa_resena_flotante" name="dcasa_resena_flotante">
+                <t t-call="dcasa_invoice.dcasa_resena_google_tabla"><t t-set="dcasa_google" t-value="dcasa_google_franja"/></t>
+            </div>
             <div t-foreach="dcasa_legales" t-as="bloque" class="o_dcasa_legal">
                 <strong t-out="bloque[0]"/>
                 <span t-out="bloque[1]" t-options="{'widget': 'text'}"/>
             </div>
-            <div t-if="dcasa_qr_src" class="o_dcasa_qr_limpio" name="dcasa_qr_limpio"/>
+            <div t-if="dcasa_qr_src or dcasa_google_franja" class="o_dcasa_qr_limpio" name="dcasa_qr_limpio"/>
         </div>
     </template>
 
@@ -99,7 +106,13 @@
          solo si la empresa pegó su enlace (si no, no existe en el HTML). Plano, navy sobre blanco. Sin puntos. -->
     <template id="dcasa_resena_google" name="D'CASA: reseña en Google">
         <t t-set="dcasa_google" t-value="empresa._dcasa_resena_google()"/>
-        <table t-if="dcasa_google" class="o_dcasa_resena_google avoid-page-break-inside" name="dcasa_resena_google">
+        <t t-if="dcasa_google" t-call="dcasa_invoice.dcasa_resena_google_tabla"/>
+    </template>
+
+    <!-- La tabla de la invitación (QR + frase). Variable: dcasa_google ({'url', 'qr_src'}). Va sola, en su fila al
+         final, o dentro de la franja de garantía, cambios y términos (ver dcasa_bloques_legales). -->
+    <template id="dcasa_resena_google_tabla" name="D'CASA: reseña en Google (tabla)">
+        <table class="o_dcasa_resena_google avoid-page-break-inside" name="dcasa_resena_google">
             <tr>
                 <td class="o_dcasa_resena_google_qr">
                     <img t-att-src="dcasa_google['qr_src']" alt="Código QR para dejar una reseña en Google"
@@ -297,6 +310,13 @@
             <attribute name="class" add="o_dcasa_izquierda" separator=" "/>
         </xpath>
 
+        <!-- Las condiciones de pago («Términos de pago: pago inmediato») sobran en una factura pagada: ya salen en la
+             rejilla de arriba («Condiciones») y el bloque «Pagada el…» dice cómo se pagó. Era un renglón y un espacio
+             más al pie de cada compra de la web (el dueño, 2026-12-14: «deja mucho espacio en blanco»). -->
+        <xpath expr="//span[@id='payment_terms_note_id']" position="attributes">
+            <attribute name="t-if">o.invoice_payment_term_id.note and not o._dcasa_is_paid()</attribute>
+        </xpath>
+
         <!-- La referencia para pagar sobra en una factura pagada -->
         <xpath expr="//p[@name='payment_communication']/.." position="replace">
             <div class="mb-3" t-if="o._dcasa_mostrar_referencia_pago()">
@@ -318,8 +338,10 @@
         <xpath expr="//div[@id='payment_term']/.." position="after">
             <t t-call="dcasa_invoice.dcasa_bloques_legales">
                 <t t-set="empresa" t-value="o.company_id"/><t t-set="qr_registro" t-value="o"/>
+                <t t-set="con_resena" t-value="o.move_type == 'out_invoice'"/>
             </t>
-            <t t-if="o.move_type == 'out_invoice'" t-call="dcasa_invoice.dcasa_resena_google">
+            <!-- Sin textos de garantía/cambios/términos no hay franja: la invitación va sola, como antes. -->
+            <t t-if="o.move_type == 'out_invoice' and not o.company_id._dcasa_bloques_legales()" t-call="dcasa_invoice.dcasa_resena_google">
                 <t t-set="empresa" t-value="o.company_id"/>
             </t>
         </xpath>
