@@ -11,7 +11,7 @@
 import re
 from unittest.mock import patch
 
-from odoo import fields
+from odoo import api, fields
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_envios.tests.common import importar
 from odoo.tests import new_test_user, tagged
@@ -506,6 +506,43 @@ class TestSugerirEnElNavegador(FuncionesCase):
         self.assertEqual(len(self.envios_al_worker()), 1, 'solo salió el primer mensaje: las versiones no envían nada')
         self.assertEqual(len([j for _m, r, j in self.llamadas if r == '/odoo/sugerir']), 1, 'una sola llamada a Juan')
 
+    def test_la_fila_de_sugerencias_pide_un_tono_y_lo_pone_en_la_caja_sin_enviar(self):
+        """«Sugerencias: Suave · Medio · Directo» (rediseño del 2026-12-14): un tono pide a Juan con ese tono, pone esa
+        versión en la caja en vista compacta y los otros tonos ya no vuelven a llamar a Juan."""
+        caso = self.caso_con_chat('Kira Tonos')
+        self.el_cliente_contesta(caso, 'Hola! Sí me interesa la cama', minutos=2)
+        # El ORM del navegador no pasa por ``fetch``: el tono pedido se mira en el servidor.
+        Caso = type(self.env['dcasa.za.caso'])
+        original = Caso.za_sugerencias
+        tonos = []
+
+        @api.model
+        def espia(registro, caso_id, tono=None):
+            tonos.append(tono)
+            return original(registro, caso_id, tono=tono)
+
+        self.patch(Caso, 'za_sugerencias', espia)
+        self.js("""
+            await abrir('Kira Tonos');
+            const nombres = [...document.querySelectorAll('.o_za_tonos .o_za_tono')].map(texto).join(',');
+            if (nombres !== 'Suave,Medio,Directo') { throw new Error('La fila de tonos: ' + nombres); }
+            if (!texto(document.querySelector('.o_za_tonos')).startsWith('Sugerencias:')) { throw new Error('Falta el rótulo «Sugerencias:»'); }
+            const caja = document.querySelector('#o_za_texto');
+            await clic('.o_za_tono[data-tono=directo]');
+            await esperar(() => caja.value.includes('Te la separo hoy'), 'la versión directa en la caja');
+            if (document.querySelector('.o_za_version')) { throw new Error('Desde un tono la vista es compacta (sin las tres tarjetas)'); }
+            if (!document.querySelector('.o_za_tono[data-tono=directo].o_activa')) { throw new Error('Falta marcar el tono pedido'); }
+            await clic('.o_za_tono[data-tono=suave]');
+            await esperar(() => caja.value.includes('sin apuro'), 'la versión suave en la caja');
+            // «Sugerir» muestra las tres sin volver a pedirlas
+            await clic('.o_za_funcion_caja_boton[data-funcion=tres_versiones]');
+            await esperar(() => document.querySelectorAll('.o_za_version').length === 3, 'las tres versiones');
+            sinErrores();
+        """, timeout=240)
+        self.assertEqual(tonos, ['directo'], 'una sola pedida a Juan, con el tono elegido; cambiar de tono o «Sugerir» no vuelve a pedir')
+        self.assertEqual(len(self.envios_al_worker()), 1, 'solo salió el primer mensaje: las sugerencias no envían nada')
+        self.assertEqual(len([j for _m, r, j in self.llamadas if r == '/odoo/sugerir']), 1, 'una sola llamada a Juan')
+
     def test_si_juan_no_contesta_se_dice_claro_no_se_inventa_nada_y_se_puede_reintentar(self):
         caso = self.caso_con_chat('Laura Sin Juan')
         self.el_cliente_contesta(caso, 'Hola', minutos=1)
@@ -554,6 +591,7 @@ class TestRafagaEnElNavegador(FuncionesCase):
         self.cliente('Nadie Aun', persona=self.persona)
         self.js("""
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
+            await atajo('rafaga');
             await clic('.o_za_atajo[data-funcion=rafaga]');
             const aviso = await esperar(() => document.querySelector('.o_za_rafaga_aviso'), 'el aviso de apagada');
             if (!texto(aviso).includes('La ráfaga está apagada') || !texto(aviso).includes('pon un tope por hora en Ajustes')) { throw new Error('Aviso: ' + texto(aviso)); }
@@ -569,6 +607,7 @@ class TestRafagaEnElNavegador(FuncionesCase):
         self.cliente('Cata Tercera', persona=self.persona, horas=32)
         self.js("""
             await esperar(() => tarjetas().length === 3, 'las tres tarjetas');
+            await atajo('rafaga');
             await clic('.o_za_atajo[data-funcion=rafaga]');
             await esperar(() => document.querySelector('.o_za_rafaga_cliente'), 'el primer cliente');
             if (!texto(document.querySelector('.o_za_rafaga_posicion')).includes('1 de 20')) { throw new Error('Posición: ' + texto(document.querySelector('.o_za_rafaga_posicion'))); }
@@ -613,6 +652,7 @@ class TestRafagaEnElNavegador(FuncionesCase):
         # el primer mensaje cae a la plantilla de Gerencia: sin plantilla, el aviso del servidor y la caja vacía
         self.js("""
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
+            await atajo('rafaga');
             await clic('.o_za_atajo[data-funcion=rafaga]');
             await esperar(() => document.querySelector('.o_za_rafaga_cliente'), 'el cliente');
             const caja = document.querySelector('.o_za_rafaga_texto');
@@ -647,11 +687,13 @@ class TestLoteEnElNavegador(FuncionesCase):
         self.assertEqual(len(textos), 3)
         self.js("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
-            const banner = await esperar(() => document.querySelector('.o_za_banner_lote'), 'el banner del lote');
-            if (!texto(banner).includes('Sofía armó el lote de hoy: 3 clientes')) { throw new Error('Banner: ' + texto(banner)); }
-            await clic('.o_za_banner_boton');
+            // El lote es una etiqueta chica a la derecha de la barra (rediseño del 2026-12-14)
+            const banner = await esperar(() => document.querySelector('.o_za_barra .o_za_lote_chip'), 'la etiqueta del lote');
+            if (!texto(banner).includes('Sofía armó el lote de hoy: 3 clientes')) { throw new Error('Etiqueta: ' + texto(banner)); }
+            if (!texto(banner.querySelector('.o_za_lote_chip_texto')).startsWith('Lote: 3')) { throw new Error('Etiqueta corta: ' + texto(banner)); }
+            await clic('.o_za_lote_chip');
             await esperar(() => document.querySelectorAll('.o_za_lote_fila').length === 3, 'los tres renglones');
-            if (document.querySelector('.o_za_banner_lote')) { throw new Error('Con el panel abierto el banner sobra'); }
+            if (document.querySelector('.o_za_lote_chip')) { throw new Error('Con el panel abierto la etiqueta sobra'); }
             // El mensaje EXACTO de cada cliente (sin frase de baja), y a qué hora sale
             const fila = document.querySelector('.o_za_lote_fila');
             if (texto(fila.querySelector('.o_za_lote_mensaje')).includes('BAJA')) { throw new Error('Sobra la frase de baja: ' + texto(fila)); }
@@ -669,6 +711,7 @@ class TestLoteEnElNavegador(FuncionesCase):
         self.js("""
             window.confirm = () => { throw new Error('No se usa confirm() del navegador'); };
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
+            await atajo('lote');
             await clic('.o_za_atajo[data-funcion=lote]');
             await esperar(() => document.querySelectorAll('.o_za_lote_fila').length === 2, 'los renglones');
             await clic('.o_za_lote_aprobar');
@@ -698,6 +741,7 @@ class TestLoteEnElNavegador(FuncionesCase):
         lote = self.arma_el_lote(cuantos=3, tope=1)
         self.js("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
+            await atajo('lote');
             await clic('.o_za_atajo[data-funcion=lote]');
             await esperar(() => document.querySelectorAll('.o_za_lote_fila').length === 3, 'los renglones');
             if (!texto(document.querySelector('.o_za_lote_plan')).includes('Límite: 1 cliente por hora')) { throw new Error('Plan: ' + texto(document.querySelector('.o_za_lote_plan'))); }
@@ -720,6 +764,7 @@ class TestLoteEnElNavegador(FuncionesCase):
         self.arma_el_lote(cuantos=2)
         self.js("""
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
+            await atajo('lote');
             await clic('.o_za_atajo[data-funcion=lote]');
             await esperar(() => document.querySelectorAll('.o_za_lote_fila').length === 2, 'los renglones');
             await clic('.o_za_lote_descartar');
@@ -735,6 +780,7 @@ class TestLoteEnElNavegador(FuncionesCase):
         self.arma_el_lote(cuantos=1, tope=0)   # armada con tope y aprobada sin él: sin tope nadie inventa una cifra
         self.js("""
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
+            await atajo('lote');
             await clic('.o_za_atajo[data-funcion=lote]');
             await esperar(() => document.querySelector('.o_za_lote_fila'), 'el renglón');
             if (document.querySelector('.o_za_lote_aprobar')) { throw new Error('Sin tope no se aprueba'); }
@@ -744,6 +790,7 @@ class TestLoteEnElNavegador(FuncionesCase):
         self.za_ajustes.rafaga_por_hora = 60
         self.js("""
             await esperar(() => tarjetas().length >= 1, 'la cola de Gerencia');
+            await atajo('lote');
             await clic('.o_za_atajo[data-funcion=lote]');
             await esperar(() => document.querySelector('.o_za_lote_fila'), 'el renglón (Gerencia ve la lista)');
             if (document.querySelector('.o_za_lote_aprobar')) { throw new Error('Gerencia no aprueba'); }
@@ -757,7 +804,8 @@ class TestLoteEnElNavegador(FuncionesCase):
             self.cliente(f'Pedida {n + 1}', persona=self.persona, horas=30 + n)
         self.js("""
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
-            if (document.querySelector('.o_za_banner_lote')) { throw new Error('Sin lista no hay banner'); }
+            if (document.querySelector('.o_za_lote_chip')) { throw new Error('Sin lista no hay etiqueta del lote'); }
+            await atajo('lote');
             await clic('.o_za_atajo[data-funcion=lote]');
             await esperar(() => document.querySelector('.o_za_lote_vacio'), 'el aviso de que no hay lista');
             await clic('.o_za_lote_armar');
@@ -832,7 +880,10 @@ class TestLasSeisFunciones(FuncionesCase):
             const esperadas = ['cerrar_venta', 'lote', 'nuevo_cliente', 'rafaga', 'resultados', 'tres_versiones'].join();
             if (ids !== esperadas) { throw new Error('Funciones: ' + ids); }
             // Las de la barra y la pestaña se ven; las del cliente, al abrirlo
-            for (const id of ['nuevo_cliente', 'rafaga', 'lote']) { if (!document.querySelector('.o_za_atajo[data-funcion=' + id + ']')) { throw new Error('Falta el botón ' + id); } }
+            // «Nuevo cliente» a la vista; «Ráfaga» y «Lote de hoy» dentro de «Más ▾» (rediseño del 2026-12-14)
+            if (!document.querySelector('.o_za_atajo[data-funcion=nuevo_cliente]')) { throw new Error('Falta el botón nuevo_cliente'); }
+            if (document.querySelector('.o_za_atajo[data-funcion=rafaga]')) { throw new Error('La ráfaga va dentro de «Más»'); }
+            for (const id of ['rafaga', 'lote']) { await atajo(id); }
             if (!document.querySelector('.o_za_pestana[data-funcion=resultados]')) { throw new Error('Falta la pestaña'); }
             await abrir('Para Que Haya Cola');
             if (!document.querySelector('.o_za_funcion_caso[data-funcion=cerrar_venta]')) { throw new Error('Falta Cerrar venta'); }

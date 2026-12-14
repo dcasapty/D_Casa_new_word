@@ -297,8 +297,9 @@ class ZaCasoApi(models.Model):
         limite = _entero(limite, 'limite', minimo=1, maximo=LIMITE_COLA)
         offset = _entero(offset, 'offset', minimo=0)
         if filtro is None:
-            # Se abre en lo que hay que trabajar; los que ya tienen su mensaje y esperan respuesta van aparte.
-            filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'por_escribir'
+            # La persona abre en sus casos; Gerencia, en «Todos» (el primero de la fila de filtros desde el rediseño del
+            # 2026-12-14: «Por escribir» quedó dentro de «Más»). Las herramientas del MCP siempre mandan su filtro.
+            filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'todos'
         if filtro not in R.FILTROS_DE_LA_COLA:
             raise UserError(self.env._('Ese filtro no existe. Los que hay: %s.', ', '.join(R.FILTROS_DE_LA_COLA)))
         # Solo las columnas con que se filtra y se ordena: el resto (que solo pinta la página) se trae para las filas de

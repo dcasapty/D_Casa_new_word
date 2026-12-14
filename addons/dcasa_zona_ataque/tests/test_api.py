@@ -54,7 +54,7 @@ class TestLaCola(ZaCase):
         self.assertEqual({x['id'] for x in za.za_cola('libres')['casos']}, {c.id})
         self.assertEqual({x['id'] for x in za.za_cola('esperan_persona')['casos']}, {c.id})
         self.assertEqual({x['id'] for x in self.Caso.with_user(self.persona).za_cola('mios')['casos']}, {a.id})
-        self.assertEqual(za.za_cola()['filtro'], 'por_escribir', 'Gerencia ve por omisión lo que hay que trabajar')
+        self.assertEqual(za.za_cola()['filtro'], 'todos', 'Gerencia abre en «Todos» (rediseño del 2026-12-14)')
 
     def test_argumentos_invalidos_dan_errores_claros(self):
         za = self.Caso.with_user(self.persona)

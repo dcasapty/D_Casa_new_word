@@ -16,6 +16,8 @@
  * ``lugar`` dice dónde aparece:
  *  - ``pestana``: una pestaña al lado de «Clientes»; su componente ocupa el cuerpo de la pantalla.
  *  - ``barra``: un botón en la barra de arriba; su componente se abre en un panel (en el celular, a pantalla completa).
+ *    Con ``mas: true`` el botón va dentro del menú «Más ▾» de la barra (rediseño del 2026-12-14: «Ráfaga» y «Lote de
+ *    hoy»); en el celular, igual que las demás, en la barra inferior.
  *  - ``caso``: un botón en el detalle de un cliente; su componente se abre dentro del detalle.
  *  - ``caja``: un botón al lado de «Enviar» (p. ej. «Tres versiones»); su componente se abre sobre la caja de escribir y
  *    puede poner texto en ella con ``props.ponerTexto(texto)``.
@@ -43,11 +45,11 @@ export const FUNCIONES_CONOCIDAS = [
     },
     { id: "nuevo_cliente", etiqueta: "Nuevo cliente", corta: "Nuevo", icono: "fa-user-plus", lugar: "barra", orden: 10, nav: 2, panel: "modal", metodos: ["za_registrar_cliente"] },
     {
-        id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, nav: 1, panel: "ancho",
+        id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, nav: 1, panel: "ancho", mas: true,
         metodos: ["za_rafaga_siguiente", "za_rafaga_enviar", "za_rafaga_saltar", "za_rafaga_terminar"],
     },
     {
-        id: "lote", etiqueta: "Lote de hoy", corta: "Lote", icono: "fa-list-ol", lugar: "barra", orden: 30, nav: 3, panel: "ancho",
+        id: "lote", etiqueta: "Lote de hoy", corta: "Lote", icono: "fa-list-ol", lugar: "barra", orden: 30, nav: 3, panel: "ancho", mas: true,
         metodos: [
             "za_lote_actual", "za_lote_armar", "za_lote_vista_previa", "za_lote_quitar", "za_lote_descartar",
             "za_lote_aprobar", "za_lote_resultados",

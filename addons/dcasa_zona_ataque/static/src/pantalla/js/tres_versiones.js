@@ -8,8 +8,13 @@
  *    caja queda como estaba.
  *  - Lo que la persona ya escribió no se pisa sin preguntar.
  *  - Una sola llamada por apertura: cambiar de versión no vuelve a llamar a Juan.
+ *
+ * La fila «Sugerencias: Suave · Medio · Directo» de la caja (rediseño del 2026-12-14) abre esta misma función con
+ * ``props.tono``: se pide a Juan con ese tono (``za_sugerencias(caso_id, tono=…)``), su versión va directo a la caja y la
+ * función se ve compacta (solo «Juan está escribiendo…», el error o la pregunta de si se pisa lo escrito). Tocar otro tono
+ * después no vuelve a llamar a Juan: ya están las tres. «Sugerir» la muestra entera.
  */
-import { Component, onMounted, useState } from "@odoo/owl";
+import { Component, onMounted, onWillUpdateProps, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
@@ -35,6 +40,24 @@ export class ZaTresVersiones extends Component {
         });
         this.ultimoPuesto = "";
         onMounted(() => this.pedir());
+        // Otro tono (o el mismo, otra vez) desde la fila de la caja: se pone sin volver a llamar a Juan.
+        onWillUpdateProps((siguientes) => {
+            if (siguientes.tono && siguientes.pedidoTono !== this.props.pedidoTono && this.state.versiones.length) {
+                this.elegirTono(siguientes.tono);
+            }
+        });
+    }
+
+    /** Vista compacta: se llegó por un tono de la fila «Sugerencias». */
+    get compacto() {
+        return !!this.props.tono;
+    }
+
+    elegirTono(tono) {
+        const version = this.chips.find((c) => c.tono === tono);
+        if (version) {
+            this.elegir(version);
+        }
     }
 
     /** Las versiones que llegaron, con el nombre del tono, en el orden de siempre (un tono raro va al final). */
@@ -62,11 +85,15 @@ export class ZaTresVersiones extends Component {
         s.aviso = "";
         s.pendiente = null;
         try {
-            const r = await this.orm.call(MODELO, "za_sugerencias", [this.props.caso.id]);
+            const tono = this.props.tono;
+            const r = await this.orm.call(MODELO, "za_sugerencias", [this.props.caso.id], tono ? { tono } : {});
             if (r.ok && r.versiones && r.versiones.length) {
                 s.versiones = r.versiones;
                 s.avisos = r.avisos || [];
                 s.reintentar = false;
+                if (this.props.tono) {
+                    this.elegirTono(this.props.tono);
+                }
             } else {
                 s.versiones = [];
                 s.aviso = r.aviso || "No llegaron las versiones del mensaje.";
@@ -111,6 +138,11 @@ export class ZaTresVersiones extends Component {
 
     cancelarReemplazo() {
         this.state.pendiente = null;
+    }
+
+    get nombreDeLaElegida() {
+        const version = this.chips.find((c) => c.tono === this.state.elegida);
+        return version ? version.nombre : "";
     }
 
     get nombreDelPendiente() {

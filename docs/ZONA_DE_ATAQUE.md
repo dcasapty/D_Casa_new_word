@@ -1203,3 +1203,39 @@ seguimiento, esté el interruptor como esté (regla que ya existía, `_dcasa_con
 
 **Volver atrás:** Ajustes de la Zona › apagar «Firmar con el nombre del usuario…» devuelve la firma de antes; Ajustes de
 Juan › encender «Seguimientos automáticos de Juan» devuelve el seguimiento de Juan. No hay datos que deshacer.
+
+## Rediseño de Avalon (2026-12-14, agente «zona-avalon», rama `mida/zona-avalon`)
+
+Avalon dibujó la pantalla más limpia (cuatro notas en rojo sobre la captura). Lo que cambió, sin quitar ninguna
+función (lo que ya no está a la vista quedó dentro de un «Más ▾»):
+
+1. **Arriba, una sola fila de pestañas finas.** Clientes y las pestañas de las funciones (Resultados…) sin íconos;
+   los atajos de la barra que no se usan a cada rato (`mas: true` en `funciones.js`: «Ráfaga» y «Lote de hoy»)
+   viven en «Más ▾» (menú con `role="menu"`, se cierra con Escape o tocando fuera). El banner grande del lote se
+   volvió un aviso pequeño a la derecha de la fila (`ZaChipLote`, `.o_za_lote_chip`): «⚠ Lote: N (pendiente de tope)»
+   mientras Gerencia no puso «mensajes por hora», «Lote: N (por aprobar)» con el tope puesto y «Lote: faltan N» ya
+   aprobado; el texto completo sigue para el lector de pantalla y al tocarlo abre el lote. En el celular va encima de
+   la lista.
+2. **La lista.** Los números del tablero, más pequeños. Una sola fila de filtros: Todos, Ya les escribimos, Ventana
+   abierta y Esperan persona (`FILTROS_A_LA_VISTA` en `formato.js`); los demás en «Más ▾» de la misma fila (si el
+   filtro elegido está ahí, el botón lleva su nombre). Cada tarjeta en tres líneas: nombre + temperatura (y «Te
+   contestó» / «Nuevo»), motivo · monto, ventana · QR. El detalle largo (celular, días en la Zona, turno…) sigue en la
+   tarjeta para el lector de pantalla y en el `title`. «Descartar» es una × pequeña en la esquina de la tarjeta.
+3. **La cabeza del cliente en una línea:** nombre, etiquetas (motivo, temperatura, cotizado, apartado, quién firma,
+   la ventana) y botones redondos con el texto debajo: Tomar, Devolver al asistente, Descartar y las funciones de caso
+   que existen (Cerrar venta, Mandar al chofer si `dcasa_choferes` está instalado). Debajo, «Nadie lo ha tomado ·
+   Ver más ▾ (todo sobre este cliente)»: ahí quedó lo que tenía la ficha (datos, órdenes, ruta, embudo, eventos). Ya
+   no hay recuadro grande de la cotización.
+4. **El chat ocupa casi todo el alto.** Debajo, «Sugerencias: Suave · Medio · Directo»: cada uno pide a Juan las
+   versiones con ese tono primero y deja la de ese tono en la caja, sin enviarla (una sola llamada por apertura;
+   cambiar de tono no vuelve a llamar). «Sugerir» sigue mostrando las tres. La caja con Enviar, Programar, Plantilla
+   (solo con la ventana cerrada y el piloto encendido) y Sugerir; en el celular lo demás sigue en «Más».
+
+En el servidor: `za_sugerencias(caso_id, tono=None)` acepta un tono de `RR.TONOS`; con tono, esa versión va primero y
+la respuesta trae `tono`; sin tono responde igual que antes (el Worker no cambió: ya devolvía las tres). Un tono que
+no existe se rechaza sin llamar a Juan. El filtro de entrada de Gerencia y de quien no es persona de la Zona pasó de
+«Por escribir» a **Todos** (la persona de la Zona sigue entrando en «Mis casos»; el MCP siempre manda su filtro).
+
+Pruebas: `test_sugerencias` (tono primero, tono inválido, sin Juan), `test_api`/`test_cola_ya_escritos` (filtro de
+entrada) y las de navegador puestas al día a la estructura nueva (ayudantes `atajo(id)`, `abrirMasFiltros()` y
+`filtro(clave)` en `test_pantalla_comun.py`), más `test_la_fila_de_sugerencias_pide_un_tono_y_lo_pone_en_la_caja_sin_enviar`.

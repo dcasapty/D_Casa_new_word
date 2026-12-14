@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- «Zona de Ataque»: la pantalla de trabajo (docs/ZONA_DE_ATAQUE.md, «La pantalla»). Arriba la marca, las cifras de
-         hoy y el botón rojo; debajo la barra de funciones (solo las que el servidor ya tiene) y el cuerpo: la cola a la
-         izquierda y el cliente abierto a la derecha (en el celular, una cosa a la vez). -->
+    <!-- «Zona de Ataque»: la pantalla de trabajo (docs/ZONA_DE_ATAQUE.md, «La pantalla» y «Rediseño de Avalon»). Arriba
+         la marca, las cifras de hoy y el botón rojo; debajo una sola fila fina con las pestañas, los atajos, «Más ▾»
+         (Ráfaga y Lote de hoy) y la etiqueta chica del lote; y el cuerpo: la cola a la izquierda y el cliente abierto a
+         la derecha (en el celular, una cosa a la vez). -->
     <t t-name="dcasa_zona_ataque.Pantalla">
         <div class="o_action o_za" t-attf-class="{{ clases }}">
             <ZaEncabezado/>
@@ -11,7 +12,6 @@
             <ZaAvisoDeBloqueo t-if="za.estado.whatsapp_bloqueado and !za.pausada"/>
             <ZaAvisoPuesta t-if="za.avisoPuesta and !za.panel and !hayDetalle"/>
             <ZaBarra/>
-            <ZaBannerLote t-if="za.bannerLote and !za.panel and !hayDetalle"/>
 
             <!-- Sin permiso o sin poder abrir: se dice claro y se ofrece reintentar. -->
             <div t-if="za.error and !za.casos.length" class="o_za_cuerpo o_za_falla" role="alert">
@@ -32,6 +32,10 @@
                 </t>
                 <t t-else="">
                     <section class="o_za_col_cola" aria-label="Clientes por seguir">
+                        <!-- En el celular la barra de arriba no se ve: la etiqueta del lote va sobre la lista. -->
+                        <div t-if="estado.estrecha and za.bannerLote and !za.panel" class="o_za_lote_arriba">
+                            <ZaChipLote/>
+                        </div>
                         <ZaCola alAbrir.bind="abrirCaso" alDescartar.bind="descartarCaso"/>
                     </section>
                     <section class="o_za_col_detalle" aria-label="El cliente">
@@ -51,10 +55,9 @@
         </div>
     </t>
 
-    <!-- Arriba: el sello, el título con un saludo, las cifras de hoy, el sonido y el botón rojo (un encabezado claro). -->
+    <!-- Arriba, en una fila: el título con un saludo, las cifras de hoy, el sonido y el botón rojo (un encabezado claro). -->
     <t t-name="dcasa_zona_ataque.Encabezado">
         <header class="o_za_encabezado">
-            <span class="o_za_avatar" aria-hidden="true">Z</span>
             <h1>Zona de Ataque</h1>
             <p class="o_za_lema" t-esc="saludo"/>
             <ul class="o_za_cifras" aria-label="Tu día de hoy">
@@ -128,18 +131,20 @@
         </div>
     </t>
 
-    <!-- La barra de funciones: pestañas y botones de lo que ya existe en el servidor. Sin ninguna, no se dibuja. -->
+    <!-- La barra de funciones, en UNA fila fina: las pestañas («Clientes», «Resultados»), los atajos que se ven («Nuevo
+         cliente»), «Más ▾» con los demás («Ráfaga», «Lote de hoy») y, a la derecha, la etiqueta chica del lote. Solo lo
+         que el servidor ya tiene; sin ninguna función, no se dibuja. -->
     <t t-name="dcasa_zona_ataque.Barra">
         <nav t-if="hay" class="o_za_barra" aria-label="Funciones de la Zona">
             <div class="o_za_pestanas" role="tablist">
                 <button type="button" role="tab" class="o_za_pestana" t-att-class="{ o_activa: za.pestana === 'clientes' }"
                         t-att-aria-selected="za.pestana === 'clientes' ? 'true' : 'false'" t-on-click="() => this.za.irA('clientes')">
-                    <i class="fa fa-users" aria-hidden="true"/> Clientes
+                    Clientes
                 </button>
                 <button t-foreach="pestanas" t-as="f" t-key="f.id" type="button" role="tab" class="o_za_pestana"
                         t-att-class="{ o_activa: za.pestana === f.id }" t-att-data-funcion="f.id"
                         t-att-aria-selected="za.pestana === f.id ? 'true' : 'false'" t-on-click="() => this.za.irA(f.id)">
-                    <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
+                    <t t-esc="f.etiqueta"/>
                 </button>
             </div>
             <div class="o_za_atajos">
@@ -148,7 +153,23 @@
                         t-att-aria-expanded="za.panel === f.id ? 'true' : 'false'" t-on-click="() => this.abrirBoton(f)">
                     <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <span t-esc="f.etiqueta"/>
                 </button>
+                <div t-if="enMas.length" class="o_za_menu_caja" t-on-keydown="alTeclear">
+                    <button type="button" class="o_za_atajo o_za_barra_mas" t-att-class="{ o_activa: masActivo }" aria-haspopup="true"
+                            t-att-aria-expanded="state.mas ? 'true' : 'false'" t-on-click="alternarMas">
+                        Más <i class="fa fa-caret-down" aria-hidden="true"/>
+                    </button>
+                    <t t-if="state.mas">
+                        <div class="o_za_menu_velo" t-on-click="cerrarMas"/>
+                        <div class="o_za_menu" role="menu" aria-label="Más funciones">
+                            <button t-foreach="enMas" t-as="f" t-key="f.id" type="button" role="menuitem" class="o_za_atajo o_za_menu_item"
+                                    t-att-class="{ o_activa: za.panel === f.id }" t-att-data-funcion="f.id" t-on-click="() => this.abrirBoton(f)">
+                                <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <span t-esc="f.etiqueta"/>
+                            </button>
+                        </div>
+                    </t>
+                </div>
             </div>
+            <ZaChipLote t-if="za.bannerLote and !za.panel"/>
         </nav>
     </t>
 
@@ -183,13 +204,14 @@
         </nav>
     </t>
 
-    <!-- El aviso de la lista de hoy que armó Sofía: un toque y se abre. -->
-    <t t-name="dcasa_zona_ataque.BannerLote">
-        <div class="o_za_banner_lote" role="status">
-            <i class="fa fa-list-ol o_za_banner_icono" aria-hidden="true"/>
-            <p class="o_za_banner_texto"><strong t-esc="banner.titulo"/>. <span t-esc="banner.detalle"/></p>
-            <button type="button" class="o_za_btn o_za_primario o_za_banner_boton" t-on-click="abrir">Revisar el lote</button>
-        </div>
+    <!-- La lista de hoy que armó Sofía, en una etiqueta chica («⚠ Lote: 12 (por aprobar)»): un toque y se abre. -->
+    <t t-name="dcasa_zona_ataque.ChipLote">
+        <button type="button" class="o_za_lote_chip" t-att-class="{ o_aviso: banner.aviso }" t-att-title="banner.titulo + '. ' + banner.detalle"
+                t-on-click="abrir">
+            <i t-att-class="banner.aviso ? 'fa fa-exclamation-triangle' : 'fa fa-list-ol'" aria-hidden="true"/>
+            <span class="o_za_lote_chip_texto" aria-hidden="true" t-esc="banner.corto"/>
+            <span class="visually-hidden"><t t-esc="banner.titulo"/>. <t t-esc="banner.detalle"/> Toca para revisar el lote.</span>
+        </button>
     </t>
 
     <!-- Una pestaña (p. ej. «Resultados»): su componente ocupa el cuerpo. -->

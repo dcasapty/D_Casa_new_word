@@ -3,8 +3,8 @@
 
     <!-- «Sugerir»: tres versiones del próximo mensaje (Suave · Medio · Directo). Cada una rellena la caja; nada sale hasta «Enviar». -->
     <t t-name="dcasa_zona_ataque.TresVersiones">
-        <div class="o_za_versiones">
-            <header class="o_za_funcion_cabeza">
+        <div class="o_za_versiones" t-att-class="{ o_compacto: compacto }">
+            <header t-if="!compacto" class="o_za_funcion_cabeza">
                 <h3><i class="fa fa-magic" aria-hidden="true"/> Tres versiones del mensaje</h3>
                 <button type="button" class="o_za_icono_boton o_za_versiones_cerrar" aria-label="Cerrar las versiones" t-on-click="props.cerrar">
                     <i class="fa fa-times" aria-hidden="true"/>
@@ -12,7 +12,7 @@
             </header>
 
             <p t-if="state.cargando" class="o_za_cargando" role="status">
-                <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Juan está escribiendo tres versiones…
+                <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> <t t-if="compacto">Juan está escribiendo…</t><t t-else="">Juan está escribiendo tres versiones…</t>
             </p>
 
             <div t-if="state.error or state.aviso" class="o_za_error o_za_versiones_error" role="alert">
@@ -22,7 +22,7 @@
                 </button>
             </div>
 
-            <div t-if="chips.length" class="o_za_chips_versiones" role="group" aria-label="Elige una versión">
+            <div t-if="chips.length and !compacto" class="o_za_chips_versiones" role="group" aria-label="Elige una versión">
                 <button t-foreach="chips" t-as="v" t-key="v.tono" type="button" class="o_za_version"
                         t-att-class="{ o_activa: state.elegida === v.tono }" t-att-data-tono="v.tono"
                         t-att-aria-pressed="state.elegida === v.tono ? 'true' : 'false'" t-on-click="() => this.elegir(v)">
@@ -39,7 +39,11 @@
                 </div>
             </div>
 
-            <p t-if="chips.length" class="o_za_ayuda">
+            <p t-if="chips.length and compacto and !state.pendiente" class="o_za_ayuda o_za_versiones_compacta">
+                <i class="fa fa-magic" aria-hidden="true"/> Quedó en la caja la versión <strong t-esc="nombreDeLaElegida"/>: cámbiala si quieres. No sale nada hasta «Enviar».
+                <button type="button" class="o_za_enlace o_za_versiones_cerrar" t-on-click="props.cerrar">Cerrar</button>
+            </p>
+            <p t-if="chips.length and !compacto" class="o_za_ayuda">
                 Al elegir una, queda en la caja y la puedes cambiar antes de enviar. No se manda nada hasta que toques «Enviar».
             </p>
             <ul t-if="state.avisos.length" class="o_za_avisos_versiones">
