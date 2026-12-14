@@ -64,6 +64,7 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
             'por_que_no': motivo or None,
             'plantillas': [{
                 'nombre': p.name, 'para_que_sirve': p.descripcion or None,
+                'exige_stock_publicado': p.exige_stock_publicado,
                 'categoria': dict(PM.CATEGORIAS)[p.categoria],
                 'texto': p.texto, 'variables': [
                     {'hueco': f'{{{{{n}}}}}', 'clave': clave, 'la_pones_tu': clave == 'producto',
@@ -89,10 +90,25 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
 
     @api.private
     @api.model
-    def _za_enviar_plantilla(self, caso_id, nombre_de_la_plantilla, producto, nombre=None):
+    def _za_enviar_plantilla(self, caso_id, nombre_de_la_plantilla, producto, nombre=None, producto_id=None,
+                             por_ia=True):
         """Los frenos de la Zona y, si todos pasan, el envío (``dcasa.plantilla.meta._enviar_a``). Devuelve lo mínimo
-        que necesita el agente."""
+        que necesita el agente. ``producto_id``: el ``product.template`` de lo que le interesó (obligatorio si la
+        plantilla exige stock y publicado; sin ``producto`` en palabras, va su nombre). ``por_ia``: ``False`` cuando la
+        manda una persona desde la pantalla de la Zona (``za_enviar_plantilla``): el mensaje no se marca como de una
+        IA."""
         usuario = self.env.user
+        if producto_id is not None and (isinstance(producto_id, bool) or not isinstance(producto_id, int)
+                                        or producto_id < 1):
+            raise UserError(self.env._('«producto_id» tiene que ser el número de un producto.'))
+        producto_de_tienda = (self.env['product.template'].sudo().browse(producto_id).exists() if producto_id
+                              else self.env['product.template'])
+        if producto_id and not producto_de_tienda:
+            raise UserError(self.env._('Ese producto ya no existe.'))
+        # El nombre del catálogo va como lo ve el cliente («Cama Roma Queen», no en MAYÚSCULAS).
+        if producto_de_tienda and (not (producto or '').strip()
+                                   or ' '.join(str(producto).split()).upper() == producto_de_tienda.name.upper()):
+            producto = producto_de_tienda._dcasa_nombre_cliente()
         caso = self._za_caso_para_herramienta(caso_id, abierto=True)
         caso = self.env['dcasa.za.caso']._za_caso_para(caso.id, bloquear=True).with_user(usuario).sudo()
         # Lo que PROHÍBE escribirle (el botón rojo, el caso cerrado, «No contactar», alguien del equipo), antes que lo
@@ -122,9 +138,11 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
             raise UserError(self.env._(
                 'Dime qué le interesó en pocas palabras y sin precios (por ejemplo «Cama King Roma»): va dentro de la '
                 'plantilla tal cual.'))
-        mensaje = plantilla._enviar_a(chat, {'producto': interes, 'nombre': nombre}, usuario=usuario)
+        mensaje = plantilla._enviar_a(
+            chat, {'producto': interes, 'nombre': nombre, 'producto_id': producto_de_tienda.id or None},
+            usuario=usuario)
         chat_con_ia = self.env['dcasa.conversacion'].sudo().browse(chat.id)
-        if mensaje.exists():
+        if mensaje.exists() and por_ia:
             mensaje.sudo().with_context(**{CLAVE_SISTEMA: True}).write({CAMPO_IA: True})
         self.env['dcasa.za.evento']._anotar(
             caso, 'mensaje', chat_con_ia._za_canal_de(usuario),
@@ -157,8 +175,9 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
                     'oficial fuera de esas 24 horas, y Meta la cobra (hay un tope al mes). Firma con tu nombre de '
                     'pila. El precio NO va: si contesta, Juan responde. Una plantilla a la vez hasta que conteste. '
                     'Frenos: botón '
-                    'rojo, caso cerrado, «No contactar», turno de otra persona, «ya compró» y el piloto apagado o sin '
-                    'tope. Mira antes plantillas_oficiales.',
+                    'rojo, caso cerrado, «No contactar», turno de otra persona, «ya compró», el piloto apagado o sin '
+                    'tope (del día o del mes) y, si la plantilla exige stock, un producto_id publicado y con '
+                    'existencias. Mira antes plantillas_oficiales.',
         parametros={
             'caso_id': PARAM_CASO,
             'plantilla': {'type': 'string', 'description': 'El nombre de una plantilla aprobada (el «nombre» de '
@@ -167,6 +186,9 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
                                                           'King Roma»): va dentro de la plantilla tal cual.'},
             'nombre': {'type': 'string', 'description': 'Opcional: cómo se llama (su nombre de pila). Sin él, el de su '
                                                         'ficha.'},
+            'producto_id': {'type': 'integer', 'description': 'El id del producto de la tienda (plantilla_id de '
+                                                              'buscar_productos_za). Obligatorio si la plantilla exige '
+                                                              'stock: va su nombre.'},
         },
         requeridos=['caso_id', 'plantilla', 'producto'],
         nivel='construccion', categoria='ventas', grupos=GRUPOS_ZONA, agentes=True, segura_con_adjuntos=True,
@@ -175,8 +197,8 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
         ejemplos=['mándale la plantilla de seguimiento al caso 12 → caso_id=12, plantilla="seguimiento_interes", '
                   'producto="Cama King Roma"'],
     )
-    def _h_enviar_plantilla_oficial(self, caso_id, plantilla, producto, nombre=None):
-        return self._za_enviar_plantilla(caso_id, plantilla, producto, nombre)
+    def _h_enviar_plantilla_oficial(self, caso_id, plantilla, producto, nombre=None, producto_id=None):
+        return self._za_enviar_plantilla(caso_id, plantilla, producto, nombre, producto_id=producto_id)
 
 
 class BrianAgentesZonaPlantillas(models.AbstractModel):

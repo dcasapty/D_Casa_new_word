@@ -3139,7 +3139,7 @@
     "seguimiento",
     "api oficial"
    ],
-   "nota": "Viene apagado: se enciende en Ajustes de Juan › «Plantillas del WhatsApp oficial (piloto)» cuando Meta ya aprobó las plantillas y tú decides empezar. Ahí también ves el precio estimado por plantilla (es un estimado, confírmalo en la tarifa de Meta), el tope del mes, cuánto va gastado y si el piloto sigue. Al llegar al tope no sale ninguna más hasta el mes siguiente y le avisa a Gerencia y a la Zona de Ataque. Solo se manda a quien ya le escribió al WhatsApp oficial, lleva más de 24 horas sin escribir y no pidió que no le escribamos; las manda la Zona de Ataque, firmadas con el nombre de quien escribe, y si el cliente contesta lo atiende Juan. El precio nunca va dentro de la plantilla. La plantilla se crea primero en el Administrador de WhatsApp de Meta con el mismo nombre, idioma y texto: aquí solo se anota. Solo Gerencia y los administradores.",
+   "nota": "Viene apagado: se enciende en Ajustes de Juan › «Plantillas del WhatsApp oficial (piloto)» cuando Meta ya aprobó las plantillas y tú decides empezar. Ahí también ves el precio estimado por plantilla (es un estimado, confírmalo en la tarifa de Meta), el tope del mes, cuánto va gastado y si el piloto sigue. Al llegar al tope no sale ninguna más hasta el mes siguiente y le avisa a Gerencia y a la Zona de Ataque. También puedes poner un tope de plantillas al día (0 = sin tope diario). En cada plantilla que le dice al cliente que el producto está disponible marca «Exige stock y publicado»: así solo sale con un producto publicado en la web y con existencias. Solo se manda a quien ya le escribió al WhatsApp oficial, lleva más de 24 horas sin escribir y no pidió que no le escribamos; las manda la Zona de Ataque, firmadas con el nombre de quien escribe, y si el cliente contesta lo atiende Juan. El precio nunca va dentro de la plantilla. La plantilla se crea primero en el Administrador de WhatsApp de Meta con el mismo nombre, idioma y texto: aquí solo se anota. Solo Gerencia y los administradores.",
    "brian": "¿Qué plantillas del WhatsApp oficial tengo aprobadas?"
   },
   {
@@ -4871,6 +4871,27 @@
     "zona de ataque",
     "quien contesta",
     "juan o la vendedora"
+   ]
+  },
+  {
+   "id": "zona-ataque-plantilla-oficial",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Mandar una plantilla del WhatsApp oficial desde la Zona",
+   "logras": "En CRM › Zona de Ataque abres al cliente y, junto a «Enviar» y «Programar», tocas «Plantilla». Te sale una lista chica con las plantillas que Meta ya aprobó (con su «Para qué sirve»), el mensaje tal como le va a llegar, firmado con tu nombre, y el producto que le interesó (puedes cambiarlo o buscar otro de la tienda). Tocas «Mandar plantilla» y sale por el WhatsApp oficial. Si no se puede, te dice por qué en palabras sencillas y no sale nada.",
+   "nota": "El botón solo aparece cuando el cliente ya escribió alguna vez por el WhatsApp oficial, pasaron más de 24 horas desde su último mensaje y en Ajustes de Juan están encendidas las plantillas, con al menos una aprobada. Cada plantilla la cobra Meta: hay un tope al mes y, si Gerencia lo pone, uno al día. Una plantilla a la vez hasta que el cliente conteste. Las que dicen que el producto está disponible solo salen con un producto publicado en la web y con existencias. El precio nunca va en la plantilla: si contesta, lo atiende Juan.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "mandar plantilla",
+    "plantilla oficial",
+    "plantilla del whatsapp oficial",
+    "boton plantilla",
+    "escribir despues de 24 horas",
+    "ventana cerrada",
+    "whatsapp oficial",
+    "zona de ataque"
    ]
   },
   {

@@ -161,6 +161,12 @@
                                     t-on-click="() => this.abrirFuncion(f.id)">
                                 <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
                             </button>
+                            <!-- En el celular «Plantilla» va en «Más», como «Sugerir»: la fila de la caja no da para cuatro botones. -->
+                            <button t-if="puedePlantilla" type="button" class="o_za_btn o_za_plantilla_boton o_za_en_la_hoja"
+                                    t-att-class="{ o_activa: state.plantilla }" t-att-aria-expanded="state.plantilla ? 'true' : 'false'"
+                                    t-on-click="alternarPlantilla">
+                                <i class="fa fa-whatsapp" aria-hidden="true"/> Plantilla
+                            </button>
                         </t>
                     </div>
 
@@ -342,6 +348,11 @@
                     <t t-component="funcionAbierta.Componente" caso="tarjeta" texto="state.texto" ponerTexto.bind="ponerTexto" cerrar.bind="cerrarFuncion"/>
                 </section>
 
+                <!-- «Plantilla»: una plantilla aprobada del WhatsApp oficial (solo si la ficha dice que se puede ofrecer). -->
+                <section t-if="state.plantilla and puedePlantilla" class="o_za_funcion_abierta o_za_funcion_caja o_za_plantilla_seccion" aria-label="Plantilla del WhatsApp oficial">
+                    <ZaPlantillaOficial casoId="props.casoId" alEnviar.bind="alEnviarPlantilla" cerrar.bind="cerrarPlantilla"/>
+                </section>
+
                 <!-- La caja de escribir: «Enviar» ahora o «Programar» para el horario laboral. -->
                 <footer t-if="tarjeta" class="o_za_caja">
                     <p t-if="motivoSinCaja" class="o_za_bloqueo" role="status"><i class="fa fa-ban" aria-hidden="true"/> <t t-esc="motivoSinCaja"/></p>
@@ -368,6 +379,11 @@
                         <button type="button" class="o_za_btn o_za_programar_boton" t-att-disabled="!puedeEscribir or state.enviando"
                                 t-att-aria-expanded="state.programando ? 'true' : 'false'" t-on-click="abrirProgramar">
                             <i class="fa fa-clock-o" aria-hidden="true"/> Programar
+                        </button>
+                        <button t-if="puedePlantilla and !props.estrecha" type="button" class="o_za_btn o_za_plantilla_boton" t-att-class="{ o_activa: state.plantilla }"
+                                t-att-aria-expanded="state.plantilla ? 'true' : 'false'" t-on-click="alternarPlantilla"
+                                title="Mandar una plantilla del WhatsApp oficial (pasaron más de 24 horas)">
+                            <i class="fa fa-whatsapp" aria-hidden="true"/> Plantilla
                         </button>
                         <t t-if="!props.estrecha">
                             <button t-foreach="funcionesDeLaCaja" t-as="f" t-key="f.id" type="button" class="o_za_btn o_za_funcion_caja_boton"

@@ -16,6 +16,7 @@ import { Component, onMounted, onPatched, onWillUnmount, useEffect, useEnv, useR
 import { useService } from "@web/core/utils/hooks";
 import { elementosDelHilo, fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
 import { MODELO } from "./store";
+import { ZaPlantillaOficial } from "./plantilla_oficial";
 import {
     ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaDeDia, fechaYHora, filasDeLaCaja,
     haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar, ventanaDe,
@@ -139,7 +140,7 @@ export class ZaFormularioComprobante extends Component {
 
 export class ZaDetalle extends Component {
     static template = "dcasa_zona_ataque.Detalle";
-    static components = { ZaMensaje, ZaFormularioComprobante };
+    static components = { ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 
     setup() {
@@ -178,6 +179,7 @@ export class ZaDetalle extends Component {
             comprobantes: [],
             comprobando: null,
             mas: false,
+            plantilla: false,
             ahora: Date.now(),
         });
         onMounted(() => {
@@ -302,6 +304,12 @@ export class ZaDetalle extends Component {
             return "La Zona está en pausa (botón rojo): no se puede enviar ni programar hasta que Gerencia la reanude.";
         }
         return "";
+    }
+
+    /** ¿Va el botón «Plantilla»? Lo dice el servidor (``plantilla_oficial``: chat del oficial, el cliente escribió alguna
+     * vez, pasaron más de 24 horas y el piloto está encendido con al menos una aprobada); con la Zona en pausa, no. */
+    get puedePlantilla() {
+        return !!this.tarjeta?.plantilla_oficial && this.puedeEscribir;
     }
 
     /** De quién es el turno: el candado, en palabras. */
@@ -707,6 +715,36 @@ export class ZaDetalle extends Component {
             this.za.quitarCaso(this.props.casoId);
             this.props.alCerrar();
         });
+    }
+
+    // ------------------------------------------------------------------
+    // «Plantilla» del WhatsApp oficial
+    // ------------------------------------------------------------------
+
+    alternarPlantilla() {
+        this.state.mas = false;
+        this.state.plantilla = !this.state.plantilla;
+    }
+
+    cerrarPlantilla() {
+        this.state.plantilla = false;
+    }
+
+    /** Lo que devolvió ``za_enviar_plantilla``: se cierra la lista, se avisa y se recarga la ficha (y el chat oficial). */
+    async alEnviarPlantilla(r) {
+        const s = this.state;
+        s.plantilla = false;
+        if (r.caso) {
+            s.tarjeta = { ...s.tarjeta, ...r.caso };
+            this.za.actualizarFila(r.caso);
+        }
+        if (r.estado === "fallido") {
+            s.errorEnvio = r.nota;
+        } else {
+            this.avisar(r.estado === "por_enviar" ? "La plantilla quedó por enviar: se reintenta sola." : "Plantilla enviada por el WhatsApp oficial.");
+        }
+        this.za.cargarEsfuerzo();
+        await this.cargar({ silencioso: true });
     }
 
     // ------------------------------------------------------------------

@@ -77,6 +77,6 @@ from . import test_qr_caida_aviso, test_qr_vigilante_tiempo, test_envio_incierto
 from . import test_resumen_por_rango
 from . import test_resumen_por_rango_navegador
 from . import test_conocimiento_letras
-from . import test_plantillas_meta
+from . import test_plantillas_meta, test_plantillas_tope_y_stock
 from . import test_migracion_cifras
 from . import test_contactos_grupos, test_contactos_rendimiento

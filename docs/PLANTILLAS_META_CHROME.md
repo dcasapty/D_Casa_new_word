@@ -117,8 +117,8 @@ Mándame esa tabla para pasársela al equipo de programación.
 4. **Decisiones del dueño antes de encender:** el tope (piloto de US$75 al mes, o lo del 12 dic: 30 al día subiendo hasta
    200 y US$300 el primer mes); quién contesta cuando el cliente responde y en cuánto tiempo; si se ofrece retiro en tienda
    (plantilla 4).
-5. **Programación pendiente:** tope **diario** (hoy el freno es solo mensual; Meta limita a las cuentas nuevas por
-   personas únicas al día) y el chequeo de stock y publicación antes de mandar la 5 o la 6.
+5. **Programación (hecha el 2026-12-14, rama `mida/plantillas-zona`):** tope **diario** en Ajustes de Juan (0 = sin
+   tope) y la casilla «Exige stock y publicado» para la 5 y la 6; además, el botón «Plantilla» en la pantalla de la Zona.
 6. Encender y probar con **una** persona del equipo que le haya escrito al número oficial hace más de 24 horas
    (JUAN_CANALES.md, paso 9). Medir ventas por plantilla desde el primer día.
 
@@ -185,10 +185,12 @@ Y en cada una, el nombre (arriba, en grande), «Para qué sirve», el «Texto en
    Para qué sirve: Juan dijo «no lo manejamos» y sí hay
    Texto: Hola, soy {{1}} de D'CASA. Te escribo para aclararte que sí tenemos {{2}}. ¿Te mando fotos y opciones?
    Estado: Pausada (se enciende cuando el sistema revise el stock antes de mandarla)
+   Exige stock y publicado: MARCADO
 6) Nombre: ya_llego
    Para qué sirve: Pidió algo agotado y ya volvió
    Texto: Hola, soy {{1}} de D'CASA. Ya nos llegó {{2}}, que estabas buscando. ¿Te mando fotos?
    Estado: Pausada (igual que la 5)
+   Exige stock y publicado: MARCADO
 Después de guardar cada una, léeme el campo «Cómo se vería» para comprobar que se arma bien.
 
 PASO 3. Menú Conversaciones › Configuración › Ajustes de Juan, sección «Plantillas del WhatsApp oficial (piloto)».
@@ -200,6 +202,13 @@ PASO 3. Menú Conversaciones › Configuración › Ajustes de Juan, sección «
 AL FINAL, dame una tabla: nombre, estado, «Cómo se vería», y cómo quedaron el interruptor y el tope.
 ```
 
-**Cómo se usan después:** hoy las mandan los agentes de la Zona (Grok, Stacy) con la herramienta
-`enviar_plantilla_oficial`, caso por caso, solo a quien escribió al número oficial y lleva más de 24 horas sin escribir.
-El botón para mandarlas desde la pantalla de la Zona todavía no existe (va en el plan de implementación).
+**La 5 y la 6 deben llevar «Exige stock y publicado» marcado** (casilla del formulario de la plantilla, desde
+2026-12-14). Así el sistema solo las manda con un producto de la tienda publicado en la web, a la venta y con
+existencias libres, y la variable del producto lleva su nombre. Sin esa casilla saldrían sin revisar el stock: no se
+encienden («Aprobada») sin ella. Las 1 a 4 no la llevan.
+
+**Cómo se usan después:** las mandan los agentes de la Zona (Grok, Stacy) con la herramienta `enviar_plantilla_oficial`
+(con `producto_id` para la 5 y la 6) y, desde 2026-12-14, la persona de la Zona con el botón **«Plantilla»** de la ficha
+del caso (junto a «Enviar» y «Programar»), caso por caso, solo a quien escribió al número oficial y lleva más de 24 horas
+sin escribir. En Ajustes de Juan hay también un **tope diario** (0 = sin tope diario, el de fábrica): la cifra la decide
+el dueño (ver «Decisiones del dueño antes de encender»).
