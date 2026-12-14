@@ -13,6 +13,7 @@ Por dónde sale (la dueña: «mejor por el WhatsApp QR; por la API oficial, si e
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from ..models import ritmo_qr as RQ
 from ..models.seguimiento_qr import ventana_abierta
 
 TIPOS_DE_FACTURA = ('out_invoice', 'out_refund', 'out_receipt')
@@ -163,6 +164,8 @@ class DcasaWhatsappEnvio(models.TransientModel):
             raise UserError(rutas[f'{self.canal}_motivo'])
         adjunto = self._factura_en_pdf()
         Conversacion = self.env['dcasa.conversacion']
+        if self.move_id:   # su factura: cuenta para el ritmo del QR, pero en un chat vivo no espera
+            Conversacion = Conversacion.with_context(**RQ.con_material())
         oficial = Conversacion.browse(rutas['oficial_conversacion_id'])
         if self.canal == 'qr':
             resultado = Conversacion._dcasa_iniciar_en_qr(

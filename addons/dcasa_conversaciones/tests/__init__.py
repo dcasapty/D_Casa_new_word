@@ -80,3 +80,4 @@ from . import test_conocimiento_letras
 from . import test_plantillas_meta
 from . import test_migracion_cifras
 from . import test_contactos_grupos, test_contactos_rendimiento
+from . import test_ritmo_qr

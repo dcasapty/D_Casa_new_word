@@ -38,6 +38,7 @@ from datetime import timedelta
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import adjuntos as A
 from odoo.addons.dcasa_conversaciones.models import horario as H
+from odoo.addons.dcasa_conversaciones.models import ritmo_qr as RQ
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel import MAX_RESPUESTA
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel_catalogo import nombre_de_foto, pie_de_foto
 from odoo.addons.dcasa_conversaciones.models.mensaje import CLAVE_SISTEMA
@@ -97,11 +98,14 @@ class ZaCasoCierre(models.Model):
 
     @api.private
     @api.model
-    def _za_mandar(self, caso_id, texto, usuario, preparar=None, brian_accion=None, esencial=(), motivo=MOTIVO_ZONA):
+    def _za_mandar(self, caso_id, texto, usuario, preparar=None, brian_accion=None, esencial=(), motivo=MOTIVO_ZONA,
+                   material=True):
         """Manda ``texto`` (y los adjuntos que arme ``preparar(caso, chat)``) por el QR, con todos los frenos: botón
         rojo, candado de turno, «No contactar», «volvió por el oficial», guardia de salida (si falla, no sale), un
         solo intento. ``texto`` puede ser una función ``(caso, sigue) -> texto``
-        (el saludo del primer mensaje depende de eso). Corre con ``sudo``; quien llama ya comprobó el rol."""
+        (el saludo del primer mensaje depende de eso). Corre con ``sudo``; quien llama ya comprobó el rol.
+        ``material``: la cotización, el pago o la factura que pidió el cliente (cuenta para el ritmo del QR, pero en un
+        chat vivo no espera; ver ``dcasa_conversaciones/models/ritmo_qr.py``). Las fotos del catálogo, no."""
         caso = self._za_caso_para(caso_id, bloquear=True)
         caso = self._za_como(caso, usuario, brian_accion)
         env = caso.env
@@ -140,6 +144,9 @@ class ZaCasoCierre(models.Model):
         texto = Conversacion._za_revisar_texto(caso, texto, usuario=usuario)
         self._za_exigir_que_siga(texto, esencial)
         adjuntos = preparar(caso, chat) if preparar else env['ir.attachment']
+        if material:
+            chat = chat.with_context(**RQ.con_material())
+            Conversacion = Conversacion.with_context(**RQ.con_material())
         if sigue:
             mensaje = chat._crear_mensaje_de_odoo(texto, adjuntos or None, usuario=usuario)
             mensaje._enviar()
@@ -290,7 +297,7 @@ class ZaCasoCierre(models.Model):
                     'raw': caso_.env['dcasa.conversacion']._bytes_de_la_foto(plantilla, ref)})
             return adjuntos
 
-        resultado = self._za_mandar(caso_id, pie, usuario, preparar, brian_accion)
+        resultado = self._za_mandar(caso_id, pie, usuario, preparar, brian_accion, material=False)
         if not resultado['ya_estaba']:
             caso = self._za_como(self._za_caso_para(caso_id), usuario, brian_accion)
             caso.env['dcasa.za.evento']._anotar(

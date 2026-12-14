@@ -85,3 +85,4 @@ from . import test_migracion_vigencia
 from . import test_ventana_filtro
 from . import test_descarte_cotizaciones
 from . import test_comision_sin_envio
+from . import test_ritmo_qr_zona
