@@ -206,8 +206,49 @@ class SaleOrder(models.Model):
         if not destino:
             return False
         lugar = destino.dcasa_ubic_lugar_id
-        return es_darien(destino.dcasa_provincia, destino.dcasa_distrito, destino.city,
-                         destino.state_id.name, lugar.prov, lugar.dist)
+        if es_darien(destino.dcasa_provincia, destino.dcasa_distrito, destino.city,
+                     destino.state_id.name, lugar.prov, lugar.dist):
+            return True
+        # El lugar del envío que sumó Juan/Andrés/la Zona con la tabla (el que escribió en el chat) también cuenta.
+        return any(es_darien(sumado.prov, sumado.dist) for sumado in self.sudo().order_line.dcasa_envio_lugar_id)
+
+    def _dcasa_flete_envio_calculado(self):
+        """La línea del envío ya calculado con la tabla que sumó Juan, Andrés o la Zona (``_dcasa_envio_poner``: con su
+        lugar y su precio) mientras valgan las reglas con que se sumó (``_dcasa_envio_sumado_vale``),
+        o vacía. Ese envío YA se calcula: no lleva flete y la tienda no lo cambia por el flete (el dueño, 2026-12-14:
+        «flete solo si no se calcula el envío»). Nunca lanza un error (sin envío calculado, vacía)."""
+        self.ensure_one()
+        orden = self.sudo()
+        vacia = orden.env['sale.order.line']
+        try:
+            lineas = orden.order_line.filtered(lambda ln: ln.dcasa_envio_lugar_id and not ln.display_type)
+            if len(lineas) != 1 or not lineas._dcasa_envio_a_domicilio_del_sistema():
+                return vacia
+            # El envío que puso el punto de la dirección (``_dcasa_marcar_envio_por_ubicacion``) tiene el lugar de ese
+            # punto: ese lo manda el punto (si deja de valer, vuelve el flete), no es el que se sumó en el chat.
+            destino = (orden.partner_shipping_id or orden.partner_id).sudo()
+            if destino.dcasa_ubic_lugar_id and destino.dcasa_ubic_lugar_id == lineas.dcasa_envio_lugar_id:
+                return vacia
+            if not orden._dcasa_envio_sumado_en_el_carrito() or not orden._dcasa_envio_sumado_vale():
+                return vacia
+            return lineas
+        except Exception:  # noqa: BLE001
+            _logger.warning('Flete: no se pudo revisar el envío calculado del pedido %s.', orden.id, exc_info=True)
+            return vacia
+
+    def _dcasa_flete_conservar_envio(self, carrier):
+        """¿Al volver a poner la entrega a domicilio ``carrier`` (el checkout, ``/shop/payment``) se deja el envío
+        calculado que ya tiene, en vez de cambiarlo por el flete? Solo en el carrito, con la misma entrega, sin un punto
+        con precio (ese manda) y fuera de Darién."""
+        self.ensure_one()
+        orden = self.sudo()
+        if orden.state not in ESTADOS_ABIERTOS or orden.locked or not orden.website_id:
+            return False
+        if not carrier or not carrier.dcasa_por_cotizar or orden.carrier_id != carrier:
+            return False
+        if orden._dcasa_envio_por_ubicacion() or orden._dcasa_destino_darien():
+            return False
+        return bool(orden._dcasa_flete_envio_calculado())
 
     def _dcasa_flete_estado(self, carrier=None, ignorar=None):
         """Qué pasa con la entrega a domicilio ``carrier`` (por defecto, la del pedido) en esta compra web:
@@ -229,6 +270,9 @@ class SaleOrder(models.Model):
         if orden._dcasa_destino_darien():
             return 'darien'
         if orden._dcasa_envio_por_ubicacion():
+            return ''
+        # El envío que Juan/Andrés/la Zona ya calcularon con la tabla: ya se calcula, no lleva flete.
+        if orden._dcasa_flete_envio_calculado() - (ignorar or orden.env['sale.order.line']):
             return ''
         # Un envío o flete con precio que puso una persona (o Juan/Andrés con el lugar escrito): se respeta.
         lineas = orden.order_line - ignorar if ignorar else orden.order_line

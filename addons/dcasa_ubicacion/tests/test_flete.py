@@ -185,6 +185,45 @@ class TestFleteWeb(UbicacionCase):
         self.assertEqual((envio.price_unit, envio.dcasa_envio_lugar_id, envio.dcasa_flete_web),
                          (25.0, self.villa, False))
 
+    def test_el_envio_que_ya_calculo_juan_o_andres_se_respeta_y_no_lleva_flete(self):
+        """«Flete solo si no se calcula el envío» (el dueño, 2026-12-14): el envío que Juan/Andrés/la Zona sumaron con
+        el lugar de la tabla ya es un envío calculado; el checkout y /shop/payment no lo cambian por el flete."""
+        self.env['dcasa.juan.ajustes'].sudo().obtener().cotizar_envios = True
+        orden = self._carrito()
+        self.assertTrue(orden.sudo()._dcasa_envio_poner(self.villa, 25.0)['puesto'])
+        self.assertEqual(orden._dcasa_flete_envio_calculado().dcasa_envio_lugar_id, self.villa)
+        self.assertEqual(orden._dcasa_flete_estado(), '')
+        self.assertEqual(self.domicilio.rate_shipment(orden)['price'], 25.0, 'el checkout no ve otro monto')
+        orden._set_delivery_method(self.domicilio)                 # el checkout al elegir la entrega
+        orden._recompute_cart()                                    # lo primero que hace /shop/payment
+        envio = self._envio(orden)
+        self.assertEqual((envio.price_unit, envio.dcasa_envio_lugar_id), (25.0, self.villa))
+        self.assertFalse(orden.order_line.filtered('dcasa_flete_web'), 'ni flete')
+        self.assertEqual(orden._dcasa_flete_bloqueo(), '')
+        orden._check_cart_is_ready_to_be_paid()
+        self._transaccion(orden)                                   # se paga con su envío calculado
+        # Si ya no valen las reglas con que se sumó (Juan sin cotizar envíos), vuelve el flete.
+        otra = self._carrito()
+        self.assertTrue(otra.sudo()._dcasa_envio_poner(self.villa, 25.0)['puesto'])
+        self.env['dcasa.juan.ajustes'].sudo().obtener().cotizar_envios = False
+        self.assertFalse(otra._dcasa_flete_envio_calculado())
+        otra._recompute_cart()
+        self.assertEqual(self._envio(otra).mapped('price_unit'), [5.0])
+        self.assertTrue(self._envio(otra).dcasa_flete_web)
+
+    def test_el_envio_calculado_a_un_lugar_de_darien_igual_se_bloquea(self):
+        self.env['dcasa.juan.ajustes'].sudo().obtener().cotizar_envios = True
+        orden = self._carrito()
+        self.assertTrue(orden.sudo()._dcasa_envio_poner(self.villa, 25.0)['puesto'])
+        self.villa.sudo().write({'dist': 'Pinogana', 'prov': 'Darién'})
+        self.assertTrue(orden._dcasa_destino_darien())
+        self.assertFalse(orden._dcasa_flete_conservar_envio(self.domicilio))
+        self.assertEqual(orden._dcasa_flete_bloqueo(), 'darien')
+        with self.assertRaises(ValidationError):
+            orden._check_cart_is_ready_to_be_paid()
+        with self.assertRaises(ValidationError):
+            self._transaccion(orden)
+
     # ------------------------------------------------------------------ Darién
     def test_a_darien_no_se_envia(self):
         cliente = self._cliente(dcasa_provincia='Darién', city='Metetí')

@@ -145,7 +145,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   (Tilopay incluido) y en cualquier transacción nueva de una venta web (portal, enlace de pago). Texto de despacho por la
   hora de Panamá (antes/después de las 12) en checkout, pago, confirmación y correo de confirmación.
 - **Sigue:** capturas antes/después al dueño (cambia cómo se ve el checkout: §2), CI y staging, y de noche a producción.
-  Pendiente conocido: el envío que Andrés sumó con la barriada escrita se cambia por el flete al pagar (antes, por $0).
+  El envío que Andrés/Juan/la Zona sumaron con la tabla se respeta al pagar (sin flete) mientras valgan sus reglas.
 
 ### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
 - **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola

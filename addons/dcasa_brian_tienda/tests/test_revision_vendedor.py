@@ -120,30 +120,30 @@ class TestRevisionVendedor(TiendaCase):
 
     # ------------------------------------------------------------------ 3. El pago y la entrega de Odoo
     def test_rv_el_pago_vuelve_a_poner_la_entrega_de_odoo(self):
-        """docs/BRIAN_TIENDA.md (la pregunta del pago sigue abierta con la dueña; el flujo no cambia): /shop/checkout
-        solo rehace la entrega si el monto del envío no es el precio del transportista («te cotizamos», $0). Con el
-        envío gratis por la promoción (monto $0) el envío sumado sigue en la página del pago; /shop/payment siempre
-        vuelve a poner la de Odoo. Con un envío que cuesta, /shop/checkout ya lo cambia (y después se puede volver a
-        sumar desde el chat). Desde el 2026-12-14 la de Odoo, sin punto con precio, es el flete (no $0)."""
+        """docs/BRIAN_TIENDA.md. Desde el 2026-12-14 («flete solo si no se calcula el envío», el dueño): el envío que
+        Andrés sumó con el lugar de la tabla YA es un envío calculado, y ni /shop/checkout ni /shop/payment lo cambian
+        por la entrega de Odoo (el flete hasta la empresa de transporte, dcasa_ubicacion/models/flete.py) mientras
+        valgan las reglas con que se sumó. Antes /shop/payment lo quitaba siempre."""
         self.authenticate('zzrv_socia', CLAVE)
         self.agregar(self.base_cama, 3)                  # pasa el mínimo: envío gratis
         self.assertTrue(self.sumar(self.costa).json()['ok'])
         orden = self.orden()
         orden._recompute_cart()                          # lo primero que hace /shop/payment
         orden.invalidate_recordset()
-        self.assertFalse(orden.order_line.filtered('dcasa_envio_lugar_id'), '/shop/payment pone la de Odoo')
-        # Desde el 2026-12-14 la entrega de Odoo sin punto con precio es el flete hasta la empresa de transporte
-        # (dcasa_ubicacion/models/flete.py), no $0: y como ya no es el monto del envío gratis, /shop/checkout también la
-        # rehace (antes la dejaba hasta /shop/payment).
-        self.assertEqual(orden.order_line.filtered('is_delivery').mapped('price_unit'), [orden._dcasa_flete_monto()])
-        # Con un envío que cuesta ($45: ya no pasa el mínimo), /shop/checkout lo cambia por «te cotizamos».
+        self.assertEqual(orden.order_line.filtered('dcasa_envio_lugar_id').dcasa_envio_lugar_id, self.costa,
+                         '/shop/payment deja el envío calculado')
+        self.assertFalse(orden.order_line.filtered('dcasa_flete_web'), 'sin flete')
+        # Con un envío que cuesta ($45: ya no pasa el mínimo), /shop/checkout tampoco lo cambia.
         self.post('carrito/cantidad', {'producto_id': self.base_cama.product_variant_id.id, 'cantidad': 1})
-        self.assertTrue(self.sumar(self.costa).json()['ok'], 'después del pago se puede volver a sumar')
         orden.invalidate_recordset()
         self.assertEqual(orden.order_line.filtered('dcasa_envio_lugar_id').price_unit, 45.0)
         self.url_open('/shop/checkout')
         orden.invalidate_recordset()
-        self.assertFalse(orden.order_line.filtered('dcasa_envio_lugar_id'))
+        self.assertEqual(orden.order_line.filtered('dcasa_envio_lugar_id').price_unit, 45.0)
+        orden._recompute_cart()
+        orden.invalidate_recordset()
+        self.assertEqual(orden.order_line.filtered('dcasa_envio_lugar_id').price_unit, 45.0)
+        self.assertFalse(orden.order_line.filtered('dcasa_flete_web'))
 
     # ------------------------------------------------------------------ 4. Sin las reglas con que se sumó
     def test_rv_apagar_los_envios_no_deja_precios_viejos_pegados_en_el_carrito(self):

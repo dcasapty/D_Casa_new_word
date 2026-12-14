@@ -467,6 +467,13 @@ Cómo quedó (`dcasa_ubicacion/models/flete.py`, pruebas en `dcasa_ubicacion/tes
 - **Cambio de punto:** si el cliente marca su casa y la tabla sí da precio, el flete se cambia solo por el envío calculado
   (con su lugar y la promoción de hoy); si vuelve a quedar sin precio, vuelve el flete. Juan y Andrés pueden sumar su envío
   calculado sobre el flete (`_dcasa_envio_poner` no lo trata como «de una persona»).
+- **El envío que ya calcularon Juan, Andrés o la Zona se respeta** («flete solo si no se calcula el envío», 2026-12-14):
+  la línea de `_dcasa_envio_poner` (con `dcasa_envio_lugar_id` y el precio de la tabla) no lleva flete, y ni el checkout
+  ni `/shop/payment` la cambian por el flete mientras valgan las reglas con que se sumó (`_dcasa_envio_sumado_vale`:
+  «Juan cotiza envíos» encendido, tarifa aprobada, lugar activo y con precio). Si dejan de valer, vuelve el flete. Si el
+  lugar de esa línea es de Darién, igual se bloquea el pago a domicilio (`_dcasa_flete_envio_calculado`,
+  `_dcasa_flete_conservar_envio`). La línea que puso el punto de la dirección (su lugar es el del punto) la sigue
+  mandando el punto.
 - **Cuándo sale hacia la empresa de transporte** (hora de **Panamá**, nunca UTC): en el checkout y el pago, en condicional
   («Si compras antes de las 12 del mediodía, lo más probable es que tu pedido salga hoy mismo hacia la empresa de
   transporte.» / «Como ya pasaron las 12 del mediodía, si compras ahora lo más probable es que tu pedido salga mañana…»);
