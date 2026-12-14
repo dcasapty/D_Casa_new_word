@@ -87,6 +87,8 @@ Meta). El par es único.
     presupuesto_ia_mensual_usd:30, modelo_rapido:"claude-haiku-4-5", modelo_inteligente:"claude-sonnet-5-5",
     mensaje_bienvenida, texto_privacidad_corto, palabras_prohibidas:[...], pausa_por_defecto_minutos:120}`.
    El Worker lo guarda en caché 60 s.
+   `tienda_datos:{direccion, telefono}` (2026-12-14): la dirección de la empresa y el WhatsApp del sitio (los mismos de
+   `horario_y_tienda`). Van fijos en el bloque del chat para que Juan nunca invente una dirección; vacíos si Odoo no los manda.
    `seguimiento.activo` (2026-12-11): `false` = Juan ya no hace el seguimiento n.º 1 ni el n.º 2 de las conversaciones que no son
    de un caso de la Zona (los hace la Zona; el Worker pospone el pedido sin redactar). Odoo manda el valor EFECTIVO: apagado
    en Ajustes de Juan pero con la Zona fuera de servicio (botón rojo, QR caído o bloqueado…) llega `true` (ver
