@@ -17,6 +17,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import horario as H
+from . import tienda as T
 
 _logger = logging.getLogger(__name__)
 
@@ -881,7 +882,21 @@ class JuanAjustes(models.Model):
                 'publicas_por_persona': self.comentarios_publicas_persona,
                 'privadas_por_persona': self.comentarios_privadas_persona,
             },
+            'tienda_datos': self.tienda_datos(),
         }
+
+    @api.private
+    def tienda_datos(self):
+        """La dirección y el WhatsApp de la tienda (de la empresa y del sitio, los mismos de ``horario_y_tienda``) para
+        que vayan FIJOS en las instrucciones de Juan: sin ellos, si no llamaba a la herramienta, inventaba una dirección
+        (2026-12-14). Nunca hace fallar la configuración: si algo falla, va vacío y Juan sigue como antes."""
+        try:
+            datos = T.datos_tienda(self.env)
+        except Exception:   # noqa: BLE001 — un dato de la tienda nunca deja a Juan sin configuración
+            _logger.warning('Juan: no se pudieron leer la dirección y el WhatsApp de la tienda.', exc_info=True)
+            return {'direccion': '', 'telefono': ''}
+        return {'direccion': ' '.join((datos.get('direccion') or '').split())[:200],
+                'telefono': ' '.join((datos.get('whatsapp') or '').split())[:40]}
 
     # ------------------------------------------------------------------
     # Conexión con el Worker: URL y secretos (el valor del secreto nunca sale de aquí por la interfaz)

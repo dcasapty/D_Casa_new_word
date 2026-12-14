@@ -421,6 +421,16 @@ function lineaDelPermiso(permiso: string | undefined): string {
   return "";
 }
 
+/**
+ * La dirección (y el WhatsApp) reales de la tienda, fijos (2026-12-14: Juan inventó «Calle Principal, local 123, frente al Parque
+ * Central»). Salen de Odoo (`tienda_datos`); si no vinieron, nada (como antes: solo `horario_y_tienda`).
+ */
+export function lineaDeLaTienda(cfg: Config): string {
+  const { direccion, telefono } = cfg.tienda_datos;
+  if (!direccion) return "";
+  return `\nDirección de la tienda (dato real de Odoo): ${direccion}.${telefono ? ` WhatsApp de la tienda: ${telefono}.` : ""} Si preguntan dónde queda, da esta dirección tal cual (y el mapa con horario_y_tienda); nunca inventes otra calle, local ni punto de referencia.`;
+}
+
 /** El bloque que NO se cachea: cambia en cada turno. */
 export function contextoDelChat(cfg: Config, d: DatosDelChat): string {
   const dentro = d.dentroDeHorario ?? dentroDeHorario(cfg.horario, d.ahora);
@@ -430,7 +440,7 @@ export function contextoDelChat(cfg: Config, d: DatosDelChat): string {
   const previo = neutralizarEtiquetas((d.contextoPrevio ?? "").replace(/\s+/g, " ").trim()).slice(0, 600);
   return `<contexto_de_este_chat>
 Fecha y hora en Panamá: ${fechaLegible(cfg.horario.zona, d.ahora)}.
-Horario de atención de las vendedoras: ${diasLegibles(cfg.horario.dias)}, de ${horaLegible(cfg.horario.inicio)} a ${horaLegible(cfg.horario.fin)}${cfg.horario.fin_domingo ? ` (el domingo hasta las ${horaLegible(cfg.horario.fin_domingo)}).` : ""} Ahora: ${dentro ? "DENTRO del horario" : "FUERA del horario"} (tú contestas igual, 24 horas).
+Horario de atención de las vendedoras: ${diasLegibles(cfg.horario.dias)}, de ${horaLegible(cfg.horario.inicio)} a ${horaLegible(cfg.horario.fin)}${cfg.horario.fin_domingo ? ` (el domingo hasta las ${horaLegible(cfg.horario.fin_domingo)}).` : ""} Ahora: ${dentro ? "DENTRO del horario" : "FUERA del horario"} (tú contestas igual, 24 horas).${lineaDeLaTienda(cfg)}
 Canal: ${CANAL_LEGIBLE[d.canal]}.
 ${UBICACION_POR_CANAL[d.canal]}
 ${PREGUNTAS_DE_LA_UBICACION}

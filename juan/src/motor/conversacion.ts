@@ -21,7 +21,7 @@ import { textoVisible } from "../canales/plantillas";
 import { esAcuseSuelto, esCierreDeJuan, noQuiereSeguimiento, pideUnaPersona } from "../dcasa/intencion";
 import { FRASES_FIJAS_CON_ICONO, contextoDelChat, marcaDeVendedora, promptEstable, promptParaFugas, promptSeguimiento, presentacionPorDefecto } from "../dcasa/prompt";
 import { promptEstableZona, promptParaFugasZona, promptSeguimientoZona } from "../dcasa/prompt-zona";
-import { hostsPermitidos } from "../dcasa/estricto";
+import { extraerDatos, hostsPermitidos } from "../dcasa/estricto";
 import { leerZona, saludoDeLaHora, yaSePresento, zonaComoJson, zonaGuardada, type ZonaEstado } from "../dcasa/zona";
 import { analizar, detectarSerHumano, notaDeCorreccion, quitarGraves, TEXTO_FUGA, TEXTO_SIN_DATO, limpiarForma, type ContextoRevision } from "../dcasa/salvaguardas";
 import { pinesEscritos, taparPines, textoParaElModelo, type ContextoDePin } from "../dcasa/sensibles";
@@ -2332,7 +2332,8 @@ export class MotorConversacion {
               existenciasReales: registro.existenciasReales,
               // Reglas estrictas (A4): solo el sitio de D'CASA, solo sus teléfonos, nada de la competencia, y lo que una herramienta respalda.
               dominiosPermitidos: hostsPermitidos(this.deps.urlSitio, ...cfg.dominios_permitidos),
-              datosPermitidos: registro.datosDeContacto,
+              // (y el WhatsApp de la tienda que va fijo en sus instrucciones, `tienda_datos`)
+              datosPermitidos: new Set([...registro.datosDeContacto, ...extraerDatos(cfg.tienda_datos.telefono).flat()]),
               competidores: cfg.competidores,
               pocasRespaldado: registro.disponibilidades.has("pocas"),
               gratisRespaldado: registro.mencionaGratis,
