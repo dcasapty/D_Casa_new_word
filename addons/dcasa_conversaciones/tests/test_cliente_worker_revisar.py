@@ -327,6 +327,16 @@ class TestSugerirVersiones(JuanCase):
         self.assertEqual(con['zona'], zona)
         self.assertNotIn('zona', sin)
 
+    def test_primer_mensaje_solo_viaja_cuando_es_el_primero(self):
+        """El envío masivo de la Zona pide el primer mensaje más cálido y concreto (2026-12-14); lo demás, igual."""
+        self.pedir(primer_mensaje=True)
+        self.pedir()
+        self.pedir(primer_mensaje='si')
+        primero, normal, raro = (p.kwargs['json'] for p in self.pedidos())
+        self.assertIs(primero['primer_mensaje'], True)
+        self.assertNotIn('primer_mensaje', normal)
+        self.assertNotIn('primer_mensaje', raro)
+
     def test_odoo_espera_al_worker_lo_mismo_que_en_sugerir(self):
         self.pedir()
         (pedido,) = self.pedidos()

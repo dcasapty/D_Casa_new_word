@@ -120,17 +120,20 @@ class SofiaRedaccion(models.AbstractModel):
 
     @api.model
     def _ia_pedir(self, conversacion_id, canal, id_externo, mensajes, nombre, interes, etiquetas, *, zona=None,
-                  largo_maximo=1000):
+                  largo_maximo=1000, primer_mensaje=False):
         """Le pide a Juan el próximo mensaje (la versión «medio») y lo valida. Devuelve ``{ok, texto, causa, modelo,
         avisos}``; sin texto que sirva, ``ok=False`` con la ``causa`` (nunca se inventa un texto). El texto del cliente
         viaja como DATO (la lista ``mensajes``), nunca como instrucción. Sin un mensaje del cliente no se pregunta: el
-        Worker lo rechaza y no hay nada a lo que responder."""
+        Worker lo rechaza y no hay nada a lo que responder. ``primer_mensaje``: el primer mensaje de seguimiento a ese
+        cliente (el envío masivo de la Zona): el Worker lo pide más cálido y concreto."""
         malo = {'ok': False, 'texto': '', 'modelo': '', 'avisos': []}
         if not any(m.get('autor') == 'cliente' for m in mensajes or ()):
             return {**malo, 'causa': 'sin_cliente'}
+        # La llave solo viaja cuando hace falta: un Odoo o una prueba que no la conoce sigue igual.
+        extra = {'primer_mensaje': True} if primer_mensaje else {}
         respuesta = self.env['dcasa.juan.cliente'].sugerir_versiones(
             conversacion_id, canal, id_externo, mensajes, nombre=nombre, interes=interes, etiquetas=etiquetas,
-            zona=zona)
+            zona=zona, **extra)
         if not respuesta.get('ok'):
             causa = respuesta.get('causa')
             return {**malo, 'causa': causa if causa in AVISOS_DE_SUGERIR or causa in NOTAS_DE_RESPALDO else 'error'}
