@@ -151,6 +151,11 @@ class DcasaPlantillaMeta(models.Model):
              'aprobada sale. «Pausada»: no sale aunque Meta la tenga aprobada. Si Meta la rechaza o la pausa, cámbiala '
              'aquí.')
     active = fields.Boolean('Activa', default=True)
+    exige_stock_publicado = fields.Boolean(
+        'Exige stock y publicado', default=False, tracking=True,
+        help='Para las plantillas que le dicen al cliente que el producto está disponible («sí lo tenemos», «ya '
+             'llegó»). Marcada, solo sale con un producto que esté publicado en la web, a la venta y con existencias '
+             'libres; su nombre va en la variable «producto». Apagado de fábrica.')
     creada_por_id = fields.Many2one('res.users', 'Quién la creó', readonly=True, default=lambda self: self.env.user,
                                     ondelete='set null')
     n_variables = fields.Integer('Cuántas variables', compute='_compute_n_variables')
@@ -315,6 +320,8 @@ class DcasaPlantillaMeta(models.Model):
         if motivo:
             raise UserError(motivo)
         datos = dict(datos or {})
+        if self.exige_stock_publicado:
+            datos['producto'] = self._producto_con_stock(datos.get('producto_id'))
         if not limpiar_valor(datos.get('firma')):
             datos['firma'] = nombre_de_pila(usuario.name)
         if not limpiar_valor(datos.get('nombre')):
@@ -335,6 +342,33 @@ class DcasaPlantillaMeta(models.Model):
         if mensaje.exists():
             ajustes._plantillas_avisar_si_llego_al_tope(ahora)
         return mensaje
+
+    def _producto_con_stock(self, producto_id):
+        """El nombre del producto (``product.template``) para una plantilla que exige stock y publicado, o un
+        ``UserError`` en palabras sencillas: tiene que venir, estar publicado en la web, a la venta y con existencias
+        libres (la misma cuenta que ``dcasa_zona_ataque/models/cotizacion_stock.py``: en existencia menos lo
+        reservado, nunca negativo, sumando sus variantes). El nombre sale como lo ve el cliente («Cama Roma Queen»,
+        no «CAMA ROMA QUEEN»)."""
+        self.ensure_one()
+        producto = self.env['product.template']
+        if producto_id and isinstance(producto_id, int) and not isinstance(producto_id, bool):
+            producto = producto.sudo().browse(producto_id).exists()
+        if not producto:
+            raise UserError(self.env._(
+                'La plantilla «%s» dice que el producto está disponible: escoge el producto (de la tienda) para '
+                'comprobar que hay.', self.name))
+        if not producto.sale_ok or not producto.active:
+            raise UserError(self.env._('«%s» no está a la venta: esta plantilla no sale con él.', producto.name))
+        if not producto.is_published:
+            raise UserError(self.env._(
+                '«%s» no está publicado en la web: esta plantilla no sale con él.', producto.name))
+        libres = (sum(max(v.free_qty, 0.0) for v in producto.product_variant_ids)
+                  if producto.is_storable else 0)
+        if libres <= 0:
+            raise UserError(self.env._(
+                'No hay existencias libres de «%s»: esta plantilla dice que sí lo tenemos, así que no sale.',
+                producto.name))
+        return producto._dcasa_nombre_cliente()
 
     def _motivo_de_la_plantilla(self):
         """Por qué ESTA plantilla no sale (``''`` si sí): solo una aprobada y activa."""
