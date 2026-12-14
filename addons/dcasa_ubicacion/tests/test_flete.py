@@ -88,6 +88,24 @@ class TestFleteWeb(UbicacionCase):
         self.assertIn(self.domicilio, orden._get_delivery_methods())
         orden._check_cart_is_ready_to_be_paid()     # se puede pagar
 
+    def test_en_panama_oeste_sin_la_casa_marcada_se_pide_marcarla_y_no_se_cobra_flete(self):
+        """El dueño (2026-12-14): en Panamá y Panamá Oeste la tabla calcula el envío; sin la casa marcada en el mapa no
+        se cobra el flete: se pide marcar la casa antes de pagar."""
+        panama = self.env.ref('base.pa')
+        for nombre in ('Panamá Oeste', 'Panamá'):
+            Provincia = self.env['res.country.state']
+            provincia = Provincia.search([('country_id', '=', panama.id), ('name', '=', nombre)], limit=1) \
+                or Provincia.create({'name': nombre, 'code': nombre[:3].upper() + 'X', 'country_id': panama.id})
+            orden = self._carrito(cliente=self._cliente(state_id=provincia.id, country_id=panama.id))
+            self.assertEqual(orden._dcasa_flete_estado(), 'marcar_casa', nombre)
+            self.assertFalse(self._envio(orden).dcasa_flete_web, 'sin flete')
+            self.assertEqual(orden._dcasa_flete_bloqueo(), 'marcar_casa')
+            with self.assertRaises(ValidationError) as error:
+                orden._check_cart_is_ready_to_be_paid()
+            self.assertIn('marca tu casa en el mapa', str(error.exception))
+        self.assertTrue(flete.es_provincia_con_tabla('PANAMA  OESTE'))
+        self.assertFalse(flete.es_provincia_con_tabla('Herrera'))
+
     def test_con_precio_de_la_tabla_va_el_envio_calculado(self):
         cliente = self._cliente()
         cliente._dcasa_poner_ubicacion(*CERCA, 'gps', precision=8, referencia='Casa 3', confirmada=True)

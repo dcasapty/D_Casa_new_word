@@ -104,6 +104,16 @@ def es_darien(*textos):
     return False
 
 
+# Las provincias donde la tabla de envíos calcula el precio con la casa marcada en el mapa (el dueño, 2026-12-14: «que
+# marquen la casa en el mapa antes de pagar»): ahí, sin punto, no se cobra flete; se pide marcar la casa.
+PROVINCIAS_CON_TABLA = ('panama', 'panama oeste')
+
+
+def es_provincia_con_tabla(texto):
+    """¿``texto`` (el nombre de la provincia) es Panamá o Panamá Oeste?"""
+    return ' '.join(_sin_acentos(texto).split()) in PROVINCIAS_CON_TABLA
+
+
 def flete_en_correo(env):
     """Agrega al correo «Pedido: confirmación» de Odoo, en todos los idiomas, el bloque del flete
     (``_dcasa_flete_texto_compra``), justo antes de los documentos del producto (después del plazo de website_dcasa).
@@ -329,7 +339,19 @@ class SaleOrder(models.Model):
         lineas = orden.order_line - ignorar if ignorar else orden.order_line
         if any(linea._dcasa_envio_ajeno() and linea.price_unit > 0 for linea in lineas):
             return ''
+        if orden._dcasa_debe_marcar_casa():
+            return 'marcar_casa'
         return 'flete' if orden.website_id._dcasa_flete_monto() > 0 else 'sin_flete'
+
+    def _dcasa_debe_marcar_casa(self):
+        """¿La dirección de entrega es de Panamá o Panamá Oeste y todavía no tiene la casa marcada en el mapa? Ahí la
+        tabla calcula el envío con el punto: se pide marcar la casa antes de pagar en vez de cobrar el flete (el dueño,
+        2026-12-14). Con la casa marcada y sin precio de la tabla (cotizar aparte), sigue el flete."""
+        self.ensure_one()
+        destino = (self.partner_shipping_id or self.partner_id).sudo()
+        if not destino or (destino.dcasa_ubic_confirmada and destino._dcasa_ubic_punto()):
+            return False
+        return es_provincia_con_tabla(destino.state_id.name) or es_provincia_con_tabla(destino.dcasa_provincia)
 
     def _dcasa_flete_monto(self):
         self.ensure_one()
@@ -350,7 +372,7 @@ class SaleOrder(models.Model):
         if orden.state not in ESTADOS_ABIERTOS:
             return ''
         estado = orden._dcasa_flete_estado()
-        if estado in ('darien', 'sin_flete'):
+        if estado in ('darien', 'sin_flete', 'marcar_casa'):
             return estado
         if estado == 'flete':
             envio = orden.order_line.filtered(
@@ -386,6 +408,9 @@ class SaleOrder(models.Model):
                 else CASILLA_DE_FABRICA
             return self.env._('Para pagar el envío a provincia, vuelve al paso de entrega y marca la casilla «%s» '
                               'o elige «Retiro en tienda».', casilla)
+        if motivo == 'marcar_casa':
+            return self.env._('Para calcular tu envío, marca tu casa en el mapa en la dirección de entrega. '
+                              'También puedes elegir «Retiro en tienda».')
         if motivo == 'falta_flete':
             return self.env._('A tu pedido le falta el flete hasta la empresa de transporte. Vuelve al paso de entrega '
                               'para que se sume, elige «Retiro en tienda» o escríbenos por WhatsApp.')

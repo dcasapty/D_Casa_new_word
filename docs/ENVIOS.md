@@ -438,6 +438,11 @@ Cómo quedó (`dcasa_ubicacion/models/flete.py`, pruebas en `dcasa_ubicacion/tes
   cotizaciones del panel (Juan, la Zona, una vendedora) no cambian: allí el flete lo cotiza la persona, como hoy.
   **Ojo:** mientras la tarifa siga «en revisión», ninguna dirección tiene precio de la tabla, así que **toda** compra web
   a domicilio paga el flete hasta que Gerencia apruebe la tarifa.
+- **Panamá y Panamá Oeste sin la casa marcada** (el dueño, 2026-12-14: «que marquen la casa en el mapa antes de
+  pagar»): si la provincia de la dirección de entrega es Panamá o Panamá Oeste y la casa no está marcada en el mapa, **no
+  se cobra flete**: la opción dice «Marca tu casa en el mapa para calcular tu envío» y el servidor no deja pagar a
+  domicilio (motivo `marcar_casa`) hasta marcarla (o elegir «Retiro en tienda»). Con la casa marcada, la tabla da el
+  precio; si aun así no lo da (cotizar aparte), va el flete. `es_provincia_con_tabla`, `_dcasa_debe_marcar_casa`.
 - **Cuánto:** Ajustes › Sitio web › **«Flete hasta la empresa de transporte»** (`website.dcasa_flete_transporte`). De
   fábrica **$5.00** (decisión del dueño, 2026-12-14). En el mismo lugar, los textos cortos (ver «En el checkout»; cada
   uno vacío = no sale; la casilla es obligatoria y, vacía, sale la de fábrica). Se dice «aparte» y no «al recibir»

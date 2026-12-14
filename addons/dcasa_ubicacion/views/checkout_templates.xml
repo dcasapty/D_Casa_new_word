@@ -203,6 +203,11 @@
                 </div>
             </div>
         </xpath>
+        <!-- Panamá y Panamá Oeste sin la casa marcada: se pide marcarla antes de pagar (el dueño, 2026-12-14). -->
+        <xpath expr="//div[hasclass('d-flex')]" position="after">
+            <p t-if="dm.dcasa_por_cotizar and not dcasa_envio_ubic and not dcasa_flete and dcasa_orden and dcasa_orden._dcasa_flete_estado(dm) == 'marcar_casa'"
+               class="o_dcasa_flete_linea o_dcasa_marcar_casa" role="note"><i class="fa fa-map-marker" aria-hidden="true"/><span>Marca tu casa en el mapa para calcular tu envío.</span></p>
+        </xpath>
         <!-- Con flete no sale además la frase genérica del plazo (website_dcasa): es redundante. -->
         <xpath expr="//p[hasclass('o_dcasa_plazo_linea')]" position="attributes">
             <attribute name="t-if">dcasa_plazo_dm and not dcasa_flete</attribute>
