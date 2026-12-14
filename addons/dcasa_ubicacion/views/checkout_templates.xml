@@ -171,7 +171,7 @@
             <t t-set="dcasa_orden" t-value="website_sale_order or request.cart"/>
             <t t-set="dcasa_envio_ubic" t-value="dm.dcasa_por_cotizar and dcasa_orden and dcasa_orden._dcasa_envio_por_ubicacion()"/>
             <!-- Sin precio de la tabla, la compra web paga el flete hasta la empresa de transporte (models/flete.py). -->
-            <t t-set="dcasa_flete" t-value="dm.dcasa_por_cotizar and not dcasa_envio_ubic and dcasa_orden and dcasa_orden._dcasa_flete_estado(dm) == 'flete' and dcasa_orden._dcasa_flete_textos()"/>
+            <t t-set="dcasa_flete" t-value="dm.dcasa_por_cotizar and not dcasa_envio_ubic and dcasa_orden and dcasa_orden._dcasa_flete_textos(carrier=dm)"/>
         </xpath>
         <xpath expr="//span[@name='o_delivery_method_name']" position="replace">
             <t t-if="dcasa_envio_ubic">

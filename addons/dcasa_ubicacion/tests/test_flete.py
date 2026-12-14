@@ -256,6 +256,14 @@ class TestFleteWeb(UbicacionCase):
         self.assertIn('o_dcasa_flete_despacho', html)
         opcion = html.split('flete hasta la empresa de transporte')[1].split('</li>', maxsplit=1)[0]
         self.assertNotIn('o_dcasa_por_cotizar', opcion)
+        # Con «Retiro en tienda» elegido, la opción de domicilio ya dice el flete (antes de elegirla).
+        orden._set_delivery_method(self.retiro)
+        html_retiro = str(self.env['ir.ui.view']._render_template('website_sale.delivery_form', {
+            'delivery_methods': orden._get_delivery_methods(), 'selected_dm_id': orden.carrier_id.id,
+            'order': orden, 'website_sale_order': orden, 'website': self.sitio}))
+        self.assertIn('flete hasta la empresa de transporte', html_retiro)
+        self.assertEqual(orden._dcasa_flete_despacho_texto(), '', 'con retiro, el pedido no habla de flete')
+        orden._set_delivery_method(self.domicilio)
         self.sitio.dcasa_flete_transporte = 0
         html = str(self.env['ir.ui.view']._render_template('website_sale.delivery_form', {
             'delivery_methods': orden._get_delivery_methods(), 'selected_dm_id': orden.carrier_id.id,

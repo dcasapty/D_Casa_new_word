@@ -271,12 +271,15 @@ class SaleOrder(models.Model):
         linea.write({'name': nombre, 'dcasa_flete_web': True})
 
     # ------------------------------------------------------------------ textos
-    def _dcasa_flete_cobra(self):
-        """¿A esta compra web le toca (o ya lleva) el flete? Para los textos."""
+    def _dcasa_flete_cobra(self, carrier=None):
+        """¿A esta compra web le toca (o ya lleva) el flete con la entrega ``carrier`` (por defecto, la del pedido)?
+        Para los textos."""
         self.ensure_one()
-        return bool(self._dcasa_flete_linea()) or self._dcasa_flete_estado() == 'flete'
+        if carrier is None and self._dcasa_flete_linea():
+            return True
+        return self._dcasa_flete_estado(carrier) == 'flete'
 
-    def _dcasa_flete_despacho_texto(self, ahora=None):
+    def _dcasa_flete_despacho_texto(self, ahora=None, carrier=None):
         """La frase de cuándo sale hacia la empresa de transporte, con la hora de Panamá, o ``''`` si no lleva flete.
 
         En el carrito (todavía no compró), en condicional con la hora de ahora. Ya comprada, con la hora de la compra
@@ -285,7 +288,7 @@ class SaleOrder(models.Model):
         try:
             self.ensure_one()
             orden = self.sudo()
-            if not orden.website_id or not orden._dcasa_flete_cobra():
+            if not orden.website_id or not orden._dcasa_flete_cobra(carrier):
                 return ''
             ahora_pa = hora_panama(ahora)
             if orden.state in ESTADOS_ABIERTOS:
@@ -307,20 +310,21 @@ class SaleOrder(models.Model):
             _logger.warning('Flete: no se pudo armar el texto de despacho.', exc_info=True)
             return ''
 
-    def _dcasa_flete_textos(self, ahora=None):
-        """``{'flete', 'monto', 'transporte', 'despacho'}`` para el checkout, o ``{}`` si no lleva flete. Nunca lanza un
-        error."""
+    def _dcasa_flete_textos(self, ahora=None, carrier=None):
+        """``{'flete', 'monto', 'transporte', 'despacho'}`` si la compra lleva flete con la entrega ``carrier`` (por
+        defecto, la del pedido; en el checkout, cada opción de la lista aunque no esté elegida), o ``{}``. Nunca lanza
+        un error."""
         try:
             self.ensure_one()
             orden = self.sudo()
-            if not orden.website_id or not orden._dcasa_flete_cobra():
+            if not orden.website_id or not orden._dcasa_flete_cobra(carrier):
                 return {}
             return {
                 'flete': self.env._('El flete cubre llevar tu pedido desde la tienda hasta la empresa de transporte '
                                     '(Ferguson u otra) que lo lleva a tu ciudad.'),
                 'monto': orden._dcasa_flete_monto(),
                 'transporte': orden.website_id._dcasa_flete_texto_transporte(),
-                'despacho': orden._dcasa_flete_despacho_texto(ahora),
+                'despacho': orden._dcasa_flete_despacho_texto(ahora, carrier),
             }
         except Exception:  # noqa: BLE001
             _logger.warning('Flete: no se pudieron armar los textos del checkout.', exc_info=True)
