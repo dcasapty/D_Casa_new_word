@@ -108,6 +108,25 @@ class TestMiCuentaHttp(MiCuentaComun, HttpCase):
         self.apartado.website_id = False
         self.assertEqual(self.apartado.dcasa_apartado_origen, 'Apartado en la tienda')
 
+    def test_la_compra_web_pagada_en_linea_no_es_apartado(self):
+        """2026-12-14: una compra web ya pagada en línea (sin factura todavía) no dice «pasa a pagarlo»: dice Pagada."""
+        self.apartado.website_id = self.website
+        Proveedor = self.env['payment.provider'].sudo()
+        proveedor = Proveedor.search([], limit=1)
+        metodo = self.env['payment.method'].sudo().search([], limit=1)
+        if not proveedor or not metodo:
+            self.skipTest('sin proveedor de pagos en esta base')
+        self.env['payment.transaction'].sudo().create({
+            'provider_id': proveedor.id, 'payment_method_id': metodo.id, 'reference': f'MC-{self.apartado.id}',
+            'amount': self.apartado.amount_total, 'currency_id': self.apartado.currency_id.id,
+            'partner_id': self.apartado.partner_id.id, 'sale_order_ids': [(6, 0, self.apartado.ids)],
+            'state': 'done'})
+        self.entrar()
+        html = self.url_open('/mi-cuenta/compras').text
+        self.assertNotIn('Apartado por página web hasta el', html)
+        self.assertNotIn('pasa a pagarlo', html)
+        self.assertIn('Pagada', html)
+
     def test_detalle_con_abonos_sin_pdf_ni_datos_personales_para_pin(self):
         self.entrar()
         respuesta = self.url_open(f'/mi-cuenta/compras/{self.pedido.id}')
