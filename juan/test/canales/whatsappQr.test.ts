@@ -190,6 +190,24 @@ describe("enviar por el puente", () => {
     expect(JSON.stringify(peticiones[0])).not.toContain(WA_TOKEN);
   });
 
+  it("devuelve los ids reales que dio el puente (Odoo cruza el mensaje con WhatsApp)", async () => {
+    const { env } = puenteFalso(() => Response.json({ ok: true, id_mensaje: "3EB0B2", ids: ["3EB0B1", "3EB0B2"], enviados: { chunks: 2, medios: 0 } }));
+    const r = await adaptador.enviar("whatsapp_qr", { para: "50760261919", burbujas: ["Uno", "Dos"], medios: [] }, env);
+    expect(r.ids).toEqual(["3EB0B1", "3EB0B2"]);
+  });
+
+  it("sin `ids`, con `ids` que no es arreglo o con basura dentro: solo quedan los textos (o nada)", async () => {
+    const envia = async (cuerpo: BodyInit) => {
+      const { env } = puenteFalso(() => new Response(cuerpo, { status: 200 }));
+      return (await adaptador.enviar("whatsapp_qr", { para: "50760261919", burbujas: ["x"], medios: [] }, env)).ids;
+    };
+    expect(await envia(JSON.stringify({ ok: true, enviados: 1 }))).toEqual([]);
+    expect(await envia(JSON.stringify({ ok: true, ids: "3EB0" }))).toEqual([]);
+    expect(await envia(JSON.stringify({ ok: true, ids: ["A1", 7, null, "", "B2"] }))).toEqual(["A1", "B2"]);
+    expect(await envia("no es json")).toEqual([]);
+    expect(await envia("null")).toEqual([]);
+  });
+
   it("imágenes y documentos viajan en `medios` con tipo, url, nombre, mime y pie", async () => {
     const { env, peticiones } = puenteFalso();
     await adaptador.enviar(
