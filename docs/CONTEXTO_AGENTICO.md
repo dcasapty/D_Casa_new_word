@@ -2845,6 +2845,10 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   persona se prueba con `with_user`.
 - **La hora del corte es la de Panamá**: 16:30 UTC son las 11:30 a. m. en Panamá; las pruebas usan esas dos horas para que
   un cálculo en UTC falle.
+- **No sumar campos a los `vals` de otro.** Poner `dcasa_flete_web=False` dentro de cada escritura de precio rompió la
+  vigilancia del carrito de `dcasa_base` (deja pasar sin huella el precio del servidor solo si `vals` trae nada más que
+  precios, `PRECIO_SOLO`): el recálculo y el combo armable marcaban el carrito como tocado por el equipo. La marca propia se
+  quita en una escritura aparte, y solo donde está. Correr siempre las clases de huella de `dcasa_comision_web`.
 
 ## Lo que enseñaron la auditoría a fondo y la tanda 6 (2026-12-12)
 
