@@ -594,6 +594,12 @@ class DcasaConversacion(models.Model):
             nuevo._za_marcar_libre()
         return nuevo
 
+    def _ritmo_por_que_ya_no_sale(self, mensaje):
+        """Lo que esperaba en la fila del ritmo del QR vuelve a pasar los frenos de la Zona al salir (el botón rojo, el
+        caso, «No contactar», el equipo, «volvió por el oficial»), como un reintento: la cotización, el pago o la
+        factura de un caso que ya se cerró (se vendió) igual salen."""
+        return self._za_por_que_ya_no_sale(mensaje, reintento=True) or super()._ritmo_por_que_ya_no_sale(mensaje)
+
     def _za_sin_respuesta(self):
         """``(cuántos textos libres de la Zona van sin respuesta, cuántos son de una persona o un agente, cuándo fue
         el último de esos)`` en este chat del QR: lo que ya se le mandó (o está por salir) desde que el cliente

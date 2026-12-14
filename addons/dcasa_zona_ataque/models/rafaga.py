@@ -51,14 +51,44 @@ class ZaCasoRafaga(models.Model):
         ajustes = ajustes or self.env['dcasa.za.ajustes'].obtener()
         horario = self.env['dcasa.juan.ajustes'].obtener().horario()
         ahora = ahora or fields.Datetime.now()
-        limite = ajustes.rafaga_por_hora
+        limite = self._za_limite_por_hora(ajustes)
         hora = RR.inicio_de_la_hora(ahora, horario)
         usados = self.env['dcasa.za.cupo']._usados(hora)
         enviados = usados.get(hora, 0)
         abre = RR.cuando_abre(ahora, horario, limite, usados) if limite and enviados >= limite else None
-        return {'tope': limite or None, 'enviados': enviados, 'quedan': max(limite - enviados, 0) if limite else 0,
+        quedan = max(limite - enviados, 0) if limite else 0
+        cupo_hoy = self._za_cupo_del_ritmo_hoy(ahora)
+        if cupo_hoy is not None and quedan > cupo_hoy:
+            quedan = cupo_hoy   # el ritmo del QR ya no deja salir más hoy: la pantalla no promete de más
+        return {'tope': limite or None, 'enviados': enviados, 'quedan': quedan,
                 'desde': _iso(hora), 'abre_en': _iso(abre),
                 'abre_en_texto': H.texto_hora_amable(H.a_local(abre, horario).time()) if abre else ''}
+
+    @api.model
+    def _za_limite_por_hora(self, ajustes=None):
+        """Los clientes por hora de la ráfaga y del envío masivo: «Clientes por hora» de la Zona y, si el ritmo del
+        WhatsApp de seguimiento está encendido con tope por hora (Ajustes de Juan), el menor de los dos: la pantalla no
+        promete más de lo que va a salir. 0 = apagados, como siempre."""
+        ajustes = ajustes or self.env['dcasa.za.ajustes'].obtener()
+        limite = ajustes.rafaga_por_hora
+        juan = self.env['dcasa.juan.ajustes'].obtener()
+        if limite and juan.qr_ritmo_activo and juan.qr_tope_hora:
+            limite = min(limite, juan.qr_tope_hora)
+        return limite
+
+    @api.model
+    def _za_cupo_del_ritmo_hoy(self, ahora=None):
+        """Cuántos mensajes más deja salir hoy el ritmo del QR (lo que falta del cupo del día, descontando lo que ya
+        espera en su fila), o ``None`` si no hay ritmo o no tiene tope del día."""
+        juan = self.env['dcasa.juan.ajustes'].obtener()
+        if not juan.qr_ritmo_activo:
+            return None
+        Mensaje = self.env['dcasa.mensaje'].sudo()
+        estado = Mensaje._ritmo_estado(juan, ahora)
+        if estado['cupo_dia'] is None:
+            return None
+        en_fila = Mensaje.search_count([('dcasa_ritmo_retenido', '=', True), ('estado_envio', '=', 'programado')])
+        return max(estado['cupo_dia'] - estado['en_dia'] - en_fila, 0)
 
     @api.model
     def _za_texto_del_tope(self, hora):
@@ -204,7 +234,8 @@ class ZaCasoRafaga(models.Model):
         if repetido:   # el doble clic de algo que ya salió no gasta lugar: ``_za_enviar`` devuelve lo de la primera vez
             resultado = self._za_enviar(caso_id, texto, None, usuario)
         else:
-            resultado = self._za_enviar_con_lugar(caso_id, texto, None, usuario, hora, ajustes.rafaga_por_hora)
+            resultado = self._za_enviar_con_lugar(caso_id, texto, None, usuario, hora,
+                                                  self._za_limite_por_hora(ajustes))
             if resultado is None:
                 raise UserError(self._za_texto_del_tope(self._za_hora_de_la_rafaga(ajustes)))
         if not resultado.get('ya_estaba'):

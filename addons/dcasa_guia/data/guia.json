@@ -3120,6 +3120,29 @@
    "nota": "Se enciende en Ajustes de Juan › «WhatsApp de seguimiento» (viene apagado) y solo funciona con el QR conectado. Ahí pones cuántas personas nuevas por día (de fábrica 10; con 0 no hay tope, pero el puente de WhatsApp tiene su propio tope de 15 que hay que cambiar también allá), los minutos entre un primer mensaje y otro y cuántos días esperar antes de volver a escribirle primero a quien no contestó. Fuera del horario laboral el mensaje queda programado para la apertura. Si el QR se desconecta más de 2 minutos (los minutos se ajustan ahí mismo; 0 = no avisar) le llega un aviso a Gerencia y a la persona de la Zona, por Telegram o como tarea en Odoo, y otro cuando vuelve. Un mensaje que quedó «por enviar» sin saberse si salió lo dice y no se repite a ciegas. Nunca se le escribe a quien pidió que no le escribamos, y cada primer mensaje queda anotado. Escribir primero desde un número que el cliente no conoce puede hacer que WhatsApp bloquee ese número: úsalo solo con clientes que de verdad esperan noticias."
   },
   {
+   "id": "juan-ritmo-qr",
+   "categoria": "tienda",
+   "grupo": "Juan (el asistente de los clientes)",
+   "titulo": "Mandar de a poco por el WhatsApp de seguimiento para que no lo bloqueen",
+   "logras": "Pones cuántos mensajes pueden salir por hora y por día por el número del QR, cuánto se espera entre uno y otro y cómo se «calienta» un número nuevo. Lo que no cabe queda programado y sale solo, en orden, cuando le toca.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_juan_ajustes"
+   },
+   "palabras": [
+    "ritmo",
+    "bloqueo",
+    "bloquearon el numero",
+    "mensajes por hora",
+    "mensajes por dia",
+    "calentar",
+    "calentamiento",
+    "whatsapp qr",
+    "lote de hoy",
+    "envio masivo"
+   ],
+   "nota": "Está en Ajustes de Juan › «Ritmo del WhatsApp de seguimiento» y viene apagado. Vale para todo lo que sale por el número del QR: la Zona de Ataque, el envío masivo, Sofía y las vendedoras. En 0, cada cifra es «sin ese límite». La espera entre mensajes es al azar entre la mínima y la máxima, como lo haría una persona. Lo que no cabe queda programado y sale solo; no se pierde. La factura, el pago o la cotización que el cliente pidió en un chat vivo no espera (pero cuenta). Ahí mismo ves cuántos salieron en la última hora y hoy, cuántos pueden salir hoy y cuántos esperan su turno. Si lo apagas, lo que esperaba sale enseguida, como siempre. Solo Gerencia y los administradores lo cambian."
+  },
+  {
    "id": "juan-plantillas-oficiales",
    "categoria": "tienda",
    "grupo": "Juan (el asistente de los clientes)",

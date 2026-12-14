@@ -99,7 +99,31 @@ class ZaCasoLote(models.Model):
         horario = self.env['dcasa.juan.ajustes'].obtener().horario()
         ahora = fields.Datetime.now()
         usados = self.env['dcasa.za.cupo']._usados(RR.inicio_de_la_hora(ahora, horario))
-        return RR.plan_de_salidas(cantidad, ahora, ajustes.rafaga_por_hora, usados, horario, solo_horario_laboral=True)
+        plan = RR.plan_de_salidas(cantidad, ahora, self._za_limite_por_hora(ajustes), usados, horario,
+                                  solo_horario_laboral=True)
+        return self._za_plan_con_cupo_del_dia(plan, horario, ahora)
+
+    @api.model
+    def _za_plan_con_cupo_del_dia(self, plan, horario, ahora):
+        """Con el ritmo del WhatsApp de seguimiento encendido y un cupo por día (o su calentamiento), el plan no pone en
+        un día más de lo que ese día deja salir (hoy, descontando lo que ya salió y lo que espera en la fila)."""
+        juan = self.env['dcasa.juan.ajustes'].obtener()
+        if not plan or not juan.qr_ritmo_activo:
+            return plan
+        hoy = H.a_local(ahora, horario).date()
+        cupos = {hoy: self._za_cupo_del_ritmo_hoy(ahora)}
+        por_dia = {}
+        recortado = []
+        for hora, cuando in plan:
+            dia = H.a_local(cuando or ahora, horario).date()
+            if dia not in cupos:
+                cupos[dia] = juan._qr_ritmo_cupo(dia)
+            cupo = cupos[dia]
+            if cupo is not None and por_dia.get(dia, 0) >= cupo:
+                continue
+            por_dia[dia] = por_dia.get(dia, 0) + 1
+            recortado.append((hora, cuando))
+        return recortado
 
     @api.model
     def _za_puede_aprobar(self, lote, usuario, ajustes):
@@ -149,7 +173,7 @@ class ZaCasoLote(models.Model):
                      'por_hora': [{'hora': _iso(hora), 'hora_texto': H.texto_fecha_hora(hora, horario),
                                    'cantidad': n} for hora, n in sorted(por_hora.items())],
                      'sin_lugar': max(len(sin_enviar) - len(plan), 0) if ajustes.rafaga_por_hora else len(sin_enviar)},
-            'limite_por_hora': ajustes.rafaga_por_hora or None, 'puede_aprobar': puede,
+            'limite_por_hora': self._za_limite_por_hora(ajustes) or None, 'puede_aprobar': puede,
             'motivo_no_aprobar': '' if puede else por_que,
         }
 
@@ -168,7 +192,8 @@ class ZaCasoLote(models.Model):
             'lote': self._za_lote_como_dict(lote, usuario) if lote else None,
             'aviso': '' if lote else self.env._('Sofía todavía no armó la lista de hoy. La arma sola cada mañana; si '
                                                 'quieres, pídesela ahora.'),
-            'limite_por_hora': ajustes.rafaga_por_hora or None, 'puede_armar': not self._za_solo_agente(usuario),
+            'limite_por_hora': self._za_limite_por_hora(ajustes) or None,
+            'puede_armar': not self._za_solo_agente(usuario),
         }
 
     @api.model
@@ -359,7 +384,7 @@ class ZaCasoLote(models.Model):
         try:
             resultado = self._za_enviar_con_lugar(
                 linea.caso_id.id, linea.texto, _iso(cuando) if cuando else None, usuario, hora,
-                ajustes.rafaga_por_hora)
+                self._za_limite_por_hora(ajustes))
             if resultado is None:
                 return 'sin_lugar', None
             if resultado.get('ya_estaba'):

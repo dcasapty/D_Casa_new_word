@@ -178,6 +178,21 @@ class DcasaMensaje(models.Model):
     programado_para = fields.Datetime(
         'Se envía el', readonly=True, index='btree_not_null',
         help='Mensaje que una vendedora dejó programado: sale solo a esta hora (la revisión corre cada 5 minutos).')
+    # --- El ritmo del WhatsApp de seguimiento (2026-12-14, ``ritmo_qr.py`` y ``mensaje_ritmo.py``) ---
+    dcasa_ritmo_retenido = fields.Boolean(
+        'En fila por el ritmo del QR', readonly=True, copy=False,
+        help='Lo dejó «programado» el ritmo del WhatsApp de seguimiento (tope por hora, por día o la espera entre '
+             'mensajes): sale solo, en orden, cuando le toca. No es un error.')
+    dcasa_ritmo_salida = fields.Datetime(
+        'Turno del ritmo', readonly=True, copy=False, index='btree_not_null',
+        help='Cuándo el ritmo del WhatsApp de seguimiento le dio su turno de salida (cuenta para los topes).')
+    dcasa_ritmo_proxima = fields.Datetime(
+        'El siguiente sale desde', readonly=True, copy=False,
+        help='La espera al azar que dejó este mensaje: el siguiente por el QR no sale antes de esta hora.')
+    dcasa_ritmo_material = fields.Boolean(
+        'Material que pidió el cliente', readonly=True, copy=False,
+        help='Factura, pago, comprobante o cotización: cuenta para el ritmo del WhatsApp de seguimiento, pero en un '
+             'chat vivo no se frena.')
     intentos = fields.Integer(readonly=True)
     ultimo_intento = fields.Datetime(readonly=True)
     error_envio = fields.Char('Por qué no salió', readonly=True)
@@ -562,6 +577,8 @@ class DcasaMensaje(models.Model):
         ahora = fields.Datetime.now()
         vencidos = self.sudo().search([
             ('estado_envio', '=', 'programado'), ('programado_para', '<=', ahora),
+            # Lo que dejó en fila el ritmo del QR lo suelta su propio cron, de a uno (``mensaje_ritmo.py``).
+            ('dcasa_ritmo_retenido', '=', False),
         ], order='programado_para, id', limit=50)
         nuevos = self.browse()
         for mensaje in vencidos:

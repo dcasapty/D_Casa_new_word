@@ -13,6 +13,8 @@ from . import conversacion_panel, conversacion_panel_extra, conversacion_panel_c
 from . import seguimiento_qr
 # Avisar al equipo cuando el QR se cae o vuelve; poner al día un primer mensaje que «no se sabe si salió» (2026-12-11).
 from . import seguimiento_qr_caida, envio_conciliar
+# El ritmo del WhatsApp de seguimiento: topes por hora y por día, espera al azar y calentamiento (2026-12-14).
+from . import ritmo_qr, mensaje_ritmo
 from . import cliente_worker_panel, panel_juan, panel_reparto, telegram_consola
 # La serie día por día (o mes por mes) del Resumen, para el gráfico de barras (2026-12-11).
 from . import panel_serie

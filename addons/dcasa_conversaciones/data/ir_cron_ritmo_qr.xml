@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cada minuto: suelta, en orden y de a poco, lo que el ritmo del WhatsApp de seguimiento (QR) dejó en fila
+         (Ajustes de Juan › «Frenar el ritmo del WhatsApp de seguimiento», apagado de fábrica). Con el ritmo apagado
+         no hay fila: si quedó algo, sale como siempre. Nunca envía nada que no se haya escrito antes. -->
+    <record id="ir_cron_ritmo_qr" model="ir.cron">
+        <field name="name">Juan: soltar la fila del ritmo del WhatsApp de seguimiento (QR)</field>
+        <field name="model_id" ref="model_dcasa_mensaje"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_ritmo_qr()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>
