@@ -177,7 +177,7 @@ export class ZaRafaga extends Component {
                 s.enviadosAhora++;
             }
             s.ultimoEnvio = r.ya_estaba ? "Ese mensaje ya había salido: no se mandó otra vez."
-                : r.programado ? "Quedó programado." : "Enviado.";
+                : (r.programado ? "Quedó programado." : "Enviado.") + (r.aviso_guardia ? " " + r.aviso_guardia : "");
             this.za.cargarEsfuerzo();
             if (r.tanda && r.tanda.terminada && r.tanda.enviados >= r.tanda.maximo) {
                 s.resumen = { enviados: r.tanda.enviados, saltados: r.tanda.saltados, completa: true };

@@ -59,7 +59,7 @@ from odoo.exceptions import AccessError, UserError
 
 from . import reglas as R
 from .ajustes import es_agente, es_gerencia, es_persona
-from .conversacion import CLAVE_PROGRAMAR, MOTIVO_ZONA, ProgramadoPor
+from .conversacion import CLAVE_AVISOS_GUARDIA, CLAVE_PROGRAMAR, MOTIVO_ZONA, ProgramadoPor
 from .evento import CLAVE_ACCION_DE_BRIAN
 
 _logger = logging.getLogger(__name__)
@@ -439,7 +439,9 @@ class ZaCasoApi(models.Model):
     @api.model
     def za_enviar(self, caso_id, texto, programar_para=None):
         """Escribe al cliente por el QR (nunca por el WhatsApp oficial), con todos los frenos. Devuelve
-        ``{enviado, programado, programado_para, mensaje, conversacion_id, ya_estaba, caso}``."""
+        ``{enviado, programado, programado_para, mensaje, conversacion_id, ya_estaba, caso, aviso_guardia}``
+        (``aviso_guardia``: en palabras sencillas, si la guardia de salida le quitó algo al mensaje; si no,
+        ``None``)."""
         usuario = self._za_quien(escribe=True)
         return self._za_enviar(caso_id, texto, programar_para, usuario)
 
@@ -460,8 +462,11 @@ class ZaCasoApi(models.Model):
         cuando = Conversacion._hora_de_envio(programar_para) if programar_para else None
         caso = self._za_caso_para(caso_id, bloquear=True)
         contexto_de_brian = {CLAVE_ACCION_DE_BRIAN: brian_accion} if brian_accion else {}
+        # Lo que la guardia de salida le quite al mensaje se le dice a quien envió (``aviso_guardia``).
+        avisos_guardia = []
         # (el sudo conserva a ``usuario`` como autor)
-        caso = caso.with_user(usuario).sudo().with_context(**contexto_de_brian)
+        caso = caso.with_user(usuario).sudo().with_context(**contexto_de_brian,
+                                                           **{CLAVE_AVISOS_GUARDIA: avisos_guardia})
         env = caso.env
         Conversacion = env['dcasa.conversacion']
         if env['dcasa.za.ajustes'].obtener().pausada:
@@ -516,7 +521,8 @@ class ZaCasoApi(models.Model):
         caso.invalidate_recordset()
         # Es un texto libre de la Zona (cuenta para el tope de insistencias; la cotización, el pago y la factura no).
         env['dcasa.mensaje'].sudo().browse((resultado.get('mensaje') or {}).get('id')).exists()._za_marcar_libre()
-        resultado.update({'ya_estaba': False, 'caso': caso._za_fila(self._za_contacto_de(caso), usuario)})
+        resultado.update({'ya_estaba': False, 'caso': caso._za_fila(self._za_contacto_de(caso), usuario),
+                          'aviso_guardia': avisos_guardia[0] if avisos_guardia else None})
         return resultado
 
     @api.model

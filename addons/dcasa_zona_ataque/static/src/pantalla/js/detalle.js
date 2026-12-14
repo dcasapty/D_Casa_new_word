@@ -581,14 +581,16 @@ export class ZaDetalle extends Component {
             this.za.actualizarFila(r.caso);
         }
         const m = r.mensaje;
+        // Si la guardia de salida le quitó algo al mensaje, se dice junto al resultado (no solo en el libro).
+        const guardia = r.aviso_guardia ? " " + r.aviso_guardia : "";
         if (r.ya_estaba) {
             this.avisar("Ese mensaje ya había salido: no se mandó otra vez.");
         } else if (r.programado) {
-            this.avisar("Programado para " + fechaYHora(r.programado_para) + ".");
+            this.avisar("Programado para " + fechaYHora(r.programado_para) + "." + guardia);
         } else if (m?.estado_envio === "por_enviar") {
-            this.avisar("Quedó por enviar: se reintenta solo.");
+            this.avisar("Quedó por enviar: se reintenta solo." + guardia);
         } else {
-            this.avisar("Enviado.");
+            this.avisar("Enviado." + guardia);
         }
         if (m) {
             if (r.programado) {
