@@ -121,3 +121,19 @@ Mándame esa tabla para pasársela al equipo de programación.
    personas únicas al día) y el chequeo de stock y publicación antes de mandar la 5 o la 6.
 6. Encender y probar con **una** persona del equipo que le haya escrito al número oficial hace más de 24 horas
    (JUAN_CANALES.md, paso 9). Medir ventas por plantilla desde el primer día.
+
+## Lo que se hizo en Meta (2026-12-14, con Claude en Chrome)
+
+- **Las 6 plantillas, creadas y activas** en la cuenta «DCasa Pty (Odoo)» (ID 1313438470854835): idioma `es` (Spanish
+  sin país), categoría Marketing, «calidad pendiente». Meta no sugirió cambios. No había ninguna plantilla antes.
+- **Número +507 6026-1919:** conectado, calidad Alta, límite de 2,000 conversaciones únicas nuevas al día. El nombre
+  visible «DCasa Pty» estaba **rechazado** (Meta no dice por qué). Se mandó a revisión **«D'CASA Panamá»** (como sale en
+  dcasapty.com): queda «En revisión» y el número sigue funcionando. **Cuando Meta lo apruebe**, hay que volver a registrar
+  el número en la API en la nube (endpoint de registro) para que se aplique: se hace de noche y con cuidado, porque un
+  registro mal hecho deja al número oficial sin recibir mensajes.
+- **Verificación:** la cuenta de WhatsApp dice «Verificado»; el Centro de seguridad del portafolio muestra «SOCA CHORRERA
+  SA — Iniciar verificación». No se tocó.
+- Hay tarjeta activa (cargos de ~US$62 en el mes, de antes). No se vio el precio por plantilla de Marketing en Panamá:
+  sigue el estimado de US$0.085.
+- **Sigue (programación):** registrar las 6 en Odoo (1-3 «Aprobada», 4-6 y las 2 del piloto «Pausada»), tope diario y
+  chequeo de stock; todo apagado hasta las decisiones del dueño (tope de gasto y quién contesta).
