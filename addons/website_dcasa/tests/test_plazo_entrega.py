@@ -43,8 +43,21 @@ FRASE_EQUIPO = 'Nuestro equipo de ventas te contactará para coordinar la entreg
 SCSS = Path(__file__).resolve().parent.parent / 'static' / 'src' / 'scss' / 'plazo_entrega.scss'
 
 
+def sin_flete(prueba):
+    """Estas pruebas miran el plazo de una entrega a domicilio SIN flete. Con dcasa_ubicacion instalado, la compra web a
+    domicilio sin precio de la tabla lleva el flete y entonces no sale la frase genérica del plazo (2026-12-14): aquí se
+    apaga el flete para seguir probando el plazo solo. Sin dcasa_ubicacion no hace nada."""
+    pedido = type(prueba.env['sale.order'])
+    if hasattr(pedido, '_dcasa_flete_estado'):
+        prueba.startPatcher(patch.object(pedido, '_dcasa_flete_estado', return_value=''))
+
+
 class PlazoDatos:
     """Un sitio con las dos entregas de D'CASA y un mueble que se entrega (producto físico, no servicio)."""
+
+    def setUp(self):
+        super().setUp()
+        sin_flete(self)
 
     @classmethod
     def preparar_plazo(cls):

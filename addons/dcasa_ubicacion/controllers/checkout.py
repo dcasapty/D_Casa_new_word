@@ -209,6 +209,17 @@ class UbicacionCheckout(DcasaCheckout):
                             order._dcasa_flete_mensaje(motivo)))
         return errores
 
+    @route('/dcasa/flete/aceptar', type='jsonrpc', auth='public', website=True, methods=['POST'])
+    def dcasa_flete_aceptar(self, aceptado=False, **_kw):
+        """La casilla obligatoria del flete en el paso de entrega («Entiendo que la transportista me cobra aparte…»):
+        se guarda en el carrito de esta sesión con fecha y hora (models/flete.py). Sin ella, /shop/payment y el pago
+        no se abren."""
+        orden = request.cart
+        if not orden:
+            return {'ok': False}
+        orden._dcasa_flete_aceptar(aceptado is True)
+        return {'ok': True, 'aceptado': bool(orden.sudo().dcasa_flete_aceptado)}
+
     @route()
     def shop_address(self, partner_id=None, address_type='billing', use_delivery_as_billing=None, **query_params):
         # La invitada que vuelve atrás desde el paso siguiente llega a «/shop/address» sin nada: Odoo le abría una

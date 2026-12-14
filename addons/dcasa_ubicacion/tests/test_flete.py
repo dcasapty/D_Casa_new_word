@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from odoo import Command
 from odoo.exceptions import ValidationError
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 
 from ..models import flete
 from .common import CERCA, UbicacionCase
@@ -41,13 +41,15 @@ class TestFleteWeb(UbicacionCase):
         telefono = f'+507 6555-{self._numero:04d}'
         return self.env['res.partner'].create(dict({'name': 'Cliente flete', 'phone': telefono}, **valores))
 
-    def _carrito(self, carrier=None, cliente=None, web=True):
+    def _carrito(self, carrier=None, cliente=None, web=True, aceptado=True):
         orden = self.env['sale.order'].create({
             'partner_id': (cliente or self._cliente()).id,
             'website_id': self.sitio.id if web else False,
             'order_line': [Command.create({'product_id': self.producto.id, 'product_uom_qty': 1})],
         })
         orden._set_delivery_method(carrier or self.domicilio)
+        if aceptado:
+            orden._dcasa_flete_aceptar(True)            # la casilla del paso de entrega (ver test_la_casilla_...)
         return orden
 
     def _envio(self, orden):
@@ -63,8 +65,12 @@ class TestFleteWeb(UbicacionCase):
     def test_el_ajuste_viene_en_cinco_dolares_y_con_la_frase_del_transporte(self):
         nuevo = self.env['website'].create({'name': 'Sitio nuevo flete'})
         self.assertEqual(nuevo.dcasa_flete_transporte, 5.0, 'la cifra del dueño (2026-12-14)')
-        self.assertIn('entre $5 y $15 aproximadamente', nuevo.dcasa_flete_texto_transporte)
-        self.assertIn('aparte', nuevo.dcasa_flete_texto_transporte)
+        self.assertEqual(nuevo.dcasa_flete_texto_transporte,
+                         'La transportista te cobra aparte el tramo a tu ciudad: aprox. $5 a $15.')
+        self.assertEqual(nuevo.dcasa_flete_texto_que, 'lo llevamos a Ferguson u otra transportista.')
+        self.assertEqual(nuevo.dcasa_flete_texto_casilla,
+                         'Entiendo que la transportista me cobra aparte el envío hasta mi ciudad.')
+        self.assertEqual(nuevo.dcasa_flete_texto_resumen, 'El tramo a tu ciudad lo pagas aparte (aprox. $5–$15).')
         ajustes = self.env['res.config.settings'].create({'dcasa_flete_transporte': 7.5})
         ajustes.execute()
         self.assertEqual(self.sitio.dcasa_flete_transporte, 7.5)
@@ -255,31 +261,77 @@ class TestFleteWeb(UbicacionCase):
         orden = self._carrito(self.retiro, cliente=cliente)
         self.assertTrue(orden._dcasa_destino_darien())
 
-    # ------------------------------------------------------------------ el texto del despacho (hora de Panamá)
+    # ------------------------------------------------------------------ la casilla obligatoria
+    def test_la_casilla_es_obligatoria_en_el_servidor(self):
+        orden = self._carrito(aceptado=False)
+        self.assertFalse(orden.dcasa_flete_aceptado)
+        self.assertEqual(orden._dcasa_flete_bloqueo(), 'sin_aceptar')
+        self.assertIn('Entiendo que la transportista me cobra aparte', orden._dcasa_flete_mensaje('sin_aceptar'))
+        with self.assertRaises(ValidationError):
+            orden._check_cart_is_ready_to_be_paid()              # /shop/payment/transaction (Tilopay incluido)
+        with self.assertRaises(ValidationError):
+            self._transaccion(orden)                             # enlace de pago, Mi cuenta, portal
+        orden._dcasa_flete_aceptar(True)
+        self.assertTrue(orden.dcasa_flete_aceptado, 'queda con fecha y hora en la orden')
+        self.assertEqual(orden._dcasa_flete_bloqueo(), '')
+        tx = self._transaccion(orden)
+        orden._dcasa_flete_aceptar(False)                        # la desmarca con el pago ya abierto
+        tx._set_pending()
+        tx._set_done()
+        self.assertEqual(tx.state, 'done', 'un pago en curso no se toca')
+        # Con retiro o con un envío calculado no hace falta.
+        self._transaccion(self._carrito(self.retiro, aceptado=False))
+        # Confirmada, no se le pide nada.
+        confirmada = self._carrito(aceptado=False)
+        confirmada.action_confirm()
+        self.assertEqual(confirmada._dcasa_flete_bloqueo(), '')
+
+    def test_la_casilla_no_cambia_una_venta_confirmada(self):
+        orden = self._carrito(aceptado=False)
+        orden._dcasa_flete_aceptar(True)
+        self.assertTrue(orden.dcasa_flete_aceptado)
+        orden._dcasa_flete_aceptar(False)
+        self.assertFalse(orden.dcasa_flete_aceptado)
+        orden.action_confirm()
+        orden._dcasa_flete_aceptar(True)
+        self.assertFalse(orden.dcasa_flete_aceptado, 'una venta confirmada no se cambia')
+        vista = self.env.ref('dcasa_ubicacion.view_order_form_flete')
+        self.assertIn('dcasa_flete_aceptado', vista.arch_db, 'el equipo la ve en la orden')
+
+    # ------------------------------------------------------------------ los textos cortos (hora de Panamá)
     def test_el_texto_de_despacho_va_con_la_hora_de_panama(self):
         orden = self._carrito()
         # 16:30 UTC = 11:30 a. m. en Panamá; 17:30 UTC = 12:30 p. m. (en UTC las dos serían «después de las 12»).
         antes, despues = datetime(2026, 12, 14, 16, 30), datetime(2026, 12, 14, 17, 30)
-        self.assertIn('antes de las 12 del mediodía', orden._dcasa_flete_despacho_texto(antes))
-        self.assertIn('hoy mismo', orden._dcasa_flete_despacho_texto(antes))
-        self.assertIn('mañana', orden._dcasa_flete_despacho_texto(despues))
-        self.assertIn('lo más probable', orden._dcasa_flete_despacho_texto(despues))
+        self.assertEqual(orden._dcasa_flete_despacho_texto(antes), 'Antes de las 12 m.: sale hoy (lo más probable).')
+        self.assertEqual(orden._dcasa_flete_despacho_texto(despues),
+                         'Después de las 12 m.: sale mañana (lo más probable).')
+        textos = orden._dcasa_flete_textos(antes)
+        self.assertEqual(str(textos['que']), '<strong>$5</strong>: lo llevamos a Ferguson u otra transportista.')
+        self.assertEqual(str(textos['transporte']),
+                         'La transportista te cobra aparte el tramo a tu ciudad: aprox. <strong>$5 a $15</strong>.')
+        self.sitio.dcasa_flete_texto_antes = ''                    # vacío = no sale
+        self.assertEqual(orden._dcasa_flete_despacho_texto(antes), '')
+        self.sitio.dcasa_flete_texto_casilla = ''                  # la casilla nunca queda sin texto
+        self.assertEqual(orden._dcasa_flete_textos(antes)['casilla'], flete.CASILLA_DE_FABRICA)
         orden.action_confirm()
-        orden.date_order = antes
-        self.assertEqual(orden._dcasa_flete_despacho_texto(datetime(2026, 12, 14, 20, 0)),
-                         'Compraste antes de las 12 del mediodía: lo más probable es que tu pedido salga hoy mismo '
-                         'hacia la empresa de transporte.')
-        orden.date_order = despues
-        self.assertEqual(orden._dcasa_flete_despacho_texto(datetime(2026, 12, 14, 20, 0)),
-                         'Compraste después de las 12 del mediodía: lo más probable es que tu pedido salga mañana '
-                         'hacia la empresa de transporte.')
-        self.assertIn('al día siguiente de tu compra',
-                      orden._dcasa_flete_despacho_texto(datetime(2026, 12, 17, 20, 0)), 'leído días después')
-        # Pago, confirmación y correo: su propio bloque (el plazo de website_dcasa no cambia).
-        compra = orden._dcasa_flete_texto_compra()
-        self.assertIn('empresa de transporte', compra)
-        self.assertIn('entre $5 y $15 aproximadamente', compra)
-        self.assertNotIn('empresa de transporte', orden._dcasa_plazo_entrega_texto())
+        self.assertEqual(orden._dcasa_flete_despacho_texto(despues), '', 'ya comprada, la hora no se repite')
+        # Pago, confirmación y correo: dos líneas cortas.
+        compra = str(orden._dcasa_flete_texto_compra())
+        self.assertEqual(compra, 'Flete <strong>$5</strong> hasta la transportista.<br/>El tramo a tu ciudad lo '
+                                 'pagas aparte (aprox. <strong>$5–$15</strong>).')
+
+    def test_con_flete_no_sale_la_frase_generica_del_plazo(self):
+        self.sitio.dcasa_plazo_entrega = 'Tu pedido sale en máximo 1 o 2 días, según la demanda.'
+        orden = self._carrito()
+        self.assertEqual(orden._dcasa_plazo_entrega_texto(), '', 'con flete es redundante')
+        cliente = self._cliente()
+        cliente._dcasa_poner_ubicacion(*CERCA, 'gps', precision=8, referencia='Casa 3', confirmada=True)
+        calculado = self._carrito(cliente=cliente)
+        self.assertIn('máximo 1 o 2 días', calculado._dcasa_plazo_entrega_texto(), 'con envío calculado, igual')
+        html = self._entregas(orden)
+        opcion = html.split('Envío a provincia')[1].split('</li>', maxsplit=1)[0]
+        self.assertNotIn('máximo 1 o 2 días', opcion)
 
     def test_el_correo_de_confirmacion_lleva_el_flete(self):
         plantilla = self.env.ref('sale.mail_template_sale_confirmation')
@@ -288,42 +340,47 @@ class TestFleteWeb(UbicacionCase):
         orden = self._carrito()
         orden.action_confirm()
         cuerpo = plantilla._render_field('body_html', orden.ids)[orden.id]
-        self.assertIn('Flete hasta la empresa de transporte', cuerpo)
-        self.assertIn('lo más probable', cuerpo)
+        self.assertIn('hasta la transportista.', cuerpo)
+        self.assertIn('lo pagas aparte', cuerpo)
+        self.assertNotIn('lo más probable', cuerpo, 'corto: sin la hora')
         retiro = self._carrito(self.retiro)
         retiro.action_confirm()
-        self.assertNotIn('Flete hasta la empresa de transporte',
-                         plantilla._render_field('body_html', retiro.ids)[retiro.id])
+        self.assertNotIn('hasta la transportista', plantilla._render_field('body_html', retiro.ids)[retiro.id])
 
     def test_el_texto_nunca_lanza_un_error(self):
         orden = self._carrito()
         with patch.object(type(orden), '_dcasa_flete_cobra', side_effect=ValueError('prueba')), \
                 self.assertLogs('odoo.addons.dcasa_ubicacion.models.flete', level='WARNING'):
             self.assertEqual(orden._dcasa_flete_despacho_texto(), '')
+            self.assertEqual(orden._dcasa_flete_texto_compra(), '')
 
-    def test_el_checkout_muestra_el_flete_y_no_por_cotizar(self):
-        orden = self._carrito()
-        html = str(self.env['ir.ui.view']._render_template('website_sale.delivery_form', {
+    def _entregas(self, orden):
+        return str(self.env['ir.ui.view']._render_template('website_sale.delivery_form', {
             'delivery_methods': orden._get_delivery_methods(), 'selected_dm_id': orden.carrier_id.id,
             'order': orden, 'website_sale_order': orden, 'website': self.sitio}))
-        self.assertIn('flete hasta la empresa de transporte', html)
-        self.assertIn('El flete cubre llevar tu pedido desde la tienda hasta la empresa de transporte', html)
-        self.assertIn('entre $5 y $15 aproximadamente', html)
-        self.assertIn('o_dcasa_flete_despacho', html)
-        opcion = html.split('flete hasta la empresa de transporte')[1].split('</li>', maxsplit=1)[0]
+
+    def test_el_checkout_muestra_el_flete_corto_y_la_casilla(self):
+        orden = self._carrito(aceptado=False)
+        html = self._entregas(orden)
+        self.assertIn('Envío a provincia', html)
+        opcion = html.split('Envío a provincia')[1].split('</li>', maxsplit=1)[0]
         self.assertNotIn('o_dcasa_por_cotizar', opcion)
-        # Con «Retiro en tienda» elegido, la opción de domicilio ya dice el flete (antes de elegirla).
+        self.assertIn('o_dcasa_flete_sufijo', opcion)                      # «$5.00 flete»
+        self.assertEqual(opcion.count('o_dcasa_flete_linea'), 3, 'máximo 3 líneas cortas')
+        self.assertIn('<strong>$5</strong>: lo llevamos a Ferguson u otra transportista.', opcion)
+        self.assertIn('<strong>$5 a $15</strong>', opcion)
+        self.assertIn('name="o_dcasa_flete_casilla"', opcion)
+        self.assertNotIn('checked', opcion.split('name="o_dcasa_flete_casilla"')[1].split('>')[0])
+        orden._dcasa_flete_aceptar(True)
+        marcada = self._entregas(orden).split('name="o_dcasa_flete_casilla"')[1].split('>')[0]
+        self.assertIn('checked', marcada, 'vuelve marcada si ya la marcó')
+        # Con «Retiro en tienda» elegido, la opción de provincia ya lo dice (antes de elegirla).
         orden._set_delivery_method(self.retiro)
-        html_retiro = str(self.env['ir.ui.view']._render_template('website_sale.delivery_form', {
-            'delivery_methods': orden._get_delivery_methods(), 'selected_dm_id': orden.carrier_id.id,
-            'order': orden, 'website_sale_order': orden, 'website': self.sitio}))
-        self.assertIn('flete hasta la empresa de transporte', html_retiro)
+        self.assertIn('Envío a provincia', self._entregas(orden))
         self.assertEqual(orden._dcasa_flete_despacho_texto(), '', 'con retiro, el pedido no habla de flete')
         orden._set_delivery_method(self.domicilio)
         self.sitio.dcasa_flete_transporte = 0
-        html = str(self.env['ir.ui.view']._render_template('website_sale.delivery_form', {
-            'delivery_methods': orden._get_delivery_methods(), 'selected_dm_id': orden.carrier_id.id,
-            'order': orden, 'website_sale_order': orden, 'website': self.sitio}))
+        html = self._entregas(orden)
         self.assertIn('o_dcasa_flete_aviso', html)
         self.assertIn('Retiro en tienda', html)
 
@@ -345,3 +402,103 @@ class TestFleteWeb(UbicacionCase):
         de_envio = self.env['account.move']._dcasa_lineas_de_envio(factura.line_ids)
         self.assertEqual(de_envio.sale_line_ids, linea, 'para la comisión y la meta, el flete es envío, no venta')
         self.assertTrue(de_envio.dcasa_envio_por_pagar)
+
+
+@tagged('post_install', '-at_install')
+class TestFleteCasillaHttp(HttpCase):
+    """La casilla del paso de entrega se guarda en el carrito de la sesión (/dcasa/flete/aceptar)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env['website']._dcasa_entregas()
+        cls.domicilio = cls.env['delivery.carrier'].sudo().search(
+            [('dcasa_por_cotizar', '=', True), ('is_published', '=', True)], limit=1)
+        cls.producto = cls.env['product.product'].create({'name': 'Cama casilla flete', 'list_price': 90,
+                                                          'type': 'consu', 'sale_ok': True, 'is_published': True})
+
+    def test_la_casilla_se_guarda_en_el_carrito_de_la_sesion(self):
+        self.authenticate(None, None)
+        self.assertEqual(self.make_jsonrpc_request('/dcasa/flete/aceptar', {'aceptado': True}), {'ok': False},
+                         'sin carrito no hay nada que guardar')
+        self.make_jsonrpc_request('/shop/cart/add', {'product_template_id': self.producto.product_tmpl_id.id,
+                                                     'product_id': self.producto.id, 'quantity': 1})
+        orden = self.env['sale.order'].search([('order_line.product_id', '=', self.producto.id)], limit=1)
+        orden.sudo()._set_delivery_method(self.domicilio)
+        self.assertEqual(orden._dcasa_flete_bloqueo(), 'sin_aceptar')
+        r = self.make_jsonrpc_request('/dcasa/flete/aceptar', {'aceptado': True})
+        self.assertEqual(r, {'ok': True, 'aceptado': True})
+        self.assertTrue(orden.dcasa_flete_aceptado)
+        self.assertEqual(orden._dcasa_flete_bloqueo(), '')
+        r = self.make_jsonrpc_request('/dcasa/flete/aceptar', {'aceptado': 'true'})
+        self.assertEqual(r, {'ok': True, 'aceptado': False}, 'solo un sí de verdad (booleano)')
+
+
+@tagged('post_install', '-at_install')
+class TestCoordinarYFactura(TestFleteWeb):
+    """Después de pagar: «Coordinar mi entrega por WhatsApp» (website_dcasa/models/coordinar_entrega.py) y el
+    comprobante (el PDF del pedido) con el flete pagado dentro del total (el dueño, 2026-12-14)."""
+
+    def _pagar(self, orden):
+        tx = self._transaccion(orden)
+        tx._set_done()
+        tx._post_process()
+        self.assertEqual(orden.state, 'sale')
+        return tx
+
+    def test_con_flete_el_boton_nombra_la_transportista_y_el_comprobante_dice_el_flete_pagado(self):
+        orden = self._carrito(cliente=self._cliente(city='Chitré'))
+        self.assertEqual(orden._dcasa_coordinar_entrega(), {}, 'sin pagar, no')
+        self.assertEqual(orden._dcasa_comprobante_url(), '')
+        tx = self._pagar(orden)
+        coordinar = orden._dcasa_coordinar_entrega()
+        self.assertEqual(coordinar['boton'], 'Coordinar mi entrega por WhatsApp')
+        self.assertEqual(coordinar['mensaje'], f"Hola D'CASA, compré por la web el pedido {orden.name} y ya pagué. "
+                                               "Quiero coordinar la entrega a Chitré con la transportista.")
+        self.assertTrue(coordinar['url'])
+        # El comprobante (el PDF del pedido): enlace con su llave, y el pago dice que el flete va pagado dentro.
+        url = orden._dcasa_comprobante_url()
+        self.assertIn(f'/my/orders/{orden.id}', url)
+        self.assertIn('report_type=pdf', url)
+        self.assertIn('access_token', url)
+        datos = dict(orden._dcasa_datos())
+        flete_linea = orden._dcasa_flete_linea()
+        self.assertEqual(datos['Pagado'], f'{flete.dinero_corto(tx.amount)} (incluye el flete de '
+                                          f'{flete.dinero_corto(flete_linea.price_total)})')
+        self.assertEqual(tx.amount, orden.amount_total, 'el total pagado incluye el flete')
+        html = self.env['ir.actions.report']._render_qweb_html('sale.action_report_saleorder', orden.ids)[0]
+        self.assertIn('incluye el flete de', html.decode())
+        self.assertIn('Flete hasta la empresa de transporte', html.decode(), 'el flete sale en el comprobante')
+        self.assertFalse(orden.invoice_ids, 'nada de factura automática')
+
+    def test_con_retiro_el_boton_coordina_el_retiro(self):
+        orden = self._carrito(self.retiro)
+        self._pagar(orden)
+        coordinar = orden._dcasa_coordinar_entrega()
+        self.assertEqual(coordinar['boton'], 'Coordinar mi retiro por WhatsApp')
+        self.assertTrue(coordinar['mensaje'].endswith('Quiero coordinar el retiro en la tienda.'))
+
+    def test_con_envio_calculado_no_habla_de_transportista(self):
+        cliente = self._cliente()
+        cliente._dcasa_poner_ubicacion(*CERCA, 'gps', precision=8, referencia='Casa 3', confirmada=True)
+        cliente.city = 'La Chorrera'
+        orden = self._carrito(cliente=cliente)
+        self._pagar(orden)
+        mensaje = orden._dcasa_coordinar_entrega()['mensaje']
+        self.assertIn('Quiero coordinar la entrega a La Chorrera', mensaje)
+        self.assertNotIn('transportista', mensaje)
+
+    def test_una_cotizacion_que_no_es_de_la_web_no_lleva_boton(self):
+        orden = self._carrito(web=False)
+        orden.action_confirm()
+        self.assertEqual(orden._dcasa_coordinar_entrega(), {})
+
+    def test_mi_cuenta_trae_el_boton(self):
+        if 'dcasa.mi.cuenta' not in self.env:
+            self.skipTest('dcasa_mi_cuenta no está instalado')
+        orden = self._carrito(cliente=self._cliente(city='Chitré'))
+        self._pagar(orden)
+        resumen = self.env['dcasa.mi.cuenta']._mc_resumen_pedido(orden, self.sitio, tienda=True)
+        self.assertEqual(resumen['coordinar']['boton'], 'Coordinar mi entrega por WhatsApp')
+        self.assertTrue(resumen['pdf'], 'el comprobante se descarga desde Mi cuenta')
+        self.assertEqual(resumen['plazo_entrega'], '', 'con flete, sin la frase genérica del plazo')

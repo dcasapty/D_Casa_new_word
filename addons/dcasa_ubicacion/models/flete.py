@@ -31,9 +31,11 @@ en la tienda: ahí no se le cobra.» Y: «NO se envía a Darién».
   mezcla con el plazo de website_dcasa (su ajuste vacío sigue sin decir nada). Nunca lanza un error.
 """
 import logging
+import re
 import unicodedata
 
 import pytz
+from markupsafe import Markup, escape
 from psycopg2.extras import Json
 
 from odoo import api, fields, models
@@ -48,10 +50,19 @@ HORA_DE_CORTE = 12      # las 12 del mediodía, hora de Panamá (el dueño, 2026
 
 # El dueño, 2026-12-14: «el flete hasta la empresa de transporte es $5.00». Gerencia lo cambia en Ajustes › Sitio web.
 FLETE_DE_FABRICA = 5.0
-# El dueño, 2026-12-14: lo que cobra la empresa de transporte hasta el destino «suele estar entre $5 y $15
-# aproximadamente». No hay certeza de que se cobre al recibir: se dice «aparte».
-TRANSPORTE_DE_FABRICA = ('El envío desde la empresa de transporte hasta tu destino lo cobra esa empresa aparte; '
-                         'suele estar entre $5 y $15 aproximadamente.')
+# Los textos cortos del flete (el dueño, 2026-12-14: «demasiado texto y la gente no lee»; corto y asertivo). Cada uno es
+# un ajuste del sitio (vacío = no sale). Lo que cobra la transportista «suele estar entre $5 y $15 aproximadamente»; no
+# hay certeza de que se cobre al recibir: se dice «aparte».
+QUE_DE_FABRICA = 'lo llevamos a Ferguson u otra transportista.'
+TRANSPORTE_DE_FABRICA = 'La transportista te cobra aparte el tramo a tu ciudad: aprox. $5 a $15.'
+ANTES_DE_FABRICA = 'Antes de las 12 m.: sale hoy (lo más probable).'
+DESPUES_DE_FABRICA = 'Después de las 12 m.: sale mañana (lo más probable).'
+RESUMEN_DE_FABRICA = 'El tramo a tu ciudad lo pagas aparte (aprox. $5–$15).'
+# La casilla es obligatoria: si el ajuste queda vacío, sale la frase de fábrica (no se puede esconder).
+CASILLA_DE_FABRICA = 'Entiendo que la transportista me cobra aparte el envío hasta mi ciudad.'
+
+# Las cifras en dólares (y los rangos «$5 a $15», «$5–$15») van en negrita.
+CIFRA = re.compile(r'\$\s?\d+(?:[.,]\d{1,2})?(?:\s*(?:a|–|-|y)\s*\$\s?\d+(?:[.,]\d{1,2})?)?')
 
 # Darién y la comarca Emberá-Wounaan (dentro de esa zona), por provincia o distrito; sin acentos y en minúscula.
 # Guna Yala no: el dueño solo dijo Darién.
@@ -63,10 +74,20 @@ ESTADOS_ABIERTOS = ('draft', 'sent')
 BLOQUE_FLETE_EN_CORREO = (
     '<t t-set="dcasa_flete" t-value="object._dcasa_flete_texto_compra()"/>'
     '<t t-if="dcasa_flete"><br/>'
-    '<span style="font-weight:bold;color:#1340B1;">Flete hasta la empresa de transporte</span><br/>'
-    '<span style="white-space:pre-line;" t-out="dcasa_flete"/>'
+    '<span style="color:#0B1F4D;" t-out="dcasa_flete"/>'
     '<br/></t>\n        ')
 MARCA_FLETE_EN_CORREO = '_dcasa_flete_texto_compra'
+
+
+def con_cifras_en_negrita(texto):
+    """``texto`` (escapado) con las cifras en dólares en negrita."""
+    return Markup(CIFRA.sub(lambda m: f'<strong>{m.group(0)}</strong>', str(escape(texto or ''))))
+
+
+def dinero_corto(monto):
+    """``$5`` o ``$5.50`` (sin centavos si es entero)."""
+    monto = float(monto or 0.0)
+    return f'${monto:.0f}' if monto == int(monto) else f'${monto:.2f}'
 
 
 def _sin_acentos(texto):
@@ -129,24 +150,49 @@ class Website(models.Model):
              'calcula (lejos, sin punto en el mapa o «cotizar aparte»): llevar su pedido desde la tienda hasta '
              'Ferguson u otra empresa de transporte. En 0 no se puede pagar esa entrega: solo «Retiro en tienda» o '
              'escribirnos. Con «Retiro en tienda» nunca se cobra.')
-    dcasa_flete_texto_transporte = fields.Text(
-        'Lo que cobra la empresa de transporte', default=TRANSPORTE_DE_FABRICA,
-        help='La frase que lee el cliente junto al flete. Déjala vacía para no mostrarla.')
+    dcasa_flete_texto_que = fields.Char(
+        'Flete: qué cubre', default=QUE_DE_FABRICA, translate=False,
+        help='Va después del monto («$5: …»), en el paso de entrega. Vacío = no sale.')
+    dcasa_flete_texto_transporte = fields.Char(
+        'Flete: lo que cobra la transportista', default=TRANSPORTE_DE_FABRICA,
+        help='En el paso de entrega; las cifras salen en negrita. Vacío = no sale.')
+    dcasa_flete_texto_antes = fields.Char(
+        'Flete: antes de las 12 m.', default=ANTES_DE_FABRICA,
+        help='En el paso de entrega si es antes de las 12 del mediodía (hora de Panamá). Vacío = no sale.')
+    dcasa_flete_texto_despues = fields.Char(
+        'Flete: después de las 12 m.', default=DESPUES_DE_FABRICA,
+        help='En el paso de entrega si ya pasaron las 12 del mediodía (hora de Panamá). Vacío = no sale.')
+    dcasa_flete_texto_casilla = fields.Char(
+        'Flete: casilla obligatoria', default=CASILLA_DE_FABRICA,
+        help='La casilla que el cliente marca antes de pagar. Es obligatoria: vacía, sale la frase de fábrica.')
+    dcasa_flete_texto_resumen = fields.Char(
+        'Flete: pago, confirmación y correo', default=RESUMEN_DE_FABRICA,
+        help='Segunda línea del recuadro del pago, la confirmación y el correo (la primera es «Flete $5 hasta la '
+             'transportista.»). Vacío = no sale.')
 
     def _dcasa_flete_monto(self):
         self.ensure_one()
         return max(self.dcasa_flete_transporte or 0.0, 0.0)
 
-    def _dcasa_flete_texto_transporte(self):
+    def _dcasa_flete_texto(self, campo):
+        """El texto del ajuste ``campo``, limpio (``''`` si está vacío: no sale); la casilla, nunca vacía."""
         self.ensure_one()
-        return (self.dcasa_flete_texto_transporte or '').strip()
+        texto = (self[campo] or '').strip()
+        if not texto and campo == 'dcasa_flete_texto_casilla':
+            return CASILLA_DE_FABRICA
+        return texto
 
 
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
 
     dcasa_flete_transporte = fields.Float(related='website_id.dcasa_flete_transporte', readonly=False)
-    dcasa_flete_texto_transporte = fields.Text(related='website_id.dcasa_flete_texto_transporte', readonly=False)
+    dcasa_flete_texto_que = fields.Char(related='website_id.dcasa_flete_texto_que', readonly=False)
+    dcasa_flete_texto_transporte = fields.Char(related='website_id.dcasa_flete_texto_transporte', readonly=False)
+    dcasa_flete_texto_antes = fields.Char(related='website_id.dcasa_flete_texto_antes', readonly=False)
+    dcasa_flete_texto_despues = fields.Char(related='website_id.dcasa_flete_texto_despues', readonly=False)
+    dcasa_flete_texto_casilla = fields.Char(related='website_id.dcasa_flete_texto_casilla', readonly=False)
+    dcasa_flete_texto_resumen = fields.Char(related='website_id.dcasa_flete_texto_resumen', readonly=False)
 
 
 class DeliveryCarrier(models.Model):
@@ -197,6 +243,11 @@ class SaleOrderLine(models.Model):
 
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
+
+    dcasa_flete_aceptado = fields.Datetime(
+        'Aceptó el flete', readonly=True, copy=False,
+        help='Cuándo marcó el cliente, en la tienda web, «Entiendo que la transportista me cobra aparte el envío hasta '
+             'mi ciudad.». Sin marcarla no se puede pagar una compra con flete.')
 
     # ------------------------------------------------------------------ cuándo
     def _dcasa_destino_darien(self):
@@ -306,6 +357,8 @@ class SaleOrder(models.Model):
                 lambda ln: ln.is_delivery and not ln.dcasa_promocion_envio_id and not ln.display_type)
             if orden.currency_id.compare_amounts(sum(envio.mapped('price_unit')), 0) <= 0:
                 return 'falta_flete'
+        if orden._dcasa_flete_linea() and not orden.dcasa_flete_aceptado:
+            return 'sin_aceptar'        # la casilla obligatoria del paso de entrega (el dueño, 2026-12-14)
         return ''
 
     def _dcasa_flete_bloqueo_de_la_tienda(self):
@@ -328,6 +381,11 @@ class SaleOrder(models.Model):
         if motivo == 'darien':
             return self.env._('Por ahora no hacemos entregas a Darién. Puedes elegir «Retiro en tienda» (La Chorrera) '
                               'o escribirnos por WhatsApp.')
+        if motivo == 'sin_aceptar':
+            casilla = self.sudo().website_id._dcasa_flete_texto('dcasa_flete_texto_casilla') if self.website_id \
+                else CASILLA_DE_FABRICA
+            return self.env._('Para pagar el envío a provincia, vuelve al paso de entrega y marca la casilla «%s» '
+                              'o elige «Retiro en tienda».', casilla)
         if motivo == 'falta_flete':
             return self.env._('A tu pedido le falta el flete hasta la empresa de transporte. Vuelve al paso de entrega '
                               'para que se sume, elige «Retiro en tienda» o escríbenos por WhatsApp.')
@@ -371,68 +429,101 @@ class SaleOrder(models.Model):
         return self._dcasa_flete_estado(carrier) == 'flete'
 
     def _dcasa_flete_despacho_texto(self, ahora=None, carrier=None):
-        """La frase de cuándo sale hacia la empresa de transporte, con la hora de Panamá, o ``''`` si no lleva flete.
-
-        En el carrito (todavía no compró), en condicional con la hora de ahora. Ya comprada, con la hora de la compra
-        (``date_order``): «hoy mismo» / «mañana» si se lee el mismo día; si no, «el mismo día de tu compra» / «al día
-        siguiente de tu compra». Nunca lanza un error."""
+        """La línea de cuándo sale (hora de Panamá): solo en el carrito, solo la que aplica ahora («Antes de las 12 m.:
+        sale hoy…» / «Después de las 12 m.: sale mañana…», ajustes del sitio), o ``''`` (sin flete, ya comprada o el
+        ajuste vacío). Nunca lanza un error."""
         try:
             self.ensure_one()
             orden = self.sudo()
-            if not orden.website_id or not orden._dcasa_flete_cobra(carrier):
+            if not orden.website_id or orden.state not in ESTADOS_ABIERTOS or not orden._dcasa_flete_cobra(carrier):
                 return ''
-            ahora_pa = hora_panama(ahora)
-            if orden.state in ESTADOS_ABIERTOS:
-                if ahora_pa.hour < HORA_DE_CORTE:
-                    return self.env._('Si compras antes de las 12 del mediodía, lo más probable es que tu pedido salga '
-                                      'hoy mismo hacia la empresa de transporte.')
-                return self.env._('Como ya pasaron las 12 del mediodía, si compras ahora lo más probable es que tu '
-                                  'pedido salga mañana hacia la empresa de transporte.')
-            compra_pa = hora_panama(orden.date_order or ahora)
-            mismo_dia = compra_pa.date() == ahora_pa.date()
-            if compra_pa.hour < HORA_DE_CORTE:
-                cuando = self.env._('hoy mismo') if mismo_dia else self.env._('el mismo día de tu compra')
-                return self.env._('Compraste antes de las 12 del mediodía: lo más probable es que tu pedido salga '
-                                  '%s hacia la empresa de transporte.', cuando)
-            cuando = self.env._('mañana') if mismo_dia else self.env._('al día siguiente de tu compra')
-            return self.env._('Compraste después de las 12 del mediodía: lo más probable es que tu pedido salga %s '
-                              'hacia la empresa de transporte.', cuando)
+            antes = hora_panama(ahora).hour < HORA_DE_CORTE
+            campo = 'dcasa_flete_texto_antes' if antes else 'dcasa_flete_texto_despues'
+            return orden.website_id._dcasa_flete_texto(campo)
         except Exception:  # noqa: BLE001 - nunca tumba una compra, un pago ni un correo
             _logger.warning('Flete: no se pudo armar el texto de despacho.', exc_info=True)
             return ''
 
     def _dcasa_flete_textos(self, ahora=None, carrier=None):
-        """``{'flete', 'monto', 'transporte', 'despacho'}`` si la compra lleva flete con la entrega ``carrier`` (por
-        defecto, la del pedido; en el checkout, cada opción de la lista aunque no esté elegida), o ``{}``. Nunca lanza
-        un error."""
+        """Las líneas cortas del paso de entrega si la compra lleva flete con la entrega ``carrier`` (por defecto, la
+        del pedido; en el checkout, cada opción de la lista aunque no esté elegida), o ``{}``:
+        ``{'monto', 'que', 'transporte', 'despacho', 'casilla'}`` (``que`` y ``transporte`` con las cifras en negrita;
+        vacías si su ajuste está vacío). Nunca lanza un error."""
         try:
             self.ensure_one()
             orden = self.sudo()
             if not orden.website_id or not orden._dcasa_flete_cobra(carrier):
                 return {}
+            sitio = orden.website_id
+            monto = orden._dcasa_flete_monto()
+            que = sitio._dcasa_flete_texto('dcasa_flete_texto_que')
             return {
-                'flete': self.env._('El flete cubre llevar tu pedido desde la tienda hasta la empresa de transporte '
-                                    '(Ferguson u otra) que lo lleva a tu ciudad.'),
-                'monto': orden._dcasa_flete_monto(),
-                'transporte': orden.website_id._dcasa_flete_texto_transporte(),
+                'monto': monto,
+                'que': con_cifras_en_negrita(f'{dinero_corto(monto)}: {que}') if que else '',
+                'transporte': con_cifras_en_negrita(sitio._dcasa_flete_texto('dcasa_flete_texto_transporte')),
                 'despacho': orden._dcasa_flete_despacho_texto(ahora, carrier),
+                'casilla': sitio._dcasa_flete_texto('dcasa_flete_texto_casilla'),
             }
         except Exception:  # noqa: BLE001
             _logger.warning('Flete: no se pudieron armar los textos del checkout.', exc_info=True)
             return {}
 
     def _dcasa_flete_texto_compra(self):
-        """Lo que se dice del flete en el pago, la confirmación y el correo de confirmación: qué cubre, lo que cobra
-        aparte la empresa de transporte y cuándo sale hacia ella (un renglón cada cosa), o ``''`` si la compra no lleva
-        flete. Nunca lanza un error (sale en el correo, que Odoo arma al confirmar un pago)."""
+        """El recuadro del pago, la confirmación y el correo de confirmación, en dos líneas: «Flete $5 hasta la
+        transportista.» y el ajuste del resumen («El tramo a tu ciudad lo pagas aparte (aprox. $5–$15).»), con las
+        cifras en negrita; ``''`` si la compra no lleva flete. Nunca lanza un error (sale en el correo)."""
         try:
-            textos = self._dcasa_flete_textos()
-            if not textos:
+            self.ensure_one()
+            orden = self.sudo()
+            if not orden.website_id or not orden._dcasa_flete_cobra():
                 return ''
-            return '\n'.join(p for p in (textos['flete'], textos['transporte'], textos['despacho']) if p)
+            lineas = [self.env._('Flete %s hasta la transportista.', dinero_corto(orden._dcasa_flete_monto()))]
+            resumen = orden.website_id._dcasa_flete_texto('dcasa_flete_texto_resumen')
+            if resumen:
+                lineas.append(resumen)
+            return Markup('<br/>').join(con_cifras_en_negrita(linea) for linea in lineas)
         except Exception:  # noqa: BLE001
             _logger.warning('Flete: no se pudo armar el texto de la compra.', exc_info=True)
             return ''
+
+    # ------------------------------------------------------------------ la casilla y el plazo genérico
+    def _dcasa_flete_aceptar(self, aceptado):
+        """El cliente marca (o desmarca) la casilla del flete en el paso de entrega: se guarda con fecha y hora. Solo
+        en el carrito."""
+        for orden in self.sudo():
+            if orden.state in ESTADOS_ABIERTOS and not orden.locked:
+                orden.dcasa_flete_aceptado = fields.Datetime.now() if aceptado else False
+
+    def _dcasa_datos(self, proforma=False):
+        # El comprobante de la compra web ya pagada (el PDF del pedido, dcasa_invoice): cuánto se pagó en línea y, con
+        # flete, que el flete va pagado dentro de ese total (el dueño, 2026-12-14). Solo un dato más en su columna.
+        datos = super()._dcasa_datos(proforma)
+        try:
+            if not proforma and self._dcasa_pagada_en_la_web():
+                pagos = self.sudo().transaction_ids.filtered(lambda tx: tx.state == 'done' and tx.operation != 'refund')
+                texto = dinero_corto(sum(pagos.mapped('amount')))
+                flete_linea = self._dcasa_flete_linea()
+                if flete_linea:
+                    texto += self.env._(' (incluye el flete de %s)', dinero_corto(flete_linea.price_total))
+                datos.append((self.env._('Pagado'), texto))
+        except Exception:  # noqa: BLE001 - el PDF sale igual sin este dato
+            _logger.warning('Flete: no se pudo poner el pago en el comprobante.', exc_info=True)
+        return datos
+
+    def _dcasa_coordinar_con_transportista(self):
+        # «Coordinar mi entrega por WhatsApp» (website_dcasa): con flete, el mensaje nombra la transportista.
+        return super()._dcasa_coordinar_con_transportista() or self._dcasa_flete_cobra()
+
+    def _dcasa_plazo_entrega_texto(self):
+        # Con flete no sale además la frase genérica del plazo («máximo 1 o 2 días…»): es redundante (el dueño,
+        # 2026-12-14). Con envío calculado o retiro, todo igual.
+        texto = super()._dcasa_plazo_entrega_texto()
+        try:
+            if texto and self._dcasa_flete_cobra():
+                return ''
+        except Exception:  # noqa: BLE001 - nunca tumba una compra, un pago ni un correo
+            _logger.warning('Flete: no se pudo revisar el plazo de la compra.', exc_info=True)
+        return texto
 
 
 class PaymentTransaction(models.Model):

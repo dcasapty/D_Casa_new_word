@@ -439,13 +439,25 @@ Cómo quedó (`dcasa_ubicacion/models/flete.py`, pruebas en `dcasa_ubicacion/tes
   **Ojo:** mientras la tarifa siga «en revisión», ninguna dirección tiene precio de la tabla, así que **toda** compra web
   a domicilio paga el flete hasta que Gerencia apruebe la tarifa.
 - **Cuánto:** Ajustes › Sitio web › **«Flete hasta la empresa de transporte»** (`website.dcasa_flete_transporte`). De
-  fábrica **$5.00** (decisión del dueño, 2026-12-14). En el mismo lugar, la frase de lo que cobra la empresa de transporte
-  (de fábrica: «El envío desde la empresa de transporte hasta tu destino lo cobra esa empresa aparte; suele estar entre $5
-  y $15 aproximadamente.»; vacía = no se muestra). Se dice «aparte» y no «al recibir» porque no hay certeza de cómo cobra.
+  fábrica **$5.00** (decisión del dueño, 2026-12-14). En el mismo lugar, los textos cortos (ver «En el checkout»; cada
+  uno vacío = no sale; la casilla es obligatoria y, vacía, sale la de fábrica). Se dice «aparte» y no «al recibir»
+  porque no hay certeza de cómo cobra la transportista.
   Esa pantalla la abren los administradores (la dueña); la ficha de la Guía es `flete-empresa-transporte`.
-- **En el checkout:** la opción se llama «Entrega a domicilio: flete hasta la empresa de transporte» (Ferguson u otra),
-  con el precio (no «Por cotizar») y debajo: qué cubre el flete, lo que cobra aparte la empresa de transporte y cuándo
-  saldría (ver abajo). El resumen ya no dice «por cotizar».
+- **En el checkout** (el dueño, 2026-12-14, segunda vuelta: «demasiado texto y la gente no lee»; corto y asertivo): la
+  opción se llama **«Envío a provincia»** con el precio y la palabra «flete» al lado («$5.00 flete»). Debajo, máximo 3
+  líneas cortas con ícono (ajustes del sitio; las cifras en negrita):
+  «**$5**: lo llevamos a Ferguson u otra transportista.» (el monto sale del ajuste) ·
+  «La transportista te cobra aparte el tramo a tu ciudad: aprox. **$5 a $15**.» ·
+  y solo la de la hora de Panamá que aplica ahora: «Antes de las 12 m.: sale hoy (lo más probable).» / «Después de las
+  12 m.: sale mañana (lo más probable).». Con flete **no** sale además la frase genérica del plazo («máximo 1 o 2
+  días…», `_dcasa_plazo_entrega_texto` devuelve vacío: ni en el checkout, ni en el pago, ni en el correo, ni en Mi
+  cuenta). Con envío calculado o retiro, todo igual. El resumen ya no dice «por cotizar».
+- **La casilla obligatoria:** «Entiendo que la transportista me cobra aparte el envío hasta mi ciudad.» bajo «Envío a
+  provincia». Sin marcarla, «Confirmar» no se enciende (`static/src/interactions/flete_casilla.js`); al marcarla se guarda
+  en el carrito con fecha y hora (`/dcasa/flete/aceptar` → `sale.order.dcasa_flete_aceptado`, que el equipo ve en la
+  orden, bajo la dirección de entrega). El servidor la exige: sin ella, `/shop/payment` no enseña las formas de pago y
+  no se abre ningún pago nuevo (motivo `sin_aceptar` de `_dcasa_flete_bloqueo`). Un pago ya en curso no se toca. Una
+  venta confirmada no se cambia.
 - **Flete en 0** (o dirección en **Darién**, también la comarca Emberá-Wounaan; Guna Yala no, el dueño solo dijo Darién):
   la «Entrega a domicilio» no sale en la lista (`delivery.carrier._is_available_for_order`) y el paso de entrega dice por
   qué, con salida: «Retiro en tienda» o escribirnos por WhatsApp. Marcar la casa en el mapa no la pasa sola a domicilio.
@@ -474,18 +486,24 @@ Cómo quedó (`dcasa_ubicacion/models/flete.py`, pruebas en `dcasa_ubicacion/tes
   lugar de esa línea es de Darién, igual se bloquea el pago a domicilio (`_dcasa_flete_envio_calculado`,
   `_dcasa_flete_conservar_envio`). La línea que puso el punto de la dirección (su lugar es el del punto) la sigue
   mandando el punto.
-- **Cuándo sale hacia la empresa de transporte** (hora de **Panamá**, nunca UTC): en el checkout y el pago, en condicional
-  («Si compras antes de las 12 del mediodía, lo más probable es que tu pedido salga hoy mismo hacia la empresa de
-  transporte.» / «Como ya pasaron las 12 del mediodía, si compras ahora lo más probable es que tu pedido salga mañana…»);
-  en la confirmación y el correo de confirmación, con la hora de la compra («Compraste antes de las 12 del
-  mediodía: lo más probable es que tu pedido salga hoy mismo hacia la empresa de transporte.» / «…después de las 12…
-  mañana…»; leído otro día, «el mismo día de tu compra» / «al día siguiente de tu compra»). Va en su propio recuadro
-  bajo la dirección y en su propio bloque del correo (`_dcasa_flete_texto_compra`, `flete_en_correo`, que se pone al
-  instalar o actualizar `dcasa_ubicacion`), sin mezclarse con el plazo de website_dcasa, y **nunca lanza un error**.
+- **La hora** (de **Panamá**, nunca UTC) sale solo en el paso de entrega, con la hora de ahora.
+- **Pago, confirmación y correo de confirmación:** un recuadro de dos líneas bajo la dirección: «Flete **$5** hasta la
+  transportista.» y el ajuste «El tramo a tu ciudad lo pagas aparte (aprox. **$5–$15**).» (`_dcasa_flete_texto_compra`;
+  el bloque del correo lo pone `flete_en_correo` al instalar o actualizar `dcasa_ubicacion`). **Nunca lanza un error.**
   Mi cuenta todavía no lo muestra.
-- **Lo que no se cerró:** el envío que Andrés sumó con la barriada **escrita** (sin punto) se cambia al llegar a
-  `/shop/payment`, como ya pasaba (antes por $0, ahora por el flete): si ese lugar es de la zona calculada, el cliente paga
-  el flete y no el envío de la tabla. Arreglo propuesto: que el carrito conserve el lugar escrito al rehacer la entrega.
+- **Después de pagar** (el dueño, 2026-12-14, tercera vuelta: «el cliente paga los $5 y luego un agente lo contacta para
+  coordinar la entrega»): en la confirmación (`/shop/confirmation`) y en el detalle de la compra en Mi cuenta, toda compra
+  web **pagada** (un pago en línea hecho) con algo que entregar lleva el botón azul **«Coordinar mi entrega por
+  WhatsApp»** con el mensaje ya escrito, solo con el número del pedido y la ciudad: con flete «Hola D'CASA, compré por la
+  web el pedido S00123 y ya pagué. Quiero coordinar la entrega a Chitré con la transportista.»; con envío calculado, sin
+  la transportista. **Decisión:** con «Retiro en tienda» el botón dice «Coordinar mi retiro por WhatsApp» (el retiro
+  también se coordina). Las plantillas están en código (`website_dcasa/models/coordinar_entrega.py`). En Mi cuenta no
+  sale si ya se entregó o si ya está el botón de «No pudimos entregarla».
+- **El comprobante:** «Descargar mi comprobante» en la confirmación (el PDF del pedido con su llave del portal) y en Mi
+  cuenta (el botón que ya bajaba el pedido, con la cuenta de la tienda). En el PDF, la columna de datos dice
+  «Pagado: $X (incluye el flete de $Y)» (el flete con su ITBMS, si lleva; `_dcasa_datos`); la línea del flete ya salía en
+  el bloque «Flete y envío». No se cambió el diseño del PDF (otra rama lo acorta) ni se enciende la factura automática
+  (`sale.automatic_invoice`, decisión fiscal: [TILOPAY.md](TILOPAY.md) §9).
 
 ## Decisiones pendientes de la dueña / Gerencia
 

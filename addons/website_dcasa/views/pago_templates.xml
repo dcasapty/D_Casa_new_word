@@ -266,10 +266,17 @@
         <!-- «Pedido S00008» (Odoo dice «Orden»; en D'CASA es el pedido). -->
         <xpath expr="//div[@id='order_name']/h5/span[1]" position="replace"><span>Pedido&#160;</span></xpath>
         <xpath expr="//t[@t-call='website_sale.address_on_checkout']/.." position="after">
+            <!-- Ya pagada: «Coordinar mi entrega (o retiro) por WhatsApp» con el pedido y la ciudad, y el comprobante de
+                 pago para descargar (el PDF del pedido; models/coordinar_entrega.py). -->
+            <t t-set="dcasa_coordinar" t-value="order and order._dcasa_coordinar_entrega()"/>
+            <t t-set="dcasa_comprobante" t-value="order and order._dcasa_comprobante_url()"/>
+            <p t-if="dcasa_comprobante" class="o_dcasa_pago_factura">
+                <a t-att-href="dcasa_comprobante" class="o_dcasa_pago_factura_enlace"><i class="fa fa-download" aria-hidden="true"/>Descargar mi comprobante</a>
+            </p>
             <div class="o_dcasa_pago_acciones">
-                <a t-att-href="website._dcasa_whatsapp_url('Hola D\'CASA, quiero coordinar mi pedido ' + (order.name or ''))"
+                <a t-att-href="dcasa_coordinar['url'] if dcasa_coordinar else website._dcasa_whatsapp_url('Hola D\'CASA, quiero coordinar mi pedido ' + (order.name or ''))"
                    target="_blank" rel="noopener"
-                   t-attf-class="btn #{'btn-outline-primary' if tx_sudo and tx_sudo.state in ('cancel', 'error') else 'btn-primary'} o_dcasa_pago_wa"><i class="fa fa-whatsapp" aria-hidden="true"/>Escríbenos por WhatsApp<span class="visually-hidden"> (se abre en una pestaña nueva)</span></a>
+                   t-attf-class="btn #{'btn-outline-primary' if tx_sudo and tx_sudo.state in ('cancel', 'error') else 'btn-primary'} o_dcasa_pago_wa"><i class="fa fa-whatsapp" aria-hidden="true"/><t t-out="dcasa_coordinar['boton'] if dcasa_coordinar else 'Escríbenos por WhatsApp'"/><span class="visually-hidden"> (se abre en una pestaña nueva)</span></a>
                 <a href="/shop" class="o_dcasa_pago_seguir">Seguir viendo muebles</a>
             </div>
         </xpath>

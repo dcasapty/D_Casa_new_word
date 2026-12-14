@@ -179,21 +179,33 @@
                 <small class="d-block text-muted o_dcasa_entrega_destino"
                        t-esc="'Hasta ' + dcasa_envio_ubic['lugar'].name + (', ' + dcasa_envio_ubic['lugar'].dist if dcasa_envio_ubic['lugar'].dist else '')"/>
             </t>
-            <t t-elif="dcasa_flete">
-                <span name="o_delivery_method_name">Entrega a domicilio: flete hasta la empresa de transporte</span>
-                <small class="d-block text-muted o_dcasa_entrega_destino">Ferguson u otra empresa de transporte</small>
-            </t>
+            <span t-elif="dcasa_flete" name="o_delivery_method_name">Envío a provincia</span>
             <span t-else="" name="o_delivery_method_name" t-field="dm.name"/>
         </xpath>
         <xpath expr="//span[hasclass('o_wsale_delivery_price_badge')]" position="attributes">
             <attribute name="t-attf-class">o_wsale_delivery_price_badge text-muted fw-bold text-end {{'o_dcasa_por_cotizar' if dm.dcasa_por_cotizar and not dcasa_envio_ubic and not dcasa_flete else ''}}</attribute>
         </xpath>
+        <!-- «$5.00 flete»: Odoo escribe el precio dentro de la insignia (JS), la palabra va al lado. -->
+        <xpath expr="//span[hasclass('o_wsale_delivery_price_badge')]" position="after">
+            <small t-if="dcasa_flete" class="o_dcasa_flete_sufijo">flete</small>
+        </xpath>
+        <!-- Máximo 3 líneas cortas con ícono y la casilla obligatoria (el dueño, 2026-12-14: «la gente no lee»). -->
         <xpath expr="//div[hasclass('d-flex')]" position="after">
             <div t-if="dcasa_flete" class="o_dcasa_flete" role="note">
-                <p class="o_dcasa_flete_linea o_dcasa_flete_que"><i class="fa fa-info-circle" aria-hidden="true"/><span t-esc="dcasa_flete['flete']"/></p>
-                <p t-if="dcasa_flete['transporte']" class="o_dcasa_flete_linea o_dcasa_flete_transporte"><i class="fa fa-road" aria-hidden="true"/><span t-esc="dcasa_flete['transporte']"/></p>
+                <p t-if="dcasa_flete['que']" class="o_dcasa_flete_linea o_dcasa_flete_que"><i class="fa fa-truck" aria-hidden="true"/><span t-out="dcasa_flete['que']"/></p>
+                <p t-if="dcasa_flete['transporte']" class="o_dcasa_flete_linea o_dcasa_flete_transporte"><i class="fa fa-road" aria-hidden="true"/><span t-out="dcasa_flete['transporte']"/></p>
                 <p t-if="dcasa_flete['despacho']" class="o_dcasa_flete_linea o_dcasa_flete_despacho"><i class="fa fa-clock-o" aria-hidden="true"/><span t-esc="dcasa_flete['despacho']"/></p>
+                <div class="form-check o_dcasa_flete_casilla">
+                    <input type="checkbox" class="form-check-input" name="o_dcasa_flete_casilla"
+                           t-attf-id="o_dcasa_flete_casilla_{{dm.id}}" required="required"
+                           t-att-checked="'checked' if dcasa_orden.sudo().dcasa_flete_aceptado else None"/>
+                    <label class="form-check-label" t-attf-for="o_dcasa_flete_casilla_{{dm.id}}" t-esc="dcasa_flete['casilla']"/>
+                </div>
             </div>
+        </xpath>
+        <!-- Con flete no sale además la frase genérica del plazo (website_dcasa): es redundante. -->
+        <xpath expr="//p[hasclass('o_dcasa_plazo_linea')]" position="attributes">
+            <attribute name="t-if">dcasa_plazo_dm and not dcasa_flete</attribute>
         </xpath>
     </template>
 
