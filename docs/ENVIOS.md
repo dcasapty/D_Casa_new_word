@@ -415,7 +415,78 @@ enlace, «Duplicar» no copia la deuda y Telegram dice que otra persona lo está
 PGPASSWORD=odoo TEST_TAGS=/dcasa_envios scripts/test.sh dcasa_envios
 ```
 
-## El flete hasta la empresa de transporte en la tienda web (2026-12-14)
+## Las dos entregas de la tienda web: a domicilio o retiro en una sucursal de Ferguson (2026-12-15)
+
+**Lo que pasó (pedido S03468, 2026-12-15):** una compra a San Francisco (Ciudad de Panamá, a unos 40 km, con tarifa de la
+tabla) pagó solo **$5 de «flete»**. La clienta no pudo escoger: la única opción a domicilio se volvió el flete sin
+avisar; creyó que había pagado la entrega a su casa y leyó «aprox. $5 a $15» como el precio del envío.
+
+**La causa, en el código** (`dcasa_ubicacion/models/flete.py` del 2026-12-14): con la «Entrega a domicilio», **toda**
+dirección sin precio de la tabla caía en el flete. Dos caminos llevaban ahí con una casa de Panamá:
+
+1. **La dirección escrita** (o un punto sin confirmar): la regla «en Panamá y Panamá Oeste, marca tu casa»
+   (`_dcasa_debe_marcar_casa`) miraba `state_id` y `dcasa_provincia`. Odoo **no trae las provincias de Panamá**
+   (`res.country.state` no tiene ninguna) y `dcasa_provincia` solo se escribe al guardar un punto: una dirección
+   escrita no tiene provincia, la regla no se activaba y se cobraba el flete.
+2. **Un punto marcado sin precio:** el precio sale del lugar de la tabla **más cercano a no más de 3 km**
+   (`geo.deducir_zona`, `dcasa.ubicacion._precio`). Si ese lugar está **sin revisar** (lo agregó alguien que no es
+   Gerencia), sin medir, «cotizar aparte», o no hay ninguno a 3 km, no hay precio aunque la tarifa esté aprobada y la
+   zona sí tenga precio en la calculadora: también caía en el flete. (Y mientras la tarifa siga «en revisión», toda
+   dirección.)
+
+Sin la base de producción no se puede decir cuál de los dos fue en el S03468; los dos quedan cerrados.
+
+**La regla nueva del dueño (2026-12-15):** el cliente **escoge** entre dos opciones bien separadas, y el $5 **nunca**
+reemplaza la entrega a la casa.
+
+- **A. «Te lo llevamos a tu casa»** (la «Entrega a domicilio», `dcasa_por_cotizar`): la tarifa de la tabla desde la
+  tienda hasta el punto. Exige el **punto confirmado en el mapa** (una dirección escrita no basta: motivo
+  `marcar_casa`; el mapa pregunta «¿Esta es tu dirección?» y el botón dice **«Sí, aceptar»**), el **celular y el
+  correo** (`sin_contacto`; el formulario de Odoo ya los pide, el servidor lo vuelve a mirar). Sin el punto, la opción
+  sale con «Marca tu casa» en lugar del precio y el botón «Marcar mi casa en el mapa». Si la tabla no da precio para
+  ese punto (`sin_precio`), la opción **no sale** y arriba se dice: «No llegamos a domicilio hasta tu casa. Elige «Lo
+  retiras en una sucursal de Ferguson», «Retiro en tienda» (La Chorrera) o escríbenos por WhatsApp.» con «Corregir mi
+  casa» y «Escríbenos por WhatsApp». Lo que ya calcularon Juan, Andrés o la Zona, o un envío que puso una persona, se
+  respeta como antes.
+- **B. «Lo retiras en una sucursal de Ferguson»** (método nuevo con `dcasa_ferguson`, se crea una sola vez al
+  actualizar, después de la entrega a domicilio): cobra el flete de **Ajustes › Sitio web › «Ferguson: lo retiras en
+  su sucursal»** (`website.dcasa_flete_transporte`, de fábrica **$5.00**) por llevarlo de la tienda a Ferguson. Ferguson
+  lo manda de sucursal a sucursal y **NO lo lleva a la casa**: el cliente lo retira allá y le paga a Ferguson su parte
+  al retirar. Debajo, tres líneas cortas: «**$5**: lo llevamos de la tienda a Ferguson.», «Ferguson **NO** lo lleva a
+  tu casa: lo retiras en su sucursal y le pagas su envío al retirar.» y la de la hora de Panamá («Antes de las 12 m.:
+  sale hoy (lo más probable).» / «Después de las 12 m.: sale mañana (lo más probable).»). La casilla obligatoria:
+  «Entiendo que Ferguson NO lo lleva a mi casa: lo retiro en su sucursal y le pago a Ferguson su envío al retirar.»
+  (`sin_aceptar`). **Sin la cifra «aprox. $5 a $15»**: se quitó porque se leyó como nuestro precio. Los textos de
+  fábrica del 2026-12-14 se cambian solos al actualizar si nadie los había tocado (`_dcasa_ferguson_preparar`).
+  El nombre del método no empieza por «Retiro»: Bodega lo despacha (hay que llevarlo a Ferguson), no lo pone en
+  «Para retirar en tienda».
+- **Qué no lleva Ferguson** (`colchon`): de fábrica, un **colchón** o un **combo con colchón** (`_dcasa_lleva_colchon`
+  de dcasa_envios: `dcasa_tipo_combo = colchon`, los «COMBO … + COLCHÓN» y las piezas de un combo de Odoo) y lo de la
+  categoría «Colchones» de la tienda (y sus subcategorías). Se cambia en el mismo ajuste («Ferguson no lleva colchones»
+  y «Ni de estas categorías»), para cuando entre Servientrega, que sí lleva bultos. Con un colchón y sin precio de la
+  tabla para la casa: solo «Retiro en tienda» o WhatsApp.
+- **Darién:** ni A ni B (`darien`). **«Retiro en tienda»:** sin cambios, sin cobro.
+- **Ferguson nunca llega solo:** si el método escogido deja de servir, Odoo pasa al primero que sirva y ese nunca es
+  Ferguson (`_get_preferred_delivery_method`); marcar la casa no cambia Ferguson por domicilio
+  (`_dcasa_ubic_elegir_domicilio`).
+- **Las tres puertas del servidor** dicen lo mismo (`_dcasa_flete_estado` y `_dcasa_flete_bloqueo`): la lista del
+  checkout (`delivery.carrier._is_available_for_order`), `/shop/payment` y `_check_cart_is_ready_to_be_paid`
+  (`/shop/payment/transaction`, Tilopay incluido) y `payment.transaction.create` (el enlace de pago, «Pagar» de Mi
+  cuenta). **Nunca se toca un pago que ya existe**; un carrito o un enlace de pago de ayer a domicilio con el flete ya
+  no abre un pago nuevo («marca tu casa»).
+- **Qué escogió, en todas partes:** la orden del panel («Entrega»: A domicilio / Retiro en sucursal de Ferguson /
+  Retiro en tienda, `dcasa_entrega_opcion`, y «Aceptó lo de Ferguson»), el PDF del pedido (columna de datos «Entrega» y,
+  pagado, «Pagado: $X (incluye el flete de $5)»; la línea «Flete de la tienda a Ferguson (lo retiras en su
+  sucursal)»), el recuadro del pago y la confirmación (título con la opción), el correo de confirmación («Entrega: A
+  domicilio (te lo llevamos a tu casa).» o «Entrega: Retiro en sucursal de Ferguson.» con el flete y que Ferguson no
+  lo lleva a la casa), Mi cuenta (la opción en vez del nombre interno del método) y «Coordinar mi entrega por
+  WhatsApp» («… Escogí retirarlo en una sucursal de Ferguson en Chitré: quiero coordinar el envío.» / «… Quiero
+  coordinar la entrega a domicilio en La Chorrera.»).
+- **Pruebas:** `dcasa_ubicacion/tests/test_flete.py` (el caso S03468 incluido).
+
+Lo de abajo es la primera versión (2026-12-14), que quedó reemplazada por lo de arriba; se deja por la historia.
+
+## El flete hasta la empresa de transporte en la tienda web (2026-12-14, reemplazado el 2026-12-15)
 
 **Lo que pasó:** una compra web de un cliente lejos (fuera de lo que calcula la tabla) se pagó por Tilopay con la
 «Entrega a domicilio» en $0 «por cotizar». Con 50 camas habría sido una pérdida grande.
@@ -521,8 +592,11 @@ Cómo quedó (`dcasa_ubicacion/models/flete.py`, pruebas en `dcasa_ubicacion/tes
   de Odoo queda solo para los administradores (Gerencia lo trae desde el 2026-11-19, pero limitado a facturas y ventas:
   esta lista no) y no se agrega un botón propio.
 - **La web:** encenderla cuando haya flota propia (pasos de arriba), con su «sí».
-- **El flete hasta la empresa de transporte (2026-12-14):** hecho, en $5.00 (Ajustes › Sitio web). Falta que Gerencia
-  apruebe la tarifa: mientras esté «en revisión», toda compra web a domicilio paga el flete y no el envío de la tabla.
+- **Las dos entregas de la tienda web (2026-12-15):** hecho; Ferguson en $5.00 (Ajustes › Sitio web). Falta que
+  Gerencia apruebe la tarifa y revise los lugares «por revisar»: mientras la tarifa esté «en revisión», o el lugar
+  más cercano a la casa (a 3 km) esté sin revisar, «Te lo llevamos a tu casa» no se puede pagar (antes pagaba el
+  flete). Falta saber cuándo entra Servientrega (lleva colchones): se agrega como otro método y se ajusta lo que
+  Ferguson no lleva.
 - **Enlace para choferes:** hecho (2026-11-09), apagado de fábrica. Falta que Gerencia lo encienda y lo mande a los
   choferes; los precios salen cuando la tarifa esté aprobada.
 - ~~**Juan:** que cotice cuando la tarifa esté aprobada~~: hecho (2026-11-12, arriba). Falta saber de la contadora si el

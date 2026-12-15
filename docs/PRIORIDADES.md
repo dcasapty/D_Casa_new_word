@@ -23,14 +23,17 @@ encendido, precio 0.085, tope del mes 500, ventas mínimas 3.
 1. **Cuando Meta apruebe el nombre:** volver a registrar el número por la Cloud API (de noche) y quitar la pausa del seguimiento.
 2. **QR:** salía desconectado desde el 14 dic 3:22 p. m.: volver a vincularlo con el teléfono.
 3. **De Gerencia (en pantalla, sin programar):**
-   - aprobar la **tarifa de envíos**: mientras siga «en revisión», toda compra web a domicilio paga el flete y no el envío calculado;
+   - aprobar la **tarifa de envíos**: mientras siga «en revisión», la compra web a domicilio no se puede pagar (con
+     `mida/flete-ferguson`; antes cobraba $5 de flete, el caso S03468); quedan Ferguson, Retiro en tienda o WhatsApp;
    - marcar **«Exige stock y publicado»** en `si_lo_tenemos` y `ya_llego` (Ajustes de Juan › Plantillas);
    - decidir el **tope diario** de plantillas (0 = sin tope) y, si se enciende el **ritmo del QR**, los valores
      (propuesta: 15/hora, 80/día, 45–120 s).
 4. **Del dueño (decisiones):** ¿48 h y 3 h para los avisos de Telegram?; ¿las respuestas en vivo de una vendedora en un chat
    abierto se saltan el freno del QR? (recomendado: sí); ¿sí para arreglar y desplegar el puente del QR?; borrar las ramas
    de «Limpieza de ramas (2026-12-15)» desde GitHub (la sesión no puede).
-5. **Próxima entrega (programación):** `mida/telegram-zona` (`787c228`, probado: 2 443 pruebas de la Zona + 97 de la Guía);
+5. **Próxima entrega (programación):** `mida/flete-ferguson` (S03468: domicilio solo con precio de la tabla; Ferguson
+   aparte, sin colchones; espera el «sí» de la dueña; LEEME_PRIMERO › bitácora 2026-12-15 noche);
+   `mida/telegram-zona` (`787c228`, probado: 2 443 pruebas de la Zona + 97 de la Guía);
    el portal no deja pagar una venta web con flete sin la casilla (el portal no la tiene); «Son: … /100» cortado en la
    factura (viejo); con «Nota de entrega fácil de leer» falta el QR del chofer; la guardia del catálogo de Juan no tiene
    interruptor; Mi cuenta enseña el PDF solo con la cuenta de la tienda; el anuncio de «clic a WhatsApp» falta en el QR,

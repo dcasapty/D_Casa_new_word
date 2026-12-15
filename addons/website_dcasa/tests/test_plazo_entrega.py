@@ -371,7 +371,9 @@ class TestEnLasPaginas(PlazoEnLaTienda, PagoVisualComun):
         con_plazo = [self.texto(o) for o in opciones if self.lineas(o)]
         sin_plazo = [self.texto(o) for o in opciones if not self.lineas(o)]
         self.assertEqual(len(con_plazo), 1, f'solo una opción lo dice: {con_plazo}')
-        self.assertIn('Entrega a domicilio', con_plazo[0])
+        # Con dcasa_ubicacion instalado la opción se llama «Te lo llevamos a tu casa» (la de Ferguson no lo dice).
+        self.assertTrue('Entrega a domicilio' in con_plazo[0] or 'Te lo llevamos a tu casa' in con_plazo[0],
+                        con_plazo[0])
         self.assertIn(FRASE_MAXIMO, con_plazo[0])
         self.assertIn(FRASE_EQUIPO, con_plazo[0])
         self.assertTrue(any('Retiro en tienda' in o for o in sin_plazo), 'el retiro en tienda no lo lleva')
