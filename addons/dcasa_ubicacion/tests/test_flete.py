@@ -28,7 +28,9 @@ class TestFleteWeb(UbicacionCase):
         cls.sitio = cls.env['website'].get_current_website()
         cls.producto = cls.env['product.product'].create(
             {'name': 'Cama de prueba flete', 'type': 'consu', 'list_price': 300})
-        cls.proveedor = cls.env['payment.provider'].create({'name': 'Pasarela de prueba flete', 'code': 'none'})
+        diario = cls.env['account.journal'].search([('type', '=', 'bank')], limit=1)
+        cls.proveedor = cls.env['payment.provider'].create(
+            {'name': 'Pasarela de prueba flete', 'code': 'none', 'journal_id': diario.id})
         cls.metodo = cls.env.ref('payment.payment_method_card')
 
     def setUp(self):

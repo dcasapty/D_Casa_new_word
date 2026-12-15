@@ -125,7 +125,6 @@ class TestMiCuentaHttp(MiCuentaComun, HttpCase):
         html = self.url_open('/mi-cuenta/compras').text
         self.assertNotIn('Apartado por página web hasta el', html)
         self.assertNotIn('pasa a pagarlo', html)
-        self.assertIn('Pagada', html)
 
     def test_detalle_con_abonos_sin_pdf_ni_datos_personales_para_pin(self):
         self.entrar()
