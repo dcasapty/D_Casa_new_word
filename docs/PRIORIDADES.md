@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-13, madrugada** (la ronda 2 está en producción, `2aba0cc569cb`; ver «Estado al 2026-12-13»). Antes, el **2026-12-11, noche** (la entrega completa se audita y hoy no se despliega; en producción sigue la entrega grande `8a191d62d7ea`; ver «Estado al 2026-12-11 (noche)»). Antes, el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
+Puesto al día el **2026-12-15, madrugada** (la entrega de la noche está en producción, `0e734716a5d2`, Estable 6; ver «Estado al 2026-12-15»). Antes, el **2026-12-13, madrugada** (la ronda 2 está en producción, `2aba0cc569cb`; ver «Estado al 2026-12-13»). Antes, el **2026-12-11, noche** (la entrega completa se audita y hoy no se despliega; en producción sigue la entrega grande `8a191d62d7ea`; ver «Estado al 2026-12-11 (noche)»). Antes, el **2026-12-10** (Reyes en producción; en la rama: el combo en la web y Andrés, las variantes en la lista de Productos, Juan pregunta primero la barriada y el envío aparte de la venta; ver «Estado al 2026-12-10»). Antes, el **2026-12-09, noche** (Reyes Magos: combo de la campaña por cama en la rama; ver «Estado al 2026-12-09»). Antes, el **2026-12-04** (ver «Estado al 2026-12-04»). Antes, el **2026-11-22** (Rotación; ver «Estado al 2026-11-22»). Antes, el **2026-11-20** (todo lo nuevo, Yappy directo incluido, está unido en la rama de trabajo, sin desplegar: ver «Estado al 2026-11-20»). Antes, el **2026-11-18** (**todo está en producción**: el Black Friday desde el 16 —Desplegar 77 y Juan 28—, la portada nueva desde el 17 —CI/CD 377, PR #127— y **la segunda entrega completa desde el 18** —CI/CD 380 y Desplegar Juan 29, squash `d2ba8caf`, PR #128—. Ya no queda nada esperando en la rama de trabajo). Es el orden en que se trabaja: cada sesión lo lee al empezar y lo pone al día al
 terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va **un solo estado**, el de hoy; lo que pasó cada día está en
 la bitácora de LEEME_PRIMERO (y lo más viejo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md)).
 
@@ -10,7 +10,59 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Estado al 2026-12-13: la ronda 2 ya está en producción — este es el orden vigente
+## Estado al 2026-12-15: la entrega de la noche ya está en producción — este es el orden vigente
+**En producción hoy: `0e734716a5d2`** (PR #161, squash `23641e0a`, Desplegar 49460281793, 15 dic ~04:20 UTC; Juan 49461452825).
+Es la **Estable 6** ([VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md)). El puente de WhatsApp sigue sin desplegar (sin el sí del
+dueño). La rama `claude/wonderful-noether-37qcpa` quedó cerrada con `merge -s ours`. Detalle: LEEME_PRIMERO › bitácora del 2026-12-15.
+
+**El seguimiento sigue PAUSADO** hasta que Meta apruebe el nombre visible «D'CASA Panamá» (enviado, en revisión). Las 6
+plantillas ya están «Aprobada» y configuradas en Odoo (retomar_atencion, listo_para_pagar, precio_y_opciones,
+retiro_en_tienda, si_lo_tenemos, ya_llego; cotizacion_vigente y seguimiento_interes en pausa). Ajustes de Juan: piloto
+encendido, precio 0.085, tope del mes 500, ventas mínimas 3.
+
+1. **Cuando Meta apruebe el nombre:** volver a registrar el número por la Cloud API (de noche) y quitar la pausa del seguimiento.
+2. **QR:** salía desconectado desde el 14 dic 3:22 p. m.: volver a vincularlo con el teléfono.
+3. **De Gerencia (en pantalla, sin programar):**
+   - aprobar la **tarifa de envíos**: mientras siga «en revisión», toda compra web a domicilio paga el flete y no el envío calculado;
+   - marcar **«Exige stock y publicado»** en `si_lo_tenemos` y `ya_llego` (Ajustes de Juan › Plantillas);
+   - decidir el **tope diario** de plantillas (0 = sin tope) y, si se enciende el **ritmo del QR**, los valores
+     (propuesta: 15/hora, 80/día, 45–120 s).
+4. **Del dueño (decisiones):** ¿48 h y 3 h para los avisos de Telegram?; ¿las respuestas en vivo de una vendedora en un chat
+   abierto se saltan el freno del QR? (recomendado: sí); ¿sí para arreglar y desplegar el puente del QR?; borrar las ramas
+   de «Limpieza de ramas (2026-12-15)» desde GitHub (la sesión no puede).
+5. **Próxima entrega (programación):** `mida/telegram-zona` (`787c228`, probado: 2 443 pruebas de la Zona + 97 de la Guía);
+   el portal no deja pagar una venta web con flete sin la casilla (el portal no la tiene); «Son: … /100» cortado en la
+   factura (viejo); con «Nota de entrega fácil de leer» falta el QR del chofer; la guardia del catálogo de Juan no tiene
+   interruptor; Mi cuenta enseña el PDF solo con la cuenta de la tienda; el anuncio de «clic a WhatsApp» falta en el QR,
+   Messenger e Instagram ([JUAN.md](JUAN.md) › Qué falta).
+6. **Siguen de antes:** lo de «Estado al 2026-12-13» (abajo) que no se tachó aquí: panel por dentro, `muse-ember-1.1`,
+   Google Cloud, GA4, PIN de choferes, choferes Parte 2, reloj de `test_ronda8` y `test_brian_ux` **antes del 1 de enero de 2027**.
+
+### Limpieza de ramas (2026-12-15; el dueño dio el sí para las ya unidas, pero la sesión no puede borrar)
+
+Cómo se comprobó: `git merge-base --is-ancestor` contra `origin/main` y la rama de la entrega, y `git merge-tree --write-tree origin/main <rama>`
+(si el árbol sale igual al de `main`, todo lo suyo ya está). Se borran desde GitHub › Branches (o
+`gh api -X DELETE repos/dcasapty/D_Casa_new_word/git/refs/heads/<rama>` con un token que pueda).
+
+| Rama | SHA | Estado | Propuesta |
+|---|---|---|---|
+| `mida/flete-web` | `1e7a26c3` | unida (PR #161) | borrar |
+| `mida/juan-chat` | `d5bc5cd4` | unida (PR #161) | borrar |
+| `mida/juan-guardia` | `092b3fa8` | unida (PR #161) | borrar |
+| `mida/pdf-corto` | `4855da8f` | unida (PR #161) | borrar |
+| `mida/plantillas-zona` | `017d3145` | unida (PR #161) | borrar |
+| `mida/ritmo-qr` | `8da877ac` | unida (PR #161) | borrar |
+| `mida/zona-avalon` | `2aec25a2` | unida (PR #161) | borrar |
+| `claude/zealous-volta-prem3x` | `6b32c34c` | su árbol ya está en `main` | borrar |
+| `claude/sleepy-wozniak-4mv2ao`, `claude/nifty-keller-k8rcmz` | — | sus documentos ya están en `main` | borrar |
+| `claude/merge-rama-to-main-ty3koz`, `claude/wizardly-darwin-e3fjur` | — | sus documentos se trajeron el 2026-12-15 (PR de documentos) | borrar cuando ese PR esté en `main` |
+| `claude/chat-interno-notas`, `claude/choferes-tanda-2`, `claude/sin-tope-qr`, `claude/upbeat-knuth-ttio4t` | — | viejas (11 dic); el inventario del 12 dic ya las daba por incluidas, pero `merge-tree` hoy da conflictos (la base cambió) | revisar una por una antes de borrar; `upbeat-knuth` trae 4 líneas en `juan/src` que no se comprobaron |
+| `mida/telegram-zona` | `787c228` | **sin unir** (próxima entrega) | se queda |
+| `claude/wonderful-noether-37qcpa` | — | rama de la entrega del 15 dic | se queda hasta unir el PR de documentos |
+| `estable-*`, `main` | — | versiones estables y producción | **NO borrar nunca** |
+
+## Estado al 2026-12-13: la ronda 2 ya está en producción
+> **Superado** por la entrega del 15 dic (`0e734716a5d2`, PR #161). Lo que sigue abierto de aquí está en el punto 6 de arriba.
 **En producción hoy: `2aba0cc569cb`** (PR #160, Desplegar 49080649417, 13 dic 07:28 UTC; Juan 49081979604). Ya no queda nada esperando en la rama
 `claude/merge-rama-to-main-ty3koz` (cerrada con `merge -s ours`). El puente de WhatsApp sigue sin desplegar (número bloqueado). Detalle: LEEME_PRIMERO › bitácora del 2026-12-13.
 

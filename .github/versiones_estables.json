@@ -1,4 +1,11 @@
 {
+  "estable-6": {
+    "desde": "2026-12-15 04:05 UTC (Desplegar 49460281793); Juan 49461452825 el mismo día",
+    "que_trae": "Todo hasta la entrega de la noche del 15 dic: flete web de $5, coordinar por WhatsApp y comprobante, PDF corto, Mi cuenta «Pagada», botón «Plantilla» y tope diario, Zona de Avalon, Juan sin afirmar stock ni negar sin buscar, ritmo del QR apagado. Pasó CI 49440983636 (todo verde) y staging; NO se ensayó con el botón de volver",
+    "codigo": "main 23641e0a (PR #161); app_version = 0e734716 de claude/wonderful-noether-37qcpa",
+    "app_version": "0e734716a5d2a06dc53abab02d028a467664d878",
+    "imagen_digest": "sha256:158ea8f71604c491f1bf8c16eff2fcf6d49aff1430d27185e27d6ec9f552e039"
+  },
   "estable-5": {
     "desde": "2026-11-29 12:46 UTC (Desplegar 81 y reinicio Desplegar 82); Juan desplegado el mismo día",
     "que_trae": "Todo hasta la ubicación exacta de entrega (mapa con punto, QR para el chofer, avisos «pedir ubicación» y «Sale hoy») y el cierre del desarrollo. NO se ensayó en staging con el botón de volver; el código sí pasó CI/CD #400 y staging antes de producción. Con el repositorio privado en plan gratis el botón no puede usar los secretos del entorno",

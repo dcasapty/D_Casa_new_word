@@ -1,8 +1,26 @@
 # Bitácora anterior (entradas viejas de LEEME_PRIMERO)
 
-> **Archivado el 2026-11-06, el 2026-11-11, el 2026-11-13, el 2026-11-14, el 2026-11-16, el 2026-11-17, el 2026-11-20, el 2026-11-22, el 2026-11-23 y el 2026-12-12.** Texto completo de las entradas de la bitácora de
-> [LEEME_PRIMERO.md](../LEEME_PRIMERO.md) del 2026-10-16 al 2026-12-10, la más nueva arriba. Allí quedan resumidas en una línea
+> **Archivado el 2026-11-06, el 2026-11-11, el 2026-11-13, el 2026-11-14, el 2026-11-16, el 2026-11-17, el 2026-11-20, el 2026-11-22, el 2026-11-23, el 2026-12-12 y el 2026-12-15.** Texto completo de las entradas de la bitácora de
+> [LEEME_PRIMERO.md](../LEEME_PRIMERO.md) del 2026-10-16 al 2026-12-11, la más nueva arriba. Allí quedan resumidas en una línea
 > cada una. Se conservan tal cual (con los nombres de personas quitados), como registro.
+
+### 2026-12-11: Zona de Ataque sin tope de personas nuevas, contador y pausa automática (rama local; **ya en producción** con la entrega grande (`8a191d62d7ea`, PR #158, 2026-12-11))
+- La dueña quitó el tope diario de personas nuevas del QR («asumimos el riesgo de bloqueo y nosotros controlamos el número»;
+  «Primeros mensajes por día» = 300 y «Minutos entre un primer mensaje y otro» = 0 en producción; el puente con
+  `LIMITE_FRIOS_DIA=0` lo hizo otra pieza). Parte de Odoo: **0 = sin tope de punta a punta** (prueba de 45 primeros mensajes sin
+  uno fallido ni programado), contador **«Primeros mensajes hoy: N»** (o «N de M») junto al botón rojo (`primeros_hoy` en
+  `za_estado`/`za_cola`), y **la Zona se pausa sola si WhatsApp bloquea o limita el número** (cron cada 5 min: lee el estado del
+  puente por la salud del Worker; avisa una sola vez a Gerencia y a la persona; reanudar sigue siendo el botón, con el aviso de que
+  WhatsApp sigue bloqueado). Detalle y topes que NO son de «personas nuevas» (`rafaga_por_hora`, minutos entre mensajes, horario):
+  `docs/ZONA_DE_ATAQUE.md › Sin tope, contador y pausa automática`.
+- Al desplegar: hace falta `-u dcasa_zona_ataque` (campos nuevos en los Ajustes de la Zona y un cron nuevo) y `-u dcasa_guia`
+  (textos de la Guía). Sin cambios en Juan ni en el puente.
+
+### 2026-12-10 (noche): «Previsualiza tu cuarto» entregado para despliegue (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
+- La dueña pidió dejarlo subido y que la sesión que junta los trabajos de todas las secciones haga la fusión y el
+  despliegue. Rama `claude/merge-rama-to-main-ty3koz`, empujada. Todo lo que esa sesión necesita (qué está aprobado,
+  qué desplegar, secretos que pone ella, auditorías, problemas y cómo se resolvieron, pruebas) está en
+  [RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md).
 
 ### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora

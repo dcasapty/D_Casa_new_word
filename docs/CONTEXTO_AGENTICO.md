@@ -364,6 +364,7 @@ módulos nuevos (o sea, si necesitaba `odoo -u`). Conteos hechos con `git diff` 
 | Desplegar 48734166634 | 2026-12-11 07:10 | `8a191d62` | **Entrega grande**: choferes fase 1, menú sin íconos de Odoo, métricas del bot, combos B, Camila, Analytics (apagado), velocidad, mejoras de la Zona (PR #158, squash `f5f98dc9`) | Sí: módulo nuevo `dcasa_choferes` | **Sano** 07:25 (salud `8a191d62d7ea`) | Digest `142bb964…`; Juan 48735662383. Su primer CI falló 1 de 10262 (una prueba vieja del botón de WhatsApp) |
 | Desplegar 49014296651 | 2026-12-12 19:08 | `32076c0b` | Entrega completa (PR #159, main `eb381469`) | Lo decide la huella del arranque | **Sano** (salud `32076c0b57c2`) | Fila agregada después por el relevo de la ronda 2; detalle en la bitácora del 2026-12-12 |
 | Desplegar 49080649417 | 2026-12-13 07:13 | `2aba0cc5` | **Ronda 2** (PR #160, squash `095ed255`): choferes por zona y aviso «va en camino», Zona (cotizaciones a 15 días, ventana de 24 h, descartar anula), envío fuera de comisión desde 2027, `dcasa_google` (apagado), tema oscuro por horario, SEO, grupos y olas de contactos | Sí: módulo nuevo `dcasa_google` y 7 migraciones | **Sano** 07:28 (salud `2aba0cc569cb`) | Digest `1db19476…`; Juan 49081979604. CI 49068914495 (Tests de Odoo 1 h 58 min). Antes: dos corridas canceladas por un falso cuelgue y una con 3 fallas de olas que solo pasaban de día (ver Flakes y «Fallas de CI») |
+| Desplegar 49460281793 | 2026-12-15 04:05 | `0e734716` | **Entrega de la noche** (PR #161, squash `23641e0a`): flete web de $5, coordinar por WhatsApp y comprobante, PDF corto, Mi cuenta «Pagada», botón «Plantilla» y tope diario, Zona de Avalon, Juan sin afirmar stock ni negar sin buscar, ritmo del QR (apagado) | Lo decide la huella del arranque | **Sano** (salud `0e734716a5d2`, `base_al_dia`, humo ok) | Digest `158ea8f7…`; CI 49440983636 con staging; Juan 49461452825. Es la Estable 6 |
 
 **Qué puede no haberse aplicado nunca en producción:**
 
@@ -392,6 +393,8 @@ provocan a propósito: ruido). El resultado real está en la línea `✖ Fallaro
 `FAIL:`/`ERROR:` que la siguen.
 
 ### Tests de Odoo
+
+- **CI 49426082892** (`2e39f571`, 2026-12-15, entrega de la noche) · 2 fallas y 5 errores en 11 793. (1) `TestSuperficieRpc`: tres *overrides* nuevos (`payment.transaction.create`, `sale.order.line.create`/`write` de `dcasa_ubicacion`) sin `LISTA_BLANCA`; (2) `test_flete` creaba dos provincias con el mismo código (`PANX`) → `ZPO`/`ZPA`; (3) `test_marcar_el_punto_cambia_el_flete…` no sabía de la regla nueva `marcar_casa` (Panamá y Panamá Oeste); (4) `TestCoordinarYFactura`: `_post_process` de la transacción falló con `journal_id` nulo porque la pasarela de prueba del CI no tiene diario → la prueba usa `tx._set_done()` y `action_confirm()`. Arreglo `0e734716`; CI 49440983636 verde.
 
 - **CI 49060108620** (`3c766413`, 2026-12-13, ronda 2) · 3 fallas en 11 688, todas de `dcasa_conversaciones`
   `test_contactos_grupos` (olas de invitación: «7 != 8», falta la ficha con factura sin pagar). Habían pasado a las 23:46
@@ -2906,3 +2909,26 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - **Texto que se encima en las láminas:** `render()` deja un relleno arriba y abajo de cada texto. Si se apila con esa altura, los
   espacios mienten y las líneas se tocan; hay que recortar el texto a su tinta (`getbbox` del canal alfa) antes de apilar.
 
+## Lo que enseñó la entrega del 15 dic (flete, plantillas, Zona de Avalon)
+
+- **Un *override* de `create` o `write` también es superficie RPC.** `TestSuperficieRpc` exige cada método público o
+  sobrescrito en `LISTA_BLANCA` con su razón (`OVERRIDE + '…'`). Correr `--test-tags /dcasa_base:TestSuperficieRpc` antes de
+  mandar el CI (un minuto) ahorra dos horas.
+- **Una regla nueva rompe las pruebas viejas que la cruzan.** Al agregar `marcar_casa`, una prueba de flete y las del plazo
+  de Mi cuenta (que no esperaban flete) fallaron: las pruebas de otro módulo que pasan por el checkout se apagan con un
+  ayudante (`sin_flete(self)` de `website_dcasa/tests/test_plazo_entrega.py`) en vez de copiar la regla.
+- **Los datos de prueba con código único** (provincias, países) llevan un código que no exista en la base (`ZPO`, `ZPA`), y
+  distinto entre ellos.
+- **La pasarela de prueba del CI no tiene diario:** `_post_process` de una transacción revienta con `journal_id` nulo. Para
+  probar «ya pagó» basta `tx._set_done()` y `orden.with_context(send_email=False).action_confirm()`.
+- **El orden de bloques en una plantilla de correo que otra herencia vuelve a poner:** el bloque del plazo va siempre antes
+  del bloque del flete (`BLOQUE_FLETE_INICIO` en `website_dcasa/models/plazo_entrega.py`); si no, «volver a ponerlo» no
+  deja el correo igual.
+- **Un reinicio del contenedor de la sesión mata las tareas en segundo plano** (el vigilante del CI). El trabajo ya empujado
+  no se pierde; al volver, mirar el estado de la corrida con `gh api` antes de suponer nada.
+- **Desplegar a mano pide `entorno`** además de `app_version`, `imagen_digest` y `respaldo_previo` (422 sin él). El digest es
+  la línea `DIGEST: sha256:…` del trabajo «Desplegar a staging», no `IMAGEN_ID`.
+- **Documentación que se queda en la rama:** las bitácoras de la ronda 2 y de la campaña web se escribieron después del
+  squash y nunca llegaron a `main`. Regla: los documentos de cierre van en un PR propio de documentos, el mismo día.
+- **La sesión de Claude no puede borrar ramas remotas** (API 403; `git push --delete` frenado por permisos). Dejar la lista con
+  SHA para el dueño.
