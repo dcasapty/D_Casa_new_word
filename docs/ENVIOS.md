@@ -443,7 +443,13 @@ reemplaza la entrega a la casa.
   tienda hasta el punto. Exige el **punto confirmado en el mapa** (una dirección escrita no basta: motivo
   `marcar_casa`; el mapa pregunta «¿Esta es tu dirección?» y el botón dice **«Sí, aceptar»**), el **celular y el
   correo** (`sin_contacto`; el formulario de Odoo ya los pide, el servidor lo vuelve a mirar). Sin el punto, la opción
-  sale con «Marca tu casa» en lugar del precio y el botón «Marcar mi casa en el mapa». Si la tabla no da precio para
+  sale con «Marca tu casa» en lugar del precio y el botón «Marcar mi casa en el mapa», y **«Confirmar» queda apagado**
+  (como con Ferguson sin la casilla; `flete_casilla.js` mira si la opción elegida trae `.o_dcasa_marcar_casa`) hasta
+  que marque la casa (al volver, la opción sale con su precio) o escoja otra opción que se pueda pagar. Bajo A va la
+  misma línea de la hora de corte que en Ferguson («Antes de las 12 m.: sale hoy…» / «Después de las 12 m.: sale
+  mañana…», hora de Panamá; el dueño: después de las 12 no sale ese día hacia la ciudad) **en lugar** de la frase
+  general del plazo («máximo 1 o 2 días…»), que la contradecía; el pago y la confirmación siguen con el recuadro del
+  plazo. Los dos textos de la hora son los mismos ajustes para las dos opciones. Si la tabla no da precio para
   ese punto (`sin_precio`), la opción **no sale** y arriba se dice: «No llegamos a domicilio hasta tu casa. Elige «Lo
   retiras en una sucursal de Ferguson», «Retiro en tienda» (La Chorrera) o escríbenos por WhatsApp.» con «Corregir mi
   casa» y «Escríbenos por WhatsApp». Lo que ya calcularon Juan, Andrés o la Zona, o un envío que puso una persona, se

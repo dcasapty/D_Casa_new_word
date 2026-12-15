@@ -9,8 +9,9 @@ from datetime import datetime
 from unittest.mock import patch
 
 from odoo import Command
+from odoo.addons.website_dcasa.tests.chrome_movil import ChromeMovilCase
 from odoo.exceptions import ValidationError
-from odoo.tests import HttpCase, tagged
+from odoo.tests import HttpCase, new_test_user, tagged
 
 from ..models import flete
 from .common import CERCA, UbicacionCase
@@ -449,6 +450,18 @@ class TestFleteWeb(UbicacionCase):
         self.sitio.dcasa_flete_texto_casilla = ''                  # la casilla nunca queda sin texto
         self.assertEqual(orden._dcasa_flete_textos(antes)['casilla'], flete.CASILLA_DE_FABRICA)
         self.assertEqual(self._carrito(self.domicilio, cliente=self._con_casa())._dcasa_flete_textos(), {})
+        # A dice la misma hora de corte (el dueño: después de las 12 m. no sale ese día hacia la ciudad).
+        self.sitio.dcasa_flete_texto_antes = flete.ANTES_DE_FABRICA
+        casa = self._carrito(self.domicilio, cliente=self._con_casa())
+        self.assertEqual(casa._dcasa_domicilio_despacho_texto(antes), 'Antes de las 12 m.: sale hoy (lo más probable).')
+        self.assertEqual(casa._dcasa_domicilio_despacho_texto(despues),
+                         'Después de las 12 m.: sale mañana (lo más probable).')
+        self.assertEqual(casa._dcasa_domicilio_despacho_texto(antes, carrier=self.ferguson), '', 'solo bajo A')
+        self.assertEqual(casa._dcasa_domicilio_despacho_texto(antes, carrier=self.retiro), '')
+        self.assertEqual(self._carrito(self.domicilio, web=False)._dcasa_domicilio_despacho_texto(antes), '',
+                         'una venta de mostrador no lo dice')
+        casa.action_confirm()
+        self.assertEqual(casa._dcasa_domicilio_despacho_texto(despues), '', 'ya comprada, la hora no se repite')
         orden.action_confirm()
         self.assertEqual(orden._dcasa_flete_despacho_texto(despues), '', 'ya comprada, la hora no se repite')
         # Pago, confirmación y correo: la opción, el flete y que Ferguson no lo lleva a la casa.
@@ -521,6 +534,10 @@ class TestFleteWeb(UbicacionCase):
         self.assertNotIn('checked', ferguson.split('name="o_dcasa_flete_casilla"')[1].split('>')[0])
         casa = self._opcion(html, 'Te lo llevamos a tu casa')
         self.assertIn('Hasta Villa Prueba II', casa)
+        self.assertIn('o_dcasa_domicilio_despacho', casa, 'A lleva la hora de corte, como Ferguson')
+        self.assertTrue('sale hoy' in casa or 'sale mañana' in casa, casa)
+        self.assertNotIn('o_dcasa_plazo_linea', casa, 'sin la frase general «máximo 1 o 2 días», que la contradecía')
+        self.assertNotIn('o_dcasa_marcar_casa', casa, 'con la casa marcada se puede pagar')
         self.assertNotIn('o_dcasa_flete_casilla', casa)
         self.assertNotIn('o_dcasa_por_cotizar', casa)
         orden._dcasa_flete_aceptar(True)
@@ -533,6 +550,9 @@ class TestFleteWeb(UbicacionCase):
         self.assertIn('o_dcasa_falta_casa', casa)
         self.assertIn('marca tu casa en el mapa', casa)
         self.assertIn('Marcar mi casa en el mapa', casa)
+        self.assertIn('o_dcasa_domicilio_despacho', casa)
+        self.assertLess(casa.index('o_dcasa_marcar_casa'), casa.index('o_dcasa_domicilio_despacho'),
+                        'primero lo que falta, luego la hora')
         cliente = self._sin_precio_de_la_tabla(self._con_casa())
         lejos = self._carrito(self.retiro, cliente=cliente)
         html = self._entregas(lejos)
@@ -596,6 +616,81 @@ class TestFleteCasillaHttp(HttpCase):
         self.assertEqual(orden._dcasa_flete_bloqueo(), '')
         r = self.make_jsonrpc_request('/dcasa/flete/aceptar', {'aceptado': 'true'})
         self.assertEqual(r, {'ok': True, 'aceptado': False}, 'solo un sí de verdad (booleano)')
+
+
+BOTON_CONFIRMAR = """
+    (async () => {
+        const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        for (let i = 0; i < 100 && document.body.getAttribute('is-ready') !== 'true'; i++) { await esperar(50); }
+        await esperar(800);
+        const boton = () => Array.from(document.getElementsByName('website_sale_main_button'))
+            .find((b) => b.offsetParent !== null);
+        const apagado = () => boton().classList.contains('disabled');
+        const radio = (texto) => Array.from(document.querySelectorAll('input[name="o_delivery_radio"]'))
+            .find((r) => r.closest('li').textContent.includes(texto));
+        const escoger = async (texto) => { radio(texto).click(); await esperar(1500); };
+        const r = {elegida: document.querySelector('input[name="o_delivery_radio"]:checked')
+            ?.closest('li').textContent.includes('Te lo llevamos a tu casa')};
+        r.casa_sin_marcar = apagado();
+        await escoger('Ferguson');
+        r.ferguson_sin_casilla = apagado();
+        radio('Ferguson').closest('li').querySelector('input[name="o_dcasa_flete_casilla"]').click();
+        await esperar(1500);
+        r.ferguson_con_casilla = apagado();
+        await escoger('Retiro en tienda');
+        r.retiro = apagado();
+        await escoger('Te lo llevamos a tu casa');
+        r.casa_otra_vez = apagado();
+        return r;
+    })()
+"""
+AGREGAR_Y_ENTREGA = """
+    (async () => {
+        const llamar = (url, params) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({jsonrpc: '2.0', method: 'call', id: 1, params})}).then((r) => r.json());
+        const a = await llamar('/shop/cart/add', {product_template_id: %(plantilla)d, product_id: %(producto)d,
+                                                 quantity: 1});
+        await fetch('/shop/checkout');
+        const b = await llamar('/shop/set_delivery_method', {dm_id: %(entrega)d});
+        return (a.error || b.error) ? 'error' : 'ok';
+    })()
+"""
+
+
+@tagged('post_install', '-at_install')
+class TestBotonConfirmarEnElNavegador(ChromeMovilCase):
+    """En el teléfono: «Confirmar» se apaga con «Te lo llevamos a tu casa» sin la casa marcada (como con Ferguson sin la
+    casilla) y se enciende con otra opción que se pueda pagar (static/src/interactions/flete_casilla.js)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env['website']._dcasa_entregas()
+        Carrier = cls.env['delivery.carrier'].sudo()
+        cls.domicilio = Carrier.search([('dcasa_por_cotizar', '=', True), ('is_published', '=', True)], limit=1)
+        cls.ferguson = Carrier._dcasa_ferguson_crear()
+        cls.producto = cls.env['product.product'].create({'name': 'Mesa del botón', 'list_price': 90, 'type': 'consu',
+                                                          'sale_ok': True, 'is_published': True})
+        cls.usuario = new_test_user(cls.env, login='boton_flete', password='boton_flete-Clave-2026',
+                                    groups='base.group_portal', name='Dani Botón')
+        # Dirección escrita en la ciudad de Panamá, sin el punto en el mapa: como el S03468.
+        cls.usuario.partner_id.write({'street': 'Calle 50, San Francisco', 'city': 'Panamá',
+                                      'country_id': cls.env.ref('base.pa').id, 'phone': '+507 6555-0909',
+                                      'email': 'boton.flete@example.com'})
+
+    def test_confirmar_se_apaga_sin_la_casa_marcada_y_sin_la_casilla(self):
+        ids = {'plantilla': self.producto.product_tmpl_id.id, 'producto': self.producto.id,
+               'entrega': self.domicilio.id}
+        with self._chrome_movil(390) as browser:
+            self.authenticate('boton_flete', 'boton_flete-Clave-2026', browser=browser)
+            browser.navigate_to(self.base_url() + '/shop', wait_stop=True)
+            self.assertTrue(browser._wait_ready())
+            self.assertEqual(self._evaluar(browser, AGREGAR_Y_ENTREGA % ids), 'ok')
+            browser.navigate_to(self.base_url() + '/shop/checkout', wait_stop=True)
+            self.assertTrue(browser._wait_ready())
+            r = self._evaluar(browser, BOTON_CONFIRMAR)
+        self.assertEqual(r, {'elegida': True, 'casa_sin_marcar': True, 'ferguson_sin_casilla': True,
+                             'ferguson_con_casilla': False, 'retiro': False, 'casa_otra_vez': True}, r)
 
 
 @tagged('post_install', '-at_install')

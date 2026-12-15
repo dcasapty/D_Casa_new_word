@@ -364,16 +364,25 @@ class TestEnLasPaginas(PlazoEnLaTienda, PagoVisualComun):
 
     # --- El paso de entrega (/shop/checkout) ------------------------------------------------------------------
 
+    def _con_las_dos_entregas_web(self):
+        """¿Está dcasa_ubicacion (las dos entregas de la tienda web: a domicilio y Ferguson)?"""
+        return 'dcasa_ferguson' in self.env['delivery.carrier']._fields
+
     def test_el_paso_de_entrega_lo_dice_solo_bajo_entrega_a_domicilio(self):
         _url, _texto, arbol = self.pagina('/shop/checkout')
         opciones = arbol.xpath('//li[@name="o_delivery_method"]')
         self.assertGreaterEqual(len(opciones), 2, 'retiro y domicilio')
         con_plazo = [self.texto(o) for o in opciones if self.lineas(o)]
         sin_plazo = [self.texto(o) for o in opciones if not self.lineas(o)]
+        if self._con_las_dos_entregas_web():
+            # dcasa_ubicacion: bajo «Te lo llevamos a tu casa» va la hora de corte de las 12 m. en lugar de esta frase
+            # (se contradecían); lo prueba dcasa_ubicacion (test_flete). El pago y la confirmación la siguen diciendo.
+            self.assertEqual(con_plazo, [])
+            self.assertTrue(any('Te lo llevamos a tu casa' in o for o in sin_plazo), sin_plazo)
+            self.assertTrue(all(FRASE_MAXIMO not in o for o in sin_plazo))
+            return
         self.assertEqual(len(con_plazo), 1, f'solo una opción lo dice: {con_plazo}')
-        # Con dcasa_ubicacion instalado la opción se llama «Te lo llevamos a tu casa» (la de Ferguson no lo dice).
-        self.assertTrue('Entrega a domicilio' in con_plazo[0] or 'Te lo llevamos a tu casa' in con_plazo[0],
-                        con_plazo[0])
+        self.assertIn('Entrega a domicilio', con_plazo[0])
         self.assertIn(FRASE_MAXIMO, con_plazo[0])
         self.assertIn(FRASE_EQUIPO, con_plazo[0])
         self.assertTrue(any('Retiro en tienda' in o for o in sin_plazo), 'el retiro en tienda no lo lleva')
@@ -390,6 +399,10 @@ class TestEnLasPaginas(PlazoEnLaTienda, PagoVisualComun):
         self.env.flush_all()
         self.url_open('/shop/checkout')
         lista = self.make_jsonrpc_request('/shop/delivery_methods', {})
+        if self._con_las_dos_entregas_web():
+            self.assertIn('Te lo llevamos a tu casa', lista, 'la lista de nuevo, con la opción a domicilio')
+            self.assertEqual(lista.count('o_dcasa_plazo_linea'), 0, 'ahí va la hora de corte (dcasa_ubicacion)')
+            return
         self.assertIn(FRASE_MAXIMO, lista)
         self.assertEqual(lista.count('o_dcasa_plazo_linea'), 1)
 

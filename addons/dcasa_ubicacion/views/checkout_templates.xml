@@ -193,6 +193,13 @@
         <xpath expr="//span[hasclass('o_wsale_delivery_price_badge')]" position="attributes">
             <attribute name="t-attf-class">o_wsale_delivery_price_badge text-muted fw-bold text-end {{'o_dcasa_falta_casa' if dcasa_marcar else ('o_dcasa_por_cotizar' if dm.dcasa_por_cotizar and not dcasa_envio_ubic and not dcasa_web else '')}}</attribute>
         </xpath>
+        <!-- A en la tienda web: la línea de la hora de corte (igual que Ferguson) en lugar de la frase general del plazo
+             («máximo 1 o 2 días»), que se contradecía con «sale hoy». Con Ferguson tampoco sale esa frase (abajo).
+             Va primero: los «after» siguientes quedan encima, así «Marca tu casa» sale antes que la hora. -->
+        <xpath expr="//div[hasclass('d-flex')]" position="after">
+            <t t-set="dcasa_corte_dm" t-value="dcasa_web and dm.dcasa_por_cotizar and dcasa_orden._dcasa_domicilio_despacho_texto(carrier=dm)"/>
+            <p t-if="dcasa_corte_dm" class="o_dcasa_flete_linea o_dcasa_flete_despacho o_dcasa_domicilio_despacho"><i class="fa fa-clock-o" aria-hidden="true"/><span t-esc="dcasa_corte_dm"/></p>
+        </xpath>
         <!-- B: máximo 3 líneas cortas con ícono y la casilla obligatoria (el dueño: «la gente no lee»). -->
         <xpath expr="//div[hasclass('d-flex')]" position="after">
             <div t-if="dcasa_flete" class="o_dcasa_flete" role="note">
@@ -215,9 +222,8 @@
                 <a t-if="dcasa_url_casa" class="btn btn-outline-primary btn-sm o_dcasa_marcar_casa_boton" t-att-href="dcasa_url_casa">Marcar mi casa en el mapa</a>
             </div>
         </xpath>
-        <!-- Con Ferguson no sale además la frase genérica del plazo a domicilio (website_dcasa). -->
         <xpath expr="//p[hasclass('o_dcasa_plazo_linea')]" position="attributes">
-            <attribute name="t-if">dcasa_plazo_dm and not dcasa_flete and not dm.dcasa_ferguson</attribute>
+            <attribute name="t-if">dcasa_plazo_dm and not dcasa_flete and not dm.dcasa_ferguson and not (dcasa_web and dm.dcasa_por_cotizar)</attribute>
         </xpath>
     </template>
 

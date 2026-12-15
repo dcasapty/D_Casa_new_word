@@ -201,11 +201,13 @@ class Website(models.Model):
         help='En el paso de entrega; el «NO» y las cifras salen en negrita. Vacío = no sale. No pongas aquí lo que '
              'cobra Ferguson: se lee como nuestro precio.')
     dcasa_flete_texto_antes = fields.Char(
-        'Ferguson: antes de las 12 m.', default=ANTES_DE_FABRICA,
-        help='En el paso de entrega si es antes de las 12 del mediodía (hora de Panamá). Vacío = no sale.')
+        'Antes de las 12 m. (las dos entregas)', default=ANTES_DE_FABRICA,
+        help='En el paso de entrega, bajo «Te lo llevamos a tu casa» y bajo Ferguson, si es antes de las 12 del '
+             'mediodía (hora de Panamá). Vacío = no sale.')
     dcasa_flete_texto_despues = fields.Char(
-        'Ferguson: después de las 12 m.', default=DESPUES_DE_FABRICA,
-        help='En el paso de entrega si ya pasaron las 12 del mediodía (hora de Panamá). Vacío = no sale.')
+        'Después de las 12 m. (las dos entregas)', default=DESPUES_DE_FABRICA,
+        help='En el paso de entrega, bajo «Te lo llevamos a tu casa» y bajo Ferguson, si ya pasaron las 12 del '
+             'mediodía (hora de Panamá): ese día ya no sale, sale al día siguiente. Vacío = no sale.')
     dcasa_flete_texto_casilla = fields.Char(
         'Ferguson: casilla obligatoria', default=CASILLA_DE_FABRICA,
         help='La casilla que el cliente marca antes de pagar. Es obligatoria: vacía, sale la frase de fábrica.')
@@ -698,6 +700,24 @@ class SaleOrder(models.Model):
             return orden.website_id._dcasa_flete_texto(campo)
         except Exception:  # noqa: BLE001 - nunca tumba una compra, un pago ni un correo
             _logger.warning('Entrega web: no se pudo armar el texto de despacho.', exc_info=True)
+            return ''
+
+    def _dcasa_domicilio_despacho_texto(self, ahora=None, carrier=None):
+        """La misma línea de la hora de corte (12 m., hora de Panamá) bajo «Te lo llevamos a tu casa» (el dueño: «si
+        compra después de las 12 m., no sale hacia la ciudad ese día, sale al día siguiente»), en lugar de la frase
+        general del plazo. Solo en el carrito web y con la entrega a domicilio (``carrier`` o la elegida), o ``''``.
+        Nunca lanza un error."""
+        try:
+            self.ensure_one()
+            orden = self.sudo()
+            carrier = carrier if carrier is not None else orden.carrier_id
+            if not orden.website_id or orden.state not in ESTADOS_ABIERTOS or not carrier.dcasa_por_cotizar:
+                return ''
+            antes = hora_panama(ahora).hour < HORA_DE_CORTE
+            campo = 'dcasa_flete_texto_antes' if antes else 'dcasa_flete_texto_despues'
+            return orden.website_id._dcasa_flete_texto(campo)
+        except Exception:  # noqa: BLE001 - nunca tumba una compra, un pago ni un correo
+            _logger.warning('Entrega web: no se pudo armar el texto de despacho a domicilio.', exc_info=True)
             return ''
 
     def _dcasa_flete_textos(self, ahora=None, carrier=None):

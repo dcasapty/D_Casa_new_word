@@ -143,6 +143,8 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   sucursal de Ferguson»**: método aparte (`dcasa_ferguson`), cuesta el monto del sitio (`dcasa_flete_transporte`), 3 líneas
   y la casilla «Entiendo que Ferguson NO lo lleva a mi casa…»; sin «aprox. $5 a $15». B no sale con colchón ni con las
   categorías de Ajustes › Sitio web (por defecto Colchones). Darién: ninguna de las dos. Retiro en tienda igual.
+  «Confirmar» se apaga con A sin la casa marcada (igual que B sin la casilla); bajo A va la hora de corte de las 12 m.
+  (la misma de B) en vez de «máximo 1 o 2 días».
 - **Dónde se ve:** formulario del pedido, PDF, confirmación y correo, Mi cuenta y el mensaje «Coordinar» de WhatsApp dicen
   «A domicilio» o «Retiro en sucursal de Ferguson». Guía: `flete-empresa-transporte`. Detalle: [ENVIOS.md](ENVIOS.md)
   › «Las dos entregas de la tienda web».
