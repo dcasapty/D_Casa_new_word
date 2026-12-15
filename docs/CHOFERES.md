@@ -315,12 +315,87 @@ manda un **correo corto** si tiene correo en su ficha. **No se manda nada por Wh
 * **Volver atrás**: apagar la casilla (sin desplegar) o, para quitarlo del todo, revertir el commit (`dcasa_choferes` vuelve a no
   depender de `dcasa_correo`).
 
+### Tablero de entregas (15 dic 2026)
+
+Pedido del dueño: «después de mandar un pedido al chofer no hay forma de saber cuántos se mandaron y cuáles no, cuáles ya tomó un
+chofer o cuándo un chofer devuelve uno… o cuando un cliente dice que no estará en casa. Hace falta algo visual y tener todo muy
+controlado: esperamos que las ventas en línea pasen a las de la tienda». **Envíos › Tablero de entregas** (el primero del menú
+Envíos) pone cada pedido a domicilio en UNA columna, con la cuenta grande de cada columna arriba:
+
+| Columna | Qué hay | Qué se hace desde la tarjeta |
+|---|---|---|
+| **Por mandar al chofer** | Pedidos **pagados completos a domicilio** con su salida pendiente y **sin entrega del chofer** (nadie los mandó: los de la tienda web que nadie coordinó salen aquí), las entregas «esperando» y lo **reprogramado cuyo día ya llegó** (en rojo: «Hoy toca: mándalo al chofer») | «Mandar al chofer» · «Reprogramar» |
+| **Mandado, sin tomar** | `disponible`, con cuánto lleva esperando; **en rojo** pasados los minutos del aviso «pedido sin tomar» (los mismos de Ajustes; 0 lo apaga) | «Reprogramar» |
+| **En camino** | `tomada`: qué chofer y desde cuándo | «Reprogramar» |
+| **Cliente no estaba / reprogramar** | `no_estuvo` y lo reprogramado para un día que todavía no llega («Para el 18/12/2026 · de 2 a 5») | «Reprogramar» |
+| **Devuelto: falta recibir en bodega** | `devuelta` sin «Recibido en bodega» | «Recibido en bodega» |
+| **Entregado hoy** | `entregada` con el día de Panamá de hoy | |
+
+Cada tarjeta: el número de la venta, el nombre de pila del cliente, la zona, el método de entrega (por ejemplo Ferguson o el envío
+de la tienda: solo su nombre), el chofer, el tiempo en esa columna, la marca **Web** (azul con letra amarilla) o **Tienda**, el monto
+de la venta, «Intento 2» si ya hubo otro viaje y «Se avisó a Bodega» si nadie la tomó. **Tocarla abre la entrega con su libro** (si
+todavía no tiene entrega, la venta o, para quien no ve ventas, la salida de bodega). Filtros: **Hoy**, **Esta semana** (por el día
+acordado si se reprogramó, si no por el día en que llegó a la columna), **Solo web**, **Solo tienda**, **Con chofer**, «Nadie lo toma»
+y la búsqueda por pedido, cliente, **chofer** o zona. En el celular las cuentas de arriba van en dos filas y tocarlas lleva a su columna.
+
+**Cómo está hecho (rápido con cientos de pedidos).** El tablero es una **foto** guardada (`dcasa.chofer.tablero`, `models/tablero.py`):
+una fila por salida de bodega con su columna (`etapa`, calculada en `motor/tablero.py::etapa`, Python puro y probado) y lo que
+muestra la tarjeta. Se pinta con una lectura y las cuentas salen de **un solo GROUP BY** (la franja de arriba las toma de los grupos
+que ya cargó el kanban: no pide nada más; `static/src/tablero/`). La foto **no decide nada**: se pone al día sola en cada cambio de
+una entrega (gancho en el libro, `models/tablero_ganchos.py`, en un savepoint: **nunca frena el cambio**), al terminar el cron de
+cada 5 minutos, al abrir el tablero (a lo más una vez por minuto) y con «Actualizar». Los pedidos sin entrega se buscan con las
+mismas cuentas del panel de Bodega (`dominio_pendientes`, `_pagos_de_pedidos`, `_como`). Lo entregado otro día, lo devuelto ya
+recibido y lo que «ya no hace falta» salen del tablero (siguen en Envíos › Entregas de los choferes con su libro).
+
+**«Reprogramar»** (en la tarjeta y en la ficha de la entrega; `models/reprogramar.py`, ventana `dcasa.chofer.reprogramar`): para
+cuando el cliente **no estará en casa**, **pidió otro día**, **no contestó** u otro motivo (con nota). Se anota el **día acordado**,
+una **hora o franja opcional** en palabras de quien atiende y el motivo.
+
+* La entrega vuelve a «esperando» (`pendiente`) por `_transicion` con `tipo='reprograma'`: los pasos `pendiente/disponible/tomada/
+  no_estuvo → pendiente` están en `reglas.TRANSICIONES_REPROGRAMAR` y **solo valen con ese tipo** (la sincronía y los demás botones
+  siguen sin poder devolver una entrega tomada a «esperando»). Compara y cambia en un solo `UPDATE`; queda la fila «Se reprogramó
+  con el cliente» en el libro (quién, cuándo, el día, la franja, el motivo y la nota) y una nota interna en la venta.
+* **Si un chofer la llevaba, la suelta** como «Soltar» (deja de ver la dirección, el teléfono y la foto) **pero no se la ofrece a los
+  demás** (el cliente no estará): no sale aviso push ni correo. La ventana avisa antes y, al guardar, da un enlace «Avisar a <chofer>
+  por WhatsApp» con un texto fijo (su nombre, el número de la entrega y el día; nada del cliente). No envía nada solo.
+* Desde «no estuvo en casa» cuenta **un intento más** (como «Volver a ofrecer»); Mi cuenta sigue diciendo «Preparando tu pedido» y
+  «Vamos a intentar llevarte tu pedido otra vez».
+* **Antes del día acordado no se ofrece a nadie** (ni en el modo «Todos los listos y pagados»). **Ese día** vuelve a «Por mandar»
+  en rojo; con el modo de fábrica («Solo los que manda la Zona o Gerencia») se manda con «Mandar al chofer» (`_mandar_entrega`, con el
+  mismo libro, el mismo aviso por WhatsApp y la misma asignación al único chofer con PIN); con «Todos…», la sincronía la ofrece sola.
+  «Para el <día>» se sigue viendo en la tarjeta hasta que se entrega.
+* También se reprograma un pedido pagado que **todavía no tenía entrega** (por ejemplo, un pedido web: se llamó al cliente antes de
+  mandarlo): se crea su entrega en «esperando» con el día acordado y su fila en el libro.
+* El día no puede ser de antes de hoy (hora de Panamá) ni de más de 120 días adelante (solo una guarda contra un año mal escrito).
+
+**Lo que ya salió de bodega no se cancela solo.** Bodega valida la salida al darle el pedido al chofer. Antes, si después el viaje no
+se podía hacer y la entrega se volvía a ofrecer (o ahora se reprograma), la sincronía veía la salida «hecha» y la cerraba como «Bodega la
+despachó sin chofer». Ahora, si **un chofer ya la llevó alguna vez** (hay «La tomó un chofer» o «Se la asignaron» en su libro), la salida
+hecha no la cierra y el aviso «pedido sin tomar» sigue valiendo. Lo que nunca llevó un chofer sigue como antes.
+
+**«Recibido en bodega»** (tarjeta y ficha; `_recibir_en_bodega`): cuando llega lo devuelto, Gerencia, administradores o la **jefatura
+de Inventario** lo marcan (con confirmación): quién y cuándo (`recibida_en_bodega_el`, `recibida_por_id`), con un `UPDATE` que compara
+(dos toques, una sola fila) y la fila «Bodega recibió lo devuelto» en el libro. La columna se vacía. **No mueve inventario ni dinero**
+(probado comparando movimientos, existencias, asientos y pagos): «se devolvió» solo avisa y Bodega corrige a mano, como siempre.
+
+**Quién lo ve.** Gerencia, administradores, la persona de la Zona y la jefatura de Inventario (ACL de solo lectura; nadie escribe la
+foto por RPC). La vendedora y Bodega (Inventario usuario) no lo ven (siguen con «Entregas de los choferes»); **los choferes nunca**
+(no son usuarios de Odoo; probado por HTTP con su sesión). Mandar y reprogramar: Gerencia y la Zona (`exigir_asignador`); «Recibido en
+bodega»: Gerencia y la jefatura de Inventario.
+
+**Brian.** `resumen_de_choferes` trae además `tablero_ahora` (cuántos hay en cada columna, para quien ve el tablero) y
+`devueltos_sin_recibir_en_bodega` («¿cuántos pedidos están sin tomar / en camino / devueltos?»). Solo lee.
+
+**Volver atrás.** Quitar `views/tablero_views.xml` y los archivos de `static/src/tablero/` del manifiesto y `reprogramar, tablero,
+tablero_ganchos` de `models/__init__.py` (las columnas nuevas de la entrega se quedan vacías y no estorban).
+
 ### Estados
 
 `pendiente` (a domicilio, aún no listo) → `disponible` → `tomada` → `entregada` / `no_estuvo` / `devuelta`. Además
 `cancelada` («ya no hace falta»: Bodega despachó sin chofer, o se canceló la salida o la venta). Los pasos permitidos están en
 `motor/reglas.py::TRANSICIONES` (probados): nadie entrega lo que no tomó, nada sale de «entregada» ni de «devuelta»; de
-«no estuvo» solo se vuelve a «disponible» si Gerencia o la Zona lo ofrece otra vez (cuenta un intento más).
+«no estuvo» solo se vuelve a «disponible» si Gerencia o la Zona lo ofrece otra vez (cuenta un intento más). Desde el 15 dic 2026, además,
+«Reprogramar» devuelve a `pendiente` lo que todavía no se entregó (`TRANSICIONES_REPROGRAMAR`, solo con `tipo='reprograma'`).
 
 Una entrega **tomada** no se cierra porque Bodega valide la salida (el chofer ya va en camino). Si se **cancela** la salida o
 la venta, queda `cancelada` y el chofer lo ve en su historial como «Ya no hace falta».
@@ -440,6 +515,9 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
 | Asignar, soltar, volver a ofrecer | sí | sí | no | no | no |
 | **Mandar al chofer** y el aviso por WhatsApp | sí | sí | no | no | no |
 | Ajustes de los choferes (qué pedidos ven, orden de la lista, tope, aviso a Bodega, correo «va en camino») | sí | no | no | no | no |
+| Envíos › **Tablero de entregas** | ve | ve | la jefatura de Inventario ve (Caja no) | no | no |
+| **Reprogramar** y «Mandar al chofer» desde el tablero | sí | sí | no | no | no |
+| **Recibido en bodega** | sí | no | la jefatura de Inventario sí | no | no |
 | Escribir estado o chofer por RPC | nadie | nadie | nadie | nadie | nadie |
 
 Los celulares con avisos (`dcasa.chofer.push`) y la cola de avisos solo los lee un administrador; Gerencia ve cuántos tiene cada chofer.
@@ -452,6 +530,9 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - **Envíos › Choferes**: lista y ficha con «Dar un PIN nuevo», «Desbloquear», «Suspender», «Reactivar» y el rastro (chatter).
 - **Envíos › Entregas de los choferes**: lista (botón «Actualizar»), ficha con «Asignar a un chofer», «Soltar», «Volver a ofrecer» y
   el libro; filtro «Nadie la tomó (se avisó a Bodega)» y columnas «Disponible desde» y «Se avisó a Bodega el» (opcionales).
+- **Envíos › Tablero de entregas** (Gerencia, administradores, la Zona y la jefatura de Inventario): las seis columnas con su cuenta
+  grande, filtros y los botones «Mandar al chofer», «Reprogramar» y «Recibido en bodega» (ver «Tablero de entregas»). La ficha de la
+  entrega trae también «Mandar al chofer» (si espera), «Reprogramar» y «Recibido en bodega», y muestra el día acordado.
 - **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con **qué pedidos ven los choferes** (solo los que
   manda la Zona o Gerencia, de fábrica, o todos los listos y pagados), si con un solo chofer se le asigna directo, el **orden de la
   lista** del chofer («Por zona; dentro de cada zona, el más antiguo primero», de fábrica), los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga), el tope de pedidos a la vez (0 = sin tope, de fábrica) y si se avisa por correo al cliente cuando su pedido va en camino (encendido de fábrica). Sin botones: es un formulario común y el
@@ -459,7 +540,7 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes»,
   «Mandar un pedido al chofer y avisarle por WhatsApp», «Elegir qué pedidos ven los choferes y en qué orden»,
   «Elegir cuánto esperar antes de avisar que nadie toma un pedido», «Elegir cuántos pedidos puede llevar un chofer a la vez» y
-  «Avisar por correo al cliente cuando su pedido va en camino».
+  «Avisar por correo al cliente cuando su pedido va en camino» y «Ver en un solo lugar cómo van las entregas» (el tablero).
 
 ## Para instalarlo (y para replicarlo)
 
@@ -575,6 +656,19 @@ venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
   choferes (como el «Enviar correo de prueba» de Ajustes › Correo a clientes) dejaría ver cómo queda sin tocar a un cliente. No está
   hecho.
 
+## Preguntas abiertas para el dueño (15 dic 2026: tablero de entregas)
+
+- **¿El tablero como pantalla de inicio?** Hoy es el primero del menú Envíos para Gerencia, la Zona y la jefatura de Inventario; no se
+  cambió la pantalla con que abre el sistema cada persona. Si lo quiere de inicio para alguien, es un ajuste de su usuario.
+- **¿Bodega (Inventario usuario) también marca «Recibido en bodega»?** Hoy lo marcan Gerencia y la jefatura de Inventario (los mismos que
+  reciben el aviso de «se devolvió»). La vendedora tiene el mismo permiso de Inventario que Bodega, por eso no se abrió a ese grupo.
+- **¿«Por mandar» también con lo que tiene solo un abono?** Hoy solo sale lo pagado completo (lo que se puede mandar). Con abono
+  saldrían muchos apartados que todavía no se despachan.
+- **¿Las franjas de hora fijas?** Hoy la hora acordada es texto libre («de 2 a 5 de la tarde»): no hay horario de reparto definido.
+- **¿El chofer puede reprogramar desde su celular al marcar «No estuvo»?** Hoy reprograma la persona del panel (después de hablar con el
+  cliente); la pantalla del chofer no cambió.
+- **¿Se le avisa al cliente el día nuevo?** Hoy no sale nada solo (ni correo ni WhatsApp): queda en el libro y en la venta.
+
 ## Texto propuesto para la política de privacidad
 
 Propuesta para que la revise la asesoría legal. **No se editó** la página pública (`/privacidad`, plantilla `privacidad_cuerpo` de
@@ -626,7 +720,10 @@ celular solo con la zona y descifrado como lo haría el celular, 404/410, fallos
 corrido con Node (`test_push_sw`; se salta si no hay Node). El orden por zona y la migración de la fábrica: `test_orden_zona` (zonas y antigüedades mezcladas por HTTP,
 las otras opciones, la migración solo si nadie tocó el orden y que nunca falla) y `test_reglas` (la llave, con datos raros). El correo «va en camino»:
 `test_correo_en_camino` (con correo, sin correo, doble toque, que falla al encolar, al armar y en Resend, interruptores, un aviso viejo, lo que dice y lo que no
-dice, el botón y la política). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
+dice, el botón y la política). El tablero: `test_tablero` (cada estado en su columna, los textos y el rojo, lo pagado que nadie
+mandó y lo web, que cada cambio mueve la tarjeta al momento, que un fallo del tablero no frena la entrega, mandar desde la tarjeta,
+reprogramar desde cada estado con su libro y sin ofrecerlo antes del día, en los dos modos, lo que ya salió de bodega, lo que no se
+puede, recibido en bodega sin mover inventario ni dinero, quién ve y quién toca qué, que el chofer no llega por HTTP y la Guía). Además `TestSuperficieRpc` y, en el borde, `edge/test/` (rutas y
 registro). Lo que ve el cliente: `addons/dcasa_mi_cuenta/tests/test_envio.py` (las palabras, cada estado, que no sale nada del chofer, que un
 cliente no ve la entrega de otro ni adivinando ids, y que sin `dcasa_choferes` Mi cuenta no se cae).
 

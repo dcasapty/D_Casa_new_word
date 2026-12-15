@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="dcasa_choferes.TableroView" t-inherit="web.KanbanView" t-inherit-mode="primary">
+        <xpath expr="//t[@t-component='props.Renderer']" position="before">
+            <DcasaTableroResumen t-if="model.isReady and model.root.isGrouped" list="model.root"/>
+        </xpath>
+    </t>
+
+    <t t-name="dcasa_choferes.TableroResumen">
+        <div class="o_dcasa_resumen" role="list" aria-label="Cuántos pedidos hay en cada columna">
+            <t t-foreach="columnas" t-as="columna" t-key="columna.id">
+                <button type="button" role="listitem"
+                        t-attf-class="o_dcasa_cuenta o_dcasa_cuenta_{{ columna.clave }} {{ columna.cuantos ? '' : 'o_dcasa_cuenta_cero' }} {{ columna.rojos ? 'o_dcasa_cuenta_alerta' : '' }}"
+                        t-att-title="'Ir a «' + columna.nombre + '»'"
+                        t-on-click="() => this.ir(columna)">
+                    <span class="o_dcasa_cuenta_numero" t-esc="columna.cuantos"/>
+                    <span class="o_dcasa_cuenta_nombre" t-esc="columna.nombre"/>
+                    <span t-if="columna.rojos" class="o_dcasa_cuenta_rojos">
+                        <t t-esc="columna.rojos"/> en rojo
+                    </span>
+                </button>
+            </t>
+        </div>
+    </t>
+
+</templates>

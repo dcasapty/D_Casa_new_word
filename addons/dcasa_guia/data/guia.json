@@ -5381,6 +5381,42 @@
    ]
   },
   {
+   "id": "choferes-tablero-entregas",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Ver en un solo lugar cómo van las entregas",
+   "logras": "En Envíos › Tablero de entregas ves todos los pedidos a domicilio en columnas, con el número grande de cuántos hay arriba de cada una: «Por mandar al chofer» (pagados que nadie ha mandado, también los de la tienda web), «Mandado, sin tomar» (se pone en rojo si nadie lo toma a tiempo), «En camino» (qué chofer lo lleva y desde cuándo), «Cliente no estaba / reprogramar», «Devuelto: falta recibir en bodega» y «Entregado hoy». Tocas una tarjeta y se abre el pedido con su libro. Desde la tarjeta tocas «Mandar al chofer», «Reprogramar» (cuando el cliente no estará en casa, pidió otro día o no contestó: anotas el día acordado y ese día vuelve a «Por mandar») o «Recibido en bodega» cuando llega lo devuelto. Arriba puedes filtrar hoy, esta semana, solo web o buscar un chofer.",
+   "nota": "Lo ven Gerencia, la persona de la Zona y la jefatura de Inventario; los choferes nunca. Mandan y reprograman Gerencia y la Zona; «Recibido en bodega» lo marcan Gerencia y la jefatura de Inventario. Si un chofer lo llevaba y lo reprogramas, deja de verlo y no se les ofrece a los demás; te sale un enlace para avisarle por WhatsApp. Cada paso queda en el libro de la entrega y no se edita. No mueve inventario ni dinero.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_tablero_entregas"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system",
+    "dcasa_zona_ataque.group_za_persona",
+    "stock.group_stock_manager"
+   ],
+   "palabras": [
+    "tablero de entregas",
+    "como van las entregas",
+    "pedidos sin tomar",
+    "pedidos en camino",
+    "pedidos devueltos",
+    "reprogramar entrega",
+    "cliente no estara en casa",
+    "otro dia",
+    "recibido en bodega",
+    "por mandar al chofer",
+    "pedidos web sin coordinar",
+    "seguimiento de entregas",
+    "control de entregas",
+    "chofer"
+   ]
+  },
+  {
    "id": "choferes-que-pedidos-ven",
    "categoria": "vender",
    "grupo": "Envíos",

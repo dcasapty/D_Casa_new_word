@@ -5,3 +5,4 @@ from . import test_entrega_visible  # noqa: F401
 from . import test_mandar  # noqa: F401
 from . import test_mandar_navegador  # noqa: F401
 from . import test_orden_zona, test_correo_en_camino  # noqa: F401
+from . import test_tablero  # noqa: F401
