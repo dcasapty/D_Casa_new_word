@@ -16,7 +16,7 @@ dedican a CERRAR las ventas que se quedaron sin seguimiento. Este módulo es el 
 salida);
 * la API de servidor para la pantalla y las herramientas del MCP (``za_*``).
 """,
-    'version': '19.0.1.0.4',
+    'version': '19.0.1.0.5',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -49,6 +49,10 @@ salida);
         'data/ir_cron_alerta.xml',
         # El escalón «la cotización vence hoy o mañana» del orden de la cola.
         'views/ajustes_cola_views.xml',
+        # Los avisos por Telegram a la gente de la Zona (compra web, entrega que no sale, caso caliente): sus
+        # interruptores en los Ajustes y sus dos crons.
+        'views/ajustes_avisos_views.xml',
+        'data/ir_cron_avisos.xml',
     ],
     'assets': {
         'web.assets_backend': [

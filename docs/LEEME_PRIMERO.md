@@ -134,6 +134,17 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-15: avisos por Telegram a la gente de la Zona (rama `mida/telegram-zona`, sin desplegar)
+- **Por qué:** el dueño pidió que las personas de la Zona con Telegram vinculado se enteren de todo lo de la web y de la Zona,
+  con mensajes muy claros.
+- **Qué quedó** (`dcasa_zona_ataque`, bot de Brian de siempre): compra web pagada que hay que coordinar (una vez por compra,
+  con flete y si ya escribió para coordinar), compra web que no sale tras 48 h (una vez al día, 30 días) y caso caliente sin
+  atender tras 3 h; cada uno con su casilla en Ajustes de la Zona (solo Gerencia), encendidos. **Las 48 y las 3 horas son
+  propuestas**, no cifras del dueño. Dos crons en horario laboral; nada cuelga de una compra ni de un pago. Detalle en
+  [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md#avisos-por-telegram-a-la-gente-de-la-zona-2026-12-15-rama-midatelegram-zona).
+- **Sigue:** que el dueño confirme las 48 y las 3 horas; CI y staging; al desplegar `-u dcasa_zona_ataque,dcasa_guia`; que el
+  chat de cada persona de la Zona esté en `BRIAN_TELEGRAM_CHATS` si esa lista existe.
+
 ### 2026-12-14: flete hasta la empresa de transporte en la tienda web (rama `mida/flete-web`, sin desplegar)
 - **Por qué:** una compra web lejos de las zonas que calcula la tabla se pagó por Tilopay con la entrega a domicilio en $0
   «por cotizar». Regla del dueño (textual en [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14)):

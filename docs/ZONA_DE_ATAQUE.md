@@ -1247,3 +1247,106 @@ no existe se rechaza sin llamar a Juan. El filtro de entrada de Gerencia y de qu
 Pruebas: `test_sugerencias` (tono primero, tono inválido, sin Juan), `test_api`/`test_cola_ya_escritos` (filtro de
 entrada) y las de navegador puestas al día a la estructura nueva (ayudantes `atajo(id)`, `abrirMasFiltros()` y
 `filtro(clave)` en `test_pantalla_comun.py`), más `test_la_fila_de_sugerencias_pide_un_tono_y_lo_pone_en_la_caja_sin_enviar`.
+
+## Avisos por Telegram a la gente de la Zona (2026-12-15, rama `mida/telegram-zona`)
+
+Pedido del dueño: «Las personas de la Zona de Ataque que tengan vinculado su Telegram tienen que recibir la notificación de
+todo lo de la web: si alguien compró por la web y hay que coordinar; si hay un paquete pendiente por mucho tiempo; todo lo
+que tenga que ver con la Zona de Ataque. Esas notificaciones tienen que ser muy claras para la persona que conecte ese
+Telegram.»
+
+**Canal:** el bot de Brian de siempre (`brian.telegram.enlace._enviar`); no hay bot nuevo ni llaves nuevas. Le llega a quien
+tiene el rol «Persona de la Zona de Ataque», es una persona de verdad (`_za_es_persona_real`: ni agente de IA ni el usuario de
+Juan) y tiene su Telegram vinculado (Mis preferencias › Vincular Telegram). **Ojo:** si en Cloudflare está la lista
+`BRIAN_TELEGRAM_CHATS`, el chat de esa persona tiene que estar en ella; si no, el bot no le manda nada (ver
+[BRIAN.md](BRIAN.md#telegram)).
+
+### Los tres avisos nuevos
+
+| Aviso | Cuándo | A quién | Cuántas veces | Interruptor (de fábrica) |
+|---|---|---|---|---|
+| **Compra web pagada** | Una compra de la tienda web confirmada y con pago recibido (la definición única de `website_dcasa`; «Web: pago pendiente» no entra) que tiene algo que entregar o retirar | Todas las personas de la Zona con Telegram | Una sola vez por compra (`sale.order.dcasa_za_aviso_web_en`) | `aviso_compra_web` (encendido) |
+| **Entrega web que no sale** | Esa compra lleva más de `horas_entrega_atrasada` desde que se confirmó y todavía no salió | Todas las personas de la Zona con Telegram, en UN mensaje con la lista (hasta 8 y «… y N más») | A lo sumo una vez por día de Panamá y por compra (`dcasa_za_recordatorio_entrega_en`), durante 30 días | `aviso_entrega_atrasada` (encendido) · **48 h** |
+| **Caso caliente sin atender** | Un caso abierto con la oportunidad en «Caliente» que lleva más de `horas_caliente_sin_atender` sin que su persona (o su agente) haga nada (la misma regla de «sin atender» de la alerta de 24 h) | La persona del caso (o la primera persona de verdad), un mensaje por persona y por corrida | Una vez por cada rato sin atender (`dcasa.za.caso.alerta_caliente_en`): si la persona hace algo y lo vuelve a dejar, puede volver a avisar | `aviso_caliente` (encendido) · **3 h** |
+
+**Las 48 y las 3 horas son propuestas, no cifras del dueño.** 48: el sitio le promete al cliente «máximo 1 o 2 días» para
+domicilio, así que a las 48 horas ya se pasó lo prometido. 3: un cliente caliente no debería esperar más de una mañana. Se
+cambian en CRM › Configuración › Zona de Ataque › Ajustes, grupo «Avisos por Telegram a la gente de la Zona» (de 1 a 720
+horas; para no avisar se apaga la casilla). **Solo Gerencia y administración** los cambian (el permiso de escribir los Ajustes
+ya es solo de ellas).
+
+**Por qué encendidos de fábrica:** los pidió el dueño; solo le escriben al equipo (nunca a un cliente), no cambian nada de lo
+que ya existe y cada uno tiene su tope contra el ruido. Al encenderlos (o al vincular el primer Telegram), no llega de golpe lo
+de antes: el reloj de cada aviso arranca en su primera corrida (`dcasa_zona_ataque.aviso_compra_web_desde`,
+`dcasa_zona_ataque.aviso_caliente_desde`) y se corre a «ahora» mientras están apagados.
+
+**«Salió»:** una salida de bodega de la venta hecha (o todas canceladas) o, con `dcasa_choferes`, una entrega que un chofer
+ya tomó o cerró. El retiro en tienda «sale» cuando se valida su salida. **«Ya escribió para coordinar»:** hay un mensaje del
+cliente, por cualquier canal de Juan, con el número del pedido (es lo que manda el botón «Coordinar mi entrega por WhatsApp»).
+**Flete:** `_dcasa_coordinar_con_transportista()` de `website_dcasa`, que `dcasa_ubicacion` enciende cuando la compra lleva
+el flete hasta la transportista; el monto sale de la línea del flete.
+
+### Cómo se ven (texto real, datos de prueba)
+
+```
+🛒 Compra web pagada: hay que coordinar
+Rosa pagó el pedido S02870 por $450.00 · La Chorrera, Panamá Oeste.
+🚚 Va con flete hasta la transportista (pagó $35.00 de flete): coordina con Ferguson u otra empresa de transporte y avísale al cliente cuándo sale.
+💬 Todavía no escribió por WhatsApp para coordinar: escríbele tú.
+🎯 Tiene un caso abierto en la Zona (lo lleva Pamela).
+Ábrelo: https://dcasapty.com/odoo/sale.order/2870
+```
+
+(Sin flete: «🏠 Entrega a domicilio: coordina el día y la hora con el cliente.»; con retiro: «🏬 Retiro en tienda: coordina el
+día en que pasa a buscarlo.»; si ya escribió: «💬 Ya escribió para coordinar: busca «S02870» en Conversaciones y contéstale.»)
+
+```
+⏰ 2 compras web pagadas llevan más de 48 h sin salir:
+• S02870 · Rosa · $450.00 · La Chorrera, Panamá Oeste · con flete a la transportista · no ha escrito · compró hace 3 días
+  https://dcasapty.com/odoo/sale.order/2870
+• S02874 · Luis · $120.00 · retiro en tienda · compró hace 50 h
+  https://dcasapty.com/odoo/sale.order/2874
+Qué hacer: coordina con el cliente y con Bodega, o deja anotado en el pedido por qué espera. Te lo recuerdo una vez al día mientras no salga.
+```
+
+```
+🔥 Un cliente caliente de la Zona lleva más de 3 h sin que nadie lo atienda:
+• Marta Pérez · 4 h sin atender · te contestó y espera
+Qué hacer: escríbele o llámalo hoy, antes de que se enfríe.
+Ábrelos: https://dcasapty.com/odoo/zona-de-ataque
+```
+
+**Privacidad:** solo lo mínimo para actuar: el nombre de pila en las compras web (en los casos, el nombre como lo ve el
+equipo, con un celular puesto de nombre enmascarado), el número del pedido, el monto y la ciudad con su provincia. Nunca el
+teléfono, el correo ni la dirección exacta (la misma regla del botón «Coordinar mi entrega»). El enlace abre Odoo, que pide
+usuario.
+
+**Nunca tumba una compra ni un pago:** los avisos los mandan dos crons aparte, no la compra ni el cobro. «Zona de Ataque:
+avisos de la tienda web por Telegram» (`sale.order._cron_avisos_web_za`, cada 10 minutos) y «Zona de Ataque: avisar de los
+casos calientes sin atender» (`dcasa.za.caso._cron_alerta_caliente`, cada 15 minutos), los dos **solo dentro del horario
+laboral de Juan** (lo que se compra de noche llega a la apertura). Cada paso va en su savepoint; primero se marca y después
+se manda: si Telegram falla queda en el registro y no se reintenta en bucle.
+
+**Código y pruebas:** `models/ajustes_avisos.py`, `models/avisos_web.py`, `models/caso_caliente.py`,
+`views/ajustes_avisos_views.xml`, `data/ir_cron_avisos.xml`; pruebas en `tests/test_avisos_telegram_zona.py` (sin red: el
+`_enviar` del bot está simulado). Guía: la ficha «Poner las cifras de la Zona de Ataque…» (`zona-ataque-ajustes`).
+
+**Al desplegar:** `-u dcasa_zona_ataque,dcasa_guia` (campos nuevos en la venta, el caso y los Ajustes; dos crons). **Volver
+atrás:** apagar las tres casillas (o los dos crons); nada más depende de ellos.
+
+### Lo que ya avisaba y lo que no se programó
+
+Ya llegaban a la persona de la Zona por Telegram (no se tocaron): el cliente del QR que contestó y espera (los avisos de
+espera de Juan, que en un chat de la Zona van a la persona de la Zona), «pidió una persona» (`pasar_a_persona`), el caso sin
+atender a las 24 h, el QR desconectado más de 2 minutos y su vuelta, WhatsApp bloqueó el número (pausa sola), Caja rechazó un
+comprobante, un mensaje que ya no se reintenta, las listas que armó Sofía para el lote y la compra web sin pago (tarea y
+Telegram a Caja, Gerencia y la Zona).
+
+No se programaron (quedan propuestos):
+
+* **«Lote pendiente de tope»:** lo resuelve Gerencia poniendo «mensajes por hora»; la pantalla ya lo muestra en el aviso
+  pequeño «⚠ Lote: N (pendiente de tope)». Un Telegram a la persona no le sirve (ella no puede poner el tope).
+* **Venta atribuida a la Zona, a la persona** (hoy solo le llega a Gerencia): sería un aviso de ánimo, no de acción.
+* **Comprobante por validar que Caja no mira en X horas:** es de Caja; si el dueño lo quiere, se hace con su interruptor.
+* **Recordatorio de «espera a una persona»** después del primer aviso: hoy avisa una vez; la alerta de 24 h y la de caliente
+  lo cubren en parte.

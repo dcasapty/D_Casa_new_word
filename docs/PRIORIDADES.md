@@ -10,6 +10,11 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Nuevo (2026-12-15): avisos por Telegram a la gente de la Zona
+Rama `mida/telegram-zona` (sobre `claude/wonderful-noether-37qcpa`): compra web pagada, compra web que no sale y caso caliente
+sin atender, por Telegram a las personas de la Zona. Falta: CI con staging y subir de noche. **Del dueño:** confirmar las 48 h
+(entrega que no sale) y las 3 h (caliente sin atender), que son propuestas. Detalle en [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md).
+
 ## Urgente (2026-12-14): el flete de la tienda web
 Rama `mida/flete-web` (sobre `claude/wonderful-noether-37qcpa`): la compra web a domicilio sin precio de la tabla paga el
 flete hasta la empresa de transporte ($5.00 de fábrica), con el flete en 0 o a Darién no se puede pagar a domicilio, y el

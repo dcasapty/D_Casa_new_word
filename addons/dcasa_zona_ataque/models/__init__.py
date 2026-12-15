@@ -65,3 +65,7 @@ from . import caso_api_plantillas
 from . import ventana_filtro
 # Descartar a un cliente anula sus cotizaciones abiertas sin pagar (2026-12-12). Va al final: usa el cobro de recotizar.
 from . import descarte_cotizaciones
+# Los avisos por Telegram a la gente de la Zona (pedido del dueño, 2026-12-15): compra web pagada, entrega web que no
+# sale y caso caliente sin atender, cada uno con su interruptor en los Ajustes. Van al final: usan la alerta de «sin
+# atender» (``caso_alerta``), el aviso de ``cierre_caso`` y la definición de pago de ``website_dcasa``.
+from . import ajustes_avisos, avisos_web, caso_caliente

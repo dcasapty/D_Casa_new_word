@@ -4707,7 +4707,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
-   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (viene en 15; con 0 vale lo de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas (la única que viene puesta es esa vigencia de 15 días). También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (viene en 15; con 0 vale lo de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. En «Avisos por Telegram a la gente de la Zona» enciendes o apagas tres avisos que les llegan por Telegram a las personas de la Zona que tienen su Telegram vinculado: cada compra web pagada que hay que coordinar (una vez por compra: el nombre del cliente, el pedido, el monto, la ciudad, si lleva flete hasta la transportista y si ya escribió por WhatsApp), la compra web pagada que todavía no sale después de las horas que pongas (viene en 48; te lo recuerda una vez al día) y el cliente caliente que nadie atiende después de las horas que pongas (viene en 3). Los tres vienen encendidos; las 48 y las 3 horas son una propuesta: cámbialas si quieres. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas (la única que viene puesta es esa vigencia de 15 días). También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
    "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados. Si WhatsApp bloquea o limita el número, la Zona se pausa sola (el puente no reintenta solo): Gerencia y la persona de la Zona reciben un aviso, una sola vez, por Telegram o con una actividad en Odoo. Gerencia la reanuda con el mismo botón, pero si WhatsApp sigue bloqueando el número se lo dice claro y no sale nada hasta que el puente se reconecte (se revisa en Conexiones).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
@@ -4730,7 +4730,12 @@
     "se pauso sola",
     "caso sin atender",
     "aviso de caso sin atender",
-    "horas sin atender"
+    "horas sin atender",
+    "avisos por telegram",
+    "aviso de compra web",
+    "entrega que no sale",
+    "paquete pendiente",
+    "cliente caliente sin atender"
    ]
   },
   {

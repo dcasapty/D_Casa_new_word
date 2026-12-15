@@ -810,6 +810,12 @@ Las acciones sensibles llegan con el detalle exacto y botones **Permitir / Recha
 «Siempre»); solo el dueño del chat vinculado puede pulsarlos. Un chat no vinculado solo recibe las instrucciones para vincularse.
 Para cortar el acceso: `/desvincular` en el chat, o *Brian → Telegram* → *Desvincular*.
 
+**Avisos que llegan por este bot sin que nadie le pregunte nada a Brian.** Además de los de Juan (cliente que espera, notas,
+reparto), las personas de la Zona de Ataque con su Telegram vinculado reciben, desde el 2026-12-15, cada compra web pagada que
+hay que coordinar, la compra web que no sale después de unas horas (una vez al día) y el cliente caliente sin atender; cada uno
+con su interruptor en los Ajustes de la Zona ([ZONA_DE_ATAQUE.md › Avisos por Telegram a la gente de la Zona](ZONA_DE_ATAQUE.md#avisos-por-telegram-a-la-gente-de-la-zona-2026-12-15-rama-midatelegram-zona)).
+Con lista `BRIAN_TELEGRAM_CHATS`, el chat de cada persona tiene que estar en ella o no le llega nada.
+
 #### Conectar el Telegram de la gerencia (paso a paso, sin correo)
 
 **Ningún paso depende de un correo** (el correo de Odoo por Resend solo manda lo de clientes: [CORREO.md](CORREO.md)). **Brian tiene su propio bot**, distinto

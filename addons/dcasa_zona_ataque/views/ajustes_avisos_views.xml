@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Los interruptores de los avisos por Telegram a la gente de la Zona (2026-12-15). Solo Gerencia y administración
+         pueden cambiarlos: los demás leen los Ajustes sin poder escribir. -->
+    <record id="vista_za_ajustes_form_avisos" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.avisos</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form"/>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='horas_alerta_sin_atender']/.." position="after">
+                <group string="Avisos por Telegram a la gente de la Zona">
+                    <div class="text-muted" colspan="2">Le llegan a las personas de la Zona que tienen su Telegram
+                        vinculado con Brian. Solo en horario laboral; nunca le escriben a un cliente.</div>
+                    <field name="aviso_compra_web"/>
+                    <field name="aviso_entrega_atrasada"/>
+                    <field name="horas_entrega_atrasada" invisible="not aviso_entrega_atrasada"/>
+                    <field name="aviso_caliente"/>
+                    <field name="horas_caliente_sin_atender" invisible="not aviso_caliente"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

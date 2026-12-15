@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Los avisos por Telegram a la gente de la Zona (2026-12-15; docs/ZONA_DE_ATAQUE.md, «Avisos por Telegram a la
+         gente de la Zona»). Solo dentro del horario laboral de Juan; cada uno con su interruptor en los Ajustes de la
+         Zona. Nunca le escriben a un cliente, nunca cuelgan de una compra ni de un pago y nunca hacen fallar el cron. -->
+    <record id="ir_cron_za_avisos_web" model="ir.cron">
+        <field name="name">Zona de Ataque: avisos de la tienda web por Telegram</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_avisos_web_za()</field>
+        <field name="interval_number">10</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="ir_cron_za_alerta_caliente" model="ir.cron">
+        <field name="name">Zona de Ataque: avisar de los casos calientes sin atender</field>
+        <field name="model_id" ref="model_dcasa_za_caso"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_alerta_caliente()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>
