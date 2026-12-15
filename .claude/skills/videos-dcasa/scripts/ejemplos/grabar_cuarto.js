@@ -1,0 +1,25 @@
+const {chromium}=require('playwright');const fs=require('fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function suave(p,dy,ms=900){const n=30;for(let i=0;i<n;i++){await p.mouse.wheel(0,dy/n);await sleep(ms/n);}}
+(async()=>{const b=await chromium.launch();
+const c=await b.newContext({viewport:{width:400,height:574},deviceScaleFactor:2,isMobile:true,hasTouch:true,locale:'es-PA'});
+const p=await c.newPage();
+await p.goto('https://dcasapty.com/previsualiza-tu-cuarto',{waitUntil:'networkidle'});
+const ac=p.getByRole('button',{name:'Aceptar'});if(await ac.count())await ac.first().click();await sleep(800);
+fs.rmSync('fr',{recursive:true,force:true});fs.mkdirSync('fr');
+const frames=[];let on=true;const s0=Date.now()/1000;
+(async()=>{while(on){const d=await p.screenshot({type:'jpeg',quality:92,animations:'allow'});frames.push({t:Date.now()/1000,d:d.toString('base64')});}})();
+await sleep(1500);
+await suave(p,250);await sleep(500);
+await p.getByText(/^king$/i).first().tap();await sleep(1300);
+const card=p.getByText('Cama King Beige 6877').first();await card.scrollIntoViewIfNeeded();await sleep(400);
+await card.tap();await sleep(1600);
+const f=p.getByText('2. TU FOTO');const bb=await f.boundingBox();await suave(p,bb.y-90,1100);await sleep(2000);
+const k=p.getByText('3. CONFIRMA Y MIRA');const b2=await k.boundingBox();await suave(p,b2.y-120,1000);await sleep(700);
+await p.locator('input[type=checkbox]').first().tap();await sleep(2200);
+on=false;await sleep(300);
+const t0=frames[0].t;let list='';
+frames.forEach((fr,i)=>{const n=`fr/${String(i).padStart(4,'0')}.png`;fs.writeFileSync(n,Buffer.from(fr.d,'base64'));
+ const dur=i<frames.length-1?frames[i+1].t-fr.t:0.5;list+=`file '${n}'\nduration ${dur.toFixed(3)}\n`;});
+list+=`file 'fr/${String(frames.length-1).padStart(4,'0')}.png'\n`;fs.writeFileSync('fr.txt',list);
+console.log(frames.length,(frames[frames.length-1].t-t0).toFixed(2));await b.close();})();

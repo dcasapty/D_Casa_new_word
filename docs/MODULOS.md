@@ -28,17 +28,18 @@ pero sin efecto hasta que alguien lo enciende.
 | Módulo | Para qué | Depende de (propios) | Brian | ¿Apagado de fábrica? | Documento |
 |---|---|---|---|---|---|
 | `dcasa_base` | Empresa, Panamá (ITBMS, RUC con DV), roles Vendedora, Caja y Gerencia, reglas contables, tope de descuento | — | — | No | [PERMISOS.md](PERMISOS.md) |
-| `dcasa_invoice` | Factura, cotización, compra y entrega con la marca; «Imprimir documentos» | base | — | No | [auditoria/ronda7/factura.md](auditoria/ronda7/factura.md) |
+| `dcasa_invoice` | Factura, cotización, compra y entrega con la marca; «Imprimir documentos» | base | — | No | [auditoria/ronda7/factura.md](auditoria/ronda7/factura.md) · [ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md) |
 | `dcasa_abonos` | Hoja «Condiciones de abono» (copia cliente y copia empresa) | invoice | — | No | — |
 | `dcasa_socios` | Programa de puntos y referidos, y programa de vendedores | base, invoice | — (las suyas están en `dcasa_brian`) | Socios no; canje de externos y efectivo **sí** | [SOCIOS.md](SOCIOS.md) · [VENDEDORES.md](VENDEDORES.md) |
 | `dcasa_mi_cuenta` | Panel del cliente en `/mi-cuenta` | website_dcasa, socios, invoice | — | No | [SOCIOS.md › Mi cuenta](SOCIOS.md#mi-cuenta) |
-| `website_dcasa` | Sitio y tienda, editados desde el código | base, socios, contactos | — | El constructor visual de Odoo, **sí** (a propósito) | [OPERACION.md](OPERACION.md) · [REDISENO.md](historico/REDISENO.md) |
+| `website_dcasa` | Sitio y tienda, editados desde el código | base, socios, contactos | — | El constructor visual de Odoo, **sí** (a propósito) | [OPERACION.md](OPERACION.md) · [REDISENO.md](historico/REDISENO.md) · [SEO.md](SEO.md) |
 | `dcasa_catalogo` | Carga el catálogo (Excel + fotos) y el código público del producto | base, website_dcasa | — | No | [CATALOGO.md](CATALOGO.md) |
-| `dcasa_interfaz` | Inicio por rol, Estadísticas, íconos, sin avisos de Enterprise | base, catalogo | — | No | [auditoria/ronda6/panel.md](auditoria/ronda6/panel.md) |
+| `dcasa_interfaz` | Inicio por rol, Estadísticas, íconos, sin avisos de Enterprise | base, catalogo | — | No | [auditoria/ronda6/panel.md](auditoria/ronda6/panel.md) · [TEMA_POR_HORARIO.md](TEMA_POR_HORARIO.md) |
 | `dcasa_contabilidad` | Reportes contables, bancos, conciliación, cierre de mes, presupuestos, cheques | base, invoice, interfaz | — | No | [CONTABILIDAD.md](CONTABILIDAD.md) |
 | `dcasa_consolidacion` | Estados financieros de varias empresas en uno | contabilidad | — | No | [CONSOLIDACION.md](CONSOLIDACION.md) |
 | `dcasa_nomina` | Planilla de Panamá, décimo, vacaciones, liquidación, reembolsos, adelantos y préstamos, comprobante de pago, bono por meta | base, contabilidad | (3 en `dcasa_brian`) | El correo del comprobante sigue el interruptor de `dcasa_correo` | [NOMINA.md](NOMINA.md) |
-| `dcasa_contactos` | Una persona, una ficha (celular, correo y RUC no se repiten) | base, socios | (1 en `dcasa_brian`) | No | [CONTACTOS.md](CONTACTOS.md) |
+| `dcasa_contactos` | Una persona, una ficha (celular, correo y RUC no se repiten) | base, socios | (1 en `dcasa_brian`) | No | [CONTACTOS.md](CONTACTOS.md) · [CONTACTOS_LIMPIEZA.md](CONTACTOS_LIMPIEZA.md) |
+| `dcasa_google` | Entrar a Mi cuenta con Google y ligar la ficha con celular + código de 6 números (instala `auth_oauth`) | mi_cuenta, socios, base, website_dcasa | — | **Sí**: sin ID ni secreto de Google no aparece el botón | [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md) |
 | `dcasa_equipo` | Ícono y visibilidad del menú Empleados | base | — | No | [EQUIPO.md](EQUIPO.md) |
 | `dcasa_migracion` | Carga única desde el sistema anterior | base, contactos, catalogo | — | No (solo administradores) | [MIGRACION.md](MIGRACION.md) |
 | `dcasa_barras` | Escáner de códigos de barras y etiquetas; panel de Bodega (despachar entregas) | catalogo, interfaz, invoice | — | No | [BARRAS.md](BARRAS.md) |

@@ -1,9 +1,5 @@
 # Léeme primero (para quien retome el trabajo)
 
-> **Relevo vigente (13 dic 2026):** la ronda 2 está probada pero **todavía no está en producción**. Antes de hacer nada
-> más lee [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md): dice en qué punto está la subida, cómo terminarla y qué hacer si el CI falla.
-> Cuando la ronda 2 ya esté arriba, borra este aviso.
-
 Este archivo existe para que, cuando una sesión de trabajo se reinicie y el contexto se pierda, quien siga (una persona o
 Claude) entienda **en cinco minutos** cómo se trabaja aquí, qué está hecho y qué sigue, sin empezar de cero ni preguntarle
 a la dueña lo que ya se contestó. `CLAUDE.md` apunta aquí.
@@ -134,18 +130,90 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-14: flete hasta la empresa de transporte en la tienda web (rama `mida/flete-web`, sin desplegar)
-- **Por qué:** una compra web lejos de las zonas que calcula la tabla se pagó por Tilopay con la entrega a domicilio en $0
-  «por cotizar». Regla del dueño (textual en [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14)):
-  sin precio de la tabla se cobra el flete hasta Ferguson u otra empresa de transporte; con «Retiro en tienda», nada; a
-  Darién no se envía. Cifra del dueño: **$5.00** (de fábrica en Ajustes › Sitio web); lo que cobra la empresa de transporte
-  hasta el destino, «entre $5 y $15 aproximadamente», aparte.
-- **Qué quedó:** `dcasa_ubicacion/models/flete.py` (+ plantillas del checkout, ajuste y Guía `flete-empresa-transporte`);
-  con el flete en 0 o a Darién no se puede pagar a domicilio y el servidor lo frena en `/shop/payment`, al abrir el pago
-  (Tilopay incluido) y en cualquier transacción nueva de una venta web (portal, enlace de pago). Texto de despacho por la
-  hora de Panamá (antes/después de las 12) en checkout, pago, confirmación y correo de confirmación.
-- **Sigue:** capturas antes/después al dueño (cambia cómo se ve el checkout: §2), CI y staging, y de noche a producción.
-  El envío que Andrés/Juan/la Zona sumaron con la tabla se respeta al pagar (sin flete) mientras valgan sus reglas.
+### 2026-12-15 (madrugada): ENTREGA DE LA NOCHE EN PRODUCCIÓN `0e734716a5d2` (PR #161, squash `23641e0a`, Desplegar 49460281793, Juan 49461452825) — versión Estable 6
+- **El sí del dueño (14 dic):** subir «lo antes posible, de día o de noche», todo junto, solo con staging sano; sí al botón
+  «Plantilla», al rediseño de la Zona de Avalon «y todo lo demás». **El puente de WhatsApp NO** (sin su sí: no se tocó).
+- **Qué subió (todo en `claude/wonderful-noether-37qcpa`, una rama `mida/*` por tema, unidas antes del CI):**
+  1. **Flete de la tienda web** (`mida/flete-web`): compra web a domicilio sin precio de la tabla paga **$5.00** hasta
+     Ferguson u otra transportista; casilla obligatoria «Entiendo que la transportista me cobra aparte el envío hasta mi
+     ciudad.»; «aprox. $5 a $15» del tramo de la transportista; corte de las 12 m. (hora de Panamá: «sale hoy / mañana, lo
+     más probable»); **Darién no**; en Panamá y Panamá Oeste sin la casa marcada **se pide marcarla** (motivo
+     `marcar_casa`), no se cobra flete; retiro en tienda sin flete. El servidor lo cierra en tres puertas (lista de
+     entregas, `_check_cart_is_ready_to_be_paid`, `payment.transaction.create`). Ajuste: **Ajustes › Sitio web › «Flete
+     hasta la empresa de transporte»**. Detalle: [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14).
+  2. **Después de pagar:** «Coordinar mi entrega por WhatsApp» (o retiro) con pedido y ciudad, y «Descargar mi comprobante»
+     (el comprobante de pago de siempre, **no** factura fiscal; dice «Pagado: $X (incluye el flete de $Y)»).
+     `sale.automatic_invoice` sigue apagado (decisión fiscal). `website_dcasa/models/coordinar_entrega.py`.
+  3. **PDF corto** (`mida/pdf-corto`): QR del chofer de 22 mm, invitación a Google en la franja de garantía, la factura pagada
+     no repite «Términos de pago». Factura web: de 2 hojas a 1; «Imprimir documentos»: de 5 a 3. `test_pdf_corto.py`.
+  4. **Mi cuenta:** una compra web pagada en línea ya no sale como «Apartado… pasa a pagarlo» sino «Pagada»
+     (`_mc_pagado_en_linea` en `dcasa_mi_cuenta/models/mi_cuenta.py`).
+  5. **Botón «Plantilla» en la Zona** (`mida/plantillas-zona`), «Exige stock y publicado» por plantilla y **tope diario**
+     (Ajustes de Juan › Plantillas del WhatsApp oficial). [JUAN_CANALES.md](JUAN_CANALES.md).
+  6. **Rediseño de Avalon de la Zona** (`mida/zona-avalon`): pestañas finas, «Más ▾», tarjetas de 3 líneas, cabeza en una
+     línea, «Sugerencias: Suave · Medio · Directo». [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md#rediseño-de-avalon-2026-12-14-agente-zona-avalon-rama-midazona-avalon).
+  7. **Juan** (`mida/juan-guardia`, `mida/juan-chat`): ids del QR, precios con ITBMS que respeta la guardia, tuteo
+     panameño, dirección y WhatsApp fijos de la tienda; no afirma stock sin catálogo ni niega sin buscar (guardia
+     `afirma_sin_consultar` / `niega_sin_buscar`), registro del conocimiento usado, anuncio de «clic a WhatsApp» (solo API
+     oficial), primer mensaje del lote de Sofía más cálido. [JUAN.md](JUAN.md).
+  8. **Ritmo del QR** (`mida/ritmo-qr`): topes por hora, por día, pausas y calentamiento, **APAGADO** de fábrica.
+     [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md#ritmo-del-qr-2026-12-14).
+- **Cómo se llegó (dos CI):** CI 49426082892 (`2e39f571`) falló «Tests de Odoo» con 2 fallas y 5 errores de 11 793: faltaban
+  en `LISTA_BLANCA` tres *overrides* nuevos de `create`/`write`, dos provincias de prueba con el mismo código, una prueba
+  vieja que no sabía de `marcar_casa` y un `_post_process` que en el CI no tenía diario. Arreglo `0e734716`; CI
+  49440983636 todo verde (staging sano `0e734716a5d2`, digest `sha256:158ea8f7…`, imagen
+  `sha256:60dee7e6…`). Lecciones en [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) › «Lo que enseñó la entrega del 15 dic».
+- **Producción:** PR #161 `[skip ci]` → squash `23641e0a` con `sha` = el probado → Desplegar 49460281793 (`app_version`
+  `0e734716…`, digest del staging, respaldo previo) lanzado 04:05 UTC (11:05 p. m. del 14 en Panamá) → salud
+  `0e734716a5d2`, `base_al_dia`, humo ok → Desplegar Juan 49461452825 (ok, 04:16 UTC) → humo de `/`, `/shop`,
+  `/choferes`, `/mi-cuenta`, `/web/login`, `/sitemap.xml`, `/robots.txt`: 200 → `merge -s ours origin/main` en la rama.
+- **Chat interno:** seis notas (ids 398930 a 398935) que explican cada cosa en palabras sencillas y dónde se ajusta.
+- **Documentación rescatada:** las bitácoras de la ronda 2 (13 dic) y de la campaña web (14 dic) estaban solo en sus ramas
+  (`claude/merge-rama-to-main-ty3koz`, `claude/wizardly-darwin-e3fjur`) y nunca llegaron a `main`; se trajeron aquí con la
+  skill `videos-dcasa` de la campaña. Las de `claude/sleepy-wozniak-4mv2ao` y `claude/nifty-keller-k8rcmz` ya estaban.
+- **Ramas:** el dueño pidió limpiar las ya unidas, pero **la sesión de Claude no puede borrar ramas** (la API responde
+  403 y el `git push --delete` lo frena el control de permisos). La lista con su SHA está en PRIORIDADES › «Limpieza de
+  ramas (2026-12-15)»; se borran desde GitHub › Branches.
+- **No subió (próxima entrega):** `mida/telegram-zona` (`787c228`): avisos de Telegram para la Zona (🛒 compra web pagada
+  por coordinar, ⏰ entrega que no sale en 48 h, 🔥 cliente caliente sin atender 3 h). El dueño: «si pasa… lo dejamos para
+  una futura entrega». Espera su visto bueno a las 48 h y 3 h.
+- **Sigue:** PRIORIDADES › «Estado al 2026-12-15».
+
+### 2026-12-14: campaña web en el calendario de marketing (7 videos + 14 carruseles) y video «Previsualiza tu cuarto» — sin tocar código ni producción
+- **Qué pidió la dueña:** campaña de la tienda en línea del 14 al 21 de diciembre: 1 video y 2 carruseles por día (70 % producto, 30 % cómo
+  comprar en dcasapty.com), productos ordenados por existencias del ERP, sin los 20 códigos de fotos dudosas. Aprobó de antemano la música y los
+  diálogos. **Ella programa todo: nada se programó ni se publicó.**
+- **Quedó en el calendario (Juancito Ads, cliente D'CASA Panamá), sin programar, con su texto y hashtags:**
+  - 7 videos (V1 mesas de noche · V2 escritorios de esquina · V3 escritorios madera clara/color madera · V4 aparadores · V5 gamer · V6 cocina ·
+    V7 bibliotecas; V7 va el 21 dic). Todos con «VOZ ENTERA» medida. De la V2 dijo «quedó brutal… 10 de 10».
+  - 14 carruseles crema/dorado, 11:00 y 15:00 del 14 al 21 dic (el 20, Día de Duelo Nacional, sin nada), cada uno con la lámina final «Cómpralo sin
+    salir de casa». Precios del ERP del 14 dic, «+ ITBMS».
+  - «Previsualiza tu cuarto · antes y después» (38,4 s, 4 cuartos generados con el estudio del calendario y la página real grabada en un celular),
+    el 14 dic a las 19:00 (publicación p9e0aa83e4853), sin programar.
+- **Correcciones de la dueña que ya son regla** (en la skill `videos-dcasa`, `references/carruseles-y-antes-despues.md`): foto original entera y
+  bien encuadrada, sin recortes; productos lado a lado, nunca encimados; colores en palabras sencillas («color madera», «madera clara», «madera
+  oscura»; nunca «sándalo»).
+- **Gasto:** voces ≈ $1.48 en total; imágenes del estudio ≈ $0.08.
+- **Herramientas nuevas en la skill:** `scripts/carruseles/` (generador de láminas y subida en tanda), `scripts/enlaces_de_log.py`, ejemplos del
+  video «antes y después» y `ejemplos/grabar_cuarto.js` (grabar la página real por bucle de capturas).
+- **Sigue:** la dueña revisa y programa. Nada pendiente en el código.
+
+### 2026-12-13 (madrugada): la ronda 2 ya está en producción — relevo
+- **En producción: `2aba0cc569cb`** (PR #160, squash `095ed255`; Desplegar 49080649417 lanzado a las 07:13 UTC = 2:13 a. m. de Panamá, sano a las
+  07:28; Juan 49081979604). Imagen `sha256:1db19476…` del CI 49068914495 (todo verde y staging sano; «Tests de Odoo» tardó 1 h 58 min). El
+  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) §2.
+- **Cómo se llegó:** la sesión original se quedó sin crédito y dejó el relevo. El relevo canceló la corrida 49054708715 creyendo que «Tests
+  de Odoo» estaba colgado, y no lo estaba: el registro de un trabajo en curso llega a saltos (CONTEXTO_AGENTICO › Flakes). A la sesión
+  original le había pasado igual con la 49043340888. La corrida siguiente (49060108620) falló en 3 pruebas de olas de contactos que solo
+  fallan de noche: era un **error real** (UTC contra Panamá en «debe una factura vencida»). Se arregló en `2aba0cc5`, con prueba
+  (CONTEXTO_AGENTICO › Fallas de CI › Tests de Odoo).
+- **Humo de producción:** `/`, `/shop`, `/choferes`, `/mi-cuenta`, `/web/login`, `/sitemap.xml` y `/robots.txt` responden 200; `/website/info`
+  da 404 (a propósito); `/odoo` lleva al login. **No se entró al panel con un usuario** (el relevo no tiene acceso): falta que alguien del
+  equipo lo abra y mire el Inicio, el tema oscuro y la Zona.
+- **El dueño autorizó** (13 dic, madrugada) que, si el CI fallaba de nuevo, se hiciera una auditoría con multiagentes antes de subir, y
+  subir a cualquier hora con todo en verde. No hizo falta: pasó a la primera tras el arreglo.
+- El relevo no tenía las herramientas del chat interno (MCP `D_CASA`): no se dejaron notas allí.
+- **Sigue:** RELEVO_RONDA_2.md §6 (plantillas de la API oficial de Meta, pendientes del dueño y de programación) y PRIORIDADES.md.
 
 ### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
 - **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola
@@ -288,34 +356,11 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   pantalla; si hiciera falta bajarlo más, la idea es una pausa más larga en una ventana sin uso (sin ratón ni teclado por
   varios minutos), que necesita decisión de la dueña porque cambia la sensación de tiempo real.
 
-### 2026-12-11: Zona de Ataque sin tope de personas nuevas, contador y pausa automática (rama local; **ya en producción** con la entrega grande (`8a191d62d7ea`, PR #158, 2026-12-11))
-- La dueña quitó el tope diario de personas nuevas del QR («asumimos el riesgo de bloqueo y nosotros controlamos el número»;
-  «Primeros mensajes por día» = 300 y «Minutos entre un primer mensaje y otro» = 0 en producción; el puente con
-  `LIMITE_FRIOS_DIA=0` lo hizo otra pieza). Parte de Odoo: **0 = sin tope de punta a punta** (prueba de 45 primeros mensajes sin
-  uno fallido ni programado), contador **«Primeros mensajes hoy: N»** (o «N de M») junto al botón rojo (`primeros_hoy` en
-  `za_estado`/`za_cola`), y **la Zona se pausa sola si WhatsApp bloquea o limita el número** (cron cada 5 min: lee el estado del
-  puente por la salud del Worker; avisa una sola vez a Gerencia y a la persona; reanudar sigue siendo el botón, con el aviso de que
-  WhatsApp sigue bloqueado). Detalle y topes que NO son de «personas nuevas» (`rafaga_por_hora`, minutos entre mensajes, horario):
-  `docs/ZONA_DE_ATAQUE.md › Sin tope, contador y pausa automática`.
-- Al desplegar: hace falta `-u dcasa_zona_ataque` (campos nuevos en los Ajustes de la Zona y un cron nuevo) y `-u dcasa_guia`
-  (textos de la Guía). Sin cambios en Juan ni en el puente.
-
-### 2026-12-10 (noche): «Previsualiza tu cuarto» entregado para despliegue (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
-- La dueña pidió dejarlo subido y que la sesión que junta los trabajos de todas las secciones haga la fusión y el
-  despliegue. Rama `claude/merge-rama-to-main-ty3koz`, empujada. Todo lo que esa sesión necesita (qué está aprobado,
-  qué desplegar, secretos que pone ella, auditorías, problemas y cómo se resolvieron, pruebas) está en
-  [RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md).
-
-### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
-- La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora
-  y tablet** para el resultado. Hecho, con pruebas en navegador a 1366/810/390 px. Le dijo «no» a poner el límite de
-  velocidad en Cloudflare por ahora: no se toca.
-- Trampa nueva: Odoo NO corre las pruebas heredadas de otra clase salvo con `allow_inherited_tests_method = True`.
-- **La dueña APROBÓ el diseño (computadora, tablet y celular) el 2026-12-10: «Sí, lo apruebo».** Es el «sí» a las
-  capturas del diseño, no a desplegar: sigue sin desplegar y lo demás de la lista para lanzar sigue igual.
-
 ### Entradas anteriores (una línea cada una; el texto completo en [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md))
 
+- **2026-12-11:** Zona de Ataque sin tope de personas nuevas, contador y pausa automática (rama local; **ya en producción** con la entrega grande (`8a191d62d7ea`, PR #158, 2026-12-11))
+- **2026-12-10 (noche):** «Previsualiza tu cuarto» entregado para despliegue (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
+- **2026-12-10 (tarde):** «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas; la dueña aprobó el diseño (**ya en producción** desde `a31effb`, PR #155)
 - **2026-12-10 (después):** «Previsualiza tu cuarto»: auditorías 4 (seguridad y dinero) y 5 (diseño) (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - **2026-12-10:** «Previsualiza tu cuarto»: pruebas de carga y de red, y auditoría final (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - **2026-12-09:** «Previsualiza tu cuarto» construido y APAGADO en el código (en `claude/merge-rama-to-main-ty3koz`; **ya en producción** desde `a31effb`, PR #155; en producción su modo quedó «público»)

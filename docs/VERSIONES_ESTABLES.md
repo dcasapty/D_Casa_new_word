@@ -4,7 +4,12 @@ Pedido de la dueña (2026-10-16): guardar una versión que funciona bien para po
 posterior rompe algo o si no hay tiempo de arreglarlo. Cada vez que una versión queda en producción y la dueña
 confirma que se ve bien, se agrega aquí.
 
-> **Usar la Estable 5 (2026-11-29).** Es la más nueva y la que está en producción hoy. **No se ensayó en staging con el
+> **Usar la Estable 6 (2026-12-15).** Es la más nueva y la que está en producción hoy (`0e734716a5d2`, PR #161). Como la 5,
+> **no se ensayó** con el botón de volver; pasó CI 49440983636 y staging antes de producción. Si la 6 diera problemas, la
+> anterior es la 5, pero desde la 5 entraron muchos módulos y migraciones (rondas del 8 al 15 dic): volver a ella pide
+> `DCASA_PERMITIR_BAJAR` y se pierde lo nuevo. Mejor arreglar hacia adelante.
+>
+> **La Estable 5 (2026-11-29)** fue la anterior. **No se ensayó en staging con el
 > botón de volver** (sí pasó CI/CD #400 y staging antes de producción), y con el repositorio **privado en plan gratis** el
 > botón no puede usar los secretos del entorno: para volver hoy hace falta plan de pago o hacer el repositorio público un
 > momento (ver `docs/REPLICAR.md` §3). La Estable 4 (2026-11-11) es la anterior y sí se ensayó. La 3 (2026-11-05) ya quedó atrás: no trae `dcasa_envios` (la calculadora de
@@ -26,6 +31,7 @@ confirma que se ve bien, se agrega aquí.
 
 | Versión | Desde | Qué trae | Código | `app_version` | `imagen_digest` |
 |---|---|---|---|---|---|
+| **Estable 6** | 2026-12-15, 04:05 UTC (Desplegar 49460281793); Juan 49461452825 | Todo hasta la entrega de la noche: flete web de $5 con casilla y Darién fuera, coordinar por WhatsApp y comprobante, PDF corto, Mi cuenta «Pagada», botón «Plantilla» y tope diario, Zona de Avalon, Juan sin afirmar stock ni negar sin buscar, ritmo del QR (apagado). En producción y sana (`base_al_dia: true`, humo ok). **No ensayada** con el botón de volver; pasó CI 49440983636 (todo verde) y staging. | `main` en `23641e0a` (PR #161); sin rama ni etiqueta propia (la sesión no puede crearlas) | `0e734716a5d2a06dc53abab02d028a467664d878` | `sha256:158ea8f71604c491f1bf8c16eff2fcf6d49aff1430d27185e27d6ec9f552e039` |
 | **Estable 5** | 2026-11-29, 12:46 UTC (Desplegar 81; reinicio Desplegar 82); Juan desplegado el mismo día | Todo hasta la ubicación exacta de entrega (mapa con punto, QR para el chofer, avisos «pedir ubicación» y «Sale hoy») y el cierre del desarrollo. En producción y sana (`base_al_dia: true`). **No ensayada:** el botón de volver nunca la desplegó en staging; el código sí pasó CI/CD #400 (7.513 pruebas de Odoo, 0 fallos) y staging antes de producción. | etiqueta `estable-5` en `56e4a0b` (PR #139, squash `1ac632f1`) | `56e4a0b1a0b0082b74336a4bd7aa438309976235` | `sha256:979a1599b5f177f0f47b8c7838e1b2dcea024bc016a655b287f4acb33a5a441b` |
 | **Estable 4** | 2026-11-09, 23:26 UTC (Desplegar 63); Juan hasta Desplegar Juan 20 (2026-11-11, 02:21 UTC) | Todo hasta el enlace para choferes, «Colchones» → WhatsApp y Dependabot (PR #100). Juan: WhatsApp oficial con el 131070 resuelto (pide el control del chat y anota el `fbtrace_id`), Messenger e Instagram con fotos. Sana y confirmada en producción: la dueña la probó el 2026-11-11 (WhatsApp, Messenger, Instagram con foto y el enlace de choferes encendido). **Ensayada:** el 2026-11-11 el botón la desplegó en staging (run 42951600639, desde la rama de trabajo; terminó bien en unos 24 minutos, con la espera de salud de 600 s). | `main` en `c378382` (PR #107); Odoo y el borde no cambian desde `3e2ccfc` (PR #100) | `3e2ccfc3e9d14161d12003d52267466edfd8b028` | `sha256:acda72c1f49c6cafc83c79ec2cba0a2e0c1930f123d733a8f3c8e147d7f157ab` |
 | **Estable 3** | 2026-11-05, 21:45 UTC (Desplegar 47) | Todo hasta Sofía con «Guarda sus datos» y «Guardar y responderle»: el dominio `dcasapty.com` con sus rutas, Juan por WhatsApp oficial y los módulos de Meta, correo y marketing. Sana y confirmada en producción. **Ensayada:** el 2026-11-06 el botón la desplegó en staging (run 42149850218, terminó bien en unos 12 minutos), el primer ensayo de volver que se hace. | `main` en `700c34a` (PR #76) | `e97958e018477297f0aca13a49650c4a885f6248` | `sha256:aa3c4c06cb2b6247af7ca127893e76ca9200f4193316bce7b341e8f30e7262bd` |
@@ -49,7 +55,7 @@ Qué se guarda de cada una:
 **Con el botón** (sin copiar nada): Actions → **Volver a una versión estable** → *Run workflow*, en `main`:
 
 - `entorno`: `production` (o `staging` para ensayar primero);
-- `version`: la de la tabla (la más nueva arriba: `estable-5`);
+- `version`: la de la tabla (la más nueva arriba: `estable-6`);
 - `respaldo_previo`: marcado (desmarcarlo solo si el sitio está caído y el respaldo no puede hacerse).
 
 Llama al mismo flujo *Desplegar*: el último paso espera a que responda esa versión con la base al día y la vigila 600 s
