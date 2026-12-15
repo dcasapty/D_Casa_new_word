@@ -369,6 +369,29 @@ class TestBrianChoferes(DatosDeChoferes, TransactionCase):
         self.assertEqual(datos['choferes'][0]['chofer'], 'Mario Brianzeta', 'de más a menos entregadas')
         self.assertNotIn('nota', datos)
 
+    def test_cuantos_estan_sin_tomar_en_camino_o_devueltos(self):
+        """«¿Cuántos pedidos están sin tomar / en camino / devueltos?»: las columnas del tablero de entregas, ahora."""
+        if 'dcasa.chofer.tablero' not in self.env:
+            self.skipTest('sin el tablero de entregas')
+        for usuario in (self.gerencia, self.zona):
+            with self.subTest(usuario.login):
+                datos = self.datos(usuario, 'resumen_de_choferes')
+                tablero = datos['tablero_ahora']
+                self.assertEqual(tablero['Mandado, sin tomar'], 2)
+                self.assertEqual(tablero['En camino'], 1)
+                self.assertEqual(tablero['Cliente no estaba / reprogramar'], 1)
+                self.assertEqual(tablero['Devuelto: falta recibir en bodega'], 1)
+                self.assertEqual(datos['devueltos_sin_recibir_en_bodega'], 1)
+                self.assertIn('Tablero de entregas', datos['como_se_cuenta_el_tablero'])
+        # Bodega (Inventario usuario) no ve el tablero, pero sí cuántos devueltos faltan por recibir.
+        datos = self.datos(self.bodega, 'resumen_de_choferes')
+        self.assertNotIn('tablero_ahora', datos)
+        self.assertEqual(datos['devueltos_sin_recibir_en_bodega'], 1)
+        self.devuelta.with_user(self.gerencia)._recibir_en_bodega()
+        datos = self.datos(self.gerencia, 'resumen_de_choferes')
+        self.assertEqual(datos['devueltos_sin_recibir_en_bodega'], 0)
+        self.assertEqual(datos['tablero_ahora']['Devuelto: falta recibir en bodega'], 0)
+
     def test_el_resumen_cuenta_por_el_periodo_pedido(self):
         hoy = self.fijar_hoy()
         # Hace 40 días Mario entregó uno: el libro no se edita (ni con sudo), así que se mueve con SQL.

@@ -9,3 +9,10 @@ access_chofer_asignar_admin,dcasa.chofer.asignar administrador,model_dcasa_chofe
 access_chofer_asignar_zona,dcasa.chofer.asignar persona de la Zona,model_dcasa_chofer_asignar,dcasa_zona_ataque.group_za_persona,1,1,1,1
 access_chofer_ajustes_gerencia,dcasa.chofer.ajustes gerencia,model_dcasa_chofer_ajustes,dcasa_base.group_gerencia,1,1,0,0
 access_chofer_ajustes_admin,dcasa.chofer.ajustes administrador,model_dcasa_chofer_ajustes,base.group_system,1,1,0,0
+access_chofer_tablero_gerencia,dcasa.chofer.tablero gerencia,model_dcasa_chofer_tablero,dcasa_base.group_gerencia,1,0,0,0
+access_chofer_tablero_admin,dcasa.chofer.tablero administrador,model_dcasa_chofer_tablero,base.group_system,1,0,0,0
+access_chofer_tablero_zona,dcasa.chofer.tablero persona de la Zona,model_dcasa_chofer_tablero,dcasa_zona_ataque.group_za_persona,1,0,0,0
+access_chofer_tablero_inventario,dcasa.chofer.tablero jefatura de Inventario,model_dcasa_chofer_tablero,stock.group_stock_manager,1,0,0,0
+access_chofer_reprogramar_gerencia,dcasa.chofer.reprogramar gerencia,model_dcasa_chofer_reprogramar,dcasa_base.group_gerencia,1,1,1,1
+access_chofer_reprogramar_admin,dcasa.chofer.reprogramar administrador,model_dcasa_chofer_reprogramar,base.group_system,1,1,1,1
+access_chofer_reprogramar_zona,dcasa.chofer.reprogramar persona de la Zona,model_dcasa_chofer_reprogramar,dcasa_zona_ataque.group_za_persona,1,1,1,1

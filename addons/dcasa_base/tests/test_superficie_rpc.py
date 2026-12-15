@@ -1888,6 +1888,38 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente); la venta tiene que ser del cliente del '
                    'caso; exige asignar (exigir_asignador) ANTES del sudo y manda al chofer lo listo y pagado completo '
                    '(idempotente); nunca toca pagos, facturas ni inventario.',
+    # --- Tablero de entregas, «Reprogramar» y «Recibido en bodega» (2026-12-15) -------------------------------------
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_reprogramar'):
+        CHOFERES_ASIGNA + ' Solo abre la ventana del día acordado con el cliente: no cambia nada.',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_mandar_de_nuevo'):
+        CHOFERES_ASIGNA + ' Manda al chofer UNA entrega que espera (la reprogramada): exige lo mismo que «Mandar al '
+                          'chofer» si la salida no ha salido; devuelve el mensaje y los enlaces de WhatsApp (no envía '
+                          'nada).',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_recibido_en_bodega'):
+        'Botón: exige Gerencia, administrador o la jefatura de Inventario en el servidor (exigir_recibidor) y leer ESA '
+        'entrega ANTES del sudo; solo marca quién y cuándo recibió lo devuelto con un UPDATE que compara (estado '
+        '«devuelta», sin marcar) y su fila en el libro; no mueve inventario ni dinero.',
+    ('dcasa_choferes', 'dcasa.chofer.reprogramar', 'action_reprogramar'):
+        ASISTENTE + ' ' + CHOFERES_ASIGNA + ' Anota el día acordado y vuelve la entrega a «esperando» (tipo '
+                                            '«reprograma», el único que abre ese paso); si un chofer la llevaba, '
+                                            'la suelta sin ofrecerla.',
+    ('dcasa_choferes', 'dcasa.chofer.reprogramar', 'default_get'):
+        OVERRIDE + ' Solo propone el día ya acordado (si lo hay) leyendo la entrega como el usuario; no escribe nada.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_actualizar'):
+        'Botón «Actualizar» del tablero: exige poder leer el tablero (check_access: Gerencia, administradores, la Zona '
+        'y la jefatura de Inventario) y solo pone al día qué está listo y la foto del tablero; no devuelve datos.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_abrir'):
+        'Tocar la tarjeta: exige leer ESA fila (check_access) y solo devuelve la acción de ventana de su entrega, su '
+        'venta (si quien mira puede leerla) o su salida; no lee ni escribe más.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_mandar'):
+        CHOFERES_ASIGNA + ' Desde la tarjeta: lo mismo que «Mandar al chofer» de la venta (o, si la entrega espera, '
+                          'el de la entrega); exige leer ESA fila.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_reprogramar'):
+        CHOFERES_ASIGNA + ' Desde la tarjeta: solo abre la ventana del día acordado; exige leer ESA fila.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_recibido_en_bodega'):
+        'Desde la tarjeta: exige Gerencia, administrador o la jefatura de Inventario (exigir_recibidor) y leer ESA '
+        'fila; llama al botón de la entrega (marca quién y cuándo, con su fila en el libro); no mueve inventario ni '
+        'dinero.',
 }
 
 # Modelos abstractos sin ACL: por RPC no se puede llamar NINGÚN método suyo (S-09).
