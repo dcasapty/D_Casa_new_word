@@ -1818,6 +1818,15 @@ LISTA_BLANCA = {
     ('dcasa_ubicacion', 'stock.picking', 'action_dcasa_avisar_sale_hoy'):
         'Botón «🚚 Sale hoy: avisarle» de la entrega: exige poder leer la entrega (check_access) y llama al de su '
         'venta como el mismo usuario (que exige el grupo de ventas y poder escribir en la venta).',
+    ('dcasa_ubicacion', 'payment.transaction', 'create'):
+        OVERRIDE + ' Solo NIEGA (ValidationError) abrir un pago nuevo de una compra web a domicilio sin el flete, '
+                   'sin la casilla del flete, a Darién o sin la casa marcada en Panamá/Panamá Oeste (2026-12-14); '
+                   'no escribe nada propio.',
+    ('dcasa_ubicacion', 'sale.order.line', 'create'):
+        OVERRIDE + ' Solo QUITA la marca «flete de la tienda» (dcasa_flete_web) si no la pone el servidor: nadie la '
+                   'fabrica por RPC (2026-12-14).',
+    ('dcasa_ubicacion', 'sale.order.line', 'write'):
+        OVERRIDE + ' Igual que create: la marca dcasa_flete_web solo la pone o quita el servidor.',
     ('dcasa_ubicacion', 'delivery.carrier', 'fixed_rate_shipment'):
         OVERRIDE + ' Solo para la entrega a domicilio: el precio sale del punto confirmado de la dirección de entrega '
                    'del pedido (la tabla de envíos aprobada); no escribe nada.',

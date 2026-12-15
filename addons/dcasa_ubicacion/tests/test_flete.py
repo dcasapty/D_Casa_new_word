@@ -94,10 +94,10 @@ class TestFleteWeb(UbicacionCase):
         """El dueño (2026-12-14): en Panamá y Panamá Oeste la tabla calcula el envío; sin la casa marcada en el mapa no
         se cobra el flete: se pide marcar la casa antes de pagar."""
         panama = self.env.ref('base.pa')
-        for nombre in ('Panamá Oeste', 'Panamá'):
+        for nombre, codigo in (('Panamá Oeste', 'ZPO'), ('Panamá', 'ZPA')):
             Provincia = self.env['res.country.state']
             provincia = Provincia.search([('country_id', '=', panama.id), ('name', '=', nombre)], limit=1) \
-                or Provincia.create({'name': nombre, 'code': nombre[:3].upper() + 'X', 'country_id': panama.id})
+                or Provincia.create({'name': nombre, 'code': codigo, 'country_id': panama.id})
             orden = self._carrito(cliente=self._cliente(state_id=provincia.id, country_id=panama.id))
             self.assertEqual(orden._dcasa_flete_estado(), 'marcar_casa', nombre)
             self.assertFalse(self._envio(orden).dcasa_flete_web, 'sin flete')
@@ -197,9 +197,14 @@ class TestFleteWeb(UbicacionCase):
         self.assertFalse(envio.dcasa_flete_web)
         self.assertEqual(envio.dcasa_envio_lugar_id, self.villa)
         self.assertEqual(envio.price_unit, self.env['dcasa.ubicacion']._precio(self.villa)['total'])
-        # Se muda a un lugar que la tabla no calcula (punto no confirmado): vuelve el flete.
+        # Se muda a un lugar que la tabla no calcula (punto no confirmado): vuelve el flete, salvo en Panamá y Panamá
+        # Oeste, donde se pide marcar la casa (2026-12-14).
         cliente.sudo().dcasa_ubic_confirmada = False
         orden._set_delivery_method(orden.carrier_id)
+        if orden._dcasa_debe_marcar_casa():
+            self.assertEqual(orden._dcasa_flete_estado(), 'marcar_casa')
+            self.assertFalse(self._envio(orden).dcasa_flete_web)
+            return
         self.assertTrue(self._envio(orden).dcasa_flete_web)
         self.assertEqual(self._envio(orden).price_unit, 5.0)
 
@@ -462,7 +467,9 @@ class TestCoordinarYFactura(TestFleteWeb):
     def _pagar(self, orden):
         tx = self._transaccion(orden)
         tx._set_done()
-        tx._post_process()
+        # Lo que hace el cierre del pago con el pedido (sin crear el cobro contable: la pasarela de prueba no tiene
+        # diario; eso lo prueban dcasa_pago_tilopay y dcasa_pago_yappy).
+        orden.with_context(send_email=False).action_confirm()
         self.assertEqual(orden.state, 'sale')
         return tx
 
