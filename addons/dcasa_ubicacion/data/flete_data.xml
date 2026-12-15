@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Al instalar y en cada actualización: el bloque del flete en el correo de confirmación del pedido
-         (models/flete.py, ``flete_en_correo``; si ya está, no cambia nada). -->
+    <!-- Al instalar y en cada actualización (si ya está, no cambia nada; models/flete.py): el bloque de la entrega en el
+         correo de confirmación del pedido y la opción «Lo retiras en una sucursal de Ferguson» (se crea una sola vez;
+         lo que Gerencia cambie en ella se respeta) con sus textos de fábrica nuevos donde seguían los del 2026-12-14. -->
     <function model="website" name="_dcasa_flete_en_correo"/>
+    <function model="website" name="_dcasa_ferguson_preparar"/>
 </odoo>

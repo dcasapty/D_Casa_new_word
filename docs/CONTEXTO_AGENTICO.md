@@ -2952,3 +2952,27 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   squash y nunca llegaron a `main`. Regla: los documentos de cierre van en un PR propio de documentos, el mismo día.
 - **La sesión de Claude no puede borrar ramas remotas** (API 403; `git push --delete` frenado por permisos). Dejar la lista con
   SHA para el dueño.
+
+## Lo que enseñó el S03468 (2026-12-15)
+
+- **Odoo no trae provincias de Panamá** (`res.country.state` no tiene ninguna para `base.pa`): una regla que dependa de
+  `state_id` nunca se cumple en la tienda, y `dcasa_provincia` solo existe cuando el cliente guardó un punto. «Marca tu casa»
+  se pide en cualquier provincia, no según la provincia.
+- **El precio por punto sale del lugar más cercano a 3 km** (`geo.deducir_zona`, `RADIO_PRECIO_M`), y solo si ese lugar está
+  activo y revisado, la tarifa aprobada y el motor da precio. Cualquiera de esas cosas que falle deja «sin precio»: eso
+  tiene que **frenar** el pago, nunca caer a otra tarifa más barata. Regla: una opción sin precio no se sustituye por otra.
+- **Un Many2many con `default` no se llena en los sitios que ya existen** al actualizar: se pone una vez desde un
+  `<function>` de datos, con un `ir.config_parameter` que recuerda que ya se puso (si no, borrarlo a propósito vuelve).
+- **El nombre de un método de entrega tiene efectos:** `dcasa_barras` marca como retiro todo lo que empieza por «Retiro» y
+  `website_dcasa` (`_dcasa_es_domicilio`) también; por eso Ferguson se llama «Lo retiras en una sucursal de Ferguson» y
+  lleva su propio campo (`dcasa_ferguson`).
+- **La línea de $0 del domicilio web sin precio no es «envío de una persona»** (`_dcasa_envio_ajeno`): si cuenta como
+  ajena, las reglas se apagan solas. Igual que con la marca del flete (2026-12-14).
+- **Pruebas de otros módulos que cuentan métodos de entrega** (`website_dcasa/tests/test_tienda.py`) se rompen al sumar
+  uno: se filtra el nuevo por su campo si existe, sin crear dependencia.
+- **Fallas que ya estaban en la base** al correr los 5 módulos sin el resto (no las causa esta rama):
+  `TestRvWeb2Ajustes` (2), `TestGerenciaNoEscribeElSitio.test_cambiar_los_segundos…`,
+  `TestRevision2PermisosYExportar.test_revision2_30…`, un `setUpClass` de `dcasa_comision_web` y
+  `TestCostoDeVigilarLasLineas…` (cuenta consultas). Y en `dcasa_guia`, 3 pruebas fallan si no está instalado
+  `dcasa_nomina` (sus tareas apuntan a menús de planilla).
+

@@ -130,6 +130,31 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-15 (noche): S03468 y las dos entregas de la tienda web — rama `mida/flete-ferguson` (NO desplegada, sin PR)
+- **El caso:** S03468 (San Francisco, ciudad de Panamá, 40.6 km; la tabla aprobada da $45) pagó solo $5 de flete. **La causa:**
+  toda entrega a domicilio web sin precio de la tabla caía al flete. Dos caminos: (1) dirección escrita o punto sin
+  confirmar: `_dcasa_debe_marcar_casa` miraba la provincia (`state_id`/`dcasa_provincia`), pero Odoo no trae provincias de
+  Panamá y `dcasa_provincia` solo se llena al guardar un punto → nunca pedía marcar la casa y cobraba $5; (2) punto
+  confirmado cuyo lugar más cercano a 3 km no está revisado/medido, o no hay ninguno, o la tarifa en revisión → sin precio →
+  flete. Reproducido en local (captura `antes_panama_sin_punto`: «Envío a provincia $5» para Calle 50, San Francisco).
+- **Lo nuevo (pedido de la dueña):** dos opciones visibles. **A «Te lo llevamos a tu casa»**: precio de la tabla; exige punto
+  confirmado («¿Esta es tu dirección? — Sí, aceptar»), teléfono y correo (en el servidor); sin precio **no se paga** y se
+  dice por qué (Ferguson si se puede, Retiro en tienda o WhatsApp). **Nunca** se sustituye por $5. **B «Lo retiras en una
+  sucursal de Ferguson»**: método aparte (`dcasa_ferguson`), cuesta el monto del sitio (`dcasa_flete_transporte`), 3 líneas
+  y la casilla «Entiendo que Ferguson NO lo lleva a mi casa…»; sin «aprox. $5 a $15». B no sale con colchón ni con las
+  categorías de Ajustes › Sitio web (por defecto Colchones). Darién: ninguna de las dos. Retiro en tienda igual.
+  «Confirmar» se apaga con A sin la casa marcada (igual que B sin la casilla); bajo A va la hora de corte de las 12 m.
+  (la misma de B) en vez de «máximo 1 o 2 días».
+- **Dónde se ve:** formulario del pedido, PDF, confirmación y correo, Mi cuenta y el mensaje «Coordinar» de WhatsApp dicen
+  «A domicilio» o «Retiro en sucursal de Ferguson». Guía: `flete-empresa-transporte`. Detalle: [ENVIOS.md](ENVIOS.md)
+  › «Las dos entregas de la tienda web».
+- **Pruebas:** 5 módulos (dcasa_ubicacion, website_dcasa, dcasa_mi_cuenta, dcasa_comision_web, dcasa_base): base sin el
+  cambio 1 failed, 5 errors de 1 724; con el cambio 3 failed, 5 errors de 1 731: las 2 de más eran pruebas de
+  `website_dcasa` que contaban 2 entregas y el nombre viejo; arregladas y vueltas a correr (pasan). Las demás ya fallaban
+  en la base (CONTEXTO_AGENTICO › «Lo que enseñó el S03468»). Ruff limpio.
+- **Sigue:** revisión y «sí» de la dueña para subir; al subir, `-u dcasa_ubicacion,website_dcasa,dcasa_mi_cuenta,dcasa_guia`.
+  Servientrega, cuando llegue, entra como otra opción igual que Ferguson.
+
 ### 2026-12-15 (madrugada): ENTREGA DE LA NOCHE EN PRODUCCIÓN `0e734716a5d2` (PR #161, squash `23641e0a`, Desplegar 49460281793, Juan 49461452825) — versión Estable 6
 - **El sí del dueño (14 dic):** subir «lo antes posible, de día o de noche», todo junto, solo con staging sano; sí al botón
   «Plantilla», al rediseño de la Zona de Avalon «y todo lo demás». **El puente de WhatsApp NO** (sin su sí: no se tocó).
@@ -140,7 +165,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
      más probable»); **Darién no**; en Panamá y Panamá Oeste sin la casa marcada **se pide marcarla** (motivo
      `marcar_casa`), no se cobra flete; retiro en tienda sin flete. El servidor lo cierra en tres puertas (lista de
      entregas, `_check_cart_is_ready_to_be_paid`, `payment.transaction.create`). Ajuste: **Ajustes › Sitio web › «Flete
-     hasta la empresa de transporte»**. Detalle: [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14).
+     hasta la empresa de transporte»**. Detalle: [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14-reemplazado-el-2026-12-15).
   2. **Después de pagar:** «Coordinar mi entrega por WhatsApp» (o retiro) con pedido y ciudad, y «Descargar mi comprobante»
      (el comprobante de pago de siempre, **no** factura fiscal; dice «Pagado: $X (incluye el flete de $Y)»).
      `sale.automatic_invoice` sigue apagado (decisión fiscal). `website_dcasa/models/coordinar_entrega.py`.

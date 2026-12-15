@@ -1,10 +1,15 @@
 /**
- * La casilla obligatoria del flete en el paso de entrega (models/flete.py, docs/ENVIOS.md › 2026-12-14).
+ * La casilla obligatoria de «Lo retiras en una sucursal de Ferguson» en el paso de entrega (models/flete.py,
+ * docs/ENVIOS.md › 2026-12-15).
  *
- * Con «Envío a provincia» (el flete hasta la transportista) elegido, «Confirmar» no se enciende hasta marcar «Entiendo
- * que la transportista me cobra aparte el envío hasta mi ciudad.». Al marcarla (o desmarcarla) se guarda en el carrito
- * (/dcasa/flete/aceptar, con fecha y hora). El servidor la exige igual: sin ella, /shop/payment no enseña las formas de
- * pago y no se abre ningún pago (esto solo evita el viaje de ida y vuelta).
+ * Con Ferguson elegido, «Confirmar» no se enciende hasta marcar «Entiendo que Ferguson NO lo lleva a mi casa…». Al
+ * marcarla (o desmarcarla) se guarda en el carrito (/dcasa/flete/aceptar, con fecha y hora). El servidor la exige
+ * igual: sin ella, /shop/payment no enseña las formas de pago y no se abre ningún pago (esto solo evita el viaje de ida
+ * y vuelta).
+ *
+ * Igual con «Te lo llevamos a tu casa» todavía sin precio («Marca tu casa»: la opción trae el bloque
+ * .o_dcasa_marcar_casa): «Confirmar» queda apagado hasta que marque la casa en el mapa (al volver, el servidor pinta la
+ * opción con su precio y sin ese bloque) o escoja otra opción que se pueda pagar.
  */
 import { patch } from "@web/core/utils/patch";
 import { rpc } from "@web/core/network/rpc";
@@ -38,11 +43,20 @@ patch(Checkout.prototype, {
         this._enableMainButton();
     },
 
-    /** La opción elegida, si lleva flete, pide la casilla marcada. */
+    /**
+     * ¿A la opción elegida le falta algo para pagar? Ferguson sin la casilla marcada, o «Te lo llevamos a tu casa» sin
+     * la casa marcada en el mapa.
+     */
     _dcasaFleteFalta() {
         const elegida = this.el.querySelector('input[name="o_delivery_radio"]:checked');
         const opcion = elegida?.closest("li") || elegida?.parentElement?.parentElement;
-        const casilla = opcion?.querySelector('input[name="o_dcasa_flete_casilla"]');
+        if (!opcion) {
+            return false;
+        }
+        if (opcion.querySelector(".o_dcasa_marcar_casa")) {
+            return true;
+        }
+        const casilla = opcion.querySelector('input[name="o_dcasa_flete_casilla"]');
         return Boolean(casilla && !casilla.checked);
     },
 

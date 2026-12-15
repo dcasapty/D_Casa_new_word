@@ -166,6 +166,10 @@ class TestTiendaConfigurada(TransactionCase):
 
     def test_entregas_sin_envio_gratis_inventado(self):
         entregas = self.env['delivery.carrier'].search([('is_published', '=', True)])
+        if 'dcasa_ferguson' in entregas._fields:
+            # dcasa_ubicacion suma la tercera: «Lo retiras en una sucursal de Ferguson» (su precio es el del sitio).
+            self.assertEqual(len(entregas.filtered('dcasa_ferguson')), 1)
+            entregas = entregas.filtered(lambda c: not c.dcasa_ferguson)
         self.assertEqual(len(entregas), 2)
         self.assertTrue(all(entregas.mapped('allow_cash_on_delivery')))
         self.assertEqual(entregas.filtered('dcasa_por_cotizar').mapped('name'),
