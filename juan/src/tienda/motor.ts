@@ -454,6 +454,7 @@ const QUE_ESTUVO_MAL: Record<TipoProblema, string> = {
   // Solo la guardia de Juan con el cliente los revisa (llave `catalogo`); aquí nunca salen, pero el mapa tiene que estar completo.
   afirma_sin_consultar: "decir que sí hay un producto sin haberlo comprobado en el catálogo",
   niega_sin_buscar: "decir que no tenemos un producto sin haberlo buscado en el catálogo",
+  narra_su_trabajo: "contar lo que estabas haciendo o buscando en vez de contestar",
 };
 
 function notaDeCorreccion(graves: readonly TipoProblema[]): string {

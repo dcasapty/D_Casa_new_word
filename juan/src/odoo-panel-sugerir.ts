@@ -44,7 +44,7 @@ import { diaDelNegocio, mesDelNegocio, type Config } from "./config";
 import { analizar, detectarFuga, quitarGraves, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
 import { oraciones } from "./dcasa/texto";
 import { REGLA_TUTEO } from "./dcasa/voseo";
-import { marcaDe, contextoDelChat, promptParaFugas } from "./dcasa/prompt";
+import { marcaDe, contextoDelChat, promptParaFugas, REGLA_SIN_NARRAR } from "./dcasa/prompt";
 import { BLOQUE_ZONA_BORRADOR, textoDeFugasDelBorradorZona } from "./dcasa/prompt-zona";
 import { hostsPermitidos } from "./dcasa/estricto";
 import { nombreSeguro, textoParaElModelo } from "./dcasa/sensibles";
@@ -161,6 +161,7 @@ Escribe SOLO el texto del mensaje, listo para pegar: sin comillas, sin títulos,
 <voz>
 - El pana que sabe de casas: cercano, claro y directo. Español de Panamá. Tuteo SIEMPRE («tú», «te», «escríbeme»); nunca «usted» ni voseo.
 - ${REGLA_TUTEO}
+- ${REGLA_SIN_NARRAR}
 - Breve: de 2 a 4 líneas, una sola pregunta a la vez. Cero emojis, sin signos dobles (!! o ??), sin mayúsculas gritadas.
 - Nada de «remate», «¡corre!», «última oportunidad», «no te lo pierdas» ni presión para comprar.${prohibidas}
 - Sin formato de documento. Para resaltar una palabra usa un asterisco a cada lado.
@@ -190,11 +191,12 @@ Etiquetas de la conversación: ${etiquetas || "ninguna"}
  */
 export const BLOQUE_PRIMER_MENSAJE = `<primer_mensaje>
 Este es el PRIMER mensaje de seguimiento que recibe este cliente, después de días sin hablar. Que se lea escrito por una persona que se acuerda de él, no como un aviso masivo:
-- Saluda con calidez y con su nombre de pila si el contexto lo trae y parece un nombre de verdad (no un apodo, un emoji ni el nombre de un negocio); si no, un saludo cálido sin nombre.
+- Saluda de tú, cercano, con su nombre de pila si el contexto lo trae y parece un nombre de verdad (no un apodo, un emoji ni el nombre de un negocio); si no, un saludo cercano sin nombre.
 - Di quién escribe (la firma del contexto) y nombra en concreto lo que preguntó o le interesó (el producto, la medida, la duda que dejó), con sus palabras o con el nombre del producto; nunca «tu consulta» a secas.
 - Si dejó una duda que una herramienta contesta, contéstala en una línea; si no, no la inventes.
 - Cierra con UNA sola pregunta, fácil de contestar. Sin listas de opciones, sin «sin compromiso», sin presión ni urgencia, sin «remate» y sin precios ni ofertas que no traiga una herramienta.
 - ${REGLA_TUTEO} Cercano y sencillo, como habla la gente en Panamá; de 2 a 4 líneas.
+- ${REGLA_SIN_NARRAR}
 </primer_mensaje>`;
 
 /** Cómo se piden las tres versiones: un solo texto con rótulos, que `separarVersiones` parte. */
@@ -273,6 +275,7 @@ export const QUE_SE_QUITO: Record<TipoProblema, string> = {
   // Solo la guardia de Juan con el cliente los revisa (llave `catalogo`); aquí nunca salen, pero el mapa tiene que estar completo.
   afirma_sin_consultar: "decir que sí hay un producto sin haberlo comprobado en el catálogo",
   niega_sin_buscar: "decir que no tenemos un producto sin haberlo buscado en el catálogo",
+  narra_su_trabajo: "una frase en que el asistente contaba lo que estaba buscando o revisando, en vez de contestar",
 };
 
 /** Lo que dice la revisión de un borrador. */

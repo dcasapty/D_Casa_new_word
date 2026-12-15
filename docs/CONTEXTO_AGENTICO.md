@@ -286,6 +286,26 @@ uno antes:
   falsos y una «pestaña» de mentira) y 2 en `test_presencia.py`. **Para no volver a caer:** todo temporizador o escucha
   del bus de una pantalla mira `pestanaVisible()` y se prueba con la pestaña escondida.
 
+### 10. 2026-12-15 · Juan le mandó a clientes su razonamiento en vez de una respuesta (versión 0e734716)
+
+- **Qué se vio:** preguntaron dónde queda la tienda (uno por nota de voz, llegando de un anuncio) y recibieron «Reviso la ficha
+  del estante de 2 niveles más parecido para descartarlo bien antes de contestarte», «no apareció en las fichas revisadas…» o
+  «Te confirmo uno de los estantes similares para no confundirlo con el exacto del anuncio». Un seguimiento dijo «Te escribo para
+  retomar con calidez lo del tocador» (copió su instrucción «Retoma la conversación con calidez»).
+- **Causa (confirmada en el código y en el SDK):** `correrTurno` devolvía `r.text` de `generateText`, que es el texto del ÚLTIMO
+  paso (`DefaultGenerateTextResult.text → finalStep.text`). Cuando `stopWhen: stepCountIs(6)` corta el bucle, ese paso terminó
+  con `finishReason: "tool-calls"`: su texto es el preámbulo de la llamada, no una respuesta, y como no venía vacío el respaldo
+  «Ya consultaste… responde ahora» nunca corría. La entrega del 15 (buscar otra vez con sinónimos y categoría antes de negar, y
+  buscar el producto del anuncio) hizo que el modelo llegara al tope mucho más seguido.
+- **Arreglo (`mida/juan-fuga-razonamiento`):** si el último paso todavía llamaba herramientas, el texto se descarta
+  (`sinTexto`, `cortadoConHerramientas`) y el motor cierra con una vuelta sin herramientas, también en la pasada de corrección;
+  `PASOS_MAXIMOS` 6 → 8; guardia `narra_su_trabajo` (salvaguardas.ts: se pide reescribir; si insiste, la oración se quita);
+  `REGLA_SIN_NARRAR` en todos los prompts; los seguimientos describen el tono sin una frase copiable; la nota del anuncio dice
+  que primero se contesta lo que el cliente preguntó.
+- **Para no volver a caer:** el texto de un paso que terminó en `tool-calls` nunca es una respuesta. Una instrucción de tono no
+  se escribe como frase que el modelo pueda copiar («con calidez»): se describe. Todo cambio que haga al modelo llamar más
+  herramientas se prueba con un guion que llegue al tope de pasos.
+
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
 - **2026-10-01** · El contenedor no arrancaba en Cloudflare: `pg_ctl -l /dev/stderr` falla con ENXIO porque ahí stderr

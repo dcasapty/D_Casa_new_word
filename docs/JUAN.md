@@ -883,7 +883,7 @@ sin anunciarse como asistente, y nunca dice ser humano (Parte 1, «Qué es»).
    preguntarle a la IA).
 5. Se espera 15 segundos por si el cliente sigue escribiendo. Todo lo que dijo en ese rato se
    contesta junto.
-6. La IA contesta usando las herramientas de Odoo (hasta 6 pasos). Los archivos del cliente
+6. La IA contesta usando las herramientas de Odoo (hasta 8 pasos; si el tope lo corta mientras todavía consulta, una vuelta más sin herramientas escribe la respuesta). Los archivos del cliente
    (comprobantes, cédulas) **no se le muestran a la IA**: se anotan para una vendedora.
 7. La guardia de salida revisa el texto. Si algo está mal, la IA lo reescribe una vez; si insiste,
    esa oración no sale.

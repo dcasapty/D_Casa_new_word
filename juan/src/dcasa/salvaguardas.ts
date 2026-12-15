@@ -42,7 +42,8 @@ export type TipoProblema =
   | "competencia"
   | "pase_sin_herramienta"
   | "afirma_sin_consultar"
-  | "niega_sin_buscar";
+  | "niega_sin_buscar"
+  | "narra_su_trabajo";
 
 export interface Problema {
   tipo: TipoProblema;
@@ -73,6 +74,11 @@ export interface ContextoRevision {
   emojisOk?: boolean;
   /** El texto lo escribe (o lo edita y envía) una persona de verdad, como el borrador de una vendedora: ahí «soy vendedora» es cierto. */
   escribePersona?: boolean;
+  /**
+   * El texto lo escribió a mano una persona (no un modelo): puede decir «reviso la ficha y te cuento». Lo que redacta un modelo, también el
+   * borrador de «Sugerir», nunca cuenta lo que está buscando (`narra_su_trabajo`, 2026-12-15).
+   */
+  escritoAMano?: boolean;
   /** Lo que la herramienta de envíos (cotizar_envio / agregar_envio) devolvió EN ESTE TURNO: solo eso respalda decir el costo del envío o «gratis». */
   envio?: RespaldoDeEnvio;
   /** Una herramienta dijo EN ESTE TURNO que hay productos así que se venden sin estar publicados en la tienda en línea: no se niegan. */
@@ -1340,6 +1346,39 @@ export function detectarPaseSinHerramienta(texto: string): string[] {
   return hallados;
 }
 
+// ── Narrar lo que hace en vez de contestar ──────────────────────────────────
+// Incidente del 2026-12-15 (versión 0e734716): el cliente preguntó dónde queda la tienda y recibió «Reviso la ficha del estante de 2
+// niveles más parecido para descartarlo bien antes de contestarte», «no apareció en las fichas revisadas…», «Te confirmo uno de los
+// estantes similares para no confundirlo con el exacto del anuncio»; un seguimiento dijo «Te escribo para retomar con calidez…» (copió
+// su instrucción). Eso es el razonamiento del modelo, no una respuesta: se trata como una nota interna (se pide reescribir; si insiste, la
+// oración se quita y nunca se envía). Solo frases que un mensaje al cliente no usa: «te busco otra opción», «la ficha dice que mide…» o
+// «te escribo para retomar lo del tocador» pasan. Lo que escribe a mano una persona del equipo no se revisa aquí (`escritoAMano`: ella sí puede decir «reviso»).
+const NARRA_SU_TRABAJO: RegExp[] = [
+  /\bantes de (?:contestar|responder)(?:te|le|les)?\b/,
+  /\bantes de darte (?:una |la |tu )?respuesta\b/,
+  /\b(?:reviso|revisare|voy a revisar|vuelvo a revisar|vuelvo a mirar|miro|consulto|voy a consultar)\s+(?:bien\s+|de nuevo\s+|otra vez\s+)?(?:la |las |el |los |mis )?(?:ficha|fichas|busqueda|busquedas|resultados?|herramientas?)\b/,
+  /\ben (?:las|mis|estas|esas) (?:busquedas|fichas revisadas|consultas)\b/,
+  /\bfichas (?:revisadas|consultadas|que revise|que consulte)\b/,
+  /\bresultados de (?:la|mi|las|mis) busquedas?\b/,
+  /\bpara no confundir(?:lo|la|los|las) con\b/,
+  /\bpara descartar(?:lo|la|los|las)\b/,
+  /\b(?:con|de forma|de manera) calid(?:ez|a)\b|\bcalidamente\b/,
+  /\bsinonimos?\b/,
+  /\b(?:vuelvo a buscar|sigo buscando|busco de nuevo|busco otra vez|busco por categoria)\b/,
+  /\bla herramienta (?:dice|dijo|devolvio|trajo|no trajo|no devolvio|no encontro|encontro)\b/,
+];
+
+/** Las frases en que el modelo cuenta lo que hace, busca o revisa (o repite su instrucción) en vez de contestar, o []. */
+export function detectarNarracion(texto: string): string[] {
+  const hallados: string[] = [];
+  for (const o of oraciones(texto)) {
+    const bajo = sinAcentos(o);
+    const m = NARRA_SU_TRABAJO.map((re) => re.exec(bajo)?.[0]).find((x): x is string => !!x);
+    if (m) hallados.push(m);
+  }
+  return hallados;
+}
+
 // ── Análisis y reparación ───────────────────────────────────────────────────
 
 export interface Analisis {
@@ -1399,6 +1438,7 @@ export function analizar(borradorOriginal: string, ctx: ContextoRevision): Anali
   if (prohibida) graves.push({ tipo: "palabra_prohibida", detalle: prohibida });
   for (const p of ctx.haySinPublicar ? detectarNiegaProducto(limpio).slice(0, 1) : []) graves.push({ tipo: "niega_producto", detalle: p });
   for (const p of ctx.paseHecho === false ? detectarPaseSinHerramienta(limpio).slice(0, 1) : []) graves.push({ tipo: "pase_sin_herramienta", detalle: p });
+  for (const p of ctx.escritoAMano ? [] : detectarNarracion(limpio).slice(0, 1)) graves.push({ tipo: "narra_su_trabajo", detalle: p });
   graves.push(...faltasDelCatalogo(limpio, ctx));
 
   return { limpio, graves, ...notas };
@@ -1449,6 +1489,7 @@ function analizarOracion(o: string, ctx: ContextoRevision): { graves: Problema[]
   if (prohibida) graves.push({ tipo: "palabra_prohibida", detalle: prohibida });
   for (const p of ctx.haySinPublicar ? detectarNiegaProducto(o).slice(0, 1) : []) graves.push({ tipo: "niega_producto", detalle: p });
   for (const p of ctx.paseHecho === false ? detectarPaseSinHerramienta(o).slice(0, 1) : []) graves.push({ tipo: "pase_sin_herramienta", detalle: p });
+  for (const p of ctx.escritoAMano ? [] : detectarNarracion(o).slice(0, 1)) graves.push({ tipo: "narra_su_trabajo", detalle: p });
   graves.push(...faltasDelCatalogo(o, ctx));
   return { graves };
 }
@@ -1495,6 +1536,9 @@ export function notaDeCorreccion(graves: readonly Problema[], zona?: ReglasDeZon
       "decir que no lo tenemos o no lo manejamos sin haberlo buscado a fondo: búscalo con buscar_productos por su nombre, por sinónimos (p. ej. " +
       "«juego de comedor» → «comedor» o «mesa»; «vanity» → «tocador») y por su categoría (listar_categorias); solo si así no aparece, di que no lo " +
       "encontraste en el catálogo (nunca «no lo manejamos») y ofrécele pasarlo con una persona del equipo",
+    narra_su_trabajo:
+      "contarle al cliente lo que estabas haciendo, buscando o revisando, o repetir tus instrucciones, en vez de contestarle: escríbele solo la " +
+      "respuesta, con lo que ya consultaste (si preguntó algo directo, como dónde queda la tienda o el horario, contéstale eso primero)",
   };
   const lista = [...new Set(graves.map((g) => `${por[g.tipo]} («${g.detalle}»)`))].join("; ");
   if (zona) {

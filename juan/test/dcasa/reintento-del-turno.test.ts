@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { MAX_ESCRITURAS_POR_TURNO } from "../../src/motor/herramientas";
+import { PASOS_MAXIMOS } from "../../src/motor/modelo";
 import { crearMundo } from "../helpers/mundo";
 import { RechazoDeOdoo } from "../helpers/odooFalso";
 
@@ -17,10 +18,10 @@ const OPORTUNIDAD = { nombre: "crear_oportunidad", args: { resumen: "Cama Queen 
 describe("la segunda pasada del turno conserva lo que hizo la primera (issue #24)", () => {
   it("sin texto tras gastar los pasos: el modelo escribe CON los datos que ya consultó", async () => {
     const m = crearMundo();
-    const g = m.guion([...Array.from({ length: 6 }, () => ({ llamadas: [VER] })), { texto: "La Cama Queen Milán cuesta $499.00 + ITBMS y mide 160 x 200 cm." }]);
+    const g = m.guion([...Array.from({ length: PASOS_MAXIMOS }, () => ({ llamadas: [VER] })), { texto: "La Cama Queen Milán cuesta $499.00 + ITBMS y mide 160 x 200 cm." }]);
     await m.conversar("¿cuánto cuesta la cama queen?");
-    expect(g.doGenerateCalls.length).toBe(7);
-    const reintento = g.prompts()[6];
+    expect(g.doGenerateCalls.length).toBe(PASOS_MAXIMOS + 1);
+    const reintento = g.prompts()[PASOS_MAXIMOS];
     expect(reintento).toContain("160 x 200 cm");
     expect(reintento).toContain("lo_que_ya_consultaste");
     expect(m.canal.textos.at(-1)).toContain("$499.00 + ITBMS");
