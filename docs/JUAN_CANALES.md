@@ -70,8 +70,9 @@ nunca en la plantilla. El seguimiento lo hace la Zona de Ataque, no Juan.
    **Aprobada** o **Pausada**. Solo sale una **Aprobada** y activa.
 2. En *Ajustes de Juan › Plantillas del WhatsApp oficial (piloto)* están el interruptor (`plantillas_oficiales_activas`,
    apagado), el precio estimado por plantilla, el tope del mes y las ventas mínimas del piloto.
-3. La Zona de Ataque la manda con la herramienta MCP `enviar_plantilla_oficial(caso_id, plantilla, producto, nombre)`
-   (y ve lo que hay con `plantillas_oficiales`). Pasa por los frenos de siempre de la Zona (botón rojo, caso cerrado,
+3. La Zona de Ataque la manda con la herramienta MCP `enviar_plantilla_oficial(caso_id, plantilla, producto, nombre,
+   producto_id)` (y ve lo que hay con `plantillas_oficiales`), o la persona con el botón «Plantilla» de la ficha del caso
+   (ver más abajo). Pasa por los frenos de siempre de la Zona (botón rojo, caso cerrado,
    «No contactar», turno de otra persona, «ya compró») y por los de abajo. Firma con el nombre de pila de quien escribe
    (una variable, `firma`; no un nombre fijo).
 4. Odoo crea un mensaje normal (`dcasa.mensaje` con `plantilla_id`) «por enviar» y lo manda al Worker por
@@ -151,9 +152,34 @@ no se pudo confirmar contra developers.facebook.com (el proxy de la sesión lo b
 más, aunque haya plantillas aprobadas. Lo ya enviado queda en el chat. Para quitar todo el código: revertir el commit
 (el campo `plantilla_id` de los mensajes y el catálogo quedan inertes).
 
+**Tope diario, «Exige stock y publicado» y el botón de la Zona (2026-12-14).**
+
+- **Tope diario** (`plantillas_tope_diario`, en *Ajustes de Juan › Plantillas del WhatsApp oficial (piloto)*, junto al
+  del mes): cuántas plantillas pueden salir como mucho en un **día de Panamá**, contando las de las personas y las de los
+  agentes. **0 = sin tope diario** (el valor de fábrica: no cambia nada de lo de antes). Se cuenta igual que el mes (lo
+  «por enviar» y lo enviado que Meta no dijo que no llegó) y se mira bajo el mismo candado del envío
+  (`_plantillas_motivo_del_tope`: primero el día, después el mes). Al llegar: «Ya salieron las N plantillas de hoy… hasta
+  mañana». La pantalla muestra también «Plantillas enviadas hoy». El aviso a Gerencia sigue siendo solo el del mes.
+- **«Exige stock y publicado»** (`exige_stock_publicado` en cada plantilla, lo marca Gerencia; apagado de fábrica): para
+  las que le dicen al cliente que el producto está disponible (`si_lo_tenemos`, `ya_llego`). Marcada, `_enviar_a` exige un
+  **producto de la tienda** (`product.template`): publicado en la web (`is_published`), a la venta (`sale_ok`) y con
+  **existencias libres > 0** (en existencia menos lo reservado, sumando sus variantes: la misma cuenta de
+  `dcasa_zona_ataque/models/cotizacion_stock.py`). La variable `producto` lleva el **nombre del producto**, no lo que se
+  escribió. Si no cumple, un error en palabras sencillas y no se crea nada. La herramienta MCP `enviar_plantilla_oficial`
+  recibe para eso `producto_id` (el `plantilla_id` de `buscar_productos_za`).
+- **El botón «Plantilla» de la pantalla de la Zona** (para la persona: hasta ahora solo los agentes de IA podían). Sale en
+  la caja de escribir, junto a «Enviar» y «Programar», **solo** si el caso tiene conversación del WhatsApp oficial, el
+  cliente escribió alguna vez, pasaron más de 24 horas y el piloto está encendido con al menos una plantilla aprobada
+  (`za_tarjeta` → `plantilla_oficial`). Abre una lista chica con las aprobadas (su «Para qué sirve»), el texto como le va a
+  llegar (con la firma de quien escribe y el producto del caso: el primero de su apartado o cotización, editable o buscado
+  en la tienda) y «Mandar plantilla». Por dentro: `za_plantillas(caso_id)` (lee) y `za_enviar_plantilla(caso_id,
+  plantilla, producto, producto_id)`, que reutiliza `_za_enviar_plantilla` (los mismos frenos que la herramienta: botón
+  rojo, caso cerrado, «No contactar», candado de turno, «ya compró», piloto, topes del día y del mes, stock) y queda en el
+  libro de la Zona. No se marca como mensaje de una IA. Un agente de IA no puede usarlo por RPC: solo por el MCP.
+
 **Qué NO hace (a propósito).** No manda plantillas a quien nunca escribió; no las usa Juan solo; no calla a Juan; no pone
 precios; no cambia el seguimiento automático de Juan (n.º 1 y 2); no tiene pantalla propia para elegir a quién: la Zona
-de Ataque la manda caso por caso.
+de Ataque la manda caso por caso (el agente con la herramienta; la persona con el botón «Plantilla» de la ficha).
 
 ### Citas, reenviados, reacciones y palomitas (2026-11-07)
 

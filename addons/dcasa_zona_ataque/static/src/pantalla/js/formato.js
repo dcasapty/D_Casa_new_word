@@ -32,6 +32,9 @@ export const FILTROS = [
 ];
 export const CLAVES_DE_FILTRO = FILTROS.map((f) => f.clave);
 
+/** Los filtros que se ven en la fila (rediseño del 2026-12-14); los demás van en «Más ▾». «Todos» va primero. */
+export const FILTROS_A_LA_VISTA = ["todos", "ya_escritos", "ventana_abierta", "esperan_persona"];
+
 /** Los cuatro que se ven grandes arriba, en el orden de lo que más urge. */
 export const FILTROS_DEL_TABLERO = ["respondieron", "mios", "calientes", "cotizacion"];
 

@@ -2832,6 +2832,24 @@ El correo «robots 41 %» **no era un ataque:** ese día fue el de menos tráfic
 pantallas de la tienda (de ahí el arreglo del sondeo con la pestaña escondida). El plan de Cloudflare es gratis (el correo decía «Pro»), el 87 % de las solicitudes no se guarda en caché (las atiende el Worker) y Cloudflare **ya
 comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF (unos 230 KB).
 
+## Lo que enseñó el flete de la tienda web (2026-12-14)
+
+- **Un «por cotizar» en $0 es un precio de $0 para la pasarela.** La entrega a domicilio sin precio de la tabla dejaba
+  pagar por Tilopay sin envío. Cerrar una regla de cobro web exige tres puertas, no el botón: la lista de entregas
+  (`_is_available_for_order`), `_check_cart_is_ready_to_be_paid` (el checkout y la compra en $0) y
+  `payment.transaction.create` (cualquier pago nuevo: portal, enlace de pago, Mi cuenta). Nunca se toca un pago que ya
+  existe.
+- **La línea que pone el sistema tiene que llevar su marca antes de preguntar «¿la puso una persona?».** La línea de la
+  entrega recién creada, sin marca y con precio, contaba como «envío de una persona» y la regla se bloqueaba a sí misma
+  (`ignorar=` en `_dcasa_flete_estado`). Y en las pruebas el superusuario cuenta como «el servidor»: lo que hace una
+  persona se prueba con `with_user`.
+- **La hora del corte es la de Panamá**: 16:30 UTC son las 11:30 a. m. en Panamá; las pruebas usan esas dos horas para que
+  un cálculo en UTC falle.
+- **No sumar campos a los `vals` de otro.** Poner `dcasa_flete_web=False` dentro de cada escritura de precio rompió la
+  vigilancia del carrito de `dcasa_base` (deja pasar sin huella el precio del servidor solo si `vals` trae nada más que
+  precios, `PRECIO_SOLO`): el recálculo y el combo armable marcaban el carrito como tocado por el equipo. La marca propia se
+  quita en una escritura aparte, y solo donde está. Correr siempre las clases de huella de `dcasa_comision_web`.
+
 ## Lo que enseñaron la auditoría a fondo y la tanda 6 (2026-12-12)
 
 - **Una prueba que no está importada nunca corre.** Odoo solo corre los `test_*` de los archivos que `tests/__init__.py` importa, y solo los definidos en la propia clase (una clase que los hereda

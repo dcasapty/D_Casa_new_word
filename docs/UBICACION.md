@@ -24,6 +24,9 @@ Mapa: **Google Maps**.
 - **Lo que no se trajo:** `dcasa_correo` de Baby Caleb, `docker/negocio.env` y todo `dcasa_envios` (punto de salida propio y
   límite de km: `dcasa_ubicacion` no los necesita).
 - **Tarifa:** hoy «en revisión»: el mapa dice «por cotizar» hasta que Gerencia la apruebe.
+- **Flete en la web (2026-12-14):** sin precio de la tabla, la compra web a domicilio ya no queda en $0 «por cotizar»:
+  paga el flete hasta la empresa de transporte (de fábrica $5.00); con el flete en 0 o a Darién no se puede pagar a
+  domicilio. Ver [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14).
 
 ## En palabras sencillas
 
@@ -50,6 +53,11 @@ Mapa: **Google Maps**.
 - **El comprobante** lleva un **QR para el chofer**: abre una página con **«Abrir en Waze»**, **«Abrir en Google
   Maps»**, la dirección, la referencia, quién recibe, la foto de la casa, «Llamar» y «💬 Avisar que llegué». Sirve
   mientras el pedido no se entregue, se cierra 3 días después de entregado (o al cancelar) y no deja cambiar nada.
+  **En el papel (2026-12-14):** el cuadro es compacto (QR de 22 mm como los demás, «Recibe · Si no contesta» en un
+  renglón) y la invitación a Google va en la franja de garantía, cambios y términos, no en una fila aparte; una factura
+  pagada no repite «Términos de pago». Así una compra web normal sale en **una hoja** (antes la invitación se iba sola
+  a una segunda hoja casi en blanco y «Imprimir documentos» daba 5 páginas; ahora 3). Lo cuida
+  `dcasa_ubicacion/tests/test_pdf_corto.py` (el PDF real solo donde hay wkhtmltopdf; en el CI, el HTML).
 - **El panel y Brian (MCP)**: la venta muestra el punto con sus dos botones; Brian da la ubicación de una venta, crea
   el enlace para mandarlo a mano y guarda un enlace de Google Maps que el cliente mandó por otro lado.
 

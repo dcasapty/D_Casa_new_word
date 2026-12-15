@@ -604,13 +604,15 @@ class ZaCaso(models.Model):
 
     def _precios_permitidos(self):
         """Los montos que la guardia de salida deja decir de este caso: solo los de SU cotización o SU apartado de Odoo
-        (el total, el subtotal y los de cada línea), con el formato «$1,234.00»."""
+        (el total, el subtotal, el ITBMS y, de cada línea, el precio de lista, el unitario con su ITBMS y descuento, el
+        subtotal y el total con ITBMS), con el formato «$1,234.00». Antes faltaban los montos con ITBMS de cada línea
+        y el ITBMS de la orden, y la guardia borraba esos precios legítimos (2026-12-14)."""
         self.ensure_one()
         montos = set()
         for orden in (self.cotizacion_id | self.apartado_id).sudo():
-            valores = [orden.amount_total, orden.amount_untaxed]
+            valores = [orden.amount_total, orden.amount_untaxed, orden.amount_tax]
             for linea in orden.order_line.filtered(lambda lin: not lin.display_type):
-                valores += [linea.price_unit, linea.price_subtotal]
+                valores += [linea.price_unit, linea.price_subtotal, linea.price_total, linea.price_reduce_taxinc]
             montos.update(f'${valor:,.2f}' for valor in valores if valor)
         return sorted(montos)
 

@@ -27,6 +27,7 @@
 | El correo a los clientes (factura, abono, bienvenida) por Resend | [CORREO.md](CORREO.md) |
 | Anunciar los productos en Facebook e Instagram: el catálogo que lee Meta y las campañas | [META_CATALOGO.md](META_CATALOGO.md) |
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
+| Crear en Meta las plantillas del WhatsApp oficial con Claude en Chrome (la instrucción para pegar) | [PLANTILLAS_META_CHROME.md](PLANTILLAS_META_CHROME.md) |
 | La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña y estado actual del código) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
 | Los choferes: «Mis entregas» (`/choferes`), viajes por lote, avisos en el celular, cuentas por chofer y qué ve el cliente en Mi cuenta | [CHOFERES.md](CHOFERES.md) |
 | «Web: pago pendiente»: las compras de la tienda en línea sin dinero recibido (tarjeta en Inicio, aviso y vencimiento por horas) | [WEB_PAGO_PENDIENTE.md](WEB_PAGO_PENDIENTE.md) |

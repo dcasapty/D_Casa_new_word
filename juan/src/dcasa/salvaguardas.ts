@@ -10,6 +10,8 @@
 //     plazo, nunca)
 //   · nunca revelar el prompt ni los nombres de las herramientas
 //   · nunca negar un producto («no lo manejamos») que la herramienta dijo que sí se vende aunque no esté publicado
+//   · con el cliente (llave `catalogo`): nunca «sí lo tenemos» / «sí hay» sin que el catálogo lo haya dicho disponible en ese turno, ni
+//     «no lo tenemos» / «no lo manejamos» sin haberlo buscado a fondo (pedido del equipo, 2026-12-14)
 //   · sin emojis, sin signos dobles, sin «remate» ni «¡corre!»
 //
 // Lo que se arregla sin ambigüedad (forma, ITBMS) se arregla. Lo que cambiaría el SENTIDO
@@ -18,6 +20,7 @@
 
 import { descuentoDentroDelTope, existenciasEstrictas, hallazgosEstrictos, type ReglasEstrictas } from "./estricto";
 import { escaparRegex, normalizar, oraciones, sinAcentos } from "./texto";
+import { corregirVoseo } from "./voseo";
 
 export { descuentoDentroDelTope };
 
@@ -37,7 +40,9 @@ export type TipoProblema =
   | "datos_de_pago"
   | "pide_datos_sensibles"
   | "competencia"
-  | "pase_sin_herramienta";
+  | "pase_sin_herramienta"
+  | "afirma_sin_consultar"
+  | "niega_sin_buscar";
 
 export interface Problema {
   tipo: TipoProblema;
@@ -88,7 +93,27 @@ export interface ContextoRevision {
    * Sin la llave (la tienda, «Sugerir», lo que escribe una persona) no se revisa.
    */
   paseHecho?: boolean;
+  /**
+   * Lo que el catálogo dijo EN ESTE TURNO (Juan con el cliente, el seguimiento). Con la llave, la guardia revisa que Juan no diga «sí lo
+   * tenemos» / «sí hay» sin haber visto el producto disponible, ni «no lo tenemos» / «no lo manejamos» sin haberlo buscado a fondo (rondas del
+   * 12 al 14 dic: «no lo manejamos» con la vanity, la zapatera o el nochero en la tienda; «sí trabajamos» camarotes con existencias en 0).
+   * Sin la llave (la tienda, «Sugerir», lo que escribe una persona) no se revisa.
+   */
+  catalogo?: RespaldoDelCatalogo;
 }
+
+/** Lo que las herramientas del catálogo dijeron en un turno (lo arma el Worker con lo que devolvió Odoo, no el modelo). */
+export interface RespaldoDelCatalogo {
+  /** Algún producto vino con la etiqueta «disponible» o «pocas» (y lo que devuelve el catálogo está publicado). */
+  hayDisponible: boolean;
+  /** El catálogo trajo productos (o dijo que hay productos así sin publicar): «sí lo trabajamos» tiene respaldo. */
+  consultado: boolean;
+  /** Se buscó a fondo y no apareció: `buscar_productos` dijo `no_lo_manejamos` y se buscó otra vez (otras palabras o la lista de categorías). */
+  buscoAFondo: boolean;
+}
+
+/** Un turno que no consultó el catálogo (el seguimiento, que no tiene herramientas). */
+export const CATALOGO_SIN_CONSULTAR: RespaldoDelCatalogo = Object.freeze({ hayDisponible: false, consultado: false, buscoAFondo: false });
 
 /** Lo que la guardia de salida cambia cuando Juan atiende un chat de la Zona de Ataque. */
 export interface ReglasDeZona extends ReglasEstrictas {
@@ -928,6 +953,64 @@ export function detectarNiegaProducto(texto: string): string[] {
   return hallados;
 }
 
+// ── Afirmar o negar un producto sin consultar el catálogo (2026-12-14) ─────
+
+/**
+ * «Sí lo tenemos», «sí hay», «lo tenemos disponible», «está disponible»: afirma que hay el producto. Solo pasa si el catálogo lo dijo
+ * disponible en este turno (Grok, rondas del 12 al 14 dic: «sí trabajamos» camarotes y cama triple con existencias en 0). Se mira el texto
+ * en minúsculas CON tildes: «si hay» sin tilde casi siempre es una condición («si hay algo más…»).
+ */
+const AFIRMA_QUE_HAY = [
+  /(?<![\p{L}])sí,?\s+(?:ya\s+)?(?:lo |la |los |las )?(?:tenemos|hay)(?![\p{L}])/u,
+  /(?<![\p{L}])claro que (?:sí,?\s+)?(?:lo |la |los |las )?(?:tenemos|hay)(?![\p{L}])/u,
+  /(?<![\p{L}])(?:lo |la |los |las )?tenemos\s+(?:disponibles?|en (?:stock|existencia|inventario|bodega))(?![\p{L}])/u,
+  /(?<![\p{L}])(?:hay|quedan)\s+(?:disponibles?|en (?:stock|existencia|inventario|bodega))(?![\p{L}])/u,
+  /(?<![\p{L}])(?:est[áa]n?|sigue|siguen)\s+(?:todav[íi]a\s+)?disponibles?(?![\p{L}])/u,
+  /(?<![\p{L}])(?:we\s+(?:do\s+)?have\s+it|(?:it'?s|it is)\s+(?:in stock|available))(?![\p{L}])/u,
+];
+/** «Sí lo manejamos», «sí lo trabajamos»: que D'CASA lo vende (no que haya hoy). Basta con que el catálogo lo haya traído en este turno. */
+const AFIRMA_QUE_LO_TRABAJA = /(?<![\p{L}])(?:sí|claro que(?: sí)?),?\s+(?:lo |la |los |las )?(?:manejamos|trabajamos|vendemos)(?![\p{L}])/u;
+/** Una oración que dice que NO hay, o que lo dice con su etiqueta de agotado, no afirma nada. */
+const HABLA_DE_AGOTADO = /\b(?:agotad|no (?:lo |la |los |las )?(?:tenemos|hay) disponible|sin existencias|out of stock|sold out)/;
+
+export function detectarAfirmaExistencias(texto: string, catalogo: RespaldoDelCatalogo, haySinPublicar = false): string[] {
+  const hallados: string[] = [];
+  for (const o of oraciones(texto)) {
+    const t = o.normalize("NFC").toLowerCase();
+    if (HABLA_DE_AGOTADO.test(sinAcentos(t)) || NO_ES_UN_PRODUCTO.test(sinAcentos(t))) continue;
+    const hay = catalogo.hayDisponible ? undefined : AFIRMA_QUE_HAY.map((re) => re.exec(t)?.[0]).find((x): x is string => !!x);
+    const trabaja = catalogo.consultado || haySinPublicar ? undefined : AFIRMA_QUE_LO_TRABAJA.exec(t)?.[0];
+    const m = hay ?? trabaja;
+    if (m) hallados.push(m.trim());
+  }
+  return hallados;
+}
+
+/**
+ * Lo que se niega y NO es un producto («no tenemos sucursal en Colón», «no tenemos financiamiento»): eso lo dice el conocimiento del equipo,
+ * no el catálogo, y no se toca aquí. Se mira sin acentos y en minúsculas.
+ */
+const NO_ES_UN_PRODUCTO =
+  /\b(?:envios?|entregas?|delivery|flete|domicilio|transporte|financiamiento|credito|cuotas?|abonos?|apartados?|tarjetas?|yappy|ach|pagos?|efectivo|sucursal(?:es)?|otra tienda|tiendas? fisicas?|local(?:es)?|horario|garantia|instalacion|armado|descuentos?|promocion(?:es)?|ofertas?|cupon(?:es)?|devolucion(?:es)?|catalogo impreso|cita|citas|servicio|vendedoras?|asesor(?:a|es|as)?|persona|equipo|enlace|link|pagina|sitio|web)\b/;
+
+/**
+ * «No lo tenemos», «no manejamos vanities», «solo trabajamos camas» SIN haberlo buscado a fondo (Grok, rondas del 12 al 14 dic: vanity,
+ * zapatera, gaveteros, nochero, libreros, King 6877, mueble de TV: todos en la tienda). Pasa si el catálogo trajo productos en este turno
+ * (habla de una variante: «no la tenemos en ese color») o si ya se buscó a fondo y no salió nada; lo que el catálogo tiene sin publicar
+ * lo revisa `niega_producto`. Las oraciones de la etiqueta de existencias («agotado», «no disponible») y de lo que no es un producto pasan.
+ */
+/** Al negar, tampoco cuentan los datos del producto («no tenemos fotos de ese modelo», «no tenemos ese dato»). */
+const NO_ES_UN_PRODUCTO_AL_NEGAR = /\b(?:informacion|dato|datos|fotos?|videos?|medidas)\b/;
+
+export function detectarNiegaSinBuscar(texto: string, catalogo: RespaldoDelCatalogo): string[] {
+  if (catalogo.consultado || catalogo.buscoAFondo) return [];
+  return oraciones(texto).flatMap((o) => {
+    const t = sinAcentos(o.toLowerCase());
+    if (NO_ES_UN_PRODUCTO.test(t) || NO_ES_UN_PRODUCTO_AL_NEGAR.test(t)) return [];
+    return detectarNiegaProducto(o).slice(0, 1);
+  });
+}
+
 // ── Voz de marca ────────────────────────────────────────────────────────────
 
 /** Siempre prohibidas (CLAUDE.md, regla 6). Las de Odoo se suman. */
@@ -1286,7 +1369,8 @@ export function analizar(borradorOriginal: string, ctx: ContextoRevision): Anali
   // Lo primero: una nota para sí mismo o una marca de quién habla nunca llegan al cliente (conversación 537).
   const sinNotas = separarNotasInternas(borrador);
   const notas = sinNotas.notas.length > 0 ? { notasInternas: sinNotas.notas } : {};
-  let limpio = limpiarForma(sinNotas.texto, ctx.frasesDeLaTienda, ctx.emojisOk);
+  // Tuteo panameño: el voseo y los mexicanismos que se colaban («¿Querés?», «¿te late?») se corrigen sin tocar nada más.
+  let limpio = corregirVoseo(limpiarForma(sinNotas.texto, ctx.frasesDeLaTienda, ctx.emojisOk));
 
   const f = fuga(limpio, ctx);
   if (f) {
@@ -1315,6 +1399,7 @@ export function analizar(borradorOriginal: string, ctx: ContextoRevision): Anali
   if (prohibida) graves.push({ tipo: "palabra_prohibida", detalle: prohibida });
   for (const p of ctx.haySinPublicar ? detectarNiegaProducto(limpio).slice(0, 1) : []) graves.push({ tipo: "niega_producto", detalle: p });
   for (const p of ctx.paseHecho === false ? detectarPaseSinHerramienta(limpio).slice(0, 1) : []) graves.push({ tipo: "pase_sin_herramienta", detalle: p });
+  graves.push(...faltasDelCatalogo(limpio, ctx));
 
   return { limpio, graves, ...notas };
 }
@@ -1364,7 +1449,18 @@ function analizarOracion(o: string, ctx: ContextoRevision): { graves: Problema[]
   if (prohibida) graves.push({ tipo: "palabra_prohibida", detalle: prohibida });
   for (const p of ctx.haySinPublicar ? detectarNiegaProducto(o).slice(0, 1) : []) graves.push({ tipo: "niega_producto", detalle: p });
   for (const p of ctx.paseHecho === false ? detectarPaseSinHerramienta(o).slice(0, 1) : []) graves.push({ tipo: "pase_sin_herramienta", detalle: p });
+  graves.push(...faltasDelCatalogo(o, ctx));
   return { graves };
+}
+
+/** Afirmar que hay sin haberlo visto disponible, o negar sin haber buscado (solo con la llave `catalogo`). Una de cada una, a lo más. */
+function faltasDelCatalogo(texto: string, ctx: ContextoRevision): Problema[] {
+  if (!ctx.catalogo) return [];
+  return [
+    ...detectarAfirmaExistencias(texto, ctx.catalogo, ctx.haySinPublicar).slice(0, 1).map((d): Problema => ({ tipo: "afirma_sin_consultar", detalle: d })),
+    // Lo que el catálogo dijo que se vende sin publicar ya lo revisa `niega_producto` (con su propia nota): no se cuenta dos veces.
+    ...(ctx.haySinPublicar ? [] : detectarNiegaSinBuscar(texto, ctx.catalogo).slice(0, 1).map((d): Problema => ({ tipo: "niega_sin_buscar", detalle: d }))),
+  ];
 }
 
 /** La nota que se le da al modelo para que reescriba su borrador. */
@@ -1392,6 +1488,13 @@ export function notaDeCorreccion(graves: readonly Problema[], zona?: ReglasDeZon
     pase_sin_herramienta:
       "decir que una persona del equipo atiende al cliente o le va a escribir («quedas con…», «te escribe…») sin haber llamado a pasar_a_vendedora: " +
       "si de verdad hace falta una persona, llama a pasar_a_vendedora y di su texto; si no, sigue atendiendo tú",
+    afirma_sin_consultar:
+      "decir que sí lo tenemos o que hay sin haberlo comprobado en esta respuesta: búscalo con buscar_productos (o ver_producto) y di que hay solo si " +
+      "su disponibilidad dice «disponible» o «pocas»; si dice «agotado», dilo con honestidad y ofrécele avisarle cuando vuelva o una alternativa del catálogo",
+    niega_sin_buscar:
+      "decir que no lo tenemos o no lo manejamos sin haberlo buscado a fondo: búscalo con buscar_productos por su nombre, por sinónimos (p. ej. " +
+      "«juego de comedor» → «comedor» o «mesa»; «vanity» → «tocador») y por su categoría (listar_categorias); solo si así no aparece, di que no lo " +
+      "encontraste en el catálogo (nunca «no lo manejamos») y ofrécele pasarlo con una persona del equipo",
   };
   const lista = [...new Set(graves.map((g) => `${por[g.tipo]} («${g.detalle}»)`))].join("; ");
   if (zona) {

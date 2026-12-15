@@ -43,6 +43,8 @@ BLOQUE_EN_CORREO = (
     '<span style="font-weight:bold;color:#1340B1;" t-out="dcasa_plazo"/>'
     '<br/></t>\n        ')
 MARCA_EN_CORREO = '_dcasa_plazo_entrega_texto'
+# Donde empieza el bloque del flete que agrega dcasa_ubicacion (models/flete.py) al mismo correo.
+BLOQUE_FLETE_INICIO = '<t t-set="dcasa_flete"'
 
 
 class DeliveryCarrier(models.Model):
@@ -120,7 +122,10 @@ def plazo_en_correo(env):
         texto = cuerpo or ''
         ancla = ANCLA_EN_CORREO.search(texto)
         if ancla and MARCA_EN_CORREO not in texto:
-            texto = texto[:ancla.start()] + BLOQUE_EN_CORREO + texto[ancla.start():]
+            # El plazo va antes del bloque del flete (dcasa_ubicacion), si ya está: siempre en el mismo orden.
+            inicio = texto.find(BLOQUE_FLETE_INICIO, 0, ancla.start())
+            corte = inicio if inicio >= 0 else ancla.start()
+            texto = texto[:corte] + BLOQUE_EN_CORREO + texto[corte:]
         nuevos[idioma] = texto
     if nuevos == cuerpos:
         return vacia

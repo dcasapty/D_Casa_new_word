@@ -29,6 +29,7 @@ from . import adjuntos as A
 from . import celulares, transaccion
 from . import crm_reglas as R
 from . import horario as H
+from . import ritmo_qr as RQ
 from .ajustes import CANALES, CANALES_CON_CELULAR
 from .avisos_texto import armar
 from .mensaje import CLAVE_SISTEMA, VENTANA_ADOPCION
@@ -1230,6 +1231,9 @@ class DcasaConversacion(models.Model):
             'autor': 'vendedora', 'texto': texto or False, 'ts': programado_para or ahora, 'origen': 'odoo',
             'usuario_id': usuario.id, 'estado_envio': 'programado' if programado_para else 'por_enviar',
             'programado_para': programado_para or False,
+            # Factura, pago o cotización que pidió el cliente: cuenta para el ritmo del QR pero no se frena en un chat
+            # vivo (solo lo marca quien llama, con el objeto del contexto; ver ``ritmo_qr.py``).
+            'dcasa_ritmo_material': RQ.es_material(self.env.context),
             # Sin copia de lo citado: se lee del original (si se borra, se borra también de aquí; revisión 2026-11-07).
             'cita_id': cita.id or False, 'cita_id_canal': (cita._id_canal_para_citar() if cita else '') or False})
         if adjuntos:
@@ -1318,7 +1322,8 @@ class DcasaConversacion(models.Model):
         if self._programado_no_sale(mensaje):
             return self.env['dcasa.mensaje']   # el cliente ahora lo atiende otra vendedora: no sale (ya quedó dicho)
         usuario = mensaje.usuario_id or self.env.user
-        nuevo = self._crear_mensaje_de_odoo(mensaje.texto, mensaje.adjunto_ids.sudo(), usuario=usuario,
+        conv = self.with_context(**RQ.con_material()) if mensaje.dcasa_ritmo_material else self
+        nuevo = conv._crear_mensaje_de_odoo(mensaje.texto, mensaje.adjunto_ids.sudo(), usuario=usuario,
                                             cita=mensaje.cita_id)
         mensaje.with_context(**{CLAVE_SISTEMA: True}).write({'adjunto_ids': [(5, 0, 0)]})
         mensaje.sudo().unlink()

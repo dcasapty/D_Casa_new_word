@@ -381,7 +381,7 @@ class TestEstadoYConfig(ApiCase):
             'modelo_inteligente', 'modelos_por_defecto', 'precios', 'precios_ia', 'lecciones', 'mensaje_bienvenida',
             'texto_privacidad_corto', 'palabras_prohibidas', 'competidores', 'dominios_permitidos',
             'pausa_por_defecto_minutos', 'guardar_foto_perfil',
-            'telegram_chats', 'telegram_abierto', 'comentarios'})
+            'telegram_chats', 'telegram_abierto', 'comentarios', 'tienda_datos'})
         # Lo que dice la base (que puede tenerlo encendido); que venga apagado de fábrica lo prueba test_comentarios.
         ajustes = self.env['dcasa.juan.ajustes'].obtener()
         self.assertEqual(cuerpo['comentarios']['activo'], bool(ajustes.comentarios_activo))

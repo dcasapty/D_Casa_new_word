@@ -16,6 +16,8 @@ import { Component, onMounted, onPatched, onWillUnmount, useEffect, useEnv, useR
 import { useService } from "@web/core/utils/hooks";
 import { elementosDelHilo, fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
 import { MODELO } from "./store";
+import { ZaPlantillaOficial } from "./plantilla_oficial";
+import { TONOS } from "./tres_versiones";
 import {
     ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaDeDia, fechaYHora, filasDeLaCaja,
     haceCuanto, hora, horaDeTurno, inicialesDe, limitesParaProgramar, ventanaDe,
@@ -139,7 +141,7 @@ export class ZaFormularioComprobante extends Component {
 
 export class ZaDetalle extends Component {
     static template = "dcasa_zona_ataque.Detalle";
-    static components = { ZaMensaje, ZaFormularioComprobante };
+    static components = { ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 
     setup() {
@@ -178,6 +180,11 @@ export class ZaDetalle extends Component {
             comprobantes: [],
             comprobando: null,
             mas: false,
+            plantilla: false,
+            // La fila «Sugerencias: Suave · Medio · Directo»: el tono pedido (``null``: «Sugerir» con las tres a la vista)
+            // y cuántas veces se pidió (para que tocar el mismo tono otra vez lo vuelva a poner en la caja).
+            tono: null,
+            pedidoTono: 0,
             ahora: Date.now(),
         });
         onMounted(() => {
@@ -304,6 +311,12 @@ export class ZaDetalle extends Component {
         return "";
     }
 
+    /** ¿Va el botón «Plantilla»? Lo dice el servidor (``plantilla_oficial``: chat del oficial, el cliente escribió alguna
+     * vez, pasaron más de 24 horas y el piloto está encendido con al menos una aprobada); con la Zona en pausa, no. */
+    get puedePlantilla() {
+        return !!this.tarjeta?.plantilla_oficial && this.puedeEscribir;
+    }
+
     /** De quién es el turno: el candado, en palabras. */
     get turno() {
         const t = this.tarjeta;
@@ -357,6 +370,15 @@ export class ZaDetalle extends Component {
 
     get funcionesDeLaCaja() {
         return this.za.funcionesEn("caja");
+    }
+
+    /** ¿Está «Sugerir» (``tres_versiones``)? Entonces va también la fila de tonos sobre la caja. */
+    get haySugerir() {
+        return this.funcionesDeLaCaja.some((f) => f.id === "tres_versiones");
+    }
+
+    get tonos() {
+        return TONOS;
     }
 
     get funcionAbierta() {
@@ -581,14 +603,16 @@ export class ZaDetalle extends Component {
             this.za.actualizarFila(r.caso);
         }
         const m = r.mensaje;
+        // Si la guardia de salida le quitó algo al mensaje, se dice junto al resultado (no solo en el libro).
+        const guardia = r.aviso_guardia ? " " + r.aviso_guardia : "";
         if (r.ya_estaba) {
             this.avisar("Ese mensaje ya había salido: no se mandó otra vez.");
         } else if (r.programado) {
-            this.avisar("Programado para " + fechaYHora(r.programado_para) + ".");
+            this.avisar("Programado para " + fechaYHora(r.programado_para) + "." + guardia);
         } else if (m?.estado_envio === "por_enviar") {
-            this.avisar("Quedó por enviar: se reintenta solo.");
+            this.avisar("Quedó por enviar: se reintenta solo." + guardia);
         } else {
-            this.avisar("Enviado.");
+            this.avisar("Enviado." + guardia);
         }
         if (m) {
             if (r.programado) {
@@ -710,6 +734,36 @@ export class ZaDetalle extends Component {
     }
 
     // ------------------------------------------------------------------
+    // «Plantilla» del WhatsApp oficial
+    // ------------------------------------------------------------------
+
+    alternarPlantilla() {
+        this.state.mas = false;
+        this.state.plantilla = !this.state.plantilla;
+    }
+
+    cerrarPlantilla() {
+        this.state.plantilla = false;
+    }
+
+    /** Lo que devolvió ``za_enviar_plantilla``: se cierra la lista, se avisa y se recarga la ficha (y el chat oficial). */
+    async alEnviarPlantilla(r) {
+        const s = this.state;
+        s.plantilla = false;
+        if (r.caso) {
+            s.tarjeta = { ...s.tarjeta, ...r.caso };
+            this.za.actualizarFila(r.caso);
+        }
+        if (r.estado === "fallido") {
+            s.errorEnvio = r.nota;
+        } else {
+            this.avisar(r.estado === "por_enviar" ? "La plantilla quedó por enviar: se reintenta sola." : "Plantilla enviada por el WhatsApp oficial.");
+        }
+        this.za.cargarEsfuerzo();
+        await this.cargar({ silencioso: true });
+    }
+
+    // ------------------------------------------------------------------
     // El comprobante del cliente, a Caja (lo valida SOLO Caja)
     // ------------------------------------------------------------------
 
@@ -764,12 +818,32 @@ export class ZaDetalle extends Component {
     // ------------------------------------------------------------------
 
     abrirFuncion(id) {
-        this.state.mas = false;
-        this.state.funcion = this.state.funcion === id ? null : id;
+        const s = this.state;
+        s.mas = false;
+        if (id === "tres_versiones" && s.funcion === id && s.tono) {
+            // Venía de un tono (vista compacta): «Sugerir» muestra las tres sin volver a pedirlas.
+            s.tono = null;
+            return;
+        }
+        s.tono = null;
+        s.funcion = s.funcion === id ? null : id;
+    }
+
+    /** Un tono de la fila «Sugerencias»: abre «Sugerir» en compacto y pone en la caja la versión de ese tono. */
+    pedirTono(tono) {
+        const s = this.state;
+        if (!this.puedeEscribir) {
+            return;
+        }
+        s.mas = false;
+        s.tono = tono;
+        s.pedidoTono++;
+        s.funcion = "tres_versiones";
     }
 
     cerrarFuncion() {
         this.state.funcion = null;
+        this.state.tono = null;
     }
 
     /** Lo que una función del caso cambió: se vuelve a pedir todo (tarjeta y chat). */

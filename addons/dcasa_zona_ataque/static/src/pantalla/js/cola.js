@@ -1,9 +1,12 @@
 /**
- * La cola de la Zona: el tablero de lo que más urge, los filtros con sus conteos y las tarjetas livianas de cada
- * cliente (primero los que acaban de contestar, luego por puntuación: el orden lo da el servidor y aquí no se cambia).
+ * La cola de la Zona: los cuatro números de lo que más urge, una fila de filtros con sus conteos (los que más se usan a
+ * la vista y el resto en «Más ▾») y las tarjetas de tres líneas de cada cliente (primero los que acaban de contestar,
+ * luego por puntuación: el orden lo da el servidor y aquí no se cambia). Rediseño de Avalon, 2026-12-14.
  */
 import { Component, useEnv, useState } from "@odoo/owl";
-import { FILTROS, FILTROS_DEL_TABLERO, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso, ventanaDe } from "./formato";
+import {
+    FILTROS, FILTROS_A_LA_VISTA, FILTROS_DEL_TABLERO, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso, ventanaDe,
+} from "./formato";
 
 const FILTRO = Object.fromEntries(FILTROS.map((f) => [f.clave, f]));
 
@@ -41,12 +44,6 @@ export class ZaTarjeta extends Component {
         return this.caso.valor > 0 ? dolares(this.caso.valor) : "";
     }
 
-    /** Cuánta de la barra de prioridad llena: la puntuación contra la más alta que se ve. */
-    get anchoDeLaBarra() {
-        const max = this.props.maxPuntuacion;
-        return max > 0 ? Math.max(4, Math.round((this.caso.puntuacion / max) * 100)) : 4;
-    }
-
     get puntuacionTexto() {
         return "Puntuación " + (this.caso.puntuacion || 0).toFixed(2);
     }
@@ -73,13 +70,14 @@ export class ZaTarjeta extends Component {
         return ventanaDe(this.caso);
     }
 
+    /** Si se le puede escribir por el QR: ``corto`` va en la tarjeta («QR» o «No por el QR») y ``texto`` dice por qué. */
     get contacto() {
         const c = this.caso.contacto;
         if (c.se_puede) {
-            return { clase: "o_si", icono: "fa-whatsapp", texto: "Se puede escribir por el QR" };
+            return { clase: "o_si", icono: "fa-check-circle", corto: "QR", texto: "Se puede escribir por el QR" };
         }
         const cuandoSi = c.cuando_si ? " · podrás " + cuando(c.cuando_si) : "";
-        return { clase: "o_no", icono: "fa-ban", texto: "No por el QR: " + (c.por_que_no || "ahora no se puede") + cuandoSi };
+        return { clase: "o_no", icono: "fa-ban", corto: "No por el QR", texto: "No por el QR: " + (c.por_que_no || "ahora no se puede") + cuandoSi };
     }
 
     abrir() {
@@ -99,8 +97,30 @@ export class ZaCola extends Component {
 
     setup() {
         this.za = useState(useEnv().za);
-        // Los cuatro del tablero también se ven como fichas grandes: en la computadora no se repiten en la tira.
-        this.filtros = FILTROS.map((f) => ({ ...f, enTablero: FILTROS_DEL_TABLERO.includes(f.clave) }));
+        this.state = useState({ mas: false });
+        this.filtrosALaVista = FILTROS_A_LA_VISTA.map((clave) => FILTRO[clave]);
+        this.filtrosEnMas = FILTROS.filter((f) => !FILTROS_A_LA_VISTA.includes(f.clave));
+    }
+
+    /** ¿El filtro elegido es uno de los de «Más ▾»? Entonces el botón «Más» lleva su nombre y queda marcado. */
+    get activoEnMas() {
+        return !!this.za.filtro && !FILTROS_A_LA_VISTA.includes(this.za.filtro);
+    }
+
+    alternarMas() {
+        this.state.mas = !this.state.mas;
+    }
+
+    cerrarMas() {
+        this.state.mas = false;
+    }
+
+    /** Escape cierra «Más». */
+    alTeclear(ev) {
+        if (ev.key === "Escape" && this.state.mas) {
+            ev.stopPropagation();
+            this.state.mas = false;
+        }
     }
 
     nombreDelFiltro(clave) {
@@ -161,6 +181,7 @@ export class ZaCola extends Component {
     }
 
     elegir(clave) {
+        this.state.mas = false;
         this.za.elegirFiltro(clave);
     }
 

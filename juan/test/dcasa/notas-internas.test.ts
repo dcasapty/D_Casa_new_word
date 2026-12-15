@@ -83,7 +83,7 @@ describe("el turno: una nota interna nunca le llega al cliente", () => {
 
   it("si el cliente solo agradeció, el «[SIN RESPUESTA]» del modelo es silencio y nadie más se entera", async () => {
     const m = crearMundo();
-    m.guion([{ texto: "La Cama Queen Milán está disponible. ¿Para qué cuarto la buscas?" }, { texto: "[SIN RESPUESTA]" }]);
+    m.guion([{ texto: "La Cama Queen Milán es de las más pedidas. ¿Para qué cuarto la buscas?" }, { texto: "[SIN RESPUESTA]" }]);
     await m.conversar("hola, tienen la cama queen milán?");
     await m.conversar("gracias");
     expect(m.canal.textos).toHaveLength(2); // la presentación y la respuesta del primer turno
@@ -94,9 +94,9 @@ describe("el turno: una nota interna nunca le llega al cliente", () => {
 
   it("con una marca de quién habla delante, sale el mensaje sin la marca", async () => {
     const m = crearMundo();
-    m.guion([{ texto: "[Vendedora] Sí, tenemos camas queen. ¿Para qué cuarto la buscas?" }]);
+    m.guion([{ texto: "[Vendedora] Claro, te ayudo con camas queen. ¿Para qué cuarto la buscas?" }]);
     await m.conversar("tienen camas queen?");
-    expect(m.canal.textos.at(-1)).toBe("Sí, tenemos camas queen. ¿Para qué cuarto la buscas?");
+    expect(m.canal.textos.at(-1)).toBe("Claro, te ayudo con camas queen. ¿Para qué cuarto la buscas?");
     expect(m.canal.textos.join("\n")).not.toContain("[Vendedora");
   });
 });

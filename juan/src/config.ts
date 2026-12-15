@@ -99,6 +99,12 @@ export interface Config {
   comentarios: ConfigComentarios;
   /** Brian de la tienda, el chat de ventas de dcasapty.com (2026-11-13, «sí» de la dueña): su interruptor, sus topes y su presupuesto. */
   tienda: ConfigTienda;
+  /**
+   * La dirección y el WhatsApp de la tienda (`tienda_datos` de Odoo: la empresa y el sitio, los mismos de `horario_y_tienda`). Van FIJOS en
+   * las instrucciones de Juan (2026-12-14): sin ellos, si no llamaba a la herramienta, inventaba una dirección («Calle Principal, local
+   * 123»). Vacíos si Odoo no los manda: entonces todo sigue como antes (solo la herramienta).
+   */
+  tienda_datos: { direccion: string; telefono: string };
 }
 
 /**
@@ -228,6 +234,7 @@ export const CONFIG_POR_DEFECTO: Config = {
     privadas_por_hora: PRIVADAS_POR_HORA_POR_DEFECTO,
   },
   tienda: TIENDA_POR_DEFECTO,
+  tienda_datos: { direccion: "", telefono: "" },
 };
 
 /** Canales que arrancan encendidos si Odoo no dice nada. La Cloud API y Meta empiezan APAGADOS. */
@@ -430,7 +437,18 @@ export function normalizarConfig(crudo: unknown): Config {
     telegram_abierto: c.telegram_abierto === true,
     comentarios: normalizarComentarios(c.comentarios),
     tienda: normalizarTienda(c.brian_tienda),
+    tienda_datos: normalizarDatosDeTienda(c.tienda_datos),
   };
+}
+
+/** Un dato de una línea, sin marcas que parezcan etiquetas del prompt y con su tope. */
+function datoDeUnaLinea(v: unknown, maximo: number): string {
+  return typeof v === "string" ? v.replace(/[<>\[\]{}]/g, "").replace(/\s+/g, " ").trim().slice(0, maximo) : "";
+}
+
+function normalizarDatosDeTienda(v: unknown): Config["tienda_datos"] {
+  const t = esObjeto(v) ? v : {};
+  return { direccion: datoDeUnaLinea(t.direccion, 200), telefono: datoDeUnaLinea(t.telefono, 40) };
 }
 
 const MAX_ORIGENES = 10;

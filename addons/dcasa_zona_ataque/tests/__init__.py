@@ -81,7 +81,10 @@ from . import test_cola_ya_escritos
 from . import test_ventana_reglas
 from . import test_ventana
 from . import test_ventana_navegador
+from . import test_plantilla_pantalla, test_plantilla_navegador
 from . import test_migracion_vigencia
 from . import test_ventana_filtro
 from . import test_descarte_cotizaciones
 from . import test_comision_sin_envio
+from . import test_guardia_precios_itbms
+from . import test_ritmo_qr_zona

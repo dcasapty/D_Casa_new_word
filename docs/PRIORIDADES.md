@@ -10,6 +10,13 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Urgente (2026-12-14): el flete de la tienda web
+Rama `mida/flete-web` (sobre `claude/wonderful-noether-37qcpa`): la compra web a domicilio sin precio de la tabla paga el
+flete hasta la empresa de transporte ($5.00 de fábrica), con el flete en 0 o a Darién no se puede pagar a domicilio, y el
+texto de despacho por la hora de Panamá. Falta: capturas al dueño (cambio de diseño del checkout), CI con staging y subir
+de noche. **Del dueño:** confirmar los $5.00 (Ajustes › Sitio web) y **aprobar la tarifa de envíos**: mientras siga «en
+revisión», toda compra web a domicilio paga el flete y no el envío calculado. Detalle en [ENVIOS.md](ENVIOS.md).
+
 ## Estado al 2026-12-11 (noche): una sola «entrega completa» en auditoría; hoy NO se despliega — este es el orden vigente
 **En producción hoy: `8a191d62d7ea`** (la entrega grande: PR #158, Desplegar 48734166634, 2026-12-11 07:15 UTC; Juan 48735662383). El puente de WhatsApp sigue
 con el despliegue del 2026-12-07 (caja `lite`): el de la noche del 10 al 11 falló y el de ahora no se sube (número bloqueado, según la sesión que sube).

@@ -40,6 +40,35 @@ class TestSugerencias(EnviosCase):
         self.assertEqual(res['avisos'], ['Se le quitó una cifra que no era de la cotización.'])
         self.assertEqual((res['modelo'], res['causa']), ('claude-sonnet-5-5', None))
 
+    def test_con_un_tono_esa_version_va_primero_y_las_otras_siguen_detras(self):
+        """La fila «Sugerencias: Suave · Medio · Directo» pide un tono: esa versión primero, una sola llamada a Juan."""
+        self.worker_que_sugiere()
+        _p, _c, _l, caso = self.marta()
+        res = self.Caso.with_user(self.persona).za_sugerencias(caso.id, tono='directo')
+        self.assertTrue(res['ok'])
+        self.assertEqual(res['tono'], 'directo')
+        self.assertEqual([v['tono'] for v in res['versiones']], ['directo', 'suave', 'medio'])
+        self.assertEqual(len(self.sugerencias_pedidas()), 1)
+        # sin tono, como antes: el orden de siempre y sin la llave «tono»
+        sin = self.sugerir(caso)
+        self.assertEqual([v['tono'] for v in sin['versiones']], ['suave', 'medio', 'directo'])
+        self.assertNotIn('tono', sin)
+
+    def test_un_tono_que_no_existe_se_rechaza_sin_llamar_a_juan(self):
+        self.worker_que_sugiere()
+        _p, _c, _l, caso = self.marta()
+        with self.assertRaises(UserError):
+            self.Caso.with_user(self.persona).za_sugerencias(caso.id, tono='grosero')
+        self.assertEqual(self.sugerencias_pedidas(), [])
+
+    def test_con_tono_y_sin_juan_el_aviso_es_el_mismo_y_nada_se_inventa(self):
+        self.sin_worker()
+        _p, _c, _l, caso = self.marta()
+        res = self.Caso.with_user(self.persona).za_sugerencias(caso.id, tono='suave')
+        self.assertFalse(res['ok'])
+        self.assertEqual(res['versiones'], [])
+        self.assertTrue(res['aviso'])
+
     def test_pide_las_versiones_con_la_llave_zona_y_el_texto_del_cliente_como_dato(self):
         self.worker_que_sugiere()
         _p, conv, _l, caso = self.marta()

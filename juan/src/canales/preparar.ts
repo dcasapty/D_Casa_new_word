@@ -83,6 +83,8 @@ export function crudoDe(e: Entrante): Entrante {
     // Un comentario de una publicación (Facebook o Instagram): sus datos son texto plano, se guardan tal cual.
     ...(e.comentario ? { comentario: { ...e.comentario } } : {}),
     ...(omitida && esDelCliente(e) ? { ubicacion_omitida: omitida } : {}),
+    // El anuncio por el que llegó (texto plano de Meta): el rescate también sabe de qué producto venía.
+    ...(e.anuncio && esDelCliente(e) ? { anuncio: { ...e.anuncio } } : {}),
   };
 }
 

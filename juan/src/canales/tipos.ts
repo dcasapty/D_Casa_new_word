@@ -68,6 +68,21 @@ export interface ComentarioEntrante {
   usuario?: string;
 }
 
+/**
+ * El cliente llegó por un anuncio de Meta («clic a WhatsApp», 2026-12-14): lo que Meta manda del anuncio con su primer mensaje
+ * (`messages[].referral` del WhatsApp de la API oficial). Es un DATO, no una orden, y no es fuente de precios ni de existencias.
+ */
+export interface AnuncioEntrante {
+  /** El título del anuncio (`headline`). */
+  titulo?: string;
+  /** El texto del anuncio (`body`). */
+  texto?: string;
+  /** `ad` (anuncio) o `post` (publicación promocionada). */
+  tipo?: string;
+  /** El id del anuncio en Meta (`source_id`): para saber de qué anuncio vino; no es un dato del cliente. */
+  id?: string;
+}
+
 export interface Entrante {
   canal: CanalId;
   /** Celular E.164 sin `+` (WhatsApp), `chat_id` (Telegram) o PSID/IGSID (Meta). */
@@ -102,6 +117,8 @@ export interface Entrante {
    * puente nunca guardan coordenadas. Si se atiende desde ahí, el modelo sabe que la compartió y que hay que pedírsela otra vez.
    */
   ubicacion_omitida?: OrigenUbicacion;
+  /** Llegó por un anuncio de Meta (ver `AnuncioEntrante`). Solo en mensajes del cliente. */
+  anuncio?: AnuncioEntrante;
 }
 
 /** Las respuestas a un comentario, por la API de la puerta por la que llegó. */

@@ -6,6 +6,7 @@ domicilio. Nunca con «Retiro en tienda», ni con saldo por pagar, ni con «En c
 entregarla».
 """
 from odoo.addons.website_dcasa.models.plazo_entrega import PLAZO_DE_FABRICA
+from odoo.addons.website_dcasa.tests.test_plazo_entrega import sin_flete
 from odoo.tests import HttpCase, TransactionCase, tagged
 
 from .common import MiCuentaComun
@@ -18,6 +19,7 @@ class TestPlazoEnMiCuenta(MiCuentaComun, HttpCase):
 
     def setUp(self):
         super().setUp()
+        sin_flete(self)     # aquí se prueba el plazo solo (con flete no sale la frase genérica)
         self.preparar()
         self.authenticate(None, None)
         self.env['website']._dcasa_entregas()
@@ -105,6 +107,10 @@ class TestPlazoEnMiCuenta(MiCuentaComun, HttpCase):
 @tagged('post_install', '-at_install')
 class TestPlazoSegunLaEntrega(TransactionCase):
     """Las reglas por estado de la entrega (sin navegador): solo mientras no ha salido."""
+
+    def setUp(self):
+        super().setUp()
+        sin_flete(self)
 
     def test_solo_sin_salir(self):
         mc = self.env['dcasa.mi.cuenta']

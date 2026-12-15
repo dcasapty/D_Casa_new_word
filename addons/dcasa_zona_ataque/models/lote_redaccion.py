@@ -84,7 +84,10 @@ class ZaLoteLineaRedaccion(models.Model):
             peticion.pop('conversacion_id'), peticion.pop('canal'), peticion.pop('id_externo'),
             peticion.pop('mensajes'),
             peticion.pop('nombre'), peticion.pop('interes'), peticion.pop('etiquetas'), zona=zona,
-            largo_maximo=LARGO_MAXIMO_DE_LA_IA)
+            largo_maximo=LARGO_MAXIMO_DE_LA_IA,
+            # Es el primer mensaje que recibe este cliente por el QR: cálido, con su nombre, lo que preguntó y una sola
+            # pregunta (pedido del equipo, 2026-12-14). Sin precios ni ofertas que no traiga una herramienta.
+            primer_mensaje=True)
         if not resultado['ok']:
             return resultado
         guardia = Red._ia_guardia(

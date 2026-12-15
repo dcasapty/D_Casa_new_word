@@ -106,6 +106,11 @@ la línea del envío**: en vez de ventas, a una cuenta de pasivo, porque esa pla
 Bodega despacha (o, si la factura se publica después, al publicarla) queda el **envío por pagar** de esa venta;
 pagarlo hace la factura del proveedor al chofer y el pago.
 
+El **flete hasta la empresa de transporte** que paga la compra web sin precio de la tabla (2026-12-14, $5.00 de
+fábrica; [ENVIOS.md](ENVIOS.md)) es una línea de envío más (`DCASA-ENTREGA`): con la cuenta puesta va al pasivo y se le
+paga al chofer que lleva el pedido hasta Ferguson u otra empresa de transporte. Lo que esa empresa cobra hasta el
+destino lo paga el cliente aparte: no pasa por D'CASA.
+
 ### Qué se configura (Envíos › Ajustes de envíos por pagar)
 
 Lo cambian Gerencia y contabilidad (`account.group_account_user` o superior; la Vendedora y Caja no, aunque facturen); cada cambio deja una nota en la ficha de la empresa

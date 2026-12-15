@@ -129,17 +129,17 @@ describe("nunca un número de existencias", () => {
 
   it("si insiste, esa oración no sale", async () => {
     const m = crearMundo();
-    m.guion([{ texto: "Sí hay. Es la última unidad. ¿Te la mando en foto?" }]);
+    m.guion([{ texto: "Es una mesa muy buscada. Es la última unidad. ¿Te la mando en foto?" }]);
     await m.conversar("¿tienen la mesa?");
     const texto = m.canal.textos.join("\n");
     expect(texto).not.toMatch(/última unidad/i);
-    expect(texto).toContain("Sí hay.");
+    expect(texto).toContain("Es una mesa muy buscada.");
   });
 });
 
 // Lo que devuelve Odoo (`_juan_buscar_productos`) cuando no hay nada publicado pero sí se vende (hoy, los colchones).
 const NOTA_NO_LO_MANEJAMOS =
-  "Nada coincide con esa búsqueda en todo el sistema de D'CASA, ni en la tienda en línea ni fuera de ella: aquí sí puedes decirle que eso no lo manejamos y ofrecerle lo que sí hay (listar_categorias).";
+  "Nada coincide con esa búsqueda en todo el sistema de D'CASA, ni en la tienda en línea ni fuera de ella. Antes de decirle que no, búscalo otra vez con un sinónimo o una palabra más general, o mira las categorías (listar_categorias). Si así tampoco sale, dile que no lo encontraste en el catálogo, ofrécele lo que sí hay y pasarlo con una persona del equipo.";
 const MOTIVO_COLCHON = "El cliente busca «colchón». Lo tenemos en el sistema (Colchones), pero no está publicado en la tienda en línea: confírmale modelos y precios.";
 const COLCHONES_SIN_PUBLICAR = {
   encontrados: 0,
@@ -225,13 +225,15 @@ describe("lo que no aparece en la herramienta, no se inventa", () => {
     const m = crearMundo();
     m.odoo.manejadores.buscar_productos = () => ({ encontrados: 0, mostrados: 0, productos: [], estado: "no_lo_manejamos", nota: NOTA_NO_LO_MANEJAMOS });
     const g = m.guion([
+      // Busca a fondo (2026-12-14): la palabra del cliente y un sinónimo, antes de decir que no lo encontró.
       { llamadas: [{ nombre: "buscar_productos", args: { consulta: "cuna" } }] },
-      { texto: "Cunas no las manejamos. ¿Te muestro camas?" },
+      { llamadas: [{ nombre: "buscar_productos", args: { consulta: "camita de bebé" } }] },
+      { texto: "No encontré cunas en el catálogo. ¿Te muestro camas o te paso con una persona del equipo?" },
     ]);
     await m.conversar("¿tienen cunas?");
     expect(g.prompts()[1]).toContain('"productos":[]');
     expect(g.prompts()[1]).toContain('"estado":"no_lo_manejamos"');
-    expect(m.canal.textos.join("\n")).toContain("no las manejamos");
+    expect(m.canal.textos.join("\n")).toContain("No encontré cunas en el catálogo");
     expect(m.odoo.de("pasar_a_vendedora")).toHaveLength(0);
   });
 

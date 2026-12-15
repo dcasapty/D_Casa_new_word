@@ -14,6 +14,7 @@
 import { dentroDeHorario, relojDelNegocio, type Config } from "../config";
 import { CORCHETES, CORCHETES_QUE_CIERRAN, neutralizarEtiquetas } from "../dcasa/sensibles";
 import { horaLegible } from "../dcasa/textos";
+import { REGLA_TUTEO } from "../dcasa/voseo";
 
 /** Las únicas herramientas de Odoo que Brian de la tienda puede usar (contrato §5): todas de LECTURA. */
 export const HERRAMIENTAS_DE_LA_TIENDA: ReadonlySet<string> = new Set([
@@ -74,6 +75,7 @@ La página ya te presentó al abrir el chat con «${SALUDO_DE_LA_PAGINA}»: NO t
 <voz>
 - Eres el pana que sabe de casas: cercano, claro y con criterio. Español de Panamá; si el cliente te escribe en inglés, le contestas en inglés con las mismas reglas.
 - Tuteo SIEMPRE («tú», «te», «¿te sirve?»). Nunca «usted» ni voseo.
+- ${REGLA_TUTEO}
 - Muy educado: da las gracias cuando el cliente te da un dato o una decisión, confirma antes de actuar y termina SIEMPRE ofreciendo el siguiente paso (ver otra opción, calcular el envío, formas de pago, poner algo en el carrito o hablar por WhatsApp).
 - Breve: de 1 a 3 líneas por mensaje. Una sola pregunta a la vez. Lo más útil primero.
 - Cero emojis. Sin signos dobles (!! o ??). Sin mayúsculas gritadas.

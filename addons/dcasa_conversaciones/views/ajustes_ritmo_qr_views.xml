@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El ritmo del WhatsApp de seguimiento (2026-12-14): topes por hora y por día, espera al azar y calentamiento.
+         Apagado de fábrica; las cifras se ven solo con el interruptor encendido. -->
+    <record id="dcasa_juan_ajustes_form_ritmo_qr" model="ir.ui.view">
+        <field name="name">dcasa.juan.ajustes.form.ritmo.qr</field>
+        <field name="model">dcasa.juan.ajustes</field>
+        <field name="inherit_id" ref="dcasa_conversaciones.view_dcasa_juan_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='qr_seguimiento']" position="after">
+                <group string="Ritmo del WhatsApp de seguimiento (para que WhatsApp no bloquee el número)"
+                       name="qr_ritmo">
+                    <field name="qr_ritmo_activo"/>
+                    <field name="qr_tope_hora" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_tope_dia" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_pausa_min_seg" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_pausa_max_seg" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_calentar_desde" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_calentar_inicio" invisible="not qr_ritmo_activo or not qr_calentar_desde"/>
+                    <field name="qr_calentar_subida_pct" invisible="not qr_ritmo_activo or not qr_calentar_desde"/>
+                    <field name="qr_calentar_maximo" invisible="not qr_ritmo_activo or not qr_calentar_desde"/>
+                    <field name="qr_ritmo_enviados_hora" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_ritmo_enviados_hoy" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_ritmo_cupo_hoy" invisible="not qr_ritmo_activo"/>
+                    <field name="qr_ritmo_en_fila" invisible="not qr_ritmo_activo and not qr_ritmo_en_fila"/>
+                    <div class="text-muted" colspan="2">
+                        Vale para todo lo que sale por el número del QR: la Zona de Ataque, el envío masivo, Sofía y las
+                        vendedoras. Lo que no cabe queda programado y sale solo cuando le toca; no se pierde. Una
+                        factura, un pago o una cotización que el cliente pidió en un chat vivo no espera. En 0, cada
+                        cifra es «sin ese límite».
+                    </div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

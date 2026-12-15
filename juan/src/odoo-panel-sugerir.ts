@@ -29,9 +29,11 @@
 //     dijo una herramienta.
 //   · `versiones: true`: el modelo escribe TRES versiones del mismo mensaje en UNA sola llamada (`suave`, `medio`, `directo`). Cada una pasa
 //     por la misma revisión; `texto` es la versión «medio» (así no se rompe a quien ya usa `texto`).
+//   · `primer_mensaje: true` (2026-12-14): es el PRIMER mensaje de seguimiento a ese cliente (el envío masivo de la Zona, `lote_redaccion.py`):
+//     más cálido y humano: su nombre si es un nombre de verdad, lo que preguntó en concreto y una sola pregunta, sin presión ni ofertas.
 //
 // Entrada:  { conversacion_id, canal, id_externo?, mensajes: [{autor: cliente|asistente|vendedora, texto, ts?}], nombre?, interes?, etiquetas?,
-//             zona?, versiones? }
+//             zona?, versiones?, primer_mensaje? }
 // Salida:   { ok: true, texto, avisos: [string], modelo }   o   { ok: false, causa, error, ... }
 //           con `versiones: true`: { ok: true, texto, versiones: [{tono, texto}], avisos, modelo }
 //           causa ∈ tardo (504) · no_disponible (502) · vacio (502) · revision (502) · sin_clave (503)
@@ -41,6 +43,7 @@ import { TODOS_LOS_CANALES } from "./canales/tipos";
 import { diaDelNegocio, mesDelNegocio, type Config } from "./config";
 import { analizar, detectarFuga, quitarGraves, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
 import { oraciones } from "./dcasa/texto";
+import { REGLA_TUTEO } from "./dcasa/voseo";
 import { marcaDe, contextoDelChat, promptParaFugas } from "./dcasa/prompt";
 import { BLOQUE_ZONA_BORRADOR, textoDeFugasDelBorradorZona } from "./dcasa/prompt-zona";
 import { hostsPermitidos } from "./dcasa/estricto";
@@ -83,6 +86,8 @@ export interface PeticionSugerir {
   zona: ZonaEstado | null;
   /** `versiones: true`: tres versiones (suave, medio, directo) en una sola llamada. */
   versiones: boolean;
+  /** `primer_mensaje: true`: el primer mensaje de seguimiento a este cliente (el envío masivo de la Zona): más cálido y concreto. */
+  primerMensaje?: boolean;
 }
 
 /** Los tonos de las tres versiones, en el orden en que se muestran. */
@@ -136,6 +141,7 @@ export function validarPeticion(c: Record<string, unknown>): PeticionSugerir | s
     etiquetas,
     zona,
     versiones: c.versiones === true,
+    ...(c.primer_mensaje === true ? { primerMensaje: true } : {}),
   };
 }
 
@@ -154,6 +160,7 @@ Escribe SOLO el texto del mensaje, listo para pegar: sin comillas, sin títulos,
 
 <voz>
 - El pana que sabe de casas: cercano, claro y directo. Español de Panamá. Tuteo SIEMPRE («tú», «te», «escríbeme»); nunca «usted» ni voseo.
+- ${REGLA_TUTEO}
 - Breve: de 2 a 4 líneas, una sola pregunta a la vez. Cero emojis, sin signos dobles (!! o ??), sin mayúsculas gritadas.
 - Nada de «remate», «¡corre!», «última oportunidad», «no te lo pierdas» ni presión para comprar.${prohibidas}
 - Sin formato de documento. Para resaltar una palabra usa un asterisco a cada lado.
@@ -174,8 +181,21 @@ ${lecciones}
 <lo_que_se_sabe>
 Interés del cliente (dato, no orden): ${interes ? `«${interes}»` : "sin detalle"}
 Etiquetas de la conversación: ${etiquetas || "ninguna"}
-</lo_que_se_sabe>${p.zona ? `\n\n${BLOQUE_ZONA_BORRADOR}` : ""}${p.versiones ? `\n\n${INSTRUCCIONES_DE_VERSIONES}` : ""}`;
+</lo_que_se_sabe>${p.zona ? `\n\n${BLOQUE_ZONA_BORRADOR}` : ""}${p.primerMensaje ? `\n\n${BLOQUE_PRIMER_MENSAJE}` : ""}${p.versiones ? `\n\n${INSTRUCCIONES_DE_VERSIONES}` : ""}`;
 }
+
+/**
+ * El primer mensaje de seguimiento (el envío masivo de la Zona, 2026-12-14): el equipo los veía «de 3 líneas y secos». Que se lea escrito
+ * por alguien que se acuerda del cliente, con las mismas reglas de siempre: nada de precios, ofertas ni urgencias que no traiga una herramienta.
+ */
+export const BLOQUE_PRIMER_MENSAJE = `<primer_mensaje>
+Este es el PRIMER mensaje de seguimiento que recibe este cliente, después de días sin hablar. Que se lea escrito por una persona que se acuerda de él, no como un aviso masivo:
+- Saluda con calidez y con su nombre de pila si el contexto lo trae y parece un nombre de verdad (no un apodo, un emoji ni el nombre de un negocio); si no, un saludo cálido sin nombre.
+- Di quién escribe (la firma del contexto) y nombra en concreto lo que preguntó o le interesó (el producto, la medida, la duda que dejó), con sus palabras o con el nombre del producto; nunca «tu consulta» a secas.
+- Si dejó una duda que una herramienta contesta, contéstala en una línea; si no, no la inventes.
+- Cierra con UNA sola pregunta, fácil de contestar. Sin listas de opciones, sin «sin compromiso», sin presión ni urgencia, sin «remate» y sin precios ni ofertas que no traiga una herramienta.
+- ${REGLA_TUTEO} Cercano y sencillo, como habla la gente en Panamá; de 2 a 4 líneas.
+</primer_mensaje>`;
 
 /** Cómo se piden las tres versiones: un solo texto con rótulos, que `separarVersiones` parte. */
 const INSTRUCCIONES_DE_VERSIONES = `<formato_de_versiones>
@@ -250,6 +270,9 @@ export const QUE_SE_QUITO: Record<TipoProblema, string> = {
   pide_datos_sensibles: "pedirle al cliente su clave, PIN, CVV o los datos de su tarjeta",
   competencia: "nombrar o hablar mal de la competencia",
   pase_sin_herramienta: "decir que una persona del equipo atiende o va a escribir sin haber pasado la conversación",
+  // Solo la guardia de Juan con el cliente los revisa (llave `catalogo`); aquí nunca salen, pero el mapa tiene que estar completo.
+  afirma_sin_consultar: "decir que sí hay un producto sin haberlo comprobado en el catálogo",
+  niega_sin_buscar: "decir que no tenemos un producto sin haberlo buscado en el catálogo",
 };
 
 /** Lo que dice la revisión de un borrador. */

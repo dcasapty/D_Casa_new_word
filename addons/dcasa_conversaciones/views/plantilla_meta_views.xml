@@ -39,6 +39,7 @@
                             <field name="categoria"/>
                             <field name="idioma"/>
                             <field name="creada_por_id"/>
+                            <field name="exige_stock_publicado"/>
                         </group>
                         <group string="Variables">
                             <field name="n_variables"/>
@@ -67,6 +68,9 @@
                         <p><strong>Qué hacer en Meta:</strong> crea la plantilla en el Administrador de WhatsApp con el
                             mismo nombre, idioma, categoría y texto, y espera a que Meta la apruebe. Solo entonces cámbiala
                             a «Aprobada» aquí. Mientras esté «Pendiente» o «Pausada» no sale.</p>
+                        <p><strong>Exige stock y publicado:</strong> márcalo en las plantillas que dicen que el producto
+                            está disponible («sí lo tenemos», «ya llegó»). Así solo sale con un producto publicado en la
+                            web, a la venta y con existencias libres, y su nombre va en la variable del producto.</p>
                         <p><strong>Cómo se mide:</strong> «Respondieron» = el cliente escribió hasta 24 horas después.
                             «Ventas» = facturas pagadas completas hasta 30 días después del envío (la misma regla de la Zona
                             de Ataque). Las ventas se van sumando con los días.</p>
@@ -117,7 +121,9 @@
                     <field name="plantillas_oficiales_activas"/>
                     <field name="plantillas_precio_usd" invisible="not plantillas_oficiales_activas"/>
                     <field name="plantillas_tope_mensual_usd" invisible="not plantillas_oficiales_activas"/>
+                    <field name="plantillas_tope_diario" invisible="not plantillas_oficiales_activas"/>
                     <field name="plantillas_ventas_minimas" invisible="not plantillas_oficiales_activas"/>
+                    <field name="plantillas_enviadas_hoy" invisible="not plantillas_oficiales_activas"/>
                     <field name="plantillas_enviadas_mes" invisible="not plantillas_oficiales_activas"/>
                     <field name="plantillas_gasto_mes_usd" invisible="not plantillas_oficiales_activas"/>
                     <field name="plantillas_pausadas_por_tope" invisible="1"/>

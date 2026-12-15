@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Plantilla»: una plantilla aprobada del WhatsApp oficial para quien ya escribió por ahí y lleva más de 24 horas sin escribir. -->
+    <t t-name="dcasa_zona_ataque.PlantillaOficial">
+        <div class="o_za_plantilla">
+            <header class="o_za_funcion_cabeza">
+                <h3><i class="fa fa-whatsapp" aria-hidden="true"/> Plantilla del WhatsApp oficial</h3>
+                <button type="button" class="o_za_icono_boton o_za_plantilla_cerrar" aria-label="Cerrar las plantillas" t-on-click="props.cerrar">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </header>
+
+            <p t-if="state.cargando" class="o_za_cargando" role="status">
+                <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando las plantillas aprobadas…
+            </p>
+            <t t-else="">
+                <p t-if="state.motivo" class="o_za_plantilla_motivo" role="status">
+                    <i class="fa fa-info-circle" aria-hidden="true"/> <t t-esc="state.motivo"/>
+                </p>
+
+                <div t-if="state.plantillas.length" class="o_za_plantilla_lista" role="radiogroup" aria-label="Elige la plantilla">
+                    <button t-foreach="state.plantillas" t-as="p" t-key="p.nombre" type="button" class="o_za_plantilla_opcion"
+                            role="radio" t-att-aria-checked="state.elegida === p.nombre ? 'true' : 'false'"
+                            t-att-class="{ o_activa: state.elegida === p.nombre }" t-att-data-plantilla="p.nombre"
+                            t-on-click="() => this.elegir(p.nombre)">
+                        <span class="o_za_plantilla_nombre" t-esc="p.para_que_sirve"/>
+                        <span t-if="p.exige_stock" class="o_za_plantilla_marca">Con existencias</span>
+                    </button>
+                </div>
+
+                <t t-if="plantilla">
+                    <div t-if="pideProducto" class="o_za_plantilla_producto">
+                        <label for="o_za_plantilla_producto" class="o_za_etiqueta">Producto</label>
+                        <div class="o_za_plantilla_fila">
+                            <input id="o_za_plantilla_producto" type="text" class="form-control" maxlength="100"
+                                   placeholder="Lo que le interesó (sin precios)" t-att-value="state.producto" t-on-input="alEscribirProducto"/>
+                            <button type="button" class="o_za_btn o_za_plantilla_buscar" aria-label="Buscar en la tienda" t-att-disabled="!state.producto.trim() or state.buscando" t-on-click="buscar">
+                                <i t-att-class="state.buscando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-search'" aria-hidden="true"/>
+                                <span class="o_za_solo_ancho">Buscar en la tienda</span>
+                            </button>
+                        </div>
+                        <div t-if="state.productos.length gt 1 and !state.resultados.length" class="o_za_plantilla_sugeridos" aria-label="Productos de su cotización">
+                            <button t-foreach="state.productos" t-as="pr" t-key="pr.id" type="button" class="o_za_plantilla_chip"
+                                    t-att-class="{ o_activa: state.productoId === pr.id }" t-on-click="() => this.elegirProducto(pr)" t-esc="pr.nombre"/>
+                        </div>
+                        <ul t-if="state.resultados.length" class="o_za_plantilla_resultados">
+                            <li t-foreach="state.resultados" t-as="pr" t-key="pr.id">
+                                <button type="button" class="o_za_plantilla_resultado" t-on-click="() => this.elegirProducto(pr)">
+                                    <span t-esc="pr.nombre"/>
+                                    <small>
+                                        <t t-if="!pr.publicado">Sin publicar · </t>
+                                        <t t-if="pr.existencias !== null and pr.existencias !== undefined"><t t-esc="pr.existencias"/> libres</t>
+                                    </small>
+                                </button>
+                            </li>
+                        </ul>
+                        <p t-if="state.errorBusqueda" class="o_za_ayuda" t-esc="state.errorBusqueda"/>
+                        <p t-if="plantilla.exige_stock" class="o_za_ayuda">
+                            Esta plantilla dice que sí lo tenemos: escoge un producto de la tienda (publicado y con existencias).
+                        </p>
+                    </div>
+
+                    <p class="o_za_etiqueta o_za_plantilla_titulo_muestra">Así le llega</p>
+                    <p class="o_za_plantilla_muestra" t-esc="muestra"/>
+                    <p class="o_za_ayuda">Firma con tu nombre. El precio no va: si contesta, Juan le responde. Meta la cobra.</p>
+                </t>
+
+                <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
+
+                <div t-if="state.plantillas.length" class="o_za_form_botones">
+                    <button type="button" class="o_za_btn o_za_primario o_za_mandar_plantilla" t-att-disabled="!puedeMandar" t-on-click="mandar">
+                        <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Mandar plantilla
+                    </button>
+                </div>
+            </t>
+        </div>
+    </t>
+
+</templates>
