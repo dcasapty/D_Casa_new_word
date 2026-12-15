@@ -147,6 +147,8 @@ function contextoDeRevision(p: PeticionRevisar, cfg: Config, urlSitio?: string):
     textoDelPrompt: p.zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg),
     // Una persona puede decir «soy vendedora de D'CASA»; una IA nunca dice que es una persona.
     escribePersona: p.autor === "persona",
+    // Una persona puede decir «reviso la ficha y te cuento»; un modelo que narra lo que hace no contesta (2026-12-15).
+    escritoAMano: p.autor === "persona",
     // Lo que se escribe en la Zona de Ataque (la llave `zona`) conserva sus emojis; sin la llave rige la voz de siempre, sin ellos.
     emojisOk: p.zona !== null,
     // Lo escrito a mano SIEMPRE pasa por las reglas estrictas de la Zona (A4); sin `zona` el tope de descuento es «ninguno».

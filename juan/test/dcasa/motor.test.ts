@@ -1,6 +1,7 @@
 // El motor de una conversación de punta a punta: ráfaga de 15 s, bucle de IA con las herramientas de Odoo,
 // presentación, burbujas, registro en Odoo, re-chequeo antes de enviar. Con un modelo guionado.
 import { describe, expect, it } from "vitest";
+import { PASOS_MAXIMOS } from "../../src/motor/modelo";
 import { crearMundo } from "../helpers/mundo";
 
 describe("la ráfaga de 15 s", () => {
@@ -133,16 +134,16 @@ describe("las herramientas de Odoo", () => {
     expect(m.canal.textos.join("\n")).toContain("$499 + ITBMS");
   });
 
-  it("hasta 6 pasos de herramientas y luego responde", async () => {
+  it("hasta PASOS_MAXIMOS pasos de herramientas y luego responde", async () => {
     const m = crearMundo();
     const guion = m.guion([
-      ...Array.from({ length: 6 }, () => ({ llamadas: [{ nombre: "listar_categorias", args: {} }] })),
+      ...Array.from({ length: PASOS_MAXIMOS }, () => ({ llamadas: [{ nombre: "listar_categorias", args: {} }] })),
       { texto: "Tenemos camas, sofás y comedores." },
     ]);
     await m.conversar("¿qué tienen?");
-    // 6 pasos permitidos: el límite corta el bucle; como el último paso fue una herramienta, se le pide responder sin más.
-    expect(guion.doGenerateCalls.length).toBeLessThanOrEqual(8);
-    expect(m.odoo.de("listar_categorias").length).toBeLessThanOrEqual(6);
+    // El límite corta el bucle; como el último paso fue una herramienta, se le pide responder sin más (una vuelta sin herramientas).
+    expect(guion.doGenerateCalls.length).toBe(PASOS_MAXIMOS + 1);
+    expect(m.odoo.de("listar_categorias").length).toBeLessThanOrEqual(PASOS_MAXIMOS);
     expect(m.canal.textos.length).toBeGreaterThan(0);
   });
 
