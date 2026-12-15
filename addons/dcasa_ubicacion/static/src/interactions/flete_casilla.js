@@ -1,10 +1,11 @@
 /**
- * La casilla obligatoria del flete en el paso de entrega (models/flete.py, docs/ENVIOS.md › 2026-12-14).
+ * La casilla obligatoria de «Lo retiras en una sucursal de Ferguson» en el paso de entrega (models/flete.py,
+ * docs/ENVIOS.md › 2026-12-15).
  *
- * Con «Envío a provincia» (el flete hasta la transportista) elegido, «Confirmar» no se enciende hasta marcar «Entiendo
- * que la transportista me cobra aparte el envío hasta mi ciudad.». Al marcarla (o desmarcarla) se guarda en el carrito
- * (/dcasa/flete/aceptar, con fecha y hora). El servidor la exige igual: sin ella, /shop/payment no enseña las formas de
- * pago y no se abre ningún pago (esto solo evita el viaje de ida y vuelta).
+ * Con Ferguson elegido, «Confirmar» no se enciende hasta marcar «Entiendo que Ferguson NO lo lleva a mi casa…». Al
+ * marcarla (o desmarcarla) se guarda en el carrito (/dcasa/flete/aceptar, con fecha y hora). El servidor la exige
+ * igual: sin ella, /shop/payment no enseña las formas de pago y no se abre ningún pago (esto solo evita el viaje de ida
+ * y vuelta).
  */
 import { patch } from "@web/core/utils/patch";
 import { rpc } from "@web/core/network/rpc";

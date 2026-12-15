@@ -9,8 +9,9 @@ del pedido; ahí el pago dice cuánto se pagó y que incluye el flete: dcasa_ubi
 Con «Retiro en tienda» el mismo botón sirve para coordinar el retiro (decisión: el retiro también se coordina, y un
 botón que desaparece confunde más que uno que dice «retiro»).
 
-Con flete (dcasa_ubicacion, ``_dcasa_coordinar_con_transportista``) el mensaje nombra la transportista. Las plantillas
-viven aquí, en código, con sus dos variables (``{pedido}`` y ``{destino}``).
+Con «Lo retiras en una sucursal de Ferguson» (dcasa_ubicacion, ``_dcasa_coordinar_con_transportista``) el mensaje lo
+dice; a domicilio dice «a domicilio» (2026-12-15: que se vea qué opción escogió). Las plantillas viven aquí, en código,
+con sus dos variables (``{pedido}`` y ``{destino}``).
 """
 import logging
 
@@ -19,8 +20,8 @@ from odoo import models
 _logger = logging.getLogger(__name__)
 
 SALUDO = "Hola D'CASA, compré por la web el pedido {pedido} y ya pagué. "
-PLANTILLA_TRANSPORTISTA = SALUDO + 'Quiero coordinar la entrega {destino}con la transportista.'
-PLANTILLA_DOMICILIO = SALUDO + 'Quiero coordinar la entrega{destino}.'
+PLANTILLA_TRANSPORTISTA = SALUDO + 'Escogí retirarlo en una sucursal de Ferguson{destino}: quiero coordinar el envío.'
+PLANTILLA_DOMICILIO = SALUDO + 'Quiero coordinar la entrega a domicilio{destino}.'
 PLANTILLA_RETIRO = SALUDO + 'Quiero coordinar el retiro en la tienda.'
 BOTON_ENTREGA = 'Coordinar mi entrega por WhatsApp'
 BOTON_RETIRO = 'Coordinar mi retiro por WhatsApp'
@@ -30,8 +31,14 @@ class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
     def _dcasa_coordinar_con_transportista(self):
-        """¿La entrega pasa por una transportista (el flete de dcasa_ubicacion)? Aquí, no."""
+        """¿La entrega pasa por Ferguson (la opción B de dcasa_ubicacion)? Aquí, no."""
         return False
+
+    def _dcasa_entrega_como(self):
+        """Cómo se entrega, en palabras del cliente (Mi cuenta): aquí, el nombre del método de entrega o ``''``.
+        dcasa_ubicacion dice la opción escogida («A domicilio», «Retiro en sucursal de Ferguson»…)."""
+        self.ensure_one()
+        return self.carrier_id.name or ''
 
     def _dcasa_destino_corto(self):
         """«La Chorrera, Panamá Oeste»: la ciudad y la provincia de la dirección de entrega, o ``''``."""
@@ -61,15 +68,14 @@ class SaleOrder(models.Model):
             if not orden._dcasa_pagada_en_la_web() or not orden._has_deliverable_products():
                 return {}
             carrier = orden.carrier_id
-            if carrier and not carrier._dcasa_es_domicilio():
+            destino = orden._dcasa_destino_corto()
+            if orden._dcasa_coordinar_con_transportista():
+                mensaje = PLANTILLA_TRANSPORTISTA.format(pedido=orden.name, destino=f' en {destino}' if destino else '')
+                boton = BOTON_ENTREGA
+            elif carrier and not carrier._dcasa_es_domicilio():
                 mensaje, boton = PLANTILLA_RETIRO.format(pedido=orden.name), BOTON_RETIRO
             else:
-                destino = orden._dcasa_destino_corto()
-                if orden._dcasa_coordinar_con_transportista():
-                    mensaje = PLANTILLA_TRANSPORTISTA.format(pedido=orden.name,
-                                                             destino=f'a {destino} ' if destino else '')
-                else:
-                    mensaje = PLANTILLA_DOMICILIO.format(pedido=orden.name, destino=f' a {destino}' if destino else '')
+                mensaje = PLANTILLA_DOMICILIO.format(pedido=orden.name, destino=f' en {destino}' if destino else '')
                 boton = BOTON_ENTREGA
             return {'url': orden.website_id._dcasa_whatsapp_url(mensaje), 'boton': boton, 'mensaje': mensaje}
         except Exception:  # noqa: BLE001 - la página de gracias y Mi cuenta se ven igual sin el botón

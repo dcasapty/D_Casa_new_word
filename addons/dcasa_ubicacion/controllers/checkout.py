@@ -199,9 +199,10 @@ def _el_punto_del_mapa(ubicacion, formulario):
 class UbicacionCheckout(DcasaCheckout):
 
     def _get_shop_payment_errors(self, order):
-        # /shop/payment: si la entrega a domicilio no se puede pagar (Darién, o sin precio de la tabla y el flete en 0;
-        # models/flete.py), la página lo dice y no enseña las formas de pago. El servidor además lo frena al abrir el
-        # pago (``_check_cart_is_ready_to_be_paid`` y ``payment.transaction.create``).
+        # /shop/payment: si la entrega escogida no se puede pagar (a domicilio sin la casa marcada o sin precio de la
+        # tabla, Ferguson sin la casilla o con colchón, Darién; models/flete.py), la página lo dice y no enseña las
+        # formas de pago. El servidor además lo frena al abrir el pago (``_check_cart_is_ready_to_be_paid`` y
+        # ``payment.transaction.create``).
         errores = super()._get_shop_payment_errors(order)
         motivo = order._dcasa_flete_bloqueo() if order else ''
         if motivo:
@@ -211,9 +212,9 @@ class UbicacionCheckout(DcasaCheckout):
 
     @route('/dcasa/flete/aceptar', type='jsonrpc', auth='public', website=True, methods=['POST'])
     def dcasa_flete_aceptar(self, aceptado=False, **_kw):
-        """La casilla obligatoria del flete en el paso de entrega («Entiendo que la transportista me cobra aparte…»):
-        se guarda en el carrito de esta sesión con fecha y hora (models/flete.py). Sin ella, /shop/payment y el pago
-        no se abren."""
+        """La casilla obligatoria de Ferguson en el paso de entrega («Entiendo que Ferguson NO lo lleva a mi casa…»): se
+        guarda en el carrito de esta sesión con fecha y hora (models/flete.py). Sin ella, /shop/payment y el pago no se
+        abren."""
         orden = request.cart
         if not orden:
             return {'ok': False}

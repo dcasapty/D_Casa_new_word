@@ -1819,17 +1819,19 @@ LISTA_BLANCA = {
         'Botón «🚚 Sale hoy: avisarle» de la entrega: exige poder leer la entrega (check_access) y llama al de su '
         'venta como el mismo usuario (que exige el grupo de ventas y poder escribir en la venta).',
     ('dcasa_ubicacion', 'payment.transaction', 'create'):
-        OVERRIDE + ' Solo NIEGA (ValidationError) abrir un pago nuevo de una compra web a domicilio sin el flete, '
-                   'sin la casilla del flete, a Darién o sin la casa marcada en Panamá/Panamá Oeste (2026-12-14); '
-                   'no escribe nada propio.',
+        OVERRIDE + ' Solo NIEGA (ValidationError) abrir un pago nuevo de una compra web cuya entrega no se puede '
+                   'pagar (2026-12-15): a domicilio sin la casa confirmada en el mapa o sin precio de la tabla; '
+                   'Ferguson sin el flete, sin la casilla o con colchón; Darién; sin celular o correo. No escribe '
+                   'nada propio.',
     ('dcasa_ubicacion', 'sale.order.line', 'create'):
         OVERRIDE + ' Solo QUITA la marca «flete de la tienda» (dcasa_flete_web) si no la pone el servidor: nadie la '
                    'fabrica por RPC (2026-12-14).',
     ('dcasa_ubicacion', 'sale.order.line', 'write'):
         OVERRIDE + ' Igual que create: la marca dcasa_flete_web solo la pone o quita el servidor.',
     ('dcasa_ubicacion', 'delivery.carrier', 'fixed_rate_shipment'):
-        OVERRIDE + ' Solo para la entrega a domicilio: el precio sale del punto confirmado de la dirección de entrega '
-                   'del pedido (la tabla de envíos aprobada); no escribe nada.',
+        OVERRIDE + ' Solo para la entrega a domicilio (el precio sale del punto confirmado de la dirección de entrega '
+                   'del pedido, con la tabla de envíos aprobada) y para «Lo retiras en una sucursal de Ferguson» (el '
+                   'flete del ajuste del sitio); no escribe nada.',
     ('dcasa_ubicacion', 'sale.order', 'set_delivery_line'):
         OVERRIDE + ' Después de poner el envío (con el permiso de Odoo ya revisado), si es la entrega a domicilio y el '
                    'precio salió del punto, marca esa línea como la del sistema (su lugar y la promoción de hoy), '
