@@ -24,9 +24,10 @@ Mapa: **Google Maps**.
 - **Lo que no se trajo:** `dcasa_correo` de Baby Caleb, `docker/negocio.env` y todo `dcasa_envios` (punto de salida propio y
   límite de km: `dcasa_ubicacion` no los necesita).
 - **Tarifa:** hoy «en revisión»: el mapa dice «por cotizar» hasta que Gerencia la apruebe.
-- **Flete en la web (2026-12-14):** sin precio de la tabla, la compra web a domicilio ya no queda en $0 «por cotizar»:
-  paga el flete hasta la empresa de transporte (de fábrica $5.00); con el flete en 0 o a Darién no se puede pagar a
-  domicilio. Ver [ENVIOS.md](ENVIOS.md#el-flete-hasta-la-empresa-de-transporte-en-la-tienda-web-2026-12-14).
+- **Las dos entregas de la web (2026-12-15):** «Te lo llevamos a tu casa» exige la casa marcada y confirmada en el mapa
+  («¿Esta es tu dirección?» › «Sí, aceptar»; la dirección escrita no basta) y solo se paga con precio de la tabla para
+  ese punto; si no, no sale. «Lo retiras en una sucursal de Ferguson» es otra opción (flete de $5.00, sin colchones).
+  El flete nunca reemplaza la entrega a domicilio. Ver [ENVIOS.md](ENVIOS.md#las-dos-entregas-de-la-tienda-web-a-domicilio-o-retiro-en-una-sucursal-de-ferguson-2026-12-15).
 
 ## En palabras sencillas
 

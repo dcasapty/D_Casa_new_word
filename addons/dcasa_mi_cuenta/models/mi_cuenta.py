@@ -348,7 +348,9 @@ class DcasaMiCuenta(models.AbstractModel):
     def _mc_entrega(pedido, por_pagar=False):
         """``por_pagar``: la compra todavía tiene saldo. El mueble no se entrega hasta pagarlo completo, así que aunque
         ya esté apartado en la bodega no se anuncia como listo."""
-        transportista = pedido.carrier_id.name if pedido.carrier_id else ''
+        # La opción escogida en palabras del cliente («A domicilio», «Retiro en sucursal de Ferguson»; website_dcasa y
+        # dcasa_ubicacion), no el nombre interno del método.
+        transportista = pedido._dcasa_entrega_como() if pedido.carrier_id else ''
         salidas = pedido.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
         entrega = {'estado': None, 'texto': '', 'como': transportista or TEXTO_COMO, 'transportista': transportista,
                    'envio': None, 'con_chofer': False}

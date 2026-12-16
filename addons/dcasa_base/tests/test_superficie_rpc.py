@@ -1819,17 +1819,19 @@ LISTA_BLANCA = {
         'Botón «🚚 Sale hoy: avisarle» de la entrega: exige poder leer la entrega (check_access) y llama al de su '
         'venta como el mismo usuario (que exige el grupo de ventas y poder escribir en la venta).',
     ('dcasa_ubicacion', 'payment.transaction', 'create'):
-        OVERRIDE + ' Solo NIEGA (ValidationError) abrir un pago nuevo de una compra web a domicilio sin el flete, '
-                   'sin la casilla del flete, a Darién o sin la casa marcada en Panamá/Panamá Oeste (2026-12-14); '
-                   'no escribe nada propio.',
+        OVERRIDE + ' Solo NIEGA (ValidationError) abrir un pago nuevo de una compra web cuya entrega no se puede '
+                   'pagar (2026-12-15): a domicilio sin la casa confirmada en el mapa o sin precio de la tabla; '
+                   'Ferguson sin el flete, sin la casilla o con colchón; Darién; sin celular o correo. No escribe '
+                   'nada propio.',
     ('dcasa_ubicacion', 'sale.order.line', 'create'):
         OVERRIDE + ' Solo QUITA la marca «flete de la tienda» (dcasa_flete_web) si no la pone el servidor: nadie la '
                    'fabrica por RPC (2026-12-14).',
     ('dcasa_ubicacion', 'sale.order.line', 'write'):
         OVERRIDE + ' Igual que create: la marca dcasa_flete_web solo la pone o quita el servidor.',
     ('dcasa_ubicacion', 'delivery.carrier', 'fixed_rate_shipment'):
-        OVERRIDE + ' Solo para la entrega a domicilio: el precio sale del punto confirmado de la dirección de entrega '
-                   'del pedido (la tabla de envíos aprobada); no escribe nada.',
+        OVERRIDE + ' Solo para la entrega a domicilio (el precio sale del punto confirmado de la dirección de entrega '
+                   'del pedido, con la tabla de envíos aprobada) y para «Lo retiras en una sucursal de Ferguson» (el '
+                   'flete del ajuste del sitio); no escribe nada.',
     ('dcasa_ubicacion', 'sale.order', 'set_delivery_line'):
         OVERRIDE + ' Después de poner el envío (con el permiso de Odoo ya revisado), si es la entrega a domicilio y el '
                    'precio salió del punto, marca esa línea como la del sistema (su lugar y la promoción de hoy), '
@@ -1886,6 +1888,38 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente); la venta tiene que ser del cliente del '
                    'caso; exige asignar (exigir_asignador) ANTES del sudo y manda al chofer lo listo y pagado completo '
                    '(idempotente); nunca toca pagos, facturas ni inventario.',
+    # --- Tablero de entregas, «Reprogramar» y «Recibido en bodega» (2026-12-15) -------------------------------------
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_reprogramar'):
+        CHOFERES_ASIGNA + ' Solo abre la ventana del día acordado con el cliente: no cambia nada.',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_mandar_de_nuevo'):
+        CHOFERES_ASIGNA + ' Manda al chofer UNA entrega que espera (la reprogramada): exige lo mismo que «Mandar al '
+                          'chofer» si la salida no ha salido; devuelve el mensaje y los enlaces de WhatsApp (no envía '
+                          'nada).',
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_recibido_en_bodega'):
+        'Botón: exige Gerencia, administrador o la jefatura de Inventario en el servidor (exigir_recibidor) y leer ESA '
+        'entrega ANTES del sudo; solo marca quién y cuándo recibió lo devuelto con un UPDATE que compara (estado '
+        '«devuelta», sin marcar) y su fila en el libro; no mueve inventario ni dinero.',
+    ('dcasa_choferes', 'dcasa.chofer.reprogramar', 'action_reprogramar'):
+        ASISTENTE + ' ' + CHOFERES_ASIGNA + ' Anota el día acordado y vuelve la entrega a «esperando» (tipo '
+                                            '«reprograma», el único que abre ese paso); si un chofer la llevaba, '
+                                            'la suelta sin ofrecerla.',
+    ('dcasa_choferes', 'dcasa.chofer.reprogramar', 'default_get'):
+        OVERRIDE + ' Solo propone el día ya acordado (si lo hay) leyendo la entrega como el usuario; no escribe nada.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_actualizar'):
+        'Botón «Actualizar» del tablero: exige poder leer el tablero (check_access: Gerencia, administradores, la Zona '
+        'y la jefatura de Inventario) y solo pone al día qué está listo y la foto del tablero; no devuelve datos.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_abrir'):
+        'Tocar la tarjeta: exige leer ESA fila (check_access) y solo devuelve la acción de ventana de su entrega, su '
+        'venta (si quien mira puede leerla) o su salida; no lee ni escribe más.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_mandar'):
+        CHOFERES_ASIGNA + ' Desde la tarjeta: lo mismo que «Mandar al chofer» de la venta (o, si la entrega espera, '
+                          'el de la entrega); exige leer ESA fila.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_reprogramar'):
+        CHOFERES_ASIGNA + ' Desde la tarjeta: solo abre la ventana del día acordado; exige leer ESA fila.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_recibido_en_bodega'):
+        'Desde la tarjeta: exige Gerencia, administrador o la jefatura de Inventario (exigir_recibidor) y leer ESA '
+        'fila; llama al botón de la entrega (marca quién y cuándo, con su fila en el libro); no mueve inventario ni '
+        'dinero.',
 }
 
 # Modelos abstractos sin ACL: por RPC no se puede llamar NINGÚN método suyo (S-09).

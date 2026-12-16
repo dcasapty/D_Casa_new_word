@@ -292,7 +292,7 @@ class DcasaChoferEntrega(models.Model):
         anota en el libro. Compara y cambia en un solo ``UPDATE``: si la entrega ya no está como se creía (otro chofer
         la tomó, Gerencia la soltó…) no cambia nada y dice ``EntregaNoDisponible`` con ``aviso``."""
         self.ensure_one()
-        if not reglas.puede_pasar(de, a):
+        if not reglas.puede_pasar(de, a, tipo=tipo):
             raise UserError(self.env._('Una entrega no puede pasar de «%(de)s» a «%(a)s».',
                                        de=reglas.NOMBRES.get(de, de), a=reglas.NOMBRES.get(a, a)))
         self.flush_recordset(['estado', 'chofer_id'])
@@ -649,7 +649,9 @@ class DcasaChoferEntrega(models.Model):
         for entrega in candidatas:
             try:
                 with self.env.cr.savepoint():
-                    if entrega._ya_no_hace_falta() or entrega.picking_id.state in ('done', 'cancel'):
+                    salida = entrega.picking_id
+                    if entrega._ya_no_hace_falta() or salida.state == 'cancel' or (
+                            salida.state == 'done' and not entrega._ya_salio_antes()):
                         continue                        # ya no hay a quién avisar (la sincronía la cierra)
                     if not entrega._reclamar_aviso_sin_tomar():
                         continue                        # la acaban de tomar, o ya se avisó
@@ -725,13 +727,19 @@ class DcasaChoferEntrega(models.Model):
             if not entrega:
                 if not solo_lo_que_se_manda:
                     Entrega._crear_de(salida)
-            elif entrega.estado == 'pendiente' and (not solo_lo_que_se_manda or entrega.mandada_el):
+            elif entrega.estado == 'pendiente' and (not solo_lo_que_se_manda or entrega.mandada_el) \
+                    and not entrega._reprogramada_a_futuro():
+                # (Lo reprogramado para otro día no se ofrece antes de ese día: el cliente no estará.)
                 entrega._transicion('disponible', 'pendiente', tipo='ofrece', origen='sistema')
         # Lo que ya no está listo.
         abiertas = Entrega.search([('estado', 'in', ('pendiente', 'disponible', 'tomada')),
                                    ('picking_id', 'not in', listas.ids)])
         for entrega in abiertas:
             salida, orden = entrega.picking_id, entrega.order_id
+            if salida.state == 'done' and entrega._ya_salio_antes():
+                # Bodega validó la salida cuando se la dio al chofer y el viaje no se pudo hacer (se volvió a ofrecer o
+                # se reprogramó): no es «la despachó sin chofer» ni «dejó de estar lista». Se queda como está.
+                continue
             if salida.state == 'cancel' or orden.state == 'cancel':
                 entrega._transicion('cancelada', entrega.estado, tipo='cancela', origen='sistema',
                                     chofer_de=entrega.chofer_id, chofer_a=entrega.chofer_id,

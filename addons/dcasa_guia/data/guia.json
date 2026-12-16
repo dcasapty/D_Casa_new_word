@@ -543,10 +543,10 @@
    "id": "flete-empresa-transporte",
    "categoria": "vender",
    "grupo": "Hoy",
-   "titulo": "Cambiar el flete hasta la empresa de transporte (compras web a provincia)",
-   "logras": "En Ajustes › Sitio web › «Flete hasta la empresa de transporte» pones lo que paga en la tienda web quien pide entrega a domicilio a un lugar que la tabla de envíos no calcula (lejos, sin su casa marcada en el mapa o «cotizar aparte»): llevar su pedido desde la tienda hasta Ferguson u otra empresa de transporte. Viene con la cifra que dio el dueño. Con 0 nadie puede pagar esa entrega: solo «Retiro en tienda» o escribirnos. Con «Retiro en tienda» nunca se cobra flete, y a Darién no se envía.",
+   "titulo": "Las dos entregas de la tienda web: a domicilio o retiro en una sucursal de Ferguson",
+   "logras": "En la tienda web el cliente escoge entre «Te lo llevamos a tu casa» y «Lo retiras en una sucursal de Ferguson». A domicilio cobra el envío de la tabla de envíos y solo se paga con la casa marcada en el mapa (una dirección escrita no basta), su celular y su correo; si la tabla no da precio para esa casa (lejos), esa opción no sale y la página le dice qué hacer. Ferguson cobra el flete que pones en Ajustes › Sitio web › «Ferguson: lo retiras en su sucursal» por llevarlo de la tienda a Ferguson: Ferguson no lo lleva a la casa, el cliente lo retira en su sucursal y le paga a Ferguson su envío al retirar. El flete nunca reemplaza la entrega a domicilio. Con 0, la opción de Ferguson no sale. A Darién no se envía; «Retiro en tienda» no cambia.",
    "destino": null,
-   "nota": "Solo Gerencia decide la cifra. En el mismo lugar están los textos cortos que lee el cliente en «Envío a provincia» (qué cubre, lo que cobra aparte la transportista, la hora de salida, el recuadro del pago y el correo); un texto vacío no sale. La casilla «Entiendo que la transportista me cobra aparte…» es obligatoria: sin marcarla no se paga, y en la orden ves cuándo la marcó («Aceptó el flete»). Si el cliente marca su casa y la tabla sí da precio, o Juan o Andrés ya le sumaron el envío, se cobra ese envío y no el flete.",
+   "nota": "Solo Gerencia decide la cifra. En el mismo lugar escoges qué no lleva Ferguson (de fábrica, los colchones y los combos con colchón, y la categoría «Colchones» de la tienda): con eso en el carrito la opción no sale. También están los textos cortos que lee el cliente (qué cubre, que Ferguson no lo lleva a la casa, la hora de salida, el recuadro del pago y el correo); un texto vacío no sale. No pongas ahí lo que cobra Ferguson: el cliente lo lee como nuestro precio. La casilla «Entiendo que Ferguson NO lo lleva a mi casa…» es obligatoria: sin marcarla no se paga. En la orden ves «Entrega» (A domicilio, Retiro en sucursal de Ferguson o Retiro en tienda) y cuándo marcó la casilla («Aceptó lo de Ferguson»). Si Juan o Andrés ya le sumaron el envío, se cobra ese envío.",
    "palabras": [
     "flete",
     "ferguson",
@@ -554,7 +554,11 @@
     "envio a provincia",
     "envio al interior",
     "cotizar aparte",
-    "darien"
+    "darien",
+    "retiro en sucursal",
+    "a domicilio",
+    "marcar la casa",
+    "colchon"
    ]
   },
   {
@@ -5378,6 +5382,42 @@
     "chofer",
     "repartidor",
     "conductor"
+   ]
+  },
+  {
+   "id": "choferes-tablero-entregas",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Ver en un solo lugar cómo van las entregas",
+   "logras": "En Envíos › Tablero de entregas ves todos los pedidos a domicilio en columnas, con el número grande de cuántos hay arriba de cada una: «Por mandar al chofer» (pagados que nadie ha mandado, también los de la tienda web), «Mandado, sin tomar» (se pone en rojo si nadie lo toma a tiempo), «En camino» (qué chofer lo lleva y desde cuándo), «Cliente no estaba / reprogramar», «Devuelto: falta recibir en bodega» y «Entregado hoy». Tocas una tarjeta y se abre el pedido con su libro. Desde la tarjeta tocas «Mandar al chofer», «Reprogramar» (cuando el cliente no estará en casa, pidió otro día o no contestó: anotas el día acordado y ese día vuelve a «Por mandar») o «Recibido en bodega» cuando llega lo devuelto. Arriba puedes filtrar hoy, esta semana, solo web o buscar un chofer.",
+   "nota": "Lo ven Gerencia, la persona de la Zona y la jefatura de Inventario; los choferes nunca. Mandan y reprograman Gerencia y la Zona; «Recibido en bodega» lo marcan Gerencia y la jefatura de Inventario. Si un chofer lo llevaba y lo reprogramas, deja de verlo y no se les ofrece a los demás; te sale un enlace para avisarle por WhatsApp. Cada paso queda en el libro de la entrega y no se edita. No mueve inventario ni dinero.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_tablero_entregas"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system",
+    "dcasa_zona_ataque.group_za_persona",
+    "stock.group_stock_manager"
+   ],
+   "palabras": [
+    "tablero de entregas",
+    "como van las entregas",
+    "pedidos sin tomar",
+    "pedidos en camino",
+    "pedidos devueltos",
+    "reprogramar entrega",
+    "cliente no estara en casa",
+    "otro dia",
+    "recibido en bodega",
+    "por mandar al chofer",
+    "pedidos web sin coordinar",
+    "seguimiento de entregas",
+    "control de entregas",
+    "chofer"
    ]
   },
   {

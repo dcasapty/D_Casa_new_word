@@ -110,11 +110,11 @@ class TestRevisionVendedor(TiendaCase):
         orden = self.orden()
         domicilio = self.env['sale.order']._dcasa_envio_transportista()
         orden._set_delivery_method(domicilio)            # lo que hace /shop/set_delivery_method (o /shop/checkout)
-        # Desde el 2026-12-14, sin precio de la tabla para su punto la tienda pone el flete hasta la empresa de
-        # transporte (dcasa_ubicacion/models/flete.py), no $0; tampoco es «de una persona»: el envío se puede sumar.
-        flete = orden.order_line.filtered('is_delivery')
-        self.assertEqual(flete.mapped('price_unit'), [orden._dcasa_flete_monto()])
-        self.assertTrue(flete.dcasa_flete_web)
+        # Desde el 2026-12-15 la entrega a domicilio sin precio de la tabla queda en $0 y no se puede pagar (el flete de
+        # Ferguson es otra opción que el cliente escoge, dcasa_ubicacion/models/flete.py): el envío se puede sumar.
+        envio = orden.order_line.filtered('is_delivery')
+        self.assertEqual(envio.mapped('price_unit'), [0.0])
+        self.assertFalse(envio.dcasa_flete_web)
         datos = self.sumar(self.costa).json()
         self.assertTrue(datos.get('ok'), f'no se pudo sumar el envío tras pasar por el pago: {datos}')
 

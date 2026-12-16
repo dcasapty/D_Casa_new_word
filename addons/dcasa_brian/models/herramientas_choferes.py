@@ -299,12 +299,14 @@ class BrianHerramientasChoferes(models.AbstractModel):
     @api.model
     @herramienta(
         nombre='resumen_de_choferes',
-        descripcion='Cuántos pedidos entregó cada chofer en un periodo, cuántas veces el cliente no estuvo en casa o '
-                    'se devolvió, y cuántos lleva ahora. Sin dinero.',
+        descripcion='Cuántos pedidos entregó cada chofer en un periodo, cuántas veces el cliente no estuvo o se '
+                    'devolvió, cuántos lleva ahora y cómo está hoy el tablero de entregas (por mandar, sin tomar, en '
+                    'camino, devueltos sin recibir). Sin dinero.',
         parametros={'periodo': c.PARAM_PERIODO, 'desde': c.PARAM_DESDE, 'hasta': c.PARAM_HASTA},
         nivel='lectura', categoria='catalogo', grupos=INVENTARIO,
         ejemplos=['¿cuántos entregó cada chofer esta semana?', '¿cómo le fue a Luis este mes? → periodo=este_mes',
-                  '¿cuántas entregas se hicieron ayer? → periodo=ayer'],
+                  '¿cuántas entregas se hicieron ayer? → periodo=ayer',
+                  '¿cuántos pedidos están sin tomar, en camino o devueltos? → (mira «tablero_ahora»)'],
     )
     def _h_resumen_de_choferes(self, periodo=None, desde=None, hasta=None):
         Entrega = self._b_ch_modelo()
@@ -340,9 +342,19 @@ class BrianHerramientasChoferes(models.AbstractModel):
                       'devueltas': sum(f['devueltas'] for f in filas),
                       'lleva_ahora': sum(f['lleva_ahora'] for f in filas)},
             'sin_tomar_ahora': Entrega.search_count([('estado', '=', 'disponible')]),
+            'devueltos_sin_recibir_en_bodega': Entrega.search_count(
+                [('estado', '=', 'devuelta'), ('recibida_en_bodega_el', '=', False)])
+            if 'recibida_en_bodega_el' in Entrega._fields else None,
             'como_se_cuenta': 'Entregadas, no estuvo en casa y devueltas son los viajes que cada chofer cerró en el '
                               'periodo (del libro de las entregas); «lleva_ahora» es lo que tiene tomado hoy.',
         }
+        if (tablero := self._b_ch_tablero()) is not None:
+            respuesta['tablero_ahora'] = tablero
+            respuesta['como_se_cuenta_el_tablero'] = (
+                'Lo mismo que muestra Envíos › Tablero de entregas, por columna, ahora (no depende del periodo). Se '
+                f'pone al día con cada cambio de una entrega y {CADA_CUANTO_SE_PONE_AL_DIA}.')
+        if respuesta['devueltos_sin_recibir_en_bodega'] is None:
+            del respuesta['devueltos_sin_recibir_en_bodega']
         if not filas:
             respuesta['nota'] = 'Todavía no hay choferes dados de alta (Envíos › Choferes): no hay nada que contar.'
         elif not any(f['entregadas'] or f['no_estuvo_en_casa'] or f['devueltas'] for f in filas):
@@ -352,6 +364,17 @@ class BrianHerramientasChoferes(models.AbstractModel):
         if nota := c.alcance(self.env, 'entregas'):
             respuesta['alcance'] = nota
         return respuesta
+
+    @api.model
+    def _b_ch_tablero(self):
+        """{«Por mandar al chofer»: 3, «Mandado, sin tomar»: 1, …}: las columnas del tablero de entregas, ahora (un solo
+        GROUP BY de su foto). ``None`` si el tablero no está o quien pregunta no lo ve (lo ven Gerencia, la Zona y la
+        jefatura de Inventario)."""
+        Tablero = self.env.get('dcasa.chofer.tablero')
+        if Tablero is None or not Tablero.has_access('read'):
+            return None
+        cuentas = dict(Tablero._read_group([], ['etapa'], ['__count']))
+        return {nombre: cuentas.get(clave, 0) for clave, nombre in Tablero._fields['etapa'].selection}
 
     # ------------------------------------------------------------------
     # ver_entrega_de_pedido

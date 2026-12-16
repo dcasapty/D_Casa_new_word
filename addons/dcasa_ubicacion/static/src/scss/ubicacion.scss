@@ -600,3 +600,12 @@ form.o_dcasa_dir_resumida {
         font-weight: 600;
     }
 }
+
+// «¿Esta es tu dirección?» sobre la zona del punto y «Sí, aceptar» (2026-12-15: a domicilio, la dirección escrita no basta).
+.o_dcasa_ubic_pregunta {
+    margin: 0 0 .25rem;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: #0E2A6B;
+}

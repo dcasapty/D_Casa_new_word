@@ -1,0 +1,208 @@
+// Envíos › Tablero de entregas. Marca de D'CASA con las variables de la Zona (`--za-*`, de `dcasa_zona_ataque`, que
+// traen su versión de noche): azul #1340B1, el amarillo SOLO sobre azul (la cuenta de «Por mandar»), Anton para los
+// números, Oswald para los nombres, Inter para el cuerpo; plano (sin degradados ni sombras).
+
+.o_dcasa_resumen {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px 16px 4px;
+    background: var(--za-fondo, #F6F5F2);
+
+    @include media-breakpoint-down(md) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding: 10px 10px 2px;
+    }
+}
+
+.o_dcasa_cuenta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 12px 10px;
+    border: 1px solid var(--za-linea, #E4E8F0);
+    border-top: 4px solid var(--o-dcasa-color, var(--za-azul, #1340B1));
+    border-radius: var(--za-radio-chico, 14px);
+    background: var(--za-superficie, #FFFFFF);
+    color: var(--za-tinta, #0E1A33);
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--za-trans, 180ms);
+
+    &:hover, &:focus-visible {
+        background: var(--za-azul-suave, #F2F6FE);
+    }
+
+    .o_dcasa_cuenta_numero {
+        font-family: var(--za-f-titulo, "Anton", "Oswald", sans-serif);
+        font-size: 40px;
+        line-height: 1;
+        color: var(--o-dcasa-color, var(--za-marino, #0B1F52));
+    }
+    .o_dcasa_cuenta_nombre {
+        font-family: var(--za-f-sub, "Oswald", "Inter", sans-serif);
+        font-size: 13px;
+        line-height: 1.2;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: var(--za-tinta-2, #44506A);
+        overflow-wrap: anywhere;
+    }
+    .o_dcasa_cuenta_rojos {
+        margin-top: 2px;
+        padding: 1px 8px;
+        border-radius: var(--za-radio-pastilla, 999px);
+        background: var(--za-mal-fondo, #FDECEC);
+        color: var(--za-mal, #A61B1B);
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    &.o_dcasa_cuenta_cero .o_dcasa_cuenta_numero {
+        color: var(--za-tinta-2, #44506A);
+    }
+
+    @include media-breakpoint-down(md) {
+        padding: 8px 8px;
+        .o_dcasa_cuenta_numero { font-size: 30px; }
+        .o_dcasa_cuenta_nombre { font-size: 11px; }
+    }
+}
+
+// El color de cada columna (el borde de arriba y el número). Tintas que pasan AA sobre blanco.
+.o_dcasa_cuenta_sin_tomar, .o_dcasa_etapa_sin_tomar { --o-dcasa-color: var(--za-falta, #7A4300); }
+.o_dcasa_cuenta_en_camino, .o_dcasa_etapa_en_camino { --o-dcasa-color: var(--za-azul, #1340B1); }
+.o_dcasa_cuenta_reprogramar, .o_dcasa_etapa_reprogramar { --o-dcasa-color: var(--za-falta, #7A4300); }
+.o_dcasa_cuenta_devuelta, .o_dcasa_etapa_devuelta { --o-dcasa-color: var(--za-mal, #A61B1B); }
+.o_dcasa_cuenta_entregada_hoy, .o_dcasa_etapa_entregada_hoy { --o-dcasa-color: var(--za-bien, #0F6B3C); }
+.o_dcasa_etapa_por_mandar { --o-dcasa-color: var(--za-azul, #1340B1); }
+.o_dcasa_cuenta_alerta { --o-dcasa-color: var(--za-mal, #A61B1B); }
+
+// «Por mandar al chofer» es la acción principal: la cuenta va sobre azul, con el número en amarillo (el amarillo solo
+// toca el azul).
+.o_dcasa_cuenta.o_dcasa_cuenta_por_mandar {
+    border-color: var(--za-relleno, #1340B1);
+    background: var(--za-relleno, #1340B1);
+    .o_dcasa_cuenta_numero { color: var(--za-amarillo, #FED00F); }
+    .o_dcasa_cuenta_nombre { color: var(--za-en-relleno, #FFFFFF); }
+    &:hover, &:focus-visible { background: var(--za-relleno-2, #0F3591); }
+    &.o_dcasa_cuenta_cero .o_dcasa_cuenta_numero { color: var(--za-amarillo, #FED00F); }
+}
+
+// --- Las tarjetas -------------------------------------------------------------------------------------------------
+// En la computadora caben las seis columnas a lo ancho (sin correr la pantalla de lado). Odoo pone el ancho en el
+// renderer agrupado; la clase va en la raíz de la vista (ojo: «o_dcasa_tablero» ya es del inicio de dcasa_interfaz).
+.o_dcasa_entregas_tablero .o_kanban_renderer.o_kanban_grouped {
+    @include media-breakpoint-up(lg) {
+        --KanbanGroup-width: 210px;
+        --KanbanGroup-max-width: 480px;
+    }
+}
+.o_dcasa_entregas_tablero {
+    .o_kanban_record {
+        border-radius: var(--za-radio-chico, 14px);
+    }
+    .o_column_title {
+        font-family: var(--za-f-sub, "Oswald", "Inter", sans-serif);
+        font-weight: 500;
+        text-transform: uppercase;
+        font-size: 15px;
+    }
+}
+
+.o_dcasa_tarjeta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding-left: 10px;
+    border-left: 4px solid var(--o-dcasa-color, var(--za-azul, #1340B1));
+    font-family: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+    color: var(--za-tinta, #0E1A33);
+
+    .o_dcasa_tarjeta_arriba {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .o_dcasa_tarjeta_pedido {
+        font-family: var(--za-f-sub, "Oswald", "Inter", sans-serif);
+        font-size: 17px;
+        font-weight: 600;
+        color: var(--za-marino, #0B1F52);
+        margin-right: auto;
+    }
+    .o_dcasa_chip {
+        padding: 1px 8px;
+        border-radius: var(--za-radio-pastilla, 999px);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .o_dcasa_chip_web {
+        background: var(--za-relleno, #1340B1);
+        color: var(--za-amarillo, #FED00F);
+    }
+    .o_dcasa_chip_tienda {
+        background: var(--za-perla, #EEF1F6);
+        color: var(--za-tinta-2, #44506A);
+    }
+    .o_dcasa_tarjeta_cliente {
+        font-weight: 600;
+    }
+    .o_dcasa_tarjeta_zona, .o_dcasa_tarjeta_linea {
+        color: var(--za-tinta-2, #44506A);
+        font-weight: 400;
+    }
+    .o_dcasa_para {
+        align-self: flex-start;
+        padding: 2px 8px;
+        border-radius: 8px;
+        background: var(--za-azul-100, #E4ECFD);
+        color: var(--za-marino, #0B1F52);
+        font-weight: 600;
+    }
+    .o_dcasa_falta {
+        color: var(--za-falta, #7A4300);
+        font-weight: 600;
+    }
+    .o_dcasa_tarjeta_abajo {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+        color: var(--za-tinta-2, #44506A);
+        font-size: 12px;
+    }
+    .o_dcasa_monto {
+        margin-left: auto;
+        font-weight: 600;
+        color: var(--za-tinta, #0E1A33);
+    }
+    .o_dcasa_aviso, .o_dcasa_intento {
+        padding: 0 6px;
+        border-radius: var(--za-radio-pastilla, 999px);
+        background: var(--za-falta-fondo, #FFF4D6);
+        color: var(--za-falta, #7A4300);
+        font-weight: 600;
+    }
+    .o_dcasa_tarjeta_botones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 4px;
+        &:empty { display: none; }
+    }
+
+    &.o_dcasa_en_rojo {
+        --o-dcasa-color: var(--za-mal, #A61B1B);
+        .o_dcasa_tiempo {
+            color: var(--za-mal, #A61B1B);
+            font-weight: 700;
+        }
+    }
+}
