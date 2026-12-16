@@ -33,7 +33,7 @@ import { DESCANSO_POR_REPETIDO_MS, DESCANSO_POR_TOPE_MS, esRepetido, MIRAR_ATRAS
 import { partirEnBurbujas } from "./burbujas";
 import { clasePorReglas, clasificarConIa, notaDelTurnoDeComentario, pareceQueja, textoPublico, unSoloMensaje, type ClaseDeComentario } from "./comentarios";
 import { cifrasDeTexto, consultaPrevia, construirHerramientas, RegistroDelTurno, respaldoDelCatalogo, textoDeLaHerramienta } from "./herramientas";
-import { consultasComoTexto, correrTurno, elegirNivel, rondasDeHerramientas, type ConsultaDelTurno, type EntradaDelTurno, type SalidaDelTurno } from "./modelo";
+import { consultasComoTexto, correrTurno, cortarSinPartir, elegirNivel, rondasDeHerramientas, type ConsultaDelTurno, type EntradaDelTurno, type SalidaDelTurno } from "./modelo";
 import { planDeIntentos, type FabricaDeModelos, type ProveedorIa, type SeleccionDeModelo } from "./proveedores";
 import { aplicarTope, costoDe, sumarUso, USO_VACIO, type Nivel, type Uso } from "./precios";
 import { firmarUrlMedio } from "./mediosUrl";
@@ -57,7 +57,7 @@ const HISTORIAL_PARA_EL_MODELO = 20;
 const MAX_LETRAS_DE_UN_MENSAJE_PARA_EL_MODELO = 2000;
 
 function recortarParaElModelo(texto: string): string {
-  return texto.length > MAX_LETRAS_DE_UN_MENSAJE_PARA_EL_MODELO ? `${texto.slice(0, MAX_LETRAS_DE_UN_MENSAJE_PARA_EL_MODELO)} […mensaje muy largo, el resto no se muestra]` : texto;
+  return texto.length > MAX_LETRAS_DE_UN_MENSAJE_PARA_EL_MODELO ? `${cortarSinPartir(texto, MAX_LETRAS_DE_UN_MENSAJE_PARA_EL_MODELO)} […mensaje muy largo, el resto no se muestra]` : texto;
 }
 
 /**
@@ -2228,7 +2228,7 @@ export class MotorConversacion {
    */
   private async redactar(cfg: Config, pend: FilaMensaje[], ids: number[], op: OpcionesDeRedaccion = {}): Promise<{ ok: true; r: Redaccion } | { ok: false; error: unknown }> {
     const ahora = this.deps.ahora();
-    const textoReciente = pend.map((p) => p.texto.slice(0, MAX_LETRAS_DE_UN_MENSAJE_PARA_EL_MODELO)).join("\n");
+    const textoReciente = pend.map((p) => cortarSinPartir(p.texto, MAX_LETRAS_DE_UN_MENSAJE_PARA_EL_MODELO)).join("\n");
     const nivelPedido = elegirNivel({
       textoDelCliente: textoReciente,
       llamadasRecientes: (this.kv.numero("llamadas_t1") ?? 0) + (this.kv.numero("llamadas_t2") ?? 0),
