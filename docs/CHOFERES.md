@@ -184,6 +184,8 @@ Son la identidad con la que D'CASA le habla a los servicios de aviso. **No van e
 1. **Generarlas** (una sola vez; con el Python donde está Odoo, que ya trae `cryptography`):
    `python3 scripts/generar_claves_push.py`. Imprime `DCASA_VAPID_PUBLIC` y `DCASA_VAPID_PRIVATE`; **no escribe ningún archivo**. Cópialas directo
    a donde van y limpia la pantalla. Nunca por chat, correo ni commit.
+   **Sin Python** (lo más fácil para el dueño): abrir `scripts/claves_avisos_choferes.html` en el navegador de la computadora y tocar
+   «Crear las claves». Las crea ahí mismo (WebCrypto, mismo formato; no manda nada a ningún lado) y da un botón «Copiar» para cada una.
 2. **Las tres variables**: `DCASA_VAPID_PUBLIC` (la clave pública), `DCASA_VAPID_PRIVATE` (la privada) y `DCASA_VAPID_SUBJECT` (un
    `mailto:` con un correo de la tienda, o una dirección `https://` de la tienda: Apple rechaza cualquier otra cosa).
 3. **Dónde (producción y staging)**: como **secretos del Worker** en Cloudflare (panel › Workers & Pages › el Worker › Settings › Variables
