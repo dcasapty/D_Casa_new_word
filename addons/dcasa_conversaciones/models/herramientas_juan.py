@@ -93,8 +93,10 @@ NOTA_TAMBIEN_SIN_PUBLICAR = (
     'lo manejamos: dile que otros modelos se los confirma una vendedora y, si los quiere, llama a pasar_a_vendedora '
     'con motivo_para_la_vendedora como motivo.')
 NOTA_NO_LO_MANEJAMOS = (
-    'Nada coincide con esa búsqueda en todo el sistema de D\'CASA, ni en la tienda en línea ni fuera de ella: aquí sí '
-    'puedes decirle que eso no lo manejamos y ofrecerle lo que sí hay (listar_categorias).')
+    'Nada coincide con esa búsqueda en todo el sistema de D\'CASA, ni en la tienda en línea ni fuera de ella. Antes de '
+    'decirle que no, búscalo otra vez con un sinónimo o una palabra más general, o mira las categorías '
+    '(listar_categorias). Si así tampoco sale, dile que no lo encontraste en el catálogo, ofrécele lo que sí hay y '
+    'pasarlo con una persona del equipo.')
 NO_NIEGUES = ('Por esta búsqueda no le digas al cliente que no lo manejamos: si no das con lo que pide, dile que una '
               'vendedora se lo confirma.')
 MAX_CATEGORIAS_SIN_PUBLICAR = 5
@@ -846,10 +848,15 @@ class BrianHerramientasJuan(models.AbstractModel):
                     'nota': 'El equipo no ha escrito nada sobre eso. No inventes: si el cliente necesita la '
                             'respuesta, usa registrar_pregunta_sin_respuesta y dile que una vendedora se la confirma.'}
         letras = self.env['dcasa.juan.ajustes'].sudo().obtener().conocimiento_letras()
+        # Auditoría (pedido del equipo, 2026-12-14): qué notas le llegaron a Juan y en qué conversación, para saber si
+        # una respuesta mala vino de que la nota no llegó o de que llegó y no la siguió. Solo números, nada del cliente.
+        _logger.info('Juan leyó del conocimiento: conversación %s, notas %s.',
+                     self.env.context.get('juan_conversacion_id') or '-',
+                     ', '.join(str(entrada.id) for entrada, _puntos in encontrados))
         return {
             'encontrados': len(encontrados),
             'resultados': [{
-                'titulo': entrada.titulo, 'contenido': (entrada.contenido_vigente or '')[:letras],
+                'id': entrada.id, 'titulo': entrada.titulo, 'contenido': (entrada.contenido_vigente or '')[:letras],
                 'etiquetas': entrada.etiquetas or '',
                 'actualizado': entrada.ultima_revision.isoformat() if entrada.ultima_revision else None,
             } for entrada, _puntos in encontrados],

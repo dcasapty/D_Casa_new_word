@@ -104,6 +104,56 @@ o cuando el cliente contesta **por primera vez** el primer mensaje que le escrib
 herramientas `ver_conversacion` y `ver_caso` ahora traen por cada mensaje nuestro `envio` (`enviado`, `por_enviar`,
 `programado`, `fallido`) y, si no salió o no se sabe, `envio_nota` y `envio_incierto`.
 
+## Ritmo del QR (2026-12-14)
+
+**Por qué.** WhatsApp ya bloqueó el número una vez por mandar muchos mensajes juntos, y el «Lote de hoy» de la Zona trae
+300 clientes. Hasta hoy los únicos frenos eran los de los primeros mensajes (`primeros_por_dia`, `minutos_entre_primeros`)
+y el de la ráfaga y el envío masivo (`rafaga_por_hora`); un mensaje a un chat que ya existía no esperaba nada, y lo
+programado salía en grupos cada 5 minutos.
+
+**Qué hace.** Ajustes de Juan › «Ritmo del WhatsApp de seguimiento» › **«Frenar el ritmo del WhatsApp de seguimiento»**
+(APAGADO de fábrica). Encendido, **todo** lo que Odoo manda por el número del QR (la Zona, el envío masivo, la ráfaga,
+Sofía, las vendedoras, los avisos del asistente) pasa por un solo freno, justo antes de hablar con el Worker
+(`dcasa.mensaje._enviar`, `addons/dcasa_conversaciones/models/mensaje_ritmo.py`; las cuentas puras en `ritmo_qr.py`):
+
+| Ajuste | Qué es | 0 / vacío |
+|---|---|---|
+| Mensajes por hora (`qr_tope_hora`) | En cualquier lapso de 60 minutos | sin tope por hora |
+| Mensajes por día (`qr_tope_dia`) | De medianoche a medianoche, hora de Panamá | sin tope por día |
+| Espera mínima y máxima (`qr_pausa_min_seg`, `qr_pausa_max_seg`) | Entre un mensaje y el siguiente se espera un tiempo al azar en ese rango | sin espera (máxima 0 = la mínima siempre) |
+| Calentar desde (`qr_calentar_desde`), primer día (`qr_calentar_inicio`), sube cada día (`qr_calentar_subida_pct`), hasta (`qr_calentar_maximo`) | Cupo del día = `min(tope del día, hasta, redondeo(primer día × (1 + sube/100)^días))` | sin calentamiento |
+
+* Lo que no cabe (tope de la hora, cupo del día o la espera desde el anterior) queda **«programado»** con su hora, en
+  fila (`dcasa_ritmo_retenido`): no es un error ni un fallo. La bandeja dice «En fila del WhatsApp de seguimiento: sale
+  solo cuando le toque». Un cron de **1 minuto** («Juan: soltar la fila del ritmo…», `_cron_ritmo_qr`) lo suelta en
+  orden, mientras quepa (con espera, uno por vez) y lo pone al final del hilo. Antes de soltarlo vuelve a pasar los
+  frenos de lo programado: «No contactar», los de un primer mensaje y, en la Zona, el botón rojo, el caso y el equipo
+  (como un reintento: la cotización, el pago o la factura de un caso ya cerrado sí salen). Con el QR caído o bloqueado no
+  suelta nada (saldría todo junto al volver). El cron de siempre (5 minutos) no toca esa fila.
+* **La factura, el pago, el comprobante o la cotización que pidió el cliente** en un chat vivo (escribió por ese chat en
+  las últimas 24 horas) **cuentan pero no esperan**: un freno nunca rompe una venta. Los marca quien los manda (la
+  ventana «Enviar por WhatsApp» de la factura, «Cotización» de la bandeja y el cierre de la Zona: cotización, pago y
+  factura; las fotos del catálogo no) con un objeto del contexto que no se puede mandar por RPC.
+* Cuenta lo que tuvo su turno con el ritmo encendido y salió o está por salir (`dcasa_ritmo_salida`); lo enviado antes de
+  encenderlo no cuenta. Un candado de la base (`pg_advisory_xact_lock`) evita que dos envíos tomen el mismo turno.
+* **Si el cálculo falla**, el mensaje queda en fila para el minuto siguiente (y, si ni eso se puede, «por enviar» para el
+  cron de siempre): nunca se pierde ni rompe la transacción.
+* **Apagado = igual que antes**: `_enviar` no cambia nada, y si quedó algo en fila sale en el siguiente minuto.
+* **En la Zona**, la ráfaga y el envío masivo usan el menor entre «Clientes por hora» y «Mensajes por hora» del ritmo, y
+  el plan del Lote no pone en un día más de lo que ese día deja salir (`_za_limite_por_hora`, `_za_plan_con_cupo_del_dia`):
+  la pantalla no promete más de lo que va a salir.
+* En los Ajustes se ve, de solo lectura: cuántos salieron en la última hora y hoy, cuántos pueden salir hoy y cuántos
+  esperan su turno.
+
+**Propuesta para que el dueño decida (no es una cifra de negocio, no viene puesta):** 15 por hora, 80 por día, espera de
+45 a 120 segundos y, con un número nuevo o recién desbloqueado, calentar desde 20 por día subiendo 20 % diario hasta 150.
+Con esos valores un lote de 300 sale en unos 4 días (80 por día), a no más de 15 por hora.
+
+**Lo que no hace (todavía).** Las respuestas que Juan manda solo desde el Worker no pasan por Odoo y no cuentan; tampoco
+cuenta lo que se escribe directo en el teléfono. Una vendedora que contesta en vivo a un cliente sí espera su turno como
+todo lo demás (solo el material de cierre se salta la espera): si molesta, se decide si las respuestas en un chat vivo
+también se exceptúan. Pruebas: `addons/dcasa_conversaciones/tests/test_ritmo_qr.py`.
+
 ## Ley 81 (datos personales)
 
 Cada primer mensaje queda en un libro que no se edita ni se borra (`dcasa.primer.contacto`): quién lo mandó, cuándo,

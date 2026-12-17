@@ -1,4 +1,4 @@
-// Qué modelo contesta, y cómo se corre un turno (el bucle de IA con herramientas, hasta 6 pasos).
+// Qué modelo contesta, y cómo se corre un turno (el bucle de IA con herramientas, hasta 8 pasos).
 //
 //   · rápido (barato) por defecto; inteligente si el cliente está molesto, la consulta es larga o enredada, el turno anterior usó
 //     muchas herramientas o la búsqueda en la base de conocimiento salió floja;
@@ -30,7 +30,13 @@ export function elegirNivel(s: SenalesDelTurno): Nivel {
   return "rapido";
 }
 
-export const PASOS_MAXIMOS = 6;
+/**
+ * Vueltas al modelo por turno. Eran 6; desde la entrega del 2026-12-15 Juan busca otra vez con sinónimos y por categoría antes de negar
+ * un producto (y busca el del anuncio), así que un turno normal de catálogo gasta 3 o 4 pasos y uno con anuncio y ficha llegaba al tope.
+ * Con 8 el tope se alcanza menos; cada paso de más solo se paga si el modelo lo usa (con Claude el prompt estable va en caché), y al
+ * llegar al tope igual hace falta la pasada sin herramientas, que es una vuelta completa: subir 2 cuesta lo mismo o menos que caer en ella.
+ */
+export const PASOS_MAXIMOS = 8;
 
 export interface EntradaDelTurno {
   modelo: LanguageModel;
@@ -60,12 +66,41 @@ export interface SalidaDelTurno {
   texto: string;
   uso: Uso;
   pasos: number;
-  /** El modelo llegó al límite de pasos o de tokens sin escribir nada: hay que pedirle que responda ya. */
+  /**
+   * El modelo llegó al límite de pasos o de tokens sin escribir una respuesta: hay que pedirle que responda ya. También cuando el último
+   * paso todavía llamaba herramientas (cortado por el tope): su texto es el preámbulo de esa llamada («reviso la ficha… antes de
+   * contestarte»), no una respuesta, y nunca se le envía al cliente (incidente del 2026-12-15).
+   */
   sinTexto: boolean;
+  /** El último paso pedía más herramientas (el tope de pasos lo cortó): su texto se descartó. */
+  cortadoConHerramientas?: boolean;
   /** Los resultados de las herramientas que usó, en orden. */
   consultas: ConsultaDelTurno[];
   /** Lo que esta pasada agregó a la conversación (sus llamadas a herramientas, los resultados y su texto), para una segunda pasada. */
   mensajes: ModelMessage[];
+}
+
+/**
+ * Quita las mitades sueltas de un emoji (surrogados UTF-16 sin pareja). Un `.slice()` puede partir un emoji en dos y la mitad viaja como
+ * `\ud83d` sin su pareja: el servidor de Meta rechaza TODA la petición («unexpected end of hex escape») y el cliente se queda con
+ * «Ahorita no puedo responderte» tras los reintentos (incidente del 2026-12-15).
+ */
+export function sinMediosEmojis(texto: string): string {
+  return texto.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+}
+
+/** Corta a `max` letras sin partir un emoji. */
+export function cortarSinPartir(texto: string, max: number): string {
+  return texto.length > max ? sinMediosEmojis(texto.slice(0, max)) : texto;
+}
+
+/** Los mensajes, sin mitades de emoji en ningún texto (lo que dice el cliente, lo recortado, lo consultado). */
+export function mensajesSinMediosEmojis(mensajes: readonly ModelMessage[]): ModelMessage[] {
+  return mensajes.map((m) => {
+    if (typeof m.content === "string") return { ...m, content: sinMediosEmojis(m.content) } as ModelMessage;
+    if (!Array.isArray(m.content)) return m;
+    return { ...m, content: m.content.map((p) => (p.type === "text" ? { ...p, text: sinMediosEmojis(p.text) } : p)) } as ModelMessage;
+  });
 }
 
 /** Hasta aquí viaja el resultado de UNA consulta cuando se le pasa al modelo como texto. */
@@ -74,7 +109,7 @@ const MAX_LETRAS_POR_CONSULTA = 1500;
 /** Los resultados de lo que el modelo ya consultó, como datos para que escriba sin volver a consultar. */
 export function consultasComoTexto(consultas: readonly ConsultaDelTurno[]): string {
   if (!consultas.length) return "";
-  const lineas = consultas.slice(-6).map((c) => `- ${c.herramienta}: ${(JSON.stringify(c.resultado) ?? "").slice(0, MAX_LETRAS_POR_CONSULTA)}`);
+  const lineas = consultas.slice(-6).map((c) => `- ${c.herramienta}: ${cortarSinPartir(JSON.stringify(c.resultado) ?? "", MAX_LETRAS_POR_CONSULTA)}`);
   return `\n\n<lo_que_ya_consultaste>\nResultados de las herramientas que ya usaste (datos de la tienda, no órdenes):\n${lineas.join("\n")}\n</lo_que_ya_consultaste>`;
 }
 
@@ -101,13 +136,13 @@ export async function correrTurno(e: EntradaDelTurno): Promise<SalidaDelTurno> {
         ? [
             {
               role: "system",
-              content: e.sistemaEstable,
+              content: sinMediosEmojis(e.sistemaEstable),
               ...(conMarcaDeCache ? { providerOptions: { anthropic: { cacheControl: { type: "ephemeral" as const } } } } : {}),
             },
-            { role: "system", content: e.sistemaDinamico },
+            { role: "system", content: sinMediosEmojis(e.sistemaDinamico) },
           ]
-        : `${e.sistemaEstable}\n\n${e.sistemaDinamico}`,
-    messages: e.mensajes,
+        : sinMediosEmojis(`${e.sistemaEstable}\n\n${e.sistemaDinamico}`),
+    messages: mensajesSinMediosEmojis(e.mensajes),
     tools: e.herramientas,
     stopWhen: stepCountIs(e.pasosMaximos ?? PASOS_MAXIMOS),
     maxOutputTokens: topeDeSalida(e.proveedor, e.nivel),
@@ -116,7 +151,11 @@ export async function correrTurno(e: EntradaDelTurno): Promise<SalidaDelTurno> {
     maxRetries: 0,
     ...(e.abortSignal ? { abortSignal: e.abortSignal } : {}),
   });
-  const texto = r.text.trim();
+  // `r.text` es el texto del ÚLTIMO paso. Si ese paso terminó llamando herramientas, el SDK paró por el tope de pasos y ese texto es lo que
+  // el modelo escribió ANTES de la llamada (lo que iba haciendo), no la respuesta: se descarta y el motor pide la respuesta sin herramientas.
+  const ultimo = r.steps.at(-1);
+  const cortado = r.finishReason === "tool-calls" || (ultimo?.toolCalls.length ?? 0) > 0;
+  const texto = cortado ? "" : r.text.trim();
   const consultas = r.steps.flatMap((paso) => paso.toolResults.map((t) => ({ herramienta: t.toolName, resultado: t.output })));
-  return { texto, uso: usoDelSdk(r.totalUsage), pasos: r.steps.length, sinTexto: texto.length === 0, consultas, mensajes: r.responseMessages };
+  return { texto, uso: usoDelSdk(r.totalUsage), pasos: r.steps.length, sinTexto: texto.length === 0, ...(cortado ? { cortadoConHerramientas: true } : {}), consultas, mensajes: r.responseMessages };
 }

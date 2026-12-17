@@ -21,7 +21,7 @@ import type { DefHerramienta, OdooApi, ResultadoHerramienta } from "../odoo/clie
 import type { MedioSaliente } from "../canales/tipos";
 import { extraerDatos } from "../dcasa/estricto";
 import { diceQueNoEstaAhi } from "../dcasa/intencion";
-import { extraerMontos, parseMonto, type LugarDeEnvio } from "../dcasa/salvaguardas";
+import { extraerMontos, parseMonto, type LugarDeEnvio, type RespaldoDelCatalogo } from "../dcasa/salvaguardas";
 import { sinAcentos } from "../dcasa/texto";
 
 /** Lo que se aprende durante UN turno del modelo. */
@@ -76,6 +76,13 @@ export class RegistroDelTurno {
   readonly disponibilidades = new Set<string>();
   /** Una herramienta (que no sea la de envíos) dijo «gratis» o «regalo» en este turno: solo así Juan puede decir «gratis». */
   mencionaGratis = false;
+  /**
+   * Lo que el catálogo dijo en este turno (la guardia de salida revisa con esto que Juan no afirme ni niegue un producto sin consultar):
+   * si trajo productos, si alguna búsqueda dijo `no_lo_manejamos`, las búsquedas distintas que se hicieron y si se miraron las categorías.
+   */
+  readonly catalogo = { conProductos: false, noLoManejamos: false, busquedas: new Set<string>(), categorias: false };
+  /** Las notas de la base de conocimiento que le llegaron al modelo en este turno (id o título): para auditar qué leyó, sin datos del cliente. */
+  readonly notasDeConocimiento: { id: number | null; titulo: string }[] = [];
 
   /** `existenciasReales: true` (solo en un chat de la Zona): el número de unidades llega al modelo como `unidades_reales` en vez de quitarse. */
   constructor(readonly opciones: { existenciasReales?: boolean } = {}) {}
@@ -472,8 +479,10 @@ export function haySinPublicarEn(nombre: string, resultado: unknown): boolean {
 }
 
 /** Procesa el resultado para el modelo y anota si la consulta sirvió o salió floja. */
-function anotarConsulta(nombre: string, resultado: unknown, reg: RegistroDelTurno, sitio: string | undefined): unknown {
+function anotarConsulta(nombre: string, resultado: unknown, reg: RegistroDelTurno, sitio: string | undefined, argumentos?: unknown): unknown {
   if (haySinPublicarEn(nombre, resultado)) reg.haySinPublicar = true;
+  anotarCatalogo(nombre, resultado, reg, argumentos);
+  if (nombre === "buscar_conocimiento") anotarNotas(resultado, reg);
   // «Gratis» o «regalo» en lo que dijo una herramienta que no es la de envíos: respalda decirlo (el de los envíos lo respalda `respaldo_envio`).
   if (!HERRAMIENTAS_DE_ENVIO.has(nombre) && /\b(?:gratis|gratuit[oa]|regalo|regala|regalamos)\b/i.test(JSON.stringify(resultado) ?? "")) reg.mencionaGratis = true;
   if (esObjeto(resultado) && typeof resultado.frase_para_el_cliente === "string" && resultado.frase_para_el_cliente.trim()) reg.frases.push(resultado.frase_para_el_cliente);
@@ -492,6 +501,43 @@ function anotarConsulta(nombre: string, resultado: unknown, reg: RegistroDelTurn
   // El costo de un envío que sí se encontró es una respuesta útil (no hace falta anotar la pregunta como «sin respuesta»).
   if (nombre === "cotizar_envio" && esObjeto(resultado) && (resultado.estado === "precio" || resultado.estado === "varios")) reg.consultasUtiles++;
   return procesarResultado(resultado, reg, sitio);
+}
+
+/** Lo que el catálogo dijo en este turno, para la guardia de salida (`ContextoRevision.catalogo`). */
+export function anotarCatalogo(nombre: string, resultado: unknown, reg: RegistroDelTurno, argumentos?: unknown): void {
+  if (nombre === "listar_categorias") {
+    reg.catalogo.categorias = true;
+    return;
+  }
+  if (nombre !== "buscar_productos" && nombre !== "ver_producto") return;
+  if (nombre === "buscar_productos") reg.catalogo.busquedas.add(argumentosEstables(argumentos ?? null));
+  if (!esObjeto(resultado)) return;
+  if (resultado.estado === "no_lo_manejamos") reg.catalogo.noLoManejamos = true;
+  const productos = Array.isArray(resultado.productos) ? resultado.productos.length : 0;
+  // `ver_producto` devuelve la ficha cuando el producto está publicado (si no existe, Odoo contesta un error); si no está publicado,
+  // `estado: hay_sin_publicar` (eso lo cuenta `haySinPublicar`).
+  if (productos > 0 || (nombre === "ver_producto" && resultado.estado === undefined)) reg.catalogo.conProductos = true;
+}
+
+/** El respaldo del catálogo de este turno, como lo lee la guardia de salida. */
+export function respaldoDelCatalogo(reg: RegistroDelTurno): RespaldoDelCatalogo {
+  const c = reg.catalogo;
+  return {
+    hayDisponible: reg.disponibilidades.has("disponible") || reg.disponibilidades.has("pocas"),
+    consultado: c.conProductos || reg.haySinPublicar,
+    buscoAFondo: c.noLoManejamos && (c.busquedas.size >= 2 || c.categorias),
+  };
+}
+
+/** Las notas que devolvió `buscar_conocimiento` (su id, si Odoo lo manda, y su título; nunca su texto ni lo que preguntó el cliente). */
+function anotarNotas(resultado: unknown, reg: RegistroDelTurno): void {
+  if (!esObjeto(resultado) || !Array.isArray(resultado.resultados)) return;
+  for (const r of resultado.resultados) {
+    if (!esObjeto(r)) continue;
+    const id = typeof r.id === "number" && Number.isInteger(r.id) ? r.id : null;
+    const titulo = aTexto(r.titulo).replace(/\s+/g, " ").trim().slice(0, 80);
+    if ((id !== null || titulo) && !reg.notasDeConocimiento.some((n) => n.id === id && n.titulo === titulo)) reg.notasDeConocimiento.push({ id, titulo });
+  }
 }
 
 /**
@@ -622,7 +668,7 @@ export function construirHerramientas(op: OpcionesHerramientas): ToolSet {
         const guardado = clave ? op.cache!.obtener(clave) : undefined;
         if (guardado !== undefined) {
           registro.llamadas.push({ nombre: def.nombre, ok: true });
-          return { ok: true, resultado: acotar(anotarConsulta(def.nombre, guardado, registro, op.sitio)) };
+          return { ok: true, resultado: acotar(anotarConsulta(def.nombre, guardado, registro, op.sitio, argumentos)) };
         }
 
         // Solo va una cotización por respuesta: lo que el cliente cambie después se arma en su siguiente mensaje.
@@ -664,7 +710,7 @@ export function construirHerramientas(op: OpcionesHerramientas): ToolSet {
         if (HERRAMIENTAS_DE_ENVIO.has(def.nombre)) resultado = tomarRespaldoDeEnvio(resultado, registro);
         if (def.nombre === "agregar_envio") resultado = tomarDocumentoDeLaCotizacion(resultado, registro, true);
         if (def.nombre === "enlace_de_ubicacion") resultado = tomarBotonDeUbicacion(resultado, registro, otraCasa);
-        return { ok: true, resultado: acotar(anotarConsulta(def.nombre, resultado, registro, op.sitio)) };
+        return { ok: true, resultado: acotar(anotarConsulta(def.nombre, resultado, registro, op.sitio, argumentos)) };
       }),
     });
   }

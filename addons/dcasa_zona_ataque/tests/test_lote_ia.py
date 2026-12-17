@@ -93,6 +93,9 @@ class TestLaIaRedactaElLote(LoteIaCase):
         self.assertIn(orden.name, pedido['interes'], 'le dice de qué cotización se trata')
         self.assertNotIn('$', pedido['interes'], 'nunca precios')
         self.assertEqual(pedido['canal'], Q.CANAL_QR)
+        # Es su primer mensaje por el QR: el Worker lo pide cálido y concreto (su nombre, lo que preguntó, una sola
+        # pregunta; pedido del equipo, 2026-12-14).
+        self.assertIs(pedido['primer_mensaje'], True)
 
     def test_el_gasto_de_ia_se_cuenta_una_llamada_por_cliente_y_no_se_repite(self):
         lote = self.armar(3)

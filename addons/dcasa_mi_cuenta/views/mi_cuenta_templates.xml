@@ -380,6 +380,10 @@
                     <p t-if="compra['entrega']['texto']" class="o_dcasa_mc_mensaje" t-out="compra['entrega']['texto']"/>
                     <p class="mb-0"><i class="fa fa-truck me-2" aria-hidden="true"/><t t-out="compra['entrega']['como']"/></p>
                 </t>
+                <!-- Compra web ya pagada: el botón con el pedido y la ciudad ya escritos (website_dcasa/coordinar_entrega). -->
+                <a t-if="compra.get('coordinar')" t-att-href="compra['coordinar']['url']" target="_blank" rel="noopener"
+                   class="btn btn-primary w-100 mt-3 o_dcasa_mc_btn o_dcasa_mc_coordinar">
+                    <i class="fa fa-whatsapp me-2" aria-hidden="true"/><t t-out="compra['coordinar']['boton']"/></a>
             </section>
 
             <!-- Lo que compraste -->
@@ -411,7 +415,7 @@
                     <a t-foreach="compra['pdf_facturas']" t-as="pdf" t-att-href="pdf['url']" class="btn btn-outline-primary w-100 mb-2 o_dcasa_mc_btn">
                         <i class="fa fa-download me-2" aria-hidden="true"/>Descargar la factura <t t-out="pdf['nombre']"/></a>
                     <a t-if="compra['pdf']" t-att-href="compra['pdf']" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
-                        <i class="fa fa-download me-2" aria-hidden="true"/><t t-out="'Descargar la cotización' if compra['estado'] == 'sent' else 'Descargar el pedido'"/></a>
+                        <i class="fa fa-download me-2" aria-hidden="true"/><t t-out="'Descargar la cotización' if compra['estado'] == 'sent' else ('Descargar mi comprobante' if compra.get('coordinar') else 'Descargar el pedido')"/></a>
                 </t>
                 <a t-else="" t-att-href="compra['whatsapp_factura']" target="_blank" rel="noopener" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
                     <i class="fa fa-whatsapp me-2" aria-hidden="true"/>¿Necesitas tu factura? Escríbenos por WhatsApp</a>

@@ -94,6 +94,18 @@ function enviadoSegunElPuente(cuerpo: string, salida: Saliente): { burbujas: num
   return { burbujas, medios, ids: Array.isArray(j?.ids) ? j.ids.filter((x): x is string => typeof x === "string") : [] };
 }
 
+/** Los ids de una respuesta buena de `/api/enviar`: solo textos no vacíos; cualquier otra cosa se ignora. */
+export function idsDelPuente(cuerpo: string): string[] {
+  let j: { ids?: unknown } | null;
+  try {
+    j = JSON.parse(cuerpo) as typeof j;
+  } catch {
+    return [];
+  }
+  const ids = j && typeof j === "object" ? j.ids : undefined;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
+}
+
 /** Estados, grupos, canales y bots de Meta no son un cliente escribiéndole al negocio. */
 export function esChatDeUnaPersona(jid: string | null | undefined): boolean {
   const j = (jid ?? "").trim();
@@ -272,7 +284,9 @@ export function crearWhatsappQr(op: OpcionesWhatsappQr = {}): AdaptadorCanal {
         const parcial = enviadoSegunElPuente(texto, salida);
         throw parcial ? new EnvioParcialError(mensaje, parcial) : new Error(mensaje);
       }
-      return { ids: [] };
+      // Los ids que WhatsApp dio a cada burbuja y archivo (`{ok, id_mensaje, ids, enviados}`): con ellos Odoo cruza el mensaje con
+      // sus palomitas y citas. Antes se tiraban y quedaba «vendedora-<uuid>». Un cuerpo raro o sin `ids` → `[]`, como siempre.
+      return { ids: idsDelPuente(await r.text().catch(() => "")) };
     },
 
     async fotoDePerfil(_canal: CanalId, para: string, env: Env): Promise<{ bytes: Uint8Array; mime: string } | null> {

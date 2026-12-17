@@ -909,3 +909,23 @@ $dcasa-subtitulo: 'DCASA Oswald', 'Oswald', 'Arial Narrow', sans-serif;
         }
     }
 }
+
+// La misma invitación dentro de la franja de garantía, cambios y términos (a la izquierda del QR de uso interno): sin
+// raya ni margen propios, angosta, para que no pida una fila aparte ni mande la invitación sola a otra hoja.
+.o_dcasa_resena_flotante {
+    float: right;
+    width: 62mm;
+    margin: 0 0 4px 12px;
+
+    .o_dcasa_resena_google {
+        margin-top: 0;
+        border-top: 0;
+
+        td {
+            padding-top: 0;
+        }
+        .o_dcasa_resena_google_qr {
+            width: 24mm;
+        }
+    }
+}

@@ -40,6 +40,8 @@ _logger = logging.getLogger(__name__)
 PERMISO_DE_LA_ZONA = object()
 CLAVE_PERMISO = 'dcasa_za_permiso'
 CLAVE_PROGRAMAR = 'dcasa_za_programar'
+# Una lista en el contexto donde ``_za_revisar_texto`` deja el aviso de que la guardia quitó algo (``_za_enviar``).
+CLAVE_AVISOS_GUARDIA = 'dcasa_za_avisos_guardia'
 SIN_TOPE = 10 ** 6
 MOTIVO_ZONA = 'zona'
 if MOTIVO_ZONA not in dict(MOTIVOS):   # el motivo del libro de primeros mensajes para lo que escribe la Zona
@@ -592,6 +594,12 @@ class DcasaConversacion(models.Model):
             nuevo._za_marcar_libre()
         return nuevo
 
+    def _ritmo_por_que_ya_no_sale(self, mensaje):
+        """Lo que esperaba en la fila del ritmo del QR vuelve a pasar los frenos de la Zona al salir (el botón rojo, el
+        caso, «No contactar», el equipo, «volvió por el oficial»), como un reintento: la cotización, el pago o la
+        factura de un caso que ya se cerró (se vendió) igual salen."""
+        return self._za_por_que_ya_no_sale(mensaje, reintento=True) or super()._ritmo_por_que_ya_no_sale(mensaje)
+
     def _za_sin_respuesta(self):
         """``(cuántos textos libres de la Zona van sin respuesta, cuántos son de una persona o un agente, cuándo fue
         el último de esos)`` en este chat del QR: lo que ya se le mandó (o está por salir) desde que el cliente
@@ -690,7 +698,23 @@ class DcasaConversacion(models.Model):
                 caso, 'nota', self._za_canal_de(self.env.user),
                 self.env._('La guardia de salida quitó algo del mensaje.'), self.env.user,
                 datos={'quitado': respuesta['quitado'], 'avisos': respuesta.get('avisos')})
+            # Quien envía lo tiene que saber en la pantalla, no solo en el libro: ``_za_enviar`` pasa una lista en el
+            # contexto y la devuelve como ``aviso_guardia``.
+            pendientes = self.env.context.get(CLAVE_AVISOS_GUARDIA)
+            if isinstance(pendientes, list):
+                pendientes.append(self._za_aviso_de_la_guardia(respuesta.get('avisos')))
         return respuesta['texto'].strip()
+
+    @api.model
+    def _za_aviso_de_la_guardia(self, avisos):
+        """En palabras sencillas, para la persona que envió: la guardia le quitó algo a su mensaje (y por qué, si la
+        guardia lo dijo)."""
+        motivos = [a.strip() for a in (avisos if isinstance(avisos, list) else []) if isinstance(a, str) and a.strip()]
+        if motivos:
+            return self.env._('Ojo: la guardia de salida quitó una parte de tu mensaje antes de enviarlo (%s). Revisa '
+                              'en el chat lo que le llegó al cliente.', '; '.join(motivos[:3]))
+        return self.env._('Ojo: la guardia de salida quitó una parte de tu mensaje antes de enviarlo. Revisa en el '
+                          'chat lo que le llegó al cliente.')
 
     def _za_exigir_via_de_la_zona(self, usuario):
         """Quien no es Gerencia no escribe por la puerta de siempre en un chat de la Zona: la vendedora ya no lo tiene

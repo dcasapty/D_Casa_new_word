@@ -48,6 +48,9 @@ No se inventó un criterio nuevo: es el del tablero y los envíos por pagar (`dc
 2. el producto de **flete** (`lineas.productos_de_flete`: la categoría «Flete y envío», las referencias `DCASA-FLETE` y
    `DCASA-ENTREGA` o el producto de un transportista), el de la línea de factura o el del renglón del pedido.
 
+El **flete hasta la empresa de transporte** de la tienda web (2026-12-14, [ENVIOS.md](ENVIOS.md)) es la línea de la
+entrega (`is_delivery`, `DCASA-ENTREGA`): cuenta como envío, no como venta, con la misma regla de fechas.
+
 El «Retiro en tienda» en $0 no suma nada. Un **envío gratis por promoción** (su línea en negativo) deja el envío en cero:
 no hay nada que quitar.
 

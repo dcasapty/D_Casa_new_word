@@ -75,6 +75,7 @@
                         </div>
                         <ul class="o_dcasa_ubic_lista list-unstyled"/>
                         <div class="o_dcasa_ubic_tarjeta d-none" aria-live="polite">
+                            <p class="o_dcasa_ubic_pregunta">¿Esta es tu dirección?</p>
                             <p class="o_dcasa_ubic_dato o_dcasa_ubic_dato_zona"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'pin'"/></t><span class="o_dcasa_ubic_zona"/></p>
                             <p class="o_dcasa_ubic_dato o_dcasa_ubic_dato_precio"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'camion'"/></t><span class="o_dcasa_ubic_precio"/></p>
                             <!-- Sin señal, la zona no es que no sirva (auditoría 2): un toque la vuelve a pedir. -->
@@ -88,7 +89,7 @@
                             </div>
                             <p class="o_dcasa_ubic_falta o_dcasa_ubic_falta_tarjeta d-none" role="alert" tabindex="-1"/>
                             <button type="button" class="btn btn-primary o_dcasa_ubic_si" disabled="disabled">
-                                <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'listo'"/></t>Sí, aquí es</button>
+                                <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'listo'"/></t>Sí, aceptar</button>
                             <p class="o_dcasa_ubic_ok d-none"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'listo'"/></t>Listo</p>
                             <!-- Con el punto confirmado, la calle y la ciudad que llenó el mapa se esconden y se resumen aquí:
                                  así se ve que ya están y que solo falta el número de casa. «Corregir» las vuelve a abrir. -->
@@ -163,24 +164,66 @@
         </xpath>
     </template>
 
-    <!-- La entrega a domicilio con precio del punto: se ve el precio (no «Por cotizar»), el nombre dice a dónde y el
-         resumen ya no dice «por cotizar». Sin punto con precio, todo como siempre (website_dcasa). -->
+    <!-- Las dos entregas de la tienda web (el dueño, 2026-12-15; models/flete.py), bien separadas y con letra grande:
+         A. «Te lo llevamos a tu casa» (la entrega a domicilio, ``dcasa_por_cotizar``): el precio de la tabla para el
+            punto marcado; sin el punto, «Marca tu casa» con el botón para marcarla (no se puede pagar sin él).
+         B. «Lo retiras en una sucursal de Ferguson» (``dcasa_ferguson``): el flete a Ferguson y 2 o 3 líneas cortas
+            con la casilla obligatoria. Ferguson no lo lleva a la casa.
+         Lo que no se puede escoger no sale en la lista (``_is_available_for_order``) y el aviso de arriba dice por qué. -->
     <template id="entrega_con_precio_del_punto" inherit_id="website_sale.delivery_method" priority="60"
-              name="Ubicación: entrega a domicilio con el precio del punto">
+              name="Ubicación: las dos entregas de la tienda web">
         <xpath expr="//div[hasclass('d-flex')]" position="before">
             <t t-set="dcasa_orden" t-value="website_sale_order or request.cart"/>
+            <t t-set="dcasa_web" t-value="dcasa_orden and dcasa_orden.website_id and (dm.dcasa_por_cotizar or dm.dcasa_ferguson)"/>
             <t t-set="dcasa_envio_ubic" t-value="dm.dcasa_por_cotizar and dcasa_orden and dcasa_orden._dcasa_envio_por_ubicacion()"/>
+            <t t-set="dcasa_estado_dm" t-value="dcasa_web and not dcasa_envio_ubic and dcasa_orden._dcasa_flete_estado(dm)"/>
+            <t t-set="dcasa_marcar" t-value="dm.dcasa_por_cotizar and dcasa_estado_dm == 'marcar_casa'"/>
+            <t t-set="dcasa_flete" t-value="dm.dcasa_ferguson and dcasa_orden and dcasa_orden._dcasa_flete_textos(carrier=dm)"/>
         </xpath>
         <xpath expr="//span[@name='o_delivery_method_name']" position="replace">
-            <t t-if="dcasa_envio_ubic">
-                <span name="o_delivery_method_name">Entrega a domicilio</span>
-                <small class="d-block text-muted o_dcasa_entrega_destino"
+            <t t-if="dcasa_web and dm.dcasa_por_cotizar">
+                <span name="o_delivery_method_name" class="o_dcasa_opcion_nombre">Te lo llevamos a tu casa</span>
+                <small t-if="dcasa_envio_ubic" class="d-block text-muted o_dcasa_entrega_destino"
                        t-esc="'Hasta ' + dcasa_envio_ubic['lugar'].name + (', ' + dcasa_envio_ubic['lugar'].dist if dcasa_envio_ubic['lugar'].dist else '')"/>
             </t>
+            <span t-elif="dcasa_web and dm.dcasa_ferguson" name="o_delivery_method_name" class="o_dcasa_opcion_nombre">Lo retiras en una sucursal de Ferguson</span>
+            <span t-elif="dm.dcasa_por_cotizar and dcasa_envio_ubic" name="o_delivery_method_name">Entrega a domicilio</span>
             <span t-else="" name="o_delivery_method_name" t-field="dm.name"/>
         </xpath>
         <xpath expr="//span[hasclass('o_wsale_delivery_price_badge')]" position="attributes">
-            <attribute name="t-attf-class">o_wsale_delivery_price_badge text-muted fw-bold text-end {{'o_dcasa_por_cotizar' if dm.dcasa_por_cotizar and not dcasa_envio_ubic else ''}}</attribute>
+            <attribute name="t-attf-class">o_wsale_delivery_price_badge text-muted fw-bold text-end {{'o_dcasa_falta_casa' if dcasa_marcar else ('o_dcasa_por_cotizar' if dm.dcasa_por_cotizar and not dcasa_envio_ubic and not dcasa_web else '')}}</attribute>
+        </xpath>
+        <!-- A en la tienda web: la línea de la hora de corte (igual que Ferguson) en lugar de la frase general del plazo
+             («máximo 1 o 2 días»), que se contradecía con «sale hoy». Con Ferguson tampoco sale esa frase (abajo).
+             Va primero: los «after» siguientes quedan encima, así «Marca tu casa» sale antes que la hora. -->
+        <xpath expr="//div[hasclass('d-flex')]" position="after">
+            <t t-set="dcasa_corte_dm" t-value="dcasa_web and dm.dcasa_por_cotizar and dcasa_orden._dcasa_domicilio_despacho_texto(carrier=dm)"/>
+            <p t-if="dcasa_corte_dm" class="o_dcasa_flete_linea o_dcasa_flete_despacho o_dcasa_domicilio_despacho"><i class="fa fa-clock-o" aria-hidden="true"/><span t-esc="dcasa_corte_dm"/></p>
+        </xpath>
+        <!-- B: máximo 3 líneas cortas con ícono y la casilla obligatoria (el dueño: «la gente no lee»). -->
+        <xpath expr="//div[hasclass('d-flex')]" position="after">
+            <div t-if="dcasa_flete" class="o_dcasa_flete" role="note">
+                <p t-if="dcasa_flete['que']" class="o_dcasa_flete_linea o_dcasa_flete_que"><i class="fa fa-truck" aria-hidden="true"/><span t-out="dcasa_flete['que']"/></p>
+                <p t-if="dcasa_flete['transporte']" class="o_dcasa_flete_linea o_dcasa_flete_transporte"><i class="fa fa-exclamation-circle" aria-hidden="true"/><span t-out="dcasa_flete['transporte']"/></p>
+                <p t-if="dcasa_flete['despacho']" class="o_dcasa_flete_linea o_dcasa_flete_despacho"><i class="fa fa-clock-o" aria-hidden="true"/><span t-esc="dcasa_flete['despacho']"/></p>
+                <div class="form-check o_dcasa_flete_casilla">
+                    <input type="checkbox" class="form-check-input" name="o_dcasa_flete_casilla"
+                           t-attf-id="o_dcasa_flete_casilla_{{dm.id}}" required="required"
+                           t-att-checked="'checked' if dcasa_orden.sudo().dcasa_flete_aceptado else None"/>
+                    <label class="form-check-label" t-attf-for="o_dcasa_flete_casilla_{{dm.id}}" t-esc="dcasa_flete['casilla']"/>
+                </div>
+            </div>
+        </xpath>
+        <!-- A sin el punto en el mapa: se pide marcar la casa (una dirección escrita no basta; el dueño, 2026-12-15). -->
+        <xpath expr="//div[hasclass('d-flex')]" position="after">
+            <div t-if="dcasa_marcar" class="o_dcasa_marcar_casa" role="note">
+                <p class="o_dcasa_flete_linea"><i class="fa fa-map-marker" aria-hidden="true"/><span>Para ver el precio y pagar, marca tu casa en el mapa.</span></p>
+                <t t-set="dcasa_url_casa" t-value="dcasa_orden._dcasa_url_editar_casa()"/>
+                <a t-if="dcasa_url_casa" class="btn btn-outline-primary btn-sm o_dcasa_marcar_casa_boton" t-att-href="dcasa_url_casa">Marcar mi casa en el mapa</a>
+            </div>
+        </xpath>
+        <xpath expr="//p[hasclass('o_dcasa_plazo_linea')]" position="attributes">
+            <attribute name="t-if">dcasa_plazo_dm and not dcasa_flete and not dm.dcasa_ferguson and not (dcasa_web and dm.dcasa_por_cotizar)</attribute>
         </xpath>
     </template>
 
@@ -200,7 +243,26 @@
     <template id="resumen_con_precio_del_punto" inherit_id="website_dcasa.resumen_entrega_por_cotizar" priority="60"
               name="Ubicación: resumen sin «por cotizar» cuando el precio sale del punto">
         <xpath expr="//small[hasclass('text-muted')]" position="attributes">
-            <attribute name="t-if">website_sale_order.carrier_id.dcasa_por_cotizar and not website_sale_order._dcasa_envio_por_ubicacion()</attribute>
+            <attribute name="t-if">website_sale_order.carrier_id.dcasa_por_cotizar and not website_sale_order.website_id and not website_sale_order._dcasa_envio_por_ubicacion()</attribute>
+        </xpath>
+    </template>
+
+    <!-- El paso de entrega: si «Te lo llevamos a tu casa» no se puede (Darién, o la tabla no da precio para su punto),
+         no sale en la lista (delivery.carrier._is_available_for_order) y aquí se dice por qué, con salida: Ferguson si se
+         puede, «Retiro en tienda», corregir la casa o escribirnos por WhatsApp. -->
+    <template id="entrega_no_disponible" inherit_id="website_sale.delivery_form" name="Ubicación: por qué no sale la entrega a domicilio">
+        <xpath expr="//form[@id='o_delivery_form']/h4" position="after">
+            <t t-set="dcasa_orden_aviso" t-value="order or website_sale_order or request.cart"/>
+            <t t-set="dcasa_motivo_aviso" t-value="dcasa_orden_aviso and dcasa_orden_aviso._dcasa_flete_bloqueo_de_la_tienda()"/>
+            <div t-if="dcasa_motivo_aviso" class="o_dcasa_flete_aviso" role="status">
+                <p class="mb-2" t-esc="dcasa_orden_aviso._dcasa_flete_mensaje(dcasa_motivo_aviso)"/>
+                <div class="o_dcasa_flete_aviso_botones">
+                    <t t-set="dcasa_url_casa" t-value="dcasa_motivo_aviso == 'sin_precio' and dcasa_orden_aviso._dcasa_url_editar_casa()"/>
+                    <a t-if="dcasa_url_casa" class="btn btn-outline-primary btn-sm" t-att-href="dcasa_url_casa">Corregir mi casa</a>
+                    <a class="btn btn-outline-primary btn-sm o_dcasa_flete_aviso_wa" target="_blank" rel="noopener"
+                       t-att-href="(website or request.website)._dcasa_whatsapp_url('Hola D\'CASA, quiero coordinar la entrega de mi compra de la web.')">Escríbenos por WhatsApp</a>
+                </div>
+            </div>
         </xpath>
     </template>
 </odoo>

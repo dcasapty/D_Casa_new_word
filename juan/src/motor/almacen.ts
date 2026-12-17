@@ -142,6 +142,8 @@ export interface ContextoLocal {
   comentario?: { red: "facebook" | "instagram"; publicacion?: string | null };
   /** Compartió su ubicación de entrega (o un enlace de mapa): qué pasó con ella, sin coordenadas. */
   ubicacion?: UbicacionLocal;
+  /** Llegó por un anuncio de Meta: lo que dice el anuncio (título y texto), para contestar sobre ESE producto (2026-12-14). */
+  anuncio?: { titulo?: string; texto?: string };
 }
 
 /** Valores sueltos de la conversación (identidad, estado, pausas, contadores). */
@@ -191,7 +193,7 @@ export class Mensajes {
       m.ts,
       m.pendiente ? 1 : 0,
       m.modelo ?? null,
-      m.contexto && (m.contexto.cita || m.contexto.reenviado || m.contexto.comentario || m.contexto.ubicacion) ? JSON.stringify(m.contexto) : null,
+      m.contexto && (m.contexto.cita || m.contexto.reenviado || m.contexto.comentario || m.contexto.ubicacion || m.contexto.anuncio) ? JSON.stringify(m.contexto) : null,
       m.conPersona ? 1 : 0,
     );
     return this.sql.uno<{ id: number }>("SELECT last_insert_rowid() AS id")!.id;

@@ -199,7 +199,7 @@ class JuanClienteRevisar(models.AbstractModel):
     @api.private
     @api.model
     def sugerir_versiones(self, conversacion_id, canal, id_externo, mensajes, nombre=None, interes=None,
-                          etiquetas=None, *, zona=None):
+                          etiquetas=None, *, zona=None, primer_mensaje=False):
         """Tres versiones de un mensaje (suave · medio · directo): ``POST /odoo/sugerir`` con ``versiones: true``.
 
         Devuelve ``{'ok': True, 'versiones': [{'tono', 'texto'}, ...], 'avisos': [..], 'modelo': str, 'causa': None}``
@@ -207,11 +207,15 @@ class JuanClienteRevisar(models.AbstractModel):
         (``causa``: ``sin_configurar`` · ``sin_conexion`` · ``tardo`` · lo que dijo el Worker · ``error``). No envía
         nada. Cada versión que no traiga ``tono`` y ``texto`` se descarta; sin ninguna válida es un error. ``zona``
         (opcional): la llave ``estado['zona']`` del contrato C1; con ella, las tres versiones siguen el modo Zona.
+        ``primer_mensaje`` (2026-12-14): el primer mensaje de seguimiento a ese cliente (el envío masivo de la Zona); el
+        Worker lo pide más cálido y concreto (su nombre, lo que preguntó, una sola pregunta).
         """
         datos = {'conversacion_id': conversacion_id, 'canal': canal, 'id_externo': id_externo, 'mensajes': mensajes,
                  'nombre': nombre or '', 'interes': interes or '', 'etiquetas': etiquetas or [], 'versiones': True}
         if isinstance(zona, dict):
             datos['zona'] = zona
+        if primer_mensaje is True:
+            datos['primer_mensaje'] = True
         inicio = time.monotonic()
         respuesta = self._pedir('POST', '/odoo/sugerir', datos, timeout=TIMEOUT_SUGERIR)
         if respuesta['causa'] == 'sin_conexion' and time.monotonic() - inicio < REINTENTAR_SI_FALLO_ANTES_DE:

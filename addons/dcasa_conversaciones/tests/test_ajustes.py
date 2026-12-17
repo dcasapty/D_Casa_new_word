@@ -44,7 +44,7 @@ class TestAjustesPorDefecto(JuanCase):
             'modelo_inteligente', 'modelos_por_defecto', 'precios', 'precios_ia', 'lecciones', 'mensaje_bienvenida',
             'texto_privacidad_corto', 'palabras_prohibidas', 'competidores', 'dominios_permitidos',
             'pausa_por_defecto_minutos', 'guardar_foto_perfil',
-            'telegram_chats', 'telegram_abierto', 'comentarios'})
+            'telegram_chats', 'telegram_abierto', 'comentarios', 'tienda_datos'})
         self.assertEqual(datos['horario'], {'inicio': '08:00', 'fin': '17:00', 'dias': [0, 1, 2, 3, 4, 5, 6],
                                             'zona': 'America/Panama'})
         self.assertEqual(datos['seguimiento'], {'primero_horas': 5, 'segundo_dias': 5,
@@ -56,6 +56,23 @@ class TestAjustesPorDefecto(JuanCase):
         self.assertIn('remate', datos['palabras_prohibidas'])
         # Las listas de la guardia de la Zona viajan SIEMPRE, vacías de fábrica (nada inventado).
         self.assertEqual((datos['competidores'], datos['dominios_permitidos']), ([], []))
+
+    def test_la_direccion_y_el_whatsapp_de_la_tienda_viajan_fijos(self):
+        """Juan inventó «Calle Principal, local 123» (2026-12-14): la dirección real va en sus instrucciones, sacada de
+        la empresa (la misma de ``horario_y_tienda``), igual que el WhatsApp del sitio."""
+        empresa = self.env.company
+        empresa.write({'street': 'Frente al Parque Libertadores', 'street2': 'Diagonal a la Discoteca Seven',
+                       'city': 'La Chorrera'})
+        datos = self.ajustes.como_json()['tienda_datos']
+        self.assertEqual(set(datos), {'direccion', 'telefono'})
+        self.assertEqual(datos['direccion'], 'Frente al Parque Libertadores, Diagonal a la Discoteca Seven, '
+                                             'La Chorrera, Panamá Oeste')
+        self.assertIsInstance(datos['telefono'], str)
+
+    def test_si_falla_leer_la_tienda_la_configuracion_sale_igual(self):
+        with patch('odoo.addons.dcasa_conversaciones.models.tienda.datos_tienda', side_effect=RuntimeError('x')), \
+                self.assertLogs('odoo.addons.dcasa_conversaciones.models.ajustes', 'WARNING'):
+            self.assertEqual(self.ajustes.como_json()['tienda_datos'], {'direccion': '', 'telefono': ''})
 
     def test_textos_en_la_voz_de_la_marca(self):
         bienvenida = self.ajustes.mensaje_bienvenida

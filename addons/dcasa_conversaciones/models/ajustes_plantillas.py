@@ -5,6 +5,7 @@ de plantilla que salieron (``dcasa.mensaje.plantilla_id``), así que nadie puede
 no sale nada más hasta el mes siguiente (el mes de Panamá) y se avisa UNA vez al mes a Gerencia y a la Zona, con el
 mismo aviso (Telegram o tarea de Odoo) de la caída del WhatsApp de seguimiento."""
 import logging
+from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
@@ -45,6 +46,11 @@ class JuanAjustesPlantillas(models.Model):
         'Tope de plantillas al mes (USD)', digits=(12, 2), default=TOPE_MENSUAL_USD, tracking=True,
         help='Decisión de la dueña (2026-12-11): US$75 al mes. Al llegar, no sale ninguna plantilla más hasta el mes '
              'siguiente y se avisa a Gerencia y a la Zona. 0 = no sale ninguna.')
+    plantillas_tope_diario = fields.Integer(
+        'Tope de plantillas al día', default=0, tracking=True,
+        help='Cuántas plantillas pueden salir como mucho en un día (el día de Panamá), contando las de las personas y '
+             'las de los agentes de IA. 0 = sin tope diario (solo frena el tope del mes). Al llegar, no sale ninguna '
+             'más hasta el día siguiente.')
     plantillas_ventas_minimas = fields.Integer(
         'Ventas mínimas al mes para que siga el piloto', default=VENTAS_MINIMAS_AL_MES, tracking=True,
         help='Decisión de la dueña (2026-12-11): el piloto sigue si deja 3 ventas o más al mes; si no, se apaga. '
@@ -55,17 +61,20 @@ class JuanAjustesPlantillas(models.Model):
         help='El mes (AAAA-MM) en que ya se avisó que se llegó al tope: así se avisa una sola vez al mes.')
     # Lo que se ve en la pantalla (todo calculado, nada guardado).
     plantillas_enviadas_mes = fields.Integer('Plantillas enviadas este mes', compute='_compute_plantillas_mes')
+    plantillas_enviadas_hoy = fields.Integer('Plantillas enviadas hoy', compute='_compute_plantillas_mes')
     plantillas_gasto_mes_usd = fields.Float('Gasto estimado de este mes (USD)', digits=(12, 2),
                                             compute='_compute_plantillas_mes')
     plantillas_pausadas_por_tope = fields.Boolean('Pausadas por el tope', compute='_compute_plantillas_mes')
     plantillas_ventas_mes = fields.Integer('Ventas pagadas de lo enviado este mes', compute='_compute_plantillas_mes')
     plantillas_resultado = fields.Char('Cómo va el piloto', compute='_compute_plantillas_mes')
 
-    @api.constrains('plantillas_precio_usd', 'plantillas_tope_mensual_usd', 'plantillas_ventas_minimas')
+    @api.constrains('plantillas_precio_usd', 'plantillas_tope_mensual_usd', 'plantillas_ventas_minimas',
+                    'plantillas_tope_diario')
     def _check_plantillas(self):
         for registro in self:
-            if registro.plantillas_precio_usd < 0 or registro.plantillas_tope_mensual_usd < 0:
-                raise ValidationError(self.env._('El precio y el tope de las plantillas no pueden ser negativos.'))
+            if (registro.plantillas_precio_usd < 0 or registro.plantillas_tope_mensual_usd < 0
+                    or registro.plantillas_tope_diario < 0):
+                raise ValidationError(self.env._('El precio y los topes de las plantillas no pueden ser negativos.'))
             if registro.plantillas_ventas_minimas < 0:
                 raise ValidationError(self.env._('Las ventas mínimas no pueden ser negativas.'))
 
@@ -87,6 +96,23 @@ class JuanAjustesPlantillas(models.Model):
     def _plantillas_enviadas_del_mes(self, ahora=None):
         """Cuántas plantillas salieron (o van a salir: «por enviar») este mes y Meta no dijo que no llegaron."""
         inicio, fin, _mes = self._plantillas_el_mes(ahora)
+        return self.env['dcasa.mensaje'].sudo().search_count([
+            ('plantilla_id', '!=', False), ('estado_envio', 'in', ('por_enviar', 'enviado')),
+            ('estado_canal', '!=', 'fallido'), ('ts', '>=', inicio), ('ts', '<', fin)])
+
+    @api.private
+    def _plantillas_el_dia(self, ahora=None):
+        """``(inicio, fin)``: el día de Panamá que contiene ``ahora`` (UTC ingenuo), en UTC."""
+        horario = self.obtener().horario()
+        local = H.a_local(ahora or fields.Datetime.now(), horario)
+        inicio = local.replace(hour=0, minute=0, second=0, microsecond=0)
+        return H.a_utc(inicio), H.a_utc(inicio + timedelta(days=1))
+
+    @api.private
+    def _plantillas_enviadas_del_dia(self, ahora=None):
+        """Cuántas plantillas salieron (o van a salir: «por enviar») hoy, día de Panamá, y Meta no dijo que no
+        llegaron. La misma cuenta que la del mes."""
+        inicio, fin = self._plantillas_el_dia(ahora)
         return self.env['dcasa.mensaje'].sudo().search_count([
             ('plantilla_id', '!=', False), ('estado_envio', 'in', ('por_enviar', 'enviado')),
             ('estado_canal', '!=', 'fallido'), ('ts', '>=', inicio), ('ts', '<', fin)])
@@ -120,8 +146,14 @@ class JuanAjustesPlantillas(models.Model):
 
     @api.private
     def _plantillas_motivo_del_tope(self, ahora=None):
-        """Por qué no cabe una plantilla más este mes (``''`` si cabe)."""
+        """Por qué no cabe una plantilla más hoy o este mes (``''`` si cabe). El tope del día (0 = sin tope) se mira
+        primero; corre bajo el candado de ``_enviar_a``."""
         ajustes = self.obtener()
+        tope_diario = ajustes.plantillas_tope_diario
+        if tope_diario > 0 and self._plantillas_enviadas_del_dia(ahora) >= tope_diario:
+            return self.env._(
+                'Ya salieron las %(tope)s plantillas de hoy (el tope del día): no sale ninguna más hasta mañana. '
+                'Gerencia puede cambiar el tope en Ajustes de Juan.', tope=tope_diario)
         if self._plantillas_cabe_una_mas(ahora):
             return ''
         return self.env._(
@@ -173,10 +205,11 @@ class JuanAjustesPlantillas(models.Model):
     # ------------------------------------------------------------------
 
     @api.depends('plantillas_oficiales_activas', 'plantillas_precio_usd', 'plantillas_tope_mensual_usd',
-                 'plantillas_ventas_minimas')
+                 'plantillas_ventas_minimas', 'plantillas_tope_diario')
     def _compute_plantillas_mes(self):
         for ajustes in self:
             ajustes.plantillas_enviadas_mes = 0
+            ajustes.plantillas_enviadas_hoy = 0
             ajustes.plantillas_gasto_mes_usd = 0.0
             ajustes.plantillas_pausadas_por_tope = False
             ajustes.plantillas_ventas_mes = 0
@@ -195,6 +228,7 @@ class JuanAjustesPlantillas(models.Model):
         ajustes = self
         enviadas = ajustes._plantillas_enviadas_del_mes()
         ajustes.plantillas_enviadas_mes = enviadas
+        ajustes.plantillas_enviadas_hoy = ajustes._plantillas_enviadas_del_dia()
         ajustes.plantillas_gasto_mes_usd = round(enviadas * ajustes.plantillas_precio_usd, 2)
         ajustes.plantillas_pausadas_por_tope = bool(enviadas) and not ajustes._plantillas_cabe_una_mas()
         inicio, fin, _mes = ajustes._plantillas_el_mes()

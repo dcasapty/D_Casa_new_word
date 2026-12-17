@@ -71,6 +71,25 @@ const abrir = async (nombre) => {
 };
 const modulo = (nombre) => odoo.loader.modules.get('@dcasa_zona_ataque/pantalla/js/' + nombre);
 const za = () => modulo('store').ZaStore.actual;
+// Rediseño del 2026-12-14: «Ráfaga» y «Lote de hoy» viven en «Más ▾» de la barra, y los filtros que no están en la fila,
+// en «Más ▾» de los filtros. Estas ayudas abren el menú si hace falta y devuelven el botón.
+const atajo = async (id) => {
+    const sel = '.o_za_atajo[data-funcion=' + id + ']';
+    if (document.querySelector(sel)) { return document.querySelector(sel); }
+    const mas = await esperar(() => document.querySelector('.o_za_barra_mas'), '«Más» de la barra');
+    if (mas.getAttribute('aria-expanded') !== 'true') { mas.click(); }
+    return esperar(() => document.querySelector(sel), 'el botón ' + id);
+};
+const abrirMasFiltros = async () => {
+    const mas = await esperar(() => document.querySelector('.o_za_chip_mas'), '«Más» de los filtros');
+    if (mas.getAttribute('aria-expanded') !== 'true') { mas.click(); }
+    await esperar(() => document.querySelector('.o_za_menu_filtros'), 'el menú de filtros');
+};
+const filtro = async (clave) => {
+    const sel = '.o_za_chip[data-filtro=' + clave + ']';
+    if (!document.querySelector(sel)) { await abrirMasFiltros(); }
+    return esperar(() => document.querySelector(sel), 'el filtro ' + clave);
+};
 const sinScrollDeLado = (donde) => {
     if (document.documentElement.scrollWidth > window.innerWidth + 1 || document.body.scrollWidth > window.innerWidth + 1) {
         throw new Error('Hay scroll de lado en ' + donde + ': ' + document.documentElement.scrollWidth + ' > ' + window.innerWidth);

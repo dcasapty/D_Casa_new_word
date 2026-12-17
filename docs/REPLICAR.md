@@ -446,8 +446,13 @@ está en [JUAN_CANALES.md §1](JUAN_CANALES.md). Los pasos marcados ⚠ ahí se 
 7. `/salud` de Juan: `whatsapp_cloud` con `configurado: true`. En Odoo, *Ajustes de Juan*: encender **WhatsApp (API
    oficial)** (viene apagado: `juan/src/config.ts:111-117`).
 8. Probar texto, foto, PDF y nota de voz.
-9. Límites: fuera de las 24 horas del último mensaje del cliente solo se puede escribir con plantillas aprobadas por
-   Meta, y el envío de plantillas **todavía no está hecho** ([JUAN_CANALES.md §1](JUAN_CANALES.md)).
+9. Límites: fuera de las 24 horas del último mensaje del cliente solo se puede escribir con **plantillas aprobadas por
+   Meta**. El envío ya está hecho (desde el 2026-12-15): se crean en el WhatsApp Manager (D'CASA usó la guía
+   [PLANTILLAS_META_CHROME.md](PLANTILLAS_META_CHROME.md)), se cargan en *Ajustes de Juan › Plantillas del WhatsApp oficial
+   (piloto)* con su estado «Aprobada», y salen por la herramienta MCP `enviar_plantilla_oficial` o el botón «Plantilla» de la
+   Zona ([JUAN_CANALES.md](JUAN_CANALES.md)). Todo viene **apagado**: el piloto, el precio por plantilla, el tope del mes, el
+   tope diario (0 = sin tope) y «Exige stock y publicado» (marcarlo en las que dicen «sí lo tenemos»). Meta también revisa
+   el **nombre visible** del número: pedirlo temprano; mientras esté en revisión el seguimiento por plantillas espera.
 
 ### 6.12 Messenger e Instagram (preparados)
 
@@ -511,6 +516,13 @@ Qué hace y cómo se usa: [UBICACION.md](UBICACION.md). Lo que hay que hacer en 
    (`FRASES_FIJAS_CON_ICONO` en `juan/src/dcasa/prompt.ts`): si cambia el tono de Juan, cambian a la vez esas frases y las de Odoo.
 5. **Si no hay tienda física:** «Retiro en tienda» y el cambio automático a domicilio (`_dcasa_ubic_elegir_domicilio`,
    `addons/dcasa_ubicacion/models/delivery.py`) hay que revisarlos.
+6. **El flete de la tienda web** (`addons/dcasa_ubicacion/models/flete.py`, [ENVIOS.md](ENVIOS.md)): una compra web a domicilio
+   sin precio de la tabla paga un flete hasta la empresa de transporte. El monto y los textos cortos se ponen en *Ajustes ›
+   Sitio web › «Flete hasta la empresa de transporte»* (D'CASA: $5.00, Ferguson, «aprox. $5 a $15», corte a las 12 m.). Lo
+   que es de Panamá y hay que revisar en otro negocio: las provincias donde se exige **marcar la casa** en vez de cobrar
+   flete (`PROVINCIAS_CON_TABLA`: Panamá y Panamá Oeste), las zonas **sin envío** (Darién y la comarca Emberá-Wounaan), la
+   hora del corte y la zona horaria (`America/Panama`). Mientras la tarifa de envíos siga «en revisión», toda compra web a
+   domicilio paga el flete.
 
 ## 7. Adaptar sin bifurcar la lógica
 
@@ -643,6 +655,12 @@ Sacadas de [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md), donde está cada una co
     real. Un modelo «contributor» de Meta entrena con las conversaciones: la política de privacidad lo tiene que decir.
 19. **Un módulo que agrega una exigencia** (motivo, grupo, candado) rompe a los demás que escriben ese modelo: buscarlos
     antes de unir (CI #211).
+
+20. **Un *override* de `create`/`write` también va a `LISTA_BLANCA`** (`addons/dcasa_base/tests/test_superficie_rpc.py`): si
+    no, el CI cae a las dos horas. Correr esa prueba sola antes (un minuto).
+21. **La pasarela de prueba del CI no tiene diario**: las pruebas de «ya pagó» usan `tx._set_done()` y no `_post_process`.
+22. **Los documentos de cierre van en su propio PR el mismo día**: escritos en la rama después del *squash*, nunca llegan a
+    `main` (pasó con la ronda 2 y la campaña web; se rescataron el 2026-12-15).
 
 ## 11. Lo que no se copia nunca
 

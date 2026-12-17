@@ -1,0 +1,115 @@
+// D'CASA — las dos entregas de la tienda web: «Te lo llevamos a tu casa» y «Lo retiras en una sucursal de Ferguson»
+// (2026-12-15, models/flete.py). Los mismos tonos y esquinas que el plazo
+// de la entrega (website_dcasa/plazo_entrega.scss), con clases propias para no mezclarse con él: borde de 1 px y fondo
+// suave, sin sombras ni degradados; el amarillo no se usa (nunca toca el blanco). Texto tinta/navy sobre blanco o azul al 4 %.
+$flete-azul: #1340B1;
+$flete-navy: #0E2A6B;
+$flete-tinta: #1B2233;
+$flete-borde: #D9DDE6;
+$flete-suave: #F2F5FC;
+
+// El nombre de cada opción, grande y sencillo (el dueño: «la gente no lee»).
+.o_dcasa_opcion_nombre {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: $flete-navy;
+    white-space: normal;
+}
+
+// A sin el punto: en vez del precio, «Marca tu casa» (el precio sale del punto).
+.o_wsale_delivery_price_badge.o_dcasa_falta_casa {
+    font-size: 0;
+    &::after {
+        content: 'Marca tu casa';
+        font-size: .8125rem;
+        color: $flete-azul;
+    }
+}
+.o_dcasa_marcar_casa {
+    .o_dcasa_marcar_casa_boton { margin: .5rem 0 0 1.625rem; }
+}
+
+// En el paso de entrega: máximo 3 renglones cortos bajo la opción de Ferguson.
+.o_dcasa_flete_linea {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: .5rem 0 0;
+    font-family: 'Inter', sans-serif;
+    font-size: .875rem;
+    line-height: 1.45;
+    color: $flete-tinta;
+    .fa { flex: 0 0 1.125rem; margin-top: .125rem; font-size: 1rem; text-align: center; color: $flete-azul; }
+    strong { font-weight: 700; color: $flete-navy; }
+}
+
+// «$5.00 flete»: la palabra al lado del precio que escribe Odoo.
+.o_dcasa_flete_sufijo {
+    margin-left: .25rem;
+    font-family: 'Inter', sans-serif;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: $flete-navy;
+    white-space: nowrap;
+    align-self: center;
+}
+
+// La casilla obligatoria: borde azul, sin amarillo (nunca toca el blanco).
+.o_dcasa_flete_casilla {
+    margin: .75rem 0 0;
+    padding: .625rem .75rem .625rem 2.25rem;
+    border: 1px solid $flete-borde;
+    border-left: 4px solid $flete-azul;
+    border-radius: 10px;
+    background: $flete-suave;
+    font-family: 'Inter', sans-serif;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: $flete-navy;
+    .form-check-input { margin-left: -1.5rem; width: 1.125rem; height: 1.125rem; border-color: $flete-azul; cursor: pointer; }
+    .form-check-input:checked { background-color: $flete-azul; border-color: $flete-azul; }
+    .form-check-label { cursor: pointer; }
+}
+
+// En el paso de entrega, cuando «Te lo llevamos a tu casa» no se puede (sin precio de la tabla o Darién).
+.o_dcasa_flete_aviso {
+    margin: 0 0 1rem;
+    padding: .875rem 1rem;
+    border: 1px solid $flete-borde;
+    border-left: 4px solid $flete-azul;
+    border-radius: 12px;
+    background: $flete-suave;
+    font-family: 'Inter', sans-serif;
+    font-size: .9375rem;
+    line-height: 1.5;
+    color: $flete-navy;
+    .o_dcasa_flete_aviso_botones { display: flex; flex-wrap: wrap; gap: .5rem; }
+}
+
+// En el pago y la confirmación: un recuadro bajo la tarjeta de la dirección.
+.o_dcasa_flete_caja {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    margin-top: 1rem;
+    padding: .875rem 1rem;
+    border: 1px solid $flete-borde;
+    border-radius: 12px;
+    background: $flete-suave;
+    font-family: 'Inter', sans-serif;
+    color: $flete-tinta;
+    > .fa { flex: 0 0 auto; margin-top: .125rem; font-size: 1.25rem; line-height: 1.4; color: $flete-azul; }
+    p { margin: 0; }
+    .o_dcasa_flete_titulo {
+        font-family: 'Oswald', sans-serif;
+        font-weight: 600;
+        font-size: 1.0625rem;
+        line-height: 1.3;
+        color: $flete-navy;
+    }
+    .o_dcasa_flete_texto { font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
+    strong { font-weight: 700; color: $flete-navy; }
+}

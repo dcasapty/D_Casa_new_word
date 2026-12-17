@@ -37,6 +37,14 @@ TRANSICIONES = frozenset({
     ('tomada', 'entregada'), ('tomada', 'no_estuvo'), ('tomada', 'devuelta'),
     ('no_estuvo', 'disponible'),
 })
+# «Reprogramar» (tablero de entregas, 2026-12-15): el cliente acordó otro día. La entrega vuelve a «esperando» con el
+# día acordado, desde lo que todavía no se entregó; si un chofer la llevaba, la suelta (deja de ver la dirección). Estos
+# pasos SOLO valen con ``tipo='reprograma'`` (``puede_pasar(..., tipo=...)``): ni la sincronía ni ningún otro botón
+# devuelve una entrega tomada a «esperando».
+TIPO_REPROGRAMA = 'reprograma'
+TRANSICIONES_REPROGRAMAR = frozenset({
+    ('pendiente', 'pendiente'), ('disponible', 'pendiente'), ('tomada', 'pendiente'), ('no_estuvo', 'pendiente'),
+})
 
 # --- Cómo salió el viaje ---------------------------------------------------------------------------------------------
 RESULTADOS = {
@@ -133,8 +141,10 @@ def recortar(datos, claves):
     return {clave: datos[clave] for clave in claves if clave in datos}
 
 
-def puede_pasar(de, a):
-    return (de, a) in TRANSICIONES
+def puede_pasar(de, a, tipo=None):
+    if (de, a) in TRANSICIONES:
+        return True
+    return tipo == TIPO_REPROGRAMA and (de, a) in TRANSICIONES_REPROGRAMAR
 
 
 # --- El aviso a Bodega ----------------------------------------------------------------------------

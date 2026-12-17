@@ -17,6 +17,8 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import horario as H
+from . import ritmo_qr as RQ
+from . import tienda as T
 
 _logger = logging.getLogger(__name__)
 
@@ -60,6 +62,10 @@ TIPOS_PRECIO = ('entrada', 'salida', 'cache')
 # «Primeros mensajes por día» (WhatsApp de seguimiento): 0 = SIN TOPE (docs/ZONA_DE_ATAQUE.md, contrato C4). El máximo
 # es el mismo que acepta el puente en LIMITE_FRIOS_DIA (puente-wa/contenedor/lib/ritmo.mjs, MAX_FRIOS_DIA).
 MAX_PRIMEROS_POR_DIA = 1000
+# El ritmo del QR (2026-12-14): techos de lo que se puede escribir en la pantalla (no son recomendaciones).
+MAX_RITMO_POR_HORA = 1000
+MAX_RITMO_POR_DIA = 10000
+MAX_RITMO_PAUSA = 3600
 MAX_LECCIONES = 20
 MAX_LARGO_LECCION = 300
 # Las listas de la guardia de salida de la Zona de Ataque: los mismos topes que ``juan/src/config.ts``
@@ -330,6 +336,48 @@ class JuanAjustes(models.Model):
              'cuentan). 0 = sin espera: se le puede volver a escribir cuando quieras. Lo que escribe la Zona de '
              'Ataque se rige por «Escribir sin esperas ni topes de insistencia» de sus Ajustes (encendido de '
              'fábrica: no espera estos días).')
+    # El ritmo del QR (2026-12-14, docs/SEGUIMIENTO_QR.md › «Ritmo del QR»): APAGADO de fábrica. Ninguna cifra viene
+    # puesta: 0 = sin ese límite. Con el interruptor apagado todo sale como siempre.
+    qr_ritmo_activo = fields.Boolean(
+        'Frenar el ritmo del WhatsApp de seguimiento', default=False, tracking=True,
+        help='WhatsApp bloquea un número que manda muchos mensajes juntos. Encendido, TODO lo que Odoo manda por el '
+             'número del QR (la Zona, el envío masivo, Sofía, las vendedoras) sale de a poco: con los topes y la '
+             'espera de abajo. Lo que no cabe queda «programado» y sale solo, en orden, cuando le toca: no se pierde '
+             'ni falla. La factura, el pago, el comprobante o la cotización que un cliente pidió en un chat vivo '
+             '(escribió en las últimas 24 horas) cuentan, pero no esperan. Apagado (de fábrica): todo sale como '
+             'siempre.')
+    qr_tope_hora = fields.Integer(
+        'Mensajes por hora', default=0, tracking=True,
+        help='Cuántos mensajes pueden salir por el QR en cualquier lapso de 60 minutos. 0 = sin tope por hora.')
+    qr_tope_dia = fields.Integer(
+        'Mensajes por día', default=0, tracking=True,
+        help='Cuántos mensajes pueden salir por el QR en un día (de medianoche a medianoche, hora de Panamá). 0 = sin '
+             'tope por día (salvo el calentamiento, si lo pones).')
+    qr_pausa_min_seg = fields.Integer(
+        'Espera mínima entre mensajes (segundos)', default=0, tracking=True,
+        help='Entre un mensaje y el siguiente se espera un tiempo al azar entre la mínima y la máxima, como lo haría '
+             'una persona. 0 y 0 = sin espera.')
+    qr_pausa_max_seg = fields.Integer(
+        'Espera máxima entre mensajes (segundos)', default=0, tracking=True,
+        help='Tiene que ser igual o mayor que la mínima. 0 = la mínima siempre.')
+    qr_calentar_desde = fields.Date(
+        'Calentar el número desde', tracking=True,
+        help='Un número nuevo o recién desbloqueado se «calienta»: el primer día salen pocos y cada día unos más. '
+             'Vacío = sin calentamiento.')
+    qr_calentar_inicio = fields.Integer(
+        'Mensajes el primer día', default=0, tracking=True,
+        help='Cuántos mensajes pueden salir el día en que empieza el calentamiento. 0 = sin calentamiento.')
+    qr_calentar_subida_pct = fields.Integer(
+        'Sube cada día (%)', default=0, tracking=True,
+        help='Cuánto más se deja salir cada día del calentamiento, en por ciento del día anterior. 0 = no sube.')
+    qr_calentar_maximo = fields.Integer(
+        'Hasta (mensajes por día)', default=0, tracking=True,
+        help='Donde para de subir el calentamiento. 0 = sigue subiendo (lo frena «Mensajes por día» si lo pusiste).')
+    qr_ritmo_enviados_hora = fields.Integer('Salieron en la última hora', compute='_compute_qr_ritmo')
+    qr_ritmo_enviados_hoy = fields.Integer('Salieron hoy', compute='_compute_qr_ritmo')
+    qr_ritmo_cupo_hoy = fields.Char('Pueden salir hoy', compute='_compute_qr_ritmo')
+    qr_ritmo_en_fila = fields.Integer('Esperan su turno', compute='_compute_qr_ritmo',
+                                      help='Mensajes que el ritmo dejó programados y saldrán solos, en orden.')
 
     # --- Avisos -------------------------------------------------------------------------------------
     responsable_id = fields.Many2one(
@@ -561,6 +609,45 @@ class JuanAjustes(models.Model):
             if not 0 <= registro.qr_dias_sin_repetir <= 365:
                 raise ValidationError(self.env._(
                     'Los días sin volver a escribirle primero van de 0 a 365 (0 = sin espera).'))
+
+    @api.constrains('qr_tope_hora', 'qr_tope_dia', 'qr_pausa_min_seg', 'qr_pausa_max_seg', 'qr_calentar_inicio',
+                    'qr_calentar_subida_pct', 'qr_calentar_maximo')
+    def _check_qr_ritmo(self):
+        for registro in self:
+            if not 0 <= registro.qr_tope_hora <= MAX_RITMO_POR_HORA:
+                raise ValidationError(self.env._('Los mensajes por hora van de 0 (sin tope) a %s.', MAX_RITMO_POR_HORA))
+            for valor in (registro.qr_tope_dia, registro.qr_calentar_inicio, registro.qr_calentar_maximo):
+                if not 0 <= valor <= MAX_RITMO_POR_DIA:
+                    raise ValidationError(self.env._(
+                        'Los mensajes por día (y los del calentamiento) van de 0 (sin tope) a %s.', MAX_RITMO_POR_DIA))
+            if not 0 <= registro.qr_pausa_min_seg <= MAX_RITMO_PAUSA or \
+                    not 0 <= registro.qr_pausa_max_seg <= MAX_RITMO_PAUSA:
+                raise ValidationError(self.env._(
+                    'La espera entre mensajes va de 0 a %s segundos.', MAX_RITMO_PAUSA))
+            if registro.qr_pausa_max_seg and registro.qr_pausa_max_seg < registro.qr_pausa_min_seg:
+                raise ValidationError(self.env._(
+                    'La espera máxima entre mensajes tiene que ser igual o mayor que la mínima (o 0).'))
+            if not 0 <= registro.qr_calentar_subida_pct <= 100:
+                raise ValidationError(self.env._('La subida diaria del calentamiento va de 0 a 100 %.'))
+
+    @api.depends('qr_ritmo_activo', 'qr_tope_hora', 'qr_tope_dia', 'qr_calentar_desde', 'qr_calentar_inicio',
+                 'qr_calentar_subida_pct', 'qr_calentar_maximo')
+    def _compute_qr_ritmo(self):
+        Mensaje = self.env['dcasa.mensaje'].sudo()
+        for registro in self:
+            estado = Mensaje._ritmo_estado(registro)
+            registro.qr_ritmo_enviados_hora = len(estado['en_hora'])
+            registro.qr_ritmo_enviados_hoy = estado['en_dia']
+            registro.qr_ritmo_cupo_hoy = (self.env._('Sin tope') if estado['cupo_dia'] is None
+                                          else str(estado['cupo_dia']))
+            registro.qr_ritmo_en_fila = Mensaje.search_count([('dcasa_ritmo_retenido', '=', True),
+                                                              ('estado_envio', '=', 'programado')])
+
+    def _qr_ritmo_cupo(self, dia):
+        """Cuántos mensajes pueden salir por el QR el día ``dia`` (de Panamá) con el ritmo, o ``None`` = sin tope."""
+        self.ensure_one()
+        return RQ.cupo_del_dia(dia, self.qr_tope_dia, self.qr_calentar_desde, self.qr_calentar_inicio,
+                               self.qr_calentar_subida_pct, self.qr_calentar_maximo)
 
     @api.constrains('conocimiento_max_letras')
     def _check_conocimiento_max_letras(self):
@@ -881,7 +968,21 @@ class JuanAjustes(models.Model):
                 'publicas_por_persona': self.comentarios_publicas_persona,
                 'privadas_por_persona': self.comentarios_privadas_persona,
             },
+            'tienda_datos': self.tienda_datos(),
         }
+
+    @api.private
+    def tienda_datos(self):
+        """La dirección y el WhatsApp de la tienda (de la empresa y del sitio, los mismos de ``horario_y_tienda``) para
+        que vayan FIJOS en las instrucciones de Juan: sin ellos, si no llamaba a la herramienta, inventaba una dirección
+        (2026-12-14). Nunca hace fallar la configuración: si algo falla, va vacío y Juan sigue como antes."""
+        try:
+            datos = T.datos_tienda(self.env)
+        except Exception:   # noqa: BLE001 — un dato de la tienda nunca deja a Juan sin configuración
+            _logger.warning('Juan: no se pudieron leer la dirección y el WhatsApp de la tienda.', exc_info=True)
+            return {'direccion': '', 'telefono': ''}
+        return {'direccion': ' '.join((datos.get('direccion') or '').split())[:200],
+                'telefono': ' '.join((datos.get('whatsapp') or '').split())[:40]}
 
     # ------------------------------------------------------------------
     # Conexión con el Worker: URL y secretos (el valor del secreto nunca sale de aquí por la interfaz)

@@ -16,6 +16,7 @@ Estos documentos se leen según la etapa:
 | Antes de decir «listo» | `references/medir-calidad.md` (voz, zona segura, contraste, qué mirar) |
 | Para escribir el guion | `references/guiones-modelo.md` (estructuras y frases aprobadas, cómo se dicen las cifras) |
 | Si el video enseña el sitio web, la cuenta, los puntos o el chat | `references/grabar-la-plataforma.md` (grabar el celular con la plataforma real, usuaria de ejemplo, componer los clips) |
+| Carruseles de producto (crema/dorado) o un video «antes y después» con imágenes del calendario | `references/carruseles-y-antes-despues.md` (fotos enteras sin recortes, colores sin jerga, generador de láminas, subida en tanda, la trampa del espejo) |
 
 ## Lo que no se negocia (resumen)
 
@@ -31,7 +32,8 @@ Estos documentos se leen según la etapa:
 10. **No inventar contenido.** Ni precios, ni «últimas unidades», ni «envío gratis», ni cuotas, ni que un color tiene un detalle que no se comprobó. «Costaba $Y» solo con un precio anterior comprobado (ventas anteriores a la rebaja en el sistema, o el precio que la dueña/los jefes dicen). Todo número sale del ERP (`buscar_productos`, `ver_producto`). Si falta el dato, se pregunta.
 11. **Se deja en el calendario, sin programar ni publicar.** La dueña programa ella. Nunca `programar_publicacion` ni publicar sin que lo pida.
 12. **Voz = dinero.** `generar_locucion` cuesta unos $0.06–0.12; la primera llamada solo da la cifra. Se confirma con la dueña (o con su aprobación general de la serie, si la dio y sigue vigente) y se cuenta el gasto al final.
-13. **El habla se escribe como suena.** La voz no deletrea bien las direcciones, las siglas ni las marcas: «de casa pe te i punto com» salió «dcasapetei» y hubo que pagar otra voz. Se escribe **«de casa pitiguay punto com»** (PTY como se dice en Panamá: pi-ti-guay), **«Yapi»** para Yappy y **«de casa»** para D'CASA; en pantalla va la forma correcta (DCASAPTY.COM, Yappy). La tabla completa está en `references/guiones-modelo.md` («Cómo se dicen las marcas y la dirección web»). Cambiar una palabra del habla = voz nueva (se vuelve a pagar), así que lo raro se escribe fonético desde el primer guion y se agrega a esa tabla cuando la dueña corrija otra.
+13. **Foto entera, sin recortes ni encimadas, y colores sin jerga** («color madera», «madera clara», «madera oscura»; nunca «sándalo»). Ver `references/carruseles-y-antes-despues.md`.
+14. **El habla se escribe como suena.** La voz no deletrea bien las direcciones, las siglas ni las marcas: «de casa pe te i punto com» salió «dcasapetei» y hubo que pagar otra voz. Se escribe **«de casa pitiguay punto com»** (PTY como se dice en Panamá: pi-ti-guay), **«Yapi»** para Yappy y **«de casa»** para D'CASA; en pantalla va la forma correcta (DCASAPTY.COM, Yappy). La tabla completa está en `references/guiones-modelo.md` («Cómo se dicen las marcas y la dirección web»). Cambiar una palabra del habla = voz nueva (se vuelve a pagar), así que lo raro se escribe fonético desde el primer guion y se agrega a esa tabla cuando la dueña corrija otra.
 
 ## Flujo corto
 
@@ -61,9 +63,11 @@ scripts/
   palabras.py       tiempos reales de cada palabra (Vosk local, opcional)
   subir.sh          sube las piezas con los enlaces de subir_a_galeria
   ids_de_enlaces.py saca los ids de la galería de esos mismos enlaces
+  enlaces_de_log.py saca de los registros de la sesión los enlaces de subida aún vigentes, por nombre de pieza
+  carruseles/       carrusel.py (láminas 1080×1350 crema/dorado), datos.py (los 14 de la campaña web), subir_laminas.py
   galeria_ids.json  ids de la galería de D'CASA de las piezas comunes (logo, cierre, guirnalda, fondos, chispas…)
   kit/ fonts/       el kit de la dueña (logo transparente, fondo crema, Anton, Oswald, Inter) y Playfair + Dancing Script
-  ejemplos/         los diseños de la 6220 (V3, V4), la King 2002 (V5, V6) y la línea 1002 «costaba / te queda» (V7) como punto de partida
+  ejemplos/         los diseños de la 6220 (V3, V4), la King 2002 (V5, V6), la línea 1002 «costaba / te queda» (V7) y «Previsualiza tu cuarto» (antes y después, grabar_cuarto.js) como punto de partida
 plataforma/         grabar la plataforma real en un celular de prueba y armar los clips (Tour del sitio web y Puntos): base local, usuaria de ejemplo,
                     tomas (Playwright), chat Andrés simulado, componer.py (marco de celular + fondo), layout, subida. Guía en references/grabar-la-plataforma.md
 ```

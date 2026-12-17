@@ -111,8 +111,9 @@ class TestLaVentanaEnLaComputadora(VentanaNavegadorCase):
             if (a.nota.toLowerCase().includes('plantilla')) { throw new Error('La abierta no debía hablar de plantillas'); }
             const ficha = await revisarLaFicha('Ventana Cerrada', 'cerrada');
             if (ficha.nota !== 'Se puede mandar una plantilla oficial.') { throw new Error('La ficha dice: ' + JSON.stringify(ficha)); }
-            // solo informa: ningún botón para mandar plantillas (la tarjeta es un botón que abre el cliente, no cuenta)
-            if ([...document.querySelectorAll('.o_za button:not(.o_za_tarjeta)')].some((b) => texto(b).toLowerCase().includes('plantilla'))) { throw new Error('No debía haber un botón para mandar plantillas'); }
+            // la insignia solo informa; el botón «Plantilla» de la caja (2026-12-14) es el único que manda una
+            const botones = [...document.querySelectorAll('.o_za button:not(.o_za_tarjeta)')].filter((b) => texto(b).toLowerCase().includes('plantilla'));
+            if (botones.length !== 1 || !botones[0].classList.contains('o_za_plantilla_boton')) { throw new Error('Solo va el botón «Plantilla» de la caja: ' + botones.map(texto).join(' | ')); }
             sinErrores();
         """)
 

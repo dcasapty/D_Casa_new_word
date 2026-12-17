@@ -20,6 +20,7 @@ from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel_extra import AVISOS_DE_SUGERIR
 from odoo.addons.dcasa_sofia.models import redaccion as RR_IA
 from odoo.addons.dcasa_sofia.models import reglas as RS
+from odoo.exceptions import UserError
 
 from . import rafaga_reglas as RR
 
@@ -35,13 +36,23 @@ class ZaCasoSugerencias(models.Model):
     _inherit = 'dcasa.za.caso'
 
     @api.model
-    def za_sugerencias(self, caso_id):
+    def za_sugerencias(self, caso_id, tono=None):
         """Tres versiones (suave · medio · directo) del próximo mensaje para este cliente, en el modo Zona de Juan.
         Devuelve ``{ok, versiones: [{tono, texto}], avisos, modelo, causa}`` y, si no llegaron, ``ok=False`` con la
-        ``causa``, un ``aviso`` en español y ``reintentar``. No envía ni guarda nada; tampoco cambia el turno."""
+        ``causa``, un ``aviso`` en español y ``reintentar``. No envía ni guarda nada; tampoco cambia el turno.
+
+        ``tono`` (opcional; la fila «Sugerencias: Suave · Medio · Directo» de la pantalla): el que pidió la persona. La
+        versión de ese tono va PRIMERO y la respuesta lo repite en ``tono``; las otras dos vienen detrás para cambiar de
+        tono sin volver a llamar a Juan. Sin ``tono``, todo queda como antes (el orden de siempre y sin la llave)."""
+        if tono is not None and tono not in RR.TONOS:
+            raise UserError(self.env._('El tono tiene que ser uno de: %s.', ', '.join(RR.TONOS)))
         self._za_quien()
         caso = self._za_caso_para(caso_id)
-        return caso._za_versiones()
+        respuesta = caso._za_versiones()
+        if tono is not None:
+            respuesta['tono'] = tono
+            respuesta['versiones'] = sorted(respuesta['versiones'], key=lambda v: v['tono'] != tono)
+        return respuesta
 
     def _za_mensajes_para_sugerir(self):
         """Los mensajes que se le pasan al Worker: los del QR y, de contexto, los del oficial de los últimos 7 días,

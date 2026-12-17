@@ -23,9 +23,10 @@ class TestMenuEnvios(TransactionCase):
     def test_el_menu_envios_ya_no_dice_en_desarrollo(self):
         raiz = self.env.ref('dcasa_contabilidad.menu_envios_root')
         self.assertFalse(self.env.ref('dcasa_contabilidad.menu_envios_en_desarrollo').active)
-        hijos = raiz.child_id.sorted('sequence')
-        # Los seis de este módulo van primero; otros módulos (dcasa_choferes: «Entregas de los choferes» y «Choferes»)
-        # cuelgan sus menús después.
+        # Solo los menús de este módulo, en su orden: otros módulos cuelgan los suyos aquí (dcasa_choferes pone el
+        # «Tablero de entregas» antes, solo para Gerencia, y «Entregas de los choferes» y «Choferes» después).
+        hijos = raiz.child_id.sorted('sequence').filtered(
+            lambda m: m.get_external_id().get(m.id, '').startswith('dcasa_envios.'))
         self.assertEqual(hijos.mapped('name')[:6], ['Calculadora', 'Lugares', 'Tarifa', 'Promoción de envío',
                                                     'Envíos por pagar', 'Ajustes de envíos por pagar'])
         calculadora = self.env.ref('dcasa_envios.menu_envios_calculadora')

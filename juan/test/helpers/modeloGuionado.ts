@@ -1,5 +1,5 @@
 // Un modelo de IA de mentira que dice lo que el guion le manda, sin llamar a nadie.
-// Pasa por el bucle REAL del SDK (herramientas, hasta 6 pasos), así las pruebas ejercitan el mismo camino que producción.
+// Pasa por el bucle REAL del SDK (herramientas, hasta PASOS_MAXIMOS pasos), así las pruebas ejercitan el mismo camino que producción.
 import { MockLanguageModelV3 } from "ai/test";
 
 export interface LlamadaGuionada {

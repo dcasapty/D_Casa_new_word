@@ -348,7 +348,9 @@ class DcasaMiCuenta(models.AbstractModel):
     def _mc_entrega(pedido, por_pagar=False):
         """``por_pagar``: la compra todavía tiene saldo. El mueble no se entrega hasta pagarlo completo, así que aunque
         ya esté apartado en la bodega no se anuncia como listo."""
-        transportista = pedido.carrier_id.name if pedido.carrier_id else ''
+        # La opción escogida en palabras del cliente («A domicilio», «Retiro en sucursal de Ferguson»; website_dcasa y
+        # dcasa_ubicacion), no el nombre interno del método.
+        transportista = pedido._dcasa_entrega_como() if pedido.carrier_id else ''
         salidas = pedido.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
         entrega = {'estado': None, 'texto': '', 'como': transportista or TEXTO_COMO, 'transportista': transportista,
                    'envio': None, 'con_chofer': False}
@@ -484,6 +486,20 @@ class DcasaMiCuenta(models.AbstractModel):
             return ''
         return pedido._dcasa_plazo_entrega_texto()
 
+    @staticmethod
+    def _mc_pagado_en_linea(pedido):
+        """¿El pedido ya está pagado completo en línea (Tilopay, Yappy…) aunque todavía no tenga factura? Una compra
+        web pagada no es un apartado: no se le dice «pasa a pagarlo» (2026-12-14). Nunca falla."""
+        try:
+            pagos = pedido.sudo().transaction_ids.filtered(lambda t: t.state in ('done', 'authorized'))
+            if not pagos:
+                return False
+            moneda = pedido.currency_id
+            return moneda.compare_amounts(sum(pagos.mapped('amount')), pedido.amount_total) >= 0
+        except Exception:  # noqa: BLE001 - la pantalla de Mi cuenta no se cae por esto
+            _logger.warning('No se pudo revisar el pago en línea del pedido.', exc_info=True)
+            return False
+
     def _mc_resumen_pedido(self, pedido, website, tienda=False, entregas=None):
         """Todo lo que la pantalla dice de un pedido. ``tienda``: entró con la cuenta de la tienda (puede bajar PDF).
         ``entregas``: lo que ya leyó ``_mc_entregas_de`` para varios pedidos (si no, se lee aquí)."""
@@ -497,7 +513,9 @@ class DcasaMiCuenta(models.AbstractModel):
         envio = self._mc_envio(pedido, entrega, por_pagar, entregas)
         if envio:
             entrega = self._mc_entrega_con_envio(entrega, envio)
-        apartado = pedido.dcasa_apartado_vence if pedido.state in ('sent', 'sale') and not facturas else False
+        pagado_en_linea = not facturas and self._mc_pagado_en_linea(pedido)
+        apartado = (pedido.dcasa_apartado_vence if pedido.state in ('sent', 'sale') and not facturas
+                    and not pagado_en_linea else False)
         mensaje = ''
         tono = 'neutro'
         if pedido.state == 'cancel':
@@ -519,6 +537,8 @@ class DcasaMiCuenta(models.AbstractModel):
             grupo, etiqueta, tono = de_entrega
         elif pago:
             grupo, etiqueta, tono = 'ya', 'Pagada', 'ok'
+        elif pagado_en_linea:
+            grupo, etiqueta, tono = 'por_entregar', 'Pagada', 'ok'
         else:
             grupo, etiqueta = 'por_entregar', 'Confirmada'
         pasos = self._mc_pasos(pago, entrega) if pedido.state == 'sale' else []
@@ -559,6 +579,9 @@ class DcasaMiCuenta(models.AbstractModel):
             'whatsapp_entrega': self._mc_whatsapp(
                 website, f"Hola D'CASA, no pudieron entregar mi compra {pedido.name}. ¿Cómo la coordinamos?")
             if envio and envio['hay_que_escribir'] else '',
+            # Compra web ya pagada: «Coordinar mi entrega (o retiro) por WhatsApp» (website_dcasa), hasta entregarla.
+            'coordinar': pedido._dcasa_coordinar_entrega()
+            if entrega['estado'] != 'entregado' and not (envio and envio['hay_que_escribir']) else {},
             'pdf': '',
             'pdf_facturas': [],
         }
@@ -617,6 +640,7 @@ class DcasaMiCuenta(models.AbstractModel):
             'whatsapp': self._mc_whatsapp(website, f"Hola D'CASA, tengo una pregunta sobre mi factura {factura.name}"),
             'whatsapp_factura': self._mc_whatsapp(website, f"Hola D'CASA, necesito mi factura {factura.name}"),
             'whatsapp_entrega': '',
+            'coordinar': {},
             'pdf': '',
             'pdf_facturas': [{'nombre': factura.name,
                               'url': f'/my/invoices/{factura.id}?report_type=pdf&download=true'}] if tienda else [],

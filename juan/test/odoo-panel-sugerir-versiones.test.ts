@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CONFIG_POR_DEFECTO, normalizarConfig, type Config } from "../src/config";
 import type { Env } from "../src/env";
 import { BLOQUE_ZONA_BORRADOR } from "../src/dcasa/prompt-zona";
-import { TONOS, manejarSugerir, promptDelBorrador, separarVersiones, sugerir, transcripcion, validarPeticion, type DepsSugerir, type PeticionSugerir } from "../src/odoo-panel-sugerir";
+import { BLOQUE_PRIMER_MENSAJE, TONOS, manejarSugerir, promptDelBorrador, separarVersiones, sugerir, transcripcion, validarPeticion, type DepsSugerir, type PeticionSugerir } from "../src/odoo-panel-sugerir";
 import { modeloGuionado, type PasoDelGuion } from "./helpers/modeloGuionado";
 import { OdooFalso } from "./helpers/odooFalso";
 
@@ -367,5 +367,36 @@ describe("por HTTP", () => {
     expect(j.versiones).toHaveLength(3);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(m.guion.prompts()[0]).toContain("<modo_zona>");
+  });
+});
+
+describe("el primer mensaje de seguimiento (envío masivo de la Zona, 2026-12-14): cálido, concreto y con una sola pregunta", () => {
+  it("`primer_mensaje` solo vale con true", () => {
+    expect((validarPeticion(peticion()) as PeticionSugerir).primerMensaje).toBeUndefined();
+    expect((validarPeticion(peticion({ primer_mensaje: true })) as PeticionSugerir).primerMensaje).toBe(true);
+    for (const raro of ["true", 1, null, {}]) expect((validarPeticion(peticion({ primer_mensaje: raro })) as PeticionSugerir).primerMensaje, String(raro)).toBeUndefined();
+  });
+
+  it("con él, el prompt pide saludo con su nombre de verdad, lo que preguntó en concreto y UNA pregunta, sin presión ni cifras", () => {
+    const cfg = normalizarConfig(CONFIG_POR_DEFECTO);
+    const con = promptDelBorrador(cfg, validarPeticion(peticion({ zona: ZONA, versiones: true, primer_mensaje: true })) as PeticionSugerir);
+    const sin = promptDelBorrador(cfg, validarPeticion(peticion({ zona: ZONA, versiones: true })) as PeticionSugerir);
+    expect(con).toContain("<primer_mensaje>");
+    expect(sin).not.toContain("<primer_mensaje>");
+    expect(BLOQUE_PRIMER_MENSAJE).toContain("con su nombre de pila si el contexto lo trae y parece un nombre de verdad");
+    expect(BLOQUE_PRIMER_MENSAJE).toContain("nombra en concreto lo que preguntó o le interesó");
+    expect(BLOQUE_PRIMER_MENSAJE).toContain("UNA sola pregunta");
+    expect(BLOQUE_PRIMER_MENSAJE).toContain("sin «remate»");
+    expect(BLOQUE_PRIMER_MENSAJE).toContain("sin precios ni ofertas que no traiga una herramienta");
+    expect(BLOQUE_PRIMER_MENSAJE).toContain("Nunca voseo");
+    // Va antes del formato de las versiones (que siempre cierra el prompt) y no trae ninguna cifra de negocio.
+    expect(con.indexOf("<primer_mensaje>")).toBeLessThan(con.indexOf("<formato_de_versiones>"));
+    expect(BLOQUE_PRIMER_MENSAJE).not.toMatch(/\$\s?\d|\d\s?%/);
+  });
+
+  it("le llega al modelo cuando Odoo lo pide", async () => {
+    const m = montar();
+    await m.pedir(peticion({ zona: ZONA, primer_mensaje: true }));
+    expect(m.guion.prompts()[0]).toContain("<primer_mensaje>");
   });
 });

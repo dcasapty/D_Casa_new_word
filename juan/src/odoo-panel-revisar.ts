@@ -24,6 +24,7 @@
 //
 // Nunca se registra el texto, ni teléfonos, ni lo quitado: lo único que queda en el registro es que falló una revisión y de qué tipo de error.
 
+import { corregirVoseo } from "./dcasa/voseo";
 import { TODOS_LOS_CANALES, type CanalId } from "./canales/tipos";
 import type { Config } from "./config";
 import type { Env } from "./env";
@@ -146,6 +147,8 @@ function contextoDeRevision(p: PeticionRevisar, cfg: Config, urlSitio?: string):
     textoDelPrompt: p.zona ? promptParaFugasZona(cfg) : promptParaFugas(cfg),
     // Una persona puede decir «soy vendedora de D'CASA»; una IA nunca dice que es una persona.
     escribePersona: p.autor === "persona",
+    // Una persona puede decir «reviso la ficha y te cuento»; un modelo que narra lo que hace no contesta (2026-12-15).
+    escritoAMano: p.autor === "persona",
     // Lo que se escribe en la Zona de Ataque (la llave `zona`) conserva sus emojis; sin la llave rige la voz de siempre, sin ellos.
     emojisOk: p.zona !== null,
     // Lo escrito a mano SIEMPRE pasa por las reglas estrictas de la Zona (A4); sin `zona` el tope de descuento es «ninguno».
@@ -229,6 +232,7 @@ export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: 
   if (sinTrucos !== p.texto) avisos.push("Quité caracteres ocultos o parecidos a otras letras: el texto se escribe con letras normales.");
   if (soloEspacios(forma) !== soloEspacios(sinTrucos)) avisos.push(ctx.emojisOk ? "Arreglé la forma: la marca no usa signos dobles ni formato de documento." : "Arreglé la forma: la marca no usa emojis, signos dobles ni formato de documento.");
   if (r.texto && r.graves.length === 0 && soloEspacios(asegurarItbms(forma, ctx.preciosProducto)) !== soloEspacios(forma)) avisos.push("Agregué «+ ITBMS» a un precio que no lo tenía.");
+  if (r.texto && corregirVoseo(forma) !== forma) avisos.push("Cambié el voseo por tuteo (quieres, tienes, puedes): la marca tutea como en Panamá.");
   const sinItbms = r.texto ? avisoDePrecioSinItbms(r.texto, p.preciosOk) : null;
   if (sinItbms) avisos.push(sinItbms);
   if (!r.texto) avisos.push("No quedó nada que enviar: escríbelo de nuevo sin eso.");

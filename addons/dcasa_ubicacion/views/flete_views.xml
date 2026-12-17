@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La opción «Lo retiras en una sucursal de Ferguson» (el dueño, 2026-12-15; models/flete.py): junto al plazo de la
+         entrega a domicilio, en Ajustes › Sitio web. De fábrica $5.00, sus textos cortos y lo que Ferguson no lleva. -->
+    <record id="res_config_settings_view_form_flete" model="ir.ui.view">
+        <field name="name">res.config.settings.form.dcasa.flete</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="website_dcasa.res_config_settings_view_form_dcasa"/>
+        <field name="arch" type="xml">
+            <xpath expr="//setting[@id='dcasa_plazo_entrega']" position="after">
+                <setting id="dcasa_flete_transporte" string="Ferguson: lo retiras en su sucursal"
+                         help="Una de las dos entregas de la tienda web. Cobra este flete para llevar el pedido de la tienda a Ferguson; Ferguson NO lo lleva a la casa: el cliente lo retira en su sucursal y le paga su envío al retirar. Nunca reemplaza «Te lo llevamos a tu casa». En 0 la opción no sale. A Darién, nunca.">
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span>Flete a Ferguson, USD</span><field name="dcasa_flete_transporte" class="o_dcasa_flete_monto"/>
+                    </div>
+                    <div class="mt-2 text-muted">No sale si el carrito lleva (Ferguson no lo lleva por el tamaño):</div>
+                    <div class="d-flex align-items-baseline gap-2 mt-1">
+                        <field name="dcasa_ferguson_sin_colchon"/><label for="dcasa_ferguson_sin_colchon" class="o_light_label"/>
+                    </div>
+                    <div class="row mt-1"><label class="col-lg-4 o_light_label" for="dcasa_ferguson_categ_excluidas_ids" string="Ni de estas categorías"/>
+                        <field name="dcasa_ferguson_categ_excluidas_ids" widget="many2many_tags" class="col-lg-8" options="{'no_create': True}"/></div>
+                    <div class="mt-2 text-muted">Los textos cortos (vacío = no sale; la casilla es obligatoria y, vacía, sale la de fábrica). No pongas lo que cobra Ferguson: se lee como nuestro precio.</div>
+                    <div class="row mt-1"><label class="col-lg-4 o_light_label" for="dcasa_flete_texto_que" string="«$5: …»"/><field name="dcasa_flete_texto_que" class="col-lg-8"/></div>
+                    <div class="row"><label class="col-lg-4 o_light_label" for="dcasa_flete_texto_transporte" string="No lo lleva a la casa"/><field name="dcasa_flete_texto_transporte" class="col-lg-8"/></div>
+                    <div class="row"><label class="col-lg-4 o_light_label" for="dcasa_flete_texto_antes" string="Antes de las 12 m."/><field name="dcasa_flete_texto_antes" class="col-lg-8"/></div>
+                    <div class="row"><label class="col-lg-4 o_light_label" for="dcasa_flete_texto_despues" string="Después de las 12 m."/><field name="dcasa_flete_texto_despues" class="col-lg-8"/></div>
+                    <div class="row"><label class="col-lg-4 o_light_label" for="dcasa_flete_texto_casilla" string="Casilla obligatoria"/><field name="dcasa_flete_texto_casilla" class="col-lg-8"/></div>
+                    <div class="row"><label class="col-lg-4 o_light_label" for="dcasa_flete_texto_resumen" string="Pago y correo"/><field name="dcasa_flete_texto_resumen" class="col-lg-8"/></div>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Para el equipo: qué entrega escogió el cliente (a domicilio, Ferguson o retiro en tienda) y cuándo marcó la
+         casilla de Ferguson (models/flete.py). -->
+    <record id="view_order_form_flete" model="ir.ui.view">
+        <field name="name">sale.order.form.dcasa.flete</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_shipping_id']" position="after">
+                <field name="dcasa_entrega_opcion" invisible="not dcasa_entrega_opcion" class="fw-bold"/>
+                <field name="dcasa_flete_aceptado" invisible="not dcasa_flete_aceptado"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- El pago (/shop/payment) y la confirmación (/shop/confirmation): bajo la tarjeta de la dirección, la entrega que
+         escogió («A domicilio» o «Retiro en sucursal de Ferguson», con el flete y que Ferguson no lo lleva a la casa). -->
+    <template id="flete_bajo_la_direccion" inherit_id="website_sale.address_on_checkout" name="Entrega escogida: bajo la dirección en el pago y la confirmación">
+        <xpath expr="//div[hasclass('card')]" position="after">
+            <t t-set="dcasa_flete_orden" t-value="order and order._dcasa_flete_texto_compra(con_titulo=False)"/>
+            <div t-if="dcasa_flete_orden" class="o_dcasa_flete_caja" role="note" aria-label="La entrega que escogiste">
+                <i t-attf-class="fa {{'fa-home' if order._dcasa_entrega_opcion() == 'domicilio' else 'fa-road'}}" aria-hidden="true"/>
+                <div>
+                    <p class="o_dcasa_flete_titulo" t-esc="order._dcasa_flete_titulo_compra()"/>
+                    <p class="o_dcasa_flete_texto" t-out="dcasa_flete_orden"/>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>

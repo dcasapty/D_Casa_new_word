@@ -16,7 +16,7 @@ const SECRETO_IG = "secreto-de-la-app-de-instagram-abcdef0123";
 const CUENTA = "17841400000000001";
 const CLIENTE = "1234567890123456";
 const CONV = `instagram:${CLIENTE}`;
-const RESPUESTA_IA = "¡Hola Ana! Sí, tenemos sofás. ¿Para qué espacio lo buscas?";
+const RESPUESTA_IA = "¡Hola Ana! Te ayudo con los sofás. ¿Para qué espacio lo buscas?";
 let vez = 0;
 
 interface Salida {

@@ -50,4 +50,12 @@
                                     (4, ref('dcasa_zona_ataque.group_za_persona')),
                                     (4, ref('stock.group_stock_manager'))]"/>
     </record>
+
+    <!-- El tablero de entregas (una foto de cómo van): de las empresas del usuario. Solo lo leen Gerencia, los
+         administradores, la persona de la Zona y la jefatura de Inventario (ACL); nadie lo escribe por RPC. -->
+    <record id="regla_chofer_tablero_empresa" model="ir.rule">
+        <field name="name">Tablero de entregas: de las empresas del usuario</field>
+        <field name="model_id" ref="model_dcasa_chofer_tablero"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

@@ -20,6 +20,7 @@ from odoo.exceptions import UserError
 from . import adjuntos as A
 from . import horario as H
 from . import publico as P
+from . import ritmo_qr as RQ
 from .conversacion_panel import _entero
 from .mensaje import adjunto_como_dict
 
@@ -309,7 +310,9 @@ class DcasaConversacionCatalogo(models.Model):
             'res_model': self._name, 'res_id': conv.id, 'public': False})
         if texto is None:
             texto = self.env._('Aquí tienes tu cotización %s. Los precios son más ITBMS.', orden.name)
-        resultado = self.enviar_respuesta(conv.id, texto, [adjunto.id], tomar_de=tomar_de)
+        # La cotización que pidió el cliente: cuenta para el ritmo del QR, pero en un chat vivo no espera.
+        resultado = self.with_context(**RQ.con_material()).enviar_respuesta(conv.id, texto, [adjunto.id],
+                                                                            tomar_de=tomar_de)
         if orden.state == 'draft':
             orden.action_quotation_sent()
         orden.message_post(body=self.env._('Enviada en PDF por %(quien)s por %(canal)s.', quien=self.env.user.name,

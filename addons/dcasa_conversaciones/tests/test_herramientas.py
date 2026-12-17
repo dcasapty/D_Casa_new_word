@@ -306,7 +306,11 @@ class TestLoQueSeVendeSinPublicar(HerramientasCase):
                 datos = self.salida('buscar_productos', {'consulta': consulta})
                 self.assertEqual((datos['encontrados'], datos['productos'], datos['estado']),
                                  (0, [], 'no_lo_manejamos'))
-                self.assertIn('puedes decirle que eso no lo manejamos', datos['nota'])
+                # Ni aun así se niega a la primera (2026-12-14): otra búsqueda con un sinónimo o por categoría, y si
+                # tampoco sale, «no lo encontré en el catálogo» y una persona del equipo.
+                self.assertIn('búscalo otra vez con un sinónimo', datos['nota'])
+                self.assertIn('no lo encontraste en el catálogo', datos['nota'])
+                self.assertNotIn('no lo manejamos', datos['nota'])
                 self.assertNotIn('sin_publicar', datos)
 
     def test_varias_palabras_que_no_van_juntas_piden_buscar_de_nuevo_y_no_niegan(self):
@@ -317,7 +321,7 @@ class TestLoQueSeVendeSinPublicar(HerramientasCase):
                 self.assertEqual((datos['encontrados'], datos['estado']), (0, 'busca_de_nuevo'))
                 self.assertIn(f'«{consulta.split()[0]}»', datos['nota'])
                 self.assertIn('no le digas al cliente que no lo manejamos', datos['nota'])
-                self.assertNotIn('puedes decirle que eso no lo manejamos', datos['nota'])
+                self.assertNotIn('no lo encontraste en el catálogo', datos['nota'])
 
     def test_un_codigo_que_no_aparece_no_es_no_lo_manejamos(self):
         """Puede venir mal copiado de una foto: se pide el nombre o una foto, no se niega."""
@@ -869,6 +873,16 @@ class TestConocimientoYAprendizaje(HerramientasCase):
         # una vendedora (decisión de la dueña, 2026-10-16).
         self.assertIn('explica solo lo que diga aquí', datos['nota'])
         self.assertIn('los confirma una vendedora', datos['nota'])
+
+    def test_cada_nota_trae_su_id_y_queda_en_el_registro(self):
+        """Auditoría (2026-12-14): qué notas le llegaron a Juan, por su id, sin lo que preguntó el cliente."""
+        nota = self.env['dcasa.conocimiento'].create({'titulo': 'Zzauditoria de notas', 'contenido': 'zzauditoria'})
+        with self.assertLogs('odoo.addons.dcasa_conversaciones.models.herramientas_juan', 'INFO') as registro:
+            datos = self.salida('buscar_conocimiento', {'consulta': 'zzauditoria'})
+        self.assertEqual(datos['resultados'][0]['id'], nota.id)
+        linea = '\n'.join(registro.output)
+        self.assertIn(f'notas {nota.id}', linea)
+        self.assertNotIn('zzauditoria', linea, 'lo que preguntó no queda en el registro')
 
     def test_las_reglas_de_socios_salen_de_puntos_json(self):
         datos = self.salida('buscar_conocimiento', {'consulta': 'puntos y premios'})

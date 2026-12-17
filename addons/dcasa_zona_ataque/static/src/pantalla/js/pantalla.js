@@ -3,8 +3,9 @@
  * computadora y en el celular. Acción de cliente OWL (ver ``static/src/README_pantalla.md`` para la arquitectura y para
  * enchufar funciones nuevas).
  *
- *  - Arriba: la marca, las cifras de hoy y el botón rojo. Debajo, la barra de funciones (solo las que el servidor ya
- *    tiene) y el cuerpo: la cola a la izquierda y el cliente abierto a la derecha (en el celular, una cosa a la vez).
+ *  - Arriba: la marca, las cifras de hoy y el botón rojo. Debajo, una sola fila fina con las funciones (solo las que el
+ *    servidor ya tiene; «Ráfaga» y «Lote de hoy» dentro de «Más ▾») y la etiqueta chica del lote, y el cuerpo: la cola a
+ *    la izquierda y el cliente abierto a la derecha (en el celular, una cosa a la vez). Rediseño de Avalon, 2026-12-14.
  *  - Se mantiene al día sola (cola cada 20 s con la pestaña a la vista) y avisa cuando un cliente contesta: sube al tope,
  *    suena (si la persona lo dejó encendido y ya tocó la pantalla) y el número queda en el título de la pestaña.
  */
@@ -33,29 +34,80 @@ function esEstrecha() {
     }
 }
 
-/** La barra de funciones: pestañas y botones de lo que ya existe en el servidor. Sin ninguna, no se ve. */
+/** La etiqueta chica del lote de hoy («⚠ Lote: 12 (por aprobar)»): un toque abre la función «Lote de hoy». */
+export class ZaChipLote extends Component {
+    static template = "dcasa_zona_ataque.ChipLote";
+    static props = [];
+
+    setup() {
+        this.za = useState(useEnv().za);
+    }
+
+    get banner() {
+        return this.za.bannerLote || { titulo: "", detalle: "", corto: "", aviso: false };
+    }
+
+    abrir() {
+        this.za.abrirPanel("lote");
+    }
+}
+
+/**
+ * La barra de funciones, en una fila: pestañas y botones de lo que ya existe en el servidor. Las funciones con
+ * ``mas: true`` («Ráfaga», «Lote de hoy») van dentro de «Más ▾». Sin ninguna función, no se ve.
+ */
 export class ZaBarra extends Component {
     static template = "dcasa_zona_ataque.Barra";
+    static components = { ZaChipLote };
     static props = ["*"];
 
     setup() {
         this.za = useState(this.env.za);
+        this.state = useState({ mas: false });
     }
 
     get pestanas() {
         return this.za.funcionesEn("pestana");
     }
 
+    /** Los atajos que se ven en la fila. */
     get botones() {
-        return this.za.funcionesEn("barra");
+        return this.za.funcionesEn("barra").filter((f) => !f.mas);
+    }
+
+    /** Los que van dentro de «Más ▾». */
+    get enMas() {
+        return this.za.funcionesEn("barra").filter((f) => f.mas);
+    }
+
+    /** «Más» queda marcado mientras está abierta una función de las suyas. */
+    get masActivo() {
+        return this.enMas.some((f) => f.id === this.za.panel);
     }
 
     get hay() {
-        return this.pestanas.length + this.botones.length > 0;
+        return this.pestanas.length + this.za.funcionesEn("barra").length > 0;
     }
 
     abrirBoton(funcion) {
+        this.state.mas = false;
         this.za.abrirPanel(this.za.panel === funcion.id ? null : funcion.id);
+    }
+
+    alternarMas() {
+        this.state.mas = !this.state.mas;
+    }
+
+    cerrarMas() {
+        this.state.mas = false;
+    }
+
+    /** Escape cierra el menú. */
+    alTeclear(ev) {
+        if (ev.key === "Escape" && this.state.mas) {
+            ev.stopPropagation();
+            this.state.mas = false;
+        }
     }
 }
 
@@ -128,24 +180,6 @@ export class ZaNavInferior extends Component {
     }
 }
 
-/** El aviso de la lista de hoy («Sofía armó el lote de hoy: 12 clientes»): un toque abre la función «Lote de hoy». */
-export class ZaBannerLote extends Component {
-    static template = "dcasa_zona_ataque.BannerLote";
-    static props = [];
-
-    setup() {
-        this.za = useState(useEnv().za);
-    }
-
-    get banner() {
-        return this.za.bannerLote || { titulo: "", detalle: "" };
-    }
-
-    abrir() {
-        this.za.abrirPanel("lote");
-    }
-}
-
 /** La pestaña elegida (p. ej. «Resultados»): su componente ocupa el cuerpo. */
 export class ZaPestana extends Component {
     static template = "dcasa_zona_ataque.Pestana";
@@ -167,7 +201,7 @@ export class ZaPestana extends Component {
 export class ZaPantalla extends Component {
     static template = "dcasa_zona_ataque.Pantalla";
     static components = {
-        ZaEncabezado, ZaAvisoDePausa, ZaAvisoDeBloqueo, ZaAvisoPuesta, ZaBarra, ZaBannerLote, ZaCola, ZaDetalle, ZaNavInferior,
+        ZaEncabezado, ZaAvisoDePausa, ZaAvisoDeBloqueo, ZaAvisoPuesta, ZaBarra, ZaChipLote, ZaCola, ZaDetalle, ZaNavInferior,
         ZaPanelDeFuncion, ZaPestana,
     };
     static props = ["*"];

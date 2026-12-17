@@ -69,21 +69,6 @@
         animation-name: o_za_entra_modal;
     }
 
-    // --- El aviso de la lista de hoy ----------------------------------------------------------------------------------
-    .o_za_banner_lote {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px 14px;
-        padding: 8px 24px;
-        border-bottom: 1px solid var(--za-azul-borde);
-        background: var(--za-azul-100);
-        color: var(--za-azul-fuerte);
-        .o_za_banner_icono { font-size: 1.3rem; }
-        .o_za_banner_texto { flex: 1 1 14rem; min-width: 0; font-size: 0.95rem; }
-        .o_za_banner_boton { flex: 0 0 auto; }
-    }
-
     // --- El cliente abierto con una función al lado del chat ------------------------------------------------------
     // El detalle es una fila: la columna del cliente (su ficha, el chat y la caja) y, si hay una, la función del caso.
     .o_za_detalle { flex-direction: row; }
@@ -101,6 +86,13 @@
 
     // --- Sugerir: tres versiones ------------------------------------------------------------------------------------
     .o_za_versiones .o_za_cargando { margin: 4px 0; }
+    // Desde la fila «Sugerencias» (un tono): solo una línea; la versión ya está en la caja.
+    .o_za_versiones.o_compacto {
+        .o_za_cargando, .o_za_ayuda { margin: 0; }
+        .o_za_versiones_compacta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; .fa { color: var(--za-azul); } }
+        .o_za_versiones_cerrar { margin-left: auto; min-height: 32px; }
+    }
+    .o_za_funcion_caja:has(.o_za_versiones.o_compacto) { padding-top: 6px; padding-bottom: 6px; }
     .o_za_chips_versiones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
     .o_za_version {
         display: flex;
@@ -461,6 +453,84 @@
     .o_za_mr_dia_barra { display: block; width: 100%; max-width: 22px; border-radius: 3px 3px 0 0; background: var(--za-relleno); }
     .o_za_mr_dia_nombre { margin-top: 2px; font-size: 0.62rem; color: var(--za-tinta-2); white-space: nowrap; }
 
+    // --- «Plantilla» del WhatsApp oficial (la lista chica de las aprobadas, su muestra y «Mandar plantilla») -------------
+    // Plano y en azul: la opción elegida lleva borde azul y el fondo azul claro; el amarillo no se usa (todo va sobre claro).
+    .o_za_plantilla_seccion { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; }
+    .o_za_plantilla_motivo {
+        margin-top: 8px;
+        border: 1px solid var(--za-azul-borde);
+        border-radius: var(--za-radio-chico);
+        padding: 8px 12px;
+        background: var(--za-azul-suave);
+        color: var(--za-azul-fuerte);
+        font-size: 0.88rem;
+    }
+    .o_za_plantilla_lista { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .o_za_plantilla_opcion {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        padding: 6px 12px;
+        background: var(--za-superficie);
+        color: var(--za-tinta);
+        font-size: 0.88rem;
+        text-align: left;
+        &:hover { border-color: var(--za-azul); background: var(--za-azul-suave); }
+        &.o_activa { border-color: var(--za-azul); background: var(--za-azul-100); color: var(--za-azul-fuerte); font-weight: 600; }
+    }
+    .o_za_plantilla_marca { border-radius: 999px; padding: 0 8px; background: var(--za-perla); color: var(--za-tinta-2); font-size: 0.7rem; font-weight: 600; }
+    .o_za_plantilla_producto { margin-top: 10px; }
+    .o_za_plantilla_fila { display: flex; gap: 8px; .form-control { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 1rem; } .o_za_plantilla_buscar { flex: 0 0 auto; } }
+    .o_za_plantilla_sugeridos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .o_za_plantilla_chip {
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: 999px;
+        padding: 2px 10px;
+        background: var(--za-superficie);
+        color: var(--za-tinta);
+        font-size: 0.8rem;
+        &.o_activa { border-color: var(--za-azul); color: var(--za-azul-fuerte); background: var(--za-azul-100); }
+    }
+    .o_za_plantilla_resultados {
+        margin-top: 6px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-superficie);
+        li + li { border-top: 1px solid var(--za-linea); }
+    }
+    .o_za_plantilla_resultado {
+        display: flex;
+        width: 100%;
+        min-height: 44px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border: 0;
+        padding: 6px 12px;
+        background: transparent;
+        color: var(--za-tinta);
+        text-align: left;
+        small { flex: 0 0 auto; color: var(--za-tinta-2); }
+        &:hover { background: var(--za-azul-suave); }
+    }
+    .o_za_plantilla_titulo_muestra { margin-top: 10px; }
+    // «Mandar plantilla» siempre a la vista aunque la lista baje por dentro.
+    .o_za_plantilla .o_za_form_botones { position: sticky; bottom: -12px; margin-bottom: -12px; padding: 8px 0 12px; background: var(--za-fondo); }
+    .o_za_plantilla_muestra {
+        border: 1px solid var(--za-linea);
+        border-left: 3px solid var(--za-azul);
+        border-radius: var(--za-radio-chico);
+        padding: 8px 12px;
+        background: var(--za-superficie);
+        color: var(--za-tinta);
+        font-size: 0.92rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
     // --- El celular: las funciones a pantalla completa, una cosa a la vez ------------------------------------------------
     &.o_estrecha {
         .o_za_panel_modal { top: 0; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: none; transform: none; border: 0; border-radius: 0; animation-name: o_za_entra; .o_za_panel_cuerpo { flex: 1 1 0; } }
@@ -479,6 +549,7 @@
             .o_za_cv_volver { display: inline-flex; }
             .o_za_cv_x { display: none; }
         }
+        .o_za_plantilla_seccion { max-height: 60vh; }
         // «Sugerir» en el celular: solo los tres nombres (el texto queda en la caja al tocar); así el chat no se tapa.
         .o_za_chips_versiones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
         .o_za_version { align-items: center; justify-content: center; min-height: 44px; text-align: center; }
@@ -511,3 +582,4 @@
     from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); }
     to { opacity: 1; transform: translate(-50%, -50%); }
 }
+.o_za.o_estrecha .o_za_versiones_cerrar { min-height: 44px; }
