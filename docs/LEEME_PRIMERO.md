@@ -130,6 +130,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-17 (noche, 23:30 UTC): ENTREGA DE LA ZONA EN PRODUCCIÓN `01c18e745ce8` (PR #167, squash `88545fc4`, Desplegar 50179904186, Juan 50182583133)
+
+- **Qué subió:** las respuestas a plantillas oficiales se quedan en la Zona con su persona (hoy Hillary); Juan no contesta salvo «devolver al asistente» o el interruptor de Gerencia «Juan contesta las respuestas a las plantillas» (apagado). Los filtros «respondieron» y «esperan persona» las cuentan. La Zona escribe por el chat oficial con la ventana de 24 h abierta. La plantilla acepta códigos de modelo («6220») sin dejar pasar precios. Avisos al instante por Telegram (venta web, pago, cliente de la Zona contestó; 🔴 si urgente), cada uno con su interruptor en Ajustes de la Zona.
+- **Prueba:** CI 50138256413 completo en verde (Odoo, integración, imagen, simulacro, staging y Juan); staging y producción respondieron 200 en las páginas de humo.
+- **Pendiente:** confirmar que Hillary vinculó su Telegram (Brian › Telegram); el bot de Stacy (@Stacy_IA_bot) con botones queda para otra entrega y necesita que el dueño guarde la llave como secreto (nunca en el chat); el aviso de la Zona aún no trae botón «Atender»; una respuesta por el oficial no mueve la etapa del caso a «respondió».
+
 ### 2026-12-15 (noche): S03468 y las dos entregas de la tienda web — rama `mida/flete-ferguson` (NO desplegada, sin PR)
 - **El caso:** S03468 (San Francisco, ciudad de Panamá, 40.6 km; la tabla aprobada da $45) pagó solo $5 de flete. **La causa:**
   toda entrega a domicilio web sin precio de la tabla caía al flete. Dos caminos: (1) dirección escrita o punto sin
