@@ -161,16 +161,22 @@ class TestEnviarCotizacion(PagosCase):
             self.za.za_enviar_cotizacion(caso.id)
         self.assertFalse(self.envios())
 
-    def test_si_volvio_por_el_oficial_la_zona_no_escribe(self):
+    def test_si_volvio_por_el_oficial_la_cotizacion_sale_por_ahi(self):
+        """2026-12-17: con la ventana de 24 horas abierta, el material de cierre sale por el oficial (con el permiso de
+        la Zona y la guardia de salida), no por el QR."""
         partner, conv, _l, caso = self.caso_de_persona()
         self.cotizada(caso)
         self.za.za_enviar_cotizacion(caso.id)
         self.del_cliente(conv, 'Hola, estoy por aquí otra vez', minutos=5)
         self.env.invalidate_all()
         enviados = len(self.envios())
-        with self.assertRaisesRegex(UserError, 'oficial'):
-            self.za.za_enviar_cotizacion(caso.id, texto='Otro mensaje distinto')
-        self.assertEqual(len(self.envios()), enviados)
+        resultado = self.za.za_enviar_cotizacion(caso.id, texto='Otro mensaje distinto')
+        self.assertEqual(resultado['conversacion_id'], conv.id)
+        self.assertEqual(len(self.envios()), enviados + 1)
+        self.assertEqual(self.envios()[-1]['canal'], 'whatsapp_cloud')
+        mensaje = self.env['dcasa.mensaje'].sudo().browse(resultado['mensaje']['id'])
+        self.assertTrue(mensaje.adjunto_ids, 'con su PDF')
+        self.assertTrue(mensaje.dcasa_za_oculto, 'ventas no lo ve')
 
     def test_el_candado_de_turno_y_el_pdf_que_no_se_puede_armar(self):
         _p, _c, _l, caso = self.caso_de_persona()

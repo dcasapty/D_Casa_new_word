@@ -1,8 +1,9 @@
 """Un cliente en la cola de la Zona de Ataque (docs/ZONA_DE_ATAQUE.md).
 
 Lo pasa Sofía solo (el cliente venía por el WhatsApp oficial, ya pasaron 24 horas de verdad y la Zona lo puede cerrar) o
-lo registra la propia persona (un cliente que consiguió ella). La Zona SOLO escribe por el número del QR, nunca por el
-WhatsApp oficial, y solo a quien Sofía le pasó. La vendedora que tenía al cliente no se entera de que existe una Zona:
+lo registra la propia persona (un cliente que consiguió ella). La Zona escribe por el número del QR y, si el cliente le
+contesta por el WhatsApp oficial, también por ahí mientras la ventana de 24 horas esté abierta (2026-12-17); solo a
+quien Sofía le pasó. La vendedora que tenía al cliente no se entera de que existe una Zona:
 ve su chat congelado hasta el día del pase y nada de lo posterior (ver ``conversacion.py`` y las reglas de registro).
 
 * Un solo caso ABIERTO por cliente y por oportunidad (restricción única en la base).
@@ -18,6 +19,7 @@ from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import horario as H
+from odoo.addons.dcasa_conversaciones.models import plantilla_meta as PM
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.models.res_partner import ResPartner
 from odoo.exceptions import UserError
@@ -29,6 +31,7 @@ from .ajustes import es_agente, es_persona
 _logger = logging.getLogger(__name__)
 
 CANAL_QR = Q.CANAL_QR
+CANAL_OFICIAL = PM.CANAL_OFICIAL   # el WhatsApp oficial (API de Meta)
 MOTIVO_EN_EL_LIBRO = 'zona'   # el motivo del libro de primeros mensajes (dcasa.primer.contacto)
 # Lo que la cola lee de cada cotización o apartado: solo estas columnas se traen de la base al buscarlas.
 # La regla de «ya compró» que ``_za_precargar_la_pagina`` repite de golpe; si alguien la reemplaza, no se usa el atajo.
@@ -95,8 +98,8 @@ class ZaCaso(models.Model):
     proximo_paso_fecha = fields.Datetime('Para cuándo')
     volvio_oficial_en = fields.Datetime(
         'Volvió por el oficial', readonly=True,
-        help='El cliente volvió a escribir por el WhatsApp oficial después del pase: lo contesta Juan o la vendedora y '
-             'la Zona no escribe hasta que la ventana de 24 horas se cierre otra vez.')
+        help='El cliente volvió a escribir por el WhatsApp oficial después del pase: Juan le contesta y la Zona puede '
+             'contestarle por ahí mientras la ventana de 24 horas esté abierta (por el QR, no hasta que se cierre).')
     entrega_id = fields.Many2one(
         'res.users', 'Vendedora de la entrega', readonly=True, ondelete='set null',
         help='Si la Zona cerró la venta, la vendedora a quien el reparto le dio la logística: ve el chat del QR para '
@@ -400,17 +403,44 @@ class ZaCaso(models.Model):
             caso.ultima_interaccion = max(momentos) if momentos else False
 
     @api.depends('conversacion_id.ultimo_mensaje_autor', 'conversacion_id.ultima_actividad',
-                 'conversacion_oficial_id.ultimo_mensaje_cliente', 'pasado_en')
+                 'conversacion_oficial_id.ultimo_mensaje_autor', 'conversacion_oficial_id.ultimo_mensaje_cliente',
+                 'pasado_en', 'contactado_en')
     def _compute_espera_respuesta(self):
-        """Si el cliente contestó y espera. La cola lo mira en todos los casos abiertos: se lee de golpe y se asigna por
-        grupos (sí / no), no caso por caso."""
-        autores = {fila['id']: fila['ultimo_mensaje_autor'] for fila in
-                   self.conversacion_id.sudo().read(['ultimo_mensaje_autor'], load=None)}
-        casos = {fila['id']: fila for fila in self.read(['abierto', 'conversacion_id'], load=None)}
-        self._za_asignar_por_valor('espera_respuesta', {
-            caso_id: bool(fila['abierto'] and fila['conversacion_id']
-                          and autores.get(fila['conversacion_id']) == 'cliente')
-            for caso_id, fila in casos.items()})
+        """Si el cliente contestó y espera: por el QR, o por el WhatsApp oficial cuando la Zona ya le escribió (por el
+        QR o con una plantilla) y lo último de ese chat, después del pase, es suyo (decisión de la dueña, 2026-12-17: lo
+        que contesta un cliente de la Zona se queda en la Zona). La cola lo mira en todos los casos abiertos: se lee de
+        golpe y se asigna por grupos (sí / no), no caso por caso."""
+        casos = {fila['id']: fila for fila in self.read(
+            ['abierto', 'conversacion_id', 'conversacion_oficial_id', 'pasado_en', 'contactado_en'], load=None)}
+        chats = self.conversacion_id | self.conversacion_oficial_id
+        filas = {fila['id']: fila for fila in chats.sudo().read(
+            ['ultimo_mensaje_autor', 'ultimo_mensaje_cliente'], load=None)}
+
+        def contesto_por_el_oficial(fila):
+            oficial = filas.get(fila['conversacion_oficial_id']) if fila['conversacion_oficial_id'] else None
+            return bool(oficial and oficial['ultimo_mensaje_autor'] == 'cliente' and oficial['ultimo_mensaje_cliente']
+                        and fila['pasado_en'] and oficial['ultimo_mensaje_cliente'] > fila['pasado_en'])
+
+        # Solo para los que contestaron por el oficial sin que la Zona les escribiera por el QR: ¿les salió una
+        # plantilla? (una sola búsqueda para todos)
+        sin_contacto = {fila['conversacion_oficial_id'] for fila in casos.values()
+                        if fila['abierto'] and not fila['contactado_en'] and contesto_por_el_oficial(fila)}
+        con_plantilla = set()
+        if sin_contacto:
+            con_plantilla = {conv.id for [conv] in self.env['dcasa.mensaje'].sudo()._read_group(
+                [('conversacion_id', 'in', list(sin_contacto)), ('plantilla_id', '!=', False),
+                 ('direccion', '=', 'saliente')], ['conversacion_id'])}
+
+        def espera(fila):
+            if not fila['abierto']:
+                return False
+            qr = filas.get(fila['conversacion_id']) if fila['conversacion_id'] else None
+            if qr and qr['ultimo_mensaje_autor'] == 'cliente':
+                return True
+            return contesto_por_el_oficial(fila) and bool(
+                fila['contactado_en'] or fila['conversacion_oficial_id'] in con_plantilla)
+
+        self._za_asignar_por_valor('espera_respuesta', {caso_id: espera(fila) for caso_id, fila in casos.items()})
 
     @api.depends('etapa', 'conversacion_id.ultimo_mensaje_cliente', 'conversacion_oficial_id.ultimo_mensaje_cliente',
                  'volvio_oficial_en')
@@ -516,11 +546,9 @@ class ZaCaso(models.Model):
         if len(self) > 1 and not za.pausada:   # con un solo caso no hay nada que ahorrar
             self._za_precargar_la_pagina(memoria)   # las fichas y quién ya compró, de todos a la vez
         for caso in self:
-            if caso.etapa not in R.ETAPAS_ABIERTAS:
-                salida[caso.id] = (False, self.env._('El caso ya está cerrado.'), False)
-                continue
-            if za.pausada:
-                salida[caso.id] = (False, self.env._('La Zona está pausada (botón rojo).'), False)
+            antes_del_qr = caso._za_contacto_antes_del_qr(za, ahora, memoria)
+            if antes_del_qr:
+                salida[caso.id] = antes_del_qr
                 continue
             if qr is None:
                 qr = Conversacion._dcasa_qr_disponible(ajustes_juan)
@@ -536,8 +564,8 @@ class ZaCaso(models.Model):
             volvio = caso._volvio_por_el_oficial(ahora)
             if volvio:
                 salida[caso.id] = (False, self.env._(
-                    'Volvió a escribir por el WhatsApp oficial el %s: lo atiende Juan o la vendedora y la Zona no '
-                    'escribe ahí. Cuando se cierre la ventana de 24 horas se le puede escribir por el QR.',
+                    'Volvió a escribir por el WhatsApp oficial el %s y la Zona no le contesta por ese canal. Cuando '
+                    'se cierre la ventana de 24 horas se le puede escribir por el QR.',
                     H.texto_fecha_hora(oficial.ultimo_mensaje_cliente, horario)),
                     oficial.ultimo_mensaje_cliente + Q.VENTANA_24H)
                 continue
@@ -559,10 +587,41 @@ class ZaCaso(models.Model):
             salida[caso.id] = (True, '', cuando_sale)
         return salida
 
+    def _za_contacto_antes_del_qr(self, za, ahora, memoria):
+        """Lo de ``_estado_de_contacto`` que no depende del QR: el caso cerrado, la Zona pausada y el cliente que
+        contestó por el WhatsApp oficial con la ventana de 24 horas abierta (se le contesta por ahí: no hace falta el
+        QR). ``None`` si nada de eso decide."""
+        self.ensure_one()
+        if self.etapa not in R.ETAPAS_ABIERTAS:
+            return (False, self.env._('El caso ya está cerrado.'), False)
+        if za.pausada:
+            return (False, self.env._('La Zona está pausada (botón rojo).'), False)
+        if self._za_oficial_para_escribir(ahora):
+            freno = self._freno_de_la_ficha(memoria)
+            return (False, freno, False) if freno else (True, '', False)
+        return None
+
+    def _za_oficial_para_escribir(self, ahora=None):
+        """El chat del WhatsApp oficial si la Zona le puede contestar por ahí AHORA, o vacío (decisión de la dueña,
+        2026-12-17: lo que contesta un cliente de la Zona se queda en la Zona). Sí cuando el caso está abierto, el chat
+        es del WhatsApp oficial, el cliente escribió ahí después del pase, hace menos de 24 horas (la ventana de Meta
+        está abierta) y no contestó después por el QR (entonces se sigue por el QR)."""
+        self.ensure_one()
+        vacio = self.env['dcasa.conversacion']
+        oficial, qr = self.conversacion_oficial_id.sudo(), self.conversacion_id.sudo()
+        if not oficial or oficial.canal != CANAL_OFICIAL or self.etapa not in R.ETAPAS_ABIERTAS:
+            return vacio
+        ultimo = oficial.ultimo_mensaje_cliente
+        if not ultimo or ultimo <= self.pasado_en \
+                or not Q.ventana_abierta(oficial.canal, ultimo, ahora or fields.Datetime.now()):
+            return vacio
+        if qr and qr.ultimo_mensaje_cliente and qr.ultimo_mensaje_cliente > ultimo:
+            return vacio
+        return oficial
+
     def _volvio_por_el_oficial(self, ahora=None):
-        """¿El cliente está activo por el WhatsApp oficial (se le puede contestar por ahí: ventana de 24 horas abierta)
-        y
-        escribió ahí después que por el QR? Entonces es de Juan o de la vendedora y la Zona no escribe."""
+        """¿El cliente está activo por el WhatsApp oficial (ventana de 24 horas abierta) y escribió ahí después que por
+        el QR? Entonces la Zona no le escribe por el QR: le contesta por el oficial (``_za_oficial_para_escribir``)."""
         self.ensure_one()
         ahora = ahora or fields.Datetime.now()
         oficial, qr = self.conversacion_oficial_id.sudo(), self.conversacion_id.sudo()
@@ -594,8 +653,9 @@ class ZaCaso(models.Model):
                               self.partner_id.sudo().display_name)
         chat = self.conversacion_id.sudo()
         if volvio and self._volvio_por_el_oficial() and not (chat and chat.ultimo_mensaje_cliente):
-            return self.env._('El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la vendedora. '
-                              'La Zona no escribe hasta que se cierre la ventana de 24 horas.')
+            return self.env._('El cliente volvió a escribir por el WhatsApp oficial: contéstale por ahí desde la Zona '
+                              'mientras la ventana de 24 horas esté abierta. Por el QR no se le escribe hasta que se '
+                              'cierre.')
         if con_qr:
             disponible, por_que = self.env['dcasa.conversacion']._dcasa_qr_disponible()
             if not disponible:

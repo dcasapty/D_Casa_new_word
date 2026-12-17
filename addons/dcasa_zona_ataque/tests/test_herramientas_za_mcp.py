@@ -190,17 +190,19 @@ class TestElAgenteDeLaZonaTrabajaUnCaso(McpDeLaZonaCase):
 @tagged('post_install', '-at_install')
 class TestLoQueUnAgenteNoPuede(McpDeLaZonaCase):
 
-    def test_nunca_escribe_por_el_whatsapp_oficial(self):
+    def test_por_el_whatsapp_oficial_solo_con_la_ventana_abierta(self):
         oficial, caso, chat = self.con_chat(respuesta=None)   # el cliente todavía no contestó por el QR
-        self.del_cliente(oficial, 'Hola de nuevo, por el oficial', minutos=1)   # la ventana de 24 horas está abierta
         self.worker.reset_mock()
-        for usuario in (self.agente_zona, self.agente_doble):
+        for usuario in (self.agente_zona, self.agente_doble):   # ventana cerrada: el oficial es solo contexto
             self.assertEqual(self.mal_mcp(usuario, 'responder_conversacion',
                                           {'conversacion_id': oficial.id, 'texto': RESPUESTA}), MENSAJE_OFICIAL)
-        # Tampoco por escribir_al_cliente: el caso volvió por el oficial y la Zona no escribe hasta que se cierre.
-        self.assertIn('oficial', self.mal_mcp(self.agente_zona, 'escribir_al_cliente',
-                                             {'caso_id': caso.id, 'texto': RESPUESTA}))
         self.assertFalse(self.envios())
+        # 2026-12-17: volvió por el oficial (ventana abierta) y se le contesta por ahí, con los frenos de la Zona.
+        self.del_cliente(oficial, 'Hola de nuevo, por el oficial', minutos=1)
+        self.worker.reset_mock()
+        datos = self.bien_mcp(self.agente_zona, 'escribir_al_cliente', {'caso_id': caso.id, 'texto': RESPUESTA})
+        self.assertEqual(datos['canal'], 'whatsapp_cloud')
+        self.assertEqual({e['canal'] for e in self.envios()}, {'whatsapp_cloud'})
 
     def test_nunca_a_un_cliente_que_sofia_no_paso(self):
         ajena = self.cliente('Karen Ajena', '61009520', horas=1)[1]

@@ -125,6 +125,12 @@ class ZaAjustes(models.Model):
              'sigue con sus esperas y topes de siempre. Lo protegen el botón rojo, «No contactar» (que gana siempre), '
              'el equipo, el turno y la guardia de salida. Apágalo si ves que el número se resiente: vuelven las '
              'esperas y los topes de antes también para las personas.')
+    juan_contesta_plantillas = fields.Boolean(
+        'Juan contesta las respuestas a las plantillas', default=False, tracking=True,
+        help='Apagado (de fábrica, decisión de la dueña, 2026-12-17): cuando la Zona le manda una plantilla del '
+             'WhatsApp oficial, ese chat queda con la persona de la Zona y Juan NO contesta la respuesta del cliente: '
+             'el seguimiento es de persona a persona. La persona puede devolvérselo a Juan caso por caso («Devolver al '
+             'asistente»). Encendido: como antes, Juan contesta primero.')
     firma_por_usuario = fields.Boolean(
         'Firmar con el nombre del usuario que atiende el caso', default=True, tracking=True,
         help='Encendido (decisión de la dueña, 2026-12-11): cada mensaje de la Zona lo firma el nombre de pila del '

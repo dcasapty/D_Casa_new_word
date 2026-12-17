@@ -1,7 +1,7 @@
 """El agente de la Zona y las tres herramientas de conversaciones del MCP (``buscar_conversaciones``,
-``ver_conversacion``, ``responder_conversacion``): solo la cola de la Zona, solo el QR; el WhatsApp oficial se lee como
-contexto y no se escribe; responder enruta por la API de la Zona (todos sus frenos). El agente de gerencia sigue
-igual."""
+``ver_conversacion``, ``responder_conversacion``): solo la cola de la Zona, por el QR; el WhatsApp oficial se lee como
+contexto y solo se escribe si el cliente contestó por ahí y la ventana de 24 horas está abierta; responder enruta por
+la API de la Zona (todos sus frenos). El agente de gerencia sigue igual."""
 from datetime import timedelta
 
 from odoo import fields
@@ -90,6 +90,19 @@ class TestBuscarYVer(ConversacionesCase):
         self.assertEqual(len(viejos), 1)
         self.assertIn('Más viejo', viejos[0]['nota'])
 
+    def test_el_oficial_con_la_ventana_abierta_se_busca_y_se_contesta_aqui(self):
+        self.del_cliente(self.oficial, 'Hola de nuevo por aquí', minutos=3)
+        datos = self.bien(self.agente_zona, 'buscar_conversaciones')
+        filas = {c['id']: c for c in datos['conversaciones']}
+        self.assertEqual(set(filas), {self.chat.id, self.oficial.id})
+        fila = filas[self.oficial.id]
+        self.assertEqual((fila['caso_id'], fila['solo_contexto'], fila['se_puede_responder_aqui']),
+                         (self.caso.id, False, True))
+        vista = self.bien(self.agente_zona, 'ver_conversacion', {'conversacion_id': self.oficial.id})['conversacion']
+        self.assertEqual((vista['solo_contexto'], vista['se_puede_responder_aqui']), (False, True))
+        # Lo ajeno con la ventana abierta sigue sin aparecer.
+        self.assertNotIn(self.ajena_oficial.id, filas)
+
     def test_lo_que_no_es_de_la_zona_no_se_ve(self):
         for conversacion in (self.ajena_oficial, self.ajena_qr):
             self.assertEqual(self.mal(self.agente_zona, 'ver_conversacion', {'conversacion_id': conversacion.id}),
@@ -156,12 +169,23 @@ class TestResponder(ConversacionesCase):
         self.assertEqual(segundo['mensaje_id'], primero['mensaje_id'])
         self.assertEqual(len(self.envios()), 1)
 
-    def test_nunca_por_el_whatsapp_oficial_ni_aunque_la_ventana_este_abierta(self):
-        # El cliente volvió a escribir por el oficial: la ventana de 24 horas está abierta.
-        self.del_cliente(self.oficial, 'Hola de nuevo por aquí', minutos=1)
+    def test_por_el_whatsapp_oficial_solo_con_la_ventana_abierta(self):
+        # Sin que el cliente haya vuelto por ahí, la ventana está cerrada: solo contexto.
         self.assertEqual(self.no_sale(self.agente_zona, self.oficial), MENSAJE_OFICIAL)
         self.assertEqual(self.no_sale(self.agente_doble, self.oficial), MENSAJE_OFICIAL)
         self.assertEqual(self.no_sale(self.persona_con_llave, self.oficial), MENSAJE_OFICIAL)
+        # El cliente volvió a escribir por el oficial: la ventana de 24 horas está abierta y se le contesta por ahí
+        # (2026-12-17), con los frenos de la Zona.
+        self.del_cliente(self.oficial, 'Hola de nuevo por aquí', minutos=3)
+        datos = self.bien(self.agente_zona, 'responder_conversacion', {
+            'conversacion_id': self.oficial.id, 'texto': RESPUESTA})
+        self.assertEqual((datos['canal'], datos['conversacion_id'], datos['caso_id']),
+                         ('whatsapp_cloud', self.oficial.id, self.caso.id))
+        self.assertEqual([(e['canal'], e['id_externo']) for e in self.envios()],
+                         [('whatsapp_cloud', self.oficial.id_externo)])
+        self.assertEqual(self.guardia.call_args.kwargs['autor'], 'agente')
+        mensaje = self.env['dcasa.mensaje'].sudo().browse(datos['mensaje_id'])
+        self.assertTrue(mensaje.dcasa_brian_ia and mensaje.dcasa_za_oculto)
 
     def test_a_un_cliente_que_sofia_no_paso_no_se_le_escribe_ni_por_el_oficial_ni_por_el_qr(self):
         for conversacion in (self.ajena_oficial, self.ajena_qr):

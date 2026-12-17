@@ -140,10 +140,26 @@ pierde el lead, y hoy las vendedoras dan poco seguimiento.
 
 ## La regla de oro (dónde entra y dónde no)
 
-1. **Nunca escribe en una conversación del WhatsApp oficial** (ni Messenger, Instagram o Telegram). Ese canal es de Juan y
-   de las vendedoras. Las herramientas de escritura lo rechazan y dicen por qué. Si el cliente vuelve a escribir por el
-   oficial (se abre otra vez la ventana), esa conversación es de Juan o de la vendedora: la Zona de Ataque la ve como
-   dato (el caso queda «volvió por el oficial») y **no escribe** hasta que la ventana se cierre otra vez.
+1. **Lo que contesta un cliente de la Zona se queda en la Zona** (decisión de la dueña, 2026-12-17; antes: «nunca escribe
+   en el oficial»). Si el cliente contesta por el **WhatsApp oficial** (una plantilla, o vuelve por ahí) después del pase:
+   * Juan le contesta como siempre; si hace falta una persona («ya avisé a una persona»), **se queda en la Zona**: la
+     persona del caso si sigue activa o, si no, la persona de la Zona con menos casos esperándola (empate: la de id más
+     bajo). Caso «Espera a una persona», tarea, aviso por Telegram y Juan calla. El chat **sigue congelado** para ventas.
+     Solo si la Zona no tiene **ninguna** persona pasa a la vendedora de turno (para que nadie se quede esperando).
+   * Cuenta en la cola: «Respondieron» (si ya se le escribió por el QR o se le mandó una plantilla) y «Esperan persona».
+   * **La Zona le contesta por el oficial mientras la ventana de 24 horas esté abierta** (su último mensaje ahí hace
+     menos de 24 horas y no contestó después por el QR): el texto libre, la cotización, las fotos, el pago y la factura
+     salen por ese chat desde la pantalla o el MCP, con los mismos frenos (botón rojo, «No contactar», turno, guardia de
+     salida, doble clic). Por ahí no se programa. Por el QR no se le escribe mientras tanto. Con la ventana cerrada, el
+     oficial vuelve a ser solo contexto y se escribe por el QR. Fuera de la pantalla de la Zona nadie (salvo Gerencia)
+     escribe en ese chat. Messenger, Instagram y Telegram siguen sin escribirse.
+   * **La respuesta a una plantilla de la Zona es de persona a persona** (2026-12-17): al salir la plantilla, el chat
+     oficial queda en «humano» con la persona de la Zona (la del caso o la menos cargada), **sin tiempo**: Juan no
+     contesta lo que responda el cliente. El caso sale en «Respondieron» y la persona recibe el aviso por Telegram. Lo
+     que la Zona escribe después por el oficial tampoco le pone tiempo. La persona (o el agente) se lo devuelve a Juan
+     caso por caso con «Devolver al asistente» (en la Zona, en Conversaciones o con `devolver_al_asistente` del MCP) y
+     desde ahí Juan contesta como siempre. Ajustes de la Zona › «Juan contesta las respuestas a las plantillas»
+     (solo Gerencia, **apagado** de fábrica): encendido, como antes (Juan contesta primero).
 2. **Nunca se mete con un cliente que Sofía no le pasó.** Solo trabaja su cola; toda herramienta comprueba que el
    cliente tenga un caso abierto en la cola.
 3. **Paso automático** (lo decide Sofía en cada revisión y queda en su historial): venía por el **WhatsApp oficial**, ya
@@ -255,7 +271,7 @@ persona la tiene, Juan calla.
 | Persona toma | «Tomar» | `atiende = persona`; el agente se calla en ese chat al instante. |
 | Persona devuelve | «Devolver al agente» o **«Devolver al asistente»** (nota opcional) | Al agente de la Zona, o a **Juan** (la dueña lo pidió: como las vendedoras cuando se ausentan). |
 | Pausa | cada mensaje renueva la pausa | Si vence (**tiempo propio de la Zona**) o la persona la devuelve, **vuelve Juan en modo Zona** (piloto automático). |
-| Volvió por el oficial | automático | El caso queda «volvió por el oficial»: Juan o la vendedora; la Zona lo ve y no escribe. |
+| Volvió por el oficial | automático | El caso queda «volvió por el oficial»: Juan contesta; la Zona le contesta por ahí con la ventana abierta y, si pide una persona, le toca a una de la Zona (2026-12-17). |
 | Vendedora → chat de la Zona | — | **No lo ve ni lo toma**: su vista queda **congelada** (solo lectura, hasta el día del pase, sin lo posterior). Gerencia sí. |
 | Zona cierra la venta | «Cerrar venta» | La orden vuelve al **panel de ventas** y el reparto de siempre se la da, **parejo**, a una vendedora; esa vendedora puede escribir **por el mismo QR en ese chat solo para la entrega** (excepción a «el QR es de la Zona»). Se marca como atribuida a la Zona. |
 | Facturas | botón «Enviar por WhatsApp» | Las vendedoras **siguen mandando facturas por el QR**; no es seguimiento y no cuenta como escribir primero a una persona nueva de la Zona. |

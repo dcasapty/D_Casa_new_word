@@ -13,12 +13,14 @@ ZONA
 el
   ajuste de la Zona (vacío = sin tope), más el botón rojo, la guardia de salida y «volvió por el oficial»;
 * los avisos de «hace falta una persona» van a la persona de la Zona, nunca a la vendedora que tenía al cliente;
-  salvo si lo pide por el WhatsApp oficial: ese chat se descongela y pasa a la vendedora de turno (2026-12-17);
+  también si lo pide por el WhatsApp oficial: se queda en la Zona (la persona del caso o la menos cargada) y solo pasa
+  a la vendedora de turno si la Zona no tiene a nadie (decisión de la dueña, 2026-12-17);
 * la vendedora que tenía al cliente ve su chat CONGELADO (solo lectura, hasta el día del pase) y nada de lo posterior:
 ver
   ``mensaje.py`` (cada mensaje nuevo queda oculto) y ``security/za_security.xml`` (reglas de registro).
 
-La Zona nunca escribe por el WhatsApp oficial. Lo que de verdad sale lo cuenta el libro (``dcasa.za.evento``).
+La Zona escribe por el QR y, en el WhatsApp oficial, solo desde su pantalla (con su permiso) mientras la ventana de
+24 horas esté abierta. Lo que de verdad sale lo cuenta el libro (``dcasa.za.evento``).
 """
 import logging
 
@@ -76,7 +78,7 @@ class DcasaPrimerContacto(models.Model):
     motivo = fields.Selection(selection_add=[(MOTIVO_ZONA, 'Zona de Ataque')], ondelete={MOTIVO_ZONA: 'set null'})
 
 
-# En el contexto: el aviso es del pase a ventas de un cliente de la Zona (va a la vendedora, no a la Zona).
+# En el contexto: el aviso es del pase a ventas de un cliente de la Zona sin personas (va a la vendedora).
 CLAVE_PASE_A_VENTAS = 'dcasa_za_pase_a_ventas'
 
 
@@ -168,6 +170,11 @@ class DcasaConversacion(models.Model):
             minutos = self.env['dcasa.za.ajustes'].obtener().minutos_vuelta_juan
             if minutos:
                 ajustes = ajustes_con(ajustes, {'pausa_por_defecto_minutos': minutos})
+        elif self.env.context.get(CLAVE_PERMISO) is PERMISO_DE_LA_ZONA and self.sudo().dcasa_za_caso_id \
+                and not self.env['dcasa.za.ajustes'].obtener().juan_contesta_plantillas:
+            # La Zona escribe por el WhatsApp oficial: el seguimiento es de persona a persona, Juan no vuelve solo
+            # (hasta que lo devuelvan al asistente).
+            ajustes = ajustes_con(ajustes, {'pausa_por_defecto_minutos': 0})
         return super()._valores_de_pausa(ajustes, ahora, cambia_a_humano)
 
     def _poner_en_humano(self, usuario=None, minutos=None):
@@ -189,13 +196,20 @@ class DcasaConversacion(models.Model):
     def _tomar_al_enviar(self, mensaje, texto, usuario, ahora):
         super()._tomar_al_enviar(mensaje, texto, usuario, ahora)
         caso = self._za_chat_qr()
+        datos = {'mensaje_id': mensaje.id}
         if caso:
             self._za_sincronizar_atiende()
+        elif self.env.context.get(CLAVE_PERMISO) is PERMISO_DE_LA_ZONA:
+            # La Zona le contestó por el WhatsApp oficial (ventana de 24 horas abierta): también va al libro.
+            caso = self._za_caso_abierto()
+            caso = caso if caso and caso.conversacion_oficial_id == self.sudo() else caso.browse()
+            datos['oficial'] = True
+        if caso:
             if es_persona(usuario) or es_agente(usuario):
                 self.env['dcasa.za.sesion']._mensaje(usuario)
             self.env['dcasa.za.evento']._anotar(
                 caso, 'mensaje', self._za_canal_de(usuario), (texto or self.env._('(adjunto)'))[:200], usuario,
-                datos={'mensaje_id': mensaje.id})
+                datos=datos)
 
     @api.private
     @api.model
@@ -254,7 +268,7 @@ class DcasaConversacion(models.Model):
     def _motivo_sin_seguimiento(self, ahora=None, ajustes=None):
         caso = self._za_chat_qr() if self.sudo().dcasa_za_caso_id else None
         if not caso:
-            return super()._motivo_sin_seguimiento(ahora, ajustes)
+            return self._za_oficial_espera_persona() or super()._motivo_sin_seguimiento(ahora, ajustes)
         self.ensure_one()
         ahora = ahora or fields.Datetime.now()
         ajustes = ajustes or self.env['dcasa.juan.ajustes'].obtener()
@@ -287,6 +301,14 @@ class DcasaConversacion(models.Model):
         if lead and not (lead.active and lead.won_status == 'pending'):
             return 'su oportunidad ya se cerró'
         return None
+
+    def _za_oficial_espera_persona(self):
+        """Si este es el WhatsApp oficial de un caso abierto que espera a una persona de la Zona (pidió una persona por
+        ahí), el motivo para que Juan no le mande su «¿sigues interesado?»; si no, ``''``."""
+        abierto = self._za_caso_abierto() if len(self) == 1 and self.sudo().dcasa_za_caso_id else None
+        if abierto and abierto.espera_persona and self.sudo() == abierto.conversacion_oficial_id:
+            return 'espera a una persona de la Zona'
+        return ''
 
     def _programar_seguimiento(self, desde=None):
         zona = self.sudo().filtered(lambda c: c.dcasa_za_caso_id and c._za_chat_qr())
@@ -372,8 +394,18 @@ class DcasaConversacion(models.Model):
         elif self == caso.conversacion_oficial_id.sudo() and mensaje.ts and mensaje.ts > caso.pasado_en:
             caso.sudo().write({'volvio_oficial_en': mensaje.ts})
             Evento._anotar(caso, 'volvio_oficial', 'sistema', self.env._(
-                'El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la vendedora; la Zona no '
-                'escribe ahí.'), None, datos={'mensaje_id': mensaje.id})
+                'El cliente volvió a escribir por el WhatsApp oficial: Juan le contesta y la Zona le puede contestar '
+                'por ahí mientras la ventana de 24 horas esté abierta.'), None, datos={'mensaje_id': mensaje.id})
+            if self.sudo().estado == 'humano' and not self._controla_bot():
+                # Juan no contesta (lo tiene la persona, p. ej. tras una plantilla): que quien lo tiene lo sepa ya.
+                texto = self.env._(
+                    '💬 %(cliente)s te contestó por el WhatsApp oficial. Contéstale desde CRM › Zona de Ataque '
+                    'mientras la ventana de 24 horas esté abierta.', cliente=caso.partner_id.display_name)
+                quien = self.sudo().asignada_a
+                if quien and es_persona(quien):
+                    self._avisar_por_telegram(texto, usuarios=quien)
+                else:
+                    self._za_avisar_a_la_persona(texto, caso)
 
     def _texto_espera(self, minutos, para_quien_lo_tiene):
         """«Un cliente te espera» en un chat de la Zona: no se «atiende» con un botón de las vendedoras; se abre desde
@@ -455,8 +487,8 @@ class DcasaConversacion(models.Model):
                                        'la reanude.'))
         if caso._volvio_por_el_oficial():
             raise UserError(self.env._(
-                'El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la vendedora. La Zona no '
-                'escribe hasta que se cierre la ventana de 24 horas.'))
+                'El cliente volvió a escribir por el WhatsApp oficial: contéstale por ahí desde la Zona mientras la '
+                'ventana de 24 horas esté abierta. Por el QR no se le escribe hasta que se cierre.'))
         texto = self._za_revisar_texto(caso, texto, usuario=self.env.user, con_qr=False)
         zona = self.with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
         resultado = super(DcasaConversacion, zona)._dcasa_iniciar_en_qr(
@@ -723,8 +755,9 @@ class DcasaConversacion(models.Model):
 
     def _za_exigir_via_de_la_zona(self, usuario):
         """Quien no es Gerencia no escribe por la puerta de siempre en un chat de la Zona: la vendedora ya no lo tiene
-        (solo
-        lectura), la persona y el agente escriben desde la Zona (con sus frenos) y nunca por el WhatsApp oficial."""
+        (solo lectura), la persona y el agente escriben desde la Zona (con sus frenos). En el WhatsApp oficial la Zona
+        escribe solo desde su pantalla (``_za_enviar``, con su permiso) y mientras la ventana de 24 horas esté
+        abierta."""
         self.ensure_one()
         conv = self.sudo()
         caso = conv.dcasa_za_caso_id
@@ -734,8 +767,8 @@ class DcasaConversacion(models.Model):
         if es_persona(usuario) or es_agente(usuario):
             if conv == caso.conversacion_oficial_id:
                 raise AccessError(self.env._(
-                    'La Zona de Ataque no escribe en el WhatsApp oficial: ese chat es de Juan y de las vendedoras. '
-                    'Escríbele por el QR desde la Zona de Ataque.'))
+                    'Desde aquí no se escribe en el WhatsApp oficial de un cliente de la Zona: contéstale desde CRM › '
+                    'Zona de Ataque (por el oficial mientras la ventana de 24 horas esté abierta; si no, por el QR).'))
             raise AccessError(self.env._(
                 'Los chats de la Zona se escriben desde la pantalla de la Zona de Ataque, donde están los frenos '
                 '(botón rojo, guardia de salida, candado de turno).'))
@@ -750,6 +783,21 @@ class DcasaConversacion(models.Model):
             if conv:
                 conv._za_exigir_via_de_la_zona(self.env.user)
         return super()._para_panel(conversacion_id, escritura)
+
+    @api.model
+    def devolver(self, conversacion_id, nota=None):
+        """«Devolver al asistente» desde Conversaciones en el WhatsApp oficial de un caso abierto de la Zona: la
+        persona o el agente de la Zona lo devuelven como desde la Zona (``za_devolver_al_asistente``: el turno, el
+        libro, la espera), porque la puerta de siempre les queda cerrada en ese chat. Lo demás, como siempre."""
+        usuario = self.env.user
+        conv = self.browse(conversacion_id).exists() if isinstance(conversacion_id, int) \
+            and not isinstance(conversacion_id, bool) else self.browse()
+        caso = conv.sudo()._za_caso_abierto() if conv and conv.sudo().dcasa_za_caso_id else None
+        if not caso or conv.sudo() != caso.conversacion_oficial_id or es_gerencia(usuario) \
+                or not (es_persona(usuario) or es_agente(usuario)):
+            return super().devolver(conversacion_id, nota)
+        self.env['dcasa.za.caso'].za_devolver_al_asistente(caso.id, nota)
+        return conv._resumen_panel()
 
     def _crear_mensaje_de_odoo(self, texto, adjuntos=None, usuario=None, programado_para=None, cita=None):
         self._za_exigir_via_de_la_zona(usuario or self.env.user)
@@ -814,9 +862,9 @@ class DcasaConversacion(models.Model):
 
     def _avisar_por_telegram(self, texto, usuarios=None, acciones=False, botones=None):
         """Los avisos de un chat de la Zona (el del QR o el oficial de donde venía) van a la persona de la Zona; si no
-        hay,
-        a Gerencia. Nunca a la vendedora que tenía al cliente. Salvo cuando el cliente pidió una persona por el WhatsApp
-        oficial y el chat pasó a ventas (``CLAVE_PASE_A_VENTAS``): ese aviso es para la vendedora de turno."""
+        hay, a Gerencia. Nunca a la vendedora que tenía al cliente. Salvo cuando la Zona no tiene a nadie y el cliente
+        que pidió una persona por el WhatsApp oficial pasó a ventas (``CLAVE_PASE_A_VENTAS``): ese aviso es para la
+        vendedora de turno."""
         if len(self) == 1 and not self.env.context.get(CLAVE_PASE_A_VENTAS) and self.sudo().dcasa_za_caso_id \
                 and self._za_caso_abierto():
             permitidas = self.env['res.users']._za_personas() | self.env['res.users']._za_agentes() \
@@ -830,13 +878,11 @@ class DcasaConversacion(models.Model):
         return super()._avisar_por_telegram(texto, usuarios=usuarios, acciones=acciones, botones=botones)
 
     def _za_pasar_oficial_a_ventas(self, caso, motivo, urgencia):
-        """El cliente de la Zona pidió una persona por el WhatsApp OFICIAL: pasa a la vendedora de turno como cualquier
-        otro chat (2026-12-17).
-
-        Antes solo se avisaba a la persona de la Zona y el chat seguía congelado para ventas; con la Zona parada (QR
-        caído) nadie lo atendía y Juan repetía «ya avisé» (11751, 520, 12128 esperó 4 días, 13244). Ese chat es de Juan
-        y de las vendedoras: se descongela (lo que llegó después del corte vuelve a la vista de ventas), sigue el
-        reparto de siempre y la persona de la Zona se entera. El caso sigue abierto: su atribución no cambia."""
+        """El cliente de la Zona pidió una persona por el WhatsApp OFICIAL y la Zona no tiene ninguna persona activa:
+        pasa a la vendedora de turno como cualquier otro chat, para que nadie se quede esperando (el último recurso;
+        lo normal es que se quede en la Zona: ``_pasar_a_vendedora``). Ese chat se descongela (lo que llegó después
+        del corte vuelve a la vista de ventas) y sigue el reparto de siempre. El caso sigue abierto: su atribución no
+        cambia."""
         self.ensure_one()
         conv = self.sudo()
         ocultos = self.env['dcasa.mensaje'].sudo().search([('conversacion_id', '=', conv.id),
@@ -845,51 +891,91 @@ class DcasaConversacion(models.Model):
         conv.write({'dcasa_za_corte': False, 'dcasa_za_hay_ocultos': False})
         self.env['dcasa.za.evento']._anotar(
             caso, 'traspaso', 'juan',
-            self.env._('Pidió una persona por el WhatsApp oficial; pasó a ventas: %s', (motivo or '—')[:200]),
+            self.env._('Pidió una persona por el WhatsApp oficial y la Zona no tiene a nadie: pasó a ventas: %s',
+                       (motivo or '—')[:200]),
             None, datos={'oficial': True, 'a_ventas': True})
-        resultado = super(DcasaConversacion, self.with_context(**{CLAVE_PASE_A_VENTAS: True}))._pasar_a_vendedora(
+        return super(DcasaConversacion, self.with_context(**{CLAVE_PASE_A_VENTAS: True}))._pasar_a_vendedora(
             motivo, urgencia)
-        persona = caso.persona_id if caso.persona_id.active else self.env['res.users']._za_personas()[:1]
-        if persona:
-            cliente = conv.partner_id.display_name or conv.id_externo
-            self._avisar_por_telegram(self.env._(
-                'ℹ️ %(c)s (caso de la Zona) pidió una persona por el WhatsApp oficial y pasó a la vendedora de turno. '
-                'No hace falta que le escribas por ahí.', c=cliente), usuarios=persona)
-        return resultado
+
+    def _za_persona_para_el_oficial(self, caso):
+        """A quién de la Zona le toca el cliente que pidió una persona por el WhatsApp oficial: la persona del caso si
+        sigue activa y en la Zona; si no, la persona de la Zona con menos casos abiertos esperándola (empate: la de id
+        más bajo). Vacío si la Zona no tiene ninguna persona de verdad."""
+        personas = self.env['res.users']._za_personas().filtered(lambda u: u._za_es_persona_real())
+        if caso.persona_id in personas:
+            return caso.persona_id
+        if not personas:
+            return personas
+        carga = dict(self.env['dcasa.za.caso'].sudo()._read_group(
+            [('abierto', '=', True), ('espera_persona', '=', True), ('espera_persona_a_id', 'in', personas.ids)],
+            ['espera_persona_a_id'], ['__count']))
+        return min(personas, key=lambda u: (carga.get(u, 0), u.id))
+
+    def _za_callar_a_juan_tras_la_plantilla(self, caso):
+        """Recién salió una plantilla de la Zona por este chat oficial: lo que conteste el cliente es de persona a
+        persona (decisión de la dueña, 2026-12-17). El chat queda con la persona de la Zona (la del caso o la menos
+        cargada, como en ``_pasar_a_vendedora``) y SIN tiempo: Juan no contesta hasta que alguien lo devuelva al
+        asistente. Con «Juan contesta las respuestas a las plantillas» encendido (Ajustes de la Zona), como antes: no
+        se toca. Devuelve la persona (o vacío)."""
+        self.ensure_one()
+        vacio = self.env['res.users']
+        if self.env['dcasa.za.ajustes'].obtener().juan_contesta_plantillas:
+            return vacio
+        persona = self._za_persona_para_el_oficial(caso)
+        if not persona:
+            return vacio   # sin nadie en la Zona, que conteste Juan (nadie se queda sin respuesta)
+        conv = self.sudo()
+        conv._poner_en_humano(usuario=persona, minutos=0)
+        conv._aviso(self.env._('Salió una plantilla de la Zona: lo que conteste el cliente lo atiende %s (Juan no '
+                               'contesta hasta que se lo devuelvan).', persona.name))
+        conv._notificar_panel('estado')
+        conv._avisar_estado_al_worker()
+        return persona
 
     def _pasar_a_vendedora(self, motivo, urgencia='normal'):
-        """«Hace falta una persona» en un chat de la Zona: la avisada es la persona de la Zona, no la vendedora.
+        """«Hace falta una persona» en un chat de la Zona: se queda en la Zona, nunca va a la vendedora que tenía al
+        cliente (decisión de la dueña, 2026-12-17: lo que contesta un cliente de la Zona se reparte entre las personas
+        de la Zona).
 
         * En el chat del QR: Juan calla, queda «Espera a una persona» y le toca a la persona del caso.
-        * En el WhatsApp oficial (el cliente volvió por ahí): Juan oficial sigue contestando como hoy; la Zona NO
-        escribe
-          ahí, así que solo se le avisa a la persona (por Telegram y con una tarea) para que lo llame o espere a que se
-          cierre la ventana. Sin reparto a vendedoras."""
+        * En el WhatsApp oficial (contestó una plantilla o volvió por ahí): lo mismo, con la persona del caso o la de la
+          Zona menos cargada; el chat sigue congelado para ventas y la persona le contesta desde CRM › Zona de Ataque
+          mientras la ventana de 24 horas esté abierta. Solo si la Zona no tiene ninguna persona pasa a ventas
+          (``_za_pasar_oficial_a_ventas``), para que nadie se quede esperando."""
         caso = self._za_caso_abierto() if self.sudo().dcasa_za_caso_id else None
         if not caso:
             return super()._pasar_a_vendedora(motivo, urgencia)
         self.ensure_one()
         conv = self.sudo()
-        if conv != caso.conversacion_id:
-            return self._za_pasar_oficial_a_ventas(caso, motivo, urgencia)
+        por_el_qr = conv == caso.conversacion_id
+        if por_el_qr:
+            persona = caso.persona_id if caso.persona_id.active else self.env['res.users']._za_personas()[:1]
+        else:
+            persona = self._za_persona_para_el_oficial(caso)
+            if not persona:
+                return self._za_pasar_oficial_a_ventas(caso, motivo, urgencia)
         ajustes = self.env['dcasa.juan.ajustes'].obtener()
         ahora = fields.Datetime.now()
         dentro = H.dentro_de_horario(ahora, ajustes.horario())
-        persona = caso.persona_id if caso.persona_id.active else self.env['res.users']._za_personas()[:1]
         urgente = urgencia == 'alta'
-        if conv == caso.conversacion_id:
+        if por_el_qr:
             self._poner_en_humano(usuario=persona or None)
-            caso.sudo().write({'espera_persona': True, 'espera_persona_nota': (motivo or '')[:200] or False,
-                               'espera_persona_a_id': persona.id or False})
+        else:
+            # Juan calla en el oficial mientras la persona lo atiende (el tiempo de la Zona); el chat sigue congelado
+            # para ventas (``dcasa_za_corte`` no se toca).
+            self._poner_en_humano(usuario=persona,
+                                  minutos=self.env['dcasa.za.ajustes'].obtener().minutos_vuelta_juan or None)
+        caso.sudo().write({'espera_persona': True, 'espera_persona_nota': (motivo or '')[:200] or False,
+                           'espera_persona_a_id': persona.id or False})
+        if por_el_qr:
             self.env['dcasa.za.evento']._anotar(caso, 'traspaso', 'juan', (motivo or '')[:200], None,
                                                 datos={'a': persona.id or False})
         else:
             self.env['dcasa.za.evento']._anotar(
                 caso, 'traspaso', 'juan',
                 self.env._('Pidió una persona por el WhatsApp oficial: %s', (motivo or '—')[:200]),
-                None, datos={'oficial': True})
+                None, datos={'oficial': True, 'a': persona.id})
         cliente = self.partner_id.sudo().display_name or self.id_externo
-        por_el_qr = conv == caso.conversacion_id
         resumen = self.env._('%(u)sAtender a %(c)s · %(canal)s', u='URGENTE: ' if urgente else '', c=cliente,
                              canal=self.env._('WhatsApp de seguimiento') if por_el_qr
                              else self.env._('WhatsApp oficial'))
@@ -898,8 +984,8 @@ class DcasaConversacion(models.Model):
                 'mail.mail_activity_data_todo', summary=resumen[:200], note=(motivo or '')[:1000] or False,
                 user_id=persona.id)
         donde = self.env._('Ábrelo en CRM › Zona de Ataque.') if por_el_qr else self.env._(
-            'Lo pidió por el WhatsApp oficial y la Zona no escribe ahí: llámalo, o espera a que se cierre la ventana '
-            'de 24 horas para escribirle por el QR.')
+            'Te contestó por el WhatsApp oficial: contéstale desde CRM › Zona de Ataque mientras la ventana de 24 '
+            'horas esté abierta.')
         self._avisar_por_telegram(
             f"{'🔴 URGENTE: ' if urgente else '🙋 '}{cliente} pidió una persona.\n{(motivo or '')[:300]}\n{donde}",
             usuarios=persona or None)
@@ -907,12 +993,7 @@ class DcasaConversacion(models.Model):
                                (motivo or '—')[:300]))
         self._notificar_panel('estado')
         cuando = H.cuando_atienden(ahora, ajustes.horario())
-        if not por_el_qr:
-            # El cliente volvió por el WhatsApp oficial: la Zona no escribe ahí, así que la persona le escribe por el
-            # otro número o lo llama.
-            texto = self.env._('Listo, ya avisé a una persona para que te atienda. Te escribe o te llama en cuanto '
-                               'pueda.')
-        elif not dentro:
+        if not dentro:
             texto = self.env._('Listo, ya avisé a una persona para que te atienda. Te escribe %s.', cuando.rstrip('.'))
         else:
             texto = self.env._('Listo, ya avisé a una persona para que te atienda por aquí. Te escribe en cuanto '

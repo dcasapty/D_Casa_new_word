@@ -173,13 +173,12 @@ class TestEstadoDeContactoYPausa(HerramientasCase):
         self.partner.sudo().dcasa_no_contactar = True
         self.assertFalse(self.estado(self.agente_gerencia)['se_puede_escribir'])
 
-    def test_si_volvio_a_escribir_por_el_oficial_no_se_puede(self):
+    def test_si_volvio_a_escribir_por_el_oficial_se_le_contesta_por_ahi(self):
         self.del_cliente(self.oficial, 'Hola de nuevo', minutos=1)
         datos = self.estado()
-        self.assertFalse(datos['se_puede_escribir'])
+        self.assertTrue(datos['se_puede_escribir'], '2026-12-17: por el oficial, con la ventana abierta')
         self.assertTrue(datos['volvio_por_el_oficial'])
         self.assertTrue(datos['ventana_del_oficial_abierta'])
-        self.assertIn('oficial', datos['por_que_no'])
 
     def test_con_la_zona_pausada(self):
         self.za._pausar(self.persona)
@@ -669,16 +668,16 @@ class TestEscribirAlCliente(HerramientasCase):
             self.assertFalse(self.escribir(texto).get('ok'), len(texto))
         self.assertFalse(self.envios())
 
-    def test_nunca_por_el_oficial(self):
-        """Aunque el cliente vuelva por el oficial, ``escribir_al_cliente`` solo sabe del QR: no escribe hasta que
-        se cierre la ventana de 24 horas."""
+    def test_si_vuelve_por_el_oficial_le_contesta_por_ahi(self):
+        """2026-12-17: si el cliente vuelve por el oficial y la ventana de 24 horas está abierta,
+        ``escribir_al_cliente`` le contesta por ahí (con los mismos frenos); con la ventana cerrada, por el QR."""
         self.bien(self.agente_zona, 'escribir_al_cliente', {'caso_id': self.caso.id, 'texto': TEXTO})
         self.del_cliente(self.oficial, 'Hola, escribo por el oficial', minutos=1)
         self.worker.reset_mock()
-        resultado = self.escribir('Te contesto por el QR')
-        self.assertFalse(resultado.get('ok'))
-        self.assertIn('oficial', resultado['error'])
-        self.assertFalse(self.envios())
+        datos = self.bien(self.agente_zona, 'escribir_al_cliente', {'caso_id': self.caso.id,
+                                                                    'texto': 'Te contesto por aquí'})
+        self.assertEqual((datos['canal'], datos['conversacion_id']), ('whatsapp_cloud', self.oficial.id))
+        self.assertEqual([e['canal'] for e in self.envios()], ['whatsapp_cloud'])
 
     def test_el_agente_de_gerencia_tambien_la_usa_con_los_mismos_frenos(self):
         datos = self.bien(self.agente_gerencia, 'escribir_al_cliente', {'caso_id': self.caso.id, 'texto': TEXTO})

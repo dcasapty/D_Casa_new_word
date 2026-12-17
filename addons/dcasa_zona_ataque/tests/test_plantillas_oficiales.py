@@ -9,9 +9,10 @@ from unittest.mock import patch
 from freezegun import freeze_time
 
 from odoo import fields
+from odoo.exceptions import AccessError
 from odoo.tests import tagged
 
-from ..models.herramientas_za_plantillas import HERRAMIENTAS_DE_PLANTILLAS
+from ..models.herramientas_za_plantillas import HERRAMIENTAS_DE_PLANTILLAS, interes_de_la_plantilla
 from .common import AHORA
 from .common_medicion import MedicionCase, dia
 from .comun_agentes_za import AgenteZaCase
@@ -81,6 +82,87 @@ class TestComoEstanDeclaradasLasPlantillas(PlantillasZonaCase):
 
 
 @tagged('post_install', '-at_install')
+class TestLaRespuestaALaPlantillaEsDePersonaAPersona(PlantillasZonaCase):
+    """Decisión de la dueña (2026-12-17): cuando la Zona manda una plantilla, lo que conteste el cliente lo atiende
+    la persona de la Zona, no Juan. La persona se lo puede devolver a Juan caso por caso; con el ajuste «Juan contesta
+    las respuestas a las plantillas» encendido, como antes."""
+
+    def telegram(self):
+        enviados = []
+        Enlace = self.env['brian.telegram.enlace'].sudo()
+        Enlace.create({'user_id': self.persona.id, 'chat_id': '111'})
+        parche = patch.object(type(Enlace), '_enviar', lambda _e, chat_id, texto, botones=None:
+                              enviados.append((chat_id, texto)) or {'ok': True})
+        parche.start()
+        self.addCleanup(parche.stop)
+        return enviados
+
+    def mandar_como_persona(self):
+        """La persona la manda desde la pantalla de la Zona (así el turno es suyo)."""
+        return self.Caso.with_user(self.persona).za_enviar_plantilla(self.caso.id, 'seguimiento_interes',
+                                                                     'Cama King Roma')
+
+    def test_al_salir_la_plantilla_el_chat_queda_con_la_persona(self):
+        self.mandar()
+        oficial = self.oficial.sudo()
+        self.assertEqual((oficial.estado, oficial.asignada_a, oficial.pausada_hasta), ('humano', self.persona, False))
+        self.assertFalse(oficial._controla_bot(), 'Juan calla')
+        with freeze_time(fields.Datetime.now() + timedelta(days=2)):
+            oficial._normalizar_pausa()
+            self.assertEqual(oficial.estado, 'humano', 'no vuelve solo: hasta que lo devuelvan')
+
+    def test_juan_no_contesta_la_respuesta_y_la_persona_se_entera(self):
+        avisos = self.telegram()
+        self.mandar_como_persona()
+        self.del_cliente(self.oficial, 'Sí, me interesa la cama', minutos=5)
+        oficial = self.oficial.sudo()
+        self.assertEqual(oficial.estado, 'humano')
+        self.assertFalse(oficial._controla_bot(), 'Juan no contesta la respuesta')
+        self.caso.invalidate_recordset()
+        self.assertTrue(self.caso.espera_respuesta)
+        cola = self.Caso.with_user(self.persona).za_cola(filtro='respondieron', limite=100)
+        self.assertIn(self.caso.id, [c['id'] for c in cola['casos']])
+        self.assertTrue(any('WhatsApp oficial' in texto for _c, texto in avisos), avisos)
+        # La persona le contesta por el oficial (la ventana está abierta) y Juan sigue sin volver solo.
+        res = self.Caso.with_user(self.persona).za_enviar(self.caso.id, 'Hola, con gusto te ayudo')
+        self.assertEqual(res['conversacion_id'], self.oficial.id)
+        self.assertEqual((oficial.estado, oficial.pausada_hasta), ('humano', False))
+
+    def test_la_persona_se_lo_devuelve_a_juan_desde_la_zona_o_desde_conversaciones(self):
+        self.mandar_como_persona()
+        self.del_cliente(self.oficial, 'Sí, me interesa la cama', minutos=5)
+        oficial = self.oficial.sudo()
+        self.Caso.with_user(self.persona).za_devolver_al_asistente(self.caso.id, 'Dale tú los precios')
+        self.assertEqual((oficial.estado, oficial.nota_para_el_bot), ('bot', 'Dale tú los precios'))
+        self.assertTrue(oficial._controla_bot(), 'Juan contesta como siempre')
+        # Otra vez con la persona y de vuelta desde la pantalla de Conversaciones.
+        oficial._poner_en_humano(usuario=self.persona, minutos=0)
+        resumen = self.Conversacion.with_user(self.persona).devolver(self.oficial.id)
+        self.assertEqual(oficial.estado, 'bot')
+        self.assertEqual(resumen['id'], self.oficial.id)
+
+    def test_el_agente_se_lo_devuelve_a_juan_por_el_mcp(self):
+        self.mandar()
+        self.bien(self.agente_zona, 'devolver_al_asistente', {'caso_id': self.caso.id})
+        self.assertEqual(self.oficial.sudo().estado, 'bot')
+
+    def test_con_el_ajuste_encendido_juan_contesta_como_antes(self):
+        self.za.juan_contesta_plantillas = True
+        datos = self.bien(self.agente_zona, ENVIAR, {
+            'caso_id': self.caso.id, 'plantilla': 'seguimiento_interes', 'producto': 'Cama King Roma'})
+        self.assertEqual(self.oficial.sudo().estado, 'bot')
+        self.assertIn('Juan le responde', datos['nota'])
+        self.del_cliente(self.oficial, 'Sí, me interesa la cama', minutos=5)
+        self.assertTrue(self.oficial.sudo()._controla_bot())
+
+    def test_el_ajuste_viene_apagado_y_solo_gerencia_lo_cambia(self):
+        self.assertFalse(self.env['dcasa.za.ajustes'].obtener().juan_contesta_plantillas)
+        with self.assertRaises(AccessError):
+            self.env['dcasa.za.ajustes'].obtener().with_user(self.persona).write({'juan_contesta_plantillas': True})
+        self.env['dcasa.za.ajustes'].obtener().with_user(self.gerente).write({'juan_contesta_plantillas': True})
+
+
+@tagged('post_install', '-at_install')
 class TestVerLasPlantillas(PlantillasZonaCase):
 
     def test_apagado_de_fabrica_dice_por_que_y_no_lista_nada(self):
@@ -139,8 +221,10 @@ class TestMandarUnaPlantilla(PlantillasZonaCase):
         self.assertEqual(len(eventos), 1)
         self.assertEqual((eventos[0].canal, eventos[0].usuario_id, eventos[0].datos['plantilla']),
                          ('mcp', self.agente_zona, 'seguimiento_interes'))
-        # No se tomó el chat del QR ni se calló a Juan en el oficial.
-        self.assertEqual(self.oficial.sudo().estado, 'bot')
+        # 2026-12-17: Juan NO contesta la respuesta: el chat oficial queda con la persona de la Zona, sin tiempo.
+        oficial = self.oficial.sudo()
+        self.assertEqual((oficial.estado, oficial.asignada_a, oficial.pausada_hasta), ('humano', self.persona, False))
+        self.assertIn('Juan no contesta', datos['nota'])
         # La Zona ya le escribió: el caso sale de «Nuevo» (no vuelve arriba de la cola) y queda como contactado.
         self.caso.invalidate_recordset()
         self.assertEqual(self.caso.etapa, 'contactado')
@@ -156,6 +240,23 @@ class TestMandarUnaPlantilla(PlantillasZonaCase):
     def test_un_producto_con_precio_o_vacio_no_sale(self):
         for producto in ('Cama King a $100', '', '   ', 'Cama por 50 USD'):
             self.no_sale('Faltan datos|precios', producto=producto)
+
+    def test_un_codigo_de_modelo_no_es_un_precio(self):
+        """2026-12-17: «6220» es el modelo de la cama, no un precio. Lo que sí parece un precio sigue sin salir."""
+        for producto in ('Cama 6220 a $899', 'precio de la 6220', 'Cama 6220 en 450', 'Cama 1,200', 'Cama 899.00'):
+            self.no_sale('Faltan datos|precios', producto=producto)
+        datos = self.bien(self.agente_zona, ENVIAR, {
+            'caso_id': self.caso.id, 'plantilla': 'seguimiento_interes', 'producto': 'Cama 6220'})
+        self.assertTrue(datos['enviado'])
+        self.assertEqual(self.plantillas_enviadas()[0].kwargs['json']['plantilla']['variables'][2], 'Cama 6220')
+
+    def test_lo_que_le_interesa_en_la_plantilla_regla_pura(self):
+        for producto, esperado in (('6220', '6220'), ('King 6877.', 'King 6877'),
+                                   ('Cama Roma Queen', 'Cama Roma Queen'), ('Sofá $899', ''),
+                                   ('B/. 300 la cama', ''), ('Cama por 50 USD', ''),
+                                   ('Precio especial', ''), ('1 × [COL-001] Colchón Queen', ''), ('', '')):
+            with self.subTest(producto=producto):
+                self.assertEqual(interes_de_la_plantilla(producto), esperado)
 
     def test_una_plantilla_que_no_existe_o_sin_aprobar_no_sale(self):
         self.no_sale('No existe la plantilla', plantilla='inventada')

@@ -1448,6 +1448,10 @@ LISTA_BLANCA = {
                    'por RPC nunca llega); sin sudo().',
     ('dcasa_zona_ataque', 'dcasa.conversacion', 'write'):
         OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'devolver'):
+        PANEL_VENTAS + ' En el WhatsApp oficial de un caso abierto de la Zona, la persona o el agente de la Zona lo '
+                       'devuelven por za_devolver_al_asistente (exige el rol de la Zona y el turno en el servidor); lo '
+                       'demás sigue igual.',
     ('dcasa_zona_ataque', 'dcasa.mensaje', 'default_get'):
         OVERRIDE + ' Quita los valores por omisión de los campos de la Zona (un default_* del contexto no los '
                    'fabrica); solo lee.',
