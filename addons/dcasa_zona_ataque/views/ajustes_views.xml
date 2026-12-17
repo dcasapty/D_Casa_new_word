@@ -41,6 +41,7 @@
                         </group>
                         <group string="Juan en modo Zona">
                             <field name="minutos_vuelta_juan"/>
+                            <field name="juan_contesta_plantillas" groups="sales_team.group_sale_manager"/>
                             <field name="horas_seguimiento_1"/>
                             <field name="horas_seguimiento_2"/>
                             <field name="firma_por_usuario"/>

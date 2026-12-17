@@ -193,11 +193,13 @@ class TestLasHerramientasSeFrenanComoLaApi(McpDeLaZonaCase):
         partner.sudo().dcasa_no_contactar = True
         self.igual(caso, chat)
 
-    def test_el_cliente_que_volvio_por_el_oficial(self):
+    def test_el_cliente_que_volvio_por_el_oficial_no_se_programa(self):
+        # 2026-12-17: se le contesta por el oficial, pero por ahí no se programa (la ventana se puede cerrar).
         _p, oficial, _l, caso, chat = self.caso_con_chat('Oficial Igual', '61031103', respuesta=None)
         self.del_cliente(oficial, 'Hola de nuevo, por el oficial', minutos=1)
         self.worker.reset_mock()
-        self.igual(caso, chat)
+        luego = (fields.Datetime.now() + timedelta(hours=2)).isoformat() + 'Z'
+        self.igual(caso, chat, programar_para=luego)
 
     def test_la_guardia_que_no_pudo_revisar(self):
         _p, _o, _l, caso, chat = self.caso_con_chat('Guardia Igual', '61031104')

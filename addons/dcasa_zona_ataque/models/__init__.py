@@ -65,3 +65,6 @@ from . import caso_api_plantillas
 from . import ventana_filtro
 # Descartar a un cliente anula sus cotizaciones abiertas sin pagar (2026-12-12). Va al final: usa el cobro de recotizar.
 from . import descarte_cotizaciones
+# Avisos al instante por Telegram a la gente de la Zona (2026-12-17): venta web nueva, entró un pago y contestó un
+# cliente de la Zona. Van al final: extienden la venta web, los pagos, el comprobante y la llegada de los mensajes.
+from . import avisos_al_instante, avisos_al_instante_chat

@@ -8,7 +8,7 @@
 // El TEXTO de la plantilla no viaja: lo tiene Meta. Viajan su nombre, su idioma y lo que llena {{1}}, {{2}}… en orden. El precio de una
 // oferta va en la respuesta de Juan cuando el cliente contesta, nunca en la plantilla (decisión de la dueña, 2026-12-11).
 
-import { EnvioRechazadoError, type PlantillaSaliente } from "./tipos";
+import { cortarSinPartirEmoji, EnvioRechazadoError, type PlantillaSaliente } from "./tipos";
 
 /** El nombre de una plantilla en Meta: minúsculas, números y guion bajo. */
 export const RE_NOMBRE_PLANTILLA = /^[a-z0-9_]{1,512}$/;
@@ -25,7 +25,7 @@ export const MAX_LARGO_VARIABLE = 200;
  */
 export function limpiarVariable(v: unknown): string {
   if (typeof v !== "string") return "";
-  return v.replace(/[\r\n\t\v\f]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, MAX_LARGO_VARIABLE).trim();
+  return cortarSinPartirEmoji(v.replace(/[\r\n\t\v\f]+/g, " ").replace(/ {2,}/g, " ").trim(), MAX_LARGO_VARIABLE).trim();
 }
 
 /** Valida y deja limpia una plantilla pedida por Odoo. Lanza `EnvioRechazadoError` (nada salió, reintentar no lo arregla). */
@@ -78,5 +78,5 @@ export function rechazoPermanente(estado: number, codigo: number | undefined): b
  * puestas. El texto lo arma Odoo (que es quien lo guarda); aquí solo se limpia y se acota por si llega algo raro.
  */
 export function textoVisible(texto: unknown): string {
-  return typeof texto === "string" ? texto.replace(/\s+/g, " ").trim().slice(0, 1024) : "";
+  return typeof texto === "string" ? cortarSinPartirEmoji(texto.replace(/\s+/g, " ").trim(), 1024) : "";
 }

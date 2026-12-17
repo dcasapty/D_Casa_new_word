@@ -25,8 +25,8 @@ ventana del
 * ``za_mensajes(caso_id, antes_de_id=None, limite=50)`` → ``{qr{conversacion_id, mensajes[], hay_mas, primer_id},
 oficial{…solo
   contexto…}, programados[]}``. Un agente nunca recibe un adjunto sensible (comprobante, cédula) ni su texto.
-* ``za_enviar(caso_id, texto, programar_para=None)`` → escribe por el QR (NUNCA por el oficial) con todos los frenos:
-botón rojo,
+* ``za_enviar(caso_id, texto, programar_para=None)`` → escribe por el QR (o por el oficial si el cliente contestó por
+ahí y la ventana de 24 horas está abierta, 2026-12-17) con todos los frenos: botón rojo,
   candado de turno, «No contactar», «un solo intento», horario y tope de la Zona, guardia de salida (``revisar_texto``;
   si no
   está o no contesta, NO se envía) y un envío repetido no sale dos veces. Con ``programar_para`` (ISO, de 1 minuto a 30
@@ -59,7 +59,14 @@ from odoo.exceptions import AccessError, UserError
 
 from . import reglas as R
 from .ajustes import es_agente, es_gerencia, es_persona
-from .conversacion import CLAVE_AVISOS_GUARDIA, CLAVE_PROGRAMAR, MOTIVO_ZONA, ProgramadoPor
+from .conversacion import (
+    CLAVE_AVISOS_GUARDIA,
+    CLAVE_PERMISO,
+    CLAVE_PROGRAMAR,
+    MOTIVO_ZONA,
+    PERMISO_DE_LA_ZONA,
+    ProgramadoPor,
+)
 from .evento import CLAVE_ACCION_DE_BRIAN
 
 _logger = logging.getLogger(__name__)
@@ -439,7 +446,8 @@ class ZaCasoApi(models.Model):
 
     @api.model
     def za_enviar(self, caso_id, texto, programar_para=None):
-        """Escribe al cliente por el QR (nunca por el WhatsApp oficial), con todos los frenos. Devuelve
+        """Escribe al cliente por el QR, o por el WhatsApp oficial si contestó por ahí y la ventana de 24 horas está
+        abierta, con todos los frenos. Devuelve
         ``{enviado, programado, programado_para, mensaje, conversacion_id, ya_estaba, caso, aviso_guardia}``
         (``aviso_guardia``: en palabras sencillas, si la guardia de salida le quitó algo al mensaje; si no,
         ``None``)."""
@@ -470,16 +478,18 @@ class ZaCasoApi(models.Model):
                                                            **{CLAVE_AVISOS_GUARDIA: avisos_guardia})
         env = caso.env
         Conversacion = env['dcasa.conversacion']
-        if env['dcasa.za.ajustes'].obtener().pausada:
-            raise UserError(self.env._(
-                'La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la reanude.'))
-        # Lo que PROHÍBE escribirle (el caso cerrado, «No contactar» en cualquiera de sus fichas, alguien del equipo, el
-        # cliente que volvió por el WhatsApp oficial) se dice antes que el turno, la espera mínima y el tope de
-        # insistencias: una baja nunca sale con el motivo de otro freno (la persona creería que basta esperar).
-        freno = caso._motivo_de_freno(con_qr=False)
+        # Lo que PROHÍBE escribirle (el botón rojo, el caso cerrado, «No contactar» en cualquiera de sus fichas, alguien
+        # del equipo, el cliente que volvió por el WhatsApp oficial) se dice antes que el turno, la espera mínima y el
+        # tope de insistencias: una baja nunca sale con el motivo de otro freno (la persona creería que basta esperar).
+        # Contestó por el WhatsApp oficial y la ventana de 24 horas está abierta: se le contesta por ahí (2026-12-17).
+        # «Volvió por el oficial» solo frena lo que saldría por el QR.
+        oficial = caso._za_oficial_para_escribir()
+        freno = caso._motivo_de_freno(con_qr=False, volvio=not oficial)
         if freno:
             raise UserError(freno)
         caso._za_exigir_turno(usuario)
+        if oficial:
+            return self._za_enviar_por_el_oficial(caso, oficial, texto, cuando, usuario, avisos_guardia)
         chat = caso.conversacion_id
         Mensaje = env['dcasa.mensaje']
         # Sigue la conversación si el cliente ya escribió por el QR o la Zona ya le escribió primero. Un chat que solo
@@ -525,6 +535,44 @@ class ZaCasoApi(models.Model):
         resultado.update({'ya_estaba': False, 'caso': caso._za_fila(self._za_contacto_de(caso), usuario),
                           'aviso_guardia': avisos_guardia[0] if avisos_guardia else None})
         return resultado
+
+    @api.private
+    @api.model
+    def _za_enviar_por_el_oficial(self, caso, oficial, texto, cuando, usuario, avisos_guardia):
+        """Le contesta al cliente por el WhatsApp oficial (la ventana de 24 horas está abierta; ``_za_enviar`` ya miró
+        el botón rojo, el caso, «No contactar», el equipo y el turno). Con el permiso de la Zona, la guardia de salida,
+        el doble clic, el tope de insistencias y queda como texto libre de la Zona. El chat sigue congelado para ventas
+        (lo nuevo nace escondido). No se programa: después la ventana se puede cerrar."""
+        env = caso.env
+        if cuando:
+            raise UserError(self.env._(
+                'Por el WhatsApp oficial no se programa: sale ahora, mientras la ventana de 24 horas está abierta.'))
+        chat = oficial.with_env(env).with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
+        repetido = self._za_ya_salio(chat, texto, usuario)
+        if repetido:
+            return {'enviado': repetido.estado_envio == 'enviado', 'programado': False, 'programado_para': None,
+                    'mensaje': repetido._como_dict(), 'conversacion_id': chat.id, 'ya_estaba': True,
+                    'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
+        caso._za_exigir_que_no_se_insista(chat, usuario)
+        if caso._ya_compro():
+            raise UserError(self.env._(
+                '%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
+                caso.partner_id.display_name))
+        Conversacion = env['dcasa.conversacion']
+        texto = Conversacion._za_revisar_texto(caso, texto, canal=chat.canal, usuario=usuario, con_qr=False,
+                                               volvio=False)
+        mensaje = chat._crear_mensaje_de_odoo(texto, usuario=usuario)
+        mensaje._enviar()
+        if not mensaje.exists():   # el Worker ya había registrado su eco y se fusionaron
+            mensaje = env['dcasa.mensaje'].search([
+                ('conversacion_id', '=', chat.id), ('usuario_id', '=', usuario.id), ('origen', '=', 'odoo'),
+                ('tipo', '=', 'mensaje')], order='id desc', limit=1)
+        mensaje._za_marcar_libre()   # (el libro lo anota ``_tomar_al_enviar``, con el permiso de la Zona)
+        caso.invalidate_recordset()
+        return {'mensaje': mensaje._como_dict(), 'enviado': mensaje.estado_envio == 'enviado', 'programado': False,
+                'programado_para': None, 'conversacion_id': chat.id, 'ya_estaba': False,
+                'caso': caso._za_fila(self._za_contacto_de(caso), usuario),
+                'aviso_guardia': avisos_guardia[0] if avisos_guardia else None}
 
     @api.model
     def _za_ya_salio(self, chat, texto, usuario):
@@ -626,6 +674,11 @@ class ZaCasoApi(models.Model):
         chat = caso.conversacion_id.sudo()
         if chat and chat.estado != 'cerrada':
             chat._devolver(usuario, nota)
+        # El WhatsApp oficial que tiene la Zona (tras una plantilla o un «hace falta una persona»): vuelve a Juan, que
+        # contesta ahí como siempre (2026-12-17).
+        oficial = caso.conversacion_oficial_id.sudo()
+        if oficial and oficial.estado == 'humano' and oficial.dcasa_za_corte:
+            oficial._devolver(usuario, nota)
         caso.sudo().write({'reclamado_por': False, 'reclamado_hasta': False, 'espera_persona': False,
                            'espera_persona_nota': False, 'espera_persona_a_id': False,
                            'atiende': 'juan' if chat else 'espera'})

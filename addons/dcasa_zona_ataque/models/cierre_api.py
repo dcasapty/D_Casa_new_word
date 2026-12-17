@@ -39,6 +39,7 @@ from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import adjuntos as A
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models import ritmo_qr as RQ
+from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel import MAX_RESPUESTA
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel_catalogo import nombre_de_foto, pie_de_foto
 from odoo.addons.dcasa_conversaciones.models.mensaje import CLAVE_SISTEMA
@@ -49,7 +50,7 @@ from .caso_api import _entero, _iso
 from .comprobante import ESTADOS as ESTADOS_DE_COMPROBANTE
 from .comprobante import FORMAS as FORMAS_DE_COMPROBANTE
 from .comprobante import MAX_NOTA
-from .conversacion import MOTIVO_ZONA
+from .conversacion import CLAVE_PERMISO, MOTIVO_ZONA, PERMISO_DE_LA_ZONA
 from .evento import CLAVE_ACCION_DE_BRIAN
 
 _logger = logging.getLogger(__name__)
@@ -100,7 +101,8 @@ class ZaCasoCierre(models.Model):
     @api.model
     def _za_mandar(self, caso_id, texto, usuario, preparar=None, brian_accion=None, esencial=(), motivo=MOTIVO_ZONA,
                    material=True):
-        """Manda ``texto`` (y los adjuntos que arme ``preparar(caso, chat)``) por el QR, con todos los frenos: botón
+        """Manda ``texto`` (y los adjuntos que arme ``preparar(caso, chat)``) por el QR (o por el WhatsApp oficial si
+        el cliente contestó por ahí y la ventana de 24 horas está abierta), con todos los frenos: botón
         rojo, candado de turno, «No contactar», «volvió por el oficial», guardia de salida (si falla, no sale), un
         solo intento. ``texto`` puede ser una función ``(caso, sigue) -> texto``
         (el saludo del primer mensaje depende de eso). Corre con ``sudo``; quien llama ya comprobó el rol.
@@ -114,10 +116,14 @@ class ZaCasoCierre(models.Model):
             raise UserError(env._('La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la '
                                   'reanude.'))
         caso._za_exigir_turno(usuario)
-        chat = caso.conversacion_id
+        # Contestó por el WhatsApp oficial y la ventana de 24 horas está abierta: el material sale por ahí, con el
+        # permiso de la Zona (2026-12-17); el chat sigue congelado para ventas.
+        oficial = caso._za_oficial_para_escribir()
+        chat = oficial.with_env(env).with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA}) if oficial \
+            else caso.conversacion_id
         # Sigue la conversación si el cliente ya escribió por el QR o la Zona ya le escribió primero (una factura sola
         # no cuenta: el primer mensaje de la Zona pasa por todos los frenos).
-        sigue = bool(chat) and bool(chat.ultimo_mensaje_cliente or caso.contactado_en)
+        sigue = bool(oficial) or (bool(chat) and bool(chat.ultimo_mensaje_cliente or caso.contactado_en))
         # Un texto que depende de si es el primer mensaje (el saludo) se compara en sus dos formas para saber si ya
         # salió.
         formas = [texto(caso, True), texto(caso, False)] if callable(texto) else [texto]
@@ -138,13 +144,15 @@ class ZaCasoCierre(models.Model):
                         'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
             if caso.partner_id.sudo().dcasa_no_contactar:
                 raise UserError(env._('%s pidió que no le escribamos.', caso.partner_id.display_name))
-            if caso._volvio_por_el_oficial() and not chat.ultimo_mensaje_cliente:
-                raise UserError(env._('El cliente volvió a escribir por el WhatsApp oficial: lo atiende Juan o la '
-                                      'vendedora. La Zona no escribe hasta que se cierre la ventana de 24 horas.'))
-        texto = Conversacion._za_revisar_texto(caso, texto, usuario=usuario)
+            if not oficial and caso._volvio_por_el_oficial() and not chat.ultimo_mensaje_cliente:
+                raise UserError(env._('El cliente volvió a escribir por el WhatsApp oficial: contéstale por ahí desde '
+                                      'la Zona mientras la ventana de 24 horas esté abierta.'))
+        # (por el oficial no hace falta el QR, y «volvió por el oficial» solo frena lo que saldría por el QR)
+        texto = Conversacion._za_revisar_texto(caso, texto, canal=oficial.canal or Q.CANAL_QR, usuario=usuario,
+                                               con_qr=not oficial, volvio=not oficial)
         self._za_exigir_que_siga(texto, esencial)
         adjuntos = preparar(caso, chat) if preparar else env['ir.attachment']
-        if material:
+        if material and not oficial:   # el ritmo es del QR
             chat = chat.with_context(**RQ.con_material())
             Conversacion = Conversacion.with_context(**RQ.con_material())
         if sigue:

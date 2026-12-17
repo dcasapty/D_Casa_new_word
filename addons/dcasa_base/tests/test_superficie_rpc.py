@@ -1359,6 +1359,9 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'write'):
         'Bloquea: el comprobante solo cambia con sus botones (el servidor, con sudo ya comprobado que es Caja).',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'unlink'): 'Bloquea: los comprobantes no se borran.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'create'):
+        OVERRIDE + ' Después de crear (con los permisos de siempre) solo manda el aviso al instante por Telegram a la '
+        'gente de la Zona (avisos_al_instante.py); no cambia qué se crea ni quién puede.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_validar'):
         'Exige Caja (no un agente) en el servidor y solo devuelve la acción que abre el asistente; no escribe.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_rechazar'):
@@ -1448,6 +1451,10 @@ LISTA_BLANCA = {
                    'por RPC nunca llega); sin sudo().',
     ('dcasa_zona_ataque', 'dcasa.conversacion', 'write'):
         OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'devolver'):
+        PANEL_VENTAS + ' En el WhatsApp oficial de un caso abierto de la Zona, la persona o el agente de la Zona lo '
+                       'devuelven por za_devolver_al_asistente (exige el rol de la Zona y el turno en el servidor); lo '
+                       'demás sigue igual.',
     ('dcasa_zona_ataque', 'dcasa.mensaje', 'default_get'):
         OVERRIDE + ' Quita los valores por omisión de los campos de la Zona (un default_* del contexto no los '
                    'fabrica); solo lee.',

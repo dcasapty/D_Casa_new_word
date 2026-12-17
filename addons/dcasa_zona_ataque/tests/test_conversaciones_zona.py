@@ -147,19 +147,19 @@ class TestElPrimerMensaje(ZonaEnElQr):
         self.assertIn('Ya le escribimos', self.Conversacion._dcasa_motivo_para_no_escribir(partner, 'zona'),
                       'un solo intento: no se le vuelve a escribir primero en 30 días')
 
-    def test_si_el_cliente_volvio_por_el_oficial_la_zona_no_escribe(self):
+    def test_si_el_cliente_volvio_por_el_oficial_la_zona_le_contesta_por_ahi(self):
+        """2026-12-17: antes la Zona no escribía hasta que se cerrara la ventana; ahora le contesta por el oficial."""
         partner, conv, lead, caso = self.cliente_de_la_zona('Volvio', '61007701')
         self.del_cliente(conv, 'Hola, ya estoy de vuelta', minutos=5)
         self.assertTrue(caso.volvio_oficial_en)
         volvio = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'volvio_oficial')])
         self.assertEqual(volvio.canal, 'sistema')
-        contacto = caso._estado_de_contacto()[caso.id]
-        self.assertFalse(contacto[0])
-        self.assertIn('WhatsApp oficial', contacto[1])
-        with self.assertRaisesRegex(UserError, 'WhatsApp oficial'):
-            self.Caso.with_user(self.persona).za_enviar(caso.id, SALUDO)
-        with freeze_time('2026-12-08 16:00:00'):   # pasaron las 24 horas otra vez
+        self.assertTrue(caso._estado_de_contacto()[caso.id][0])
+        res = self.Caso.with_user(self.persona).za_enviar(caso.id, SALUDO)
+        self.assertEqual((res['conversacion_id'], self.envios()[-1]['canal']), (conv.id, 'whatsapp_cloud'))
+        with freeze_time('2026-12-08 16:00:00'):   # pasaron las 24 horas otra vez: por el QR
             self.assertTrue(caso._estado_de_contacto()[caso.id][0])
+            self.assertFalse(caso._za_oficial_para_escribir())
 
     def test_la_guardia_de_salida_falla_cerrado(self):
         _p, _c, _l, caso = self.cliente_de_la_zona('Guardia', '61007801')
@@ -378,15 +378,178 @@ class TestJuanEnModoZona(ZonaEnElQr):
         self.assertEqual(chat.activity_ids.user_id, caso.persona_id)
         self.assertTrue(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'traspaso')]))
 
-    def test_hace_falta_una_persona_en_el_oficial_no_se_reparte_a_una_vendedora(self):
+    def test_hace_falta_una_persona_en_el_oficial_se_queda_en_la_zona(self):
+        """2026-12-17 (decisión de la dueña): lo que contesta un cliente de la Zona se queda en la Zona. Antes pasaba a
+        la vendedora de turno; ahora le toca a la persona del caso, el chat sigue congelado para ventas y la Zona le
+        contesta por el oficial mientras la ventana está abierta."""
         avisos = self.telegram(self.persona, self.vendedora)
         _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        caso.sudo().persona_id = self.persona
+        self.del_cliente(conv, 'Quiero hablar con alguien', minutos=5)
         res = conv._pasar_a_vendedora('Pide una persona por el oficial')
-        self.assertIn('persona', res['texto_para_el_cliente'])
-        self.assertEqual(conv.estado, 'bot', 'Juan oficial sigue como hoy: la Zona no escribe en el oficial')
-        self.assertFalse(conv.reparto_desde or conv.traspaso_sin_atender_desde)
-        self.assertEqual({c for c, _t in avisos}, {'111'})
-        self.assertEqual(conv.activity_ids.user_id, caso.persona_id)
+        self.assertEqual(res['texto_para_el_cliente'],
+                         'Listo, ya avisé a una persona para que te atienda por aquí. Te escribe en cuanto pueda.')
+        self.assertEqual((conv.estado, conv.asignada_a), ('humano', self.persona), 'Juan calla: lo tiene la Zona')
+        self.assertFalse(conv.reparto_desde, 'no entra al reparto de las vendedoras')
+        self.assertEqual((caso.espera_persona, caso.espera_persona_a_id, caso.espera_persona_nota),
+                         (True, self.persona, 'Pide una persona por el oficial'))
+        self.assertTrue(conv.sudo().dcasa_za_corte, 'sigue congelado para ventas')
+        self.assertEqual({c for c, _t in avisos}, {'111'}, 'solo a la persona de la Zona, nunca a la vendedora')
+        self.assertIn('WhatsApp oficial', avisos[-1][1])
+        self.assertIn('Zona de Ataque', avisos[-1][1])
+        self.assertEqual(conv.activity_ids.user_id, self.persona)
+        traspaso = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'traspaso')])
+        self.assertEqual(traspaso.datos, {'oficial': True, 'a': self.persona.id})
+        self.assertEqual(conv._motivo_sin_seguimiento(), 'espera a una persona de la Zona')
+        with self.assertRaisesRegex(AccessError, 'solo lectura'):
+            conv.with_user(self.vendedora)._za_exigir_via_de_la_zona(self.vendedora)
+
+    def test_fuera_de_horario_en_el_oficial_le_dice_cuando_le_escriben(self):
+        self.ajustes.write({'horario_inicio': 8.0, 'horario_fin': 17.0, **dict.fromkeys(DIAS, True)})
+        _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        self.del_cliente(conv, 'Quiero hablar con alguien', minutos=5)
+        with freeze_time('2026-12-08 03:00:00'):   # lunes 10 p. m. en Panamá
+            res = conv._pasar_a_vendedora('Pide una persona de noche')
+        self.assertTrue(res['texto_para_el_cliente'].startswith('Listo, ya avisé a una persona para que te atienda. '
+                                                                'Te escribe '), res)
+        self.assertTrue(caso.espera_persona)
+
+    def test_en_el_oficial_le_toca_a_la_persona_de_la_zona_menos_cargada(self):
+        _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        personas = self.env['res.users']._za_personas().filtered(lambda u: u._za_es_persona_real())
+        self.assertLessEqual(self.persona | self.persona2, personas)
+        # Todas las personas de la Zona menos una (``libre``) ya tienen un cliente esperándolas.
+        libre = self.persona2
+        ocupadas = personas - libre
+        for n, persona in enumerate(ocupadas):
+            otro = self.cliente_de_la_zona(f'Espera {n}', f'6100780{n}')[3]
+            otro.sudo().write({'espera_persona': True, 'espera_persona_a_id': persona.id})
+        caso.sudo().persona_id = False
+        self.del_cliente(conv, 'Quiero hablar con alguien', minutos=5)
+        conv._pasar_a_vendedora('Pide una persona')
+        self.assertEqual((caso.espera_persona_a_id, conv.asignada_a), (libre, libre))
+
+    def test_en_el_oficial_empate_va_a_la_de_id_mas_bajo_y_una_persona_inactiva_no_cuenta(self):
+        _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        personas = self.env['res.users']._za_personas().filtered(lambda u: u._za_es_persona_real())
+        caso.sudo().persona_id = self.persona2
+        self.persona2.sudo().active = False   # ya no está: no se le da
+        conv._pasar_a_vendedora('Pide una persona')
+        self.assertEqual(caso.espera_persona_a_id, min(personas - self.persona2, key=lambda u: u.id))
+
+    def test_en_el_oficial_sin_ninguna_persona_en_la_zona_pasa_a_ventas(self):
+        """El último recurso: si la Zona no tiene a nadie, nadie se queda esperando (va a la vendedora de turno)."""
+        _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        with patch.object(type(self.env['res.users']), '_za_personas', lambda usuarios: usuarios.browse()):
+            res = conv._pasar_a_vendedora('Pide una persona por el oficial')
+        self.assertIn('ya avisé', res['texto_para_el_cliente'])
+        self.assertEqual(conv.estado, 'humano')
+        self.assertTrue(conv.traspaso_sin_atender_desde, 'queda esperando a una vendedora')
+        self.assertFalse(conv.sudo().dcasa_za_corte, 'ventas ve todo el chat')
+        self.assertFalse(caso.espera_persona)
+        self.assertTrue(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'traspaso')]).datos['a_ventas'])
+        conv.with_user(self.vendedora)._za_exigir_via_de_la_zona(self.vendedora)   # ya puede contestar
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElOficialSeQuedaEnLaZona(ZonaEnElQr):
+    """2026-12-17: el cliente de la Zona que contesta por el WhatsApp oficial cuenta en la cola y se le contesta por
+    ahí mientras la ventana de 24 horas está abierta."""
+
+    def ids_de(self, filtro):
+        return [c['id'] for c in self.Caso.with_user(self.persona).za_cola(filtro=filtro, limite=100)['casos']]
+
+    def test_contesto_por_el_oficial_cuenta_como_respondio(self):
+        _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        self.assertFalse(caso.espera_respuesta)
+        self.del_cliente(conv, 'Sí, me interesa', minutos=5)
+        caso.invalidate_recordset()
+        self.assertTrue(caso.espera_respuesta)
+        self.assertIn(caso.id, self.ids_de('respondieron'))
+
+    def test_si_no_se_le_escribio_ni_se_le_mando_plantilla_no_cuenta(self):
+        _p, conv, _l, caso = self.cliente_de_la_zona('Sin Contacto', '61007711')
+        self.del_cliente(conv, 'Hola', minutos=5)
+        caso.invalidate_recordset()
+        self.assertFalse(caso.espera_respuesta)
+        plantilla = self.env.ref('dcasa_conversaciones.plantilla_meta_seguimiento_interes')
+        self.env['dcasa.mensaje'].sudo().create({
+            'conversacion_id': conv.id, 'id_mensaje': 'wamid.plantilla.za.1', 'direccion': 'saliente',
+            'autor': 'vendedora', 'tipo': 'mensaje', 'texto': 'Hola', 'origen': 'odoo', 'estado_envio': 'enviado',
+            'ts': fields.Datetime.now() + timedelta(minutes=1), 'plantilla_id': plantilla.id})
+        self.del_cliente(conv, 'Sí, me interesa', minutos=5)
+        caso.invalidate_recordset()
+        self.assertTrue(caso.espera_respuesta, 'contestó una plantilla')
+
+    def test_lo_que_escribio_antes_del_pase_no_cuenta(self):
+        _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        conv.sudo().write({'ultimo_mensaje_autor': 'cliente'})   # su último mensaje es de hace 30 horas
+        caso.invalidate_recordset()
+        self.assertFalse(caso.espera_respuesta)
+
+    def test_el_que_espera_a_una_persona_por_el_oficial_sale_en_su_filtro(self):
+        _p, conv, _l, caso, _chat, _res = self.zona_escribe()
+        self.del_cliente(conv, 'Quiero hablar con alguien', minutos=5)
+        conv._pasar_a_vendedora('Pide una persona')
+        self.assertIn(caso.id, self.ids_de('esperan_persona'))
+        self.assertIn(caso.id, self.ids_de('respondieron'))
+        conteos = self.Caso.with_user(self.persona).za_cola(filtro='todos')['conteos']
+        self.assertGreaterEqual(conteos['esperan_persona'], 1)
+
+    def test_con_la_ventana_abierta_la_zona_le_contesta_por_el_oficial(self):
+        partner, conv, _l, caso, chat, _res = self.zona_escribe()
+        self.del_cliente(conv, 'Hola, ya estoy de vuelta', minutos=5)
+        self.assertTrue(caso._estado_de_contacto()[caso.id][0], 'se le puede contestar')
+        self.assertEqual(caso._za_oficial_para_escribir(), conv.sudo())
+        antes = len(self.envios())
+        res = self.Caso.with_user(self.persona).za_enviar(caso.id, 'Hola, aquí estoy para ayudarte')
+        self.assertTrue(res['enviado'])
+        self.assertEqual(res['conversacion_id'], conv.id)
+        envio = self.envios()[antes]
+        self.assertEqual((envio['canal'], envio['id_externo']), ('whatsapp_cloud', conv.id_externo))
+        mensaje = self.Mensaje.sudo().browse(res['mensaje']['id'])
+        self.assertTrue(mensaje.dcasa_za_oculto, 'ventas no lo ve: el chat sigue congelado')
+        self.assertTrue(mensaje.dcasa_za_libre)
+        self.assertEqual(mensaje.usuario_id, self.persona)
+        self.assertEqual(self.guardia.call_args.args[1], 'whatsapp_cloud', 'pasó por la guardia de salida')
+        asiento = self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'mensaje')], order='id desc', limit=1)
+        self.assertEqual((asiento.usuario_id, asiento.datos.get('oficial')), (self.persona, True))
+        # Por el QR sigue frenado mientras tanto.
+        with self.assertRaisesRegex(UserError, 'WhatsApp oficial'):
+            self.Conversacion.with_user(self.persona)._dcasa_iniciar_en_qr(partner, SALUDO, 'zona')
+        # Por el oficial no se programa (la ventana se puede cerrar antes).
+        with self.assertRaisesRegex(UserError, 'no se programa'):
+            self.Caso.with_user(self.persona).za_enviar(
+                caso.id, 'Te escribo luego', programar_para=(fields.Datetime.now() + timedelta(hours=2)).isoformat())
+
+    def test_por_el_oficial_tambien_valen_los_frenos(self):
+        partner, conv, _l, caso, _chat, _res = self.zona_escribe()
+        self.del_cliente(conv, 'Hola, ya estoy de vuelta', minutos=5)
+        antes = len(self.envios())
+        self.za._pausar(self.persona)
+        with self.assertRaisesRegex(UserError, 'pausada'):
+            self.Caso.with_user(self.persona).za_enviar(caso.id, 'Hola')
+        self.za._reanudar(self.persona)
+        partner.dcasa_no_contactar = True
+        with self.assertRaisesRegex(UserError, 'no le escribamos'):
+            self.Caso.with_user(self.persona).za_enviar(caso.id, 'Hola')
+        partner.dcasa_no_contactar = False
+        with self.assertRaisesRegex(UserError, 'Lo atiende'):   # el turno de quien le escribió primero
+            self.Caso.with_user(self.persona2).za_enviar(caso.id, 'Hola')
+        self.assertEqual(len(self.envios()), antes)
+
+    def test_con_la_ventana_cerrada_no_se_escribe_por_el_oficial(self):
+        _p, conv, _l, caso, chat, _res = self.zona_escribe()
+        self.del_cliente(conv, 'Hola, ya estoy de vuelta', minutos=5)
+        with freeze_time('2026-12-08 16:00:00'):   # pasaron las 24 horas otra vez
+            self.assertFalse(caso._za_oficial_para_escribir())
+            antes = len(self.envios())
+            res = self.Caso.with_user(self.persona).za_enviar(caso.id, 'Hola otra vez por aquí')
+            self.assertEqual(res['conversacion_id'], chat.id, 'sale por el QR')
+            self.assertEqual(self.envios()[antes]['canal'], 'whatsapp_qr')
+            with self.assertRaisesRegex(AccessError, 'no se escribe en el WhatsApp oficial'):
+                conv.with_user(self.persona)._crear_mensaje_de_odoo('Hola', usuario=self.persona)
 
 
 @tagged('post_install', '-at_install')
@@ -395,11 +558,11 @@ class TestSoloPorLaZona(ZonaEnElQr):
 
     def test_la_persona_no_escribe_por_la_puerta_de_siempre_en_un_chat_de_la_zona(self):
         _p, conv, _l, caso, chat, _res = self.zona_escribe()
-        with self.assertRaisesRegex(AccessError, 'no escribe en el WhatsApp oficial'):
+        with self.assertRaisesRegex(AccessError, 'no se escribe en el WhatsApp oficial'):
             self.Conversacion.with_user(self.persona).enviar_respuesta(conv.id, 'Hola por el oficial')
         with self.assertRaisesRegex(AccessError, 'desde la pantalla de la Zona'):
             self.Conversacion.with_user(self.persona).enviar_respuesta(chat.id, 'Hola por la puerta de siempre')
-        with self.assertRaisesRegex(AccessError, 'no escribe en el WhatsApp oficial'):
+        with self.assertRaisesRegex(AccessError, 'no se escribe en el WhatsApp oficial'):
             conv.with_user(self.persona)._crear_mensaje_de_odoo('Hola', usuario=self.persona)
 
     def test_la_vendedora_no_escribe_en_el_chat_que_tenia_ahora_es_de_solo_lectura(self):

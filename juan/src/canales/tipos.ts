@@ -430,9 +430,18 @@ export function partirPorLargo(texto: string, max: number, maxBytes?: number): s
     let corte = resto.lastIndexOf("\n", tope);
     if (corte < tope * 0.5) corte = resto.lastIndexOf(" ", tope);
     if (corte < tope * 0.5) corte = tope;
+    // Nunca partir un emoji (un par sustituto): Meta rechaza el texto con medio emoji.
+    if (corte > 0 && /[\uD800-\uDBFF]/.test(resto[corte - 1] ?? "")) corte -= 1;
     trozos.push(resto.slice(0, corte).trim());
     resto = resto.slice(corte).trim();
   }
   if (resto) trozos.push(resto);
   return trozos;
+}
+
+/** Corta a `max` letras sin dejar medio emoji al final (Meta rechaza un texto con medio par sustituto). */
+export function cortarSinPartirEmoji(texto: string, max: number): string {
+  if (texto.length <= max) return texto;
+  const corte = /[\uD800-\uDBFF]/.test(texto[max - 1] ?? "") ? max - 1 : max;
+  return texto.slice(0, corte);
 }

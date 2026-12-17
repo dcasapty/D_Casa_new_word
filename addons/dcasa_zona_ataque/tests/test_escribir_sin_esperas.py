@@ -242,11 +242,10 @@ class TestLoDuroGanaConElInterruptorEncendido(SinEsperasCase):
         self.assertEqual(len(self.envios()), antes)
         self.assertFalse(self.contacto(caso)[0])
 
-    def test_el_equipo_y_volver_por_el_oficial_ganan(self):
+    def test_el_equipo_gana_y_volver_por_el_oficial_sale_por_ahi(self):
         _p, conv, _l, caso, _chat = self.contactado('Marta Oficial Libre', '61013103')
         self.del_cliente(conv, 'Hola, ¿siguen ahí?', minutos=10)
-        with self.assertRaisesRegex(UserError, 'oficial'):
-            self.escribe(caso, texto_n(2))
+        self.assertEqual(self.escribe(caso, texto_n(2))['conversacion_id'], conv.id)   # 2026-12-17
         _p, _c, _l, otro, _chat = self.contactado('Marta Equipo Libre', '61013104')
         otro.sudo().write({'partner_id': self.vendedora2.partner_id.id})
         with self.assertRaisesRegex(UserError, 'equipo'):

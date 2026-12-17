@@ -195,13 +195,15 @@ class TestNoContactarEnCualquierFicha(FrenosCase):
                 self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(3))
         self.assertEqual(len(self.envios()), antes)
 
-    def test_volver_por_el_oficial_o_ser_del_equipo_tambien_ganan_a_la_espera(self):
+    def test_volver_por_el_oficial_sale_por_ahi_y_ser_del_equipo_gana_a_la_espera(self):
         _p, conv, _l, caso, chat = self.contactado('Marta Oficial', '61012108')
         self.del_cliente(conv, 'Hola, ¿siguen ahí?', minutos=10)
         antes = len(self.envios())
         with self.con_la_espera_de_fabrica():
-            with self.assertRaisesRegex(UserError, 'oficial'):
-                self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))
+            # Contestó por el oficial (2026-12-17): se le contesta por ahí, sin la espera del seguimiento del QR.
+            resultado = self.Caso.with_user(self.persona).za_enviar(caso.id, texto_n(2))
+        self.assertEqual(resultado['conversacion_id'], conv.id)
+        antes += 1
         _p, _c, _l, otro, _chat = self.contactado('Marta Equipo', '61012109')
         otro.sudo().write({'partner_id': self.vendedora2.partner_id.id})
         antes += 1   # el saludo de esta segunda clienta
@@ -505,15 +507,17 @@ class TestTextosDeAvisos(FrenosCase):
                                                          ('res_id', '=', chat.id)], limit=1)
         self.assertEqual(tarea.summary, 'Atender a Tarea Titulo · WhatsApp de seguimiento')
 
-    def test_al_cliente_que_volvio_por_el_oficial_se_le_dice_que_lo_escribe_o_lo_llama(self):
+    def test_al_cliente_que_volvio_por_el_oficial_lo_atiende_la_zona(self):
         _p, conv, _l, caso, chat = self.contactado('Oficial Texto', '61012602')
         self.del_cliente(conv, 'Necesito hablar con una persona', minutos=10)
         resultado = conv._pasar_a_vendedora('Quiere hablar con alguien')
-        self.assertEqual(resultado['texto_para_el_cliente'],
-                         'Listo, ya avisé a una persona para que te atienda. Te escribe o te llama en cuanto pueda.')
+        # Desde el 2026-12-17 (decisión de la dueña) se queda en la Zona: la tarea es para su persona, no para ventas.
+        self.assertIn('ya avisé a una persona', resultado['texto_para_el_cliente'])
         tarea = self.env['mail.activity'].sudo().search([('res_model', '=', 'dcasa.conversacion'),
                                                          ('res_id', '=', conv.id)], limit=1)
         self.assertEqual(tarea.summary, 'Atender a Oficial Texto · WhatsApp oficial')
+        self.assertEqual(tarea.user_id, caso.espera_persona_a_id)
+        self.assertTrue(caso.espera_persona_a_id.has_group('dcasa_zona_ataque.group_za_persona'))
 
     def test_la_linea_del_sistema_no_lleva_el_celular_completo(self):
         partner, conv, _lead = self.cliente('Sin Celular En La Linea', '61012603', horas=30)

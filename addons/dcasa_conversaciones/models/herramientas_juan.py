@@ -92,6 +92,12 @@ NOTA_TAMBIEN_SIN_PUBLICAR = (
     'precios para dar). Ofrece primero los de arriba; si lo que pide el cliente no está entre ellos, no digas que no '
     'lo manejamos: dile que otros modelos se los confirma una vendedora y, si los quiere, llama a pasar_a_vendedora '
     'con motivo_para_la_vendedora como motivo.')
+# Lo trabajamos pero ninguno tiene existencias (2026-12-17: Juan decía «sí trabajamos» camarotes agotados y luego la
+# vendedora decía que no había).
+NOTA_AGOTADO = (
+    'Esto lo trabajamos, pero AHORA ESTÁ AGOTADO. No digas «sí lo tenemos» ni «sí lo trabajamos» como si '
+    'hubiera, ni prometas fechas. Dile con amabilidad que por ahora está agotado, busca y ofrécele algo parecido de la '
+    'tienda y, si prefiere esperarlo, llama a pasar_a_vendedora con motivo_para_la_vendedora como motivo.')
 NOTA_NO_LO_MANEJAMOS = (
     'Nada coincide con esa búsqueda en todo el sistema de D\'CASA, ni en la tienda en línea ni fuera de ella. Antes de '
     'decirle que no, búscalo otra vez con un sinónimo o una palabra más general, o mira las categorías '
@@ -203,6 +209,21 @@ class BrianHerramientasJuan(models.AbstractModel):
             if any(P.puntuar(palabra, nombre, codigo, extra) for _plantilla, nombre, codigo, extra in candidatos):
                 vistas.append(palabra)
         return vistas
+
+    @api.model
+    def _j_con_existencias(self, plantillas):
+        """Las que se pueden vender hoy: con existencias, o que no llevan inventario (un servicio, un kit armado)."""
+        return [p for p in plantillas if not p.is_storable or p.qty_available > 0]
+
+    @api.model
+    def _j_estado_sin_publicar(self, busca, plantillas, vacio, nota):
+        """«hay_sin_publicar» solo si alguno tiene existencias; si todos están en 0, «agotado»."""
+        if not self._j_con_existencias(plantillas):
+            return {**vacio, 'estado': 'agotado', **self._j_sin_publicar(busca, plantillas),
+                    'motivo_para_la_vendedora': f'El cliente busca {busca}. Lo trabajamos pero hoy está agotado: '
+                                                'dile cuándo llega o ofrécele otro.',
+                    'nota': NOTA_AGOTADO}
+        return {**vacio, 'estado': 'hay_sin_publicar', **self._j_sin_publicar(busca, plantillas), 'nota': nota}
 
     @api.model
     def _j_sin_publicar(self, busca, plantillas):
@@ -544,7 +565,7 @@ class BrianHerramientasJuan(models.AbstractModel):
         sin_publicar = self._j_puntuados(consulta, candidatos_sin_publicar)
         if encontrados:
             resultado = self._j_resultado(encontrados, limite, AVISO_PRECIOS)
-            if sin_publicar:
+            if sin_publicar and self._j_con_existencias(sin_publicar):
                 resultado.update(self._j_sin_publicar(f'«{consulta}»', sin_publicar),
                                  nota_sin_publicar=NOTA_TAMBIEN_SIN_PUBLICAR)
             return resultado
@@ -560,8 +581,7 @@ class BrianHerramientasJuan(models.AbstractModel):
                     'nota': f'En la categoría «{categoria}» no hay nada así, pero en otras de la tienda sí: vuelve a '
                             f'buscar sin categoría. {NO_NIEGUES}'}
         if sin_publicar:
-            return {**vacio, 'estado': 'hay_sin_publicar', **self._j_sin_publicar(f'«{consulta}»', sin_publicar),
-                    'nota': NOTA_HAY_SIN_PUBLICAR}
+            return self._j_estado_sin_publicar(f'«{consulta}»', sin_publicar, vacio, NOTA_HAY_SIN_PUBLICAR)
         if parece_codigo(consulta):   # un código mal copiado no es «no lo manejamos»
             return {**vacio, 'estado': 'busca_de_nuevo',
                     'nota': f'No encuentro el código «{consulta}» en el sistema de D\'CASA (puede estar mal escrito): '
@@ -603,8 +623,7 @@ class BrianHerramientasJuan(models.AbstractModel):
         if not plantilla:
             sin_publicar = self._j_plantilla_por_codigo(codigo, self._j_plantillas_sin_publicar())
             if sin_publicar:
-                return {'estado': 'hay_sin_publicar', **self._j_sin_publicar(f'el código «{codigo}»', sin_publicar),
-                        'nota': NOTA_CODIGO_SIN_PUBLICAR}
+                return self._j_estado_sin_publicar(f'el código «{codigo}»', sin_publicar, {}, NOTA_CODIGO_SIN_PUBLICAR)
             raise BrianError(f'No encuentro el código «{codigo}» en el sistema de D\'CASA (puede estar mal escrito). '
                              f'Búscalo por nombre con buscar_productos y sigue lo que diga. {NO_NIEGUES}')
         return self._j_ficha_completa(plantilla)

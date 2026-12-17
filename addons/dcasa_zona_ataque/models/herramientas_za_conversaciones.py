@@ -5,8 +5,9 @@ El agente de la Zona (grupo «Agente de Zona de Ataque») las usa, pero MUCHO m�
 
 * **solo la cola de la Zona**: una conversación ligada a un caso ABIERTO. Cualquier otra: «Esa conversación no es de la
   Zona» y no se hace nada (``_brian_conv_permitida``, el punto de extensión que dejó el módulo de conversaciones);
-* **solo por el QR**: del WhatsApp oficial de donde venía el cliente solo se LEE, como contexto (los últimos 7 días,
-  igual que ``za_mensajes``); contestar por ahí se rechaza;
+* **por el QR**: del WhatsApp oficial de donde venía el cliente solo se LEE, como contexto (los últimos 7 días,
+  igual que ``za_mensajes``); salvo cuando el cliente contestó por ahí y la ventana de 24 horas está abierta
+  (2026-12-17): entonces se busca y se contesta por ese chat, con los mismos frenos;
 * **responder** no usa el camino general: enruta por ``_za_enviar`` (el botón rojo, el candado de turno, «No contactar»,
   «un solo intento», la guardia de salida con ``autor = agente`` y que no salga dos veces), el mismo de
   ``escribir_al_cliente``;
@@ -30,13 +31,15 @@ from odoo.addons.dcasa_conversaciones.models.brian_conversaciones import (
 )
 
 from .agentes_za import CLAVE_COMO_AGENTE, MENSAJE_PAUSA_DE_LA_ZONA, es_agente_de_la_zona
+from .caso import CANAL_OFICIAL
 
 MENSAJE_NO_ES_DE_LA_ZONA = 'Esa conversación no es de la Zona.'
-MENSAJE_OFICIAL = ('La Zona no escribe por el WhatsApp oficial: ese chat es de Juan y de las vendedoras. Escríbele al '
-                   'cliente por el WhatsApp de seguimiento (el QR) con escribir_al_cliente.')
+MENSAJE_OFICIAL = ('La ventana de 24 horas del WhatsApp oficial de este cliente está cerrada (o no contestó por ahí): '
+                   'escríbele por el WhatsApp de seguimiento (el QR) con escribir_al_cliente.')
 MENSAJE_SOLO_EL_QR = 'El agente de la Zona solo ve la cola de la Zona: el chat del QR de un cliente que Sofía pasó.'
-NOTA_DEL_AGENTE_DE_LA_ZONA = (' Si eres el agente de la Zona de Ataque: solo los clientes de su cola y solo por el '
-                              'WhatsApp de seguimiento (el QR); el WhatsApp oficial solo se lee, como contexto.')
+NOTA_DEL_AGENTE_DE_LA_ZONA = (' Si eres el agente de la Zona de Ataque: solo los clientes de su cola, por el WhatsApp '
+                              'de seguimiento (el QR); el WhatsApp oficial solo se lee, como contexto, salvo cuando '
+                              'el cliente contestó por ahí y la ventana de 24 horas está abierta.')
 
 
 def _como_la_de_conversaciones(nombre_del_metodo, agregado=''):
@@ -78,12 +81,14 @@ class BrianHerramientasZonaConversaciones(models.AbstractModel):
         if not caso:
             return MENSAJE_NO_ES_DE_LA_ZONA
         es_el_qr = conv == caso.conversacion_id.sudo() and conv.canal == Q.CANAL_QR
+        # El oficial con la ventana abierta (el cliente contestó por ahí): se busca y se contesta como el QR.
+        oficial_abierto = conv == caso._za_oficial_para_escribir()
         if accion == 'buscar':
-            return True if es_el_qr else MENSAJE_SOLO_EL_QR   # el oficial no se busca: se lee desde ver_caso
+            return True if es_el_qr or oficial_abierto else MENSAJE_SOLO_EL_QR
         if accion == 'ver':
-            return True   # el oficial, solo como contexto (``_b_fila_de_conversacion`` lo dice)
+            return True   # el oficial cerrado, solo como contexto (``_b_fila_de_conversacion`` lo dice)
         if accion == 'responder':
-            if not es_el_qr:
+            if not (es_el_qr or oficial_abierto):
                 return MENSAJE_OFICIAL
             if self.env['dcasa.za.ajustes'].esta_pausada():
                 return MENSAJE_PAUSA_DE_LA_ZONA
@@ -92,12 +97,18 @@ class BrianHerramientasZonaConversaciones(models.AbstractModel):
 
     @api.model
     def _b_dominio_de_conversaciones(self, cliente=None, canal=None, estado=None, palabra=None):
-        """Al agente de la Zona la búsqueda se le acota a los chats del QR de un caso abierto (si no, miraría las 100
-        conversaciones más recientes de TODOS y casi ninguna sería suya)."""
+        """Al agente de la Zona la búsqueda se le acota a los chats del QR de un caso abierto y a los del WhatsApp
+        oficial de un caso abierto con la ventana de 24 horas abierta (si no, miraría las 100 conversaciones más
+        recientes de TODOS y casi ninguna sería suya). Lo fino (que el cliente escribió ahí después del pase) lo mira
+        ``_za_conv_permitida`` fila por fila."""
         dominio = super()._b_dominio_de_conversaciones(cliente, canal, estado, palabra)
         if es_agente_de_la_zona(self.env.user):
-            dominio = list(dominio) + [('dcasa_za_oculta', '=', True), ('dcasa_za_caso_id.abierto', '=', True),
-                                       ('canal', '=', Q.CANAL_QR)]
+            desde = fields.Datetime.now() - Q.VENTANA_24H
+            dominio = list(dominio) + [
+                ('dcasa_za_caso_id.abierto', '=', True),
+                '|', '&', ('dcasa_za_oculta', '=', True), ('canal', '=', Q.CANAL_QR),
+                '&', '&', ('canal', '=', CANAL_OFICIAL), ('dcasa_za_corte', '!=', False),
+                ('ultimo_mensaje_cliente', '>', desde)]
         return dominio
 
     @api.model
@@ -106,8 +117,11 @@ class BrianHerramientasZonaConversaciones(models.AbstractModel):
         if es_agente_de_la_zona(self.env.user):
             caso = conv.sudo()._za_caso_abierto()
             es_el_qr = bool(caso) and conv.sudo() == caso.conversacion_id.sudo()
-            fila.update({'caso_id': caso.id or None, 'solo_contexto': bool(caso) and not es_el_qr,
-                         'se_puede_responder_aqui': es_el_qr})
+            # El oficial con la ventana de 24 horas abierta (el cliente contestó por ahí) se contesta aquí mismo.
+            oficial_abierto = bool(caso) and conv.sudo() == caso._za_oficial_para_escribir()
+            fila.update({'caso_id': caso.id or None,
+                         'solo_contexto': bool(caso) and not (es_el_qr or oficial_abierto),
+                         'se_puede_responder_aqui': es_el_qr or oficial_abierto})
         return fila
 
     @api.model
@@ -155,4 +169,5 @@ class BrianHerramientasZonaConversaciones(models.AbstractModel):
         self._brian_conv_exigir(conv, 'responder')
         if not isinstance(texto, str):
             raise BrianError('«texto» tiene que ser texto.')
-        return self._za_enviar_como_agente(conv._za_chat_qr(), texto, programar_para)
+        # (por el QR, o por el oficial con la ventana abierta: ``_za_enviar`` escoge el chat)
+        return self._za_enviar_como_agente(conv._za_caso_abierto(), texto, programar_para)

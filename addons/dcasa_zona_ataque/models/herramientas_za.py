@@ -536,10 +536,11 @@ class BrianHerramientasZona(models.AbstractModel):
 
     @api.model
     def _za_enviar_como_agente(self, caso, texto, programar_para=None):
-        """Le escribe a un cliente de la cola POR EL QR con todos los frenos del núcleo (``_za_enviar``: botón rojo,
-        candado de turno, «No contactar», «un solo intento», horario y tope de la Zona, guardia de salida con
-        ``autor = agente``, y un envío repetido no sale dos veces). Marca el mensaje como de una IA y deja la línea de
-        aviso. Nunca por el WhatsApp oficial. Lo usan ``escribir_al_cliente`` y ``responder_conversacion``."""
+        """Le escribe a un cliente de la cola por el QR (o por el oficial, si contestó por ahí y la ventana de 24 horas
+        está abierta) con todos los frenos del núcleo (``_za_enviar``: botón rojo, candado de turno, «No contactar»,
+        «un solo intento», horario y tope de la Zona, guardia de salida con ``autor = agente``, y un envío repetido no
+        sale dos veces). Marca el mensaje como de una IA y deja la línea de
+        aviso. Lo usan ``escribir_al_cliente`` y ``responder_conversacion``."""
         resultado = self.env['dcasa.za.caso']._za_enviar(
             caso.id, texto, programar_para, self.env.user, brian_accion=self._za_accion_de_brian())
         return self._za_resultado_del_envio(caso, resultado)
@@ -558,7 +559,7 @@ class BrianHerramientasZona(models.AbstractModel):
                 chat._aviso(self.env._('Un agente de IA (%s) le escribió al cliente.', usuario.name))
         estado = mensaje.estado_envio if mensaje else None
         datos = {
-            'caso_id': caso.id, 'conversacion_id': chat.id or None, 'canal': 'whatsapp_qr',
+            'caso_id': caso.id, 'conversacion_id': chat.id or None, 'canal': chat.canal or 'whatsapp_qr',
             'mensaje_id': mensaje.id or None, 'enviado': bool(resultado.get('enviado')),
             'programado': bool(resultado.get('programado')), 'estado': estado,
             'texto_enviado': mensaje.texto if mensaje else None, 'ya_estaba': bool(resultado.get('ya_estaba')),
@@ -575,7 +576,8 @@ class BrianHerramientasZona(models.AbstractModel):
 
     @herramienta(
         nombre='escribir_al_cliente',
-        descripcion='Le escribe a un cliente de la cola POR EL WHATSAPP DE SEGUIMIENTO (el QR; nunca por el oficial):'
+        descripcion='Le escribe a un cliente de la cola POR EL WHATSAPP DE SEGUIMIENTO (el QR; por el oficial solo si'
+                    ' el cliente contestó por ahí y la ventana de 24 horas está abierta, y entonces sale por ahí solo):'
                     ' el primer mensaje o la respuesta. Firma con el nombre de la vendedora de origen '
                     '(«firma_con_que_se_escribe» de ver_caso). Pasa por todos los frenos: el botón rojo, el turno de '
                     'otra persona, «No contactar», un solo intento por cliente, la guardia de salida (sin precios sin'

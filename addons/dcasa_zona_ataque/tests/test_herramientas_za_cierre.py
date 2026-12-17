@@ -519,15 +519,17 @@ class TestMandarPorElQrComoAgente(AgenteCierreCase):
             'caso_id': self.caso.id, 'orden_id': orden.id, 'como': 'web'}))
         self.assertEqual(len(self.envios()), 1)
 
-    def test_nunca_por_el_oficial_aunque_el_cliente_haya_vuelto_por_ahi(self):
+    def test_si_el_cliente_volvio_por_el_oficial_la_cotizacion_sale_por_ahi(self):
+        """2026-12-17: con la ventana de 24 horas abierta, el material de cierre sale por el oficial (antes se
+        frenaba hasta que se cerrara)."""
         _p, oficial, _l, caso, _chat = self.caso_con_chat('Pedro Chat', '61010095', respuesta=None)
         self.cotizada(caso)
         self.soltar(caso)
         self.del_cliente(oficial, 'Hola de nuevo, por el oficial', minutos=1)
         self.worker.reset_mock()
-        self.assertIn('oficial', self.mal(self.agente_zona, 'enviar_cotizacion_por_qr', {'caso_id': caso.id}))
-        self.assertFalse(self.envios())
-        self.assertEqual({e['canal'] for e in self.envios()}, set())
+        datos = self.bien(self.agente_zona, 'enviar_cotizacion_por_qr', {'caso_id': caso.id})
+        self.assertEqual((datos['canal'], datos['conversacion_id']), ('whatsapp_cloud', oficial.id))
+        self.assertEqual({e['canal'] for e in self.envios()}, {'whatsapp_cloud'})
 
     def test_el_resultado_nunca_trae_la_ficha_del_caso_ni_el_celular(self):
         orden = self.cotizada_por_la_persona()
