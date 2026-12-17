@@ -40,6 +40,7 @@ import { urlGraph } from "./graph";
 import { cuerpoDePlantilla, rechazoPermanente, validarPlantilla } from "./plantillas";
 import {
   aMilisegundos,
+  cortarSinPartirEmoji,
   faltantesDe,
   json,
   ok200,
@@ -596,8 +597,8 @@ export function crearWhatsappCloud(op: OpcionesWhatsappCloud = {}): AdaptadorCan
         for (const m of salida.medios) {
           await enviar(
             m.tipo === "imagen"
-              ? { to: salida.para, type: "image", image: { link: m.url, ...(m.pie ? { caption: m.pie.slice(0, 1000) } : {}) } }
-              : { to: salida.para, type: "document", document: { link: m.url, ...(m.nombre ? { filename: m.nombre } : {}), ...(m.pie ? { caption: m.pie.slice(0, 1000) } : {}) } },
+              ? { to: salida.para, type: "image", image: { link: m.url, ...(m.pie ? { caption: cortarSinPartirEmoji(m.pie, 1000) } : {}) } }
+              : { to: salida.para, type: "document", document: { link: m.url, ...(m.nombre ? { filename: m.nombre } : {}), ...(m.pie ? { caption: cortarSinPartirEmoji(m.pie, 1000) } : {}) } },
           );
           medios++;
         }
