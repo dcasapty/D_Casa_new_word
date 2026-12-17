@@ -1359,6 +1359,9 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'write'):
         'Bloquea: el comprobante solo cambia con sus botones (el servidor, con sudo ya comprobado que es Caja).',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'unlink'): 'Bloquea: los comprobantes no se borran.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'create'):
+        OVERRIDE + ' Después de crear (con los permisos de siempre) solo manda el aviso al instante por Telegram a la '
+        'gente de la Zona (avisos_al_instante.py); no cambia qué se crea ni quién puede.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_validar'):
         'Exige Caja (no un agente) en el servidor y solo devuelve la acción que abre el asistente; no escribe.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_rechazar'):
