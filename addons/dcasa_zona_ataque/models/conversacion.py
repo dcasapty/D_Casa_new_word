@@ -13,6 +13,7 @@ ZONA
 el
   ajuste de la Zona (vacío = sin tope), más el botón rojo, la guardia de salida y «volvió por el oficial»;
 * los avisos de «hace falta una persona» van a la persona de la Zona, nunca a la vendedora que tenía al cliente;
+  salvo si lo pide por el WhatsApp oficial: ese chat se descongela y pasa a la vendedora de turno (2026-12-17);
 * la vendedora que tenía al cliente ve su chat CONGELADO (solo lectura, hasta el día del pase) y nada de lo posterior:
 ver
   ``mensaje.py`` (cada mensaje nuevo queda oculto) y ``security/za_security.xml`` (reglas de registro).
@@ -73,6 +74,10 @@ class DcasaPrimerContacto(models.Model):
     _inherit = 'dcasa.primer.contacto'
 
     motivo = fields.Selection(selection_add=[(MOTIVO_ZONA, 'Zona de Ataque')], ondelete={MOTIVO_ZONA: 'set null'})
+
+
+# En el contexto: el aviso es del pase a ventas de un cliente de la Zona (va a la vendedora, no a la Zona).
+CLAVE_PASE_A_VENTAS = 'dcasa_za_pase_a_ventas'
 
 
 class DcasaConversacion(models.Model):
@@ -734,6 +739,8 @@ class DcasaConversacion(models.Model):
             raise AccessError(self.env._(
                 'Los chats de la Zona se escriben desde la pantalla de la Zona de Ataque, donde están los frenos '
                 '(botón rojo, guardia de salida, candado de turno).'))
+        if conv == caso.conversacion_oficial_id and not conv.dcasa_za_corte:
+            return   # el cliente pidió una persona por el oficial y el chat pasó a ventas: la vendedora contesta
         raise AccessError(self.env._('Este chat quedó en solo lectura.'))
 
     @api.model
@@ -808,8 +815,10 @@ class DcasaConversacion(models.Model):
     def _avisar_por_telegram(self, texto, usuarios=None, acciones=False, botones=None):
         """Los avisos de un chat de la Zona (el del QR o el oficial de donde venía) van a la persona de la Zona; si no
         hay,
-        a Gerencia. Nunca a la vendedora que tenía al cliente."""
-        if len(self) == 1 and self.sudo().dcasa_za_caso_id and self._za_caso_abierto():
+        a Gerencia. Nunca a la vendedora que tenía al cliente. Salvo cuando el cliente pidió una persona por el WhatsApp
+        oficial y el chat pasó a ventas (``CLAVE_PASE_A_VENTAS``): ese aviso es para la vendedora de turno."""
+        if len(self) == 1 and not self.env.context.get(CLAVE_PASE_A_VENTAS) and self.sudo().dcasa_za_caso_id \
+                and self._za_caso_abierto():
             permitidas = self.env['res.users']._za_personas() | self.env['res.users']._za_agentes() \
                 | self.env['dcasa.reparto']._gerencia_que_recibe_avisos()
             elegidas = (usuarios & permitidas) if usuarios else self.env['res.users']
@@ -819,6 +828,34 @@ class DcasaConversacion(models.Model):
                 return 0
             return super()._avisar_por_telegram(texto, usuarios=elegidas, acciones=False, botones=None)
         return super()._avisar_por_telegram(texto, usuarios=usuarios, acciones=acciones, botones=botones)
+
+    def _za_pasar_oficial_a_ventas(self, caso, motivo, urgencia):
+        """El cliente de la Zona pidió una persona por el WhatsApp OFICIAL: pasa a la vendedora de turno como cualquier
+        otro chat (2026-12-17).
+
+        Antes solo se avisaba a la persona de la Zona y el chat seguía congelado para ventas; con la Zona parada (QR
+        caído) nadie lo atendía y Juan repetía «ya avisé» (11751, 520, 12128 esperó 4 días, 13244). Ese chat es de Juan
+        y de las vendedoras: se descongela (lo que llegó después del corte vuelve a la vista de ventas), sigue el
+        reparto de siempre y la persona de la Zona se entera. El caso sigue abierto: su atribución no cambia."""
+        self.ensure_one()
+        conv = self.sudo()
+        ocultos = self.env['dcasa.mensaje'].sudo().search([('conversacion_id', '=', conv.id),
+                                                           ('dcasa_za_oculto', '=', True)])
+        ocultos.write({'dcasa_za_oculto': False})
+        conv.write({'dcasa_za_corte': False, 'dcasa_za_hay_ocultos': False})
+        self.env['dcasa.za.evento']._anotar(
+            caso, 'traspaso', 'juan',
+            self.env._('Pidió una persona por el WhatsApp oficial; pasó a ventas: %s', (motivo or '—')[:200]),
+            None, datos={'oficial': True, 'a_ventas': True})
+        resultado = super(DcasaConversacion, self.with_context(**{CLAVE_PASE_A_VENTAS: True}))._pasar_a_vendedora(
+            motivo, urgencia)
+        persona = caso.persona_id if caso.persona_id.active else self.env['res.users']._za_personas()[:1]
+        if persona:
+            cliente = conv.partner_id.display_name or conv.id_externo
+            self._avisar_por_telegram(self.env._(
+                'ℹ️ %(c)s (caso de la Zona) pidió una persona por el WhatsApp oficial y pasó a la vendedora de turno. '
+                'No hace falta que le escribas por ahí.', c=cliente), usuarios=persona)
+        return resultado
 
     def _pasar_a_vendedora(self, motivo, urgencia='normal'):
         """«Hace falta una persona» en un chat de la Zona: la avisada es la persona de la Zona, no la vendedora.
@@ -833,6 +870,8 @@ class DcasaConversacion(models.Model):
             return super()._pasar_a_vendedora(motivo, urgencia)
         self.ensure_one()
         conv = self.sudo()
+        if conv != caso.conversacion_id:
+            return self._za_pasar_oficial_a_ventas(caso, motivo, urgencia)
         ajustes = self.env['dcasa.juan.ajustes'].obtener()
         ahora = fields.Datetime.now()
         dentro = H.dentro_de_horario(ahora, ajustes.horario())

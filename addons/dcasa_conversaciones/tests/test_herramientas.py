@@ -271,6 +271,17 @@ class TestLoQueSeVendeSinPublicar(HerramientasCase):
         Template.create({**base, 'name': 'ZZVIEJO DESCONTINUADO', 'active': False})
         Template.create({**base, 'name': 'ZZINTERNO REPUESTO', 'sale_ok': False})
 
+    def test_sin_publicar_y_sin_existencias_dice_agotado_no_que_si_hay(self):
+        """2026-12-17: Juan decía «sí trabajamos» camarotes con 0 existencias y la vendedora decía que no había."""
+        self.env['product.template'].create({
+            'name': 'ZZCAMAROTE AGOTADO', 'type': 'consu', 'is_storable': True, 'sale_ok': True, 'is_published': False,
+            'list_price': 199.0})
+        datos = self.salida('buscar_productos', {'consulta': 'zzcamarote'})
+        self.assertEqual((datos['encontrados'], datos['estado']), (0, 'agotado'))
+        self.assertIn('AGOTADO', datos['nota'])
+        self.assertIn('No digas «sí lo tenemos»', datos['nota'])
+        self.assertIn('agotado', datos['motivo_para_la_vendedora'])
+
     def test_sin_nada_publicado_pero_si_en_el_sistema_dice_que_si_lo_trabajamos(self):
         datos = self.salida('buscar_productos', {'consulta': 'zztrono ortopédico'})
         self.assertEqual((datos['encontrados'], datos['productos'], datos['estado']), (0, [], 'hay_sin_publicar'))

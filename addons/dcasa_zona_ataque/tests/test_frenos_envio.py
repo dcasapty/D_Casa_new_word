@@ -505,15 +505,15 @@ class TestTextosDeAvisos(FrenosCase):
                                                          ('res_id', '=', chat.id)], limit=1)
         self.assertEqual(tarea.summary, 'Atender a Tarea Titulo · WhatsApp de seguimiento')
 
-    def test_al_cliente_que_volvio_por_el_oficial_se_le_dice_que_lo_escribe_o_lo_llama(self):
+    def test_al_cliente_que_volvio_por_el_oficial_lo_atiende_ventas(self):
         _p, conv, _l, caso, chat = self.contactado('Oficial Texto', '61012602')
         self.del_cliente(conv, 'Necesito hablar con una persona', minutos=10)
         resultado = conv._pasar_a_vendedora('Quiere hablar con alguien')
-        self.assertEqual(resultado['texto_para_el_cliente'],
-                         'Listo, ya avisé a una persona para que te atienda. Te escribe o te llama en cuanto pueda.')
+        # Desde el 2026-12-17 el oficial pasa a ventas como cualquier chat (antes solo se avisaba a la Zona).
+        self.assertIn('ya avisé', resultado['texto_para_el_cliente'])
         tarea = self.env['mail.activity'].sudo().search([('res_model', '=', 'dcasa.conversacion'),
                                                          ('res_id', '=', conv.id)], limit=1)
-        self.assertEqual(tarea.summary, 'Atender a Oficial Texto · WhatsApp oficial')
+        self.assertIn('Oficial Texto', tarea.summary)
 
     def test_la_linea_del_sistema_no_lleva_el_celular_completo(self):
         partner, conv, _lead = self.cliente('Sin Celular En La Linea', '61012603', horas=30)

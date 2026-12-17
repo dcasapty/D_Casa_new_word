@@ -378,15 +378,24 @@ class TestJuanEnModoZona(ZonaEnElQr):
         self.assertEqual(chat.activity_ids.user_id, caso.persona_id)
         self.assertTrue(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'traspaso')]))
 
-    def test_hace_falta_una_persona_en_el_oficial_no_se_reparte_a_una_vendedora(self):
+    def test_hace_falta_una_persona_en_el_oficial_pasa_a_ventas_y_se_descongela(self):
+        """2026-12-17: antes solo se avisaba a la Zona y, con la Zona parada, nadie atendía (11751, 12128). Ahora el
+        chat oficial pasa a la vendedora de turno, se descongela y la Zona se entera."""
         avisos = self.telegram(self.persona, self.vendedora)
         _p, conv, _l, caso, _chat, _res = self.zona_escribe()
         res = conv._pasar_a_vendedora('Pide una persona por el oficial')
-        self.assertIn('persona', res['texto_para_el_cliente'])
-        self.assertEqual(conv.estado, 'bot', 'Juan oficial sigue como hoy: la Zona no escribe en el oficial')
-        self.assertFalse(conv.reparto_desde or conv.traspaso_sin_atender_desde)
-        self.assertEqual({c for c, _t in avisos}, {'111'})
-        self.assertEqual(conv.activity_ids.user_id, caso.persona_id)
+        self.assertIn('ya avisé', res['texto_para_el_cliente'])
+        self.assertEqual(conv.estado, 'humano', 'Juan calla: lo atiende una vendedora')
+        self.assertTrue(conv.traspaso_sin_atender_desde, 'queda esperando a una persona')
+        self.assertFalse(conv.sudo().dcasa_za_corte)
+        self.assertFalse(conv.sudo().dcasa_za_hay_ocultos)
+        self.assertFalse(self.env['dcasa.mensaje'].sudo().search_count(
+            [('conversacion_id', '=', conv.id), ('dcasa_za_oculto', '=', True)]), 'ventas ve todo el chat')
+        self.assertIn('111', {c for c, _t in avisos}, 'la persona de la Zona se entera')
+        self.assertTrue(caso.abierto, 'el caso sigue: su atribución no cambia')
+        self.assertTrue(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'traspaso')]))
+        # La vendedora ya puede contestar en ese chat (antes quedaba en solo lectura).
+        conv.with_user(self.vendedora)._za_exigir_via_de_la_zona(self.vendedora)
 
 
 @tagged('post_install', '-at_install')
