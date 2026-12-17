@@ -49,6 +49,8 @@ salida);
         'data/ir_cron_alerta.xml',
         # El escalón «la cotización vence hoy o mañana» del orden de la cola.
         'views/ajustes_cola_views.xml',
+        # Los interruptores de los avisos al instante por Telegram (venta web, pago, contestó un cliente).
+        'views/ajustes_avisos_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

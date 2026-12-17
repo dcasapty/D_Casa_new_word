@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Los avisos al instante por Telegram (2026-12-17): van en su propia vista para no tocar la de los demás ajustes. -->
+    <record id="vista_za_ajustes_form_avisos" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.avisos</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form_alerta"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='horas_alerta_sin_atender']/.." position="after">
+                <group string="Avisos al instante por Telegram">
+                    <field name="aviso_venta_web"/>
+                    <field name="aviso_pago_web"/>
+                    <field name="aviso_cliente_contesto"/>
+                    <div class="text-muted" colspan="2">Le llegan en el momento, por el mismo Telegram de siempre, a la
+                        gente de la Zona que tiene su Telegram vinculado: cada venta nueva de la tienda en línea (con ⚠️
+                        si el cliente lo retira en una sucursal de Ferguson), cada pago que entra de una compra web, y
+                        cuando un cliente de la Zona contesta después de un mensaje nuestro (a la persona de su caso, como
+                        mucho uno cada 15 minutos, con 🔴 URGENTE si habla de pago, entrega, demora o una queja). Vienen
+                        encendidos; apaga el que no quieras.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

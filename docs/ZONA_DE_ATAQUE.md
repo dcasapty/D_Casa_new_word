@@ -1247,3 +1247,37 @@ no existe se rechaza sin llamar a Juan. El filtro de entrada de Gerencia y de qu
 Pruebas: `test_sugerencias` (tono primero, tono inválido, sin Juan), `test_api`/`test_cola_ya_escritos` (filtro de
 entrada) y las de navegador puestas al día a la estructura nueva (ayudantes `atajo(id)`, `abrirMasFiltros()` y
 `filtro(clave)` en `test_pantalla_comun.py`), más `test_la_fila_de_sugerencias_pide_un_tono_y_lo_pone_en_la_caja_sin_enviar`.
+
+## Avisos al instante (2026-12-17)
+
+Antes un agente de IA (Stacy) revisaba cada 5 minutos y le pasaba a mano a Hillary por Telegram las ventas web y lo que
+pasaba en la Zona. Ahora el sistema los manda solo, en el momento, por el MISMO bot de Telegram de siempre
+(`brian.telegram.enlace`; sin bots, tokens ni secretos nuevos), a las personas de la Zona (`_za_personas()`, sin
+agentes de IA) que tienen su Telegram vinculado. Código: `models/avisos_al_instante.py` (web) y
+`models/avisos_al_instante_chat.py` (chat). Interruptores en Ajustes de la Zona › «Avisos al instante por Telegram»
+(`aviso_venta_web`, `aviso_pago_web`, `aviso_cliente_contesto`), encendidos de fábrica.
+
+1. **🛒 Venta web nueva** (`sale.order._action_confirm`): pedido, total, primer producto (+N más), entrega y cliente.
+   «⚠️ Retiro en sucursal Ferguson, confírmale la sucursal» con la misma regla del checkout
+   (`_dcasa_coordinar_con_transportista`, que extiende `dcasa_ubicacion`) o, de respaldo, el método o la línea del flete
+   a Ferguson. Si la tienda la confirmó sola sin pago, a la Zona le llega UN solo mensaje con el «⏳ Todavía no hay
+   pago» dentro: el Telegram de «Web: pago pendiente» se le quita a la Zona mientras se confirma (Caja y Gerencia lo
+   reciben como siempre, y la tarea de Odoo no cambia). Si ya venía pagada, «✅ Ya pagada · monto · forma». Una vez por
+   pedido (`dcasa_aviso_zona_venta_en`).
+2. **💰 Entró un pago** (solo compras web): transacción hecha o autorizada (`_set_done`, `_set_authorized` si la
+   compra ya está confirmada; `_post_process` para lo que quede), factura pagada en Caja (`_invoice_paid_hook`; no se
+   repite si la compra ya se cobró en línea) o comprobante mandado a Caja (`dcasa.za.comprobante.create`, «comprobante
+   por validar»). Forma: Yappy, tarjeta (Tilopay), transferencia, pago en la tienda o el diario de Caja. Una vez por
+   pago (`dcasa_aviso_zona_pago_en` en la transacción y en la factura; el comprobante avisa al crearse). Se mandan
+   después del commit (`_dcasa_telegram_despues`).
+3. **💬 Contestó un cliente de la Zona** (`dcasa.mensaje._crear_si_no_existe`): mensaje del cliente en el chat del QR o
+   en el oficial de un caso abierto, cuando el mensaje anterior de ese chat fue nuestro (autor `vendedora`: la Zona o
+   su agente; o una plantilla). Va a la persona del caso (o, si no está activa, a toda la Zona) con nombre, ****1234,
+   conversación, caso y los primeros 120 caracteres; «🔴 URGENTE» si habla de pago, entrega, demora o queja (lista en
+   `PALABRAS_URGENTES`). Como mucho uno por caso cada 15 minutos (`aviso_contesto_en`). El «💬 … te contestó» de
+   siempre del chat del QR no sale además por el MISMO mensaje (`aviso_contesto_mensaje_id`); por los demás mensajes
+   sigue como antes. Se pide con `acciones=True`, pero el `_avisar_por_telegram` de la Zona quita hoy el botón
+   «Atender» en sus chats, así que el aviso lleva «Ábrelo en CRM › Zona de Ataque».
+
+Ningún aviso hace fallar la venta, el pago ni la llegada del mensaje: todo corre en su propio savepoint (lo pendiente
+de quien llama se escribe antes) y un error queda como advertencia en el registro. Pruebas: `test_avisos_al_instante`.
