@@ -1346,3 +1346,36 @@ Brian como antes (nadie se queda sin aviso mientras se vinculan). Sin el token, 
 
 Pruebas: `test_bot_zona` (a dónde va cada aviso, vincular, conectar solo Gerencia, el secreto del webhook, cada botón con
 sus frenos, «No contactar» y el botón rojo que no dejan salir nada, un chat desconocido que se ignora).
+
+## Cotizaciones de la Zona en Resultados (2026-12-18)
+
+La dueña: «la persona que envía una cotización por zona de ataque se tiene que acumular en la zona de ataque en las
+cotizaciones en el dashboard de la zona de ataque». Código: `models/resultados_cotizaciones.py`; pruebas:
+`tests/test_resultados_cotizaciones.py`; captura: [capturas/zona_cotizaciones_resultados.png](capturas/zona_cotizaciones_resultados.png).
+
+**Dónde se ve.** En CRM › Zona de Ataque › Resultados (Gerencia y administración), el bloque «Cotizaciones de la Zona»,
+entre «Antes de la Zona y con la Zona» y el camino de los clientes. En la pestaña «Resultados» de la persona, «Mis
+cotizaciones», solo con las suyas.
+
+**Qué cotizaciones cuentan.** Las que la Zona armó con «cotizar» (o al rehacer una a precios de hoy): las marca el
+sistema al crearlas (`dcasa_za_armada`, la misma marca de la que sale el origen «Zona de Ataque»). Un pedido de la tienda
+o de Juan que la Zona solo mandó o cerró no cuenta aquí: sigue siendo de quien lo armó (y si se paga, la venta sí puede
+ser de la Zona en «Dólares vendidos», con su propia regla). Entran las armadas dentro del periodo (el día de Panamá en
+que se crearon); que se paguen después no las cambia de periodo.
+
+**De quién es cada una.** De la persona de la Zona que la armó (quien estaba usando el panel cuando se creó). Si la
+armó un agente de IA, Juan en modo Zona o Gerencia, es de la persona del caso, que es la vendedora que lleva el pedido.
+La firma con que se saluda («soy Hillary de D'CASA») no cambia el pedido: no se usa para esto.
+
+**Qué se ve.**
+
+* Cuántas armó y mandó la Zona y por cuánto (sin ITBMS).
+* Cuántas se **pagaron**, por cuánto y qué porcentaje del total (pagada = tiene su factura publicada y pagada: lo mismo
+  que usa la comparación «antes y con la Zona»; un abono solo no la hace pagada).
+* Cuántas **siguen abiertas** (en borrador o enviadas, sin vencer).
+* Cuántas **vencieron o se cancelaron**.
+* Cuántas se **confirmaron pero falta pagarlas** (por ejemplo, con un abono). Las cuatro suman el total.
+* Gerencia ve además el desglose por persona (primero la que más dinero cotizó).
+
+Sin cotizaciones en el periodo sale 0; el porcentaje sale «—» (no hay con qué comparar: nunca un «0 %» que engañe). La
+persona de la Zona solo ve las suyas; un agente de IA no ve resultados.

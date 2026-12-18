@@ -33,6 +33,10 @@ MAX_DIAS = 732
 LIMITE_DE_FILAS = 200
 MAX_FACTURAS_DE_LA_TIENDA = 20000
 FILTROS_DE_VENTAS = [('zona', 'La Zona'), ('juan', 'Juan'), ('vendedoras', 'Las vendedoras'), ('todas', 'Todas')]
+# Qué es una cotización PAGADA en los resultados: tiene una factura de cliente publicada y pagada (o con el pago en
+# camino). Lo usan «antes y con la Zona» y las «Cotizaciones de la Zona», para que digan lo mismo.
+DOMINIO_COTIZACION_PAGADA = [('invoice_ids', 'any', [
+    ('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('payment_state', 'in', ('paid', 'in_payment'))])]
 PASOS_DEL_EMBUDO = [('llegaron', 'Le pasaron'), ('escribio', 'Le escribió la Zona'), ('respondio', 'Respondió'),
                     ('compro', 'Compró')]
 
@@ -277,9 +281,7 @@ class ZaCasoResultados(models.Model):
         base = [('create_date', '>=', inicio), ('create_date', '<', fin), '!', '&', ('website_id', '!=', False),
                 ('state', '=', 'draft')]
         cotizaciones = Orden.search_count(base)
-        pagadas = Orden.search_count(base + [('invoice_ids', 'any', [
-            ('move_type', '=', 'out_invoice'), ('state', '=', 'posted'),
-            ('payment_state', 'in', ('paid', 'in_payment'))])])
+        pagadas = Orden.search_count(base + DOMINIO_COTIZACION_PAGADA)
         dias = (hasta - desde).days + 1
         neto = vendido - devuelto
         return {

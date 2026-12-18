@@ -5033,8 +5033,8 @@
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
    "titulo": "Ver cuánto vende la Zona de Ataque y si se nota (Resultados)",
-   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona (por semanas completas, para que los fines de semana pesen igual), el camino de los clientes (le pasaron, le escribió, respondió, compró) con el número aparte de los que compraron sin que la Zona les escribiera, las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
-   "nota": "Solo Gerencia y administración. Una venta es de la Zona solo si la Zona le escribió al cliente antes de que pagara y el pago llegó hasta treinta días después de ese último mensaje: que el cliente caiga a la zona roja y compre solo no cuenta. Esas compras salen aparte, como «Compraron sin que la Zona les escribiera», solo para que las veas: no suman a los dólares vendidos, ni a «Compró», ni a la comisión. Un abono cuenta cuando se completa el pago y las devoluciones se restan. La comparación de antes y con la Zona usa semanas completas del mismo largo; si todavía no hay una semana completa con la Zona, te lo dice. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram.",
+   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona (por semanas completas, para que los fines de semana pesen igual), las cotizaciones de la Zona (cuántas armó y mandó y por cuánto, cuántas se pagaron y qué porcentaje, cuántas siguen abiertas, cuántas vencieron o se cancelaron, y lo mismo por cada persona), el camino de los clientes (le pasaron, le escribió, respondió, compró) con el número aparte de los que compraron sin que la Zona les escribiera, las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
+   "nota": "Solo Gerencia y administración. Una venta es de la Zona solo si la Zona le escribió al cliente antes de que pagara y el pago llegó hasta treinta días después de ese último mensaje: que el cliente caiga a la zona roja y compre solo no cuenta. Esas compras salen aparte, como «Compraron sin que la Zona les escribiera», solo para que las veas: no suman a los dólares vendidos, ni a «Compró», ni a la comisión. Un abono cuenta cuando se completa el pago y las devoluciones se restan. La comparación de antes y con la Zona usa semanas completas del mismo largo; si todavía no hay una semana completa con la Zona, te lo dice. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram. Una cotización de la Zona cuenta para la persona que la armó; si la armó un agente, para la persona del caso. La persona de la Zona ve solo las suyas en su pestaña «Resultados», como «Mis cotizaciones».",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_resultados"
    },
@@ -5049,7 +5049,9 @@
     "ventas atribuidas",
     "ventas de la zona",
     "embudo",
-    "ruta del cliente"
+    "ruta del cliente",
+    "cotizaciones de la zona",
+    "cotizaciones pagadas de la zona"
    ]
   },
   {
