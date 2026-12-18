@@ -4862,6 +4862,26 @@
    ]
   },
   {
+   "id": "zona-ataque-entregas",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver en qué paso va la entrega de tus ventas (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque, en la pestaña «Entregas», ves tus ventas de la Zona de los últimos días y en qué paso va cada una: si Caja tiene que validar el pago, si falta el pago completo, si falta decir si va a domicilio o retira, si Bodega lo está alistando, si ya está esperando que un chofer lo tome, si va en camino (y con quién) o si ya se entregó. Arriba sale lo que todavía pide algo. Si una venta no dice cómo se entrega, ahí mismo tocas «Retira en la tienda».",
+   "nota": "Solo la persona de la Zona (ve las ventas de sus clientes) y Gerencia (ve todas). No muestra dinero ni la dirección del cliente. Antes de mandar un comprobante a Caja hay que decir cómo se entrega: en «Cerrar venta», cotiza el envío o toca «Retira en la tienda».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "entregas de la zona",
+    "estado de la entrega",
+    "esperando chofer",
+    "en camino",
+    "retira en la tienda",
+    "envio o retiro",
+    "trazabilidad"
+   ]
+  },
+  {
    "id": "zona-ataque-envio-masivo",
    "categoria": "vender",
    "grupo": "Hoy",

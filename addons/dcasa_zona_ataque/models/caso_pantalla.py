@@ -103,6 +103,9 @@ class ZaCasoPantalla(models.Model):
                          for f in facturas[:MAX_ORDENES]],
         })
         if lineas:
+            # Solo en el detalle (no en cada fila de la cola): si retira o si falta decir cómo se entrega.
+            datos.update({'retiro': self._za_es_retiro(orden),
+                          'como_se_entrega_falta': self._za_falta_como_se_entrega(orden)})
             visibles = [lin for lin in orden.order_line if not lin.display_type][:MAX_LINEAS_DE_ORDEN]
             for fila, linea in zip(datos['lineas'], visibles, strict=True):
                 fila.update({

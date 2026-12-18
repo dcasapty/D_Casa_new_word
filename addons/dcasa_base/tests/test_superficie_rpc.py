@@ -1934,6 +1934,14 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente); la venta tiene que ser del cliente del '
                    'caso; exige asignar (exigir_asignador) ANTES del sudo y manda al chofer lo listo y pagado completo '
                    '(idempotente); nunca toca pagos, facturas ni inventario.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_mis_entregas'):
+        ZONA_API + ' «Entregas» (2026-12-18): solo la persona de la Zona y Gerencia (no un agente); solo lee en qué '
+                   'paso va cada venta de la Zona (la persona, las de sus casos; Gerencia, todas), sin dinero ni '
+                   'dirección.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_marcar_retiro'):
+        ZONA_API + ' «Retira en la tienda» desde «Entregas» (2026-12-18): solo la persona del caso y Gerencia (no '
+                   'un agente); solo pone el método de retiro a una venta de la Zona que no dice cómo se entrega; '
+                   'nunca toca pagos, facturas ni inventario.',
     # --- Tablero de entregas, «Reprogramar» y «Recibido en bodega» (2026-12-15) -------------------------------------
     ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_reprogramar'):
         CHOFERES_ASIGNA + ' Solo abre la ventana del día acordado con el cliente: no cambia nada.',

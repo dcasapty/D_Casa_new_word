@@ -151,6 +151,8 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
         """La vendedora no ve los pagos del pedido: la revisión no puede fallar por permisos (la atrapó el CI)."""
         vendedora = new_test_user(self.env, login='vende_confirma_ap',
                                   groups='sales_team.group_sale_salesman_all_leads,stock.group_stock_user')
+        # Una vendedora solo confirma a un cliente con celular y correo (dcasa_contactos).
+        self.cliente.write({'phone': '6000-7781', 'email': 'zz.cliente.apartado@example.com'})
         queen = self.v['Zzqueen ap']
         self.pedido((queen, 4))
         bien = self.borrador((queen, 1), user_id=vendedora.id).with_user(vendedora)

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Entregas»: en qué paso va cada venta de la Zona. Usa las clases de la pantalla de la Zona. -->
+    <t t-name="dcasa_choferes.EntregasZona">
+        <div class="o_za_entregas" data-funcion="entregas">
+            <header class="o_za_funcion_cabeza">
+                <h3><i class="fa fa-truck" aria-hidden="true"/> Entregas de tus ventas</h3>
+                <button type="button" class="o_za_btn o_za_en_recargar" t-att-disabled="state.cargando" t-on-click="() => this.cargar()">
+                    <i class="fa fa-refresh" aria-hidden="true"/> Actualizar
+                </button>
+            </header>
+            <p class="o_za_ayuda">
+                Las ventas de la Zona de los últimos <t t-esc="state.dias"/> días. Cuando Caja valida el pago, el pedido cae solo en la lista de los choferes;
+                aquí ves si ya lo tomó uno, si va en camino o si ya se entregó. Arriba, lo que todavía pide algo.
+            </p>
+
+            <p t-if="state.cargando" class="o_za_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Mirando tus ventas…</p>
+            <p t-if="state.error" class="o_za_error o_za_en_error" role="alert" t-esc="state.error"/>
+            <p t-if="state.exito" class="o_za_exito o_za_en_exito" role="status"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.exito"/></p>
+            <p t-if="!state.cargando and !state.error and !state.filas.length" class="o_za_ayuda o_za_en_vacio">Todavía no hay ventas de la Zona en estos días.</p>
+
+            <ul t-if="state.filas.length" class="o_za_lineas o_za_en_lista" aria-label="Ventas y su entrega">
+                <li t-foreach="state.filas" t-as="f" t-key="f.id" class="o_za_en_fila" t-att-class="{ o_pide: pideAlgo(f) }" t-att-data-paso="f.paso" t-att-data-orden="f.id">
+                    <div class="o_za_linea_producto">
+                        <strong t-esc="f.numero"/> · <t t-esc="f.cliente"/> <span class="o_za_orden_vence" t-esc="f.fecha"/>
+                    </div>
+                    <div class="o_za_en_paso">
+                        <t t-if="pideAlgo(f)"><i class="fa fa-exclamation-circle" aria-hidden="true"/> </t><t t-esc="f.paso_texto"/><t t-if="f.detalle">: <t t-esc="f.detalle"/></t>
+                    </div>
+                    <div t-if="f.paso === 'como'" class="o_za_form_botones">
+                        <button type="button" class="o_za_btn o_za_primario o_za_en_retiro" t-att-disabled="!!state.ocupado" t-on-click="() => this.retira(f)">
+                            <i t-att-class="state.ocupado === f.id ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-shopping-bag'" aria-hidden="true"/> Retira en la tienda
+                        </button>
+                        <span class="o_za_ayuda">Si va a domicilio, Gerencia le pone el envío en la venta.</span>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </t>
+</templates>
