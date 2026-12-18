@@ -89,3 +89,4 @@ from . import test_comision_sin_envio
 from . import test_guardia_precios_itbms
 from . import test_ritmo_qr_zona
 from . import test_avisos_al_instante
+from . import test_atajo_inicio
