@@ -78,12 +78,14 @@ class TestAtiendeLaPersona(AgenteZaCase):
 
     def test_devolver_al_asistente_sigue_trayendo_a_juan(self):
         self.responder(self.agente_zona, self.chat)
-        # El candado de turno sigue como siempre: mientras dura el turno del agente, es suyo.
-        with self.assertRaisesRegex(UserError, 'Lo atiende Hark Zona'):
-            self.Caso.with_user(self.persona).za_devolver_al_asistente(self.caso.id)
-        with freeze_time(fields.Datetime.now() + timedelta(minutes=(self.za.minutos_turno or 0) + 1)):
-            self.Caso.with_user(self.persona).za_devolver_al_asistente(self.caso.id)
-            self.assertEqual((self.chat.estado, self.caso.atiende), ('bot', 'juan'))
+        # La persona de la Zona le gana el turno al agente: lo devuelve al asistente aunque el turno del agente siga.
+        self.Caso.with_user(self.persona).za_devolver_al_asistente(self.caso.id)
+        self.assertEqual((self.chat.estado, self.caso.atiende), ('bot', 'juan'))
+
+    def test_un_agente_no_le_quita_el_turno_a_otro_agente(self):
+        self.responder(self.agente_zona, self.chat)
+        self.assertEqual(self.caso.reclamado_por, self.agente_zona)
+        self.assertTrue(self.caso.reclamado_hasta)
 
     def test_con_juan_contesta_las_plantillas_encendido_vuelve_como_antes(self):
         self.za.juan_contesta_plantillas = True

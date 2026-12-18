@@ -174,11 +174,16 @@ class ZaCasoApi(models.Model):
         ahora = fields.Datetime.now()
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         dueno = self.reclamado_por
-        if dueno and dueno != usuario and self.reclamado_hasta and self.reclamado_hasta > ahora:
+        solo_agente = self.env['dcasa.za.caso']._za_solo_agente
+        # Una persona de la Zona (o Gerencia) siempre le gana el turno a un agente de IA: el chat es suyo (decisión
+        # del dueño, 2026-12-18: el agente escribe a nombre de la persona y ella decide si sigue o lo devuelve).
+        manda_la_persona = dueno and es_agente(dueno) and not es_persona(dueno) and not solo_agente(usuario)
+        if dueno and dueno != usuario and not manda_la_persona and self.reclamado_hasta \
+                and self.reclamado_hasta > ahora:
             hora = H.a_local(self.reclamado_hasta, self.env['dcasa.juan.ajustes'].obtener().horario()).strftime('%H:%M')
             raise UserError(self.env._('Lo atiende %(quien)s hasta las %(hora)s. Pídeselo o espera a que termine su '
                                        'turno.', quien=dueno.name, hora=hora))
-        if self.env['dcasa.za.caso']._za_solo_agente(usuario):
+        if solo_agente(usuario):
             if self.espera_persona:
                 raise UserError(self.env._(
                     'Este cliente espera a una persona de la Zona: un agente ya no escribe en ese chat.'))
