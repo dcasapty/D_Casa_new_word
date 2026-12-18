@@ -153,6 +153,13 @@ class CierreCase(ZaCase):
                 'payment_date': fecha or fields.Date.today()})
         return asistente._create_payments()
 
+    def cobra_caja_sin_que_la_zona_lo_vea(self, factura, **kw):
+        """Un cobro que la regla automática no le da a la Zona (como un pago de antes del pase o de antes de la regla
+        del 2026-12-18): para probar el cierre a mano y las revisiones M6."""
+        with patch.object(type(self.env['dcasa.za.caso']), '_za_caso_abierto_del_cliente',
+                          return_value=self.env['dcasa.za.caso']):
+            return self.cobra_caja(factura, **kw)
+
     @contextmanager
     def commit_de_verdad(self):
         """Simula el COMMIT y el ROLLBACK REALES de ``dcasa_conversaciones.models.transaccion`` (fuera de pruebas son de

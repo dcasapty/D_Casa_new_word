@@ -118,9 +118,9 @@ class TestCotizacionesDeLaZona(MedicionCase):
         con_octubre = self.Caso.with_user(self.persona).za_mis_resultados(90)['cotizaciones_zona']
         self.assertEqual(con_octubre['cotizaciones'], {'cuantas': 5, 'monto': 820.0})
 
-    def test_gerencia_sin_ser_persona_no_tiene_cifras_propias_y_el_agente_no_ve(self):
+    def test_gerencia_sin_ser_persona_ve_las_de_toda_la_zona_y_el_agente_no_ve(self):
         propias = self.Caso.with_user(self.gerente).za_mis_resultados(30)['cotizaciones_zona']
-        self.assertEqual(propias['cotizaciones'], {'cuantas': 0, 'monto': 0.0})
+        self.assertEqual(propias['cotizaciones'], {'cuantas': 5, 'monto': 720.0}, 'las de Pamela y Pilar (18 dic)')
         with self.assertRaises(AccessError):
             self.Caso.with_user(self.agente).za_mis_resultados(30)
         for usuario in (self.persona, self.agente, self.vendedora):
