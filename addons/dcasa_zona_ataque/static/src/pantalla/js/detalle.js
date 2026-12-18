@@ -1,8 +1,13 @@
 /**
- * El detalle de un cliente de la Zona: su ficha completa (``za_tarjeta``), el chat del QR (donde sí se escribe), lo del
- * WhatsApp oficial SOLO como contexto y en gris (``za_mensajes``), la caja de escribir con «Enviar» y «Programar», y
+ * El detalle de un cliente de la Zona: su ficha completa (``za_tarjeta``), el chat del QR, lo del WhatsApp oficial
+ * (``za_mensajes``), la caja de escribir con «Enviar» y «Programar», y
  * «Tomar», «Devolver al asistente» y «Descartar». En el celular ocupa toda la pantalla; en la computadora, el panel de
  * al lado.
+ *
+ * Por dónde sale «Enviar» lo dice el servidor (``escribe_por`` de la ficha, 2026-12-18): con la ventana de 24 horas del
+ * oficial abierta y el cliente escribiéndole ahí después del pase, sale por el WhatsApp oficial; entonces ese chat se ve
+ * abierto, como el chat de trabajo, abajo junto a la caja. Si no, sale por el QR y lo del oficial se ve abierto pero en
+ * gris, como contexto (se puede plegar).
  *
  * Reglas que esta pantalla cuida (el servidor las vuelve a exigir):
  *  - Lo que la persona escribió NUNCA se pierde: ante un error se queda en la caja (y se guarda aparte por si se
@@ -27,7 +32,7 @@ const MAX_TEXTO = 4000;
 const CERCA_DEL_FONDO = 120;
 const MS_DEL_AVISO = 6000;
 
-/** Un mensaje del chat. ``contexto``: es del WhatsApp oficial (se ve en gris y no se responde ahí). */
+/** Un mensaje del chat. ``contexto``: es del WhatsApp oficial y ahora no se escribe ahí (se ve en gris). */
 export class ZaMensaje extends Component {
     static template = "dcasa_zona_ataque.Mensaje";
     static props = {
@@ -162,7 +167,7 @@ export class ZaDetalle extends Component {
             error: null,
             tarjeta: null,
             qr: { conversacion_id: null, mensajes: [], hay_mas: false, primer_id: null },
-            oficial: { mensajes: [], hay_mas: false },
+            oficial: { conversacion_id: null, mensajes: [], hay_mas: false },
             programados: [],
             cargandoAntes: false,
             texto: this.za.leerBorrador(this.props.casoId),
@@ -249,6 +254,32 @@ export class ZaDetalle extends Component {
 
     get hiloOficial() {
         return elementosDelHilo(this.state.oficial.mensajes, this.state.ahora);
+    }
+
+    /** ¿«Enviar» sale por el WhatsApp oficial? (la ventana de 24 horas está abierta y el cliente escribió ahí). */
+    get escribeOficial() {
+        return this.tarjeta?.escribe_por === "oficial";
+    }
+
+    /** Lo del oficial: su rótulo y su nota, según se escriba por ahí o por el QR. */
+    get oficial() {
+        if (this.escribeOficial) {
+            const hasta = this.tarjeta.oficial_ventana_hasta ? " hasta las " + hora(this.tarjeta.oficial_ventana_hasta) : "";
+            return { clase: "o_activo", titulo: "WhatsApp oficial · ventana abierta" + hasta, nota: "lo que escribas sale por aquí" };
+        }
+        const abierta = this.ventana?.estado === "abierta";
+        return {
+            clase: "o_gris",
+            titulo: "Antes, por el WhatsApp oficial",
+            nota: abierta ? "por el oficial ahora no se le escribe: sigue por el QR" : "por el oficial ya no se puede escribir (ventana cerrada): sigue por el QR",
+        };
+    }
+
+    /** Sobre la caja: por dónde sale lo que se escribe. */
+    get saleRotulo() {
+        return this.escribeOficial
+            ? { clase: "o_oficial", icono: "fa-whatsapp", texto: "Sale por el WhatsApp oficial" }
+            : { clase: "o_qr", icono: "fa-qrcode", texto: "Sale por el QR" };
     }
 
     /** La cotización y el apartado con sus líneas (los que existan). */
@@ -358,7 +389,8 @@ export class ZaDetalle extends Component {
             return null;
         }
         if (c.se_puede) {
-            return { clase: "o_si", icono: "fa-whatsapp", texto: "Se puede escribir por el QR" };
+            const por = this.escribeOficial ? "Se le contesta por el WhatsApp oficial (ventana abierta)" : "Se puede escribir por el QR";
+            return { clase: "o_si", icono: "fa-whatsapp", texto: por };
         }
         const cuandoSi = c.cuando_si ? " Podrás " + cuando(c.cuando_si) + "." : "";
         return { clase: "o_no", icono: "fa-ban", texto: "Ahora no se puede escribir por el QR: " + (c.por_que_no || "no disponible") + "." + cuandoSi };
@@ -617,6 +649,9 @@ export class ZaDetalle extends Component {
         if (m) {
             if (r.programado) {
                 s.programados = fusionarMensajes(s.programados, [m]);
+            } else if (r.conversacion_id && r.conversacion_id === s.oficial.conversacion_id) {
+                // Salió por el WhatsApp oficial: se ve ahí (la recarga de abajo trae el resto).
+                s.oficial = { ...s.oficial, mensajes: fusionarMensajes(s.oficial.mensajes, [m]) };
             } else {
                 s.qr = { ...s.qr, conversacion_id: r.conversacion_id || s.qr.conversacion_id, mensajes: fusionarMensajes(s.qr.mensajes, [m]) };
             }

@@ -2,7 +2,8 @@
 
 * La cola se pinta con prioridades (los que contestaron arriba), contadores y filtros; «Ver más»; el estado vacío; quien
   no es de la Zona no la ve.
-* Abrir un cliente: ficha, chat del QR y lo del oficial en gris como contexto; enviar (el doble clic no sale dos
+* Abrir un cliente: ficha, chat del QR y lo del oficial (abierto: en gris si se escribe por el QR, como chat de trabajo
+  si la ventana está abierta y se escribe por ahí); enviar (el doble clic no sale dos
   veces), programar (la apertura del horario por omisión), un error del servidor (el texto no se pierde), tomar,
   devolver al asistente y descartar.
 * El botón rojo con los dos roles; el latido, las cifras del día, el título de la pestaña y el aviso sonoro.
@@ -277,28 +278,77 @@ class TestElClienteEnElNavegador(PantallaCase):
         descartada = self.Caso.sudo().search([('partner_id.name', '=', 'Eli Descartada')])
         self.assertEqual((descartada.etapa, descartada.motivo_perdida), ('perdido', 'compro_en_otro_lado'))
 
-    def test_lo_del_oficial_se_ve_en_gris_como_contexto_y_no_se_escribe_ahi(self):
+    def test_lo_del_oficial_se_ve_abierto_en_gris_cuando_se_escribe_por_el_qr(self):
         caso = self.cliente('Flor Con Oficial', persona=self.persona)
         self.la_zona_escribe(caso)
         self.el_cliente_contesta(caso, 'Hola Hillary, aquí sigo', minutos=1)
         codigo = """
             await abrir('Flor Con Oficial');
             const oficial = await esperar(() => document.querySelector('details.o_za_oficial'), 'lo del WhatsApp oficial');
-            if (!texto(oficial.querySelector('summary')).includes('solo para que tengas contexto')) { throw new Error('No dice que es solo contexto'); }
-            oficial.querySelector('summary').click();
-            await esperar(() => oficial.open && oficial.querySelectorAll('.o_za_msg.o_contexto').length === 3, 'los tres mensajes del oficial');
-            // Lo del oficial no está dentro del chat del QR y se ve distinto (gris, sin lados)
+            // Abierto de entrada, en gris, con la nota de que por ahí ya no se escribe
+            if (!oficial.open || !oficial.classList.contains('o_gris')) { throw new Error('Lo del oficial debe verse abierto y en gris'); }
+            if (!texto(oficial.querySelector('summary')).includes('por el oficial ya no se puede escribir (ventana cerrada): sigue por el QR')) { throw new Error('La nota: ' + texto(oficial.querySelector('summary'))); }
+            await esperar(() => oficial.querySelectorAll('.o_za_msg.o_contexto').length === 3, 'los tres mensajes del oficial');
+            // Va arriba del chat del QR, no dentro de él, y se ve distinto (gris, sin lados)
+            const chat = document.querySelector('.o_za_chat');
+            if (!(oficial.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING)) { throw new Error('El oficial va arriba del QR'); }
             if (document.querySelector('.o_za_chat .o_contexto')) { throw new Error('El oficial no es parte del chat del QR'); }
             const contexto = getComputedStyle(oficial.querySelector('.o_contexto'));
             const nuestro = getComputedStyle(document.querySelector('.o_za_chat .o_za_msg_nuestro'));
             if (contexto.backgroundColor === nuestro.backgroundColor) { throw new Error('El oficial se ve igual que lo nuestro'); }
             if (contraste(oficial.querySelector('.o_contexto .o_za_msg_texto')) < 4.5) { throw new Error('El oficial en gris se lee mal'); }
-            // El chat del QR trae lo nuestro, lo del cliente y los avisos del sistema; la caja es solo del QR
+            // El rótulo lo pliega y lo vuelve a abrir
+            oficial.querySelector('summary').click();
+            await esperar(() => !oficial.open, 'plegado');
+            oficial.querySelector('summary').click();
+            await esperar(() => oficial.open, 'abierto otra vez');
+            // Sobre la caja: sale por el QR; «Programar» sigue
+            if (texto(document.querySelector('.o_za_sale_por')) !== 'Sale por el QR') { throw new Error('El rótulo de la caja: ' + texto(document.querySelector('.o_za_sale_por'))); }
+            if (document.querySelector('.o_za_programar_boton').disabled) { throw new Error('Por el QR se puede programar'); }
             if (!document.querySelector('.o_za_chat .o_za_msg_cliente') || !document.querySelector('.o_za_chat .o_za_msg_nuestro')) { throw new Error('Falta algo del chat del QR'); }
             if (document.querySelectorAll('#o_za_texto').length !== 1) { throw new Error('Una sola caja de escribir'); }
             sinErrores();
         """
         self.navegador(codigo)
+
+    def test_con_la_ventana_abierta_el_oficial_es_el_chat_donde_se_escribe(self):
+        caso = self.cliente('Olga Ventana Abierta', persona=self.persona)
+        caso.sudo().pasado_en = fields.Datetime.now() - timedelta(minutes=30)   # el pase fue antes de que volviera
+        oficial = caso.sudo().conversacion_oficial_id
+        ts = fields.Datetime.now() - timedelta(minutes=2)
+        self.Conversacion._registrar_mensaje(self.datos('Hola, ¿siguen teniendo la cama?', 'whatsapp_cloud',
+                                                        oficial.id_externo, 'cliente', ts))
+        oficial.write({'ultimo_mensaje_cliente': ts, 'ultimo_mensaje_autor': 'cliente', 'ultima_actividad': ts})
+        self.assertEqual(self.Caso.with_user(self.persona).za_tarjeta(caso.id)['escribe_por'], 'oficial')
+        codigo = """
+            await abrir('Olga Ventana Abierta');
+            const oficial = await esperar(() => document.querySelector('details.o_za_oficial.o_activo'), 'el oficial como chat de trabajo');
+            if (!oficial.open) { throw new Error('El oficial debe verse abierto'); }
+            const rotulo = texto(oficial.querySelector('summary'));
+            if (!/WhatsApp oficial · ventana abierta hasta las [0-9]{1,2}:[0-9]{2}/.test(rotulo) || !rotulo.includes('lo que escribas sale por aquí')) { throw new Error('El rótulo: ' + rotulo); }
+            // Sus mensajes con sus colores (no en gris) y el más nuevo abajo
+            if (oficial.querySelector('.o_contexto')) { throw new Error('Con la ventana abierta no va en gris'); }
+            const burbujas = [...oficial.querySelectorAll('.o_za_msg')];
+            if (!texto(burbujas[burbujas.length - 1]).includes('siguen teniendo la cama')) { throw new Error('Lo último del cliente debe ir abajo'); }
+            // Va abajo, después del chat del QR, junto a la caja; sin «Todavía no le has escrito por el QR»
+            const chat = document.querySelector('.o_za_chat');
+            if (!(chat.compareDocumentPosition(oficial) & Node.DOCUMENT_POSITION_FOLLOWING)) { throw new Error('El oficial va abajo, junto a la caja'); }
+            if (document.querySelector('.o_za_chat_vacio')) { throw new Error('No se dice «Todavía no le has escrito por el QR»'); }
+            if (texto(document.querySelector('.o_za_sale_por')) !== 'Sale por el WhatsApp oficial') { throw new Error('El rótulo de la caja: ' + texto(document.querySelector('.o_za_sale_por'))); }
+            if (!document.querySelector('.o_za_programar_boton').disabled) { throw new Error('Por el oficial no se programa'); }
+            // Enviar: sale por el oficial y aparece ahí
+            await escribir(document.querySelector('#o_za_texto'), "__TEXTO__");
+            document.querySelector('.o_za_enviar').click();
+            await esperar(() => aqui('.o_za_oficial .o_za_msg_nuestro', "__TEXTO__"), 'lo enviado en el chat oficial');
+            if (document.querySelector('.o_za_chat .o_za_msg_nuestro')) { throw new Error('No salió por el QR'); }
+            sinErrores();
+        """.replace('__TEXTO__', TEXTO)
+        self.navegador(codigo)
+        self.env.invalidate_all()
+        enviado = self.Mensaje.sudo().search([('conversacion_id', '=', oficial.id), ('usuario_id', '=', self.persona.id),
+                                              ('tipo', '=', 'mensaje')])
+        self.assertEqual(len(enviado), 1)
+        self.assertEqual(self.envios_al_worker()[-1]['canal'], 'whatsapp_cloud')
 
 
 @tagged('post_install', '-at_install')
@@ -707,7 +757,6 @@ class TestElModoNocheEnElNavegador(PantallaCase):
             if (vistos < 20) { throw new Error('Se revisaron muy pocos textos: ' + vistos); }
             await abrir('Rosa Noche');
             document.querySelector('.o_za_todo summary').click();
-            document.querySelector('.o_za_oficial summary').click();
             document.querySelector('.o_za_programar_boton').click();
             await escribir(document.querySelector('#o_za_texto'), 'Sí, aquí la tengo para ti.');
             await pausa(200);

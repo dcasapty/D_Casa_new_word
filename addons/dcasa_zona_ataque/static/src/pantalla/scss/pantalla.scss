@@ -944,16 +944,15 @@
     .o_za_lineas li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--za-linea); }
     .o_za_orden_vence { margin-left: 8px; font-size: 0.78rem; color: var(--za-tinta-2); text-transform: none; letter-spacing: 0; }
 
-    // Lo del WhatsApp oficial: solo contexto. Cerrado, una pastilla centrada; abierto, sus mensajes en gris.
+    // Lo del WhatsApp oficial, abierto de entrada (el rótulo lo pliega). ``o_gris``: «Enviar» sale por el QR y esto es
+    // contexto (arriba, en gris). ``o_activo``: «Enviar» sale por aquí (abajo, junto a la caja, con un borde azul).
     .o_za_oficial {
         margin-bottom: 12px;
-        text-align: center;
         color: var(--za-tinta-2);
         summary {
-            display: inline-flex;
+            display: flex;
             flex-wrap: wrap;
             align-items: center;
-            justify-content: center;
             gap: 2px 6px;
             min-height: 30px;
             border: 1px solid var(--za-linea);
@@ -964,10 +963,22 @@
             font-weight: 600;
             cursor: pointer;
             list-style: none;
+            // Pegado arriba mientras se ve su chat: el rótulo (por dónde se escribe) nunca queda fuera de la vista.
+            position: sticky;
+            top: 0;
+            z-index: 1;
             &::-webkit-details-marker { display: none; }
+            &::after { content: "▾"; margin-left: auto; font-size: 0.8rem; }
         }
+        &:not([open]) summary::after { content: "▸"; }
         .o_za_oficial_nota { font-weight: 400; font-size: 0.78rem; }
         .o_za_oficial_hilo { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 4px; text-align: left; }
+        &.o_activo {
+            margin: 12px 0 0;
+            summary { border-color: var(--za-azul); background: var(--za-azul-suave); color: var(--za-marino); }
+            .o_za_oficial_titulo { font-weight: 700; }
+            .o_za_oficial_nota { color: var(--za-tinta); }
+        }
     }
 
     // El chat del QR.
@@ -1056,6 +1067,8 @@
         .o_za_exito { margin-bottom: 8px; border-radius: 8px; padding: 6px 12px; background: var(--za-bien-fondo); color: var(--za-bien); font-size: 0.88rem; font-weight: 600; }
         .o_za_contador { margin-top: 2px; font-size: 0.75rem; color: var(--za-tinta-2); text-align: right; &.o_poco { color: var(--za-mal); font-weight: 700; } }
         .o_za_aviso_contacto { margin-bottom: 8px; font-size: 0.82rem; }
+        // Por dónde sale lo que se escribe («Sale por el WhatsApp oficial» o «Sale por el QR»).
+        .o_za_sale_por { margin: 0 0 6px; font-size: 0.78rem; font-weight: 600; color: var(--za-tinta-2); &.o_oficial { color: var(--za-azul); } }
     }
 
     .o_za_tonos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
