@@ -92,3 +92,4 @@ from . import test_ritmo_qr_zona
 from . import test_avisos_al_instante
 from . import test_bot_zona
 from . import test_tarjeta_escribe_por
+from . import test_tema_conversaciones_navegador

@@ -1,0 +1,370 @@
+// Zona de Ataque — la pantalla de trabajo con la MISMA piel que Conversaciones (dcasa_conversaciones/static/src/scss).
+//
+// Pedido de la dueña (2026-12-18): «Debería ser igual que en conversaciones… es como si fuese un injerto… tiene que
+// parecer igual, con el mismo estilo y características que las conversaciones normales, solamente que se verá distinto
+// porque tiene funciones extra». Ver docs/AUDITORIA_ZONA_VISUAL.md.
+//
+// Cómo: la Zona deja su paleta propia (el hueso cálido de día y el azul medianoche de noche de `comun/za_marca*.scss`) y
+// sus variables `--za-*` pasan a ser los MISMOS tokens `--dc-*` que usa Conversaciones (dcasa_interfaz/scss/tokens.scss
+// y, de noche, oscuro/tokens.dark.scss). Así el modo claro y el oscuro siguen al tema de Odoo exactamente igual que en
+// Conversaciones, sin una noche aparte. Los nombres que solo existen de noche (`--dc-relleno`, `--dc-mal-fondo`…) llevan
+// su valor de día como reserva. Los botones, chips, cajas de texto y cabeceras copian las piezas de Conversaciones
+// (`.btn` de Odoo, `.o_dcj_chip`, `.o_dcj_input`, `.o_dcj_hilo_cabecera`).
+//
+// Este archivo se carga DESPUÉS de las otras hojas de la pantalla (el nombre ordena detrás): a igual fuerza, gana.
+// Marca: azul #1340B1, el amarillo solo sobre azul, plano (sin degradados ni sombras dramáticas), Inter en el cuerpo
+// (Anton y Oswald solo donde Conversaciones también los usaría: nada de títulos en mayúsculas por todas partes).
+
+// --- 1. Los tokens: los de Conversaciones --------------------------------------------------------------------------------
+.o_za {
+    --za-azul: var(--dc-azul-600, #1340B1);
+    --za-azul-fuerte: var(--dc-azul-700, #0F3591);
+    --za-marino: var(--dc-azul-900, #0B1F52);
+    --za-azul-borde: var(--dc-azul-200, #C3D2F6);
+    --za-azul-100: var(--dc-azul-100, #E4ECFD);
+    --za-azul-suave: var(--dc-azul-50, #F2F6FE);
+    --za-relleno: var(--dc-relleno, var(--dc-azul-600, #1340B1));
+    --za-relleno-2: var(--dc-relleno-2, var(--dc-azul-700, #0F3591));
+    --za-en-relleno: var(--dc-en-relleno, #FFFFFF);
+    --za-amarillo: var(--dc-amarillo, #FED00F);
+    --za-en-amarillo: var(--dc-en-amarillo, #0B1F52);
+
+    --za-fondo: var(--dc-niebla, #F4F6FA);
+    --za-superficie: var(--dc-blanco, #FFFFFF);
+    --za-nieve: var(--dc-nieve, #FAFBFD);
+    --za-perla: var(--dc-perla, #ECF0F6);
+    --za-linea: var(--dc-linea, #E2E7F0);
+    --za-linea-fuerte: var(--dc-linea-fuerte, #CBD3E1);
+
+    --za-tinta: var(--dc-tinta, #0E1A33);
+    --za-tinta-2: var(--dc-tinta-2, #44506A);
+    // El gris de apoyo, como en Conversaciones: de día un poco más oscuro que el del sistema (4,5:1 también sobre la
+    // niebla); de noche, el gris claro de la noche (`--dc-gris` solo existe de noche).
+    --za-tinta-3: var(--dc-gris, #566178);
+
+    --za-bien: var(--dc-bien, #0F6B3C);
+    --za-bien-fondo: var(--dc-bien-fondo, #DDF2E6);
+    --za-bien-linea: var(--dc-bien-linea, #BFE0CC);
+    --za-mal: var(--dc-mal, #8A1C1C);
+    --za-mal-fondo: var(--dc-mal-fondo, #FBE4E4);
+    --za-mal-linea: var(--dc-mal-linea, #F2C5C5);
+    --za-falta: var(--dc-falta, #8A4B00);
+    --za-falta-fondo: var(--dc-falta-fondo, #FFF4D6);
+    --za-falta-linea: var(--dc-falta-linea, #E8D29A);
+
+    // El botón rojo y el velo de las ventanas: los de Conversaciones.
+    --za-rojo: #A12626;
+    --za-rojo-2: #861E1E;
+    --za-en-rojo: #FFFFFF;
+    --za-velo: rgba(14, 26, 51, 0.45);
+
+    --za-en-relleno-2: var(--dc-azul-200, #C3D2F6);   // texto de apoyo sobre el relleno (la hora de lo nuestro)
+    --za-boton: var(--dc-blanco, #FFFFFF);            // el fondo del botón secundario (el `.btn-secondary` de Odoo)
+    --za-boton-2: var(--dc-niebla, #F4F6FA);
+    --za-foco: var(--dc-azul-600, #1340B1);
+    --za-radio: var(--dc-r-md, 12px);
+    --za-radio-chico: var(--dc-r-sm, 8px);
+    // Conversaciones no usa Anton ni Oswald en mayúsculas para sus títulos: Inter (la letra del panel), en negrita.
+    // (Un `inherit` aquí no sirve: en una variable, «inherit» toma la variable del padre, no la letra.)
+    --za-f-cuerpo: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --za-f-titulo: var(--za-f-cuerpo);
+    --za-f-sub: var(--za-f-cuerpo);
+
+    // Lo mismo que `.o_dcj`: la letra y el tamaño del panel.
+    font-family: inherit;
+    font-size: 0.92rem;
+    line-height: 1.4;
+}
+
+@if $o-webclient-color-scheme == dark {
+    .o_za {
+        // De noche el rojo de alerta de Odoo y el velo negro, como en Conversaciones (conversaciones.dark.scss).
+        --za-rojo: #B3261E;
+        --za-rojo-2: #C9372C;
+        --za-velo: rgba(0, 0, 0, 0.6);
+        // Sobre el azul medio de la noche, la hora de lo nuestro va en blanco (el celeste daba 4,1:1).
+        --za-en-relleno-2: #FFFFFF;
+        // El botón secundario de la noche es el de Odoo: gris un tono más claro que la superficie.
+        --za-boton: var(--dc-perla, #32373D);
+        --za-boton-2: var(--dc-cabeza, #3A4048);
+    }
+}
+
+// --- 2. El cuerpo: columnas de borde a borde separadas por una línea, como Conversaciones ---------------------------------
+// (antes: tarjetas sueltas sobre el fondo, con aire y esquinas redondeadas alrededor del cliente abierto)
+.o_za {
+    .o_za_cuerpo {
+        // --za-col-cola: el ancho que eligió la persona arrastrando el borde (separador.js); sin elegir, 480 px.
+        grid-template-columns: var(--za-col-cola, minmax(360px, 480px)) 1px minmax(0, 1fr);
+        gap: 0;
+        padding: 0;
+        background: var(--za-linea);
+    }
+    .o_za_col_cola { background: var(--za-superficie); }
+    .o_za_col_detalle { border: 0; border-radius: 0; background: var(--za-superficie); }
+    .o_za_cola { min-height: 100%; }
+
+    // El borde que se arrastra: una franja de 12 px centrada sobre la línea de 1 px (como `.o_dcj_tirador`).
+    .o_za_separador {
+        position: relative;
+        z-index: 6;
+        width: 1px;
+        min-height: 0;
+        background: var(--za-linea);
+        cursor: col-resize;
+        touch-action: none;
+        &::before { content: ""; position: absolute; top: 0; bottom: 0; left: -6px; width: 13px; }
+        &::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: transparent; }
+        &:hover::after, &.o_arrastrando::after, &:focus-visible::after { left: -1px; width: 3px; background: var(--za-azul); }
+        &:focus-visible { outline: none; }
+    }
+}
+body.o_za_arrastrando_ancho, body.o_za_moviendo_ventana { user-select: none; }
+body.o_za_arrastrando_ancho { cursor: col-resize; }
+body.o_za_moviendo_ventana { cursor: move; }
+
+// --- 3. Arriba: el encabezado y la barra, como la cabecera de la lista de Conversaciones ----------------------------------
+.o_za {
+    .o_za_encabezado {
+        padding: 8px 12px;
+        border-top: 0;
+        > h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; text-transform: none; color: var(--za-tinta); }
+        > .o_za_lema { font-size: 0.84rem; color: var(--za-tinta-2); }
+    }
+    .o_za_cifras {
+        font-size: 0.8rem;
+        .o_za_cifra { border-color: var(--za-linea); background: var(--za-superficie); color: var(--za-tinta-2); padding: 2px 10px; }
+        strong { font-weight: 700; font-size: 0.9rem; color: var(--za-tinta); }
+    }
+    .o_za_sonido { width: 36px; height: 36px; border: 0; border-radius: var(--za-radio-chico); background: transparent; color: var(--za-tinta-2);
+        &:hover { background: var(--za-perla); color: var(--za-tinta); } }
+    // El botón rojo: un botón de Odoo rojo (sin mayúsculas ni pastilla), que se sigue viendo siempre.
+    .o_za_boton_rojo, .o_za_boton_reanudar {
+        min-height: 36px;
+        border-radius: var(--za-radio-chico);
+        padding: 4px 14px;
+        font-family: inherit;
+        font-size: 0.88rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+    .o_za_en_pausa { min-height: 36px; border-radius: var(--za-radio-chico); font-family: inherit; letter-spacing: 0; text-transform: none; font-weight: 600; }
+
+    .o_za_barra { padding: 6px 12px; }
+    // Pestañas, atajos y filtros: los chips de Conversaciones; el elegido, en el azul de relleno con letra blanca (antes,
+    // de noche, el «navy» se volvía casi blanco con la letra blanca encima: no se leía).
+    .o_za_pestana, .o_za_atajo, .o_za_chip, .o_za_chip_mas, .o_za_tono {
+        border-color: var(--za-linea);
+        background: var(--za-superficie);
+        color: var(--za-tinta-2);
+        font-weight: 500;
+        &:hover { border-color: var(--za-azul-borde); background: var(--za-superficie); color: var(--za-tinta); }
+        .fa { color: inherit; }
+    }
+    .o_za_pestana { border-color: transparent; background: transparent; font-weight: 600; }
+    .o_za_pestana.o_activa, .o_za_atajo.o_activa, .o_za_chip.o_activa, .o_za_chip_mas.o_activa, .o_za_tono.o_activa {
+        border-color: var(--za-relleno);
+        background: var(--za-relleno);
+        color: var(--za-en-relleno);
+        .o_za_cuenta, .fa { color: var(--za-en-relleno); }
+    }
+    .o_za_chip { font-size: 0.8rem; padding: 2px 10px; .o_za_cuenta { color: inherit; opacity: 1; font-weight: 700; } }
+    .o_za_chip.o_con_urgencia:not(.o_activa) .o_za_cuenta { color: var(--za-azul); }
+    .o_za_menu { border-radius: var(--za-radio-chico); }
+}
+
+// --- 4. La lista: filas como las de Conversaciones (no tarjetas sueltas) --------------------------------------------------
+.o_za {
+    .o_za_tablero { padding: 8px 10px 4px; gap: 6px; }
+    .o_za_ficha_tablero {
+        border-color: var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        .o_za_numero { font-size: 1.15rem; font-weight: 700; color: var(--za-tinta); }
+        .o_za_rotulo { color: var(--za-tinta-2); }
+        &.o_activa { border-color: var(--za-azul); background: var(--za-azul-suave); }
+        &.o_urgente .o_za_numero { color: var(--za-azul); }
+    }
+    .o_za_filtros { padding: 6px 10px; background: var(--za-superficie); border-bottom: 1px solid var(--za-linea); }
+    .o_za_lista_zona { padding: 0 0 var(--za-aire-chico); }
+    .o_za_sin_conexion { margin: 8px 10px; }
+    .o_za_seccion { margin-bottom: 0; }
+    .o_za_seccion_titulo {
+        margin: 0;
+        padding: 10px 12px 6px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--za-tinta-2);
+        .o_za_seccion_cuenta { font-family: inherit; font-size: 0.72rem; font-weight: 700; color: var(--za-tinta-2); }
+    }
+    .o_za_seccion.o_urgente .o_za_seccion_titulo .o_za_seccion_cuenta { background: var(--za-relleno); color: var(--za-en-relleno); }
+    .o_za_lista { gap: 0; }
+    .o_za_tarjeta {
+        border: 0;
+        border-bottom: 1px solid var(--za-linea);
+        border-radius: 0;
+        padding: 8px 40px 8px 14px;
+        &::before { top: 0; bottom: 0; border-radius: 0; }
+        &:hover { background: var(--za-nieve); }
+        &.o_abierta { background: var(--za-azul-suave); border-color: var(--za-linea); }
+        &:focus-visible { outline-offset: -3px; }
+    }
+    .o_za_item:first-child .o_za_tarjeta { border-top: 1px solid var(--za-linea); }
+    .o_za_cliente { font-size: 0.95rem; }
+    .o_za_porque { font-size: 0.84rem; color: var(--za-tinta-2); strong { color: var(--za-tinta); } }
+    .o_za_mas { padding-top: 12px; }
+    .o_za_esqueleto { padding: 10px; }
+    .o_za_esqueleto_tarjeta { border-radius: var(--za-radio-chico); }
+}
+
+// --- 5. El cliente abierto: la cabecera y el chat del hilo de Conversaciones -----------------------------------------------
+.o_za {
+    .o_za_detalle_cabeza { padding: 8px 12px 4px; }
+    // Con la lista ancha (el borde arrastrado) y poco sitio, las etiquetas del cliente bajan a su propia línea: nunca se
+    // aprietan en una columna ni quedan encima de los botones de la derecha.
+    .o_za_detalle_cabeza { flex-wrap: wrap; }
+    .o_za_hechos { min-width: #{"min(100%, 13rem)"}; }
+    .o_za_hecho { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .o_za_avatar_cliente { width: 34px; height: 34px; background: var(--za-azul-100); color: var(--za-azul-fuerte); font-family: inherit; font-weight: 700; font-size: 0.84rem; }
+    .o_za_detalle_titulo h2 { font-size: 0.98rem; font-weight: 700; color: var(--za-tinta); }
+    .o_za_turno { padding: 0 12px 8px; }
+    .o_za_btn.o_za_redondo { color: var(--za-tinta-2); .o_za_redondo_icono { border-width: 1px; color: var(--za-tinta-2); } }
+    .o_za_btn.o_za_redondo.o_lleno .o_za_redondo_icono { border-color: var(--za-relleno); background: var(--za-relleno); color: var(--za-amarillo); }
+    .o_za_btn.o_za_redondo.o_za_descartar .o_za_redondo_icono { color: var(--za-mal); }
+    .o_za_detalle_cuerpo { padding: 10px 16px; }
+    .o_za_msg {
+        border-radius: var(--za-radio);
+        border-color: var(--za-linea);
+        &.o_za_msg_cliente, &.o_za_msg_bot, &.o_za_msg_nuestro { border-radius: var(--za-radio); }
+        // Lo del asistente: el azul claro de Conversaciones.
+        &.o_za_msg_bot { background: var(--za-azul-100); border-color: var(--za-azul-borde); }
+        // Lo que escribimos nosotros: el azul de la vendedora en Conversaciones (relleno con letra blanca).
+        &.o_za_msg_nuestro {
+            background: var(--za-relleno);
+            border-color: var(--za-relleno);
+            color: var(--za-en-relleno);
+            .o_za_msg_meta, .o_za_msg_estado { color: var(--za-en-relleno-2); }
+            a { color: var(--za-en-relleno); }
+            :focus-visible { outline-color: var(--za-en-relleno); }
+        }
+        &.o_za_msg_nota { border: 1px dashed var(--za-azul); background: var(--za-fondo); }
+        // Lo del oficial sigue en gris: es solo contexto.
+        &.o_contexto.o_za_msg_bot, &.o_contexto.o_za_msg_nuestro { background: var(--za-perla); border-color: var(--za-linea-fuerte); color: var(--za-tinta); .o_za_msg_meta { color: var(--za-tinta-2); } }
+    }
+    .o_za_msg_meta { font-size: 0.74rem; color: var(--za-tinta-3); }
+    .o_za_dia { font-size: 0.74rem; }
+    .o_za_aviso_sistema { font-size: 0.76rem; color: var(--za-tinta-3); }
+    .o_za_programados_titulo, .o_za_todo h3 { font-family: inherit; font-weight: 700; font-size: 0.78rem; }
+
+    // La caja de escribir, como la de Conversaciones.
+    .o_za_caja { padding: 6px 12px 8px; }
+    .o_za_caja .o_za_texto, .o_za_form_corta .form-control, .o_za_programar .form-control, .o_za_devolver_caja .form-control,
+    .o_za_descartar_caja .form-control, .o_za_panel_funcion .form-control, .o_za_lado .form-control {
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-superficie);
+        color: var(--za-tinta);
+        &::placeholder { color: var(--za-tinta-3); }
+        &:focus { border-color: var(--za-azul); box-shadow: none; }
+    }
+    .o_za_caja .o_za_texto { font-size: 0.92rem; }
+    .o_za_tonos_rotulo { color: var(--za-tinta-2); }
+}
+
+// --- 6. Los botones: el `.btn-secondary` y el `.btn-primary` de Odoo, como en Conversaciones -------------------------------
+.o_za {
+    .o_za_btn {
+        min-height: 36px;
+        border-color: var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        padding: 5px 12px;
+        background: var(--za-boton);
+        color: var(--za-tinta);
+        font-weight: 500;
+        &:hover { background: var(--za-boton-2); border-color: var(--za-linea-fuerte); color: var(--za-tinta); }
+        &.o_activa { border-color: var(--za-azul); background: var(--za-azul-suave); color: var(--za-tinta); }
+        &.o_za_primario {
+            border-color: var(--za-relleno);
+            background: var(--za-relleno);
+            color: var(--za-en-relleno);
+            &:hover { background: var(--za-relleno-2); border-color: var(--za-relleno-2); color: var(--za-en-relleno); }
+        }
+    }
+    .o_za_caja_botones .o_za_btn { min-height: 40px; padding: 5px 14px; }
+    .o_za_motivo { min-height: 36px; border-radius: var(--za-radio-chico); background: var(--za-boton); }
+    .o_za_icono_boton { width: 36px; height: 36px; border-radius: var(--za-radio-chico); color: var(--za-tinta-2); &:hover { color: var(--za-tinta); } }
+}
+
+// --- 7. Ventanas y paneles: cabecera como la de las ventanas de Odoo, y se mueven tomándolas por ahí ----------------------
+.o_za {
+    .o_za_velo { background: var(--za-velo); }
+    .o_za_panel_modal { border-radius: var(--za-radio); }
+    .o_za_panel_cabeza h2, .o_za_funcion_cabeza h3 {
+        font-family: inherit;
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--za-tinta);
+        .fa { color: var(--za-azul); }
+    }
+    .o_za_version .o_za_version_nombre { font-family: inherit; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--za-azul-fuerte); }
+    .o_za_sin_seleccion, .o_za_vacio {
+        h2 { font-family: inherit; font-size: 1.05rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--za-tinta); }
+    }
+
+    // En la computadora, la cabecera es el asa: el cursor lo dice.
+    &.o_ancha {
+        .o_za_panel_cabeza, .o_za_funcion_cabeza { cursor: move; }
+        .o_za_panel_cabeza :is(button, a, input, label), .o_za_funcion_cabeza :is(button, a, input, label) { cursor: pointer; }
+    }
+    // Una ventana despegada (movible.js): flota con su borde, esquinas y una sombra suave (plano: nada dramático).
+    .o_za_flotante {
+        overflow: auto;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio);
+        background: var(--za-superficie);
+        box-shadow: var(--dc-sombra-2, 0 8px 24px rgba(14, 26, 51, 0.06));
+        > .o_za_panel_cuerpo { flex: 1 1 0; }
+        .o_za_cv_cabeza { top: 0; }
+    }
+    .o_za_flotante.o_za_funcion_abierta, .o_za_flotante.o_za_lado { padding-top: 0; }
+    .o_za_moviendose { opacity: 0.96; }
+}
+
+@if $o-webclient-color-scheme == dark {
+    .o_za .o_za_flotante { box-shadow: var(--dc-sombra-2, 0 8px 24px rgba(0, 0, 0, 0.35)); }
+}
+
+// El celular no cambia: una cosa a la vez (sin separador ni ventanas que mover) y los tocables de 44 px.
+.o_za.o_estrecha {
+    .o_za_cuerpo { padding: 0; background: var(--za-superficie); }
+    .o_za_separador { display: none; }
+    .o_za_tarjeta { padding-right: 46px; }
+    .o_za_lista_zona { padding: 0 0 12px; }
+    .o_za_filtros { padding: 4px 12px 8px; }
+    .o_za_hoja_velo { background: var(--za-velo); }
+}
+
+// En una computadora no muy ancha, con «Cerrar venta» abierta la lista se esconde (pantalla_funciones.scss): el separador
+// también. Si la persona despega «Cerrar venta» y la deja flotando, la lista vuelve, con su borde.
+@media (min-width: 1100px) and (max-width: 1599px) {
+    .o_za:not(.o_estrecha) .o_za_cuerpo:has(.o_za_lado:not(.o_za_flotante)) {
+        grid-template-columns: minmax(0, 1fr);
+        .o_za_separador { display: none; }
+    }
+    .o_za:not(.o_estrecha) .o_za_cuerpo:has(.o_za_lado.o_za_flotante) {
+        grid-template-columns: var(--za-col-cola, minmax(360px, 480px)) 1px minmax(0, 1fr);
+        .o_za_col_cola { display: block; }
+    }
+}
+
+// En el celular (y en la «Puesta en marcha», que no lleva las clases de ancho), todo lo tocable vuelve a medir 44 px.
+@media (max-width: 1099.98px) {
+    .o_za {
+        .o_za_btn:not(.o_za_redondo), .o_za_boton_rojo, .o_za_boton_reanudar, .o_za_en_pausa, .o_za_sonido, .o_za_icono_boton,
+        .o_za_motivo, .o_za_chip, .o_za_chip_mas, .o_za_tono { min-height: 44px; }
+        .o_za_sonido, .o_za_icono_boton { width: 44px; height: 44px; }
+    }
+}

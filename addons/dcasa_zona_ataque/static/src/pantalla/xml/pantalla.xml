@@ -6,7 +6,7 @@
          (Ráfaga y Lote de hoy) y la etiqueta chica del lote; y el cuerpo: la cola a la izquierda y el cliente abierto a
          la derecha (en el celular, una cosa a la vez). -->
     <t t-name="dcasa_zona_ataque.Pantalla">
-        <div class="o_action o_za" t-attf-class="{{ clases }}">
+        <div class="o_action o_za" t-attf-class="{{ clases }}" t-ref="raiz">
             <ZaEncabezado/>
             <ZaAvisoDePausa t-if="za.pausada"/>
             <ZaAvisoDeBloqueo t-if="za.estado.whatsapp_bloqueado and !za.pausada"/>
@@ -26,7 +26,7 @@
                 </div>
             </div>
 
-            <div t-else="" class="o_za_cuerpo">
+            <div t-else="" class="o_za_cuerpo" t-att-style="estiloDelCuerpo">
                 <t t-if="za.pestana !== 'clientes' and za.funcionesEn('pestana').length">
                     <ZaPestana/>
                 </t>
@@ -38,6 +38,7 @@
                         </div>
                         <ZaCola alAbrir.bind="abrirCaso" alDescartar.bind="descartarCaso"/>
                     </section>
+                    <ZaSeparador t-if="!estado.estrecha" estado="anchoCola"/>
                     <section class="o_za_col_detalle" aria-label="El cliente">
                         <ZaDetalle t-if="hayDetalle" t-key="za.seleccionadoId" casoId="za.seleccionadoId"
                                    estrecha="estado.estrecha" alCerrar.bind="cerrarDetalle"/>

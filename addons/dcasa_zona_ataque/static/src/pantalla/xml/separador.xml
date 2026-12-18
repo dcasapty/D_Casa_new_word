@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- El borde entre la lista de clientes y el cliente abierto: se arrastra (como en Conversaciones), también con las
+         flechas del teclado; doble clic lo deja como estaba. Solo en la computadora. -->
+    <t t-name="dcasa_zona_ataque.Separador">
+        <div class="o_za_separador" role="separator" tabindex="0" aria-orientation="vertical"
+             aria-label="Ancho de la lista de clientes"
+             title="Arrastra para ensanchar o angostar la lista. Doble clic: el ancho de siempre."
+             t-att-aria-valuenow="estado.ancho" t-att-aria-valuemin="anchoMin" t-att-aria-valuemax="anchoMax"
+             t-att-class="{ o_arrastrando: estado.arrastrando }"
+             t-on-pointerdown="empezarArrastre" t-on-keydown="conTeclado" t-on-dblclick="restablecer"/>
+    </t>
+
+</templates>

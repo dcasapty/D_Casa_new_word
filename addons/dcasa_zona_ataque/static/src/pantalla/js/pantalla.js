@@ -9,14 +9,16 @@
  *  - Se mantiene al día sola (cola cada 20 s con la pestaña a la vista) y avisa cuando un cliente contesta: sube al tope,
  *    suena (si la persona lo dejó encendido y ya tocó la pantalla) y el número queda en el título de la pestaña.
  */
-import { Component, onMounted, onWillUnmount, useEffect, useEnv, useState, useSubEnv } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, useEffect, useEnv, useRef, useState, useSubEnv } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { usarAtrasDelTelefono } from "@dcasa_conversaciones/js/atras";
 import { ZaCola } from "./cola";
 import { ZaDetalle } from "./detalle";
 import { ZaAvisoDeBloqueo, ZaAvisoDePausa, ZaEncabezado } from "./encabezado";
+import { usarVentanasMovibles } from "./movible";
 import { ZaAvisoPuesta } from "./puesta_en_marcha";
+import { estiloDelAncho, usarAnchoDeLaCola, ZaSeparador } from "./separador";
 import { ZaStore } from "./store";
 
 /** El ancho (en px de la ventana) desde el cual la cola y el cliente abierto caben lado a lado. */
@@ -202,7 +204,7 @@ export class ZaPantalla extends Component {
     static template = "dcasa_zona_ataque.Pantalla";
     static components = {
         ZaEncabezado, ZaAvisoDePausa, ZaAvisoDeBloqueo, ZaAvisoPuesta, ZaBarra, ZaChipLote, ZaCola, ZaDetalle, ZaNavInferior,
-        ZaPanelDeFuncion, ZaPestana,
+        ZaPanelDeFuncion, ZaPestana, ZaSeparador,
     };
     static props = ["*"];
 
@@ -211,12 +213,20 @@ export class ZaPantalla extends Component {
         useSubEnv({ za: almacen });
         this.za = useState(almacen);
         this.estado = useState({ estrecha: esEstrecha() });
+        // El borde entre la lista y el cliente se arrastra (como en Conversaciones) y las ventanas se mueven por su
+        // cabecera: las dos cosas, solo en la computadora.
+        this.anchoCola = usarAnchoDeLaCola();
+        this.raiz = useRef("raiz");
+        this.devolverVentanas = usarVentanasMovibles(this.raiz, () => !this.estado.estrecha);
         this.alTocar = () => {
             // El sonido solo se permite después de que la persona tocó la pantalla (los navegadores no dejan sonar antes).
             this.za.interaccion = true;
         };
         this.alCambiarElTamano = () => {
             this.estado.estrecha = esEstrecha();
+            if (this.estado.estrecha) {
+                this.devolverVentanas();
+            }
         };
         this.consulta = null;
         let alturaDeLaCola = 0;
@@ -270,6 +280,11 @@ export class ZaPantalla extends Component {
 
     get hayDetalle() {
         return !!this.za.seleccionadoId;
+    }
+
+    /** El ancho que la persona eligió para la lista (en el celular no aplica: una cosa a la vez). */
+    get estiloDelCuerpo() {
+        return this.estado.estrecha ? "" : estiloDelAncho(this.anchoCola.ancho);
     }
 
     get clases() {

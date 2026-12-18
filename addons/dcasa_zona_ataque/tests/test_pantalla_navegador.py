@@ -799,9 +799,10 @@ class TestElDisenoEnLaComputadora(PantallaCase):
             if (luz(getComputedStyle(enc).backgroundColor) < 0.8) { throw new Error('El encabezado debía ser claro: ' + getComputedStyle(enc).backgroundColor); }
             if (enc.getBoundingClientRect().height > 100) { throw new Error('El encabezado debía ser bajo: ' + enc.getBoundingClientRect().height); }
             if (!texto(document.querySelector('.o_za_lema')).startsWith('Hola, Pamela.')) { throw new Error('Falta el saludo: ' + texto(document.querySelector('.o_za_lema'))); }
-            // El botón rojo sigue a la vista, es una pastilla y se toca fácil
+            // El botón rojo sigue a la vista y se toca fácil; desde el 2026-12-18 es un botón de Odoo (radio de 8 px), como en
+            // Conversaciones, no una pastilla
             const rojo = document.querySelector('.o_za_boton_rojo').getBoundingClientRect();
-            if (rojo.height < 43.5 || rojo.width > 260 || parseFloat(getComputedStyle(document.querySelector('.o_za_boton_rojo')).borderRadius) < 20) { throw new Error('El botón rojo: ' + rojo.width + 'x' + rojo.height); }
+            if (rojo.height < 35.5 || rojo.width > 260 || parseFloat(getComputedStyle(document.querySelector('.o_za_boton_rojo')).borderRadius) !== 8) { throw new Error('El botón rojo: ' + rojo.width + 'x' + rojo.height); }
             // Contadores: tarjetas blancas con el número en navy (el activo, borde azul y un tinte muy claro)
             for (const ficha of document.querySelectorAll('.o_za_ficha_tablero')) {
                 if (luz(getComputedStyle(ficha).backgroundColor) < 0.85) { throw new Error('El contador no es claro: ' + texto(ficha)); }
@@ -813,10 +814,10 @@ class TestElDisenoEnLaComputadora(PantallaCase):
             if (!contesto || luz(getComputedStyle(contesto).backgroundColor) < 0.7) { throw new Error('El chip «Contestó» debía ser de tinte claro'); }
             const acento = getComputedStyle(document.querySelector('.o_za_tarjeta.o_contesto'), '::before');
             if (acento.width !== '4px' || acento.backgroundColor === 'rgba(0, 0, 0, 0)') { throw new Error('Falta el acento de 4 px: ' + acento.width + ' ' + acento.backgroundColor); }
-            // La tarjeta: blanca, con borde fino y esquinas generosas
+            // La tarjeta: una fila blanca de la lista con una línea fina abajo, como las de Conversaciones (2026-12-18)
             const tarjeta = tarjetas()[1];
             const estilo = getComputedStyle(tarjeta);
-            if (estilo.borderTopWidth !== '1px' || parseFloat(estilo.borderRadius) < 14) { throw new Error('La tarjeta: ' + estilo.borderTopWidth + ' ' + estilo.borderRadius); }
+            if (estilo.borderBottomWidth !== '1px' || parseFloat(estilo.borderRadius) !== 0) { throw new Error('La tarjeta: ' + estilo.borderBottomWidth + ' ' + estilo.borderRadius); }
             // Ningún bloque grande de azul sólido: el azul de relleno solo es de los botones primarios y los chips de identidad
             const azul = 'rgb(19, 64, 177)';
             const abiertos = [];
