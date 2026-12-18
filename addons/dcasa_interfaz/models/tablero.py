@@ -131,15 +131,16 @@ class DcasaTablero(models.AbstractModel):
 
     def _atajos(self, permisos):
         """Los accesos grandes del Inicio, en este orden: Productos, Facturas, Conversaciones, Escáner, Marketing,
-        Valor del inventario, Oportunidades y Resumen contable.
+        Rotación, Zona de Ataque, Valor del inventario y Resumen contable.
 
-        Solo los que quien mira puede abrir. Conversaciones, Oportunidades y el Resumen contable viven en otros
+        Solo los que quien mira puede abrir. Conversaciones, la Zona de Ataque y el Resumen contable viven en otros
         módulos: si no están instalados (o la persona no tiene permiso) simplemente no salen. ``vista`` es la vista
         con la que abre. Productos es la lista donde se ordena y filtra por stock, precio y categoría
         (dcasa_catalogo): marketing arma ahí las campañas. Facturas es la lista de facturas a clientes (la misma de
         Facturación › Clientes › Facturas). Quien vende sin controlar (``permisos['completo']`` en falso) tiene solo
-        Productos, Facturas, Conversaciones y Escáner (y Marketing si tiene ese rol); Oportunidades y el Resumen
-        contable son de quien controla la tienda.
+        Productos, Facturas, Conversaciones y Escáner (y Marketing si tiene ese rol, y la Zona de Ataque si es
+        su persona); el Valor del inventario y el Resumen contable son de quien controla la tienda. Oportunidades
+        ya no tiene acceso en el Inicio (2026-12-18): lo reemplaza la Zona de Ataque.
         """
         atajos = []
         if permisos['catalogo'] and self.env.ref('sale.product_template_action', raise_if_not_found=False):
@@ -185,6 +186,16 @@ class DcasaTablero(models.AbstractModel):
             atajos.append({
                 'clave': 'rotacion', 'titulo': 'Rotación', 'detalle': 'Qué se mueve, qué no y cuánto está parado',
                 'icono': 'fa-refresh', 'accion': 'dcasa_marketing.accion_rotacion', 'vista': None})
+        # Zona de Ataque (dcasa_zona_ataque, pedido de la dueña del 2026-12-18: «elimina el botón de oportunidades…
+        # y reemplázalo solamente para zona de ataque y administrativos»). Reemplaza a Oportunidades, que ya no sale
+        # para nadie (el menú del CRM sigue). Lo ven la persona de la Zona, Gerencia y los administradores, nunca un
+        # agente de IA. Va antes del corte de quien no tiene el panel completo: la persona de la Zona lo ve igual. Sin
+        # conteo: nada de calcular campos no guardados sobre todos los casos al abrir el Inicio.
+        if self._ve_zona_de_ataque():
+            atajos.append({
+                'clave': 'zona_ataque', 'titulo': 'Zona de Ataque', 'detalle': 'Clientes que esperan tu mensaje',
+                'icono': 'fa-shield', 'icono_svg': 'escudo_espada',
+                'accion': 'dcasa_zona_ataque.accion_za_pantalla', 'vista': None})
         if not permisos['completo']:
             return atajos
         # Valor del inventario (pedido de la dueña, 2026-11-02): «solo para gerencia o administración», como la
@@ -194,17 +205,6 @@ class DcasaTablero(models.AbstractModel):
                 'clave': 'valor_inventario', 'titulo': 'Valor del inventario',
                 'detalle': 'Al costo y a precio de venta', 'icono': 'fa-cubes',
                 'accion': 'dcasa_interfaz.accion_valor_inventario', 'vista': None})
-        oportunidades = self.env.get('crm.lead')
-        if oportunidades is not None and 'dcasa_temperatura' in oportunidades._fields \
-                and oportunidades.has_access('read') \
-                and self.env.ref('dcasa_conversaciones.accion_oportunidades_hoy', raise_if_not_found=False):
-            para_hoy = oportunidades.search_count([('dcasa_para_hoy', '=', True)])
-            atajos.append({
-                'clave': 'oportunidades', 'titulo': 'Oportunidades',
-                'detalle': 'Nadie por ahora' if not para_hoy else
-                           ('1 para escribirle hoy' if para_hoy == 1 else f'{para_hoy} para escribirles hoy'),
-                'icono': 'fa-fire', 'accion': 'dcasa_conversaciones.accion_oportunidades_hoy', 'vista': None,
-                'cuenta': para_hoy})
         # El mismo permiso que el menú Facturación › Reportes contables (contabilidad, Gerencia, administradores).
         if self.env.user.has_group('account.group_account_readonly') \
                 and self.env.ref('dcasa_contabilidad.accion_resumen', raise_if_not_found=False):
@@ -212,6 +212,19 @@ class DcasaTablero(models.AbstractModel):
                 'clave': 'resumen_contable', 'titulo': 'Resumen contable', 'detalle': 'Dinero, deudas y utilidad',
                 'icono': 'fa-line-chart', 'accion': 'dcasa_contabilidad.accion_resumen', 'vista': None})
         return atajos
+
+    def _ve_zona_de_ataque(self):
+        """¿Sale el acceso a la Zona de Ataque? Si el módulo está, para su persona, Gerencia y administradores; nunca
+        para un agente de IA (``_brian_es_agente`` de dcasa_brian, si está instalado). dcasa_interfaz no depende de la
+        Zona: el grupo y la acción se buscan sin exigirlos."""
+        if not self.env.ref('dcasa_zona_ataque.group_za_persona', raise_if_not_found=False) \
+                or not self.env.ref('dcasa_zona_ataque.accion_za_pantalla', raise_if_not_found=False):
+            return False
+        usuario = self.env.user
+        if hasattr(usuario, '_brian_es_agente') and usuario._brian_es_agente():
+            return False
+        return any(usuario.has_group(grupo) for grupo in (
+            'dcasa_zona_ataque.group_za_persona', 'sales_team.group_sale_manager', 'base.group_system'))
 
     def _ve_utilidad(self):
         """Los costos son sensibles: la ganancia la ven solo Gerencia y los administradores."""

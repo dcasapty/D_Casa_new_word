@@ -22,6 +22,9 @@ Zona: nada)::
     embudo{pasos[{clave, nombre, cuantos, pct_del_total, pct_del_anterior}],   # llegaron
     → escribió → respondió → compró perdidos{total, por_motivo[]}, abiertos},
     compraron_sin_mensaje{clientes, ventas, monto, texto},   # INFORMATIVO: pagaron sin que la Zona les escribiera
+    cotizaciones_zona{cotizaciones{cuantas, monto}, pagadas{cuantas, monto, pct, pct_monto}, abiertas{…},
+    vencidas{…}, confirmadas_sin_pagar{…}, texto, por_persona[{usuario|null, … las mismas cifras …}]},
+    # las que ARMÓ la Zona en el periodo (sin ITBMS); ver resultados_cotizaciones.py
     ventas{filas[], total, hay_mas, monto,
     filtro}, esfuerzo{por_persona[{usuario, mensajes, horas_conectada, dias_activos, mensajes_por_dia}], por_dia[],
     mensajes, horas_conectada, mensajes_por_dia, detalle[]},     # el mismo detalle de ``za_esfuerzo``
@@ -45,6 +48,7 @@ personas::
     {es_persona, periodo{desde, hasta, dias}, generado_en, persona{id, nombre},
      estrellas{vendido, tasa_cierre, recuperado},                   # como arriba, solo suyas
      embudo{pasos[], perdidos{}, abiertos},
+     cotizaciones_zona{… como arriba, solo las suyas y sin ``por_persona`` …},
      ventas[{… como arriba, sin ``vendedora`` ni ``atribuida_a`` …}],
      comision{devengado, pagado, pendiente, hoy, mes, reglas{…}},   # en tiempo real, del libro
      esfuerzo{mensajes, horas_conectada, mensajes_por_dia, por_dia[], detalle[]}}
@@ -111,6 +115,7 @@ class ZaCasoResultadosApi(models.Model):
             'antes_vs_con': self._res_antes_vs_con(desde, hasta, ventas),
             'embudo': self._res_embudo(cohorte),
             'compraron_sin_mensaje': self._res_sin_mensaje(cohorte),
+            'cotizaciones_zona': self._res_cotizaciones_zona(desde, hasta),
             'ventas': self._res_filas(cobradas, ventas, filtro),
             'esfuerzo': self._res_esfuerzo(desde, hasta),
             'comision': comision,
@@ -204,6 +209,7 @@ class ZaCasoResultadosApi(models.Model):
             **base,
             'estrellas': self._res_estrellas(ventas, cohorte),
             'embudo': self._res_embudo(cohorte),
+            'cotizaciones_zona': self._res_cotizaciones_zona(desde, hasta, persona),
             'ventas': [self._res_fila_de_venta(v, rutas.get(v.caso_id.id, []), False)
                        for v in ventas[:LIMITE_DE_FILAS]],
             'comision': {**saldo, 'hoy': self._res_devengado(persona, hoy, hoy),

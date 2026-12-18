@@ -2976,3 +2976,9 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   `TestCostoDeVigilarLasLineas…` (cuenta consultas). Y en `dcasa_guia`, 3 pruebas fallan si no está instalado
   `dcasa_nomina` (sus tareas apuntan a menús de planilla).
 
+## Lo que enseñó la entrega de la Zona (2026-12-17)
+
+- El digest para `desplegar.yml` es el «Expected Digest» del artefacto `imagen-odoo-<commit>` que baja el job de staging (no el `imagen_id`, que es otra cosa); si no coincide, el job falla con `digest-mismatch`.
+- Un bot de Telegram tiene un solo webhook: si D'CASA toma el bot de un agente externo (Stacy), ese agente deja de recibir mensajes por ese bot. Avisar antes de cambiarlo.
+- Un vigilante en segundo plano que espera un CI largo puede pasar el tope de tiempo: al despertar, revisar el run directamente en vez de relanzar el vigilante.
+

@@ -320,6 +320,7 @@ Cuatro lugares. Ningún valor secreto está en el repositorio.
 | Secret | `RESEND_API_KEY` | no | Correo a clientes ([CORREO.md](CORREO.md)) |
 | Secret | `RESEND_CAMPANAS_API_KEY` | no | Campañas de Camila por Resend Broadcasts (permiso «Full access»; solo en el panel de Cloudflare del Worker `dcasa`, no en GitHub) ([CAMILA.md](CAMILA.md)) |
 | Secret | `TELEGRAM_BOT_TOKEN`, `BRIAN_TELEGRAM_SECRETO` | no | Brian por Telegram (y alertas del Worker) |
+| Secret | `TELEGRAM_BOT_TOKEN_ZONA`, `ZONA_TELEGRAM_SECRETO` | no | Bot de la Zona de Ataque (avisos al instante con botones; sin el token van por el de Brian). Ver [ZONA_DE_ATAQUE.md › Bot de la Zona](ZONA_DE_ATAQUE.md#bot-de-la-zona-2026-12-18) |
 | Secret | `TIENDA_FEED_TOKEN` | no (sí para la caché) | Lo comparten el Worker y Odoo |
 | Secret | `TURNSTILE_SECRET` | no | Turnstile (con `TURNSTILE_SITE_KEY`) |
 | Secret (solo panel) | `TILOPAY_API_KEY`, `TILOPAY_API_USER`, `TILOPAY_API_PASSWORD` | no | Tilopay (pagos con tarjeta y Yappy): no están en GitHub; se pegan en el panel de cada Worker ([TILOPAY.md](TILOPAY.md)) |

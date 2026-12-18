@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Las herramientas de la caja (lo de Conversaciones y «🚚 Envío»): van dentro de la caja de escribir, sobre el texto. -->
+    <t t-name="dcasa_zona_ataque.CajaHerramientas">
+        <div class="o_za_ch" t-ref="raiz" t-att-class="{ o_nota: esNota }">
+            <!-- Respuesta (sale al cliente) o nota interna (el cliente no la ve). -->
+            <div t-if="!props.compacta" class="o_za_ch_modo" role="group" aria-label="Qué escribes">
+                <button type="button" class="o_za_ch_pestana" t-att-class="{ o_activa: !esNota }" t-att-aria-pressed="esNota ? 'false' : 'true'"
+                        aria-label="Respuesta al cliente" title="Respuesta al cliente" data-modo="respuesta" t-on-click="() => this.cambiarModo('respuesta')">
+                    <i class="fa fa-reply" aria-hidden="true"/> <span>Respuesta</span>
+                </button>
+                <button type="button" class="o_za_ch_pestana" t-att-class="{ o_activa: esNota }" t-att-aria-pressed="esNota ? 'true' : 'false'"
+                        aria-label="Nota interna (el cliente no la ve)" title="Nota interna (el cliente no la ve)" data-modo="nota" t-on-click="() => this.cambiarModo('nota')">
+                    <i class="fa fa-sticky-note-o" aria-hidden="true"/> <span>Nota interna</span>
+                </button>
+                <span t-if="esNota" class="o_za_ch_pista">El cliente no la ve · @ avisa a una compañera</span>
+            </div>
+
+            <!-- La barra de herramientas (como en Conversaciones). -->
+            <div t-if="!esNota and !props.compacta" class="o_za_ch_barra" role="toolbar" aria-label="Herramientas para escribirle al cliente">
+                <button type="button" class="o_za_ch_boton o_za_ch_rapidas" t-att-class="{ o_activa: hayRapidas }" t-att-disabled="!props.puedeEscribir"
+                        t-att-aria-expanded="hayRapidas ? 'true' : 'false'" title="Respuestas rápidas (o escribe / en la caja)" t-on-click="alternarRapidas">
+                    <i class="fa fa-bolt" aria-hidden="true"/> <span>Rápidas</span>
+                </button>
+                <button type="button" class="o_za_ch_boton o_za_ch_adjuntar" t-att-disabled="!props.puedeEscribir"
+                        title="Adjuntar fotos o documentos (también puedes arrastrarlos aquí)" t-on-click="elegirArchivos">
+                    <i class="fa fa-paperclip" aria-hidden="true"/> <span>Adjuntar</span>
+                </button>
+                <input type="file" class="d-none" multiple="multiple" t-ref="archivo" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
+                       aria-label="Elegir archivos para adjuntar" t-on-change="alElegirArchivos"/>
+                <button type="button" class="o_za_ch_boton o_za_ch_foto" t-att-class="{ o_activa: props.herramienta === 'foto' }" t-att-disabled="!props.puedeEscribir"
+                        t-att-aria-expanded="props.herramienta === 'foto' ? 'true' : 'false'" title="Mandar la foto de un producto del catálogo"
+                        t-on-click="() => this.props.abrirHerramienta('foto')">
+                    <i class="fa fa-picture-o" aria-hidden="true"/> <span>Foto del catálogo</span>
+                </button>
+                <button type="button" class="o_za_ch_boton o_za_ch_cotizacion" t-att-disabled="!props.puedeEscribir or !hayCotizacion or !!state.ocupado"
+                        t-att-title="hayCotizacion ? 'Mandar la cotización ' + props.tarjeta.cotizacion.numero + ' en PDF' : 'Este cliente no tiene una cotización abierta: ármala en «Cerrar venta»'"
+                        t-on-click="enviarCotizacion">
+                    <i t-att-class="state.ocupado === 'cotizacion' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-file-pdf-o'" aria-hidden="true"/> <span>Cotización PDF</span>
+                </button>
+                <button type="button" class="o_za_ch_boton o_za_ch_envio" t-att-class="{ o_activa: props.herramienta === 'envio' }"
+                        t-att-aria-expanded="props.herramienta === 'envio' ? 'true' : 'false'" title="Calcular el envío y mandarle el precio"
+                        t-on-click="() => this.props.abrirHerramienta('envio')">
+                    <span aria-hidden="true">🚚</span> <span>Envío</span>
+                </button>
+            </div>
+
+            <p t-if="state.error" class="o_za_error o_za_ch_error" role="alert" t-esc="state.error"/>
+
+            <!-- Lo citado: va arriba del texto hasta enviar o quitarlo. -->
+            <div t-if="caja.cita and !esNota" class="o_za_ch_cita" role="status">
+                <i class="fa fa-quote-left" aria-hidden="true"/>
+                <span class="o_za_ch_cita_texto">Respondes a: <q t-esc="resumenDeCita(caja.cita)"/></span>
+                <button type="button" class="o_za_ch_quitar" aria-label="Quitar la cita" title="Quitar la cita" t-on-click="quitarCita">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <!-- Los archivos por enviar. -->
+            <ul t-if="caja.adjuntos.length and !esNota" class="o_za_ch_adjuntos" aria-label="Archivos por enviar">
+                <li t-foreach="caja.adjuntos" t-as="a" t-key="a.clave" class="o_za_ch_adjunto" t-att-class="'o_' + a.estado">
+                    <img t-if="a.local" t-att-src="a.local" alt=""/>
+                    <i t-else="" t-attf-class="fa #{iconoDeArchivo(a.mime, a.nombre)}" aria-hidden="true"/>
+                    <span class="o_za_ch_adjunto_texto">
+                        <span class="o_za_ch_adjunto_nombre" t-esc="a.nombre"/>
+                        <span class="o_za_ch_adjunto_peso">
+                            <t t-if="a.estado === 'subiendo'"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Subiendo…</t>
+                            <t t-elif="a.estado === 'error'" t-esc="a.error"/>
+                            <t t-else="" t-esc="tamano(a.tamano)"/>
+                        </span>
+                    </span>
+                    <button type="button" class="o_za_ch_quitar" t-att-aria-label="'Quitar ' + a.nombre" t-att-title="'Quitar ' + a.nombre" t-on-click="() => this.quitarAdjunto(a)">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Respuestas rápidas (las mismas de Conversaciones). -->
+            <div t-if="hayRapidas" class="o_za_ch_lista o_za_ch_lista_rapidas" role="listbox" aria-label="Respuestas rápidas">
+                <p t-if="!opcionesRapidas.length" class="o_za_ch_vacio">
+                    <t t-if="state.datos.rapidas.length">Ninguna empieza así.</t>
+                    <t t-else="">Todavía no hay respuestas rápidas.</t>
+                </p>
+                <button t-foreach="opcionesRapidas" t-as="r" t-key="r.id" type="button" role="option" class="o_za_ch_opcion"
+                        t-att-class="{ o_activa: r_index === state.opcion }" t-att-aria-selected="r_index === state.opcion ? 'true' : 'false'"
+                        t-att-data-atajo="r.atajo" t-on-click="() => this.elegirRapida(r)">
+                    <strong t-esc="r.atajo"/> <span t-esc="r.descripcion or r.texto"/>
+                </button>
+                <div t-if="state.datos.puede_guardar_rapidas" class="o_za_ch_guardar">
+                    <button t-if="!state.guardando" type="button" class="o_za_ch_enlace" t-att-disabled="!props.texto.trim() or props.texto.trim().startsWith('/')"
+                            t-on-click="pedirGuardarRapida">
+                        <i class="fa fa-floppy-o" aria-hidden="true"/> Guardar lo escrito como respuesta rápida
+                    </button>
+                    <form t-else="" class="o_za_ch_guardar_form" t-on-submit.prevent="guardarRapida">
+                        <label class="visually-hidden" for="o_za_ch_atajo">Atajo</label>
+                        <input id="o_za_ch_atajo" class="form-control" placeholder="/atajo" maxlength="31" t-model="state.guardando.atajo"/>
+                        <label class="visually-hidden" for="o_za_ch_desc">Para qué sirve</label>
+                        <input id="o_za_ch_desc" class="form-control" placeholder="Para qué sirve (opcional)" maxlength="120" t-model="state.guardando.descripcion"/>
+                        <button type="submit" class="o_za_btn o_za_primario" t-att-disabled="state.guardando.ocupado">Guardar</button>
+                        <button type="button" class="o_za_btn" t-on-click="cancelarGuardarRapida">Cancelar</button>
+                        <p t-if="state.guardando.error" class="o_za_error" role="alert" t-esc="state.guardando.error"/>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Mencionar a una compañera (solo en una nota). -->
+            <div t-if="opcionesMencion.length" class="o_za_ch_lista o_za_ch_lista_menciones" role="listbox" aria-label="Mencionar a una compañera">
+                <button t-foreach="opcionesMencion" t-as="u" t-key="u.id" type="button" role="option" class="o_za_ch_opcion"
+                        t-att-class="{ o_activa: u_index === state.opcion }" t-on-click="() => this.elegirMencion(u)">
+                    @<t t-esc="u.nombre"/>
+                </button>
+            </div>
+            <p t-if="esNota and mencionadas.length" class="o_za_ch_pista o_za_ch_avisara">
+                <i class="fa fa-bell-o" aria-hidden="true"/> Se le avisa a: <t t-esc="mencionadas.map((u) => u.nombre).join(', ')"/>
+            </p>
+
+            <div t-if="state.arrastrando" class="o_za_ch_soltar" aria-hidden="true">
+                <i class="fa fa-paperclip" aria-hidden="true"/> Suelta aquí para adjuntar
+            </div>
+        </div>
+    </t>
+
+    <!-- «Foto del catálogo»: buscar y mandar (sin abrir «Cerrar venta»). -->
+    <t t-name="dcasa_zona_ataque.PanelFoto">
+        <section class="o_za_herramienta o_za_panel_foto" aria-labelledby="o_za_panel_foto_titulo">
+            <header class="o_za_herramienta_cabeza">
+                <h3 id="o_za_panel_foto_titulo"><i class="fa fa-picture-o" aria-hidden="true"/> Foto del catálogo</h3>
+                <button type="button" class="o_za_icono_boton" aria-label="Cerrar" t-on-click="props.cerrar"><i class="fa fa-times" aria-hidden="true"/></button>
+            </header>
+            <label for="o_za_foto_q" class="o_za_etiqueta">¿Qué producto?</label>
+            <input id="o_za_foto_q" class="form-control" type="search" autocomplete="off" placeholder="Cama queen, sofá, el código…"
+                   t-ref="buscador" t-att-value="state.q" t-on-input="alEscribir"/>
+            <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
+            <p t-if="state.buscando" class="o_za_ayuda" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando…</p>
+            <ul class="o_za_herramienta_lista">
+                <li t-foreach="state.productos" t-as="p" t-key="p.id" class="o_za_herramienta_fila">
+                    <img t-if="p.miniatura" t-att-src="p.miniatura" alt="" class="o_za_herramienta_mini" loading="lazy"/>
+                    <span class="o_za_herramienta_texto">
+                        <strong t-esc="p.nombre"/>
+                        <span t-esc="p.precio_texto"/>
+                    </span>
+                    <button type="button" class="o_za_btn o_za_primario o_za_mandar_foto" t-att-disabled="!props.puedeEscribir or !!state.ocupado"
+                            t-att-aria-label="'Mandar la foto de ' + p.nombre" t-on-click="() => this.mandar(p)">
+                        <i t-att-class="state.ocupado === p.id ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Mandar
+                    </button>
+                </li>
+            </ul>
+            <p class="o_za_ayuda">Sale con su pie: nombre, precio + ITBMS, medidas y enlace.</p>
+        </section>
+    </t>
+
+    <!-- «🚚 Envío»: la calculadora al lado del chat. Los precios los da el servidor. -->
+    <t t-name="dcasa_zona_ataque.PanelEnvio">
+        <section class="o_za_herramienta o_za_panel_envio" aria-labelledby="o_za_panel_envio_titulo">
+            <header class="o_za_herramienta_cabeza">
+                <h3 id="o_za_panel_envio_titulo"><span aria-hidden="true">🚚</span> Envío</h3>
+                <button type="button" class="o_za_icono_boton" aria-label="Cerrar" t-on-click="props.cerrar"><i class="fa fa-times" aria-hidden="true"/></button>
+            </header>
+
+            <t t-if="!state.elegido">
+                <label for="o_za_envio_q" class="o_za_etiqueta">¿A dónde va el envío?</label>
+                <input id="o_za_envio_q" class="form-control o_za_envio_q" type="search" autocomplete="off" spellcheck="false"
+                       placeholder="Barrio, PH o «cerca del hospital de Chorrera»" t-ref="buscador" t-att-value="state.q" t-on-input="alEscribir"/>
+                <p t-if="tarifa and !tarifa.aprobada" class="o_za_aviso_envio" role="status">Tarifa en revisión: Gerencia todavía no la aprueba, no hay precios para el cliente.</p>
+                <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
+                <p t-if="state.buscando" class="o_za_ayuda" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando…</p>
+                <ul class="o_za_herramienta_lista">
+                    <li t-foreach="lugares" t-as="l" t-key="l.id">
+                        <button type="button" class="o_za_lugar" t-att-data-lugar="l.id" t-on-click="() => this.elegir(l)">
+                            <span class="o_za_herramienta_texto">
+                                <strong t-esc="l.nombre"/>
+                                <span t-esc="l.zona"/>
+                            </span>
+                            <span class="o_za_lugar_precio" t-esc="l.con_precio ? l.total_txt : 'se cotiza aparte'"/>
+                        </button>
+                    </li>
+                </ul>
+                <p t-if="state.resultado and !lugares.length and !state.buscando" class="o_za_ayuda">
+                    No lo encontré.
+                    <t t-if="state.resultado.sugerencias.length">¿Quisiste decir
+                        <t t-foreach="state.resultado.sugerencias" t-as="g" t-key="g.id">
+                            <button type="button" class="o_za_ch_enlace" t-on-click="() => this.usarSugerencia(g.nombre)" t-esc="g.nombre"/><t t-if="!g_last">, </t>
+                        </t>?
+                    </t>
+                </p>
+                <p t-if="!state.q" class="o_za_ayuda">Escribe como lo dice el cliente: sin tildes, con abreviaturas (urb., res., bda.) o con un lugar conocido.</p>
+            </t>
+
+            <t t-else="">
+                <button type="button" class="o_za_ch_enlace o_za_envio_volver" t-on-click="volver"><i class="fa fa-arrow-left" aria-hidden="true"/> Buscar otro lugar</button>
+                <p t-if="state.cargando" class="o_za_ayuda" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Calculando…</p>
+                <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
+                <div t-if="state.precio" class="o_za_envio_tarjeta">
+                    <h4 t-esc="state.precio.lugar"/>
+                    <t t-if="state.precio.con_precio">
+                        <p class="o_za_envio_total"><t t-esc="state.precio.total_con_itbms_texto"/>
+                            <small t-if="state.precio.lleva_itbms"> con ITBMS (envío <t t-esc="state.precio.envio_texto"/> + ITBMS)</small></p>
+                        <ul t-if="state.precio.desglose.length" class="o_za_envio_desglose">
+                            <li t-foreach="state.precio.desglose" t-as="d" t-key="d_index" t-esc="d"/>
+                        </ul>
+                        <p class="o_za_etiqueta">Lo que le llega al cliente</p>
+                        <blockquote class="o_za_envio_texto" t-esc="state.precio.texto"/>
+                        <div class="o_za_envio_acciones">
+                            <button type="button" class="o_za_btn o_za_primario o_za_mandar_envio" t-att-disabled="!props.puedeEscribir or !!state.ocupado" t-on-click="mandarPrecio">
+                                <i t-att-class="state.ocupado === 'mandar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Mandar el precio al cliente
+                            </button>
+                            <button type="button" class="o_za_btn o_za_agregar_envio" t-att-disabled="!state.precio.puede_agregar or !!state.ocupado"
+                                    t-att-title="state.precio.puede_agregar ? null : 'Primero arma la cotización en «Cerrar venta»'" t-on-click="agregarALaCotizacion">
+                                <i t-att-class="state.ocupado === 'agregar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-plus'" aria-hidden="true"/> Agregar a la cotización
+                            </button>
+                        </div>
+                        <p t-if="!state.precio.puede_agregar" class="o_za_ayuda">Para sumarlo a la cotización, ármala primero en «Cerrar venta».</p>
+                    </t>
+                    <p t-else="" class="o_za_aviso_envio">Este envío no tiene precio en la tabla<t t-if="state.precio.frase"> (<t t-esc="state.precio.frase"/>)</t>: se cotiza aparte.</p>
+                </div>
+                <p t-if="state.exito" class="o_za_exito" role="status"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.exito"/></p>
+            </t>
+        </section>
+    </t>
+
+</templates>

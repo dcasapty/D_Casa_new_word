@@ -99,8 +99,9 @@ class ZaAjustes(models.Model):
              'eso hasta que pongas aquí el número. Vacío (0) = ráfaga y envío masivo apagados.')
     minutos_vuelta_juan = fields.Integer(
         'Minutos para que vuelva Juan', tracking=True,
-        help='Cuánto calla Juan después de que la persona escribe (cada mensaje lo renueva). Vacío (0) = la pausa de '
-             'los Ajustes de Juan.')
+        help='Solo con «Juan contesta las respuestas a las plantillas» encendido: cuánto calla Juan después de que '
+             'la persona o el agente escribe (cada mensaje lo renueva). Vacío (0) = la pausa de los Ajustes de Juan. '
+             'Apagado (de fábrica): Juan no vuelve solo, hasta que lo devuelvan al asistente.')
     horas_seguimiento_1 = fields.Float(
         'Primer seguimiento (horas después)', tracking=True,
         help='Cuántas horas después de nuestro último mensaje se puede hacer el primer seguimiento (y lo hace Juan). '
@@ -130,7 +131,9 @@ class ZaAjustes(models.Model):
         help='Apagado (de fábrica, decisión de la dueña, 2026-12-17): cuando la Zona le manda una plantilla del '
              'WhatsApp oficial, ese chat queda con la persona de la Zona y Juan NO contesta la respuesta del cliente: '
              'el seguimiento es de persona a persona. La persona puede devolvérselo a Juan caso por caso («Devolver al '
-             'asistente»). Encendido: como antes, Juan contesta primero.')
+             'asistente»). Lo mismo en el chat del QR: cuando una persona o un agente de IA escribe, Juan calla hasta '
+             'que lo devuelvan y el chat queda a nombre de la persona de la Zona (2026-12-18). Encendido: como antes, '
+             'Juan contesta primero y vuelve solo tras los «Minutos para que vuelva Juan».')
     firma_por_usuario = fields.Boolean(
         'Firmar con el nombre del usuario que atiende el caso', default=True, tracking=True,
         help='Encendido (decisión de la dueña, 2026-12-11): cada mensaje de la Zona lo firma el nombre de pila del '

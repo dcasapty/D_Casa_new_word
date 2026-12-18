@@ -10,6 +10,13 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-17 (noche): la entrega de la Zona ya está en producción (`01c18e745ce8`)
+
+1. Confirmar que Hillary tiene su Telegram vinculado (sin eso no recibe los avisos al instante).
+2. Tomar el bot de Stacy para la Zona, con botones (responder, aprobar, sugerencias, devolver a Juan): el dueño guarda la llave del bot como secreto; avisar a Stacy la fecha antes de cambiar el webhook.
+3. Que una respuesta por el chat oficial mueva el caso a «respondió»; botón «Atender» en los avisos de la Zona.
+4. Lo que seguía del 15 dic (abajo) sigue vigente.
+
 ## Estado al 2026-12-15: la entrega de la noche ya está en producción — este es el orden vigente
 **En producción hoy: `0e734716a5d2`** (PR #161, squash `23641e0a`, Desplegar 49460281793, 15 dic ~04:20 UTC; Juan 49461452825).
 Es la **Estable 6** ([VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md)). El puente de WhatsApp sigue sin desplegar (sin el sí del

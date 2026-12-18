@@ -26,6 +26,7 @@ from . import herramientas_za_cierre
 # FINAL: la pieza de cierre define el gancho ``_al_cerrarse_la_venta`` y resultados_caso lo extiende con super().
 from . import sale_order_medicion, atribucion, comision_version, comision_libro, comision_calculo, telegram_zona
 from . import atribucion_move, atribucion_web, resultados_ajustes, resultados_caso, resultados, resultados_api
+from . import resultados_cotizaciones
 # Las entradas y envíos especiales (docs/ZONA_DE_ATAQUE.md, «Envíos masivos»): cliente propio, tres versiones del
 # mensaje, ráfaga con límite por hora, la lista que arma Sofía y el pase de los clientes de la web sin chat.
 from . import rafaga_reglas, plantilla, rafaga_cupo, rafaga_tanda, lote, sugerencias, rafaga, lote_api
@@ -68,3 +69,10 @@ from . import descarte_cotizaciones
 # Avisos al instante por Telegram a la gente de la Zona (2026-12-17): venta web nueva, entró un pago y contestó un
 # cliente de la Zona. Van al final: extienden la venta web, los pagos, el comprobante y la llegada de los mensajes.
 from . import avisos_al_instante, avisos_al_instante_chat
+# El bot de Telegram de la Zona (2026-12-18): con su token, los avisos al instante salen por él con botones para
+# trabajar el caso desde Telegram. Va después de los avisos al instante: los extiende.
+from . import telegram_bot_zona
+# La caja de escribir con las herramientas de Conversaciones y la calculadora de envíos (2026-12-18): respuestas
+# rápidas, archivos propios, citar, notas con menciones y el precio del envío. Va al final: extiende ``_za_enviar``
+# (caso_api) y los montos que la guardia deja pasar (caso_precios).
+from . import caja_api

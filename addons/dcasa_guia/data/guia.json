@@ -4451,6 +4451,29 @@
    ]
   },
   {
+   "id": "zona-ataque-caja-herramientas",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Usar en la Zona las herramientas de Conversaciones y calcular el envío",
+   "logras": "En la caja de escribir de la Zona de Ataque tienes lo mismo que en Conversaciones: «Rápidas» (las mismas respuestas rápidas de Conversaciones; también salen al escribir «/» en la caja), «Adjuntar» tus fotos o documentos (o arrastrarlos sobre el chat), «Foto del catálogo», «Cotización PDF», «Citar» en cada mensaje del cliente y «Nota interna», que el cliente no ve y en la que puedes avisarle a una compañera escribiendo @ y su nombre. Con «🚚 Envío» se abre la calculadora al lado del chat: buscas el lugar como lo dice el cliente, ves el precio y tocas «Mandar el precio al cliente» o «Agregar a la cotización».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "nota": "Todo lo que le llega al cliente sale por la Zona, con sus frenos de siempre: con la Zona en pausa o si el cliente pidió que no le escribamos no sale nada, y si la ventana de 24 horas del WhatsApp oficial está abierta sale por ahí; si no, por el QR. El precio del envío lo da la calculadora de envíos (con el ITBMS si el envío lo lleva) y solo hay precio si Gerencia aprobó la tarifa. «Agregar a la cotización» necesita la cotización armada en «Cerrar venta». Las respuestas rápidas nuevas las guarda Gerencia de ventas y las usa todo el equipo.",
+   "palabras": [
+    "respuestas rapidas zona",
+    "adjuntar foto zona",
+    "mandar foto en la zona",
+    "citar mensaje",
+    "nota interna zona",
+    "mencionar compañera",
+    "calculadora de envio en la zona",
+    "precio del envio al cliente",
+    "mandar el precio del envio",
+    "cotizacion pdf zona"
+   ]
+  },
+  {
    "id": "juan-reparto-pasar-a-otra",
    "categoria": "tienda",
    "grupo": "Conversaciones",
@@ -4671,7 +4694,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
-   "logras": "En CRM › Zona de Ataque ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros te dejan ver una parte de la lista: a la vista están Todos, Ya les escribimos, Ventana abierta y Esperan persona; los demás (Mis casos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Ventana cerrada…) están en «Más ▾» al final de esa fila. Cada tarjeta dice en tres líneas quién es, por qué cayó ahí, cuánto lleva sin respuesta y si se le puede escribir por el WhatsApp de seguimiento (el número del QR); con el cursor encima ves por qué no y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también es la × pequeña de cada tarjeta de la lista) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites (debajo del chat, «Sugerencias: Suave · Medio · Directo» te deja la de ese tono en la caja de una vez, sin enviarla); arriba, en «Más ▾», están «Ráfaga», que te lleva de a un cliente con un toque cada uno, y «Lote de hoy», la lista que armó Sofía (si hay un lote por revisar, a la derecha de esa fila sale un aviso pequeño «Lote: …» que lo abre): la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
+   "logras": "En CRM › Zona de Ataque (o con el acceso «Zona de Ataque», el del escudo, en el Inicio) ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros te dejan ver una parte de la lista: a la vista están Todos, Ya les escribimos, Ventana abierta y Esperan persona; los demás (Mis casos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Ventana cerrada…) están en «Más ▾» al final de esa fila. Cada tarjeta dice en tres líneas quién es, por qué cayó ahí, cuánto lleva sin respuesta y si se le puede escribir por el WhatsApp de seguimiento (el número del QR); con el cursor encima ves por qué no y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también es la × pequeña de cada tarjeta de la lista) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites (debajo del chat, «Sugerencias: Suave · Medio · Directo» te deja la de ese tono en la caja de una vez, sin enviarla); arriba, en «Más ▾», están «Ráfaga», que te lleva de a un cliente con un toque cada uno, y «Lote de hoy», la lista que armó Sofía (si hay un lote por revisar, a la derecha de esa fila sale un aviso pequeño «Lote: …» que lo abre): la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
    "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy, las horas que llevas conectada y «Primeros mensajes hoy»: cuántas personas nuevas ya recibieron su primer mensaje por el QR hoy (si Gerencia puso un tope por día, dice «N de M»; no cuenta lo que falló ni lo que sigue programado). Si WhatsApp bloquea o limita el número, la Zona se pausa sola: arriba dice «WhatsApp bloqueó o limitó el número» y no sale nada hasta que una persona lo revise y Gerencia la reanude. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
@@ -4735,6 +4758,28 @@
     "caso sin atender",
     "aviso de caso sin atender",
     "horas sin atender"
+   ]
+  },
+  {
+   "id": "zona-bot-telegram",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Recibir los avisos de la Zona en su propio bot de Telegram y contestar desde ahí",
+   "logras": "La Zona puede tener su propio bot de Telegram, aparte del de Brian. Primero Gerencia lo conecta una sola vez en CRM › Configuración › Zona de Ataque › Ajustes, con el botón «Conectar el bot de la Zona» (en «Avisos al instante por Telegram»). Después cada persona de la Zona entra a su perfil (Mis preferencias), toca «Vincular Telegram de la Zona» y le manda al bot el mensaje «/start» con el código que le sale (vence en 10 minutos). Desde ahí los avisos al instante le llegan por ese bot: la venta web nueva y el pago traen el botón «👀 Ver pedido», y el de un cliente que contestó trae cuatro: «✍️ Responder» (lo siguiente que escribas en ese chat le llega al cliente, con los mismos cuidados de la pantalla de la Zona), «💡 Sugerencia» (Juan te propone un mensaje y tú decides «Enviar así» o «No»), «🤖 Devolver a Juan» y «👀 Ver chat». Quien no lo ha vinculado sigue recibiendo los avisos por el Telegram de siempre, sin botones.",
+   "nota": "Conectar el bot es solo de Gerencia y se hace a propósito: al conectarlo, ese bot deja de llevarle mensajes a Stacy. Sin el bot de la Zona puesto en Cloudflare todo sigue como antes. Si escribes por error después de tocar «Responder», manda /cancelar antes de escribir.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "palabras": [
+    "bot de la zona",
+    "telegram de la zona",
+    "conectar el bot de la zona",
+    "vincular telegram de la zona",
+    "responder desde telegram",
+    "sugerencia por telegram",
+    "devolver a juan desde telegram",
+    "ver pedido telegram",
+    "stacy"
    ]
   },
   {
@@ -5011,8 +5056,8 @@
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
    "titulo": "Ver cuánto vende la Zona de Ataque y si se nota (Resultados)",
-   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona (por semanas completas, para que los fines de semana pesen igual), el camino de los clientes (le pasaron, le escribió, respondió, compró) con el número aparte de los que compraron sin que la Zona les escribiera, las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
-   "nota": "Solo Gerencia y administración. Una venta es de la Zona solo si la Zona le escribió al cliente antes de que pagara y el pago llegó hasta treinta días después de ese último mensaje: que el cliente caiga a la zona roja y compre solo no cuenta. Esas compras salen aparte, como «Compraron sin que la Zona les escribiera», solo para que las veas: no suman a los dólares vendidos, ni a «Compró», ni a la comisión. Un abono cuenta cuando se completa el pago y las devoluciones se restan. La comparación de antes y con la Zona usa semanas completas del mismo largo; si todavía no hay una semana completa con la Zona, te lo dice. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram.",
+   "logras": "En CRM › Zona de Ataque › Resultados eliges el periodo (hoy, ayer, siete días, treinta días, este mes o los días que quieras) y ves los tres números que importan: los dólares que vendió la Zona, qué tanto cierra (de los clientes que le pasaron y de los que contactó) y lo que recuperó de cotizaciones que ya estaban muertas. Abajo está la tienda antes de la Zona contra con la Zona (por semanas completas, para que los fines de semana pesen igual), las cotizaciones de la Zona (cuántas armó y mandó y por cuánto, cuántas se pagaron y qué porcentaje, cuántas siguen abiertas, cuántas vencieron o se cancelaron, y lo mismo por cada persona), el camino de los clientes (le pasaron, le escribió, respondió, compró) con el número aparte de los que compraron sin que la Zona les escribiera, las ventas con la ruta de cada cliente y un filtro para verlas por Juan, por las vendedoras o por la Zona, el esfuerzo de cada persona (mensajes por día y horas conectada al panel) y la comisión.",
+   "nota": "Solo Gerencia y administración. Una venta es de la Zona solo si la Zona le escribió al cliente antes de que pagara y el pago llegó hasta treinta días después de ese último mensaje: que el cliente caiga a la zona roja y compre solo no cuenta. Esas compras salen aparte, como «Compraron sin que la Zona les escribiera», solo para que las veas: no suman a los dólares vendidos, ni a «Compró», ni a la comisión. Un abono cuenta cuando se completa el pago y las devoluciones se restan. La comparación de antes y con la Zona usa semanas completas del mismo largo; si todavía no hay una semana completa con la Zona, te lo dice. No hay grupo de control: se compara la tienda contra ella misma. En el sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato. Cada noche y por cada venta de la Zona te llega un aviso por Telegram. Una cotización de la Zona cuenta para la persona que la armó; si la armó un agente, para la persona del caso. La persona de la Zona ve solo las suyas en su pestaña «Resultados», como «Mis cotizaciones».",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_resultados"
    },
@@ -5027,7 +5072,9 @@
     "ventas atribuidas",
     "ventas de la zona",
     "embudo",
-    "ruta del cliente"
+    "ruta del cliente",
+    "cotizaciones de la zona",
+    "cotizaciones pagadas de la zona"
    ]
   },
   {

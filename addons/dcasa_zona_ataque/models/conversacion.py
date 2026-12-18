@@ -6,7 +6,8 @@ o el chat del WhatsApp oficial de donde venía (``dcasa_za_corte``). Aquí se so
 
 * quién contesta (``_controla_bot``, ``_normalizar_pausa``, ``_valores_de_pausa``, ``_poner_en_humano``): Juan en MODO
 ZONA
-  contesta solo en el QR; si una persona escribe, calla el tiempo propio de la Zona y después vuelve;
+  contesta solo en el QR; si una persona o un agente escribe, calla hasta que lo devuelvan al asistente (el chat
+  queda a nombre de la persona de la Zona, también si escribió un agente de IA);
 * qué le dice Odoo al Worker (``_estado_para_worker``): la llave ``zona`` del contrato C1 (solo en el chat del QR);
 * los 2 seguimientos del piloto automático (``_motivo_sin_seguimiento``, ``_programar_seguimiento``);
 * el primer mensaje (``_dcasa_iniciar_en_qr``): todos los frenos del QR siguen y el tope de personas nuevas pasa a ser
@@ -164,24 +165,40 @@ class DcasaConversacion(models.Model):
                     caso, 'devolver', 'sistema', self.env._('Venció la pausa: vuelve Juan en modo Zona.'), None)
                 conv._za_sincronizar_atiende()
 
+    def _za_minutos_de_pausa(self, oficial=False):
+        """Cuánto calla Juan cuando una persona o un agente de la Zona escribe en este chat (o lo toma sin decir
+        minutos): ``None`` = lo de siempre (no es un chat de la Zona). La atención en la Zona es de una persona y a mano
+        (decisión de la dueña, 2026-12-18): en el chat del QR y en el WhatsApp oficial (cuando escribe la Zona, o
+        ``oficial``) es ``0``, «hasta que la devuelvan»: Juan vuelve solo con «Devolver al asistente». Con «Juan
+        contesta las respuestas a las plantillas» encendido (Ajustes de la Zona), como antes: en el QR los «Minutos
+        para que vuelva Juan» (vacío = la pausa de Juan; también en el oficial cuando Juan lo pasa a una persona) y,
+        cuando la Zona escribe en el oficial, la pausa de Juan."""
+        self.ensure_one()
+        if not self.sudo().dcasa_za_caso_id:
+            return None
+        en_el_qr = bool(self._za_chat_qr())
+        if not en_el_qr:
+            caso = self._za_caso_abierto()
+            if not (caso and caso.conversacion_oficial_id == self.sudo()
+                    and (oficial or self.env.context.get(CLAVE_PERMISO) is PERMISO_DE_LA_ZONA)):
+                return None
+        za = self.env['dcasa.za.ajustes'].obtener()
+        if not za.juan_contesta_plantillas:
+            return 0
+        return (za.minutos_vuelta_juan or None) if (en_el_qr or oficial) else None
+
     def _valores_de_pausa(self, ajustes, ahora, cambia_a_humano):
-        """El tiempo que Juan calla cuando escribe una persona de la Zona es el de la Zona (si está puesto)."""
-        if self.sudo().dcasa_za_caso_id and self._za_chat_qr():
-            minutos = self.env['dcasa.za.ajustes'].obtener().minutos_vuelta_juan
-            if minutos:
-                ajustes = ajustes_con(ajustes, {'pausa_por_defecto_minutos': minutos})
-        elif self.env.context.get(CLAVE_PERMISO) is PERMISO_DE_LA_ZONA and self.sudo().dcasa_za_caso_id \
-                and not self.env['dcasa.za.ajustes'].obtener().juan_contesta_plantillas:
-            # La Zona escribe por el WhatsApp oficial: el seguimiento es de persona a persona, Juan no vuelve solo
-            # (hasta que lo devuelvan al asistente).
-            ajustes = ajustes_con(ajustes, {'pausa_por_defecto_minutos': 0})
+        """En un chat de la Zona, Juan no vuelve solo (``_za_minutos_de_pausa``)."""
+        minutos = self._za_minutos_de_pausa() if len(self) == 1 else None
+        if minutos is not None:
+            ajustes = ajustes_con(ajustes, {'pausa_por_defecto_minutos': minutos})
         return super()._valores_de_pausa(ajustes, ahora, cambia_a_humano)
 
     def _poner_en_humano(self, usuario=None, minutos=None):
         for conv in self:
             tiempo = minutos
             if tiempo is None and conv.sudo().dcasa_za_caso_id and conv._za_chat_qr():
-                tiempo = self.env['dcasa.za.ajustes'].obtener().minutos_vuelta_juan or None
+                tiempo = conv._za_minutos_de_pausa()
             super(DcasaConversacion, conv)._poner_en_humano(usuario=usuario, minutos=tiempo)
         self._za_sincronizar_atiende()
 
@@ -196,20 +213,41 @@ class DcasaConversacion(models.Model):
     def _tomar_al_enviar(self, mensaje, texto, usuario, ahora):
         super()._tomar_al_enviar(mensaje, texto, usuario, ahora)
         caso = self._za_chat_qr()
+        en_el_qr = bool(caso)
         datos = {'mensaje_id': mensaje.id}
-        if caso:
-            self._za_sincronizar_atiende()
-        elif self.env.context.get(CLAVE_PERMISO) is PERMISO_DE_LA_ZONA:
+        if not caso and self.env.context.get(CLAVE_PERMISO) is PERMISO_DE_LA_ZONA:
             # La Zona le contestó por el WhatsApp oficial (ventana de 24 horas abierta): también va al libro.
             caso = self._za_caso_abierto()
             caso = caso if caso and caso.conversacion_oficial_id == self.sudo() else caso.browse()
             datos['oficial'] = True
+        de_un_agente = bool(caso) and self.env['dcasa.za.caso']._za_solo_agente(usuario)
+        if de_un_agente:
+            self._za_dejar_con_la_persona(caso)
+        if en_el_qr:
+            self._za_sincronizar_atiende()
+            if de_un_agente and caso.atiende != 'agente':
+                caso.sudo().write({'atiende': 'agente'})   # quien escribe (y tiene el turno) es el agente
         if caso:
             if es_persona(usuario) or es_agente(usuario):
                 self.env['dcasa.za.sesion']._mensaje(usuario)
             self.env['dcasa.za.evento']._anotar(
                 caso, 'mensaje', self._za_canal_de(usuario), (texto or self.env._('(adjunto)'))[:200], usuario,
                 datos=datos)
+
+    def _za_dejar_con_la_persona(self, caso):
+        """Un agente de IA (Stacy, Grok…) le escribió al cliente en un chat de la Zona: el chat no queda a nombre del
+        agente sino de la persona de la Zona del caso (``_za_persona_para_tareas``), para que le aparezca en «Mis
+        conversaciones» y decida ella si lo sigue o lo devuelve al asistente (decisión de la dueña, 2026-12-18). Sin
+        ninguna persona de la Zona, queda a nombre del agente, como antes. Devuelve la persona (o vacío)."""
+        self.ensure_one()
+        persona = caso._za_persona_para_tareas()
+        conv = self.sudo()
+        if persona and conv.asignada_a != persona:
+            conv.write({'asignada_a': persona.id})
+            conv._aviso(self.env._('La conversación queda con %s (Juan no vuelve solo: «Devolver al asistente»).',
+                                   persona.name))
+            conv._notificar_panel('estado')
+        return persona
 
     @api.private
     @api.model
@@ -961,10 +999,9 @@ class DcasaConversacion(models.Model):
         if por_el_qr:
             self._poner_en_humano(usuario=persona or None)
         else:
-            # Juan calla en el oficial mientras la persona lo atiende (el tiempo de la Zona); el chat sigue congelado
-            # para ventas (``dcasa_za_corte`` no se toca).
-            self._poner_en_humano(usuario=persona,
-                                  minutos=self.env['dcasa.za.ajustes'].obtener().minutos_vuelta_juan or None)
+            # Juan calla en el oficial mientras la persona lo atiende (sin tiempo: ``_za_minutos_de_pausa``); el chat
+            # sigue congelado para ventas (``dcasa_za_corte`` no se toca).
+            self._poner_en_humano(usuario=persona, minutos=self._za_minutos_de_pausa(oficial=True))
         caso.sudo().write({'espera_persona': True, 'espera_persona_nota': (motivo or '')[:200] or False,
                            'espera_persona_a_id': persona.id or False})
         if por_el_qr:

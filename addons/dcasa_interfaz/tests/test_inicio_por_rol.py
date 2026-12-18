@@ -2,11 +2,13 @@
 
 * Un borrador, una cotización o un pedido «por facturar» no es una venta; tampoco uno con una factura sin publicar.
 * La vendedora ve solo lo que ella vendió hoy y sus cotizaciones abiertas; Gerencia, todo.
-* Atajos: Productos · Facturas · Conversaciones · Oportunidades · Resumen contable (este último, solo contabilidad).
+* Atajos: Productos · Facturas · Conversaciones · Zona de Ataque · Resumen contable (este último, solo contabilidad).
+  Oportunidades ya no tiene acceso en el Inicio (2026-12-18).
 * «Mis gastos por reembolsar»: de todo el personal, con ícono propio, sin dejar ver Nómina ni los gastos de otros.
 """
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError
@@ -383,7 +385,8 @@ class TestInicioPorRol(VentasCommon):
         atajos = self.env['dcasa.tablero'].with_user(self.vendedora).obtener_datos()['atajos']
         claves = [a['clave'] for a in atajos]
         self.assertEqual(claves[:2], ['productos', 'facturas'])
-        self.assertNotIn('oportunidades', claves, 'Oportunidades es de quien controla la tienda')
+        self.assertNotIn('oportunidades', claves, 'Oportunidades ya no tiene acceso en el Inicio')
+        self.assertNotIn('zona_ataque', claves, 'la Zona de Ataque es de su persona, Gerencia y administradores')
         self.assertNotIn('resumen_contable', claves)
         # Conversaciones, Bodega y Escáner viven en otros módulos (dcasa_conversaciones, dcasa_barras).
         self.assertEqual(set(claves) - {'conversaciones', 'bodega', 'escaner'}, {'productos', 'facturas'})
@@ -400,19 +403,35 @@ class TestInicioPorRol(VentasCommon):
         atajos = self.env['dcasa.tablero'].with_user(self.gerencia).obtener_datos()['atajos']
         claves = [a['clave'] for a in atajos]
         esperado = ['productos', 'facturas', 'conversaciones', 'bodega', 'escaner', 'marketing', 'rotacion',
-                    'valor_inventario', 'oportunidades', 'resumen_contable']
-        # Conversaciones, Bodega, Escáner, Marketing, Rotación, Oportunidades y el Resumen contable viven en otros
-        # módulos: si falta alguno no sale.
+                    'zona_ataque', 'valor_inventario', 'resumen_contable']
+        # Conversaciones, Bodega, Escáner, Marketing, Rotación, la Zona de Ataque y el Resumen contable viven en otros
+        # módulos: si falta alguno no sale. Oportunidades ya no sale para nadie (2026-12-18).
+        self.assertNotIn('oportunidades', claves)
         self.assertEqual(claves, [c for c in esperado if c in claves])
         self.assertEqual(claves[:2], ['productos', 'facturas'])
         if 'resumen_contable' in claves:
             self.assertEqual(claves[-1], 'resumen_contable')
-            if 'oportunidades' in claves:
-                self.assertEqual(claves.index('resumen_contable'), claves.index('oportunidades') + 1,
-                                 'el Resumen contable va justo a la derecha de Oportunidades')
             resumen = next(a for a in atajos if a['clave'] == 'resumen_contable')
             self.assertEqual(resumen['accion'], 'dcasa_contabilidad.accion_resumen')
             self.assertIsNone(resumen['vista'])
+
+    def test_sin_la_zona_de_ataque_el_inicio_abre_igual(self):
+        """dcasa_interfaz no depende de dcasa_zona_ataque: si su grupo o su acción no están, el acceso no sale."""
+        tablero = self.env['dcasa.tablero'].with_user(self.gerencia)
+        ref_original = type(self.env).ref
+
+        def ref_sin_zona(env, xmlid, raise_if_not_found=True):
+            if xmlid.startswith('dcasa_zona_ataque.'):
+                if raise_if_not_found:
+                    raise ValueError(xmlid)
+                return None
+            return ref_original(env, xmlid, raise_if_not_found=raise_if_not_found)
+
+        with patch.object(type(self.env), 'ref', ref_sin_zona):
+            claves = [a['clave'] for a in tablero.obtener_datos()['atajos']]
+        self.assertNotIn('zona_ataque', claves)
+        self.assertNotIn('oportunidades', claves)
+        self.assertEqual(claves[:2], ['productos', 'facturas'])
 
     def test_el_resumen_contable_es_solo_de_contabilidad_y_gerencia(self):
         if not self.env.ref('dcasa_contabilidad.accion_resumen', raise_if_not_found=False):
@@ -571,7 +590,7 @@ class TestInicioEnElNavegador(VentasMixin, HttpCase):
             igual(textos('.o_dcasa_cifra .o_dcasa_cifra_titulo'), ['Vendido hoy', 'Mis cotizaciones'], 'cifras');
             const atajos = textos('.o_dcasa_atajo strong');
             igual(atajos.slice(0, 2), ['Productos', 'Facturas'], 'los primeros atajos');
-            for (const fuera of ['Oportunidades', 'Resumen contable']) {
+            for (const fuera of ['Oportunidades', 'Zona de Ataque', 'Resumen contable']) {
                 if (atajos.includes(fuera)) { throw new Error('la vendedora no debe ver el atajo ' + fuera); }
             }
             const botones = textos('.o_dcasa_inicio_accesos .btn');
@@ -609,8 +628,9 @@ class TestInicioEnElNavegador(VentasMixin, HttpCase):
         self.probar('gerencia_rol', """
             await esperar(() => document.querySelector('.o_dcasa_inicio .o_dcasa_cifra'), 'las cifras');
             const orden = ['Productos', 'Facturas', 'Conversaciones', 'Bodega', 'Escáner', 'Marketing', 'Rotación',
-                           'Valor del inventario', 'Oportunidades', 'Resumen contable'];
+                           'Zona de Ataque', 'Valor del inventario', 'Resumen contable'];
             const atajos = textos('.o_dcasa_atajo strong');
+            if (atajos.includes('Oportunidades')) { throw new Error('Oportunidades ya no tiene acceso en el Inicio'); }
             igual(atajos, orden.filter((t) => atajos.includes(t)), 'orden de los atajos');
             const titulos = textos('.o_dcasa_cifra .o_dcasa_cifra_titulo');
             if (!titulos.includes('Por cobrar')) { throw new Error('Gerencia debe ver Por cobrar'); }

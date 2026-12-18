@@ -111,6 +111,8 @@ export function isBlockedPath(pathname: string): boolean {
  * - `/choferes`: «Mis entregas», la pantalla de los choferes (addons/dcasa_choferes, docs/CHOFERES.md). Entra con celular y
  *   PIN y cada página lleva la dirección y el teléfono de un cliente solo para el chofer que tomó ese pedido; el código del
  *   pedido va en la ruta. Jamás se guarda nada de esto. Odoo además responde `no-store`.
+ * - `/zona/telegram/`: el webhook del bot de Telegram de la Zona de Ataque (addons/dcasa_zona_ataque, docs/ZONA_DE_ATAQUE.md ›
+ *   «Bot de la Zona»). El secreto va en la ruta y en el encabezado: jamás se guarda.
  * - `/mi-cuenta/google`: «Entrar con Google» a Mi cuenta (addons/dcasa_google, docs/MI_CUENTA_GOOGLE.md). El regreso de Google
  *   trae el `code` y el `state` en la dirección y cada paso lleva el correo de Google o el celular de una persona. Jamás se
  *   guarda nada de esto. Odoo además responde `no-store`.
@@ -126,6 +128,7 @@ const NEVER_CACHE_PREFIXES = [
   "/previsualiza-tu-cuarto",
   "/choferes",
   "/mi-cuenta/google",
+  "/zona/telegram/",
 ];
 
 /**

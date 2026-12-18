@@ -71,7 +71,7 @@ def quien_contesta(estado, pausada_hasta, ahora):
 
 
 def ventana_24h(canal, ultimo_mensaje_cliente, ahora, horario, *, quien=None, se_puede_qr=None, plantilla=False,
-                caso_abierto=True, escribio_por_el_qr=False):
+                caso_abierto=True, escribio_por_el_qr=False, zona_contesta=False, juan_contesta=True):
     """El estado de la ventana de 24 horas de un cliente, con las palabras de la pantalla y de los agentes.
 
     ``canal``: el del chat oficial del caso (``None`` si no tiene). ``ultimo_mensaje_cliente``: lo último que escribió
@@ -80,7 +80,10 @@ def ventana_24h(canal, ultimo_mensaje_cliente, ahora, horario, *, quien=None, se
     ``plantilla``: ya se comprobó que se le puede mandar una plantilla oficial (solo con el ajuste encendido; ``False``
     = ni se menciona). ``escribio_por_el_qr``: lo último que escribió por el QR es de después de lo último que escribió
     por el oficial (con la ventana abierta, por el QR sí se le puede contestar). ``caso_abierto``: ``False`` = el caso
-    ya se cerró (no se dice que la Zona espera).
+    ya se cerró (no se dice que la Zona espera). ``zona_contesta``: la Zona le puede contestar por el oficial ahora
+    (``caso._za_oficial_para_escribir``, 2026-12-17): ya no «espera», se dice que puede contestar por ahí.
+    ``juan_contesta``: con ``zona_contesta``, si de verdad contesta Juan (el ajuste «Juan contesta las respuestas a las
+    plantillas» encendido o el caso con el asistente); si no, no se dice «Contesta Juan».
 
     Devuelve ``{estado, cierra_a_las, cierra_en_minutos, etiqueta, nota, texto}``:
 
@@ -101,6 +104,11 @@ def ventana_24h(canal, ultimo_mensaje_cliente, ahora, horario, *, quien=None, se
         if escribio_por_el_qr:
             # Escribió también por el QR después: por ahí se le puede contestar.
             nota = 'También escribió por el QR: por ahí se le puede contestar.'
+        elif zona_contesta and caso_abierto:
+            # 2026-12-18: lo que contesta un cliente de la Zona se queda en la Zona; la persona le contesta por ahí.
+            contesta = 'Contesta Juan' if quien == JUAN and juan_contesta else None
+            nota = '; '.join(p for p in (contesta, 'puedes contestar por el WhatsApp oficial') if p)
+            nota = f'{nota[:1].upper()}{nota[1:]}.'
         else:
             contesta = {JUAN: 'Contesta Juan', VENDEDORA: 'Contesta una vendedora'}.get(quien)
             nota = '; '.join(p for p in (contesta, 'la Zona espera' if caso_abierto else None) if p)
@@ -180,7 +188,10 @@ class ZaCasoVentana(models.Model):
             quien=quien_contesta(oficial.estado, oficial.pausada_hasta, lote['ahora']), se_puede_qr=se_puede_qr,
             plantilla=caso.id in lote['plantillas_posibles'], caso_abierto=caso.etapa in R.ETAPAS_ABIERTAS,
             escribio_por_el_qr=bool(oficial.ultimo_mensaje_cliente and chat.ultimo_mensaje_cliente
-                                    and chat.ultimo_mensaje_cliente >= oficial.ultimo_mensaje_cliente))
+                                    and chat.ultimo_mensaje_cliente >= oficial.ultimo_mensaje_cliente),
+            # Sin consultas de más: ``_za_oficial_para_escribir`` solo mira los dos chats, que la página ya leyó.
+            zona_contesta=bool(caso._za_oficial_para_escribir(lote['ahora'])),
+            juan_contesta=bool(lote['ajustes'].juan_contesta_plantillas) or caso.atiende == 'juan')
 
     @api.private
     @api.model

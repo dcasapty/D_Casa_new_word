@@ -1288,6 +1288,13 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_pausar'):
         'Botón rojo del formulario: exige Gerencia o la persona de la Zona en el servidor.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_reanudar'): 'Reanudar la Zona: exige Gerencia en el servidor.',
+    # --- dcasa_zona_ataque: el bot de Telegram de la Zona (models/telegram_bot_zona.py) ---------------------------
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_conectar_bot_zona'):
+        'Registra el webhook del bot de la Zona: exige Gerencia en el servidor ANTES de tocar nada; nunca lo llama '
+        'nada solo; el token solo se lee del entorno y no se escribe en ningún registro.',
+    ('dcasa_zona_ataque', 'res.users', 'action_dcasa_za_vincular_telegram'):
+        'Solo sobre el propio usuario, y solo si es persona de la Zona o Gerencia (no un agente de IA): el código se '
+        'guarda con hash, vence en 10 minutos y sirve una vez.',
     # --- dcasa_zona_ataque: cliente propio, tres versiones, ráfaga y envío masivo (todos exigen el rol) ---------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_registrar_cliente'):
         ZONA_API + ' Solo la persona de la Zona y Gerencia (un agente no): normaliza el celular, no duplica la ficha, '
@@ -1353,6 +1360,33 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo deja la propuesta («cuadra» o «no cuadra»); no valida ni registra ningún pago.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_comprobantes'):
         ZONA_API + ' Solo lee: la lista SIN imagen ni texto del cliente.',
+    # --- La caja de escribir de la Zona con las herramientas de Conversaciones y «🚚 Envío» (2026-12-18) -------------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_caja'):
+        ZONA_API + ' Solo lee: las respuestas rápidas (las mismas de Conversaciones), a quién mencionar y los límites.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_texto_rapida'):
+        ZONA_API + ' Solo arma el texto de una respuesta rápida para la caja (con los frenos del caso); no envía nada: '
+                   'sale con za_enviar y todos sus frenos.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_guardar_rapida'):
+        ZONA_API + ' Crea una respuesta rápida con los permisos de Conversaciones del usuario (sin sudo: solo quien '
+                   'puede crearlas allá, Gerencia de ventas); un agente no.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_subir_adjunto'):
+        ZONA_API + ' Sube un archivo propio para el próximo mensaje del caso (mismos tipos y tope que Conversaciones, '
+                   'mira el contenido; con los frenos del caso). No envía nada: sale con za_enviar.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_descartar_adjunto'):
+        ZONA_API + ' Solo borra un archivo SIN enviar que subió el mismo usuario.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_nota'):
+        ZONA_API + ' Nota interna (nunca sale al cliente) en el chat del QR y en el libro; menciona solo al equipo de '
+                   'ventas, como agregar_nota de Conversaciones.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_envio_buscar'):
+        ZONA_API + ' Solo lee: los lugares de la calculadora de envíos con el precio del motor del servidor.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_envio_precio'):
+        ZONA_API + ' Solo lee: el precio del motor de envíos, su ITBMS y el texto que se le mandaría al cliente.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_envio'):
+        ZONA_API + ' Escribe por el camino de la Zona (_za_mandar) con todos los frenos; el texto y el monto los arma '
+                   'el servidor con el motor de envíos (la pantalla no manda montos).',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_envio_a_la_cotizacion'):
+        ZONA_API + ' Suma el envío del motor a la cotización de la Zona del caso (lo mismo que za_cotizar con envío); '
+                   'no le escribe al cliente.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cerrar_venta'):
         ZONA_API + ' Solo devuelve al panel de ventas una venta que YA tiene un pago confirmado (lo dice el dinero, no '
                    'la Zona); no confirma ni calcula nada de dinero.',

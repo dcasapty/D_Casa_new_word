@@ -91,7 +91,19 @@
                          t-att-data-modo="state.atajos">
                     <button t-foreach="d.atajos" t-as="a" t-key="a.clave" type="button"
                             t-attf-class="o_dcasa_atajo o_dcasa_atajo_{{a.clave}}" t-on-click="() => this.abrirAtajo(a)">
-                        <span class="o_dcasa_atajo_icono"><i t-attf-class="fa {{a.icono}}"/></span>
+                        <span class="o_dcasa_atajo_icono">
+                            <!-- Icono propio (icono_svg): el escudo con la espada de la Zona de Ataque, plano y en
+                                 currentColor (FontAwesome 4 no trae espada). Si no hay, el de FontAwesome. -->
+                            <svg t-if="a.icono_svg === 'escudo_espada'" class="o_dcasa_atajo_svg" viewBox="0 0 24 24"
+                                 width="1.25em" height="1.25em" aria-hidden="true" focusable="false">
+                                <path d="M12 2.2 4 5.2v6.1c0 5 3.4 9.1 8 10.5 4.6-1.4 8-5.5 8-10.5V5.2Z"
+                                      fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                <path d="M15.6 6.4 10 12l2 2 5.6-5.6V6.4Z" fill="currentColor"/>
+                                <path d="M8.2 12.4 11.6 15.8M9.9 14.1 7.6 16.4" fill="none" stroke="currentColor"
+                                      stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                            <i t-else="" t-attf-class="fa {{a.icono}}"/>
+                        </span>
                         <span class="o_dcasa_atajo_texto">
                             <strong t-out="a.titulo"/>
                             <span t-out="a.detalle"/>

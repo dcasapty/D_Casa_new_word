@@ -80,6 +80,10 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   /** Secreto: ruta y encabezado del webhook de Telegram. */
   BRIAN_TELEGRAM_SECRETO?: string;
+  /** Secreto opcional: token del bot de Telegram de la Zona de Ataque. Sin él, los avisos de la Zona van por el de Brian. */
+  TELEGRAM_BOT_TOKEN_ZONA?: string;
+  /** Secreto opcional: ruta y encabezado del webhook del bot de la Zona (`/zona/telegram/<secreto>`). */
+  ZONA_TELEGRAM_SECRETO?: string;
   /** Secreto opcional: clave de Resend (correo a clientes, addons/dcasa_correo). Sin ella no sale ningún correo. */
   RESEND_API_KEY?: string;
   /** Secreto opcional: clave de campañas de Resend (Full access; addons/dcasa_camila). Sin ella no salen campañas. */

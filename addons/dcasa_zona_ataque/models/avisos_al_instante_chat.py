@@ -121,9 +121,16 @@ class DcasaMensajeAvisoContesto(models.Model):
         if not persona:
             return 0
         caso.write({'aviso_contesto_en': ahora, 'aviso_contesto_mensaje_id': mensaje.id})
-        return chat._avisar_por_telegram(mensaje._za_texto_contesto(caso), usuarios=persona, acciones=True)
+        # Con el bot de la Zona: por él y con los botones (Responder, Sugerencia, Devolver a Juan, Ver chat) a quien lo
+        # vinculó; a los demás (o a todos, sin ese bot), por el de Brian y sin botones, como antes.
+        Bot = self.env['dcasa.za.telegram.enlace']
+        enviados, resto = Bot._avisar(persona, mensaje._za_texto_contesto(caso, con_botones=True),
+                                      Bot._botones_caso(caso) if Bot._hay_bot() else None)
+        if resto:
+            enviados += chat._avisar_por_telegram(mensaje._za_texto_contesto(caso), usuarios=resto, acciones=True)
+        return enviados
 
-    def _za_texto_contesto(self, caso):
+    def _za_texto_contesto(self, caso, con_botones=False):
         self.ensure_one()
         chat = self.conversacion_id.sudo()
         cliente = (chat.partner_id or caso.partner_id).sudo()
@@ -136,4 +143,6 @@ class DcasaMensajeAvisoContesto(models.Model):
                            conv=chat.id, caso=caso.id, dijo=dijo)
         if es_urgente(self.texto):
             texto = self.env._('🔴 URGENTE · %s', texto)
+        if con_botones:
+            return texto   # los botones del bot de la Zona dicen qué hacer
         return texto + '\n' + self.env._('Ábrelo en CRM › Zona de Ataque.')

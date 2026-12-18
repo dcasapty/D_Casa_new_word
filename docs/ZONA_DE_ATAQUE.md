@@ -270,7 +270,7 @@ persona la tiene, Juan calla.
 | Agente → persona o Gerencia | `pasar_a_persona(a_quien, nota)` | Queda **«Espera a una persona»** con la nota; avisos por Telegram y actividad; el agente ya no puede escribir en ese chat. |
 | Persona toma | «Tomar» | `atiende = persona`; el agente se calla en ese chat al instante. |
 | Persona devuelve | «Devolver al agente» o **«Devolver al asistente»** (nota opcional) | Al agente de la Zona, o a **Juan** (la dueña lo pidió: como las vendedoras cuando se ausentan). |
-| Pausa | cada mensaje renueva la pausa | Si vence (**tiempo propio de la Zona**) o la persona la devuelve, **vuelve Juan en modo Zona** (piloto automático). |
+| Pausa | sin tiempo (2026-12-18) | Cuando escribe una persona **o un agente de IA** (Stacy, Grok…), por el QR o por el oficial, Juan calla **hasta que lo devuelvan** («Devolver al asistente»); el chat queda **a nombre de la persona de la Zona del caso** (le sale en «Mis conversaciones»; sin persona en la Zona, del agente). El turno y los frenos no cambian. Con «Juan contesta las respuestas a las plantillas» encendido, como antes: vuelve solo tras los «Minutos para que vuelva Juan». |
 | Volvió por el oficial | automático | El caso queda «volvió por el oficial»: Juan contesta; la Zona le contesta por ahí con la ventana abierta y, si pide una persona, le toca a una de la Zona (2026-12-17). |
 | Vendedora → chat de la Zona | — | **No lo ve ni lo toma**: su vista queda **congelada** (solo lectura, hasta el día del pase, sin lo posterior). Gerencia sí. |
 | Zona cierra la venta | «Cerrar venta» | La orden vuelve al **panel de ventas** y el reparto de siempre se la da, **parejo**, a una vendedora; esa vendedora puede escribir **por el mismo QR en ese chat solo para la entrega** (excepción a «el QR es de la Zona»). Se marca como atribuida a la Zona. |
@@ -1269,7 +1269,8 @@ entrada) y las de navegador puestas al día a la estructura nueva (ayudantes `at
 Antes un agente de IA (Stacy) revisaba cada 5 minutos y le pasaba a mano a Hillary por Telegram las ventas web y lo que
 pasaba en la Zona. Ahora el sistema los manda solo, en el momento, por el MISMO bot de Telegram de siempre
 (`brian.telegram.enlace`; sin bots, tokens ni secretos nuevos), a las personas de la Zona (`_za_personas()`, sin
-agentes de IA) que tienen su Telegram vinculado. Código: `models/avisos_al_instante.py` (web) y
+agentes de IA) que tienen su Telegram vinculado. Desde el 2026-12-18, si el bot de la Zona está puesto, salen por él (ver
+[Bot de la Zona](#bot-de-la-zona-2026-12-18)). Código: `models/avisos_al_instante.py` (web) y
 `models/avisos_al_instante_chat.py` (chat). Interruptores en Ajustes de la Zona › «Avisos al instante por Telegram»
 (`aviso_venta_web`, `aviso_pago_web`, `aviso_cliente_contesto`), encendidos de fábrica.
 
@@ -1297,3 +1298,140 @@ agentes de IA) que tienen su Telegram vinculado. Código: `models/avisos_al_inst
 
 Ningún aviso hace fallar la venta, el pago ni la llegada del mensaje: todo corre en su propio savepoint (lo pendiente
 de quien llama se escribe antes) y un error queda como advertencia en el registro. Pruebas: `test_avisos_al_instante`.
+
+## Bot de la Zona (2026-12-18)
+
+Un segundo bot de Telegram, solo para la Zona: el que usaba Stacy (@Stacy_IA_bot). Código:
+`addons/dcasa_zona_ataque/models/telegram_bot_zona.py` y el webhook en `controllers/telegram_zona.py`.
+
+**Secretos** (panel de Cloudflare del Worker `dcasa`; el Worker los pasa al contenedor, `edge/src/handler.ts`):
+
+* `TELEGRAM_BOT_TOKEN_ZONA`: el token del bot. Solo se lee del entorno; nunca se guarda en la base ni se escribe en el
+  registro. **Sin él, todo sigue como antes**: los avisos al instante van por el bot de Brian y sin botones.
+* `ZONA_TELEGRAM_SECRETO`: el secreto de la ruta `/zona/telegram/<secreto>` y del encabezado
+  `X-Telegram-Bot-Api-Secret-Token` (comparados en tiempo constante; si no coinciden o no hay secreto, 404). Si no está
+  puesto, «Conectar el bot de la Zona» genera uno y lo guarda en el parámetro `dcasa_zona_ataque.telegram_secreto`.
+
+**Conectar (solo Gerencia, a propósito).** Ajustes de la Zona › «Avisos al instante por Telegram» › «Conectar el bot de
+la Zona» llama `setWebhook` (con confirmación). **Nada lo llama solo**: conectar el webhook le quita el bot a Stacy, así
+que lo decide una persona. Exige HTTPS en `web.base.url` y guarda el nombre del bot (`getMe`) en
+`dcasa_zona_ataque.telegram_bot`. Para devolverle el bot a Stacy hay que registrar otra vez su webhook desde fuera.
+
+**Vincular.** Cada persona de la Zona (o Gerencia) entra a su perfil › «Vincular Telegram de la Zona» y le manda al bot
+`/start 123456` (también vale `/vincular 123456`). El código vence en 10 minutos, sirve una vez y se guarda con hash
+(`dcasa.za.telegram.codigo`). El vínculo (`dcasa.za.telegram.enlace`) es aparte del de Brian: la misma persona puede
+tener los dos bots. Un agente de IA no puede vincularlo. Un chat que no está vinculado no recibe nada (ni
+instrucciones); solo se le acepta el código.
+
+**A dónde va cada aviso.** Con el token puesto, a quien vinculó el bot de la Zona le llega por él; a quien no, por el de
+Brian como antes (nadie se queda sin aviso mientras se vinculan). Sin el token, todos por el de Brian.
+
+**Botones** (los datos del botón llevan solo ids: `za:<acción>:<caso>`):
+
+| Aviso | Botones |
+|---|---|
+| 💬 Contestó un cliente | «✍️ Responder», «💡 Sugerencia», «🤖 Devolver a Juan», «👀 Ver chat» (enlace a `/odoo/zona-de-ataque-casos/<caso>`) |
+| 🛒 Venta web nueva · 💰 Entró un pago | «👀 Ver pedido» (enlace a `/odoo/sale.order/<pedido>`) |
+
+* **Responder**: lo próximo que la persona escriba en ese chat (15 minutos; `/cancelar` lo anula) sale por
+  `za_enviar` como esa persona: el MISMO camino de la pantalla, con la guardia de salida, el botón rojo, «No contactar»,
+  la ventana de 24 horas o el QR, el candado de turno y el doble envío. Un texto que parece una orden para el equipo no
+  sale (`parece_orden_interna`). Sale una vez: lo siguiente ya no va al cliente.
+* **Sugerencia**: `za_sugerencias(caso, tono='medio')` y la muestra con «✅ Enviar así» (sale por el mismo `za_enviar`)
+  y «No». Se resuelve una sola vez.
+* **Devolver a Juan**: `za_devolver_al_asistente` como esa persona (respeta el turno de otra).
+* Cada toque contesta el `callback_query`, vuelve a mirar que el chat esté vinculado a una persona activa de la Zona o
+  de Gerencia que no sea un agente de IA (si ya no lo es, el vínculo se apaga) y que el botón venga de ese mismo chat;
+  la API de la Zona vuelve a exigir el rol y el caso abierto.
+
+Pruebas: `test_bot_zona` (a dónde va cada aviso, vincular, conectar solo Gerencia, el secreto del webhook, cada botón con
+sus frenos, «No contactar» y el botón rojo que no dejan salir nada, un chat desconocido que se ignora).
+
+## Cotizaciones de la Zona en Resultados (2026-12-18)
+
+La dueña: «la persona que envía una cotización por zona de ataque se tiene que acumular en la zona de ataque en las
+cotizaciones en el dashboard de la zona de ataque». Código: `models/resultados_cotizaciones.py`; pruebas:
+`tests/test_resultados_cotizaciones.py`; captura: [capturas/zona_cotizaciones_resultados.png](capturas/zona_cotizaciones_resultados.png).
+
+**Dónde se ve.** En CRM › Zona de Ataque › Resultados (Gerencia y administración), el bloque «Cotizaciones de la Zona»,
+entre «Antes de la Zona y con la Zona» y el camino de los clientes. En la pestaña «Resultados» de la persona, «Mis
+cotizaciones», solo con las suyas.
+
+**Qué cotizaciones cuentan.** Las que la Zona armó con «cotizar» (o al rehacer una a precios de hoy): las marca el
+sistema al crearlas (`dcasa_za_armada`, la misma marca de la que sale el origen «Zona de Ataque»). Un pedido de la tienda
+o de Juan que la Zona solo mandó o cerró no cuenta aquí: sigue siendo de quien lo armó (y si se paga, la venta sí puede
+ser de la Zona en «Dólares vendidos», con su propia regla). Entran las armadas dentro del periodo (el día de Panamá en
+que se crearon); que se paguen después no las cambia de periodo.
+
+**De quién es cada una.** De la persona de la Zona que la armó (quien estaba usando el panel cuando se creó). Si la
+armó un agente de IA, Juan en modo Zona o Gerencia, es de la persona del caso, que es la vendedora que lleva el pedido.
+La firma con que se saluda («soy Hillary de D'CASA») no cambia el pedido: no se usa para esto.
+
+**Qué se ve.**
+
+* Cuántas armó y mandó la Zona y por cuánto (sin ITBMS).
+* Cuántas se **pagaron**, por cuánto y qué porcentaje del total (pagada = tiene su factura publicada y pagada: lo mismo
+  que usa la comparación «antes y con la Zona»; un abono solo no la hace pagada).
+* Cuántas **siguen abiertas** (en borrador o enviadas, sin vencer).
+* Cuántas **vencieron o se cancelaron**.
+* Cuántas se **confirmaron pero falta pagarlas** (por ejemplo, con un abono). Las cuatro suman el total.
+* Gerencia ve además el desglose por persona (primero la que más dinero cotizó).
+
+Sin cotizaciones en el periodo sale 0; el porcentaje sale «—» (no hay con qué comparar: nunca un «0 %» que engañe). La
+persona de la Zona solo ve las suyas; un agente de IA no ve resultados.
+
+## La caja de escribir con las herramientas de Conversaciones y «🚚 Envío» (2026-12-18)
+
+La dueña: «enviar cotizaciones, guardar respuestas rápidas, enviar fotos, la varita mágica de escribir… todo lo que una
+persona en conversaciones puede hacer», y «la calculadora… con un clic… buscar un lugar y poder calcular el envío… sin
+salir de la zona… enviar el precio del envío». Código: `models/caja_api.py`, `static/src/pantalla/js/caja_herramientas.js`
+(con su `xml/` y `scss/`); pruebas: `tests/test_caja_herramientas.py` y `tests/test_caja_herramientas_navegador.py`;
+capturas: [capturas/zona_caja_herramientas.png](capturas/zona_caja_herramientas.png) y
+[capturas/zona_caja_envio.png](capturas/zona_caja_envio.png).
+
+**Qué hay en la caja.** Arriba del texto: «Respuesta» o «Nota interna» y la barra con «Rápidas», «Adjuntar», «Foto del
+catálogo», «Cotización PDF» y «🚚 Envío». «Sugerir» con sus tres tonos y «Programar» siguen como estaban.
+
+* **Respuestas rápidas.** Son las MISMAS de Conversaciones (`dcasa.respuesta.rapida`, una sola lista para todo el
+  equipo). Se eligen con el botón o escribiendo «/» al principio de la caja (flechas, Enter o Tab, Esc). El texto se arma
+  con el nombre del cliente y los datos de la tienda y queda en la caja: sale solo con «Enviar». «Guardar lo escrito como
+  respuesta rápida» aparece solo para quien puede crearlas en Conversaciones (Gerencia de ventas); la persona de la Zona
+  las usa pero no las crea, igual que una vendedora.
+* **Adjuntar.** Fotos (JPG, PNG, WebP, GIF), PDF, Word, Excel y texto, hasta 10 MB y 5 por mensaje (lo mismo que
+  Conversaciones; el servidor mira el contenido, no solo el nombre). También se sueltan sobre el chat o se pegan en la
+  caja. Se suben al elegirlos (`za_subir_adjunto`) y salen con «Enviar». Un mensaje puede ser solo el archivo, salvo el
+  primer mensaje a un cliente, que lleva texto (el saludo). Lo que se sube y nunca sale se borra solo a las 48 horas.
+* **Foto del catálogo** y **Cotización PDF**, directo: la foto con su pie (nombre, precio + ITBMS, medidas, enlace) y el
+  PDF de la cotización abierta del cliente, por los mismos caminos de «Cerrar venta» (`za_enviar_foto_catalogo`,
+  `za_enviar_cotizacion`).
+* **Citar.** Cada mensaje del cliente trae «Citar»: queda arriba de la caja y sale como respuesta a ese mensaje
+  (`za_enviar(…, responde_a=…)`). Funciona por el QR y por el WhatsApp oficial (el mismo campo que usa Conversaciones;
+  si el canal no sabe el id del mensaje, sale sin la cita). Una cita del chat que no es por donde sale el mensaje se
+  quita sola: el mensaje sale igual.
+* **Nota interna y menciones** (`za_nota`). Nunca sale al cliente. Queda en el chat del QR, en la ficha del cliente y en
+  el libro de la Zona; «@Nombre» le avisa a la compañera (del equipo de ventas) como en Conversaciones. Va solo en el chat
+  del QR porque el WhatsApp oficial lo ve la vendedora de antes, que no se entera de la Zona: sin chat del QR la nota
+  queda en el libro y no se puede mencionar. Una nota se guarda aunque la Zona esté en pausa (no le escribe a nadie).
+
+**«🚚 Envío».** Abre la calculadora al lado del chat (donde se abre «Cerrar venta»). Se busca el lugar como lo dice el
+cliente (`za_envio_buscar`, el buscador de la calculadora de envíos); al elegirlo, el servidor da el precio del motor
+(`dcasa_envios/motor`), le suma el ITBMS del producto del transportista si lo lleva (el mismo de «Agregar envío») y arma
+el texto: «El envío a <lugar> cuesta $X con ITBMS.» (`za_envio_precio`). La pantalla nunca calcula ni manda un monto.
+
+* «Mandar el precio al cliente» (`za_enviar_envio`): el servidor vuelve a calcular y lo manda por `_za_mandar`. La
+  guardia de salida deja pasar ESE monto y solo ese: viaja en el contexto como objeto (`MontosDelEnvio`), así que por
+  RPC nadie le cuela otro.
+* «Agregar a la cotización» (`za_envio_a_la_cotizacion`): lo mismo que el envío de «Cerrar venta» (`_za_poner_envio`,
+  con su promoción) sobre la cotización que armó la Zona. Sin cotización de la Zona, dice que se arme primero en
+  «Cerrar venta».
+* Sin la tarifa aprobada por Gerencia no hay precio. Un lugar «por revisar», que se cotiza aparte o con un gemelo de
+  otro precio no da precio (las mismas reglas que Juan).
+
+**La regla de oro.** Todo lo que lee el cliente sale por los caminos de la Zona: el texto, la cita y los archivos por
+`za_enviar` (`_za_enviar`), y la foto, la cotización y el precio del envío por `_za_mandar`. Con todos los frenos: el
+botón rojo, el caso cerrado, «No contactar», el equipo, el candado de turno, la ventana de 24 horas del oficial o el QR
+(`_za_oficial_para_escribir`), la guardia de salida (un mensaje que es solo un archivo no tiene texto que revisar, pero
+pasa igual por los frenos del caso) y el doble clic (un archivo que ya salió no sale otra vez). Subir un archivo y pedir
+el texto de una respuesta rápida también se frenan con la pausa y con «No contactar»: no tiene sentido preparar algo que
+no va a salir. Ningún endpoint de Conversaciones se usa para mandar: las vendedoras siguen sin escribir en un chat de la
+Zona.

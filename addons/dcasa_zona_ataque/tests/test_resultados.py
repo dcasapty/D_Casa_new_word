@@ -379,7 +379,7 @@ class TestQuienVeQueResultados(MedicionCase):
     def test_la_forma_de_la_pestana_de_la_persona(self):
         mios = self.Caso.with_user(self.persona).za_mis_resultados(7)
         self.assertEqual(set(mios), {'es_persona', 'periodo', 'generado_en', 'persona', 'estrellas', 'embudo', 'ventas',
-                                     'comision', 'esfuerzo'})
+                                     'comision', 'esfuerzo', 'cotizaciones_zona'})
         self.assertEqual(set(mios['estrellas']), {'vendido', 'tasa_cierre', 'recuperado'})
         self.assertEqual(set(mios['comision']), {'devengado', 'pagado', 'pendiente', 'hoy', 'mes', 'reglas'})
         self.assertEqual(mios['periodo']['dias'], 7)

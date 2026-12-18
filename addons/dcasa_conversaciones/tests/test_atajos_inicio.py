@@ -16,7 +16,7 @@ class TestAtajoDeConversaciones(TransactionCase):
         super().setUpClass()
         cls.vendedora = new_test_user(cls.env, login='atajo_vendedora',
                                       groups='base.group_user,sales_team.group_sale_salesman')
-        # Oportunidades es de quien controla la tienda (Gerencia); la vendedora tiene su Inicio «propio».
+        # Gerencia controla la tienda; la vendedora tiene su Inicio «propio».
         cls.gerencia = new_test_user(cls.env, login='atajo_gerencia',
                                      groups='base.group_user,sales_team.group_sale_manager')
 
@@ -47,25 +47,17 @@ class TestAtajoDeConversaciones(TransactionCase):
         self.assertNotIn('conversaciones', self.atajos(interno))
         self.assertNotIn('oportunidades', self.atajos(interno))
 
-    def test_la_vendedora_no_tiene_el_atajo_de_oportunidades_pero_gerencia_si(self):
-        self.assertNotIn('oportunidades', self.atajos(self.vendedora))
-        self.assertIn('oportunidades', self.atajos(self.gerencia))
-
-    def test_el_atajo_de_oportunidades_abre_la_lista(self):
-        atajo = self.atajos(self.gerencia)['oportunidades']
-        self.assertEqual(atajo['accion'], 'dcasa_conversaciones.accion_oportunidades_hoy')
-        self.assertEqual((atajo['titulo'], atajo['icono'], atajo['cuenta']), ('Oportunidades', 'fa-fire', 0))
-        self.assertEqual(atajo['detalle'], 'Nadie por ahora')
-        self.assertTrue(self.env.ref(atajo['accion']))
-
-    def test_dice_a_cuantas_hay_que_escribirles_hoy(self):
+    def test_oportunidades_ya_no_tiene_atajo_para_nadie(self):
+        """Pedido de la dueña (2026-12-18): el acceso de Oportunidades sale del Inicio de todos (lo reemplaza la Zona
+        de Ataque, dcasa_zona_ataque). El menú del CRM y su acción siguen."""
         for i in range(2):
             conv = self.env['dcasa.conversacion'].create({'canal': 'telegram', 'id_externo': f'77700{i}'})
             lead = self.env['crm.lead'].create({'name': f'Caliente {i}', 'type': 'opportunity', 'user_id': False})
             conv.oportunidad_id = lead
             lead.with_context(dcasa_auto=True).dcasa_temperatura = '3'
-        self.assertEqual(self.atajos(self.gerencia)['oportunidades']['detalle'], '2 para escribirles hoy')
-        self.assertEqual(self.atajos(self.gerencia)['oportunidades']['cuenta'], 2)
+        for usuario in (self.vendedora, self.gerencia):
+            self.assertNotIn('oportunidades', self.atajos(usuario), usuario.login)
+        self.assertTrue(self.env.ref('dcasa_conversaciones.accion_oportunidades_hoy', raise_if_not_found=False))
 
 
 @tagged('post_install', '-at_install')
@@ -77,9 +69,10 @@ class TestAtajosEnElNavegador(PanelUiCase):
         self.navegador("""
 (async () => {
             const atajo = (clave) => document.querySelector(".o_dcasa_atajo_" + clave);
-            for (const clave of ["productos", "conversaciones", "oportunidades"]) {
+            for (const clave of ["productos", "conversaciones"]) {
                 await esperar(() => atajo(clave), "el atajo " + clave);
             }
+            if (atajo("oportunidades")) { throw new Error("Oportunidades ya no tiene atajo en el Inicio"); }
             // Conversaciones: la vendedora tiene mensajes sin leer y el atajo lo dice.
             const cuenta = await esperar(
                 () => atajo("conversaciones").querySelector(".o_dcasa_atajo_cuenta"), "la cuenta");
@@ -88,22 +81,13 @@ class TestAtajosEnElNavegador(PanelUiCase):
             }
             atajo("conversaciones").click();
             await esperar(() => document.querySelector(".o_dcj .o_dcj_fila"), "el panel del chat");
-            // Oportunidades: a quién escribirle hoy (la lista abre aunque todavía no haya ninguna).
-            history.back();
-            await esperar(() => atajo("oportunidades"), "el Inicio otra vez (oportunidades)");
-            atajo("oportunidades").click();
-            await esperar(() => [...document.querySelectorAll(".o_breadcrumb, .o_control_panel")]
-                .some((el) => el.textContent.includes("Oportunidades")), "la pantalla de oportunidades");
             // Vuelve al Inicio y abre Productos: la lista (no las tarjetas), con las categorías a la izquierda,
             // la columna de stock y los botones de orden.
-            // La lista se abrió encima del Inicio: se vuelve con la migaja de pan, no con «atrás» del navegador.
-            const migaja = await esperar(() => document.querySelector(
-                ".o_breadcrumb .breadcrumb-item:not(.active) a, .o_breadcrumb .o_back_button"), "la migaja «Inicio»");
-            migaja.click();
+            history.back();
             await esperar(() => atajo("productos"), "el Inicio otra vez");
             atajo("productos").click();
             await esperar(() => document.querySelector(".o_list_view .o_data_row"), "la lista de productos");
             await esperar(() => document.querySelector(".o_search_panel"), "las categorías a la izquierda");
             console.log("test successful");
 })();
-        """, url='/odoo', login=GERENTE)  # Oportunidades es de Gerencia: la vendedora no lo ve
+        """, url='/odoo', login=GERENTE)

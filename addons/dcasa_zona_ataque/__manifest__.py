@@ -51,6 +51,8 @@ salida);
         'views/ajustes_cola_views.xml',
         # Los interruptores de los avisos al instante por Telegram (venta web, pago, contestó un cliente).
         'views/ajustes_avisos_views.xml',
+        # El bot de Telegram de la Zona: «Conectar el bot de la Zona» (Gerencia) y «Vincular Telegram de la Zona».
+        'views/telegram_bot_zona_views.xml',
     ],
     'assets': {
         'web.assets_backend': [
@@ -73,6 +75,7 @@ salida);
             # La noche de la marca (--za-*): también DESPUÉS de la clara; nombrada una por una porque vive en `comun/`.
             'dcasa_zona_ataque/static/src/comun/za_marca.dark.scss',
             'dcasa_zona_ataque/static/src/resultados/oscuro/*.dark.scss',
+            'dcasa_zona_ataque/static/src/pantalla/oscuro/tema_conversaciones.dark.scss',
         ],
     },
     'installable': True,

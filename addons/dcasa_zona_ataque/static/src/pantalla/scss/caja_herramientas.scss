@@ -1,0 +1,277 @@
+// Zona de Ataque — las herramientas de la caja de escribir (``js/caja_herramientas.js``): lo mismo que la caja de
+// Conversaciones (respuesta o nota, rápidas, adjuntar, foto del catálogo, cotización, citar) y el panel «🚚 Envío».
+// Solo variables `--za-*` (``static/src/comun/za_marca.scss`` y su noche): aquí no hay colores sueltos. Plano, sin
+// sombras; el amarillo de la marca no se usa (nunca toca el blanco).
+.o_za {
+    .o_za_ch { position: relative; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+
+    // Respuesta | Nota interna
+    .o_za_ch_modo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .o_za_ch_pestana {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        border: 1px solid transparent;
+        border-radius: var(--za-radio-pastilla);
+        padding: 2px 12px;
+        background: transparent;
+        color: var(--za-tinta-2);
+        font-size: 0.82rem;
+        font-weight: 600;
+        transition: background-color var(--za-trans), border-color var(--za-trans), color var(--za-trans);
+        &:hover { background: var(--za-perla); color: var(--za-tinta); }
+        &.o_activa { border-color: var(--za-azul-borde); background: var(--za-azul-100); color: var(--za-marino); }
+    }
+    .o_za_ch.o_nota .o_za_ch_pestana.o_activa { border-color: var(--za-falta-linea); background: var(--za-falta-fondo); color: var(--za-falta); }
+    .o_za_ch_pista { font-size: 0.78rem; color: var(--za-tinta-2); }
+
+    // La barra de herramientas
+    .o_za_ch_barra { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_za_ch_boton {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        padding: 4px 12px;
+        background: var(--za-superficie);
+        color: var(--za-azul);
+        font-size: 0.84rem;
+        font-weight: 600;
+        line-height: 1.2;
+        transition: background-color var(--za-trans), border-color var(--za-trans);
+        &:hover { border-color: var(--za-azul); background: var(--za-azul-suave); }
+        &.o_activa { border-color: var(--za-azul); background: var(--za-azul-100); }
+        &[disabled] { opacity: 0.55; cursor: not-allowed; }
+    }
+
+    // Lo citado y los archivos por enviar
+    .o_za_ch_cita {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-left: 3px solid var(--za-azul);
+        border-radius: 8px;
+        padding: 4px 4px 4px 10px;
+        background: var(--za-azul-suave);
+        color: var(--za-tinta);
+        font-size: 0.84rem;
+        .fa-quote-left { color: var(--za-azul); }
+    }
+    .o_za_ch_cita_texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_za_ch_quitar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: var(--za-radio-chico);
+        background: transparent;
+        color: var(--za-tinta-2);
+        &:hover { background: var(--za-perla); color: var(--za-tinta); }
+    }
+    .o_za_ch_adjuntos { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_za_ch_adjunto {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 260px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        padding: 4px 4px 4px 6px;
+        background: var(--za-nieve);
+        font-size: 0.8rem;
+        img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; }
+        > .fa { width: 36px; text-align: center; font-size: 1.3rem; color: var(--za-azul); }
+        &.o_error { border-color: var(--za-mal-linea); background: var(--za-mal-fondo); color: var(--za-mal); }
+    }
+    .o_za_ch_adjunto_texto { display: flex; flex-direction: column; min-width: 0; }
+    .o_za_ch_adjunto_nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--za-tinta); }
+    .o_za_ch_adjunto_peso { color: var(--za-tinta-2); }
+
+    // Las listas de «/» y «@»
+    .o_za_ch_lista {
+        display: flex;
+        flex-direction: column;
+        max-height: 220px;
+        overflow-y: auto;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-superficie);
+    }
+    .o_za_ch_opcion {
+        display: flex;
+        gap: 8px;
+        border: 0;
+        border-bottom: 1px solid var(--za-linea);
+        padding: 8px 12px;
+        background: transparent;
+        color: var(--za-tinta);
+        font-size: 0.86rem;
+        text-align: left;
+        strong { flex: 0 0 auto; color: var(--za-azul); }
+        span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--za-tinta-2); }
+        &:hover, &.o_activa { background: var(--za-azul-100); }
+    }
+    .o_za_ch_vacio { padding: 8px 12px; font-size: 0.84rem; color: var(--za-tinta-2); }
+    .o_za_ch_guardar { padding: 6px 12px 8px; }
+    .o_za_ch_guardar_form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        .form-control { flex: 1 1 140px; min-height: 36px; }
+        .o_za_btn { min-height: 36px; }
+        .o_za_error { flex: 1 1 100%; }
+    }
+    .o_za_ch_enlace {
+        border: 0;
+        padding: 2px 0;
+        background: transparent;
+        color: var(--za-azul);
+        font-size: 0.84rem;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        &[disabled] { color: var(--za-tinta-3); text-decoration: none; cursor: not-allowed; }
+    }
+    .o_za_ch_error { margin: 0; }
+    .o_za_ch_avisara .fa { color: var(--za-azul); }
+
+    // Soltar archivos sobre el cliente abierto
+    .o_za_ch_soltar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 56px;
+        border: 2px dashed var(--za-azul);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-azul-suave);
+        color: var(--za-azul);
+        font-weight: 700;
+    }
+
+    // La caja en modo nota
+    .o_za_texto.o_za_texto_nota { border-color: var(--za-falta-linea); background: var(--za-falta-fondo); color: var(--za-tinta); }
+
+    // «Citar» en cada mensaje del cliente
+    .o_za_citar {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 4px;
+        border: 0;
+        border-radius: var(--za-radio-pastilla);
+        padding: 2px 10px;
+        background: transparent;
+        color: var(--za-azul);
+        font-size: 0.78rem;
+        font-weight: 600;
+        &:hover { background: var(--za-azul-100); }
+    }
+
+    // Los paneles al lado del chat: «Foto del catálogo» y «🚚 Envío»
+    .o_za_herramienta { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+    .o_za_herramienta_cabeza {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        h3 { font-family: var(--za-f-sub); font-size: 1.15rem; font-weight: 600; color: var(--za-marino); }
+    }
+    .o_za_herramienta_lista { display: flex; flex-direction: column; gap: 6px; }
+    .o_za_herramienta_fila {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        padding: 8px;
+        background: var(--za-superficie);
+        .o_za_btn { min-height: 40px; padding: 4px 12px; }
+    }
+    .o_za_herramienta_mini { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 8px; object-fit: cover; background: var(--za-perla); }
+    .o_za_herramienta_texto {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+        strong { overflow-wrap: anywhere; color: var(--za-tinta); }
+        span { font-size: 0.82rem; color: var(--za-tinta-2); }
+    }
+    .o_za_lugar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 52px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        padding: 8px 12px;
+        background: var(--za-superficie);
+        text-align: left;
+        transition: border-color var(--za-trans), background-color var(--za-trans);
+        &:hover { border-color: var(--za-azul); background: var(--za-azul-suave); }
+    }
+    .o_za_lugar_precio { flex: 0 0 auto; font-weight: 700; color: var(--za-marino); }
+    .o_za_aviso_envio { border-radius: 8px; padding: 8px 12px; background: var(--za-falta-fondo); color: var(--za-falta); font-size: 0.86rem; }
+    .o_za_envio_tarjeta {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio);
+        padding: 14px;
+        background: var(--za-nieve);
+        h4 { font-family: var(--za-f-sub); font-size: 1.05rem; font-weight: 600; color: var(--za-marino); margin: 0; }
+    }
+    .o_za_envio_total {
+        font-family: var(--za-f-sub);
+        font-size: 1.6rem;
+        font-weight: 600;
+        color: var(--za-marino);
+        small { display: block; font-family: var(--za-f-cuerpo); font-size: 0.8rem; font-weight: 500; color: var(--za-tinta-2); }
+    }
+    .o_za_envio_desglose { font-size: 0.82rem; color: var(--za-tinta-2); }
+    .o_za_envio_texto {
+        margin: 0;
+        border-left: 3px solid var(--za-azul);
+        border-radius: 8px;
+        padding: 8px 12px;
+        background: var(--za-superficie);
+        color: var(--za-tinta);
+        font-size: 0.9rem;
+    }
+    .o_za_envio_acciones { display: flex; flex-wrap: wrap; gap: 8px; .o_za_btn { flex: 1 1 200px; } }
+    .o_za_envio_volver { align-self: flex-start; }
+
+    // En el celular la barra se desliza de lado (por dentro: la página no) y los nombres largos se acortan.
+    &.o_estrecha {
+        // Respuesta | Nota (solo el ícono) y la barra en UNA fila: la caja no le quita alto al chat.
+        .o_za_ch { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; > * { grid-column: 1 / -1; } }
+        .o_za_ch > .o_za_ch_modo { grid-column: 1; flex-wrap: nowrap; }
+        .o_za_ch > .o_za_ch_barra { grid-column: 2; }
+        .o_za_ch.o_nota > .o_za_ch_modo { grid-column: 1 / -1; }
+        .o_za_ch_pestana { min-width: 44px; justify-content: center; padding: 2px 10px; span { display: none; } }
+        .o_za_ch.o_nota .o_za_ch_pestana span { display: inline; }
+        .o_za_ch_barra { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+        .o_za_ch_boton { flex: 0 0 auto; min-height: 44px; }
+        .o_za_ch_foto span:last-child { font-size: 0; &::after { content: "Foto"; font-size: 0.84rem; } }
+        .o_za_ch_cotizacion span:last-child { font-size: 0; &::after { content: "PDF"; font-size: 0.84rem; } }
+        .o_za_ch_pista:not(.o_za_ch_avisara) { display: none; }
+        .o_za_ch_pestana { min-height: 44px; }
+        .o_za_citar { min-width: 44px; min-height: 44px; }
+        .o_za_ch_quitar { width: 44px; height: 44px; }
+        .o_za_ch_opcion, .o_za_lugar, .o_za_ch_enlace { min-height: 44px; }
+        .o_za_herramienta_fila .o_za_btn { min-height: 44px; }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_za .o_za_ch_pestana, .o_za .o_za_ch_boton, .o_za .o_za_lugar { transition: none; }
+}
