@@ -492,16 +492,16 @@ class ZaCasoCierre(models.Model):
         orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR)
         if orden.currency_id.compare_amounts(orden.amount_total, 0) <= 0:
             raise UserError(env._('La venta %s no tiene nada que cobrar.', orden.name))
-        if self._za_falta_como_se_entrega(orden):
-            # Plan pago → chofer (2026-12-18): sin esto Bodega la deja en «Sin definir» y no le cae a ningún chofer.
-            raise UserError(env._(
-                'Antes de mandar el comprobante a Caja, di cómo se entrega %s: en «Cerrar venta», cotiza el envío (va '
-                'a domicilio) o toca «Retira en la tienda».', orden.name))
         self._za_exigir_que_no_sea_ajena(caso, orden)
         Comprobante = env['dcasa.za.comprobante']
         existente = Comprobante.search([('mensaje_id', '=', mensaje.id), ('estado', '!=', 'rechazado')], limit=1)
         if existente:
             return {'comprobante': existente._como_dict(), 'ya_estaba': True}
+        if self._za_falta_como_se_entrega(orden):
+            # Plan pago → chofer (2026-12-18): sin esto Bodega la deja en «Sin definir» y no le cae a ningún chofer.
+            raise UserError(env._(
+                'Antes de mandar el comprobante a Caja, di cómo se entrega %s: en «Cerrar venta», cotiza el envío (va '
+                'a domicilio) o toca «Retira en la tienda».', orden.name))
         self._za_marcar_venta(caso, orden)
         # El comprobante es sensible desde que se manda a Caja: ningún agente lo ve (ni su texto).
         mensaje.adjunto_ids.write({'dcasa_sensible': True})
