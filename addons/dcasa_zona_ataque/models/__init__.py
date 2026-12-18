@@ -68,3 +68,6 @@ from . import descarte_cotizaciones
 # Avisos al instante por Telegram a la gente de la Zona (2026-12-17): venta web nueva, entró un pago y contestó un
 # cliente de la Zona. Van al final: extienden la venta web, los pagos, el comprobante y la llegada de los mensajes.
 from . import avisos_al_instante, avisos_al_instante_chat
+# El bot de Telegram de la Zona (2026-12-18): con su token, los avisos al instante salen por él con botones para
+# trabajar el caso desde Telegram. Va después de los avisos al instante: los extiende.
+from . import telegram_bot_zona

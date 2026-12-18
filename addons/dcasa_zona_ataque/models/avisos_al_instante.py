@@ -154,13 +154,19 @@ class SaleOrderAvisosAlInstante(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
-    def _za_mandar_a_la_zona(self, texto):
-        """El Telegram a la gente de la Zona, después del commit (el mismo camino del aviso de «Web: pago pendiente»).
-        Devuelve a cuántos chats."""
+    def _za_mandar_a_la_zona(self, texto, orden=None):
+        """El Telegram a la gente de la Zona, después del commit. Con el bot de la Zona (``telegram_bot_zona.py``), por
+        él y con «👀 Ver pedido» a quien lo vinculó; a los demás (o a todos, sin ese bot), por el de Brian como el
+        aviso de «Web: pago pendiente». Devuelve a cuántos chats."""
         personas = self.env['res.users']._za_personas_para_avisos()
         if not personas:
             return 0
-        return self.with_context(**{CLAVE_SIN_ZONA: False})._dcasa_telegram_despues(personas, texto)
+        Bot = self.env['dcasa.za.telegram.enlace']
+        enviados, resto = Bot._avisar(personas, texto, Bot._botones_pedido(orden) if Bot._hay_bot() else None,
+                                      despues=True)
+        if resto:
+            enviados += self.with_context(**{CLAVE_SIN_ZONA: False})._dcasa_telegram_despues(resto, texto)
+        return enviados
 
     @api.model
     def _dcasa_telegram_despues(self, usuarios, texto):
@@ -199,7 +205,7 @@ class SaleOrderAvisosAlInstante(models.Model):
             if pagos:
                 # El pago va dentro de este aviso: ya no sale aparte.
                 pagos.write({'dcasa_aviso_zona_pago_en': fields.Datetime.now()})
-            self._za_mandar_a_la_zona(texto)
+            self._za_mandar_a_la_zona(texto, orden)
             avisadas += 1
         return avisadas
 
@@ -214,7 +220,7 @@ class SaleOrderAvisosAlInstante(models.Model):
                            monto=dinero(monto), forma=forma)
         if orden.partner_id:
             texto += '\n' + self.env._('Cliente: %s.', orden.partner_id.sudo().display_name)
-        return self._za_mandar_a_la_zona(texto)
+        return self._za_mandar_a_la_zona(texto, orden)
 
 
 class PaymentTransactionAvisosAlInstante(models.Model):

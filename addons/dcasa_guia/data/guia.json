@@ -4738,6 +4738,28 @@
    ]
   },
   {
+   "id": "zona-bot-telegram",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Recibir los avisos de la Zona en su propio bot de Telegram y contestar desde ahí",
+   "logras": "La Zona puede tener su propio bot de Telegram, aparte del de Brian. Primero Gerencia lo conecta una sola vez en CRM › Configuración › Zona de Ataque › Ajustes, con el botón «Conectar el bot de la Zona» (en «Avisos al instante por Telegram»). Después cada persona de la Zona entra a su perfil (Mis preferencias), toca «Vincular Telegram de la Zona» y le manda al bot el mensaje «/start» con el código que le sale (vence en 10 minutos). Desde ahí los avisos al instante le llegan por ese bot: la venta web nueva y el pago traen el botón «👀 Ver pedido», y el de un cliente que contestó trae cuatro: «✍️ Responder» (lo siguiente que escribas en ese chat le llega al cliente, con los mismos cuidados de la pantalla de la Zona), «💡 Sugerencia» (Juan te propone un mensaje y tú decides «Enviar así» o «No»), «🤖 Devolver a Juan» y «👀 Ver chat». Quien no lo ha vinculado sigue recibiendo los avisos por el Telegram de siempre, sin botones.",
+   "nota": "Conectar el bot es solo de Gerencia y se hace a propósito: al conectarlo, ese bot deja de llevarle mensajes a Stacy. Sin el bot de la Zona puesto en Cloudflare todo sigue como antes. Si escribes por error después de tocar «Responder», manda /cancelar antes de escribir.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "palabras": [
+    "bot de la zona",
+    "telegram de la zona",
+    "conectar el bot de la zona",
+    "vincular telegram de la zona",
+    "responder desde telegram",
+    "sugerencia por telegram",
+    "devolver a juan desde telegram",
+    "ver pedido telegram",
+    "stacy"
+   ]
+  },
+  {
    "id": "zona-puesta-en-marcha",
    "categoria": "vender",
    "grupo": "Hoy",

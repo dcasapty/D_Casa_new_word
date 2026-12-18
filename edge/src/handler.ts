@@ -551,6 +551,10 @@ export const VARIABLES_DEL_CONTENEDOR = [
   "BRIAN_TELEGRAM_SECRETO",
   // Ids de los chats de Telegram a los que Brian atiende (separados por coma); vacío = sin lista (docs/BRIAN.md).
   "BRIAN_TELEGRAM_CHATS",
+  // El bot de la Zona de Ataque (docs/ZONA_DE_ATAQUE.md › «Bot de la Zona»): su token y el secreto de su webhook. Opcionales:
+  // sin el token los avisos de la Zona siguen saliendo por el bot de Brian, sin botones. Se pegan en el panel de Cloudflare.
+  "TELEGRAM_BOT_TOKEN_ZONA",
+  "ZONA_TELEGRAM_SECRETO",
   // Correo a clientes por Resend (addons/dcasa_correo, docs/CORREO.md). Opcional: sin la clave Odoo no manda ningún
   // correo. Viaja desde el secreto de GitHub con cada despliegue (.github/scripts/secretos_despliegue.sh).
   "RESEND_API_KEY",

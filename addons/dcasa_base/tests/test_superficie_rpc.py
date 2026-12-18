@@ -1288,6 +1288,13 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_pausar'):
         'Botón rojo del formulario: exige Gerencia o la persona de la Zona en el servidor.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_reanudar'): 'Reanudar la Zona: exige Gerencia en el servidor.',
+    # --- dcasa_zona_ataque: el bot de Telegram de la Zona (models/telegram_bot_zona.py) ---------------------------
+    ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_conectar_bot_zona'):
+        'Registra el webhook del bot de la Zona: exige Gerencia en el servidor ANTES de tocar nada; nunca lo llama '
+        'nada solo; el token solo se lee del entorno y no se escribe en ningún registro.',
+    ('dcasa_zona_ataque', 'res.users', 'action_dcasa_za_vincular_telegram'):
+        'Solo sobre el propio usuario, y solo si es persona de la Zona o Gerencia (no un agente de IA): el código se '
+        'guarda con hash, vence en 10 minutos y sirve una vez.',
     # --- dcasa_zona_ataque: cliente propio, tres versiones, ráfaga y envío masivo (todos exigen el rol) ---------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_registrar_cliente'):
         ZONA_API + ' Solo la persona de la Zona y Gerencia (un agente no): normaliza el celular, no duplica la ficha, '

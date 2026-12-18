@@ -115,6 +115,14 @@ describe("route", () => {
     }
   });
 
+  it("deja pasar el webhook del bot de la Zona sin caché ni bloqueo", () => {
+    const path = "/zona/telegram/secreto-largo";
+    expect(isBlockedPath(path)).toBe(false);
+    for (const method of ["GET", "POST"]) {
+      expect(route(u(path), method)).toEqual({ kind: "origin", cacheable: false });
+    }
+  });
+
   it("lleva el chat de la tienda (Brian) a Odoo, sin caché ni bloqueo", () => {
     for (const path of ["/dcasa/brian/v1/pase", "/dcasa/brian/v1/carrito", "/dcasa/brian/v1/carrito/cotizacion.pdf", "/es/dcasa/brian/v1/carrito"]) {
       expect(isBlockedPath(path), path).toBe(false);

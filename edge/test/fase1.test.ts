@@ -318,6 +318,11 @@ describe("contenedor único con PostgreSQL local", () => {
     // La clave de campañas de Camila (docs/CAMILA.md) es otra: secreto del panel; llega cuando existe, vacía no.
     expect(variablesDelContenedor({ RESEND_CAMPANAS_API_KEY: "re_campanas" }).RESEND_CAMPANAS_API_KEY).toBe("re_campanas");
     expect(variablesDelContenedor({ RESEND_CAMPANAS_API_KEY: "" })).not.toHaveProperty("RESEND_CAMPANAS_API_KEY");
+    // El bot de la Zona de Ataque (docs/ZONA_DE_ATAQUE.md › «Bot de la Zona»): token y secreto del webhook llegan cuando
+    // existen; vacíos, no (sin token la Zona sigue con el bot de Brian).
+    expect(variablesDelContenedor({ TELEGRAM_BOT_TOKEN_ZONA: "123:zona", ZONA_TELEGRAM_SECRETO: "s3creto" }))
+      .toMatchObject({ TELEGRAM_BOT_TOKEN_ZONA: "123:zona", ZONA_TELEGRAM_SECRETO: "s3creto" });
+    expect(variablesDelContenedor({ TELEGRAM_BOT_TOKEN_ZONA: "" })).not.toHaveProperty("TELEGRAM_BOT_TOKEN_ZONA");
     // Las claves de Google Maps (ubicación de entrega, docs/UBICACION.md): llegan cuando existen; vacías, no.
     expect(variablesDelContenedor({ GOOGLE_MAPS_CLAVE_NAVEGADOR: "AIzaNavegador", GOOGLE_MAPS_CLAVE_SERVIDOR: "AIzaServidor" }))
       .toMatchObject({ GOOGLE_MAPS_CLAVE_NAVEGADOR: "AIzaNavegador", GOOGLE_MAPS_CLAVE_SERVIDOR: "AIzaServidor" });

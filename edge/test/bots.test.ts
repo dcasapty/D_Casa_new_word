@@ -127,6 +127,7 @@ describe("límite de intentos", () => {
     expect(cubetaDe("GET", "/web/login")).toBeNull();
     expect(cubetaDe("POST", "/brian/mcp")).toBeNull(); // MCP tiene su propio límite por usuario
     expect(cubetaDe("POST", "/brian/telegram/secreto")).toBeNull();
+    expect(cubetaDe("POST", "/zona/telegram/secreto")).toBeNull();
     expect(cubetaDe("POST", "/web/dataset/call_kw/res.partner/read")).toBeNull();
     expect(cubetaDe("POST", "/web/loginx")).toBeNull();
   });

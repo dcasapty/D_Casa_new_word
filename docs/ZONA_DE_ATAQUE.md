@@ -1269,7 +1269,8 @@ entrada) y las de navegador puestas al día a la estructura nueva (ayudantes `at
 Antes un agente de IA (Stacy) revisaba cada 5 minutos y le pasaba a mano a Hillary por Telegram las ventas web y lo que
 pasaba en la Zona. Ahora el sistema los manda solo, en el momento, por el MISMO bot de Telegram de siempre
 (`brian.telegram.enlace`; sin bots, tokens ni secretos nuevos), a las personas de la Zona (`_za_personas()`, sin
-agentes de IA) que tienen su Telegram vinculado. Código: `models/avisos_al_instante.py` (web) y
+agentes de IA) que tienen su Telegram vinculado. Desde el 2026-12-18, si el bot de la Zona está puesto, salen por él (ver
+[Bot de la Zona](#bot-de-la-zona-2026-12-18)). Código: `models/avisos_al_instante.py` (web) y
 `models/avisos_al_instante_chat.py` (chat). Interruptores en Ajustes de la Zona › «Avisos al instante por Telegram»
 (`aviso_venta_web`, `aviso_pago_web`, `aviso_cliente_contesto`), encendidos de fábrica.
 
@@ -1297,3 +1298,51 @@ agentes de IA) que tienen su Telegram vinculado. Código: `models/avisos_al_inst
 
 Ningún aviso hace fallar la venta, el pago ni la llegada del mensaje: todo corre en su propio savepoint (lo pendiente
 de quien llama se escribe antes) y un error queda como advertencia en el registro. Pruebas: `test_avisos_al_instante`.
+
+## Bot de la Zona (2026-12-18)
+
+Un segundo bot de Telegram, solo para la Zona: el que usaba Stacy (@Stacy_IA_bot). Código:
+`addons/dcasa_zona_ataque/models/telegram_bot_zona.py` y el webhook en `controllers/telegram_zona.py`.
+
+**Secretos** (panel de Cloudflare del Worker `dcasa`; el Worker los pasa al contenedor, `edge/src/handler.ts`):
+
+* `TELEGRAM_BOT_TOKEN_ZONA`: el token del bot. Solo se lee del entorno; nunca se guarda en la base ni se escribe en el
+  registro. **Sin él, todo sigue como antes**: los avisos al instante van por el bot de Brian y sin botones.
+* `ZONA_TELEGRAM_SECRETO`: el secreto de la ruta `/zona/telegram/<secreto>` y del encabezado
+  `X-Telegram-Bot-Api-Secret-Token` (comparados en tiempo constante; si no coinciden o no hay secreto, 404). Si no está
+  puesto, «Conectar el bot de la Zona» genera uno y lo guarda en el parámetro `dcasa_zona_ataque.telegram_secreto`.
+
+**Conectar (solo Gerencia, a propósito).** Ajustes de la Zona › «Avisos al instante por Telegram» › «Conectar el bot de
+la Zona» llama `setWebhook` (con confirmación). **Nada lo llama solo**: conectar el webhook le quita el bot a Stacy, así
+que lo decide una persona. Exige HTTPS en `web.base.url` y guarda el nombre del bot (`getMe`) en
+`dcasa_zona_ataque.telegram_bot`. Para devolverle el bot a Stacy hay que registrar otra vez su webhook desde fuera.
+
+**Vincular.** Cada persona de la Zona (o Gerencia) entra a su perfil › «Vincular Telegram de la Zona» y le manda al bot
+`/start 123456` (también vale `/vincular 123456`). El código vence en 10 minutos, sirve una vez y se guarda con hash
+(`dcasa.za.telegram.codigo`). El vínculo (`dcasa.za.telegram.enlace`) es aparte del de Brian: la misma persona puede
+tener los dos bots. Un agente de IA no puede vincularlo. Un chat que no está vinculado no recibe nada (ni
+instrucciones); solo se le acepta el código.
+
+**A dónde va cada aviso.** Con el token puesto, a quien vinculó el bot de la Zona le llega por él; a quien no, por el de
+Brian como antes (nadie se queda sin aviso mientras se vinculan). Sin el token, todos por el de Brian.
+
+**Botones** (los datos del botón llevan solo ids: `za:<acción>:<caso>`):
+
+| Aviso | Botones |
+|---|---|
+| 💬 Contestó un cliente | «✍️ Responder», «💡 Sugerencia», «🤖 Devolver a Juan», «👀 Ver chat» (enlace a `/odoo/zona-de-ataque-casos/<caso>`) |
+| 🛒 Venta web nueva · 💰 Entró un pago | «👀 Ver pedido» (enlace a `/odoo/sale.order/<pedido>`) |
+
+* **Responder**: lo próximo que la persona escriba en ese chat (15 minutos; `/cancelar` lo anula) sale por
+  `za_enviar` como esa persona: el MISMO camino de la pantalla, con la guardia de salida, el botón rojo, «No contactar»,
+  la ventana de 24 horas o el QR, el candado de turno y el doble envío. Un texto que parece una orden para el equipo no
+  sale (`parece_orden_interna`). Sale una vez: lo siguiente ya no va al cliente.
+* **Sugerencia**: `za_sugerencias(caso, tono='medio')` y la muestra con «✅ Enviar así» (sale por el mismo `za_enviar`)
+  y «No». Se resuelve una sola vez.
+* **Devolver a Juan**: `za_devolver_al_asistente` como esa persona (respeta el turno de otra).
+* Cada toque contesta el `callback_query`, vuelve a mirar que el chat esté vinculado a una persona activa de la Zona o
+  de Gerencia que no sea un agente de IA (si ya no lo es, el vínculo se apaga) y que el botón venga de ese mismo chat;
+  la API de la Zona vuelve a exigir el rol y el caso abierto.
+
+Pruebas: `test_bot_zona` (a dónde va cada aviso, vincular, conectar solo Gerencia, el secreto del webhook, cada botón con
+sus frenos, «No contactar» y el botón rojo que no dejan salir nada, un chat desconocido que se ignora).
