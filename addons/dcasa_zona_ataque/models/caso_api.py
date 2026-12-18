@@ -699,8 +699,11 @@ class ZaCasoApi(models.Model):
             raise UserError(self.env._('La nota para el asistente tiene que ser texto.'))
         caso = self._za_caso_para(caso_id, bloquear=True)
         ahora = fields.Datetime.now()
-        if caso.reclamado_por and caso.reclamado_por != usuario and caso.reclamado_hasta \
-                and caso.reclamado_hasta > ahora and not es_gerencia(usuario):
+        dueno = caso.reclamado_por
+        # Como al escribir: una persona de la Zona le gana el turno a un agente de IA y lo devuelve cuando quiera.
+        manda_la_persona = dueno and es_agente(dueno) and not es_persona(dueno) and not self._za_solo_agente(usuario)
+        if dueno and dueno != usuario and caso.reclamado_hasta and caso.reclamado_hasta > ahora \
+                and not es_gerencia(usuario) and not manda_la_persona:
             raise UserError(self.env._('Lo atiende %s: pídeselo o espera a que termine su turno.',
                                        caso.reclamado_por.name))
         if self._za_solo_agente(usuario) and caso.atiende == 'persona':

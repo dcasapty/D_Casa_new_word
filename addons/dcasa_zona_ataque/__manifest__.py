@@ -75,6 +75,7 @@ salida);
             # La noche de la marca (--za-*): también DESPUÉS de la clara; nombrada una por una porque vive en `comun/`.
             'dcasa_zona_ataque/static/src/comun/za_marca.dark.scss',
             'dcasa_zona_ataque/static/src/resultados/oscuro/*.dark.scss',
+            'dcasa_zona_ataque/static/src/pantalla/oscuro/tema_conversaciones.dark.scss',
         ],
     },
     'installable': True,

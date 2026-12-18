@@ -1,0 +1,17 @@
+// La noche de la Zona con la piel de Conversaciones: los tokens que solo existen de noche (dcasa_interfaz,
+// oscuro/tokens.dark.scss). Solo en el paquete oscuro y DESPUÉS de pantalla/scss/tema_conversaciones.scss, que lleva
+// los valores de día; así la hoja clara no nombra ningún token de noche.
+.o_za {
+    --za-relleno: var(--dc-relleno);
+    --za-relleno-2: var(--dc-relleno-2);
+    --za-en-relleno: var(--dc-en-relleno);
+    --za-en-amarillo: var(--dc-en-amarillo);
+    --za-tinta-3: var(--dc-gris);
+    --za-bien-fondo: var(--dc-bien-fondo);
+    --za-bien-linea: var(--dc-bien-linea);
+    --za-mal: var(--dc-mal);
+    --za-mal-fondo: var(--dc-mal-fondo);
+    --za-mal-linea: var(--dc-mal-linea);
+    --za-falta-fondo: var(--dc-falta-fondo);
+    --za-falta-linea: var(--dc-falta-linea);
+}

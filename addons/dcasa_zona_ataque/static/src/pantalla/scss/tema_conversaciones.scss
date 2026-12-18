@@ -7,8 +7,8 @@
 // Cómo: la Zona deja su paleta propia (el hueso cálido de día y el azul medianoche de noche de `comun/za_marca*.scss`) y
 // sus variables `--za-*` pasan a ser los MISMOS tokens `--dc-*` que usa Conversaciones (dcasa_interfaz/scss/tokens.scss
 // y, de noche, oscuro/tokens.dark.scss). Así el modo claro y el oscuro siguen al tema de Odoo exactamente igual que en
-// Conversaciones, sin una noche aparte. Los nombres que solo existen de noche (`--dc-relleno`, `--dc-mal-fondo`…) llevan
-// su valor de día como reserva. Los botones, chips, cajas de texto y cabeceras copian las piezas de Conversaciones
+// Conversaciones, sin una noche aparte. Los nombres que solo existen de noche (rellenos, fondos de aviso…) van en
+// pantalla/oscuro/tema_conversaciones.dark.scss: la hoja clara no nombra ni uno (lo exige test_modo_oscuro). Los botones, chips, cajas de texto y cabeceras copian las piezas de Conversaciones
 // (`.btn` de Odoo, `.o_dcj_chip`, `.o_dcj_input`, `.o_dcj_hilo_cabecera`).
 //
 // Este archivo se carga DESPUÉS de las otras hojas de la pantalla (el nombre ordena detrás): a igual fuerza, gana.
@@ -23,11 +23,11 @@
     --za-azul-borde: var(--dc-azul-200, #C3D2F6);
     --za-azul-100: var(--dc-azul-100, #E4ECFD);
     --za-azul-suave: var(--dc-azul-50, #F2F6FE);
-    --za-relleno: var(--dc-relleno, var(--dc-azul-600, #1340B1));
-    --za-relleno-2: var(--dc-relleno-2, var(--dc-azul-700, #0F3591));
-    --za-en-relleno: var(--dc-en-relleno, #FFFFFF);
+    --za-relleno: var(--dc-azul-600, #1340B1);
+    --za-relleno-2: var(--dc-azul-700, #0F3591);
+    --za-en-relleno: #FFFFFF;
     --za-amarillo: var(--dc-amarillo, #FED00F);
-    --za-en-amarillo: var(--dc-en-amarillo, #0B1F52);
+    --za-en-amarillo: #0B1F52;
 
     --za-fondo: var(--dc-niebla, #F4F6FA);
     --za-superficie: var(--dc-blanco, #FFFFFF);
@@ -40,17 +40,17 @@
     --za-tinta-2: var(--dc-tinta-2, #44506A);
     // El gris de apoyo, como en Conversaciones: de día un poco más oscuro que el del sistema (4,5:1 también sobre la
     // niebla); de noche, el gris claro de la noche (`--dc-gris` solo existe de noche).
-    --za-tinta-3: var(--dc-gris, #566178);
+    --za-tinta-3: #566178;
 
     --za-bien: var(--dc-bien, #0F6B3C);
-    --za-bien-fondo: var(--dc-bien-fondo, #DDF2E6);
-    --za-bien-linea: var(--dc-bien-linea, #BFE0CC);
-    --za-mal: var(--dc-mal, #8A1C1C);
-    --za-mal-fondo: var(--dc-mal-fondo, #FBE4E4);
-    --za-mal-linea: var(--dc-mal-linea, #F2C5C5);
+    --za-bien-fondo: #DDF2E6;
+    --za-bien-linea: #BFE0CC;
+    --za-mal: #8A1C1C;
+    --za-mal-fondo: #FBE4E4;
+    --za-mal-linea: #F2C5C5;
     --za-falta: var(--dc-falta, #8A4B00);
-    --za-falta-fondo: var(--dc-falta-fondo, #FFF4D6);
-    --za-falta-linea: var(--dc-falta-linea, #E8D29A);
+    --za-falta-fondo: #FFF4D6;
+    --za-falta-linea: #E8D29A;
 
     // El botón rojo y el velo de las ventanas: los de Conversaciones.
     --za-rojo: #A12626;
