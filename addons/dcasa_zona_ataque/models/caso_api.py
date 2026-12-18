@@ -18,7 +18,9 @@ usuario{}}``. Los
   persona, ``todos`` para Gerencia y los agentes).
 * ``za_tarjeta(caso_id)`` → la fila de la cola con todo: eventos, ruta del cliente, cotización con sus líneas, la
 ventana del
-  WhatsApp oficial y por qué se puede o no escribir.
+  WhatsApp oficial y por qué se puede o no escribir. Trae también ``escribe_por`` (``'oficial'`` o ``'qr'``: por dónde
+  sale «Enviar» ahora) y ``oficial_ventana_hasta`` (ISO en UTC: hasta cuándo se le escribe por el oficial; ``None`` si
+  sale por el QR).
 * Cada fila (y la tarjeta) trae ``ventana_24h``: ``{estado: abierta|cerrada|sin_chat_oficial, cierra_a_las,
   cierra_en_minutos, etiqueta, nota, texto}``, la ventana de 24 horas del WhatsApp oficial con la hora de Panamá
   (``ventana.py``). Solo informa.
@@ -372,7 +374,13 @@ class ZaCasoApi(models.Model):
         fila = caso._za_fila(self._za_contacto_de(caso), usuario)
         oficial = caso.conversacion_oficial_id.sudo()
         horario = self.env['dcasa.juan.ajustes'].obtener().horario()
+        # Por dónde sale «Enviar» ahora (lo mismo que decide ``_za_enviar``): por el WhatsApp oficial mientras la
+        # ventana de 24 horas está abierta y el cliente escribió ahí después del pase; si no, por el QR (2026-12-18).
+        para_escribir = caso._za_oficial_para_escribir()
         fila.update({
+            'escribe_por': 'oficial' if para_escribir else 'qr',
+            'oficial_ventana_hasta': _iso(para_escribir.ultimo_mensaje_cliente + Q.VENTANA_24H) if para_escribir
+            else None,
             'vendedora_origen': caso.vendedora_origen_id.name or '',
             # Cómo va la entrega del último pedido del cliente (solo lectura; ``None`` si no tiene o sin choferes).
             'entrega': caso._za_entrega_visible(),
@@ -626,7 +634,8 @@ class ZaCasoApi(models.Model):
 
     @api.model
     def za_tomar(self, caso_id, minutos=None):
-        """Toma el caso (el candado de turno): Juan calla en su chat del QR mientras lo tienes. Devuelve la tarjeta."""
+        """Toma el caso (el candado de turno): Juan calla en su chat del QR y en su WhatsApp oficial mientras lo tienes
+        (los dos quedan asignados a quien lo toma: salen en sus «Mis conversaciones»). Devuelve la tarjeta."""
         usuario = self._za_quien(escribe=True)
         minutos = _entero(minutos, 'minutos', minimo=0, maximo=MAX_MINUTOS_TOMAR, permitir_nulo=True)
         aviso = None
@@ -647,6 +656,7 @@ class ZaCasoApi(models.Model):
             chat.with_user(usuario).sudo()._tomar(usuario, minutos)
         else:
             caso.sudo().write({'atiende': 'agente' if self._za_solo_agente(usuario) else 'persona'})
+        caso._za_oficial_con(usuario, minutos, toma=True)
         caso.sudo().write({'espera_persona': False, 'espera_persona_nota': False, 'espera_persona_a_id': False})
         self.env['dcasa.za.evento']._anotar(caso, 'tomar', self.env['dcasa.conversacion']._za_canal_de(usuario),
                                             self.env._('%s tomó el caso.', usuario.name), usuario)
@@ -654,6 +664,25 @@ class ZaCasoApi(models.Model):
         if aviso:
             tarjeta['aviso_turno'] = aviso
         return tarjeta
+
+    @api.private
+    def _za_oficial_con(self, persona, minutos=None, toma=False):
+        """Deja el WhatsApp oficial del caso (si tiene y no está cerrado) con ``persona`` (2026-12-18): Juan calla ahí y
+        el chat sale en sus «Mis conversaciones» de Conversaciones (``asignada_a``); muchos casos no tienen chat del QR.
+        ``toma``: la persona lo tomó («Tomar»: ``_tomar``, con su aviso y ``minutos`` de turno); si no, se lo pasaron
+        (``minutos=0``: sin reloj de vuelta a Juan, como tras una plantilla). Devuelve el chat (o vacío)."""
+        self.ensure_one()
+        oficial = self.conversacion_oficial_id.sudo()
+        if not oficial or oficial.estado == 'cerrada':
+            return oficial.browse()
+        zona = oficial.with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA})
+        if toma:
+            zona._tomar(persona, minutos)
+        else:
+            zona._poner_en_humano(usuario=persona, minutos=minutos)
+            zona._notificar_panel('estado')
+            zona._avisar_estado_al_worker()
+        return oficial
 
     @api.model
     def za_devolver_al_asistente(self, caso_id, nota=None):

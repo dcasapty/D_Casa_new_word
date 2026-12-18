@@ -159,6 +159,8 @@ class ZaCasoMcp(models.Model):
         chat = self.conversacion_id.sudo()
         if chat and chat.estado != 'cerrada':
             chat._poner_en_humano(usuario=persona)   # Juan calla: lo tiene una persona
+        # Su WhatsApp oficial también, sin reloj de vuelta a Juan: sale en «Mis conversaciones» de la persona.
+        self._za_oficial_con(persona, minutos=0)
         self.sudo().write({'espera_persona': True, 'espera_persona_nota': nota or False,
                            'espera_persona_a_id': persona.id, 'reclamado_por': False, 'reclamado_hasta': False})
         cliente = nombre_sin_celular(self.partner_id.sudo().display_name)
