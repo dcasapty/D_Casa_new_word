@@ -175,6 +175,9 @@
     font-size: 1.1rem;
 }
 
+// El icono propio de un acceso (el escudo con la espada de la Zona de Ataque): plano, en currentColor.
+.o_dcasa_atajo_svg { display: block; flex: 0 0 auto; }
+
 .o_dcasa_atajo_texto {
     display: flex;
     flex-direction: column;

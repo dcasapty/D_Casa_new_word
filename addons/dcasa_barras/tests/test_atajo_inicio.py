@@ -39,9 +39,10 @@ class TestAtajoDelEscaner(BarrasCommon):
 
     def test_va_despues_de_productos_facturas_y_conversaciones(self):
         claves = [a['clave'] for a in self.atajos(self.gerencia)]
+        self.assertNotIn('oportunidades', claves, 'Oportunidades ya no tiene acceso en el Inicio (2026-12-18)')
         for antes in ('productos', 'facturas', 'conversaciones'):
             if antes in claves:
                 self.assertLess(claves.index(antes), claves.index('escaner'), antes)
-        for despues in ('oportunidades', 'resumen_contable'):
+        for despues in ('zona_ataque', 'resumen_contable'):
             if despues in claves:
                 self.assertGreater(claves.index(despues), claves.index('escaner'), despues)

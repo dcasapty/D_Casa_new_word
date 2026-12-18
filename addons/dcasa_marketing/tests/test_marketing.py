@@ -225,8 +225,9 @@ class TestMarketing(MarketingCommon):
         self.assertNotIn('marketing', atajos(contador), 'el contador no tiene las ventas de la tienda en Marketing')
         claves = list(atajos(self.gerencia))
         self.assertLess(claves.index('escaner'), claves.index('marketing'))
-        if 'oportunidades' in claves:
-            self.assertLess(claves.index('marketing'), claves.index('oportunidades'))
+        self.assertNotIn('oportunidades', claves)
+        if 'zona_ataque' in claves:
+            self.assertLess(claves.index('marketing'), claves.index('zona_ataque'))
 
 
 @tagged('post_install', '-at_install')
