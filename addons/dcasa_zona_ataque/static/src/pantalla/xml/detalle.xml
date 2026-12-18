@@ -30,6 +30,10 @@
                 </li>
             </ul>
             <p t-if="estadoDeEnvio" class="o_za_msg_estado" t-att-class="estadoDeEnvio.clase" role="status" t-esc="estadoDeEnvio.texto"/>
+            <!-- «Citar»: responderle a ESTE mensaje del cliente (queda citado arriba de la caja). -->
+            <button t-if="puedeCitar" type="button" class="o_za_citar" t-att-aria-label="'Citar este mensaje del cliente'" t-on-click="() => this.props.alCitar(m)">
+                <i class="fa fa-reply" aria-hidden="true"/> Citar
+            </button>
             <!-- «Cerrar venta»: el comprobante del cliente. El estado sale de Caja; la imagen nunca se repite aquí. -->
             <div t-if="mostrarComprobante" class="o_za_msg_comprobante">
                 <p t-if="props.comprobante" class="o_za_comprobante_estado" t-att-class="'o_' + props.comprobante.estado" role="status">
@@ -94,7 +98,8 @@
                     <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
                     <t t-else="">
                         <ZaMensaje m="e.m" contexto="!escribeOficial" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
-                                   puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"/>
+                                   puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"
+                                   alCitar="escribeOficial and puedeEscribir ? citarMensaje : undefined"/>
                         <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"
                                                  ordenes="ordenesParaComprobante" alElegirOrden.bind="alElegirOrdenDelComprobante"
                                                  alElegirForma.bind="alElegirFormaDelComprobante" alMandar.bind="mandarComprobante"
@@ -342,7 +347,8 @@
                                 <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
                                 <t t-else="">
                                     <ZaMensaje m="e.m" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
-                                               puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"/>
+                                               puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"
+                                               alCitar="!escribeOficial and puedeEscribir ? citarMensaje : undefined"/>
                                     <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"
                                                              ordenes="ordenesParaComprobante" alElegirOrden.bind="alElegirOrdenDelComprobante"
                                                              alElegirForma.bind="alElegirFormaDelComprobante" alMandar.bind="mandarComprobante"
@@ -385,7 +391,7 @@
                     <p t-if="state.avisoEnvio" class="o_za_exito" role="status"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.avisoEnvio"/></p>
 
                     <!-- «Sugerencias: Suave · Medio · Directo»: cada tono le pide a Juan una sugerencia y la pone en la caja (nada sale hasta «Enviar»). -->
-                    <div t-if="haySugerir and !state.programando" class="o_za_tonos" role="group" aria-label="Sugerencias de Juan por tono">
+                    <div t-if="haySugerir and !state.programando and !esNota" class="o_za_tonos" role="group" aria-label="Sugerencias de Juan por tono">
                         <span class="o_za_tonos_rotulo">Sugerencias:</span>
                         <button t-foreach="tonos" t-as="t" t-key="t.clave" type="button" class="o_za_tono"
                                 t-att-class="{ o_activa: state.funcion === 'tres_versiones' and state.tono === t.clave }" t-att-data-tono="t.clave"
@@ -395,22 +401,31 @@
                         </button>
                     </div>
 
-                    <p t-if="puedeEscribir" class="o_za_sale_por" t-att-class="saleRotulo.clase">
+                    <p t-if="puedeEscribir and !esNota" class="o_za_sale_por" t-att-class="saleRotulo.clase">
                         <i t-att-class="'fa ' + saleRotulo.icono" aria-hidden="true"/> <t t-esc="saleRotulo.texto"/>
                     </p>
+
+                    <!-- Las herramientas de Conversaciones (rápidas, adjuntar, foto, cotización, citar, nota) y «🚚 Envío». -->
+                    <ZaCajaHerramientas casoId="props.casoId" tarjeta="tarjeta" caja="state.caja" texto="state.texto" puedeEscribir="puedeEscribir"
+                                        herramienta="state.herramienta" estrecha="!!props.estrecha"
+                                        compacta="!!props.estrecha and (state.descartando or state.devolviendo)" ponerTexto.bind="ponerTexto"
+                                        abrirHerramienta.bind="abrirHerramienta" alEnviar.bind="alEnviarDesdeHerramienta"
+                                        registrar.bind="registrarHerramientas"/>
 
                     <div class="o_za_caja_fila">
                     <label for="o_za_texto" class="visually-hidden">Mensaje para <t t-esc="nombre"/></label>
                     <textarea id="o_za_texto" class="form-control o_za_texto" t-ref="caja" t-att-rows="filas" t-att-maxlength="maxTexto"
-                              t-att-disabled="!puedeEscribir" placeholder="Escribe tu mensaje…"
-                              t-att-value="state.texto" t-on-input="alEscribir" t-on-keydown="alTeclear"/>
+                              t-att-disabled="!puedeEscribir" t-att-placeholder="esNota ? 'Nota interna: el cliente no la ve (@ avisa a una compañera)' : 'Escribe tu mensaje… (/ para rápidas)'"
+                              t-att-class="{ o_za_texto_nota: esNota }"
+                              t-att-value="state.texto" t-on-input="alEscribir" t-on-keydown="alTeclear" t-on-paste="alPegar"/>
 
                     <div class="o_za_caja_botones">
-                        <button type="button" class="o_za_btn o_za_primario o_za_enviar" t-att-disabled="!puedeEscribir or !hayTexto or state.enviando"
-                                t-on-click="enviar" title="Enviar ahora (Ctrl + Enter)">
-                            <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Enviar
+                        <button type="button" class="o_za_btn o_za_primario o_za_enviar" t-att-disabled="!puedeEscribir or !hayQueMandar or state.enviando"
+                                t-on-click="enviar" t-att-title="esNota ? 'Guardar la nota (Ctrl + Enter)' : 'Enviar ahora (Ctrl + Enter)'">
+                            <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : (esNota ? 'fa fa-sticky-note-o' : 'fa fa-paper-plane')" aria-hidden="true"/>
+                            <t t-if="esNota"> Guardar nota</t><t t-else=""> Enviar</t>
                         </button>
-                        <button type="button" class="o_za_btn o_za_programar_boton" t-att-disabled="!puedeEscribir or state.enviando or escribeOficial"
+                        <button type="button" class="o_za_btn o_za_programar_boton" t-att-disabled="!puedeEscribir or state.enviando or escribeOficial or esNota"
                                 t-att-title="escribeOficial ? 'Por el WhatsApp oficial no se programa: sale ahora, mientras la ventana está abierta' : null"
                                 t-att-aria-expanded="state.programando ? 'true' : 'false'" t-on-click="abrirProgramar">
                             <i class="fa fa-clock-o" aria-hidden="true"/> Programar
@@ -443,7 +458,7 @@
                                 <span>Apertura<span class="o_za_solo_ancho"> del horario</span></span>
                             </button>
                             <button type="button" class="o_za_btn o_za_primario o_za_confirmar_programar"
-                                    t-att-disabled="!puedeEscribir or !hayTexto or !state.cuando or state.enviando" t-on-click="programar">
+                                    t-att-disabled="!puedeEscribir or !hayQueMandar or !state.cuando or state.enviando" t-on-click="programar">
                                 <i t-att-class="state.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-clock-o'" aria-hidden="true"/> Programar mensaje
                             </button>
                         </div>
@@ -452,6 +467,15 @@
                 </footer>
             </t>
           </div>
+
+            <!-- Una herramienta de la caja abierta («Foto del catálogo» o «🚚 Envío»): al lado del chat, como «Cerrar venta». -->
+            <aside t-if="tarjeta and state.herramienta" class="o_za_lado o_za_lado_herramienta" t-att-data-herramienta="state.herramienta"
+                   t-att-aria-label="state.herramienta === 'envio' ? 'Envío' : 'Foto del catálogo'">
+                <ZaPanelEnvio t-if="state.herramienta === 'envio'" casoId="props.casoId" puedeEscribir="puedeEscribir"
+                              cerrar.bind="cerrarHerramienta" alEnviar.bind="alEnviarDesdeHerramienta" alCambiar.bind="alCambiarElCaso"/>
+                <ZaPanelFoto t-else="" casoId="props.casoId" puedeEscribir="puedeEscribir" cerrar.bind="cerrarHerramienta"
+                             alEnviar.bind="alEnviarDesdeHerramienta"/>
+            </aside>
 
             <!-- La función del caso abierta (p. ej. «Cerrar venta»): al lado del cliente, de arriba abajo; en el celular, a pantalla completa. -->
             <aside t-if="tarjeta and funcionAbierta and funcionAbierta.lugar === 'caso'" class="o_za_lado" t-att-aria-label="funcionAbierta.etiqueta" t-att-data-funcion="funcionAbierta.id">

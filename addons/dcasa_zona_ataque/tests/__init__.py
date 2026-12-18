@@ -95,3 +95,5 @@ from . import test_tarjeta_escribe_por
 from . import test_tema_conversaciones_navegador
 from . import test_atiende_la_persona
 from . import test_atajo_inicio
+from . import test_caja_herramientas
+from . import test_caja_herramientas_navegador

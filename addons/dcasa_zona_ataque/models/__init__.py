@@ -72,3 +72,7 @@ from . import avisos_al_instante, avisos_al_instante_chat
 # El bot de Telegram de la Zona (2026-12-18): con su token, los avisos al instante salen por él con botones para
 # trabajar el caso desde Telegram. Va después de los avisos al instante: los extiende.
 from . import telegram_bot_zona
+# La caja de escribir con las herramientas de Conversaciones y la calculadora de envíos (2026-12-18): respuestas
+# rápidas, archivos propios, citar, notas con menciones y el precio del envío. Va al final: extiende ``_za_enviar``
+# (caso_api) y los montos que la guardia deja pasar (caso_precios).
+from . import caja_api

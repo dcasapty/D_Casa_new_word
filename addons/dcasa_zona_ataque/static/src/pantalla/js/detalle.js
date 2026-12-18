@@ -22,6 +22,7 @@ import { useService } from "@web/core/utils/hooks";
 import { elementosDelHilo, fusionarMensajes, mensajeDeError, tamano } from "@dcasa_conversaciones/js/utilidades";
 import { MODELO } from "./store";
 import { ZaPlantillaOficial } from "./plantilla_oficial";
+import { ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto, cajaVacia } from "./caja_herramientas";
 import { TONOS } from "./tres_versiones";
 import {
     ETAPAS, ETAPAS_ABIERTAS, MOTIVOS_DE_DESCARTE, aCampoDeFecha, cuando, deCampoDeFecha, dolares, fechaDeDia, fechaYHora, filasDeLaCaja,
@@ -44,7 +45,15 @@ export class ZaMensaje extends Component {
         comprobante: { type: [Object, { value: null }], optional: true },
         puedeComprobante: { type: Boolean, optional: true },
         alMandarComprobante: { type: Function, optional: true },
+        // «Citar»: responder a este mensaje del cliente (como en Conversaciones).
+        alCitar: { type: Function, optional: true },
     };
+
+    /** ¿Va «Citar»? Solo en un mensaje del cliente, y si el detalle lo ofrece. */
+    get puedeCitar() {
+        const m = this.m;
+        return !!this.props.alCitar && m.autor === "cliente" && m.tipo === "mensaje";
+    }
 
     get m() {
         return this.props.m;
@@ -146,7 +155,7 @@ export class ZaFormularioComprobante extends Component {
 
 export class ZaDetalle extends Component {
     static template = "dcasa_zona_ataque.Detalle";
-    static components = { ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial };
+    static components = { ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial, ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 
     setup() {
@@ -191,7 +200,15 @@ export class ZaDetalle extends Component {
             tono: null,
             pedidoTono: 0,
             ahora: Date.now(),
+            // Las herramientas de la caja (``caja_herramientas.js``): el borrador que no es texto (respuesta o nota,
+            // archivos, cita y menciones) y el panel abierto al lado («foto» o «envio»).
+            caja: cajaVacia(),
+            herramienta: null,
         });
+        /** Las herramientas de la caja (se registran al montarse): el teclado de «/» y «@» pasa primero por ellas. */
+        this.herramientas = null;
+        /** «Citar» para los mensajes del cliente (una sola función: no cambia en cada repintado). */
+        this.citarMensaje = (m) => this.citar(m);
         onMounted(() => {
             // En el celular el cliente reemplaza a la lista: el foco pasa a su nombre (el teclado y el lector de pantalla no
             // se quedan en una tarjeta que ya no se ve).
@@ -320,6 +337,24 @@ export class ZaDetalle extends Component {
 
     get hayTexto() {
         return !!this.state.texto.trim();
+    }
+
+    /** ¿Se escribe una nota interna? (el cliente no la ve). */
+    get esNota() {
+        return this.state.caja.modo === "nota";
+    }
+
+    get adjuntosListos() {
+        return this.esNota ? [] : this.state.caja.adjuntos.filter((a) => a.estado === "listo");
+    }
+
+    get subiendo() {
+        return this.state.caja.adjuntos.some((a) => a.estado === "subiendo");
+    }
+
+    /** ¿Hay algo para mandar? Texto, o (en una respuesta) archivos ya subidos. */
+    get hayQueMandar() {
+        return (this.hayTexto || this.adjuntosListos.length > 0) && !this.subiendo;
     }
 
     get restantes() {
@@ -555,6 +590,10 @@ export class ZaDetalle extends Component {
     }
 
     alTeclear(ev) {
+        // Las listas de «/» (respuestas rápidas) y «@» (menciones) usan las flechas, Enter y Esc.
+        if (this.herramientas?.alTeclear(ev)) {
+            return;
+        }
         // Ctrl o Cmd + Enter envía (en el celular, Enter es salto de línea).
         if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
             ev.preventDefault();
@@ -607,8 +646,11 @@ export class ZaDetalle extends Component {
     async mandar(programarPara) {
         const s = this.state;
         const texto = s.texto.trim();
-        if (s.enviando || !this.puedeEscribir || !texto) {
+        if (s.enviando || !this.puedeEscribir || !this.hayQueMandar) {
             return;
+        }
+        if (this.esNota) {
+            return this.guardarNota(texto);
         }
         s.enviando = true;
         s.errorEnvio = null;
@@ -616,6 +658,12 @@ export class ZaDetalle extends Component {
         try {
             const args = [this.props.casoId, texto];
             const kwargs = programarPara ? { programar_para: programarPara } : {};
+            if (s.caja.cita) {
+                kwargs.responde_a = s.caja.cita.id;
+            }
+            if (this.adjuntosListos.length) {
+                kwargs.adjuntos_ids = this.adjuntosListos.map((a) => a.id);
+            }
             const r = await this.orm.call(MODELO, "za_enviar", args, kwargs);
             this.despuesDeEnviar(r);
         } catch (error) {
@@ -625,11 +673,55 @@ export class ZaDetalle extends Component {
         }
     }
 
-    despuesDeEnviar(r) {
+    /** Una nota interna (``za_nota``): no sale al cliente; avisa a las mencionadas. El texto no se pierde si falla. */
+    async guardarNota(texto) {
         const s = this.state;
-        s.texto = "";
-        s.programando = false;
-        this.za.guardarBorrador(this.props.casoId, "");
+        if (!texto) {
+            return;
+        }
+        s.enviando = true;
+        s.errorEnvio = null;
+        s.avisoEnvio = null;
+        try {
+            const menciones = (this.herramientas?.mencionadas || []).map((u) => u.id);
+            const r = await this.orm.call(MODELO, "za_nota", [this.props.casoId, texto], menciones.length ? { menciones } : {});
+            s.texto = "";
+            s.caja.menciones = [];
+            this.za.guardarBorrador(this.props.casoId, "");
+            if (r.mensaje) {
+                s.qr = { ...s.qr, mensajes: fusionarMensajes(s.qr.mensajes, [r.mensaje]) };
+            }
+            const aviso = r.mencionadas ? ` Les avisé a ${r.mencionadas === 1 ? "la mencionada" : "las " + r.mencionadas + " mencionadas"}.` : "";
+            this.avisar("Nota guardada: el cliente no la ve." + aviso);
+            this.pegarAlFondo = true;
+            this.cargar({ silencioso: true });
+        } catch (error) {
+            s.errorEnvio = mensajeDeError(error);
+        } finally {
+            s.enviando = false;
+        }
+    }
+
+    /** Después de enviar lo de la caja: se vacían el texto, los archivos (ya son del mensaje) y la cita. */
+    vaciarCaja() {
+        const caja = this.state.caja;
+        for (const a of caja.adjuntos) {
+            if (a.local) {
+                URL.revokeObjectURL(a.local);
+            }
+        }
+        caja.adjuntos = [];
+        caja.cita = null;
+    }
+
+    despuesDeEnviar(r, { deLaCaja = true, exito = "Enviado." } = {}) {
+        const s = this.state;
+        if (deLaCaja) {
+            s.texto = "";
+            s.programando = false;
+            this.za.guardarBorrador(this.props.casoId, "");
+            this.vaciarCaja();
+        }
         if (r.caso) {
             s.tarjeta = { ...s.tarjeta, ...r.caso };
             this.za.actualizarFila(r.caso);
@@ -644,7 +736,7 @@ export class ZaDetalle extends Component {
         } else if (m?.estado_envio === "por_enviar") {
             this.avisar("Quedó por enviar: se reintenta solo." + guardia);
         } else {
-            this.avisar("Enviado." + guardia);
+            this.avisar(exito + guardia);
         }
         if (m) {
             if (r.programado) {
@@ -855,6 +947,9 @@ export class ZaDetalle extends Component {
     abrirFuncion(id) {
         const s = this.state;
         s.mas = false;
+        if (this.za.funciones.find((f) => f.id === id)?.lugar === "caso") {
+            s.herramienta = null;   // un solo panel al lado del chat
+        }
         if (id === "tres_versiones" && s.funcion === id && s.tono) {
             // Venía de un tono (vista compacta): «Sugerir» muestra las tres sin volver a pedirlas.
             s.tono = null;
@@ -879,6 +974,45 @@ export class ZaDetalle extends Component {
     cerrarFuncion() {
         this.state.funcion = null;
         this.state.tono = null;
+    }
+
+    // ------------------------------------------------------------------
+    // Las herramientas de la caja (``caja_herramientas.js``)
+    // ------------------------------------------------------------------
+
+    registrarHerramientas(componente) {
+        this.herramientas = componente;
+    }
+
+    /** «Foto del catálogo» o «🚚 Envío»: un panel al lado del chat (cierra la función del caso que estuviera abierta). */
+    abrirHerramienta(id) {
+        const s = this.state;
+        s.mas = false;
+        s.herramienta = s.herramienta === id ? null : id;
+        if (s.herramienta && this.funcionAbierta?.lugar === "caso") {
+            s.funcion = null;
+        }
+    }
+
+    cerrarHerramienta() {
+        this.state.herramienta = null;
+    }
+
+    /** Lo que mandó una herramienta (foto, cotización, envío): sin tocar lo que estaba escrito en la caja. */
+    alEnviarDesdeHerramienta(r, exito) {
+        this.despuesDeEnviar(r, { deLaCaja: false, exito });
+    }
+
+    /** «Citar» un mensaje del cliente: queda arriba de la caja hasta enviar o quitarlo. */
+    citar(m) {
+        const caja = this.state.caja;
+        caja.modo = "respuesta";
+        caja.cita = m;
+        this.caja.el?.focus({ preventScroll: true });
+    }
+
+    alPegar(ev) {
+        this.herramientas?.alPegar(ev);
     }
 
     /** Lo que una función del caso cambió: se vuelve a pedir todo (tarjeta y chat). */
