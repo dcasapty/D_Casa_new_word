@@ -245,6 +245,12 @@ class TestTopesDePersonasNuevas(ZonaEnElQr):
 @tagged('post_install', '-at_install')
 @freeze_time(AHORA)
 class TestJuanEnModoZona(ZonaEnElQr):
+    """Con «Juan contesta las respuestas a las plantillas» encendido, Juan vuelve solo tras el tiempo de la Zona (como
+    antes). Apagado (de fábrica) no vuelve solo: ver ``test_atiende_la_persona``."""
+
+    def setUp(self):
+        super().setUp()
+        self.za.juan_contesta_plantillas = True
 
     def test_la_persona_escribe_juan_calla_el_tiempo_de_la_zona_y_vuelve(self):
         self.za.minutos_vuelta_juan = 30
