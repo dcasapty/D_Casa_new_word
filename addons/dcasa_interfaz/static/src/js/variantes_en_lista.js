@@ -44,10 +44,14 @@ export const COLUMNAS = Object.freeze({
     barcode: "barras",
     list_price: "precio",
     dcasa_stock: "stock",
+    dcasa_apartado: "apartado",
+    dcasa_libre: "libre",
     qty_available: "a_la_mano",
     virtual_available: "previsto",
 });
-const CANTIDADES = new Set(["stock", "a_la_mano", "previsto"]);
+const CANTIDADES = new Set(["stock", "apartado", "libre", "a_la_mano", "previsto"]);
+/** Las que se escriben en unidades enteras, como la columna Stock. */
+const UNIDADES = new Set(["stock", "apartado", "libre"]);
 
 export function leerModo() {
     const modo = user.settings?.[AJUSTE];
@@ -362,8 +366,12 @@ export class DcasaProductosListRenderer extends ListRenderer {
         let texto = valor || "";
         if (CANTIDADES.has(clave)) {
             const digitos = this.fields[column.name]?.digits;
-            texto = clave === "stock" ? formatoUnidades(valor) : formatFloat(valor || 0, { digits: digitos });
-            clases.push("o_list_number", "fw-bold", claseDeCantidad(valor));
+            texto = UNIDADES.has(clave) ? formatoUnidades(valor) : formatFloat(valor || 0, { digits: digitos });
+            // Lo apartado no es una alarma: sin apartados no se pinta de naranja.
+            clases.push("o_list_number", clave === "apartado" ? (valor > 0 ? "text-info" : "") : claseDeCantidad(valor));
+            if (clave !== "apartado") {
+                clases.push("fw-bold");
+            }
         } else if (clave === "precio") {
             texto = formatMonetary(valor, { currencyId: record.data.currency_id?.id });
             clases.push("o_list_number");

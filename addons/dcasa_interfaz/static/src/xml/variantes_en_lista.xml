@@ -34,7 +34,7 @@
                             <span class="o_dcasa_variante_nombre" t-esc="variante.nombre"/>
                             <span t-if="env.isSmall" class="o_dcasa_variante_cuantas"
                                   t-att-class="claseDeCantidad(variante.stock)">
-                                <t t-esc="formatoUnidades(variante.stock)"/> en stock
+                                <t t-esc="formatoUnidades(variante.stock)"/> en stock<t t-if="variante.apartado > 0"> · <t t-esc="formatoUnidades(variante.apartado)"/> apartado</t>
                             </span>
                         </t>
                         <t t-else="" t-esc="celda.texto"/>
@@ -61,7 +61,7 @@
                 <li t-foreach="filas" t-as="variante" t-key="variante.id" t-att-data-variante="variante.id">
                     <span class="o_dcasa_variante_nombre text-truncate" t-esc="variante.nombre"/>
                     <span class="o_dcasa_variante_cuantas" t-att-class="claseDeCantidad(variante.stock)">
-                        <t t-esc="formatoUnidades(variante.stock)"/> en stock
+                        <t t-esc="formatoUnidades(variante.stock)"/> en stock<t t-if="variante.apartado > 0"> · <t t-esc="formatoUnidades(variante.apartado)"/> apartado</t>
                     </span>
                 </li>
             </ul>

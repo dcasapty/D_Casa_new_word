@@ -54,6 +54,40 @@ class ProductTemplate(models.Model):
         help='Una fila por variante (medida o color) de los productos que controlan inventario y tienen más de una: '
              'nombre de la variante, código, precio y unidades en existencia (las mismas que suma «Stock»).')
 
+    # Apartado y libre para vender (pedido del dueño, 2026-12-18): un pedido confirmado (con abono o sin él) reserva lo
+    # que hay en bodega; «Apartado» es esa reserva y «Libre para vender» lo que queda (Stock − Apartado). Lo que se
+    # confirmó sin existencias no se puede reservar y no sale aquí: lo dice «Previsto». No se guardan (cambian con cada
+    # reserva) y solo los lee el personal, como el resto de las existencias.
+    dcasa_apartado = fields.Float(
+        string='Apartado', compute='_compute_dcasa_apartado_libre', digits=(16, 0), groups='base.group_user',
+        help='Unidades en bodega o tienda reservadas para pedidos confirmados (apartados, abonos y ventas por '
+             'entregar) de todas sus medidas y colores. No se le pueden vender a otro cliente.')
+    dcasa_libre = fields.Float(
+        string='Libre para vender', compute='_compute_dcasa_apartado_libre', digits=(16, 0), groups='base.group_user',
+        help='Stock menos Apartado: lo que de verdad se le puede vender a un cliente nuevo hoy.')
+
+    @api.private
+    def _dcasa_stock_y_reservado(self, variantes):
+        """``{id de variante: (existencias, reservado)}`` de las ubicaciones internas, de una vez para todas."""
+        return {
+            producto.id: (cantidad, reservado)
+            for producto, cantidad, reservado in self.env['stock.quant'].sudo()._read_group(
+                [('product_id', 'in', variantes.ids), ('location_id.usage', '=', 'internal')],
+                ['product_id'], ['quantity:sum', 'reserved_quantity:sum'])}
+
+    def _compute_dcasa_apartado_libre(self):
+        controlados = self.filtered('is_storable')
+        (self - controlados).update({'dcasa_apartado': 0.0, 'dcasa_libre': 0.0})
+        if not controlados:
+            return
+        cuentas = self._dcasa_stock_y_reservado(controlados.with_context(active_test=False).product_variant_ids)
+        for plantilla in controlados:
+            filas = [cuentas.get(v.id, (0.0, 0.0)) for v in plantilla.product_variant_ids]
+            stock = sum(f[0] for f in filas)
+            apartado = sum(f[1] for f in filas)
+            plantilla.dcasa_apartado = apartado
+            plantilla.dcasa_libre = stock - apartado
+
     @api.depends('is_storable', 'product_variant_ids.active', 'product_variant_ids.stock_quant_ids.quantity',
                  'product_variant_ids.stock_quant_ids.location_id.usage')
     def _compute_dcasa_stock(self):
@@ -83,7 +117,8 @@ class ProductTemplate(models.Model):
 
         Cada fila: ``id``, ``nombre`` (solo lo que la distingue: «Queen», «King, Negro»), ``codigo``, ``barras``,
         ``precio`` (el de la variante, con el extra de su medida), ``stock`` (lo mismo que suma ``dcasa_stock``: todas
-        las bodegas, sin el filtro de la pantalla) y, para quien ve inventario, ``a_la_mano`` y ``previsto`` como las
+        las bodegas, sin el filtro de la pantalla), ``apartado`` (lo reservado para pedidos confirmados) y ``libre``
+        (stock − apartado) y, para quien ve inventario, ``a_la_mano`` y ``previsto`` como las
         columnas de Odoo. Las variantes en el orden de la tienda (``orden_de_variante``: Twin, Full, Queen, King), no
         por código. Todo de una vez para el conjunto: una lectura de existencias y una de cantidades de Odoo, sin
         importar cuántos productos sean.
@@ -92,11 +127,7 @@ class ProductTemplate(models.Model):
         if not con_variantes:
             return {}
         variantes = con_variantes.product_variant_ids
-        stock = {
-            producto.id: cantidad
-            for producto, cantidad in self.env['stock.quant'].sudo()._read_group(
-                [('product_id', 'in', variantes.ids), ('location_id.usage', '=', 'internal')],
-                ['product_id'], ['quantity:sum'])}
+        cuentas = self._dcasa_stock_y_reservado(variantes)
         # «A la mano» y «Previsto» como los calcula Odoo (con el almacén de la pantalla, si lo hay), de una vez para
         # todas las variantes; solo para quien ve esas columnas (grupo de inventario).
         ve_inventario = self.env.user.has_group('stock.group_stock_user')
@@ -114,8 +145,10 @@ class ProductTemplate(models.Model):
                     'codigo': variante.default_code or '',
                     'barras': variante.barcode or '',
                     'precio': variante.lst_price,
-                    'stock': stock.get(variante.id, 0.0),
+                    'stock': cuentas.get(variante.id, (0.0, 0.0))[0],
+                    'apartado': cuentas.get(variante.id, (0.0, 0.0))[1],
                 }
+                fila['libre'] = fila['stock'] - fila['apartado']
                 if variante.id in cantidades:
                     fila['a_la_mano'] = cantidades[variante.id]['qty_available']
                     fila['previsto'] = cantidades[variante.id]['virtual_available']

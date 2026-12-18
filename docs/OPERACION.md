@@ -1384,5 +1384,24 @@ aparece igual en la lista.
 rojo los que vencen hoy o mañana; filtros «Vencen en 2 días o menos», «De la tienda web», «Hechos a mano», «Mis
 apartados».
 
+**Ver lo apartado (pedido del dueño, 2026-12-18).** Un pedido confirmado (apartado, con abono o una venta por
+entregar) **reserva** lo que hay en bodega. La lista de Productos trae dos columnas, **«Apartado»** (lo reservado) y
+**«Libre para vender»** (Stock − Apartado; en rojo si es negativo, en naranja si es cero), por producto y, con el
+interruptor «Existencias: Por variante», por cada medida o color (en el celular: «9 en stock · 2 apartado»). Lo que se
+confirmó **sin existencias** no se puede reservar y no sale como apartado: lo dice «Previsto». Al anular o vencer el
+pedido vuelve a quedar libre. Brian lo dice en `ver_existencias_por_variante` (`apartado` y `libre`, solo si hay algo
+apartado). Código: `dcasa_apartado` y `dcasa_libre` en `dcasa_catalogo/models/product.py`; pruebas:
+`dcasa_catalogo/tests/test_apartado_libre.py`.
+
+**Lo apartado no se vende (decisión del dueño, 2026-12-18: «en todo, absolutamente en todo»).** Si un producto tiene algo
+apartado, a otro cliente solo se le vende lo libre (`dcasa_catalogo/models/apartados.py`):
+* **Tienda web:** sin nada libre sale «Agotado»; el carrito no agrega más de lo libre y antes de pagar se revisa otra vez.
+* **Confirmar un pedido** (panel, Brian, Juan, la Zona): no se confirma y dice «Productos no disponibles por estar
+  apartados» con lo que se pide, lo libre y lo apartado. Al cotizar sale el mismo aviso en la línea, sin bloquear.
+* **Factura suelta** (sin pedido): no se publica. La factura de un pedido ya confirmado sí (ya tiene lo suyo reservado).
+* **Nunca se frena** un pedido que ya trae un pago en marcha o hecho (la pasarela confirma después de cobrar).
+* Sin nada apartado todo sigue como antes: el catálogo vende «sin existencias» (`allow_out_of_stock_order`, existencias sin
+  confirmar). Para vender lo apartado hay que liberar el apartado (anular o cambiar ese pedido).
+
 Pendiente (no construido): el botón «Apartar» del cliente en la ficha del producto con abonos (porcentaje mínimo, plazo y
 qué pasa con los abonos si vence: lo define la dueña con el abogado; `docs/auditoria/ronda5/pagos-y-apartados.md`).
