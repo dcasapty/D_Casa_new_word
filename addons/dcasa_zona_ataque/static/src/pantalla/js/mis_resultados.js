@@ -41,6 +41,16 @@ export class ZaMisResultados extends Component {
         return !!this.datos?.es_persona;
     }
 
+    /** Gerencia o un administrador que no trabaja la cola: ve las cifras de TODA la Zona (pedido del dueño, 2026-12-18). */
+    get deTodas() {
+        return !!this.datos?.de_todas;
+    }
+
+    /** El texto en primera persona para quien trabaja la cola; el de toda la Zona para Gerencia. */
+    decir(mio, deTodas) {
+        return this.deTodas ? deTodas : mio;
+    }
+
     get reglas() {
         return this.datos?.comision?.reglas || {};
     }

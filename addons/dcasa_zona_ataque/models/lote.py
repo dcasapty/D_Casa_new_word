@@ -43,6 +43,9 @@ ORIGENES_DEL_LOTE = [('sofia', 'Lo armó Sofía'), ('persona', 'Lo pidió la per
 # Quién escribió el mensaje de un renglón (la etiqueta discreta de la vista previa).
 TEXTOS_DE = [('plantilla', 'Plantilla de respaldo'), ('ia', 'Escrito por IA'), ('persona', 'Lo editaste tú')]
 # Límites del algoritmo (no son cifras de negocio): una lista no crece sin fin y una aprobación no se come la petición.
+# Decisión del dueño (2026-12-18): el envío masivo diario («Lote por aprobar») queda APAGADO por completo. Se vuelve a
+# encender solo poniendo este parámetro del sistema en «1» (Ajustes › Técnico › Parámetros del sistema).
+PARAM_ENVIO_MASIVO = 'dcasa_zona_ataque.envio_masivo_encendido'
 MAX_LINEAS_POR_LOTE = 300
 MAX_CASOS_A_MIRAR = 3000
 CASOS_POR_TANDA_DE_REVISION = 50

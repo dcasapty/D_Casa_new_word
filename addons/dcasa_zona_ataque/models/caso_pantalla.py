@@ -69,6 +69,16 @@ class ZaCasoPantalla(models.Model):
             nombres.append(nombre)
         return sorted(nombres)
 
+    @api.private
+    @api.model
+    def _za_funciones_de_la_pantalla(self):
+        """Las del servidor, menos el envío masivo («Lote») cuando está apagado: así la pantalla no muestra ni el botón
+        ni el aviso «Lote por aprobar» (decisión del dueño, 2026-12-18)."""
+        nombres = self._za_funciones_del_servidor()
+        if hasattr(self, '_za_envio_masivo_encendido') and not self._za_envio_masivo_encendido():
+            nombres = [n for n in nombres if not n.startswith('za_lote_')]
+        return nombres
+
     @api.model
     def za_estado(self):
         """El botón rojo y, para la pantalla, qué funciones trae este servidor y a qué hora sugiere programar."""
@@ -76,7 +86,7 @@ class ZaCasoPantalla(models.Model):
         horario = self.env['dcasa.juan.ajustes'].obtener().horario()
         sugerido = proxima_apertura(horario, fields.Datetime.now())
         datos.update({
-            'funciones': self._za_funciones_del_servidor(),
+            'funciones': self._za_funciones_de_la_pantalla(),
             'programar_sugerido': H.a_iso(sugerido) if sugerido else None,
             'horario_texto': horario.texto(),
         })

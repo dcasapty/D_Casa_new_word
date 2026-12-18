@@ -19,6 +19,16 @@ class SofiaLote(models.AbstractModel):
     @api.model
     def _despues_de_la_manana(self, corrida):
         super()._despues_de_la_manana(corrida)
+        Caso = self.env['dcasa.za.caso']
+        if not Caso._za_envio_masivo_encendido():
+            # Apagado (decisión del dueño, 2026-12-18): no se arma nada y las listas en borrador que quedaron se
+            # descartan, para que ninguna espere aprobación.
+            viejas = self.env['dcasa.za.lote'].sudo().search([('estado', '=', 'borrador')])
+            if viejas:
+                viejas.linea_ids.filtered(lambda lin: lin.estado == 'borrador').write({'estado': 'quitada'})
+                viejas.write({'estado': 'descartado'})
+                _logger.info('Zona de Ataque: envío masivo apagado; se descartaron %s listas en borrador.', len(viejas))
+            return
         lotes = self.env['dcasa.za.lote'].sudo()._armar(origen='sofia', corrida=corrida)
         for lote in lotes:
             _logger.info('Zona de Ataque: Sofía armó la lista del envío masivo %s (%s clientes).', lote.id,

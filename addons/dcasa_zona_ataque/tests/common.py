@@ -72,6 +72,8 @@ class ZaCase(SofiaQrCase):
                                  groups='base.group_user,dcasa_base.group_caja')
         cls.vendedora.name = 'Hillary Gómez'
         cls.za = cls.env['dcasa.za.ajustes'].obtener()
+        # El envío masivo está apagado de fábrica (decisión del dueño, 2026-12-18); sus pruebas lo encienden aquí.
+        cls.env['ir.config_parameter'].sudo().set_param('dcasa_zona_ataque.envio_masivo_encendido', '1')
 
     def setUp(self):
         super().setUp()
