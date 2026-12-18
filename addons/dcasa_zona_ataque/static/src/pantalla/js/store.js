@@ -56,6 +56,8 @@ export class ZaStore {
         this.total = 0;
         this.hayMas = false;
         this.filtro = null;
+        // El buscador de la cola (nombre o últimos números del celular): vacío = la cola de siempre.
+        this.busqueda = "";
         this.conteos = {};
         this.usuario = null;
         // El botón rojo y lo que el servidor trae (``za_estado``)
@@ -170,7 +172,7 @@ export class ZaStore {
         try {
             const [estado, cola] = await Promise.all([
                 this.orm.call(MODELO, "za_estado", []),
-                this.orm.call(MODELO, "za_cola", [], { filtro: this.filtro, limite: PAGINA }),
+                this.orm.call(MODELO, "za_cola", [], this.pedidoDeCola({ limite: PAGINA })),
             ]);
             this.estado = { ...this.estado, ...estado };
             this.aplicarCola(cola);
@@ -286,7 +288,7 @@ export class ZaStore {
         this.cargandoCola = true;
         this.errorCola = null;
         try {
-            const datos = await this.orm.call(MODELO, "za_cola", [], { filtro: this.filtro, limite: PAGINA });
+            const datos = await this.orm.call(MODELO, "za_cola", [], this.pedidoDeCola({ limite: PAGINA }));
             if (version === this.version) {
                 this.aplicarCola(datos);
                 this.sinConexion = false;
@@ -300,6 +302,26 @@ export class ZaStore {
                 this.cargandoCola = false;
             }
         }
+    }
+
+    /** Lo que se le pide a ``za_cola``: el filtro, la página y, si hay, lo que se buscó. */
+    pedidoDeCola(pagina) {
+        const pedido = { filtro: this.filtro, ...pagina };
+        if (this.busqueda.trim()) {
+            pedido.texto = this.busqueda.trim();
+        }
+        return pedido;
+    }
+
+    /** El buscador: guarda el texto y vuelve a pedir la cola (o la de siempre, si se borró). */
+    async buscar(texto) {
+        this.pestana = "clientes";
+        const nuevo = (texto || "").trim();
+        if (nuevo === this.busqueda.trim()) {
+            return;
+        }
+        this.busqueda = nuevo;
+        await this.cargarCola();
     }
 
     async elegirFiltro(clave) {
@@ -320,9 +342,9 @@ export class ZaStore {
         this.cargandoMas = true;
         this.errorMas = null;
         try {
-            const datos = await this.orm.call(MODELO, "za_cola", [], {
-                filtro: this.filtro, limite: PAGINA, offset: this.casos.length,
-            });
+            const datos = await this.orm.call(MODELO, "za_cola", [], this.pedidoDeCola({
+                limite: PAGINA, offset: this.casos.length,
+            }));
             if (version === this.version) {
                 const vistos = new Set(this.casos.map((c) => c.id));
                 this.casos = [...this.casos, ...datos.casos.filter((c) => !vistos.has(c.id))];
@@ -346,7 +368,7 @@ export class ZaStore {
         const version = this.version;
         try {
             const limite = Math.min(MAXIMO_DE_COLA, Math.max(PAGINA, this.casos.length));
-            const datos = await this.orm.silent.call(MODELO, "za_cola", [], { filtro: this.filtro, limite, offset: 0 });
+            const datos = await this.orm.silent.call(MODELO, "za_cola", [], this.pedidoDeCola({ limite, offset: 0 }));
             if (version === this.version) {
                 this.aplicarCola(datos, true);
                 this.sinConexion = false;

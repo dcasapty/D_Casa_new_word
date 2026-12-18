@@ -18,6 +18,7 @@ from odoo import models
 from odoo.addons.dcasa_brian.models.registro import BrianError
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.addons.dcasa_conversaciones.models.mensaje import CLAVE_SISTEMA
+from odoo.exceptions import UserError
 from odoo.tests import BaseCase, tagged
 
 from ..models import herramientas_za_novedades as N
@@ -567,3 +568,40 @@ class TestBuscarEnLaCola(NovedadesCase):
         self.assertEqual(estado_de_los_casos, self.foto_de_los_casos())
         self.assertFalse(self.envios())
         self.assertEqual(self.jose.sudo().atiende, 'espera')   # no toma el turno ni cambia quién lo tiene
+
+
+@tagged('post_install', '-at_install')
+class TestBuscadorDeLaPantalla(NovedadesCase):
+    """El buscador de la cola en la pantalla (pedido del dueño, 2026-12-18): «la Zona no puede buscar clientes,
+    pierde el hilo». Usa las mismas reglas que ``buscar_en_la_cola``."""
+
+    def setUp(self):
+        super().setUp()
+        self.jose = self.sin_chat('José Pérez Aguirre', '61009721', temperatura=CRM.TIBIO)
+        self.mariana = self.sin_chat('Mariana Díaz', '61009722', temperatura=CRM.TIBIO)
+        self.ana = self.sin_chat('Ana Lorena Pérez', '61009723', temperatura=CRM.TIBIO)
+
+    def cola(self, **kwargs):
+        return self.Caso.with_user(self.persona).za_cola(**{'filtro': 'todos', **kwargs})
+
+    def test_por_nombre_y_por_los_ultimos_numeros(self):
+        self.assertEqual([c['id'] for c in self.cola(texto='JOSÉ')['casos']], [self.jose.id])
+        self.assertEqual([c['id'] for c in self.cola(texto='+507 6100-9722')['casos']], [self.mariana.id])
+        self.assertEqual([c['id'] for c in self.cola(texto='ana')['casos']], [self.ana.id, self.mariana.id],
+                         'primero el que abre la palabra')
+        self.assertEqual(self.cola(texto='ana')['texto'], 'ana')
+
+    def test_los_filtros_y_sus_conteos_valen_dentro_de_lo_encontrado(self):
+        datos = self.cola(texto='perez')
+        self.assertEqual(datos['total'], 2)
+        self.assertEqual(datos['conteos']['todos'], 2)
+
+    def test_vacio_es_la_cola_de_siempre(self):
+        sin = self.cola()
+        self.assertEqual(self.cola(texto='  ')['total'], sin['total'])
+        self.assertEqual(self.cola(texto='')['texto'], '')
+
+    def test_muy_corto_lo_dice_y_nadie_es_lista_vacia(self):
+        with self.assertRaisesRegex(UserError, 'al menos'):
+            self.cola(texto='a')
+        self.assertEqual(self.cola(texto='Zzz Nadie')['casos'], [])

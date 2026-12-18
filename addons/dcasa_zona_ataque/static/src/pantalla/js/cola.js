@@ -3,12 +3,14 @@
  * la vista y el resto en «Más ▾») y las tarjetas de tres líneas de cada cliente (primero los que acaban de contestar,
  * luego por puntuación: el orden lo da el servidor y aquí no se cambia). Rediseño de Avalon, 2026-12-14.
  */
-import { Component, useEnv, useState } from "@odoo/owl";
+import { Component, onWillUnmount, useEnv, useState } from "@odoo/owl";
 import {
     FILTROS, FILTROS_A_LA_VISTA, FILTROS_DEL_TABLERO, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso, ventanaDe,
 } from "./formato";
 
 const FILTRO = Object.fromEntries(FILTROS.map((f) => [f.clave, f]));
+/** Espera tras la última tecla antes de buscar (como el buscador de productos de «Cerrar venta»). */
+const ESPERA_DE_BUSQUEDA = 350;
 
 export class ZaTarjeta extends Component {
     static template = "dcasa_zona_ataque.Tarjeta";
@@ -97,7 +99,9 @@ export class ZaCola extends Component {
 
     setup() {
         this.za = useState(useEnv().za);
-        this.state = useState({ mas: false });
+        this.state = useState({ mas: false, texto: this.za.busqueda || "" });
+        this.esperaDeBusqueda = null;
+        onWillUnmount(() => clearTimeout(this.esperaDeBusqueda));
         this.filtrosALaVista = FILTROS_A_LA_VISTA.map((clave) => FILTRO[clave]);
         this.filtrosEnMas = FILTROS.filter((f) => !FILTROS_A_LA_VISTA.includes(f.clave));
     }
@@ -105,6 +109,34 @@ export class ZaCola extends Component {
     /** ¿El filtro elegido es uno de los de «Más ▾»? Entonces el botón «Más» lleva su nombre y queda marcado. */
     get activoEnMas() {
         return !!this.za.filtro && !FILTROS_A_LA_VISTA.includes(this.za.filtro);
+    }
+
+    /** El buscador (pedido del dueño, 2026-12-18): nombre o últimos números del celular, como en Conversaciones. */
+    alEscribirBusqueda(ev) {
+        this.state.texto = ev.target.value;
+        clearTimeout(this.esperaDeBusqueda);
+        const texto = this.state.texto;
+        const listo = texto.trim().length === 0 || texto.replace(/\D/g, "").length >= 4 || /\p{L}{2}/u.test(texto);
+        if (!listo) {
+            return;
+        }
+        this.esperaDeBusqueda = setTimeout(() => this.za.buscar(texto), ESPERA_DE_BUSQUEDA);
+    }
+
+    alTeclearBusqueda(ev) {
+        if (ev.key === "Enter") {
+            clearTimeout(this.esperaDeBusqueda);
+            this.za.buscar(this.state.texto);
+        } else if (ev.key === "Escape" && this.state.texto) {
+            ev.stopPropagation();
+            this.limpiarBusqueda();
+        }
+    }
+
+    limpiarBusqueda() {
+        clearTimeout(this.esperaDeBusqueda);
+        this.state.texto = "";
+        this.za.buscar("");
     }
 
     alternarMas() {
@@ -158,6 +190,12 @@ export class ZaCola extends Component {
     /** Lo que dice la lista cuando no hay nadie (amable, y distinto según el filtro). */
     get textoVacio() {
         const clave = this.za.filtro;
+        if (this.za.busqueda) {
+            return {
+                titulo: `Nadie coincide con «${this.za.busqueda}»`,
+                texto: "Solo busca entre los clientes de la Zona que siguen abiertos, por el nombre o por los ÚLTIMOS números del celular. Prueba con «Todos» o borra la búsqueda.",
+            };
+        }
         if (clave === "mios") {
             return { titulo: "Por ahora, todo al día", texto: "No tienes clientes esperándote. Buen trabajo. Mira «Todos» o «Libres» por si alguno quedó sin dueño." };
         }
