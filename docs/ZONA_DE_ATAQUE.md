@@ -1379,3 +1379,59 @@ La firma con que se saluda («soy Hillary de D'CASA») no cambia el pedido: no s
 
 Sin cotizaciones en el periodo sale 0; el porcentaje sale «—» (no hay con qué comparar: nunca un «0 %» que engañe). La
 persona de la Zona solo ve las suyas; un agente de IA no ve resultados.
+
+## La caja de escribir con las herramientas de Conversaciones y «🚚 Envío» (2026-12-18)
+
+La dueña: «enviar cotizaciones, guardar respuestas rápidas, enviar fotos, la varita mágica de escribir… todo lo que una
+persona en conversaciones puede hacer», y «la calculadora… con un clic… buscar un lugar y poder calcular el envío… sin
+salir de la zona… enviar el precio del envío». Código: `models/caja_api.py`, `static/src/pantalla/js/caja_herramientas.js`
+(con su `xml/` y `scss/`); pruebas: `tests/test_caja_herramientas.py` y `tests/test_caja_herramientas_navegador.py`;
+capturas: [capturas/zona_caja_herramientas.png](capturas/zona_caja_herramientas.png) y
+[capturas/zona_caja_envio.png](capturas/zona_caja_envio.png).
+
+**Qué hay en la caja.** Arriba del texto: «Respuesta» o «Nota interna» y la barra con «Rápidas», «Adjuntar», «Foto del
+catálogo», «Cotización PDF» y «🚚 Envío». «Sugerir» con sus tres tonos y «Programar» siguen como estaban.
+
+* **Respuestas rápidas.** Son las MISMAS de Conversaciones (`dcasa.respuesta.rapida`, una sola lista para todo el
+  equipo). Se eligen con el botón o escribiendo «/» al principio de la caja (flechas, Enter o Tab, Esc). El texto se arma
+  con el nombre del cliente y los datos de la tienda y queda en la caja: sale solo con «Enviar». «Guardar lo escrito como
+  respuesta rápida» aparece solo para quien puede crearlas en Conversaciones (Gerencia de ventas); la persona de la Zona
+  las usa pero no las crea, igual que una vendedora.
+* **Adjuntar.** Fotos (JPG, PNG, WebP, GIF), PDF, Word, Excel y texto, hasta 10 MB y 5 por mensaje (lo mismo que
+  Conversaciones; el servidor mira el contenido, no solo el nombre). También se sueltan sobre el chat o se pegan en la
+  caja. Se suben al elegirlos (`za_subir_adjunto`) y salen con «Enviar». Un mensaje puede ser solo el archivo, salvo el
+  primer mensaje a un cliente, que lleva texto (el saludo). Lo que se sube y nunca sale se borra solo a las 48 horas.
+* **Foto del catálogo** y **Cotización PDF**, directo: la foto con su pie (nombre, precio + ITBMS, medidas, enlace) y el
+  PDF de la cotización abierta del cliente, por los mismos caminos de «Cerrar venta» (`za_enviar_foto_catalogo`,
+  `za_enviar_cotizacion`).
+* **Citar.** Cada mensaje del cliente trae «Citar»: queda arriba de la caja y sale como respuesta a ese mensaje
+  (`za_enviar(…, responde_a=…)`). Funciona por el QR y por el WhatsApp oficial (el mismo campo que usa Conversaciones;
+  si el canal no sabe el id del mensaje, sale sin la cita). Una cita del chat que no es por donde sale el mensaje se
+  quita sola: el mensaje sale igual.
+* **Nota interna y menciones** (`za_nota`). Nunca sale al cliente. Queda en el chat del QR, en la ficha del cliente y en
+  el libro de la Zona; «@Nombre» le avisa a la compañera (del equipo de ventas) como en Conversaciones. Va solo en el chat
+  del QR porque el WhatsApp oficial lo ve la vendedora de antes, que no se entera de la Zona: sin chat del QR la nota
+  queda en el libro y no se puede mencionar. Una nota se guarda aunque la Zona esté en pausa (no le escribe a nadie).
+
+**«🚚 Envío».** Abre la calculadora al lado del chat (donde se abre «Cerrar venta»). Se busca el lugar como lo dice el
+cliente (`za_envio_buscar`, el buscador de la calculadora de envíos); al elegirlo, el servidor da el precio del motor
+(`dcasa_envios/motor`), le suma el ITBMS del producto del transportista si lo lleva (el mismo de «Agregar envío») y arma
+el texto: «El envío a <lugar> cuesta $X con ITBMS.» (`za_envio_precio`). La pantalla nunca calcula ni manda un monto.
+
+* «Mandar el precio al cliente» (`za_enviar_envio`): el servidor vuelve a calcular y lo manda por `_za_mandar`. La
+  guardia de salida deja pasar ESE monto y solo ese: viaja en el contexto como objeto (`MontosDelEnvio`), así que por
+  RPC nadie le cuela otro.
+* «Agregar a la cotización» (`za_envio_a_la_cotizacion`): lo mismo que el envío de «Cerrar venta» (`_za_poner_envio`,
+  con su promoción) sobre la cotización que armó la Zona. Sin cotización de la Zona, dice que se arme primero en
+  «Cerrar venta».
+* Sin la tarifa aprobada por Gerencia no hay precio. Un lugar «por revisar», que se cotiza aparte o con un gemelo de
+  otro precio no da precio (las mismas reglas que Juan).
+
+**La regla de oro.** Todo lo que lee el cliente sale por los caminos de la Zona: el texto, la cita y los archivos por
+`za_enviar` (`_za_enviar`), y la foto, la cotización y el precio del envío por `_za_mandar`. Con todos los frenos: el
+botón rojo, el caso cerrado, «No contactar», el equipo, el candado de turno, la ventana de 24 horas del oficial o el QR
+(`_za_oficial_para_escribir`), la guardia de salida (un mensaje que es solo un archivo no tiene texto que revisar, pero
+pasa igual por los frenos del caso) y el doble clic (un archivo que ya salió no sale otra vez). Subir un archivo y pedir
+el texto de una respuesta rápida también se frenan con la pausa y con «No contactar»: no tiene sentido preparar algo que
+no va a salir. Ningún endpoint de Conversaciones se usa para mandar: las vendedoras siguen sin escribir en un chat de la
+Zona.
