@@ -21,6 +21,7 @@ from . import test_agentes_za
 from . import test_agentes_za_conversaciones
 from . import test_comision
 from . import test_resultados
+from . import test_resultados_cotizaciones
 from . import test_telegram_zona
 from . import test_permisos_medicion
 from . import test_herramientas_za

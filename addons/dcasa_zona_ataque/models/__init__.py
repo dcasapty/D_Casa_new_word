@@ -26,6 +26,7 @@ from . import herramientas_za_cierre
 # FINAL: la pieza de cierre define el gancho ``_al_cerrarse_la_venta`` y resultados_caso lo extiende con super().
 from . import sale_order_medicion, atribucion, comision_version, comision_libro, comision_calculo, telegram_zona
 from . import atribucion_move, atribucion_web, resultados_ajustes, resultados_caso, resultados, resultados_api
+from . import resultados_cotizaciones
 # Las entradas y envíos especiales (docs/ZONA_DE_ATAQUE.md, «Envíos masivos»): cliente propio, tres versiones del
 # mensaje, ráfaga con límite por hora, la lista que arma Sofía y el pase de los clientes de la web sin chat.
 from . import rafaga_reglas, plantilla, rafaga_cupo, rafaga_tanda, lote, sugerencias, rafaga, lote_api

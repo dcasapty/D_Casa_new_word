@@ -121,6 +121,64 @@
                         <p t-else="" class="o_zr_vacio" t-esc="d.antes_vs_con.motivo"/>
                     </section>
 
+                    <!-- Cotizaciones de la Zona (2026-12-18): las que armó la Zona en el periodo, en qué quedaron y de quién son -->
+                    <section class="o_zr_seccion" data-seccion="cotizaciones_zona" aria-labelledby="o_zr_t_cotizaciones" t-if="d.cotizaciones_zona">
+                        <t t-set="cz" t-value="d.cotizaciones_zona"/>
+                        <h2 class="o_zr_titulo_seccion" id="o_zr_t_cotizaciones">Cotizaciones de la Zona</h2>
+                        <ul class="o_zr_cot_cifras" aria-label="En qué quedaron las cotizaciones de la Zona">
+                            <li data-cubeta="cotizaciones">
+                                <span class="o_zr_cot_nombre">Armó y mandó</span>
+                                <strong class="o_zr_cot_n" t-esc="cz.cotizaciones.cuantas"/>
+                                <span class="o_zr_cot_monto" t-esc="dinero(cz.cotizaciones.monto)"/>
+                            </li>
+                            <li data-cubeta="pagadas" class="o_zr_cot_pagadas">
+                                <span class="o_zr_cot_nombre">Pagadas</span>
+                                <strong class="o_zr_cot_n" t-esc="cz.pagadas.cuantas"/>
+                                <span class="o_zr_cot_monto" t-esc="dinero(cz.pagadas.monto)"/>
+                                <span class="o_zr_cot_pct"><t t-esc="porcentaje(cz.pagadas.pct)"/> se pagó</span>
+                            </li>
+                            <li data-cubeta="abiertas">
+                                <span class="o_zr_cot_nombre">Siguen abiertas</span>
+                                <strong class="o_zr_cot_n" t-esc="cz.abiertas.cuantas"/>
+                                <span class="o_zr_cot_monto" t-esc="dinero(cz.abiertas.monto)"/>
+                            </li>
+                            <li data-cubeta="vencidas">
+                                <span class="o_zr_cot_nombre">Vencidas o canceladas</span>
+                                <strong class="o_zr_cot_n" t-esc="cz.vencidas.cuantas"/>
+                                <span class="o_zr_cot_monto" t-esc="dinero(cz.vencidas.monto)"/>
+                            </li>
+                            <li data-cubeta="confirmadas_sin_pagar">
+                                <span class="o_zr_cot_nombre">Confirmadas, falta pagar</span>
+                                <strong class="o_zr_cot_n" t-esc="cz.confirmadas_sin_pagar.cuantas"/>
+                                <span class="o_zr_cot_monto" t-esc="dinero(cz.confirmadas_sin_pagar.monto)"/>
+                            </li>
+                        </ul>
+                        <div class="o_zr_tabla_caja" t-if="cz.por_persona.length">
+                            <table class="o_zr_tabla o_zr_tabla_fija o_zr_tabla_cotizaciones">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Persona</th><th scope="col">Cotizaciones</th><th scope="col">Pagadas</th>
+                                        <th scope="col">Se pagó</th><th scope="col">Abiertas</th><th scope="col">Vencidas o canceladas</th>
+                                        <th scope="col">Confirmadas, falta pagar</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="cz.por_persona" t-as="p" t-key="p.usuario ? p.usuario.id : 0" t-att-data-persona="p.usuario ? p.usuario.id : 0">
+                                        <th scope="row" t-esc="p.usuario ? p.usuario.nombre : 'Sin persona'"/>
+                                        <td data-label="Cotizaciones"><t t-esc="p.cotizaciones.cuantas"/> · <t t-esc="dinero(p.cotizaciones.monto)"/></td>
+                                        <td data-label="Pagadas"><t t-esc="p.pagadas.cuantas"/> · <t t-esc="dinero(p.pagadas.monto)"/></td>
+                                        <td data-label="Se pagó" t-esc="porcentaje(p.pagadas.pct)"/>
+                                        <td data-label="Abiertas" t-esc="p.abiertas.cuantas"/>
+                                        <td data-label="Vencidas o canceladas" t-esc="p.vencidas.cuantas"/>
+                                        <td data-label="Confirmadas, falta pagar" t-esc="p.confirmadas_sin_pagar.cuantas"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="o_zr_vacio" t-else="">La Zona no armó cotizaciones en este periodo.</p>
+                        <p class="o_zr_ayuda" t-esc="cz.texto"/>
+                    </section>
+
                     <!-- El embudo -->
                     <section class="o_zr_seccion" data-seccion="embudo" aria-labelledby="o_zr_t_embudo">
                         <h2 class="o_zr_titulo_seccion" id="o_zr_t_embudo">El camino de los clientes que entraron</h2>

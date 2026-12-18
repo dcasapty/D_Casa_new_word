@@ -63,6 +63,19 @@
                     </article>
                 </section>
 
+                <!-- Mis cotizaciones: las que armé en la Zona en estos días y en qué quedaron (solo las mías) -->
+                <section t-if="datos.cotizaciones_zona" class="o_za_mr_seccion o_za_mr_cotizaciones" aria-label="Mis cotizaciones">
+                    <h3>Mis cotizaciones</h3>
+                    <ul class="o_za_mr_cifras">
+                        <li data-cubeta="cotizaciones"><strong t-esc="datos.cotizaciones_zona.cotizaciones.cuantas"/> <span>armaste y mandaste · <t t-esc="dolares(datos.cotizaciones_zona.cotizaciones.monto)"/></span></li>
+                        <li data-cubeta="pagadas" class="o_za_mr_pendiente"><strong t-esc="datos.cotizaciones_zona.pagadas.cuantas"/> <span>pagadas · <t t-esc="dolares(datos.cotizaciones_zona.pagadas.monto)"/> · <t t-esc="porcentaje(datos.cotizaciones_zona.pagadas.pct)"/> se pagó</span></li>
+                        <li data-cubeta="abiertas"><strong t-esc="datos.cotizaciones_zona.abiertas.cuantas"/> <span>siguen abiertas · <t t-esc="dolares(datos.cotizaciones_zona.abiertas.monto)"/></span></li>
+                        <li data-cubeta="vencidas"><strong t-esc="datos.cotizaciones_zona.vencidas.cuantas"/> <span>vencidas o canceladas · <t t-esc="dolares(datos.cotizaciones_zona.vencidas.monto)"/></span></li>
+                        <li data-cubeta="confirmadas_sin_pagar"><strong t-esc="datos.cotizaciones_zona.confirmadas_sin_pagar.cuantas"/> <span>confirmadas, falta pagar · <t t-esc="dolares(datos.cotizaciones_zona.confirmadas_sin_pagar.monto)"/></span></li>
+                    </ul>
+                    <p class="o_za_ayuda">Las que armaste en la Zona en estos días (sin ITBMS). Si las armó un agente para un cliente tuyo, también cuentan aquí.</p>
+                </section>
+
                 <!-- Mi comisión, en tiempo real -->
                 <section class="o_za_mr_seccion o_za_mr_comision" aria-label="Mi comisión">
                     <h3>Mi comisión</h3>
