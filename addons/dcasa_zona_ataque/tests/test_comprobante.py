@@ -65,6 +65,32 @@ class ComprobanteCase(CierreCase):
 @freeze_time(AHORA)
 class TestMandarElComprobanteACaja(ComprobanteCase):
 
+    def test_sin_decir_como_se_entrega_no_va_a_caja(self):
+        """Plan pago → chofer (2026-12-18): sin envío ni «Retira en la tienda», Bodega la dejaría «Sin definir»."""
+        metodo = self.env['dcasa.za.caso']._za_metodo_retiro()
+        if not metodo:
+            self.skipTest('Sin un método «Retiro en tienda» no se exige (la persona no tendría cómo escogerlo).')
+        _partner, _conv, _lead, caso = self.caso_de_persona()
+        orden = self.confirmada(self.cotizada(caso, retiro=False))
+        self.za.za_enviar(caso.id, SALUDO)
+        mensaje = self.del_cliente_con_comprobante(caso)
+        with self.assertRaisesRegex(UserError, 'di cómo se entrega'):
+            self.za.za_enviar_comprobante_a_caja(caso.id, mensaje.id, orden.id)
+        self.assertFalse(self.Comprobante.search([('orden_id', '=', orden.id)]))
+        orden.sudo().carrier_id = metodo
+        self.assertTrue(self.a_caja(caso, mensaje, orden))
+
+    def test_retira_en_la_tienda_desde_cerrar_venta(self):
+        if not self.env['dcasa.za.caso']._za_metodo_retiro():
+            self.skipTest('Sin un método «Retiro en tienda» no hay botón que probar.')
+        _partner, _conv, _lead, caso = self.caso_de_persona()
+        orden = self.cotizada(caso, retiro=False)
+        datos = self.por_el_mcp(self.persona).za_cotizar(caso.id, self.lineas(self.cama), envio={'retiro': True},
+                                                         orden_id=orden.id)
+        self.assertTrue(datos['retiro'])
+        self.assertEqual(datos['envio']['estado'], 'retiro')
+        self.assertFalse(self.env['dcasa.za.caso']._za_falta_como_se_entrega(orden))
+
     def test_la_persona_lo_manda_a_caja_y_marca_el_pago_de_la_zona(self):
         caso, orden, factura, mensaje = self.preparar()
         antes = self.env['dcasa.za.caso'].browse(caso.id).etapa

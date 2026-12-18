@@ -230,6 +230,28 @@ class ZaCasoCotizacion(models.Model):
     # La cotización como se la devolvemos a quien la arma
     # ------------------------------------------------------------------
 
+    @api.model
+    def _za_metodo_retiro(self):
+        """El método de entrega de «Retiro en tienda» (``dcasa_es_retiro``, de Bodega), o vacío si no hay."""
+        Carrier = self.env['delivery.carrier'].sudo()
+        if 'dcasa_es_retiro' not in Carrier._fields:
+            return Carrier
+        return Carrier.search([('dcasa_es_retiro', '=', True)], order='sequence, id', limit=1)
+
+    @api.model
+    def _za_es_retiro(self, orden):
+        metodo = orden.sudo().carrier_id
+        return bool(metodo and 'dcasa_es_retiro' in metodo._fields and metodo.dcasa_es_retiro)
+
+    @api.model
+    def _za_falta_como_se_entrega(self, orden):
+        """¿Falta decir si va a domicilio o si retira? Sí cuando no tiene envío ni método de entrega. Solo se exige si
+        hay un método de retiro (si no, la persona no tendría cómo escogerlo)."""
+        orden = orden.sudo()
+        if orden.carrier_id or any(linea._dcasa_es_envio() for linea in orden.order_line):
+            return False
+        return bool(self._za_metodo_retiro())
+
     def _za_cotizacion_como_dict(self, orden, avisos=None, envio=None):
         """La cotización con lo que dice el PDF (precios «+ ITBMS», lo mismo que dice Juan) y lo que necesita quien la
         arma: ids, cantidades, descuento y existencias. ``avisos``: lo que hay que mirar; ``envio``: lo que pasó con
@@ -259,6 +281,7 @@ class ZaCasoCotizacion(models.Model):
             'subtotal': datos['subtotal'], 'subtotal_texto': datos['subtotal_texto'], 'itbms': datos['itbms'],
             'itbms_texto': datos['itbms_texto'], 'total': datos['total'], 'total_texto': datos['total_texto'],
             'envio': envio, 'avisos': avisos, 'reenviar': orden.state == 'sent',
+            'retiro': self._za_es_retiro(orden), 'hay_retiro': bool(self._za_metodo_retiro()),
             'descuento_max_pct': self.env['dcasa.za.ajustes'].obtener().descuento_maximo(),
         }
 
@@ -280,7 +303,8 @@ class ZaCasoCotizacion(models.Model):
         if nota is not None and not isinstance(nota, str):
             raise UserError(self.env._('La nota tiene que ser texto.'))
         if envio is not None and not isinstance(envio, dict):
-            raise UserError(self.env._('«envio» es {"lugar": "Villa Lucre"}, {"lugar_id": 5} o {"quitar": true}.'))
+            raise UserError(self.env._('«envio» es {"lugar": "Villa Lucre"}, {"lugar_id": 5}, {"retiro": true} o '
+                                       '{"quitar": true}.'))
         tope = self.env['dcasa.za.ajustes'].obtener().descuento_maximo()
         pedidas = self._za_validar_lineas(lineas, tope)
         caso = self._za_caso_para(caso_id, bloquear=True)
@@ -336,6 +360,20 @@ class ZaCasoCotizacion(models.Model):
             if envio.get('quitar'):
                 orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
                 return {'estado': 'quitado', 'agregado': False}
+            if envio.get('retiro'):
+                # «Retira en la tienda» (plan pago → chofer, 2026-12-18): sin envío y con el método de retiro, así
+                # Bodega lo pone en «Para retirar en tienda» y no le cae a un chofer.
+                metodo = self._za_metodo_retiro()
+                if not metodo:
+                    raise UserError(self.env._(
+                        'No hay un método de entrega de «Retiro en tienda». Pídele a Gerencia que marque uno en '
+                        'Inventario › Configuración › Métodos de entrega («Es retiro en la tienda»).'))
+                orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
+                orden.carrier_id = metodo
+                return {'estado': 'retiro', 'agregado': False, 'retiro': True,
+                        'frase': self.env._('Retira en la tienda: no lleva envío.')}
+            if self._za_es_retiro(orden):
+                orden.carrier_id = False   # ahora va a domicilio: el envío de abajo lo dice
             if not self.env['dcasa.envio.tarifa'].sudo()._estado_publico()['aprobada']:
                 return {'estado': 'en_revision', 'agregado': False, 'frase': self.env._(
                     'La tarifa de envíos todavía no está aprobada por Gerencia: no hay precio de envío todavía.')}

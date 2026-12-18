@@ -212,11 +212,17 @@ class BrianHerramientasCatalogo(models.AbstractModel):
                 fila['existencias_total'] = c.cantidad(sum(v['stock'] for v in variantes))
                 fila['variantes'] = [{'variante': v['nombre'], 'codigo': v['codigo'],
                                       'existencias': c.cantidad(v['stock'])} for v in variantes]
+                # Apartado y libre para vender (2026-12-18): solo si algo está apartado, para no llenar la respuesta.
+                if any(v['apartado'] for v in variantes):
+                    for salida, v in zip(fila['variantes'], variantes, strict=True):
+                        salida.update({'apartado': c.cantidad(v['apartado']), 'libre': c.cantidad(v['libre'])})
                 fila['sin_existencias'] = [v['nombre'] for v in variantes if v['stock'] <= 0]
             filas.append(fila)
         return {'encontrados': encontrados, 'mostrados': len(filas), 'productos': filas,
                 'como_se_cuenta': 'Unidades en todas las bodegas, como la columna Stock de Productos; la suma de las '
-                                  'variantes es el total del producto.'}
+                                  'variantes es el total del producto. «apartado» es lo reservado para pedidos '
+                                  'confirmados (apartados y abonos) y «libre» lo que se le puede vender a otro '
+                                  'cliente.'}
 
     @herramienta(
         nombre='existencias_bajas',

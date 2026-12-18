@@ -1691,6 +1691,9 @@
      "texto": "Debajo del producto sale cada medida o color con su código, su precio y lo que hay, en la columna Stock (en rojo si es negativo, en naranja si no queda). En el celular, en la tarjeta del producto."
     },
     {
+     "texto": "Las columnas «Apartado» y «Libre para vender» dicen cuánto está reservado para pedidos ya confirmados (apartados y abonos) y cuánto le puedes vender a otro cliente. Salen por producto y por cada medida; en el celular, «apartado» va al lado de lo que hay."
+    },
+    {
      "texto": "Si manejas el inventario y tienes a la vista las columnas «A la mano» y «Previsto», también salen por cada medida."
     },
     {
@@ -1702,6 +1705,10 @@
    "palabras": [
     "variantes",
     "por variante",
+    "apartado",
+    "apartados",
+    "libre para vender",
+    "reservado",
     "medidas",
     "tamaños",
     "stock por medida",
@@ -4852,6 +4859,26 @@
     "nuevo cliente de la zona",
     "consiguio por su cuenta",
     "ficha marcada"
+   ]
+  },
+  {
+   "id": "zona-ataque-entregas",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver en qué paso va la entrega de tus ventas (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque, en la pestaña «Entregas», ves tus ventas de la Zona de los últimos días y en qué paso va cada una: si Caja tiene que validar el pago, si falta el pago completo, si falta decir si va a domicilio o retira, si Bodega lo está alistando, si ya está esperando que un chofer lo tome, si va en camino (y con quién) o si ya se entregó. Arriba sale lo que todavía pide algo. Si una venta no dice cómo se entrega, ahí mismo tocas «Retira en la tienda».",
+   "nota": "Solo la persona de la Zona (ve las ventas de sus clientes) y Gerencia (ve todas). No muestra dinero ni la dirección del cliente. Antes de mandar un comprobante a Caja hay que decir cómo se entrega: en «Cerrar venta», cotiza el envío o toca «Retira en la tienda».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "entregas de la zona",
+    "estado de la entrega",
+    "esperando chofer",
+    "en camino",
+    "retira en la tienda",
+    "envio o retiro",
+    "trazabilidad"
    ]
   },
   {

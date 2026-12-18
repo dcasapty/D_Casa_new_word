@@ -14,6 +14,16 @@
                 </button>
             </section>
 
+            <!-- El buscador (pedido del dueño, 2026-12-18): nombre o últimos números del celular. -->
+            <div class="o_za_buscador" role="search">
+                <i class="fa fa-search o_za_buscador_icono" aria-hidden="true"/>
+                <input type="search" class="form-control o_za_buscador_campo" t-att-value="state.texto"
+                       placeholder="Buscar cliente: nombre o celular" aria-label="Buscar un cliente de la Zona por nombre o celular"
+                       autocomplete="off" t-on-input="alEscribirBusqueda" t-on-keydown="alTeclearBusqueda"/>
+                <button t-if="state.texto" type="button" class="btn o_za_buscador_borrar" aria-label="Borrar la búsqueda"
+                        title="Borrar la búsqueda" t-on-click="limpiarBusqueda"><i class="fa fa-times" aria-hidden="true"/></button>
+            </div>
+
             <!-- Una fila de filtros: los que más se usan a la vista y el resto en «Más ▾» (rediseño del 2026-12-14). -->
             <div class="o_za_filtros" role="group" aria-label="Filtrar los clientes" t-on-keydown="alTeclear">
                 <div class="o_za_chips">
