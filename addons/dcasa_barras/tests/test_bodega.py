@@ -47,7 +47,9 @@ class TestBodegaLista(BodegaCommon):
         self.assertEqual(tarjetas[self.entrega_envio.id]['como_texto'], 'Envío a domicilio')
 
     def test_estado_en_palabras_sencillas(self):
-        _pedido, parcial = self.venta(self.cliente_sin, [(self.mesa, 9)])   # hay 5 (4 tras las otras ventas)
+        # Un producto con 1 en bodega y nada apartado: se puede vender 3 (lo apartado para otros sí no se vende).
+        escaso = self.producto('Zzbanco de prueba', 'ZZT-BANCO-9', unidades=1)
+        _pedido, parcial = self.venta(self.cliente_sin, [(escaso, 3)])
         tarjetas = self.tarjetas()
         self.assertEqual(tarjetas[self.entrega_envio.id]['estado'], 'lista')
         self.assertEqual(tarjetas[self.entrega_envio.id]['estado_texto'], 'Lista para salir')

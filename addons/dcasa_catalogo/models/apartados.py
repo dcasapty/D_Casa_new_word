@@ -119,7 +119,8 @@ class SaleOrderApartados(models.Model):
         # Lo que ya trae un pago en marcha o hecho (la pasarela confirma después de cobrar) no se frena: un pago nunca
         # falla por esto; el carrito se revisó antes de pagar.
         for orden in self:
-            if not orden.transaction_ids.filtered(lambda t: t.state in ('pending', 'authorized', 'done')):
+            # Solo se lee el estado del pago (la vendedora no ve las transacciones); no se escribe nada con sudo.
+            if not orden.sudo().transaction_ids.filtered(lambda t: t.state in ('pending', 'authorized', 'done')):
                 faltan = self.env['product.product']._dcasa_falta_por_apartado(_pedidas_de(orden.order_line))
                 if faltan:
                     raise UserError(self.env['product.product']._dcasa_texto_apartados(faltan))

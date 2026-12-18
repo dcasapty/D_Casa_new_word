@@ -147,6 +147,18 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
         otra.action_confirm()
         self.assertEqual(otra.state, 'sale')
 
+    def test_la_vendedora_confirma_y_tambien_la_frena(self):
+        """La vendedora no ve los pagos del pedido: la revisión no puede fallar por permisos (la atrapó el CI)."""
+        vendedora = new_test_user(self.env, login='vende_confirma_ap',
+                                  groups='sales_team.group_sale_salesman_all_leads,stock.group_stock_user')
+        queen = self.v['Zzqueen ap']
+        self.pedido((queen, 4))
+        bien = self.borrador((queen, 1), user_id=vendedora.id).with_user(vendedora)
+        bien.action_confirm()
+        self.assertEqual(bien.state, 'sale')
+        with self.assertRaisesRegex(UserError, 'no disponibles por estar apartados'):
+            self.borrador((queen, 1), user_id=vendedora.id).with_user(vendedora).action_confirm()
+
     def test_sin_nada_apartado_todo_sigue_como_antes(self):
         """Sin existencias confirmadas (Twin en cero) y sin apartados: se vende como siempre."""
         orden = self.borrador((self.v['Zztwin ap'], 2))

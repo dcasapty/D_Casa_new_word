@@ -111,6 +111,8 @@ class TestEntregasDelInicio(EntregasDelInicioCommon):
         """Por la fecha prometida al cliente o, si no hay, la programada; y solo las cinco primeras."""
         ahora = fields.Datetime.now()
         pagadas = self.entrega_pagada
+        # Seis ventas más de la mesa: que haya en bodega (lo apartado para otros pedidos no se vende).
+        self.Quant._update_available_quantity(self.mesa, self.bodega, 6)
         for dias in (9, 2, 6, 4, 8, 1):
             _pedido, entrega = self.venta(self.cliente_envio, [(self.mesa, 1)])
             entrega.scheduled_date = ahora - timedelta(days=dias)

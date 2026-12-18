@@ -255,7 +255,12 @@ LISTA_BLANCA = {
     # --- dcasa_catalogo -----------------------------------------------------------------
     ('dcasa_catalogo', 'sale.order', 'action_dcasa_whatsapp'): SIN_SUDO,
     ('dcasa_catalogo', 'sale.order', 'action_confirm'):
-        OVERRIDE + ' Solo agrega que un combo sin sus piezas no se confirma; corre como el usuario, sin sudo().',
+        OVERRIDE + ' Solo agrega que un combo sin sus piezas no se confirma y que lo apartado para otros pedidos no se '
+                   'vende (2026-12-18); corre como el usuario. Con sudo() solo LEE el estado de los pagos del pedido '
+                   'y las existencias; no escribe nada.',
+    ('dcasa_catalogo', 'account.move', 'action_post'):
+        OVERRIDE + ' Solo agrega que una factura suelta (sin pedido) no se publica si se lleva lo apartado para otros '
+                   'pedidos (2026-12-18); corre como el usuario. Con sudo() solo LEE las existencias; no escribe nada.',
     # Combos cama + colchón que se arman en la venta (2026-10-22): el panel «Armar combo» corre como el usuario, sin
     # sudo: check_access('read'/'write') de la cotización ANTES de leer o escribir (la vendedora, solo lo suyo), y las
     # líneas se crean con el ORM (tope de descuento incluido). Solo lee productos a la venta.
