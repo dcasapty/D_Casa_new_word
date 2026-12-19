@@ -1382,7 +1382,7 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_proponer_comprobante'):
         ZONA_API + ' Solo deja la propuesta («cuadra» o «no cuadra»); no valida ni registra ningún pago.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_comprobantes'):
-        ZONA_API + ' Solo lee: la lista SIN imagen ni texto del cliente.',
+        ZONA_API + ' Solo lee: la lista SIN imagen ni texto del cliente (con caso_id, solo la de ese caso).',
     # --- La franja del pedido (rediseño de Hillary, 2026-12-19) -------------------------------------------------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_franja_pedido'):
         ZONA_API + ' Solo lee: el paso del pago (lo dice Caja o la pasarela; la Zona nunca lo declara) y el de Bodega.',
@@ -1966,6 +1966,12 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente); la venta tiene que ser del cliente del '
                    'caso; exige asignar (exigir_asignador) ANTES del sudo y manda al chofer lo listo y pagado completo '
                    '(idempotente); nunca toca pagos, facturas ni inventario.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_franja_accion'):
+        ZONA_API + ' Los botones del paso «Chofer» de la franja del pedido (2026-12-19): solo la persona de la Zona y '
+                   'Gerencia (no un agente); la venta tiene que ser del cliente del caso; solo llama a lo que ya '
+                   'existe en el tablero (mandar, soltar, volver a ofrecer, mandar de nuevo: exigir_asignador; '
+                   'recibido en bodega: exigir_recibidor), con el usuario real; nunca toca pagos, facturas ni '
+                   'inventario.',
     ('dcasa_choferes', 'dcasa.za.caso', 'za_mis_entregas'):
         ZONA_API + ' «Entregas» (2026-12-18): solo la persona de la Zona y Gerencia (no un agente); solo lee en qué '
                    'paso va cada venta de la Zona (la persona, las de sus casos; Gerencia, todas), sin dinero ni '

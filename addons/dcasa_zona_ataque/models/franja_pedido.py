@@ -8,7 +8,10 @@
     de la web: ``_za_pago_confirmado``) o ``rechazado`` (con el motivo de Caja). **La Zona nunca valida pagos.**
   - ``bodega``: ``espera`` (sin pago), ``avisada`` (cuándo y si fue automático), ``salio`` (la salida de bodega se
     hizo) o ``por_avisar``.
-  - El paso del chofer lo pinta la función «Mandar al chofer» de ``dcasa_choferes`` (``za_chofer_estado``).
+  - ``chofer``: SIEMPRE viene (los 3 pasos se ven siempre, boceto de Hillary). Sin pago, ``espera`` («espera el
+    pago», en gris). Con el pago, lo dice ``_za_franja_chofer``: aquí solo «listo para salir»; ``dcasa_choferes`` lo
+    hereda con el estado de la entrega del chofer (con quién va, «Se devolvió», reprogramada…) y sus botones.
+  - ``siguiente``: qué hacer ahora, en palabras sencillas (p. ej. con el pago rechazado: «Pídele otro comprobante»).
 
 * ``za_avisar_a_bodega(caso_id, orden_id)`` → deja una nota en la salida de bodega del pedido para que alisten lo
   vendido (a Gerencia y a la jefatura de Inventario) y un asiento en el libro. No toca el inventario ni el pago. Solo
@@ -70,6 +73,31 @@ class ZaCasoFranjaPedido(models.Model):
     def _za_salidas(self, orden):
         return orden.sudo().picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
 
+    @api.private
+    def _za_cuando_se_pago(self, orden, comprobante):
+        """Cuándo quedó pagada (UTC): la hora en que Caja validó el comprobante o la de la transacción en línea."""
+        self.ensure_one()
+        if comprobante and comprobante.estado == 'validado' and comprobante.resuelto_en:
+            return comprobante.resuelto_en
+        orden = orden.sudo()
+        hechas = orden.transaction_ids.filtered(lambda t: t.state == 'done')
+        momentos = [t.last_state_change or t.create_date for t in hechas if t.last_state_change or t.create_date]
+        # Un cobro que Caja registró en la factura (sin comprobante de la Zona): cuando lo registró.
+        for factura in orden.invoice_ids.filtered(lambda f: f.move_type == 'out_invoice' and f.state == 'posted'):
+            momentos += [p.create_date for p in factura._get_reconciled_payments() if p.create_date]
+        return max(momentos) if momentos else None
+
+    @api.private
+    def _za_franja_chofer(self, orden, pagado, bodega):
+        """El paso del chofer de la franja. Sin pago, espera (en gris). Con el pago, «listo para salir»; el módulo de
+        los choferes lo hereda con lo que de verdad pasa con la entrega y sus botones (``dcasa_choferes``)."""
+        self.ensure_one()
+        if not pagado:
+            return {'estado': 'espera', 'texto': self.env._('Chofer'), 'detalle': self.env._('espera el pago'),
+                    'acciones': [], 'avisos': []}
+        return {'estado': 'lista', 'texto': self.env._('Chofer'), 'detalle': self.env._('listo para salir'),
+                'acciones': [], 'avisos': []}
+
     @api.model
     def za_franja_pedido(self, caso_id):
         self._za_quien()
@@ -78,19 +106,25 @@ class ZaCasoFranjaPedido(models.Model):
         if not orden:
             return None
         pagado = caso._za_pago_confirmado(orden)
+        siguiente = ''
         if pagado:
+            en_linea = comprobante.estado != 'validado' and bool(
+                orden.sudo().transaction_ids.filtered(lambda t: t.state == 'done'))
             pago = {'estado': 'pagado', 'texto': self.env._('Pagado'),
-                    'detalle': self.env._('por Caja') if comprobante.estado == 'validado' else self.env._('confirmado'),
-                    'cuando': _iso(comprobante.resuelto_en) if comprobante.estado == 'validado' else None}
+                    'detalle': self.env._('en línea') if en_linea else self.env._('Caja'),
+                    'cuando': _iso(caso._za_cuando_se_pago(orden, comprobante))}
         elif comprobante.estado == 'rechazado':
             pago = {'estado': 'rechazado', 'texto': self.env._('Rechazado'),
                     'detalle': comprobante.motivo_rechazo or '', 'cuando': _iso(comprobante.resuelto_en)}
+            siguiente = self.env._('Caja lo rechazó: pídele al cliente otro comprobante (o que te diga cómo pagó) y '
+                                   'mándalo a Caja otra vez.')
         else:
             pago = {'estado': 'por_validar', 'texto': self.env._('Por validar'),
                     'detalle': self.env._('en Caja') if comprobante else '',
                     'cuando': _iso(comprobante.enviado_en)}
         if not pagado:
-            bodega = {'estado': 'espera', 'texto': self.env._('espera el pago')}
+            bodega = {'estado': 'espera', 'texto': self.env._('Bodega'), 'detalle': self.env._('espera el pago'),
+                      'puede_avisar': False}
         else:
             salidas = caso._za_salidas(orden)
             aviso = caso._za_bodega_avisada(orden)
@@ -102,9 +136,12 @@ class ZaCasoFranjaPedido(models.Model):
                           else aviso.usuario_id.name or '',
                           'cuando': _iso(aviso.cuando)}
             else:
-                bodega = {'estado': 'por_avisar', 'texto': self.env._('Por avisar')}
+                bodega = {'estado': 'por_avisar', 'texto': self.env._('Bodega'),
+                          'detalle': self.env._('sin avisar todavía')}
             bodega['puede_avisar'] = bool(salidas) and bodega['estado'] != 'salio'
-        return {'orden': {'id': orden.id, 'numero': orden.name}, 'pago': pago, 'bodega': bodega}
+        chofer = caso._za_franja_chofer(orden, pagado, bodega)
+        return {'orden': {'id': orden.id, 'numero': orden.name}, 'pago': pago, 'bodega': bodega, 'chofer': chofer,
+                'siguiente': siguiente}
 
     # ------------------------------------------------------------------
     # Avisar a Bodega

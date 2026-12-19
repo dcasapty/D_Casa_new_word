@@ -320,6 +320,11 @@ export class ZaDetalle extends Component {
         return (this.za.estado.funciones || []).includes("za_franja_pedido");
     }
 
+    /** Cambia cuando se manda un comprobante o Caja lo resuelve: la franja se recarga sin volver a montarse. */
+    get senalDeComprobantes() {
+        return (this.state.comprobantes || []).map((c) => c.id + ":" + c.estado).join(",");
+    }
+
     get tarjeta() {
         return this.state.tarjeta;
     }
@@ -683,7 +688,8 @@ export class ZaDetalle extends Component {
             return;
         }
         try {
-            const r = await this.orm.silent.call(MODELO, "za_comprobantes", ["todos", 100]);
+            // Los de ESTE cliente (no los últimos 100 de todo el sistema: con más, los de un caso viejo se perdían).
+            const r = await this.orm.silent.call(MODELO, "za_comprobantes", ["todos", 100, this.props.casoId]);
             if (version === this.vCarga) {
                 this.state.comprobantes = r.comprobantes.filter((c) => c.caso_id === this.props.casoId);
             }

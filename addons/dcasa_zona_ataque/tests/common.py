@@ -25,7 +25,8 @@ ESPERA_DE_FABRICA = (R.HORAS_DEL_PRIMER_SEGUIMIENTO, R.HORAS_DEL_SEGUNDO_SEGUIMI
 
 
 def guardia_que_deja_pasar(texto, canal='whatsapp_qr', precios_ok=None, *, autor=None, zona=None,
-                           precios_producto=None, existencias_ok=None, disponibilidad_ok=None):
+                           precios_producto=None, existencias_ok=None, disponibilidad_ok=None, emojis_ok=None,
+                           modo=None):
     """La guardia de salida de Juan (``dcasa.juan.cliente.revisar_texto``), simulada: deja pasar el texto tal cual."""
     return {'ok': True, 'texto': texto, 'quitado': [], 'avisos': [], 'causa': None}
 

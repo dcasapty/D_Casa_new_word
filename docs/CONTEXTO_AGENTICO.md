@@ -2999,3 +2999,22 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - **Todo lo que decide «¿es una ficha?» con `commercial_partner_id == p`** se confunde con un contacto que es su propia
   ficha comercial: se agregó `not p.parent_id` (Google) y `_dcasa_titular()` (Socios). Buscar ese patrón antes de cambiar
   quién es la ficha comercial de algo.
+## Lo que enseñó la franja del pedido y la paridad de frenos (2026-12-19)
+
+- **Una persona en la Zona = una vendedora en Conversaciones.** Los frenos de más (guardia que quita oraciones, falla
+  cerrado si el Worker se cae, «ya compró» al contestar) son **solo para los agentes de IA**. La llave que lo decide
+  (`ESCRITO_A_MANO`, `models/conversacion.py`) es un **objeto** en el contexto, puesto solo por `za_enviar`: una llave
+  booleana la fabrica cualquiera por RPC. Solo vale al CONTESTAR a quien escribió; ráfaga, lote, primer mensaje,
+  insistir sin respuesta y material de cierre no la llevan.
+- **`/odoo/revisar` con `modo: "avisar"`** no quita oraciones a una persona (salvo `QUITAR_SIEMPRE`: datos de pago
+  ajenos, pedir clave o tarjeta, enlaces ajenos, secretos del cliente) y devuelve `a_revisar`. Sin `autor: "persona"`
+  el Worker lo ignora: un Worker viejo o un agente siguen en el modo estricto (nunca más flojo por error).
+- **`emojis_ok: true`** conserva los emojis sin la llave `zona` (lo usan las herramientas de Conversaciones del MCP). El
+  mensaje a Steven Saez perdió los emojis por esto: era la voz del bot, no una regla de Meta.
+- Los mocks de `revisar_texto` en las pruebas tienen que aceptar `**kw`: cada extra nuevo de la guardia rompe los que
+  tienen la firma cerrada (y la guardia, al recibir un `TypeError`, falla cerrado y la prueba ve «no se envió»).
+- **La franja corre con `sudo`**: el permiso de un botón (`puede_asignar`, `puede_recibir`) se pregunta con
+  `self.env(su=False)`; con el `sudo` cualquiera vería «Recibido en bodega».
+- **Comprobantes por caso**, no «los últimos N del sistema» filtrados en el navegador: con más de N, lo viejo
+  desaparece sin error.
+

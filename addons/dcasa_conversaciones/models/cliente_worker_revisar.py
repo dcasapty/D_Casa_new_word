@@ -78,6 +78,17 @@ def _dato_de_contacto(valor):
     return digitos if 7 <= len(digitos) <= MAX_LARGO_DATO else ''
 
 
+def _emojis_y_modo(emojis_ok, modo, autor):
+    """Los dos extras del 2026-12-19: ``emojis_ok`` (solo ``True`` viaja) y ``modo: 'avisar'`` (solo con una persona:
+    a un agente nunca se le avisa en vez de quitar)."""
+    extras = {}
+    if emojis_ok is True:
+        extras['emojis_ok'] = True
+    if modo == 'avisar' and autor == 'persona':
+        extras['modo'] = 'avisar'
+    return extras
+
+
 class JuanClienteRevisar(models.AbstractModel):
     _inherit = 'dcasa.juan.cliente'
 
@@ -88,7 +99,7 @@ class JuanClienteRevisar(models.AbstractModel):
     @api.private
     @api.model
     def revisar_texto(self, texto, canal='whatsapp_qr', precios_ok=None, *, autor=None, zona=None,
-                      precios_producto=None, existencias_ok=None, disponibilidad_ok=None):
+                      precios_producto=None, existencias_ok=None, disponibilidad_ok=None, emojis_ok=None, modo=None):
         """Pasa un texto por la guardia de salida de Juan. Devuelve SIEMPRE
         ``{'ok': bool, 'texto': str, 'quitado': [..], 'avisos': [..], 'causa': str|None}``.
 
@@ -107,10 +118,16 @@ class JuanClienteRevisar(models.AbstractModel):
         ``existencias_ok`` (unidades que dijo la herramienta de existencias; solo valen con ``zona``) y
         ``disponibilidad_ok`` (etiquetas de existencias que Odoo respalda, como ``['pocas']``: sin ella, «quedan pocas»
         se quita).
+
+        Desde el 2026-12-19 (paridad con Conversaciones, pedido del dueño): ``emojis_ok=True`` conserva los emojis sin
+        la llave ``zona`` (las herramientas de Conversaciones del MCP); ``modo='avisar'`` (SOLO con ``autor='persona'``)
+        no le quita oraciones a una persona: el texto sale como lo escribió y lo dudoso vuelve en ``a_revisar`` (y en
+        ``avisos``); solo se quita lo que protege el dinero y los datos del cliente. Con un Worker que todavía no sabe
+        de estos campos, la revisión sigue estricta (nunca más floja). ``a_revisar`` solo viene si trae algo.
         """
         try:
             return self._revisar_texto(texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok,
-                                       disponibilidad_ok)
+                                       disponibilidad_ok, emojis_ok=emojis_ok, modo=modo)
         except Exception as error:   # una guardia que se cae no deja pasar nada
             _logger.warning('Juan: la revisión de un texto falló por dentro (%s): no se envía.', type(error).__name__)
             return self._revision_fallida()
@@ -148,7 +165,7 @@ class JuanClienteRevisar(models.AbstractModel):
 
     @api.model
     def _revisar_texto(self, texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok,
-                       disponibilidad_ok=None):
+                       disponibilidad_ok=None, emojis_ok=None, modo=None):
         texto = texto if isinstance(texto, str) else ''
         if not texto.strip():
             return {'ok': True, 'texto': '', 'quitado': [], 'avisos': [], 'causa': None}
@@ -158,6 +175,7 @@ class JuanClienteRevisar(models.AbstractModel):
                  'datos_ok': self._datos_de_la_empresa()}
         if autor in ('persona', 'agente'):
             datos['autor'] = autor
+        datos.update(_emojis_y_modo(emojis_ok, modo, autor))
         if isinstance(zona, dict):
             datos['zona'] = zona
         if precios_producto is not None:
@@ -184,13 +202,17 @@ class JuanClienteRevisar(models.AbstractModel):
         limpio = cuerpo.get('texto')
         quitado = _lista_de_textos(cuerpo.get('quitado'))
         avisos = _lista_de_textos(cuerpo.get('avisos'))
-        if not isinstance(limpio, str) or quitado is None or avisos is None:
+        a_revisar = _lista_de_textos(cuerpo.get('a_revisar'))
+        if not isinstance(limpio, str) or quitado is None or avisos is None or a_revisar is None:
             _logger.warning('Juan: el Worker contestó algo que no se entiende a /odoo/revisar: no se envía.')
             return self._revision_fallida()
         if not limpio.strip():
             # La guardia lo quitó todo (el Worker contesta ok con texto vacío): no queda nada que enviar.
             return self._revision_fallida(quitado, avisos, causa=CAUSA_REVISION)
-        return {'ok': True, 'texto': limpio, 'quitado': quitado, 'avisos': avisos, 'causa': None}
+        revision = {'ok': True, 'texto': limpio, 'quitado': quitado, 'avisos': avisos, 'causa': None}
+        if a_revisar:
+            revision['a_revisar'] = a_revisar
+        return revision
 
     # ------------------------------------------------------------------
     # Tres versiones del mensaje

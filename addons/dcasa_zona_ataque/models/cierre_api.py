@@ -27,7 +27,8 @@ clic, reintento del MCP) no sale dos veces. Los errores son ``UserError`` o ``Ac
 * ``za_enviar_comprobante_a_caja(caso_id, mensaje_id, orden_id, forma=None)`` — el comprobante que mandó el cliente a
   Caja (solo la persona o Gerencia). Marca el pedido como «pago de la Zona».
 * ``za_proponer_comprobante(comprobante_id, cuadra, nota=None)`` — la propuesta del agente (no valida nada).
-* ``za_comprobantes(estado='pendiente', limite=50)`` — la lista, SIN imagen. Solo Caja valida o rechaza (la bandeja
+* ``za_comprobantes(estado='pendiente', limite=50, caso_id=None)`` — la lista, SIN imagen (``caso_id``: solo los de ese
+  cliente). Solo Caja valida o rechaza (la bandeja
   del menú).
 * ``za_cerrar_venta(caso_id, orden_id)`` — devuelve a mano la venta al panel de ventas cuando ya tiene un pago
   confirmado que no pasó por el flujo de la Zona.
@@ -587,13 +588,18 @@ class ZaCasoCierre(models.Model):
         return {'comprobante': comprobante._como_dict()}
 
     @api.model
-    def za_comprobantes(self, estado='pendiente', limite=50):
-        """Los comprobantes mandados a Caja (sin imagen ni texto del cliente): cuáles esperan y qué dijo Caja."""
+    def za_comprobantes(self, estado='pendiente', limite=50, caso_id=None):
+        """Los comprobantes mandados a Caja (sin imagen ni texto del cliente): cuáles esperan y qué dijo Caja.
+        ``caso_id`` (la ficha de un cliente, 2026-12-19): solo los de ESE caso, con el mismo permiso de verlo que el
+        resto de la ficha. Antes la pantalla pedía los últimos 100 de todo el sistema y filtraba en el navegador: con
+        más de 100, los de un caso viejo dejaban de verse y volvía a salir «Mandar a Caja» (bug E6)."""
         self._za_quien()
         if estado != 'todos' and estado not in dict(ESTADOS_DE_COMPROBANTE):
             raise UserError(self.env._('«estado» es uno de estos: todos, %s.', ', '.join(dict(ESTADOS_DE_COMPROBANTE))))
         limite = _entero(limite, 'limite', minimo=1, maximo=MAX_COMPROBANTES)
         dominio = [] if estado == 'todos' else [('estado', '=', estado)]
+        if caso_id is not None:
+            dominio.append(('caso_id', '=', self._za_caso_para(caso_id, abierto=False).id))
         filas = self.env['dcasa.za.comprobante'].sudo().search(dominio, limit=limite)
         return {'comprobantes': [fila._como_dict() for fila in filas], 'estado': estado}
 

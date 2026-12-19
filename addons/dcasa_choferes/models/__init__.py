@@ -10,3 +10,5 @@ from . import correo_en_camino, correo_ganchos  # noqa: F401
 # El tablero de entregas (Envíos › Tablero de entregas): reprogramar, recibir en bodega lo devuelto, la foto del tablero
 # y sus ganchos en el libro y en el cron.
 from . import reprogramar, tablero, tablero_ganchos  # noqa: F401
+# El paso «Chofer» de la franja del pedido de la Zona (boceto de Hillary, 2026-12-19) y sus botones (los del tablero).
+from . import franja_zona  # noqa: F401

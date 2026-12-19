@@ -404,14 +404,17 @@ class BrianHerramientasConversacionesAgentes(models.AbstractModel):
 
     @api.model
     def _b_guardia_de_salida(self, conv, texto):
-        """El texto pasado por la guardia de salida de Juan. Falla CERRADO: si el método no existe, el Worker no
-        contesta, algo se rompe o la guardia quita todo, ``BrianError`` y no sale nada."""
+        """El texto pasado por la guardia de salida de Juan, con sus emojis (``emojis_ok``). Falla CERRADO: si el
+        método no existe, el Worker no contesta, algo se rompe o la guardia quita todo, ``BrianError`` y no sale
+        nada (aquí escribe un agente: sus frenos no cambian)."""
         revisar = getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None)
         if not callable(revisar):
             raise BrianError('No pude revisar el texto antes de enviarlo (la guardia de salida no está disponible): '
                              'no se envió nada. Avísale a Gerencia.')
         try:
-            revision = revisar(texto, conv.canal)
+            # Los emojis se quedan (el dueño, 2026-12-19: «son válidos también los emojis aquí»; Meta no los prohíbe);
+            # los signos dobles y el formato de documento se siguen arreglando; lo demás de la guardia sigue igual.
+            revision = revisar(texto, conv.canal, emojis_ok=True)
         except Exception:   # noqa: BLE001 — una guardia que se rompe no deja pasar nada
             revision = None
         if not isinstance(revision, dict) or revision.get('ok') is not True \

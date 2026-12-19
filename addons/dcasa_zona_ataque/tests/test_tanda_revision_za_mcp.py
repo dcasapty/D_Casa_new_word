@@ -202,10 +202,16 @@ class TestLasHerramientasSeFrenanComoLaApi(McpDeLaZonaCase):
         self.igual(caso, chat, programar_para=luego)
 
     def test_la_guardia_que_no_pudo_revisar(self):
+        """2026-12-19 (paridad con Conversaciones): lo que una PERSONA contesta a mano sale aunque la guardia no
+        conteste; las tres puertas de un agente siguen frenadas (falla cerrado)."""
         _p, _o, _l, caso, chat = self.caso_con_chat('Guardia Igual', '61031104')
         self.guardia.side_effect = lambda *a, **k: {'ok': False, 'texto': '', 'quitado': [], 'avisos': [],
                                                     'causa': 'no_se_pudo_revisar'}
-        self.igual(caso, chat)
+        for puerta, dicen in self.por_las_herramientas(caso, chat).items():
+            self.assertIn('guardia', dicen, puerta)
+        self.assertFalse(self.envios(), 'ningún agente mandó nada')
+        if chat.sudo().ultimo_mensaje_cliente:
+            self.assertTrue(self.Caso.with_user(self.persona2).za_enviar(caso.id, TEXTO)['enviado'])
 
     def test_la_hora_programada_en_el_pasado_y_el_texto_vacio_o_larguisimo(self):
         _p, _o, _l, caso, chat = self.caso_con_chat('Texto Igual', '61031105')
