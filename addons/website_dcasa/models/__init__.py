@@ -23,3 +23,4 @@ from . import seo
 from . import seo_ajustes
 from . import analitica_eventos
 from . import coordinar_entrega
+from . import compra_sin_cuenta

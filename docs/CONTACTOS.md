@@ -22,14 +22,37 @@ igual.
 * **El chat.** Cuando alguien escribe por WhatsApp, Juan busca su ficha por la llave del teléfono (el celular de
   Socios, el teléfono de la ficha o el del contacto de trabajo del equipo); si existe, la usa; si no, la crea. Dos
   mensajes a la vez de un número nuevo no crean dos fichas (la conversación de cada número es única en la base).
-* **La tienda.** Quien compra **sin cuenta** con un celular, correo o RUC que ya son de una ficha **no** entra en esa
-  ficha: un dato escrito en la tienda no prueba quién es la persona. Antes (hasta el 2026-10-17) su dirección se colgaba
-  de esa ficha por la ruta del pago exprés, y Odoo le enseñaba en el checkout las direcciones, teléfonos y correos de
-  esa persona, le dejaba editarlas y le ponía la compra en su «Mi cuenta» (revisión independiente; pruebas en
-  `website_dcasa/tests/test_privacidad_checkout.py`). El formulario normal de Odoo 19 nunca pasó por ese atajo: le
-  responde «Ese celular ya está registrado… escríbenos por WhatsApp» (sin decir de quién) y la compra no sigue.
-  **Pendiente de la dueña:** cómo compra en la web quien ya es cliente de la tienda (entrar con su cuenta, o una ficha
-  aparte que el equipo une después).
+* **La tienda.** Quien compra **sin cuenta** con un celular o un correo que ya son de una ficha **no** entra en esa
+  ficha: un dato escrito en la tienda no prueba quién es la persona (revisión del 2026-10-17; antes su dirección se
+  colgaba de la ficha y Odoo le enseñaba en el checkout las direcciones, teléfonos y correos de esa persona). Hasta el
+  2026-12-19 el checkout respondía «Ese celular ya está registrado…» y **la compra no seguía** (una clienta de WhatsApp
+  perdió así una zapatera). Ahora **la compra sigue siempre**: ver «Compra web sin cuenta» abajo.
+
+## Compra web sin cuenta (2026-12-19, `models/compra_sin_cuenta.py`)
+
+Pedido del dueño: «la gente solo quiere poner sus datos y comprar». Si quien compra sin cuenta escribe un celular (o,
+si no, un correo) que ya es de una ficha (o de una persona con cuenta de la tienda; nunca del equipo):
+
+* Lo que escribió (nombre, correo, celular, dirección, referencia) queda en un **contacto nuevo dentro de esa ficha**
+  («Otra dirección», con el aviso azul **«Compra web sin cuenta»**). El pedido, la factura (y la electrónica) y los
+  avisos usan **ese** contacto: lo escrito para esa compra, nunca lo de la ficha. Si el celular es de una ficha y el
+  correo de otra, gana la del celular (la llave) y la otra no se toca.
+* Ese contacto es **su propia ficha comercial**: no recibe la cédula de la ficha, su nombre sale solo (no «Ficha,
+  Contacto»), y desde el checkout no se ven ni se editan las direcciones, el nombre ni los puntos de la ficha. La ficha
+  **no cambia** (nada se le copia).
+* **Un celular, una persona:** sale en los contactos de la ficha, el pedido lleva una nota interna («Compra web sin
+  cuenta…») y la ficha otra en su chatter. Los **puntos** de esa compra, cuando se paga, van a la ficha del celular
+  (`_dcasa_titular`). La compra **no** sale en la Mi cuenta de la ficha (un celular mal escrito le enseñaría la compra de
+  otra persona) hasta que alguien de Ventas, después de comprobarlo, toca **«Es la misma persona»** en ese contacto:
+  pasa a ser una dirección más de la ficha.
+* En el checkout le sale una nota que no frena nada: «¿Ya compraste con nosotros?» con **«Seguir con mi compra»** y
+  «Entrar a mi cuenta» (o **«Entrar con Google»** cuando está encendido, `dcasa_google`). Nunca dice de quién es el
+  número. El visitante nunca ve ni usa puntos (`_dcasa_socio_del_carrito` exige sesión).
+* Al equipo (usuarios internos) el candado le sigue diciendo de quién es el dato, igual que siempre.
+* Si el visitante **edita** la ficha suelta que ya creó en esa compra y le pone el celular de otra, sigue el aviso de
+  antes (cambiarla de ficha a media compra no se adivina).
+* Pruebas: `website_dcasa/tests/test_compra_sin_cuenta.py`, `test_privacidad_checkout.py`,
+  `dcasa_contactos/tests/test_compra_sin_cuenta.py` y `dcasa_google/tests/test_sin_freno.py`.
 
 ## Al cotizar (etapa 3, 2026-10-16)
 

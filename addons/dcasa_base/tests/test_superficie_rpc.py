@@ -487,6 +487,12 @@ LISTA_BLANCA = {
         OVERRIDE + ' Exige base.group_system en el servidor antes de fusionar en masa; sin sudo().',
     ('dcasa_contactos', 'base.partner.merge.automatic.wizard', 'parent_migration_process_cb'):
         OVERRIDE + ' Exige base.group_system en el servidor antes de tocar los padres de los contactos; sin sudo().',
+    ('dcasa_contactos', 'res.partner', 'action_dcasa_es_la_misma_persona'):
+        'Botón «Es la misma persona» (compra web sin cuenta): exige sales_team.group_sale_salesman en el servidor '
+        'antes del sudo(); solo quita la marca de un contacto que la tiene y deja nota en las dos fichas.',
+    ('dcasa_contactos', 'res.partner', 'address_get'):
+        OVERRIDE + ' El mismo recorrido de base sin sudo(); solo no sube ni baja entre una ficha y el contacto de una '
+                   'compra web sin cuenta (devuelve ids que quien llama ya podía leer).',
     ('dcasa_contactos', 'res.users', 'create'): OVERRIDE + ' Solo crea el usuario sin el candado de su contacto.',
     ('dcasa_contactos', 'res.company', 'create'): OVERRIDE + ' Solo crea la empresa sin el candado de su contacto.',
     ('dcasa_contactos', 'res.partner', 'default_get'):

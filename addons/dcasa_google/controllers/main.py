@@ -8,7 +8,8 @@ Rutas:
 * ``GET  /mi-cuenta/google/vuelta``: Google devuelve a la persona aquí. Se cambia el ``code`` por sus datos en el
 servidor.
   Si esa cuenta de Google ya está ligada, entra; si no, va a ``vincular``.
-* ``GET  /mi-cuenta/google/vincular``: «Ya soy cliente» (celular + código) o «Soy nuevo» (crear mi cuenta).
+* ``GET  /mi-cuenta/google/vincular``: «Crear mi cuenta» (primero) o «¿Ya compraste antes?» (celular + código).
+* ``POST /mi-cuenta/google/unir``: desde «Mis datos», unir una cuenta nueva y vacía con la ficha de su celular.
 * ``POST /mi-cuenta/google/codigo`` y ``/confirmar``: el celular y el código de 6 números.
 * ``POST /mi-cuenta/google/cambiar``: el paso explícito para cambiar el Google de una ficha que ya tenía otro.
 * ``POST /mi-cuenta/google/crear``, ``/celular`` y ``/quitar``.
@@ -45,7 +46,12 @@ TEXTO_NO_SE_ENTRO = ('No pudimos entrar con tu cuenta de Google. Inténtalo otra
                      'escríbenos por WhatsApp.')
 TEXTO_CANCELO = 'No entraste con Google. Cuando quieras, vuelve a intentarlo.'
 TEXTO_CELULAR_MALO = 'Ese número de celular no parece de Panamá. Son 8 números, como 6026-1919.'
-TEXTO_PRIVACIDAD = 'Para crear tu cuenta hay que aceptar la política de privacidad.'
+TEXTO_LIGADA_POR_CORREO = ('¡Listo! Entraste con Google: tu correo ya estaba en tu cuenta de D’CASA, así que la '
+                           'ligamos. Aquí ves tus compras y tus puntos.')
+TEXTO_LIGADA_OTRO_CORREO = ('¡Listo! Tu cuenta de Google quedó ligada a tu cuenta de D’CASA. Entras con tu Google; el '
+                            'correo de tu ficha no cambia.')
+TEXTO_CELULAR_DE_OTRA_CUENTA = ('Ese celular ya está en otra cuenta de D’CASA. Si es tuyo, escríbenos por WhatsApp: '
+                                'una vendedora une tu Google con esa cuenta y tus compras y tus puntos quedan juntos.')
 
 
 def _ip():
@@ -121,7 +127,8 @@ class MiCuentaGoogle(http.Controller):
             _logger.warning('Google: se negó abrir la sesión de un usuario que no es del portal.')
             return self._render('dcasa_google.google_error', {'error': TEXTO_NO_SE_ENTRO})
         credencial = usuario._dcasa_google_llave()
-        for clave in (R.SESSION_IDENTIDAD, R.SESSION_CELULAR, R.SESSION_CAMBIO, R.SESSION_VIAJE, SESSION_SOCIO):
+        for clave in (R.SESSION_IDENTIDAD, R.SESSION_CELULAR, R.SESSION_CAMBIO, R.SESSION_VIAJE, R.SESSION_UNIR,
+                      SESSION_SOCIO):
             request.session.pop(clave, None)
         try:
             request.session.authenticate(request.env, credencial)
@@ -130,6 +137,14 @@ class MiCuentaGoogle(http.Controller):
             return self._render('dcasa_google.google_error', {'error': TEXTO_NO_SE_ENTRO})
         self._avisar(aviso, 'success')
         return request.redirect(_redirect_seguro(volver))
+
+    @staticmethod
+    def _mover_de():
+        """El usuario con sesión que está uniendo sus compras de antes (empezó en «Mis datos»), o ``None``."""
+        usuario = request.env.user
+        if usuario._is_public() or request.session.get(R.SESSION_UNIR) != usuario.id:
+            return None
+        return usuario
 
     # ------------------------------------------------------------------------
     # El viaje a Google
@@ -159,6 +174,16 @@ class MiCuentaGoogle(http.Controller):
         usuario = self._google()._usuario_por_sub(identidad['sub'])
         if usuario:
             return self._abrir_sesion(usuario, viaje['volver'], '¡Listo! Entraste con tu cuenta de Google.')
+        # Sin código cuando el correo que Google verificó es el de UNA ficha sin cuenta (el de siempre: Juan o la tienda
+        # ya lo tenían). Si algo no cuadra, sigue el camino de siempre (celular y código).
+        ficha = self._google()._ficha_del_correo_verificado(identidad)
+        if ficha:
+            try:
+                usuario = self._google()._ligar(ficha, identidad, 'google', _ip(), _agente())
+            except UserError:
+                _logger.warning('Google: no se pudo ligar por el correo verificado; sigue por «¿Ya compraste antes?».')
+            else:
+                return self._abrir_sesion(usuario, viaje['volver'], TEXTO_LIGADA_POR_CORREO)
         request.session[R.SESSION_IDENTIDAD] = dict(identidad, volver=_redirect_seguro(viaje['volver']))
         return request.redirect(f'{RUTA}/vincular')
 
@@ -214,11 +239,15 @@ class MiCuentaGoogle(http.Controller):
             return self._render('dcasa_google.google_cambiar', {
                 'identidad': identidad, 'nombre': ficha._dcasa_primer_nombre()})
         try:
-            usuario = self._google()._ligar(ficha, identidad, registro.canal, _ip(), _agente(), actor=actor)
+            usuario = self._google()._ligar(ficha, identidad, registro.canal, _ip(), _agente(), actor=actor,
+                                            mover_de=self._mover_de())
         except UserError as error:
             return self._render('dcasa_google.google_codigo', {'identidad': identidad, 'error': error.args[0]})
+        # Mismo celular, otro correo: el correo de Google es con el que entra; el de la ficha se queda como está.
+        igual = (ficha.sudo().email_normalized or '') == identidad['correo']
         return self._abrir_sesion(usuario, identidad.get('volver'),
-                                  '¡Listo! Tu cuenta de Google quedó ligada a tu cuenta de D’CASA.')
+                                  '¡Listo! Tu cuenta de Google quedó ligada a tu cuenta de D’CASA.' if igual
+                                  else TEXTO_LIGADA_OTRO_CORREO)
 
     @http.route(f'{RUTA}/cambiar', type='http', auth='public', website=True, methods=['POST'], sitemap=False)
     def cambiar(self, **kwargs):
@@ -232,7 +261,7 @@ class MiCuentaGoogle(http.Controller):
         actor = request.env['res.users'].sudo().browse(pase.get('actor') or 0).exists()
         try:
             usuario = self._google()._ligar(ficha, identidad, pase.get('canal') or '', _ip(), _agente(), actor=actor,
-                                            cambiar=True)
+                                            cambiar=True, mover_de=self._mover_de())
         except UserError as error:
             return self._render('dcasa_google.google_error', {'error': error.args[0]})
         return self._abrir_sesion(usuario, identidad.get('volver'),
@@ -240,13 +269,13 @@ class MiCuentaGoogle(http.Controller):
 
     @http.route(f'{RUTA}/crear', type='http', auth='public', website=True, methods=['POST'], sitemap=False,
                 captcha='google_crear')
-    def crear(self, acepta='', **kwargs):
+    def crear(self, **kwargs):
         identidad = self._identidad()
         if not identidad:
             return request.redirect(INICIO)
-        if not acepta:
-            return self._render('dcasa_google.google_vincular', {
-                'identidad': identidad, 'correos': self._google()._correos_activos(), 'error': TEXTO_PRIVACIDAD})
+        # Consentimiento al continuar (19 dic 2026): el botón «Crear mi cuenta» lleva debajo «Al continuar aceptas la
+        # política de privacidad y los términos», con los enlaces. Ninguna regla del repositorio pide una casilla para
+        # la cuenta de la tienda (los términos del programa Socios sí la piden, en /socios/registro, y no cambian).
         try:
             usuario = self._google()._crear_cuenta(identidad, _ip(), _agente())
         except UserError as error:
@@ -268,12 +297,39 @@ class MiCuentaGoogle(http.Controller):
         resultado = self._google()._celular_para_socio(request.env.user, celular, _ip())
         if resultado in ('ok', 'ya_tiene'):
             return request.redirect('/socios')
+        if resultado == 'ya_esta' and self._google()._cuenta_que_se_puede_dejar(request.env.user):
+            return self._unir(celular)   # su celular ya era de una ficha: se une con el código de esa ficha
         self._avisar({
-            'ya_esta': 'Ese celular ya está en D’CASA. Si es tuyo, entra con Google y toca «Ya soy cliente»: te '
-                       'mandamos un código para ligar tu cuenta.',
+            'ya_esta': TEXTO_CELULAR_DE_OTRA_CUENTA,
             'tope': 'Probaste muchas veces. Espera un rato o escríbenos por WhatsApp.',
         }.get(resultado, TEXTO_CELULAR_MALO), 'warning')
         return request.redirect(DATOS)
+
+    @http.route(f'{RUTA}/unir', type='http', auth='user', website=True, methods=['POST'], sitemap=False,
+                captcha='google_codigo')
+    def unir(self, celular='', **kwargs):
+        """«¿Ya compraste antes? Une tus compras y tus puntos» (Mis datos): quien creó su cuenta con Google escribe su
+        celular y recibe el código de la ficha de ese celular, como en «vincular». Con el código, su Google pasa a esa
+        ficha (``_ligar`` con ``mover_de``). Solo con una cuenta nueva y vacía: nunca se fusionan fichas."""
+        return self._unir(celular)
+
+    def _unir(self, celular):
+        usuario = request.env.user
+        identidad = self._google()._identidad_de_la_cuenta(usuario)
+        if not identidad or not self._google()._cuenta_que_se_puede_dejar(usuario):
+            self._avisar(TEXTO_CELULAR_DE_OTRA_CUENTA, 'warning')
+            return request.redirect(DATOS)
+        normal = R.celular_del_programa(celular)
+        if not normal:
+            self._avisar(TEXTO_CELULAR_MALO, 'warning')
+            return request.redirect(DATOS)
+        request.session[R.SESSION_IDENTIDAD] = dict(identidad, volver=INICIO)
+        request.session[R.SESSION_CELULAR] = normal
+        request.session[R.SESSION_UNIR] = usuario.id
+        self._google()._pedir_codigo(normal, identidad, _ip())
+        correos = self._google()._correos_activos()
+        return self._render('dcasa_google.google_codigo', {'identidad': identidad, 'aviso': {
+            'texto': TEXTO_CODIGO_PEDIDO if correos else TEXTO_CODIGO_DE_TIENDA, 'tipo': 'info'}})
 
     @http.route(f'{RUTA}/quitar', type='http', auth='user', website=True, methods=['POST'], sitemap=False)
     def quitar(self, **kwargs):

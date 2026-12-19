@@ -40,3 +40,4 @@ from . import test_migracion_cifras
 from . import test_seo
 from . import test_analitica_eventos
 from . import test_analitica_eventos_navegador
+from . import test_compra_sin_cuenta

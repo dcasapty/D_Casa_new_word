@@ -23,6 +23,61 @@ y PIN. **El celular y el PIN no cambian:** siguen funcionando igual para los soc
 3. Dentro de Mi cuenta ve lo mismo que quien entra con la cuenta de la tienda: compras con su estado de entrega, la factura
    (PDF), «Mis direcciones», puntos y sus datos. En **Mis datos › Tu acceso** puede **ligar** o **quitar** su Google.
 
+## Menos freno (19 dic 2026)
+
+Pedido del dueño: «que puedan ingresar de forma fácil y segura con su cuenta de Google» y que nadie se quede sin comprar.
+
+- **Sin código si Google ya probó el correo.** Si el correo que Google verificó es el de **una sola** ficha y esa ficha
+  **no tiene ningún usuario** (el caso de casi todo cliente de WhatsApp que ya dio su correo), se liga directo y entra:
+  «¡Listo! Entraste con Google: tu correo ya estaba en tu cuenta de D’CASA…». No se liga así si hay otra persona (ficha
+  o cuenta de la tienda) con ese correo, si la ficha tiene un usuario (de la tienda o del equipo), si es una empresa, la
+  empresa propia o está archivada: entonces sigue «Ya soy cliente» con el celular y el código. El usuario que se crea es
+  del portal, como siempre; queda en el registro con el canal «google» y sale el aviso al correo de la ficha.
+- **Mismo celular, dos correos.** Quien liga con su celular y el código (al correo de la ficha, o el que da una vendedora)
+  entra desde ahí con **su Google** (ese correo es su usuario); el correo de la ficha **no se cambia**. Las pantallas lo
+  dicen en una frase: «¿Tu Google tiene otro correo que el de tu ficha? No pasa nada: entras con tu Google y el correo de
+  tu ficha no cambia».
+- **«Soy nuevo» y después el celular de otra ficha.** En «Mis datos», «Hazte socio» con un celular que ya es de otra
+  ficha ya no da un consejo que no funcionaba: si su cuenta nueva está vacía, sigue con el código de esa ficha («Unir
+  después», abajo). Si ya tiene compras: «Ese celular ya está en otra cuenta de D’CASA. Si es tuyo, escríbenos por
+  WhatsApp…» y la tienda lo resuelve (Gerencia «Quitar Google» en la ficha nueva y la vendedora da el código en persona).
+- **«Soy nuevo» con el correo que escribió en una compra sin cuenta** ya no choca: solo cuenta una persona (ficha o
+  cuenta de la tienda) con ese correo, no una dirección ni el contacto de una compra web sin cuenta
+  (docs/CONTACTOS.md › «Compra web sin cuenta»).
+- **El botón donde compra la gente** (solo si está encendido): el recuadro «¿Ya tienes cuenta?» del checkout, la nota
+  «¿Ya compraste con nosotros?» del checkout (compra sin cuenta con el celular de un cliente), `/web/login` y `/mi-cuenta`.
+  Desde la tienda vuelve a `/shop/checkout` (solo rutas de la tienda: `_redirect_seguro`).
+- **«Ingresa a tu cuenta» (boceto del dueño, 19 dic)** (`/mi-cuenta` sin sesión, con Google encendido; de 1000 socios casi
+  ninguno entró con celular y PIN): una tarjeta blanca centrada que sube sobre la foto de la cabecera, con el ícono azul,
+  «Ingresa a tu cuenta», «Accede de forma rápida y segura» y **un botón grande «Ingresa con Google»** según la guía de
+  marca de Google (blanco, filo gris, texto oscuro, la «G» oficial de cuatro colores en SVG sin cambios, flecha a la
+  derecha, 56 px de alto). Debajo, «Si es tu primera vez, se crea tu cuenta al instante», una raya «o» y una fila plegada
+  «También puedes entrar con tu celular o tu PIN · Si ya eres socio de D'CASA» (Bootstrap collapse con `aria-expanded`;
+  se abre sola si hubo un error) con el formulario de siempre (celular + PIN juntos: no existe entrar solo con el
+  celular), «¿Olvidaste tu PIN?», «Tengo un código de la tienda», «Entra con tu correo» y «¿Primera vez? Hazte socio».
+  Del boceto **no** se copió lo que no está comprobado («Tienda 100% segura», «Envíos a todo Panamá», la fila de
+  beneficios, «muebleria»). Con Google apagado, la pantalla de siempre (dos tarjetas). El mismo botón blanco de Google
+  sale, más chico, en el recuadro «¿Ya tienes cuenta?» del checkout (antes que «Entra a tu cuenta», que queda como
+  enlace), en la nota «¿Ya compraste con nosotros?» y en `/web/login`.
+- **La vuelta de Google** (`/mi-cuenta/google/vincular`, cuando no se ligó sola): primero «Crear mi cuenta» (azul) con
+  «Al continuar aceptas la política de privacidad y los términos» (con los enlaces), **sin casilla**: ninguna regla ni
+  prueba del repositorio pedía casilla para la cuenta de la tienda (la casilla de los términos del programa Socios, en
+  `/socios/registro`, sigue igual). Debajo, plegado: «¿Ya compraste antes? Une tus compras y tus puntos» (celular y
+  código, como antes). Ojo: quien es nuevo ve esta pantalla una vez (un toque en «Crear mi cuenta»); «al instante» es
+  ese toque.
+- **Unir después, desde «Mis datos»:** quien creó su cuenta con Google y todavía no tiene compras, facturas, puntos ni
+  código de socio ve «¿Ya compraste antes? Une tus compras y tus puntos»: escribe su celular, le llega el código al
+  correo de la ficha de ese celular (o se lo da una vendedora), y con él su Google pasa a esa ficha; la cuenta nueva y
+  vacía queda archivada (su usuario se renombra `google-unida.<id>`), con nota en las dos fichas y el aviso al correo de
+  la ficha. Si la cuenta nueva ya tiene algo, no se ofrece: lo une la tienda (nunca se fusionan fichas). «Hazte socio»
+  con un celular que ya es de otra ficha lleva a este mismo paso.
+- **Riesgo nuevo, aceptado:** ligar por el correo confía en que el correo de la ficha sea de esa persona. Si alguien hizo
+  que se guardara en una ficha el correo de otra persona (por ejemplo, se lo dictó a Juan), la dueña de ese correo entra
+  a esa ficha con su Google (ve lo de esa ficha, que no es suyo) y lo que haga después queda en una ficha cuyo celular es
+  de quien la creó, que podría pedir en la tienda un código «cambiar» con ese celular. Defensas: solo si la ficha no tiene usuario y nadie más
+  tiene ese correo; el aviso por correo; el registro; «Quitar Google». Se puede apagar volviendo a exigir el código.
+- Pruebas: `dcasa_google/tests/test_sin_freno.py`.
+
 ## Cómo funciona por dentro
 
 ```
@@ -217,7 +272,8 @@ entrando con celular y PIN o con su correo). Si se filtró el secreto: en Google
 10. **En staging no salen correos a clientes**: ahí solo se puede probar con el código en persona (pestaña Google de la ficha).
 11. **Política de privacidad**: falta que el abogado apruebe el texto de arriba y que se publique antes de encender el botón en producción.
 12. Las personas con una cuenta de la tienda por correo y contraseña que además entren con Google: el flujo las reconoce por su ficha (celular + código), **nunca por
-    coincidir el correo**, para que nadie reclame con un correo que escribió antes sin verificar.
+    coincidir el correo**, para que nadie reclame con un correo que escribió antes sin verificar. (Desde el 19 dic una ficha **sin ningún
+    usuario** sí se liga por el correo que Google verificó: ver «Menos freno».)
 
 ## Revisión adversarial (releí el diff como atacante, 12 dic)
 

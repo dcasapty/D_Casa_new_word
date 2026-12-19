@@ -130,6 +130,23 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-19: comprar sin freno y entrar con Google sin código — rama `claude/compra-sin-freno` (NO desplegada, sin PR)
+
+- **El caso:** en staging, quien compraba sin cuenta con un celular que ya tenía ficha (casi todo cliente de WhatsApp)
+  recibía «Ese celular ya está registrado…» y no podía comprar; una clienta perdió así una zapatera.
+- **Qué hace:** la compra sigue siempre. Lo escrito queda en un contacto «Compra web sin cuenta» dentro de la ficha, que
+  es su propia ficha comercial (no ve ni hereda nada de ella; la ficha no cambia); el pedido y la factura usan lo escrito;
+  los puntos, al pagarse, van a la ficha del celular; nota interna en el pedido y en la ficha; Ventas confirma con «Es la
+  misma persona». En el checkout, nota «¿Ya compraste con nosotros?» con «Seguir con mi compra» y «Entrar con Google» (si
+  está encendido). Google: se liga sin código si el correo verificado es el de UNA ficha sin usuario; mismo celular con
+  otro correo, con el código de siempre y sin tocar el correo de la ficha; botón en el checkout, la nota y /web/login.
+  Después (pedidos del mismo día): `/mi-cuenta` con Google encendido pone «Entrar con Google» primero y lo demás debajo
+  (PIN plegado); la vuelta de Google pone «Crear mi cuenta» primero con consentimiento al continuar (sin casilla) y
+  «¿Ya compraste antes?» plegado; desde «Mis datos» una cuenta nueva y vacía se une con la ficha de su celular (código).
+  Detalle: [CONTACTOS.md](CONTACTOS.md) › «Compra web sin cuenta» y [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md) › «Menos freno».
+- **Sigue:** capturas al dueño (cambia cómo se ve el checkout: espera su «sí»), CI y staging; la decisión sobre ligar por
+  correo sin código (riesgo anotado en MI_CUENTA_GOOGLE.md).
+
 ### 2026-12-17 (noche, 23:30 UTC): ENTREGA DE LA ZONA EN PRODUCCIÓN `01c18e745ce8` (PR #167, squash `88545fc4`, Desplegar 50179904186, Juan 50182583133)
 
 - **Qué subió:** las respuestas a plantillas oficiales se quedan en la Zona con su persona (hoy Hillary); Juan no contesta salvo «devolver al asistente» o el interruptor de Gerencia «Juan contesta las respuestas a las plantillas» (apagado). Los filtros «respondieron» y «esperan persona» las cuentan. La Zona escribe por el chat oficial con la ventana de 24 h abierta. La plantilla acepta códigos de modelo («6220») sin dejar pasar precios. Avisos al instante por Telegram (venta web, pago, cliente de la Zona contestó; 🔴 si urgente), cada uno con su interruptor en Ajustes de la Zona.

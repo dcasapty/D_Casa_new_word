@@ -6535,7 +6535,7 @@
    "grupo": "Socios",
    "titulo": "Ligar el Google de un cliente que no tiene correo (código en persona)",
    "logras": "El cliente entra a Mi cuenta con su cuenta de Google y ve sus compras, sus facturas, sus direcciones, la entrega y sus puntos. Para ligar su Google a su ficha escribe su celular y le llega un código de 6 números al correo de su ficha. Si su ficha no tiene correo, abres su ficha, pestaña «Google», tocas «Vincular Google» y le das el código EN PERSONA: sale una sola vez en pantalla, vale 10 minutos y sirve una vez.",
-   "nota": "Antes de dárselo, mira que sea esa persona: con el código y su celular, quien tenga una cuenta de Google entra a esa ficha. Queda anotado en la ficha quién generó el código y, cuando el cliente liga su Google, cuándo y desde qué conexión. Si la ficha ya tenía otro Google, el código sirve para CAMBIARLO y el cliente confirma ese cambio en su pantalla. Gerencia puede «Quitar Google» desde la misma pestaña si el cliente perdió esa cuenta. Si está encendido «Solo Gerencia da acceso a la cuenta de un socio», solo Gerencia genera el código. Nunca se une una ficha con otra por este camino.",
+   "nota": "Antes de dárselo, mira que sea esa persona: con el código y su celular, quien tenga una cuenta de Google entra a esa ficha. Queda anotado en la ficha quién generó el código y, cuando el cliente liga su Google, cuándo y desde qué conexión. Si la ficha ya tenía otro Google, el código sirve para CAMBIARLO y el cliente confirma ese cambio en su pantalla. Gerencia puede «Quitar Google» desde la misma pestaña si el cliente perdió esa cuenta. Si está encendido «Solo Gerencia da acceso a la cuenta de un socio», solo Gerencia genera el código. Nunca se une una ficha con otra por este camino. Si la persona creó una cuenta nueva con Google («Soy nuevo») y después su celular ya estaba en otra ficha, Gerencia toca «Quitar Google» en la ficha nueva y tú le das el código en persona de la ficha de su celular: entra con Google, abre «¿Ya compraste antes? Une tus compras y tus puntos» y queda todo junto.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_socios"
    },
@@ -6565,11 +6565,51 @@
     },
     {
      "destino": null,
-     "texto": "Díctale los 6 números que salen en pantalla: no vuelven a salir. El cliente entra a dcasapty.com/mi-cuenta, toca «Entrar con Google», elige «Ya soy cliente», escribe su celular y el código."
+     "texto": "Díctale los 6 números que salen en pantalla: no vuelven a salir. El cliente entra a dcasapty.com/mi-cuenta, toca «Entrar con Google», abre «¿Ya compraste antes? Une tus compras y tus puntos», escribe su celular y el código."
     },
     {
      "destino": null,
      "texto": "En la pestaña «Google» de la ficha queda anotado cuándo se ligó y desde dónde."
+    }
+   ]
+  },
+  {
+   "id": "compra-web-sin-cuenta",
+   "categoria": "clientes",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Socios",
+   "titulo": "Una compra de la tienda web sin cuenta con el celular de un cliente que ya existe",
+   "logras": "La persona compra en la tienda web sin cuenta aunque su celular o su correo ya estén en D'CASA (por ejemplo, porque escribió por WhatsApp). Lo que escribió queda en un contacto nuevo dentro de esa ficha, con el aviso azul «Compra web sin cuenta», y el pedido y la factura usan esos datos. En el pedido queda una nota que lo dice. Cuando compruebes que es la misma persona, abre ese contacto y toca «Es la misma persona»: pasa a ser una dirección más de su ficha y la compra sale en su Mi cuenta.",
+   "nota": "Antes de tocar «Es la misma persona», mira que sea ella (por ejemplo, por WhatsApp con ese celular): alguien pudo escribir mal su número. Los puntos de esa compra, cuando se paga, ya van a la ficha del celular. Quien compró sin cuenta no ve nada de la ficha (ni nombre, ni direcciones, ni puntos) y la ficha no cambia.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_socios"
+   },
+   "palabras": [
+    "compra web sin cuenta",
+    "compro sin cuenta",
+    "celular ya registrado",
+    "ese celular ya esta registrado",
+    "es la misma persona",
+    "cliente de whatsapp compro en la web",
+    "contacto dentro de la ficha",
+    "no pudo comprar"
+   ],
+   "pasos": [
+    {
+     "destino": {
+      "menu": "dcasa_socios.menu_dcasa_socios"
+     },
+     "texto": "Busca la ficha del cliente por su celular y ábrela."
+    },
+    {
+     "destino": null,
+     "texto": "En «Contactos y direcciones» abre el contacto con el aviso «Compra web sin cuenta»."
+    },
+    {
+     "destino": null,
+     "texto": "Si comprobaste que es la misma persona, toca «Es la misma persona». Si no, déjalo así: la compra sigue a su nombre."
     }
    ]
   },

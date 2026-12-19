@@ -2982,3 +2982,20 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - Un bot de Telegram tiene un solo webhook: si D'CASA toma el bot de un agente externo (Stacy), ese agente deja de recibir mensajes por ese bot. Avisar antes de cambiarlo.
 - Un vigilante en segundo plano que espera un CI largo puede pasar el tope de tiempo: al despertar, revisar el run directamente en vez de relanzar el vigilante.
 
+
+## Lo que enseñó «comprar sin freno» (2026-12-19, rama `claude/compra-sin-freno`)
+
+- **Un contacto hijo NO aísla por sí solo.** Colgar al visitante como contacto de una ficha le daba en Odoo, por la ficha
+  comercial, sus direcciones en el checkout, su cédula (los campos comerciales bajan a los hijos), su nombre («Ficha,
+  Contacto»), sus puntos en el carrito y en la factura impresa, y la factura electrónica a nombre de la ficha. La forma
+  que sí aísla: el contacto es **su propia ficha comercial** (`_compute_commercial_partner` con la marca
+  `dcasa_compra_sin_cuenta`), sin bajarle los campos comerciales y con su propio nombre.
+- **`address_get` sube a los padres.** Aunque el contacto sea su propia ficha comercial, `res.partner.address_get` de
+  base sigue subiendo por `parent_id` hasta una empresa o la raíz: el pago exprés (que solo pone `partner_id`) le ponía
+  al pedido la dirección de entrega de la ficha y la enseñaba en `/shop/payment`. Lo atrapó
+  `test_privacidad_checkout.py`; `dcasa_contactos` corta la subida (y la bajada desde la ficha).
+- **`mapped(lambda …)` sobre un recordset vacío llama a la función con el vacío** (y un `ensure_one` adentro revienta):
+  para unir registros de un helper por registro, `Partner.browse().union(*(…))`.
+- **Todo lo que decide «¿es una ficha?» con `commercial_partner_id == p`** se confunde con un contacto que es su propia
+  ficha comercial: se agregó `not p.parent_id` (Google) y `_dcasa_titular()` (Socios). Buscar ese patrón antes de cambiar
+  quién es la ficha comercial de algo.

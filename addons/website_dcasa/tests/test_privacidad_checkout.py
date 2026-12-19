@@ -61,13 +61,16 @@ class TestCheckoutSinDatosAjenos(HttpCase):
         return orden
 
     def test_el_pago_expres_no_cuelga_al_visitante_de_la_ficha_ajena(self):
+        """Desde 2026-12-19 la compra sigue y lo escrito queda en un contacto de compra sin cuenta DENTRO de la ficha
+        (un celular, una persona), pero ese contacto es su propia ficha comercial: no hereda nada de ella."""
         orden = self._expres_con_el_celular_de_la_victima()
         self.assertNotEqual(orden.partner_id.commercial_partner_id, self.victima,
                             'Un celular escrito en la tienda no prueba que sea la persona')
         self.victima.invalidate_recordset()
-        self.assertFalse(self.victima.child_ids - self.playa, 'Nada nuevo colgado de su ficha')
-        self.assertFalse(self.env['sale.order'].search_count([('partner_id', 'child_of', self.victima.id)]),
-                         'Una compra ajena no le aparece en «Mi cuenta»')
+        nuevos = self.victima.child_ids - self.playa
+        self.assertTrue(all(nuevos.mapped('dcasa_compra_sin_cuenta')), 'Solo un contacto de compra sin cuenta')
+        self.assertFalse(self.env['sale.order'].search_count(
+            [('partner_id.commercial_partner_id', '=', self.victima.id)]), 'La compra no es de su ficha comercial')
 
     def test_el_checkout_no_ensena_las_direcciones_de_la_ficha(self):
         self._expres_con_el_celular_de_la_victima()
@@ -109,22 +112,7 @@ class TestCheckoutSinDatosAjenos(HttpCase):
         for privado in PRIVADOS:
             self.assertNotIn(privado, respuesta.text)
         self.victima.invalidate_recordset()
-        self.assertFalse(self.victima.child_ids - self.playa)
-
-    def test_el_celular_repetido_se_avisa_en_el_formulario(self):
-        """Sin cuenta, el celular de otra ficha se avisa en el mismo formulario, sin decir de quién es (antes el
-        candado fallaba al crear y «Confirmar» no avanzaba sin ningún mensaje)."""
-        self._carrito()
-        respuesta = self.url_open('/shop/address/submit', data={
-            'csrf_token': self._csrf(), 'address_type': 'delivery', 'use_delivery_as_billing': 'true',
-            'name': 'Quien no es la victima', 'email': 'otra.persona@correo.com', 'phone': '6777-0202',
-            'street': 'Calle Cualquiera 1', 'city': 'La Chorrera', 'country_id': self.panama.id})
-        self.assertEqual(respuesta.status_code, 200)
-        datos = respuesta.json()
-        self.assertIn('phone', datos.get('invalid_fields', []))
-        self.assertIn('Ese celular ya está registrado', ' '.join(datos.get('messages', [])))
-        for privado in PRIVADOS:
-            self.assertNotIn(privado, respuesta.text)
+        self.assertTrue(all((self.victima.child_ids - self.playa).mapped('dcasa_compra_sin_cuenta')))
 
     def test_con_su_cuenta_la_clienta_si_ve_sus_direcciones(self):
         """Con la sesión de la tienda de la misma clienta todo sigue como en Odoo (ve y elige las suyas)."""
