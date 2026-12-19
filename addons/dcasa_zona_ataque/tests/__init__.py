@@ -99,3 +99,4 @@ from . import test_caja_herramientas
 from . import test_caja_herramientas_navegador
 from . import test_aviso_entrega_atrasada
 from . import test_usuario_persona_agente
+from . import test_franja_pedido

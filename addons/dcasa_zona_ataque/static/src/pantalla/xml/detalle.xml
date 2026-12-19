@@ -193,6 +193,10 @@
                 </button>
             </header>
 
+            <!-- La franja del pedido (Pago › Bodega › Chofer): solo si ya mandó un comprobante o tiene una venta pagada. -->
+            <ZaFranjaPedido t-if="tarjeta and hayFranja" t-key="'franja_' + (state.comprobantes ? state.comprobantes.length : 0)"
+                            casoId="props.casoId"/>
+
             <!-- No se pudo abrir. -->
             <div t-if="state.error and !tarjeta" class="o_za_vacio o_za_detalle_falla" role="alert">
                 <span class="o_za_vacio_icono o_aviso" aria-hidden="true"><i class="fa fa-exclamation-triangle"/></span>

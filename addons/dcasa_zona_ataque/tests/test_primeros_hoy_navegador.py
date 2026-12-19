@@ -1,7 +1,7 @@
 """«Primeros mensajes hoy» y el aviso de WhatsApp bloqueado, en la pantalla de la Zona (Chromium de verdad).
 
-* El contador dice «Primeros mensajes hoy: N» (o «N de M» con tope), junto al botón rojo, y sube cuando la persona manda un
-  primer mensaje.
+* El contador dice «Primeros mensajes hoy: N» (o «N de M» con tope), en la pestaña «Resultados» (rediseño de Hillary,
+  2026-12-19: arriba quedan solo las tres cifras de lo que urge), y sube cuando la persona manda un primer mensaje.
 * Si WhatsApp bloqueó el número y la Zona se pausó sola, el aviso de arriba dice por qué; Gerencia reanuda con el botón de
   siempre y la pantalla le dice claro que WhatsApp sigue bloqueado.
 """
@@ -19,13 +19,15 @@ class TestElContadorDePrimerosEnElNavegador(PantallaCase):
         for nombre in ('Uno Contador', 'Dos Contador'):
             self.la_zona_escribe(self.cliente(nombre, persona=self.persona))
         self.cliente('Tres Contador', persona=self.persona)
-        # Sin tope: «Primeros mensajes hoy: 2»; el contador está junto al botón rojo y dice qué cuenta
+        # Sin tope: «Primeros mensajes hoy: 2»; el contador está en «Resultados» (ya no arriba) y dice qué cuenta
         self.navegador("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
-            const contador = await esperar(() => document.querySelector('.o_za_cifra_primeros'), 'el contador');
+            if (document.querySelector('.o_za_encabezado .o_za_cifra_primeros')) { throw new Error('El contador ya no va arriba'); }
+            document.querySelector('.o_za_pestana[data-funcion=resultados]').click();
+            const contador = await esperar(() => document.querySelector('.o_za_mis_resultados .o_za_cifra_primeros'), 'el contador en Resultados');
             if (!visible(contador)) { throw new Error('El contador no se ve'); }
             if (texto(contador) !== 'Primeros mensajes hoy: 2') { throw new Error('El contador dice: ' + texto(contador)); }
-            if (contador.closest('.o_za_encabezado') !== document.querySelector('.o_za_encabezado')) { throw new Error('No está en el encabezado'); }
+            if (!texto(document.querySelector('.o_za_cifra_mensajes')).includes('mensajes de hoy') || !texto(document.querySelector('.o_za_cifra_horas')).includes('horas conectada')) { throw new Error('Las cifras no dicen qué son'); }
             if (!(contador.title || '').includes('No cuenta lo que falló')) { throw new Error('Falta decir qué cuenta'); }
             if (contador.getBoundingClientRect().height > 60) { throw new Error('El contador no debía partirse: ' + contador.getBoundingClientRect().height); }
             if (contraste(contador) < 4.5) { throw new Error('Se lee mal'); }
@@ -36,11 +38,16 @@ class TestElContadorDePrimerosEnElNavegador(PantallaCase):
         self.env['dcasa.za.ajustes'].obtener().primeros_por_dia = 40
         self.navegador("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
+            document.querySelector('.o_za_pestana[data-funcion=resultados]').click();
             const contador = await esperar(() => document.querySelector('.o_za_cifra_primeros'), 'el contador');
             if (texto(contador) !== 'Primeros mensajes hoy: 2 de 40') { throw new Error('El contador dice: ' + texto(contador)); }
+            aqui('.o_za_pestana', 'Clientes').click();
+            await esperar(() => tarjetas().length === 3, 'que vuelvan los clientes');
             await abrir('Tres Contador');
             await escribir(document.querySelector('#o_za_texto'), "__TEXTO__");
             document.querySelector('.o_za_enviar').click();
+            await esperar(() => aqui('.o_za_chat .o_za_msg_nuestro', "__TEXTO__"), 'el mensaje en el chat');
+            document.querySelector('.o_za_pestana[data-funcion=resultados]').click();
             await esperar(() => texto(document.querySelector('.o_za_cifra_primeros')) === 'Primeros mensajes hoy: 3 de 40', 'que suba a 3 de 40');
             sinErrores();
         """.replace('__TEXTO__', "Buenos días, soy Hillary de D'CASA. ¿Pudiste ver la cotización de la cama?"))
@@ -52,12 +59,12 @@ class TestElContadorDePrimerosEnElNavegador(PantallaCase):
         self.env['dcasa.za.ajustes'].obtener().primeros_por_dia = 300
         self.navegador("""
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
+            document.querySelector('.o_za_nav_item[data-nav=resultados]').click();
             const contador = await esperar(() => visible(document.querySelector('.o_za_cifra_primeros')) && document.querySelector('.o_za_cifra_primeros'), 'el contador a la vista');
             if (texto(contador) !== 'Primeros mensajes hoy: 1 de 300') { throw new Error('El contador dice: ' + texto(contador)); }
-            if (!visible(document.querySelector('.o_za_boton_rojo'))) { throw new Error('Falta el botón rojo'); }
             const r = contador.getBoundingClientRect();
             if (r.right > window.innerWidth || r.left < 0) { throw new Error('El contador se sale de la pantalla: ' + r.left + ' ' + r.right); }
-            sinScrollDeLado('el encabezado en el celular');
+            sinScrollDeLado('Resultados en el celular');
         """)
 
 

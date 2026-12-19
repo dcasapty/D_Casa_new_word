@@ -17,12 +17,14 @@ import { dolares, mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
 import { diaCorto, haceCuanto, porcentaje } from "./formato";
 import { CATEGORIA } from "./funciones";
 import { MODELO } from "./store";
+import { ZaCifrasDeHoy } from "./encabezado";
 
 /** Los periodos que se ofrecen (días hacia atrás desde hoy). */
 export const PERIODOS = [7, 30, 90];
 
 export class ZaMisResultados extends Component {
     static template = "dcasa_zona_ataque.MisResultados";
+    static components = { ZaCifrasDeHoy };
     static props = ["*"];
 
     setup() {
