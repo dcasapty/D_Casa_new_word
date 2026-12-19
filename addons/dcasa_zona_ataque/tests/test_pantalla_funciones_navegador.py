@@ -279,6 +279,9 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
 
     def test_manda_la_cotizacion_como_pagar_y_la_factura_por_el_qr_y_dice_claro_lo_que_no_esta_habilitado(self):
         caso = self.caso_con_chat('Gina Manda')
+        # Con sus datos completos: el enlace de pago solo sale así (2026-12-19).
+        caso.partner_id.sudo().write({'vat': '8-111-2222', 'street': 'Calle 1, Barriada El Prado',
+                                      'street2': 'Casa 3', 'city': 'La Chorrera'})
         orden = self.cotizada(caso)
         self.con_cuenta_bancaria()
         self.js("""

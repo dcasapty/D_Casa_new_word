@@ -97,6 +97,8 @@ class AgenteCierreCase(AgenteZaCase, CierreCase):
         self.Comprobante = self.env['dcasa.za.comprobante']
         # Un cliente de la cola, de la persona, con su celular.
         self.partner, self.oficial, self.lead, self.caso = self.caso_de_persona('Marta Cierre', '61010001')
+        # Con sus datos completos: el enlace de pago («web», «tarjeta», «yappy») solo sale así (2026-12-19).
+        self.completar_datos(self.partner)
 
     def ultimo_envio(self):
         return self.envios()[-1]

@@ -1435,3 +1435,32 @@ pasa igual por los frenos del caso) y el doble clic (un archivo que ya salió no
 el texto de una respuesta rápida también se frenan con la pausa y con «No contactar»: no tiene sentido preparar algo que
 no va a salir. Ningún endpoint de Conversaciones se usa para mandar: las vendedoras siguen sin escribir en un chat de la
 Zona.
+
+## Enlace de pago (2026-12-19)
+
+Pedido del dueño: «que cuando Zona arme la cotización pueda generar un link de pago sin que la persona tenga que iniciar
+sesión». En **Cerrar venta › Mandar al cliente** hay un botón **«Enlace de pago»** debajo de «Cómo pagar».
+
+- **Qué paga el cliente:** el **total** de la cotización (decisión del dueño), con tarjeta (Tilopay) o con Yappy si está
+  encendido para el público. No inicia sesión ni firma; si después quiere ver sus puntos o sus pedidos, puede iniciar
+  sesión cuando quiera.
+- **Solo con los datos completos** (los cinco que pidió el dueño): nombre y apellidos (dos palabras de verdad: ni emoji, ni
+  apodo, ni números; regla `falta_el_nombre` de Sofía), cédula o RUC con forma de Panamá (`8-123-456`, `PE-12-345`,
+  `155779346-2-2026`; la normaliza `claves.llave_vat`), correo bien escrito (`bien_escrito.problema_del_correo`, la misma
+  regla de la tienda), dirección exacta de la entrega (calle o barriada, ciudad o distrito, y número de casa o cómo llegar:
+  `street2` o «Cómo reconocer el sitio») y celular válido (`claves.llave_telefono`). Si la cotización es **«Retira en la
+  tienda»** (método de entrega de retiro de Bodega), la dirección no se exige. Si falta algo, la pantalla lo dice en una
+  lista sencilla y el botón **«Completar los datos»** abre la ficha del cliente; al cerrarla se vuelve a revisar. Nunca se
+  rellena un dato.
+- **Cómo funciona por dentro** (`models/enlace_pago.py`, `za_enlace_de_pago(caso_id, orden_id)`): el enlace es la página
+  del pedido de Odoo `/my/orders/<id>?access_token=<token>&allow_payment=yes`. El `access_token` deja entrar sin cuenta y
+  `allow_payment=yes` abre sola la ventana «Pagar». En ESA cotización (no en la empresa) se pone `require_payment = True`,
+  `require_signature = False` y `prepayment_percent = 1.0` (100 %, sin anticipo). Una venta ya confirmada sin pago lleva
+  además `payment_amount=<total>`. Con el pago hecho, Odoo confirma la venta y la Zona la cierra como siempre.
+- **No sale** si la venta está cancelada, vencida (hay que rehacerla a los precios de hoy), sin nada que cobrar o ya tiene
+  un pago (de Caja o de la pasarela). Lo sacan la persona de la Zona y Gerencia; un agente de IA no lo llama por la API
+  directa (sí manda el enlace con `enviar_pago_por_qr`, que pasa por las mismas revisiones).
+- **«Pagar en el sitio», «Tarjeta» y «Yappy»** de «Cómo pagar» mandan **este mismo enlace** (con las mismas revisiones de
+  datos); «Abonos» no cambia. «Enviar al cliente» del panel usa ese mismo camino, con todos los frenos del chat.
+- **Por confirmar en staging:** la página real de Tilopay (en las pruebas no hay claves; se probó que la ventana de pago se
+  abre sin sesión con las formas de pago publicadas).
