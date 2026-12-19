@@ -144,6 +144,10 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   (PIN plegado); la vuelta de Google pone «Crear mi cuenta» primero con consentimiento al continuar (sin casilla) y
   «¿Ya compraste antes?» plegado; desde «Mis datos» una cuenta nueva y vacía se une con la ficha de su celular (código).
   Detalle: [CONTACTOS.md](CONTACTOS.md) › «Compra web sin cuenta» y [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md) › «Menos freno».
+- **Pruebas locales:** corrida grande (website_dcasa, dcasa_contactos, dcasa_google, dcasa_socios, dcasa_mi_cuenta,
+  dcasa_guia + TestSuperficieRpc): 1748 pruebas; lo que falló es del entorno local (módulos no instalados:
+  `dcasa.tienda.pendiente`, pantallas de la Guía de módulos ausentes) salvo dos de Google, arregladas y vueltas a correr
+  (300 pruebas, 1 falla: la referencia visual de la portada a 390 px difiere en 1 px de alto). `ruff check addons` limpio.
 - **Sigue:** capturas al dueño (cambia cómo se ve el checkout: espera su «sí»), CI y staging; la decisión sobre ligar por
   correo sin código (riesgo anotado en MI_CUENTA_GOOGLE.md).
 ### 2026-12-19 (madrugada): compra como invitado con un dato ya registrado — rama `mida/compra-invitado-dato-registrado` (PR, NO desplegada)

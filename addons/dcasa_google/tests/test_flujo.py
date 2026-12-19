@@ -58,7 +58,7 @@ class TestFlujoGoogle(GoogleHttp, HttpCase):
         # Lo que dejó la instalación (esta prueba lo lleva a ese estado para mirarlo).
         self.proveedor.write({'enabled': False, 'client_id': False, 'dcasa_client_secret': False})
         self.assertFalse(self.env['auth.oauth.provider']._dcasa_google_listo())
-        self.assertNotIn('Entrar con Google', self.url_open('/mi-cuenta').text)
+        self.assertNotIn('/mi-cuenta/google/entrar', self.url_open('/mi-cuenta').text)
         # Los otros proveedores de Odoo también apagados.
         self.assertFalse(self.env.ref('auth_oauth.provider_openerp').enabled, 'Odoo.com viene encendido de fábrica')
         self.assertFalse(self.env.ref('auth_oauth.provider_facebook').enabled)
@@ -67,10 +67,10 @@ class TestFlujoGoogle(GoogleHttp, HttpCase):
             self.proveedor.write(cambio)
             self.assertFalse(self.env['auth.oauth.provider']._dcasa_google_listo(),
                 f'Solo con las tres cosas: {cambio}')
-            self.assertNotIn('Entrar con Google', self.url_open('/mi-cuenta').text)
+            self.assertNotIn('/mi-cuenta/google/entrar', self.url_open('/mi-cuenta').text)
 
     def test_con_el_id_el_secreto_y_encendido_sale_el_boton(self):
-        self.assertIn('Entrar con Google', self.url_open('/mi-cuenta').text)
+        self.assertIn('Ingresa con Google', self.url_open('/mi-cuenta').text)
         self.assertIn('action="/mi-cuenta/google/entrar"', self.url_open('/mi-cuenta').text)
 
     def test_sin_credenciales_entrar_no_manda_a_google(self):

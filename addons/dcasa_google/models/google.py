@@ -20,7 +20,7 @@ import time
 
 from psycopg2 import IntegrityError
 
-from odoo import Command, api, fields, models
+from odoo import SUPERUSER_ID, Command, api, fields, models
 from odoo.addons.dcasa_base.red import llave_ip
 from odoo.addons.dcasa_socios.models import reglas as RS
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -320,8 +320,10 @@ class DcasaGoogle(models.AbstractModel):
             with self.env.cr.savepoint():
                 if dejar:
                     # La cuenta nueva y vacía suelta su Google y su usuario (el correo de Google) y se archiva.
-                    dejar.write({'oauth_provider_id': False, 'oauth_uid': False, 'oauth_access_token': False,
-                                 'login': f'google-unida.{dejar.id}', 'active': False})
+                    # Como el sistema: Odoo no deja que un usuario se archive a sí mismo, y quien une es esa cuenta.
+                    dejar.with_user(SUPERUSER_ID).write({
+                        'oauth_provider_id': False, 'oauth_uid': False, 'oauth_access_token': False,
+                        'login': f'google-unida.{dejar.id}', 'active': False})
                 if usuario:
                     usuario.write({'oauth_provider_id': proveedor.id, 'oauth_uid': identidad['sub']})
                 else:
