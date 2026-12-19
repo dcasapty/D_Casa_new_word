@@ -4545,27 +4545,6 @@
    ]
   },
   {
-   "id": "zona-ataque-enlace-de-pago",
-   "categoria": "vender",
-   "grupo": "Hoy",
-   "titulo": "Sacar el enlace de pago de una cotización de la Zona",
-   "logras": "En la Zona de Ataque, en «Cerrar venta», tocas «Enlace de pago» y sale un enlace para que el cliente pague el total de su cotización con tarjeta (o con Yappy, si está encendido) sin crear cuenta ni iniciar sesión. Lo copias con «Copiar» o se lo mandas por el chat con «Enviar al cliente».",
-   "destino": {
-    "menu": "dcasa_zona_ataque.menu_za"
-   },
-   "nota": "El enlace solo sale si la ficha del cliente tiene sus datos completos: nombre y apellidos, cédula, correo, dirección exacta (calle o barriada, ciudad y número de casa o cómo llegar) y celular. Si retira en la tienda, la dirección no hace falta. Si falta algo, la pantalla te dice qué y con «Completar los datos» abres su ficha. Si después quiere ver sus puntos o sus pedidos, puede iniciar sesión cuando quiera. El pago lo confirma la pasarela; la persona de la Zona no valida pagos.",
-   "palabras": [
-    "enlace de pago",
-    "link de pago",
-    "mandar link para pagar",
-    "pagar con tarjeta sin cuenta",
-    "pagar sin iniciar sesion",
-    "cobrar la cotizacion",
-    "pago en linea zona",
-    "tilopay zona"
-   ]
-  },
-  {
    "id": "juan-reparto-pasar-a-otra",
    "categoria": "tienda",
    "grupo": "Conversaciones",

@@ -36,6 +36,9 @@ class TestEnlaceDePago(CierreCase):
         if completo:
             self.completar_datos(partner, **cambios)
         orden = self.cotizada(caso)
+        # Sin método de entrega: con todos los módulos instalados la cotización puede nacer con «Retira en la tienda»
+        # (y entonces la dirección no se exige). Cada prueba que necesite retiro lo pone ella misma.
+        orden.sudo().carrier_id = False
         return partner, caso, orden
 
     def enlace(self, caso, orden, usuario=None):

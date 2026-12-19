@@ -355,6 +355,7 @@ class DcasaGoogle(models.AbstractModel):
         if len(self._usuarios_de(ficha)) != 1:
             return False
         dominio = [('partner_id', 'child_of', ficha.id)]
+        # sudo-contable-ok: solo-cuenta (pregunta si la ficha tiene alguna factura; no devuelve ningún asiento).
         return not (self.env['sale.order'].sudo().search_count(dominio, limit=1)
                     or self.env['account.move'].sudo().search_count(dominio, limit=1)
                     or self.env['dcasa.movimiento'].sudo().search_count([('partner_id', '=', ficha.id)], limit=1))
