@@ -9,7 +9,7 @@ from unittest.mock import patch
 from freezegun import freeze_time
 
 from odoo import fields
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
 from ..models.herramientas_za_plantillas import HERRAMIENTAS_DE_PLANTILLAS, interes_de_la_plantilla
@@ -298,6 +298,42 @@ class TestMandarUnaPlantilla(PlantillasZonaCase):
     def test_un_cliente_que_no_venia_por_el_oficial_no_sale(self):
         self.caso.sudo().conversacion_oficial_id = False
         self.no_sale('no venía por el WhatsApp oficial')
+
+    def con_cotizacion(self, nombre, celular):
+        """Un cliente que nunca le escribió al oficial pero dejó su celular en una cotización de tienda."""
+        partner = self.env['res.partner'].create({'name': nombre, 'phone': f'+507 {celular[:4]}-{celular[4:]}',
+                                                  'email': f'{celular}@example.com'})
+        producto = self.env['product.product'].create({'name': 'Cama Prueba Plantilla', 'list_price': 300.0,
+                                                       'sale_ok': True})
+        self.env['sale.order'].create({'partner_id': partner.id, 'order_line': [
+            (0, 0, {'product_id': producto.id, 'product_uom_qty': 1})]})
+        caso = self.Caso._abrir(partner, 'propio', ingreso_por='persona', origen='propio', usuario=self.persona,
+                                canal='pantalla', persona=self.persona)
+        return partner, caso
+
+    def test_quien_nunca_escribio_pero_tiene_cotizacion_si_la_recibe_con_tope_del_dia(self):
+        """Decisión del dueño (2026-12-18): carritos y cotizaciones de tienda también, máximo N al día."""
+        self.env['ir.config_parameter'].sudo().set_param(
+            'dcasa_conversaciones.plantillas_primer_contacto_por_dia', '1')
+        partner, caso = self.con_cotizacion('Gerson Prueba', '61008950')
+        self.assertTrue(caso._za_boton_plantilla(), 'la pantalla le ofrece la plantilla')
+        resultado = self.Caso.with_user(self.persona).za_enviar_plantilla(caso.id, 'seguimiento_interes',
+                                                                          'Cama King Roma')
+        self.assertTrue(resultado['mensaje_id'])
+        chat = caso.sudo().conversacion_oficial_id
+        self.assertEqual((chat.canal, chat.partner_id, chat.dcasa_iniciada_por), ('whatsapp_cloud', partner, 'equipo'))
+        self.assertEqual(chat.id_externo, '50761008950')
+        otro, otro_caso = self.con_cotizacion('Freddy Prueba', '61008951')
+        with self.assertRaisesRegex(UserError, 'tope del día'):
+            self.Caso.with_user(self.persona).za_enviar_plantilla(otro_caso.id, 'seguimiento_interes',
+                                                                  'Cama King Roma')
+        sin_nada = self.env['res.partner'].create({'name': 'Sin Cotizacion', 'phone': '+507 6100-8952'})
+        sin_caso = self.Caso._abrir(sin_nada, 'propio', ingreso_por='persona', origen='propio',
+                                    usuario=self.persona, canal='pantalla', persona=self.persona)
+        self.assertFalse(sin_caso._za_boton_plantilla())
+        with self.assertRaisesRegex(UserError, 'ni tiene una cotización'):
+            self.Caso.with_user(self.persona).za_enviar_plantilla(sin_caso.id, 'seguimiento_interes',
+                                                                  'Cama King Roma')
 
     def test_una_plantilla_a_la_vez_hasta_que_conteste(self):
         self.assertTrue(self.bien(self.agente_zona, ENVIAR, {
