@@ -111,9 +111,58 @@ class TestCheckoutSinDatosAjenos(HttpCase):
         self.victima.invalidate_recordset()
         self.assertFalse(self.victima.child_ids - self.playa)
 
+    def _direccion_con_el_celular_de_la_victima(self):
+        return self.url_open('/shop/address/submit', data={
+            'csrf_token': self._csrf(), 'address_type': 'delivery', 'use_delivery_as_billing': 'true',
+            'name': 'Quien no es la victima', 'email': 'otra.persona@correo.com', 'phone': '6777-0202',
+            'street': 'Calle Cualquiera 1', 'city': 'La Chorrera', 'country_id': self.panama.id})
+
+    def test_con_dato_registrado_sigue_comprando_en_una_ficha_aparte(self):
+        """De fábrica (2026-12-19): quien ya escribió por WhatsApp no queda frenado. Su compra va a una ficha nueva,
+        sin nada de la ficha existente, y el pedido lleva la nota para unirlas."""
+        orden = self._carrito()
+        respuesta = self._direccion_con_el_celular_de_la_victima()
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(respuesta.json().get('invalid_fields'), respuesta.text)
+        orden.invalidate_recordset()
+        nueva = orden.partner_id
+        self.assertTrue(nueva)
+        self.assertNotEqual(nueva, self.website.user_id.partner_id, 'El carrito ya no es anónimo')
+        self.assertNotEqual(nueva.commercial_partner_id, self.victima)
+        self.assertFalse(nueva.parent_id, 'Una ficha aparte, no colgada de la existente')
+        self.assertEqual(nueva.name, 'Quien no es la victima')
+        self.assertIn(orden.partner_shipping_id, nueva | nueva.child_ids)
+        self.victima.invalidate_recordset()
+        self.assertFalse(self.victima.child_ids - self.playa, 'Nada nuevo colgado de su ficha')
+        self.assertEqual(self.victima.street, CALLE)
+        notas = orden.message_ids.filtered(lambda m: 'Posibles duplicados' in (m.body or ''))
+        self.assertTrue(notas, 'El equipo recibe la nota para unir las fichas')
+        self.assertTrue(all(n.subtype_id == self.env.ref('mail.mt_note') for n in notas), 'Nota interna')
+        for ruta in ('/shop/checkout', '/shop/payment', f'/shop/address?partner_id={self.victima.id}',
+                     f'/shop/address?partner_id={self.playa.id}'):
+            with self.subTest(ruta=ruta):
+                html = self.url_open(ruta).text
+                for privado in PRIVADOS:
+                    self.assertNotIn(privado, html)
+        repetidos = self.env['dcasa.contacto.duplicado'].search([('tipo', '=', 'celular')])
+        self.assertTrue(any({str(nueva.id), str(self.victima.id)} <= set(r.ids_fichas.split(',')) for r in repetidos),
+                        'Las dos fichas salen en Posibles duplicados')
+
+    def test_sin_dato_registrado_no_hay_nota(self):
+        orden = self._carrito()
+        respuesta = self.url_open('/shop/address/submit', data={
+            'csrf_token': self._csrf(), 'address_type': 'delivery', 'use_delivery_as_billing': 'true',
+            'name': 'Cliente Nuevo', 'email': 'cliente.nuevo@correo.com', 'phone': '6777-0505',
+            'street': 'Calle Cualquiera 1', 'city': 'La Chorrera', 'country_id': self.panama.id})
+        self.assertFalse(respuesta.json().get('invalid_fields'), respuesta.text)
+        orden.invalidate_recordset()
+        self.assertEqual(orden.partner_id.name, 'Cliente Nuevo')
+        self.assertFalse(orden.message_ids.filtered(lambda m: 'Posibles duplicados' in (m.body or '')))
+
     def test_el_celular_repetido_se_avisa_en_el_formulario(self):
-        """Sin cuenta, el celular de otra ficha se avisa en el mismo formulario, sin decir de quién es (antes el
-        candado fallaba al crear y «Confirmar» no avanzaba sin ningún mensaje)."""
+        """Con el ajuste en «No» (como antes): el celular de otra ficha se avisa en el mismo formulario, sin decir de
+        quién es (antes el candado fallaba al crear y «Confirmar» no avanzaba sin ningún mensaje)."""
+        self.env['ir.config_parameter'].sudo().set_param('website_dcasa.invitado_con_dato_registrado', 'no')
         self._carrito()
         respuesta = self.url_open('/shop/address/submit', data={
             'csrf_token': self._csrf(), 'address_type': 'delivery', 'use_delivery_as_billing': 'true',

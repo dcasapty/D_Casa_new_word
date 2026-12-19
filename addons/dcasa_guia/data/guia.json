@@ -524,6 +524,22 @@
    ]
   },
   {
+   "id": "web-invitado-dato-registrado",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Dejar comprar en la web a quien ya conocemos aunque no tenga cuenta",
+   "logras": "En Ajustes › Sitio web › «Clientes que ya conocemos, sin cuenta» decides qué pasa cuando alguien compra en la tienda en línea sin cuenta y escribe un celular, correo o RUC que ya tenemos (por ejemplo, porque escribió por WhatsApp). Con «Sí» sigue comprando: la compra va a una ficha aparte, sin enseñarle nada de la que ya existía, y el pedido lleva una nota. Con «No», como antes, se le pide entrar con su cuenta.",
+   "destino": null,
+   "nota": "Las dos fichas salen en Socios › Posibles duplicados: ahí se unen con «Revisar y unir» cuando es la misma persona.",
+   "palabras": [
+    "no me deja comprar",
+    "celular ya registrado",
+    "correo ya registrado",
+    "comprar sin cuenta",
+    "invitado"
+   ]
+  },
+  {
    "id": "web-sin-pago-horas",
    "categoria": "vender",
    "grupo": "Hoy",

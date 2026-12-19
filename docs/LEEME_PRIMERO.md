@@ -130,6 +130,18 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-19 (madrugada): compra como invitado con un dato ya registrado — rama `mida/compra-invitado-dato-registrado` (PR, NO desplegada)
+
+- **El problema (quejas de clientes, Brian):** en diciembre, 244 pedidos web y solo 7 confirmados. Quien ya escribió por WhatsApp
+  o compró en tienda tiene ficha; sin cuenta, el checkout respondía «Ese celular ya está registrado, entra con tu cuenta», pero la
+  entrada con celular y PIN no cuenta en el checkout y casi nadie tiene contraseña: callejón sin salida. Diagnóstico completo
+  (8 fricciones por impacto) en el Claude Doc «Compra en la tienda web: qué frena a los clientes y cómo arreglarlo».
+- **Lo nuevo:** ajuste «Comprar como invitado con un dato ya registrado» (`website_dcasa.invitado_con_dato_registrado`, de fábrica
+  «si»): la compra sigue con una ficha nueva y aparte (sin padre; nada de la ficha existente se enseña ni se toca), nota interna en
+  el pedido, y las dos fichas salen en Socios › Posibles duplicados. «no» = como antes.
+- **Pendiente:** CI con staging y prueba a mano; siguientes fricciones del documento (errores de uno en uno, dirección escrita
+  que no deja pagar, campos de más).
+
 ### 2026-12-17 (noche, 23:30 UTC): ENTREGA DE LA ZONA EN PRODUCCIÓN `01c18e745ce8` (PR #167, squash `88545fc4`, Desplegar 50179904186, Juan 50182583133)
 
 - **Qué subió:** las respuestas a plantillas oficiales se quedan en la Zona con su persona (hoy Hillary); Juan no contesta salvo «devolver al asistente» o el interruptor de Gerencia «Juan contesta las respuestas a las plantillas» (apagado). Los filtros «respondieron» y «esperan persona» las cuentan. La Zona escribe por el chat oficial con la ventana de 24 h abierta. La plantilla acepta códigos de modelo («6220») sin dejar pasar precios. Avisos al instante por Telegram (venta web, pago, cliente de la Zona contestó; 🔴 si urgente), cada uno con su interruptor en Ajustes de la Zona.
