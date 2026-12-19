@@ -1365,6 +1365,12 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo deja la propuesta («cuadra» o «no cuadra»); no valida ni registra ningún pago.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_comprobantes'):
         ZONA_API + ' Solo lee: la lista SIN imagen ni texto del cliente.',
+    # --- La franja del pedido (rediseño de Hillary, 2026-12-19) -------------------------------------------------------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_franja_pedido'):
+        ZONA_API + ' Solo lee: el paso del pago (lo dice Caja o la pasarela; la Zona nunca lo declara) y el de Bodega.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_avisar_a_bodega'):
+        ZONA_API + ' Solo la persona o Gerencia (un agente no), con el pago ya confirmado y la venta del cliente del '
+                   'caso: deja una nota en la salida de bodega y un asiento en el libro; no toca inventario ni pagos.',
     # --- La caja de escribir de la Zona con las herramientas de Conversaciones y «🚚 Envío» (2026-12-18) -------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_caja'):
         ZONA_API + ' Solo lee: las respuestas rápidas (las mismas de Conversaciones), a quién mencionar y los límites.',

@@ -16,27 +16,25 @@ const DESFASE_DE_PANAMA = -5 * HORA;
 
 /** Los filtros de la cola, en el orden en que se muestran (las claves son las de ``za_cola``). */
 export const FILTROS = [
-    { clave: "mios", nombre: "Mis casos", icono: "fa-user", ayuda: "Los que te tocaron a ti" },
+    { clave: "mios", corto: "Míos", nombre: "Mis casos", icono: "fa-user", ayuda: "Los que te tocaron a ti" },
     { clave: "por_escribir", nombre: "Por escribir", icono: "fa-pencil", ayuda: "Los que hay que escribir o que ya contestaron" },
     { clave: "todos", nombre: "Todos", icono: "fa-th-list", ayuda: "Todos los clientes de la Zona, también a los que ya les escribimos" },
     { clave: "libres", nombre: "Libres", icono: "fa-unlock", ayuda: "Los que todavía no son de nadie" },
-    { clave: "respondieron", nombre: "Respondieron", icono: "fa-bell", ayuda: "Los que acaban de contestar" },
+    { clave: "respondieron", corto: "Esperan", nombre: "Respondieron", icono: "fa-bell", ayuda: "Los que acaban de contestar" },
     { clave: "ya_escritos", nombre: "Ya les escribimos", icono: "fa-paper-plane-o", ayuda: "Les escribimos y esperamos su respuesta (hasta 2 días)" },
-    { clave: "cotizacion", nombre: "Cotización", icono: "fa-file-text-o", ayuda: "Con una cotización sin pagar" },
-    { clave: "calientes", nombre: "Calientes", icono: "fa-fire", ayuda: "Con mucho interés" },
+    { clave: "cotizacion", corto: "Cotiz.", nombre: "Cotización", icono: "fa-file-text-o", ayuda: "Con una cotización sin pagar" },
+    { clave: "calientes", corto: "Calientes", nombre: "Calientes", icono: "fa-fire", ayuda: "Con mucho interés" },
     { clave: "apartados", nombre: "Apartados", icono: "fa-bookmark-o", ayuda: "Con un apartado o carrito sin completar" },
     { clave: "sin_seguimiento", nombre: "Sin seguimiento", icono: "fa-clock-o", ayuda: "Nadie les dio seguimiento" },
     { clave: "esperan_persona", nombre: "Esperan persona", icono: "fa-hand-paper-o", ayuda: "Esperan a una persona" },
-    { clave: "ventana_abierta", nombre: "Ventana abierta", icono: "fa-hourglass-half", ayuda: "La ventana de 24 horas del WhatsApp oficial está abierta: ahí contesta Juan o una vendedora y la Zona espera" },
+    { clave: "ventana_abierta", corto: "Ventana", nombre: "Ventana abierta", icono: "fa-hourglass-half", ayuda: "La ventana de 24 horas del WhatsApp oficial está abierta: ahí contesta Juan o una vendedora y la Zona espera" },
     { clave: "ventana_cerrada", nombre: "Ventana cerrada", icono: "fa-hourglass-end", ayuda: "La ventana de 24 horas del WhatsApp oficial ya se cerró: por el QR se le puede escribir" },
 ];
 export const CLAVES_DE_FILTRO = FILTROS.map((f) => f.clave);
 
-/** Los filtros que se ven en la fila (rediseño del 2026-12-14); los demás van en «Más ▾». «Todos» va primero. */
-export const FILTROS_A_LA_VISTA = ["todos", "ya_escritos", "ventana_abierta", "esperan_persona"];
-
-/** Los cuatro que se ven grandes arriba, en el orden de lo que más urge. */
-export const FILTROS_DEL_TABLERO = ["respondieron", "mios", "calientes", "cotizacion"];
+/** Los cinco botones de la fila, con su nombre corto (rediseño de Hillary, 2026-12-19); los demás, «Todos» incluido, van en
+ * «Más filtros ▾». Las cifras grandes de lo que más urge ya van en el encabezado. */
+export const FILTROS_A_LA_VISTA = ["respondieron", "ventana_abierta", "cotizacion", "calientes", "mios"];
 
 /** Los motivos rápidos para descartar (las claves son las de ``za_descartar``). */
 export const MOTIVOS_DE_DESCARTE = [

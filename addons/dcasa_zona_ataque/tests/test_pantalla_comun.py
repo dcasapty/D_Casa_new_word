@@ -174,6 +174,10 @@ class PantallaCase(HttpCase):
         # La firma de estas pruebas es la de antes (la vendedora de origen: «Escribes como Hillary»), como en ``ZaCase``
         # (``FIRMA_POR_USUARIO``); la regla por usuario se prueba en ``test_firma_por_usuario``.
         self.env['dcasa.za.ajustes'].obtener().with_context(tracking_disable=True).write({'firma_por_usuario': False})
+        # La ráfaga se ofrece solo con «Clientes por hora» (2026-12-19): estas pruebas la tienen encendida; cada prueba
+        # de la ráfaga pone su propio tope.
+        if not self.env['dcasa.za.ajustes'].obtener().rafaga_por_hora:
+            self.env['dcasa.za.ajustes'].obtener().with_context(tracking_disable=True).rafaga_por_hora = 20
         # La espera de 48 y 72 horas entre un seguimiento y el siguiente queda apagada, como en ``ZaCase``: estas
         # pruebas de pantalla mandan varios mensajes seguidos a un mismo cliente y no tratan de la espera.
         for nombre in ('HORAS_DEL_PRIMER_SEGUIMIENTO', 'HORAS_DEL_SEGUNDO_SEGUIMIENTO'):

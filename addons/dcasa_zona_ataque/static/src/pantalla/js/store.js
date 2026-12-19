@@ -59,6 +59,8 @@ export class ZaStore {
         // El buscador de la cola (nombre o últimos números del celular): vacío = la cola de siempre.
         this.busqueda = "";
         this.conteos = {};
+        // Las cifras del encabezado (rediseño de Hillary): ventanas que cierran hoy y lo cotizado hoy.
+        this.encabezado = {};
         this.usuario = null;
         // El botón rojo y lo que el servidor trae (``za_estado``)
         this.estado = {
@@ -250,6 +252,7 @@ export class ZaStore {
         this.hayMas = datos.hay_mas;
         this.filtro = datos.filtro;
         this.conteos = datos.conteos || {};
+        this.encabezado = datos.encabezado || this.encabezado || {};
         this.usuario = datos.usuario;
         this.estado = { ...this.estado, ...datos.estado };
         this.ultimaCarga = Date.now();

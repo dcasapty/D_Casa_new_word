@@ -162,11 +162,20 @@ class TestLasFuncionesDeLaPantalla(ZaCase):
         return sorted(set(re.findall(r'"(za_[a-z_]+)"', bloque)))
 
     def test_cada_metodo_que_la_pantalla_espera_existe_en_el_servidor(self):
+        self.za.rafaga_por_hora = 20   # la ráfaga se ofrece solo con «Clientes por hora»
         esperados = self.metodos_que_espera_la_pantalla()
         self.assertGreaterEqual(len(esperados), 20, 'las seis funciones declaran sus métodos reales')
         for usuario in (self.persona, self.gerente):
             hay = set(self.Caso.with_user(usuario).za_estado()['funciones'])
             self.assertFalse(set(esperados) - hay, f'{usuario.name}: la pantalla espera {set(esperados) - hay}')
+
+    def test_sin_clientes_por_hora_no_se_ofrece_la_rafaga(self):
+        self.za.rafaga_por_hora = 0
+        hay = self.Caso.with_user(self.persona).za_estado()['funciones']
+        self.assertFalse([n for n in hay if n.startswith('za_rafaga_')])
+        self.assertIn('za_cola', hay)
+        self.za.rafaga_por_hora = 5
+        self.assertIn('za_rafaga_siguiente', self.Caso.with_user(self.persona).za_estado()['funciones'])
 
     def test_las_seis_funciones_declaran_donde_van(self):
         funciones = leer(f'{PANTALLA}/js/funciones.js')
