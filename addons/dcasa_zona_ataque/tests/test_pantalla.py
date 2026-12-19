@@ -265,7 +265,9 @@ class TestLaGuiaYLosArchivos(ZaCase):
             bloque = re.search(r'export const ' + constante + r' = \[(.*?)\n\];', formato, re.S).group(1)
             return re.findall(r'clave: "([a-z_]+)"', bloque)
 
-        self.assertEqual(sorted(claves('FILTROS')), sorted(R.FILTROS_DE_LA_COLA), 'los filtros de la pantalla')
+        # «todos» no es un botón en la pantalla: sin filtros ya se ven todos (como en Conversaciones, 2026-12-19).
+        self.assertEqual(sorted(claves('FILTROS')), sorted(set(R.FILTROS_DE_LA_COLA) - {'todos'}),
+                         'los filtros de la pantalla')
         self.assertEqual(claves('MOTIVOS_DE_DESCARTE'), [clave for clave, _nombre in R.MOTIVOS_DE_PERDIDA],
                          'los motivos para descartar, en el mismo orden')
         for filtro in claves('FILTROS'):   # cada filtro existe de verdad en el servidor

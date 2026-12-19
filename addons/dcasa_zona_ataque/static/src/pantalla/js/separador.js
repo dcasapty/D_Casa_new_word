@@ -12,8 +12,8 @@ import { guardarPreferencia, leerPreferencia } from "@dcasa_conversaciones/js/pr
 
 export const ANCHO_COLA_MIN = 320;
 export const ANCHO_COLA_MAX = 760;
-/** El ancho de siempre (el que tenía la cola antes de poder moverla). */
-export const ANCHO_COLA_NORMAL = 480;
+/** El ancho de siempre: la columna angosta del boceto de Hillary (2026-12-19; antes, 480 px). */
+export const ANCHO_COLA_NORMAL = 360;
 /** El cliente abierto nunca se queda con menos que esto, aunque la persona haya elegido una lista muy ancha. */
 export const DETALLE_MIN = 640;
 /** Con las flechas del teclado el borde se mueve de a tanto. */

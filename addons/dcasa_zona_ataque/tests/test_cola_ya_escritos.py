@@ -50,7 +50,7 @@ class TestLaColaSeparaLosYaEscritos(ZaCase):
         cola = self.gerencia_za.za_cola()
         self.assertEqual((cola['conteos']['por_escribir'], cola['conteos']['ya_escritos'], cola['conteos']['todos']),
                          (2, 1, 3))
-        self.assertEqual(cola['filtro'], 'todos', 'Gerencia abre en «Todos»; «Por escribir» sigue en «Más»')
+        self.assertEqual(cola['filtro'], 'todos', 'sin filtros se ven todos; «Por escribir» sigue en «Más»')
         self.assertEqual(self.gerencia_za.za_cola('por_escribir')['filtro'], 'por_escribir')
 
     def test_a_los_2_dias_sin_contestar_vuelve_a_por_escribir_para_su_seguimiento(self):

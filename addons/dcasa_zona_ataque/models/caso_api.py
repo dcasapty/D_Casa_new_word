@@ -8,14 +8,15 @@ listos para JSON. Todo lo que cambia algo queda en el libro (``dcasa.za.evento``
 
 CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS
 -------------------------------------------------------
-* ``za_cola(filtro=None, limite=100, offset=0)`` → ``{casos[], total, hay_mas, filtro, conteos{}, estado{},
-usuario{}}``. Los
-  casos vienen ordenados: primero los que **acaban de contestar** (``espera_respuesta``), luego por ``puntuacion`` (lo
-  cotizado
-  o el carrito más el interés), luego los más viejos. Filtros: ``mios`` · ``todos`` · ``libres`` · ``respondieron`` ·
-  ``cotizacion`` · ``calientes`` · ``apartados`` · ``sin_seguimiento`` · ``esperan_persona`` (sin filtro: ``mios`` para
-  la
-  persona, ``todos`` para Gerencia y los agentes).
+* ``za_cola(filtro=None, limite=100, offset=0, texto=None, filtros=None)`` → ``{casos[], total, hay_mas, filtro,
+  filtros[], conteos{}, encabezado{}, estado{}, usuario{}}``. Los casos vienen ordenados: primero los que **acaban de
+  contestar** (``espera_respuesta``), luego por ``puntuacion`` (lo cotizado o el carrito más el interés), luego los más
+  viejos. Filtros (``R.FILTROS_DE_LA_COLA``): ``mios`` · ``todos`` · ``libres`` · ``respondieron`` · ``cotizacion`` ·
+  ``calientes`` · ``apartados`` · ``sin_seguimiento`` · ``esperan_persona`` · ``por_escribir`` · ``ya_escritos`` ·
+  ``ventana_abierta`` · ``ventana_cerrada``. Como en Conversaciones (pedido del dueño, 2026-12-19): ``filtros`` es una
+  LISTA de claves que se combinan con Y; vacía (o sin filtro) = **todos**, también para la persona. ``filtro`` (un
+  texto) se sigue aceptando para las herramientas del MCP y la ráfaga. Cada conteo dice cuántos quedarían si se prende
+  ese filtro además de los que ya están; ``encabezado.esperan`` cuenta a todos los que esperan, sin búsqueda ni filtros.
 * ``za_tarjeta(caso_id)`` → la fila de la cola con todo: eventos, ruta del cliente, cotización con sus líneas, la
 ventana del
   WhatsApp oficial y por qué se puede o no escribir. Trae también ``escribe_por`` (``'oficial'`` o ``'qr'``: por dónde
@@ -305,7 +306,25 @@ class ZaCasoApi(models.Model):
         return ya_escrito
 
     @api.model
-    def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0, texto=None):
+    def _za_filtros_pedidos(self, filtro, filtros):
+        """La lista de filtros que se combinan (Y), sin repetidos y en el orden de ``R.FILTROS_DE_LA_COLA``. ``filtros``
+        (una lista, la pantalla) manda sobre ``filtro`` (un texto, el MCP y la ráfaga). «todos» no filtra: es como no
+        mandar ninguno. Sin nada, ninguno = todos los clientes, también para la persona de la Zona (pedido del dueño,
+        2026-12-19: «si deselecciono un filtro deberían aparecer todos, así como en las conversaciones»)."""
+        if filtros is None:
+            filtros = [] if filtro is None else [filtro]
+        elif filtro is not None:
+            raise UserError(self.env._('Manda «filtro» o «filtros», no los dos.'))
+        if not isinstance(filtros, (list, tuple)) or len(filtros) > len(R.FILTROS_DE_LA_COLA) \
+                or any(not isinstance(clave, str) for clave in filtros):
+            raise UserError(self.env._('Los filtros van en una lista de nombres.'))
+        malos = [clave for clave in filtros if clave not in R.FILTROS_DE_LA_COLA]
+        if malos:
+            raise UserError(self.env._('Ese filtro no existe. Los que hay: %s.', ', '.join(R.FILTROS_DE_LA_COLA)))
+        return [clave for clave in R.FILTROS_DE_LA_COLA if clave in filtros and clave != 'todos']
+
+    @api.model
+    def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0, texto=None, filtros=None):
         """La cola priorizada de la Zona (ver el contrato arriba). Con ``texto`` (el buscador de la pantalla, pedido del
         dueño del 2026-12-18) solo los casos cuyo cliente coincide por nombre (sin tildes) o por los últimos números
         del celular, los que más se parecen primero; los filtros y sus conteos valen dentro de lo encontrado."""
@@ -326,12 +345,7 @@ class ZaCasoApi(models.Model):
                           self.env['brian.herramientas']._za_casos_que_coinciden(buscado)}
         limite = _entero(limite, 'limite', minimo=1, maximo=LIMITE_COLA)
         offset = _entero(offset, 'offset', minimo=0)
-        if filtro is None:
-            # La persona abre en sus casos; Gerencia, en «Todos» (el primero de la fila de filtros desde el rediseño del
-            # 2026-12-14: «Por escribir» quedó dentro de «Más»). Las herramientas del MCP siempre mandan su filtro.
-            filtro = 'mios' if es_persona(usuario) and not es_gerencia(usuario) else 'todos'
-        if filtro not in R.FILTROS_DE_LA_COLA:
-            raise UserError(self.env._('Ese filtro no existe. Los que hay: %s.', ', '.join(R.FILTROS_DE_LA_COLA)))
+        activos = self._za_filtros_pedidos(filtro, filtros)
         # Solo las columnas con que se filtra y se ordena: el resto (que solo pinta la página) se trae para las filas de
         # la página, no para los miles de casos.
         dominio = [('abierto', '=', True)] + ([('id', 'in', list(rangos))] if rangos is not None else [])
@@ -362,8 +376,19 @@ class ZaCasoApi(models.Model):
             'ventana_abierta': lambda c: c.ventana_estado == 'abierta',
             'ventana_cerrada': lambda c: c.ventana_estado == 'cerrada',
         }
-        conteos = {nombre: len(abiertos.filtered(funcion)) for nombre, funcion in por_filtro.items()}
-        elegidos = abiertos.filtered(por_filtro[filtro]).sorted(
+        # Los filtros prendidos se combinan con Y (como en Conversaciones); cada conteo es lo que quedaría si se prende
+        # ese filtro ADEMÁS de los que ya están (el de uno ya prendido es el total).
+        filtrados = abiertos
+        for clave in activos:
+            filtrados = filtrados.filtered(por_filtro[clave])
+        conteos = {nombre: len(filtrados.filtered(funcion)) for nombre, funcion in por_filtro.items()}
+        # La cifra de arriba («N esperan respuesta») no cambia con el buscador ni con los filtros.
+        if rangos is None:
+            esperan = len(abiertos.filtered('espera_respuesta'))
+        else:
+            esperan = len(self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA,
+                                                   limit=MAX_CASOS_EN_LA_COLA).filtered('espera_respuesta'))
+        elegidos = filtrados.sorted(
             key=lambda c: ((rangos or {}).get(c.id, 0), not c.espera_respuesta, ya_escrito(c), -puntos[c.id],
                            c.pasado_en or ahora, c.id))
         pagina = elegidos[offset:offset + limite]
@@ -374,9 +399,14 @@ class ZaCasoApi(models.Model):
         disponible, por_que = self.env['dcasa.conversacion']._dcasa_qr_disponible()
         return {
             'casos': [caso._za_fila(contacto, usuario, lote=lote) for caso in pagina],
-            'total': len(elegidos), 'hay_mas': offset + len(pagina) < len(elegidos), 'filtro': filtro,
+            'total': len(elegidos), 'hay_mas': offset + len(pagina) < len(elegidos),
+            # ``filtro`` (un texto) para el MCP: el que se pidió, «todos» si no hay ninguno o el único prendido.
+            'filtro': filtro if filtro is not None else (activos[0] if len(activos) == 1 else 'todos' if not activos
+                                                         else None),
+            'filtros': activos,
             'texto': texto.strip() if rangos is not None else '',
             'conteos': conteos,
+            'encabezado': {'esperan': esperan},
             'estado': {'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
                        'pausada_en': _iso(ajustes.pausada_en), 'pausada_motivo': ajustes.pausada_motivo or '',
                        'whatsapp_bloqueado': bool(ajustes.bloqueo_desde), 'qr_disponible': disponible,

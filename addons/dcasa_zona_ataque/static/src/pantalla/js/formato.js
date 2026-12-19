@@ -14,13 +14,16 @@ const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
 const DESFASE_DE_PANAMA = -5 * HORA;
 
-/** Los filtros de la cola, en el orden en que se muestran (las claves son las de ``za_cola``). */
+/**
+ * Los filtros de la cola (las claves son las de ``za_cola``). Como en Conversaciones (pedido del dueño, 2026-12-19): cada
+ * uno se prende y se apaga solo, los prendidos se combinan (Y) y sin ninguno se ven TODOS. Por eso «todos» del servidor no
+ * es un botón aquí: es «Quitar filtros».
+ */
 export const FILTROS = [
     { clave: "mios", corto: "Míos", nombre: "Mis casos", icono: "fa-user", ayuda: "Los que te tocaron a ti" },
     { clave: "por_escribir", nombre: "Por escribir", icono: "fa-pencil", ayuda: "Los que hay que escribir o que ya contestaron" },
-    { clave: "todos", nombre: "Todos", icono: "fa-th-list", ayuda: "Todos los clientes de la Zona, también a los que ya les escribimos" },
     { clave: "libres", nombre: "Libres", icono: "fa-unlock", ayuda: "Los que todavía no son de nadie" },
-    { clave: "respondieron", corto: "Esperan", nombre: "Respondieron", icono: "fa-bell", ayuda: "Los que acaban de contestar" },
+    { clave: "respondieron", corto: "Esperan", nombre: "Esperan respuesta", icono: "fa-bell", ayuda: "Contestaron y esperan respuesta" },
     { clave: "ya_escritos", nombre: "Ya les escribimos", icono: "fa-paper-plane-o", ayuda: "Les escribimos y esperamos su respuesta (hasta 2 días)" },
     { clave: "cotizacion", corto: "Cotiz.", nombre: "Cotización", icono: "fa-file-text-o", ayuda: "Con una cotización sin pagar" },
     { clave: "calientes", corto: "Calientes", nombre: "Calientes", icono: "fa-fire", ayuda: "Con mucho interés" },
@@ -32,9 +35,14 @@ export const FILTROS = [
 ];
 export const CLAVES_DE_FILTRO = FILTROS.map((f) => f.clave);
 
-/** Los cinco botones de la fila, con su nombre corto (rediseño de Hillary, 2026-12-19); los demás, «Todos» incluido, van en
- * «Más filtros ▾». Las cifras grandes de lo que más urge ya van en el encabezado. */
-export const FILTROS_A_LA_VISTA = ["respondieron", "ventana_abierta", "cotizacion", "calientes", "mios"];
+/**
+ * Los cinco del control segmentado del boceto de Hillary (número grande y nombre corto), en el orden que pidió el dueño el
+ * 2026-12-19: Míos, Esperan respuesta y Calientes primero; luego Ventana y Cotiz. Los demás van en «Más filtros ▾».
+ */
+export const FILTROS_A_LA_VISTA = ["mios", "respondieron", "calientes", "ventana_abierta", "cotizacion"];
+
+/** Con qué filtros abre la pantalla: «Míos», para todos (el dueño, 2026-12-19: «todos empiezan con los míos»). */
+export const FILTROS_AL_ABRIR = ["mios"];
 
 /** Los motivos rápidos para descartar (las claves son las de ``za_descartar``). */
 export const MOTIVOS_DE_DESCARTE = [
@@ -62,6 +70,52 @@ export function haceCuanto(iso, ahora = Date.now()) {
     }
     const dias = Math.floor(ms / DIA);
     return dias === 1 ? "hace 1 día" : "hace " + dias + " días";
+}
+
+/** «hace 1 h», «hace 12 h», «hace 3 días»: lo de ``haceCuanto`` sin «un momento» (menos de 1 minuto es «hace 1 min»). */
+export function haceCorto(iso, ahora = Date.now()) {
+    const texto = haceCuanto(iso, ahora);
+    return texto === "hace un momento" ? "hace 1 min" : texto;
+}
+
+/** «45 min», «22 h», «1 h 50 min»: lo que falta, corto, para la tarjeta. */
+function falta(minutos) {
+    if (minutos < 60) {
+        return minutos + " min";
+    }
+    const horas = Math.floor(minutos / 60);
+    const resto = minutos % 60;
+    // Con más de 2 horas basta la hora; con menos, cada minuto cuenta («cierra en 1 h 50 min», en rojo).
+    return horas >= 2 || !resto ? horas + " h" : horas + " h " + resto + " min";
+}
+
+/** Desde cuántos minutos la ventana que cierra se pinta en rojo (el boceto: «Ventana cierra en 1 h 50 min»). */
+export const MINUTOS_VENTANA_URGE = 120;
+
+/**
+ * La línea 4 de la tarjeta (boceto de Hillary): la ventana del oficial en corto, con su punto de color.
+ * «● Ventana abierta · cierra en 22 h» (verde), «● Ventana cierra en 1 h 50 min» (rojo), «● Ventana cerrada · mandar
+ * plantilla» (gris; lo de la plantilla solo si el servidor dice que se puede). ``null`` sin chat por el oficial. Lo que
+ * falta se cuenta contra ``cierra_a_las`` (la hora del servidor), así no se queda viejo entre un refresco y otro.
+ */
+export function ventanaCorta(caso, ahora = Date.now()) {
+    const v = caso?.ventana_24h;
+    if (!v || (v.estado !== "abierta" && v.estado !== "cerrada")) {
+        return null;
+    }
+    if (v.estado === "abierta") {
+        const minutos = v.cierra_a_las ? Math.ceil((new Date(v.cierra_a_las).getTime() - ahora) / 60000)
+            : v.cierra_en_minutos || 0;
+        if (minutos <= 0) {
+            return { estado: "cerrada", clase: "o_cerrada", texto: "Ventana cerrada" };
+        }
+        if (minutos <= MINUTOS_VENTANA_URGE) {
+            return { estado: "abierta", clase: "o_urge", texto: "Ventana cierra en " + falta(minutos) };
+        }
+        return { estado: "abierta", clase: "o_abierta", texto: "Ventana abierta · cierra en " + falta(minutos) };
+    }
+    const plantilla = /plantilla/i.test(v.nota || "");
+    return { estado: "cerrada", clase: "o_cerrada", texto: "Ventana cerrada" + (plantilla ? " · mandar plantilla" : "") };
 }
 
 /** «jue 10 dic, 8:00 a. m.» en la hora de Panamá (para decir cuándo sale un mensaje programado). */

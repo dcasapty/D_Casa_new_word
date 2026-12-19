@@ -24,7 +24,8 @@ class TestLaColaEnElNavegador(PantallaCase):
 
     def test_la_cola_se_pinta_con_prioridades_filtros_y_contadores(self):
         # Pamela tiene cuatro: una ya contestó (sube al tope), una con cotización, una fría y una que no se puede
-        # contactar. Una es de Pilar y otra no es de nadie.
+        # contactar. Una es de Pilar y otra no es de nadie. Al entrar ve las suyas («Míos» prendido, pedido del dueño);
+        # tocar «Míos» lo apaga y ve a todas.
         contesto = self.cliente('Carla Contestó', cotizar=True, persona=self.persona)
         self.la_zona_escribe(contesto)
         self.el_cliente_contesta(contesto, 'Hola! Sí la vi, ¿todavía hay en gris?', minutos=3)
@@ -35,63 +36,157 @@ class TestLaColaEnElNavegador(PantallaCase):
         self.cliente('Hugo Libre', temperatura=CRM.TIBIO, motivo='apartado')
         cola = self.Caso.with_user(self.persona).za_cola()
         conteos = cola['conteos']
+        self.assertEqual(cola['total'], 6, 'sin filtros, la persona ve a todos')
         self.assertEqual((conteos['mios'], conteos['todos'], conteos['respondieron'], conteos['libres']), (4, 6, 1, 1))
         codigo = """
-            await esperar(() => tarjetas().length === 4, 'las cuatro de Pamela');
+            const prendido = (f) => document.querySelector('.o_za_chip[data-filtro=' + f + ']').getAttribute('aria-pressed') === 'true';
+            const segmento = (f) => document.querySelector('.o_za_chips .o_za_chip[data-filtro=' + f + ']');
+            await esperar(() => tarjetas().length === 4 && prendido('mios'), 'los cuatro de Pamela: se abre en «Míos»');
             sinErrores();
+            if (document.querySelectorAll('.o_za_chip.o_activa').length !== 1) { throw new Error('Al entrar solo va prendido «Míos»'); }
+            if (texto(document.querySelector('.o_za_filtros_total')) !== '4 clientes') { throw new Error('Resumen: ' + texto(document.querySelector('.o_za_filtros_resumen'))); }
+            if (document.querySelector('.o_za_otros_esperan')) { throw new Error('Nadie ajeno espera: no va el aviso'); }
             // La marca y las cifras de arriba
             if (!texto(document.querySelector('.o_za_encabezado h1')).toUpperCase().includes('ZONA DE ATAQUE')) { throw new Error('Falta el título'); }
             const rojo = document.querySelector('.o_za_boton_rojo');
             if (!visible(rojo) || !texto(rojo).includes('Pausar la Zona')) { throw new Error('Falta el botón rojo'); }
-            // Lo que más urge arriba: primero quien contestó, en su sección aparte y con su aviso
+            // Lo que más urge arriba: primero quien contestó, en su sección aparte y con «contestó hace…» a la derecha
             const primera = tarjetas()[0];
             if (!texto(primera).includes('Carla Contestó') || !primera.classList.contains('o_contesto')) { throw new Error('Quien contestó no va primero: ' + texto(primera)); }
-            if (!texto(primera.querySelector('.o_za_contesto')).includes('Contestó hace')) { throw new Error('Falta cuánto hace que contestó'); }
-            // La cuarta línea: lo último que escribió, en cursiva (rediseño de Hillary)
+            const hace = primera.querySelector('.o_za_contesto');
+            if (!/^contestó hace [34] min$/.test(texto(hace)) || !hace.classList.contains('o_espera')) { throw new Error('«contestó hace…» cuenta lo que dijo el cliente: ' + texto(hace)); }
+            // La tercera línea: lo último que escribió, en una cita en cursiva
             const ultimo = primera.querySelector('.o_za_ultimo');
-            if (texto(ultimo) !== 'Hola! Sí la vi, ¿todavía hay en gris?' || getComputedStyle(ultimo).fontStyle !== 'italic') { throw new Error('Falta lo último del cliente: ' + texto(ultimo)); }
+            if (texto(ultimo) !== '«Hola! Sí la vi, ¿todavía hay en gris?»' || getComputedStyle(ultimo).fontStyle !== 'italic') { throw new Error('Falta lo último del cliente: ' + texto(ultimo)); }
             const secciones = [...document.querySelectorAll('.o_za_seccion_titulo')].map((e) => texto(e));
             if (!secciones[0].startsWith('Acaban de contestar') || !secciones[0].endsWith('1') || secciones.length !== 2) { throw new Error('Secciones: ' + secciones); }
             const cotizado = de('Diego Cotizado');
             if (!/[$][0-9]{3}[.][0-9]{2} cotizado/.test(texto(cotizado)) || !texto(cotizado).includes('Se puede escribir por el QR')) { throw new Error('La tarjeta no dice lo cotizado ni que se puede escribir: ' + texto(cotizado)); }
             if (!texto(cotizado).includes('+507')) { throw new Error('Falta el celular'); }
             if (!/En la Zona hace/.test(texto(cotizado))) { throw new Error('Falta cuánto lleva en la Zona'); }
+            // La cuarta línea: la ventana en corto, con su punto (al cliente le escribieron por el oficial hace 30 h)
+            const ventana = cotizado.querySelector('.o_za_linea_tres .o_za_ventana');
+            if (!ventana || texto(ventana) !== 'Ventana cerrada' || !ventana.classList.contains('o_cerrada')) { throw new Error('La ventana en corto: ' + texto(ventana)); }
+            if (cotizado.querySelector('.o_za_contacto')) { throw new Error('«QR» solo se dice cuando NO se puede'); }
             // El que pidió que no le escribamos dice por qué no se le puede escribir por el QR
             const no = de('Fabio No Escribir');
             if (!texto(no).includes('No por el QR') || !visible(no.querySelector('.o_za_contacto.o_no'))) { throw new Error('No dice por qué no se puede: ' + texto(no)); }
-            // La fila trae cinco botones con nombre corto (Esperan, Ventana, Cotiz., Calientes, Míos); el resto, en «Más filtros ▾»
+            // El segmentado: cinco con nombre corto en el orden del dueño (Míos, Esperan, Calientes, Ventana, Cotiz.)
             const fila = [...document.querySelectorAll('.o_za_chips .o_za_chip')].map((c) => c.dataset.filtro).join();
-            if (fila !== 'respondieron,ventana_abierta,cotizacion,calientes,mios') { throw new Error('La fila de filtros: ' + fila); }
+            if (fila !== 'mios,respondieron,calientes,ventana_abierta,cotizacion') { throw new Error('La fila de filtros: ' + fila); }
             const nombres = [...document.querySelectorAll('.o_za_chips .o_za_chip_nombre')].map(texto).join();
-            if (nombres !== 'Esperan,Ventana,Cotiz.,Calientes,Míos') { throw new Error('Los nombres de la fila: ' + nombres); }
+            if (nombres !== 'Míos,Esperan,Calientes,Ventana,Cotiz.') { throw new Error('Los nombres de la fila: ' + nombres); }
             if (document.querySelector('.o_za_tablero')) { throw new Error('Los números grandes ya van arriba, no en la lista'); }
             // Y dicen lo mismo que el servidor
             const cuenta = (f) => Number(texto(document.querySelector('.o_za_chip[data-filtro=' + f + '] .o_za_cuenta')));
             if (cuenta('respondieron') !== 1 || cuenta('mios') !== 4 || cuenta('calientes') < 1 || cuenta('cotizacion') !== 2) { throw new Error('Los números de la fila no cuadran'); }
-            if (!texto(document.querySelector('.o_za_chip_mas')).includes('Más filtros')) { throw new Error('El botón dice: ' + texto(document.querySelector('.o_za_chip_mas'))); }
+            if (texto(document.querySelector('.o_za_chip_mas')) !== 'Más filtros') { throw new Error('El botón dice: ' + texto(document.querySelector('.o_za_chip_mas'))); }
             if (document.querySelector('.o_za_tarjeta_descartar') && texto(document.querySelector('.o_za_tarjeta_descartar'))) { throw new Error('La × de descartar no lleva texto'); }
+            // Tocar «Míos» lo apaga: todos (como en Conversaciones)
+            segmento('mios').click();
+            await esperar(() => tarjetas().length === 6 && !document.querySelector('.o_za_chip.o_activa') && !document.querySelector('.o_za_filtros_resumen'), 'sin filtros, los seis');
+            if (cuenta('mios') !== 4) { throw new Error('Sin filtros, «Míos» dice 4'); }
+            // Míos otra vez: solo los cuatro de Pamela; los números dicen cuántos quedarían si se prende otro además
+            segmento('mios').click();
+            await esperar(() => tarjetas().length === 4 && prendido('mios'), 'los cuatro de Pamela');
+            await esperar(() => texto(document.querySelector('.o_za_filtros_total')) === '4 clientes' && document.querySelector('.o_za_filtros_resumen .o_za_quitar_filtros'), '«4 clientes · Quitar filtros»');
+            if (cuenta('mios') !== 4 || cuenta('respondieron') !== 1 || cuenta('cotizacion') !== 2) { throw new Error('Los números no siguen a «Míos»'); }
+            // Míos + Esperan: se combinan
+            segmento('respondieron').click();
+            await esperar(() => tarjetas().length === 1 && de('Carla Contestó') && prendido('mios') && prendido('respondieron'), 'Míos y Esperan a la vez');
+            // Tocar el prendido lo apaga (como en Conversaciones): queda solo Esperan
+            segmento('mios').click();
+            await esperar(() => !prendido('mios') && prendido('respondieron') && tarjetas().length === 1, 'Míos apagado');
+            // Apagar el último: todos otra vez
+            segmento('respondieron').click();
+            await esperar(() => tarjetas().length === 6 && !document.querySelector('.o_za_chip.o_activa'), 'sin filtros, todos');
+            // «Más filtros ▾»: el resto (sin «Todos»: eso es «Quitar filtros»), con su nombre largo y su número
             await abrirMasFiltros();
-            if (texto(document.querySelector('.o_za_menu_filtros .o_za_chip[data-filtro=todos] .o_za_chip_nombre')) !== 'Todos') { throw new Error('En el menú van los nombres largos'); }
-            if (cuenta('todos') !== 6 || cuenta('libres') !== 1 || cuenta('apartados') !== 1 || cuenta('sin_seguimiento') !== 1) { throw new Error('Los conteos de los filtros no cuadran'); }
-            // Filtros: cada uno cambia la lista y deja marcado el elegido
-            document.querySelector('.o_za_chip[data-filtro=todos]').click();
-            await esperar(() => tarjetas().length === 6, 'los seis de «Todos»');
-            await esperar(() => texto(document.querySelector('.o_za_chip_mas')).includes('Todos'), '«Todos» marcado en el botón del menú');
+            if (document.querySelector('.o_za_menu_filtros .o_za_chip[data-filtro=todos]')) { throw new Error('«Todos» ya no es un filtro'); }
+            if (texto(document.querySelector('.o_za_menu_filtros .o_za_chip[data-filtro=libres] .o_za_chip_nombre')) !== 'Libres') { throw new Error('En el menú van los nombres largos'); }
+            if (cuenta('libres') !== 1 || cuenta('apartados') !== 1 || cuenta('sin_seguimiento') !== 1) { throw new Error('Los conteos de los filtros no cuadran'); }
             (await filtro('libres')).click();
             await esperar(() => tarjetas().length === 1 && de('Hugo Libre'), 'el libre');
-            document.querySelector('.o_za_chips .o_za_chip[data-filtro=respondieron]').click();
-            await esperar(() => tarjetas().length === 1 && de('Carla Contestó'), 'el que contestó');
+            await esperar(() => texto(document.querySelector('.o_za_chip_mas')) === 'Más filtros (1)', '«Más filtros (1)»');
+            // Libres + Míos: nadie. La lista vacía ofrece quitar los filtros
+            segmento('mios').click();
+            await esperar(() => document.querySelector('.o_za_vacio'), 'la lista vacía');
+            if (!texto(document.querySelector('.o_za_vacio')).includes('No hay clientes con esos filtros')) { throw new Error('Vacío: ' + texto(document.querySelector('.o_za_vacio'))); }
+            document.querySelector('.o_za_vacio .o_za_quitar_filtros').click();
+            await esperar(() => tarjetas().length === 6 && !document.querySelector('.o_za_chip.o_activa'), '«Quitar filtros» trae a todos');
             (await filtro('apartados')).click();
             await esperar(() => tarjetas().length === 1 && de('Hugo Libre'), 'el apartado');
+            (await filtro('apartados')).click();
             (await filtro('sin_seguimiento')).click();
-            await esperar(() => texto(document.querySelector('.o_za_chip_mas')).includes('Sin seguimiento'), '«Más» con el nombre del filtro elegido');
             await esperar(() => tarjetas().length === 1 && de('Elena Fría'), 'el sin seguimiento');
-            document.querySelector('.o_za_chips .o_za_chip[data-filtro=mios]').click();
-            await esperar(() => tarjetas().length === 4, 'otra vez los de Pamela');
+            document.querySelector('.o_za_filtros_resumen .o_za_quitar_filtros').click();
+            await esperar(() => tarjetas().length === 6, 'todos otra vez');
             sinErrores();
             sinScrollDeLado('la cola');
         """
         self.navegador(codigo)
+
+    def test_abre_en_mios_avisa_de_quien_espera_y_la_busqueda_no_cambia_la_cifra_de_arriba(self):
+        """Se abre en «Míos» (pedido del dueño) sin el filtro viejo guardado por navegador; si un cliente de otra persona
+        espera respuesta, la lista lo dice y ofrece «Ver todos» (auditoría del 19 dic, E2). Y la cifra roja de arriba no
+        baja al buscar (E4)."""
+        carla = self.cliente('Carla Filtro', persona=self.persona2)
+        self.la_zona_escribe(carla, usuario=self.persona2)
+        self.el_cliente_contesta(carla, 'Sí, me interesa', minutos=5)
+        self.cliente('Bruno Filtro', persona=self.persona)
+        self.navegador("""
+            localStorage.setItem('dcasa.za.filtro', JSON.stringify('libres'));
+            await esperar(() => tarjetas().length === 1 && de('Bruno Filtro'), 'el de Pamela: se abre en «Míos»');
+            if (localStorage.getItem('dcasa.za.filtro') !== null) { throw new Error('El filtro guardado por navegador se borra al abrir'); }
+            const esperan = () => texto(document.querySelector('.o_za_cifra_esperan'));
+            if (esperan() !== '1 esperan respuesta') { throw new Error('Arriba: ' + esperan()); }
+            const aviso = await esperar(() => document.querySelector('.o_za_otros_esperan'), 'el aviso de quien espera fuera de «Míos»');
+            if (!texto(aviso).includes('1 cliente que no es tuyo espera respuesta.')) { throw new Error('Aviso: ' + texto(aviso)); }
+            aviso.querySelector('.o_za_ver_todos_aviso').click();
+            await esperar(() => tarjetas().length === 2 && !document.querySelector('.o_za_otros_esperan') && !document.querySelector('.o_za_chip.o_activa'), '«Ver todos»');
+            await escribir(document.querySelector('.o_za_buscador_campo'), 'Bruno');
+            await esperar(() => tarjetas().length === 1 && de('Bruno Filtro'), 'lo buscado');
+            if (esperan() !== '1 esperan respuesta') { throw new Error('La cifra de arriba cambió al buscar: ' + esperan()); }
+            document.querySelector('.o_za_chips .o_za_chip[data-filtro=respondieron]').click();
+            await esperar(() => document.querySelector('.o_za_vacio'), 'nadie con Esperan dentro de lo buscado');
+            if (esperan() !== '1 esperan respuesta') { throw new Error('La cifra de arriba cambió con el filtro: ' + esperan()); }
+            if (!texto(document.querySelector('.o_za_vacio')).includes('Quita los filtros o borra la búsqueda')) { throw new Error('Vacío: ' + texto(document.querySelector('.o_za_vacio'))); }
+            sinErrores();
+        """)
+
+    def test_cada_filtro_del_segmentado_se_prende_y_se_apaga_como_en_conversaciones(self):
+        """Los cinco (Míos, Esperan, Calientes, Ventana, Cotiz.): un toque filtra, otro toque lo quita y vuelve la lista
+        completa; se combinan; «Quitar filtros» los quita todos. Se abre con «Míos» prendido (pedido del dueño)."""
+        contesto = self.cliente('Ana Segmento', cotizar=True, persona=self.persona)
+        self.la_zona_escribe(contesto)
+        self.el_cliente_contesta(contesto, 'Sí, me interesa', minutos=2)
+        self.cliente('Beto Segmento', temperatura=CRM.FRIO, horas=2, persona=self.persona2)   # ventana abierta
+        self.cliente('Ciro Segmento', temperatura=CRM.TIBIO, cotizar=True, persona=self.persona2)
+        self.cliente('Dora Segmento', temperatura=CRM.FRIO)
+        self.navegador("""
+            const segmento = (f) => document.querySelector('.o_za_chips .o_za_chip[data-filtro=' + f + ']');
+            const prendido = (f) => segmento(f).getAttribute('aria-pressed') === 'true';
+            const cuenta = (f) => Number(texto(segmento(f).querySelector('.o_za_cuenta')));
+            await esperar(() => tarjetas().length === 1 && prendido('mios'), 'se abre en «Míos»');
+            segmento('mios').click();
+            await esperar(() => tarjetas().length === 4 && !document.querySelector('.o_za_chip.o_activa'), 'sin filtros, los cuatro');
+            const esperado = { mios: 1, respondieron: 1, calientes: 1, ventana_abierta: 1, cotizacion: 2 };
+            for (const [clave, n] of Object.entries(esperado)) {
+                if (cuenta(clave) !== n) { throw new Error(clave + ' dice ' + cuenta(clave) + ' y no ' + n); }
+                segmento(clave).click();
+                await esperar(() => prendido(clave) && tarjetas().length === n && texto(document.querySelector('.o_za_filtros_total')) === n + (n === 1 ? ' cliente' : ' clientes'), clave + ' prendido');
+                segmento(clave).click();
+                await esperar(() => !prendido(clave) && tarjetas().length === 4 && !document.querySelector('.o_za_filtros_resumen'), clave + ' apagado: todos');
+            }
+            // Se combinan (Y) y «Quitar filtros» los quita todos
+            segmento('cotizacion').click();
+            await esperar(() => tarjetas().length === 2, 'Cotiz.');
+            segmento('respondieron').click();
+            await esperar(() => tarjetas().length === 1 && de('Ana Segmento') && prendido('cotizacion') && prendido('respondieron'), 'Cotiz. y Esperan');
+            document.querySelector('.o_za_filtros_resumen .o_za_quitar_filtros').click();
+            await esperar(() => tarjetas().length === 4 && !document.querySelector('.o_za_chip.o_activa'), '«Quitar filtros»: todos');
+            sinErrores();
+        """)
 
     def test_ver_mas_trae_el_resto_de_la_lista(self):
         for n in range(45):
@@ -112,17 +207,27 @@ class TestLaColaEnElNavegador(PantallaCase):
         self.navegador(codigo)
 
     def test_estado_vacio_amable_y_quien_no_es_de_la_zona_no_la_ve(self):
-        self.cliente('Cliente de otra', persona=self.persona2)
-        # Pamela no tiene nada: la lista dice que no hay clientes por seguir.
+        otra = self.cliente('Cliente de otra', persona=self.persona2)
+        self.la_zona_escribe(otra, usuario=self.persona2)
+        self.el_cliente_contesta(otra, 'Hola, ¿la tienen?', minutos=2)
+        # Pamela no tiene nada suyo: con «Míos» la lista vacía NO dice «todo al día», dice que alguien espera y ofrece verlo.
         self.navegador("""
             await esperar(() => document.querySelector('.o_za_vacio'), 'el estado vacío');
             const vacio = texto(document.querySelector('.o_za_vacio'));
-            if (!vacio.includes('Por ahora, todo al día') || !vacio.includes('No tienes clientes esperándote')) { throw new Error('Estado vacío: ' + vacio); }
+            if (!vacio.includes('No tienes clientes tuyos ahora') || vacio.includes('todo al día')) { throw new Error('Estado vacío: ' + vacio); }
+            if (!texto(document.querySelector('.o_za_otros_esperan')).includes('1 cliente que no es tuyo espera respuesta.')) { throw new Error('Falta el aviso de quien espera'); }
             if (tarjetas().length) { throw new Error('No debía haber tarjetas'); }
-            // «Ver todos» lleva a la lista de todos
             document.querySelector('.o_za_ver_todos').click();
-            await esperar(() => tarjetas().length === 1, 'el cliente de Pilar en «Todos»');
+            await esperar(() => tarjetas().length === 1, 'el cliente de Pilar con «Ver todos»');
             sinErrores();
+        """)
+        # Sin ningún cliente en la Zona: «Todo al día» al quitar «Míos».
+        self.Caso.sudo().search([]).write({'etapa': 'perdido'})
+        self.navegador("""
+            await esperar(() => document.querySelector('.o_za_vacio'), 'el estado vacío');
+            if (document.querySelector('.o_za_otros_esperan')) { throw new Error('Nadie espera: sin aviso'); }
+            document.querySelector('.o_za_ver_todos').click();
+            await esperar(() => texto(document.querySelector('.o_za_vacio')).includes('Todo al día') && !document.querySelector('.o_za_ver_todos'), '«Todo al día» sin filtros');
         """)
         # La vendedora llega por la dirección: el servidor se lo niega y la pantalla lo dice claro.
         self.navegador("""
@@ -641,7 +746,19 @@ class TestLasAyudasPurasEnElNavegador(PantallaCase):
             igual(f.filasDeLaCaja('x'.repeat(500), 2, 8, 48), 8, 'tope de la caja');
             igual(f.inicialesDe('María Pérez'), 'MP', 'iniciales');
             // Los filtros de la pantalla son los mismos que cuenta el servidor
-            igual(f.FILTROS.map((x) => x.clave).sort().join(), Object.keys(za().conteos).sort().join(), 'filtros contra conteos');
+            // («todos» del servidor no es un botón: sin filtros ya se ven todos)
+            igual(f.FILTROS.map((x) => x.clave).sort().join(), Object.keys(za().conteos).filter((k) => k !== 'todos').sort().join(), 'filtros contra conteos');
+            // La ventana en corto de la tarjeta (boceto de Hillary)
+            const v = (estado, minutos, nota = '') => ({ ventana_24h: { estado, nota, cierra_a_las: minutos === null ? null : new Date(Date.now() + minutos * 60000).toISOString() } });
+            igual(f.ventanaCorta(v('abierta', 22 * 60 + 5)).texto, 'Ventana abierta · cierra en 22 h', 'abierta');
+            igual(f.ventanaCorta(v('abierta', 110)).texto, 'Ventana cierra en 1 h 50 min', 'cierra pronto');
+            igual(f.ventanaCorta(v('abierta', 110)).clase, 'o_urge', 'cierra pronto en rojo');
+            igual(f.ventanaCorta(v('abierta', 40)).texto, 'Ventana cierra en 40 min', 'minutos');
+            igual(f.ventanaCorta(v('cerrada', null)).texto, 'Ventana cerrada', 'cerrada');
+            igual(f.ventanaCorta(v('cerrada', null, 'Se puede mandar una plantilla oficial.')).texto, 'Ventana cerrada · mandar plantilla', 'plantilla');
+            igual(f.ventanaCorta({ ventana_24h: { estado: 'sin_chat_oficial' } }), null, 'sin chat oficial');
+            igual(f.haceCorto(new Date(Date.now() - 3600 * 1000).toISOString()), 'hace 1 h', 'hace 1 h');
+            igual(f.FILTROS_A_LA_VISTA.join(), 'mios,respondieron,calientes,ventana_abierta,cotizacion', 'el orden del dueño');
             igual(f.MOTIVOS_DE_DESCARTE.length, 5, 'motivos de descarte');
         """
         self.navegador(codigo)
@@ -721,18 +838,30 @@ class TestElCelularEnElNavegador(PantallaCase):
         self.navegador("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
             const chips = document.querySelector('.o_za_chips');
-            // La tira de filtros baja por dentro (no mueve la página): cinco a la vista y «Más filtros ▾» con el resto, los
-            // trece (formato.js › FILTROS; rediseño de Hillary, 2026-12-19)
-            if (document.querySelectorAll('.o_za_chip').length !== 5) { throw new Error('Debían verse cinco filtros en la fila'); }
-            await abrirMasFiltros();
-            if (document.querySelectorAll('.o_za_chip').length !== 13) { throw new Error('Debían estar los trece filtros'); }
-            const menu = document.querySelector('.o_za_menu_filtros').getBoundingClientRect();
-            if (menu.left < -1 || menu.right > window.innerWidth + 1) { throw new Error('El menú de filtros se sale: ' + JSON.stringify(menu)); }
-            if (getComputedStyle(chips).overflowX !== 'auto') { throw new Error('La tira de filtros debía bajar por dentro'); }
-            sinScrollDeLado('la tira de filtros');
-            for (const rotulo of document.querySelectorAll('.o_za_chips .o_za_chip_nombre')) {
+            // El segmentado cabe ENTERO (auditoría del 19 dic, E3): los cinco a la vista, sin deslizar de lado, ninguno cortado;
+            // «Más filtros ▾» con el resto (formato.js › FILTROS)
+            if (chips.querySelectorAll('.o_za_chip').length !== 5) { throw new Error('Debían verse cinco filtros en la fila'); }
+            const caja = chips.getBoundingClientRect();
+            for (const chip of chips.querySelectorAll('.o_za_chip')) {
+                const r = chip.getBoundingClientRect();
+                if (!visible(chip) || r.left < caja.left - 1 || r.right > caja.right + 1 || r.width < 56) { throw new Error('Un filtro no cabe: ' + texto(chip) + ' ' + JSON.stringify(r)); }
+                if (r.height < 43.5) { throw new Error('Un filtro de menos de 44 px: ' + texto(chip)); }
+            }
+            if (chips.scrollWidth > chips.clientWidth + 1) { throw new Error('La fila de filtros se desliza de lado'); }
+            for (const rotulo of chips.querySelectorAll('.o_za_chip_nombre')) {
                 if (rotulo.scrollWidth > rotulo.clientWidth + 1) { throw new Error('El rótulo se corta: ' + texto(rotulo)); }
             }
+            await abrirMasFiltros();
+            if (document.querySelectorAll('.o_za_chip').length !== 12) { throw new Error('Debían estar los doce filtros'); }
+            const menu = document.querySelector('.o_za_menu_filtros').getBoundingClientRect();
+            if (menu.left < -1 || menu.right > window.innerWidth + 1) { throw new Error('El menú de filtros se sale: ' + JSON.stringify(menu)); }
+            sinScrollDeLado('los filtros');
+            // Prender uno y apagarlo con el dedo
+            chips.querySelector('.o_za_chip[data-filtro=cotizacion]').click();
+            await esperar(() => za().filtros.join() === 'mios,cotizacion' && tarjetas().length === 3, 'Cotiz. prendido');
+            chips.querySelector('.o_za_chip[data-filtro=cotizacion]').click();
+            await esperar(() => za().filtros.join() === 'mios', 'Cotiz. apagado («Míos» sigue)');
+            sinErrores();
         """)
 
 
@@ -818,21 +947,22 @@ class TestElDisenoEnLaComputadora(PantallaCase):
             // Conversaciones, no una pastilla
             const rojo = document.querySelector('.o_za_boton_rojo').getBoundingClientRect();
             if (rojo.height < 35.5 || rojo.width > 260 || parseFloat(getComputedStyle(document.querySelector('.o_za_boton_rojo')).borderRadius) !== 8) { throw new Error('El botón rojo: ' + rojo.width + 'x' + rojo.height); }
-            // Los filtros de la fila: claros (el elegido, con el azul de relleno)
-            for (const chip of document.querySelectorAll('.o_za_chips .o_za_chip:not(.o_activa)')) {
-                if (luz(getComputedStyle(chip).backgroundColor) < 0.85) { throw new Error('El filtro no es claro: ' + texto(chip)); }
+            // El segmentado: una franja clara; ningún segmento es un bloque oscuro
+            if (luz(getComputedStyle(document.querySelector('.o_za_chips')).backgroundColor) < 0.8) { throw new Error('El segmentado debía ser claro'); }
+            for (const chip of document.querySelectorAll('.o_za_chips .o_za_chip')) {
+                if (luz(fondoDe(chip)) < 0.8) { throw new Error('El filtro no es claro: ' + texto(chip)); }
             }
-            // «Acaban de contestar»: título ligero, tarjeta con acento de 4 px y chip de tinte azul claro
+            // «Acaban de contestar»: título ligero, tarjeta con acento de 4 px y «contestó hace…» en azul, sin fondo
             const titulo = document.querySelector('.o_za_seccion.o_urgente .o_za_seccion_titulo');
             if (!titulo || luz(getComputedStyle(titulo).backgroundColor) < 0.5 && getComputedStyle(titulo).backgroundColor !== 'rgba(0, 0, 0, 0)') { throw new Error('El título de «Acaban de contestar» no debía ser un bloque oscuro'); }
             const contesto = document.querySelector('.o_za_tarjeta.o_contesto .o_za_contesto');
-            if (!contesto || luz(getComputedStyle(contesto).backgroundColor) < 0.7) { throw new Error('El chip «Contestó» debía ser de tinte claro'); }
+            if (!contesto || getComputedStyle(contesto).backgroundColor !== 'rgba(0, 0, 0, 0)' || contraste(contesto) < 4.5) { throw new Error('«contestó hace…» va en texto azul, legible'); }
             const acento = getComputedStyle(document.querySelector('.o_za_tarjeta.o_contesto'), '::before');
             if (acento.width !== '4px' || acento.backgroundColor === 'rgba(0, 0, 0, 0)') { throw new Error('Falta el acento de 4 px: ' + acento.width + ' ' + acento.backgroundColor); }
-            // La tarjeta: una fila blanca de la lista con una línea fina abajo, como las de Conversaciones (2026-12-18)
+            // La tarjeta del boceto de Hillary (2026-12-19): blanca, con borde fino y esquinas redondeadas
             const tarjeta = tarjetas()[1];
             const estilo = getComputedStyle(tarjeta);
-            if (estilo.borderBottomWidth !== '1px' || parseFloat(estilo.borderRadius) !== 0) { throw new Error('La tarjeta: ' + estilo.borderBottomWidth + ' ' + estilo.borderRadius); }
+            if (estilo.borderBottomWidth !== '1px' || estilo.borderTopWidth !== '1px' || parseFloat(estilo.borderRadius) < 8) { throw new Error('La tarjeta: ' + estilo.borderBottomWidth + ' ' + estilo.borderRadius); }
             // Ningún bloque grande de azul sólido: el azul de relleno solo es de los botones primarios y los chips de identidad
             const azul = 'rgb(19, 64, 177)';
             const abiertos = [];
@@ -898,9 +1028,9 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             if (luz(getComputedStyle(enc).backgroundColor) < 0.8) { throw new Error('El encabezado debía ser claro'); }
             if (!texto(document.querySelector('.o_za_lema')).includes('Hola, Pamela')) { throw new Error('Falta el saludo'); }
             if (!visible(document.querySelector('.o_za_boton_rojo')) || !visible(document.querySelector('.o_za_cifras'))) { throw new Error('Falta el botón rojo o las cifras'); }
-            // Los filtros se deslizan en una fila (no se apilan) y la página no se mueve de lado
+            // Los cinco filtros caben en una fila (rejilla de cinco columnas, sin deslizar) y la página no se mueve de lado
             const fila = document.querySelector('.o_za_chips');
-            if (getComputedStyle(fila).overflowX !== 'auto' || getComputedStyle(fila).display !== 'flex') { throw new Error('Los filtros debían deslizarse en una fila'); }
+            if (getComputedStyle(fila).display !== 'grid') { throw new Error('El segmentado debía ser una rejilla'); }
             const tops = new Set([...fila.querySelectorAll('.o_za_chip')].map((f) => Math.round(f.getBoundingClientRect().top)));
             if (tops.size !== 1) { throw new Error('Los filtros no están en una fila'); }
             sinScrollDeLado('la lista con la barra inferior');

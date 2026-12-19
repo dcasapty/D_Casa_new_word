@@ -42,7 +42,9 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
     def recorrido(self):
         return TOKEN + """
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
-            await pausa(600);   // que terminen las transiciones de color (180 ms) del filtro que se eligió solo al abrir
+            // Se abre con «Míos» prendido (pedido del dueño): así se ve el elegido.
+            await esperar(() => document.querySelector('.o_za_chips .o_za_chip.o_activa[data-filtro=mios]'), 'Míos prendido');
+            await pausa(600);   // que terminen las transiciones de color (180 ms) del filtro elegido
             // El fondo y las superficies son los de Conversaciones (los `--dc-*`), no el hueso ni el azul medianoche.
             igual(fondo('.o_za'), token('--dc-niebla'), 'El fondo de la Zona');
             igual(fondo('.o_za_col_cola'), token('--dc-blanco'), 'La lista');
@@ -51,8 +53,10 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
             const relleno = token('--dc-relleno', 'var(--dc-azul-600)');
             igual(fondo('.o_za_pestana.o_activa'), relleno, 'La pestaña elegida');
             igual(getComputedStyle(document.querySelector('.o_za_pestana.o_activa')).color, 'rgb(255, 255, 255)', 'La letra de la pestaña elegida');
-            const chip = document.querySelector('.o_za_chip.o_activa, .o_za_chip_mas.o_activa');
-            igual(getComputedStyle(chip).backgroundColor, relleno, 'El filtro elegido');
+            // El segmento elegido (boceto de Hillary): la superficie sobre la franja perla, con el número en azul.
+            const chip = document.querySelector('.o_za_chips .o_za_chip.o_activa');
+            igual(getComputedStyle(chip).backgroundColor, token('--dc-blanco'), 'El filtro elegido');
+            igual(getComputedStyle(chip.querySelector('.o_za_cuenta')).color, token('--dc-azul-600'), 'El número del filtro elegido');
             leible([['.o_za_pestana', 4.5], ['.o_za_atajo span', 4.5], ['.o_za_chip', 4.5], ['.o_za_chip_mas', 4.5],
                     ['.o_za_seccion_titulo span', 4.5], ['.o_za_boton_rojo span', 4.5],
                     ['.o_za_cifra', 4.5], ['.o_za_tarjeta .o_za_cliente', 4.5], ['.o_za_porque', 4.5]]);
@@ -91,34 +95,34 @@ class TestElBordeYLasVentanas(PantallaCase):
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
             const sep = await esperar(() => document.querySelector('.o_za_separador'), 'el separador');
             const cola = () => Math.round(document.querySelector('.o_za_col_cola').getBoundingClientRect().width);
-            if (sep.getAttribute('role') !== 'separator' || sep.getAttribute('aria-valuenow') !== '480' || sep.tabIndex !== 0) {
+            if (sep.getAttribute('role') !== 'separator' || sep.getAttribute('aria-valuenow') !== '360' || sep.tabIndex !== 0) {
                 throw new Error('El separador: ' + sep.outerHTML.slice(0, 200));
             }
             const antes = cola();
-            // Con el teclado: la flecha izquierda angosta 20 px y queda recordado para esta persona.
+            // Con el teclado: la flecha derecha ensancha 20 px (de siempre es la columna angosta del boceto, 360 px) y queda recordado para esta persona.
             sep.focus();
-            sep.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+            sep.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
             await pausa(150);
-            if (cola() !== antes - 20) { throw new Error('La flecha no movió el borde: ' + antes + ' → ' + cola()); }
+            if (cola() !== antes + 20) { throw new Error('La flecha no movió el borde: ' + antes + ' → ' + cola()); }
             const clave = Object.keys(localStorage).find((k) => k.includes('za_ancho_cola'));
-            if (!clave || localStorage.getItem(clave) !== String(antes - 20)) { throw new Error('No quedó recordado: ' + clave); }
+            if (!clave || localStorage.getItem(clave) !== String(antes + 20)) { throw new Error('No quedó recordado: ' + clave); }
             // Arrastrando: el borde sigue al puntero (con tope mínimo de 320 px).
             const x = sep.getBoundingClientRect().left;
             sep.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: x, clientY: 300, pointerId: 1 }));
-            document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x - 60, clientY: 300, pointerId: 1 }));
-            document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x - 60, clientY: 300, pointerId: 1 }));
+            document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x + 60, clientY: 300, pointerId: 1 }));
+            document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x + 60, clientY: 300, pointerId: 1 }));
             await pausa(150);
-            if (Math.abs(cola() - (antes - 80)) > 2) { throw new Error('Arrastrar no movió el borde: ' + cola()); }
+            if (Math.abs(cola() - (antes + 80)) > 2) { throw new Error('Arrastrar no movió el borde: ' + cola()); }
             document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 0, clientY: 300 }));
             await pausa(100);
-            if (Math.abs(cola() - (antes - 80)) > 2) { throw new Error('El borde siguió moviéndose después de soltar'); }
+            if (Math.abs(cola() - (antes + 80)) > 2) { throw new Error('El borde siguió moviéndose después de soltar'); }
             sep.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
             await pausa(150);
             if (cola() !== 320) { throw new Error('Inicio: el mínimo es 320 px: ' + cola()); }
             // Doble clic: el ancho de siempre.
             sep.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
             await pausa(150);
-            if (cola() !== antes || sep.getAttribute('aria-valuenow') !== '480') { throw new Error('El doble clic no lo devolvió: ' + cola()); }
+            if (cola() !== antes || sep.getAttribute('aria-valuenow') !== '360') { throw new Error('El doble clic no lo devolvió: ' + cola()); }
             sinErrores();
         """)
         self.assertTrue(caso)

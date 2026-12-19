@@ -1,11 +1,16 @@
 /**
- * La cola de la Zona: los cuatro números de lo que más urge, una fila de filtros con sus conteos (los que más se usan a
- * la vista y el resto en «Más ▾») y las tarjetas de tres líneas de cada cliente (primero los que acaban de contestar,
- * luego por puntuación: el orden lo da el servidor y aquí no se cambia). Rediseño de Hillary, 2026-12-14.
+ * La cola de la Zona (boceto de Hillary, 2026-12-19): el buscador, el control segmentado de cinco filtros con su número
+ * grande (Míos · Esperan · Calientes · Ventana · Cotiz.), «Más filtros ▾» con el resto, «N clientes · Quitar filtros» y
+ * las tarjetas de cuatro líneas (quién y cuándo contestó; motivo y valor; lo último que dijo; la ventana). Primero los que
+ * acaban de contestar, luego por puntuación: el orden lo da el servidor y aquí no se cambia.
+ *
+ * Los filtros, como en Conversaciones: independientes, se combinan, tocar uno prendido lo apaga y sin ninguno se ven todos.
+ * El número de cada uno es cuántos quedarían si se prende además de los que ya están.
  */
 import { Component, onWillUnmount, useEnv, useState } from "@odoo/owl";
 import {
-    FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso, ventanaDe,
+    FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCorto, haceCuanto, horaDeTurno, plural, resumenDeCaso, ventanaCorta,
+    ventanaDe,
 } from "./formato";
 
 const FILTRO = Object.fromEntries(FILTROS.map((f) => [f.clave, f]));
@@ -28,7 +33,26 @@ export class ZaTarjeta extends Component {
         return resumenDeCaso(this.caso);
     }
 
-    /** Lo que lleva sin respuesta: «Contestó hace 5 min» o «Última actividad hace 2 días». */
+    /**
+     * «contestó hace 1 h» (arriba a la derecha, como en el boceto): cuándo escribió el CLIENTE por última vez, por el QR o
+     * por el oficial. No cuenta lo que le mandamos ni la hora en que el caso entró a la Zona (auditoría del 19 dic, E17).
+     */
+    get contesto() {
+        const momento = this.caso.ultimo_del_cliente_en;
+        return momento ? haceCorto(momento) : "";
+    }
+
+    /** Lo último que dijo, entre comillas (un archivo va sin comillas: «📎 comprobante.jpg»). */
+    get ultimo() {
+        const texto = this.caso.ultimo_del_cliente || "";
+        if (!texto) {
+            return { texto: "", archivo: false };
+        }
+        const archivo = texto.startsWith("📎");
+        return { texto: archivo ? texto : "«" + texto + "»", archivo };
+    }
+
+    /** Lo que lleva sin respuesta: «Contestó hace 5 min» o «Última actividad hace 2 días» (para el lector de pantalla). */
     get actividad() {
         const caso = this.caso;
         const cuanto = haceCuanto(caso.ultima_interaccion);
@@ -72,6 +96,18 @@ export class ZaTarjeta extends Component {
         return ventanaDe(this.caso);
     }
 
+    /** La línea 4 en corto: «● Ventana abierta · cierra en 22 h» (``tick`` la vuelve a contar con el reloj de la cola). */
+    get ventanaCorta() {
+        void this.za.tick;
+        return ventanaCorta(this.caso);
+    }
+
+    /** «No por el QR» solo cuando NO se puede y la ventana del oficial no está abierta (el boceto no lo dice si se puede). */
+    get avisoQr() {
+        const v = this.ventanaCorta;
+        return !this.caso.contacto?.se_puede && (!v || v.estado !== "abierta") ? this.contacto : null;
+    }
+
     /** Si se le puede escribir por el QR: ``corto`` va en la tarjeta («QR» o «No por el QR») y ``texto`` dice por qué. */
     get contacto() {
         const c = this.caso.contacto;
@@ -106,9 +142,42 @@ export class ZaCola extends Component {
         this.filtrosEnMas = FILTROS.filter((f) => !FILTROS_A_LA_VISTA.includes(f.clave));
     }
 
-    /** ¿El filtro elegido es uno de los de «Más ▾»? Entonces el botón «Más» lleva su nombre y queda marcado. */
-    get activoEnMas() {
-        return !!this.za.filtro && !FILTROS_A_LA_VISTA.includes(this.za.filtro);
+    /** Los filtros prendidos que están dentro de «Más filtros ▾»: el botón dice cuántos y queda marcado. */
+    get activosEnMas() {
+        return this.za.filtros.filter((clave) => !FILTROS_A_LA_VISTA.includes(clave));
+    }
+
+    get textoMas() {
+        const n = this.activosEnMas.length;
+        return n ? "Más filtros (" + n + ")" : "Más filtros";
+    }
+
+    /** «12 clientes» con los filtros (o la búsqueda) puestos. */
+    get resumenFiltros() {
+        return plural(this.za.total, "cliente", "clientes");
+    }
+
+    /**
+     * Con filtros (o una búsqueda): cuántos clientes esperan respuesta y NO se ven en esta lista (la cifra de arriba menos
+     * los que esperan aquí). Así, con «Míos» en 0, la lista nunca dice «todo al día» mientras otros esperan (auditoría del
+     * 19 dic, E2): dice cuántos hay y ofrece «Ver todos».
+     */
+    get otrosEsperando() {
+        if (!this.za.hayFiltros) {
+            return 0;
+        }
+        return Math.max(0, this.za.respondieron - (this.za.conteos.respondieron || 0));
+    }
+
+    get textoOtros() {
+        const n = this.otrosEsperando;
+        const quien = this.za.filtros.length === 1 && this.za.filtros[0] === "mios" ? (n === 1 ? " que no es tuyo" : " que no son tuyos") : " fuera de estos filtros";
+        return (n === 1 ? "1 cliente" + quien + " espera" : n + " clientes" + quien + " esperan") + " respuesta.";
+    }
+
+    /** Los nombres de los filtros prendidos, para leerlos de corrido («Míos y Esperan respuesta»). */
+    get nombresPrendidos() {
+        return this.za.filtros.map((c) => this.nombreDelFiltro(c)).join(" y ");
     }
 
     /** El buscador (pedido del dueño, 2026-12-18): nombre o últimos números del celular, como en Conversaciones. */
@@ -163,17 +232,23 @@ export class ZaCola extends Component {
         return this.za.conteos[clave] || 0;
     }
 
-    /** Los que acaban de contestar van arriba y aparte; los demás, por puntuación (el orden ya viene del servidor). */
+    /**
+     * Los que acaban de contestar van arriba y aparte; los demás, por puntuación (el orden ya viene del servidor). La cuenta
+     * de cada sección es la de verdad (con los filtros), no solo lo que ya se cargó.
+     */
     get secciones() {
         const casos = this.za.casos;
         const contestaron = casos.filter((c) => c.espera_respuesta);
         const demas = casos.filter((c) => !c.espera_respuesta);
+        const enEspera = this.za.conteos.respondieron ?? contestaron.length;
         const salida = [];
         if (contestaron.length) {
-            salida.push({ clave: "contestaron", nombre: "Acaban de contestar", urgente: true, casos: contestaron });
+            salida.push({ clave: "contestaron", nombre: "Acaban de contestar", urgente: true, casos: contestaron,
+                cuenta: Math.max(enEspera, contestaron.length) });
         }
         if (demas.length) {
-            salida.push({ clave: "demas", nombre: contestaron.length ? "Lo que sigue por prioridad" : "Por prioridad", urgente: false, casos: demas });
+            salida.push({ clave: "demas", nombre: contestaron.length ? "Lo que sigue por prioridad" : "Por prioridad", urgente: false, casos: demas,
+                cuenta: Math.max(this.za.total - enEspera, demas.length) });
         }
         return salida;
     }
@@ -182,40 +257,41 @@ export class ZaCola extends Component {
         return this.za.casos.reduce((max, c) => Math.max(max, c.puntuacion || 0), 0);
     }
 
-    /** Lo que dice la lista cuando no hay nadie (amable, y distinto según el filtro). */
+    /** Lo que dice la lista cuando no hay nadie (amable; con filtros, siempre ofrece quitarlos). */
     get textoVacio() {
-        const clave = this.za.filtro;
+        const filtros = this.za.filtros;
+        const otros = this.za.total === 0 && filtros.length ? " Quita los filtros para ver a todos." : "";
         if (this.za.busqueda) {
             return {
                 titulo: `Nadie coincide con «${this.za.busqueda}»`,
-                texto: "Solo busca entre los clientes de la Zona que siguen abiertos, por el nombre o por los ÚLTIMOS números del celular. Prueba con «Todos» o borra la búsqueda.",
+                texto: "Solo busca entre los clientes de la Zona que siguen abiertos, por el nombre o por los ÚLTIMOS números del celular."
+                    + (filtros.length ? " Quita los filtros o borra la búsqueda." : " Borra la búsqueda para ver a todos."),
             };
         }
-        if (clave === "mios") {
-            return { titulo: "Por ahora, todo al día", texto: "No tienes clientes esperándote. Buen trabajo. Mira «Todos» o «Libres» por si alguno quedó sin dueño." };
+        if (filtros.length === 1 && filtros[0] === "mios") {
+            return { titulo: "No tienes clientes tuyos ahora", texto: "Ninguno te tocó a ti todavía." + otros };
         }
-        if (clave === "respondieron") {
-            return { titulo: "Aún nadie contesta", texto: "Cuando un cliente conteste, sube aquí solo y te avisamos. Mientras, escríbele a alguien de la lista." };
+        if (filtros.length === 1 && filtros[0] === "respondieron") {
+            return { titulo: "Aún nadie contesta", texto: "Cuando un cliente conteste, sube aquí solo y te avisamos." + otros };
         }
-        if (clave === "por_escribir") {
-            return { titulo: "Todo escrito por ahora", texto: "A todos les escribimos y esperan su respuesta. Cuando alguien conteste, sube solo. Mira «Ya les escribimos» para ver quiénes esperan." };
-        }
-        if (clave === "ya_escritos") {
-            return { titulo: "Nadie esperando", texto: "No hay clientes a los que ya les escribimos y estén esperando su respuesta." };
-        }
-        if (clave && clave !== "todos") {
-            return { titulo: "Nada por aquí", texto: "No hay clientes en «" + this.nombreDelFiltro(clave) + "» por ahora. Prueba con «Todos»." };
+        if (filtros.length) {
+            return { titulo: "No hay clientes con esos filtros", texto: "Ninguno es «" + this.nombresPrendidos + "» por ahora." + otros };
         }
         return { titulo: "Todo al día", texto: "No hay clientes por seguir. Buen trabajo: tómate un respiro, que cuando llegue alguien te avisamos." };
     }
 
     esDelFiltro(clave) {
-        return this.za.filtro === clave;
+        return this.za.tieneFiltro(clave);
     }
 
+    /** Un toque prende el filtro; otro lo apaga (como en Conversaciones). El menú «Más filtros» queda abierto para combinar. */
     elegir(clave) {
+        this.za.alternarFiltro(clave);
+    }
+
+    quitarFiltros() {
         this.state.mas = false;
-        this.za.elegirFiltro(clave);
+        this.za.quitarFiltros();
     }
 
     verMas() {
