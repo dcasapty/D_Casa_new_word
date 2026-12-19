@@ -102,7 +102,7 @@
 
     // --- Arriba: la marca, un saludo, las cifras de hoy y el botón rojo ----------------------------------------------
     // Un encabezado CLARO con un hilo de azul arriba (el azul es acento, no la superficie de la pantalla).
-    // Rediseño de Avalon (2026-12-14): una sola fila (título · saludo · cifras · sonido · botón rojo).
+    // Rediseño de Hillary (2026-12-14): una sola fila (título · saludo · cifras · sonido · botón rojo).
     .o_za_encabezado {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto auto;

@@ -1228,7 +1228,7 @@ seguimiento, esté el interruptor como esté (regla que ya existía, `_dcasa_con
 **Volver atrás:** Ajustes de la Zona › apagar «Firmar con el nombre del usuario…» devuelve la firma de antes; Ajustes de
 Juan › encender «Seguimientos automáticos de Juan» devuelve el seguimiento de Juan. No hay datos que deshacer.
 
-## Rediseño de Avalon (2026-12-14, agente «zona-avalon», rama `mida/zona-avalon`)
+## Rediseño de Hillary (2026-12-14, agente «zona-avalon», rama `mida/zona-avalon`)
 
 Avalon dibujó la pantalla más limpia (cuatro notas en rojo sobre la captura). Lo que cambió, sin quitar ninguna
 función (lo que ya no está a la vista quedó dentro de un «Más ▾»):

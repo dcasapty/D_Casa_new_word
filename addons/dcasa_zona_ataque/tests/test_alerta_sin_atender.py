@@ -8,6 +8,7 @@ from unittest.mock import patch
 from freezegun import freeze_time
 
 from odoo import fields
+from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
 
@@ -23,6 +24,8 @@ class AlertaCase(AgenteZaCase):
     def setUp(self):
         super().setUp()
         self.partner, self.oficial, self.lead, self.caso = self.caso_de('Marta Zona', '61009701')
+        # Estas pruebas miden las horas generales; el caso de prueba es CALIENTE, que tiene sus propias horas (abajo).
+        self.za.horas_alerta_caliente = 0
         # La alerta ya estaba encendida desde hace días (lo que ya estaba atrasado al encenderla no avisa).
         self.encender_la_alerta()
 
@@ -235,3 +238,39 @@ class TestElCronDeLaAlerta(AlertaCase):
         with patch(f'{CASO_ALERTA}.H.dentro_de_horario', return_value=True), \
                 patch.object(type(self.Caso), '_za_alertar_sin_atender', side_effect=RuntimeError('se rompió')):
             self.assertEqual(self.Caso._cron_alerta_sin_atender(), 0)
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestUnCasoCalienteAvisaAntes(AlertaCase):
+    """Decisión del dueño (2026-12-19): un caso caliente (el cliente preguntó y no cerró) avisa a las 3 horas."""
+
+    def setUp(self):
+        super().setUp()
+        self.za.horas_alerta_caliente = 3
+
+    def test_de_fabrica_son_3_horas(self):
+        self.assertEqual(self.za.default_get(['horas_alerta_caliente'])['horas_alerta_caliente'], 3.0)
+        for malo in (-1, 24.0 * 30 + 1):
+            with self.assertRaises(ValidationError):
+                self.za.horas_alerta_caliente = malo
+
+    def test_el_caliente_avisa_a_las_3_horas_y_una_sola_vez(self):
+        enviados = self.telegram(self.persona)
+        self.assertEqual(self.lead.dcasa_temperatura, CRM.CALIENTE)
+        self.assertEqual(self.pasan(2), 0)
+        self.assertEqual(self.pasan(4), 1)
+        self.assertIn('3 h sin atender', self.actividades().summary)
+        self.assertEqual(len(enviados), 1)
+        self.assertIn('3 h', enviados[0][1])
+        self.assertEqual(self.pasan(30), 0, 'no vuelve a avisar a las 24 horas')
+
+    def test_un_caso_que_no_es_caliente_sigue_con_las_horas_generales(self):
+        self.lead.sudo().dcasa_temperatura = CRM.TIBIO
+        self.assertEqual(self.pasan(4), 0)
+        self.assertEqual(self.pasan(25), 1)
+        self.assertIn('24 h sin atender', self.actividades().summary)
+
+    def test_con_las_generales_apagadas_el_caliente_igual_avisa(self):
+        self.za.horas_alerta_sin_atender = 0
+        self.assertEqual(self.pasan(4), 1)

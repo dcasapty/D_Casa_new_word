@@ -11,12 +11,15 @@
                     <field name="aviso_venta_web"/>
                     <field name="aviso_pago_web"/>
                     <field name="aviso_cliente_contesto"/>
+                    <field name="aviso_entrega_atrasada"/>
+                    <field name="horas_entrega_atrasada" invisible="not aviso_entrega_atrasada"/>
                     <div class="text-muted" colspan="2">Le llegan en el momento, por el mismo Telegram de siempre, a la
                         gente de la Zona que tiene su Telegram vinculado: cada venta nueva de la tienda en línea (con ⚠️
                         si el cliente lo retira en una sucursal de Ferguson), cada pago que entra de una compra web, y
                         cuando un cliente de la Zona contesta después de un mensaje nuestro (a la persona de su caso, como
-                        mucho uno cada 15 minutos, con 🔴 URGENTE si habla de pago, entrega, demora o una queja). Vienen
-                        encendidos; apaga el que no quieras.</div>
+                        mucho uno cada 15 minutos, con 🔴 URGENTE si habla de pago, entrega, demora o una queja). También, una vez
+                        al día, la lista de compras web pagadas que llevan más de las horas indicadas (48 de fábrica) sin
+                        salir. Vienen encendidos; apaga el que no quieras.</div>
                 </group>
             </xpath>
         </field>

@@ -1,7 +1,7 @@
 /**
  * La cola de la Zona: los cuatro números de lo que más urge, una fila de filtros con sus conteos (los que más se usan a
  * la vista y el resto en «Más ▾») y las tarjetas de tres líneas de cada cliente (primero los que acaban de contestar,
- * luego por puntuación: el orden lo da el servidor y aquí no se cambia). Rediseño de Avalon, 2026-12-14.
+ * luego por puntuación: el orden lo da el servidor y aquí no se cambia). Rediseño de Hillary, 2026-12-14.
  */
 import { Component, onWillUnmount, useEnv, useState } from "@odoo/owl";
 import {

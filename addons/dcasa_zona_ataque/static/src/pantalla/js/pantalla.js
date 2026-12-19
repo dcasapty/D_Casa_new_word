@@ -5,7 +5,7 @@
  *
  *  - Arriba: la marca, las cifras de hoy y el botón rojo. Debajo, una sola fila fina con las funciones (solo las que el
  *    servidor ya tiene; «Ráfaga» y «Lote de hoy» dentro de «Más ▾») y la etiqueta chica del lote, y el cuerpo: la cola a
- *    la izquierda y el cliente abierto a la derecha (en el celular, una cosa a la vez). Rediseño de Avalon, 2026-12-14.
+ *    la izquierda y el cliente abierto a la derecha (en el celular, una cosa a la vez). Rediseño de Hillary, 2026-12-14.
  *  - Se mantiene al día sola (cola cada 20 s con la pestaña a la vista) y avisa cuando un cliente contesta: sube al tope,
  *    suena (si la persona lo dejó encendido y ya tocó la pantalla) y el número queda en el título de la pestaña.
  */

@@ -97,3 +97,5 @@ from . import test_atiende_la_persona
 from . import test_atajo_inicio
 from . import test_caja_herramientas
 from . import test_caja_herramientas_navegador
+from . import test_aviso_entrega_atrasada
+from . import test_usuario_persona_agente

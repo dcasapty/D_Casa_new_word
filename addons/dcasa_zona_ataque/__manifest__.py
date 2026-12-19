@@ -51,6 +51,7 @@ salida);
         'views/ajustes_cola_views.xml',
         # Los interruptores de los avisos al instante por Telegram (venta web, pago, contestó un cliente).
         'views/ajustes_avisos_views.xml',
+        'data/ir_cron_entrega_atrasada.xml',
         # El bot de Telegram de la Zona: «Conectar el bot de la Zona» (Gerencia) y «Vincular Telegram de la Zona».
         'views/telegram_bot_zona_views.xml',
     ],

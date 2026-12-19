@@ -110,7 +110,7 @@
         </details>
     </t>
 
-    <!-- El cliente abierto (rediseño de Avalon, 2026-12-14): la cabecera en una línea (nombre, etiquetas y botones redondos
+    <!-- El cliente abierto (rediseño de Hillary, 2026-12-14): la cabecera en una línea (nombre, etiquetas y botones redondos
          con su texto debajo), debajo de quién es el turno y «Ver más» (todo sobre el cliente), el chat casi a todo el alto y
          abajo la fila «Sugerencias: Suave · Medio · Directo» con la caja y Enviar · Programar · Sugerir. -->
     <t t-name="dcasa_zona_ataque.Detalle">

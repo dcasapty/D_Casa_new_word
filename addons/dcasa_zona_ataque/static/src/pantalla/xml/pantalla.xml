@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- «Zona de Ataque»: la pantalla de trabajo (docs/ZONA_DE_ATAQUE.md, «La pantalla» y «Rediseño de Avalon»). Arriba
+    <!-- «Zona de Ataque»: la pantalla de trabajo (docs/ZONA_DE_ATAQUE.md, «La pantalla» y «Rediseño de Hillary»). Arriba
          la marca, las cifras de hoy y el botón rojo; debajo una sola fila fina con las pestañas, los atajos, «Más ▾»
          (Ráfaga y Lote de hoy) y la etiqueta chica del lote; y el cuerpo: la cola a la izquierda y el cliente abierto a
          la derecha (en el celular, una cosa a la vez). -->
