@@ -3627,3 +3627,50 @@ html.o_dcasa_navegando::before {
     font-size: .8125rem;
     color: $dcasa-gris;
 }
+
+// ---------------------------------------------------------------------------
+// «¿Ya compraste con nosotros?» (checkout de una compra sin cuenta con el celular de un cliente, 2026-12-19).
+// Plano: fondo azul muy suave, filo azul, sin sombra; el amarillo no se usa (estaría sobre blanco).
+// ---------------------------------------------------------------------------
+.o_dcasa_ya_compraste {
+    background: #F2F5FC;
+    border: 1px solid $dcasa-azul;
+    border-radius: 12px;
+    color: $dcasa-tinta;
+    font-family: 'Inter', sans-serif;
+    padding: 1rem 1rem 1.125rem;
+
+    .o_dcasa_ya_compraste_titulo {
+        font-family: 'Oswald', sans-serif;
+        font-weight: 600;
+        font-size: 1.25rem;
+        line-height: 1.2;
+        color: $dcasa-navy;
+        margin: 0 0 .375rem;
+    }
+
+    .o_dcasa_ya_compraste_texto {
+        color: $dcasa-gris;
+        margin: 0 0 .875rem;
+    }
+
+    .o_dcasa_ya_compraste_botones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+
+        .btn, form {
+            flex: 1 1 12rem;
+        }
+
+        form .btn {
+            width: 100%;
+        }
+
+        .btn {
+            min-height: 44px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+    }
+}

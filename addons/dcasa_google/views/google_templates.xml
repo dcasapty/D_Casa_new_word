@@ -3,18 +3,148 @@
     <!-- «Entrar con Google» a Mi cuenta (controllers/main.py). Sin CSS nuevo: usa las clases de Mi cuenta (o_dcasa_mc_*), así
          no hace falta versión de noche. Voz: tuteo, frases cortas. Ninguna de estas páginas se guarda ni se indexa. -->
 
-    <!-- El botón en «Entra a tu cuenta»: solo si el dueño ya puso el ID de cliente y el secreto (Ajustes › Google
-         Authentication) y encendió el proveedor. -->
+    <!-- «Entra a tu cuenta» con Google encendido (dueño, 19 dic 2026, con su boceto: de 1000 socios casi ninguno entra con
+         celular y PIN): una tarjeta blanca centrada sobre la foto de la cabecera, «Ingresa con Google» como acción
+         principal (botón de Google según su guía de marca), una raya «o» y, plegado (Bootstrap collapse, con
+         aria-expanded), el celular y el PIN de siempre, «Entra con tu correo» y «Hazte socio». Sin inventar nada del
+         boceto (ni «Tienda 100% segura» ni la fila de beneficios). Con Google apagado, la pantalla de siempre. -->
     <template id="entrar_con_google" inherit_id="dcasa_mi_cuenta.entrar" name="Mi cuenta: entrar con Google">
-        <xpath expr="//section[@aria-labelledby='mc_entrar_otros']/h2" position="after">
-            <t t-set="google" t-value="request.env['dcasa.google']._estado_de_la_sesion()"/>
-            <form t-if="google['listo']" action="/mi-cuenta/google/entrar" method="post" class="mb-3">
-                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                <input type="hidden" name="redirect" t-att-value="redirect"/>
-                <button type="submit" class="btn btn-primary w-100 o_dcasa_mc_btn">
-                    <i class="fa fa-google me-2" aria-hidden="true"/>Entrar con Google</button>
-                <p class="mt-2 mb-0 o_dcasa_mc_nota">Ves tus compras, tus facturas, tus direcciones, la entrega y tus puntos.</p>
-            </form>
+        <xpath expr="//div[hasclass('o_dcasa_mc_entrar')]" position="before">
+            <t t-set="dcasa_google_listo" t-value="request.env['dcasa.google']._estado_de_la_sesion()['listo']"/>
+            <div t-if="dcasa_google_listo" class="o_dcasa_mc_entrar_google">
+                <section class="o_dcasa_mc_login" aria-labelledby="mc_login_titulo">
+                    <span class="o_dcasa_mc_login_icono" aria-hidden="true"><i class="fa fa-user"/></span>
+                    <h2 id="mc_login_titulo" class="o_dcasa_mc_login_titulo">Ingresa a tu cuenta</h2>
+                    <p class="o_dcasa_mc_login_sub">Accede de forma rápida y segura</p>
+                    <!-- El botón de Google según su guía de marca: fondo blanco, filo gris, texto oscuro y la «G» oficial
+                         de cuatro colores sin cambios (SVG en línea). -->
+                    <form action="/mi-cuenta/google/entrar" method="post" class="o_dcasa_mc_login_google_form">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="redirect" t-att-value="redirect or ''"/>
+                        <button type="submit" class="o_dcasa_gbtn">
+                            <span class="o_dcasa_gbtn_logo" aria-hidden="true">
+                                <t t-call="dcasa_google.logo_google"/>
+                            </span>
+                            <span class="o_dcasa_gbtn_texto">Ingresa con Google</span>
+                            <i class="fa fa-arrow-right o_dcasa_gbtn_flecha" aria-hidden="true"/>
+                        </button>
+                    </form>
+                    <p class="o_dcasa_mc_login_nota">Si es tu primera vez, se crea tu cuenta al instante.</p>
+                    <div class="o_dcasa_mc_login_o" role="separator"><span>o</span></div>
+                    <t t-set="dcasa_mc_abierto" t-value="bool(celular)"/>
+                    <button type="button" t-attf-class="o_dcasa_mc_login_otras #{'' if dcasa_mc_abierto else 'collapsed'}"
+                            data-bs-toggle="collapse" data-bs-target="#mc_otras_formas" aria-controls="mc_otras_formas"
+                            t-att-aria-expanded="'true' if dcasa_mc_abierto else 'false'">
+                        <span class="o_dcasa_mc_login_otras_icono" aria-hidden="true"><i class="fa fa-mobile"/></span>
+                        <span class="o_dcasa_mc_login_otras_texto">
+                            <span class="o_dcasa_mc_login_otras_titulo">También puedes entrar con tu celular o tu PIN</span>
+                            <span class="o_dcasa_mc_login_otras_sub">Si ya eres socio de D'CASA</span>
+                        </span>
+                        <i class="fa fa-chevron-down o_dcasa_mc_login_chevron" aria-hidden="true"/>
+                    </button>
+                    <div id="mc_otras_formas" t-attf-class="collapse #{'show' if dcasa_mc_abierto else ''} o_dcasa_mc_login_panel">
+                        <form action="/socios/entrar" method="post" class="o_dcasa_socios_form o_dcasa_mc_form" data-captcha="socios_entrar">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <input type="hidden" name="origen" value="mi-cuenta"/>
+                            <label for="mc_celular">Tu celular</label>
+                            <input id="mc_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                                   class="form-control" placeholder="6000-0000" required="required" t-att-value="celular"/>
+                            <label for="mc_pin">Tu PIN (6 números)</label>
+                            <input id="mc_pin" name="pin" type="password" inputmode="numeric" maxlength="6"
+                                   autocomplete="current-password" class="form-control" required="required"/>
+                            <button type="submit" class="btn btn-primary w-100 mt-3 o_dcasa_mc_btn">Entrar</button>
+                        </form>
+                        <p class="o_dcasa_mc_login_enlaces"><a t-att-href="olvide">¿Olvidaste tu PIN?</a> ·
+                            <a href="/socios/pin/codigo">Tengo un código de la tienda</a></p>
+                        <a t-att-href="'/web/login?redirect=%s' % (redirect or '/mi-cuenta')" class="o_dcasa_mc_otra">
+                            <i class="fa fa-envelope-o me-2" aria-hidden="true"/>Entra con tu correo</a>
+                        <a href="/socios/registro" class="o_dcasa_mc_otra">
+                            <i class="fa fa-star-o me-2" aria-hidden="true"/>¿Primera vez? Hazte socio</a>
+                    </div>
+                </section>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('o_dcasa_mc_entrar')]" position="attributes">
+            <attribute name="t-if">not dcasa_google_listo</attribute>
+        </xpath>
+    </template>
+
+    <!-- La «G» oficial de Google, de cuatro colores y sin cambios (guía de marca de Google Sign-In). -->
+    <template id="logo_google" name="Google: la G oficial">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="24" height="24" focusable="false">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            <path fill="none" d="M0 0h48v48H0z"/>
+        </svg>
+    </template>
+
+    <!-- El mismo botón donde compra la gente (2026-12-19): el recuadro «¿Ya tienes cuenta?» del checkout, la nota «¿Ya
+         compraste con nosotros?» (compra sin cuenta con el celular de un cliente) y /web/login. Solo si está encendido;
+         siempre vuelve a la tienda (``_redirect_seguro``: solo rutas de la tienda). -->
+    <template id="boton_google" name="Entrar con Google: el botón">
+        <form action="/mi-cuenta/google/entrar" method="post" t-att-class="clase_form or ''">
+            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+            <input type="hidden" name="redirect" t-att-value="volver or ''"/>
+            <button type="submit" t-att-class="clase_boton or 'btn btn-outline-primary'">
+                <span class="o_dcasa_gbtn_logo" aria-hidden="true"><t t-call="dcasa_google.logo_google"/></span>
+                <span class="o_dcasa_gbtn_texto">Entrar con Google</span></button>
+        </form>
+    </template>
+
+    <!-- El checkout sin cuenta con Google encendido: «Entrar con Google» a lo ancho ARRIBA del formulario de la dirección
+         (fuera de él: un formulario dentro de otro el navegador lo borra y el botón mandaba la dirección), y «Entra a tu
+         cuenta» (celular y PIN, correo) del recuadro «¿Ya tienes cuenta?» queda como enlace. -->
+    <template id="checkout_google_cuenta" inherit_id="website_sale.address" priority="30"
+              name="Google: entrar desde el checkout">
+        <xpath expr="//form[@name='address_form']" position="before">
+            <t t-set="dcasa_google_listo" t-value="is_anonymous_cart and request.env['dcasa.google']._estado_de_la_sesion()['listo']"/>
+            <div t-if="dcasa_google_listo" class="o_dcasa_google_checkout_fila mb-3">
+                <t t-call="dcasa_google.boton_google">
+                    <t t-set="volver" t-value="'/shop/checkout'"/>
+                    <t t-set="clase_form" t-value="'o_dcasa_google_checkout'"/>
+                    <t t-set="clase_boton" t-value="'o_dcasa_gbtn'"/>
+                </t>
+                <p class="o_dcasa_google_checkout_nota">Entra con Google y sigue tu compra, o llena tus datos aquí abajo.</p>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('o_address_signin')]/a" position="attributes">
+            <attribute name="class"/>
+            <attribute name="t-attf-class">{{ 'btn btn-link ms-1 o_dcasa_otra_cuenta' if dcasa_google_listo else 'btn btn-primary ms-2' }}</attribute>
+        </xpath>
+    </template>
+
+    <template id="checkout_ya_compraste_google" inherit_id="website_dcasa.checkout_ya_compraste"
+              name="Google: ¿ya compraste con nosotros?">
+        <xpath expr="//div[@id='o_dcasa_ya_compraste']" position="before">
+            <t t-set="dcasa_google_listo" t-value="request.env['dcasa.google']._estado_de_la_sesion()['listo']"/>
+        </xpath>
+        <xpath expr="//p[hasclass('o_dcasa_ya_compraste_texto')]" position="attributes">
+            <attribute name="t-if">not dcasa_google_listo</attribute>
+        </xpath>
+        <xpath expr="//p[hasclass('o_dcasa_ya_compraste_texto')]" position="after">
+            <p t-if="dcasa_google_listo" class="o_dcasa_ya_compraste_texto">Entra con Google para ver tus puntos y tus
+                compras. Si prefieres, sigue con tu compra: no hace falta.</p>
+        </xpath>
+        <xpath expr="//a[hasclass('o_dcasa_ya_compraste_cuenta')]" position="attributes">
+            <attribute name="t-if">not dcasa_google_listo</attribute>
+        </xpath>
+        <xpath expr="//a[hasclass('o_dcasa_ya_compraste_cuenta')]" position="after">
+            <t t-if="dcasa_google_listo" t-call="dcasa_google.boton_google">
+                <t t-set="volver" t-value="'/shop/checkout'"/>
+                <t t-set="clase_boton" t-value="'o_dcasa_gbtn o_dcasa_gbtn_compacto o_dcasa_ya_compraste_google'"/>
+            </t>
+        </xpath>
+    </template>
+
+    <template id="login_con_google" inherit_id="web.login" name="Google: entrar desde /web/login">
+        <xpath expr="//div[@id='oe_structure_login_top']" position="after">
+            <t t-if="request.env['dcasa.google']._estado_de_la_sesion()['listo']" t-call="dcasa_google.boton_google">
+                <t t-set="volver" t-value="redirect"/>
+                <t t-set="clase_form" t-value="'d-grid mb-3 o_dcasa_google_login'"/>
+                <t t-set="clase_boton" t-value="'o_dcasa_gbtn'"/>
+            </t>
         </xpath>
     </template>
 
@@ -30,6 +160,18 @@
                     <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
                         <i class="fa fa-unlink me-2" aria-hidden="true"/>Quitar mi Google</button>
                 </form>
+                <details t-if="google['puede_unir']" class="o_dcasa_mc_tarjeta o_dcasa_mc_ya_compre mb-2">
+                    <summary class="o_dcasa_mc_ya_compre_titulo">¿Ya compraste antes? Une tus compras y tus puntos</summary>
+                    <form action="/mi-cuenta/google/unir" method="post" class="o_dcasa_mc_formulario mt-2" data-captcha="google_codigo">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <label for="mc_g_unir" class="o_dcasa_mc_elegir_titulo">El celular con el que compraste</label>
+                        <input id="mc_g_unir" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
+                               class="form-control" placeholder="6000-0000" required="required"/>
+                        <p class="o_dcasa_mc_nota mt-1">Te mandamos un código al correo de esa cuenta (o te lo da una vendedora).
+                            Con él, tu Google entra a esa cuenta, con tus compras y tus puntos.</p>
+                        <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn mt-2">Unir mis compras</button>
+                    </form>
+                </details>
                 <t t-if="not datos['es_socio']">
                     <form t-if="not datos['celular']" action="/mi-cuenta/google/celular" method="post" class="o_dcasa_mc_formulario mb-2">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -66,45 +208,49 @@
         </t>
     </template>
 
-    <!-- Entró con Google y esa cuenta no estaba ligada: ¿ya es cliente o es nuevo? -->
+    <!-- Entró con Google y esa cuenta no estaba ligada (19 dic 2026, menos freno): «Crear mi cuenta» es lo primero, en
+         azul, con el consentimiento al continuar (sin casilla: ninguna regla del repositorio la pide para la cuenta de la
+         tienda). «¿Ya compraste antes?» queda debajo, plegado. Si el correo de Google es el de UNA ficha sin cuenta, esta
+         pantalla ni sale (se liga sola, controllers/main.py). -->
     <template id="google_vincular" name="Mi cuenta: ligar mi Google">
         <t t-call="dcasa_mi_cuenta.marco">
             <t t-set="titulo">Tu cuenta de Google</t>
             <t t-set="pestana">Entrar con Google · Mi cuenta</t>
-            <section class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta" aria-labelledby="g_ya">
-                <h2 id="g_ya" class="o_dcasa_mc_h2">Ya soy cliente de D’CASA</h2>
-                <p t-if="correos">Entraste con <strong t-out="identidad['correo']"/>. Escribe tu celular y te mandamos un
-                    código de 6 números al correo de tu ficha: con él ligamos tu Google a tus compras y tus puntos, sin
-                    crear otra cuenta.</p>
-                <p t-else="">Entraste con <strong t-out="identidad['correo']"/>. Pídele a una vendedora que te vincule, en
-                    la tienda o por WhatsApp: te da un código de 6 números. Escribe aquí tu celular y ese código y
-                    ligamos tu Google a tus compras y tus puntos, sin crear otra cuenta.</p>
+            <section class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta o_dcasa_mc_google_primero" aria-labelledby="g_nuevo">
+                <h2 id="g_nuevo" class="o_dcasa_mc_h2">Crea tu cuenta en un toque</h2>
+                <p>Con <strong t-out="identidad['correo']"/>. Ahí ves tus compras, tus facturas, tus direcciones y la
+                    entrega, y cuando quieras te haces socio para sumar puntos.</p>
+                <form action="/mi-cuenta/google/crear" method="post" class="o_dcasa_mc_formulario" data-captcha="google_crear">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn o_dcasa_mc_btn_google">Crear mi cuenta</button>
+                    <p class="mt-2 mb-0 o_dcasa_mc_nota o_dcasa_mc_consentimiento">Al continuar aceptas la
+                        <a href="/privacidad" target="_blank">política de privacidad</a> y los
+                        <a href="/terminos" target="_blank">términos</a>. Guardamos tu nombre y el correo de tu Google para
+                        tu cuenta.</p>
+                </form>
+            </section>
+            <details class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta o_dcasa_mc_ya_compre" t-att-open="'open' if error else None">
+                <summary class="o_dcasa_mc_ya_compre_titulo" id="g_ya">¿Ya compraste antes? Une tus compras y tus puntos</summary>
+                <p t-if="correos" class="mt-2">Escribe tu celular y te mandamos un código de 6 números al correo de tu ficha:
+                    con él ligamos tu Google a tus compras y tus puntos, sin crear otra cuenta.</p>
+                <p t-else="" class="mt-2">Pídele a una vendedora que te vincule, en la tienda o por WhatsApp: te da un
+                    código de 6 números. Escribe aquí tu celular y ese código y ligamos tu Google a tus compras y tus
+                    puntos, sin crear otra cuenta.</p>
                 <form action="/mi-cuenta/google/codigo" method="post" class="o_dcasa_mc_formulario" data-captcha="google_codigo">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <label for="g_celular" class="o_dcasa_mc_elegir_titulo">Tu celular</label>
                     <input id="g_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
                            class="form-control" placeholder="6000-0000" required="required"/>
-                    <button type="submit" class="btn btn-primary w-100 o_dcasa_mc_btn mt-2"
+                    <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn mt-2"
                             t-out="'Mandarme el código' if correos else 'Seguir'"/>
                 </form>
-                <p t-if="correos" class="o_dcasa_mc_nota mt-2 mb-0">¿Tu ficha no tiene correo? Pídele a una vendedora que te vincule, en la
-                    tienda o por WhatsApp: te da un código en persona.</p>
-            </section>
-            <section class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta" aria-labelledby="g_nuevo">
-                <h2 id="g_nuevo" class="o_dcasa_mc_h2">Soy nuevo</h2>
-                <p>Creamos tu cuenta con el correo de tu Google. Ahí ves tus compras, tus facturas, tus direcciones y la
-                    entrega, y cuando quieras te haces socio para sumar puntos.</p>
-                <form action="/mi-cuenta/google/crear" method="post" class="o_dcasa_mc_formulario" data-captcha="google_crear">
-                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <div class="form-check mb-2">
-                        <input id="g_acepta" name="acepta" type="checkbox" class="form-check-input" required="required"/>
-                        <label for="g_acepta" class="form-check-label">Acepto la <a href="/privacidad" target="_blank">política de
-                            privacidad</a> y los <a href="/terminos" target="_blank">términos</a>. Guardan tu nombre y el
-                            correo de tu Google para tu cuenta.</label>
-                    </div>
-                    <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">Crear mi cuenta</button>
-                </form>
-            </section>
+                <p class="o_dcasa_mc_nota mt-2 mb-2">¿Tu Google tiene otro correo que el de tu ficha? No pasa nada: entras
+                    con tu Google y el correo de tu ficha no cambia.</p>
+                <p t-if="correos" class="o_dcasa_mc_nota mt-2 mb-0">¿Tu ficha no tiene correo? Pídele a una vendedora que te
+                    vincule, en la tienda o por WhatsApp: te da un código en persona.</p>
+                <p class="o_dcasa_mc_nota mt-2 mb-0">Si ya creaste tu cuenta, también puedes unir tus compras después, en
+                    «Mis datos».</p>
+            </details>
         </t>
     </template>
 

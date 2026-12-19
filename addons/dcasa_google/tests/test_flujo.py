@@ -58,7 +58,7 @@ class TestFlujoGoogle(GoogleHttp, HttpCase):
         # Lo que dejó la instalación (esta prueba lo lleva a ese estado para mirarlo).
         self.proveedor.write({'enabled': False, 'client_id': False, 'dcasa_client_secret': False})
         self.assertFalse(self.env['auth.oauth.provider']._dcasa_google_listo())
-        self.assertNotIn('Entrar con Google', self.url_open('/mi-cuenta').text)
+        self.assertNotIn('/mi-cuenta/google/entrar', self.url_open('/mi-cuenta').text)
         # Los otros proveedores de Odoo también apagados.
         self.assertFalse(self.env.ref('auth_oauth.provider_openerp').enabled, 'Odoo.com viene encendido de fábrica')
         self.assertFalse(self.env.ref('auth_oauth.provider_facebook').enabled)
@@ -67,10 +67,10 @@ class TestFlujoGoogle(GoogleHttp, HttpCase):
             self.proveedor.write(cambio)
             self.assertFalse(self.env['auth.oauth.provider']._dcasa_google_listo(),
                 f'Solo con las tres cosas: {cambio}')
-            self.assertNotIn('Entrar con Google', self.url_open('/mi-cuenta').text)
+            self.assertNotIn('/mi-cuenta/google/entrar', self.url_open('/mi-cuenta').text)
 
     def test_con_el_id_el_secreto_y_encendido_sale_el_boton(self):
-        self.assertIn('Entrar con Google', self.url_open('/mi-cuenta').text)
+        self.assertIn('Ingresa con Google', self.url_open('/mi-cuenta').text)
         self.assertIn('action="/mi-cuenta/google/entrar"', self.url_open('/mi-cuenta').text)
 
     def test_sin_credenciales_entrar_no_manda_a_google(self):
@@ -266,7 +266,8 @@ class TestFlujoGoogle(GoogleHttp, HttpCase):
             respuesta = self.url_open(f'{ruta}?state={estado}&access_token=a', allow_redirects=False)
             self.assertEqual(respuesta.status_code, 404, ruta)
         login = self.url_open('/web/login').text
-        for texto in ('Sign in with', 'Entrar con Google', 'o_auth_oauth_provider', 'auth_oauth/signin'):
+        # Desde el 19 dic /web/login tiene «Entrar con Google», el nuestro (/mi-cuenta/google/entrar), no el de Odoo.
+        for texto in ('Sign in with', 'o_auth_oauth_provider', 'auth_oauth/signin'):
             self.assertNotIn(texto, login, 'La puerta de Odoo no ofrece ningún proveedor')
 
     # --- Ligar la ficha de un cliente (el camino principal)
@@ -488,10 +489,11 @@ class TestFlujoGoogle(GoogleHttp, HttpCase):
 
     def test_soy_nuevo_crea_cuenta_con_el_correo_verificado_y_entra(self):
         self.llegar_a_vincular(sub='sub-nuevo', correo='nuevo.cliente@example.com')
-        sin_aceptar = self.post(f'{RUTA}/crear', allow_redirects=True)
-        self.assertIn('aceptar la política de privacidad', sin_aceptar.text)
-        self.assertFalse(self.env['res.users'].search([('oauth_uid', '=', 'sub-nuevo')]))
-        respuesta = self.post(f'{RUTA}/crear', acepta='on')
+        # Consentimiento al continuar (19 dic 2026): sin casilla; la frase y los enlaces van junto al botón.
+        pagina = ' '.join(self.url_open(f'{RUTA}/vincular').text.split())
+        self.assertIn('Al continuar aceptas la <a href="/privacidad"', pagina)
+        self.assertNotIn('name="acepta"', pagina)
+        respuesta = self.post(f'{RUTA}/crear')
         self.assertEqual(respuesta.status_code, 303)
         self.assertTrue(self.sesion_abierta())
         usuario = self.env['res.users'].search([('oauth_uid', '=', 'sub-nuevo')])
@@ -503,6 +505,8 @@ class TestFlujoGoogle(GoogleHttp, HttpCase):
         self.assertIn('name="celular"', datos, 'Pide su celular para volverse socio')
 
     def test_soy_nuevo_con_un_correo_que_ya_es_de_una_ficha_no_crea_otra(self):
+        # Con un usuario de la tienda en la ficha no se liga solo por el correo (test_sin_freno.py): llega a «vincular».
+        self.usuario_de(self.ana, 'ana.con.cuenta')
         self.llegar_a_vincular(sub='sub-dup', correo=CORREO_FICHA)
         antes = self.env['res.partner'].search_count([])
         respuesta = self.post(f'{RUTA}/crear', acepta='on', allow_redirects=True)

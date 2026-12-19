@@ -2,3 +2,4 @@ from . import test_reglas
 from . import test_codigo
 from . import test_flujo
 from . import test_ficha
+from . import test_sin_freno

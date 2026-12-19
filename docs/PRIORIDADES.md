@@ -10,6 +10,14 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-19: comprar sin freno (rama `claude/compra-sin-freno`, sin desplegar)
+
+1. Mostrarle al dueño las capturas del checkout (`docs/capturas/compra-sin-freno-*.png`): la nota «¿Ya compraste con
+   nosotros?» y el botón «Entrar con Google». Es cambio de diseño: espera su «sí».
+2. CI completo y staging; probar en staging una compra sin cuenta con el celular de una ficha de WhatsApp.
+3. Decidir con el dueño si se queda «ligar Google sin código por el correo de la ficha» (riesgo en MI_CUENTA_GOOGLE.md).
+4. Lo del 17 dic (abajo) sigue vigente.
+
 ## Estado al 2026-12-17 (noche): la entrega de la Zona ya está en producción (`01c18e745ce8`)
 
 1. Confirmar que Hillary tiene su Telegram vinculado (sin eso no recibe los avisos al instante).

@@ -20,7 +20,7 @@ import time
 
 from psycopg2 import IntegrityError
 
-from odoo import Command, api, fields, models
+from odoo import SUPERUSER_ID, Command, api, fields, models
 from odoo.addons.dcasa_base.red import llave_ip
 from odoo.addons.dcasa_socios.models import reglas as RS
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -49,8 +49,8 @@ TEXTO_NO_SE_PUDO = ('No pudimos ligar tu cuenta de Google. Pídele a una vendedo
 TEXTO_YA_LIGADA = ('Esta cuenta de D’CASA ya está ligada a otra cuenta de Google. Si quieres cambiarla, pídenos el '
                    'código otra vez: te pedimos uno nuevo para confirmarlo.')
 TEXTO_GOOGLE_YA_ES_DE_OTRA = 'Esa cuenta de Google ya está ligada a otra cuenta de D’CASA.'
-TEXTO_CORREO_YA_ESTA = ('Ese correo ya está en D’CASA. Si ya eres cliente, toca «Ya soy cliente» y escribe tu celular: '
-                        'así ligamos tu Google a tu ficha, sin crear otra.')
+TEXTO_CORREO_YA_ESTA = ('Ese correo ya está en D’CASA. Si ya eres cliente, toca «¿Ya compraste antes?» y escribe tu '
+                        'celular: así ligamos tu Google a tu ficha, sin crear otra.')
 
 
 class GoogleNoListo(Exception):
@@ -165,8 +165,29 @@ class DcasaGoogle(models.AbstractModel):
             return Partner.browse()
         candidatas = Partner.search(['|', ('dcasa_celular', '=', normal), ('dcasa_telefono_digitos', '=', normal)],
                                     limit=10)
-        fichas = candidatas.filtered(lambda p: p.commercial_partner_id == p)
+        # La persona misma: sin padre. El contacto de una compra web sin cuenta (dcasa_contactos) es su propia ficha
+        # comercial pero cuelga de la ficha dueña del celular: no es otra persona con ese celular.
+        fichas = candidatas.filtered(lambda p: p.commercial_partner_id == p and not p.parent_id)
         return fichas if len(fichas) == 1 else Partner.browse()
+
+    @api.model
+    def _ficha_del_correo_verificado(self, identidad):
+        """La ficha cuyo correo es el que Google acaba de verificar, para ligarla SIN código (Google ya probó que ese
+        buzón es de quien entra), o vacío. Solo si es UNA: ninguna otra persona (ficha o cuenta de la tienda) tiene ese
+        correo, la ficha no tiene ningún usuario (ni del equipo ni de la tienda) y se puede ligar (``_elegible``: una
+        persona activa, no una empresa ni la empresa propia). Nunca se adivina: con dos, con un usuario o con un
+        empleado con ese correo, vacío (la persona sigue por «¿Ya compraste antes?» con su celular y el código)."""
+        Partner = self.env['res.partner'].sudo().with_context(active_test=False)
+        correo = email_normalize((identidad or {}).get('correo') or '')
+        if not correo:
+            return Partner.browse()
+        personas = Partner.search([('parent_id', '=', False), ('email_normalized', '=', correo)], limit=3)
+        if len(personas) != 1:
+            return Partner.browse()
+        ficha = Partner.search([('id', '=', personas.id)] + Partner._dcasa_dominio_fichas())
+        if not ficha or not ficha.active or self._usuarios_de(ficha) or not self._elegible(ficha):
+            return Partner.browse()
+        return ficha
 
     @api.model
     def _google_de(self, ficha):
@@ -273,9 +294,11 @@ class DcasaGoogle(models.AbstractModel):
     # ------------------------------------------------------------------------
 
     @api.model
-    def _ligar(self, ficha, identidad, canal, ip, agente, actor=None, cambiar=False, ahora=None):
+    def _ligar(self, ficha, identidad, canal, ip, agente, actor=None, cambiar=False, ahora=None, mover_de=None):
         """Liga la cuenta de Google a la ficha y devuelve su usuario de la tienda. Lanza ``UserError`` con el texto para
-        la persona. Con ``cambiar`` reemplaza el Google que ya tenía (``ligar`` nunca lo hace)."""
+        la persona. Con ``cambiar`` reemplaza el Google que ya tenía (``ligar`` nunca lo hace). Con ``mover_de`` (el
+        usuario con sesión que creó su cuenta con «Crear mi cuenta» y ahora une sus compras de antes, ya con el código
+        de la ficha) ese Google pasa de su cuenta nueva y vacía a la ficha: su usuario nuevo queda archivado."""
         ahora = (ahora or fields.Datetime.now()).replace(microsecond=0)
         ficha = ficha.sudo()
         usuarios = self._usuarios_de(ficha)
@@ -284,14 +307,23 @@ class DcasaGoogle(models.AbstractModel):
         proveedor = self.env['auth.oauth.provider']._dcasa_google()
         usuario = usuarios[:1]
         de_esa_cuenta = self._usuario_por_sub(identidad['sub'])
+        dejar = self.env['res.users']
         if de_esa_cuenta and de_esa_cuenta != usuario:
-            raise UserError(TEXTO_GOOGLE_YA_ES_DE_OTRA)   # un Google, una ficha
+            if not (mover_de and de_esa_cuenta == mover_de.sudo() and self._cuenta_que_se_puede_dejar(mover_de)):
+                raise UserError(TEXTO_GOOGLE_YA_ES_DE_OTRA)   # un Google, una ficha
+            dejar = de_esa_cuenta
         _usuario, sub_ligado = self._google_de(ficha)
         if sub_ligado and sub_ligado != identidad['sub'] and not cambiar:
             raise UserError(TEXTO_YA_LIGADA)
         accion = 'cambiar' if sub_ligado and sub_ligado != identidad['sub'] else 'ligar'
         try:
             with self.env.cr.savepoint():
+                if dejar:
+                    # La cuenta nueva y vacía suelta su Google y su usuario (el correo de Google) y se archiva.
+                    # Como el sistema: Odoo no deja que un usuario se archive a sí mismo, y quien une es esa cuenta.
+                    dejar.with_user(SUPERUSER_ID).write({
+                        'oauth_provider_id': False, 'oauth_uid': False, 'oauth_access_token': False,
+                        'login': f'google-unida.{dejar.id}', 'active': False})
                 if usuario:
                     usuario.write({'oauth_provider_id': proveedor.id, 'oauth_uid': identidad['sub']})
                 else:
@@ -300,10 +332,48 @@ class DcasaGoogle(models.AbstractModel):
             _logger.warning('Google: no se pudo ligar la cuenta (conflicto al guardar).')
             raise UserError(TEXTO_NO_SE_PUDO) from None
         self._marcar_correo_verificado(ficha, identidad, ahora)
+        if dejar:
+            vieja = dejar.partner_id.sudo()
+            self._registrar(vieja, dejar, 'quitar', '', identidad, ip, agente, None, ahora)
+            vieja._dcasa_dejar_rastro(self.env._(
+                'La persona unió esta cuenta (creada con Google, sin compras) con su ficha de siempre, «%s», con el '
+                'código de esa ficha: su Google pasó allá y este usuario quedó archivado.', ficha.display_name))
         self._registrar(ficha, usuario, accion, canal, identidad, ip, agente, actor, ahora)
         self._avisar(ficha, accion, identidad, agente, ahora)
         ficha._dcasa_revisar_misiones('socio')   # «completa tus datos» ya tiene correo verificado (nunca falla)
         return usuario
+
+    @api.model
+    def _cuenta_que_se_puede_dejar(self, usuario):
+        """¿Ese usuario (del portal, con Google) puede soltar su Google para unirse a su ficha de antes? Solo si su
+        ficha es suya sola y está vacía: sin compras, facturas, puntos ni código de socio (no se fusionan fichas)."""
+        usuario = usuario.sudo()
+        ficha = usuario.partner_id
+        if not (usuario._dcasa_google_apto() and ficha and ficha.commercial_partner_id == ficha
+                and not ficha.parent_id and not ficha.dcasa_socio_codigo):
+            return False
+        if len(self._usuarios_de(ficha)) != 1:
+            return False
+        dominio = [('partner_id', 'child_of', ficha.id)]
+        return not (self.env['sale.order'].sudo().search_count(dominio, limit=1)
+                    or self.env['account.move'].sudo().search_count(dominio, limit=1)
+                    or self.env['dcasa.movimiento'].sudo().search_count([('partner_id', '=', ficha.id)], limit=1))
+
+    @api.model
+    def _identidad_de_la_cuenta(self, usuario):
+        """Lo que Google dijo de quien YA entró con Google (para unir sus compras de antes desde «Mis datos»), o
+        ``None``. El correo es el que Google verificó al ligarla (el registro), o su nombre de usuario."""
+        usuario = usuario.sudo()
+        proveedor = self.env['auth.oauth.provider']._dcasa_google()
+        if not (proveedor and usuario._dcasa_google_apto() and usuario.oauth_provider_id == proveedor
+                and usuario.oauth_uid):
+            return None
+        ultimo = self.env['dcasa.google.vinculo'].sudo().search(
+            [('user_id', '=', usuario.id), ('accion', 'in', ('crear', 'ligar', 'cambiar'))], limit=1)
+        correo = email_normalize(ultimo.google_correo or usuario.login or '')
+        if not correo:
+            return None
+        return {'sub': usuario.oauth_uid, 'correo': correo, 'nombre': usuario.name, 'desde': int(time.time())}
 
     @api.model
     def _crear_usuario(self, ficha, identidad):
@@ -340,7 +410,9 @@ class DcasaGoogle(models.AbstractModel):
         ahora = (ahora or fields.Datetime.now()).replace(microsecond=0)
         Partner = self.env['res.partner'].sudo().with_context(active_test=False)
         correo = identidad['correo']
-        if Partner.search_count([('email_normalized', '=', correo)], limit=1):
+        # Una persona (sin padre) con ese correo: una dirección de entrega o el contacto de una compra web sin cuenta
+        # con ese correo no es otra persona y no frena «Soy nuevo».
+        if Partner.search_count([('parent_id', '=', False), ('email_normalized', '=', correo)], limit=1):
             raise UserError(TEXTO_CORREO_YA_ESTA)
         nombre = ' '.join((identidad.get('nombre') or '').split())[:100] or correo.split('@')[0]
         try:
@@ -396,7 +468,8 @@ class DcasaGoogle(models.AbstractModel):
             detalle.append({'correo': 'con el código que le llegó a su correo',
                             'mostrador': 'con un código que generó %s en persona' % (
                                 actor.name if actor else 'el equipo'),
-                            'whatsapp': 'con un código por WhatsApp'}.get(canal, canal))
+                            'whatsapp': 'con un código por WhatsApp',
+                            'google': 'sin código: el correo de su ficha es el que Google verificó'}.get(canal, canal))
         elif actor:
             detalle.append(f'lo hizo {actor.name}')
         if ip:
@@ -487,7 +560,8 @@ class DcasaGoogleSesion(models.AbstractModel):
                     [('partner_id', '=', usuario.partner_id.commercial_partner_id.id),
                      ('accion', 'in', ('ligar', 'cambiar', 'crear'))], limit=1)
                 correo = tapar(ultimo.google_correo or '')
-        return {'listo': listo, 'ligado': ligado, 'correo': correo}
+        puede_unir = bool(ligado and self._cuenta_que_se_puede_dejar(usuario))
+        return {'listo': listo, 'ligado': ligado, 'correo': correo, 'puede_unir': puede_unir}
 
     @api.model
     def _celular_para_socio(self, usuario, celular, ip, ahora=None):
