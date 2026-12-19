@@ -47,6 +47,9 @@ class TestLaColaEnElNavegador(PantallaCase):
             const primera = tarjetas()[0];
             if (!texto(primera).includes('Carla Contestó') || !primera.classList.contains('o_contesto')) { throw new Error('Quien contestó no va primero: ' + texto(primera)); }
             if (!texto(primera.querySelector('.o_za_contesto')).includes('Contestó hace')) { throw new Error('Falta cuánto hace que contestó'); }
+            // La cuarta línea: lo último que escribió, en cursiva (rediseño de Hillary)
+            const ultimo = primera.querySelector('.o_za_ultimo');
+            if (texto(ultimo) !== 'Hola! Sí la vi, ¿todavía hay en gris?' || getComputedStyle(ultimo).fontStyle !== 'italic') { throw new Error('Falta lo último del cliente: ' + texto(ultimo)); }
             const secciones = [...document.querySelectorAll('.o_za_seccion_titulo')].map((e) => texto(e));
             if (!secciones[0].startsWith('Acaban de contestar') || !secciones[0].endsWith('1') || secciones.length !== 2) { throw new Error('Secciones: ' + secciones); }
             const cotizado = de('Diego Cotizado');
@@ -56,30 +59,34 @@ class TestLaColaEnElNavegador(PantallaCase):
             // El que pidió que no le escribamos dice por qué no se le puede escribir por el QR
             const no = de('Fabio No Escribir');
             if (!texto(no).includes('No por el QR') || !visible(no.querySelector('.o_za_contacto.o_no'))) { throw new Error('No dice por qué no se puede: ' + texto(no)); }
-            // Los de la fila de arriba (tablero) y los filtros dicen lo mismo que el servidor
-            const numero = (filtro) => Number(texto(document.querySelector('.o_za_ficha_tablero[data-filtro=' + filtro + '] .o_za_numero')));
-            if (numero('respondieron') !== 1 || numero('mios') !== 4 || numero('calientes') < 1 || numero('cotizacion') !== 2) { throw new Error('Los números del tablero no cuadran'); }
-            // La fila trae «Todos», «Ya les escribimos», «Ventana abierta» y «Esperan persona»; el resto está en «Más ▾»
+            // La fila trae cinco botones con nombre corto (Esperan, Ventana, Cotiz., Calientes, Míos); el resto, en «Más filtros ▾»
             const fila = [...document.querySelectorAll('.o_za_chips .o_za_chip')].map((c) => c.dataset.filtro).join();
-            if (fila !== 'todos,ya_escritos,ventana_abierta,esperan_persona') { throw new Error('La fila de filtros: ' + fila); }
+            if (fila !== 'respondieron,ventana_abierta,cotizacion,calientes,mios') { throw new Error('La fila de filtros: ' + fila); }
+            const nombres = [...document.querySelectorAll('.o_za_chips .o_za_chip_nombre')].map(texto).join();
+            if (nombres !== 'Esperan,Ventana,Cotiz.,Calientes,Míos') { throw new Error('Los nombres de la fila: ' + nombres); }
+            if (document.querySelector('.o_za_tablero')) { throw new Error('Los números grandes ya van arriba, no en la lista'); }
+            // Y dicen lo mismo que el servidor
+            const cuenta = (f) => Number(texto(document.querySelector('.o_za_chip[data-filtro=' + f + '] .o_za_cuenta')));
+            if (cuenta('respondieron') !== 1 || cuenta('mios') !== 4 || cuenta('calientes') < 1 || cuenta('cotizacion') !== 2) { throw new Error('Los números de la fila no cuadran'); }
+            if (!texto(document.querySelector('.o_za_chip_mas')).includes('Más filtros')) { throw new Error('El botón dice: ' + texto(document.querySelector('.o_za_chip_mas'))); }
             if (document.querySelector('.o_za_tarjeta_descartar') && texto(document.querySelector('.o_za_tarjeta_descartar'))) { throw new Error('La × de descartar no lleva texto'); }
             await abrirMasFiltros();
-            const cuenta = (f) => Number(texto(document.querySelector('.o_za_chip[data-filtro=' + f + '] .o_za_cuenta')));
+            if (texto(document.querySelector('.o_za_menu_filtros .o_za_chip[data-filtro=todos] .o_za_chip_nombre')) !== 'Todos') { throw new Error('En el menú van los nombres largos'); }
             if (cuenta('todos') !== 6 || cuenta('libres') !== 1 || cuenta('apartados') !== 1 || cuenta('sin_seguimiento') !== 1) { throw new Error('Los conteos de los filtros no cuadran'); }
             // Filtros: cada uno cambia la lista y deja marcado el elegido
             document.querySelector('.o_za_chip[data-filtro=todos]').click();
             await esperar(() => tarjetas().length === 6, 'los seis de «Todos»');
-            if (document.querySelector('.o_za_chip[data-filtro=todos]').getAttribute('aria-pressed') !== 'true') { throw new Error('«Todos» no queda marcado'); }
+            await esperar(() => texto(document.querySelector('.o_za_chip_mas')).includes('Todos'), '«Todos» marcado en el botón del menú');
             (await filtro('libres')).click();
             await esperar(() => tarjetas().length === 1 && de('Hugo Libre'), 'el libre');
-            document.querySelector('.o_za_ficha_tablero[data-filtro=respondieron]').click();
+            document.querySelector('.o_za_chips .o_za_chip[data-filtro=respondieron]').click();
             await esperar(() => tarjetas().length === 1 && de('Carla Contestó'), 'el que contestó');
             (await filtro('apartados')).click();
             await esperar(() => tarjetas().length === 1 && de('Hugo Libre'), 'el apartado');
             (await filtro('sin_seguimiento')).click();
             await esperar(() => texto(document.querySelector('.o_za_chip_mas')).includes('Sin seguimiento'), '«Más» con el nombre del filtro elegido');
             await esperar(() => tarjetas().length === 1 && de('Elena Fría'), 'el sin seguimiento');
-            document.querySelector('.o_za_ficha_tablero[data-filtro=mios]').click();
+            document.querySelector('.o_za_chips .o_za_chip[data-filtro=mios]').click();
             await esperar(() => tarjetas().length === 4, 'otra vez los de Pamela');
             sinErrores();
             sinScrollDeLado('la cola');
@@ -714,16 +721,16 @@ class TestElCelularEnElNavegador(PantallaCase):
         self.navegador("""
             await esperar(() => tarjetas().length === 3, 'las tarjetas');
             const chips = document.querySelector('.o_za_chips');
-            // La tira de filtros baja por dentro (no mueve la página): cuatro a la vista y «Más ▾» con el resto, los trece
-            // (formato.js › FILTROS; desde el rediseño del 2026-12-14 la fila lleva cuatro)
-            if (document.querySelectorAll('.o_za_chip').length !== 4) { throw new Error('Debían verse cuatro filtros en la fila'); }
+            // La tira de filtros baja por dentro (no mueve la página): cinco a la vista y «Más filtros ▾» con el resto, los
+            // trece (formato.js › FILTROS; rediseño de Hillary, 2026-12-19)
+            if (document.querySelectorAll('.o_za_chip').length !== 5) { throw new Error('Debían verse cinco filtros en la fila'); }
             await abrirMasFiltros();
             if (document.querySelectorAll('.o_za_chip').length !== 13) { throw new Error('Debían estar los trece filtros'); }
             const menu = document.querySelector('.o_za_menu_filtros').getBoundingClientRect();
             if (menu.left < -1 || menu.right > window.innerWidth + 1) { throw new Error('El menú de filtros se sale: ' + JSON.stringify(menu)); }
             if (getComputedStyle(chips).overflowX !== 'auto') { throw new Error('La tira de filtros debía bajar por dentro'); }
             sinScrollDeLado('la tira de filtros');
-            for (const rotulo of document.querySelectorAll('.o_za_ficha_tablero .o_za_rotulo')) {
+            for (const rotulo of document.querySelectorAll('.o_za_chips .o_za_chip_nombre')) {
                 if (rotulo.scrollWidth > rotulo.clientWidth + 1) { throw new Error('El rótulo se corta: ' + texto(rotulo)); }
             }
         """)
@@ -735,7 +742,7 @@ class TestElModoNocheEnElNavegador(PantallaCase):
     LEIBLE = """
         const textos = [
             ['.o_za_encabezado h1', 4.5], ['.o_za_lema', 4.5], ['.o_za_cifra', 4.5], ['.o_za_cifra strong', 3],
-            ['.o_za_boton_rojo', 4.5], ['.o_za_ficha_tablero .o_za_numero', 3], ['.o_za_ficha_tablero .o_za_rotulo', 4.5],
+            ['.o_za_boton_rojo', 4.5], ['.o_za_ultimo', 4.5],
             ['.o_za_chip', 4.5], ['.o_za_cuenta', 4.5], ['.o_za_seccion_titulo', 4.5], ['.o_za_cliente', 4.5],
             ['.o_za_celular', 4.5], ['.o_za_contesto', 4.5], ['.o_za_porque', 4.5], ['.o_za_porque strong', 4.5],
             ['.o_za_fila_datos', 4.5], ['.o_za_contacto', 4.5], ['.o_za_temp', 4.5], ['.o_za_total', 4.5],
@@ -760,6 +767,7 @@ class TestElModoNocheEnElNavegador(PantallaCase):
             const oscuro = __OSCURO__;
             if (oscuro ? fondo > 0.05 : fondo < 0.8) { throw new Error('El fondo no es el del modo ' + (oscuro ? 'noche' : 'claro') + ': ' + fondo); }
             if ((contraste(document.querySelector('.o_za_cliente'))) < 7) { throw new Error('El nombre del cliente debe leerse muy bien'); }
+            await pausa(600);   // que terminen las transiciones de color (180 ms) del filtro elegido al abrir (ahora en la fila)
             const vistos = leible(textos);
             if (vistos < 20) { throw new Error('Se revisaron muy pocos textos: ' + vistos); }
             await abrir('Rosa Noche');
@@ -810,9 +818,9 @@ class TestElDisenoEnLaComputadora(PantallaCase):
             // Conversaciones, no una pastilla
             const rojo = document.querySelector('.o_za_boton_rojo').getBoundingClientRect();
             if (rojo.height < 35.5 || rojo.width > 260 || parseFloat(getComputedStyle(document.querySelector('.o_za_boton_rojo')).borderRadius) !== 8) { throw new Error('El botón rojo: ' + rojo.width + 'x' + rojo.height); }
-            // Contadores: tarjetas blancas con el número en navy (el activo, borde azul y un tinte muy claro)
-            for (const ficha of document.querySelectorAll('.o_za_ficha_tablero')) {
-                if (luz(getComputedStyle(ficha).backgroundColor) < 0.85) { throw new Error('El contador no es claro: ' + texto(ficha)); }
+            // Los filtros de la fila: claros (el elegido, con el azul de relleno)
+            for (const chip of document.querySelectorAll('.o_za_chips .o_za_chip:not(.o_activa)')) {
+                if (luz(getComputedStyle(chip).backgroundColor) < 0.85) { throw new Error('El filtro no es claro: ' + texto(chip)); }
             }
             // «Acaban de contestar»: título ligero, tarjeta con acento de 4 px y chip de tinte azul claro
             const titulo = document.querySelector('.o_za_seccion.o_urgente .o_za_seccion_titulo');
@@ -868,6 +876,8 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
 
     def test_la_barra_inferior_lleva_lo_principal_y_el_encabezado_es_compacto(self):
         self.sembrar()
+        # «Lote» solo sale con el envío masivo encendido (apagado de fábrica, decisión del dueño 2026-12-18)
+        self.env['ir.config_parameter'].sudo().set_param('dcasa_zona_ataque.envio_masivo_encendido', '1')
         self.navegador("""
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
             const nav = document.querySelector('.o_za_nav_inferior');
@@ -888,11 +898,11 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             if (luz(getComputedStyle(enc).backgroundColor) < 0.8) { throw new Error('El encabezado debía ser claro'); }
             if (!texto(document.querySelector('.o_za_lema')).includes('Hola, Pamela')) { throw new Error('Falta el saludo'); }
             if (!visible(document.querySelector('.o_za_boton_rojo')) || !visible(document.querySelector('.o_za_cifras'))) { throw new Error('Falta el botón rojo o las cifras'); }
-            // Los contadores se deslizan en una fila (no se apilan) y la página no se mueve de lado
-            const tablero = document.querySelector('.o_za_tablero');
-            if (getComputedStyle(tablero).overflowX !== 'auto' || getComputedStyle(tablero).display !== 'flex') { throw new Error('Los contadores debían deslizarse en una fila'); }
-            const tops = new Set([...document.querySelectorAll('.o_za_ficha_tablero')].map((f) => Math.round(f.getBoundingClientRect().top)));
-            if (tops.size !== 1) { throw new Error('Los contadores no están en una fila'); }
+            // Los filtros se deslizan en una fila (no se apilan) y la página no se mueve de lado
+            const fila = document.querySelector('.o_za_chips');
+            if (getComputedStyle(fila).overflowX !== 'auto' || getComputedStyle(fila).display !== 'flex') { throw new Error('Los filtros debían deslizarse en una fila'); }
+            const tops = new Set([...fila.querySelectorAll('.o_za_chip')].map((f) => Math.round(f.getBoundingClientRect().top)));
+            if (tops.size !== 1) { throw new Error('Los filtros no están en una fila'); }
             sinScrollDeLado('la lista con la barra inferior');
             // Ráfaga abre a pantalla completa; Resultados es una pestaña; Lista regresa
             items[1].click();

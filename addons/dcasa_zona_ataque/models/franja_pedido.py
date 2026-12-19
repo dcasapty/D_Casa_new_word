@@ -20,7 +20,8 @@ import logging
 
 from markupsafe import Markup, escape
 
-from odoo import api, fields, models
+from odoo import api, models
+from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
@@ -29,7 +30,8 @@ CLAVE_BODEGA = 'bodega_avisada'
 
 
 def _iso(momento):
-    return fields.Datetime.to_string(momento) if momento else None
+    """«2026-12-19T14:03:00Z» (el formato del contrato de la pantalla) o ``None``."""
+    return H.a_iso(momento)
 
 
 class ZaCasoFranjaPedido(models.Model):

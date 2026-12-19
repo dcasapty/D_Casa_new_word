@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- La franja del pedido: «Pedido S04053: Pago › Bodega › Chofer» (rediseño de Hillary, 2026-12-19). -->
+    <t t-name="dcasa_zona_ataque.FranjaPedido">
+        <section t-if="state.datos" class="o_za_franja" t-att-aria-label="'Pedido ' + state.datos.orden.numero">
+            <span class="o_za_franja_pedido">Pedido <strong t-esc="state.datos.orden.numero"/></span>
+            <ol class="o_za_franja_pasos">
+                <li class="o_za_franja_paso o_za_paso_pago" t-att-class="claseDe(pago.estado)" t-att-data-estado="pago.estado"
+                    t-att-title="pago.detalle or null">
+                    <span class="o_za_franja_rotulo">Pago</span>
+                    <span class="o_za_franja_texto" t-esc="pago.texto"/>
+                    <span t-if="pago.detalle" class="o_za_franja_detalle" t-esc="pago.detalle"/>
+                </li>
+                <li class="o_za_franja_paso o_za_paso_bodega" t-att-class="claseDe(bodega.estado)" t-att-data-estado="bodega.estado">
+                    <span class="o_za_franja_rotulo">Bodega</span>
+                    <span class="o_za_franja_texto" t-esc="bodega.texto"/>
+                    <span t-if="bodega.detalle or bodega.cuando" class="o_za_franja_detalle">
+                        <t t-esc="bodega.detalle"/><t t-if="bodega.detalle and bodega.cuando"> · </t><t t-esc="cuando(bodega.cuando)"/>
+                    </span>
+                    <button t-if="bodega.puede_avisar" type="button" class="btn btn-link o_za_avisar_bodega"
+                            t-att-disabled="state.avisando" t-on-click="avisar">
+                        <i t-if="state.avisando" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                        <t t-esc="bodega.estado === 'avisada' ? 'Avisar otra vez' : 'Avisar a bodega'"/>
+                    </button>
+                </li>
+                <li t-if="state.chofer" class="o_za_franja_paso o_za_paso_chofer" t-att-class="state.chofer.clase"
+                    t-att-data-estado="state.chofer.estado">
+                    <span class="o_za_franja_rotulo">Chofer</span>
+                    <span class="o_za_franja_texto" t-esc="state.chofer.texto"/>
+                </li>
+            </ol>
+            <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
+            <p t-elif="state.avisada" class="o_za_exito o_za_franja_avisada" role="status">Listo: bodega tiene la nota para alistar.</p>
+        </section>
+    </t>
+
+</templates>

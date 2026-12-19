@@ -1,19 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- La cola: lo que más urge arriba (cuatro números chicos), una fila de filtros con sus conteos y las tarjetas de tres líneas. -->
+    <!-- La cola: el buscador, una fila de cinco filtros con sus conteos (lo demás en «Más filtros ▾») y las tarjetas de cuatro
+         líneas (rediseño de Hillary, 2026-12-19). -->
     <t t-name="dcasa_zona_ataque.Cola">
         <div class="o_za_cola">
-            <section class="o_za_tablero" aria-label="Lo que más urge">
-                <button t-foreach="tablero" t-as="ficha" t-key="ficha.clave" type="button" class="o_za_ficha_tablero"
-                        t-att-class="{ o_activa: esDelFiltro(ficha.clave), o_urgente: ficha.clave === 'respondieron' and ficha.cuantos > 0 }"
-                        t-att-data-filtro="ficha.clave" t-att-aria-pressed="esDelFiltro(ficha.clave) ? 'true' : 'false'"
-                        t-att-title="ficha.ayuda" t-on-click="() => this.elegir(ficha.clave)">
-                    <strong class="o_za_numero" t-esc="ficha.cuantos"/>
-                    <span class="o_za_rotulo" t-esc="ficha.nombre"/>
-                </button>
-            </section>
-
             <!-- El buscador (pedido del dueño, 2026-12-18): nombre o últimos números del celular. -->
             <div class="o_za_buscador" role="search">
                 <i class="fa fa-search o_za_buscador_icono" aria-hidden="true"/>
@@ -24,17 +15,17 @@
                         title="Borrar la búsqueda" t-on-click="limpiarBusqueda"><i class="fa fa-times" aria-hidden="true"/></button>
             </div>
 
-            <!-- Una fila de filtros: los que más se usan a la vista y el resto en «Más ▾» (rediseño del 2026-12-14). -->
+            <!-- Una fila de cinco filtros con nombre corto y el resto en «Más filtros ▾» (rediseño de Hillary, 2026-12-19). -->
             <div class="o_za_filtros" role="group" aria-label="Filtrar los clientes" t-on-keydown="alTeclear">
-                <div class="o_za_chips">
+                <div class="o_za_chips o_za_segmentos">
                     <t t-foreach="filtrosALaVista" t-as="f" t-key="f.clave">
-                        <t t-call="dcasa_zona_ataque.Chip"/>
+                        <t t-call="dcasa_zona_ataque.Chip"><t t-set="enFila" t-value="true"/></t>
                     </t>
                 </div>
                 <button type="button" class="o_za_chip_mas" t-att-class="{ o_activa: activoEnMas }" aria-haspopup="true"
                         t-att-aria-expanded="state.mas ? 'true' : 'false'" t-on-click="alternarMas"
                         t-att-title="activoEnMas ? 'Filtro elegido: ' + nombreDelFiltro(za.filtro) : 'Más filtros'">
-                    <span t-esc="activoEnMas ? nombreDelFiltro(za.filtro) : 'Más'"/> <i class="fa fa-caret-down" aria-hidden="true"/>
+                    <span t-esc="activoEnMas ? nombreDelFiltro(za.filtro) : 'Más filtros'"/> <i class="fa fa-caret-down" aria-hidden="true"/>
                 </button>
                 <t t-if="state.mas">
                     <div class="o_za_menu_velo" t-on-click="cerrarMas"/>
@@ -119,13 +110,14 @@
                 t-att-class="{ o_activa: esDelFiltro(f.clave), o_con_urgencia: f.clave === 'respondieron' and cuenta(f.clave) > 0 }"
                 t-att-data-filtro="f.clave" t-att-aria-pressed="esDelFiltro(f.clave) ? 'true' : 'false'"
                 t-att-title="f.ayuda" t-on-click="() => this.elegir(f.clave)">
-            <span class="o_za_chip_nombre" t-esc="f.nombre"/>
+            <span class="o_za_chip_nombre" t-esc="enFila and f.corto ? f.corto : f.nombre"/>
             <span class="o_za_cuenta" t-esc="cuenta(f.clave)"/>
         </button>
     </t>
 
-    <!-- Un cliente en la lista, en tres líneas: el nombre con su temperatura; por qué cayó aquí y cuánto vale; la ventana
-         del oficial y si se le puede escribir por el QR. Lo demás (celular, turno, cuánto lleva, la puntuación) va dicho
+    <!-- Un cliente en la lista, en cuatro líneas: el nombre con su temperatura; por qué cayó aquí y cuánto vale; lo último que
+         escribió el cliente (en cursiva; un archivo sensible solo dice «📎 Archivo»); la ventana del oficial y si se le puede
+         escribir por el QR. Lo demás (celular, turno, cuánto lleva, la puntuación) va dicho
          para el lector de pantalla y en la ficha. La × chica descarta (abre la ficha con los motivos a la vista). -->
     <t t-name="dcasa_zona_ataque.Tarjeta">
         <li class="o_za_item">
@@ -146,6 +138,8 @@
                 <span class="o_za_porque">
                     <strong t-esc="caso.motivo_ingreso_nombre"/><t t-if="valor"> · <span class="o_za_valor" t-esc="valor"/></t>
                 </span>
+
+                <span t-if="caso.ultimo_del_cliente" class="o_za_ultimo" t-esc="caso.ultimo_del_cliente"/>
 
                 <span class="o_za_linea_tres">
                     <!-- La ventana de 24 horas del WhatsApp oficial: abierta (contesta Juan o la vendedora) o cerrada (se le puede escribir por el QR). Sin chat oficial, nada. -->

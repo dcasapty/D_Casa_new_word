@@ -183,15 +183,6 @@ body.o_za_moviendo_ventana { cursor: move; }
 
 // --- 4. La lista: filas como las de Conversaciones (no tarjetas sueltas) --------------------------------------------------
 .o_za {
-    .o_za_tablero { padding: 8px 10px 4px; gap: 6px; }
-    .o_za_ficha_tablero {
-        border-color: var(--za-linea);
-        border-radius: var(--za-radio-chico);
-        .o_za_numero { font-size: 1.15rem; font-weight: 700; color: var(--za-tinta); }
-        .o_za_rotulo { color: var(--za-tinta-2); }
-        &.o_activa { border-color: var(--za-azul); background: var(--za-azul-suave); }
-        &.o_urgente .o_za_numero { color: var(--za-azul); }
-    }
     .o_za_filtros { padding: 6px 10px; background: var(--za-superficie); border-bottom: 1px solid var(--za-linea); }
     .o_za_lista_zona { padding: 0 0 var(--za-aire-chico); }
     .o_za_sin_conexion { margin: 8px 10px; }
@@ -220,6 +211,7 @@ body.o_za_moviendo_ventana { cursor: move; }
     .o_za_item:first-child .o_za_tarjeta { border-top: 1px solid var(--za-linea); }
     .o_za_cliente { font-size: 0.95rem; }
     .o_za_porque { font-size: 0.84rem; color: var(--za-tinta-2); strong { color: var(--za-tinta); } }
+    .o_za_ultimo { font-size: 0.82rem; color: var(--za-tinta-2); }
     .o_za_mas { padding-top: 12px; }
     .o_za_esqueleto { padding: 10px; }
     .o_za_esqueleto_tarjeta { border-radius: var(--za-radio-chico); }

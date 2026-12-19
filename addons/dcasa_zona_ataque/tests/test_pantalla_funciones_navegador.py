@@ -341,6 +341,11 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             // En el panel también, sin imagen
             const enPanel = await esperar(() => document.querySelector('.o_za_cv_comprobante'), 'el comprobante en el panel');
             if (!texto(enPanel).includes('Por validar') || enPanel.querySelector('img')) { throw new Error('Panel: ' + texto(enPanel)); }
+            // La franja del pedido (rediseño de Hillary): el pago por validar y bodega esperando
+            const franja = await esperar(() => document.querySelector('.o_za_franja'), 'la franja del pedido');
+            if (!texto(franja).startsWith('Pedido S')) { throw new Error('Franja: ' + texto(franja)); }
+            if (franja.querySelector('.o_za_paso_pago').dataset.estado !== 'por_validar' || !texto(franja).includes('Por validar')) { throw new Error('Pago: ' + texto(franja)); }
+            if (franja.querySelector('.o_za_paso_bodega').dataset.estado !== 'espera' || franja.querySelector('.o_za_avisar_bodega')) { throw new Error('Bodega espera el pago: ' + texto(franja)); }
             sinErrores();
         """, timeout=240)
         comprobante = self.env['dcasa.za.comprobante'].sudo().search([('caso_id', '=', caso.id)])
@@ -353,6 +358,15 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             if (!texto(estado).includes('Validado')) { throw new Error('Debía decir Validado: ' + texto(estado)); }
             // La venta ya pasó a ventas: el panel lo dice y no deja mandar el comprobante otra vez
             if (document.querySelector('.o_za_mandar_comprobante')) { throw new Error('Un comprobante validado no se manda otra vez'); }
+            // La franja: pagado por Caja y bodega avisada sola (o por avisar, si la venta no tiene salida que alistar)
+            const franja = await esperar(() => document.querySelector('.o_za_franja .o_za_paso_pago[data-estado=pagado]') && document.querySelector('.o_za_franja'), 'el pago en la franja');
+            if (!texto(franja.querySelector('.o_za_paso_pago')).includes('Pagado')) { throw new Error('Pago: ' + texto(franja)); }
+            if (franja.querySelector('.o_za_paso_bodega').dataset.estado === 'espera') { throw new Error('Bodega ya no espera: ' + texto(franja)); }
+            const avisar = franja.querySelector('.o_za_avisar_bodega');
+            if (avisar) {
+                avisar.click();
+                await esperar(() => document.querySelector('.o_za_franja_avisada'), 'que diga que bodega tiene la nota');
+            }
             sinErrores();
         """.replace('CASO', str(caso.id)), timeout=240)
 
@@ -377,7 +391,7 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             sinErrores();
         """, timeout=240)
 
-    def test_cerrar_a_mano_solo_aparece_con_el_pago_confirmado_y_dice_a_quien_le_toco(self):
+    def test_sin_pago_no_hay_cerrar_a_mano_y_con_el_pago_de_caja_se_cierra_sola(self):
         partner, _conv, lead = self.cliente_con_lead('Julia A Mano')
         caso = self.Caso.search([('partner_id', '=', partner.id)])
         self.la_zona_escribe(caso)
@@ -391,20 +405,16 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             if (document.querySelector('.o_za_cv_cerrar_mano')) { throw new Error('Sin pago confirmado no hay cerrar a mano'); }
             sinErrores();
         """, timeout=240)
+        # Desde el 2026-12-18 (#170) el pago de Caja cierra solo la venta de un cliente con caso abierto: ya no hace falta
+        # «Cerrar a mano». La ficha (se abre por su id: el caso ya no está en la cola) no lo ofrece y la franja dice «Pagado».
         self.cobra_caja(factura)
         self.js("""
-            await abrirCierre('Julia A Mano');
-            await clic('.o_za_cv_cerrar_mano');
-            await esperar(() => document.querySelector('.o_za_cv_si_cerrar'), 'la confirmación en pantalla');
-            await clic('.o_za_cv_no_cerrar');
-            await esperar(() => !document.querySelector('.o_za_cv_si_cerrar'), 'que se cancele');
-            await clic('.o_za_cv_cerrar_mano');
-            await clic('.o_za_cv_si_cerrar');
-            const listo = await esperar(() => document.querySelector('.o_za_cv_cierre_listo'), 'el aviso de que pasó a ventas');
-            if (!/La venta pasó a ventas; le tocó a /.test(texto(listo))) { throw new Error('Aviso: ' + texto(listo)); }
-            await esperar(() => !document.querySelector('.o_za_cv_cerrar_mano'), 'que el botón se vaya');
+            await abrirCierre('Julia A Mano', CASO);
+            await esperar(() => document.querySelector('.o_za_cv_pago_caja'), 'la sección de pago');
+            if (document.querySelector('.o_za_cv_cerrar_mano')) { throw new Error('Ya cerrada por el pago: no hay cerrar a mano'); }
+            await esperar(() => document.querySelector('.o_za_franja .o_za_paso_pago[data-estado=pagado]'), 'el pago en la franja');
             sinErrores();
-        """, timeout=240)
+        """.replace('CASO', str(caso.id)), timeout=240)
         ajena.invalidate_recordset()
         self.assertTrue(ajena.dcasa_za_cerrada_en)
 

@@ -5,7 +5,7 @@
  */
 import { Component, onWillUnmount, useEnv, useState } from "@odoo/owl";
 import {
-    FILTROS, FILTROS_A_LA_VISTA, FILTROS_DEL_TABLERO, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso, ventanaDe,
+    FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCuanto, horaDeTurno, resumenDeCaso, ventanaDe,
 } from "./formato";
 
 const FILTRO = Object.fromEntries(FILTROS.map((f) => [f.clave, f]));
@@ -161,11 +161,6 @@ export class ZaCola extends Component {
 
     cuenta(clave) {
         return this.za.conteos[clave] || 0;
-    }
-
-    /** Los cuatro números grandes de arriba (lo que más urge), cada uno es un atajo a su filtro. */
-    get tablero() {
-        return FILTROS_DEL_TABLERO.map((clave) => ({ ...FILTRO[clave], cuantos: this.cuenta(clave) }));
     }
 
     /** Los que acaban de contestar van arriba y aparte; los demás, por puntuación (el orden ya viene del servidor). */
