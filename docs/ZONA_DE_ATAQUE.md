@@ -1435,3 +1435,72 @@ pasa igual por los frenos del caso) y el doble clic (un archivo que ya salió no
 el texto de una respuesta rápida también se frenan con la pausa y con «No contactar»: no tiene sentido preparar algo que
 no va a salir. Ningún endpoint de Conversaciones se usa para mandar: las vendedoras siguen sin escribir en un chat de la
 Zona.
+
+## En qué quedó cada caso: ✅ Compró · ❌ Perdido · ⏰ Volver a escribir (2026-12-19, agente «desenlace»)
+
+**Por qué.** Caso real 2698: la cliente ya había comprado con una vendedora (pedido nuevo, confirmado, factura pagada y
+entregado) y su caso seguía abierto como «Caliente · Cotización sin pagar» por una cotización vieja del chatbot. Los
+botones que había no servían: «Cerrar venta» arma y cobra una venta, y «Descartar» solo tiene motivos de pérdida (habría
+contado una venta como pérdida). El sistema ya sabía que compró (`_ya_compro`, que frena escribirle) pero el caso nunca se
+cerraba y la cotización vieja seguía inflando lo cotizado.
+
+**El vocabulario (el mismo en la Zona y en Conversaciones;** `dcasa_conversaciones/models/desenlace_reglas.py`**):**
+
+| Etiqueta | Quién la pone | Qué hace |
+|---|---|---|
+| ✅ Compró | el sistema, solo (o una **persona** a mano, con nota) | Cierra el caso (`etapa = cerrado`, `desenlace = compro`) con la venta y quién vendió (`compro_orden_id`, `vendio_id`, `vendio_por`: vendedora · Zona · web). |
+| 🚚 En entrega / 📦 Entregado | nadie: se lee | Sale de las salidas de bodega de esa venta (`entrega_de`). |
+| ❌ Perdido | una persona, o un agente con las reglas de siempre | Es «Descartar» (`za_descartar`): motivos `MOTIVOS_DE_PERDIDA`; un agente solo con `MOTIVOS_CLAROS_PARA_DESCARTAR` y nota. |
+| ⏰ Volver a escribir el… | una persona o un agente | `proximo_paso_fecha` (el «Próximo paso» que ya existía) + `dormido`: el caso sale de la cola hasta ese día (8:00 a. m. de Panamá) y vuelve solo; antes, si el cliente escribe. Filtro `volver` y `para_volver` (cuántos esperan su día, aparte de `conteos`) en `za_cola`; buscándolo por nombre o celular sí aparece. |
+
+Línea de ayuda en cada caso y conversación: «¿Ya compró? No hagas nada, se cierra solo · ¿No quiere? Toca ⋯ › Perdido».
+
+**✅ Compró, solo** (`models/desenlace.py`): el cliente (su ficha o su empresa) tiene una venta confirmada con **pago
+recibido** (la definición de la tienda, `website_dcasa/models/pago_web.py::_dcasa_dominio_con_pago`: factura publicada
+abonada, en proceso o pagada, o transacción autorizada o cobrada; además se exige un cobro real, no una nota de crédito)
+hecha después del pase (o pagada el día del pase o después). Corre:
+
+1. con el cobro: el gancho `_al_cerrarse_la_venta` (la regla del 18 dic «venta pagada con el caso abierto», que ya cerraba
+   el caso) ahora también deja quién vendió y cancela las cotizaciones reemplazadas; y la atribución
+   (`atribucion.py::_anotar_la_venta`, paso «cerrar el caso porque ya compró»);
+2. en el mantenimiento de cada 30 minutos (`_cron_mantenimiento` → `_za_cerrar_por_compras`): la red de seguridad para lo
+   que el cobro no vio (un pago de antes de la regla del 18 dic, una transacción de la web);
+3. una sola vez al actualizar a `19.0.1.0.5` (`migrations/19.0.1.0.5/post-migrate.py`): los casos que ya estaban así
+   (como el 2698), en tandas de 200, una búsqueda de ventas por tanda, cada caso en su savepoint; deja las cuentas en el
+   registro («N revisados, M cerrados, K cotizaciones canceladas, E con error»).
+
+**No cambia la atribución ni las comisiones.** Cerrar por compra no marca el pedido (`dcasa_za_caso_id`), no cambia la
+vendedora ni reparte la entrega: la venta de la vendedora sigue siendo suya y la Zona solo gana lo que ya le daban sus
+reglas («La Zona tiene que haberle escrito antes del pago»). Si la venta la cerró la Zona y su gancho no corrió, el
+mantenimiento usa el camino de siempre (`_al_cerrarse_la_venta`).
+
+**Cotizaciones reemplazadas** (`_za_reemplazar_cotizaciones`): al comprar con otra venta, se cancelan (nunca se borran)
+las cotizaciones del **mismo cliente** que eran parte del caso (ya existían al entrar, o ligadas al caso o a su
+oportunidad), hechas antes que la compra, en borrador o enviadas, sin bloquear, sin pago en curso, factura, apartado ni
+comprobante por validar, que no son de la tienda en línea ni de otro caso. Cada una lleva la nota «Reemplazada por
+S0xxxx (ya compró)» y el libro del caso lo dice. Dejan de contar en lo cotizado (cola, «cotizado hoy», Resultados).
+Idempotente: una cancelada no se vuelve a ver.
+
+**«Compró» a mano** (`za_marcar_desenlace(caso_id, 'compro', nota=…)`): solo una persona de la Zona o Gerencia, con nota;
+un agente de IA recibe `AccessError` (también por el MCP). No cancela cotizaciones (no se sabe con qué venta compró).
+
+**API.** `za_marcar_desenlace(caso_id, desenlace, motivo=None, fecha=None, nota=None)` con `compro` · `perdido` ·
+`volver` · `seguir`. Cada fila de `za_cola` y la tarjeta traen `desenlace` (`clave`, `etiqueta`, `entrega`, `motivo`,
+`volver_el`, `orden`, `vendio`, `ayuda`, `puede_marcar_compro`). Los agentes ven `desenlace` en `ficha_del_caso` y en
+`cola_de_ataque` (con «qué hacer»); marcan «Perdido» con `descartar_lead` (sus reglas de siempre), nunca «Compró».
+
+**Pantalla.** `static/src/pantalla/js/desenlace.js` (`ZaDesenlace`) envuelve el componente de Conversaciones
+(`DcasaDesenlace`, `dcasa_conversaciones/static/src/js/desenlace.js`). Hoy se monta en la ficha, debajo de la cabecera
+(`xml/detalle.xml`, bloque «DESENLACE»), con la etiqueta, la ayuda y las acciones. Cuando la cabecera tenga su menú «⋯»:
+ahí `modo="'acciones'"` y debajo del nombre `modo="'etiqueta'"`.
+
+**Conversaciones** (`dcasa_conversaciones/models/desenlace.py`): `desenlace` en la conversación (con motivo, nota, fecha,
+venta, quién y si fue el sistema), `marcar_desenlace` para la pantalla, el filtro «Más filtros › En qué quedó», la
+etiqueta en cada fila y la tarjeta «En qué quedó» en la ficha. «Compró» solo con el cobro (gancho de la conciliación) y
+un cron de cada hora, si el cliente escribió por esa conversación en los 30 días antes de comprar; una decisión de una
+persona tomada después de esa venta no se pisa. Si el cliente escribe después de «Perdido» o «Volver a escribir», la
+marca se quita. Migración `19.0.1.10.0`: los últimos 120 días, una vez.
+
+**Riesgos.** El mantenimiento revisa todos los casos abiertos cada 30 minutos con una búsqueda de ventas en lote (sin una
+consulta por caso salvo los que tienen una venta candidata). Una cotización que una vendedora armó para la cliente DESPUÉS
+del pase y antes de la compra, sin ligarla al caso ni a su oportunidad, no se toca (no era parte del caso).

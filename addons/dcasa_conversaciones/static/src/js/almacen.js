@@ -80,6 +80,9 @@ export const FILTROS_VACIOS = () => ({
     asignada_a_mi: false,
     sin_leer: false,
     con_oportunidad: false,
+    // «En qué quedó» (models/desenlace.py): compro · perdido · volver · sin. Vacío = la lista de siempre (sin las que
+    // quedaron para «Volver a escribir» un día que todavía no llega).
+    desenlace: "",
     busqueda: "",
 });
 
@@ -937,7 +940,7 @@ export class Almacen {
 
     get filtrosActivos() {
         const f = this.filtros;
-        return [f.canal, f.estado, f.etiqueta_id, f.asignada_a_mi, f.sin_leer, f.con_oportunidad].filter(Boolean).length;
+        return [f.canal, f.estado, f.etiqueta_id, f.asignada_a_mi, f.sin_leer, f.con_oportunidad, f.desenlace].filter(Boolean).length;
     }
 
     _filtrosParaElServidor() {
@@ -951,6 +954,9 @@ export class Almacen {
         }
         if (f.etiqueta_id) {
             limpio.etiqueta_id = f.etiqueta_id;
+        }
+        if (f.desenlace) {
+            limpio.desenlace = f.desenlace;
         }
         for (const clave of ["asignada_a_mi", "sin_leer", "con_oportunidad"]) {
             if (f[clave]) {
@@ -1388,6 +1394,18 @@ export class Almacen {
             this.refrescarAbierta();
         }
         return r;
+    }
+
+    /** «En qué quedó» a mano (models/desenlace.py): compro (con nota) · perdido (con motivo) · volver (con fecha) ·
+     * seguir. Devuelve verdadero si se guardó. «Volver a escribir» la saca de la lista de siempre: se recarga. */
+    async marcarDesenlace(accion, { motivo = null, fecha = null, nota = null } = {}) {
+        const r = await this._hacer("marcar_desenlace", [this.seleccionadaId, accion, motivo, fecha, nota], {
+            exito: accion === "volver" ? "Listo: vuelve a la lista ese día (o antes, si el cliente escribe)." : "Listo.",
+        });
+        if (r && accion === "volver") {
+            this.cargarLista();
+        }
+        return !!r;
     }
 
     async ponerEtiquetas(ids) {

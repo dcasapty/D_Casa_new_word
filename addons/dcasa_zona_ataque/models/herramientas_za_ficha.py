@@ -81,7 +81,8 @@ class BrianHerramientasZonaFicha(models.AbstractModel):
             'caso': {clave: basicos[clave] for clave in (
                 'etapa', 'por_que_cayo_aqui', 'detalle_de_ingreso', 'temperatura', 'sin_respuesta_desde', 'lo_atiende',
                 'lo_tiene', 'lo_tiene_hasta', 'espera_a_una_persona', 'nota_para_la_persona', 'proximo_paso',
-                'proximo_paso_fecha', 'firma_con_que_se_escribe', 'valor_en_juego', 'la_cotizacion_vence')},
+                'proximo_paso_fecha', 'firma_con_que_se_escribe', 'valor_en_juego', 'la_cotizacion_vence',
+                'desenlace')},
             'ultimo_mensaje': self._za_mensaje_de_la_ficha(ultimo, horario, caso),
             'ultimo_mensaje_del_cliente': self._za_mensaje_de_la_ficha(ultimo_del_cliente, horario, caso),
             'el_cliente_contesto_y_espera': basicos['el_cliente_contesto_y_espera'],

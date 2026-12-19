@@ -81,3 +81,4 @@ from . import test_plantillas_meta, test_plantillas_tope_y_stock
 from . import test_migracion_cifras
 from . import test_contactos_grupos, test_contactos_rendimiento
 from . import test_ritmo_qr
+from . import test_desenlace

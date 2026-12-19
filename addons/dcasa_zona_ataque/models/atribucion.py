@@ -677,8 +677,9 @@ class ZaAtribucion(models.Model):
             return None
 
     def _anotar_la_venta(self, ordenes, move):
-        """La ruta del cliente («compró»), el libro de la Zona y el dato en la orden. No cierra el caso: eso lo hacen el
-        cierre de la Zona (con el primer pago de lo que ella cerró) y el mantenimiento (al ganarse la oportunidad)."""
+        """La ruta del cliente («compró»), el libro de la Zona, el dato en la orden y, si el caso seguía abierto, su
+        cierre con el desenlace «Compró» (``desenlace.py``; también lo cierran el cierre de la Zona con el primer pago y
+        el mantenimiento)."""
         self.ensure_one()
         caso, partner = self.caso_id.sudo(), self.partner_id.sudo()
         persona = self.persona_id
@@ -705,9 +706,19 @@ class ZaAtribucion(models.Model):
             # entrega.
             ordenes.sudo()._za_escribir_medicion(dcasa_za_atribuida_caso_id=caso.id,
                                                  dcasa_za_canal_de_compra=self.canal_de_compra)
+        def el_caso():
+            # El desenlace (2026-12-19): si el caso sigue abierto y esta es su compra (hecha después del pase y con
+            # pago), se cierra «Compró» con quién vendió. Solo cierra: la atribución y la comisión son las de arriba.
+            if caso.abierto:
+                # La venta que cerró la Zona no: la cierra su propio gancho (con la entrega) o su reintento.
+                orden = next((o for o in ordenes if o.sudo().dcasa_za_caso_id != caso
+                              and caso._za_es_compra_del_caso(o)), None)
+                if orden:
+                    caso._za_cerrar_por_compra(orden)
         self._seguro('anotar «Compró» en la ruta', la_ruta)
         self._seguro('anotar la venta en el libro de la Zona', el_libro)
         self._seguro('dejar el dato en la orden', el_dato)
+        self._seguro('cerrar el caso porque ya compró', el_caso)
 
     # ------------------------------------------------------------------
     # Devoluciones y anulaciones: siempre restan

@@ -193,6 +193,12 @@
                 </button>
             </header>
 
+            <!-- ═══ DESENLACE (js/desenlace.js, 2026-12-19) ═══ «En qué quedó» + la línea de ayuda + sus acciones. Cuando la
+                 cabecera tenga su menú «⋯»: aquí modo="'etiqueta'" y dentro de «⋯» <ZaDesenlace modo="'acciones'" …/>. -->
+            <!-- En el celular se esconde mientras se abre «Descartar» o «Devolver al asistente» (como las etiquetas de arriba). -->
+            <ZaDesenlace t-if="tarjeta and !(props.estrecha and (state.descartando or state.devolviendo))" casoId="props.casoId"
+                         tarjeta="tarjeta" alCambiar.bind="alCambiarDesenlace"/>
+
             <!-- La franja del pedido (Pago › Bodega › Chofer): solo si ya mandó un comprobante o tiene una venta pagada. -->
             <ZaFranjaPedido t-if="tarjeta and hayFranja" t-key="'franja_' + (state.comprobantes ? state.comprobantes.length : 0)"
                             casoId="props.casoId"/>

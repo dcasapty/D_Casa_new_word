@@ -1095,6 +1095,9 @@ LISTA_BLANCA = {
     ('dcasa_conversaciones', 'dcasa.conversacion', 'asignar'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'cancelar_seguimiento'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'poner_etiquetas'): PANEL_VENTAS,
+    ('dcasa_conversaciones', 'dcasa.conversacion', 'marcar_desenlace'):
+        PANEL_VENTAS + ' En qué quedó (desenlace.py): «Compró» a mano solo una persona con nota (nunca un agente de '
+                       'IA); el motivo y la fecha se validan; queda como aviso en el hilo.',
     ('dcasa_conversaciones', 'dcasa.conversacion', 'agregar_nota'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'buscar_catalogo'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'cotizaciones_abiertas'): PANEL_VENTAS,
@@ -1267,6 +1270,10 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo quien lo tiene o Gerencia; un agente no le quita el caso a una persona.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_descartar'):
         ZONA_API + ' Motivo de una lista fija; solo quien lo tiene o Gerencia; todo queda en el libro.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_marcar_desenlace'):
+        ZONA_API + ' En qué quedó (desenlace.py): «Compró» a mano solo una persona (nunca un agente) y con nota; '
+                   '«Perdido» es za_descartar con sus reglas; «Volver a escribir» con una fecha validada; candado de '
+                   'turno; queda en el libro.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_estado'): ZONA_API + ' Solo lee.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_pausar'):
         ZONA_API + ' Botón rojo: lo pausan Gerencia y la persona de la Zona (un agente no); queda en el libro y se '

@@ -1,0 +1,7 @@
+// «En qué quedó» en la ficha de la Zona (js/desenlace.js). El componente trae su estilo de Conversaciones
+// (dcasa_conversaciones/static/src/scss/desenlace.scss, con los tokens del sistema: la noche sale sola); aquí solo su
+// lugar en la ficha.
+.o_za_detalle .o_dcd_desenlace.o_za_desenlace {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--dc-linea, #DCE2EC);
+}

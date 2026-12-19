@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- «En qué quedó» en la Zona (js/desenlace.js): el componente de Conversaciones con la API de la Zona. -->
+    <t t-name="dcasa_zona_ataque.Desenlace">
+        <DcasaDesenlace desenlace="desenlace" marcar.bind="marcar" puedeMarcarCompro="puedeMarcarCompro" cerrado="cerrado"
+                        puedeSeguir="puedeSeguir" modo="props.modo or 'todo'" clase="'o_za_desenlace'"/>
+    </t>
+</templates>

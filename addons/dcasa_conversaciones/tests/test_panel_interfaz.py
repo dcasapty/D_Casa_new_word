@@ -698,7 +698,7 @@ class TestPanelEnElNavegador(PanelUiCase):
     await esperar(() => filas().join() === "Marta Ríos", "solo las mías");
     aqui(".o_dcj_chip", "Mías").click();
     aqui(".o_dcj_chip", "Más filtros").click();
-    await esperar(() => document.querySelectorAll(".o_dcj_mas_filtros select").length === 3, "los filtros extra");
+    await esperar(() => document.querySelectorAll(".o_dcj_mas_filtros select").length === 4, "los filtros extra");
     const [canal, estado, etiqueta] = document.querySelectorAll(".o_dcj_mas_filtros select");
     canal.value = "telegram"; canal.dispatchEvent(new Event("change", { bubbles: true }));
     await esperar(() => filas().join() === "Luis Mora", "el filtro de canal");
