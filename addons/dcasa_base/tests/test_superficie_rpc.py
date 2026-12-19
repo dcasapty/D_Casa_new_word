@@ -2012,6 +2012,25 @@ LISTA_BLANCA = {
         'Desde la tarjeta: exige Gerencia, administrador o la jefatura de Inventario (exigir_recibidor) y leer ESA '
         'fila; llama al botón de la entrega (marca quién y cuándo, con su fila en el libro); no mueve inventario ni '
         'dinero.',
+    # «Listo en bodega» y la escalera del envío (19 dic 2026).
+    ('dcasa_choferes', 'res.config.settings', 'get_values'):
+        OVERRIDE + ' Solo lee «Las vendedoras de tienda ven y organizan envíos» de la ficha de los choferes.',
+    ('dcasa_choferes', 'res.config.settings', 'set_values'):
+        OVERRIDE + ' res.config.settings es solo de administradores; además exige Gerencia o administrador antes de '
+                   'escribir «Las vendedoras de tienda ven y organizan envíos» (con sudo en la ficha de ajustes).',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'panel_logistica'):
+        'El mini tablero de «Entregas pendientes»: exige ve_envios (la Zona, Gerencia, administradores, la jefatura de '
+        'Inventario o una vendedora con su ajuste encendido) en el servidor y solo LEE la foto del tablero (pedido, '
+        'nombre de pila, zona, chofer de pila, tiempo); sin dinero, dirección ni teléfono.',
+    ('dcasa_choferes', 'dcasa.chofer.tablero', 'panel_abrir'):
+        'Tocar una fila del mini tablero: exige ve_envios y valida el id; devuelve la acción de ventana de la entrega, '
+        'la venta o la salida SOLO si quien mira puede leerla (has_access); no escribe nada.',
+    ('dcasa_choferes', 'sale.order', 'action_dcasa_entregado_a_mano'):
+        CHOFERES_ASIGNA + ' Solo abre la ventana «Marcar entregado a mano» (nota opcional) tras leer ESA venta.',
+    ('dcasa_choferes', 'dcasa.chofer.entregado.mano', 'action_marcar'):
+        ASISTENTE + ' ' + CHOFERES_ASIGNA + ' Marca «Entregado» a mano (tipo «entrega_mano», el único que abre ese '
+                                            'paso) solo con la salida ya validada (nota opcional); queda en el '
+                                            'libro con quién; no mueve inventario ni dinero.',
 }
 
 # Modelos abstractos sin ACL: por RPC no se puede llamar NINGÚN método suyo (S-09).

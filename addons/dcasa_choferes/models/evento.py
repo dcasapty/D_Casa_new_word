@@ -27,9 +27,14 @@ TIPOS = [
     ('manda', 'La Zona o Gerencia la mandó al chofer'),
     ('reprograma', 'Se reprogramó con el cliente'),
     ('recibe_bodega', 'Bodega recibió lo devuelto'),
+    # «Listo en bodega» (19 dic 2026): se vuelve a mandar lo que se había cerrado al validar la salida, el chofer avisa
+    # que ya va en camino y, si el chofer no lo marcó, Gerencia o la Zona lo marcan entregado a mano.
+    ('reabre', 'Lista en bodega: se mandó otra vez'),
+    ('en_camino', 'El chofer va en camino'),
+    ('entrega_mano', 'Entregada: marcada a mano'),
 ]
 ORIGENES = [('chofer', 'El chofer'), ('gerencia', 'Gerencia'), ('zona', 'La Zona de Ataque'), ('sistema', 'El sistema'),
-            ('bodega', 'Bodega')]
+            ('bodega', 'Bodega'), ('tienda', 'Ventas de la tienda')]
 
 
 class DcasaChoferEvento(models.Model):

@@ -64,6 +64,23 @@
                     <group>
                         <field name="avisar_correo_en_camino"/>
                     </group>
+                    <p>
+                        <b>Listo en bodega.</b> Validar la salida de bodega quiere decir que el pedido está listo en
+                        bodega, no entregado (decisión del dueño, 19 dic 2026). Si va a domicilio y está pagado, su
+                        entrega del chofer sigue abierta y «Mandar al chofer» funciona aunque la salida ya esté validada.
+                        «Entregado» lo marca el chofer en su pantalla; si no lo hizo, Gerencia o la Zona lo marcan a mano
+                        con una nota.
+                    </p>
+                    <group>
+                        <field name="listo_en_bodega"/>
+                        <field name="listo_en_bodega_desde"/>
+                        <field name="vendedoras_ven_envios"/>
+                    </group>
+                    <p class="text-muted">
+                        «Las vendedoras de tienda ven y organizan envíos» viene apagado: hoy solo la Zona de Ataque,
+                        Gerencia y administración ven dónde va cada envío y mandan pedidos al chofer. Encendido, las
+                        vendedoras de la tienda también.
+                    </p>
                     <p class="text-muted">
                         Encendido de fábrica. Si falla el envío, el chofer ni se entera: su pedido sigue igual. El correo solo
                         sale si los correos a clientes están encendidos (Ventas › Configuración › Correo a clientes) y nunca

@@ -5609,6 +5609,90 @@
    ]
   },
   {
+   "id": "choferes-listo-en-bodega",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Saber dónde va un envío y marcarlo entregado a mano",
+   "logras": "Abres la venta y arriba ves dónde va el envío: Pagado → Listo en bodega → Con el chofer → En camino → Entregado (o «No estuvo», «Se devolvió», «Reprogramada»). Validar la salida de bodega quiere decir «Listo en bodega», no «Entregado»: si el pedido va a domicilio y está pagado, sigue esperando al chofer y puedes tocar «Mandar al chofer» aunque la salida ya esté validada. «Entregado» lo marca el chofer en su celular. Si el chofer no lo marcó y sabes que el cliente lo recibió, tocas «Marcar entregado a mano» y queda «marcado a mano» con tu nombre y la hora (puedes dejar una nota, si quieres).",
+   "nota": "Lo ven la persona de la Zona, Gerencia y administración (las vendedoras de la tienda solo si su ajuste está encendido). «Marcar entregado a mano» lo hacen Gerencia y la Zona, con la salida ya validada; la nota es opcional. El cliente ve lo mismo en Mi cuenta con sus palabras, sin el nombre ni el teléfono del chofer. No mueve inventario ni dinero.",
+   "destino": {
+    "menu": "sale.menu_sale_order"
+   },
+   "grupos": [
+    "dcasa_zona_ataque.group_za_persona",
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "listo en bodega",
+    "donde va el envio",
+    "entregado a mano",
+    "marcar entregado",
+    "el chofer no lo marco",
+    "con el chofer",
+    "en camino",
+    "estado del envio",
+    "validar salida",
+    "salida validada",
+    "mandar al chofer despues de validar"
+   ]
+  },
+  {
+   "id": "choferes-entregas-pendientes-dividida",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Ver las entregas pendientes y, al lado, cómo van con los choferes",
+   "logras": "En el Inicio tocas «Entregas pendientes» (por despachar o retirar). A la izquierda sale la lista de siempre para validar las salidas; a la derecha, un tablero chico con lo que ya pasó a los choferes: listo en bodega por mandar, mandado sin tomar, con el chofer, en camino, cliente no estaba, devuelto y entregado hoy, con cuántos hay y cuáles son. Tocas un pedido y se abre. «Ver tablero completo» (o tocar el título) abre Envíos › Tablero de entregas y «⤢ Ampliar» le da todo el ancho de la pantalla al tablero chico. El borde entre las dos partes se arrastra para darle más espacio a una u otra (doble clic lo deja como estaba) y el ancho se queda guardado en tu navegador. En el celular van una debajo de la otra.",
+   "nota": "El tablero de la derecha lo ven la Zona, Gerencia, administración y la jefatura de Inventario (las vendedoras de la tienda solo con su ajuste encendido); los demás ven solo la lista. Sin dinero, dirección ni teléfono.",
+   "destino": {
+    "menu": "dcasa_interfaz.menu_dcasa_inicio"
+   },
+   "grupos": [
+    "dcasa_zona_ataque.group_za_persona",
+    "dcasa_base.group_gerencia",
+    "base.group_system",
+    "stock.group_stock_manager"
+   ],
+   "palabras": [
+    "entregas pendientes",
+    "por despachar",
+    "por despachar o retirar",
+    "envios con los choferes",
+    "tablero chico",
+    "mover el borde",
+    "ancho del tablero",
+    "quien tomo el pedido"
+   ]
+  },
+  {
+   "id": "choferes-vendedoras-ven-envios",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Dejar que las vendedoras de la tienda vean y organicen los envíos",
+   "logras": "En Envíos › Ajustes de los choferes (o en Ajustes › Ventas) enciendes «Las vendedoras de tienda ven y organizan envíos». Con eso las vendedoras de la tienda también ven dónde va cada envío en la venta y en «Entregas pendientes», y pueden tocar «Mandar al chofer», como la Zona de Ataque. En esa misma ficha está «Validar la salida de bodega es Listo en bodega» (encendido).",
+   "nota": "Viene apagado: hoy esto es de la Zona de Ataque, Gerencia y administración. Lo cambian Gerencia y administración, y cada cambio queda anotado en la ficha con quién lo hizo.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "vendedoras ven envios",
+    "vendedoras mandan al chofer",
+    "permisos de envios",
+    "listo en bodega ajuste",
+    "organizar envios"
+   ]
+  },
+  {
    "id": "choferes-que-pedidos-ven",
    "categoria": "vender",
    "grupo": "Envíos",

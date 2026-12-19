@@ -25,7 +25,7 @@ from odoo.addons.dcasa_base import DCASA_TZ
 
 from ..motor import reglas
 from ..motor import tablero as motor
-from .entrega import exigir_asignador
+from .entrega import exigir_asignador, exigir_mandador, por_transportista
 from .reprogramar import exigir_recibidor, hoy_panama
 
 _logger = logging.getLogger(__name__)
@@ -36,6 +36,7 @@ _ULTIMA_FOTO = {}           # base de datos → instante (time.monotonic) de la 
 ABIERTOS = ('pendiente', 'disponible', 'tomada', 'no_estuvo')
 FALTAS = {
     'listo': 'Listo para mandar',
+    'listo_bodega': 'Listo en bodega: mándalo al chofer',
     'apartando': 'Bodega lo está apartando',
     'esperando_bodega': 'Mandado: esperando a Bodega',
     'hoy_toca': 'Hoy toca: mándalo al chofer',
@@ -181,6 +182,8 @@ class DcasaChoferTablero(models.Model):
         pendientes = self.env['stock.picking'].sudo().search(
             dominio_pendientes() + [('sale_id', '!=', False)], order='scheduled_date asc, id asc',
             limit=LIMITE_BUSQUEDA)
+        # «Listo en bodega» (19 dic 2026): lo que Bodega ya validó y nadie mandó también espera al chofer.
+        pendientes |= self.env['dcasa.chofer.entrega']._salidas_hechas_recientes()
         con_entrega = set(self.env['dcasa.chofer.entrega'].sudo().search(
             [('picking_id', 'in', pendientes.ids)]).picking_id.ids)
         salidas = pendientes.filtered(lambda s: s.id not in con_entrega and s.sale_id.state == 'sale')
@@ -195,7 +198,9 @@ class DcasaChoferTablero(models.Model):
             pedido = salida.sale_id
             if pagos.get(pedido.id) != 'pagada' or Bodega._como(salida, pedido, flete) != 'envio':
                 continue
-            lista = Bodega._estado(Bodega._movimientos(salida)) == 'lista'
+            if salida.state == 'done' and por_transportista(salida, pedido):
+                continue                    # Ferguson: validar es dárselo al transportista
+            lista = salida.state == 'done' or Bodega._estado(Bodega._movimientos(salida)) == 'lista'
             desde = pedido.date_order or salida.create_date
             fila = self._valores_de_la_venta(salida, pedido)
             # La zona, con la misma cuenta que ve el chofer (sin entrega todavía: se arma con una en memoria).
@@ -203,7 +208,8 @@ class DcasaChoferTablero(models.Model):
             fila.update({
                 'entrega_id': False, 'etapa': 'por_mandar', 'estado': False, 'entrega_nombre': False,
                 'zona': zona or False, 'chofer_id': False, 'chofer': False, 'desde': desde,
-                'falta': FALTAS['listo'] if lista else FALTAS['apartando'], 'intento': 0,
+                'falta': (FALTAS['listo_bodega'] if salida.state == 'done' else FALTAS['listo']) if lista
+                else FALTAS['apartando'], 'intento': 0,
                 'reprogramada_para': False, 'franja': False, 'avisada': False, 'dia': dia_panama(desde) or False,
             })
             valores[salida.id] = fila
@@ -310,7 +316,7 @@ class DcasaChoferTablero(models.Model):
     def action_mandar(self):
         """«Mandar al chofer» desde la tarjeta: lo mismo que el botón de la venta o de la Zona (o, si la entrega espera
         porque se reprogramó, lo manda de nuevo)."""
-        exigir_asignador(self.env)
+        exigir_mandador(self.env)
         self.ensure_one()
         self.check_access('read')
         Entrega = self.env['dcasa.chofer.entrega']

@@ -52,6 +52,16 @@ AYUDA_CORREO_EN_CAMINO = (
     'correo en su ficha recibe un correo corto que dice que su pedido va en camino. Una sola vez por entrega. No lleva '
     'el nombre ni el teléfono del chofer ni dinero. Si falla el envío, el chofer no se entera: su pedido sigue igual. '
     'No sale si los correos a clientes están apagados (Ventas › Configuración › Correo a clientes).')
+AYUDA_LISTO_EN_BODEGA = (
+    'Encendido (decisión del dueño, 19 dic 2026): validar la salida de bodega quiere decir que el pedido está LISTO EN '
+    'BODEGA, no entregado. Si el pedido va a domicilio y está pagado completo, su entrega del chofer sigue abierta '
+    '(no se cierra como «Bodega la despachó sin chofer») y «Mandar al chofer» funciona aunque la salida ya esté '
+    'validada. «Entregado» lo marca el chofer en su pantalla; si no lo hizo, Gerencia o la Zona lo marcan a mano con '
+    'una nota. Apagado: como era antes (validar la salida cerraba la entrega del chofer).')
+AYUDA_VENDEDORAS_VEN_ENVIOS = (
+    'Apagado de fábrica: solo la Zona de Ataque, Gerencia y los administradores ven en la venta y en «Entregas '
+    'pendientes» dónde va cada envío (Pagado → Listo en bodega → Con el chofer → En camino → Entregado) y usan «Mandar '
+    'al chofer». Encendido: las vendedoras de la tienda también lo ven y también mandan pedidos al chofer.')
 
 
 class DcasaChoferAjustes(models.Model):
@@ -78,6 +88,16 @@ class DcasaChoferAjustes(models.Model):
         default=reglas.ORDEN_LISTA_DE_FABRICA, help=AYUDA_ORDEN)
     avisar_correo_en_camino = fields.Boolean(
         'Avisar por correo cuando el pedido va en camino', default=True, tracking=True, help=AYUDA_CORREO_EN_CAMINO)
+    # «Listo en bodega» (decisión del dueño, 19 dic 2026, caso S04143): validar la salida no es «Entregado».
+    listo_en_bodega = fields.Boolean(
+        'Validar la salida de bodega es «Listo en bodega»', default=True, tracking=True, help=AYUDA_LISTO_EN_BODEGA)
+    listo_en_bodega_desde = fields.Datetime(
+        'Vale para las salidas validadas desde', readonly=True, default=fields.Datetime.now,
+        help='Las salidas validadas antes de esta fecha no se ofrecen solas a los choferes (son de antes del cambio). '
+             'Igual se pueden mandar con «Mandar al chofer».')
+    vendedoras_ven_envios = fields.Boolean(
+        'Las vendedoras de tienda ven y organizan envíos', default=False, tracking=True,
+        help=AYUDA_VENDEDORAS_VEN_ENVIOS)
 
     _tope_valido = models.Constraint(
         f'CHECK(max_pedidos_a_la_vez >= 0 AND max_pedidos_a_la_vez <= {reglas.MAX_TOPE_PEDIDOS})',
@@ -120,6 +140,21 @@ class DcasaChoferAjustes(models.Model):
         ``sudo``: lo lee el sistema, no quien llama."""
         ficha = self.sudo().search([], order='id', limit=1)
         return bool(ficha.avisar_correo_en_camino) if ficha else True
+
+    @api.model
+    def _listo_en_bodega_vigente(self):
+        """``(encendido, desde)``: si validar la salida es «Listo en bodega» y desde cuándo vale para lo que se ofrece
+        solo. Encendido si la ficha no está (lo decidió el dueño). Con ``sudo``."""
+        ficha = self.sudo().search([], order='id', limit=1)
+        if not ficha:
+            return True, None
+        return bool(ficha.listo_en_bodega), ficha.listo_en_bodega_desde
+
+    @api.model
+    def _vendedoras_ven_envios_vigente(self):
+        """¿Las vendedoras de la tienda ven y organizan los envíos? Apagado de fábrica y si la ficha no está."""
+        ficha = self.sudo().search([], order='id', limit=1)
+        return bool(ficha.vendedoras_ven_envios) if ficha else False
 
     @api.model
     def _asigna_si_hay_uno_vigente(self):

@@ -306,6 +306,16 @@ uno antes:
   se escribe como frase que el modelo pueda copiar («con calidez»): se describe. Todo cambio que haga al modelo llamar más
   herramientas se prueba con un guion que llegue al tope de pasos.
 
+### 11. 2026-12-19 · S04143: «entregada» sin que nadie la llevara (validar la salida = entregar)
+
+Gerencia valida la salida de bodega al facturar; el sistema contaba eso como «entregado» (la sincronía de los choferes
+cerraba la entrega como «Bodega la despachó sin chofer», Mi cuenta decía «Entregado el…» y «Mandar al chofer» solo miraba
+salidas pendientes). La venta tampoco decía «a domicilio». **Arreglo (rama `claude/logistica-trazabilidad`):** validar es
+«Listo en bodega» (ajuste `listo_en_bodega`), «Entregado» lo marca el chofer o, a mano (nota opcional, queda quién y cuándo), Gerencia/la Zona; ver
+[CHOFERES.md](CHOFERES.md) › «Listo en bodega y la escalera del envío». **Lección:** un estado de inventario de Odoo
+(`done`, `delivery_status`) no es un hecho del cliente; lo que el cliente vive se cuenta con su propio registro (la entrega
+del chofer), y cualquier pantalla que diga «entregado» tiene que leer ese registro primero.
+
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
 - **2026-10-01** · El contenedor no arrancaba en Cloudflare: `pg_ctl -l /dev/stderr` falla con ENXIO porque ahí stderr

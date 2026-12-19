@@ -42,6 +42,9 @@ MAX_AVISOS_SIN_TOMAR = 50
 # Cada cuánto, a lo más, una petición de un chofer vuelve a mirar qué pedidos están listos (el cron lo hace cada 5 min).
 SEGUNDOS_ENTRE_SINCRONIAS = 60
 _ULTIMA_SINCRONIA = {}      # base de datos → instante (time.monotonic) de la última vez
+# «Listo en bodega»: las salidas validadas de los últimos tantos días se siguen ofreciendo a los choferes (y se pueden
+# mandar). Más viejas, no: un pedido validado hace un mes ya se entregó o se resolvió a mano.
+DIAS_LISTO_EN_BODEGA = 30
 
 
 class EntregaNoDisponible(UserError):
@@ -52,10 +55,44 @@ class TopeDePedidos(UserError):
     """El chofer ya lleva todos los pedidos que puede llevar a la vez (el tope de Envíos › Ajustes de los choferes)."""
 
 
+GRUPO_VENDEDORA = 'sales_team.group_sale_salesman'
+
+
+def por_transportista(salida, pedido):
+    """¿Va por un transportista que el cliente retira en su sucursal (Ferguson)? Ahí validar la salida es dárselo al
+    transportista: no hay chofer que marque «Entregado»."""
+    metodo = salida.carrier_id or pedido.carrier_id
+    return bool(metodo and 'dcasa_ferguson' in metodo._fields and metodo.dcasa_ferguson)
+
+
 def puede_asignar(env):
     """Gerencia, administradores y la persona de la Zona de Ataque (y el servidor): quienes asignan, sueltan y vuelven a
     ofrecer una entrega. Una vendedora no."""
     return env.su or env.user._dcasa_es_gerencia() or env.user.has_group(GRUPO_ZONA)
+
+
+def vendedoras_organizan(env):
+    """¿Está encendido «Las vendedoras de tienda ven y organizan envíos» y quien mira es del equipo de ventas?"""
+    return env.user.has_group(GRUPO_VENDEDORA) and env['dcasa.chofer.ajustes']._vendedoras_ven_envios_vigente()
+
+
+def ve_envios(env):
+    """¿Ve dónde va cada envío (Pagado → Listo en bodega → Con el chofer → En camino → Entregado)? La Zona, Gerencia,
+    los administradores y la jefatura de Inventario; las vendedoras de la tienda solo con su ajuste encendido (apagado
+    de fábrica: decisión del dueño, 19 dic 2026)."""
+    usuario = env.user
+    return (puede_asignar(env) or usuario.has_group('base.group_system')
+            or usuario.has_group('stock.group_stock_manager') or vendedoras_organizan(env))
+
+
+def puede_mandar(env):
+    """Quien toca «Mandar al chofer»: quienes asignan y, con su ajuste encendido, las vendedoras de la tienda."""
+    return puede_asignar(env) or vendedoras_organizan(env)
+
+
+def exigir_mandador(env):
+    if not puede_mandar(env):
+        raise AccessError(env._('Mandar un pedido al chofer es de Gerencia y de la persona de la Zona de Ataque.'))
 
 
 def exigir_asignador(env):
@@ -107,6 +144,12 @@ class DcasaChoferEntrega(models.Model):
     productos = fields.Text('Qué lleva', compute='_compute_vista')
     fecha_prometida = fields.Char('Fecha prometida', compute='_compute_vista')
     ultima_nota = fields.Text('Última nota', compute='_compute_ultima_nota')
+    en_camino_el = fields.Datetime(
+        'Va en camino desde', readonly=True, copy=False,
+        help='Cuándo el chofer tocó «Ya voy en camino» (antes de eso el pedido está «Con el chofer»).')
+    entregada_a_mano_por_id = fields.Many2one(
+        'res.users', 'Marcada entregada a mano por', readonly=True, copy=False, ondelete='set null',
+        help='El chofer no la marcó: Gerencia o la Zona dijeron «Entregado» a mano, con una nota.')
 
     _una_por_salida = models.Constraint('UNIQUE(picking_id)', 'Esa salida de bodega ya tiene su entrega.')
     _codigo_unico = models.Constraint('UNIQUE(codigo)', 'Ese código ya existe.')
@@ -237,6 +280,10 @@ class DcasaChoferEntrega(models.Model):
         datos.update({
             'cliente': pila,
             'direccion': ficha['direccion'] or ficha['direccion_mapa'],
+            # La del mapa también, si es otra (la escrita manda; la del mapa ayuda a ubicarse).
+            'direccion_mapa': ficha['direccion_mapa'] if ficha['direccion'] and ficha['direccion_mapa']
+            and ficha['direccion_mapa'] != ficha['direccion'] else '',
+            'en_camino': bool(self.en_camino_el),
             'referencia': ficha['referencia'],
             'recibe': ficha['recibe'],
             'nota_venta': ficha['nota'],
@@ -307,8 +354,11 @@ class DcasaChoferEntrega(models.Model):
         self.invalidate_recordset(['estado', 'chofer_id'])
         ahora = fields.Datetime.now()
         marcas = {}
+        if de in reglas.FINALES and a not in reglas.FINALES:
+            marcas['cerrada_el'] = False        # se volvió a mandar lo que se había cerrado («Listo en bodega»)
         if a == 'tomada':
             marcas['tomada_el'] = ahora
+            marcas['en_camino_el'] = False      # un chofer nuevo (o el mismo otra vez): todavía no sale
         elif a in reglas.FINALES:
             marcas['cerrada_el'] = ahora
         elif a == 'disponible':
@@ -318,6 +368,9 @@ class DcasaChoferEntrega(models.Model):
             marcas['sin_tomar_avisada_el'] = False
             if de == 'tomada':
                 marcas['tomada_el'] = False
+                marcas['en_camino_el'] = False
+        elif a == 'pendiente' and de == 'tomada':
+            marcas['en_camino_el'] = False
         if marcas:
             self.sudo().write(marcas)
         self.env['dcasa.chofer.evento']._asentar(
@@ -651,7 +704,8 @@ class DcasaChoferEntrega(models.Model):
                 with self.env.cr.savepoint():
                     salida = entrega.picking_id
                     if entrega._ya_no_hace_falta() or salida.state == 'cancel' or (
-                            salida.state == 'done' and not entrega._ya_salio_antes()):
+                            salida.state == 'done' and not entrega._ya_salio_antes()
+                            and not entrega._listo_en_bodega()):
                         continue                        # ya no hay a quién avisar (la sincronía la cierra)
                     if not entrega._reclamar_aviso_sin_tomar():
                         continue                        # la acaban de tomar, o ya se avisó
@@ -668,22 +722,60 @@ class DcasaChoferEntrega(models.Model):
     @api.model
     def _salidas_listas(self):
         """Las salidas a domicilio que ya pueden salir: el mismo criterio del panel de Bodega (salida lista con todo
-        apartado, envío a domicilio y pedido pagado COMPLETO). Con ``sudo``: se calcula igual para cualquiera."""
+        apartado, envío a domicilio y pedido pagado COMPLETO). Con ``sudo``: se calcula igual para cualquiera.
+
+        Con «Listo en bodega» encendido (decisión del dueño, 19 dic 2026) también cuentan las salidas que Bodega ya
+        VALIDÓ (validar es «Listo en bodega», no «Entregado»), desde que se encendió y de los últimos
+        ``DIAS_LISTO_EN_BODEGA`` días, menos las de un transportista (Ferguson: validar es dárselo a él). Y una venta
+        sin método de entrega cuenta si alguien ya la mandó al chofer a propósito (``mandada_el``)."""
         Bodega = self.env['dcasa.bodega'].sudo()
         pendientes = self.env['stock.picking'].sudo().search(
             dominio_pendientes(), order='scheduled_date asc, id asc', limit=LIMITE_BUSQUEDA)
-        pedidos = pendientes.sale_id
+        todas = pendientes | self._salidas_hechas_recientes()
+        pedidos = todas.sale_id
         if not pedidos:
-            return pendientes.browse()
+            return todas.browse()
         pagos = Bodega._pagos_de_pedidos(pedidos)
         flete = Bodega._productos_flete(pedidos.order_line.product_id)
+        mandadas = set(self.sudo().search(
+            [('picking_id', 'in', todas.ids), ('mandada_el', '!=', False)]).picking_id.ids)
 
         def lista(salida):
             pedido = salida.sale_id
-            return (pedido and pagos.get(pedido.id) == 'pagada'
-                    and Bodega._estado(Bodega._movimientos(salida)) == 'lista'
-                    and Bodega._como(salida, pedido, flete) == 'envio')
-        return pendientes.filtered(lista)
+            if not pedido or pagos.get(pedido.id) != 'pagada':
+                return False
+            if salida.state != 'done' and Bodega._estado(Bodega._movimientos(salida)) != 'lista':
+                return False
+            como = Bodega._como(salida, pedido, flete)
+            if salida.state == 'done' and (como != 'envio' or por_transportista(salida, pedido)) \
+                    and salida.id not in mandadas:
+                return False
+            return como == 'envio' or (como == 'sin_definir' and salida.id in mandadas)
+        return todas.filtered(lista)
+
+    @api.model
+    def _salidas_hechas_recientes(self, dias=None, desde=None):
+        """Las salidas a clientes ya validadas (``done``) que cuentan como «Listo en bodega»: desde que se encendió el
+        ajuste (o desde ``desde``) y de los últimos ``dias`` días. Vacío con el ajuste apagado."""
+        encendido, encendido_desde = self.env['dcasa.chofer.ajustes']._listo_en_bodega_vigente()
+        Picking = self.env['stock.picking'].sudo()
+        if not encendido:
+            return Picking.browse()
+        limite = fields.Datetime.now() - timedelta(days=dias or DIAS_LISTO_EN_BODEGA)
+        corte = desde if desde is not None else encendido_desde
+        if corte and corte > limite:
+            limite = corte
+        return Picking.search([
+            ('picking_type_code', '=', 'outgoing'), ('state', '=', 'done'), ('location_dest_id.usage', '=', 'customer'),
+            ('sale_id', '!=', False), ('date_done', '>=', limite)], order='date_done asc, id asc',
+            limit=LIMITE_BUSQUEDA)
+
+    def _listo_en_bodega(self):
+        """¿Su salida validada quiere decir «Listo en bodega» (y no «entregado»)? Con el ajuste encendido y si no va
+        por un transportista (Ferguson)."""
+        self.ensure_one()
+        encendido, _desde = self.env['dcasa.chofer.ajustes']._listo_en_bodega_vigente()
+        return encendido and not por_transportista(self.picking_id.sudo(), self.order_id.sudo())
 
     @api.model
     def _crear_de(self, salida):
@@ -736,9 +828,11 @@ class DcasaChoferEntrega(models.Model):
                                    ('picking_id', 'not in', listas.ids)])
         for entrega in abiertas:
             salida, orden = entrega.picking_id, entrega.order_id
-            if salida.state == 'done' and entrega._ya_salio_antes():
+            if salida.state == 'done' and orden.state != 'cancel' and (
+                    entrega._ya_salio_antes() or entrega._listo_en_bodega()):
                 # Bodega validó la salida cuando se la dio al chofer y el viaje no se pudo hacer (se volvió a ofrecer o
-                # se reprogramó): no es «la despachó sin chofer» ni «dejó de estar lista». Se queda como está.
+                # se reprogramó), o validar es «Listo en bodega» (decisión del dueño, 19 dic 2026): no es «la despachó
+                # sin chofer» ni «dejó de estar lista». Se queda como está: el chofer marca «Entregado».
                 continue
             if salida.state == 'cancel' or orden.state == 'cancel':
                 entrega._transicion('cancelada', entrega.estado, tipo='cancela', origen='sistema',

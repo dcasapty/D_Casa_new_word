@@ -405,6 +405,27 @@ class MisEntregas(http.Controller):
         _aviso('Listo: dejaste el pedido. Ya lo puede tomar otro chofer y tú dejas de ver su dirección.', 'ok')
         return _a(RAIZ + '/entregas')
 
+    @http.route(RAIZ + '/entrega/<string:codigo>/en-camino', type='http', auth='public', methods=['POST'],
+                max_content_length=MAX_CUERPO)
+    def en_camino(self, codigo, **_parametros):
+        """«Ya voy en camino»: el chofer sale con el pedido (sigue siendo suyo; el cliente y la tienda ven «En
+        camino»)."""
+        chofer, salida = self._con_sesion()
+        if salida:
+            return salida
+        if _limite():
+            return _tope(chofer)
+        entrega = self._pedido(codigo, chofer, mio=True)
+        if not entrega:
+            return _no_hay(chofer)
+        try:
+            entrega._salir(chofer)
+        except EntregaNoDisponible as error:
+            _aviso(error.args[0], 'error')
+            return _a(RAIZ + '/entregas')
+        _aviso('Listo: la tienda y el cliente ven que vas en camino. ¡Buen viaje!', 'ok')
+        return _a(RAIZ + '/entrega/' + entrega.codigo)
+
     @http.route(RAIZ + '/entrega/<string:codigo>/marcar', type='http', auth='public', methods=['POST'],
                 max_content_length=MAX_CUERPO_FOTO)
     def marcar(self, codigo, resultado='', nota='', **_parametros):
