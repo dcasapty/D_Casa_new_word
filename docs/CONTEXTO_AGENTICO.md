@@ -3017,4 +3017,3 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   `self.env(su=False)`; con el `sudo` cualquiera vería «Recibido en bodega».
 - **Comprobantes por caso**, no «los últimos N del sistema» filtrados en el navegador: con más de N, lo viejo
   desaparece sin error.
-

@@ -1690,4 +1690,3 @@ el teléfono se desliza de lado). Archivos: `models/franja_pedido.py`, `static/s
 - **Pendiente (P1):** «Reprogramar» desde la franja (hoy: Envíos › Tablero de entregas); volver a mandar al chofer algo
   que **ya volvió a bodega** (lo devuelto no mueve inventario solo y no hay una acción que lo rearme: se hace a mano en
   Envíos); sacar el botón redondo «Mandar al chofer» de la cabeza de la ficha (lo lleva la tanda de la cabeza, al «⋯»).
-
