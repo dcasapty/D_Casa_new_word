@@ -11,7 +11,9 @@ Decisiones de la dueña (2026-12-11), que esto cumple:
 
 * **Apagado de fábrica** (``plantillas_oficiales_activas``): mientras Meta no apruebe las plantillas y la dueña no
   las encienda, el código no manda nada.
-* **Solo a quien ya le escribió al WhatsApp oficial**, pasadas las 24 horas y que no pidió que no le escribamos.
+* **Solo a quien ya le escribió al WhatsApp oficial**, pasadas las 24 horas y que no pidió que no le escribamos; o
+  (2026-12-18, decisión del dueño) a quien nunca le escribió pero tiene una cotización o un carrito abierto, con un
+  tope de ``PRIMER_CONTACTO_POR_DIA`` al día (parámetro ``dcasa_conversaciones.plantillas_primer_contacto_por_dia``).
 * **Tope de dinero** al mes (US$75), con el precio por plantilla como AJUSTE editable y rotulado «estimado» (los
   US$0.085 son de tablas de terceros, a confirmar en la tarifa de Meta). El gasto se CALCULA del libro de mensajes:
   no hay una columna de saldo que alguien pueda editar. Al llegar al tope no sale nada más hasta el mes siguiente y
@@ -55,6 +57,10 @@ MAX_VARIABLES = 10
 MAX_LARGO_VARIABLE = 100
 # El candado del tope de dinero (``pg_advisory_xact_lock``): dos envíos a la vez no pueden pasarse del tope juntos.
 LLAVE_TOPE = 7303
+# Decisión del dueño (2026-12-18): las plantillas también para quien nunca le escribió al WhatsApp oficial pero dejó su
+# celular en una cotización o un carrito, con un tope bajo al día para cuidar la calificación del número ante Meta.
+PARAM_PRIMER_CONTACTO = 'dcasa_conversaciones.plantillas_primer_contacto_por_dia'
+PRIMER_CONTACTO_POR_DIA = 30
 
 RE_NOMBRE_META = re.compile(r'^[a-z0-9_]{1,512}$')
 RE_IDIOMA = re.compile(r'^[a-z]{2,3}(_[A-Z]{2})?$')
@@ -254,8 +260,7 @@ class DcasaPlantillaMeta(models.Model):
             return self.env._('Las plantillas solo salen por el WhatsApp oficial; este chat es de otro canal.')
         ultimo = conversacion.ultimo_mensaje_cliente
         if not ultimo:
-            return self.env._('Este cliente nunca le escribió al WhatsApp oficial: el piloto es solo para quien ya '
-                              'escribió.')
+            return self._motivo_del_primer_contacto(conversacion, ahora)
         if ahora - ultimo < timedelta(hours=HORAS_DE_LA_VENTANA):
             return self.env._('El cliente escribió hace menos de %s horas: se le puede escribir con texto normal.',
                               HORAS_DE_LA_VENTANA)
@@ -273,6 +278,75 @@ class DcasaPlantillaMeta(models.Model):
             return self.env._('Ya se le mandó una plantilla desde su último mensaje: no se le manda otra hasta que '
                               'conteste.')
         return ''
+
+    @api.model
+    def _tiene_cotizacion_o_carrito(self, partner):
+        """¿El cliente tiene una cotización o un carrito abierto (sin confirmar, con monto)? Es lo que lo hace
+        elegible para una plantilla aunque nunca le haya escrito al WhatsApp oficial: dejó su celular para comprar."""
+        if not partner:
+            return False
+        return bool(self.env['sale.order'].sudo().search_count([
+            ('partner_id', 'child_of', partner.commercial_partner_id.id), ('state', 'in', ('draft', 'sent')),
+            ('amount_total', '>', 0)], limit=1))
+
+    @api.model
+    def _primer_contacto_por_dia(self):
+        valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_PRIMER_CONTACTO, str(PRIMER_CONTACTO_POR_DIA))
+        try:
+            return max(int(valor), 0)
+        except (TypeError, ValueError):
+            return PRIMER_CONTACTO_POR_DIA
+
+    @api.model
+    def _motivo_del_primer_contacto(self, conversacion, ahora):
+        """Para quien NUNCA le escribió al oficial: solo si tiene cotización o carrito, una sola plantilla hasta que
+        conteste, y no más de ``PRIMER_CONTACTO_POR_DIA`` de estas al día (día de Panamá)."""
+        partner = conversacion.partner_id
+        if not self._tiene_cotizacion_o_carrito(partner):
+            return self.env._('Este cliente nunca le escribió al WhatsApp oficial ni tiene una cotización o un carrito '
+                              'abierto: no se le manda plantilla.')
+        if partner.dcasa_no_contactar:
+            return self.env._('%s pidió que no le escribamos.', partner.display_name)
+        if conversacion._ya_compro():
+            return self.env._('%s ya es cliente (ya compró): no se le mandan plantillas, cuestan.',
+                              partner.display_name)
+        Mensaje = self.env['dcasa.mensaje'].sudo()
+        if conversacion.id and Mensaje.search_count([
+                ('conversacion_id', '=', conversacion.id), ('plantilla_id', '!=', False),
+                ('estado_envio', 'in', ('por_enviar', 'enviado'))], limit=1):
+            return self.env._('Ya se le mandó una plantilla: no se le manda otra hasta que conteste.')
+        tope = self._primer_contacto_por_dia()
+        horario = self.env['dcasa.juan.ajustes'].obtener().horario()
+        hoy = H.a_local(ahora, horario).date()
+        desde = ahora - timedelta(hours=36)
+        enviados = Mensaje.search([
+            ('plantilla_id', '!=', False), ('ts', '>=', desde), ('estado_envio', 'in', ('por_enviar', 'enviado')),
+            ('conversacion_id.canal', '=', CANAL_OFICIAL), ('conversacion_id.ultimo_mensaje_cliente', '=', False)])
+        de_hoy = enviados.filtered(lambda m: H.a_local(m.ts, horario).date() == hoy)
+        if len(de_hoy) >= tope:
+            return self.env._('Hoy ya salieron %s plantillas a clientes que nunca le habían escrito al oficial (el '
+                              'tope del día, para cuidar el número). Mañana se puede.', tope)
+        return ''
+
+    @api.model
+    def _conversacion_oficial_para(self, partner, crear=False):
+        """La conversación del WhatsApp oficial del cliente (la más reciente); con ``crear``, la abre con SU ficha si
+        no tiene, para mandarle la primera plantilla (queda como «la empezamos nosotros»)."""
+        Conversacion = self.env['dcasa.conversacion'].sudo()
+        conv = Conversacion.search([('partner_id', '=', partner.id), ('canal', '=', CANAL_OFICIAL)],
+                                   order='ultimo_mensaje_cliente desc nulls last, id desc', limit=1)
+        if conv or not crear:
+            return conv
+        celular = Conversacion._dcasa_celular_de(partner)
+        if not celular:
+            raise UserError(self.env._('%s no tiene un celular válido en su ficha.', partner.display_name))
+        Conversacion._bloquear(CANAL_OFICIAL, celular)
+        conv = Conversacion.search([('canal', '=', CANAL_OFICIAL), ('id_externo', '=', celular)], limit=1)
+        if conv:
+            return conv
+        return Conversacion.with_context(mail_create_nolog=True, mail_create_nosubscribe=True).create({
+            'canal': CANAL_OFICIAL, 'id_externo': celular, 'partner_id': partner.id, 'estado': 'bot',
+            'dcasa_iniciada_por': 'equipo'})
 
     @api.model
     def _dominio_de_elegibles(self, ahora=None):

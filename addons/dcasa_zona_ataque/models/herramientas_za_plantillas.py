@@ -94,8 +94,9 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
                 'enviadas': enviadas, 'gasto_estimado_usd': round(enviadas * precio, 2), 'tope_usd': tope,
                 'quedan_aprox': quedan,
                 'nota': 'El precio por plantilla es un estimado (Ajustes de Juan), no un dato de Meta.'},
-            'quien_puede_recibirla': 'Solo quien ya le escribió al WhatsApp oficial, lleva más de 24 horas sin '
-                                     'escribir, no pidió que no le escribamos, no es cliente (ya compró) y no tiene ya '
+            'quien_puede_recibirla': 'Quien ya le escribió al WhatsApp oficial y lleva más de 24 horas sin escribir, o '
+                                     'quien nunca le escribió pero tiene una cotización o un carrito abierto (máximo '
+                                     '30 de estos al día). Nunca a quien pidió que no le escribamos, ya compró o tiene '
                                      'otra plantilla sin contestar.',
             'el_precio_no_va_en_la_plantilla': 'Si contesta, Juan le da el precio en su respuesta.',
         }
@@ -141,10 +142,16 @@ class BrianHerramientasZonaPlantillas(models.AbstractModel):
                 '%s ya es cliente (ya compró): la Zona no le hace seguimiento, ni con plantilla. Atiéndelo por ventas.',
                 caso.partner_id.display_name))
         chat = caso.conversacion_oficial_id.sudo()
+        Plantillas = self.env['dcasa.plantilla.meta'].sudo()
+        if not chat and Plantillas._tiene_cotizacion_o_carrito(caso.partner_id):
+            # Decisión del dueño (2026-12-18): quien dejó su celular en una cotización o un carrito también recibe la
+            # plantilla aunque nunca le escribiera al oficial (con el tope del día de ``plantilla_meta``).
+            chat = Plantillas._conversacion_oficial_para(caso.partner_id, crear=True)
+            caso.write({'conversacion_oficial_id': chat.id})
         if not chat:
             raise UserError(self.env._(
-                'Este cliente no venía por el WhatsApp oficial: las plantillas son solo para quien ya le escribió '
-                'por ahí. Escríbele por el WhatsApp de seguimiento (escribir_al_cliente).'))
+                'Este cliente no venía por el WhatsApp oficial ni tiene una cotización o un carrito abierto: no se le '
+                'manda plantilla. Escríbele por el WhatsApp de seguimiento (escribir_al_cliente).'))
         plantilla = self.env['dcasa.plantilla.meta'].sudo().search(
             [('name', '=', (nombre_de_la_plantilla or '').strip())], order='estado', limit=1)
         if not plantilla:

@@ -40,7 +40,13 @@ class ZaCasoApiPlantillas(models.Model):
         if not juan.plantillas_oficiales_activas or caso.etapa not in R.ETAPAS_ABIERTAS:
             return False
         oficial = caso.conversacion_oficial_id
-        if not oficial or oficial.canal != PM.CANAL_OFICIAL or not oficial.ultimo_mensaje_cliente:
+        if not oficial or not oficial.ultimo_mensaje_cliente:
+            # Nunca le escribió al oficial: sí, si dejó su celular en una cotización o un carrito (2026-12-18).
+            Plantillas = self.env['dcasa.plantilla.meta'].sudo()
+            return bool((not oficial or oficial.canal == PM.CANAL_OFICIAL)
+                        and Plantillas._tiene_cotizacion_o_carrito(caso.partner_id)
+                        and Plantillas.search_count([('estado', '=', 'aprobada')], limit=1))
+        if oficial.canal != PM.CANAL_OFICIAL:
             return False
         if Q.ventana_abierta(PM.CANAL_OFICIAL, oficial.ultimo_mensaje_cliente, ahora or fields.Datetime.now()):
             return False
@@ -93,11 +99,16 @@ class ZaCasoApiPlantillas(models.Model):
         if dueno and dueno != usuario and caso.reclamado_hasta and caso.reclamado_hasta > fields.Datetime.now():
             return self.env._('Lo atiende %s: pídeselo o espera a que termine su turno.', dueno.name)
         chat = caso.conversacion_oficial_id
+        Plantillas = self.env['dcasa.plantilla.meta']
         if not chat:
-            return self.env._('Este cliente no venía por el WhatsApp oficial: las plantillas son solo para quien ya '
-                              'escribió por ahí.')
+            if not Plantillas._tiene_cotizacion_o_carrito(caso.partner_id):
+                return self.env._('Este cliente no venía por el WhatsApp oficial ni tiene una cotización o un carrito '
+                                  'abierto: no se le manda plantilla.')
+            # Nunca le escribió: el chat se abre al mandarla; aquí basta con el tope del día.
+            chat = self.env['dcasa.conversacion'].sudo().new({'canal': PM.CANAL_OFICIAL, 'id_externo': '0',
+                                                              'partner_id': caso.partner_id.id})
         return (juan._plantillas_motivo_general() or juan._plantillas_motivo_del_tope()
-                or self.env['dcasa.plantilla.meta']._motivo_de_la_conversacion(chat))
+                or Plantillas._motivo_de_la_conversacion(chat))
 
     @api.model
     def za_plantillas(self, caso_id):
