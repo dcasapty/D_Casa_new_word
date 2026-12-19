@@ -802,6 +802,7 @@ class TestLoteEnElNavegador(FuncionesCase):
         """, timeout=240)
         self.za_ajustes.rafaga_por_hora = 60
         self.js("""
+            await verTodos();
             await esperar(() => tarjetas().length >= 1, 'la cola de Gerencia');
             await atajo('lote');
             await clic('.o_za_atajo[data-funcion=lote]');
@@ -873,6 +874,7 @@ class TestMisResultadosEnElNavegador(FuncionesCase):
         # Desde el 2026-12-18 (#170) Gerencia y administración ven aquí los resultados de toda la Zona.
         self.cliente('Para Que Haya Cola', persona=self.persona)
         self.js("""
+            await verTodos();
             await esperar(() => tarjetas().length >= 1, 'la cola');
             await clic('.o_za_pestana[data-funcion=resultados]');
             await esperar(() => texto(document.querySelector('.o_za_mr_cabeza h2')) === 'Resultados de toda la Zona', 'los resultados de toda la Zona');

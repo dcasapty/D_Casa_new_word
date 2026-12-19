@@ -104,3 +104,4 @@ from . import test_enlace_pago
 from . import test_ficha_p0
 from . import test_ficha_p0_navegador
 from . import test_desenlace
+from . import test_cola_filtros

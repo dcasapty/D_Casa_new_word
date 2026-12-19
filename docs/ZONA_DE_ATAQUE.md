@@ -1595,3 +1595,47 @@ marca se quita. Migración `19.0.1.10.0`: los últimos 120 días, una vez.
 **Riesgos.** El mantenimiento revisa todos los casos abiertos cada 30 minutos con una búsqueda de ventas en lote (sin una
 consulta por caso salvo los que tienen una venta candidata). Una cotización que una vendedora armó para la cliente DESPUÉS
 del pase y antes de la compra, sin ligarla al caso ni a su oportunidad, no se toca (no era parte del caso).
+## Los filtros y la lista del boceto de Hillary (2026-12-19, rama `claude/za-p0-filtros`)
+
+Auditoría del 19 dic (`docs/AUDITORIA_ZONA_PANEL_19DIC.md`, P0-1 y P0-2; bugs E1–E5, E17 y E18). El dueño: «si yo
+deselecciono un filtro, deberían aparecer todos, así como en las conversaciones convencionales».
+
+**Los filtros, como en Conversaciones.**
+
+* `za_cola(filtros=[...])`: una **lista** de claves que se combinan con Y (por ejemplo `['mios', 'respondieron']`).
+  Vacía o sin filtro = **todos** los clientes abiertos, también para la persona de la Zona (el servidor ya no pone
+  «Míos» por su cuenta; lo pide la pantalla al abrir). «todos» se acepta y no filtra. Una clave que no existe, una lista que no es lista o mandar
+  `filtro` y `filtros` a la vez dan un error claro.
+* `filtro` (un texto) sigue igual para el MCP (`cola_de_ataque`) y la ráfaga, que siempre lo mandan. La respuesta trae
+  `filtros` (los prendidos) y `filtro` («todos» sin ninguno, la clave si hay uno solo, `None` si hay varios).
+* Cada conteo es **cuántos quedarían** si se prende ese filtro además de los que ya están (el de uno prendido es el
+  total).
+* La pantalla: tocar un filtro lo prende y tocarlo otra vez lo apaga; con alguno prendido sale «N clientes · Quitar
+  filtros» y la lista vacía ofrece «Ver todos». **Todos abren en «Míos»** (el dueño: «todos empiezan con los míos»;
+  `FILTROS_AL_ABRIR` en `formato.js`); tocar «Míos» lo apaga y se ven todos. No se guardan por navegador (el filtro que
+  se guardaba, `dcasa.za.filtro`, se borra al abrir). Con filtros, si hay clientes esperando respuesta que no salen en la
+  lista, un aviso rojo lo dice («1 cliente que no es tuyo espera respuesta · Ver todos»): con «Míos» en 0 la lista nunca
+  dice «todo al día» mientras otros esperan (E2). Nota: Conversaciones, en su código, abre SIN ningún filtro
+  (`FILTROS_VACIOS`); la Zona abre en «Míos» por pedido expreso del dueño.
+* El control segmentado del boceto: cinco columnas que siempre caben (escritorio y teléfono, sin deslizar de lado), con
+  el número grande y el nombre corto, en el orden del dueño: **Míos · Esperan · Calientes · Ventana · Cotiz.**; el resto
+  (Por escribir, Libres, Ya les escribimos, Apartados, Sin seguimiento, Esperan persona, Ventana cerrada) en «Más
+  filtros ▾», que dice cuántos de ahí están prendidos. La columna de la lista se angosta a 360 px de fábrica (el borde
+  se sigue arrastrando).
+
+**Las cifras de arriba.** `encabezado.esperan` cuenta a todos los que esperan respuesta, sin búsqueda ni filtros (antes
+bajaba al buscar, E4). `cotizado_hoy` suma solo cotizaciones **armadas por la Zona** (`dcasa_za_armada`; antes también
+las de una vendedora o de Juan ligadas a un caso, E5). `cierran_hoy` son las ventanas del oficial abiertas que cierran
+antes de la medianoche de Panamá (antes: «en menos de 6 horas», que no es lo que dice la cifra).
+
+**La tarjeta de cuatro líneas.** (1) Nombre, temperatura y, a la derecha, «contestó hace 1 h»; (2) motivo · valor; (3) lo
+último que dijo, en una cita gris; (4) la ventana en corto con su punto: «Ventana abierta · cierra en 22 h» (verde),
+«Ventana cierra en 1 h 50 min» (rojo, menos de 2 h), «Ventana cerrada · mandar plantilla» (gris; lo de la plantilla solo
+si el servidor dice que se puede). «No por el QR» sale solo cuando no se puede y la ventana no está abierta. «contestó
+hace…» sale de `ultimo_del_cliente_en`, la hora del último mensaje **del cliente** (QR u oficial): ya no cuenta lo
+nuestro ni la hora del pase (E17; `ultima_interaccion` queda igual para el MCP). La × de descartar sale en escritorio al
+pasar el puntero (el boceto no la dibuja) y en el teléfono sigue a la vista, abajo a la derecha.
+
+Pruebas: `tests/test_cola_filtros.py` (combinación, conteos, `filtro` del MCP, errores, cifras de arriba, «contestó
+hace») y las de navegador puestas al día (`test_pantalla_navegador.py`: abrir en «Míos», apagarlo, combinar, «Quitar
+filtros», el aviso de quien espera, el filtro viejo del navegador, la búsqueda y la cifra de arriba, el segmentado a 390 px; `test_tema_conversaciones_navegador.py`).

@@ -91,17 +91,17 @@ export class ZaEncabezado extends Component {
         return (nombre ? "Hola, " + nombre + ". " : "") + "Esto es lo que más urge.";
     }
 
-    /** Clientes que contestaron y esperan respuesta (el mismo número del filtro «Esperan»). */
+    /** Clientes que contestaron y esperan respuesta en toda la Zona: no cambia con el buscador ni con los filtros (E4). */
     get esperan() {
-        return this.za.conteos.respondieron || 0;
+        return this.za.respondieron;
     }
 
-    /** Ventanas de 24 horas del oficial que se cierran en menos de 6 horas. */
+    /** Ventanas de 24 horas del oficial que se cierran antes de que termine el día (hora de Panamá). */
     get cierranHoy() {
         return this.za.encabezado.cierran_hoy || 0;
     }
 
-    /** «$214» lo cotizado hoy por la Zona, sin ITBMS. */
+    /** «$214» lo cotizado hoy en cotizaciones que armó la Zona, sin ITBMS. */
     get cotizadoHoy() {
         return dolares(this.za.encabezado.cotizado_hoy || 0);
     }

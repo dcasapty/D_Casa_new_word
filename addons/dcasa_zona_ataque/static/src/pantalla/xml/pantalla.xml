@@ -65,13 +65,13 @@
                  primeros mensajes) pasaron a «Resultados». -->
             <ul class="o_za_cifras" aria-label="Lo que más urge">
                 <li class="o_za_cifra o_za_cifra_esperan" t-att-class="{ o_za_cifra_urge: esperan > 0 }"
-                    title="Clientes que contestaron y esperan respuesta.">
+                    title="Clientes que contestaron y esperan respuesta, en toda la Zona (no cambia con los filtros ni con la búsqueda).">
                     <strong t-esc="esperan"/> <span>esperan respuesta</span>
                 </li>
-                <li class="o_za_cifra o_za_cifra_cierran" title="Clientes con la ventana de 24 horas del WhatsApp oficial abierta que se cierra en menos de 6 horas.">
+                <li class="o_za_cifra o_za_cifra_cierran" title="Clientes con la ventana de 24 horas del WhatsApp oficial abierta que se cierra hoy (antes de la medianoche de Panamá).">
                     <strong t-esc="cierranHoy"/> <span>ventanas cierran hoy</span>
                 </li>
-                <li class="o_za_cifra o_za_cifra_cotizado" title="Lo que la Zona cotizó hoy, sin ITBMS.">
+                <li class="o_za_cifra o_za_cifra_cotizado" title="Lo que se cotizó hoy en cotizaciones armadas desde la Zona, sin ITBMS.">
                     <strong t-esc="cotizadoHoy"/> <span>cotizado hoy</span>
                 </li>
             </ul>

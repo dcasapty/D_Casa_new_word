@@ -68,7 +68,7 @@ class TestLaColaNueva(CierreDeVentaCase):
         fila = next(f for f in cola['casos'] if f['id'] == caso.id)
         self.assertTrue(fila['ultimo_del_cliente'].startswith('¿Me lo pueden enviar a Chiriquí?'))
         self.assertLessEqual(len(fila['ultimo_del_cliente']), 80)
-        self.assertEqual(set(cola['encabezado']), {'cierran_hoy', 'cotizado_hoy'})
+        self.assertEqual(set(cola['encabezado']), {'esperan', 'cierran_hoy', 'cotizado_hoy'})
 
     def test_lo_cotizado_hoy_suma_las_cotizaciones_de_la_zona_sin_itbms(self):
         _partner, _conv, _lead, caso = self.caso_de_persona()
