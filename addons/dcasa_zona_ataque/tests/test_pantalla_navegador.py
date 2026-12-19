@@ -143,9 +143,10 @@ class TestElClienteEnElNavegador(PantallaCase):
             // La ficha: por qué cayó, lo cotizado y con qué nombre se escribe (la vendedora de origen)
             const hechos = texto(document.querySelector('.o_za_hechos'));
             if (!hechos.includes('Preguntó y no cerró') || !/[$][0-9]{3}[.][0-9]{2} cotizado/.test(hechos) || !hechos.includes('Escribes como Hillary')) { throw new Error('Los hechos: ' + hechos); }
-            document.querySelector('.o_za_todo summary').click();
-            await esperar(() => texto(document.querySelector('.o_za_todo')).includes('Cotización S'), 'la cotización con sus líneas');
-            if (!texto(document.querySelector('.o_za_todo')).toUpperCase().includes('CAMA DE PRUEBA DE LA PANTALLA')) { throw new Error('Faltan las líneas: ' + texto(document.querySelector('.o_za_todo'))); }
+            // «Ver más › Cotizaciones» (boceto de Hillary, 2026-12-19): la cotización con sus productos.
+            document.querySelector('.o_za_vermas_enlace[data-vista=cotizaciones]').click();
+            await esperar(() => texto(document.querySelector('.o_za_vista')).includes('Cotización S'), 'la cotización con sus líneas');
+            if (!texto(document.querySelector('.o_za_vista')).toUpperCase().includes('CAMA DE PRUEBA DE LA PANTALLA')) { throw new Error('Faltan las líneas: ' + texto(document.querySelector('.o_za_vista'))); }
             // Todavía no se le ha escrito: el chat lo dice y «Enviar» está apagado
             if (!texto(document.querySelector('.o_za_chat')).includes('Todavía no le has escrito')) { throw new Error('Falta el aviso del primer mensaje'); }
             const enviar = document.querySelector('.o_za_enviar');
@@ -750,7 +751,8 @@ class TestElModoNocheEnElNavegador(PantallaCase):
         const detalle = [
             ['.o_za_detalle_titulo h2', 4.5], ['.o_za_detalle_titulo p', 4.5], ['.o_za_hecho', 4.5], ['.o_za_turno_texto', 4.5],
             ['.o_za_btn', 4.5], ['.o_za_msg_texto', 4.5], ['.o_za_msg_meta', 4.5], ['.o_za_aviso_sistema', 4.5],
-            ['.o_za_oficial summary', 4.5], ['.o_za_todo summary', 4.5], ['.o_za_etiqueta', 4.5],
+            ['.o_za_oficial summary', 4.5], ['.o_za_vermas_enlace', 4.5], ['.o_za_etiqueta', 4.5], ['.o_za_ch_boton', 4.5],
+            ['.o_za_datos dt', 4.5], ['.o_za_datos dd', 4.5], ['.o_za_menu_item', 4.5], ['.o_za_caja_mas_pista', 4.5],
         ];
     """
 
@@ -771,7 +773,7 @@ class TestElModoNocheEnElNavegador(PantallaCase):
             const vistos = leible(textos);
             if (vistos < 20) { throw new Error('Se revisaron muy pocos textos: ' + vistos); }
             await abrir('Rosa Noche');
-            document.querySelector('.o_za_todo summary').click();
+            document.querySelector('.o_za_vermas_enlace[data-vista=datos]').click();
             document.querySelector('.o_za_programar_boton').click();
             await escribir(document.querySelector('#o_za_texto'), 'Sí, aquí la tengo para ti.');
             await pausa(200);
@@ -786,6 +788,10 @@ class TestElModoNocheEnElNavegador(PantallaCase):
             document.querySelector('.o_za_descartar').click();
             await esperar(() => document.querySelector('.o_za_motivo'), 'los motivos');
             leible([['.o_za_motivo', 4.5]]);
+            // «⋯» abierto también se lee.
+            document.querySelector('.o_za_mas_acciones').click();
+            await esperar(() => visible(document.querySelector('.o_za_menu_acciones')), 'el menú «⋯»');
+            leible([['.o_za_menu_item', 4.5]]);
             sinErrores();
         """.replace('__OSCURO__', 'true' if oscuro else 'false')
 
@@ -919,35 +925,42 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             sinErrores();
         """)
 
-    def test_con_un_cliente_abierto_enviar_programar_y_mas_con_las_acciones_en_una_hoja(self):
+    def test_con_un_cliente_abierto_tomar_y_cerrar_venta_al_frente_y_la_caja_compacta(self):
+        """Boceto de Hillary (2026-12-19): «Tomar» y «Cerrar venta» grandes y a la vista, «⋯» con lo demás (nada en una
+        hoja de «Más»), y la caja en una fila de chips con «+» y el botón redondo ➤."""
         self.sembrar()
         self.navegador("""
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
             await abrir('Nora Pulgar');
             if (visible(document.querySelector('.o_za_nav_inferior'))) { throw new Error('Con un cliente abierto la barra inferior se va'); }
-            // La caja: Enviar, Programar y Más
-            const botones = [...document.querySelectorAll('.o_za_caja_botones > button')].filter(visible).map(texto);
-            if (botones.join(',') !== 'Enviar,Programar,Más') { throw new Error('La caja: ' + botones.join(',')); }
-            if (visible(document.querySelector('.o_za_turno_botones'))) { throw new Error('Las acciones no deben ocupar lugar fijo: van en «Más»'); }
-            // El detalle respeta el área segura y la caja se queda a la vista
+            if (document.querySelector('.o_za_mas_boton')) { throw new Error('Ya no hay hoja de «Más»'); }
+            // Al frente, a la vista y del tamaño de un dedo.
+            const cerrar = document.querySelector('.o_za_ficha_acciones .o_za_funcion_caso[data-funcion=cerrar_venta]');
+            for (const b of [cerrar, document.querySelector('.o_za_mas_acciones')]) {
+                if (!visible(b)) { throw new Error('No se ve: ' + texto(b)); }
+                if (b.getBoundingClientRect().height < 43.5) { throw new Error('Tocable chico: ' + texto(b)); }
+            }
+            // La caja se queda a la vista; el ➤ es redondo
             const caja = document.querySelector('.o_za_caja').getBoundingClientRect();
             if (caja.bottom > window.innerHeight + 1) { throw new Error('La caja se sale'); }
-            // «Más» abre una hoja con tocables de 44 px o más
-            document.querySelector('.o_za_mas_boton').click();
-            await esperar(() => visible(document.querySelector('.o_za_turno_botones.o_abierto')), 'la hoja de acciones');
-            const hoja = [...document.querySelectorAll('.o_za_turno_botones.o_abierto button')].filter(visible);
-            const nombres = hoja.map(texto).join(',');
-            for (const esperado of ['Devolver', 'Descartar', 'Cerrar venta', 'Sugerir']) { if (!nombres.includes(esperado)) { throw new Error('Falta «' + esperado + '» en la hoja: ' + nombres); } }
-            for (const b of hoja) { const r = b.getBoundingClientRect(); if (r.height < 43.5) { throw new Error('Tocable chico en la hoja: ' + texto(b)); } }
-            sinScrollDeLado('la hoja de acciones');
-            // Tocar fuera la cierra
-            document.querySelector('.o_za_hoja_velo').click();
-            await esperar(() => !document.querySelector('.o_za_turno_botones.o_abierto'), 'que se cierre la hoja');
-            // Elegir una acción cierra la hoja y la hace
-            document.querySelector('.o_za_mas_boton').click();
-            await esperar(() => visible(document.querySelector('.o_za_turno_botones.o_abierto')), 'la hoja otra vez');
-            aqui('.o_za_turno_botones.o_abierto button', 'Descartar').click();
-            await esperar(() => document.querySelector('.o_za_motivo') && !document.querySelector('.o_za_turno_botones.o_abierto'), 'los motivos y la hoja cerrada');
+            const enviar = document.querySelector('.o_za_enviar').getBoundingClientRect();
+            if (enviar.width > 60 || enviar.height < 43.5) { throw new Error('El ➤ debía ser redondo y de 44 px o más'); }
+            // «⋯»: Devolver y Descartar, con tocables de 44 px
+            document.querySelector('.o_za_mas_acciones').click();
+            await esperar(() => visible(document.querySelector('.o_za_menu_acciones')), 'el menú «⋯»');
+            const menu = [...document.querySelectorAll('.o_za_menu_acciones button')].filter(visible);
+            const nombres = menu.map(texto).join(',');
+            for (const esperado of ['Devolver', 'Descartar']) { if (!nombres.includes(esperado)) { throw new Error('Falta «' + esperado + '» en «⋯»: ' + nombres); } }
+            for (const b of menu) { if (b.getBoundingClientRect().height < 43.5) { throw new Error('Tocable chico en «⋯»: ' + texto(b)); } }
+            sinScrollDeLado('el menú «⋯»');
+            // Tocar fuera lo cierra
+            document.querySelector('.o_za_menu_velo').click();
+            await esperar(() => !visible(document.querySelector('.o_za_menu_acciones')), 'que se cierre «⋯»');
+            // Elegir una acción la hace y cierra el menú
+            document.querySelector('.o_za_mas_acciones').click();
+            await esperar(() => visible(document.querySelector('.o_za_menu_acciones')), '«⋯» otra vez');
+            aqui('.o_za_menu_acciones button', 'Descartar').click();
+            await esperar(() => document.querySelector('.o_za_motivo') && !visible(document.querySelector('.o_za_menu_acciones')), 'los motivos y el menú cerrado');
             sinScrollDeLado('descartando');
             sinErrores();
         """)
@@ -962,8 +975,12 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             for (const item of items) { const b = item.getBoundingClientRect(); if (b.width < 43.5 || b.right > window.innerWidth + 1) { throw new Error('La barra se sale a 360: ' + texto(item)); } }
             await abrir('Nora Pulgar');
             sinScrollDeLado('el cliente a 360');
-            document.querySelector('.o_za_mas_boton').click();
-            await esperar(() => visible(document.querySelector('.o_za_turno_botones.o_abierto')), 'la hoja');
-            sinScrollDeLado('la hoja a 360');
+            document.querySelector('.o_za_mas_acciones').click();
+            await esperar(() => visible(document.querySelector('.o_za_menu_acciones')), 'el menú «⋯»');
+            sinScrollDeLado('el menú «⋯» a 360');
+            document.querySelector('.o_za_menu_velo').click();
+            document.querySelector('.o_za_caja_mas_boton').click();
+            await esperar(() => visible(document.querySelector('.o_za_menu_mas_caja')), 'el menú «+»');
+            sinScrollDeLado('el menú «+» a 360');
             sinErrores();
         """)

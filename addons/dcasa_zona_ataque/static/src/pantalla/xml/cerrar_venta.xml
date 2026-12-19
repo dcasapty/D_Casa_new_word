@@ -81,9 +81,28 @@
 
             <!-- La cotización de la Zona -->
             <section class="o_za_cv_seccion o_za_cv_cotizacion" aria-label="La cotización">
-                <h4>Cotización<t t-if="mia"> <span class="o_za_cv_numero" t-esc="mia.numero"/></t></h4>
-                <p t-if="!hayLineas" class="o_za_ayuda o_za_cv_vacia">
+                <h4>Cotización<t t-if="mia"> <span class="o_za_cv_numero" t-esc="mia.numero"/></t><t t-elif="state.nueva"> <span class="o_za_cv_numero">nueva</span></t></h4>
+                <!-- Cuál se arma: «Cotización: [S04053 ▾] · + Nueva» (la que el cliente ya tiene no cambia al armar otra). -->
+                <div t-if="editables.length or state.nueva" class="o_za_cv_elegir">
+                    <label for="o_za_cv_elegir_orden" class="o_za_cv_ctl_nombre">Cotización</label>
+                    <select id="o_za_cv_elegir_orden" class="form-select o_za_cv_elegir_orden" t-att-disabled="!!state.ocupado" t-on-change="alElegirCotizacion">
+                        <option t-if="state.nueva" value="nueva" selected="selected">Nueva (todavía sin productos)</option>
+                        <option t-foreach="editables" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="!state.nueva and mia and o.id === mia.id">
+                            <t t-esc="o.numero"/> · <t t-esc="nombreDeEstado(o.estado)"/> · <t t-esc="dolares(o.total)"/>
+                        </option>
+                    </select>
+                    <button type="button" class="o_za_btn o_za_cv_nueva" t-att-disabled="state.nueva or !!state.ocupado" t-on-click="nuevaCotizacion">
+                        <i class="fa fa-plus" aria-hidden="true"/> Nueva
+                    </button>
+                </div>
+                <p t-if="state.nueva" class="o_za_ayuda o_za_cv_vacia o_za_cv_es_nueva">
+                    Cotización nueva: busca un producto arriba y agrégalo. <t t-if="editables.length">La <t t-esc="editables[0].numero"/> que ya tiene el cliente no cambia.</t>
+                </p>
+                <p t-elif="!hayLineas" class="o_za_ayuda o_za_cv_vacia">
                     Todavía no hay productos en la cotización de la Zona: busca uno arriba y agrégalo.
+                </p>
+                <p t-if="mia and mia.estado === 'sent'" class="o_za_ayuda o_za_cv_ya_enviada">
+                    <i class="fa fa-info-circle" aria-hidden="true"/> El cliente ya tiene la <t t-esc="mia.numero"/>: si la cambias, vuelve a mandársela. Para algo distinto, mejor «+ Nueva».
                 </p>
                 <ul t-if="hayLineas" class="o_za_cv_lineas">
                     <li t-foreach="grupos" t-as="g" t-key="g.linea_id" class="o_za_cv_linea" t-att-data-linea="g.linea_id">

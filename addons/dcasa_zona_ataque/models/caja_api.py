@@ -15,8 +15,11 @@ CONTRATO PARA LA PANTALLA
   (``dcasa.respuesta.rapida``): una sola lista para todo el equipo.
 * ``za_texto_rapida(caso_id, atajo)`` → ``{atajo, texto}``: el texto ya armado para este cliente (su nombre, el horario,
   la dirección). Va a la caja; sale con «Enviar» (``za_enviar``), nunca directo.
-* ``za_guardar_rapida(atajo, texto, descripcion=None)`` → la lista nueva. Solo quien puede crearlas en Conversaciones
-  (Gerencia de ventas), con los permisos de siempre.
+* ``za_guardar_rapida(atajo, texto, descripcion=None)`` → la lista nueva. Quien puede crearlas en Conversaciones
+  (Gerencia de ventas) y, desde el 2026-12-19, la PERSONA de la Zona (el dueño: «la persona tiene los mismos poderes;
+  los frenos de más, solo para los agentes de IA»). Un agente de IA no. Solo agrega: no cambia ni borra ninguna.
+* ``za_reintentar(caso_id, mensaje_id)`` → ``{mensaje, salio, caso}``: «Reintentar» un mensaje de la Zona que no salió
+  (como en Conversaciones), con los frenos del caso (botón rojo, «No contactar», candado de turno).
 * ``za_subir_adjunto(caso_id, nombre, datos, mimetype=None)`` → ``{adjunto{id, nombre, mime, tamano, tipo}}``: una foto
   o un documento propio (lo mismo que acepta Conversaciones: fotos, PDF, Word, Excel y texto, hasta 10 MB). Queda sin
   enviar hasta que ``za_enviar(…, adjuntos_ids=[…])`` lo manda. ``za_descartar_adjunto(adjunto_id)`` lo quita.
@@ -49,10 +52,13 @@ from odoo.addons.dcasa_conversaciones.models.conversacion_panel_extra import (
 from odoo.addons.dcasa_conversaciones.models.mensaje import adjunto_como_dict
 from odoo.exceptions import AccessError, UserError
 
+from .ajustes import es_persona
 from .caso_api import _entero, _iso
+from .conversacion import CLAVE_PERMISO, PERMISO_DE_LA_ZONA
 from .cotizacion_api import ESTADOS_EDITABLES
 
 MODELO_DE_LA_CAJA = 'dcasa.za.caso'
+MAX_TEXTO_RAPIDA = 4000
 MAX_LUGARES = 20
 MAX_TEXTO_LUGAR = 120
 
@@ -177,7 +183,9 @@ class ZaCasoCaja(models.Model):
         return {
             'rapidas': self._za_rapidas(),
             'equipo': [{'id': u.id, 'nombre': u.name} for u in equipo.sorted('name')],
-            'puede_guardar_rapidas': self.env['dcasa.respuesta.rapida'].has_access('create'),
+            'puede_guardar_rapidas': self._za_puede_guardar_rapidas(usuario),
+            # «✨ Resumen ▾» de la ficha: el resumen con IA de Conversaciones (su interruptor, en Ajustes de Juan).
+            'resumen_ia': bool(self.env['dcasa.juan.ajustes'].sudo().obtener().resumen_ia_activo),
             'limites': {'adjuntos': A.MAX_ADJUNTOS, 'bytes': A.MAX_BYTES, 'respuesta': MAX_RESPUESTA,
                         'nota': MAX_NOTA_INTERNA},
         }
@@ -201,23 +209,74 @@ class ZaCasoCaja(models.Model):
         return {'atajo': respuesta.atajo, 'texto': respuesta._armar(chat)}
 
     @api.model
+    def _za_puede_guardar_rapidas(self, usuario):
+        """¿Puede guardar respuestas rápidas? Quien puede crearlas en Conversaciones (Gerencia de ventas) y la persona
+        de la Zona (2026-12-19); nunca un agente de IA."""
+        if self._za_es_agente_de_ia(usuario):
+            return False
+        return bool(self.env['dcasa.respuesta.rapida'].has_access('create') or es_persona(usuario))
+
+    @api.model
     def za_guardar_rapida(self, atajo, texto, descripcion=None):
-        """Guarda una respuesta rápida nueva para TODO el equipo (la misma lista de Conversaciones). Con los permisos de
-        Conversaciones: solo quien puede crearlas allá (Gerencia de ventas)."""
-        self._za_quien(permitir_agente=False)
+        """Guarda una respuesta rápida nueva para TODO el equipo (la misma lista de Conversaciones): Gerencia de ventas
+        y la persona de la Zona; un agente de IA no. Solo agrega una nueva: no cambia ni borra las que hay."""
+        usuario = self._za_quien(permitir_agente=False)
         if not all(isinstance(v, str) for v in (atajo, texto)) or (descripcion is not None
                                                                      and not isinstance(descripcion, str)):
             raise UserError(self.env._('El atajo, el texto y la descripción son texto.'))
         Rapida = self.env['dcasa.respuesta.rapida']
-        if not Rapida.has_access('create'):
-            raise AccessError(self.env._('Las respuestas rápidas las guarda Gerencia de ventas (las usa todo el '
-                                         'equipo).'))
+        if not self._za_puede_guardar_rapidas(usuario):
+            raise AccessError(self.env._('Las respuestas rápidas las guardan Gerencia de ventas y la persona de la '
+                                         'Zona (las usa todo el equipo).'))
+        if len(texto.strip()) > MAX_TEXTO_RAPIDA:
+            raise UserError(self.env._('La respuesta rápida es muy larga (máximo %s letras).', MAX_TEXTO_RAPIDA))
         if Rapida.sudo().search_count([('atajo', '=', Rapida._limpiar_atajo(atajo))], limit=1):
             raise UserError(self.env._('Ya existe una respuesta rápida con el atajo «%s».',
                                        Rapida._limpiar_atajo(atajo)))
+        # La persona no tiene permiso de crear en el modelo (es de Gerencia): se crea con ``sudo``, ya revisado arriba;
+        # ``create_uid`` sigue siendo ella (sudo no cambia el usuario).
+        Rapida = Rapida if Rapida.has_access('create') else Rapida.sudo()
         nueva = Rapida.create({'atajo': atajo, 'texto': texto.strip(),
                                'descripcion': (descripcion or '').strip()[:120] or False})
         return {'rapida': {'id': nueva.id, 'atajo': nueva.atajo}, 'rapidas': self._za_rapidas()}
+
+    # ------------------------------------------------------------------
+    # «Reintentar» lo que no salió (como en Conversaciones)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def za_reintentar(self, caso_id, mensaje_id):
+        """Vuelve a mandar un mensaje de la Zona que quedó «por enviar» o «no se pudo enviar». Ya pasó por la guardia
+        cuando se escribió; aquí se miran otra vez los frenos del caso (botón rojo, «No contactar», el turno)."""
+        usuario = self._za_quien(escribe=True)
+        mensaje_id = _entero(mensaje_id, 'mensaje_id', minimo=1)
+        caso = self._za_caso_para(caso_id, bloquear=True)
+        caso = self._za_como(caso, usuario)
+        env = caso.env
+        if env['dcasa.za.ajustes'].obtener().pausada:
+            raise UserError(env._('La Zona de Ataque está pausada (botón rojo): nada se envía hasta que Gerencia la '
+                                  'reanude.'))
+        if caso.partner_id.dcasa_no_contactar:
+            raise UserError(env._('%s pidió que no le escribamos.', caso.partner_id.display_name))
+        caso._za_exigir_turno(usuario)
+        chats = caso.conversacion_id | caso.conversacion_oficial_id
+        mensaje = env['dcasa.mensaje'].browse(mensaje_id).exists()
+        es_de_la_zona = bool(mensaje) and mensaje.conversacion_id in chats and mensaje.origen == 'odoo' \
+            and mensaje.tipo == 'mensaje' and (mensaje.conversacion_id == caso.conversacion_id
+                                               or (caso.pasado_en and mensaje.create_date >= caso.pasado_en))
+        if not es_de_la_zona:
+            raise UserError(env._('Ese mensaje no es de este cliente en la Zona.'))
+        if mensaje.estado_envio not in ('por_enviar', 'fallido'):
+            raise UserError(env._('Ese mensaje ya salió: no hace falta reintentarlo.'))
+        mensaje.with_context(**{CLAVE_PERMISO: PERMISO_DE_LA_ZONA}).action_reintentar()
+        mensaje.invalidate_recordset()
+        env['dcasa.za.evento']._anotar(
+            caso, 'nota', env['dcasa.conversacion']._za_canal_de(usuario),
+            env._('Reintentó un mensaje que no había salido.'), usuario, datos={'mensaje_id': mensaje.id})
+        caso.invalidate_recordset()
+        return {'mensaje': self._za_mensaje_como_dict(mensaje) if mensaje.exists() else None,
+                'salio': bool(mensaje.exists()) and mensaje.estado_envio == 'enviado',
+                'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
 
     # ------------------------------------------------------------------
     # Archivos propios (fotos y documentos)

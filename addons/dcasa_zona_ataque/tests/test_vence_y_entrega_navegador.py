@@ -37,6 +37,7 @@ class TestElDetalleDiceCuandoVenceYComoVaLaEntrega(PantallaCase):
             self.navegador(self.datos_del_detalle() + """
                 await esperar(() => tarjetas().length === 1, 'la tarjeta');
                 await abrir('Vence Pantalla');
+                document.querySelector('.o_za_vermas_enlace[data-vista=datos]').click();   // Ver más › Datos
                 await esperar(() => dato('Su cotización'), 'la fila de la cotización');
                 if (dato('Su cotización') !== 'Vence mañana') {
                     throw new Error('La cotización dice: ' + dato('Su cotización'));
@@ -59,6 +60,8 @@ class TestElDetalleDiceCuandoVenceYComoVaLaEntrega(PantallaCase):
         self.navegador(self.datos_del_detalle() + """
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             await abrir('Sin Prisa Pantalla');
+                document.querySelector('.o_za_vermas_enlace[data-vista=datos]').click();   // Ver más › Datos
+            await esperar(() => dato('Puntuación en la cola') !== null, 'los datos');
             if (dato('Puntuación en la cola') === null) { throw new Error('No cargó el detalle'); }
             if (dato('Su cotización') !== null) { throw new Error('No debía salir «Su cotización»'); }
             if (dato('Su última entrega') !== null) { throw new Error('No debía salir «Su última entrega»'); }

@@ -3,9 +3,14 @@
  * dueña, 2026-12-18), más la calculadora de envíos a un clic.
  *
  *  - Respuestas rápidas: LAS MISMAS de Conversaciones (``dcasa.respuesta.rapida``). Se eligen con el botón o escribiendo
- *    «/» en la caja; quien puede (Gerencia de ventas) guarda lo escrito como una nueva.
+ *    «/» en la caja; Gerencia de ventas y la persona de la Zona guardan lo escrito como una nueva (2026-12-19).
  *  - Adjuntar fotos y documentos propios (también arrastrándolos sobre el chat o pegándolos).
- *  - Foto del catálogo y Cotización en PDF, directo, sin abrir «Cerrar venta».
+ *  - Foto del catálogo y Cotización en PDF, directo, sin abrir «Cerrar venta». «Cotización PDF» abre un selector con
+ *    TODAS las cotizaciones abiertas del cliente (``za_cotizaciones``): se elige cuál, se cambia el texto si hace falta
+ *    y sale con ``za_enviar_cotizacion(caso, orden_id, texto)``; o «+ Armar una nueva» abre «Cerrar venta» en blanco.
+ *  - La fila de chips del boceto de Hillary: ⚡ Rápidas · ✨ Sugerir · 📄 Cotización PDF · 🖼 Foto · 🚚 Envío (Sugerir y
+ *    lo que enchufa el detalle llegan por las ranuras ``sugerir`` y ``extras``). Adjuntar y la nota interna viven en el
+ *    «+» de la caja (en el detalle), que llama a ``elegirArchivos`` y ``cambiarModo``.
  *  - Citar un mensaje del cliente (el botón «Citar» de cada mensaje).
  *  - Nota interna (el cliente no la ve) y mencionar a una compañera con «@».
  *  - 🚚 Envío: la calculadora en un panel al lado; «Mandar el precio al cliente» y «Agregar a la cotización».
@@ -16,7 +21,7 @@
  *
  * El borrador de la caja (``caja``: modo, archivos, cita y menciones) vive en el detalle, que es quien envía.
  */
-import { Component, onMounted, onWillUnmount, useEnv, useRef, useState } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, onWillUpdateProps, useEnv, useRef, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import {
     atajoEnCurso, coincideConNombre, iconoDeArchivo, mencionEnCurso, mensajeDeError, tamano,
@@ -64,10 +69,15 @@ export class ZaCajaHerramientas extends Component {
         // En el celular, mientras se descarta o se devuelve el caso, la fila de herramientas se esconde: así la caja
         // de escribir sigue a la vista (como las etiquetas de la cabecera).
         compacta: { type: Boolean, optional: true },
+        // ¿Tiene el cliente alguna cotización abierta? (las trae el detalle con ``za_cotizaciones``).
+        hayCotizaciones: { type: Boolean, optional: true },
         ponerTexto: Function,
         abrirHerramienta: Function,
         alEnviar: Function,
         registrar: Function,
+        // Lo que trajo ``za_caja`` (p. ej. si el resumen con IA está encendido), para el detalle.
+        alCargar: { type: Function, optional: true },
+        slots: { type: Object, optional: true },
     };
 
     setup() {
@@ -130,6 +140,7 @@ export class ZaCajaHerramientas extends Component {
     async cargar() {
         try {
             this.state.datos = await this.orm.silent.call(MODELO, "za_caja", [this.props.casoId]);
+            this.props.alCargar?.(this.state.datos);
         } catch {
             /* sin la lista la caja sigue sirviendo para escribir */
         }
@@ -144,7 +155,7 @@ export class ZaCajaHerramientas extends Component {
     }
 
     get hayCotizacion() {
-        return !!this.props.tarjeta?.cotizacion;
+        return !!this.props.tarjeta?.cotizacion || !!this.props.hayCotizaciones;
     }
 
     // --- Modo: respuesta o nota interna -------------------------------------------------------------------
@@ -223,6 +234,7 @@ export class ZaCajaHerramientas extends Component {
             this.state.datos.rapidas = r.rapidas;
             this.state.guardando = null;
             this.notification.add(`Guardada como ${r.rapida.atajo}: ya la puede usar todo el equipo, aquí y en Conversaciones.`, { type: "success" });
+            this.state.rapidasAbiertas = false;
         } catch (error) {
             g.error = mensajeDeError(error);
             g.ocupado = false;
@@ -408,22 +420,102 @@ export class ZaCajaHerramientas extends Component {
         return tamano(bytes);
     }
 
-    // --- Lo que sale directo: la cotización en PDF ----------------------------------------------------------------
+    // --- La cotización en PDF: abre el selector (elegir cuál, cambiar el texto o armar una nueva) ------------------
 
-    async enviarCotizacion() {
-        if (this.state.ocupado || !this.hayCotizacion) {
+    abrirCotizacion() {
+        this.state.rapidasAbiertas = false;
+        this.props.abrirHerramienta("cotizacion");
+    }
+}
+
+/**
+ * «📄 Cotización PDF»: el selector de las cotizaciones abiertas del cliente (como el de Conversaciones). Se elige cuál
+ * (número, estado, total con ITBMS y de quién es), se cambia el texto si hace falta y «Mandar» la manda en PDF por el
+ * camino de la Zona (``za_enviar_cotizacion`` con ``orden_id`` y ``texto``: todos los frenos). «+ Armar una nueva» abre
+ * «Cerrar venta» con una cotización en blanco: la que ya tiene el cliente no se toca.
+ */
+export class ZaPanelCotizacion extends Component {
+    static template = "dcasa_zona_ataque.PanelCotizacion";
+    static props = {
+        casoId: Number,
+        puedeEscribir: Boolean,
+        cotizaciones: Array,
+        elegida: { type: [Number, { value: null }], optional: true },
+        puedeArmar: { type: Boolean, optional: true },
+        cerrar: Function,
+        alEnviar: Function,
+        armar: Function,
+    };
+
+    setup() {
+        this.orm = useService("orm");
+        const inicial = this.props.cotizaciones.find((c) => c.id === this.props.elegida) || this.props.cotizaciones[0] || null;
+        this.state = useState({ elegida: inicial?.id || null, texto: inicial?.texto || "", editado: false, ocupado: false, error: "" });
+        onWillUpdateProps((siguientes) => {
+            // Las cotizaciones llegaron después (o se pidió otra desde «Ver más»): se elige sin perder lo escrito.
+            const pedida = siguientes.elegida && siguientes.elegida !== this.props.elegida
+                ? siguientes.cotizaciones.find((c) => c.id === siguientes.elegida) : null;
+            const primera = !this.state.elegida ? siguientes.cotizaciones[0] : null;
+            const nueva = pedida || primera;
+            if (nueva) {
+                this.state.elegida = nueva.id;
+                if (!this.state.editado) {
+                    this.state.texto = nueva.texto;
+                }
+            }
+        });
+    }
+
+    get elegida() {
+        return this.props.cotizaciones.find((c) => c.id === this.state.elegida) || null;
+    }
+
+    elegir(c) {
+        this.state.elegida = c.id;
+        this.state.error = "";
+        if (!this.state.editado) {
+            this.state.texto = c.texto;
+        }
+    }
+
+    alEscribir(ev) {
+        this.state.texto = ev.target.value;
+        this.state.editado = this.state.texto.trim() !== (this.elegida?.texto || "");
+    }
+
+    async mandar() {
+        const s = this.state;
+        const c = this.elegida;
+        if (s.ocupado || !c || !this.props.puedeEscribir) {
             return;
         }
-        this.state.ocupado = "cotizacion";
-        this.state.error = "";
-        try {
-            const r = await this.orm.call(MODELO, "za_enviar_cotizacion", [this.props.casoId]);
-            this.props.alEnviar(r, "Cotización " + (r.orden?.numero || "") + " mandada en PDF.");
-        } catch (error) {
-            this.state.error = mensajeDeError(error);
-        } finally {
-            this.state.ocupado = "";
+        if (!(c.total > 0)) {
+            s.error = "La cotización " + c.numero + " no tiene nada que cobrar: agrégale productos en «Cerrar venta».";
+            return;
         }
+        s.ocupado = true;
+        s.error = "";
+        try {
+            // El texto solo viaja si se cambió: así el servidor arma el de siempre (con el saludo si es el primer mensaje).
+            const kwargs = { orden_id: c.id };
+            if (s.editado && s.texto.trim()) {
+                kwargs.texto = s.texto.trim();
+            }
+            const r = await this.orm.call(MODELO, "za_enviar_cotizacion", [this.props.casoId], kwargs);
+            this.props.alEnviar(r, "Cotización " + (r.orden?.numero || c.numero) + " mandada en PDF.");
+        } catch (error) {
+            s.error = mensajeDeError(error);
+        } finally {
+            s.ocupado = false;
+        }
+    }
+
+    armarNueva() {
+        this.props.armar({ nueva: true });
+    }
+
+    cambiar(c) {
+        this.props.armar({ ordenId: c.id });
     }
 }
 
