@@ -146,6 +146,19 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   Detalle: [CONTACTOS.md](CONTACTOS.md) › «Compra web sin cuenta» y [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md) › «Menos freno».
 - **Sigue:** capturas al dueño (cambia cómo se ve el checkout: espera su «sí»), CI y staging; la decisión sobre ligar por
   correo sin código (riesgo anotado en MI_CUENTA_GOOGLE.md).
+### 2026-12-19 (madrugada): compra como invitado con un dato ya registrado — rama `mida/compra-invitado-dato-registrado` (PR, NO desplegada)
+
+- **El problema (quejas de clientes, Brian):** en diciembre, 244 pedidos web y solo 7 confirmados. Quien ya escribió por WhatsApp
+  o compró en tienda tiene ficha; sin cuenta, el checkout respondía «Ese celular ya está registrado, entra con tu cuenta», pero la
+  entrada con celular y PIN no cuenta en el checkout y casi nadie tiene contraseña: callejón sin salida. Diagnóstico completo
+  (8 fricciones por impacto) en el Claude Doc «Compra en la tienda web: qué frena a los clientes y cómo arreglarlo».
+- **Lo nuevo:** ajuste «Comprar como invitado con un dato ya registrado» (`website_dcasa.invitado_con_dato_registrado`, de fábrica
+  «si»): la compra sigue con una ficha nueva y aparte (sin padre; nada de la ficha existente se enseña ni se toca), nota interna en
+  el pedido, y las dos fichas salen en Socios › Posibles duplicados. «no» = como antes. **Unida el mismo día a
+  `claude/compra-sin-freno`**: el ajuste se queda, pero con «si» la compra va a un contacto «Compra web sin cuenta» dentro de la
+  ficha (sin fichas repetidas; ver la entrada de arriba).
+- **Pendiente:** CI con staging y prueba a mano; siguientes fricciones del documento (errores de uno en uno, dirección escrita
+  que no deja pagar, campos de más).
 
 ### 2026-12-17 (noche, 23:30 UTC): ENTREGA DE LA ZONA EN PRODUCCIÓN `01c18e745ce8` (PR #167, squash `88545fc4`, Desplegar 50179904186, Juan 50182583133)
 

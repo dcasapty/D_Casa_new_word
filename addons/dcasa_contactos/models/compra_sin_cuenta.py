@@ -122,18 +122,20 @@ class ResPartner(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
-    def _dcasa_duena_del_dato(self, celular=None, correo=None):
-        """La ficha que ya tiene ese celular o, si no, ese correo (el celular manda: es la llave), o vacío. Cuenta
+    def _dcasa_duena_del_dato(self, celular=None, correo=None, ruc=None):
+        """La ficha que ya tiene ese celular o, si no, ese correo o esa cédula (el celular manda: es la llave), o vacío. Cuenta
         también la persona que ya tiene cuenta en la tienda (usuario del portal); nunca el equipo, una empresa propia ni
         el visitante del sitio. Si el celular es de una ficha y el correo de otra, gana la del celular y la otra no se
         toca. Con sudo: lo que devuelve NUNCA se le enseña a quien escribió el dato."""
         Partner = self.sudo().with_context(active_test=False)
         Usuarios = self.env['res.users'].sudo().with_context(active_test=False)
         propias = self.env['res.company'].sudo().search([]).partner_id.ids
-        for etiqueta, clave in (('celular', claves.llave_telefono(celular)), ('correo', claves.llave_correo(correo))):
+        escritos = {'celular': celular, 'correo': correo, 'ruc': ruc}
+        for etiqueta, clave in (('celular', claves.llave_telefono(celular)), ('correo', claves.llave_correo(correo)),
+                                ('ruc', claves.llave_vat(ruc))):
             if not clave:
                 continue
-            dato = {'celular': celular} if etiqueta == 'celular' else {'correo': correo}
+            dato = {etiqueta: escritos[etiqueta]}
             ficha = Partner._dcasa_buscar_ficha(**dato)
             if ficha:
                 return ficha

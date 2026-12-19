@@ -48,6 +48,9 @@ si no, un correo) que ya es de una ficha (o de una persona con cuenta de la tien
 * En el checkout le sale una nota que no frena nada: «¿Ya compraste con nosotros?» con **«Seguir con mi compra»** y
   «Entrar a mi cuenta» (o **«Entrar con Google»** cuando está encendido, `dcasa_google`). Nunca dice de quién es el
   número. El visitante nunca ve ni usa puntos (`_dcasa_socio_del_carrito` exige sesión).
+* Se enciende y se apaga en Ajustes › Sitio web › **«Clientes que ya conocemos, sin cuenta»** (de fábrica «Sí»; viene
+  de la rama `mida/compra-invitado-dato-registrado`, que con «Sí» creaba una ficha aparte: se cambió por el contacto
+  dentro de la ficha para no repetir fichas con el mismo celular). Con «No», como antes: el aviso y la compra no sigue.
 * Al equipo (usuarios internos) el candado le sigue diciendo de quién es el dato, igual que siempre.
 * Si el visitante **edita** la ficha suelta que ya creó en esa compra y le pone el celular de otra, sigue el aviso de
   antes (cambiarla de ficha a media compra no se adivina).

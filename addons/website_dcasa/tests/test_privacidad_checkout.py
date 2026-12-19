@@ -122,3 +122,66 @@ class TestCheckoutSinDatosAjenos(HttpCase):
         self.authenticate(usuario.login, 'clave-victima-123')
         self._carrito()
         self.assertIn(PLAYA, self.url_open('/shop/checkout').text)
+
+    # --- Ajuste «Clientes que ya conocemos, sin cuenta» (rama mida/compra-invitado-dato-registrado, 41217570) ----------
+
+    def _direccion_con_el_celular_de_la_victima(self):
+        return self.url_open('/shop/address/submit', data={
+            'csrf_token': self._csrf(), 'address_type': 'delivery', 'use_delivery_as_billing': 'true',
+            'name': 'Quien no es la victima', 'email': 'otra.persona@correo.com', 'phone': '6777-0202',
+            'street': 'Calle Cualquiera 1', 'city': 'La Chorrera', 'country_id': self.panama.id})
+
+    def test_con_dato_registrado_sigue_comprando_sin_ver_nada_de_la_ficha(self):
+        """De fábrica: quien ya escribió por WhatsApp no queda frenado. Desde el 2026-12-19 su compra va a un contacto
+        de compra sin cuenta dentro de la ficha (su propia ficha comercial), no a una ficha aparte, y el pedido lleva
+        la nota para el equipo."""
+        orden = self._carrito()
+        respuesta = self._direccion_con_el_celular_de_la_victima()
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(respuesta.json().get('invalid_fields'), respuesta.text)
+        orden.invalidate_recordset()
+        contacto = orden.partner_id
+        self.assertNotEqual(contacto, self.website.user_id.partner_id, 'El carrito ya no es anónimo')
+        self.assertEqual(contacto.commercial_partner_id, contacto)
+        self.assertEqual(contacto.parent_id, self.victima)
+        self.assertTrue(contacto.dcasa_compra_sin_cuenta)
+        self.assertEqual(contacto.name, 'Quien no es la victima')
+        self.assertEqual(orden.partner_shipping_id, contacto)
+        self.victima.invalidate_recordset()
+        self.assertEqual(self.victima.street, CALLE)
+        notas = orden.message_ids.filtered(lambda m: 'Compra web sin cuenta' in (m.body or ''))
+        self.assertTrue(notas and all(n.subtype_id == self.env.ref('mail.mt_note') for n in notas), 'Nota interna')
+        for ruta in ('/shop/checkout', '/shop/payment', f'/shop/address?partner_id={self.victima.id}',
+                     f'/shop/address?partner_id={self.playa.id}'):
+            with self.subTest(ruta=ruta):
+                html = self.url_open(ruta).text
+                for privado in PRIVADOS:
+                    self.assertNotIn(privado, html)
+        self.assertFalse(self.env['dcasa.contacto.duplicado'].search([('tipo', '=', 'celular')]).filtered(
+            lambda r: str(self.victima.id) in r.ids_fichas.split(',')), 'Sin fichas repetidas que unir')
+
+    def test_sin_dato_registrado_no_hay_nota(self):
+        orden = self._carrito()
+        respuesta = self.url_open('/shop/address/submit', data={
+            'csrf_token': self._csrf(), 'address_type': 'delivery', 'use_delivery_as_billing': 'true',
+            'name': 'Cliente Nuevo', 'email': 'cliente.nuevo@correo.com', 'phone': '6777-0505',
+            'street': 'Calle Cualquiera 1', 'city': 'La Chorrera', 'country_id': self.panama.id})
+        self.assertFalse(respuesta.json().get('invalid_fields'), respuesta.text)
+        orden.invalidate_recordset()
+        self.assertEqual(orden.partner_id.name, 'Cliente Nuevo')
+        self.assertFalse(orden.message_ids.filtered(lambda m: 'Compra web sin cuenta' in (m.body or '')))
+
+    def test_el_celular_repetido_se_avisa_en_el_formulario(self):
+        """Con el ajuste en «No» (como antes): el celular de otra ficha se avisa en el mismo formulario, sin decir de
+        quién es, y nada se cuelga de la ficha."""
+        self.env['ir.config_parameter'].sudo().set_param('website_dcasa.invitado_con_dato_registrado', 'no')
+        self._carrito()
+        respuesta = self._direccion_con_el_celular_de_la_victima()
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertIn('phone', datos.get('invalid_fields', []))
+        self.assertIn('Ese celular ya está registrado', ' '.join(datos.get('messages', [])))
+        for privado in PRIVADOS:
+            self.assertNotIn(privado, respuesta.text)
+        self.victima.invalidate_recordset()
+        self.assertFalse(self.victima.child_ids - self.playa)

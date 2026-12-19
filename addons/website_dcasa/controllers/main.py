@@ -13,6 +13,11 @@ from odoo.addons.website_sale.controllers.main import WebsiteSale
 from odoo.fields import Domain
 from odoo.http import request
 
+# Ajustes › Sitio web › «Clientes que ya conocemos, sin cuenta» ('si' / 'no'; sin parámetro, 'si'). Viene de la rama
+# mida/compra-invitado-dato-registrado (41217570); desde el 2026-12-19 con «Sí» la compra va a un contacto de compra
+# sin cuenta DENTRO de la ficha (dcasa_contactos, compra_sin_cuenta.py), no a una ficha aparte.
+PARAMETRO_INVITADO = 'website_dcasa.invitado_con_dato_registrado'
+
 # Nombre de la tienda en las migas de los datos estructurados (Odoo escribe «All Products»
 # en duro, sin traducir). Igual que la miga visible de la ficha.
 MIGA_TIENDA = 'Todos los productos'
@@ -89,7 +94,18 @@ class DcasaCheckout(WebsiteSale):
         # una clienta de WhatsApp no pudo comprar). La dirección nueva queda en un contacto de compra sin cuenta que
         # cuelga de esa ficha (``_complete_address_values``): no ve ni cambia nada de ella. Solo queda el aviso de
         # siempre si el visitante EDITA la ficha suelta que ya creó y le pone el dato de otra (no se adivina).
+        # Con el ajuste en «No», como antes del 2026-12-19: sin cuenta, un dato que ya es de una ficha se avisa en el
+        # formulario (sin decir de quién es) y la compra no sigue.
         cart = request.cart
+        if not partner_sudo and cart and cart._is_anonymous_cart() and not _invitado_con_dato_registrado():
+            for campo, etiqueta in (('phone', 'celular'), ('email', 'correo'), ('vat', 'ruc')):
+                valor = address_values.get(campo)
+                if not valor or campo in invalidos:
+                    continue
+                ficha = Partner._dcasa_buscar_ficha(**{etiqueta: valor})
+                if ficha:
+                    invalidos.add(campo)
+                    mensajes.append(Partner._dcasa_mensaje_duplicado(etiqueta, valor, ficha))
         if (partner_sudo and cart and request.env.user._is_public() and partner_sudo == cart.partner_id
                 and partner_sudo._dcasa_es_ficha()):
             for campo, etiqueta in (('phone', 'celular'), ('email', 'correo'), ('vat', 'ruc')):
@@ -109,10 +125,12 @@ class DcasaCheckout(WebsiteSale):
         dirección se crea como contacto de compra sin cuenta de esa ficha (dcasa_contactos, compra_sin_cuenta.py). Lo
         que escribió es lo único que ve y lo que lleva su factura."""
         super()._complete_address_values(address_values, *args, order_sudo=order_sudo, **kwargs)
-        if not (order_sudo and order_sudo._is_anonymous_cart() and request.env.user._is_public()):
+        # Un carrito anónimo es siempre de quien no entró (al entrar, el carrito pasa a su ficha).
+        if not (order_sudo and order_sudo._is_anonymous_cart() and _invitado_con_dato_registrado()):
             return
         Partner = request.env['res.partner'].sudo()
-        duena = Partner._dcasa_duena_del_dato(address_values.get('phone'), address_values.get('email'))
+        duena = Partner._dcasa_duena_del_dato(address_values.get('phone'), address_values.get('email'),
+                                              address_values.get('vat'))
         if duena:
             address_values.update(Partner._dcasa_valores_compra_sin_cuenta(duena))
 
@@ -167,6 +185,11 @@ class DcasaCheckout(WebsiteSale):
     # le enseñaría en el checkout las direcciones, los teléfonos y los correos de ESA persona, le dejaría editarlas y le
     # pondría la compra en su «Mi cuenta». Por eso el contacto de compra sin cuenta es su propia ficha comercial. Un
     # dato escrito en la tienda no prueba quién es la persona. Ver tests/test_privacidad_checkout.py.
+
+
+def _invitado_con_dato_registrado():
+    """¿Puede comprar sin cuenta quien escribe un celular o un correo que ya es de una ficha? De fábrica, sí."""
+    return request.env['ir.config_parameter'].sudo().get_param(PARAMETRO_INVITADO, 'si') != 'no'
 
 
 def _sitemap_black_weekend(env, rule, qs):
