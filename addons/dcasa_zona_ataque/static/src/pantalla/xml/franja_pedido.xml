@@ -10,7 +10,9 @@
                     t-att-title="pago.detalle or null">
                     <span class="o_za_franja_rotulo">Pago</span>
                     <span class="o_za_franja_texto" t-esc="pago.texto"/>
-                    <span t-if="pago.detalle" class="o_za_franja_detalle" t-esc="pago.detalle"/>
+                    <span t-if="pago.detalle or pago.cuando" class="o_za_franja_detalle">
+                        <t t-esc="pago.detalle"/><t t-if="pago.detalle and pago.cuando"> · </t><t t-esc="cuando(pago.cuando)"/>
+                    </span>
                 </li>
                 <li class="o_za_franja_paso o_za_paso_bodega" t-att-class="claseDe(bodega.estado)" t-att-data-estado="bodega.estado">
                     <span class="o_za_franja_rotulo">Bodega</span>

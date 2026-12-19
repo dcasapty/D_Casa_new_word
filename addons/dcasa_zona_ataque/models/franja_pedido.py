@@ -80,14 +80,14 @@ class ZaCasoFranjaPedido(models.Model):
         pagado = caso._za_pago_confirmado(orden)
         if pagado:
             pago = {'estado': 'pagado', 'texto': self.env._('Pagado'),
-                    'detalle': self.env._('Caja') if comprobante.estado == 'validado' else self.env._('Confirmado'),
+                    'detalle': self.env._('por Caja') if comprobante.estado == 'validado' else self.env._('confirmado'),
                     'cuando': _iso(comprobante.resuelto_en) if comprobante.estado == 'validado' else None}
         elif comprobante.estado == 'rechazado':
             pago = {'estado': 'rechazado', 'texto': self.env._('Rechazado'),
                     'detalle': comprobante.motivo_rechazo or '', 'cuando': _iso(comprobante.resuelto_en)}
         else:
             pago = {'estado': 'por_validar', 'texto': self.env._('Por validar'),
-                    'detalle': self.env._('en Caja hace %s', comprobante.espera_texto) if comprobante else '',
+                    'detalle': self.env._('en Caja') if comprobante else '',
                     'cuando': _iso(comprobante.enviado_en)}
         if not pagado:
             bodega = {'estado': 'espera', 'texto': self.env._('espera el pago')}

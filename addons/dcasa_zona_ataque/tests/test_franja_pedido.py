@@ -29,6 +29,7 @@ class TestFranjaDelPedido(CierreDeVentaCase):
         franja = self.za.za_franja_pedido(caso.id)
         self.assertEqual(franja['orden']['numero'], orden.name)
         self.assertEqual(franja['pago']['estado'], 'pagado')
+        self.assertIn(franja['pago']['detalle'], ('por Caja', 'confirmado'))
         self.assertEqual(franja['bodega']['estado'], 'avisada')
         self.assertEqual(franja['bodega']['detalle'], 'automático')
         self.assertEqual(len(self.notas_de_bodega(orden)), 1)
