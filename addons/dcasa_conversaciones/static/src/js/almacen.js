@@ -102,8 +102,9 @@ export class Almacen {
         this.etiquetas = [];
         this.rapidas = [];
         this.equipo = [];
-        // Lista
-        this.filtros = FILTROS_VACIOS();
+        // Lista. Se abre en «Mías» (decisión del dueño, 2026-12-19: «ambas en Mías», igual que la Zona). Tocar «Mías»
+        // otra vez o «Quitar filtros» muestra todas.
+        this.filtros = { ...FILTROS_VACIOS(), asignada_a_mi: true };
         this.lista = [];
         this.total = 0;
         this.hayMas = false;
