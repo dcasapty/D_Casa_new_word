@@ -94,6 +94,8 @@ class FuncionesCase(PantallaCase):
 
     def setUp(self):
         super().setUp()
+        # «Lote» solo sale con el envío masivo encendido (apagado de fábrica, decisión del dueño 2026-12-18).
+        self.env['ir.config_parameter'].sudo().set_param('dcasa_zona_ataque.envio_masivo_encendido', '1')
         parche = patch(RENDER, return_value=PDF)   # el PDF se simula: no hace falta wkhtmltopdf
         parche.start()
         self.addCleanup(parche.stop)
@@ -596,17 +598,15 @@ class TestSugerirEnElNavegador(FuncionesCase):
 @tagged('post_install', '-at_install')
 class TestRafagaEnElNavegador(FuncionesCase):
 
-    def test_apagada_sin_tope_por_hora_es_un_aviso_amable_con_el_texto_del_servidor(self):
+    def test_apagada_sin_tope_por_hora_no_se_ofrece(self):
+        # Sin «Clientes por hora» la ráfaga no sale ni arriba ni en la barra del celular (rediseño de Hillary, 2026-12-19)
         self.za_ajustes.rafaga_por_hora = 0
         self.cliente('Nadie Aun', persona=self.persona)
         self.js("""
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
-            await atajo('rafaga');
-            await clic('.o_za_atajo[data-funcion=rafaga]');
-            const aviso = await esperar(() => document.querySelector('.o_za_rafaga_aviso'), 'el aviso de apagada');
-            if (!texto(aviso).includes('La ráfaga está apagada') || !texto(aviso).includes('pon un tope por hora en Ajustes')) { throw new Error('Aviso: ' + texto(aviso)); }
-            if (document.querySelector('.o_za_rafaga_enviar')) { throw new Error('Apagada no se envía'); }
-            if (document.querySelector('.o_za_error')) { throw new Error('Apagada no es un error'); }
+            await esperar(() => za().funciones.some((f) => f.id === 'resultados'), 'las funciones');
+            if (za().funciones.some((f) => f.id === 'rafaga')) { throw new Error('Apagada no se ofrece'); }
+            if (document.querySelector('.o_za_atajo[data-funcion=rafaga], .o_za_nav_item[data-nav=rafaga]')) { throw new Error('Sobra el botón de la ráfaga'); }
             sinErrores();
         """, timeout=240)
 
@@ -866,14 +866,14 @@ class TestMisResultadosEnElNavegador(FuncionesCase):
             sinErrores();
         """, timeout=240)
 
-    def test_gerencia_que_no_es_persona_no_ve_cifras_y_se_le_dice_donde_estan_las_de_todas(self):
+    def test_gerencia_que_no_es_persona_ve_los_resultados_de_toda_la_zona(self):
+        # Desde el 2026-12-18 (#170) Gerencia y administración ven aquí los resultados de toda la Zona.
         self.cliente('Para Que Haya Cola', persona=self.persona)
         self.js("""
             await esperar(() => tarjetas().length >= 1, 'la cola');
             await clic('.o_za_pestana[data-funcion=resultados]');
-            const aviso = await esperar(() => document.querySelector('.o_za_mr_sin_persona'), 'el aviso para Gerencia');
-            if (!texto(aviso).includes('CRM › Zona de Ataque › Resultados')) { throw new Error('Aviso: ' + texto(aviso)); }
-            if (document.querySelector('.o_za_mr_estrellas')) { throw new Error('Gerencia no tiene cifras propias'); }
+            await esperar(() => texto(document.querySelector('.o_za_mr_cabeza h2')) === 'Resultados de toda la Zona', 'los resultados de toda la Zona');
+            if (document.querySelector('.o_za_mr_sin_persona')) { throw new Error('Ya no se le manda a otra pantalla'); }
             sinErrores();
         """, login=GERENTE, timeout=240)
 

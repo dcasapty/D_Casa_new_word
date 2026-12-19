@@ -72,11 +72,15 @@ class ZaCasoPantalla(models.Model):
     @api.private
     @api.model
     def _za_funciones_de_la_pantalla(self):
-        """Las del servidor, menos el envío masivo («Lote») cuando está apagado: así la pantalla no muestra ni el botón
-        ni el aviso «Lote por aprobar» (decisión del dueño, 2026-12-18)."""
+        """Las del servidor, menos el envío masivo («Lote») cuando está apagado (así la pantalla no muestra ni el botón
+        ni el aviso «Lote por aprobar», decisión del dueño, 2026-12-18) y menos la ráfaga sin «Clientes por hora»."""
         nombres = self._za_funciones_del_servidor()
         if hasattr(self, '_za_envio_masivo_encendido') and not self._za_envio_masivo_encendido():
             nombres = [n for n in nombres if not n.startswith('za_lote_')]
+        # Sin «Clientes por hora» la ráfaga está apagada: no se ofrece el botón (rediseño de Hillary, punto 11,
+        # aprobado por el dueño el 2026-12-19). El servidor la sigue negando con su aviso si alguien la llama.
+        if not self.env['dcasa.za.ajustes'].obtener().rafaga_por_hora:
+            nombres = [n for n in nombres if not n.startswith('za_rafaga_')]
         return nombres
 
     @api.model
