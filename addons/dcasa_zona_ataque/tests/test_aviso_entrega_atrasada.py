@@ -61,6 +61,7 @@ class TestCompraWebQueNoSale(TransactionCase):
                 'reference': f'PRUEBA-ATRASO-{orden.id}-{next(CONTADOR)}', 'sale_order_ids': [Command.set(orden.ids)]})
             tx._set_done()
         orden.sudo().date_order = fields.Datetime.now() - timedelta(hours=horas_atras)
+        self.mandados.clear()   # los avisos al instante de la venta y del pago no son lo que se prueba aquí
         return orden
 
     def recordar(self, horas_despues=0):
