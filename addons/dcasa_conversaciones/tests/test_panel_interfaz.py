@@ -92,6 +92,8 @@ class PanelUiCase(HttpCase):
         cls.ajustes = cls.env['dcasa.juan.ajustes'].obtener()
         cls.ajustes.reparto_activa_minutos = 0   # ver ``JuanCase``: las vendedoras de prueba no usan Odoo de verdad
         cls.ajustes.reparto_nadie_de_noche = False   # ver ``JuanCase``: las pruebas corren a cualquier hora
+        # El panel abre en «Mías» (2026-12-19); estas pruebas parten de la lista entera (``TestAbreEnMias`` prueba lo otro).
+        cls.env['ir.config_parameter'].sudo().set_param('dcasa_conversaciones.abrir_en_mias', 'no')
         cls.etiqueta = cls.env['dcasa.conversacion.etiqueta'].create({'name': 'Zzpidió precio', 'color': 5})
         cls.ahora = fields.Datetime.now()
 
@@ -1136,6 +1138,33 @@ class TestPanelEnElNavegador(PanelUiCase):
 """.replace("__TOKEN__", TOKEN_ODOO))
 
 
+
+
+@tagged('post_install', '-at_install')
+class TestAbreEnMias(PanelUiCase):
+    """Decisión del dueño (2026-12-19, «ambas en Mías»): el panel abre con «Mías» marcado, como la Zona; tocarlo otra
+    vez o «Quitar filtros» muestra todas."""
+
+    def test_el_servidor_dice_abrir_en_mias_de_fabrica(self):
+        self.env['ir.config_parameter'].sudo().set_param('dcasa_conversaciones.abrir_en_mias', 'si')
+        datos = self.env['dcasa.conversacion'].with_user(self.vendedora).iniciar_panel()
+        self.assertTrue(datos['abrir_en_mias'])
+        self.env['ir.config_parameter'].sudo().set_param('dcasa_conversaciones.abrir_en_mias', 'no')
+        self.assertFalse(self.env['dcasa.conversacion'].with_user(self.vendedora).iniciar_panel()['abrir_en_mias'])
+
+    def test_abre_en_mias_y_al_tocarlo_se_ven_todas(self):
+        self.env['ir.config_parameter'].sudo().set_param('dcasa_conversaciones.abrir_en_mias', 'si')
+        self.datos_de_ejemplo()
+        self.navegador("""
+(async () => {
+    const mias = await esperar(() => aqui(".o_dcj_chip", "Mías"), "el filtro Mías");
+    await esperar(() => mias.classList.contains("o_activa"), "Mías marcado al abrir");
+    mias.click();
+    await esperar(() => !aqui(".o_dcj_chip", "Mías").classList.contains("o_activa"), "Mías desmarcado");
+    await esperar(() => aqui(".o_dcj_fila", "Karen"), "la conversación de Karen con todas a la vista");
+    console.log("test successful");
+})();
+""")
 
 
 @tagged('post_install', '-at_install')

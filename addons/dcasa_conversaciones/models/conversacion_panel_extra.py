@@ -168,6 +168,9 @@ class DcasaConversacionPanelExtra(models.Model):
                         'de_piso': self.env.user.sudo() in de_piso},
             'reparto': ajustes.reparto_modo,
             'resumen_ia': bool(ajustes.resumen_ia_activo),
+            # El panel se abre en «Mías» (decisión del dueño, 2026-12-19). «no» lo abre con todas.
+            'abrir_en_mias': self.env['ir.config_parameter'].sudo().get_param(
+                'dcasa_conversaciones.abrir_en_mias', 'si') != 'no',
             'bot': {'conectado': bool(self.env['dcasa.juan.cliente'].configurado()),
                     'encendido': bool(ajustes.bot_activo_global)},
             'limites': {'adjuntos': A.MAX_ADJUNTOS, 'bytes': A.MAX_BYTES, 'respuesta': MAX_RESPUESTA,

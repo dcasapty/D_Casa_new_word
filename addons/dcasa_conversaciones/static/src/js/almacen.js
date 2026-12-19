@@ -102,9 +102,8 @@ export class Almacen {
         this.etiquetas = [];
         this.rapidas = [];
         this.equipo = [];
-        // Lista. Se abre en «Mías» (decisión del dueño, 2026-12-19: «ambas en Mías», igual que la Zona). Tocar «Mías»
-        // otra vez o «Quitar filtros» muestra todas.
-        this.filtros = { ...FILTROS_VACIOS(), asignada_a_mi: true };
+        // Lista
+        this.filtros = FILTROS_VACIOS();
         this.lista = [];
         this.total = 0;
         this.hayMas = false;
@@ -242,6 +241,11 @@ export class Almacen {
                 reparto: datos.reparto,
                 resumenActivo: !!datos.resumen_ia,
             });
+            // Se abre en «Mías» (decisión del dueño, 2026-12-19: «ambas en Mías», igual que la Zona). Tocar «Mías» otra
+            // vez o «Quitar filtros» muestra todas. Interruptor: parámetro ``dcasa_conversaciones.abrir_en_mias``.
+            if (datos.abrir_en_mias !== false) {
+                this.filtros.asignada_a_mi = true;
+            }
             this.disponible = datos.usuario.disponible !== false;
             this.recibeReparto = datos.usuario.recibe_reparto !== false;
             this.fueraDelReparto = !!datos.usuario.fuera_del_reparto;
