@@ -95,6 +95,16 @@
                                     t-att-selected="almacen.filtros.etiqueta_id === e.id" t-out="e.nombre"/>
                         </select>
                     </label>
+                    <label>
+                        <span>En qué quedó</span>
+                        <select class="o_dcj_input" t-on-change="(ev) => almacen.cambiarFiltro('desenlace', ev.target.value)">
+                            <option value="" t-att-selected="!almacen.filtros.desenlace">Las de siempre</option>
+                            <option value="compro" t-att-selected="almacen.filtros.desenlace === 'compro'">✅ Compró</option>
+                            <option value="perdido" t-att-selected="almacen.filtros.desenlace === 'perdido'">❌ Perdido</option>
+                            <option value="volver" t-att-selected="almacen.filtros.desenlace === 'volver'">⏰ Volver a escribir</option>
+                            <option value="sin" t-att-selected="almacen.filtros.desenlace === 'sin'">Sin marcar</option>
+                        </select>
+                    </label>
                 </div>
                 <div t-if="hayFiltros" class="o_dcj_filtros_resumen">
                     <span t-out="almacen.total + (almacen.total === 1 ? ' conversación' : ' conversaciones')"/>
@@ -172,6 +182,7 @@
                                     <span t-if="otros" class="o_dcj_viendo" t-att-class="{ o_escribe: otros.escribe }" t-att-title="otros.titulo">
                                         <i t-attf-class="fa #{otros.escribe ? 'fa-pencil' : 'fa-eye'}" aria-hidden="true"/> <t t-out="otros.texto"/>
                                     </span>
+                                    <span t-if="c.desenlace and c.desenlace.etiqueta" class="o_dcj_fila_desenlace" t-out="c.desenlace.etiqueta"/>
                                     <span t-if="c.asignada_a" class="o_dcj_asignada" title="La atiende"><i class="fa fa-user-o" aria-hidden="true"/> <t t-out="c.asignada_a.nombre"/></span>
                                     <span t-foreach="c.etiquetas" t-as="e" t-key="e.id" class="o_dcj_etiqueta"
                                           t-att-style="'background:' + colorDeEtiqueta(e.color).fondo + ';color:' + colorDeEtiqueta(e.color).texto"

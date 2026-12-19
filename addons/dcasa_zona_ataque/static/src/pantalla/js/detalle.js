@@ -29,6 +29,7 @@ import { elementosDelHilo, fusionarMensajes, mensajeDeError, tamano } from "@dca
 import { MODELO } from "./store";
 import { ZaPlantillaOficial } from "./plantilla_oficial";
 import { ZaFranjaPedido } from "./franja_pedido";
+import { ZaDesenlace } from "./desenlace";
 import { ZaCajaHerramientas, ZaPanelCotizacion, ZaPanelEnvio, ZaPanelFoto, cajaVacia } from "./caja_herramientas";
 import { TONOS } from "./tres_versiones";
 import {
@@ -196,6 +197,7 @@ export class ZaDetalle extends Component {
     static components = {
         ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial, ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto, ZaFranjaPedido,
         ZaPanelCotizacion,
+        ZaDesenlace,
     };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 
@@ -541,6 +543,11 @@ export class ZaDetalle extends Component {
     /** ¿Ya está «Cerrar caso…» (``desenlace.js``, otra pieza)? Si no, «⋯» muestra su renglón apagado. */
     get tieneDesenlace() {
         return this.funcionesDelCaso.some((f) => f.id === "desenlace");
+    }
+
+    /** Tras marcar en qué quedó el caso: recarga la ficha sin parpadeo. */
+    alCambiarDesenlace() {
+        return this.cargar({ silencioso: true });
     }
 
     get otrasFuncionesDelCaso() {
@@ -989,6 +996,11 @@ export class ZaDetalle extends Component {
         this.state.descartando = !this.state.descartando;
         this.state.devolviendo = false;
         this.state.errorAccion = null;
+    }
+
+    /** «En qué quedó» (js/desenlace.js) guardó algo: la ficha se recarga para pintar el desenlace nuevo. */
+    alCambiarDesenlace() {
+        return this.cargar({ silencioso: true });
     }
 
     descartar(motivo) {

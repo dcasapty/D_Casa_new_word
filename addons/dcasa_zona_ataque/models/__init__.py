@@ -82,3 +82,7 @@ from . import caja_api
 from . import enlace_pago
 # «✨ Resumen ▾» de la ficha (2026-12-19): el resumen con IA de Conversaciones, para el caso.
 from . import resumen_caso
+# En qué quedó cada caso (2026-12-19, caso real 2698): ✅ Compró solo con el pago (y la red de seguridad del
+# mantenimiento), las cotizaciones viejas reemplazadas por la compra, ❌ Perdido, ⏰ Volver a escribir el… y la API de
+# «⋯». Va al final: extiende la cola, la fila, el cierre con el pago y las herramientas de los agentes.
+from . import desenlace

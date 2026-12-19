@@ -30,7 +30,7 @@ Messenger e Instagram con el nombre público «el equipo de D'CASA». El motor d
 
 Contrato completo: docs/JUAN.md. Guía para la dueña: docs/JUAN_ODOO.md.
 """,
-    'version': '19.0.1.9.0',
+    'version': '19.0.1.10.0',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -46,6 +46,7 @@ Contrato completo: docs/JUAN.md. Guía para la dueña: docs/JUAN_ODOO.md.
         'data/ir_cron_qr_caida.xml',
         'data/ir_cron_ritmo_qr.xml',
         'data/ir_cron_panel.xml',
+        'data/ir_cron_desenlace.xml',
         'data/ir_cron_grupos.xml',
         'data/crm_data.xml',
         'data/conocimiento_data.xml',

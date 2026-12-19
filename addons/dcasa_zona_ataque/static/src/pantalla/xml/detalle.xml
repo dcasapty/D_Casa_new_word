@@ -199,13 +199,8 @@
                                     t-att-aria-expanded="state.funcion === f.id ? 'true' : 'false'" t-on-click="() => this.abrirFuncion(f.id)">
                                 <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
                             </button>
-                            <!-- MARCADOR (2026-12-19): «Cerrar caso…» (el desenlace del caso: compró, se perdió…). Lo conecta otro
-                                 agente con ``js/desenlace.js`` (una función del caso con id «desenlace»): si está registrada sale
-                                 sola arriba, entre las funciones del caso; mientras no exista, este renglón queda apagado. -->
-                            <button t-if="!tieneDesenlace" type="button" role="menuitem" class="o_za_menu_item o_za_cerrar_caso" disabled="disabled"
-                                    title="Pronto: cerrar el caso con su desenlace (compró, se perdió…)">
-                                <i class="fa fa-flag-checkered" aria-hidden="true"/> Cerrar caso… <span class="o_za_menu_nota">pronto</span>
-                            </button>
+                            <!-- «Cerrar caso…»: en qué quedó (✅ Compró a mano, ❌ Perdido, ⏰ Volver a escribir el…). js/desenlace.js -->
+                            <ZaDesenlace t-if="tarjeta" modo="'acciones'" casoId="props.casoId" tarjeta="tarjeta" alCambiar.bind="alCambiarDesenlace"/>
                             <button type="button" role="menuitem" class="o_za_menu_item o_za_menu_datos" t-on-click="() => this.verVista('datos')">
                                 <i class="fa fa-user-o" aria-hidden="true"/> Datos del cliente
                             </button>
@@ -368,6 +363,12 @@
                     </section>
                 </div>
             </section>
+
+            <!-- ═══ DESENLACE (js/desenlace.js, 2026-12-19) ═══ «En qué quedó» + la línea de ayuda + sus acciones. Cuando la
+                 cabecera tenga su menú «⋯»: aquí modo="'etiqueta'" y dentro de «⋯» <ZaDesenlace modo="'acciones'" …/>. -->
+            <!-- En el celular se esconde mientras se abre «Descartar» o «Devolver al asistente» (como las etiquetas de arriba). -->
+            <ZaDesenlace t-if="tarjeta and !(props.estrecha and (state.descartando or state.devolviendo))" modo="'etiqueta'" casoId="props.casoId"
+                         tarjeta="tarjeta" alCambiar.bind="alCambiarDesenlace"/>
 
             <!-- La franja del pedido (Pago › Bodega › Chofer): solo si ya mandó un comprobante o tiene una venta pagada. -->
             <ZaFranjaPedido t-if="tarjeta and hayFranja" t-key="'franja_' + (state.comprobantes ? state.comprobantes.length : 0)"

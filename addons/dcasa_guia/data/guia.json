@@ -5124,6 +5124,56 @@
    ]
   },
   {
+   "id": "zona-ataque-en-que-quedo",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Saber en qué quedó un cliente de la Zona de Ataque (compró, perdido o volver a escribir)",
+   "logras": "En la ficha de cada cliente de la Zona, debajo del nombre, ves en qué quedó: «✅ Compró», «🚚 En entrega», «📦 Entregado», «❌ Perdido» o «⏰ Volver a escribir el…», y la línea «¿Ya compró? No hagas nada, se cierra solo · ¿No quiere? Toca ⋯ › Perdido». Si el cliente ya compró y pagó, aunque fuera con otra vendedora o en la tienda, no hagas nada: el caso se cierra solo con «Compró», dice con qué venta y quién vendió, y las cotizaciones viejas sin pagar que esa compra reemplazó se cancelan con una nota (no se borran). Si no quiere, toca «❌ Perdido» y elige el motivo. Si te pidió que le escribas otro día, toca «⏰ Volver a escribir el…» y elige el día: desaparece de la lista hasta ese día y vuelve solo (o antes, si escribe). Con el filtro «Volver a escribir» ves los que dejaste para después.",
+   "nota": "«✅ Compró» a mano es solo para cuando ya pagó y el sistema todavía no lo ve: lo marca una persona y pide una nota; un agente de IA no puede. Cerrar el caso no cambia quién vendió ni las comisiones: la venta sigue siendo de la vendedora que la hizo. «En entrega» y «Entregado» salen solos de la bodega.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿En qué quedó este cliente de la Zona de Ataque?",
+   "palabras": [
+    "ya compro",
+    "compro",
+    "cerrar caso",
+    "que hago si ya compro",
+    "perdido",
+    "volver a escribir",
+    "escribirle otro dia",
+    "en entrega",
+    "entregado",
+    "en que quedo",
+    "zona de ataque",
+    "cotizacion vieja",
+    "reemplazada"
+   ]
+  },
+  {
+   "id": "conversaciones-en-que-quedo",
+   "categoria": "tienda",
+   "grupo": "Conversaciones",
+   "titulo": "Marcar en qué quedó una conversación (compró, perdido o volver a escribir)",
+   "logras": "En Conversaciones, en la ficha del cliente, está «En qué quedó»: «✅ Compró» se pone solo cuando el cliente paga una venta (y luego dice «🚚 En entrega» o «📦 Entregado»); «❌ Perdido» lo eliges tú con su motivo; «⏰ Volver a escribir el…» esconde la conversación de la lista hasta ese día (vuelve sola, o antes si el cliente escribe). En «Más filtros › En qué quedó» ves las que compraron, las perdidas, las que dejaste para después o las que no tienen nada marcado, y cada fila de la lista trae su etiqueta.",
+   "nota": "Si un cliente perdido vuelve a escribir, la marca se quita sola: volvió. «✅ Compró» a mano pide una nota y no lo puede marcar un agente de IA. Nada de esto cambia ventas, pagos ni comisiones.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
+   },
+   "palabras": [
+    "ya compro",
+    "compro",
+    "perdido",
+    "volver a escribir",
+    "escribirle otro dia",
+    "en que quedo",
+    "en entrega",
+    "entregado",
+    "conversaciones",
+    "filtro"
+   ]
+  },
+  {
    "id": "zona-ataque-libro",
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
