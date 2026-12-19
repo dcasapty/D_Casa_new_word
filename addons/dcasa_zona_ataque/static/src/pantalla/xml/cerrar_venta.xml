@@ -196,6 +196,36 @@
                     <li t-foreach="formasSinHabilitar" t-as="n" t-key="n.clave"><strong t-esc="n.nombre"/>: <t t-esc="n.motivo"/></li>
                 </ul>
 
+                <!-- El enlace de pago: el cliente paga el total en línea sin iniciar sesión, solo con sus datos completos -->
+                <div class="o_za_cv_enlace">
+                    <button type="button" class="o_za_btn o_za_cv_enlace_boton" t-att-disabled="!!state.ocupado or !ordenDePago" t-on-click="pedirEnlace">
+                        <i t-att-class="state.ocupado === 'enlace' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-link'" aria-hidden="true"/> Enlace de pago
+                    </button>
+                    <p t-if="!enlace" class="o_za_ayuda">El cliente paga el total con tarjeta (o Yappy) sin crear cuenta. Hace falta su nombre y apellidos, cédula, correo, dirección exacta y celular.</p>
+                    <div t-elif="!enlace.listo" class="o_za_cv_enlace_faltan" role="alert">
+                        <p><strong>Todavía no sale el enlace.</strong> Le falta a la ficha del cliente:</p>
+                        <ul>
+                            <li t-foreach="enlace.faltan" t-as="falta" t-key="falta_index" t-esc="falta"/>
+                        </ul>
+                        <button type="button" class="o_za_btn o_za_cv_enlace_completar" t-att-disabled="!!state.ocupado" t-on-click="completarDatos">
+                            <i class="fa fa-pencil" aria-hidden="true"/> Completar los datos
+                        </button>
+                    </div>
+                    <div t-else="" class="o_za_cv_enlace_listo" role="status">
+                        <p><i class="fa fa-check-circle" aria-hidden="true"/> Listo: con este enlace el cliente paga <strong t-esc="dolares(enlace.total)"/> sin iniciar sesión.</p>
+                        <input type="text" class="form-control o_za_cv_enlace_url" readonly="readonly" t-att-value="enlace.enlace" aria-label="Enlace de pago" t-on-focus="(ev) => ev.target.select()"/>
+                        <div class="o_za_cv_enlace_acciones">
+                            <button type="button" class="o_za_btn o_za_cv_enlace_copiar" t-on-click="copiarEnlace">
+                                <i t-att-class="state.copiado ? 'fa fa-check' : 'fa fa-clone'" aria-hidden="true"/>
+                                <t t-if="state.copiado">Copiado</t><t t-else="">Copiar</t>
+                            </button>
+                            <button type="button" class="o_za_btn o_za_primario o_za_cv_enlace_enviar" t-att-disabled="!!state.ocupado" t-on-click="enviarEnlace">
+                                <i t-att-class="state.ocupado === 'enlace:enviar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Enviar al cliente
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <t t-if="facturas.length">
                     <p class="o_za_etiqueta">Factura</p>
                     <div class="o_za_cv_facturas">

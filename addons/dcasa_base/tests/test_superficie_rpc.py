@@ -1356,6 +1356,11 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_pago'):
         ZONA_API + ' Escribe SOLO por el QR y con todos los frenos; solo con lo que ya existe (enlace del pedido, '
                    'Tilopay, Yappy, cuenta de la empresa): no inventa datos bancarios ni montos.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enlace_de_pago'):
+        ZONA_API + ' No manda nada: revisa que la ficha del cliente esté completa (nombre y apellidos, cédula, correo, '
+                   'dirección exacta y celular) y, solo así, deja ESA venta sin pagar lista para pagarse completa en '
+                   'línea y devuelve su enlace con el access_token. Solo ventas del cliente del caso, cobrables y sin '
+                   'pago; no inventa datos ni montos.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_factura'):
         ZONA_API + ' Escribe SOLO por el QR y con todos los frenos; solo facturas publicadas del cliente del caso.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_comprobante_a_caja'):
