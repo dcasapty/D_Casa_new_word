@@ -4947,6 +4947,47 @@
    ]
   },
   {
+   "id": "zona-ataque-envio-ubicacion",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Mandar a domicilio con la ubicación exacta del cliente (Zona de Ataque)",
+   "logras": "En la Zona de Ataque, en «🚚 Envío», arriba ves si el cliente ya nos dio su ubicación exacta. Si la tiene, sale «📍 Ubicación recibida» con su zona, sus indicaciones y los botones de Google Maps y Waze; tocas «Calcular con su ubicación» y ves el precio del envío (el mismo que le daría Juan para ese punto), y con «Agregar a la cotización» queda sumado y su ubicación pasa a ser la dirección de entrega para el chofer. Si no la tiene, tocas «Pedir ubicación al cliente»: le llega por el chat el mismo enlace del mapa que manda Juan (marca su casa, escribe el número de casa, quién recibe y un teléfono de respaldo, y toca «Sí, aquí es»). Mientras espera dice «Esperando su ubicación» y, cuando la marca, cambia solo a «📍 Ubicación recibida». Si el cliente te mandó un enlace de Google Maps o de Waze (o las coordenadas), tocas «¿Te la mandó por otro lado?», lo pegas y «Guardar».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "nota": "El enlace del mapa sirve una vez y vence en 24 horas. Sale por la Zona con sus frenos de siempre (pausa, «No contactar», el turno). Cuando el cliente lo marca, Juan no le escribe solo: lo ves tú en el panel y en el libro del caso. Si su punto queda lejos de los lugares de la tabla de envíos, ese envío se cotiza aparte.",
+   "palabras": [
+    "ubicacion exacta",
+    "pedir ubicacion al cliente",
+    "enlace del mapa",
+    "calcular con su ubicacion",
+    "google maps del cliente",
+    "waze del cliente",
+    "punto de entrega zona",
+    "direccion para el chofer"
+   ]
+  },
+  {
+   "id": "zona-ataque-envio-obligatorio",
+   "categoria": "vender",
+   "grupo": "Ajustes",
+   "titulo": "Exigir que cada venta diga cómo se entrega (envío o retiro obligatorio)",
+   "logras": "Antes de mandar el comprobante a Caja o de sacar el enlace de pago, la venta de la Zona tiene que decir cómo se entrega: «Retira en la tienda», «Sucursal de Ferguson» o a domicilio con su zona, el precio del envío y la ubicación exacta del cliente (la zona sola no basta). Si falta algo, «Cerrar venta» lo dice en palabras sencillas y, si falta la ubicación, trae el botón «📍 Ubicación y envío». En CRM › Configuración › Zona de Ataque › Ajustes, en «Envío o retiro obligatorio», Gerencia lo enciende o lo apaga para la Zona, para las vendedoras de tienda y para las cotizaciones de Juan.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "nota": "De fábrica viene encendido solo para la Zona; Ventas y Juan vienen apagados. Encendido para Ventas o Juan, sus ventas no se confirman sin decir cómo se entregan. Un pago en línea nunca se frena por esto, y las compras de la tienda web siguen con sus propias reglas.",
+   "palabras": [
+    "envio o retiro obligatorio",
+    "como se entrega",
+    "retira en la tienda",
+    "sucursal de ferguson",
+    "falta la ubicacion",
+    "no deja mandar el comprobante",
+    "ajustes de la zona entrega"
+   ]
+  },
+  {
    "id": "zona-ataque-entregas",
    "categoria": "vender",
    "grupo": "Hoy",

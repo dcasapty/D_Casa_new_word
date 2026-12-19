@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Envío o retiro obligatorio (2026-12-19): en su propia vista para no tocar la de los demás ajustes. -->
+    <record id="vista_za_ajustes_form_entrega" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.entrega</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form_avisos"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='aviso_venta_web']/.." position="after">
+                <group string="Envío o retiro obligatorio">
+                    <field name="envio_obligatorio_zona"/>
+                    <field name="envio_obligatorio_ventas"/>
+                    <field name="envio_obligatorio_juan"/>
+                    <div class="text-muted" colspan="2">Antes de cobrar, cada venta dice cómo se entrega: «Retira en la
+                        tienda», en una sucursal de Ferguson, o a domicilio con su zona, el precio del envío y la
+                        ubicación exacta del cliente (la zona sola no basta para el chofer). En la Zona viene encendido:
+                        sin eso no se manda el comprobante a Caja ni sale el enlace de pago. Ventas y Juan vienen
+                        apagados; al encenderlos, sus ventas no se confirman sin eso. Un pago en línea nunca se frena.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

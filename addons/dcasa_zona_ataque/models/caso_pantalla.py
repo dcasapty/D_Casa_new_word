@@ -118,8 +118,9 @@ class ZaCasoPantalla(models.Model):
         })
         if lineas:
             # Solo en el detalle (no en cada fila de la cola): si retira o si falta decir cómo se entrega.
-            datos.update({'retiro': self._za_es_retiro(orden),
-                          'como_se_entrega_falta': self._za_falta_como_se_entrega(orden)})
+            entrega = self._za_entrega_como_dict(orden)
+            datos.update({'retiro': self._za_es_retiro(orden), 'ferguson': bool(orden.carrier_id.dcasa_ferguson),
+                          'como_se_entrega_falta': bool(entrega['mensaje']), 'entrega': entrega})
             visibles = [lin for lin in orden.order_line if not lin.display_type][:MAX_LINEAS_DE_ORDEN]
             for fila, linea in zip(datos['lineas'], visibles, strict=True):
                 fila.update({

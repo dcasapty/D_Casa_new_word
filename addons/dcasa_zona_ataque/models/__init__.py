@@ -86,3 +86,10 @@ from . import resumen_caso
 # mantenimiento), las cotizaciones viejas reemplazadas por la compra, ❌ Perdido, ⏰ Volver a escribir el… y la API de
 # «⋯». Va al final: extiende la cola, la fila, el cierre con el pago y las herramientas de los agentes.
 from . import desenlace
+# Envío o retiro obligatorio (2026-12-19): retiro, sucursal de Ferguson o a domicilio con su zona, su precio y la
+# ubicación exacta; los interruptores de la Zona (encendido), Ventas y Juan (apagados). Va al final: lo usan la
+# cotización, el comprobante a Caja y el enlace de pago.
+from . import entrega_obligatoria
+# «🚚 Envío» con la ubicación exacta (2026-12-19): «Calcular con su ubicación», «Pedir ubicación al cliente» y pegar un
+# enlace de Google Maps. Va después de la caja (usa su calculadora).
+from . import envio_ubicacion

@@ -88,6 +88,8 @@ export class ZaStore {
         this.seleccionadoId = null;
         // El caso cuya ficha debe abrirse con «Descartar» ya desplegado (el botón de la tarjeta de la lista).
         this.descartarAlAbrir = null;
+        // «🚚 Envío» pedido desde «Cerrar venta» (falta la ubicación exacta): ``{casoId, vez}``; el detalle lo abre.
+        this.herramientaPedida = null;
         this.pestana = "clientes";
         this.panel = null;
         this.tick = 0;

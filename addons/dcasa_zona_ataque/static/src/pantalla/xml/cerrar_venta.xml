@@ -168,9 +168,22 @@
                     <button type="button" class="o_za_btn o_za_cv_retiro" t-att-disabled="!!state.ocupado or !hayLineas" t-att-aria-pressed="mia and mia.retiro ? 'true' : 'false'" t-on-click="() => this.retiraEnLaTienda()">
                         <i class="fa fa-shopping-bag" aria-hidden="true"/> Retira en la tienda
                     </button>
+                    <button type="button" class="o_za_btn o_za_cv_ferguson" t-att-disabled="!!state.ocupado or !hayLineas" t-att-aria-pressed="mia and mia.ferguson ? 'true' : 'false'" t-on-click="() => this.retiraEnFerguson()">
+                        <i class="fa fa-building-o" aria-hidden="true"/> Sucursal de Ferguson
+                    </button>
                 </div>
                 <p t-if="mia and mia.retiro" class="o_za_exito o_za_cv_es_retiro" role="status"><i class="fa fa-check" aria-hidden="true"/> Retira en la tienda: no lleva envío.</p>
-                <p t-elif="mia and mia.como_se_entrega_falta" class="o_za_ayuda o_za_cv_falta_como">Falta decir cómo se entrega: cotiza el envío o toca «Retira en la tienda». Sin eso no se puede mandar el comprobante a Caja.</p>
+                <p t-elif="mia and mia.ferguson" class="o_za_exito o_za_cv_es_ferguson" role="status"><i class="fa fa-check" aria-hidden="true"/> Lo retira en una sucursal de Ferguson (Ferguson no lo lleva a la casa).</p>
+                <p t-elif="entrega and entrega.opcion === 'domicilio' and !entrega.falta and entrega.punto_confirmado" class="o_za_exito o_za_cv_con_punto" role="status">
+                    <i class="fa fa-check" aria-hidden="true"/> A domicilio con su ubicación exacta<t t-if="entrega.zona_del_punto">: <t t-esc="entrega.zona_del_punto"/></t>.
+                </p>
+                <div t-if="entrega and entrega.mensaje" class="o_za_ayuda o_za_cv_falta_como" role="status">
+                    <p class="m-0"><span aria-hidden="true">⚠️</span> <t t-esc="entrega.mensaje"/> Sin eso no se manda el comprobante a Caja ni sale el enlace de pago.</p>
+                    <button t-if="entrega.falta === 'sin_punto' or entrega.falta === 'sin_envio'" type="button" class="o_za_btn o_za_cv_abrir_envio" t-on-click="abrirEnvio">
+                        <span aria-hidden="true">📍</span> Ubicación y envío
+                    </button>
+                </div>
+                <p t-elif="mia and mia.como_se_entrega_falta" class="o_za_ayuda o_za_cv_falta_como">Falta decir cómo se entrega: cotiza el envío, toca «Retira en la tienda» o «Sucursal de Ferguson». Sin eso no se puede mandar el comprobante a Caja.</p>
                 <div t-if="state.envio" class="o_za_cv_envio_resultado" t-att-class="state.envio.agregado ? 'o_agregado' : 'o_falta'" role="status">
                     <p t-if="textoDelEnvio" t-esc="textoDelEnvio"/>
                     <p t-elif="state.envio.estado" class="o_za_cv_envio_estado" t-esc="state.envio.estado"/>

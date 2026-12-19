@@ -519,6 +519,25 @@ export class ZaCerrarVenta extends Component {
         await this.guardar(lineasParaCotizar(this.grupos), { envio: { retiro: true } });
     }
 
+    /** «Sucursal de Ferguson» (2026-12-19): lo retira en una sucursal; lleva el flete de la tienda a Ferguson. */
+    async retiraEnFerguson() {
+        if (!this.hayLineas) {
+            this.state.error = "Primero agrega un producto a la cotización.";
+            return;
+        }
+        await this.guardar(lineasParaCotizar(this.grupos), { envio: { ferguson: true } });
+    }
+
+    /** Cómo se entrega la cotización y qué le falta (``entrega_obligatoria.py``), si el servidor lo dice. */
+    get entrega() {
+        return this.mia?.entrega || null;
+    }
+
+    /** «📍 Ubicación y envío»: abre «🚚 Envío» al lado del chat (pedir o pegar su ubicación, calcular con ella). */
+    abrirEnvio() {
+        this.za.herramientaPedida = { casoId: this.caso.id, id: "envio", vez: Date.now() };
+    }
+
     // ------------------------------------------------------------------
     // Mandar por el QR
     // ------------------------------------------------------------------

@@ -27,6 +27,8 @@
                         t-att-aria-expanded="props.herramienta === 'envio' ? 'true' : 'false'" title="Calcular el envío y mandarle el precio"
                         t-on-click="() => this.props.abrirHerramienta('envio')">
                     <span class="o_za_ch_emoji" aria-hidden="true">🚚</span> <span>Envío</span>
+                    <span t-if="props.tarjeta and props.tarjeta.ubicacion_entrega === 'recibida'" class="o_za_ch_marca o_za_ch_ubic_recibida" title="Ubicación recibida">📍</span>
+                    <span t-elif="props.tarjeta and props.tarjeta.ubicacion_entrega === 'pedida'" class="o_za_ch_marca o_za_ch_ubic_pedida" title="Esperando su ubicación">⏳</span>
                 </button>
                 <t t-slot="extras"/>
             </div>
@@ -177,7 +179,8 @@
         </section>
     </t>
 
-    <!-- «🚚 Envío»: la calculadora al lado del chat. Los precios los da el servidor. -->
+    <!-- «🚚 Envío»: la calculadora al lado del chat. Los precios los da el servidor. Arriba, la ubicación exacta del cliente
+         (2026-12-19): con su punto, «Calcular con su ubicación»; sin él, «Pedir ubicación al cliente» o pegar su enlace. -->
     <t t-name="dcasa_zona_ataque.PanelEnvio">
         <section class="o_za_herramienta o_za_panel_envio" aria-labelledby="o_za_panel_envio_titulo">
             <header class="o_za_herramienta_cabeza">
@@ -185,12 +188,56 @@
                 <button type="button" class="o_za_icono_boton" aria-label="Cerrar" t-on-click="props.cerrar"><i class="fa fa-times" aria-hidden="true"/></button>
             </header>
 
+            <!-- La ubicación exacta del cliente -->
+            <div t-if="ubic" class="o_za_envio_ubic" t-att-class="{ o_recibida: ubic.tiene_punto, o_pedida: !ubic.tiene_punto and ubic.estado === 'pedida' }"
+                 role="region" aria-label="Ubicación exacta del cliente">
+                <t t-if="ubic.tiene_punto">
+                    <p class="o_za_envio_ubic_estado"><span aria-hidden="true">📍</span> <strong>Ubicación recibida</strong></p>
+                    <p class="o_za_envio_ubic_zona" t-esc="ubic.zona or 'Fuera de los lugares de la tabla'"/>
+                    <p class="o_za_ayuda o_za_envio_ubic_detalle"><t t-esc="ubic.origen"/><t t-if="ubic.referencia"> · 🏠 <t t-esc="ubic.referencia"/></t><t t-if="ubic.recibe"> · Recibe: <t t-esc="ubic.recibe"/></t></p>
+                    <p t-if="!ubic.confiable" class="o_za_aviso_envio" role="status">El punto es aproximado: pídele que lo marque en el mapa para que el chofer llegue directo.</p>
+                    <div t-if="ubic.enlaces" class="o_za_envio_ubic_mapas">
+                        <a class="o_za_ch_enlace" t-att-href="ubic.enlaces.google" target="_blank" rel="noopener noreferrer"><i class="fa fa-map-marker" aria-hidden="true"/> Google Maps</a>
+                        <a class="o_za_ch_enlace" t-att-href="ubic.enlaces.waze" target="_blank" rel="noopener noreferrer"><i class="fa fa-location-arrow" aria-hidden="true"/> Waze</a>
+                    </div>
+                    <button type="button" class="o_za_btn o_za_primario o_za_envio_con_ubicacion" t-att-disabled="!!state.ocupado or !ubic.lugar_id" t-on-click="calcularConUbicacion">
+                        <i t-att-class="state.ocupado === 'calcular' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-crosshairs'" aria-hidden="true"/> Calcular con su ubicación
+                    </button>
+                    <p t-if="!ubic.lugar_id" class="o_za_ayuda">Su punto queda lejos de los lugares de la tabla: ese envío se cotiza aparte.</p>
+                </t>
+                <t t-else="">
+                    <p class="o_za_envio_ubic_estado"><span aria-hidden="true">📍</span> <strong t-if="ubic.estado === 'pedida'">Esperando su ubicación</strong><strong t-else="">Sin su ubicación exacta</strong></p>
+                    <p class="o_za_ayuda" t-if="ubic.estado === 'pedida'">Ya le mandaste el enlace del mapa: cuando marque su casa sale aquí «Ubicación recibida».</p>
+                    <p class="o_za_ayuda" t-else="">Para mandarlo a domicilio la zona sola no basta: el chofer necesita su punto exacto.</p>
+                </t>
+                <div class="o_za_envio_ubic_acciones">
+                    <button type="button" class="o_za_btn o_za_envio_pedir_ubicacion" t-att-class="{ o_za_primario: !ubic.tiene_punto and ubic.estado !== 'pedida' }"
+                            t-att-disabled="!props.puedeEscribir or !!state.ocupado" t-on-click="pedirUbicacion">
+                        <i t-att-class="state.ocupado === 'pedir' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/>
+                        <t t-if="ubic.tiene_punto or ubic.estado === 'pedida'"> Volver a pedir ubicación</t><t t-else=""> Pedir ubicación al cliente</t>
+                    </button>
+                    <button type="button" class="o_za_ch_enlace o_za_envio_pegar" t-att-aria-expanded="state.pegar ? 'true' : 'false'" t-on-click="alternarPegar">¿Te la mandó por otro lado?</button>
+                </div>
+                <div t-if="state.pegar" class="o_za_envio_pegado">
+                    <label for="o_za_envio_pegado" class="o_za_etiqueta">Enlace de Google Maps o Waze, o coordenadas</label>
+                    <div class="o_za_envio_pegado_fila">
+                        <input id="o_za_envio_pegado" class="form-control" type="text" autocomplete="off" spellcheck="false" maxlength="2000"
+                               placeholder="https://maps.app.goo.gl/… o 8.8812, -79.7833" t-att-value="state.pegado" t-on-input="alEscribirPegado"/>
+                        <button type="button" class="o_za_btn o_za_envio_guardar_pegado" t-att-disabled="!!state.ocupado" t-on-click="guardarPegado">
+                            <i t-att-class="state.ocupado === 'pegar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-check'" aria-hidden="true"/> Guardar
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <p t-if="faltaEntrega" class="o_za_aviso_envio o_za_envio_falta" role="status"><t t-esc="faltaEntrega"/></p>
+
             <t t-if="!state.elegido">
                 <label for="o_za_envio_q" class="o_za_etiqueta">¿A dónde va el envío?</label>
                 <input id="o_za_envio_q" class="form-control o_za_envio_q" type="search" autocomplete="off" spellcheck="false"
                        placeholder="Barrio, PH o «cerca del hospital de Chorrera»" t-ref="buscador" t-att-value="state.q" t-on-input="alEscribir"/>
                 <p t-if="tarifa and !tarifa.aprobada" class="o_za_aviso_envio" role="status">Tarifa en revisión: Gerencia todavía no la aprueba, no hay precios para el cliente.</p>
                 <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
+                <p t-if="state.exito" class="o_za_exito" role="status"><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.exito"/></p>
                 <p t-if="state.buscando" class="o_za_ayuda" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando…</p>
                 <ul class="o_za_herramienta_lista">
                     <li t-foreach="lugares" t-as="l" t-key="l.id">
@@ -219,6 +266,7 @@
                 <p t-if="state.cargando" class="o_za_ayuda" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Calculando…</p>
                 <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
                 <div t-if="state.precio" class="o_za_envio_tarjeta">
+                    <p t-if="state.conUbicacion" class="o_za_envio_con_su_punto"><span aria-hidden="true">📍</span> Con su ubicación exacta<t t-if="ubic and ubic.zona">: <t t-esc="ubic.zona"/></t></p>
                     <h4 t-esc="state.precio.lugar"/>
                     <t t-if="state.precio.con_precio">
                         <p class="o_za_envio_total"><t t-esc="state.precio.total_con_itbms_texto"/>
@@ -238,6 +286,7 @@
                             </button>
                         </div>
                         <p t-if="!state.precio.puede_agregar" class="o_za_ayuda">Para sumarlo a la cotización, ármala primero en «Cerrar venta».</p>
+                        <p t-elif="state.conUbicacion" class="o_za_ayuda">Al agregarlo, su ubicación queda como la dirección de entrega: el chofer la abre en Waze o Google Maps.</p>
                     </t>
                     <p t-else="" class="o_za_aviso_envio">Este envío no tiene precio en la tabla<t t-if="state.precio.frase"> (<t t-esc="state.precio.frase"/>)</t>: se cotiza aparte.</p>
                 </div>

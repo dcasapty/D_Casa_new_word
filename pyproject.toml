@@ -36,4 +36,5 @@ section-order = ["future", "standard-library", "third-party", "first-party", "lo
 "addons/dcasa_zona_ataque/tests/test_comprobante_navegador.py" = ["E501"]  # JavaScript del navegador embebido en texto
 "addons/dcasa_zona_ataque/tests/test_puesta_en_marcha_navegador.py" = ["E501"]  # JavaScript del navegador embebido en texto
 "addons/dcasa_zona_ataque/tests/test_caja_herramientas_navegador.py" = ["E501"]  # JavaScript del navegador embebido en texto
+"addons/dcasa_zona_ataque/tests/test_envio_ubicacion_navegador.py" = ["E501"]  # JavaScript del navegador embebido en texto
 "addons/dcasa_zona_ataque/tests/test_primeros_hoy_navegador.py" = ["E501"]  # JavaScript del navegador embebido en texto

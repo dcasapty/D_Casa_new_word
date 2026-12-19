@@ -302,6 +302,14 @@ export class ZaDetalle extends Component {
                 this.state.errorAccion = null;
             }
         }, () => [this.za.descartarAlAbrir]);
+        // «📍 Ubicación y envío» desde «Cerrar venta»: abre «🚚 Envío» al lado del chat (2026-12-19).
+        useEffect(() => {
+            const pedida = this.za.herramientaPedida;
+            if (pedida && pedida.casoId === this.props.casoId) {
+                this.za.herramientaPedida = null;
+                this.abrirHerramienta(pedida.id, { abrir: true });
+            }
+        }, () => [this.za.herramientaPedida]);
         // Cada vez que la cola se refresca, el chat y la ficha también (sin spinner, sin saltos).
         useEffect(() => {
             if (this.state.tarjeta) {

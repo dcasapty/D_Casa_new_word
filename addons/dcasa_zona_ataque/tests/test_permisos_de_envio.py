@@ -111,8 +111,10 @@ class TestLosCamposDeLaZonaNoSeEscribenPorRpc(FrenosCase):
         self.Caso.with_user(self.persona).za_enviar(caso.id, SALUDO)
         orden = self.cotizacion(partner, lead)
         mensaje = self.Mensaje.sudo().search([('conversacion_id', '=', caso.conversacion_id.id)], limit=1)
+        # El enlace del mapa que pide la Zona (2026-12-19, ``envio_ubicacion.py``): lleva ``dcasa_za_caso_id``.
+        enlace, _url = self.env['dcasa.ubicacion.enlace'].sudo()._crear(partner)
         return {'crm.lead': lead, 'res.partner': partner, 'dcasa.conversacion': conv, 'dcasa.mensaje': mensaje,
-                'sale.order': orden}
+                'sale.order': orden, 'dcasa.ubicacion.enlace': enlace}
 
     def valor_de_prueba(self, campo):
         if campo.type == 'boolean':

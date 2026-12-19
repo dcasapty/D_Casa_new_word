@@ -1690,3 +1690,50 @@ el teléfono se desliza de lado). Archivos: `models/franja_pedido.py`, `static/s
 - **Pendiente (P1):** «Reprogramar» desde la franja (hoy: Envíos › Tablero de entregas); volver a mandar al chofer algo
   que **ya volvió a bodega** (lo devuelto no mueve inventario solo y no hay una acción que lo rearme: se hace a mano en
   Envíos); sacar el botón redondo «Mandar al chofer» de la cabeza de la ficha (lo lleva la tanda de la cabeza, al «⋯»).
+
+## Envío o retiro obligatorio y «🚚 Envío» con la ubicación exacta (2026-12-19, rama `claude/za-envio-ubicacion`)
+
+Aprobado por el dueño (puntos 2 y 3 del plan «del pago al chofer»). El caso real: **S04143**, entrega directa a domicilio
+en La Chorrera (ni Ferguson ni Uno Express) con el punto que la clienta compartió en el chat. «No es suficiente con la
+zona… ese punto exacto deberíamos poderlo convertir en la dirección o en la ruta para el chofer.»
+
+### Envío o retiro obligatorio (`models/entrega_obligatoria.py`; extiende lo de PR #169)
+
+- Una venta **dice cómo se entrega** con una de tres: **«Retira en la tienda»**, **«Sucursal de Ferguson»** (el método de
+  la opción B de la tienda web, `dcasa_ferguson`, con el flete de Ajustes › Sitio web; no con colchones ni a Darién) o
+  **a domicilio con su zona, el precio del envío Y la ubicación exacta confirmada** (`_dcasa_ubic_confiable`: GPS de
+  100 m o menos, pin, chat o enlace de mapa; no escrita ni buscada sin confirmar). La zona sola no basta.
+- **Interruptores** en CRM › Configuración › Zona de Ataque › Ajustes › «Envío o retiro obligatorio»:
+  `envio_obligatorio_zona` (**encendido** de fábrica), `envio_obligatorio_ventas` y `envio_obligatorio_juan`
+  (**apagados**; el dueño: «el día de mañana vamos a habilitarle todo esto a las vendedoras»).
+- **Dónde frena:** en la Zona, las dos puertas por donde su venta se confirma y se factura: **el comprobante a Caja**
+  (`za_enviar_comprobante_a_caja`) y **el enlace de pago** (`za_enlace_de_pago`, sale en la lista de lo que falta). Ventas
+  y Juan (encendidos): `sale.order.action_confirm` de una venta de origen «Vendedora» o «Chatbot».
+- **Nunca frena:** un pedido con un pago en marcha o hecho (la pasarela confirma después de cobrar), las compras de la
+  tienda web (tienen su paso de entrega, `dcasa_ubicacion/models/flete.py`) ni, como en #169, nada si no existe un método
+  de «Retiro en tienda». Con el interruptor apagado, todo sigue como antes.
+- **«Cerrar venta»** dice en palabras sencillas qué falta («…va a domicilio a Costa Inventada, pero falta la ubicación
+  exacta del cliente…») y, si falta la ubicación o el envío, trae **«📍 Ubicación y envío»** (abre «🚚 Envío»). Botón nuevo
+  **«Sucursal de Ferguson»** junto a «Retira en la tienda» (`za_cotizar(envio={'ferguson': True})`).
+
+### «🚚 Envío» con la ubicación exacta (`models/envio_ubicacion.py`)
+
+- Arriba del buscador, el estado del punto del cliente: **«📍 Ubicación recibida»** (zona, origen, indicaciones, quién
+  recibe y los botones de Google Maps y Waze), **«Esperando su ubicación»** o **«Sin su ubicación exacta»**. El chip
+  «🚚 Envío» lleva 📍 (recibida) o ⏳ (pedida) (`za_tarjeta › ubicacion_entrega`).
+- **«Calcular con su ubicación»** (`za_envio_con_ubicacion`): el precio del lugar de la tabla de SU punto
+  (`dcasa_ubic_lugar_id`, el más cercano a 3 km), con la misma tarjeta del motor que usa Juan en `cotizar_envio` sin lugar.
+  **«Agregar a la cotización»** (`za_envio_agregar_con_ubicacion`) lo suma (con su promoción) y pone esa ficha como la
+  dirección de entrega de la cotización: el chofer recibe el punto, Waze y Google Maps.
+- **«Pedir ubicación al cliente»** (`za_pedir_ubicacion`): el MISMO enlace de un solo uso de Juan (`/u/<secreto>`, 24 h,
+  con número de casa, quién recibe y teléfono de respaldo) y la misma frase de tres pasos, por el camino de la Zona
+  (`_za_mandar`: oficial con ventana abierta o QR, con todos los frenos). El enlace queda amarrado al caso
+  (`dcasa.ubicacion.enlace.dcasa_za_caso_id`) y **no** a la conversación: al marcarlo Juan no le escribe solo al cliente de
+  la Zona; queda en el libro «📍 Ubicación recibida» y el panel cambia solo (mira cada 15 s mientras espera). Un doble clic
+  en menos de 60 s no manda otro enlace.
+- **«¿Te la mandó por otro lado?»** (`za_poner_ubicacion`): pegar un enlace de Google Maps, Waze o Apple Maps (los cortos
+  `maps.app.goo.gl` se siguen solo hacia Google) o «8.88, -79.78»; queda confirmado por quien lo pega.
+- **A qué ficha va:** la dirección de entrega de la cotización de la Zona, el cliente del caso o los de sus chats (un
+  duplicado del chat oficial), la que tenga el punto más reciente.
+- **Lo que no se hizo:** el enlace `/u/` no pide PIN (el PIN es de «Mi cuenta»); no se tocó la entrega al chofer, la nota
+  de entrega, el tablero de entregas ni «Mi cuenta» (los lleva otro agente). Capturas: `docs/capturas/za_envio_ubicacion_*.png`.

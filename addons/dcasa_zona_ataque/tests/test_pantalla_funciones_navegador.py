@@ -121,9 +121,15 @@ class FuncionesCase(PantallaCase):
         return self.env['sale.order'].sudo().search([('dcasa_za_caso_id', '=', caso.id)], order='id desc', limit=1)
 
     def cotizada(self, caso, *productos):
+        """La cotización de la Zona; retira en la tienda si hay ese método (como ``CierreCase.cotizada``): sin decir
+        cómo se entrega no va el comprobante a Caja ni sale el enlace de pago (2026-12-18 y 2026-12-19)."""
         datos = self.Caso.with_user(self.persona).za_cotizar(
             caso.id, [{'producto_id': p.id, 'cantidad': 1} for p in (productos or (self.cama,))])
-        return self.env['sale.order'].browse(datos['id'])
+        orden = self.env['sale.order'].browse(datos['id'])
+        retiro = self.Caso._za_metodo_retiro()
+        if retiro:
+            orden.sudo().carrier_id = retiro
+        return orden
 
     def confirmada_y_facturada(self, orden):
         orden.sudo().action_confirm()
