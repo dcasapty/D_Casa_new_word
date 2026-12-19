@@ -294,14 +294,20 @@ class TestGoogleSinFreno(GoogleHttp, HttpCase):
         self.assertIn(respuesta.status_code, (302, 303))
         self.assertTrue(self.sesion_abierta())
 
-    def test_en_el_checkout_google_es_el_boton_principal_de_ya_tienes_cuenta(self):
+    def test_en_el_checkout_google_va_arriba_y_fuera_del_formulario_de_la_direccion(self):
         self._carrito()
-        caja = re.search(r'class="o_address_signin.*?</div>', self.url_open('/shop/address').text, re.S).group(0)
-        self.assertLess(caja.index('/mi-cuenta/google/entrar'), caja.index('Entra a tu cuenta'))
-        self.assertIn('class="o_dcasa_gbtn o_dcasa_gbtn_compacto"', caja, 'El botón de Google, con su marca')
-        self.assertIn('fill="#4285F4"', caja, 'La G oficial')
+        pagina = self.url_open('/shop/address').text
+        google = pagina.index('/mi-cuenta/google/entrar')
+        formulario = pagina.index('name="address_form"')
+        self.assertLess(google, formulario, 'Antes del formulario de la dirección')
+        self.assertNotIn('<form', pagina[pagina.index('<form', google) + 5:formulario], 'Sin formularios anidados')
+        self.assertIn('class="o_dcasa_gbtn"', pagina)
+        self.assertIn('fill="#4285F4"', pagina, 'La G oficial')
+        caja = re.search(r'class="o_address_signin.*?</div>', pagina, re.S).group(0)
+        self.assertNotIn('/mi-cuenta/google/entrar', caja)
         self.assertRegex(caja, r'class="btn btn-link[^"]*"[^>]*>Entra a tu cuenta')
         self.proveedor.write({'enabled': False})
-        caja = re.search(r'class="o_address_signin.*?</div>', self.url_open('/shop/address').text, re.S).group(0)
-        self.assertNotIn('/mi-cuenta/google/entrar', caja)
+        pagina = self.url_open('/shop/address').text
+        self.assertNotIn('/mi-cuenta/google/entrar', pagina)
+        caja = re.search(r'class="o_address_signin.*?</div>', pagina, re.S).group(0)
         self.assertRegex(caja, r'class="btn btn-primary ms-2"[^>]*>Entra a tu cuenta')

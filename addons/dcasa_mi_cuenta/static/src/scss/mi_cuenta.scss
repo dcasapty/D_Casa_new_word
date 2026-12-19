@@ -1364,13 +1364,17 @@ $mc-estrella-vacia: #D5D0C4;
 // ---------------------------------------------------------------------------
 
 .o_dcasa_mc:has(.o_dcasa_mc_entrar_google) {
+    // El título de la cabecera guarda su lugar (la foto conserva su alto) pero no se ve: lo lee el lector de pantalla.
+    .o_dcasa_cabecera_pagina {
+        min-height: 20rem;
+
+        @media (min-width: $mc-escritorio) {
+            min-height: 26rem;
+        }
+    }
+
     .o_dcasa_cabecera_pagina .o_dcasa_hero_texto {
-        position: absolute !important;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
+        opacity: 0;
     }
 }
 
@@ -1378,10 +1382,10 @@ $mc-estrella-vacia: #D5D0C4;
     position: relative;
     z-index: 2;
     max-width: 34rem;
-    margin: -7rem auto 0;
+    margin: -9rem auto 0;
 
     @media (min-width: $mc-escritorio) {
-        margin-top: -12rem;
+        margin-top: -14rem;
     }
 }
 
@@ -1604,6 +1608,10 @@ $mc-estrella-vacia: #D5D0C4;
 .o_dcasa_mc_google_primero {
     border-color: $mc-azul;
 
+    strong {
+        overflow-wrap: anywhere;   // un correo largo no se sale de la tarjeta a 390 px
+    }
+
     .o_dcasa_mc_btn_google {
         min-height: 3.25rem;
         font-weight: 600;
@@ -1622,4 +1630,23 @@ $mc-estrella-vacia: #D5D0C4;
         font-weight: 600;
         font-size: 1.0625rem;
     }
+}
+
+// El checkout sin cuenta con Google encendido: el botón de Google arriba del formulario, a lo ancho.
+.o_dcasa_google_checkout_fila {
+    max-width: 34rem;
+
+    .o_dcasa_gbtn {
+        min-height: 3.25rem;
+    }
+
+    .o_dcasa_google_checkout_nota {
+        color: $mc-gris;
+        font-size: .9375rem;
+        margin: .5rem 0 0;
+    }
+}
+
+.o_dcasa_gbtn_compacto {
+    white-space: nowrap;
 }

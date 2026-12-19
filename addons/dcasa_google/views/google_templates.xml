@@ -93,17 +93,21 @@
         </form>
     </template>
 
-    <!-- El recuadro «¿Ya tienes cuenta?» del checkout: con Google encendido, «Entrar con Google» es el botón principal
-         (azul) y «Entra a tu cuenta» (celular y PIN, correo) queda como enlace al lado. -->
+    <!-- El checkout sin cuenta con Google encendido: «Entrar con Google» a lo ancho ARRIBA del formulario de la dirección
+         (fuera de él: un formulario dentro de otro el navegador lo borra y el botón mandaba la dirección), y «Entra a tu
+         cuenta» (celular y PIN, correo) del recuadro «¿Ya tienes cuenta?» queda como enlace. -->
     <template id="checkout_google_cuenta" inherit_id="website_sale.address" priority="30"
               name="Google: entrar desde el checkout">
-        <xpath expr="//div[hasclass('o_address_signin')]/a" position="before">
-            <t t-set="dcasa_google_listo" t-value="request.env['dcasa.google']._estado_de_la_sesion()['listo']"/>
-            <t t-if="dcasa_google_listo" t-call="dcasa_google.boton_google">
-                <t t-set="volver" t-value="'/shop/checkout'"/>
-                <t t-set="clase_form" t-value="'d-inline-block ms-2 o_dcasa_google_checkout'"/>
-                <t t-set="clase_boton" t-value="'o_dcasa_gbtn o_dcasa_gbtn_compacto'"/>
-            </t>
+        <xpath expr="//form[@name='address_form']" position="before">
+            <t t-set="dcasa_google_listo" t-value="is_anonymous_cart and request.env['dcasa.google']._estado_de_la_sesion()['listo']"/>
+            <div t-if="dcasa_google_listo" class="o_dcasa_google_checkout_fila mb-3">
+                <t t-call="dcasa_google.boton_google">
+                    <t t-set="volver" t-value="'/shop/checkout'"/>
+                    <t t-set="clase_form" t-value="'o_dcasa_google_checkout'"/>
+                    <t t-set="clase_boton" t-value="'o_dcasa_gbtn'"/>
+                </t>
+                <p class="o_dcasa_google_checkout_nota">Entra con Google y sigue tu compra, o llena tus datos aquí abajo.</p>
+            </div>
         </xpath>
         <xpath expr="//div[hasclass('o_address_signin')]/a" position="attributes">
             <attribute name="class"/>
