@@ -110,7 +110,7 @@ class TestLaFichaParaCerrarVenta(CierreCase):
         ajena = self.confirmada(self.cotizacion(partner, lead))
         self.assertNotIn(ajena.id, [o['id'] for o in self.ficha(caso)['ordenes']],
                          'confirmada pero sin pagar: no hay nada que cerrar')
-        self.cobra_caja(self.facturada(ajena))
+        self.cobra_caja_sin_que_la_zona_lo_vea(self.facturada(ajena))
         fila = next(o for o in self.ficha(caso)['ordenes'] if o['id'] == ajena.id)
         self.assertEqual((fila['pago_confirmado'], fila['cerrada'], fila['de_la_zona']), (True, False, False))
         self.za.za_cerrar_venta(caso.id, ajena.id)
@@ -122,7 +122,7 @@ class TestLaFichaParaCerrarVenta(CierreCase):
     def test_una_venta_pagada_antes_de_entrar_a_la_zona_no_se_ofrece(self):
         partner, _c, lead, caso = self.caso_de_persona()
         vieja = self.confirmada(self.cotizacion(partner, lead))
-        self.cobra_caja(self.facturada(vieja))
+        self.cobra_caja_sin_que_la_zona_lo_vea(self.facturada(vieja))
         vieja.date_order = caso.pasado_en.replace(year=caso.pasado_en.year - 1)
         self.assertNotIn(vieja.id, [o['id'] for o in self.ficha(caso)['ordenes']])
 

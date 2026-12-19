@@ -166,6 +166,16 @@ class ZaCasoCierre(models.Model):
         orden = orden.sudo()
         return orden.partner_id.commercial_partner_id == self.sudo().partner_id.commercial_partner_id
 
+    @api.model
+    def _za_caso_abierto_del_cliente(self, orden):
+        """El caso ABIERTO de la Zona del cliente de ``orden`` (su ficha o su empresa), el más reciente; vacío si no
+        tiene. Para darle a la Zona la venta que el cliente paga mientras la Zona lo atiende."""
+        cliente = orden.sudo().partner_id.commercial_partner_id
+        if not cliente:
+            return self.browse()
+        return self.sudo().search([('abierto', '=', True), ('partner_id', 'child_of', cliente.id)],
+                                  order='pasado_en desc, id desc', limit=1)
+
     # ------------------------------------------------------------------
     # EL GANCHO
     # ------------------------------------------------------------------

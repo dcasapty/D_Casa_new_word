@@ -378,8 +378,8 @@ class TestQuienVeQueResultados(MedicionCase):
 
     def test_la_forma_de_la_pestana_de_la_persona(self):
         mios = self.Caso.with_user(self.persona).za_mis_resultados(7)
-        self.assertEqual(set(mios), {'es_persona', 'periodo', 'generado_en', 'persona', 'estrellas', 'embudo', 'ventas',
-                                     'comision', 'esfuerzo', 'cotizaciones_zona'})
+        self.assertEqual(set(mios), {'es_persona', 'de_todas', 'periodo', 'generado_en', 'persona', 'estrellas',
+                                     'embudo', 'ventas', 'comision', 'esfuerzo', 'cotizaciones_zona'})
         self.assertEqual(set(mios['estrellas']), {'vendido', 'tasa_cierre', 'recuperado'})
         self.assertEqual(set(mios['comision']), {'devengado', 'pagado', 'pendiente', 'hoy', 'mes', 'reglas'})
         self.assertEqual(mios['periodo']['dias'], 7)
@@ -395,11 +395,17 @@ class TestQuienVeQueResultados(MedicionCase):
         with self.assertRaises(AccessError):
             self.Caso.with_user(self.interno).za_mis_resultados()
 
-    def test_gerencia_que_no_es_persona_recibe_la_forma_en_cero(self):
+    def test_gerencia_que_no_es_persona_ve_las_cifras_de_toda_la_zona(self):
+        """Pedido del dueño (2026-12-18): un administrador o Gerencia ve en esa misma pestaña las cifras de todas."""
         mios = self.Caso.with_user(self.gerente).za_mis_resultados()
         self.assertFalse(mios['es_persona'])
-        self.assertEqual((mios['estrellas']['vendido']['monto'], mios['ventas'], mios['comision']['pendiente']),
-                         (0.0, [], 0.0))
+        self.assertTrue(mios['de_todas'])
+        self.assertEqual(mios['estrellas']['vendido']['monto'], 400.0, 'las ventas de Pamela y de Pilar')
+        self.assertEqual(sorted(f['cliente']['nombre'] for f in mios['ventas']), ['Clienta de Pamela',
+                                                                                 'Clienta de Pilar'])
+        self.assertEqual(mios['comision']['pendiente'], 20.0)
+        persona = self.Caso.with_user(self.persona).za_mis_resultados()
+        self.assertFalse(persona['de_todas'], 'la persona sigue viendo solo lo suyo')
 
     def test_dias_invalidos(self):
         za = self.Caso.with_user(self.persona)

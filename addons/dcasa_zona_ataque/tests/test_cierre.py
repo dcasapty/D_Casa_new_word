@@ -189,15 +189,35 @@ class TestUnErrorDelCierreNoRompeElPago(CierreDeVentaCase):
         self.assertEqual(self.estado(caso), 'cerrado')
         self.assertTrue(caso.entrega_id)
 
-    def test_una_venta_que_no_es_de_la_zona_no_pasa_por_aqui(self):
+    def test_la_venta_de_otra_vendedora_pagada_con_el_caso_abierto_tambien_es_de_la_zona(self):
+        """Regla del dueño (2026-12-18, caso real: la cotización la armó Juan a nombre de un vendedor y Caja cobró
+        directo en la factura): si el cliente tiene su caso abierto en la Zona, la venta pagada cuenta para la Zona y
+        el caso se cierra solo. La vendedora dueña de la venta la conserva."""
         partner, _conv, lead, caso = self.caso_de_persona()
+        ajena = self.confirmada(self.cotizacion(partner, lead))
+        duena = ajena.user_id
+        self.cobra_caja(self.facturada(ajena))
+        self.assertEqual(self.estado(caso), 'cerrado')
+        self.assertEqual(ajena.dcasa_za_caso_id, caso)
+        self.assertTrue(ajena.dcasa_za_cerrada_en)
+        self.assertEqual(ajena.user_id, duena, 'la venta que ya era de otra vendedora sigue siendo suya')
+        compro = self.Ruta.search([('caso_id', '=', caso.id), ('hito', '=', 'compro')])
+        self.assertEqual(compro.orden_id, ajena)
+
+    def test_sin_caso_abierto_o_pagada_antes_del_pase_no_pasa_por_aqui(self):
+        partner, _conv, lead, caso = self.caso_de_persona()
+        caso._terminar('perdido', motivo='otro')
         ajena = self.confirmada(self.cotizacion(partner, lead))
         factura = self.facturada(ajena)
         with patch.object(type(caso), '_al_cerrarse_la_venta') as gancho:
             self.cobra_caja(factura)
-        self.assertFalse(gancho.called)
-        self.assertEqual(self.estado(caso), 'nuevo')
-        self.assertFalse(ajena.dcasa_za_cerrada_en)
+        self.assertFalse(gancho.called, 'un caso descartado no se queda con la venta')
+        self.assertFalse(ajena.dcasa_za_caso_id)
+        otro, _c, otro_lead, otro_caso = self.caso_de_persona('Cliente De Antes', '61030010')
+        vieja = self.confirmada(self.cotizacion(otro, otro_lead))
+        self.cobra_caja(self.facturada(vieja), fecha=fields.Date.today() - timedelta(days=2))
+        self.assertEqual(self.estado(otro_caso), 'nuevo', 'un cobro de antes del pase no es mérito de la Zona')
+        self.assertFalse(vieja.dcasa_za_caso_id)
 
     def test_sin_vendedoras_el_caso_se_cierra_y_se_le_avisa_a_gerencia(self):
         avisos = self.telegram(self.gerente)
@@ -247,13 +267,14 @@ class TestCerrarLaVentaAMano(CierreDeVentaCase):
 
     def test_devuelve_la_venta_cuando_ya_tiene_un_pago_que_no_paso_por_la_zona(self):
         partner, _conv, lead, caso = self.caso_de_persona()
-        ajena = self.confirmada(self.cotizacion(partner, lead))   # la hizo una vendedora: no es de la Zona
-        self.cobra_caja(self.facturada(ajena))
+        ajena = self.confirmada(self.cotizacion(partner, lead))   # la hizo una vendedora: no pasó por la Zona
+        with patch.object(type(self.Caso), '_za_caso_abierto_del_cliente', return_value=self.Caso.browse()):
+            self.cobra_caja(self.facturada(ajena))   # (como antes de la regla automática: no se enteró)
         self.assertEqual(self.estado(caso), 'nuevo')
         resultado = self.za.za_cerrar_venta(caso.id, ajena.id)
         self.assertEqual((resultado['ya_estaba'], resultado['cerrado']), (False, True))
         self.assertEqual(resultado['entrega']['id'], caso.entrega_id.id)
-        self.assertEqual((ajena.dcasa_za_caso_id, ajena.user_id), (caso, caso.entrega_id))
+        self.assertEqual(ajena.dcasa_za_caso_id, caso)
         self.assertEqual(resultado['caso']['etapa'], 'cerrado')
         self.assertTrue(self.za.za_cerrar_venta(caso.id, ajena.id)['ya_estaba'])
 
@@ -265,7 +286,8 @@ class TestCerrarLaVentaAMano(CierreDeVentaCase):
             partner, _conv, lead, caso = self.caso_de_persona('Cliente De Noche', '61030009')
             ajena = self.confirmada(self.cotizacion(partner, lead))
             self.cobra_caja(self.facturada(ajena), fecha=date(2026, 12, 7))
-            self.assertTrue(self.za.za_cerrar_venta(caso.id, ajena.id)['cerrado'])
+            self.assertEqual(ajena.dcasa_za_caso_id, caso, 'el cobro de esa noche ya la hizo de la Zona solo')
+            self.assertEqual(self.estado(caso), 'cerrado')
             # Un cobro del día anterior (en Panamá) sigue sin ser de la Zona.
             otro, _c, otro_lead, otro_caso = self.caso_de_persona('Cliente De Antes', '61030010')
             vieja = self.confirmada(self.cotizacion(otro, otro_lead))

@@ -141,6 +141,30 @@ class TestLosTreintaDias(MedicionCase):
         self.factura(partner, cobro=dia(40))   # 15 días después del seguimiento de Juan
         self.assertEqual(len(ventas_de(caso)), 1)
 
+    def test_lo_que_la_persona_contesta_por_el_oficial_tambien_es_de_la_zona(self):
+        """Decisión del dueño (2026-12-18): el cliente volvió por el WhatsApp oficial y la persona de la Zona le cerró
+        la venta ahí. Si la Zona intervino, la Zona cobra; lo que dice Juan por el oficial no cuenta."""
+        partner, conv, _l, caso = self.caso_nuevo('Oficial Zona', '61100031')
+        self.Mensaje.create({
+            'conversacion_id': conv.id, 'id_mensaje': 'za.oficial.juan', 'direccion': 'saliente', 'autor': 'bot',
+            'tipo': 'mensaje', 'texto': 'Te paso con una vendedora', 'estado_envio': 'enviado',
+            'ts': '2026-12-07 15:00:00'})
+        solo_juan, _c2, _l2, caso_juan = self.caso_nuevo('Solo Juan', '61100032')
+        self.Mensaje.create({
+            'conversacion_id': caso_juan.conversacion_oficial_id.id or _c2.id, 'id_mensaje': 'za.oficial.juan2',
+            'direccion': 'saliente', 'autor': 'bot', 'tipo': 'mensaje', 'texto': 'Hola', 'estado_envio': 'enviado',
+            'ts': '2026-12-07 15:00:00'})
+        self.Mensaje.create({
+            'conversacion_id': conv.id, 'id_mensaje': 'za.oficial.persona', 'direccion': 'saliente',
+            'autor': 'vendedora', 'tipo': 'mensaje', 'texto': 'Te paso los datos de Yappy', 'estado_envio': 'enviado',
+            'ts': '2026-12-07 16:00:00', 'usuario_id': self.persona.id})
+        self.factura(partner, cobro=dia(1), escribio=False)
+        self.factura(solo_juan, cobro=dia(1), escribio=False)
+        venta = ventas_de(caso)
+        self.assertEqual(len(venta), 1)
+        self.assertEqual(venta.persona_id, self.persona)
+        self.assertFalse(ventas_de(caso_juan), 'Juan por el oficial no es la Zona')
+
     def test_pagada_antes_del_pase_no_es_de_la_zona(self):
         partner, _c, _l, caso = self.caso_nuevo('Antes', '61100018')
         self.factura(partner, cobro=dia(-1))

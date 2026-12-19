@@ -39,16 +39,28 @@ class AccountMoveLineCierre(models.Model):
             and Caso._za_factura_con_pago_real(m))
         if not facturas:
             return
-        ordenes = facturas.sudo().invoice_line_ids.sale_line_ids.order_id.filtered(
-            lambda o: o.dcasa_za_caso_id and not o.dcasa_za_cerrada_en)
-        if not ordenes:
+        todas = facturas.sudo().invoice_line_ids.sale_line_ids.order_id.filtered(lambda o: not o.dcasa_za_cerrada_en)
+        ordenes = todas.filtered('dcasa_za_caso_id')
+        # Regla del dueño (2026-12-18, «toda venta que pasó por la Zona cuenta para la Zona»): la venta pagada de un
+        # cliente que tiene su caso ABIERTO en la Zona también es de la Zona y cierra el caso, aunque la armara Juan u
+        # otra vendedora y el cobro no pasara por «Mandar comprobante a Caja». Solo si se pagó después del pase (lo de
+        # antes no es mérito de la Zona). La vendedora que ya era dueña de la venta la conserva.
+        sin_caso = {}
+        for orden in todas - ordenes:
+            if orden.state not in ('sale', 'done'):
+                continue
+            caso = Caso._za_caso_abierto_del_cliente(orden)
+            if caso and Caso._za_pagada_despues_del_pase(caso, orden):
+                sin_caso[orden] = caso
+        if not ordenes and not sin_caso:
             return
         # Lo pendiente de otros se escribe aquí, fuera del ``try`` (``savepoint()`` lo vacía antes de abrirse).
         self.env.flush_all()
-        for orden in ordenes:
+        pares = [(orden, orden.dcasa_za_caso_id) for orden in ordenes] + list(sin_caso.items())
+        for orden, caso in pares:
             try:
                 with self.env.cr.savepoint():
-                    orden.dcasa_za_caso_id._al_cerrarse_la_venta(orden)
+                    caso._al_cerrarse_la_venta(orden)
             except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
                 raise      # Odoo repite el cobro con una foto nueva de la base
             except Exception:   # noqa: BLE001 — la Zona nunca hace fallar un pago

@@ -124,7 +124,7 @@ class TestElCierreNoConfirmaNiDeshaceNada(CierreDeVentaCase):
     def test_cerrar_la_venta_a_mano(self):
         partner, _conv, lead, caso = self.caso_de_persona()
         ajena = self.confirmada(self.cotizacion(partner, lead))
-        self.cobra_caja(self.facturada(ajena))
+        self.cobra_caja_sin_que_la_zona_lo_vea(self.facturada(ajena))
         with self.commit_de_verdad() as simulador:
             resultado = self.za.za_cerrar_venta(caso.id, ajena.id)
         self.nada(simulador, 'za_cerrar_venta')
