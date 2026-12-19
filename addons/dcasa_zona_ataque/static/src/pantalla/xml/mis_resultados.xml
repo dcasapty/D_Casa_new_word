@@ -6,7 +6,7 @@
         <div class="o_za_mis_resultados">
             <header class="o_za_mr_cabeza">
                 <div>
-                    <h2>Mis resultados</h2>
+                    <h2 t-esc="decir('Mis resultados', 'Resultados de toda la Zona')"/>
                     <p t-if="datos and esPersona" class="o_za_ayuda">
                         Del <t t-esc="diaCorto(datos.periodo.desde)"/> al <t t-esc="diaCorto(datos.periodo.hasta)"/>
                         <t t-if="actualizado"> · puesto al día <t t-esc="actualizado"/></t>
@@ -18,6 +18,8 @@
                             t-att-disabled="state.cargando" t-on-click="() => this.elegirPeriodo(d)"><t t-esc="d"/> días</button>
                 </div>
             </header>
+            <!-- El esfuerzo de hoy (antes en el encabezado de la pantalla; rediseño de Hillary, 2026-12-19). -->
+            <ZaCifrasDeHoy/>
 
             <p t-if="state.cargando and !datos" class="o_za_cargando" role="status">
                 <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Sacando tus cifras…
@@ -28,7 +30,7 @@
             </div>
 
             <!-- Gerencia que no es persona de la Zona: no tiene cifras propias -->
-            <section t-elif="datos and !esPersona" class="o_za_mr_sin_persona" role="status">
+            <section t-elif="datos and !esPersona and !deTodas" class="o_za_mr_sin_persona" role="status">
                 <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-bar-chart"/></span>
                 <h3>Estas son las cifras de la persona de la Zona</h3>
                 <p>Tú no trabajas la cola, así que aquí no hay números tuyos. Los de todas las personas están en CRM › Zona de Ataque › Resultados.</p>
@@ -38,7 +40,7 @@
                 <!-- Los tres números estrella -->
                 <section class="o_za_mr_estrellas" aria-label="Tus tres números">
                     <article class="o_za_mr_estrella o_za_mr_vendido">
-                        <h3>Lo que vendiste</h3>
+                        <h3 t-esc="decir('Lo que vendiste', 'Lo que vendió la Zona')"/>
                         <p class="o_za_mr_cifra" t-esc="dolares(datos.estrellas.vendido.monto)"/>
                         <p class="o_za_mr_detalle"><t t-esc="datos.estrellas.vendido.ventas"/> <t t-if="datos.estrellas.vendido.ventas === 1">venta</t><t t-else="">ventas</t></p>
                         <p class="o_za_ayuda" t-esc="datos.estrellas.vendido.texto"/>
@@ -56,7 +58,7 @@
                         <p class="o_za_ayuda" t-esc="datos.estrellas.tasa_cierre.texto"/>
                     </article>
                     <article class="o_za_mr_estrella o_za_mr_recuperado">
-                        <h3>Lo que recuperaste</h3>
+                        <h3 t-esc="decir('Lo que recuperaste', 'Lo que recuperó la Zona')"/>
                         <p class="o_za_mr_cifra" t-esc="dolares(datos.estrellas.recuperado.monto)"/>
                         <p class="o_za_mr_detalle"><t t-esc="datos.estrellas.recuperado.ventas"/> <t t-if="datos.estrellas.recuperado.ventas === 1">venta</t><t t-else="">ventas</t></p>
                         <p class="o_za_ayuda" t-esc="datos.estrellas.recuperado.texto"/>
@@ -65,7 +67,7 @@
 
                 <!-- Mis cotizaciones: las que armé en la Zona en estos días y en qué quedaron (solo las mías) -->
                 <section t-if="datos.cotizaciones_zona" class="o_za_mr_seccion o_za_mr_cotizaciones" aria-label="Mis cotizaciones">
-                    <h3>Mis cotizaciones</h3>
+                    <h3 t-esc="decir('Mis cotizaciones', 'Cotizaciones de la Zona')"/>
                     <ul class="o_za_mr_cifras">
                         <li data-cubeta="cotizaciones"><strong t-esc="datos.cotizaciones_zona.cotizaciones.cuantas"/> <span>armaste y mandaste · <t t-esc="dolares(datos.cotizaciones_zona.cotizaciones.monto)"/></span></li>
                         <li data-cubeta="pagadas" class="o_za_mr_pendiente"><strong t-esc="datos.cotizaciones_zona.pagadas.cuantas"/> <span>pagadas · <t t-esc="dolares(datos.cotizaciones_zona.pagadas.monto)"/> · <t t-esc="porcentaje(datos.cotizaciones_zona.pagadas.pct)"/> se pagó</span></li>
@@ -78,7 +80,7 @@
 
                 <!-- Mi comisión, en tiempo real -->
                 <section class="o_za_mr_seccion o_za_mr_comision" aria-label="Mi comisión">
-                    <h3>Mi comisión</h3>
+                    <h3 t-esc="decir('Mi comisión', 'Comisión de todas las personas')"/>
                     <p t-if="!comisionConfigurada" class="o_za_mr_sin_comision" role="status">
                         <i class="fa fa-info-circle" aria-hidden="true"/> Gerencia aún no configura la comisión.
                     </p>
@@ -93,7 +95,7 @@
 
                 <!-- El embudo -->
                 <section class="o_za_mr_seccion o_za_mr_embudo" aria-label="Cómo van tus clientes">
-                    <h3>Cómo van tus clientes</h3>
+                    <h3 t-esc="decir('Cómo van tus clientes', 'Cómo van los clientes de la Zona')"/>
                     <ol class="o_za_mr_pasos">
                         <li t-foreach="pasos" t-as="p" t-key="p.clave">
                             <span class="o_za_mr_paso_nombre" t-esc="p.nombre"/>
@@ -108,7 +110,7 @@
 
                 <!-- Mis ventas -->
                 <section class="o_za_mr_seccion o_za_mr_ventas" aria-label="Mis ventas">
-                    <h3>Mis ventas</h3>
+                    <h3 t-esc="decir('Mis ventas', 'Ventas de la Zona')"/>
                     <p t-if="!datos.ventas.length" class="o_za_ayuda">Todavía no hay ventas tuyas en estos días.</p>
                     <ul t-else="" class="o_za_mr_lista">
                         <li t-foreach="datos.ventas" t-as="v" t-key="v.id" class="o_za_mr_venta" t-att-data-venta="v.id">
@@ -129,7 +131,7 @@
 
                 <!-- Mi esfuerzo -->
                 <section class="o_za_mr_seccion o_za_mr_esfuerzo" aria-label="Mi esfuerzo">
-                    <h3>Mi esfuerzo</h3>
+                    <h3 t-esc="decir('Mi esfuerzo', 'Esfuerzo de la Zona')"/>
                     <ul class="o_za_mr_cifras">
                         <li><strong t-esc="datos.esfuerzo.mensajes"/> <span>mensajes</span></li>
                         <li><strong t-esc="datos.esfuerzo.mensajes_por_dia"/> <span>mensajes por día</span></li>

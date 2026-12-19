@@ -177,6 +177,19 @@ class ZaCasoLote(models.Model):
             'motivo_no_aprobar': '' if puede else por_que,
         }
 
+    @api.private
+    @api.model
+    def _za_envio_masivo_encendido(self):
+        """¿Está encendido el envío masivo diario? Apagado salvo que el parámetro diga «1» (decisión del dueño)."""
+        valor = self.env['ir.config_parameter'].sudo().get_param(L.PARAM_ENVIO_MASIVO, '0')
+        return str(valor).strip().lower() in ('1', 'true', 'si', 'sí')
+
+    @api.private
+    @api.model
+    def _za_exigir_envio_masivo(self):
+        if not self._za_envio_masivo_encendido():
+            raise UserError(self.env._('El envío masivo está apagado: los clientes se atienden uno por uno.'))
+
     @api.model
     def za_lote_actual(self):
         """La lista que espera a la persona (ver el contrato arriba)."""
@@ -200,6 +213,7 @@ class ZaCasoLote(models.Model):
     def za_lote_armar(self):
         """Le pide a Sofía armar (o completar) la lista de hoy. La persona arma la suya; Gerencia, la de todas."""
         usuario = self._za_quien(permitir_agente=False)
+        self._za_exigir_envio_masivo()
         persona = usuario if es_persona(usuario) and not es_gerencia(usuario) else None
         lotes = self.env['dcasa.za.lote']._armar(persona=persona, origen='persona')
         for lote in lotes:
@@ -279,6 +293,7 @@ class ZaCasoLote(models.Model):
         a llamar."""
         usuario = self._za_quien(permitir_agente=False)
         self._za_exigir_persona(usuario)
+        self._za_exigir_envio_masivo()
         lote = self._za_lote_para(lote_id, usuario, bloquear=True)
         ajustes = self.env['dcasa.za.ajustes'].obtener()
         puede, por_que = self._za_puede_aprobar(lote, usuario, ajustes)

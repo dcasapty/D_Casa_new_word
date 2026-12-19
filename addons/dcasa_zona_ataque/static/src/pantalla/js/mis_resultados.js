@@ -17,12 +17,14 @@ import { dolares, mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
 import { diaCorto, haceCuanto, porcentaje } from "./formato";
 import { CATEGORIA } from "./funciones";
 import { MODELO } from "./store";
+import { ZaCifrasDeHoy } from "./encabezado";
 
 /** Los periodos que se ofrecen (días hacia atrás desde hoy). */
 export const PERIODOS = [7, 30, 90];
 
 export class ZaMisResultados extends Component {
     static template = "dcasa_zona_ataque.MisResultados";
+    static components = { ZaCifrasDeHoy };
     static props = ["*"];
 
     setup() {
@@ -39,6 +41,16 @@ export class ZaMisResultados extends Component {
 
     get esPersona() {
         return !!this.datos?.es_persona;
+    }
+
+    /** Gerencia o un administrador que no trabaja la cola: ve las cifras de TODA la Zona (pedido del dueño, 2026-12-18). */
+    get deTodas() {
+        return !!this.datos?.de_todas;
+    }
+
+    /** El texto en primera persona para quien trabaja la cola; el de toda la Zona para Gerencia. */
+    decir(mio, deTodas) {
+        return this.deTodas ? deTodas : mio;
     }
 
     get reglas() {

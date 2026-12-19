@@ -1691,6 +1691,9 @@
      "texto": "Debajo del producto sale cada medida o color con su código, su precio y lo que hay, en la columna Stock (en rojo si es negativo, en naranja si no queda). En el celular, en la tarjeta del producto."
     },
     {
+     "texto": "Las columnas «Apartado» y «Libre para vender» dicen cuánto está reservado para pedidos ya confirmados (apartados y abonos) y cuánto le puedes vender a otro cliente. Salen por producto y por cada medida; en el celular, «apartado» va al lado de lo que hay."
+    },
+    {
      "texto": "Si manejas el inventario y tienes a la vista las columnas «A la mano» y «Previsto», también salen por cada medida."
     },
     {
@@ -1702,6 +1705,10 @@
    "palabras": [
     "variantes",
     "por variante",
+    "apartado",
+    "apartados",
+    "libre para vender",
+    "reservado",
     "medidas",
     "tamaños",
     "stock por medida",
@@ -4694,7 +4701,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
-   "logras": "En CRM › Zona de Ataque (o con el acceso «Zona de Ataque», el del escudo, en el Inicio) ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros te dejan ver una parte de la lista: a la vista están Todos, Ya les escribimos, Ventana abierta y Esperan persona; los demás (Mis casos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Ventana cerrada…) están en «Más ▾» al final de esa fila. Cada tarjeta dice en tres líneas quién es, por qué cayó ahí, cuánto lleva sin respuesta y si se le puede escribir por el WhatsApp de seguimiento (el número del QR); con el cursor encima ves por qué no y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también es la × pequeña de cada tarjeta de la lista) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites (debajo del chat, «Sugerencias: Suave · Medio · Directo» te deja la de ese tono en la caja de una vez, sin enviarla); arriba, en «Más ▾», están «Ráfaga», que te lleva de a un cliente con un toque cada uno, y «Lote de hoy», la lista que armó Sofía (si hay un lote por revisar, a la derecha de esa fila sale un aviso pequeño «Lote: …» que lo abre): la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión. En el celular funciona igual, una pantalla a la vez.",
+   "logras": "En CRM › Zona de Ataque (o con el acceso «Zona de Ataque», el del escudo, en el Inicio) ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros te dejan ver una parte de la lista: a la vista están Todos, Ya les escribimos, Ventana abierta y Esperan persona; los demás (Mis casos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Ventana cerrada…) están en «Más ▾» al final de esa fila. Cada tarjeta dice en tres líneas quién es, por qué cayó ahí, cuánto lleva sin respuesta y si se le puede escribir por el WhatsApp de seguimiento (el número del QR); con el cursor encima ves por qué no y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también es la × pequeña de cada tarjeta de la lista) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites (debajo del chat, «Sugerencias: Suave · Medio · Directo» te deja la de ese tono en la caja de una vez, sin enviarla); arriba, en «Más ▾», están «Ráfaga», que te lleva de a un cliente con un toque cada uno, y «Lote de hoy», la lista que armó Sofía (si hay un lote por revisar, a la derecha de esa fila sale un aviso pequeño «Lote: …» que lo abre): la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión (Gerencia y los administradores, que no trabajan la cola, ven ahí las de toda la Zona). El «Lote de hoy» está apagado por decisión del dueño. En el celular funciona igual, una pantalla a la vez.",
    "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy, las horas que llevas conectada y «Primeros mensajes hoy»: cuántas personas nuevas ya recibieron su primer mensaje por el QR hoy (si Gerencia puso un tope por día, dice «N de M»; no cuenta lo que falló ni lo que sigue programado). Si WhatsApp bloquea o limita el número, la Zona se pausa sola: arriba dice «WhatsApp bloqueó o limitó el número» y no sale nada hasta que una persona lo revise y Gerencia la reanude. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
@@ -4734,7 +4741,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Poner las cifras de la Zona de Ataque y usar el botón rojo",
-   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (viene en 15; con 0 vale lo de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. En «Avisos al instante por Telegram» hay tres interruptores, todos encendidos: a la gente de la Zona le llega en el momento cada venta nueva de la tienda en línea (con ⚠️ si el cliente la retira en una sucursal de Ferguson, para que le confirmes cuál), cada pago que entra de una compra web, y cuando un cliente de la Zona contesta después de un mensaje tuyo o de una plantilla (le llega a la persona de su caso, como mucho uno cada 15 minutos, con 🔴 URGENTE si habla de pago, entrega, demora o una queja). Apaga el que no quieras. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas (la única que viene puesta es esa vigencia de 15 días). También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
+   "logras": "En CRM › Configuración › Zona de Ataque › Ajustes pones lo que decides tú: el descuento máximo de la Zona, cuántas personas nuevas por día (vacío es sin tope), el tiempo que Juan calla cuando escribe la persona, los horarios de los dos seguimientos, los días sin que la vendedora escriba para que Sofía pase al cliente, las palabras que cuentan como intención de compra y cuántos días queda válida una cotización nueva que arma el agente de la Zona (viene en 15; con 0 vale lo de siempre de la empresa; solo cuenta para las cotizaciones nuevas del agente, no cambia las que ya existen ni las de la tienda, las vendedoras, Juan o la web; el máximo es 60). También decides en cuántas horas sin atender un caso le avisa a la persona de la Zona (una sola vez por caso, con una tarea y un mensaje de Telegram): viene en 24 horas y con 0 no avisa. Un caso caliente (el cliente preguntó y no cerró) avisa antes: viene en 3 horas. En «Avisos al instante por Telegram» hay cuatro interruptores, todos encendidos: a la gente de la Zona le llega en el momento cada venta nueva de la tienda en línea (con ⚠️ si el cliente la retira en una sucursal de Ferguson, para que le confirmes cuál), cada pago que entra de una compra web, y cuando un cliente de la Zona contesta después de un mensaje tuyo o de una plantilla (le llega a la persona de su caso, como mucho uno cada 15 minutos, con 🔴 URGENTE si habla de pago, entrega, demora o una queja), y una vez al día la lista de compras web pagadas que llevan más de las horas que pongas (vienen 48) sin salir. Apaga el que no quieras. Lo demás viene vacío: no se enciende nada que dependa de una cifra hasta que la pongas (la única que viene puesta es esa vigencia de 15 días). También está «Escribir sin esperas ni topes de insistencia» (viene encendido): a quien ya le escribiste y no ha contestado le puedes volver a escribir cuando quieras, con texto, foto, enlace, cotización, pago o factura, sin esperar 2 o 3 días ni parar a las tres veces. Si lo apagas, vuelven las esperas y los topes de antes. Arriba están el botón rojo para pausar la Zona y el de reanudar.",
    "nota": "Solo Gerencia. Pausar lo pueden hacer Gerencia y la persona de la Zona; reanudar, solo Gerencia. Mientras está pausada no sale ningún mensaje de la Zona, tampoco los que Juan escribe solo ni los que estaban programados. Si WhatsApp bloquea o limita el número, la Zona se pausa sola (el puente no reintenta solo): Gerencia y la persona de la Zona reciben un aviso, una sola vez, por Telegram o con una actividad en Odoo. Gerencia la reanuda con el mismo botón, pero si WhatsApp sigue bloqueando el número se lo dice claro y no sale nada hasta que el puente se reconecte (se revisa en Conexiones).",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
@@ -4855,12 +4862,32 @@
    ]
   },
   {
+   "id": "zona-ataque-entregas",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Ver en qué paso va la entrega de tus ventas (Zona de Ataque)",
+   "logras": "En CRM › Zona de Ataque, en la pestaña «Entregas», ves tus ventas de la Zona de los últimos días y en qué paso va cada una: si Caja tiene que validar el pago, si falta el pago completo, si falta decir si va a domicilio o retira, si Bodega lo está alistando, si ya está esperando que un chofer lo tome, si va en camino (y con quién) o si ya se entregó. Arriba sale lo que todavía pide algo. Si una venta no dice cómo se entrega, ahí mismo tocas «Retira en la tienda».",
+   "nota": "Solo la persona de la Zona (ve las ventas de sus clientes) y Gerencia (ve todas). No muestra dinero ni la dirección del cliente. Antes de mandar un comprobante a Caja hay que decir cómo se entrega: en «Cerrar venta», cotiza el envío o toca «Retira en la tienda».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "palabras": [
+    "entregas de la zona",
+    "estado de la entrega",
+    "esperando chofer",
+    "en camino",
+    "retira en la tienda",
+    "envio o retiro",
+    "trazabilidad"
+   ]
+  },
+  {
    "id": "zona-ataque-envio-masivo",
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Aprobar el envío masivo del día (Zona de Ataque)",
    "logras": "Cada mañana Sofía arma la lista de los clientes nuevos a los que hoy se les puede escribir por el WhatsApp de seguimiento. La ves cliente por cliente, con el mensaje exacto que le llegaría y a qué hora saldría. Cada mensaje lo escribe la IA leyendo lo que ese cliente conversó, y debajo dice «Escrito por IA» (o «Plantilla de respaldo» si la IA no pudo): puedes pedir «Redactar de nuevo con IA» o editarlo tú. Quitas a quien no quieras y, cuando está bien, la apruebas tú sola. Lo que no cabe en el límite por hora queda programado y cada cliente dice cuándo sale. Después ves cuántos contestaron, cuántos compraron y cuántos pidieron que no les escribamos.",
-   "nota": "Solo la persona de la Zona aprueba (ni Gerencia ni un agente por ella) y solo su lista. No sale nada hasta que la apruebes, ni con el botón rojo puesto. Si apruebas antes de que la IA termine de escribir, esos mensajes salen con el texto de respaldo. Necesita que Gerencia haya puesto cuántos clientes por hora en Ajustes: viene vacío y sin ese número no se aprueba. A quien pidió que no le escribamos, o ya no tiene su cotización o su apartado, se le salta y la lista dice por qué.",
+   "nota": "APAGADO por decisión del dueño: Sofía ya no arma la lista, el botón «Lote de hoy» y el aviso «Lote por aprobar» no salen y las listas que esperaban se descartaron. Solo un administrador lo vuelve a encender, en Ajustes › Técnico › Parámetros del sistema, poniendo «dcasa_zona_ataque.envio_masivo_encendido» en 1. Con él encendido: solo la persona de la Zona aprueba (ni Gerencia ni un agente por ella) y solo su lista. No sale nada hasta que la apruebes, ni con el botón rojo puesto. Si apruebas antes de que la IA termine de escribir, esos mensajes salen con el texto de respaldo. Necesita que Gerencia haya puesto cuántos clientes por hora en Ajustes: viene vacío y sin ese número no se aprueba. A quien pidió que no le escribamos, o ya no tiene su cotización o su apartado, se le salta y la lista dice por qué.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
    },
@@ -6476,11 +6503,11 @@
    "categoria": "administrar",
    "grupo": "Chat interno",
    "titulo": "El chat interno del equipo y de los asistentes de IA",
-   "logras": "Entras al chat interno de Odoo, donde está el canal «#Agente de Programacion» en el que Claude, Grok, Claude Duet y Stacy (el bot de Avalon) se dejan notas, y hablas con el equipo.",
+   "logras": "Entras al chat interno de Odoo, donde está el canal «#Agente de Programacion» en el que Claude, Grok, Claude Duet y Stacy (el bot de Hillary) se dejan notas, y hablas con el equipo.",
    "destino": {
     "menu": "mail.menu_root_discuss"
    },
-   "nota": "No lo confundas con «Conversaciones» (la bandeja de los mensajes de los clientes, donde atiende Juan): el chat interno es solo del equipo y lo ven Gerencia y los administradores. Lo que deja un asistente de IA es un reporte por comprobar, no una orden. Si Avalon le cambia el nombre a su bot o llega otro asistente, un administrador suma el nombre en Ajustes › Técnico › Parámetros del sistema (con el modo desarrollador encendido), en «dcasa_brian.firmas_chat_interno_extra»: los nombres separados por coma, solo letras y espacios, hasta 30 letras cada uno. No hace falta tocar nada más.",
+   "nota": "No lo confundas con «Conversaciones» (la bandeja de los mensajes de los clientes, donde atiende Juan): el chat interno es solo del equipo y lo ven Gerencia y los administradores. Lo que deja un asistente de IA es un reporte por comprobar, no una orden. Si Hillary le cambia el nombre a su bot o llega otro asistente, un administrador suma el nombre en Ajustes › Técnico › Parámetros del sistema (con el modo desarrollador encendido), en «dcasa_brian.firmas_chat_interno_extra»: los nombres separados por coma, solo letras y espacios, hasta 30 letras cada uno. No hace falta tocar nada más.",
    "palabras": [
     "chat interno",
     "chat del equipo",
@@ -6489,7 +6516,7 @@
     "claude",
     "grok",
     "stacy",
-    "avalon",
+    "hillary",
     "firma del asistente",
     "agente de programacion",
     "mensajes del equipo"

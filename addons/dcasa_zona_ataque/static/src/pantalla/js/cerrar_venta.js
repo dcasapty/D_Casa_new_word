@@ -457,6 +457,15 @@ export class ZaCerrarVenta extends Component {
         return this.quitar(this.envioLinea);
     }
 
+    /** «Retira en la tienda»: sin envío; Bodega lo pone para retirar y no le cae a un chofer. */
+    async retiraEnLaTienda() {
+        if (!this.hayLineas) {
+            this.state.error = "Primero agrega un producto a la cotización.";
+            return;
+        }
+        await this.guardar(lineasParaCotizar(this.grupos), { envio: { retiro: true } });
+    }
+
     // ------------------------------------------------------------------
     // Mandar por el QR
     // ------------------------------------------------------------------

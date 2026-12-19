@@ -184,7 +184,7 @@ class TestLaGuiaYLosArchivos(ZaCase):
         esperados = {f'/{PANTALLA}/{archivo}' for archivo in (
             'js/pantalla.js', 'js/store.js', 'js/detalle.js', 'js/cola.js', 'js/encabezado.js', 'js/funciones.js',
             'js/formato.js', 'js/almacenamiento.js', 'js/sonido.js', 'xml/pantalla.xml', 'xml/cola.xml',
-            'xml/detalle.xml', 'scss/pantalla.scss')}
+            'xml/detalle.xml', 'scss/pantalla.scss', 'js/franja_pedido.js', 'xml/franja_pedido.xml')}
         self.assertTrue(esperados <= rutas, esperados - rutas)
         self.assertFalse({r for r in rutas if r.endswith('README_pantalla.md')}, 'el README no es parte del panel')
 

@@ -83,6 +83,16 @@ class TestExistenciasPorVarianteBrian(DatosConMedidas, TransactionCase):
         self.assertEqual(cama['sin_existencias'], ['Twin'])
         self.assertNotIn('precio', json.dumps(datos), 'solo unidades: los precios los dice ver_producto')
 
+    def test_con_un_pedido_confirmado_dice_lo_apartado_y_lo_libre(self):
+        cliente = self.env['res.partner'].create({'name': 'BRIANZETA CLIENTE APARTA'})
+        queen = self.cama.product_variant_ids.filtered(lambda v: v.default_code == 'BRZ-CAM-Q')
+        orden = self.env['sale.order'].create({'partner_id': cliente.id, 'order_line': [
+            Command.create({'product_id': queen.id, 'product_uom_qty': 2})]})
+        orden.action_confirm()
+        cama = self.datos({'producto': 'Brianzeta cama'})['productos'][0]
+        self.assertEqual([(v['variante'], v['existencias'], v['apartado'], v['libre']) for v in cama['variantes']],
+                         [('Twin', 0, 0, 0), ('Queen', 9, 2, 7), ('King', 1, 0, 1)])
+
     def test_por_el_codigo_de_una_medida_dice_el_producto_entero(self):
         datos = self.datos({'producto': 'BRZ-CAM-K'})
         self.assertEqual([v['variante'] for v in datos['productos'][0]['variantes']], ['Twin', 'Queen', 'King'])

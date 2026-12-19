@@ -69,6 +69,20 @@ class ZaCasoPantalla(models.Model):
             nombres.append(nombre)
         return sorted(nombres)
 
+    @api.private
+    @api.model
+    def _za_funciones_de_la_pantalla(self):
+        """Las del servidor, menos el envío masivo («Lote») cuando está apagado (así la pantalla no muestra ni el botón
+        ni el aviso «Lote por aprobar», decisión del dueño, 2026-12-18) y menos la ráfaga sin «Clientes por hora»."""
+        nombres = self._za_funciones_del_servidor()
+        if hasattr(self, '_za_envio_masivo_encendido') and not self._za_envio_masivo_encendido():
+            nombres = [n for n in nombres if not n.startswith('za_lote_')]
+        # Sin «Clientes por hora» la ráfaga está apagada: no se ofrece el botón (rediseño de Hillary, punto 11,
+        # aprobado por el dueño el 2026-12-19). El servidor la sigue negando con su aviso si alguien la llama.
+        if not self.env['dcasa.za.ajustes'].obtener().rafaga_por_hora:
+            nombres = [n for n in nombres if not n.startswith('za_rafaga_')]
+        return nombres
+
     @api.model
     def za_estado(self):
         """El botón rojo y, para la pantalla, qué funciones trae este servidor y a qué hora sugiere programar."""
@@ -76,7 +90,7 @@ class ZaCasoPantalla(models.Model):
         horario = self.env['dcasa.juan.ajustes'].obtener().horario()
         sugerido = proxima_apertura(horario, fields.Datetime.now())
         datos.update({
-            'funciones': self._za_funciones_del_servidor(),
+            'funciones': self._za_funciones_de_la_pantalla(),
             'programar_sugerido': H.a_iso(sugerido) if sugerido else None,
             'horario_texto': horario.texto(),
         })
@@ -103,6 +117,9 @@ class ZaCasoPantalla(models.Model):
                          for f in facturas[:MAX_ORDENES]],
         })
         if lineas:
+            # Solo en el detalle (no en cada fila de la cola): si retira o si falta decir cómo se entrega.
+            datos.update({'retiro': self._za_es_retiro(orden),
+                          'como_se_entrega_falta': self._za_falta_como_se_entrega(orden)})
             visibles = [lin for lin in orden.order_line if not lin.display_type][:MAX_LINEAS_DE_ORDEN]
             for fila, linea in zip(datos['lineas'], visibles, strict=True):
                 fila.update({

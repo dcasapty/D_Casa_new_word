@@ -146,7 +146,12 @@
                     <button type="button" class="o_za_btn o_za_cv_cotizar_envio" t-att-disabled="!!state.ocupado or !hayLineas" t-on-click="() => this.cotizarEnvio()">
                         <i t-att-class="state.ocupado === 'cotizar' and state.envio === null ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-truck'" aria-hidden="true"/> Cotizar envío
                     </button>
+                    <button type="button" class="o_za_btn o_za_cv_retiro" t-att-disabled="!!state.ocupado or !hayLineas" t-att-aria-pressed="mia and mia.retiro ? 'true' : 'false'" t-on-click="() => this.retiraEnLaTienda()">
+                        <i class="fa fa-shopping-bag" aria-hidden="true"/> Retira en la tienda
+                    </button>
                 </div>
+                <p t-if="mia and mia.retiro" class="o_za_exito o_za_cv_es_retiro" role="status"><i class="fa fa-check" aria-hidden="true"/> Retira en la tienda: no lleva envío.</p>
+                <p t-elif="mia and mia.como_se_entrega_falta" class="o_za_ayuda o_za_cv_falta_como">Falta decir cómo se entrega: cotiza el envío o toca «Retira en la tienda». Sin eso no se puede mandar el comprobante a Caja.</p>
                 <div t-if="state.envio" class="o_za_cv_envio_resultado" t-att-class="state.envio.agregado ? 'o_agregado' : 'o_falta'" role="status">
                     <p t-if="textoDelEnvio" t-esc="textoDelEnvio"/>
                     <p t-elif="state.envio.estado" class="o_za_cv_envio_estado" t-esc="state.envio.estado"/>

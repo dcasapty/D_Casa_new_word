@@ -51,6 +51,13 @@
                 <field name="dcasa_stock" string="Stock" optional="show" invisible="not is_storable"
                        decoration-danger="dcasa_stock &lt; 0" decoration-warning="dcasa_stock == 0"
                        decoration-bf="1" sum="Total"/>
+                <!-- Apartado y libre para vender (pedido del dueño, 2026-12-18): lo reservado para pedidos confirmados
+                     y lo que queda para un cliente nuevo. -->
+                <field name="dcasa_apartado" string="Apartado" optional="show" invisible="not is_storable"
+                       decoration-info="dcasa_apartado &gt; 0"/>
+                <field name="dcasa_libre" string="Libre para vender" optional="show" invisible="not is_storable"
+                       decoration-danger="dcasa_libre &lt; 0" decoration-warning="dcasa_libre == 0"
+                       decoration-bf="1"/>
             </field>
             <field name="qty_available" position="attributes">
                 <attribute name="optional">hide</attribute>

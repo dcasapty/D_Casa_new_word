@@ -54,7 +54,7 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
             const chip = document.querySelector('.o_za_chip.o_activa, .o_za_chip_mas.o_activa');
             igual(getComputedStyle(chip).backgroundColor, relleno, 'El filtro elegido');
             leible([['.o_za_pestana', 4.5], ['.o_za_atajo span', 4.5], ['.o_za_chip', 4.5], ['.o_za_chip_mas', 4.5],
-                    ['.o_za_ficha_tablero .o_za_rotulo', 4.5], ['.o_za_seccion_titulo span', 4.5], ['.o_za_boton_rojo span', 4.5],
+                    ['.o_za_seccion_titulo span', 4.5], ['.o_za_boton_rojo span', 4.5],
                     ['.o_za_cifra', 4.5], ['.o_za_tarjeta .o_za_cliente', 4.5], ['.o_za_porque', 4.5]]);
             // Sin títulos en Anton ni Oswald: la letra del panel (Inter), como Conversaciones.
             for (const sel of ['.o_za_encabezado h1', '.o_za_seccion_titulo']) {

@@ -305,9 +305,25 @@ class ZaCasoApi(models.Model):
         return ya_escrito
 
     @api.model
-    def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0):
-        """La cola priorizada de la Zona (ver el contrato arriba)."""
+    def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0, texto=None):
+        """La cola priorizada de la Zona (ver el contrato arriba). Con ``texto`` (el buscador de la pantalla, pedido del
+        dueño del 2026-12-18) solo los casos cuyo cliente coincide por nombre (sin tildes) o por los últimos números
+        del celular, los que más se parecen primero; los filtros y sus conteos valen dentro de lo encontrado."""
         usuario = self._za_quien()
+        rangos = None
+        if texto is not None:
+            if not isinstance(texto, str):
+                raise UserError(self.env._('Escribe un nombre o los últimos números del celular.'))
+            # Las mismas reglas que buscar_en_la_cola de los agentes (un solo buscador para la pantalla y el MCP).
+            from .herramientas_za_novedades import MAX_BUSQUEDA, MIN_DIGITOS, MIN_LETRAS, interpretar_busqueda
+            if texto.strip():
+                buscado = interpretar_busqueda(texto[:MAX_BUSQUEDA])
+                if not buscado:
+                    raise UserError(self.env._(
+                        'Escribe al menos %(letras)s letras del nombre o %(numeros)s números del celular.',
+                        letras=MIN_LETRAS, numeros=MIN_DIGITOS))
+                rangos = {caso.id: rango for rango, caso in
+                          self.env['brian.herramientas']._za_casos_que_coinciden(buscado)}
         limite = _entero(limite, 'limite', minimo=1, maximo=LIMITE_COLA)
         offset = _entero(offset, 'offset', minimo=0)
         if filtro is None:
@@ -318,7 +334,8 @@ class ZaCasoApi(models.Model):
             raise UserError(self.env._('Ese filtro no existe. Los que hay: %s.', ', '.join(R.FILTROS_DE_LA_COLA)))
         # Solo las columnas con que se filtra y se ordena: el resto (que solo pinta la página) se trae para las filas de
         # la página, no para los miles de casos.
-        abiertos = self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA, limit=MAX_CASOS_EN_LA_COLA)
+        dominio = [('abierto', '=', True)] + ([('id', 'in', list(rangos))] if rangos is not None else [])
+        abiertos = self.sudo().search_fetch(dominio, CAMPOS_DE_LA_COLA, limit=MAX_CASOS_EN_LA_COLA)
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
         puntos = {c.id: c.puntuacion for c in abiertos}
@@ -347,7 +364,8 @@ class ZaCasoApi(models.Model):
         }
         conteos = {nombre: len(abiertos.filtered(funcion)) for nombre, funcion in por_filtro.items()}
         elegidos = abiertos.filtered(por_filtro[filtro]).sorted(
-            key=lambda c: (not c.espera_respuesta, ya_escrito(c), -puntos[c.id], c.pasado_en or ahora, c.id))
+            key=lambda c: ((rangos or {}).get(c.id, 0), not c.espera_respuesta, ya_escrito(c), -puntos[c.id],
+                           c.pasado_en or ahora, c.id))
         pagina = elegidos[offset:offset + limite]
         memoria = {}   # lo que se pregunta del cliente (equipo, ya compró) se pregunta una vez para la página
         contacto = self._za_contacto_de(pagina, memoria)
@@ -357,6 +375,7 @@ class ZaCasoApi(models.Model):
         return {
             'casos': [caso._za_fila(contacto, usuario, lote=lote) for caso in pagina],
             'total': len(elegidos), 'hay_mas': offset + len(pagina) < len(elegidos), 'filtro': filtro,
+            'texto': texto.strip() if rangos is not None else '',
             'conteos': conteos,
             'estado': {'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
                        'pausada_en': _iso(ajustes.pausada_en), 'pausada_motivo': ajustes.pausada_motivo or '',

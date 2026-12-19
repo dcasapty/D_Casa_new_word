@@ -61,6 +61,42 @@ class LoteCase(EnviosCase):
 
 @tagged('post_install', '-at_install')
 @freeze_time(AHORA)
+class TestEnvioMasivoApagado(LoteCase):
+    """Decisión del dueño (2026-12-18): el «Lote por aprobar» se apaga por completo."""
+
+    def apagar(self):
+        self.env['ir.config_parameter'].sudo().set_param('dcasa_zona_ataque.envio_masivo_encendido', '0')
+
+    def test_apagado_sofia_no_arma_nada_y_descarta_lo_que_esperaba(self):
+        self.clientes_nuevos(2)
+        self.arma_sofia()
+        vieja = self.lote_de(self.persona)
+        self.assertEqual(vieja.estado, 'borrador')
+        self.apagar()
+        self.arma_sofia()
+        self.assertEqual(vieja.estado, 'descartado', 'la lista que esperaba aprobación se descarta')
+        self.assertEqual(set(vieja.linea_ids.mapped('estado')), {'quitada'})
+        self.assertEqual(self.Lote.sudo().search_count([('estado', '=', 'borrador')]), 0)
+        self.assertEqual(self.envios(), [])
+
+    def test_apagado_la_pantalla_no_lo_muestra_y_no_se_arma_ni_se_aprueba(self):
+        self.clientes_nuevos(1)
+        self.arma_sofia()
+        lote = self.lote_de(self.persona)
+        self.assertIn('za_lote_actual', self.api().za_estado()['funciones'])
+        self.apagar()
+        funciones = self.api().za_estado()['funciones']
+        self.assertFalse([f for f in funciones if f.startswith('za_lote_')])
+        self.assertIn('za_cerrar_venta', funciones, 'lo demás de la pantalla sigue igual')
+        with self.assertRaisesRegex(UserError, 'envío masivo está apagado'):
+            self.api().za_lote_armar()
+        with self.assertRaisesRegex(UserError, 'envío masivo está apagado'):
+            self.aprobar(lote)
+        self.assertEqual(self.envios(), [])
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
 class TestSofiaArmaLaLista(LoteCase):
 
     def test_arma_una_lista_en_borrador_por_persona_con_el_mensaje_de_cada_cliente_y_no_envia_nada(self):

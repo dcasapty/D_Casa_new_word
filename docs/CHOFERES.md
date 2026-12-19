@@ -260,6 +260,22 @@ alguien).
 se ordena según «Orden de la lista». **Lo que el chofer ve sigue igual de acotado**: la lista blanca de `motor/reglas.py` solo
 agregó `llego` y `piezas`; sigue sin ver facturas, chats, ventas, vendedoras ni saldos (hay una prueba de fugas por HTTP).
 
+### «Entregas» en la Zona y envío o retiro obligatorio (18 dic 2026)
+
+Plan «del pago al chofer» que aprobó el dueño el 18 dic. El ajuste «Qué pedidos ven los choferes» quedó en «Todos los
+listos y pagados»: en cuanto Caja valida (o el cliente paga en la web), el pedido cae solo en la lista de los choferes.
+
+- **Pestaña «Entregas»** en la pantalla de la Zona (`za_mis_entregas`, `static/src/zona/js/entregas_zona.js`): las
+  ventas de la Zona de los últimos 45 días y en qué paso va cada una: Caja tiene que validar, falta el pago completo,
+  falta decir cómo se entrega, Bodega lo alista, pagado y listo, esperando chofer, en camino (con quién), el chofer no
+  pudo, retira en la tienda o entregado. Arriba lo que pide algo. La persona ve las de sus casos; Gerencia, todas. Sin
+  dinero ni dirección. Para una venta sin método: «Retira en la tienda» (`za_marcar_retiro`).
+- **Envío o retiro obligatorio**: en «Cerrar venta» hay «Retira en la tienda» al lado de «Cotizar envío»
+  (`za_cotizar(envio={'retiro': True})`: quita el envío y pone el método de retiro). Un comprobante no se manda a Caja
+  si la venta no tiene envío ni método de entrega. Solo se exige si existe un método marcado «Es retiro en la tienda».
+- Caja ya recibía un Telegram por cada comprobante nuevo (`_za_avisar_a_caja`). Pendiente: el recordatorio si pasa 1
+  hora sin validar.
+
 ### Orden de la lista del chofer (12 dic 2026)
 
 Decisión del dueño: la lista del chofer va **«Por zona; dentro de cada zona, el más antiguo primero»** y ese es ahora el valor de

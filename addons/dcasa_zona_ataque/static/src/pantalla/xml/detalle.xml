@@ -110,7 +110,7 @@
         </details>
     </t>
 
-    <!-- El cliente abierto (rediseño de Avalon, 2026-12-14): la cabecera en una línea (nombre, etiquetas y botones redondos
+    <!-- El cliente abierto (rediseño de Hillary, 2026-12-14): la cabecera en una línea (nombre, etiquetas y botones redondos
          con su texto debajo), debajo de quién es el turno y «Ver más» (todo sobre el cliente), el chat casi a todo el alto y
          abajo la fila «Sugerencias: Suave · Medio · Directo» con la caja y Enviar · Programar · Sugerir. -->
     <t t-name="dcasa_zona_ataque.Detalle">
@@ -192,6 +192,10 @@
                     <i class="fa fa-times" aria-hidden="true"/>
                 </button>
             </header>
+
+            <!-- La franja del pedido (Pago › Bodega › Chofer): solo si ya mandó un comprobante o tiene una venta pagada. -->
+            <ZaFranjaPedido t-if="tarjeta and hayFranja" t-key="'franja_' + (state.comprobantes ? state.comprobantes.length : 0)"
+                            casoId="props.casoId"/>
 
             <!-- No se pudo abrir. -->
             <div t-if="state.error and !tarjeta" class="o_za_vacio o_za_detalle_falla" role="alert">

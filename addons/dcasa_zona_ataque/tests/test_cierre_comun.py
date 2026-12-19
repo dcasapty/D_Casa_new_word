@@ -84,11 +84,17 @@ class CierreCase(ZaCase):
             filas.append(fila)
         return filas
 
-    def cotizada(self, caso, *productos, descuento=None, usuario=None):
-        """La cotización de borrador del caso con esos productos (por la API), como ``usuario`` (la persona)."""
+    def cotizada(self, caso, *productos, descuento=None, usuario=None, retiro=True):
+        """La cotización de borrador del caso con esos productos (por la API), como ``usuario`` (la persona). Con
+        ``retiro`` (de fábrica), el cliente retira en la tienda si hay ese método: sin decir cómo se entrega, el
+        comprobante no se manda a Caja (plan pago → chofer, 2026-12-18)."""
         za = self.por_el_mcp(usuario or self.persona)
         datos = za.za_cotizar(caso.id, self.lineas(*(productos or (self.cama,)), descuento=descuento))
-        return self.env['sale.order'].browse(datos['id'])
+        orden = self.env['sale.order'].browse(datos['id'])
+        metodo = self.env['dcasa.za.caso']._za_metodo_retiro()
+        if retiro and metodo:
+            orden.sudo().carrier_id = metodo
+        return orden
 
     def con_itbms(self, subtotal):
         """Lo que cuesta ``subtotal`` con el ITBMS de la empresa de prueba (sea cual sea su tasa)."""
@@ -146,6 +152,13 @@ class CierreCase(ZaCase):
                 'amount': monto or factura.amount_residual, 'journal_id': self.diario.id,
                 'payment_date': fecha or fields.Date.today()})
         return asistente._create_payments()
+
+    def cobra_caja_sin_que_la_zona_lo_vea(self, factura, **kw):
+        """Un cobro que la regla automática no le da a la Zona (como un pago de antes del pase o de antes de la regla
+        del 2026-12-18): para probar el cierre a mano y las revisiones M6."""
+        with patch.object(type(self.env['dcasa.za.caso']), '_za_caso_abierto_del_cliente',
+                          return_value=self.env['dcasa.za.caso']):
+            return self.cobra_caja(factura, **kw)
 
     @contextmanager
     def commit_de_verdad(self):

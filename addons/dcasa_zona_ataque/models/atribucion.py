@@ -362,8 +362,37 @@ class ZaAtribucion(models.Model):
                         m.usuario_id if m.autor == 'vendedora' else sin_usuario) for m in mensajes]
         # Un caso al que solo se le mandaron plantillas (por el oficial) no tiene chat del QR: igual cuentan.
         eventos += [(momento, quien, sin_usuario) for momento, quien in self._plantillas_de_la_zona(caso, antes_de)]
+        # Lo que la persona (o el agente) de la Zona le contestó por el WhatsApp OFICIAL también es la Zona trabajando
+        # (decisión del dueño, 2026-12-18, caso real: el cliente volvió por el oficial y la persona de la Zona le cerró
+        # la venta ahí: «si la Zona intervino, la Zona cobra»). Juan en su modo normal y las vendedoras no cuentan.
+        eventos += self._oficial_de_la_zona(caso, antes_de)
         eventos.sort(key=lambda evento: evento[0])
         return eventos
+
+    @api.model
+    def _oficial_de_la_zona(self, caso, antes_de):
+        """``[(momento, quien, usuario)]``: por el chat OFICIAL del caso, desde el pase y antes de ``antes_de``, lo
+        que escribió el cliente y lo que le mandó de verdad una persona o un agente de la Zona. Sin plantillas (ya las
+        cuenta ``_plantillas_de_la_zona``)."""
+        oficial = caso.conversacion_oficial_id.sudo()
+        if not oficial:
+            return []
+        try:
+            with self.env.cr.savepoint():
+                zona = self._usuarios_de_la_zona() | caso.persona_id
+                mensajes = self.env['dcasa.mensaje'].sudo().search([
+                    ('conversacion_id', '=', oficial.id), ('tipo', '=', 'mensaje'), ('ts', '>=', caso.pasado_en),
+                    ('ts', '<', antes_de), ('plantilla_id', '=', False), '|',
+                    '&', ('direccion', '=', 'entrante'), ('autor', '=', 'cliente'),
+                    '&', '&', ('direccion', '=', 'saliente'), ('estado_envio', '=', 'enviado'),
+                    ('usuario_id', 'in', zona.ids)], order='ts, id')
+                if not mensajes.filtered(lambda m: m.direccion == 'saliente'):
+                    return []   # sin nada de la Zona por ahí, lo del cliente no cambia nada
+                return [(m.ts, 'cliente' if m.autor == 'cliente' else 'zona',
+                         m.usuario_id if m.direccion == 'saliente' else self.env['res.users']) for m in mensajes]
+        except Exception:   # noqa: BLE001 — un extra: sin él la atribución sigue como antes
+            _logger.exception('Zona de Ataque: no se pudo leer el chat oficial del caso %s.', caso.id)
+            return []
 
     @api.model
     def _mensaje_de_la_zona(self, caso, antes_de):
@@ -824,6 +853,17 @@ class ZaAtribucion(models.Model):
                     hechas += 1 if self._atribuir_factura(move, en_vivo=False) else 0
             except Exception:   # noqa: BLE001 — una factura rara no frena a las demás
                 _logger.exception('Zona de Ataque: no pude atribuir la factura %s', move.id)
+        # Las de los últimos días que quedaron «sin mensaje» se miran otra vez: desde el 2026-12-18 también cuenta lo
+        # que la persona de la Zona contestó por el WhatsApp oficial, y una venta así puede ahora sí ser de la Zona.
+        recientes = self.sudo().search([('estado', '=', 'sin_mensaje'),
+                                        ('atribuida_en', '>=', fields.Datetime.now() - timedelta(days=7))],
+                                       order='id desc', limit=MAX_POR_CORRIDA).move_id
+        for move in recientes:
+            try:
+                with self.env.cr.savepoint():
+                    hechas += 1 if self._atribuir_factura(move, en_vivo=False) else 0
+            except Exception:   # noqa: BLE001 — una factura rara no frena a las demás
+                _logger.exception('Zona de Ataque: no pude volver a mirar la factura %s', move.id)
         return hechas
 
     @api.model

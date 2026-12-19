@@ -52,7 +52,9 @@ class TestCuandoQuedaDisponible(ChoferesComun):
 
     def test_sin_pago_o_sin_todo_apartado_tampoco(self):
         _sin_pago, sin_pago = self.venta(self.cliente_envio, [(self.mesa, 1)], metodo=self.metodo_envio, pago=0)
-        _parcial, parcial = self.venta(self.cliente_envio, [(self.mesa, 99)], metodo=self.metodo_envio)
+        # Un producto con 1 en bodega y nada apartado: se puede vender 99 (lo apartado para otros sí no se vende).
+        escaso = self.producto('Zzbanco de prueba', 'ZZT-BANCO-8', unidades=1)
+        _parcial, parcial = self.venta(self.cliente_envio, [(escaso, 99)], metodo=self.metodo_envio)
         self.sincronizar()
         self.assertFalse(self.entrega_de(sin_pago))
         self.assertFalse(self.entrega_de(parcial), 'falta mercancía en bodega: la salida no está lista')

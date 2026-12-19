@@ -110,7 +110,7 @@ class TestLaFichaParaCerrarVenta(CierreCase):
         ajena = self.confirmada(self.cotizacion(partner, lead))
         self.assertNotIn(ajena.id, [o['id'] for o in self.ficha(caso)['ordenes']],
                          'confirmada pero sin pagar: no hay nada que cerrar')
-        self.cobra_caja(self.facturada(ajena))
+        self.cobra_caja_sin_que_la_zona_lo_vea(self.facturada(ajena))
         fila = next(o for o in self.ficha(caso)['ordenes'] if o['id'] == ajena.id)
         self.assertEqual((fila['pago_confirmado'], fila['cerrada'], fila['de_la_zona']), (True, False, False))
         self.za.za_cerrar_venta(caso.id, ajena.id)
@@ -122,7 +122,7 @@ class TestLaFichaParaCerrarVenta(CierreCase):
     def test_una_venta_pagada_antes_de_entrar_a_la_zona_no_se_ofrece(self):
         partner, _c, lead, caso = self.caso_de_persona()
         vieja = self.confirmada(self.cotizacion(partner, lead))
-        self.cobra_caja(self.facturada(vieja))
+        self.cobra_caja_sin_que_la_zona_lo_vea(self.facturada(vieja))
         vieja.date_order = caso.pasado_en.replace(year=caso.pasado_en.year - 1)
         self.assertNotIn(vieja.id, [o['id'] for o in self.ficha(caso)['ordenes']])
 
@@ -162,11 +162,20 @@ class TestLasFuncionesDeLaPantalla(ZaCase):
         return sorted(set(re.findall(r'"(za_[a-z_]+)"', bloque)))
 
     def test_cada_metodo_que_la_pantalla_espera_existe_en_el_servidor(self):
+        self.za.rafaga_por_hora = 20   # la ráfaga se ofrece solo con «Clientes por hora»
         esperados = self.metodos_que_espera_la_pantalla()
         self.assertGreaterEqual(len(esperados), 20, 'las seis funciones declaran sus métodos reales')
         for usuario in (self.persona, self.gerente):
             hay = set(self.Caso.with_user(usuario).za_estado()['funciones'])
             self.assertFalse(set(esperados) - hay, f'{usuario.name}: la pantalla espera {set(esperados) - hay}')
+
+    def test_sin_clientes_por_hora_no_se_ofrece_la_rafaga(self):
+        self.za.rafaga_por_hora = 0
+        hay = self.Caso.with_user(self.persona).za_estado()['funciones']
+        self.assertFalse([n for n in hay if n.startswith('za_rafaga_')])
+        self.assertIn('za_cola', hay)
+        self.za.rafaga_por_hora = 5
+        self.assertIn('za_rafaga_siguiente', self.Caso.with_user(self.persona).za_estado()['funciones'])
 
     def test_las_seis_funciones_declaran_donde_van(self):
         funciones = leer(f'{PANTALLA}/js/funciones.js')

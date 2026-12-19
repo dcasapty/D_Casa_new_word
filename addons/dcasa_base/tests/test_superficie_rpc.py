@@ -255,7 +255,12 @@ LISTA_BLANCA = {
     # --- dcasa_catalogo -----------------------------------------------------------------
     ('dcasa_catalogo', 'sale.order', 'action_dcasa_whatsapp'): SIN_SUDO,
     ('dcasa_catalogo', 'sale.order', 'action_confirm'):
-        OVERRIDE + ' Solo agrega que un combo sin sus piezas no se confirma; corre como el usuario, sin sudo().',
+        OVERRIDE + ' Solo agrega que un combo sin sus piezas no se confirma y que lo apartado para otros pedidos no se '
+                   'vende (2026-12-18); corre como el usuario. Con sudo() solo LEE el estado de los pagos del pedido '
+                   'y las existencias; no escribe nada.',
+    ('dcasa_catalogo', 'account.move', 'action_post'):
+        OVERRIDE + ' Solo agrega que una factura suelta (sin pedido) no se publica si se lleva lo apartado para otros '
+                   'pedidos (2026-12-18); corre como el usuario. Con sudo() solo LEE las existencias; no escribe nada.',
     # Combos cama + colchón que se arman en la venta (2026-10-22): el panel «Armar combo» corre como el usuario, sin
     # sudo: check_access('read'/'write') de la cotización ANTES de leer o escribir (la vendedora, solo lo suyo), y las
     # líneas se crean con el ORM (tope de descuento incluido). Solo lee productos a la venta.
@@ -1360,6 +1365,12 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo deja la propuesta («cuadra» o «no cuadra»); no valida ni registra ningún pago.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_comprobantes'):
         ZONA_API + ' Solo lee: la lista SIN imagen ni texto del cliente.',
+    # --- La franja del pedido (rediseño de Hillary, 2026-12-19) -------------------------------------------------------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_franja_pedido'):
+        ZONA_API + ' Solo lee: el paso del pago (lo dice Caja o la pasarela; la Zona nunca lo declara) y el de Bodega.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_avisar_a_bodega'):
+        ZONA_API + ' Solo la persona o Gerencia (un agente no), con el pago ya confirmado y la venta del cliente del '
+                   'caso: deja una nota en la salida de bodega y un asiento en el libro; no toca inventario ni pagos.',
     # --- La caja de escribir de la Zona con las herramientas de Conversaciones y «🚚 Envío» (2026-12-18) -------------
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_caja'):
         ZONA_API + ' Solo lee: las respuestas rápidas (las mismas de Conversaciones), a quién mencionar y los límites.',
@@ -1929,6 +1940,14 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente); la venta tiene que ser del cliente del '
                    'caso; exige asignar (exigir_asignador) ANTES del sudo y manda al chofer lo listo y pagado completo '
                    '(idempotente); nunca toca pagos, facturas ni inventario.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_mis_entregas'):
+        ZONA_API + ' «Entregas» (2026-12-18): solo la persona de la Zona y Gerencia (no un agente); solo lee en qué '
+                   'paso va cada venta de la Zona (la persona, las de sus casos; Gerencia, todas), sin dinero ni '
+                   'dirección.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_marcar_retiro'):
+        ZONA_API + ' «Retira en la tienda» desde «Entregas» (2026-12-18): solo la persona del caso y Gerencia (no '
+                   'un agente); solo pone el método de retiro a una venta de la Zona que no dice cómo se entrega; '
+                   'nunca toca pagos, facturas ni inventario.',
     # --- Tablero de entregas, «Reprogramar» y «Recibido en bodega» (2026-12-15) -------------------------------------
     ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_reprogramar'):
         CHOFERES_ASIGNA + ' Solo abre la ventana del día acordado con el cliente: no cambia nada.',

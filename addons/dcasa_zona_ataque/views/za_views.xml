@@ -118,6 +118,8 @@
                 <filter name="perdidos" string="Perdidos" domain="[('etapa', '=', 'perdido')]"/>
                 <separator/>
                 <filter name="espera_persona" string="Esperan a una persona" domain="[('espera_persona', '=', True)]"/>
+                <!-- Pedido del dueño (2026-12-19): los casos abiertos que no le tocaron a nadie de la Zona; debería dar cero. -->
+                <filter name="sin_persona" string="Abiertos sin persona asignada" domain="[('abierto', '=', True), ('persona_id', '=', False)]"/>
                 <separator/>
                 <!-- Ventana de 24 horas del WhatsApp oficial: abierta (contesta Juan o una vendedora) / cerrada (se le puede escribir por el QR). Los dos juntos suman. -->
                 <filter name="ventana_abierta" string="Ventana de 24 h abierta" domain="[('ventana_estado', '=', 'abierta')]"/>
