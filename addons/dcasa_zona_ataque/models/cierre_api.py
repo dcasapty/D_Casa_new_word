@@ -505,11 +505,11 @@ class ZaCasoCierre(models.Model):
         existente = Comprobante.search([('mensaje_id', '=', mensaje.id), ('estado', '!=', 'rechazado')], limit=1)
         if existente:
             return {'comprobante': existente._como_dict(), 'ya_estaba': True}
-        if self._za_falta_como_se_entrega(orden):
+        falta = self._za_lo_que_falta_para_entregar(orden)
+        if falta:
             # Plan pago → chofer (2026-12-18): sin esto Bodega la deja en «Sin definir» y no le cae a ningún chofer.
-            raise UserError(env._(
-                'Antes de mandar el comprobante a Caja, di cómo se entrega %s: en «Cerrar venta», cotiza el envío (va '
-                'a domicilio) o toca «Retira en la tienda».', orden.name))
+            # Desde el 2026-12-19, a domicilio también hace falta la ubicación exacta (``entrega_obligatoria.py``).
+            raise UserError(env._('Antes de mandar el comprobante a Caja, %s', falta))
         self._za_marcar_venta(caso, orden)
         # El comprobante es sensible desde que se manda a Caja: ningún agente lo ve (ni su texto).
         mensaje.adjunto_ids.write({'dcasa_sensible': True})

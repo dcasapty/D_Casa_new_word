@@ -21,8 +21,10 @@ salida);
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
     'license': 'LGPL-3',
+    # dcasa_ubicacion (2026-12-19): el punto exacto del cliente, su enlace del mapa y la sucursal de Ferguson para el
+    # envío o retiro obligatorio y «🚚 Envío» con su ubicación.
     'depends': ['dcasa_base', 'dcasa_invoice', 'dcasa_conversaciones', 'dcasa_sofia', 'dcasa_brian', 'dcasa_socios',
-                'dcasa_contactos', 'crm', 'sale_crm'],
+                'dcasa_contactos', 'dcasa_ubicacion', 'crm', 'sale_crm'],
     'data': [
         'security/za_security.xml',
         'security/ir.model.access.csv',
@@ -54,6 +56,8 @@ salida);
         'data/ir_cron_entrega_atrasada.xml',
         # El bot de Telegram de la Zona: «Conectar el bot de la Zona» (Gerencia) y «Vincular Telegram de la Zona».
         'views/telegram_bot_zona_views.xml',
+        # Envío o retiro obligatorio (2026-12-19): sus interruptores en Ajustes de la Zona.
+        'views/ajustes_entrega_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

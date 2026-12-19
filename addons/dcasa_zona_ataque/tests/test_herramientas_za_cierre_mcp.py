@@ -101,6 +101,10 @@ class TestElAgenteCierraUnaVentaPorMcp(McpCierreCase):
         self.assertEqual((cotizacion['subtotal'], cotizacion['estado']), (600.0, 'draft'))
         orden = self.env['sale.order'].browse(cotizacion['id'])
         self.assertEqual(orden.order_line.mapped('price_unit'), [300.0])
+        # Envío o retiro obligatorio (2026-12-19): sin decir cómo se entrega no sale el enlace de pago; retira.
+        retiro = self.env['dcasa.za.caso']._za_metodo_retiro()
+        if retiro:
+            orden.sudo().carrier_id = retiro
         # La manda, con su foto y cómo pagar: todo por el QR y firmado por la vendedora de origen.
         enviada = self.bien_mcp(self.agente_zona, 'enviar_cotizacion_por_qr', {'caso_id': self.caso.id})
         self.assertTrue(enviada['enviado'])

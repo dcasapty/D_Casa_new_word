@@ -1424,6 +1424,27 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_envio_a_la_cotizacion'):
         ZONA_API + ' Suma el envío del motor a la cotización de la Zona del caso (lo mismo que za_cotizar con envío); '
                    'no le escribe al cliente.',
+    # --- dcasa_zona_ataque: «🚚 Envío» con la ubicación exacta (models/envio_ubicacion.py, 2026-12-19) ------------
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_envio_ubicacion'):
+        ZONA_API + ' Solo lee: la zona y el origen del punto de entrega del cliente del caso y si se le pidió el '
+                   'enlace del mapa (las coordenadas van solo dentro de los botones de Waze y Google Maps).',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_envio_con_ubicacion'):
+        ZONA_API + ' Solo lee: el precio del motor de envíos para el lugar de la tabla del punto del cliente (el mismo '
+                   'que usa Juan); no manda nada.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_envio_agregar_con_ubicacion'):
+        ZONA_API + ' Suma a la cotización de la Zona del caso el envío del motor para el punto del cliente y pone esa '
+                   'dirección como la de entrega; candado de turno; no le escribe al cliente.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_pedir_ubicacion'):
+        ZONA_API + ' Crea el enlace del mapa de un solo uso (el de Juan) amarrado al caso y lo manda por el camino de '
+                   'la Zona (_za_mandar) con todos los frenos; el texto lo arma el servidor.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_poner_ubicacion'):
+        ZONA_API + ' Guarda como punto de entrega del cliente del caso un enlace de mapa o unas coordenadas que valida '
+                   'el servidor (dcasa_ubicacion: solo Panamá y hosts de mapas); candado de turno.',
+    ('dcasa_zona_ataque', 'sale.order', 'action_confirm'):
+        OVERRIDE + ' Envío o retiro obligatorio (2026-12-19): con el interruptor de Ventas o de Juan encendido '
+                   '(apagados de fábrica), una venta de ese origen no se confirma sin decir cómo se entrega; corre '
+                   'como el usuario; con sudo() solo LEE el pedido, su destino y el estado de los pagos; no escribe '
+                   'nada.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cerrar_venta'):
         ZONA_API + ' Solo devuelve al panel de ventas una venta que YA tiene un pago confirmado (lo dice el dinero, no '
                    'la Zona); no confirma ni calcula nada de dinero.',

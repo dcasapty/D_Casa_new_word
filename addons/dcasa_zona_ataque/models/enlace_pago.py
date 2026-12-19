@@ -97,6 +97,11 @@ class ZaCasoEnlacePago(models.Model):
                                      '6123-4567; si es de otro país, con + y el código del país.', telefono))
         if not self._za_es_retiro(orden):
             faltan += self._za_falta_en_la_direccion(orden.partner_shipping_id or cliente)
+        # Envío o retiro obligatorio (2026-12-19): el enlace cobra y confirma la venta, así que antes se dice cómo se
+        # entrega (a domicilio, con su zona, su precio y la ubicación exacta).
+        entrega = self._za_lo_que_falta_para_entregar(orden)
+        if entrega:
+            faltan.append(entrega[:1].upper() + entrega[1:])
         return faltan
 
     @api.private

@@ -41,6 +41,12 @@ class TestEnlaceDePago(CierreCase):
         orden.sudo().carrier_id = False
         return partner, caso, orden
 
+    def a_domicilio_sin_exigir_entrega(self, orden):
+        """Solo los datos del cliente: a domicilio (sin el retiro que pone ``cotizada`` si hay Bodega) y sin el envío o
+        retiro obligatorio (que se prueba en ``test_envio_ubicacion``)."""
+        orden.sudo().carrier_id = False
+        self.env['dcasa.za.ajustes'].obtener().envio_obligatorio_zona = False
+
     def enlace(self, caso, orden, usuario=None):
         Caso = self.Caso.with_user(usuario) if usuario else self.za
         return Caso.za_enlace_de_pago(caso.id, orden.id)
@@ -63,6 +69,7 @@ class TestEnlaceDePago(CierreCase):
             ({'street2': False}, 'Falta el número de casa o cómo llegar'),
         ]
         partner, caso, orden = self.preparar()
+        self.a_domicilio_sin_exigir_entrega(orden)
         antes = (orden.require_payment, orden.require_signature, orden.prepayment_percent, orden.access_token)
         completos = {campo: partner[campo] for campo in ('name', 'vat', 'email', 'phone', 'street', 'city', 'street2')}
         for cambio, esperado in casos:
@@ -80,6 +87,7 @@ class TestEnlaceDePago(CierreCase):
     def test_sin_ningun_dato_los_dice_todos_en_palabras_sencillas(self):
         partner, caso, orden = self.preparar(completo=False)
         partner.sudo().write({'name': 'Marta', 'email': False, 'phone': False})
+        self.a_domicilio_sin_exigir_entrega(orden)
         faltan = self.enlace(caso, orden)['faltan']
         self.assertEqual(len(faltan), 7, faltan)   # nombre, cédula, correo, celular y las tres partes de la dirección
         self.assertFalse(any('Traceback' in f or 'Error' in f for f in faltan))
@@ -106,6 +114,7 @@ class TestEnlaceDePago(CierreCase):
 
     def test_si_retira_en_la_tienda_no_hace_falta_la_direccion(self):
         _partner, caso, orden = self.preparar(street=False, city=False, street2=False)
+        self.a_domicilio_sin_exigir_entrega(orden)
         self.assertEqual(len(self.enlace(caso, orden)['faltan']), 3)
         with patch.object(type(self.Caso), '_za_es_retiro', return_value=True):
             resultado = self.enlace(caso, orden)
@@ -190,6 +199,10 @@ class TestEnlaceSinSesion(HttpCase):
         cls.orden = cls.env['sale.order'].create({
             'partner_id': cls.cliente.id, 'require_payment': False, 'require_signature': True,
             'order_line': [(0, 0, {'product_id': producto.id, 'product_uom_qty': 1})]})
+        # Envío o retiro obligatorio (2026-12-19): sin decir cómo se entrega no sale el enlace; aquí retira.
+        retiro = cls.env['dcasa.za.caso']._za_metodo_retiro()
+        if retiro:
+            cls.orden.carrier_id = retiro
         # Al menos una forma de pago en línea encendida y publicada (en producción: Tilopay y, si está, Yappy).
         cls.formas = cls.env['payment.provider'].sudo().search(
             [('state', 'in', ('enabled', 'test')), ('is_published', '=', True)])
@@ -223,7 +236,7 @@ class TestEnlaceEnElNavegador(FuncionesCase):
 
     def test_sin_datos_completos_dice_que_falta(self):
         caso = self.caso_con_chat('Rosa Enlace')
-        self.cotizada(caso)
+        self.cotizada(caso).sudo().carrier_id = False   # a domicilio: también pide la dirección
         self.js("""
             await abrirCierre('Rosa Enlace');
             await clic('.o_za_cv_enlace_boton');
@@ -243,6 +256,9 @@ class TestEnlaceEnElNavegador(FuncionesCase):
         caso.partner_id.sudo().write({'vat': '8-321-654', 'street': 'Calle 3, Barriada Guadalupe',
                                       'street2': 'Casa 7, portón verde', 'city': 'La Chorrera'})
         orden = self.cotizada(caso)
+        retiro = self.Caso._za_metodo_retiro()   # envío o retiro obligatorio (2026-12-19)
+        if retiro:
+            orden.sudo().carrier_id = retiro
         self.js("""
             await abrirCierre('Rosa Completa');
             await clic('.o_za_cv_enlace_boton');

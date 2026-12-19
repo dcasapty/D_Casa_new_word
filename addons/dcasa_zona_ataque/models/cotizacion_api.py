@@ -15,10 +15,10 @@ CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS
   caso, o la ``orden_id`` que se diga). El PRECIO nunca se escribe: sale del catálogo. ``descuento_pct`` no puede
   pasar del tope de la Zona (``dcasa.za.ajustes.descuento_max_pct``; vacío = ningún descuento autorizado) y se hace
   cumplir AQUÍ, en el servidor. Los combos son solo los que ya existen (``elecciones`` = ``{id del grupo: id del
-  producto}`` si el combo pide escoger una pieza). ``envio``: ``{'lugar': 'Villa Lucre'}``, ``{'lugar_id': N}`` o
-  ``{'quitar': True}``; se cotiza con la calculadora de envíos (``dcasa_envios``), con su promoción; si el lugar no
-  está claro la cotización se guarda igual y ``envio`` dice qué hace falta. ``nota`` queda como nota interna del
-  pedido.
+  producto}`` si el combo pide escoger una pieza). ``envio``: ``{'lugar': 'Villa Lucre'}``, ``{'lugar_id': N}``,
+  ``{'retiro': True}``, ``{'ferguson': True}`` (sucursal de Ferguson, 2026-12-19) o ``{'quitar': True}``; se cotiza
+  con la calculadora de envíos (``dcasa_envios``), con su promoción; si el lugar no está claro la cotización se guarda
+  igual y ``envio`` dice qué hace falta. ``nota`` queda como nota interna del pedido.
   Con ``nueva=True`` SIEMPRE crea otra cotización (la que el cliente ya tiene no se toca: 2026-12-19, «armar una de
   nuevo»), con los mismos frenos (turno, tope de descuento, vigencia); no va junto con ``orden_id``.
 * ``za_quitar_linea(caso_id, linea_id)`` → la cotización sin esa línea (un combo se quita entero, con sus piezas).
@@ -254,12 +254,25 @@ class ZaCasoCotizacion(models.Model):
 
     @api.model
     def _za_falta_como_se_entrega(self, orden):
-        """¿Falta decir si va a domicilio o si retira? Sí cuando no tiene envío ni método de entrega. Solo se exige si
-        hay un método de retiro (si no, la persona no tendría cómo escogerlo)."""
+        """¿Falta decir cómo se entrega? (``entrega_obligatoria.py``: retiro, sucursal de Ferguson, o a domicilio con
+        su zona, el precio del envío y la ubicación exacta.) Solo con el interruptor de la Zona encendido (de fábrica)
+        y si hay un método de retiro (si no, la persona no tendría cómo escogerlo)."""
+        return bool(self._za_lo_que_falta_para_entregar(orden))
+
+    @api.model
+    def _za_lo_que_falta_para_entregar(self, orden):
+        """La frase de lo que falta para decir cómo se entrega una venta de la Zona, o ``''``."""
+        return orden.sudo()._dcasa_falta_entrega('zona')
+
+    @api.model
+    def _za_entrega_como_dict(self, orden):
+        """Cómo se entrega la cotización, para «Cerrar venta» y «🚚 Envío»: ``{opcion, falta, zona, tiene_punto,
+        punto_confirmado, zona_del_punto, obligatorio, mensaje}``."""
         orden = orden.sudo()
-        if orden.carrier_id or any(linea._dcasa_es_envio() for linea in orden.order_line):
-            return False
-        return bool(self._za_metodo_retiro())
+        datos = orden._dcasa_como_se_entrega()
+        mensaje = self._za_lo_que_falta_para_entregar(orden)
+        return {**datos, 'obligatorio': self.env['dcasa.za.ajustes'].obtener().envio_obligatorio('zona'),
+                'mensaje': mensaje[:1].upper() + mensaje[1:], 'falta': datos['falta'] if mensaje else ''}
 
     def _za_cotizacion_como_dict(self, orden, avisos=None, envio=None):
         """La cotización con lo que dice el PDF (precios «+ ITBMS», lo mismo que dice Juan) y lo que necesita quien la
@@ -291,6 +304,7 @@ class ZaCasoCotizacion(models.Model):
             'itbms_texto': datos['itbms_texto'], 'total': datos['total'], 'total_texto': datos['total_texto'],
             'envio': envio, 'avisos': avisos, 'reenviar': orden.state == 'sent',
             'retiro': self._za_es_retiro(orden), 'hay_retiro': bool(self._za_metodo_retiro()),
+            'ferguson': bool(orden.carrier_id.dcasa_ferguson), 'entrega': self._za_entrega_como_dict(orden),
             'descuento_max_pct': self.env['dcasa.za.ajustes'].obtener().descuento_maximo(),
         }
 
@@ -317,8 +331,8 @@ class ZaCasoCotizacion(models.Model):
         if nota is not None and not isinstance(nota, str):
             raise UserError(self.env._('La nota tiene que ser texto.'))
         if envio is not None and not isinstance(envio, dict):
-            raise UserError(self.env._('«envio» es {"lugar": "Villa Lucre"}, {"lugar_id": 5}, {"retiro": true} o '
-                                       '{"quitar": true}.'))
+            raise UserError(self.env._('«envio» es {"lugar": "Villa Lucre"}, {"lugar_id": 5}, {"retiro": true}, '
+                                       '{"ferguson": true} o {"quitar": true}.'))
         tope = self.env['dcasa.za.ajustes'].obtener().descuento_maximo()
         pedidas = self._za_validar_lineas(lineas, tope)
         caso = self._za_caso_para(caso_id, bloquear=True)
@@ -443,8 +457,9 @@ class ZaCasoCotizacion(models.Model):
                 orden.carrier_id = metodo
                 return {'estado': 'retiro', 'agregado': False, 'retiro': True,
                         'frase': self.env._('Retira en la tienda: no lleva envío.')}
-            if self._za_es_retiro(orden):
-                orden.carrier_id = False   # ahora va a domicilio: el envío de abajo lo dice
+            if envio.get('ferguson'):
+                return self._za_poner_ferguson(orden)
+            self._za_pasar_a_domicilio(orden)
             if not self.env['dcasa.envio.tarifa'].sudo()._estado_publico()['aprobada']:
                 return {'estado': 'en_revision', 'agregado': False, 'frase': self.env._(
                     'La tarifa de envíos todavía no está aprobada por Gerencia: no hay precio de envío todavía.')}
@@ -470,6 +485,46 @@ class ZaCasoCotizacion(models.Model):
                     'frase': datos['frase_para_el_cliente']}
         except BrianError as error:   # los errores de uso de las herramientas de Juan, en español
             raise UserError(str(error)) from None
+
+    def _za_pasar_a_domicilio(self, orden):
+        """Antes de sumar el envío a domicilio: si retiraba en la tienda o en Ferguson, ya no."""
+        if orden.carrier_id.dcasa_ferguson:
+            # El flete a Ferguson sale (si no, el envío de la tabla lo vería «de persona» y no se sumaría).
+            orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
+            orden.carrier_id = False
+        elif self._za_es_retiro(orden):
+            orden.carrier_id = False   # ahora va a domicilio: el envío de abajo lo dice
+
+    def _za_poner_ferguson(self, orden):
+        """«Sucursal de Ferguson» (2026-12-19): el cliente lo retira en una sucursal de Ferguson. Lo mismo que la opción
+        B de la tienda web (``dcasa_ubicacion/models/flete.py``): el método de Ferguson y el flete de la tienda a
+        Ferguson del ajuste del sitio; no con colchones (si el sitio lo dice) ni a Darién. Ferguson no lo lleva a la
+        casa: eso se le dice al cliente."""
+        self.ensure_one()
+        orden = orden.sudo()
+        metodo = orden._dcasa_ferguson_metodo()
+        if not metodo:
+            raise UserError(self.env._(
+                'No hay un método de entrega «Lo retiras en una sucursal de Ferguson» publicado. Pídele a Gerencia que '
+                'lo revise en Inventario › Configuración › Métodos de entrega.'))
+        sitio = orden.website_id or self.env['website'].sudo().search([], order='id', limit=1)
+        monto = sitio._dcasa_flete_monto() if sitio else 0.0
+        if orden._dcasa_destino_darien():
+            raise UserError(self.env._('A Darién no se envía (ni a domicilio ni por Ferguson): retira en la tienda.'))
+        lineas = orden.order_line.filtered(
+            lambda ln: not ln.display_type and not ln._dcasa_es_envio() and ln.product_id)
+        if sitio and sitio.dcasa_ferguson_sin_colchon and any(linea._dcasa_lleva_colchon() for linea in lineas):
+            raise UserError(self.env._('Ferguson no lleva colchones: escoge «Retira en la tienda» o el envío a '
+                                       'domicilio.'))
+        if orden.currency_id.compare_amounts(monto, 0) <= 0:
+            raise UserError(self.env._('El flete hasta Ferguson está en $0 en Ajustes › Sitio web: pídele a Gerencia '
+                                       'que lo ponga antes de escoger Ferguson.'))
+        orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
+        orden.set_delivery_line(metodo, monto)
+        return {'estado': 'ferguson', 'agregado': True, 'ferguson': True,
+                'frase': self.env._('Lo retira en una sucursal de Ferguson: lleva el flete de la tienda a Ferguson '
+                                    '(%s). Ferguson NO lo lleva a la casa y le cobra su parte al retirar.',
+                                    f'${monto:,.2f}')}
 
     # ------------------------------------------------------------------
     # Quitar una línea

@@ -589,6 +589,12 @@ export class ZaPanelFoto extends Component {
  * «🚚 Envío»: la calculadora de envíos al lado del chat. Se busca el lugar como lo dice el cliente; el precio, el ITBMS y
  * el texto los da el servidor (el motor de ``dcasa_envios``). «Mandar el precio al cliente» sale por
  * ``za_enviar_envio``; «Agregar a la cotización» hace lo mismo que el envío de «Cerrar venta».
+ *
+ * Arriba, la UBICACIÓN EXACTA del cliente (2026-12-19, ``envio_ubicacion.py``): la zona sola no basta para mandarlo a
+ * domicilio. Con su punto, «Calcular con su ubicación» (el mismo lugar de la tabla y el mismo motor que usa Juan) y
+ * «Agregar a la cotización» (suma ese envío y pone esa dirección de entrega). Sin su punto, «Pedir ubicación al
+ * cliente» (el enlace del mapa de Juan, por el camino de la Zona) o pegar el enlace de Google Maps que mandó. Mientras
+ * el enlace espera, el panel mira cada 15 segundos si ya lo marcó.
  */
 export class ZaPanelEnvio extends Component {
     static template = "dcasa_zona_ataque.PanelEnvio";
@@ -599,11 +605,25 @@ export class ZaPanelEnvio extends Component {
         this.buscador = useRef("buscador");
         this.state = useState({
             q: "", buscando: false, resultado: null, elegido: null, precio: null, cargando: false, ocupado: "", error: "", exito: "",
+            // La ubicación exacta: lo que dice el servidor (``za_envio_ubicacion``), si el precio es con ella y lo pegado.
+            ubic: null, conUbicacion: false, pegar: false, pegado: "",
         });
         this.reloj = null;
         this.vuelta = 0;
-        onMounted(() => this.buscador.el?.focus());
-        onWillUnmount(() => clearTimeout(this.reloj));
+        this.vigia = null;
+        onMounted(() => {
+            this.cargarUbicacion();
+            // Mientras el enlace del mapa espera al cliente, se mira cada 15 s si ya marcó su casa.
+            this.vigia = setInterval(() => {
+                if (this.state.ubic?.estado === "pedida" && !this.state.ocupado) {
+                    this.cargarUbicacion();
+                }
+            }, 15000);
+        });
+        onWillUnmount(() => {
+            clearTimeout(this.reloj);
+            clearInterval(this.vigia);
+        });
     }
 
     get lugares() {
@@ -612,6 +632,27 @@ export class ZaPanelEnvio extends Component {
 
     get tarifa() {
         return this.state.resultado?.tarifa || null;
+    }
+
+    get ubic() {
+        return this.state.ubic;
+    }
+
+    /** Lo que le falta a la cotización para decir cómo se entrega (si está encendida la regla). */
+    get faltaEntrega() {
+        return this.state.ubic?.entrega?.mensaje || "";
+    }
+
+    async cargarUbicacion() {
+        try {
+            const antes = this.state.ubic?.estado;
+            this.state.ubic = await this.orm.silent.call(MODELO, "za_envio_ubicacion", [this.props.casoId]);
+            if (antes === "pedida" && this.state.ubic.estado === "recibida") {
+                this.state.exito = "📍 Ubicación recibida: ya puedes calcular el envío con su ubicación.";
+            }
+        } catch {
+            /* sin esto la calculadora sigue sirviendo con el lugar escrito */
+        }
     }
 
     alEscribir(ev) {
@@ -652,6 +693,7 @@ export class ZaPanelEnvio extends Component {
     async elegir(lugar) {
         const s = this.state;
         s.elegido = lugar.id;
+        s.conUbicacion = false;
         s.precio = null;
         s.error = "";
         s.exito = "";
@@ -665,9 +707,93 @@ export class ZaPanelEnvio extends Component {
         }
     }
 
+    /** «Calcular con su ubicación»: el precio al lugar de la tabla de SU punto (como lo cotiza Juan). */
+    async calcularConUbicacion() {
+        const s = this.state;
+        if (s.ocupado) {
+            return;
+        }
+        s.error = "";
+        s.exito = "";
+        s.ocupado = "calcular";
+        try {
+            const r = await this.orm.call(MODELO, "za_envio_con_ubicacion", [this.props.casoId]);
+            s.ubic = r.ubicacion;
+            s.precio = r;
+            s.elegido = r.lugar_id;
+            s.conUbicacion = true;
+        } catch (error) {
+            s.error = mensajeDeError(error);
+        } finally {
+            s.ocupado = "";
+        }
+    }
+
+    /** «Pedir ubicación al cliente»: el enlace del mapa de Juan sale por el camino de la Zona (con sus frenos). */
+    async pedirUbicacion() {
+        const s = this.state;
+        if (s.ocupado || !this.props.puedeEscribir) {
+            return;
+        }
+        s.ocupado = "pedir";
+        s.error = "";
+        s.exito = "";
+        try {
+            const r = await this.orm.call(MODELO, "za_pedir_ubicacion", [this.props.casoId]);
+            s.ubic = r.ubicacion || s.ubic;
+            if (r.ya_estaba) {
+                s.exito = "Ya se lo mandaste hace un momento: espera a que marque su casa.";
+            } else {
+                s.exito = "Le mandaste el enlace del mapa. Cuando marque su casa, sale aquí «📍 Ubicación recibida».";
+                this.props.alEnviar(r, "Enlace del mapa mandado: esperando su ubicación.");
+            }
+        } catch (error) {
+            s.error = mensajeDeError(error);
+        } finally {
+            s.ocupado = "";
+        }
+    }
+
+    alternarPegar() {
+        this.state.pegar = !this.state.pegar;
+        this.state.error = "";
+    }
+
+    alEscribirPegado(ev) {
+        this.state.pegado = ev.target.value;
+    }
+
+    /** Guarda el enlace de Google Maps (o Waze) o las coordenadas que el cliente mandó por otro lado. */
+    async guardarPegado() {
+        const s = this.state;
+        const texto = s.pegado.trim();
+        if (s.ocupado) {
+            return;
+        }
+        if (!texto) {
+            s.error = "Pega el enlace de Google Maps (o de Waze) o las coordenadas que mandó el cliente.";
+            return;
+        }
+        s.ocupado = "pegar";
+        s.error = "";
+        s.exito = "";
+        try {
+            const r = await this.orm.call(MODELO, "za_poner_ubicacion", [this.props.casoId, texto]);
+            s.ubic = r.ubicacion;
+            s.pegado = "";
+            s.pegar = false;
+            s.exito = "📍 Ubicación guardada" + (r.ubicacion.zona ? ": " + r.ubicacion.zona : "") + ".";
+        } catch (error) {
+            s.error = mensajeDeError(error);
+        } finally {
+            s.ocupado = "";
+        }
+    }
+
     volver() {
         this.state.elegido = null;
         this.state.precio = null;
+        this.state.conUbicacion = false;
         this.state.exito = "";
         this.state.error = "";
     }
@@ -698,13 +824,19 @@ export class ZaPanelEnvio extends Component {
         s.ocupado = "agregar";
         s.error = "";
         try {
-            const r = await this.orm.call(MODELO, "za_envio_a_la_cotizacion", [this.props.casoId, s.precio.lugar_id]);
+            const r = s.conUbicacion
+                ? await this.orm.call(MODELO, "za_envio_agregar_con_ubicacion", [this.props.casoId])
+                : await this.orm.call(MODELO, "za_envio_a_la_cotizacion", [this.props.casoId, s.precio.lugar_id]);
             const e = r.envio || {};
             if (e.agregado) {
                 s.exito = `Envío sumado a la cotización ${r.numero}. Total: ${r.total_texto}.`;
+                if (r.entrega?.mensaje) {
+                    s.error = r.entrega.mensaje;
+                }
             } else {
                 s.error = e.frase || e.frase_para_el_cliente || "No se pudo sumar el envío.";
             }
+            await this.cargarUbicacion();
             await this.props.alCambiar();
         } catch (error) {
             s.error = mensajeDeError(error);

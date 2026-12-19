@@ -106,3 +106,5 @@ from . import test_ficha_p0_navegador
 from . import test_desenlace
 from . import test_cola_filtros
 from . import test_guardia_persona
+from . import test_envio_ubicacion
+from . import test_envio_ubicacion_navegador

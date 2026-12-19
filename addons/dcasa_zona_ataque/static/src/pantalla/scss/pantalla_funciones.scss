@@ -237,6 +237,8 @@
         font-size: 0.86rem;
     }
     .o_za_cv_envio_fila { display: flex; flex-wrap: wrap; gap: 6px; .form-control { flex: 1 1 12rem; min-width: 0; min-height: 44px; font-size: 1rem; } }
+    // Lo que falta para decir cómo se entrega (2026-12-19): el aviso y «📍 Ubicación y envío» debajo.
+    div.o_za_cv_falta_como { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
     .o_za_cv_envio_resultado {
         margin-top: 8px;
         border-radius: var(--za-radio-chico);
