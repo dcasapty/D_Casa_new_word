@@ -33,6 +33,10 @@ def claves_de(valor):
 class McpCierreCase(McpDeLaZonaCase, AgenteCierreCase):
     """El MCP por HTTP con los productos, el tope y los pasos de la venta del cierre. El caso es el de «Marta Zona»."""
 
+    def setUp(self):
+        super().setUp()
+        self.completar_datos(self.partner)   # el enlace de pago solo sale con los datos completos (2026-12-19)
+
     def producto_de(self, busqueda, nombre='CAMA CIERRE DE PRUEBA'):
         (fila,) = [p for p in busqueda['productos'] if p['nombre'] == nombre]
         return fila

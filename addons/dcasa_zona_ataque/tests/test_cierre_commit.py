@@ -59,7 +59,8 @@ class TestEnviarPorElQrConfirmaSinSavepointsAbiertos(CierreDeVentaCase):
 
     def test_la_cotizacion_el_pago_la_foto_y_la_factura(self):
         self.cama.product_tmpl_id.image_1920 = foto_de_prueba()
-        _p, _c, _l, caso = self.caso_de_persona()
+        partner, _c, _l, caso = self.caso_de_persona()
+        self.completar_datos(partner)   # el enlace de pago pide los datos completos
         orden = self.cotizada(caso)
         antes = len(self.envios())
         with self.commit_de_verdad() as simulador:   # el primer mensaje
@@ -80,7 +81,8 @@ class TestEnviarPorElQrConfirmaSinSavepointsAbiertos(CierreDeVentaCase):
 
     def test_lo_mismo_con_los_metodos_que_usan_las_herramientas_mcp(self):
         """Los ``_za_*`` de las herramientas MCP (con la acción de Brian) y la factura como PRIMER mensaje."""
-        _p, _c, _l, caso = self.caso_de_persona()
+        partner, _c, _l, caso = self.caso_de_persona()
+        self.completar_datos(partner)   # el enlace de pago pide los datos completos
         orden = self.confirmada(self.cotizada(caso))
         factura = self.facturada(orden)
         Caso = self.env['dcasa.za.caso']

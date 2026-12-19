@@ -96,6 +96,14 @@ class CierreCase(ZaCase):
             orden.sudo().carrier_id = metodo
         return orden
 
+    def completar_datos(self, partner, **cambios):
+        """La ficha con los cinco datos que pide el enlace de pago (nombre y apellidos, cédula, correo, dirección exacta
+        y celular; 2026-12-19). La cédula sale del id de la ficha: dos clientes de una prueba no la comparten."""
+        valores = {'vat': f'8-{partner.id % 1000}-{partner.id}', 'street': 'Calle 5, Barriada El Prado',
+                   'street2': 'Casa 12, portón negro', 'city': 'La Chorrera'}
+        partner.sudo().write({**valores, **cambios})
+        return partner
+
     def con_itbms(self, subtotal):
         """Lo que cuesta ``subtotal`` con el ITBMS de la empresa de prueba (sea cual sea su tasa)."""
         return round(subtotal * (1 + self.tasa), 2)

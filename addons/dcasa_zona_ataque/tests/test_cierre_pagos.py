@@ -210,6 +210,7 @@ class TestEnviarPago(PagosCase):
 
     def preparar(self, confirmada=False):
         partner, conv, lead, caso = self.caso_de_persona()
+        self.completar_datos(partner)   # el enlace de pago solo sale con los datos completos (2026-12-19)
         orden = self.cotizada(caso)
         if confirmada:
             self.confirmada(orden)
