@@ -297,8 +297,25 @@ class TestEnvioEnMiCuenta(MiCuentaComun, HttpCase):
         self.assertEqual(resumen['grupo'], 'por_pagar')
         self.assertEqual([p['nombre'] for p in resumen['pasos']][-2:], ['Lista', 'Entregada'])
 
-    def test_si_bodega_ya_despacho_sin_chofer_no_dice_preparando(self):
-        """La salida ya salió y nadie la tomó (la sincronía de los choferes aún no la cierra): «Entregado»."""
+    def test_si_bodega_ya_valido_la_salida_dice_lista_en_bodega(self):
+        """«Listo en bodega» (dcasa_choferes, 19 dic 2026): Bodega validó la salida y ningún chofer la ha llevado: no
+        es «Entregado» sino «Lista en bodega»; nada del chofer."""
+        self.pagar_completo()
+        self.sacar_la_salida(self.pedido)
+        self.entrega(self.pedido, 'disponible')
+        self.entrar()
+        detalle = self.url_open(f'/mi-cuenta/compras/{self.pedido.id}').text
+        self.assertNotIn('Preparando tu pedido', detalle)
+        self.assertNotIn('Entregado el', detalle)
+        self.assertIn('Tu pedido ya está listo en nuestra bodega', detalle)
+        self.assertNotIn(CHOFER, detalle)
+        resumen = self.resumen()
+        self.assertEqual((resumen['grupo'], resumen['etiqueta']), ('por_entregar', 'Lista en bodega'))
+        self.assertEqual([p['nombre'] for p in resumen['pasos']][-2:], ['Lista en bodega', 'Entregada'])
+
+    def test_con_listo_en_bodega_apagado_validar_es_entregado(self):
+        """Apagado (Envíos › Ajustes de los choferes), como era: la salida validada se cuenta «Entregado»."""
+        self.env['dcasa.chofer.ajustes'].sudo().search([]).listo_en_bodega = False
         self.pagar_completo()
         self.sacar_la_salida(self.pedido)
         self.entrega(self.pedido, 'disponible')

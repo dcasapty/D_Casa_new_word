@@ -148,6 +148,7 @@ class TestAvisoSinTomar(ChoferesComun):
         self.assertFalse(entrega.sin_tomar_avisada_el)
 
     def test_no_avisa_si_se_cancelo_o_bodega_despacho_sin_chofer(self):
+        self.ajustes.listo_en_bodega = False     # como era antes del 19 dic 2026 (test_logistica.py: lo de ahora)
         cancelada = self.disponible()
         despachada = self.disponible(self.entrega_flete)
         self.hace(cancelada, 60)
@@ -321,6 +322,7 @@ class TestAvisoSinTomar(ChoferesComun):
         self.assertEqual(despues, antes)
 
     def test_bodega_puede_despachar_sin_chofer_despues_del_aviso(self):
+        self.ajustes.listo_en_bodega = False     # como era antes del 19 dic 2026 (test_logistica.py: lo de ahora)
         entrega = self.disponible()
         self.hace(entrega, 30)
         self.Entrega._avisar_sin_tomar()

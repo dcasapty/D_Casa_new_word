@@ -41,7 +41,11 @@ class TestFranjaChofer(ChoferesComun):
         self.assertIn('Luis', r['mensaje'])
         self.assertEqual([a['chofer'] for a in r['avisos']], ['Luis'])
         chofer = r['franja']['chofer']
-        self.assertEqual((chofer['estado'], chofer['texto']), ('en_camino', 'En camino · Luis'))
+        # «Con el chofer» hasta que él toca «Ya voy en camino» (19 dic 2026); después, «En camino».
+        self.assertEqual((chofer['estado'], chofer['texto']), ('en_camino', 'Con el chofer · Luis'))
+        entrega = self.Entrega.search([('order_id', '=', self.pedido_envio.id)])
+        entrega._salir(entrega.chofer_id)
+        self.assertEqual(self.franja()['chofer']['texto'], 'En camino · Luis')
         self.assertIn(self.pedido_envio.name, chofer['texto_sale_hoy'])
         self.assertIn('Hoy te llega tu pedido', chofer['texto_sale_hoy'])
         self.assertEqual(self.claves(chofer), ['soltar'])

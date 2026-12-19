@@ -407,9 +407,36 @@ bodega»: Gerencia y la jefatura de Inventario.
 **Volver atrás.** Quitar `views/tablero_views.xml` y los archivos de `static/src/tablero/` del manifiesto y `reprogramar, tablero,
 tablero_ganchos` de `models/__init__.py` (las columnas nuevas de la entrega se quedan vacías y no estorban).
 
+### «Listo en bodega» y la escalera del envío (19 dic 2026, caso S04143)
+
+**El caso.** S04143 (pagada por Yappy, cama a domicilio, la casa de la clienta confirmada en el mapa): la nota de entrega
+imprimía solo la ciudad y el teléfono; la venta no decía «a domicilio» ni tenía línea de envío, así que nunca llegó a la
+lista de los choferes; Gerencia validó la salida al facturar (para que «Entregas pendientes» no se alargue), el sistema la
+dio por «entregada» y «Mandar al chofer» decía «no tiene una salida de bodega pendiente». Nadie sabía si el chofer la
+había recogido. Lo que aprobó el dueño (puntos 1, 4 y 5 del plan del 19 dic):
+
+| Qué | Cómo | Dónde |
+|---|---|---|
+| **Validar la salida = «Listo en bodega»**, no «Entregado» | Ajuste `listo_en_bodega` (Envíos › Ajustes de los choferes, **encendido**; apagado = como antes). La sincronía ya no cierra la entrega como «Bodega la despachó sin chofer» cuando la salida está validada; las salidas validadas desde que se encendió (`listo_en_bodega_desde`) y de los últimos 30 días cuentan como listas (en modo «Todos…» se ofrecen solas). Ferguson (`dcasa_ferguson`) sigue como antes: validar es dárselo al transportista | `entrega.py` (`_salidas_listas`, `_salidas_hechas_recientes`, `_listo_en_bodega`, `por_transportista`) |
+| **«Mandar al chofer» con la salida validada** | `_revisar_orden` también mira las salidas validadas de los últimos 30 días sin entrega cerrada; lo que se había cerrado al validar se reabre (`cancelada → disponible`, solo con tipo `reabre`). Una venta **sin método de entrega** se manda si su casa está **confirmada** en el mapa (queda en el libro: «no tenía método de entrega: X la mandó a domicilio») | `mandar.py` |
+| **«Entregado» lo marca el chofer** | Nuevo botón del chofer **«Ya voy en camino»** (`POST /choferes/entrega/<código>/en-camino`, `_salir`): la entrega sigue `tomada` y se guarda `en_camino_el` (con su fila `en_camino` en el libro). Antes de eso es «Con el chofer» | `logistica.py`, `controllers/main.py`, `chofer_pedido` |
+| **«Entregado» a mano** (el chofer no lo marcó) | Botón de la venta «Marcar entregado a mano» (Gerencia y la Zona; nota opcional —con la acción basta, dijo el dueño—; queda siempre quién y cuándo; solo con la salida validada). Paso `→ entregada` solo con tipo `entrega_mano`; queda `entregada_a_mano_por_id` y se ve «Entregado · marcado a mano por X» | `logistica.py` (`_marcar_a_mano`, `dcasa.chofer.entregado.mano`) |
+| **La escalera** Pagado → Listo en bodega → Con el chofer (nombre) → En camino → Entregado (+ No estuvo, Se devolvió, Reprogramada) | `motor/trazabilidad.py` (Python puro) y `sale.order._dcasa_logistica()`: arriba del formulario de la venta, en la franja de la Zona («Listo en bodega», «Con el chofer · X» / «En camino · X», «Entregado · marcado a mano por X») y en el panel de «Entregas pendientes» | `logistica.py`, `franja_zona.py` |
+| **Quién la ve** | La Zona, Gerencia, administradores y la jefatura de Inventario. **Las vendedoras de la tienda solo con «Las vendedoras de tienda ven y organizan envíos» encendido** (apagado de fábrica; también en Ajustes › Ventas). Encendido, ellas también usan «Mandar al chofer» (origen «Ventas de la tienda» en el libro); «Entregado» a mano sigue siendo de Gerencia y la Zona | `ve_envios`, `puede_mandar` en `entrega.py` |
+| **Mi cuenta** | Lo de siempre, pero una salida validada de un pedido a domicilio que todavía no salió con un chofer dice **«Lista en bodega»** («Tu pedido ya está listo en nuestra bodega. Pronto sale hacia tu casa.»), no «Entregado». Nada del chofer. Con el ajuste apagado, como antes | `dcasa_mi_cuenta` (`_mc_traza`, que llama a `sale.order._dcasa_logistica_cliente` si este módulo está) |
+| **La nota de entrega** | Bloque «Dónde entregar»: zona, dirección escrita, la del mapa, cómo reconocer el sitio, quién recibe, el teléfono de respaldo y, **solo con el punto confirmado y confiable**, un QR y los enlaces de Google Maps y Waze al punto. Sin punto confiable: **«Sin punto: pídelo al cliente.»** Al lado, el QR de la página del chofer de siempre. La pantalla del chofer muestra además «Según el mapa» | `views/nota_entrega_templates.xml`, `stock.picking._dcasa_nota_direccion` |
+| **Inicio › «Entregas pendientes» partido** | Para quien ve los envíos, la cifra abre la lista de siempre a la izquierda y a la derecha un tablero chico (listo en bodega por mandar, mandado sin tomar, con el chofer, en camino, cliente no estaba, devuelto, entregado hoy). El borde se arrastra (como el de la Zona), con el teclado también; el ancho se guarda por persona en el navegador; doble clic lo deja como estaba; a 390 px van una debajo de la otra. En la cabecera del tablero chico, **«Ver tablero completo»** (también tocando su título) abre Envíos › Tablero de entregas (la misma acción del menú) y **«⤢ Ampliar»** le da todo el ancho de la pantalla (y «Volver a la lista») | `logistica_panel.py` (`panel_logistica`, `panel_abrir`), `static/src/logistica/` |
+
+**Nada de esto toca inventario, facturas ni pagos.** `sale.order.delivery_status` de Odoo (que dice «entregado» cuando
+la salida está hecha) no se cambió: lo que cuenta la verdad es la escalera. **Volver atrás:** apagar «Validar la salida de
+bodega es Listo en bodega» en Envíos › Ajustes de los choferes; o quitar `logistica, logistica_panel` de `models/__init__.py`
+y los dos XML del manifiesto.
+
 ### Estados
 
-`pendiente` (a domicilio, aún no listo) → `disponible` → `tomada` → `entregada` / `no_estuvo` / `devuelta`. Además
+`pendiente` (a domicilio, aún no listo) → `disponible` → `tomada` → `entregada` / `no_estuvo` / `devuelta`. Desde el 19 dic 2026
+dos pasos más, cada uno solo con su tipo: `cancelada → disponible` (`reabre`, volver a mandar lo que se cerró al validar la salida) y
+`pendiente/disponible/tomada/no_estuvo → entregada` (`entrega_mano`, «Entregado» a mano, nota opcional). Además
 `cancelada` («ya no hace falta»: Bodega despachó sin chofer, o se canceló la salida o la venta). Los pasos permitidos están en
 `motor/reglas.py::TRANSICIONES` (probados): nadie entrega lo que no tomó, nada sale de «entregada» ni de «devuelta»; de
 «no estuvo» solo se vuelve a «disponible» si Gerencia o la Zona lo ofrece otra vez (cuenta un intento más). Desde el 15 dic 2026, además,

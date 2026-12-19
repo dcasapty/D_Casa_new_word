@@ -57,6 +57,10 @@ class ZaCasoFranjaChofer(models.Model):
     @api.private
     def _za_franja_chofer(self, orden, pagado, bodega):
         paso = super()._za_franja_chofer(orden, pagado, bodega)
+        if bodega.get('estado') == 'salio' and self.env['dcasa.chofer.ajustes']._listo_en_bodega_vigente()[0]:
+            # «Listo en bodega» (decisión del dueño, 19 dic 2026): validar la salida no es «salió»; el paso de Bodega
+            # de la franja (que arma la Zona) lo dice con la palabra nueva.
+            bodega['texto'] = self.env._('Listo en bodega')
         if not pagado:
             return paso
         Entrega = self.env['dcasa.chofer.entrega']
@@ -100,7 +104,9 @@ class ZaCasoFranjaChofer(models.Model):
             # El aviso «sale hoy» de siempre (``dcasa_ubicacion``), para ponerlo en la caja: sale por la Zona, con sus
             # frenos (no por el asistente).
             texto_sale_hoy = orden.sudo()._dcasa_texto_sale_hoy()
-            return dict(base, estado='en_camino', texto=self.env._('En camino · %s', nombre),
+            texto = self.env._('En camino · %s', nombre) if entrega.en_camino_el \
+                else self.env._('Con el chofer · %s', nombre)
+            return dict(base, estado='en_camino', texto=texto,
                         detalle=self.env._('avisar al cliente «sale hoy»'), texto_sale_hoy=texto_sale_hoy,
                         acciones=acciones)
         if entrega.estado == 'disponible':
@@ -108,7 +114,12 @@ class ZaCasoFranjaChofer(models.Model):
                         detalle=self.env._('nadie lo ha tomado todavía'))
         if entrega.estado == 'entregada':
             nota = (entrega.ultima_nota or '').strip()[:MAX_NOTA_EN_LA_FRANJA]
-            return dict(base, estado='entregada', texto=self.env._('Entregado · %s', nombre), detalle=nota, avisos=[])
+            if entrega.entregada_a_mano_por_id:
+                texto = self.env._('Entregado · marcado a mano por %s',
+                                   _nombre_de_pila(entrega.entregada_a_mano_por_id.name))
+            else:
+                texto = self.env._('Entregado · %s', nombre) if nombre else self.env._('Entregado')
+            return dict(base, estado='entregada', texto=texto, detalle=nota, avisos=[])
         return dict(base, estado='salio', texto=self.env._('Salió sin chofer'),
                     detalle=self.env._('Bodega lo despachó'), avisos=[])
 

@@ -1,0 +1,354 @@
+// «Listo en bodega» y la escalera del envío (19 dic 2026): la venta (Pagado → Listo en bodega → Con el chofer → En camino
+// → Entregado) y la vista partida de Inicio › «Entregas pendientes». Marca de D'CASA con las variables de la Zona
+// (`--za-*`, de `dcasa_zona_ataque/static/src/comun/za_marca.scss`, que traen su versión de noche en el paquete oscuro):
+// azul #1340B1, el amarillo SOLO sobre azul, Anton para los números, Oswald para los nombres, Inter para el cuerpo; plano.
+
+// --- La escalera en la venta -----------------------------------------------------------------------------------------
+.o_dc_logis_campo {
+    display: block;
+    margin: 4px 0 12px;
+}
+
+.o_dc_logis {
+    padding: 10px 12px;
+    border: 1px solid var(--za-linea, #E4E8F0);
+    border-left: 4px solid var(--za-azul, #1340B1);
+    border-radius: var(--za-radio-chico, 14px);
+    background: var(--za-superficie, #FFFFFF);
+    color: var(--za-tinta, #0E1A33);
+
+    .o_dc_logis_texto {
+        margin: 0 0 8px;
+        font-family: var(--za-f-sub, "Oswald", "Inter", sans-serif);
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: var(--za-marino, #0B1F52);
+    }
+
+    .o_dc_logis_aviso {
+        margin: 8px 0 0;
+        padding: 6px 10px;
+        border-radius: var(--za-radio-chico, 14px);
+        background: var(--za-falta-fondo, #FFF4D6);
+        color: var(--za-falta, #7A4300);
+        font-size: 13px;
+    }
+}
+
+.o_dc_logis_escalera {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.o_dc_logis_paso {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: var(--za-radio-pastilla, 999px);
+    background: var(--za-perla, #EEF1F6);
+    color: var(--za-tinta-2, #44506A);
+    font-size: 13px;
+    line-height: 1.2;
+
+    .o_dc_logis_punto {
+        flex: 0 0 auto;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+    }
+    .o_dc_logis_nombre {
+        overflow-wrap: anywhere;
+    }
+
+    &.o_dc_logis_hecho {
+        background: var(--za-bien-fondo, #E6F4EC);
+        color: var(--za-bien, #0F6B3C);
+        .o_dc_logis_punto { background: currentColor; }
+    }
+    // El paso en que va: relleno azul con letra blanca (el amarillo solo sobre azul: el punto).
+    &.o_dc_logis_actual {
+        background: var(--za-relleno, #1340B1);
+        color: var(--za-en-relleno, #FFFFFF);
+        font-weight: 600;
+        .o_dc_logis_punto { background: var(--za-amarillo, #FED00F); border-color: var(--za-amarillo, #FED00F); }
+    }
+    &.o_dc_logis_problema {
+        background: var(--za-mal-fondo, #FDECEC);
+        color: var(--za-mal, #A61B1B);
+        font-weight: 600;
+    }
+}
+
+@include media-breakpoint-down(md) {
+    .o_dc_logis_escalera {
+        grid-template-columns: 1fr;
+    }
+}
+
+// --- Inicio › «Entregas pendientes» partido en dos ---------------------------------------------------------------------
+.o_dc_entregas_dividida {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12px var(--dc-logis-panel, 440px);
+    align-items: stretch;
+    min-height: 100%;
+
+    .o_dc_entregas_izq {
+        min-width: 0;
+        overflow-x: auto;
+    }
+
+    .o_dc_entregas_der {
+        min-width: 0;
+        border-left: 1px solid var(--za-linea, #E4E8F0);
+        background: var(--za-fondo, #F6F5F2);
+    }
+
+    // «⤢ Ampliar»: el tablero ocupa todo el ancho (la lista se esconde hasta «Volver a la lista»).
+    &.o_dc_ampliado {
+        grid-template-columns: minmax(0, 1fr);
+
+        .o_dc_entregas_izq, .o_dc_entregas_separador {
+            display: none;
+        }
+        .o_dc_entregas_der {
+            border-left: 0;
+        }
+    }
+
+    @include media-breakpoint-down(md) {
+        grid-template-columns: minmax(0, 1fr);
+
+        .o_dc_entregas_separador {
+            display: none;
+        }
+        .o_dc_entregas_der {
+            border-left: 0;
+            border-top: 1px solid var(--za-linea, #E4E8F0);
+        }
+    }
+}
+
+.o_dc_entregas_separador {
+    position: relative;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+
+    &::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 5px;
+        width: 2px;
+        background: var(--za-linea, #E4E8F0);
+        transition: background var(--za-trans, 180ms);
+    }
+    &:hover::after, &:focus-visible::after, &.o_arrastrando::after {
+        background: var(--za-azul, #1340B1);
+    }
+}
+
+body.o_dc_arrastrando_ancho {
+    cursor: col-resize;
+    user-select: none;
+}
+
+.o_dc_logis_panel {
+    position: sticky;
+    top: 0;
+    padding: 12px 14px 16px;
+    color: var(--za-tinta, #0E1A33);
+    font-family: var(--za-f-cuerpo, "Inter", sans-serif);
+
+    .o_dc_logis_panel_cabeza {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 10px;
+
+        h2 {
+            margin: 0;
+            font-family: var(--za-f-titulo, "Anton", "Oswald", sans-serif);
+            font-size: 20px;
+            font-weight: 400;
+            text-transform: uppercase;
+            color: var(--za-marino, #0B1F52);
+        }
+        .o_dc_logis_panel_hora {
+            font-size: 12px;
+            color: var(--za-tinta-2, #44506A);
+        }
+        .o_dc_logis_actualizar {
+            margin-left: auto;
+            color: var(--za-azul, #1340B1);
+        }
+    }
+}
+
+.o_dc_logis_cuentas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.o_dc_logis_cuenta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--za-linea, #E4E8F0);
+    border-top: 4px solid var(--za-azul, #1340B1);
+    border-radius: var(--za-radio-chico, 14px);
+    background: var(--za-superficie, #FFFFFF);
+    color: var(--za-tinta, #0E1A33);
+    text-align: left;
+
+    strong {
+        font-family: var(--za-f-titulo, "Anton", "Oswald", sans-serif);
+        font-weight: 400;
+        font-size: 28px;
+        line-height: 1;
+        color: var(--za-marino, #0B1F52);
+    }
+    span {
+        font-family: var(--za-f-sub, "Oswald", "Inter", sans-serif);
+        font-size: 12px;
+        line-height: 1.2;
+        text-transform: uppercase;
+        color: var(--za-tinta-2, #44506A);
+        overflow-wrap: anywhere;
+    }
+    &.o_vacia strong {
+        color: var(--za-tinta-3, #6B7690);
+    }
+    &.o_dc_logis_cuenta_reprogramar, &.o_dc_logis_cuenta_devuelta {
+        border-top-color: var(--za-mal, #A61B1B);
+    }
+    &.o_dc_logis_cuenta_entregada_hoy {
+        border-top-color: var(--za-bien, #0F6B3C);
+    }
+    // «Listo en bodega: por mandar»: lo que pide acción. Relleno azul y el número en amarillo (amarillo solo sobre azul).
+    &.o_dc_logis_cuenta_por_mandar:not(.o_vacia) {
+        background: var(--za-relleno, #1340B1);
+        border-color: var(--za-relleno, #1340B1);
+        strong { color: var(--za-amarillo, #FED00F); }
+        span { color: var(--za-en-relleno, #FFFFFF); }
+    }
+}
+
+.o_dc_logis_grupo {
+    margin-top: 12px;
+
+    h3 {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 6px;
+        font-family: var(--za-f-sub, "Oswald", "Inter", sans-serif);
+        font-size: 14px;
+        font-weight: 500;
+        text-transform: uppercase;
+        color: var(--za-marino, #0B1F52);
+    }
+    .o_dc_logis_n {
+        margin-left: auto;
+        padding: 0 8px;
+        border-radius: var(--za-radio-pastilla, 999px);
+        background: var(--za-azul-100, #E4ECFD);
+        color: var(--za-marino, #0B1F52);
+        font-size: 12px;
+    }
+}
+
+.o_dc_logis_fila {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 4px;
+    padding: 8px 10px;
+    border: 1px solid var(--za-linea, #E4E8F0);
+    border-radius: var(--za-radio-chico, 14px);
+    background: var(--za-superficie, #FFFFFF);
+    color: var(--za-tinta, #0E1A33);
+    text-align: left;
+
+    &:hover, &:focus-visible {
+        background: var(--za-azul-suave, #F2F6FE);
+    }
+    &.o_alerta {
+        border-left: 4px solid var(--za-mal, #A61B1B);
+    }
+    .o_dc_logis_fila_txt {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1 1 auto;
+
+        strong { font-size: 13px; overflow-wrap: anywhere; }
+        small { font-size: 12px; color: var(--za-tinta-2, #44506A); overflow-wrap: anywhere; }
+        .o_dc_logis_fila_detalle { color: var(--za-azul, #1340B1); }
+    }
+    .o_dc_logis_fila_tiempo {
+        flex: 0 0 auto;
+        font-size: 12px;
+        color: var(--za-tinta-2, #44506A);
+        white-space: nowrap;
+    }
+}
+
+.o_dc_logis_mas, .o_dc_logis_vacio, .o_dc_logis_error {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--za-tinta-2, #44506A);
+}
+.o_dc_logis_error {
+    color: var(--za-mal, #A61B1B);
+}
+.o_dc_logis_acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+// El título lleva al tablero completo: parece título, se porta como botón.
+.o_dc_logis_titulo {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover, &:focus-visible {
+        text-decoration: underline;
+        color: var(--za-azul, #1340B1);
+    }
+}
+
+// Ampliado, los grupos van en columnas (como el tablero de entregas).
+.o_dc_ampliado .o_dc_logis_panel {
+    position: static;
+
+    .o_dc_logis_grupos {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 0 12px;
+        align-items: start;
+    }
+}

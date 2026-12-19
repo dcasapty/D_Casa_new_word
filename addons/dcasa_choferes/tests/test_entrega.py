@@ -85,6 +85,7 @@ class TestCuandoQuedaDisponible(ChoferesComun):
         self.assertEqual(self.libro(entrega)[-1], ('ofrece', 'pendiente', 'disponible', 'sistema'))
 
     def test_bodega_puede_despachar_sin_chofer(self):
+        self.ajustes.listo_en_bodega = False     # como era antes del 19 dic 2026 (test_logistica.py: lo de ahora)
         entrega = self.disponible()
         self.despachar(self.entrega_envio)
         self.sincronizar()

@@ -321,6 +321,8 @@
                     <dd t-if="pedido.get('cliente')"><t t-out="pedido['cliente']"/></dd>
                     <dt t-if="pedido.get('direccion')">Dirección</dt>
                     <dd t-if="pedido.get('direccion')"><t t-out="pedido['direccion']"/></dd>
+                    <dt t-if="pedido.get('direccion_mapa')">Según el mapa</dt>
+                    <dd t-if="pedido.get('direccion_mapa')"><t t-out="pedido['direccion_mapa']"/></dd>
                     <dt t-if="pedido.get('referencia')">Cómo reconocer el sitio</dt>
                     <dd t-if="pedido.get('referencia')"><t t-out="pedido['referencia']"/></dd>
                     <dt t-if="pedido.get('recibe')">Quién recibe</dt>
@@ -342,6 +344,14 @@
                 <img t-if="pedido.get('foto_casa')" class="casa" alt="Foto de la casa"
                      t-att-src="'/choferes/entrega/' + pedido['codigo'] + '/fachada'"/>
             </article>
+
+            <form t-if="not pedido.get('en_camino')" method="post" class="salir"
+                  t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/en-camino'">
+                <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                <button class="boton" type="submit">Ya voy en camino</button>
+                <p class="ayuda">Tócalo al salir con el pedido: la tienda y el cliente ven que va en camino.</p>
+            </form>
+            <p t-else="" class="aviso ok" role="status">Vas en camino con este pedido.</p>
 
             <h2 class="seccion">¿Cómo salió?</h2>
             <t t-foreach="resultados.items()" t-as="r">

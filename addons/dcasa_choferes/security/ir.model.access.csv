@@ -16,3 +16,6 @@ access_chofer_tablero_inventario,dcasa.chofer.tablero jefatura de Inventario,mod
 access_chofer_reprogramar_gerencia,dcasa.chofer.reprogramar gerencia,model_dcasa_chofer_reprogramar,dcasa_base.group_gerencia,1,1,1,1
 access_chofer_reprogramar_admin,dcasa.chofer.reprogramar administrador,model_dcasa_chofer_reprogramar,base.group_system,1,1,1,1
 access_chofer_reprogramar_zona,dcasa.chofer.reprogramar persona de la Zona,model_dcasa_chofer_reprogramar,dcasa_zona_ataque.group_za_persona,1,1,1,1
+access_chofer_entregado_mano_gerencia,dcasa.chofer.entregado.mano gerencia,model_dcasa_chofer_entregado_mano,dcasa_base.group_gerencia,1,1,1,1
+access_chofer_entregado_mano_admin,dcasa.chofer.entregado.mano administrador,model_dcasa_chofer_entregado_mano,base.group_system,1,1,1,1
+access_chofer_entregado_mano_zona,dcasa.chofer.entregado.mano persona de la Zona,model_dcasa_chofer_entregado_mano,dcasa_zona_ataque.group_za_persona,1,1,1,1

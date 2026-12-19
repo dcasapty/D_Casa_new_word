@@ -331,6 +331,9 @@ class TestReprogramar(TableroComun):
         self.reprogramar(entrega, dias=1)
         self.sincronizar()
         self.assertEqual(entrega.estado, 'pendiente')
+        # (En modo «Todos…», con «Listo en bodega» la sincronía la ofrecería sola el día acordado; aquí se prueba
+        # «Mandar al chofer», el de fábrica.)
+        self.ajustes.modo_ofrecer = reglas.MODO_ZONA
         entrega.sudo().reprogramada_para = self.hoy
         self.sincronizar()
         self.foto()
@@ -348,6 +351,7 @@ class TestReprogramar(TableroComun):
         self.assertEqual(entrega.estado, 'disponible')
 
     def test_bodega_despacha_sin_chofer_lo_reprogramado_se_cierra_como_antes(self):
+        self.ajustes.listo_en_bodega = False     # como era antes del 19 dic 2026 (test_logistica.py: lo de ahora)
         entrega = self.disponible()
         self.reprogramar(entrega, dias=1)
         salida = self.entrega_envio

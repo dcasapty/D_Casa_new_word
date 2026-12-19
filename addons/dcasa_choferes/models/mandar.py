@@ -22,6 +22,7 @@ Solo cuentan los choferes con ficha activa **y PIN puesto** (``_choferes_que_cue
 no puede entrar a su pantalla, así que no se le manda nada.
 """
 import logging
+from datetime import timedelta
 
 from markupsafe import Markup, escape
 
@@ -31,7 +32,7 @@ from odoo.addons.dcasa_ubicacion.motor import casa
 from odoo.exceptions import UserError
 
 from ..motor import reglas
-from .entrega import exigir_asignador, origen_del_panel
+from .entrega import DIAS_LISTO_EN_BODEGA, exigir_asignador, exigir_mandador, origen_del_panel, puede_asignar
 
 _logger = logging.getLogger(__name__)
 
@@ -93,6 +94,8 @@ class DcasaChoferEntregaMandar(models.Model):
             faltas.append(NO_CONFIRMADA)
             return revision
         salidas = Picking.search(dominio_pendientes() + [('sale_id', '=', orden.id)], order='id')
+        # «Listo en bodega» (19 dic 2026): una salida ya validada también se manda, mientras el cliente no la reciba.
+        salidas |= self._salidas_validadas_de(orden, entregas)
         if not salidas:
             if not revision['ya']:
                 faltas.append(SIN_SALIDA)
@@ -103,6 +106,11 @@ class DcasaChoferEntregaMandar(models.Model):
         mandables = Picking.browse()
         for salida in salidas:
             como = Bodega._como(salida, orden, flete)
+            if como == 'sin_definir' and self._se_puede_mandar_sin_metodo(orden):
+                # Sin método de entrega pero con la casa confirmada en el mapa (S04143): quien manda decide que va a
+                # domicilio; queda dicho en el libro y en la venta.
+                como = 'envio'
+                revision['sin_metodo'] = True
             if como == 'envio':
                 revision['a_domicilio'] = True
             elif como == 'retiro' and revision['a_domicilio'] is None:
@@ -126,15 +134,47 @@ class DcasaChoferEntregaMandar(models.Model):
         if pago != 'pagada':
             return SOLO_ABONO if pago == 'abono' else SIN_PAGO
         Bodega = self.env['dcasa.bodega'].sudo()
-        if Bodega._estado(Bodega._movimientos(salida)) != 'lista':
+        if salida.state != 'done' and Bodega._estado(Bodega._movimientos(salida)) != 'lista':
             return self.env._('La salida de bodega %s todavía no está lista: Bodega tiene que apartar todo.',
                               salida.name)
+        if entrega and entrega.estado == 'cancelada' and self._se_puede_reabrir(entrega):
+            return None
         if entrega and entrega.estado != 'pendiente':
             # Cerrada de otra manera (no estuvo en casa, se devolvió, ya no hacía falta): no se manda otra vez sola.
             return self.env._(
                 '%(numero)s ya tuvo un viaje (%(estado)s): para ofrecerla otra vez usa «Volver a ofrecer» en Envíos › '
                 'Entregas de los choferes.', numero=entrega.name, estado=reglas.NOMBRES.get(entrega.estado, ''))
         return None
+
+    @api.model
+    def _salidas_validadas_de(self, orden, entregas):
+        """Las salidas YA validadas de esa venta que todavía se pueden mandar al chofer («Listo en bodega»): de los
+        últimos ``DIAS_LISTO_EN_BODEGA`` días (sin importar desde cuándo está encendido: aquí lo decide una persona) y
+        sin una entrega ya entregada o devuelta. Vacío con el ajuste apagado."""
+        Picking = self.env['stock.picking'].sudo()
+        encendido, _desde = self.env['dcasa.chofer.ajustes']._listo_en_bodega_vigente()
+        if not encendido:
+            return Picking.browse()
+        limite = fields.Datetime.now() - timedelta(days=DIAS_LISTO_EN_BODEGA)
+        cerradas = set(entregas.filtered(lambda e: e.estado in ('entregada', 'devuelta', 'no_estuvo')).picking_id.ids)
+        salidas = Picking.search([
+            ('sale_id', '=', orden.id), ('picking_type_code', '=', 'outgoing'), ('state', '=', 'done'),
+            ('location_dest_id.usage', '=', 'customer'), ('date_done', '>=', limite)], order='id')
+        return salidas.filtered(lambda s: s.id not in cerradas)
+
+    @api.model
+    def _se_puede_mandar_sin_metodo(self, orden):
+        """Una venta sin método de entrega ni línea de envío se puede mandar al chofer si su dirección de entrega tiene
+        el punto CONFIRMADO en el mapa (quien la manda decide que va a domicilio)."""
+        destino = (orden.partner_shipping_id or orden.partner_id).sudo()
+        return bool(destino) and destino._dcasa_ubic_confiable()
+
+    def _se_puede_reabrir(self, entrega):
+        """¿Una entrega «ya no hace falta» se puede volver a ofrecer? Solo si se cerró porque Bodega validó la salida
+        (no porque se canceló la salida o la venta) y validar es «Listo en bodega»."""
+        entrega = entrega.sudo()
+        return (entrega.estado == 'cancelada' and entrega.picking_id.state == 'done'
+                and entrega.order_id.state != 'cancel' and entrega._listo_en_bodega())
 
     # ------------------------------------------------------------------------
     # Mandar
@@ -145,7 +185,7 @@ class DcasaChoferEntregaMandar(models.Model):
         """Manda al chofer lo que está listo de esa venta. Quien actúa se comprueba aquí (Gerencia, administradores o la
         persona de la Zona). Devuelve ``{'mandadas', 'ya_estaban', 'faltas', 'avisos', 'mensaje'}``; si no se puede
         mandar nada y nada estaba ya con los choferes, ``UserError`` con lo que falta. Idempotente."""
-        exigir_asignador(self.env)
+        exigir_mandador(self.env)
         usuario = usuario or self.env.user
         revision = self._revisar_orden(orden)
         choferes = self._choferes_que_cuentan()
@@ -154,7 +194,7 @@ class DcasaChoferEntregaMandar(models.Model):
             faltas.append(SIN_CHOFER)
         if (not revision['mandables'] or not choferes) and not revision['ya']:
             raise UserError(_texto_de_faltas(faltas or [SIN_SALIDA]))
-        origen = origen_del_panel(self.env)
+        origen = origen_del_panel(self.env) if puede_asignar(self.env) else 'tienda'
         unico = choferes if len(choferes) == 1 and self.env['dcasa.chofer.ajustes']._asigna_si_hay_uno_vigente() \
             else choferes.browse()
         try:
@@ -176,7 +216,35 @@ class DcasaChoferEntregaMandar(models.Model):
         }
         resultado['mensaje'] = self._mensaje_de_mandar(resultado)
         self._anotar_que_se_mando(orden, ahora_mandadas, usuario)
+        if ahora_mandadas:
+            # La página del chofer (el QR de la nota de entrega), también para la venta sin método que se mandó a
+            # propósito. Un extra: nunca deshace lo mandado.
+            try:
+                with self.env.cr.savepoint():
+                    self.env['dcasa.ubicacion.entrega']._de_la_venta(orden)
+            except Exception:  # noqa: BLE001
+                _logger.warning('Choferes: no se pudo armar la página del chofer de %s.', orden.name, exc_info=True)
         return resultado
+
+    @api.model
+    def _ofrecer_salida(self, salida, origen, usuario, sin_metodo=False):
+        """Pone una salida lista en la lista de los choferes: crea su entrega, la pasa de «esperando» a «disponible» o
+        vuelve a mandar la que se cerró al validar la salida («Listo en bodega»). Devuelve la entrega."""
+        Entrega = self.sudo()
+        entrega = Entrega.search([('picking_id', '=', salida.id)], limit=1)
+        if not entrega:
+            entrega = Entrega._crear_de(salida)
+        elif entrega.estado == 'pendiente':
+            entrega._transicion('disponible', 'pendiente', tipo='ofrece', origen=origen, usuario=usuario)
+        elif entrega.estado == 'cancelada' and self._se_puede_reabrir(entrega):
+            entrega._transicion('disponible', 'cancelada', tipo=reglas.TIPO_REABRE, origen=origen,
+                                usuario=usuario, nota=self.env._('Lista en bodega: se mandó otra vez.'))
+        if entrega.estado in ('disponible', 'tomada') and sin_metodo:
+            self.env['dcasa.chofer.evento']._asentar(
+                entrega, 'manda', de=entrega.estado, a=entrega.estado, origen=origen, usuario=usuario,
+                nota=self.env._('La venta no tenía método de entrega: %s la mandó a domicilio (la casa está '
+                                'confirmada en el mapa).', usuario.name))
+        return entrega
 
     @api.model
     def _ofrecer_y_asignar(self, revision, choferes, unico, usuario, origen):
@@ -187,11 +255,7 @@ class DcasaChoferEntregaMandar(models.Model):
         entregas = Entrega.browse()
         if choferes:
             for salida in revision['mandables']:
-                entrega = Entrega.search([('picking_id', '=', salida.id)], limit=1)
-                if not entrega:
-                    entrega = Entrega._crear_de(salida)
-                elif entrega.estado == 'pendiente':
-                    entrega._transicion('disponible', 'pendiente', tipo='ofrece', origen=origen, usuario=usuario)
+                entrega = self._ofrecer_salida(salida, origen, usuario, sin_metodo=revision.get('sin_metodo'))
                 if entrega.estado in ('disponible', 'tomada'):
                     entregas |= entrega
         # Lo que ya estaba con los choferes también cuenta como mandado (queda la marca de quién lo mandó).
@@ -206,10 +270,15 @@ class DcasaChoferEntregaMandar(models.Model):
             for entrega in entregas.filtered(lambda e: e.estado == 'disponible'):
                 try:
                     with self.env.cr.savepoint():
-                        # (con quien llama, no con sudo: el origen del libro es «la Zona» o «Gerencia»)
-                        entrega.with_env(self.env)._asignar(
-                            unico, nota=self.env._('Se la mandó %(quien)s a %(chofer)s.', quien=usuario.name,
-                                                   chofer=unico.name))
+                        nota = self.env._('Se la mandó %(quien)s a %(chofer)s.', quien=usuario.name, chofer=unico.name)
+                        if puede_asignar(self.env):
+                            # (con quien llama, no con sudo: el origen del libro es «la Zona» o «Gerencia»)
+                            entrega.with_env(self.env)._asignar(unico, nota=nota)
+                        else:
+                            # Una vendedora de la tienda (con su ajuste encendido) manda: se asigna en su nombre.
+                            entrega.sudo()._transicion(
+                                'tomada', 'disponible', tipo='asigna', origen='tienda', chofer_a=unico,
+                                usuario=usuario, nota=nota)
                     asignadas |= entrega
                 except UserError:
                     _logger.info('Choferes: %s no se pudo asignar a %s al mandarla; queda ofrecida.', entrega.name,
@@ -317,9 +386,9 @@ class SaleOrderMandarAlChofer(models.Model):
     _inherit = 'sale.order'
 
     def action_dcasa_mandar_al_chofer(self):
-        """Botón «Mandar al chofer» de la venta: lo manda la persona de la Zona o Gerencia (se comprueba en el
-        servidor). Dice qué quedó o qué falta, en palabras sencillas."""
-        exigir_asignador(self.env)
+        """Botón «Mandar al chofer» de la venta: lo manda la persona de la Zona o Gerencia (y, con su ajuste encendido,
+        una vendedora de la tienda; se comprueba en el servidor). Dice qué quedó o qué falta, en palabras sencillas."""
+        exigir_mandador(self.env)
         self.ensure_one()
         resultado = self.env['dcasa.chofer.entrega']._mandar_orden(self, self.env.user)
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
