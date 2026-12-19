@@ -123,7 +123,7 @@ class TestCheckoutSinDatosAjenos(HttpCase):
         self._carrito()
         self.assertIn(PLAYA, self.url_open('/shop/checkout').text)
 
-    # --- Ajuste «Clientes que ya conocemos, sin cuenta» (rama mida/compra-invitado-dato-registrado, 41217570) ----------
+    # --- Ajuste «Clientes que ya conocemos, sin cuenta» (rama mida/compra-invitado-dato-registrado) ---
 
     def _direccion_con_el_celular_de_la_victima(self):
         return self.url_open('/shop/address/submit', data={

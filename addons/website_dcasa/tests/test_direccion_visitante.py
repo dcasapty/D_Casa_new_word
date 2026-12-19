@@ -1,9 +1,9 @@
 """Quien compra sin cuenta con un celular, correo o RUC que ya son de una ficha NO cae en esa ficha: un dato escrito
 en la tienda no prueba quién es la persona, y colgarse de su ficha le daba en el checkout las direcciones de ella
 (revisión adversarial, 2026-10-17; de punta a punta en test_privacidad_checkout.py). El candado de dcasa_contactos
-sigue: una persona, una ficha. Con el ajuste «Clientes que ya conocemos, sin cuenta» en «Sí» (de fábrica) la compra sigue
-en un contacto de compra sin cuenta dentro de la ficha (dcasa_contactos, compra_sin_cuenta.py); en «No», no sigue y el
-aviso al visitante no dice de quién son."""
+sigue: una persona, una ficha. Con el ajuste «Clientes que ya conocemos, sin cuenta» en «Sí» (de fábrica) la compra
+sigue en un contacto de compra sin cuenta dentro de la ficha (dcasa_contactos, compra_sin_cuenta.py); en «No», no
+sigue y el aviso al visitante no dice de quién son."""
 from odoo.addons.http_routing.tests.common import MockRequest
 from odoo.addons.website_dcasa.controllers.main import DcasaCheckout
 from odoo.exceptions import ValidationError

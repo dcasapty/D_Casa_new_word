@@ -123,7 +123,7 @@ class ResPartner(models.Model):
 
     @api.model
     def _dcasa_duena_del_dato(self, celular=None, correo=None, ruc=None):
-        """La ficha que ya tiene ese celular o, si no, ese correo o esa cédula (el celular manda: es la llave), o vacío. Cuenta
+        """La ficha que tiene ese celular o, si no, ese correo o esa cédula (manda el celular), o vacío. Cuenta
         también la persona que ya tiene cuenta en la tienda (usuario del portal); nunca el equipo, una empresa propia ni
         el visitante del sitio. Si el celular es de una ficha y el correo de otra, gana la del celular y la otra no se
         toca. Con sudo: lo que devuelve NUNCA se le enseña a quien escribió el dato."""
