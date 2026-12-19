@@ -30,11 +30,27 @@ class TestDireccionDelVisitante(TransactionCase):
         with MockRequest(self.env, website=self.website):
             return DcasaCheckout()._create_new_address(self._direccion(**extra), tipo, True, orden.sudo())
 
+    DATOS_DE_LA_FICHA = ({'phone': '6777-0101'}, {'email': 'FIEL@correo.com'}, {'vat': '8 777 101'},
+                         {'phone': '+507 6777-0101', 'email': 'fiel@correo.com', 'vat': '8-777-101'})
+
     def test_un_dato_de_una_ficha_no_cuelga_la_direccion_de_ella(self):
-        for extra in ({'phone': '6777-0101'}, {'email': 'FIEL@correo.com'}, {'vat': '8 777 101'},
-                      {'phone': '+507 6777-0101', 'email': 'fiel@correo.com', 'vat': '8-777-101'}):
+        """Con el ajuste «Comprar como invitado con un dato ya registrado» en «No» (como antes del 2026-12-19)."""
+        self.env['ir.config_parameter'].sudo().set_param('website_dcasa.invitado_con_dato_registrado', 'no')
+        for extra in self.DATOS_DE_LA_FICHA:
             with self.subTest(**extra), self.assertRaises(ValidationError), self.env.cr.savepoint():
                 self._crear('delivery', **extra)
+        self.ficha.invalidate_recordset()
+        self.assertFalse(self.ficha.child_ids, 'Nada del visitante cuelga de la ficha')
+        self.assertEqual(self.ficha.name, 'Clienta Fiel Tienda')  # sus datos no se tocan
+
+    def test_de_fabrica_un_dato_de_una_ficha_va_a_una_ficha_aparte(self):
+        """De fábrica (2026-12-19): la compra sigue con una ficha nueva, sin padre, y la existente no se toca."""
+        for extra in self.DATOS_DE_LA_FICHA:
+            with self.subTest(**extra), self.env.cr.savepoint():
+                nueva = self._crear('delivery', **extra)
+                self.assertNotEqual(nueva, self.ficha)
+                self.assertFalse(nueva.parent_id)
+                self.assertEqual(nueva.name, 'Quien compra')
         self.ficha.invalidate_recordset()
         self.assertFalse(self.ficha.child_ids, 'Nada del visitante cuelga de la ficha')
         self.assertEqual(self.ficha.name, 'Clienta Fiel Tienda')  # sus datos no se tocan

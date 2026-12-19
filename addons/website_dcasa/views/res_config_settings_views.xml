@@ -18,6 +18,10 @@
                          help="Días que se guarda un pedido de la tienda sin cobrar. Pasado ese plazo sin que el cliente lo reclame, el pedido se anula solo y el inventario vuelve a quedar libre. 0 = nunca se anula solo.">
                     <field name="dcasa_apartado_dias"/>
                 </setting>
+                <setting id="dcasa_invitado_con_dato_registrado" string="Clientes que ya conocemos, sin cuenta"
+                         help="Quien compra sin cuenta y escribe un celular, correo o RUC que ya tenemos (por ejemplo, porque escribió por WhatsApp). Con «Sí» sigue comprando: la compra va a una ficha aparte y el pedido lleva una nota para unirlas en Socios › Posibles duplicados. No se le enseña nada de la ficha que ya existía.">
+                    <field name="dcasa_invitado_con_dato_registrado"/>
+                </setting>
                 <setting id="dcasa_web_sin_pago" string="Compras web sin pago"
                          help="Una compra de la tienda en línea confirmada sin dinero recibido (por ejemplo, «Pago en la tienda») no cuenta como compra pagada: sale aparte como «Web: pago pendiente» y Caja, Gerencia y la Zona reciben un aviso.">
                     <field name="dcasa_web_pago_separar"/>
