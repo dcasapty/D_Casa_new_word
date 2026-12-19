@@ -62,9 +62,11 @@ from odoo.exceptions import AccessError, UserError
 from . import reglas as R
 from .ajustes import es_agente, es_gerencia, es_persona
 from .conversacion import (
+    CLAVE_A_MANO,
     CLAVE_AVISOS_GUARDIA,
     CLAVE_PERMISO,
     CLAVE_PROGRAMAR,
+    ESCRITO_A_MANO,
     MOTIVO_ZONA,
     PERMISO_DE_LA_ZONA,
     ProgramadoPor,
@@ -489,7 +491,10 @@ class ZaCasoApi(models.Model):
         caso = self._za_caso_para(caso_id)
         adjuntos = caso._za_adjuntos_de_la_caja(adjuntos_ids, usuario)
         cita = caso._za_mensaje_a_citar(responde_a)
-        return self._za_enviar(caso_id, texto, programar_para, usuario, adjuntos=adjuntos, cita=cita)
+        # Lo escribió a mano en la caja: si es una persona, la guardia le avisa en vez de quitarle oraciones y, si la
+        # guardia no contesta, sale igual (como en Conversaciones). Un agente sigue con todos los frenos.
+        a_mano = self.with_context(**{CLAVE_A_MANO: ESCRITO_A_MANO})
+        return a_mano._za_enviar(caso_id, texto, programar_para, usuario, adjuntos=adjuntos, cita=cita)
 
     @api.private
     @api.model
@@ -537,11 +542,15 @@ class ZaCasoApi(models.Model):
         # Lo de quien ya es cliente y lo de insistirle sin respuesta es de lo que la persona escribe, no del material de
         # cierre (la cotización, el pago, la factura), que no pasa por aquí.
         caso._za_exigir_que_no_se_insista(chat, usuario)
-        if caso._ya_compro():
+        escribio = bool(chat and chat.ultimo_mensaje_cliente)
+        if caso._ya_compro() and not self._za_contesta_una_persona(caso, usuario, escribio):
             raise UserError(self.env._(
                 '%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
                 caso.partner_id.display_name))
         if sigue_la_conversacion:
+            if not escribio:
+                # Insistirle a quien no ha contestado es seguimiento, no contestar: la guardia estricta de siempre.
+                Conversacion = Conversacion.with_context(**{CLAVE_A_MANO: None})
             if texto:
                 texto = Conversacion._za_revisar_texto(caso, texto, usuario=usuario)   # los frenos y la guardia
             else:   # solo archivos: la guardia lee textos; los frenos se vuelven a mirar igual
@@ -558,6 +567,9 @@ class ZaCasoApi(models.Model):
                          'programado': bool(cuando), 'programado_para': _iso(cuando), 'conversacion_id': chat.id}
         else:
             contexto = {CLAVE_PROGRAMAR: ProgramadoPor(cuando)} if cuando else {}
+            # El PRIMER mensaje por el QR (escribirle primero a alguien) sigue con la guardia estricta, también a una
+            # persona: en Conversaciones nadie escribe primero por el QR y es lo que cuida el número.
+            contexto[CLAVE_A_MANO] = None
             resultado = Conversacion.with_context(**contexto)._dcasa_iniciar_en_qr(
                 caso.partner_id, texto, MOTIVO_ZONA, origen=caso.conversacion_oficial_id or None,
                 adjuntos=adjuntos or None)
@@ -601,6 +613,14 @@ class ZaCasoApi(models.Model):
 
     @api.private
     @api.model
+    def _za_contesta_una_persona(self, caso, usuario, el_cliente_escribio):
+        """«Ya compró» frena el SEGUIMIENTO de la Zona (escribirle primero, insistir), no que una persona le CONTESTE a
+        un cliente que escribió (G9 de la auditoría, 2026-12-19: en Conversaciones una vendedora le contesta a quien ya
+        compró). Un agente de IA sigue frenado."""
+        return el_cliente_escribio and self.env['dcasa.conversacion']._za_a_mano_de_persona(usuario)
+
+    @api.private
+    @api.model
     def _za_enviar_por_el_oficial(self, caso, oficial, texto, cuando, usuario, avisos_guardia, adjuntos=None,
                                   cita=None):
         """Le contesta al cliente por el WhatsApp oficial (la ventana de 24 horas está abierta; ``_za_enviar`` ya miró
@@ -623,7 +643,8 @@ class ZaCasoApi(models.Model):
                     'mensaje': repetido._como_dict(), 'conversacion_id': chat.id, 'ya_estaba': True,
                     'caso': caso._za_fila(self._za_contacto_de(caso), usuario)}
         caso._za_exigir_que_no_se_insista(chat, usuario)
-        if caso._ya_compro():
+        # (por el oficial siempre contesta: el cliente escribió ahí después del pase)
+        if caso._ya_compro() and not self._za_contesta_una_persona(caso, usuario, True):
             raise UserError(self.env._(
                 '%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
                 caso.partner_id.display_name))

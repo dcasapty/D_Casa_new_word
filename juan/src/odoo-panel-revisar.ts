@@ -15,10 +15,16 @@
 //       tope es «ningún descuento»: lo escrito a mano SIEMPRE pasa por las reglas estrictas de la Zona (revisión adversarial, hallazgo A4).
 //     · `datos_ok`: los teléfonos y cuentas de D'CASA que se pueden decir (cualquier otro número de teléfono o de cuenta se quita).
 //     · `disponibilidad_ok`, `apartado_ok`, `gratis_ok`: lo que una herramienta respaldó («pocas»; existe un apartado; hay una promoción gratis).
+//     · `emojis_ok` (2026-12-19): conserva los emojis aunque no venga la llave `zona` (lo que se escribe por las herramientas de Conversaciones;
+//       el dueño: «son válidos también los emojis aquí»). Los signos dobles y el formato de documento se siguen arreglando.
+//     · `modo: "avisar"` (2026-12-19, paridad con Conversaciones): solo con `autor: "persona"`. Lo que escribe una PERSONA no pierde oraciones:
+//       sale como lo escribió (con la forma arreglada) y lo dudoso vuelve en `a_revisar` y en `avisos` para que lo confirme. Solo se quita lo
+//       que pone en riesgo el dinero o los datos del cliente (`QUITAR_SIEMPRE`: una cuenta o un teléfono de pago que no es de D'CASA, pedir
+//       la clave o la tarjeta, un enlace ajeno, repetir un dato que el cliente dio en confianza). Un agente de IA nunca usa este modo.
 //   Los enlaces solo pueden ser del sitio (`URL_SITIO`), de sus subdominios o de los dominios que Odoo agregue en `dominios_permitidos`; los nombres
 //   de `competidores` (Ajustes de Juan) y hablar mal de otros se quitan. Un texto con algo sin completar («[CONFIRMAR…]», «[PENDIENTE…]»,
 //   «{{…}}», «<<…>>») se rechaza entero: sale `texto: ""` con lo que traía.
-//   Salida:  { ok: true, texto, quitado: [oraciones que se quitaron], avisos: [en palabras de quien escribe] }
+//   Salida:  { ok: true, texto, quitado: [oraciones que se quitaron], avisos: [en palabras de quien escribe], a_revisar?: [oraciones dudosas] }
 //            { ok: false, causa: "no_se_pudo_revisar", error }   ← Odoo NO envía (falla cerrado), con 400 si el pedido no sirve y 500 si falló la revisión.
 //   Si no queda nada (todo se quitó) contesta `ok: true` con `texto: ""`: Odoo no envía un mensaje vacío.
 //
@@ -31,7 +37,7 @@ import type { Env } from "./env";
 import { HERRAMIENTAS_DEL_CONTRATO, NOMBRES_DE_HERRAMIENTAS_LOCALES, promptParaFugas } from "./dcasa/prompt";
 import { promptParaFugasZona } from "./dcasa/prompt-zona";
 import { datosNormalizados, hostsPermitidos } from "./dcasa/estricto";
-import { analizar, asegurarItbms, detectarFuga, extraerMontos, limpiarForma, parseMonto, separarGraves, sinTrucosDeTexto, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
+import { analizar, asegurarItbms, detectarFuga, extraerMontos, limpiarForma, parseMonto, quitarGraves, separarGraves, sinTrucosDeTexto, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
 import { oraciones } from "./dcasa/texto";
 import { leerZona, type ZonaEstado } from "./dcasa/zona";
 import { esObjeto, respuesta } from "./odoo-panel-comun";
@@ -49,6 +55,12 @@ const MAX_LETRAS_DE_LO_QUITADO = 300;
 
 export const CAUSA_NO_SE_PUDO_REVISAR = "no_se_pudo_revisar";
 
+/**
+ * Lo que se quita SIEMPRE, también a una persona en `modo: "avisar"`: protege el dinero y los datos del cliente (una cuenta o un teléfono de
+ * pago que no es de D'CASA, pedirle su clave o su tarjeta, un enlace que no es de D'CASA, repetir un dato que dio en confianza).
+ */
+export const QUITAR_SIEMPRE: ReadonlySet<TipoProblema> = new Set<TipoProblema>(["datos_de_pago", "pide_datos_sensibles", "enlace_ajeno", "secreto"]);
+
 export interface PeticionRevisar {
   texto: string;
   canal: CanalId | null;
@@ -63,12 +75,18 @@ export interface PeticionRevisar {
   gratisOk: boolean;
   autor: "persona" | "agente";
   zona: ZonaEstado | null;
+  /** Conservar los emojis sin la llave `zona` (las herramientas de Conversaciones). */
+  emojisOk?: boolean;
+  /** «avisar»: a una persona no se le quitan oraciones (salvo `QUITAR_SIEMPRE`); se le dice qué revisar. Solo con `autor: "persona"`. */
+  modo?: "quitar" | "avisar";
 }
 
 export interface ResultadoRevisar {
   texto: string;
   quitado: string[];
   avisos: string[];
+  /** Solo en `modo: "avisar"`: las oraciones que salen pero conviene que la persona confirme. */
+  aRevisar?: string[];
 }
 
 /** ¿Es un teléfono o una cuenta (7 cifras o más, sin «$» ni punto o coma decimal) y no un monto? */
@@ -116,6 +134,8 @@ export function validarRevisar(c: Record<string, unknown>): PeticionRevisar | st
     existenciasOk = c.existencias_ok as number[];
   }
   if (c.autor !== undefined && c.autor !== null && c.autor !== "persona" && c.autor !== "agente") return "autor debe ser «persona» o «agente»";
+  if (c.emojis_ok !== undefined && c.emojis_ok !== null && typeof c.emojis_ok !== "boolean") return "emojis_ok debe ser true o false";
+  if (c.modo !== undefined && c.modo !== null && c.modo !== "quitar" && c.modo !== "avisar") return "modo debe ser «quitar» o «avisar»";
   // Los teléfonos y cuentas de D'CASA: `datos_ok`, y lo que venga en `precios_ok` con forma de teléfono o cuenta. Lo que no se entiende no respalda nada.
   const crudosDeDatos = [...(Array.isArray(c.datos_ok) ? c.datos_ok.slice(0, MAX_MONTOS) : []), ...(Array.isArray(c.precios_ok) ? c.precios_ok : [])];
   if (c.datos_ok !== undefined && c.datos_ok !== null && !Array.isArray(c.datos_ok)) return "datos_ok debe ser una lista de teléfonos o cuentas";
@@ -133,6 +153,9 @@ export function validarRevisar(c: Record<string, unknown>): PeticionRevisar | st
     gratisOk: c.gratis_ok === true,
     autor: c.autor === "persona" ? "persona" : "agente",
     zona: leerZona(c.zona),
+    emojisOk: c.emojis_ok === true,
+    // Avisar en vez de quitar es SOLO para una persona: un agente de IA (o sin dato) siempre en el modo estricto.
+    modo: c.modo === "avisar" && c.autor === "persona" ? "avisar" : "quitar",
   };
 }
 
@@ -149,8 +172,9 @@ function contextoDeRevision(p: PeticionRevisar, cfg: Config, urlSitio?: string):
     escribePersona: p.autor === "persona",
     // Una persona puede decir «reviso la ficha y te cuento»; un modelo que narra lo que hace no contesta (2026-12-15).
     escritoAMano: p.autor === "persona",
-    // Lo que se escribe en la Zona de Ataque (la llave `zona`) conserva sus emojis; sin la llave rige la voz de siempre, sin ellos.
-    emojisOk: p.zona !== null,
+    // Lo que se escribe en la Zona de Ataque (la llave `zona`) conserva sus emojis, y también lo que Odoo pide con `emojis_ok` (las
+    // herramientas de Conversaciones, 2026-12-19); sin nada de eso rige la voz de siempre, sin ellos.
+    emojisOk: p.zona !== null || p.emojisOk === true,
     // Lo escrito a mano SIEMPRE pasa por las reglas estrictas de la Zona (A4); sin `zona` el tope de descuento es «ninguno».
     zona: {
       descuentoMaxPct: p.zona?.descuentoMaxPct ?? null,
@@ -211,6 +235,46 @@ function avisoDePrecioSinItbms(texto: string, preciosOk: readonly number[]): str
   return null;
 }
 
+/**
+ * `modo: "avisar"` (una persona): el texto sale como lo escribió, con la forma arreglada (signos dobles, voseo, «+ ITBMS» en un precio de
+ * catálogo, caracteres ocultos). Solo se quitan las oraciones con algo de `QUITAR_SIEMPRE`; las demás dudosas se devuelven en `aRevisar`.
+ */
+function revisarAvisando(crudo: string, ctx: ContextoRevision): { texto: string; quitado: string[]; duros: TipoProblema[]; blandos: TipoProblema[]; aRevisar: string[] } {
+  const a = analizar(crudo, ctx);
+  const tipos = [...new Set(a.graves.map((g) => g.tipo))];
+  if (tipos.length === 0) return { texto: a.limpio.trim(), quitado: [], duros: [], blandos: [], aRevisar: [] };
+  const duros = new Set<TipoProblema>();
+  const blandos = new Set<TipoProblema>();
+  const quitado: string[] = [];
+  const aRevisar: string[] = [];
+  const quedan: string[] = [];
+  for (const o of oraciones(a.limpio)) {
+    const deLaOracion = [...new Set(analizar(o, ctx).graves.map((g) => g.tipo))];
+    if (deLaOracion.some((t) => QUITAR_SIEMPRE.has(t))) {
+      quitado.push(o);
+      deLaOracion.filter((t) => QUITAR_SIEMPRE.has(t)).forEach((t) => duros.add(t));
+      continue;
+    }
+    if (deLaOracion.length > 0) {
+      aRevisar.push(o);
+      deLaOracion.forEach((t) => blandos.add(t));
+    }
+    quedan.push(o);
+  }
+  // Lo que solo se ve en el texto entero (no en una oración suelta) también se avisa; si es de lo que se quita siempre y no se pudo separar
+  // por oración, falla cerrado como el modo estricto.
+  for (const t of tipos) {
+    if (!duros.has(t) && !blandos.has(t)) (QUITAR_SIEMPRE.has(t) ? duros : blandos).add(t);
+  }
+  if (quitado.length === 0 && [...duros].length > 0) {
+    const texto = quitarGraves(a.limpio, ctx);
+    return { texto: analizar(texto, ctx).graves.some((g) => QUITAR_SIEMPRE.has(g.tipo)) ? "" : texto.trim(), quitado: [a.limpio], duros: [...duros], blandos: [...blandos], aRevisar };
+  }
+  // Sin nada quitado se devuelve el texto tal cual quedó (con sus saltos de línea); si se quitó algo, se arma con lo que queda.
+  const texto = quitado.length === 0 ? a.limpio.trim() : quedan.join(" ").trim();
+  return { texto, quitado, duros: [...duros], blandos: [...blandos], aRevisar };
+}
+
 /** La revisión completa de un texto escrito por una persona o un agente. Pura: sin IA, sin red, sin registro. */
 export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: string): ResultadoRevisar {
   // Algo sin completar: se rechaza todo el texto (no se «limpia»: quien escribe lo completa y lo manda otra vez).
@@ -225,9 +289,19 @@ export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: 
   const ctx = contextoDeRevision(p, cfg, urlSitio);
   const sinTrucos = sinTrucosDeTexto(p.texto);
   const forma = limpiarForma(sinTrucos, undefined, ctx.emojisOk);
-  const r = revisarEscrito(p.texto, ctx);
   const avisos: string[] = [];
-  for (const tipo of r.graves) avisos.push(`Quité ${QUE_SE_QUITO[tipo]}: confírmalo tú antes de escribirlo.`);
+  let r: { texto: string; quitado: string[]; graves: TipoProblema[] };
+  let aRevisar: string[] | undefined;
+  if (p.modo === "avisar") {
+    const v = revisarAvisando(p.texto, ctx);
+    r = { texto: v.texto, quitado: v.quitado, graves: v.duros };
+    aRevisar = v.aRevisar.slice(0, MAX_QUITADO).map((o) => o.slice(0, MAX_LETRAS_DE_LO_QUITADO));
+    for (const tipo of v.duros) avisos.push(`Quité ${QUE_SE_QUITO[tipo]}: eso no sale nunca (protege el dinero y los datos del cliente).`);
+    for (const tipo of v.blandos) avisos.push(`Salió como lo escribiste, pero lleva ${QUE_SE_QUITO[tipo]}: confírmalo tú.`);
+  } else {
+    r = revisarEscrito(p.texto, ctx);
+    for (const tipo of r.graves) avisos.push(`Quité ${QUE_SE_QUITO[tipo]}: confírmalo tú antes de escribirlo.`);
+  }
   // Lo que se arregló sin quitar nada: se le dice a quien escribió (si no, el texto que sale no es el que escribió y no sabe por qué).
   if (sinTrucos !== p.texto) avisos.push("Quité caracteres ocultos o parecidos a otras letras: el texto se escribe con letras normales.");
   if (soloEspacios(forma) !== soloEspacios(sinTrucos)) avisos.push(ctx.emojisOk ? "Arreglé la forma: la marca no usa signos dobles ni formato de documento." : "Arreglé la forma: la marca no usa emojis, signos dobles ni formato de documento.");
@@ -236,7 +310,9 @@ export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: 
   const sinItbms = r.texto ? avisoDePrecioSinItbms(r.texto, p.preciosOk) : null;
   if (sinItbms) avisos.push(sinItbms);
   if (!r.texto) avisos.push("No quedó nada que enviar: escríbelo de nuevo sin eso.");
-  return { texto: r.texto, quitado: r.quitado.slice(0, MAX_QUITADO).map((o) => o.slice(0, MAX_LETRAS_DE_LO_QUITADO)), avisos: [...new Set(avisos)] };
+  const resultado: ResultadoRevisar = { texto: r.texto, quitado: r.quitado.slice(0, MAX_QUITADO).map((o) => o.slice(0, MAX_LETRAS_DE_LO_QUITADO)), avisos: [...new Set(avisos)] };
+  if (aRevisar !== undefined) resultado.aRevisar = aRevisar;
+  return resultado;
 }
 
 const noSePudo = (status: number, error: string) => respuesta({ ok: false, causa: CAUSA_NO_SE_PUDO_REVISAR, error }, status);
@@ -261,7 +337,7 @@ export async function manejarRevisar(req: Request, env: Pick<Env, "URL_SITIO">, 
   if (typeof peticion === "string") return noSePudo(400, peticion);
   try {
     const r = revisarTextoEscrito(peticion, await d.config(), env.URL_SITIO);
-    return respuesta({ ok: true, texto: r.texto, quitado: r.quitado, avisos: r.avisos });
+    return respuesta({ ok: true, texto: r.texto, quitado: r.quitado, avisos: r.avisos, ...(r.aRevisar !== undefined ? { a_revisar: r.aRevisar } : {}) });
   } catch (e) {
     // Solo el tipo de error: nunca el texto, ni lo quitado, ni teléfonos.
     console.error("[juan] /odoo/revisar: no se pudo revisar:", e instanceof Error ? e.name : "error");

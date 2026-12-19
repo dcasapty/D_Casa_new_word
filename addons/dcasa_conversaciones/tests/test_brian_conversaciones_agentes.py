@@ -19,7 +19,7 @@ _ids = itertools.count(1)
 GRUPOS_DE_GERENCIA_AGENTE = 'base.group_user,sales_team.group_sale_manager,dcasa_brian.group_agente_ia'
 
 
-def guardia_que_deja_pasar(texto, canal='whatsapp_qr', precios_ok=None):
+def guardia_que_deja_pasar(texto, canal='whatsapp_qr', precios_ok=None, **_extras):
     return {'ok': True, 'texto': texto, 'quitado': [], 'avisos': [], 'causa': None}
 
 
@@ -374,7 +374,7 @@ class TestResponderConversacion(AgentesCase):
     # --- La guardia de salida ---
 
     def test_la_guardia_limpia_el_texto_y_se_envia_lo_limpio(self):
-        self.guardia.side_effect = lambda texto, canal='whatsapp_qr', precios_ok=None: {
+        self.guardia.side_effect = lambda texto, canal='whatsapp_qr', precios_ok=None, **_k: {
             'ok': True, 'texto': 'Sí tenemos la queen.', 'quitado': ['«¡CORRE!»'], 'avisos': ['mencionó un precio'],
             'causa': None}
         conv = self.abierta()
@@ -382,7 +382,7 @@ class TestResponderConversacion(AgentesCase):
         self.assertEqual(self.salidas()[0]['texto'], 'Sí tenemos la queen.')
         self.assertEqual(datos['quitado_por_la_guardia'], ['«¡CORRE!»'])
         self.assertEqual(datos['avisos_de_la_guardia'], ['mencionó un precio'])
-        self.guardia.assert_called_with('Sí tenemos la queen. ¡CORRE! a $99', 'whatsapp_cloud')
+        self.guardia.assert_called_with('Sí tenemos la queen. ¡CORRE! a $99', 'whatsapp_cloud', emojis_ok=True)
 
     def test_si_la_guardia_dice_que_no_ok_no_sale_nada(self):
         self.guardia.side_effect = lambda *a, **k: {'ok': False, 'texto': '', 'quitado': ['«remate»'], 'avisos': [],

@@ -1,39 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- La franja del pedido: «Pedido S04053: Pago › Bodega › Chofer» (rediseño de Hillary, 2026-12-19). -->
+    <!-- La franja del pedido (boceto de Hillary, 2026-12-19): «Pedido S04053 · 💵 Pago → 📦 Bodega → 🚚 Chofer». Solo si hay
+         un pago en camino o hecho; los 3 pasos siempre; lo que todavía espera va en gris. -->
     <t t-name="dcasa_zona_ataque.FranjaPedido">
-        <section t-if="state.datos" class="o_za_franja" t-att-aria-label="'Pedido ' + state.datos.orden.numero">
+        <section t-if="state.datos" class="o_za_franja" t-att-aria-label="'Pedido ' + state.datos.orden.numero"
+                 t-att-data-pago="pago.estado" t-att-data-chofer="chofer.estado">
             <span class="o_za_franja_pedido">Pedido <strong t-esc="state.datos.orden.numero"/></span>
             <ol class="o_za_franja_pasos">
-                <li class="o_za_franja_paso o_za_paso_pago" t-att-class="claseDe(pago.estado)" t-att-data-estado="pago.estado"
-                    t-att-title="pago.detalle or null">
-                    <span class="o_za_franja_rotulo">Pago</span>
-                    <span class="o_za_franja_texto" t-esc="pago.texto"/>
-                    <span t-if="pago.detalle or pago.cuando" class="o_za_franja_detalle">
-                        <t t-esc="pago.detalle"/><t t-if="pago.detalle and pago.cuando"> · </t><t t-esc="cuando(pago.cuando)"/>
+                <!-- 💵 Pago: lo dice Caja o la pasarela. -->
+                <li class="o_za_franja_paso o_za_paso_pago" t-att-class="claseDe(pago)" t-att-data-estado="pago.estado">
+                    <span class="o_za_franja_icono" aria-hidden="true">💵</span>
+                    <span class="o_za_franja_cuerpo">
+                        <span class="o_za_franja_texto">
+                            <t t-if="pago.estado === 'pagado'">✓ </t><t t-elif="pago.estado === 'rechazado'">✕ </t><t t-esc="pago.texto"/>
+                        </span>
+                        <span t-if="detalleDe(pago)" class="o_za_franja_detalle" t-esc="detalleDe(pago)"/>
                     </span>
                 </li>
-                <li class="o_za_franja_paso o_za_paso_bodega" t-att-class="claseDe(bodega.estado)" t-att-data-estado="bodega.estado">
-                    <span class="o_za_franja_rotulo">Bodega</span>
-                    <span class="o_za_franja_texto" t-esc="bodega.texto"/>
-                    <span t-if="bodega.detalle or bodega.cuando" class="o_za_franja_detalle">
-                        <t t-esc="bodega.detalle"/><t t-if="bodega.detalle and bodega.cuando"> · </t><t t-esc="cuando(bodega.cuando)"/>
+                <li class="o_za_franja_flecha" aria-hidden="true">→</li>
+                <!-- 📦 Bodega: se avisa sola al pagar; «Avisar otra vez» deja otra nota. -->
+                <li class="o_za_franja_paso o_za_paso_bodega" t-att-class="claseDe(bodega)" t-att-data-estado="bodega.estado">
+                    <span class="o_za_franja_icono" aria-hidden="true">📦</span>
+                    <span class="o_za_franja_cuerpo">
+                        <span class="o_za_franja_texto">
+                            <t t-if="bodega.estado === 'avisada' or bodega.estado === 'salio'">✓ </t><t t-esc="textoDeBodega"/>
+                        </span>
+                        <span t-if="detalleDe(bodega)" class="o_za_franja_detalle" t-esc="detalleDe(bodega)"/>
                     </span>
-                    <button t-if="bodega.puede_avisar" type="button" class="btn btn-link o_za_avisar_bodega"
-                            t-att-disabled="state.avisando" t-on-click="avisar">
-                        <i t-if="state.avisando" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                    <button t-if="bodega.puede_avisar" type="button" class="o_za_franja_boton o_za_avisar_bodega"
+                            t-att-disabled="!!state.ocupado" t-on-click="avisar">
+                        <i t-if="state.ocupado === 'bodega'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
                         <t t-esc="bodega.estado === 'avisada' ? 'Avisar otra vez' : 'Avisar a bodega'"/>
                     </button>
                 </li>
-                <li t-if="state.chofer" class="o_za_franja_paso o_za_paso_chofer" t-att-class="state.chofer.clase"
-                    t-att-data-estado="state.chofer.estado">
-                    <span class="o_za_franja_rotulo">Chofer</span>
-                    <span class="o_za_franja_texto" t-esc="state.chofer.texto"/>
+                <li class="o_za_franja_flecha" aria-hidden="true">→</li>
+                <!-- 🚚 Chofer: siempre se ve; los botones son los del tablero de entregas. -->
+                <li class="o_za_franja_paso o_za_paso_chofer" t-att-class="claseDe(chofer)" t-att-data-estado="chofer.estado">
+                    <span class="o_za_franja_icono" aria-hidden="true">🚚</span>
+                    <span class="o_za_franja_cuerpo">
+                        <span class="o_za_franja_texto">
+                            <t t-if="chofer.estado === 'entregada' or chofer.estado === 'recibida'">✓ </t><t t-elif="chofer.estado === 'devuelta' or chofer.estado === 'no_estuvo'">↩ </t><t t-esc="chofer.texto"/>
+                        </span>
+                        <span t-if="chofer.detalle and !puedeAvisarSaleHoy" class="o_za_franja_detalle" t-esc="chofer.detalle"/>
+                        <button t-if="puedeAvisarSaleHoy" type="button" class="o_za_franja_enlace o_za_franja_sale_hoy"
+                                t-on-click="avisarSaleHoy">avisar al cliente «sale hoy»</button>
+                    </span>
+                    <button t-foreach="acciones" t-as="a" t-key="a.clave" type="button" class="o_za_franja_boton o_za_franja_accion"
+                            t-att-class="{ o_peligro: a.peligro }" t-att-data-accion="a.clave" t-att-disabled="!!state.ocupado"
+                            t-on-click="() => this.accionar(a)">
+                        <i t-if="state.ocupado === a.clave" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                        <t t-esc="a.texto"/>
+                    </button>
                 </li>
             </ol>
+            <p t-if="state.datos.siguiente" class="o_za_franja_siguiente" t-esc="state.datos.siguiente"/>
+            <p t-if="chofer.ayuda" class="o_za_franja_siguiente o_za_franja_ayuda" t-esc="chofer.ayuda"/>
+            <ul t-if="chofer.faltas and chofer.faltas.length" class="o_za_franja_faltas" aria-label="Qué falta para mandarlo">
+                <li t-foreach="chofer.faltas" t-as="f" t-key="f_index" t-esc="f"/>
+            </ul>
             <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
-            <p t-elif="state.avisada" class="o_za_exito o_za_franja_avisada" role="status">Listo: bodega tiene la nota para alistar.</p>
+            <p t-elif="state.hecho" class="o_za_exito o_za_franja_hecho" t-att-class="{ o_za_franja_avisada: state.ultimo === 'bodega' }" role="status">
+                <t t-esc="state.hecho"/>
+            </p>
+            <div t-if="(state.avisos.length ? state.avisos : chofer.avisos or []).length" class="o_za_franja_avisos">
+                <a t-foreach="state.avisos.length ? state.avisos : chofer.avisos" t-as="a" t-key="a_index" class="o_za_franja_enlace o_za_franja_whatsapp"
+                   t-att-href="a.enlace" target="_blank" rel="noopener noreferrer">
+                    <i class="fa fa-whatsapp" aria-hidden="true"/> Avisar a <t t-esc="a.chofer"/> por WhatsApp
+                </a>
+            </div>
         </section>
     </t>
 

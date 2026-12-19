@@ -46,6 +46,13 @@ CLAVE_PERMISO = 'dcasa_za_permiso'
 CLAVE_PROGRAMAR = 'dcasa_za_programar'
 # Una lista en el contexto donde ``_za_revisar_texto`` deja el aviso de que la guardia quitó algo (``_za_enviar``).
 CLAVE_AVISOS_GUARDIA = 'dcasa_za_avisos_guardia'
+# Lo que una PERSONA escribe a mano en la caja de la Zona (``za_enviar``): la guardia le AVISA en vez de quitarle
+# oraciones y, si la guardia no contesta, sale igual, como lo que escribe una vendedora en Conversaciones (pedido del
+# dueño, 2026-12-19: «a la misma altura que Conversaciones»; los frenos de más, solo para los agentes de IA). Es un
+# objeto (no ``True``): por RPC no se puede fabricar. Ráfaga, lote, primer mensaje y material de cierre no lo llevan.
+ESCRITO_A_MANO = object()
+CLAVE_A_MANO = 'dcasa_za_a_mano'
+SIN_REVISION = object()   # la guardia no está o no contestó
 SIN_TOPE = 10 ** 6
 MOTIVO_ZONA = 'zona'
 if MOTIVO_ZONA not in dict(MOTIVOS):   # el motivo del libro de primeros mensajes para lo que escribe la Zona
@@ -711,6 +718,11 @@ class DcasaConversacion(models.Model):
         return 'persona'
 
     @api.model
+    def _za_a_mano_de_persona(self, usuario):
+        """¿Lo escribió a mano una PERSONA en la caja de la Zona? (ver ``ESCRITO_A_MANO``). Un agente de IA, nunca."""
+        return self.env.context.get(CLAVE_A_MANO) is ESCRITO_A_MANO and self._za_autor_de(usuario) == 'persona'
+
+    @api.model
     def _za_pedir_a_la_guardia(self, caso, texto, usuario, canal=Q.CANAL_QR):
         """La respuesta de la guardia de salida de Juan (``dcasa.juan.cliente.revisar_texto``) para este texto, o
         ``None`` si no hay guardia. Le dice quién escribe (``autor``) y la llave ``zona`` del contrato C1 (deja pasar
@@ -724,6 +736,8 @@ class DcasaConversacion(models.Model):
         extras = {}
         if caso and caso._hay_pocas_en_su_pedido(texto):
             extras['disponibilidad_ok'] = ['pocas']   # «quedan pocas» con lo que dice el inventario real
+        if self._za_a_mano_de_persona(usuario):
+            extras['modo'] = 'avisar'   # a una persona se le avisa; no se le quitan oraciones (salvo dinero y datos)
         return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona, **extras)
 
     @api.model
@@ -756,12 +770,11 @@ class DcasaConversacion(models.Model):
         if faltan:
             raise UserError(self.env._('Falta completar: %s. Escríbelo en el mensaje antes de enviarlo.',
                                        ', '.join(faltan)))
-        if not getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None):
-            self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(usuario), self.env._(
-                'No salió: todavía no hay guardia de salida.'), usuario)
-            raise UserError(self.env._('No se pudo revisar el mensaje (la guardia de salida no está disponible): no se '
-                                       'envía. Inténtalo más tarde.'))
-        respuesta = self._za_pedir_a_la_guardia(caso, texto, usuario, canal)
+        a_mano = self._za_a_mano_de_persona(usuario)
+        respuesta = self._za_respuesta_de_la_guardia(caso, texto, usuario, canal, a_mano)
+        if respuesta is SIN_REVISION:
+            # La guardia no está o no contestó (el Worker caído): lo de una persona sale igual, como en Conversaciones.
+            return self._za_sale_sin_revision(caso, texto, usuario)
         if not isinstance(respuesta, dict) or not respuesta.get('ok') or not (respuesta.get('texto') or '').strip():
             causa = (respuesta or {}).get('causa') if isinstance(respuesta, dict) else None
             self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(self.env.user), self.env._(
@@ -778,7 +791,62 @@ class DcasaConversacion(models.Model):
             pendientes = self.env.context.get(CLAVE_AVISOS_GUARDIA)
             if isinstance(pendientes, list):
                 pendientes.append(self._za_aviso_de_la_guardia(respuesta.get('avisos')))
+        a_revisar = respuesta.get('a_revisar') if a_mano else None
+        if a_revisar and isinstance(a_revisar, list):
+            self.env['dcasa.za.evento']._anotar(
+                caso, 'nota', self._za_canal_de(self.env.user),
+                self.env._('La guardia avisó de algo del mensaje y salió como lo escribió la persona.'), self.env.user,
+                datos={'a_revisar': a_revisar[:10], 'avisos': respuesta.get('avisos')})
+            pendientes = self.env.context.get(CLAVE_AVISOS_GUARDIA)
+            if isinstance(pendientes, list):
+                pendientes.append(self._za_aviso_para_revisar(respuesta.get('avisos'), a_revisar))
         return respuesta['texto'].strip()
+
+    @api.model
+    def _za_respuesta_de_la_guardia(self, caso, texto, usuario, canal, a_mano):
+        """Lo que dice la guardia. Sin guardia o si no contesta: a una persona que escribe a mano, ``SIN_REVISION``
+        (su texto sale igual); a los demás, no sale nada (falla cerrado)."""
+        if not getattr(self.env['dcasa.juan.cliente'], 'revisar_texto', None):
+            if a_mano:
+                return SIN_REVISION
+            self.env['dcasa.za.evento']._anotar(caso, 'bloqueo', self._za_canal_de(usuario), self.env._(
+                'No salió: todavía no hay guardia de salida.'), usuario)
+            raise UserError(self.env._('No se pudo revisar el mensaje (la guardia de salida no está disponible): no se '
+                                       'envía. Inténtalo más tarde.'))
+        try:
+            respuesta = self._za_pedir_a_la_guardia(caso, texto, usuario, canal)
+        except Exception as error:   # noqa: BLE001 — una guardia que se rompe no deja pasar lo de un agente
+            if not a_mano:
+                raise
+            _logger.warning('Zona de Ataque: la guardia de salida falló (%s); lo de la persona sale sin revisión.',
+                            type(error).__name__)
+            return SIN_REVISION
+        if a_mano and (not isinstance(respuesta, dict) or (
+                not respuesta.get('ok') and respuesta.get('causa') != 'revision')):
+            return SIN_REVISION
+        return respuesta
+
+    @api.model
+    def _za_sale_sin_revision(self, caso, texto, usuario):
+        """La guardia no contestó y lo escribió a mano una persona: sale como lo escribió (como lo de una vendedora en
+        Conversaciones), queda en el libro y se le dice en la pantalla."""
+        self.env['dcasa.za.evento']._anotar(caso, 'nota', self._za_canal_de(usuario), self.env._(
+            'Salió sin la revisión de la guardia (no contestó): lo escribió a mano una persona.'), usuario)
+        pendientes = self.env.context.get(CLAVE_AVISOS_GUARDIA)
+        if isinstance(pendientes, list):
+            pendientes.append(self.env._('Ojo: salió sin la revisión de la guardia (no contestó). Revisa tú los '
+                                         'precios (con «+ ITBMS») y lo que prometes.'))
+        return texto
+
+    @api.model
+    def _za_aviso_para_revisar(self, avisos, a_revisar):
+        """Para la persona que envió: su mensaje salió completo, pero la guardia vio algo que conviene confirmar."""
+        motivos = [a.strip() for a in (avisos if isinstance(avisos, list) else [])
+                   if isinstance(a, str) and a.strip().startswith('Salió como lo escribiste')]
+        frase = next((f for f in a_revisar if isinstance(f, str) and f.strip()), '')
+        detalle = '; '.join(motivos[:2]) or self.env._('algo que conviene confirmar')
+        return self.env._('Ojo: tu mensaje salió completo, pero revisa «%(frase)s» (%(detalle)s).',
+                          frase=frase[:120], detalle=detalle)
 
     @api.model
     def _za_aviso_de_la_guardia(self, avisos):

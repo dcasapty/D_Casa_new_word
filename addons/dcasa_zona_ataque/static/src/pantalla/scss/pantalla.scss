@@ -1319,34 +1319,4 @@
     list-style: none;
 }
 
-// La franja del pedido en la ficha: Pago › Bodega › Chofer (rediseño de Hillary, 2026-12-19).
-.o_za .o_za_franja {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    margin: 0 12px 8px;
-    border: 1px solid var(--za-linea);
-    border-radius: var(--za-radio-chico);
-    padding: 8px 12px;
-    background: var(--za-superficie);
-    font-size: 0.84rem;
-    color: var(--za-tinta);
-
-    .o_za_franja_pasos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; list-style: none; }
-    .o_za_franja_paso {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 4px;
-        &:not(:last-child)::after { content: "›"; margin-left: 4px; color: var(--za-tinta-2); }
-    }
-    .o_za_franja_rotulo { color: var(--za-tinta-2); }
-    .o_za_franja_texto { font-weight: 600; }
-    .o_za_franja_detalle { color: var(--za-tinta-2); }
-    .o_hecho .o_za_franja_texto { color: var(--za-bien); }
-    .o_mal .o_za_franja_texto { color: var(--za-mal); }
-    .o_espera .o_za_franja_texto { color: var(--za-falta); }
-    .o_za_avisar_bodega { padding: 0 4px; min-height: 0; font-size: 0.82rem; font-weight: 600; color: var(--za-azul); }
-    .o_za_error, .o_za_exito { flex-basis: 100%; margin: 0; }
-}
+// La franja del pedido (Pago → Bodega → Chofer) vive en su propia hoja: franja_pedido.scss.

@@ -380,6 +380,30 @@ devuelve enmascarado; **comprobantes, cédulas y cualquier adjunto sensible nunc
   de campaña o de su combo de campaña vigente) o «+ ITBMS» (el mismo precio sin impuesto) — `models/caso_precios.py`.
   Un monto que no nombra el ITBMS, uno que no existe en el catálogo y «remate» siguen frenados. Ejemplo que llega
   completo: «El combo de Reyes te queda en $171.19 con ITBMS 🎁».
+  **2026-12-19 (pedido del dueño: «la Zona a la misma altura que Conversaciones»; auditoría G1, G2 y G9).** Una
+  **persona** tiene en la Zona lo mismo que una vendedora en Conversaciones; los frenos de más quedan **solo para los
+  agentes de IA**. Solo lo que la persona escribe **a mano en la caja** (`za_enviar`, con la llave de contexto
+  `ESCRITO_A_MANO`, un objeto que no se fabrica por RPC) para **contestarle a un cliente que escribió** (por el QR o
+  por el oficial); escribirle primero o insistirle a quien no ha contestado sigue con la guardia estricta:
+  - La guardia **avisa en vez de quitar** (`/odoo/revisar` con `modo: "avisar"`, solo con `autor: "persona"`): el texto
+    sale como lo escribió (con la forma arreglada: signos dobles, voseo, «+ ITBMS» de un precio de catálogo) y lo dudoso
+    (una cifra sin respaldo, una promesa, «remate»…) vuelve en `a_revisar`; la pantalla lo dice en `aviso_guardia`
+    («Ojo: tu mensaje salió completo, pero revisa…») y queda en el libro. **Se quita siempre**, también a una persona,
+    lo que protege el dinero y los datos del cliente (`QUITAR_SIEMPRE`: una cuenta o un teléfono de pago que no es de
+    D'CASA, pedir la clave o la tarjeta, un enlace ajeno, repetir un dato que el cliente dio en confianza). Los
+    marcadores sin completar (`[CONFIRMAR…]`) siguen sin salir.
+  - Si la guardia **no contesta** (Worker caído o no instalado), lo de la persona **sale igual**, como en
+    Conversaciones, con un asiento en el libro («Salió sin la revisión de la guardia») y el aviso en la pantalla.
+  - **«Ya compró»** frena el seguimiento de la Zona, no que una persona le **conteste** a un cliente que escribió (por
+    el QR o por el oficial). Un agente sigue frenado.
+  - **No cambian:** el agente de IA (MCP de la Zona, Stacy, Grok) sigue con la guardia estricta, falla cerrado y «ya
+    compró»; Ráfaga, Lote de hoy, el primer mensaje por el QR y el material de cierre siguen estrictos (son textos de la
+    IA o del sistema). Tampoco cambia nada del número de WhatsApp (botón rojo, «No contactar», un intento por cliente,
+    la ventana de 24 h del oficial, plantillas) ni del dinero (solo Caja valida pagos; el tope de descuento de la
+    cotización).
+  - **Emojis por las herramientas de Conversaciones** (`responder_conversacion`, `escribir_al_cliente`): la guardia
+    los conserva (`emojis_ok: true`, sin la llave `zona`; Meta no los prohíbe, era la voz del bot). Los signos dobles y
+    el formato de documento se siguen arreglando.
   **Más (2026-12-10):** «¿Te la aparto?» (una oferta preguntada) pasa; «ya te la aparto» y «quedó apartada» siguen frenados
   (`estricto.ts: ofertaPreguntada`). «Quedan pocas» pasa si Odoo declara `disponibilidad_ok: ["pocas"]`, y Odoo solo lo
   declara si el texto lo dice y algún producto de la cotización o el apartado del caso tiene esa etiqueta en el
@@ -1464,3 +1488,32 @@ sesión». En **Cerrar venta › Mandar al cliente** hay un botón **«Enlace de
   datos); «Abonos» no cambia. «Enviar al cliente» del panel usa ese mismo camino, con todos los frenos del chat.
 - **Por confirmar en staging:** la página real de Tilopay (en las pruebas no hay claves; se probó que la ventana de pago se
   abre sin sesión con las formas de pago publicadas).
+
+## La franja del pedido (boceto de Hillary, 2026-12-19)
+
+En la ficha del cliente, bajo la cabeza: **«Pedido S04053 · 💵 Pago → 📦 Bodega → 🚚 Chofer»**, en tres tarjetitas (en
+el teléfono se desliza de lado). Archivos: `models/franja_pedido.py`, `static/src/pantalla/js/franja_pedido.js`,
+`xml/franja_pedido.xml`, `scss/franja_pedido.scss` y, para el paso del chofer, `dcasa_choferes/models/franja_zona.py`.
+
+| Estado | Qué se ve |
+|---|---|
+| 1. Sin compra (solo preguntó o tiene cotización) | No hay franja. |
+| 2. Mandó comprobante | «Por validar · en Caja hace 2 min» → Bodega «espera el pago» (gris) → Chofer «espera el pago» (gris). |
+| 3a. Caja lo validó (o pagó en la web) | «✓ Pagado · Caja 9:05 a. m.» → «✓ Bodega avisada · automático» [Avisar otra vez] → Chofer «listo para salir» [Mandar al chofer]. |
+| 3b. Caja lo rechazó | «✕ Rechazado «El monto no cuadra»» → Bodega y Chofer en gris, y qué hacer: «pídele otro comprobante». |
+| 4. En camino / entregado | «✓ Pagado» → «✓ Salió de bodega» → «En camino · Carlos» con «avisar al cliente «sale hoy»» (pone el aviso en la caja: sale por la Zona con sus frenos) y «Avisar a Carlos por WhatsApp» (un enlace). |
+
+- **La Zona nunca declara un pago**: lo dicen Caja o la pasarela de la web (`_za_pago_confirmado`).
+- **Se pone al día sola**: con el reloj de la pantalla (`za.tick`, 20 s) y cuando cambian los comprobantes del cliente.
+- **Comprobantes por caso**: `za_comprobantes(estado, limite, caso_id)` trae solo los de ese cliente (antes, los
+  últimos 100 de todo el sistema: con más, un caso viejo volvía a ofrecer «Mandar a Caja»).
+- **Los botones del chofer** (`za_franja_accion(caso_id, orden_id, accion, entrega)`, solo la persona y Gerencia; un
+  agente no) llaman a lo que ya existe en el tablero de entregas, con sus mismos permisos y sin tocar pagos, facturas
+  ni inventario: **Mandar al chofer** (pagado y listo), **Quitárselo a <chofer>** (vuelve a la lista de los choferes;
+  pide confirmar), **Volver a ofrecer** (tras «No estuvo en casa»), **Mandar de nuevo** (la reprogramada, el día
+  acordado) y **Recibido en bodega** (lo devuelto; solo Gerencia y la jefatura de Inventario). «Se devolvió» muestra la
+  nota del chofer.
+- **Pendiente (P1):** «Reprogramar» desde la franja (hoy: Envíos › Tablero de entregas); volver a mandar al chofer algo
+  que **ya volvió a bodega** (lo devuelto no mueve inventario solo y no hay una acción que lo rearme: se hace a mano en
+  Envíos); sacar el botón redondo «Mandar al chofer» de la cabeza de la ficha (lo lleva la tanda de la cabeza, al «⋯»).
+

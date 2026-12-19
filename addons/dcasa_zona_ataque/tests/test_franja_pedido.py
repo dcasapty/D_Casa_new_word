@@ -7,6 +7,7 @@ from odoo.tests import tagged
 
 from .common import AHORA
 from .test_cierre import CierreDeVentaCase
+from .test_comprobante import ComprobanteCase
 
 
 @tagged('post_install', '-at_install')
@@ -29,7 +30,11 @@ class TestFranjaDelPedido(CierreDeVentaCase):
         franja = self.za.za_franja_pedido(caso.id)
         self.assertEqual(franja['orden']['numero'], orden.name)
         self.assertEqual(franja['pago']['estado'], 'pagado')
-        self.assertIn(franja['pago']['detalle'], ('por Caja', 'confirmado'))
+        self.assertIn(franja['pago']['detalle'], ('Caja', 'en línea'))
+        self.assertTrue(franja['pago']['cuando'], 'la hora del pago (se muestra como hora, «9:05 a. m.»)')
+        # Los 3 pasos siempre: el chofer también, ya sin «espera el pago».
+        self.assertNotEqual(franja['chofer']['estado'], 'espera')
+        self.assertEqual(franja['siguiente'], '')
         self.assertEqual(franja['bodega']['estado'], 'avisada')
         self.assertEqual(franja['bodega']['detalle'], 'automático')
         self.assertEqual(len(self.notas_de_bodega(orden)), 1)
@@ -55,6 +60,53 @@ class TestFranjaDelPedido(CierreDeVentaCase):
         _c2, otra, _f2 = self.venta_pagada_por_caja('Otro Cliente', '61010999')
         with self.assertRaises(UserError):
             self.za.za_avisar_a_bodega(caso.id, otra.id)
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestFranjaConComprobante(ComprobanteCase):
+    """Los estados 2 y 3b del boceto: el comprobante en Caja y el rechazado. Los 3 pasos siempre se ven."""
+
+    def rechaza(self, comprobante, motivo):
+        accion = comprobante.with_user(self.caja).action_rechazar()
+        self.env['dcasa.za.comprobante.rechazar'].with_user(self.caja).with_context(
+            **accion['context']).create({'motivo': motivo}).action_confirmar()
+
+    def test_por_validar_los_tres_pasos_y_bodega_y_chofer_esperan_el_pago(self):
+        caso, orden, _factura, mensaje = self.preparar()
+        self.a_caja(caso, mensaje, orden)
+        franja = self.za.za_franja_pedido(caso.id)
+        self.assertEqual(franja['orden']['numero'], orden.name)
+        self.assertEqual((franja['pago']['estado'], franja['pago']['detalle']), ('por_validar', 'en Caja'))
+        self.assertEqual((franja['bodega']['estado'], franja['bodega']['detalle'], franja['bodega']['puede_avisar']),
+                         ('espera', 'espera el pago', False))
+        self.assertEqual((franja['chofer']['estado'], franja['chofer']['detalle'], franja['chofer']['acciones']),
+                         ('espera', 'espera el pago', []), 'el paso del chofer se ve siempre, gris, sin «Mandar»')
+
+    def test_rechazado_dice_el_motivo_y_que_hacer(self):
+        caso, orden, _factura, mensaje = self.preparar()
+        comprobante = self.a_caja(caso, mensaje, orden)
+        self.rechaza(comprobante, 'El monto no cuadra')
+        franja = self.za.za_franja_pedido(caso.id)
+        self.assertEqual((franja['pago']['estado'], franja['pago']['detalle']), ('rechazado', 'El monto no cuadra'))
+        self.assertEqual(franja['chofer']['estado'], 'espera')
+        self.assertIn('otro comprobante', franja['siguiente'])
+
+    def test_los_comprobantes_se_piden_por_caso_no_los_ultimos_del_sistema(self):
+        caso, orden, _factura, mensaje = self.preparar()
+        mio = self.a_caja(caso, mensaje, orden)
+        otro, orden2, _f2, mensaje2 = self.preparar(nombre='Otra Clienta', celular='61010777')
+        ajeno = self.a_caja(otro, mensaje2, orden2)
+        # Con el tope en 1, la lista general ya no trae el del primer caso (el bug E6); por caso, siempre.
+        general = self.za.za_comprobantes('todos', 1)['comprobantes']
+        self.assertEqual([c['id'] for c in general], [ajeno.id])
+        del_caso = self.za.za_comprobantes('todos', 1, caso.id)['comprobantes']
+        self.assertEqual([c['id'] for c in del_caso], [mio.id])
+        self.assertEqual([c['id'] for c in self.za.za_comprobantes('todos', 100, caso_id=otro.id)['comprobantes']],
+                         [ajeno.id])
+        for malo in (True, '5', 0, -1):
+            with self.subTest(caso_id=malo), self.assertRaises(UserError):
+                self.za.za_comprobantes('todos', 10, malo)
 
 
 @tagged('post_install', '-at_install')

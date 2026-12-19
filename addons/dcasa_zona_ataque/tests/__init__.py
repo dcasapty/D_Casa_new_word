@@ -101,3 +101,4 @@ from . import test_aviso_entrega_atrasada
 from . import test_usuario_persona_agente
 from . import test_franja_pedido
 from . import test_enlace_pago
+from . import test_guardia_persona
