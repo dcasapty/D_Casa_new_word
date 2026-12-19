@@ -61,16 +61,18 @@
         <header class="o_za_encabezado">
             <h1>Zona de Ataque</h1>
             <p class="o_za_lema" t-esc="saludo"/>
-            <ul class="o_za_cifras" aria-label="Tu día de hoy">
-                <li class="o_za_cifra o_za_cifra_mensajes">
-                    <strong t-esc="za.esfuerzo.mensajes"/> <span>mensajes de hoy</span>
+            <!-- Rediseño de Hillary (2026-12-19): tres cifras que sirven para trabajar. Las de esfuerzo (mensajes, horas,
+                 primeros mensajes) pasaron a «Resultados». -->
+            <ul class="o_za_cifras" aria-label="Lo que más urge">
+                <li class="o_za_cifra o_za_cifra_esperan" t-att-class="{ o_za_cifra_urge: esperan > 0 }"
+                    title="Clientes que contestaron y esperan respuesta.">
+                    <strong t-esc="esperan"/> <span>esperan respuesta</span>
                 </li>
-                <li class="o_za_cifra o_za_cifra_horas">
-                    <strong t-esc="horas"/> <span>horas conectada</span>
+                <li class="o_za_cifra o_za_cifra_cierran" title="Clientes con la ventana de 24 horas del WhatsApp oficial abierta que se cierra en menos de 6 horas.">
+                    <strong t-esc="cierranHoy"/> <span>ventanas cierran hoy</span>
                 </li>
-                <!-- Los primeros mensajes que ya salieron hoy por el QR (personas nuevas): «N» o, con tope, «N de M». -->
-                <li class="o_za_cifra o_za_cifra_primeros" title="Personas nuevas a las que ya les escribió el QR hoy (día de Panamá). No cuenta lo que falló ni lo que sigue programado.">
-                    <span>Primeros mensajes hoy:</span> <strong t-esc="primerosHoy"/> <t t-if="primerosTope"><span>de</span> <strong t-esc="primerosTope"/></t>
+                <li class="o_za_cifra o_za_cifra_cotizado" title="Lo que la Zona cotizó hoy, sin ITBMS.">
+                    <strong t-esc="cotizadoHoy"/> <span>cotizado hoy</span>
                 </li>
             </ul>
             <div class="o_za_acciones">
@@ -83,6 +85,22 @@
                 <ZaBotonRojo/>
             </div>
         </header>
+    </t>
+
+    <!-- Las cifras de esfuerzo de hoy, en «Resultados» (antes iban en el encabezado). -->
+    <t t-name="dcasa_zona_ataque.CifrasDeHoy">
+        <ul class="o_za_cifras o_za_cifras_hoy" aria-label="Tu día de hoy">
+            <li class="o_za_cifra o_za_cifra_mensajes">
+                <strong t-esc="za.esfuerzo.mensajes"/> <span>mensajes de hoy</span>
+            </li>
+            <li class="o_za_cifra o_za_cifra_horas">
+                <strong t-esc="horas"/> <span>horas conectada</span>
+            </li>
+            <!-- Los primeros mensajes que ya salieron hoy por el QR (personas nuevas): «N» o, con tope, «N de M». -->
+            <li class="o_za_cifra o_za_cifra_primeros" title="Personas nuevas a las que ya les escribió el QR hoy (día de Panamá). No cuenta lo que falló ni lo que sigue programado.">
+                <span>Primeros mensajes hoy:</span> <strong t-esc="primerosHoy"/> <t t-if="primerosTope"><span>de</span> <strong t-esc="primerosTope"/></t>
+            </li>
+        </ul>
     </t>
 
     <!-- El botón rojo: se ve siempre. Pausan Gerencia y la persona; solo Gerencia reanuda. -->

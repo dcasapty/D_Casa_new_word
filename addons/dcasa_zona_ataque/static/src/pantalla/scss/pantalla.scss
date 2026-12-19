@@ -158,6 +158,14 @@
             font-weight: 500;
             color: var(--za-marino);
         }
+
+        // «N esperan respuesta» con alguien esperando: tinte rojo suave (rediseño de Hillary, 2026-12-19).
+        .o_za_cifra.o_za_cifra_urge {
+            background: var(--za-mal-fondo);
+            border-color: var(--za-mal-linea);
+            color: var(--za-mal);
+            strong { color: var(--za-mal); }
+        }
     }
 
     .o_za_acciones { grid-area: acciones; display: flex; align-items: center; gap: 8px; }
@@ -1336,4 +1344,14 @@
         transition: none;
         scroll-behavior: auto;
     }
+}
+
+// Las cifras de esfuerzo de hoy, ahora en «Resultados».
+.o_za_mis_resultados .o_za_cifras_hoy {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
 }

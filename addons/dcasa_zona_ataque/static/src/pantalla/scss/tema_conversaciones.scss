@@ -135,6 +135,13 @@ body.o_za_moviendo_ventana { cursor: move; }
         font-size: 0.8rem;
         .o_za_cifra { border-color: var(--za-linea); background: var(--za-superficie); color: var(--za-tinta-2); padding: 2px 10px; }
         strong { font-weight: 700; font-size: 0.9rem; color: var(--za-tinta); }
+        // Alguien espera respuesta: tinte rojo suave (rediseño de Hillary).
+        .o_za_cifra.o_za_cifra_urge {
+            background: var(--za-mal-fondo);
+            border-color: var(--za-mal-linea);
+            color: var(--za-mal);
+            strong { color: var(--za-mal); }
+        }
     }
     .o_za_sonido { width: 36px; height: 36px; border: 0; border-radius: var(--za-radio-chico); background: transparent; color: var(--za-tinta-2);
         &:hover { background: var(--za-perla); color: var(--za-tinta); } }

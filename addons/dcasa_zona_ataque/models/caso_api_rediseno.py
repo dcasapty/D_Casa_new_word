@@ -3,7 +3,7 @@
 * En cada fila de la cola, ``ultimo_del_cliente``: lo último que escribió el cliente (por el oficial o por el QR), en
   80 caracteres como mucho. Un archivo sale como «📎 nombre» y uno sensible (un comprobante, una cédula) solo como
   «📎 Archivo»: nunca se enseña su nombre ni su contenido. Vacío si el cliente no ha escrito.
-* En ``encabezado`` de la cola, dos cifras para el encabezado: ``cierran_hoy`` (casos abiertos con la ventana de 24 h del
+* En ``encabezado`` de la cola, dos cifras de arriba: ``cierran_hoy`` (casos abiertos con la ventana de 24 h del
   oficial abierta que se cierra en menos de 6 horas) y ``cotizado_hoy`` (lo que la Zona cotizó hoy, día de Panamá, sin
   ITBMS, en cotizaciones ligadas a un caso y no canceladas).
 """

@@ -154,8 +154,8 @@ class TestElClienteEnElNavegador(PantallaCase):
             if (document.querySelectorAll('.o_za_chat .o_za_msg_nuestro').length !== 1) { throw new Error('Salió más de uno'); }
             // El cliente de la fila ya lo tiene la persona (el turno)
             if (!texto(document.querySelector('.o_za_turno_texto')).includes('Lo tienes tú')) { throw new Error('El turno: ' + texto(document.querySelector('.o_za_turno_texto'))); }
-            // Y las cifras de arriba subieron
-            await esperar(() => texto(document.querySelector('.o_za_cifra_mensajes strong')) === '1', 'el mensaje contado hoy');
+            // Y las cifras de hoy subieron (están en «Resultados»)
+            await esperar(() => za().esfuerzo.mensajes === 1, 'el mensaje contado hoy');
             sinErrores();
         """.replace('__TEXTO__', TEXTO)
         self.navegador(codigo)
@@ -420,9 +420,14 @@ class TestElRelojEnElNavegador(PantallaCase):
         self.la_zona_escribe(otro, 'Buenos días, soy Hillary de D\'CASA. ¿Seguimos con la cama?')
         codigo = """
             await esperar(() => tarjetas().length === 2, 'las dos de Pamela');
-            // Las cifras de hoy salen de la API: dos mensajes enviados y todavía sin horas
-            await esperar(() => texto(document.querySelector('.o_za_cifra_mensajes strong')) === '2', 'los mensajes de hoy');
-            if (!texto(document.querySelector('.o_za_cifra_mensajes')).includes('mensajes de hoy') || !texto(document.querySelector('.o_za_cifra_horas')).includes('horas conectada')) { throw new Error('Las cifras no dicen qué son'); }
+            // Las cifras de hoy salen de la API: dos mensajes enviados (se ven en «Resultados»)
+            await esperar(() => za().esfuerzo.mensajes === 2, 'los mensajes de hoy');
+            // Arriba, lo que urge (rediseño de Hillary): Iris espera respuesta y la pastilla se pinta de rojo
+            const esperan = await esperar(() => document.querySelector('.o_za_encabezado .o_za_cifra_esperan'), 'la cifra de quienes esperan');
+            if (texto(esperan) !== '1 esperan respuesta' || !esperan.classList.contains('o_za_cifra_urge')) { throw new Error('Esperan: ' + texto(esperan)); }
+            if (!texto(document.querySelector('.o_za_cifra_cierran')).includes('ventanas cierran hoy')) { throw new Error('Falta la cifra de ventanas'); }
+            if (!/^\\$[\\d,.]+ cotizado hoy$/.test(texto(document.querySelector('.o_za_cifra_cotizado')))) { throw new Error('Cotizado: ' + texto(document.querySelector('.o_za_cifra_cotizado'))); }
+            if (document.querySelector('.o_za_encabezado .o_za_cifra_mensajes, .o_za_encabezado .o_za_cifra_horas')) { throw new Error('Las de esfuerzo ya no van arriba'); }
             // El número de quien contestó va en el título de la pestaña
             await esperar(() => document.title.startsWith('(1) '), 'el número en el título');
             const llamadas = [];
@@ -508,6 +513,8 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
 
     def test_solo_aparece_lo_que_el_servidor_trae_y_las_funciones_nuevas_se_enchufan(self):
         self.cliente('Lola Con Funciones', cotizar=True, persona=self.persona)
+        # «Lote» solo sale con el envío masivo encendido (apagado de fábrica, decisión del dueño 2026-12-18)
+        self.env['ir.config_parameter'].sudo().set_param('dcasa_zona_ataque.envio_masivo_encendido', '1')
         codigo = """
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             const { Component, xml } = odoo.loader.modules.get('@odoo/owl');

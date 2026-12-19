@@ -18,6 +18,8 @@
                             t-att-disabled="state.cargando" t-on-click="() => this.elegirPeriodo(d)"><t t-esc="d"/> días</button>
                 </div>
             </header>
+            <!-- El esfuerzo de hoy (antes en el encabezado de la pantalla; rediseño de Hillary, 2026-12-19). -->
+            <ZaCifrasDeHoy/>
 
             <p t-if="state.cargando and !datos" class="o_za_cargando" role="status">
                 <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Sacando tus cifras…
