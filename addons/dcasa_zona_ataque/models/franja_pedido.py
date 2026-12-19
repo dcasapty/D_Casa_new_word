@@ -1,0 +1,173 @@
+"""La franja del pedido en la ficha del cliente: Pago → Bodega → Chofer (rediseño de Hillary, aprobado por el dueño el
+2026-12-19).
+
+* ``za_franja_pedido(caso_id)`` → ``None`` si el cliente no tiene un comprobante mandado a Caja ni una venta con pago
+  confirmado (un cliente que solo preguntó o tiene una cotización no ve la franja). Si no, ``{orden, pago, bodega}``:
+
+  - ``pago``: ``por_validar`` (comprobante en Caja, con cuánto lleva), ``pagado`` (Caja con un pago real o la pasarela
+    de la web: ``_za_pago_confirmado``) o ``rechazado`` (con el motivo de Caja). **La Zona nunca valida pagos.**
+  - ``bodega``: ``espera`` (sin pago), ``avisada`` (cuándo y si fue automático), ``salio`` (la salida de bodega se
+    hizo) o ``por_avisar``.
+  - El paso del chofer lo pinta la función «Mandar al chofer» de ``dcasa_choferes`` (``za_chofer_estado``).
+
+* ``za_avisar_a_bodega(caso_id, orden_id)`` → deja una nota en la salida de bodega del pedido para que alisten lo
+  vendido (a Gerencia y a la jefatura de Inventario) y un asiento en el libro. No toca el inventario ni el pago. Solo
+  con el pago confirmado. Se puede repetir («Avisar otra vez»).
+* Cuando una venta de la Zona queda pagada (``_al_cerrarse_la_venta``), Bodega se avisa sola, una vez. Un fallo del
+  aviso nunca hace fallar el pago.
+"""
+import logging
+
+from markupsafe import Markup, escape
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+
+_logger = logging.getLogger(__name__)
+
+CLAVE_BODEGA = 'bodega_avisada'
+
+
+def _iso(momento):
+    return fields.Datetime.to_string(momento) if momento else None
+
+
+class ZaCasoFranjaPedido(models.Model):
+    _inherit = 'dcasa.za.caso'
+
+    # ------------------------------------------------------------------
+    # Lo que se lee
+    # ------------------------------------------------------------------
+
+    @api.private
+    def _za_orden_de_la_franja(self):
+        """La venta que la franja sigue: la del último comprobante mandado a Caja o, si no hay, la última venta del
+        caso con pago confirmado. Vacío si no hay ninguna."""
+        self.ensure_one()
+        caso = self.sudo()
+        comprobante = self.env['dcasa.za.comprobante'].sudo().search(
+            [('caso_id', '=', caso.id)], order='enviado_en desc, id desc', limit=1)
+        if comprobante:
+            return comprobante.orden_id, comprobante
+        ordenes = self.env['sale.order'].sudo().search(
+            [('dcasa_za_caso_id', '=', caso.id), ('state', 'in', ('sale', 'done'))], order='date_order desc, id desc',
+            limit=10)
+        orden = next((o for o in ordenes if caso._za_pago_confirmado(o)), self.env['sale.order'])
+        return orden, self.env['dcasa.za.comprobante']
+
+    @api.private
+    def _za_bodega_avisada(self, orden):
+        """El último asiento de «Bodega avisada» de esta venta (o vacío)."""
+        self.ensure_one()
+        eventos = self.env['dcasa.za.evento'].sudo().search(
+            [('caso_id', '=', self.id), ('tipo', '=', 'nota')], order='cuando desc, id desc', limit=50)
+        return next((e for e in eventos if isinstance(e.datos, dict) and e.datos.get(CLAVE_BODEGA) == orden.id),
+                    self.env['dcasa.za.evento'])
+
+    @api.private
+    def _za_salidas(self, orden):
+        return orden.sudo().picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
+
+    @api.model
+    def za_franja_pedido(self, caso_id):
+        self._za_quien()
+        caso = self._za_caso_para(caso_id, abierto=False)
+        orden, comprobante = caso._za_orden_de_la_franja()
+        if not orden:
+            return None
+        pagado = caso._za_pago_confirmado(orden)
+        if pagado:
+            pago = {'estado': 'pagado', 'texto': self.env._('Pagado'),
+                    'detalle': self.env._('Caja') if comprobante.estado == 'validado' else self.env._('Confirmado'),
+                    'cuando': _iso(comprobante.resuelto_en) if comprobante.estado == 'validado' else None}
+        elif comprobante.estado == 'rechazado':
+            pago = {'estado': 'rechazado', 'texto': self.env._('Rechazado'),
+                    'detalle': comprobante.motivo_rechazo or '', 'cuando': _iso(comprobante.resuelto_en)}
+        else:
+            pago = {'estado': 'por_validar', 'texto': self.env._('Por validar'),
+                    'detalle': self.env._('en Caja hace %s', comprobante.espera_texto) if comprobante else '',
+                    'cuando': _iso(comprobante.enviado_en)}
+        if not pagado:
+            bodega = {'estado': 'espera', 'texto': self.env._('espera el pago')}
+        else:
+            salidas = caso._za_salidas(orden)
+            aviso = caso._za_bodega_avisada(orden)
+            if salidas and any(p.state == 'done' for p in salidas):
+                bodega = {'estado': 'salio', 'texto': self.env._('Salió de bodega')}
+            elif aviso:
+                bodega = {'estado': 'avisada', 'texto': self.env._('Bodega avisada'),
+                          'detalle': self.env._('automático') if aviso.canal == 'sistema'
+                          else aviso.usuario_id.name or '',
+                          'cuando': _iso(aviso.cuando)}
+            else:
+                bodega = {'estado': 'por_avisar', 'texto': self.env._('Por avisar')}
+            bodega['puede_avisar'] = bool(salidas) and bodega['estado'] != 'salio'
+        return {'orden': {'id': orden.id, 'numero': orden.name}, 'pago': pago, 'bodega': bodega}
+
+    # ------------------------------------------------------------------
+    # Avisar a Bodega
+    # ------------------------------------------------------------------
+
+    @api.private
+    def _za_quienes_alistan(self):
+        """Gerencia y la jefatura de Inventario: los mismos que reciben los avisos de Bodega en las entregas."""
+        grupos = [self.env.ref(x, raise_if_not_found=False) for x in
+                  ('stock.group_stock_manager', 'dcasa_base.group_gerencia')]
+        usuarios = self.env['res.users'].sudo()
+        for grupo in filter(None, grupos):
+            usuarios |= grupo.sudo().all_user_ids if 'all_user_ids' in grupo._fields else grupo.sudo().user_ids
+        return usuarios.filtered(lambda u: u.active and not u.share and not u._is_superuser())
+
+    @api.private
+    def _za_avisar_a_bodega(self, orden, usuario=None, automatico=False):
+        """La nota en cada salida de bodega del pedido y el asiento en el libro. Devuelve cuántas salidas avisó."""
+        self.ensure_one()
+        salidas = self._za_salidas(orden).filtered(lambda p: p.state != 'done')
+        if not salidas:
+            return 0
+        lineas = orden.sudo().order_line.filtered(
+            lambda linea: linea.product_id and not linea.display_type and linea.product_id.type != 'service')
+        productos = ', '.join(f'{linea.product_uom_qty:g} × {linea.product_id.display_name}' for linea in lineas[:6])
+        titulo = self.env._('Venta %s pagada: a alistar.', orden.name)
+        detalle = self.env._('Lo vendido: %s.', productos) if productos else ''
+        destinatarios = self._za_quienes_alistan()
+        for salida in salidas:
+            salida.sudo().message_post(
+                body=Markup('<p>📦 <b>%s</b><br/>%s</p>') % (escape(titulo), escape(detalle)),
+                partner_ids=destinatarios.partner_id.ids, subtype_xmlid='mail.mt_note', message_type='comment',
+                author_id=(usuario.partner_id.id if usuario and not automatico else
+                           self.env.ref('base.partner_root').id))
+        self.env['dcasa.za.evento']._anotar(
+            self, 'nota', 'sistema' if automatico else 'pantalla',
+            self.env._('Bodega avisada para alistar %(orden)s%(como)s.', orden=orden.name,
+                       como=self.env._(' (automático)') if automatico else ''),
+            self.env['res.users'] if automatico else usuario, datos={CLAVE_BODEGA: orden.id})
+        return len(salidas)
+
+    @api.model
+    def za_avisar_a_bodega(self, caso_id, orden_id):
+        usuario = self._za_quien(permitir_agente=False, escribe=True)
+        caso = self._za_caso_para(caso_id, abierto=False)
+        if isinstance(orden_id, bool) or not isinstance(orden_id, int):
+            raise UserError(self.env._('Esa venta no existe.'))
+        orden = self.env['sale.order'].sudo().browse(orden_id).exists()
+        if not orden or not caso._za_es_del_cliente(orden):
+            raise UserError(self.env._('Esa venta no es de este cliente.'))
+        if not caso._za_pago_confirmado(orden):
+            raise UserError(self.env._('Bodega se avisa cuando Caja confirma el pago.'))
+        if not caso._za_avisar_a_bodega(orden, usuario=usuario):
+            raise UserError(self.env._('Esta venta no tiene nada pendiente en bodega.'))
+        return self.za_franja_pedido(caso.id)
+
+    def _al_cerrarse_la_venta(self, orden):
+        resultado = super()._al_cerrarse_la_venta(orden)
+        if isinstance(resultado, dict) and resultado.get('ya_estaba'):
+            return resultado
+        for caso in self:
+            try:
+                with self.env.cr.savepoint():
+                    if not caso._za_bodega_avisada(orden):
+                        caso._za_avisar_a_bodega(orden, automatico=True)
+            except Exception:   # noqa: BLE001 — el aviso a Bodega nunca hace fallar el pago
+                _logger.warning('Zona de Ataque: no se pudo avisar a Bodega de la venta %s.', orden.id, exc_info=True)
+        return resultado
