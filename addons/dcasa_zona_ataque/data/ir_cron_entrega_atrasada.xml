@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cada hora, solo dentro del horario laboral de Juan: recuerda por Telegram a la gente de la Zona las compras web
+         pagadas que llevan más de las horas de los Ajustes (48 de fábrica) sin salir. Cada compra, a lo sumo una vez al
+         día. Nunca le escribe a un cliente y nunca falla. -->
+    <record id="ir_cron_za_entregas_web_atrasadas" model="ir.cron">
+        <field name="name">Zona de Ataque: recordar compras web que no salen</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_entregas_web_atrasadas_za()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

@@ -3,7 +3,8 @@
 Cuando un caso que le tocó a una persona de la Zona lleva más de N horas sin que la persona (o su agente de IA) haga
 nada con él, la Zona le avisa UNA sola vez por caso, como los demás avisos de la Zona: una tarea en Odoo («Mis
 actividades») y, si tiene su Telegram vinculado, un mensaje. N sale de los Ajustes de la Zona
-(``horas_alerta_sin_atender``: 24 de fábrica, 0 = apagado).
+(``horas_alerta_sin_atender``: 24 de fábrica, 0 = apagado). Un caso CALIENTE avisa antes, con
+``horas_alerta_caliente`` (3 de fábrica, decisión del dueño del 2026-12-19; 0 = usa las generales).
 
 Qué cuenta como «hacer algo»: cualquier asiento del libro que salga de la pantalla o del MCP (tomar, escribir,
 programar, pasar, descartar, anotar un resultado…) y cualquier mensaje que salga de una persona (o del equipo desde el
@@ -24,6 +25,7 @@ import logging
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.addons.dcasa_conversaciones.models import horario as H
 
 from .mcp_za import nombre_sin_celular
@@ -122,34 +124,42 @@ class ZaCasoAlerta(models.Model):
         """Avisa a la persona de cada caso que ya cumplió las horas de los Ajustes sin que haga nada (una sola vez por
         caso, hasta ``MAX_AVISOS_POR_CORRIDA`` por corrida). Devuelve cuántos avisó."""
         za = self.env['dcasa.za.ajustes'].obtener()
-        horas = za.horas_alerta_sin_atender
-        if not horas or horas <= 0 or za.pausada:
+        general = za.horas_alerta_sin_atender if za.horas_alerta_sin_atender and za.horas_alerta_sin_atender > 0 else 0
+        caliente = za.horas_alerta_caliente if za.horas_alerta_caliente and za.horas_alerta_caliente > 0 else 0
+        if za.pausada or not (general or caliente):
             return 0
         ahora = ahora or fields.Datetime.now()
         desde = max(self._za_alerta_desde(ahora), ahora - timedelta(hours=VENTANA_HORAS))
-        umbral = ahora - timedelta(hours=horas)
+        menor = min(h for h in (general, caliente) if h)
         candidatos = self.sudo().search([
             ('abierto', '=', True), ('persona_id', '!=', False), ('alerta_sin_atender_en', '=', False),
-            ('pasado_en', '<=', umbral)], limit=MAX_CASOS_A_REVISAR)
+            ('pasado_en', '<=', ahora - timedelta(hours=menor))], limit=MAX_CASOS_A_REVISAR)
+
+        def horas_del(caso):
+            """Un caso caliente avisa con sus horas (si están puestas); los demás, con las generales (0 = no)."""
+            return caliente if caliente and caso.temperatura == CRM.CALIENTE else general
+
         referencias = candidatos._za_desde_cuando_sin_atender()
-        # Cumplió las horas, y las cumplió después de que se encendió la alerta (y no hace más de la ventana).
-        listos = sorted((caso for caso in candidatos
-                         if referencias[caso.id] <= umbral and referencias[caso.id] + timedelta(hours=horas) >= desde),
+        # Cumplió sus horas, y las cumplió después de que se encendió la alerta (y no hace más de la ventana).
+        listos = sorted((caso for caso in candidatos if horas_del(caso)
+                         and referencias[caso.id] <= ahora - timedelta(hours=horas_del(caso))
+                         and referencias[caso.id] + timedelta(hours=horas_del(caso)) >= desde),
                         key=lambda caso: (referencias[caso.id], caso.id))
         avisados = {}
         for caso in listos[:MAX_AVISOS_POR_CORRIDA]:
             persona = caso._za_persona_para_tareas()
             if not persona:
                 continue   # nadie a quien avisarle: sin marca, para cuando haya alguien
+            horas = horas_del(caso)
             # Primero se marca: se avisa una sola vez aunque algo de lo que sigue falle.
             caso.write({'alerta_sin_atender_en': ahora})
             try:
                 with self.env.cr.savepoint():
                     caso._za_avisar_que_esta_sin_atender(persona, horas, ahora)
-                avisados.setdefault(persona, []).append(caso)
+                avisados.setdefault((persona, horas), []).append(caso)
             except Exception:   # noqa: BLE001 — un caso raro no deja a los demás sin avisar
                 _logger.warning('Zona de Ataque: no se pudo avisar del caso %s sin atender.', caso.id, exc_info=True)
-        for persona, casos in avisados.items():
+        for (persona, horas), casos in avisados.items():
             self._za_telegram_sin_atender(persona, casos, horas)
         return sum(len(casos) for casos in avisados.values())
 

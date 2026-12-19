@@ -9,9 +9,11 @@
             <xpath expr="//field[@name='senales_extra']/.." position="before">
                 <group string="Avisos a la persona de la Zona">
                     <field name="horas_alerta_sin_atender"/>
+                    <field name="horas_alerta_caliente"/>
                     <div class="text-muted" colspan="2">Si un caso que le tocó a una persona lleva más de estas horas sin
                         que ella (o su agente de IA) haga nada con él, le llega un aviso una sola vez por caso: una tarea
-                        en Odoo y, si tiene su Telegram vinculado, un mensaje. 24 horas de fábrica; 0 = no avisa.</div>
+                        en Odoo y, si tiene su Telegram vinculado, un mensaje. 24 horas de fábrica; 0 = no avisa. Los casos calientes (el cliente preguntó y no cerró) avisan
+                        antes: 3 horas de fábrica.</div>
                 </group>
             </xpath>
         </field>

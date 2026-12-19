@@ -211,7 +211,7 @@ class ZaCaso(models.Model):
         (``_za_lote_de_fila``) y no una vez por caso. Quien firma está en ``zona``, así que, dadas ``personas``, es un
         agente de IA si no es una de ellas.
 
-        La firma de un asistente de IA NUNCA llega al cliente (la dueña, 2026-12-11: «Stacy» —el bot de Avalon—,
+        La firma de un asistente de IA NUNCA llega al cliente (la dueña, 2026-12-11: «Stacy» —el bot de Hillary—,
         «Claude», «Grok» y «Claude Duet» firman solo el chat interno; ante el cliente firma Hillary): si el nombre de
         pila del usuario (o su nombre entero) es una firma del chat interno (sin mayúsculas ni tildes; ver
         ``_za_firmas_de_asistentes``), no se usa y se cae al respaldo; tampoco se usa un respaldo que sea una de ellas.
