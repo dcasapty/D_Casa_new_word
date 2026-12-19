@@ -262,7 +262,6 @@
         .o_za_ch_barra { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
         .o_za_ch_boton { flex: 0 0 auto; min-height: 44px; }
         .o_za_ch_foto span:last-child { font-size: 0; &::after { content: "Foto"; font-size: 0.84rem; } }
-        .o_za_ch_cotizacion span:last-child { font-size: 0; &::after { content: "PDF"; font-size: 0.84rem; } }
         .o_za_ch_pista:not(.o_za_ch_avisara) { display: none; }
         .o_za_ch_pestana { min-height: 44px; }
         .o_za_citar { min-width: 44px; min-height: 44px; }

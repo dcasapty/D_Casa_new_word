@@ -80,3 +80,5 @@ from . import caja_api
 # El enlace de pago de la Zona (2026-12-19): el cliente paga el total en línea sin iniciar sesión, solo con sus datos
 # completos. Va al final: usa la API del cierre y la cotización.
 from . import enlace_pago
+# «✨ Resumen ▾» de la ficha (2026-12-19): el resumen con IA de Conversaciones, para el caso.
+from . import resumen_caso

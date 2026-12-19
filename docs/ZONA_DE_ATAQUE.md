@@ -1395,8 +1395,8 @@ catálogo», «Cotización PDF» y «🚚 Envío». «Sugerir» con sus tres ton
 * **Respuestas rápidas.** Son las MISMAS de Conversaciones (`dcasa.respuesta.rapida`, una sola lista para todo el
   equipo). Se eligen con el botón o escribiendo «/» al principio de la caja (flechas, Enter o Tab, Esc). El texto se arma
   con el nombre del cliente y los datos de la tienda y queda en la caja: sale solo con «Enviar». «Guardar lo escrito como
-  respuesta rápida» aparece solo para quien puede crearlas en Conversaciones (Gerencia de ventas); la persona de la Zona
-  las usa pero no las crea, igual que una vendedora.
+  respuesta rápida» aparece para Gerencia de ventas y, desde el 2026-12-19, también para la persona de la Zona (ver
+  «La ficha y la caja del boceto de Hillary», abajo).
 * **Adjuntar.** Fotos (JPG, PNG, WebP, GIF), PDF, Word, Excel y texto, hasta 10 MB y 5 por mensaje (lo mismo que
   Conversaciones; el servidor mira el contenido, no solo el nombre). También se sueltan sobre el chat o se pegan en la
   caja. Se suben al elegirlos (`za_subir_adjunto`) y salen con «Enviar». Un mensaje puede ser solo el archivo, salvo el
@@ -1464,3 +1464,65 @@ sesión». En **Cerrar venta › Mandar al cliente** hay un botón **«Enlace de
   datos); «Abonos» no cambia. «Enviar al cliente» del panel usa ese mismo camino, con todos los frenos del chat.
 - **Por confirmar en staging:** la página real de Tilopay (en las pruebas no hay claves; se probó que la ventana de pago se
   abre sin sesión con las formas de pago publicadas).
+
+## La ficha y la caja del boceto de Hillary (2026-12-19, rama `claude/za-p0-detalle`)
+
+Auditoría: [AUDITORIA_ZONA_PANEL_19DIC.md](AUDITORIA_ZONA_PANEL_19DIC.md), puntos P0-3, P0-4 y P0-5 y la nota 8 del boceto
+(«✨ Resumen ▾»). El dueño: la Zona tiene que estar «a la misma altura o mejor» que Conversaciones y seguir el boceto de
+Hillary al 100 %. Código: `static/src/pantalla/xml/detalle.xml` y `js/detalle.js` (la ficha), `xml/caja_herramientas.xml`
+y `js/caja_herramientas.js` (los chips y el selector de cotización), `scss/pantalla_ficha.scss` (todo lo visual nuevo; va
+después de `pantalla.scss`), `models/cotizacion_api.py`, `models/caja_api.py` y `models/resumen_caso.py`. Pruebas:
+`tests/test_ficha_p0.py` y `tests/test_ficha_p0_navegador.py`; capturas `docs/capturas/zona_p0_detalle_*.png`.
+
+**La cabecera.** Avatar, nombre, su etapa (y la temperatura) y, debajo, las etiquetas en una línea: por qué cayó, lo
+cotizado, apartado, la ventana del oficial, con qué nombre se escribe y de quién es el turno. Al frente «✋ Tomar» (con
+contorno, solo si se puede tomar) y «🛒 Cerrar venta» (azul lleno), el 👤 (abre «Datos») y «⋯» con «Devolver al
+asistente», «Descartar» y las demás funciones del caso (p. ej. «Mandar al chofer» de `dcasa_choferes`). En el celular
+«Tomar» y «Cerrar venta» van grandes en su propia fila, a la vista: ya no hay hoja de «Más». Los menús están siempre en la
+página (ocultos con `hidden`), así el teclado, el lector de pantalla y las pruebas los encuentran; Esc o tocar fuera los
+cierra.
+
+**«Ver más: Datos · Cotizaciones (S… · $… + ITBMS) · Historial».** Cada uno abre su panel bajo la fila (uno a la vez, hasta
+el 42 % del alto): «Datos» (celular, motivo, turno, el QR, la ventana, cómo llegó, la vendedora de origen, la entrega, el
+descuento autorizado…), «Cotizaciones» (todas las abiertas del cliente con `za_cotizaciones`: número, estado, subtotal
+«+ ITBMS» y total con ITBMS, de quién es, sus productos; «Mandar», «Cambiar» si la armó la Zona y «Armar una cotización
+nueva») e «Historial» (recorrido, embudo y el libro).
+
+**«✨ Resumen ▾»** (`za_resumen(caso_id, regenerar=False)`): el MISMO resumen con IA de Conversaciones
+(`resumir_conversacion`), del chat donde el cliente escribió por última vez (QR u oficial), con su interruptor (Ajustes de
+Juan › resumen con IA; apagado, el botón no sale) y su regla de lo escondido (si el chat tiene mensajes que la vendedora no
+ve, lo que resume la persona no se guarda en el chat). Se pide solo al tocarlo; «Actualizar» pide uno nuevo. Solo la
+persona y Gerencia: un agente de IA no lo gasta.
+
+**Cotización: elegir una o armar una nueva.** `za_cotizar(…, nueva=True)` crea SIEMPRE otra cotización, con los mismos
+frenos (turno, tope de descuento, vigencia) y no va con `orden_id`; la que el cliente ya tiene no se toca. En «Cerrar
+venta», arriba de la cotización: «Cotización: [S04053 ▾] · + Nueva»; con «+ Nueva», el primer producto que se agrega crea
+la nueva y desde ahí se arma esa. «📄 Cotización PDF» de la caja abre un selector al lado del chat con todas las
+cotizaciones abiertas del cliente (de la Zona y de la vendedora; nunca las de otro caso): se elige, se cambia el mensaje si
+hace falta y «Mandar» usa `za_enviar_cotizacion(caso, orden_id, texto)`. El texto solo viaja si se cambió; si es el primer
+mensaje por el QR, el servidor le pone delante el saludo con la firma también al texto cambiado (antes, un texto propio
+salía sin firma).
+
+**La caja compacta.** Una fila de chips (⚡ Rápidas · ✨ Sugerir · 📄 Cotización PDF · 🖼 Foto · 🚚 Envío, y «Plantilla»
+cuando el servidor la ofrece), el texto y abajo «+» (Adjuntar · Nota interna · Programar, con los atajos «En 1 hora» y
+«Mañana 8:00 a. m.» de Conversaciones) y el botón que dice por dónde sale: «Enviar por el oficial ➤» o «Enviar por el QR
+➤» («Guardar nota» en una nota). En el celular: «Sale por …» arriba y [+] [texto] [➤ redondo], con el chat a casi todo el
+alto. Los tonos de «Sugerir» (Suave · Medio · Directo) viven dentro de «Sugerir». Si no sale por ningún lado (el QR no se
+puede y no se escribe por el oficial), la caja dice el motivo y **qué hacer**: mandar una plantilla si la ventana está
+cerrada, programarlo para cuando se pueda, avisar a Gerencia si el QR está caído, o esperar a que el cliente vuelva a
+escribir por el oficial.
+
+**Mensajes: palomitas y «Reintentar».** Como en Conversaciones: ✓ enviado, ✓✓ entregado, ✓✓ «leído» en azul, ⚠ «No
+llegó» (solo si el canal las dio). Un mensaje de la Zona que quedó «por enviar» o «no se pudo enviar» trae «Reintentar»
+(`za_reintentar(caso_id, mensaje_id)`): solo mensajes de ese caso, y vuelven a mirarse el botón rojo, «No contactar» y el
+turno; queda en el libro.
+
+**Respuestas rápidas: la persona también guarda** (decisión del dueño, «la persona tiene los mismos poderes; los frenos
+de más, solo para los agentes de IA»). `za_guardar_rapida` deja guardar a Gerencia de ventas (con sus permisos) y a la
+persona de la Zona (con `sudo`, ya revisado su rol; `create_uid` queda a su nombre). Solo agrega: no cambia ni borra las
+que hay; el atajo no se repite y el texto tiene tope de 4,000 letras. Un agente de IA no guarda. Es la misma lista de
+Conversaciones: la ve todo el equipo.
+
+**Lo que NO cambió (sigue esperando el «sí» del dueño, auditoría D5/G1/G2/G6/G9/G15):** no hay selector «Oficial | QR»
+(el canal lo sigue decidiendo el servidor), la guardia de salida sigue igual para la persona, y «Sugerir» sigue sin emojis.
+

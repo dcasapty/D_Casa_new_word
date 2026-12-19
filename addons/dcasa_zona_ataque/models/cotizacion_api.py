@@ -19,7 +19,14 @@ CONTRATO PARA QUIEN HAGA LA PANTALLA O LAS HERRAMIENTAS
   ``{'quitar': True}``; se cotiza con la calculadora de envíos (``dcasa_envios``), con su promoción; si el lugar no
   está claro la cotización se guarda igual y ``envio`` dice qué hace falta. ``nota`` queda como nota interna del
   pedido.
+  Con ``nueva=True`` SIEMPRE crea otra cotización (la que el cliente ya tiene no se toca: 2026-12-19, «armar una de
+  nuevo»), con los mismos frenos (turno, tope de descuento, vigencia); no va junto con ``orden_id``.
 * ``za_quitar_linea(caso_id, linea_id)`` → la cotización sin esa línea (un combo se quita entero, con sus piezas).
+* ``za_cotizaciones(caso_id)`` → ``{cotizaciones[]}``: TODAS las cotizaciones abiertas del cliente (las de la Zona y
+  las de una vendedora), la más nueva primero, para elegir cuál mandar en PDF. Cada una con ``numero``, ``estado`` y
+  su nombre, ``total`` / ``total_texto`` (con ITBMS), ``subtotal_texto`` («$80.24 + ITBMS»), ``vence``, ``de_la_zona``,
+  ``editable`` (la armó la Zona y no está confirmada), ``productos`` (un resumen corto) y ``texto`` (el mensaje que
+  sale con el PDF si no se cambia). Solo lee.
 
 Todos exigen el rol EN EL SERVIDOR (persona, agente o Gerencia), trabajan solo con casos abiertos de la cola, respetan
 el candado de turno y dejan lo que hacen en el libro de la Zona. Los errores son ``UserError`` en español. Los métodos
@@ -30,10 +37,11 @@ import math
 
 from markupsafe import Markup, escape
 
-from odoo import api, models
+from odoo import api, fields, models
 from odoo.addons.dcasa_brian.models.registro import BrianError
 from odoo.addons.dcasa_conversaciones.models import publico as P
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 
 from .caso_api import _entero
 from .cotizacion_stock import unidades_libres
@@ -50,6 +58,7 @@ CLAVES_DE_LINEA = {'producto_id', 'cantidad', 'descuento_pct', 'elecciones'}
 # Lo que alguien podría mandar para ponerle precio a mano a una línea: se rechaza con su razón.
 CLAVES_DE_PRECIO = {'precio', 'price', 'price_unit', 'precio_unitario', 'importe', 'monto'}
 ESTADOS_EDITABLES = ('draft', 'sent')
+MAX_COTIZACIONES_PARA_ELEGIR = 20
 NOMBRES_DE_ESTADO = {'draft': 'Borrador', 'sent': 'Enviada', 'sale': 'Venta confirmada', 'done': 'Bloqueada',
                      'cancel': 'Cancelada'}
 
@@ -290,16 +299,21 @@ class ZaCasoCotizacion(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
-    def za_cotizar(self, caso_id, lineas, envio=None, nota=None, orden_id=None):
-        """Crea o actualiza la cotización de borrador del caso (ver el contrato arriba)."""
+    def za_cotizar(self, caso_id, lineas, envio=None, nota=None, orden_id=None, nueva=False):
+        """Crea o actualiza la cotización de borrador del caso (ver el contrato arriba). ``nueva``: arma OTRA."""
         usuario = self._za_quien(escribe=True)
-        return self._za_cotizar(caso_id, lineas, envio, nota, orden_id, usuario)
+        return self._za_cotizar(caso_id, lineas, envio, nota, orden_id, usuario, nueva=nueva)
 
     @api.private
     @api.model
-    def _za_cotizar(self, caso_id, lineas, envio, nota, orden_id, usuario, brian_accion=None):
+    def _za_cotizar(self, caso_id, lineas, envio, nota, orden_id, usuario, brian_accion=None, nueva=False):
         """La cotización de verdad (la llaman ``za_cotizar`` y las herramientas del MCP con su acción de Brian). Quien
-        llama ya comprobó el rol. Corre con ``sudo``: todos los permisos se miran aquí."""
+        llama ya comprobó el rol. Corre con ``sudo``: todos los permisos se miran aquí. ``nueva``: crea otra aunque ya
+        haya una abierta (la que tiene el cliente queda como está)."""
+        if not isinstance(nueva, bool):
+            raise UserError(self.env._('«nueva» es sí o no.'))
+        if nueva and orden_id is not None:
+            raise UserError(self.env._('Una cotización nueva no lleva «orden_id»: se crea otra.'))
         if nota is not None and not isinstance(nota, str):
             raise UserError(self.env._('La nota tiene que ser texto.'))
         if envio is not None and not isinstance(envio, dict):
@@ -312,7 +326,9 @@ class ZaCasoCotizacion(models.Model):
         caso._za_exigir_turno(usuario)
         env = caso.env
         Orden = env['sale.order']
-        if orden_id is not None:
+        if nueva:
+            orden = Orden
+        elif orden_id is not None:
             orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_EDITABLES, de_la_zona=True)
         else:
             orden = Orden.search([('dcasa_za_caso_id', '=', caso.id), ('state', 'in', ESTADOS_EDITABLES),
@@ -349,6 +365,61 @@ class ZaCasoCotizacion(models.Model):
             caso._subir_a('cotizado', canal, usuario)
         caso.invalidate_recordset()
         return caso._za_cotizacion_como_dict(orden, envio=resultado_envio)
+
+    # ------------------------------------------------------------------
+    # Las cotizaciones abiertas del cliente (para elegir cuál mandar)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def za_cotizaciones(self, caso_id):
+        """Las cotizaciones abiertas del cliente del caso (ver el contrato arriba). Solo lee."""
+        self._za_quien()
+        caso = self._za_caso_para(caso_id, abierto=False).sudo()
+        return {'cotizaciones': [self._za_cotizacion_para_elegir(caso, orden)
+                                 for orden in self._za_cotizaciones_del_cliente(caso)]}
+
+    @api.private
+    @api.model
+    def _za_cotizaciones_del_cliente(self, caso):
+        """Las cotizaciones sin confirmar del cliente (su ficha o su empresa) o de su oportunidad, más las que ya son
+        de este caso; nunca las de otro caso de la Zona. La más nueva primero."""
+        caso = caso.sudo()
+        cliente = caso.partner_id.commercial_partner_id
+        suyas = Domain('partner_id', 'child_of', cliente.ids) | Domain('dcasa_za_caso_id', '=', caso.id)
+        if caso.lead_id:
+            suyas |= Domain('opportunity_id', '=', caso.lead_id.id)
+        dominio = (Domain('state', 'in', ESTADOS_EDITABLES) & suyas
+                   & (Domain('dcasa_za_caso_id', '=', False) | Domain('dcasa_za_caso_id', '=', caso.id)))
+        return self.env['sale.order'].sudo().search(dominio, order='id desc', limit=MAX_COTIZACIONES_PARA_ELEGIR)
+
+    @api.private
+    @api.model
+    def _za_cotizacion_para_elegir(self, caso, orden):
+        orden = orden.sudo()
+        lineas = orden.order_line.filtered(
+            lambda lin: not lin.display_type and not lin.combo_item_id and not lin._dcasa_es_envio())
+        nombres = [f'{lin.product_uom_qty:g} × {lin.product_id.with_context(display_default_code=False).display_name}'
+                   for lin in lineas[:3]]
+        if len(lineas) > 3:
+            nombres.append(self.env._('y %s más', len(lineas) - 3))
+        de_la_zona = orden.dcasa_za_caso_id == caso
+        return {
+            'id': orden.id, 'numero': orden.name, 'estado': orden.state,
+            'estado_nombre': NOMBRES_DE_ESTADO.get(orden.state, orden.state),
+            'total': round(orden.amount_total, 2), 'total_texto': P.precio_texto(orden.amount_total, False),
+            'subtotal': round(orden.amount_untaxed, 2), 'subtotal_texto': P.precio_texto(orden.amount_untaxed),
+            'vence': fields.Date.to_string(orden.validity_date) if orden.validity_date else None,
+            'de_la_zona': de_la_zona, 'editable': de_la_zona and not orden.locked,
+            'vendedora': orden.user_id.name or '' if not de_la_zona else '',
+            'productos': ', '.join(nombres), 'texto': self._za_texto_de_la_cotizacion(orden),
+        }
+
+    @api.private
+    @api.model
+    def _za_texto_de_la_cotizacion(self, orden):
+        """El mensaje que acompaña al PDF si quien lo manda no lo cambia (el primer mensaje por el QR lleva además el
+        saludo con la firma)."""
+        return self.env._('Aquí tienes tu cotización %s. Los precios son más ITBMS.', orden.name)
 
     def _za_poner_envio(self, orden, envio):
         """Cotiza el envío con la calculadora (la misma de Juan: precio de la tarifa y promoción vigente) y lo suma a

@@ -4478,11 +4478,11 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Usar en la Zona las herramientas de Conversaciones y calcular el envío",
-   "logras": "En la caja de escribir de la Zona de Ataque tienes lo mismo que en Conversaciones: «Rápidas» (las mismas respuestas rápidas de Conversaciones; también salen al escribir «/» en la caja), «Adjuntar» tus fotos o documentos (o arrastrarlos sobre el chat), «Foto del catálogo», «Cotización PDF», «Citar» en cada mensaje del cliente y «Nota interna», que el cliente no ve y en la que puedes avisarle a una compañera escribiendo @ y su nombre. Con «🚚 Envío» se abre la calculadora al lado del chat: buscas el lugar como lo dice el cliente, ves el precio y tocas «Mandar el precio al cliente» o «Agregar a la cotización».",
+   "logras": "En la caja de escribir de la Zona de Ataque tienes lo mismo que en Conversaciones, en una sola fila de botones encima del texto: «⚡ Rápidas» (las mismas respuestas rápidas de Conversaciones; también salen al escribir «/» en la caja), «✨ Sugerir», «📄 Cotización PDF», «🖼 Foto» del catálogo y «🚚 Envío». Con «📄 Cotización PDF» eliges cuál de las cotizaciones abiertas del cliente le mandas (ves su número, si ya se la mandaron y el total con ITBMS), puedes cambiar el mensaje que va con el PDF, o tocas «Armar una nueva». El botón «+» de abajo tiene «Adjuntar» (tus fotos o documentos; también puedes arrastrarlos sobre el chat), «Nota interna» (el cliente no la ve y puedes avisarle a una compañera escribiendo @ y su nombre) y «Programar» (con «En 1 hora» y «Mañana 8:00 a. m.»). Cada mensaje del cliente tiene «Citar». Con «🚚 Envío» se abre la calculadora al lado del chat: buscas el lugar como lo dice el cliente, ves el precio y tocas «Mandar el precio al cliente» o «Agregar a la cotización». Si escribes algo que vas a repetir, en «Rápidas» tocas «Guardar lo escrito como respuesta rápida».",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
    },
-   "nota": "Todo lo que le llega al cliente sale por la Zona, con sus frenos de siempre: con la Zona en pausa o si el cliente pidió que no le escribamos no sale nada, y si la ventana de 24 horas del WhatsApp oficial está abierta sale por ahí; si no, por el QR. El precio del envío lo da la calculadora de envíos (con el ITBMS si el envío lo lleva) y solo hay precio si Gerencia aprobó la tarifa. «Agregar a la cotización» necesita la cotización armada en «Cerrar venta». Las respuestas rápidas nuevas las guarda Gerencia de ventas y las usa todo el equipo.",
+   "nota": "Todo lo que le llega al cliente sale por la Zona, con sus frenos de siempre: con la Zona en pausa o si el cliente pidió que no le escribamos no sale nada, y si la ventana de 24 horas del WhatsApp oficial está abierta sale por ahí; si no, por el QR. El precio del envío lo da la calculadora de envíos (con el ITBMS si el envío lo lleva) y solo hay precio si Gerencia aprobó la tarifa. «Agregar a la cotización» necesita la cotización armada en «Cerrar venta». Las respuestas rápidas nuevas las guardan Gerencia de ventas y la persona de la Zona, y las usa todo el equipo (aquí y en Conversaciones); nadie de la Zona cambia ni borra las que ya están. Un agente de IA no guarda respuestas rápidas.",
    "palabras": [
     "respuestas rapidas zona",
     "adjuntar foto zona",
@@ -4493,7 +4493,34 @@
     "calculadora de envio en la zona",
     "precio del envio al cliente",
     "mandar el precio del envio",
-    "cotizacion pdf zona"
+    "cotizacion pdf zona",
+    "elegir cotizacion",
+    "guardar respuesta rapida",
+    "programar en una hora"
+   ]
+  },
+  {
+   "id": "zona-ataque-ficha-del-cliente",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Atender a un cliente en la Zona: tomarlo, cerrar la venta y ver su resumen",
+   "logras": "Al abrir un cliente en la Zona de Ataque, arriba ves su nombre, su etapa y lo esencial (por qué cayó ahí, cuánto tiene cotizado, la ventana del WhatsApp oficial y quién lo tiene). Al frente están «Tomar» (el cliente queda contigo y el asistente se calla) y «Cerrar venta»; en el celular también se ven, sin entrar a otro menú. El 👤 abre sus datos y «⋯» tiene «Devolver al asistente» y «Descartar» (y «Mandar al chofer», si está). Debajo, «Ver más: Datos · Cotizaciones · Historial» abre lo que necesitas sin salir del chat; en «Cotizaciones» ves todas las abiertas del cliente y puedes mandar una, cambiarla o «Armar una cotización nueva» (la que el cliente ya tiene no se toca). «✨ Resumen» te da unas líneas de lo que pasó en la conversación y «Actualizar» pide uno nuevo. El botón de enviar dice por dónde sale («Enviar por el oficial» o «Enviar por el QR»); si ahora no se puede por ninguno, la caja te dice qué hacer. Los mensajes que mandaste llevan palomitas (enviado, entregado, leído) y, si uno no salió, «Reintentar».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "nota": "Solo la persona de la Zona y Gerencia. «Resumen» solo sale si el resumen con IA está encendido en Ajustes de Juan; lo pides tú al tocarlo. En «Cerrar venta», arriba de la cotización eliges cuál cambias o tocas «+ Nueva» para armar otra aparte. «Reintentar» vuelve a mirar los frenos de siempre (botón rojo, «No contactar», quién tiene el cliente). El pago lo confirma Caja o la pasarela, nunca la Zona.",
+   "palabras": [
+    "tomar cliente zona",
+    "cerrar venta zona",
+    "cotizacion nueva",
+    "armar otra cotizacion",
+    "resumen de la conversacion",
+    "devolver al asistente",
+    "descartar cliente",
+    "reintentar mensaje",
+    "palomitas leido",
+    "enviar por el oficial",
+    "enviar por el qr"
    ]
   },
   {

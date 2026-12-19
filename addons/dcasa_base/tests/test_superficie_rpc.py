@@ -1389,8 +1389,16 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo arma el texto de una respuesta rápida para la caja (con los frenos del caso); no envía nada: '
                    'sale con za_enviar y todos sus frenos.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_guardar_rapida'):
-        ZONA_API + ' Crea una respuesta rápida con los permisos de Conversaciones del usuario (sin sudo: solo quien '
-                   'puede crearlas allá, Gerencia de ventas); un agente no.',
+        ZONA_API + ' Crea (solo agrega, no cambia ni borra) una respuesta rápida: Gerencia de ventas con sus permisos '
+                   'y la persona de la Zona con sudo tras revisar su rol (2026-12-19); un agente de IA no.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_reintentar'):
+        ZONA_API + ' «Reintentar» un mensaje de la Zona que no salió (ya pasó por la guardia), con los frenos '
+                   'del caso (botón rojo, «No contactar» y candado de turno). Solo mensajes del caso.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_resumen'):
+        ZONA_API + ' Solo la persona o Gerencia (un agente no): el resumen con IA de Conversaciones del chat del caso, '
+                   'con su interruptor y su regla de lo escondido. No escribe al cliente.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_cotizaciones'):
+        ZONA_API + ' Solo lee: las cotizaciones abiertas del cliente del caso (nunca las de otro caso de la Zona).',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_subir_adjunto'):
         ZONA_API + ' Sube un archivo propio para el próximo mensaje del caso (mismos tipos y tope que Conversaciones, '
                    'mira el contenido; con los frenos del caso). No envía nada: sale con za_enviar.',

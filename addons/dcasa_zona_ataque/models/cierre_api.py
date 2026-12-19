@@ -242,9 +242,9 @@ class ZaCasoCierre(models.Model):
         herramientas = self.env['brian.herramientas']
 
         def armar_texto(caso_, sigue):
-            if texto and texto.strip():
-                return texto
-            cuerpo = self.env._('Aquí tienes tu cotización %s. Los precios son más ITBMS.', orden.name)
+            # El texto que escribió quien manda (el selector de cotizaciones lo deja cambiar) también lleva el saludo
+            # con la firma si es el primer mensaje por el QR: el cliente tiene que saber quién le escribe.
+            cuerpo = texto.strip() if texto and texto.strip() else self._za_texto_de_la_cotizacion(orden)
             return cuerpo if sigue else f'{caso_._za_saludo(usuario)} {cuerpo}'
 
         def preparar(caso_, _chat):
