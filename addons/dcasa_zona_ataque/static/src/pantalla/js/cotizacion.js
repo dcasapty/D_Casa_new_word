@@ -14,6 +14,7 @@
 import { onMounted } from "@odoo/owl";
 import { DialogoCotizacion } from "@dcasa_conversaciones/js/cotizacion";
 import { mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
+import { fechaDeDia } from "./formato";
 
 export class ZaDialogoCotizacion extends DialogoCotizacion {
     static template = "dcasa_zona_ataque.Cotizacion";
@@ -28,6 +29,10 @@ export class ZaDialogoCotizacion extends DialogoCotizacion {
                 this.local.modo = "crear";
             }
         });
+    }
+
+    fechaDeDia(texto) {
+        return fechaDeDia(texto);
     }
 
     /** El texto de siempre lo da el servidor con cada cotización (``texto``). */

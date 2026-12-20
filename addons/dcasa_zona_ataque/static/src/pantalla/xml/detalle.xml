@@ -175,8 +175,10 @@
                         <li class="o_za_hecho o_za_canal" t-att-class="saleRotulo.clase" t-att-title="saleRotulo.texto">
                             <i t-att-class="'fa ' + saleRotulo.icono" aria-hidden="true"/> <span t-esc="saleRotulo.corto"/>
                         </li>
+                        <!-- La ventana del oficial se dice aquí SOLO cuando se escribe por ahí (hasta cuándo se puede); si no,
+                             queda para el lector de pantalla y en la ficha: «Sale por el QR» ya es la frase que manda. -->
                         <li t-if="ventana" class="o_za_hecho o_za_ventana o_za_ventana_ficha"
-                            t-att-class="ventana.clase" t-att-data-ventana="ventana.estado" t-att-title="ventana.nota or null">
+                            t-att-class="ventana.clase + (escribeOficial ? '' : ' visually-hidden')" t-att-data-ventana="ventana.estado" t-att-title="ventana.nota or null">
                             <span class="o_za_ventana_etiqueta" t-esc="ventana.etiqueta"/>
                             <span t-if="ventana.nota" class="o_za_ventana_nota visually-hidden" t-esc="ventana.nota"/>
                         </li>

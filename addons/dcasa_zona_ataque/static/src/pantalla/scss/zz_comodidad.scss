@@ -77,7 +77,7 @@
         .fa { font-size: 0.85em; }
         .o_za_ventana_etiqueta { color: inherit; }
         & + .o_za_hecho::before { content: "·"; margin: 0 6px; color: var(--za-tinta-2); font-weight: 400; }
-        &:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; .o_za_turno_texto { display: inline; } }
+        &:last-child { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; .o_za_turno_texto { display: inline; } }
     }
     .o_za_detalle .o_za_ficha_cabeza .o_za_hecho.o_za_canal.o_oficial,
     .o_za_detalle .o_za_ficha_cabeza .o_za_hecho.o_za_ventana.o_abierta,
@@ -119,7 +119,7 @@
         right: 0;
         width: 340px;
         max-width: calc(100vw - 24px);
-        max-height: min(70vh, 460px);
+        max-height: #{"min(70vh, 460px)"};
         overflow-y: auto;
         overscroll-behavior: contain;
         padding: 10px 12px 12px;
@@ -128,12 +128,12 @@
         background: var(--za-superficie);
         animation: o_za_entra 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
-    .o_za_menu_acciones { max-height: min(70vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+    .o_za_menu_acciones { max-height: #{"min(70vh, 460px)"}; overflow-y: auto; overscroll-behavior: contain; }
 
     // --- 3. El chat: siempre abierto, a todo el ancho y a todo el alto -----------------------------------------------
     .o_za_detalle_cuerpo { padding: 10px 16px; }
     .o_za_detalle_cuerpo > * { max-width: none; }
-    .o_za_msg { position: relative; max-width: min(78%, 640px); padding: 6px 10px 7px; }
+    .o_za_msg { position: relative; max-width: #{"min(78%, 640px)"}; padding: 6px 10px 7px; }
     // Lo del WhatsApp oficial: un rótulo fino y centrado, como el de los días (ya no es una barra que pliega el chat).
     .o_za_oficial { margin: 0 0 8px; &.o_activo { margin: 8px 0 0; } }
     .o_za_oficial_rotulo {
@@ -216,7 +216,7 @@
         left: 8px;
         right: 8px;
         bottom: 100%;
-        max-height: min(52vh, 380px);
+        max-height: #{"min(52vh, 380px)"};
         overflow-y: auto;
         overscroll-behavior: contain;
         margin: 0;
@@ -234,7 +234,7 @@
         left: 8px;
         right: 8px;
         bottom: 100%;
-        max-height: min(45vh, 300px);
+        max-height: #{"min(45vh, 300px)"};
         overflow-y: auto;
         overscroll-behavior: contain;
         margin: 0;
@@ -328,6 +328,7 @@
             width: 100%;
             min-height: 0;
             border: 0;
+            box-shadow: none;
             border-radius: 0;
             padding: 5px 0;
             background: transparent;
@@ -467,6 +468,7 @@
             .o_za_ch_emoji, .o_za_ch_boton > .fa { display: inline; font-size: 1.15rem; }
             .o_za_menu_item .fa { width: auto; font-size: 1.1rem; }
             .o_za_ch_pdf, .o_za_ch_marca { display: none; }
+            .o_za_menu_item.o_za_ch_pestana > span { display: inline; }
         }
         @media (max-height: 520px) {
             .o_za_caja .o_za_ch_chips.o_cajon_abierto {
@@ -484,6 +486,7 @@
         .o_za_ficha_panel_cabeza { flex-direction: row; justify-content: flex-start; margin: 0 -12px; padding: 4px 8px; .o_za_icono_boton { width: 44px; height: 44px; min-height: 44px; } }
         .o_za_lado_ficha .o_za_datos { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); dd { margin: 0; } }
         .o_za_msg_archivo { min-height: 44px; }
+        .o_za_lado_ficha .o_za_hecho_firma { display: block; }
         .o_za_ficha_celular .o_za_icono_boton { width: 44px; height: 44px; min-height: 44px; }
     }
 }
@@ -505,4 +508,9 @@
     .o_za.o_ancha .o_za_etiqueta_boton .o_za_etiqueta_nombre { display: none; }
     .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton > span:not(.o_za_ch_emoji):not(.o_za_ch_marca) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton { position: relative; padding: 2px 10px; }
+}
+
+// El botón flotante de Brian también se ve en una laptop con zoom (desde 768 px): «Enviar» le deja su sitio.
+@media (min-width: 768px) and (max-width: 991.98px) {
+    body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za .o_za_caja { padding-right: 84px; }
 }

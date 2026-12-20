@@ -80,10 +80,12 @@ class Zona20Case(PantallaCase):
     def del_cliente_con_archivo(self, caso, nombre, crudo, mime, texto='', minutos=1, chat=None):
         chat = chat or caso.sudo().conversacion_id
         adjunto = self.env['ir.attachment'].create({'name': nombre, 'raw': crudo, 'mimetype': mime})
-        return self.Mensaje.create({
+        mensaje = self.Mensaje.create({
             'conversacion_id': chat.id, 'id_mensaje': f'wamid.zona20.{adjunto.id}', 'direccion': 'entrante',
             'autor': 'cliente', 'tipo': 'mensaje', 'texto': texto, 'estado_envio': 'recibido',
             'ts': fields.Datetime.now() - timedelta(minutes=minutos), 'adjunto_ids': [(6, 0, adjunto.ids)]})
+        adjunto.write({'res_model': 'dcasa.mensaje', 'res_id': mensaje.id})
+        return mensaje
 
     def sembrar(self):
         self.rosa = self.cliente('Rosa Méndez', cotizar=True, persona=self.persona)

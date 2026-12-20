@@ -37,7 +37,7 @@
                             <p t-if="cotizacion.productos" class="o_za_cot_productos" t-out="cotizacion.productos"/>
                             <p class="o_dcj_secundario">
                                 <t t-out="cotizacion.subtotal_texto"/> · <strong t-out="cotizacion.total_texto"/> con ITBMS
-                                <t t-if="cotizacion.vence"> · vence el <t t-out="cotizacion.vence"/></t>
+                                <t t-if="cotizacion.vence"> · vence el <t t-out="fechaDeDia(cotizacion.vence)"/></t>
                             </p>
                             <label for="o_za_texto_cotizacion">Mensaje que acompaña al PDF</label>
                             <textarea id="o_za_texto_cotizacion" class="o_dcj_input o_za_cot_texto" rows="2" maxlength="1000" t-att-value="local.texto" t-on-input="alEscribirTexto"/>

@@ -1296,6 +1296,9 @@ export class ZaDetalle extends Component {
         if (this.za.funciones.find((f) => f.id === id)?.lugar === "caso") {
             s.herramienta = null;   // un solo panel al lado del chat
         }
+        if (this.herramientas) {
+            this.herramientas.state.rapidasAbiertas = false;   // una cosa a la vez sobre la caja
+        }
         if (id === "tres_versiones" && s.funcion === id && s.tono) {
             // Venía de un tono (vista compacta): «Sugerir» muestra las tres sin volver a pedirlas.
             s.tono = null;
