@@ -12,6 +12,7 @@
                     <field name="sofia_minutos_sin_revisar" invisible="not sofia_manana"/>
                     <field name="sofia_dias_sin_repetir"/>
                     <field name="sofia_dias_datos"/>
+                    <field name="sofia_bloque_ia"/>
                     <div class="text-muted" colspan="2">
                         Sofía no cambia nada sola: propone a quién escribirle, qué cotización vence, a quién pedirle
                         su nombre y su correo y cómo repartir, y una persona lo aprueba. Se abre en CRM › Sofía o con

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «🔗 Enlace de pago» (js/enlace_pago.js): una ventana corta, con la misma forma de las de Conversaciones. O dice qué
+         le falta a la ficha del cliente, o da el enlace con «Copiar» y «Enviar al cliente». -->
+    <t t-name="dcasa_zona_ataque.EnlaceDePago">
+        <div class="o_dcj_capa o_za_pago_capa" t-on-click.self="props.cerrar">
+            <div class="o_dcj_hoja o_za_pago_hoja" t-ref="panel" role="dialog" aria-modal="true" aria-labelledby="o_za_pago_titulo">
+                <header class="o_dcj_hoja_cabecera">
+                    <h2 id="o_za_pago_titulo">Enlace de pago</h2>
+                    <button type="button" class="o_dcj_icono_boton o_za_pago_cerrar" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" t-on-click="props.cerrar">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+                <div class="o_dcj_hoja_cuerpo">
+                    <p t-if="!props.ordenes.length" class="o_dcj_vacio_chico o_za_pago_sin_orden">
+                        Este cliente todavía no tiene una cotización por cobrar: primero arma la cotización y el enlace sale de ella.
+                    </p>
+                    <t t-else="">
+                        <label t-if="props.ordenes.length > 1" class="o_za_pago_campo">
+                            <span>Para el pedido</span>
+                            <select class="o_dcj_input o_za_pago_orden" t-on-change="alElegirOrden">
+                                <option t-foreach="props.ordenes" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="o.id === state.ordenId">
+                                    <t t-esc="o.numero"/> · <t t-esc="dolares(o.total)"/>
+                                </option>
+                            </select>
+                        </label>
+                        <p t-else="" class="o_dcj_secundario o_za_pago_de">Pedido <strong t-esc="orden.numero"/> · <t t-esc="dolares(orden.total)"/> con ITBMS</p>
+
+                        <p t-if="state.cargando" class="o_dcj_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Revisando los datos del cliente…</p>
+                        <p t-if="state.error" class="o_dcj_error o_za_pago_error" role="alert" style="white-space: pre-line" t-esc="state.error"/>
+
+                        <div t-if="state.enlace and !state.enlace.listo and !state.cargando" class="o_za_pago_faltan" role="alert">
+                            <p><strong>Todavía no sale el enlace.</strong> Le falta a la ficha del cliente:</p>
+                            <ul>
+                                <li t-foreach="state.enlace.faltan" t-as="falta" t-key="falta_index" t-esc="falta"/>
+                            </ul>
+                            <!-- Falta decir cómo se entrega: se contesta aquí mismo, con un toque. -->
+                            <div t-if="state.enlace.falta_entrega" class="o_za_pago_entrega" role="group" aria-label="Cómo se entrega">
+                                <p><strong>¿Cómo se entrega?</strong></p>
+                                <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_retiro" t-att-disabled="state.cargando" t-on-click="() => this.pedir('retiro')">
+                                    <i class="fa fa-shopping-bag" aria-hidden="true"/> Retira en la tienda
+                                </button>
+                                <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_domicilio" t-att-disabled="state.cargando" t-on-click="() => this.pedir('domicilio')">
+                                    <i class="fa fa-truck" aria-hidden="true"/> Se le lleva a domicilio
+                                </button>
+                            </div>
+                            <p t-elif="!state.enlace.retiro" class="o_dcj_ayuda">La dirección exacta solo se pide si se le lleva a su casa: con «Retira en la tienda» no hace falta.</p>
+                        </div>
+                        <div t-elif="state.enlace and state.enlace.listo and !state.cargando" class="o_za_pago_listo" role="status">
+                            <p><i class="fa fa-check-circle" aria-hidden="true"/> Listo: con este enlace el cliente paga <strong t-esc="dolares(state.enlace.total)"/> en línea, sin crear cuenta.</p>
+                            <input type="text" class="o_dcj_input o_za_pago_url" readonly="readonly" t-att-value="state.enlace.enlace" aria-label="Enlace de pago" t-on-focus="(ev) => ev.target.select()"/>
+                        </div>
+                        <!-- Lo que el servidor avisa sin frenar (p. ej. que la cotización vence pronto). -->
+                        <ul t-if="state.enlace and state.enlace.avisos and state.enlace.avisos.length and !state.cargando" class="o_za_pago_avisos">
+                            <li t-foreach="state.enlace.avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
+                        </ul>
+                        <p t-if="!state.enlace and !state.cargando and !state.error" class="o_dcj_ayuda">El cliente paga el total con tarjeta (o Yappy) sin crear cuenta. Hace falta su nombre y apellidos, cédula, correo, celular y, si se le lleva, la dirección exacta.</p>
+                    </t>
+                </div>
+                <footer t-if="props.ordenes.length" class="o_dcj_hoja_pie">
+                    <t t-if="state.enlace and !state.enlace.listo">
+                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_revisar" t-att-disabled="state.cargando" t-on-click="() => this.pedir()">
+                            <i class="fa fa-refresh" aria-hidden="true"/> Revisar otra vez
+                        </button>
+                        <span class="o_dcj_espaciador"/>
+                        <button type="button" class="btn btn-primary o_dcj_boton o_za_pago_completar" t-att-disabled="state.cargando" t-on-click="completarDatos">
+                            <i class="fa fa-pencil" aria-hidden="true"/> Completar los datos
+                        </button>
+                    </t>
+                    <t t-elif="state.enlace and state.enlace.listo">
+                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_copiar" t-on-click="copiar">
+                            <i t-att-class="state.copiado ? 'fa fa-check' : 'fa fa-clipboard'" aria-hidden="true"/> <t t-esc="state.copiado ? 'Copiado' : 'Copiar'"/>
+                        </button>
+                        <span class="o_dcj_espaciador"/>
+                        <button type="button" class="btn btn-primary o_dcj_boton o_za_pago_enviar" t-att-disabled="!!state.ocupado or !props.puedeEscribir" t-on-click="enviar">
+                            <i t-att-class="state.ocupado === 'enviar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Enviar al cliente
+                        </button>
+                    </t>
+                    <t t-elif="state.error">
+                        <span class="o_dcj_espaciador"/>
+                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_revisar" t-att-disabled="state.cargando" t-on-click="() => this.pedir()">Intentar otra vez</button>
+                    </t>
+                </footer>
+            </div>
+        </div>
+    </t>
+
+</templates>

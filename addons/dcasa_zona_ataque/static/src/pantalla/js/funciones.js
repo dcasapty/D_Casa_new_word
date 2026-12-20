@@ -43,13 +43,17 @@ export const FUNCIONES_CONOCIDAS = [
             "za_enviar_pago", "za_enviar_factura", "za_enviar_comprobante_a_caja", "za_comprobantes", "za_cerrar_venta",
         ],
     },
-    { id: "nuevo_cliente", etiqueta: "Nuevo cliente", corta: "Nuevo", icono: "fa-user-plus", lugar: "barra", orden: 10, nav: 2, panel: "modal", metodos: ["za_registrar_cliente"] },
+    // «Nuevo cliente» y «Ráfaga» salieron de la pantalla (pedido del dueño, 2026-12-20): ``oculta`` las deja fuera de la
+    // barra y del celular. Sus métodos del servidor y sus componentes siguen; quitar ``oculta`` las devuelve.
+    { id: "nuevo_cliente", etiqueta: "Nuevo cliente", corta: "Nuevo", icono: "fa-user-plus", lugar: "barra", orden: 10, nav: 2, panel: "modal", oculta: true, metodos: ["za_registrar_cliente"] },
     {
-        id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, nav: 1, panel: "ancho", mas: true,
+        id: "rafaga", etiqueta: "Ráfaga", icono: "fa-bolt", lugar: "barra", orden: 20, nav: 1, panel: "ancho", mas: true, oculta: true,
         metodos: ["za_rafaga_siguiente", "za_rafaga_enviar", "za_rafaga_saltar", "za_rafaga_terminar"],
     },
     {
-        id: "lote", etiqueta: "Lote de hoy", corta: "Lote", icono: "fa-list-ol", lugar: "barra", orden: 30, nav: 3, panel: "ancho", mas: true,
+        // En el celular la barra de abajo lleva solo Clientes · Resultados · Entregas (dueño, 2026-12-20): el lote se abre
+        // desde su aviso arriba de la lista (``o_za_lote_arriba``), por eso ``nav: false``.
+        id: "lote", etiqueta: "Lote de hoy", corta: "Lote", icono: "fa-list-ol", lugar: "barra", orden: 30, nav: false, panel: "ancho",
         metodos: [
             "za_lote_actual", "za_lote_armar", "za_lote_vista_previa", "za_lote_quitar", "za_lote_descartar",
             "za_lote_aprobar", "za_lote_resultados",
@@ -73,7 +77,7 @@ export function funcionesVisibles(delServidor, registro = registry.category(CATE
     for (const id of ids) {
         const conocida = FUNCIONES_CONOCIDAS.find((f) => f.id === id) || {};
         const funcion = { etiqueta: id, icono: "fa-puzzle-piece", lugar: "barra", orden: 100, metodos: [], ...conocida, ...(registradas.get(id) || {}), id };
-        if (!funcion.Componente || !LUGARES.includes(funcion.lugar)) {
+        if (!funcion.Componente || !LUGARES.includes(funcion.lugar) || funcion.oculta) {
             continue;
         }
         if (funcion.metodos.every((metodo) => hay.has(metodo))) {

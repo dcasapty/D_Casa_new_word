@@ -12,4 +12,14 @@
              t-on-pointerdown="empezarArrastre" t-on-keydown="conTeclado" t-on-dblclick="restablecer"/>
     </t>
 
+    <!-- El borde entre el chat y el panel de la derecha (ficha, envío, foto, cerrar venta): igual que el de la lista. -->
+    <t t-name="dcasa_zona_ataque.SeparadorLado">
+        <div class="o_za_separador o_za_separador_lado" role="separator" tabindex="0" aria-orientation="vertical"
+             aria-label="Ancho del panel de la derecha"
+             title="Arrastra para ensanchar o angostar el panel. Doble clic: el ancho de siempre."
+             t-att-aria-valuenow="estado.ancho" t-att-aria-valuemin="anchoMin" t-att-aria-valuemax="anchoMax"
+             t-att-class="{ o_arrastrando: estado.arrastrando }"
+             t-on-pointerdown="empezarArrastre" t-on-keydown="conTeclado" t-on-dblclick="restablecer"/>
+    </t>
+
 </templates>

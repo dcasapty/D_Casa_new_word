@@ -9,7 +9,7 @@
  */
 import { Component, onWillUnmount, useEnv, useState } from "@odoo/owl";
 import {
-    FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCorto, haceCuanto, horaDeTurno, plural, resumenDeCaso, ventanaCorta,
+    FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCorto, haceCuanto, horaDeTurno, inicialesDe, plural, resumenDeCaso, ventanaCorta,
     ventanaDe,
 } from "./formato";
 import { DcasaEtapaChip } from "@dcasa_conversaciones/js/etapa_venta";
@@ -33,6 +33,11 @@ export class ZaTarjeta extends Component {
 
     get resumen() {
         return resumenDeCaso(this.caso);
+    }
+
+    /** «MP» de «María Pérez»: lo único que se ve de la tarjeta con la lista reducida a una tira. */
+    get iniciales() {
+        return inicialesDe(this.caso.cliente?.nombre || "");
     }
 
     /**

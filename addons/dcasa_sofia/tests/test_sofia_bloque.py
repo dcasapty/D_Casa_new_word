@@ -263,7 +263,7 @@ class TestSofiaBloque(SofiaCase):
         self.assertEqual((mala.estado, buena.estado), ('pendiente', 'aplicada'))
         self.assertNotEqual(lead.name, 'a medias', 'lo de la que falló se deshizo')
 
-    def test_solo_gerencia_y_nunca_un_asistente_de_ia(self):
+    def test_solo_gerencia_y_el_asistente_de_ia_segun_el_interruptor(self):
         _p, conv, lead = self.cliente('Bloque Permiso', '+507 6100-0022')
         self.propuesta('asignar', lead, conv)
         with self.assertRaises(AccessError):
@@ -273,10 +273,17 @@ class TestSofiaBloque(SofiaCase):
         if 'brian.agentes' in self.env:
             ia = new_test_user(self.env, login='bloque_ia', name='Asistente Bloque',
                                groups='base.group_user,sales_team.group_sale_manager,dcasa_brian.group_agente_ia')
+            # Con «Los asistentes de IA de Gerencia pueden aplicar…» apagado (Ajustes de Juan › Sofía): solo simula.
+            ajustes = self.env['dcasa.juan.ajustes'].obtener()
+            ajustes.sofia_bloque_ia = False
             self.bloque(ia, destino=self.elegida.name)   # simular sí
             with self.assertRaises(AccessError):
                 self.bloque(ia, aplicar=True, destino=self.elegida.name)
             self.assertFalse(lead.user_id)
+            # Encendido (de fábrica, decisión del dueño del 2026-12-20): el asistente de Gerencia la aplica.
+            ajustes.sofia_bloque_ia = True
+            self.bloque(ia, aplicar=True, destino=self.elegida.name)
+            self.assertEqual(lead.user_id, self.elegida)
 
     def test_tipos_desconocidos(self):
         with self.assertRaises(UserError):

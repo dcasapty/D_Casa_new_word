@@ -165,6 +165,11 @@ class DcasaBodega(models.AbstractModel):
             return 'retiro' if metodo.dcasa_es_retiro else 'envio'
         if pedido and any(linea.product_id.id in flete for linea in pedido.order_line):
             return 'envio'
+        # La Zona marca «Se le lleva a domicilio» sin método de entrega ni línea de envío (enlace de pago, 2026-12-20):
+        # también es un envío, para que al validar se ofrezca sola a los choferes. ``getattr``: la Zona no es
+        # dependencia de Bodega.
+        if pedido and getattr(pedido.sudo(), 'dcasa_za_a_domicilio', False):
+            return 'envio'
         return 'sin_definir'
 
     @staticmethod

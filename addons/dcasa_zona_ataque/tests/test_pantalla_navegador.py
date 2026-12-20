@@ -46,10 +46,9 @@ class TestLaColaEnElNavegador(PantallaCase):
             if (document.querySelectorAll('.o_za_chip.o_activa').length !== 1) { throw new Error('Al entrar solo va prendido «Míos»'); }
             if (texto(document.querySelector('.o_za_filtros_total')) !== '4 clientes') { throw new Error('Resumen: ' + texto(document.querySelector('.o_za_filtros_resumen'))); }
             if (document.querySelector('.o_za_otros_esperan')) { throw new Error('Nadie ajeno espera: no va el aviso'); }
-            // La marca y las cifras de arriba
-            if (!texto(document.querySelector('.o_za_encabezado h1')).toUpperCase().includes('ZONA DE ATAQUE')) { throw new Error('Falta el título'); }
-            const rojo = document.querySelector('.o_za_boton_rojo');
-            if (!visible(rojo) || !texto(rojo).includes('Pausar la Zona')) { throw new Error('Falta el botón rojo'); }
+            // Arriba ya no hay encabezado, cifras ni botón rojo (2026-12-20): el título queda para el lector de pantalla.
+            if (!texto(document.querySelector('.o_za > h1.visually-hidden')).includes('Zona de Ataque')) { throw new Error('Falta el título'); }
+            if (document.querySelector('.o_za_encabezado, .o_za_boton_rojo, .o_za_cifras')) { throw new Error('Arriba no va encabezado, cifras ni botón rojo'); }
             // Lo que más urge arriba: primero quien contestó, en su sección aparte y con «contestó hace…» a la derecha
             const primera = tarjetas()[0];
             if (!texto(primera).includes('Carla Contestó') || !primera.classList.contains('o_contesto')) { throw new Error('Quien contestó no va primero: ' + texto(primera)); }
@@ -138,8 +137,11 @@ class TestLaColaEnElNavegador(PantallaCase):
             localStorage.setItem('dcasa.za.filtro', JSON.stringify('libres'));
             await esperar(() => tarjetas().length === 1 && de('Bruno Filtro'), 'el de Pamela: se abre en «Míos»');
             if (localStorage.getItem('dcasa.za.filtro') !== null) { throw new Error('El filtro guardado por navegador se borra al abrir'); }
-            const esperan = () => texto(document.querySelector('.o_za_cifra_esperan'));
+            // Cuántos esperan en TODA la Zona: el número del filtro «Esperan» y del título de la pestaña (la cifra de
+            // arriba ya no existe: repetía al filtro; 2026-12-20). No baja al buscar ni al filtrar.
+            const esperan = () => za().respondieron + ' esperan respuesta';
             if (esperan() !== '1 esperan respuesta') { throw new Error('Arriba: ' + esperan()); }
+            await esperar(() => document.title.startsWith('(1) '), 'el número en el título de la pestaña');
             const aviso = await esperar(() => document.querySelector('.o_za_otros_esperan'), 'el aviso de quien espera fuera de «Míos»');
             if (!texto(aviso).includes('1 cliente que no es tuyo espera respuesta.')) { throw new Error('Aviso: ' + texto(aviso)); }
             aviso.querySelector('.o_za_ver_todos_aviso').click();
@@ -246,12 +248,19 @@ class TestElClienteEnElNavegador(PantallaCase):
         codigo = """
             await abrir('Ana Doble Clic');
             // La ficha: por qué cayó, lo cotizado y con qué nombre se escribe (la vendedora de origen)
-            const hechos = texto(document.querySelector('.o_za_hechos'));
+            // La cabecera dice solo por dónde sale y de quién es el turno; lo demás vive en la ficha del 👤 (2026-12-20).
+            const arriba = texto(document.querySelector('.o_za_ficha_cabeza .o_za_hechos'));
+            if (!arriba.includes('Sale por el QR') || arriba.includes('Preguntó y no cerró') || arriba.includes('cotizado')) { throw new Error('La cabecera: ' + arriba); }
+            document.querySelector('.o_za_ficha_datos').click();
+            const ficha = await esperar(() => document.querySelector('.o_za_lado_ficha'), 'la ficha del cliente');
+            const hechos = texto(ficha.querySelector('[data-vista=datos]'));
             if (!hechos.includes('Preguntó y no cerró') || !/[$][0-9]{3}[.][0-9]{2} cotizado/.test(hechos) || !hechos.includes('Escribes como Hillary')) { throw new Error('Los hechos: ' + hechos); }
-            // «Ver más › Cotizaciones» (boceto de Hillary, 2026-12-19): la cotización con sus productos.
-            document.querySelector('.o_za_vermas_enlace[data-vista=cotizaciones]').click();
-            await esperar(() => texto(document.querySelector('.o_za_vista')).includes('Cotización S'), 'la cotización con sus líneas');
-            if (!texto(document.querySelector('.o_za_vista')).toUpperCase().includes('CAMA DE PRUEBA DE LA PANTALLA')) { throw new Error('Faltan las líneas: ' + texto(document.querySelector('.o_za_vista'))); }
+            // Sus cotizaciones, con sus productos.
+            const cotizaciones = ficha.querySelector('.o_za_vista[data-vista=cotizaciones]');
+            await esperar(() => texto(cotizaciones).includes('Cotización S'), 'la cotización con sus líneas');
+            if (!texto(cotizaciones).toUpperCase().includes('CAMA DE PRUEBA DE LA PANTALLA')) { throw new Error('Faltan las líneas: ' + texto(cotizaciones)); }
+            document.querySelector('.o_za_ficha_cerrar').click();
+            await esperar(() => !document.querySelector('.o_za_lado_ficha'), 'que se cierre la ficha');
             // Todavía no se le ha escrito: el chat lo dice y «Enviar» está apagado
             if (!texto(document.querySelector('.o_za_chat')).includes('Todavía no le has escrito')) { throw new Error('Falta el aviso del primer mensaje'); }
             const enviar = document.querySelector('.o_za_enviar');
@@ -397,10 +406,11 @@ class TestElClienteEnElNavegador(PantallaCase):
         self.el_cliente_contesta(caso, 'Hola Hillary, aquí sigo', minutos=1)
         codigo = """
             await abrir('Flor Con Oficial');
-            const oficial = await esperar(() => document.querySelector('details.o_za_oficial'), 'lo del WhatsApp oficial');
-            // Abierto de entrada, en gris, con la nota de que por ahí ya no se escribe
-            if (!oficial.open || !oficial.classList.contains('o_gris')) { throw new Error('Lo del oficial debe verse abierto y en gris'); }
-            if (!texto(oficial.querySelector('summary')).includes('por el oficial ya no se puede escribir (ventana cerrada): sigue por el QR')) { throw new Error('La nota: ' + texto(oficial.querySelector('summary'))); }
+            const oficial = await esperar(() => document.querySelector('section.o_za_oficial'), 'lo del WhatsApp oficial');
+            // Siempre abierto (ya no es un <details>), en gris, con la nota de que por ahí ya no se escribe
+            if (document.querySelector('details.o_za_oficial') || !oficial.classList.contains('o_gris')) { throw new Error('Lo del oficial debe verse abierto y en gris'); }
+            const rotulo = oficial.querySelector('.o_za_oficial_rotulo');
+            if (!texto(rotulo).includes('Antes, por el WhatsApp oficial') || !rotulo.title.includes('por el oficial ya no se puede escribir (ventana cerrada): sigue por el QR')) { throw new Error('La nota: ' + texto(rotulo) + ' / ' + rotulo.title); }
             await esperar(() => oficial.querySelectorAll('.o_za_msg.o_contexto').length === 3, 'los tres mensajes del oficial');
             // Va arriba del chat del QR, no dentro de él, y se ve distinto (gris, sin lados)
             const chat = document.querySelector('.o_za_chat');
@@ -410,12 +420,12 @@ class TestElClienteEnElNavegador(PantallaCase):
             const nuestro = getComputedStyle(document.querySelector('.o_za_chat .o_za_msg_nuestro'));
             if (contexto.backgroundColor === nuestro.backgroundColor) { throw new Error('El oficial se ve igual que lo nuestro'); }
             if (contraste(oficial.querySelector('.o_contexto .o_za_msg_texto')) < 4.5) { throw new Error('El oficial en gris se lee mal'); }
-            // El rótulo lo pliega y lo vuelve a abrir
-            oficial.querySelector('summary').click();
-            await esperar(() => !oficial.open, 'plegado');
-            oficial.querySelector('summary').click();
-            await esperar(() => oficial.open, 'abierto otra vez');
-            // Sobre la caja: sale por el QR; «Programar» sigue
+            // El rótulo NO pliega el chat (pedido del dueño, 2026-12-20: «el chat siempre debería estar abierto»)
+            rotulo.click();
+            await pausa(200);
+            if (![...oficial.querySelectorAll('.o_za_msg')].every(visible)) { throw new Error('Tocar el rótulo no debe esconder los mensajes'); }
+            // Sale por el QR (lo dice la cabecera; sobre la caja queda para el lector de pantalla); «Programar» sigue
+            if (texto(document.querySelector('.o_za_ficha_cabeza .o_za_canal')) !== 'Sale por el QR') { throw new Error('La cabecera: ' + texto(document.querySelector('.o_za_ficha_cabeza .o_za_canal'))); }
             if (texto(document.querySelector('.o_za_sale_por')) !== 'Sale por el QR') { throw new Error('El rótulo de la caja: ' + texto(document.querySelector('.o_za_sale_por'))); }
             if (document.querySelector('.o_za_programar_boton').disabled) { throw new Error('Por el QR se puede programar'); }
             if (!document.querySelector('.o_za_chat .o_za_msg_cliente') || !document.querySelector('.o_za_chat .o_za_msg_nuestro')) { throw new Error('Falta algo del chat del QR'); }
@@ -435,10 +445,11 @@ class TestElClienteEnElNavegador(PantallaCase):
         self.assertEqual(self.Caso.with_user(self.persona).za_tarjeta(caso.id)['escribe_por'], 'oficial')
         codigo = """
             await abrir('Olga Ventana Abierta');
-            const oficial = await esperar(() => document.querySelector('details.o_za_oficial.o_activo'), 'el oficial como chat de trabajo');
-            if (!oficial.open) { throw new Error('El oficial debe verse abierto'); }
-            const rotulo = texto(oficial.querySelector('summary'));
-            if (!/WhatsApp oficial · ventana abierta hasta las [0-9]{1,2}:[0-9]{2}/.test(rotulo) || !rotulo.includes('lo que escribas sale por aquí')) { throw new Error('El rótulo: ' + rotulo); }
+            const oficial = await esperar(() => document.querySelector('section.o_za_oficial.o_activo'), 'el oficial como chat de trabajo');
+            // La ventana se dice UNA vez, en la cabecera: «Sale por el oficial · Ventana abierta · cierra…»
+            const rotulo = texto(document.querySelector('.o_za_ficha_cabeza .o_za_hechos'));
+            if (!rotulo.includes('Sale por el oficial') || !/Ventana abierta · cierra .*[0-9]{1,2}:[0-9]{2}/.test(rotulo)) { throw new Error('La cabecera: ' + rotulo); }
+            if (!visible(document.querySelector('.o_za_ficha_cabeza .o_za_ventana_ficha'))) { throw new Error('Con el oficial, la ventana se ve en la cabecera'); }
             // Sus mensajes con sus colores (no en gris) y el más nuevo abajo
             if (oficial.querySelector('.o_contexto')) { throw new Error('Con la ventana abierta no va en gris'); }
             const burbujas = [...oficial.querySelectorAll('.o_za_msg')];
@@ -474,13 +485,13 @@ class TestElBotonRojoEnElNavegador(PantallaCase):
         self.navegador("""
             await abrir('Gabi Pausada');
             await escribir(document.querySelector('#o_za_texto'), 'Hola Gabi');
-            document.querySelector('.o_za_boton_rojo').click();
+            // «Pausar la Zona» ya no está en la pantalla (vive en Ajustes de la Zona, 2026-12-20): se pausa por el servidor.
+            if (document.querySelector('.o_za_boton_rojo') || aqui('button', 'Pausar')) { throw new Error('El botón rojo ya no va en la pantalla'); }
+            await za().pausar();
             const aviso = await esperar(() => document.querySelector('.o_za_pausa'), 'el aviso de que está en pausa');
             if (!texto(aviso).includes('La Zona está en pausa') || !texto(aviso).includes('La reanuda Gerencia')) { throw new Error('Aviso: ' + texto(aviso)); }
             if (!texto(aviso).includes('Pamela Zona')) { throw new Error('No dice quién la pausó'); }
             if (aqui('button', 'Reanudar')) { throw new Error('La persona no puede reanudar: no debe ver el botón'); }
-            if (document.querySelector('.o_za_boton_rojo')) { throw new Error('El botón rojo debía cambiar a «En pausa»'); }
-            if (!texto(document.querySelector('.o_za_en_pausa')).includes('En pausa')) { throw new Error('Falta «En pausa»'); }
             const caja = document.querySelector('#o_za_texto');
             await esperar(() => caja.disabled, 'la caja apagada');
             if (!document.querySelector('.o_za_enviar').disabled || !document.querySelector('.o_za_programar_boton').disabled) { throw new Error('Enviar y Programar deben apagarse'); }
@@ -497,7 +508,6 @@ class TestElBotonRojoEnElNavegador(PantallaCase):
             const reanudar = await esperar(() => aviso.querySelector('.o_za_boton_reanudar'), 'el botón de reanudar');
             reanudar.click();
             await esperar(() => !document.querySelector('.o_za_pausa'), 'que se quite el aviso');
-            await esperar(() => document.querySelector('.o_za_boton_rojo'), 'que vuelva el botón rojo');
             if (aqui('button', 'Reanudar')) { throw new Error('Ya no debía haber botón de reanudar'); }
             sinErrores();
         """, login=GERENTE)
@@ -535,12 +545,10 @@ class TestElRelojEnElNavegador(PantallaCase):
             await esperar(() => tarjetas().length === 2, 'las dos de Pamela');
             // Las cifras de hoy salen de la API: dos mensajes enviados (se ven en «Resultados»)
             await esperar(() => za().esfuerzo.mensajes === 2, 'los mensajes de hoy');
-            // Arriba, lo que urge (rediseño de Hillary): Iris espera respuesta y la pastilla se pinta de rojo
-            const esperan = await esperar(() => document.querySelector('.o_za_encabezado .o_za_cifra_esperan'), 'la cifra de quienes esperan');
-            if (texto(esperan) !== '1 esperan respuesta' || !esperan.classList.contains('o_za_cifra_urge')) { throw new Error('Esperan: ' + texto(esperan)); }
-            if (!texto(document.querySelector('.o_za_cifra_cierran')).includes('ventanas cierran hoy')) { throw new Error('Falta la cifra de ventanas'); }
-            if (!/^\\$[\\d,.]+ cotizado hoy$/.test(texto(document.querySelector('.o_za_cifra_cotizado')))) { throw new Error('Cotizado: ' + texto(document.querySelector('.o_za_cifra_cotizado'))); }
-            if (document.querySelector('.o_za_encabezado .o_za_cifra_mensajes, .o_za_encabezado .o_za_cifra_horas')) { throw new Error('Las de esfuerzo ya no van arriba'); }
+            // Arriba ya no hay cifras (2026-12-20): Iris espera respuesta y lo dice el filtro «Esperan», en rojo.
+            const esperan = await esperar(() => document.querySelector('.o_za_chips .o_za_chip[data-filtro=respondieron]'), 'el filtro de quienes esperan');
+            if (texto(esperan.querySelector('.o_za_cuenta')) !== '1' || !esperan.classList.contains('o_con_urgencia')) { throw new Error('Esperan: ' + texto(esperan)); }
+            if (document.querySelector('.o_za_encabezado, .o_za_cifras')) { throw new Error('Las cifras ya no van arriba'); }
             // El número de quien contestó va en el título de la pestaña
             await esperar(() => document.title.startsWith('(1) '), 'el número en el título');
             const llamadas = [];
@@ -634,7 +642,8 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
             const { registry } = odoo.loader.modules.get('@web/core/registry');
             const categoria = registry.category('dcasa_za_funciones');
             // Con lo que trae el servidor se ven las seis funciones de verdad (cada una con su componente registrado)
-            const reales = ['cerrar_venta', 'lote', 'nuevo_cliente', 'rafaga', 'resultados', 'tres_versiones'];
+            // («Nuevo cliente» y «Ráfaga» salieron de la pantalla el 2026-12-20: ``oculta`` en ``funciones.js``)
+            const reales = ['cerrar_venta', 'lote', 'resultados', 'tres_versiones'];
             // (``mandar_chofer`` la enchufa dcasa_choferes cuando está instalado: no es una de las seis de la Zona)
             const ids = () => za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'entregas').sort().join();
             if (ids() !== reales.join()) { throw new Error('Funciones visibles: ' + ids()); }
@@ -642,13 +651,12 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
             // Si el servidor no trajera NINGÚN método, no hay barra ni botones (y nada se rompe)
             const original = za().estado.funciones;
             za().estado = { ...za().estado, funciones: [] };
-            await esperar(() => !document.querySelector('.o_za_barra') && !document.querySelector('.o_za_nav_inferior [data-nav=rafaga]'), 'que se vaya la barra');
+            await esperar(() => !document.querySelector('.o_za_barra') && !document.querySelector('.o_za_nav_inferior [data-nav=lote]'), 'que se vaya la barra');
             // Si le faltara un solo método de una función, esa función no se ve y las demás sí
-            za().estado = { ...za().estado, funciones: original.filter((m) => m !== 'za_rafaga_saltar') };
-            await atajo('lote');
-            await esperar(() => document.querySelector('.o_za_atajo[data-funcion=lote]') && !document.querySelector('.o_za_atajo[data-funcion=rafaga]'), 'que falte solo la ráfaga');
+            za().estado = { ...za().estado, funciones: original.filter((m) => m !== 'za_lote_quitar') };
+            await esperar(() => document.querySelector('.o_za_pestana[data-funcion=resultados]') && !document.querySelector('.o_za_atajo[data-funcion=lote]'), 'que falte solo el lote');
             za().estado = { ...za().estado, funciones: original };
-            await atajo('rafaga');
+            await atajo('lote');
             // Una nueva del todo (barra y caja), con un método que sí existe, y una con un método que NO existe
             const hecha = (clase, texto) => class extends Component { static template = xml({ raw: ['<div class="' + clase + '">' + texto + '</div>'] }); static props = ['*']; };
             categoria.add('prueba_barra', { Componente: hecha('prueba_panel', 'Panel de prueba'), etiqueta: 'Prueba de barra', lugar: 'barra', metodos: ['za_estado'] });
@@ -783,8 +791,8 @@ class TestElCelularEnElNavegador(PantallaCase):
             sinScrollDeLado('la lista');
             const pantalla = document.querySelector('.o_za');
             if (!pantalla.classList.contains('o_estrecha')) { throw new Error('Debía verse en modo celular'); }
-            // El botón rojo y las cifras, a la vista; el cuerpo es lo que baja
-            if (!visible(document.querySelector('.o_za_boton_rojo')) || !visible(document.querySelector('.o_za_cifras'))) { throw new Error('Falta el botón rojo o las cifras'); }
+            // Sin encabezado, botón rojo ni cifras (2026-12-20): la lista empieza arriba; el cuerpo es lo que baja
+            if (document.querySelector('.o_za_boton_rojo, .o_za_cifras, .o_za_encabezado')) { throw new Error('Arriba no va el botón rojo ni las cifras'); }
             if (!['auto', 'scroll'].includes(getComputedStyle(pantalla).overflowY)) { throw new Error('La pantalla no tiene su regla de scroll'); }
             // Todo lo tocable mide 44 px o más
             const chicos = [];
@@ -799,7 +807,7 @@ class TestElCelularEnElNavegador(PantallaCase):
             // Un cliente a pantalla completa: la lista se esconde
             await abrir('Nina Celular');
             if (visible(document.querySelector('.o_za_col_cola'))) { throw new Error('La lista debía esconderse con un cliente abierto'); }
-            if (!visible(document.querySelector('.o_za_volver')) || !visible(document.querySelector('.o_za_boton_rojo'))) { throw new Error('Falta volver o el botón rojo'); }
+            if (!visible(document.querySelector('.o_za_volver'))) { throw new Error('Falta volver'); }
             sinScrollDeLado('el cliente');
             await escribir(document.querySelector('#o_za_texto'), 'Claro que sí, te la separo para el viernes.');
             document.querySelector('.o_za_programar_boton').click();
@@ -871,8 +879,7 @@ class TestElModoNocheEnElNavegador(PantallaCase):
 
     LEIBLE = """
         const textos = [
-            ['.o_za_encabezado h1', 4.5], ['.o_za_lema', 4.5], ['.o_za_cifra', 4.5], ['.o_za_cifra strong', 3],
-            ['.o_za_boton_rojo', 4.5], ['.o_za_ultimo', 4.5],
+            ['.o_za_pestana', 4.5], ['.o_za_ultimo', 4.5],
             ['.o_za_chip', 4.5], ['.o_za_cuenta', 4.5], ['.o_za_seccion_titulo', 4.5], ['.o_za_cliente', 4.5],
             ['.o_za_celular', 4.5], ['.o_za_contesto', 4.5], ['.o_za_porque', 4.5], ['.o_za_porque strong', 4.5],
             ['.o_za_fila_datos', 4.5], ['.o_za_contacto', 4.5], ['.o_za_temp', 4.5], ['.o_za_total', 4.5],
@@ -880,8 +887,9 @@ class TestElModoNocheEnElNavegador(PantallaCase):
         const detalle = [
             ['.o_za_detalle_titulo h2', 4.5], ['.o_za_detalle_titulo p', 4.5], ['.o_za_hecho', 4.5], ['.o_za_turno_texto', 4.5],
             ['.o_za_btn', 4.5], ['.o_za_msg_texto', 4.5], ['.o_za_msg_meta', 4.5], ['.o_za_aviso_sistema', 4.5],
-            ['.o_za_oficial summary', 4.5], ['.o_za_vermas_enlace', 4.5], ['.o_za_etiqueta', 4.5], ['.o_za_ch_boton', 4.5],
-            ['.o_za_datos dt', 4.5], ['.o_za_datos dd', 4.5], ['.o_za_menu_item', 4.5], ['.o_za_caja_mas_pista', 4.5],
+            ['.o_za_oficial_rotulo', 4.5], ['.o_za_etiqueta_boton', 4.5], ['.o_za_etiqueta', 4.5], ['.o_za_ch_boton', 4.5],
+            ['.o_za_datos dt', 4.5], ['.o_za_datos dd', 4.5], ['.o_za_menu_item', 4.5], ['.o_za_ficha_panel_cabeza h3', 4.5],
+            ['.o_za_ficha_seccion h3', 4.5], ['.o_za_cotizacion_info span', 4.5], ['.o_za_ficha_celular', 4.5],
         ];
     """
 
@@ -902,7 +910,8 @@ class TestElModoNocheEnElNavegador(PantallaCase):
             const vistos = leible(textos);
             if (vistos < 20) { throw new Error('Se revisaron muy pocos textos: ' + vistos); }
             await abrir('Rosa Noche');
-            document.querySelector('.o_za_vermas_enlace[data-vista=datos]').click();
+            document.querySelector('.o_za_ficha_datos').click();
+            await esperar(() => document.querySelector('.o_za_lado_ficha .o_za_datos'), 'la ficha del cliente');
             document.querySelector('.o_za_programar_boton').click();
             await escribir(document.querySelector('#o_za_texto'), 'Sí, aquí la tengo para ti.');
             await pausa(200);
@@ -937,22 +946,17 @@ class TestElModoNocheEnElNavegador(PantallaCase):
 class TestElDisenoEnLaComputadora(PantallaCase):
     """El azul es acento (botones primarios y el sello), no la superficie de la pantalla; todo con tintes suaves."""
 
-    def test_el_encabezado_es_claro_con_saludo_y_el_azul_no_es_superficie(self):
+    def test_sin_encabezado_y_el_azul_no_es_superficie(self):
         caso = self.cliente('Rita Diseño', cotizar=True, persona=self.persona)
         self.la_zona_escribe(caso)
         self.el_cliente_contesta(caso, 'Hola, ¿todavía hay en gris?', minutos=18)
         self.cliente('Saúl Diseño', persona=self.persona)
         self.navegador("""
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
-            const enc = document.querySelector('.o_za_encabezado');
-            // Un encabezado CLARO (no una franja azul), bajo, con el saludo de quien mira
-            if (luz(getComputedStyle(enc).backgroundColor) < 0.8) { throw new Error('El encabezado debía ser claro: ' + getComputedStyle(enc).backgroundColor); }
-            if (enc.getBoundingClientRect().height > 100) { throw new Error('El encabezado debía ser bajo: ' + enc.getBoundingClientRect().height); }
-            if (!texto(document.querySelector('.o_za_lema')).startsWith('Hola, Pamela.')) { throw new Error('Falta el saludo: ' + texto(document.querySelector('.o_za_lema'))); }
-            // El botón rojo sigue a la vista y se toca fácil; desde el 2026-12-18 es un botón de Odoo (radio de 8 px), como en
-            // Conversaciones, no una pastilla
-            const rojo = document.querySelector('.o_za_boton_rojo').getBoundingClientRect();
-            if (rojo.height < 35.5 || rojo.width > 260 || parseFloat(getComputedStyle(document.querySelector('.o_za_boton_rojo')).borderRadius) !== 8) { throw new Error('El botón rojo: ' + rojo.width + 'x' + rojo.height); }
+            // Sin encabezado (2026-12-20): la fila de pestañas va sobre la lista, clara y baja
+            const fila = document.querySelector('.o_za_col_cola > .o_za_barra');
+            if (document.querySelector('.o_za_encabezado, .o_za_lema, .o_za_boton_rojo')) { throw new Error('Ya no hay encabezado, saludo ni botón rojo'); }
+            if (luz(getComputedStyle(fila).backgroundColor) < 0.8 || fila.getBoundingClientRect().height > 48) { throw new Error('La fila de pestañas: ' + getComputedStyle(fila).backgroundColor + ' ' + fila.getBoundingClientRect().height); }
             // El segmentado: una franja clara; ningún segmento es un bloque oscuro
             if (luz(getComputedStyle(document.querySelector('.o_za_chips')).backgroundColor) < 0.8) { throw new Error('El segmentado debía ser claro'); }
             for (const chip of document.querySelectorAll('.o_za_chips .o_za_chip')) {
@@ -1010,7 +1014,7 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
         self.el_cliente_contesta(caso, 'Hola, quiero la cama', minutos=2)
         self.cliente('Omar Pulgar', persona=self.persona)
 
-    def test_la_barra_inferior_lleva_lo_principal_y_el_encabezado_es_compacto(self):
+    def test_la_barra_inferior_lleva_lo_principal_y_no_hay_encabezado(self):
         self.sembrar()
         # «Lote» solo sale con el envío masivo encendido (apagado de fábrica, decisión del dueño 2026-12-18)
         self.env['ir.config_parameter'].sudo().set_param('dcasa_zona_ataque.envio_masivo_encendido', '1')
@@ -1021,33 +1025,27 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             const r = nav.getBoundingClientRect();
             if (r.bottom > window.innerHeight + 1 || r.top < window.innerHeight - 140) { throw new Error('La barra no está abajo: ' + JSON.stringify(r)); }
             if (parseFloat(getComputedStyle(nav).borderTopLeftRadius) < 20) { throw new Error('La barra debía ser redondeada'); }
-            if (visible(document.querySelector('.o_za_barra'))) { throw new Error('La barra de arriba se esconde en el celular'); }
+            if (document.querySelector('.o_za_barra')) { throw new Error('En el celular no hay pestañas arriba: solo la barra de abajo'); }
             const items = [...nav.querySelectorAll('.o_za_nav_item')];
-            if (items.map(texto).join(',') !== 'Lista,Ráfaga,Nuevo,Lote,Resultados') { throw new Error('La barra: ' + items.map(texto).join(',')); }
+            // Sin «Ráfaga» ni «Nuevo» (pedido del dueño, 2026-12-20).
+            // Solo Clientes · Resultados (· Entregas si están los choferes): «Lote» se abre desde su aviso (dueño, 2026-12-20).
+            if (items.map(texto).filter((t) => t !== 'Entregas').join(',') !== 'Clientes,Resultados') { throw new Error('La barra: ' + items.map(texto).join(',')); }
             for (const item of items) {
                 const b = item.getBoundingClientRect();
                 if (b.height < 43.5 || b.width < 43.5) { throw new Error('Tocable chico: ' + texto(item) + ' ' + b.width + 'x' + b.height); }
             }
-            if (!items[0].classList.contains('o_activa')) { throw new Error('Lista debía estar activa'); }
-            // El encabezado: claro, compacto, con el saludo y las cifras; el botón rojo a la vista
-            const enc = document.querySelector('.o_za_encabezado');
-            if (luz(getComputedStyle(enc).backgroundColor) < 0.8) { throw new Error('El encabezado debía ser claro'); }
-            if (!texto(document.querySelector('.o_za_lema')).includes('Hola, Pamela')) { throw new Error('Falta el saludo'); }
-            if (!visible(document.querySelector('.o_za_boton_rojo')) || !visible(document.querySelector('.o_za_cifras'))) { throw new Error('Falta el botón rojo o las cifras'); }
+            if (!items[0].classList.contains('o_activa')) { throw new Error('Clientes debía estar activa'); }
+            // Sin encabezado, saludo, cifras ni botón rojo: la lista empieza arriba
+            if (document.querySelector('.o_za_encabezado, .o_za_lema, .o_za_boton_rojo, .o_za_cifras')) { throw new Error('Arriba no va encabezado'); }
+            if (document.querySelector('.o_za_buscador').getBoundingClientRect().top - document.querySelector('.o_za').getBoundingClientRect().top > 12) { throw new Error('La lista no empieza arriba'); }
             // Los cinco filtros caben en una fila (rejilla de cinco columnas, sin deslizar) y la página no se mueve de lado
             const fila = document.querySelector('.o_za_chips');
             if (getComputedStyle(fila).display !== 'grid') { throw new Error('El segmentado debía ser una rejilla'); }
             const tops = new Set([...fila.querySelectorAll('.o_za_chip')].map((f) => Math.round(f.getBoundingClientRect().top)));
             if (tops.size !== 1) { throw new Error('Los filtros no están en una fila'); }
             sinScrollDeLado('la lista con la barra inferior');
-            // Ráfaga abre a pantalla completa; Resultados es una pestaña; Lista regresa
+            // Resultados es una pestaña; Clientes regresa («Lote» ya no va en la barra de abajo: se abre desde su aviso)
             items[1].click();
-            const panel = await esperar(() => document.querySelector('.o_za_panel_funcion'), 'el panel de la ráfaga');
-            if (panel.getBoundingClientRect().width < window.innerWidth - 2) { throw new Error('La ráfaga debía ocupar toda la pantalla'); }
-            sinScrollDeLado('la ráfaga');
-            document.querySelector('.o_za_panel_cerrar').click();
-            await esperar(() => !document.querySelector('.o_za_panel_funcion'), 'que se cierre');
-            items[4].click();
             await esperar(() => document.querySelector('.o_za_pestana_cuerpo') && document.querySelector('.o_za_nav_item[data-nav=resultados].o_activa'), 'la pestaña de resultados');
             sinScrollDeLado('resultados');
             document.querySelector('.o_za_nav_item[data-nav=clientes]').click();
@@ -1110,7 +1108,7 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             sinScrollDeLado('el menú «⋯» a 360');
             document.querySelector('.o_za_menu_velo').click();
             document.querySelector('.o_za_caja_mas_boton').click();
-            await esperar(() => visible(document.querySelector('.o_za_menu_mas_caja')), 'el menú «+»');
-            sinScrollDeLado('el menú «+» a 360');
+            await esperar(() => visible(document.querySelector('.o_za_ch_chips.o_cajon_abierto')), 'la hoja del «+»');
+            sinScrollDeLado('la hoja del «+» a 360');
             sinErrores();
         """)

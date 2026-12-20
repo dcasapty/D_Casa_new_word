@@ -13,9 +13,9 @@ pago al chofer»). Extiende lo de PR #169 (``cotizacion_api._za_falta_como_se_en
 
 Interruptores (Ajustes de la Zona › «Envío o retiro obligatorio»):
 
-* ``envio_obligatorio_zona`` (ENCENDIDO de fábrica): la Zona no manda el comprobante a Caja ni saca el enlace de pago
-  sin eso. Son las dos puertas por las que una venta de la Zona se confirma y se factura (Caja confirma al validar el
-  comprobante; el enlace de pago, al cobrar).
+* ``envio_obligatorio_zona`` (ENCENDIDO de fábrica): la Zona no manda el comprobante a Caja sin eso (Caja confirma la
+  venta al validar el comprobante). El **enlace de pago** ya no depende del envío (el dueño, 2026-12-20): solo pide
+  decir si es envío o retiro, con un toque (``enlace_pago.py``); la zona, el precio del envío y el punto no lo frenan.
 * ``envio_obligatorio_ventas`` (APAGADO): una vendedora no confirma una venta suya (origen «Vendedora») sin eso.
 * ``envio_obligatorio_juan`` (APAGADO): nadie confirma a mano una cotización de Juan (origen «Chatbot») sin eso.
 
@@ -42,9 +42,9 @@ class ZaAjustesEntregaObligatoria(models.Model):
 
     envio_obligatorio_zona = fields.Boolean(
         'Zona: envío o retiro obligatorio', default=True, tracking=True,
-        help='La Zona no manda el comprobante a Caja ni saca el enlace de pago de una venta que no dice cómo se '
-             'entrega: «Retira en la tienda», «Sucursal de Ferguson» o a domicilio con su zona, el precio del envío y '
-             'la ubicación exacta del cliente (la zona sola no basta). Encendido de fábrica.')
+        help='La Zona no manda el comprobante a Caja de una venta que no dice cómo se entrega: «Retira en la tienda», '
+             '«Sucursal de Ferguson» o a domicilio con su zona, el precio del envío y la ubicación exacta del cliente '
+             '(la zona sola no basta). El enlace de pago solo pide decir si es envío o retiro. Encendido de fábrica.')
     envio_obligatorio_ventas = fields.Boolean(
         'Ventas: envío o retiro obligatorio', default=False, tracking=True,
         help='Lo mismo para las ventas de las vendedoras de tienda: no se confirman sin decir cómo se entregan. '
@@ -151,8 +151,9 @@ class SaleOrderEntregaObligatoria(models.Model):
 
     def action_confirm(self):
         """Ventas y Juan (con su interruptor encendido): no se confirma sin decir cómo se entrega. La Zona se revisa en
-        sus propias puertas (el comprobante a Caja y el enlace de pago); la tienda web, en su paso de entrega. Lo que
-        ya trae un pago en marcha o hecho nunca se frena (un pago no falla por esto)."""
+        sus propias puertas (el comprobante a Caja; el enlace de pago solo pregunta si es envío o retiro); la tienda
+        web, en su paso de entrega. Lo que ya trae un pago en marcha o hecho nunca se frena (un pago no falla por
+        esto)."""
         if not self.env.context.get(CLAVE_SIN_EXIGIR_ENTREGA):
             for orden in self:
                 canal = orden._dcasa_canal_de_entrega()

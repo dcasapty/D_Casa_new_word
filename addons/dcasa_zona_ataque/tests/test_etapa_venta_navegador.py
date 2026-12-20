@@ -1,4 +1,4 @@
-"""La etiqueta de venta en la pantalla de la Zona, en un navegador de verdad (2026-12-20): «⋯» la pone con un toque, la
+"""La etiqueta de venta en la pantalla de la Zona, en un navegador de verdad (2026-12-20): la etiqueta de la cabecera del chat la pone con un toque, la
 tarjeta la muestra de color («A punto de pagar» con su distintivo) y «Más filtros» filtra por ella. Con la captura de
 las dos pantallas para Gerencia (a mano: ``DCASA_CAPTURAS_DIR=… TEST_TAGS=/dcasa_zona_ataque:TestCapturasEtiquetas``).
 """
@@ -30,10 +30,11 @@ class TestEtiquetaEnLaZona(EtiquetaNavegadorCase):
             await esperar(() => tarjetas().length === 2, 'las dos tarjetas');
             if (!de('Tomás Pensativo').querySelector('.o_dcev_chip[data-etapa=pensativo]')) { throw new Error('falta la etiqueta en la tarjeta'); }
             await abrir('Rosa Etiqueta');
-            document.querySelector('.o_za_mas_acciones').click();
-            await esperar(() => visible(document.querySelector('.o_za_menu_acciones')), 'el menú «⋯»');
-            const opcion = await esperar(() => document.querySelector('.o_za_menu_acciones .o_dcev_opcion[data-etapa=a_punto_de_pagar]'), 'la etiqueta en «⋯»');
+            // La etiqueta vive en la cabecera del chat (2026-12-20): un toque abre sus opciones y otro la pone.
+            document.querySelector('.o_za_etiqueta_boton').click();
+            const opcion = await esperar(() => document.querySelector('.o_za_etiqueta_menu .o_dcev_opcion[data-etapa=a_punto_de_pagar]'), 'las etiquetas de la cabecera');
             opcion.click();
+            await esperar(() => texto(document.querySelector('.o_za_etiqueta_boton')).includes('A punto de pagar'), 'la etiqueta en la cabecera');
             await esperar(() => de('Rosa Etiqueta') && de('Rosa Etiqueta').querySelector('.o_dcev_chip.o_dcev_prioridad'), 'el distintivo de «A punto de pagar» en la tarjeta', 30000);
             await abrirMasFiltros();
             const chip = await esperar(() => document.querySelector('.o_za_chip_etapa[data-etapa=pensativo]'), 'el filtro de etiquetas');
@@ -70,10 +71,10 @@ const [base, sid, sidVendedora, salida] = process.argv.slice(2);
         await pagina.screenshot({ path: `${salida}/etiquetas_venta_zona_filtros_${nombre}.png` });
         await pagina.locator('.o_za_chip_mas').evaluate((el) => el.click());
         await pagina.locator('.o_za_tarjeta', { hasText: 'Rosa Etiqueta' }).first().evaluate((el) => el.click());
-        await pagina.waitForSelector('.o_za_detalle .o_za_mas_acciones', { timeout: 60000 });
+        await pagina.waitForSelector('.o_za_detalle .o_za_etiqueta_boton', { timeout: 60000 });
         await pagina.waitForTimeout(800);
-        await pagina.locator('.o_za_mas_acciones').evaluate((el) => el.click());
-        await pagina.waitForSelector('.o_za_menu_acciones .o_dcev_opcion', { timeout: 30000 });
+        await pagina.locator('.o_za_etiqueta_boton').evaluate((el) => el.click());
+        await pagina.waitForSelector('.o_za_etiqueta_menu .o_dcev_opcion', { timeout: 30000 });
         await pagina.waitForTimeout(400);
         await pagina.screenshot({ path: `${salida}/etiquetas_venta_zona_menu_${nombre}.png` });
         await ctx.close();

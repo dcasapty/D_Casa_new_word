@@ -445,6 +445,7 @@ class TestNuevoClienteEnElNavegador(FuncionesCase):
         celular_existente = existente.partner_id.phone
         self.js("""
             await esperar(() => tarjetas().length >= 1, 'la cola');
+            await atajo('nuevo_cliente');
             await clic('.o_za_atajo[data-funcion=nuevo_cliente]');
             const panel = await esperar(() => document.querySelector('.o_za_panel_modal'), 'la ventana corta');
             const r = panel.getBoundingClientRect();
@@ -482,6 +483,7 @@ class TestNuevoClienteEnElNavegador(FuncionesCase):
         self.cliente('Para Que Haya Cola 2', persona=self.persona)
         self.js("""
             await esperar(() => tarjetas().length >= 1, 'la cola');
+            await atajo('nuevo_cliente');
             await clic('.o_za_atajo[data-funcion=nuevo_cliente]');
             await esperar(() => document.querySelector('.o_za_nc_celular'), 'el celular');
             await poner(document.querySelector('.o_za_nc_celular'), '6055-0001');
@@ -892,19 +894,20 @@ class TestMisResultadosEnElNavegador(FuncionesCase):
 @tagged('post_install', '-at_install')
 class TestLasSeisFunciones(FuncionesCase):
 
-    def test_la_persona_ve_las_seis_funciones_cada_una_en_su_lugar(self):
+    def test_la_persona_ve_sus_funciones_cada_una_en_su_lugar(self):
         self.cliente('Para Que Haya Cola', persona=self.persona)
         self.js("""
             await esperar(() => tarjetas().length === 1, 'la cola');
             // (``mandar_chofer`` la enchufa dcasa_choferes cuando está instalado: no es una de las seis de la Zona)
             const ids = za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'entregas').sort().join();
-            const esperadas = ['cerrar_venta', 'lote', 'nuevo_cliente', 'rafaga', 'resultados', 'tres_versiones'].join();
+            // «Nuevo cliente» y «Ráfaga» ya no están en la pantalla (pedido del dueño, 2026-12-20); el servidor las conserva.
+            const esperadas = ['cerrar_venta', 'lote', 'resultados', 'tres_versiones'].join();
             if (ids !== esperadas) { throw new Error('Funciones: ' + ids); }
-            // Las de la barra y la pestaña se ven; las del cliente, al abrirlo
-            // «Nuevo cliente» a la vista; «Ráfaga» y «Lote de hoy» dentro de «Más ▾» (rediseño del 2026-12-14)
-            if (!document.querySelector('.o_za_atajo[data-funcion=nuevo_cliente]')) { throw new Error('Falta el botón nuevo_cliente'); }
-            if (document.querySelector('.o_za_atajo[data-funcion=rafaga]')) { throw new Error('La ráfaga va dentro de «Más»'); }
-            for (const id of ['rafaga', 'lote']) { await atajo(id); }
+            for (const id of ['nuevo_cliente', 'rafaga']) {
+                if (document.querySelector('[data-funcion=' + id + ']')) { throw new Error('Sobra el botón ' + id); }
+                if (!za().estado.funciones.includes(id === 'rafaga' ? 'za_rafaga_siguiente' : 'za_registrar_cliente')) { throw new Error('El servidor conserva ' + id); }
+            }
+            if (!document.querySelector('.o_za_atajo[data-funcion=lote]')) { throw new Error('Falta «Lote de hoy»'); }
             if (!document.querySelector('.o_za_pestana[data-funcion=resultados]')) { throw new Error('Falta la pestaña'); }
             await abrir('Para Que Haya Cola');
             if (!document.querySelector('.o_za_funcion_caso[data-funcion=cerrar_venta]')) { throw new Error('Falta Cerrar venta'); }

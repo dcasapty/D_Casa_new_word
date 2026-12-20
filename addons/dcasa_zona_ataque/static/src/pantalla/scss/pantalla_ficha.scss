@@ -284,32 +284,6 @@
 
     .o_za_programar_atajos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; .o_za_ch_boton { min-height: 36px; } }
 
-    // --- «📄 Cotización PDF»: el selector --------------------------------------------------------------------------
-    .o_za_cot_lista { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; li { display: flex; align-items: center; gap: 6px; } }
-    .o_za_cot_opcion {
-        display: flex;
-        flex: 1 1 auto;
-        align-items: flex-start;
-        gap: 10px;
-        min-width: 0;
-        min-height: 44px;
-        border: 1px solid var(--za-linea-fuerte);
-        border-radius: var(--za-radio-chico);
-        padding: 8px 12px;
-        background: var(--za-superficie);
-        color: var(--za-tinta);
-        text-align: left;
-        &:hover { border-color: var(--za-azul); }
-        &.o_activa { border-color: var(--za-azul); background: var(--za-azul-suave); }
-        small { font-weight: 400; color: var(--za-tinta-2); }
-    }
-    .o_za_cot_marca { color: var(--za-azul); padding-top: 2px; }
-    .o_za_cot_estado, .o_za_cot_productos { display: block; font-size: 0.8rem; color: var(--za-tinta-2); overflow-wrap: anywhere; }
-    .o_za_cot_texto { margin-bottom: 4px; font-size: 0.95rem; }
-    .o_za_cot_mandar { width: 100%; margin-top: 8px; }
-    .o_za_cot_nueva { width: 100%; margin-top: 8px; }
-    .o_za_cot_vacia { margin-bottom: 8px; }
-
     // --- «Cerrar venta»: cuál cotización se arma ------------------------------------------------------------------
     .o_za_cv_elegir {
         display: flex;

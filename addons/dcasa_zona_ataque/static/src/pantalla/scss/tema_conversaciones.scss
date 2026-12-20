@@ -381,21 +381,8 @@ body.o_za_moviendo_ventana { cursor: move; }
     .o_za_hoja_velo { background: var(--za-velo); }
 }
 
-// En una computadora no muy ancha, con «Cerrar venta» abierta la lista se esconde (pantalla_funciones.scss): el separador
-// también. Si la persona despega «Cerrar venta» y la deja flotando, la lista vuelve, con su borde.
-@media (min-width: 1100px) and (max-width: 1599px) {
-    .o_za:not(.o_estrecha) .o_za_cuerpo:has(.o_za_lado:not(.o_za_flotante)) {
-        grid-template-columns: minmax(0, 1fr);
-        .o_za_separador { display: none; }
-    }
-    .o_za:not(.o_estrecha) .o_za_cuerpo:has(.o_za_lado.o_za_flotante) {
-        grid-template-columns: var(--za-col-cola, minmax(340px, 380px)) 1px minmax(0, 1fr);
-        .o_za_col_cola { display: block; }
-    }
-}
-
 // En el celular (y en la «Puesta en marcha», que no lleva las clases de ancho), todo lo tocable vuelve a medir 44 px.
-@media (max-width: 1099.98px) {
+@media (max-width: 767.98px) {
     .o_za {
         .o_za_btn:not(.o_za_redondo), .o_za_boton_rojo, .o_za_boton_reanudar, .o_za_en_pausa, .o_za_sonido, .o_za_icono_boton,
         .o_za_motivo, .o_za_chip, .o_za_chip_mas, .o_za_tono { min-height: 44px; }

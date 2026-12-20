@@ -7,11 +7,12 @@
          la derecha (en el celular, una cosa a la vez). -->
     <t t-name="dcasa_zona_ataque.Pantalla">
         <div class="o_action o_za" t-attf-class="{{ clases }}" t-ref="raiz">
-            <ZaEncabezado/>
+            <!-- Sin encabezado (pedido del dueño, 2026-12-20): la conversación llega hasta arriba, como en Conversaciones.
+                 El título queda para el lector de pantalla; «Pausar la Zona» vive en Ajustes de la Zona. -->
+            <h1 class="visually-hidden">Zona de Ataque</h1>
             <ZaAvisoDePausa t-if="za.pausada"/>
             <ZaAvisoDeBloqueo t-if="za.estado.whatsapp_bloqueado and !za.pausada"/>
             <ZaAvisoPuesta t-if="za.avisoPuesta and !za.panel and !hayDetalle"/>
-            <ZaBarra/>
 
             <!-- Sin permiso o sin poder abrir: se dice claro y se ofrece reintentar. -->
             <div t-if="za.error and !za.casos.length" class="o_za_cuerpo o_za_falla" role="alert">
@@ -26,65 +27,41 @@
                 </div>
             </div>
 
+            <div t-elif="za.pestana !== 'clientes' and za.funcionesEn('pestana').length" class="o_za_cuerpo o_za_cuerpo_pestana">
+                <ZaBarra t-if="!estado.estrecha"/>
+                <ZaPestana/>
+            </div>
+
             <div t-else="" class="o_za_cuerpo" t-att-style="estiloDelCuerpo">
-                <t t-if="za.pestana !== 'clientes' and za.funcionesEn('pestana').length">
-                    <ZaPestana/>
-                </t>
-                <t t-else="">
-                    <section class="o_za_col_cola" aria-label="Clientes por seguir">
-                        <!-- En el celular la barra de arriba no se ve: la etiqueta del lote va sobre la lista. -->
-                        <div t-if="estado.estrecha and za.bannerLote and !za.panel" class="o_za_lote_arriba">
-                            <ZaChipLote/>
-                        </div>
-                        <ZaCola alAbrir.bind="abrirCaso" alDescartar.bind="descartarCaso"/>
-                    </section>
-                    <ZaSeparador t-if="!estado.estrecha" estado="anchoCola"/>
-                    <section class="o_za_col_detalle" aria-label="El cliente">
-                        <ZaDetalle t-if="hayDetalle" t-key="za.seleccionadoId" casoId="za.seleccionadoId"
-                                   estrecha="estado.estrecha" alCerrar.bind="cerrarDetalle"/>
-                        <div t-else="" class="o_za_sin_seleccion">
-                            <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-whatsapp"/></span>
-                            <h2>Elige un cliente</h2>
-                            <p>Toca uno de la lista para ver su ficha, su chat y escribirle. Los que acaban de contestar van arriba.</p>
-                        </div>
-                    </section>
-                </t>
+                <section class="o_za_col_cola" aria-label="Clientes por seguir">
+                    <!-- Con la lista reducida a una tira (pantalla angosta y un cliente abierto): «»» la vuelve a abrir entera. -->
+                    <button t-if="listaCompacta or (estado.listaEntera and hayDetalle)" type="button" class="o_za_lista_alternar"
+                            t-att-aria-label="listaCompacta ? 'Ampliar la lista de clientes' : 'Reducir la lista de clientes'"
+                            t-att-title="listaCompacta ? 'Ampliar la lista de clientes' : 'Reducir la lista: más sitio para el chat'" t-on-click="alternarLista">
+                        <i t-att-class="listaCompacta ? 'fa fa-angle-double-right' : 'fa fa-angle-double-left'" aria-hidden="true"/>
+                    </button>
+                    <!-- «Clientes · Resultados · Entregas» UNA sola vez: arriba de la lista (en el celular, en la barra de abajo). -->
+                    <ZaBarra t-if="!estado.estrecha"/>
+                    <div t-if="estado.estrecha and za.bannerLote and !za.panel" class="o_za_lote_arriba">
+                        <ZaChipLote/>
+                    </div>
+                    <ZaCola alAbrir.bind="abrirCaso" alDescartar.bind="descartarCaso"/>
+                </section>
+                <ZaSeparador t-if="!estado.estrecha and !listaCompacta" estado="anchoCola"/>
+                <section class="o_za_col_detalle" aria-label="El cliente">
+                    <ZaDetalle t-if="hayDetalle" t-key="za.seleccionadoId" casoId="za.seleccionadoId"
+                               estrecha="estado.estrecha" alCerrar.bind="cerrarDetalle"/>
+                    <div t-else="" class="o_za_sin_seleccion">
+                        <span class="o_za_vacio_icono" aria-hidden="true"><i class="fa fa-whatsapp"/></span>
+                        <h2>Elige un cliente</h2>
+                        <p>Toca uno de la lista para ver su chat y escribirle. Los que acaban de contestar van arriba.</p>
+                    </div>
+                </section>
             </div>
 
             <ZaPanelDeFuncion t-if="za.panel"/>
             <ZaNavInferior t-if="estado.estrecha and !hayDetalle"/>
         </div>
-    </t>
-
-    <!-- Arriba, en una fila: el título con un saludo, las cifras de hoy, el sonido y el botón rojo (un encabezado claro). -->
-    <t t-name="dcasa_zona_ataque.Encabezado">
-        <header class="o_za_encabezado">
-            <h1>Zona de Ataque</h1>
-            <p class="o_za_lema" t-esc="saludo"/>
-            <!-- Rediseño de Hillary (2026-12-19): tres cifras que sirven para trabajar. Las de esfuerzo (mensajes, horas,
-                 primeros mensajes) pasaron a «Resultados». -->
-            <ul class="o_za_cifras" aria-label="Lo que más urge">
-                <li class="o_za_cifra o_za_cifra_esperan" t-att-class="{ o_za_cifra_urge: esperan > 0 }"
-                    title="Clientes que contestaron y esperan respuesta, en toda la Zona (no cambia con los filtros ni con la búsqueda).">
-                    <strong t-esc="esperan"/> <span>esperan respuesta</span>
-                </li>
-                <li class="o_za_cifra o_za_cifra_cierran" title="Clientes con la ventana de 24 horas del WhatsApp oficial abierta que se cierra hoy (antes de la medianoche de Panamá).">
-                    <strong t-esc="cierranHoy"/> <span>ventanas cierran hoy</span>
-                </li>
-                <li class="o_za_cifra o_za_cifra_cotizado" title="Lo que se cotizó hoy en cotizaciones armadas desde la Zona, sin ITBMS.">
-                    <strong t-esc="cotizadoHoy"/> <span>cotizado hoy</span>
-                </li>
-            </ul>
-            <div class="o_za_acciones">
-                <button t-if="haySonido" type="button" class="o_za_sonido" t-on-click="() => this.za.alternarSonido()"
-                        t-att-aria-pressed="za.sonido ? 'true' : 'false'"
-                        t-att-aria-label="za.sonido ? 'Sonido de aviso encendido. Toca para apagarlo' : 'Sonido de aviso apagado. Toca para encenderlo'"
-                        t-att-title="za.sonido ? 'Suena un aviso cuando alguien contesta (toca para apagarlo)' : 'Sin sonido (toca para encenderlo)'">
-                    <i t-attf-class="fa {{ za.sonido ? 'fa-bell' : 'fa-bell-slash-o' }}" aria-hidden="true"/>
-                </button>
-                <ZaBotonRojo/>
-            </div>
-        </header>
     </t>
 
     <!-- Las cifras de esfuerzo de hoy, en «Resultados» (antes iban en el encabezado). -->
@@ -100,24 +77,14 @@
             <li class="o_za_cifra o_za_cifra_primeros" title="Personas nuevas a las que ya les escribió el QR hoy (día de Panamá). No cuenta lo que falló ni lo que sigue programado.">
                 <span>Primeros mensajes hoy:</span> <strong t-esc="primerosHoy"/> <t t-if="primerosTope"><span>de</span> <strong t-esc="primerosTope"/></t>
             </li>
+            <!-- Antes iban arriba de la pantalla de trabajo (2026-12-20: ahí ya no hay contadores repetidos con los filtros). -->
+            <li class="o_za_cifra o_za_cifra_cierran" title="Clientes con la ventana de 24 horas del WhatsApp oficial abierta que se cierra hoy (antes de la medianoche de Panamá).">
+                <strong t-esc="cierranHoy"/> <span>ventanas cierran hoy</span>
+            </li>
+            <li class="o_za_cifra o_za_cifra_cotizado" title="Lo que se cotizó hoy en cotizaciones armadas desde la Zona, sin ITBMS.">
+                <strong t-esc="cotizadoHoy"/> <span>cotizado hoy</span>
+            </li>
         </ul>
-    </t>
-
-    <!-- El botón rojo: se ve siempre. Pausan Gerencia y la persona; solo Gerencia reanuda. -->
-    <t t-name="dcasa_zona_ataque.BotonRojo">
-        <button t-if="!za.pausada and puedePausar" type="button" class="o_za_boton_rojo" t-on-click="() => this.za.pausar()"
-                t-att-disabled="za.pausando" aria-label="Pausar la Zona: detiene todos los envíos">
-            <i class="fa fa-pause-circle" aria-hidden="true"/>
-            <span>Pausar<span class="o_za_solo_ancho"> la Zona</span></span>
-        </button>
-        <t t-elif="za.pausada">
-            <button t-if="puedeReanudar" type="button" class="o_za_boton_reanudar" t-on-click="() => this.za.reanudar()"
-                    t-att-disabled="za.pausando">
-                <i class="fa fa-play-circle" aria-hidden="true"/>
-                <span>Reanudar<span class="o_za_solo_ancho"> la Zona</span></span>
-            </button>
-            <span t-else="" class="o_za_en_pausa"><i class="fa fa-pause-circle" aria-hidden="true"/> En pausa</span>
-        </t>
     </t>
 
     <t t-name="dcasa_zona_ataque.AvisoDePausa">
@@ -150,9 +117,8 @@
         </div>
     </t>
 
-    <!-- La barra de funciones, en UNA fila fina: las pestañas («Clientes», «Resultados»), los atajos que se ven («Nuevo
-         cliente»), «Más ▾» con los demás («Ráfaga», «Lote de hoy») y, a la derecha, la etiqueta chica del lote. Solo lo
-         que el servidor ya tiene; sin ninguna función, no se dibuja. -->
+    <!-- La barra de funciones, UNA fila fina arriba de la lista: las pestañas («Clientes», «Resultados», «Entregas»), «Lote
+         de hoy» (un ícono; con lote armado, su etiqueta) y el sonido del aviso. Solo lo que el servidor ya tiene. -->
     <t t-name="dcasa_zona_ataque.Barra">
         <nav t-if="hay" class="o_za_barra" aria-label="Funciones de la Zona">
             <div class="o_za_pestanas" role="tablist">
@@ -167,28 +133,19 @@
                 </button>
             </div>
             <div class="o_za_atajos">
-                <button t-foreach="botones" t-as="f" t-key="f.id" type="button" class="o_za_atajo"
-                        t-att-class="{ o_activa: za.panel === f.id }" t-att-data-funcion="f.id"
+                <ZaChipLote t-if="za.bannerLote and !za.panel"/>
+                <button t-foreach="botones" t-as="f" t-key="f.id" type="button" class="o_za_atajo o_za_atajo_icono"
+                        t-att-class="{ o_activa: za.panel === f.id }" t-att-data-funcion="f.id" t-att-title="f.etiqueta" t-att-aria-label="f.etiqueta"
                         t-att-aria-expanded="za.panel === f.id ? 'true' : 'false'" t-on-click="() => this.abrirBoton(f)">
-                    <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <span t-esc="f.etiqueta"/>
+                    <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <span class="visually-hidden" t-esc="f.etiqueta"/>
                 </button>
-                <div t-if="enMas.length" class="o_za_menu_caja" t-on-keydown="alTeclear">
-                    <button type="button" class="o_za_atajo o_za_barra_mas" t-att-class="{ o_activa: masActivo }" aria-haspopup="true"
-                            t-att-aria-expanded="state.mas ? 'true' : 'false'" t-on-click="alternarMas">
-                        Más <i class="fa fa-caret-down" aria-hidden="true"/>
-                    </button>
-                    <t t-if="state.mas">
-                        <div class="o_za_menu_velo" t-on-click="cerrarMas"/>
-                        <div class="o_za_menu" role="menu" aria-label="Más funciones">
-                            <button t-foreach="enMas" t-as="f" t-key="f.id" type="button" role="menuitem" class="o_za_atajo o_za_menu_item"
-                                    t-att-class="{ o_activa: za.panel === f.id }" t-att-data-funcion="f.id" t-on-click="() => this.abrirBoton(f)">
-                                <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <span t-esc="f.etiqueta"/>
-                            </button>
-                        </div>
-                    </t>
-                </div>
+                <button t-if="haySonido" type="button" class="o_za_sonido" t-on-click="() => this.za.alternarSonido()"
+                        t-att-aria-pressed="za.sonido ? 'true' : 'false'"
+                        t-att-aria-label="za.sonido ? 'Sonido de aviso encendido. Toca para apagarlo' : 'Sonido de aviso apagado. Toca para encenderlo'"
+                        t-att-title="za.sonido ? 'Suena un aviso cuando alguien contesta (toca para apagarlo)' : 'Sin sonido (toca para encenderlo)'">
+                    <i t-attf-class="fa {{ za.sonido ? 'fa-bell' : 'fa-bell-slash-o' }}" aria-hidden="true"/>
+                </button>
             </div>
-            <ZaChipLote t-if="za.bannerLote and !za.panel"/>
         </nav>
     </t>
 

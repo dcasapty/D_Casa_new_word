@@ -1485,9 +1485,78 @@ sesión». En **Cerrar venta › Mandar al cliente** hay un botón **«Enlace de
   un pago (de Caja o de la pasarela). Lo sacan la persona de la Zona y Gerencia; un agente de IA no lo llama por la API
   directa (sí manda el enlace con `enviar_pago_por_qr`, que pasa por las mismas revisiones).
 - **«Pagar en el sitio», «Tarjeta» y «Yappy»** de «Cómo pagar» mandan **este mismo enlace** (con las mismas revisiones de
-  datos); «Abonos» no cambia. «Enviar al cliente» del panel usa ese mismo camino, con todos los frenos del chat.
+  datos); «Abonos» es otra cosa: un mensaje con la regla del primer abono, sin enlace (ver el apartado del 2026-12-20). «Enviar al cliente» del panel usa ese mismo camino, con todos los frenos del chat.
 - **Por confirmar en staging:** la página real de Tilopay (en las pruebas no hay claves; se probó que la ventana de pago se
   abre sin sesión con las formas de pago publicadas).
+
+### El enlace ya no depende del envío y nunca es un abono (2026-12-20)
+
+El dueño: «creo que no funcionó lo de los links de pago. Tal vez porque no puse una ubicación, pero sí envió un abono» y
+«no entiendo por qué el link de pago está relacionado con el envío. Debería ser un botón más… si la cotización está
+hecha antes».
+
+**Qué pasaba (causa).** No había un cambio automático de enlace a abono en el servidor; era un embudo:
+
+1. El enlace salía frenado por «Envío o retiro obligatorio»: `_za_datos_que_faltan` sumaba a lo que falta la frase de
+   `_dcasa_falta_entrega('zona')`, y una venta a domicilio sin el punto del mapa (`sin_punto`) o sin la zona y el precio
+   (`sin_envio`) no daba enlace. «Pagar en el sitio», «Tarjeta» y «Yappy» mandan ese mismo enlace (`_za_enlace_listo`),
+   así que los tres fallaban igual.
+2. La cuarta forma, «Abonos» (`za_enviar_pago(..., 'abono')`), no revisa nada de eso: es un texto con la regla del
+   primer abono (la mitad del total), sin enlace. Era el único botón de «Cómo pagar» que mandaba algo.
+3. Los errores de «Tarjeta» y «Yappy» apagados decían «Usa el sitio web o los abonos».
+
+Resultado: quien quería mandar el enlace terminaba mandando el mensaje del abono. La página de pago en sí siempre cobró
+el total (`prepayment_percent = 1.0` en esa cotización; Tilopay y Yappy además rechazan un monto que no sea el total).
+
+**Cómo queda** (`models/enlace_pago.py`, `models/cierre_api.py`; pruebas `TestElEnlaceNoDependeDelEnvio` y
+`TestElEnlaceNuncaEsUnAbono` en `tests/test_enlace_pago.py`):
+
+- **Los cinco datos siguen** (nombre y apellidos, cédula, correo, dirección exacta y celular; con retiro en la tienda la
+  dirección no se pide). Lo que falta se dice cosa por cosa y **no se manda nada**.
+- **Del envío, solo una pregunta:** si es envío o retiro. Con «Envío o retiro obligatorio» de la Zona encendido y una
+  cotización que no lo dice, en la lista sale «Falta decir si es envío o retiro: …» (`falta_entrega` verdadero) y se
+  contesta con un toque llamando otra vez con `entrega='retiro'` (lo mismo que «Retira en la tienda»: método de retiro y
+  sin línea de envío) o `entrega='domicilio'` (marca `sale.order.dcasa_za_a_domicilio`; no hace falta método de entrega,
+  zona, precio del envío ni punto del mapa). Una cotización que ya tiene su envío o su retiro no pregunta nada.
+- **Lo del envío que falte va en `avisos`, sin frenar:** «El enlace cobra $X: el envío a domicilio NO va incluido…» y
+  «Todavía no está la ubicación exacta del cliente…». El enlace cobra el total de la cotización **tal como está**: un
+  envío que no se sumó no se cobra.
+- **El comprobante a Caja no cambió:** sigue pidiendo retiro, Ferguson o a domicilio con zona, precio y punto
+  (`za_enviar_comprobante_a_caja`). Ojo: un pedido pagado por el enlace queda confirmado aunque le falte el punto del
+  mapa; por eso el aviso.
+- **Siempre el total, nunca un abono:** al sacar el enlace se pone el 100 % en ESA cotización aunque la empresa o la
+  cotización trajeran un anticipo, y se comprueba (`_has_to_be_paid` y `_get_prepayment_required_amount` = total); si no
+  cuadra, error y no sale nada. Ninguna forma cae en «abono» por descarte, y los errores ya no mandan a «los abonos».
+  «Abonos» sigue existiendo como mensaje aparte y solo sale si se pide.
+
+**La respuesta de `za_enlace_de_pago(caso_id, orden_id, entrega=None, enviar=False)`** (siempre las mismas llaves):
+
+| Llave | Qué es |
+|---|---|
+| `listo` | `true`: hay enlace. `false`: falta algo (mirar `faltan`) |
+| `faltan` | lista de frases en español, una por cada cosa que falta (`[]` si está listo) |
+| `enlace` | el enlace completo, o `null` si no está listo |
+| `total` | lo que cobra el enlace (el total de la cotización, con ITBMS y con el envío si lo tiene) |
+| `orden` | la venta como en el resto de la pantalla (`id`, `numero`, `total`, `estado`, `vence`, …) |
+| `partner_id` | la ficha del cliente (para «Completar los datos») |
+| `entrega` | `retiro`, `ferguson`, `domicilio` o `''` (falta decirlo) |
+| `retiro` | `true` si retira en la tienda (no se pide la dirección) |
+| `falta_entrega` | `true`: falta contestar «¿envío o retiro?» → llamar con `entrega='retiro'` o `'domicilio'` |
+| `avisos` | frases que conviene mostrar y no frenan |
+| `cobra` | siempre `'total'` |
+| `enviado`, `programado`, `programado_para`, `ya_estaba` | solo cambian con `enviar=True` (ver abajo) |
+
+Con `enviar=True` y todo completo, además se lo manda al cliente por el chat del caso (el mismo camino y los mismos
+frenos de `za_enviar_pago(..., 'web')`): un botón, una llamada. Si falta algo, responde igual que sin `enviar` y no sale
+nada. Los frenos del chat (pausa, turno, «No contactar», guardia de salida) y una venta pagada, cancelada o vencida
+siguen saliendo como error (`UserError`), no como `listo: false`.
+
+`za_enviar_pago` devuelve además `tipo` (`enlace_total` o `abono`), `enlace` (o `null` en el abono) y `total`, para que
+la pantalla diga qué salió de verdad.
+
+**Límite conocido:** el enlace de una venta YA confirmada lleva `payment_amount=<total de ese momento>` (así lo pide
+Odoo); si después se le cambian las líneas, hay que sacar el enlace otra vez. El de una cotización siempre cobra el total
+del momento en que el cliente lo abre.
 
 ## La ficha y la caja del boceto de Hillary (2026-12-19, rama `claude/za-p0-detalle`)
 
@@ -1706,8 +1775,8 @@ zona… ese punto exacto deberíamos poderlo convertir en la dirección o en la 
 - **Interruptores** en CRM › Configuración › Zona de Ataque › Ajustes › «Envío o retiro obligatorio»:
   `envio_obligatorio_zona` (**encendido** de fábrica), `envio_obligatorio_ventas` y `envio_obligatorio_juan`
   (**apagados**; el dueño: «el día de mañana vamos a habilitarle todo esto a las vendedoras»).
-- **Dónde frena:** en la Zona, las dos puertas por donde su venta se confirma y se factura: **el comprobante a Caja**
-  (`za_enviar_comprobante_a_caja`) y **el enlace de pago** (`za_enlace_de_pago`, sale en la lista de lo que falta). Ventas
+- **Dónde frena:** en la Zona, **el comprobante a Caja** (`za_enviar_comprobante_a_caja`). **El enlace de pago** ya no
+  depende del envío (2026-12-20): solo pregunta si es envío o retiro y avisa, sin frenar, de lo que falte. Ventas
   y Juan (encendidos): `sale.order.action_confirm` de una venta de origen «Vendedora» o «Chatbot».
 - **Nunca frena:** un pedido con un pago en marcha o hecho (la pasarela confirma después de cobrar), las compras de la
   tienda web (tienen su paso de entrega, `dcasa_ubicacion/models/flete.py`) ni, como en #169, nada si no existe un método
@@ -1776,3 +1845,98 @@ Seguimiento · Completado · Perdió interés · Irá a la tienda · Pensativo �
   interés, cerrados con compra de los últimos 45 días → Compró (el mantenimiento los avanza), cerrados antes →
   Completado (no vuelven a la cola), abiertos dormidos → Seguimiento. Nada se borra.
 - Capturas: `docs/capturas/etiquetas_venta_*.png` (1440 y 390, `TestCapturasEtiquetas`).
+
+## Los acumulados entran en bloque (2026-12-20)
+
+El dueño: «esos 6000 casos son todos estos meses que se han ido acumulando clientes y que nadie le pudo dar
+seguimiento, pero que Hillary sí les está dando, así que Duet necesita todos los permisos para poder asignarlos a
+Hillary y poderles enviar mensajes de forma fácil». La regla y el detalle están en docs/SOFIA.md › «Los acumulados»;
+aquí, lo que le toca a la Zona.
+
+* **Cómo entran**: `asignar_vendedora_en_bloque(tipos=acumulados, destino=…)` (Brian o el MCP; primero simula). Con
+  `destino=zona` cada cliente entra a la cola con el `_abrir` de siempre («por Gerencia», motivo «Nadie le dio
+  seguimiento», origen «sofia») y le toca a quien diga el turno. Con `destino=<una persona de la Zona>` (Hillary) el
+  caso nace a SU nombre (`persona_id`) y la oportunidad del CRM queda con ella. Un solo caso por cliente (por
+  celular); no entra quien ya está o ya pasó por la Zona, ni «No contactar», el equipo, quien ya compró o quien no
+  tiene celular. Abrir el caso **no le escribe a nadie**.
+* **De a tandas**: `limite` (500, luego otras 500…) evita inundar la cola de un golpe; van primero las oportunidades
+  más nuevas. Lo que no cabe en el primer lote (200) lo sigue el cron de Sofía y el resumen queda en el chat interno.
+* **Quién lo aplica**: Gerencia, o su asistente de IA (un usuario agente de Brian con Gerencia de ventas) si el
+  interruptor de Ajustes de Juan › Sofía está encendido (de fábrica sí). El agente de la Zona no la ve.
+* **Escribirles** («de forma fácil»): no hay envío masivo nuevo (el envío masivo de la Zona sigue apagado por
+  decisión del dueño del 2026-12-18). Se usa `enviar_plantilla_oficial(caso_id, plantilla, producto)` caso por caso:
+  ya respeta «No contactar», «ya compró», el botón rojo, el turno, el tope de dinero del mes y, para quien nunca le
+  escribió al WhatsApp oficial, que tenga una cotización o un carrito abierto y el tope de primeros contactos del día
+  (`dcasa_conversaciones.plantillas_primer_contacto_por_dia`). Quien llegó solo por el QR y no tiene cotización ni
+  carrito **no puede recibir plantilla**: a ese se le escribe con `escribir_al_cliente` (WhatsApp de seguimiento, con
+  su ritmo). Un asistente de IA de Gerencia puede mandar la plantilla a un caso que quedó a nombre de la persona
+  mientras ella no lo haya tomado (`_za_exigir_turno`: un agente no escribe en un caso que «tiene una persona» o que
+  «espera a una persona»); es la misma regla con la que escribe Stacy.
+* Pruebas: `tests/test_sofia_bloque_acumulados_zona.py`.
+
+## La comodidad del chat: el centro y la derecha como en Conversaciones (2026-12-20, pedido del dueño)
+
+El dueño, por quinta vez: «el chat es muy minúsculo… la zona del centro y la derecha tienen mucho ruido visual… no quiero nada
+repetido». La lista y los filtros de la izquierda le gustan y **no se tocaron**. Dos auditorías (escritorio y celular) midieron la
+pantalla contra Conversaciones y esto es lo que quedó. Capturas antes y después: `docs/capturas/zona20_*.png`.
+
+**La medida que manda** (alto de la lista de mensajes con un cliente abierto):
+
+| Ventana | Antes | Ahora | Conversaciones |
+|---|---|---|---|
+| 1440 × 900 | 413 px (46 %) | 693 px (77 %) | 671 px |
+| 1366 × 768 con zoom 150 % (911 × 512) | 20 px (4 %) | 305 px (60 %) | 283 px |
+| Celular 390 × 844 | 261 px (31 %) | 620 px (73 %) | 571 px |
+
+**Qué cambió, punto por punto del pedido:**
+
+1. **Fotos.** Eran un enlace a `/web/content/<id>?download=true`: el navegador las descargaba. Ahora son un botón que abre el
+   MISMO visor de Conversaciones (`VisorImagenes`, con flechas, zoom, Esc y «Descargar» aparte). Un PDF se abre a la vista (sin
+   `download=true`); audio y video se reproducen en el chat.
+2. **Un solo botón para los datos: el 👤.** Se fueron «Ver más: Datos · Cotizaciones · Historial» y «Datos del cliente» de «⋯».
+   El 👤 abre la **ficha del cliente** en el panel de la derecha: celular, por qué cayó, lo cotizado, la firma, el turno, sus
+   cotizaciones y su historial (cada dato una vez).
+3. **El chat ocupa la pantalla.** Sin encabezado de módulo ni fila de funciones encima; la cabecera del cliente es UNA línea; la
+   caja es una fila de herramientas y una línea para escribir; el chat ya no se centra en 880 px. «Celular» es menos de 768 px (el
+   corte de Conversaciones; antes 1100: una laptop de 1366 px con zoom 125 % caía en «modo celular»). Entre 768 y 1100 px con un
+   cliente abierto, o con el panel de la derecha abierto hasta 1500 px, la lista se reduce a una **tira de iniciales** de 72 px
+   (con un punto en quien espera respuesta); «»» la vuelve a abrir.
+4. **Celular.** La caja es UNA línea ([+] [texto] [➤]) y las herramientas viven en la hoja del «+», en una rejilla con su nombre
+   (como el cajón de Conversaciones). «⋯» y la etiqueta de venta son hojas desde abajo que caben siempre. El 👤 se ve (estaba
+   escondido) y abre la ficha a pantalla completa con ←. «Atrás» del teléfono cierra solo lo de arriba (fotos → ventana o panel →
+   chat). «Rápidas», «Sugerir» y «Plantilla» flotan sobre la caja: no le quitan alto al chat ni sacan la caja de la pantalla.
+5. **Cotización.** «📄 Cotización» abre la ventana de Conversaciones (`DialogoCotizacion`, la misma lógica; `js/cotizacion.js`)
+   con la API de la Zona: elegir una de las abiertas (también una ya enviada) y «Enviar el PDF», o «Crear otra» (buscar productos
+   y crear un borrador con `za_cotizar(..., nueva=True)`). «Cambiar» la abre en «Cerrar venta», que sigue siendo donde se ponen
+   descuentos, combos y envío. El panel «Cotización PDF» de la derecha ya no existe.
+6. **Enlace de pago.** Botón propio «🔗 Enlace de pago» entre las herramientas de la caja (`js/enlace_pago.js`), encendido cuando
+   el cliente tiene una cotización. Llama a `za_enlace_de_pago` y muestra lo que falta de la ficha (con «Completar los datos») o
+   el enlace con «Copiar» y «Enviar al cliente» (`za_enviar_pago` con la forma «web»). Salió de «Cerrar venta».
+7. **La barra «WhatsApp oficial · ventana abierta hasta…».** Era un `<details>` cuyo `<summary>` plegaba el chat. Ahora lo del
+   oficial es una sección siempre abierta con un rótulo fino (como el de los días). Por dónde sale y la ventana se dicen UNA
+   vez, en chico, bajo el nombre («Sale por el oficial · Ventana abierta · cierra…» o «Sale por el QR»); «Enviar» dice solo
+   «Enviar» (el lector de pantalla sigue oyendo por dónde sale).
+8. **Panel derecho modular.** Un solo panel a la vez (ficha, «🚚 Envío», «Foto» o «Cerrar venta») con su borde que se arrastra
+   (`ZaSeparadorLado` en `separador.js`: 320 a 640 px, teclado, doble clic, preferencia `za_ancho_lado`); la ficha recuerda si
+   quedó abierta (`za_ficha_abierta`; de fábrica, abierta solo desde 1600 px). Cerrado, el chat ocupa todo el ancho.
+9. **Arriba.** Se fueron el encabezado («Zona de Ataque», el saludo), las tres cifras (repetían a los filtros; «ventanas cierran
+   hoy» y «cotizado hoy» pasaron a «Resultados»), «Nuevo cliente», «Ráfaga» (`oculta: true` en `funciones.js`: sus métodos del
+   servidor y sus componentes siguen) y «Pausar la Zona» (solo en CRM › Configuración › Zona de Ataque › Ajustes; el aviso de
+   pausa con «Reanudar» para Gerencia se queda). «Clientes · Resultados · Entregas» van UNA vez por tamaño: sobre la lista en la
+   computadora y en la barra de abajo en el celular.
+10. **Etiqueta de venta.** Una pastilla en la cabecera: se ve siempre; un toque abre sus opciones (un menú chico que se
+    desplaza; en el celular, una hoja) y otro la pone. Salió de «⋯».
+11. **Lo que no pidió.** «Citar» es un ícono al lado de la burbuja (no un renglón por mensaje) y «Mandar comprobante a Caja» un
+    enlace corto; la fila de tonos repetida dentro de «Sugerir» ya no se ve; y un fallo real: un mensaje que entraba tarde con la
+    hora de otro día repetía la clave del separador de día y dejaba el chat en «Cargando…» (`elementosDelHilo`, compartido con
+    Conversaciones).
+
+**Pruebas** (`tests/test_zona20_navegador.py`): la foto en el visor, el chat siempre abierto, el panel que se arrastra y se
+cierra, lo que ya no está arriba, las pestañas una vez por tamaño, la etiqueta en un toque, el enlace de pago, la cotización en
+la ventana de Conversaciones, el día repetido y **las medidas** (lista de mensajes ≥ 55 % del alto útil a 1440 × 900, 1366 × 768
+y 1366 × 768 con zoom 125 % y 150 %; ≥ 540 px a 390 × 844, ≥ 440 px a 360 × 740, ≥ 200 px a 390 × 508; caja vacía ≤ 130 px).
+
+**Lo que quedó fuera:** «Cerrar venta» conserva su armador de cotización (es donde van el descuento con tope, los combos y el
+envío); la entrada normal para cotizar es ahora la ventana. La persona de la Zona ya no pausa desde la pantalla (lo pidió el
+dueño): pausa Gerencia en Ajustes.
+

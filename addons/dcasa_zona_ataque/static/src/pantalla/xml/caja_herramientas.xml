@@ -6,7 +6,8 @@
         <div class="o_za_ch" t-ref="raiz" t-att-class="{ o_nota: esNota }">
             <!-- La fila de chips del boceto: ⚡ Rápidas · ✨ Sugerir · 📄 Cotización PDF · 🖼 Foto · 🚚 Envío (y «Plantilla» si va).
                  Adjuntar y «Nota interna» viven en el «+» de la caja. -->
-            <div t-if="!esNota and !props.compacta" class="o_za_ch_barra o_za_ch_chips" role="toolbar" aria-label="Herramientas para escribirle al cliente">
+            <div t-if="!esNota and !props.compacta" class="o_za_ch_barra o_za_ch_chips" t-att-class="{ o_cajon_abierto: props.cajon }" role="toolbar"
+                 aria-label="Herramientas para escribirle al cliente" t-on-click="alUsar">
                 <button type="button" class="o_za_ch_boton o_za_ch_rapidas" t-att-class="{ o_activa: hayRapidas }" t-att-disabled="!props.puedeEscribir"
                         t-att-aria-expanded="hayRapidas ? 'true' : 'false'" title="Respuestas rápidas (o escribe / en la caja)" t-on-click="alternarRapidas">
                     <span class="o_za_ch_emoji" aria-hidden="true">⚡</span> <span>Rápidas</span>
@@ -16,7 +17,7 @@
                         t-att-disabled="!props.puedeEscribir" t-att-aria-expanded="props.herramienta === 'cotizacion' ? 'true' : 'false'"
                         t-att-title="hayCotizacion ? 'Elegir qué cotización mandar en PDF (o armar una nueva)' : 'Este cliente no tiene cotizaciones abiertas: arma una nueva'"
                         t-on-click="abrirCotizacion">
-                    <span class="o_za_ch_emoji" aria-hidden="true">📄</span> <span>Cotización PDF</span>
+                    <span class="o_za_ch_emoji" aria-hidden="true">📄</span> <span>Cotización<span class="o_za_ch_pdf"> PDF</span></span>
                 </button>
                 <button type="button" class="o_za_ch_boton o_za_ch_foto" t-att-class="{ o_activa: props.herramienta === 'foto' }" t-att-disabled="!props.puedeEscribir"
                         t-att-aria-expanded="props.herramienta === 'foto' ? 'true' : 'false'" title="Mandar la foto de un producto del catálogo"
@@ -29,6 +30,13 @@
                     <span class="o_za_ch_emoji" aria-hidden="true">🚚</span> <span>Envío</span>
                     <span t-if="props.tarjeta and props.tarjeta.ubicacion_entrega === 'recibida'" class="o_za_ch_marca o_za_ch_ubic_recibida" title="Ubicación recibida">📍</span>
                     <span t-elif="props.tarjeta and props.tarjeta.ubicacion_entrega === 'pedida'" class="o_za_ch_marca o_za_ch_ubic_pedida" title="Esperando su ubicación">⏳</span>
+                </button>
+                <!-- El enlace de pago, con su propio botón (pedido del dueño, 2026-12-20): se enciende con una cotización. -->
+                <button type="button" class="o_za_ch_boton o_za_ch_pago" t-att-class="{ o_activa: props.herramienta === 'pago' }"
+                        t-att-disabled="!props.puedeEscribir or !hayCotizacion" t-att-aria-expanded="props.herramienta === 'pago' ? 'true' : 'false'"
+                        t-att-title="hayCotizacion ? 'Sacar el enlace para que el cliente pague en línea: copiarlo o mandárselo' : 'Primero arma la cotización: el enlace de pago sale de ella'"
+                        t-on-click="abrirPago">
+                    <span class="o_za_ch_emoji" aria-hidden="true">🔗</span> <span>Enlace de pago</span>
                 </button>
                 <t t-slot="extras"/>
             </div>
@@ -136,46 +144,6 @@
                 </li>
             </ul>
             <p class="o_za_ayuda">Sale con su pie: nombre, precio + ITBMS, medidas y enlace.</p>
-        </section>
-    </t>
-
-    <!-- «📄 Cotización PDF»: elegir cuál de las cotizaciones abiertas del cliente mandar (o armar una nueva). -->
-    <t t-name="dcasa_zona_ataque.PanelCotizacion">
-        <section class="o_za_herramienta o_za_panel_cotizacion" aria-labelledby="o_za_panel_cot_titulo">
-            <header class="o_za_herramienta_cabeza">
-                <h3 id="o_za_panel_cot_titulo"><span aria-hidden="true">📄</span> Cotización PDF</h3>
-                <button type="button" class="o_za_icono_boton" aria-label="Cerrar" t-on-click="props.cerrar"><i class="fa fa-times" aria-hidden="true"/></button>
-            </header>
-            <p t-if="!props.cotizaciones.length" class="o_za_ayuda o_za_cot_vacia">Este cliente no tiene cotizaciones abiertas. Arma una nueva con los productos que quiere.</p>
-            <t t-else="">
-                <p class="o_za_etiqueta" id="o_za_cot_cual">¿Cuál le mandas?</p>
-                <ul class="o_za_herramienta_lista o_za_cot_lista" role="radiogroup" aria-labelledby="o_za_cot_cual">
-                    <li t-foreach="props.cotizaciones" t-as="c" t-key="c.id">
-                        <button type="button" role="radio" class="o_za_cot_opcion" t-att-class="{ o_activa: state.elegida === c.id }"
-                                t-att-aria-checked="state.elegida === c.id ? 'true' : 'false'" t-att-data-orden="c.id" t-on-click="() => this.elegir(c)">
-                            <span class="o_za_cot_marca" aria-hidden="true"><i t-att-class="state.elegida === c.id ? 'fa fa-dot-circle-o' : 'fa fa-circle-o'"/></span>
-                            <span class="o_za_herramienta_texto">
-                                <strong><t t-esc="c.numero"/> · <t t-esc="c.total_texto"/> <small>con ITBMS</small></strong>
-                                <span class="o_za_cot_estado"><t t-esc="c.estado_nombre"/><t t-if="!c.de_la_zona"> · de <t t-esc="c.vendedora or 'otra persona'"/></t></span>
-                                <span t-if="c.productos" class="o_za_cot_productos" t-esc="c.productos"/>
-                            </span>
-                        </button>
-                        <button t-if="c.editable and props.puedeArmar" type="button" class="o_za_ch_enlace o_za_cot_cambiar" t-att-aria-label="'Cambiar la cotización ' + c.numero"
-                                t-on-click="() => this.cambiar(c)">Cambiar</button>
-                    </li>
-                </ul>
-                <label for="o_za_cot_texto" class="o_za_etiqueta">El mensaje que va con el PDF</label>
-                <textarea id="o_za_cot_texto" class="form-control o_za_cot_texto" rows="3" maxlength="1000" t-att-value="state.texto" t-on-input="alEscribir"/>
-                <p class="o_za_ayuda">Si es tu primer mensaje por el QR, sale con tu saludo delante. Sale con todos los frenos de la Zona.</p>
-                <p t-if="state.error" class="o_za_error" role="alert" t-esc="state.error"/>
-                <button type="button" class="o_za_btn o_za_primario o_za_cot_mandar" t-att-disabled="!props.puedeEscribir or !elegida or state.ocupado" t-on-click="mandar">
-                    <i t-att-class="state.ocupado ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/>
-                    Mandar <t t-if="elegida" t-esc="elegida.numero"/> en PDF
-                </button>
-            </t>
-            <button t-if="props.puedeArmar" type="button" class="o_za_btn o_za_cot_nueva" t-att-disabled="!props.puedeEscribir" t-on-click="armarNueva">
-                <i class="fa fa-plus" aria-hidden="true"/> Armar una nueva
-            </button>
         </section>
     </t>
 

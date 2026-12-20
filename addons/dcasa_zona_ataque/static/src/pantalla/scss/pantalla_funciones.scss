@@ -254,39 +254,6 @@
     .o_za_cv_pagos, .o_za_cv_facturas { display: flex; flex-wrap: wrap; gap: 6px; }
     .o_za_cv_como_pagar { margin: 10px 0 4px; }
     .o_za_cv_orden_pago { margin-top: 8px; .form-select { min-height: 44px; font-size: 1rem; } }
-    .o_za_cv_enlace {
-        margin-top: 10px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        .o_za_cv_enlace_boton { align-self: flex-start; }
-    }
-    .o_za_cv_enlace_faltan, .o_za_cv_enlace_listo {
-        border: 1px solid var(--za-linea);
-        border-left-width: 4px;
-        border-radius: var(--za-radio-chico);
-        padding: 8px 10px;
-        font-size: 0.88rem;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    }
-    .o_za_cv_enlace_faltan {
-        border-color: var(--za-falta-linea);
-        background: var(--za-falta-fondo);
-        color: var(--za-marino);
-        ul { list-style: disc; padding-left: 18px; }
-        li { margin: 2px 0; }
-        .o_za_btn { align-self: flex-start; }
-    }
-    .o_za_cv_enlace_listo {
-        border-left-color: var(--za-bien);
-        background: var(--za-superficie);
-        color: var(--za-marino);
-        .fa-check-circle { color: var(--za-bien); }
-        .o_za_cv_enlace_url { min-height: 44px; font-size: 0.85rem; }
-    }
-    .o_za_cv_enlace_acciones { display: flex; flex-wrap: wrap; gap: 6px; }
     .o_za_cv_no_disponibles { margin-top: 6px; font-size: 0.8rem; color: var(--za-falta); li { margin: 2px 0; } }
     .o_za_cv_comprobantes, .o_za_cv_esperando { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 0.88rem; }
     .o_za_cv_comprobante {
@@ -593,15 +560,6 @@
         .o_za_mr_pasos li { grid-template-columns: 6.5rem minmax(0, 1fr) 2.6rem; }
         .o_za_lote_cifras { grid-template-columns: minmax(0, 1fr); }
         .o_za_rafaga_botones { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
-    }
-}
-
-// En una pantalla de computadora que no es muy ancha, con la función del caso abierta la lista de clientes se esconde para
-// que el chat y el panel respiren (se vuelve al cerrar el panel).
-@media (min-width: 1100px) and (max-width: 1599px) {
-    .o_za:not(.o_estrecha) .o_za_cuerpo:has(.o_za_lado) {
-        grid-template-columns: minmax(0, 1fr);
-        .o_za_col_cola { display: none; }
     }
 }
 

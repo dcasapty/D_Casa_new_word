@@ -3055,3 +3055,22 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   con `'dcasa.za.caso' in self.env`. La prueba del destino Zona vive en `dcasa_zona_ataque/tests`.
 - Cambiar `crm.lead.user_id` en masa manda el correo de «te asignaron»: `mail_auto_subscribe_no_notify` y, para las
   tareas, `mail_activity_quick_update`.
+
+## Lo que enseñó «la comodidad del chat» de la Zona (2026-12-20)
+
+- **Se mide, no se opina.** Cuatro rediseños seguidos sumaron franjas (encabezado, fila de funciones, «Ver más», ayuda fija, caja
+  de tres filas) y cada uno «se veía bien» a 1440 px. La queja era de alto: 264 px de adorno arriba y 166 abajo; a 1366 × 768
+  con zoom 150 % quedaban **20 px** de chat. Ahora hay pruebas de navegador con el alto mínimo de la lista de mensajes en seis
+  tamaños: una franja nueva las rompe.
+- **El zoom del navegador es un ancho más chico.** 1366 px al 125 % son 1093 px CSS: con el corte de «celular» en 1100 la
+  laptop de la vendedora perdía la lista. El corte es 768, como en Conversaciones.
+- **Reusar el componente, no copiarlo.** `VisorImagenes` y `DialogoCotizacion` de Conversaciones solo piden un «almacén» con
+  unos pocos métodos: la Zona les pasa un adaptador con su propia API. Sus estilos cuelgan de `.o_dcj`: se envuelven en un
+  `<div class="o_dcj o_za_dcj">` con `display: contents`.
+- **`min(…vh, …px)` en SCSS:** libsass lo intenta calcular y falla («Incompatible units»); se escribe `#{"min(70vh, 460px)"}`.
+  Un error de SCSS deja TODO el panel sin estilos («A css error occured…»): se ve en el log como `Internal Error`.
+- **`?download=true` en un `href`** descarga; la misma URL en un `<img>` se ve. Para abrir a la vista: `/web/content/<id>` a secas.
+- **Para iterar la pantalla sin reinstalar:** una prueba `HttpCase` que deja el servidor vivo y corre guiones de Playwright a
+  pedido (`test_zona20_navegador.TestZona20EnVivo`, con `ZONA20_VIVO=<carpeta>`); antes de cada guion borra los paquetes de
+  assets para que tome los archivos nuevos.
+

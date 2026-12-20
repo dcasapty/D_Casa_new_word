@@ -160,7 +160,9 @@
         <li class="o_za_item">
             <button type="button" class="o_za_tarjeta" t-on-click="abrir" t-att-data-caso="caso.id"
                     t-att-class="{ o_abierta: props.abierta, o_contesto: caso.espera_respuesta, o_nueva: props.nuevo }"
-                    t-att-aria-current="props.abierta ? 'true' : null">
+                    t-att-aria-current="props.abierta ? 'true' : null" t-att-title="za.listaCompacta ? caso.cliente.nombre : null">
+                <!-- Solo con la lista reducida a una tira (pantalla angosta con un cliente abierto): las iniciales. -->
+                <span class="o_za_tarjeta_avatar" aria-hidden="true" t-esc="iniciales"/>
                 <span class="o_za_tarjeta_cabeza">
                     <span class="o_za_cliente" t-esc="caso.cliente.nombre"/>
                     <span t-if="caso.temperatura" class="o_za_temp" t-attf-class="o_za_t{{ caso.temperatura }}" t-esc="caso.temperatura_nombre"/>
