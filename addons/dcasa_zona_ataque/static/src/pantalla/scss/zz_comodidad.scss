@@ -514,3 +514,6 @@
 @media (min-width: 768px) and (max-width: 991.98px) {
     body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za .o_za_caja { padding-right: 84px; }
 }
+
+// La pista de la caja nunca se parte en dos renglones (si no cabe, se corta con «…»).
+.o_za .o_za_caja .o_za_texto::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
