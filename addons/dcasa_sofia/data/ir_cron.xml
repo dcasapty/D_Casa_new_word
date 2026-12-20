@@ -33,4 +33,15 @@
         <field name="interval_type">minutes</field>
         <field name="active" eval="True"/>
     </record>
+    <!-- «Asignar en bloque» (2026-12-20): sigue en segundo plano lo que Gerencia aprobó y no cupo en la primera vuelta.
+         Lo despierta la aprobación; cada 30 minutos solo mira si quedó algo a medias (si no hay nada, no hace nada). -->
+    <record id="ir_cron_sofia_asignar_bloque" model="ir.cron">
+        <field name="name">Sofía: asignar en bloque (sigue en segundo plano)</field>
+        <field name="model_id" ref="model_dcasa_sofia"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_asignar_en_bloque()</field>
+        <field name="interval_number">30</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

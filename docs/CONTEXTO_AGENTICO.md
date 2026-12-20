@@ -3027,3 +3027,18 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   `self.env(su=False)`; con el `sudo` cualquiera vería «Recibido en bodega».
 - **Comprobantes por caso**, no «los últimos N del sistema» filtrados en el navegador: con más de N, lo viejo
   desaparece sin error.
+
+## Lo que enseñó «asignar en bloque» de Sofía (2026-12-20)
+
+- **Una herramienta de Brian puede simular directo y aplicar solo con visto bueno** sin ser `sensible`: nivel
+  `construccion` y `_pide_confirmacion` devuelve `confirmar` para ESA herramienta; su `_verificar_<nombre>` corta antes
+  de dejarla por confirmar si el destino no sirve, y `_resumir_<nombre>` pone la simulación en la tarjeta. Al
+  sobrescribir `armar_pregunta` (de `brian.politica`) va `@api.private`: sin él quedaría público por RPC.
+- **Miles de filas no caben en una petición** (Telegram reintenta un webhook lento): la primera vuelta al aprobar y el
+  resto por un cron que se dispara con `_trigger()`, con el trabajo en un `ir.config_parameter` (desde qué id, hasta qué
+  id, el resumen) y COMMIT entre lotes. Recorrer por `id > desde_id` y no por «las pendientes»: lo que no se toca sigue
+  pendiente y volvería a salir en cada lote.
+- **`dcasa_sofia` no depende de Brian ni de la Zona**: «¿es IA?» con `getattr(usuario, '_brian_es_agente')` y la Zona
+  con `'dcasa.za.caso' in self.env`. La prueba del destino Zona vive en `dcasa_zona_ataque/tests`.
+- Cambiar `crm.lead.user_id` en masa manda el correo de «te asignaron»: `mail_auto_subscribe_no_notify` y, para las
+  tareas, `mail_activity_quick_update`.

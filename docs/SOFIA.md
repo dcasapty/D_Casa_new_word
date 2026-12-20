@@ -192,6 +192,39 @@ caminos.
   sería insistir dos veces. Cuando contesta por ahí, es una conversación como cualquiera. Tampoco lo propone encima del
   seguimiento automático de Juan ni cuando ya se le escribió las veces del tope (ver «Sin insistir»).
 
+## Asignar en bloque (pedido del dueño, 2026-12-20)
+
+Para vaciar de una vez las propuestas de «Darle una vendedora», «Poner a su vendedora en la oportunidad» y «Llamarlo»
+(había más de 6 mil pendientes). Se pide a **Brian** (`asignar_vendedora_en_bloque`, también por el MCP); la regla vive
+en `models/bloque.py`.
+
+* **Su vendedora de siempre**, en este orden: quien atiende su conversación, la de su última cotización o pedido (no
+  cancelado), la de su oportunidad. Solo cuenta una persona del equipo de ventas activa (interna, no archivada, ni del
+  portal, ni un asistente de IA, ni Juan). Se queda con ella siempre.
+* **Sin vendedora** («huérfanos»): a donde diga quien aprueba con `destino`. De fábrica **la Zona de Ataque**: se le
+  abre su caso (`dcasa.za.caso._abrir`, entra «por Gerencia», motivo «Nadie le dio seguimiento»; si ya tenía uno
+  abierto, ese) y la oportunidad no cambia de vendedora. O **una vendedora** puntual (su nombre o su número de usuario:
+  persona interna activa que no sea un asistente de IA). Si la Zona no está instalada o no tiene a nadie trabajando, o
+  el nombre no es de una sola persona, **no se hace nada** y se dice por qué.
+* **No se toca** (y se lista con su porqué, hasta 30): oportunidad cerrada o sin oportunidad, ficha de alguien del
+  equipo, quien pidió que no lo contacten (al llamarlo o al pasarlo a la Zona), «asignar/sincronizar» a la que alguien
+  ya le cambió la vendedora, y lo **dudoso**: su chat y su última cotización dicen dos vendedoras distintas (o, sin
+  vendedora en el chat, la cotización y la oportunidad). Que la oportunidad diga otra cosa que el chat no es dudoso: es
+  lo que «Poner a su vendedora» corrige.
+* **Qué cambia** (con los permisos de quien aprueba): la oportunidad pasa a la vendedora (nota en su historial, sin
+  correo de «te asignaron»); lo demás pendiente de esa oportunidad pasa a ella (como «Aprobar»); en «Llamarlo», la
+  tarea de llamada queda para ella (si ya había una, se le pasa; si no, se crea). El chat solo si está con una persona
+  y nadie lo atiende (o quien lo atendía ya no está); el que lleva Juan no se toca. La propuesta queda aprobada con
+  «En bloque: …».
+* **Primero simula** (`confirmar=false`, de fábrica): dice lo mismo que hará y no cambia nada. Con `confirmar=true`
+  queda **por confirmar** con la simulación en la tarjeta y lo aprueba una persona (panel o Telegram). Solo Gerencia;
+  un asistente de IA ni la ve, y Sofía tampoco deja aplicarla a un usuario de IA.
+* **Miles**: lotes de 200, cada propuesta en su savepoint (una que falla no frena a las demás), sin consultas por
+  cliente (la última cotización de todos en una sola consulta). Al aprobar corre el primer lote; el resto lo sigue el
+  cron «Sofía: asignar en bloque» (de a 90 s, confirmando entre lotes), solo con lo que estaba pendiente al aprobar. Una
+  sola a la vez; la simulación dice cómo va (`en_segundo_plano` / `ultimo_trabajo`). El progreso vive en el parámetro
+  `dcasa_sofia.asignar_bloque_trabajo` (borrarlo detiene lo que falta). Respeta el candado de la revisión de Sofía.
+
 ## Lo que no hace (y por qué)
 
 * **No toca el proceso de Juan.** Revisar no escribe en conversaciones ni en oportunidades. No se mete con un cliente que
@@ -292,7 +325,8 @@ plantillas nuevas al actualizar), y en el navegador revisar, descartar y abrir e
 chat con el mensaje escrito (`test_sofia_navegador.py`). La pantalla (`test_sofia_pantalla.py`): lo urgente arriba y
 en azul, el filtro por tipo y por vendedora con conteos que cuadran, «Todo al día», «Listo por aquí» con «Ver todo»,
 que no salte al aprobar o descartar, y el scroll con la rueda (computadora) y con el dedo (celular) mandados por el
-protocolo de Chrome, con los filtros a la vista.
+protocolo de Chrome, con los filtros a la vista. Asignar en bloque: `test_sofia_bloque.py` (y su herramienta en
+`dcasa_brian/tests/test_sofia_bloque_brian.py`; el destino Zona en `dcasa_zona_ataque/tests/test_sofia_bloque_zona.py`).
 
 ## Siguientes etapas (ideas, sin hacer)
 

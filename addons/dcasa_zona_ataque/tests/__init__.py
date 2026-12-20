@@ -108,3 +108,4 @@ from . import test_cola_filtros
 from . import test_guardia_persona
 from . import test_envio_ubicacion
 from . import test_envio_ubicacion_navegador
+from . import test_sofia_bloque_zona
