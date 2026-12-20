@@ -110,17 +110,27 @@ class TestLaMarcaDeResultados(TransactionCase):
                         razon, 4.5,
                         f'{etiqueta}: {letra} {colores[letra]} sobre {fondo} {colores[fondo]} = {razon:.2f}')
 
-    def test_la_noche_es_azul_medianoche_poco_saturado(self):
-        """El fondo de noche es azul pero apagado: la saturación (HSL) queda por debajo de 40 %."""
+    def test_la_noche_es_el_gris_de_odoo_no_azul_marino(self):
+        """De noche el fondo y las tarjetas son los MISMOS grises que el resto del panel (CRM, listas, Conversaciones:
+        ``dcasa_interfaz/static/src/oscuro/tokens.dark.scss``), neutros, sin tinte marino. El dueño, 2026-12-20:
+        «el azul oscuro lo detesto, es el gris, de forma nativa… que todo tenga una misma estética»."""
         oscuro = paleta(True)
+        with file_open('dcasa_interfaz/static/src/oscuro/tokens.dark.scss') as archivo:
+            dc = dict(re.findall(r'--dc-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})\s*;', archivo.read()))
+        iguales = {'fondo': 'niebla', 'superficie': 'blanco', 'nieve': 'nieve', 'perla': 'perla', 'linea': 'linea',
+                   'linea-fuerte': 'linea-fuerte', 'tinta': 'tinta', 'tinta-2': 'tinta-2'}
+        self.assertTrue({'fondo', 'superficie', 'nieve', 'perla'} <= set(oscuro))
+        for nombre, token in iguales.items():
+            if nombre in oscuro:
+                self.assertEqual(oscuro[nombre].upper(), dc[token].upper(),
+                                 f'--zr-{nombre} de noche debe ser el gris de Odoo --dc-{token}')
         for nombre in ('fondo', 'superficie', 'nieve', 'perla'):
             canales = [int(oscuro[nombre][i:i + 2], 16) / 255 for i in (1, 3, 5)]
             mayor, menor = max(canales), min(canales)
             luz = (mayor + menor) / 2
             saturacion = 0 if mayor == menor else (mayor - menor) / (1 - abs(2 * luz - 1))
-            self.assertLess(saturacion, 0.40, f'--zr-{nombre} {oscuro[nombre]} está muy saturado')
+            self.assertLess(saturacion, 0.15, f'--zr-{nombre} {oscuro[nombre]} tiene tinte de color: debe ser gris')
             self.assertLess(luz, 0.25, f'--zr-{nombre} {oscuro[nombre]} no es de noche')
-            self.assertGreater(canales[2], canales[0], f'--zr-{nombre} {oscuro[nombre]} no tiene tono azul')
 
     def test_la_hoja_clara_trae_la_regla_fuerte_de_scroll_y_la_de_noche_va_en_su_paquete(self):
         scss = sin_comentarios(leer(CLARA))

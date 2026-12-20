@@ -99,12 +99,14 @@
     &:hover:not([disabled]) { background: var(--dc-mal-fondo); }
 }
 
-// Marino con amarillo (necesita atención, espera urgente) y marino con blanco (socio, dato sensible): gris con borde.
+// Marino con amarillo (necesita atención, espera urgente): de noche, el azul de la marca (el amarillo solo va sobre azul;
+// 5.9:1). Marino con blanco (socio, dato sensible): la cabeza gris con borde. Nada de azul marino de fondo (el dueño,
+// 2026-12-20: «el azul oscuro lo detesto, es el gris»).
 .o_dcj .o_dcj_estado.o_dcj_estado_atencion,
-.o_dcj .o_dcj_fila .o_dcj_espera.o_urgente,
+.o_dcj .o_dcj_fila .o_dcj_espera.o_urgente { background: #1340B1; box-shadow: none; }
 .o_dcj .o_dcj_insignia_socio,
 .o_dcj .o_dcj_sensible,
-.o_dcasa_sensible { background: #1A2440; box-shadow: inset 0 0 0 1px #33426B; }
+.o_dcasa_sensible { background: var(--dc-cabeza); color: var(--dc-en-cabeza); box-shadow: inset 0 0 0 1px var(--dc-linea-fuerte); }
 
 // Títulos puestos en marino a mano.
 .o_dcj_p .o_dcj_p_tasas h2,

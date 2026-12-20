@@ -4,7 +4,7 @@
 // parecer igual, con el mismo estilo y características que las conversaciones normales, solamente que se verá distinto
 // porque tiene funciones extra». Ver docs/AUDITORIA_ZONA_VISUAL.md.
 //
-// Cómo: la Zona deja su paleta propia (el hueso cálido de día y el azul medianoche de noche de `comun/za_marca*.scss`) y
+// Cómo: la Zona deja su paleta propia (el hueso cálido de día y los grises de noche de `comun/za_marca*.scss`) y
 // sus variables `--za-*` pasan a ser los MISMOS tokens `--dc-*` que usa Conversaciones (dcasa_interfaz/scss/tokens.scss
 // y, de noche, oscuro/tokens.dark.scss). Así el modo claro y el oscuro siguen al tema de Odoo exactamente igual que en
 // Conversaciones, sin una noche aparte. Los nombres que solo existen de noche (rellenos, fondos de aviso…) van en

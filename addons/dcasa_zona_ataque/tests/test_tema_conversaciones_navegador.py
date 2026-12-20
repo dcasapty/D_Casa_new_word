@@ -45,7 +45,7 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
             // Se abre con «Míos» prendido (pedido del dueño): así se ve el elegido.
             await esperar(() => document.querySelector('.o_za_chips .o_za_chip.o_activa[data-filtro=mios]'), 'Míos prendido');
             await pausa(600);   // que terminen las transiciones de color (180 ms) del filtro elegido
-            // El fondo y las superficies son los de Conversaciones (los `--dc-*`), no el hueso ni el azul medianoche.
+            // El fondo y las superficies son los de Conversaciones (los `--dc-*`), no el hueso.
             igual(fondo('.o_za'), token('--dc-niebla'), 'El fondo de la Zona');
             igual(fondo('.o_za_col_cola'), token('--dc-blanco'), 'La lista');
             igual(fondo('.o_za_encabezado'), token('--dc-blanco'), 'El encabezado');
