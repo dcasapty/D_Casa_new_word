@@ -51,7 +51,9 @@ export const FUNCIONES_CONOCIDAS = [
         metodos: ["za_rafaga_siguiente", "za_rafaga_enviar", "za_rafaga_saltar", "za_rafaga_terminar"],
     },
     {
-        id: "lote", etiqueta: "Lote de hoy", corta: "Lote", icono: "fa-list-ol", lugar: "barra", orden: 30, nav: 3, panel: "ancho",
+        // En el celular la barra de abajo lleva solo Clientes · Resultados · Entregas (dueño, 2026-12-20): el lote se abre
+        // desde su aviso arriba de la lista (``o_za_lote_arriba``), por eso ``nav: false``.
+        id: "lote", etiqueta: "Lote de hoy", corta: "Lote", icono: "fa-list-ol", lugar: "barra", orden: 30, nav: false, panel: "ancho",
         metodos: [
             "za_lote_actual", "za_lote_armar", "za_lote_vista_previa", "za_lote_quitar", "za_lote_descartar",
             "za_lote_aprobar", "za_lote_resultados",

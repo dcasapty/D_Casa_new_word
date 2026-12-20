@@ -236,7 +236,8 @@ class TestLaComodidadDelChat(Zona20Case):
             }
             // «Clientes · Resultados» UNA sola vez, sobre la lista.
             const pestanas = [...document.querySelectorAll('.o_za_pestana')].map(texto);
-            if (pestanas.join('|') !== 'Clientes|Resultados') { throw new Error('Las pestañas: ' + pestanas.join('|')); }
+            // «Entregas» sale solo con los choferes instalados; las tres, una sola vez.
+            if (pestanas.filter((p) => p !== 'Entregas').join('|') !== 'Clientes|Resultados' || pestanas.filter((p) => p === 'Entregas').length > 1) { throw new Error('Las pestañas: ' + pestanas.join('|')); }
             if (document.querySelectorAll('.o_za_barra').length !== 1 || !document.querySelector('.o_za_col_cola > .o_za_barra')) { throw new Error('La fila de pestañas va una vez, sobre la lista'); }
             const veces = (palabra) => [...document.querySelectorAll('.o_za button, .o_za a')].filter((b) => visible(b) && texto(b) === palabra).length;
             if (veces('Clientes') !== 1 || veces('Resultados') !== 1 || document.querySelector('.o_za_nav_inferior')) { throw new Error('Una sola vez en la computadora: Clientes ' + veces('Clientes') + ', Resultados ' + veces('Resultados')); }
@@ -337,7 +338,7 @@ class TestLaComodidadDelChat(Zona20Case):
     def test_enlace_de_pago_es_un_boton_propio_de_la_caja(self):
         sin = self.caso_con_chat('Sara Sin Cotizar')
         falta = self.caso_con_chat('Rosa Enlace')
-        self.cotizada(falta).sudo().carrier_id = False   # a domicilio: también pide la dirección
+        self.cotizada(falta).sudo().write({'carrier_id': False, 'dcasa_za_a_domicilio': True})   # a domicilio: pide la dirección
         completa = self.caso_con_chat('Rosa Completa')
         self.completar(completa)
         orden = self.cotizada(completa)
@@ -548,7 +549,7 @@ class TestElChatOcupaLaPantalla(Zona20Case):
             const nav = await esperar(() => document.querySelector('.o_za_nav_inferior'), 'la barra de abajo');
             const items = [...nav.querySelectorAll('.o_za_nav_item')].map(texto).join('|');
             // («Lote» sale solo con el envío masivo encendido, como en estas pruebas.)
-            if (/Ráfaga|Nuevo/.test(items) || !items.startsWith('Clientes') || !items.endsWith('Resultados')) { throw new Error('La barra de abajo: ' + items); }
+            if (items.replace('|Entregas', '') !== 'Clientes|Resultados') { throw new Error('La barra de abajo: ' + items); }
             // «Clientes · Resultados» UNA sola vez en el celular: solo la barra de abajo (sin pestañas arriba).
             if (document.querySelector('.o_za_barra, .o_za_pestana')) { throw new Error('En el celular no hay pestañas arriba'); }
             const veces = (palabra) => [...document.querySelectorAll('.o_za button, .o_za a')].filter((b) => visible(b) && texto(b) === palabra).length;

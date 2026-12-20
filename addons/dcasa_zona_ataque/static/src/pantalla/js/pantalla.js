@@ -150,7 +150,7 @@ export class ZaNavInferior extends Component {
             },
         };
         const otras = za.funciones
-            .filter((f) => f.lugar === "barra" || f.lugar === "pestana")
+            .filter((f) => (f.lugar === "barra" || f.lugar === "pestana") && f.nav !== false)
             .map((f) => ({
                 id: f.id, etiqueta: f.corta || f.etiqueta, icono: f.icono, nav: f.nav ?? 5 + (f.orden || 0) / 100,
                 activo: f.lugar === "pestana" ? za.pestana === f.id && !za.panel : za.panel === f.id,

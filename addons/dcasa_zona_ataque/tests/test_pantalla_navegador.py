@@ -1028,7 +1028,8 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             if (document.querySelector('.o_za_barra')) { throw new Error('En el celular no hay pestañas arriba: solo la barra de abajo'); }
             const items = [...nav.querySelectorAll('.o_za_nav_item')];
             // Sin «Ráfaga» ni «Nuevo» (pedido del dueño, 2026-12-20).
-            if (items.map(texto).join(',') !== 'Clientes,Lote,Resultados') { throw new Error('La barra: ' + items.map(texto).join(',')); }
+            // Solo Clientes · Resultados (· Entregas si están los choferes): «Lote» se abre desde su aviso (dueño, 2026-12-20).
+            if (items.map(texto).filter((t) => t !== 'Entregas').join(',') !== 'Clientes,Resultados') { throw new Error('La barra: ' + items.map(texto).join(',')); }
             for (const item of items) {
                 const b = item.getBoundingClientRect();
                 if (b.height < 43.5 || b.width < 43.5) { throw new Error('Tocable chico: ' + texto(item) + ' ' + b.width + 'x' + b.height); }
@@ -1043,14 +1044,8 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             const tops = new Set([...fila.querySelectorAll('.o_za_chip')].map((f) => Math.round(f.getBoundingClientRect().top)));
             if (tops.size !== 1) { throw new Error('Los filtros no están en una fila'); }
             sinScrollDeLado('la lista con la barra inferior');
-            // «Lote» abre a pantalla completa; Resultados es una pestaña; Clientes regresa
+            // Resultados es una pestaña; Clientes regresa («Lote» ya no va en la barra de abajo: se abre desde su aviso)
             items[1].click();
-            const panel = await esperar(() => document.querySelector('.o_za_panel_funcion'), 'el panel del lote');
-            if (panel.getBoundingClientRect().width < window.innerWidth - 2) { throw new Error('El lote debía ocupar toda la pantalla'); }
-            sinScrollDeLado('el lote');
-            document.querySelector('.o_za_panel_cerrar').click();
-            await esperar(() => !document.querySelector('.o_za_panel_funcion'), 'que se cierre');
-            items[2].click();
             await esperar(() => document.querySelector('.o_za_pestana_cuerpo') && document.querySelector('.o_za_nav_item[data-nav=resultados].o_activa'), 'la pestaña de resultados');
             sinScrollDeLado('resultados');
             document.querySelector('.o_za_nav_item[data-nav=clientes]').click();
