@@ -43,14 +43,16 @@ from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.exceptions import AccessError, UserError
 from odoo.modules import module as modulo_odoo
 from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
-from odoo.tools import SQL
+from odoo.tools import SQL, str2bool
 
+from .ajustes import PARAM_BLOQUE_IA
 from .motor import CANDADO
 from .panel import GRUPO_GERENCIA, GRUPO_VENDEDORA
 
 _logger = logging.getLogger(__name__)
 
 TIPOS_BLOQUE = ('asignar', 'sincronizar', 'llamar')
+ACUMULADOS = 'acumulados'   # los que nadie siguió (``bloque_acumulados.py``): se pide aparte, nunca de fábrica
 ZONA = 'zona'
 LOTE = 200                   # propuestas por vuelta (y la primera vuelta, la que corre al aprobar)
 MAX_EN_LISTA = 30            # cuántos casos «no se pudo decidir» se listan con su porqué
@@ -80,12 +82,30 @@ class SofiaBloque(models.AbstractModel):
         return bool(es_agente and es_agente())
 
     @api.model
+    def _bloque_es_juan(self, usuario):
+        return usuario.sudo() == self.env.ref('dcasa_conversaciones.user_juan', raise_if_not_found=False)
+
+    @api.model
+    def _bloque_ia_permitida(self):
+        """«Los asistentes de IA de Gerencia pueden aplicar la asignación en bloque» (Ajustes de Juan › Sofía;
+        encendido de fábrica por decisión del dueño, 2026-12-20: «Duet necesita todos los permisos para poder
+        asignarlos»)."""
+        valor = self.env['ir.config_parameter'].sudo().get_param(PARAM_BLOQUE_IA)
+        return str2bool(valor or 'True', default=True)
+
+    @api.model
     def _bloque_exigir_gerencia(self, aplicar=False):
-        if not self.env.user.has_group(GRUPO_GERENCIA):
+        """Solo Gerencia. Juan (el asistente de los clientes), nunca. Aplicar: una persona de Gerencia o, con el
+        interruptor encendido, un asistente de IA que tenga Gerencia de ventas (queda auditado en Brian y deja su
+        resumen en el chat interno con su nombre)."""
+        usuario = self.env.user
+        if self._bloque_es_juan(usuario):
+            raise AccessError(self.env._('Juan no asigna en bloque: es de Gerencia.'))
+        if not usuario.has_group(GRUPO_GERENCIA):
             raise AccessError(self.env._('Asignar en bloque es de Gerencia.'))
-        if aplicar and self._bloque_es_ia(self.env.user):
+        if aplicar and self._bloque_es_ia(usuario) and not self._bloque_ia_permitida():
             raise AccessError(self.env._('Un asistente de IA no aplica la asignación en bloque: la aprueba una '
-                                         'persona de Gerencia.'))
+                                         'persona de Gerencia (o Gerencia lo permite en Ajustes de Juan › Sofía).'))
 
     @api.model
     def _bloque_vendedoras(self):
@@ -300,19 +320,26 @@ class SofiaBloque(models.AbstractModel):
         tenía uno abierto, se usa ese. ``dcasa_zona_ataque`` no es dependencia: quien llama ya comprobó que está."""
         lead = p.lead_id.sudo()
         convs = (p.conversacion_id | lead.dcasa_conversacion_ids).sudo()
-        oficial = convs.filtered(lambda c: c.canal == 'whatsapp_cloud').sorted(
-            lambda c: c.ultimo_mensaje_cliente or c.create_date, reverse=True)[:1]
-        partner = p.partner_id or lead.partner_id or convs.partner_id[:1]
+        caso = self._bloque_abrir_caso(
+            lead, convs, p.partner_id or lead.partner_id or convs.partner_id[:1],
+            self.env._('Asignar en bloque: no tenía vendedora; lo pasó %s.', self.env.user.name))
+        return self.env._('En bloque: no tenía vendedora; pasó a la Zona de Ataque (caso %s).', caso.id)
+
+    @api.model
+    def _bloque_abrir_caso(self, lead, convs, partner, texto, persona=None):
+        """El caso de la Zona de ese cliente (``dcasa.za.caso._abrir``: no duplica), «por Gerencia» y con el motivo
+        «Nadie le dio seguimiento». ``persona``: la persona de la Zona que lo lleva; sin ella, le toca a quien diga
+        el turno de la Zona."""
         if not partner:
             raise UserError(self.env._('No tiene ficha de cliente.'))
+        oficial = convs.filtered(lambda c: c.canal == 'whatsapp_cloud').sorted(
+            lambda c: c.ultimo_mensaje_cliente or c.create_date, reverse=True)[:1]
         desde = False
         if oficial and oficial.ultimo_mensaje_cliente:
             desde = oficial.ultimo_mensaje_cliente + Q.VENTANA_24H
-        caso = self.env['dcasa.za.caso']._abrir(
-            partner, 'sin_seguimiento', lead=lead, oficial=oficial or None,
-            texto=self.env._('Asignar en bloque: no tenía vendedora; lo pasó %s.', self.env.user.name),
-            desde=desde, ingreso_por='gerencia', origen='sofia', usuario=self.env.user, canal='sofia')
-        return self.env._('En bloque: no tenía vendedora; pasó a la Zona de Ataque (caso %s).', caso.id)
+        return self.env['dcasa.za.caso']._abrir(
+            partner, 'sin_seguimiento', lead=lead, oficial=oficial or None, texto=texto, desde=desde,
+            ingreso_por='gerencia', origen='sofia', usuario=self.env.user, canal='sofia', persona=persona)
 
     # ------------------------------------------------------------------
     # La vuelta
@@ -348,9 +375,14 @@ class SofiaBloque(models.AbstractModel):
     @api.model
     def _bloque_contexto(self, destino=None, dudosos=False):
         elegido, problema = self._bloque_destino(destino)
+        usuario = elegido['usuario']
+        # La persona elegida trabaja la Zona (Hillary): los acumulados entran como caso suyo (``bloque_acumulados``).
+        en_la_zona = bool(usuario and 'dcasa.za.caso' in self.env
+                          and usuario in self.env['res.users']._za_personas())
         return {'vendedoras': self._bloque_vendedoras(),
                 'equipo': set(self.env['res.partner']._dcasa_contactos_del_equipo().commercial_partner_id.ids),
-                'destino': elegido, 'problema': problema, 'dudosos_al_destino': bool(dudosos)}
+                'destino': elegido, 'problema': problema, 'dudosos_al_destino': bool(dudosos),
+                'destino_en_la_zona': en_la_zona}
 
     @api.model
     def _bloque_vuelta(self, tipos, desde_id, hasta_id, tope, aplicar, ctx, resumen, segundos=None):
@@ -405,10 +437,22 @@ class SofiaBloque(models.AbstractModel):
     @api.model
     def _bloque_tipos(self, tipos):
         tipos = [t for t in (tipos or TIPOS_BLOQUE) if t]
+        if ACUMULADOS in tipos:
+            if set(tipos) != {ACUMULADOS}:
+                raise UserError(self.env._('«acumulados» se pide aparte, sin los otros tipos.'))
+            return [ACUMULADOS]
         malos = [t for t in tipos if t not in TIPOS_BLOQUE]
         if malos or not tipos:
-            raise UserError(self.env._('Tipos válidos: %s.', ', '.join(TIPOS_BLOQUE)))
+            raise UserError(self.env._('Tipos válidos: %s (o «acumulados», aparte).', ', '.join(TIPOS_BLOQUE)))
         return list(dict.fromkeys(tipos))
+
+    @api.model
+    def _bloque_entrada(self, tipos, limite, aplicar):
+        """El permiso y los argumentos, antes de mirar nada. Devuelve los tipos ya revisados."""
+        self._bloque_exigir_gerencia(aplicar)
+        if limite is not None and (isinstance(limite, bool) or not isinstance(limite, int) or limite < 1):
+            raise UserError(self.env._('«limite» es un número entero mayor que cero.'))
+        return self._bloque_tipos(tipos)
 
     @api.model
     def _bloque_trabajo(self):
@@ -447,15 +491,15 @@ class SofiaBloque(models.AbstractModel):
         return salida
 
     @api.model
-    def _asignar_en_bloque(self, tipos=None, limite=None, aplicar=False, destino=None, dudosos=False):
+    def _asignar_en_bloque(self, tipos=None, limite=None, aplicar=False, destino=None, dudosos=False,
+                           dias_sin_movimiento=None):
         """Lo que llama Brian (``asignar_vendedora_en_bloque``). Sin ``aplicar``, solo simula (no escribe nada).
 
         Con ``aplicar`` corre la primera vuelta (hasta ``LOTE``) aquí mismo y deja lo demás al cron, solo con lo que
         estaba pendiente en este momento (``hasta_id``)."""
-        self._bloque_exigir_gerencia(aplicar)
-        tipos = self._bloque_tipos(tipos)
-        if limite is not None and (isinstance(limite, bool) or not isinstance(limite, int) or limite < 1):
-            raise UserError(self.env._('«limite» es un número entero mayor que cero.'))
+        tipos = self._bloque_entrada(tipos, limite, aplicar)
+        if tipos == [ACUMULADOS]:
+            return self._acum_en_bloque(limite, aplicar, destino, dias_sin_movimiento)
         Propuesta = self.env['dcasa.sofia.propuesta'].sudo()
         ctx = self._bloque_contexto(destino, dudosos)
         trabajo = self._bloque_trabajo()
@@ -558,12 +602,18 @@ class SofiaBloque(models.AbstractModel):
             return False
         resumen = trabajo.get('resumen') or self._bloque_resumen_vacio()
         Sofia = Sofia.with_context(dcasa_sofia_bloque_trabajo=trabajo)
-        desde_id, tope = Sofia._bloque_vuelta(trabajo['tipos'], trabajo.get('desde_id') or 0, trabajo['hasta_id'],
-                                              trabajo.get('tope'), True, ctx, resumen, segundos=segundos)
-        quedan = self.env['dcasa.sofia.propuesta'].sudo().search_count(
-            self._bloque_dominio(trabajo['tipos'], desde_id, trabajo['hasta_id']))
-        if tope is not None:
-            quedan = min(quedan, tope)
+        if trabajo['tipos'] == [ACUMULADOS]:
+            desde_id, tope, quedan = Sofia._acum_vuelta(
+                trabajo.get('desde_id'), trabajo['hasta_id'], trabajo.get('tope'), ctx, resumen,
+                trabajo.get('dias'), segundos=segundos)
+        else:
+            desde_id, tope = Sofia._bloque_vuelta(trabajo['tipos'], trabajo.get('desde_id') or 0,
+                                                  trabajo['hasta_id'], trabajo.get('tope'), True, ctx, resumen,
+                                                  segundos=segundos)
+            quedan = self.env['dcasa.sofia.propuesta'].sudo().search_count(
+                self._bloque_dominio(trabajo['tipos'], desde_id, trabajo['hasta_id']))
+            if tope is not None:
+                quedan = min(quedan, tope)
         trabajo.update({'desde_id': desde_id, 'tope': tope, 'resumen': resumen, 'quedan': quedan})
         if not quedan:
             trabajo['terminado'] = fields.Datetime.to_string(fields.Datetime.now())
@@ -573,4 +623,26 @@ class SofiaBloque(models.AbstractModel):
         Parametros.set_param(PARAM_TRABAJO, json.dumps(trabajo, default=str))
         if quedan:
             cron._trigger()
+        else:
+            Sofia._bloque_avisar_que_termino(trabajo, ctx)
         return True
+
+    @api.model
+    def _bloque_avisar_que_termino(self, trabajo, ctx):
+        """Lo que siguió en segundo plano terminó: el resumen final va al chat interno, con quien la aplicó (lo deja
+        la herramienta de Brian, ``_bloque_dejar_resumen``; si no está o falla, no frena nada)."""
+        Herramientas = self.env.get('brian.herramientas')
+        if Herramientas is None or not hasattr(Herramientas, '_bloque_dejar_resumen'):
+            return
+        try:
+            with self.env.cr.savepoint():
+                if trabajo['tipos'] == [ACUMULADOS]:
+                    salida = self._acum_salida(trabajo['resumen'], True, 0, ctx)
+                else:
+                    salida = self._bloque_salida(trabajo['resumen'], True, 0, ctx)
+                salida['mensaje'] = self.env._('Terminó lo que seguía en segundo plano. %s', salida['mensaje'])
+                Herramientas._bloque_dejar_resumen(salida)
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+            raise
+        except Exception:   # noqa: BLE001 — el aviso no puede tumbar el trabajo ya hecho
+            _logger.exception('Sofía: no pude dejar en el chat interno el resumen final de asignar en bloque.')

@@ -217,13 +217,55 @@ en `models/bloque.py`.
   y nadie lo atiende (o quien lo atendía ya no está); el que lleva Juan no se toca. La propuesta queda aprobada con
   «En bloque: …».
 * **Primero simula** (`confirmar=false`, de fábrica): dice lo mismo que hará y no cambia nada. Con `confirmar=true`
-  queda **por confirmar** con la simulación en la tarjeta y lo aprueba una persona (panel o Telegram). Solo Gerencia;
-  un asistente de IA ni la ve, y Sofía tampoco deja aplicarla a un usuario de IA.
+  se aplica al momento (el dueño quitó el visto bueno para este reparto el 2026-12-20) y deja el **resumen en el chat
+  interno** («#Agente de Programacion»): cuentas y vendedoras, con el nombre de quien la aplicó y sin nombres de
+  clientes. Cuando lo que siguió en segundo plano termina, deja ahí mismo el resumen final. Solo Gerencia.
+* **Asistentes de IA** (pedido del dueño, 2026-12-20: «Duet necesita todos los permisos para poder asignarlos»):
+  «Los asistentes de IA de Gerencia pueden aplicar la asignación en bloque» (Ajustes de Juan › Sofía; parámetro
+  `dcasa_sofia.bloque_ia_gerencia`, **encendido de fábrica**; solo lo cambia Gerencia y queda anotado en los ajustes).
+  Encendido: un usuario agente de Brian **con Gerencia de ventas** ve la herramienta y la aplica (queda en la bitácora
+  de Brian y el resumen del chat interno dice «(asistente de IA)»). Apagado: ni la ve, y Sofía no lo deja aplicar. El
+  agente de la Zona (Stacy) no la ve nunca; **Juan, nunca**; con los agentes pausados no aplica nada.
 * **Miles**: lotes de 200, cada propuesta en su savepoint (una que falla no frena a las demás), sin consultas por
   cliente (la última cotización de todos en una sola consulta). Al aprobar corre el primer lote; el resto lo sigue el
   cron «Sofía: asignar en bloque» (de a 90 s, confirmando entre lotes), solo con lo que estaba pendiente al aprobar. Una
   sola a la vez; la simulación dice cómo va (`en_segundo_plano` / `ultimo_trabajo`). El progreso vive en el parámetro
   `dcasa_sofia.asignar_bloque_trabajo` (borrarlo detiene lo que falta). Respeta el candado de la revisión de Sofía.
+
+### Los acumulados: los clientes que nadie siguió (`tipos=acumulados`, 2026-12-20)
+
+El dueño: «esos 6000 casos son todos estos meses que se han ido acumulando clientes y que nadie le pudo dar
+seguimiento, pero que Hillary sí les está dando». El mismo reparto alcanza a las **oportunidades**, no solo a las
+propuestas de Sofía. Se pide aparte (`tipos=acumulados`; nunca entra de fábrica ni mezclado con los otros tipos) y usa
+la misma maquinaria (simular primero, lotes de 200, cron, progreso, resumen en el chat interno). La regla vive en
+`models/bloque_acumulados.py`.
+
+* **Qué es un acumulado**: una oportunidad abierta (ni ganada, ni perdida, ni archivada) **que nació de una
+  conversación** y que nadie sigue: ni quien atiende su chat, ni la vendedora de su última cotización o pedido, ni la
+  de la oportunidad son una vendedora de verdad (equipo de ventas, interna, activa; Juan y los asistentes de IA no
+  cuentan), y que no está ni estuvo en la Zona de Ataque.
+* **Quien tiene vendedora se queda con ella**: no se le cambia nada; solo se cuenta (y por vendedora).
+* **No se tocan, contados con su porqué**: ya está en la Zona · ya pasó por la Zona (caso cerrado: no vuelve a entrar)
+  · sin ficha de cliente · alguien del equipo · «No contactar» · ya compró (una factura pagada, el «ya compró» de los
+  seguimientos de Juan) · sin celular · con movimiento en los últimos N días si se pide `tipos=acumulados:N` ·
+  repetidos por celular (un solo caso por cliente: va la oportunidad más nueva; si ese celular ya está en la Zona o
+  ya tiene vendedora en otra oportunidad, ninguna).
+* **A dónde van** (`destino`): **`zona`** (de fábrica) abre su caso en la cola, «por Gerencia», motivo «Nadie le dio
+  seguimiento», y le toca a quien diga el turno de la Zona; la oportunidad no cambia. **Una persona de la Zona**
+  (Hillary): el caso se abre a SU nombre y la oportunidad queda con ella. **Una vendedora**: la oportunidad (y el chat
+  con una persona que nadie atiende) quedan con ella, sin caso en la Zona.
+* **`limite`**: cuántos clientes van al destino como máximo (las oportunidades más nuevas primero); lo demás queda
+  para otra vuelta. Sirve para entrar de a tandas (500, luego otras 500) sin inundar la cola.
+* **Simular es rápido**: cuenta todo en una pasada con unas pocas consultas (oportunidades, chats, fichas, última
+  cotización, facturas pagadas, casos de la Zona), nada por registro; lista una muestra de 10 de los que irían y
+  hasta 30 de los que no. Al aplicar, el plan se vuelve a calcular en cada lote: lo que ya entró no se repite.
+* **Escribirles después** («enviarles mensajes de forma fácil»): no hay envío masivo nuevo. Ya en la Zona, cada caso
+  se trabaja con lo de siempre: `enviar_plantilla_oficial` (plantilla aprobada por Meta; la ventana de 24 horas de un
+  cliente viejo está cerrada) con sus frenos — «No contactar», «ya compró», botón rojo, el tope de dinero del mes y,
+  para quien nunca escribió al oficial, cotización o carrito abierto y el tope de primeros contactos del día — o
+  `escribir_al_cliente` por el WhatsApp de seguimiento con su ritmo. Un asistente de IA de Gerencia puede mandarla a
+  un caso que quedó a nombre de la persona de la Zona mientras ella no lo haya tomado (lo prueba
+  `dcasa_zona_ataque/tests/test_sofia_bloque_acumulados_zona.py`).
 
 ## Lo que no hace (y por qué)
 
@@ -326,7 +368,8 @@ chat con el mensaje escrito (`test_sofia_navegador.py`). La pantalla (`test_sofi
 en azul, el filtro por tipo y por vendedora con conteos que cuadran, «Todo al día», «Listo por aquí» con «Ver todo»,
 que no salte al aprobar o descartar, y el scroll con la rueda (computadora) y con el dedo (celular) mandados por el
 protocolo de Chrome, con los filtros a la vista. Asignar en bloque: `test_sofia_bloque.py` (y su herramienta en
-`dcasa_brian/tests/test_sofia_bloque_brian.py`; el destino Zona en `dcasa_zona_ataque/tests/test_sofia_bloque_zona.py`).
+`dcasa_brian/tests/test_sofia_bloque_brian.py`; el destino Zona en `dcasa_zona_ataque/tests/test_sofia_bloque_zona.py`;
+los acumulados en `test_sofia_bloque_acumulados.py` y `dcasa_zona_ataque/tests/test_sofia_bloque_acumulados_zona.py`).
 
 ## Siguientes etapas (ideas, sin hacer)
 
