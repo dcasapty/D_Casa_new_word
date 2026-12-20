@@ -11,3 +11,4 @@ from . import test_franja_zona  # noqa: F401
 from . import test_logistica  # noqa: F401
 from . import test_logistica_navegador  # noqa: F401
 from . import test_etapa_venta
+from . import test_a_domicilio_zona
