@@ -1,6 +1,11 @@
 """El enlace de pago de la Zona (pedido del dueño, 2026-12-19): solo con los datos completos del cliente (nombre y
 apellidos, cédula, correo, dirección exacta y celular), el cliente paga el TOTAL sin iniciar sesión ni firmar, y quien
-no es de la Zona no lo saca."""
+no es de la Zona no lo saca.
+
+2026-12-20 (el dueño: «creo que no funcionó lo de los links de pago. Tal vez porque no puse una ubicación, pero sí envió
+un abono» y «no entiendo por qué el link de pago está relacionado con el envío»): el enlace ya no depende del envío
+(solo pregunta si es envío o retiro), cobra siempre el total y nunca cae en un abono; si falta algo, lo dice y no sale
+nada (``TestElEnlaceNoDependeDelEnvio`` y ``TestElEnlaceNuncaEsUnAbono``)."""
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -13,6 +18,7 @@ from odoo.tests import HttpCase, tagged
 from ..models.enlace_pago import cedula_valida
 from .common import AHORA
 from .test_cierre_comun import CierreCase
+from .test_envio_ubicacion import EntregaCase
 from .test_pantalla_funciones_navegador import FuncionesCase
 
 
@@ -164,7 +170,7 @@ class TestEnlaceDePago(CierreCase):
 
     def test_el_sitio_y_la_tarjeta_mandan_el_mismo_enlace_validado(self):
         partner, caso, orden = self.preparar(completo=False)
-        with self.assertRaisesRegex(UserError, 'faltan datos del cliente'):
+        with self.assertRaisesRegex(UserError, 'Todavía no sale el enlace de pago'):
             self.za.za_enviar_pago(caso.id, orden.id, 'web')
         proveedor = self.env['payment.provider'].search([], limit=1)
         with patch.object(type(self.Caso), '_za_proveedor_en_linea', return_value=proveedor), \
@@ -178,6 +184,227 @@ class TestEnlaceDePago(CierreCase):
         self.assertIn('sin crear cuenta', texto)
         orden.invalidate_recordset()
         self.assertTrue(orden._has_to_be_paid())
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElEnlaceNoDependeDelEnvio(EntregaCase):
+    """Con «Envío o retiro obligatorio» ENCENDIDO (de fábrica) y un método de retiro: el enlace solo pregunta si es
+    envío o retiro. La zona, el precio del envío y el punto del mapa no lo frenan (el comprobante a Caja sí)."""
+
+    def test_a_domicilio_con_direccion_y_sin_el_punto_sale_y_cobra_el_total(self):
+        """El caso del dueño: «tal vez porque no puse una ubicación»."""
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Sin Punto', '61030071')
+        orden = self.con_envio_escrito(caso)
+        self.completar_datos(partner)
+        self.assertEqual(self.Caso._za_entrega_como_dict(orden)['falta'], 'sin_punto')
+        resultado = self.za.za_enlace_de_pago(caso.id, orden.id)
+        self.assertTrue(resultado['listo'], resultado['faltan'])
+        self.assertEqual(resultado['faltan'], [])
+        self.assertEqual((resultado['entrega'], resultado['retiro'], resultado['falta_entrega']),
+                         ('domicilio', False, False))
+        self.assertEqual(resultado['cobra'], 'total')
+        orden.invalidate_recordset()
+        self.assertEqual(resultado['total'], round(orden.amount_total, 2), 'el total CON el envío que ya tenía')
+        self.assertEqual(orden._get_prepayment_required_amount(), orden.amount_total)
+        self.assertIn('allow_payment=yes', resultado['enlace'])
+        self.assertEqual(len(resultado['avisos']), 1, resultado['avisos'])
+        self.assertIn('ubicación exacta', resultado['avisos'][0])
+        # La otra puerta no cambió: a Caja no va sin el punto.
+        self.assertTrue(self.Caso._za_falta_como_se_entrega(orden))
+
+    def test_sin_decir_si_es_envio_o_retiro_lo_pregunta_y_se_contesta_con_un_toque(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Pregunta', '61030072')
+        orden = self.sin_entrega(caso)
+        self.completar_datos(partner)
+        antes = (orden.require_payment, orden.require_signature, orden.prepayment_percent)
+        resultado = self.za.za_enlace_de_pago(caso.id, orden.id)
+        self.assertFalse(resultado['listo'])
+        self.assertIsNone(resultado['enlace'])
+        self.assertTrue(resultado['falta_entrega'])
+        self.assertEqual(resultado['entrega'], '')
+        self.assertEqual(len(resultado['faltan']), 1, resultado['faltan'])
+        self.assertIn('Falta decir si es envío o retiro', resultado['faltan'][0])
+        self.assertIn('Retira en la tienda', resultado['faltan'][0], 'dice qué hacer')
+        orden.invalidate_recordset()
+        self.assertEqual((orden.require_payment, orden.require_signature, orden.prepayment_percent), antes)
+        # «Se le lleva a domicilio»: sale sin zona ni precio del envío, y avisa que el envío no va cobrado.
+        total = orden.amount_total
+        resultado = self.za.za_enlace_de_pago(caso.id, orden.id, entrega='domicilio')
+        self.assertTrue(resultado['listo'], resultado['faltan'])
+        self.assertEqual((resultado['entrega'], resultado['falta_entrega']), ('domicilio', False))
+        orden.invalidate_recordset()
+        self.assertTrue(orden.dcasa_za_a_domicilio)
+        self.assertFalse(orden.carrier_id, 'no hizo falta un método de entrega')
+        self.assertFalse(orden.order_line.filtered(lambda linea: linea._dcasa_es_envio()), 'ni una línea de envío')
+        self.assertEqual(resultado['total'], round(total, 2), 'cobra el total de la cotización tal como está')
+        self.assertTrue(any('envío a domicilio NO va incluido' in aviso for aviso in resultado['avisos']),
+                        resultado['avisos'])
+        # Ya contestado, no lo vuelve a preguntar (p. ej. al mandarlo).
+        self.assertTrue(self.za.za_enlace_de_pago(caso.id, orden.id)['listo'])
+        self.assertTrue(self.Caso._za_falta_como_se_entrega(orden), 'a Caja sigue sin poder ir así')
+
+    def test_retira_en_la_tienda_con_un_toque_y_sin_direccion(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Retira Enlace', '61030073')
+        orden = self.sin_entrega(caso)
+        self.completar_datos(partner, street=False, city=False, street2=False)
+        resultado = self.za.za_enlace_de_pago(caso.id, orden.id, entrega='retiro')
+        self.assertTrue(resultado['listo'], resultado['faltan'])
+        self.assertEqual((resultado['entrega'], resultado['retiro']), ('retiro', True))
+        self.assertEqual(resultado['avisos'], [])
+        orden.invalidate_recordset()
+        self.assertEqual(orden.carrier_id, self.retiro)
+        self.assertEqual(orden._get_prepayment_required_amount(), orden.amount_total)
+        # Y si después dice que mejor se lo llevan: pide la dirección (no es un callejón sin salida).
+        resultado = self.za.za_enlace_de_pago(caso.id, orden.id, entrega='domicilio')
+        self.assertFalse(resultado['listo'])
+        self.assertEqual(len(resultado['faltan']), 3, resultado['faltan'])
+        self.assertTrue(all('dirección' in falta or 'casa' in falta for falta in resultado['faltan']))
+
+    def test_si_falta_todo_dice_cada_cosa(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli', '61030074')
+        partner.sudo().write({'name': 'Nayeli', 'email': False, 'phone': False})
+        orden = self.sin_entrega(caso)
+        faltan = self.za.za_enlace_de_pago(caso.id, orden.id)['faltan']
+        # nombre, cédula, correo, celular y «¿envío o retiro?» (la dirección solo se pide si es envío)
+        self.assertEqual(len(faltan), 5, faltan)
+        for trozo in ('nombre y apellidos', 'cédula', 'correo', 'celular', 'envío o retiro'):
+            self.assertEqual(len([f for f in faltan if trozo in f]), 1, (trozo, faltan))
+        faltan = self.za.za_enlace_de_pago(caso.id, orden.id, entrega='domicilio')['faltan']
+        self.assertEqual(len(faltan), 7, faltan)   # ahora, las tres partes de la dirección en vez de la pregunta
+        self.assertFalse(self.envios())
+
+    def test_entrega_que_no_existe_se_rechaza(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Rara', '61030075')
+        orden = self.sin_entrega(caso)
+        for rara in ('ferguson', 'avion', 5):
+            with self.assertRaisesRegex(UserError, '«retiro».*«domicilio»'):
+                self.za.za_enlace_de_pago(caso.id, orden.id, entrega=rara)
+        orden.invalidate_recordset()
+        self.assertFalse(orden.dcasa_za_a_domicilio)
+
+    def test_la_marca_de_a_domicilio_no_se_copia(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Copia', '61030076')
+        orden = self.sin_entrega(caso)
+        self.completar_datos(partner)
+        self.za.za_enlace_de_pago(caso.id, orden.id, entrega='domicilio')
+        self.assertFalse(orden.sudo().copy().dcasa_za_a_domicilio)
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElEnlaceNuncaEsUnAbono(EntregaCase):
+    """Lo que vio el dueño («sí envió un abono»): el enlace estaba frenado por el envío y lo único que salía era el
+    mensaje de «Abonos». Ahora el enlace cobra el total o no sale nada; el abono solo sale si se pide con «abono»."""
+
+    def sin_abonos(self):
+        textos = ' '.join((envio.get('texto') or '') for envio in self.envios())
+        self.assertNotIn('abono', textos.lower())
+        return textos
+
+    def test_con_datos_incompletos_ninguna_forma_manda_nada_ni_cae_en_el_abono(self):
+        _partner, _c, _l, caso = self.caso_de_persona('Nayeli Incompleta', '61030081')
+        orden = self.con_envio_escrito(caso)
+        antes = (orden.require_payment, orden.require_signature, orden.prepayment_percent)
+        proveedor = self.env['payment.provider'].search([], limit=1)
+        with patch.object(type(self.Caso), '_za_proveedor_en_linea', return_value=proveedor):
+            for como in ('web', 'tarjeta', 'yappy'):
+                with self.assertRaises(UserError, msg=como) as error:
+                    self.za.za_enviar_pago(caso.id, orden.id, como)
+                mensaje = str(error.exception)
+                self.assertIn('Falta la cédula del cliente', mensaje, como)
+                self.assertIn('Falta la dirección exacta', mensaje, como)
+                self.assertIn('No se le mandó nada al cliente', mensaje, como)
+                self.assertNotIn('abono', mensaje.lower(), como)
+        resultado = self.za.za_enlace_de_pago(caso.id, orden.id, enviar=True)
+        self.assertEqual((resultado['listo'], resultado['enviado'], resultado['enlace']), (False, False, None))
+        self.assertFalse(self.envios(), 'no salió nada')
+        orden.invalidate_recordset()
+        self.assertEqual((orden.require_payment, orden.require_signature, orden.prepayment_percent), antes)
+
+    def test_una_forma_apagada_no_manda_a_los_abonos(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Apagada', '61030082')
+        orden = self.con_envio_escrito(caso)
+        self.completar_datos(partner)
+        for como in ('tarjeta', 'yappy'):
+            with self.assertRaises(UserError) as error:
+                self.za.za_enviar_pago(caso.id, orden.id, como)
+            self.assertIn('no está habilitado', str(error.exception))
+            self.assertIn('«Enlace de pago»', str(error.exception))
+            self.assertNotIn('abono', str(error.exception).lower())
+        self.assertFalse(self.envios())
+
+    def test_enviar_de_una_vez_manda_el_enlace_del_total(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Completa', '61030083')
+        orden = self.con_envio_escrito(caso)
+        self.completar_datos(partner)
+        resultado = self.za.za_enlace_de_pago(caso.id, orden.id, enviar=True)
+        self.assertTrue(resultado['listo'], resultado['faltan'])
+        self.assertTrue(resultado['enviado'] or resultado['programado'], resultado)
+        texto = self.sin_abonos()
+        self.assertIn(resultado['enlace'], texto)
+        self.assertIn(f'/my/orders/{orden.id}?access_token=', resultado['enlace'])
+        orden.invalidate_recordset()
+        self.assertEqual((orden.require_payment, orden.require_signature, orden.prepayment_percent), (True, False, 1.0))
+        self.assertEqual(orden._get_prepayment_required_amount(), orden.amount_total, 'el TOTAL, con su envío')
+        self.assertEqual(resultado['total'], round(orden.amount_total, 2))
+        self.assertEqual(orden.dcasa_za_caso_id, caso)
+
+    def test_za_enviar_pago_dice_que_fue_lo_que_salio(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Tipos', '61030084')
+        orden = self.con_envio_escrito(caso)
+        self.completar_datos(partner)
+        web = self.za.za_enviar_pago(caso.id, orden.id, 'web')
+        self.assertEqual((web['tipo'], web['total']), ('enlace_total', round(orden.amount_total, 2)))
+        self.assertIn('allow_payment=yes', web['enlace'])
+        self.sin_abonos()
+        # El abono existe, pero solo si se pide: y la respuesta dice que NO es un enlace.
+        abono = self.za.za_enviar_pago(caso.id, orden.id, 'abono')
+        self.assertEqual((abono['tipo'], abono['enlace']), ('abono', None))
+        self.assertIn('abonos', self.envios()[-1]['texto'])
+        self.assertNotIn('/my/orders/', self.envios()[-1]['texto'])
+
+    def test_si_la_venta_no_queda_cobrando_el_total_no_sale_el_enlace(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Mitad', '61030085')
+        orden = self.con_envio_escrito(caso)
+        self.completar_datos(partner)
+        mitad = orden.currency_id.round(orden.amount_total / 2)
+        with patch.object(type(self.env['sale.order']), '_get_prepayment_required_amount', return_value=mitad):
+            with self.assertRaisesRegex(UserError, 'lista para pagarse completa'):
+                self.za.za_enlace_de_pago(caso.id, orden.id)
+            with self.assertRaisesRegex(UserError, 'lista para pagarse completa'):
+                self.za.za_enviar_pago(caso.id, orden.id, 'web')
+        self.assertFalse(self.envios())
+
+    def test_un_anticipo_de_la_empresa_o_de_la_cotizacion_no_se_hereda(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Anticipo', '61030086')
+        orden = self.con_envio_escrito(caso)
+        self.completar_datos(partner)
+        orden.sudo().company_id.write({'portal_confirmation_pay': True, 'prepayment_percent': 0.5})
+        orden.sudo().write({'require_payment': True, 'prepayment_percent': 0.5})
+        self.assertLess(orden._get_prepayment_required_amount(), orden.amount_total)
+        self.assertTrue(self.za.za_enlace_de_pago(caso.id, orden.id)['listo'])
+        orden.invalidate_recordset()
+        self.assertEqual(orden.prepayment_percent, 1.0)
+        self.assertEqual(orden._get_prepayment_required_amount(), orden.amount_total)
+
+    def test_pagada_cancelada_o_vencida_ni_enlace_ni_mensaje(self):
+        partner, _c, _l, caso = self.caso_de_persona('Nayeli Cerrada', '61030087')
+        orden = self.con_envio_escrito(caso)
+        self.completar_datos(partner)
+        with patch.object(type(self.Caso), '_za_pago_confirmado', return_value=True):
+            with self.assertRaisesRegex(UserError, 'ya tiene un pago registrado|no es de la Zona|ya'):
+                self.za.za_enlace_de_pago(caso.id, orden.id, enviar=True)
+        orden.sudo().validity_date = fields.Date.today() - timedelta(days=1)
+        for llamada in (lambda: self.za.za_enlace_de_pago(caso.id, orden.id, enviar=True),
+                        lambda: self.za.za_enviar_pago(caso.id, orden.id, 'web')):
+            with self.assertRaisesRegex(UserError, 'ya venció'):
+                llamada()
+        orden.sudo().validity_date = fields.Date.today() + timedelta(days=5)
+        orden.sudo()._action_cancel()
+        with self.assertRaises(UserError):
+            self.za.za_enlace_de_pago(caso.id, orden.id, enviar=True)
+        self.assertFalse(self.envios())
 
 
 @tagged('post_install', '-at_install')
@@ -220,6 +447,19 @@ class TestEnlaceSinSesion(HttpCase):
         if self.formas:
             self.assertIn('o_payment_radio', html, 'las formas de pago que se ofrecen al público')
 
+    def test_la_pagina_cobra_el_total_y_no_ofrece_un_anticipo(self):
+        """Aunque la cotización viniera con un anticipo del 50 %, la página del enlace no ofrece pagar una parte."""
+        self.orden.write({'require_payment': True, 'prepayment_percent': 0.5})
+        ruta = f'{self.orden.get_portal_url()}&allow_payment=yes'
+        self.assertIn('(50.0%)', self.url_open(ruta).text, 'así se ve una cotización que pide un anticipo')
+        enlace = self.env['dcasa.za.caso']._za_url_de_pago(self.orden)
+        html = self.url_open(enlace[len(self.orden.get_base_url()):]).text
+        self.assertNotIn('(50.0%)', html)
+        self.assertIn('Total a pagar', html)
+        self.assertNotIn('o_sale_portal_use_amount_prepayment', html)
+        self.assertNotIn('o_sale_portal_amount_prepayment_button', html)
+        self.assertNotIn('amount_selection=down_payment', html)
+
     def test_sin_el_token_no_entra(self):
         self.env['dcasa.za.caso']._za_url_de_pago(self.orden)
         respuesta = self.url_open(f'/my/orders/{self.orden.id}', allow_redirects=False)
@@ -233,7 +473,8 @@ class TestEnlaceEnElNavegador(FuncionesCase):
 
     def test_sin_datos_completos_dice_que_falta(self):
         caso = self.caso_con_chat('Rosa Enlace')
-        self.cotizada(caso).sudo().carrier_id = False   # a domicilio: también pide la dirección
+        # A domicilio (dicho): también pide la dirección.
+        self.cotizada(caso).sudo().write({'carrier_id': False, 'dcasa_za_a_domicilio': True})
         self.js("""
             await abrirCierre('Rosa Enlace');
             await clic('.o_za_cv_enlace_boton');
@@ -274,3 +515,4 @@ class TestEnlaceEnElNavegador(FuncionesCase):
         orden.invalidate_recordset()
         self.assertTrue(orden._has_to_be_paid())
         self.assertTrue(any('allow_payment=yes' in (envio or {}).get('texto', '') for envio in self.envios_al_worker()))
+
