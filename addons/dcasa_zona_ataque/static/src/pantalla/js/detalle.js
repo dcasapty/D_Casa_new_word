@@ -446,7 +446,9 @@ export class ZaDetalle extends Component {
     get queHacer() {
         const c = this.tarjeta?.contacto || {};
         if (this.puedePlantilla) {
-            return "la ventana del oficial está cerrada: manda una plantilla con el chip «Plantilla».";
+            return this.props.estrecha
+                ? "la ventana del oficial está cerrada: manda una plantilla (toca «+» y luego «Plantilla»)."
+                : "la ventana del oficial está cerrada: manda una plantilla con el chip «Plantilla».";
         }
         if (c.cuando_si) {
             return "prográmalo con «+ › Programar» para " + cuando(c.cuando_si) + ", o usa una nota interna mientras tanto.";

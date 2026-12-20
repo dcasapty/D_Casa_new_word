@@ -222,6 +222,7 @@ class TestLaComodidadDelChat(Zona20Case):
 
     def test_arriba_ya_no_estan_nuevo_cliente_rafaga_pausar_ni_los_contadores(self):
         self.sembrar()
+        self.browser_size = '1440x900'
         self.assertIn('za_rafaga_siguiente', self.Caso.with_user(self.persona).za_estado()['funciones'])
         self.js20("""
             await esperar(() => tarjetas().length >= 2, 'las tarjetas');
@@ -237,6 +238,8 @@ class TestLaComodidadDelChat(Zona20Case):
             const pestanas = [...document.querySelectorAll('.o_za_pestana')].map(texto);
             if (pestanas.join('|') !== 'Clientes|Resultados') { throw new Error('Las pestañas: ' + pestanas.join('|')); }
             if (document.querySelectorAll('.o_za_barra').length !== 1 || !document.querySelector('.o_za_col_cola > .o_za_barra')) { throw new Error('La fila de pestañas va una vez, sobre la lista'); }
+            const veces = (palabra) => [...document.querySelectorAll('.o_za button, .o_za a')].filter((b) => visible(b) && texto(b) === palabra).length;
+            if (veces('Clientes') !== 1 || veces('Resultados') !== 1 || document.querySelector('.o_za_nav_inferior')) { throw new Error('Una sola vez en la computadora: Clientes ' + veces('Clientes') + ', Resultados ' + veces('Resultados')); }
             // La conversación llega hasta arriba: nada entre la barra de Odoo y la cabecera del cliente.
             await abrir('Rosa Méndez');
             const tope = document.querySelector('.o_za').getBoundingClientRect().top;
@@ -542,7 +545,11 @@ class TestElChatOcupaLaPantalla(Zona20Case):
             document.querySelector('.o_za_volver').click();
             const nav = await esperar(() => document.querySelector('.o_za_nav_inferior'), 'la barra de abajo');
             const items = [...nav.querySelectorAll('.o_za_nav_item')].map(texto).join('|');
-            if (/Ráfaga|Nuevo/.test(items) || !items.startsWith('Lista') || !items.includes('Resultados')) { throw new Error('La barra de abajo: ' + items); }
+            if (items !== 'Clientes|Resultados') { throw new Error('La barra de abajo: ' + items); }
+            // «Clientes · Resultados» UNA sola vez en el celular: solo la barra de abajo (sin pestañas arriba).
+            if (document.querySelector('.o_za_barra, .o_za_pestana')) { throw new Error('En el celular no hay pestañas arriba'); }
+            const veces = (palabra) => [...document.querySelectorAll('.o_za button, .o_za a')].filter((b) => visible(b) && texto(b) === palabra).length;
+            if (veces('Clientes') !== 1 || veces('Resultados') !== 1) { throw new Error('Una sola vez: Clientes ' + veces('Clientes') + ', Resultados ' + veces('Resultados')); }
         """)
 
     def test_celular_360(self):

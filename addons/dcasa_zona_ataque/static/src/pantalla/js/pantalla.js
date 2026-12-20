@@ -87,6 +87,11 @@ export class ZaBarra extends Component {
         return this.za.funcionesEn("barra");
     }
 
+    /** Sin ninguna función del servidor no hay fila (una sola pestaña «Clientes» no dice nada). */
+    get hay() {
+        return this.pestanas.length + this.botones.length > 0;
+    }
+
     abrirBoton(funcion) {
         this.za.abrirPanel(this.za.panel === funcion.id ? null : funcion.id);
     }
@@ -137,7 +142,7 @@ export class ZaNavInferior extends Component {
     get items() {
         const za = this.za;
         const lista = {
-            id: "clientes", etiqueta: "Lista", icono: "fa-users", nav: 0,
+            id: "clientes", etiqueta: "Clientes", icono: "fa-users", nav: 0,
             activo: za.pestana === "clientes" && !za.panel,
             alTocar: () => {
                 za.cerrarPanel();

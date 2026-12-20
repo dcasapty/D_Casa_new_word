@@ -111,9 +111,9 @@ class TestElBotonPlantillaEnElCelular(PlantillaNavegadorCase):
         self.navegador(LA_INSIGNIA + EL_BOTON + """
             await esperarTarjetas(4);
             await abrir('Marta Plantilla');
-            // en el celular va en la fila de chips de la caja (se desliza por dentro), como en la computadora
-            const b = await esperar(() => { const x = boton(); return x && x.closest('.o_za_ch_chips') ? x : null; }, 'el chip «Plantilla»');
-            b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            // en el celular las herramientas viven en la hoja del «+» (2026-12-20): ahí está «Plantilla», con su nombre
+            document.querySelector('.o_za_caja_mas_boton').click();
+            const b = await esperar(() => { const x = boton(); return x && x.closest('.o_za_ch_chips.o_cajon_abierto') ? x : null; }, 'el chip «Plantilla»');
             if (!visible(b)) { throw new Error('El chip «Plantilla» no se ve'); }
             b.click();
             await esperar(() => document.querySelector('.o_za_plantilla_muestra'), 'la muestra');

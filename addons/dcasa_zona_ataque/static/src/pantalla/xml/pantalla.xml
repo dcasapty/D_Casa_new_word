@@ -28,7 +28,7 @@
             </div>
 
             <div t-elif="za.pestana !== 'clientes' and za.funcionesEn('pestana').length" class="o_za_cuerpo o_za_cuerpo_pestana">
-                <ZaBarra/>
+                <ZaBarra t-if="!estado.estrecha"/>
                 <ZaPestana/>
             </div>
 
@@ -41,7 +41,7 @@
                         <i t-att-class="listaCompacta ? 'fa fa-angle-double-right' : 'fa fa-angle-double-left'" aria-hidden="true"/>
                     </button>
                     <!-- «Clientes · Resultados · Entregas» UNA sola vez: arriba de la lista (en el celular, en la barra de abajo). -->
-                    <ZaBarra/>
+                    <ZaBarra t-if="!estado.estrecha"/>
                     <div t-if="estado.estrecha and za.bannerLote and !za.panel" class="o_za_lote_arriba">
                         <ZaChipLote/>
                     </div>
@@ -120,7 +120,7 @@
     <!-- La barra de funciones, UNA fila fina arriba de la lista: las pestañas («Clientes», «Resultados», «Entregas»), «Lote
          de hoy» (un ícono; con lote armado, su etiqueta) y el sonido del aviso. Solo lo que el servidor ya tiene. -->
     <t t-name="dcasa_zona_ataque.Barra">
-        <nav class="o_za_barra" aria-label="Funciones de la Zona">
+        <nav t-if="hay" class="o_za_barra" aria-label="Funciones de la Zona">
             <div class="o_za_pestanas" role="tablist">
                 <button type="button" role="tab" class="o_za_pestana" t-att-class="{ o_activa: za.pestana === 'clientes' }"
                         t-att-aria-selected="za.pestana === 'clientes' ? 'true' : 'false'" t-on-click="() => this.za.irA('clientes')">

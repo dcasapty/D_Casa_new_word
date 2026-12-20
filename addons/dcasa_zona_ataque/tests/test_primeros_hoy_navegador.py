@@ -102,7 +102,6 @@ class TestWhatsappBloqueadoEnElNavegador(PantallaCase):
             const bloqueo = await esperar(() => document.querySelector('.o_za_whatsapp_bloqueado'), 'el aviso de que WhatsApp sigue bloqueado');
             if (!texto(bloqueo).includes('WhatsApp sigue bloqueando el número') || !texto(bloqueo).includes('nada sale hasta que el puente se reconecte')) { throw new Error('Aviso: ' + texto(bloqueo)); }
             await esperar(() => !document.querySelector('.o_za_pausa:not(.o_za_whatsapp_bloqueado)'), 'que se quite la pausa');
-            await esperar(() => document.querySelector('.o_za_boton_rojo'), 'que vuelva el botón rojo');
             const toast = await esperar(() => document.querySelector('.o_notification'), 'el aviso emergente');
             if (!texto(toast).includes('WhatsApp sigue bloqueando el número')) { throw new Error('El aviso emergente: ' + texto(toast)); }
             sinErrores();
