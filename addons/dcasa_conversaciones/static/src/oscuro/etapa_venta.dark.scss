@@ -1,0 +1,14 @@
+// La noche de la etiqueta de venta (scss/etapa_venta.scss): solo en el paquete oscuro y DESPUÉS de la hoja clara. Los
+// tokens de noche (dcasa_interfaz, oscuro/tokens.dark.scss) solo se nombran aquí.
+.o_dcev_azul { --dcev-fondo: var(--dc-info-fondo, #2A3950); --dcev-linea: var(--dc-info-linea, #46536D); --dcev-tinta: #C9D8FF; }
+.o_dcev_verde { --dcev-fondo: var(--dc-bien-fondo, #243D2F); --dcev-linea: var(--dc-bien-linea, #36604A); --dcev-tinta: #B7EBC8; }
+.o_dcev_ambar { --dcev-fondo: var(--dc-falta-fondo, #43371F); --dcev-linea: var(--dc-falta-linea, #6B5730); --dcev-tinta: #F5DDA0; }
+.o_dcev_prioridad { --dcev-fondo: #1340B1; --dcev-linea: #5B7FD9; --dcev-tinta: #FED00F; }
+.o_dcev_rojo { --dcev-fondo: var(--dc-mal-fondo, #442B2B); --dcev-linea: var(--dc-mal-linea, #70403F); --dcev-tinta: #F6C2C2; }
+// «Sin etiqueta» y el panel de elegir: los grises de Odoo de noche (antes eran el azul de relleno y un marino).
+.o_dcev_gris { --dcev-fondo: var(--dc-perla, #32373D); --dcev-linea: var(--dc-linea-fuerte, #505762); --dcev-tinta: var(--dc-tinta-2, #B7BDC6); }
+.o_dcev .o_dcev_panel { background: var(--dc-nieve, #2E3238); border-color: var(--dc-linea, #3D434B); }
+.o_dcev .o_dcev_quitar { --dcev-fondo: var(--dc-blanco, #2A2E33); --dcev-linea: var(--dc-linea-fuerte, #505762); --dcev-tinta: var(--dc-tinta-2, #B7BDC6); }
+// «Guardar»: de día es el azul con letra blanca; de noche el `--dc-azul-600` es celeste (tinta), así que va el relleno.
+.o_dcev .o_dcev_guardar { --dcev-fondo: var(--dc-relleno, #3A63CF); --dcev-linea: var(--dc-relleno, #3A63CF); --dcev-tinta: var(--dc-en-relleno, #FFFFFF); }
+.o_dcev_zona { background: transparent; color: #C9D8FF; border-color: #5B7FD9; }

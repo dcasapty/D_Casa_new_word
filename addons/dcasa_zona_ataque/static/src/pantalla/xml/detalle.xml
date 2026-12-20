@@ -199,8 +199,10 @@
                                     t-att-aria-expanded="state.funcion === f.id ? 'true' : 'false'" t-on-click="() => this.abrirFuncion(f.id)">
                                 <i t-att-class="'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.etiqueta"/>
                             </button>
-                            <!-- «Cerrar caso…»: en qué quedó (✅ Compró a mano, ❌ Perdido, ⏰ Volver a escribir el…). js/desenlace.js -->
-                            <ZaDesenlace t-if="tarjeta" modo="'acciones'" casoId="props.casoId" tarjeta="tarjeta" alCambiar.bind="alCambiarDesenlace"/>
+                            <!-- La etiqueta de venta (2026-12-20): un toque y queda; la ven también las vendedoras. Reemplaza a «Cerrar
+                                 caso…»: «Perdió interés» (con su motivo) es Descartar, «Seguimiento» con día es «Volver a escribir el…»
+                                 y «Compró» a mano pide la nota. js/etapa_venta.js -->
+                            <ZaEtapaVenta t-if="tarjeta and tarjeta.etapa !== 'perdido'" casoId="props.casoId" tarjeta="tarjeta" alCambiar.bind="alCambiarDesenlace"/>
                             <button type="button" role="menuitem" class="o_za_menu_item o_za_menu_datos" t-on-click="() => this.verVista('datos')">
                                 <i class="fa fa-user-o" aria-hidden="true"/> Datos del cliente
                             </button>

@@ -19,12 +19,12 @@ class TestDesenlaceEnConversaciones(PanelCase):
         with self.assertRaises(UserError):
             self.panel.marcar_desenlace(conv.id, D.PERDIDO, motivo='porque_si')
         fila = self.panel.marcar_desenlace(conv.id, D.PERDIDO, motivo='compro_en_otro_lado')
-        self.assertEqual(fila['desenlace']['etiqueta'], '❌ Perdido')
+        self.assertEqual(fila['desenlace']['etiqueta'], '❌ Perdió interés')
         self.assertEqual(fila['desenlace']['motivo_nombre'], 'Compró en otro lado')
         self.assertEqual(fila['desenlace']['ayuda'], D.AYUDA)
         self.assertEqual(self.ids(self.panel.lista({'desenlace': D.PERDIDO})), [conv.id])
         self.assertNotIn(conv.id, self.ids(self.panel.lista({'desenlace': 'sin'})))
-        self.assertTrue(conv.mensaje_ids.filtered(lambda m: m.tipo == 'aviso' and 'Perdido' in (m.texto or '')))
+        self.assertTrue(conv.mensaje_ids.filtered(lambda m: m.tipo == 'aviso' and 'Perdió interés' in (m.texto or '')))
 
     def test_volver_a_escribir_la_esconde_hasta_su_dia(self):
         conv, otra = self.cliente(1), self.cliente(2)

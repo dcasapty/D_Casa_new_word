@@ -10,6 +10,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-20: la etiqueta de venta (rama `claude/etiquetas-venta`, sin desplegar)
+
+La Zona como «Super CRM de ventas» con las 11 etiquetas del dueño, espejo de Conversaciones (ver ZONA_DE_ATAQUE.md,
+sección del 2026-12-20). Sigue: mostrarle al dueño las capturas `docs/capturas/etiquetas_venta_*.png` (cambia cómo se
+ven las dos pantallas: necesita su «sí»), unirla al despliegue conjunto y pasarla por el CI.
+
 ## Estado al 2026-12-19: comprar sin freno (rama `claude/compra-sin-freno`, sin desplegar)
 
 1. Mostrarle al dueño las capturas del checkout (`docs/capturas/compra-sin-freno-*.png`): la nota «¿Ya compraste con

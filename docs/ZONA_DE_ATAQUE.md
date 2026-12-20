@@ -1737,3 +1737,42 @@ zona… ese punto exacto deberíamos poderlo convertir en la dirección o en la 
   duplicado del chat oficial), la que tenga el punto más reciente.
 - **Lo que no se hizo:** el enlace `/u/` no pide PIN (el PIN es de «Mi cuenta»); no se tocó la entrega al chofer, la nota
   de entrega, el tablero de entregas ni «Mi cuenta» (los lleva otro agente). Capturas: `docs/capturas/za_envio_ubicacion_*.png`.
+
+## La Zona como «Super CRM de ventas»: la etiqueta de venta (2026-12-20, rama `claude/etiquetas-venta`)
+
+Pedido del dueño (20 dic): que la Zona funcione como un CRM de ventas, espejo de Conversaciones; las etiquetas que
+propuso, sobre todo para que las vendedoras filtren: **Atendido · Compró · Espera envío · Ya tiene su pedido ·
+Seguimiento · Completado · Perdió interés · Irá a la tienda · Pensativo · A punto de pagar · No responde**.
+
+- **Una sola etiqueta para las dos pantallas.** `etapa_venta` en el caso (`dcasa.za.caso`) y en cada chat
+  (`dcasa.conversacion`), copiada en los dos sentidos (`models/etapa_venta.py` de los dos módulos; reglas puras en
+  `dcasa_conversaciones/models/etapa_venta_reglas.py`). Lo que pone Hillary lo ven las vendedoras, y en la fila de
+  Conversaciones sale **«En la Zona · persona»**. Mientras el caso está abierto el chat sigue de solo lectura para la
+  vendedora (ve la etiqueta, no la cambia; Gerencia sí); cuando compra, la sigue ella.
+- **Se pone con un toque**: Zona › ficha › «⋯ › Etiqueta de venta»; Conversaciones › ficha › «Etiqueta de venta».
+  Reemplaza a «Cerrar caso…»: **«Perdió interés»** (antes «Perdido») es Descartar y pide el motivo de siempre;
+  **«Seguimiento»** con día es «⏰ Volver a escribir el…» (se esconde hasta ese día); **«Compró» / «Completado»** en un
+  caso abierto lo cierran como venta (solo una persona, con nota, como «Compró» a mano). API: `za_poner_etapa_venta`
+  y `poner_etapa_venta` (en `LISTA_BLANCA`).
+- **Automático, donde el sistema lo sabe**: «Compró» con el pago (el desenlace de siempre); «Espera envío» con el
+  pago y el envío a domicilio sin entregar (la escalera de `dcasa_choferes`: validar la salida es «Listo en bodega»,
+  no entregado); «Ya tiene su pedido» cuando el chofer o una persona marca «Entregado» (al instante, gancho de
+  `_transicion`); «Completado» con pago completo y entregado o retirado (ajuste); «No responde» a los N días sin
+  respuesta a lo último que mandamos. La cadena de la compra solo avanza y es lo único automático que pisa una etiqueta
+  puesta por una persona. Corre con el cobro, en el cron horario de «Compró» y en el mantenimiento de la Zona.
+- **Quién sale de la Zona**: solo **«Completado» o «Perdió interés»**. Un caso que compró se sigue cerrando como
+  siempre (atribución, comisiones y cifras iguales) pero se sigue VIENDO al final de la cola, en «Después de la venta»,
+  hasta «Completado» (máximo 45 días). En ese caso solo se mueve la cadena; escribirle se hace desde Conversaciones.
+- **El orden de la cola** (lo eligió el dueño): arriba quienes escribieron desde que entraron a la Zona, **el más
+  reciente primero**; primero los que esperan respuesta («Acaban de contestar») y debajo los ya contestados («Ya
+  escribieron»): se quedan arriba hasta salir. «A punto de pagar» lleva un distintivo azul con letra amarilla. Los
+  filtros siguen igual (Míos de fábrica, se prenden y apagan); «Más filtros» suma las etiquetas con su número.
+- **Agentes (MCP)**: leen la etiqueta (`cola_de_ataque`, `ver_caso`, `ver_conversacion`) y solo ponen las suaves
+  (Atendido, Seguimiento, Pensativo, A punto de pagar, Irá a la tienda) con `poner_etiqueta_del_caso` (Zona) o
+  `poner_etiqueta_de_venta` (Conversaciones). «Perdió interés» solo por `descartar_lead` (motivo claro del cliente).
+- **Ajustes** (parámetros del sistema, valor de fábrica): `dcasa_conversaciones.etapa_no_responde_dias` = 3 (0 lo
+  apaga); `dcasa_conversaciones.etapa_completado_solo` = `si`; `dcasa_zona_ataque.postventa_en_la_zona` = `si`.
+- **Migración**: conversaciones con desenlace → Compró / Perdió interés / Seguimiento; casos descartados → Perdió
+  interés, cerrados con compra de los últimos 45 días → Compró (el mantenimiento los avanza), cerrados antes →
+  Completado (no vuelven a la cola), abiertos dormidos → Seguimiento. Nada se borra.
+- Capturas: `docs/capturas/etiquetas_venta_*.png` (1440 y 390, `TestCapturasEtiquetas`).

@@ -51,6 +51,7 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
 15. **Al quitar o cambiar algo visible, `grep` de su texto en TODAS las pruebas del módulo y suite completa del módulo antes del informe** (la entrega grande falló por una prueba vieja que pedía lo que el dueño había quitado),
    y las pruebas de navegador, que el CI omite, se corren en local con Chrome. Los detalles, en «Lo que enseñaron las entregas del 10 y 11 de diciembre» (al final).
 16. **Los *worktrees* de los agentes pesan lo que pesa el repositorio (unos 1.1 GB cada uno): se borran al terminar cada tanda.** El 2026-12-11 el disco de la sesión se quedó con 545 MB libres por 38 copias.
+17. **Una etiqueta que viven dos pantallas se guarda en los dos lados y el espejo no rebota** (etiqueta de venta, 2026-12-20): todas las vías escriben por `_etapa_venta_poner` / `_za_etapa_venta_poner`, que solo tocan lo que cambia y marcan el contexto (`dcasa_za_etapa_desde_caso` / `_desde_chat`) para no volver al origen. Lo automático solo avanza la cadena de la compra; nunca pisa lo que puso una persona. Y `HttpCase.authenticate` BORRA la sesión anterior: para capturas con dos usuarios, `self.session = None` antes del segundo.
 
 ---
 
@@ -1289,6 +1290,18 @@ provocan a propósito: ruido). El resultado real está en la línea `✖ Fallaro
   - **Control de contraste para repetirlo:** `oscuro_d/contraste.cjs` del borrador de la sesión (copia mejorada del
     de la auditoría): recorre las pantallas en claro y en oscuro y resta. Engaño conocido: a un botón deshabilitado le
     aplica la opacidad solo a la letra y da menos contraste del real.
+  - **Regla del dueño (2026-12-20): de noche, el gris de Odoo en TODO; el azul y el amarillo, solo de acento.** «El azul
+    oscuro lo detesto, es el gris, de forma nativa… que todo tenga una misma estética». Ninguna pantalla propia lleva
+    fondo ni panel azul marino de noche: superficies con los grises de `oscuro/tokens.dark.scss` (`--dc-niebla` #1F2226
+    fondo, `--dc-blanco` #2A2E33 tarjetas, `--dc-nieve`, `--dc-perla`), los mismos que el CRM y las listas. El azul
+    #1340B1 / `--dc-relleno` y el amarillo quedan para botones, pastillas, números (el amarillo, sobre el azul de la
+    marca, nunca sobre gris). Las familias con paleta propia que no pueden depender de `dcasa_interfaz` (`--za-*` de la
+    Zona, `--ag-*` de Agentes) copian esos valores tal cual; `test_la_noche_es_el_gris_de_odoo_no_azul_marino` (Agentes y
+    Resultados) compara con `tokens.dark.scss` y exige saturación < 15 %. Una vista partida (lista + panel) lleva UN
+    fondo: `$o-view-background-color` en la hoja normal sirve de día y de noche, porque el paquete oscuro la recompila
+    con la paleta de noche. Barrido para repetirlo: recorrer los elementos de cada pantalla con la galleta
+    `color_scheme=dark` y marcar los fondos con `max(r,g,b) < 0x60` y `b − r ≥ 0x10` (el #343C4B de «lo elegido», el
+    mismo de Odoo, es el único que debe quedar).
 - **El celular al entrar y al navegar (2026-11-11), cómo funciona por dentro:**
   - **Una acción de cliente que espera datos en `onWillStart` deja la pantalla en blanco mientras tanto.** Odoo no
     monta nada hasta que esa promesa se cumple: se ve la barra de arriba y el área de trabajo vacía. En una pantalla de

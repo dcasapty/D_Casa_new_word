@@ -130,6 +130,33 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-20: modo oscuro con el gris de Odoo en todo, sin azul marino (NO desplegado, sin PR)
+
+- **Pedido del dueño:** «el color azul oscuro lo detesto, es el gris, de forma nativa… que todo tenga una misma estética,
+  así como hicimos con el CRM» y «el panel de despacho: al lado está la lista de un color y al otro de otro… debería haber
+  un solo color de fondo».
+- **Qué cambió:** la noche de la Zona (`za_marca.dark.scss`: resultados, bandeja de comprobantes, puesta en marcha, tablero
+  de envíos y el mini tablero de logística, que leen `--za-*`) y de «Agentes de IA» (`agentes.dark.scss`) pasan del azul
+  medianoche (#131A2A/#1B2336) a los grises de Odoo de `tokens.dark.scss` (#1F2226 fondo, #2A2E33 tarjetas). Las
+  insignias amarillas de noche (Inicio, Sofía, envíos, socios, «Necesita atención») pasan del marino #1A2440 al azul de la
+  marca #1340B1 (amarillo sobre azul, 5.9:1); «Socio» y «dato sensible», a la cabeza gris. La etiqueta de venta: «sin
+  etiqueta» y su panel eran azul de relleno, ahora gris; «Guardar» de noche era celeste con letra blanca, ahora el relleno.
+  Inicio › «Entregas pendientes»: la lista y el mini tablero llevan el MISMO fondo (`$o-view-background-color`: blanco de
+  día, gris de noche) y en medio solo una raya de 1 px.
+- **Capturas antes/después:** `docs/capturas/oscuro_*_{antes,despues}.png` (1440 px, ×2; noche, y de día el despacho).
+- **Falta:** el «sí» del dueño a las capturas (es cambio de diseño), CI y staging.
+
+### 2026-12-20: la etiqueta de venta («Super CRM de ventas») — rama `claude/etiquetas-venta` (NO desplegada, sin PR)
+
+- **Qué hace:** las 11 etiquetas del dueño (Atendido · Compró · Espera envío · Ya tiene su pedido · Seguimiento ·
+  Completado · Perdió interés · Irá a la tienda · Pensativo · A punto de pagar · No responde), las mismas en la Zona y
+  en Conversaciones (espejo en los dos sentidos), con un toque en la ficha, de color en la fila y como filtro. La
+  vendedora ve «En la Zona · persona». Compró / Espera envío / Ya tiene su pedido / Completado / No responde salen
+  solas. Un caso solo sale de la Zona con «Completado» o «Perdió interés» (los que compraron quedan al final hasta
+  terminar). Orden de la cola: quien escribió arriba, el más reciente primero, y ahí se queda. «Perdido» pasa a llamarse
+  «Perdió interés». Detalle: [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) (sección del 2026-12-20).
+- **Falta:** capturas al dueño (`docs/capturas/etiquetas_venta_*.png`) y su «sí» (es un cambio de diseño), CI y staging.
+
 ### 2026-12-19: comprar sin freno y entrar con Google sin código — rama `claude/compra-sin-freno` (NO desplegada, sin PR)
 
 - **El caso:** en staging, quien compraba sin cuenta con un celular que ya tenía ficha (casi todo cliente de WhatsApp)

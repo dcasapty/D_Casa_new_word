@@ -304,7 +304,7 @@ class TestLaPuestaDeDiaYDeNoche(PuestaCase):
     def test_de_dia_se_lee_con_contraste_aa_y_es_plana(self):
         self.puesta(self.LEIBLE)
 
-    def test_de_noche_se_lee_con_contraste_aa_y_es_azul_medianoche(self):
+    def test_de_noche_se_lee_con_contraste_aa_y_es_gris(self):
         self.puesta(self.LEIBLE + """
             const fondo = getComputedStyle(document.querySelector('.o_za_pm')).backgroundColor;
             const luzFondo = luz(fondo);

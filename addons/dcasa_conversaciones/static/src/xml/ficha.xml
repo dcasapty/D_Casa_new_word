@@ -46,11 +46,25 @@
                     </button>
                 </section>
 
-                <!-- En qué quedó (✅ Compró · ❌ Perdido · ⏰ Volver a escribir el…), con su línea de ayuda. -->
-                <section class="o_dcj_tarjeta o_dcj_ficha_desenlace">
-                    <h3>En qué quedó</h3>
-                    <DcasaDesenlace desenlace="almacen.conversacion ? almacen.conversacion.desenlace : null"
-                                    marcar.bind="marcarDesenlace" puedeMarcarCompro="true" puedeSeguir="true"/>
+                <!-- La etiqueta de venta (2026-12-20): un toque y queda; la ven también la Zona. «Perdió interés» pide el motivo
+                     y «Seguimiento» ofrece un día. Debajo, el detalle de en qué quedó (la venta, quién vendió, el motivo). -->
+                <section class="o_dcj_tarjeta o_dcj_ficha_desenlace o_dcj_ficha_etapa">
+                    <h3>Etiqueta de venta</h3>
+                    <p t-if="almacen.conversacion and almacen.conversacion.zona" class="o_dcev_actual">
+                        <span class="o_dcev_zona"><i class="fa fa-bolt" aria-hidden="true"/> <t t-out="almacen.conversacion.zona.texto"/></span>
+                    </p>
+                    <!-- Un cliente que trabaja la Zona: su chat es de solo lectura para la vendedora; ve la etiqueta que puso la Zona. -->
+                    <t t-if="almacen.conversacion and almacen.conversacion.zona and almacen.conversacion.zona.abierto and !(almacen.usuario and almacen.usuario.es_gerencia)">
+                        <p class="o_dcev_actual"><DcasaEtapaChip etapa="almacen.conversacion.etapa_venta"/>
+                            <span t-if="!(almacen.conversacion.etapa_venta and almacen.conversacion.etapa_venta.clave)" class="o_dcev_sin">Sin etiqueta todavía</span></p>
+                        <p class="o_dcev_ayuda">Lo trabaja la Zona: aquí ves la etiqueta que le puso. Cuando compre, la sigues tú.</p>
+                    </t>
+                    <DcasaEtapaVenta t-else="" etapa="almacen.conversacion ? almacen.conversacion.etapa_venta : null"
+                                     opciones="almacen.etapasVenta.opciones" motivos="almacen.etapasVenta.motivos"
+                                     ayuda="almacen.etapasVenta.ayuda" poner.bind="ponerEtapaVenta"
+                                     hayCompra="!!(almacen.conversacion and almacen.conversacion.desenlace and almacen.conversacion.desenlace.clave === 'compro')"/>
+                    <DcasaDesenlace t-if="almacen.conversacion and almacen.conversacion.desenlace and almacen.conversacion.desenlace.clave"
+                                    desenlace="almacen.conversacion.desenlace" modo="'etiqueta'"/>
                 </section>
 
                 <!-- Socios: solo lectura -->

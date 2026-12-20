@@ -1104,6 +1104,10 @@ LISTA_BLANCA = {
     ('dcasa_conversaciones', 'dcasa.conversacion', 'marcar_desenlace'):
         PANEL_VENTAS + ' En qué quedó (desenlace.py): «Compró» a mano solo una persona con nota (nunca un agente de '
                        'IA); el motivo y la fecha se validan; queda como aviso en el hilo.',
+    ('dcasa_conversaciones', 'dcasa.conversacion', 'poner_etapa_venta'):
+        PANEL_VENTAS + ' Etiqueta de venta (etapa_venta.py): un agente de IA solo pone las suaves; «Perdió interés» es '
+                       'marcar_desenlace con su motivo; «Compró»/«Completado» sin compra vista, solo una persona con '
+                       'nota; queda como aviso en el hilo.',
     ('dcasa_conversaciones', 'dcasa.conversacion', 'agregar_nota'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'buscar_catalogo'): PANEL_VENTAS,
     ('dcasa_conversaciones', 'dcasa.conversacion', 'cotizaciones_abiertas'): PANEL_VENTAS,
@@ -1279,6 +1283,10 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_marcar_desenlace'):
         ZONA_API + ' En qué quedó (desenlace.py): «Compró» a mano solo una persona (nunca un agente) y con nota; '
                    '«Perdido» es za_descartar con sus reglas; «Volver a escribir» con una fecha validada; candado de '
+                   'turno; queda en el libro.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_poner_etapa_venta'):
+        ZONA_API + ' Etiqueta de venta (etapa_venta.py): un agente solo las suaves; «Perdió interés» es za_descartar '
+                   'con sus reglas; «Compró»/«Completado» en un caso abierto, solo una persona con nota; candado de '
                    'turno; queda en el libro.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_estado'): ZONA_API + ' Solo lee.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_pausar'):

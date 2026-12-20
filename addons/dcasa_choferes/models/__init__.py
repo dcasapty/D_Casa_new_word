@@ -16,3 +16,5 @@ from . import franja_zona  # noqa: F401
 # venta, «Entregado» a mano, el ajuste de las vendedoras, la dirección de la nota de entrega y el panel de «Entregas
 # pendientes».
 from . import logistica, logistica_panel  # noqa: F401
+# La etiqueta de venta con la escalera del envío (2026-12-20): «Espera envío» hasta que el chofer marca «Entregado».
+from . import etapa_venta  # noqa: F401

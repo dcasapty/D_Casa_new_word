@@ -96,11 +96,20 @@
                         </select>
                     </label>
                     <label>
+                        <span>Etiqueta de venta</span>
+                        <select class="o_dcj_input o_dcev_filtro" t-on-change="(ev) => almacen.cambiarFiltro('etapa_venta', ev.target.value)">
+                            <option value="" t-att-selected="!almacen.filtros.etapa_venta">Todas</option>
+                            <option t-foreach="almacen.etapasVenta.opciones" t-as="o" t-key="o.clave" t-att-value="o.clave"
+                                    t-att-selected="almacen.filtros.etapa_venta === o.clave" t-out="o.icono + ' ' + o.nombre"/>
+                            <option value="sin" t-att-selected="almacen.filtros.etapa_venta === 'sin'">Sin etiqueta</option>
+                        </select>
+                    </label>
+                    <label>
                         <span>En qué quedó</span>
                         <select class="o_dcj_input" t-on-change="(ev) => almacen.cambiarFiltro('desenlace', ev.target.value)">
                             <option value="" t-att-selected="!almacen.filtros.desenlace">Las de siempre</option>
                             <option value="compro" t-att-selected="almacen.filtros.desenlace === 'compro'">✅ Compró</option>
-                            <option value="perdido" t-att-selected="almacen.filtros.desenlace === 'perdido'">❌ Perdido</option>
+                            <option value="perdido" t-att-selected="almacen.filtros.desenlace === 'perdido'">❌ Perdió interés</option>
                             <option value="volver" t-att-selected="almacen.filtros.desenlace === 'volver'">⏰ Volver a escribir</option>
                             <option value="sin" t-att-selected="almacen.filtros.desenlace === 'sin'">Sin marcar</option>
                         </select>
@@ -182,7 +191,9 @@
                                     <span t-if="otros" class="o_dcj_viendo" t-att-class="{ o_escribe: otros.escribe }" t-att-title="otros.titulo">
                                         <i t-attf-class="fa #{otros.escribe ? 'fa-pencil' : 'fa-eye'}" aria-hidden="true"/> <t t-out="otros.texto"/>
                                     </span>
-                                    <span t-if="c.desenlace and c.desenlace.etiqueta" class="o_dcj_fila_desenlace" t-out="c.desenlace.etiqueta"/>
+                                    <DcasaEtapaChip t-if="c.etapa_venta and c.etapa_venta.clave" etapa="c.etapa_venta"/>
+                                    <span t-elif="c.desenlace and c.desenlace.etiqueta" class="o_dcj_fila_desenlace" t-out="c.desenlace.etiqueta"/>
+                                    <span t-if="c.zona" class="o_dcev_zona" t-att-title="'Lo trabaja la Zona de Ataque'"><i class="fa fa-bolt" aria-hidden="true"/> <t t-out="c.zona.texto"/></span>
                                     <span t-if="c.asignada_a" class="o_dcj_asignada" title="La atiende"><i class="fa fa-user-o" aria-hidden="true"/> <t t-out="c.asignada_a.nombre"/></span>
                                     <span t-foreach="c.etiquetas" t-as="e" t-key="e.id" class="o_dcj_etiqueta"
                                           t-att-style="'background:' + colorDeEtiqueta(e.color).fondo + ';color:' + colorDeEtiqueta(e.color).texto"

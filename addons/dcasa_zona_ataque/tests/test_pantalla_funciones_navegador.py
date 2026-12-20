@@ -897,7 +897,7 @@ class TestLasSeisFunciones(FuncionesCase):
         self.js("""
             await esperar(() => tarjetas().length === 1, 'la cola');
             // (``mandar_chofer`` la enchufa dcasa_choferes cuando está instalado: no es una de las seis de la Zona)
-            const ids = za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer').sort().join();
+            const ids = za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'entregas').sort().join();
             const esperadas = ['cerrar_venta', 'lote', 'nuevo_cliente', 'rafaga', 'resultados', 'tres_versiones'].join();
             if (ids !== esperadas) { throw new Error('Funciones: ' + ids); }
             // Las de la barra y la pestaña se ven; las del cliente, al abrirlo

@@ -4,6 +4,7 @@
 import { Component, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { ANCHO_LISTA_MAX, ANCHO_LISTA_MIN, ANCHO_LISTA_NORMAL } from "./almacen";
 import { colorDeEtiqueta, horaDeLista, iconoDeCanal, iniciales } from "./utilidades";
+import { DcasaEtapaChip } from "./etapa_venta";
 
 /** Con las flechas del teclado el borde se mueve de a tanto. */
 const PASO_CON_TECLADO = 20;
@@ -20,6 +21,7 @@ const CERCA_DEL_FINAL = 240;
 
 export class ListaConversaciones extends Component {
     static template = "dcasa_conversaciones.Lista";
+    static components = { DcasaEtapaChip };
     static props = { almacen: Object };
 
     setup() {

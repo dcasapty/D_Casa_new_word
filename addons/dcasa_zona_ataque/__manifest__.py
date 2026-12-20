@@ -16,7 +16,7 @@ dedican a CERRAR las ventas que se quedaron sin seguimiento. Este módulo es el 
 salida);
 * la API de servidor para la pantalla y las herramientas del MCP (``za_*``).
 """,
-    'version': '19.0.1.0.5',
+    'version': '19.0.1.0.6',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -74,7 +74,7 @@ salida);
             'dcasa_zona_ataque/static/src/pantalla/js/*.js',
             'dcasa_zona_ataque/static/src/pantalla/xml/*.xml',
         ],
-        # La noche de la pantalla de resultados (azul medianoche suave): solo en el paquete oscuro y DESPUÉS de la hoja
+        # La noche de la pantalla de resultados (los grises de Odoo): solo en el paquete oscuro y DESPUÉS de la hoja
         # clara, para pisar sus variables. Va en su propia carpeta para que el comodín de la hoja clara no la alcance.
         'web.assets_web_dark': [
             # La noche de la marca (--za-*): también DESPUÉS de la clara; nombrada una por una porque vive en `comun/`.

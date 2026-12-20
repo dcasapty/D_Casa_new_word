@@ -299,11 +299,11 @@ class TestResultadosEnElNavegador(HttpCase, MedicionCase):
         codigo = '(async () => {' + COMUN +"""
             await esperar(() => document.querySelector('.o_zr_estrella'), 'los números estrella');
             sinErrores();
-            // La hoja de noche entró: el fondo es el azul medianoche (#131A2A) y las tarjetas un tono más claro
+            // La hoja de noche entró: el fondo es el gris de Odoo (#1F2226) y las tarjetas un tono más claro
             const fondo = getComputedStyle(document.querySelector('.o_zr')).backgroundColor;
-            if (fondo !== 'rgb(19, 26, 42)') { throw new Error('El fondo de noche no es el medianoche: ' + fondo); }
+            if (fondo !== 'rgb(31, 34, 38)') { throw new Error('El fondo de noche no es el gris de Odoo: ' + fondo); }
             const tarjeta = getComputedStyle(document.querySelector('[data-seccion="embudo"]')).backgroundColor;
-            if (tarjeta !== 'rgb(27, 35, 54)') { throw new Error('La tarjeta de noche no es la esperada: ' + tarjeta); }
+            if (tarjeta !== 'rgb(42, 46, 51)') { throw new Error('La tarjeta de noche no es la esperada: ' + tarjeta); }
             console.log('test successful');
         })();"""
         with con_pantalla('resultados2_noche_escritorio', 1440, 3100):

@@ -1,21 +1,23 @@
-// MODO OSCURO — el amarillo solo va sobre azul o azul marino (regla de marca: «el amarillo nunca toca el blanco» y, de
-// noche, tampoco el gris). Decisión del dueño (2026-12-12): el panel sigue las reglas de marca también en oscuro.
+// MODO OSCURO — el amarillo solo va sobre azul (regla de marca: «el amarillo nunca toca el blanco» y, de noche, tampoco el
+// gris). Decisión del dueño (2026-12-12): el panel sigue las reglas de marca también en oscuro.
 //
 // Las insignias de número y las fichas que en claro eran amarillas sobre una cabeza azul, de noche quedaban amarillas sobre
-// la cabeza gris. Aquí pasan al mismo marino con borde fino que ya usa «Necesita atención» de Conversaciones
-// (conversaciones.dark.scss): el amarillo sigue siendo la letra, pero sobre marino. Va DESPUÉS de los archivos de cada
+// la cabeza gris. Aquí pasan al azul de la marca (#1340B1, 5.9:1 con el amarillo), como «Necesita atención» de
+// Conversaciones (conversaciones.dark.scss): el amarillo sigue siendo la letra, sobre una pastilla chica de azul. Antes
+// era un azul marino (#1A2440); el dueño (2026-12-20): «el azul oscuro lo detesto, es el gris, de forma nativa». El azul
+// de la marca queda solo de ACENTO (pastillas, números, botones), nunca de fondo de una pantalla o de un panel. Va DESPUÉS de los archivos de cada
 // pantalla (el nombre de este archivo cae tras `sofia.dark.scss` en el orden alfabético de la carpeta) para ganarles con el
 // mismo selector.
 //
 // Quedan en amarillo, a propósito, los que ya están sobre azul (las fichas elegidas, los botones y las cabezas azules de
 // Camila, Marketing y los resúmenes) y el anillo de foco del teclado (no es un relleno).
-$-marino: #1A2440;
-$-marino-linea: #33426B;
+$-marino: #1340B1;
+$-marino-linea: #1340B1;
 
 @mixin amarillo-sobre-marino {
     background: $-marino;
     border-color: $-marino-linea;
-    box-shadow: inset 0 0 0 1px $-marino-linea;
+    box-shadow: none;
     color: var(--dc-amarillo);
 }
 
@@ -26,7 +28,7 @@ $-marino-linea: #33426B;
 // El ícono de cada lista del Inicio y el de «Socios»: celeste sobre la cabeza gris; el de Socios, amarillo sobre marino.
 .o_dcasa_inicio .o_dcasa_lista_cabeza h2 .fa,
 .o_dcasa_inicio .o_dcasa_lista_cabeza .h2 .fa { color: var(--dc-azul-600); }
-.o_dcasa_cifra_socios .o_dcasa_cifra_icono { background: $-marino; box-shadow: inset 0 0 0 1px $-marino-linea; }
+.o_dcasa_cifra_socios .o_dcasa_cifra_icono { background: $-marino; box-shadow: none; }
 
 // Calculadora de envíos y tarifa: las fichas y los avisos de la cabecera gris.
 .o_dcasa_envios .o_de_ficha,

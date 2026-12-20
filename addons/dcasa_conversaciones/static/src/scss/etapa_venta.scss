@@ -1,0 +1,98 @@
+// La etiqueta de venta (js/etapa_venta.js): el mismo rótulo en Conversaciones y en la Zona de Ataque. Plano, sin
+// sombras. Cada tono define sus tres colores en variables --dcev-*; la noche los cambia en
+// static/src/oscuro/etapa_venta.dark.scss (solo en el paquete oscuro). El amarillo de la marca solo va sobre azul
+// («A punto de pagar»): nunca sobre blanco. Prefijo o_dcev_ = «D'CASA etiqueta de venta».
+
+.o_dcev_azul { --dcev-fondo: #EEF3FD; --dcev-linea: #8FA7E2; --dcev-tinta: #0E2F86; }
+.o_dcev_verde { --dcev-fondo: #E7F6EC; --dcev-linea: #8CCB9F; --dcev-tinta: #14532D; }
+.o_dcev_ambar { --dcev-fondo: #FFF4DC; --dcev-linea: #E0B254; --dcev-tinta: #6B4300; }
+.o_dcev_prioridad { --dcev-fondo: #1340B1; --dcev-linea: #1340B1; --dcev-tinta: #FED00F; }
+.o_dcev_rojo { --dcev-fondo: #FDECEC; --dcev-linea: #E8A0A0; --dcev-tinta: #8A1C1C; }
+.o_dcev_gris { --dcev-fondo: #ECF0F6; --dcev-linea: #C3CCDB; --dcev-tinta: #44506A; }
+
+.o_dcev_chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--dcev-linea, #C3CCDB);
+    background: var(--dcev-fondo, #ECF0F6);
+    color: var(--dcev-tinta, #44506A);
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.o_dcev {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: .85rem;
+    color: var(--dc-tinta, #0F1B33);
+
+    p { margin: 0; }
+    .o_dcev_actual { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .o_dcev_quien, .o_dcev_sin { color: var(--dc-tinta-3, #566178); font-size: .78rem; }
+    .o_dcev_opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_dcev_opcion, .o_dcev_motivo, .o_dcev_cancelar, .o_dcev_guardar {
+        min-height: 44px;
+        padding: 4px 10px;
+        border-radius: var(--dc-r-sm, 8px);
+        border: 1px solid var(--dcev-linea, var(--dc-linea-fuerte, #C3CCDB));
+        background: var(--dcev-fondo, var(--dc-blanco, #FFFFFF));
+        color: var(--dcev-tinta, var(--dc-tinta, #0F1B33));
+        font-weight: 600;
+        font-size: .8rem;
+        cursor: pointer;
+        &:focus-visible { outline: 2px solid var(--dc-foco, #1340B1); outline-offset: 2px; }
+        &[disabled] { opacity: .55; cursor: not-allowed; }
+    }
+    .o_dcev_elegida { box-shadow: inset 0 0 0 2px var(--dcev-tinta, #0E2F86); }
+    .o_dcev_quitar { --dcev-fondo: var(--dc-blanco, #FFFFFF); --dcev-linea: var(--dc-linea-fuerte, #C3CCDB); --dcev-tinta: var(--dc-tinta-2, #44506A); }
+    .o_dcev_panel {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+        border: 1px solid var(--dc-linea, #DCE2EC);
+        border-radius: var(--dc-r-sm, 8px);
+        background: var(--dc-nieve, #F6F8FB);
+    }
+    .o_dcev_motivos, .o_dcev_botones { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_dcev_guardar { --dcev-fondo: var(--dc-azul-600, #1340B1); --dcev-linea: var(--dc-azul-600, #1340B1); --dcev-tinta: #FFFFFF; }
+    .o_dcev_nota, .o_dcev_fecha {
+        min-height: 44px;
+        width: 100%;
+        padding: 4px 8px;
+        border: 1px solid var(--dc-linea-fuerte, #C3CCDB);
+        border-radius: var(--dc-r-sm, 8px);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-tinta, #0F1B33);
+    }
+    .o_dcev_pregunta { font-weight: 600; }
+    .o_dcev_ayuda { font-size: .76rem; color: var(--dc-tinta-3, #566178); }
+}
+
+// «En la Zona · Hillary» en la fila de Conversaciones: lo que ve la vendedora del cliente que trabaja la Zona.
+.o_dcev_zona {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--dc-azul-600, #1340B1);
+    color: var(--dc-azul-700, #0F3494);
+    background: var(--dc-blanco, #FFFFFF);
+    font-size: .72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+// «A punto de pagar»: letra amarilla sobre azul siempre (las pantallas pintan sus botones con su propio color).
+.o_dcj .o_dcev .o_dcev_opcion.o_dcev_prioridad, .o_za .o_dcev .o_dcev_opcion.o_dcev_prioridad,
+.o_dcj .o_dcev_chip.o_dcev_prioridad, .o_za .o_dcev_chip.o_dcev_prioridad { color: #FED00F; }

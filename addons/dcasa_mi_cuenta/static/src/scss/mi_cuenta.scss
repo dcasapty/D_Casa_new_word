@@ -1435,6 +1435,14 @@ $mc-estrella-vacia: #D5D0C4;
     margin: .625rem 0 0;
 }
 
+// En /web/login el botón iba a todo lo ancho de la página (fuera del recuadro de Odoo): queda centrado y del ancho
+// del recuadro de entrar (el de «Elija un usuario» o el del correo y la contraseña).
+.o_dcasa_google_login {
+    max-width: 26rem;
+    margin: 2rem auto 0;
+    padding-inline: 1rem;
+}
+
 // El botón de Google, según su guía de marca: fondo blanco, filo #747775, texto #1F1F1F, la «G» de cuatro colores
 // sin cambios. Grande (≥ 56 px) y con la flecha a la derecha.
 .o_dcasa_gbtn {

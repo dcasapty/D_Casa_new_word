@@ -109,3 +109,5 @@ from . import test_guardia_persona
 from . import test_envio_ubicacion
 from . import test_envio_ubicacion_navegador
 from . import test_sofia_bloque_zona
+from . import test_etapa_venta
+from . import test_etapa_venta_navegador
