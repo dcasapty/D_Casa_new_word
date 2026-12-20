@@ -11,7 +11,8 @@ tienen van a la Zona de Ataque (de fábrica) o a la vendedora que se elija.
   2026-12-20, solo para este reparto), y deja el resumen de lo que cambió en el chat interno para revisarlo, con el
   nombre de quien la aplicó. Sigue siendo solo de Gerencia.
 * ``tipos=acumulados`` (aparte, nunca de fábrica): las oportunidades abiertas que nadie sigue (los ~6 mil clientes
-  acumulados) van a la Zona o a la persona elegida (``dcasa_sofia/models/bloque_acumulados.py``).
+  acumulados) van a la Zona o a la persona elegida (``dcasa_sofia/models/bloque_acumulados.py``). Los días sin
+  movimiento van dentro de ``tipos`` («acumulados:30»): el contrato del catálogo no deja pasar de 5 parámetros.
 * **Asistentes de IA** (pedido del dueño, 2026-12-20: «Duet necesita todos los permisos para poder asignarlos»): con
   «Los asistentes de IA de Gerencia pueden aplicar la asignación en bloque» encendido (Ajustes de Juan › Sofía; de
   fábrica sí), un usuario agente que tenga Gerencia de ventas la ve y la aplica (``nombres_para_agentes``); apagado, ni
@@ -46,19 +47,23 @@ COMO_ESCRIBIRLES = (
 
 
 def tipos_de(texto):
-    """«asignar, llamar» → ['asignar', 'llamar']; vacío o «todos» → los tres de Sofía; «acumulados» va aparte."""
+    """``(tipos, días sin movimiento)``. «asignar, llamar» → ``(['asignar', 'llamar'], None)``; vacío o «todos» → los
+    tres de Sofía; «acumulados» va aparte y puede traer los días sin movimiento: «acumulados:30»."""
     partes = [t.strip().lower() for t in str(texto or '').replace(';', ',').split(',') if t.strip()]
     if not partes or partes == ['todos']:
-        return list(TIPOS)
-    if ACUMULADOS in partes:
-        if set(partes) != {ACUMULADOS}:
+        return list(TIPOS), None
+    if any(t.split(':')[0].strip() == ACUMULADOS for t in partes):
+        if len(partes) != 1:
             raise BrianError('«acumulados» se pide aparte: llámala una vez con tipos=acumulados y otra con los demás.')
-        return [ACUMULADOS]
+        _nombre, hay_dias, dias = partes[0].partition(':')
+        if hay_dias and not dias.strip().isdigit():
+            raise BrianError('Los días sin movimiento van como número: tipos=acumulados:30.')
+        return [ACUMULADOS], int(dias) if hay_dias else None
     malos = [t for t in partes if t not in TIPOS]
     if malos:
         raise BrianError(f'Tipos desconocidos: {", ".join(malos)}. Usa {", ".join(TIPOS)} (separados por coma) o '
                          f'{ACUMULADOS} (aparte).')
-    return partes
+    return partes, None
 
 
 class BrianHerramientasSofiaBloque(models.AbstractModel):
@@ -73,14 +78,14 @@ class BrianHerramientasSofiaBloque(models.AbstractModel):
         return super()._pide_confirmacion(spec, argumentos)
 
     @api.model
-    def _b_bloque(self, tipos=None, destino=None, limite=None, confirmar=False, dudosos=False,
-                  dias_sin_movimiento=None):
+    def _b_bloque(self, tipos=None, destino=None, limite=None, confirmar=False, dudosos=False):
         if 'dcasa.sofia.propuesta' not in self.env:
             raise BrianError('Sofía (la asistente del CRM) no está instalada en este sistema (dcasa_sofia).')
         try:
+            tipos, dias = tipos_de(tipos)
             return self.env['dcasa.sofia']._asignar_en_bloque(
-                tipos_de(tipos), limite=limite, aplicar=bool(confirmar), destino=destino,
-                dudosos=bool(dudosos), dias_sin_movimiento=dias_sin_movimiento)
+                tipos, limite=limite, aplicar=bool(confirmar), destino=destino, dudosos=bool(dudosos),
+                dias_sin_movimiento=dias)
         except (AccessError, UserError) as error:
             raise BrianError(str(error.args[0] if error.args else error)) from None
 
@@ -94,16 +99,14 @@ class BrianHerramientasSofiaBloque(models.AbstractModel):
             'tipos': {'type': 'string', 'description': 'Cuáles, separados por coma: asignar, sincronizar, llamar '
                                                        '(por defecto, los tres). O, aparte, «acumulados»: las '
                                                        'oportunidades abiertas que nadie sigue (sin vendedora de '
-                                                       'verdad y fuera de la Zona).'},
+                                                       'verdad y fuera de la Zona); «acumulados:30» = solo las que '
+                                                       'llevan 30 días o más sin mensajes en su conversación.'},
             'destino': {'type': 'string', 'description': 'A dónde van los que no tienen vendedora: «zona» (la Zona '
                                                          'de Ataque, por defecto) o el nombre o número de una '
                                                          'vendedora.'},
             'limite': {'type': 'integer', 'description': 'Opcional: cuántas propuestas como máximo (en acumulados: '
                                                          'cuántos clientes van al destino, los más nuevos primero). '
                                                          'Por defecto, todas.'},
-            'dias_sin_movimiento': {'type': 'integer', 'description': 'Solo con acumulados, opcional: nada más los '
-                                                                      'que llevan al menos estos días sin mensajes en '
-                                                                      'su conversación.'},
             'dudosos': {'type': 'boolean', 'description': 'true = los dudosos (dos vendedoras distintas) van también '
                                                           'al destino; false (por defecto) = no se tocan.'},
             'confirmar': {'type': 'boolean', 'description': 'false (por defecto) = solo simula, no cambia nada; '
@@ -113,11 +116,12 @@ class BrianHerramientasSofiaBloque(models.AbstractModel):
         nivel='construccion', categoria='ventas', grupos=(GERENCIA_VENTAS,), texto_externo=True,
         ejemplos=['asigna en bloque las de Sofía', 'pasa a la Zona los clientes sin vendedora',
                   'los huérfanos dáselos a Ana → destino=Ana',
-                  'los acumulados que nadie siguió dáselos a Hillary → tipos=acumulados, destino=Hillary'],
+                  'los acumulados que nadie siguió dáselos a Hillary → tipos=acumulados, destino=Hillary',
+                  'los acumulados con más de 60 días sin movimiento a la Zona → tipos=acumulados:60'],
     )
     def _h_asignar_vendedora_en_bloque(self, tipos=None, destino=None, limite=None, confirmar=False,
-                                      dudosos=False, dias_sin_movimiento=None):
-        datos = self._b_bloque(tipos, destino, limite, confirmar, dudosos, dias_sin_movimiento)
+                                      dudosos=False):
+        datos = self._b_bloque(tipos, destino, limite, confirmar, dudosos)
         if not confirmar:
             datos['siguiente_paso'] = ('Si te parece bien, vuelve a llamarla igual con confirmar=true: se aplica al '
                                        'momento y el resumen queda en el chat interno.')
@@ -173,8 +177,7 @@ class BrianPoliticaSofiaBloque(models.AbstractModel):
         tienen y cuántos no se tocan."""
         try:
             datos = self.env['brian.herramientas']._b_bloque(
-                argumentos.get('tipos'), argumentos.get('destino'), argumentos.get('limite'), False,
-                dias_sin_movimiento=argumentos.get('dias_sin_movimiento'))
+                argumentos.get('tipos'), argumentos.get('destino'), argumentos.get('limite'), False)
         except BrianError:
             return ''
         suya = datos['con_su_vendedora']

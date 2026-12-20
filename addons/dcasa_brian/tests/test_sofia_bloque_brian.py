@@ -27,7 +27,7 @@ class TestSofiaBloqueBrian(TransactionCase):
         spec = self.Herramientas._todas()[NOMBRE]
         esquema = self.Herramientas.esquema(spec)
         self.assertEqual(set(esquema['input_schema']['properties']), {'tipos', 'destino', 'limite', 'confirmar',
-                                                                       'dudosos', 'dias_sin_movimiento'})
+                                                                       'dudosos'})
         self.assertEqual(esquema['input_schema']['required'], [])
         self.assertFalse(spec['agentes'], 'no se abre con el decorador: la abre el interruptor de Sofía')
         self.assertLess(len(spec['descripcion']), 260)
@@ -87,12 +87,12 @@ class TestSofiaBloqueBrian(TransactionCase):
         mezclado = Gerente.ejecutar(NOMBRE, {'tipos': 'asignar, acumulados'})
         self.assertFalse(mezclado['ok'])
         self.assertIn('aparte', mezclado['error'])
-        simulado = Gerente.ejecutar(NOMBRE, {'tipos': 'acumulados', 'destino': self.vendedora.name,
-                                             'dias_sin_movimiento': 30})
-        self.assertTrue(simulado['ok'], simulado)
-        self.assertIn('acumulados', simulado['datos']['alcance'])
-        malo = Gerente.ejecutar(NOMBRE, {'tipos': 'acumulados', 'dias_sin_movimiento': 0})
-        self.assertFalse(malo['ok'])
+        for tipos in ('acumulados', 'Acumulados:30'):
+            simulado = Gerente.ejecutar(NOMBRE, {'tipos': tipos, 'destino': self.vendedora.name})
+            self.assertTrue(simulado['ok'], simulado)
+            self.assertIn('acumulados', simulado['datos']['alcance'])
+        for tipos in ('acumulados:0', 'acumulados:muchos', 'acumulados:'):
+            self.assertFalse(Gerente.ejecutar(NOMBRE, {'tipos': tipos})['ok'], tipos)
 
     def test_simular_y_aplicar_corren_directo_y_dejan_resumen(self):
         if 'dcasa.sofia.propuesta' not in self.env:

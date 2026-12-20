@@ -1776,3 +1776,32 @@ Seguimiento · Completado · Perdió interés · Irá a la tienda · Pensativo �
   interés, cerrados con compra de los últimos 45 días → Compró (el mantenimiento los avanza), cerrados antes →
   Completado (no vuelven a la cola), abiertos dormidos → Seguimiento. Nada se borra.
 - Capturas: `docs/capturas/etiquetas_venta_*.png` (1440 y 390, `TestCapturasEtiquetas`).
+
+## Los acumulados entran en bloque (2026-12-20)
+
+El dueño: «esos 6000 casos son todos estos meses que se han ido acumulando clientes y que nadie le pudo dar
+seguimiento, pero que Hillary sí les está dando, así que Duet necesita todos los permisos para poder asignarlos a
+Hillary y poderles enviar mensajes de forma fácil». La regla y el detalle están en docs/SOFIA.md › «Los acumulados»;
+aquí, lo que le toca a la Zona.
+
+* **Cómo entran**: `asignar_vendedora_en_bloque(tipos=acumulados, destino=…)` (Brian o el MCP; primero simula). Con
+  `destino=zona` cada cliente entra a la cola con el `_abrir` de siempre («por Gerencia», motivo «Nadie le dio
+  seguimiento», origen «sofia») y le toca a quien diga el turno. Con `destino=<una persona de la Zona>` (Hillary) el
+  caso nace a SU nombre (`persona_id`) y la oportunidad del CRM queda con ella. Un solo caso por cliente (por
+  celular); no entra quien ya está o ya pasó por la Zona, ni «No contactar», el equipo, quien ya compró o quien no
+  tiene celular. Abrir el caso **no le escribe a nadie**.
+* **De a tandas**: `limite` (500, luego otras 500…) evita inundar la cola de un golpe; van primero las oportunidades
+  más nuevas. Lo que no cabe en el primer lote (200) lo sigue el cron de Sofía y el resumen queda en el chat interno.
+* **Quién lo aplica**: Gerencia, o su asistente de IA (un usuario agente de Brian con Gerencia de ventas) si el
+  interruptor de Ajustes de Juan › Sofía está encendido (de fábrica sí). El agente de la Zona no la ve.
+* **Escribirles** («de forma fácil»): no hay envío masivo nuevo (el envío masivo de la Zona sigue apagado por
+  decisión del dueño del 2026-12-18). Se usa `enviar_plantilla_oficial(caso_id, plantilla, producto)` caso por caso:
+  ya respeta «No contactar», «ya compró», el botón rojo, el turno, el tope de dinero del mes y, para quien nunca le
+  escribió al WhatsApp oficial, que tenga una cotización o un carrito abierto y el tope de primeros contactos del día
+  (`dcasa_conversaciones.plantillas_primer_contacto_por_dia`). Quien llegó solo por el QR y no tiene cotización ni
+  carrito **no puede recibir plantilla**: a ese se le escribe con `escribir_al_cliente` (WhatsApp de seguimiento, con
+  su ritmo). Un asistente de IA de Gerencia puede mandar la plantilla a un caso que quedó a nombre de la persona
+  mientras ella no lo haya tomado (`_za_exigir_turno`: un agente no escribe en un caso que «tiene una persona» o que
+  «espera a una persona»); es la misma regla con la que escribe Stacy.
+* Pruebas: `tests/test_sofia_bloque_acumulados_zona.py`.
+
