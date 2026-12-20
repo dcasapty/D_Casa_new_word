@@ -4974,6 +4974,25 @@
    ]
   },
   {
+   "id": "zona-ataque-caso-fuera-de-cola",
+   "categoria": "vender",
+   "grupo": "Ajustes",
+   "titulo": "Que cuente para la Zona el cliente al que le escribe fuera de la cola",
+   "logras": "Si una persona o un agente de la Zona le escribe a un cliente que no está en la cola (desde la Zona o desde Conversaciones, por el WhatsApp de seguimiento o el oficial), el sistema le abre su caso en ese momento como «La Zona lo consiguió por su cuenta», a nombre de quien le escribió. Así, si después paga, la venta cuenta para la Zona con las reglas de siempre. En CRM › Configuración › Zona de Ataque › Ajustes, en «A quién pasa Sofía», Gerencia lo enciende o lo apaga con «Abrir el caso cuando la Zona le escribe a alguien fuera de la cola».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "nota": "Viene encendido. Nunca abre caso para quien pidió que no le escribamos, para alguien del equipo, ni por lo que escribe Juan o una vendedora de tienda. Si el cliente ya está en la cola, se usa su caso. Si ya pasó por la Zona y no ha vuelto a escribir desde que se cerró su caso, no se abre otro.",
+   "palabras": [
+    "caso fuera de la cola",
+    "cliente sin caso",
+    "la zona lo consiguio por su cuenta",
+    "venta no cuenta para la zona",
+    "abrir caso al escribir",
+    "le escribio desde conversaciones"
+   ]
+  },
+  {
    "id": "zona-ataque-envio-obligatorio",
    "categoria": "vender",
    "grupo": "Ajustes",

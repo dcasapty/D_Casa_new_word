@@ -248,8 +248,9 @@ class UbicacionEnlace(models.Model):
                                                detalle=detalle, n=cambio['orden'])
         numero = cambio['orden'] if estado in ('mismo', 'igual') else self._envio_ya_sumado(zona)
         if numero:
-            return recibido + ' ' + self.env._('🚚 Ya quedó para el chofer: el envío ya está en tu cotización %s.',
-                                               numero)
+            # Es una cotización sin pagar (los pedidos confirmados salen arriba): «para el chofer» prometía un despacho
+            # que todavía no existe (caso S04263, 2026-12-20). Se dice solo lo cierto: el envío ya va sumado.
+            return recibido + ' ' + self.env._('🚚 El envío ya está sumado en tu cotización %s.', numero)
         precio = self.env['dcasa.ubicacion']._precio(zona.get('lugar'))
         if not precio['con_precio']:
             return recibido + ' ' + self.env._('🚚 El costo del envío te lo confirmamos en un momento.')

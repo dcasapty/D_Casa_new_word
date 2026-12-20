@@ -97,3 +97,6 @@ from . import envio_ubicacion
 # de la cola (Completado o Perdió interés) y el «En la Zona · persona» que ven las vendedoras. Va al final: extiende la
 # cola, la fila, el cierre y las herramientas de los agentes.
 from . import etapa_venta
+# La Zona le escribe a alguien fuera de la cola (2026-12-20, caso real Belkys Nazareth): al salir el mensaje se abre su
+# caso «por su cuenta», para que la venta cuente. Va al final: usa el caso, el chat y los ajustes.
+from . import caso_por_su_cuenta
