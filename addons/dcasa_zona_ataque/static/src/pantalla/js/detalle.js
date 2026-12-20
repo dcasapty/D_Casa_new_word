@@ -30,6 +30,7 @@ import { MODELO } from "./store";
 import { ZaPlantillaOficial } from "./plantilla_oficial";
 import { ZaFranjaPedido } from "./franja_pedido";
 import { ZaDesenlace } from "./desenlace";
+import { ZaEtapaVenta } from "./etapa_venta";
 import { ZaCajaHerramientas, ZaPanelCotizacion, ZaPanelEnvio, ZaPanelFoto, cajaVacia } from "./caja_herramientas";
 import { TONOS } from "./tres_versiones";
 import {
@@ -197,7 +198,7 @@ export class ZaDetalle extends Component {
     static components = {
         ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial, ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto, ZaFranjaPedido,
         ZaPanelCotizacion,
-        ZaDesenlace,
+        ZaDesenlace, ZaEtapaVenta,
     };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 

@@ -636,7 +636,7 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
             // Con lo que trae el servidor se ven las seis funciones de verdad (cada una con su componente registrado)
             const reales = ['cerrar_venta', 'lote', 'nuevo_cliente', 'rafaga', 'resultados', 'tres_versiones'];
             // (``mandar_chofer`` la enchufa dcasa_choferes cuando está instalado: no es una de las seis de la Zona)
-            const ids = () => za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer').sort().join();
+            const ids = () => za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'entregas').sort().join();
             if (ids() !== reales.join()) { throw new Error('Funciones visibles: ' + ids()); }
             await esperar(() => document.querySelector('.o_za_barra'), 'la barra de funciones');
             // Si el servidor no trajera NINGÚN método, no hay barra ni botones (y nada se rompe)

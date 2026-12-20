@@ -155,7 +155,7 @@ class DcasaConversacionDesenlace(models.Model):
                 raise UserError(self.env._('Elige por qué se perdió: %s.', ', '.join(
                     nombre for _clave, nombre in D.MOTIVOS_DE_PERDIDA)))
             valores.update({'desenlace': D.PERDIDO, 'desenlace_motivo': motivo})
-            texto = self.env._('%(quien)s marcó «❌ Perdido» (%(motivo)s).', quien=usuario.name,
+            texto = self.env._('%(quien)s marcó «❌ Perdió interés» (%(motivo)s).', quien=usuario.name,
                                motivo=dict(D.MOTIVOS_DE_PERDIDA)[motivo])
         elif desenlace == D.VOLVER:
             momento, error = D.leer_fecha_de_volver(fecha, ahora)

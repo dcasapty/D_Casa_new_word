@@ -30,7 +30,7 @@ Messenger e Instagram con el nombre público «el equipo de D'CASA». El motor d
 
 Contrato completo: docs/JUAN.md. Guía para la dueña: docs/JUAN_ODOO.md.
 """,
-    'version': '19.0.1.10.0',
+    'version': '19.0.1.11.0',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -73,6 +73,11 @@ Contrato completo: docs/JUAN.md. Guía para la dueña: docs/JUAN_ODOO.md.
             'dcasa_conversaciones/static/src/scss/*.scss',
             'dcasa_conversaciones/static/src/js/*.js',
             'dcasa_conversaciones/static/src/xml/*.xml',
+        ],
+        # La noche de la etiqueta de venta: solo en el paquete oscuro y DESPUÉS de la hoja clara. Va en su carpeta
+        # para que el comodín de la hoja clara (scss/*.scss) no la alcance.
+        'web.assets_web_dark': [
+            'dcasa_conversaciones/static/src/oscuro/*.dark.scss',
         ],
     },
     'installable': True,

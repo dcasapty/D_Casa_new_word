@@ -93,3 +93,7 @@ from . import entrega_obligatoria
 # «🚚 Envío» con la ubicación exacta (2026-12-19): «Calcular con su ubicación», «Pedir ubicación al cliente» y pegar un
 # enlace de Google Maps. Va después de la caja (usa su calculadora).
 from . import envio_ubicacion
+# La Zona como «Super CRM de ventas» (2026-12-20): la etiqueta de venta del caso, espejo de Conversaciones; quién sale
+# de la cola (Completado o Perdió interés) y el «En la Zona · persona» que ven las vendedoras. Va al final: extiende la
+# cola, la fila, el cierre y las herramientas de los agentes.
+from . import etapa_venta

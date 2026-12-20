@@ -163,7 +163,7 @@ class TestAMano(DesenlaceCase):
                                                    nota='Dijo que ya no quiere la cama')
         caso.invalidate_recordset()
         self.assertEqual((caso.etapa, caso.desenlace, caso.motivo_perdida), ('perdido', D.PERDIDO, 'no_le_interesa'))
-        self.assertEqual(respuesta['desenlace']['etiqueta'], '❌ Perdido')
+        self.assertEqual(respuesta['desenlace']['etiqueta'], '❌ Perdió interés')
 
     def test_un_desenlace_que_no_existe(self):
         _partner, _conv, _lead, caso, _vieja = self.maria()

@@ -732,6 +732,18 @@ En «Más filtros › En qué quedó» se ven las que compraron, las perdidas, l
 tienen nada; cada fila de la lista lleva su etiqueta. Nada de esto cambia ventas, pagos, comisiones ni el reparto.
 Técnico: `models/desenlace.py` y `models/desenlace_reglas.py` (las reglas puras, compartidas con la Zona).
 
+## La etiqueta de venta (2026-12-20)
+
+Cada conversación puede llevar una **etiqueta de venta**: Atendido · Compró · Espera envío · Ya tiene su pedido ·
+Seguimiento · Completado · Perdió interés · Irá a la tienda · Pensativo · A punto de pagar · No responde. Se pone con un
+toque en la ficha (tarjeta «Etiqueta de venta», que reemplaza las acciones de «En qué quedó»), se ve de color en cada
+fila y se filtra en «Más filtros › Etiqueta de venta». Es la misma de la Zona de Ataque: si el cliente lo trabaja la
+Zona, la fila dice «En la Zona · persona» y la vendedora ve la etiqueta que puso la Zona (el chat sigue de solo
+lectura para ella hasta que compre). «Perdido» ahora se llama **«Perdió interés»** (mismos motivos) y «Volver a
+escribir el…» es «Seguimiento» con día. La compra y la entrega la ponen solas (Compró → Espera envío → Ya tiene su
+pedido → Completado) y «No responde» sale sola a los 3 días sin respuesta (ajustable). Detalle y ajustes:
+[ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md#la-zona-como-super-crm-de-ventas-la-etiqueta-de-venta-2026-12-20-rama-claudeetiquetas-venta).
+
 ## Ajustes de Juan (solo Gerencia)
 
 *Conversaciones › Configuración › Ajustes de Juan.* Todo tiene ya el valor que decidiste:

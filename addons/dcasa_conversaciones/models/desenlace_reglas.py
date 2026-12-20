@@ -19,7 +19,7 @@ import pytz
 
 COMPRO, PERDIDO, VOLVER = 'compro', 'perdido', 'volver'
 EN_ENTREGA, ENTREGADO = 'en_entrega', 'entregado'
-DESENLACES = [(COMPRO, 'Compró'), (PERDIDO, 'Perdido'), (VOLVER, 'Volver a escribir')]
+DESENLACES = [(COMPRO, 'Compró'), (PERDIDO, 'Perdió interés'), (VOLVER, 'Volver a escribir')]
 # Los motivos de «Perdido» (los mismos de «Descartar» de la Zona, que los toma de aquí).
 MOTIVOS_DE_PERDIDA = [
     ('no_le_interesa', 'No le interesa'), ('compro_en_otro_lado', 'Compró en otro lado'),
@@ -28,9 +28,9 @@ MOTIVOS_DE_PERDIDA = [
 # Quién vendió, cuando compró: la Zona (la venta la cerró la Zona), una vendedora (la de la venta) o la tienda web.
 VENDIO_POR = [('zona', 'La Zona'), ('vendedora', 'Una vendedora'), ('web', 'La tienda web')]
 ICONOS = {COMPRO: '✅', PERDIDO: '❌', VOLVER: '⏰', EN_ENTREGA: '🚚', ENTREGADO: '📦'}
-NOMBRES = {COMPRO: 'Compró', PERDIDO: 'Perdido', VOLVER: 'Volver a escribir', EN_ENTREGA: 'En entrega',
+NOMBRES = {COMPRO: 'Compró', PERDIDO: 'Perdió interés', VOLVER: 'Volver a escribir', EN_ENTREGA: 'En entrega',
            ENTREGADO: 'Entregado'}
-AYUDA = '¿Ya compró? No hagas nada, se cierra solo · ¿No quiere? Toca ⋯ › Perdido'
+AYUDA = '¿Ya compró? No hagas nada, se cierra solo · ¿No quiere? Toca ⋯ › Perdió interés'
 # Hasta cuándo se puede dejar «Volver a escribir» (un año): una fecha más lejana es un error de dedo.
 DIAS_MAXIMOS_PARA_VOLVER = 366
 # La hora del día (Panamá) a la que vuelve un cliente que se dejó «para el día tal»: el comienzo de la mañana.

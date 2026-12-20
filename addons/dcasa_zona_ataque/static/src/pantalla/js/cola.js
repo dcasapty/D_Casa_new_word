@@ -12,6 +12,7 @@ import {
     FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCorto, haceCuanto, horaDeTurno, plural, resumenDeCaso, ventanaCorta,
     ventanaDe,
 } from "./formato";
+import { DcasaEtapaChip } from "@dcasa_conversaciones/js/etapa_venta";
 
 const FILTRO = Object.fromEntries(FILTROS.map((f) => [f.clave, f]));
 /** Espera tras la última tecla antes de buscar (como el buscador de productos de «Cerrar venta»). */
@@ -19,6 +20,7 @@ const ESPERA_DE_BUSQUEDA = 350;
 
 export class ZaTarjeta extends Component {
     static template = "dcasa_zona_ataque.Tarjeta";
+    static components = { DcasaEtapaChip };
     static props = ["caso", "abierta", "nuevo", "maxPuntuacion", "alAbrir", "alDescartar"];
 
     setup() {
@@ -144,7 +146,17 @@ export class ZaCola extends Component {
 
     /** Los filtros prendidos que están dentro de «Más filtros ▾»: el botón dice cuántos y queda marcado. */
     get activosEnMas() {
-        return this.za.filtros.filter((clave) => !FILTROS_A_LA_VISTA.includes(clave));
+        const activos = this.za.filtros.filter((clave) => !FILTROS_A_LA_VISTA.includes(clave));
+        return this.za.etapaVenta ? [...activos, "etapa_venta"] : activos;
+    }
+
+    /** Las etiquetas de venta del menú «Más filtros», con cuántos hay de cada una (con los filtros de arriba). */
+    get etapasDelMenu() {
+        return (this.za.etapasVenta.opciones || []).map((o) => ({ ...o, cuenta: this.za.conteosEtapa[o.clave] || 0 }));
+    }
+
+    elegirEtapa(clave) {
+        this.za.elegirEtapaVenta(clave);
     }
 
     get textoMas() {
@@ -236,19 +248,33 @@ export class ZaCola extends Component {
      * Los que acaban de contestar van arriba y aparte; los demás, por puntuación (el orden ya viene del servidor). La cuenta
      * de cada sección es la de verdad (con los filtros), no solo lo que ya se cargó.
      */
+    /** Las secciones en el orden del servidor (pedido del dueño, 2026-12-20): «Acaban de contestar» (esperan respuesta),
+     * «Ya escribieron» (escribieron desde que entraron a la Zona y ya se les contestó: se quedan arriba hasta salir con
+     * «Completado» o «Perdió interés»), lo demás por prioridad y, al final, «Después de la venta» (esperan su entrega). */
     get secciones() {
         const casos = this.za.casos;
         const contestaron = casos.filter((c) => c.espera_respuesta);
-        const demas = casos.filter((c) => !c.espera_respuesta);
+        const escribieron = casos.filter((c) => !c.espera_respuesta && c.escribio_en);
+        const postventa = casos.filter((c) => !c.espera_respuesta && !c.escribio_en && c.etapa_venta?.postventa);
+        const demas = casos.filter((c) => !c.espera_respuesta && !c.escribio_en && !c.etapa_venta?.postventa);
         const enEspera = this.za.conteos.respondieron ?? contestaron.length;
         const salida = [];
         if (contestaron.length) {
             salida.push({ clave: "contestaron", nombre: "Acaban de contestar", urgente: true, casos: contestaron,
                 cuenta: Math.max(enEspera, contestaron.length) });
         }
+        if (escribieron.length) {
+            salida.push({ clave: "escribieron", nombre: "Ya escribieron", urgente: false, casos: escribieron,
+                cuenta: escribieron.length });
+        }
         if (demas.length) {
-            salida.push({ clave: "demas", nombre: contestaron.length ? "Lo que sigue por prioridad" : "Por prioridad", urgente: false, casos: demas,
-                cuenta: Math.max(this.za.total - enEspera, demas.length) });
+            salida.push({ clave: "demas", nombre: contestaron.length || escribieron.length ? "Lo que sigue por prioridad" : "Por prioridad",
+                urgente: false, casos: demas,
+                cuenta: Math.max(this.za.total - enEspera - escribieron.length - postventa.length, demas.length) });
+        }
+        if (postventa.length) {
+            salida.push({ clave: "postventa", nombre: "Después de la venta", urgente: false, casos: postventa,
+                cuenta: postventa.length });
         }
         return salida;
     }
