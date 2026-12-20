@@ -14,8 +14,11 @@ práctica». En la computadora se **arrastra** la tarjeta; en el celular (o con 
 * **Solo Gerencia y los administradores** (``puede_mover``); la Zona, Bodega y las vendedoras ven el tablero como antes
   y el teléfono de los choferes no cambia.
 * Lo que pide algo antes abre una ventana chica (``dcasa.chofer.mover``): escoger el chofer, escribir por qué se
-  devolvió o confirmar «Entregado» (no se deshace). «Reprogramar» abre su ventana de siempre.
-* Lo imposible no se hace y dice por qué (lo devuelto o lo entregado no se mueve, «Devuelto» solo desde «En camino»…).
+  devolvió, confirmar «Entregado» o decir por qué se deshace un «Entregado». «Reprogramar» abre su ventana de siempre.
+* Lo imposible no se hace y dice por qué (lo devuelto no se mueve, «Devuelto» solo desde «En camino»…).
+* **Deshacer «Entregado»** (decisión de la dueña, 20 dic 2026; ``models/deshacer.py``): desde «Entregado hoy» solo a
+  «En camino» (el mismo chofer), «Mandado, sin tomar» o «Cliente no estaba / reprogramar», con nota obligatoria. Lo
+  que lo impide (ya se le pagó el envío al chofer…) se dice antes de abrir la ventana.
 * **Nunca toca inventario, facturas ni pagos**: solo la entrega del chofer y su libro (y una nota interna en la venta).
 """
 from odoo import api, fields, models
@@ -71,6 +74,11 @@ class DcasaChoferTableroMover(models.Model):
         movida = motor.movida(etapa, estado, destino)
         if not movida['accion']:
             return {'hecho': False, 'tipo': 'warning', 'mensaje': movida['motivo'], 'accion': False}
+        if movida['accion'] in motor.ACCION_DESHACER:
+            # Deshacer «Entregado»: lo que lo impide (el pago al chofer, la ventana de días…) se dice antes de abrir.
+            problema = entrega.with_env(self.env)._problema_de_deshacer(motor.ACCION_DESHACER[movida['accion']])
+            if problema:
+                return {'hecho': False, 'tipo': 'warning', 'mensaje': problema, 'accion': False}
         if movida['pide'] == motor.PIDE_DIA:
             accion = fila.action_reprogramar() if not entrega else entrega.action_reprogramar()
             accion['context'] = dict(accion.get('context') or {}, dcasa_reprogramar_hoy=(
@@ -117,7 +125,8 @@ class DcasaChoferTableroMover(models.Model):
         if movida['pide'] == motor.PIDE_CHOFER and not chofer:
             raise UserError(self.env._('Escoge el chofer.'))
         if movida['pide'] == motor.PIDE_NOTA:
-            problema = reglas.problema_de_nota('devuelta', nota)
+            problema = (None if motor.nota_suficiente(nota) else motor.NO_DESHACER_NOTA) \
+                if movida['accion'] in motor.ACCION_DESHACER else reglas.problema_de_nota('devuelta', nota)
             if problema:
                 raise UserError(problema)
         with self.env.cr.savepoint():
@@ -227,6 +236,19 @@ class DcasaChoferTableroMover(models.Model):
         entrega.with_env(self.env)._marcar_a_mano(self._firma(nota), usuario=self.env.user)
         return {'mensaje': self.env._('Listo: %s quedó entregado, marcado a mano por ti.', entrega.name)}
 
+    def _mover_deshacer(self, entrega, destino, nota):
+        """Deshacer «Entregado» desde «Entregado hoy» (``models/deshacer.py``), con la nota de Gerencia."""
+        return entrega.with_env(self.env)._deshacer_entregado(destino, nota, usuario=self.env.user)
+
+    def _mover_deshacer_en_camino(self, entrega, chofer, nota):
+        return self._mover_deshacer(entrega, 'en_camino', nota)
+
+    def _mover_deshacer_sin_tomar(self, entrega, chofer, nota):
+        return self._mover_deshacer(entrega, 'sin_tomar', nota)
+
+    def _mover_deshacer_reprogramar(self, entrega, chofer, nota):
+        return self._mover_deshacer(entrega, 'reprogramar', nota)
+
     @api.model
     def _aviso_de_mover(self, resultado, cerrar=True):
         """El aviso (con los enlaces de WhatsApp, que no envían nada solos)."""
@@ -278,29 +300,54 @@ class DcasaChoferMover(models.TransientModel):
     _name = 'dcasa.chofer.mover'
     _description = 'Mover un pedido del tablero de entregas (Gerencia)'
 
-    fila_id = fields.Many2one('dcasa.chofer.tablero', 'Tarjeta del tablero', required=True, readonly=True,
-                              ondelete='cascade')
-    destino = fields.Selection(motor.ETAPAS, 'A la columna', required=True, readonly=True)
+    # Una tarjeta del tablero (``fila_id`` + ``destino``) o, para «Deshacer entregado» desde la ficha de la entrega o el
+    # «Historial» (lo entregado otro día ya no está en el tablero), la entrega (``entrega_id`` + ``deshacer_a``).
+    fila_id = fields.Many2one('dcasa.chofer.tablero', 'Tarjeta del tablero', readonly=True, ondelete='cascade')
+    destino = fields.Selection(motor.ETAPAS, 'A la columna', readonly=True)
+    entrega_id = fields.Many2one('dcasa.chofer.entrega', 'Entrega', readonly=True, ondelete='cascade')
+    deshacer_a = fields.Selection(motor.DESHACER_OPCIONES, 'Vuelve a')
+    deshace = fields.Boolean(compute='_compute_movida')
     pide = fields.Char(compute='_compute_movida')
     que = fields.Char('Qué se hace', compute='_compute_movida')
-    pedido = fields.Char(related='fila_id.pedido')
-    chofer_ahora = fields.Char('Lo lleva', related='fila_id.chofer')
+    pedido = fields.Char(compute='_compute_movida')
+    chofer_ahora = fields.Char('Lo lleva', compute='_compute_movida')
     chofer_id = fields.Many2one('dcasa.chofer', 'Chofer', domain=[('estado', '=', 'activo')])
     nota = fields.Text('Nota')
 
-    @api.depends('fila_id', 'destino')
+    @api.depends('fila_id', 'destino', 'entrega_id', 'deshacer_a')
     def _compute_movida(self):
         for ventana in self:
             pide = que = False
-            if ventana.fila_id and ventana.destino:
-                etapa, estado, _entrega = ventana.fila_id.sudo()._donde_esta()
-                movida = motor.movida(etapa, estado, ventana.destino)
-                pide, que = movida['pide'] or False, movida['texto'] or movida.get('motivo') or False
-            ventana.pide, ventana.que = pide, que
+            deshace = False
+            pedido = chofer = False
+            if ventana.fila_id:
+                fila = ventana.fila_id.sudo()
+                pedido, chofer = fila.pedido, fila.chofer
+                if ventana.destino:
+                    etapa, estado, _entrega = fila._donde_esta()
+                    movida = motor.movida(etapa, estado, ventana.destino)
+                    pide, que = movida['pide'] or False, movida['texto'] or movida.get('motivo') or False
+                    deshace = movida['accion'] in motor.ACCION_DESHACER
+            elif ventana.entrega_id:
+                entrega = ventana.entrega_id.sudo()
+                pedido, chofer = entrega.order_id.name or entrega.name, entrega.chofer_id.name or False
+                pide, deshace = motor.PIDE_NOTA, True
+                que = self.env._('Deshacer «Entregado» de %s', entrega.name)
+            ventana.update({'pide': pide, 'que': que, 'deshace': deshace, 'pedido': pedido, 'chofer_ahora': chofer})
 
     def action_mover(self):
         exigir_mover(self.env)
         self.ensure_one()
-        self.fila_id.check_access('read')
-        resultado = self.fila_id._mover_hacer(self.destino, chofer=self.chofer_id, nota=self.nota or '')
-        return self.fila_id._aviso_de_mover(resultado)
+        if self.fila_id:
+            self.fila_id.check_access('read')
+            resultado = self.fila_id._mover_hacer(self.destino, chofer=self.chofer_id, nota=self.nota or '')
+            return self.fila_id._aviso_de_mover(resultado)
+        if not self.entrega_id:
+            raise UserError(self.env._('Ese pedido ya no está: actualiza.'))
+        self.entrega_id.check_access('read')
+        if not self.deshacer_a:
+            raise UserError(motor.NO_DESHACER_DESTINO)
+        resultado = self.entrega_id._deshacer_entregado(self.deshacer_a, self.nota or '', usuario=self.env.user)
+        aviso = self.env['dcasa.chofer.tablero']._aviso_de_mover(resultado)
+        aviso['params']['title'] = self.env._('Deshacer «Entregado»')
+        return aviso

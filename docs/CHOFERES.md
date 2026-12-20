@@ -451,16 +451,50 @@ deja su fila en el libro con **origen Gerencia y quién** (`models/tablero_mover
 | **Cliente no estaba** | «Reprogramar» para hoy | **volver a ofrecer** (`_reofrecer`, otro intento) | volver a ofrecer y **escoger chofer** | ventana «Reprogramar» | ✗ | «Entregado» a mano |
 | **Reprogramado a otro día** | «Reprogramar» para hoy | «Mandar al chofer» ya | mandar y **escoger chofer** | cambiar el día | ✗ | «Entregado» a mano |
 | **Devuelto** | ✗ | ✗ | ✗ | ✗ | — | ✗ (toca «Recibido en bodega»; para llevarlo otra vez hace falta una salida nueva) |
-| **Entregado hoy** | ✗ | ✗ | ✗ | ✗ | ✗ | — (no se deshace: el libro no se borra) |
+| **Entregado hoy** | ✗ | **deshacer «Entregado»**: vuelve a la lista de los choferes (**nota obligatoria**) | **deshacer «Entregado»**: sigue con **el mismo chofer** (nota obligatoria; no va si se marcó a mano sin chofer) | **deshacer «Entregado»**: «no estuvo en casa» con su chofer (nota obligatoria) | ✗ | — |
 
-* Lo que pide algo antes abre una **ventana chica** (`dcasa.chofer.mover`): el chofer, la nota de la devolución o la confirmación de
-  «Entregado». «Reprogramar» abre su ventana de siempre (para hoy, con el motivo que ya tenía).
+* Lo que pide algo antes abre una **ventana chica** (`dcasa.chofer.mover`): el chofer, la nota de la devolución, la confirmación de
+  «Entregado» o por qué se deshace un «Entregado». «Reprogramar» abre su ventana de siempre (para hoy, con el motivo que ya tenía).
 * El servidor vuelve a mirar **la entrega de verdad** al mover (no la foto): si cambió hace un segundo, decide con lo de ahora.
 * Lo imposible no cambia nada y dice por qué (aviso amarillo en la pantalla). «Quitar de la lista de los choferes» no va con «Todos los
   listos y pagados»: la sincronía lo volvería a ofrecer en minutos.
 * **Nunca toca inventario, facturas ni pagos.** Solo la entrega, su libro y una nota interna en la venta («Entregado» a mano y «Se
   devolvió», como siempre).
-* RPC: `mover_opciones`, `mover`, `action_historial` y `dcasa.chofer.mover.action_mover` en la lista blanca de la superficie RPC.
+* RPC: `mover_opciones`, `mover`, `action_historial`, `dcasa.chofer.mover.action_mover` y
+  `dcasa.chofer.entrega.action_deshacer_entregado` en la lista blanca de la superficie RPC.
+
+**Deshacer «Entregado» (decisión de la dueña, 20 dic 2026: «Gerencia SÍ puede deshacer un "Entregado" marcado por
+error»;** `models/deshacer.py`, reglas puras en `motor/tablero.problema_de_deshacer`). Desde «Entregado hoy» en el tablero
+(arrastrar o «Mover a…») o con el botón **«Deshacer entregado»** de la ficha de la entrega y de cada fila del «Historial» (lo
+entregado otro día ya no está en el tablero), Gerencia o un administrador la devuelve a **«En camino»** (el mismo chofer, como
+iba: se conservan «tomada el» y «va en camino desde»), **«Mandado, sin tomar»** (otra vez en la lista de los choferes, como
+mandada por quien lo deshizo; les llega el aviso de pedido nuevo) o **«Cliente no estaba / reprogramar»** (`no_estuvo`, con su
+chofer). La **nota es obligatoria** (la misma ventana `dcasa.chofer.mover`; desde la ficha se escoge ahí adónde vuelve).
+
+* **El libro no se reescribe.** Pasa por `_transicion` con `tipo='deshace'` (`reglas.TRANSICIONES_DESHACER`: solo esos tres
+  pasos y solo con ese tipo) y suma la fila **«Se deshizo la entrega»** con origen Gerencia, quién y la nota; la fila
+  «Entregada» se queda. Una nota interna en la venta.
+* **Deja de contar como entregado.** `cerrada_el` se limpia (o, a «no estuvo», es la hora de deshacerlo), «marcada a mano
+  por» se borra; el tablero saca la tarjeta de «Entregado hoy» en el mismo momento; la escalera de la venta, de la Zona y de
+  **Mi cuenta** se cuentan en vivo con la entrega (vuelven a «En camino», «Con el chofer», «Mandado» o «No pudimos
+  entregarla»).
+* **La etiqueta de venta** («📦 Ya tiene su pedido» o «🏁 Completado») que **puso el sistema** por la entrega, en los chats y
+  en el caso de la Zona de esa venta, vuelve a lo que dice la entrega ahora («🚚 Espera envío»; el caso vuelve a la Zona
+  como «después de la venta» si está dentro de sus 45 días). La que puso una persona no se toca. Si después se vuelve a
+  entregar, la cadena avanza como siempre.
+* **El envío del chofer** (`dcasa_envios` › Envíos por pagar y la cuenta del chofer de `dcasa_choferes_cuentas`) se lee en
+  vivo: vuelve a «En camino o por decidir» o a «Por pagar» sin chofer propuesto. **Si ya se le pagó** al chofer el envío
+  de esa venta (`dcasa.envio.por.pagar` «Pagado»), **no se deshace** (ni un administrador): ese dinero ya salió; el
+  mensaje lo dice y manda a contabilidad a corregir el pago primero.
+* **También lo impiden** (dicen por qué y no cambian nada; en el tablero, antes de abrir la ventana): que ya no esté
+  «Entregada»; «En camino» de lo que se marcó a mano sin chofer; la venta o la salida canceladas; «Mandado, sin tomar» de
+  una salida validada que la sincronía cerraría sola («Listo en bodega» apagado y ningún chofer la llevó); y, **para
+  Gerencia, lo entregado hace más de 7 días** («Pídeselo a un administrador»; un administrador siempre puede).
+* No se le vuelve a mandar al cliente el correo «tu pedido va en camino» (`correo_ganchos.py` salta el tipo `deshace`).
+* **Nunca toca inventario, facturas ni pagos del cliente.**
+* Pruebas: `tests/test_deshacer.py` (cada destino, nota obligatoria, quién puede, el libro, tablero, escalera, Mi cuenta y
+  etiqueta de venta al día, los 7 días, el envío ya pagado, la venta cancelada, que no toca dinero) y
+  `tests/test_deshacer_navegador.py` (arrastrar de «Entregado hoy» a «En camino» con la ventana de la nota).
 * Pruebas: `tests/test_tablero_mover.py` (cada movida, quién puede, la ventana de tiempo, la cuenta de chofer de la tienda, que no toca
   inventario ni dinero) y `tests/test_tablero_mover_navegador.py` (arrastrar con las columnas marcadas, lo imposible, «Mover a…» a
   1440 y 390 px, la ventana del chofer y que la Zona no mueve). Capturas: `docs/capturas/choferes_tablero_gerencia_*.png`.

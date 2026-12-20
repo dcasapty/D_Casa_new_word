@@ -2062,15 +2062,21 @@ LISTA_BLANCA = {
     ('dcasa_choferes', 'dcasa.chofer.tablero', 'mover'):
         'Exige Gerencia o administrador en el servidor (exigir_mover) ANTES de nada, valida la columna y leer ESA '
         'fila; lee el estado REAL de la entrega y solo hace una de las acciones que ya existían (mandar, _asignar, '
-        '_soltar, _reofrecer, «Entregado» a mano o quitar de la lista de los choferes) por _transicion, con su fila '
-        'en el libro (origen Gerencia y quién); lo que pide algo solo devuelve la ventana. Nunca toca inventario, '
-        'facturas ni pagos.',
+        '_soltar, _reofrecer, «Entregado» a mano, quitar de la lista de los choferes o deshacer «Entregado» con '
+        'nota) por _transicion, con su fila en el libro (origen Gerencia y quién); lo que pide algo solo devuelve la '
+        'ventana. Nunca toca inventario, facturas ni pagos.',
     ('dcasa_choferes', 'dcasa.chofer.tablero', 'action_historial'):
         'Exige leer el tablero (check_access) y solo devuelve la acción de ventana de Envíos › Entregas de los '
         'choferes con el filtro «Historial: cerradas»; no lee ni escribe más.',
     ('dcasa_choferes', 'dcasa.chofer.mover', 'action_mover'):
         ASISTENTE + ' Exige Gerencia o administrador (exigir_mover; el ACL de la ventana es solo de ellos) y leer '
-                    'la fila; hace la movida con el chofer escogido o la nota, igual que «mover».',
+                    'la fila (o la entrega, para «Deshacer entregado»); hace la movida con el chofer escogido o la '
+                    'nota, igual que «mover».',
+    # Deshacer un «Entregado» marcado por error (decisión de la dueña, 20 dic 2026).
+    ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_deshacer_entregado'):
+        'Exige Gerencia o administrador en el servidor (exigir_mover) y leer ESA entrega; si está «Entregada» y nada '
+        'lo impide (envío ya pagado al chofer, más de 7 días para Gerencia) solo devuelve la ventana '
+        'dcasa.chofer.mover (adónde vuelve y la nota obligatoria). No escribe nada.',
     ('dcasa_choferes', 'sale.order', 'action_dcasa_entregado_a_mano'):
         CHOFERES_ASIGNA + ' Solo abre la ventana «Marcar entregado a mano» (nota opcional) tras leer ESA venta.',
     ('dcasa_choferes', 'dcasa.chofer.entregado.mano', 'action_marcar'):

@@ -130,38 +130,51 @@
                                        (4, ref('stock.group_stock_manager'))]"/>
     </record>
 
-    <!-- Mover una tarjeta (Gerencia): lo que pide antes de hacerlo. Escoger el chofer, escribir por qué se devolvió o
-         confirmar «Entregado» (no se deshace). -->
+    <!-- Mover una tarjeta (Gerencia): lo que pide antes de hacerlo. Escoger el chofer, escribir por qué se devolvió,
+         confirmar «Entregado» o decir por qué se deshace un «Entregado» (también desde la ficha de la entrega y el
+         «Historial»: entonces se escoge adónde vuelve). -->
     <record id="vista_chofer_mover_form" model="ir.ui.view">
         <field name="name">dcasa.chofer.mover.form</field>
         <field name="model">dcasa.chofer.mover</field>
         <field name="arch" type="xml">
             <form string="Mover el pedido">
                 <field name="pide" invisible="1"/>
+                <field name="deshace" invisible="1"/>
                 <field name="fila_id" invisible="1"/>
+                <field name="entrega_id" invisible="1"/>
                 <div class="o_dcasa_mover_que">
-                    <field name="pedido" readonly="1" class="fw-bold"/> → <field name="destino" readonly="1"/>
+                    <field name="pedido" readonly="1" class="fw-bold"/>
+                    <span invisible="not fila_id"> → <field name="destino" readonly="1"/></span>
                     <div class="text-muted"><field name="que" readonly="1"/></div>
                 </div>
                 <group>
                     <field name="chofer_ahora" readonly="1" invisible="not chofer_ahora"/>
+                    <field name="deshacer_a" widget="radio" invisible="not entrega_id" required="entrega_id"/>
                     <field name="chofer_id" invisible="pide != 'chofer'" required="pide == 'chofer'"
                            options="{'no_create': True, 'no_open': True}"/>
                     <field name="nota" invisible="pide not in ('nota', 'confirmar')" required="pide == 'nota'"
-                           placeholder="Qué pasó (por ejemplo: «la clienta confirmó por WhatsApp que lo recibió»)"/>
+                           placeholder="Qué pasó, en una frase"/>
                 </group>
                 <div class="alert alert-warning" role="status" invisible="pide != 'confirmar'">
-                    «Entregado» no se deshace. Solo si la mercancía ya llegó al cliente.
+                    Marca «Entregado» solo si la mercancía ya llegó al cliente. Si fue un error, Gerencia lo puede deshacer
+                    (con nota).
                 </div>
-                <div class="alert alert-warning" role="status" invisible="pide != 'nota'">
+                <div class="alert alert-warning" role="status" invisible="pide != 'nota' or deshace">
                     Escribe por qué se devolvió: se avisa a Bodega y a Gerencia para que lo reciban.
+                </div>
+                <div class="alert alert-warning o_dcasa_deshacer_aviso" role="status" invisible="not deshace">
+                    Deja de contar como entregado: sale de «Entregado hoy», la escalera de la venta y de Mi cuenta vuelve
+                    atrás y la etiqueta «Ya tiene su pedido» o «Completado» que puso el sistema vuelve a «Espera envío». La
+                    fila «Entregada» del libro se queda; se suma «Se deshizo la entrega» con tu nombre y tu nota.
                 </div>
                 <p class="text-muted">
                     Queda en el libro de la entrega: quién lo movió, cuándo y la nota. No mueve inventario, facturas ni
                     pagos.
                 </p>
                 <footer>
-                    <button name="action_mover" type="object" string="Mover" class="btn-primary"/>
+                    <button name="action_mover" type="object" string="Mover" class="btn-primary" invisible="deshace"/>
+                    <button name="action_mover" type="object" string="Deshacer entregado" class="btn-primary"
+                            invisible="not deshace"/>
                     <button string="Cancelar" special="cancel" class="btn-secondary"/>
                 </footer>
             </form>

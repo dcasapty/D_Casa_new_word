@@ -30,6 +30,9 @@
                 <field name="mandada_el" optional="hide"/>
                 <field name="cerrada_el" optional="hide"/>
                 <field name="ultima_nota" optional="show"/>
+                <field name="puede_deshacer" column_invisible="1"/>
+                <button name="action_deshacer_entregado" type="object" string="Deshacer entregado" icon="fa-undo"
+                        invisible="not puede_deshacer" groups="dcasa_base.group_gerencia,base.group_system"/>
             </list>
         </field>
     </record>
@@ -52,6 +55,10 @@
                     <button name="action_reofrecer" type="object" string="Volver a ofrecer" class="btn-primary"
                             invisible="estado != 'no_estuvo'"
                             groups="dcasa_base.group_gerencia,base.group_system,dcasa_zona_ataque.group_za_persona"/>
+                    <field name="puede_deshacer" invisible="1"/>
+                    <button name="action_deshacer_entregado" type="object" string="Deshacer entregado"
+                            invisible="not puede_deshacer"
+                            groups="dcasa_base.group_gerencia,base.group_system"/>
                     <field name="estado" widget="statusbar"
                            statusbar_visible="disponible,tomada,entregada"/>
                 </header>

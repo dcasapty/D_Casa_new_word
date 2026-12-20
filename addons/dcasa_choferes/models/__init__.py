@@ -20,3 +20,5 @@ from . import logistica, logistica_panel  # noqa: F401
 from . import etapa_venta  # noqa: F401
 # Gerencia mueve una tarjeta del tablero de entregas de una columna a otra (arrastrar o «Mover a…», 20 dic 2026).
 from . import tablero_mover  # noqa: F401
+# Deshacer un «Entregado» marcado por error (Gerencia, decisión de la dueña, 20 dic 2026).
+from . import deshacer  # noqa: F401

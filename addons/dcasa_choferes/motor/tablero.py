@@ -153,8 +153,8 @@ PIDE_DIA = 'dia'                # la ventana de «Reprogramar» (el día acordad
 NO_DEVOLVER = 'Solo se marca «Devuelto» lo que lleva un chofer ahora (en «En camino»).'
 NO_DESDE_DEVUELTA = ('Lo devuelto no sale otra vez desde el tablero: cuando llegue, toca «Recibido en bodega». Para '
                      'llevarlo de nuevo hace falta una salida nueva de Bodega.')
-NO_DESDE_ENTREGADA = ('Ya está entregado: eso no se deshace desde el tablero (el libro no se borra). Si fue un error, '
-                      'avisa a administración.')
+NO_DESDE_ENTREGADA = ('Ya está entregado. Si fue un error, Gerencia lo deshace soltándolo en «En camino», «Mandado, '
+                      'sin tomar» o «Cliente no estaba / reprogramar» (con nota); el libro no se borra.')
 NO_TOMADA_A_POR_MANDAR = ('Lo lleva un chofer: para que no salga hoy, suéltalo en «Cliente no estaba / reprogramar»; '
                           'para que lo tome otro, en «Mandado, sin tomar».')
 MISMA_COLUMNA = 'Ya está en esa columna.'
@@ -213,8 +213,14 @@ MOVIDAS = {
     },
     ('reprogramar', 'pendiente'): _REPROGRAMADA,
     ('devuelta', 'devuelta'): {destino: _no(NO_DESDE_DEVUELTA) for destino, _n in ETAPAS if destino != 'devuelta'},
-    ('entregada_hoy', 'entregada'): {destino: _no(NO_DESDE_ENTREGADA) for destino, _n in ETAPAS
-                                     if destino != 'entregada_hoy'},
+    # Deshacer «Entregado» (decisión de la dueña, 20 dic 2026): solo a estas tres columnas y con nota.
+    ('entregada_hoy', 'entregada'): {
+        'por_mandar': _no(NO_DESDE_ENTREGADA),
+        'sin_tomar': _m('deshacer_sin_tomar', PIDE_NOTA, 'Deshacer «Entregado»: que lo tome un chofer'),
+        'en_camino': _m('deshacer_en_camino', PIDE_NOTA, 'Deshacer «Entregado»: sigue con su chofer'),
+        'reprogramar': _m('deshacer_reprogramar', PIDE_NOTA, 'Deshacer «Entregado»: el cliente no estaba'),
+        'devuelta': _no(NO_DESDE_ENTREGADA),
+    },
 }
 ACCIONES = frozenset(m['accion'] for movidas in MOVIDAS.values() for m in movidas.values() if m['accion'])
 
@@ -237,3 +243,49 @@ def tabla_de_movidas():
     """La tabla para la pantalla: ``{'columna:estado': {destino: movida}}`` (``estado`` vacío si no hay entrega)."""
     return {f'{columna}:{estado or ""}': {destino: dict(m) for destino, m in movidas.items()}
             for (columna, estado), movidas in MOVIDAS.items()}
+
+
+# --- Deshacer «Entregado» (decisión de la dueña, 20 dic 2026) --------------------------------------------------------
+# «Gerencia SÍ puede deshacer un "Entregado" marcado por error». Vuelve a una de tres columnas (nada más), con una nota
+# obligatoria, por ``_transicion`` (``tipo='deshace'``): la fila «Entregada» del libro se queda y se suma otra.
+# Gerencia, solo lo cerrado en los últimos ``DIAS_DESHACER`` días; un administrador, siempre. Si ya se le pagó al chofer
+# el envío de esa venta (``dcasa.envio.por.pagar`` «Pagado»), no se deshace: ese dinero ya salió.
+DIAS_DESHACER = 7
+MIN_NOTA_DESHACER = 3
+# columna del tablero → estado de la entrega
+DESHACER = {'en_camino': 'tomada', 'sin_tomar': 'disponible', 'reprogramar': 'no_estuvo'}
+DESHACER_OPCIONES = [
+    ('en_camino', 'En camino (con el mismo chofer)'),
+    ('sin_tomar', 'Mandado, sin tomar'),
+    ('reprogramar', 'Cliente no estaba / reprogramar'),
+]
+ACCION_DESHACER = {'deshacer_' + columna: columna for columna in DESHACER}
+NO_DESHACER_SIN_CHOFER = ('Este pedido no lo llevaba ningún chofer (se marcó entregado a mano): devuélvelo a «Mandado, '
+                          'sin tomar» o a «Cliente no estaba / reprogramar».')
+NO_DESHACER_VIEJO = ('Se entregó hace más de {dias} días: ya no se deshace desde aquí. Pídeselo a un administrador.')
+NO_DESHACER_NO_ENTREGADA = 'Este pedido ya no está «Entregado»: actualiza y vuelve a mirarlo.'
+NO_DESHACER_NOTA = 'Escribe por qué se deshace (qué pasó de verdad): queda en el libro de la entrega.'
+NO_DESHACER_DESTINO = 'Escoge adónde vuelve: «En camino», «Mandado, sin tomar» o «Cliente no estaba / reprogramar».'
+
+
+def nota_suficiente(nota):
+    return len(' '.join(str(nota or '').split())) >= MIN_NOTA_DESHACER
+
+
+def problema_de_deshacer(estado, destino, *, cerrada_el, ahora, es_admin, tiene_chofer, nota=None, pagado=''):
+    """Por qué no se puede deshacer este «Entregado» (``None`` si se puede), en palabras sencillas. ``nota`` ``None``:
+    todavía no se pidió (la pantalla pregunta antes de abrir la ventana). ``pagado``: el texto de lo que ya se le pagó
+    al chofer (vacío si nada). Nunca falla."""
+    if estado != 'entregada':
+        return NO_DESHACER_NO_ENTREGADA
+    if destino not in DESHACER:
+        return NO_DESHACER_DESTINO
+    if destino == 'en_camino' and not tiene_chofer:
+        return NO_DESHACER_SIN_CHOFER
+    if pagado:
+        return pagado
+    if not es_admin and (not cerrada_el or not ahora or ahora - cerrada_el > timedelta(days=DIAS_DESHACER)):
+        return NO_DESHACER_VIEJO.format(dias=DIAS_DESHACER)
+    if nota is not None and not nota_suficiente(nota):
+        return NO_DESHACER_NOTA
+    return None

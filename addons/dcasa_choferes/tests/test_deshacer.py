@@ -1,0 +1,313 @@
+"""Deshacer un «Entregado» marcado por error (decisión de la dueña, 20 dic 2026): a qué vuelve, la nota obligatoria,
+quién puede, el libro que no se reescribe, lo que se pone al día (tablero, escalera de la venta y de Mi cuenta,
+etiqueta de venta), la ventana de 7 días y lo que lo impide (el envío ya pagado al chofer). Todo con datos
+inventados."""
+from datetime import datetime, timedelta
+
+from odoo import fields
+from odoo.addons.dcasa_conversaciones.models import etapa_venta_reglas as EV
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import BaseCase, tagged
+
+from ..motor import reglas
+from ..motor import tablero as motor
+from ..motor import trazabilidad as traza
+from .test_tablero_mover import MoverComun
+
+MOTIVO = 'El chofer lo marcó por error: sigue en el camión'
+
+
+@tagged('post_install', '-at_install')
+class TestReglasDeDeshacer(BaseCase):
+
+    def test_solo_tres_columnas_con_su_tipo(self):
+        for destino, estado in motor.DESHACER.items():
+            with self.subTest(destino=destino):
+                self.assertTrue(reglas.puede_pasar('entregada', estado, tipo=reglas.TIPO_DESHACE))
+                self.assertFalse(reglas.puede_pasar('entregada', estado), 'sin el tipo «deshace», no')
+        for estado in ('pendiente', 'devuelta', 'cancelada'):
+            self.assertFalse(reglas.puede_pasar('entregada', estado, tipo=reglas.TIPO_DESHACE))
+        self.assertFalse(reglas.puede_pasar('no_estuvo', 'tomada', tipo=reglas.TIPO_DESHACE))
+
+    def test_lo_que_lo_impide(self):
+        ahora = datetime(2026, 12, 20, 15, 0)
+        base = {'cerrada_el': ahora - timedelta(hours=2), 'ahora': ahora, 'es_admin': False, 'tiene_chofer': True}
+        self.assertIsNone(motor.problema_de_deshacer('entregada', 'en_camino', nota=MOTIVO, **base))
+        self.assertIsNone(motor.problema_de_deshacer('entregada', 'en_camino', **base), 'sin nota todavía: no mira')
+        self.assertEqual(motor.problema_de_deshacer('tomada', 'en_camino', **base), motor.NO_DESHACER_NO_ENTREGADA)
+        self.assertEqual(motor.problema_de_deshacer('entregada', 'devuelta', **base), motor.NO_DESHACER_DESTINO)
+        self.assertEqual(motor.problema_de_deshacer('entregada', 'en_camino', **{**base, 'tiene_chofer': False}),
+                         motor.NO_DESHACER_SIN_CHOFER)
+        self.assertIsNone(motor.problema_de_deshacer('entregada', 'sin_tomar', **{**base, 'tiene_chofer': False}))
+        self.assertEqual(motor.problema_de_deshacer('entregada', 'reprogramar', nota=' a ', **base),
+                         motor.NO_DESHACER_NOTA)
+        viejo = {**base, 'cerrada_el': ahora - timedelta(days=7, minutes=1)}
+        self.assertIn('administrador', motor.problema_de_deshacer('entregada', 'sin_tomar', **viejo))
+        self.assertIsNone(motor.problema_de_deshacer('entregada', 'sin_tomar', **{**viejo, 'es_admin': True}))
+        justo = {**base, 'cerrada_el': ahora - timedelta(days=7)}
+        self.assertIsNone(motor.problema_de_deshacer('entregada', 'sin_tomar', **justo), 'a los 7 días justos, sí')
+        self.assertEqual(motor.problema_de_deshacer('entregada', 'sin_tomar', pagado='Ya se pagó', **base),
+                         'Ya se pagó')
+        self.assertEqual(motor.problema_de_deshacer('entregada', 'sin_tomar', pagado='Ya se pagó',
+                                                    **{**base, 'es_admin': True}), 'Ya se pagó',
+                         'ni un administrador deshace lo que ya se le pagó al chofer')
+
+
+class DeshacerComun(MoverComun):
+
+    def entregada(self):
+        """Mandada, la toma Luis, sale («Ya voy en camino») y la marca «Entregado» (hoy)."""
+        entrega = self.mandada()
+        entrega._tomar(self.luis)
+        entrega._salir(self.luis)
+        entrega._marcar(self.luis, 'entregada')
+        self.assertEqual(entrega.estado, 'entregada')
+        self.foto()
+        self.assertEqual(self.fila().etapa, 'entregada_hoy')
+        return entrega
+
+    def deshacer_en_el_tablero(self, destino, nota=MOTIVO, usuario=None):
+        ventana = self.ventana(destino, usuario=usuario)
+        self.assertEqual(ventana.pide, motor.PIDE_NOTA)
+        self.assertTrue(ventana.deshace)
+        ventana.nota = nota
+        return ventana.action_mover()
+
+    def ventana_de_la_ficha(self, entrega, usuario=None, **valores):
+        accion = entrega.with_user(usuario or self.ger).action_deshacer_entregado()
+        self.assertEqual(accion['res_model'], 'dcasa.chofer.mover')
+        contexto = {clave[len('default_'):]: valor for clave, valor in accion['context'].items()}
+        return self.env['dcasa.chofer.mover'].with_user(usuario or self.ger).create({**contexto, **valores})
+
+    def envejecer(self, entrega, dias):
+        cuando = fields.Datetime.now() - timedelta(days=dias)
+        self.env.cr.execute('UPDATE dcasa_chofer_entrega SET cerrada_el = %s WHERE id = %s', [cuando, entrega.id])
+        entrega.invalidate_recordset()
+
+
+@tagged('post_install', '-at_install')
+class TestDeshacerEntregado(DeshacerComun):
+
+    def test_a_en_camino_con_el_mismo_chofer(self):
+        entrega = self.entregada()
+        tomada_el, en_camino_el = entrega.tomada_el, entrega.en_camino_el
+        correos = self.env['dcasa.correo.envio'].sudo().search_count([('chofer_entrega_id', '=', entrega.id)])
+        aviso = self.deshacer_en_el_tablero('en_camino')
+        self.assertEqual(aviso['tag'], 'display_notification')
+        self.assertIn('Luis Inventado', aviso['params']['message'])
+        self.assertEqual((entrega.estado, entrega.chofer_id), ('tomada', self.luis))
+        self.assertFalse(entrega.cerrada_el)
+        self.assertEqual((entrega.tomada_el, entrega.en_camino_el), (tomada_el, en_camino_el),
+                         'sigue con su chofer como iba (ya había salido)')
+        self.assertEqual(self.fila().etapa, 'en_camino', 'sale de «Entregado hoy» en el mismo momento')
+        self.assertEqual(self.pedido_envio._dcasa_logistica()['clave'], traza.EN_CAMINO)
+        self.assertEqual(self.env['dcasa.correo.envio'].sudo().search_count(
+            [('chofer_entrega_id', '=', entrega.id)]), correos, 'no se le avisa otra vez al cliente que va en camino')
+
+    def test_a_sin_tomar(self):
+        entrega = self.entregada()
+        self.deshacer_en_el_tablero('sin_tomar')
+        self.assertEqual((entrega.estado, entrega.chofer_id.id), ('disponible', False))
+        self.assertFalse(entrega.cerrada_el or entrega.tomada_el or entrega.en_camino_el)
+        self.assertEqual(entrega.mandada_por_id, self.ger, 'mandada por quien lo deshizo')
+        self.assertEqual(self.fila().etapa, 'sin_tomar')
+        self.sincronizar()
+        self.assertEqual(entrega.estado, 'disponible', 'la sincronía no lo quita (modo «solo lo que manda la Zona»)')
+        self.assertEqual(self.pedido_envio._dcasa_logistica()['clave'], traza.MANDADO)
+        # Y desde ahí sigue como cualquier otro: lo toma un chofer.
+        entrega._tomar(self.mario)
+        self.assertEqual(entrega.chofer_id, self.mario)
+
+    def test_a_cliente_no_estaba(self):
+        entrega = self.entregada()
+        self.deshacer_en_el_tablero('reprogramar')
+        self.assertEqual((entrega.estado, entrega.chofer_id), ('no_estuvo', self.luis))
+        self.assertEqual(self.fila().etapa, 'reprogramar')
+        self.assertEqual(self.pedido_envio._dcasa_logistica()['clave'], traza.NO_ESTUVO)
+        # Desde ahí, lo de siempre: volver a ofrecer.
+        self.assertTrue(self.mover('sin_tomar')['hecho'])
+        self.assertEqual((entrega.estado, entrega.intento), ('disponible', 2))
+
+    def test_el_libro_no_se_reescribe(self):
+        entrega = self.entregada()
+        antes = [(e.id, e.tipo, e.nota) for e in entrega.evento_ids]
+        self.deshacer_en_el_tablero('en_camino')
+        despues = entrega.evento_ids.sorted('id')
+        self.assertEqual([(e.id, e.tipo, e.nota) for e in despues[:-1]], antes, 'lo de antes, intacto')
+        self.assertIn(('entrega', 'tomada', 'entregada', 'chofer'), self.libro(entrega))
+        ultimo = despues[-1]
+        self.assertEqual((ultimo.tipo, ultimo.de_estado, ultimo.a_estado, ultimo.origen, ultimo.usuario_id,
+                          ultimo.chofer_id), ('deshace', 'entregada', 'tomada', 'gerencia', self.ger, self.luis))
+        self.assertIn(MOTIVO, ultimo.nota)
+        self.assertIn('Gerencia Choferes', ultimo.nota)
+        self.assertEqual(dict(self.Evento._fields['tipo'].selection)['deshace'], 'Se deshizo la entrega')
+        with self.assertRaises(UserError):
+            ultimo.write({'nota': 'otra cosa'})
+        nota = self.pedido_envio.message_ids.filtered(lambda m: 'deshecho' in (m.body or ''))
+        self.assertTrue(nota, 'una nota interna en la venta')
+
+    def test_la_nota_es_obligatoria(self):
+        entrega = self.entregada()
+        for nota in ('', '  ', 'ab'):
+            with self.subTest(nota=nota), self.assertRaises(UserError):
+                self.deshacer_en_el_tablero('en_camino', nota=nota)
+        with self.assertRaisesRegex(UserError, 'por qué se deshace'):
+            entrega.with_user(self.ger)._deshacer_entregado('en_camino', '')
+        self.assertEqual(entrega.estado, 'entregada', 'no cambió nada')
+
+    def test_solo_gerencia_y_administradores(self):
+        entrega = self.entregada()
+        for usuario in (self.zona, self.jefe_bodega, self.vend):
+            with self.subTest(usuario=usuario.login):
+                with self.assertRaises(AccessError):
+                    entrega.with_user(usuario)._deshacer_entregado('en_camino', MOTIVO)
+                with self.assertRaises(AccessError):
+                    entrega.with_user(usuario).action_deshacer_entregado()
+                with self.assertRaises(AccessError):
+                    self.env['dcasa.chofer.mover'].with_user(usuario).create(
+                        {'entrega_id': entrega.id, 'deshacer_a': 'en_camino', 'nota': MOTIVO})
+        self.assertFalse(entrega.with_user(self.zona).puede_deshacer)
+        self.assertTrue(entrega.with_user(self.ger).puede_deshacer)
+        self.assertEqual(entrega.estado, 'entregada')
+        admin = self.env.ref('base.user_admin')
+        entrega.with_user(admin)._deshacer_entregado('sin_tomar', MOTIVO)
+        self.assertEqual(entrega.estado, 'disponible')
+
+    def test_desde_la_ficha_y_el_historial(self):
+        entrega = self.entregada()
+        ventana = self.ventana_de_la_ficha(entrega)
+        self.assertEqual((ventana.deshacer_a, ventana.pide, ventana.deshace), ('en_camino', motor.PIDE_NOTA, True))
+        self.assertEqual(ventana.pedido, self.pedido_envio.name)
+        with self.assertRaisesRegex(UserError, 'por qué se deshace'):
+            ventana.action_mover()
+        ventana.write({'deshacer_a': 'reprogramar', 'nota': MOTIVO})
+        aviso = ventana.action_mover()
+        self.assertEqual(aviso['params']['next'], {'type': 'ir.actions.act_window_close'})
+        self.assertEqual(entrega.estado, 'no_estuvo')
+        with self.assertRaisesRegex(UserError, 'ya no está «Entregado»'):
+            entrega.with_user(self.ger).action_deshacer_entregado()
+
+    def test_lo_marcado_a_mano_sin_chofer_no_vuelve_a_en_camino(self):
+        self.despachar()
+        self.foto()
+        self.ventana('entregada_hoy').action_mover()
+        entrega = self.entrega_de(self.entrega_envio)
+        self.assertEqual((entrega.estado, entrega.entregada_a_mano_por_id), ('entregada', self.ger))
+        self.foto()
+        resultado = self.mover('en_camino')
+        self.assertEqual((resultado['hecho'], resultado['tipo']), (False, 'warning'), 'lo dice antes de la ventana')
+        self.assertIn('ningún chofer', resultado['mensaje'])
+        with self.assertRaisesRegex(UserError, 'ningún chofer'):
+            entrega.with_user(self.ger)._deshacer_entregado('en_camino', MOTIVO)
+        self.deshacer_en_el_tablero('sin_tomar')
+        self.assertEqual(entrega.estado, 'disponible')
+        self.assertFalse(entrega.entregada_a_mano_por_id, '«marcada a mano por» se limpia')
+        self.sincronizar()
+        self.assertEqual(entrega.estado, 'disponible', '«Listo en bodega»: la salida validada no la cierra')
+
+    def test_nunca_toca_inventario_facturas_ni_pagos(self):
+        pedido = self.pedido_envio
+
+        def foto_del_dinero():
+            return (self.entrega_envio.state, sorted(self.entrega_envio.move_ids.mapped('state')),
+                    [(f.state, f.payment_state, f.amount_residual) for f in pedido.invoice_ids],
+                    sorted(pedido.order_line.mapped('qty_delivered')),
+                    self.env['account.payment'].sudo().search_count([]))
+        self.entregada()
+        antes = foto_del_dinero()
+        self.deshacer_en_el_tablero('en_camino')
+        self.assertEqual(foto_del_dinero(), antes)
+
+
+@tagged('post_install', '-at_install')
+class TestDeshacerPoneAlDia(DeshacerComun):
+
+    def test_etiqueta_de_venta_del_chat_y_del_caso_y_mi_cuenta(self):
+        pedido = self.pedido_envio
+        Conv = self.env['dcasa.conversacion']
+        conv = Conv.create({'canal': 'whatsapp_cloud', 'id_externo': '50760009997', 'partner_id': pedido.partner_id.id,
+                            'estado': 'humano'})
+        conv.sudo().write({'desenlace': 'compro', 'desenlace_auto': True, 'desenlace_orden_id': pedido.id})
+        self.assertEqual(conv.etapa_venta, EV.ESPERA_ENVIO)
+        Caso = self.env['dcasa.za.caso'].sudo()
+        motivo = Caso._fields['motivo_ingreso'].get_values(self.env)[0]
+        caso = Caso.create({'partner_id': pedido.partner_id.id, 'motivo_ingreso': motivo, 'conversacion_id': conv.id})
+        caso.write({'etapa': 'cerrado', 'cerrado_en': fields.Datetime.now(), 'compro_orden_id': pedido.id,
+                    'etapa_venta': EV.ESPERA_ENVIO, 'etapa_venta_auto': True})
+        entrega = self.entregada()
+        entregado = EV.COMPLETADO if Conv._etapa_venta_pagado_completo(pedido) else EV.YA_TIENE
+        self.assertEqual((conv.etapa_venta, caso.etapa_venta), (entregado, entregado))
+        self.assertEqual(pedido._dcasa_logistica_cliente()['clave'], traza.ENTREGADO)
+        self.deshacer_en_el_tablero('en_camino')
+        self.assertEqual(entrega.estado, 'tomada')
+        self.assertEqual((conv.etapa_venta, conv.etapa_venta_auto), (EV.ESPERA_ENVIO, True))
+        self.assertEqual(caso.etapa_venta, EV.ESPERA_ENVIO)
+        self.assertEqual(Conv._etapa_venta_de_la_venta(pedido), EV.ESPERA_ENVIO)
+        cliente = pedido._dcasa_logistica_cliente()
+        self.assertEqual(cliente['clave'], traza.EN_CAMINO, 'Mi cuenta ya no dice «Entregada»')
+        self.assertFalse(cliente['cerrada_el'])
+        # Y si se vuelve a entregar, avanza otra vez como siempre.
+        entrega._marcar(self.luis, 'entregada')
+        self.assertEqual((conv.etapa_venta, caso.etapa_venta), (entregado, entregado))
+
+    def test_la_etiqueta_que_puso_una_persona_no_se_toca(self):
+        pedido = self.pedido_envio
+        conv = self.env['dcasa.conversacion'].create({
+            'canal': 'whatsapp_cloud', 'id_externo': '50760009996', 'partner_id': pedido.partner_id.id,
+            'estado': 'humano'})
+        conv.sudo().write({'desenlace': 'compro', 'desenlace_auto': True, 'desenlace_orden_id': pedido.id})
+        self.entregada()
+        conv.sudo()._etapa_venta_poner(EV.COMPLETADO, auto=False, usuario=self.vend)
+        self.deshacer_en_el_tablero('sin_tomar')
+        self.assertEqual((conv.etapa_venta, conv.etapa_venta_auto), (EV.COMPLETADO, False))
+
+
+@tagged('post_install', '-at_install')
+class TestLoQueImpideDeshacer(DeshacerComun):
+
+    def test_siete_dias_para_gerencia_y_siempre_para_un_administrador(self):
+        entrega = self.entregada()
+        self.envejecer(entrega, 6)
+        self.assertTrue(entrega.with_user(self.ger).puede_deshacer)
+        self.envejecer(entrega, 8)
+        self.assertFalse(entrega.with_user(self.ger).puede_deshacer)
+        with self.assertRaisesRegex(UserError, 'pídeselo a un administrador|Pídeselo a un administrador'):
+            entrega.with_user(self.ger).action_deshacer_entregado()
+        with self.assertRaisesRegex(UserError, 'administrador'):
+            entrega.with_user(self.ger)._deshacer_entregado('sin_tomar', MOTIVO)
+        self.assertEqual(entrega.estado, 'entregada')
+        admin = self.env.ref('base.user_admin')
+        self.assertTrue(entrega.with_user(admin).puede_deshacer)
+        ventana = self.ventana_de_la_ficha(entrega, usuario=admin, nota=MOTIVO)
+        ventana.action_mover()
+        self.assertEqual((entrega.estado, entrega.chofer_id), ('tomada', self.luis))
+        self.assertEqual(entrega.evento_ids.sorted('id')[-1].usuario_id, admin)
+
+    def test_si_ya_se_le_pago_el_envio_al_chofer_no_se_deshace(self):
+        entrega = self.entregada()
+        pago = self.env['dcasa.envio.por.pagar'].sudo().create({
+            'name': 'Envío de prueba (inventado)', 'orden_id': self.pedido_envio.id,
+            'entrega_id': self.entrega_envio.id, 'company_id': self.pedido_envio.company_id.id, 'monto': 5.0})
+        # Por pagar todavía: se deshace sin problema (lo que se le debe se decide después).
+        self.assertIsNone(entrega.with_user(self.ger)._problema_de_deshacer('en_camino'))
+        pago.write({'estado': 'pagado', 'pagado_el': fields.Datetime.now()})
+        resultado = self.mover('en_camino')
+        self.assertEqual((resultado['hecho'], resultado['tipo'], resultado['accion']), (False, 'warning', False),
+                         'lo dice antes de abrir la ventana')
+        self.assertIn('Ya se le pagó al chofer', resultado['mensaje'])
+        self.assertIn('contabilidad', resultado['mensaje'])
+        with self.assertRaisesRegex(UserError, 'Ya se le pagó al chofer'):
+            entrega.with_user(self.ger).action_deshacer_entregado()
+        admin = self.env.ref('base.user_admin')
+        with self.assertRaisesRegex(UserError, 'Ya se le pagó al chofer'):
+            entrega.with_user(admin)._deshacer_entregado('sin_tomar', MOTIVO)
+        self.assertEqual(entrega.estado, 'entregada')
+        self.assertEqual(self.ultimo(entrega).tipo, 'entrega', 'nada en el libro')
+
+    def test_venta_cancelada_no_se_deshace(self):
+        entrega = self.entregada()
+        self.env.cr.execute("UPDATE sale_order SET state = 'cancel' WHERE id = %s", [self.pedido_envio.id])
+        self.pedido_envio.invalidate_recordset()
+        with self.assertRaisesRegex(UserError, 'cancelaron'):
+            entrega.with_user(self.ger)._deshacer_entregado('en_camino', MOTIVO)
+        self.assertEqual(entrega.estado, 'entregada')

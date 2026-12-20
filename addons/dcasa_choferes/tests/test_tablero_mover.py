@@ -34,8 +34,12 @@ class TestTablaDeMovidas(BaseCase):
         for destino, _n in motor.ETAPAS:
             if destino != 'devuelta':
                 self.assertIsNone(motor.movida('devuelta', 'devuelta', destino)['accion'])
-            if destino != 'entregada_hoy':
-                self.assertIsNone(motor.movida('entregada_hoy', 'entregada', destino)['accion'])
+        # Lo entregado solo se deshace (con nota) a tres columnas (decisión de la dueña, 20 dic 2026).
+        for destino in ('por_mandar', 'devuelta'):
+            self.assertIsNone(motor.movida('entregada_hoy', 'entregada', destino)['accion'])
+        for destino in ('en_camino', 'sin_tomar', 'reprogramar'):
+            movida = motor.movida('entregada_hoy', 'entregada', destino)
+            self.assertEqual((movida['accion'], movida['pide']), ('deshacer_' + destino, motor.PIDE_NOTA))
         for origen, estado in (('por_mandar', None), ('sin_tomar', 'disponible'), ('reprogramar', 'no_estuvo'),
                                ('reprogramar', 'pendiente')):
             self.assertIsNone(motor.movida(origen, estado, 'devuelta')['accion'])
@@ -244,13 +248,13 @@ class TestMoverTarjetas(MoverComun):
         self.assertEqual((entrega.estado, len(entrega.evento_ids)), ('disponible', libro))
         with self.assertRaisesRegex(UserError, 'no existe'):
             self.fila().with_user(self.ger).mover('inventada')
-        # Lo entregado no vuelve atrás.
+        # Lo entregado no vuelve a «Por mandar» ni a «Devuelto» (deshacerlo va a otras tres columnas, con nota).
         entrega._tomar(self.luis)
         entrega._marcar(self.luis, 'entregada')
-        for destino in ('por_mandar', 'sin_tomar', 'en_camino'):
+        for destino in ('por_mandar', 'devuelta'):
             resultado = self.mover(destino)
             self.assertFalse(resultado['hecho'])
-            self.assertIn('no se deshace', resultado['mensaje'])
+            self.assertIn('Gerencia lo deshace', resultado['mensaje'])
         self.assertEqual(entrega.estado, 'entregada')
 
     def test_la_foto_vieja_no_engana(self):

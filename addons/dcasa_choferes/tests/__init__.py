@@ -14,3 +14,5 @@ from . import test_etapa_venta
 from . import test_a_domicilio_zona
 from . import test_tablero_mover  # noqa: F401
 from . import test_tablero_mover_navegador  # noqa: F401
+from . import test_deshacer  # noqa: F401
+from . import test_deshacer_navegador  # noqa: F401
