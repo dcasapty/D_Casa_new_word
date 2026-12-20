@@ -19,3 +19,5 @@ from . import herramientas_agentes
 from . import agente_ia, agente_ia_asistentes
 # Las llaves de API de un agente de IA: solo con alcance «brian» (no sirven en /json/2, xmlrpc ni call_kw).
 from . import apikeys
+# «Asignar en bloque» de Sofía (2026-12-20): simula y, con el visto bueno de una persona, aplica.
+from . import herramientas_sofia_bloque
