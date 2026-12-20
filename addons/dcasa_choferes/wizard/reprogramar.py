@@ -33,6 +33,11 @@ class DcasaChoferReprogramar(models.TransientModel):
         if entrega and entrega.reprogramada_para and 'fecha' in campos:
             hoy = hoy_panama(self.env)
             valores['fecha'] = max(entrega.reprogramada_para, hoy)
+        if self.env.context.get('dcasa_reprogramar_hoy') and 'fecha' in campos:
+            # Arrastrado a «Por mandar» en el tablero: para hoy (con el motivo que ya tenía, si lo tenía).
+            valores['fecha'] = hoy_panama(self.env)
+            if entrega.reprogramada_motivo and 'motivo' in campos:
+                valores['motivo'] = entrega.reprogramada_motivo
         return valores
 
     def action_reprogramar(self):

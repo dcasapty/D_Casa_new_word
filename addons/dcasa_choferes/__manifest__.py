@@ -25,7 +25,9 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
     # 19.0.1.2.0 (2026-12-15): el tablero de entregas, «Reprogramar» y «Recibido en bodega».
     # 19.0.1.3.0 (2026-12-19): «Listo en bodega» (validar la salida no es «Entregado»), la escalera del envío en la
     # venta, la Zona y Mi cuenta, «Entregado» a mano, la dirección completa en la nota y «Entregas pendientes» partido.
-    'version': '19.0.1.3.0',
+    # 19.0.1.4.0 (2026-12-20): Gerencia mueve tarjetas del tablero de entregas (arrastrar o «Mover a…»), el
+    # «Historial» y la foto que se limpia sola al cambiar el día.
+    'version': '19.0.1.4.0',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

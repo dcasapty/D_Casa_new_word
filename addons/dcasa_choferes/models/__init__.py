@@ -18,3 +18,5 @@ from . import franja_zona  # noqa: F401
 from . import logistica, logistica_panel  # noqa: F401
 # La etiqueta de venta con la escalera del envío (2026-12-20): «Espera envío» hasta que el chofer marca «Entregado».
 from . import etapa_venta  # noqa: F401
+# Gerencia mueve una tarjeta del tablero de entregas de una columna a otra (arrastrar o «Mover a…», 20 dic 2026).
+from . import tablero_mover  # noqa: F401

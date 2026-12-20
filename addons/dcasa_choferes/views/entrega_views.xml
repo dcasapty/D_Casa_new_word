@@ -120,6 +120,10 @@
                 <filter name="por_decidir" string="Por decidir (no estuvo / se devolvió)"
                         domain="[('estado', 'in', ('no_estuvo', 'devuelta'))]"/>
                 <filter name="entregadas" string="Entregadas" domain="[('estado', '=', 'entregada')]"/>
+                <!-- Lo que ya salió del tablero de entregas (entregado, devuelto y recibido, «ya no hace falta»): el
+                     botón «Historial» del tablero abre esta lista con este filtro. Nada se borra. -->
+                <filter name="cerradas" string="Historial: cerradas"
+                        domain="['|', ('estado', 'in', ('entregada', 'cancelada')), '&amp;', ('estado', '=', 'devuelta'), ('recibida_en_bodega_el', '!=', False)]"/>
                 <filter name="esperando" string="Esperando (aún no están listas)" domain="[('estado', '=', 'pendiente')]"/>
                 <filter name="mandadas" string="Mandadas por la Zona o Gerencia" domain="[('mandada_el', '!=', False)]"/>
                 <filter name="sin_tomar" string="Nadie la tomó (se avisó a Bodega)"

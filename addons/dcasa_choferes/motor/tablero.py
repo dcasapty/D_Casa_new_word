@@ -138,3 +138,102 @@ def texto_reprogramada_chofer(nombre, numero, para):
     pila = nombre_de_pila(nombre)
     saludo = f'Hola {pila}' if pila else 'Hola'
     return f'{saludo}, el pedido {numero} se reprogramó ({para.lower()}): ya no lo lleves por ahora.'
+
+
+# --- Mover una tarjeta de una columna a otra (Gerencia, pedido del dueño, 20 dic 2026) ------------------------------
+# Gerencia, por encima de los choferes, arrastra una tarjeta a otra columna (o usa «Mover a…» en el celular). Cada
+# movida es una de las acciones que ya existían (mandar, asignar, soltar, volver a ofrecer, reprogramar, entregado a
+# mano…): pasa por ``_transicion`` y queda en el libro. Esta tabla dice, para cada tarjeta (su columna y el estado de
+# su entrega), qué hace soltarla en cada columna, qué hay que pedir antes y, si no se puede, por qué.
+PIDE_CHOFER = 'chofer'          # escoger el chofer (ventana chica)
+PIDE_NOTA = 'nota'              # escribir qué pasó (obligatoria)
+PIDE_CONFIRMAR = 'confirmar'    # confirmar (con nota opcional): lo que no se deshace
+PIDE_DIA = 'dia'                # la ventana de «Reprogramar» (el día acordado)
+
+NO_DEVOLVER = 'Solo se marca «Devuelto» lo que lleva un chofer ahora (en «En camino»).'
+NO_DESDE_DEVUELTA = ('Lo devuelto no sale otra vez desde el tablero: cuando llegue, toca «Recibido en bodega». Para '
+                     'llevarlo de nuevo hace falta una salida nueva de Bodega.')
+NO_DESDE_ENTREGADA = ('Ya está entregado: eso no se deshace desde el tablero (el libro no se borra). Si fue un error, '
+                      'avisa a administración.')
+NO_TOMADA_A_POR_MANDAR = ('Lo lleva un chofer: para que no salga hoy, suéltalo en «Cliente no estaba / reprogramar»; '
+                          'para que lo tome otro, en «Mandado, sin tomar».')
+MISMA_COLUMNA = 'Ya está en esa columna.'
+
+
+def _m(accion, pide=None, texto=''):
+    return {'accion': accion, 'pide': pide, 'texto': texto}
+
+
+def _no(motivo):
+    return {'accion': None, 'pide': None, 'texto': '', 'motivo': motivo}
+
+
+# (columna, estado de la entrega o None) → {columna destino: movida}. ``en_camino → en_camino`` y ``reprogramar →
+# reprogramar`` son «otro chofer» y «cambiar el día»: salen en el menú; arrastrar en la misma columna no hace nada.
+_POR_MANDAR = {
+    'sin_tomar': _m('mandar', None, 'Mandar al chofer'),
+    'en_camino': _m('mandar_asignar', PIDE_CHOFER, 'Dárselo a un chofer'),
+    'reprogramar': _m('reprogramar', PIDE_DIA, 'Reprogramar con el cliente'),
+    'devuelta': _no(NO_DEVOLVER),
+    'entregada_hoy': _m('entregar', PIDE_CONFIRMAR, 'Marcar entregado a mano'),
+}
+_REPROGRAMADA = {
+    'por_mandar': _m('reprogramar_hoy', PIDE_DIA, 'Para hoy'),
+    'sin_tomar': _m('mandar', None, 'Mandar al chofer ya'),
+    'en_camino': _m('mandar_asignar', PIDE_CHOFER, 'Dárselo a un chofer'),
+    'reprogramar': _m('reprogramar', PIDE_DIA, 'Cambiar el día'),
+    'devuelta': _no(NO_DEVOLVER),
+    'entregada_hoy': _m('entregar', PIDE_CONFIRMAR, 'Marcar entregado a mano'),
+}
+MOVIDAS = {
+    ('por_mandar', None): _POR_MANDAR,
+    ('por_mandar', 'pendiente'): _POR_MANDAR,
+    ('sin_tomar', 'disponible'): {
+        'por_mandar': _m('retirar', None, 'Quitar de la lista de los choferes'),
+        'en_camino': _m('asignar', PIDE_CHOFER, 'Dárselo a un chofer'),
+        'reprogramar': _m('reprogramar', PIDE_DIA, 'Reprogramar con el cliente'),
+        'devuelta': _no(NO_DEVOLVER),
+        'entregada_hoy': _m('entregar', PIDE_CONFIRMAR, 'Marcar entregado a mano'),
+    },
+    ('en_camino', 'tomada'): {
+        'por_mandar': _no(NO_TOMADA_A_POR_MANDAR),
+        'sin_tomar': _m('soltar', None, 'Quitárselo al chofer (que lo tome otro)'),
+        'en_camino': _m('asignar', PIDE_CHOFER, 'Pasárselo a otro chofer'),
+        'reprogramar': _m('reprogramar', PIDE_DIA, 'Reprogramar con el cliente'),
+        'devuelta': _m('devolver', PIDE_NOTA, 'Se devolvió'),
+        'entregada_hoy': _m('entregar', PIDE_CONFIRMAR, 'Marcar entregado a mano'),
+    },
+    ('reprogramar', 'no_estuvo'): {
+        'por_mandar': _m('reprogramar_hoy', PIDE_DIA, 'Para hoy'),
+        'sin_tomar': _m('reofrecer', None, 'Volver a ofrecer'),
+        'en_camino': _m('reofrecer_asignar', PIDE_CHOFER, 'Volver a ofrecer a un chofer'),
+        'reprogramar': _m('reprogramar', PIDE_DIA, 'Poner el día acordado'),
+        'devuelta': _no(NO_DEVOLVER),
+        'entregada_hoy': _m('entregar', PIDE_CONFIRMAR, 'Marcar entregado a mano'),
+    },
+    ('reprogramar', 'pendiente'): _REPROGRAMADA,
+    ('devuelta', 'devuelta'): {destino: _no(NO_DESDE_DEVUELTA) for destino, _n in ETAPAS if destino != 'devuelta'},
+    ('entregada_hoy', 'entregada'): {destino: _no(NO_DESDE_ENTREGADA) for destino, _n in ETAPAS
+                                     if destino != 'entregada_hoy'},
+}
+ACCIONES = frozenset(m['accion'] for movidas in MOVIDAS.values() for m in movidas.values() if m['accion'])
+
+
+def movida(etapa_, estado, destino):
+    """Qué hace soltar en ``destino`` una tarjeta de la columna ``etapa_`` cuya entrega está en ``estado`` (``None``:
+    sin entrega del chofer todavía): ``{'accion', 'pide', 'texto'}``, o ``{'accion': None, 'motivo'}`` si no se
+    puede. Nunca falla."""
+    if destino not in NOMBRES_ETAPA:
+        return _no('Esa columna no existe.')
+    movidas = MOVIDAS.get((etapa_, estado or None))
+    if movidas is None:
+        return _no('Este pedido ya no está en el tablero: actualiza.')
+    if destino not in movidas:
+        return _no(MISMA_COLUMNA)
+    return dict(movidas[destino])
+
+
+def tabla_de_movidas():
+    """La tabla para la pantalla: ``{'columna:estado': {destino: movida}}`` (``estado`` vacío si no hay entrega)."""
+    return {f'{columna}:{estado or ""}': {destino: dict(m) for destino, m in movidas.items()}
+            for (columna, estado), movidas in MOVIDAS.items()}

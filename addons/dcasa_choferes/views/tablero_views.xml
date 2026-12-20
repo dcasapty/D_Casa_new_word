@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- Envíos › Tablero de entregas (pedido del dueño, 2026-12-15): cada pedido a domicilio en una columna, con la cuenta
-         grande de cada columna arriba. Tocar una tarjeta abre la entrega con su libro. Solo lectura: lo que cambia una
-         entrega son sus botones (Mandar al chofer, Reprogramar, Recibido en bodega), que pasan por el libro. -->
+         grande de cada columna arriba. Tocar una tarjeta abre la entrega con su libro. La foto es de solo lectura: lo que cambia una
+         entrega son sus botones (Mandar al chofer, Reprogramar, Recibido en bodega) y, para Gerencia, arrastrar la
+         tarjeta a otra columna o «Mover a…» (20 dic 2026, models/tablero_mover.py); todo pasa por el libro. -->
 
     <record id="vista_tablero_kanban" model="ir.ui.view">
         <field name="name">dcasa.chofer.tablero.kanban</field>
@@ -59,6 +60,9 @@
                                        class="o_dcasa_monto"/>
                             </div>
                             <div class="o_dcasa_tarjeta_botones">
+                                <!-- «Mover a…» (Gerencia y administradores; a los demás no les sale): las mismas
+                                     opciones que arrastrar la tarjeta a otra columna (models/tablero_mover.py). -->
+                                <widget name="dcasa_mover_a"/>
                                 <button name="action_mandar" type="object" class="btn btn-sm btn-primary"
                                         string="Mandar al chofer" invisible="etapa != 'por_mandar'"
                                         groups="dcasa_base.group_gerencia,base.group_system,dcasa_zona_ataque.group_za_persona"/>
@@ -121,6 +125,55 @@
         <field name="model_id" ref="model_dcasa_chofer_tablero"/>
         <field name="state">code</field>
         <field name="code">action = model._accion_tablero()</field>
+        <field name="group_ids" eval="[(4, ref('dcasa_base.group_gerencia')), (4, ref('base.group_system')),
+                                       (4, ref('dcasa_zona_ataque.group_za_persona')),
+                                       (4, ref('stock.group_stock_manager'))]"/>
+    </record>
+
+    <!-- Mover una tarjeta (Gerencia): lo que pide antes de hacerlo. Escoger el chofer, escribir por qué se devolvió o
+         confirmar «Entregado» (no se deshace). -->
+    <record id="vista_chofer_mover_form" model="ir.ui.view">
+        <field name="name">dcasa.chofer.mover.form</field>
+        <field name="model">dcasa.chofer.mover</field>
+        <field name="arch" type="xml">
+            <form string="Mover el pedido">
+                <field name="pide" invisible="1"/>
+                <field name="fila_id" invisible="1"/>
+                <div class="o_dcasa_mover_que">
+                    <field name="pedido" readonly="1" class="fw-bold"/> → <field name="destino" readonly="1"/>
+                    <div class="text-muted"><field name="que" readonly="1"/></div>
+                </div>
+                <group>
+                    <field name="chofer_ahora" readonly="1" invisible="not chofer_ahora"/>
+                    <field name="chofer_id" invisible="pide != 'chofer'" required="pide == 'chofer'"
+                           options="{'no_create': True, 'no_open': True}"/>
+                    <field name="nota" invisible="pide not in ('nota', 'confirmar')" required="pide == 'nota'"
+                           placeholder="Qué pasó (por ejemplo: «la clienta confirmó por WhatsApp que lo recibió»)"/>
+                </group>
+                <div class="alert alert-warning" role="status" invisible="pide != 'confirmar'">
+                    «Entregado» no se deshace. Solo si la mercancía ya llegó al cliente.
+                </div>
+                <div class="alert alert-warning" role="status" invisible="pide != 'nota'">
+                    Escribe por qué se devolvió: se avisa a Bodega y a Gerencia para que lo reciban.
+                </div>
+                <p class="text-muted">
+                    Queda en el libro de la entrega: quién lo movió, cuándo y la nota. No mueve inventario, facturas ni
+                    pagos.
+                </p>
+                <footer>
+                    <button name="action_mover" type="object" string="Mover" class="btn-primary"/>
+                    <button string="Cancelar" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- «Historial»: lo que ya salió del tablero (sigue con su libro en Envíos › Entregas de los choferes). -->
+    <record id="accion_historial_entregas" model="ir.actions.server">
+        <field name="name">Historial de entregas</field>
+        <field name="model_id" ref="model_dcasa_chofer_tablero"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_historial()</field>
         <field name="group_ids" eval="[(4, ref('dcasa_base.group_gerencia')), (4, ref('base.group_system')),
                                        (4, ref('dcasa_zona_ataque.group_za_persona')),
                                        (4, ref('stock.group_stock_manager'))]"/>
