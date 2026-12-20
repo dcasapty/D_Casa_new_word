@@ -547,7 +547,8 @@ class TestElChatOcupaLaPantalla(Zona20Case):
             document.querySelector('.o_za_volver').click();
             const nav = await esperar(() => document.querySelector('.o_za_nav_inferior'), 'la barra de abajo');
             const items = [...nav.querySelectorAll('.o_za_nav_item')].map(texto).join('|');
-            if (items !== 'Clientes|Resultados') { throw new Error('La barra de abajo: ' + items); }
+            // («Lote» sale solo con el envío masivo encendido, como en estas pruebas.)
+            if (/Ráfaga|Nuevo/.test(items) || !items.startsWith('Clientes') || !items.endsWith('Resultados')) { throw new Error('La barra de abajo: ' + items); }
             // «Clientes · Resultados» UNA sola vez en el celular: solo la barra de abajo (sin pestañas arriba).
             if (document.querySelector('.o_za_barra, .o_za_pestana')) { throw new Error('En el celular no hay pestañas arriba'); }
             const veces = (palabra) => [...document.querySelectorAll('.o_za button, .o_za a')].filter((b) => visible(b) && texto(b) === palabra).length;
