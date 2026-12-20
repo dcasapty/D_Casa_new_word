@@ -1776,3 +1776,70 @@ Seguimiento · Completado · Perdió interés · Irá a la tienda · Pensativo �
   interés, cerrados con compra de los últimos 45 días → Compró (el mantenimiento los avanza), cerrados antes →
   Completado (no vuelven a la cola), abiertos dormidos → Seguimiento. Nada se borra.
 - Capturas: `docs/capturas/etiquetas_venta_*.png` (1440 y 390, `TestCapturasEtiquetas`).
+
+## La comodidad del chat: el centro y la derecha como en Conversaciones (2026-12-20, pedido del dueño)
+
+El dueño, por quinta vez: «el chat es muy minúsculo… la zona del centro y la derecha tienen mucho ruido visual… no quiero nada
+repetido». La lista y los filtros de la izquierda le gustan y **no se tocaron**. Dos auditorías (escritorio y celular) midieron la
+pantalla contra Conversaciones y esto es lo que quedó. Capturas antes y después: `docs/capturas/zona20_*.png`.
+
+**La medida que manda** (alto de la lista de mensajes con un cliente abierto):
+
+| Ventana | Antes | Ahora | Conversaciones |
+|---|---|---|---|
+| 1440 × 900 | 413 px (46 %) | 693 px (77 %) | 671 px |
+| 1366 × 768 con zoom 150 % (911 × 512) | 20 px (4 %) | 305 px (60 %) | 283 px |
+| Celular 390 × 844 | 261 px (31 %) | 620 px (73 %) | 571 px |
+
+**Qué cambió, punto por punto del pedido:**
+
+1. **Fotos.** Eran un enlace a `/web/content/<id>?download=true`: el navegador las descargaba. Ahora son un botón que abre el
+   MISMO visor de Conversaciones (`VisorImagenes`, con flechas, zoom, Esc y «Descargar» aparte). Un PDF se abre a la vista (sin
+   `download=true`); audio y video se reproducen en el chat.
+2. **Un solo botón para los datos: el 👤.** Se fueron «Ver más: Datos · Cotizaciones · Historial» y «Datos del cliente» de «⋯».
+   El 👤 abre la **ficha del cliente** en el panel de la derecha: celular, por qué cayó, lo cotizado, la firma, el turno, sus
+   cotizaciones y su historial (cada dato una vez).
+3. **El chat ocupa la pantalla.** Sin encabezado de módulo ni fila de funciones encima; la cabecera del cliente es UNA línea; la
+   caja es una fila de herramientas y una línea para escribir; el chat ya no se centra en 880 px. «Celular» es menos de 768 px (el
+   corte de Conversaciones; antes 1100: una laptop de 1366 px con zoom 125 % caía en «modo celular»). Entre 768 y 1100 px con un
+   cliente abierto, o con el panel de la derecha abierto hasta 1500 px, la lista se reduce a una **tira de iniciales** de 72 px
+   (con un punto en quien espera respuesta); «»» la vuelve a abrir.
+4. **Celular.** La caja es UNA línea ([+] [texto] [➤]) y las herramientas viven en la hoja del «+», en una rejilla con su nombre
+   (como el cajón de Conversaciones). «⋯» y la etiqueta de venta son hojas desde abajo que caben siempre. El 👤 se ve (estaba
+   escondido) y abre la ficha a pantalla completa con ←. «Atrás» del teléfono cierra solo lo de arriba (fotos → ventana o panel →
+   chat). «Rápidas», «Sugerir» y «Plantilla» flotan sobre la caja: no le quitan alto al chat ni sacan la caja de la pantalla.
+5. **Cotización.** «📄 Cotización» abre la ventana de Conversaciones (`DialogoCotizacion`, la misma lógica; `js/cotizacion.js`)
+   con la API de la Zona: elegir una de las abiertas (también una ya enviada) y «Enviar el PDF», o «Crear otra» (buscar productos
+   y crear un borrador con `za_cotizar(..., nueva=True)`). «Cambiar» la abre en «Cerrar venta», que sigue siendo donde se ponen
+   descuentos, combos y envío. El panel «Cotización PDF» de la derecha ya no existe.
+6. **Enlace de pago.** Botón propio «🔗 Enlace de pago» entre las herramientas de la caja (`js/enlace_pago.js`), encendido cuando
+   el cliente tiene una cotización. Llama a `za_enlace_de_pago` y muestra lo que falta de la ficha (con «Completar los datos») o
+   el enlace con «Copiar» y «Enviar al cliente» (`za_enviar_pago` con la forma «web»). Salió de «Cerrar venta».
+7. **La barra «WhatsApp oficial · ventana abierta hasta…».** Era un `<details>` cuyo `<summary>` plegaba el chat. Ahora lo del
+   oficial es una sección siempre abierta con un rótulo fino (como el de los días). Por dónde sale y la ventana se dicen UNA
+   vez, en chico, bajo el nombre («Sale por el oficial · Ventana abierta · cierra…» o «Sale por el QR»); «Enviar» dice solo
+   «Enviar» (el lector de pantalla sigue oyendo por dónde sale).
+8. **Panel derecho modular.** Un solo panel a la vez (ficha, «🚚 Envío», «Foto» o «Cerrar venta») con su borde que se arrastra
+   (`ZaSeparadorLado` en `separador.js`: 320 a 640 px, teclado, doble clic, preferencia `za_ancho_lado`); la ficha recuerda si
+   quedó abierta (`za_ficha_abierta`; de fábrica, abierta solo desde 1600 px). Cerrado, el chat ocupa todo el ancho.
+9. **Arriba.** Se fueron el encabezado («Zona de Ataque», el saludo), las tres cifras (repetían a los filtros; «ventanas cierran
+   hoy» y «cotizado hoy» pasaron a «Resultados»), «Nuevo cliente», «Ráfaga» (`oculta: true` en `funciones.js`: sus métodos del
+   servidor y sus componentes siguen) y «Pausar la Zona» (solo en CRM › Configuración › Zona de Ataque › Ajustes; el aviso de
+   pausa con «Reanudar» para Gerencia se queda). «Clientes · Resultados · Entregas» van UNA vez por tamaño: sobre la lista en la
+   computadora y en la barra de abajo en el celular.
+10. **Etiqueta de venta.** Una pastilla en la cabecera: se ve siempre; un toque abre sus opciones (un menú chico que se
+    desplaza; en el celular, una hoja) y otro la pone. Salió de «⋯».
+11. **Lo que no pidió.** «Citar» es un ícono al lado de la burbuja (no un renglón por mensaje) y «Mandar comprobante a Caja» un
+    enlace corto; la fila de tonos repetida dentro de «Sugerir» ya no se ve; y un fallo real: un mensaje que entraba tarde con la
+    hora de otro día repetía la clave del separador de día y dejaba el chat en «Cargando…» (`elementosDelHilo`, compartido con
+    Conversaciones).
+
+**Pruebas** (`tests/test_zona20_navegador.py`): la foto en el visor, el chat siempre abierto, el panel que se arrastra y se
+cierra, lo que ya no está arriba, las pestañas una vez por tamaño, la etiqueta en un toque, el enlace de pago, la cotización en
+la ventana de Conversaciones, el día repetido y **las medidas** (lista de mensajes ≥ 55 % del alto útil a 1440 × 900, 1366 × 768
+y 1366 × 768 con zoom 125 % y 150 %; ≥ 540 px a 390 × 844, ≥ 440 px a 360 × 740, ≥ 200 px a 390 × 508; caja vacía ≤ 130 px).
+
+**Lo que quedó fuera:** «Cerrar venta» conserva su armador de cotización (es donde van el descuento con tope, los combos y el
+envío); la entrada normal para cotizar es ahora la ventana. La persona de la Zona ya no pausa desde la pantalla (lo pidió el
+dueño): pausa Gerencia en Ajustes.
+

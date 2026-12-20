@@ -7,6 +7,14 @@ endpoints propios**: todo es RPC con el servicio `orm`.
 
 > `static/src/resultados/**` es la pantalla de resultados de Gerencia (otra pieza): esta carpeta no la toca.
 
+> **2026-12-20, «la comodidad del chat»** (ver `docs/ZONA_DE_ATAQUE.md`, última sección): ya **no hay encabezado** ni botón
+> rojo en esta pantalla; la fila de pestañas (`ZaBarra`) vive sobre la lista (en el celular solo la barra de abajo); el cliente
+> abierto es una cabecera de una línea, el chat y la caja; a la derecha hay UN panel (`.o_za_lado`: ficha del 👤, envío, foto
+> o «Cerrar venta») con su borde que se arrastra (`ZaSeparadorLado`); las fotos, la cotización y el enlace de pago usan las
+> ventanas de Conversaciones (`VisorImagenes`, `DialogoCotizacion`; `js/cotizacion.js`, `js/enlace_pago.js`). «Nuevo cliente» y
+> «Ráfaga» llevan `oculta: true` en `funciones.js`. La hoja `scss/zz_comodidad.scss` carga al final y manda sobre las
+> anteriores. Lo que abajo describe el encabezado, «Ver más» o «Más ▾» es historia.
+
 ## Qué hay y dónde
 
 ```

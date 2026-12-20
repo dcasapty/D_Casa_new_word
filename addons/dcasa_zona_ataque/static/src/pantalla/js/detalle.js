@@ -226,6 +226,7 @@ export class ZaDetalle extends Component {
         this.cuerpo = useRef("cuerpo");
         this.caja = useRef("caja");
         this.titulo = useRef("titulo");
+        this.principal = useRef("principal");
         this.motivos = MOTIVOS_DE_DESCARTE;
         this.maxTexto = MAX_TEXTO;
         this.relojes = new Set();
@@ -268,6 +269,7 @@ export class ZaDetalle extends Component {
             // El panel de la derecha: ¿está abierta la ficha del cliente? (se recuerda por persona; en el celular nace
             // cerrada). El menú de la etiqueta de venta; «✨ Resumen»; el «+» de la caja.
             ficha: !this.props.estrecha && fichaRecordada(),
+            anchoChat: "",
             etiqueta: false,
             copiado: false,
             resumen: { abierto: false, cargando: false, datos: null, error: "" },
@@ -314,6 +316,16 @@ export class ZaDetalle extends Component {
             }
             this.cargar();
             document.addEventListener("keydown", this.alTeclaGlobal);
+            // La columna del chat mide su propio ancho: angosta, la cabecera y las herramientas se compactan (zz_comodidad.scss).
+            try {
+                this.vigiaDeAncho = new ResizeObserver((entradas) => {
+                    const w = entradas[0]?.contentRect?.width || 0;
+                    this.state.anchoChat = w <= 600 ? "o_chat_a o_chat_b o_chat_c" : w <= 700 ? "o_chat_a o_chat_b" : w <= 820 ? "o_chat_a" : "";
+                });
+                this.vigiaDeAncho.observe(this.principal.el);
+            } catch {
+                /* sin ResizeObserver la pantalla sirve igual, sin compactarse */
+            }
         });
         onPatched(() => {
             if (this.pegarAlFondo && this.cuerpo.el) {
@@ -324,6 +336,7 @@ export class ZaDetalle extends Component {
         onWillUnmount(() => {
             this.za.capasDelCliente = 0;
             this.za.ladoAbierto = false;
+            this.vigiaDeAncho?.disconnect();
             document.removeEventListener("keydown", this.alTeclaGlobal);
             for (const reloj of this.relojes) {
                 clearTimeout(reloj);

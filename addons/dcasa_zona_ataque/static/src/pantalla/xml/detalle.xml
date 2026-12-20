@@ -155,9 +155,9 @@
          · A la derecha, UN panel que se cierra y cuyo borde se arrastra: la ficha del cliente (sus datos, en qué quedó,
            sus cotizaciones y su historial), «🚚 Envío», «Foto» o «Cerrar venta». Cerrado, el chat ocupa todo el ancho. -->
     <t t-name="dcasa_zona_ataque.Detalle">
-        <article class="o_za_detalle" t-att-class="{ o_za_detalle_ocupado: state.descartando or state.devolviendo, o_con_lado: !!lado }"
+        <article class="o_za_detalle" t-attf-class="{{ state.descartando or state.devolviendo ? 'o_za_detalle_ocupado' : '' }} {{ lado ? 'o_con_lado' : '' }} {{ state.anchoChat }}"
                  t-att-style="estiloDelLado" aria-labelledby="o_za_detalle_titulo">
-          <div class="o_za_detalle_principal">
+          <div class="o_za_detalle_principal" t-ref="principal">
             <header class="o_za_detalle_cabeza o_za_ficha_cabeza">
                 <button t-if="props.estrecha" type="button" class="o_za_icono_boton o_za_volver" aria-label="Volver a la lista de clientes"
                         t-on-click="props.alCerrar">

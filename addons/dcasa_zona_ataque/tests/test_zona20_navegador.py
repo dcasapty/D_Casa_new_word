@@ -181,8 +181,8 @@ class TestLaComodidadDelChat(Zona20Case):
             const r = visor.getBoundingClientRect();
             if (r.width < window.innerWidth - 2 || r.height < window.innerHeight - 2) { throw new Error('El visor ocupa toda la pantalla: ' + r.width + '×' + r.height); }
             if (abiertas) { throw new Error('No debe abrir otra pestaña'); }
-            // Esc lo cierra y se vuelve al chat.
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            // Se cierra con su × (o con Esc) y se vuelve al chat.
+            visor.querySelector('button[aria-label^=Cerrar]').click();
             await esperar(() => !document.querySelector('.o_dcj_visor'), 'que se cierre el visor');
             window.open = abrirOriginal;
             // El PDF se abre a la vista (sin «download=true»), con su ícono; el chat sigue ahí.
@@ -208,7 +208,7 @@ class TestLaComodidadDelChat(Zona20Case):
             const arriba = texto(document.querySelector('.o_za_ficha_cabeza .o_za_hechos'));
             if (!arriba.includes('Sale por el oficial') || !/Ventana abierta/.test(arriba)) { throw new Error('La cabecera: ' + arriba); }
             if (/ventana/i.test(texto(rotulo).replace(texto(rotulo.querySelector('.visually-hidden')), ''))) { throw new Error('El rótulo no repite la ventana: ' + texto(rotulo)); }
-            if (visible(document.querySelector('.o_za_sale_por'))) { throw new Error('«Sale por…» no se repite a la vista sobre la caja'); }
+            if (!document.querySelector('.o_za_sale_por').classList.contains('visually-hidden')) { throw new Error('«Sale por…» no se repite a la vista sobre la caja'); }
             // 2) Escribiendo por el QR, lo del oficial queda arriba, en gris y también abierto.
             de('Rosa Méndez').click();
             await esperar(() => texto(document.querySelector('.o_za_detalle h2')).includes('Rosa') && document.querySelector('.o_za_oficial.o_gris .o_za_msg'), 'el contexto del oficial');
@@ -392,7 +392,7 @@ class TestLaComodidadDelChat(Zona20Case):
             const buscar = await esperar(() => hoja.querySelector('.o_za_cot_buscar'), 'el buscador de productos');
             await poner(buscar, 'cama');
             (await esperar(() => hoja.querySelector('.o_za_cot_agregar'), 'un producto')).click();
-            await esperar(() => hoja.querySelector('.o_dcj_linea'), 'la línea');
+            await esperar(() => hoja.querySelector('.o_dcj_linea') && !hoja.querySelector('.o_za_cot_crear').disabled, 'la línea');
             await clic('.o_za_cot_crear');
             // Queda elegida, con su total y el mensaje; «Enviar el PDF» la manda por el chat.
             const opcion = await esperar(() => hoja.querySelector('.o_za_cot_opcion.o_activa'), 'la cotización nueva elegida');
@@ -404,8 +404,8 @@ class TestLaComodidadDelChat(Zona20Case):
             const otra = await esperar(() => document.querySelector('.o_za_cot_hoja .o_za_cot_opcion'), 'la ya enviada');
             if (!texto(otra).includes('Enviada')) { throw new Error('La ya enviada: ' + texto(otra)); }
             if (!document.querySelector('.o_za_cot_nueva') || !document.querySelector('.o_za_cot_cambiar')) { throw new Error('Faltan «Crear otra» y «Cambiar»'); }
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            await esperar(() => !document.querySelector('.o_za_cot_hoja'), 'Esc la cierra');
+            document.querySelector('.o_za_cot_cerrar').click();
+            await esperar(() => !document.querySelector('.o_za_cot_hoja'), 'que se cierre');
             sinErrores();
         """, timeout=240)
         orden = self.orden_de(caso)
@@ -534,10 +534,12 @@ class TestElChatOcupaLaPantalla(Zona20Case):
             // «⋯» y la etiqueta de venta son hojas que caben en la pantalla.
             document.querySelector('.o_za_mas_acciones').click();
             const menu = await esperar(() => { const m = document.querySelector('.o_za_menu_acciones'); return visible(m) && m; }, 'el menú ⋯');
+            await pausa(350);   // la hoja sube con una animación corta
             if (menu.getBoundingClientRect().bottom > window.innerHeight + 1 || menu.getBoundingClientRect().top < 0) { throw new Error('«⋯» no cabe en la pantalla'); }
             document.querySelector('.o_za_mas_acciones').click();
             document.querySelector('.o_za_etiqueta_boton').click();
             const etiquetas = await esperar(() => document.querySelector('.o_za_etiqueta_menu'), 'las etiquetas');
+            await pausa(350);
             const re = etiquetas.getBoundingClientRect();
             if (re.bottom > window.innerHeight + 1 || re.top < 0) { throw new Error('Las etiquetas no caben en la pantalla'); }
             document.querySelector('.o_za_etiqueta_boton').click();

@@ -36,7 +36,6 @@
     .o_za_cuerpo_pestana > .o_za_pestana_cuerpo { flex: 1 1 0; min-height: 0; }
 
     // --- 2. La cabecera del cliente: UNA línea ----------------------------------------------------------------------
-    .o_za_detalle_principal { container-type: inline-size; container-name: zachat; position: relative; }
     .o_za_detalle .o_za_ficha_cabeza {
         flex-wrap: nowrap;
         align-items: center;
@@ -378,6 +377,8 @@
         ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
         li { padding: 1px 0; }
     }
+    .o_za_pago_entrega { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; p { flex: 1 1 100%; margin: 0; } }
+    .o_za_pago_avisos { margin: 8px 0 0; padding-left: 18px; list-style: disc; color: var(--za-tinta-2); font-size: 0.86rem; }
     .o_za_pago_listo { display: flex; flex-direction: column; gap: 8px; .fa-check-circle { color: var(--za-bien); } }
     .o_za_cot_productos { overflow-wrap: anywhere; }
 
@@ -491,23 +492,25 @@
     }
 }
 
-// La columna del chat se mide a sí misma: cuando queda angosta (una laptop con zoom, o con la ficha abierta) los botones de
-// la cabecera pasan a su ícono y las herramientas a su dibujo; el nombre completo sigue en el globo de ayuda.
-@container zachat (max-width: 820px) {
-    .o_za.o_ancha .o_za_detalle .o_za_titulo_linea .o_za_etapa { display: none; }
-    .o_za.o_ancha .o_za_etiqueta_boton { max-width: 9rem; }
-    .o_za.o_ancha .o_za_caja .o_za_ch_pdf { display: none; }
+// La columna del chat se mide a sí misma (``ZaDetalle`` le pone ``o_chat_a``/``o_chat_b``/``o_chat_c`` según su ancho): cuando
+// queda angosta (una laptop con zoom, o con la ficha abierta) los botones de la cabecera pasan a su ícono y las herramientas a
+// su dibujo; el nombre completo sigue en el globo de ayuda. (No se usa `@container`: la contención vuelve a la columna el
+// marco de lo que va `position: fixed` dentro de ella.)
+.o_za.o_ancha .o_za_detalle.o_chat_a {
+    .o_za_titulo_linea .o_za_etapa { display: none; }
+    .o_za_etiqueta_boton { max-width: 9rem; }
+    .o_za_caja .o_za_ch_pdf { display: none; }
 }
-@container zachat (max-width: 700px) {
-    .o_za.o_ancha .o_za_detalle .o_za_titulo_linea .o_za_temp_texto { display: none; }
-    .o_za.o_ancha .o_za_detalle .o_za_accion_grande .o_za_accion_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .o_za.o_ancha .o_za_detalle .o_za_btn.o_za_accion_grande { padding: 4px 10px; }
-    .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton { padding: 2px 8px; }
+.o_za.o_ancha .o_za_detalle.o_chat_b {
+    .o_za_titulo_linea .o_za_temp_texto { display: none; }
+    .o_za_accion_grande .o_za_accion_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .o_za_btn.o_za_accion_grande { padding: 4px 10px; }
+    .o_za_caja .o_za_ch_chips .o_za_ch_boton { padding: 2px 8px; }
 }
-@container zachat (max-width: 600px) {
-    .o_za.o_ancha .o_za_etiqueta_boton .o_za_etiqueta_nombre { display: none; }
-    .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton > span:not(.o_za_ch_emoji):not(.o_za_ch_marca) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton { position: relative; padding: 2px 10px; }
+.o_za.o_ancha .o_za_detalle.o_chat_c {
+    .o_za_etiqueta_boton .o_za_etiqueta_nombre { display: none; }
+    .o_za_caja .o_za_ch_chips .o_za_ch_boton > span:not(.o_za_ch_emoji):not(.o_za_ch_marca) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .o_za_caja .o_za_ch_chips .o_za_ch_boton { position: relative; padding: 2px 10px; }
 }
 
 // El botón flotante de Brian también se ve en una laptop con zoom (desde 768 px): «Enviar» le deja su sitio.

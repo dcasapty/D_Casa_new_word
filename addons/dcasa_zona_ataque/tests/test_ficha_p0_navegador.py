@@ -137,6 +137,7 @@ class TestLaFichaEnLaComputadora(FichaNavegadorCase):
             (await esperar(() => document.querySelector('.o_za_cot_nueva'), '«Crear otra»')).click();
             await escribir(await esperar(() => document.querySelector('.o_za_cot_buscar'), 'el buscador'), 'cama de prueba');
             (await esperar(() => document.querySelector('.o_za_cot_agregar'), 'el producto')).click();
+            await esperar(() => document.querySelector('.o_za_cot_hoja .o_dcj_linea') && !document.querySelector('.o_za_cot_crear').disabled, 'la línea en la cotización');
             document.querySelector('.o_za_cot_crear').click();
             await esperar(() => document.querySelectorAll('.o_za_cot_hoja .o_za_cot_opcion').length === 2, 'las dos cotizaciones');
             if (texto(document.querySelector('.o_za_cot_opcion.o_activa')).includes('__ORDEN__')) { throw new Error('La nueva debía quedar elegida'); }
@@ -237,6 +238,7 @@ class TestLaFichaEnElCelular(FichaNavegadorCase):
             // «⋯» y «+» caben en la pantalla.
             document.querySelector('.o_za_mas_acciones').click();
             await esperar(() => visible(document.querySelector('.o_za_menu_acciones')), '«⋯»');
+            await pausa(350);   // la hoja sube con una animación corta
             const m = document.querySelector('.o_za_menu_acciones').getBoundingClientRect();
             if (m.left < 0 || m.right > window.innerWidth + 1 || m.top < 0 || m.bottom > window.innerHeight + 1) { throw new Error('«⋯» se sale'); }
             document.querySelector('.o_za_menu_velo').click();

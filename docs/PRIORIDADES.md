@@ -10,6 +10,13 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-20: la comodidad del chat de la Zona (sin desplegar; el dueño la quiere en producción ya)
+
+El centro y la derecha de la Zona quedaron como Conversaciones (chat a todo el alto, un panel a la derecha que se arrastra, nada
+repetido); la izquierda no cambió. Detalle en [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) (última sección) y en la bitácora. Falta:
+unirla con la entrega del día, CI y producción de noche; después, mirar con el dueño si «Cerrar venta» debe perder su armador de
+cotización (hoy lo conserva para descuentos, combos y envío).
+
 ## Estado al 2026-12-20: la etiqueta de venta (rama `claude/etiquetas-venta`, sin desplegar)
 
 La Zona como «Super CRM de ventas» con las 11 etiquetas del dueño, espejo de Conversaciones (ver ZONA_DE_ATAQUE.md,

@@ -35,18 +35,32 @@
                             <ul>
                                 <li t-foreach="state.enlace.faltan" t-as="falta" t-key="falta_index" t-esc="falta"/>
                             </ul>
-                            <p t-if="!state.enlace.retiro" class="o_dcj_ayuda">La dirección exacta solo se pide si se le lleva a su casa: con «Retira en la tienda» no hace falta.</p>
+                            <!-- Falta decir cómo se entrega: se contesta aquí mismo, con un toque. -->
+                            <div t-if="state.enlace.falta_entrega" class="o_za_pago_entrega" role="group" aria-label="Cómo se entrega">
+                                <p><strong>¿Cómo se entrega?</strong></p>
+                                <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_retiro" t-att-disabled="state.cargando" t-on-click="() => this.pedir('retiro')">
+                                    <i class="fa fa-shopping-bag" aria-hidden="true"/> Retira en la tienda
+                                </button>
+                                <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_domicilio" t-att-disabled="state.cargando" t-on-click="() => this.pedir('domicilio')">
+                                    <i class="fa fa-truck" aria-hidden="true"/> Se le lleva a domicilio
+                                </button>
+                            </div>
+                            <p t-elif="!state.enlace.retiro" class="o_dcj_ayuda">La dirección exacta solo se pide si se le lleva a su casa: con «Retira en la tienda» no hace falta.</p>
                         </div>
                         <div t-elif="state.enlace and state.enlace.listo and !state.cargando" class="o_za_pago_listo" role="status">
                             <p><i class="fa fa-check-circle" aria-hidden="true"/> Listo: con este enlace el cliente paga <strong t-esc="dolares(state.enlace.total)"/> en línea, sin crear cuenta.</p>
                             <input type="text" class="o_dcj_input o_za_pago_url" readonly="readonly" t-att-value="state.enlace.enlace" aria-label="Enlace de pago" t-on-focus="(ev) => ev.target.select()"/>
                         </div>
+                        <!-- Lo que el servidor avisa sin frenar (p. ej. que la cotización vence pronto). -->
+                        <ul t-if="state.enlace and state.enlace.avisos and state.enlace.avisos.length and !state.cargando" class="o_za_pago_avisos">
+                            <li t-foreach="state.enlace.avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
+                        </ul>
                         <p t-if="!state.enlace and !state.cargando and !state.error" class="o_dcj_ayuda">El cliente paga el total con tarjeta (o Yappy) sin crear cuenta. Hace falta su nombre y apellidos, cédula, correo, celular y, si se le lleva, la dirección exacta.</p>
                     </t>
                 </div>
                 <footer t-if="props.ordenes.length" class="o_dcj_hoja_pie">
                     <t t-if="state.enlace and !state.enlace.listo">
-                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_revisar" t-att-disabled="state.cargando" t-on-click="pedir">
+                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_revisar" t-att-disabled="state.cargando" t-on-click="() => this.pedir()">
                             <i class="fa fa-refresh" aria-hidden="true"/> Revisar otra vez
                         </button>
                         <span class="o_dcj_espaciador"/>
@@ -65,7 +79,7 @@
                     </t>
                     <t t-elif="state.error">
                         <span class="o_dcj_espaciador"/>
-                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_revisar" t-att-disabled="state.cargando" t-on-click="pedir">Intentar otra vez</button>
+                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_revisar" t-att-disabled="state.cargando" t-on-click="() => this.pedir()">Intentar otra vez</button>
                     </t>
                 </footer>
             </div>
