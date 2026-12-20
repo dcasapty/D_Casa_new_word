@@ -1,5 +1,5 @@
-"""Brian: ``asignar_vendedora_en_bloque`` (2026-12-20). Simular corre directo; aplicar queda por confirmar con la
-simulación en la tarjeta y lo aprueba una persona; solo Gerencia; ningún asistente de IA la ve."""
+"""Brian: ``asignar_vendedora_en_bloque`` (2026-12-20). Simular y aplicar corren directo (el dueño quitó el visto
+bueno para este reparto) y aplicar deja su resumen en el chat interno; solo Gerencia; ningún asistente de IA la ve."""
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 NOMBRE = 'asignar_vendedora_en_bloque'
@@ -25,7 +25,8 @@ class TestSofiaBloqueBrian(TransactionCase):
     def test_en_el_catalogo_solo_para_gerencia_y_nunca_para_un_agente(self):
         spec = self.Herramientas._todas()[NOMBRE]
         esquema = self.Herramientas.esquema(spec)
-        self.assertEqual(set(esquema['input_schema']['properties']), {'tipos', 'destino', 'limite', 'confirmar'})
+        self.assertEqual(set(esquema['input_schema']['properties']), {'tipos', 'destino', 'limite', 'confirmar',
+                                                                       'dudosos'})
         self.assertEqual(esquema['input_schema']['required'], [])
         self.assertFalse(spec['agentes'])
         self.assertLess(len(spec['descripcion']), 260)
@@ -35,7 +36,7 @@ class TestSofiaBloqueBrian(TransactionCase):
         respuesta = self.Herramientas.with_user(self.agente).ejecutar(NOMBRE, {'confirmar': True})
         self.assertFalse(respuesta['ok'])
 
-    def test_simular_corre_directo_y_aplicar_espera_a_una_persona(self):
+    def test_simular_y_aplicar_corren_directo_y_dejan_resumen(self):
         if 'dcasa.sofia.propuesta' not in self.env:
             self.skipTest('Sofía no está instalada.')
         Partner = self.env['res.partner']
@@ -53,18 +54,22 @@ class TestSofiaBloqueBrian(TransactionCase):
         self.assertTrue(simulado['ok'], simulado)
         self.assertEqual(simulado['datos']['con_su_vendedora']['por_vendedora'], {self.vendedora.name: 1})
         self.assertEqual(propuesta.estado, 'pendiente')
+        canal = self.env['discuss.channel'].sudo().search([('name', '=ilike', 'Agente de Programacion')], limit=1) \
+            or self.env['discuss.channel'].sudo().create({'name': 'Agente de Programacion'})
+        antes = len(canal.message_ids)
         respuesta = Gerente.ejecutar(NOMBRE, {'confirmar': 'true', 'destino': self.vendedora.name})
-        self.assertTrue(respuesta.get('requiere_confirmacion'), respuesta)
-        self.assertIn('Asignar en bloque', respuesta['resumen'])
-        self.assertIn(self.vendedora.name, respuesta['resumen'])
-        self.assertEqual(propuesta.estado, 'pendiente', 'nada se aplica sin el visto bueno')
-        self.assertFalse(lead.user_id)
-        hecho = Gerente.confirmar(respuesta['accion_id'])
-        self.assertTrue(hecho['ok'], hecho)
+        self.assertTrue(respuesta['ok'], respuesta)
+        self.assertNotIn('requiere_confirmacion', respuesta, 'el dueño quitó el visto bueno para este reparto')
         self.assertEqual(lead.user_id, self.vendedora)
         self.assertEqual(propuesta.estado, 'aplicada')
+        canal.invalidate_recordset(['message_ids'])
+        self.assertEqual(len(canal.message_ids), antes + 1, 'deja el resumen en el chat interno')
+        resumen = canal.message_ids.sorted('id')[-1].body
+        self.assertIn('Asignación en bloque aplicada', resumen)
+        self.assertIn(self.vendedora.name, resumen)
+        self.assertNotIn('Cliente Bloque Brian', resumen, 'sin nombres de clientes')
 
-    def test_destino_que_no_sirve_ni_siquiera_queda_por_confirmar(self):
+    def test_destino_que_no_sirve_no_cambia_nada(self):
         if 'dcasa.sofia.propuesta' not in self.env:
             self.skipTest('Sofía no está instalada.')
         respuesta = self.Herramientas.with_user(self.gerente).ejecutar(

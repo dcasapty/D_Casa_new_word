@@ -196,16 +196,20 @@ class SofiaBloque(models.AbstractModel):
             de_cot = Usuarios.browse(cotizacion.get(ficha.id) or [])
             de_cot = de_cot if de_cot.id in validas else Usuarios
             de_opp = lead.user_id if lead.user_id.id in validas else Usuarios
+            dudoso = ''
             if de_conv and de_cot and de_conv != de_cot:
-                salida.append(nada(self.env._('Dudoso: su chat lo atiende %(a)s y su última cotización es de %(b)s.',
-                                              a=de_conv.name, b=de_cot.name)))
+                dudoso = self.env._('Dudoso: su chat lo atiende %(a)s y su última cotización es de %(b)s.',
+                                    a=de_conv.name, b=de_cot.name)
+            elif not de_conv and de_cot and de_opp and de_cot != de_opp:
+                dudoso = self.env._('Dudoso: su última cotización es de %(a)s y su oportunidad de %(b)s.',
+                                    a=de_cot.name, b=de_opp.name)
+            if dudoso and not ctx.get('dudosos_al_destino'):
+                salida.append(nada(dudoso))
                 continue
-            if not de_conv and de_cot and de_opp and de_cot != de_opp:
-                salida.append(nada(self.env._('Dudoso: su última cotización es de %(a)s y su oportunidad de %(b)s.',
-                                              a=de_cot.name, b=de_opp.name)))
-                continue
-            elegida = next(((u, f) for u, f in ((de_conv, 'conversacion'), (de_cot, 'cotizacion'),
-                                                (de_opp, 'oportunidad')) if u), None)
+            # Con ``dudosos`` (pedido del dueño, 2026-12-20) el dudoso va al mismo destino que los que no tienen
+            # vendedora: la persona de la Zona (o la elegida) decide después con quién sigue.
+            elegida = None if dudoso else next(((u, f) for u, f in ((de_conv, 'conversacion'), (de_cot, 'cotizacion'),
+                                                                     (de_opp, 'oportunidad')) if u), None)
             if elegida:
                 salida.append({'propuesta': p, 'que': 'suya', 'usuario': elegida[0], 'fuente': elegida[1],
                                'motivo': ''})
@@ -342,11 +346,11 @@ class SofiaBloque(models.AbstractModel):
                                      'por_que': motivo})
 
     @api.model
-    def _bloque_contexto(self, destino=None):
+    def _bloque_contexto(self, destino=None, dudosos=False):
         elegido, problema = self._bloque_destino(destino)
         return {'vendedoras': self._bloque_vendedoras(),
                 'equipo': set(self.env['res.partner']._dcasa_contactos_del_equipo().commercial_partner_id.ids),
-                'destino': elegido, 'problema': problema}
+                'destino': elegido, 'problema': problema, 'dudosos_al_destino': bool(dudosos)}
 
     @api.model
     def _bloque_vuelta(self, tipos, desde_id, hasta_id, tope, aplicar, ctx, resumen, segundos=None):
@@ -443,7 +447,7 @@ class SofiaBloque(models.AbstractModel):
         return salida
 
     @api.model
-    def _asignar_en_bloque(self, tipos=None, limite=None, aplicar=False, destino=None):
+    def _asignar_en_bloque(self, tipos=None, limite=None, aplicar=False, destino=None, dudosos=False):
         """Lo que llama Brian (``asignar_vendedora_en_bloque``). Sin ``aplicar``, solo simula (no escribe nada).
 
         Con ``aplicar`` corre la primera vuelta (hasta ``LOTE``) aquí mismo y deja lo demás al cron, solo con lo que
@@ -453,7 +457,7 @@ class SofiaBloque(models.AbstractModel):
         if limite is not None and (isinstance(limite, bool) or not isinstance(limite, int) or limite < 1):
             raise UserError(self.env._('«limite» es un número entero mayor que cero.'))
         Propuesta = self.env['dcasa.sofia.propuesta'].sudo()
-        ctx = self._bloque_contexto(destino)
+        ctx = self._bloque_contexto(destino, dudosos)
         trabajo = self._bloque_trabajo()
         if trabajo:
             en_curso = {'ultimo_trabajo' if trabajo.get('terminado') else 'en_segundo_plano':
@@ -488,6 +492,7 @@ class SofiaBloque(models.AbstractModel):
         if quedan:
             self._bloque_encolar({
                 'uid': self.env.uid, 'tipos': tipos, 'destino': destino if destino not in (None, False) else ZONA,
+                'dudosos': bool(dudosos),
                 'desde_id': desde_id, 'hasta_id': hasta_id, 'tope': tope, 'resumen': resumen,
                 'empezo': fields.Datetime.to_string(fields.Datetime.now())})
             extra['en_segundo_plano'] = self.env._(
@@ -539,7 +544,7 @@ class SofiaBloque(models.AbstractModel):
             if not usuario or not usuario.active:
                 raise AccessError(self.env._('Quien la aprobó ya no está.'))
             Sofia._bloque_exigir_gerencia(aplicar=True)
-            ctx = Sofia._bloque_contexto(trabajo.get('destino'))
+            ctx = Sofia._bloque_contexto(trabajo.get('destino'), trabajo.get('dudosos'))
             if ctx['problema']:
                 raise UserError(ctx['problema'])
         except (AccessError, UserError) as error:

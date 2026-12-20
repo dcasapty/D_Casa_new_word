@@ -164,6 +164,23 @@ class TestSofiaBloque(SofiaCase):
         self.assertIn(self.vendedora.name, caso['por_que'])
         self.assertIn(self.vendedora2.name, caso['por_que'])
 
+    def test_con_dudosos_el_dudoso_va_al_destino(self):
+        """Pedido del dueño (2026-12-20): con ``dudosos`` el dudoso va a la elegida; el equipo sigue sin tocarse."""
+        partner, conv, lead = self.cliente('Bloque Dudoso Va', '+507 6100-0019', estado='humano',
+                                           asignada=self.vendedora)
+        self.cotizacion(partner, self.vendedora2)
+        dudosa = self.propuesta('sincronizar', lead, conv)
+        _p2, conv2, lead2 = self.cliente('Bloque Equipo Va', '+507 6100-0020')
+        lead2.partner_id = self.vendedora2.partner_id
+        del_equipo = self.propuesta('asignar', lead2, conv2, partner=self.vendedora2.partner_id)
+        simulado = self.bloque(destino=self.elegida.name, dudosos=True)
+        self.assertNotIn('Dudoso', simulado['no_se_pudo_decidir']['por_motivo'])
+        self.assertEqual(dudosa.estado, 'pendiente', 'simular no cambia nada')
+        self.bloque(aplicar=True, destino=self.elegida.name, dudosos=True)
+        self.assertEqual(lead.user_id, self.elegida)
+        self.assertEqual(dudosa.estado, 'aplicada')
+        self.assertEqual(del_equipo.estado, 'pendiente')
+
     def test_si_alguien_ya_cambio_la_vendedora_no_se_pisa(self):
         _p, conv, lead = self.cliente('Bloque Pisado', '+507 6100-0012')
         propuesta = self.propuesta('asignar', lead, conv)
