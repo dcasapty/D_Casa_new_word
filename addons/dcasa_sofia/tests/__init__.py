@@ -7,3 +7,4 @@ from . import test_sofia_auditoria
 from . import test_sofia_gancho_manana
 from . import test_sofia_redaccion
 from . import test_sofia_bloque
+from . import test_sofia_bloque_acumulados
