@@ -77,3 +77,19 @@ from . import telegram_bot_zona
 # rápidas, archivos propios, citar, notas con menciones y el precio del envío. Va al final: extiende ``_za_enviar``
 # (caso_api) y los montos que la guardia deja pasar (caso_precios).
 from . import caja_api
+# El enlace de pago de la Zona (2026-12-19): el cliente paga el total en línea sin iniciar sesión, solo con sus datos
+# completos. Va al final: usa la API del cierre y la cotización.
+from . import enlace_pago
+# «✨ Resumen ▾» de la ficha (2026-12-19): el resumen con IA de Conversaciones, para el caso.
+from . import resumen_caso
+# En qué quedó cada caso (2026-12-19, caso real 2698): ✅ Compró solo con el pago (y la red de seguridad del
+# mantenimiento), las cotizaciones viejas reemplazadas por la compra, ❌ Perdido, ⏰ Volver a escribir el… y la API de
+# «⋯». Va al final: extiende la cola, la fila, el cierre con el pago y las herramientas de los agentes.
+from . import desenlace
+# Envío o retiro obligatorio (2026-12-19): retiro, sucursal de Ferguson o a domicilio con su zona, su precio y la
+# ubicación exacta; los interruptores de la Zona (encendido), Ventas y Juan (apagados). Va al final: lo usan la
+# cotización, el comprobante a Caja y el enlace de pago.
+from . import entrega_obligatoria
+# «🚚 Envío» con la ubicación exacta (2026-12-19): «Calcular con su ubicación», «Pedir ubicación al cliente» y pegar un
+# enlace de Google Maps. Va después de la caja (usa su calculadora).
+from . import envio_ubicacion

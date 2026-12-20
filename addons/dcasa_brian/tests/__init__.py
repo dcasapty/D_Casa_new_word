@@ -40,3 +40,4 @@ from . import test_chat_interno_brian
 from . import test_choferes_brian
 from . import test_limite_acciones
 from . import test_migracion_cifras
+from . import test_sofia_bloque_brian

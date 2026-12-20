@@ -46,6 +46,13 @@
                     </button>
                 </section>
 
+                <!-- En qué quedó (✅ Compró · ❌ Perdido · ⏰ Volver a escribir el…), con su línea de ayuda. -->
+                <section class="o_dcj_tarjeta o_dcj_ficha_desenlace">
+                    <h3>En qué quedó</h3>
+                    <DcasaDesenlace desenlace="almacen.conversacion ? almacen.conversacion.desenlace : null"
+                                    marcar.bind="marcarDesenlace" puedeMarcarCompro="true" puedeSeguir="true"/>
+                </section>
+
                 <!-- Socios: solo lectura -->
                 <section t-if="f.socio.es_socio" class="o_dcj_tarjeta">
                     <h3>Socios D'CASA</h3>

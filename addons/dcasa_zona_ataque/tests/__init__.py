@@ -100,3 +100,12 @@ from . import test_caja_herramientas_navegador
 from . import test_aviso_entrega_atrasada
 from . import test_usuario_persona_agente
 from . import test_franja_pedido
+from . import test_enlace_pago
+from . import test_ficha_p0
+from . import test_ficha_p0_navegador
+from . import test_desenlace
+from . import test_cola_filtros
+from . import test_guardia_persona
+from . import test_envio_ubicacion
+from . import test_envio_ubicacion_navegador
+from . import test_sofia_bloque_zona

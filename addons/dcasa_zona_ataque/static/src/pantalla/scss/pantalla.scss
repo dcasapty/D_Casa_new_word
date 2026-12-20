@@ -343,7 +343,8 @@
     // --- El cuerpo: la cola y el cliente abierto ---------------------------------------------------------------------
     .o_za_cuerpo {
         display: grid;
-        grid-template-columns: minmax(360px, 480px) minmax(0, 1fr);
+        // La cola es una columna angosta, como en el boceto de Hillary (~350 px a 1440); el chat se queda con el resto.
+        grid-template-columns: minmax(340px, 380px) minmax(0, 1fr);
         gap: var(--za-aire-chico);
         padding: var(--za-aire-chico) var(--za-aire-chico) 0;
         min-height: 0;
@@ -411,48 +412,145 @@
     .o_za_filtros {
         position: relative;
         display: flex;
-        align-items: center;
-        gap: 6px;
+        flex-direction: column;
+        gap: 4px;
         padding: 8px 0 6px;
         background: var(--za-fondo);
     }
 
-    .o_za_chips { display: flex; flex: 0 1 auto; flex-wrap: nowrap; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+    // El control segmentado del boceto (2026-12-19): una rejilla de cinco columnas iguales que SIEMPRE cabe (sin deslizar
+    // de lado), sobre una franja perla; cada segmento lleva el número grande encima y el nombre chico en mayúsculas debajo.
+    // El prendido es blanco con borde; pueden estar prendidos varios a la vez.
+    .o_za_chips.o_za_segmentos {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-perla);
+        overflow: hidden;
+    }
 
     .o_za_chip, .o_za_chip_mas {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        flex: 0 0 auto;
-        gap: 5px;
-        min-height: 28px;
-        border: 1px solid var(--za-linea-fuerte);
-        border-radius: var(--za-radio-pastilla);
-        padding: 2px 9px;
-        background: var(--za-superficie);
+        min-height: 32px;
+        border: 1px solid transparent;
+        border-radius: var(--za-radio-chico);
+        padding: 2px 10px;
+        background: transparent;
         color: var(--za-tinta);
-        font-size: 0.76rem;
+        font-size: 0.82rem;
         font-weight: 500;
         white-space: nowrap;
         transition: border-color var(--za-trans), background-color var(--za-trans), color var(--za-trans);
-        &:hover { border-color: var(--za-azul); }
     }
-    .o_za_chip_mas { max-width: 8rem; color: var(--za-marino); font-weight: 600; > span { overflow: hidden; text-overflow: ellipsis; } }
 
-    .o_za_chip {
-        .o_za_cuenta { color: var(--za-tinta-2); font-family: var(--za-f-cuerpo); font-size: 0.78rem; }
-        // El filtro elegido: navy con letra blanca (una pastilla chica, no un bloque).
-        &.o_activa {
-            border-color: var(--za-marino);
-            background: var(--za-marino);
-            color: var(--za-en-relleno);
-            font-weight: 600;
-            .o_za_cuenta { color: var(--za-en-relleno); }
+    .o_za_chip.o_segmento {
+        flex-direction: column;
+        justify-content: center;
+        gap: 0;
+        min-width: 0;
+        min-height: 52px;
+        padding: 4px 2px;
+        border-radius: 11px;
+        text-align: center;
+        .o_za_cuenta {
+            font-family: var(--za-f-sub);
+            font-size: 1.3rem;
+            font-weight: 500;
+            line-height: 1.15;
+            color: var(--za-marino);
         }
-        &.o_con_urgencia:not(.o_activa) .o_za_cuenta { color: var(--za-azul-fuerte); font-weight: 700; }
+        .o_za_chip_nombre {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 0.6rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            line-height: 1.2;
+            text-transform: uppercase;
+            color: var(--za-tinta-2);
+        }
+        &:hover { background: var(--za-azul-suave); }
+        &.o_activa {
+            border-color: var(--za-azul-borde);
+            background: var(--za-superficie);
+            .o_za_cuenta { color: var(--za-azul); }
+            .o_za_chip_nombre { color: var(--za-marino); }
+        }
+        &.o_con_urgencia:not(.o_activa) .o_za_cuenta { color: var(--za-mal); }
     }
-    .o_za_chip_mas.o_activa { border-color: var(--za-marino); background: var(--za-marino); color: var(--za-en-relleno); }
-    .o_za_menu_filtros { left: auto; right: 0; top: calc(100% - 2px); }
+
+    // Debajo del segmentado: «N clientes · Quitar filtros» (solo con filtros) a la izquierda y «Más filtros ▾» a la derecha.
+    .o_za_filtros_pie { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 32px; }
+    .o_za_filtros_resumen {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-right: auto;
+        min-width: 0;
+        font-size: 0.82rem;
+        color: var(--za-tinta-2);
+        .o_za_filtros_total { font-weight: 600; color: var(--za-marino); }
+    }
+    .o_za_quitar_filtros.o_za_enlace {
+        min-height: 32px;
+        border: 0;
+        padding: 0 2px;
+        background: transparent;
+        color: var(--za-azul);
+        font-size: 0.82rem;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+    .o_za_chip_mas {
+        padding: 2px 4px;
+        color: var(--za-azul);
+        font-weight: 600;
+        > span { overflow: hidden; text-overflow: ellipsis; }
+        &:hover { text-decoration: underline; }
+        &.o_activa { color: var(--za-marino); text-decoration: underline; }
+    }
+
+    // «N clientes que no son tuyos esperan respuesta · Ver todos»: tinte rojo suave, como la cifra de arriba.
+    .o_za_otros_esperan {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        margin: 8px 10px;
+        border: 1px solid var(--za-mal-linea);
+        border-radius: var(--za-radio-chico);
+        padding: 6px 12px;
+        background: var(--za-mal-fondo);
+        color: var(--za-mal);
+        font-size: 0.84rem;
+        font-weight: 600;
+        > span { flex: 1 1 0; min-width: 0; }
+        .o_za_quitar_filtros.o_za_enlace { min-height: 32px; color: var(--za-mal); }
+    }
+
+    // Dentro de «Más filtros ▾»: una lista de casillas con su número.
+    .o_za_menu_filtros {
+        left: auto;
+        right: 0;
+        top: calc(100% - 2px);
+        .o_za_chip {
+            justify-content: flex-start;
+            min-height: 36px;
+            .o_za_chip_nombre { flex: 1 1 auto; text-align: left; }
+            .o_za_cuenta { color: var(--za-tinta-2); font-size: 0.78rem; }
+            .o_za_chip_marca { color: var(--za-tinta-2); }
+            &:hover { background: var(--za-azul-suave); }
+            &.o_activa { background: var(--za-azul-100); color: var(--za-marino); font-weight: 600; .o_za_chip_marca, .o_za_cuenta { color: var(--za-azul); } }
+        }
+        .o_za_quitar_filtros { align-self: flex-start; margin: 2px 8px 0; }
+    }
 
     // --- La lista --------------------------------------------------------------------------------------------------
     .o_za_lista_zona { padding: 4px 0 var(--za-aire-chico); min-width: 0; transition: opacity var(--za-trans); &.o_cargando { opacity: 0.6; } }
@@ -506,7 +604,7 @@
     .o_za_item { position: relative; display: block; }
     .o_za_tarjeta_descartar {
         position: absolute;
-        top: 6px;
+        bottom: 6px;
         right: 6px;
         z-index: 1;
         display: inline-flex;
@@ -523,8 +621,13 @@
         transition: background-color var(--za-trans), color var(--za-trans);
         &:hover { background: var(--za-mal-fondo); color: var(--za-mal); }
     }
+    // En escritorio la × sale al pasar el puntero o al llegar con el teclado (el boceto no la dibuja: no estorba).
+    @media (hover: hover) {
+        .o_za_tarjeta_descartar { opacity: 0; transition: opacity var(--za-trans), background-color var(--za-trans), color var(--za-trans); }
+        .o_za_item:hover .o_za_tarjeta_descartar, .o_za_tarjeta_descartar:focus-visible { opacity: 1; }
+    }
 
-    // La tarjeta: tres líneas, blanca, con borde fino y esquinas generosas. La que acaba de contestar lleva un acento azul
+    // La tarjeta: cuatro líneas, blanca, con borde fino y esquinas generosas. La que acaba de contestar lleva un acento azul
     // de 4 px a la izquierda.
     .o_za_tarjeta {
         position: relative;
@@ -536,7 +639,7 @@
         min-width: 0;
         border: 1px solid var(--za-linea);
         border-radius: var(--za-radio-chico);
-        padding: 10px 40px 10px 16px;
+        padding: 10px 14px 10px 16px;
         background: var(--za-superficie);
         color: var(--za-tinta);
         text-align: left;
@@ -564,7 +667,10 @@
     }
 
     // Línea 1: el nombre y su temperatura.
-    .o_za_tarjeta_cabeza { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+    // Línea 1 en una sola fila (boceto): el nombre se recorta con «…» antes que bajar «contestó hace…» a otra línea.
+    .o_za_tarjeta_cabeza { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px 8px; min-width: 0; }
+    .o_za_tarjeta_cabeza > :not(.o_za_cliente) { flex: 0 0 auto; }
+    .o_za_tarjeta_cabeza > .o_za_cliente { flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
     .o_za_cliente {
         min-width: 0;
@@ -605,15 +711,20 @@
 
     // Línea 2: por qué cayó aquí · cuánto vale (una línea).
     // Lo último que escribió el cliente, en cursiva y en una línea (rediseño de Hillary, 2026-12-19).
+    // Línea 3: lo último que dijo, en una cita gris (boceto de Hillary).
     .o_za_ultimo {
         display: block;
+        margin: 2px 0;
+        border-radius: 8px;
+        padding: 3px 10px;
+        background: var(--za-perla);
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
         font-size: 0.84rem;
         font-style: italic;
         line-height: 1.4;
-        color: var(--za-tinta-2);
+        color: var(--za-tinta);
     }
 
     .o_za_porque {
@@ -623,36 +734,34 @@
         font-size: 0.86rem;
         line-height: 1.4;
         color: var(--za-tinta);
-        strong { color: var(--za-tinta); font-weight: 500; }
-        .o_za_valor { font-weight: 600; }
+        .o_za_porque_motivo { color: var(--za-tinta-2); }
+        .o_za_valor { font-weight: 700; color: var(--za-tinta); }
     }
 
-    // Línea 3: «Contestó…» · la ventana del oficial · el QR.
+    // Línea 4: la ventana del oficial en corto · «No por el QR» (solo cuando no se puede).
     .o_za_linea_tres {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 2px 0;
+        padding-right: 30px;
         font-size: 0.78rem;
+        font-weight: 600;
         line-height: 1.4;
         color: var(--za-tinta-2);
         > * + *::before { content: "·"; margin: 0 6px; color: var(--za-tinta-2); }
     }
 
-    // «Contestó hace 18 min»: un chip de tinte azul claro con texto navy.
+    // «contestó hace 1 h», arriba a la derecha (boceto): azul si espera respuesta; gris si ya le contestamos.
     .o_za_contesto {
-        display: inline-flex;
-        font-size: 0.74rem;
-        line-height: 1.6;
-        align-items: center;
-        gap: 5px;
-        max-width: 100%;
-        border-radius: var(--za-radio-pastilla);
-        padding: 0 8px;
-        background: var(--za-azul-100);
-        color: var(--za-marino);
+        margin-left: auto;
+        flex: 0 0 auto;
+        font-size: 0.76rem;
         font-weight: 600;
-        .fa { color: var(--za-azul); }
+        line-height: 1.6;
+        white-space: nowrap;
+        color: var(--za-tinta-2);
+        &.o_espera { color: var(--za-azul); }
     }
 
     .o_za_contacto {
@@ -673,6 +782,14 @@
         max-width: 100%;
         .o_za_ventana_etiqueta { overflow-wrap: anywhere; }
         &.o_abierta .o_za_ventana_etiqueta { color: var(--za-marino); }
+    }
+    // En la tarjeta: un punto de color delante (verde abierta, rojo si cierra en menos de 2 h, gris cerrada).
+    .o_za_linea_tres .o_za_ventana {
+        gap: 6px;
+        &::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--za-tinta-3); }
+        &.o_abierta { .o_za_ventana_etiqueta { color: var(--za-bien); } &::before { background: var(--za-bien); } }
+        &.o_urge { .o_za_ventana_etiqueta { color: var(--za-mal); } &::before { background: var(--za-mal); } }
+        &.o_cerrada .o_za_ventana_etiqueta { color: var(--za-tinta-2); }
     }
 
     .o_za_mas { padding: 4px 0 24px; text-align: center; }
@@ -1207,18 +1324,18 @@
             &.o_activa { background: var(--za-azul-100); color: var(--za-marino); .fa { color: var(--za-azul); } }
         }
 
-        // Los filtros se deslizan en una fila (no se apilan).
-        .o_za_filtros { position: sticky; top: 0; z-index: 3; padding: 4px 12px 8px; background: var(--za-fondo); }
-        .o_za_chips { flex: 1 1 auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-        .o_za_chip, .o_za_chip_mas { flex: 0 0 auto; min-height: 44px; padding: 2px 12px; font-size: 0.86rem; }
-        .o_za_menu_filtros { right: 12px; max-height: 60vh; overflow-y: auto; }
-        .o_za_menu .o_za_chip { justify-content: space-between; }
+        // El segmentado cabe entero en el celular (5 × ~70 px en 390 px): nada se desliza de lado.
+        .o_za_filtros { position: sticky; top: 0; z-index: 3; padding: 4px 12px 6px; background: var(--za-fondo); }
+        .o_za_chip.o_segmento { min-height: 52px; }
+        .o_za_chip_mas, .o_za_quitar_filtros.o_za_enlace { min-height: 44px; }
+        .o_za_menu_filtros { right: 12px; max-height: 60vh; overflow-y: auto; .o_za_chip { min-height: 44px; } }
         .o_za_lista_zona { padding: 10px 12px; }
         .o_za_detalle_cuerpo { padding: 10px 10px; }
         .o_za_msg { max-width: 92%; }
-        // La × de cada tarjeta, del tamaño de un dedo (44 px) en la esquina.
-        .o_za_tarjeta_descartar { top: 0; right: 0; width: 44px; height: 44px; }
-        .o_za_tarjeta { padding-right: 46px; }
+        // La × de cada tarjeta, del tamaño de un dedo (44 px) en la esquina de abajo.
+        .o_za_tarjeta_descartar { bottom: 0; right: 0; width: 44px; height: 44px; }
+        .o_za_linea_tres { padding-right: 40px; }
+        .o_za_contesto_palabra { display: none; }
 
         // El cliente: la cabecera se acomoda en dos líneas (nombre y etiquetas); las acciones van en «Más».
         .o_za_detalle_cabeza { flex-wrap: wrap; padding: 8px 12px 4px; }
@@ -1319,34 +1436,4 @@
     list-style: none;
 }
 
-// La franja del pedido en la ficha: Pago › Bodega › Chofer (rediseño de Hillary, 2026-12-19).
-.o_za .o_za_franja {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    margin: 0 12px 8px;
-    border: 1px solid var(--za-linea);
-    border-radius: var(--za-radio-chico);
-    padding: 8px 12px;
-    background: var(--za-superficie);
-    font-size: 0.84rem;
-    color: var(--za-tinta);
-
-    .o_za_franja_pasos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; list-style: none; }
-    .o_za_franja_paso {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 4px;
-        &:not(:last-child)::after { content: "›"; margin-left: 4px; color: var(--za-tinta-2); }
-    }
-    .o_za_franja_rotulo { color: var(--za-tinta-2); }
-    .o_za_franja_texto { font-weight: 600; }
-    .o_za_franja_detalle { color: var(--za-tinta-2); }
-    .o_hecho .o_za_franja_texto { color: var(--za-bien); }
-    .o_mal .o_za_franja_texto { color: var(--za-mal); }
-    .o_espera .o_za_franja_texto { color: var(--za-falta); }
-    .o_za_avisar_bodega { padding: 0 4px; min-height: 0; font-size: 0.82rem; font-weight: 600; color: var(--za-azul); }
-    .o_za_error, .o_za_exito { flex-basis: 100%; margin: 0; }
-}
+// La franja del pedido (Pago → Bodega → Chofer) vive en su propia hoja: franja_pedido.scss.

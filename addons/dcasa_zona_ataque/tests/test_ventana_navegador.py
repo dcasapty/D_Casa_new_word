@@ -1,7 +1,8 @@
-"""La ventana de 24 horas del WhatsApp oficial en la pantalla de la Zona (Chromium de verdad; tanda 6, 2026-12-12): cada
-tarjeta de la cola y la ficha del caso traen la insignia («Ventana abierta · cierra a las 3:40 p. m. (en 2 h 10 min)» o
-«Ventana cerrada desde hace 5 h»), sin insignia si el cliente no tiene chat por el WhatsApp oficial, con la plantilla
-solo si el ajuste está encendido. Se lee de día y de noche (contraste AA), cabe en 390 px y nunca usa el amarillo."""
+"""La ventana de 24 horas del WhatsApp oficial en la pantalla de la Zona (Chromium de verdad; tanda 6, 2026-12-12): la
+ficha del caso trae la insignia («Ventana abierta · cierra a las 3:40 p. m. (en 2 h 10 min)» o «Ventana cerrada desde
+hace 5 h») y cada tarjeta de la cola, desde el boceto de Hillary (2026-12-19), la dice en corto («Ventana abierta · cierra
+en 22 h», «Ventana cerrada · mandar plantilla») con la frase entera en el globo de ayuda; sin nada si el cliente no tiene
+chat por el WhatsApp oficial, con la plantilla solo si el ajuste está encendido. Se lee de día y de noche (contraste AA), cabe en 390 px y nunca usa el amarillo."""
 from odoo.tests import tagged
 
 from .test_pantalla_comun import PantallaCase
@@ -11,9 +12,12 @@ LA_INSIGNIA = """
         const v = donde && donde.querySelector('.o_za_ventana');
         return v ? {
             estado: v.dataset.ventana, etiqueta: texto(v.querySelector('.o_za_ventana_etiqueta')),
-            nota: texto(v.querySelector('.o_za_ventana_nota')),
+            nota: texto(v.querySelector('.o_za_ventana_nota')), titulo: v.getAttribute('title') || '',
         } : null;
     };
+    // En la tarjeta, en corto (boceto de Hillary): la frase entera va en el globo de ayuda («title»).
+    const ABIERTA_CORTA = /^Ventana (abierta · cierra en (\\d+ h|\\d+ min)|cierra en (\\d+ h( \\d+ min)?|\\d+ min))$/;
+    const CERRADA_CORTA = /^Ventana cerrada( · mandar plantilla)?$/;
     const ABIERTA = /^Ventana abierta · cierra (mañana )?a las \\d{1,2}:\\d{2} [ap]\\. m\\. \\(en (\\d+ h( \\d+ min)?|\\d+ min)\\)$/;
     const CERRADA = /^Ventana cerrada desde hace (\\d+ (h|min)|\\d+ días|menos de 1 min)$/;
     const sinAmarillo = (selector) => {
@@ -25,9 +29,11 @@ LA_INSIGNIA = """
     const esperarTarjetas = async (n) => { await esperar(() => tarjetas().length === n, 'las ' + n + ' tarjetas'); };
     const revisarLaCola = () => {
         const a = insignia(de('Ventana Abierta')), c = insignia(de('Ventana Cerrada')), s = insignia(de('Sin Chat Oficial'));
-        if (!a || a.estado !== 'abierta' || !ABIERTA.test(a.etiqueta)) { throw new Error('La tarjeta abierta dice: ' + JSON.stringify(a)); }
-        if (a.nota !== 'Contesta Juan; la Zona espera.') { throw new Error('La nota de la abierta dice: ' + a.nota); }
-        if (!c || c.estado !== 'cerrada' || !CERRADA.test(c.etiqueta)) { throw new Error('La tarjeta cerrada dice: ' + JSON.stringify(c)); }
+        if (!a || a.estado !== 'abierta' || !ABIERTA_CORTA.test(a.etiqueta)) { throw new Error('La tarjeta abierta dice: ' + JSON.stringify(a)); }
+        if (!a.titulo.startsWith('Ventana abierta · cierra ')) { throw new Error('El globo de la abierta: ' + a.titulo); }
+        if (!a.titulo.endsWith('Contesta Juan; la Zona espera.')) { throw new Error('La nota de la abierta dice: ' + a.titulo); }
+        if (!c || c.estado !== 'cerrada' || !CERRADA_CORTA.test(c.etiqueta)) { throw new Error('La tarjeta cerrada dice: ' + JSON.stringify(c)); }
+        if (!/^Ventana cerrada desde hace\\s/.test(c.titulo)) { throw new Error('El globo de la cerrada: ' + c.titulo); }
         if (s) { throw new Error('Sin chat oficial no debía haber insignia: ' + JSON.stringify(s)); }
         return { a, c };
     };
@@ -68,12 +74,12 @@ class TestLaVentanaEnLaComputadora(VentanaNavegadorCase):
     def test_la_cola_y_la_ficha_dicen_la_ventana_y_se_leen_de_dia(self):
         self.navegador(LA_INSIGNIA + """
             await esperarTarjetas(3);
-            const { a } = revisarLaCola();
-            // los espacios que no se parten: «3:40 p. m.» y «(en 2 h)» no se cortan por la mitad
-            if (!de('Ventana Abierta').querySelector('.o_za_ventana_etiqueta').textContent.includes('\u00a0')) { throw new Error('La insignia no trae espacios que no se parten'); }
-            // lo mismo en la ficha, con su misma etiqueta
+            revisarLaCola();
+            // en la ficha, la frase entera
             const enFicha = await revisarLaFicha('Ventana Abierta', 'abierta');
-            if (enFicha.etiqueta !== a.etiqueta && !ABIERTA.test(enFicha.etiqueta)) { throw new Error('La ficha dice otra cosa: ' + enFicha.etiqueta); }
+            if (!ABIERTA.test(enFicha.etiqueta)) { throw new Error('La ficha dice otra cosa: ' + enFicha.etiqueta); }
+            // los espacios que no se parten: «3:40 p. m.» y «(en 2 h)» no se cortan por la mitad
+            if (!document.querySelector('.o_za_detalle .o_za_ventana_ficha').parentElement.querySelector('.o_za_ventana_etiqueta').textContent.includes('\u00a0')) { throw new Error('La insignia no trae espacios que no se parten'); }
             await revisarLaFicha('Ventana Cerrada', 'cerrada');
             await revisarLaFicha('Sin Chat Oficial', null);
             if (leible([['.o_za_ventana_etiqueta', 4.5], ['.o_za_ventana_nota', 4.5]]) < 1) { throw new Error('No se vio ninguna insignia'); }
@@ -106,9 +112,9 @@ class TestLaVentanaEnLaComputadora(VentanaNavegadorCase):
         self.navegador(LA_INSIGNIA + """
             await esperarTarjetas(3);
             const c = insignia(de('Ventana Cerrada'));
-            if (!c || c.nota !== 'Se puede mandar una plantilla oficial.') { throw new Error('La cerrada dice: ' + JSON.stringify(c)); }
+            if (!c || c.etiqueta !== 'Ventana cerrada · mandar plantilla' || !c.titulo.endsWith('Se puede mandar una plantilla oficial.')) { throw new Error('La cerrada dice: ' + JSON.stringify(c)); }
             const a = insignia(de('Ventana Abierta'));
-            if (a.nota.toLowerCase().includes('plantilla')) { throw new Error('La abierta no debía hablar de plantillas'); }
+            if ((a.etiqueta + a.titulo).toLowerCase().includes('plantilla')) { throw new Error('La abierta no debía hablar de plantillas'); }
             const ficha = await revisarLaFicha('Ventana Cerrada', 'cerrada');
             if (ficha.nota !== 'Se puede mandar una plantilla oficial.') { throw new Error('La ficha dice: ' + JSON.stringify(ficha)); }
             // la insignia solo informa; el botón «Plantilla» de la caja (2026-12-14) es el único que manda una

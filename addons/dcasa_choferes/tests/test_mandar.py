@@ -227,8 +227,8 @@ class TestMandarAlChofer(ChoferesComun):
         self.assertIn('quedó con Luis Inventado', accion['params']['message'])
         vista = self.env['sale.order'].with_user(self.zona).get_view(view_type='form')['arch']
         self.assertIn('action_dcasa_mandar_al_chofer', vista)
-        vista = self.env['sale.order'].with_user(self.bodeguero).get_view(view_type='form')['arch']
-        self.assertNotIn('action_dcasa_mandar_al_chofer', vista, 'solo la Zona y Gerencia ven el botón')
+        # Desde el 19 dic 2026 el botón se esconde con «dcasa_puede_mandar» (la vendedora lo ve solo con su ajuste).
+        self.assertFalse(self.pedido_envio.with_user(self.vend).dcasa_puede_mandar, 'solo la Zona y Gerencia')
 
     # -- el aviso por WhatsApp --------------------------------------------------------------------------------------
 

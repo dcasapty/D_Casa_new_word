@@ -77,9 +77,11 @@ class TestLaCajaEnElNavegador(CajaNavegadorCase):
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             await abrir('Lucía Caja');
             const barra = await esperar(() => document.querySelector('.o_za_ch_barra'), 'la barra de herramientas');
-            for (const nombre of ['Rápidas', 'Adjuntar', 'Foto del catálogo', 'Cotización PDF', 'Envío']) {
+            for (const nombre of ['Rápidas', 'Foto', 'Cotización PDF', 'Envío']) {
                 if (!texto(barra).includes(nombre)) { throw new Error('Falta «' + nombre + '» en la caja: ' + texto(barra)); }
             }
+            // «Adjuntar» vive en el «+» de la caja (boceto de Hillary, 2026-12-19).
+            if (!texto(document.querySelector('.o_za_menu_mas_caja .o_za_ch_adjuntar')).includes('Adjuntar')) { throw new Error('Falta «Adjuntar» en «+»'); }
             const caja = document.querySelector('#o_za_texto');
             // «/» abre las respuestas rápidas (las de Conversaciones) y elegir una la pone en la caja.
             await escribir(caja, '/hor');

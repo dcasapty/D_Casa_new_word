@@ -46,3 +46,6 @@ from . import plantilla_meta, mensaje_plantilla, ajustes_plantillas
 from . import contacto_grupos, contacto_ola, contacto_tablero, herramientas_contactos
 # Solo para el entorno de prueba.
 from . import ejemplos
+# En qué quedó cada conversación (2026-12-19): ✅ Compró (solo, con el pago) · 🚚 En entrega / 📦 Entregado ·
+# ❌ Perdido · ⏰ Volver a escribir el… El mismo vocabulario de la Zona (desenlace_reglas). Va al final.
+from . import desenlace_reglas, desenlace

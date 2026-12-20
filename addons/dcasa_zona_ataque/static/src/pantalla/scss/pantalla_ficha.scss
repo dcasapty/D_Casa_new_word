@@ -1,0 +1,385 @@
+// Zona de Ataque — la ficha del cliente y la caja compacta del boceto de Hillary (2026-12-19): «Tomar» y «Cerrar venta»
+// al frente (también en el celular), el 👤 y «⋯»; «Ver más: Datos · Cotizaciones · Historial» y «✨ Resumen ▾»; la caja
+// en una fila de chips con «+» (Adjuntar · Nota interna · Programar) y el botón que dice por dónde sale; palomitas y
+// «Reintentar» en los mensajes; el selector de «Cotización PDF».
+//
+// Va DESPUÉS de `pantalla.scss` (el comodín carga en orden: «pantalla.scss» < «pantalla_ficha.scss») y solo usa las
+// variables `--za-*` de `static/src/comun/za_marca.scss` (su noche sale sola de `za_marca.dark.scss`): aquí no hay
+// colores sueltos ni tokens de noche. Plano, sin sombras; el amarillo de la marca no se usa (nunca toca el blanco).
+.o_za {
+    // Lo que se oculta con `hidden` (los menús siempre están en la página): gana a los `display: flex` de cada bloque.
+    .o_za_menu_acciones[hidden], .o_za_menu_mas_caja[hidden], .o_za_tonos[hidden] { display: none; }
+
+    // --- La cabecera del cliente ------------------------------------------------------------------------------------
+    .o_za_ficha_cabeza { align-items: flex-start; flex-wrap: wrap; padding: 14px var(--za-aire) 10px; }
+    .o_za_ficha_cabeza .o_za_avatar_cliente { width: 44px; height: 44px; }
+    .o_za_ficha_cabeza .o_za_detalle_titulo { flex: 1 1 16rem; max-width: none; }
+    .o_za_titulo_linea {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        h2 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.01em; }
+    }
+    .o_za_ficha_cabeza .o_za_etapa { padding: 1px 10px; background: var(--za-perla); color: var(--za-tinta); }
+    .o_za_temp_texto {
+        border-radius: var(--za-radio-pastilla);
+        padding: 1px 10px;
+        background: var(--za-azul-100);
+        color: var(--za-marino);
+        font-size: 0.76rem;
+        font-weight: 600;
+        &.o_za_t3 { background: var(--za-mal-fondo); color: var(--za-mal); }
+    }
+    .o_za_ficha_cabeza .o_za_hechos { flex: 0 1 auto; margin-top: 6px; }
+    .o_za_ficha_cabeza .o_za_hecho { background: var(--za-perla); color: var(--za-tinta); font-weight: 500; }
+    .o_za_ficha_cabeza .o_za_hecho.o_za_ventana.o_abierta { background: var(--za-bien-fondo); color: var(--za-bien); .o_za_ventana_etiqueta { color: var(--za-bien); } }
+    .o_za_ficha_cabeza .o_za_hecho.o_za_hecho_porque { background: var(--za-falta-fondo); color: var(--za-falta); }
+    .o_za_turno_chip {
+        .o_za_turno_texto { display: inline-flex; align-items: center; gap: 4px; color: inherit; .fa { color: inherit; } }
+        &.o_mio { background: var(--za-bien-fondo); color: var(--za-bien); }
+        &.o_ajeno { background: var(--za-falta-fondo); color: var(--za-falta); }
+        &.o_espera { background: var(--za-azul-100); color: var(--za-marino); }
+    }
+
+    // «Tomar» (contorno) y «Cerrar venta» (azul lleno), el 👤, «⋯» y la ×.
+    .o_za_ficha_acciones { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
+    .o_za_btn.o_za_accion_grande { min-height: 44px; padding: 8px 20px; font-size: 0.95rem; white-space: nowrap; }
+    .o_za_btn.o_za_tomar { border: 1.5px solid var(--za-relleno); background: var(--za-superficie); color: var(--za-azul); &:hover { background: var(--za-azul-suave); } }
+    .o_za_ficha_boton {
+        border: 1px solid var(--za-linea-fuerte);
+        background: var(--za-superficie);
+        color: var(--za-marino);
+        font-size: 1rem;
+        &[aria-expanded="true"] { border-color: var(--za-azul); background: var(--za-azul-suave); }
+    }
+    .o_za_menu_mas { position: relative; }
+    .o_za_menu_acciones, .o_za_menu_mas_caja {
+        position: absolute;
+        z-index: 31;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 15rem;
+        padding: 6px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-superficie);
+        animation: o_za_entra 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .o_za_menu_acciones { top: calc(100% + 6px); right: 0; }
+    .o_za_menu_mas_caja { bottom: calc(100% + 6px); left: 0; }
+    .o_za_menu_item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        border: 0;
+        border-radius: 10px;
+        padding: 8px 12px;
+        background: transparent;
+        color: var(--za-tinta);
+        font-size: 0.92rem;
+        font-weight: 500;
+        text-align: left;
+        .fa { width: 1.1em; color: var(--za-azul); }
+        &:hover, &:focus-visible { background: var(--za-perla); }
+        &[disabled] { opacity: 0.5; cursor: not-allowed; }
+        &.o_za_descartar { color: var(--za-mal); .fa { color: var(--za-mal); } }
+        &.o_activa { background: var(--za-azul-suave); }
+    }
+    .o_za_menu_nota { margin-left: auto; font-size: 0.75rem; color: var(--za-tinta-2); }
+    .o_za_menu_velo { position: fixed; inset: 0; z-index: 30; background: transparent; }
+
+    // --- «Ver más: Datos · Cotizaciones · Historial» y «✨ Resumen ▾» ---------------------------------------------------
+    .o_za_vermas {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 6px;
+        padding: 6px var(--za-aire);
+        border-top: 1px solid var(--za-linea);
+        border-bottom: 1px solid var(--za-linea);
+        background: var(--za-nieve);
+        font-size: 0.88rem;
+    }
+    .o_za_vermas_rotulo { color: var(--za-tinta-2); }
+    .o_za_vermas_punto { color: var(--za-tinta-2); }
+    .o_za_vermas_enlace {
+        min-height: 36px;
+        border: 0;
+        border-radius: 8px;
+        padding: 2px 6px;
+        background: transparent;
+        color: var(--za-azul);
+        font-weight: 600;
+        &:hover { background: var(--za-azul-suave); }
+        &[aria-expanded="true"] { background: var(--za-azul-100); color: var(--za-marino); }
+    }
+    .o_za_resumen { position: relative; margin-left: auto; }
+    .o_za_resumen_boton {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        padding: 2px 14px;
+        background: var(--za-superficie);
+        color: var(--za-azul);
+        font-size: 0.86rem;
+        font-weight: 600;
+        &[aria-expanded="true"] { border-color: var(--za-azul); background: var(--za-azul-suave); }
+    }
+    .o_za_resumen_caja {
+        position: absolute;
+        z-index: 31;
+        top: calc(100% + 6px);
+        right: 0;
+        width: calc(100vw - 24px);
+        max-width: 420px;
+        padding: 14px 16px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-superficie);
+        animation: o_za_entra 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        h3 { margin-bottom: 6px; font-size: 0.95rem; font-weight: 700; color: var(--za-marino); }
+        .o_za_resumen_texto { white-space: pre-wrap; font-size: 0.9rem; color: var(--za-tinta); }
+        .o_za_resumen_cuando { margin-top: 6px; font-size: 0.75rem; color: var(--za-tinta-2); }
+        .o_za_resumen_actualizar { margin-top: 6px; }
+        .o_za_error { margin: 0; }
+    }
+
+    // Lo que se abre desde «Ver más» (uno a la vez), bajo la fila: no tapa el chat entero.
+    .o_za_vista {
+        flex: 0 0 auto;
+        max-height: 42vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 10px var(--za-aire) 14px;
+        border-bottom: 1px solid var(--za-linea);
+        background: var(--za-superficie);
+        animation: o_za_entra 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        h3 { font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--za-tinta-2); }
+        section { margin-top: 10px; }
+        li { padding: 2px 0; }
+    }
+    .o_za_vista_cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; h3 { margin: 0; } }
+    .o_za_cotizaciones { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+    .o_za_cotizacion {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-nieve);
+    }
+    .o_za_cotizacion_info { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 0.86rem; }
+    .o_za_cotizacion_estado { font-size: 0.78rem; font-weight: 600; color: var(--za-tinta-2); &.o_sent { color: var(--za-azul); } }
+    .o_za_cotizacion_ajena { font-size: 0.78rem; color: var(--za-falta); }
+    .o_za_cotizacion_monto { font-weight: 600; color: var(--za-marino); }
+    .o_za_cotizacion_productos { color: var(--za-tinta-2); overflow-wrap: anywhere; }
+    .o_za_cotizacion_botones { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_za_cotizacion_nueva { margin-top: 10px; }
+    .o_za_no_descartar { min-height: 44px; }
+
+    // --- Los mensajes: palomitas y «Reintentar» (como en Conversaciones) ---------------------------------------------
+    .o_za_msg_cuando { display: inline-flex; align-items: center; gap: 6px; }
+    .o_za_palomitas {
+        display: inline-flex;
+        align-items: center;
+        color: var(--za-tinta-2);
+        font-size: 0.72rem;
+        .o_za_segunda { margin-left: -0.45em; }
+        &.o_leido { color: var(--za-azul); }
+        &.o_fallido { gap: 4px; color: var(--za-mal); }
+    }
+    .o_za_leido { margin-left: 4px; font-weight: 600; }
+    .o_za_msg_estado .o_za_reintentar { margin-left: 8px; }
+
+    // --- La caja compacta ---------------------------------------------------------------------------------------------
+    .o_za_caja.o_za_caja_compacta { padding-top: 8px; }
+    .o_za_ch_chips {
+        flex-wrap: wrap;
+        gap: 6px;
+        .o_za_ch_boton { min-height: 34px; border-radius: var(--za-radio-pastilla); padding: 3px 12px; background: var(--za-nieve); color: var(--za-marino); }
+        .o_za_ch_boton:hover { background: var(--za-azul-suave); }
+        .o_za_ch_boton.o_activa { background: var(--za-azul-100); }
+    }
+    .o_za_ch_emoji { font-size: 0.95em; line-height: 1; }
+    .o_za_nota_pastilla {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 6px;
+        border-radius: 8px;
+        padding: 2px 4px 2px 10px;
+        background: var(--za-falta-fondo);
+        color: var(--za-falta);
+        font-size: 0.82rem;
+        font-weight: 600;
+        .o_za_volver_respuesta { margin-left: auto; min-height: 32px; color: var(--za-falta); }
+    }
+    .o_za_caja_compacta.o_nota .o_za_texto { border-color: var(--za-falta-linea); background: var(--za-falta-fondo); }
+
+    // Escritorio: el texto a todo lo ancho; abajo «+ Adjuntar · Nota interna · Programar» y «Enviar por el oficial ➤».
+    .o_za_caja_rejilla {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "texto texto texto" "mas sale enviar";
+        align-items: center;
+        gap: 8px;
+        .o_za_texto { grid-area: texto; }
+        .o_za_caja_mas { grid-area: mas; }
+        .o_za_sale_por { grid-area: sale; margin: 0; }
+        .o_za_enviar { grid-area: enviar; }
+    }
+    .o_za_caja_mas { position: relative; display: flex; align-items: center; gap: 8px; }
+    .o_za_caja_mas_boton {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: 50%;
+        background: var(--za-superficie);
+        color: var(--za-marino);
+        &:hover { border-color: var(--za-azul); background: var(--za-azul-suave); }
+        &[aria-expanded="true"] { border-color: var(--za-azul); background: var(--za-azul-100); }
+        &[disabled] { opacity: 0.5; cursor: not-allowed; }
+    }
+    .o_za_caja_mas_pista { font-size: 0.82rem; color: var(--za-tinta-2); white-space: nowrap; }
+    // En la computadora el botón ya dice por dónde sale: el rótulo queda solo para el lector de pantalla.
+    &.o_ancha .o_za_caja_rejilla .o_za_sale_por {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+    .o_za_btn.o_za_enviar { min-height: 46px; padding: 6px 20px; white-space: nowrap; }
+    .o_za_enviar_flecha { font-size: 0.9em; }
+    &.o_ancha .o_za_caja_rejilla .o_za_enviar .fa:not(.fa-spin) { display: none; }
+
+    // Cuando no sale por ningún lado: qué pasa y qué hacer.
+    .o_za_sin_canal {
+        margin-bottom: 8px;
+        border: 1px solid var(--za-falta-linea);
+        border-radius: 10px;
+        padding: 8px 12px;
+        background: var(--za-falta-fondo);
+        color: var(--za-falta);
+        font-size: 0.85rem;
+        .o_za_aviso_contacto { margin: 0 0 2px; color: var(--za-falta); }
+        .o_za_que_hacer { color: var(--za-tinta); }
+    }
+
+    .o_za_programar_atajos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; .o_za_ch_boton { min-height: 36px; } }
+
+    // --- «📄 Cotización PDF»: el selector --------------------------------------------------------------------------
+    .o_za_cot_lista { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; li { display: flex; align-items: center; gap: 6px; } }
+    .o_za_cot_opcion {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: flex-start;
+        gap: 10px;
+        min-width: 0;
+        min-height: 44px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        padding: 8px 12px;
+        background: var(--za-superficie);
+        color: var(--za-tinta);
+        text-align: left;
+        &:hover { border-color: var(--za-azul); }
+        &.o_activa { border-color: var(--za-azul); background: var(--za-azul-suave); }
+        small { font-weight: 400; color: var(--za-tinta-2); }
+    }
+    .o_za_cot_marca { color: var(--za-azul); padding-top: 2px; }
+    .o_za_cot_estado, .o_za_cot_productos { display: block; font-size: 0.8rem; color: var(--za-tinta-2); overflow-wrap: anywhere; }
+    .o_za_cot_texto { margin-bottom: 4px; font-size: 0.95rem; }
+    .o_za_cot_mandar { width: 100%; margin-top: 8px; }
+    .o_za_cot_nueva { width: 100%; margin-top: 8px; }
+    .o_za_cot_vacia { margin-bottom: 8px; }
+
+    // --- «Cerrar venta»: cuál cotización se arma ------------------------------------------------------------------
+    .o_za_cv_elegir {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+        margin-bottom: 8px;
+        .form-select { flex: 1 1 12rem; min-width: 0; min-height: 40px; }
+        .o_za_cv_nueva { min-height: 40px; }
+    }
+
+    // --- El celular ----------------------------------------------------------------------------------------------------
+    &.o_estrecha {
+        .o_za_ficha_cabeza { gap: 8px 10px; padding: 8px 12px 8px; }
+        .o_za_titulo_linea h2 { font-size: 1.05rem; }
+        .o_za_ficha_cabeza .o_za_avatar_cliente { width: 36px; height: 36px; font-size: 0.9rem; }
+        // El título se «abre» (display: contents): el nombre va junto al avatar y las etiquetas, a todo lo ancho debajo.
+        .o_za_ficha_cabeza .o_za_detalle_titulo { display: contents; }
+        .o_za_ficha_cabeza .o_za_titulo_linea { flex: 1 1 0; min-width: 0; }
+        .o_za_ficha_cabeza .o_za_hechos { flex: 1 1 100%; order: 3; margin-top: 0; }
+        .o_za_hecho_firma { display: none; }
+        .o_za_ficha_cabeza .o_za_hecho { padding: 1px 8px; font-size: 0.72rem; }
+        // «Tomar» y «Cerrar venta» grandes, a la vista (nada de «Más»); «⋯» a su lado.
+        .o_za_ficha_acciones { flex: 1 1 100%; order: 4; margin: 0; }
+        .o_za_ficha_acciones .o_za_accion_grande { flex: 1 1 0; min-height: 46px; padding: 8px 10px; }
+        .o_za_ficha_datos { display: none; }
+        // Mientras se descarta o se devuelve, el celular deja a la vista solo lo de esa acción, el chat y la caja.
+        .o_za_detalle_ocupado .o_za_vermas, .o_za_detalle_ocupado .o_za_ficha_acciones .o_za_accion_grande { display: none; }
+        .o_za_menu_acciones { min-width: 0; width: calc(100vw - 24px); max-width: 17rem; }
+        .o_za_menu_velo { background: rgba(14, 26, 51, 0.35); }
+        .o_za_vermas { flex-wrap: nowrap; gap: 0 2px; padding: 2px 12px; font-size: 0.86rem; }
+        .o_za_vermas_enlace { padding: 2px 4px; }
+        .o_za_vermas_enlace { min-height: 44px; }
+        .o_za_resumen_boton { min-height: 44px; }
+        .o_za_vista { max-height: 50vh; padding: 8px 12px 12px; }
+
+        // La caja del celular: la fila de chips (se desliza por dentro), «Sale por…» y [+] [texto] [➤].
+        .o_za_caja.o_za_caja_compacta { padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
+        .o_za_ch_chips {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: thin;
+            gap: 4px;
+            .o_za_ch_boton { flex: 0 0 auto; min-height: 44px; padding: 2px 8px; font-size: 0.8rem; }
+            .o_za_ch_emoji, .o_za_ch_boton > .fa { display: none; }
+        }
+        .o_za_caja_rejilla {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            grid-template-areas: "sale sale sale" "mas texto enviar";
+            align-items: end;
+            gap: 4px 8px;
+            .o_za_sale_por { text-align: center; font-size: 0.75rem; }
+            .o_za_texto { min-height: 44px; border-radius: 22px; padding: 10px 14px; }
+        }
+        .o_za_caja_mas { padding-bottom: 2px; }
+        .o_za_caja_mas_boton { width: 44px; height: 44px; }
+        .o_za_menu_item { justify-content: flex-start; padding: 8px 12px; }
+        .o_za_menu_mas_caja { min-width: 0; width: calc(100vw - 24px); max-width: 17rem; }
+        // El botón redondo ➤ (el texto se queda para el lector de pantalla).
+        .o_za_btn.o_za_enviar {
+            width: 48px;
+            min-height: 48px;
+            height: 48px;
+            border-radius: 50%;
+            padding: 0;
+            .o_za_enviar_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+            .o_za_enviar_flecha { font-size: 1.15rem; }
+            &.o_nota { width: auto; border-radius: var(--za-radio-chico); padding: 0 14px; .o_za_enviar_texto { position: static; width: auto; height: auto; clip: auto; } .o_za_enviar_flecha { display: none; } }
+        }
+        .o_za_programar_atajos .o_za_ch_boton { flex: 1 1 0; min-height: 44px; justify-content: center; }
+        .o_za_cotizacion_botones .o_za_btn { flex: 1 1 0; }
+    }
+}

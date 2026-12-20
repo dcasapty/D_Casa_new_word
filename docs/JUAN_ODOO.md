@@ -715,6 +715,23 @@ todavía no los usa). Vienen `/ubicacion`, `/horario` y `/socios`. En el texto p
 `{whatsapp}`: se llenan con los datos de la tienda, así que si cambias el horario en Ajustes, la respuesta cambia sola.
 Las de ejemplo no llevan cifras ni políticas.
 
+## En qué quedó (✅ Compró · ❌ Perdido · ⏰ Volver a escribir el…) — 2026-12-19
+
+En la ficha del cliente hay una tarjeta «En qué quedó», con la línea «¿Ya compró? No hagas nada, se cierra solo ·
+¿No quiere? Toca ⋯ › Perdido» (las mismas palabras que la Zona de Ataque):
+
+- **✅ Compró** se pone solo cuando el cliente paga una venta (al entrar el cobro y, por si acaso, una vez por hora), si
+  escribió por esa conversación en los 30 días antes de comprar. Después dice **🚚 En entrega** o **📦 Entregado**, según
+  la bodega. A mano solo lo marca una persona, con una nota (cuando ya pagó y el sistema no lo ve); un agente de IA no.
+- **❌ Perdido**, con su motivo (no le interesa · compró en otro lado · número equivocado · duplicado · otro).
+- **⏰ Volver a escribir el…**: la conversación se esconde de la lista hasta ese día y vuelve sola; si el cliente escribe
+  antes, vuelve en ese momento. Si un cliente «perdido» vuelve a escribir, la marca se quita.
+- **↩ Sigue abierto** quita la marca.
+
+En «Más filtros › En qué quedó» se ven las que compraron, las perdidas, las que quedaron para después o las que no
+tienen nada; cada fila de la lista lleva su etiqueta. Nada de esto cambia ventas, pagos, comisiones ni el reparto.
+Técnico: `models/desenlace.py` y `models/desenlace_reglas.py` (las reglas puras, compartidas con la Zona).
+
 ## Ajustes de Juan (solo Gerencia)
 
 *Conversaciones › Configuración › Ajustes de Juan.* Todo tiene ya el valor que decidiste:

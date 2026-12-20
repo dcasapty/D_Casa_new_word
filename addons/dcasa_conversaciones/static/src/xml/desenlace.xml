@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- «En qué quedó»: el mismo componente en Conversaciones y en la Zona de Ataque (js/desenlace.js). -->
+    <t t-name="dcasa_conversaciones.Desenlace">
+        <section t-attf-class="o_dcd_desenlace #{props.clase or ''}" aria-label="En qué quedó">
+            <t t-if="modo !== 'acciones'">
+                <p t-if="d.etiqueta" t-att-class="claseDeLaEtiqueta" role="status">
+                    <strong t-esc="d.etiqueta"/>
+                    <span t-if="detalle" class="o_dcd_detalle"> · <t t-esc="detalle"/></span>
+                </p>
+                <p class="o_dcd_ayuda"><i class="fa fa-info-circle" aria-hidden="true"/> <t t-esc="ayuda"/></p>
+            </t>
+            <t t-if="modo !== 'etiqueta' and hayAcciones">
+                <div class="o_dcd_acciones" role="group" aria-label="Marcar en qué quedó">
+                    <button type="button" class="o_dcd_accion o_dcd_accion_perdido" t-att-aria-expanded="estado.abierto === 'perdido' ? 'true' : 'false'"
+                            t-att-disabled="estado.guardando" t-on-click="() => this.abrir('perdido')">❌ Perdido</button>
+                    <button type="button" class="o_dcd_accion o_dcd_accion_volver" t-att-aria-expanded="estado.abierto === 'volver' ? 'true' : 'false'"
+                            t-att-disabled="estado.guardando" t-on-click="() => this.abrir('volver')">⏰ Volver a escribir el…</button>
+                    <button t-if="props.puedeMarcarCompro" type="button" class="o_dcd_accion o_dcd_accion_compro"
+                            t-att-aria-expanded="estado.abierto === 'compro' ? 'true' : 'false'"
+                            t-att-disabled="estado.guardando" t-on-click="() => this.abrir('compro')">✅ Compró</button>
+                    <button t-if="props.puedeSeguir and d.clave" type="button" class="o_dcd_accion o_dcd_accion_seguir"
+                            t-att-disabled="estado.guardando" t-on-click="() => this.guardar('seguir')">↩ Sigue abierto</button>
+                </div>
+
+                <div t-if="estado.abierto === 'perdido'" class="o_dcd_panel" role="group" aria-label="Por qué se perdió">
+                    <p class="o_dcd_pregunta">¿Por qué se perdió?</p>
+                    <div class="o_dcd_motivos">
+                        <button t-foreach="motivos" t-as="motivo" t-key="motivo.clave" type="button"
+                                t-attf-class="o_dcd_motivo #{estado.motivo === motivo.clave ? 'o_dcd_elegido' : ''}"
+                                t-att-aria-pressed="estado.motivo === motivo.clave ? 'true' : 'false'" t-att-data-motivo="motivo.clave"
+                                t-on-click="() => this.estado.motivo = motivo.clave" t-esc="motivo.nombre"/>
+                    </div>
+                    <input type="text" class="o_dcd_nota" maxlength="300" placeholder="Nota (opcional): lo que dijo el cliente"
+                           aria-label="Nota" t-model="estado.nota"/>
+                    <div class="o_dcd_botones">
+                        <button type="button" class="o_dcd_cancelar" t-on-click="cerrar">Cancelar</button>
+                        <button type="button" class="o_dcd_guardar" t-att-disabled="!puedeGuardar" t-on-click="() => this.guardar()">Marcar perdido</button>
+                    </div>
+                </div>
+
+                <div t-if="estado.abierto === 'volver'" class="o_dcd_panel" role="group" aria-label="Cuándo volver a escribirle">
+                    <label class="o_dcd_pregunta">¿Qué día le vuelves a escribir?
+                        <input type="date" class="o_dcd_fecha" t-model="estado.fecha"/>
+                    </label>
+                    <p class="o_dcd_ayuda">Se esconde de la lista hasta ese día. Si el cliente escribe antes, vuelve solo.</p>
+                    <input type="text" class="o_dcd_nota" maxlength="300" placeholder="Nota (opcional): por ejemplo «cobra el 15»"
+                           aria-label="Nota" t-model="estado.nota"/>
+                    <div class="o_dcd_botones">
+                        <button type="button" class="o_dcd_cancelar" t-on-click="cerrar">Cancelar</button>
+                        <button type="button" class="o_dcd_guardar" t-att-disabled="!puedeGuardar" t-on-click="() => this.guardar()">Guardar</button>
+                    </div>
+                </div>
+
+                <div t-if="estado.abierto === 'compro'" class="o_dcd_panel" role="group" aria-label="Marcar que ya compró">
+                    <p class="o_dcd_ayuda">Solo si ya pagó y el sistema todavía no lo ve. Si el pago ya entró, no hace falta: se cierra solo.</p>
+                    <input type="text" class="o_dcd_nota" maxlength="300" placeholder="Nota (obligatoria): cómo sabes que ya compró"
+                           aria-label="Nota (obligatoria)" t-model="estado.nota"/>
+                    <div class="o_dcd_botones">
+                        <button type="button" class="o_dcd_cancelar" t-on-click="cerrar">Cancelar</button>
+                        <button type="button" class="o_dcd_guardar" t-att-disabled="!puedeGuardar" t-on-click="() => this.guardar()">Marcar compró</button>
+                    </div>
+                </div>
+            </t>
+        </section>
+    </t>
+</templates>

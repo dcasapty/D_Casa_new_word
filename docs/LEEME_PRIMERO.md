@@ -130,6 +130,40 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-19: comprar sin freno y entrar con Google sin código — rama `claude/compra-sin-freno` (NO desplegada, sin PR)
+
+- **El caso:** en staging, quien compraba sin cuenta con un celular que ya tenía ficha (casi todo cliente de WhatsApp)
+  recibía «Ese celular ya está registrado…» y no podía comprar; una clienta perdió así una zapatera.
+- **Qué hace:** la compra sigue siempre. Lo escrito queda en un contacto «Compra web sin cuenta» dentro de la ficha, que
+  es su propia ficha comercial (no ve ni hereda nada de ella; la ficha no cambia); el pedido y la factura usan lo escrito;
+  los puntos, al pagarse, van a la ficha del celular; nota interna en el pedido y en la ficha; Ventas confirma con «Es la
+  misma persona». En el checkout, nota «¿Ya compraste con nosotros?» con «Seguir con mi compra» y «Entrar con Google» (si
+  está encendido). Google: se liga sin código si el correo verificado es el de UNA ficha sin usuario; mismo celular con
+  otro correo, con el código de siempre y sin tocar el correo de la ficha; botón en el checkout, la nota y /web/login.
+  Después (pedidos del mismo día): `/mi-cuenta` con Google encendido pone «Entrar con Google» primero y lo demás debajo
+  (PIN plegado); la vuelta de Google pone «Crear mi cuenta» primero con consentimiento al continuar (sin casilla) y
+  «¿Ya compraste antes?» plegado; desde «Mis datos» una cuenta nueva y vacía se une con la ficha de su celular (código).
+  Detalle: [CONTACTOS.md](CONTACTOS.md) › «Compra web sin cuenta» y [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md) › «Menos freno».
+- **Pruebas locales:** corrida grande (website_dcasa, dcasa_contactos, dcasa_google, dcasa_socios, dcasa_mi_cuenta,
+  dcasa_guia + TestSuperficieRpc): 1748 pruebas; lo que falló es del entorno local (módulos no instalados:
+  `dcasa.tienda.pendiente`, pantallas de la Guía de módulos ausentes) salvo dos de Google, arregladas y vueltas a correr
+  (300 pruebas, 1 falla: la referencia visual de la portada a 390 px difiere en 1 px de alto). `ruff check addons` limpio.
+- **Sigue:** capturas al dueño (cambia cómo se ve el checkout: espera su «sí»), CI y staging; la decisión sobre ligar por
+  correo sin código (riesgo anotado en MI_CUENTA_GOOGLE.md).
+### 2026-12-19 (madrugada): compra como invitado con un dato ya registrado — rama `mida/compra-invitado-dato-registrado` (PR, NO desplegada)
+
+- **El problema (quejas de clientes, Brian):** en diciembre, 244 pedidos web y solo 7 confirmados. Quien ya escribió por WhatsApp
+  o compró en tienda tiene ficha; sin cuenta, el checkout respondía «Ese celular ya está registrado, entra con tu cuenta», pero la
+  entrada con celular y PIN no cuenta en el checkout y casi nadie tiene contraseña: callejón sin salida. Diagnóstico completo
+  (8 fricciones por impacto) en el Claude Doc «Compra en la tienda web: qué frena a los clientes y cómo arreglarlo».
+- **Lo nuevo:** ajuste «Comprar como invitado con un dato ya registrado» (`website_dcasa.invitado_con_dato_registrado`, de fábrica
+  «si»): la compra sigue con una ficha nueva y aparte (sin padre; nada de la ficha existente se enseña ni se toca), nota interna en
+  el pedido, y las dos fichas salen en Socios › Posibles duplicados. «no» = como antes. **Unida el mismo día a
+  `claude/compra-sin-freno`**: el ajuste se queda, pero con «si» la compra va a un contacto «Compra web sin cuenta» dentro de la
+  ficha (sin fichas repetidas; ver la entrada de arriba).
+- **Pendiente:** CI con staging y prueba a mano; siguientes fricciones del documento (errores de uno en uno, dirección escrita
+  que no deja pagar, campos de más).
+
 ### 2026-12-17 (noche, 23:30 UTC): ENTREGA DE LA ZONA EN PRODUCCIÓN `01c18e745ce8` (PR #167, squash `88545fc4`, Desplegar 50179904186, Juan 50182583133)
 
 - **Qué subió:** las respuestas a plantillas oficiales se quedan en la Zona con su persona (hoy Hillary); Juan no contesta salvo «devolver al asistente» o el interruptor de Gerencia «Juan contesta las respuestas a las plantillas» (apagado). Los filtros «respondieron» y «esperan persona» las cuentan. La Zona escribe por el chat oficial con la ventana de 24 h abierta. La plantilla acepta códigos de modelo («6220») sin dejar pasar precios. Avisos al instante por Telegram (venta web, pago, cliente de la Zona contestó; 🔴 si urgente), cada uno con su interruptor en Ajustes de la Zona.

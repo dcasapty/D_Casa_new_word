@@ -376,7 +376,8 @@ class TestM6LaZonaNoSeQuedaConLoDeOtros(CierreDineroCase):
         self.za.za_enviar(caso.id, "Buenos días, soy Hillary de D'CASA.")
         vieja = self.confirmada(self.cotizacion(partner, lead))
         factura = self.facturada(vieja)
-        self.cobra_caja_sin_que_la_zona_lo_vea(factura)   # (un pago de antes: la regla del 18 dic no lo ve)
+        # Un pago de ANTES del pase (la regla del 18 dic no lo ve y el desenlace tampoco cierra el caso por él).
+        self.cobra_caja_sin_que_la_zona_lo_vea(factura, fecha=fields.Date.today() - timedelta(days=1))
         # Ya pagada y de otra vendedora: ni se manda a Caja ni se «revive» desde la Zona
         with self.assertRaisesRegex(UserError, 'otra vendedora'):
             self.za.za_enviar_pago(caso.id, vieja.id, 'web')

@@ -96,7 +96,9 @@ class TestPlazoEnMiCuenta(MiCuentaComun, HttpCase):
                 movimiento.quantity = movimiento.product_uom_qty
                 movimiento.picked = True
             salida.button_validate()
-        self.assertEqual(self.resumen(pedido)['entrega']['estado'], 'entregado')
+        # Con dcasa_choferes («Listo en bodega», 19 dic 2026) la salida validada de un pedido a domicilio es «Lista en
+        # bodega» y no «Entregado»; en los dos casos ya no se promete plazo.
+        self.assertIn(self.resumen(pedido)['entrega']['estado'], ('entregado', 'listo_bodega'))
         self.assertNotIn('máximo 1 o 2', self.detalle(pedido))
         self.assertEqual(self.resumen(pedido)['plazo_entrega'], '')
 

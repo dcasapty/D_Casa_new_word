@@ -23,7 +23,9 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
     # 19.0.1.1.0 (2026-12-12): el orden de la lista del chofer de fábrica pasa a «por zona, el más antiguo primero»
     # (migrations/19.0.1.1.0) y el aviso por correo «tu pedido va en camino» (depende de dcasa_correo).
     # 19.0.1.2.0 (2026-12-15): el tablero de entregas, «Reprogramar» y «Recibido en bodega».
-    'version': '19.0.1.2.0',
+    # 19.0.1.3.0 (2026-12-19): «Listo en bodega» (validar la salida no es «Entregado»), la escalera del envío en la
+    # venta, la Zona y Mi cuenta, «Entregado» a mano, la dirección completa en la nota y «Entregas pendientes» partido.
+    'version': '19.0.1.3.0',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -60,6 +62,10 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
         'views/correo_en_camino_views.xml',
         # El tablero de entregas (Envíos › Tablero de entregas), «Reprogramar» y «Recibido en bodega».
         'views/tablero_views.xml',
+        # «Listo en bodega» y la escalera del envío: la venta, «Entregado» a mano, el ajuste de las vendedoras, la vista
+        # partida de «Entregas pendientes» y la dirección completa en la nota de entrega.
+        'views/logistica_views.xml',
+        'views/nota_entrega_templates.xml',
     ],
     'assets': {
         # La función «Mandar al chofer» del detalle del cliente en la Zona de Ataque (se enchufa en
@@ -71,6 +77,10 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
             'dcasa_choferes/static/src/tablero/*.js',
             'dcasa_choferes/static/src/tablero/*.xml',
             'dcasa_choferes/static/src/tablero/*.scss',
+            # Inicio › «Entregas pendientes» partido en dos (con el borde que se arrastra) y la escalera de la venta.
+            'dcasa_choferes/static/src/logistica/*.js',
+            'dcasa_choferes/static/src/logistica/*.xml',
+            'dcasa_choferes/static/src/logistica/*.scss',
         ],
     },
     'installable': True,

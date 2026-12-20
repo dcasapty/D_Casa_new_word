@@ -1,5 +1,5 @@
 /**
- * Lo que la pantalla recuerda en este navegador: el filtro y el sonido (localStorage) y el mensaje que alguien está
+ * Lo que la pantalla recuerda en este navegador: el sonido (localStorage; los filtros ya no se recuerdan) y el mensaje que alguien está
  * escribiendo a cada cliente (sessionStorage, para que no se pierda si se recarga o se sale sin querer).
  *
  * Todo va en ``try/catch``: en una ventana privada o con los datos del sitio bloqueados el navegador falla al guardar o
@@ -28,7 +28,7 @@ function guardarEn(almacen, clave, valor) {
     }
 }
 
-/** Una preferencia de esta persona en este navegador (el filtro, el sonido). */
+/** Una preferencia de esta persona en este navegador (el sonido). */
 export const preferencia = {
     leer: (clave, porDefecto = null) => leerDe("localStorage", clave, porDefecto),
     guardar: (clave, valor) => guardarEn("localStorage", clave, valor),

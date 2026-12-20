@@ -9,11 +9,12 @@
  *  - La persona NO valida pagos: solo Caja. La pantalla lo dice claro; «Cerrar venta a mano» solo aparece cuando el
  *    dinero ya está confirmado (por Caja o por la pasarela de la tienda).
  *  - La cotización que se edita es la que armó la Zona. Si el cliente tiene una de una vendedora, se muestra aparte y
- *    sin tocarla.
+ *    sin tocarla. Arriba se elige cuál de las de la Zona se cambia («Cotización: [S04053 ▾] · + Nueva»); «+ Nueva»
+ *    arma OTRA (``za_cotizar(…, nueva=True)``) y la que el cliente ya tiene queda como está (2026-12-19).
  *  - Las cuentas las hace el servidor: después de cada cambio se vuelve a pedir la ficha (``alCambiar``) y de ahí sale lo
  *    que se ve.
  */
-import { Component, onWillUnmount, useEnv, useState } from "@odoo/owl";
+import { Component, onWillUnmount, useEffect, useEnv, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { dolares, mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
@@ -98,6 +99,7 @@ export class ZaCerrarVenta extends Component {
 
     setup() {
         this.orm = useService("orm");
+        this.action = useService("action");
         this.za = useState(useEnv().za);
         this.formasDePago = FORMAS_DE_PAGO;
         this.reloj = null;
@@ -107,8 +109,24 @@ export class ZaCerrarVenta extends Component {
             cantidades: {}, descuentos: {}, variantes: {},
             lugar: "", ocupado: "", error: "", exito: "", avisos: [], envio: null, reenviar: false,
             ordenDePago: null, formasNoDisponibles: {}, confirmandoCierre: null, cierre: null,
+            enlace: null, copiado: false,
+            // Qué cotización de la Zona se arma: ``nueva`` (una en blanco, sin guardar todavía) o la elegida (``null``:
+            // la última sin confirmar).
+            nueva: false, ordenElegida: null,
         });
         onWillUnmount(() => clearTimeout(this.reloj));
+        // «Armar una nueva» o «Cambiar» desde la caja o «Ver más»: el detalle deja el pedido en el almacén de la Zona.
+        useEffect(() => {
+            const pedido = this.za.cotizacionPedida;
+            if (pedido && pedido.casoId === this.caso?.id) {
+                this.za.cotizacionPedida = null;
+                this.state.nueva = !!pedido.nueva;
+                this.state.ordenElegida = pedido.nueva ? null : pedido.ordenId;
+                this.state.avisos = [];
+                this.state.error = "";
+                this.state.exito = "";
+            }
+        }, () => [this.za.cotizacionPedida]);
     }
 
     // ------------------------------------------------------------------
@@ -123,9 +141,36 @@ export class ZaCerrarVenta extends Component {
         return this.caso?.ordenes || [];
     }
 
-    /** La cotización de la Zona que se está armando (la última sin confirmar de este caso). */
+    /** Las cotizaciones de la Zona que todavía se pueden cambiar (la más nueva primero). */
+    get editables() {
+        return this.ordenes.filter((o) => o.de_la_zona && ESTADOS_EDITABLES.includes(o.estado));
+    }
+
+    /** La cotización de la Zona que se está armando: la elegida, o la última sin confirmar; ``null`` si es una nueva. */
     get mia() {
-        return this.ordenes.find((o) => o.de_la_zona && ESTADOS_EDITABLES.includes(o.estado)) || null;
+        if (this.state.nueva) {
+            return null;
+        }
+        const elegida = this.state.ordenElegida;
+        return (elegida && this.editables.find((o) => o.id === elegida)) || this.editables[0] || null;
+    }
+
+    /** «+ Nueva»: la próxima vez que se agregue un producto se crea OTRA cotización (la que hay no cambia). */
+    nuevaCotizacion() {
+        this.state.nueva = true;
+        this.state.ordenElegida = null;
+        this.state.avisos = [];
+        this.state.envio = null;
+        this.state.error = "";
+        this.state.exito = "";
+    }
+
+    alElegirCotizacion(ev) {
+        const valor = ev.target.value;
+        this.state.nueva = valor === "nueva";
+        this.state.ordenElegida = valor === "nueva" ? null : Number(valor);
+        this.state.avisos = [];
+        this.state.envio = null;
     }
 
     /** Cotizaciones de una vendedora (u otra persona) del mismo cliente: se ven, no se tocan. */
@@ -355,13 +400,21 @@ export class ZaCerrarVenta extends Component {
         s.exito = "";
         try {
             const kwargs = {};
-            if (this.mia) {
+            if (s.nueva) {
+                kwargs.nueva = true;
+            } else if (this.mia) {
                 kwargs.orden_id = this.mia.id;
             }
             if (envio) {
                 kwargs.envio = envio;
             }
             const r = await this.orm.call(MODELO, "za_cotizar", [this.caso.id, lineas], kwargs);
+            if (s.nueva) {
+                // Ya existe: desde ahora se arma ESA (la del cliente sigue como estaba).
+                s.nueva = false;
+                s.ordenElegida = r.id;
+                s.exito = "Cotización nueva " + r.numero + ": la que ya tenía el cliente no cambió.";
+            }
             s.avisos = r.avisos || [];
             s.reenviar = !!r.reenviar;
             if (envio) {
@@ -466,6 +519,25 @@ export class ZaCerrarVenta extends Component {
         await this.guardar(lineasParaCotizar(this.grupos), { envio: { retiro: true } });
     }
 
+    /** «Sucursal de Ferguson» (2026-12-19): lo retira en una sucursal; lleva el flete de la tienda a Ferguson. */
+    async retiraEnFerguson() {
+        if (!this.hayLineas) {
+            this.state.error = "Primero agrega un producto a la cotización.";
+            return;
+        }
+        await this.guardar(lineasParaCotizar(this.grupos), { envio: { ferguson: true } });
+    }
+
+    /** Cómo se entrega la cotización y qué le falta (``entrega_obligatoria.py``), si el servidor lo dice. */
+    get entrega() {
+        return this.mia?.entrega || null;
+    }
+
+    /** «📍 Ubicación y envío»: abre «🚚 Envío» al lado del chat (pedir o pegar su ubicación, calcular con ella). */
+    abrirEnvio() {
+        this.za.herramientaPedida = { casoId: this.caso.id, id: "envio", vez: Date.now() };
+    }
+
     // ------------------------------------------------------------------
     // Mandar por el QR
     // ------------------------------------------------------------------
@@ -522,6 +594,71 @@ export class ZaCerrarVenta extends Component {
 
     alElegirOrdenDePago(ev) {
         this.state.ordenDePago = Number(ev.target.value);
+    }
+
+    // ------------------------------------------------------------------
+    // El enlace de pago (el cliente paga el total sin iniciar sesión; solo con sus datos completos)
+    // ------------------------------------------------------------------
+
+    /** Lo que dijo el servidor del enlace, solo si es del pedido que está elegido ahora. */
+    get enlace() {
+        const e = this.state.enlace;
+        return e && e.ordenId === this.ordenDePagoId ? e : null;
+    }
+
+    async pedirEnlace() {
+        const s = this.state;
+        const orden = this.ordenDePago;
+        if (s.ocupado) {
+            return;
+        }
+        if (!orden) {
+            s.error = "Primero arma la cotización: sin una venta no hay enlace de pago.";
+            return;
+        }
+        s.ocupado = "enlace";
+        s.error = "";
+        s.exito = "";
+        s.copiado = false;
+        try {
+            const r = await this.orm.call(MODELO, "za_enlace_de_pago", [this.caso.id, orden.id]);
+            s.enlace = { ...r, ordenId: orden.id };
+        } catch (error) {
+            s.enlace = null;
+            s.error = mensajeDeError(error);
+        } finally {
+            s.ocupado = "";
+        }
+    }
+
+    async copiarEnlace() {
+        const enlace = this.enlace?.enlace;
+        if (!enlace) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(enlace);
+            this.state.copiado = true;
+        } catch {
+            this.state.error = "No se pudo copiar solo: selecciona el enlace y cópialo a mano.";
+        }
+    }
+
+    /** «Enviar al cliente»: el mismo camino de «Pagar en el sitio» (por el chat del caso, con todos sus frenos). */
+    enviarEnlace() {
+        return this.mandar("enlace:enviar", () => this.orm.call(MODELO, "za_enviar_pago", [this.caso.id, this.enlace.ordenId, "web"]),
+            "Enlace de pago mandado al cliente.");
+    }
+
+    /** Abre la ficha del cliente para completar lo que falta; al cerrarla se vuelve a revisar. */
+    completarDatos() {
+        const id = this.enlace?.partner_id;
+        if (!id) {
+            return;
+        }
+        this.action.doAction({
+            type: "ir.actions.act_window", res_model: "res.partner", res_id: id, views: [[false, "form"]], target: "new",
+        }, { onClose: () => this.pedirEnlace() });
     }
 
     // ------------------------------------------------------------------

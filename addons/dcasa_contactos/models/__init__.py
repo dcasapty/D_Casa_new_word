@@ -1,6 +1,7 @@
 from . import claves
 from . import res_partner
 from . import contacto
+from . import compra_sin_cuenta
 from . import excepciones
 from . import limpieza
 from . import duplicado

@@ -81,9 +81,28 @@
 
             <!-- La cotización de la Zona -->
             <section class="o_za_cv_seccion o_za_cv_cotizacion" aria-label="La cotización">
-                <h4>Cotización<t t-if="mia"> <span class="o_za_cv_numero" t-esc="mia.numero"/></t></h4>
-                <p t-if="!hayLineas" class="o_za_ayuda o_za_cv_vacia">
+                <h4>Cotización<t t-if="mia"> <span class="o_za_cv_numero" t-esc="mia.numero"/></t><t t-elif="state.nueva"> <span class="o_za_cv_numero">nueva</span></t></h4>
+                <!-- Cuál se arma: «Cotización: [S04053 ▾] · + Nueva» (la que el cliente ya tiene no cambia al armar otra). -->
+                <div t-if="editables.length or state.nueva" class="o_za_cv_elegir">
+                    <label for="o_za_cv_elegir_orden" class="o_za_cv_ctl_nombre">Cotización</label>
+                    <select id="o_za_cv_elegir_orden" class="form-select o_za_cv_elegir_orden" t-att-disabled="!!state.ocupado" t-on-change="alElegirCotizacion">
+                        <option t-if="state.nueva" value="nueva" selected="selected">Nueva (todavía sin productos)</option>
+                        <option t-foreach="editables" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="!state.nueva and mia and o.id === mia.id">
+                            <t t-esc="o.numero"/> · <t t-esc="nombreDeEstado(o.estado)"/> · <t t-esc="dolares(o.total)"/>
+                        </option>
+                    </select>
+                    <button type="button" class="o_za_btn o_za_cv_nueva" t-att-disabled="state.nueva or !!state.ocupado" t-on-click="nuevaCotizacion">
+                        <i class="fa fa-plus" aria-hidden="true"/> Nueva
+                    </button>
+                </div>
+                <p t-if="state.nueva" class="o_za_ayuda o_za_cv_vacia o_za_cv_es_nueva">
+                    Cotización nueva: busca un producto arriba y agrégalo. <t t-if="editables.length">La <t t-esc="editables[0].numero"/> que ya tiene el cliente no cambia.</t>
+                </p>
+                <p t-elif="!hayLineas" class="o_za_ayuda o_za_cv_vacia">
                     Todavía no hay productos en la cotización de la Zona: busca uno arriba y agrégalo.
+                </p>
+                <p t-if="mia and mia.estado === 'sent'" class="o_za_ayuda o_za_cv_ya_enviada">
+                    <i class="fa fa-info-circle" aria-hidden="true"/> El cliente ya tiene la <t t-esc="mia.numero"/>: si la cambias, vuelve a mandársela. Para algo distinto, mejor «+ Nueva».
                 </p>
                 <ul t-if="hayLineas" class="o_za_cv_lineas">
                     <li t-foreach="grupos" t-as="g" t-key="g.linea_id" class="o_za_cv_linea" t-att-data-linea="g.linea_id">
@@ -149,9 +168,22 @@
                     <button type="button" class="o_za_btn o_za_cv_retiro" t-att-disabled="!!state.ocupado or !hayLineas" t-att-aria-pressed="mia and mia.retiro ? 'true' : 'false'" t-on-click="() => this.retiraEnLaTienda()">
                         <i class="fa fa-shopping-bag" aria-hidden="true"/> Retira en la tienda
                     </button>
+                    <button type="button" class="o_za_btn o_za_cv_ferguson" t-att-disabled="!!state.ocupado or !hayLineas" t-att-aria-pressed="mia and mia.ferguson ? 'true' : 'false'" t-on-click="() => this.retiraEnFerguson()">
+                        <i class="fa fa-building-o" aria-hidden="true"/> Sucursal de Ferguson
+                    </button>
                 </div>
                 <p t-if="mia and mia.retiro" class="o_za_exito o_za_cv_es_retiro" role="status"><i class="fa fa-check" aria-hidden="true"/> Retira en la tienda: no lleva envío.</p>
-                <p t-elif="mia and mia.como_se_entrega_falta" class="o_za_ayuda o_za_cv_falta_como">Falta decir cómo se entrega: cotiza el envío o toca «Retira en la tienda». Sin eso no se puede mandar el comprobante a Caja.</p>
+                <p t-elif="mia and mia.ferguson" class="o_za_exito o_za_cv_es_ferguson" role="status"><i class="fa fa-check" aria-hidden="true"/> Lo retira en una sucursal de Ferguson (Ferguson no lo lleva a la casa).</p>
+                <p t-elif="entrega and entrega.opcion === 'domicilio' and !entrega.falta and entrega.punto_confirmado" class="o_za_exito o_za_cv_con_punto" role="status">
+                    <i class="fa fa-check" aria-hidden="true"/> A domicilio con su ubicación exacta<t t-if="entrega.zona_del_punto">: <t t-esc="entrega.zona_del_punto"/></t>.
+                </p>
+                <div t-if="entrega and entrega.mensaje" class="o_za_ayuda o_za_cv_falta_como" role="status">
+                    <p class="m-0"><span aria-hidden="true">⚠️</span> <t t-esc="entrega.mensaje"/> Sin eso no se manda el comprobante a Caja ni sale el enlace de pago.</p>
+                    <button t-if="entrega.falta === 'sin_punto' or entrega.falta === 'sin_envio'" type="button" class="o_za_btn o_za_cv_abrir_envio" t-on-click="abrirEnvio">
+                        <span aria-hidden="true">📍</span> Ubicación y envío
+                    </button>
+                </div>
+                <p t-elif="mia and mia.como_se_entrega_falta" class="o_za_ayuda o_za_cv_falta_como">Falta decir cómo se entrega: cotiza el envío, toca «Retira en la tienda» o «Sucursal de Ferguson». Sin eso no se puede mandar el comprobante a Caja.</p>
                 <div t-if="state.envio" class="o_za_cv_envio_resultado" t-att-class="state.envio.agregado ? 'o_agregado' : 'o_falta'" role="status">
                     <p t-if="textoDelEnvio" t-esc="textoDelEnvio"/>
                     <p t-elif="state.envio.estado" class="o_za_cv_envio_estado" t-esc="state.envio.estado"/>
@@ -195,6 +227,36 @@
                 <ul t-if="formasSinHabilitar.length" class="o_za_cv_no_disponibles">
                     <li t-foreach="formasSinHabilitar" t-as="n" t-key="n.clave"><strong t-esc="n.nombre"/>: <t t-esc="n.motivo"/></li>
                 </ul>
+
+                <!-- El enlace de pago: el cliente paga el total en línea sin iniciar sesión, solo con sus datos completos -->
+                <div class="o_za_cv_enlace">
+                    <button type="button" class="o_za_btn o_za_cv_enlace_boton" t-att-disabled="!!state.ocupado or !ordenDePago" t-on-click="pedirEnlace">
+                        <i t-att-class="state.ocupado === 'enlace' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-link'" aria-hidden="true"/> Enlace de pago
+                    </button>
+                    <p t-if="!enlace" class="o_za_ayuda">El cliente paga el total con tarjeta (o Yappy) sin crear cuenta. Hace falta su nombre y apellidos, cédula, correo, dirección exacta y celular.</p>
+                    <div t-elif="!enlace.listo" class="o_za_cv_enlace_faltan" role="alert">
+                        <p><strong>Todavía no sale el enlace.</strong> Le falta a la ficha del cliente:</p>
+                        <ul>
+                            <li t-foreach="enlace.faltan" t-as="falta" t-key="falta_index" t-esc="falta"/>
+                        </ul>
+                        <button type="button" class="o_za_btn o_za_cv_enlace_completar" t-att-disabled="!!state.ocupado" t-on-click="completarDatos">
+                            <i class="fa fa-pencil" aria-hidden="true"/> Completar los datos
+                        </button>
+                    </div>
+                    <div t-else="" class="o_za_cv_enlace_listo" role="status">
+                        <p><i class="fa fa-check-circle" aria-hidden="true"/> Listo: con este enlace el cliente paga <strong t-esc="dolares(enlace.total)"/> sin iniciar sesión.</p>
+                        <input type="text" class="form-control o_za_cv_enlace_url" readonly="readonly" t-att-value="enlace.enlace" aria-label="Enlace de pago" t-on-focus="(ev) => ev.target.select()"/>
+                        <div class="o_za_cv_enlace_acciones">
+                            <button type="button" class="o_za_btn o_za_cv_enlace_copiar" t-on-click="copiarEnlace">
+                                <i t-att-class="state.copiado ? 'fa fa-check' : 'fa fa-clone'" aria-hidden="true"/>
+                                <t t-if="state.copiado">Copiado</t><t t-else="">Copiar</t>
+                            </button>
+                            <button type="button" class="o_za_btn o_za_primario o_za_cv_enlace_enviar" t-att-disabled="!!state.ocupado" t-on-click="enviarEnlace">
+                                <i t-att-class="state.ocupado === 'enlace:enviar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Enviar al cliente
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 <t t-if="facturas.length">
                     <p class="o_za_etiqueta">Factura</p>

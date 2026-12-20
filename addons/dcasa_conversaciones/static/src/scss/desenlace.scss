@@ -1,0 +1,110 @@
+// «En qué quedó» (js/desenlace.js): el mismo componente en Conversaciones y en la Zona de Ataque. Plano, con los tokens
+// del sistema de diseño (dcasa_interfaz: tokens.scss y su noche en oscuro/tokens.dark.scss), así que la noche sale sola:
+// aquí no hay colores fijos. El color lo ponen los íconos (✅ ❌ ⏰ 🚚 📦); el amarillo no se usa.
+// Prefijo o_dcd_ = «D'CASA desenlace».
+
+.o_dcd_desenlace {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: .85rem;
+    color: var(--dc-tinta, #0F1B33);
+
+    p { margin: 0; }
+
+    .o_dcd_etiqueta {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px;
+        align-self: flex-start;
+        max-width: 100%;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--dc-linea, #DCE2EC);
+        background: var(--dc-perla, #ECF0F6);
+        overflow-wrap: anywhere;
+        strong { font-weight: 700; color: var(--dc-tinta, #0F1B33); }
+    }
+    .o_dcd_compro, .o_dcd_en_entrega, .o_dcd_entregado {
+        border-color: var(--dc-azul-300, #8FA7E2);
+        background: var(--dc-azul-50, #EEF3FD);
+    }
+    .o_dcd_detalle { color: var(--dc-tinta-2, #44506A); }
+
+    .o_dcd_ayuda {
+        font-size: .78rem;
+        color: var(--dc-tinta-3, #566178);
+        .fa { margin-right: 2px; }
+    }
+
+    .o_dcd_acciones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .o_dcd_accion, .o_dcd_motivo, .o_dcd_cancelar, .o_dcd_guardar {
+        min-height: 44px;
+        padding: 4px 12px;
+        border-radius: var(--dc-r-sm, 8px);
+        border: 1px solid var(--dc-linea-fuerte, #C3CCDB);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-tinta, #0F1B33);
+        font-weight: 600;
+        font-size: .82rem;
+        cursor: pointer;
+        &:hover:not([disabled]) { border-color: var(--dc-azul-600, #1340B1); }
+        &:focus-visible { outline: 2px solid var(--dc-foco, #1340B1); outline-offset: 2px; }
+        &[disabled] { opacity: .55; cursor: not-allowed; }
+    }
+    .o_dcd_accion[aria-expanded="true"], .o_dcd_motivo.o_dcd_elegido {
+        border-color: var(--dc-azul-600, #1340B1);
+        background: var(--dc-azul-50, #EEF3FD);
+        color: var(--dc-azul-700, #0E3290);
+    }
+    .o_dcd_guardar {
+        border-color: var(--dc-azul-600, #1340B1);
+        background: var(--dc-azul-600, #1340B1);
+        color: var(--dc-blanco, #FFFFFF);
+    }
+
+    .o_dcd_panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+        border: 1px solid var(--dc-linea, #DCE2EC);
+        border-radius: var(--dc-r-md, 12px);
+        background: var(--dc-nieve, #F8FAFD);
+    }
+    .o_dcd_pregunta { font-weight: 700; display: flex; flex-direction: column; gap: 4px; }
+    .o_dcd_motivos { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_dcd_nota, .o_dcd_fecha {
+        width: 100%;
+        min-height: 44px;
+        padding: 4px 10px;
+        border-radius: var(--dc-r-sm, 8px);
+        border: 1px solid var(--dc-linea-fuerte, #C3CCDB);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-tinta, #0F1B33);
+        font-weight: 400;
+    }
+    .o_dcd_fecha { max-width: 220px; }
+    .o_dcd_botones { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+}
+
+// La etiqueta corta en la fila de la lista de Conversaciones.
+.o_dcj_fila_desenlace {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 2px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700;
+    background: var(--dc-perla, #ECF0F6);
+    color: var(--dc-tinta-2, #44506A);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

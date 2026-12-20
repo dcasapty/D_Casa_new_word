@@ -185,9 +185,9 @@ class TestVerLasPlantillas(PlantillasZonaCase):
 
     def test_los_numeros_del_mes_son_un_estimado_y_nunca_un_dato_de_meta(self):
         este_mes = self.bien(self.agente_zona, LISTA)['este_mes']
-        self.assertEqual((este_mes['enviadas'], este_mes['gasto_estimado_usd'], este_mes['tope_usd']), (0, 0.0, 75.0))
+        self.assertEqual((este_mes['enviadas'], este_mes['gasto_estimado_usd'], este_mes['tope_usd']), (0, 0.0, 3000.0))
         self.assertIn('estimado', este_mes['nota'])
-        self.assertEqual(este_mes['quedan_aprox'], 882, '75 / 0.085, redondeado hacia abajo')
+        self.assertEqual(este_mes['quedan_aprox'], 23076, '3000 / 0.13, redondeado hacia abajo')
 
     def test_sin_ninguna_aprobada_lo_dice(self):
         self.plantilla.estado = 'pausada'

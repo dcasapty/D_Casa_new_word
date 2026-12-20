@@ -94,8 +94,9 @@
 // (antes: tarjetas sueltas sobre el fondo, con aire y esquinas redondeadas alrededor del cliente abierto)
 .o_za {
     .o_za_cuerpo {
-        // --za-col-cola: el ancho que eligió la persona arrastrando el borde (separador.js); sin elegir, 480 px.
-        grid-template-columns: var(--za-col-cola, minmax(360px, 480px)) 1px minmax(0, 1fr);
+        // --za-col-cola: el ancho que eligió la persona arrastrando el borde (separador.js); sin elegir, 360 px (la columna
+        // angosta del boceto de Hillary, 2026-12-19).
+        grid-template-columns: var(--za-col-cola, minmax(340px, 380px)) 1px minmax(0, 1fr);
         gap: 0;
         padding: 0;
         background: var(--za-linea);
@@ -179,6 +180,38 @@ body.o_za_moviendo_ventana { cursor: move; }
     .o_za_chip { font-size: 0.8rem; padding: 2px 10px; .o_za_cuenta { color: inherit; opacity: 1; font-weight: 700; } }
     .o_za_chip.o_con_urgencia:not(.o_activa) .o_za_cuenta { color: var(--za-azul); }
     .o_za_menu { border-radius: var(--za-radio-chico); }
+
+    // El control segmentado del boceto de Hillary (2026-12-19): franja perla; el segmento prendido es la superficie con
+    // borde azul claro y el número en azul (no el relleno: así se leen juntos varios prendidos y el número grande).
+    .o_za_chip.o_segmento {
+        border-color: transparent;
+        background: transparent;
+        padding: 4px 2px;
+        .o_za_cuenta { color: var(--za-marino); font-weight: 600; }
+        .o_za_chip_nombre { color: var(--za-tinta-2); }
+        &:hover { border-color: transparent; background: var(--za-azul-suave); }
+        &.o_activa {
+            border-color: var(--za-azul-borde);
+            background: var(--za-superficie);
+            color: var(--za-tinta);
+            .o_za_cuenta { color: var(--za-azul); }
+            .o_za_chip_nombre { color: var(--za-marino); }
+        }
+        &.o_con_urgencia:not(.o_activa) .o_za_cuenta { color: var(--za-mal); }
+    }
+    // «Más filtros ▾»: un enlace azul, como en el boceto; con filtros de ahí prendidos dice cuántos.
+    .o_za_chip_mas, .o_za_chip_mas.o_activa {
+        border-color: transparent;
+        background: transparent;
+        color: var(--za-azul);
+        &:hover { border-color: transparent; background: transparent; color: var(--za-azul-fuerte); }
+        .fa { color: inherit; }
+    }
+    .o_za_menu_filtros .o_za_chip {
+        border-color: transparent;
+        background: transparent;
+        &.o_activa { border-color: transparent; background: var(--za-azul-100); color: var(--za-marino); .o_za_cuenta, .fa { color: var(--za-azul); } }
+    }
 }
 
 // --- 4. La lista: filas como las de Conversaciones (no tarjetas sueltas) --------------------------------------------------
@@ -197,21 +230,23 @@ body.o_za_moviendo_ventana { cursor: move; }
         .o_za_seccion_cuenta { font-family: inherit; font-size: 0.72rem; font-weight: 700; color: var(--za-tinta-2); }
     }
     .o_za_seccion.o_urgente .o_za_seccion_titulo .o_za_seccion_cuenta { background: var(--za-relleno); color: var(--za-en-relleno); }
-    .o_za_lista { gap: 0; }
+    // Las tarjetas del boceto de Hillary (2026-12-19): sueltas, con borde fino y esquinas, separadas por aire; la abierta,
+    // con borde azul y el acento de la izquierda.
+    .o_za_seccion { padding: 0 10px; }
+    .o_za_seccion_titulo { padding: 10px 2px 6px; }
+    .o_za_lista { gap: 8px; }
     .o_za_tarjeta {
-        border: 0;
-        border-bottom: 1px solid var(--za-linea);
-        border-radius: 0;
-        padding: 8px 40px 8px 14px;
-        &::before { top: 0; bottom: 0; border-radius: 0; }
-        &:hover { background: var(--za-nieve); }
-        &.o_abierta { background: var(--za-azul-suave); border-color: var(--za-linea); }
-        &:focus-visible { outline-offset: -3px; }
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio-chico);
+        padding: 10px 14px 10px 16px;
+        &::before { top: 10px; bottom: 10px; border-radius: 0 4px 4px 0; }
+        &:hover { background: var(--za-nieve); border-color: var(--za-azul-borde); }
+        &.o_abierta { background: var(--za-azul-suave); border-color: var(--za-azul); }
+        &:focus-visible { outline-offset: 2px; }
     }
-    .o_za_item:first-child .o_za_tarjeta { border-top: 1px solid var(--za-linea); }
-    .o_za_cliente { font-size: 0.95rem; }
-    .o_za_porque { font-size: 0.84rem; color: var(--za-tinta-2); strong { color: var(--za-tinta); } }
-    .o_za_ultimo { font-size: 0.82rem; color: var(--za-tinta-2); }
+    .o_za_cliente { font-size: 0.95rem; font-weight: 700; }
+    .o_za_porque { font-size: 0.84rem; color: var(--za-tinta-2); }
+    .o_za_ultimo { font-size: 0.82rem; color: var(--za-tinta); }
     .o_za_mas { padding-top: 12px; }
     .o_za_esqueleto { padding: 10px; }
     .o_za_esqueleto_tarjeta { border-radius: var(--za-radio-chico); }
@@ -340,7 +375,7 @@ body.o_za_moviendo_ventana { cursor: move; }
 .o_za.o_estrecha {
     .o_za_cuerpo { padding: 0; background: var(--za-superficie); }
     .o_za_separador { display: none; }
-    .o_za_tarjeta { padding-right: 46px; }
+    .o_za_tarjeta { padding-right: 14px; }   // la × va abajo a la derecha, junto a la línea 4 (que le deja su sitio)
     .o_za_lista_zona { padding: 0 0 12px; }
     .o_za_filtros { padding: 4px 12px 8px; }
     .o_za_hoja_velo { background: var(--za-velo); }
@@ -354,7 +389,7 @@ body.o_za_moviendo_ventana { cursor: move; }
         .o_za_separador { display: none; }
     }
     .o_za:not(.o_estrecha) .o_za_cuerpo:has(.o_za_lado.o_za_flotante) {
-        grid-template-columns: var(--za-col-cola, minmax(360px, 480px)) 1px minmax(0, 1fr);
+        grid-template-columns: var(--za-col-cola, minmax(340px, 380px)) 1px minmax(0, 1fr);
         .o_za_col_cola { display: block; }
     }
 }

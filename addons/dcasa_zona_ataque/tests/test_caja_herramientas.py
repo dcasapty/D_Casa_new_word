@@ -1,7 +1,7 @@
 """La caja de escribir de la Zona con las herramientas de Conversaciones y la calculadora de envíos (2026-12-18).
 
-* Las respuestas rápidas son LAS MISMAS de Conversaciones (una sola lista), se arman para el cliente y solo las guarda
-  quien puede guardarlas allá.
+* Las respuestas rápidas son LAS MISMAS de Conversaciones (una sola lista), se arman para el cliente y las guardan
+  Gerencia de ventas y la persona de la Zona (2026-12-19; ver ``test_ficha_p0``).
 * Un archivo propio sale por el WhatsApp oficial con la ventana abierta (por el camino de la Zona) y el doble clic no lo
   manda dos veces; «Citar» viaja con el mensaje.
 * Cada camino nuevo que prepara o manda algo al cliente se frena con la Zona en pausa y con «No contactar».
@@ -66,7 +66,7 @@ class TestRespuestasRapidas(CajaCase):
         self.assertTrue(caja['rapidas'])
         self.assertEqual([r['id'] for r in caja['rapidas']], [r['id'] for r in de_conversaciones],
                          'la misma lista, los mismos registros')
-        self.assertFalse(caja['puede_guardar_rapidas'], 'la persona no las crea (en Conversaciones tampoco)')
+        self.assertTrue(caja['puede_guardar_rapidas'], 'la persona las guarda como Gerencia (2026-12-19)')
         armado = self.za.za_texto_rapida(caso.id, '/horario')
         horario = Rapida.sudo().search([('atajo', '=', '/horario')])
         self.assertEqual(armado['texto'], horario._armar(caso.sudo().conversacion_id))
@@ -76,7 +76,7 @@ class TestRespuestasRapidas(CajaCase):
     def test_las_guarda_gerencia_y_las_ve_todo_el_equipo_aqui_y_en_conversaciones(self):
         _p, _c, caso = self.con_chat_del_qr()
         with self.assertRaises(AccessError):
-            self.za.za_guardar_rapida('/medidas', 'Te paso las medidas de la cama.')
+            self.Caso.with_user(self.vendedora).za_guardar_rapida('/medidas', 'Te paso las medidas de la cama.')
         gerencia = self.Caso.with_user(self.gerente)
         self.assertTrue(gerencia.za_caja(caso.id)['puede_guardar_rapidas'])
         r = gerencia.za_guardar_rapida('medidas', 'Te paso las medidas de la cama.', 'Medidas')

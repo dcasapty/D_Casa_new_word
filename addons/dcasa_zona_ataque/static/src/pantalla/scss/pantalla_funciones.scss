@@ -237,6 +237,8 @@
         font-size: 0.86rem;
     }
     .o_za_cv_envio_fila { display: flex; flex-wrap: wrap; gap: 6px; .form-control { flex: 1 1 12rem; min-width: 0; min-height: 44px; font-size: 1rem; } }
+    // Lo que falta para decir cómo se entrega (2026-12-19): el aviso y «📍 Ubicación y envío» debajo.
+    div.o_za_cv_falta_como { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
     .o_za_cv_envio_resultado {
         margin-top: 8px;
         border-radius: var(--za-radio-chico);
@@ -252,6 +254,39 @@
     .o_za_cv_pagos, .o_za_cv_facturas { display: flex; flex-wrap: wrap; gap: 6px; }
     .o_za_cv_como_pagar { margin: 10px 0 4px; }
     .o_za_cv_orden_pago { margin-top: 8px; .form-select { min-height: 44px; font-size: 1rem; } }
+    .o_za_cv_enlace {
+        margin-top: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        .o_za_cv_enlace_boton { align-self: flex-start; }
+    }
+    .o_za_cv_enlace_faltan, .o_za_cv_enlace_listo {
+        border: 1px solid var(--za-linea);
+        border-left-width: 4px;
+        border-radius: var(--za-radio-chico);
+        padding: 8px 10px;
+        font-size: 0.88rem;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .o_za_cv_enlace_faltan {
+        border-color: var(--za-falta-linea);
+        background: var(--za-falta-fondo);
+        color: var(--za-marino);
+        ul { list-style: disc; padding-left: 18px; }
+        li { margin: 2px 0; }
+        .o_za_btn { align-self: flex-start; }
+    }
+    .o_za_cv_enlace_listo {
+        border-left-color: var(--za-bien);
+        background: var(--za-superficie);
+        color: var(--za-marino);
+        .fa-check-circle { color: var(--za-bien); }
+        .o_za_cv_enlace_url { min-height: 44px; font-size: 0.85rem; }
+    }
+    .o_za_cv_enlace_acciones { display: flex; flex-wrap: wrap; gap: 6px; }
     .o_za_cv_no_disponibles { margin-top: 6px; font-size: 0.8rem; color: var(--za-falta); li { margin: 2px 0; } }
     .o_za_cv_comprobantes, .o_za_cv_esperando { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 0.88rem; }
     .o_za_cv_comprobante {

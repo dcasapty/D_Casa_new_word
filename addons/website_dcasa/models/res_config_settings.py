@@ -21,6 +21,16 @@ class ResConfigSettings(models.TransientModel):
              'no tiene dinero recibido no cuenta como compra pagada: en el Inicio sale aparte, en «Web: pago '
              'pendiente», y Caja, Gerencia y la Zona reciben un aviso cuando entra una. Con «No», todo queda como '
              'antes.')
+    dcasa_invitado_con_dato_registrado = fields.Selection(
+        [('si', 'Sí: sigue comprando; lo que escribe queda dentro de la ficha, sin enseñarle nada (recomendado)'),
+         ('no', 'No: como antes, se le pide entrar con su cuenta')],
+        'Comprar como invitado con un dato ya registrado',
+        config_parameter='website_dcasa.invitado_con_dato_registrado', default='si',
+        help='Quien compra en la tienda sin cuenta y escribe un celular, correo o RUC que ya tenemos (por ejemplo, '
+             'porque escribió por WhatsApp). Con «Sí» no se le frena: lo que escribe queda en un contacto «Compra web '
+             'sin cuenta» dentro de esa ficha, sin enseñarle nada de ella y sin cambiarla, y el pedido lleva una nota. '
+             'Cuando compruebes que es la misma persona, en ese contacto tocas «Es la misma persona». Con «No», como '
+             'antes: «Ese celular ya está registrado, entra con tu cuenta».')
     dcasa_web_sin_pago_horas = fields.Integer(
         'Horas para cancelar una compra web sin pago', config_parameter='website_dcasa.web_sin_pago_horas',
         default=HORAS_SIN_PAGO_DE_FABRICA,

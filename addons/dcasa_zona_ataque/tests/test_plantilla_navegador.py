@@ -44,11 +44,6 @@ const [base, sid, salida, casoNombre, etapa] = process.argv.slice(2);
         await pagina.waitForTimeout(800);
         await pagina.screenshot({ path: `${salida}/${etapa}_${nombre}.png` });
         if (etapa === 'despues') {
-            if (movil) {
-                await pagina.locator('.o_za_mas_boton').first().evaluate((el) => el.click());
-                await pagina.waitForTimeout(400);
-                await pagina.screenshot({ path: `${salida}/${etapa}_${nombre}_mas_abierto.png` });
-            }
             await pagina.locator('.o_za_plantilla_boton').first().evaluate((el) => el.click());
             await pagina.waitForSelector('.o_za_plantilla_muestra', { timeout: 30000 });
             await pagina.waitForTimeout(500);
@@ -116,10 +111,10 @@ class TestElBotonPlantillaEnElCelular(PlantillaNavegadorCase):
         self.navegador(LA_INSIGNIA + EL_BOTON + """
             await esperarTarjetas(4);
             await abrir('Marta Plantilla');
-            // en el celular va en «Más» (como «Sugerir»): la fila de la caja no da para cuatro botones
-            if ([...document.querySelectorAll('.o_za_caja_botones .o_za_plantilla_boton')].length) { throw new Error('En el celular «Plantilla» va en «Más»'); }
-            document.querySelector('.o_za_mas_boton').click();
-            const b = await esperar(() => { const x = boton(); return x && visible(x) ? x : null; }, 'el botón «Plantilla» en «Más»');
+            // en el celular va en la fila de chips de la caja (se desliza por dentro), como en la computadora
+            const b = await esperar(() => { const x = boton(); return x && x.closest('.o_za_ch_chips') ? x : null; }, 'el chip «Plantilla»');
+            b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            if (!visible(b)) { throw new Error('El chip «Plantilla» no se ve'); }
             b.click();
             await esperar(() => document.querySelector('.o_za_plantilla_muestra'), 'la muestra');
             sinScrollDeLado('la lista de plantillas');

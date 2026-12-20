@@ -15,11 +15,11 @@ from . import horario as H
 _logger = logging.getLogger(__name__)
 
 # El valor de la dueña (2026-12-11): «tope de US$75 al mes». Es el valor de fábrica; Gerencia lo cambia en Ajustes.
-TOPE_MENSUAL_USD = 75.0
+TOPE_MENSUAL_USD = 3000.0   # decisión del dueño, 2026-12-20 (antes US$75)
 # El de tablas de terceros para una plantilla de marketing: un ESTIMADO, a confirmar en la tarifa de Meta (nunca un
 # dato de
 # Meta). Va como ajuste editable y rotulado así.
-PRECIO_ESTIMADO_USD = 0.085
+PRECIO_ESTIMADO_USD = 0.13   # 2026-12-20: Meta facturó entre US$0.12 y 0.14 por plantilla (antes 0.085)
 # «Sigue si deja 3 ventas o más al mes; si no, se apaga» (decisión de la dueña, 2026-12-11).
 VENTAS_MINIMAS_AL_MES = 3
 RESUMEN_DE_LA_TAREA_TOPE = 'Plantillas del WhatsApp oficial: se llegó al tope del mes'
@@ -27,6 +27,20 @@ RESUMEN_DE_LA_TAREA_TOPE = 'Plantillas del WhatsApp oficial: se llegó al tope d
 
 class JuanAjustesPlantillas(models.Model):
     _inherit = 'dcasa.juan.ajustes'
+
+    @api.model
+    def _dcasa_precio_y_tope_20dic(self):
+        """Una sola vez (2026-12-20, pedido del dueño): el precio real de Meta y el tope nuevo. Solo cambia lo que
+        sigue con el valor de fábrica viejo; lo que Gerencia ya cambió a mano no se toca."""
+        for ajustes in self.sudo().search([]):
+            cambios = {}
+            if round(ajustes.plantillas_precio_usd, 4) == 0.085:
+                cambios['plantillas_precio_usd'] = PRECIO_ESTIMADO_USD
+            if round(ajustes.plantillas_tope_mensual_usd, 2) == 75.0:
+                cambios['plantillas_tope_mensual_usd'] = TOPE_MENSUAL_USD
+            if cambios:
+                ajustes.write(cambios)
+                _logger.info('Plantillas: precio y tope al día (2026-12-20): %s', cambios)
 
     plantillas_oficiales_activas = fields.Boolean(
         'Plantillas del WhatsApp oficial encendidas', default=False, tracking=True,

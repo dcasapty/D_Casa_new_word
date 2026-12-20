@@ -306,6 +306,16 @@ uno antes:
   se escribe como frase que el modelo pueda copiar («con calidez»): se describe. Todo cambio que haga al modelo llamar más
   herramientas se prueba con un guion que llegue al tope de pasos.
 
+### 11. 2026-12-19 · S04143: «entregada» sin que nadie la llevara (validar la salida = entregar)
+
+Gerencia valida la salida de bodega al facturar; el sistema contaba eso como «entregado» (la sincronía de los choferes
+cerraba la entrega como «Bodega la despachó sin chofer», Mi cuenta decía «Entregado el…» y «Mandar al chofer» solo miraba
+salidas pendientes). La venta tampoco decía «a domicilio». **Arreglo (rama `claude/logistica-trazabilidad`):** validar es
+«Listo en bodega» (ajuste `listo_en_bodega`), «Entregado» lo marca el chofer o, a mano (nota opcional, queda quién y cuándo), Gerencia/la Zona; ver
+[CHOFERES.md](CHOFERES.md) › «Listo en bodega y la escalera del envío». **Lección:** un estado de inventario de Odoo
+(`done`, `delivery_status`) no es un hecho del cliente; lo que el cliente vive se cuenta con su propio registro (la entrega
+del chofer), y cualquier pantalla que diga «entregado» tiene que leer ese registro primero.
+
 ### Incidentes anteriores (staging o antes de producción), en una línea cada uno
 
 - **2026-10-01** · El contenedor no arrancaba en Cloudflare: `pg_ctl -l /dev/stderr` falla con ENXIO porque ahí stderr
@@ -2982,3 +2992,53 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - Un bot de Telegram tiene un solo webhook: si D'CASA toma el bot de un agente externo (Stacy), ese agente deja de recibir mensajes por ese bot. Avisar antes de cambiarlo.
 - Un vigilante en segundo plano que espera un CI largo puede pasar el tope de tiempo: al despertar, revisar el run directamente en vez de relanzar el vigilante.
 
+
+## Lo que enseñó «comprar sin freno» (2026-12-19, rama `claude/compra-sin-freno`)
+
+- **Un contacto hijo NO aísla por sí solo.** Colgar al visitante como contacto de una ficha le daba en Odoo, por la ficha
+  comercial, sus direcciones en el checkout, su cédula (los campos comerciales bajan a los hijos), su nombre («Ficha,
+  Contacto»), sus puntos en el carrito y en la factura impresa, y la factura electrónica a nombre de la ficha. La forma
+  que sí aísla: el contacto es **su propia ficha comercial** (`_compute_commercial_partner` con la marca
+  `dcasa_compra_sin_cuenta`), sin bajarle los campos comerciales y con su propio nombre.
+- **`address_get` sube a los padres.** Aunque el contacto sea su propia ficha comercial, `res.partner.address_get` de
+  base sigue subiendo por `parent_id` hasta una empresa o la raíz: el pago exprés (que solo pone `partner_id`) le ponía
+  al pedido la dirección de entrega de la ficha y la enseñaba en `/shop/payment`. Lo atrapó
+  `test_privacidad_checkout.py`; `dcasa_contactos` corta la subida (y la bajada desde la ficha).
+- **`mapped(lambda …)` sobre un recordset vacío llama a la función con el vacío** (y un `ensure_one` adentro revienta):
+  para unir registros de un helper por registro, `Partner.browse().union(*(…))`.
+- **Todo lo que decide «¿es una ficha?» con `commercial_partner_id == p`** se confunde con un contacto que es su propia
+  ficha comercial: se agregó `not p.parent_id` (Google) y `_dcasa_titular()` (Socios). Buscar ese patrón antes de cambiar
+  quién es la ficha comercial de algo.
+## Lo que enseñó la franja del pedido y la paridad de frenos (2026-12-19)
+
+- **Una persona en la Zona = una vendedora en Conversaciones.** Los frenos de más (guardia que quita oraciones, falla
+  cerrado si el Worker se cae, «ya compró» al contestar) son **solo para los agentes de IA**. La llave que lo decide
+  (`ESCRITO_A_MANO`, `models/conversacion.py`) es un **objeto** en el contexto, puesto solo por `za_enviar`: una llave
+  booleana la fabrica cualquiera por RPC. Solo vale al CONTESTAR a quien escribió; ráfaga, lote, primer mensaje,
+  insistir sin respuesta y material de cierre no la llevan.
+- **`/odoo/revisar` con `modo: "avisar"`** no quita oraciones a una persona (salvo `QUITAR_SIEMPRE`: datos de pago
+  ajenos, pedir clave o tarjeta, enlaces ajenos, secretos del cliente) y devuelve `a_revisar`. Sin `autor: "persona"`
+  el Worker lo ignora: un Worker viejo o un agente siguen en el modo estricto (nunca más flojo por error).
+- **`emojis_ok: true`** conserva los emojis sin la llave `zona` (lo usan las herramientas de Conversaciones del MCP). El
+  mensaje a Steven Saez perdió los emojis por esto: era la voz del bot, no una regla de Meta.
+- Los mocks de `revisar_texto` en las pruebas tienen que aceptar `**kw`: cada extra nuevo de la guardia rompe los que
+  tienen la firma cerrada (y la guardia, al recibir un `TypeError`, falla cerrado y la prueba ve «no se envió»).
+- **La franja corre con `sudo`**: el permiso de un botón (`puede_asignar`, `puede_recibir`) se pregunta con
+  `self.env(su=False)`; con el `sudo` cualquiera vería «Recibido en bodega».
+- **Comprobantes por caso**, no «los últimos N del sistema» filtrados en el navegador: con más de N, lo viejo
+  desaparece sin error.
+
+## Lo que enseñó «asignar en bloque» de Sofía (2026-12-20)
+
+- **Una herramienta de Brian puede simular directo y aplicar solo con visto bueno** sin ser `sensible`: nivel
+  `construccion` y `_pide_confirmacion` devuelve `confirmar` para ESA herramienta; su `_verificar_<nombre>` corta antes
+  de dejarla por confirmar si el destino no sirve, y `_resumir_<nombre>` pone la simulación en la tarjeta. Al
+  sobrescribir `armar_pregunta` (de `brian.politica`) va `@api.private`: sin él quedaría público por RPC.
+- **Miles de filas no caben en una petición** (Telegram reintenta un webhook lento): la primera vuelta al aprobar y el
+  resto por un cron que se dispara con `_trigger()`, con el trabajo en un `ir.config_parameter` (desde qué id, hasta qué
+  id, el resumen) y COMMIT entre lotes. Recorrer por `id > desde_id` y no por «las pendientes»: lo que no se toca sigue
+  pendiente y volvería a salir en cada lote.
+- **`dcasa_sofia` no depende de Brian ni de la Zona**: «¿es IA?» con `getattr(usuario, '_brian_es_agente')` y la Zona
+  con `'dcasa.za.caso' in self.env`. La prueba del destino Zona vive en `dcasa_zona_ataque/tests`.
+- Cambiar `crm.lead.user_id` en masa manda el correo de «te asignaron»: `mail_auto_subscribe_no_notify` y, para las
+  tareas, `mail_activity_quick_update`.

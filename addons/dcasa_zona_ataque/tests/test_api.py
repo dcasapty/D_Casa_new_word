@@ -32,7 +32,8 @@ class TestLaCola(ZaCase):
                          ['Contesto Ahora', 'Cotizada Cara', 'Fria Sin Nada'])
         self.assertTrue(cola['casos'][0]['espera_respuesta'])
         self.assertGreater(cola['casos'][1]['puntuacion'], cola['casos'][2]['puntuacion'])
-        self.assertEqual(cola['filtro'], 'mios', 'la persona ve por omisión los suyos')
+        self.assertEqual((cola['filtro'], cola['filtros']), ('todos', []),
+                         'sin filtros se ven todos, también la persona (como Conversaciones, 2026-12-19)')
         self.assertEqual((cola['total'], cola['hay_mas']), (3, False))
 
     def test_los_filtros_y_sus_conteos(self):
@@ -54,7 +55,8 @@ class TestLaCola(ZaCase):
         self.assertEqual({x['id'] for x in za.za_cola('libres')['casos']}, {c.id})
         self.assertEqual({x['id'] for x in za.za_cola('esperan_persona')['casos']}, {c.id})
         self.assertEqual({x['id'] for x in self.Caso.with_user(self.persona).za_cola('mios')['casos']}, {a.id})
-        self.assertEqual(za.za_cola()['filtro'], 'todos', 'Gerencia abre en «Todos» (rediseño del 2026-12-14)')
+        self.assertEqual(za.za_cola()['filtro'], 'todos', 'sin filtros: todos')
+        self.assertEqual(len(self.Caso.with_user(self.persona).za_cola()['casos']), 3, 'la persona también ve a todos')
 
     def test_argumentos_invalidos_dan_errores_claros(self):
         za = self.Caso.with_user(self.persona)

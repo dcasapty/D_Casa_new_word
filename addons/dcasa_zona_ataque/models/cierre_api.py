@@ -19,12 +19,16 @@ clic, reintento del MCP) no sale dos veces. Los errores son ``UserError`` o ``Ac
   ``abono`` (la regla del primer abono que ya rige). No inventa montos: si una forma no está habilitada en esta
   instalación, el error lo dice. D'CASA ya no recibe transferencias (decisión del 2026-12-09): ``transferencia`` se
   rechaza con ese motivo y nunca salen datos bancarios.
+* ``za_enlace_de_pago(caso_id, orden_id)`` (en ``enlace_pago.py``) — el enlace para que el cliente pague el TOTAL
+  en línea sin iniciar sesión, solo con sus datos completos (nombre y apellidos, cédula, correo, dirección exacta y
+  celular); si falta algo, la lista de lo que falta. ``web``, ``tarjeta`` y ``yappy`` mandan ese mismo enlace.
 * ``za_enviar_factura(caso_id, factura_id)`` — la factura publicada del cliente en PDF por el QR (la misma puerta que
   ya usan las vendedoras).
 * ``za_enviar_comprobante_a_caja(caso_id, mensaje_id, orden_id, forma=None)`` — el comprobante que mandó el cliente a
   Caja (solo la persona o Gerencia). Marca el pedido como «pago de la Zona».
 * ``za_proponer_comprobante(comprobante_id, cuadra, nota=None)`` — la propuesta del agente (no valida nada).
-* ``za_comprobantes(estado='pendiente', limite=50)`` — la lista, SIN imagen. Solo Caja valida o rechaza (la bandeja
+* ``za_comprobantes(estado='pendiente', limite=50, caso_id=None)`` — la lista, SIN imagen (``caso_id``: solo los de ese
+  cliente). Solo Caja valida o rechaza (la bandeja
   del menú).
 * ``za_cerrar_venta(caso_id, orden_id)`` — devuelve a mano la venta al panel de ventas cuando ya tiene un pago
   confirmado que no pasó por el flujo de la Zona.
@@ -239,9 +243,9 @@ class ZaCasoCierre(models.Model):
         herramientas = self.env['brian.herramientas']
 
         def armar_texto(caso_, sigue):
-            if texto and texto.strip():
-                return texto
-            cuerpo = self.env._('Aquí tienes tu cotización %s. Los precios son más ITBMS.', orden.name)
+            # El texto que escribió quien manda (el selector de cotizaciones lo deja cambiar) también lleva el saludo
+            # con la firma si es el primer mensaje por el QR: el cliente tiene que saber quién le escribe.
+            cuerpo = texto.strip() if texto and texto.strip() else self._za_texto_de_la_cotizacion(orden)
             return cuerpo if sigue else f'{caso_._za_saludo(usuario)} {cuerpo}'
 
         def preparar(caso_, _chat):
@@ -339,15 +343,18 @@ class ZaCasoCierre(models.Model):
         nada. Si esa forma no está habilitada, un error claro."""
         orden = orden.sudo()
         numero = orden.name
-        enlace = orden.get_base_url() + orden.get_portal_url()
+        # El sitio, la tarjeta y Yappy usan el MISMO enlace de pago (enlace_pago.py): solo con los datos completos del
+        # cliente, y el cliente paga el total sin iniciar sesión ni firmar.
         if como == 'web':
-            return self.env._('Puedes ver tu pedido %(numero)s y pagarlo directo en nuestro sitio: %(enlace)s',
-                              numero=numero, enlace=enlace), [enlace]
+            enlace = self._za_enlace_listo(orden)
+            return self.env._('Puedes ver tu pedido %(numero)s y pagarlo directo en nuestro sitio, sin crear cuenta: '
+                              '%(enlace)s', numero=numero, enlace=enlace), [enlace]
         if como == 'tarjeta':
             if not self._za_proveedor_en_linea('tilopay'):
                 raise UserError(self.env._(
                     'El pago con tarjeta por enlace (Tilopay) no está habilitado todavía en esta instalación. Usa el '
                     'sitio web o los abonos, o pídele a Gerencia que lo encienda.'))
+            enlace = self._za_enlace_listo(orden)
             return self.env._('Para pagar con tarjeta entra aquí, es seguro: %(enlace)s', enlace=enlace), [enlace]
         if como == 'yappy':
             if not self._za_proveedor_en_linea('yappy'):
@@ -355,6 +362,7 @@ class ZaCasoCierre(models.Model):
                     'El pago con Yappy por enlace no está habilitado todavía en esta instalación (el número de Yappy '
                     'de la tienda no está guardado en el sistema). Usa el sitio web o los abonos, o pídele a Gerencia '
                     'que lo encienda.'))
+            enlace = self._za_enlace_listo(orden)
             return self.env._('Para pagar con Yappy entra aquí: %(enlace)s', enlace=enlace), [enlace]
         if como != 'abono':   # nada cae en el abono por descarte (p. ej. la transferencia, que ya no se ofrece)
             raise UserError(self.env._('«como» es una de estas formas de pago: %s.', ', '.join(FORMAS_DE_PAGO)))
@@ -497,11 +505,11 @@ class ZaCasoCierre(models.Model):
         existente = Comprobante.search([('mensaje_id', '=', mensaje.id), ('estado', '!=', 'rechazado')], limit=1)
         if existente:
             return {'comprobante': existente._como_dict(), 'ya_estaba': True}
-        if self._za_falta_como_se_entrega(orden):
+        falta = self._za_lo_que_falta_para_entregar(orden)
+        if falta:
             # Plan pago → chofer (2026-12-18): sin esto Bodega la deja en «Sin definir» y no le cae a ningún chofer.
-            raise UserError(env._(
-                'Antes de mandar el comprobante a Caja, di cómo se entrega %s: en «Cerrar venta», cotiza el envío (va '
-                'a domicilio) o toca «Retira en la tienda».', orden.name))
+            # Desde el 2026-12-19, a domicilio también hace falta la ubicación exacta (``entrega_obligatoria.py``).
+            raise UserError(env._('Antes de mandar el comprobante a Caja, %s', falta))
         self._za_marcar_venta(caso, orden)
         # El comprobante es sensible desde que se manda a Caja: ningún agente lo ve (ni su texto).
         mensaje.adjunto_ids.write({'dcasa_sensible': True})
@@ -580,13 +588,18 @@ class ZaCasoCierre(models.Model):
         return {'comprobante': comprobante._como_dict()}
 
     @api.model
-    def za_comprobantes(self, estado='pendiente', limite=50):
-        """Los comprobantes mandados a Caja (sin imagen ni texto del cliente): cuáles esperan y qué dijo Caja."""
+    def za_comprobantes(self, estado='pendiente', limite=50, caso_id=None):
+        """Los comprobantes mandados a Caja (sin imagen ni texto del cliente): cuáles esperan y qué dijo Caja.
+        ``caso_id`` (la ficha de un cliente, 2026-12-19): solo los de ESE caso, con el mismo permiso de verlo que el
+        resto de la ficha. Antes la pantalla pedía los últimos 100 de todo el sistema y filtraba en el navegador: con
+        más de 100, los de un caso viejo dejaban de verse y volvía a salir «Mandar a Caja» (bug E6)."""
         self._za_quien()
         if estado != 'todos' and estado not in dict(ESTADOS_DE_COMPROBANTE):
             raise UserError(self.env._('«estado» es uno de estos: todos, %s.', ', '.join(dict(ESTADOS_DE_COMPROBANTE))))
         limite = _entero(limite, 'limite', minimo=1, maximo=MAX_COMPROBANTES)
         dominio = [] if estado == 'todos' else [('estado', '=', estado)]
+        if caso_id is not None:
+            dominio.append(('caso_id', '=', self._za_caso_para(caso_id, abierto=False).id))
         filas = self.env['dcasa.za.comprobante'].sudo().search(dominio, limit=limite)
         return {'comprobantes': [fila._como_dict() for fila in filas], 'estado': estado}
 

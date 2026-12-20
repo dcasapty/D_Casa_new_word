@@ -35,6 +35,9 @@ _logger = logging.getLogger(__name__)
 
 # La entrega del chofer (dcasa_choferes): módulo OPCIONAL. Solo se lee, y solo si está instalado.
 MODELO_ENTREGAS = 'dcasa.chofer.entrega'
+# «Listo en bodega» (``dcasa_choferes/motor/trazabilidad.py``): los pasos en que la salida ya se validó pero el pedido a
+# domicilio todavía no sale con un chofer. Mi cuenta los cuenta como «Lista en bodega» (no como «Entregado»).
+TRAZA_LISTA = ('listo_bodega', 'mandado', 'reprogramada')
 
 TZ = pytz.timezone('America/Panama')
 MESES = ('ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic')
@@ -164,7 +167,11 @@ class DcasaMiCuenta(models.AbstractModel):
 
     @staticmethod
     def _mc_dominio(ficha):
-        return [('partner_id', 'child_of', ficha.commercial_partner_id.id)]
+        """Lo que cuelga de la ficha y es de ella: sin una compra web sin cuenta hecha con su celular o su correo
+        (dcasa_contactos, compra_sin_cuenta.py), que es su propia ficha comercial hasta que el equipo confirme que es la
+        misma persona (un celular mal escrito le enseñaría a esta persona la compra de otra)."""
+        comercial = ficha.commercial_partner_id
+        return [('partner_id', 'child_of', comercial.id), ('partner_id.commercial_partner_id', '=', comercial.id)]
 
     @staticmethod
     def _mc_cancelada_visible(pedido):
@@ -425,6 +432,23 @@ class DcasaMiCuenta(models.AbstractModel):
         return entrega
 
     @staticmethod
+    def _mc_traza(pedido, entrega):
+        """«Listo en bodega» (``dcasa_choferes``, 19 dic 2026): validar la salida no es «Entregado». Si Bodega ya
+        validó la salida pero el pedido a domicilio todavía no llegó (``sale.order._dcasa_logistica_cliente``),
+        devuelve lo que se le dice al cliente; si no (o sin ese módulo), ``None`` y Mi cuenta cuenta como siempre. Nunca
+        falla."""
+        if entrega['estado'] != 'entregado' or entrega.get('con_chofer') or pedido.state != 'sale' \
+                or not hasattr(pedido, '_dcasa_logistica_cliente'):
+            return None
+        try:
+            with pedido.env.cr.savepoint():
+                traza = pedido.sudo()._dcasa_logistica_cliente()
+        except Exception:  # noqa: BLE001 - Mi cuenta se ve igual sin la escalera
+            _logger.warning('Mi cuenta: no se pudo leer dónde va el envío.', exc_info=True)
+            return None
+        return traza if traza and traza['clave'] in TRAZA_LISTA else None
+
+    @staticmethod
     def _mc_grupo_de_entrega(entrega):
         """``(grupo, etiqueta, tono)`` de una compra según su entrega, o ``None`` si la entrega no dice nada."""
         estado, envio = entrega['estado'], entrega['envio']
@@ -432,6 +456,8 @@ class DcasaMiCuenta(models.AbstractModel):
             return 'ya', entrega['texto'], 'ok'
         if estado == 'en_camino':
             return 'por_entregar', envio['titulo'], 'ok'
+        if estado == 'listo_bodega':
+            return 'por_entregar', entrega['titulo'], 'ok'
         if estado == 'no_pudimos':
             return 'por_entregar', envio['titulo'], 'alerta'
         if estado == 'listo':
@@ -459,7 +485,8 @@ class DcasaMiCuenta(models.AbstractModel):
                               'estado': 'actual' if en_camino else (
                                   'hecho' if entregado or entrega['estado'] == 'no_pudimos' else 'pendiente')})
             else:
-                pasos.append({'nombre': 'Lista', 'estado': 'hecho' if entrega['estado'] in ('listo', 'entregado')
+                pasos.append({'nombre': 'Lista en bodega' if entrega['estado'] == 'listo_bodega' else 'Lista',
+                              'estado': 'hecho' if entrega['estado'] in ('listo', 'listo_bodega', 'entregado')
                               else 'pendiente'})
             pasos.append({'nombre': f"Entregada el {entrega['fecha']}" if entregado and entrega.get('fecha')
                           else 'Entregada', 'estado': 'hecho' if entregado else 'pendiente'})
@@ -513,6 +540,11 @@ class DcasaMiCuenta(models.AbstractModel):
         envio = self._mc_envio(pedido, entrega, por_pagar, entregas)
         if envio:
             entrega = self._mc_entrega_con_envio(entrega, envio)
+        # «Listo en bodega» (dcasa_choferes, 19 dic 2026): validar la salida no es «Entregado». Si el módulo de los
+        # choferes cuenta dónde va el envío, manda esa cuenta (con palabras del cliente y nada del chofer).
+        traza = None if por_pagar else self._mc_traza(pedido, entrega)
+        if traza:
+            entrega.update(estado='listo_bodega', texto=traza['texto'], titulo=traza['titulo'], fecha='')
         pagado_en_linea = not facturas and self._mc_pagado_en_linea(pedido)
         apartado = (pedido.dcasa_apartado_vence if pedido.state in ('sent', 'sale') and not facturas
                     and not pagado_en_linea else False)
@@ -686,7 +718,7 @@ class DcasaMiCuenta(models.AbstractModel):
                         key=lambda c: c['entrega']['estado'] != 'no_pudimos')
         if envios:
             return {'tipo': 'envio', 'compra': envios[0], 'otras': len(envios) - 1}
-        listas = [c for c in compras if c['entrega'] and c['entrega']['estado'] == 'listo']
+        listas = [c for c in compras if c['entrega'] and c['entrega']['estado'] in ('listo', 'listo_bodega')]
         if listas:
             return {'tipo': 'entrega', 'compra': listas[0], 'otras': len(listas) - 1}
         if puntos['por_recoger']:

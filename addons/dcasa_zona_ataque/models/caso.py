@@ -503,10 +503,11 @@ class ZaCaso(models.Model):
         equipo = equipo if equipo is not None else self.env['res.partner']._dcasa_contactos_del_equipo()
         return bool((self.partner_id | self.partner_id.commercial_partner_id) & equipo)
 
-    def _freno_de_la_ficha(self, memoria=None):
+    def _freno_de_la_ficha(self, memoria=None, contesta=False):
         """Por qué no se le escribe a este cliente por QUIÉN ES (``''`` si nada lo frena): una de sus fichas pidió que
         no le escribamos, es del equipo o ya es cliente (compró). ``memoria``: un diccionario para no repetir las
-        preguntas con muchos casos."""
+        preguntas con muchos casos. ``contesta``: el cliente escribió y se le contesta; «ya compró» no frena eso (lo
+        que una vendedora hace en Conversaciones; el envío vuelve a frenar a un agente de IA)."""
         self.ensure_one()
         memoria = {} if memoria is None else memoria
         partner = self.partner_id.sudo()
@@ -517,6 +518,8 @@ class ZaCaso(models.Model):
             memoria['equipo'] = self.env['res.partner']._dcasa_contactos_del_equipo()
         if self._es_del_equipo(memoria['equipo']):
             return self.env._('%s es del equipo de D\'CASA: no se le escribe como cliente.', partner.display_name)
+        if contesta:
+            return ''   # «ya compró» frena el seguimiento, no que una persona le conteste (G9, 2026-12-19)
         if ('compro', partner.id) not in memoria:
             memoria[('compro', partner.id)] = self._ya_compro()
         if memoria[('compro', partner.id)]:
@@ -556,11 +559,11 @@ class ZaCaso(models.Model):
                 salida[caso.id] = (False, qr[1], False)
                 continue
             partner = caso.partner_id.sudo()
-            freno = caso._freno_de_la_ficha(memoria)
+            oficial, chat_qr = caso.conversacion_oficial_id.sudo(), caso.conversacion_id.sudo()
+            freno = caso._freno_de_la_ficha(memoria, contesta=bool(chat_qr and chat_qr.ultimo_mensaje_cliente))
             if freno:
                 salida[caso.id] = (False, freno, False)
                 continue
-            oficial, chat_qr = caso.conversacion_oficial_id.sudo(), caso.conversacion_id.sudo()
             volvio = caso._volvio_por_el_oficial(ahora)
             if volvio:
                 salida[caso.id] = (False, self.env._(
@@ -597,7 +600,7 @@ class ZaCaso(models.Model):
         if za.pausada:
             return (False, self.env._('La Zona está pausada (botón rojo).'), False)
         if self._za_oficial_para_escribir(ahora):
-            freno = self._freno_de_la_ficha(memoria)
+            freno = self._freno_de_la_ficha(memoria, contesta=True)   # escribió por el oficial: se le contesta
             return (False, freno, False) if freno else (True, '', False)
         return None
 

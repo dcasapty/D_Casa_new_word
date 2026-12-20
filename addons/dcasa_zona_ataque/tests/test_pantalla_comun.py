@@ -90,6 +90,12 @@ const filtro = async (clave) => {
     if (!document.querySelector(sel)) { await abrirMasFiltros(); }
     return esperar(() => document.querySelector(sel), 'el filtro ' + clave);
 };
+// La pantalla abre en «Míos» (pedido del dueño, 2026-12-19); Gerencia, que no tiene casos suyos, toca «Míos» para ver a todos.
+const verTodos = async () => {
+    const mios = await esperar(() => document.querySelector('.o_za_chips .o_za_chip[data-filtro=mios]'), 'el filtro «Míos»');
+    if (mios.getAttribute('aria-pressed') === 'true') { mios.click(); }
+    await esperar(() => !document.querySelector('.o_za_chip.o_activa'), 'sin filtros');
+};
 const sinScrollDeLado = (donde) => {
     if (document.documentElement.scrollWidth > window.innerWidth + 1 || document.body.scrollWidth > window.innerWidth + 1) {
         throw new Error('Hay scroll de lado en ' + donde + ': ' + document.documentElement.scrollWidth + ' > ' + window.innerWidth);

@@ -524,6 +524,22 @@
    ]
   },
   {
+   "id": "web-invitado-dato-registrado",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Dejar comprar en la web a quien ya conocemos aunque no tenga cuenta",
+   "logras": "En Ajustes › Sitio web › «Clientes que ya conocemos, sin cuenta» decides qué pasa cuando alguien compra en la tienda en línea sin cuenta y escribe un celular, correo o RUC que ya tenemos (por ejemplo, porque escribió por WhatsApp). Con «Sí» sigue comprando: lo que escribe queda en un contacto «Compra web sin cuenta» dentro de esa ficha, sin enseñarle nada de ella, y el pedido lleva una nota. Con «No», como antes, se le pide entrar con su cuenta.",
+   "destino": null,
+   "nota": "Cuando compruebes que es la misma persona, abre ese contacto y toca «Es la misma persona» (ver «Una compra de la tienda web sin cuenta con el celular de un cliente que ya existe»).",
+   "palabras": [
+    "no me deja comprar",
+    "celular ya registrado",
+    "correo ya registrado",
+    "comprar sin cuenta",
+    "invitado"
+   ]
+  },
+  {
    "id": "web-sin-pago-horas",
    "categoria": "vender",
    "grupo": "Hoy",
@@ -4462,11 +4478,11 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Usar en la Zona las herramientas de Conversaciones y calcular el envío",
-   "logras": "En la caja de escribir de la Zona de Ataque tienes lo mismo que en Conversaciones: «Rápidas» (las mismas respuestas rápidas de Conversaciones; también salen al escribir «/» en la caja), «Adjuntar» tus fotos o documentos (o arrastrarlos sobre el chat), «Foto del catálogo», «Cotización PDF», «Citar» en cada mensaje del cliente y «Nota interna», que el cliente no ve y en la que puedes avisarle a una compañera escribiendo @ y su nombre. Con «🚚 Envío» se abre la calculadora al lado del chat: buscas el lugar como lo dice el cliente, ves el precio y tocas «Mandar el precio al cliente» o «Agregar a la cotización».",
+   "logras": "En la caja de escribir de la Zona de Ataque tienes lo mismo que en Conversaciones, en una sola fila de botones encima del texto: «⚡ Rápidas» (las mismas respuestas rápidas de Conversaciones; también salen al escribir «/» en la caja), «✨ Sugerir», «📄 Cotización PDF», «🖼 Foto» del catálogo y «🚚 Envío». Con «📄 Cotización PDF» eliges cuál de las cotizaciones abiertas del cliente le mandas (ves su número, si ya se la mandaron y el total con ITBMS), puedes cambiar el mensaje que va con el PDF, o tocas «Armar una nueva». El botón «+» de abajo tiene «Adjuntar» (tus fotos o documentos; también puedes arrastrarlos sobre el chat), «Nota interna» (el cliente no la ve y puedes avisarle a una compañera escribiendo @ y su nombre) y «Programar» (con «En 1 hora» y «Mañana 8:00 a. m.»). Cada mensaje del cliente tiene «Citar». Con «🚚 Envío» se abre la calculadora al lado del chat: buscas el lugar como lo dice el cliente, ves el precio y tocas «Mandar el precio al cliente» o «Agregar a la cotización». Si escribes algo que vas a repetir, en «Rápidas» tocas «Guardar lo escrito como respuesta rápida».",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
    },
-   "nota": "Todo lo que le llega al cliente sale por la Zona, con sus frenos de siempre: con la Zona en pausa o si el cliente pidió que no le escribamos no sale nada, y si la ventana de 24 horas del WhatsApp oficial está abierta sale por ahí; si no, por el QR. El precio del envío lo da la calculadora de envíos (con el ITBMS si el envío lo lleva) y solo hay precio si Gerencia aprobó la tarifa. «Agregar a la cotización» necesita la cotización armada en «Cerrar venta». Las respuestas rápidas nuevas las guarda Gerencia de ventas y las usa todo el equipo.",
+   "nota": "Todo lo que le llega al cliente sale por la Zona, con sus frenos de siempre: con la Zona en pausa o si el cliente pidió que no le escribamos no sale nada, y si la ventana de 24 horas del WhatsApp oficial está abierta sale por ahí; si no, por el QR. El precio del envío lo da la calculadora de envíos (con el ITBMS si el envío lo lleva) y solo hay precio si Gerencia aprobó la tarifa. «Agregar a la cotización» necesita la cotización armada en «Cerrar venta». Las respuestas rápidas nuevas las guardan Gerencia de ventas y la persona de la Zona, y las usa todo el equipo (aquí y en Conversaciones); nadie de la Zona cambia ni borra las que ya están. Un agente de IA no guarda respuestas rápidas.",
    "palabras": [
     "respuestas rapidas zona",
     "adjuntar foto zona",
@@ -4477,7 +4493,55 @@
     "calculadora de envio en la zona",
     "precio del envio al cliente",
     "mandar el precio del envio",
-    "cotizacion pdf zona"
+    "cotizacion pdf zona",
+    "elegir cotizacion",
+    "guardar respuesta rapida",
+    "programar en una hora"
+   ]
+  },
+  {
+   "id": "zona-ataque-ficha-del-cliente",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Atender a un cliente en la Zona: tomarlo, cerrar la venta y ver su resumen",
+   "logras": "Al abrir un cliente en la Zona de Ataque, arriba ves su nombre, su etapa y lo esencial (por qué cayó ahí, cuánto tiene cotizado, la ventana del WhatsApp oficial y quién lo tiene). Al frente están «Tomar» (el cliente queda contigo y el asistente se calla) y «Cerrar venta»; en el celular también se ven, sin entrar a otro menú. El 👤 abre sus datos y «⋯» tiene «Devolver al asistente» y «Descartar» (y «Mandar al chofer», si está). Debajo, «Ver más: Datos · Cotizaciones · Historial» abre lo que necesitas sin salir del chat; en «Cotizaciones» ves todas las abiertas del cliente y puedes mandar una, cambiarla o «Armar una cotización nueva» (la que el cliente ya tiene no se toca). «✨ Resumen» te da unas líneas de lo que pasó en la conversación y «Actualizar» pide uno nuevo. El botón de enviar dice por dónde sale («Enviar por el oficial» o «Enviar por el QR»); si ahora no se puede por ninguno, la caja te dice qué hacer. Los mensajes que mandaste llevan palomitas (enviado, entregado, leído) y, si uno no salió, «Reintentar».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "nota": "Solo la persona de la Zona y Gerencia. «Resumen» solo sale si el resumen con IA está encendido en Ajustes de Juan; lo pides tú al tocarlo. En «Cerrar venta», arriba de la cotización eliges cuál cambias o tocas «+ Nueva» para armar otra aparte. «Reintentar» vuelve a mirar los frenos de siempre (botón rojo, «No contactar», quién tiene el cliente). El pago lo confirma Caja o la pasarela, nunca la Zona.",
+   "palabras": [
+    "tomar cliente zona",
+    "cerrar venta zona",
+    "cotizacion nueva",
+    "armar otra cotizacion",
+    "resumen de la conversacion",
+    "devolver al asistente",
+    "descartar cliente",
+    "reintentar mensaje",
+    "palomitas leido",
+    "enviar por el oficial",
+    "enviar por el qr"
+   ]
+  },
+  {
+   "id": "zona-ataque-enlace-de-pago",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Sacar el enlace de pago de una cotización de la Zona",
+   "logras": "En la Zona de Ataque, en «Cerrar venta», tocas «Enlace de pago» y sale un enlace para que el cliente pague el total de su cotización con tarjeta (o con Yappy, si está encendido) sin crear cuenta ni iniciar sesión. Lo copias con «Copiar» o se lo mandas por el chat con «Enviar al cliente».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "nota": "El enlace solo sale si la ficha del cliente tiene sus datos completos: nombre y apellidos, cédula, correo, dirección exacta (calle o barriada, ciudad y número de casa o cómo llegar) y celular. Si retira en la tienda, la dirección no hace falta. Si falta algo, la pantalla te dice qué y con «Completar los datos» abres su ficha. Si después quiere ver sus puntos o sus pedidos, puede iniciar sesión cuando quiera. El pago lo confirma la pasarela; la persona de la Zona no valida pagos.",
+   "palabras": [
+    "enlace de pago",
+    "link de pago",
+    "mandar link para pagar",
+    "pagar con tarjeta sin cuenta",
+    "pagar sin iniciar sesion",
+    "cobrar la cotizacion",
+    "pago en linea zona",
+    "tilopay zona"
    ]
   },
   {
@@ -4697,11 +4761,34 @@
    ]
   },
   {
+   "id": "sofia-asignar-en-bloque",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Darle a cada cliente su vendedora de una sola vez (Sofía en bloque)",
+   "logras": "Cuando Sofía tiene muchas propuestas de «Darle una vendedora», «Poner a su vendedora en la oportunidad» y «Llamarlo», se las pides a Brian de una vez: cada cliente se queda con su vendedora de siempre (la que atiende su chat, la de su última cotización o la de su oportunidad) y los que no tienen van a la Zona de Ataque, o a la vendedora que tú digas. Primero Brian te dice lo que haría (cuántos con cada vendedora, cuántos sin vendedora y cuáles no se tocan y por qué) sin cambiar nada; si te parece bien, le dices que lo aplique y te llega el aviso para aprobarlo en el panel o en Telegram. Si son miles, sigue solo en segundo plano.",
+   "nota": "Solo Gerencia. Los casos dudosos (su chat y su última cotización dicen dos vendedoras distintas), los del equipo y las oportunidades cerradas no se tocan: Brian te los lista. Un asistente de IA no lo puede aplicar: siempre lo aprueba una persona.",
+   "destino": {
+    "menu": "dcasa_sofia.menu_sofia"
+   },
+   "brian": "Asigna en bloque las propuestas de Sofía",
+   "palabras": [
+    "asignar en bloque",
+    "repartir oportunidades",
+    "darle una vendedora",
+    "poner a su vendedora",
+    "clientes sin vendedora",
+    "huerfanos",
+    "llamarlo",
+    "pasar a la zona",
+    "sofia en bloque"
+   ]
+  },
+  {
    "id": "zona-ataque",
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Cerrar las ventas que se quedaron sin seguimiento (Zona de Ataque)",
-   "logras": "En CRM › Zona de Ataque (o con el acceso «Zona de Ataque», el del escudo, en el Inicio) ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Los cuatro números de arriba y los filtros te dejan ver una parte de la lista: a la vista están Todos, Ya les escribimos, Ventana abierta y Esperan persona; los demás (Mis casos, Libres, Respondieron, Cotización, Calientes, Apartados, Sin seguimiento, Ventana cerrada…) están en «Más ▾» al final de esa fila. Cada tarjeta dice en tres líneas quién es, por qué cayó ahí, cuánto lleva sin respuesta y si se le puede escribir por el WhatsApp de seguimiento (el número del QR); con el cursor encima ves por qué no y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también es la × pequeña de cada tarjeta de la lista) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites (debajo del chat, «Sugerencias: Suave · Medio · Directo» te deja la de ese tono en la caja de una vez, sin enviarla); arriba, en «Más ▾», están «Ráfaga», que te lleva de a un cliente con un toque cada uno, y «Lote de hoy», la lista que armó Sofía (si hay un lote por revisar, a la derecha de esa fila sale un aviso pequeño «Lote: …» que lo abre): la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión (Gerencia y los administradores, que no trabajan la cola, ven ahí las de toda la Zona). El «Lote de hoy» está apagado por decisión del dueño. En el celular funciona igual, una pantalla a la vez.",
+   "logras": "En CRM › Zona de Ataque (o con el acceso «Zona de Ataque», el del escudo, en el Inicio) ves los clientes que Sofía te pasó solos: los que preguntaron y no cerraron, tienen una cotización sin pagar o un apartado sin completar, y ya pasaron 24 horas sin contestar por el WhatsApp oficial. Arriba van los que acaban de contestarte y, debajo, los demás por prioridad (lo cotizado y el interés). Arriba ves tres cifras: cuántos esperan respuesta en toda la Zona, cuántas ventanas del WhatsApp oficial cierran hoy y cuánto cotizó hoy la Zona. Al entrar ves tus clientes («Míos» prendido); toca «Míos» otra vez y ves a todos. Si algún cliente que no es tuyo espera respuesta, la lista te lo dice con «Ver todos». Los filtros son cinco botones con su número grande (Míos, Esperan, Calientes, Ventana y Cotiz.) y los demás están en «Más filtros ▾»: cada uno se prende con un toque y se apaga con otro, puedes prender varios a la vez (por ejemplo Míos y Esperan) y el número de cada uno dice cuántos quedarían si lo prendes. «Quitar filtros» te devuelve a todos. Cada tarjeta dice en cuatro líneas quién es y hace cuánto contestó, por qué cayó ahí y cuánto vale, lo último que te escribió y cómo está su ventana del WhatsApp oficial (en rojo si cierra en menos de 2 horas); si no se le puede escribir por el WhatsApp de seguimiento (el número del QR) también lo dice, y con el cursor encima ves por qué no y cuándo sí. Tocas un cliente y ves su ficha, el chat del QR (lo del WhatsApp oficial sale en gris, solo para que tengas contexto) y la caja de escribir: «Enviar» sale ya, con el nombre de la vendedora que lo tenía, y «Programar» lo deja para el día y la hora que elijas (de entrada, la apertura del horario). «Tomar» hace que el cliente sea tuyo y el asistente se calla; «Devolver al asistente» (puedes dejarle una nota) hace que Juan siga con él; «Descartar» (también es la × pequeña que sale en cada tarjeta de la lista al pasar el cursor) te deja elegir el motivo y listo, y además anula las cotizaciones abiertas sin pagar de ese cliente. Cuando un cliente contesta sube al principio de la lista, suena un aviso corto (lo apagas con la campana) y el número sale en la pestaña del navegador. Con «Cerrar venta» buscas el producto con su precio más ITBMS y las existencias de verdad, armas la cotización, calculas el envío y le mandas al cliente por el QR la cotización, las fotos, cómo pagar y la factura; cuando el cliente manda su comprobante lo pasas a Caja desde el chat y ves en qué quedó. «Nuevo cliente» registra al que conseguiste tú, «Sugerir» te da tres versiones del mensaje (suave, medio y directo) para que elijas y edites (debajo del chat, «Sugerencias: Suave · Medio · Directo» te deja la de ese tono en la caja de una vez, sin enviarla); arriba, en «Más ▾», están «Ráfaga», que te lleva de a un cliente con un toque cada uno, y «Lote de hoy», la lista que armó Sofía (si hay un lote por revisar, a la derecha de esa fila sale un aviso pequeño «Lote: …» que lo abre): la revisas, quitas a quien no quieras y la apruebas tú, y en «Resultados» ves tus cifras y tu comisión (Gerencia y los administradores, que no trabajan la cola, ven ahí las de toda la Zona). El «Lote de hoy» está apagado por decisión del dueño. En el celular funciona igual, una pantalla a la vez.",
    "nota": "Solo la persona de la Zona de Ataque y Gerencia. Nunca se escribe por el WhatsApp oficial ni a un cliente que Sofía no pasó. El pago lo confirma Caja, no la Zona: tú mandas el comprobante y ella lo valida. El descuento solo se ofrece si Gerencia lo autorizó. El botón rojo «Pausar la Zona» se ve siempre arriba: pausa todo lo que sale de la Zona; solo Gerencia lo reanuda, y mientras está pausada la caja de escribir no deja enviar ni programar. Si algo no sale, la pantalla te dice por qué y lo que escribiste no se borra. Arriba también ves tus mensajes de hoy, las horas que llevas conectada y «Primeros mensajes hoy»: cuántas personas nuevas ya recibieron su primer mensaje por el QR hoy (si Gerencia puso un tope por día, dice «N de M»; no cuenta lo que falló ni lo que sigue programado). Si WhatsApp bloquea o limita el número, la Zona se pausa sola: arriba dice «WhatsApp bloqueó o limitó el número» y no sale nada hasta que una persona lo revise y Gerencia la reanude. La vendedora que tenía al cliente ve su chat tal como estaba y no se entera de lo que pasa en la Zona.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
@@ -4862,6 +4949,47 @@
    ]
   },
   {
+   "id": "zona-ataque-envio-ubicacion",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Mandar a domicilio con la ubicación exacta del cliente (Zona de Ataque)",
+   "logras": "En la Zona de Ataque, en «🚚 Envío», arriba ves si el cliente ya nos dio su ubicación exacta. Si la tiene, sale «📍 Ubicación recibida» con su zona, sus indicaciones y los botones de Google Maps y Waze; tocas «Calcular con su ubicación» y ves el precio del envío (el mismo que le daría Juan para ese punto), y con «Agregar a la cotización» queda sumado y su ubicación pasa a ser la dirección de entrega para el chofer. Si no la tiene, tocas «Pedir ubicación al cliente»: le llega por el chat el mismo enlace del mapa que manda Juan (marca su casa, escribe el número de casa, quién recibe y un teléfono de respaldo, y toca «Sí, aquí es»). Mientras espera dice «Esperando su ubicación» y, cuando la marca, cambia solo a «📍 Ubicación recibida». Si el cliente te mandó un enlace de Google Maps o de Waze (o las coordenadas), tocas «¿Te la mandó por otro lado?», lo pegas y «Guardar».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "nota": "El enlace del mapa sirve una vez y vence en 24 horas. Sale por la Zona con sus frenos de siempre (pausa, «No contactar», el turno). Cuando el cliente lo marca, Juan no le escribe solo: lo ves tú en el panel y en el libro del caso. Si su punto queda lejos de los lugares de la tabla de envíos, ese envío se cotiza aparte.",
+   "palabras": [
+    "ubicacion exacta",
+    "pedir ubicacion al cliente",
+    "enlace del mapa",
+    "calcular con su ubicacion",
+    "google maps del cliente",
+    "waze del cliente",
+    "punto de entrega zona",
+    "direccion para el chofer"
+   ]
+  },
+  {
+   "id": "zona-ataque-envio-obligatorio",
+   "categoria": "vender",
+   "grupo": "Ajustes",
+   "titulo": "Exigir que cada venta diga cómo se entrega (envío o retiro obligatorio)",
+   "logras": "Antes de mandar el comprobante a Caja o de sacar el enlace de pago, la venta de la Zona tiene que decir cómo se entrega: «Retira en la tienda», «Sucursal de Ferguson» o a domicilio con su zona, el precio del envío y la ubicación exacta del cliente (la zona sola no basta). Si falta algo, «Cerrar venta» lo dice en palabras sencillas y, si falta la ubicación, trae el botón «📍 Ubicación y envío». En CRM › Configuración › Zona de Ataque › Ajustes, en «Envío o retiro obligatorio», Gerencia lo enciende o lo apaga para la Zona, para las vendedoras de tienda y para las cotizaciones de Juan.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "nota": "De fábrica viene encendido solo para la Zona; Ventas y Juan vienen apagados. Encendido para Ventas o Juan, sus ventas no se confirman sin decir cómo se entregan. Un pago en línea nunca se frena por esto, y las compras de la tienda web siguen con sus propias reglas.",
+   "palabras": [
+    "envio o retiro obligatorio",
+    "como se entrega",
+    "retira en la tienda",
+    "sucursal de ferguson",
+    "falta la ubicacion",
+    "no deja mandar el comprobante",
+    "ajustes de la zona entrega"
+   ]
+  },
+  {
    "id": "zona-ataque-entregas",
    "categoria": "vender",
    "grupo": "Hoy",
@@ -5016,7 +5144,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Filtrar la lista de la Zona de Ataque por ventana abierta o cerrada",
-   "logras": "En CRM › Zona de Ataque, entre los filtros de arriba están «Ventana abierta» y «Ventana cerrada», cada uno con cuántos clientes tiene. «Ventana abierta» muestra a los clientes que escribieron por el WhatsApp oficial hace menos de 24 horas: ahí contesta Juan o una vendedora y la Zona espera. «Ventana cerrada» muestra a los que ya pasaron las 24 horas (o que nunca escribieron por ahí): a ellos se les puede escribir por el QR, si no hay otro motivo que lo impida. Un cliente que nunca tuvo chat por el WhatsApp oficial no sale en ninguno de los dos; míralo en «Todos». El orden de la lista no cambia: solo ves una parte. Gerencia tiene los mismos filtros en CRM › Configuración › Zona de Ataque › Casos (lista), donde además sale una columna con el estado de la ventana.",
+   "logras": "En CRM › Zona de Ataque, entre los filtros de arriba están «Ventana abierta» y «Ventana cerrada», cada uno con cuántos clientes tiene. «Ventana abierta» muestra a los clientes que escribieron por el WhatsApp oficial hace menos de 24 horas: ahí contesta Juan o una vendedora y la Zona espera. «Ventana cerrada» muestra a los que ya pasaron las 24 horas (o que nunca escribieron por ahí): a ellos se les puede escribir por el QR, si no hay otro motivo que lo impida. Un cliente que nunca tuvo chat por el WhatsApp oficial no sale en ninguno de los dos; lo ves quitando los filtros. El orden de la lista no cambia: solo ves una parte. Gerencia tiene los mismos filtros en CRM › Configuración › Zona de Ataque › Casos (lista), donde además sale una columna con el estado de la ventana.",
    "nota": "Solo informa: no manda nada ni cambia el orden de la cola. La hora es la de Panamá y a las 24 horas en punto la ventana ya está cerrada. Los agentes de IA usan lo mismo en «cola_de_ataque» con el filtro ventana_abierta o ventana_cerrada.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
@@ -5057,6 +5185,56 @@
     "zona de ataque",
     "cotizacion abierta",
     "quitar de la lista"
+   ]
+  },
+  {
+   "id": "zona-ataque-en-que-quedo",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Saber en qué quedó un cliente de la Zona de Ataque (compró, perdido o volver a escribir)",
+   "logras": "En la ficha de cada cliente de la Zona, debajo del nombre, ves en qué quedó: «✅ Compró», «🚚 En entrega», «📦 Entregado», «❌ Perdido» o «⏰ Volver a escribir el…», y la línea «¿Ya compró? No hagas nada, se cierra solo · ¿No quiere? Toca ⋯ › Perdido». Si el cliente ya compró y pagó, aunque fuera con otra vendedora o en la tienda, no hagas nada: el caso se cierra solo con «Compró», dice con qué venta y quién vendió, y las cotizaciones viejas sin pagar que esa compra reemplazó se cancelan con una nota (no se borran). Si no quiere, toca «❌ Perdido» y elige el motivo. Si te pidió que le escribas otro día, toca «⏰ Volver a escribir el…» y elige el día: desaparece de la lista hasta ese día y vuelve solo (o antes, si escribe). Con el filtro «Volver a escribir» ves los que dejaste para después.",
+   "nota": "«✅ Compró» a mano es solo para cuando ya pagó y el sistema todavía no lo ve: lo marca una persona y pide una nota; un agente de IA no puede. Cerrar el caso no cambia quién vendió ni las comisiones: la venta sigue siendo de la vendedora que la hizo. «En entrega» y «Entregado» salen solos de la bodega.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "brian": "¿En qué quedó este cliente de la Zona de Ataque?",
+   "palabras": [
+    "ya compro",
+    "compro",
+    "cerrar caso",
+    "que hago si ya compro",
+    "perdido",
+    "volver a escribir",
+    "escribirle otro dia",
+    "en entrega",
+    "entregado",
+    "en que quedo",
+    "zona de ataque",
+    "cotizacion vieja",
+    "reemplazada"
+   ]
+  },
+  {
+   "id": "conversaciones-en-que-quedo",
+   "categoria": "tienda",
+   "grupo": "Conversaciones",
+   "titulo": "Marcar en qué quedó una conversación (compró, perdido o volver a escribir)",
+   "logras": "En Conversaciones, en la ficha del cliente, está «En qué quedó»: «✅ Compró» se pone solo cuando el cliente paga una venta (y luego dice «🚚 En entrega» o «📦 Entregado»); «❌ Perdido» lo eliges tú con su motivo; «⏰ Volver a escribir el…» esconde la conversación de la lista hasta ese día (vuelve sola, o antes si el cliente escribe). En «Más filtros › En qué quedó» ves las que compraron, las perdidas, las que dejaste para después o las que no tienen nada marcado, y cada fila de la lista trae su etiqueta.",
+   "nota": "Si un cliente perdido vuelve a escribir, la marca se quita sola: volvió. «✅ Compró» a mano pide una nota y no lo puede marcar un agente de IA. Nada de esto cambia ventas, pagos ni comisiones.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
+   },
+   "palabras": [
+    "ya compro",
+    "compro",
+    "perdido",
+    "volver a escribir",
+    "escribirle otro dia",
+    "en que quedo",
+    "en entrega",
+    "entregado",
+    "conversaciones",
+    "filtro"
    ]
   },
   {
@@ -5492,6 +5670,90 @@
     "seguimiento de entregas",
     "control de entregas",
     "chofer"
+   ]
+  },
+  {
+   "id": "choferes-listo-en-bodega",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Saber dónde va un envío y marcarlo entregado a mano",
+   "logras": "Abres la venta y arriba ves dónde va el envío: Pagado → Listo en bodega → Con el chofer → En camino → Entregado (o «No estuvo», «Se devolvió», «Reprogramada»). Validar la salida de bodega quiere decir «Listo en bodega», no «Entregado»: si el pedido va a domicilio y está pagado, sigue esperando al chofer y puedes tocar «Mandar al chofer» aunque la salida ya esté validada. «Entregado» lo marca el chofer en su celular. Si el chofer no lo marcó y sabes que el cliente lo recibió, tocas «Marcar entregado a mano» y queda «marcado a mano» con tu nombre y la hora (puedes dejar una nota, si quieres).",
+   "nota": "Lo ven la persona de la Zona, Gerencia y administración (las vendedoras de la tienda solo si su ajuste está encendido). «Marcar entregado a mano» lo hacen Gerencia y la Zona, con la salida ya validada; la nota es opcional. El cliente ve lo mismo en Mi cuenta con sus palabras, sin el nombre ni el teléfono del chofer. No mueve inventario ni dinero.",
+   "destino": {
+    "menu": "sale.menu_sale_order"
+   },
+   "grupos": [
+    "dcasa_zona_ataque.group_za_persona",
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "listo en bodega",
+    "donde va el envio",
+    "entregado a mano",
+    "marcar entregado",
+    "el chofer no lo marco",
+    "con el chofer",
+    "en camino",
+    "estado del envio",
+    "validar salida",
+    "salida validada",
+    "mandar al chofer despues de validar"
+   ]
+  },
+  {
+   "id": "choferes-entregas-pendientes-dividida",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Ver las entregas pendientes y, al lado, cómo van con los choferes",
+   "logras": "En el Inicio tocas «Entregas pendientes» (por despachar o retirar). A la izquierda sale la lista de siempre para validar las salidas; a la derecha, un tablero chico con lo que ya pasó a los choferes: listo en bodega por mandar, mandado sin tomar, con el chofer, en camino, cliente no estaba, devuelto y entregado hoy, con cuántos hay y cuáles son. Tocas un pedido y se abre. «Ver tablero completo» (o tocar el título) abre Envíos › Tablero de entregas y «⤢ Ampliar» le da todo el ancho de la pantalla al tablero chico. El borde entre las dos partes se arrastra para darle más espacio a una u otra (doble clic lo deja como estaba) y el ancho se queda guardado en tu navegador. En el celular van una debajo de la otra.",
+   "nota": "El tablero de la derecha lo ven la Zona, Gerencia, administración y la jefatura de Inventario (las vendedoras de la tienda solo con su ajuste encendido); los demás ven solo la lista. Sin dinero, dirección ni teléfono.",
+   "destino": {
+    "menu": "dcasa_interfaz.menu_dcasa_inicio"
+   },
+   "grupos": [
+    "dcasa_zona_ataque.group_za_persona",
+    "dcasa_base.group_gerencia",
+    "base.group_system",
+    "stock.group_stock_manager"
+   ],
+   "palabras": [
+    "entregas pendientes",
+    "por despachar",
+    "por despachar o retirar",
+    "envios con los choferes",
+    "tablero chico",
+    "mover el borde",
+    "ancho del tablero",
+    "quien tomo el pedido"
+   ]
+  },
+  {
+   "id": "choferes-vendedoras-ven-envios",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Dejar que las vendedoras de la tienda vean y organicen los envíos",
+   "logras": "En Envíos › Ajustes de los choferes (o en Ajustes › Ventas) enciendes «Las vendedoras de tienda ven y organizan envíos». Con eso las vendedoras de la tienda también ven dónde va cada envío en la venta y en «Entregas pendientes», y pueden tocar «Mandar al chofer», como la Zona de Ataque. En esa misma ficha está «Validar la salida de bodega es Listo en bodega» (encendido).",
+   "nota": "Viene apagado: hoy esto es de la Zona de Ataque, Gerencia y administración. Lo cambian Gerencia y administración, y cada cambio queda anotado en la ficha con quién lo hizo.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "vendedoras ven envios",
+    "vendedoras mandan al chofer",
+    "permisos de envios",
+    "listo en bodega ajuste",
+    "organizar envios"
    ]
   },
   {
@@ -6535,7 +6797,7 @@
    "grupo": "Socios",
    "titulo": "Ligar el Google de un cliente que no tiene correo (código en persona)",
    "logras": "El cliente entra a Mi cuenta con su cuenta de Google y ve sus compras, sus facturas, sus direcciones, la entrega y sus puntos. Para ligar su Google a su ficha escribe su celular y le llega un código de 6 números al correo de su ficha. Si su ficha no tiene correo, abres su ficha, pestaña «Google», tocas «Vincular Google» y le das el código EN PERSONA: sale una sola vez en pantalla, vale 10 minutos y sirve una vez.",
-   "nota": "Antes de dárselo, mira que sea esa persona: con el código y su celular, quien tenga una cuenta de Google entra a esa ficha. Queda anotado en la ficha quién generó el código y, cuando el cliente liga su Google, cuándo y desde qué conexión. Si la ficha ya tenía otro Google, el código sirve para CAMBIARLO y el cliente confirma ese cambio en su pantalla. Gerencia puede «Quitar Google» desde la misma pestaña si el cliente perdió esa cuenta. Si está encendido «Solo Gerencia da acceso a la cuenta de un socio», solo Gerencia genera el código. Nunca se une una ficha con otra por este camino.",
+   "nota": "Antes de dárselo, mira que sea esa persona: con el código y su celular, quien tenga una cuenta de Google entra a esa ficha. Queda anotado en la ficha quién generó el código y, cuando el cliente liga su Google, cuándo y desde qué conexión. Si la ficha ya tenía otro Google, el código sirve para CAMBIARLO y el cliente confirma ese cambio en su pantalla. Gerencia puede «Quitar Google» desde la misma pestaña si el cliente perdió esa cuenta. Si está encendido «Solo Gerencia da acceso a la cuenta de un socio», solo Gerencia genera el código. Nunca se une una ficha con otra por este camino. Si la persona creó una cuenta nueva con Google («Soy nuevo») y después su celular ya estaba en otra ficha, Gerencia toca «Quitar Google» en la ficha nueva y tú le das el código en persona de la ficha de su celular: entra con Google, abre «¿Ya compraste antes? Une tus compras y tus puntos» y queda todo junto.",
    "destino": {
     "menu": "dcasa_socios.menu_dcasa_socios"
    },
@@ -6565,11 +6827,51 @@
     },
     {
      "destino": null,
-     "texto": "Díctale los 6 números que salen en pantalla: no vuelven a salir. El cliente entra a dcasapty.com/mi-cuenta, toca «Entrar con Google», elige «Ya soy cliente», escribe su celular y el código."
+     "texto": "Díctale los 6 números que salen en pantalla: no vuelven a salir. El cliente entra a dcasapty.com/mi-cuenta, toca «Entrar con Google», abre «¿Ya compraste antes? Une tus compras y tus puntos», escribe su celular y el código."
     },
     {
      "destino": null,
      "texto": "En la pestaña «Google» de la ficha queda anotado cuándo se ligó y desde dónde."
+    }
+   ]
+  },
+  {
+   "id": "compra-web-sin-cuenta",
+   "categoria": "clientes",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Socios",
+   "titulo": "Una compra de la tienda web sin cuenta con el celular de un cliente que ya existe",
+   "logras": "La persona compra en la tienda web sin cuenta aunque su celular o su correo ya estén en D'CASA (por ejemplo, porque escribió por WhatsApp). Lo que escribió queda en un contacto nuevo dentro de esa ficha, con el aviso azul «Compra web sin cuenta», y el pedido y la factura usan esos datos. En el pedido queda una nota que lo dice. Cuando compruebes que es la misma persona, abre ese contacto y toca «Es la misma persona»: pasa a ser una dirección más de su ficha y la compra sale en su Mi cuenta.",
+   "nota": "Antes de tocar «Es la misma persona», mira que sea ella (por ejemplo, por WhatsApp con ese celular): alguien pudo escribir mal su número. Los puntos de esa compra, cuando se paga, ya van a la ficha del celular. Quien compró sin cuenta no ve nada de la ficha (ni nombre, ni direcciones, ni puntos) y la ficha no cambia.",
+   "destino": {
+    "menu": "dcasa_socios.menu_dcasa_socios"
+   },
+   "palabras": [
+    "compra web sin cuenta",
+    "compro sin cuenta",
+    "celular ya registrado",
+    "ese celular ya esta registrado",
+    "es la misma persona",
+    "cliente de whatsapp compro en la web",
+    "contacto dentro de la ficha",
+    "no pudo comprar"
+   ],
+   "pasos": [
+    {
+     "destino": {
+      "menu": "dcasa_socios.menu_dcasa_socios"
+     },
+     "texto": "Busca la ficha del cliente por su celular y ábrela."
+    },
+    {
+     "destino": null,
+     "texto": "En «Contactos y direcciones» abre el contacto con el aviso «Compra web sin cuenta»."
+    },
+    {
+     "destino": null,
+     "texto": "Si comprobaste que es la misma persona, toca «Es la misma persona». Si no, déjalo así: la compra sigue a su nombre."
     }
    ]
   },

@@ -61,6 +61,7 @@ MINUTOS_PARA_CONFIRMAR_CAMBIO = 5
 SESSION_VIAJE = 'dcasa_google_viaje'        # state, nonce, verificador y a dónde volver
 SESSION_IDENTIDAD = 'dcasa_google_identidad'  # lo que Google dijo (sub, correo, nombre) mientras se liga
 SESSION_CELULAR = 'dcasa_google_celular'    # el celular que la persona escribió en el paso 1
+SESSION_UNIR = 'dcasa_google_unir'          # el usuario con sesión que une sus compras de antes (su id)
 SESSION_CAMBIO = 'dcasa_google_cambio'      # el pase para confirmar el cambio de Google
 
 PROPOSITOS = [('ligar', 'Ligar'), ('cambiar', 'Cambiar')]

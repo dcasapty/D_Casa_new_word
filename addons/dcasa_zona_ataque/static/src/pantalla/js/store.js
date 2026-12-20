@@ -1,5 +1,5 @@
 /**
- * El estado compartido de la pantalla de la Zona de Ataque: la cola, el filtro, el botón rojo, las cifras del día, el
+ * El estado compartido de la pantalla de la Zona de Ataque: la cola, los filtros, el botón rojo, las cifras del día, el
  * cliente abierto y el reloj que la mantiene al día. Es una clase simple (sin OWL): la pantalla la envuelve con
  * ``useState`` y la pasa a sus hijos por el entorno (``env.za``).
  *
@@ -7,13 +7,19 @@
  * llama, se muestra lo que contestó y se guarda en pantalla. Los errores del servidor vienen en español y se muestran
  * tal cual; nunca se borra lo que la persona escribió por un error.
  *
+ * Los filtros funcionan como en Conversaciones (pedido del dueño, 2026-12-19): cada uno se prende y se apaga con un toque,
+ * los prendidos se combinan y sin ninguno se ven TODOS los clientes. Todos abren en «Míos» (el dueño: «todos empiezan
+ * con los míos»); tocar «Míos» lo apaga y se ven todos. No se guardan por navegador (antes el último filtro quedaba
+ * puesto para quien usara después la misma computadora). Con «Míos» prendido, la lista avisa si hay clientes de otros
+ * esperando respuesta: nunca dice «todo al día» mientras alguien espera.
+ *
  * El reloj: cada 20 segundos (solo con la pestaña a la vista) se refresca la cola; si alguien contestó, avisa (una
  * notificación, un sonido corto si la persona lo dejó encendido y el número en el título de la pestaña). Cada minuto
  * (solo con la pestaña a la vista) da su latido para contar las horas conectada.
  */
 import { mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
 import { borradores, preferencia } from "./almacenamiento";
-import { CLAVES_DE_FILTRO } from "./formato";
+import { CLAVES_DE_FILTRO, FILTROS_AL_ABRIR } from "./formato";
 import { funcionesVisibles } from "./funciones";
 import { sonarAviso } from "./sonido";
 
@@ -55,7 +61,8 @@ export class ZaStore {
         this.casos = [];
         this.total = 0;
         this.hayMas = false;
-        this.filtro = null;
+        // Los filtros prendidos (claves de ``za_cola``, en el orden de ``FILTROS``); vacío = todos los clientes.
+        this.filtros = [...FILTROS_AL_ABRIR];
         // El buscador de la cola (nombre o últimos números del celular): vacío = la cola de siempre.
         this.busqueda = "";
         this.conteos = {};
@@ -81,6 +88,8 @@ export class ZaStore {
         this.seleccionadoId = null;
         // El caso cuya ficha debe abrirse con «Descartar» ya desplegado (el botón de la tarjeta de la lista).
         this.descartarAlAbrir = null;
+        // «🚚 Envío» pedido desde «Cerrar venta» (falta la ubicación exacta): ``{casoId, vez}``; el detalle lo abre.
+        this.herramientaPedida = null;
         this.pestana = "clientes";
         this.panel = null;
         this.tick = 0;
@@ -110,8 +119,17 @@ export class ZaStore {
         return this.funciones.filter((f) => f.lugar === lugar);
     }
 
+    /** Cuántos esperan respuesta en TODA la Zona (sin búsqueda ni filtros): la cifra roja de arriba y los avisos. */
     get respondieron() {
-        return this.conteos.respondieron || 0;
+        return this.encabezado.esperan ?? this.conteos.respondieron ?? 0;
+    }
+
+    get hayFiltros() {
+        return this.filtros.length > 0;
+    }
+
+    tieneFiltro(clave) {
+        return this.filtros.includes(clave);
     }
 
     get esGerencia() {
@@ -168,8 +186,9 @@ export class ZaStore {
     // ------------------------------------------------------------------
 
     async iniciar() {
-        const guardado = preferencia.leer("filtro");
-        this.filtro = CLAVES_DE_FILTRO.includes(guardado) ? guardado : null;
+        // El filtro que se guardaba por navegador (hasta el 2026-12-19) se borra; se abre siempre en «Míos».
+        preferencia.guardar("filtro", null);
+        this.filtros = [...FILTROS_AL_ABRIR];
         this.cargando = true;
         try {
             const [estado, cola] = await Promise.all([
@@ -250,7 +269,6 @@ export class ZaStore {
         this.casos = datos.casos;
         this.total = datos.total;
         this.hayMas = datos.hay_mas;
-        this.filtro = datos.filtro;
         this.conteos = datos.conteos || {};
         this.encabezado = datos.encabezado || this.encabezado || {};
         this.usuario = datos.usuario;
@@ -307,9 +325,9 @@ export class ZaStore {
         }
     }
 
-    /** Lo que se le pide a ``za_cola``: el filtro, la página y, si hay, lo que se buscó. */
+    /** Lo que se le pide a ``za_cola``: los filtros prendidos, la página y, si hay, lo que se buscó. */
     pedidoDeCola(pagina) {
-        const pedido = { filtro: this.filtro, ...pagina };
+        const pedido = { filtros: [...this.filtros], ...pagina };
         if (this.busqueda.trim()) {
             pedido.texto = this.busqueda.trim();
         }
@@ -327,13 +345,29 @@ export class ZaStore {
         await this.cargarCola();
     }
 
-    async elegirFiltro(clave) {
-        this.pestana = "clientes";
-        if (clave === this.filtro && !this.errorCola) {
+    /** Prende o apaga un filtro (tocar el que está prendido lo apaga, como en Conversaciones) y trae la cola otra vez. */
+    async alternarFiltro(clave) {
+        if (!CLAVES_DE_FILTRO.includes(clave)) {
             return;
         }
-        this.filtro = clave;
-        preferencia.guardar("filtro", clave);
+        this.pestana = "clientes";
+        const prendidos = new Set(this.filtros);
+        if (prendidos.has(clave)) {
+            prendidos.delete(clave);
+        } else {
+            prendidos.add(clave);
+        }
+        this.filtros = CLAVES_DE_FILTRO.filter((c) => prendidos.has(c));
+        await this.cargarCola();
+    }
+
+    /** «Quitar filtros»: todos los clientes otra vez. */
+    async quitarFiltros() {
+        this.pestana = "clientes";
+        if (!this.filtros.length && !this.errorCola) {
+            return;
+        }
+        this.filtros = [];
         await this.cargarCola();
     }
 
@@ -362,7 +396,7 @@ export class ZaStore {
         }
     }
 
-    /** Se pone al día sin molestar: mismo filtro, mismos clientes que ya se veían (sin pasar de lo que da el servidor). */
+    /** Se pone al día sin molestar: mismos filtros, mismos clientes que ya se veían (sin pasar de lo que da el servidor). */
     async refrescar() {
         if (this.refrescando || this.cargandoCola || this.cargando || this.error) {
             return;
