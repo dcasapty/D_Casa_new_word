@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- La etiqueta de venta en la Zona (js/etapa_venta.js): el menú de Conversaciones con la API de la Zona. -->
+    <t t-name="dcasa_zona_ataque.EtapaVenta">
+        <div class="o_za_etapa_venta" role="group" aria-label="Etiqueta de venta">
+            <p class="o_za_menu_rotulo">Etiqueta de venta</p>
+            <DcasaEtapaVenta etapa="etapa" opciones="za.etapasVenta.opciones" motivos="za.etapasVenta.motivos"
+                             poner.bind="poner" hayCompra="hayCompra" soloCadena="soloCadena" clase="'o_za_dcev'"/>
+        </div>
+    </t>
+</templates>

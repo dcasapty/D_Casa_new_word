@@ -13,7 +13,7 @@
             <t t-if="modo !== 'etiqueta' and hayAcciones">
                 <div class="o_dcd_acciones" role="group" aria-label="Marcar en qué quedó">
                     <button type="button" class="o_dcd_accion o_dcd_accion_perdido" t-att-aria-expanded="estado.abierto === 'perdido' ? 'true' : 'false'"
-                            t-att-disabled="estado.guardando" t-on-click="() => this.abrir('perdido')">❌ Perdido</button>
+                            t-att-disabled="estado.guardando" t-on-click="() => this.abrir('perdido')">❌ Perdió interés</button>
                     <button type="button" class="o_dcd_accion o_dcd_accion_volver" t-att-aria-expanded="estado.abierto === 'volver' ? 'true' : 'false'"
                             t-att-disabled="estado.guardando" t-on-click="() => this.abrir('volver')">⏰ Volver a escribir el…</button>
                     <button t-if="props.puedeMarcarCompro" type="button" class="o_dcd_accion o_dcd_accion_compro"
@@ -24,7 +24,7 @@
                 </div>
 
                 <div t-if="estado.abierto === 'perdido'" class="o_dcd_panel" role="group" aria-label="Por qué se perdió">
-                    <p class="o_dcd_pregunta">¿Por qué se perdió?</p>
+                    <p class="o_dcd_pregunta">¿Por qué perdió interés?</p>
                     <div class="o_dcd_motivos">
                         <button t-foreach="motivos" t-as="motivo" t-key="motivo.clave" type="button"
                                 t-attf-class="o_dcd_motivo #{estado.motivo === motivo.clave ? 'o_dcd_elegido' : ''}"
@@ -35,7 +35,7 @@
                            aria-label="Nota" t-model="estado.nota"/>
                     <div class="o_dcd_botones">
                         <button type="button" class="o_dcd_cancelar" t-on-click="cerrar">Cancelar</button>
-                        <button type="button" class="o_dcd_guardar" t-att-disabled="!puedeGuardar" t-on-click="() => this.guardar()">Marcar perdido</button>
+                        <button type="button" class="o_dcd_guardar" t-att-disabled="!puedeGuardar" t-on-click="() => this.guardar()">Marcar «Perdió interés»</button>
                     </div>
                 </div>
 

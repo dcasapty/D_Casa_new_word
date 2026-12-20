@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- La etiqueta de venta de una fila (js/etapa_venta.js): un rótulo de color con su ícono. -->
+    <t t-name="dcasa_conversaciones.EtapaChip">
+        <span t-if="e.clave" t-attf-class="o_dcev_chip o_dcev_#{e.tono} #{e.prioridad ? 'o_dcev_prioridad_badge' : ''}"
+              t-att-data-etapa="e.clave" t-att-title="'Etiqueta de venta: ' + e.nombre">
+            <span aria-hidden="true" t-esc="e.icono"/> <t t-esc="e.nombre"/>
+        </span>
+    </t>
+
+    <!-- El menú para ponerla: un toque por etiqueta. -->
+    <t t-name="dcasa_conversaciones.EtapaVenta">
+        <section t-attf-class="o_dcev #{props.clase or ''}" aria-label="Etiqueta de venta">
+            <p class="o_dcev_actual" role="status">
+                <t t-if="actual"><DcasaEtapaChip etapa="props.etapa"/><span t-if="quien" class="o_dcev_quien" t-esc="' · ' + quien"/></t>
+                <span t-else="" class="o_dcev_sin">Sin etiqueta todavía</span>
+            </p>
+            <div class="o_dcev_opciones" role="group" aria-label="Poner una etiqueta de venta">
+                <button t-foreach="opciones" t-as="o" t-key="o.clave" type="button"
+                        t-attf-class="o_dcev_opcion o_dcev_#{o.tono} #{actual === o.clave ? 'o_dcev_elegida' : ''}"
+                        t-att-data-etapa="o.clave" t-att-aria-pressed="actual === o.clave ? 'true' : 'false'"
+                        t-att-disabled="estado.guardando" t-on-click="() => this.elegir(o)">
+                    <span aria-hidden="true" t-esc="o.icono"/> <t t-esc="o.nombre"/>
+                </button>
+                <button t-if="actual" type="button" class="o_dcev_opcion o_dcev_quitar" t-att-disabled="estado.guardando"
+                        t-on-click="quitar">Quitar etiqueta</button>
+            </div>
+
+            <div t-if="estado.abierto === 'motivo'" class="o_dcev_panel" role="group" aria-label="Por qué perdió interés">
+                <p class="o_dcev_pregunta">¿Por qué perdió interés? (un toque y queda)</p>
+                <input type="text" class="o_dcev_nota" maxlength="300" placeholder="Nota (opcional): lo que dijo el cliente"
+                       aria-label="Nota" t-model="estado.nota"/>
+                <div class="o_dcev_motivos">
+                    <button t-foreach="props.motivos or []" t-as="m" t-key="m.clave" type="button" class="o_dcev_motivo"
+                            t-att-data-motivo="m.clave" t-att-disabled="estado.guardando" t-on-click="() => this.guardarMotivo(m.clave)"
+                            t-esc="m.nombre"/>
+                </div>
+                <button type="button" class="o_dcev_cancelar" t-on-click="cerrar">Cancelar</button>
+            </div>
+
+            <div t-if="estado.abierto === 'nota'" class="o_dcev_panel" role="group" aria-label="Nota de la compra">
+                <p class="o_dcev_pregunta">Solo si ya pagó y el sistema todavía no lo ve. ¿Cómo lo sabes?</p>
+                <input type="text" class="o_dcev_nota" maxlength="300" placeholder="Nota (obligatoria): por ejemplo «pagó en tienda»"
+                       aria-label="Nota (obligatoria)" t-model="estado.nota"/>
+                <div class="o_dcev_botones">
+                    <button type="button" class="o_dcev_cancelar" t-on-click="cerrar">Cancelar</button>
+                    <button type="button" class="o_dcev_guardar" t-att-disabled="estado.guardando or !estado.nota.trim()"
+                            t-on-click="guardarNota">Guardar</button>
+                </div>
+            </div>
+
+            <div t-if="estado.abierto === 'fecha'" class="o_dcev_panel" role="group" aria-label="Día del seguimiento">
+                <label class="o_dcev_pregunta">Quedó en «Seguimiento». ¿Le pones un día? (opcional: se esconde hasta ese día)
+                    <input type="date" class="o_dcev_fecha" t-model="estado.fecha"/>
+                </label>
+                <div class="o_dcev_botones">
+                    <button type="button" class="o_dcev_cancelar" t-on-click="cerrar">Sin día</button>
+                    <button type="button" class="o_dcev_guardar" t-att-disabled="estado.guardando or !estado.fecha"
+                            t-on-click="guardarFecha">Guardar el día</button>
+                </div>
+            </div>
+            <p t-if="props.ayuda" class="o_dcev_ayuda"><i class="fa fa-info-circle" aria-hidden="true"/> <t t-esc="props.ayuda"/></p>
+        </section>
+    </t>
+</templates>

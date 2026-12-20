@@ -40,6 +40,15 @@
                         <t t-foreach="filtrosEnMas" t-as="f" t-key="f.clave">
                             <t t-call="dcasa_zona_ataque.Chip"/>
                         </t>
+                        <!-- La etiqueta de venta (la misma de Conversaciones): una a la vez; tocar la prendida la apaga. -->
+                        <p class="o_za_menu_rotulo">Etiqueta de venta</p>
+                        <button t-foreach="etapasDelMenu" t-as="o" t-key="o.clave" type="button" class="o_za_chip_etapa"
+                                t-att-class="{ o_activa: za.etapaVenta === o.clave }" t-att-data-etapa="o.clave"
+                                t-att-aria-pressed="za.etapaVenta === o.clave ? 'true' : 'false'" t-on-click="() => this.elegirEtapa(o.clave)">
+                            <i class="fa o_za_chip_marca" t-att-class="za.etapaVenta === o.clave ? 'fa-check-square' : 'fa-square-o'" aria-hidden="true"/>
+                            <span class="o_za_chip_nombre"><span aria-hidden="true" t-esc="o.icono"/> <t t-esc="o.nombre"/></span>
+                            <span class="o_za_cuenta" t-esc="o.cuenta"/>
+                        </button>
                         <button t-if="za.hayFiltros" type="button" class="o_za_enlace o_za_quitar_filtros" t-on-click="quitarFiltros">
                             Quitar filtros
                         </button>
@@ -165,6 +174,7 @@
                 </span>
 
                 <span class="o_za_porque">
+                    <DcasaEtapaChip t-if="caso.etapa_venta and caso.etapa_venta.clave" etapa="caso.etapa_venta"/>
                     <span class="o_za_porque_motivo" t-esc="caso.motivo_ingreso_nombre"/><t t-if="valor"> · <span class="o_za_valor" t-esc="valor"/></t>
                 </span>
 

@@ -1,0 +1,49 @@
+// La etiqueta de venta en la Zona (js/etapa_venta.js; los colores de cada etiqueta, con su noche, son los de
+// Conversaciones: dcasa_conversaciones/static/src/scss/etapa_venta.scss).
+.o_za {
+    .o_za_menu_rotulo {
+        margin: 6px 0 2px;
+        font-size: .72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: var(--za-tinta-3, #566178);
+    }
+    .o_za_etapa_venta {
+        padding: 6px 8px;
+        border-top: 1px solid var(--za-linea, #DCE2EC);
+        max-width: 360px;
+    }
+    .o_za_porque .o_dcev_chip { margin-right: 4px; vertical-align: 1px; }
+    // Las etiquetas dentro de «Más filtros»: como los filtros del menú (no son ``.o_za_chip``: esos son los filtros
+    // de la cola y las pruebas los cuentan).
+    .o_za_menu_filtros .o_za_chip_etapa {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+        min-height: 36px;
+        border: 1px solid transparent;
+        border-radius: var(--za-radio-chico);
+        padding: 2px 10px;
+        background: transparent;
+        color: var(--za-tinta);
+        font-size: 0.82rem;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        .o_za_chip_nombre { flex: 1 1 auto; text-align: left; }
+        .o_za_cuenta { color: var(--za-tinta-2); font-size: 0.78rem; }
+        .o_za_chip_marca { color: var(--za-tinta-2); }
+        &:hover { background: var(--za-azul-suave); }
+        &:focus-visible { outline: 2px solid var(--za-azul); outline-offset: 1px; }
+        &.o_activa { background: var(--za-azul-100); color: var(--za-marino); font-weight: 600;
+                     .o_za_chip_marca, .o_za_cuenta { color: var(--za-azul); } }
+    }
+}
+
+// En el celular (la pantalla angosta): 44 px para tocar, como los demás filtros del menú.
+.o_za.o_estrecha {
+    .o_za_menu_filtros .o_za_chip_etapa { min-height: 44px; }
+    .o_za_etapa_venta { max-width: none; }
+}

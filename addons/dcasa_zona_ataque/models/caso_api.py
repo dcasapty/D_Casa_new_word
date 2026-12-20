@@ -55,10 +55,12 @@ from psycopg2.errors import LockNotAvailable
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
+from odoo.addons.dcasa_conversaciones.models import etapa_venta_reglas as EV
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel import MAX_RESPUESTA
 from odoo.exceptions import AccessError, UserError
+from odoo.fields import Domain
 
 from . import reglas as R
 from .ajustes import es_agente, es_gerencia, es_persona
@@ -83,7 +85,7 @@ MAX_CASOS_EN_LA_COLA = 3000
 # columnas del caso solo se trae para las filas de la página.
 CAMPOS_DE_LA_COLA = ('abierto', 'etapa', 'motivo_ingreso', 'persona_id', 'reclamado_por', 'reclamado_hasta',
                      'espera_persona', 'pasado_en', 'partner_id', 'lead_id', 'conversacion_id',
-                     'conversacion_oficial_id')
+                     'conversacion_oficial_id', 'etapa_venta')
 LIMITE_HILO = 100
 LIMITE_HILO_POR_DEFECTO = 50
 MAX_NOTA = 300
@@ -326,7 +328,25 @@ class ZaCasoApi(models.Model):
         return [clave for clave in R.FILTROS_DE_LA_COLA if clave in filtros and clave != 'todos']
 
     @api.model
-    def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0, texto=None, filtros=None):
+    def _za_dominio_de_la_cola(self):
+        """PUNTO DE EXTENSIÓN. Los casos que ve la cola (``etapa_venta.py`` suma los que compraron y siguen en la
+        Zona hasta «Completado» y saca los de «Completado» y «Perdió interés»)."""
+        return [('abierto', '=', True)]
+
+    @api.private
+    def _za_escribio_en(self):
+        """Cuándo escribió el cliente por última vez DESPUÉS de entrar a la Zona (por el QR o por el oficial), o
+        ``False`` si no ha escrito. Con eso el caso sube al bloque de arriba de la cola y ahí se queda."""
+        self.ensure_one()
+        caso = self.sudo()
+        momentos = [m for m in (caso.conversacion_id.ultimo_mensaje_cliente,
+                                caso.conversacion_oficial_id.ultimo_mensaje_cliente) if m]
+        ultimo = max(momentos) if momentos else False
+        return ultimo if ultimo and caso.pasado_en and ultimo > caso.pasado_en else False
+
+    @api.model
+    def za_cola(self, filtro=None, limite=LIMITE_COLA_POR_DEFECTO, offset=0, texto=None, filtros=None,
+                etapa_venta=None):
         """La cola priorizada de la Zona (ver el contrato arriba). Con ``texto`` (el buscador de la pantalla, pedido del
         dueño del 2026-12-18) solo los casos cuyo cliente coincide por nombre (sin tildes) o por los últimos números
         del celular, los que más se parecen primero; los filtros y sus conteos valen dentro de lo encontrado."""
@@ -350,7 +370,11 @@ class ZaCasoApi(models.Model):
         activos = self._za_filtros_pedidos(filtro, filtros)
         # Solo las columnas con que se filtra y se ordena: el resto (que solo pinta la página) se trae para las filas de
         # la página, no para los miles de casos.
-        dominio = [('abierto', '=', True)] + ([('id', 'in', list(rangos))] if rangos is not None else [])
+        if etapa_venta is not None and etapa_venta != 'sin' and not EV.es_valida(etapa_venta):
+            raise UserError(self.env._('Esa etiqueta de venta no existe.'))
+        dominio = Domain(self._za_dominio_de_la_cola())
+        if rangos is not None:
+            dominio &= Domain('id', 'in', list(rangos))
         abiertos = self.sudo().search_fetch(dominio, CAMPOS_DE_LA_COLA, limit=MAX_CASOS_EN_LA_COLA)
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
@@ -380,9 +404,18 @@ class ZaCasoApi(models.Model):
         }
         # Los filtros prendidos se combinan con Y (como en Conversaciones); cada conteo es lo que quedaría si se prende
         # ese filtro ADEMÁS de los que ya están (el de uno ya prendido es el total).
-        filtrados = abiertos
-        for clave in activos:
-            filtrados = filtrados.filtered(por_filtro[clave])
+        def con_filtros(casos):
+            for clave in activos:
+                casos = casos.filtered(por_filtro[clave])
+            return casos
+        filtrados = con_filtros(abiertos)
+        # Cuántos hay de cada etiqueta de venta con los filtros de arriba (el menú de etiquetas los muestra).
+        conteos_etapa = {}
+        for caso in filtrados:
+            conteos_etapa[caso.etapa_venta or 'sin'] = conteos_etapa.get(caso.etapa_venta or 'sin', 0) + 1
+        if etapa_venta:
+            abiertos = abiertos.filtered(lambda c: (c.etapa_venta or 'sin') == etapa_venta)
+            filtrados = con_filtros(abiertos)
         conteos = {nombre: len(filtrados.filtered(funcion)) for nombre, funcion in por_filtro.items()}
         # La cifra de arriba («N esperan respuesta») no cambia con el buscador ni con los filtros.
         if rangos is None:
@@ -390,9 +423,18 @@ class ZaCasoApi(models.Model):
         else:
             esperan = len(self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA,
                                                    limit=MAX_CASOS_EN_LA_COLA).filtered('espera_respuesta'))
-        elegidos = filtrados.sorted(
-            key=lambda c: ((rangos or {}).get(c.id, 0), not c.espera_respuesta, ya_escrito(c), -puntos[c.id],
-                           c.pasado_en or ahora, c.id))
+        # El orden del dueño (2026-12-20, «Super CRM de ventas»): arriba quienes escribieron desde que entraron a la
+        # Zona, el que escribió más reciente primero; dentro, primero los que todavía esperan respuesta. Se quedan
+        # arriba aunque ya se les contestó, hasta que salen con «Completado» o «Perdió interés». Después, los que
+        # compraron y esperan su entrega van al final; los demás, por prioridad como siempre.
+        escribio = {c.id: c._za_escribio_en() for c in filtrados}
+
+        def orden(c):
+            momento = escribio[c.id]
+            return ((rangos or {}).get(c.id, 0), not momento, not c.espera_respuesta,
+                    -momento.timestamp() if momento else 0, not c.abierto, ya_escrito(c), -puntos[c.id],
+                    c.pasado_en or ahora, c.id)
+        elegidos = filtrados.sorted(key=orden)
         pagina = elegidos[offset:offset + limite]
         memoria = {}   # lo que se pregunta del cliente (equipo, ya compró) se pregunta una vez para la página
         contacto = self._za_contacto_de(pagina, memoria)
@@ -408,6 +450,11 @@ class ZaCasoApi(models.Model):
             'filtros': activos,
             'texto': texto.strip() if rangos is not None else '',
             'conteos': conteos,
+            'etapa_venta': etapa_venta or None,
+            'conteos_etapa': conteos_etapa,
+            'etapas_venta': {'opciones': EV.opciones(agente=self._za_solo_agente(usuario)),
+                             'motivos': [{'clave': clave, 'nombre': nombre} for clave, nombre in R.MOTIVOS_DE_PERDIDA],
+                             'ayuda': EV.AYUDA},
             'encabezado': {'esperan': esperan},
             'estado': {'pausada': ajustes.pausada, 'pausada_por': ajustes.pausada_por.name or '',
                        'pausada_en': _iso(ajustes.pausada_en), 'pausada_motivo': ajustes.pausada_motivo or '',

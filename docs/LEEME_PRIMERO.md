@@ -130,6 +130,17 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-20: la etiqueta de venta («Super CRM de ventas») — rama `claude/etiquetas-venta` (NO desplegada, sin PR)
+
+- **Qué hace:** las 11 etiquetas del dueño (Atendido · Compró · Espera envío · Ya tiene su pedido · Seguimiento ·
+  Completado · Perdió interés · Irá a la tienda · Pensativo · A punto de pagar · No responde), las mismas en la Zona y
+  en Conversaciones (espejo en los dos sentidos), con un toque en la ficha, de color en la fila y como filtro. La
+  vendedora ve «En la Zona · persona». Compró / Espera envío / Ya tiene su pedido / Completado / No responde salen
+  solas. Un caso solo sale de la Zona con «Completado» o «Perdió interés» (los que compraron quedan al final hasta
+  terminar). Orden de la cola: quien escribió arriba, el más reciente primero, y ahí se queda. «Perdido» pasa a llamarse
+  «Perdió interés». Detalle: [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) (sección del 2026-12-20).
+- **Falta:** capturas al dueño (`docs/capturas/etiquetas_venta_*.png`) y su «sí» (es un cambio de diseño), CI y staging.
+
 ### 2026-12-19: comprar sin freno y entrar con Google sin código — rama `claude/compra-sin-freno` (NO desplegada, sin PR)
 
 - **El caso:** en staging, quien compraba sin cuenta con un celular que ya tenía ficha (casi todo cliente de WhatsApp)

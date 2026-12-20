@@ -21,7 +21,7 @@ export const MOTIVOS_DE_PERDIDA = [
     { clave: "otro", nombre: "Otro" },
 ];
 
-export const AYUDA_DEL_DESENLACE = "¿Ya compró? No hagas nada, se cierra solo · ¿No quiere? Toca ⋯ › Perdido";
+export const AYUDA_DEL_DESENLACE = "¿Ya compró? No hagas nada, se cierra solo · ¿No quiere? Toca ⋯ › Perdió interés";
 
 /** «AAAA-MM-DD» de dentro de ``dias`` días (en la hora del navegador). */
 export function diaDentroDe(dias) {

@@ -83,6 +83,8 @@ export const FILTROS_VACIOS = () => ({
     // «En qué quedó» (models/desenlace.py): compro · perdido · volver · sin. Vacío = la lista de siempre (sin las que
     // quedaron para «Volver a escribir» un día que todavía no llega).
     desenlace: "",
+    // La etiqueta de venta (models/etapa_venta.py): una de las once o «sin». Vacío = todas.
+    etapa_venta: "",
     busqueda: "",
 });
 
@@ -100,6 +102,7 @@ export class Almacen {
         this.limites = { adjuntos: 5, bytes: 10 * 1024 * 1024, respuesta: 4000, nota: 1000, nota_para_el_bot: 500, pausa_minutos: 120 };
         this.canales = [];
         this.etiquetas = [];
+        this.etapasVenta = { opciones: [], motivos: [], ayuda: "" };
         this.rapidas = [];
         this.equipo = [];
         // Lista
@@ -240,6 +243,7 @@ export class Almacen {
                 equipo: datos.equipo,
                 reparto: datos.reparto,
                 resumenActivo: !!datos.resumen_ia,
+                etapasVenta: datos.etapas_venta || { opciones: [], motivos: [], ayuda: "" },
             });
             // Se abre en «Mías» (decisión del dueño, 2026-12-19: «ambas en Mías», igual que la Zona). Tocar «Mías» otra
             // vez o «Quitar filtros» muestra todas. Interruptor: parámetro ``dcasa_conversaciones.abrir_en_mias``.
@@ -945,7 +949,7 @@ export class Almacen {
 
     get filtrosActivos() {
         const f = this.filtros;
-        return [f.canal, f.estado, f.etiqueta_id, f.asignada_a_mi, f.sin_leer, f.con_oportunidad, f.desenlace].filter(Boolean).length;
+        return [f.canal, f.estado, f.etiqueta_id, f.asignada_a_mi, f.sin_leer, f.con_oportunidad, f.desenlace, f.etapa_venta].filter(Boolean).length;
     }
 
     _filtrosParaElServidor() {
@@ -962,6 +966,9 @@ export class Almacen {
         }
         if (f.desenlace) {
             limpio.desenlace = f.desenlace;
+        }
+        if (f.etapa_venta) {
+            limpio.etapa_venta = f.etapa_venta;
         }
         for (const clave of ["asignada_a_mi", "sin_leer", "con_oportunidad"]) {
             if (f[clave]) {
@@ -1408,6 +1415,16 @@ export class Almacen {
             exito: accion === "volver" ? "Listo: vuelve a la lista ese día (o antes, si el cliente escribe)." : "Listo.",
         });
         if (r && accion === "volver") {
+            this.cargarLista();
+        }
+        return !!r;
+    }
+
+    /** La etiqueta de venta con un toque (models/etapa_venta.py). Devuelve verdadero si se guardó. «Seguimiento» con día
+     * o «Perdió interés» la sacan de la lista de siempre: se recarga. */
+    async ponerEtapaVenta(clave, { motivo = null, fecha = null, nota = null } = {}) {
+        const r = await this._hacer("poner_etapa_venta", [this.seleccionadaId, clave, motivo, fecha, nota], { exito: "Listo." });
+        if (r && (fecha || this.filtros.etapa_venta)) {
             this.cargarLista();
         }
         return !!r;

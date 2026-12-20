@@ -66,6 +66,11 @@ export class ZaStore {
         // El buscador de la cola (nombre o últimos números del celular): vacío = la cola de siempre.
         this.busqueda = "";
         this.conteos = {};
+        // La etiqueta de venta (models/etapa_venta.py): la que se filtra (vacío = todas), cuántos hay de cada una y el
+        // menú (las once, con lo que pide cada una, y los motivos de «Perdió interés»).
+        this.etapaVenta = "";
+        this.conteosEtapa = {};
+        this.etapasVenta = { opciones: [], motivos: [], ayuda: "" };
         // Las cifras del encabezado (rediseño de Hillary): ventanas que cierran hoy y lo cotizado hoy.
         this.encabezado = {};
         this.usuario = null;
@@ -125,7 +130,7 @@ export class ZaStore {
     }
 
     get hayFiltros() {
-        return this.filtros.length > 0;
+        return this.filtros.length > 0 || !!this.etapaVenta;
     }
 
     tieneFiltro(clave) {
@@ -270,6 +275,10 @@ export class ZaStore {
         this.total = datos.total;
         this.hayMas = datos.hay_mas;
         this.conteos = datos.conteos || {};
+        this.conteosEtapa = datos.conteos_etapa || {};
+        if (datos.etapas_venta) {
+            this.etapasVenta = datos.etapas_venta;
+        }
         this.encabezado = datos.encabezado || this.encabezado || {};
         this.usuario = datos.usuario;
         this.estado = { ...this.estado, ...datos.estado };
@@ -328,6 +337,9 @@ export class ZaStore {
     /** Lo que se le pide a ``za_cola``: los filtros prendidos, la página y, si hay, lo que se buscó. */
     pedidoDeCola(pagina) {
         const pedido = { filtros: [...this.filtros], ...pagina };
+        if (this.etapaVenta) {
+            pedido.etapa_venta = this.etapaVenta;
+        }
         if (this.busqueda.trim()) {
             pedido.texto = this.busqueda.trim();
         }
@@ -361,13 +373,21 @@ export class ZaStore {
         await this.cargarCola();
     }
 
+    /** Filtra por una etiqueta de venta (tocar la que está prendida la apaga) y trae la cola otra vez. */
+    async elegirEtapaVenta(clave) {
+        this.pestana = "clientes";
+        this.etapaVenta = this.etapaVenta === clave ? "" : clave;
+        await this.cargarCola();
+    }
+
     /** «Quitar filtros»: todos los clientes otra vez. */
     async quitarFiltros() {
         this.pestana = "clientes";
-        if (!this.filtros.length && !this.errorCola) {
+        if (!this.filtros.length && !this.etapaVenta && !this.errorCola) {
             return;
         }
         this.filtros = [];
+        this.etapaVenta = "";
         await this.cargarCola();
     }
 

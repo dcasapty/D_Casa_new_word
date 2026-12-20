@@ -51,6 +51,7 @@ Armado el 2026-10-16 a partir de `docs/`, los commits y los registros de GitHub 
 15. **Al quitar o cambiar algo visible, `grep` de su texto en TODAS las pruebas del módulo y suite completa del módulo antes del informe** (la entrega grande falló por una prueba vieja que pedía lo que el dueño había quitado),
    y las pruebas de navegador, que el CI omite, se corren en local con Chrome. Los detalles, en «Lo que enseñaron las entregas del 10 y 11 de diciembre» (al final).
 16. **Los *worktrees* de los agentes pesan lo que pesa el repositorio (unos 1.1 GB cada uno): se borran al terminar cada tanda.** El 2026-12-11 el disco de la sesión se quedó con 545 MB libres por 38 copias.
+17. **Una etiqueta que viven dos pantallas se guarda en los dos lados y el espejo no rebota** (etiqueta de venta, 2026-12-20): todas las vías escriben por `_etapa_venta_poner` / `_za_etapa_venta_poner`, que solo tocan lo que cambia y marcan el contexto (`dcasa_za_etapa_desde_caso` / `_desde_chat`) para no volver al origen. Lo automático solo avanza la cadena de la compra; nunca pisa lo que puso una persona. Y `HttpCase.authenticate` BORRA la sesión anterior: para capturas con dos usuarios, `self.session = None` antes del segundo.
 
 ---
 
