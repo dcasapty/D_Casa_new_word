@@ -269,6 +269,29 @@ class TestVentasPorPeriodo(VentasCommon):
         self.assertIsNone(self.tablero.with_user(self.vendedora).obtener_datos().get('cotizaciones_en_linea'),
                           'La vendedora ve «Mis cotizaciones», no los paneles de la tienda')
 
+    def test_en_linea_van_primero_las_recientes_y_con_datos_completos(self):
+        """Pedido del dueño (2026-12-20): en «Chatbot, web y Zona» arriba las más recientes y, entre ellas, las del
+        cliente con más datos (cédula, correo, dirección, teléfono). La lista de la tienda no cambia."""
+        sitio = self.env['website'].search([], limit=1) or self.env['website'].create({'name': 'D\'CASA prueba'})
+        Order = self.env['sale.order'].sudo()
+        Partner = self.env['res.partner'].sudo()
+        incompleto = Partner.create({'name': 'Cliente Sin Datos'})
+        completo = Partner.create({'name': 'Cliente Con Datos', 'vat': '8-123-456', 'email': 'c@example.com',
+                                   'street': 'Calle 1, casa 2', 'phone': '+507 6000-0001'})
+
+        def web(cliente, dias):
+            orden = Order.create({'partner_id': cliente.id, 'website_id': sitio.id,
+                                  'order_line': [Command.create({'product_id': self.cama.id, 'product_uom_qty': 1})]})
+            orden.date_order = fields.Datetime.now() - timedelta(days=dias)
+            return orden
+        vieja = web(incompleto, 40)
+        nueva_sin_datos = web(incompleto, 0)
+        nueva_con_datos = web(completo, 1)
+        datos = self.tablero.with_user(self.gerencia).obtener_datos()
+        filas = [f['id'] for f in datos['cotizaciones_en_linea']['filas']]
+        self.assertEqual(filas[:2], [nueva_con_datos.id, nueva_sin_datos.id])
+        self.assertNotIn(vieja.id, filas[:2])
+
     def test_la_lista_pone_primero_la_cotizacion_mas_antigua(self):
         vieja = self.pedido(confirmar=False, producto=self.cama)
         vieja.date_order = vieja.date_order - timedelta(days=9)
