@@ -74,9 +74,19 @@ class TestCatalogoDePlantillas(JuanCase):
             'plantillas_oficiales_activas', 'plantillas_precio_usd', 'plantillas_tope_mensual_usd',
             'plantillas_ventas_minimas'])
         self.assertFalse(valores['plantillas_oficiales_activas'], 'apagado de fábrica')
-        self.assertEqual(valores['plantillas_tope_mensual_usd'], 75.0)
+        self.assertEqual(valores['plantillas_tope_mensual_usd'], 3000.0)   # decisión del dueño, 2026-12-20
         self.assertEqual(valores['plantillas_ventas_minimas'], 3)
-        self.assertEqual(valores['plantillas_precio_usd'], 0.085, 'el estimado, editable')
+        self.assertEqual(valores['plantillas_precio_usd'], 0.13, 'el estimado, editable (lo que facturó Meta)')
+
+    def test_el_ajuste_del_20dic_solo_cambia_los_valores_viejos_de_fabrica(self):
+        ajustes = self.env['dcasa.juan.ajustes'].obtener()
+        ajustes.write({'plantillas_precio_usd': 0.085, 'plantillas_tope_mensual_usd': 75.0})
+        self.env['dcasa.juan.ajustes']._dcasa_precio_y_tope_20dic()
+        self.assertEqual((ajustes.plantillas_precio_usd, ajustes.plantillas_tope_mensual_usd), (0.13, 3000.0))
+        ajustes.write({'plantillas_precio_usd': 0.2, 'plantillas_tope_mensual_usd': 500.0})
+        self.env['dcasa.juan.ajustes']._dcasa_precio_y_tope_20dic()
+        self.assertEqual((ajustes.plantillas_precio_usd, ajustes.plantillas_tope_mensual_usd), (0.2, 500.0),
+                         'lo que Gerencia cambió a mano no se toca')
 
     def test_el_gasto_del_mes_no_es_una_columna_guardada(self):
         campos = self.env['dcasa.juan.ajustes']._fields

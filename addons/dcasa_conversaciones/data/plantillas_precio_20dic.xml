@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 2026-12-20: precio real de la plantilla de Meta (US$0.13) y tope del mes US$3,000 (decisión del dueño). Corre en
+         cada actualización, pero solo cambia los ajustes que siguen con los valores de fábrica viejos. -->
+    <function model="dcasa.juan.ajustes" name="_dcasa_precio_y_tope_20dic"/>
+</odoo>

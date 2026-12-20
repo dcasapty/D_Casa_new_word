@@ -52,6 +52,7 @@ Contrato completo: docs/JUAN.md. Guía para la dueña: docs/JUAN_ODOO.md.
         'data/conocimiento_data.xml',
         'data/etiquetas_data.xml',
         'data/plantilla_meta_data.xml',
+        'data/plantillas_precio_20dic.xml',
         'views/ajustes_views.xml',
         'views/ajustes_qr_caida_views.xml',
         'views/ajustes_ritmo_qr_views.xml',
