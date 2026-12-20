@@ -195,7 +195,7 @@ return true;
 })()
 """
 
-# Los colores de verdad que el navegador pinta (día y noche): el hueso o el azul medianoche de fondo, las tarjetas
+# Los colores de verdad que el navegador pinta (día y noche): el hueso o el gris de Odoo de fondo, las tarjetas
 # blancas (o un tono más claras que el fondo) de borde fino y 16 px, el azul de marca solo en el botón primario, el rojo
 # sobrio en «Desactivar», Anton en el título y los números con cifras alineadas.
 MARCA = """
@@ -259,8 +259,8 @@ return true;
 COLORES = {
     'dia': {'FONDO': 'rgb(246, 245, 242)', 'SUPERFICIE': 'rgb(255, 255, 255)', 'RELLENO': 'rgb(19, 64, 177)',
             'MAL': 'rgb(166, 27, 27)'},
-    'noche': {'FONDO': 'rgb(19, 26, 42)', 'SUPERFICIE': 'rgb(27, 35, 54)', 'RELLENO': 'rgb(58, 99, 207)',
-              'MAL': 'rgb(255, 157, 150)'},
+    'noche': {'FONDO': 'rgb(31, 34, 38)', 'SUPERFICIE': 'rgb(42, 46, 51)', 'RELLENO': 'rgb(58, 99, 207)',
+              'MAL': 'rgb(255, 143, 135)'},
 }
 
 

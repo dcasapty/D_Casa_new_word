@@ -267,10 +267,11 @@ class TestModoOscuroServidor(HttpCase):
                          'dcasa_interfaz/static/src/oscuro/ (relleno: var(--dc-relleno) con var(--dc-en-relleno)):\n'
                          + '\n'.join(malos[:40]))
 
-    def test_de_noche_el_amarillo_va_sobre_marino_no_sobre_gris(self):
-        """Regla de marca: el amarillo solo va sobre azul o azul marino (de día, el blanco no lo toca; de noche, tampoco
-        el gris). Las insignias que de día eran amarillas sobre una cabeza azul pasan, de noche, a letra amarilla sobre
-        marino (``oscuro/solo_sobre_azul.dark.scss``). Se mira el CSS ya compilado: la última regla de cada selector."""
+    def test_de_noche_el_amarillo_va_sobre_el_azul_de_la_marca_no_sobre_gris(self):
+        """Regla de marca: el amarillo solo va sobre azul (de día, el blanco no lo toca; de noche, tampoco el gris).
+        Las insignias que de día eran amarillas sobre una cabeza azul pasan, de noche, a letra amarilla sobre una
+        pastilla del azul de la marca (``oscuro/solo_sobre_azul.dark.scss``), no sobre azul marino: el dueño
+        (2026-12-20) no quiere azul oscuro de noche. Se mira el CSS ya compilado: la última regla de cada selector."""
         de_noche = self.hojas({'color_scheme': 'dark'})
         css = re.sub(r'/\*.*?\*/', '', self.url_open(next(e for e in de_noche if 'assets_web_dark' in e)).text,
                      flags=re.S)
@@ -287,7 +288,8 @@ class TestModoOscuroServidor(HttpCase):
         for selector in insignias:
             self.assertIn(selector, ultima, f'{selector}: ya no tiene regla en la hoja oscura')
             cuerpo = re.sub(r'\s+', ' ', ultima[selector])
-            self.assertRegex(cuerpo, r'background: #1A2440', f'{selector}: de noche va sobre marino, no sobre amarillo')
+            self.assertRegex(cuerpo, r'(?i)background: #1340B1',
+                             f'{selector}: de noche va sobre el azul de la marca, no sobre amarillo ni marino')
             self.assertIn('color: var(--dc-amarillo)', cuerpo, selector)
 
     def test_la_red_de_los_pares_atrapa_un_relleno_sin_version_de_noche(self):

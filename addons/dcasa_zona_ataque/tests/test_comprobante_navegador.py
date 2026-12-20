@@ -491,15 +491,15 @@ class TestLaBandejaEnElCelular(BandejaCase):
 @tagged('post_install', '-at_install')
 class TestLaBandejaDeNoche(BandejaCase):
 
-    def test_de_noche_es_azul_medianoche_y_se_lee_con_contraste_AA(self):
+    def test_de_noche_es_el_gris_de_odoo_y_se_lee_con_contraste_AA(self):
         comprobantes = self.sembrar_bandeja(MUESTRAS_CORTAS)
         yaneth = comprobantes['Yaneth Cedeño']
         self.navegar(BANDEJA + """
             sinErrores();
             const fondo = getComputedStyle(document.querySelector('.o_za_cmp_kanban .o_kanban_renderer')).backgroundColor;
-            if (fondo !== 'rgb(19, 26, 42)') { throw new Error('El fondo de noche no es el medianoche: ' + fondo); }
+            if (fondo !== 'rgb(31, 34, 38)') { throw new Error('El fondo de noche no es el gris de Odoo: ' + fondo); }
             const tarjeta = getComputedStyle(document.querySelector('.o_za_cmp_card')).backgroundColor;
-            if (tarjeta !== 'rgb(27, 35, 54)') { throw new Error('La tarjeta de noche no es un tono más claro: ' + tarjeta); }
+            if (tarjeta !== 'rgb(42, 46, 51)') { throw new Error('La tarjeta de noche no es un tono más claro: ' + tarjeta); }
             leible(LEIBLES_BANDEJA);
             revisarMarca('.o_za_cmp_kanban');
             sinScrollDeLado('la bandeja');
@@ -507,7 +507,7 @@ class TestLaBandejaDeNoche(BandejaCase):
         self.navegar(COMPROBANTE + """
             sinErrores();
             const tarjeta = getComputedStyle(document.querySelector('.o_za_cmp_tarjeta')).backgroundColor;
-            if (tarjeta !== 'rgb(27, 35, 54)') { throw new Error('La tarjeta de noche no es la esperada: ' + tarjeta); }
+            if (tarjeta !== 'rgb(42, 46, 51)') { throw new Error('La tarjeta de noche no es la esperada: ' + tarjeta); }
             leible(LEIBLES_COMPROBANTE);
             revisarMarca('.o_za_cmp_form');
         """, cookies={'color_scheme': 'dark'}, ruta=f'{RUTA}/{yaneth.id}')

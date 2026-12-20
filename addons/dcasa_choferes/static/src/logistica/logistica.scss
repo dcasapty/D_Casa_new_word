@@ -94,11 +94,16 @@
 }
 
 // --- Inicio › «Entregas pendientes» partido en dos ---------------------------------------------------------------------
+// UN SOLO fondo para las dos mitades (el dueño, 2026-12-20: «al lado está la lista de un color y al otro de otro color y
+// debería haber un solo color de fondo, uniformidad sobre todo»): el de la lista de Odoo (`$o-view-background-color`:
+// blanco de día, el gris de las listas y del CRM de noche, porque esta hoja se compila otra vez con la paleta oscura). Lo
+// que separa es solo la raya fina del borde que se arrastra.
 .o_dc_entregas_dividida {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 12px var(--dc-logis-panel, 440px);
     align-items: stretch;
     min-height: 100%;
+    background: $o-view-background-color;
 
     .o_dc_entregas_izq {
         min-width: 0;
@@ -107,8 +112,7 @@
 
     .o_dc_entregas_der {
         min-width: 0;
-        border-left: 1px solid var(--za-linea, #E4E8F0);
-        background: var(--za-fondo, #F6F5F2);
+        background: $o-view-background-color;
     }
 
     // «⤢ Ampliar»: el tablero ocupa todo el ancho (la lista se esconde hasta «Volver a la lista»).
@@ -117,9 +121,6 @@
 
         .o_dc_entregas_izq, .o_dc_entregas_separador {
             display: none;
-        }
-        .o_dc_entregas_der {
-            border-left: 0;
         }
     }
 
@@ -130,7 +131,6 @@
             display: none;
         }
         .o_dc_entregas_der {
-            border-left: 0;
             border-top: 1px solid var(--za-linea, #E4E8F0);
         }
     }
@@ -148,11 +148,12 @@
         top: 0;
         bottom: 0;
         left: 5px;
-        width: 2px;
+        width: 1px;
         background: var(--za-linea, #E4E8F0);
         transition: background var(--za-trans, 180ms);
     }
     &:hover::after, &:focus-visible::after, &.o_arrastrando::after {
+        width: 2px;
         background: var(--za-azul, #1340B1);
     }
 }
