@@ -48,7 +48,7 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
             // El fondo y las superficies son los de Conversaciones (los `--dc-*`), no el hueso.
             igual(fondo('.o_za'), token('--dc-niebla'), 'El fondo de la Zona');
             igual(fondo('.o_za_col_cola'), token('--dc-blanco'), 'La lista');
-            igual(fondo('.o_za_encabezado'), token('--dc-blanco'), 'El encabezado');
+            igual(fondo('.o_za_col_cola > .o_za_barra'), token('--dc-blanco'), 'La fila de pestañas');
             // Lo elegido: el azul de relleno con letra blanca (de noche el «navy» se volvía casi blanco con letra blanca).
             const relleno = token('--dc-relleno', 'var(--dc-azul-600)');
             igual(fondo('.o_za_pestana.o_activa'), relleno, 'La pestaña elegida');
@@ -58,10 +58,10 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
             igual(getComputedStyle(chip).backgroundColor, token('--dc-blanco'), 'El filtro elegido');
             igual(getComputedStyle(chip.querySelector('.o_za_cuenta')).color, token('--dc-azul-600'), 'El número del filtro elegido');
             leible([['.o_za_pestana', 4.5], ['.o_za_atajo span', 4.5], ['.o_za_chip', 4.5], ['.o_za_chip_mas', 4.5],
-                    ['.o_za_seccion_titulo span', 4.5], ['.o_za_boton_rojo span', 4.5],
-                    ['.o_za_cifra', 4.5], ['.o_za_tarjeta .o_za_cliente', 4.5], ['.o_za_porque', 4.5]]);
+                    ['.o_za_seccion_titulo span', 4.5],
+                    ['.o_za_tarjeta .o_za_cliente', 4.5], ['.o_za_porque', 4.5]]);
             // Sin títulos en Anton ni Oswald: la letra del panel (Inter), como Conversaciones.
-            for (const sel of ['.o_za_encabezado h1', '.o_za_seccion_titulo']) {
+            for (const sel of ['.o_za_pestana', '.o_za_seccion_titulo']) {
                 const letra = getComputedStyle(document.querySelector(sel)).fontFamily;
                 if (/Anton|Oswald/.test(letra)) { throw new Error(sel + ' sigue en ' + letra); }
             }

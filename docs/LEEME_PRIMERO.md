@@ -130,6 +130,23 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-20: la Zona tan cómoda como Conversaciones (centro y derecha; NO desplegado desde esta rama)
+
+- **Pedido del dueño (quinta vez, muy molesto):** «el chat es muy minúsculo», «mucho ruido visual» en el centro y la derecha,
+  «no quiero nada repetido», las fotos se descargaban, la barra del oficial plegaba el chat. La izquierda (lista y filtros) le
+  gusta y no se tocó. Dijo que no se espere su visto bueno y que salga a producción lo antes posible.
+- **Qué cambió** (detalle y tabla de medidas en [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md), última sección): sin encabezado, cifras,
+  «Nuevo cliente», «Ráfaga» ni «Pausar» en la pantalla (pausar: solo Ajustes de la Zona); cabecera del cliente de una línea con
+  la etiqueta de venta a un toque; chat siempre abierto y a todo el alto; fotos en el visor de Conversaciones; el 👤 abre la
+  ficha en un panel a la derecha que se arrastra, se cierra y se recuerda; cotización en la ventana de Conversaciones; «🔗 Enlace
+  de pago» como botón propio; en el celular una línea para escribir y las herramientas en la hoja del «+»; «celular» es menos de
+  768 px y la laptop con zoom usa una tira de iniciales en vez de perder la lista.
+- **Medidas** (lista de mensajes): 1440 × 900 de 413 a 693 px; 1366 × 768 con zoom 150 % de 20 a 305 px; celular 390 × 844 de
+  261 a 620 px. Hay pruebas de navegador que las exigen (`test_zona20_navegador.py`).
+- **Capturas:** `docs/capturas/zona20_antes_*.png` y `zona20_despues_*.png` (1440, 390 y 1366 × 768 con zoom 150 %, día y noche).
+- **Qué sigue:** unir con la rama de la entrega, CI y producción (de noche). El servidor del enlace de pago
+  (`models/enlace_pago.py`, `cierre_api.py`) lo lleva otra rama: aquí solo cambió la pantalla.
+
 ### 2026-12-20: modo oscuro con el gris de Odoo en todo, sin azul marino (NO desplegado, sin PR)
 
 - **Pedido del dueño:** «el color azul oscuro lo detesto, es el gris, de forma nativa… que todo tenga una misma estética,

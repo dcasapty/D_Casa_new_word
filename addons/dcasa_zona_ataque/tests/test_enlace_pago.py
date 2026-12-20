@@ -19,7 +19,6 @@ from ..models.enlace_pago import cedula_valida
 from .common import AHORA
 from .test_cierre_comun import CierreCase
 from .test_envio_ubicacion import EntregaCase
-from .test_pantalla_funciones_navegador import FuncionesCase
 
 
 @tagged('post_install', '-at_install')
@@ -467,52 +466,5 @@ class TestEnlaceSinSesion(HttpCase):
         self.assertNotIn(self.cliente.name, respuesta.text)
 
 
-@tagged('post_install', '-at_install')
-class TestEnlaceEnElNavegador(FuncionesCase):
-    """El botón «Enlace de pago» de «Cerrar venta»: dice qué falta o da el enlace para copiar o mandar."""
-
-    def test_sin_datos_completos_dice_que_falta(self):
-        caso = self.caso_con_chat('Rosa Enlace')
-        # A domicilio (dicho): también pide la dirección.
-        self.cotizada(caso).sudo().write({'carrier_id': False, 'dcasa_za_a_domicilio': True})
-        self.js("""
-            await abrirCierre('Rosa Enlace');
-            await clic('.o_za_cv_enlace_boton');
-            const faltan = await esperar(() => document.querySelector('.o_za_cv_enlace_faltan'), 'lo que falta');
-            for (const frase of ['Falta la cédula del cliente', 'Falta la dirección exacta']) {
-                if (!texto(faltan).includes(frase)) {
-                    throw new Error('Falta decir: ' + frase + ' · ' + texto(faltan));
-                }
-            }
-            if (!faltan.querySelector('.o_za_cv_enlace_completar')) { throw new Error('Falta «Completar los datos»'); }
-            if (document.querySelector('.o_za_cv_enlace_url')) { throw new Error('Sin datos no hay enlace'); }
-            sinErrores();
-        """)
-
-    def test_con_datos_completos_da_el_enlace_y_lo_manda(self):
-        caso = self.caso_con_chat('Rosa Completa')
-        caso.partner_id.sudo().write({'vat': '8-321-654', 'street': 'Calle 3, Barriada Guadalupe',
-                                      'street2': 'Casa 7, portón verde', 'city': 'La Chorrera'})
-        orden = self.cotizada(caso)
-        retiro = self.Caso._za_metodo_retiro()   # envío o retiro obligatorio (2026-12-19)
-        if retiro:
-            orden.sudo().carrier_id = retiro
-        self.js("""
-            await abrirCierre('Rosa Completa');
-            await clic('.o_za_cv_enlace_boton');
-            const url = await esperar(() => document.querySelector('.o_za_cv_enlace_url'), 'el enlace');
-            if (!url.value.includes('access_token=') || !url.value.includes('allow_payment=yes')) {
-                throw new Error('Enlace: ' + url.value);
-            }
-            if (!texto(document.querySelector('.o_za_cv_enlace_listo')).includes('sin iniciar sesión')) {
-                throw new Error('Falta decir que paga sin iniciar sesión');
-            }
-            await clic('.o_za_cv_enlace_enviar');
-            await esperar(() => texto(document.querySelector('.o_za_cv')).includes('Enlace de pago mandado al cliente'),
-                'el aviso de enviado');
-            sinErrores();
-        """)
-        orden.invalidate_recordset()
-        self.assertTrue(orden._has_to_be_paid())
-        self.assertTrue(any('allow_payment=yes' in (envio or {}).get('texto', '') for envio in self.envios_al_worker()))
-
+# El botón «Enlace de pago» en el navegador: ``test_zona20_navegador.TestLaComodidadDelChat`` (desde el 2026-12-20 es un
+# botón propio de la caja del chat, no una parte de «Cerrar venta»).

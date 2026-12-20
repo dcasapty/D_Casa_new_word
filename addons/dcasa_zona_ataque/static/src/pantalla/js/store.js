@@ -95,6 +95,13 @@ export class ZaStore {
         this.descartarAlAbrir = null;
         // «🚚 Envío» pedido desde «Cerrar venta» (falta la ubicación exacta): ``{casoId, vez}``; el detalle lo abre.
         this.herramientaPedida = null;
+        // El «atrás» del teléfono: cuántas cosas tiene abiertas el cliente encima del chat (la ficha, una ventana, las
+        // fotos) y el pedido de cerrar la de más arriba (lo atiende ``ZaDetalle``).
+        this.capasDelCliente = 0;
+        // ¿Tiene el cliente abierto su panel de la derecha? y ¿la lista está reducida a una tira de iniciales?
+        this.ladoAbierto = false;
+        this.listaCompacta = false;
+        this.cerrarCapaPedida = 0;
         this.pestana = "clientes";
         this.panel = null;
         this.tick = 0;
