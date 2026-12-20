@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- La Zona le escribe a alguien fuera de la cola (2026-12-20): en su propia vista para no tocar las demás. -->
+    <record id="vista_za_ajustes_form_fuera_de_cola" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.fuera.de.cola</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='dias_atras_maximo']" position="after">
+                <field name="abrir_caso_fuera_de_cola"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

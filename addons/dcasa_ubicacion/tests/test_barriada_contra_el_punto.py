@@ -228,8 +228,9 @@ class TestBarriadaContraElPunto(CotizarComoJuan):
         self.assertEqual(zona['lugar'], self.villa)
         texto = enlace._texto_para_la_cliente(zona)
         self.assertNotIn('¿Te lo sumamos', texto, 'ese envío ya estaba sumado: no se le vuelve a preguntar')
-        self.assertIn('Ya quedó para el chofer', texto)
-        self.assertIn('Ya quedó para el chofer', self.lo_que_escribio_juan())
+        self.assertIn('El envío ya está sumado en tu cotización', texto)
+        self.assertNotIn('para el chofer', texto, 'una cotización sin pagar no se le promete al chofer')
+        self.assertIn('El envío ya está sumado en tu cotización', self.lo_que_escribio_juan())
 
     def test_el_enlace_de_la_venta_confirmada_no_habla_del_costo_ni_pasa_a_una_persona(self):
         """Segunda revisión (3): el enlace del aviso al confirmar (o de «Sale hoy») con el punto en otro lugar: lo

@@ -1940,3 +1940,32 @@ y 1366 × 768 con zoom 125 % y 150 %; ≥ 540 px a 390 × 844, ≥ 440 px a 360 
 envío); la entrada normal para cotizar es ahora la ventana. La persona de la Zona ya no pausa desde la pantalla (lo pidió el
 dueño): pausa Gerencia en Ajustes.
 
+
+## La Zona le escribe a alguien fuera de la cola: se abre el caso (2026-12-20, decisión de la dueña)
+
+Caso real: Belkys Nazareth (cotización S03283, de Juan) la siguió Hillary varios días desde Conversaciones, pero no
+tenía caso en la Zona: su venta no habría contado («la Zona lo consiguió por su cuenta», la dueña).
+
+`models/caso_por_su_cuenta.py`: cuando un mensaje de una **persona o un agente de la Zona** SALE de verdad
+(`dcasa.mensaje.write` con `estado_envio = 'enviado'`, saliente, `autor = 'vendedora'`, con su usuario) por el **QR o
+por el WhatsApp oficial** —desde la pantalla de la Zona o desde Conversaciones— y su cliente (la ficha del chat; sin
+ficha, la del celular) **no tiene un caso abierto**, se abre uno en ese momento:
+
+* `origen = 'propio'`, `motivo_ingreso = 'propio'`, `ingreso_por = 'persona'` → la atribución lo cuenta como
+  `por_su_cuenta`, con las reglas de siempre (mensaje antes del pago, 30 días);
+* `persona_id` = quien escribió (si fue un agente, la persona por turno);
+* ligado al chat por donde salió (QR → `conversacion_id`; oficial → `conversacion_oficial_id`);
+* `pasado_en` = **un segundo antes del mensaje**, para que ese mismo mensaje ya cuente (`ts >= pasado_en`);
+* en el libro, el ingreso «La Zona le escribió fuera de la cola: se abrió el caso.», y en la ruta «La Zona lo consiguió
+  por su cuenta».
+
+**No se abre** para: lo que escribe Juan o una vendedora que no es de la Zona (ni Gerencia), «No contactar», alguien del
+equipo, una ficha archivada, ni quien **ya pasó por la Zona y no ha vuelto a escribir desde que se cerró su caso** (la
+misma regla con la que Sofía no lo vuelve a pasar; lo que la Zona le escriba por los chats de ese caso viejo ya cuenta en
+él). Si el cliente **ya tiene un caso abierto**, se usa ese (no se duplica ni cambia su origen); si a ese caso le faltaba
+el chat por donde la Zona escribió, se le liga para que el mensaje cuente. No se exige lo de «Registrar cliente propio»
+(sin cotización abierta con otra vendedora): la dueña lo pidió así justo por el caso de una cotización de Juan.
+
+Interruptor: **CRM › Zona de Ataque › Ajustes › «A quién pasa Sofía» › «Abrir el caso cuando la Zona le escribe a
+alguien fuera de la cola»** (`abrir_caso_fuera_de_cola`, solo Gerencia, **encendido de fábrica**). Nunca frena ni hace
+fallar el mensaje: corre en un savepoint y, si algo falla, queda en el registro. Pruebas: `test_caso_fuera_de_cola.py`.
