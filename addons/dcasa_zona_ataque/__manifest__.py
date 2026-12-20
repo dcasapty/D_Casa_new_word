@@ -58,6 +58,8 @@ salida);
         'views/telegram_bot_zona_views.xml',
         # Envío o retiro obligatorio (2026-12-19): sus interruptores en Ajustes de la Zona.
         'views/ajustes_entrega_views.xml',
+        # La Zona le escribe a alguien fuera de la cola (2026-12-20): «Abrir el caso…», encendido de fábrica.
+        'views/ajustes_fuera_de_cola_views.xml',
     ],
     'assets': {
         'web.assets_backend': [
