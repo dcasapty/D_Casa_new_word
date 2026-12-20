@@ -14,8 +14,9 @@
                     <div class="text-muted" colspan="2">Antes de cobrar, cada venta dice cómo se entrega: «Retira en la
                         tienda», en una sucursal de Ferguson, o a domicilio con su zona, el precio del envío y la
                         ubicación exacta del cliente (la zona sola no basta para el chofer). En la Zona viene encendido:
-                        sin eso no se manda el comprobante a Caja ni sale el enlace de pago. Ventas y Juan vienen
-                        apagados; al encenderlos, sus ventas no se confirman sin eso. Un pago en línea nunca se frena.</div>
+                        sin eso no se manda el comprobante a Caja; el enlace de pago solo pide decir si es envío o retiro
+                        (no depende del envío). Ventas y Juan vienen apagados; al encenderlos, sus ventas no se
+                        confirman sin eso. Un pago en línea nunca se frena.</div>
                 </group>
             </xpath>
         </field>

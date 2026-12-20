@@ -289,7 +289,9 @@ class TestEnviarPago(PagosCase):
         for como in ('tarjeta', 'yappy'):
             with self.assertRaises(UserError) as error:
                 self.za.za_enviar_pago(caso.id, orden.id, como)
-            self.assertIn('Usa el sitio web o los abonos', str(error.exception), como)
+            # Ya no manda a «los abonos» (2026-12-20): el enlace cobra el total con lo que esté encendido.
+            self.assertIn('usa «Enlace de pago»', str(error.exception), como)
+            self.assertNotIn('abono', str(error.exception).lower(), como)
             self.assertNotIn('transferencia', str(error.exception).lower(), como)
 
     def test_si_la_guardia_le_quita_la_cuenta_o_el_enlace_no_se_manda_a_medias(self):

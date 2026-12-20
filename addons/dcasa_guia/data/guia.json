@@ -4974,7 +4974,7 @@
    "categoria": "vender",
    "grupo": "Ajustes",
    "titulo": "Exigir que cada venta diga cómo se entrega (envío o retiro obligatorio)",
-   "logras": "Antes de mandar el comprobante a Caja o de sacar el enlace de pago, la venta de la Zona tiene que decir cómo se entrega: «Retira en la tienda», «Sucursal de Ferguson» o a domicilio con su zona, el precio del envío y la ubicación exacta del cliente (la zona sola no basta). Si falta algo, «Cerrar venta» lo dice en palabras sencillas y, si falta la ubicación, trae el botón «📍 Ubicación y envío». En CRM › Configuración › Zona de Ataque › Ajustes, en «Envío o retiro obligatorio», Gerencia lo enciende o lo apaga para la Zona, para las vendedoras de tienda y para las cotizaciones de Juan.",
+   "logras": "Antes de mandar el comprobante a Caja, la venta de la Zona tiene que decir cómo se entrega: «Retira en la tienda», «Sucursal de Ferguson» o a domicilio con su zona, el precio del envío y la ubicación exacta del cliente (la zona sola no basta). El enlace de pago no depende del envío: solo pregunta si es envío o retiro. Si falta algo, «Cerrar venta» lo dice en palabras sencillas y, si falta la ubicación, trae el botón «📍 Ubicación y envío». En CRM › Configuración › Zona de Ataque › Ajustes, en «Envío o retiro obligatorio», Gerencia lo enciende o lo apaga para la Zona, para las vendedoras de tienda y para las cotizaciones de Juan.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_ajustes"
    },

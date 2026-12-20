@@ -19,9 +19,11 @@ clic, reintento del MCP) no sale dos veces. Los errores son ``UserError`` o ``Ac
   ``abono`` (la regla del primer abono que ya rige). No inventa montos: si una forma no está habilitada en esta
   instalación, el error lo dice. D'CASA ya no recibe transferencias (decisión del 2026-12-09): ``transferencia`` se
   rechaza con ese motivo y nunca salen datos bancarios.
-* ``za_enlace_de_pago(caso_id, orden_id)`` (en ``enlace_pago.py``) — el enlace para que el cliente pague el TOTAL
-  en línea sin iniciar sesión, solo con sus datos completos (nombre y apellidos, cédula, correo, dirección exacta y
-  celular); si falta algo, la lista de lo que falta. ``web``, ``tarjeta`` y ``yappy`` mandan ese mismo enlace.
+* ``za_enlace_de_pago(caso_id, orden_id, entrega=None, enviar=False)`` (en ``enlace_pago.py``) — el enlace para que
+  el cliente pague el TOTAL en línea sin iniciar sesión, solo con sus datos completos (nombre y apellidos, cédula,
+  correo, dirección exacta y celular); si falta algo, la lista de lo que falta y no sale nada. No depende del envío:
+  solo pregunta si es envío o retiro (``entrega``). ``enviar=True`` lo manda de una vez. ``web``, ``tarjeta`` y
+  ``yappy`` mandan ese mismo enlace; ``abono`` es otra cosa (un texto, nunca por descarte).
 * ``za_enviar_factura(caso_id, factura_id)`` — la factura publicada del cliente en PDF por el QR (la misma puerta que
   ya usan las vendedoras).
 * ``za_enviar_comprobante_a_caja(caso_id, mensaje_id, orden_id, forma=None)`` — el comprobante que mandó el cliente a
@@ -352,21 +354,23 @@ class ZaCasoCierre(models.Model):
         if como == 'tarjeta':
             if not self._za_proveedor_en_linea('tilopay'):
                 raise UserError(self.env._(
-                    'El pago con tarjeta por enlace (Tilopay) no está habilitado todavía en esta instalación. Usa el '
-                    'sitio web o los abonos, o pídele a Gerencia que lo encienda.'))
+                    'El pago con tarjeta por enlace (Tilopay) no está habilitado todavía en esta instalación. No se '
+                    'mandó nada: usa «Enlace de pago» (cobra el total con lo que esté encendido) o pídele a Gerencia '
+                    'que lo encienda.'))
             enlace = self._za_enlace_listo(orden)
             return self.env._('Para pagar con tarjeta entra aquí, es seguro: %(enlace)s', enlace=enlace), [enlace]
         if como == 'yappy':
             if not self._za_proveedor_en_linea('yappy'):
                 raise UserError(self.env._(
                     'El pago con Yappy por enlace no está habilitado todavía en esta instalación (el número de Yappy '
-                    'de la tienda no está guardado en el sistema). Usa el sitio web o los abonos, o pídele a Gerencia '
-                    'que lo encienda.'))
+                    'de la tienda no está guardado en el sistema). No se mandó nada: usa «Enlace de pago» (cobra el '
+                    'total con lo que esté encendido) o pídele a Gerencia que lo encienda.'))
             enlace = self._za_enlace_listo(orden)
             return self.env._('Para pagar con Yappy entra aquí: %(enlace)s', enlace=enlace), [enlace]
         if como != 'abono':   # nada cae en el abono por descarte (p. ej. la transferencia, que ya no se ofrece)
             raise UserError(self.env._('«como» es una de estas formas de pago: %s.', ', '.join(FORMAS_DE_PAGO)))
-        # abono: la regla del primer abono que ya rige (la mitad del total, ver dcasa_invoice)
+        # abono: la regla del primer abono que ya rige (la mitad del total, ver dcasa_invoice). Es un TEXTO, sin
+        # enlace, y solo sale si la persona lo pidió con «abono»: ninguna otra forma cae aquí cuando le falta algo.
         minimo = orden.currency_id.round(orden.amount_total * ANTICIPO_MINIMO)
         return self.env._(
             'Si prefieres, puedes pagar tu pedido %(numero)s en abonos: el primer abono es de al menos la mitad del '
@@ -405,7 +409,11 @@ class ZaCasoCierre(models.Model):
                 caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),
                 self.env._('Le mandó cómo pagar %(orden)s (%(como)s) por el QR.', orden=orden.name, como=como), usuario,
                 datos={'orden_id': orden.id, 'como': como})
-        return {**resultado, 'orden': self._za_orden_como_dict(orden), 'como': como}
+        # ``tipo`` dice qué salió de verdad, para que la pantalla no llame «enlace» a la regla de los abonos.
+        es_abono = como == 'abono'
+        return {**resultado, 'orden': self._za_orden_como_dict(orden), 'como': como,
+                'tipo': 'abono' if es_abono else 'enlace_total', 'enlace': None if es_abono else esencial[0],
+                'total': round(orden.amount_total, 2)}
 
     # ------------------------------------------------------------------
     # La factura por el QR

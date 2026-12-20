@@ -1485,9 +1485,78 @@ sesión». En **Cerrar venta › Mandar al cliente** hay un botón **«Enlace de
   un pago (de Caja o de la pasarela). Lo sacan la persona de la Zona y Gerencia; un agente de IA no lo llama por la API
   directa (sí manda el enlace con `enviar_pago_por_qr`, que pasa por las mismas revisiones).
 - **«Pagar en el sitio», «Tarjeta» y «Yappy»** de «Cómo pagar» mandan **este mismo enlace** (con las mismas revisiones de
-  datos); «Abonos» no cambia. «Enviar al cliente» del panel usa ese mismo camino, con todos los frenos del chat.
+  datos); «Abonos» es otra cosa: un mensaje con la regla del primer abono, sin enlace (ver el apartado del 2026-12-20). «Enviar al cliente» del panel usa ese mismo camino, con todos los frenos del chat.
 - **Por confirmar en staging:** la página real de Tilopay (en las pruebas no hay claves; se probó que la ventana de pago se
   abre sin sesión con las formas de pago publicadas).
+
+### El enlace ya no depende del envío y nunca es un abono (2026-12-20)
+
+El dueño: «creo que no funcionó lo de los links de pago. Tal vez porque no puse una ubicación, pero sí envió un abono» y
+«no entiendo por qué el link de pago está relacionado con el envío. Debería ser un botón más… si la cotización está
+hecha antes».
+
+**Qué pasaba (causa).** No había un cambio automático de enlace a abono en el servidor; era un embudo:
+
+1. El enlace salía frenado por «Envío o retiro obligatorio»: `_za_datos_que_faltan` sumaba a lo que falta la frase de
+   `_dcasa_falta_entrega('zona')`, y una venta a domicilio sin el punto del mapa (`sin_punto`) o sin la zona y el precio
+   (`sin_envio`) no daba enlace. «Pagar en el sitio», «Tarjeta» y «Yappy» mandan ese mismo enlace (`_za_enlace_listo`),
+   así que los tres fallaban igual.
+2. La cuarta forma, «Abonos» (`za_enviar_pago(..., 'abono')`), no revisa nada de eso: es un texto con la regla del
+   primer abono (la mitad del total), sin enlace. Era el único botón de «Cómo pagar» que mandaba algo.
+3. Los errores de «Tarjeta» y «Yappy» apagados decían «Usa el sitio web o los abonos».
+
+Resultado: quien quería mandar el enlace terminaba mandando el mensaje del abono. La página de pago en sí siempre cobró
+el total (`prepayment_percent = 1.0` en esa cotización; Tilopay y Yappy además rechazan un monto que no sea el total).
+
+**Cómo queda** (`models/enlace_pago.py`, `models/cierre_api.py`; pruebas `TestElEnlaceNoDependeDelEnvio` y
+`TestElEnlaceNuncaEsUnAbono` en `tests/test_enlace_pago.py`):
+
+- **Los cinco datos siguen** (nombre y apellidos, cédula, correo, dirección exacta y celular; con retiro en la tienda la
+  dirección no se pide). Lo que falta se dice cosa por cosa y **no se manda nada**.
+- **Del envío, solo una pregunta:** si es envío o retiro. Con «Envío o retiro obligatorio» de la Zona encendido y una
+  cotización que no lo dice, en la lista sale «Falta decir si es envío o retiro: …» (`falta_entrega` verdadero) y se
+  contesta con un toque llamando otra vez con `entrega='retiro'` (lo mismo que «Retira en la tienda»: método de retiro y
+  sin línea de envío) o `entrega='domicilio'` (marca `sale.order.dcasa_za_a_domicilio`; no hace falta método de entrega,
+  zona, precio del envío ni punto del mapa). Una cotización que ya tiene su envío o su retiro no pregunta nada.
+- **Lo del envío que falte va en `avisos`, sin frenar:** «El enlace cobra $X: el envío a domicilio NO va incluido…» y
+  «Todavía no está la ubicación exacta del cliente…». El enlace cobra el total de la cotización **tal como está**: un
+  envío que no se sumó no se cobra.
+- **El comprobante a Caja no cambió:** sigue pidiendo retiro, Ferguson o a domicilio con zona, precio y punto
+  (`za_enviar_comprobante_a_caja`). Ojo: un pedido pagado por el enlace queda confirmado aunque le falte el punto del
+  mapa; por eso el aviso.
+- **Siempre el total, nunca un abono:** al sacar el enlace se pone el 100 % en ESA cotización aunque la empresa o la
+  cotización trajeran un anticipo, y se comprueba (`_has_to_be_paid` y `_get_prepayment_required_amount` = total); si no
+  cuadra, error y no sale nada. Ninguna forma cae en «abono» por descarte, y los errores ya no mandan a «los abonos».
+  «Abonos» sigue existiendo como mensaje aparte y solo sale si se pide.
+
+**La respuesta de `za_enlace_de_pago(caso_id, orden_id, entrega=None, enviar=False)`** (siempre las mismas llaves):
+
+| Llave | Qué es |
+|---|---|
+| `listo` | `true`: hay enlace. `false`: falta algo (mirar `faltan`) |
+| `faltan` | lista de frases en español, una por cada cosa que falta (`[]` si está listo) |
+| `enlace` | el enlace completo, o `null` si no está listo |
+| `total` | lo que cobra el enlace (el total de la cotización, con ITBMS y con el envío si lo tiene) |
+| `orden` | la venta como en el resto de la pantalla (`id`, `numero`, `total`, `estado`, `vence`, …) |
+| `partner_id` | la ficha del cliente (para «Completar los datos») |
+| `entrega` | `retiro`, `ferguson`, `domicilio` o `''` (falta decirlo) |
+| `retiro` | `true` si retira en la tienda (no se pide la dirección) |
+| `falta_entrega` | `true`: falta contestar «¿envío o retiro?» → llamar con `entrega='retiro'` o `'domicilio'` |
+| `avisos` | frases que conviene mostrar y no frenan |
+| `cobra` | siempre `'total'` |
+| `enviado`, `programado`, `programado_para`, `ya_estaba` | solo cambian con `enviar=True` (ver abajo) |
+
+Con `enviar=True` y todo completo, además se lo manda al cliente por el chat del caso (el mismo camino y los mismos
+frenos de `za_enviar_pago(..., 'web')`): un botón, una llamada. Si falta algo, responde igual que sin `enviar` y no sale
+nada. Los frenos del chat (pausa, turno, «No contactar», guardia de salida) y una venta pagada, cancelada o vencida
+siguen saliendo como error (`UserError`), no como `listo: false`.
+
+`za_enviar_pago` devuelve además `tipo` (`enlace_total` o `abono`), `enlace` (o `null` en el abono) y `total`, para que
+la pantalla diga qué salió de verdad.
+
+**Límite conocido:** el enlace de una venta YA confirmada lleva `payment_amount=<total de ese momento>` (así lo pide
+Odoo); si después se le cambian las líneas, hay que sacar el enlace otra vez. El de una cotización siempre cobra el total
+del momento en que el cliente lo abre.
 
 ## La ficha y la caja del boceto de Hillary (2026-12-19, rama `claude/za-p0-detalle`)
 
@@ -1706,8 +1775,8 @@ zona… ese punto exacto deberíamos poderlo convertir en la dirección o en la 
 - **Interruptores** en CRM › Configuración › Zona de Ataque › Ajustes › «Envío o retiro obligatorio»:
   `envio_obligatorio_zona` (**encendido** de fábrica), `envio_obligatorio_ventas` y `envio_obligatorio_juan`
   (**apagados**; el dueño: «el día de mañana vamos a habilitarle todo esto a las vendedoras»).
-- **Dónde frena:** en la Zona, las dos puertas por donde su venta se confirma y se factura: **el comprobante a Caja**
-  (`za_enviar_comprobante_a_caja`) y **el enlace de pago** (`za_enlace_de_pago`, sale en la lista de lo que falta). Ventas
+- **Dónde frena:** en la Zona, **el comprobante a Caja** (`za_enviar_comprobante_a_caja`). **El enlace de pago** ya no
+  depende del envío (2026-12-20): solo pregunta si es envío o retiro y avisa, sin frenar, de lo que falte. Ventas
   y Juan (encendidos): `sale.order.action_confirm` de una venta de origen «Vendedora» o «Chatbot».
 - **Nunca frena:** un pedido con un pago en marcha o hecho (la pasarela confirma después de cobrar), las compras de la
   tienda web (tienen su paso de entrega, `dcasa_ubicacion/models/flete.py`) ni, como en #169, nada si no existe un método

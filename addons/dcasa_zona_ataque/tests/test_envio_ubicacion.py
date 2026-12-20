@@ -3,9 +3,10 @@
 El caso real (S04143): entrega directa a domicilio en La Chorrera (ni Ferguson ni Uno Express). La zona sola no basta:
 el chofer necesita el punto exacto que la clienta compartió.
 
-* Con el interruptor de la Zona encendido (de fábrica), el comprobante no va a Caja ni sale el enlace de pago sin decir
-  cómo se entrega; apagado, no se exige. A domicilio hace falta la zona, el precio del envío Y la ubicación exacta;
-  «Retira en la tienda» y «Sucursal de Ferguson» pasan.
+* Con el interruptor de la Zona encendido (de fábrica), el comprobante no va a Caja sin decir cómo se entrega;
+  apagado, no se exige. A domicilio hace falta la zona, el precio del envío Y la ubicación exacta; «Retira en la
+  tienda» y «Sucursal de Ferguson» pasan. El enlace de pago ya no depende del envío (2026-12-20): solo pregunta si es
+  envío o retiro (``test_enlace_pago.py``).
 * Ventas y Juan vienen apagados; encendidos, sus ventas no se confirman sin decir cómo se entregan (un pago en marcha
   nunca se frena).
 * «Calcular con su ubicación» da el MISMO envío que Juan para ese punto; «Agregar a la cotización» lo suma y pone esa
@@ -105,11 +106,11 @@ class TestEnvioORetiroObligatorio(EntregaCase):
         entrega = self.Caso._za_entrega_como_dict(orden)
         self.assertEqual((entrega['opcion'], entrega['falta']), ('domicilio', 'sin_punto'))
         self.assertIn('ubicación exacta', entrega['mensaje'])
-        # El enlace de pago tampoco sale (lo dice con lo que falta).
+        # El enlace de pago ya no depende del envío (el dueño, 2026-12-20): sale, y avisa del punto sin frenar.
         self.completar_datos(partner)
         enlace = self.za.za_enlace_de_pago(caso.id, orden.id)
-        self.assertFalse(enlace['listo'])
-        self.assertTrue(any('ubicación exacta' in falta for falta in enlace['faltan']), enlace['faltan'])
+        self.assertTrue(enlace['listo'], enlace['faltan'])
+        self.assertTrue(any('ubicación exacta' in aviso for aviso in enlace['avisos']), enlace['avisos'])
         mensaje = self.listo_para_caja(caso, orden)
         with self.assertRaisesRegex(UserError, 'falta la ubicación exacta'):
             self.za.za_enviar_comprobante_a_caja(caso.id, mensaje.id, orden.id)
