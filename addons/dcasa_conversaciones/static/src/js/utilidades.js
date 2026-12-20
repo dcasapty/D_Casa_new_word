@@ -235,7 +235,10 @@ export function elementosDelHilo(mensajes, ahora = Date.now()) {
     for (const m of mensajes) {
         const dia = claveDia(m.ts);
         if (dia !== ultimoDia) {
-            elementos.push({ clase: "dia", clave: `dia-${dia}`, texto: etiquetaDia(m.ts, ahora) });
+            // La clave lleva el id del mensaje: si uno entra tarde con la hora de otro día (historial del puente, un eco
+            // atrasado), el mismo día sale dos veces y con la clave «dia-<día>» OWL fallaba por clave repetida y el chat
+            // se quedaba en «Cargando…» (auditoría de la Zona, 2026-12-20).
+            elementos.push({ clase: "dia", clave: `dia-${dia}-${m.id}`, texto: etiquetaDia(m.ts, ahora) });
             ultimoDia = dia;
         }
         elementos.push({ clase: "mensaje", clave: `m-${m.id}`, m });

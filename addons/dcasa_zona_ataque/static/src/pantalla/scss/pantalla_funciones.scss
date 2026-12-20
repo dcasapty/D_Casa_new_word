@@ -596,15 +596,6 @@
     }
 }
 
-// En una pantalla de computadora que no es muy ancha, con la función del caso abierta la lista de clientes se esconde para
-// que el chat y el panel respiren (se vuelve al cerrar el panel).
-@media (min-width: 1100px) and (max-width: 1599px) {
-    .o_za:not(.o_estrecha) .o_za_cuerpo:has(.o_za_lado) {
-        grid-template-columns: minmax(0, 1fr);
-        .o_za_col_cola { display: none; }
-    }
-}
-
 // El botón flotante de Brian (solo en la computadora) no tapa nada de lo que se toca en las funciones.
 @media (min-width: 992px) {
     body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za {

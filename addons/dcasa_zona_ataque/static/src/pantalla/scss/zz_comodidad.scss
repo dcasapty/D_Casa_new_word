@@ -1,0 +1,508 @@
+// Zona de Ataque — la comodidad del chat (pedido del dueño, 2026-12-20): el centro y la derecha como en Conversaciones.
+//
+// Va AL FINAL (el comodín del manifiesto carga por nombre: «zz_» ordena después de todas) porque acomoda lo que las hojas
+// anteriores dibujaban de otra forma: una cabecera de UNA línea, el chat a todo el alto y a todo el ancho, la caja en una
+// línea, UN panel a la derecha cuyo borde se arrastra y la lista reducida a una tira cuando no cabe todo. Solo usa las
+// variables `--za-*` (su noche sale sola de `za_marca.dark.scss` y de `tema_conversaciones.scss`): aquí no hay colores
+// sueltos ni tokens de noche. Plano, sin degradados; el amarillo de la marca no se usa.
+.o_za {
+    // --- 1. Arriba: sin encabezado. Las pestañas viven sobre la lista -----------------------------------------------
+    .o_za_col_cola > .o_za_barra, .o_za_cuerpo_pestana > .o_za_barra {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 6px 12px;
+    }
+    .o_za_barra .o_za_pestanas { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+    .o_za_barra .o_za_atajos { flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
+    .o_za_barra .o_za_pestana { min-height: 30px; padding: 2px 12px; }
+    .o_za_barra .o_za_atajo_icono, .o_za_barra .o_za_sonido {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        min-height: 32px;
+        border: 0;
+        border-radius: 50%;
+        padding: 0;
+        background: transparent;
+        color: var(--za-tinta-2);
+        &:hover, &.o_activa { background: var(--za-azul-suave); color: var(--za-azul); }
+        .fa { color: inherit; }
+    }
+    // Una pestaña («Resultados», «Entregas») abierta: la misma fila arriba y su contenido debajo.
+    .o_za_cuerpo.o_za_cuerpo_pestana { display: flex; flex-direction: column; }
+    .o_za_cuerpo_pestana > .o_za_pestana_cuerpo { flex: 1 1 0; min-height: 0; }
+
+    // --- 2. La cabecera del cliente: UNA línea ----------------------------------------------------------------------
+    .o_za_detalle_principal { container-type: inline-size; container-name: zachat; position: relative; }
+    .o_za_detalle .o_za_ficha_cabeza {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+        min-height: 52px;
+        padding: 6px 8px 6px 14px;
+        border-bottom: 1px solid var(--za-linea);
+    }
+    .o_za_detalle .o_za_ficha_cabeza .o_za_avatar_cliente { width: 36px; height: 36px; font-size: 0.9rem; }
+    .o_za_detalle .o_za_ficha_cabeza .o_za_detalle_titulo { display: block; flex: 1 1 0; min-width: 0; max-width: none; }
+    .o_za_detalle .o_za_titulo_linea {
+        flex-wrap: nowrap;
+        min-width: 0;
+        h2 { flex: 0 1 auto; min-width: 0; font-size: 1rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+        .o_za_etapa, .o_za_temp_texto { flex: 0 0 auto; white-space: nowrap; font-size: 0.72rem; }
+    }
+    // Por dónde sale · la ventana del oficial · de quién es el turno: texto chico en una línea (no etiquetas de colores).
+    .o_za_detalle .o_za_ficha_cabeza .o_za_hechos {
+        display: flex;
+        flex: none;
+        flex-wrap: nowrap;
+        gap: 0;
+        margin: 0;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+    }
+    .o_za_detalle .o_za_ficha_cabeza .o_za_hecho, .o_za_detalle .o_za_ficha_cabeza .o_za_hecho.o_za_ventana.o_abierta,
+    .o_za_detalle .o_za_ficha_cabeza .o_za_hecho.o_za_ventana.o_cerrada, .o_za_detalle .o_za_ficha_cabeza .o_za_turno_chip {
+        flex: 0 0 auto;
+        border-radius: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--za-tinta-2);
+        font-size: 0.78rem;
+        font-weight: 500;
+        line-height: 1.35;
+        .fa { font-size: 0.85em; }
+        .o_za_ventana_etiqueta { color: inherit; }
+        & + .o_za_hecho::before { content: "·"; margin: 0 6px; color: var(--za-tinta-2); font-weight: 400; }
+        &:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; .o_za_turno_texto { display: inline; } }
+    }
+    .o_za_detalle .o_za_ficha_cabeza .o_za_hecho.o_za_canal.o_oficial,
+    .o_za_detalle .o_za_ficha_cabeza .o_za_hecho.o_za_ventana.o_abierta,
+    .o_za_detalle .o_za_ficha_cabeza .o_za_turno_chip.o_mio { color: var(--za-bien); font-weight: 600; }
+    .o_za_detalle .o_za_ficha_cabeza .o_za_turno_chip.o_ajeno { color: var(--za-falta); font-weight: 600; }
+
+    .o_za_detalle .o_za_ficha_acciones { flex-wrap: nowrap; gap: 6px; }
+    .o_za_corte { display: none; }
+    .o_za_detalle .o_za_btn.o_za_accion_grande { min-height: 36px; padding: 4px 14px; font-size: 0.88rem; }
+    .o_za_detalle .o_za_ficha_acciones .o_za_icono_boton { width: 36px; height: 36px; min-height: 36px; }
+    .o_za_resumen { margin-left: 0; }
+    .o_za_resumen_boton.o_za_icono_boton { padding: 0; border-radius: 50%; font-size: 1rem; }
+
+    // La etiqueta de venta: una pastilla que se ve siempre; un toque abre sus opciones (un menú chico que se desplaza).
+    .o_za_etiqueta_caja { position: relative; flex: 0 1 auto; min-width: 0; }
+    .o_za_etiqueta_boton {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 13rem;
+        min-height: 32px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-pastilla);
+        padding: 2px 10px;
+        background: var(--za-superficie);
+        color: var(--za-tinta);
+        font-size: 0.82rem;
+        font-weight: 600;
+        white-space: nowrap;
+        &:hover { border-color: var(--za-azul); background: var(--za-azul-suave); }
+        &[aria-expanded="true"] { border-color: var(--za-azul); background: var(--za-azul-100); }
+        .o_za_etiqueta_nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .fa-caret-down, .fa-tag { color: var(--za-tinta-2); }
+    }
+    .o_za_etiqueta_menu {
+        position: absolute;
+        z-index: 31;
+        top: calc(100% + 6px);
+        right: 0;
+        width: 340px;
+        max-width: calc(100vw - 24px);
+        max-height: min(70vh, 460px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 10px 12px 12px;
+        border: 1px solid var(--za-linea-fuerte);
+        border-radius: var(--za-radio-chico);
+        background: var(--za-superficie);
+        animation: o_za_entra 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .o_za_menu_acciones { max-height: min(70vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+
+    // --- 3. El chat: siempre abierto, a todo el ancho y a todo el alto -----------------------------------------------
+    .o_za_detalle_cuerpo { padding: 10px 16px; }
+    .o_za_detalle_cuerpo > * { max-width: none; }
+    .o_za_msg { position: relative; max-width: min(78%, 640px); padding: 6px 10px 7px; }
+    // Lo del WhatsApp oficial: un rótulo fino y centrado, como el de los días (ya no es una barra que pliega el chat).
+    .o_za_oficial { margin: 0 0 8px; &.o_activo { margin: 8px 0 0; } }
+    .o_za_oficial_rotulo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin: 2px 0 0;
+        color: var(--za-tinta-2);
+        font-size: 0.75rem;
+        font-weight: 600;
+        &::before, &::after { content: ""; flex: 0 1 48px; height: 1px; background: var(--za-linea-fuerte); }
+    }
+    // La foto es un botón (abre el visor); el archivo, un renglón cómodo de tocar.
+    .o_za_msg_foto { border: 0; padding: 0; background: transparent; cursor: zoom-in; }
+    .o_za_msg_archivo { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; overflow-wrap: anywhere; }
+    // «Citar»: un ícono chico al lado de la burbuja (no un renglón por mensaje); sale al pasar el puntero o con el teclado.
+    .o_za_msg .o_za_citar {
+        position: absolute;
+        top: 2px;
+        left: calc(100% + 4px);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+        border: 0;
+        border-radius: 50%;
+        padding: 0;
+        background: transparent;
+        color: var(--za-tinta-2);
+        opacity: 0;
+        transition: opacity var(--za-trans), background-color var(--za-trans);
+        .o_za_citar_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        &:hover, &:focus-visible { background: var(--za-azul-suave); color: var(--za-azul); opacity: 1; }
+    }
+    .o_za_msg:hover .o_za_citar { opacity: 1; }
+    @media (hover: none) { .o_za_msg .o_za_citar { opacity: 0.75; } }
+    // «Mandar comprobante a Caja»: un enlace corto dentro de la burbuja.
+    .o_za_msg_comprobante { margin-top: 2px; }
+    .o_za_msg .o_za_btn.o_za_mandar_comprobante {
+        min-height: 28px;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--za-azul);
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-decoration: underline;
+    }
+
+    // --- 4. La caja: las herramientas en una fila y UNA línea para escribir --------------------------------------------
+    .o_za_caja.o_za_caja_compacta { position: relative; padding: 6px 12px 8px; }
+    .o_za_caja .o_za_ch_chips {
+        flex-wrap: nowrap;
+        gap: 4px;
+        margin-bottom: 6px;
+        overflow: hidden;
+        .o_za_ch_boton { flex: 0 1 auto; min-width: 0; min-height: 30px; padding: 2px 10px; font-size: 0.82rem; white-space: nowrap; }
+        .o_za_ch_boton[disabled] { opacity: 0.5; cursor: not-allowed; }
+    }
+    .o_za_caja .o_za_caja_rejilla {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "mas texto enviar";
+        align-items: end;
+        gap: 8px;
+    }
+    .o_za_caja .o_za_texto { min-height: 40px; max-height: 30vh; resize: none; }
+    .o_za_caja .o_za_btn.o_za_enviar { min-height: 40px; padding: 4px 16px; }
+    .o_za_caja .o_za_caja_mas_boton { width: 40px; height: 40px; }
+    .o_za_menu_mas_caja.o_za_en_la_hoja { display: none; }
+    // Lo que se abre sobre la caja («Sugerir», «Plantilla», las respuestas rápidas, las menciones) FLOTA encima: no le
+    // quita alto al chat ni empuja la caja fuera de la pantalla.
+    .o_za_caja > .o_za_funcion_abierta.o_za_funcion_caja:not(.o_za_flotante) {
+        position: absolute;
+        z-index: 8;
+        left: 8px;
+        right: 8px;
+        bottom: 100%;
+        max-height: min(52vh, 380px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0;
+        border: 1px solid var(--za-linea-fuerte);
+        border-bottom: 0;
+        border-radius: var(--za-radio-chico) var(--za-radio-chico) 0 0;
+        background: var(--za-superficie);
+    }
+    // Dentro de «Sugerir» ya están las tres versiones con su nombre: la fila de tonos no se repite a la vista.
+    .o_za_caja > .o_za_funcion_caja > .o_za_tonos { display: none; }
+    .o_za_caja .o_za_ch { position: static; }
+    .o_za_caja .o_za_ch_lista {
+        position: absolute;
+        z-index: 9;
+        left: 8px;
+        right: 8px;
+        bottom: 100%;
+        max-height: min(45vh, 300px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0;
+        border: 1px solid var(--za-linea-fuerte);
+        border-bottom: 0;
+        border-radius: var(--za-radio-chico) var(--za-radio-chico) 0 0;
+        background: var(--za-superficie);
+    }
+
+    // --- 5. El panel de la derecha: UNO, con su borde que se arrastra --------------------------------------------------
+    .o_za_detalle > .o_za_lado:not(.o_za_flotante) {
+        flex: 0 0 var(--za-col-lado, 380px);
+        width: var(--za-col-lado, 380px);
+        min-width: 0;
+        max-width: none;
+        border-left: 0;
+    }
+    .o_za_separador_lado { flex: 0 0 1px; align-self: stretch; }
+    // La ficha del cliente: secciones una debajo de otra, cada dato una vez.
+    .o_za_lado_ficha { padding-top: 0; }
+    .o_za_ficha_panel_cabeza {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-direction: row-reverse;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0 -14px;
+        padding: 8px 8px 8px 14px;
+        border-bottom: 1px solid var(--za-linea);
+        background: var(--za-superficie);
+        h3 { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--za-tinta); }
+        .o_za_icono_boton { width: 36px; height: 36px; min-height: 36px; }
+    }
+    .o_za_lado_ficha .o_za_ficha_seccion {
+        max-height: none;
+        overflow: visible;
+        margin: 0;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--za-linea);
+        background: transparent;
+        animation: none;
+        > h3, > summary h3 { margin: 0 0 6px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--za-tinta-2); }
+        &:last-child { border-bottom: 0; }
+    }
+    .o_za_ficha_quien {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        strong { display: block; font-size: 1rem; overflow-wrap: anywhere; }
+        .o_za_avatar_cliente { width: 44px; height: 44px; }
+    }
+    .o_za_ficha_celular { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--za-tinta-2); font-size: 0.88rem; .o_za_icono_boton { width: 30px; height: 30px; min-height: 30px; } }
+    .o_za_lado_ficha .o_za_datos { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 4px 10px; dd { margin: 0; overflow-wrap: anywhere; } dt { font-weight: 500; color: var(--za-tinta-2); } }
+    .o_za_ficha_historial {
+        > summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } h3 { margin: 0; } }
+        &[open] > summary .fa { transform: rotate(180deg); }
+        section { margin-top: 8px; h3 { font-size: 0.8rem; font-weight: 700; color: var(--za-tinta); } }
+        li { padding: 2px 0; }
+    }
+    .o_za_lado_ficha .o_za_cotizacion_nueva { width: 100%; justify-content: center; }
+
+    // --- 6. La lista reducida a una tira de iniciales (pantalla angosta con un cliente abierto) ------------------------
+    .o_za_tarjeta_avatar { display: none; }
+    .o_za_lista_alternar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 30px;
+        border: 0;
+        border-bottom: 1px solid var(--za-linea);
+        background: var(--za-nieve);
+        color: var(--za-tinta-2);
+        &:hover { background: var(--za-azul-suave); color: var(--za-azul); }
+    }
+    &.o_lista_compacta {
+        .o_za_cuerpo { grid-template-columns: 72px minmax(0, 1fr); }
+        .o_za_col_cola { border-right: 1px solid var(--za-linea); scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+        .o_za_col_cola > .o_za_barra, .o_za_buscador, .o_za_filtros, .o_za_seccion_titulo, .o_za_mas, .o_za_tarjeta_descartar,
+        .o_za_otros_esperan, .o_za_sin_conexion, .o_za_lote_arriba { display: none; }
+        .o_za_lista_zona { padding: 6px 0; }
+        .o_za_seccion { margin: 0; }
+        .o_za_lista { gap: 2px; }
+        .o_za_tarjeta {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            min-height: 0;
+            border: 0;
+            border-radius: 0;
+            padding: 5px 0;
+            background: transparent;
+            > :not(.o_za_tarjeta_avatar) { display: none; }
+        }
+        .o_za_tarjeta_avatar {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border: 2px solid transparent;
+            border-radius: 50%;
+            background: var(--za-azul-100);
+            color: var(--za-marino);
+            font-size: 0.86rem;
+            font-weight: 700;
+        }
+        .o_za_tarjeta.o_abierta .o_za_tarjeta_avatar { border-color: var(--za-relleno); background: var(--za-relleno); color: var(--za-en-relleno); }
+        // El que contestó y espera: un punto (como el aviso de Conversaciones).
+        .o_za_tarjeta.o_contesto .o_za_tarjeta_avatar::after {
+            content: "";
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--za-superficie);
+            border-radius: 50%;
+            background: var(--za-mal);
+        }
+    }
+
+    // --- 7. Las ventanas de Conversaciones dentro de la Zona (visor de fotos, cotización, enlace de pago) --------------
+    // La envoltura lleva la clase `.o_dcj` solo para que sus piezas (`.o_dcj_input`, `.o_dcj_boton`…) tomen sus estilos:
+    // no dibuja nada ni ocupa sitio.
+    .o_dcj.o_za_dcj { display: contents; }
+    .o_za_pago_hoja { max-width: 520px; }
+    .o_za_pago_campo { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+    .o_za_pago_faltan {
+        border: 1px solid var(--za-falta-linea);
+        border-radius: var(--za-radio-chico);
+        padding: 10px 12px;
+        background: var(--za-falta-fondo);
+        color: var(--za-tinta);
+        ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
+        li { padding: 1px 0; }
+    }
+    .o_za_pago_listo { display: flex; flex-direction: column; gap: 8px; .fa-check-circle { color: var(--za-bien); } }
+    .o_za_cot_productos { overflow-wrap: anywhere; }
+
+    // --- 8. El celular (menos de 768 px): una cosa a la vez, como Conversaciones ---------------------------------------
+    &.o_estrecha {
+        // La cabecera en dos renglones cortos: arriba ← · iniciales · nombre y por dónde sale · 👤 · ⋯; abajo la etiqueta
+        // de venta, «Tomar», «Cerrar venta» y ✨. Nada más encima del chat.
+        .o_za_detalle .o_za_ficha_cabeza { flex-wrap: wrap; gap: 2px 6px; min-height: 0; padding: 4px 6px 6px; }
+        .o_za_detalle .o_za_ficha_cabeza .o_za_avatar_cliente { width: 34px; height: 34px; font-size: 0.85rem; }
+        .o_za_detalle .o_za_ficha_cabeza .o_za_detalle_titulo { flex: 1 1 0; min-width: 0; }
+        .o_za_detalle .o_za_titulo_linea { flex: none; h2 { font-size: 1rem; } .o_za_etapa, .o_za_temp_texto { display: none; } }
+        .o_za_detalle .o_za_ficha_cabeza .o_za_hechos { flex: none; order: 0; }
+        .o_za_detalle .o_za_ficha_cabeza .o_za_hecho { font-size: 0.8rem; }
+        .o_za_detalle .o_za_ficha_acciones { display: contents; }
+        .o_za_ficha_datos, .o_za_menu_mas { order: 1; }
+        .o_za_ficha_datos { display: inline-flex; }
+        .o_za_corte { display: block; flex: 0 0 100%; order: 2; height: 0; }
+        .o_za_etiqueta_caja, .o_za_tomar, .o_za_funcion_caso.o_za_accion_grande, .o_za_resumen { order: 3; }
+        .o_za_etiqueta_caja { flex: 1 1 0; position: static; }
+        .o_za_etiqueta_boton { width: 100%; max-width: none; min-height: 44px; justify-content: flex-start; padding: 2px 12px; font-size: 0.86rem; .fa-caret-down { margin-left: auto; } }
+        .o_za_detalle .o_za_btn.o_za_accion_grande { flex: 0 0 auto; min-height: 44px; padding: 4px 12px; font-size: 0.86rem; }
+        .o_za_detalle .o_za_ficha_acciones .o_za_icono_boton { width: 44px; height: 44px; min-height: 44px; }
+        .o_za_detalle_ocupado .o_za_ficha_acciones .o_za_accion_grande, .o_za_detalle_ocupado .o_za_etiqueta_caja,
+        .o_za_detalle_ocupado .o_za_resumen { display: none; }
+        // «⋯» y la etiqueta de venta: hojas desde abajo que caben siempre (se desplazan por dentro).
+        .o_za_menu_acciones:not([hidden]), .o_za_etiqueta_menu, .o_za_resumen_caja {
+            position: fixed;
+            z-index: 41;
+            top: auto;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            width: auto;
+            min-width: 0;
+            max-width: none;
+            max-height: 80dvh;
+            overflow-y: auto;
+            border-width: 1px 0 0;
+            border-radius: 16px 16px 0 0;
+            padding: 12px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+            animation: o_za_sube 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .o_za_detalle_cabeza .o_za_menu_velo { z-index: 40; }
+
+        .o_za_detalle_cuerpo { padding: 8px 10px; }
+        .o_za_msg { max-width: 84%; }
+        .o_za_msg .o_za_citar { width: 44px; height: 44px; top: -6px; left: 100%; }
+
+        // La caja: UNA línea ([+] [texto] [➤]). Las herramientas viven en la hoja del «+», en una rejilla con su nombre.
+        .o_za_caja.o_za_caja_compacta { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+        .o_za_caja .o_za_caja_rejilla { grid-template-areas: "mas texto enviar"; gap: 6px; }
+        .o_za_caja .o_za_texto { min-height: 44px; border-radius: 22px; padding: 10px 14px; }
+        .o_za_caja .o_za_caja_mas { padding-bottom: 0; }
+        .o_za_caja .o_za_caja_mas_boton { width: 44px; height: 44px; }
+        .o_za_caja .o_za_btn.o_za_enviar { width: 44px; min-height: 44px; height: 44px; padding: 0; &.o_nota { width: auto; padding: 0 14px; } }
+        .o_za_caja .o_za_ch_chips { display: none; }
+        .o_za_caja .o_za_ch_chips.o_cajon_abierto {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            max-height: 46dvh;
+            margin: 0 0 8px;
+            overflow-y: auto;
+            animation: o_za_entra 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+            .o_za_menu_mas_caja.o_za_en_la_hoja { display: contents; position: static; }
+            .o_za_ch_boton, .o_za_menu_item {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                width: auto;
+                min-width: 0;
+                min-height: 56px;
+                border: 1px solid var(--za-linea-fuerte);
+                border-radius: var(--za-radio-chico);
+                padding: 6px 4px;
+                background: var(--za-nieve);
+                color: var(--za-tinta);
+                font-size: 0.76rem;
+                font-weight: 600;
+                line-height: 1.15;
+                text-align: center;
+                white-space: normal;
+                &[disabled] { opacity: 0.5; }
+                &.o_activa { border-color: var(--za-azul); background: var(--za-azul-100); }
+            }
+            .o_za_ch_emoji, .o_za_ch_boton > .fa { display: inline; font-size: 1.15rem; }
+            .o_za_menu_item .fa { width: auto; font-size: 1.1rem; }
+            .o_za_ch_pdf, .o_za_ch_marca { display: none; }
+        }
+        @media (max-height: 520px) {
+            .o_za_caja .o_za_ch_chips.o_cajon_abierto {
+                display: flex;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                .o_za_ch_boton, .o_za_menu_item { flex: 0 0 84px; min-height: 48px; }
+            }
+        }
+        .o_za_nota_pastilla { font-size: 0.78rem; }
+        .o_za_caja > .o_za_funcion_abierta.o_za_funcion_caja:not(.o_za_flotante), .o_za_caja .o_za_ch_lista { left: 0; right: 0; max-height: 46dvh; border-radius: 12px 12px 0 0; border-left: 0; border-right: 0; }
+
+        // El panel (la ficha, el envío, la foto, «Cerrar venta»): a pantalla completa, con ← para volver al chat.
+        .o_za_detalle > .o_za_lado:not(.o_za_flotante) { flex: none; width: auto; z-index: 30; }
+        .o_za_ficha_panel_cabeza { flex-direction: row; justify-content: flex-start; margin: 0 -12px; padding: 4px 8px; .o_za_icono_boton { width: 44px; height: 44px; min-height: 44px; } }
+        .o_za_lado_ficha .o_za_datos { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); dd { margin: 0; } }
+        .o_za_msg_archivo { min-height: 44px; }
+        .o_za_ficha_celular .o_za_icono_boton { width: 44px; height: 44px; min-height: 44px; }
+    }
+}
+
+// La columna del chat se mide a sí misma: cuando queda angosta (una laptop con zoom, o con la ficha abierta) los botones de
+// la cabecera pasan a su ícono y las herramientas a su dibujo; el nombre completo sigue en el globo de ayuda.
+@container zachat (max-width: 820px) {
+    .o_za.o_ancha .o_za_detalle .o_za_titulo_linea .o_za_etapa { display: none; }
+    .o_za.o_ancha .o_za_etiqueta_boton { max-width: 9rem; }
+    .o_za.o_ancha .o_za_caja .o_za_ch_pdf { display: none; }
+}
+@container zachat (max-width: 700px) {
+    .o_za.o_ancha .o_za_detalle .o_za_titulo_linea .o_za_temp_texto { display: none; }
+    .o_za.o_ancha .o_za_detalle .o_za_accion_grande .o_za_accion_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .o_za.o_ancha .o_za_detalle .o_za_btn.o_za_accion_grande { padding: 4px 10px; }
+    .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton { padding: 2px 8px; }
+}
+@container zachat (max-width: 600px) {
+    .o_za.o_ancha .o_za_etiqueta_boton .o_za_etiqueta_nombre { display: none; }
+    .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton > span:not(.o_za_ch_emoji):not(.o_za_ch_marca) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .o_za.o_ancha .o_za_caja .o_za_ch_chips .o_za_ch_boton { position: relative; padding: 2px 10px; }
+}

@@ -15,18 +15,29 @@ import { useService } from "@web/core/utils/hooks";
 import { usarAtrasDelTelefono } from "@dcasa_conversaciones/js/atras";
 import { ZaCola } from "./cola";
 import { ZaDetalle } from "./detalle";
-import { ZaAvisoDeBloqueo, ZaAvisoDePausa, ZaEncabezado } from "./encabezado";
+import { ZaAvisoDeBloqueo, ZaAvisoDePausa } from "./encabezado";
+import { haySonido } from "./sonido";
 import { usarVentanasMovibles } from "./movible";
 import { ZaAvisoPuesta } from "./puesta_en_marcha";
 import { estiloDelAncho, usarAnchoDeLaCola, ZaSeparador } from "./separador";
 import { ZaStore } from "./store";
 
-/** El ancho (en px de la ventana) desde el cual la cola y el cliente abierto caben lado a lado. */
-export const ANCHO_DE_DOS_COLUMNAS = 1100;
+/** El ancho (en px de la ventana) desde el cual la cola y el cliente abierto van lado a lado: el mismo corte de
+ * Conversaciones (768). Antes era 1100 y una laptop de 1366 px con zoom 125 % (1093 px) caía en «modo celular». */
+export const ANCHO_DE_DOS_COLUMNAS = 768;
 const CONSULTA_ESTRECHA = "(max-width: " + (ANCHO_DE_DOS_COLUMNAS - 0.02) + "px)";
 
 /** El «(3) » que se le pone al título de la pestaña. */
 const SIN_NUMERO = /^\(\d+\)\s*/;
+
+/** Con menos de esto, la lista entera y el chat no caben cómodos: con un cliente abierto la lista se reduce a una tira
+ * de iniciales (como en Conversaciones); con el panel de la derecha abierto pasa lo mismo hasta ``ANCHO_PARA_TODO``. */
+export const ANCHO_COMODO = 1100;
+export const ANCHO_PARA_TODO = 1500;
+
+function anchoDeLaVentana() {
+    return window.innerWidth || document.documentElement.clientWidth || 0;
+}
 
 function esEstrecha() {
     try {
@@ -55,8 +66,8 @@ export class ZaChipLote extends Component {
 }
 
 /**
- * La barra de funciones, en una fila: pestañas y botones de lo que ya existe en el servidor. Las funciones con
- * ``mas: true`` («Ráfaga», «Lote de hoy») van dentro de «Más ▾». Sin ninguna función, no se ve.
+ * La barra de funciones, una fila fina arriba de la lista: las pestañas, los atajos de lo que ya existe en el servidor
+ * («Lote de hoy») y el sonido del aviso. «Nuevo cliente», «Ráfaga» y «Pausar la Zona» ya no están (2026-12-20).
  */
 export class ZaBarra extends Component {
     static template = "dcasa_zona_ataque.Barra";
@@ -65,51 +76,19 @@ export class ZaBarra extends Component {
 
     setup() {
         this.za = useState(this.env.za);
-        this.state = useState({ mas: false });
+        this.haySonido = haySonido();
     }
 
     get pestanas() {
         return this.za.funcionesEn("pestana");
     }
 
-    /** Los atajos que se ven en la fila. */
     get botones() {
-        return this.za.funcionesEn("barra").filter((f) => !f.mas);
-    }
-
-    /** Los que van dentro de «Más ▾». */
-    get enMas() {
-        return this.za.funcionesEn("barra").filter((f) => f.mas);
-    }
-
-    /** «Más» queda marcado mientras está abierta una función de las suyas. */
-    get masActivo() {
-        return this.enMas.some((f) => f.id === this.za.panel);
-    }
-
-    get hay() {
-        return this.pestanas.length + this.za.funcionesEn("barra").length > 0;
+        return this.za.funcionesEn("barra");
     }
 
     abrirBoton(funcion) {
-        this.state.mas = false;
         this.za.abrirPanel(this.za.panel === funcion.id ? null : funcion.id);
-    }
-
-    alternarMas() {
-        this.state.mas = !this.state.mas;
-    }
-
-    cerrarMas() {
-        this.state.mas = false;
-    }
-
-    /** Escape cierra el menú. */
-    alTeclear(ev) {
-        if (ev.key === "Escape" && this.state.mas) {
-            ev.stopPropagation();
-            this.state.mas = false;
-        }
     }
 }
 
@@ -203,7 +182,7 @@ export class ZaPestana extends Component {
 export class ZaPantalla extends Component {
     static template = "dcasa_zona_ataque.Pantalla";
     static components = {
-        ZaEncabezado, ZaAvisoDePausa, ZaAvisoDeBloqueo, ZaAvisoPuesta, ZaBarra, ZaChipLote, ZaCola, ZaDetalle, ZaNavInferior,
+        ZaAvisoDePausa, ZaAvisoDeBloqueo, ZaAvisoPuesta, ZaBarra, ZaChipLote, ZaCola, ZaDetalle, ZaNavInferior,
         ZaPanelDeFuncion, ZaPestana, ZaSeparador,
     };
     static props = ["*"];
@@ -212,7 +191,7 @@ export class ZaPantalla extends Component {
         const almacen = new ZaStore({ orm: useService("orm"), notification: useService("notification") });
         useSubEnv({ za: almacen });
         this.za = useState(almacen);
-        this.estado = useState({ estrecha: esEstrecha() });
+        this.estado = useState({ estrecha: esEstrecha(), ancho: anchoDeLaVentana(), listaEntera: false });
         // El borde entre la lista y el cliente se arrastra (como en Conversaciones) y las ventanas se mueven por su
         // cabecera: las dos cosas, solo en la computadora.
         this.anchoCola = usarAnchoDeLaCola();
@@ -224,6 +203,7 @@ export class ZaPantalla extends Component {
         };
         this.alCambiarElTamano = () => {
             this.estado.estrecha = esEstrecha();
+            this.estado.ancho = anchoDeLaVentana();
             if (this.estado.estrecha) {
                 this.devolverVentanas();
             }
@@ -249,6 +229,7 @@ export class ZaPantalla extends Component {
             try {
                 this.consulta = window.matchMedia(CONSULTA_ESTRECHA);
                 this.consulta.addEventListener("change", this.alCambiarElTamano);
+                window.addEventListener("resize", this.alCambiarElTamano);
             } catch {
                 /* sin matchMedia la pantalla se acomoda al abrirse */
             }
@@ -261,8 +242,12 @@ export class ZaPantalla extends Component {
             document.removeEventListener("pointerdown", this.alTocar);
             document.removeEventListener("keydown", this.alTocar);
             this.consulta?.removeEventListener("change", this.alCambiarElTamano);
+            window.removeEventListener("resize", this.alCambiarElTamano);
             document.title = document.title.replace(SIN_NUMERO, "");
         });
+        useEffect((compacta) => {
+            this.za.listaCompacta = compacta;
+        }, () => [this.listaCompacta]);
         // El número de quien contestó, en el título de la pestaña: «(3) Zona de Ataque».
         useEffect(
             (cuantos) => {
@@ -272,9 +257,16 @@ export class ZaPantalla extends Component {
             () => [this.za.respondieron]
         );
         // El «atrás» del teléfono cierra el cliente abierto (en vez de sacar a la persona de la pantalla).
+        // «Atrás» cierra SOLO lo de más arriba (fotos → ventana o panel → chat), como en Conversaciones.
         usarAtrasDelTelefono(
-            () => (this.estado.estrecha && this.za.seleccionadoId ? 1 : 0),
-            () => this.cerrarDetalle()
+            () => (this.estado.estrecha && this.za.seleccionadoId ? 1 + (this.za.capasDelCliente || 0) : 0),
+            () => {
+                if (this.za.capasDelCliente > 0) {
+                    this.za.cerrarCapaPedida = (this.za.cerrarCapaPedida || 0) + 1;
+                } else {
+                    this.cerrarDetalle();
+                }
+            }
         );
     }
 
@@ -282,9 +274,26 @@ export class ZaPantalla extends Component {
         return !!this.za.seleccionadoId;
     }
 
+    /**
+     * ¿La lista va reducida a una tira de iniciales? Solo en la computadora, con un cliente abierto y sin ancho para todo:
+     * así el chat (y el panel de la derecha, si está abierto) tienen su sitio y la lista sigue a un clic. «»» la abre
+     * entera hasta que se cierre el cliente.
+     */
+    get listaCompacta() {
+        const e = this.estado;
+        if (e.estrecha || !this.hayDetalle || e.listaEntera || this.za.pestana !== "clientes") {
+            return false;
+        }
+        return e.ancho < ANCHO_COMODO || (this.za.ladoAbierto && e.ancho < ANCHO_PARA_TODO);
+    }
+
+    alternarLista() {
+        this.estado.listaEntera = !this.estado.listaEntera;
+    }
+
     /** El ancho que la persona eligió para la lista (en el celular no aplica: una cosa a la vez). */
     get estiloDelCuerpo() {
-        return this.estado.estrecha ? "" : estiloDelAncho(this.anchoCola.ancho);
+        return this.estado.estrecha || this.listaCompacta ? "" : estiloDelAncho(this.anchoCola.ancho);
     }
 
     get clases() {
@@ -292,6 +301,7 @@ export class ZaPantalla extends Component {
             this.hayDetalle ? "o_con_detalle" : "",
             this.estado.estrecha ? "o_estrecha" : "o_ancha",
             this.za.pausada ? "o_pausada" : "",
+            this.listaCompacta ? "o_lista_compacta" : "",
         ].filter(Boolean).join(" ");
     }
 
@@ -309,6 +319,7 @@ export class ZaPantalla extends Component {
 
     cerrarDetalle() {
         const id = this.za.seleccionadoId;
+        this.estado.listaEntera = false;
         this.za.cerrarDetalle();
         // Después de que la lista vuelva a pintarse, al mismo lugar donde iba y con el foco en el cliente que se cerró.
         requestAnimationFrame(() => requestAnimationFrame(() => {

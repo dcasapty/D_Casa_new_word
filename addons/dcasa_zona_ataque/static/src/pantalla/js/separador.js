@@ -15,7 +15,7 @@ export const ANCHO_COLA_MAX = 760;
 /** El ancho de siempre: la columna angosta del boceto de Hillary (2026-12-19; antes, 480 px). */
 export const ANCHO_COLA_NORMAL = 360;
 /** El cliente abierto nunca se queda con menos que esto, aunque la persona haya elegido una lista muy ancha. */
-export const DETALLE_MIN = 640;
+export const DETALLE_MIN = 560;
 /** Con las flechas del teclado el borde se mueve de a tanto. */
 export const PASO_CON_TECLADO = 20;
 const PREFERENCIA = "za_ancho_cola";
@@ -135,5 +135,136 @@ export class ZaSeparador extends Component {
     /** Doble clic: el ancho de siempre. */
     restablecer() {
         this.poner(ANCHO_COLA_NORMAL, true);
+    }
+}
+
+// ----------------------------------------------------------------------------------------------------------------------
+// El borde entre el chat y el panel de la derecha (la ficha del cliente, «🚚 Envío», «Foto», «Cerrar venta»): se arrastra
+// igual que el de la lista (pedido del dueño, 2026-12-20: «esa línea de derecha a centro también debería ser modular»).
+// El panel se ensancha hacia la IZQUIERDA; el ancho queda recordado para la persona y doble clic lo deja como estaba.
+// ----------------------------------------------------------------------------------------------------------------------
+
+export const ANCHO_LADO_MIN = 320;
+export const ANCHO_LADO_MAX = 640;
+export const ANCHO_LADO_NORMAL = 380;
+/** El chat nunca se queda con menos que esto por culpa del panel. */
+export const CHAT_MIN = 420;
+const PREFERENCIA_LADO = "za_ancho_lado";
+const PREFERENCIA_FICHA = "za_ficha_abierta";
+
+export function acotarLado(px) {
+    const n = Number(px);
+    if (!Number.isFinite(n) || n <= 0) {
+        return ANCHO_LADO_NORMAL;
+    }
+    return Math.round(Math.min(ANCHO_LADO_MAX, Math.max(ANCHO_LADO_MIN, n)));
+}
+
+export function anchoDelLadoRecordado(usuarioId = user.userId) {
+    const guardado = Number(leerPreferencia(PREFERENCIA_LADO, usuarioId));
+    return guardado >= ANCHO_LADO_MIN && guardado <= ANCHO_LADO_MAX ? Math.round(guardado) : ANCHO_LADO_NORMAL;
+}
+
+/** La variable de la hoja de estilos: el ancho elegido, sin dejar al chat con menos de ``CHAT_MIN`` px. */
+export function estiloDelLado(px) {
+    return `--za-col-lado: min(${acotarLado(px)}px, max(${ANCHO_LADO_MIN}px, 100% - ${CHAT_MIN}px));`;
+}
+
+/** ¿La persona dejó la ficha del cliente abierta? Sin elegir: abierta solo en pantallas amplias (como en Conversaciones). */
+export function fichaRecordada(usuarioId = user.userId) {
+    const guardado = leerPreferencia(PREFERENCIA_FICHA, usuarioId);
+    if (guardado === "1" || guardado === "0") {
+        return guardado === "1";
+    }
+    try {
+        return !!window.matchMedia?.("(min-width: 1600px) and (min-height: 800px)")?.matches;
+    } catch {
+        return false;
+    }
+}
+
+export function recordarFicha(abierta, usuarioId = user.userId) {
+    guardarPreferencia(PREFERENCIA_FICHA, abierta ? "1" : "0", usuarioId);
+}
+
+export function usarAnchoDelLado() {
+    return useState({ ancho: anchoDelLadoRecordado(), arrastrando: false });
+}
+
+export class ZaSeparadorLado extends Component {
+    static template = "dcasa_zona_ataque.SeparadorLado";
+    static props = { estado: Object };
+
+    setup() {
+        this.estado = useState(this.props.estado);
+        this.anchoMin = ANCHO_LADO_MIN;
+        this.anchoMax = ANCHO_LADO_MAX;
+        this.terminarArrastre = null;
+        onWillUnmount(() => this.terminarArrastre?.());
+    }
+
+    panel() {
+        return document.querySelector(".o_za .o_za_detalle > .o_za_lado");
+    }
+
+    get anchoVisible() {
+        const panel = this.panel();
+        return panel ? Math.round(panel.getBoundingClientRect().width) : this.estado.ancho;
+    }
+
+    poner(px, guardar = false) {
+        this.estado.ancho = acotarLado(px);
+        if (guardar) {
+            guardarPreferencia(PREFERENCIA_LADO, String(this.estado.ancho), user.userId);
+        }
+    }
+
+    empezarArrastre(ev) {
+        if (ev.button !== undefined && ev.button !== 0) {
+            return;
+        }
+        const panel = this.panel();
+        if (!panel) {
+            return;
+        }
+        ev.preventDefault();
+        const derecha = panel.getBoundingClientRect().right;
+        try {
+            ev.currentTarget.setPointerCapture?.(ev.pointerId);
+        } catch {
+            /* sin captura del puntero: se escucha en el documento igual */
+        }
+        this.estado.arrastrando = true;
+        document.body.classList.add("o_za_arrastrando_ancho");
+        const mover = (e) => this.poner(derecha - e.clientX);
+        const soltar = () => this.terminarArrastre?.();
+        this.terminarArrastre = () => {
+            document.removeEventListener("pointermove", mover);
+            document.removeEventListener("pointerup", soltar);
+            document.removeEventListener("pointercancel", soltar);
+            document.body.classList.remove("o_za_arrastrando_ancho");
+            this.estado.arrastrando = false;
+            this.terminarArrastre = null;
+            guardarPreferencia(PREFERENCIA_LADO, String(this.estado.ancho), user.userId);
+        };
+        document.addEventListener("pointermove", mover);
+        document.addEventListener("pointerup", soltar);
+        document.addEventListener("pointercancel", soltar);
+    }
+
+    /** Con el teclado: la flecha izquierda ensancha el panel (el borde va hacia la izquierda) y la derecha lo angosta. */
+    conTeclado(ev) {
+        const pasos = { ArrowLeft: PASO_CON_TECLADO, ArrowRight: -PASO_CON_TECLADO };
+        if (ev.key in pasos) {
+            ev.preventDefault();
+            this.poner(Math.min(this.estado.ancho, this.anchoVisible) + pasos[ev.key], true);
+        } else if (ev.key === "Home" || ev.key === "End") {
+            ev.preventDefault();
+            this.poner(ev.key === "Home" ? ANCHO_LADO_MIN : ANCHO_LADO_MAX, true);
+        }
+    }
+
+    restablecer() {
+        this.poner(ANCHO_LADO_NORMAL, true);
     }
 }

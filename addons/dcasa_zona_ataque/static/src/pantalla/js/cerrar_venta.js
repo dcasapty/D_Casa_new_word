@@ -99,7 +99,6 @@ export class ZaCerrarVenta extends Component {
 
     setup() {
         this.orm = useService("orm");
-        this.action = useService("action");
         this.za = useState(useEnv().za);
         this.formasDePago = FORMAS_DE_PAGO;
         this.reloj = null;
@@ -109,7 +108,6 @@ export class ZaCerrarVenta extends Component {
             cantidades: {}, descuentos: {}, variantes: {},
             lugar: "", ocupado: "", error: "", exito: "", avisos: [], envio: null, reenviar: false,
             ordenDePago: null, formasNoDisponibles: {}, confirmandoCierre: null, cierre: null,
-            enlace: null, copiado: false,
             // Qué cotización de la Zona se arma: ``nueva`` (una en blanco, sin guardar todavía) o la elegida (``null``:
             // la última sin confirmar).
             nueva: false, ordenElegida: null,
@@ -594,71 +592,6 @@ export class ZaCerrarVenta extends Component {
 
     alElegirOrdenDePago(ev) {
         this.state.ordenDePago = Number(ev.target.value);
-    }
-
-    // ------------------------------------------------------------------
-    // El enlace de pago (el cliente paga el total sin iniciar sesión; solo con sus datos completos)
-    // ------------------------------------------------------------------
-
-    /** Lo que dijo el servidor del enlace, solo si es del pedido que está elegido ahora. */
-    get enlace() {
-        const e = this.state.enlace;
-        return e && e.ordenId === this.ordenDePagoId ? e : null;
-    }
-
-    async pedirEnlace() {
-        const s = this.state;
-        const orden = this.ordenDePago;
-        if (s.ocupado) {
-            return;
-        }
-        if (!orden) {
-            s.error = "Primero arma la cotización: sin una venta no hay enlace de pago.";
-            return;
-        }
-        s.ocupado = "enlace";
-        s.error = "";
-        s.exito = "";
-        s.copiado = false;
-        try {
-            const r = await this.orm.call(MODELO, "za_enlace_de_pago", [this.caso.id, orden.id]);
-            s.enlace = { ...r, ordenId: orden.id };
-        } catch (error) {
-            s.enlace = null;
-            s.error = mensajeDeError(error);
-        } finally {
-            s.ocupado = "";
-        }
-    }
-
-    async copiarEnlace() {
-        const enlace = this.enlace?.enlace;
-        if (!enlace) {
-            return;
-        }
-        try {
-            await navigator.clipboard.writeText(enlace);
-            this.state.copiado = true;
-        } catch {
-            this.state.error = "No se pudo copiar solo: selecciona el enlace y cópialo a mano.";
-        }
-    }
-
-    /** «Enviar al cliente»: el mismo camino de «Pagar en el sitio» (por el chat del caso, con todos sus frenos). */
-    enviarEnlace() {
-        return this.mandar("enlace:enviar", () => this.orm.call(MODELO, "za_enviar_pago", [this.caso.id, this.enlace.ordenId, "web"]),
-            "Enlace de pago mandado al cliente.");
-    }
-
-    /** Abre la ficha del cliente para completar lo que falta; al cerrarla se vuelve a revisar. */
-    completarDatos() {
-        const id = this.enlace?.partner_id;
-        if (!id) {
-            return;
-        }
-        this.action.doAction({
-            type: "ir.actions.act_window", res_model: "res.partner", res_id: id, views: [[false, "form"]], target: "new",
-        }, { onClose: () => this.pedirEnlace() });
     }
 
     // ------------------------------------------------------------------

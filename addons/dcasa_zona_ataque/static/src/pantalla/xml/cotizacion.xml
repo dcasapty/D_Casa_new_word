@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «Cotización en PDF» en la Zona (js/cotizacion.js): la ventana de Conversaciones (mismas clases ``o_dcj_*``, misma
+         lógica) con lo que trae la API de la Zona. Elegir una de las abiertas y mandarla, o «Crear otra». -->
+    <t t-name="dcasa_zona_ataque.Cotizacion">
+        <div class="o_dcj_capa o_za_cot_capa" t-on-click.self="cerrar">
+            <div class="o_dcj_hoja o_za_cot_hoja" t-ref="panel" role="dialog" aria-modal="true" aria-labelledby="o_za_cotizacion_titulo">
+                <header class="o_dcj_hoja_cabecera">
+                    <h2 id="o_za_cotizacion_titulo">Cotización en PDF</h2>
+                    <button type="button" class="o_dcj_icono_boton o_za_cot_cerrar" aria-label="Cerrar (Esc)" title="Cerrar (Esc)" t-on-click="cerrar">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+
+                <div t-if="local.cargando" class="o_dcj_hoja_cuerpo"><p class="o_dcj_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando las cotizaciones del cliente…</p></div>
+                <div t-elif="local.error" class="o_dcj_hoja_cuerpo"><p class="o_dcj_error" role="alert" t-out="local.error"/></div>
+
+                <!-- Elegir una de las abiertas (también una ya enviada) y mandarla -->
+                <t t-elif="local.modo === 'ver'">
+                    <div class="o_dcj_hoja_cuerpo">
+                        <ul class="o_dcj_cotizaciones o_za_cot_lista" aria-label="Cotizaciones abiertas del cliente">
+                            <li t-foreach="local.cotizaciones" t-as="c" t-key="c.id">
+                                <button type="button" class="o_dcj_cotizacion_opcion o_za_cot_opcion" t-att-class="{ o_activa: c.id === local.elegida }"
+                                        t-att-data-orden="c.id" t-att-aria-pressed="c.id === local.elegida ? 'true' : 'false'" t-on-click="() => this.elegir(c.id)">
+                                    <strong t-out="c.nombre"/>
+                                    <span class="o_dcj_secundario"><t t-out="c.estado_nombre"/> · <t t-out="c.total_texto"/> con ITBMS<t t-if="!c.de_la_zona"> · de <t t-out="c.vendedora or 'otra persona'"/></t></span>
+                                </button>
+                            </li>
+                        </ul>
+
+                        <section t-if="cotizacion" class="o_dcj_cotizacion">
+                            <header>
+                                <h3 t-out="cotizacion.nombre"/>
+                                <span class="o_dcj_insignia" t-out="cotizacion.estado_nombre"/>
+                            </header>
+                            <p t-if="cotizacion.productos" class="o_za_cot_productos" t-out="cotizacion.productos"/>
+                            <p class="o_dcj_secundario">
+                                <t t-out="cotizacion.subtotal_texto"/> · <strong t-out="cotizacion.total_texto"/> con ITBMS
+                                <t t-if="cotizacion.vence"> · vence el <t t-out="cotizacion.vence"/></t>
+                            </p>
+                            <label for="o_za_texto_cotizacion">Mensaje que acompaña al PDF</label>
+                            <textarea id="o_za_texto_cotizacion" class="o_dcj_input o_za_cot_texto" rows="2" maxlength="1000" t-att-value="local.texto" t-on-input="alEscribirTexto"/>
+                            <p class="o_dcj_ayuda">Sale como documento PDF por el chat de este cliente. La cotización pasa a «Enviada»; no se confirma.</p>
+                            <p t-if="local.errorDeEnvio" class="o_dcj_error o_za_cot_error" role="alert" t-out="local.errorDeEnvio"/>
+                        </section>
+                    </div>
+                    <footer class="o_dcj_hoja_pie">
+                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_cot_nueva" t-on-click="empezarOtra"><i class="fa fa-plus" aria-hidden="true"/> Crear otra</button>
+                        <button t-if="cotizacion and cotizacion.editable and almacen.puedeCambiar" type="button" class="btn btn-secondary o_dcj_boton o_za_cot_cambiar"
+                                title="Cambiar productos, poner descuento, combos o envío en «Cerrar venta»" t-on-click="cambiar">
+                            <i class="fa fa-pencil" aria-hidden="true"/> Cambiar
+                        </button>
+                        <span class="o_dcj_espaciador"/>
+                        <button type="button" class="btn btn-primary o_dcj_boton o_za_cot_mandar" t-att-disabled="local.ocupado or !cotizacion or !almacen.puedeEscribir" t-on-click="enviar">
+                            <t t-if="local.ocupado">Armando el PDF…</t><t t-else=""><i class="fa fa-paper-plane" aria-hidden="true"/> Enviar el PDF</t>
+                        </button>
+                    </footer>
+                </t>
+
+                <!-- Armar una nueva con productos del catálogo -->
+                <t t-else="">
+                    <div class="o_dcj_hoja_cuerpo">
+                        <p t-if="!local.cotizaciones.length" class="o_dcj_ayuda">Este cliente no tiene una cotización abierta. Elige los productos y se crea un borrador (sin confirmar).</p>
+                        <div class="o_dcj_hoja_buscar">
+                            <i class="fa fa-search" aria-hidden="true"/>
+                            <input type="search" class="o_dcj_input o_za_cot_buscar" autocomplete="off" aria-label="Buscar un producto para la cotización"
+                                   placeholder="Nombre o código del producto…" t-att-value="local.consulta" t-on-input="alBuscar"/>
+                        </div>
+                        <p t-if="local.buscando" class="o_dcj_cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando…</p>
+                        <p t-if="local.buscado and !local.productos.length and !local.buscando" class="o_dcj_vacio_chico">No encuentro ese producto.</p>
+                        <ul t-if="local.productos.length" class="o_dcj_productos o_dcj_productos_chicos">
+                            <li t-foreach="local.productos" t-as="p" t-key="p.id" class="o_dcj_producto">
+                                <div class="o_dcj_producto_datos">
+                                    <strong t-out="p.nombre"/>
+                                    <span class="o_dcj_precio" t-out="p.precio_texto"/>
+                                </div>
+                                <div class="o_dcj_producto_acciones">
+                                    <span t-if="p.es_combo" class="o_dcj_secundario">Un combo se arma en «Cerrar venta»</span>
+                                    <button t-elif="p.variante_id" type="button" class="btn btn-secondary o_dcj_boton o_za_cot_agregar" t-on-click="() => this.agregar(p)">
+                                        <i class="fa fa-plus" aria-hidden="true"/> Agregar
+                                    </button>
+                                    <t t-else="">
+                                        <button t-foreach="p.variantes" t-as="v" t-key="v.id" type="button" class="btn btn-secondary o_dcj_boton o_za_cot_agregar" t-on-click="() => this.agregar(p, v)">
+                                            <i class="fa fa-plus" aria-hidden="true"/> <t t-out="v.nombre"/>
+                                        </button>
+                                    </t>
+                                </div>
+                            </li>
+                        </ul>
+
+                        <h3 class="o_dcj_subtitulo">En la cotización</h3>
+                        <p t-if="!local.lineas.length" class="o_dcj_secundario">Todavía no agregaste productos.</p>
+                        <ul t-else="" class="o_dcj_lineas">
+                            <li t-foreach="local.lineas" t-as="l" t-key="l.variante_id" class="o_dcj_linea">
+                                <span class="o_dcj_linea_nombre"><t t-out="l.nombre"/> <span class="o_dcj_secundario" t-out="l.precio_texto"/></span>
+                                <span class="o_dcj_cantidad" role="group" t-att-aria-label="'Cantidad de ' + l.nombre">
+                                    <button type="button" class="o_dcj_icono_boton" aria-label="Una menos" t-on-click="() => this.cambiarCantidad(l, -1)"><i class="fa fa-minus" aria-hidden="true"/></button>
+                                    <output t-out="l.cantidad"/>
+                                    <button type="button" class="o_dcj_icono_boton" aria-label="Una más" t-on-click="() => this.cambiarCantidad(l, 1)"><i class="fa fa-plus" aria-hidden="true"/></button>
+                                </span>
+                                <button type="button" class="o_dcj_icono_boton" t-att-aria-label="'Quitar ' + l.nombre" t-on-click="() => this.quitar(l)"><i class="fa fa-trash-o" aria-hidden="true"/></button>
+                            </li>
+                        </ul>
+                        <p class="o_dcj_ayuda">Los precios los pone el catálogo (más ITBMS); aquí no se cambian. El descuento, los combos y el envío se ponen después con «Cambiar».</p>
+                    </div>
+                    <footer class="o_dcj_hoja_pie">
+                        <button t-if="local.cotizaciones.length" type="button" class="btn btn-secondary o_dcj_boton" t-on-click="volver">Volver</button>
+                        <span class="o_dcj_espaciador"/>
+                        <button type="button" class="btn btn-primary o_dcj_boton o_za_cot_crear" t-att-disabled="!local.lineas.length or local.ocupado" t-on-click="crearBorrador">
+                            <t t-if="local.ocupado">Creando…</t><t t-else="">Crear el borrador</t>
+                        </button>
+                    </footer>
+                </t>
+            </div>
+        </div>
+    </t>
+
+</templates>
