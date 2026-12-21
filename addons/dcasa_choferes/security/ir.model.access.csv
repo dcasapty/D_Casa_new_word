@@ -19,3 +19,5 @@ access_chofer_reprogramar_zona,dcasa.chofer.reprogramar persona de la Zona,model
 access_chofer_entregado_mano_gerencia,dcasa.chofer.entregado.mano gerencia,model_dcasa_chofer_entregado_mano,dcasa_base.group_gerencia,1,1,1,1
 access_chofer_entregado_mano_admin,dcasa.chofer.entregado.mano administrador,model_dcasa_chofer_entregado_mano,base.group_system,1,1,1,1
 access_chofer_entregado_mano_zona,dcasa.chofer.entregado.mano persona de la Zona,model_dcasa_chofer_entregado_mano,dcasa_zona_ataque.group_za_persona,1,1,1,1
+access_chofer_mover_gerencia,dcasa.chofer.mover gerencia,model_dcasa_chofer_mover,dcasa_base.group_gerencia,1,1,1,1
+access_chofer_mover_admin,dcasa.chofer.mover administrador,model_dcasa_chofer_mover,base.group_system,1,1,1,1

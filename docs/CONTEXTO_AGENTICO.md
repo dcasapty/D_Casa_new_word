@@ -3074,3 +3074,18 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   pedido (`test_zona20_navegador.TestZona20EnVivo`, con `ZONA20_VIVO=<carpeta>`); antes de cada guion borra los paquetes de
   assets para que tome los archivos nuevos.
 
+
+## Lo que enseñó «Gerencia mueve tarjetas del tablero» (2026-12-20)
+
+- **Arrastrar en un kanban agrupado por un campo de solo lectura**: Odoo no deja mover (`canMoveRecords` mira si el campo del grupo es
+  editable). Se hereda `KanbanRenderer` y se reemplazan `canResequenceRecords`, `canMoveRecords` y `sortRecordDrop` para llamar a un
+  método del servidor; nunca se escribe el campo del grupo. `sortStart`/`sortStop` sirven para marcar las columnas destino.
+- **Caché compartida de una llamada RPC entre muchas tarjetas**: con `this.env.services.orm` (no `useService("orm")`): el ORM ligado a
+  un componente deja colgada la promesa si ese componente se destruye y otro la estaba esperando.
+- **SCSS de Odoo**: `min(340px, calc(100vw - 32px))` rompe el paquete («is not a number for `min`»): Sass toma `min` como suyo.
+- **Iconos dentro de una clase con `font-family`** (Anton en el número de la cuenta): el `<i class="fa">` hereda la fuente y sale un
+  cuadro; el icono va dentro de un `<span>` con la clase, no con la clase puesta.
+- **Prueba de arrastre en `browser_js`**: eventos sintéticos `pointerdown` en la tarjeta, `pointermove` en `window` (más de 10 px de
+  tolerancia), `pointerenter` (sin burbuja) en la columna destino y `pointerup` en `window`.
+- **La foto del tablero y el cambio de día**: una foto guardada que depende de «hoy» necesita rehacerse al abrirla si quedó de otro día
+  (`_foto_de_otro_dia`), no solo esperar al cron.

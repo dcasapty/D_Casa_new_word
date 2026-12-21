@@ -3,7 +3,7 @@
 
     <t t-name="dcasa_choferes.TableroView" t-inherit="web.KanbanView" t-inherit-mode="primary">
         <xpath expr="//t[@t-component='props.Renderer']" position="before">
-            <DcasaTableroResumen t-if="model.isReady and model.root.isGrouped" list="model.root"/>
+            <DcasaTableroResumen t-if="model.isReady and model.root.isGrouped" list="model.root" abrirHistorial="() => this.abrirHistorial()"/>
         </xpath>
     </t>
 
@@ -21,6 +21,32 @@
                     </span>
                 </button>
             </t>
+            <button type="button" class="o_dcasa_cuenta o_dcasa_historial" title="Lo que ya salió del tablero, con su libro"
+                    t-on-click="() => this.props.abrirHistorial()">
+                <span class="o_dcasa_cuenta_numero"><i class="fa fa-history" aria-hidden="true"/></span>
+                <span class="o_dcasa_cuenta_nombre">Historial</span>
+            </button>
+        </div>
+    </t>
+
+    <!-- «Mover a…» de cada tarjeta (Gerencia y administradores). -->
+    <t t-name="dcasa_choferes.MoverA">
+        <div t-if="opciones.length" class="o_dcasa_mover dropdown">
+            <Dropdown position="'bottom-start'" menuClass="'o_dcasa_mover_menu'">
+                <button type="button" class="btn btn-sm btn-secondary o_dcasa_mover_boton"
+                        title="Mover este pedido a otra columna">
+                    <i class="fa fa-arrows me-1" aria-hidden="true"/>Mover a…
+                </button>
+                <t t-set-slot="content">
+                    <DropdownItem t-foreach="opciones" t-as="op" t-key="op.clave"
+                                  class="'o_dcasa_mover_op o_dcasa_mover_op_' + op.clave + (op.movida.accion ? '' : ' o_dcasa_mover_op_no')"
+                                  onSelected="() => this.mover(op)">
+                        <span class="o_dcasa_mover_columna" t-esc="op.nombre"/>
+                        <small t-if="op.movida.accion" class="o_dcasa_mover_texto" t-esc="op.movida.texto"/>
+                        <small t-else="" class="o_dcasa_mover_texto o_dcasa_mover_motivo" t-esc="op.movida.motivo"/>
+                    </DropdownItem>
+                </t>
+            </Dropdown>
         </div>
     </t>
 

@@ -8,6 +8,8 @@ cambio). Así cada entrega da un solo aviso y cualquier camino futuro que pase p
 """
 from odoo import api, models
 
+from ..motor import reglas
+
 
 class DcasaChoferEventoCorreo(models.Model):
     _inherit = 'dcasa.chofer.evento'
@@ -15,6 +17,7 @@ class DcasaChoferEventoCorreo(models.Model):
     @api.model
     def _asentar(self, entrega, tipo, **datos):
         evento = super()._asentar(entrega, tipo, **datos)
-        if datos.get('a') == 'tomada' and datos.get('de') != 'tomada':
+        # Deshacer un «Entregado» (vuelve a «En camino») no es salir otra vez: no se le avisa de nuevo al cliente.
+        if datos.get('a') == 'tomada' and datos.get('de') != 'tomada' and tipo != reglas.TIPO_DESHACE:
             self.env['dcasa.correo.envio']._encolar_en_camino(entrega)
         return evento

@@ -10,6 +10,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-20: Gerencia mueve tarjetas del tablero de entregas (rama `choferes-tablero-gerencia`, sin desplegar)
+
+1. Subirla después de lo que ya va a producción (el dueño pidió no interrumpirlo); actualiza `dcasa_choferes` a 19.0.1.4.0.
+2. Que el dueño pruebe arrastrar y «Mover a…» (ver [CHOFERES.md](CHOFERES.md), «Gerencia mueve tarjetas del tablero…»).
+3. Pendiente de su decisión: deshacer un «Entregado» (hoy no se puede) y si la Zona también mueve tarjetas.
+
 ## Estado al 2026-12-20: la comodidad del chat de la Zona (sin desplegar; el dueño la quiere en producción ya)
 
 El centro y la derecha de la Zona quedaron como Conversaciones (chat a todo el alto, un panel a la derecha que se arrastra, nada

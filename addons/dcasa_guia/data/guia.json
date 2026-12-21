@@ -5727,6 +5727,38 @@
    ]
   },
   {
+   "id": "choferes-tablero-mover",
+   "categoria": "vender",
+   "tambien": [
+    "tienda"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Mover un pedido de una columna a otra en el tablero de entregas",
+   "logras": "En Envíos › Tablero de entregas, en la computadora, arrastras la tarjeta de un pedido a otra columna: mientras la arrastras, las columnas donde se puede soltar se marcan en azul y dicen qué va a pasar («Mandar al chofer», «Dárselo a un chofer», «Quitárselo al chofer», «Marcar entregado a mano»…) y las otras se apagan. En el celular tocas «Mover a…» en la tarjeta y escoges la columna. Si hace falta algo antes, se abre una ventana chica: escoger el chofer, escribir por qué se devolvió o confirmar «Entregado». Si un «Entregado» se marcó por error, arrastra la tarjeta de «Entregado hoy» a «En camino» (sigue con su chofer), «Mandado, sin tomar» o «Cliente no estaba / reprogramar» y escribe por qué; lo entregado en días anteriores se deshace con el botón «Deshacer entregado» de la entrega (en «Historial»). El tablero se pone al día solo. Con «Historial», arriba a la derecha, ves lo que ya salió del tablero (entregado otro día, devuelto y recibido, ya no hace falta) con su libro.",
+   "nota": "Solo Gerencia y administración mueven tarjetas; la Zona y Bodega ven el tablero como siempre y los choferes siguen igual en su celular. Lo que no se puede (por ejemplo, marcar «Devuelto» lo que ningún chofer lleva) no se hace y te dice por qué. Deshacer «Entregado» pide siempre la nota; Gerencia lo hace hasta 7 días después de entregado (después, pídeselo a un administrador) y no se puede si ya se le pagó el envío al chofer. El «Entregado» de antes se queda en el libro y se suma «Se deshizo la entrega». Cada movida queda en el libro de la entrega con tu nombre y la hora. «Entregado hoy» se vacía solo al cambiar el día; nada se borra. No mueve inventario, facturas ni pagos.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_tablero_entregas"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "mover pedido",
+    "arrastrar tarjeta",
+    "cambiar estado de un envio",
+    "cambiar estado entrega",
+    "mover a",
+    "historial de entregas",
+    "limpiar tablero",
+    "entregado hoy",
+    "quitar al chofer",
+    "pasar a otro chofer",
+    "marcar entregado",
+    "tablero de entregas"
+   ]
+  },
+  {
    "id": "choferes-listo-en-bodega",
    "categoria": "vender",
    "tambien": [

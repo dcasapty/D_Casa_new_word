@@ -130,6 +130,20 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-20: Gerencia mueve tarjetas del tablero de entregas (rama `choferes-tablero-gerencia`; NO desplegado)
+
+- **Pedido del dueño:** marcó «Entregado» desde su propia cuenta de chofer y preguntó si el tablero se limpia solo; pidió que
+  Gerencia, por encima de los choferes, cambie el estado de un envío arrastrándolo o de forma práctica.
+- **Auditoría:** el tablero ya mostraba solo lo abierto más «Entregado hoy» (se vacía a la medianoche de Panamá con la foto del cron
+  de cada 5 min); lo devuelto espera «Recibido en bodega». Hueco cerrado: si el cron no había pasado, abrir el tablero justo después de
+  la medianoche podía enseñar lo de ayer; ahora la foto se rehace al abrir si es de otro día. Botón «Historial» (nada se borra).
+  Lo que marca una cuenta de chofer de alguien de la tienda queda como «Entregada» del chofer (correcto).
+- **Qué cambió:** arrastrar tarjetas (columnas marcadas) y «Mover a…» en cada tarjeta, solo Gerencia y administradores; cada movida
+  reutiliza las acciones que existían y queda en el libro con origen Gerencia. Tabla y detalle en [CHOFERES.md](CHOFERES.md)
+  («Gerencia mueve tarjetas del tablero…»). Módulo `dcasa_choferes` 19.0.1.4.0 (actualiza la base al desplegar: modelo nuevo
+  `dcasa.chofer.mover`, tipo de libro `retira`).
+- **Qué sigue:** que el dueño lo pruebe; decidir si «Entregado» puede deshacerse (hoy no) y si la Zona también debe mover.
+
 ### 2026-12-20: la Zona tan cómoda como Conversaciones (centro y derecha; NO desplegado desde esta rama)
 
 - **Pedido del dueño (quinta vez, muy molesto):** «el chat es muy minúsculo», «mucho ruido visual» en el centro y la derecha,

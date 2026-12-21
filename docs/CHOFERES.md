@@ -407,6 +407,98 @@ bodega»: Gerencia y la jefatura de Inventario.
 **Volver atrás.** Quitar `views/tablero_views.xml` y los archivos de `static/src/tablero/` del manifiesto y `reprogramar, tablero,
 tablero_ganchos` de `models/__init__.py` (las columnas nuevas de la entrega se quedan vacías y no estorban).
 
+### Gerencia mueve tarjetas del tablero; qué se ve y por cuánto tiempo (20 dic 2026)
+
+Pedido del dueño (él también tiene cuenta de chofer y marcó «Entregado» desde ahí un pedido que sí se entregó): «¿ese tablero se va
+limpiando automáticamente?… gerencia también debería, por encima de los choferes, hacer ajustes respecto a los estados de los envíos…
+arrastrarlo de un lugar a otro, cambiarle el estado a un pedido de forma práctica».
+
+**Qué muestra cada columna y hasta cuándo** (auditoría; la foto es `dcasa.chofer.tablero`, la columna la decide `motor/tablero.etapa`):
+
+| Columna | Entra | Sale | ¿Se queda para siempre? |
+|---|---|---|---|
+| Por mandar al chofer | pagado completo a domicilio sin entrega del chofer (salida pendiente, o validada en los últimos 30 días con «Listo en bodega»), la entrega «esperando» y lo reprogramado cuyo día llegó | al mandarlo, reprogramarlo o marcarlo entregado | Sí mientras nadie actúe: **es lo que hay que hacer** (lo validado sin mandar, a los 30 días) |
+| Mandado, sin tomar | `disponible` | cuando un chofer lo toma, se lo asignan, se reprograma o se cancela | Sí mientras nadie lo tome (en rojo pasados los minutos del aviso) |
+| En camino | `tomada` (con el chofer o ya en camino) | cuando el chofer lo cierra o Gerencia lo mueve | Sí mientras el chofer lo tenga |
+| Cliente no estaba / reprogramar | `no_estuvo`, o «esperando» con un día acordado que no llega | al volver a ofrecerlo o reprogramarlo; lo reprogramado, el día acordado (pasa a «Por mandar») | Sí mientras nadie decida |
+| Devuelto: falta recibir en bodega | `devuelta` sin «Recibido en bodega» | con «Recibido en bodega» | Sí hasta que Bodega lo reciba |
+| Entregado hoy | `entregada` con `cerrada_el` del día de Panamá | **a la medianoche de Panamá** | No: solo el día |
+
+Lo que **no** sale nunca en el tablero: lo entregado otro día, lo devuelto ya recibido y lo que «ya no hace falta». Antes la limpieza de
+«Entregado hoy» dependía de la foto: el cron de cada 5 minutos la rehacía, pero si no había pasado, al abrir el tablero justo después de
+la medianoche podía verse lo de ayer un rato. Ahora, al abrir el tablero o el panel de «Entregas pendientes», si la foto tiene algo de
+«Entregado hoy» de otro día (o algo reprogramado cuyo día ya llegó), se rehace en ese momento (`_foto_de_otro_dia`). **Nada se borra**: la
+entrega y su libro siguen; el botón **«Historial»** (al final de las cuentas, arriba) abre Envíos › Entregas de los choferes con el filtro
+**«Historial: cerradas»** (entregadas, «ya no hace falta» y devueltas ya recibidas).
+
+**La cuenta de chofer de alguien de la tienda.** Los choferes no son usuarios de Odoo (celular y PIN): si el dueño se creó su ficha de
+chofer y marcó «Entregado» desde `/choferes`, queda como **«Entregada» por el chofer** (origen `chofer`, su ficha de chofer, sin «marcado
+a mano»), con la hora del servidor, y el tablero la pone en «Entregado hoy» en el mismo momento (prueba
+`TestLaCuentaDeChoferDeLaTienda`). Es correcto: la mercancía se entregó y quien la marcó es esa cuenta de chofer.
+
+**Mover tarjetas (Gerencia y administradores).** En la computadora se **arrastra** la tarjeta a otra columna: mientras se arrastra, las
+columnas donde se puede soltar se marcan en azul con lo que va a pasar («Suelta aquí: Mandar al chofer») y las otras se apagan. En el
+celular o con el teclado, **«Mover a…»** en cada tarjeta con las mismas opciones (lo imposible sale tachado con su porqué). El tablero
+se pone al día solo después de mover (sin recargar la página). A la Zona, a Bodega y a las vendedoras no les sale nada; la pantalla de
+los choferes no cambia. Cada movida es una acción que ya existía, pasa por `_transicion` (un `UPDATE` que compara el estado de antes) y
+deja su fila en el libro con **origen Gerencia y quién** (`models/tablero_mover.py`, tabla en `motor/tablero.MOVIDAS`):
+
+| Desde \ a | Por mandar | Mandado, sin tomar | En camino | Reprogramar | Devuelto | Entregado hoy |
+|---|---|---|---|---|---|---|
+| **Por mandar** (sin entrega o esperando) | — | «Mandar al chofer» | mandar y **escoger chofer** | ventana «Reprogramar» | ✗ | «Entregado» a mano (**confirmar**, nota opcional; la salida tiene que estar validada) |
+| **Mandado, sin tomar** | **quitar de la lista de los choferes** (`retira`; solo con «Solo los que manda la Zona o Gerencia») | — | **escoger chofer** (`_asignar`) | ventana «Reprogramar» | ✗ | «Entregado» a mano |
+| **En camino** | ✗ (soltarlo en «sin tomar» o reprogramarlo) | **soltar** (`_soltar`) | **otro chofer** (`_asignar`) | ventana «Reprogramar» (lo suelta sin ofrecerlo) | «Se devolvió» con **nota obligatoria** (avisa a Bodega y a Gerencia) | «Entregado» a mano |
+| **Cliente no estaba** | «Reprogramar» para hoy | **volver a ofrecer** (`_reofrecer`, otro intento) | volver a ofrecer y **escoger chofer** | ventana «Reprogramar» | ✗ | «Entregado» a mano |
+| **Reprogramado a otro día** | «Reprogramar» para hoy | «Mandar al chofer» ya | mandar y **escoger chofer** | cambiar el día | ✗ | «Entregado» a mano |
+| **Devuelto** | ✗ | ✗ | ✗ | ✗ | — | ✗ (toca «Recibido en bodega»; para llevarlo otra vez hace falta una salida nueva) |
+| **Entregado hoy** | ✗ | **deshacer «Entregado»**: vuelve a la lista de los choferes (**nota obligatoria**) | **deshacer «Entregado»**: sigue con **el mismo chofer** (nota obligatoria; no va si se marcó a mano sin chofer) | **deshacer «Entregado»**: «no estuvo en casa» con su chofer (nota obligatoria) | ✗ | — |
+
+* Lo que pide algo antes abre una **ventana chica** (`dcasa.chofer.mover`): el chofer, la nota de la devolución, la confirmación de
+  «Entregado» o por qué se deshace un «Entregado». «Reprogramar» abre su ventana de siempre (para hoy, con el motivo que ya tenía).
+* El servidor vuelve a mirar **la entrega de verdad** al mover (no la foto): si cambió hace un segundo, decide con lo de ahora.
+* Lo imposible no cambia nada y dice por qué (aviso amarillo en la pantalla). «Quitar de la lista de los choferes» no va con «Todos los
+  listos y pagados»: la sincronía lo volvería a ofrecer en minutos.
+* **Nunca toca inventario, facturas ni pagos.** Solo la entrega, su libro y una nota interna en la venta («Entregado» a mano y «Se
+  devolvió», como siempre).
+* RPC: `mover_opciones`, `mover`, `action_historial`, `dcasa.chofer.mover.action_mover` y
+  `dcasa.chofer.entrega.action_deshacer_entregado` en la lista blanca de la superficie RPC.
+
+**Deshacer «Entregado» (decisión de la dueña, 20 dic 2026: «Gerencia SÍ puede deshacer un "Entregado" marcado por
+error»;** `models/deshacer.py`, reglas puras en `motor/tablero.problema_de_deshacer`). Desde «Entregado hoy» en el tablero
+(arrastrar o «Mover a…») o con el botón **«Deshacer entregado»** de la ficha de la entrega y de cada fila del «Historial» (lo
+entregado otro día ya no está en el tablero), Gerencia o un administrador la devuelve a **«En camino»** (el mismo chofer, como
+iba: se conservan «tomada el» y «va en camino desde»), **«Mandado, sin tomar»** (otra vez en la lista de los choferes, como
+mandada por quien lo deshizo; les llega el aviso de pedido nuevo) o **«Cliente no estaba / reprogramar»** (`no_estuvo`, con su
+chofer). La **nota es obligatoria** (la misma ventana `dcasa.chofer.mover`; desde la ficha se escoge ahí adónde vuelve).
+
+* **El libro no se reescribe.** Pasa por `_transicion` con `tipo='deshace'` (`reglas.TRANSICIONES_DESHACER`: solo esos tres
+  pasos y solo con ese tipo) y suma la fila **«Se deshizo la entrega»** con origen Gerencia, quién y la nota; la fila
+  «Entregada» se queda. Una nota interna en la venta.
+* **Deja de contar como entregado.** `cerrada_el` se limpia (o, a «no estuvo», es la hora de deshacerlo), «marcada a mano
+  por» se borra; el tablero saca la tarjeta de «Entregado hoy» en el mismo momento; la escalera de la venta, de la Zona y de
+  **Mi cuenta** se cuentan en vivo con la entrega (vuelven a «En camino», «Con el chofer», «Mandado» o «No pudimos
+  entregarla»).
+* **La etiqueta de venta** («📦 Ya tiene su pedido» o «🏁 Completado») que **puso el sistema** por la entrega, en los chats y
+  en el caso de la Zona de esa venta, vuelve a lo que dice la entrega ahora («🚚 Espera envío»; el caso vuelve a la Zona
+  como «después de la venta» si está dentro de sus 45 días). La que puso una persona no se toca. Si después se vuelve a
+  entregar, la cadena avanza como siempre.
+* **El envío del chofer** (`dcasa_envios` › Envíos por pagar y la cuenta del chofer de `dcasa_choferes_cuentas`) se lee en
+  vivo: vuelve a «En camino o por decidir» o a «Por pagar» sin chofer propuesto. **Si ya se le pagó** al chofer el envío
+  de esa venta (`dcasa.envio.por.pagar` «Pagado»), **no se deshace** (ni un administrador): ese dinero ya salió; el
+  mensaje lo dice y manda a contabilidad a corregir el pago primero.
+* **También lo impiden** (dicen por qué y no cambian nada; en el tablero, antes de abrir la ventana): que ya no esté
+  «Entregada»; «En camino» de lo que se marcó a mano sin chofer; la venta o la salida canceladas; «Mandado, sin tomar» de
+  una salida validada que la sincronía cerraría sola («Listo en bodega» apagado y ningún chofer la llevó); y, **para
+  Gerencia, lo entregado hace más de 7 días** («Pídeselo a un administrador»; un administrador siempre puede).
+* No se le vuelve a mandar al cliente el correo «tu pedido va en camino» (`correo_ganchos.py` salta el tipo `deshace`).
+* **Nunca toca inventario, facturas ni pagos del cliente.**
+* Pruebas: `tests/test_deshacer.py` (cada destino, nota obligatoria, quién puede, el libro, tablero, escalera, Mi cuenta y
+  etiqueta de venta al día, los 7 días, el envío ya pagado, la venta cancelada, que no toca dinero) y
+  `tests/test_deshacer_navegador.py` (arrastrar de «Entregado hoy» a «En camino» con la ventana de la nota).
+* Pruebas: `tests/test_tablero_mover.py` (cada movida, quién puede, la ventana de tiempo, la cuenta de chofer de la tienda, que no toca
+  inventario ni dinero) y `tests/test_tablero_mover_navegador.py` (arrastrar con las columnas marcadas, lo imposible, «Mover a…» a
+  1440 y 390 px, la ventana del chofer y que la Zona no mueve). Capturas: `docs/capturas/choferes_tablero_gerencia_*.png`.
+
 ### «Listo en bodega» y la escalera del envío (19 dic 2026, caso S04143)
 
 **El caso.** S04143 (pagada por Yappy, cama a domicilio, la casa de la clienta confirmada en el mapa): la nota de entrega
@@ -576,7 +668,8 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
 - **Envíos › Entregas de los choferes**: lista (botón «Actualizar»), ficha con «Asignar a un chofer», «Soltar», «Volver a ofrecer» y
   el libro; filtro «Nadie la tomó (se avisó a Bodega)» y columnas «Disponible desde» y «Se avisó a Bodega el» (opcionales).
 - **Envíos › Tablero de entregas** (Gerencia, administradores, la Zona y la jefatura de Inventario): las seis columnas con su cuenta
-  grande, filtros y los botones «Mandar al chofer», «Reprogramar» y «Recibido en bodega» (ver «Tablero de entregas»). La ficha de la
+  grande, filtros y los botones «Mandar al chofer», «Reprogramar» y «Recibido en bodega» (ver «Tablero de entregas»); Gerencia y los
+  administradores además arrastran tarjetas o usan «Mover a…», y «Historial» abre lo que ya salió del tablero. La ficha de la
   entrega trae también «Mandar al chofer» (si espera), «Reprogramar» y «Recibido en bodega», y muestra el día acordado.
 - **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con **qué pedidos ven los choferes** (solo los que
   manda la Zona o Gerencia, de fábrica, o todos los listos y pagados), si con un solo chofer se le asigna directo, el **orden de la

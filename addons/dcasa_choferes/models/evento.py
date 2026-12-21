@@ -32,6 +32,10 @@ TIPOS = [
     ('reabre', 'Lista en bodega: se mandó otra vez'),
     ('en_camino', 'El chofer va en camino'),
     ('entrega_mano', 'Entregada: marcada a mano'),
+    # Tablero de entregas (20 dic 2026): Gerencia quita de la lista de los choferes lo mandado que nadie tomó.
+    ('retira', 'Gerencia la quitó de la lista de los choferes'),
+    # Deshacer «Entregado» (20 dic 2026): Gerencia corrige un «Entregado» marcado por error; la fila «Entregada» queda.
+    ('deshace', 'Se deshizo la entrega'),
 ]
 ORIGENES = [('chofer', 'El chofer'), ('gerencia', 'Gerencia'), ('zona', 'La Zona de Ataque'), ('sistema', 'El sistema'),
             ('bodega', 'Bodega'), ('tienda', 'Ventas de la tienda')]

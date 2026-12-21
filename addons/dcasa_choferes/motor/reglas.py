@@ -54,6 +54,11 @@ TIPO_ENTREGA_MANO = 'entrega_mano'
 TRANSICIONES_A_MANO = frozenset({
     ('pendiente', 'entregada'), ('disponible', 'entregada'), ('tomada', 'entregada'), ('no_estuvo', 'entregada'),
 })
+# «Deshacer entregado» (decisión de la dueña, 20 dic 2026): Gerencia (o un administrador) devuelve una entrega marcada
+# «Entregada» por error a «tomada» (el mismo chofer), «disponible» o «no estuvo en casa», con nota obligatoria. SOLO con
+# ``tipo='deshace'``: el libro conserva la fila «Entregada» y suma otra «Se deshizo la entrega».
+TIPO_DESHACE = 'deshace'
+TRANSICIONES_DESHACER = frozenset({('entregada', 'tomada'), ('entregada', 'disponible'), ('entregada', 'no_estuvo')})
 
 # --- Cómo salió el viaje ---------------------------------------------------------------------------------------------
 RESULTADOS = {
@@ -155,7 +160,8 @@ def puede_pasar(de, a, tipo=None):
         return True
     return ((tipo == TIPO_REPROGRAMA and (de, a) in TRANSICIONES_REPROGRAMAR)
             or (tipo == TIPO_REABRE and (de, a) in TRANSICIONES_REABRIR)
-            or (tipo == TIPO_ENTREGA_MANO and (de, a) in TRANSICIONES_A_MANO))
+            or (tipo == TIPO_ENTREGA_MANO and (de, a) in TRANSICIONES_A_MANO)
+            or (tipo == TIPO_DESHACE and (de, a) in TRANSICIONES_DESHACER))
 
 
 # --- El aviso a Bodega ----------------------------------------------------------------------------
