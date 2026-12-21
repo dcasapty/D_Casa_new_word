@@ -2057,3 +2057,31 @@ Zona ya le había escrito (`contactado_en`: su primer mensaje por el QR o la pri
 cliente escribió DESPUÉS por el chat del QR **o** por el chat del WhatsApp oficial del caso (`conversacion_oficial_id`),
 incluida la respuesta a una plantilla. Lo que escribió antes del primer mensaje de la Zona no cuenta. El caso no se
 marca (no cambia `respondio_en` ni la etapa): solo lo cuenta el embudo, y por eso también el resumen de la noche.
+
+## La cola mira TODOS los casos abiertos (2026-12-21, incidente «Mary Perdomo»)
+
+**Qué pasaba.** La cola (`za_cola`: la lista, sus conteos, los filtros y la cifra «N esperan respuesta»), el buscador
+de la pantalla, `buscar_en_la_cola` (MCP), `novedades_de_la_zona` y la ráfaga cargaban como mucho 3,000 casos abiertos
+(`MAX_CASOS_EN_LA_COLA`) y, como el caso se ordena por `id desc`, se quedaban con los 3,000 **más nuevos**. Tras «Los
+acumulados entran en bloque» hubo más de 6,000 abiertos: Mary Perdomo salía «En la Zona · Hillary Medina» en
+Conversaciones (su caso abierto), pero no aparecía en la Zona ni buscándola por nombre o celular, y Hillary no le podía
+mandar el enlace de pago.
+
+**Cómo quedó.**
+* Ya **no hay tope**: la cola, sus conteos, la ráfaga y las novedades leen todos los abiertos. `MAX_CASOS_EN_LA_COLA`
+  (20,000) es solo un umbral de aviso: pasado ese número queda un `WARNING` en el log («la cola de la Zona se está
+  poniendo lenta»), pero nadie desaparece.
+* **El buscador** (pantalla y MCP, el mismo `_za_casos_que_coinciden`) va en **una consulta SQL** sobre todos los
+  abiertos que trae solo el nombre y los números (ficha `phone`/`dcasa_celular`, chat del QR, chat oficial), con un
+  primer filtro en la base: por celular, los dígitos de algún número terminan en lo buscado; por nombre, cada palabra
+  en `unaccent(nombre)` (sin la extensión `unaccent` se trae solo la columna del nombre de todos y decide Python). Lo
+  exacto y el orden los siguen decidiendo `coincide_celular` y `coincide_nombre` de siempre; no se carga ningún caso
+  con el ORM para buscar.
+* **Tiempos medidos con 10,000 casos abiertos** (PostgreSQL local, sin caché): la cola (página de 100, con conteos)
+  ~0.8 s; el buscador de la pantalla ~0.25–0.4 s; `buscar_en_la_cola` ~0.09 s (la búsqueda sola: 30 ms por nombre,
+  65 ms por celular; 55 ms por nombre sin `unaccent`); la ráfaga ~0.6 s.
+* Pruebas: `tests/test_cola_completa.py` (el umbral bajado a 2 con un caso viejo y tres más nuevos: el viejo sale por
+  nombre y por los últimos números en la pantalla y por el MCP, se cuenta, se lista y se pagina, y la ráfaga lo elige).
+* **Otros topes de «los N más nuevos» que siguen igual** (no son de la cola; quedan anotados): el cron de
+  mantenimiento (`caso.py`, `limit=2000`), el lote del día (`lote.py`, `MAX_CASOS_A_MIRAR = 3000`) y la alerta de caso
+  sin atender (`caso_alerta.py`, `MAX_CASOS_A_REVISAR = 3000`).
