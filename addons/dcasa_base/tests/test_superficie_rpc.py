@@ -1558,6 +1558,17 @@ LISTA_BLANCA = {
                    'por RPC nunca llega); sin sudo().',
     ('dcasa_zona_ataque', 'dcasa.conversacion', 'write'):
         OVERRIDE + ' Niega (AccessError) escribir a mano los campos de la Zona; lo demás sigue igual; sin sudo().',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'iniciar_panel'):
+        PANEL_VENTAS + ' Agrega solo si el enlace de pago de las vendedoras está encendido (un booleano).',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'ficha'):
+        PANEL_VENTAS + ' Con el enlace de pago de las vendedoras encendido agrega las ventas del cliente del chat que '
+                       'se pueden cobrar, buscadas como el usuario (las reglas de registro: la vendedora, las suyas).',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'enlace_de_pago'):
+        PANEL_VENTAS + ' «🔗 Enlace de pago» de las vendedoras: rechaza (AccessError) con su interruptor '
+                       'apagado (Ajustes de la Zona, solo Gerencia lo cambia); la conversación pasa por '
+                       '_para_panel y la venta tiene que ser del cliente del chat y legible por el usuario ANTES '
+                       'de cualquier sudo; las reglas son las de la Zona (dcasa.enlace.pago) y «Enviar» sale por '
+                       'enviar_respuesta.',
     ('dcasa_zona_ataque', 'dcasa.conversacion', 'devolver'):
         PANEL_VENTAS + ' En el WhatsApp oficial de un caso abierto de la Zona, la persona o el agente de la Zona lo '
                        'devuelven por za_devolver_al_asistente (exige el rol de la Zona y el turno en el servidor); lo '

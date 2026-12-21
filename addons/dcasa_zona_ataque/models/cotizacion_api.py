@@ -448,13 +448,8 @@ class ZaCasoCotizacion(models.Model):
             if envio.get('retiro'):
                 # «Retira en la tienda» (plan pago → chofer, 2026-12-18): sin envío y con el método de retiro, así
                 # Bodega lo pone en «Para retirar en tienda» y no le cae a un chofer.
-                metodo = self._za_metodo_retiro()
-                if not metodo:
-                    raise UserError(self.env._(
-                        'No hay un método de entrega de «Retiro en tienda». Pídele a Gerencia que marque uno en '
-                        'Inventario › Configuración › Métodos de entrega («Es retiro en la tienda»).'))
-                orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
-                orden.carrier_id = metodo
+                # (La misma regla que usa el enlace de pago: ``dcasa.enlace.pago._poner_retiro``.)
+                self.env['dcasa.enlace.pago']._poner_retiro(orden)
                 return {'estado': 'retiro', 'agregado': False, 'retiro': True,
                         'frase': self.env._('Retira en la tienda: no lleva envío.')}
             if envio.get('ferguson'):

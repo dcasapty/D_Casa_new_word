@@ -1558,6 +1558,16 @@ la pantalla diga qué salió de verdad.
 Odoo); si después se le cambian las líneas, hay que sacar el enlace otra vez. El de una cotización siempre cobra el total
 del momento en que el cliente lo abre.
 
+### También para las vendedoras, en Conversaciones (2026-12-21)
+
+La dueña abrió el enlace a las vendedoras de tienda, detrás del interruptor **«Enlace de pago para las vendedoras»** de estos
+Ajustes (apagado de fábrica; solo Gerencia y los administradores lo cambian). Las reglas salieron de `dcasa.za.caso` a un
+modelo abstracto, `dcasa.enlace.pago` (en `models/enlace_pago.py`), que usan las dos puertas: la Zona
+(`za_enlace_de_pago`, sin cambios: sus `_za_*` de siempre llaman a las reglas compartidas) y Conversaciones
+(`dcasa.conversacion.enlace_de_pago`, `models/enlace_pago_vendedoras.py`). La ventana es la misma (`ZaEnlaceDePago`, con
+la propiedad `llamar`); en Conversaciones no se marca la venta de la Zona, así que la comisión y la atribución no cambian.
+Detalle en docs/JUAN_ODOO.md («La caja de respuesta»).
+
 ## La ficha y la caja del boceto de Hillary (2026-12-19, rama `claude/za-p0-detalle`)
 
 Auditoría: [AUDITORIA_ZONA_PANEL_19DIC.md](AUDITORIA_ZONA_PANEL_19DIC.md), puntos P0-3, P0-4 y P0-5 y la nota 8 del boceto

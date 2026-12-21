@@ -3029,6 +3029,27 @@
    ]
   },
   {
+   "id": "conversaciones-enlace-de-pago",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Mandarle al cliente de Conversaciones el enlace para pagar su cotización",
+   "logras": "En Conversaciones abres el chat del cliente y, en la fila de botones de la caja de escribir, tocas «🔗 Enlace de pago» (al lado de «Cotización»). Si el cliente tiene más de una cotización, escoges cuál. Si falta decir cómo se entrega, tocas «Retira en la tienda» o «Se le lleva a domicilio». Si a la ficha del cliente le falta algo, la ventana te lo dice en palabras sencillas (por ejemplo «Falta la cédula del cliente») y con «Completar los datos» lo arreglas ahí mismo. Con todo completo sale el enlace: lo copias o tocas «Enviar al cliente» y sale por su mismo chat. El cliente paga el total con tarjeta (o Yappy, si está encendido) sin crear cuenta.",
+   "nota": "Viene apagado. Lo enciende Gerencia o un administrador en CRM › Configuración › Zona de Ataque › Ajustes, en «Enlace de pago para las vendedoras»; mientras esté apagado nadie ve el botón ni lo puede usar. Hacen falta los cinco datos del cliente: nombre y apellidos, cédula, correo, celular y, si se le lleva, la dirección exacta. Cobra siempre el total, nunca un abono. Cada vendedora lo saca solo para sus chats y sus cotizaciones, y la venta sigue siendo suya.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
+   },
+   "palabras": [
+    "enlace de pago",
+    "link de pago",
+    "link para pagar",
+    "cobrar en linea",
+    "pagar con tarjeta",
+    "mandar link de pago",
+    "pago sin cuenta"
+   ],
+   "brian": "¿Cómo le mando a un cliente el enlace para pagar su cotización?"
+  },
+  {
    "id": "juan-palomitas",
    "categoria": "tienda",
    "grupo": "Conversaciones",
