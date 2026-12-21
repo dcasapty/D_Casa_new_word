@@ -16,9 +16,14 @@ from freezegun import freeze_time
 from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.tests import tagged
 
+from ..models import caso as caso_modelo
+from ..models import caso_alerta as CA
 from ..models import caso_api
+from ..models import lote as lote_modelo
 from .common import AHORA
+from .test_alerta_sin_atender import AlertaCase
 from .test_herramientas_za_novedades import BUSCAR, NovedadesCase
+from .test_lote import LoteCase
 
 TOPE_DE_PRUEBA = 2
 AVISO = 'odoo.addons.dcasa_zona_ataque.models.caso_api'
@@ -110,3 +115,90 @@ class TestLaColaMiraTodosLosAbiertos(NovedadesCase):
             elegido = self.Caso.with_user(self.persona)._za_rafaga_elegir(
                 self.persona, 'todos', self.env['dcasa.za.tanda'])
         self.assertEqual(elegido, self.mary)
+
+
+# ---------------------------------------------------------------------------
+# Los otros «N más nuevos»: el mantenimiento, el envío masivo y la alerta de caso sin atender
+# ---------------------------------------------------------------------------
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElMantenimientoRecorreTodosLosAbiertos(NovedadesCase):
+    """El cron de cada 30 minutos va por tandas que dan la vuelta: ningún caso abierto se queda sin poner al día."""
+
+    def setUp(self):
+        super().setUp()
+        self.viejo = self.sin_chat('Mary Perdomo', '69702073')
+        self.nuevos = [self.sin_chat(f'Cliente Nuevo {n}', f'6100{n:04d}') for n in range(4)]
+        self.abiertos = self.Caso.sudo().search([('abierto', '=', True)])
+        tanda = patch.object(caso_modelo, 'MAX_CASOS_POR_MANTENIMIENTO', 2)
+        tanda.start()
+        self.addCleanup(tanda.stop)
+        self.revisados = []
+        original = type(self.Caso)._sincronizar
+        revisados = self.revisados
+
+        def espia(caso):
+            revisados.append(caso.id)
+            return original(caso)
+        espiar = patch.object(type(self.Caso), '_sincronizar', espia)
+        espiar.start()
+        self.addCleanup(espiar.stop)
+
+    def corridas(self, cuantas):
+        por_corrida = []
+        for __ in range(cuantas):
+            antes = len(self.revisados)
+            self.Caso._cron_mantenimiento()
+            por_corrida.append(self.revisados[antes:])
+        return por_corrida
+
+    def test_cada_corrida_es_una_tanda_y_en_unas_cuantas_se_revisan_todos(self):
+        vueltas = -(-len(self.abiertos) // 2)
+        por_corrida = self.corridas(vueltas)
+        self.assertTrue(all(len(tanda) <= 2 for tanda in por_corrida), por_corrida)
+        # Todos al menos una vez (la última tanda, si sobra lugar, sigue desde el principio).
+        self.assertEqual(set(sum(por_corrida, [])), set(self.abiertos.ids))
+        # Y la vuelta siguiente vuelve a pasar por todos (también por el viejo).
+        self.assertEqual(set(sum(self.corridas(vueltas), [])), set(self.abiertos.ids))
+
+    def test_el_caso_viejo_se_cierra_cuando_su_oportunidad_se_gana(self):
+        # Primero pasan las corridas que ya lo revisaron; DESPUÉS se gana su oportunidad.
+        self.corridas(1)
+        self.assertIn(self.viejo.id, self.revisados)
+        self.viejo.lead_id.action_set_won()
+        self.corridas(-(-len(self.abiertos) // 2))
+        self.assertEqual(self.viejo.etapa, 'cerrado')
+
+    def test_los_casos_nuevos_entran_al_recorrido(self):
+        self.corridas(1)
+        otro = self.sin_chat('Recien Llegado', '61009999')
+        self.corridas(-(-(len(self.abiertos) + 1) // 2))
+        self.assertIn(otro.id, self.revisados)
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestLaAlertaMiraTodosLosAbiertos(AlertaCase):
+
+    def test_el_caso_viejo_tambien_avisa(self):
+        nuevos = [self.caso_de(f'Cliente Nuevo {n}', f'6100{n:04d}')[3] for n in range(3)]
+        self.assertLess(self.caso.id, min(caso.id for caso in nuevos), 'Marta es el caso más viejo')
+        with patch.object(CA, 'MAX_CASOS_A_REVISAR', 2):
+            self.assertEqual(self.pasan(25), 4)
+        for caso in (self.caso, *nuevos):
+            self.assertTrue(caso.sudo().alerta_sin_atender_en, caso.partner_id.name)
+
+
+@tagged('post_install', '-at_install')
+@freeze_time(AHORA)
+class TestElEnvioMasivoMiraTodosLosNuevos(LoteCase):
+
+    def test_el_caso_viejo_entra_a_la_lista(self):
+        clientes = self.clientes_nuevos(4)
+        viejo = clientes[0][3]
+        with patch.object(lote_modelo, 'MAX_CASOS_A_MIRAR', 2), \
+                self.assertLogs('odoo.addons.dcasa_zona_ataque.models.lote', level='WARNING'):
+            self.Lote.sudo()._armar()
+        self.assertIn(viejo, self.lote_de().linea_ids.caso_id)
+        self.assertEqual(len(self.lote_de().linea_ids), 4)
