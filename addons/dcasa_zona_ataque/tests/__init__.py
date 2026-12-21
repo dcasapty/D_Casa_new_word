@@ -117,3 +117,4 @@ from . import test_caso_fuera_de_cola
 from . import test_entradas_por_mes
 
 from . import test_persona_unica
+from . import test_enlace_pago_vendedoras

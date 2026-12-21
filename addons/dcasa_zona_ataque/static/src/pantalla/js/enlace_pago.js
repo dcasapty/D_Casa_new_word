@@ -7,6 +7,10 @@
  * cliente devuelve el enlace para pagar el total en línea sin iniciar sesión; si falta algo, la lista de lo que falta en
  * palabras sencillas (y aquí «Completar los datos» abre la ficha del cliente). «Enviar al cliente» sale por el chat del
  * caso con todos sus frenos (``za_enviar_pago`` con la forma «web»); «Copiar» lo deja en el portapapeles.
+ *
+ * La misma ventana sirve a las vendedoras en «Conversaciones» (2026-12-21, con su interruptor de Ajustes de la Zona):
+ * ahí se le pasa ``llamar`` (``dcasa.conversacion.enlace_de_pago`` del chat, ver static/src/conversaciones) en vez del
+ * caso. Las reglas son las mismas porque las decide el mismo servidor (``dcasa.enlace.pago``).
  */
 import { Component, onMounted, onWillUnmount, useExternalListener, useRef, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
@@ -16,7 +20,9 @@ import { MODELO } from "./store";
 export class ZaEnlaceDePago extends Component {
     static template = "dcasa_zona_ataque.EnlaceDePago";
     static props = {
-        casoId: Number,
+        casoId: { type: Number, optional: true },
+        // Otra puerta (Conversaciones): ``llamar(ordenId, kwargs)`` devuelve lo mismo que ``za_enlace_de_pago``.
+        llamar: { type: Function, optional: true },
         ordenes: Array,
         puedeEscribir: Boolean,
         cerrar: Function,
@@ -55,6 +61,14 @@ export class ZaEnlaceDePago extends Component {
         return dolares(valor);
     }
 
+    /** ``za_enlace_de_pago`` del caso, o la puerta que se le pasó (``llamar``). */
+    llamarAlServidor(kwargs = {}) {
+        if (this.props.llamar) {
+            return this.props.llamar(this.orden.id, kwargs);
+        }
+        return this.orm.call(MODELO, "za_enlace_de_pago", [this.props.casoId, this.orden.id], kwargs);
+    }
+
     alElegirOrden(ev) {
         this.state.ordenId = Number(ev.target.value);
         this.pedir();
@@ -74,7 +88,7 @@ export class ZaEnlaceDePago extends Component {
         s.copiado = false;
         s.enviado = false;
         try {
-            s.enlace = await this.orm.call(MODELO, "za_enlace_de_pago", [this.props.casoId, this.orden.id], entrega ? { entrega } : {});
+            s.enlace = await this.llamarAlServidor(entrega ? { entrega } : {});
             if (entrega) {
                 this.props.alCambiar?.();   // la cotización cambió (cómo se entrega): la ficha se pone al día
             }
@@ -114,9 +128,13 @@ export class ZaEnlaceDePago extends Component {
         s.error = "";
         try {
             const r = this.enviaElServidor
-                ? await this.orm.call(MODELO, "za_enlace_de_pago", [this.props.casoId, this.orden.id], { enviar: true })
+                ? await this.llamarAlServidor({ enviar: true })
                 : await this.orm.call(MODELO, "za_enviar_pago", [this.props.casoId, this.orden.id, "web"]);
-            if (this.enviaElServidor && !r.enviado && !r.programado && !r.ya_estaba) {
+            if (!r) {
+                return;   // Conversaciones: se canceló el «¿lo tomas tú?» del cliente de otra vendedora; no salió nada
+            }
+            // ``mensaje``: Conversaciones ya lo dejó en el chat (enviado o «por enviar», que se reintenta solo).
+            if (this.enviaElServidor && !r.enviado && !r.programado && !r.ya_estaba && !r.mensaje) {
                 // No salió: el servidor dice por qué (lo que falta o un aviso) y la ventana se queda abierta.
                 s.enlace = r;
                 s.error = (r.faltan || []).concat(r.avisos || []).join(" ") || "No se pudo mandar el enlace.";
