@@ -105,3 +105,9 @@ from . import caso_por_su_cuenta
 # caso y lee las atribuciones.
 from . import resultados_entradas
 from . import herramientas_za_entradas
+
+# Varias cuentas, UNA persona (2026-12-20, «todos los usuarios de Hillary son el mismo»): «Es una cuenta de…» en el
+# usuario, los resultados y la comisión sumados bajo la principal, «Respondió» por el QR o el oficial y la herramienta
+# ``unir_cuentas_de_la_zona``. Va al final: extiende los resultados, el libro, la atribución y los ajustes.
+from . import persona_unica
+from . import herramientas_za_cuentas

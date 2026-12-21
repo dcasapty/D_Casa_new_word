@@ -110,8 +110,8 @@ class ZaCasoResultados(models.Model):
         """Qué es una venta de la Zona en el periodo: la atribución activa cobrada entre esos días (ambos entran). Lo
         usan los resultados y la serie por día del Resumen de Juan, para que digan lo mismo."""
         dominio = [('estado', '=', 'activa'), ('pagada_el', '>=', desde), ('pagada_el', '<=', hasta)]
-        if personas is not None:
-            dominio.append(('persona_id', 'in', personas.ids))
+        if personas is not None:   # con todas sus cuentas (persona_unica.py)
+            dominio.append(('persona_id', 'in', personas._za_con_sus_cuentas().ids))
         return dominio
 
     @api.model
@@ -148,8 +148,7 @@ class ZaCasoResultados(models.Model):
             'comision_zona': dinero(venta.zona_comision_centavos), 'bono_zona': dinero(venta.zona_bono_centavos),
             'comision_estado': venta.comision_estado,
             'comision_estado_nombre': dict(AR.ESTADOS_DE_COMISION)[venta.comision_estado],
-            'ruta': [*ruta, compro], 'persona': {'id': venta.persona_id.id, 'nombre': venta.persona_id.name}
-            if venta.persona_id else None,
+            'ruta': [*ruta, compro], 'persona': self._res_usuario(venta.persona_id) if venta.persona_id else None,
         }
         if gerencia:
             fila['vendedora'] = ({'id': venta.vendedora_id.id, 'nombre': venta.vendedora_id.name}
@@ -168,7 +167,7 @@ class ZaCasoResultados(models.Model):
         inicio, fin = self._res_limites(desde, hasta)
         dominio = [('pasado_en', '>=', inicio), ('pasado_en', '<', fin)]
         if personas is not None:
-            dominio.append(('persona_id', 'in', personas.ids))
+            dominio.append(('persona_id', 'in', personas._za_con_sus_cuentas().ids))
         casos = self.sudo().search(dominio)
         compradores = set()
         if casos:
@@ -181,7 +180,7 @@ class ZaCasoResultados(models.Model):
         return {
             'casos': casos,
             'llegaron': len(casos), 'escribio': len(escribio),
-            'respondio': len(casos.filtered(lambda c: c.respondio_en and c.contactado_en)),
+            'respondio': len(self._res_respondieron(escribio)),
             'compro': len(casos.filtered(lambda c: c.id in compradores)),
             'compraron_contactados': len(escribio.filtered(lambda c: c.id in compradores)),
             'perdidos': casos.filtered(lambda c: c.etapa == 'perdido'),
@@ -362,33 +361,39 @@ class ZaCasoResultados(models.Model):
         de respuesta ni hay metas del día."""
         dominio = [('dia', '>=', desde), ('dia', '<=', hasta)]
         if personas is not None:
-            dominio.append(('usuario_id', 'in', personas.ids))
+            dominio.append(('usuario_id', 'in', personas._za_con_sus_cuentas().ids))
         sesiones = self.env['dcasa.za.sesion'].sudo().search(dominio, order='dia, usuario_id')
         dias = (hasta - desde).days + 1
-        por_persona, por_dia = {}, {}
+        # Cada cuenta cuenta como su persona (persona_unica.py): un día con dos cuentas es UN día activo.
+        principal = sesiones.usuario_id._za_mapa_de_principales()
+        por_persona, por_dia, detalle = {}, {}, {}
         for s in sesiones:
-            fila = por_persona.setdefault(s.usuario_id.id, {
-                'usuario': {'id': s.usuario_id.id, 'nombre': s.usuario_id.name}, 'mensajes': 0, 'segundos': 0,
-                'dias_activos': 0})
+            quien = principal[s.usuario_id.id]
+            fila = por_persona.setdefault(quien.id, {
+                'usuario': self._res_usuario(quien), 'mensajes': 0, 'segundos': 0, 'dias': set()})
             fila['mensajes'] += s.mensajes
             fila['segundos'] += s.segundos_conectada
-            fila['dias_activos'] += 1 if (s.mensajes or s.segundos_conectada) else 0
+            if s.mensajes or s.segundos_conectada:
+                fila['dias'].add(s.dia)
             dia = por_dia.setdefault(fields.Date.to_string(s.dia), {'mensajes': 0, 'segundos': 0})
             dia['mensajes'] += s.mensajes
             dia['segundos'] += s.segundos_conectada
+            suyo = detalle.setdefault((quien.id, s.dia), {'usuario': fila['usuario'], 'dia': fields.Date.to_string(
+                s.dia), 'mensajes': 0, 'segundos': 0})
+            suyo['mensajes'] += s.mensajes
+            suyo['segundos'] += s.segundos_conectada
         total_mensajes = sum(f['mensajes'] for f in por_persona.values())
         total_segundos = sum(f['segundos'] for f in por_persona.values())
         return {
             'por_persona': [{'usuario': f['usuario'], 'mensajes': f['mensajes'],
-                             'horas_conectada': round(f['segundos'] / 3600.0, 2), 'dias_activos': f['dias_activos'],
+                             'horas_conectada': round(f['segundos'] / 3600.0, 2), 'dias_activos': len(f['dias']),
                              'mensajes_por_dia': round(f['mensajes'] / dias, 1)} for f in por_persona.values()],
             'por_dia': [{'dia': d, 'mensajes': v['mensajes'], 'horas_conectada': round(v['segundos'] / 3600.0, 2)}
                         for d, v in sorted(por_dia.items())],
             'mensajes': total_mensajes, 'horas_conectada': round(total_segundos / 3600.0, 2),
             'mensajes_por_dia': round(total_mensajes / dias, 1),
-            'detalle': [{'usuario': {'id': s.usuario_id.id, 'nombre': s.usuario_id.name},
-                         'dia': fields.Date.to_string(s.dia), 'mensajes': s.mensajes,
-                         'horas_conectada': round(s.segundos_conectada / 3600.0, 2)} for s in sesiones],
+            'detalle': [{'usuario': d['usuario'], 'dia': d['dia'], 'mensajes': d['mensajes'],
+                         'horas_conectada': round(d['segundos'] / 3600.0, 2)} for d in detalle.values()],
         }
 
     # ------------------------------------------------------------------
@@ -411,8 +416,10 @@ class ZaCasoResultados(models.Model):
         if personas is None:
             ids = set(Libro.search([]).usuario_id.ids) | set(self.env['res.users']._za_personas().ids)
             personas = self.env['res.users'].sudo().with_context(active_test=False).browse(sorted(ids))
-        saldos = Libro._saldos(personas, inicio, fin)
-        filas = [{'usuario': {'id': u.id, 'nombre': u.name},
+        # Una fila por persona: sus otras cuentas y sus agentes, sumados bajo ella (persona_unica.py).
+        personas = personas._za_principales().sorted('id')
+        saldos = Libro._saldos_por_persona(personas, inicio, fin)
+        filas = [{'usuario': self._res_usuario(u),
                   'devengado': dinero(saldos[u.id]['devengado']), 'pagado': dinero(saldos[u.id]['pagado']),
                   'pendiente': dinero(saldos[u.id]['pendiente'])} for u in personas]
         resultado = {'personas': filas, 'devengado': dinero(sum(s['devengado'] for s in saldos.values())),

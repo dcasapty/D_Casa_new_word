@@ -2015,3 +2015,45 @@ Por mes de Panamá en que el caso entró (`pasado_en`):
 Dos consultas agrupadas en SQL, nada caso por caso. API: `za_entradas_por_mes(desde_mes, hasta_mes)` (solo Gerencia y
 administración, en `LISTA_BLANCA`). Brian: `zona_entradas_por_mes(desde_mes?, hasta_mes?)`, solo lectura, Gerencia y
 administración y sus asistentes de IA con Gerencia; el agente de la Zona no la ve. No devuelve nombres ni celulares.
+
+## Varias cuentas, UNA persona (2026-12-20, decisión de la dueña)
+
+> «Todos los usuarios de Hillary son el mismo.» «Se adjudica todo el trabajo a ella.»
+
+En producción hay varios `res.users` llamados «Hillary Medina» (su cuenta personal, otra con login `hillary-hark`) y
+usuarios de agentes de IA que firman como ella (Stacy). Los resultados los mostraban como filas aparte (la comisión se
+partía en $12.84 / $95.81). Ahora (`models/persona_unica.py`):
+
+* **Cómo se dice.** `res.users.dcasa_za_cuenta_de_id` («Es una cuenta de…») apunta a la cuenta PRINCIPAL. Un solo
+  nivel (la principal no apunta a nadie; nunca a sí misma; solo usuarios internos). Lo cambian **solo Gerencia o un
+  administrador** (el servidor lo exige en `res.users.write`): en *Ajustes de la Zona › Cuentas de cada persona* (lista
+  editable; quitar la fila la desune; solo cambia ese campo, con sudo), en la ficha del usuario (pestaña «Zona de
+  Ataque») o con la herramienta MCP `unir_cuentas_de_la_zona`. **Nada se une solo**: no hay migración que adivine por el
+  nombre.
+* **Qué suma bajo la principal** (`_za_principal`, `_za_con_sus_cuentas`): las ventas atribuidas (`persona_id` de la
+  fila de venta y el filtro de «mis resultados»), el embudo de la persona, «Cotizaciones de la Zona» (lo que armó su
+  otra cuenta o su agente es suyo, aunque el cliente fuera de otra persona), el esfuerzo (mensajes, horas; un día con
+  dos cuentas es UN día activo; el detalle se junta por persona y día) y la comisión (devengado, pagado, lo que se le
+  debe). Un agente de IA unido a una persona cuenta como ella: no sale una fila «agente». Entrar con la otra cuenta
+  muestra en «Mis resultados» las cifras de la persona entera.
+* **Atribución.** Si el mensaje que cuenta lo escribió una cuenta unida a una persona (su agente, su otra cuenta), la
+  venta es de esa persona (`dcasa.za.atribucion._persona_de`); lo que salga va siempre a la principal.
+* **El libro no se reescribe.** Los asientos viejos siguen con su usuario; solo se suman bajo la principal
+  (`dcasa.za.comision.movimiento._saldos_por_persona`). Lo nuevo (comisión, reverso, pago, ajuste) se asienta a la
+  principal (`_asentar`). «Anotar pago» (y `za_ajustar_comision`) con cualquier cuenta de la persona le paga a la
+  principal; el tope es lo que se le debe sumando TODAS sus cuentas, así que se paga una sola vez.
+* **`unir_cuentas_de_la_zona(principal, cuentas, confirmar=false, quitar=false)`** (construcción, categoría usuarios,
+  solo Gerencia o administración). Cada nombre se busca por login, correo o `#id` exactos; si no, por nombre. Si un
+  nombre coincide con varios usuarios (o con ninguno) **no se cambia nada** y devuelve `ambiguas[]` con los candidatos
+  (nombre, login, id, si es agente de IA, si está archivado) para volver a llamarla con el login. Sin `confirmar` solo
+  simula (y dice cuánto se le debería con las cuentas unidas); `confirmar=true` aplica; `quitar=true` desune. Ejemplo:
+  `principal=<login de Hillary>, cuentas=hillary-hark, <login de Stacy>` → revisar → `confirmar=true`.
+
+### «Respondió» cuenta el QR y el WhatsApp oficial
+
+El paso «Respondió» del embudo («El camino de los clientes que entraron») contaba solo `respondio_en`, que se marca
+cuando el cliente contesta por el QR: 3 de 761. Ahora (`dcasa.za.caso._res_respondieron`) un cliente respondió si la
+Zona ya le había escrito (`contactado_en`: su primer mensaje por el QR o la primera plantilla oficial que salió) y el
+cliente escribió DESPUÉS por el chat del QR **o** por el chat del WhatsApp oficial del caso (`conversacion_oficial_id`),
+incluida la respuesta a una plantilla. Lo que escribió antes del primer mensaje de la Zona no cuenta. El caso no se
+marca (no cambia `respondio_en` ni la etapa): solo lo cuenta el embudo, y por eso también el resumen de la noche.

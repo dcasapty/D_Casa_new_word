@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Varias cuentas, UNA persona (2026-12-20): «Cuentas de cada persona» en Ajustes de la Zona (solo Gerencia) y
+         «Es una cuenta de…» en la ficha del usuario. Lo que se guarda es solo ese campo (ver persona_unica.py). -->
+    <record id="vista_za_ajustes_form_cuentas" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.cuentas</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Cuentas de cada persona" groups="sales_team.group_sale_manager">
+                    <div class="text-muted" colspan="2">Si una persona trabaja con más de un usuario (otra cuenta suya
+                        o su agente de IA que firma como ella), dile aquí de quién es cada cuenta: sus ventas,
+                        cotizaciones, esfuerzo y comisión se le suman a esa persona en los resultados. Nada se une solo.
+                        Quitar una fila la desune. El libro de la comisión no se reescribe: lo viejo se suma, lo nuevo
+                        va a la persona.</div>
+                    <field name="cuentas_unidas_ids" nolabel="1" colspan="2" context="{'active_test': False}">
+                        <list editable="bottom" create="false">
+                            <field name="name" readonly="1"/>
+                            <field name="login" readonly="1"/>
+                            <field name="dcasa_za_cuenta_de_id" options="{'no_create': True}"/>
+                        </list>
+                    </field>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="vista_res_users_form_za_cuenta" model="ir.ui.view">
+        <field name="name">res.users.form.za.cuenta</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Zona de Ataque" name="dcasa_za_cuenta"
+                      groups="sales_team.group_sale_manager,base.group_system">
+                    <group>
+                        <field name="dcasa_za_cuenta_de_id" options="{'no_create': True}"/>
+                        <field name="dcasa_za_cuentas_ids" widget="many2many_tags"
+                               invisible="not dcasa_za_cuentas_ids"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
