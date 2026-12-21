@@ -221,13 +221,15 @@ class SofiaBloqueAcumulados(models.AbstractModel):
         convs = lead.dcasa_conversacion_ids
         partner = lead.partner_id or convs.partner_id[:1]
         destino, quien = ctx['destino'], self.env.user.name
+        # La Zona marca estos casos «del acumulado» (Resultados › Entradas por mes); sin la Zona, la clave no se lee.
+        marcado = self.with_context(dcasa_za_ingreso_tipo='acumulado')
         if destino['zona']:
-            self._bloque_abrir_caso(lead, convs, partner, self.env._(
+            marcado._bloque_abrir_caso(lead, convs, partner, self.env._(
                 'Asignar en bloque (acumulados): nadie le dio seguimiento; lo pasó %s.', quien))
             return
         usuario = destino['usuario']
         if ctx.get('destino_en_la_zona'):
-            self._bloque_abrir_caso(lead, convs, partner, self.env._(
+            marcado._bloque_abrir_caso(lead, convs, partner, self.env._(
                 'Asignar en bloque (acumulados): nadie le dio seguimiento; %(quien)s se lo dio a %(persona)s.',
                 quien=quien, persona=usuario.name), persona=usuario)
         suya = self.env['crm.lead'].browse(lead_id).with_context(

@@ -1482,6 +1482,9 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_resultados'):
         'API de la pantalla de resultados: exige Gerencia o administración en el servidor (_za_quien, solo_gerencia) '
         'ANTES de leer con sudo; valida periodo y filtro; solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_entradas_por_mes'):
+        '«Entradas por mes» de Resultados (2026-12-20): exige Gerencia o administración en el servidor (_za_quien, '
+        'solo_gerencia) ANTES de leer con sudo; valida los meses (AAAA-MM, máx. 24); solo cuentas y montos, lee.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_mis_resultados'):
         'Pestaña «Resultados» de la persona: exige persona de la Zona o Gerencia (un agente, no) y solo devuelve SUS '
         'cifras (nada de las vendedoras ni de otras personas); valida los días; solo lee.',

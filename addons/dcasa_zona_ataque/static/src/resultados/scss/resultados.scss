@@ -505,3 +505,18 @@
         .o_zr_tabla_ventas td[data-label="Zona gana"] { white-space: nowrap; }
     }
 }
+
+// --- Entradas por mes (2026-12-20): el número de casos grande y, debajo, contactados y ventas ----------------------------
+.o_zr {
+    .o_zr_tabla_entradas {
+        .o_zr_entradas_casos { display: block; font-family: var(--zr-f-sub); font-size: 1.15rem; color: var(--zr-marino); }
+        td[data-grupo="nuevos"] .o_zr_entradas_casos { color: var(--zr-azul); }
+        .o_zr_entradas_mes { text-transform: capitalize; white-space: nowrap; }
+        .o_zr_entradas_total { background: var(--zr-azul-suave); }
+        .o_zr_entradas_total th, .o_zr_entradas_total .o_zr_entradas_casos { font-weight: 700; }
+    }
+}
+@media (max-width: 767.98px) {
+    .o_zr .o_zr_tabla_entradas td .o_zr_entradas_casos { display: inline; margin-left: auto; }
+    .o_zr .o_zr_tabla_entradas td .o_zr_entradas_detalle { display: block; flex-basis: 100%; text-align: right; }
+}

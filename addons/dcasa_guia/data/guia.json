@@ -5337,6 +5337,26 @@
    ]
   },
   {
+   "id": "zona-ataque-entradas-por-mes",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver cuántos clientes nuevos entran a la Zona cada mes (Entradas por mes)",
+   "logras": "En CRM › Zona de Ataque › Resultados, en «Entradas por mes», ves mes por mes cuántos clientes entraron a la Zona por primera vez (Nuevos), cuántos vinieron del acumulado viejo (Del acumulado) y cuántos ya habían estado y volvieron. De cada grupo ves a cuántos les escribió la Zona y cuánto se les vendió. Así no se mezclan los clientes nuevos con los guardados que se cargaron de golpe.",
+   "nota": "Solo Gerencia y administración. Del acumulado son los que se cargaron el día que arrancó la Zona, los que se pasaron con «Asignar en bloque» de acumulados y cualquier cliente que llevaba más de una semana sin escribir cuando entró. Los meses son de Panamá. Lo vendido es lo que la Zona se atribuye de esos clientes (sin ITBMS y con las devoluciones restadas) y va en el mes en que el cliente entró, aunque haya pagado después. A Brian también le puedes preguntar «¿cuántos clientes nuevos entraron a la Zona este mes?».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_resultados"
+   },
+   "brian": "¿Cuántos clientes nuevos entraron a la Zona este mes?",
+   "palabras": [
+    "entradas por mes",
+    "clientes nuevos de la zona",
+    "nuevos por mes",
+    "acumulado de la zona",
+    "cuantos entraron a la zona",
+    "nuevos contra acumulado"
+   ]
+  },
+  {
    "id": "zona-ataque-comision",
    "categoria": "reportes",
    "grupo": "Zona de Ataque",
