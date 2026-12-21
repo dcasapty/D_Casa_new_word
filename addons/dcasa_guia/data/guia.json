@@ -4474,6 +4474,25 @@
    ]
   },
   {
+   "id": "zona-ataque-cuentas-de-una-persona",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Decir que varias cuentas son de una misma persona de la Zona",
+   "logras": "Si una persona de la Zona trabaja con más de un usuario (otra cuenta suya o su agente de IA que firma con su nombre), le dices de quién es cada cuenta y en los resultados de la Zona todo se le suma a ella: sus ventas, sus cotizaciones, sus mensajes, horas y días, y su comisión. Sale una sola fila con su nombre y «Anotar pago» le paga lo que se le debe de todas sus cuentas juntas.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "nota": "En Ajustes de la Zona, «Cuentas de cada persona»: en cada cuenta pones «Es una cuenta de…» con la persona de verdad; quitar la fila la desune. También está en la ficha del usuario, pestaña «Zona de Ataque». Nada se une solo. Lo que ya estaba anotado en la comisión no se cambia: solo se suma bajo la persona. Solo Gerencia y los administradores.",
+   "palabras": [
+    "cuentas de una persona",
+    "unir cuentas",
+    "varios usuarios misma persona",
+    "agente de ia de una persona",
+    "es una cuenta de",
+    "comision repartida"
+   ]
+  },
+  {
    "id": "zona-ataque-caja-herramientas",
    "categoria": "vender",
    "grupo": "Hoy",
@@ -5334,6 +5353,26 @@
     "ruta del cliente",
     "cotizaciones de la zona",
     "cotizaciones pagadas de la zona"
+   ]
+  },
+  {
+   "id": "zona-ataque-entradas-por-mes",
+   "categoria": "reportes",
+   "grupo": "Zona de Ataque",
+   "titulo": "Ver cuántos clientes nuevos entran a la Zona cada mes (Entradas por mes)",
+   "logras": "En CRM › Zona de Ataque › Resultados, en «Entradas por mes», ves mes por mes cuántos clientes entraron a la Zona por primera vez (Nuevos), cuántos vinieron del acumulado viejo (Del acumulado) y cuántos ya habían estado y volvieron. De cada grupo ves a cuántos les escribió la Zona y cuánto se les vendió. Así no se mezclan los clientes nuevos con los guardados que se cargaron de golpe.",
+   "nota": "Solo Gerencia y administración. Del acumulado son los que se cargaron el día que arrancó la Zona, los que se pasaron con «Asignar en bloque» de acumulados y cualquier cliente que llevaba más de una semana sin escribir cuando entró. Los meses son de Panamá. Lo vendido es lo que la Zona se atribuye de esos clientes (sin ITBMS y con las devoluciones restadas) y va en el mes en que el cliente entró, aunque haya pagado después. A Brian también le puedes preguntar «¿cuántos clientes nuevos entraron a la Zona este mes?».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_resultados"
+   },
+   "brian": "¿Cuántos clientes nuevos entraron a la Zona este mes?",
+   "palabras": [
+    "entradas por mes",
+    "clientes nuevos de la zona",
+    "nuevos por mes",
+    "acumulado de la zona",
+    "cuantos entraron a la zona",
+    "nuevos contra acumulado"
    ]
   },
   {

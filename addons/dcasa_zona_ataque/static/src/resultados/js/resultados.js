@@ -55,6 +55,9 @@ export class ZaResultados extends Component {
             abiertas: {},
             pago: null,
             guardando: false,
+            // «Entradas por mes» (2026-12-20): no depende del periodo elegido; si falla, el resto de la pantalla sigue.
+            entradas: null,
+            errorEntradas: null,
         });
         onMounted(() => this.cargar());
     }
@@ -68,6 +71,7 @@ export class ZaResultados extends Component {
     }
 
     async cargar() {
+        this.cargarEntradas();
         const numero = ++this.pedido;
         this.state.cargando = true;
         try {
@@ -89,6 +93,35 @@ export class ZaResultados extends Component {
                 this.state.cargando = false;
             }
         }
+    }
+
+    /** «Entradas por mes»: nuevos, del acumulado y los que volvieron, mes por mes (``za_entradas_por_mes``). */
+    async cargarEntradas() {
+        try {
+            this.state.entradas = await this.orm.call(MODELO, "za_entradas_por_mes", [], {});
+            this.state.errorEntradas = null;
+        } catch (error) {
+            this.state.errorEntradas = mensajeDeError(error);
+        }
+    }
+
+    /** Las columnas: Nuevos, Del acumulado, Volvieron y el total del mes. */
+    get columnasDeEntradas() {
+        const grupos = this.state.entradas?.grupos || [];
+        return [...grupos, { clave: "total", nombre: "Total" }];
+    }
+
+    /** Las filas de la tabla: los meses (del más nuevo al más viejo) y, si hay más de uno, el total. */
+    get filasDeEntradas() {
+        const e = this.state.entradas;
+        if (!e) {
+            return [];
+        }
+        const filas = e.meses.map((m) => ({ ...m, clave: m.mes, esTotal: false }));
+        if (filas.length > 1) {
+            filas.push({ ...e.total, clave: "total", nombre: "Total", esTotal: true });
+        }
+        return filas;
     }
 
     elegirPeriodo(clave) {

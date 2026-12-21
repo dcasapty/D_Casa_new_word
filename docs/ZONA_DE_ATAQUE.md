@@ -1969,3 +1969,91 @@ el chat por donde la Zona escribió, se le liga para que el mensaje cuente. No s
 Interruptor: **CRM › Zona de Ataque › Ajustes › «A quién pasa Sofía» › «Abrir el caso cuando la Zona le escribe a
 alguien fuera de la cola»** (`abrir_caso_fuera_de_cola`, solo Gerencia, **encendido de fábrica**). Nunca frena ni hace
 fallar el mensaje: corre en un savepoint y, si algo falla, queda en el registro. Pruebas: `test_caso_fuera_de_cola.py`.
+
+## Entradas por mes: los nuevos aparte del acumulado (2026-12-20)
+
+El dueño: «¿cuántos clientes NUEVOS entran a la Zona de Ataque cada mes? Separarlos del acumulado viejo. Resultados dice
+que en 30 días entraron 5,659 pero mezcla nuevos con los guardados. Por mes: cuántos entraron por primera vez, cuántos
+se contactaron y cuánto se vendió de ellos». La Zona arrancó el 2026-12-07 con la carga de todo el embudo viejo (Sofía
+pasó de golpe a quien no escribía hacía semanas) y el 2026-12-20 entraron miles más con `asignar_vendedora_en_bloque`
+`tipos=acumulados`. Código: `models/resultados_entradas.py` (regla y API) y `models/herramientas_za_entradas.py`
+(Brian); pantalla en `static/src/resultados/`; pruebas: `tests/test_entradas_por_mes.py`; migración
+`migrations/19.0.1.0.7`; capturas (con datos de muestra): [claro](capturas/zona_entradas_por_mes.png), [oscuro](capturas/zona_entradas_por_mes_oscuro.png) y [celular](capturas/zona_entradas_por_mes_celular.png).
+
+**La marca del caso** (`dcasa.za.caso.dcasa_za_ingreso_tipo`: `nuevo` o `acumulado`). Se decide UNA vez, al abrir el
+caso, y nadie la edita. La regla vive en un solo lugar (`_za_marcar_ingreso`, una consulta SQL que usan el `create` y la
+migración), en este orden:
+
+1. Quien abre el caso lo dice con el contexto `dcasa_za_ingreso_tipo` (los acumulados en bloque,
+   `dcasa_sofia/models/bloque_acumulados.py`, ponen `acumulado`).
+2. El texto del caso empieza con «Asignar en bloque (acumulados)»: `acumulado` (así se reconocen los del 2026-12-20,
+   anteriores a la marca del contexto).
+3. Cliente propio de la Zona (`origen = propio`): `nuevo`.
+4. El cliente llevaba quieto más de **7 días** al entrar: `acumulado`. «Quieto desde» es `desde` (cuando se le venció
+   la ventana de 24 horas del WhatsApp oficial = su último mensaje + 24 h); sin ella (el sitio web sin chat), cuando
+   nació su oportunidad. Esto atrapa la carga del arranque sin una fecha fija: el que escribió ayer y entró ese mismo
+   día es nuevo. Sofía revisa varias veces al día y pasa a quien cumplió 24 horas, así que un cliente nuevo de verdad
+   entra a los uno o dos días; 7 días deja margen (`DIAS_PARA_SER_ACUMULADO`).
+5. Lo demás: `nuevo`.
+
+La migración `19.0.1.0.7` marcó los casos que ya existían con la MISMA regla (solo los que no tenían marca; idempotente).
+
+**La tabla «Entradas por mes»** (Resultados de Gerencia, antes de «El camino de los clientes que entraron»; no depende
+del periodo elegido arriba: va desde el mes del primer caso hasta el de hoy, como mucho 24 meses, el más nuevo arriba).
+Por mes de Panamá en que el caso entró (`pasado_en`):
+
+* **Nuevos**: casos `nuevo` que son el PRIMER caso de ese cliente en la Zona (por ficha comercial, el de `pasado_en` más
+  temprano). Es «cuántos entraron por primera vez».
+* **Del acumulado**: casos `acumulado`.
+* **Volvieron**: casos `nuevo` de un cliente que ya había estado en la Zona. Van aparte para que «Nuevos» sea solo gente
+  nueva; los tres suman todo lo que entró (lo mismo que «Le pasaron» del embudo).
+* De cada grupo: **contactados** (el caso tiene `contactado_en`: la Zona le escribió de verdad, lo mismo que «Le
+  escribió la Zona» del embudo) y **ventas**: las atribuciones ACTIVAS (`dcasa.za.atribucion`, `estado = activa`) de
+  esos casos, cuántas y su neto sin ITBMS menos devoluciones. Las ventas van con el **mes en que el cliente entró**
+  (la cohorte), pagadas cuando sea hasta hoy; no con el mes del pago (eso lo dice «Dólares vendidos»).
+
+Dos consultas agrupadas en SQL, nada caso por caso. API: `za_entradas_por_mes(desde_mes, hasta_mes)` (solo Gerencia y
+administración, en `LISTA_BLANCA`). Brian: `zona_entradas_por_mes(desde_mes?, hasta_mes?)`, solo lectura, Gerencia y
+administración y sus asistentes de IA con Gerencia; el agente de la Zona no la ve. No devuelve nombres ni celulares.
+
+## Varias cuentas, UNA persona (2026-12-20, decisión de la dueña)
+
+> «Todos los usuarios de Hillary son el mismo.» «Se adjudica todo el trabajo a ella.»
+
+En producción hay varios `res.users` llamados «Hillary Medina» (su cuenta personal, otra con login `hillary-hark`) y
+usuarios de agentes de IA que firman como ella (Stacy). Los resultados los mostraban como filas aparte (la comisión se
+partía en $12.84 / $95.81). Ahora (`models/persona_unica.py`):
+
+* **Cómo se dice.** `res.users.dcasa_za_cuenta_de_id` («Es una cuenta de…») apunta a la cuenta PRINCIPAL. Un solo
+  nivel (la principal no apunta a nadie; nunca a sí misma; solo usuarios internos). Lo cambian **solo Gerencia o un
+  administrador** (el servidor lo exige en `res.users.write`): en *Ajustes de la Zona › Cuentas de cada persona* (lista
+  editable; quitar la fila la desune; solo cambia ese campo, con sudo), en la ficha del usuario (pestaña «Zona de
+  Ataque») o con la herramienta MCP `unir_cuentas_de_la_zona`. **Nada se une solo**: no hay migración que adivine por el
+  nombre.
+* **Qué suma bajo la principal** (`_za_principal`, `_za_con_sus_cuentas`): las ventas atribuidas (`persona_id` de la
+  fila de venta y el filtro de «mis resultados»), el embudo de la persona, «Cotizaciones de la Zona» (lo que armó su
+  otra cuenta o su agente es suyo, aunque el cliente fuera de otra persona), el esfuerzo (mensajes, horas; un día con
+  dos cuentas es UN día activo; el detalle se junta por persona y día) y la comisión (devengado, pagado, lo que se le
+  debe). Un agente de IA unido a una persona cuenta como ella: no sale una fila «agente». Entrar con la otra cuenta
+  muestra en «Mis resultados» las cifras de la persona entera.
+* **Atribución.** Si el mensaje que cuenta lo escribió una cuenta unida a una persona (su agente, su otra cuenta), la
+  venta es de esa persona (`dcasa.za.atribucion._persona_de`); lo que salga va siempre a la principal.
+* **El libro no se reescribe.** Los asientos viejos siguen con su usuario; solo se suman bajo la principal
+  (`dcasa.za.comision.movimiento._saldos_por_persona`). Lo nuevo (comisión, reverso, pago, ajuste) se asienta a la
+  principal (`_asentar`). «Anotar pago» (y `za_ajustar_comision`) con cualquier cuenta de la persona le paga a la
+  principal; el tope es lo que se le debe sumando TODAS sus cuentas, así que se paga una sola vez.
+* **`unir_cuentas_de_la_zona(principal, cuentas, confirmar=false, quitar=false)`** (construcción, categoría usuarios,
+  solo Gerencia o administración). Cada nombre se busca por login, correo o `#id` exactos; si no, por nombre. Si un
+  nombre coincide con varios usuarios (o con ninguno) **no se cambia nada** y devuelve `ambiguas[]` con los candidatos
+  (nombre, login, id, si es agente de IA, si está archivado) para volver a llamarla con el login. Sin `confirmar` solo
+  simula (y dice cuánto se le debería con las cuentas unidas); `confirmar=true` aplica; `quitar=true` desune. Ejemplo:
+  `principal=<login de Hillary>, cuentas=hillary-hark, <login de Stacy>` → revisar → `confirmar=true`.
+
+### «Respondió» cuenta el QR y el WhatsApp oficial
+
+El paso «Respondió» del embudo («El camino de los clientes que entraron») contaba solo `respondio_en`, que se marca
+cuando el cliente contesta por el QR: 3 de 761. Ahora (`dcasa.za.caso._res_respondieron`) un cliente respondió si la
+Zona ya le había escrito (`contactado_en`: su primer mensaje por el QR o la primera plantilla oficial que salió) y el
+cliente escribió DESPUÉS por el chat del QR **o** por el chat del WhatsApp oficial del caso (`conversacion_oficial_id`),
+incluida la respuesta a una plantilla. Lo que escribió antes del primer mensaje de la Zona no cuenta. El caso no se
+marca (no cambia `respondio_en` ni la etapa): solo lo cuenta el embudo, y por eso también el resumen de la noche.

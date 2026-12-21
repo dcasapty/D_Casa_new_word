@@ -190,11 +190,13 @@ class ZaCasoResultadosApi(models.Model):
             raise UserError(self.env._('«dias» tiene que ser un número entero entre 1 y %s.', MAX_DIAS_PERSONA))
         hoy = self._res_hoy()
         desde, hasta = hoy - timedelta(days=dias - 1), hoy
+        # Sus otras cuentas y sus agentes de IA cuentan como ella (persona_unica.py).
+        principal = usuario.sudo()._za_principal()
         base = {
-            'es_persona': es_persona(usuario),
+            'es_persona': es_persona(usuario) or es_persona(principal),
             'periodo': {'desde': fields.Date.to_string(desde), 'hasta': fields.Date.to_string(hasta), 'dias': dias},
-            'generado_en': H.a_iso(fields.Datetime.now()), 'persona': {'id': usuario.id, 'nombre': usuario.name}}
-        persona = usuario.sudo()
+            'generado_en': H.a_iso(fields.Datetime.now()), 'persona': self._res_usuario(principal)}
+        persona = principal
         de_todas = not base['es_persona'] and es_gerencia(usuario)
         if de_todas:
             # Gerencia (o un administrador) que no trabaja la cola ve aquí mismo las cifras de TODA la Zona (pedido
@@ -235,15 +237,17 @@ class ZaCasoResultadosApi(models.Model):
         if not personas:
             return 0.0
         inicio, fin = self._res_limites(desde, hasta)
-        saldos = self.env['dcasa.za.comision.movimiento']._saldos(personas, inicio, fin)
-        return dinero(sum(saldos[u.id]['devengado'] for u in personas))
+        saldos = self.env['dcasa.za.comision.movimiento']._saldos_por_persona(personas, inicio, fin)
+        return dinero(sum(fila['devengado'] for fila in saldos.values()))
 
     @api.model
     def _res_devengado(self, persona, desde, hasta):
         if not persona:
             return 0.0
         inicio, fin = self._res_limites(desde, hasta)
-        return dinero(self.env['dcasa.za.comision.movimiento']._saldos(persona, inicio, fin)[persona.id]['devengado'])
+        persona = persona._za_principal()
+        return dinero(self.env['dcasa.za.comision.movimiento']._saldos_por_persona(
+            persona, inicio, fin)[persona.id]['devengado'])
 
     # ------------------------------------------------------------------
     # El libro de la comisión (solo Gerencia)
@@ -254,16 +258,19 @@ class ZaCasoResultadosApi(models.Model):
         if isinstance(usuario_id, bool) or not isinstance(usuario_id, int) or usuario_id < 1:
             raise UserError(self.env._('«usuario_id» tiene que ser un número entero.'))
         persona = self.env['res.users'].sudo().with_context(active_test=False).browse(usuario_id).exists()
-        if not persona or not (persona in self.env['res.users']._za_personas()
+        # Una cuenta secundaria o un agente unido a una persona: se le paga (y se le ajusta) a la persona.
+        persona = persona._za_principal()
+        cuentas = persona._za_con_sus_cuentas()
+        if not persona or not (cuentas & self.env['res.users']._za_personas()
                                or self.env['dcasa.za.comision.movimiento'].sudo().search_count(
-                                   [('usuario_id', '=', persona.id)], limit=1)):
+                                   [('usuario_id', 'in', cuentas.ids)], limit=1)):
             raise UserError(self.env._('Esa persona no trabaja en la Zona de Ataque.'))
         return persona
 
     @api.model
     def _res_saldo_de(self, persona):
-        saldo = self.env['dcasa.za.comision.movimiento']._saldos(persona)[persona.id]
-        return {'usuario': {'id': persona.id, 'nombre': persona.name}, 'devengado': dinero(saldo['devengado']),
+        saldo = self.env['dcasa.za.comision.movimiento']._saldos_por_persona(persona)[persona.id]
+        return {'usuario': self._res_usuario(persona), 'devengado': dinero(saldo['devengado']),
                 'pagado': dinero(saldo['pagado']), 'pendiente': dinero(saldo['pendiente'])}
 
     @api.model
@@ -278,7 +285,8 @@ class ZaCasoResultadosApi(models.Model):
         Libro = self.env['dcasa.za.comision.movimiento']
         self.env.cr.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))',
                             [f'dcasa_za_comision:{persona.id}'])
-        if centavos > Libro._saldos(persona)[persona.id]['pendiente']:
+        # Lo que se le debe es la suma de TODAS sus cuentas: el pago, a la principal, la cubre una sola vez.
+        if centavos > Libro._saldos_por_persona(persona)[persona.id]['pendiente']:
             raise UserError(self.env._('Eso es más de lo que se le debe a %s.', persona.name))
         Libro._asentar(persona, 'pago', -centavos, usuario.login, motivo=nota.strip()[:200])
         return self._res_saldo_de(persona)

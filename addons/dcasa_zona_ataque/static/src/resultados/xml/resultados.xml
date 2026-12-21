@@ -179,6 +179,40 @@
                         <p class="o_zr_ayuda" t-esc="cz.texto"/>
                     </section>
 
+                    <!-- Entradas por mes (2026-12-20): los clientes NUEVOS de cada mes, aparte del acumulado viejo y de los que volvieron -->
+                    <section class="o_zr_seccion" data-seccion="entradas_por_mes" aria-labelledby="o_zr_t_entradas">
+                        <h2 class="o_zr_titulo_seccion" id="o_zr_t_entradas">Entradas por mes</h2>
+                        <p t-if="state.errorEntradas" class="o_zr_vacio" role="alert" t-esc="state.errorEntradas"/>
+                        <t t-elif="state.entradas">
+                            <div class="o_zr_tabla_caja">
+                                <table class="o_zr_tabla o_zr_tabla_fija o_zr_tabla_entradas">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Mes</th>
+                                            <th scope="col" t-foreach="columnasDeEntradas" t-as="g" t-key="g.clave" t-esc="g.nombre"/>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="filasDeEntradas" t-as="m" t-key="m.clave" t-att-data-mes="m.clave"
+                                            t-attf-class="{{ m.esTotal ? 'o_zr_entradas_total' : '' }}">
+                                            <th scope="row" class="o_zr_entradas_mes" t-esc="m.nombre"/>
+                                            <td t-foreach="columnasDeEntradas" t-as="g" t-key="g.clave"
+                                                t-att-data-label="g.nombre" t-att-data-grupo="g.clave">
+                                                <strong class="o_zr_entradas_casos" t-esc="m[g.clave].casos"/>
+                                                <span class="o_zr_menos o_zr_entradas_detalle">
+                                                    <t t-esc="m[g.clave].contactados"/> <t t-esc="m[g.clave].contactados === 1 ? 'contactado' : 'contactados'"/><t t-if="m[g.clave].casos"> (<t t-esc="porcentaje(m[g.clave].pct_contactados)"/>)</t>
+                                                    · <t t-esc="m[g.clave].ventas"/> <t t-esc="m[g.clave].ventas === 1 ? 'venta' : 'ventas'"/>
+                                                    · <t t-esc="dinero(m[g.clave].monto)"/>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="o_zr_ayuda" t-esc="state.entradas.texto"/>
+                        </t>
+                    </section>
+
                     <!-- El embudo -->
                     <section class="o_zr_seccion" data-seccion="embudo" aria-labelledby="o_zr_t_embudo">
                         <h2 class="o_zr_titulo_seccion" id="o_zr_t_embudo">El camino de los clientes que entraron</h2>

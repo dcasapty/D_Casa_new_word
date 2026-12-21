@@ -16,7 +16,7 @@ dedican a CERRAR las ventas que se quedaron sin seguimiento. Este módulo es el 
 salida);
 * la API de servidor para la pantalla y las herramientas del MCP (``za_*``).
 """,
-    'version': '19.0.1.0.6',
+    'version': '19.0.1.0.7',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -60,6 +60,8 @@ salida);
         'views/ajustes_entrega_views.xml',
         # La Zona le escribe a alguien fuera de la cola (2026-12-20): «Abrir el caso…», encendido de fábrica.
         'views/ajustes_fuera_de_cola_views.xml',
+        # Varias cuentas, UNA persona (2026-12-20): «Cuentas de cada persona» y «Es una cuenta de…».
+        'views/ajustes_cuentas_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

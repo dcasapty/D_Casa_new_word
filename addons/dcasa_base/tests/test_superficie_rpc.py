@@ -1309,7 +1309,8 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'unlink'): 'Bloquea: los ajustes no se borran.',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'write'):
         OVERRIDE + ' El botón rojo (pausada, quién y cuándo) solo cambia con sus botones: sin sudo, se niega; lo '
-                   'demás lo cambia Gerencia por el ACL.',
+                   'demás lo cambia Gerencia por el ACL. «Cuentas de cada persona» exige Gerencia o un '
+                   'administrador en el servidor y solo cambia «Es una cuenta de…» (con sudo).',
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_abrir'): ACCION_VENTANA,
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_pausar'):
         'Botón rojo del formulario: exige Gerencia o la persona de la Zona en el servidor.',
@@ -1318,6 +1319,9 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.ajustes', 'action_conectar_bot_zona'):
         'Registra el webhook del bot de la Zona: exige Gerencia en el servidor ANTES de tocar nada; nunca lo llama '
         'nada solo; el token solo se lee del entorno y no se escribe en ningún registro.',
+    ('dcasa_zona_ataque', 'res.users', 'write'):
+        OVERRIDE + ' «Es una cuenta de…» (dcasa_za_cuenta_de_id, persona_unica.py) solo lo cambian Gerencia o un '
+                   'administrador: el servidor lo exige antes de escribir; lo demás sigue igual.',
     ('dcasa_zona_ataque', 'res.users', 'action_dcasa_za_vincular_telegram'):
         'Solo sobre el propio usuario, y solo si es persona de la Zona o Gerencia (no un agente de IA): el código se '
         'guarda con hash, vence en 10 minutos y sirve una vez.',
@@ -1482,6 +1486,9 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_resultados'):
         'API de la pantalla de resultados: exige Gerencia o administración en el servidor (_za_quien, solo_gerencia) '
         'ANTES de leer con sudo; valida periodo y filtro; solo lee.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_entradas_por_mes'):
+        '«Entradas por mes» de Resultados (2026-12-20): exige Gerencia o administración en el servidor (_za_quien, '
+        'solo_gerencia) ANTES de leer con sudo; valida los meses (AAAA-MM, máx. 24); solo cuentas y montos, lee.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_mis_resultados'):
         'Pestaña «Resultados» de la persona: exige persona de la Zona o Gerencia (un agente, no) y solo devuelve SUS '
         'cifras (nada de las vendedoras ni de otras personas); valida los días; solo lee.',
