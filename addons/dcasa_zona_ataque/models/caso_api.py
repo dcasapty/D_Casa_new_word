@@ -80,7 +80,12 @@ _logger = logging.getLogger(__name__)
 
 LIMITE_COLA = 200
 LIMITE_COLA_POR_DEFECTO = 100
-MAX_CASOS_EN_LA_COLA = 3000
+# NO es un tope: la cola, sus conteos, el buscador y la ráfaga miran TODOS los casos abiertos. Hasta el 2026-12-21
+# era ``limit=3000`` y, con más de 6,000 abiertos tras los «acumulados», los casos más viejos desaparecían de la cola,
+# de sus conteos y del buscador (``_order = 'id desc'`` dejaba solo los 3,000 más nuevos: «Mary Perdomo» estaba en la
+# Zona y no salía). Pasado este número solo queda un aviso en el log: la cola se pone lenta, pero no esconde a nadie.
+MAX_CASOS_EN_LA_COLA = 20000
+
 # Lo que ``za_cola`` lee de cada caso abierto para filtrar y ordenar (y lo que usan sus cálculos): el resto de las
 # columnas del caso solo se trae para las filas de la página.
 CAMPOS_DE_LA_COLA = ('abierto', 'etapa', 'motivo_ingreso', 'persona_id', 'reclamado_por', 'reclamado_hasta',
@@ -91,6 +96,14 @@ LIMITE_HILO_POR_DEFECTO = 50
 MAX_NOTA = 300
 SEGUNDOS_DOBLE_ENVIO = 60
 MAX_MINUTOS_TOMAR = 7 * 24 * 60
+
+
+def avisar_si_son_muchos(casos, donde):
+    """Los mismos ``casos``, con un aviso en el log (nunca un corte) si son más que ``MAX_CASOS_EN_LA_COLA``."""
+    if len(casos) > MAX_CASOS_EN_LA_COLA:
+        _logger.warning('%s cargó %s casos abiertos (más de %s): la cola de la Zona se está poniendo lenta.',
+                        donde, len(casos), MAX_CASOS_EN_LA_COLA)
+    return casos
 
 
 def _entero(valor, nombre, minimo=None, maximo=None, permitir_nulo=False):
@@ -375,7 +388,7 @@ class ZaCasoApi(models.Model):
         dominio = Domain(self._za_dominio_de_la_cola())
         if rangos is not None:
             dominio &= Domain('id', 'in', list(rangos))
-        abiertos = self.sudo().search_fetch(dominio, CAMPOS_DE_LA_COLA, limit=MAX_CASOS_EN_LA_COLA)
+        abiertos = avisar_si_son_muchos(self.sudo().search_fetch(dominio, CAMPOS_DE_LA_COLA), 'za_cola')
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
         puntos = {c.id: c.puntuacion for c in abiertos}
@@ -421,8 +434,8 @@ class ZaCasoApi(models.Model):
         if rangos is None:
             esperan = len(abiertos.filtered('espera_respuesta'))
         else:
-            esperan = len(self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA,
-                                                   limit=MAX_CASOS_EN_LA_COLA).filtered('espera_respuesta'))
+            esperan = len(self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA)
+                          .filtered('espera_respuesta'))
         # El orden del dueño (2026-12-20, «Super CRM de ventas»): arriba quienes escribieron desde que entraron a la
         # Zona, el que escribió más reciente primero; dentro, primero los que todavía esperan respuesta. Se quedan
         # arriba aunque ya se les contestó, hasta que salen con «Completado» o «Perdió interés». Después, los que

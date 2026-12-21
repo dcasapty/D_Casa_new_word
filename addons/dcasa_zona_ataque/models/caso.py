@@ -30,6 +30,11 @@ from .ajustes import es_agente, es_persona
 
 _logger = logging.getLogger(__name__)
 
+# El mantenimiento (cada 30 minutos) revisa los casos abiertos por tandas que dan la vuelta: cuántos por corrida y dónde
+# quedó la última (el id del último caso revisado).
+MAX_CASOS_POR_MANTENIMIENTO = 2000
+PARAM_MANTENIMIENTO = 'dcasa_zona_ataque.mantenimiento_ultimo_caso'
+
 CANAL_QR = Q.CANAL_QR
 CANAL_OFICIAL = PM.CANAL_OFICIAL   # el WhatsApp oficial (API de Meta)
 MOTIVO_EN_EL_LIBRO = 'zona'   # el motivo del libro de primeros mensajes (dcasa.primer.contacto)
@@ -860,16 +865,42 @@ class ZaCaso(models.Model):
     @api.model
     def _cron_mantenimiento(self):
         """Pone al día los casos abiertos con lo que pasó fuera de la Zona: si su oportunidad se ganó o se perdió, el
-        caso
-        se cierra; si se cotizó, sube a «Cotizado». Nunca falla por un caso raro. Devuelve cuántos movió."""
+        caso se cierra; si se cotizó, sube a «Cotizado». Nunca falla por un caso raro. Devuelve cuántos movió.
+
+        Por tandas de ``MAX_CASOS_POR_MANTENIMIENTO`` que RECORREN todos los abiertos (2026-12-21): cada corrida sigue
+        donde quedó la anterior (por id, el último guardado en ``PARAM_MANTENIMIENTO``) y, al llegar al final, vuelve
+        a empezar. Antes eran «los 2,000 más nuevos» y, con más de 6,000 abiertos, los viejos nunca se ponían al día."""
         movidos = 0
-        for caso in self.sudo().search([('abierto', '=', True)], limit=2000):
+        for caso in self._za_tanda_de_mantenimiento():
             try:
                 with self.env.cr.savepoint():
                     movidos += 1 if caso._sincronizar() else 0
             except Exception:   # noqa: BLE001 — un caso raro no deja a los demás sin revisar
                 _logger.exception('Zona de Ataque: no pude poner al día el caso %s', caso.id)
         return movidos
+
+    @api.private
+    @api.model
+    def _za_tanda_de_mantenimiento(self):
+        """La tanda de esta corrida: los abiertos con id mayor al último revisado, en orden de id; si no alcanzan, se
+        completa desde el principio (sin repetir). Guarda dónde quedó. Así ningún caso abierto se queda sin revisar:
+        con N abiertos, cada uno se revisa al menos una vez cada ``ceil(N / tanda)`` corridas."""
+        Parametro = self.env['ir.config_parameter'].sudo()
+        tamano = MAX_CASOS_POR_MANTENIMIENTO
+        try:
+            ultimo = int(Parametro.get_param(PARAM_MANTENIMIENTO) or 0)
+        except ValueError:
+            ultimo = 0
+        Caso = self.sudo()
+        tanda = Caso.search([('abierto', '=', True), ('id', '>', ultimo)], order='id', limit=tamano)
+        if len(tanda) < tamano and ultimo:
+            tanda |= Caso.search([('abierto', '=', True), ('id', '<=', ultimo)], order='id',
+                                 limit=tamano - len(tanda))
+        # Dónde quedó: el último de la tanda en el recorrido (si dio la vuelta, el último de la vuelta nueva).
+        vuelta = tanda.filtered(lambda caso: caso.id <= ultimo) if ultimo else Caso
+        fin = (vuelta or tanda)[-1:].id if tanda else 0
+        Parametro.set_param(PARAM_MANTENIMIENTO, str(fin))
+        return tanda
 
     @api.private
     def _sincronizar(self):

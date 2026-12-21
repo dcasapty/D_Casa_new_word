@@ -29,7 +29,7 @@ from odoo.exceptions import UserError
 from . import rafaga_reglas as RR
 from . import reglas as R
 from .ajustes import es_gerencia, es_persona
-from .caso_api import MAX_CASOS_EN_LA_COLA, _entero, _iso
+from .caso_api import _entero, _iso, avisar_si_son_muchos
 
 APAGADA = ('La ráfaga está apagada: pon un tope por hora en Ajustes › Zona de Ataque (clientes por hora) para '
            'encenderla.')
@@ -144,8 +144,8 @@ class ZaCasoRafaga(models.Model):
         tomado, que no se vio ya en esta tanda y al que se le puede escribir ahora por el QR. Solo si nadie le ha
         escrito todavía o si acaba de contestar (nunca se le insiste a quien no ha contestado)."""
         ahora = fields.Datetime.now()
-        abiertos = self.sudo().search([('abierto', '=', True), ('espera_persona', '=', False)],
-                                      limit=MAX_CASOS_EN_LA_COLA) - tanda.sudo().caso_ids
+        abiertos = avisar_si_son_muchos(self.sudo().search(
+            [('abierto', '=', True), ('espera_persona', '=', False)]), 'la ráfaga') - tanda.sudo().caso_ids
         ya_escrito = self._za_ya_escrito_en(abiertos, ahora)
         por_filtro = {
             'mios': lambda c: c.persona_id == usuario or (c.reclamado_por == usuario and c.reclamado_hasta

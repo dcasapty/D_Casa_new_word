@@ -76,6 +76,7 @@ from . import test_vence_y_entrega_navegador
 from . import test_firma_sin_asistentes
 from . import test_plantillas_oficiales
 from . import test_web_pago_aviso
+from . import test_cola_completa
 from . import test_cola_rendimiento
 from . import test_cola_orden_estable
 from . import test_cola_ya_escritos
