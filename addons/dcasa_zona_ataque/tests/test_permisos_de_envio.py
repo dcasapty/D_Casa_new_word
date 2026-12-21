@@ -114,7 +114,9 @@ class TestLosCamposDeLaZonaNoSeEscribenPorRpc(FrenosCase):
         # El enlace del mapa que pide la Zona (2026-12-19, ``envio_ubicacion.py``): lleva ``dcasa_za_caso_id``.
         enlace, _url = self.env['dcasa.ubicacion.enlace'].sudo()._crear(partner)
         return {'crm.lead': lead, 'res.partner': partner, 'dcasa.conversacion': conv, 'dcasa.mensaje': mensaje,
-                'sale.order': orden, 'dcasa.ubicacion.enlace': enlace}
+                'sale.order': orden, 'dcasa.ubicacion.enlace': enlace,
+                # «Es una cuenta de…» (2026-12-20, ``persona_unica.py``): ni en su propia ficha.
+                'res.users': self.persona}
 
     def valor_de_prueba(self, campo):
         if campo.type == 'boolean':

@@ -114,3 +114,4 @@ from . import test_etapa_venta
 from . import test_etapa_venta_navegador
 from . import test_zona20_navegador
 from . import test_caso_fuera_de_cola
+from . import test_persona_unica

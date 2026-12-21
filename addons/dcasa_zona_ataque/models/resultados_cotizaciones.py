@@ -26,7 +26,8 @@ ESTADOS_ABIERTOS = ('draft', 'sent')
 CUBETAS = ('cotizaciones', 'pagadas', 'abiertas', 'vencidas', 'confirmadas_sin_pagar')
 TEXTO = ('Las cotizaciones que armó la Zona en el periodo (sin ITBMS) y en qué quedaron: pagadas (con su factura '
          'pagada), abiertas, vencidas o canceladas, y confirmadas que todavía no se pagan completas. Cada una cuenta '
-         'para la persona de la Zona que la armó; si la armó un agente, para la persona del caso.')
+         'para la persona de la Zona que la armó (sus otras cuentas y sus agentes de IA unidos a ella cuentan como '
+         'ella); si la armó otro agente, para la persona del caso.')
 
 
 class ZaCasoResultadosCotizaciones(models.Model):
@@ -41,8 +42,10 @@ class ZaCasoResultadosCotizaciones(models.Model):
         inicio, fin = self._res_limites(desde, hasta)
         Orden = self.env['sale.order'].sudo()
         base = [('dcasa_za_armada', '=', True), ('create_date', '>=', inicio), ('create_date', '<', fin)]
-        if persona is not None:
-            base += ['|', ('create_uid', '=', persona.id), ('user_id', '=', persona.id)]
+        if persona is not None:   # con todas sus cuentas y sus agentes (persona_unica.py)
+            persona = persona._za_principal()
+            cuentas = persona._za_con_sus_cuentas().ids
+            base += ['|', ('create_uid', 'in', cuentas), ('user_id', 'in', cuentas)]
         pagadas = Orden.search(base + DOMINIO_COTIZACION_PAGADA).ids
         no_pagada = [('id', 'not in', pagadas)]
         hoy = self._res_hoy()
@@ -61,7 +64,8 @@ class ZaCasoResultadosCotizaciones(models.Model):
                 continue
             for creo, vendedora, cuantas, monto in Orden._read_group(
                     dominio, ['create_uid', 'user_id'], ['__count', 'amount_untaxed:sum']):
-                quien = creo if creo in zona else vendedora
+                armo = creo._za_principal()   # sus otras cuentas y sus agentes cuentan como ella
+                quien = armo if armo in zona else vendedora._za_principal()
                 fila = filas.setdefault(quien.id or 0, {'usuario': quien, **{c: [0, 0] for c in CUBETAS}})
                 fila[cubeta][0] += cuantas
                 fila[cubeta][1] += round((monto or 0) * 100)

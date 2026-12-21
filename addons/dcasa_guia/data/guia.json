@@ -4474,6 +4474,25 @@
    ]
   },
   {
+   "id": "zona-ataque-cuentas-de-una-persona",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Decir que varias cuentas son de una misma persona de la Zona",
+   "logras": "Si una persona de la Zona trabaja con más de un usuario (otra cuenta suya o su agente de IA que firma con su nombre), le dices de quién es cada cuenta y en los resultados de la Zona todo se le suma a ella: sus ventas, sus cotizaciones, sus mensajes, horas y días, y su comisión. Sale una sola fila con su nombre y «Anotar pago» le paga lo que se le debe de todas sus cuentas juntas.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "nota": "En Ajustes de la Zona, «Cuentas de cada persona»: en cada cuenta pones «Es una cuenta de…» con la persona de verdad; quitar la fila la desune. También está en la ficha del usuario, pestaña «Zona de Ataque». Nada se une solo. Lo que ya estaba anotado en la comisión no se cambia: solo se suma bajo la persona. Solo Gerencia y los administradores.",
+   "palabras": [
+    "cuentas de una persona",
+    "unir cuentas",
+    "varios usuarios misma persona",
+    "agente de ia de una persona",
+    "es una cuenta de",
+    "comision repartida"
+   ]
+  },
+  {
    "id": "zona-ataque-caja-herramientas",
    "categoria": "vender",
    "grupo": "Hoy",
