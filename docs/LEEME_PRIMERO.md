@@ -130,6 +130,20 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
+
+- **En producción hoy:** `92963edc239c` (PR #179: tablero de choferes para Gerencia y «Deshacer entregado») y luego
+  `8ffda6f51b96` (PR #180: «Entradas por mes», cuentas de una persona, «Respondió» por el oficial). Desplegar
+  50707181522 y 50724037123.
+- **Tropiezo:** el primer Desplegar (50706879443) falló con `IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE` porque se pasó como
+  `app_version` el sha del squash de `main`; la imagen se etiqueta con el sha PROBADO de la rama. No tocó producción.
+  Además el título del squash no llevaba `[skip ci]` y corrieron dos CI repetidas sobre `main` (se cancelaron).
+- **Datos:** cuentas de Hillary unidas (`hillary-hark` → `avalondavies307`), se le debe $108.65.
+- **En la rama, sin desplegar** (el dueño: «súbelo, pero no lo lleves a producción… otro agente va a hacer ese
+  despliegue»): la cola de la Zona sin tope de 3000 (incidente Mary Perdomo) y el enlace de pago para vendedoras,
+  apagado. Todo en [RELEVO_2026-12-21.md](RELEVO_2026-12-21.md).
+- **Sigue:** CI de la rama, desplegar de noche con el trabajo contable de choferes; decisiones abiertas en el relevo §7.
+
 ### 2026-12-20: Gerencia mueve tarjetas del tablero de entregas (rama `choferes-tablero-gerencia`; NO desplegado)
 
 - **Pedido del dueño:** marcó «Entregado» desde su propia cuenta de chofer y preguntó si el tablero se limpia solo; pidió que

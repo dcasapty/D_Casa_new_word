@@ -10,6 +10,14 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-21: relevo — la rama se despliega de noche con el trabajo contable de choferes
+
+En producción `8ffda6f51b96`. La rama `claude/merge-rama-to-main-ty3koz` suma la cola de la Zona sin tope (todos los
+casos abiertos) y el enlace de pago para vendedoras (apagado). Lo que falta, en orden: 1) CI de la rama y despliegue
+de noche (lo hace otro agente, ver [RELEVO_2026-12-21.md](RELEVO_2026-12-21.md)); 2) decisiones del dueño en el relevo
+§7 (venta de la Zona sin mensaje de la vendedora, carritos web a la Zona, ventas web de prueba, pago de Hillary).
+Las secciones del 2026-12-20 de abajo ya están en producción.
+
 ## Estado al 2026-12-20: Gerencia mueve tarjetas del tablero de entregas (rama `choferes-tablero-gerencia`, sin desplegar)
 
 1. Subirla después de lo que ya va a producción (el dueño pidió no interrumpirlo); actualiza `dcasa_choferes` a 19.0.1.4.0.

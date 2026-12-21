@@ -3089,3 +3089,21 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   tolerancia), `pointerenter` (sin burbuja) en la columna destino y `pointerup` en `window`.
 - **La foto del tablero y el cambio de día**: una foto guardada que depende de «hoy» necesita rehacerse al abrirla si quedó de otro día
   (`_foto_de_otro_dia`), no solo esperar al cron.
+
+## Lo que enseñó la semana de la Zona (2026-12-15 a 2026-12-21)
+
+- **Un tope «seguro» se vuelve una pared invisible.** `MAX_CASOS_EN_LA_COLA = 3000` con `_order = 'id desc'` escondía
+  los casos más viejos en cuanto hubo más de 3000 abiertos (la asignación en bloque de acumulados lo cruzó sin avisar).
+  Regla: un listado que el negocio usa para trabajar no corta en silencio; si hace falta un límite, avisa en el log y
+  rota o filtra en SQL. Buscar con `grep -n "limit=" ` cada vez que un volumen crece de golpe.
+- **`app_version` es el sha PROBADO, no el del squash.** La imagen del registro se etiqueta con el commit que pasó la CI.
+- **`[skip ci]` va también en el título del squash**, no solo en el del PR; si no, `main` corre dos CI repetidas.
+- **Una herramienta MCP nueva no aparece hasta reconectar el conector**, y las marcadas solo para personas (sin
+  `agentes=True`) no las ve un agente aunque tenga Gerencia: es a propósito para lo que cambia dinero.
+- **El límite de uso de 5 horas corta a todos los agentes a la vez.** Antes de una espera larga, dejar un `send_later` o
+  actualizar el aviso programado con los pasos exactos para retomar.
+- **Ramas y pruebas:** al filtrar pruebas por `TEST_TAGS`, usar el NOMBRE de la clase (`/modulo:Clase`); el nombre del
+  archivo no filtra y corre 0 pruebas sin avisar. Mirar siempre «N tests» en el resultado.
+- **Mantener la rama de trabajo quieta mientras se despliega lo probado:** si se empuja antes del squash con
+  `-f sha=…`, GitHub rechaza la unión y hay que repetir 2 h de CI.
+
