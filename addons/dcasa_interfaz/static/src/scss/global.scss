@@ -349,3 +349,7 @@ $dcasa-alerta: #D92D20;
 
     > .btn { white-space: nowrap; }
 }
+
+// El número de «actividades» (el reloj de la barra de arriba): heredaba el gris oscuro de la barra sobre el globo azul y
+// casi no se leía. Blanco, como el de los mensajes. De noche lo pone oscuro/odoo.dark.scss.
+.o_main_navbar .o-mail-ActivityMenu-counter.badge { color: #FFFFFF; }
