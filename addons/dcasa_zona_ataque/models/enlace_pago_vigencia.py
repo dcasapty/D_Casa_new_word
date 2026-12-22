@@ -299,6 +299,9 @@ class PaymentLinkWizardVigencia(models.TransientModel):
         if valores.get('res_model') == 'sale.order' and valores.get('res_id'):
             orden = self.env['sale.order'].browse(valores['res_id']).exists()
             if orden and orden.state in ESTADOS_CON_ENLACE:
+                # Marcar escribe como sistema: antes, que quien lo pide pueda sacar enlaces y ver esta venta.
+                self.check_access('create')
+                orden.check_access('read')
                 orden._dcasa_marcar_enlace()
         return valores
 

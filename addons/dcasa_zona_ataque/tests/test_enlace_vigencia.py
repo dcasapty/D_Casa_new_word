@@ -9,8 +9,8 @@ from datetime import timedelta
 from freezegun import freeze_time
 
 from odoo import fields
-from odoo.exceptions import ValidationError
-from odoo.tests import HttpCase, TransactionCase, tagged
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
 from ..models.enlace_pago_vigencia import cuanto_falta, dia_y_hora, hora_bonita
 
@@ -109,6 +109,15 @@ class TestElEnlaceVence(EnlaceVigenciaComun, TransactionCase):
             active_model='sale.order', active_id=self.orden.id).create({})
         self.assertEqual(self.orden.dcasa_enlace_vence, fields.Datetime.now() + timedelta(hours=8))
         self.assertIn('Este enlace vale hasta mañana a las 12:00 a. m.', asistente.dcasa_vence_texto)
+
+    def test_quien_no_puede_sacar_enlaces_no_renueva_el_reloj(self):
+        self.sacar_enlace()
+        vence = self.orden.dcasa_enlace_vence
+        interno = new_test_user(self.env, login='vig_interno', groups='base.group_user')
+        with freeze_time(fields.Datetime.now() + timedelta(hours=2)), self.assertRaises(AccessError):
+            self.env['payment.link.wizard'].with_user(interno).with_context(
+                active_model='sale.order', active_id=self.orden.id).default_get(['res_model', 'res_id'])
+        self.assertEqual(self.orden.dcasa_enlace_vence, vence)
 
     def test_la_marca_no_se_copia(self):
         self.sacar_enlace()

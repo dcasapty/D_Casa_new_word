@@ -1530,6 +1530,9 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.juan.ajustes', 'write'):
         OVERRIDE + ' Al apagar «WhatsApp interno» cierra las preguntas de pago abiertas; no cambia quién puede '
                    'escribir los ajustes.',
+    ('dcasa_zona_ataque', 'payment.link.wizard', 'default_get'):
+        OVERRIDE + ' «Generar un enlace de pago»: arranca el reloj solo si quien llama puede usar esa ventana y '
+                   'ver esa venta (check_access en los dos).',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante.validar', 'default_get'):
         OVERRIDE + ' Exige Caja y un comprobante por validar antes de ofrecer nada.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante.validar', 'action_confirmar'):
