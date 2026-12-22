@@ -130,6 +130,13 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-22: la línea del pedido y «Mandar a Caja» en Conversaciones (rama `ultima-tanda`, NO desplegada)
+
+- Una sola tira arriba del chat (pedido, Pago → Bodega → Chofer, cómo se entrega) en la Zona y en Conversaciones, con el mismo
+  paso de «Mis pedidos». «Mandar a Caja» y «Mandar al chofer» en Conversaciones, **apagados** (`caja_conversaciones`).
+- Comprobantes sin caso de la Zona; las cédulas ya no piden «Mandar a Caja»; Uno Express como transportista en «Mis pedidos».
+- Sigue: que el dueño vea las capturas `docs/capturas/linea_pedido_*.png` y decida cuándo encenderlo.
+
 ### 2026-12-22: el envío de Juan para las personas (rama `envio-avalon`, NO desplegada)
 
 - La Zona y Conversaciones: tarjeta de la ubicación en el chat, «¿Cómo se entrega?», «¿A la misma casa?» y «🚚 Envío» también en

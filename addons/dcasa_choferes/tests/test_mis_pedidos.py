@@ -1,6 +1,7 @@
 """«Mis pedidos» (diseño de Avalon, 2026-12-21): qué pedidos entran, en qué paso va cada uno y qué botón lleva, quién
 la ve, la medianoche de Panamá, el buscador, las partes del historial y que nada se consulte cuadro por cuadro."""
 import base64
+import itertools
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -13,6 +14,7 @@ from odoo.tests import new_test_user, tagged
 
 from .common import ChoferesComun
 
+_mensajes = itertools.count(1)
 PIXEL = base64.b64encode(base64.b64decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
 
@@ -59,7 +61,7 @@ class MisPedidosComun(ChoferesComun):
                                'motivo_rechazo': motivo if estado == 'rechazado' else False})
         return comprobante
 
-    def mensaje_con_foto(self, cliente, sensible=True, ts=None):
+    def mensaje_con_foto(self, cliente, sensible=True, ts=None, clase=False):
         """El cliente manda una foto por el WhatsApp oficial (en su chat, que se crea si no existe)."""
         Conversacion = self.env['dcasa.conversacion'].sudo()
         chat = Conversacion.search([('partner_id', '=', cliente.id)], limit=1) or Conversacion.create({
@@ -68,11 +70,11 @@ class MisPedidosComun(ChoferesComun):
         mensaje = self.env['dcasa.mensaje'].sudo().create({
             'conversacion_id': chat.id, 'direccion': 'entrante', 'autor': 'cliente', 'tipo': 'mensaje',
             'texto': 'Listo, ya pagué',
-            'id_mensaje': f'wamid.mp.{cliente.id}.{sensible}.{chat.id}',
+            'id_mensaje': f'wamid.mp.{next(_mensajes)}',
             'ts': ts or fields.Datetime.now(), 'tiene_sensible': sensible})
         mensaje.adjunto_ids = self.env['ir.attachment'].sudo().create({
             'name': 'pago.png', 'datas': PIXEL, 'mimetype': 'image/png', 'res_model': 'dcasa.mensaje',
-            'res_id': mensaje.id})
+            'res_id': mensaje.id, 'dcasa_sensible': sensible, 'dcasa_clase': clase})
         return mensaje
 
     def validar(self, salida):
@@ -221,6 +223,17 @@ class TestMisPedidosPasos(MisPedidosComun):
         self.assertEqual((self.paso(pedido)[0], self.cuadro(pedido)['destino']), ('bodega', 'Ferguson'))
         self.validar(salida)
         self.assertEqual(self.paso(pedido)[0], 'entregado')
+
+    def test_uno_express_no_va_con_chofer_y_se_dice(self):
+        uno = self.env['delivery.carrier']._dcasa_uno_express_crear() \
+            or self.env['delivery.carrier']._dcasa_uno_express_metodo()
+        # Sin precio no se confirma: ese freno se prueba en la Zona; aquí importa a quién se le entrega.
+        with patch.object(type(self.env['sale.order']), '_dcasa_uno_express_por_confirmar', lambda orden: False):
+            pedido, salida = self.venta(self.cliente_envio, [(self.mesa, 1)], uno)
+        self.de_la_zona(pedido)
+        self.assertEqual((self.paso(pedido)[0], self.cuadro(pedido)['destino']), ('bodega', 'Uno Express'))
+        self.validar(salida)
+        self.assertEqual(self.paso(pedido)[0], 'entregado', 'dárselo al transportista es entregarlo')
 
     def test_listo_en_bodega_no_es_entregado_ni_se_esconde_con_los_dias(self):
         pedido = self.de_la_zona(self.pedido_envio)
@@ -379,19 +392,73 @@ class TestMisPedidosDeQuien(MisPedidosComun):
         self.de_la_zona(self.pedido_sin, self.otra)
         self.assertNotIn(self.pedido_sin.id, self.ids(), 'el caso es de otra persona')
 
-    def test_sin_caso_lo_que_pide_un_caso_abre_el_chat(self):
-        """Lo que hoy solo existe con un caso: mandar a Caja, elegir la entrega y pedir otra foto."""
+    def test_sin_caso_los_mismos_botones(self):
+        """Elegir entrega, pedir otra foto y mandar al chofer funcionan sin caso; «Mandar a Caja», con su
+        interruptor."""
         sin_pagar = self.vendio(self.venta(self.cliente_retiro, [(self.mesa, 1)], self.metodo_retiro, pago=0)[0],
                                 self.zona)
         self.vendio(self.pedido_sin, self.zona)
         self.vendio(self.pedido_envio, self.zona)
-        self.assertEqual(self.paso(sin_pagar), ('pago', 'persona', 'Mandar a Caja', 'chat'))
-        self.assertEqual(self.paso(self.pedido_sin), ('como', 'persona', 'Elegir entrega', 'chat'))
+        self.assertEqual(self.paso(sin_pagar), ('pago', 'persona', 'Mandar a Caja', 'chat'), 'apagado: abre el chat')
+        self.assertEqual(self.paso(self.pedido_sin), ('como', 'persona', 'Elegir entrega', 'entrega'))
         self.assertEqual(self.paso(self.pedido_envio), ('por_mandar', 'persona', 'Mandar al chofer', 'chofer'))
+        Mis = self.Mis.with_user(self.zona)
         with self.assertRaises(UserError):
-            self.Mis.with_user(self.zona).accion(sin_pagar.id, 'caja', {'mensaje_id': 1})
-        self.Mis.with_user(self.zona).accion(self.pedido_envio.id, 'chofer')
+            Mis.accion(sin_pagar.id, 'caja', {'mensaje_id': 1})
+        Mis.accion(self.pedido_envio.id, 'chofer')
         self.assertEqual(self.paso(self.pedido_envio)[1], 'otros', 'mandar al chofer no pide un caso')
+        Mis.accion(self.pedido_sin.id, 'entrega')
+        self.assertTrue(self.pedido_sin.carrier_id.dcasa_es_retiro)
+
+    def test_mandar_a_caja_sin_caso_con_su_interruptor(self):
+        self.env['dcasa.za.ajustes'].obtener().sudo().caja_conversaciones = True
+        orden = self.vendio(self.cotizacion(self.cliente_retiro), self.zona)
+        ahora = fields.Datetime.now()
+        cedula = self.mensaje_con_foto(self.cliente_retiro, ts=ahora + timedelta(minutes=1), clase='identidad')
+        self.assertIsNone(self.paso(orden), 'una cédula no convierte la cotización en un pedido')
+        pago = self.mensaje_con_foto(self.cliente_retiro, ts=ahora + timedelta(minutes=2))
+        self.assertEqual(self.paso(orden), ('comprobante', 'persona', 'Mandar a Caja', 'caja'))
+        Mis = self.Mis.with_user(self.zona)
+        self.assertEqual([f['id'] for f in Mis.fotos(orden.id)['fotos']], [pago.id], 'la cédula no se ofrece')
+        with self.assertRaisesRegex(UserError, 'no es un comprobante'):
+            Mis.accion(orden.id, 'caja', {'mensaje_id': cedula.id})
+        self.assertIn('Caja ya tiene', Mis.accion(orden.id, 'caja', {'mensaje_id': pago.id})['mensaje'])
+        comprobante = self.env['dcasa.za.comprobante'].sudo().search([('orden_id', '=', orden.id)])
+        self.assertEqual((comprobante.desde, comprobante.caso_id.id, comprobante.partner_id, comprobante.enviado_por),
+                         ('conversaciones', False, self.cliente_retiro, self.zona))
+        self.assertTrue(pago.adjunto_ids.dcasa_sensible)
+        self.assertFalse(orden.sudo().dcasa_za_caso_id, 'mandarlo no la vuelve de la Zona')
+        self.assertEqual(self.paso(orden), ('caja', 'otros', '', ''))
+
+    def test_no_es_un_comprobante_lo_dice_una_persona(self):
+        """Si Juan no vio que era una cédula, la persona lo dice: deja de ser un pedido y sigue sensible."""
+        orden = self.de_la_zona(self.cotizacion(self.cliente_retiro))
+        foto = self.mensaje_con_foto(self.cliente_retiro, ts=fields.Datetime.now() + timedelta(minutes=1))
+        orden.sudo().dcasa_za_caso_id.conversacion_oficial_id = foto.conversacion_id
+        self.assertEqual(self.paso(orden)[0], 'comprobante')
+        self.assertEqual(self.Mis.with_user(self.zona).no_es_comprobante(orden.id, foto.id), {'fotos': []})
+        self.assertIsNone(self.paso(orden))
+        self.assertTrue(foto.adjunto_ids.dcasa_sensible)
+        self.assertTrue(foto.tiene_sensible)
+        for usuario in (self.agente, self.vend):
+            with self.subTest(usuario.login), self.assertRaises(AccessError):
+                self.Mis.with_user(usuario).no_es_comprobante(orden.id, foto.id)
+
+    def test_pedir_otra_foto_sin_caso_sale_por_conversaciones(self):
+        orden = self.vendio(self.cotizacion(self.cliente_retiro), self.zona)
+        foto = self.mensaje_con_foto(self.cliente_retiro, ts=fields.Datetime.now() - timedelta(minutes=30))
+        comprobante = self.comprobante(orden, 'rechazado')
+        comprobante.write({'caso_id': False, 'mensaje_id': foto.id})
+        self.assertEqual(self.paso(orden), ('rechazado', 'persona', 'Pedir otra foto', 'otra_foto'))
+        mandados = []
+
+        def enviar_respuesta(modelo_, conversacion_id, texto=None, **kw):
+            mandados.append((conversacion_id, texto))
+            return {'enviado': True, 'programado': False}
+        with patch.object(type(self.env['dcasa.conversacion']), 'enviar_respuesta', enviar_respuesta):
+            self.Mis.with_user(self.zona).accion(orden.id, 'otra_foto', {'texto': '¿Me mandas otra?'})
+        self.assertEqual(mandados, [(foto.conversacion_id.id, '¿Me mandas otra?')])
+        self.assertEqual(self.paso(orden)[0], 'foto_pedida')
 
     def test_el_cuadro_abre_el_chat_que_toca(self):
         Mis = self.Mis.with_user(self.zona)

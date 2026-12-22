@@ -36,7 +36,7 @@
                         t-att-disabled="!props.puedeEscribir or !hayCotizacion" t-att-aria-expanded="props.herramienta === 'pago' ? 'true' : 'false'"
                         t-att-title="hayCotizacion ? 'Sacar el enlace para que el cliente pague en línea: copiarlo o mandárselo' : 'Primero arma la cotización: el enlace de pago sale de ella'"
                         t-on-click="abrirPago">
-                    <span class="o_za_ch_emoji" aria-hidden="true">🔗</span> <span>Enlace de pago</span>
+                    <span class="o_za_ch_emoji" aria-hidden="true">🔗</span> <span>Enlace<span class="o_za_ch_largo"> de pago</span></span>
                 </button>
                 <t t-slot="extras"/>
             </div>

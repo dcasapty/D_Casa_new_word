@@ -1,17 +1,18 @@
 /**
- * «🚚 ¿Cómo se entrega?» y la tarjeta «📍 zona · Envío $X», UNA sola vez para la Zona y para Conversaciones (aprobado por
- * la dueña, 2026-12-22). Aquí solo se pinta: los precios, los permisos y lo que ya no se puede cambiar los decide el
- * servidor (``dcasa.envio.reglas``, models/envio_reglas.py).
+ * La línea del pedido (Pago → Bodega → Chofer y «¿Cómo se entrega?») y la tarjeta «📍 zona · Envío $X», UNA sola vez para la
+ * Zona y para Conversaciones (aprobado por la dueña, 2026-12-22). Aquí solo se pinta: en qué paso va, los precios, los
+ * permisos y lo que ya no se puede cambiar los decide el servidor (``dcasa.pedido.linea`` y ``dcasa.envio.reglas``).
  *
  * Cada pantalla pasa un ``puerta`` con lo que sabe hacer:
  *   entrega(ordenId, opcion, extra)  → contestar «¿Cómo se entrega?»      → {orden, envio, mensaje} o null (se canceló)
  *   sumar(tarjetaId, ordenId)        → «Sumar a la cotización»            → {orden, envio, mensaje, ya_estaba}
  *   pedir(ordenId)                   → mandarle el enlace del mapa        → {ya_estaba, …} o null
  *   reenviar(ordenId)                → volver a mandar la cotización      → algo si salió, null si no
+ *   accion(ordenId, clave, datos)    → el botón de la línea (mandar al chofer, pedir otra foto…) → {mensaje, avisos}
  *   abrirEnvio()                     → abrir «🚚 Envío»
  *   alCambiar()                      → poner al día la pantalla
  */
-import { Component, useState } from "@odoo/owl";
+import { Component, useExternalListener, useRef, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
 
@@ -59,32 +60,90 @@ class ConPuerta extends Component {
     }
 }
 
+/** Los dibujos de los tres pasos. El tercero cambia con la forma de entrega (chofer, transportista o retiro). */
+const ICONOS_DE_PASO = {
+    pago: "fa-money", bodega: "fa-cube", chofer: "fa-truck", ferguson: "fa-building-o", uno_express: "fa-paper-plane-o", retiro: "fa-shopping-bag",
+};
+const COMO_VA = { hecho: "(listo)", ahora: "(en esto va)", mal: "(hay un problema)", espera: "(todavía no)" };
+const SIN_LINEA = { paso: "", pasos: [], motivo: "", accion: null };
+const PEDIR_OTRA_FOTO = "Hola, no pudimos confirmar tu pago con la foto que nos mandaste. ¿Me mandas otra foto del comprobante, "
+    + "completa y que se lea bien? Gracias.";
+
 export class DcComoSeEntrega extends ConPuerta {
     static template = "dcasa_zona_ataque.ComoSeEntrega";
-    static props = { datos: Object, puerta: Object, puede: Boolean };
+    static props = { datos: Object, puerta: Object, puede: Boolean, slots: { type: Object, optional: true } };
+
+    setup() {
+        super.setup();
+        this.raiz = useRef("raiz");
+        this.iconosDePaso = ICONOS_DE_PASO;
+        this.comoVa = COMO_VA;
+        // Lo que se abre encima del chat se cierra con Esc o tocando afuera.
+        useExternalListener(document, "pointerdown", (ev) => {
+            if (this.state.abierto && !this.state.ocupado && this.raiz.el && !this.raiz.el.contains(ev.target)) {
+                this.state.abierto = "";
+            }
+        }, { capture: true });
+        useExternalListener(document, "keydown", (ev) => {
+            if (ev.key === "Escape" && this.state.abierto) {
+                ev.stopPropagation();
+                this.state.abierto = "";
+            }
+        }, { capture: true });
+    }
 
     get inicial() {
-        return { ordenId: null, abierto: false, monto: "", otraCasa: false };
+        return { ordenId: null, abierto: "", monto: "", otraCasa: false, texto: PEDIR_OTRA_FOTO, avisos: [] };
     }
 
+    /** Los pedidos del cliente, el que manda primero (lo ordena el servidor). */
     get ordenes() {
-        return this.props.datos.ordenes || [];
+        return this.props.datos.pedidos || [];
     }
 
-    /** La que se eligió; si no, la primera sin decidir; si no, la primera. */
     get orden() {
-        return this.ordenes.find((o) => o.id === this.state.ordenId) || this.ordenes.find((o) => !o.opcion && !o.freno) || this.ordenes[0] || null;
+        return this.ordenes.find((o) => o.id === this.state.ordenId) || this.ordenes[0] || null;
+    }
+
+    get linea() {
+        return this.orden.linea || SIN_LINEA;
+    }
+
+    /** Lo chico debajo de un paso. El motivo de un problema va completo en su renglón: aquí no se repite. */
+    textoDe(paso) {
+        return paso.estado === "mal" && this.linea.motivo ? "" : paso.texto;
+    }
+
+    get puedeCambiar() {
+        return this.props.puede && !this.orden.freno;
+    }
+
+    /** ``{forma, donde, completo}`` de cómo se entrega: «A domicilio · La Chorrera». */
+    get entrega() {
+        const o = this.orden;
+        if (!o.opcion) {
+            return { forma: "", donde: "¿Cómo se entrega?", completo: "Escoge cómo se entrega" };
+        }
+        let donde = "";
+        if (o.falta === "envio") {
+            donde = this.esperando?.estado === "esperando" ? "Esperando ubicación" : "Falta el envío";
+        } else if (o.falta === "tarifa") {
+            donde = "Falta la tarifa";
+        } else if (o.opcion === "domicilio") {
+            donde = o.zona;
+        }
+        return { forma: o.nombre, donde, completo: [o.nombre, o.zona, o.precio_texto].filter(Boolean).join(" · ") };
     }
 
     get opciones() {
         const o = this.orden;
         const d = this.props.datos;
-        const domicilio = o.opcion === "domicilio" && !["envio"].includes(o.falta) ? o.precio_texto : "";
+        const uno = o.opcion === "uno_express" && !o.falta;
         return [
-            { clave: "domicilio", nombre: "A domicilio", precio: domicilio },
-            { clave: "ferguson", nombre: "Sucursal de Ferguson", precio: o.ferguson_no ? "" : o.ferguson_texto, no: o.ferguson_no },
-            ...(d.uno_express ? [{ clave: "uno_express", nombre: "Uno Express", precio: o.opcion === "uno_express" ? o.precio_texto : "Tarifa por confirmar" }] : []),
-            ...(d.retiro ? [{ clave: "retiro", nombre: "Retira en la tienda", precio: "Sin envío" }] : []),
+            { clave: "domicilio", nombre: "A domicilio", nota: o.zona || "Con su zona y su ubicación", precio: o.opcion === "domicilio" && !o.falta ? o.precio_texto : "" },
+            { clave: "ferguson", nombre: "Sucursal de Ferguson", nota: "El cliente la recoge en su sucursal", precio: o.ferguson_no ? "" : o.ferguson_texto, no: o.ferguson_no },
+            ...(d.uno_express ? [{ clave: "uno_express", nombre: "Uno Express", nota: uno ? "" : "Tarifa por confirmar", precio: uno ? o.precio_texto : "" }] : []),
+            ...(d.retiro ? [{ clave: "retiro", nombre: "Retira en la tienda", nota: "Sin envío", precio: "" }] : []),
         ].map((x) => ({ ...x, icono: ICONOS[x.clave], activa: x.clave === o.opcion }));
     }
 
@@ -92,15 +151,10 @@ export class DcComoSeEntrega extends ConPuerta {
         return ICONOS[this.orden.opcion] || "fa-truck";
     }
 
-    /** Se ven las cuatro formas: nadie lo ha dicho, o se tocó «Cambiar». */
-    get eligiendo() {
-        return this.props.puede && !this.orden.freno && (!this.orden.opcion || this.state.abierto);
-    }
-
     /** «¿A la misma casa?»: va a domicilio, falta el envío y compró antes con una casa confirmada. */
     get casa() {
         const o = this.orden;
-        return this.props.puede && !o.freno && o.opcion === "domicilio" && o.falta === "envio" && !this.state.otraCasa ? this.props.datos.casa : null;
+        return this.puedeCambiar && o.opcion === "domicilio" && o.falta === "envio" && !this.state.otraCasa ? this.props.datos.casa : null;
     }
 
     /** El enlace del mapa que se le pidió para esta cotización (o sin decir para cuál). */
@@ -109,33 +163,47 @@ export class DcComoSeEntrega extends ConPuerta {
         return e && (!e.orden_id || e.orden_id === this.orden.id) ? e : null;
     }
 
-    alElegirOrden(ev) {
-        this.state.ordenId = Number(ev.target.value);
-        this.state.abierto = false;
-        this.state.error = "";
+    /** El cliente tiene una cotización con otro total: se dice aquí y en ningún otro lado. */
+    get cambio() {
+        return this.orden.total_cambio ? this.orden : this.ordenes.find((o) => o.total_cambio) || null;
     }
 
-    alternar() {
-        this.state.abierto = !this.state.abierto;
+    alElegirOrden(ev) {
+        Object.assign(this.state, { ordenId: Number(ev.target.value), abierto: "", error: "", avisos: [] });
+    }
+
+    alternar(que) {
+        if (que === "detalle" && !this.props.slots?.detalle) {
+            return;
+        }
+        this.state.abierto = this.state.abierto === que ? "" : que;
+        this.state.error = "";
     }
 
     async elegir(opcion) {
         const id = this.orden.id;
-        this.state.ordenId = id;   // la barra no salta a otra cotización al ponerse al día
+        this.state.ordenId = id;   // la línea no salta a otro pedido al ponerse al día
         const r = await this.hacer(opcion, () => this.props.puerta.entrega(id, opcion, {}));
-        if (r) {
-            this.state.abierto = false;
+        if (r && !(r.orden || this.orden).falta) {
+            this.state.abierto = "";
         }
     }
 
-    misma() {
+    async misma() {
         const id = this.orden.id;
         this.state.ordenId = id;
-        return this.hacer("misma", () => this.props.puerta.entrega(id, "domicilio", { misma_casa: true }));
+        if (await this.hacer("misma", () => this.props.puerta.entrega(id, "domicilio", { misma_casa: true }))) {
+            this.state.abierto = "";
+        }
     }
 
     otra() {
         this.state.otraCasa = true;
+        this.abrirEnvio();
+    }
+
+    abrirEnvio() {
+        this.state.abierto = "";
         this.props.puerta.abrirEnvio();
     }
 
@@ -147,10 +215,30 @@ export class DcComoSeEntrega extends ConPuerta {
         }
         const id = this.orden.id;
         this.state.ordenId = id;
-        const r = await this.hacer("monto", () => this.props.puerta.entrega(id, "uno_express", { monto }));
-        if (r) {
-            this.state.monto = "";
+        if (await this.hacer("monto", () => this.props.puerta.entrega(id, "uno_express", { monto }))) {
+            Object.assign(this.state, { monto: "", abierto: "" });
         }
+    }
+
+    /** El botón de la línea. «Pedir otra foto» primero deja ver (y cambiar) el mensaje; lo demás se hace de una vez. */
+    actuar() {
+        const { clave } = this.linea.accion;
+        return clave === "otra_foto" ? this.alternar("otra_foto") : this.mandarAccion(clave, {});
+    }
+
+    async pedirFoto() {
+        if (await this.mandarAccion("otra_foto", { texto: this.state.texto })) {
+            Object.assign(this.state, { abierto: "", texto: PEDIR_OTRA_FOTO });
+        }
+    }
+
+    async mandarAccion(clave, datos) {
+        const id = this.orden.id;
+        this.state.ordenId = id;
+        this.state.avisos = [];
+        const r = await this.hacer("accion", () => this.props.puerta.accion(id, clave, datos));
+        this.state.avisos = r?.avisos || [];
+        return r;
     }
 }
 
@@ -173,10 +261,6 @@ export class DcTarjetaUbicacion extends ConPuerta {
 
     get sumadas() {
         return this.t.ordenes.filter((o) => o.sumado);
-    }
-
-    get cambiadas() {
-        return this.t.ordenes.filter((o) => o.sumado && o.total_cambio);
     }
 
     /** Con una sola cotización se suma de una vez; con varias, la persona escoge cuál. */

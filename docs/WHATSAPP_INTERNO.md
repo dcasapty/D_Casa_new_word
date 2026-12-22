@@ -54,6 +54,8 @@ Al mandar un comprobante a Caja le llega la foto con el cliente, el pedido, el m
 - **Otra cosa** (un audio, una foto, «sí», «1.»): no cambia nada y recuerda qué contestar.
 - Deshacer un pago se hace en Odoo.
 
+El comprobante puede venir de la Zona o de Conversaciones, con o sin un caso de la Zona: se valida igual.
+
 Por qué un «1» nunca es de otro cliente:
 
 - Una pregunta abierta por persona; la siguiente sale después de contestar.

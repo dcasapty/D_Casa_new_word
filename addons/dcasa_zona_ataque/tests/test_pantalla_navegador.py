@@ -288,6 +288,36 @@ class TestElClienteEnElNavegador(PantallaCase):
         self.assertEqual(len(self.envios_al_worker()), 1)
         self.assertEqual(self.env['dcasa.za.sesion'].sudo().search([('usuario_id', '=', self.persona.id)]).mensajes, 1)
 
+    def test_la_hora_que_escoge_la_persona_no_la_cambia_un_servidor_lento(self):
+        caso = self.cliente('Lena Lenta', persona=self.persona)
+        self.la_zona_escribe(caso)
+        self.el_cliente_contesta(caso, 'Escríbeme mañana', minutos=2)
+        self.navegador("""
+            await abrir('Lena Lenta');
+            await escribir(document.querySelector('#o_za_texto'), 'Buenos días Lena.');
+            // La sugerencia del servidor queda en el aire hasta que la prueba la suelta.
+            const abrirX = XMLHttpRequest.prototype.open;
+            const enviarX = XMLHttpRequest.prototype.send;
+            const retenidas = [];
+            XMLHttpRequest.prototype.open = function (metodo, url, ...resto) { this.urlPedida = String(url); return abrirX.call(this, metodo, url, ...resto); };
+            XMLHttpRequest.prototype.send = function (cuerpo) {
+                if (this.urlPedida.includes('za_estado')) { retenidas.push(() => enviarX.call(this, cuerpo)); } else { enviarX.call(this, cuerpo); }
+            };
+            document.querySelector('.o_za_programar_boton').click();
+            await esperar(() => retenidas.length, 'que le pregunte la hora al servidor');
+            (await esperar(() => document.querySelector('.o_za_manana_8'), 'el atajo')).click();
+            const campo = await esperar(() => document.querySelector('#o_za_cuando')?.value && document.querySelector('#o_za_cuando'), 'la hora escogida');
+            await escribir(campo, campo.value.slice(0, 11) + '09:17');
+            const escogida = campo.value;
+            XMLHttpRequest.prototype.send = enviarX;
+            const antes = za().estado;
+            retenidas.forEach((soltar) => soltar());
+            await esperar(() => za().estado !== antes, 'la respuesta tardía');
+            await pausa(100);
+            if (campo.value !== escogida) { throw new Error('La cambió el servidor: ' + escogida + ' → ' + campo.value); }
+            sinErrores();
+        """)
+
     def test_programar_con_la_apertura_del_horario_por_omision_y_ver_lo_programado(self):
         self.ajustes.write({'horario_inicio': 8.0, 'horario_fin': 17.0})
         caso = self.cliente('Bea Programada', persona=self.persona)

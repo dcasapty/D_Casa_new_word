@@ -191,7 +191,7 @@ del 2026-12-09—; una forma que el servidor dice que no está habilitada se apa
 *Pago y Caja*.
 
 * **La persona NO valida pagos**: **solo Caja** los valida. La pantalla lo dice (arriba y en «Pago y Caja») y no tiene ningún botón de validar.
-* **Comprobante**: el mensaje del cliente con una foto o un archivo trae «Mandar comprobante a Caja» (un recuadro debajo de la
+* **Comprobante**: el mensaje del cliente con una foto o un archivo trae «Mandar a Caja», salvo una cédula (un recuadro debajo de la
   foto: el pedido, si hay varios, y cómo dijo que pagó). El estado («Por validar · lo valida Caja, no tú», «Validado»,
   «Rechazado: motivo») sale de `za_comprobantes` y se pone **debajo de la foto y en el panel, sin repetir la imagen**.
 * **Cerrar venta a mano** solo aparece cuando el pago ya está confirmado (Caja o la pasarela) y la venta no volvió al panel de

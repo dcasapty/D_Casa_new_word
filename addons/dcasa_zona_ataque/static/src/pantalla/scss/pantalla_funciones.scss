@@ -275,7 +275,7 @@
         .o_za_confirmar_aqui { color: var(--za-tinta); }
     }
 
-    // --- El comprobante en el chat y para mandarlo a Caja -------------------------------------------------------------
+    // --- El comprobante en el chat (el recuadro para mandarlo a Caja: envio/entrega.scss) -------------------------------------------------------------
     .o_za_msg_comprobante { margin-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
     .o_za_comprobante_estado {
         margin: 0;
@@ -288,18 +288,6 @@
         &.o_validado { background: var(--za-bien-fondo); color: var(--za-bien); }
         &.o_rechazado { background: var(--za-mal-fondo); color: var(--za-mal); }
     }
-    .o_za_comprobante_caja {
-        align-self: stretch;
-        margin: 2px 0 8px;
-        border: 1px solid var(--za-azul-borde);
-        border-radius: var(--za-radio-chico);
-        padding: 10px 12px;
-        background: var(--za-azul-suave);
-        color: var(--za-tinta);
-        .o_za_form_botones { margin-top: 8px; }
-    }
-    .o_za_comprobante_campos { display: flex; flex-wrap: wrap; gap: 8px; }
-    .o_za_comprobante_campo { flex: 1 1 12rem; margin: 0; .form-select { min-height: 44px; font-size: 1rem; } }
 
     // --- Nuevo cliente --------------------------------------------------------------------------------------------------
     .o_za_nuevo_cliente { .o_za_etiqueta { margin-top: 8px; } .o_za_error { margin-top: 8px; } }
@@ -566,7 +554,6 @@
 // El botón flotante de Brian (solo en la computadora) no tapa nada de lo que se toca en las funciones.
 @media (min-width: 992px) {
     body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za {
-        .o_za_lado { padding-bottom: 88px; }
         .o_za_panel_ancho .o_za_panel_cuerpo { padding-bottom: 88px; }
     }
 }

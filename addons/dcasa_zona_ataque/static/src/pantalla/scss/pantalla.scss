@@ -404,7 +404,7 @@
         position: relative;
         display: flex;
         align-items: center;
-        margin-top: 8px;
+        margin: 8px 10px 0;
         .o_za_buscador_icono { position: absolute; left: 12px; color: var(--za-tinta); pointer-events: none; }
         .o_za_buscador_campo { min-height: 44px; padding-left: 36px; padding-right: 40px; border-radius: var(--za-radio-chico); }
         .o_za_buscador_borrar { position: absolute; right: 2px; min-width: 40px; min-height: 40px; }
@@ -1411,7 +1411,6 @@
 // (84 px de ancho y 88 de alto, como en las demás pantallas; ver dcasa_brian/static/src/scss/brian_panel.scss).
 @media (min-width: 992px) {
     body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za {
-        .o_za_caja { padding-right: 84px; }
         .o_za_panel_cuerpo, .o_za_pestana_cuerpo, .o_za_lista_zona { padding-bottom: 88px; }
     }
 }

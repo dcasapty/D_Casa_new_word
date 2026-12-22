@@ -3113,3 +3113,11 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   pasar y sin él fallar, y al revés (2026-12-22, dos casos). Para saber si una venta se retira, `dcasa.enlace.pago._entrega(orden)`.
 - **Una franja nueva arriba del chat le quita alto:** correr `TestLaFichaEnElCelular` y `TestElChatOcupaLaPantalla` antes de darla
   por buena. Y la suite entera de la Zona y Conversaciones pasa de 2 horas con varios agentes a la vez: partirla en dos corridas.
+- **Medir la Zona justo después de abrir o cerrar el panel da una medida de en medio:** la lista se recoge o se abre en el
+  repintado siguiente (`ladoAbierto` llega por un `useEffect`). En la prueba se espera la medida, no un tiempo. Lo mismo en el
+  celular: entre mover el scroll y medir la caja no puede haber una pausa, porque la ficha llega y la caja crece; y una foto que no ha bajado
+  medía 2 px (ahora su botón mide 44 px desde el principio) (2026-12-22).
+- **`TestMenusSinOdoo` falla sin `dcasa_equipo`:** ese módulo pone el ícono propio de «Empleados». Si falla en una base local,
+  mirar primero qué módulos faltan (2026-12-22).
+- **En Conversaciones un botón propio sale con el texto oscuro** (`.o_dcj button:not(.btn) { color: inherit }`): su color necesita
+  más peso que esa regla (2026-12-22).

@@ -1749,6 +1749,9 @@ hace») y las de navegador puestas al día (`test_pantalla_navegador.py`: abrir 
 filtros», el aviso de quien espera, el filtro viejo del navegador, la búsqueda y la cifra de arriba, el segmentado a 390 px; `test_tema_conversaciones_navegador.py`).
 ## La franja del pedido (boceto de Hillary, 2026-12-19)
 
+> Desde el 2026-12-22 ya no es una franja aparte: es el detalle que se abre al tocar los pasos de **la línea del pedido**
+> (última sección). Lo que dice cada paso sigue igual.
+
 En la ficha del cliente, bajo la cabeza: **«Pedido S04053 · 💵 Pago → 📦 Bodega → 🚚 Chofer»**, en tres tarjetitas (en
 el teléfono se desliza de lado). Archivos: `models/franja_pedido.py`, `static/src/pantalla/js/franja_pedido.js`,
 `xml/franja_pedido.xml`, `scss/franja_pedido.scss` y, para el paso del chofer, `dcasa_choferes/models/franja_zona.py`.
@@ -2259,7 +2262,7 @@ cada una revisa sus permisos y llama a lo mismo.
 * **Se suma solo** únicamente si una persona pidió la ubicación **para esa cotización** y el cliente marcó su casa por ese
   enlace. Si la mandó por su cuenta, solo sale el botón. El enlace vence en 24 horas: se ve «venció» y **Volver a mandar**;
   al cliente no se le escribe solo.
-* **«🚚 ¿Cómo se entrega?»** arriba del chat mientras haya una cotización abierta sin decidir: A domicilio, Sucursal de
+* **«🚚 ¿Cómo se entrega?»**, desde el 2026-12-22 a la derecha de la línea del pedido (última sección; ya no es una barra aparte): A domicilio, Sucursal de
   Ferguson, Uno Express o Retira en la tienda. Cambiarlo pone el total al día. Si ya se había mandado, dice «El total cambió»
   y ofrece **Mandarla otra vez** (`sale.order.dcasa_envio_total_enviado`).
   En el celular y en una laptop con zoom la barra se encoge a dos líneas o una: el chat conserva su alto.
@@ -2282,3 +2285,41 @@ cada una revisa sus permisos y llama a lo mismo.
 
 Pruebas: `tests/test_envio_conversaciones.py`, `test_envio_entrega_zona.py` y `test_envio_entrega_navegador.py` (las capturas
 salen con `DCASA_CAPTURAS_DIR`). Capturas: `docs/capturas/envio_zona_*.png` y `envio_chat_*.png`.
+
+## La línea del pedido y «Mandar a Caja» en Conversaciones (2026-12-22, rama `ultima-tanda`, sin desplegar)
+
+**Una sola tira arriba del chat** (diseños 1, 2 y 7), igual en la Zona y en Conversaciones, y solo si el cliente tiene un
+pedido: número y total · Pago → Bodega → Chofer · cómo se entrega. Reemplaza a la barra «¿Cómo se entrega?» y a la franja del
+pedido; no hay una segunda. Lo que se toca se abre encima del chat, sin quitarle alto. En el celular son dos renglones.
+
+* **El paso lo dice una sola función**, la de «Mis pedidos» (`dcasa.mis.pedidos._pasos`): las dos pantallas no pueden decir
+  cosas distintas. `dcasa_choferes` depende de la Zona, no al revés: `dcasa.pedido.linea` (`models/pedido_linea.py`) sabe pago,
+  comprobante y bodega, y `dcasa_choferes/models/pedido_linea.py` la hereda. Sin ese módulo no se pinta el chofer.
+* **Un problema** (Caja rechazó, no estuvo en casa) sale debajo con su motivo y un botón. «El total cambió» se dice solo ahí.
+* **Un abono no es «pagado»:** el paso Pago dice «Falta completarlo» y Bodega sigue esperando.
+* **Botones de la línea** (`za_pedido_accion`, `dcasa.conversacion.pedido_accion`): vuelven a mirar el paso y hacen lo mismo que
+  «Mis pedidos», con sus permisos. Si el pedido cambió, lo dicen y no hacen nada.
+
+**«Mandar a Caja»** tiene sus reglas una sola vez, en `dcasa.comprobante.reglas` (`models/comprobante_reglas.py`). La Zona,
+Conversaciones y «Mis pedidos» son puertas: revisan quién llama y de quién es el chat.
+
+* **Interruptor:** «Mandar a Caja y Mandar al chofer en Conversaciones» (`dcasa.za.ajustes.caja_conversaciones`), **apagado** de
+  fábrica. Solo Gerencia y los administradores lo cambian. La Zona no lo mira: ahí el botón está siempre. Encendido, lo ven la
+  persona de la Zona, Gerencia y los administradores; una vendedora o un agente de IA, nunca.
+* **Sin caso de la Zona:** `dcasa.za.comprobante.caso_id` ya no es obligatorio. `desde` dice si vino de la Zona o de
+  Conversaciones y se ve en el panel de Caja. Si la venta es de un caso, va con él. Sin caso no se marca nada de la comisión: la
+  dice quién vendió. El rechazo le llega a quien lo mandó. WhatsApp, el Inicio y el panel de Caja lo validan igual.
+* **Lo que no cambia:** queda sensible, ningún agente lo ve, quien lo manda no lo valida, la entrega tiene que estar dicha y la
+  misma foto no se manda dos veces.
+* **Una cédula no es un comprobante.** Juan ya mandaba qué es cada foto (`clase`) y Odoo lo botaba: ahora se guarda en
+  `ir.attachment.dcasa_clase`. Con «identidad» no se ofrece «Mandar a Caja». Si Juan se equivoca, la persona toca «No es un
+  comprobante» o «Sí es un comprobante»; de las dos formas sigue sensible. Una foto de antes de este cambio, o de un chat que
+  Juan no leyó, no trae la señal: ahí decide la persona.
+
+**Detalles de la pantalla:** los botones de la caja y «Cerrar venta» conservan su texto con la ficha abierta (solo en una columna
+de 600 px o menos quedan en ícono); «Lo tienes tú hasta…» se lee entero («Tuyo hasta 6:20 a. m.» si no cabe); el aviso largo de la
+ubicación se acorta a «Ubicación recibida» porque la tarjeta ya lo dice, incluido «Falta el número de casa»; el panel de la
+derecha termina antes del botón de Brian; y la hora que escoges en «Programar» ya no la pisa una respuesta lenta del servidor.
+
+Pruebas: `test_comprobante_conversaciones.py`, `test_linea_del_pedido_navegador.py` y `dcasa_choferes/tests/test_pedido_linea.py`.
+Capturas: `docs/capturas/linea_pedido_*.png` (con `DCASA_CAPTURAS_DIR`).

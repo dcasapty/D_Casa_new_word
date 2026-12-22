@@ -1,5 +1,5 @@
 /**
- * «🚚 Envío», «¿Cómo se entrega?» y la tarjeta de la ubicación en CONVERSACIONES (aprobado por la dueña, 2026-12-22): la
+ * «🚚 Envío», la línea del pedido (con «¿Cómo se entrega?») y la tarjeta de la ubicación en CONVERSACIONES (aprobado por la dueña, 2026-12-22): la
  * misma herramienta de la Zona, también para clientes sin caso.
  *
  * Vive en la Zona por lo mismo que «🔗 Enlace de pago» (``enlace_pago_chat.js``): las reglas son de la Zona y Conversaciones no
@@ -119,13 +119,18 @@ patch(HiloConversacion.prototype, {
                     (extra = {}) => this.orm.call(MODELO_CHAT, "envio_pedir_ubicacion", [id], { orden_id: ordenId || null, ...extra }), id);
             },
             reenviar: (ordenId) => this.almacen.enviarCotizacion(ordenId),
+            accion: (ordenId, clave, datos) => {
+                const id = this.almacen.seleccionadaId;
+                return this.almacen._confirmandoLaToma(
+                    (extra = {}) => this.orm.call(MODELO_CHAT, "pedido_accion", [id, ordenId, clave, datos], extra), id);
+            },
             abrirEnvio: () => this.almacen.abrirPanel("envio"),
             alCambiar: () => this.almacen.refrescarAbierta(),
         };
     },
     get envio() {
         const envio = this.almacen.ficha?.envio;
-        return envio?.activo && envio.ordenes?.length ? envio : null;
+        return envio?.activo && envio.pedidos?.length ? envio : null;
     },
 });
 

@@ -1,8 +1,11 @@
 // La noche de envio/entrega.scss: los tokens que solo existen de noche (dcasa_interfaz, oscuro/tokens.dark.scss).
-.o_dce, .o_dcu {
+.o_dce, .o_dcu, .o_dcf, .o_dcf_chat {
     --dce-relleno: var(--dc-relleno);
     --dce-relleno-2: var(--dc-relleno-2);
     --dce-falta-fondo: var(--dc-falta-fondo);
     --dce-falta-linea: var(--dc-falta-linea);
     --dce-mal: var(--dc-mal);
+    --dce-mal-fondo: var(--dc-mal-fondo);
+    --dce-mal-linea: var(--dc-mal-linea, var(--dc-mal));
+    --dce-bien-fondo: var(--dc-bien-fondo);
 }

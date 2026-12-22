@@ -316,6 +316,17 @@ tiene su caso; si no, Conversaciones; si nunca escribió, la venta).
   `buscar`, `chat`, `accion`). `accion` vuelve a mirar el paso antes de hacer nada y llama a lo que ya existía.
 - Capturas (datos inventados): `docs/capturas/mis_pedidos_*.png`.
 
+**Desde la última tanda (22 dic 2026, rama `ultima-tanda`):**
+
+- **Sin caso de la Zona también se resuelve ahí mismo.** «Pedir otra foto» sale por Conversaciones, «Elegir entrega» pone «Retira
+  en la tienda» y «Mandar al chofer» funciona como siempre. «Mandar a Caja» necesita el interruptor `caja_conversaciones`
+  (Ajustes de la Zona); apagado, abre el chat como antes.
+- **«Elegir entrega» respeta el freno del envío** (`dcasa.envio.reglas._decidir`): con un pago en curso no cambia nada.
+- **Uno Express es un transportista**, igual que Ferguson: con lo que sale de bodega queda entregado y el cuadro dice su nombre.
+- **Una cédula no pide «Mandar a Caja».** En la ventana de las fotos está «La que escogí no es un comprobante».
+- El mismo paso y el mismo botón salen en **la línea del pedido** arriba del chat ([ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md),
+  última sección).
+
 ### Orden de la lista del chofer (12 dic 2026)
 
 Decisión del dueño: la lista del chofer va **«Por zona; dentro de cada zona, el más antiguo primero»** y ese es ahora el valor de

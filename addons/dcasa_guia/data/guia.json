@@ -4954,7 +4954,7 @@
    "categoria": "facturar",
    "grupo": "Cobrar",
    "titulo": "Validar los comprobantes de pago de la Zona de Ataque",
-   "logras": "En Facturación › Clientes › Comprobantes de la Zona ves los comprobantes que la persona de la Zona te manda cuando un cliente paga: la imagen queda al lado del pedido y del monto esperado. Si cuadra, tocas «Validar» y el pago queda registrado igual que con «Pagar»; si no, tocas «Rechazar» y escribes el motivo para que la persona le avise al cliente.",
+   "logras": "En Facturación › Clientes › Comprobantes de la Zona ves los comprobantes que te mandan desde la Zona o desde Conversaciones cuando un cliente paga (cada uno dice desde dónde vino): la imagen queda al lado del pedido y del monto esperado. Si cuadra, tocas «Validar» y el pago queda registrado igual que con «Pagar»; si no, tocas «Rechazar» y escribes el motivo para que la persona le avise al cliente.",
    "nota": "Solo Caja (y Gerencia o contabilidad) confirma un pago: la persona de la Zona y los agentes de IA solo mandan el comprobante o dejan su opinión de «cuadra» o «no cuadra», que no valida nada. El primer abono es de al menos la mitad del total; si es menos, lo registra Gerencia. El comprobante es un dato sensible: no se le muestra a ningún agente. Cuando el pago queda registrado, la venta vuelve sola al panel de ventas y le toca a una vendedora para la entrega.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_comprobantes"
@@ -5080,11 +5080,30 @@
    ]
   },
   {
+   "id": "conversaciones-mandar-a-caja",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Mandar a Caja un comprobante desde Conversaciones",
+   "logras": "El cliente te mandó la foto de su pago por Conversaciones. Debajo de la foto tocas «Mandar a Caja», escoges cómo pagó y listo: Caja lo recibe y tú ves ahí mismo si lo validó o lo rechazó. Sirve aunque el cliente no esté en la Zona de Ataque. Si la foto es una cédula u otra cosa, tocas «No es un comprobante».",
+   "nota": "Viene apagado. Gerencia o un administrador lo enciende en CRM › Configuración › Zona de Ataque › Ajustes, en «Mandar a Caja y Mandar al chofer en Conversaciones». Lo usan la persona de la Zona, Gerencia y los administradores; las vendedoras no lo ven. Antes hay que decir cómo se entrega. Quien lo manda no lo valida: eso lo hace Caja. En la Zona de Ataque el botón está siempre, sin este interruptor.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
+   },
+   "palabras": [
+    "mandar a caja",
+    "comprobante en conversaciones",
+    "el cliente mando su comprobante",
+    "foto del pago",
+    "no es un comprobante",
+    "mandar al chofer desde el chat"
+   ]
+  },
+  {
    "id": "envio-en-el-chat-del-cliente",
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Decir cómo se entrega y sumar el envío sin salir del chat",
-   "logras": "Con un cliente abierto en Conversaciones o en la Zona de Ataque, si tiene una cotización, arriba del chat ves «🚚 ¿Cómo se entrega?»: tocas A domicilio, Sucursal de Ferguson, Uno Express o Retira en la tienda y el total se pone al día. Con «🚚 Envío» escribes el lugar, le pides su ubicación o pegas el enlace de Google Maps o Waze que te mandó. Si el cliente comparte su ubicación, debajo de su mensaje sale su zona con el precio y el botón «Sumar a la cotización». Si se la pediste para una cotización, al marcar su casa el envío se suma solo.",
+   "logras": "Con un cliente abierto en Conversaciones o en la Zona de Ataque, si tiene una cotización, arriba del chat ves una línea con el número, el total y los pasos Pago → Bodega → Chofer. A la derecha dice cómo se entrega: la tocas y escoges A domicilio, Sucursal de Ferguson, Uno Express o Retira en la tienda y el total se pone al día. Con «🚚 Envío» escribes el lugar, le pides su ubicación o pegas el enlace de Google Maps o Waze que te mandó. Si el cliente comparte su ubicación, debajo de su mensaje sale su zona con el precio y el botón «Sumar a la cotización». Si se la pediste para una cotización, al marcar su casa el envío se suma solo.",
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
    },
@@ -5125,7 +5144,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Ver tus pedidos y qué te toca hacer (Mis pedidos)",
-   "logras": "En «Mis pedidos» (menú lateral) ves en cuadros todo lo que vendiste, en la Zona de Ataque y en Conversaciones. En «Activos», arriba, «Te toca a ti»: cada cuadro trae un solo botón («Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Pedir otra foto»). Si un pedido tiene un problema sale primero, en rojo, con el motivo y el botón que lo resuelve. Debajo, «En manos de otros»: solo dice dónde está el pedido (Caja revisa el pago, Bodega lo está alistando, En camino). «Entregados hoy» empieza de cero cada día. Toca un cuadro y se abre el chat de ese cliente.",
+   "logras": "En «Mis pedidos» (menú lateral) ves en cuadros todo lo que vendiste, en la Zona de Ataque y en Conversaciones. En «Activos», arriba, «Te toca a ti»: cada cuadro trae un solo botón («Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Pedir otra foto») y se hace ahí mismo. Si una foto no es un comprobante (una cédula, por ejemplo), lo marcas y no se vuelve a ofrecer. Si un pedido tiene un problema sale primero, en rojo, con el motivo y el botón que lo resuelve. Debajo, «En manos de otros»: solo dice dónde está el pedido (Caja revisa el pago, Bodega lo está alistando, En camino). «Entregados hoy» empieza de cero cada día. Toca un cuadro y se abre el chat de ese cliente.",
    "nota": "Lo viejo no se borra: «Ver días anteriores» lo trae agrupado por día y el buscador encuentra cualquier pedido por cliente o por número. La usa la persona de la Zona (ve lo suyo) y Gerencia (ve lo de todas y escoge a la persona). Las vendedoras de la tienda, solo si Gerencia lo enciende en Envíos › Ajustes de los choferes. Quien confirma los pagos sigue siendo Caja.",
    "destino": {
     "menu": "dcasa_choferes.menu_mis_pedidos_root"

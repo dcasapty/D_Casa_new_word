@@ -23,6 +23,7 @@
                        decoration-danger="propuesta == 'no_cuadra'"/>
                 <field name="forma" optional="show"/>
                 <field name="enviado_por" optional="show"/>
+                <field name="desde" optional="show"/>
                 <field name="resuelto_por" optional="hide"/>
                 <field name="resuelto_en" optional="hide"/>
                 <field name="currency_id" column_invisible="1"/>
@@ -49,6 +50,7 @@
                 <field name="monto_esperado"/>
                 <field name="forma"/>
                 <field name="enviado_por"/>
+                <field name="desde"/>
                 <field name="espera_texto"/>
                 <field name="espera_larga"/>
                 <field name="propuesta"/>
@@ -89,7 +91,7 @@
                                 <i class="fa fa-clock-o" role="img" aria-label="Reloj"/>
                                 <field name="espera_texto"/>
                             </div>
-                            <div class="o_za_cmp_quien">Lo mandó <field name="enviado_por"/></div>
+                            <div class="o_za_cmp_quien">Lo mandó <field name="enviado_por"/> · <field name="desde" class="o_za_cmp_desde"/></div>
                         </div>
                         <div t-if="pendiente" class="o_za_cmp_acciones">
                             <button type="object" name="action_rechazar" class="o_za_cmp_rechazar">Rechazar</button>
@@ -143,8 +145,8 @@
                                     </span>
                                 </div>
                                 <h1 class="o_za_cmp_cliente"><field name="partner_id" readonly="1" nolabel="1"/></h1>
-                                <p class="o_za_cmp_sub">Lo mandó la persona de la Zona de Ataque. Compara la imagen con el pedido
-                                    y con el monto esperado antes de decidir.</p>
+                                <p class="o_za_cmp_sub">Compara la imagen con el pedido y con el monto esperado antes de
+                                    decidir.</p>
                             </div>
                             <div class="o_za_cmp_tarjeta o_za_cmp_datos">
                                 <div class="o_za_cmp_dato o_za_cmp_dato_monto">
@@ -164,8 +166,12 @@
                                     <field name="factura_id" nolabel="1"/>
                                 </div>
                                 <div class="o_za_cmp_dato">
-                                    <span class="o_za_cmp_rotulo">Lo mandó a Caja (la persona de la Zona)</span>
+                                    <span class="o_za_cmp_rotulo">Lo mandó a Caja</span>
                                     <field name="enviado_por" nolabel="1"/>
+                                </div>
+                                <div class="o_za_cmp_dato">
+                                    <span class="o_za_cmp_rotulo">Desde</span>
+                                    <field name="desde" nolabel="1"/>
                                 </div>
                                 <div class="o_za_cmp_dato">
                                     <span class="o_za_cmp_rotulo">Llegó</span>
@@ -210,7 +216,7 @@
                             </div>
                             <p class="o_za_cmp_aviso" role="note">
                                 <i class="fa fa-lock" role="img" aria-label="Candado"/>
-                                Solo Caja confirma el pago. La persona de la Zona y los agentes de IA no validan nada.
+                                Solo Caja confirma el pago. Quien lo mandó y los agentes de IA no validan nada.
                             </p>
                             <div class="o_za_cmp_acciones" invisible="estado != 'pendiente'">
                                 <button name="action_rechazar" type="object" class="o_za_cmp_rechazar">Rechazar</button>
@@ -235,10 +241,14 @@
                 <filter name="validados" string="Validados" domain="[('estado', '=', 'validado')]"/>
                 <filter name="rechazados" string="Rechazados" domain="[('estado', '=', 'rechazado')]"/>
                 <separator/>
+                <filter name="desde_zona" string="Mandados desde la Zona" domain="[('desde', '=', 'zona')]"/>
+                <filter name="desde_conversaciones" string="Mandados desde Conversaciones" domain="[('desde', '=', 'conversaciones')]"/>
+                <separator/>
                 <filter name="cuadra" string="El agente dice que cuadra" domain="[('propuesta', '=', 'cuadra')]"/>
                 <filter name="no_cuadra" string="El agente dice que no cuadra" domain="[('propuesta', '=', 'no_cuadra')]"/>
                 <group>
                     <filter name="por_estado" string="Estado" context="{'group_by': 'estado'}"/>
+                    <filter name="por_desde" string="Desde dónde" context="{'group_by': 'desde'}"/>
                     <filter name="por_forma" string="Cómo pagó" context="{'group_by': 'forma'}"/>
                     <filter name="por_dia" string="Día" context="{'group_by': 'enviado_en:day'}"/>
                 </group>
@@ -254,8 +264,8 @@
         <field name="path">zona-comprobantes</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No hay comprobantes por validar.</p>
-            <p>Cuando un cliente de la Zona de Ataque paga y manda su comprobante, la persona de la Zona lo manda aquí.
-                Tú lo comparas con el pedido y lo validas (queda registrado el pago) o lo rechazas con su motivo.</p>
+            <p>Cuando un cliente paga y manda su comprobante por el chat, la persona que lo atiende en la Zona de Ataque o
+                en Conversaciones lo manda aquí. Tú lo comparas con el pedido y lo validas (queda registrado el pago) o lo rechazas con su motivo.</p>
         </field>
     </record>
 

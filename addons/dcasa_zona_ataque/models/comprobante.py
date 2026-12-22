@@ -29,6 +29,8 @@ GRUPOS_DE_CAJA = 'dcasa_base.group_caja,account.group_account_user,account.group
 # encendidos; ver ``pago_wa.py``).
 ESTADOS = [('pendiente', 'Por validar'), ('validado', 'Validado'), ('rechazado', 'Rechazado'),
            ('cerrado', 'Ya pagado')]
+# Desde dónde lo mandaron a Caja (en Conversaciones, el cliente puede no tener un caso de la Zona).
+DESDE = [('zona', 'Zona de Ataque'), ('conversaciones', 'Conversaciones')]
 RESUELTO_CANALES = [('odoo', 'Odoo'), ('inicio', 'Inicio'), ('whatsapp', 'WhatsApp'), ('sistema', 'Solo')]
 FORMAS = [('yappy', 'Yappy'), ('transferencia', 'Transferencia'), ('otra', 'Otra')]
 PROPUESTAS = [('cuadra', 'Cuadra'), ('no_cuadra', 'No cuadra')]
@@ -65,14 +67,16 @@ def _duracion_texto(env, minutos):
 
 class ZaComprobante(models.Model):
     _name = 'dcasa.za.comprobante'
-    _description = 'Comprobante de pago de un cliente de la Zona'
+    _description = 'Comprobante de pago de un cliente'
     _order = 'id desc'
     _rec_name = 'name'
 
     name = fields.Char('Comprobante', compute='_compute_name', store=True)
-    caso_id = fields.Many2one('dcasa.za.caso', 'Caso de la Zona', required=True, readonly=True, index=True,
-                              ondelete='restrict')
-    partner_id = fields.Many2one(related='caso_id.partner_id', string='Cliente', store=True, index=True)
+    caso_id = fields.Many2one(
+        'dcasa.za.caso', 'Caso de la Zona', readonly=True, index=True, ondelete='restrict',
+        help='Vacío: se mandó desde Conversaciones y el cliente no tiene un caso en la Zona.')
+    desde = fields.Selection(DESDE, 'Lo mandaron desde', required=True, readonly=True, default='zona')
+    partner_id = fields.Many2one('res.partner', 'Cliente', compute='_compute_partner_id', store=True, index=True)
     orden_id = fields.Many2one('sale.order', 'Pedido', required=True, readonly=True, index=True, ondelete='restrict')
     factura_id = fields.Many2one(
         'account.move', 'Factura', readonly=True, ondelete='set null', index='btree_not_null',
@@ -125,6 +129,11 @@ class ZaComprobante(models.Model):
     def _expandir_estados(self, estados, dominio):
         """Las columnas de la bandeja: las tres de siempre, y «Ya pagado» solo si hay alguno."""
         return [clave for clave, _nombre in ESTADOS if clave != 'cerrado' or clave in estados]
+
+    @api.depends('caso_id.partner_id', 'orden_id.partner_id')
+    def _compute_partner_id(self):
+        for comprobante in self:
+            comprobante.partner_id = comprobante.caso_id.partner_id or comprobante.orden_id.partner_id
 
     @api.depends('orden_id.name', 'partner_id.name')
     def _compute_name(self):
@@ -185,7 +194,7 @@ class ZaComprobante(models.Model):
         comprobante = self.sudo()
         orden = comprobante.orden_id
         return {
-            'id': comprobante.id, 'caso_id': comprobante.caso_id.id,
+            'id': comprobante.id, 'caso_id': comprobante.caso_id.id or None, 'desde': comprobante.desde,
             'cliente': {'id': comprobante.partner_id.id, 'nombre': comprobante.partner_id.display_name},
             'orden': {'id': orden.id, 'numero': orden.name, 'total': round(orden.amount_total, 2)},
             'factura': {'id': comprobante.factura_id.id, 'numero': comprobante.factura_id.name}
@@ -200,6 +209,12 @@ class ZaComprobante(models.Model):
             'propuesta': comprobante.propuesta or None, 'propuesta_nota': comprobante.propuesta_nota or '',
             'propuesta_por': comprobante.propuesta_por.name or '',
         }
+
+    @api.private
+    def _nombre_del_estado(self):
+        """«En Caja», «Validado»… lo que se lee debajo de la foto."""
+        self.ensure_one()
+        return self.env._('En Caja') if self.estado == 'pendiente' else dict(ESTADOS)[self.estado]
 
     # ------------------------------------------------------------------
     # Los botones de Caja (abren su asistente; lo que cambia algo lo hace el asistente)
@@ -307,7 +322,7 @@ class ZaComprobante(models.Model):
         """Lo que queda dicho cuando Caja valida o rechaza (con sudo: quien llama ya comprobó que es Caja): una nota en
         el pedido, el libro de la Zona y un aviso a la persona. Un aviso que falle nunca deshace lo que hizo Caja."""
         self.ensure_one()
-        caso, orden = self.caso_id.sudo(), self.orden_id.sudo()
+        caso, orden, cliente = self.caso_id.sudo(), self.orden_id.sudo(), self.partner_id.sudo()
         caja = self.env.user
         if estado == 'validado':
             detalle = self.env._('%(caja)s validó el comprobante de %(orden)s y registró el pago.',
@@ -320,7 +335,7 @@ class ZaComprobante(models.Model):
             motivo = ' '.join((self.motivo_rechazo or '').split()).rstrip('.').strip()
             motivo = (motivo[:1].lower() + motivo[1:]) if motivo else self.env._('sin motivo escrito')
             aviso = self.env._('⚠️ Caja rechazó el comprobante de %(cliente)s (pedido %(orden)s). Motivo: %(motivo)s. '
-                               'Avísale al cliente para que mande otro.', cliente=caso.partner_id.display_name,
+                               'Avísale al cliente para que mande otro.', cliente=cliente.display_name,
                                orden=orden.name, motivo=motivo)
         # Desde WhatsApp o el Inicio queda dicho por dónde (por la bandeja, el texto de siempre).
         por_donde = {'whatsapp': self.env._('Lo hizo por WhatsApp.'),
@@ -330,9 +345,13 @@ class ZaComprobante(models.Model):
         try:
             with self.env.cr.savepoint():
                 orden.message_post(body=detalle, subtype_xmlid='mail.mt_note')
-                self.env['dcasa.za.evento']._anotar(caso, 'nota', 'pantalla', detalle, caja,
-                                                    datos={'comprobante_id': self.id, 'estado': estado})
-                if aviso:
+                self.env['dcasa.za.evento']._anotar(caso or None, 'nota', 'pantalla', detalle, caja,
+                                                    datos={'comprobante_id': self.id, 'estado': estado},
+                                                    cliente=cliente)
+                if aviso and not caso:
+                    # Sin caso no hay persona de la Zona a quien avisarle: lo sabe quien lo mandó.
+                    self._avisar_a_quien_lo_mando(aviso, self.env['res.users'])
+                elif aviso:
                     persona = caso.persona_id or self.env['res.users']._za_personas()[:1]
                     caso._za_avisar_a(persona, aviso)
                     if por_donde:
@@ -343,7 +362,7 @@ class ZaComprobante(models.Model):
     def _avisar_a_quien_lo_mando(self, aviso, ya_avisada, resumen=None):
         """El rechazo (o que entró otro monto) le llega a quien mandó el comprobante: por Telegram o, si no lo tiene, en
         una tarea del pedido."""
-        caso, quien = self.caso_id, self.enviado_por
+        caso, quien = self.env['dcasa.za.caso'], self.enviado_por
         if not quien.active:
             return
         if caso._za_chats_de(quien):

@@ -1,5 +1,5 @@
 /**
- * «🚚 ¿Cómo se entrega?» y la tarjeta de la ubicación en la ZONA (2026-12-22): se agregan al detalle del cliente sin tocar
+ * La línea del pedido (con «¿Cómo se entrega?») y la tarjeta de la ubicación en la ZONA (2026-12-22): se agregan al detalle del cliente sin tocar
  * su archivo. Las piezas son las de ``entrega.js``; aquí solo está la puerta de la Zona (``za_poner_entrega``,
  * ``za_sumar_ubicacion``, ``za_pedir_ubicacion`` y ``za_enviar_cotizacion``, con sus frenos de siempre).
  */
@@ -7,14 +7,15 @@ import { Component, onMounted, useEffect, useEnv, useState } from "@odoo/owl";
 import { patch } from "@web/core/utils/patch";
 import { useService } from "@web/core/utils/hooks";
 import { ZaDetalle } from "../pantalla/js/detalle";
+import { ZaFranjaPedido } from "../pantalla/js/franja_pedido";
 import { MODELO } from "../pantalla/js/store";
 import { DcComoSeEntrega, DcTarjetaUbicacion } from "./entrega";
 
 /** Trae lo de «¿Cómo se entrega?» del caso y lo pone al día con el reloj de la pantalla y con cada cambio. */
 export class ZaComoSeEntrega extends Component {
     static template = "dcasa_zona_ataque.ZaComoSeEntrega";
-    static components = { DcComoSeEntrega };
-    static props = { casoId: Number, puerta: Object, puedeEscribir: Boolean, senal: { type: String, optional: true } };
+    static components = { DcComoSeEntrega, ZaFranjaPedido };
+    static props = { casoId: Number, puerta: Object, puedeEscribir: Boolean, ponerTexto: Function, senal: { type: String, optional: true } };
 
     setup() {
         this.za = useState(useEnv().za);
@@ -65,6 +66,7 @@ patch(ZaDetalle.prototype, {
                 this.alEnviarDesdeHerramienta(r, "Cotización mandada.");
                 return r;
             },
+            accion: (ordenId, clave, datos) => this.orm.call(MODELO, "za_pedido_accion", [id, ordenId, clave, datos]),
             abrirEnvio: () => this.abrirHerramienta("envio", { abrir: true }),
             alCambiar: () => this.alCambiarElCaso(),
         };
@@ -83,7 +85,7 @@ patch(ZaDetalle.prototype, {
     /** Cambia cuando cambia algo de sus ventas o su ubicación: la barra se vuelve a pedir. */
     get senalDeEntrega() {
         const t = this.tarjeta;
-        return [this.cambiosDeEntrega.n, t?.ubicacion_entrega, ...(t?.ordenes || []).map((o) => `${o.id}:${o.estado}:${o.total}`)].join("|");
+        return [this.cambiosDeEntrega.n, this.senalDeComprobantes, t?.ubicacion_entrega, ...(t?.ordenes || []).map((o) => `${o.id}:${o.estado}:${o.total}`)].join("|");
     },
 });
 

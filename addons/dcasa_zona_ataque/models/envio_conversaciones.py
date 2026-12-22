@@ -156,12 +156,9 @@ class DcasaConversacionEnvio(models.Model):
         if not conv._envio_es_su_chat():
             return datos
         try:
-            tarjetas = self.env['dcasa.envio.tarjeta']._por_mensaje(
-                [m['id'] for m in datos['mensajes']], self._envio_ordenes(conv), True,
+            self.env['dcasa.envio.tarjeta']._poner_en(
+                datos['mensajes'], self._envio_ordenes(conv), True,
                 self._envio_reglas()._ventas_sin_entregar(conv.partner_id))
-            for mensaje in datos['mensajes']:
-                if mensaje['id'] in tarjetas:
-                    mensaje['ubicacion'] = tarjetas[mensaje['id']]
         except Exception:   # noqa: BLE001 — el chat nunca depende de la tarjeta
             _logger.exception('Envío: no se pudieron poner las tarjetas de la ubicación del chat %s.', conv.id)
         return datos

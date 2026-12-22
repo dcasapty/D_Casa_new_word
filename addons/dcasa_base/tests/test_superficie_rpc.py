@@ -1408,6 +1408,17 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_comprobante_a_caja'):
         ZONA_API + ' Solo la persona o Gerencia (un agente no): manda el comprobante a Caja, lo marca sensible y '
                    'marca el pedido como pago de la Zona; NO confirma ningún pago.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_es_comprobante'):
+        ZONA_API + ' Solo la persona o Gerencia (un agente no), en un mensaje del cliente de los chats del caso: dice '
+                   'si la foto es un comprobante; de las dos formas queda sensible y lo que Caja ya tiene no se '
+                   'cambia.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'mandar_a_caja'):
+        '«Mandar a Caja» en Conversaciones: solo la persona de la Zona, Gerencia y los administradores, con el '
+        'interruptor caja_conversaciones (apagado de fábrica); un mensaje del cliente de ese chat y una venta suya que '
+        'quien llama puede ver. Las reglas son las de la Zona (dcasa.comprobante.reglas); no confirma ningún pago.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'es_comprobante'):
+        'El mismo permiso y el mismo interruptor que mandar_a_caja: solo dice si la foto es un comprobante y la deja '
+        'sensible.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_proponer_comprobante'):
         ZONA_API + ' Solo deja la propuesta («cuadra» o «no cuadra»); no valida ni registra ningún pago.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_comprobantes'):
@@ -2082,6 +2093,14 @@ LISTA_BLANCA = {
         ZONA_API + ' Solo la persona de la Zona y Gerencia (no un agente); la venta tiene que ser del cliente del '
                    'caso; exige asignar (exigir_asignador) ANTES del sudo y manda al chofer lo listo y pagado completo '
                    '(idempotente); nunca toca pagos, facturas ni inventario.',
+    ('dcasa_choferes', 'dcasa.za.caso', 'za_pedido_accion'):
+        ZONA_API + ' Solo la persona o Gerencia (un agente no), en una venta del cliente del caso: hace el botón '
+                   'que la línea del pedido ofrece en ese momento, con los permisos de siempre; no toca pagos ni '
+                   'facturas.',
+    ('dcasa_choferes', 'dcasa.conversacion', 'pedido_accion'):
+        'El botón de la línea del pedido en Conversaciones: solo la persona de la Zona, Gerencia y los '
+        'administradores, en un chat y una venta de ese cliente que pueden ver; lo del chofer, con el interruptor '
+        'caja_conversaciones (apagado de fábrica).',
     ('dcasa_choferes', 'dcasa.za.caso', 'za_franja_accion'):
         ZONA_API + ' Los botones del paso «Chofer» de la franja del pedido (2026-12-19): solo la persona de la Zona y '
                    'Gerencia (no un agente); la venta tiene que ser del cliente del caso; solo llama a lo que ya '
@@ -2101,6 +2120,11 @@ LISTA_BLANCA = {
         MIS_PEDIDOS + ' Solo lee, por partes, los pedidos de ese cliente o ese número.',
     ('dcasa_choferes', 'dcasa.mis.pedidos', 'chat'):
         MIS_PEDIDOS + ' Solo dice qué caso, conversación (sin sudo: una que pueda ver) o venta abrir.',
+    ('dcasa_choferes', 'dcasa.mis.pedidos', 'fotos'):
+        MIS_PEDIDOS + ' Solo la persona de la Zona y Gerencia, en un pedido suyo: las fotos que mandó ese cliente '
+                      'en los chats de su caso o en los que quien llama puede abrir, sin las cédulas.',
+    ('dcasa_choferes', 'dcasa.mis.pedidos', 'no_es_comprobante'):
+        MIS_PEDIDOS + ' Lo mismo que fotos; solo marca una de esas fotos como «no es un comprobante» (queda sensible).',
     ('dcasa_choferes', 'dcasa.mis.pedidos', 'accion'):
         MIS_PEDIDOS + ' El pedido tiene que ser suyo; vuelve a mirar el paso y solo hace la acción que ese paso le '
                       'ofrece a quien llama, con el método que ya existe y sus permisos (za_enviar_comprobante_a_caja, '

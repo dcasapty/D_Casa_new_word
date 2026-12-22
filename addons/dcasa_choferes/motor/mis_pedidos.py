@@ -37,8 +37,8 @@ PASOS = {
     'volvio': (91, FIN, False, 'Se devolvió y ya está en bodega', '', ''),
     'cerrado': (92, FIN, False, 'Pagado: no lleva entrega', '', ''),
 }
-# Lo que solo se hace desde el caso de la Zona: sin caso, el botón abre el chat del cliente.
-ACCIONES_CON_CASO = ('otra_foto', 'caja', 'entrega')
+# Lo que hacen la persona de la Zona y Gerencia con o sin caso; a los demás, el botón les abre el chat del cliente.
+ACCIONES_DE_LA_ZONA = ('otra_foto', 'caja', 'entrega')
 MAX_MOTIVO = 90
 
 DIAS = ('Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo')

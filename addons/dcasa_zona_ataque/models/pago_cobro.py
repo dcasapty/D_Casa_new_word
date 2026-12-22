@@ -221,18 +221,9 @@ class ZaComprobanteCobro(models.Model):
 
     @api.private
     def _ya_pagado(self):
-        """¿El pedido ya está pagado COMPLETO por otro lado? Un pago real (no una nota de crédito) que no deja nada por
-        cobrar ni por facturar, o el total pagado en línea."""
+        """¿El pedido ya está pagado COMPLETO por otro lado?"""
         self.ensure_one()
-        orden = self.sudo().orden_id
-        moneda = orden.currency_id
-        en_linea = sum(orden.transaction_ids.filtered(lambda t: t.state == 'done').mapped('amount'))
-        if en_linea and moneda.compare_amounts(en_linea, orden.amount_total) >= 0:
-            return True
-        facturas = orden.invoice_ids.filtered(lambda f: f.move_type == 'out_invoice' and f.state == 'posted')
-        return bool(facturas) and orden.invoice_status != 'to invoice' \
-            and moneda.is_zero(sum(facturas.mapped('amount_residual'))) \
-            and self.env['dcasa.za.caso']._za_pago_confirmado(orden)
+        return self.env['dcasa.comprobante.reglas']._pagado_completo(self.sudo().orden_id)
 
     @api.private
     def _por_cobrar(self):

@@ -598,8 +598,9 @@ class EnvioReglas(models.AbstractModel):
 
     @api.private
     @api.model
-    def _mensaje(self, orden, envio):
-        """Lo que se le dice a la persona después de cambiar la entrega."""
+    def _mensaje(self, orden, envio, con_cambio=True):
+        """Lo que se le dice a la persona después de cambiar la entrega. ``con_cambio``: también que el cliente tiene el
+        total de antes (la tarjeta del chat no lo repite: lo dice la línea del pedido)."""
         if envio.get('estado') in ('precio', 'ferguson') or (envio.get('uno_express') and envio.get('agregado')):
             monto = sum(self._lineas_de_envio(orden).mapped('price_total'))
             texto = self.env._('Envío de %(monto)s sumado a %(n)s. Total: %(total)s.', monto=dinero(monto),
@@ -611,7 +612,7 @@ class EnvioReglas(models.AbstractModel):
         if orden._dcasa_aparte_por_confirmar():
             texto += ' ' + self.env._('No se puede pagar en línea (tampoco con un enlace de antes) hasta que lo '
                                       'confirmes al mandar el enlace de pago, o le pongas el envío.')
-        if self._total_que_cambio(orden):
+        if con_cambio and self._total_que_cambio(orden):
             texto += ' ' + self.env._('El cliente tiene la cotización con el total de antes: mándasela otra vez.')
         return texto
 

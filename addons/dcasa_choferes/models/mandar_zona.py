@@ -114,15 +114,26 @@ class ZaCasoMandarAlChofer(models.Model):
         if not orden or not orden.dcasa_za_caso_id or (
                 not es_gerencia(usuario) and persona and persona._za_principal() != usuario._za_principal()):
             raise UserError(self.env._('Esa venta no es de tus clientes de la Zona.'))
+        return self._za_poner_retiro_en_la_venta(orden, usuario)
+
+    @api.private
+    @api.model
+    def _za_poner_retiro_en_la_venta(self, orden, usuario):
+        """Lo mismo, con o sin caso. Quien llama ya comprobó el rol y que la venta es de ``usuario``."""
         metodo = self._za_metodo_retiro()
         if not metodo:
             raise UserError(self.env._(
                 'No hay un método de entrega de «Retiro en tienda». Pídele a Gerencia que marque uno en Inventario › '
                 'Configuración › Métodos de entrega («Es retiro en la tienda»).'))
+        # Una venta confirmada no pasa por ``dcasa.envio.reglas._tocable`` (solo cotizaciones): aquí no cambia el total,
+        # pero igual va con el candado y nunca con un pago en curso.
+        self.env.cr.execute('SELECT id FROM sale_order WHERE id = %s FOR UPDATE', [orden.id])
+        if orden.sudo()._dcasa_pago_en_curso():
+            raise UserError(self.env._('La venta %s tiene un pago en curso: no se cambia.', orden.name))
         if self.env['dcasa.mis.pedidos']._pasos(orden)[orden.id]['paso'] != 'como':
             raise UserError(self.env._('La venta %s ya dice cómo se entrega.', orden.name))
         orden.carrier_id = metodo
         orden.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel') and not p.carrier_id).carrier_id = metodo
-        orden.message_post(body=self.env._('%s marcó que el cliente retira en la tienda (Zona de Ataque).',
+        orden.message_post(body=self.env._('%s marcó que el cliente retira en la tienda.',
                                            usuario.name), subtype_xmlid='mail.mt_note')
         return {'ok': True}

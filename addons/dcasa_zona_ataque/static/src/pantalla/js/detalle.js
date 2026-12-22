@@ -29,7 +29,6 @@ import { elementosDelHilo, fusionarMensajes, iconoDeArchivo, mensajeDeError, tam
 import { VisorImagenes } from "@dcasa_conversaciones/js/visor";
 import { MODELO } from "./store";
 import { ZaPlantillaOficial } from "./plantilla_oficial";
-import { ZaFranjaPedido } from "./franja_pedido";
 import { ZaDesenlace } from "./desenlace";
 import { ZaEtapaVenta } from "./etapa_venta";
 import { DcasaEtapaChip } from "@dcasa_conversaciones/js/etapa_venta";
@@ -48,6 +47,17 @@ const HORA_MS = 60 * 60 * 1000;
 const CERCA_DEL_FONDO = 120;
 const MS_DEL_AVISO = 6000;
 
+/** Juan (o una persona) dijo que alguno de sus archivos es un comprobante de pago; los de antes solo decían «sensible». */
+export function esComprobante(m) {
+    return (m.adjuntos || []).some((a) => a.clase === "comprobante" || (a.sensible && !a.clase));
+}
+
+/** Todos sus archivos son una cédula u otra cosa que una persona marcó «No es un comprobante». */
+export function noEsComprobante(m) {
+    const adjuntos = m.adjuntos || [];
+    return adjuntos.length > 0 && adjuntos.every((a) => ["identidad", "no_comprobante"].includes(a.clase));
+}
+
 /** Un mensaje del chat. ``contexto``: es del WhatsApp oficial y ahora no se escribe ahí (se ve en gris). */
 export class ZaMensaje extends Component {
     static template = "dcasa_zona_ataque.Mensaje";
@@ -60,6 +70,7 @@ export class ZaMensaje extends Component {
         comprobante: { type: [Object, { value: null }], optional: true },
         puedeComprobante: { type: Boolean, optional: true },
         alMandarComprobante: { type: Function, optional: true },
+        alDecirSiEs: { type: Function, optional: true },
         // «Citar»: responder a este mensaje del cliente (como en Conversaciones).
         alCitar: { type: Function, optional: true },
         // «Reintentar» un mensaje nuestro que no salió (como en Conversaciones).
@@ -174,13 +185,28 @@ export class ZaMensaje extends Component {
         return m.autor === "cliente" && m.tipo !== "aviso" && m.tipo !== "nota" && (m.adjuntos || []).length > 0;
     }
 
-    get mostrarBotonComprobante() {
+    /** ¿Lo puede mandar a Caja (o decir que no es un comprobante) quien mira? Lo que Caja ya tiene, no. */
+    get porMandar() {
         const c = this.props.comprobante;
         return !!this.props.puedeComprobante && this.puedeSerComprobante && (!c || c.estado === "rechazado");
     }
 
+    /** Juan vio una cédula, o una persona dijo «No es un comprobante»: no se ofrece mandarla a Caja. */
+    get noEsComprobante() {
+        return noEsComprobante(this.m);
+    }
+
+    get mostrarBotonComprobante() {
+        return this.porMandar && !this.noEsComprobante;
+    }
+
+    /** Marcado como comprobante (por Juan o por una persona): «Mandar a Caja» sale grande. En otra foto, como un enlace. */
+    get esComprobante() {
+        return esComprobante(this.m);
+    }
+
     get mostrarComprobante() {
-        return !!this.props.comprobante || this.mostrarBotonComprobante;
+        return !!this.props.comprobante || this.porMandar;
     }
 
     get otros() {
@@ -207,6 +233,10 @@ export class ZaFormularioComprobante extends Component {
         alCancelar: Function,
     };
 
+    setup() {
+        this.formas = [["yappy", "Yappy"], ["transferencia", "Transferencia"], ["otra", "Otra"]];
+    }
+
     dolares(valor) {
         return dolares(valor);
     }
@@ -215,7 +245,7 @@ export class ZaFormularioComprobante extends Component {
 export class ZaDetalle extends Component {
     static template = "dcasa_zona_ataque.Detalle";
     static components = {
-        ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial, ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto, ZaFranjaPedido,
+        ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial, ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto,
         ZaDesenlace, ZaEtapaVenta, DcasaEtapaChip, ZaSeparadorLado, VisorImagenes, ZaDialogoCotizacion, ZaEnlaceDePago,
     };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
@@ -388,12 +418,7 @@ export class ZaDetalle extends Component {
     // ------------------------------------------------------------------
 
     /** La ficha completa del caso (``za_tarjeta``); ``null`` mientras carga. */
-    /** La franja del pedido sale si el servidor la trae (``za_franja_pedido``). */
-    get hayFranja() {
-        return (this.za.estado.funciones || []).includes("za_franja_pedido");
-    }
-
-    /** Cambia cuando se manda un comprobante o Caja lo resuelve: la franja se recarga sin volver a montarse. */
+    /** Cambia cuando se manda un comprobante o Caja lo resuelve: la línea del pedido se pone al día sin volver a montarse. */
     get senalDeComprobantes() {
         return (this.state.comprobantes || []).map((c) => c.id + ":" + c.estado).join(",");
     }
@@ -451,7 +476,7 @@ export class ZaDetalle extends Component {
         if (this.esNota) {
             return "Nota interna (@ avisa a una compañera)";
         }
-        return this.props.estrecha ? "Escribe tu respuesta…" : "Escribe tu respuesta… (/ para rápidas)";
+        return this.props.estrecha || this.state.anchoChat.includes("o_chat_c") ? "Escribe tu respuesta…" : "Escribe tu respuesta… (/ para rápidas)";
     }
 
     /** ¿No se puede escribir por ningún lado ahora? (el QR no se puede y no se escribe por el oficial). */
@@ -579,7 +604,7 @@ export class ZaDetalle extends Component {
         }
         const hasta = t.reclamado_hasta ? " hasta las " + horaDeTurno(t.reclamado_hasta) : "";
         if (t.reclamado_por_mi) {
-            return { clase: "o_mio", icono: "fa-lock", texto: "Lo tienes tú" + hasta };
+            return { clase: "o_mio", icono: "fa-lock", texto: "Lo tienes tú" + hasta, corto: t.reclamado_hasta ? "Tuyo hasta " + horaDeTurno(t.reclamado_hasta) : "" };
         }
         if (t.reclamado_por) {
             return { clase: "o_ajeno", icono: "fa-lock", texto: "Lo atiende " + t.reclamado_por.nombre + hasta };
@@ -820,7 +845,7 @@ export class ZaDetalle extends Component {
             // Los de ESTE cliente (no los últimos 100 de todo el sistema: con más, los de un caso viejo se perdían).
             const r = await this.orm.silent.call(MODELO, "za_comprobantes", ["todos", 100, this.props.casoId]);
             if (version === this.vCarga) {
-                this.state.comprobantes = r.comprobantes.filter((c) => c.caso_id === this.props.casoId);
+                this.state.comprobantes = r.comprobantes;
             }
         } catch {
             /* el estado de los comprobantes no es esencial: el chat sigue sin él */
@@ -1049,7 +1074,10 @@ export class ZaDetalle extends Component {
             } catch {
                 /* se usa la que ya se tenía */
             }
-            s.cuando = aCampoDeFecha(sugerido);
+            // Mientras el servidor contestaba, la persona pudo escoger la hora («Mañana 8:00 a. m.»): esa manda.
+            if (!s.cuando) {
+                s.cuando = aCampoDeFecha(sugerido);
+            }
         }
     }
 
@@ -1327,8 +1355,18 @@ export class ZaDetalle extends Component {
         this.state.comprobando.ordenId = Number(ev.target.value);
     }
 
-    alElegirFormaDelComprobante(ev) {
-        this.state.comprobando.forma = ev.target.value;
+    alElegirFormaDelComprobante(forma) {
+        this.state.comprobando.forma = this.state.comprobando.forma === forma ? "" : forma;
+    }
+
+    /** «No es un comprobante» o «Sí es un comprobante» de la foto del cliente (de las dos formas queda sensible). */
+    async decirSiEsComprobante(mensaje, es) {
+        try {
+            await this.orm.call(MODELO, "za_es_comprobante", [this.props.casoId, mensaje.id, es]);
+            await this.cargar({ silencioso: true });
+        } catch (error) {
+            this.state.errorAccion = mensajeDeError(error);
+        }
     }
 
     async mandarComprobante() {

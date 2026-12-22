@@ -57,46 +57,48 @@
                     <t t-if="props.comprobante.estado === 'pendiente'"> · lo valida Caja, no tú</t>
                     <t t-if="props.comprobante.estado === 'rechazado' and props.comprobante.motivo_rechazo"> · <t t-esc="props.comprobante.motivo_rechazo"/></t>
                 </p>
-                <button t-if="mostrarBotonComprobante" type="button" class="o_za_btn o_za_mandar_comprobante" t-on-click="() => this.props.alMandarComprobante(m)">
-                    <i class="fa fa-money" aria-hidden="true"/> Mandar comprobante a Caja
+                <button t-if="mostrarBotonComprobante" type="button" class="o_za_btn o_za_mandar_comprobante" t-att-class="{ o_za_primario: esComprobante }" t-on-click="() => this.props.alMandarComprobante(m)">
+                    <i class="fa fa-money" aria-hidden="true"/> Mandar a Caja
+                </button>
+                <button t-if="porMandar and (esComprobante or noEsComprobante)" type="button" class="o_za_ch_enlace o_za_si_es" t-on-click="() => this.props.alDecirSiEs(m, noEsComprobante)">
+                    <t t-esc="noEsComprobante ? 'Sí es un comprobante' : 'No es un comprobante'"/>
                 </button>
             </div>
         </article>
     </t>
 
-    <!-- Mandar a Caja el comprobante de un mensaje del cliente: con el pedido y cómo dijo que pagó (debajo de la foto). -->
+    <!-- «Mandar el comprobante a Caja», debajo de la foto (diseño 5): el pedido y cómo dijo que pagó. El mismo recuadro en la Zona
+         y en Conversaciones; el cliente y la foto ya se ven arriba, no se repiten. -->
     <t t-name="dcasa_zona_ataque.FormularioComprobante">
-        <section class="o_za_comprobante_caja" aria-label="Mandar el comprobante a Caja">
-            <p class="o_za_etiqueta">Mandar a Caja el comprobante que mandó el cliente</p>
-            <p t-if="!props.ordenes.length" class="o_za_error" role="alert">
-                Este cliente todavía no tiene una cotización ni una venta: primero arma la cotización en «Cerrar venta».
+        <section class="o_dcf o_za_comprobante_caja" aria-label="Mandar el comprobante a Caja">
+            <h3>Mandar el comprobante a Caja</h3>
+            <p t-if="!props.ordenes.length" class="o_dcf_error" role="alert">
+                Este cliente todavía no tiene una cotización ni una venta por cobrar: primero arma la cotización.
             </p>
-            <div t-else="" class="o_za_comprobante_campos">
-                <label class="o_za_comprobante_campo">
-                    <span class="o_za_etiqueta">Para el pedido</span>
-                    <select class="form-select o_za_comprobante_orden" t-att-value="props.estado.ordenId" t-on-change="props.alElegirOrden">
+            <t t-else="">
+                <label class="o_dcf_fila">
+                    <span>Pedido</span>
+                    <select t-if="props.ordenes.length > 1" class="o_za_comprobante_orden" t-att-value="props.estado.ordenId" t-on-change="props.alElegirOrden">
                         <option t-foreach="props.ordenes" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="o.id === props.estado.ordenId">
                             <t t-esc="o.numero"/> · <t t-esc="dolares(o.total)"/>
                         </option>
                     </select>
+                    <strong t-else=""><t t-esc="props.ordenes[0].numero"/> · <t t-esc="dolares(props.ordenes[0].total)"/></strong>
                 </label>
-                <label class="o_za_comprobante_campo">
-                    <span class="o_za_etiqueta">Cómo dijo que pagó</span>
-                    <select class="form-select o_za_comprobante_forma" t-att-value="props.estado.forma" t-on-change="props.alElegirForma">
-                        <option value="">No sé</option>
-                        <option value="yappy">Yappy</option>
-                        <option value="transferencia">Transferencia</option>
-                        <option value="otra">Otra</option>
-                    </select>
-                </label>
-            </div>
-            <p class="o_za_ayuda">Caja lo valida o lo rechaza: tú no confirmas pagos.</p>
-            <p t-if="props.estado.error" class="o_za_error" role="alert" t-esc="props.estado.error"/>
-            <div class="o_za_form_botones">
-                <button type="button" class="o_za_btn o_za_primario o_za_comprobante_mandar" t-att-disabled="props.estado.enviando or !props.ordenes.length" t-on-click="props.alMandar">
+                <div class="o_dcf_fila" role="group" aria-label="Forma de pago">
+                    <span>Forma de pago</span>
+                    <span class="o_dcf_formas">
+                        <button t-foreach="formas" t-as="f" t-key="f[0]" type="button" class="o_dcf_forma" t-att-data-forma="f[0]"
+                                t-att-aria-pressed="props.estado.forma === f[0] ? 'true' : 'false'" t-on-click="() => this.props.alElegirForma(f[0])" t-esc="f[1]"/>
+                    </span>
+                </div>
+            </t>
+            <p t-if="props.estado.error" class="o_dcf_error" role="alert" t-esc="props.estado.error"/>
+            <div class="o_dcf_botones">
+                <button type="button" class="o_dcf_mandar o_za_comprobante_mandar" t-att-disabled="props.estado.enviando or !props.ordenes.length" t-on-click="props.alMandar">
                     <i t-att-class="props.estado.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-money'" aria-hidden="true"/> Mandar a Caja
                 </button>
-                <button type="button" class="o_za_btn o_za_comprobante_cancelar" t-on-click="props.alCancelar">Cancelar</button>
+                <button type="button" class="o_dcf_cancelar o_za_comprobante_cancelar" t-on-click="props.alCancelar">Cancelar</button>
             </div>
         </section>
     </t>
@@ -115,7 +117,7 @@
                     <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
                     <t t-else="">
                         <ZaMensaje m="e.m" contexto="!escribeOficial" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
-                                   puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"
+                                   puedeComprobante="puedeMandarComprobante and !(state.comprobando and state.comprobando.mensajeId === e.m.id)" alMandarComprobante.bind="pedirComprobante" alDecirSiEs.bind="decirSiEsComprobante"
                                    alCitar="escribeOficial and puedeEscribir ? citarMensaje : undefined" alAbrirImagen="abrirImagen"/>
                         <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"
                                                  ordenes="ordenesParaComprobante" alElegirOrden.bind="alElegirOrdenDelComprobante"
@@ -155,7 +157,7 @@
          · A la derecha, UN panel que se cierra y cuyo borde se arrastra: la ficha del cliente (sus datos, en qué quedó,
            sus cotizaciones y su historial), «🚚 Envío», «Foto» o «Cerrar venta». Cerrado, el chat ocupa todo el ancho. -->
     <t t-name="dcasa_zona_ataque.Detalle">
-        <article class="o_za_detalle" t-attf-class="{{ state.descartando or state.devolviendo ? 'o_za_detalle_ocupado' : '' }} {{ lado ? 'o_con_lado' : '' }} {{ state.anchoChat }}"
+        <article class="o_za_detalle" t-attf-class="{{ state.descartando or state.devolviendo ? 'o_za_detalle_ocupado' : '' }} {{ lado ? 'o_con_lado' : '' }} {{ lado === 'ficha' ? 'o_con_ficha' : '' }} {{ state.anchoChat }}"
                  t-att-style="estiloDelLado" aria-labelledby="o_za_detalle_titulo">
           <div class="o_za_detalle_principal" t-ref="principal">
             <header class="o_za_detalle_cabeza o_za_ficha_cabeza">
@@ -183,7 +185,7 @@
                             <span t-if="ventana.nota" class="o_za_ventana_nota visually-hidden" t-esc="ventana.nota"/>
                         </li>
                         <li class="o_za_hecho o_za_turno_chip" t-att-class="turno.clase" role="status">
-                            <span class="o_za_turno_texto"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <span t-esc="turno.texto"/></span>
+                            <span class="o_za_turno_texto"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <span t-att-class="turno.corto ? 'o_za_turno_largo' : ''" t-esc="turno.texto"/><span t-if="turno.corto" class="o_za_turno_corto" aria-hidden="true" t-esc="turno.corto"/></span>
                         </li>
                     </ul>
                 </div>
@@ -266,10 +268,8 @@
                 <div t-if="state.mas or state.etiqueta or state.resumen.abierto" class="o_za_menu_velo" t-on-click="cerrarMenus"/>
             </header>
 
-            <!-- La franja del pedido (Pago → Bodega → Chofer): solo si ya mandó un comprobante o tiene una venta pagada. Se
-                 pone al día sola (reloj de 20 s y ``senal`` de los comprobantes). -->
-            <ZaFranjaPedido t-if="tarjeta and hayFranja" t-key="'franja_' + props.casoId" casoId="props.casoId"
-                            senal="senalDeComprobantes" ponerTexto.bind="ponerTexto"/>
+            <!-- Aquí va la línea del pedido (Pago → Bodega → Chofer y cómo se entrega): la pone envio/envio_zona.xml. -->
+            <div class="o_za_linea_del_pedido"/>
 
             <!-- No se pudo abrir. -->
             <div t-if="state.error and !tarjeta" class="o_za_vacio o_za_detalle_falla" role="alert">
@@ -335,7 +335,7 @@
                                 <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
                                 <t t-else="">
                                     <ZaMensaje m="e.m" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
-                                               puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"
+                                               puedeComprobante="puedeMandarComprobante and !(state.comprobando and state.comprobando.mensajeId === e.m.id)" alMandarComprobante.bind="pedirComprobante" alDecirSiEs.bind="decirSiEsComprobante"
                                                alCitar="!escribeOficial and puedeEscribir ? citarMensaje : undefined" alAbrirImagen="abrirImagen"
                                                alReintentar="puedeEscribir ? reintentarMensaje : undefined" reintentando="state.reintentando === e.m.id"/>
                                     <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"

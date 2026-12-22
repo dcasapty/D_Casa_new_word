@@ -47,10 +47,12 @@
                             </div>
                             <p t-elif="!state.enlace.retiro" class="o_dcj_ayuda">La dirección exacta solo se pide si se le lleva a su casa: con «Retira en la tienda» no hace falta.</p>
                         </div>
-                        <div t-elif="state.enlace and state.enlace.listo and !state.cargando" class="o_za_pago_listo" role="status">
+                        <div t-elif="state.enlace and state.enlace.enlace and !state.cargando" class="o_za_pago_listo" role="status">
                             <p><i class="fa fa-check-circle" aria-hidden="true"/> Listo: con este enlace el cliente paga <strong t-esc="dolares(state.enlace.total)"/> en línea, sin crear cuenta.</p>
                             <input type="text" class="o_dcj_input o_za_pago_url" readonly="readonly" t-att-value="state.enlace.enlace" aria-label="Enlace de pago" t-on-focus="(ev) => ev.target.select()"/>
                         </div>
+                        <!-- Va a una zona sin tarifa y nadie lo ha confirmado: todavía no hay enlace que copiar. Se dice por qué. -->
+                        <p t-elif="state.enlace and state.enlace.confirmar and !state.confirmar and !state.cargando" class="o_za_pago_faltan o_za_pago_sin_enlace" t-esc="state.enlace.confirmar"/>
                         <!-- Lo que el servidor avisa sin frenar (p. ej. que la cotización vence pronto). -->
                         <ul t-if="state.enlace and state.enlace.avisos and state.enlace.avisos.length and !state.cargando" class="o_za_pago_avisos">
                             <li t-foreach="state.enlace.avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
@@ -70,7 +72,7 @@
                         </button>
                     </t>
                     <t t-elif="state.enlace and state.enlace.listo">
-                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_copiar" t-on-click="copiar">
+                        <button t-if="state.enlace.enlace" type="button" class="btn btn-secondary o_dcj_boton o_za_pago_copiar" t-on-click="copiar">
                             <i t-att-class="state.copiado ? 'fa fa-check' : 'fa fa-clipboard'" aria-hidden="true"/> <t t-esc="state.copiado ? 'Copiado' : 'Copiar'"/>
                         </button>
                         <span class="o_dcj_espaciador"/>

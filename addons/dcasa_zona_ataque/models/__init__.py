@@ -99,6 +99,9 @@ from . import envio_ubicacion
 # «🚚 Envío» y «¿Cómo se entrega?» en Conversaciones (2026-12-22): la persona de la Zona y Gerencia siempre; las
 # vendedoras, con su interruptor (apagado de fábrica).
 from . import envio_conversaciones
+# LAS reglas de «Mandar a Caja» (2026-12-22), una sola vez para la Zona, Conversaciones y «Mis pedidos»; su puerta en
+# Conversaciones (apagada de fábrica) y la línea del pedido arriba del chat (Pago → Bodega → Chofer).
+from . import comprobante_reglas, comprobante_conversaciones, pedido_linea
 # La Zona como «Super CRM de ventas» (2026-12-20): la etiqueta de venta del caso, espejo de Conversaciones; quién sale
 # de la cola (Completado o Perdió interés) y el «En la Zona · persona» que ven las vendedoras. Va al final: extiende la
 # cola, la fila, el cierre y las herramientas de los agentes.

@@ -331,12 +331,9 @@ class ZaCasoEnvioConUbicacion(models.Model):
             caso = self._za_caso_para(caso_id, abierto=False).sudo()
             usuario = self.env.user
             frenadas = caso._za_ventas_sin_entregar()
-            tarjetas = self.env['dcasa.envio.tarjeta']._por_mensaje(
-                [m['id'] for m in mensajes], self._za_cotizaciones_del_cliente(caso).filtered('order_line'),
+            self.env['dcasa.envio.tarjeta']._poner_en(
+                mensajes, self._za_cotizaciones_del_cliente(caso).filtered('order_line'),
                 caso.abierto and (es_persona(usuario) or es_gerencia(usuario)), frenadas)
-            for mensaje in mensajes:
-                if mensaje['id'] in tarjetas:
-                    mensaje['ubicacion'] = tarjetas[mensaje['id']]
         except Exception:   # noqa: BLE001 — el chat nunca depende de la tarjeta
             _logger.exception('Zona: no se pudieron poner las tarjetas de la ubicación del caso %s.', caso_id)
         return datos

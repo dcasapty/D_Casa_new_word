@@ -318,7 +318,7 @@ class TestSeSumaSola(EnvioChatCase):
         self.assertGreater(self.orden.amount_total, antes)
         cambio = self.envio()['ordenes'][0]['total_cambio']
         self.assertEqual(cambio['antes_texto'], dinero(antes))
-        self.assertIn('mándasela otra vez', tarjeta.resultado)
+        self.assertNotIn('otra vez', tarjeta.resultado, 'eso lo dice la línea del pedido: aquí no se repite')
         self.env['dcasa.envio.reglas']._ya_se_mando(self.orden)
         self.assertIsNone(self.envio()['ordenes'][0]['total_cambio'])
 

@@ -12,7 +12,9 @@ de IA no la usa.
 
 **Los botones** (``accion``) llaman a lo que ya existe, con sus mismos permisos: mandar el comprobante a Caja, elegir la
 entrega, mandar al chofer, volver a mandarlo, pedir otra foto. Antes de tocar nada se vuelve a mirar el paso: si el
-pedido cambió, se dice. Lo que solo existe con un caso de la Zona abre el chat del cliente cuando el pedido no lo tiene.
+pedido cambió, se dice. Funcionan con o sin caso de la Zona; sin caso, el mensaje al cliente sale por Conversaciones y
+«Mandar a Caja» necesita su interruptor (``dcasa.za.ajustes.caja_conversaciones``): apagado, abre el chat. Los mismos
+botones (``_hacer``) salen en la línea del pedido, arriba del chat (``pedido_linea.py``).
 
 En qué paso va cada uno lo dice UNA función, ``_pasos`` (``mis_pedidos_paso.py``), para toda la página de una vez.
 """
@@ -22,6 +24,8 @@ import pytz
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_base import DCASA_TZ
+from odoo.addons.dcasa_conversaciones.models import horario as H
+from odoo.addons.dcasa_conversaciones.models.mensaje import adjunto_como_dict
 from odoo.addons.dcasa_zona_ataque.models.ajustes import es_agente, es_gerencia, es_persona
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
@@ -29,13 +33,14 @@ from odoo.tools import SQL
 
 from ..motor import mis_pedidos as motor
 from .entrega import GRUPO_VENDEDORA, puede_asignar, puede_mandar
-from .mis_pedidos_paso import BORRADORES, CONFIRMADAS
+from .mis_pedidos_paso import BORRADORES, CONFIRMADAS, NO_SON_COMPROBANTE
 from .reprogramar import hoy_panama, puede_recibir
 from .tablero import inicio_de_hoy_utc
 
 POR_PARTES = 30             # cuántos entregados (o encontrados) trae cada parte
 MAX_BUSQUEDA = 80           # letras
 MAX_TEXTO_FOTO = 600
+MAX_FOTOS = 40              # cuántos mensajes con foto se miran para «Mandar a Caja»
 MAX_VUELTAS = 5             # tramos que se miran, a lo más, para llenar una parte de «Ver días anteriores»
 ESTADOS_ABIERTOS_DEL_CHOFER = ('pendiente', 'disponible', 'tomada', 'no_estuvo', 'devuelta')
 XMLID_MENU = 'dcasa_choferes.menu_mis_pedidos_root'
@@ -141,7 +146,8 @@ class DcasaMisPedidos(models.AbstractModel):
     def _sql_borrador_con_comprobante(self, _modelo, alias, _consulta):
         """La cotización con un comprobante en Caja o rechazado, o la última cotización de un cliente que mandó por el
         chat algo que parece un comprobante (el adjunto sensible) y que todavía nadie mandó a Caja. Si el cliente compró
-        después otra cosa, ese comprobante ya se usó. Lo que se descartó en la Zona no cuenta."""
+        después otra cosa, ese comprobante ya se usó. Lo que se descartó en la Zona no cuenta. Una cédula es tan
+        sensible como un comprobante, pero no es un pago: no cuenta."""
         so = SQL.identifier(alias)
         return SQL("""(
             NOT EXISTS (SELECT 1 FROM dcasa_za_caso caso
@@ -153,6 +159,9 @@ class DcasaMisPedidos(models.AbstractModel):
                       JOIN dcasa_conversacion chat ON chat.partner_id = ficha.id
                       JOIN dcasa_mensaje m ON m.conversacion_id = chat.id
                      WHERE cliente.id = %(so)s.partner_id AND m.tiene_sensible AND m.autor = 'cliente'
+                       AND NOT COALESCE((SELECT BOOL_AND(COALESCE(a.dcasa_clase, '') IN %(no_son)s)
+                                           FROM dcasa_mensaje_adjunto_rel r JOIN ir_attachment a ON a.id = r.adjunto_id
+                                          WHERE r.mensaje_id = m.id), FALSE)
                        AND m.tipo = 'mensaje' AND m.ts >= %(so)s.create_date
                        AND NOT EXISTS (SELECT 1 FROM dcasa_za_comprobante cb WHERE cb.mensaje_id = m.id)
                        AND NOT EXISTS (
@@ -161,7 +170,8 @@ class DcasaMisPedidos(models.AbstractModel):
                                AND ((otra.state IN ('sale', 'done') AND otra.date_order >= m.ts)
                                     OR (otra.state IN ('draft', 'sent') AND otra.id > %(so)s.id)
                                     OR EXISTS (SELECT 1 FROM dcasa_za_comprobante cb
-                                                WHERE cb.orden_id = otra.id AND cb.enviado_en >= m.ts))))))""", so=so)
+                                                WHERE cb.orden_id = otra.id AND cb.enviado_en >= m.ts))))))""",
+                   so=so, no_son=NO_SON_COMPROBANTE)
 
     @api.private
     @api.model
@@ -176,7 +186,8 @@ class DcasaMisPedidos(models.AbstractModel):
             listas = SQL("""EXISTS (SELECT 1 %(salidas)s
                                       LEFT JOIN delivery_carrier metodo ON metodo.id = p.carrier_id
                                      WHERE p.sale_id = %(so)s.id AND p.state = 'done' AND %(desde)s
-                                       AND NOT COALESCE(metodo.dcasa_es_retiro OR metodo.dcasa_ferguson, FALSE)
+                                       AND NOT COALESCE(metodo.dcasa_es_retiro OR metodo.dcasa_ferguson
+                                                    OR metodo.dcasa_uno_express, FALSE)
                                        AND NOT EXISTS (SELECT 1 FROM dcasa_chofer_entrega e
                                                         WHERE e.picking_id = p.id AND e.estado = 'entregada'))""",
                          salidas=salidas, so=so,
@@ -223,12 +234,15 @@ class DcasaMisPedidos(models.AbstractModel):
     @api.private
     @api.model
     def _destino_txt(self, orden):
-        """A dónde va, en dos palabras: la zona, «Ferguson», «Retiro en tienda» o nada si nadie lo ha dicho."""
+        """A dónde va, en dos palabras: la zona, «Ferguson», «Uno Express», «Retiro en tienda» o nada si nadie lo ha
+        dicho."""
         metodo = orden.carrier_id
         if metodo.dcasa_es_retiro:
             return self.env._('Retiro en tienda')
         if metodo.dcasa_ferguson:
             return self.env._('Ferguson')
+        if metodo.dcasa_uno_express:
+            return self.env._('Uno Express')
         destino = orden.partner_shipping_id or orden.partner_id
         lugar = orden.order_line.dcasa_envio_lugar_id[:1]
         if not metodo and not lugar and not orden.dcasa_za_a_domicilio and not destino._dcasa_ubic_confiable() \
@@ -248,8 +262,7 @@ class DcasaMisPedidos(models.AbstractModel):
         principales = self.env['product.product'].sudo().browse(
             [lin[:1].product_id.id for lin in lineas.values() if lin])
         con_foto = self._con_foto(principales)
-        permisos = {'zona': es_persona(usuario) or es_gerencia(usuario), 'manda': puede_mandar(self.env),
-                    'asigna': puede_asignar(self.env), 'recibe': puede_recibir(self.env)}
+        permisos = self._permisos(usuario)
         tarjetas = []
         for orden in ordenes:
             paso, propias = pasos[orden.id], lineas[orden.id]
@@ -272,19 +285,24 @@ class DcasaMisPedidos(models.AbstractModel):
 
     @api.private
     @api.model
+    def _permisos(self, usuario):
+        """Lo que puede ``usuario`` con los botones. ``caja_chat``: el interruptor de «Mandar a Caja» sin caso."""
+        return {'zona': es_persona(usuario) or es_gerencia(usuario), 'manda': puede_mandar(self.env),
+                'asigna': puede_asignar(self.env), 'recibe': puede_recibir(self.env),
+                'caja_chat': self.env['dcasa.conversacion']._caja_activa()}
+
+    @api.private
+    @api.model
     def _boton(self, paso, orden, permisos):
-        """``(texto, acción)`` del botón, o ``('', '')``. La acción es ``chat`` (abre el chat del cliente) cuando el
-        botón necesita un caso de la Zona y el pedido no lo tiene, o cuando quien mira no puede hacerla."""
+        """``(texto, acción)`` del botón, o ``('', '')``. La acción es ``chat`` (abre el chat del cliente) cuando quien
+        mira no puede hacerla o cuando es «Mandar a Caja», no hay un caso abierto y su interruptor está apagado."""
         _orden, _quien, _problema, _texto, boton, accion = motor.PASOS[paso['paso']]
         if not boton:
             return '', ''
         if paso['paso'] == 'devuelto' and permisos['recibe'] and not paso['entrega'].recibida_en_bodega_el:
             return self.env._('Recibido en bodega'), 'recibido'
-        if accion in motor.ACCIONES_CON_CASO:
-            caso = paso['caso']
-            # A una venta ya confirmada se le pone «Retira en la tienda» aunque su caso esté cerrado; lo demás, no.
-            abierto = caso.abierto or (accion == 'entrega' and orden.state in CONFIRMADAS)
-            if not permisos['zona'] or not caso or not abierto:
+        if accion in motor.ACCIONES_DE_LA_ZONA:
+            if not permisos['zona'] or (accion == 'caja' and not paso['caso'].abierto and not permisos['caja_chat']):
                 accion = 'chat'
         elif (accion == 'chofer' and not permisos['manda']) \
                 or (accion in ('reofrecer', 'entregado') and not permisos['asigna']):
@@ -428,10 +446,7 @@ class DcasaMisPedidos(models.AbstractModel):
             caso = orden.dcasa_za_caso_id or Caso._za_caso_abierto_del_cliente(orden)
             if caso:
                 return {**nada, 'caso_id': caso.id}
-        # Sin sudo: solo un chat que quien mira puede abrir.
-        chat = self.env['dcasa.conversacion'].search(
-            [('partner_id', 'child_of', orden.partner_id.commercial_partner_id.id)],
-            order='ultima_actividad desc, id desc', limit=1)
+        chat = self._chats_visibles(orden)[:1]
         return {**nada, 'conversacion_id': chat.id} if chat else {**nada, 'orden_id': orden.id}
 
     # ------------------------------------------------------------------------
@@ -445,34 +460,121 @@ class DcasaMisPedidos(models.AbstractModel):
         ``{texto}`` para «Pedir otra foto». Devuelve ``{mensaje, avisos}``."""
         usuario = self._quien()
         orden = self._orden_de(usuario, orden_id)
-        datos = datos if isinstance(datos, dict) else {}
         paso = self._pasos(orden)[orden.id]
-        permisos = {'zona': es_persona(usuario) or es_gerencia(usuario), 'manda': puede_mandar(self.env),
-                    'asigna': puede_asignar(self.env), 'recibe': puede_recibir(self.env)}
-        if accion == 'chat' or self._boton(paso, orden, permisos)[1] != accion:
+        if accion == 'chat' or self._boton(paso, orden, self._permisos(usuario))[1] != accion:
             raise UserError(self.env._('Este pedido cambió mientras lo mirabas. Actualiza la página.'))
+        return self._hacer(orden, accion, paso, usuario, datos=datos)
+
+    @api.private
+    @api.model
+    def _hacer(self, orden, accion, paso, usuario, datos=None, caso=None, conversacion=None, tomar_de=None):
+        """Hace ``accion`` en ``orden``. Quien llama ya comprobó que es la que toca hoy y que quien la toca puede.
+        ``caso`` y ``conversacion``: desde dónde se tocó (la línea del pedido en el chat)."""
+        datos = dict(datos if isinstance(datos, dict) else {}, conversacion=conversacion, tomar_de=tomar_de)
+        paso = dict(paso, caso=caso or paso['caso'])
         resultado = getattr(self, f'_accion_{accion}')(orden, paso, usuario, datos)
         return {'mensaje': resultado['mensaje'], 'avisos': [
             {'chofer': (a['chofer'] or '').split(' ')[0], 'enlace': a['enlace']}
             for a in resultado.get('avisos') or []]}
 
     @api.private
+    @api.model
+    def _chats_visibles(self, orden):
+        """Los chats del cliente que quien llama puede abrir (sin sudo), el más reciente primero."""
+        return self.env['dcasa.conversacion'].search(
+            [('partner_id', 'child_of', orden.sudo().partner_id.commercial_partner_id.id)],
+            order='ultima_actividad desc, id desc')
+
+    @api.private
+    def _chats_del_comprobante(self, orden, caso):
+        """De qué chats puede salir el comprobante: los del caso abierto o los que quien llama puede abrir."""
+        if caso.abierto:
+            return (caso.conversacion_id | caso.conversacion_oficial_id).sudo()
+        return self._chats_visibles(orden)
+
+    @api.model
+    def fotos(self, orden_id):
+        """Para «Mandar a Caja»: las fotos y documentos que mandó el cliente y que pueden ser su comprobante, de lo más
+        nuevo a lo más viejo. Sin las cédulas ni las que Caja ya tuvo."""
+        usuario = self._quien()
+        orden = self._orden_de(usuario, orden_id)
+        if not self._permisos(usuario)['zona']:
+            raise AccessError(self.env._('Mandar un comprobante a Caja es de la persona de la Zona y de Gerencia.'))
+        return self._fotos(orden)
+
+    @api.private
+    @api.model
+    def _fotos(self, orden):
+        chats = self._chats_del_comprobante(orden, orden.dcasa_za_caso_id)
+        mensajes = self.env['dcasa.mensaje'].sudo().search(
+            [('conversacion_id', 'in', chats.ids), ('autor', '=', 'cliente'), ('tipo', '=', 'mensaje'),
+             ('adjunto_ids', '!=', False)], order='ts desc, id desc', limit=MAX_FOTOS)
+        usados = self.env['dcasa.za.comprobante'].sudo().search([('mensaje_id', 'in', mensajes.ids)]).mensaje_id
+        fotos = []
+        for mensaje in mensajes - usados:
+            adjuntos = [adjunto_como_dict(a) for a in mensaje.adjunto_ids._dcasa_puede_ser_comprobante()]
+            adjunto = next((a for a in adjuntos if a['tipo'] in ('imagen', 'documento')), None)
+            if adjunto:
+                fotos.append({'id': mensaje.id, 'ts': H.a_iso(mensaje.ts), 'miniatura': adjunto['miniatura'],
+                              'nombre': adjunto['nombre'], 'es_comprobante': adjunto['clase'] == 'comprobante'})
+        return {'fotos': fotos}
+
+    @api.private
+    @api.model
+    def _mensaje_del_comprobante(self, orden, caso, mensaje_id):
+        mensaje = self.env['dcasa.mensaje'].sudo().browse(_entero(self.env, mensaje_id)).exists() \
+            if mensaje_id else self.env['dcasa.mensaje']
+        if not mensaje or mensaje.conversacion_id not in self._chats_del_comprobante(orden, caso).sudo():
+            raise UserError(self.env._('Escoge cuál de las fotos del cliente es el comprobante.'))
+        return mensaje
+
+    @api.model
+    def no_es_comprobante(self, orden_id, mensaje_id):
+        """«No es un comprobante» en una de esas fotos (una cédula): queda sensible y no se vuelve a ofrecer."""
+        usuario = self._quien()
+        orden = self._orden_de(usuario, orden_id)
+        if not self._permisos(usuario)['zona']:
+            raise AccessError(self.env._('Eso lo hacen la persona de la Zona de Ataque y Gerencia.'))
+        mensaje = self._mensaje_del_comprobante(orden, orden.dcasa_za_caso_id, mensaje_id)
+        self.env['dcasa.comprobante.reglas']._marcar(mensaje, False)
+        # Sin volver a buscar el pedido: si era su única foto, la cotización ya no es un pedido.
+        return self._fotos(orden)
+
+    @api.private
     def _accion_caja(self, orden, paso, usuario, datos):
-        resultado = self.env['dcasa.za.caso'].za_enviar_comprobante_a_caja(
-            paso['caso'].id, datos.get('mensaje_id'), orden.id, datos.get('forma') or None)
+        caso = paso['caso']
+        mensaje = self._mensaje_del_comprobante(orden, caso, datos.get('mensaje_id'))
+        forma = datos.get('forma') or None
+        if caso.abierto:
+            resultado = self.env['dcasa.za.caso'].za_enviar_comprobante_a_caja(caso.id, mensaje.id, orden.id, forma)
+        else:
+            Conversacion = self.env['dcasa.conversacion']
+            Conversacion._caja_exigir()
+            resultado = Conversacion._caja_mandar(
+                mensaje.conversacion_id.with_env(self.env), mensaje, orden.with_env(self.env), forma)
         return {'mensaje': self.env._('Ese comprobante ya estaba en Caja.') if resultado['ya_estaba']
                 else self.env._('Listo: Caja ya tiene el comprobante.')}
 
     @api.private
     def _accion_otra_foto(self, orden, paso, usuario, datos):
-        """Le escribe al cliente por el chat de la Zona (``za_enviar``, con todos sus frenos) y anota que se le pidió:
-        desde ahí el pedido espera al cliente."""
+        """Le escribe al cliente y anota que se le pidió: desde ahí el pedido espera al cliente. Con un caso abierto,
+        por la Zona (``za_enviar``, con todos sus frenos); si no, por Conversaciones (``enviar_respuesta``), en el
+        chat donde mandó el comprobante."""
         texto = datos.get('texto')
         if not isinstance(texto, str) or not texto.strip() or len(texto) > MAX_TEXTO_FOTO:
             raise UserError(self.env._('Escribe el mensaje para el cliente (hasta %s letras).', MAX_TEXTO_FOTO))
-        resultado = self.env['dcasa.za.caso'].za_enviar(paso['caso'].id, texto.strip())
         comprobante = self.env['dcasa.za.comprobante'].sudo().search(
             [('orden_id', '=', orden.id)], order='id desc', limit=1)
+        if paso['caso'].abierto:
+            resultado = self.env['dcasa.za.caso'].za_enviar(paso['caso'].id, texto.strip())
+        else:
+            chats = self._chats_visibles(orden)
+            chat = datos.get('conversacion') or chats.filtered(
+                lambda c: c.id == comprobante.mensaje_id.conversacion_id.id) or chats[:1]
+            if not chat:
+                raise UserError(self.env._('Este cliente no tiene un chat que puedas abrir: avísale por otro lado.'))
+            resultado = self.env['dcasa.conversacion'].enviar_respuesta(chat.id, texto.strip(),
+                                                                        tomar_de=datos.get('tomar_de'))
         comprobante.otra_foto_pedida_en = fields.Datetime.now()
         return {'mensaje': self.env._('El mensaje quedó programado: sale solo.') if resultado.get('programado')
                 else self.env._('Listo: ya se le pidió otra foto al cliente.')}
@@ -482,14 +584,15 @@ class DcasaMisPedidos(models.AbstractModel):
         """«Retira en la tienda» (a domicilio se cotiza en el chat, con su zona y su punto)."""
         Caso = self.env['dcasa.za.caso']
         if orden.state in CONFIRMADAS:
-            Caso.za_marcar_retiro(orden.id)
+            Caso._za_poner_retiro_en_la_venta(orden, usuario)
         else:
-            caso = Caso._za_caso_para(paso['caso'].id, bloquear=True)
-            caso._za_exigir_turno(usuario)
-            Caso._za_exigir_que_no_sea_ajena(caso, orden)
-            caso._za_poner_envio(orden, {'retiro': True})
-            orden.message_post(body=self.env._('%s marcó que el cliente retira en la tienda (Mis pedidos).',
-                                               usuario.name), subtype_xmlid='mail.mt_note')
+            if paso['caso'].abierto:
+                caso = Caso._za_caso_para(paso['caso'].id, bloquear=True)
+                caso._za_exigir_turno(usuario)
+                Caso._za_exigir_que_no_sea_ajena(caso, orden)
+            self.env['dcasa.envio.reglas'].sudo()._decidir(orden, 'retiro')
+            orden.message_post(body=self.env._('%s marcó que el cliente retira en la tienda.', usuario.name),
+                               subtype_xmlid='mail.mt_note')
         return {'mensaje': self.env._('Listo: retira en la tienda.')}
 
     @api.private

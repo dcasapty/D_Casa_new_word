@@ -7,6 +7,13 @@
         <field name="inherit_id" ref="vista_za_ajustes_form_entrega"/>
         <field name="arch" type="xml">
             <xpath expr="//group[@name='enlace_pago_vendedoras']" position="after">
+                <group string="Caja y chofer desde Conversaciones" name="caja_conversaciones"
+                       groups="dcasa_base.group_gerencia,base.group_system">
+                    <field name="caja_conversaciones"/>
+                    <div class="text-muted" colspan="2">Antes de encenderlo, avísale a Caja y a Bodega: empiezan a recibir
+                        también lo de los clientes que no tienen un caso de la Zona. Los botones de la Zona no dependen
+                        de esto.</div>
+                </group>
                 <group string="Pagos por validar" name="pagos_por_validar"
                        groups="dcasa_base.group_gerencia,base.group_system">
                     <field name="pagos_inicio_activo"/>

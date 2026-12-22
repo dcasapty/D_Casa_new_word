@@ -29,9 +29,10 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
     # «Historial» y la foto que se limpia sola al cambiar el día.
     # 19.0.1.5.0 (2026-12-20): Gerencia deshace un «Entregado» marcado por error (tipo «deshace» en el libro; «Deshacer
     # entregado» en la ficha, el «Historial» y desde «Entregado hoy» en el tablero).
+    # 19.0.1.7.0 (2026-12-22): la línea del pedido arriba del chat (Pago → Bodega → Chofer) y los botones sin caso.
     # 19.0.1.6.0 (2026-12-22): «Mis pedidos», la página propia de la persona de la Zona (reemplaza a la
     # pestaña «Entregas»).
-    'version': '19.0.1.6.0',
+    'version': '19.0.1.7.0',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

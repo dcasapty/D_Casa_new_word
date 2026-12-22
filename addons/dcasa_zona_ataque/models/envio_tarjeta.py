@@ -46,6 +46,9 @@ class EnvioTarjeta(models.Model):
                                  index='btree_not_null',
                                  help='El mensaje del cliente con su ubicación, el que llevó el enlace del mapa o, si '
                                       'no se sabe cuál fue, el aviso del chat.')
+    aviso_id = fields.Many2one('dcasa.mensaje', 'Aviso del chat', readonly=True, ondelete='set null',
+                               help='La línea larga del sistema con la ubicación: con la tarjeta a la vista, '
+                                    'se acorta.')
     partner_id = fields.Many2one('res.partner', 'Dirección', required=True, readonly=True, ondelete='cascade',
                                  index=True)
     pedida = fields.Boolean('Se la pidió una persona', readonly=True)
@@ -110,7 +113,8 @@ class EnvioTarjeta(models.Model):
         conversacion, ficha = conversacion.sudo(), ficha.sudo()
         mensaje = self.env['dcasa.mensaje'] if enlace else self._mensaje_con_la_ubicacion(conversacion)
         return self.sudo().create({
-            'conversacion_id': conversacion.id, 'mensaje_id': (mensaje or aviso).id, 'partner_id': ficha.id,
+            'conversacion_id': conversacion.id, 'mensaje_id': (mensaje or aviso).id, 'aviso_id': aviso.id,
+            'partner_id': ficha.id,
             'recibida_el': fields.Datetime.now(), 'zona': ficha._dcasa_ubic_donde(),
             'lugar_id': ficha.dcasa_ubic_lugar_id.id})
 
@@ -155,6 +159,7 @@ class EnvioTarjeta(models.Model):
             elif not self.env['dcasa.envio.reglas']._cifras_o_aparte(tarjeta.lugar_id):
                 texto += ' ' + self.env._('Este envío se cotiza aparte.')
             aviso = tarjeta.conversacion_id._aviso(texto)
+            tarjeta.aviso_id = aviso
             tarjeta.conversacion_id._notificar_panel('mensaje', aviso)
 
     @api.private
@@ -184,7 +189,7 @@ class EnvioTarjeta(models.Model):
         antes = orden.amount_total
         envio = Reglas._sumar_el_punto(orden, self.partner_id.with_user(usuario).sudo())
         Reglas._anotar_total(orden, antes)
-        return {'resultado': Reglas._mensaje(orden, envio), 'sumada': bool(envio.get('agregado'))}
+        return {'resultado': Reglas._mensaje(orden, envio, con_cambio=False), 'sumada': bool(envio.get('agregado'))}
 
     @api.private
     def _diferencia(self, orden, cifras):
@@ -238,6 +243,19 @@ class EnvioTarjeta(models.Model):
         return {t.mensaje_id.id: t._como_dict(ordenes, puede, frenadas) for t in tarjetas}
 
     @api.private
+    @api.model
+    def _poner_en(self, mensajes, ordenes, puede, frenadas=None):
+        """Pone ``ubicacion`` en cada mensaje (diccionario) que la tenga y acorta el aviso del sistema de esa
+        ubicación: la tarjeta ya dice la zona, el precio y si falta el número de la casa."""
+        tarjetas = self._por_mensaje([m['id'] for m in mensajes], ordenes, puede, frenadas)
+        avisos = {t['aviso_id'] for t in tarjetas.values()}
+        for mensaje in mensajes:
+            if mensaje['id'] in tarjetas:
+                mensaje['ubicacion'] = tarjetas[mensaje['id']]
+            if mensaje['id'] in avisos:
+                mensaje['texto'] = self.env._('Ubicación recibida')
+
+    @api.private
     def _como_dict(self, ordenes, puede, frenadas=None):
         self.ensure_one()
         Reglas = self.env['dcasa.envio.reglas']
@@ -246,6 +264,8 @@ class EnvioTarjeta(models.Model):
         datos = {'id': tarjeta.id, 'estado': estado, 'pedida': tarjeta.pedida, 'vence': iso(tarjeta.vence),
                  'para': tarjeta.orden_id.name or '', 'orden_id': tarjeta.orden_id.id or None,
                  'reemplazada': tarjeta.reemplazada, 'zona': tarjeta.zona or '', 'resultado': tarjeta.resultado or '',
+                 'aviso_id': tarjeta.aviso_id.id or None,
+                 'falta_casa': bool(tarjeta.recibida_el and not tarjeta.partner_id.dcasa_referencia),
                  'sumada': tarjeta.sumada, 'con_precio': False, 'precio_texto': '', 'vigente': False, 'ordenes': [],
                  'diferencias': [], 'puede': bool(puede),
                  'puede_reenviar': bool(puede and estado == 'vencida' and not tarjeta.reemplazada)}

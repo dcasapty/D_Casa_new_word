@@ -133,6 +133,7 @@
                         <small t-esc="f.cuando"/>
                     </button>
                 </div>
+                <button type="button" class="o_mp_no_es" t-att-disabled="state.enviando or !state.mensajeId" t-on-click="noEs">La que escogí no es un comprobante</button>
                 <div class="o_mp_formas" role="radiogroup" aria-label="Forma de pago">
                     <span>Forma de pago</span>
                     <button t-foreach="formas" t-as="f" t-key="f[0]" type="button" role="radio" t-att-aria-checked="state.forma === f[0] ? 'true' : 'false'"

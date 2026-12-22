@@ -131,6 +131,8 @@ class TestElEnvioEnConversaciones(EnvioPanelCase):
     const texto = (s) => (document.querySelector(s)?.textContent || "").replace(/\\s+/g, " ").trim();
     await abrirConversacion("Rosa");
     await esperar(() => document.querySelector(".o_dce.o_sin_decir"), "«¿Cómo se entrega?» sin decidir");
+    document.querySelector(".o_dce_cambiar").click();
+    await esperar(() => document.querySelector(".o_dce_opcion"), "las opciones");
     const claves = [...document.querySelectorAll(".o_dce_opcion")].map((b) => b.dataset.opcion);
     for (const c of ["domicilio", "ferguson", "uno_express"]) { if (!claves.includes(c)) { throw new Error("falta " + c + ": " + claves); } }
     if (document.body.textContent.includes("$0.00")) { throw new Error("algo dice $0.00"); }
@@ -138,11 +140,11 @@ class TestElEnvioEnConversaciones(EnvioPanelCase):
     if (!/La Chorrera/.test(tarjeta.textContent) || !/Envío/.test(tarjeta.textContent)) { throw new Error("tarjeta: " + tarjeta.textContent); }
     if (/8\\.90|79\\.80/.test(document.querySelector(".o_dcj_hilo").textContent)) { throw new Error("salieron coordenadas"); }
     document.querySelector(".o_dce_opcion[data-opcion=uno_express]").click();
-    await esperar(() => /Tarifa por confirmar/.test(texto(".o_dce_precio")), "Uno Express: tarifa por confirmar");
+    await esperar(() => /Falta la tarifa/.test(texto(".o_dce_cambiar")), "Uno Express: tarifa por confirmar");
     if (document.body.textContent.includes("$0.00")) { throw new Error("Uno Express dice $0.00"); }
     (await esperar(() => document.querySelector(".o_dcu_sumar:not([disabled])"), "«Sumar a la cotización»")).click();
     await esperar(() => /Ya está en/.test(texto(".o_dcu")), "ya está en la cotización");
-    await esperar(() => document.querySelector(".o_dce[data-opcion=domicilio] .o_dce_precio:not(.o_falta)"), "a domicilio con su precio");
+    await esperar(() => document.querySelector(".o_dce[data-opcion=domicilio] .o_dce_cambiar:not(.o_falta)"), "a domicilio con su zona");
     // El panel: escribir el lugar y dejar el precio escrito en la caja.
     document.querySelector(".o_dcj_herramienta_envio").click();
     await esperar(() => document.querySelector(".o_dcj_envio_hoja .o_za_envio_ubic.o_recibida"), "el panel con su ubicación");
@@ -163,13 +165,14 @@ class TestElEnvioEnConversaciones(EnvioPanelCase):
         self.navegador("""
 (async () => {
     await abrirConversacion("Rosa");
+    (await esperar(() => document.querySelector(".o_dce_cambiar"), "«¿Cómo se entrega?»")).click();
     (await esperar(() => document.querySelector(".o_dce_opcion[data-opcion=domicilio]"), "A domicilio")).click();
     (await esperar(() => document.querySelector(".o_dce_abrir_envio"), "«Sumar el envío»")).click();
     (await esperar(() => document.querySelector(".o_dcj_envio_hoja .o_za_envio_pedir_ubicacion"), "pedir ubicación")).click();
     await esperar(() => /Esperando su ubicación/.test(document.querySelector(".o_dcj_envio_hoja .o_za_envio_ubic")?.textContent || ""), "esperando en el panel");
     document.querySelector(".o_dcj_envio_hoja .o_za_icono_boton").click();
     await esperar(() => document.querySelector(".o_dcu[data-estado=esperando]"), "la tarjeta debajo del enlace");
-    await esperar(() => /Esperando su ubicación/.test(document.querySelector(".o_dce")?.textContent || ""), "esperando arriba");
+    await esperar(() => /Esperando ubicación/.test(document.querySelector(".o_dce_cambiar")?.textContent || ""), "esperando arriba");
     console.log("test successful");
 })().catch((e) => console.error(e.message || e));
 """)
@@ -191,14 +194,16 @@ class TestLaEntregaEnLaZona(EnvioUbicacionNavegadorCase):
             await abrir('Nayeli Entrega');
             await esperar(() => document.querySelector('.o_za_detalle .o_dce.o_sin_decir'), '«¿Cómo se entrega?»');
             await esperar(() => document.querySelector('.o_dcu[data-estado=esperando]'), 'esperando, debajo del enlace');
-            document.querySelector('.o_dce_opcion[data-opcion=uno_express]').click();
+            document.querySelector('.o_dce_cambiar').click();
+            (await esperar(() => document.querySelector('.o_dce_opcion[data-opcion=uno_express]'), 'Uno Express')).click();
             await esperar(() => document.querySelector('.o_dce_monto input'), 'Uno Express, sin precio');
             await escribir(document.querySelector('.o_dce_monto input'), '15');
             document.querySelector('.o_dce_poner_monto').click();
-            await esperar(() => /[$]1[56]/.test(texto(document.querySelector('.o_dce_precio'))), 'el precio que puso la persona');
+            await esperar(() => !document.querySelector('.o_dce_panel') && !document.querySelector('.o_dce_cambiar.o_falta'), 'con precio, se cierra sola');
             document.querySelector('.o_dce_cambiar').click();
-            (await esperar(() => document.querySelector('.o_dce_opcion[data-opcion=domicilio]'), 'cambiar')).click();
-            await esperar(() => /Falta sumar el envío/.test(texto(document.querySelector('.o_dce'))), 'falta el envío');
+            await esperar(() => /[$]1[56]/.test(texto(document.querySelector('.o_dce_opcion[data-opcion=uno_express]'))), 'el precio que puso la persona');
+            document.querySelector('.o_dce_opcion[data-opcion=domicilio]').click();
+            await esperar(() => /Esperando ubicación|Falta el envío/.test(texto(document.querySelector('.o_dce_cambiar.o_falta'))), 'falta el envío');
             sinScrollDeLado('la Zona con la barra');
             sinErrores();
         """)
@@ -208,7 +213,7 @@ class TestLaEntregaEnLaZona(EnvioUbicacionNavegadorCase):
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             await abrir('Nayeli Entrega');
             await esperar(() => /sumado a/.test(texto(document.querySelector('.o_dcu[data-estado=recibida]'))), 'se sumó sola');
-            await esperar(() => document.querySelector('.o_dce[data-opcion=domicilio] .o_dce_precio:not(.o_falta)'), 'a domicilio con su precio');
+            await esperar(() => document.querySelector('.o_dce[data-opcion=domicilio] .o_dce_cambiar:not(.o_falta)'), 'a domicilio con su zona');
             sinErrores();
         """)
 
@@ -231,7 +236,7 @@ class TestCapturasDelEnvioEnConversaciones(CapturasMixin, EnvioPanelCase):
         self.capturar(VENDEDORA, ACCION, 'envio_chat_panel_telefono.png', 'light', 390, panel)
         conv, orden = self.sembrar('Omar Muestra', '50761000099', ubicacion=False)
         self.env['dcasa.envio.reglas'].sudo()._decidir(orden, 'uno_express')
-        uno = [['.o_dcj_fila', 'Omar'], ['ver', '.o_dce_uno']]
+        uno = [['.o_dcj_fila', 'Omar'], ['.o_dce_cambiar', None], ['ver', '.o_dce_uno']]
         self.capturar(VENDEDORA, ACCION, 'envio_chat_uno_express.png', 'light', 1440, uno)
         # Compró antes con su casa en el mapa: «¿A la misma casa?».
         conv.partner_id.sudo()._dcasa_poner_ubicacion(*CERCA, 'pin', referencia='Casa 12, portón negro', confirmada=True)
@@ -241,7 +246,7 @@ class TestCapturasDelEnvioEnConversaciones(CapturasMixin, EnvioPanelCase):
         conv.partner_id.sudo().dcasa_ubic_fecha = fields.Datetime.subtract(fields.Datetime.now(), days=40)
         self.env['dcasa.envio.reglas'].sudo()._decidir(orden, 'domicilio')
         self.capturar(VENDEDORA, ACCION, 'envio_chat_misma_casa.png', 'light', 1440,
-                      [['.o_dcj_fila', 'Omar'], ['ver', '.o_dce_casa']])
+                      [['.o_dcj_fila', 'Omar'], ['.o_dce_cambiar', None], ['ver', '.o_dce_casa']])
 
 
 @tagged('post_install', '-at_install')

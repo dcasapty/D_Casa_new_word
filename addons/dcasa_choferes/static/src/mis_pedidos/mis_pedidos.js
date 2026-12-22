@@ -73,27 +73,38 @@ export class VentanaCaja extends VentanaDeAccion {
         return { cargando: true, fotos: [], mensajeId: 0, forma: "" };
     }
 
+    /** Las fotos que pueden ser su comprobante: las busca el servidor en los chats del cliente, con o sin caso de la Zona. */
     async cargar() {
         const s = this.state;
-        const casoId = this.props.pedido.casoId;
         try {
-            const [chat, enCaja] = await Promise.all([
-                this.orm.call("dcasa.za.caso", "za_mensajes", [casoId, null, 100]),
-                this.orm.call("dcasa.za.caso", "za_comprobantes", ["todos", 100, casoId]),
-            ]);
-            const usados = new Set(enCaja.comprobantes.map((c) => c.mensaje_id));
-            s.fotos = [...chat.qr.mensajes, ...chat.oficial.mensajes]
-                .filter((m) => m.autor === "cliente" && !usados.has(m.id))
-                .flatMap((m) => m.adjuntos.filter((a) => ["imagen", "documento"].includes(a.tipo)).slice(0, 1).map((a) => ({
-                    id: m.id, cuando: cuando(m.ts), miniatura: a.miniatura, nombre: a.nombre, ts: m.ts,
-                })))
-                .sort((a, b) => (a.ts < b.ts ? 1 : -1));
-            // La más nueva queda escogida: casi siempre es el comprobante que acaba de llegar.
-            s.mensajeId = s.fotos[0]?.id || 0;
+            this.poner(await this.orm.call(MODELO, "fotos", [this.props.pedido.id]));
         } catch (error) {
             s.error = mensajeDeError(error);
         } finally {
             s.cargando = false;
+        }
+    }
+
+    poner({ fotos }) {
+        const s = this.state;
+        s.fotos = fotos.map((f) => ({ ...f, cuando: cuando(f.ts) }));
+        // La que Juan vio como comprobante o, si no se sabe, la más nueva: casi siempre es la que acaba de llegar.
+        s.mensajeId = (fotos.find((f) => f.es_comprobante) || fotos[0])?.id || 0;
+    }
+
+    async noEs() {
+        const s = this.state;
+        if (s.enviando || !s.mensajeId) {
+            return;
+        }
+        s.enviando = true;
+        s.error = "";
+        try {
+            this.poner(await this.orm.call(MODELO, "no_es_comprobante", [this.props.pedido.id, s.mensajeId]));
+        } catch (error) {
+            s.error = mensajeDeError(error);
+        } finally {
+            s.enviando = false;
         }
     }
 }
@@ -334,7 +345,7 @@ export class MisPedidos extends Component {
 
     // --- El botón ---------------------------------------------------------------------------------------------------------------
 
-    async actuar(pedido) {
+    actuar(pedido) {
         const s = this.state;
         s.error = s.exito = "";
         s.avisos = [];
@@ -347,12 +358,8 @@ export class MisPedidos extends Component {
                 s.error = mensajeDeError(error);
             });
         }
-        let casoId = 0;
-        if (pedido.accion === "caja") {
-            casoId = (await this.orm.call(MODELO, "chat", [pedido.id])).caso_id;
-        }
         this.dialog.add(Ventana, {
-            pedido: { ...pedido, casoId },
+            pedido,
             hacer: (datos) => this.hacer(pedido, datos),
             abrirChat: () => this.abrirChat(pedido),
         });

@@ -1,9 +1,9 @@
 """En qué paso va cada pedido de «Mis pedidos»: UNA sola función del servidor (``_pasos``) para toda la página.
 
-``_pasos(ordenes)`` → ``{id: {'paso', 'detalle', 'cuando', 'entrega', 'caso'}}`` para cientos de pedidos a la vez: todo
-lo que hace falta (los pagos, las salidas de bodega, las entregas de los choferes, los comprobantes, las fotos nuevas
-del cliente) se busca UNA vez para el lote y después cada pedido se decide en memoria. Nada de una consulta por cuadro
-(``tests/test_mis_pedidos.py`` cuenta las consultas con 500 pedidos).
+``_pasos(ordenes)`` → ``{id: {'paso', 'detalle', 'cuando', 'entrega', 'caso', 'pago'}}`` para cientos de pedidos a la
+vez: todo lo que hace falta (los pagos, las salidas de bodega, las entregas de los choferes, los comprobantes, las
+fotos nuevas del cliente) se busca UNA vez para el lote y después cada pedido se decide en memoria. Nada de una
+consulta por cuadro (``tests/test_mis_pedidos.py`` cuenta las consultas con 500 pedidos).
 
 No inventa reglas: el pago es el de Bodega (``dcasa.bodega._pagos_de_pedidos``), «envío o retiro» también (``_como``),
 lo que le falta a una salida para ir con un chofer es ``dcasa.chofer.entrega._falta_de_la_salida`` (lo mismo que mira
@@ -22,6 +22,8 @@ from .reprogramar import hoy_panama
 
 CONFIRMADAS = ('sale', 'done')
 BORRADORES = ('draft', 'sent')
+# Una cédula (la reconoció Juan) o lo que una persona marcó «No es un comprobante».
+NO_SON_COMPROBANTE = ('identidad', 'no_comprobante')
 
 
 class ZaComprobanteOtraFoto(models.Model):
@@ -84,7 +86,8 @@ class DcasaMisPedidosPaso(models.AbstractModel):
         ultima = defaultdict(lambda: None)
         for chat, cuando in self.env['dcasa.mensaje'].sudo()._read_group(
                 [('conversacion_id', 'in', chats.ids), ('autor', '=', 'cliente'), ('tipo', '=', 'mensaje'),
-                 ('adjunto_ids', '!=', False), ('ts', '>=', min(c.resuelto_en for c in rechazados))],
+                 ('adjunto_ids.dcasa_clase', 'not in', NO_SON_COMPROBANTE),
+                 ('ts', '>=', min(c.resuelto_en for c in rechazados))],
                 ['conversacion_id'], ['ts:max']):
             cliente = chat.partner_id.commercial_partner_id.id
             ultima[cliente] = max(filter(None, (ultima[cliente], cuando)))
@@ -108,8 +111,9 @@ class DcasaMisPedidosPaso(models.AbstractModel):
     @api.private
     @api.model
     def _pasos(self, ordenes):
-        """``{id: {'paso', 'detalle', 'cuando', 'entrega', 'caso'}}``. ``detalle``: el motivo de un problema o lo que
-        se sabe del paso; ``cuando`` (UTC): a qué hora se entregó; ``entrega``: la del chofer que manda el paso."""
+        """``{id: {'paso', 'detalle', 'cuando', 'entrega', 'caso', 'pago'}}``. ``detalle``: el motivo de un problema o
+        lo que se sabe del paso; ``cuando`` (UTC): a qué hora se entregó; ``entrega``: la del chofer que manda el paso;
+        ``pago``: ``pagada``, ``abono`` o ``sin_pago``, con las reglas de Bodega."""
         ordenes = ordenes.sudo()
         hechos = self._hechos(ordenes)
         salida = {}
@@ -118,7 +122,7 @@ class DcasaMisPedidosPaso(models.AbstractModel):
             salida[orden.id] = {
                 'paso': clave, 'detalle': datos.get('detalle') or '', 'cuando': datos.get('cuando') or None,
                 'entrega': datos.get('entrega') or self.env['dcasa.chofer.entrega'],
-                'caso': orden.dcasa_za_caso_id}
+                'caso': orden.dcasa_za_caso_id, 'pago': hechos['pagos'].get(orden.id) or 'sin_pago'}
         return salida
 
     @api.private

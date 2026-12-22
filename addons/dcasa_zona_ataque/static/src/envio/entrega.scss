@@ -1,12 +1,16 @@
-// «🚚 ¿Cómo se entrega?» y la tarjeta de la ubicación (2026-12-22), iguales en la Zona y en Conversaciones: solo los tokens
+// La línea del pedido (Pago → Bodega → Chofer y cómo se entrega), la tarjeta de la ubicación y «Mandar el comprobante a
+// Caja» (2026-12-22), iguales en la Zona y en Conversaciones: solo los tokens
 // del panel (--dc-*, dcasa_interfaz), que ya tienen su noche gris. Plano, sin sombras; nada amarillo. Los tokens que
 // solo existen de noche (rellenos y fondos de aviso) van en variables propias, en oscuro/entrega.dark.scss.
-.o_dce, .o_dcu {
+.o_dce, .o_dcu, .o_dcf, .o_dcf_chat {
     --dce-relleno: var(--dc-azul-600, #1340B1);
     --dce-relleno-2: var(--dc-azul-700, #0F3591);
     --dce-falta-fondo: #FFF4D6;
     --dce-falta-linea: #E8D29A;
     --dce-mal: #8A1C1C;
+    --dce-mal-fondo: #FBE9E9;
+    --dce-mal-linea: #E3B4B4;
+    --dce-bien-fondo: #E3F3EA;
     color: var(--dc-tinta, #0E1A33);
     font-size: .86rem;
     line-height: 1.4;
@@ -32,52 +36,153 @@
     button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--dc-azul-600, #1340B1); outline-offset: 2px; }
 }
 
+// La línea: siempre UN renglón (dos en el celular), del mismo alto que la cabecera. Lo que se abre flota encima del chat.
 .o_dce {
+    position: relative;
+    z-index: 6;
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: 8px;
-    padding: 8px 14px;
+    gap: 6px;
+    padding: 6px 14px;
     border-bottom: 1px solid var(--dc-linea, #E2E7F0);
     background: var(--dc-blanco, #FFFFFF);
-    &.o_sin_decir { background: var(--dc-azul-50, #F2F6FE); }
+    container: linea / inline-size;
 
-    .o_dce_linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-    .o_dce_titulo { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; .fa { color: var(--dc-azul-600, #1340B1); } }
-    .o_dce_precio { font-weight: 600; &.o_falta { color: var(--dc-falta, #8A4B00); } }
+    .o_dce_linea { display: flex; align-items: center; gap: 6px 14px; min-width: 0; }
+    .o_dce_pedido {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        margin: 0;
+        padding-right: 14px;
+        border-right: 1px solid var(--dc-linea, #E2E7F0);
+        line-height: 1.3;
+        white-space: nowrap;
+        strong { color: var(--dc-tinta, #0E1A33); }
+    }
     .o_dce_total { color: var(--dc-tinta-2, #44506A); font-variant-numeric: tabular-nums; }
     .o_dce_cual select {
-        max-width: 200px;
-        min-height: 32px;
-        padding: 2px 8px;
+        max-width: 190px;
+        min-height: 34px;
+        padding: 2px 6px;
         border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
         border-radius: var(--dc-r-sm, 8px);
         background: var(--dc-blanco, #FFFFFF);
         color: var(--dc-tinta, #0E1A33);
+        font-weight: 600;
     }
-    .o_dce_enlace { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--dc-azul-600, #1340B1); font-weight: 600; text-decoration: underline; }
 
-    .o_dce_opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+    // Los tres pasos: lo hecho en verde, lo que pasa ahora en ámbar y negrita, un problema en rojo y lo que espera, apagado.
+    .o_dce_pasos {
+        display: flex;
+        flex: 0 1 auto;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        margin: 0;
+        padding: 2px 4px;
+        border: 0;
+        border-radius: var(--dc-r-sm, 8px);
+        background: none;
+        color: inherit;
+        text-align: left;
+    }
+    button.o_dce_pasos:hover { background: var(--dc-azul-50, #F2F6FE); }
+    .o_dce_union { flex: 0 1 auto; width: 18px; min-width: 6px; height: 2px; background: var(--dc-linea-fuerte, #CBD3E1); }
+    .o_dce_paso { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; }
+    .o_dce_circulo {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: 50%;
+        background: var(--dc-niebla, #F4F6FA);
+        color: var(--dc-tinta-2, #44506A);
+        font-size: .8rem;
+    }
+    .o_dce_paso_texto { position: relative; display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+    .o_dce_paso_nombre { color: var(--dc-tinta-2, #44506A); white-space: nowrap; }
+    .o_dce_paso small { overflow: hidden; color: var(--dc-tinta-2, #44506A); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+    .o_hecho .o_dce_circulo { border-color: var(--dc-bien, #0F6B3C); background: var(--dce-bien-fondo); color: var(--dc-bien, #0F6B3C); }
+    .o_ahora .o_dce_circulo { border-color: var(--dc-falta, #8A4B00); background: var(--dce-falta-fondo); color: var(--dc-falta, #8A4B00); }
+    .o_mal .o_dce_circulo { border-color: var(--dce-mal); background: var(--dce-mal-fondo); color: var(--dce-mal); }
+    .o_ahora .o_dce_paso_nombre { color: var(--dc-tinta, #0E1A33); font-weight: 700; }
+    .o_mal .o_dce_paso_nombre { color: var(--dce-mal); font-weight: 700; }
+
+    // A la derecha: cómo se entrega. Se toca y se cambia; si la venta ya no se cambia, es solo texto.
+    .o_dce_accion { flex: none; }
+    .o_dce_entrega {
+        display: inline-flex;
+        flex: 0 1 auto;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        max-width: 340px;
+        min-height: 36px;
+        margin-left: auto;
+        padding: 4px 12px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: var(--dc-r-sm, 8px);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-tinta, #0E1A33);
+        font-weight: 600;
+        > .fa { flex: none; color: var(--dc-azul-600, #1340B1); }
+        &.o_fija { border-color: transparent; padding-right: 0; }
+    }
+    button.o_dce_entrega:hover, button.o_dce_entrega[aria-expanded=true] { border-color: var(--dc-azul-600, #1340B1); }
+    button.o_dce_entrega.o_falta { border-color: var(--dce-falta-linea); background: var(--dce-falta-fondo); }
+    .o_dce_entrega_texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .o_dce_fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; p { flex: 1 1 220px; min-width: 0; } }
+    .o_dce_cambio, .o_dce_vencida, .o_dce_problema { padding: 5px 10px; border: 1px solid var(--dce-falta-linea); border-radius: var(--dc-r-sm, 8px); background: var(--dce-falta-fondo); }
+    .o_dce_problema { border-color: var(--dce-mal-linea); background: var(--dce-mal-fondo); color: var(--dce-mal); font-weight: 600; }
+    .o_dce_nota { color: var(--dc-tinta-2, #44506A); }
+    .o_dce_nota.o_aviso, .o_dce_nota.o_espera { color: var(--dc-falta, #8A4B00); }
+    .o_dce_nota.o_error { color: var(--dce-mal); font-weight: 600; }
+
+    // Lo que se abre: encima del chat, pegado a la línea.
+    .o_dce_panel {
+        position: absolute;
+        z-index: 7;
+        top: calc(100% + 1px);
+        right: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 420px;
+        max-width: calc(100% - 16px);
+        max-height: 60vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 10px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: var(--dc-r-md, 12px);
+        background: var(--dc-blanco, #FFFFFF);
+        &.o_dce_panel_detalle, &.o_dce_otra_foto { right: auto; left: 8px; }
+    }
+    .o_dce_opciones { display: flex; flex-direction: column; gap: 6px; }
     .o_dce_opcion {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 12px;
         min-height: 46px;
-        padding: 5px 10px;
+        padding: 5px 12px;
         border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
         border-radius: var(--dc-r-sm, 8px);
         background: var(--dc-blanco, #FFFFFF);
         color: var(--dc-tinta, #0E1A33);
         text-align: left;
-        .fa { flex: none; width: 18px; color: var(--dc-azul-600, #1340B1); text-align: center; }
+        > .fa { flex: none; width: 18px; color: var(--dc-azul-600, #1340B1); text-align: center; }
         &:hover:not(:disabled) { border-color: var(--dc-azul-600, #1340B1); }
         &.o_activa { border-color: var(--dc-azul-600, #1340B1); background: var(--dc-azul-100, #E4ECFD); }
-        &:disabled { opacity: .55; }
+        &:disabled { opacity: .6; }
     }
-    .o_dce_opcion_texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; small { color: var(--dc-tinta-2, #44506A); font-size: .78rem; } }
-
-    .o_dce_fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; p { flex: 1 1 220px; min-width: 0; } }
-    .o_dce_cambio, .o_dce_vencida { padding: 6px 10px; border: 1px solid var(--dce-falta-linea); border-radius: var(--dc-r-sm, 8px); background: var(--dce-falta-fondo); }
+    .o_dce_opcion_texto { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; line-height: 1.25; small { color: var(--dc-tinta-2, #44506A); font-size: .78rem; } }
+    .o_dce_precio { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
     .o_dce_monto {
         display: inline-flex;
         align-items: center;
@@ -93,9 +198,26 @@
             color: var(--dc-tinta, #0E1A33);
         }
     }
-    .o_dce_nota { color: var(--dc-tinta-2, #44506A); }
-    .o_dce_nota.o_aviso, .o_dce_nota.o_espera { color: var(--dc-falta, #8A4B00); }
-    .o_dce_nota.o_error { color: var(--dce-mal); font-weight: 600; }
+    .o_dce_otra_foto {
+        label { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+        textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--dc-linea-fuerte, #CBD3E1); border-radius: var(--dc-r-sm, 8px); background: var(--dc-blanco, #FFFFFF); color: var(--dc-tinta, #0E1A33); }
+    }
+}
+
+// Según lo ancha que quede la columna del chat (con la ficha abierta, una laptop con zoom): primero se van las palabras que
+// sobran, después el texto chico y al final los nombres de los pasos que no mandan.
+@container linea (max-width: 800px) {
+    .o_dce_linea .o_dce_amplio { display: none; }
+}
+@container linea (max-width: 640px) {
+    .o_dce_linea .o_dce_paso:not(.o_ahora):not(.o_mal) .o_dce_paso_texto { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); position: absolute; }
+    .o_dce_linea .o_dce_pedido { padding-right: 10px; }
+}
+
+@media (min-width: 768px) {
+    @container linea (max-width: 520px) {
+        .o_dce_linea { gap: 6px 8px; .o_dce_pedido { padding-right: 8px; } .o_dce_union, .o_dce_entrega > .fa:first-child { display: none; } .o_dce_pasos { gap: 4px; padding: 0; } .o_dce_entrega { padding: 4px 10px; } }
+    }
 }
 
 .o_dcu {
@@ -122,61 +244,88 @@
     .o_dcu_cuales .o_dcu_nota { flex: 1 1 100%; }
 }
 
-// En el celular la pregunta cabe en dos líneas para no quitarle alto al chat (mínimo 540 px, test_ficha_p0_navegador): las
-// cuatro formas en una fila de 44 px, solo el nombre (el precio y «Tarifa por confirmar» salen al escoger, y siempre los
-// lee un lector de pantalla). Lo demás crece hasta media pantalla.
+// «Mandar el comprobante a Caja»: debajo de la foto, el mismo recuadro en la Zona y en Conversaciones.
+.o_dcf_chat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; .o_dcf { flex: 1 1 100%; } }
+.o_dcf {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 420px;
+    max-width: 100%;
+    margin: 4px 0 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+    border-radius: var(--dc-r-md, 12px);
+    background: var(--dc-blanco, #FFFFFF);
+    h3 { margin: 0; font-size: .95rem; font-weight: 700; }
+    .o_dcf_fila {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        margin: 0;
+        > span:first-child { flex: 0 0 104px; color: var(--dc-tinta-2, #44506A); }
+        select { flex: 1 1 160px; min-height: 36px; padding: 2px 8px; border: 1px solid var(--dc-linea-fuerte, #CBD3E1); border-radius: var(--dc-r-sm, 8px); background: var(--dc-blanco, #FFFFFF); color: var(--dc-tinta, #0E1A33); font-weight: 600; }
+    }
+    .o_dcf_formas { display: flex; flex-wrap: wrap; gap: 6px; }
+    .o_dcf_forma {
+        min-height: 32px;
+        padding: 2px 12px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: 999px;
+        background: var(--dc-niebla, #F4F6FA);
+        color: var(--dc-tinta, #0E1A33);
+        font-weight: 600;
+        &[aria-pressed=true] { border-color: var(--dce-relleno); background: var(--dce-relleno); color: #FFFFFF; }
+    }
+    .o_dcf_error { margin: 0; color: var(--dce-mal); font-weight: 600; }
+    .o_dcf_botones { display: flex; flex-wrap: wrap; gap: 8px; .o_dcf_mandar { flex: 1 1 auto; } }
+    .o_dcf_cancelar { min-height: 38px; padding: 4px 12px; border: 1px solid var(--dc-linea-fuerte, #CBD3E1); border-radius: var(--dc-r-sm, 8px); background: var(--dc-blanco, #FFFFFF); color: var(--dc-azul-600, #1340B1); font-weight: 600; }
+}
+// Triple a propósito: Conversaciones pone ``button:not(.btn) { color: inherit }`` y el texto salía oscuro sobre el azul.
+.o_dcf_mandar.o_dcf_mandar.o_dcf_mandar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 4px 16px;
+    border: 1px solid var(--dce-relleno);
+    border-radius: var(--dc-r-sm, 8px);
+    background: var(--dce-relleno);
+    color: #FFFFFF;
+    font-weight: 600;
+    &:hover:not(:disabled) { background: var(--dce-relleno-2); }
+    &:disabled { opacity: .6; }
+}
+.o_dcf_estado { margin: 0; font-weight: 600; color: var(--dc-falta, #8A4B00); &.o_validado, &.o_cerrado { color: var(--dc-bien, #0F6B3C); } &.o_rechazado { color: var(--dce-mal); } }
+
+// En el celular (diseño 7): el número y la entrega arriba, los tres pasos abajo, a lo ancho.
 @media (max-width: 767.98px) {
     .o_dce {
-        max-height: 46vh;
-        padding: 6px 12px;
-        overflow-y: auto;
-        .o_dce_titulo { flex-basis: 100%; }
-        .o_dce_total, .o_dce_cual { flex: 1; }
-        &.o_sin_decir {
-            gap: 3px;
-            padding: 3px 12px 4px;
-            line-height: 1.3;
-            .o_dce_titulo { flex: 1 1 0; white-space: nowrap; }
-            .o_dce_total, .o_dce_cual { flex: none; }
-        }
-        .o_dce_opciones { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-        .o_dce_opcion {
-            justify-content: center;
-            min-height: 44px;
-            padding: 2px 3px;
-            font-size: .75rem;
-            line-height: 1.2;
-            text-align: center;
-            > .fa:not(.fa-spin) { display: none; }
-            small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-        }
-        .o_dce_enlace, .o_dce_cual select, .o_dce_monto input { min-height: 44px; }
+        gap: 4px;
+        padding: 1px 12px 3px;
+        .o_dce_linea { flex-wrap: wrap; gap: 0 10px; }
+        .o_dce_pedido { flex: 0 1 auto; flex-direction: row; gap: 6px; padding-right: 0; border-right: 0; .o_dce_total { color: var(--dc-tinta, #0E1A33); font-weight: 600; &::before { content: "· "; } } }
+        .o_dce_entrega { order: 1; max-width: 62%; min-height: 44px; margin-left: auto; padding: 2px 0 2px 8px; border-color: transparent; color: var(--dc-azul-600, #1340B1); }
+        button.o_dce_entrega.o_falta { padding: 2px 10px; }
+        .o_dce_linea::before { order: 2; flex: 0 0 100%; content: ""; }
+        .o_dce_pasos { order: 3; flex: 1 1 0; min-height: 26px; padding: 0; }
+        // Se toca en 44 px, pero ocupa 24: lo demás se monta sobre los bordes de la tira y no le quita alto al chat.
+        button.o_dce_pasos { min-height: 44px; margin: -8px 0 -12px; }
+        button.o_dce_pasos:hover { background: none; }
+        .o_dce_paso_texto { flex-direction: row; align-items: baseline; gap: 5px; }
+        .o_dce_accion { order: 4; }
+        .o_dce_union { flex: 1 1 10px; }
+        .o_dce_circulo { width: 24px; height: 24px; font-size: .72rem; }
+        .o_dce_panel, .o_dce_panel.o_dce_panel_detalle, .o_dce_panel.o_dce_otra_foto { right: 8px; left: 8px; width: auto; }
+        .o_dce_opcion { min-height: 48px; }
+        .o_dce_cual select, .o_dce_monto input { min-height: 44px; }
     }
-    .o_dce .o_dce_boton, .o_dcu .o_dce_boton { min-height: 44px; }
+    .o_dce .o_dce_boton, .o_dcu .o_dce_boton, .o_dcf_mandar, .o_dcf .o_dcf_cancelar, .o_dcf .o_dcf_forma, .o_dcf select { min-height: 44px; }
 }
 
-// Laptop con zoom o ventana baja: la pregunta y las cuatro formas en UNA línea, para que los mensajes conserven más de la
-// mitad del alto (test_zona20_navegador). Los avisos, si los hay, van debajo.
+// Laptop con zoom o ventana baja: la misma línea, más pegada, para que los mensajes conserven el alto.
 @media (min-width: 768px) and (max-height: 620px) {
-    .o_dce.o_sin_decir {
-        flex-flow: row wrap;
-        align-items: center;
-        gap: 2px 10px;
-        padding: 3px 12px;
-        > * { flex: 1 1 100%; }
-        > .o_dce_linea { flex: none; flex-flow: column nowrap; align-items: flex-start; gap: 0; line-height: 1.25; }
-        > .o_dce_opciones { flex: 1 1 210px; gap: 4px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-        .o_dce_titulo { flex: none; white-space: nowrap; }
-        .o_dce_total { font-size: .78rem; }
-        .o_dce_opcion {
-            justify-content: center;
-            min-height: 36px;
-            padding: 2px 1px;
-            font-size: .72rem;
-            line-height: 1.15;
-            text-align: center;
-            > .fa:not(.fa-spin) { display: none; }
-            small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-        }
-    }
+    .o_dce { padding: 3px 12px; .o_dce_entrega { min-height: 32px; } .o_dce_circulo { width: 24px; height: 24px; } .o_dce_boton { min-height: 32px; } }
 }
