@@ -155,6 +155,7 @@ por enviar, la hora de programar, la nota al devolver, las respuestas rápidas) 
 | **Adjuntar** (📎) | Elige fotos o documentos (también puedes **arrastrarlos y soltarlos** sobre la conversación o **pegar** una imagen). Se ven en miniatura antes de enviar y se pueden quitar. Hasta 10 MB cada uno. Aceptados: fotos (JPG, PNG, WebP, GIF), PDF, Word, Excel, texto y CSV. |
 | **Foto del catálogo** (🖼) | Busca un producto por **nombre o código** y manda su foto. Ver abajo. |
 | **Cotización** (PDF) | Manda la cotización del cliente en PDF. Ver abajo. |
+| **Enlace de pago** (🔗) | Solo si Gerencia lo encendió y el cliente tiene una cotización por cobrar: saca el enlace para que el cliente pague el **total** en línea, sin crear cuenta. Ver abajo. |
 | **Rápidas** (⚡) | Abre tus respuestas rápidas. También sirve escribir **/** en la caja: salen las que empiezan con lo que escribas; **↑ ↓** eligen, **Enter** o **Tab** usan la elegida y **Esc** cierra. El texto ya sale con el nombre del cliente. |
 | **Más** (···) → **Programar el envío** | Está en el menú **Más** (lo menos usado; ahí también se recuerdan las teclas: Enter envía, Mayús + Enter salta de línea, / abre las rápidas). Deja el mensaje escrito para que **salga solo** el día y la hora que elijas (de 1 minuto a 30 días; atajos «En 1 hora» y «Mañana 8:00 a. m.»). Con el selector abierto, el botón dice **Programar** y no deja enviar sin hora (no se manda «ya» por descuido). Lo programado se ve **aparte, arriba de la caja** («Se envía mañana 8:00 a. m.»), no en el hilo, con **Cancelar** (quien lo programó o Gerencia). Hasta su hora **no pasa nada**: el asistente sigue atendiendo y la conversación no cambia de dueña. A la hora (la revisión corre cada 5 minutos) sale como un mensaje nuevo, al final del hilo, la conversación pasa a quien lo programó y queda un aviso. Si el Worker no responde en ese momento, queda «por enviar» y se reintenta. |
 | **Sugerir** (✨) | Le pide a Juan **un borrador** de respuesta. Lo deja escrito en la caja para que lo leas, lo cambies y lo envíes tú; **nunca se envía solo**. Si quitó algo que no debía (una foto, por ejemplo) o dejó algo por confirmar, te lo avisa. Mientras escribe, la caja dice «Juan está escribiendo un borrador…» (puede tardar hasta un minuto). Si no llega, la caja dice **por qué** en corto («La IA tardó demasiado», «La IA no está disponible», «El borrador no pasó la revisión de la marca»…) y ofrece **Reintentar**; el aviso no se va solo. El borrador es de **esa** conversación: si cambias de chat mientras Juan escribe, queda en la caja del chat para el que lo pediste, y si escribiste algo mientras tanto no se pisa (el borrador va debajo). |
@@ -174,6 +175,26 @@ cada producto y se cierra con «Listo», la X o Esc. Solo salen productos **publ
 cuándo vale). **Enviar el PDF** la manda con un mensaje que puedes cambiar. Si el cliente no tiene ninguna abierta, puedes **crear
 un borrador** eligiendo productos del catálogo; el borrador **nunca se confirma**: eso lo decide una persona en Ventas. **Abrir en
 Odoo** la abre completa. Cada vendedora ve las cotizaciones que ya podía ver en Ventas.
+
+**Enlace de pago** (decisión de la dueña, 2026-12-21). El mismo «🔗 Enlace de pago» de la Zona de Ataque, ahora para las
+vendedoras en su panel. **Viene apagado**: lo enciende Gerencia o un administrador en CRM › Configuración › Zona de Ataque ›
+Ajustes › **«Enlace de pago para las vendedoras»** (`dcasa.za.ajustes.enlace_pago_vendedoras`); la persona y el agente de la
+Zona solo lo leen. Apagado, el botón no se pinta y el servidor rechaza la llamada aunque alguien la haga a mano.
+
+* **Las reglas son las mismas de la Zona** (una sola regla, `dcasa.enlace.pago` en `dcasa_zona_ataque/models/enlace_pago.py`):
+  los cinco datos del cliente (nombre y apellidos, cédula, correo, celular y, si se le lleva, la dirección exacta), cobra el
+  **100 %** y nunca un abono, pregunta **envío o retiro** con un toque y nunca inventa ni rellena un dato. Lo que falta sale en
+  palabras sencillas y **Completar los datos** abre la ficha del cliente.
+* **Solo lo suyo**: el chat pasa por los permisos del panel y por la regla del cliente de otra vendedora (si lo atiende otra que
+  está trabajando, primero pregunta «¿Lo tomas tú?»); la cotización tiene que ser del cliente del chat y la vendedora tiene que
+  poder verla en Ventas.
+* **Enviar al cliente** sale por el canal del chat por la misma ruta que una respuesta normal (QR o WhatsApp oficial, con su
+  ventana de 24 horas y el ritmo del QR); dos toques seguidos no lo mandan dos veces. **Copiar** lo deja en el portapapeles.
+* Cada enlace queda en el **libro de la Zona** (`dcasa.za.evento`, con el cliente, la venta y el chat) y en el chatter de la
+  venta. **No toca la comisión ni la atribución**: la venta sigue siendo de la vendedora (no se marca de la Zona).
+* API: `iniciar_panel()` trae `enlace_pago` (el interruptor); `ficha(id)` trae `enlace_pago: {activo, ordenes}`;
+  `enlace_de_pago(conversacion_id, orden_id, entrega=None, enviar=False, tomar_de=None)` devuelve lo mismo que
+  `za_enlace_de_pago` de la Zona. Capturas: `docs/capturas/conversaciones_enlace_pago_claro.png` y `…_oscuro.png`.
 
 ### La ficha del cliente
 

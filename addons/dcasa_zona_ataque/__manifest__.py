@@ -77,6 +77,10 @@ salida);
             'dcasa_zona_ataque/static/src/pantalla/scss/*.scss',
             'dcasa_zona_ataque/static/src/pantalla/js/*.js',
             'dcasa_zona_ataque/static/src/pantalla/xml/*.xml',
+            # «🔗 Enlace de pago» de las vendedoras en Conversaciones (2026-12-21): la misma ventana de la Zona.
+            'dcasa_zona_ataque/static/src/conversaciones/*.scss',
+            'dcasa_zona_ataque/static/src/conversaciones/*.js',
+            'dcasa_zona_ataque/static/src/conversaciones/*.xml',
         ],
         # La noche de la pantalla de resultados (los grises de Odoo): solo en el paquete oscuro y DESPUÉS de la hoja
         # clara, para pisar sus variables. Va en su propia carpeta para que el comodín de la hoja clara no la alcance.

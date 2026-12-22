@@ -77,8 +77,12 @@ class SaleOrderEnlacePago(models.Model):
              'sigue pidiendo la zona, el precio del envío y la ubicación exacta. Lo marca el sistema, nunca a mano.')
 
 
-class ZaCasoEnlacePago(models.Model):
-    _inherit = 'dcasa.za.caso'
+class EnlaceDePagoReglas(models.AbstractModel):
+    """LAS reglas del enlace de pago, en un solo lugar: las usan la Zona (``dcasa.za.caso.za_enlace_de_pago``) y las
+    vendedoras de tienda desde «Conversaciones» (``dcasa.conversacion.enlace_de_pago``, ``enlace_pago_vendedoras.py``,
+    con su interruptor de Ajustes de la Zona). Ninguna mira quién llama ni el caso: eso lo revisa cada puerta antes."""
+    _name = 'dcasa.enlace.pago'
+    _description = 'Reglas del enlace de pago (Zona y vendedoras)'
 
     # ------------------------------------------------------------------
     # ¿Envío o retiro? (lo único de la entrega que le importa al enlace)
@@ -86,30 +90,45 @@ class ZaCasoEnlacePago(models.Model):
 
     @api.private
     @api.model
-    def _za_entrega_del_enlace(self, orden):
+    def _entrega(self, orden):
         """Cómo se entrega, para el enlace: ``retiro``, ``ferguson``, ``domicilio`` o ``''`` (falta decirlo). No mira
         la zona, el precio del envío ni el punto del mapa: eso no frena el enlace. Con «Envío o retiro obligatorio»
         apagado (o sin un método de retiro que escoger) lo que no dice nada se toma como a domicilio, como siempre."""
+        Caso = self.env['dcasa.za.caso']
         orden = orden.sudo()
-        if self._za_es_retiro(orden):
+        if Caso._za_es_retiro(orden):
             return 'retiro'
         opcion = orden._dcasa_entrega_opcion()
         if opcion:
             return opcion
         if orden.dcasa_za_a_domicilio:
             return 'domicilio'
-        return '' if self._za_lo_que_falta_para_entregar(orden) else 'domicilio'
+        return '' if Caso._za_lo_que_falta_para_entregar(orden) else 'domicilio'
 
     @api.private
     @api.model
-    def _za_decir_entrega(self, caso, orden, entrega):
+    def _poner_retiro(self, orden):
+        """«Retira en la tienda»: sin envío y con el método de retiro, así Bodega lo pone en «Para retirar en tienda» y
+        no le cae a un chofer (lo mismo que «🚚 Envío › Retira en la tienda»)."""
+        metodo = self.env['dcasa.za.caso']._za_metodo_retiro()
+        if not metodo:
+            raise UserError(self.env._(
+                'No hay un método de entrega de «Retiro en tienda». Pídele a Gerencia que marque uno en '
+                'Inventario › Configuración › Métodos de entrega («Es retiro en la tienda»).'))
+        orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
+        orden.carrier_id = metodo
+        return metodo
+
+    @api.private
+    @api.model
+    def _decir_entrega(self, orden, entrega, poner_retiro=None):
         """La persona contesta «¿envío o retiro?» desde el enlace. ``retiro``: lo mismo que «Retira en la tienda» de
-        la cotización (sin envío y con el método de retiro). ``domicilio``: va a su casa; el envío se suma cuando se
-        cotice (el enlace cobra lo que la cotización tenga)."""
+        la cotización (sin envío y con el método de retiro; ``poner_retiro`` lo hace, de fábrica ``_poner_retiro``).
+        ``domicilio``: va a su casa; el envío se suma cuando se cotice (el enlace cobra lo que la cotización tenga)."""
         if entrega not in ENTREGAS_DEL_ENLACE:
             raise UserError(self.env._('«entrega» es «retiro» (retira en la tienda) o «domicilio» (se le lleva).'))
         orden = orden.sudo()
-        retira = self._za_entrega_del_enlace(orden) == 'retiro'
+        retira = self._entrega(orden) == 'retiro'
         if entrega == 'domicilio':
             if retira and orden.state in ('draft', 'sent'):
                 orden.carrier_id = False   # ya no retira: va a su casa
@@ -121,16 +140,16 @@ class ZaCasoEnlacePago(models.Model):
         if orden.state not in ('draft', 'sent'):
             raise UserError(self.env._('La venta %s ya está confirmada: el retiro en la tienda se le pone en la venta '
                                        '(«Método de entrega»), no desde el enlace.', orden.name))
-        caso._za_poner_envio(orden, {'retiro': True})
+        (poner_retiro or self._poner_retiro)(orden)
         orden.dcasa_za_a_domicilio = False
 
     @api.private
     @api.model
-    def _za_avisos_del_enlace(self, orden):
+    def _avisos(self, orden):
         """Lo que conviene mirar antes de mandar el enlace y NO lo frena: el envío que no va cobrado y el punto que le
         falta al chofer."""
         orden = orden.sudo()
-        if self._za_entrega_del_enlace(orden) != 'domicilio':
+        if self._entrega(orden) != 'domicilio':
             return []
         avisos = []
         como = orden._dcasa_como_se_entrega()
@@ -151,7 +170,7 @@ class ZaCasoEnlacePago(models.Model):
 
     @api.private
     @api.model
-    def _za_datos_que_faltan(self, orden):
+    def _datos_que_faltan(self, orden):
         """Lo que le falta a la cotización para sacar el enlace de pago, en palabras sencillas (lista vacía: completa).
         Mira la ficha del cliente de la venta (y la de su empresa para la cédula) y la dirección de entrega."""
         orden = orden.sudo()
@@ -185,23 +204,23 @@ class ZaCasoEnlacePago(models.Model):
                                      '6123-4567; si es de otro país, con + y el código del país.', telefono))
         # Del envío, el enlace solo pregunta si es envío o retiro (2026-12-20): ni la zona, ni el precio del envío, ni
         # el punto del mapa lo frenan. Si retira en la tienda, la dirección no hace falta.
-        entrega = self._za_entrega_del_enlace(orden)
+        entrega = self._entrega(orden)
         if not entrega:
-            faltan.append(self._za_frase_falta_entrega())
+            faltan.append(self._frase_falta_entrega())
         elif entrega != 'retiro':
-            faltan += self._za_falta_en_la_direccion(orden.partner_shipping_id or cliente)
+            faltan += self._falta_en_la_direccion(orden.partner_shipping_id or cliente)
         return faltan
 
     @api.private
     @api.model
-    def _za_frase_falta_entrega(self):
+    def _frase_falta_entrega(self):
         return self.env._(
             'Falta decir si es envío o retiro: toca «Retira en la tienda» si viene a buscarlo, o «Se le lleva a '
             'domicilio» si va a su casa (el enlace sale igual; el envío se puede sumar antes en «🚚 Envío»).')
 
     @api.private
     @api.model
-    def _za_falta_en_la_direccion(self, destino):
+    def _falta_en_la_direccion(self, destino):
         """La dirección exacta de la entrega: calle o barriada, ciudad o distrito, y el número de casa o cómo reconocer
         el sitio (lo lee el chofer)."""
         destino = destino.sudo()
@@ -222,7 +241,7 @@ class ZaCasoEnlacePago(models.Model):
 
     @api.private
     @api.model
-    def _za_exigir_cobrable(self, orden):
+    def _exigir_cobrable(self, orden):
         """La venta se puede cobrar en línea: con algo que cobrar, sin pago ya registrado y sin vencer."""
         orden = orden.sudo()
         if orden.state not in ESTADOS_PARA_COBRAR:
@@ -230,8 +249,8 @@ class ZaCasoEnlacePago(models.Model):
                                        orden.name))
         if orden.currency_id.compare_amounts(orden.amount_total, 0) <= 0:
             raise UserError(self.env._('La venta %s no tiene nada que cobrar.', orden.name))
-        if self._za_pago_confirmado(orden) or orden.transaction_ids.filtered(lambda t: t.state in ('done',
-                                                                                                   'authorized')):
+        if self.env['dcasa.za.caso']._za_pago_confirmado(orden) or orden.transaction_ids.filtered(
+                lambda t: t.state in ('done', 'authorized')):
             raise UserError(self.env._('La venta %s ya tiene un pago registrado: el enlace es solo para pagar el '
                                        'total de una venta sin pagar.', orden.name))
         if orden.state in ('draft', 'sent') and orden.validity_date \
@@ -241,7 +260,7 @@ class ZaCasoEnlacePago(models.Model):
 
     @api.private
     @api.model
-    def _za_url_de_pago(self, orden):
+    def _url_de_pago(self, orden):
         """Deja ESA venta lista para pagarse completa sin firma ni sesión y devuelve su enlace con el ``access_token``.
         Quien llama ya revisó los datos y que se pueda cobrar."""
         orden = orden.sudo()
@@ -262,15 +281,78 @@ class ZaCasoEnlacePago(models.Model):
 
     @api.private
     @api.model
-    def _za_enlace_listo(self, orden):
+    def _enlace_listo(self, orden):
         """El enlace de pago de ``orden`` o un ``UserError`` con lo que falta (para los que lo mandan al cliente)."""
-        self._za_exigir_cobrable(orden)
-        faltan = self._za_datos_que_faltan(orden)
+        self._exigir_cobrable(orden)
+        faltan = self._datos_que_faltan(orden)
         if faltan:
             raise UserError(self.env._(
                 'Todavía no sale el enlace de pago. Falta:\n%s\nNo se le mandó nada al cliente: complétalo y vuelve a '
                 'tocar «Enlace de pago».', '\n'.join(f'• {falta}' for falta in faltan)))
-        return self._za_url_de_pago(orden)
+        return self._url_de_pago(orden)
+
+    @api.private
+    @api.model
+    def _respuesta(self, orden):
+        """Lo común de la respuesta de «Enlace de pago» (sin ``listo``/``faltan``/``enlace`` ni la orden en dict, que
+        pone cada puerta): el total, el cliente, cómo se entrega, los avisos y que cobra el total."""
+        como = self._entrega(orden)
+        return {'total': round(orden.amount_total, 2), 'partner_id': orden.partner_id.id, 'retiro': como == 'retiro',
+                'entrega': como, 'falta_entrega': not como, 'avisos': self._avisos(orden), 'cobra': 'total',
+                'enviado': False, 'programado': False, 'programado_para': None, 'ya_estaba': False}
+
+
+class ZaCasoEnlacePago(models.Model):
+    _inherit = 'dcasa.za.caso'
+
+    # Las reglas viven en ``dcasa.enlace.pago`` (una sola regla para la Zona y las vendedoras); estos nombres se quedan
+    # porque la Zona (``cierre_api``) y sus pruebas los usan.
+
+    @api.private
+    @api.model
+    def _za_entrega_del_enlace(self, orden):
+        return self.env['dcasa.enlace.pago']._entrega(orden)
+
+    @api.private
+    @api.model
+    def _za_decir_entrega(self, caso, orden, entrega):
+        return self.env['dcasa.enlace.pago']._decir_entrega(
+            orden, entrega, poner_retiro=lambda o: caso._za_poner_envio(o, {'retiro': True}))
+
+    @api.private
+    @api.model
+    def _za_avisos_del_enlace(self, orden):
+        return self.env['dcasa.enlace.pago']._avisos(orden)
+
+    @api.private
+    @api.model
+    def _za_datos_que_faltan(self, orden):
+        return self.env['dcasa.enlace.pago']._datos_que_faltan(orden)
+
+    @api.private
+    @api.model
+    def _za_frase_falta_entrega(self):
+        return self.env['dcasa.enlace.pago']._frase_falta_entrega()
+
+    @api.private
+    @api.model
+    def _za_falta_en_la_direccion(self, destino):
+        return self.env['dcasa.enlace.pago']._falta_en_la_direccion(destino)
+
+    @api.private
+    @api.model
+    def _za_exigir_cobrable(self, orden):
+        return self.env['dcasa.enlace.pago']._exigir_cobrable(orden)
+
+    @api.private
+    @api.model
+    def _za_url_de_pago(self, orden):
+        return self.env['dcasa.enlace.pago']._url_de_pago(orden)
+
+    @api.private
+    @api.model
+    def _za_enlace_listo(self, orden):
+        return self.env['dcasa.enlace.pago']._enlace_listo(orden)
 
     @api.model
     def za_enlace_de_pago(self, caso_id, orden_id, entrega=None, enviar=False):
@@ -303,11 +385,7 @@ class ZaCasoEnlacePago(models.Model):
             self._za_decir_entrega(caso, orden, entrega)
             self._za_exigir_cobrable(orden)   # sin el envío, ¿queda algo que cobrar?
         faltan = self._za_datos_que_faltan(orden)
-        como = self._za_entrega_del_enlace(orden)
-        respuesta = {'orden': self._za_orden_como_dict(orden), 'total': round(orden.amount_total, 2),
-                     'partner_id': orden.partner_id.id, 'retiro': como == 'retiro', 'entrega': como,
-                     'falta_entrega': not como, 'avisos': self._za_avisos_del_enlace(orden), 'cobra': 'total',
-                     'enviado': False, 'programado': False, 'programado_para': None, 'ya_estaba': False}
+        respuesta = {'orden': self._za_orden_como_dict(orden), **self.env['dcasa.enlace.pago']._respuesta(orden)}
         if faltan:
             return {**respuesta, 'listo': False, 'faltan': faltan, 'enlace': None}
         if enviar:

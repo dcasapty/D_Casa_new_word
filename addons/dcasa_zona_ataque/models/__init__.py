@@ -79,7 +79,7 @@ from . import telegram_bot_zona
 from . import caja_api
 # El enlace de pago de la Zona (2026-12-19): el cliente paga el total en línea sin iniciar sesión, solo con sus datos
 # completos. Va al final: usa la API del cierre y la cotización.
-from . import enlace_pago
+from . import enlace_pago, enlace_pago_vendedoras
 # «✨ Resumen ▾» de la ficha (2026-12-19): el resumen con IA de Conversaciones, para el caso.
 from . import resumen_caso
 # En qué quedó cada caso (2026-12-19, caso real 2698): ✅ Compró solo con el pago (y la red de seguridad del

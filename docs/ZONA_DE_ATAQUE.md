@@ -1558,6 +1558,16 @@ la pantalla diga qué salió de verdad.
 Odoo); si después se le cambian las líneas, hay que sacar el enlace otra vez. El de una cotización siempre cobra el total
 del momento en que el cliente lo abre.
 
+### También para las vendedoras, en Conversaciones (2026-12-21)
+
+La dueña abrió el enlace a las vendedoras de tienda, detrás del interruptor **«Enlace de pago para las vendedoras»** de estos
+Ajustes (apagado de fábrica; solo Gerencia y los administradores lo cambian). Las reglas salieron de `dcasa.za.caso` a un
+modelo abstracto, `dcasa.enlace.pago` (en `models/enlace_pago.py`), que usan las dos puertas: la Zona
+(`za_enlace_de_pago`, sin cambios: sus `_za_*` de siempre llaman a las reglas compartidas) y Conversaciones
+(`dcasa.conversacion.enlace_de_pago`, `models/enlace_pago_vendedoras.py`). La ventana es la misma (`ZaEnlaceDePago`, con
+la propiedad `llamar`); en Conversaciones no se marca la venta de la Zona, así que la comisión y la atribución no cambian.
+Detalle en docs/JUAN_ODOO.md («La caja de respuesta»).
+
 ## La ficha y la caja del boceto de Hillary (2026-12-19, rama `claude/za-p0-detalle`)
 
 Auditoría: [AUDITORIA_ZONA_PANEL_19DIC.md](AUDITORIA_ZONA_PANEL_19DIC.md), puntos P0-3, P0-4 y P0-5 y la nota 8 del boceto
@@ -2057,3 +2067,44 @@ Zona ya le había escrito (`contactado_en`: su primer mensaje por el QR o la pri
 cliente escribió DESPUÉS por el chat del QR **o** por el chat del WhatsApp oficial del caso (`conversacion_oficial_id`),
 incluida la respuesta a una plantilla. Lo que escribió antes del primer mensaje de la Zona no cuenta. El caso no se
 marca (no cambia `respondio_en` ni la etapa): solo lo cuenta el embudo, y por eso también el resumen de la noche.
+
+## La cola mira TODOS los casos abiertos (2026-12-21, incidente «Mary Perdomo»)
+
+**Qué pasaba.** La cola (`za_cola`: la lista, sus conteos, los filtros y la cifra «N esperan respuesta»), el buscador
+de la pantalla, `buscar_en_la_cola` (MCP), `novedades_de_la_zona` y la ráfaga cargaban como mucho 3,000 casos abiertos
+(`MAX_CASOS_EN_LA_COLA`) y, como el caso se ordena por `id desc`, se quedaban con los 3,000 **más nuevos**. Tras «Los
+acumulados entran en bloque» hubo más de 6,000 abiertos: Mary Perdomo salía «En la Zona · Hillary Medina» en
+Conversaciones (su caso abierto), pero no aparecía en la Zona ni buscándola por nombre o celular, y Hillary no le podía
+mandar el enlace de pago.
+
+**Cómo quedó.**
+* Ya **no hay tope**: la cola, sus conteos, la ráfaga y las novedades leen todos los abiertos. `MAX_CASOS_EN_LA_COLA`
+  (20,000) es solo un umbral de aviso: pasado ese número queda un `WARNING` en el log («la cola de la Zona se está
+  poniendo lenta»), pero nadie desaparece.
+* **El buscador** (pantalla y MCP, el mismo `_za_casos_que_coinciden`) va en **una consulta SQL** sobre todos los
+  abiertos que trae solo el nombre y los números (ficha `phone`/`dcasa_celular`, chat del QR, chat oficial), con un
+  primer filtro en la base: por celular, los dígitos de algún número terminan en lo buscado; por nombre, cada palabra
+  en `unaccent(nombre)` (sin la extensión `unaccent` se trae solo la columna del nombre de todos y decide Python). Lo
+  exacto y el orden los siguen decidiendo `coincide_celular` y `coincide_nombre` de siempre; no se carga ningún caso
+  con el ORM para buscar.
+* **Tiempos medidos con 10,000 casos abiertos** (PostgreSQL local, sin caché): la cola (página de 100, con conteos)
+  ~0.8 s; el buscador de la pantalla ~0.25–0.4 s; `buscar_en_la_cola` ~0.09 s (la búsqueda sola: 30 ms por nombre,
+  65 ms por celular; 55 ms por nombre sin `unaccent`); la ráfaga ~0.6 s.
+* Pruebas de la cola: `tests/test_cola_completa.py` (el umbral bajado a 2 con un caso viejo y tres más nuevos: el viejo sale por
+  nombre y por los últimos números en la pantalla y por el MCP, se cuenta, se lista y se pagina, y la ráfaga lo elige).
+* **Los otros «N más nuevos», también arreglados** (misma regla: nunca quedarse con los N más nuevos):
+  * **Mantenimiento** (cron de 30 min, `caso.py` › `_cron_mantenimiento`): va por tandas de
+    `MAX_CASOS_POR_MANTENIMIENTO` (2,000) en orden de id que **dan la vuelta**: cada corrida sigue donde quedó la
+    anterior (el id guardado en el parámetro `dcasa_zona_ataque.mantenimiento_ultimo_caso`) y, si la tanda no se llena,
+    sigue desde el principio. Con N abiertos, cada uno se pone al día al menos una vez cada `ceil(N / 2000)` corridas
+    (con 6,000: cada hora y media). Antes eran los 2,000 más nuevos: los viejos nunca se cerraban al ganarse o perderse
+    su oportunidad ni subían a «Cotizado».
+  * **Envío masivo** (`lote.py` › `_armar`, hoy apagado): mira todos los casos nuevos sin escribir (el filtro va en la
+    base); `MAX_CASOS_A_MIRAR` (3,000) es solo un aviso en el log.
+  * **Alerta de caso sin atender** (`caso_alerta.py`): mira todos los candidatos (filtro en la base) y calcula «desde
+    cuándo espera» de a `MAX_CASOS_A_REVISAR` (3,000); el tope de avisos por corrida (15, los que más esperan primero)
+    sigue igual.
+  * Pruebas en el mismo `tests/test_cola_completa.py` (las tandas bajadas a 2: el caso viejo se revisa, se cierra al
+    ganarse su oportunidad, entra al envío masivo y avisa).
+  * Queda igual (no es de casos abiertos): la cadena de la etiqueta de venta de los casos cerrados
+    (`etapa_venta.py`, `LIMITE_DEL_CRON`).

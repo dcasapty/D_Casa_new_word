@@ -28,9 +28,9 @@ from odoo.addons.dcasa_conversaciones.models import crm_reglas as CRM
 from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.addons.dcasa_conversaciones.models.ajustes import CANALES_CON_CELULAR
 from odoo.addons.dcasa_conversaciones.models.brian_conversaciones import AVISO_DATOS, texto_ajeno
+from odoo.tools import SQL
 
 from . import reglas as R
-from .caso_api import MAX_CASOS_EN_LA_COLA
 from .herramientas_za import GRUPOS_ZONA, ventana_para_agente
 from .mcp_za import ZONA_PANAMA, nombre_sin_celular
 
@@ -219,7 +219,7 @@ class BrianHerramientasZonaNovedades(models.AbstractModel):
         dominio = [('abierto', '=', True), ('conversacion_id.ultimo_mensaje_cliente', '>=', inicio)]
         if solo_sin_contestar:
             dominio.append(('conversacion_id.ultimo_mensaje_autor', '=', 'cliente'))
-        casos = Caso.sudo().search(dominio, limit=MAX_CASOS_EN_LA_COLA)
+        casos = Caso.sudo().search(dominio)
 
         def sin_contestar(caso):
             return caso.conversacion_id.ultimo_mensaje_autor == 'cliente'
@@ -291,19 +291,59 @@ class BrianHerramientasZonaNovedades(models.AbstractModel):
     @api.model
     def _za_casos_que_coinciden(self, buscado):
         """``[(rango, caso)]`` de los casos ABIERTOS que coinciden con ``interpretar_busqueda`` (con ``sudo``: solo se
-        mira, y la herramienta ya comprobó el rol)."""
+        mira, y la herramienta ya comprobó el rol).
+
+        Entre TODOS los abiertos, sin tope (2026-12-21: con más de 3,000 casos abiertos la búsqueda solo miraba los
+        3,000 más nuevos y «Mary Perdomo», con su caso abierto, no salía ni por nombre ni por celular). Una sola
+        consulta trae, de los abiertos que ya pasan un primer filtro en SQL, el nombre y los números (la ficha, el chat
+        del QR y el oficial); las reglas de siempre (``coincide_nombre``, ``coincide_celular``) deciden en Python sobre
+        esas filas, sin cargar casos ni recorrerlos con el ORM."""
         tipo, valor = buscado
-        abiertos = self.env['dcasa.za.caso'].sudo().search([('abierto', '=', True)], limit=MAX_CASOS_EN_LA_COLA)
+        Caso = self.env['dcasa.za.caso'].sudo()
+        Partner = self.env['res.partner']
+        self.env.flush_all()
+        columnas = [SQL('p.phone')] + [SQL('p.%s', SQL.identifier(campo)) for campo in ('mobile', 'dcasa_celular')
+                                       if campo in Partner._fields and Partner._fields[campo].store]
+        filtro = SQL('TRUE')
+        if tipo == 'celular':
+            # Primer filtro: algún número, solo con sus dígitos, termina en lo buscado (con o sin el 507 delante:
+            # quitar el prefijo nunca hace que deje de terminar igual). El chat oficial se mira si es de un canal con
+            # celular; eso y lo exacto (``coincide_celular``) se deciden abajo.
+            patron = f'%{valor}'
+            filtro = SQL(' OR ').join(
+                SQL("regexp_replace(coalesce(%s, ''), '\\D', '', 'g') LIKE %s", columna, patron)
+                for columna in [*columnas, SQL('p.name'), SQL('q.id_externo'), SQL('o.id_externo')])
+        elif self.env.registry.has_unaccent:
+            # Primer filtro: cada palabra está en el nombre sin tildes. Sin la extensión ``unaccent`` no hay forma de
+            # ignorar las tildes en SQL: se trae el nombre de todos los abiertos (una columna) y decide Python.
+            filtro = SQL(' AND ').join(
+                SQL('%s ILIKE %s', self.env.registry.unaccent(SQL("coalesce(p.name, '')")),
+                    '%' + re.sub(r'([\\%_])', r'\\\1', palabra) + '%')
+                for palabra in valor)
+        filas = self.env.execute_query(SQL(
+            """SELECT c.id, p.name, o.canal, q.id_externo, o.id_externo, %(columnas)s
+                 FROM dcasa_za_caso c
+                 LEFT JOIN res_partner p ON p.id = c.partner_id
+                 LEFT JOIN dcasa_conversacion q ON q.id = c.conversacion_id
+                 LEFT JOIN dcasa_conversacion o ON o.id = c.conversacion_oficial_id
+                WHERE c.abierto AND (%(filtro)s)""",
+            columnas=SQL(', ').join(columnas), filtro=filtro))
         coinciden = []
-        for caso in abiertos:
+        for caso_id, nombre, canal_oficial, del_qr, del_oficial, *de_la_ficha in filas:
             if tipo == 'celular':
-                if coincide_celular(self._za_numeros_del_caso(caso), valor):
-                    coinciden.append((0, caso))
+                # Los mismos números que ``_za_numeros_del_caso``.
+                numeros = [*de_la_ficha, del_qr]
+                if canal_oficial in CANALES_CON_CELULAR:
+                    numeros.append(del_oficial)
+                if not any(letra.isalpha() for letra in nombre or ''):
+                    numeros.append(nombre)
+                if coincide_celular(numeros, valor):
+                    coinciden.append((0, caso_id))
             else:
-                rango = coincide_nombre(caso.partner_id.name, valor)
+                rango = coincide_nombre(nombre, valor)
                 if rango is not None:
-                    coinciden.append((rango, caso))
-        return coinciden
+                    coinciden.append((rango, caso_id))
+        return [(rango, Caso.browse(caso_id)) for rango, caso_id in coinciden]
 
     @herramienta(
         nombre='buscar_en_la_cola',

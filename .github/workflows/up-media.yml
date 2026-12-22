@@ -79,7 +79,7 @@ jobs:
           cache: pip
           cache-dependency-path: vendor/odoo/requirements.txt
       - name: Dependencias del sistema
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libldap2-dev libsasl2-dev libpq-dev postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft*.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends libldap2-dev libsasl2-dev libpq-dev postgresql-client
       - name: Dependencias de Odoo (traen openpyxl y Pillow, las del importador)
         run: pip install -r vendor/odoo/requirements.txt -r docker/requirements-dcasa.txt
 
