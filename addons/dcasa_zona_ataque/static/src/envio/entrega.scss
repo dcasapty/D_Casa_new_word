@@ -1,0 +1,156 @@
+// «🚚 ¿Cómo se entrega?» y la tarjeta de la ubicación (2026-12-22), iguales en la Zona y en Conversaciones: solo los tokens
+// del panel (--dc-*, dcasa_interfaz), que ya tienen su noche gris. Plano, sin sombras; nada amarillo. Los tokens que
+// solo existen de noche (rellenos y fondos de aviso) van en variables propias, en oscuro/entrega.dark.scss.
+.o_dce, .o_dcu {
+    --dce-relleno: var(--dc-azul-600, #1340B1);
+    --dce-relleno-2: var(--dc-azul-700, #0F3591);
+    --dce-falta-fondo: #FFF4D6;
+    --dce-falta-linea: #E8D29A;
+    --dce-mal: #8A1C1C;
+    color: var(--dc-tinta, #0E1A33);
+    font-size: .86rem;
+    line-height: 1.4;
+    p { margin: 0; }
+
+    .o_dce_boton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 34px;
+        padding: 4px 12px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: var(--dc-r-sm, 8px);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-azul-600, #1340B1);
+        font-weight: 600;
+        &:hover:not(:disabled) { border-color: var(--dc-azul-600, #1340B1); }
+        &:disabled { opacity: .6; }
+        &.o_primario { border-color: var(--dce-relleno); background: var(--dce-relleno); color: #FFFFFF; }
+        &.o_primario:hover:not(:disabled) { background: var(--dce-relleno-2); }
+    }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--dc-azul-600, #1340B1); outline-offset: 2px; }
+}
+
+.o_dce {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--dc-linea, #E2E7F0);
+    background: var(--dc-blanco, #FFFFFF);
+    &.o_sin_decir { background: var(--dc-azul-50, #F2F6FE); }
+
+    .o_dce_linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+    .o_dce_titulo { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; .fa { color: var(--dc-azul-600, #1340B1); } }
+    .o_dce_precio { font-weight: 600; &.o_falta { color: var(--dc-falta, #8A4B00); } }
+    .o_dce_total { color: var(--dc-tinta-2, #44506A); font-variant-numeric: tabular-nums; }
+    .o_dce_cual select {
+        max-width: 200px;
+        min-height: 32px;
+        padding: 2px 8px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: var(--dc-r-sm, 8px);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-tinta, #0E1A33);
+    }
+    .o_dce_enlace { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--dc-azul-600, #1340B1); font-weight: 600; text-decoration: underline; }
+
+    .o_dce_opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+    .o_dce_opcion {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 46px;
+        padding: 5px 10px;
+        border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+        border-radius: var(--dc-r-sm, 8px);
+        background: var(--dc-blanco, #FFFFFF);
+        color: var(--dc-tinta, #0E1A33);
+        text-align: left;
+        .fa { flex: none; width: 18px; color: var(--dc-azul-600, #1340B1); text-align: center; }
+        &:hover:not(:disabled) { border-color: var(--dc-azul-600, #1340B1); }
+        &.o_activa { border-color: var(--dc-azul-600, #1340B1); background: var(--dc-azul-100, #E4ECFD); }
+        &:disabled { opacity: .55; }
+    }
+    .o_dce_opcion_texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; small { color: var(--dc-tinta-2, #44506A); font-size: .78rem; } }
+
+    .o_dce_fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; p { flex: 1 1 220px; min-width: 0; } }
+    .o_dce_cambio, .o_dce_vencida { padding: 6px 10px; border: 1px solid var(--dce-falta-linea); border-radius: var(--dc-r-sm, 8px); background: var(--dce-falta-fondo); }
+    .o_dce_monto {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0;
+        input {
+            width: 92px;
+            min-height: 34px;
+            padding: 2px 8px;
+            border: 1px solid var(--dc-linea-fuerte, #CBD3E1);
+            border-radius: var(--dc-r-sm, 8px);
+            background: var(--dc-blanco, #FFFFFF);
+            color: var(--dc-tinta, #0E1A33);
+        }
+    }
+    .o_dce_nota { color: var(--dc-tinta-2, #44506A); }
+    .o_dce_nota.o_aviso, .o_dce_nota.o_espera { color: var(--dc-falta, #8A4B00); }
+    .o_dce_nota.o_error { color: var(--dce-mal); font-weight: 600; }
+}
+
+.o_dcu {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: flex-start;
+    gap: 6px;
+    width: fit-content;
+    max-width: 420px;
+    margin: 2px 0 6px;
+    padding: 8px 12px;
+    border: 1px solid var(--dc-azul-200, #C3D2F6);
+    border-radius: var(--dc-r-md, 12px);
+    background: var(--dc-blanco, #FFFFFF);
+    &.o_pedida { align-self: flex-end; margin-left: auto; }
+
+    .o_dcu_titulo { font-size: .92rem; overflow-wrap: anywhere; }
+    .o_dcu_nota { color: var(--dc-tinta-2, #44506A); overflow-wrap: anywhere; }
+    .o_dcu_nota.o_aviso, .o_dcu_nota.o_espera { color: var(--dc-falta, #8A4B00); }
+    .o_dcu_nota.o_bien { color: var(--dc-bien, #0F6B3C); font-weight: 600; }
+    .o_dcu_nota.o_error { color: var(--dce-mal); font-weight: 600; }
+    .o_dcu_cuales, .o_dcu_cambio { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .o_dcu_cuales .o_dcu_nota { flex: 1 1 100%; }
+}
+
+// En el celular la pregunta cabe en dos líneas para no quitarle alto al chat (mínimo 540 px, test_ficha_p0_navegador): las
+// cuatro formas en una fila de 44 px, solo el nombre (el precio y «Tarifa por confirmar» salen al escoger, y siempre los
+// lee un lector de pantalla). Lo demás crece hasta media pantalla.
+@media (max-width: 767.98px) {
+    .o_dce {
+        max-height: 46vh;
+        padding: 6px 12px;
+        overflow-y: auto;
+        .o_dce_titulo { flex-basis: 100%; }
+        .o_dce_total, .o_dce_cual { flex: 1; }
+        &.o_sin_decir {
+            gap: 3px;
+            padding: 3px 12px 4px;
+            line-height: 1.3;
+            .o_dce_titulo { flex: 1 1 0; white-space: nowrap; }
+            .o_dce_total, .o_dce_cual { flex: none; }
+        }
+        .o_dce_opciones { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .o_dce_opcion {
+            justify-content: center;
+            min-height: 44px;
+            padding: 2px 3px;
+            font-size: .75rem;
+            line-height: 1.2;
+            text-align: center;
+            > .fa:not(.fa-spin) { display: none; }
+            small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        }
+        .o_dce_enlace, .o_dce_cual select, .o_dce_monto input { min-height: 44px; }
+    }
+    .o_dce .o_dce_boton, .o_dcu .o_dce_boton { min-height: 44px; }
+}

@@ -32,15 +32,15 @@ CONTRATO PARA LA PANTALLA
   (el mismo de «Agregar envío»), con el texto que se le mandaría al cliente.
 * ``za_enviar_envio(caso_id, lugar_id)`` → lo mismo que ``za_enviar`` más ``envio``: «Mandar el precio al cliente».
   El texto lo arma el servidor con el precio del motor (la pantalla nunca manda un monto) y sale por ``_za_mandar``.
-* ``za_envio_a_la_cotizacion(caso_id, lugar_id)`` → la cotización de la Zona con el envío sumado: lo mismo que hace
-  «Cerrar venta» (``_za_poner_envio``, con su promoción).
+* ``za_envio_a_la_cotizacion(caso_id, lugar_id, orden_id=None)`` → la cotización de la Zona (o ``orden_id``, otra
+  cotización abierta del cliente) con el envío sumado: lo mismo que hace «Cerrar venta» (``_za_poner_envio``, con su
+  promoción).
 """
 import base64
 import binascii
 from datetime import timedelta
 
 from odoo import api, fields, models
-from odoo.addons.dcasa_brian.models.registro import BrianError
 from odoo.addons.dcasa_conversaciones.models import adjuntos as A
 from odoo.addons.dcasa_conversaciones.models.conversacion import MAX_NOTA as MAX_NOTA_INTERNA
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel import MAX_RESPUESTA
@@ -402,43 +402,10 @@ class ZaCasoCaja(models.Model):
 
     @api.model
     def _za_envio_cifras(self, caso, lugar_id):
-        """El precio del envío a ``lugar_id`` como lo da el motor (``dcasa_envios/motor``), el ITBMS del producto del
-        transportista (el mismo de «Agregar envío») y el texto para el cliente. Nada se calcula en la pantalla."""
-        if not self.env['dcasa.envio.tarifa'].sudo()._estado_publico()['aprobada']:
-            raise UserError(self.env._('La tarifa de envíos todavía no está aprobada por Gerencia: no hay precio de '
-                                       'envío todavía.'))
-        herramientas = self.env['brian.herramientas'].sudo()
-        try:
-            tarjeta = herramientas._j_envio_tarjeta(herramientas._j_envio_lugar(lugar_id))
-        except BrianError as error:
-            raise UserError(str(error)) from None
-        lugar = herramientas._j_envio_como_lo_ve(tarjeta)
-        datos = {'lugar_id': tarjeta['id'], 'lugar': lugar, 'zona': tarjeta.get('zona') or '',
-                 'puede_agregar': bool(self._za_cotizacion_de_la_zona(caso))}
-        sin_precio = herramientas._j_envio_sin_precio_para_el_cliente(tarjeta)
-        if sin_precio:
-            return {**datos, 'con_precio': False, 'texto': '',
-                    'frase': sin_precio.get('por_que') or sin_precio.get('frase_para_el_cliente') or ''}
-        total = tarjeta['total']
-        Orden = self.env['sale.order'].sudo()
-        transportista = Orden._dcasa_envio_transportista()
-        empresa = self.env.company
-        impuestos = transportista.product_id.taxes_id._filter_taxes_by_company(empresa) if transportista \
-            else self.env['account.tax']
-        lleva_itbms = bool(impuestos.flatten_taxes_hierarchy().filtered('amount'))
-        con_itbms = total
-        if lleva_itbms:
-            calculo = impuestos.compute_all(total, currency=empresa.currency_id, quantity=1.0,
-                                            product=transportista.product_id)
-            con_itbms = round(calculo['total_included'], 2)
-        if lleva_itbms:
-            texto = self.env._('El envío a %(lugar)s cuesta %(total)s con ITBMS.', lugar=lugar, total=dinero(con_itbms))
-        else:
-            texto = self.env._('El envío a %(lugar)s cuesta %(total)s.', lugar=lugar, total=dinero(con_itbms))
-        return {**datos, 'con_precio': True, 'envio': total, 'envio_texto': tarjeta.get('total_txt') or dinero(total),
-                'lleva_itbms': lleva_itbms, 'total_con_itbms': con_itbms, 'total_con_itbms_texto': dinero(con_itbms),
-                'desglose': [f"{fila['texto']}: {fila['monto']}" for fila in tarjeta.get('desglose') or []],
-                'frase': '', 'texto': texto}
+        """El precio del envío a ``lugar_id`` (``dcasa.envio.reglas._cifras``: el motor, con su ITBMS y el texto para el
+        cliente) y si hay una cotización de la Zona a la que sumarlo."""
+        return {**self.env['dcasa.envio.reglas']._cifras(lugar_id),
+                'puede_agregar': bool(self._za_cotizacion_de_la_zona(caso))}
 
     @api.model
     def za_envio_precio(self, caso_id, lugar_id):
@@ -476,19 +443,17 @@ class ZaCasoCaja(models.Model):
         return {**resultado, 'envio': cifras}
 
     @api.model
-    def za_envio_a_la_cotizacion(self, caso_id, lugar_id):
-        """«Agregar a la cotización»: suma el envío a la cotización de la Zona con la calculadora y su promoción, igual
-        que «Cerrar venta». No le manda nada al cliente."""
+    def za_envio_a_la_cotizacion(self, caso_id, lugar_id, orden_id=None):
+        """«Agregar a la cotización»: suma el envío a la cotización de la Zona (o a ``orden_id``, si el cliente tiene
+        varias abiertas) con la calculadora y su promoción, igual que «Cerrar venta». No le manda nada al cliente."""
         usuario = self._za_quien(escribe=True)
         lugar_id = _entero(lugar_id, 'lugar_id', minimo=1)
-        caso = self._za_caso_para(caso_id, bloquear=True)
-        caso = self._za_como(caso, usuario)
-        caso._za_exigir_turno(usuario)
-        orden = self._za_cotizacion_de_la_zona(caso).with_env(caso.env)
-        if not orden:
-            raise UserError(self.env._('Primero arma la cotización en «Cerrar venta» (con al menos un producto): el '
-                                       'envío se suma a ella.'))
+        caso, orden = self._za_para_el_envio(caso_id, usuario, orden_id)
+        Reglas = caso.env['dcasa.envio.reglas']
+        orden = Reglas._tocable(orden)
+        antes = orden.amount_total
         resultado = caso._za_poner_envio(orden, {'lugar_id': lugar_id})
+        Reglas._anotar_total(orden, antes)
         if resultado.get('agregado'):
             caso.env['dcasa.za.evento']._anotar(
                 caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),

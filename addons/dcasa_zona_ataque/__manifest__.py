@@ -77,6 +77,10 @@ salida);
             'dcasa_zona_ataque/static/src/pantalla/scss/*.scss',
             'dcasa_zona_ataque/static/src/pantalla/js/*.js',
             'dcasa_zona_ataque/static/src/pantalla/xml/*.xml',
+            # «¿Cómo se entrega?» y la tarjeta de la ubicación (2026-12-22): lo mismo en la Zona y en Conversaciones.
+            'dcasa_zona_ataque/static/src/envio/*.scss',
+            'dcasa_zona_ataque/static/src/envio/*.js',
+            'dcasa_zona_ataque/static/src/envio/*.xml',
             # «🔗 Enlace de pago» de las vendedoras en Conversaciones (2026-12-21): la misma ventana de la Zona.
             'dcasa_zona_ataque/static/src/conversaciones/*.scss',
             'dcasa_zona_ataque/static/src/conversaciones/*.js',
@@ -89,6 +93,7 @@ salida);
             'dcasa_zona_ataque/static/src/comun/za_marca.dark.scss',
             'dcasa_zona_ataque/static/src/resultados/oscuro/*.dark.scss',
             'dcasa_zona_ataque/static/src/pantalla/oscuro/tema_conversaciones.dark.scss',
+            'dcasa_zona_ataque/static/src/envio/oscuro/entrega.dark.scss',
         ],
     },
     'installable': True,

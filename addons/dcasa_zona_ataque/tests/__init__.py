@@ -109,6 +109,9 @@ from . import test_cola_filtros
 from . import test_guardia_persona
 from . import test_envio_ubicacion
 from . import test_envio_ubicacion_navegador
+from . import test_envio_conversaciones
+from . import test_envio_entrega_zona
+from . import test_envio_entrega_navegador
 from . import test_sofia_bloque_zona
 from . import test_sofia_bloque_acumulados_zona
 from . import test_etapa_venta

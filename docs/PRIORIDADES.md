@@ -10,6 +10,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-22: el envío en el chat (rama `envio-avalon`, sin desplegar)
+
+El dueño lo aprobó, apagado para las vendedoras. Falta: 1) mostrarle las capturas `docs/capturas/envio_*.png`; 2) CI y el
+despliegue conjunto; 3) su tarifa de Uno Express; 4) decidir cuándo encenderlo a las vendedoras. Detalle en
+[ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md), última sección.
+
 ## Estado al 2026-12-21: relevo — la rama se despliega de noche con el trabajo contable de choferes
 
 En producción `8ffda6f51b96`. La rama `claude/merge-rama-to-main-ty3koz` suma la cola de la Zona sin tope (todos los

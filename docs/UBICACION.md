@@ -234,6 +234,14 @@ Criterio: la gente no lee: íconos y pocas palabras, y lo más fácil para el cl
   ficha (`dcasa.conversacion._dcasa_ubic_destino`); un punto nuevo del clip, solo mientras el enlace siga sin usar
   (después, la ubicación que comparte es la suya). El aviso al equipo dice que elijan esa dirección en la venta.
 
+## La ubicación que pide o recibe una persona (2026-12-22)
+
+La Zona y Conversaciones usan este mismo punto, el mismo enlace de un solo uso y la misma tabla. Cuando una persona pide la
+ubicación para una cotización, `dcasa.envio.tarjeta` (en `dcasa_zona_ataque`) recuerda cuál; al confirmar el cliente, el envío
+se suma solo a esa. Los avisos del chat pasan por el gancho `dcasa.conversacion._dcasa_ubic_avisar_al_equipo`
+(`models/enlace.py`), donde la Zona cuelga la tarjeta. «Uno Express» es un método de `models/uno_express.py`, sin publicar y sin
+tarifa. Reglas completas en [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md), última sección.
+
 ## Privacidad (cambia una regla de D'CASA)
 
 D'CASA, a propósito, **nunca guardaba la dirección exacta** (issue #25: Juan solo pide el barrio). Con el «sí» de la

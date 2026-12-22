@@ -266,6 +266,7 @@ class ZaCasoCierre(models.Model):
         orden = orden.with_env(caso.env)
         if orden.state == 'draft':
             orden.action_quotation_sent()
+        self.env['dcasa.envio.reglas']._ya_se_mando(orden)
         orden.message_post(body=self.env._('Enviada en PDF por la Zona (%(quien)s) por el WhatsApp de seguimiento.',
                                            quien=usuario.name), subtype_xmlid='mail.mt_note')
         if orden.opportunity_id:
@@ -378,9 +379,15 @@ class ZaCasoCierre(models.Model):
             numero=numero, minimo=f'{minimo:,.2f}', aviso=AVISO_COMPROBANTE), [f'${minimo:,.2f}']
 
     @api.model
-    def za_enviar_pago(self, caso_id, orden_id, como):
-        """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · abono), por el QR."""
+    def za_enviar_pago(self, caso_id, orden_id, como, confirmado=False):
+        """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · abono), por el QR. Si va a una zona sin
+        tarifa no sale nada: ``confirmar`` trae el aviso y se vuelve a llamar con ``confirmado=True``."""
         usuario = self._za_quien(escribe=True)
+        if confirmado is not True and como in FORMAS_DE_PAGO:
+            orden = self._za_orden_del_caso(self._za_caso_para(caso_id), orden_id, estados=ESTADOS_PARA_COBRAR)
+            sin_tarifa = self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
+            if sin_tarifa:
+                return {'enviado': False, 'ya_estaba': False, 'confirmar': sin_tarifa}
         return self._za_enviar_pago(caso_id, orden_id, como, usuario)
 
     @api.private
@@ -396,6 +403,9 @@ class ZaCasoCierre(models.Model):
         if orden.currency_id.compare_amounts(orden.amount_total, 0) <= 0:
             raise UserError(self.env._('La venta %s no tiene nada que cobrar.', orden.name))
         self._za_exigir_que_no_sea_ajena(caso, orden)
+        if orden._dcasa_uno_express_por_confirmar():
+            raise UserError(self.env._('%s va por Uno Express y todavía no tiene precio: pónselo en «🚚 ¿Cómo se '
+                                       'entrega?» antes de decirle al cliente cómo pagar.', orden.name))
         cuerpo, esencial = self._za_texto_de_pago(orden, como)
 
         def armar_texto(caso_, sigue):

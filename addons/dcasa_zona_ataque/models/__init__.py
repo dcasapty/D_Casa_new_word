@@ -90,9 +90,15 @@ from . import desenlace
 # ubicación exacta; los interruptores de la Zona (encendido), Ventas y Juan (apagados). Va al final: lo usan la
 # cotización, el comprobante a Caja y el enlace de pago.
 from . import entrega_obligatoria
+# LAS reglas del envío (2026-12-22), una sola vez para la Zona y Conversaciones, y la tarjeta «📍 zona · Envío $X» que
+# sale en el chat cuando el cliente manda su ubicación.
+from . import envio_reglas, envio_tarjeta
 # «🚚 Envío» con la ubicación exacta (2026-12-19): «Calcular con su ubicación», «Pedir ubicación al cliente» y pegar un
 # enlace de Google Maps. Va después de la caja (usa su calculadora).
 from . import envio_ubicacion
+# «🚚 Envío» y «¿Cómo se entrega?» en Conversaciones (2026-12-22): la persona de la Zona y Gerencia siempre; las
+# vendedoras, con su interruptor (apagado de fábrica).
+from . import envio_conversaciones
 # La Zona como «Super CRM de ventas» (2026-12-20): la etiqueta de venta del caso, espejo de Conversaciones; quién sale
 # de la cola (Completado o Perdió interés) y el «En la Zona · persona» que ven las vendedoras. Va al final: extiende la
 # cola, la fila, el cierre y las herramientas de los agentes.

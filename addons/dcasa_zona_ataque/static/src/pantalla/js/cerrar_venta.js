@@ -578,7 +578,18 @@ export class ZaCerrarVenta extends Component {
             this.state.error = "Primero arma la cotización: sin una venta no hay cómo cobrar.";
             return;
         }
-        const error = await this.mandar("pago:" + forma.clave, () => this.orm.call(MODELO, "za_enviar_pago", [this.caso.id, orden.id, forma.clave]),
+        const pedir = async () => {
+            const r = await this.orm.call(MODELO, "za_enviar_pago", [this.caso.id, orden.id, forma.clave]);
+            // Va a una zona sin tarifa: no salió nada; se lee el aviso y se decide (2026-12-22).
+            if (!r.confirmar) {
+                return r;
+            }
+            if (!window.confirm(r.confirmar + "\n\n¿Se lo mandas así?")) {
+                throw new Error("No se le mandó nada al cliente.");
+            }
+            return this.orm.call(MODELO, "za_enviar_pago", [this.caso.id, orden.id, forma.clave], { confirmado: true });
+        };
+        const error = await this.mandar("pago:" + forma.clave, pedir,
             forma.nombre + ": se lo dijiste al cliente.");
         if (error && NO_HABILITADA.test(error)) {
             this.state.formasNoDisponibles = { ...this.state.formasNoDisponibles, [forma.clave]: error };

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dcasa_zona_ataque.ZaComoSeEntrega">
+        <DcComoSeEntrega t-if="state.datos and state.datos.ordenes.length" datos="state.datos" puerta="props.puerta" puede="!!state.datos.puede and props.puedeEscribir"/>
+    </t>
+
+    <!-- En el detalle del cliente: la barra, debajo de la cabecera y la franja del pedido; la tarjeta, debajo de su mensaje. -->
+    <t t-inherit="dcasa_zona_ataque.Detalle" t-inherit-mode="extension">
+        <xpath expr="//ZaFranjaPedido" position="after">
+            <ZaComoSeEntrega t-if="tarjeta and hayComoSeEntrega" t-key="'entrega_' + props.casoId" casoId="props.casoId" puerta="puertaDelEnvio"
+                             puedeEscribir="puedeEscribir" senal="senalDeEntrega"/>
+        </xpath>
+        <xpath expr="//t[@t-foreach='hiloQr']//ZaMensaje" position="after">
+            <DcTarjetaUbicacion t-if="e.m.ubicacion" t="e.m.ubicacion" puerta="puertaDelEnvio"/>
+        </xpath>
+    </t>
+    <t t-inherit="dcasa_zona_ataque.DetalleOficial" t-inherit-mode="extension">
+        <xpath expr="//t[@t-foreach='hiloOficial']//ZaMensaje" position="after">
+            <DcTarjetaUbicacion t-if="e.m.ubicacion" t="e.m.ubicacion" puerta="puertaDelEnvio"/>
+        </xpath>
+    </t>
+</templates>

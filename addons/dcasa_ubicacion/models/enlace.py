@@ -165,7 +165,7 @@ class UbicacionEnlace(models.Model):
             orden.message_post(body=Markup('<p>%s</p>') % escape(nota), subtype_xmlid='mail.mt_note')
         if enlace.conversacion_id:
             enlace._avisar_por_el_chat(zona, cambio)
-            enlace.conversacion_id.sudo()._aviso(enlace.partner_id._dcasa_ubic_aviso_para_el_equipo())
+            enlace.conversacion_id.sudo()._dcasa_ubic_avisar_al_equipo(enlace.partner_id, enlace=enlace)
         return zona
 
     def _avisar_por_el_chat(self, zona, cambio=None):
@@ -320,6 +320,13 @@ class Conversacion(models.Model):
         self.ensure_one()
         self.sudo().write({'dcasa_ubic_confirmada_el': fields.Datetime.now(),
                            'dcasa_ubic_confirmada_para_id': destino.id})
+
+    def _dcasa_ubic_avisar_al_equipo(self, ficha, enlace=None):
+        """Llegó la ubicación de ``ficha`` a este chat: la línea del sistema para el equipo (nunca sale por el canal).
+        ``enlace``: el del mapa, si vino por uno. PUNTO DE EXTENSIÓN: la Zona de Ataque le agrega la tarjeta con el
+        precio del envío y «Sumar a la cotización»."""
+        self.ensure_one()
+        return self._aviso(ficha._dcasa_ubic_aviso_para_el_equipo())
 
     def _dcasa_ubic_envio_al_punto_nuevo(self, ficha):
         """Llegó por el chat el punto exacto de ``ficha`` (el clip o un enlace de mapa): la cotización abierta más

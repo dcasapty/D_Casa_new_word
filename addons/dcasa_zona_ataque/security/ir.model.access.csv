@@ -47,3 +47,4 @@ access_za_tanda_gerencia,dcasa.za.tanda gerencia,model_dcasa_za_tanda,sales_team
 access_za_tanda_admin,dcasa.za.tanda admin,model_dcasa_za_tanda,base.group_system,1,0,0,0
 access_za_telegram_enlace_admin,dcasa.za.telegram.enlace admin,model_dcasa_za_telegram_enlace,base.group_system,1,0,0,0
 access_za_telegram_codigo_admin,dcasa.za.telegram.codigo admin,model_dcasa_za_telegram_codigo,base.group_system,1,0,0,0
+access_envio_tarjeta_admin,dcasa.envio.tarjeta admin,model_dcasa_envio_tarjeta,base.group_system,1,0,0,0

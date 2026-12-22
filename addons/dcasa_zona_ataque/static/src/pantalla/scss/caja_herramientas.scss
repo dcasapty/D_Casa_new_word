@@ -274,6 +274,8 @@
     .o_za_envio_pegado_fila { display: flex; gap: 8px; input { flex: 1 1 auto; min-width: 0; } }
     .o_za_envio_con_su_punto { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--za-bien); }
     .o_za_envio_falta { margin: 0; }
+    .o_za_envio_para { display: flex; flex-direction: column; gap: 4px; margin: 0; select { min-height: 40px; } }
+    .o_za_envio_casa .o_za_btn { align-self: flex-start; }
     .o_za_ch_marca { margin-left: 2px; font-size: 0.9em; }
 
     // En el celular la barra se desliza de lado (por dentro: la página no) y los nombres largos se acortan.

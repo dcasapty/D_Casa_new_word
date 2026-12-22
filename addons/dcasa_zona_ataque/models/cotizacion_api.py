@@ -38,7 +38,6 @@ import math
 from markupsafe import Markup, escape
 
 from odoo import api, fields, models
-from odoo.addons.dcasa_brian.models.registro import BrianError
 from odoo.addons.dcasa_conversaciones.models import publico as P
 from odoo.exceptions import UserError
 from odoo.fields import Domain
@@ -436,90 +435,10 @@ class ZaCasoCotizacion(models.Model):
         return self.env._('Aquí tienes tu cotización %s. Los precios son más ITBMS.', orden.name)
 
     def _za_poner_envio(self, orden, envio):
-        """Cotiza el envío con la calculadora (la misma de Juan: precio de la tarifa y promoción vigente) y lo suma a
-        la cotización. Un lugar que no está claro NO es un error: se dice qué hace falta y la cotización queda sin
-        envío."""
+        """Cómo se entrega la cotización (``{'lugar': …}``, ``{'retiro': True}``, ``{'ferguson': True}``…). Las reglas
+        viven en ``dcasa.envio.reglas._poner``: las mismas de Conversaciones."""
         self.ensure_one()
-        herramientas = self.env['brian.herramientas']
-        try:
-            if envio.get('quitar'):
-                orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
-                return {'estado': 'quitado', 'agregado': False}
-            if envio.get('retiro'):
-                # «Retira en la tienda» (plan pago → chofer, 2026-12-18): sin envío y con el método de retiro, así
-                # Bodega lo pone en «Para retirar en tienda» y no le cae a un chofer.
-                # (La misma regla que usa el enlace de pago: ``dcasa.enlace.pago._poner_retiro``.)
-                self.env['dcasa.enlace.pago']._poner_retiro(orden)
-                return {'estado': 'retiro', 'agregado': False, 'retiro': True,
-                        'frase': self.env._('Retira en la tienda: no lleva envío.')}
-            if envio.get('ferguson'):
-                return self._za_poner_ferguson(orden)
-            self._za_pasar_a_domicilio(orden)
-            if not self.env['dcasa.envio.tarifa'].sudo()._estado_publico()['aprobada']:
-                return {'estado': 'en_revision', 'agregado': False, 'frase': self.env._(
-                    'La tarifa de envíos todavía no está aprobada por Gerencia: no hay precio de envío todavía.')}
-            if envio.get('lugar_id') is not None:
-                tarjeta = herramientas._j_envio_tarjeta(herramientas._j_envio_lugar(envio['lugar_id']))
-            else:
-                tarjeta = herramientas._j_envio_buscar(envio.get('lugar'))
-                if 'estado' in tarjeta:   # no encontrado, varios o dos iguales con otro precio
-                    return {'agregado': False, **{k: v for k, v in tarjeta.items() if k != 'instruccion'}}
-            sin_precio = herramientas._j_envio_sin_precio_para_el_cliente(tarjeta)
-            if sin_precio:
-                return {'agregado': False, **{k: v for k, v in sin_precio.items() if k != 'instruccion'}}
-            lugar = self.env['dcasa.envio.lugar'].sudo().browse(tarjeta['id'])
-            puesto = orden._dcasa_envio_poner(lugar, tarjeta['total'])
-            if not puesto['puesto']:
-                return {'agregado': False, 'estado': puesto['motivo'], 'frase': self.env._(
-                    'No se pudo sumar el envío (%s).', puesto['motivo'])}
-            datos, _orden, _resultado = herramientas._j_envio_con_promocion(
-                None, tarjeta, orden=orden, resultado=puesto['resultado'],
-                prometido=puesto.get('terminos') if puesto.get('ya_estaba') else None)
-            return {'agregado': True, 'estado': 'precio', 'lugar': datos['lugar'],
-                    'envio_normal_texto': datos['envio_normal_texto'], 'promocion': datos['promocion'],
-                    'frase': datos['frase_para_el_cliente']}
-        except BrianError as error:   # los errores de uso de las herramientas de Juan, en español
-            raise UserError(str(error)) from None
-
-    def _za_pasar_a_domicilio(self, orden):
-        """Antes de sumar el envío a domicilio: si retiraba en la tienda o en Ferguson, ya no."""
-        if orden.carrier_id.dcasa_ferguson:
-            # El flete a Ferguson sale (si no, el envío de la tabla lo vería «de persona» y no se sumaría).
-            orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
-            orden.carrier_id = False
-        elif self._za_es_retiro(orden):
-            orden.carrier_id = False   # ahora va a domicilio: el envío de abajo lo dice
-
-    def _za_poner_ferguson(self, orden):
-        """«Sucursal de Ferguson» (2026-12-19): el cliente lo retira en una sucursal de Ferguson. Lo mismo que la opción
-        B de la tienda web (``dcasa_ubicacion/models/flete.py``): el método de Ferguson y el flete de la tienda a
-        Ferguson del ajuste del sitio; no con colchones (si el sitio lo dice) ni a Darién. Ferguson no lo lleva a la
-        casa: eso se le dice al cliente."""
-        self.ensure_one()
-        orden = orden.sudo()
-        metodo = orden._dcasa_ferguson_metodo()
-        if not metodo:
-            raise UserError(self.env._(
-                'No hay un método de entrega «Lo retiras en una sucursal de Ferguson» publicado. Pídele a Gerencia que '
-                'lo revise en Inventario › Configuración › Métodos de entrega.'))
-        sitio = orden.website_id or self.env['website'].sudo().search([], order='id', limit=1)
-        monto = sitio._dcasa_flete_monto() if sitio else 0.0
-        if orden._dcasa_destino_darien():
-            raise UserError(self.env._('A Darién no se envía (ni a domicilio ni por Ferguson): retira en la tienda.'))
-        lineas = orden.order_line.filtered(
-            lambda ln: not ln.display_type and not ln._dcasa_es_envio() and ln.product_id)
-        if sitio and sitio.dcasa_ferguson_sin_colchon and any(linea._dcasa_lleva_colchon() for linea in lineas):
-            raise UserError(self.env._('Ferguson no lleva colchones: escoge «Retira en la tienda» o el envío a '
-                                       'domicilio.'))
-        if orden.currency_id.compare_amounts(monto, 0) <= 0:
-            raise UserError(self.env._('El flete hasta Ferguson está en $0 en Ajustes › Sitio web: pídele a Gerencia '
-                                       'que lo ponga antes de escoger Ferguson.'))
-        orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
-        orden.set_delivery_line(metodo, monto)
-        return {'estado': 'ferguson', 'agregado': True, 'ferguson': True,
-                'frase': self.env._('Lo retira en una sucursal de Ferguson: lleva el flete de la tienda a Ferguson '
-                                    '(%s). Ferguson NO lo lleva a la casa y le cobra su parte al retirar.',
-                                    f'${monto:,.2f}')}
+        return self.env['dcasa.envio.reglas']._poner(orden, envio)
 
     # ------------------------------------------------------------------
     # Quitar una línea

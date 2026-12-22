@@ -5033,6 +5033,27 @@
    ]
   },
   {
+   "id": "envio-en-el-chat-del-cliente",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Decir cómo se entrega y sumar el envío sin salir del chat",
+   "logras": "Con un cliente abierto en Conversaciones o en la Zona de Ataque, si tiene una cotización, arriba del chat ves «🚚 ¿Cómo se entrega?»: tocas A domicilio, Sucursal de Ferguson, Uno Express o Retira en la tienda y el total se pone al día. Con «🚚 Envío» escribes el lugar, le pides su ubicación o pegas el enlace de Google Maps o Waze que te mandó. Si el cliente comparte su ubicación, debajo de su mensaje sale su zona con el precio y el botón «Sumar a la cotización». Si se la pediste para una cotización, al marcar su casa el envío se suma solo.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
+   },
+   "nota": "Si su zona no tiene tarifa dice «Este envío se cotiza aparte» y no suma nada; el enlace de pago te lo avisa antes de salir. Uno Express todavía no tiene tarifa: tú le pones el precio a esa cotización y, sin eso, el enlace de pago no sale. Una venta confirmada, pagada o con un pago en curso no se cambia. Si el total cambió después de mandar la cotización, te ofrece mandarla otra vez. El enlace del mapa vence en 24 horas. La persona de la Zona, Gerencia y los administradores lo tienen siempre; para las vendedoras viene apagado y Gerencia lo enciende en CRM › Configuración › Zona de Ataque › Ajustes, en «Envío en el chat para las vendedoras».",
+   "palabras": [
+    "como se entrega",
+    "sumar el envio en el chat",
+    "pedir ubicacion al cliente",
+    "el cliente mando su ubicacion",
+    "uno express",
+    "cuanto cuesta el envio",
+    "a la misma casa",
+    "envio para las vendedoras"
+   ]
+  },
+  {
    "id": "zona-ataque-envio-obligatorio",
    "categoria": "vender",
    "grupo": "Ajustes",

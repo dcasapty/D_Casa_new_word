@@ -130,6 +130,13 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-22: el envío de Juan para las personas (rama `envio-avalon`, NO desplegada)
+
+- La Zona y Conversaciones: tarjeta de la ubicación en el chat, «¿Cómo se entrega?», «¿A la misma casa?» y «🚚 Envío» también en
+  Conversaciones, con una sola regla (`dcasa.envio.reglas`). Para las vendedoras, **apagado** (`envio_vendedoras`).
+- Sigue: que el dueño vea las capturas `docs/capturas/envio_*.png`, unirla al despliegue conjunto y que diga la tarifa de Uno
+  Express (hoy «Tarifa por confirmar» y la persona pone el precio a mano).
+
 ### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
 
 - **En producción hoy:** `92963edc239c` (PR #179: tablero de choferes para Gerencia y «Deshacer entregado») y luego
