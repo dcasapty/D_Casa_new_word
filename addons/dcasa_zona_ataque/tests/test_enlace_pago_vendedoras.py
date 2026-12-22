@@ -175,6 +175,8 @@ class TestEnlacePagoVendedoras(EnlaceVendedorasCase):
         self.assertEqual(Caso._za_entrega_del_enlace(self.orden), Reglas._entrega(self.orden))
         self.assertEqual(Caso._za_avisos_del_enlace(self.orden), Reglas._avisos(self.orden))
         self.assertEqual(Caso._za_url_de_pago(self.orden), Reglas._url_de_pago(self.orden))
+        # Con Bodega y Choferes instalados hay «Retira en la tienda» y el enlace pide decir cómo se entrega.
+        self.orden.sudo().dcasa_za_a_domicilio = True
         self.assertEqual(Caso._za_enlace_listo(self.orden), Reglas._enlace_listo(self.orden))
 
     def test_solo_gerencia_y_los_administradores_cambian_el_interruptor(self):
